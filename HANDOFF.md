@@ -5,7 +5,7 @@ next: LD-11 · push + Dokploy (needs .env credentials)
 tests: server 600/600 (+2 skipped parser suites) · web 50/50 · smoke 2/2 (2026-10-24, full gate after reply cap)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-24 20:36 +04
+updated: 2026-10-24 20:38 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -37,7 +37,7 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 | LD-11 | Deploy, README | active | 2026-10-24 18:58 | |
 
 ## In flight
-- LD-11 · orchestrator · repo Rezasz/prima-lead-desk (private) pushed at c561d65. Dokploy project `prima` (xtgm-CF9kmIRcoRTzok2O), compose `lead-desk` (ZX7Dart8J2EvaWZ8LtpfG, appName prima-lead-desk-jvqtbk), github provider Yg1aMXRdIPOy-CNbpgdVs, branch main, ./docker-compose.prod.yml, autoDeploy off; loadServices(fetch) → [lead-desk]. Environment prefilled with non-secret values and blank secrets; waiting for the user to fill it. NEVER call compose-saveEnvironment again: reads come back redacted, so a save would wipe the user's secrets.
+- LD-11 · orchestrator · [20:38 deploy started: compose-deploy ZX7Dart8J2EvaWZ8LtpfG at 8dfeba9; env saved by the user] repo Rezasz/prima-lead-desk (private) pushed at c561d65. Dokploy project `prima` (xtgm-CF9kmIRcoRTzok2O), compose `lead-desk` (ZX7Dart8J2EvaWZ8LtpfG, appName prima-lead-desk-jvqtbk), github provider Yg1aMXRdIPOy-CNbpgdVs, branch main, ./docker-compose.prod.yml, autoDeploy off; loadServices(fetch) → [lead-desk]. Environment prefilled with non-secret values and blank secrets; waiting for the user to fill it. NEVER call compose-saveEnvironment again: reads come back redacted, so a save would wipe the user's secrets.
 Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
 
 ## Needs you
