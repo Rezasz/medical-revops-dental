@@ -5,12 +5,13 @@ import type { AppDeps } from './deps.js';
 import { createHandover } from './handover/index.js';
 import { createChatModel } from './llm/index.js';
 import { createPropertyTools } from './mcp/index.js';
-import { createPortals } from './portals/index.js';
+import { createPortals, type PortalsOptions } from './portals/index.js';
 import { createWhatsApp, type WhatsAppOpts } from './wa/index.js';
 
 /** Test seams for the smoke test; production passes none. */
 export interface ServiceOpts {
   whatsapp?: WhatsAppOpts;
+  portals?: PortalsOptions;
   /** keep these services as already set on deps (e.g. fakes behind our own interfaces) */
   keep?: ReadonlyArray<'chatModel' | 'tools' | 'bitrix'>;
 }
@@ -30,5 +31,5 @@ export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
   deps.ai = createAiEngine(deps);
   deps.handover = createHandover(deps);
   deps.pins = createAgentPins(deps);
-  deps.portals = createPortals(deps);
+  deps.portals = createPortals(deps, opts.portals);
 }

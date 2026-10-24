@@ -5,7 +5,7 @@ next: LD-10 · wire-up (after LD-5, LD-7, LD-13, LD-14)
 tests: server 493/493 (+2 skipped parser suites) · smoke 1/1 · web 30/30 (2026-10-24, full gate after LD-7)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-24 18:31 +04
+updated: 2026-10-24 18:36 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -38,7 +38,7 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 
 ## In flight
 - LD-15 · implementer (sonnet, high) · branch ld-15 · base main · web visuals per docs/design.md (not reports, owned by LD-13) · no review
-- LD-10 · orchestrator · on main: `server/src/services.ts` wireServices(deps) wires every merged service in main.ts (agent observer still a stub until LD-14). Boot check with placeholder env: health ok, SPA deep link 200, 401s correct, no warnings. Remaining: observer, AgentCard on My leads, smoke flow test.
+- LD-10 · orchestrator · on main: wireServices wires every merged service; reports route lazy-loaded; smoke flow (portal → opening → chat → qualified → handover → Bitrix → reports) green, red under 3 wiring plants. Remaining: wire createAgentObserver + agent-phone step in the smoke (after LD-14 fix merges), AgentCard on My leads (after LD-15 merges).
 Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
 - LD-14 · review CHANGES REQUIRED (33 plants, 32 caught; pre-match error logs agentId; baileys logs unresolved-LID drops on agent sockets) → fix round 1 in flight on ld-14 (same implementer, granted wa/baileys.ts + wa/sessions.ts for this round), report → .agents/LD-14/fix1.md
 
