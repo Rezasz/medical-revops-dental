@@ -287,4 +287,5 @@ README (setup, env table, linking WhatsApp, manual test), HANDOFF.
 - LD-4: login, leads list, lead detail; pure filter/pill helpers tested (7). Screens unverified against a server until LD-7.
 - LD-3: chat model (settings read per call), MCP tools (reconnect, 8000-char cap, redacted errors), Bitrix (1+3 attempts, coalesced, webhook scrubbed), settings routes. 47 tests.
 - LD-9: handover (portal match id/email/phone, round-robin, needs_agent + alert, assign with safe failure modes). 27 tests.
+- LD-6: AI engine (classifier, prompt order, data wrapping, 4 local tools, 5-round cap + final call, 60 s turn, mid-turn pause re-check), playbooks routes, seeds (called in main.ts). 76 tests.
 - main: `server/src/lib/portalRef.ts` fixes the portal_agent_ref format shared by LD-8 and LD-9.

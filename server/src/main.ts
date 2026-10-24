@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { ensureSeedPlaybooks } from './ai/index.js';
 import { buildApp, createLogger, createStubServices } from './app.js';
 import { initSettings, openDb } from './db/index.js';
 import type { AppDeps } from './deps.js';
@@ -8,6 +9,7 @@ const env = loadEnvOrExit();
 const log = createLogger(env);
 const db = openDb(join(env.DATA_DIR, 'lead-desk.sqlite'));
 initSettings(db, { llm_provider: env.LLM_PROVIDER, llm_model: env.LLM_MODEL });
+ensureSeedPlaybooks(db);
 
 // LD-10 replaces the stubs with the real services.
 const deps: AppDeps = { env, db, log, ...createStubServices() };
