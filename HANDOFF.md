@@ -5,7 +5,7 @@ next: LD-11 · phone test (link business WhatsApp, agent PIN, test lead)
 tests: server 617/617 (+2 skipped parser suites) · web 61/61 · smoke 2/2 (2026-10-25, full gate after LD-18)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-25 02:32 +04
+updated: 2026-10-25 02:35 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -40,7 +40,7 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 | LD-16 | Admin playground (AI chat + MCP tool runner) | done | 2026-10-25 00:09 | 2026-10-25 00:16 |
 
 ## In flight
-- LD-18 · done 2026-10-25 02:32: committed; pushing and deploying (the chosen option said "then deploy"). Next: live Test chat on Gemini to confirm.
+- LD-18 · LIVE 2026-10-25 02:35 (deploy dmYiW_wKTQp-S0RudOlKt at 253e0c8, done in 31 s). Live Test chat on Gemini Flash-Lite: two areas → two searches (Dubai Marina, JVC), 3.3 s; Persian lead → no invented payment method, it asked cash or mortgage instead, 3.5 s.
 - 2026-10-25 01:49 · Production LLM: deepinfra / google/gemini-3.1-flash-lite (user's choice after the benchmark; live test chat 4.2 s, searched, saved area/bedrooms/name/budget). OpenAI has no credits, so openai models fail the settings check.
 - LD-16 + LD-17 · LIVE 2026-10-25 02:04 (pushed 3fc1958..760e395, Dokploy deploy live ~40 s later): health 200; /playground and /leads/1 200; playground API signed out 401, cross-site 403; live CSS index-DeIswPSb.css = local build; log: inventory connected, 6 tools. Unchecked: a signed-in look at the desktop layout on the live site (Chrome didn't respond).
 - LD-11 · orchestrator · LIVE at https://prima.qualibot.pro since 20:34 (deploys b9KPEFwZ0NF8y-w_UWLjH, dTaw219Cva670SWJmwra5 at 23766b1): health 200, SPA/manifest/deep link 200, http→https 301, Let's Encrypt to 2027-01-22, /api unauth 401, MCP inventory connected with 6 tools. Remaining for LD-11: the user's phone test (README → Manual test). repo Rezasz/prima-lead-desk (private) pushed at c561d65. Dokploy project `prima` (xtgm-CF9kmIRcoRTzok2O), compose `lead-desk` (ZX7Dart8J2EvaWZ8LtpfG, appName prima-lead-desk-jvqtbk), github provider Yg1aMXRdIPOy-CNbpgdVs, branch main, ./docker-compose.prod.yml, autoDeploy off; loadServices(fetch) → [lead-desk]. Environment prefilled with non-secret values and blank secrets; waiting for the user to fill it. NEVER call compose-saveEnvironment again: reads come back redacted, so a save would wipe the user's secrets.
