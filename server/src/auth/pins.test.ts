@@ -125,6 +125,18 @@ describe('issuePin', () => {
     expect(row(agent.id).pin_hash).toBe(old);
   });
 
+  it('checks the link status before generating or sending anything', async () => {
+    const old = hash('1234');
+    const agent = seedAgent(deps.db, { pin_hash: old });
+    // A sender that would still deliver: only the status check can stop the PIN going out.
+    for (const status of ['unlinked', 'waiting_qr', 'logged_out'] as const) {
+      deps.waSender.status = () => ({ owner: 'business', status, qr_data_url: null, linked_number: null });
+      expect(await createAgentPins(deps).issuePin(agent.id), status).toEqual({ ok: false, error: 'whatsapp_not_linked' });
+    }
+    expect(deps.waSender.sent).toEqual([]);
+    expect(row(agent.id).pin_hash).toBe(old);
+  });
+
   it('keeps the old PIN when the send fails', async () => {
     const old = hash('1234');
     const agent = seedAgent(deps.db, { pin_hash: old });
