@@ -27,7 +27,7 @@ LD-0 merged on main: full gate green (typecheck, server 52/52, smoke 1/1, web 6/
 | LD-5 | Web: agents, playbooks, settings, My WhatsApp, My leads | todo | | |
 | LD-6 | AI engine and playbooks API | active | 2026-10-24 17:55 | |
 | LD-7 | Agents and leads API | todo | | |
-| LD-8 | Portal webhooks | todo | | |
+| LD-8 | Portal webhooks | active | 2026-10-24 17:59 | |
 | LD-9 | Handover | done | 2026-10-24 17:50 | 2026-10-24 17:57 |
 | LD-13 | Reports | todo | | |
 | LD-14 | Agent WhatsApp observer | todo | | |
@@ -39,7 +39,8 @@ LD-0 merged on main: full gate green (typecheck, server 52/52, smoke 1/1, web 6/
 Base for all: main @ 0012ffc. Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
 - LD-2 · general-purpose (opus, high) · branch ld-2 · worktree .claude/worktrees/agent-a0166861b36c61d21 · review: yes
 - LD-1 · implementer (sonnet, high) · branch ld-1 · worktree .claude/worktrees/agent-abaa763eb8dfea819 · review: yes
-- LD-6 · general-purpose (opus, high) · branch ld-6 · base main @ 2a5329a
+- LD-6 · general-purpose (opus, high) · branch ld-6 · base main @ f1cc611
+- LD-8 · implementer (sonnet, high) · branch ld-8 · base main @ f1cc611 · review: yes
 
 ## Needs you
 - [ ] 2026-10-24 · `web/public/logo.png` and `web/public/crest.png` (the UI falls back to a "P" monogram until they exist)
