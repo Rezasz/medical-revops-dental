@@ -5,7 +5,7 @@ next: LD-10 · wire-up (after LD-5, LD-7, LD-13, LD-14)
 tests: server 371/371 · smoke 1/1 · web 13/13 (2026-10-24, full gate after LD-1)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-24 18:14 +04
+updated: 2026-10-24 18:15 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -13,7 +13,7 @@ updated: 2026-10-24 18:14 +04
 Spec: `docs/spec.md` (verbatim). Plan + task contracts: `docs/plan.md`. Orchestrator: Opus 5.5, high effort.
 
 ## Current state
-Merged on main: LD-0, LD-1, LD-2, LD-3, LD-4, LD-6, LD-8, LD-9 (1 merge since the last full gate). Full gate after LD-1 green: build, server 371/371, web 13/13, smoke 1/1. Services are still stubs in main.ts until LD-10.
+Merged on main: LD-0, LD-1, LD-2, LD-3, LD-4, LD-6, LD-5, LD-8, LD-9 (2 merges since the last full gate). Full gate after LD-1 green: build, server 371/371, web 13/13, smoke 1/1. Services are still stubs in main.ts until LD-10.
 
 ## Tasks
 
@@ -24,7 +24,7 @@ Merged on main: LD-0, LD-1, LD-2, LD-3, LD-4, LD-6, LD-8, LD-9 (1 merge since th
 | LD-2 | Auth and sessions | done | 2026-10-24 17:42 | 2026-10-24 18:11 |
 | LD-3 | LLM, MCP, Bitrix clients, settings API | done | 2026-10-24 17:42 | 2026-10-24 17:54 |
 | LD-4 | Web: login, leads list, lead detail | done | 2026-10-24 17:42 | 2026-10-24 17:48 |
-| LD-5 | Web: agents, playbooks, settings, My WhatsApp, My leads | active | 2026-10-24 18:10 | |
+| LD-5 | Web: agents, playbooks, settings, My WhatsApp, My leads | done | 2026-10-24 18:10 | 2026-10-24 18:15 |
 | LD-6 | AI engine and playbooks API | done | 2026-10-24 17:55 | 2026-10-24 18:09 |
 | LD-7 | Agents and leads API | active | 2026-10-24 18:12 | |
 | LD-8 | Portal webhooks | done | 2026-10-24 17:59 | 2026-10-24 18:14 |
@@ -37,7 +37,6 @@ Merged on main: LD-0, LD-1, LD-2, LD-3, LD-4, LD-6, LD-8, LD-9 (1 merge since th
 
 ## In flight
 Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
-- LD-5 · implementer (sonnet, medium) · branch ld-5 · base main @ 600efcd · no review
 - LD-13 · implementer (sonnet, high) · branch ld-13 · base main @ 8316b50 · no review
 - LD-7 · implementer (sonnet, high) · branch ld-7 · base main @ merge of ld-1 · no review
 - LD-14 · general-purpose (opus, high) · branch ld-14 · base main @ merge of ld-1 · review: yes (opus)
@@ -57,7 +56,7 @@ Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and r
 - LD-1: offline 'append' messages replay into the AI without a staleness cut-off.
 - LD-9: re-assigning a handed_over lead resends both messages (allowed); lead-send failures other than not_on_whatsapp are only logged.
 - LD-3: Bitrix response shapes (findbycomm, lead.add) assumed — replace with captures; SOURCE_ID mapping needs the admin's Bitrix source list; MCP tool names are not checked against OpenAI's name pattern; no periodic MCP ping.
-- LD-4: lead screens not yet exercised against the real API (check after LD-7 merges).
+- LD-4/LD-5: web screens not yet exercised in a browser against the real API (check in LD-10 smoke / LD-12). LD-5: .detail-grid/.chip CSS duplicated per feature; MyWhatsApp does not retry a failed first load.
 
 ## Decisions
 - 2026-10-24 · `portal_inbox` table beyond spec §3: holds portal payloads we cannot parse yet (a lead needs a phone).
