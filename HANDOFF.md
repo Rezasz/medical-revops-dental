@@ -5,7 +5,7 @@ next: LD-3, LD-2, LD-1, LD-4 · dispatch
 tests: server 52/52 · smoke 1/1 · web 6/6 (2026-10-24)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-24 17:47 +04
+updated: 2026-10-24 17:42 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -20,10 +20,10 @@ LD-0 merged on main: full gate green (typecheck, server 52/52, smoke 1/1, web 6/
 | ID | Task | Status | Started | Finished |
 |---|---|---|---|---|
 | LD-0 | Foundation | done | 2026-10-24 17:30 | 2026-10-24 17:47 |
-| LD-1 | WhatsApp sessions, QR API, business number | todo | | |
-| LD-2 | Auth and sessions | todo | | |
-| LD-3 | LLM, MCP, Bitrix clients, settings API | todo | | |
-| LD-4 | Web: login, leads list, lead detail | todo | | |
+| LD-1 | WhatsApp sessions, QR API, business number | active | 2026-10-24 17:42 | |
+| LD-2 | Auth and sessions | active | 2026-10-24 17:42 | |
+| LD-3 | LLM, MCP, Bitrix clients, settings API | active | 2026-10-24 17:42 | |
+| LD-4 | Web: login, leads list, lead detail | active | 2026-10-24 17:42 | |
 | LD-5 | Web: agents, playbooks, settings, My WhatsApp, My leads | todo | | |
 | LD-6 | AI engine and playbooks API | todo | | |
 | LD-7 | Agents and leads API | todo | | |
@@ -36,7 +36,11 @@ LD-0 merged on main: full gate green (typecheck, server 52/52, smoke 1/1, web 6/
 | LD-11 | Deploy, README | todo | | |
 
 ## In flight
-Nothing.
+Base for all: main @ 0012ffc. Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
+- LD-3 · implementer (sonnet, high) · branch ld-3 · worktree .claude/worktrees/agent-a2c6b2fca12c32c85
+- LD-2 · general-purpose (opus, high) · branch ld-2 · worktree .claude/worktrees/agent-a0166861b36c61d21 · review: yes
+- LD-1 · implementer (sonnet, high) · branch ld-1 · worktree .claude/worktrees/agent-abaa763eb8dfea819 · review: yes
+- LD-4 · implementer (sonnet, medium) · branch ld-4 · worktree .claude/worktrees/agent-aed23677d53d5ae9a
 
 ## Needs you
 - [ ] 2026-10-24 · `web/public/logo.png` and `web/public/crest.png` (the UI falls back to a "P" monogram until they exist)

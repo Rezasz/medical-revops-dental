@@ -12,3 +12,4 @@ coverage/
 .DS_Store
 *.log
 web/dev-dist/
+.claude/worktrees/
