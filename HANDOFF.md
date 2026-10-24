@@ -20,7 +20,7 @@ LD-0 merged on main: full gate green (typecheck, server 52/52, smoke 1/1, web 6/
 | ID | Task | Status | Started | Finished |
 |---|---|---|---|---|
 | LD-0 | Foundation | done | 2026-10-24 17:30 | 2026-10-24 17:47 |
-| LD-1 | WhatsApp sessions, QR API, business number | active | 2026-10-24 17:42 | |
+| LD-1 | WhatsApp sessions, QR API, business number | review | 2026-10-24 17:42 | |
 | LD-2 | Auth and sessions | review | 2026-10-24 17:42 | |
 | LD-3 | LLM, MCP, Bitrix clients, settings API | done | 2026-10-24 17:42 | 2026-10-24 17:54 |
 | LD-4 | Web: login, leads list, lead detail | done | 2026-10-24 17:42 | 2026-10-24 17:48 |
@@ -38,7 +38,7 @@ LD-0 merged on main: full gate green (typecheck, server 52/52, smoke 1/1, web 6/
 ## In flight
 Base for all: main @ 0012ffc. Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
 - LD-2 · implementation done (2 commits on ld-2, 45 tests) · REVIEW in flight: reviewer (opus), detached checkout of ld-2, report → .agents/LD-2/review.md
-- LD-1 · implementer (sonnet, high) · branch ld-1 · worktree .claude/worktrees/agent-abaa763eb8dfea819 · review: yes
+- LD-1 · implementation done (2 commits on ld-1, 114 tests) · REVIEW in flight: reviewer (opus), detached checkout of ld-1, report → .agents/LD-1/review.md
 - LD-6 · general-purpose (opus, high) · branch ld-6 · base main @ f1cc611
 - LD-8 · implementer (sonnet, high) · branch ld-8 · base main @ f1cc611 · review: yes
 
@@ -49,6 +49,8 @@ Base for all: main @ 0012ffc. Each agent works in its own Agent-tool worktree on
 - [ ] 2026-10-24 · Captured Bitrix responses (crm.duplicate.findbycomm, crm.lead.add) to replace the minimal bodies the Bitrix tests use
 
 ## Follow-ups
+- LD-1 manual test with a real phone: QR rotation + 515 reopen, linked_number + mismatch, upsert normalisation (text, captions, media, LID→phone, append), own-send echo not pausing, onWhatsApp on unregistered number, typing visible, restoreAll after restart, unlink removes device, phone logout → Relink, agent session never sends.
+- LD-1: offline 'append' messages replay into the AI without a staleness cut-off.
 - LD-9: re-assigning a handed_over lead resends both messages (allowed); lead-send failures other than not_on_whatsapp are only logged.
 - LD-3: Bitrix response shapes (findbycomm, lead.add) assumed — replace with captures; SOURCE_ID mapping needs the admin's Bitrix source list; MCP tool names are not checked against OpenAI's name pattern; no periodic MCP ping.
 - LD-4: lead screens not yet exercised against the real API (check after LD-7 merges).
