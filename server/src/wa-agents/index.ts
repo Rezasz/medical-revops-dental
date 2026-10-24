@@ -37,6 +37,9 @@ export function createAgentObserver(deps: AppDeps): AgentChatObserver {
       if (!text) return;
       const phone = msg.remote_phone;
 
+      // Set once the chat is known to be with this agent's lead. Until then a failure is as private
+      // as the chat itself, so it is not logged at all.
+      let matched: number | null = null;
       try {
         const leadId = tx(deps.db, (db) => {
           const lead = db
@@ -47,6 +50,7 @@ export function createAgentObserver(deps: AppDeps): AgentChatObserver {
             )
             .get(phone, agentId) as { id: number; status: LeadStatus } | undefined;
           if (!lead) return null;
+          matched = lead.id;
           const stored = insertMessage(db, {
             lead_id: lead.id,
             direction: msg.from_me ? 'out' : 'in',
@@ -63,7 +67,7 @@ export function createAgentObserver(deps: AppDeps): AgentChatObserver {
         });
         if (leadId !== null) deps.log.debug({ agentId, leadId }, 'agent chat message stored');
       } catch (err) {
-        deps.log.error({ agentId, err: errName(err) }, 'agent chat message failed');
+        if (matched !== null) deps.log.error({ agentId, leadId: matched, err: errName(err) }, 'agent chat message failed');
       }
     },
   };

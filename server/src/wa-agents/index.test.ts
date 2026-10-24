@@ -1,3 +1,4 @@
+import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Agent, AgentChatObserver, LeadStatus, WaInbound } from '../contracts.js';
 import { getLead, listMessages } from '../db/index.js';
@@ -278,8 +279,8 @@ describe('drops everything else, before storing or logging', () => {
 });
 
 describe('errors', () => {
-  it('a storage error logs only agentId and the error name, never phone or text, and does not throw', async () => {
-    seedLead(c.tmp.db, { phone: PHONE, status: 'contacted', agent_id: c.me.id });
+  it('a storage error after a lead matched logs only agentId, leadId and the error name, never phone or text, and does not throw', async () => {
+    const lead = seedLead(c.tmp.db, { phone: PHONE, status: 'contacted', agent_id: c.me.id });
     // The SQLite error message carries both the text and the lead's phone.
     c.tmp.db.exec(`CREATE TRIGGER leak BEFORE INSERT ON messages
       BEGIN SELECT RAISE(ABORT, 'leaked ' || NEW.text || ' ' || (SELECT phone FROM leads WHERE id = NEW.lead_id)); END`);
@@ -289,8 +290,28 @@ describe('errors', () => {
     expect(lines).toHaveLength(1);
     const { level, time: _t, pid: _p, hostname: _h, msg: _m, ...fields } = lines[0]!;
     expect(level).toBe(50);
-    expect(fields).toEqual({ agentId: c.me.id, err: 'SqliteError' });
+    expect(fields).toEqual({ agentId: c.me.id, leadId: lead.id, err: 'SqliteError' });
     expect(c.cap.text()).not.toContain('leaked');
     expectNothingPrivateLogged(c);
+  });
+
+  // Before a lead matched, the chat may be private: even "agent N had a message at T" is a leak.
+  it.each([
+    ['lookup (prepare) throws', 'prepare'],
+    ['transaction throws', 'transaction'],
+  ] as const)('a failure before any lead matched logs nothing at all: %s', async (_label, method) => {
+    const lockErr = new Database.SqliteError('database is locked', 'SQLITE_BUSY');
+    for (const phone of ['+971557777777', PHONE]) {
+      // PHONE belongs to this agent's lead: the lookup still failed, so nothing is known yet.
+      if (phone === PHONE) seedLead(c.tmp.db, { phone: PHONE, status: 'handed_over', agent_id: c.me.id });
+      const spy = vi.spyOn(c.tmp.db, method).mockImplementation(() => {
+        throw lockErr;
+      });
+      await expect(c.observer.onAgentMessage(c.me.id, wa(c.me.id, { remote_phone: phone, from_me: true }))).resolves.toBeUndefined();
+      expect(spy).toHaveBeenCalled();
+      spy.mockRestore();
+    }
+    expect(msgCount(c)).toBe(0);
+    expect(c.cap.text()).toBe('');
   });
 });

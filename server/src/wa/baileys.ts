@@ -42,12 +42,7 @@ export function createBaileysFactory(log: Logger): SocketFactory {
 
     sock.ev.on('messages.upsert', ({ messages }) => {
       // 'append' carries messages that arrived while we were offline, so both kinds are real.
-      void (async () => {
-        for (const m of messages) {
-          const msg = await normalise(sock, owner, m, log);
-          if (msg) onEvent({ type: 'message', msg });
-        }
-      })().catch((err: unknown) => log.error({ owner, err: err instanceof Error ? err.name : 'error' }, 'whatsapp message handling failed'));
+      void handleUpsert(sock, owner, messages, log, (msg) => onEvent({ type: 'message', msg }));
     });
 
     return toWaSocket(sock, readOnly);
@@ -88,7 +83,31 @@ function ownNumber(sock: Sock): string | null {
   return phoneFromPnJid(me?.phoneNumber) ?? phoneFromPnJid(me?.id);
 }
 
-async function resolvePhone(sock: Sock, key: WAMessage['key']): Promise<string | null> {
+/** What normalising needs from a Baileys socket; lets tests hand in a stub. */
+export type ResolveSurface = Pick<Sock, 'signalRepository'>;
+
+/** One messages.upsert batch, in order. Never rejects. */
+export async function handleUpsert(
+  sock: ResolveSurface,
+  owner: WaInbound['owner'],
+  messages: WAMessage[],
+  log: Logger,
+  onMessage: (msg: WaInbound) => void,
+): Promise<void> {
+  try {
+    for (const m of messages) {
+      const msg = await normalise(sock, owner, m, log);
+      if (msg) onMessage(msg);
+    }
+  } catch (err) {
+    const name = err instanceof Error ? err.name : 'error';
+    // On an agent's phone even "agent N had a message at T" is private: no owner on the line.
+    if (owner === 'business') log.error({ owner, err: name }, 'whatsapp message handling failed');
+    else log.error({ err: name }, 'agent whatsapp message handling failed');
+  }
+}
+
+async function resolvePhone(sock: ResolveSurface, key: WAMessage['key']): Promise<string | null> {
   const direct = phoneFromPnJid(key.remoteJid);
   if (direct) return direct;
   const viaAlt = phoneFromPnJid(key.remoteJidAlt);
@@ -105,7 +124,7 @@ async function resolvePhone(sock: Sock, key: WAMessage['key']): Promise<string |
 
 type MediaKind = NonNullable<WaInbound['media_kind']>;
 
-async function normalise(sock: Sock, owner: WaInbound['owner'], m: WAMessage, log: Logger): Promise<WaInbound | null> {
+export async function normalise(sock: ResolveSurface, owner: WaInbound['owner'], m: WAMessage, log: Logger): Promise<WaInbound | null> {
   const id = m.key.id;
   if (!id) return null;
   const content = normalizeMessageContent(m.message);
@@ -127,8 +146,9 @@ async function normalise(sock: Sock, owner: WaInbound['owner'], m: WAMessage, lo
   const kind = chatKindOf(m.key.remoteJid);
   const phone = kind === 'user' ? await resolvePhone(sock, m.key) : null;
   if (kind === 'user' && !phone) {
-    // Only the server part of the jid is safe to log.
-    log.warn({ owner, server: jidServer(m.key.remoteJid) }, 'whatsapp message dropped: phone not resolved');
+    // Only the server part of the jid is safe to log, and only for the business number: on an
+    // agent's phone most such chats are private, and even the line itself would record one.
+    if (owner === 'business') log.warn({ owner, server: jidServer(m.key.remoteJid) }, 'whatsapp message dropped: phone not resolved');
     return null;
   }
 

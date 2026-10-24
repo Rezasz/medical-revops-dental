@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { captureLogger } from '../../test/helpers.js';
-import { toWaSocket, type SendSurface } from './baileys.js';
+import type { WAMessage } from '@whiskeysockets/baileys';
+import type { WaInbound } from '../contracts.js';
+import { handleUpsert, normalise, toWaSocket, type ResolveSurface, type SendSurface } from './baileys.js';
 
 // The adapter cannot be driven without a real phone; this proves the pinned Baileys build loads
 // under Node ESM and exports every name the adapter imports.
@@ -57,5 +59,74 @@ describe('toWaSocket send wrapper', () => {
     await ws.logout();
     ws.close();
     expect(calls).toEqual(['logout', 'end']);
+  });
+});
+
+// Minimal WAMessage objects: only the fields normalise reads, checked against Baileys' own types.
+function waMsg(remoteJid: string, text = 'SECRET-BODY'): WAMessage {
+  return { key: { id: 'WAID1', remoteJid, fromMe: false }, message: { conversation: text }, messageTimestamp: 1_790_000_000 };
+}
+
+/** A socket whose LID mapping knows nobody, like a fresh LID-addressed chat. */
+const noLidMapping = { signalRepository: { lidMapping: { getPNForLID: async () => null } } } as unknown as ResolveSurface;
+
+describe('privacy of agent sockets in the adapter', () => {
+  it('an unresolved LID chat on an agent socket is dropped without a log line', async () => {
+    const cap = captureLogger();
+    expect(await normalise(noLidMapping, 'agent:7', waMsg('123456789012345@lid'), cap.log)).toBeNull();
+    expect(cap.text()).toBe('');
+  });
+
+  it('an unresolved LID chat on the business socket is dropped with a warn naming only the jid server', async () => {
+    const cap = captureLogger();
+    expect(await normalise(noLidMapping, 'business', waMsg('123456789012345@lid'), cap.log)).toBeNull();
+    const lines = cap.lines();
+    expect(lines).toHaveLength(1);
+    const { level, time: _t, pid: _p, hostname: _h, msg: _m, ...fields } = lines[0]!;
+    expect(level).toBe(40);
+    expect(fields).toEqual({ owner: 'business', server: 'lid' });
+    expect(cap.text()).not.toContain('123456789012345');
+    expect(cap.text()).not.toContain('SECRET-BODY');
+  });
+
+  it('a handling failure on an agent socket logs a line without the owner', async () => {
+    const cap = captureLogger();
+    const boom = (): void => {
+      throw new Error('contains SECRET-BODY');
+    };
+    await expect(handleUpsert(noLidMapping, 'agent:7', [waMsg('971551234567@s.whatsapp.net')], cap.log, boom)).resolves.toBeUndefined();
+    const lines = cap.lines();
+    expect(lines).toHaveLength(1);
+    const { level, time: _t, pid: _p, hostname: _h, msg: _m, ...fields } = lines[0]!;
+    expect(level).toBe(50);
+    expect(fields).toEqual({ err: 'Error' });
+    expect(cap.text()).not.toContain('agent:7');
+    expect(cap.text()).not.toContain('971551234567');
+    expect(cap.text()).not.toContain('SECRET-BODY');
+  });
+
+  it('a handling failure on the business socket keeps the owner', async () => {
+    const cap = captureLogger();
+    const boom = (): void => {
+      throw new Error('x');
+    };
+    await handleUpsert(noLidMapping, 'business', [waMsg('971551234567@s.whatsapp.net')], cap.log, boom);
+    expect(cap.lines()).toMatchObject([{ level: 50, owner: 'business', err: 'Error' }]);
+  });
+
+  it('messages that normalise are handed on in order', async () => {
+    const cap = captureLogger();
+    const seen: WaInbound[] = [];
+    await handleUpsert(
+      noLidMapping,
+      'agent:7',
+      [waMsg('971551234567@s.whatsapp.net', 'one'), waMsg('971551234568@s.whatsapp.net', 'two')],
+      cap.log,
+      (m) => void seen.push(m),
+    );
+    expect(seen.map((m) => [m.owner, m.remote_phone, m.text])).toEqual([
+      ['agent:7', '+971551234567', 'one'],
+      ['agent:7', '+971551234568', 'two'],
+    ]);
   });
 });
