@@ -168,6 +168,6 @@ export function createStubServices(): Omit<AppDeps, 'env' | 'db' | 'log'> {
     assign: async () => ({ ok: false, error: 'not wired' }),
   };
   const pins: AgentPins = { issuePin: async () => ({ ok: false, error: 'whatsapp_not_linked' }) };
-  const portals: Portals = { resumePending: async () => {} };
+  const portals: Portals = { receive: async () => ({ status: 202, lead_id: null }), resumePending: async () => {} };
   return { waSessions, waSender, agentObserver, chatModel, tools, bitrix, ai, handover, pins, portals };
 }

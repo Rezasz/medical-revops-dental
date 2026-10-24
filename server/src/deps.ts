@@ -1,4 +1,5 @@
 import type {
+  PortalSource,
   AgentChatObserver,
   AgentPins,
   AiEngine,
@@ -18,6 +19,12 @@ export type Logger = PinoLogger;
 
 /** Portal webhooks service (LD-8). */
 export interface Portals {
+  /**
+   * One delivery whose secret was already verified. Stores synchronously and schedules the rest
+   * (Bitrix, delayed opening message) in-process. Returns the HTTP status to answer:
+   * 200 new lead or repeated external_id, 202 payload kept in portal_inbox (no parser for its shape yet).
+   */
+  receive(source: PortalSource, payload: unknown): Promise<{ status: 200 | 202; lead_id: number | null }>;
   /** At startup: retry portal leads with no opening_sent_at or with bitrix_sync_error. */
   resumePending(): Promise<void>;
 }

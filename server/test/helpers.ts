@@ -441,9 +441,19 @@ export function fakePins(): FakePins {
   };
 }
 
-export function fakePortals(): Portals & { resumed: number } {
-  const p = {
+export interface FakePortals extends Portals {
+  resumed: number;
+  received: { source: string; payload: unknown }[];
+}
+
+export function fakePortals(): FakePortals {
+  const p: FakePortals = {
     resumed: 0,
+    received: [],
+    async receive(source, payload) {
+      p.received.push({ source, payload });
+      return { status: 202, lead_id: null };
+    },
     async resumePending() {
       p.resumed += 1;
     },
@@ -461,7 +471,7 @@ export interface TestDeps extends AppDeps {
   ai: FakeAi;
   handover: FakeHandover;
   pins: FakePins;
-  portals: Portals & { resumed: number };
+  portals: FakePortals;
 }
 
 /**
