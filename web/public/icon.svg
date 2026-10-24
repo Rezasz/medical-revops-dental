@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#1F2A5E"/>
-  <circle cx="256" cy="256" r="176" fill="none" stroke="#B08D3C" stroke-width="14"/>
-  <text x="256" y="322" text-anchor="middle" font-family="Georgia, 'Playfair Display', serif" font-size="200" font-weight="700" fill="#B08D3C">P</text>
-</svg>

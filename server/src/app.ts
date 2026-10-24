@@ -3,7 +3,7 @@ import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyBaseLogger, type FastifyError, type FastifyInstance } from 'fastify';
 import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pino } from 'pino';
 import { registerAuth } from './auth/index.js';
@@ -97,7 +97,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await reportRoutes(app, deps);
   await webhookRoutes(app, deps);
 
-  const webDist = env.WEB_DIST ?? join(SERVER_DIR, '..', 'web', 'dist');
+  // @fastify/static needs an absolute root; .env may give a path relative to the working dir.
+  const webDist = env.WEB_DIST ? resolve(env.WEB_DIST) : join(SERVER_DIR, '..', 'web', 'dist');
   const hasWeb = existsSync(join(webDist, 'index.html'));
   if (hasWeb) {
     await app.register(fastifyStatic, { root: webDist, wildcard: false, index: ['index.html'] });

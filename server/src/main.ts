@@ -4,6 +4,7 @@ import { buildApp, createLogger, createStubServices } from './app.js';
 import { initSettings, openDb } from './db/index.js';
 import type { AppDeps } from './deps.js';
 import { loadEnvOrExit } from './env.js';
+import { wireServices } from './services.js';
 
 const env = loadEnvOrExit();
 const log = createLogger(env);
@@ -11,8 +12,10 @@ const db = openDb(join(env.DATA_DIR, 'lead-desk.sqlite'));
 initSettings(db, { llm_provider: env.LLM_PROVIDER, llm_model: env.LLM_MODEL });
 ensureSeedPlaybooks(db);
 
-// LD-10 replaces the stubs with the real services.
+// Stubs first so every field exists, then the real services replace them (the agent observer
+// stays a stub until LD-14 lands).
 const deps: AppDeps = { env, db, log, ...createStubServices() };
+wireServices(deps);
 
 const app = await buildApp(deps);
 await app.listen({ host: '0.0.0.0', port: env.PORT });

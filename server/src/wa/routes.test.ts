@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { WaMeResponse, WaSessionView } from '../contracts.js';
 import { authCookie, buildTestApp, makeDeps, seedAgent, testEnv, tmpDb, type TestApp } from '../../test/helpers.js';
 import { buildApp } from '../app.js';
@@ -155,7 +155,11 @@ describe('/api/whatsapp/me over the real sessions', () => {
       await call(ca, 'POST', `${ME}/link`);
       fake.last('business').emit({ type: 'qr', qr: 'business-qr' });
       fake.last(`agent:${a.id}`).emit({ type: 'qr', qr: 'agent-a-qr' });
-      await new Promise((r) => setTimeout(r, 50));
+      // QR images render asynchronously; a fixed sleep flaked under full-suite load.
+      await vi.waitFor(async () => {
+        expect((await call(admin, 'GET', ME)).qr_data_url).not.toBeNull();
+        expect((await call(ca, 'GET', ME)).qr_data_url).not.toBeNull();
+      });
 
       const adminView = await call(admin, 'GET', ME);
       const aView = await call(ca, 'GET', ME);

@@ -1,11 +1,11 @@
 ---
 status: active
 phase: M1 · Parallel build
-next: LD-7, LD-14 · dispatch; LD-8 fix round
-tests: server 371/371 · smoke 1/1 · web 13/13 (2026-10-24, full gate after LD-1)
+next: LD-10 · wire-up (after LD-5, LD-7, LD-13, LD-14)
+tests: server 493/493 (+2 skipped parser suites) · smoke 1/1 · web 30/30 (2026-10-24, full gate after LD-7)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-24 18:12 +04
+updated: 2026-10-24 18:28 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -13,7 +13,7 @@ updated: 2026-10-24 18:12 +04
 Spec: `docs/spec.md` (verbatim). Plan + task contracts: `docs/plan.md`. Orchestrator: Opus 5.5, high effort.
 
 ## Current state
-Merged on main: LD-0, LD-1, LD-2, LD-3, LD-4, LD-6, LD-9. Full gate after LD-1 green: build, server 371/371, web 13/13, smoke 1/1. Services are still stubs in main.ts until LD-10.
+Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gate after LD-7 green (server 493 + 2 skipped, web 30, smoke 1); a QR-test timing flake it exposed is fixed (waitFor). LD-13 merged after it (quick gate green, 1 merge since the full gate). Real services wired in main.ts.
 
 ## Tasks
 
@@ -24,31 +24,34 @@ Merged on main: LD-0, LD-1, LD-2, LD-3, LD-4, LD-6, LD-9. Full gate after LD-1 g
 | LD-2 | Auth and sessions | done | 2026-10-24 17:42 | 2026-10-24 18:11 |
 | LD-3 | LLM, MCP, Bitrix clients, settings API | done | 2026-10-24 17:42 | 2026-10-24 17:54 |
 | LD-4 | Web: login, leads list, lead detail | done | 2026-10-24 17:42 | 2026-10-24 17:48 |
-| LD-5 | Web: agents, playbooks, settings, My WhatsApp, My leads | active | 2026-10-24 18:10 | |
+| LD-5 | Web: agents, playbooks, settings, My WhatsApp, My leads | done | 2026-10-24 18:10 | 2026-10-24 18:15 |
 | LD-6 | AI engine and playbooks API | done | 2026-10-24 17:55 | 2026-10-24 18:09 |
-| LD-7 | Agents and leads API | active | 2026-10-24 18:12 | |
-| LD-8 | Portal webhooks | fix | 2026-10-24 17:59 | |
+| LD-7 | Agents and leads API | done | 2026-10-24 18:12 | 2026-10-24 18:24 |
+| LD-8 | Portal webhooks | done | 2026-10-24 17:59 | 2026-10-24 18:14 |
 | LD-9 | Handover | done | 2026-10-24 17:50 | 2026-10-24 17:57 |
-| LD-13 | Reports | todo | | |
-| LD-14 | Agent WhatsApp observer | active | 2026-10-24 18:12 | |
-| LD-10 | Wire-up and smoke test | todo | | |
+| LD-13 | Reports | done | 2026-10-24 18:14 | 2026-10-24 18:27 |
+| LD-14 | Agent WhatsApp observer | review | 2026-10-24 18:12 | |
+| LD-15 | Web design pass to the training guide | active | 2026-10-24 18:24 | |
+| LD-10 | Wire-up and smoke test | active | 2026-10-24 18:17 | |
 | LD-12 | Final review | todo | | |
 | LD-11 | Deploy, README | todo | | |
 
 ## In flight
+- LD-15 · implementer (sonnet, high) · branch ld-15 · base main · web visuals per docs/design.md (not reports, owned by LD-13) · no review
+- LD-10 · orchestrator · on main: `server/src/services.ts` wireServices(deps) wires every merged service in main.ts (agent observer still a stub until LD-14). Boot check with placeholder env: health ok, SPA deep link 200, 401s correct, no warnings. Remaining: observer, AgentCard on My leads, smoke flow test.
 Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
-- LD-5 · implementer (sonnet, medium) · branch ld-5 · base main @ 600efcd · no review
-- LD-8 · review CHANGES REQUIRED (55 plants, 48 caught; opening sent after the lead already wrote, untested pause check) → fix round 1 in flight on ld-8 (same implementer), report → .agents/LD-8/fix1.md
-- LD-7 · implementer (sonnet, high) · branch ld-7 · base main @ merge of ld-1 · no review
-- LD-14 · general-purpose (opus, high) · branch ld-14 · base main @ merge of ld-1 · review: yes (opus)
+- LD-14 · implementation done (436b53c, 44 tests, 18 plants) · REVIEW in flight: reviewer (opus), report → .agents/LD-14/review.md
 
 ## Needs you
-- [ ] 2026-10-24 · `web/public/logo.png` and `web/public/crest.png` (the UI falls back to a "P" monogram until they exist)
+- [x] 2026-10-24 · `web/public/logo.png` and `web/public/crest.png` — taken from the training guide PDF (2026-10-24)
+- [ ] 2026-10-24 · A high-resolution crest (≥ 512 px, ideally transparent PNG or SVG): the PWA icons are upscaled from the guide's 136 px crest and look soft
 - [ ] 2026-10-24 · Real Bayut and Property Finder webhook samples in `server/fixtures/{bayut,propertyfinder}/*.json` (until then the endpoints store the payload in `portal_inbox`, return 202 and log top-level keys)
 - [ ] 2026-10-24 · Credentials for `.env`: ADMIN_*, WA_BUSINESS_NUMBER, SESSION_SECRET, OPENAI/DEEPINFRA keys, MCP_SERVERS, BITRIX_WEBHOOK_URL + BITRIX_QUALIFIED_STATUS_ID, BAYUT/PF webhook secrets
 - [ ] 2026-10-24 · Captured Bitrix responses (crm.duplicate.findbycomm, crm.lead.add) to replace the minimal bodies the Bitrix tests use
 
 ## Follow-ups
+- LD-7: lead list capped at 500 rows (no pagination); unlink throwing after deactivation commit → 500 (admin retries unlink); duplicate-WhatsApp pre-check redundant with the UNIQUE catch. Admin may use the status route (actor admin).
+- LD-13: leaderboard stacks overlapping raw counts (per spec wording); admin AgentCard has no leads link (no agent filter in LeadListQuery); funnel is non-monotonic when a stage is skipped; phone-width layout of reports unchecked.
 - LD-8 review minors: non-JSON (form-encoded) portal bodies get 415 before auth, so a form-encoded first delivery is lost (spec §5 says JSON only — revisit when real samples arrive); a send_failed retry could duplicate the opening if the real sender reports send_failed after WhatsApp accepted it (check in LD-10); webhook secrets have no minimum length (env.ts, hardening pass: min 24) and the routes have no rate limit.
 - LD-6: the final no-tools call after 5 tool rounds carries tool history without `tools` — verify against OpenAI/DeepInfra in the smoke/manual test.
 - LD-1 review minors: our message ids are 'LD'+20 hex (not Baileys' format — check on a real phone or use Baileys' generator); 'composing' sent without 'available' (typing may not show); isOnWhatsApp lookups bypass the send queue; leftover waiting_qr/linked rows of skipped owners count toward the 25 cap; link() starts a socket before 404 for a deleted agent.
@@ -57,7 +60,7 @@ Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and r
 - LD-1: offline 'append' messages replay into the AI without a staleness cut-off.
 - LD-9: re-assigning a handed_over lead resends both messages (allowed); lead-send failures other than not_on_whatsapp are only logged.
 - LD-3: Bitrix response shapes (findbycomm, lead.add) assumed — replace with captures; SOURCE_ID mapping needs the admin's Bitrix source list; MCP tool names are not checked against OpenAI's name pattern; no periodic MCP ping.
-- LD-4: lead screens not yet exercised against the real API (check after LD-7 merges).
+- LD-4/LD-5: web screens not yet exercised in a browser against the real API (check in LD-10 smoke / LD-12). LD-5: .detail-grid/.chip CSS duplicated per feature; MyWhatsApp does not retry a failed first load.
 
 ## Decisions
 - 2026-10-24 · `portal_inbox` table beyond spec §3: holds portal payloads we cannot parse yet (a lead needs a phone).
@@ -66,11 +69,10 @@ Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and r
 - 2026-10-24 · Bitrix Retry on a handed_over lead re-runs onQualified (LD-3 addition, kept: otherwise a failed handover update can never be retried).
 - 2026-10-24 · Send new PIN deletes the agent's sessions (signs them out everywhere) so the admin can cut off a leaked PIN; deactivating an agent (LD-7) also deletes their sessions.
 - 2026-10-24 · No sitemap/robots: the web rules' sitemap requirement targets marketing sites; this is a private signed-in app.
+- 2026-10-24 · Visual design follows the client's training guide (graphics only; spec stays authoritative): `docs/design.md`. LD-15 design pass added.
 - 2026-10-24 · No router dependency: the web shell has a ~60-line history router (spec lists no router).
 
 ## Next steps
-1. On LD-8 fix1: verify tests red-then-green per item, merge ld-8, quick gate.
 2. On LD-7 / LD-5: scope check, merge, quick gate (full gate after every 3 merges).
 3. On LD-14: dispatch the Opus reviewer (plants: other agent's lead stored, non-lead chat stored or logged, group stored, won/lost lead stored, contacted set twice), one fix round, merge.
-4. Dispatch LD-13 (reports) when a slot frees.
 5. Then LD-10 wire-up (createWhatsApp(deps) → {sessions, sender}; createAgentPins; createAiEngine; createHandover; createChatModel/PropertyTools/BitrixClient; createPortals; createAgentObserver; AgentCard on My leads; smoke flow), LD-12 final review, LD-11 deploy.

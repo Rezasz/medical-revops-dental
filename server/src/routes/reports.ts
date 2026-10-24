@@ -1,13 +1,64 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
+import { z } from 'zod';
+import { CATEGORIES, SOURCES } from '../contracts.js';
 import type { AppDeps } from '../deps.js';
-import { notImplemented } from '../http.js';
+import { intParam, requireAdmin, requireAgent, sendError } from '../http.js';
+import { agentCard, agentRows, overview, type ReportFilters } from '../reports/queries.js';
+import { daysBetween, makeRange, parseDay, type Range } from '../reports/range.js';
 
-// Stub from LD-0; LD-13 replaces this file.
-export async function reportRoutes(app: FastifyInstance, _deps: AppDeps): Promise<void> {
-  notImplemented(app, [
-    'GET /api/reports/overview',
-    'GET /api/reports/agents',
-    'GET /api/reports/agents/:id',
-    'GET /api/reports/me',
-  ]);
+const MAX_DAYS = 366;
+
+const day = z.string().refine((v) => parseDay(v) !== null, 'must be a real date, YYYY-MM-DD');
+
+const querySchema = z
+  .object({
+    from: day,
+    to: day,
+    category: z.enum(CATEGORIES).optional(),
+    source: z.enum(SOURCES).optional(),
+  })
+  .refine((q) => q.from <= q.to, { message: 'from must not be after to', path: ['to'] })
+  .refine((q) => q.from > q.to || daysBetween(q.from, q.to) <= MAX_DAYS, {
+    message: `range is at most ${MAX_DAYS} days`,
+    path: ['to'],
+  });
+
+/** Parses the shared query, or answers 400 invalid_query and returns null. */
+function parseQuery(query: unknown, reply: FastifyReply): { range: Range; filters: ReportFilters } | null {
+  const parsed = querySchema.safeParse(query);
+  if (!parsed.success) {
+    void sendError(reply, 400, 'invalid_query', parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '));
+    return null;
+  }
+  const { from, to, category, source } = parsed.data;
+  return { range: makeRange(from, to), filters: { category, source } };
+}
+
+export async function reportRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
+  app.get('/api/reports/overview', { preHandler: requireAdmin }, async (req, reply) => {
+    const q = parseQuery(req.query, reply);
+    return q ? overview(deps.db, q.range, q.filters) : reply;
+  });
+
+  app.get('/api/reports/agents', { preHandler: requireAdmin }, async (req, reply) => {
+    const q = parseQuery(req.query, reply);
+    return q ? agentRows(deps.db, q.range, q.filters) : reply;
+  });
+
+  app.get<{ Params: { id: string } }>('/api/reports/agents/:id', { preHandler: requireAdmin }, async (req, reply) => {
+    const q = parseQuery(req.query, reply);
+    if (!q) return reply;
+    const id = intParam(req.params.id);
+    const card = id === null ? null : agentCard(deps.db, id, q.range, q.filters);
+    return card ?? sendError(reply, 404, 'not_found');
+  });
+
+  // The id comes from the session only, so an agent can never ask for another agent's card.
+  app.get('/api/reports/me', { preHandler: requireAgent }, async (req, reply) => {
+    const q = parseQuery(req.query, reply);
+    if (!q) return reply;
+    const user = req.user;
+    const card = user?.role === 'agent' ? agentCard(deps.db, user.agent_id, q.range, q.filters) : null;
+    return card ?? sendError(reply, 404, 'not_found');
+  });
 }

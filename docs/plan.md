@@ -263,6 +263,13 @@ dropped by `wa_message_id`.
 Acceptance: stores own assigned lead both directions; drops other agent's lead, unassigned number, group, status,
 won/lost lead; first outbound sets contacted once; logger spy sees nothing for dropped chats.
 
+## LD-15 — Web design pass to the training guide
+
+Files: `web/src/styles.css`, `web/src/ui/**` (visuals and additive props only — no export or prop removed or
+renamed), `web/src/app/Shell.tsx`, `web/src/features/{login,leads,agents,playbooks,settings,my-leads}/**` (not
+`reports`, which LD-13 owns). Brings the screens to `docs/design.md` (from the client's training guide). No
+behaviour, route or API change. Acceptance: web typecheck, tests, build; screenshots of each screen at 390 px.
+
 ## LD-10 — Wire-up and smoke test
 
 Files: `server/src/app.ts`, `server/src/main.ts` (handed over), `web/src/lib/**`, `web/src/features/my-leads/**`,
@@ -290,4 +297,8 @@ README (setup, env table, linking WhatsApp, manual test), HANDOFF.
 - LD-6: AI engine (classifier, prompt order, data wrapping, 4 local tools, 5-round cap + final call, 60 s turn, mid-turn pause re-check), playbooks routes, seeds (called in main.ts). 76 tests.
 - LD-2: admin + agent sign-in, signed session cookie (bare or foreign-signed ids refused), PIN issue (6 digits, bcrypt, sent via sendToNumber, never logged/returned), 5-wrong lock 15 min, 3 locks/24 h void, 10/min/IP. A successful issuePin deletes that agent's sessions. 50 tests.
 - LD-1: interface ships as `createWhatsApp(deps, opts?) → { sessions, sender }` (shared sentIds), not two separate factories — LD-10 wires that. Agent sockets are read-only at the adapter (`toWaSocket(sock, readOnly)`). Media-only lead messages get one polite text request (only when aiMayReply) and no AI turn. Test fakes `src/**/fake-*.ts` are excluded from the build. 122 tests.
+- LD-8: webhooks (header wins over ?token=, SHA-256 + timingSafeEqual), unparsed payloads → portal_inbox 202 with ≤20 capped keys logged, repeat id 200, opening after 30–90 s unless the conversation already started / AI may not reply, in-process retry 5 min ×3, resumePending. Parsers return null until real fixtures exist. 64 tests + 2 skipped parser suites.
+- LD-5: agents, playbooks (+ Test chat with unsaved edits), settings, MyWhatsApp({role}) polling only while waiting_qr, agent My leads with the AgentCard slot marked. 24 web tests.
+- LD-7: agents CRUD (deactivate deletes sessions + unlinks; number change unlinks), agent-scoped lead reads (404 on others), admin actions with Handover error mapping, send-as-admin pauses only on success, status route (agents own lead; admin allowed). 51 tests.
+- LD-13: Dubai-window report queries (overview, per agent, card), routes (admin / me), Reports page + AgentCard (optional `animate` prop). 45 server + 19 web tests.
 - main: `server/src/lib/portalRef.ts` fixes the portal_agent_ref format shared by LD-8 and LD-9.
