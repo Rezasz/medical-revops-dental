@@ -5,7 +5,7 @@ next: LD-10 · wire-up (after LD-5, LD-7, LD-13, LD-14)
 tests: server 493/493 (+2 skipped parser suites) · smoke 1/1 · web 30/30 (2026-10-24, full gate after LD-7)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-24 18:36 +04
+updated: 2026-10-24 18:41 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -30,7 +30,7 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 | LD-8 | Portal webhooks | done | 2026-10-24 17:59 | 2026-10-24 18:14 |
 | LD-9 | Handover | done | 2026-10-24 17:50 | 2026-10-24 17:57 |
 | LD-13 | Reports | done | 2026-10-24 18:14 | 2026-10-24 18:27 |
-| LD-14 | Agent WhatsApp observer | fix | 2026-10-24 18:12 | |
+| LD-14 | Agent WhatsApp observer | done | 2026-10-24 18:12 | 2026-10-24 18:40 |
 | LD-15 | Web design pass to the training guide | active | 2026-10-24 18:24 | |
 | LD-10 | Wire-up and smoke test | active | 2026-10-24 18:17 | |
 | LD-12 | Final review | todo | | |
@@ -38,9 +38,9 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 
 ## In flight
 - LD-15 · implementer (sonnet, high) · branch ld-15 · base main · web visuals per docs/design.md (not reports, owned by LD-13) · no review
-- LD-10 · orchestrator · on main: wireServices wires every merged service; reports route lazy-loaded; smoke flow (portal → opening → chat → qualified → handover → Bitrix → reports) green, red under 3 wiring plants. Remaining: wire createAgentObserver + agent-phone step in the smoke (after LD-14 fix merges), AgentCard on My leads (after LD-15 merges).
+- LD-10 · orchestrator · on main: every service wired incl. the agent observer; smoke flow covers the agent's own WhatsApp (private chat dropped, lead chat stored, contacted). Remaining: AgentCard on My leads after LD-15 merges.
+- LD-11 · orchestrator · Dockerfile / docker-compose / .dockerignore drafted (uncommitted until the image builds: better-sqlite3 needs build tools in the image).
 Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
-- LD-14 · review CHANGES REQUIRED (33 plants, 32 caught; pre-match error logs agentId; baileys logs unresolved-LID drops on agent sockets) → fix round 1 in flight on ld-14 (same implementer, granted wa/baileys.ts + wa/sessions.ts for this round), report → .agents/LD-14/fix1.md
 
 ## Needs you
 - [x] 2026-10-24 · `web/public/logo.png` and `web/public/crest.png` — taken from the training guide PDF (2026-10-24)
@@ -71,6 +71,7 @@ Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and r
 - 2026-10-24 · Send new PIN deletes the agent's sessions (signs them out everywhere) so the admin can cut off a leaked PIN; deactivating an agent (LD-7) also deletes their sessions.
 - 2026-10-24 · No sitemap/robots: the web rules' sitemap requirement targets marketing sites; this is a private signed-in app.
 - 2026-10-24 · Visual design follows the client's training guide (graphics only; spec stays authoritative): `docs/design.md`. LD-15 design pass added.
+- 2026-10-24 · User said "go ahead" (18:38) to the plan to push and deploy when ready; the live app still needs the .env credentials.
 - 2026-10-24 · No router dependency: the web shell has a ~60-line history router (spec lists no router).
 
 ## Next steps

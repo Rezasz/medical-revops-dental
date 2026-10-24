@@ -12,8 +12,7 @@ const db = openDb(join(env.DATA_DIR, 'lead-desk.sqlite'));
 initSettings(db, { llm_provider: env.LLM_PROVIDER, llm_model: env.LLM_MODEL });
 ensureSeedPlaybooks(db);
 
-// Stubs first so every field exists, then the real services replace them (the agent observer
-// stays a stub until LD-14 lands).
+// Stubs first so every field exists, then the real services replace them.
 const deps: AppDeps = { env, db, log, ...createStubServices() };
 wireServices(deps);
 

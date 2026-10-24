@@ -7,6 +7,7 @@ import { createChatModel } from './llm/index.js';
 import { createPropertyTools } from './mcp/index.js';
 import { createPortals, type PortalsOptions } from './portals/index.js';
 import { createWhatsApp, type WhatsAppOpts } from './wa/index.js';
+import { createAgentObserver } from './wa-agents/index.js';
 
 /** Test seams for the smoke test; production passes none. */
 export interface ServiceOpts {
@@ -32,4 +33,5 @@ export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
   deps.handover = createHandover(deps);
   deps.pins = createAgentPins(deps);
   deps.portals = createPortals(deps, opts.portals);
+  deps.agentObserver = createAgentObserver(deps);
 }

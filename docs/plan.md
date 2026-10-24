@@ -301,4 +301,6 @@ README (setup, env table, linking WhatsApp, manual test), HANDOFF.
 - LD-5: agents, playbooks (+ Test chat with unsaved edits), settings, MyWhatsApp({role}) polling only while waiting_qr, agent My leads with the AgentCard slot marked. 24 web tests.
 - LD-7: agents CRUD (deactivate deletes sessions + unlinks; number change unlinks), agent-scoped lead reads (404 on others), admin actions with Handover error mapping, send-as-admin pauses only on success, status route (agents own lead; admin allowed). 51 tests.
 - LD-13: Dubai-window report queries (overview, per agent, card), routes (admin / me), Reports page + AgentCard (optional `animate` prop). 45 server + 19 web tests.
+- LD-14: agent observer — drops non-lead chats before any DB read or log, stores assigned-lead chats both ways, contacted on the agent's first message in the same tx; pre-match failures log nothing; agent-socket logs in wa/ carry no owner. 46 tests.
+- LD-10 (so far): `server/src/services.ts` wireServices(deps, opts) wires all services (smoke seams: whatsapp, portals, keep); reports route lazy-loaded; smoke flow end to end.
 - main: `server/src/lib/portalRef.ts` fixes the portal_agent_ref format shared by LD-8 and LD-9.

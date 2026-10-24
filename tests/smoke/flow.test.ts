@@ -79,7 +79,7 @@ describe('smoke', () => {
     expect(t.db.prepare("SELECT COUNT(*) FROM schema_migrations WHERE name = '001_init.sql'").pluck().get()).toBe(1);
   });
 
-  it('portal lead → opening → chat → qualified → handed to the agent → Bitrix → reports', async () => {
+  it('portal lead → opening → chat → qualified → handed to the agent → agent message → Bitrix → reports', async () => {
     const dataDir = mkdtempSync(join(tmpdir(), 'ld-smoke-'));
     const fake = fakeSocketFactory();
     const bitrix = fakeBitrix();
@@ -161,7 +161,19 @@ describe('smoke', () => {
     // 5. Bitrix got the lead and the handover.
     expect(bitrix.calls.map((c) => c.op)).toEqual(expect.arrayContaining(['ensureLead', 'onQualified']));
 
-    // 6. Reports count it.
+    // 6. Sara writes to the lead from her own linked WhatsApp: stored on the lead, status contacted.
+    await deps.waSessions.link(`agent:${agent.id}`);
+    const agentPhone = fake.last(`agent:${agent.id}`);
+    agentPhone.emit({ type: 'open', number: agent.whatsapp });
+    const privateChat = { owner: `agent:${agent.id}` as const, chat_kind: 'user' as const, media_kind: null, timestamp: new Date().toISOString() };
+    agentPhone.emit({ type: 'message', msg: { ...privateChat, wa_message_id: 'WA-PRIVATE-1', remote_phone: '+971509999999', from_me: true, text: 'see you tonight' } });
+    agentPhone.emit({ type: 'message', msg: { ...privateChat, wa_message_id: 'WA-AGENT-1', remote_phone: LEAD_PHONE, from_me: true, text: 'Hi Omar, Sara from Prima here.' } });
+    await until('contacted', () => lead()!.status === 'contacted');
+    expect(agentPhone.sendAttempts).toBe(0);
+    const stored = deps.db.prepare('SELECT author, agent_id, text FROM messages WHERE agent_id IS NOT NULL').all();
+    expect(stored).toEqual([{ author: 'agent', agent_id: agent.id, text: 'Hi Omar, Sara from Prima here.' }]);
+
+    // 7. Reports count it.
     vi.useRealTimers();
     const today = dubaiToday();
     const overview = (await app.inject({ url: `/api/reports/overview?from=${today}&to=${today}`, headers: { cookie: admin } })).json() as ReportOverview;
@@ -170,8 +182,9 @@ describe('smoke', () => {
     expect(overview.by_source.find((s) => s.source === 'bayut')!.count).toBe(1);
     const card = (await app.inject({ url: `/api/reports/me?from=${today}&to=${today}`, headers: { cookie: agentCookie } })).json() as AgentCardData;
     expect(card.assigned).toBe(1);
+    expect(card.contacted).toBe(1);
 
-    // 7. The agent sees the lead as theirs.
+    // 8. The agent sees the lead as theirs.
     const mine = await app.inject({ url: `/api/leads/${leadId}`, headers: { cookie: agentCookie } });
     expect(mine.statusCode).toBe(200);
   });
