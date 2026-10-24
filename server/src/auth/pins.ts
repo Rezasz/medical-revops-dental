@@ -35,12 +35,14 @@ export function createAgentPins(deps: AppDeps): AgentPins {
         deps.log.warn({ agent_id: agentId, error: sent.error }, 'pin send failed');
         return { ok: false, error: sent.error === 'not_linked' ? 'whatsapp_not_linked' : 'send_failed' };
       }
-      deps.db
-        .prepare(
+      tx(deps.db, (db) => {
+        db.prepare(
           `UPDATE agents SET pin_hash = ?, pin_failed_count = 0, pin_locked_until = NULL, pin_lockouts_24h = '[]'
            WHERE id = ?`,
-        )
-        .run(pinHash, agentId);
+        ).run(pinHash, agentId);
+        // "Send new PIN" is also the admin's way to cut off a suspected compromise: sign the agent out everywhere.
+        db.prepare('DELETE FROM sessions WHERE agent_id = ?').run(agentId);
+      });
       deps.log.info({ agent_id: agentId }, 'pin issued');
       return { ok: true };
     },

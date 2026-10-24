@@ -30,6 +30,26 @@ afterEach(() => tmp.cleanup());
 const hash = (pin: string) => bcrypt.hashSync(pin, 4);
 const row = (id: number) => getAgentRow(deps.db, id)!;
 const lockouts = (id: number) => JSON.parse(row(id).pin_lockouts_24h) as string[];
+let sessionSeq = 0;
+const insertSession = (agentId: number | null) => {
+  const id = `session-${++sessionSeq}`;
+  deps.db
+    .prepare('INSERT INTO sessions (id, role, agent_id, expires_at) VALUES (?, ?, ?, ?)')
+    .run(id, agentId === null ? 'admin' : 'agent', agentId, new Date(Date.now() + 3_600_000).toISOString());
+  return id;
+};
+const sessionIds = () => deps.db.prepare('SELECT id FROM sessions').pluck().all() as string[];
+/** Holds the next bcrypt.compare until release(); it then answers with the real comparison. */
+function holdNextCompare() {
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  const real = compareSpy.getMockImplementation()!;
+  compareSpy.mockImplementationOnce((async (pin: string, h: string) => {
+    await gate;
+    return real(pin, h);
+  }) as typeof real);
+  return () => release();
+}
 const T0 = new Date('2026-10-24T08:00:00.000Z');
 const at = (ms: number) => () => new Date(T0.getTime() + ms);
 const MIN = 60_000;
@@ -135,6 +155,32 @@ describe('issuePin', () => {
     }
     expect(deps.waSender.sent).toEqual([]);
     expect(row(agent.id).pin_hash).toBe(old);
+  });
+
+  it("signs the agent out everywhere: a new PIN deletes all of that agent's sessions", async () => {
+    const agent = seedAgent(deps.db, { pin_hash: hash('1111') });
+    const other = seedAgent(deps.db);
+    const s1 = insertSession(agent.id);
+    const s2 = insertSession(agent.id);
+    const keepOther = insertSession(other.id);
+    const keepAdmin = insertSession(null);
+    expect(await createAgentPins(deps).issuePin(agent.id)).toEqual({ ok: true });
+    const left = sessionIds();
+    expect(left).not.toContain(s1);
+    expect(left).not.toContain(s2);
+    expect(left.sort()).toEqual([keepOther, keepAdmin].sort());
+  });
+
+  it('keeps the sessions when issuePin fails', async () => {
+    const agent = seedAgent(deps.db, { pin_hash: hash('1111') });
+    const s = insertSession(agent.id);
+    deps.waSender.linked = false;
+    expect(await createAgentPins(deps).issuePin(agent.id)).toEqual({ ok: false, error: 'whatsapp_not_linked' });
+    expect(sessionIds()).toEqual([s]);
+    deps.waSender.linked = true;
+    deps.waSender.sendToNumber = async () => ({ ok: false, error: 'send_failed' });
+    expect(await createAgentPins(deps).issuePin(agent.id)).toEqual({ ok: false, error: 'send_failed' });
+    expect(sessionIds()).toEqual([s]);
   });
 
   it('keeps the old PIN when the send fails', async () => {
@@ -277,6 +323,28 @@ describe('verifyAgentPin', () => {
     expect(results.filter((r) => r.ok)).toEqual([]);
     expect(results.filter((r) => !r.ok && r.reason === 'invalid')).toHaveLength(4);
     expect(lockouts(agent.id)).toHaveLength(1);
+  });
+
+  it('refuses a right PIN when another attempt locked the agent while it was being checked', async () => {
+    const agent = seedAgent(deps.db, { pin_hash: hash('1234') });
+    for (let i = 0; i < 3; i++) await verifyAgentPin(deps.db, agent.whatsapp, '0000', at(0));
+    const release = holdNextCompare();
+    // Attempt 4 (right PIN) is still in bcrypt when attempt 5 (wrong) locks the agent.
+    const right = verifyAgentPin(deps.db, agent.whatsapp, '1234', at(1000));
+    const until = new Date(T0.getTime() + 2000 + PIN_LOCK_MS).toISOString();
+    expect(await verifyAgentPin(deps.db, agent.whatsapp, '0000', at(2000))).toEqual({ ok: false, reason: 'locked', until });
+    release();
+    expect(await right).toEqual({ ok: false, reason: 'locked', until });
+    expect(row(agent.id).pin_locked_until).toBe(until);
+  });
+
+  it('refuses a right PIN when the agent was deactivated while it was being checked', async () => {
+    const agent = seedAgent(deps.db, { pin_hash: hash('1234') });
+    const release = holdNextCompare();
+    const pending = verifyAgentPin(deps.db, agent.whatsapp, '1234');
+    deps.db.prepare('UPDATE agents SET active = 0 WHERE id = ?').run(agent.id);
+    release();
+    expect(await pending).toEqual({ ok: false, reason: 'invalid' });
   });
 
   it('rejects a right PIN whose hash was replaced while it was being checked', async () => {
