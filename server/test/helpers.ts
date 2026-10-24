@@ -67,6 +67,7 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
     LLM_PROVIDER: 'openai',
     LLM_MODEL: 'gpt-test',
     MCP_SERVERS: [],
+    MCP_TOOLS: undefined,
     BITRIX_WEBHOOK_URL: 'https://bitrix.example.test/rest/1/abc/',
     BITRIX_QUALIFIED_STATUS_ID: 'QUALIFIED',
     BAYUT_WEBHOOK_SECRET: 'bayut-secret',

@@ -50,6 +50,14 @@ describe('parseEnv', () => {
     expect(r.problems.some((p) => p.startsWith('ADMIN_MOBILE'))).toBe(true);
   });
 
+  it('reads MCP_TOOLS as a comma-separated allowlist, blank meaning every tool', () => {
+    const r = parseEnv({ ...valid, MCP_TOOLS: ' inventory__search_listings, inventory__get_listing ,' });
+    expect(r.ok && r.env.MCP_TOOLS).toEqual(['inventory__search_listings', 'inventory__get_listing']);
+    const blank = parseEnv({ ...valid, MCP_TOOLS: '' });
+    expect(blank.ok && blank.env.MCP_TOOLS).toBeUndefined();
+    expect(parseEnv({ ...valid, MCP_TOOLS: 'search_listings' }).ok).toBe(false);
+  });
+
   it('rejects malformed MCP_SERVERS', () => {
     const r = parseEnv({ ...valid, MCP_SERVERS: 'not json' });
     expect(r.ok).toBe(false);

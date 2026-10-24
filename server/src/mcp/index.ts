@@ -44,6 +44,8 @@ export function createPropertyTools(deps: AppDeps, opts: PropertyToolsOptions = 
   const connect = opts.connect ?? defaultConnect;
   const backoffMs = opts.backoffMs ?? defaultBackoff;
   const servers = new Map<string, ServerState>();
+  // Read once: tools outside the allowlist (e.g. a server's write tools) are never offered or called.
+  const allowed = deps.env.MCP_TOOLS ? new Set(deps.env.MCP_TOOLS) : null;
   let stopped = false;
 
   /** Servers echo request headers in some error bodies; status text goes to the admin UI. */
@@ -98,6 +100,7 @@ export function createPropertyTools(deps: AppDeps, opts: PropertyToolsOptions = 
         const page = await client.listTools(cursor ? { cursor } : undefined);
         for (const t of page.tools) {
           const name = `${s.cfg.name}__${t.name}`;
+          if (allowed && !allowed.has(name)) continue;
           names.set(name, t.name);
           tools.push({ name, description: t.description ?? '', parameters: t.inputSchema as Record<string, unknown> });
         }

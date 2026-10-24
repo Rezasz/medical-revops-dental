@@ -96,6 +96,19 @@ describe('createPropertyTools', () => {
     await t.tools.stop();
   });
 
+  it('with MCP_TOOLS set, offers and runs only the listed tools', async () => {
+    const made = makeDeps({ env: testEnv({ MCP_SERVERS: [cfg('alpha')], MCP_TOOLS: ['alpha__search_listings'] }) });
+    tmp = made.tmp;
+    const tools = createPropertyTools(made.deps, { connect: memoryConnect(() => propertyServer()).connect });
+    await tools.start();
+    expect(tools.list().map((x) => x.name)).toEqual(['alpha__search_listings']);
+    expect(tools.status()).toEqual([{ name: 'alpha', connected: true, tool_count: 1, error: null }]);
+    expect(await tools.call('alpha__search_listings', { query: 'marina' })).toBe('found marina');
+    // A prompt-injected call to a tool outside the list never reaches the server.
+    await expect(tools.call('alpha__broken', {})).rejects.toThrow(/Unknown or unavailable tool/);
+    await tools.stop();
+  });
+
   it('truncates each result to 8000 characters', async () => {
     const t = setup([cfg('alpha')], () => propertyServer({ onSearch: () => 'x'.repeat(20_000) }));
     await t.tools.start();

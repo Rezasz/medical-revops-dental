@@ -45,6 +45,16 @@ export const envSchema = z
       }
       return result.data;
     }),
+    /** Optional allowlist of {server}__{tool} names the AI may use; blank offers every tool. */
+    MCP_TOOLS: optional.transform((v, ctx) => {
+      if (v === undefined) return undefined;
+      const names = v.split(',').map((n) => n.trim()).filter(Boolean);
+      if (names.some((n) => !/^[A-Za-z0-9_-]+__[A-Za-z0-9_.-]+$/.test(n))) {
+        ctx.addIssue({ code: 'custom', message: 'must be comma-separated {server}__{tool} names' });
+        return z.NEVER;
+      }
+      return names.length ? names : undefined;
+    }),
     BITRIX_WEBHOOK_URL: z.url().transform((v) => (v.endsWith('/') ? v : `${v}/`)),
     BITRIX_QUALIFIED_STATUS_ID: required,
     BAYUT_WEBHOOK_SECRET: required,
