@@ -5,7 +5,7 @@ next: LD-10 · wire-up (after LD-5, LD-7, LD-13, LD-14)
 tests: server 493/493 (+2 skipped parser suites) · smoke 1/1 · web 30/30 (2026-10-24, full gate after LD-7)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-24 18:28 +04
+updated: 2026-10-24 18:36 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -30,7 +30,7 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 | LD-8 | Portal webhooks | done | 2026-10-24 17:59 | 2026-10-24 18:14 |
 | LD-9 | Handover | done | 2026-10-24 17:50 | 2026-10-24 17:57 |
 | LD-13 | Reports | done | 2026-10-24 18:14 | 2026-10-24 18:27 |
-| LD-14 | Agent WhatsApp observer | review | 2026-10-24 18:12 | |
+| LD-14 | Agent WhatsApp observer | fix | 2026-10-24 18:12 | |
 | LD-15 | Web design pass to the training guide | active | 2026-10-24 18:24 | |
 | LD-10 | Wire-up and smoke test | active | 2026-10-24 18:17 | |
 | LD-12 | Final review | todo | | |
@@ -38,9 +38,9 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 
 ## In flight
 - LD-15 · implementer (sonnet, high) · branch ld-15 · base main · web visuals per docs/design.md (not reports, owned by LD-13) · no review
-- LD-10 · orchestrator · on main: `server/src/services.ts` wireServices(deps) wires every merged service in main.ts (agent observer still a stub until LD-14). Boot check with placeholder env: health ok, SPA deep link 200, 401s correct, no warnings. Remaining: observer, AgentCard on My leads, smoke flow test.
+- LD-10 · orchestrator · on main: wireServices wires every merged service; reports route lazy-loaded; smoke flow (portal → opening → chat → qualified → handover → Bitrix → reports) green, red under 3 wiring plants. Remaining: wire createAgentObserver + agent-phone step in the smoke (after LD-14 fix merges), AgentCard on My leads (after LD-15 merges).
 Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
-- LD-14 · implementation done (436b53c, 44 tests, 18 plants) · REVIEW in flight: reviewer (opus), report → .agents/LD-14/review.md
+- LD-14 · review CHANGES REQUIRED (33 plants, 32 caught; pre-match error logs agentId; baileys logs unresolved-LID drops on agent sockets) → fix round 1 in flight on ld-14 (same implementer, granted wa/baileys.ts + wa/sessions.ts for this round), report → .agents/LD-14/fix1.md
 
 ## Needs you
 - [x] 2026-10-24 · `web/public/logo.png` and `web/public/crest.png` — taken from the training guide PDF (2026-10-24)
@@ -50,6 +50,7 @@ Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and r
 - [ ] 2026-10-24 · Captured Bitrix responses (crm.duplicate.findbycomm, crm.lead.add) to replace the minimal bodies the Bitrix tests use
 
 ## Follow-ups
+- LD-14 review: contacted events from offline 'append' messages are stamped at processing time (handover→contacted grows by an outage); let changeLeadStatus take an event time later. insertMessage sets leads.updated_at from msg.timestamp, so a late old message moves it backwards — don't sort by updated_at. Lead chats on an agent phone under an unmapped LID are dropped (not stored).
 - LD-7: lead list capped at 500 rows (no pagination); unlink throwing after deactivation commit → 500 (admin retries unlink); duplicate-WhatsApp pre-check redundant with the UNIQUE catch. Admin may use the status route (actor admin).
 - LD-13: leaderboard stacks overlapping raw counts (per spec wording); admin AgentCard has no leads link (no agent filter in LeadListQuery); funnel is non-monotonic when a stage is skipped; phone-width layout of reports unchecked.
 - LD-8 review minors: non-JSON (form-encoded) portal bodies get 415 before auth, so a form-encoded first delivery is lost (spec §5 says JSON only — revisit when real samples arrive); a send_failed retry could duplicate the opening if the real sender reports send_failed after WhatsApp accepted it (check in LD-10); webhook secrets have no minimum length (env.ts, hardening pass: min 24) and the routes have no rate limit.
