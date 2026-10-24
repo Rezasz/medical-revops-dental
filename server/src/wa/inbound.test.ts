@@ -176,6 +176,7 @@ describe('duplicates', () => {
     const m = inb();
     await c.inbound.handle(m);
     c.tmp.db.prepare(`UPDATE leads SET status = 'lost'`).run();
+    await vi.advanceTimersByTimeAsync(10); // new leads are keyed by creation time
     await c.inbound.handle({ ...m });
     expect(leadCount(c)).toBe(1);
   });
@@ -255,6 +256,21 @@ describe('media', () => {
       c.inbound.handle(inb({ text: null, media_kind: 'image' })),
     ]);
     await c.inbound.handle(inb({ text: null, media_kind: 'document' }));
+    expect(c.sender.sent.filter((s) => s.text === POLITE_TEXT_REQUEST)).toHaveLength(1);
+  });
+
+  it('asks once even while the first request is still waiting in the send queue', async () => {
+    c = setup();
+    const slow = { sendToLead: async (...args: Parameters<FakeWaSender['sendToLead']>) => {
+      await new Promise((r) => setTimeout(r, 5_000));
+      return c.sender.sendToLead(...args);
+    } };
+    c.inbound.stop();
+    c.inbound = createInbound(c.deps, { sender: slow, sentIds: c.sentIds, ownNumber: () => null });
+    const first = c.inbound.handle(inb({ text: null, media_kind: 'audio' }));
+    const second = c.inbound.handle(inb({ text: null, media_kind: 'image' }));
+    await vi.advanceTimersByTimeAsync(5_000);
+    await Promise.all([first, second]);
     expect(c.sender.sent.filter((s) => s.text === POLITE_TEXT_REQUEST)).toHaveLength(1);
   });
 
