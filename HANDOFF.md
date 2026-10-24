@@ -5,7 +5,7 @@ next: LD-12 · final review; LD-11 · deploy
 tests: server 493/493 (+2 skipped parser suites) · smoke 1/1 · web 30/30 (2026-10-24, full gate after LD-7)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-24 18:55 +04
+updated: 2026-10-24 18:59 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -33,11 +33,12 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 | LD-14 | Agent WhatsApp observer | done | 2026-10-24 18:12 | 2026-10-24 18:40 |
 | LD-15 | Web design pass to the training guide | done | 2026-10-24 18:24 | 2026-10-24 18:52 |
 | LD-10 | Wire-up and smoke test | done | 2026-10-24 18:17 | 2026-10-24 18:55 |
-| LD-12 | Final review | todo | | |
-| LD-11 | Deploy, README | todo | | |
+| LD-12 | Final review | active | 2026-10-24 18:56 | |
+| LD-11 | Deploy, README | active | 2026-10-24 18:58 | |
 
 ## In flight
-- LD-11 · orchestrator · Dockerfile / docker-compose / .dockerignore drafted (uncommitted until the image builds: better-sqlite3 needs build tools in the image).
+- LD-12 · final review (opus, general-purpose) · detached at 95fc8b7 · report → .agents/LD-12/review.md
+- LD-11 · orchestrator · Dockerfile/compose committed (image built and run locally: 398 MB, health/SPA/manifest 200, sqlite in /data), README written. Next: after LD-12 → list files, push, Dokploy app (needs .env credentials to boot).
 Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
 
 ## Needs you

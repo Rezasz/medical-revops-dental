@@ -1,0 +1,99 @@
+# Lead Desk — Prima Luxury Real Estate Broker
+
+An installable web app (PWA). An AI answers WhatsApp leads using facts from MCP property servers, qualifies each
+lead with a playbook for its category (off-plan, secondary, rental), and hands qualified leads to agents over
+WhatsApp. It keeps Bitrix24 in sync, takes Bayut and Property Finder webhooks, and has reports.
+
+It is one Node service (Fastify) with one SQLite file and a React PWA, deployed at https://prima.qualibot.pro.
+
+- Spec: `docs/spec.md`.
+- Build plan and as-built notes: `docs/plan.md`.
+- Visual design: `docs/design.md`.
+- Current status: `HANDOFF.md`.
+
+## Layout
+- `server/` is Fastify, better-sqlite3 and Baileys 7.0.0-rc14 (pinned exactly), plus the AI engine, handover,
+  Bitrix, portals and reports. Migrations live in `server/migrations/`.
+- `web/` is React 19, Vite and the PWA plugin. Shared API types come from `server/src/contracts.ts` through the
+  `@contracts` alias.
+- `tests/` holds the smoke flow over the real services. It uses fakes only behind our own interfaces.
+
+## Develop
+Requires Node 22 and pnpm 10.
+
+```sh
+pnpm install
+cp .env.example .env            # fill every value (table below)
+pnpm -r build
+pnpm -r test                    # server, web and smoke suites
+node --env-file=.env server/dist/main.js   # serves the API and web/dist on PORT
+```
+
+For web work, run `pnpm --filter web dev`. It proxies `/api` and `/webhooks` to `localhost:3000`.
+
+## Environment
+Every variable is required unless marked optional. The server refuses to start and names each missing variable,
+without printing any values. `.env` is never committed, and `.env.example` ships blank.
+
+| Variable | Meaning |
+|---|---|
+| `NODE_ENV` | `production` on the server: secure cookies, trust one proxy hop |
+| `PORT` | HTTP port (the container listens on 3000) |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | The admin sign-in. It is compared as SHA-256 digests with `timingSafeEqual` |
+| `ADMIN_MOBILE` | The admin's own WhatsApp in E.164; it receives "Needs agent" alerts |
+| `WA_BUSINESS_NUMBER` | The dedicated business WhatsApp in E.164, linked under Settings → My WhatsApp |
+| `SESSION_SECRET` | At least 32 random characters (`openssl rand -base64 48`); it signs session cookies |
+| `PUBLIC_URL` | `https://prima.qualibot.pro`, used in PIN and handover messages |
+| `DATA_DIR` | Holds `lead-desk.sqlite` and the WhatsApp auth folders (`/data` in Docker) |
+| `OPENAI_API_KEY`, `DEEPINFRA_API_KEY` | The key of the chosen provider is required; the other may be blank |
+| `LLM_PROVIDER`, `LLM_MODEL` | First-boot defaults (`openai` or `deepinfra`); Settings changes them afterwards |
+| `MCP_SERVERS` | A JSON array of `{"name","url","headers"}` property servers |
+| `BITRIX_WEBHOOK_URL` | The Bitrix24 inbound webhook URL (it is a secret: never logged) |
+| `BITRIX_QUALIFIED_STATUS_ID` | The Bitrix lead status used when a lead is qualified |
+| `BAYUT_WEBHOOK_SECRET`, `PF_WEBHOOK_SECRET` | Portal webhook secrets, sent as `X-Webhook-Secret` or `?token=` |
+| `AI_PAUSE_HOURS` | Optional, default 12: how long the AI stays quiet after an admin message |
+| `WEB_DIST` | Optional: the folder with the built web app (Docker sets `/app/web/dist`) |
+
+## Deploy (Dokploy)
+The `Dockerfile` builds both packages and runs `node server/dist/main.js` as the `node` user. Keep one volume
+mounted at `/data`. `docker-compose.yml` is the same setup for a plain Docker host.
+
+1. In Dokploy, create the app from this repository with the Dockerfile build type.
+2. Under Environment, set every variable from the table, with `NODE_ENV=production` and `DATA_DIR=/data`.
+3. Mount a volume at `/data`. Losing it means relinking WhatsApp and losing every lead.
+4. Set the domain `prima.qualibot.pro` with HTTPS and container port 3000.
+5. Point the portals' webhooks at `https://prima.qualibot.pro/webhooks/bayut` and `/webhooks/propertyfinder`, each
+   with its secret.
+
+## Linking WhatsApp
+- **Business number (admin):** sign in as admin, then go to Settings → My WhatsApp → Link WhatsApp. On the
+  business phone, open WhatsApp → Settings → Linked devices → Link a device, and scan the QR. The page warns if
+  the scanned number is not `WA_BUSINESS_NUMBER`. Agents' PINs can only be sent once this link is up.
+- **Agents (optional):** each agent signs in with their number and PIN, then links their own WhatsApp the same
+  way. An agent link only observes:
+  - it never sends;
+  - it stores only chats with leads assigned to that agent;
+  - everything else on the phone is dropped before it is stored or logged;
+  - the agent's first message to a handed-over lead marks the lead contacted.
+
+## Manual test (real phones)
+1. Link the business number. Create an agent and check the PIN arrives on WhatsApp. Sign in as the agent.
+2. From another phone, message the business number. The AI should answer in the lead's language, ask the
+   playbook questions and quote only facts from the MCP data.
+3. Answer every required question. The lead should become qualified, the agent should get the summary on
+   WhatsApp, and the lead should get the handover message. Bitrix should show the lead.
+4. From the business phone, type into a chat. The AI should pause for that lead (Lead detail shows "AI paused").
+5. Link the agent's WhatsApp. Message the lead from it and the lead should become contacted. Message someone who
+   is not a lead and nothing should appear in Lead Desk.
+6. Post a test delivery to `/webhooks/bayut` with the secret. Until real samples are captured, the payload goes to
+   `portal_inbox` and the endpoint answers 202.
+7. Reports should show the leads, the funnel and the agent card.
+
+The LD-1 follow-ups in `HANDOFF.md` list more phone checks: QR rotation, logout and Relink, restoring after a
+restart, and the typing indicator.
+
+## Known gaps
+- Bayut and Property Finder parsers need real captured payloads. Until they exist, every delivery is kept in
+  `portal_inbox`.
+- The Bitrix response shapes are assumed until real responses are captured.
+- See `HANDOFF.md` → Needs you and Follow-ups.
