@@ -48,3 +48,8 @@ export function recentConversation(db: Db, leadId: number, limit = 30): Message[
     .all(leadId, limit) as Message[];
   return rows.reverse();
 }
+
+/** Messages the AI itself sent to the lead (the portal opening included). */
+export function countAiReplies(db: Db, leadId: number): number {
+  return (db.prepare(`SELECT COUNT(*) AS n FROM messages WHERE lead_id = ? AND author = 'ai'`).get(leadId) as { n: number }).n;
+}

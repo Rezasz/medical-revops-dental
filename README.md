@@ -96,6 +96,14 @@ mounted at `/data`. `docker-compose.yml` is the same setup for a plain Docker ho
 The LD-1 follow-ups in `HANDOFF.md` list more phone checks: QR rotation, logout and Relink, restoring after a
 restart, and the typing indicator.
 
+## AI limits
+- The AI talks only about Dubai and UAE property. Anything else gets a one-line refusal and a question about the
+  lead's property needs. This is a prompt rule, so test it in Playbooks → Test chat.
+- At most 20 AI messages per lead, the portal opening included. The next message from the lead reaches no model:
+  the AI stops for that lead, the lead shows "Needs attention" (`ai_reply_limit`), and the admin gets one WhatsApp
+  alert to continue personally.
+- Per turn: at most 5 tool rounds, 60 seconds and 1,000 output tokens. Tool results are capped at 8,000 characters.
+
 ## Known gaps
 - Bayut and Property Finder parsers need real captured payloads. Until they exist, every delivery is kept in
   `portal_inbox`.

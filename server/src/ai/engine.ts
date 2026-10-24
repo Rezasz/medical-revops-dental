@@ -1,4 +1,5 @@
 import {
+  AI_PAUSE_FOREVER,
   CLOSED_STATUSES,
   type AiEngine,
   type Category,
@@ -13,6 +14,7 @@ import {
 import {
   aiMayReply,
   changeLeadStatus,
+  countAiReplies,
   getLead,
   getPlaybook,
   nowIso,
@@ -32,6 +34,9 @@ const TURN_TIMEOUT_MS = 60_000;
 const HISTORY_LIMIT = 30;
 const REPLY_MAX_TOKENS = 1000;
 const CLASSIFIER_MAX_TOKENS = 16;
+/** Hard cap on AI messages per lead: past it a human takes over, whatever the conversation says. */
+export const AI_REPLY_LIMIT = 20;
+const REPLY_LIMIT_REASON = `ai_reply_limit: the AI sent ${AI_REPLY_LIMIT} replies; please continue personally`;
 
 type ErrorKind = 'ai_error' | 'mcp_error';
 
@@ -176,6 +181,22 @@ export function createAiEngine(deps: AppDeps, opts: AiEngineOptions = {}): AiEng
     return host;
   }
 
+  /** Checked before any model call, so no message from the lead can talk its way past it. */
+  async function stopAtReplyLimit(leadId: number, alreadyAlerted: boolean): Promise<void> {
+    pauseAi(deps.db, leadId, AI_PAUSE_FOREVER, 'system');
+    if (alreadyAlerted) return;
+    setAttention(deps.db, leadId, REPLY_LIMIT_REASON);
+    deps.log.info({ leadId }, 'ai: reply limit reached, handed to the admin');
+    const lead = getLead(deps.db, leadId);
+    const who = lead?.name ?? lead?.phone ?? `#${leadId}`;
+    const link = `${deps.env.PUBLIC_URL.replace(/\/+$/, '')}/leads/${leadId}`;
+    const sent = await deps.waSender.sendToNumber(
+      deps.env.ADMIN_MOBILE,
+      `The AI reached its ${AI_REPLY_LIMIT}-reply limit with ${who} and has stopped. Please continue personally: ${link}`,
+    );
+    if (!sent.ok) deps.log.warn({ leadId, error: sent.error }, 'ai: admin alert not sent');
+  }
+
   async function onLeadMessages(leadId: number): Promise<void> {
     const { db } = deps;
     const lead = getLead(db, leadId);
@@ -183,6 +204,10 @@ export function createAiEngine(deps: AppDeps, opts: AiEngineOptions = {}): AiEng
     const conversation = recentConversation(db, leadId, HISTORY_LIMIT);
     // Someone (the AI or the admin) already answered the newest lead message.
     if (conversation.at(-1)?.author !== 'lead') return;
+    if (countAiReplies(db, leadId) >= AI_REPLY_LIMIT) {
+      await stopAtReplyLimit(leadId, lead.attention_reason === REPLY_LIMIT_REASON);
+      return;
+    }
 
     const ac = new AbortController();
     const timer = setTimeout(() => ac.abort(new Error('turn timeout')), turnTimeoutMs);

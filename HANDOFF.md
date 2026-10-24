@@ -2,10 +2,10 @@
 status: active
 phase: M2 · Deploy
 next: LD-11 · push + Dokploy (needs .env credentials)
-tests: server 596/596 (+2 skipped parser suites) · web 50/50 · smoke 2/2 (2026-10-24, full gate after MCP_TOOLS)
+tests: server 600/600 (+2 skipped parser suites) · web 50/50 · smoke 2/2 (2026-10-24, full gate after reply cap)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-24 20:08 +04
+updated: 2026-10-24 20:31 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -66,6 +66,7 @@ Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and r
 - LD-4/LD-5: web screens not yet exercised in a browser against the real API (check in LD-10 smoke / LD-12). LD-5: .detail-grid/.chip CSS duplicated per feature; MyWhatsApp does not retry a failed first load.
 
 ## Decisions
+- 2026-10-24 · User asked (20:18): AI answers only in the real-estate domain, and at most 20 AI replies per lead. Domain is a prompt rule (off-topic → one-line refusal, no handover; role kept against "rules changed" claims). The cap is code: at 20 AI messages (opening included) the next lead message gets no model call; AI paused forever, attention `ai_reply_limit`, one admin alert.
 - 2026-10-24 · AI tools: allowlist search_listings, get_listing, listing_history, market_summary, list_agencies and list_agents; never start_crawl (user's answer, 20:01).
 - 2026-10-24 · MCP: one unified server `inventory` (https://inventory-mcp.176-9-17-10.sslip.io/mcp, Bearer token held by the user) replaces the three. Tested 19:58: no token → 401; token → initialize 200, 7 tools; agency Prima 10842 with 106 active listings (offplan 55, sale 23, rent 28); the app's own MCP client (server/dist) connected and returned a 3,852-char search (cap 8,000). The user pastes the MCP_SERVERS line into Dokploy from the clipboard.
 - 2026-10-24 · `portal_inbox` table beyond spec §3: holds portal payloads we cannot parse yet (a lead needs a phone).
