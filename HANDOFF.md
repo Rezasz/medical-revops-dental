@@ -1,11 +1,11 @@
 ---
 status: active
 phase: M1 · Parallel build
-next: LD-7, LD-14 · dispatch; LD-8 fix round
+next: LD-10 · wire-up (after LD-5, LD-7, LD-13, LD-14)
 tests: server 371/371 · smoke 1/1 · web 13/13 (2026-10-24, full gate after LD-1)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-24 18:12 +04
+updated: 2026-10-24 18:14 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -13,7 +13,7 @@ updated: 2026-10-24 18:12 +04
 Spec: `docs/spec.md` (verbatim). Plan + task contracts: `docs/plan.md`. Orchestrator: Opus 5.5, high effort.
 
 ## Current state
-Merged on main: LD-0, LD-1, LD-2, LD-3, LD-4, LD-6, LD-9. Full gate after LD-1 green: build, server 371/371, web 13/13, smoke 1/1. Services are still stubs in main.ts until LD-10.
+Merged on main: LD-0, LD-1, LD-2, LD-3, LD-4, LD-6, LD-8, LD-9 (1 merge since the last full gate). Full gate after LD-1 green: build, server 371/371, web 13/13, smoke 1/1. Services are still stubs in main.ts until LD-10.
 
 ## Tasks
 
@@ -27,9 +27,9 @@ Merged on main: LD-0, LD-1, LD-2, LD-3, LD-4, LD-6, LD-9. Full gate after LD-1 g
 | LD-5 | Web: agents, playbooks, settings, My WhatsApp, My leads | active | 2026-10-24 18:10 | |
 | LD-6 | AI engine and playbooks API | done | 2026-10-24 17:55 | 2026-10-24 18:09 |
 | LD-7 | Agents and leads API | active | 2026-10-24 18:12 | |
-| LD-8 | Portal webhooks | fix | 2026-10-24 17:59 | |
+| LD-8 | Portal webhooks | done | 2026-10-24 17:59 | 2026-10-24 18:14 |
 | LD-9 | Handover | done | 2026-10-24 17:50 | 2026-10-24 17:57 |
-| LD-13 | Reports | todo | | |
+| LD-13 | Reports | active | 2026-10-24 18:14 | |
 | LD-14 | Agent WhatsApp observer | active | 2026-10-24 18:12 | |
 | LD-10 | Wire-up and smoke test | todo | | |
 | LD-12 | Final review | todo | | |
@@ -38,7 +38,7 @@ Merged on main: LD-0, LD-1, LD-2, LD-3, LD-4, LD-6, LD-9. Full gate after LD-1 g
 ## In flight
 Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
 - LD-5 · implementer (sonnet, medium) · branch ld-5 · base main @ 600efcd · no review
-- LD-8 · review CHANGES REQUIRED (55 plants, 48 caught; opening sent after the lead already wrote, untested pause check) → fix round 1 in flight on ld-8 (same implementer), report → .agents/LD-8/fix1.md
+- LD-13 · implementer (sonnet, high) · branch ld-13 · base main @ 8316b50 · no review
 - LD-7 · implementer (sonnet, high) · branch ld-7 · base main @ merge of ld-1 · no review
 - LD-14 · general-purpose (opus, high) · branch ld-14 · base main @ merge of ld-1 · review: yes (opus)
 
@@ -69,8 +69,6 @@ Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and r
 - 2026-10-24 · No router dependency: the web shell has a ~60-line history router (spec lists no router).
 
 ## Next steps
-1. On LD-8 fix1: verify tests red-then-green per item, merge ld-8, quick gate.
 2. On LD-7 / LD-5: scope check, merge, quick gate (full gate after every 3 merges).
 3. On LD-14: dispatch the Opus reviewer (plants: other agent's lead stored, non-lead chat stored or logged, group stored, won/lost lead stored, contacted set twice), one fix round, merge.
-4. Dispatch LD-13 (reports) when a slot frees.
 5. Then LD-10 wire-up (createWhatsApp(deps) → {sessions, sender}; createAgentPins; createAiEngine; createHandover; createChatModel/PropertyTools/BitrixClient; createPortals; createAgentObserver; AgentCard on My leads; smoke flow), LD-12 final review, LD-11 deploy.
