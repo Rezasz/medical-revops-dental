@@ -1,7 +1,8 @@
 import type { Category, PlaybookInput, TestChatToolCall, TestChatTurn } from '@contracts';
+import { SendHorizontal, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../../lib/api';
-import { Button, Card, Field, Notice, Tag, useAction } from '../../ui';
+import { Button, Card, Notice, Tag, useAction } from '../../ui';
 
 function pretty(value: unknown): string {
   if (typeof value === 'string') return value;
@@ -58,7 +59,10 @@ export function TestChat({ category, playbook }: { category: Category; playbook:
           {transcript.map((t, i) => (
             <div key={i} className={t.role === 'lead' ? 'bubble bubble--in' : 'bubble bubble--out bubble--ai'}>
               <span dir="auto">{t.text}</span>
-              <span className="bubble__meta">{t.role === 'lead' ? 'Lead' : 'AI'}</span>
+              <span className="bubble__meta">
+                {t.role !== 'lead' && <Sparkles size={11} aria-hidden />}
+                {t.role === 'lead' ? 'Lead' : 'AI'}
+              </span>
             </div>
           ))}
           {send.busy && <span className="muted small">AI is thinking…</span>}
@@ -103,11 +107,19 @@ export function TestChat({ category, playbook }: { category: Category; playbook:
           )}
         </div>
 
-        <Field label="Lead says" multiline rows={2} dir="auto" value={text} onChange={setText} />
-        <div>
-          <Button busy={send.busy} disabled={!text.trim()} onClick={() => void send.run()}>
-            Send
-          </Button>
+        <div className="composer">
+          <textarea
+            className="composer__input"
+            rows={1}
+            dir="auto"
+            placeholder="Write as the lead…"
+            aria-label="Lead says"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <button type="button" className="round-btn round-btn--gold" aria-label="Send" disabled={send.busy || !text.trim()} onClick={() => void send.run()}>
+            <SendHorizontal size={18} />
+          </button>
         </div>
       </div>
     </Card>

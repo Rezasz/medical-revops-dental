@@ -1,10 +1,70 @@
-import { useState, type FormEvent } from 'react';
+import { Lock } from 'lucide-react';
+import { useId, useState, type FormEvent } from 'react';
 import { useSession } from '../../app/session';
 import { api } from '../../lib/api';
 import { Button, Card, Field, Notice, Segmented, useAction } from '../../ui';
 import './login.css';
 
 type Tab = 'admin' | 'agent';
+
+/** Four boxes drawn over one real input, so autofill, paste and the numeric keypad keep working. */
+function PinField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const id = useId();
+  const [focused, setFocused] = useState(false);
+  return (
+    <div className="field">
+      <label className="field__label" htmlFor={id}>
+        PIN
+      </label>
+      <div className="pin">
+        {[0, 1, 2, 3].map((i) => (
+          <span key={i} className={`pin__box ${focused && i === Math.min(value.length, 3) ? 'pin__box--active' : ''}`} aria-hidden>
+            {value[i] ? '●' : ''}
+          </span>
+        ))}
+        <input
+          id={id}
+          className="pin__input"
+          type="password"
+          inputMode="numeric"
+          maxLength={4}
+          value={value}
+          onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          autoComplete="one-time-code"
+        />
+      </div>
+      <span className="field__hint">Your PIN comes by WhatsApp from the Prima number. Ask the admin for a new one.</span>
+    </div>
+  );
+}
+
+function PhoneField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label className="field__label" htmlFor={id}>
+        WhatsApp number
+      </label>
+      <div className="phone-field">
+        <span className="phone-field__prefix" aria-hidden>
+          +971
+        </span>
+        <input
+          id={id}
+          type="tel"
+          inputMode="tel"
+          placeholder="50 123 4567"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          autoComplete="tel"
+        />
+      </div>
+      <span className="field__hint">Without the leading zero. For another country, start with +.</span>
+    </div>
+  );
+}
 
 export function LoginPage() {
   const { refresh } = useSession();
@@ -30,12 +90,16 @@ export function LoginPage() {
   return (
     <main className="login">
       {logoFailed ? (
-        <h1 className="login__wordmark">PRIMA LUXURY</h1>
+        <p className="login__wordmark">PRIMA LUXURY</p>
       ) : (
         <img className="login__logo" src="/logo.png" alt="Prima Luxury" onError={() => setLogoFailed(true)} />
       )}
       <Card className="login__card">
         <form className="stack" onSubmit={submit}>
+          <div className="login__welcome">
+            <h1 className="serif">Welcome back</h1>
+            <span className="muted">Sign in to the lead desk</span>
+          </div>
           <Segmented
             label="Sign in as"
             value={tab}
@@ -44,8 +108,8 @@ export function LoginPage() {
               login.setError(null);
             }}
             options={[
-              { value: 'admin', label: 'Admin' },
               { value: 'agent', label: 'Agent' },
+              { value: 'admin', label: 'Admin' },
             ]}
           />
           {tab === 'admin' ? (
@@ -55,21 +119,13 @@ export function LoginPage() {
             </>
           ) : (
             <>
-              <Field label="WhatsApp number" type="tel" inputMode="tel" placeholder="+9715…" value={whatsapp} onChange={setWhatsapp} autoComplete="tel" />
-              <Field
-                label="PIN"
-                type="password"
-                inputMode="numeric"
-                maxLength={4}
-                value={pin}
-                onChange={(v) => setPin(v.replace(/\D/g, ''))}
-                autoComplete="one-time-code"
-                hint="Your PIN comes by WhatsApp from the Prima number. Ask the admin for a new one."
-              />
+              <PhoneField value={whatsapp} onChange={setWhatsapp} />
+              <PinField value={pin} onChange={setPin} />
             </>
           )}
           {login.error && <Notice tone="error">{login.error}</Notice>}
           <button type="submit" className="btn btn--block" disabled={!canSubmit || login.busy}>
+            <Lock size={16} aria-hidden />
             {login.busy ? 'Signing in…' : 'Sign in'}
           </button>
         </form>

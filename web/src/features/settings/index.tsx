@@ -1,8 +1,9 @@
 import type { CheckResult, LlmProvider, SettingsResponse } from '@contracts';
+import { Database, Server, Shuffle, Sparkles, UserX } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSession } from '../../app/session';
 import { api, errorMessage } from '../../lib/api';
-import { Button, Card, Field, Notice, Select, Spinner, Tag, Toggle, useAction } from '../../ui';
+import { Button, Card, Field, Notice, SectionLabel, Select, SettingRow, Spinner, Tag, Toggle, useAction } from '../../ui';
 import { MyWhatsApp } from './MyWhatsApp';
 import './settings.css';
 
@@ -14,6 +15,7 @@ export function SettingsPage() {
   if (me.role === 'agent') {
     return (
       <div className="stack">
+        <SectionLabel>WhatsApp</SectionLabel>
         <MyWhatsApp role="agent" />
         <Card>
           <Button variant="secondary" block onClick={() => void signOut()}>
@@ -42,6 +44,7 @@ function AdminSettings({ onSignOut }: { onSignOut: () => void }) {
   if (!settings) {
     return (
       <div className="stack">
+        <SectionLabel>WhatsApp</SectionLabel>
         <MyWhatsApp role="admin" />
         {loadError ? <Notice tone="error">{loadError}</Notice> : <Spinner />}
       </div>
@@ -49,12 +52,15 @@ function AdminSettings({ onSignOut }: { onSignOut: () => void }) {
   }
   return (
     <div className="stack">
-      <MyWhatsApp role="admin" />
+      <SectionLabel>Connections</SectionLabel>
       <LlmCard settings={settings} onSaved={setSettings} />
-      <AutoAssignCard settings={settings} onChange={setSettings} />
       <McpCard settings={settings} />
       <BitrixCard />
+      <SectionLabel>WhatsApp</SectionLabel>
+      <MyWhatsApp role="admin" />
       <IgnoreCard settings={settings} onSaved={setSettings} />
+      <SectionLabel>Leads</SectionLabel>
+      <AutoAssignCard settings={settings} onChange={setSettings} />
       <Card>
         <Button variant="secondary" block onClick={onSignOut}>
           Sign out
@@ -70,6 +76,7 @@ function LlmCard({ settings, onSaved }: { settings: SettingsResponse; onSaved: (
   const [checkResult, setCheckResult] = useState<CheckResult | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [open, setOpen] = useState(false);
 
   const configured = settings.providers_configured[provider];
   const reset = () => {
@@ -93,69 +100,91 @@ function LlmCard({ settings, onSaved }: { settings: SettingsResponse; onSaved: (
     }
   });
 
+  const savedProvider = PROVIDERS.find((p) => p.value === settings.llm_provider)?.label ?? settings.llm_provider;
   return (
-    <Card title="AI provider">
-      <div className="stack">
-        <Select
-          label="Provider"
-          value={provider}
-          onChange={(v) => {
-            setProvider(v);
-            reset();
-          }}
-          options={PROVIDERS.map((p) => ({ ...p, label: settings.providers_configured[p.value] ? p.label : `${p.label} (no API key in .env)` }))}
-        />
-        {!configured && <Notice tone="warn">No API key in .env for this provider. Add it on the server and restart.</Notice>}
-        <Field label="Model" value={model} onChange={(v) => { setModel(v); reset(); }} autoComplete="off" />
-        <div className="btn-row">
-          <Button variant="secondary" busy={check.busy} disabled={!model.trim() || !configured} onClick={() => void check.run()}>
-            Check
-          </Button>
-          <Button busy={save.busy} disabled={!model.trim() || !configured} onClick={() => void save.run()}>
-            Save
-          </Button>
+    <SettingRow
+      icon={Sparkles}
+      tone="gold"
+      title={`${savedProvider} · ${settings.llm_model}`}
+      sub="AI provider and model in use"
+      right={
+        <Button small variant="secondary" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          Change
+        </Button>
+      }
+    >
+      {open && (
+        <div className="stack">
+          <Select
+            label="Provider"
+            value={provider}
+            onChange={(v) => {
+              setProvider(v);
+              reset();
+            }}
+            options={PROVIDERS.map((p) => ({ ...p, label: settings.providers_configured[p.value] ? p.label : `${p.label} (no API key in .env)` }))}
+          />
+          {!configured && <Notice tone="warn">No API key in .env for this provider. Add it on the server and restart.</Notice>}
+          <Field label="Model" value={model} onChange={(v) => { setModel(v); reset(); }} autoComplete="off" />
+          <div className="btn-row">
+            <Button variant="secondary" busy={check.busy} disabled={!model.trim() || !configured} onClick={() => void check.run()}>
+              Check
+            </Button>
+            <Button variant="gold" busy={save.busy} disabled={!model.trim() || !configured} onClick={() => void save.run()}>
+              Save
+            </Button>
+          </div>
+          {checkResult?.ok && <Notice tone="ok">Model answered in {checkResult.latency_ms} ms.</Notice>}
+          {checkResult && !checkResult.ok && <Notice tone="error">{checkResult.error}</Notice>}
+          {saveError && <Notice tone="error">Not saved: {saveError}</Notice>}
+          {saved && <Notice tone="ok">Saved.</Notice>}
+          {(check.error ?? save.error) && <Notice tone="error">{check.error ?? save.error}</Notice>}
+          <span className="muted small">Check and Save send one small tool-call request. A model that fails is not saved.</span>
         </div>
-        {checkResult?.ok && <Notice tone="ok">Model answered in {checkResult.latency_ms} ms.</Notice>}
-        {checkResult && !checkResult.ok && <Notice tone="error">{checkResult.error}</Notice>}
-        {saveError && <Notice tone="error">Not saved: {saveError}</Notice>}
-        {saved && <Notice tone="ok">Saved.</Notice>}
-        {(check.error ?? save.error) && <Notice tone="error">{check.error ?? save.error}</Notice>}
-        <span className="muted small">Check and Save send one small tool-call request. A model that fails is not saved.</span>
-      </div>
-    </Card>
+      )}
+    </SettingRow>
   );
 }
 
 function AutoAssignCard({ settings, onChange }: { settings: SettingsResponse; onChange: (s: SettingsResponse) => void }) {
   const toggle = useAction(async (enabled: boolean) => onChange(await api('PUT /api/settings/auto-assign', { body: { enabled } })));
   return (
-    <Card title="Auto-assign">
-      <Toggle
-        checked={settings.auto_assign_round_robin}
-        disabled={toggle.busy}
-        onChange={(v) => void toggle.run(v)}
-        label="Round-robin when no portal agent matches"
-      />
+    <SettingRow
+      icon={Shuffle}
+      tone="teal"
+      title="Auto-assign"
+      sub="Round-robin when no portal agent matches"
+      right={
+        <Toggle
+          checked={settings.auto_assign_round_robin}
+          disabled={toggle.busy}
+          onChange={(v) => void toggle.run(v)}
+          label={<span className="sr-only">Round-robin when no portal agent matches</span>}
+        />
+      }
+    >
       {toggle.error && <span className="field__error">{toggle.error}</span>}
-    </Card>
+    </SettingRow>
   );
 }
 
 function McpCard({ settings }: { settings: SettingsResponse }) {
+  if (settings.mcp.length === 0) return <SettingRow icon={Server} tone="muted" title="Property data" sub="No MCP servers configured" />;
   return (
-    <Card title="MCP servers">
-      {settings.mcp.length === 0 && <p className="muted" style={{ margin: 0 }}>No MCP servers configured.</p>}
+    <>
       {settings.mcp.map((s) => (
-        <div key={s.name} className="mcp-row">
-          <div className="row">
-            <strong className="spacer">{s.name}</strong>
-            <Tag tone={s.connected ? 'green' : 'orange'}>{s.connected ? 'Connected' : 'Disconnected'}</Tag>
-          </div>
-          <span className="muted small">{s.tool_count} tools</span>
+        <SettingRow
+          key={s.name}
+          icon={Server}
+          tone="muted"
+          title={s.name}
+          sub={`${s.tool_count} tools`}
+          right={<Tag tone={s.connected ? 'green' : 'orange'}>{s.connected ? 'Connected' : 'Disconnected'}</Tag>}
+        >
           {s.error && <span className="field__error">{s.error}</span>}
-        </div>
+        </SettingRow>
       ))}
-    </Card>
+    </>
   );
 }
 
@@ -166,24 +195,32 @@ function BitrixCard() {
     setResult(await api('POST /api/settings/bitrix/test'));
   });
   return (
-    <Card title="Bitrix24">
-      <div className="stack">
-        <div>
-          <Button variant="secondary" busy={test.busy} onClick={() => void test.run()}>
-            Test Bitrix
-          </Button>
+    <SettingRow
+      icon={Database}
+      tone="muted"
+      title="Bitrix24"
+      sub="Check the link to the CRM"
+      right={
+        <Button small variant="secondary" busy={test.busy} onClick={() => void test.run()}>
+          Test Bitrix
+        </Button>
+      }
+    >
+      {(result || test.error) && (
+        <div className="stack">
+          {result?.ok && <Notice tone="ok">Bitrix answered.</Notice>}
+          {result && !result.ok && <Notice tone="error">{result.error}</Notice>}
+          {test.error && <Notice tone="error">{test.error}</Notice>}
         </div>
-        {result?.ok && <Notice tone="ok">Bitrix answered.</Notice>}
-        {result && !result.ok && <Notice tone="error">{result.error}</Notice>}
-        {test.error && <Notice tone="error">{test.error}</Notice>}
-      </div>
-    </Card>
+      )}
+    </SettingRow>
   );
 }
 
 function IgnoreCard({ settings, onSaved }: { settings: SettingsResponse; onSaved: (s: SettingsResponse) => void }) {
   const [text, setText] = useState(settings.ignore_numbers.join('\n'));
   const [saved, setSaved] = useState(false);
+  const [open, setOpen] = useState(false);
   const save = useAction(async () => {
     setSaved(false);
     const numbers = text.split('\n').map((n) => n.trim()).filter(Boolean);
@@ -192,26 +229,39 @@ function IgnoreCard({ settings, onSaved }: { settings: SettingsResponse; onSaved
     setText(next.ignore_numbers.join('\n'));
     setSaved(true);
   });
+  const count = settings.ignore_numbers.length;
   return (
-    <Card title="Ignore list">
-      <div className="stack">
-        <Field
-          label="Numbers the business WhatsApp ignores"
-          multiline
-          rows={5}
-          value={text}
-          onChange={(v) => { setText(v); setSaved(false); }}
-          hint="One number per line, with country code, e.g. +971501234567"
-          placeholder="+971501234567"
-        />
-        <div>
-          <Button busy={save.busy} onClick={() => void save.run()}>
-            Save
-          </Button>
+    <SettingRow
+      icon={UserX}
+      tone="muted"
+      title="Never answer"
+      sub={`${count} ${count === 1 ? 'number' : 'numbers'} on the ignore list`}
+      right={
+        <Button small variant="secondary" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          Edit
+        </Button>
+      }
+    >
+      {open && (
+        <div className="stack">
+          <Field
+            label="Numbers the business WhatsApp ignores"
+            multiline
+            rows={5}
+            value={text}
+            onChange={(v) => { setText(v); setSaved(false); }}
+            hint="One number per line, with country code, e.g. +971501234567"
+            placeholder="+971501234567"
+          />
+          <div>
+            <Button variant="gold" busy={save.busy} onClick={() => void save.run()}>
+              Save
+            </Button>
+          </div>
+          {save.error && <Notice tone="error">{save.error}</Notice>}
+          {saved && <Notice tone="ok">Saved.</Notice>}
         </div>
-        {save.error && <Notice tone="error">{save.error}</Notice>}
-        {saved && <Notice tone="ok">Saved.</Notice>}
-      </div>
-    </Card>
+      )}
+    </SettingRow>
   );
 }

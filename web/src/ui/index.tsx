@@ -1,5 +1,6 @@
-import type { Category, LeadStatus, Message } from '@contracts';
-import { useId, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import type { Category, LeadStatus, Message, PlaybookField } from '@contracts';
+import { Check, CircleAlert, Construction, House, KeyRound, Sparkles, type LucideIcon } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react';
 import { errorMessage } from '../lib/api';
 import { CATEGORY_TONES, STATUS_LABELS, STATUS_TONES, categoryLabel, initials, shortTime, type Tone } from '../lib/format';
 
@@ -23,27 +24,69 @@ export function Card({ title, action, children, className = '', onClick }: {
   );
 }
 
-export function Tag({ tone = 'muted', children, title }: { tone?: Tone; children: ReactNode; title?: string }) {
+export function Tag({ tone = 'muted', children, title, icon: Icon, outline }: {
+  tone?: Tone;
+  children: ReactNode;
+  title?: string;
+  /** small leading icon */
+  icon?: LucideIcon;
+  /** white pill with a border instead of a tint (source pills) */
+  outline?: boolean;
+}) {
   return (
-    <span className={`tag tag--${tone}`} title={title}>
+    <span className={`tag tag--${tone} ${outline ? 'tag--outline' : ''}`} title={title}>
+      {Icon && <Icon size={12} strokeWidth={2.4} aria-hidden />}
       {children}
     </span>
   );
 }
 
+const STATUS_ICONS: Partial<Record<LeadStatus, LucideIcon>> = {
+  chatting: Sparkles,
+  qualified: Check,
+  needs_agent: CircleAlert,
+  handed_over: Check,
+  won: Check,
+};
+
 export function StatusTag({ status }: { status: LeadStatus }) {
-  return <Tag tone={STATUS_TONES[status]}>{STATUS_LABELS[status]}</Tag>;
+  return (
+    <Tag tone={STATUS_TONES[status]} icon={STATUS_ICONS[status]}>
+      {STATUS_LABELS[status]}
+    </Tag>
+  );
 }
+
+/** Off-plan, secondary and rental icons, shared by the filter chips, playbook cards and agent form. */
+export const CATEGORY_ICONS: Record<Category, LucideIcon> = { offplan: Construction, secondary: House, rental: KeyRound };
 
 export function CategoryTag({ category }: { category: Category | null }) {
   return <Tag tone={category ? CATEGORY_TONES[category] : 'muted'}>{categoryLabel(category)}</Tag>;
 }
 
-export function Avatar({ name, size = 40, tone = 'navy' }: { name: string | null | undefined; size?: number; tone?: 'navy' | 'gold' | 'teal' }) {
-  const bg = tone === 'gold' ? 'var(--gold)' : tone === 'teal' ? 'var(--teal)' : 'var(--navy)';
+/** "+971" for UAE numbers, else "+" and the first two digits: stands in for initials when a lead has no name. */
+function phoneBadge(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  return digits.startsWith('971') ? '+971' : `+${digits.slice(0, 2)}`;
+}
+
+/**
+ * With `category` the avatar is a pale tint (gold off-plan, navy secondary, teal rental, grey when null);
+ * without it the solid `tone` colour is used.
+ */
+export function Avatar({ name, size = 40, tone = 'navy', category }: {
+  name: string | null | undefined;
+  size?: number;
+  tone?: 'navy' | 'gold' | 'teal';
+  category?: Category | null;
+}) {
+  const isPhone = /^\+?\d/.test((name ?? '').trim());
+  const text = isPhone ? phoneBadge(name ?? '') : initials(name);
+  const style: CSSProperties = { width: size, height: size, fontSize: size * (isPhone ? 0.27 : 0.38) };
+  if (category === undefined) style.background = tone === 'gold' ? 'var(--gold)' : tone === 'teal' ? 'var(--teal)' : 'var(--navy)';
   return (
-    <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.38, background: bg }} aria-hidden>
-      {initials(name)}
+    <span className={`avatar ${category === undefined ? '' : `avatar--${category ?? 'none'}`}`} style={style} aria-hidden>
+      {text}
     </span>
   );
 }
@@ -92,13 +135,15 @@ type FieldProps = {
   dir?: 'auto' | 'ltr' | 'rtl';
   required?: boolean;
   disabled?: boolean;
+  /** keeps the label for screen readers only, when a section label above already names the field */
+  hideLabel?: boolean;
 };
 
-export function Field({ label, hint, error, value, onChange, type = 'text', multiline, rows, ...rest }: FieldProps) {
+export function Field({ label, hint, error, value, onChange, type = 'text', multiline, rows, hideLabel, ...rest }: FieldProps) {
   const id = useId();
   return (
     <div className="field">
-      <label className="field__label" htmlFor={id}>
+      <label className={`field__label ${hideLabel ? 'sr-only' : ''}`} htmlFor={id}>
         {label}
       </label>
       {multiline ? (
@@ -163,11 +208,11 @@ export function Empty({ children }: { children: ReactNode }) {
   return <div className="empty">{children}</div>;
 }
 
-const AUTHOR_LABEL: Record<Message['author'], string> = { lead: 'Lead', ai: 'AI', admin: 'Admin', agent: 'Agent', system: 'System' };
+const AUTHOR_LABEL: Record<Message['author'], string> = { lead: 'Lead', ai: 'AI', admin: 'You', agent: 'Agent', system: 'System' };
 
 /**
- * Conversation view. Messages that came through an agent's own WhatsApp (agent_id set) are
- * labelled "via agent WhatsApp". Message text uses dir="auto" for Arabic/Persian/English.
+ * Conversation view. Messages that came through an agent's own WhatsApp (agent_id set) carry a
+ * "via agent WhatsApp" label. Message text uses dir="auto" for Arabic/Persian/English.
  */
 export function Transcript({ messages, leadName }: { messages: Message[]; leadName?: string | null }) {
   if (messages.length === 0) return <Empty>No messages yet.</Empty>;
@@ -178,18 +223,115 @@ export function Transcript({ messages, leadName }: { messages: Message[]; leadNa
         const cls =
           m.author === 'system'
             ? 'bubble bubble--system'
-            : `bubble bubble--${m.direction} ${m.direction === 'out' ? `bubble--${m.author}` : ''} ${viaAgent && m.direction === 'in' ? 'bubble--agent-chat-in' : ''}`;
+            : `bubble bubble--${m.direction} ${m.direction === 'out' ? `bubble--${m.author}` : ''} ${viaAgent ? 'bubble--via-agent' : ''}`;
         const who = m.author === 'lead' ? (leadName ?? 'Lead') : AUTHOR_LABEL[m.author];
         return (
           <div key={m.id} className={cls}>
+            {viaAgent && m.author !== 'system' && <span className="bubble__via">Via agent WhatsApp</span>}
             <span dir="auto">{m.text}</span>
             <span className="bubble__meta">
-              {who}
-              {viaAgent ? ' · via agent WhatsApp' : ''} · {shortTime(m.created_at)}
+              {m.author === 'ai' && <Sparkles size={11} aria-hidden />}
+              {who} · {shortTime(m.created_at)}
             </span>
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/** Small caps label above a group of cards or fields. */
+export function SectionLabel({ children }: { children: ReactNode }) {
+  return <h3 className="section-label">{children}</h3>;
+}
+
+/** Pill button for filters; the selected one is navy. Keeps aria-pressed so it reads as a toggle. */
+export function Chip({ selected, icon: Icon, children, onClick }: { selected: boolean; icon?: LucideIcon; children: ReactNode; onClick: () => void }) {
+  return (
+    <button type="button" className="chip" aria-pressed={selected} onClick={onClick}>
+      {Icon && <Icon size={14} aria-hidden />}
+      {children}
+    </button>
+  );
+}
+
+/** One of a row of three big-number tiles. */
+export function StatTile({ value, label, tone = 'navy' }: { value: ReactNode; label: string; tone?: 'navy' | 'gold' | 'orange' }) {
+  return (
+    <div className={`stat-tile stat-tile--${tone}`}>
+      <span className="stat-tile__value">{value}</span>
+      <span className="stat-tile__label">{label}</span>
+    </div>
+  );
+}
+
+/**
+ * Settings-style row: tinted icon square, bold title, muted subline, and a pill or small button on the right.
+ * `children` open up under the row inside the same card.
+ */
+export function SettingRow({ icon: Icon, tone = 'navy', title, sub, right, children }: {
+  icon: LucideIcon;
+  tone?: 'navy' | 'gold' | 'green' | 'teal' | 'orange' | 'muted';
+  title: ReactNode;
+  sub?: ReactNode;
+  right?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <section className="setting-row">
+      <div className="setting-row__head">
+        <span className={`icon-square icon-square--${tone}`} aria-hidden>
+          <Icon size={18} />
+        </span>
+        <div className="setting-row__text">
+          <strong>{title}</strong>
+          {sub && <span className="muted small">{sub}</span>}
+        </div>
+        {right && <div className="setting-row__right">{right}</div>}
+      </div>
+      {children && <div className="setting-row__body">{children}</div>}
+    </section>
+  );
+}
+
+/** Details the AI has collected: green with a check when filled, dashed when a required one is still missing. */
+export function CollectedChips({ fields, collected }: { fields: PlaybookField[]; collected: Record<string, string> }) {
+  const shown = fields.filter((f) => collected[f.key] || f.required);
+  if (shown.length === 0) return null;
+  return (
+    <ul className="dchips" aria-label="Collected details">
+      {shown.map((f) => {
+        const value = collected[f.key];
+        return value ? (
+          <li key={f.key} className="dchip dchip--done">
+            <Check size={13} strokeWidth={2.6} aria-hidden />
+            <span className="dchip__label">{f.label}</span>
+            <span dir="auto">{value}</span>
+          </li>
+        ) : (
+          <li key={f.key} className="dchip dchip--missing">
+            <span className="sr-only">Missing: </span>
+            {f.label}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Navy confirmation at the bottom of the screen; hides itself after `ms` and calls `onClose`. */
+export function Toast({ children, onClose, ms = 6000 }: { children: ReactNode; onClose?: () => void; ms?: number }) {
+  // A ref, so a parent re-render with a fresh callback does not restart the timer.
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const t = setTimeout(() => close.current?.(), ms);
+    return () => clearTimeout(t);
+  }, [ms]);
+  return (
+    <div className="toast" role="status">
+      <Check size={16} aria-hidden />
+      <span>{children}</span>
     </div>
   );
 }

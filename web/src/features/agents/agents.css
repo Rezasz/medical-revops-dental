@@ -3,30 +3,60 @@
   flex-direction: column;
   gap: 10px;
 }
+.agent-card__top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
 .agent-card__who {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
+  gap: 4px;
+}
+.agent-card__contact {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-card__buttons {
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+/* Greyed out, but still readable and tappable: the admin may want to switch the agent back on. */
+.agent-card--inactive .agent-card__who,
+.agent-card--inactive .avatar {
+  opacity: 0.7;
 }
 .agent-form__pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
-.chip {
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  padding: 6px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--card);
-  color: var(--muted);
-  cursor: pointer;
-}
-.chip[aria-pressed='true'] {
-  background: var(--navy);
-  border-color: var(--navy);
+
+/* Gold add button floating above the tab bar. */
+.fab {
+  position: fixed;
+  z-index: 15;
+  right: max(16px, calc((100vw - 760px) / 2 + 16px));
+  bottom: calc(var(--tabbar-h) + 16px + env(safe-area-inset-bottom));
+  width: 56px;
+  height: 56px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--gold);
   color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(176, 141, 60, 0.45);
+}
+/* Room for the button under the last card, and out of the toast's way. */
+.agents-list {
+  padding-bottom: 64px;
+}
+body:has(.toast) .fab {
+  bottom: calc(var(--tabbar-h) + 88px + env(safe-area-inset-bottom));
 }

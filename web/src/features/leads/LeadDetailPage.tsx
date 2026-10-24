@@ -1,8 +1,10 @@
 import type { LeadDetail } from '@contracts';
+import { Pause, Play, SendHorizontal } from 'lucide-react';
 import { useState } from 'react';
+import { TopbarExtra } from '../../app/Shell';
 import { api } from '../../lib/api';
-import { SOURCE_LABELS, fullTime } from '../../lib/format';
-import { Button, Card, CategoryTag, Field, Notice, Select, Spinner, StatusTag, Transcript, useAction } from '../../ui';
+import { SOURCE_LABELS, STATUS_LABELS, categoryLabel, fullTime } from '../../lib/format';
+import { Avatar, Button, Card, CollectedChips, Notice, Select, Spinner, StatusTag, CategoryTag, Transcript, useAction } from '../../ui';
 import './leads.css';
 import { usePolling } from './usePolling';
 
@@ -43,8 +45,25 @@ function Detail({ detail, onChange, loadError, params }: {
   });
   const retry = useAction(async () => onChange(await api('POST /api/leads/:id/bitrix-retry', { params })));
 
+  const aiLine = ai_paused ? 'AI paused' : lead.status === 'chatting' ? 'AI replying' : STATUS_LABELS[lead.status];
+
   return (
     <div className="stack">
+      <TopbarExtra>
+        <div className="lead-head">
+          <Avatar name={lead.name ?? lead.phone} size={44} category={lead.category} />
+          <div className="lead-head__text">
+            <span className="lead-head__name" dir="auto">
+              {lead.name ?? lead.phone}
+            </span>
+            <span className="lead-head__status">
+              <span className={`lead-head__dot ${ai_paused ? 'lead-head__dot--paused' : ''}`} aria-hidden />
+              {aiLine} · {categoryLabel(lead.category)}
+            </span>
+          </div>
+        </div>
+      </TopbarExtra>
+
       {loadError && <Notice tone="error">{loadError}</Notice>}
       {lead.attention_reason && <Notice tone="warn">Needs you: {lead.attention_reason}</Notice>}
       {lead.bitrix_sync_error && (
@@ -59,11 +78,46 @@ function Detail({ detail, onChange, loadError, params }: {
         </Notice>
       )}
 
-      <Card>
-        <h2 className="serif" dir="auto" style={{ margin: 0 }}>
-          {lead.name ?? lead.phone}
-        </h2>
-        <div className="tags" style={{ margin: '8px 0 12px' }}>
+      {fields.length > 0 && (
+        <div className="chat-details">
+          <CollectedChips fields={fields} collected={lead.collected} />
+        </div>
+      )}
+
+      <Transcript messages={messages} leadName={lead.name} />
+
+      <div className="composer-wrap">
+        {pause.error && <span className="field__error">{pause.error}</span>}
+        {send.error && <span className="field__error">{send.error}</span>}
+        <div className="composer">
+          <button
+            type="button"
+            className="round-btn"
+            aria-label={ai_paused ? 'Resume AI' : 'Pause AI'}
+            title={ai_paused ? 'Resume AI' : 'Pause AI'}
+            disabled={pause.busy}
+            onClick={() => void pause.run()}
+          >
+            {ai_paused ? <Play size={18} /> : <Pause size={18} />}
+          </button>
+          <textarea
+            className="composer__input"
+            rows={1}
+            dir="auto"
+            placeholder="Message as admin…"
+            aria-label="Message as admin"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <button type="button" className="round-btn round-btn--gold" aria-label="Send message" disabled={send.busy || !text.trim()} onClick={() => void send.run()}>
+            <SendHorizontal size={18} />
+          </button>
+        </div>
+        <span className="muted small">Sending pauses the AI for this lead.</span>
+      </div>
+
+      <Card title="Details">
+        <div className="tags" style={{ marginBottom: 12 }}>
           <CategoryTag category={lead.category} />
           <StatusTag status={lead.status} />
         </div>
@@ -106,35 +160,8 @@ function Detail({ detail, onChange, loadError, params }: {
         )}
       </Card>
 
-      <Card title="Collected fields">
-        {fields.length === 0 ? (
-          <p className="muted">No playbook fields for this lead.</p>
-        ) : (
-          <dl className="detail-grid">
-            {fields.map((f) => {
-              const value = lead.collected[f.key];
-              return (
-                <div key={f.key} style={{ display: 'contents' }}>
-                  <dt>{f.label}</dt>
-                  <dd dir="auto">
-                    {value ? value : <span className={f.required ? 'field-missing' : 'muted'}>{f.required ? 'Missing (required)' : '–'}</span>}
-                  </dd>
-                </div>
-              );
-            })}
-          </dl>
-        )}
-      </Card>
-
       <Card title="Actions">
         <div className="stack">
-          <div>
-            <Button variant="secondary" busy={pause.busy} onClick={() => void pause.run()}>
-              {ai_paused ? 'Resume AI' : 'Pause AI'}
-            </Button>
-            {pause.error && <span className="field__error">{pause.error}</span>}
-          </div>
-
           <div className="row" style={{ alignItems: 'flex-end' }}>
             <div className="spacer">
               <Select
@@ -176,21 +203,6 @@ function Detail({ detail, onChange, loadError, params }: {
                 </Button>
               </div>
             ))}
-        </div>
-      </Card>
-
-      <Card title="Transcript">
-        <Transcript messages={messages} leadName={lead.name} />
-      </Card>
-
-      <Card title="Send as admin">
-        <div className="stack">
-          <Field label="Message" multiline rows={3} dir="auto" value={text} onChange={setText} error={send.error} hint="Sending pauses the AI for this lead" />
-          <div>
-            <Button busy={send.busy} disabled={!text.trim()} onClick={() => void send.run()}>
-              Send
-            </Button>
-          </div>
         </div>
       </Card>
     </div>

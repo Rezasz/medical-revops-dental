@@ -1,5 +1,6 @@
 import { BarChart3, BookOpen, ChevronLeft, Inbox, ListChecks, Settings, Users, type LucideIcon } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, navigate, usePathname } from './router';
 
 interface Tab {
@@ -31,6 +32,14 @@ export function Crest() {
   );
 }
 
+const TopbarSlot = createContext<HTMLElement | null>(null);
+
+/** Renders its children inside the navy top bar, under the title row (search on Leads, the lead's name on a lead). */
+export function TopbarExtra({ children }: { children: ReactNode }) {
+  const slot = useContext(TopbarSlot);
+  return slot ? createPortal(children, slot) : null;
+}
+
 export function Shell({ title, back, actions, tabs, children }: {
   title: string;
   /** path for the back arrow; omitted on top-level pages */
@@ -40,23 +49,29 @@ export function Shell({ title, back, actions, tabs, children }: {
   children: ReactNode;
 }) {
   const path = usePathname();
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
     <div className="shell">
       <header className="topbar">
-        {back ? (
-          <button className="topbar__back" aria-label="Back" onClick={() => (window.history.length > 1 ? window.history.back() : navigate(back))}>
-            <ChevronLeft size={24} />
-          </button>
-        ) : (
-          <Crest />
-        )}
-        <div className="topbar__titles">
-          <span className="topbar__brand">PRIMA LUXURY</span>
-          <span className="topbar__title">{title}</span>
+        <div className="topbar__row">
+          {back ? (
+            <button className="topbar__back" aria-label="Back" onClick={() => (window.history.length > 1 ? window.history.back() : navigate(back))}>
+              <ChevronLeft size={24} />
+            </button>
+          ) : (
+            <Crest />
+          )}
+          <div className="topbar__titles">
+            <span className="topbar__brand">PRIMA LUXURY</span>
+            <span className="topbar__title">{title}</span>
+          </div>
+          {actions && <div className="topbar__actions">{actions}</div>}
         </div>
-        {actions && <div className="topbar__actions">{actions}</div>}
+        <div className="topbar__extra" ref={setSlot} />
       </header>
-      <main className="page">{children}</main>
+      <TopbarSlot.Provider value={slot}>
+        <main className="page">{children}</main>
+      </TopbarSlot.Provider>
       <nav className="tabbar" aria-label="Main">
         <div className="tabbar__inner">
           {tabs.map((t) => {
