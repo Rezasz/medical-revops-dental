@@ -130,3 +130,25 @@ describe('privacy of agent sockets in the adapter', () => {
     ]);
   });
 });
+
+describe('voice notes (LD-20)', () => {
+  function voiceMsg(fromMe = false): WAMessage {
+    return {
+      key: { id: 'WAIDV', remoteJid: '971551234567@s.whatsapp.net', fromMe },
+      message: { audioMessage: { seconds: 14, fileLength: 23_456, mimetype: 'audio/ogg; codecs=opus', ptt: true } },
+      messageTimestamp: 1_790_000_000,
+    };
+  }
+
+  it("a lead's voice note on the business number carries its length, size and type, ready to download", async () => {
+    const msg = await normalise(noLidMapping, 'business', voiceMsg(), captureLogger().log);
+    expect(msg).toMatchObject({ media_kind: 'audio', text: null, audio: { seconds: 14, bytes: 23_456, mime: 'audio/ogg; codecs=opus' } });
+    expect(typeof msg!.audio!.download).toBe('function');
+  });
+
+  it("never offers a download on an agent's phone, or for a voice note the business phone sent", async () => {
+    const log = captureLogger().log;
+    expect((await normalise(noLidMapping, 'agent:7', voiceMsg(), log))!.audio).toBeUndefined();
+    expect((await normalise(noLidMapping, 'business', voiceMsg(true), log))!.audio).toBeUndefined();
+  });
+});

@@ -127,6 +127,16 @@ is turned on separately and belongs to whoever is signed in on it (signing out s
 - The push keys (VAPID) are generated on first use and kept in the database; no environment variable. The server
   only sends to Apple, Google, Mozilla and Microsoft push services, and logs only their host name.
 
+## Voice notes
+
+A lead's voice note on the business number is downloaded, turned into text with Whisper on the AI provider in use
+(DeepInfra `openai/whisper-large-v3-turbo`, OpenAI `whisper-1`; same API key), and stored as
+`[voice note] <transcript>`. The AI answers it like a typed message; the conversation shows it with a mic label.
+- Up to 3 minutes / 5 MB. Longer ones, failures and empty transcripts keep `[voice note]` and the lead is asked to
+  type, as before. A personal contact's voice notes are never downloaded; agents' phones never are.
+- Transcribed even while the admin has the lead (so they can read it); the AI still only answers when it may.
+- Transcripts are never logged. Playground → Voice note: record or upload a file to hear it the same way.
+
 ## AI limits
 - The AI talks only about Dubai and UAE property. Anything else gets a one-line refusal and a question about the
   lead's property needs. This is a prompt rule, so test it in Playbooks → Test chat.

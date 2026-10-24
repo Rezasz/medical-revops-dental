@@ -118,6 +118,12 @@ describe('reliability rules', () => {
   });
 });
 
+describe('voice notes', () => {
+  it('tells the model a "[voice note]" message is a transcript to answer like text', () => {
+    expect(BASE_RULES).toContain('starts with [voice note] is an automatic transcript');
+  });
+});
+
 describe('looksLikeNote', () => {
   it("catches the model's own notes, as sent by DeepSeek-V4 at the tool-round cap", () => {
     for (const text of [

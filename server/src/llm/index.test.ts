@@ -132,3 +132,48 @@ describe('createChatModel', () => {
     expect(t.seen[1]?.body.max_tokens).toBe(50);
   });
 });
+
+describe('transcribe (LD-20)', () => {
+  // Pins only the request we build; the { text } answer is the SDK's minimal transcription shape,
+  // not captured provider traffic. The live check is the Playground's voice-note card.
+  function transcribing() {
+    const seen: { url: string; auth: string | null; model: unknown; file: { name: string; type: string; size: number } | null }[] = [];
+    const impl = (async (input: string | URL, init?: RequestInit) => {
+      // The SDK probes FormData support with a fetch of 'data:,' before the real request.
+      if (String(input).startsWith('data:')) return new Response('');
+      const form = init?.body instanceof FormData ? init.body : null;
+      const file = form?.get('file');
+      seen.push({
+        url: String(input),
+        auth: new Headers(init?.headers).get('authorization'),
+        model: form?.get('model') ?? null,
+        file: file instanceof File ? { name: file.name, type: file.type, size: file.size } : null,
+      });
+      return new Response(JSON.stringify({ text: ' Hello, a villa please. ' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    const made = makeDeps({ env: testEnv({ DEEPINFRA_API_KEY: 'di-test-key' }) });
+    tmp = made.tmp;
+    return { seen, model: createChatModel(made.deps, { fetch: impl }), deps: made.deps };
+  }
+
+  it('sends the audio to the provider in use with its Whisper model, and returns the trimmed text', async () => {
+    const t = transcribing();
+    setSetting(t.deps.db, 'llm_provider', 'deepinfra');
+    const text = await t.model.transcribe(Buffer.from('OggS-bytes'), 'audio/ogg; codecs=opus');
+    expect(text).toBe('Hello, a villa please.');
+    expect(t.seen).toEqual([
+      {
+        url: 'https://api.deepinfra.com/v1/openai/audio/transcriptions',
+        auth: 'Bearer di-test-key',
+        model: 'openai/whisper-large-v3-turbo',
+        file: { name: 'voice.ogg', type: 'audio/ogg; codecs=opus', size: 10 },
+      },
+    ]);
+  });
+
+  it('on OpenAI uses whisper-1, and names an m4a upload so the format is recognised', async () => {
+    const t = transcribing();
+    await t.model.transcribe(Buffer.from('m4a'), 'audio/mp4');
+    expect(t.seen[0]).toMatchObject({ url: 'https://api.openai.com/v1/audio/transcriptions', model: 'whisper-1', file: { name: 'voice.m4a' } });
+  });
+});

@@ -311,6 +311,8 @@ export function fakeWaSender(db: Db): FakeWaSender {
 
 export interface FakeChatModel extends ChatModel {
   requests: ChatRequest[];
+  /** audio each transcribe call received; tests replace transcribe to answer */
+  heard: { audio: Buffer; mime: string }[];
 }
 
 /** reply(req, index) decides each response; default: plain "ok". */
@@ -318,6 +320,7 @@ export function fakeChatModel(
   reply: (req: ChatRequest, index: number) => ChatResponse | Promise<ChatResponse> = () => ({ content: 'ok', tool_calls: [] }),
 ): FakeChatModel {
   const requests: ChatRequest[] = [];
+  const heard: FakeChatModel['heard'] = [];
   return {
     requests,
     async complete(req) {
@@ -325,6 +328,11 @@ export function fakeChatModel(
       return reply(req, requests.length - 1);
     },
     check: async () => ({ ok: true, latency_ms: 1 }),
+    heard,
+    async transcribe(audio, mime) {
+      heard.push({ audio, mime });
+      throw new Error('no transcript in this test');
+    },
   };
 }
 

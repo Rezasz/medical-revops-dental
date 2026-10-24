@@ -53,3 +53,8 @@ export function recentConversation(db: Db, leadId: number, limit = 30): Message[
 export function countAiReplies(db: Db, leadId: number): number {
   return (db.prepare(`SELECT COUNT(*) AS n FROM messages WHERE lead_id = ? AND author = 'ai'`).get(leadId) as { n: number }).n;
 }
+
+/** Replaces a stored message's text: a voice note's tag becomes tag + transcript once it is heard (LD-20). */
+export function setMessageText(db: Db, id: number, text: string): void {
+  db.prepare('UPDATE messages SET text = ? WHERE id = ?').run(text, id);
+}

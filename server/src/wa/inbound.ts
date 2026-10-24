@@ -1,4 +1,4 @@
-import type { Lead, WaInbound, WaSender } from '../contracts.js';
+import { VOICE_NOTE_TAG, type Lead, type WaAudio, type WaInbound, type WaSender } from '../contracts.js';
 import {
   agentPhones,
   aiMayReply,
@@ -8,6 +8,7 @@ import {
   insertMessage,
   messageExists,
   pauseAiForHours,
+  setMessageText,
   tx,
 } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
@@ -16,8 +17,13 @@ import type { SentIds } from './sender.js';
 
 export const POLITE_TEXT_REQUEST = 'Sorry, I can only read text messages here. Could you type your question?';
 
+/** Longer or bigger voice notes are not downloaded: the lead is asked to type instead. */
+export const VOICE_MAX_SECONDS = 180;
+export const VOICE_MAX_BYTES = 5 * 1024 * 1024;
+const TRANSCRIBE_TIMEOUT_MS = 60_000;
+
 const PLACEHOLDERS: Record<NonNullable<WaInbound['media_kind']>, string> = {
-  audio: '[voice note]',
+  audio: VOICE_NOTE_TAG,
   image: '[image]',
   video: '[file]',
   document: '[file]',
@@ -112,8 +118,28 @@ export function createInbound(deps: AppDeps, opts: InboundOpts): Inbound {
     }
   }
 
+  /**
+   * Download and transcribe a lead's voice note, then store "[voice note] <transcript>" in place of the tag.
+   * Returns false when it could not be heard; the transcript itself is never logged.
+   */
+  async function hear(leadId: number, messageId: number, audio: WaAudio): Promise<boolean> {
+    if ((audio.seconds ?? 0) > VOICE_MAX_SECONDS || (audio.bytes ?? 0) > VOICE_MAX_BYTES) {
+      deps.log.info({ leadId, seconds: audio.seconds }, 'voice note too long to transcribe');
+      return false;
+    }
+    try {
+      const transcript = (await deps.chatModel.transcribe(await audio.download(), audio.mime, AbortSignal.timeout(TRANSCRIBE_TIMEOUT_MS))).trim();
+      if (!transcript) return false;
+      setMessageText(deps.db, messageId, `${VOICE_NOTE_TAG} ${transcript}`);
+      return true;
+    } catch (err) {
+      deps.log.warn({ leadId, err: err instanceof Error ? err.name : 'error' }, 'voice note not transcribed');
+      return false;
+    }
+  }
+
   /** Stores the message (and the lead if needed) in one transaction. */
-  function store(msg: WaInbound, phone: string, text: string): { lead: Lead; wake: boolean; isNew: boolean } | null {
+  function store(msg: WaInbound, phone: string, text: string): { lead: Lead; wake: boolean; isNew: boolean; messageId: number } | null {
     return tx(deps.db, (db) => {
       if (msg.wa_message_id && messageExists(db, msg.wa_message_id)) return null;
       const match = findLeadForInbound(db, phone);
@@ -123,7 +149,7 @@ export function createInbound(deps: AppDeps, opts: InboundOpts): Inbound {
         if (match.kind === 'none') return null;
         insertMessage(db, { lead_id: match.lead.id, direction: 'out', author: 'admin', text, wa_message_id: msg.wa_message_id, created_at: msg.timestamp });
         if (match.kind === 'open') pauseAiForHours(db, match.lead.id, deps.env.AI_PAUSE_HOURS, 'admin');
-        return { lead: match.lead, wake: false, isNew: false };
+        return { lead: match.lead, wake: false, isNew: false, messageId: 0 };
       }
 
       let lead: Lead;
@@ -139,7 +165,7 @@ export function createInbound(deps: AppDeps, opts: InboundOpts): Inbound {
       const stored = insertMessage(db, { lead_id: lead.id, direction: 'in', author: 'lead', text, wa_message_id: msg.wa_message_id, created_at: msg.timestamp });
       if (!stored) return null;
       // A personal contact's messages are kept but the AI never wakes for them.
-      return { lead, wake: match.kind !== 'personal', isNew };
+      return { lead, wake: match.kind !== 'personal', isNew, messageId: stored.id };
     });
   }
 
@@ -160,6 +186,12 @@ export function createInbound(deps: AppDeps, opts: InboundOpts): Inbound {
       // Typed on the business phone: the admin has taken over, nothing for the AI to answer.
       if (msg.from_me) return;
       if (!result.wake) return;
+      // A voice note is transcribed even while the admin has the lead, so they can read it; the engine
+      // still decides whether the AI answers.
+      if (msg.audio && !msg.text && (await hear(result.lead.id, result.messageId, msg.audio))) {
+        schedule(result.lead.id);
+        return;
+      }
       if (msg.media_kind && !msg.text) {
         // The AI would only see a placeholder, so no turn; the lead is asked for text instead,
         // but only while the AI is the one talking to them.

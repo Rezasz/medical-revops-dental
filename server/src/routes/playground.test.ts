@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { PlaygroundCallResponse, PlaygroundToolsResponse, PropertyTools } from '../contracts.js';
-import { authCookie, buildTestApp, captureLogger, fakeTools, seedAgent, type TestApp } from '../../test/helpers.js';
+import { authCookie, buildTestApp, captureLogger, fakeChatModel, fakeTools, seedAgent, type TestApp } from '../../test/helpers.js';
 
 let t: TestApp | undefined;
 afterEach(async () => {
@@ -144,5 +144,64 @@ describe('POST /api/playground/tools/call', () => {
     expect(text).toContain('inventory__search');
     expect(text).not.toContain('ARGS-CANARY');
     expect(text).not.toContain('RESULT-CANARY');
+  });
+});
+
+describe('POST /api/playground/transcribe (LD-20)', () => {
+  const body = { audio_base64: Buffer.from('OggS-voice').toString('base64'), mime: 'audio/ogg; codecs=opus' };
+
+  function withTranscriber(transcribe: (audio: Buffer, mime: string) => Promise<string>) {
+    const heard: { audio: string; mime: string; signal: boolean }[] = [];
+    const chatModel = fakeChatModel();
+    chatModel.transcribe = async (audio, mime, signal) => {
+      heard.push({ audio: audio.toString(), mime, signal: signal instanceof AbortSignal });
+      return transcribe(audio, mime);
+    };
+    return { chatModel, heard };
+  }
+
+  it('signed out 401, agent 403, and nothing is transcribed', async () => {
+    const { chatModel, heard } = withTranscriber(async () => 'x');
+    const { t } = await admin({ chatModel });
+    const agent = seedAgent(t.db);
+    const agentCookie = authCookie(t.app, t.db, { role: 'agent', agent_id: agent.id });
+    expect((await t.app.inject({ method: 'POST', url: '/api/playground/transcribe', payload: body })).statusCode).toBe(401);
+    expect((await t.app.inject({ method: 'POST', url: '/api/playground/transcribe', headers: { cookie: agentCookie }, payload: body })).statusCode).toBe(403);
+    expect(heard).toEqual([]);
+  });
+
+  it('returns the transcript with its time, and logs neither audio nor transcript', async () => {
+    const cap = captureLogger();
+    const { chatModel, heard } = withTranscriber(async () => 'TRANSCRIPT-CANARY villa');
+    const { t, cookie } = await admin({ chatModel, log: cap.log });
+    const res = await t.app.inject({ method: 'POST', url: '/api/playground/transcribe', headers: { cookie }, payload: body });
+    expect(res.json()).toMatchObject({ ok: true, text: 'TRANSCRIPT-CANARY villa' });
+    expect(heard).toEqual([{ audio: 'OggS-voice', mime: 'audio/ogg; codecs=opus', signal: true }]);
+    expect(cap.text()).toContain('playground transcription');
+    expect(cap.text()).not.toContain('TRANSCRIPT-CANARY');
+    expect(cap.text()).not.toContain(body.audio_base64);
+  });
+
+  it('a provider error comes back as ok:false', async () => {
+    const { chatModel } = withTranscriber(async () => {
+      throw new Error('404 model not found');
+    });
+    const { t, cookie } = await admin({ chatModel });
+    const res = await t.app.inject({ method: 'POST', url: '/api/playground/transcribe', headers: { cookie }, payload: body });
+    expect(res.json()).toMatchObject({ ok: false, error: '404 model not found' });
+  });
+
+  it('refuses a non-audio type, broken base64 and audio over 5 MB', async () => {
+    const { chatModel, heard } = withTranscriber(async () => 'x');
+    const { t, cookie } = await admin({ chatModel });
+    const big = Buffer.alloc(5 * 1024 * 1024 + 1).toString('base64');
+    for (const payload of [
+      { ...body, mime: 'text/html' },
+      { ...body, audio_base64: 'not base64 !!' },
+      { ...body, audio_base64: big },
+    ]) {
+      expect((await t.app.inject({ method: 'POST', url: '/api/playground/transcribe', headers: { cookie }, payload })).statusCode).toBe(400);
+    }
+    expect(heard).toEqual([]);
   });
 });

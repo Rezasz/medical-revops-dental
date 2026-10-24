@@ -1,8 +1,8 @@
 import type { Category, LeadStatus, Message, PlaybookField } from '@contracts';
-import { Check, CircleAlert, Construction, House, KeyRound, Sparkles, type LucideIcon } from 'lucide-react';
+import { Check, CircleAlert, Construction, House, KeyRound, Mic, Sparkles, type LucideIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react';
 import { errorMessage } from '../lib/api';
-import { CATEGORY_TONES, STATUS_LABELS, STATUS_TONES, categoryLabel, initials, shortTime, type Tone } from '../lib/format';
+import { CATEGORY_TONES, STATUS_LABELS, STATUS_TONES, categoryLabel, initials, shortTime, voiceNote, type Tone } from '../lib/format';
 
 export function Card({ title, action, children, className = '', onClick }: {
   title?: ReactNode;
@@ -225,10 +225,20 @@ export function Transcript({ messages, leadName }: { messages: Message[]; leadNa
             ? 'bubble bubble--system'
             : `bubble bubble--${m.direction} ${m.direction === 'out' ? `bubble--${m.author}` : ''} ${viaAgent ? 'bubble--via-agent' : ''}`;
         const who = m.author === 'lead' ? (leadName ?? 'Lead') : AUTHOR_LABEL[m.author];
+        const voice = voiceNote(m.text);
         return (
           <div key={m.id} className={cls}>
             {viaAgent && m.author !== 'system' && <span className="bubble__via">Via agent WhatsApp</span>}
-            <span dir="auto">{m.text}</span>
+            {voice && (
+              <span className="bubble__voice">
+                <Mic size={12} aria-hidden /> {voice.transcript ? 'Voice note · transcript' : 'Voice note'}
+              </span>
+            )}
+            {voice ? (
+              voice.transcript ? <span dir="auto">{voice.transcript}</span> : <span className="muted">Not transcribed</span>
+            ) : (
+              <span dir="auto">{m.text}</span>
+            )}
             <span className="bubble__meta">
               {m.author === 'ai' && <Sparkles size={11} aria-hidden />}
               {who} · {shortTime(m.created_at)}

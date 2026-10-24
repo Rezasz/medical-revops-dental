@@ -73,6 +73,7 @@ function checking(result: Awaited<ReturnType<ChatModel['check']>>) {
       calls.push([p, m]);
       return result;
     },
+    transcribe: async () => '',
   };
   return { calls, chatModel };
 }

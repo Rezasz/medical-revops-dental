@@ -1,4 +1,4 @@
-import OpenAI from 'openai';
+import OpenAI, { toFile } from 'openai';
 import type {
   ChatMessage,
   ChatModel,
@@ -12,6 +12,30 @@ import { getSettings } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
 
 export const DEEPINFRA_BASE_URL = 'https://api.deepinfra.com/v1/openai';
+
+/** Speech-to-text model per provider: the transcriber follows the chat provider in use. */
+export const TRANSCRIBE_MODELS: Record<LlmProvider, string> = {
+  openai: 'whisper-1',
+  deepinfra: 'openai/whisper-large-v3-turbo',
+};
+
+// The SDK sends a file name; providers read the format from its extension.
+function audioFileName(mime: string): string {
+  const type = mime.split(';')[0]!.trim().toLowerCase();
+  const ext: Record<string, string> = {
+    'audio/ogg': 'ogg',
+    'audio/opus': 'ogg',
+    'audio/mpeg': 'mp3',
+    'audio/mp3': 'mp3',
+    'audio/mp4': 'm4a',
+    'audio/x-m4a': 'm4a',
+    'audio/aac': 'm4a',
+    'audio/wav': 'wav',
+    'audio/x-wav': 'wav',
+    'audio/webm': 'webm',
+  };
+  return `voice.${ext[type] ?? 'ogg'}`;
+}
 
 export interface ChatModelOptions {
   /** transport seam for tests; passed straight to the OpenAI SDK */
@@ -107,6 +131,19 @@ export function createChatModel(deps: AppDeps, opts: ChatModelOptions = {}): Cha
     async complete(req) {
       try {
         return await run(req);
+      } catch (err) {
+        throw new Error(scrub(err));
+      }
+    },
+
+    async transcribe(audio, mime, signal) {
+      const provider = getSettings(deps.db).llm_provider;
+      try {
+        const res = await clientFor(provider).audio.transcriptions.create(
+          { file: await toFile(audio, audioFileName(mime), { type: mime }), model: TRANSCRIBE_MODELS[provider] },
+          signal ? { signal } : {},
+        );
+        return res.text.trim();
       } catch (err) {
         throw new Error(scrub(err));
       }

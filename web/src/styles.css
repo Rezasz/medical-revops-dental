@@ -671,6 +671,17 @@ textarea {
   text-transform: uppercase;
   color: var(--teal);
 }
+.bubble__voice {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 3px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--teal);
+}
 .bubble--in {
   align-self: flex-start;
   border-bottom-left-radius: 5px;

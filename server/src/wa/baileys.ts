@@ -1,9 +1,9 @@
 // The only file that imports Baileys. Thin on purpose: it cannot be unit-tested without a real
 // phone, so everything with logic lives in the files around it and is tested through SocketFactory.
-import makeWASocket, { Browsers, normalizeMessageContent, useMultiFileAuthState } from '@whiskeysockets/baileys';
+import makeWASocket, { Browsers, downloadMediaMessage, normalizeMessageContent, useMultiFileAuthState } from '@whiskeysockets/baileys';
 import type { WAMessage } from '@whiskeysockets/baileys';
 import { pino } from 'pino';
-import type { WaInbound } from '../contracts.js';
+import type { WaAudio, WaInbound } from '../contracts.js';
 import type { Logger } from '../deps.js';
 import { phoneDigits } from '../lib/phone.js';
 import { chatKindOf, jidServer, phoneFromPnJid } from './jid.js';
@@ -84,7 +84,32 @@ function ownNumber(sock: Sock): string | null {
 }
 
 /** What normalising needs from a Baileys socket; lets tests hand in a stub. */
-export type ResolveSurface = Pick<Sock, 'signalRepository'>;
+export type ResolveSurface = Pick<Sock, 'signalRepository'> & Partial<Pick<Sock, 'updateMediaMessage'>>;
+
+/** Hard cap on a downloaded voice note, whatever WhatsApp said its size was. */
+const AUDIO_MAX_BYTES = 5 * 1024 * 1024;
+
+function toNumber(v: number | { toNumber(): number } | null | undefined): number | null {
+  if (v == null) return null;
+  return typeof v === 'number' ? v : v.toNumber();
+}
+
+/** Nothing is fetched until the inbound pipeline decides this lead's voice note is worth transcribing. */
+function audioOf(sock: ResolveSurface, m: WAMessage, a: NonNullable<ReturnType<typeof normalizeMessageContent>>['audioMessage']): WaAudio {
+  return {
+    seconds: a?.seconds ?? null,
+    bytes: toNumber(a?.fileLength),
+    mime: a?.mimetype || 'audio/ogg',
+    async download() {
+      const reupload = sock.updateMediaMessage;
+      // Silent logger: Baileys' own logs can carry message content.
+      const ctx = reupload ? { reuploadRequest: reupload, logger: pino({ level: 'silent' }) } : undefined;
+      const buf = await downloadMediaMessage(m, 'buffer', {}, ctx);
+      if (buf.length > AUDIO_MAX_BYTES) throw new Error('voice note too large');
+      return buf;
+    },
+  };
+}
 
 /** One messages.upsert batch, in order. Never rejects. */
 export async function handleUpsert(
@@ -163,5 +188,7 @@ export async function normalise(sock: ResolveSurface, owner: WaInbound['owner'],
     text,
     media_kind: media,
     timestamp: new Date(seconds > 0 ? seconds * 1000 : Date.now()).toISOString(),
+    // Only a lead's own voice note on the business number: agents' phones are observed, never downloaded from.
+    ...(media === 'audio' && owner === 'business' && m.key.fromMe !== true ? { audio: audioOf(sock, m, content.audioMessage) } : {}),
   };
 }

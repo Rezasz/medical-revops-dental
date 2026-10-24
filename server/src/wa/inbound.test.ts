@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { WaInbound } from '../contracts.js';
+import type { WaAudio, WaInbound } from '../contracts.js';
 import { getLead, listMessages, setSetting } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
 import { captureLogger, fakeAi, fakeWaSender, makeDeps, seedAgent, seedLead, testEnv, tmpDb, type FakeAi, type FakeWaSender, type TmpDb } from '../../test/helpers.js';
@@ -424,5 +424,115 @@ describe('debounce and per-lead lock', () => {
     await vi.advanceTimersByTimeAsync(6_000);
     expect(calls).toBe(2);
     expect(cap.text()).not.toContain('secret');
+  });
+});
+
+describe('voice notes (LD-20)', () => {
+  const TRANSCRIPT = 'I want a villa in Dubai Hills, budget eight million';
+
+  function voice(over: Partial<WaAudio> = {}) {
+    const downloads: number[] = [];
+    const audio: WaAudio = {
+      seconds: 12,
+      bytes: 24_000,
+      mime: 'audio/ogg; codecs=opus',
+      download: async () => {
+        downloads.push(1);
+        return Buffer.from('OggS-voice-bytes');
+      },
+      ...over,
+    };
+    return { audio, downloads };
+  }
+
+  function hearing(transcribe: (audio: Buffer, mime: string) => Promise<string>) {
+    const cap = captureLogger();
+    const tmp = tmpDb();
+    const ai = fakeAi();
+    const heard: { audio: string; mime: string }[] = [];
+    const { deps } = makeDeps({ env: testEnv({ DATA_DIR: tmp.dir }), ai, log: cap.log }, tmp);
+    deps.chatModel.transcribe = async (audio, mime) => {
+      heard.push({ audio: audio.toString(), mime });
+      return transcribe(audio, mime);
+    };
+    const sender = fakeWaSender(tmp.db);
+    const sentIds = createSentIds();
+    const inbound = createInbound(deps, { sender, sentIds, ownNumber: () => null });
+    c = { tmp, deps, ai, sender, sentIds, inbound };
+    return { cap, heard };
+  }
+
+  const texts = () => c.tmp.db.prepare('SELECT text FROM messages ORDER BY id').pluck().all();
+
+  it('is transcribed, stored as "[voice note] <transcript>", and wakes the AI with no text request', async () => {
+    const { cap, heard } = hearing(async () => `  ${TRANSCRIPT} `);
+    const { audio } = voice();
+    await c.inbound.handle(inb({ text: null, media_kind: 'audio', audio }));
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(heard).toEqual([{ audio: 'OggS-voice-bytes', mime: 'audio/ogg; codecs=opus' }]);
+    expect(texts()).toEqual([`[voice note] ${TRANSCRIPT}`]);
+    expect(c.ai.calls).toHaveLength(1);
+    expect(c.sender.sent).toEqual([]);
+    expect(cap.text()).not.toContain('Dubai Hills');
+  });
+
+  it('a failed transcription keeps the tag, asks the lead to type, and logs no content', async () => {
+    const { cap } = hearing(async () => {
+      throw new Error('503 model busy');
+    });
+    await c.inbound.handle(inb({ text: null, media_kind: 'audio', audio: voice().audio }));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(texts()).toEqual(['[voice note]', POLITE_TEXT_REQUEST]);
+    expect(c.ai.calls).toEqual([]);
+    expect(cap.lines().find((l) => l.msg === 'voice note not transcribed')).toMatchObject({ err: 'Error' });
+  });
+
+  it('an empty transcript counts as not heard', async () => {
+    hearing(async () => '   ');
+    await c.inbound.handle(inb({ text: null, media_kind: 'audio', audio: voice().audio }));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(texts()).toEqual(['[voice note]', POLITE_TEXT_REQUEST]);
+    expect(c.ai.calls).toEqual([]);
+  });
+
+  it.each([
+    ['longer than 3 minutes', { seconds: 181 }],
+    ['bigger than 5 MB', { bytes: 5 * 1024 * 1024 + 1 }],
+  ] as const)('a voice note %s is never downloaded; the lead is asked to type', async (_n, over) => {
+    const { heard } = hearing(async () => TRANSCRIPT);
+    const { audio, downloads } = voice(over);
+    await c.inbound.handle(inb({ text: null, media_kind: 'audio', audio }));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(downloads).toEqual([]);
+    expect(heard).toEqual([]);
+    expect(c.sender.sent.map((s) => s.text)).toEqual([POLITE_TEXT_REQUEST]);
+  });
+
+  it('a personal contact’s voice note is never downloaded', async () => {
+    const { heard } = hearing(async () => TRANSCRIPT);
+    seedLead(c.tmp.db, { phone: PHONE, status: 'personal' });
+    const { audio, downloads } = voice();
+    await c.inbound.handle(inb({ text: null, media_kind: 'audio', audio }));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(downloads).toEqual([]);
+    expect(heard).toEqual([]);
+  });
+
+  it('while the admin has the lead it is still transcribed for them to read, with no text request', async () => {
+    hearing(async () => TRANSCRIPT);
+    seedLead(c.tmp.db, { phone: PHONE, status: 'chatting', ai_paused_until: new Date(Date.now() + 3_600_000).toISOString() });
+    await c.inbound.handle(inb({ text: null, media_kind: 'audio', audio: voice().audio }));
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(texts()).toEqual([`[voice note] ${TRANSCRIPT}`]);
+    expect(c.sender.sent).toEqual([]);
+  });
+
+  it('a repeated delivery of the same voice note is transcribed once', async () => {
+    const { heard } = hearing(async () => TRANSCRIPT);
+    const msg = inb({ text: null, media_kind: 'audio', audio: voice().audio });
+    await c.inbound.handle(msg);
+    await c.inbound.handle(msg);
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(heard).toHaveLength(1);
   });
 });

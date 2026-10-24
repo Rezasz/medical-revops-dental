@@ -1,11 +1,19 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
-import type { PlaygroundCallResponse, PlaygroundToolsResponse } from '../contracts.js';
+import type { PlaygroundCallResponse, PlaygroundToolsResponse, PlaygroundTranscribeResponse } from '../contracts.js';
 import { getSettings } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
 import { requireAdmin, sendError } from '../http.js';
 
 const CALL_TIMEOUT_MS = 30_000;
+const TRANSCRIBE_TIMEOUT_MS = 60_000;
+// Same cap as a WhatsApp voice note (wa/inbound.ts); base64 makes the body about 4/3 of it.
+const AUDIO_MAX_BYTES = 5 * 1024 * 1024;
+
+const transcribeBody = z.object({
+  audio_base64: z.string().min(1).max(Math.ceil((AUDIO_MAX_BYTES * 4) / 3) + 4).regex(/^[A-Za-z0-9+/]+={0,2}$/, 'must be base64'),
+  mime: z.string().max(100).regex(/^audio\/[\w.+-]+(;[^;]*)*$/, 'must be an audio type'),
+});
 
 const callBody = z.object({
   name: z.string().trim().min(1).max(200),
@@ -44,6 +52,29 @@ export async function playgroundRoutes(app: FastifyInstance, deps: AppDeps): Pro
         const ms = Date.now() - started;
         // Errors from the real client are already scrubbed of server headers; they go to the admin only.
         req.log.info({ tool: name, ok: false, ms }, 'playground tool call');
+        return { ok: false, error: err instanceof Error ? err.message : String(err), ms };
+      }
+    },
+  );
+
+  app.post(
+    '/api/playground/transcribe',
+    { ...admin, bodyLimit: 8 * 1024 * 1024, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    async (req, reply): Promise<PlaygroundTranscribeResponse | FastifyReply> => {
+      const body = transcribeBody.safeParse(req.body);
+      if (!body.success) return invalid(reply, body.error);
+      const audio = Buffer.from(body.data.audio_base64, 'base64');
+      if (audio.length > AUDIO_MAX_BYTES) return sendError(reply, 400, 'invalid_request', 'audio is larger than 5 MB');
+      const started = Date.now();
+      try {
+        const text = await deps.chatModel.transcribe(audio, body.data.mime, AbortSignal.timeout(TRANSCRIBE_TIMEOUT_MS));
+        const ms = Date.now() - started;
+        // Never the transcript: it is what a person said.
+        req.log.info({ ok: true, ms, bytes: audio.length }, 'playground transcription');
+        return { ok: true, text, ms };
+      } catch (err) {
+        const ms = Date.now() - started;
+        req.log.info({ ok: false, ms, bytes: audio.length }, 'playground transcription');
         return { ok: false, error: err instanceof Error ? err.message : String(err), ms };
       }
     },

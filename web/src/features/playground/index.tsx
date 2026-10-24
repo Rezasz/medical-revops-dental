@@ -1,6 +1,6 @@
-import { CATEGORIES, CATEGORY_LABELS, type Category, type PlaygroundCallResponse, type PlaygroundToolsResponse } from '@contracts';
-import { Play, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { CATEGORIES, CATEGORY_LABELS, type Category, type PlaygroundCallResponse, type PlaygroundToolsResponse, type PlaygroundTranscribeResponse } from '@contracts';
+import { Mic, Play, RefreshCw, Square, Upload } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from '../../lib/api';
 import { Button, CATEGORY_ICONS, Card, Empty, Field, Notice, Segmented, Select, Spinner, Tag } from '../../ui';
 import { TestChat } from '../playbooks/TestChat';
@@ -72,7 +72,125 @@ function ChatPane() {
       </div>
       {/* A new category starts a fresh conversation. */}
       <TestChat key={category} category={category} />
+      <VoiceCard />
     </>
+  );
+}
+
+const AUDIO_MAX_BYTES = 5 * 1024 * 1024;
+
+function toBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ''));
+    reader.onerror = () => reject(reader.error ?? new Error('could not read the file'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+/** Hear a voice note the way a WhatsApp one is heard: same transcriber, same 5 MB cap. */
+function VoiceCard() {
+  const [result, setResult] = useState<PlaygroundTranscribeResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const recorder = useRef<MediaRecorder | null>(null);
+  const canRecord = typeof window !== 'undefined' && 'MediaRecorder' in window && !!navigator.mediaDevices?.getUserMedia;
+
+  const hear = async (blob: Blob) => {
+    setResult(null);
+    setError(null);
+    if (blob.size > AUDIO_MAX_BYTES) {
+      setError('The file is larger than 5 MB.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const mime = blob.type.startsWith('audio/') ? blob.type : 'audio/ogg';
+      setResult(await api('POST /api/playground/transcribe', { body: { audio_base64: await toBase64(blob), mime } }));
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const record = async () => {
+    setError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const rec = new MediaRecorder(stream);
+      const chunks: Blob[] = [];
+      rec.ondataavailable = (e) => chunks.push(e.data);
+      rec.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        void hear(new Blob(chunks, { type: rec.mimeType || 'audio/webm' }));
+      };
+      rec.start();
+      recorder.current = rec;
+      setRecording(true);
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
+  const stop = () => {
+    recorder.current?.stop();
+    recorder.current = null;
+    setRecording(false);
+  };
+
+  return (
+    <Card title="Voice note">
+      <div className="stack">
+        <span className="muted small">
+          Voice notes from leads are turned into text before the AI answers. Try it with a recording or an audio file (up to 5 MB).
+        </span>
+        <div className={`playground__buttons ${canRecord ? 'playground__buttons--even' : 'playground__buttons--one'}`}>
+          {canRecord &&
+            (recording ? (
+              <Button variant="gold" onClick={stop}>
+                <Square size={16} aria-hidden /> Stop
+              </Button>
+            ) : (
+              <Button variant="secondary" busy={busy} onClick={() => void record()}>
+                <Mic size={16} aria-hidden /> Record
+              </Button>
+            ))}
+          <label className={`btn btn--secondary ${busy || recording ? 'btn--disabled' : ''}`}>
+            <Upload size={16} aria-hidden /> Audio file
+            <input
+              type="file"
+              accept="audio/*"
+              className="sr-only"
+              disabled={busy || recording}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) void hear(file);
+              }}
+            />
+          </label>
+        </div>
+        {recording && <Notice tone="info">Recording… tap Stop when you are done.</Notice>}
+        {busy && !recording && <Spinner />}
+        {error && <Notice tone="error">{error}</Notice>}
+        {result && (
+          <div className="stack">
+            <Notice tone={result.ok ? 'ok' : 'error'}>
+              {result.ok ? 'Heard' : 'Not heard'} in {(result.ms / 1000).toFixed(1)} s
+            </Notice>
+            {result.ok ? (
+              <p className="playground__transcript" dir="auto">
+                {result.text || '(nothing heard)'}
+              </p>
+            ) : (
+              <pre className="playground__result">{result.error}</pre>
+            )}
+          </div>
+        )}
+      </div>
+    </Card>
   );
 }
 

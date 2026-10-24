@@ -189,7 +189,20 @@ export interface WaInbound {
   text: string | null;
   media_kind: 'audio' | 'image' | 'video' | 'document' | 'sticker' | 'other' | null;
   timestamp: IsoTime;
+  /** A lead's voice note on the business number, downloadable on demand (LD-20); absent otherwise. */
+  audio?: WaAudio;
 }
+
+export interface WaAudio {
+  /** duration and size as WhatsApp reports them, before any download */
+  seconds: number | null;
+  bytes: number | null;
+  mime: string;
+  download(): Promise<Buffer>;
+}
+
+/** Stored text of a voice note: the tag alone, or the tag, a space and the transcript. */
+export const VOICE_NOTE_TAG = '[voice note]';
 
 /** One Baileys session per owner (spec §6). */
 export interface WaSessions {
@@ -270,6 +283,8 @@ export interface ChatModel {
   complete(req: ChatRequest): Promise<ChatResponse>;
   /** Sends one small tool-call request with the given provider/model. */
   check(provider: LlmProvider, model: string): Promise<CheckResult>;
+  /** Speech to text with the provider in use (LD-20). Throws on provider errors or no transcriber. */
+  transcribe(audio: Buffer, mime: string, signal?: AbortSignal): Promise<string>;
 }
 
 export interface McpServerStatus {
@@ -487,6 +502,14 @@ export interface PlaygroundCallRequest {
 
 export type PlaygroundCallResponse = { ok: true; result: string; ms: number } | { ok: false; error: string; ms: number };
 
+export interface PlaygroundTranscribeRequest {
+  /** base64 of the audio file */
+  audio_base64: string;
+  mime: string;
+}
+
+export type PlaygroundTranscribeResponse = { ok: true; text: string; ms: number } | { ok: false; error: string; ms: number };
+
 // ───────────────────────────── Push notifications (LD-19) ─────────────────────────────
 
 export interface PushKeyResponse {
@@ -670,6 +693,7 @@ export interface Api {
   // playground (LD-16) — admin
   'GET /api/playground/tools': { res: PlaygroundToolsResponse };
   'POST /api/playground/tools/call': { body: PlaygroundCallRequest; res: PlaygroundCallResponse };
+  'POST /api/playground/transcribe': { body: PlaygroundTranscribeRequest; res: PlaygroundTranscribeResponse };
 
   // push notifications (LD-19) — any signed-in user, for their own devices
   'GET /api/push/key': { res: PushKeyResponse };
@@ -722,6 +746,7 @@ export const API_ROUTES = [
   'POST /api/settings/bitrix/test',
   'GET /api/playground/tools',
   'POST /api/playground/tools/call',
+  'POST /api/playground/transcribe',
   'GET /api/push/key',
   'POST /api/push/subscribe',
   'POST /api/push/unsubscribe',

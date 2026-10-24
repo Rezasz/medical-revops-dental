@@ -1,4 +1,4 @@
-import { CATEGORY_LABELS, type Category, type LeadSource, type LeadStatus } from '@contracts';
+import { CATEGORY_LABELS, VOICE_NOTE_TAG, type Category, type LeadSource, type LeadStatus } from '@contracts';
 
 const TZ = 'Asia/Dubai';
 
@@ -92,4 +92,11 @@ export function percent(ratio: number | null | undefined): string {
 /** Today's date in Dubai as YYYY-MM-DD. */
 export function dubaiToday(now: Date = new Date()): string {
   return now.toLocaleDateString('en-CA', { timeZone: TZ });
+}
+
+/** A stored voice note is "[voice note]" or "[voice note] <transcript>" (server/src/wa/inbound.ts). */
+export function voiceNote(text: string): { transcript: string | null } | null {
+  if (text !== VOICE_NOTE_TAG && !text.startsWith(`${VOICE_NOTE_TAG} `)) return null;
+  const transcript = text.slice(VOICE_NOTE_TAG.length).trim();
+  return { transcript: transcript || null };
 }

@@ -167,6 +167,9 @@ export function createStubServices(): Omit<AppDeps, 'env' | 'db' | 'log'> {
       throw new Error('chat model not wired');
     },
     check: async () => ({ ok: false, error: 'not wired' }),
+    transcribe: async () => {
+      throw new Error('chat model not wired');
+    },
   };
   const tools: PropertyTools = {
     start: async () => {},
