@@ -1,3 +1,4 @@
+import cookie from '@fastify/cookie';
 import bcrypt from 'bcryptjs';
 import type { LightMyRequestResponse } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -197,6 +198,16 @@ describe('sessions', () => {
     const good = authCookie(t.app, t.db, { role: 'admin' });
     expect((await me(good.replace(/\.[^.]+$/, '.forged'))).statusCode).toBe(401);
     expect((await me(good)).json()).toEqual({ role: 'admin' });
+  });
+
+  it('refuses a valid session id sent unsigned or signed with another secret', async () => {
+    t = await buildTestApp();
+    const good = authCookie(t.app, t.db, { role: 'admin' });
+    const id = sessionRows()[0]!.id;
+    expect((await me(good)).statusCode).toBe(200);
+    expect((await me(`${SESSION_COOKIE}=${id}`)).statusCode).toBe(401);
+    const otherSecret = 'another-session-secret-that-is-long-enough-987654';
+    expect((await me(`${SESSION_COOKIE}=${cookie.sign(id, otherSecret)}`)).statusCode).toBe(401);
   });
 
   it('a session stops working when it expires', async () => {
