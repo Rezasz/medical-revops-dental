@@ -13,13 +13,15 @@ import { usePolling } from './usePolling';
 
 const ANY = '';
 
-export function LeadsPage() {
+/** `selectedId`: the lead open beside the list on the desktop split view; filter changes keep it open. */
+export function LeadsPage({ selectedId }: { selectedId?: number } = {}) {
   const search = useSearch();
   const filters = queryFromSearch(search);
   // The box keeps its own text so typing is instant; the URL (and the request) follow after a pause.
   const [text, setText] = useState(filters.q);
 
-  const setFilters = (next: LeadFilters) => navigate(`/leads${filtersToSearch(next)}`, { replace: true });
+  const base = selectedId ? `/leads/${selectedId}` : '/leads';
+  const setFilters = (next: LeadFilters) => navigate(`${base}${filtersToSearch(next)}`, { replace: true });
 
   useEffect(() => {
     if (text === filters.q) return;
@@ -99,7 +101,7 @@ export function LeadsPage() {
       {!leads && !error && <Spinner />}
       {leads && leads.length === 0 && <Empty>No leads match.</Empty>}
       {leads?.map((lead) => (
-        <LeadCard key={lead.id} lead={lead} to={`/leads/${lead.id}`} />
+        <LeadCard key={lead.id} lead={lead} to={`/leads/${lead.id}${key}`} selected={lead.id === selectedId} />
       ))}
     </div>
   );

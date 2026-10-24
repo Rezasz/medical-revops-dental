@@ -45,6 +45,7 @@ One Node service (Fastify) + one SQLite file + a React PWA served by the same pr
 | LD-10 | sonnet | no | all | server/src/app.ts + server/src/main.ts (handed over), web/src/lib/**, web/src/features/my-leads/**, tests/smoke/** |
 | LD-12 | opus | is the review | LD-10 | read-only + fixes |
 | LD-11 | orchestrator | gate | LD-12 | Dockerfile, docker-compose.yml, README.md, HANDOFF.md |
+| LD-17 | orchestrator | gate | LD-16 | web shell + styles, leads split view, wide layouts (playbooks, playground, agents, settings) |
 | LD-16 | orchestrator | gate | LD-11 | server/src/routes/playground.ts, contracts, web/src/features/playground/**, TestChat, settings link |
 
 Dispatch order: LD-3, LD-2, LD-1, LD-4, then LD-6 once LD-3 is merged and LD-14 once LD-1 is merged, then
@@ -299,6 +300,18 @@ Settings → Connections (no sixth tab: the phone tab bar stays at five).
   schema's required fields, Run → raw result and duration.
 - API: `GET /api/playground/tools`, `POST /api/playground/tools/call` (admin only, 30/min, 30 s abort, logs the
   tool name, outcome and ms, never arguments or results).
+
+## LD-17 — Desktop layout for the admin
+
+Asked 2026-10-25: "a webpage for desktop for admin too in addition to pwa, to make his life easier". Same app and
+URL; at ≥ 1024 px the layout changes, under it nothing changes (phone PWA stays as LD-15 + iPhone fit).
+- Shell: a fixed navy sidebar (crest, brand, vertical nav) replaces the bottom tab bar; `--tabbar-h` becomes 0
+  so every sticky offset (lead composer, playbook save bar) follows.
+- Leads (admin, ≥ 1100 px): split view, list left (own scroll), selected lead right; `/leads/:id` keeps the
+  list's filters in the URL; Ctrl/⌘+Enter sends in the lead composer.
+- Wide layouts: Playbooks editor | Test chat side by side; Playground AI chat | MCP tools side by side (no
+  switch); Agents and Settings in two columns; content up to 1280 px.
+- Check: screenshots + overflow audit at 1440×900 and 1024×768, and the iPhone audit again (must be unchanged).
 
 ## As-built notes
 

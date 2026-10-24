@@ -33,11 +33,19 @@ export function Crest() {
 }
 
 const TopbarSlot = createContext<HTMLElement | null>(null);
+const InlineTopbar = createContext(false);
 
 /** Renders its children inside the navy top bar, under the title row (search on Leads, the lead's name on a lead). */
 export function TopbarExtra({ children }: { children: ReactNode }) {
   const slot = useContext(TopbarSlot);
+  const inline = useContext(InlineTopbar);
+  if (inline) return <div className="topbar-inline">{children}</div>;
   return slot ? createPortal(children, slot) : null;
+}
+
+/** On the desktop split view the lead's header sits on top of its own column, not in the shared top bar. */
+export function TopbarInline({ children }: { children: ReactNode }) {
+  return <InlineTopbar.Provider value={true}>{children}</InlineTopbar.Provider>;
 }
 
 export function Shell({ title, back, actions, tabs, children }: {
@@ -73,6 +81,14 @@ export function Shell({ title, back, actions, tabs, children }: {
         <main className="page">{children}</main>
       </TopbarSlot.Provider>
       <nav className="tabbar" aria-label="Main">
+        {/* Shown only as the desktop sidebar's header. */}
+        <div className="tabbar__brand" aria-hidden>
+          <Crest />
+          <span className="topbar__titles">
+            <span className="topbar__brand">PRIMA LUXURY</span>
+            <span className="tabbar__app">Lead Desk</span>
+          </span>
+        </div>
         <div className="tabbar__inner">
           {tabs.map((t) => {
             const active = path === t.to || path.startsWith(`${t.to}/`);

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { LoginPage } from '../features/login';
+import { DESK_SPLIT_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { Spinner } from '../ui';
 import { ADMIN_ROUTES, AGENT_ROUTES } from './routes';
 import { matchPath, navigate, usePathname } from './router';
@@ -9,6 +10,7 @@ import { ADMIN_TABS, AGENT_TABS, Shell } from './Shell';
 function Routes() {
   const { me, loading } = useSession();
   const path = usePathname();
+  const split = useMediaQuery(DESK_SPLIT_QUERY);
   const home = me?.role === 'agent' ? '/my-leads' : '/leads';
   const routes = me?.role === 'agent' ? AGENT_ROUTES : ADMIN_ROUTES;
   const match = routes
@@ -25,7 +27,7 @@ function Routes() {
   if (!me) return <LoginPage />;
   if (!match) return <Spinner />;
   return (
-    <Shell title={match.r.title} back={match.r.back} tabs={me.role === 'agent' ? AGENT_TABS : ADMIN_TABS}>
+    <Shell title={(split && match.r.deskTitle) || match.r.title} back={match.r.back} tabs={me.role === 'agent' ? AGENT_TABS : ADMIN_TABS}>
       {match.r.render(match.params ?? {})}
     </Shell>
   );

@@ -25,27 +25,31 @@ export function PlaygroundPage() {
 
   return (
     <div className="stack">
-      <Segmented
-        label="Playground"
-        value={pane}
-        onChange={setPane}
-        options={[
-          { value: 'chat', label: 'AI chat' },
-          { value: 'tools', label: 'MCP tools' },
-        ]}
-      />
+      <div className="phone-only">
+        <Segmented
+          label="Playground"
+          value={pane}
+          onChange={setPane}
+          options={[
+            { value: 'chat', label: 'AI chat' },
+            { value: 'tools', label: 'MCP tools' },
+          ]}
+        />
+      </div>
       {data && (
         <span className="muted small">
           Model: {data.llm_provider} · {data.llm_model}
         </span>
       )}
       {error && <Notice tone="error">{error}</Notice>}
-      {/* Both panes stay mounted so switching keeps the conversation and the last tool result. */}
-      <div className="stack" hidden={pane !== 'chat'}>
-        <ChatPane />
-      </div>
-      <div className="stack" hidden={pane !== 'tools'}>
-        {data ? <ToolsPane data={data} onRefresh={load} /> : !error && <Spinner />}
+      {/* Both panes stay mounted so switching keeps the conversation and the last tool result; the desktop shows both. */}
+      <div className="playground__panes">
+        <div className="stack playground__pane" hidden={pane !== 'chat'}>
+          <ChatPane />
+        </div>
+        <div className="stack playground__pane" hidden={pane !== 'tools'}>
+          {data ? <ToolsPane data={data} onRefresh={load} /> : !error && <Spinner />}
+        </div>
       </div>
     </div>
   );

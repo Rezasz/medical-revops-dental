@@ -7,17 +7,19 @@ import { leadPills } from './filters';
 import './leads.css';
 
 /** One lead in a list: tinted avatar, name and time, one-line preview, then the pill row. Shared with My leads. */
-export function LeadCard({ lead, to, extras = true }: {
+export function LeadCard({ lead, to, extras = true, selected = false }: {
   lead: LeadListItem;
   /** where a tap goes */
   to: string;
   /** the admin's extra pills (needs agent, AI paused, needs you, Bitrix failed) and the assigned agent */
   extras?: boolean;
+  /** the lead open beside the list (desktop split view) */
+  selected?: boolean;
 }) {
   // "Needs agent" is already the status pill; don't repeat it.
   const pills = extras ? leadPills(lead).filter((p) => p.label !== STATUS_LABELS[lead.status]) : [];
   return (
-    <Card className="lead-card" onClick={() => navigate(to)}>
+    <Card className={`lead-card ${selected ? 'lead-card--selected' : ''}`} onClick={() => navigate(to)}>
       <div className="lead-card__head">
         <Avatar name={lead.name ?? lead.phone} size={44} category={lead.category} />
         <div className="lead-card__body">

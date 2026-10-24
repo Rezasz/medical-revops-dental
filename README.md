@@ -96,6 +96,15 @@ mounted at `/data`. `docker-compose.yml` is the same setup for a plain Docker ho
 The LD-1 follow-ups in `HANDOFF.md` list more phone checks: QR rotation, logout and Relink, restoring after a
 restart, and the typing indicator.
 
+## Desktop
+The same app at the same address works on a laptop. Open https://prima.qualibot.pro in Chrome, Edge or Safari.
+Under 1024 px it is the phone layout, unchanged.
+- From 1024 px a navy sidebar replaces the bottom tabs. Playbooks shows the editor next to the Test chat, the
+  Playground shows the AI chat next to the MCP tools, and Agents is a two-column grid.
+- From 1100 px Leads is a split view: the list stays on the left, the open lead is on the right, and each side
+  scrolls on its own. Filters stay in the address, so a filtered view can be bookmarked. In the lead's message box,
+  Enter adds a line and Ctrl+Enter (⌘+Enter on a Mac) sends.
+
 ## Playground (admin)
 Settings → Connections → Playground (`/playground`). It does not send WhatsApp messages or save anything.
 - **AI chat:** talks to the real model with the saved playbook of the chosen category, and shows its tool calls

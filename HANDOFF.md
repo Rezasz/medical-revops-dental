@@ -2,10 +2,10 @@
 status: active
 phase: M2 · Deploy
 next: LD-11 · phone test (link business WhatsApp, agent PIN, test lead)
-tests: server 609/609 (+2 skipped parser suites) · web 58/58 · smoke 2/2 (2026-10-25, full gate after LD-16)
+tests: server 609/609 (+2 skipped parser suites) · web 61/61 · smoke 2/2 (2026-10-25, full gate after LD-17)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-25 00:16 +04
+updated: 2026-10-25 00:36 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -35,11 +35,11 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 | LD-10 | Wire-up and smoke test | done | 2026-10-24 18:17 | 2026-10-24 18:55 |
 | LD-12 | Final review | done | 2026-10-24 18:56 | 2026-10-24 19:10 |
 | LD-11 | Deploy, README | active | 2026-10-24 18:58 | |
+| LD-17 | Desktop layout for the admin | done | 2026-10-25 00:17 | 2026-10-25 00:36 |
 | LD-16 | Admin playground (AI chat + MCP tool runner) | done | 2026-10-25 00:09 | 2026-10-25 00:16 |
 
 ## In flight
-- LD-16 · done 2026-10-25 00:16, committed, NOT pushed or deployed yet (push only when asked).
-- LD-17 · orchestrator · desktop layout for admin (asked 2026-10-25 00:14: "a webpage for desktop for admin too in addition to pwa"); plan in docs/plan.md → LD-17.
+- LD-16 + LD-17 · done; LD-17 2026-10-25 00:36. Both committed, NOT pushed or deployed yet (push only when asked). Local check harness (session scratchpad, gone after restart): mobile/desk-shoot.cjs, desk-flow.cjs, pg-shoot.cjs, shoot.cjs.
 - LD-11 · orchestrator · LIVE at https://prima.qualibot.pro since 20:34 (deploys b9KPEFwZ0NF8y-w_UWLjH, dTaw219Cva670SWJmwra5 at 23766b1): health 200, SPA/manifest/deep link 200, http→https 301, Let's Encrypt to 2027-01-22, /api unauth 401, MCP inventory connected with 6 tools. Remaining for LD-11: the user's phone test (README → Manual test). repo Rezasz/prima-lead-desk (private) pushed at c561d65. Dokploy project `prima` (xtgm-CF9kmIRcoRTzok2O), compose `lead-desk` (ZX7Dart8J2EvaWZ8LtpfG, appName prima-lead-desk-jvqtbk), github provider Yg1aMXRdIPOy-CNbpgdVs, branch main, ./docker-compose.prod.yml, autoDeploy off; loadServices(fetch) → [lead-desk]. Environment prefilled with non-secret values and blank secrets; waiting for the user to fill it. NEVER call compose-saveEnvironment again: reads come back redacted, so a save would wipe the user's secrets.
 Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
 
@@ -54,6 +54,7 @@ Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and r
 - [ ] 2026-10-24 · Captured Bitrix responses (crm.duplicate.findbycomm, crm.lead.add) to replace the minimal bodies the Bitrix tests use
 
 ## Follow-ups
+- LD-17: lead cards are clickable <section>s with no keyboard focus (from LD-4); a mouse is fine, but Tab can't reach them on desktop. On screens ≥ 1400 px the lead's Details/Actions cards could move into a third column. The leads split starts at 1100 px, the sidebar at 1024 px; between those, Leads is the single-column list.
 - LD-16: the Test chat shows the provider's raw error; on a wrong OpenAI key that includes OpenAI's masked key fragment (first/last characters), admin-only. Consider mapping 401 to "the API key was refused".
 - LD-12 review (APPROVE, plants 41/41): agents can move their own won/lost lead back to contacted/viewing (product question); ADMIN_MOBILE messaging the business number becomes a lead (add it to the ignore list); an agent can link a phone that isn't theirs (only warned) — consider not observing while numbers mismatch; loadOldestWaiting agent filter has no observable effect. Fixed now: cross-site POST guard, AI error logs name-only, compose NODE_ENV.
 - LD-15: gold buttons use dark text (white on gold is 3.1:1); --muted/--teal/--orange darkened slightly for AA; login opens on the Admin tab (the guide shows Agent first — one-line change if wanted); LeadCard is shared from features/leads into my-leads.

@@ -44,3 +44,20 @@
   max-height: 420px;
   overflow: auto;
 }
+.playground__panes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+@media (min-width: 1024px) {
+  .playground__panes {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+  /* No switch on the desktop: both panes show (beats the global [hidden] rule). */
+  .playground__pane[hidden] {
+    display: flex !important;
+  }
+}

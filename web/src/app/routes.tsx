@@ -1,6 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { AgentsPage } from '../features/agents';
-import { LeadDetailPage, LeadsPage } from '../features/leads';
+import { LeadsRoute } from '../features/leads';
 import { MyLeadDetailPage, MyLeadsPage } from '../features/my-leads';
 import { PlaybooksPage } from '../features/playbooks';
 import { PlaygroundPage } from '../features/playground';
@@ -13,14 +13,16 @@ const ReportsPage = lazy(() => import('../features/reports/ReportsPage').then((m
 export interface RouteDef {
   pattern: string;
   title: string;
+  /** title on the desktop split view, where the page shows the list as well */
+  deskTitle?: string;
   /** back-arrow target for detail pages */
   back?: string;
   render: (params: Record<string, string>) => ReactNode;
 }
 
 export const ADMIN_ROUTES: RouteDef[] = [
-  { pattern: '/leads', title: 'Leads', render: () => <LeadsPage /> },
-  { pattern: '/leads/:id', title: 'Lead', back: '/leads', render: (p) => <LeadDetailPage id={Number(p.id)} /> },
+  { pattern: '/leads', title: 'Leads', render: () => <LeadsRoute /> },
+  { pattern: '/leads/:id', title: 'Lead', deskTitle: 'Leads', back: '/leads', render: (p) => <LeadsRoute id={Number(p.id)} /> },
   { pattern: '/agents', title: 'Agents', render: () => <AgentsPage /> },
   { pattern: '/playbooks', title: 'Playbooks', render: () => <PlaybooksPage /> },
   { pattern: '/reports', title: 'Reports', render: () => (

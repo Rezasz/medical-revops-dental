@@ -99,3 +99,31 @@
 [hidden] {
   display: none !important;
 }
+.playbook-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+@media (min-width: 1024px) {
+  .playbook-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
+    gap: 24px;
+    align-items: start;
+  }
+  .save-bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .save-bar__buttons {
+    display: flex;
+  }
+  .save-bar__buttons .btn {
+    min-width: 180px;
+  }
+  .playbook-layout__test {
+    position: sticky;
+    top: calc(var(--topbar-h) + 16px);
+  }
+}

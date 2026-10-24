@@ -108,12 +108,20 @@ function Detail({ detail, onChange, loadError, params }: {
             aria-label="Message as admin"
             value={text}
             onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              // Desktop shortcut; plain Enter keeps adding lines, as on the phone.
+              if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey)) return;
+              e.preventDefault();
+              if (text.trim() && !send.busy) void send.run();
+            }}
           />
           <button type="button" className="round-btn round-btn--gold" aria-label="Send message" disabled={send.busy || !text.trim()} onClick={() => void send.run()}>
             <SendHorizontal size={18} />
           </button>
         </div>
-        <span className="muted small">Sending pauses the AI for this lead.</span>
+        <span className="muted small">
+          Sending pauses the AI for this lead.<span className="desk-only"> Ctrl+Enter (⌘+Enter on a Mac) sends.</span>
+        </span>
       </div>
 
       <Card title="Details">

@@ -163,3 +163,47 @@
   background: var(--bg);
   border-radius: var(--radius) var(--radius) 0 0;
 }
+
+/* Desktop split view: the list and the open lead scroll on their own, under a fixed top bar. */
+.lead-card--selected {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px var(--gold-50);
+}
+@media (min-width: 1100px) {
+  .shell:has(.leads-desk) {
+    height: 100dvh;
+  }
+  .shell:has(.leads-desk) .page {
+    min-height: 0;
+    padding-bottom: 16px;
+  }
+  .shell:has(.leads-desk) .topbar__back {
+    display: none;
+  }
+  .leads-desk {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(360px, 420px) minmax(0, 1fr);
+    gap: 24px;
+  }
+  .leads-desk__list,
+  .leads-desk__detail {
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+  }
+  .leads-desk__list {
+    padding: 2px 8px 2px 2px;
+  }
+  .leads-desk__detail {
+    padding: 2px 8px 0 2px;
+  }
+  .leads-desk__detail .topbar-inline {
+    padding: 4px 0 12px;
+  }
+  .leads-desk__detail .lead-head__status {
+    color: var(--muted);
+  }
+}

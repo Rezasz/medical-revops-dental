@@ -104,88 +104,91 @@ function PlaybookEditor({ playbook, onSaved }: { playbook: Playbook; onSaved: (p
   };
 
   return (
-    <>
-      <SectionLabel>Instructions for the AI</SectionLabel>
-      <Field
-        label="System prompt"
-        hideLabel
-        multiline
-        rows={12}
-        dir="auto"
-        value={prompt}
-        onChange={(v) => { setPrompt(v); setJustSaved(false); }}
-      />
-
-      <SectionLabel>Ask before handover · {rows.length} fields</SectionLabel>
+    <div className="playbook-layout">
       <div className="stack">
-        {rows.length === 0 && <p className="muted" style={{ margin: 0 }}>No fields yet.</p>}
-        {rows.map((r, i) => {
-          const dup = dups.has(r.key.trim());
-          return (
-            <Card key={i} className="field-row">
-              <div className="field-row__inputs">
-                <Field label="Label" dir="auto" value={r.label} onChange={(label) => dispatch({ type: 'rename', index: i, label })} />
-                <Field
-                  label="Key"
-                  value={r.key}
-                  error={dup ? 'Duplicate key' : null}
-                  onChange={(key) => dispatch({ type: 'setKey', index: i, key })}
-                  autoComplete="off"
-                />
-              </div>
-              <div className="row">
-                <Toggle checked={r.required} onChange={() => dispatch({ type: 'toggleRequired', index: i })} label="Required" />
-                <span className="spacer" />
-                <Button small variant="ghost" onClick={() => dispatch({ type: 'remove', index: i })}>
-                  Remove
-                </Button>
-              </div>
-            </Card>
-          );
-        })}
-        <div>
-          <Button variant="secondary" small onClick={() => dispatch({ type: 'add' })}>
-            Add field
-          </Button>
-        </div>
-      </div>
+        <SectionLabel>Instructions for the AI</SectionLabel>
+        <Field
+          label="System prompt"
+          hideLabel
+          multiline
+          rows={12}
+          dir="auto"
+          value={prompt}
+          onChange={(v) => { setPrompt(v); setJustSaved(false); }}
+        />
 
-      <SectionLabel>Messages</SectionLabel>
-      <Card>
+        <SectionLabel>Ask before handover · {rows.length} fields</SectionLabel>
         <div className="stack">
-          {TEXT_FIELDS.map((f) => (
-            <Field
-              key={f.key}
-              label={f.label}
-              hint={f.hint}
-              multiline
-              rows={f.rows}
-              dir="auto"
-              value={texts[f.key]}
-              onChange={(v) => { setTexts((t) => ({ ...t, [f.key]: v })); setJustSaved(false); }}
-            />
-          ))}
+          {rows.length === 0 && <p className="muted" style={{ margin: 0 }}>No fields yet.</p>}
+          {rows.map((r, i) => {
+            const dup = dups.has(r.key.trim());
+            return (
+              <Card key={i} className="field-row">
+                <div className="field-row__inputs">
+                  <Field label="Label" dir="auto" value={r.label} onChange={(label) => dispatch({ type: 'rename', index: i, label })} />
+                  <Field
+                    label="Key"
+                    value={r.key}
+                    error={dup ? 'Duplicate key' : null}
+                    onChange={(key) => dispatch({ type: 'setKey', index: i, key })}
+                    autoComplete="off"
+                  />
+                </div>
+                <div className="row">
+                  <Toggle checked={r.required} onChange={() => dispatch({ type: 'toggleRequired', index: i })} label="Required" />
+                  <span className="spacer" />
+                  <Button small variant="ghost" onClick={() => dispatch({ type: 'remove', index: i })}>
+                    Remove
+                  </Button>
+                </div>
+              </Card>
+            );
+          })}
+          <div>
+            <Button variant="secondary" small onClick={() => dispatch({ type: 'add' })}>
+              Add field
+            </Button>
+          </div>
         </div>
-      </Card>
 
-      <div className="save-bar">
-        <span className={dirty ? 'unsaved' : 'muted small'}>{dirty ? 'Unsaved changes' : justSaved ? 'Saved' : 'No changes'}</span>
-        <div className="save-bar__buttons">
-          <Button variant="secondary" onClick={goToTestChat}>
-            <Sparkles size={16} aria-hidden />
-            Test chat
-          </Button>
-          <Button variant="gold" busy={save.busy} disabled={!dirty || problem !== null} onClick={() => void save.run()}>
-            Save
-          </Button>
+        <SectionLabel>Messages</SectionLabel>
+        <Card>
+          <div className="stack">
+            {TEXT_FIELDS.map((f) => (
+              <Field
+                key={f.key}
+                label={f.label}
+                hint={f.hint}
+                multiline
+                rows={f.rows}
+                dir="auto"
+                value={texts[f.key]}
+                onChange={(v) => { setTexts((t) => ({ ...t, [f.key]: v })); setJustSaved(false); }}
+              />
+            ))}
+          </div>
+        </Card>
+
+        <div className="save-bar">
+          <span className={dirty ? 'unsaved' : 'muted small'}>{dirty ? 'Unsaved changes' : justSaved ? 'Saved' : 'No changes'}</span>
+          <div className="save-bar__buttons">
+            <Button variant="secondary" className="phone-only" onClick={goToTestChat}>
+              <Sparkles size={16} aria-hidden />
+              Test chat
+            </Button>
+            <Button variant="gold" busy={save.busy} disabled={!dirty || problem !== null} onClick={() => void save.run()}>
+              Save
+            </Button>
+          </div>
         </div>
+        {problem && dirty && <Notice tone="warn">{problem}</Notice>}
+        {save.error && <Notice tone="error">{save.error}</Notice>}
       </div>
-      {problem && dirty && <Notice tone="warn">{problem}</Notice>}
-      {save.error && <Notice tone="error">{save.error}</Notice>}
 
-      <div id={`testchat-${playbook.category}`} className="testchat-anchor">
+      {/* Below the editor on the phone; beside it, and always in view, on the desktop. */}
+      <div id={`testchat-${playbook.category}`} className="testchat-anchor playbook-layout__test">
         <TestChat category={playbook.category} playbook={draft} />
       </div>
-    </>
+    </div>
   );
 }

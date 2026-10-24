@@ -60,3 +60,18 @@
 body:has(.toast) .fab {
   bottom: calc(var(--tabbar-h) + 88px + env(safe-area-inset-bottom));
 }
+@media (min-width: 1024px) {
+  /* .stack is declared later with the same weight; the doubled class wins. */
+  .stack.agents-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+  .agents-list > :not(.agent-card) {
+    grid-column: 1 / -1;
+  }
+  .fab {
+    right: 32px;
+  }
+}

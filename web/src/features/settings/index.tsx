@@ -180,7 +180,7 @@ function McpCard({ settings }: { settings: SettingsResponse }) {
           icon={Server}
           tone="muted"
           title={s.name}
-          sub={`${s.tool_count} tools`}
+          sub={`${s.tool_count} ${s.tool_count === 1 ? 'tool' : 'tools'}`}
           right={<Tag tone={s.connected ? 'green' : 'orange'}>{s.connected ? 'Connected' : 'Disconnected'}</Tag>}
         >
           {s.error && <span className="field__error">{s.error}</span>}

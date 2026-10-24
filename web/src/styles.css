@@ -937,3 +937,96 @@ textarea {
     padding-top: 24px;
   }
 }
+
+/* ───────── desktop: the admin's laptop gets a sidebar instead of the tab bar ───────── */
+
+.tabbar__brand,
+.desk-only {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  :root {
+    /* No bottom bar: every sticky offset built on --tabbar-h drops to the window's edge. */
+    --tabbar-h: 0px;
+    --sidebar-w: 236px;
+  }
+  .phone-only {
+    display: none !important;
+  }
+  .desk-only {
+    display: inline;
+  }
+  .shell {
+    padding-left: var(--sidebar-w);
+  }
+  .tabbar {
+    top: 0;
+    right: auto;
+    bottom: 0;
+    width: var(--sidebar-w);
+    height: auto;
+    padding: 20px 14px;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 28px;
+    background: linear-gradient(180deg, #263373 0%, var(--navy) 55%, var(--navy-700) 100%);
+    border-top: 0;
+    box-shadow: 2px 0 12px rgba(21, 27, 56, 0.12);
+  }
+  .tabbar__brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 6px;
+    color: #fff;
+  }
+  .tabbar__app {
+    font-family: var(--font-head);
+    font-size: 1.15rem;
+    font-weight: 600;
+  }
+  .tabbar__inner {
+    flex-direction: column;
+    gap: 4px;
+    max-width: none;
+  }
+  .tab {
+    flex: none;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 10px;
+    color: rgba(255, 255, 255, 0.74);
+    font-size: 0.9rem;
+  }
+  .tab:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+  }
+  .tab--active {
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+  }
+  .tab--active svg {
+    color: var(--gold-300);
+  }
+  .topbar {
+    padding: 0 32px;
+  }
+  .topbar__row,
+  .topbar__extra {
+    max-width: 1280px;
+  }
+  /* The sidebar already carries the crest and the brand. */
+  .topbar__row > .topbar__crest,
+  .topbar__row .topbar__brand {
+    display: none;
+  }
+  .page {
+    max-width: calc(1280px + 64px);
+    padding: 24px 32px 40px;
+  }
+}
