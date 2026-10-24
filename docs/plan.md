@@ -285,4 +285,5 @@ README (setup, env table, linking WhatsApp, manual test), HANDOFF.
 
 - LD-0: contracts, env, migration 001 (+ portal_inbox), db helpers, 501 stubs, test helpers, web shell. `server/src/auth/index.ts` already loads `req.user` from the signed cookie so route tasks can test with `authCookie()`; LD-2 owns and hardens it. PWA registration is the plugin-injected script (no workbox-window). TS 7 needs `rootDir` set for cross-package includes.
 - LD-4: login, leads list, lead detail; pure filter/pill helpers tested (7). Screens unverified against a server until LD-7.
+- LD-3: chat model (settings read per call), MCP tools (reconnect, 8000-char cap, redacted errors), Bitrix (1+3 attempts, coalesced, webhook scrubbed), settings routes. 47 tests.
 - main: `server/src/lib/portalRef.ts` fixes the portal_agent_ref format shared by LD-8 and LD-9.

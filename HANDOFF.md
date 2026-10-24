@@ -5,7 +5,7 @@ next: LD-3, LD-2, LD-1, LD-4 · dispatch
 tests: server 54/54 · smoke 1/1 · web 13/13 (2026-10-24)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-24 17:50 +04
+updated: 2026-10-24 17:55 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -22,10 +22,10 @@ LD-0 merged on main: full gate green (typecheck, server 52/52, smoke 1/1, web 6/
 | LD-0 | Foundation | done | 2026-10-24 17:30 | 2026-10-24 17:47 |
 | LD-1 | WhatsApp sessions, QR API, business number | active | 2026-10-24 17:42 | |
 | LD-2 | Auth and sessions | active | 2026-10-24 17:42 | |
-| LD-3 | LLM, MCP, Bitrix clients, settings API | active | 2026-10-24 17:42 | |
+| LD-3 | LLM, MCP, Bitrix clients, settings API | done | 2026-10-24 17:42 | 2026-10-24 17:54 |
 | LD-4 | Web: login, leads list, lead detail | done | 2026-10-24 17:42 | 2026-10-24 17:48 |
 | LD-5 | Web: agents, playbooks, settings, My WhatsApp, My leads | todo | | |
-| LD-6 | AI engine and playbooks API | todo | | |
+| LD-6 | AI engine and playbooks API | active | 2026-10-24 17:55 | |
 | LD-7 | Agents and leads API | todo | | |
 | LD-8 | Portal webhooks | todo | | |
 | LD-9 | Handover | active | 2026-10-24 17:50 | |
@@ -37,10 +37,10 @@ LD-0 merged on main: full gate green (typecheck, server 52/52, smoke 1/1, web 6/
 
 ## In flight
 Base for all: main @ 0012ffc. Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
-- LD-3 · implementer (sonnet, high) · branch ld-3 · worktree .claude/worktrees/agent-a2c6b2fca12c32c85
 - LD-2 · general-purpose (opus, high) · branch ld-2 · worktree .claude/worktrees/agent-a0166861b36c61d21 · review: yes
 - LD-1 · implementer (sonnet, high) · branch ld-1 · worktree .claude/worktrees/agent-abaa763eb8dfea819 · review: yes
-- LD-9 · implementer (sonnet, high) · branch ld-9 · base: main after portalRef commit
+- LD-9 · implementer (sonnet, high) · branch ld-9 · worktree .claude/worktrees/agent-adab585e3cb3fce22
+- LD-6 · general-purpose (opus, high) · branch ld-6 · base main @ bafd24d
 
 ## Needs you
 - [ ] 2026-10-24 · `web/public/logo.png` and `web/public/crest.png` (the UI falls back to a "P" monogram until they exist)
@@ -49,12 +49,14 @@ Base for all: main @ 0012ffc. Each agent works in its own Agent-tool worktree on
 - [ ] 2026-10-24 · Captured Bitrix responses (crm.duplicate.findbycomm, crm.lead.add) to replace the minimal bodies the Bitrix tests use
 
 ## Follow-ups
+- LD-3: Bitrix response shapes (findbycomm, lead.add) assumed — replace with captures; SOURCE_ID mapping needs the admin's Bitrix source list; MCP tool names are not checked against OpenAI's name pattern; no periodic MCP ping.
 - LD-4: lead screens not yet exercised against the real API (check after LD-7 merges).
 
 ## Decisions
 - 2026-10-24 · `portal_inbox` table beyond spec §3: holds portal payloads we cannot parse yet (a lead needs a phone).
 - 2026-10-24 · After a handover the AI is paused "forever" (`ai_paused_until = 9999-12-31`); Resume AI clears it. One rule decides whether the AI may reply: status not personal/won/lost and not paused.
 - 2026-10-24 · A number whose newest lead is `personal` keeps its messages on that lead and never reaches the AI (otherwise a new lead would be re-classified).
+- 2026-10-24 · Bitrix Retry on a handed_over lead re-runs onQualified (LD-3 addition, kept: otherwise a failed handover update can never be retried).
 - 2026-10-24 · No sitemap/robots: the web rules' sitemap requirement targets marketing sites; this is a private signed-in app.
 - 2026-10-24 · No router dependency: the web shell has a ~60-line history router (spec lists no router).
 
