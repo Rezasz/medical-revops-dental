@@ -5,7 +5,7 @@ next: LD-11 · phone test (link business WhatsApp, agent PIN, test lead)
 tests: server 600/600 (+2 skipped parser suites) · web 52/52 · smoke 2/2 (2026-10-24, full gate after iPhone fit)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-24 21:02 +04
+updated: 2026-10-24 20:52 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -67,7 +67,7 @@ Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and r
 - LD-4/LD-5: web screens not yet exercised in a browser against the real API (check in LD-10 smoke / LD-12). LD-5: .detail-grid/.chip CSS duplicated per feature; MyWhatsApp does not retry a failed first load.
 
 ## Decisions
-- 2026-10-24 · iPhone 12 Pro Max fit (user report 20:44): form fields at 16px (iOS zoomed into the 15px fields and stayed zoomed), lead composer flush with the tab bar (an 8px strip let the conversation show through), text-size-adjust 100%. Audited 11 screens at 428×926 in Chrome: all 428px wide, content rendered, no field under 16px, gap 0px (was 8px). Safe-area insets can't be emulated in Chrome; checked on the user's phone.
+- 2026-10-24 · iPhone 12 Pro Max fit (user report 20:44): form fields at 16px (iOS zoomed into the 15px fields and stayed zoomed), lead composer flush with the tab bar (an 8px strip let the conversation show through), text-size-adjust 100%. Audited 11 screens at 428×926 in Chrome: all 428px wide, content rendered, no field under 16px, gap 0px (was 8px). Deployed 20:52 (3fc1958, new CSS live). Safe-area insets can't be emulated in Chrome: the user confirms on the phone.
 - 2026-10-24 · 20:35 env block validated from the clipboard (server parseEnv OK, 18 values, names only printed). Its MCP_TOOLS had start_crawl; the user chose to remove it, done in the clipboard. Saving via the API was blocked by the permission check (reading the Dokploy key), and the MCP save would copy secrets into the transcript, so the user pastes into Dokploy → Environment.
 - 2026-10-24 · User asked (20:18): AI answers only in the real-estate domain, and at most 20 AI replies per lead. Domain is a prompt rule (off-topic → one-line refusal, no handover; role kept against "rules changed" claims). The cap is code: at 20 AI messages (opening included) the next lead message gets no model call; AI paused forever, attention `ai_reply_limit`, one admin alert.
 - 2026-10-24 · AI tools: allowlist search_listings, get_listing, listing_history, market_summary, list_agencies and list_agents; never start_crawl (user's answer, 20:01).
