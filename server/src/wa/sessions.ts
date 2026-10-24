@@ -130,7 +130,8 @@ export function createWaSessions(deps: AppDeps, opts: WaSessionsOpts): SessionMa
     const agentId = agentIdOf(e.owner);
     if (agentId === null) return;
     // Handed over untouched, before any storing or logging: LD-14 decides what to keep.
-    deps.agentObserver.onAgentMessage(agentId, m).catch((err: unknown) => deps.log.error({ owner: e.owner, err: errName(err) }, 'agent observer failed'));
+    // No owner on the line: it would record that this agent had a message, whatever the chat was.
+    deps.agentObserver.onAgentMessage(agentId, m).catch((err: unknown) => deps.log.error({ err: errName(err) }, 'agent observer failed'));
   }
 
   function scheduleReconnect(e: Entry): void {
@@ -214,7 +215,11 @@ export function createWaSessions(deps: AppDeps, opts: WaSessionsOpts): SessionMa
       authDir: authDir(e.owner),
       readOnly: e.owner !== 'business',
       onEvent: (ev) => {
-        onEvent(e, generation, ev).catch((err: unknown) => deps.log.error({ owner: e.owner, err: errName(err) }, 'whatsapp event failed'));
+        onEvent(e, generation, ev).catch((err: unknown) => {
+          // A message on an agent's phone is private: the line names neither the owner nor the agent.
+          if (ev.type === 'message' && e.owner !== 'business') deps.log.error({ err: errName(err) }, 'agent whatsapp message failed');
+          else deps.log.error({ owner: e.owner, err: errName(err) }, 'whatsapp event failed');
+        });
       },
     });
     if (generation !== e.generation) {

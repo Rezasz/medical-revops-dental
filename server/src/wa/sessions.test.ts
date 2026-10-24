@@ -331,6 +331,27 @@ describe('message routing', () => {
     await flush();
     expect(cap.text()).toContain('agent observer failed');
     expect(cap.text()).not.toContain('SECRET-BODY');
+    // Not even which agent had a message.
+    const line = cap.lines().find((l) => l.msg === 'agent observer failed')!;
+    expect(line).not.toHaveProperty('owner');
+    expect(cap.text()).not.toContain('agent:7');
+  });
+
+  it('a message failure on an agent socket logs a line without the owner; other event failures keep it', async () => {
+    const cap = captureLogger();
+    c = setup({ log: cap.log });
+    // A synchronous throw escapes route() and lands in the socket's event catch.
+    c.deps.agentObserver.onAgentMessage = () => {
+      throw new Error('contains SECRET-BODY');
+    };
+    await c.sessions.link('agent:7');
+    c.fake.last('agent:7').emit({ type: 'message', msg: msg({ text: 'SECRET-BODY' }) });
+    await flush();
+    const line = cap.lines().find((l) => l.msg === 'agent whatsapp message failed');
+    expect(line).toMatchObject({ level: 50, err: 'Error' });
+    expect(line).not.toHaveProperty('owner');
+    expect(cap.text()).not.toContain('agent:7');
+    expect(cap.text()).not.toContain('SECRET-BODY');
   });
 
   it('an open agent socket is never offered as the business send socket', async () => {
