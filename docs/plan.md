@@ -263,6 +263,13 @@ dropped by `wa_message_id`.
 Acceptance: stores own assigned lead both directions; drops other agent's lead, unassigned number, group, status,
 won/lost lead; first outbound sets contacted once; logger spy sees nothing for dropped chats.
 
+## LD-15 — Web design pass to the training guide
+
+Files: `web/src/styles.css`, `web/src/ui/**` (visuals and additive props only — no export or prop removed or
+renamed), `web/src/app/Shell.tsx`, `web/src/features/{login,leads,agents,playbooks,settings,my-leads}/**` (not
+`reports`, which LD-13 owns). Brings the screens to `docs/design.md` (from the client's training guide). No
+behaviour, route or API change. Acceptance: web typecheck, tests, build; screenshots of each screen at 390 px.
+
 ## LD-10 — Wire-up and smoke test
 
 Files: `server/src/app.ts`, `server/src/main.ts` (handed over), `web/src/lib/**`, `web/src/features/my-leads/**`,

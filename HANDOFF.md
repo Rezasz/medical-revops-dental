@@ -5,7 +5,7 @@ next: LD-10 · wire-up (after LD-5, LD-7, LD-13, LD-14)
 tests: server 371/371 · smoke 1/1 · web 13/13 (2026-10-24, full gate after LD-1)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-24 18:19 +04
+updated: 2026-10-24 18:24 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -31,11 +31,13 @@ Merged on main: LD-0, LD-1, LD-2, LD-3, LD-4, LD-6, LD-5, LD-8, LD-9 (2 merges s
 | LD-9 | Handover | done | 2026-10-24 17:50 | 2026-10-24 17:57 |
 | LD-13 | Reports | active | 2026-10-24 18:14 | |
 | LD-14 | Agent WhatsApp observer | review | 2026-10-24 18:12 | |
+| LD-15 | Web design pass to the training guide | active | 2026-10-24 18:24 | |
 | LD-10 | Wire-up and smoke test | active | 2026-10-24 18:17 | |
 | LD-12 | Final review | todo | | |
 | LD-11 | Deploy, README | todo | | |
 
 ## In flight
+- LD-15 · implementer (sonnet, high) · branch ld-15 · base main · web visuals per docs/design.md (not reports, owned by LD-13) · no review
 - LD-10 · orchestrator · on main: `server/src/services.ts` wireServices(deps) wires every merged service in main.ts (agent observer still a stub until LD-14). Boot check with placeholder env: health ok, SPA deep link 200, 401s correct, no warnings. Remaining: observer, AgentCard on My leads, smoke flow test.
 Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
 - LD-13 · implementer (sonnet, high) · branch ld-13 · base main @ 8316b50 · no review
@@ -43,7 +45,8 @@ Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and r
 - LD-14 · implementation done (436b53c, 44 tests, 18 plants) · REVIEW in flight: reviewer (opus), report → .agents/LD-14/review.md
 
 ## Needs you
-- [ ] 2026-10-24 · `web/public/logo.png` and `web/public/crest.png` (the UI falls back to a "P" monogram until they exist)
+- [x] 2026-10-24 · `web/public/logo.png` and `web/public/crest.png` — taken from the training guide PDF (2026-10-24)
+- [ ] 2026-10-24 · A high-resolution crest (≥ 512 px, ideally transparent PNG or SVG): the PWA icons are upscaled from the guide's 136 px crest and look soft
 - [ ] 2026-10-24 · Real Bayut and Property Finder webhook samples in `server/fixtures/{bayut,propertyfinder}/*.json` (until then the endpoints store the payload in `portal_inbox`, return 202 and log top-level keys)
 - [ ] 2026-10-24 · Credentials for `.env`: ADMIN_*, WA_BUSINESS_NUMBER, SESSION_SECRET, OPENAI/DEEPINFRA keys, MCP_SERVERS, BITRIX_WEBHOOK_URL + BITRIX_QUALIFIED_STATUS_ID, BAYUT/PF webhook secrets
 - [ ] 2026-10-24 · Captured Bitrix responses (crm.duplicate.findbycomm, crm.lead.add) to replace the minimal bodies the Bitrix tests use
@@ -66,6 +69,7 @@ Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and r
 - 2026-10-24 · Bitrix Retry on a handed_over lead re-runs onQualified (LD-3 addition, kept: otherwise a failed handover update can never be retried).
 - 2026-10-24 · Send new PIN deletes the agent's sessions (signs them out everywhere) so the admin can cut off a leaked PIN; deactivating an agent (LD-7) also deletes their sessions.
 - 2026-10-24 · No sitemap/robots: the web rules' sitemap requirement targets marketing sites; this is a private signed-in app.
+- 2026-10-24 · Visual design follows the client's training guide (graphics only; spec stays authoritative): `docs/design.md`. LD-15 design pass added.
 - 2026-10-24 · No router dependency: the web shell has a ~60-line history router (spec lists no router).
 
 ## Next steps
