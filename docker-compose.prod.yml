@@ -1,0 +1,46 @@
+# Dokploy production stack for prima.qualibot.pro (compose source, path ./docker-compose.prod.yml).
+# - One service, routed by Traefik labels on the shared dokploy-network; no published host ports.
+# - SQLite and the WhatsApp auth folders live in the prima-lead-desk-data volume; losing it means
+#   relinking WhatsApp and losing every lead.
+# - Dokploy writes the Environment tab to .env next to this file: it feeds env_file and the
+#   ${PUBLIC_HOST} label below. environment: wins over env_file, so production mode cannot be
+#   switched off by a blank NODE_ENV= line.
+services:
+  lead-desk:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: '3000'
+      DATA_DIR: /data
+      WEB_DIST: /app/web/dist
+    volumes:
+      - prima-lead-desk-data:/data
+    networks:
+      dokploy-network:
+    labels:
+      - 'traefik.enable=true'
+      - 'traefik.docker.network=dokploy-network'
+
+      - 'traefik.http.routers.prima-lead-desk.rule=Host(`${PUBLIC_HOST:?PUBLIC_HOST is required}`)'
+      - 'traefik.http.routers.prima-lead-desk.entrypoints=websecure'
+      - 'traefik.http.routers.prima-lead-desk.tls=true'
+      - 'traefik.http.routers.prima-lead-desk.tls.certresolver=${CERT_RESOLVER:-letsencrypt}'
+      - 'traefik.http.routers.prima-lead-desk.service=prima-lead-desk'
+      - 'traefik.http.services.prima-lead-desk.loadbalancer.server.port=3000'
+
+      # Session cookies and PINs must never travel over plain http: redirect, don't serve.
+      - 'traefik.http.routers.prima-lead-desk-http.rule=Host(`${PUBLIC_HOST:?PUBLIC_HOST is required}`)'
+      - 'traefik.http.routers.prima-lead-desk-http.entrypoints=${HTTP_ENTRYPOINT:-web}'
+      - 'traefik.http.routers.prima-lead-desk-http.middlewares=prima-lead-desk-https'
+      - 'traefik.http.middlewares.prima-lead-desk-https.redirectscheme.scheme=https'
+      - 'traefik.http.middlewares.prima-lead-desk-https.redirectscheme.permanent=true'
+
+networks:
+  # Created by Dokploy's installer; external so Compose joins the existing one.
+  dokploy-network:
+    external: true
+
+volumes:
+  prima-lead-desk-data:

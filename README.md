@@ -58,11 +58,14 @@ without printing any values. `.env` is never committed, and `.env.example` ships
 The `Dockerfile` builds both packages and runs `node server/dist/main.js` as the `node` user. Keep one volume
 mounted at `/data`. `docker-compose.yml` is the same setup for a plain Docker host.
 
-1. In Dokploy, create the app from this repository with the Dockerfile build type.
-2. Under Environment, set every variable from the table, with `NODE_ENV=production` and `DATA_DIR=/data`.
-3. Mount a volume at `/data`. Losing it means relinking WhatsApp and losing every lead.
-4. Set the domain `prima.qualibot.pro` with HTTPS and container port 3000.
-5. Point the portals' webhooks at `https://prima.qualibot.pro/webhooks/bayut` and `/webhooks/propertyfinder`, each
+1. In Dokploy, project `prima` has a Compose service from `Rezasz/prima-lead-desk` (branch `main`) with compose path
+   `./docker-compose.prod.yml`. It builds the Dockerfile, joins `dokploy-network`, and is routed by Traefik labels
+   (HTTPS, with an HTTP→HTTPS redirect). It publishes no host ports.
+2. Under Environment, set every variable from the table plus `PUBLIC_HOST=prima.qualibot.pro`. The compose file
+   fixes `NODE_ENV=production`, `PORT=3000` and `DATA_DIR=/data`.
+3. The named volume `prima-lead-desk-data` holds `/data`. Losing it means relinking WhatsApp and losing every
+   lead.
+4. Point the portals' webhooks at `https://prima.qualibot.pro/webhooks/bayut` and `/webhooks/propertyfinder`, each
    with its secret.
 
 ## Linking WhatsApp
