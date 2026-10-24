@@ -1,0 +1,56 @@
+---
+status: active
+phase: M0 · Foundation
+next: LD-0 · Foundation
+hosting: dokploy:prima/lead-desk
+live: https://prima.qualibot.pro
+updated: 2026-10-24 17:30 +04
+---
+
+# Lead Desk — HANDOFF
+
+Spec: `docs/spec.md` (verbatim). Plan + task contracts: `docs/plan.md`. Orchestrator: Opus 5.5, high effort.
+
+## Current state
+Plan written. LD-0 (foundation) is next, done by the orchestrator on `main`.
+
+## Tasks
+
+| ID | Task | Status | Started | Finished |
+|---|---|---|---|---|
+| LD-0 | Foundation | active | 2026-10-24 17:30 | |
+| LD-1 | WhatsApp sessions, QR API, business number | todo | | |
+| LD-2 | Auth and sessions | todo | | |
+| LD-3 | LLM, MCP, Bitrix clients, settings API | todo | | |
+| LD-4 | Web: login, leads list, lead detail | todo | | |
+| LD-5 | Web: agents, playbooks, settings, My WhatsApp, My leads | todo | | |
+| LD-6 | AI engine and playbooks API | todo | | |
+| LD-7 | Agents and leads API | todo | | |
+| LD-8 | Portal webhooks | todo | | |
+| LD-9 | Handover | todo | | |
+| LD-13 | Reports | todo | | |
+| LD-14 | Agent WhatsApp observer | todo | | |
+| LD-10 | Wire-up and smoke test | todo | | |
+| LD-12 | Final review | todo | | |
+| LD-11 | Deploy, README | todo | | |
+
+## In flight
+Nothing.
+
+## Needs you
+- [ ] 2026-10-24 · `web/public/logo.png` and `web/public/crest.png` (the UI falls back to a "P" monogram until they exist)
+- [ ] 2026-10-24 · Real Bayut and Property Finder webhook samples in `server/fixtures/{bayut,propertyfinder}/*.json` (until then the endpoints store the payload in `portal_inbox`, return 202 and log top-level keys)
+- [ ] 2026-10-24 · Credentials for `.env`: ADMIN_*, WA_BUSINESS_NUMBER, SESSION_SECRET, OPENAI/DEEPINFRA keys, MCP_SERVERS, BITRIX_WEBHOOK_URL + BITRIX_QUALIFIED_STATUS_ID, BAYUT/PF webhook secrets
+- [ ] 2026-10-24 · Captured Bitrix responses (crm.duplicate.findbycomm, crm.lead.add) to replace the minimal bodies the Bitrix tests use
+
+## Follow-ups
+
+## Decisions
+- 2026-10-24 · `portal_inbox` table beyond spec §3: holds portal payloads we cannot parse yet (a lead needs a phone).
+- 2026-10-24 · After a handover the AI is paused "forever" (`ai_paused_until = 9999-12-31`); Resume AI clears it. One rule decides whether the AI may reply: status not personal/won/lost and not paused.
+- 2026-10-24 · A number whose newest lead is `personal` keeps its messages on that lead and never reaches the AI (otherwise a new lead would be re-classified).
+- 2026-10-24 · No router dependency: the web shell has a ~60-line history router (spec lists no router).
+
+## Next steps
+1. Finish LD-0 on main (workspace, env, migration, db, contracts, app.ts stubs, test helpers, web shell), run `pnpm -r typecheck && pnpm -r test && pnpm -r build`, commit.
+2. Dispatch LD-3, LD-2, LD-1, LD-4 (4 at once), recording each here first.

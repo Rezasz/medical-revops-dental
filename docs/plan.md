@@ -1,0 +1,286 @@
+# Lead Desk — build plan
+
+**Code:** LD · Spec: the build prompt (kept verbatim in `docs/spec.md`). Orchestrator: Opus, high.
+
+One Node service (Fastify) + one SQLite file + a React PWA served by the same process.
+
+## Shared rules for every task (carried into every dispatch, in this order)
+
+1. Work only in the files your contract lists. Anything else — especially `server/src/contracts.ts`,
+   `server/src/deps.ts`, `server/src/http.ts`, `server/src/env.ts`, `server/src/db/**`,
+   `server/migrations/**`, `server/src/app.ts`, `server/test/helpers.ts`, `web/src/lib/**` (before LD-10),
+   `web/src/ui/**`, `web/src/app/**` — is the orchestrator's. Need a change there? Stop and write the exact
+   request in your report under "Questions"; do not edit.
+2. Code against the interfaces in `server/src/contracts.ts`. Never import another task's module directly;
+   take its service from `AppDeps` (`server/src/deps.ts`).
+3. TypeScript strict, ESM (`.js` import suffixes in server code). No new dependencies.
+4. Pure logic: write the failing test first (vitest), then the code. Anything touching the database uses a
+   real temp SQLite file from `server/test/helpers.ts` (`tmpDb()`), never a mock of it.
+5. WhatsApp, LLM, MCP and Bitrix are faked only behind our own interfaces (fakes in `server/test/helpers.ts`).
+   Never type a raw provider payload from docs; portal fixtures come only from `server/fixtures/**`.
+6. Status or assignment changes go only through `changeLeadStatus` (`server/src/db/leads.ts`).
+7. Never log secrets, PINs, API keys, webhook query strings, or message bodies at info level.
+8. Run `pnpm --filter server typecheck` (or `web`) and only your own tests. Commit on your branch `ld-N`
+   with Conventional Commits and a `Task: LD-N` trailer.
+9. Append one line per finished step to `.agents/LD-N/progress.md`; write your final report to
+   `.agents/LD-N/report.md` (files changed, tests passed/total with the result lines, open points,
+   questions) and return it.
+
+## Tasks
+
+| ID | Model | Review | After | Files |
+|---|---|---|---|---|
+| LD-0 | orchestrator | gate | – | foundation |
+| LD-1 | sonnet | yes | LD-0 | server/src/wa/**, server/src/routes/whatsapp.ts |
+| LD-2 | opus | yes | LD-0 | server/src/auth/**, server/src/routes/auth.ts |
+| LD-3 | sonnet | no | LD-0 | server/src/llm/**, server/src/mcp/**, server/src/bitrix/**, server/src/routes/settings.ts |
+| LD-4 | sonnet | no | LD-0 | web/src/features/login/**, web/src/features/leads/** |
+| LD-5 | sonnet | no | LD-0 | web/src/features/{agents,playbooks,settings,my-leads}/** |
+| LD-6 | opus | no | LD-3 | server/src/ai/**, server/src/routes/playbooks.ts |
+| LD-7 | sonnet | no | LD-2 | server/src/routes/agents.ts, server/src/routes/leads.ts |
+| LD-8 | sonnet | yes | LD-0 | server/src/portals/**, server/src/routes/webhooks.ts |
+| LD-9 | sonnet | no | LD-0 | server/src/handover/** |
+| LD-13 | sonnet | no | LD-0 | server/src/reports/**, server/src/routes/reports.ts, web/src/features/reports/** |
+| LD-14 | opus | yes | LD-1 | server/src/wa-agents/** |
+| LD-10 | sonnet | no | all | server/src/app.ts + server/src/main.ts (handed over), web/src/lib/**, web/src/features/my-leads/**, tests/smoke/** |
+| LD-12 | opus | is the review | LD-10 | read-only + fixes |
+| LD-11 | orchestrator | gate | LD-12 | Dockerfile, docker-compose.yml, README.md, HANDOFF.md |
+
+Dispatch order: LD-3, LD-2, LD-1, LD-4, then LD-6 once LD-3 is merged and LD-14 once LD-1 is merged, then
+LD-7, LD-9, LD-8, LD-5, LD-13. At most 4 agents at once; never two that touch the same file.
+
+Risk: security-critical (strongest model, Opus review, planted defects): LD-1, LD-2, LD-8, LD-14, LD-12.
+Everything else: implementer + orchestrator quick gate.
+
+## LD-0 — Foundation (orchestrator)
+
+Provides: pnpm workspace; `server/src/env.ts` (zod, exits naming each missing var); `server/migrations/001_init.sql`
+(all tables of spec §3); `server/src/db/` (`openDb`, `tx`, `changeLeadStatus`, lead/message/settings/session
+helpers); `server/src/contracts.ts` (domain types, API types + `API` route table, service interfaces);
+`server/src/deps.ts` (`AppDeps`); `server/src/http.ts` (guards `requireAdmin`/`requireAgent`/`requireUser`,
+`sendError`); `server/src/app.ts` (composition root, stubs, every route registered → 501);
+`server/src/lib/phone.ts` (`normalisePhone`), `server/src/lib/template.ts` (`fillTemplate`);
+`server/test/helpers.ts` (`tmpDb`, `testEnv`, fakes for every service interface, `seedAgent`, `seedLead`,
+`buildTestApp`, `authCookie`); web shell (brand tokens, fonts, top bar, tab bar, router, typed API client
+`web/src/lib/api.ts`, shared UI `Card Tag Avatar Button Toggle Field Transcript StatusTag CategoryTag`).
+Acceptance: `pnpm -r typecheck`, `pnpm -r test` (phone normalisation UAE + international, template
+placeholders, changeLeadStatus writes lead_events in the same transaction and rolls back with it, every `API`
+route registered and returns 501, env validation names each missing var), `pnpm -r build`.
+
+## LD-1 — WhatsApp sessions, QR API, business number (§6)
+
+Files: `server/src/wa/**`, `server/src/routes/whatsapp.ts`.
+Consumes: `WaInbound`, `WaOwner`, `WaSessionView`, `AiEngine.onLeadMessages`, `AgentChatObserver.onAgentMessage`,
+db helpers (`insertLead`, `insertMessage`, `findLeadForInbound`, `pauseAi`, `setAttention`, `getSettings`), `Env`.
+Provides:
+- `createWaSessions(opts): WaSessions` — one Baileys socket per owner, auth state in `DATA_DIR/wa-auth/{owner}`
+  (owner `agent:7` → dir `agent-7`), max 25, `restoreAll()` reconnects every owner whose auth dir exists,
+  QR rendered to a data URL with `qrcode`, `wa_sessions` row kept current. Baileys sits behind an internal
+  `SocketFactory` so tests use a fake socket. Messages from the `business` socket go to the business inbound
+  pipeline; messages from `agent:{id}` sockets go to `AgentChatObserver.onAgentMessage(id, msg)` **before any
+  storing or logging**. Agent sockets are never given a send path.
+- `createWaSender(opts): WaSender` — sends only through the business socket; `sendToLead` checks
+  `isOnWhatsApp` before the first message to a number (sets `attention_reason = 'not_on_whatsapp'`), shows
+  typing 1–3 s, global ≤ 20/min, ≥ 3 s per chat, stores the message and remembers the id so the fromMe echo is
+  not treated as admin. `sendToNumber` never stores and never logs the text.
+- Business inbound pipeline: ignore groups, broadcasts, status, newsletters, agents' numbers, `ignore_numbers`;
+  match via `findLeadForInbound` (newest lead with the phone not won/lost/personal; if the newest lead is
+  `personal`, store on it and never call the AI); otherwise create a `whatsapp` lead with status `new`; drop
+  duplicate `wa_message_id`; fromMe with an id we did not send → `author=admin` + `pauseAi(AI_PAUSE_HOURS)`;
+  media → placeholder text `[voice note]`/`[image]`/`[file]` and one polite text request per lead (sent once);
+  debounce 6 s after the lead's last message, then `ai.onLeadMessages(leadId)` with an in-process per-lead lock
+  (messages that arrive during a turn schedule one more turn afterwards).
+- Baileys 7 may address a chat by LID: resolve the phone from `key.remoteJidAlt`/`senderPn`/the LID mapping;
+  if no phone resolves, drop it (log only the jid server part).
+- Routes: `GET /api/whatsapp/me`, `POST /api/whatsapp/me/link`, `POST /api/whatsapp/me/unlink` — owner derived
+  only from `req.user` (`admin` → `business`, agent → `agent:{id}`), never from input. Response
+  `WaMeResponse` with `expected_number` (WA_BUSINESS_NUMBER / agent's whatsapp) and `mismatch`.
+Acceptance tests: inbound filter (group, broadcast, status, newsletter, agent number, ignored, personal);
+matching (joins newest open lead, skips won/lost, personal stays personal, new whatsapp lead); duplicate id
+dropped; fromMe-unknown-id → admin + pause; debounce (3 msgs within 6 s → 1 call; fake timers) and per-lead
+lock (no overlap; follow-up turn runs); rate limits (21st message in a minute waits; 3 s per chat); first send
+to number not on WhatsApp → attention, nothing sent; QR API: admin gets business, agent gets only
+`agent:{own id}`, unauthenticated 401, agent cannot reach another owner; agent-socket messages reach the
+observer and nothing is stored by LD-1.
+
+## LD-2 — Auth and sessions (§5)
+
+Files: `server/src/auth/**`, `server/src/routes/auth.ts`.
+Consumes: `sessions`/`agents` tables, `WaSender.sendToNumber` + `status()`, `Env`, `SESSION_COOKIE`.
+Provides:
+- `registerAuth(app, deps)` — onRequest hook that reads the signed `ld_session` cookie, loads the `sessions` row
+  (unexpired), sets `req.user: SessionUser | null`. Must accept sessions created by `authCookie()` in
+  `server/test/helpers.ts` (row in `sessions`, cookie = `app.signCookie(id)`).
+- `createAgentPins(deps): AgentPins` — `issuePin(agentId)`: refuses `{ok:false, error:'whatsapp_not_linked'}`
+  when the business number is not linked (PIN never returned or shown); PIN = `crypto.randomInt(0,10000)`
+  zero-padded; bcrypt hash only; resets fail count, lock, 24 h lockouts; sends
+  `Your Lead Desk PIN is {pin}. Log in at {PUBLIC_URL}` via `sendToNumber` (never stored, never logged);
+  the old PIN stops working.
+- Routes: `POST /api/auth/admin/login` (SHA-256 digests + `timingSafeEqual`, per-IP rate limit, 7-day session),
+  `POST /api/auth/agent/login` (whatsapp normalised + PIN, per-IP rate limit, 5 wrong → 15 min lock, 3 lockouts
+  in 24 h → PIN void until a new one is issued, 30-day session, inactive agent refused), `POST /api/auth/logout`,
+  `GET /api/auth/me`. Cookie httpOnly, sameSite=lax, signed, secure in production. Uniform error for unknown
+  number vs wrong PIN.
+Acceptance: PIN format/zero-padding; hash stored, plain never; 5th wrong locks, 6th attempt refused even with the
+right PIN during lock; lock expiry; 3 lockouts in 24 h voids; new PIN clears; old PIN rejected after re-issue;
+issuePin refuses when not linked; admin wrong password 401; rate limit 429; session expiry; logout deletes the
+row; cookie flags.
+
+## LD-3 — LLM, MCP, Bitrix clients, settings API (§8, §10, §11)
+
+Files: `server/src/llm/**`, `server/src/mcp/**`, `server/src/bitrix/**`, `server/src/routes/settings.ts`.
+Provides:
+- `createChatModel(deps): ChatModel` — `openai` SDK; provider/model read from `getSettings(db)` on every call;
+  deepinfra → baseURL `https://api.deepinfra.com/v1/openai` + `DEEPINFRA_API_KEY`; `check(provider, model)` sends
+  one small tool-call request.
+- `createPropertyTools(deps): PropertyTools` — `@modelcontextprotocol/sdk` Streamable HTTP client per
+  `MCP_SERVERS` entry with its headers, tools exposed as `{server}__{tool}`, reconnect with backoff on drop,
+  results truncated to 8000 chars, `status()` per server.
+- `createBitrixClient(deps): BitrixClient` — plain `fetch(BITRIX_WEBHOOK_URL + method + '.json')`;
+  `ensureLead` (crm.duplicate.findbycomm by phone → crm.lead.add with TITLE `{source} - {name}`, NAME, PHONE
+  `[{VALUE, VALUE_TYPE:'WORK'}]`, EMAIL, SOURCE_ID, COMMENTS), saves `bitrix_lead_id`; 3 retries with backoff then
+  `bitrix_sync_error`; never throws. `onQualified` (crm.lead.update STATUS_ID + ASSIGNED_BY_ID, then
+  crm.timeline.comment.add with summary + collected fields), `addComment`, `test`.
+- Routes: `GET /api/settings`, `PUT /api/settings/llm` (check first; failure not saved), `POST /api/settings/llm/check`,
+  `PUT /api/settings/auto-assign`, `PUT /api/settings/ignore-numbers` (normalised E.164), `POST /api/settings/bitrix/test`
+  — admin only. API keys never in responses.
+Acceptance: provider switch is read per call (fake openai transport via injected `fetch`); check failure not
+saved; MCP tool naming + truncation (in-process MCP server from the SDK); Bitrix retries ×3 then sync error;
+duplicate found → no lead.add; settings routes admin-only (agent 403).
+Bitrix response fixtures: none captured yet → tests fake our `fetch` with minimal bodies and say so; real
+captures go under Needs you.
+
+## LD-4 — Web: login, leads list, lead detail (§11)
+
+Files: `web/src/features/login/**`, `web/src/features/leads/**`.
+Consumes: `web/src/lib/api.ts`, `web/src/ui/**`, `web/src/app/session.tsx` (`useSession`).
+Provides: `LoginPage` (admin username/password tab, agent WhatsApp + PIN tab, full logo), `LeadsPage` (filters
+category/status/source + Needs agent, search, pills status / Needs agent / AI paused / Needs you / Bitrix sync
+failed, polls 10 s), `LeadDetailPage` (Transcript, collected fields, Pause/Resume AI, Assign agent, Send as admin,
+Mark personal, Retry Bitrix). Exports from `features/<x>/index.tsx`.
+Acceptance: typecheck; unit tests for the pure filter→query builder and pill derivation; `pnpm --filter web build`.
+
+## LD-5 — Web: agents, playbooks + Test chat, settings + My WhatsApp, agent My leads
+
+Files: `web/src/features/{agents,playbooks,settings,my-leads}/**`.
+Provides: `AgentsPage` (list/add/edit, Send new PIN, WhatsApp status + Unlink), `PlaybooksPage` (Off-plan /
+Secondary / Rental tabs, all fields, fields editor, Test chat panel), `SettingsPage` (admin: My WhatsApp,
+provider+model with Check, round-robin toggle, MCP status, Test Bitrix, ignore list; agent: My WhatsApp, Sign out),
+`MyWhatsApp` (QR + steps, polls 2 s while waiting, Linked as / Unlink / Relink, mismatch warning),
+`MyLeadsPage`/`MyLeadDetailPage` (read-only transcript incl. own WhatsApp messages, Contacted/Viewing/Won/Lost).
+Acceptance: typecheck, unit tests for the playbook fields editor reducer and poll-state logic, web build.
+
+## LD-6 — AI engine and playbooks API (§8)
+
+Files: `server/src/ai/**`, `server/src/routes/playbooks.ts`.
+Consumes: `ChatModel`, `PropertyTools`, `WaSender.sendToLead/sendToNumber`, `BitrixClient.ensureLead`,
+`Handover.onQualified`, db helpers.
+Provides: `createAiEngine(deps): AiEngine`.
+- `onLeadMessages(leadId)`: returns without sending unless `aiMayReply(lead, now)`. Lead `new` + source
+  `whatsapp`: one yes/no LLM call → yes: `chatting` + `bitrix.ensureLead`; no: `personal`, stop. Portal leads
+  `new` → `chatting` on first inbound reply.
+- System prompt in order: BASE_RULES (code), playbook system_prompt, fields with missing marked, collected fields;
+  history = last 30 messages excluding agent-chat messages (`agent_id IS NULL`). Untrusted text wrapped and
+  labelled as data. No category yet → a neutral prompt + `set_category`.
+- Local tools `set_category`, `save_fields` (keys must exist in the playbook), `mark_qualified` (refuses
+  `missing: a, b` until all required are filled; on success `changeLeadStatus(qualified, ai)` then
+  `handover.onQualified`), `handover_to_admin` (attention `handover_to_admin: …` + `pauseAi` for AI_PAUSE_HOURS +
+  alert ADMIN_MOBILE). MCP tools from `tools.list()`.
+- ≤ 5 tool rounds, 60 s per turn (AbortSignal); on LLM/MCP error: send nothing, `setAttention('ai_error: …')`,
+  log the error (no message text).
+- `testChat` — real model + MCP tools, no WhatsApp/Bitrix/DB writes; local tools simulated in memory.
+- Seed playbooks via `ensureSeedPlaybooks(db)` (inserted if missing, called by app.ts at start).
+- Routes: `GET /api/playbooks`, `PUT /api/playbooks/:category`, `POST /api/playbooks/:category/test` — admin only.
+Acceptance: mark_qualified refusal lists missing keys; save_fields rejects unknown keys; prompt order; 5-round cap;
+error → nothing sent + attention; paused/handed-over lead → no call; classifier yes/no paths; injection text stays
+in a data block; testChat makes no DB writes (row counts unchanged).
+
+## LD-7 — Agents and leads API (§11)
+
+Files: `server/src/routes/agents.ts`, `server/src/routes/leads.ts`.
+Consumes: `AgentPins.issuePin`, `WaSessions.status/unlink`, `Handover.assign`, `WaSender.sendToLead`,
+`BitrixClient.ensureLead/addComment`, db helpers, guards.
+Provides the agents and leads routes in `API`. Every agent-facing lead query has `agent_id = ?` in SQL; an agent
+asking for another agent's lead gets 404. Agent status change only to contacted/viewing/won/lost on own lead,
+each also `bitrix.addComment`. Send as admin → `sendToLead(..., 'admin')` + `pauseAi(AI_PAUSE_HOURS)`. Resume AI on
+a `personal` lead moves it to `chatting`. `raw_payload` never returned.
+Acceptance: admin CRUD agents (E.164 validation, duplicate whatsapp 409, PIN issued on create); agent sees only own
+leads (list + detail + messages + status); 404 on another's; filters/search; pause/resume events; assign calls
+Handover.assign; send-as-admin pauses; agent cannot pause/assign/send (403).
+
+## LD-8 — Portal webhooks (§7)
+
+Files: `server/src/portals/**`, `server/src/routes/webhooks.ts`.
+Provides: `POST /webhooks/bayut`, `POST /webhooks/propertyfinder`; secret from `X-Webhook-Secret` or `?token=`,
+constant-time compare, wrong/missing → 401; reply fast, work in-process. Parsers only from
+`server/fixtures/{bayut,propertyfinder}/*.json`; with no fixture for that source: store the raw payload in
+`portal_inbox` (a lead needs a phone, which we cannot read yet), return 202, log top-level keys only. Repeated external_id → 200, nothing else. After storing: `bitrix.ensureLead`,
+random 30–90 s delay, opening message (`fillTemplate` with `{lead_name}`, `{listing_ref}`; neutral opening when
+category unknown) via `sendToLead(..., 'ai')`, set `opening_sent_at`. `createPortals(deps).resumePending()` at
+startup retries leads without `opening_sent_at` or with `bitrix_sync_error`. portal_agent_ref = listing agent id
+plus email/phone when present.
+Unknown-shape storage: migration 001 adds `portal_inbox(id, source, raw_payload, created_at)` beyond §3, for
+payloads the parser cannot read yet (noted under Needs you).
+Acceptance: secret check (header, query, wrong, missing, length-mismatch) ; repeat id 200 with no second lead; no
+fixture → 202 + inbox row; opening delay within 30–90 s (fake timers); template fill; resumePending. Parser tests
+skip with a visible reason until fixtures exist (counted as open in the report, not as passes).
+
+## LD-9 — Handover (§9)
+
+Files: `server/src/handover/**`.
+Provides `createHandover(deps): Handover`. `onQualified(leadId)`: portal lead → active agent whose
+`bayut_agent_ref`/`pf_agent_ref` matches `portal_agent_ref` by id, else email, else phone; otherwise round-robin
+(if on) over active agents for the category by oldest `last_assigned_at` (nulls first, then id); otherwise
+`needs_agent` + alert ADMIN_MOBILE. `assign(leadId, agentId, actor)`: agent template to the agent
+(`sendToNumber`), handover message to the lead (`sendToLead(..., 'system')`), `changeLeadStatus(handed_over, actor,
+agentId)`, `last_assigned_at`, `pauseAi(AI_PAUSE_FOREVER)`, `bitrix.onQualified`. Placeholders: `{lead_name}
+{lead_phone} {category} {summary} {listing_ref} {source} {wa_link} {app_link}` and `{agent_first_name}`.
+Acceptance: portal match by id/email/phone; inactive agent skipped; round-robin oldest first and rotates;
+off → needs_agent + alert; assign sends both messages, status, events, Bitrix call; template placeholders.
+
+## LD-13 — Reports (§12)
+
+Files: `server/src/reports/**`, `server/src/routes/reports.ts`, `web/src/features/reports/**`.
+Provides queries + routes (`overview`, `agents`, `agents/:id` admin; `me` agent) taking `from`, `to`
+(YYYY-MM-DD, Asia/Dubai, inclusive), `category`, `source`; previous period of the same length for deltas; plain
+SQL over leads, messages, lead_events. Web: `ReportsPage` (range picker today/7d/30d/custom, filters, area chart,
+source donut, funnel bars, agent leaderboard), `AgentCard` (close-rate ring, time to first contact, oldest waiting,
+leads-per-day columns, link) exported from `features/reports/index.tsx`. Brand colours, tooltips, one load
+animation, none under prefers-reduced-motion.
+Acceptance (real SQLite, seeded events): counts per range; Dubai edges (23:59 Dubai on the last day counts, 00:00
+next day does not); funnel from events; medians (odd/even); per-agent figures; previous-period delta; agent route
+returns only own card; admin-only routes 403 for agents.
+
+## LD-14 — Agent WhatsApp observer (§6)
+
+Files: `server/src/wa-agents/**`.
+Provides `createAgentObserver(deps): AgentChatObserver`. `onAgentMessage(agentId, msg)`: only 1:1 user chats whose
+phone equals the phone of a lead currently assigned to that agent (`agent_id = ?` and status in handed_over,
+contacted, viewing) are stored (`author agent` when fromMe, else `lead`; `agent_id` set; direction out/in); every
+other chat, group, status, broadcast or newsletter is dropped before storing **or logging** (no phone, no text in
+logs). First fromMe message to a `handed_over` lead → `changeLeadStatus(contacted, 'agent', agentId)`. Duplicates
+dropped by `wa_message_id`.
+Acceptance: stores own assigned lead both directions; drops other agent's lead, unassigned number, group, status,
+won/lost lead; first outbound sets contacted once; logger spy sees nothing for dropped chats.
+
+## LD-10 — Wire-up and smoke test
+
+Files: `server/src/app.ts`, `server/src/main.ts` (handed over), `web/src/lib/**`, `web/src/features/my-leads/**`,
+`tests/smoke/**`. Wires real implementations, AgentCard on My leads, one smoke test (fakes behind our interfaces):
+portal lead → opening message → chat → qualified → agent message → Bitrix calls → report counts.
+
+## LD-12 — Final review
+
+Auth, agent data access, agent-chat privacy filter, webhooks, sends/rate limits, prompt injection, secrets in
+logs; full gate; planted defects per guard (wrong webhook secret, 6th PIN attempt, 21st message in a minute, agent
+reading another agent's lead, non-lead chat on an agent's phone stored, a user fetching another user's QR); at
+most one fix round.
+
+## LD-11 — Deploy
+
+Dockerfile, docker-compose.yml (one service, one volume at DATA_DIR), Dokploy at https://prima.qualibot.pro,
+README (setup, env table, linking WhatsApp, manual test), HANDOFF.
+
+## As-built notes
+
+(one line per merged task)

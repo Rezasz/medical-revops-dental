@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+data/
+*.sqlite
+*.sqlite-*
+.agents/
+.remember/
+coverage/
+.DS_Store
+*.log
+web/dev-dist/
