@@ -109,7 +109,7 @@ export interface CapturedLog {
   text(): string;
 }
 
-/** A real pino logger at debug level writing into memory. */
+/** A real pino logger at trace level writing into memory, so "logs nothing" checks cover every level. */
 export function captureLogger(): CapturedLog {
   const chunks: string[] = [];
   const stream = new Writable({
@@ -119,6 +119,7 @@ export function captureLogger(): CapturedLog {
     },
   });
   const log = createLogger({ NODE_ENV: 'development' }, stream);
+  log.level = 'trace';
   return {
     log,
     text: () => chunks.join(''),
