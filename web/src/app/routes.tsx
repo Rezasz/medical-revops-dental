@@ -1,10 +1,13 @@
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { AgentsPage } from '../features/agents';
 import { LeadDetailPage, LeadsPage } from '../features/leads';
 import { MyLeadDetailPage, MyLeadsPage } from '../features/my-leads';
 import { PlaybooksPage } from '../features/playbooks';
-import { ReportsPage } from '../features/reports';
 import { SettingsPage } from '../features/settings';
+import { Spinner } from '../ui';
+
+// Recharts is most of the bundle; only the admin's Reports tab pays for it.
+const ReportsPage = lazy(() => import('../features/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })));
 
 export interface RouteDef {
   pattern: string;
@@ -19,7 +22,11 @@ export const ADMIN_ROUTES: RouteDef[] = [
   { pattern: '/leads/:id', title: 'Lead', back: '/leads', render: (p) => <LeadDetailPage id={Number(p.id)} /> },
   { pattern: '/agents', title: 'Agents', render: () => <AgentsPage /> },
   { pattern: '/playbooks', title: 'Playbooks', render: () => <PlaybooksPage /> },
-  { pattern: '/reports', title: 'Reports', render: () => <ReportsPage /> },
+  { pattern: '/reports', title: 'Reports', render: () => (
+      <Suspense fallback={<Spinner />}>
+        <ReportsPage />
+      </Suspense>
+    ) },
   { pattern: '/settings', title: 'Settings', render: () => <SettingsPage /> },
 ];
 
