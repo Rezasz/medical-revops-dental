@@ -199,6 +199,16 @@ describe('messages typed on the business phone', () => {
     expect(c.ai.calls).toEqual([]);
   });
 
+  it('does not schedule an AI turn for a message typed on the business phone', async () => {
+    c = setup();
+    seedLead(c.tmp.db, { phone: PHONE, status: 'chatting' });
+    await c.inbound.handle(inb({ from_me: true, text: 'let me handle this' }));
+    await c.inbound.handle(inb({ from_me: true, text: null, media_kind: 'image' }));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(c.ai.calls).toEqual([]);
+    expect(c.sender.sent).toEqual([]);
+  });
+
   it('ignores the echo of a message the app sent (id remembered by the sender)', async () => {
     c = setup();
     const lead = seedLead(c.tmp.db, { phone: PHONE, status: 'chatting' });
@@ -274,9 +284,40 @@ describe('media', () => {
     expect(c.sender.sent.filter((s) => s.text === POLITE_TEXT_REQUEST)).toHaveLength(1);
   });
 
+  it('a media-only message gets the text request but no AI turn (the AI would only see a placeholder)', async () => {
+    c = setup();
+    await c.inbound.handle(inb({ text: null, media_kind: 'audio' }));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(c.sender.sent.map((s) => s.text)).toEqual([POLITE_TEXT_REQUEST]);
+    expect(c.ai.calls).toEqual([]);
+  });
+
+  it('text that follows a voice note does wake the AI', async () => {
+    c = setup();
+    await c.inbound.handle(inb({ text: null, media_kind: 'audio' }));
+    await c.inbound.handle(inb({ text: 'budget 2m' }));
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(c.ai.calls).toHaveLength(1);
+  });
+
+  it.each([
+    ['paused for 12 h', { status: 'chatting', ai_paused_until: new Date(Date.now() + 3_600_000).toISOString() }],
+    ['handed over (paused for ever)', { status: 'handed_over', ai_paused_until: '9999-12-31T00:00:00.000Z' }],
+  ] as const)('stores the placeholder but sends no text request while the AI is %s', async (_n, over) => {
+    c = setup();
+    const lead = seedLead(c.tmp.db, { phone: PHONE, ...over });
+    await c.inbound.handle(inb({ text: null, media_kind: 'audio' }));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(listMessages(c.tmp.db, lead.id).map((m) => m.text)).toEqual(['[voice note]']);
+    expect(c.sender.sent).toEqual([]);
+    expect(c.ai.calls).toEqual([]);
+  });
+
   it('keeps a caption and does not nag', async () => {
     c = setup();
     await c.inbound.handle(inb({ text: 'this one please', media_kind: 'image' }));
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(c.ai.calls).toHaveLength(1);
     const lead = c.tmp.db.prepare('SELECT id FROM leads').get() as { id: number };
     expect(listMessages(c.tmp.db, lead.id).map((m) => m.text)).toEqual(['[image] this one please']);
     expect(c.sender.sent).toEqual([]);

@@ -1,6 +1,7 @@
 import type { Lead, WaInbound, WaSender } from '../contracts.js';
 import {
   agentPhones,
+  aiMayReply,
   findLeadForInbound,
   getSettings,
   insertLead,
@@ -156,13 +157,20 @@ export function createInbound(deps: AppDeps, opts: InboundOpts): Inbound {
 
       const result = store(msg, phone, text);
       if (!result) return;
+      // Typed on the business phone: the admin has taken over, nothing for the AI to answer.
       if (msg.from_me) return;
-      if (result.wake) schedule(result.lead.id);
-      if (result.wake && msg.media_kind && !msg.text) {
-        await requestText(result.lead).catch((err: unknown) =>
-          deps.log.error({ leadId: result.lead.id, err: err instanceof Error ? err.name : 'error' }, 'text request failed'),
-        );
+      if (!result.wake) return;
+      if (msg.media_kind && !msg.text) {
+        // The AI would only see a placeholder, so no turn; the lead is asked for text instead,
+        // but only while the AI is the one talking to them.
+        if (aiMayReply(result.lead)) {
+          await requestText(result.lead).catch((err: unknown) =>
+            deps.log.error({ leadId: result.lead.id, err: err instanceof Error ? err.name : 'error' }, 'text request failed'),
+          );
+        }
+        return;
       }
+      schedule(result.lead.id);
     },
 
     stop() {

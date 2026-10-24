@@ -50,29 +50,36 @@ export function createBaileysFactory(log: Logger): SocketFactory {
       })().catch((err: unknown) => log.error({ owner, err: err instanceof Error ? err.name : 'error' }, 'whatsapp message handling failed'));
     });
 
-    const refuse = (): never => {
-      throw new Error('read_only_socket');
-    };
+    return toWaSocket(sock, readOnly);
+  };
+}
 
-    return {
-      async sendText(phone, text, messageId) {
-        if (readOnly) return refuse();
-        await sock.sendMessage(`${phoneDigits(phone)}@s.whatsapp.net`, { text }, { messageId });
-      },
-      async sendTyping(phone) {
-        if (readOnly) return refuse();
-        await sock.sendPresenceUpdate('composing', `${phoneDigits(phone)}@s.whatsapp.net`);
-      },
-      async isOnWhatsApp(phone) {
-        if (readOnly) return refuse();
-        const res = await sock.onWhatsApp(phoneDigits(phone));
-        return res?.[0]?.exists === true;
-      },
-      logout: () => sock.logout(),
-      close() {
-        sock.end(undefined).catch(() => {});
-      },
-    };
+/** What the wrapper needs from a Baileys socket; lets tests hand in a stub. */
+export type SendSurface = Pick<Sock, 'sendMessage' | 'sendPresenceUpdate' | 'onWhatsApp' | 'logout' | 'end'>;
+
+/** Agent sockets are observers: every send path refuses, not merely goes unused. */
+export function toWaSocket(sock: SendSurface, readOnly: boolean): WaSocket {
+  const refuse = (): never => {
+    throw new Error('read_only_socket');
+  };
+  return {
+    async sendText(phone, text, messageId) {
+      if (readOnly) return refuse();
+      await sock.sendMessage(`${phoneDigits(phone)}@s.whatsapp.net`, { text }, { messageId });
+    },
+    async sendTyping(phone) {
+      if (readOnly) return refuse();
+      await sock.sendPresenceUpdate('composing', `${phoneDigits(phone)}@s.whatsapp.net`);
+    },
+    async isOnWhatsApp(phone) {
+      if (readOnly) return refuse();
+      const res = await sock.onWhatsApp(phoneDigits(phone));
+      return res?.[0]?.exists === true;
+    },
+    logout: () => sock.logout(),
+    close() {
+      sock.end(undefined).catch(() => {});
+    },
   };
 }
 

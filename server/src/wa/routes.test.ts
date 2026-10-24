@@ -34,6 +34,12 @@ describe('/api/whatsapp/me with the sessions fake', () => {
     const got = json(await inject('GET', ME));
     expect(got).toMatchObject({ owner: 'business', status: 'unlinked', expected_number: testEnv().WA_BUSINESS_NUMBER, mismatch: false });
 
+    // A QR waiting for agent 5 is never served to the admin, whatever the query asks for.
+    t.deps.waSessions.views.set('agent:5', { owner: 'agent:5', status: 'waiting_qr', qr_data_url: 'data:image/png;base64,AGENT5QR', linked_number: null });
+    const asked = await inject('GET', `${ME}?owner=agent:5`);
+    expect(json(asked)).toMatchObject({ owner: 'business', qr_data_url: null });
+    expect(asked.body).not.toContain('AGENT5QR');
+
     const link = await inject('POST', `${ME}/link?owner=agent:5`, { payload: { owner: 'agent:5', agent_id: 5 } });
     expect(link.statusCode).toBe(200);
     expect(json(link)).toMatchObject({ owner: 'business', status: 'waiting_qr', qr_data_url: 'data:image/png;base64,QR' });
@@ -52,6 +58,17 @@ describe('/api/whatsapp/me with the sessions fake', () => {
     const other = seedAgent(t.db, { whatsapp: '+971501110002' });
     const cookie = authCookie(t.app, t.db, { role: 'agent', agent_id: mine.id });
     const inject = (method: 'GET' | 'POST', url: string, extra: object = {}) => t!.app.inject({ method, url, headers: { cookie }, ...extra });
+
+    const waiting = (owner: WaSessionView['owner'], qr: string): WaSessionView => ({ owner, status: 'waiting_qr', qr_data_url: qr, linked_number: null });
+    t.deps.waSessions.views.set('business', waiting('business', 'data:image/png;base64,BUSINESSQR'));
+    t.deps.waSessions.views.set(`agent:${other.id}`, waiting(`agent:${other.id}`, 'data:image/png;base64,OTHERQR'));
+    t.deps.waSessions.views.set(`agent:${mine.id}`, waiting(`agent:${mine.id}`, 'data:image/png;base64,MYQR'));
+    for (const asked of ['business', `agent:${other.id}`]) {
+      const res = await inject('GET', `${ME}?owner=${asked}`);
+      expect(json(res)).toMatchObject({ owner: `agent:${mine.id}`, qr_data_url: 'data:image/png;base64,MYQR' });
+      expect(res.body).not.toContain('BUSINESSQR');
+      expect(res.body).not.toContain('OTHERQR');
+    }
 
     await inject('POST', `${ME}/link?owner=business`, { payload: { owner: 'business' } });
     await inject('POST', `${ME}/link?owner=agent:${other.id}`, { payload: { owner: `agent:${other.id}`, agent_id: other.id } });
