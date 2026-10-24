@@ -2,10 +2,10 @@
 status: active
 phase: M1 · Parallel build
 next: LD-3, LD-2, LD-1, LD-4 · dispatch
-tests: server 54/54 · smoke 1/1 · web 13/13 (2026-10-24)
+tests: server 128/128 · smoke 1/1 · web 13/13 (2026-10-24, full gate after LD-9)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-24 17:55 +04
+updated: 2026-10-24 17:58 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -28,7 +28,7 @@ LD-0 merged on main: full gate green (typecheck, server 52/52, smoke 1/1, web 6/
 | LD-6 | AI engine and playbooks API | active | 2026-10-24 17:55 | |
 | LD-7 | Agents and leads API | todo | | |
 | LD-8 | Portal webhooks | todo | | |
-| LD-9 | Handover | active | 2026-10-24 17:50 | |
+| LD-9 | Handover | done | 2026-10-24 17:50 | 2026-10-24 17:57 |
 | LD-13 | Reports | todo | | |
 | LD-14 | Agent WhatsApp observer | todo | | |
 | LD-10 | Wire-up and smoke test | todo | | |
@@ -39,8 +39,7 @@ LD-0 merged on main: full gate green (typecheck, server 52/52, smoke 1/1, web 6/
 Base for all: main @ 0012ffc. Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
 - LD-2 · general-purpose (opus, high) · branch ld-2 · worktree .claude/worktrees/agent-a0166861b36c61d21 · review: yes
 - LD-1 · implementer (sonnet, high) · branch ld-1 · worktree .claude/worktrees/agent-abaa763eb8dfea819 · review: yes
-- LD-9 · implementer (sonnet, high) · branch ld-9 · worktree .claude/worktrees/agent-adab585e3cb3fce22
-- LD-6 · general-purpose (opus, high) · branch ld-6 · base main @ bafd24d
+- LD-6 · general-purpose (opus, high) · branch ld-6 · base main @ 2a5329a
 
 ## Needs you
 - [ ] 2026-10-24 · `web/public/logo.png` and `web/public/crest.png` (the UI falls back to a "P" monogram until they exist)
@@ -49,6 +48,7 @@ Base for all: main @ 0012ffc. Each agent works in its own Agent-tool worktree on
 - [ ] 2026-10-24 · Captured Bitrix responses (crm.duplicate.findbycomm, crm.lead.add) to replace the minimal bodies the Bitrix tests use
 
 ## Follow-ups
+- LD-9: re-assigning a handed_over lead resends both messages (allowed); lead-send failures other than not_on_whatsapp are only logged.
 - LD-3: Bitrix response shapes (findbycomm, lead.add) assumed — replace with captures; SOURCE_ID mapping needs the admin's Bitrix source list; MCP tool names are not checked against OpenAI's name pattern; no periodic MCP ping.
 - LD-4: lead screens not yet exercised against the real API (check after LD-7 merges).
 
