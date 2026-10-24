@@ -1,0 +1,11 @@
+{
+  "name": "lead-desk",
+  "private": true,
+  "packageManager": "pnpm@10.16.1",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck"
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "extends": "../server/tsconfig.json",
+  "compilerOptions": { "noEmit": true, "rootDir": "..", "typeRoots": ["./node_modules/@types", "../server/node_modules/@types"] },
+  "include": ["smoke/**/*.ts", "vitest.config.ts"]
+}

@@ -7,9 +7,9 @@ One Node service (Fastify) + one SQLite file + a React PWA served by the same pr
 ## Shared rules for every task (carried into every dispatch, in this order)
 
 1. Work only in the files your contract lists. Anything else — especially `server/src/contracts.ts`,
-   `server/src/deps.ts`, `server/src/http.ts`, `server/src/env.ts`, `server/src/db/**`,
+   `server/src/deps.ts`, `server/src/http.ts`, `server/src/env.ts`, `server/src/lib/**`, `server/src/db/**`,
    `server/migrations/**`, `server/src/app.ts`, `server/test/helpers.ts`, `web/src/lib/**` (before LD-10),
-   `web/src/ui/**`, `web/src/app/**` — is the orchestrator's. Need a change there? Stop and write the exact
+   `web/src/ui/**`, `web/src/app/**`, every package.json, lockfile and tsconfig — is the orchestrator's. Need a change there? Stop and write the exact
    request in your report under "Questions"; do not edit.
 2. Code against the interfaces in `server/src/contracts.ts`. Never import another task's module directly;
    take its service from `AppDeps` (`server/src/deps.ts`).
@@ -283,4 +283,4 @@ README (setup, env table, linking WhatsApp, manual test), HANDOFF.
 
 ## As-built notes
 
-(one line per merged task)
+- LD-0: contracts, env, migration 001 (+ portal_inbox), db helpers, 501 stubs, test helpers, web shell. `server/src/auth/index.ts` already loads `req.user` from the signed cookie so route tasks can test with `authCookie()`; LD-2 owns and hardens it. PWA registration is the plugin-injected script (no workbox-window). TS 7 needs `rootDir` set for cross-package includes.

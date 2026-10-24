@@ -1,10 +1,11 @@
 ---
 status: active
-phase: M0 · Foundation
-next: LD-0 · Foundation
+phase: M1 · Parallel build
+next: LD-3, LD-2, LD-1, LD-4 · dispatch
+tests: server 52/52 · smoke 1/1 · web 6/6 (2026-10-24)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-24 17:30 +04
+updated: 2026-10-24 17:47 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -12,13 +13,13 @@ updated: 2026-10-24 17:30 +04
 Spec: `docs/spec.md` (verbatim). Plan + task contracts: `docs/plan.md`. Orchestrator: Opus 5.5, high effort.
 
 ## Current state
-Plan written. LD-0 (foundation) is next, done by the orchestrator on `main`.
+LD-0 merged on main: full gate green (typecheck, server 52/52, smoke 1/1, web 6/6, builds). Built server boots, serves the SPA, every API route answers 501.
 
 ## Tasks
 
 | ID | Task | Status | Started | Finished |
 |---|---|---|---|---|
-| LD-0 | Foundation | active | 2026-10-24 17:30 | |
+| LD-0 | Foundation | done | 2026-10-24 17:30 | 2026-10-24 17:47 |
 | LD-1 | WhatsApp sessions, QR API, business number | todo | | |
 | LD-2 | Auth and sessions | todo | | |
 | LD-3 | LLM, MCP, Bitrix clients, settings API | todo | | |
@@ -49,8 +50,10 @@ Nothing.
 - 2026-10-24 · `portal_inbox` table beyond spec §3: holds portal payloads we cannot parse yet (a lead needs a phone).
 - 2026-10-24 · After a handover the AI is paused "forever" (`ai_paused_until = 9999-12-31`); Resume AI clears it. One rule decides whether the AI may reply: status not personal/won/lost and not paused.
 - 2026-10-24 · A number whose newest lead is `personal` keeps its messages on that lead and never reaches the AI (otherwise a new lead would be re-classified).
+- 2026-10-24 · No sitemap/robots: the web rules' sitemap requirement targets marketing sites; this is a private signed-in app.
 - 2026-10-24 · No router dependency: the web shell has a ~60-line history router (spec lists no router).
 
 ## Next steps
-1. Finish LD-0 on main (workspace, env, migration, db, contracts, app.ts stubs, test helpers, web shell), run `pnpm -r typecheck && pnpm -r test && pnpm -r build`, commit.
-2. Dispatch LD-3, LD-2, LD-1, LD-4 (4 at once), recording each here first.
+1. Dispatch LD-3, LD-2, LD-1, LD-4 (4 at once), recording each under In flight first.
+2. On each finish: read `.agents/LD-N/report.md`, review LD-1/LD-2 (Opus reviewer), merge `ld-N` with the report in the body, quick gate.
+3. After LD-3 merges dispatch LD-6; after LD-1 merges dispatch LD-14; then LD-7, LD-9, LD-8, LD-5, LD-13 as slots free.

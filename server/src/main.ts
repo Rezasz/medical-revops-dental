@@ -1,0 +1,31 @@
+import { join } from 'node:path';
+import { buildApp, createLogger, createStubServices } from './app.js';
+import { initSettings, openDb } from './db/index.js';
+import type { AppDeps } from './deps.js';
+import { loadEnvOrExit } from './env.js';
+
+const env = loadEnvOrExit();
+const log = createLogger(env);
+const db = openDb(join(env.DATA_DIR, 'lead-desk.sqlite'));
+initSettings(db, { llm_provider: env.LLM_PROVIDER, llm_model: env.LLM_MODEL });
+
+// LD-10 replaces the stubs with the real services.
+const deps: AppDeps = { env, db, log, ...createStubServices() };
+
+const app = await buildApp(deps);
+await app.listen({ host: '0.0.0.0', port: env.PORT });
+
+await deps.tools.start().catch((err: unknown) => log.error({ err }, 'mcp start failed'));
+await deps.waSessions.restoreAll().catch((err: unknown) => log.error({ err }, 'whatsapp restore failed'));
+await deps.portals.resumePending().catch((err: unknown) => log.error({ err }, 'portal resume failed'));
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, async () => {
+    log.info({ signal }, 'shutting down');
+    await app.close();
+    await deps.waSessions.stopAll().catch(() => {});
+    await deps.tools.stop().catch(() => {});
+    db.close();
+    process.exit(0);
+  });
+}

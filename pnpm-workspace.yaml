@@ -1,0 +1,11 @@
+packages:
+  - server
+  - web
+  - tests
+onlyBuiltDependencies:
+  - better-sqlite3
+  - esbuild
+# baileys: preinstall is only a node-engine check; protobufjs: postinstall is a version notice
+ignoredBuiltDependencies:
+  - '@whiskeysockets/baileys'
+  - protobufjs

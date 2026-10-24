@@ -1,0 +1,40 @@
+import { useEffect } from 'react';
+import { LoginPage } from '../features/login';
+import { Spinner } from '../ui';
+import { ADMIN_ROUTES, AGENT_ROUTES } from './routes';
+import { matchPath, navigate, usePathname } from './router';
+import { SessionProvider, useSession } from './session';
+import { ADMIN_TABS, AGENT_TABS, Shell } from './Shell';
+
+function Routes() {
+  const { me, loading } = useSession();
+  const path = usePathname();
+  const home = me?.role === 'agent' ? '/my-leads' : '/leads';
+  const routes = me?.role === 'agent' ? AGENT_ROUTES : ADMIN_ROUTES;
+  const match = routes
+    .map((r) => ({ r, params: matchPath(r.pattern, path) }))
+    .find((m) => m.params !== null);
+
+  useEffect(() => {
+    if (loading) return;
+    if (!me && path !== '/login') navigate('/login', { replace: true });
+    else if (me && (path === '/login' || !match)) navigate(home, { replace: true });
+  }, [loading, me, path, match, home]);
+
+  if (loading) return <Spinner />;
+  if (!me) return <LoginPage />;
+  if (!match) return <Spinner />;
+  return (
+    <Shell title={match.r.title} back={match.r.back} tabs={me.role === 'agent' ? AGENT_TABS : ADMIN_TABS}>
+      {match.r.render(match.params ?? {})}
+    </Shell>
+  );
+}
+
+export function App() {
+  return (
+    <SessionProvider>
+      <Routes />
+    </SessionProvider>
+  );
+}
