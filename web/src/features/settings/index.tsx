@@ -1,6 +1,7 @@
 import type { CheckResult, LlmProvider, SettingsResponse } from '@contracts';
-import { Database, Server, Shuffle, Sparkles, UserX } from 'lucide-react';
+import { Database, FlaskConical, Server, Shuffle, Sparkles, UserX } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Link } from '../../app/router';
 import { useSession } from '../../app/session';
 import { api, errorMessage } from '../../lib/api';
 import { Button, Card, Field, Notice, SectionLabel, Select, SettingRow, Spinner, Tag, Toggle, useAction } from '../../ui';
@@ -55,6 +56,7 @@ function AdminSettings({ onSignOut }: { onSignOut: () => void }) {
       <SectionLabel>Connections</SectionLabel>
       <LlmCard settings={settings} onSaved={setSettings} />
       <McpCard settings={settings} />
+      <PlaygroundRow />
       <BitrixCard />
       <SectionLabel>WhatsApp</SectionLabel>
       <MyWhatsApp role="admin" />
@@ -185,6 +187,22 @@ function McpCard({ settings }: { settings: SettingsResponse }) {
         </SettingRow>
       ))}
     </>
+  );
+}
+
+function PlaygroundRow() {
+  return (
+    <SettingRow
+      icon={FlaskConical}
+      tone="gold"
+      title="Playground"
+      sub="Chat with the AI and run the property tools by hand"
+      right={
+        <Link to="/playground" className="btn btn--small btn--secondary">
+          Open
+        </Link>
+      }
+    />
   );
 }
 

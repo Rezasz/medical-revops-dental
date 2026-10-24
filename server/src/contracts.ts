@@ -471,6 +471,22 @@ export interface LlmSettingsRequest {
 
 export type LlmSaveResponse = { ok: true; settings: SettingsResponse } | { ok: false; error: string };
 
+/** Admin playground (LD-16): the tools the AI is offered, after the MCP_TOOLS allowlist. */
+export interface PlaygroundToolsResponse {
+  llm_provider: LlmProvider;
+  llm_model: string;
+  servers: McpServerStatus[];
+  tools: ToolDef[];
+}
+
+export interface PlaygroundCallRequest {
+  /** {server}__{tool}, one of PlaygroundToolsResponse.tools */
+  name: string;
+  arguments: Record<string, unknown>;
+}
+
+export type PlaygroundCallResponse = { ok: true; result: string; ms: number } | { ok: false; error: string; ms: number };
+
 export interface ToggleRequest {
   enabled: boolean;
 }
@@ -610,6 +626,10 @@ export interface Api {
   'PUT /api/settings/ignore-numbers': { body: IgnoreNumbersRequest; res: SettingsResponse };
   'POST /api/settings/bitrix/test': { res: BitrixTestResponse };
 
+  // playground (LD-16) — admin
+  'GET /api/playground/tools': { res: PlaygroundToolsResponse };
+  'POST /api/playground/tools/call': { body: PlaygroundCallRequest; res: PlaygroundCallResponse };
+
   // reports (LD-13)
   'GET /api/reports/overview': { query: ReportQuery; res: ReportOverview };
   'GET /api/reports/agents': { query: ReportQuery; res: AgentReportRow[] };
@@ -652,6 +672,8 @@ export const API_ROUTES = [
   'PUT /api/settings/auto-assign',
   'PUT /api/settings/ignore-numbers',
   'POST /api/settings/bitrix/test',
+  'GET /api/playground/tools',
+  'POST /api/playground/tools/call',
   'GET /api/reports/overview',
   'GET /api/reports/agents',
   'GET /api/reports/agents/:id',

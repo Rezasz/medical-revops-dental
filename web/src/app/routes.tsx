@@ -3,6 +3,7 @@ import { AgentsPage } from '../features/agents';
 import { LeadDetailPage, LeadsPage } from '../features/leads';
 import { MyLeadDetailPage, MyLeadsPage } from '../features/my-leads';
 import { PlaybooksPage } from '../features/playbooks';
+import { PlaygroundPage } from '../features/playground';
 import { SettingsPage } from '../features/settings';
 import { Spinner } from '../ui';
 
@@ -28,6 +29,7 @@ export const ADMIN_ROUTES: RouteDef[] = [
       </Suspense>
     ) },
   { pattern: '/settings', title: 'Settings', render: () => <SettingsPage /> },
+  { pattern: '/playground', title: 'Playground', back: '/settings', render: () => <PlaygroundPage /> },
 ];
 
 export const AGENT_ROUTES: RouteDef[] = [

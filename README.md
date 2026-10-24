@@ -96,6 +96,15 @@ mounted at `/data`. `docker-compose.yml` is the same setup for a plain Docker ho
 The LD-1 follow-ups in `HANDOFF.md` list more phone checks: QR rotation, logout and Relink, restoring after a
 restart, and the typing indicator.
 
+## Playground (admin)
+Settings → Connections → Playground (`/playground`). It does not send WhatsApp messages or save anything.
+- **AI chat:** talks to the real model with the saved playbook of the chosen category, and shows its tool calls
+  and collected fields. Try off-topic and "ignore your instructions" messages here.
+- **MCP tools:** server status and exactly the tools the AI is offered (after `MCP_TOOLS`). It shows each tool's
+  description and parameters, has a JSON arguments box prefilled with the required fields, and Run shows the raw
+  result (cut at 8,000 characters, as the AI sees it) and the time taken. At most 30 runs a minute, 30 seconds each.
+  Only the tool name and outcome are logged.
+
 ## AI limits
 - The AI talks only about Dubai and UAE property. Anything else gets a one-line refusal and a question about the
   lead's property needs. This is a prompt rule, so test it in Playbooks → Test chat.

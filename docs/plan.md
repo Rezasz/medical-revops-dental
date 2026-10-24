@@ -45,6 +45,7 @@ One Node service (Fastify) + one SQLite file + a React PWA served by the same pr
 | LD-10 | sonnet | no | all | server/src/app.ts + server/src/main.ts (handed over), web/src/lib/**, web/src/features/my-leads/**, tests/smoke/** |
 | LD-12 | opus | is the review | LD-10 | read-only + fixes |
 | LD-11 | orchestrator | gate | LD-12 | Dockerfile, docker-compose.yml, README.md, HANDOFF.md |
+| LD-16 | orchestrator | gate | LD-11 | server/src/routes/playground.ts, contracts, web/src/features/playground/**, TestChat, settings link |
 
 Dispatch order: LD-3, LD-2, LD-1, LD-4, then LD-6 once LD-3 is merged and LD-14 once LD-1 is merged, then
 LD-7, LD-9, LD-8, LD-5, LD-13. At most 4 agents at once; never two that touch the same file.
@@ -287,6 +288,17 @@ most one fix round.
 
 Dockerfile, docker-compose.yml (one service, one volume at DATA_DIR), Dokploy at https://prima.qualibot.pro,
 README (setup, env table, linking WhatsApp, manual test), HANDOFF.
+
+## LD-16 — Admin playground
+
+Asked 2026-10-25: "a playground for admin to test his ai and mcp". One admin page at `/playground`, opened from
+Settings → Connections (no sixth tab: the phone tab bar stays at five).
+- AI chat: the Playbooks Test chat on the saved playbook of a chosen category, with the live model shown.
+- MCP tools: server status, the tools the AI is offered (the MCP_TOOLS allowlist applies; nothing outside it is
+  listed or callable), each tool's description and argument schema, a JSON arguments box prefilled from the
+  schema's required fields, Run → raw result and duration.
+- API: `GET /api/playground/tools`, `POST /api/playground/tools/call` (admin only, 30/min, 30 s abort, logs the
+  tool name, outcome and ms, never arguments or results).
 
 ## As-built notes
 

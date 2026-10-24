@@ -27,6 +27,7 @@ import { agentRoutes } from './routes/agents.js';
 import { authRoutes } from './routes/auth.js';
 import { leadRoutes } from './routes/leads.js';
 import { playbookRoutes } from './routes/playbooks.js';
+import { playgroundRoutes } from './routes/playground.js';
 import { reportRoutes } from './routes/reports.js';
 import { settingsRoutes } from './routes/settings.js';
 import { webhookRoutes } from './routes/webhooks.js';
@@ -115,6 +116,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await leadRoutes(app, deps);
   await playbookRoutes(app, deps);
   await settingsRoutes(app, deps);
+  await playgroundRoutes(app, deps);
   await reportRoutes(app, deps);
   await webhookRoutes(app, deps);
 

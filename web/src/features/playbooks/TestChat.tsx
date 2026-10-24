@@ -3,6 +3,7 @@ import { SendHorizontal, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../../lib/api';
 import { Button, Card, Notice, Tag, useAction } from '../../ui';
+import './playbooks.css';
 
 function pretty(value: unknown): string {
   if (typeof value === 'string') return value;
@@ -13,8 +14,8 @@ function pretty(value: unknown): string {
   }
 }
 
-/** Runs the real model against the unsaved edits; nothing is stored or sent to anyone. */
-export function TestChat({ category, playbook }: { category: Category; playbook: PlaybookInput }) {
+/** Runs the real model against the unsaved edits (or, without them, the saved playbook); nothing is stored or sent to anyone. */
+export function TestChat({ category, playbook }: { category: Category; playbook?: PlaybookInput }) {
   const [transcript, setTranscript] = useState<TestChatTurn[]>([]);
   const [collected, setCollected] = useState<Record<string, string>>({});
   const [calls, setCalls] = useState<TestChatToolCall[]>([]);
@@ -31,7 +32,7 @@ export function TestChat({ category, playbook }: { category: Category; playbook:
     setAiError(null);
     const res = await api('POST /api/playbooks/:category/test', {
       params: { category },
-      body: { playbook, transcript: outgoing, collected },
+      body: { ...(playbook ? { playbook } : {}), transcript: outgoing, collected },
     });
     setTranscript(res.transcript);
     setCollected(res.collected);
@@ -53,7 +54,7 @@ export function TestChat({ category, playbook }: { category: Category; playbook:
   return (
     <Card title="Test chat" action={<Button small variant="ghost" onClick={reset}>Reset</Button>}>
       <div className="stack">
-        <span className="muted small">Uses your unsaved edits and the real model. Nothing is sent or saved.</span>
+        <span className="muted small">Uses {playbook ? 'your unsaved edits' : 'the saved playbook'} and the real model. Nothing is sent or saved.</span>
         <div className="transcript testchat__log">
           {transcript.length === 0 && <span className="muted">Write as the lead to start.</span>}
           {transcript.map((t, i) => (
