@@ -416,3 +416,17 @@ describe('resumePending', () => {
     expect(deps.waSender.sent).toHaveLength(1);
   });
 });
+
+describe('push notifications', () => {
+  it('a new portal lead notifies the admin with the portal, name and enquiry; a repeat does not', async () => {
+    const { deps, portals } = setup();
+    const res = await portals.ingestNormalised(normalised({ source: 'propertyfinder' }), {});
+    await portals.ingestNormalised(normalised({ source: 'propertyfinder' }), {});
+    expect(deps.notifier.sent).toEqual([
+      {
+        to: { role: 'admin' },
+        msg: { title: 'New Property Finder lead', body: 'Sara Khan: Is this still available?', url: `/leads/${res.lead_id}`, tag: `lead-${res.lead_id}` },
+      },
+    ]);
+  });
+});

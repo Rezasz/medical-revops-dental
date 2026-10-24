@@ -487,6 +487,47 @@ export interface PlaygroundCallRequest {
 
 export type PlaygroundCallResponse = { ok: true; result: string; ms: number } | { ok: false; error: string; ms: number };
 
+// ───────────────────────────── Push notifications (LD-19) ─────────────────────────────
+
+export interface PushKeyResponse {
+  /** VAPID public key, base64url: the browser's applicationServerKey */
+  public_key: string;
+}
+
+/** The browser's PushSubscription.toJSON(); the owner always comes from the session, never the body. */
+export interface PushSubscribeRequest {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}
+
+export interface PushUnsubscribeRequest {
+  endpoint: string;
+}
+
+export interface PushTestResponse {
+  /** devices of the signed-in user that accepted the test */
+  sent: number;
+}
+
+export interface BadgeResponse {
+  /** admin: open leads that need them; agent: their leads not yet contacted */
+  count: number;
+}
+
+/** What a notification shows; url is an in-app path opened on tap. */
+export interface PushMessage {
+  title: string;
+  body: string;
+  url: string;
+  /** same tag replaces the earlier notification (one per lead) */
+  tag: string;
+}
+
+export interface Notifier {
+  /** Sends to every device of that user. Never throws; failures are logged without endpoints or text. */
+  notify(to: SessionUser, msg: PushMessage): Promise<number>;
+}
+
 export interface ToggleRequest {
   enabled: boolean;
 }
@@ -630,6 +671,13 @@ export interface Api {
   'GET /api/playground/tools': { res: PlaygroundToolsResponse };
   'POST /api/playground/tools/call': { body: PlaygroundCallRequest; res: PlaygroundCallResponse };
 
+  // push notifications (LD-19) — any signed-in user, for their own devices
+  'GET /api/push/key': { res: PushKeyResponse };
+  'POST /api/push/subscribe': { body: PushSubscribeRequest; res: { ok: true } };
+  'POST /api/push/unsubscribe': { body: PushUnsubscribeRequest; res: { ok: true } };
+  'POST /api/push/test': { res: PushTestResponse };
+  'GET /api/badge': { res: BadgeResponse };
+
   // reports (LD-13)
   'GET /api/reports/overview': { query: ReportQuery; res: ReportOverview };
   'GET /api/reports/agents': { query: ReportQuery; res: AgentReportRow[] };
@@ -674,6 +722,11 @@ export const API_ROUTES = [
   'POST /api/settings/bitrix/test',
   'GET /api/playground/tools',
   'POST /api/playground/tools/call',
+  'GET /api/push/key',
+  'POST /api/push/subscribe',
+  'POST /api/push/unsubscribe',
+  'POST /api/push/test',
+  'GET /api/badge',
   'GET /api/reports/overview',
   'GET /api/reports/agents',
   'GET /api/reports/agents/:id',

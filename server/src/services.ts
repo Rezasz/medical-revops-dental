@@ -6,6 +6,7 @@ import { createHandover } from './handover/index.js';
 import { createChatModel } from './llm/index.js';
 import { createPropertyTools } from './mcp/index.js';
 import { createPortals, type PortalsOptions } from './portals/index.js';
+import { createNotifier } from './push/index.js';
 import { createWhatsApp, type WhatsAppOpts } from './wa/index.js';
 import { createAgentObserver } from './wa-agents/index.js';
 
@@ -34,4 +35,5 @@ export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
   deps.pins = createAgentPins(deps);
   deps.portals = createPortals(deps, opts.portals);
   deps.agentObserver = createAgentObserver(deps);
+  deps.notifier = createNotifier(deps);
 }

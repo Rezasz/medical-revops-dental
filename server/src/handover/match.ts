@@ -2,7 +2,7 @@ import { CATEGORY_LABELS, type Agent, type Category, type Lead, type LeadSource 
 import { waLink } from '../lib/phone.js';
 import { parsePortalAgentRef } from '../lib/portalRef.js';
 
-const SOURCE_LABELS: Record<LeadSource, string> = {
+export const SOURCE_LABELS: Record<LeadSource, string> = {
   bayut: 'Bayut',
   propertyfinder: 'Property Finder',
   whatsapp: 'WhatsApp',

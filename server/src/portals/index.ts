@@ -11,6 +11,7 @@ import {
 } from '../db/index.js';
 import type { AppDeps, Portals } from '../deps.js';
 import { normalisePhone } from '../lib/phone.js';
+import { SOURCE_LABELS } from '../handover/match.js';
 import { formatPortalAgentRef, parsePortalAgentRef } from '../lib/portalRef.js';
 import { fillTemplate } from '../lib/template.js';
 import { parsers as defaultParsers } from './parsers.js';
@@ -169,6 +170,15 @@ export function createPortals(deps: AppDeps, opts: PortalsOptions = {}): Portals
     // Repeated delivery: nothing else happens.
     if (!lead) return { status: 200, lead_id: null };
 
+    void deps.notifier.notify(
+      { role: 'admin' },
+      {
+        title: `New ${SOURCE_LABELS[n.source]} lead`,
+        body: `${lead.name ?? lead.phone}${message ? `: ${message}` : ''}`,
+        url: `/leads/${lead.id}`,
+        tag: `lead-${lead.id}`,
+      },
+    );
     void ensureBitrix(lead.id, message ?? undefined);
     scheduleOpening(lead.id, openingDelayMs());
     return { status: 200, lead_id: lead.id };

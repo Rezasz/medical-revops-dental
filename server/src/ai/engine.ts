@@ -182,6 +182,7 @@ export function createAiEngine(deps: AppDeps, opts: AiEngineOptions = {}): AiEng
         const lead = getLead(deps.db, leadId);
         const who = lead?.name ?? lead?.phone ?? `#${leadId}`;
         const link = `${deps.env.PUBLIC_URL.replace(/\/+$/, '')}/leads/${leadId}`;
+        void deps.notifier.notify({ role: 'admin' }, { title: 'The AI handed a lead to you', body: `${who}: ${reason}`, url: `/leads/${leadId}`, tag: `lead-${leadId}` });
         const sent = await deps.waSender.sendToNumber(deps.env.ADMIN_MOBILE, `The AI handed a lead to you: ${who}. Reason: ${reason}. Open: ${link}`);
         if (!sent.ok) deps.log.warn({ leadId, error: sent.error }, 'ai: admin alert not sent');
         return 'ok: a colleague has been alerted and the AI is paused for this lead. Tell the lead politely that a colleague will help shortly.';
@@ -199,6 +200,10 @@ export function createAiEngine(deps: AppDeps, opts: AiEngineOptions = {}): AiEng
     const lead = getLead(deps.db, leadId);
     const who = lead?.name ?? lead?.phone ?? `#${leadId}`;
     const link = `${deps.env.PUBLIC_URL.replace(/\/+$/, '')}/leads/${leadId}`;
+    void deps.notifier.notify(
+      { role: 'admin' },
+      { title: 'The AI stopped: reply limit', body: `${who}: please continue personally`, url: `/leads/${leadId}`, tag: `lead-${leadId}` },
+    );
     const sent = await deps.waSender.sendToNumber(
       deps.env.ADMIN_MOBILE,
       `The AI reached its ${AI_REPLY_LIMIT}-reply limit with ${who} and has stopped. Please continue personally: ${link}`,
@@ -231,6 +236,10 @@ export function createAiEngine(deps: AppDeps, opts: AiEngineOptions = {}): AiEng
             return;
           }
           changeLeadStatus(db, leadId, 'chatting', 'ai');
+          void deps.notifier.notify(
+            { role: 'admin' },
+            { title: 'New WhatsApp lead', body: `${lead.name ?? lead.phone}: ${texts.join(' ')}`, url: `/leads/${leadId}`, tag: `lead-${leadId}` },
+          );
           // Not awaited: ensureLead retries for several seconds and must not delay the reply.
           void deps.bitrix.ensureLead(leadId, texts[0]).catch((err: unknown) => deps.log.error({ leadId, err: errName(err) }, 'ai: bitrix ensureLead failed'));
         } else {
@@ -269,6 +278,10 @@ export function createAiEngine(deps: AppDeps, opts: AiEngineOptions = {}): AiEng
       const e = toTurnError('ai_error', err, ac.signal);
       setAttention(db, leadId, `${e.kind}: ${e.message}`);
       deps.log.error({ leadId, kind: e.kind, err: errName(e.original) }, 'ai turn failed');
+      void deps.notifier.notify(
+        { role: 'admin' },
+        { title: 'The AI could not answer', body: `${lead.name ?? lead.phone}: ${e.kind}: ${e.message}`, url: `/leads/${leadId}`, tag: `lead-${leadId}` },
+      );
     } finally {
       clearTimeout(timer);
     }

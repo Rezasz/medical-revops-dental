@@ -6,6 +6,7 @@ import type {
   BitrixClient,
   ChatModel,
   Handover,
+  Notifier,
   PropertyTools,
   WaSender,
   WaSessions,
@@ -50,4 +51,5 @@ export interface AppDeps {
   handover: Handover;
   pins: AgentPins;
   portals: Portals;
+  notifier: Notifier;
 }

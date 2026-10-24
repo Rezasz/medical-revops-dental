@@ -2,10 +2,10 @@
 status: active
 phase: M2 · Deploy
 next: LD-11 · phone test (link business WhatsApp, agent PIN, test lead)
-tests: server 617/617 (+2 skipped parser suites) · web 61/61 · smoke 2/2 (2026-10-25, full gate after LD-18)
+tests: server 647/647 (+2 skipped parser suites) · web 65/65 · smoke 2/2 (2026-10-25, full gate after LD-19)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-25 02:35 +04
+updated: 2026-10-25 03:46 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -35,11 +35,15 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 | LD-10 | Wire-up and smoke test | done | 2026-10-24 18:17 | 2026-10-24 18:55 |
 | LD-12 | Final review | done | 2026-10-24 18:56 | 2026-10-24 19:10 |
 | LD-11 | Deploy, README | active | 2026-10-24 18:58 | |
+| LD-19 | Push notifications + app-icon badge | done | 2026-10-25 03:26 | 2026-10-25 03:46 |
+| LD-20 | Voice notes transcribed for the AI | active | 2026-10-25 03:46 | |
 | LD-18 | AI reliability fixes (areas, save only what was said, round-cap reply) | done | 2026-10-25 02:29 | 2026-10-25 02:32 |
 | LD-17 | Desktop layout for the admin | done | 2026-10-25 00:17 | 2026-10-25 00:36 |
 | LD-16 | Admin playground (AI chat + MCP tool runner) | done | 2026-10-25 00:09 | 2026-10-25 00:16 |
 
 ## In flight
+- LD-19 · done 2026-10-25 03:46, committed, not pushed. Verified locally end to end in Chrome: Turn on → real FCM subscription → Send a test → the service worker showed it. Not yet seen on an iPhone.
+- LD-20 · orchestrator · 2026-10-25 03:46 · on main, uncommitted while built. Next: lazy audio download in wa/baileys.ts, ChatModel.transcribe, inbound flow, prompt rule, mic label, playground upload.
 - LD-18 · LIVE 2026-10-25 02:35 (deploy dmYiW_wKTQp-S0RudOlKt at 253e0c8, done in 31 s). Live Test chat on Gemini Flash-Lite: two areas → two searches (Dubai Marina, JVC), 3.3 s; Persian lead → no invented payment method, it asked cash or mortgage instead, 3.5 s.
 - 2026-10-25 01:49 · Production LLM: deepinfra / google/gemini-3.1-flash-lite (user's choice after the benchmark; live test chat 4.2 s, searched, saved area/bedrooms/name/budget). OpenAI has no credits, so openai models fail the settings check.
 - LD-16 + LD-17 · LIVE 2026-10-25 02:04 (pushed 3fc1958..760e395, Dokploy deploy live ~40 s later): health 200; /playground and /leads/1 200; playground API signed out 401, cross-site 403; live CSS index-DeIswPSb.css = local build; log: inventory connected, 6 tools. Unchecked: a signed-in look at the desktop layout on the live site (Chrome didn't respond).

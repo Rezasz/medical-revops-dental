@@ -64,6 +64,15 @@ export function createHandover(deps: AppDeps): Handover {
       pauseAi(t, leadId, AI_PAUSE_FOREVER, actor);
     });
 
+    void deps.notifier.notify(
+      { role: 'agent', agent_id: agentId },
+      {
+        title: 'New lead for you',
+        body: `${lead.name ?? lead.phone}${lead.category ? ` (${CATEGORY_LABELS[lead.category]})` : ''}`,
+        url: `/my-leads/${leadId}`,
+        tag: `lead-${leadId}`,
+      },
+    );
     await deps.bitrix.onQualified(leadId);
     return { ok: true };
   }
@@ -73,6 +82,10 @@ export function createHandover(deps: AppDeps): Handover {
     const lead = getLead(db, leadId);
     const category = lead?.category ? CATEGORY_LABELS[lead.category] : 'no category';
     const text = `Lead needs an agent: ${lead?.name ?? lead?.phone ?? `#${leadId}`} (${category}). Assign: ${deps.env.PUBLIC_URL.replace(/\/+$/, '')}/leads/${leadId}`;
+    void deps.notifier.notify(
+      { role: 'admin' },
+      { title: 'Lead needs an agent', body: `${lead?.name ?? lead?.phone ?? `#${leadId}`} (${category})`, url: `/leads/${leadId}`, tag: `lead-${leadId}` },
+    );
     const sent = await deps.waSender.sendToNumber(deps.env.ADMIN_MOBILE, text);
     if (!sent.ok) deps.log.warn({ leadId, error: sent.error }, 'handover: admin alert not sent');
   }

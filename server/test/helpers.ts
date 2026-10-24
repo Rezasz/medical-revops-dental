@@ -24,8 +24,10 @@ import type {
   Lead,
   LeadSource,
   LeadStatus,
+  Notifier,
   Playbook,
   PropertyTools,
+  PushMessage,
   SendResult,
   SessionUser,
   ToolDef,
@@ -463,6 +465,22 @@ export function fakePortals(): FakePortals {
   return p;
 }
 
+export interface FakeNotifier extends Notifier {
+  sent: { to: SessionUser; msg: PushMessage }[];
+}
+
+/** Records every notification at call time, so a fire-and-forget notify is visible straight away. */
+export function fakeNotifier(): FakeNotifier {
+  const sent: FakeNotifier['sent'] = [];
+  return {
+    sent,
+    notify(to, msg) {
+      sent.push({ to, msg });
+      return Promise.resolve(1);
+    },
+  };
+}
+
 export interface TestDeps extends AppDeps {
   waSessions: FakeWaSessions;
   waSender: FakeWaSender;
@@ -474,6 +492,7 @@ export interface TestDeps extends AppDeps {
   handover: FakeHandover;
   pins: FakePins;
   portals: FakePortals;
+  notifier: FakeNotifier;
 }
 
 /**
@@ -495,6 +514,7 @@ export function makeDeps(overrides: Partial<AppDeps> = {}, db: TmpDb = tmpDb()):
     handover: fakeHandover(),
     pins: fakePins(),
     portals: fakePortals(),
+    notifier: fakeNotifier(),
   };
   return { deps: { ...base, ...overrides } as TestDeps, tmp: db };
 }

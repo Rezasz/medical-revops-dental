@@ -255,3 +255,34 @@ describe('assign', () => {
     expect(getLead(tmp.db, lead.id)).toMatchObject({ status: 'handed_over', attention_reason: null });
   });
 });
+
+describe('push notifications', () => {
+  it('needs_agent notifies the admin', async () => {
+    const { deps, tmp, handover } = setup();
+    const lead = seedLead(tmp.db, { name: 'Layla', category: 'offplan', status: 'qualified' });
+    await handover.onQualified(lead.id);
+    expect(deps.notifier.sent).toEqual([
+      { to: { role: 'admin' }, msg: { title: 'Lead needs an agent', body: 'Layla (Off-plan)', url: `/leads/${lead.id}`, tag: `lead-${lead.id}` } },
+    ]);
+  });
+
+  it('an assignment notifies that agent only, linking to My leads', async () => {
+    const { deps, tmp, handover } = setup();
+    const agent = seedAgent(tmp.db);
+    seedAgent(tmp.db);
+    const lead = seedLead(tmp.db, { name: 'Layla', category: 'rental', status: 'needs_agent' });
+    expect(await handover.assign(lead.id, agent.id, 'admin')).toEqual({ ok: true });
+    expect(deps.notifier.sent).toEqual([
+      { to: { role: 'agent', agent_id: agent.id }, msg: { title: 'New lead for you', body: 'Layla (Rental)', url: `/my-leads/${lead.id}`, tag: `lead-${lead.id}` } },
+    ]);
+  });
+
+  it('a failed assignment notifies nobody', async () => {
+    const { deps, tmp, handover } = setup();
+    const agent = seedAgent(tmp.db);
+    deps.waSender.linked = false;
+    const lead = seedLead(tmp.db, { category: 'rental', status: 'needs_agent' });
+    await handover.assign(lead.id, agent.id, 'admin');
+    expect(deps.notifier.sent).toEqual([]);
+  });
+});

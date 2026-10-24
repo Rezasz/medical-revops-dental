@@ -33,6 +33,8 @@ export default defineConfig({
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/webhooks\//],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // Push and notification taps (LD-19).
+        importScripts: ['/push-sw.js'],
       },
     }),
   ],

@@ -14,6 +14,7 @@ import type {
   BitrixClient,
   ChatModel,
   Handover,
+  Notifier,
   PropertyTools,
   WaOwner,
   WaSender,
@@ -28,6 +29,7 @@ import { authRoutes } from './routes/auth.js';
 import { leadRoutes } from './routes/leads.js';
 import { playbookRoutes } from './routes/playbooks.js';
 import { playgroundRoutes } from './routes/playground.js';
+import { pushRoutes } from './routes/push.js';
 import { reportRoutes } from './routes/reports.js';
 import { settingsRoutes } from './routes/settings.js';
 import { webhookRoutes } from './routes/webhooks.js';
@@ -117,6 +119,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await playbookRoutes(app, deps);
   await settingsRoutes(app, deps);
   await playgroundRoutes(app, deps);
+  await pushRoutes(app, deps);
   await reportRoutes(app, deps);
   await webhookRoutes(app, deps);
 
@@ -193,5 +196,6 @@ export function createStubServices(): Omit<AppDeps, 'env' | 'db' | 'log'> {
   };
   const pins: AgentPins = { issuePin: async () => ({ ok: false, error: 'whatsapp_not_linked' }) };
   const portals: Portals = { receive: async () => ({ status: 202, lead_id: null }), resumePending: async () => {} };
-  return { waSessions, waSender, agentObserver, chatModel, tools, bitrix, ai, handover, pins, portals };
+  const notifier: Notifier = { notify: async () => 0 };
+  return { waSessions, waSender, agentObserver, chatModel, tools, bitrix, ai, handover, pins, portals, notifier };
 }

@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 import { LoginPage } from '../features/login';
+import { api } from '../lib/api';
+import { setBadge, syncPush } from '../lib/push';
 import { DESK_SPLIT_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { Spinner } from '../ui';
 import { ADMIN_ROUTES, AGENT_ROUTES } from './routes';
@@ -16,6 +18,24 @@ function Routes() {
   const match = routes
     .map((r) => ({ r, params: matchPath(r.pattern, path) }))
     .find((m) => m.params !== null);
+
+  const role = me?.role;
+  useEffect(() => {
+    if (!role) return;
+    void syncPush();
+    // The icon badge: refreshed while the app is open; pushes update it while it is closed.
+    const tick = () => {
+      if (document.visibilityState === 'visible') api('GET /api/badge').then((r) => setBadge(r.count), () => {});
+    };
+    tick();
+    const timer = setInterval(tick, 30_000);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', tick);
+      setBadge(0);
+    };
+  }, [role]);
 
   useEffect(() => {
     if (loading) return;

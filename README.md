@@ -114,6 +114,19 @@ Settings → Connections → Playground (`/playground`). It does not send WhatsA
   result (cut at 8,000 characters, as the AI sees it) and the time taken. At most 30 runs a minute, 30 seconds each.
   Only the tool name and outcome are logged.
 
+## Notifications and the icon badge
+
+Settings → This device → **Notifications on this device** → Turn on, then **Send a test**. Each phone or computer
+is turned on separately and belongs to whoever is signed in on it (signing out stops it).
+- iPhone: only for the app added to the Home Screen (Share → Add to Home Screen), iOS 16.4 or later.
+- The admin is notified of: a new lead (portal, or a WhatsApp number the AI classified as a lead), the AI handing a
+  lead over, a lead needing an agent, the AI's reply limit, and an AI reply that failed. An agent is notified of a
+  lead assigned to them. A newer notification for the same lead replaces the older one.
+- The icon badge counts open leads that need the admin (Needs you or Needs agent); for an agent, their leads not yet
+  contacted. It updates every 30 s while the app is open and with every notification.
+- The push keys (VAPID) are generated on first use and kept in the database; no environment variable. The server
+  only sends to Apple, Google, Mozilla and Microsoft push services, and logs only their host name.
+
 ## AI limits
 - The AI talks only about Dubai and UAE property. Anything else gets a one-line refusal and a question about the
   lead's property needs. This is a prompt rule, so test it in Playbooks → Test chat.

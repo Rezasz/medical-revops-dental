@@ -1,6 +1,7 @@
 import type { MeResponse } from '@contracts';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, onUnauthorized } from '../lib/api';
+import { forgetPush } from '../lib/push';
 
 interface Session {
   /** null while signed out */
@@ -31,6 +32,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    await forgetPush();
     await api('POST /api/auth/logout').catch(() => {});
     setMe(null);
   }, []);

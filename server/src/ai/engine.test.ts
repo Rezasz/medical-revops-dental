@@ -576,3 +576,64 @@ describe('testChat', () => {
     expect(res.transcript).toEqual([{ role: 'lead', text: 'hi' }]);
   });
 });
+
+describe('push notifications to the admin', () => {
+  it('a WhatsApp number classified as a lead: "New WhatsApp lead" with the first message, linking to the lead', async () => {
+    const deps = setup({ chatModel: fakeChatModel((_r, i) => (i === 0 ? say('yes') : say('Welcome!'))) });
+    const lead = seedLead(deps.db, { source: 'whatsapp', status: 'new', name: 'Omar' });
+    inbound(deps.db, lead, 'Do you have 2BR in Marina?');
+    await createAiEngine(deps).onLeadMessages(lead.id);
+    expect(deps.notifier.sent).toEqual([
+      { to: { role: 'admin' }, msg: { title: 'New WhatsApp lead', body: 'Omar: Do you have 2BR in Marina?', url: `/leads/${lead.id}`, tag: `lead-${lead.id}` } },
+    ]);
+  });
+
+  it('a number classified personal: no notification', async () => {
+    const deps = setup({ chatModel: fakeChatModel(() => say('no')) });
+    const lead = seedLead(deps.db, { source: 'whatsapp', status: 'new' });
+    inbound(deps.db, lead, 'hi bro, dinner tonight?');
+    await createAiEngine(deps).onLeadMessages(lead.id);
+    expect(deps.notifier.sent).toEqual([]);
+  });
+
+  it('handover_to_admin: "The AI handed a lead to you" with the reason', async () => {
+    const deps = setup({
+      chatModel: fakeChatModel((_r, i) => (i === 0 ? use(call('handover_to_admin', { reason: 'wants a discount' })) : say('A colleague will help'))),
+    });
+    const lead = chatting(deps.db, { name: 'Omar' });
+    await createAiEngine(deps).onLeadMessages(lead.id);
+    expect(deps.notifier.sent.map((n) => [n.to, n.msg.title, n.msg.body, n.msg.url])).toEqual([
+      [{ role: 'admin' }, 'The AI handed a lead to you', 'Omar: wants a discount', `/leads/${lead.id}`],
+    ]);
+  });
+
+  it('a failed turn: "The AI could not answer" with the error', async () => {
+    const deps = setup({
+      chatModel: fakeChatModel(() => {
+        throw new Error('429 rate limited');
+      }),
+    });
+    const lead = chatting(deps.db, { name: 'Omar' });
+    await createAiEngine(deps).onLeadMessages(lead.id);
+    expect(deps.notifier.sent.map((n) => [n.msg.title, n.msg.body])).toEqual([['The AI could not answer', 'Omar: ai_error: 429 rate limited']]);
+  });
+
+  it('the reply limit: notified once, like the WhatsApp alert', async () => {
+    const deps = setup();
+    const lead = seedLead(deps.db, { status: 'chatting', category: 'offplan', name: 'Omar' });
+    aiReplies(deps.db, lead, 20);
+    inbound(deps.db, lead, 'and another thing');
+    const engine = createAiEngine(deps);
+    await engine.onLeadMessages(lead.id);
+    inbound(deps.db, lead, 'hello?');
+    await engine.onLeadMessages(lead.id);
+    expect(deps.notifier.sent.map((n) => n.msg.title)).toEqual(['The AI stopped: reply limit']);
+  });
+
+  it('a normal reply: no notification', async () => {
+    const deps = setup({ chatModel: fakeChatModel(() => say('Which area?')) });
+    const lead = chatting(deps.db);
+    await createAiEngine(deps).onLeadMessages(lead.id);
+    expect(deps.notifier.sent).toEqual([]);
+  });
+});

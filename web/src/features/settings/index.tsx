@@ -6,6 +6,7 @@ import { useSession } from '../../app/session';
 import { api, errorMessage } from '../../lib/api';
 import { Button, Card, Field, Notice, SectionLabel, Select, SettingRow, Spinner, Tag, Toggle, useAction } from '../../ui';
 import { MyWhatsApp } from './MyWhatsApp';
+import { NotificationsRow } from './Notifications';
 import './settings.css';
 
 export { MyWhatsApp };
@@ -16,6 +17,8 @@ export function SettingsPage() {
   if (me.role === 'agent') {
     return (
       <div className="stack">
+        <SectionLabel>This device</SectionLabel>
+        <NotificationsRow />
         <SectionLabel>WhatsApp</SectionLabel>
         <MyWhatsApp role="agent" />
         <Card>
@@ -53,6 +56,8 @@ function AdminSettings({ onSignOut }: { onSignOut: () => void }) {
   }
   return (
     <div className="stack">
+      <SectionLabel>This device</SectionLabel>
+      <NotificationsRow />
       <SectionLabel>Connections</SectionLabel>
       <LlmCard settings={settings} onSaved={setSettings} />
       <McpCard settings={settings} />

@@ -45,6 +45,8 @@ One Node service (Fastify) + one SQLite file + a React PWA served by the same pr
 | LD-10 | sonnet | no | all | server/src/app.ts + server/src/main.ts (handed over), web/src/lib/**, web/src/features/my-leads/**, tests/smoke/** |
 | LD-12 | opus | is the review | LD-10 | read-only + fixes |
 | LD-11 | orchestrator | gate | LD-12 | Dockerfile, docker-compose.yml, README.md, HANDOFF.md |
+| LD-20 | orchestrator | gate | LD-19 | server/src/wa/**, server/src/llm/**, inbound voice notes, transcript display |
+| LD-19 | orchestrator | gate | LD-18 | push subscriptions (migration 002), notifier, service worker push, badge |
 | LD-18 | orchestrator | gate | LD-17 | server/src/ai/** (prompt rules, round-cap final reply) |
 | LD-17 | orchestrator | gate | LD-16 | web shell + styles, leads split view, wide layouts (playbooks, playground, agents, settings) |
 | LD-16 | orchestrator | gate | LD-11 | server/src/routes/playground.ts, contracts, web/src/features/playground/**, TestChat, settings link |
@@ -323,6 +325,35 @@ Asked 2026-10-25 ("Fix AI reliability"). Fixes for any model, from the 11-model 
   ("Let me present these to the lead"): the final call gets no tools and an explicit instruction, and a reply that
   still reads as a note is not sent.
 - Check: unit tests on the prompt and the engine (fake chat model), then a live Test chat on Gemini Flash-Lite.
+
+## LD-19 — Push notifications and the app-icon badge
+
+Asked 2026-10-25 ("do 1 and 2" after the PWA ideas list). Risk: security-critical parts (the server POSTs to a
+browser-supplied endpoint URL; payloads carry lead names): endpoint allowlist, owner from the session only, no
+endpoint or payload in logs. New dependency: `web-push` (VAPID signing + RFC 8291 payload encryption; not hand-rolled).
+- Migration 002: `push_subscriptions` (endpoint unique, p256dh, auth, role, agent_id). VAPID keys generated on first
+  use and kept in `settings` (no new env vars, so no Dokploy env save).
+- Routes: GET /api/push/key, POST /api/push/subscribe, POST /api/push/unsubscribe, POST /api/push/test, GET /api/badge.
+  Endpoint must be https on fcm.googleapis.com, android.googleapis.com, web.push.apple.com,
+  updates.push.services.mozilla.com or *.notify.windows.com.
+- Notifier service on AppDeps, never throws: admin ← new lead (portal lead created, WhatsApp lead classified),
+  AI handover, needs agent, reply limit, failed AI turn; agent ← lead assigned. 404/410 deletes the subscription.
+  Payload carries the badge count: admin = open leads with attention or needs_agent; agent = their handed_over leads.
+- Web: service worker push + notificationclick (workbox importScripts), Settings row "Notifications on this device"
+  (turn on / test / off; iPhone needs Add to Home Screen), Shell polls /api/badge and sets the app badge.
+- Check: server route + notifier tests (fake transport behind our interface), web helpers; live: the user turns it on
+  and taps "Send a test" (permission prompts are theirs to accept).
+
+## LD-20 — Voice notes understood by the AI
+
+Asked 2026-10-25. Personal data (a lead's voice goes to the transcription provider, as their text already goes to the LLM).
+- Baileys downloads the audio lazily (`WaInbound.fetch_audio`), only for business-number lead messages that would
+  wake the AI; at most 180 s / 5 MB.
+- ChatModel.transcribe(): DeepInfra `openai/whisper-large-v3-turbo` (OpenAI: `whisper-1`) through the same SDK client.
+- The message is stored as "[voice note]", then updated to "[voice note] <transcript>" and the AI turn is scheduled.
+  A failed or empty transcript falls back to today's polite "please type" request. Transcripts never logged.
+- Prompt rule: "[voice note] …" is an automatic transcript. Web shows a mic label on those bubbles.
+- Playground: admin can upload an audio file and see the transcript (live check without a linked WhatsApp).
 
 ## As-built notes
 
