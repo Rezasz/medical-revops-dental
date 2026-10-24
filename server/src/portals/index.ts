@@ -47,9 +47,16 @@ export interface PortalsService extends Portals {
   ): Promise<{ status: 200 | 202; lead_id: number | null }>;
 }
 
-function topLevelKeys(payload: unknown): string[] | string {
-  if (payload && typeof payload === 'object' && !Array.isArray(payload)) return Object.keys(payload);
-  return Array.isArray(payload) ? 'array' : typeof payload;
+const LOG_MAX_KEYS = 20;
+const LOG_MAX_KEY_LENGTH = 40;
+
+/** Bounded: a hostile payload with thousands (or huge, or personal-data) keys must not fill the log. */
+function topLevelKeys(payload: unknown): { keys: string[] | string; key_count?: number } {
+  if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
+    const all = Object.keys(payload);
+    return { keys: all.slice(0, LOG_MAX_KEYS).map((k) => k.slice(0, LOG_MAX_KEY_LENGTH)), key_count: all.length };
+  }
+  return { keys: Array.isArray(payload) ? 'array' : typeof payload };
 }
 
 function storeInbox(db: Db, source: PortalSource, payload: unknown): void {
@@ -79,12 +86,23 @@ export function createPortals(deps: AppDeps, opts: PortalsOptions = {}): Portals
     return text || fillTemplate(NEUTRAL_OPENING, values);
   }
 
+  function conversationStarted(leadId: number): boolean {
+    return (
+      deps.db
+        .prepare(`SELECT 1 FROM messages WHERE lead_id = ? AND (wa_message_id IS NOT NULL OR direction = 'out') LIMIT 1`)
+        .get(leadId) !== undefined
+    );
+  }
+
   async function sendOpening(leadId: number, attempt: number): Promise<void> {
     let retry = false;
     try {
       const lead = getLead(deps.db, leadId);
       // Already opened, taken over, closed or paused meanwhile (e.g. the lead wrote first): do nothing.
       if (!lead || lead.opening_sent_at || lead.status !== 'new' || !aiMayReply(lead)) return;
+      // The lead already wrote on WhatsApp or someone already answered: a canned greeting would be a second one.
+      // The portal enquiry is stored without a wa_message_id, so it does not count.
+      if (conversationStarted(leadId)) return;
       const text = openingText(leadId);
       if (!text) return;
       const res = await deps.waSender.sendToLead(leadId, text, 'ai');
@@ -169,7 +187,7 @@ export function createPortals(deps: AppDeps, opts: PortalsOptions = {}): Portals
       if (!parsed || parsed.source !== source) {
         storeInbox(deps.db, source, payload);
         // Top-level keys only: values are personal data.
-        deps.log.info({ source, keys: topLevelKeys(payload) }, 'portal payload kept unparsed');
+        deps.log.info({ source, ...topLevelKeys(payload) }, 'portal payload kept unparsed');
         return { status: 202, lead_id: null };
       }
       return ingestNormalised(parsed, payload);

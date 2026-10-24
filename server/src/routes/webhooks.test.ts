@@ -39,6 +39,7 @@ describe.each(ROUTES)('POST $url', ({ url, source, secret, other }) => {
     ['an empty token', { headers: {}, query: '?token=' }],
     ['a secret that is a prefix of the real one', { headers: {}, query: '?token=bayut' }],
     ['a longer secret that starts with the real one', { headers: { 'x-webhook-secret': 'bayut-secret-and-more' }, query: '' }],
+    ['a wrong header even with the correct token', { headers: { 'x-webhook-secret': 'nope' }, query: `?token=${secret}` }],
     ['the other portal secret', { headers: { 'x-webhook-secret': other }, query: '' }],
     ['the other portal secret as token', { headers: {}, query: `?token=${other}` }],
     ['a repeated token parameter', { headers: {}, query: `?token=${secret}&token=${secret}` }],
@@ -82,5 +83,32 @@ describe('the real service behind the route', () => {
     });
     expect(res.statusCode).toBe(202);
     expect(t.db.prepare('SELECT COUNT(*) FROM portal_inbox').pluck().get()).toBe(1);
+  });
+
+  it('answers while Bitrix never responds (reply fast)', async () => {
+    t = await buildTestApp();
+    t.deps.bitrix.ensureLead = () => new Promise<void>(() => {});
+    const appDeps: AppDeps = t.deps;
+    appDeps.portals = createPortals(appDeps, {
+      parsers: {
+        bayut: () => ({
+          source: 'bayut',
+          external_id: 'x1',
+          name: null,
+          phone: '+971501234567',
+          email: null,
+          message: 'hi',
+          listing_ref: null,
+          portal_agent_ref: null,
+          category: null,
+        }),
+        propertyfinder: () => null,
+      },
+    });
+    const res = await Promise.race([
+      t.app.inject({ method: 'POST', url: '/webhooks/bayut', headers: { 'x-webhook-secret': 'bayut-secret' }, payload: { a: 1 } }),
+      new Promise<null>((r) => setTimeout(() => r(null), 3_000)),
+    ]);
+    expect(res?.statusCode).toBe(200);
   });
 });

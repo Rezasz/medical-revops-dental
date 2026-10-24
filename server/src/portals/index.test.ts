@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PortalSource } from '../contracts.js';
 import type { AppDeps } from '../deps.js';
-import { changeLeadStatus, getLead, listMessages, type Db } from '../db/index.js';
+import { changeLeadStatus, getLead, insertMessage, listMessages, pauseAiForHours, type Db } from '../db/index.js';
 import { captureLogger, makeDeps, seedLead, seedPlaybook, type TestDeps, type TmpDb } from '../../test/helpers.js';
 import { createPortals, OPENING_MAX_RETRIES, OPENING_RETRY_MS, type NormalisedPortalLead, type PortalsService } from './index.js';
 import type { PortalParser } from './types.js';
@@ -115,6 +115,19 @@ describe('ingestNormalised', () => {
     expect(deps.bitrix.calls).toHaveLength(0);
   });
 
+  it('does not wait for Bitrix before answering', async () => {
+    const { deps, portals } = setup({ parsers: { bayut: () => normalised(), propertyfinder: () => null } });
+    deps.bitrix.ensureLead = () => new Promise<void>(() => {});
+    // Raced against a sentinel so a regression fails on the assertion instead of the test timeout.
+    const pending = 'still waiting';
+    const settle = <T,>(p: Promise<T>) => Promise.race([p, new Promise<string>((r) => setTimeout(() => r(pending), 5_000))]);
+    const direct = settle(portals.ingestNormalised(normalised({ external_id: 'fast-1' }), {}));
+    const viaReceive = settle(portals.receive('bayut', { any: 'thing' }));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(await direct).toMatchObject({ status: 200 });
+    expect(await viaReceive).toMatchObject({ status: 200 });
+  });
+
   it('survives a Bitrix failure', async () => {
     const { deps, portals } = setup();
     deps.bitrix.ensureLead = async () => {
@@ -204,6 +217,33 @@ describe('opening message', () => {
     expect(getLead(db, res.lead_id!)!.opening_sent_at).toBeNull();
   });
 
+  it('skips the opening when the lead already wrote on WhatsApp', async () => {
+    const { deps, portals, db } = setup();
+    const res = await portals.ingestNormalised(normalised(), {});
+    insertMessage(db, { lead_id: res.lead_id!, direction: 'in', author: 'lead', text: 'hello', wa_message_id: 'WA1' });
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(deps.waSender.sent).toHaveLength(0);
+    expect(getLead(db, res.lead_id!)!.opening_sent_at).toBeNull();
+  });
+
+  it('skips the opening when something was already sent to the lead', async () => {
+    const { deps, portals, db } = setup();
+    const res = await portals.ingestNormalised(normalised(), {});
+    insertMessage(db, { lead_id: res.lead_id!, direction: 'out', author: 'admin', text: 'hi from the desk' });
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(deps.waSender.sent).toHaveLength(0);
+    expect(getLead(db, res.lead_id!)!.opening_sent_at).toBeNull();
+  });
+
+  it('skips the opening while the AI is paused for the lead', async () => {
+    const { deps, portals, db } = setup();
+    const res = await portals.ingestNormalised(normalised(), {});
+    pauseAiForHours(db, res.lead_id!, 12, 'admin');
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(deps.waSender.sent).toHaveLength(0);
+    expect(getLead(db, res.lead_id!)!.opening_sent_at).toBeNull();
+  });
+
   it('does not retry a number that is not on WhatsApp', async () => {
     const { deps, portals, db } = setup();
     deps.waSender.notOnWhatsApp.add('+971501234567');
@@ -264,6 +304,20 @@ describe('receive', () => {
     expect(logged).not.toContain('PRIVATE-NOTE');
     expect(logged).not.toContain('0501112222');
     expect(logged).not.toContain('abc-123');
+  });
+
+  it('caps the logged keys at 20, each at 40 characters, and reports the total', async () => {
+    const cap = captureLogger();
+    const { portals } = setup({ log: cap.log });
+    const payload: Record<string, number> = {};
+    for (let i = 0; i < 5_000; i++) payload[`${'k'.repeat(60)}${i}`] = i;
+    expect((await portals.receive('bayut', payload)).status).toBe(202);
+    const line = cap.lines().find((l) => l.msg === 'portal payload kept unparsed')!;
+    const keys = line.keys as string[];
+    expect(keys).toHaveLength(20);
+    expect(Math.max(...keys.map((k) => k.length))).toBe(40);
+    expect(line.key_count).toBe(5_000);
+    expect(cap.text().length).toBeLessThan(2_000);
   });
 
   it('keeps a non-object body without logging it', async () => {
