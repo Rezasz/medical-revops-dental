@@ -5,7 +5,7 @@ next: LD-11 · push + Dokploy (needs .env credentials)
 tests: server 600/600 (+2 skipped parser suites) · web 50/50 · smoke 2/2 (2026-10-24, full gate after reply cap)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-24 20:38 +04
+updated: 2026-10-24 20:40 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -37,10 +37,11 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 | LD-11 | Deploy, README | active | 2026-10-24 18:58 | |
 
 ## In flight
-- LD-11 · orchestrator · [20:38 deploy started: compose-deploy ZX7Dart8J2EvaWZ8LtpfG at 8dfeba9; env saved by the user] repo Rezasz/prima-lead-desk (private) pushed at c561d65. Dokploy project `prima` (xtgm-CF9kmIRcoRTzok2O), compose `lead-desk` (ZX7Dart8J2EvaWZ8LtpfG, appName prima-lead-desk-jvqtbk), github provider Yg1aMXRdIPOy-CNbpgdVs, branch main, ./docker-compose.prod.yml, autoDeploy off; loadServices(fetch) → [lead-desk]. Environment prefilled with non-secret values and blank secrets; waiting for the user to fill it. NEVER call compose-saveEnvironment again: reads come back redacted, so a save would wipe the user's secrets.
+- LD-11 · orchestrator · [20:34 deploy b9KPEFwZ0NF8y-w_UWLjH done in 59 s at 23766b1: health 200, SPA/manifest/deep link 200, http→https 301, Let's Encrypt cert to 2027-01-22, /api unauth 401, scanners' /.env get the SPA html (no secrets). Log shows `mcp server connected tools:7` → MCP_TOOLS not in effect on the server; asked the user to check the line and redeploy] repo Rezasz/prima-lead-desk (private) pushed at c561d65. Dokploy project `prima` (xtgm-CF9kmIRcoRTzok2O), compose `lead-desk` (ZX7Dart8J2EvaWZ8LtpfG, appName prima-lead-desk-jvqtbk), github provider Yg1aMXRdIPOy-CNbpgdVs, branch main, ./docker-compose.prod.yml, autoDeploy off; loadServices(fetch) → [lead-desk]. Environment prefilled with non-secret values and blank secrets; waiting for the user to fill it. NEVER call compose-saveEnvironment again: reads come back redacted, so a save would wipe the user's secrets.
 Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
 
 ## Needs you
+- [ ] 2026-10-24 · Production MCP shows 7 tools (start_crawl visible to the AI): check the MCP_TOOLS line in Dokploy → Environment, then redeploy (recommended: paste the 6-tool line from chat)
 - [x] 2026-10-24 · (answered: allowlist + agents) The unified inventory MCP exposes start_crawl (a write tool, opens a crawl run) and list_agents (agent contact details) to the lead-facing AI. Options: a token without the crawl scope, or an optional per-server `tools` allowlist in MCP_SERVERS (recommended: allowlist search_listings, get_listing, listing_history, market_summary, list_agencies)
 - [x] 2026-10-24 · Create the private repo and push (the auto-mode permission check blocked it for the orchestrator): `gh repo create Rezasz/prima-lead-desk --private --source . --remote origin --push` (recommended: run it as `! …` in the session)
 - [x] 2026-10-24 · `web/public/logo.png` and `web/public/crest.png` — taken from the training guide PDF (2026-10-24)
