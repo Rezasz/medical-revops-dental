@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { chatKindOf, jidServer, phoneFromPnJid } from './jid.js';
+
+describe('chatKindOf', () => {
+  it.each([
+    ['971501234567@s.whatsapp.net', 'user'],
+    ['971501234567:12@s.whatsapp.net', 'user'],
+    ['123456789012@lid', 'user'],
+    ['120363040000000000@g.us', 'group'],
+    ['status@broadcast', 'status'],
+    ['1700000000@broadcast', 'broadcast'],
+    ['120363000000000000@newsletter', 'newsletter'],
+    ['something@call', 'other'],
+    ['no-at-sign', 'other'],
+    [undefined, 'other'],
+  ] as const)('%s is %s', (jid, kind) => {
+    expect(chatKindOf(jid)).toBe(kind);
+  });
+});
+
+describe('phoneFromPnJid', () => {
+  it('reads the number and drops the device suffix', () => {
+    expect(phoneFromPnJid('971501234567@s.whatsapp.net')).toBe('+971501234567');
+    expect(phoneFromPnJid('971501234567:12@s.whatsapp.net')).toBe('+971501234567');
+  });
+  it('never turns a LID, group or garbage into a phone', () => {
+    expect(phoneFromPnJid('123456789012@lid')).toBeNull();
+    expect(phoneFromPnJid('120363040000000000@g.us')).toBeNull();
+    expect(phoneFromPnJid('abc@s.whatsapp.net')).toBeNull();
+    expect(phoneFromPnJid(undefined)).toBeNull();
+  });
+});
+
+describe('jidServer', () => {
+  it('returns only the server part', () => {
+    expect(jidServer('123456789012@lid')).toBe('lid');
+    expect(jidServer('nonsense')).toBe('unknown');
+  });
+});

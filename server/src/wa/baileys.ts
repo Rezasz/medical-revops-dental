@@ -1,0 +1,140 @@
+// The only file that imports Baileys. Thin on purpose: it cannot be unit-tested without a real
+// phone, so everything with logic lives in the files around it and is tested through SocketFactory.
+import makeWASocket, { Browsers, normalizeMessageContent, useMultiFileAuthState } from '@whiskeysockets/baileys';
+import type { WAMessage } from '@whiskeysockets/baileys';
+import { pino } from 'pino';
+import type { WaInbound } from '../contracts.js';
+import type { Logger } from '../deps.js';
+import { phoneDigits } from '../lib/phone.js';
+import { chatKindOf, jidServer, phoneFromPnJid } from './jid.js';
+import type { SocketFactory, SocketFactoryArgs, WaSocket } from './socket.js';
+
+type Sock = ReturnType<typeof makeWASocket>;
+
+const LOGGED_OUT = 401;
+const RESTART_REQUIRED = 515;
+
+export function createBaileysFactory(log: Logger): SocketFactory {
+  return async ({ owner, authDir, readOnly, onEvent }: SocketFactoryArgs): Promise<WaSocket> => {
+    const { state, saveCreds } = await useMultiFileAuthState(authDir);
+    const sock = makeWASocket({
+      auth: state,
+      browser: Browsers.ubuntu('Lead Desk'),
+      // Silent: Baileys' own logs can carry message content.
+      logger: pino({ level: 'silent' }),
+      markOnlineOnConnect: false,
+      syncFullHistory: false,
+      generateHighQualityLinkPreview: false,
+    });
+
+    sock.ev.on('creds.update', () => {
+      saveCreds().catch((err: unknown) => log.error({ owner, err: err instanceof Error ? err.name : 'error' }, 'saving whatsapp creds failed'));
+    });
+
+    sock.ev.on('connection.update', (u) => {
+      if (u.qr) onEvent({ type: 'qr', qr: u.qr });
+      if (u.connection === 'open') onEvent({ type: 'open', number: ownNumber(sock) });
+      if (u.connection === 'close') {
+        const code = (u.lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
+        onEvent({ type: 'close', reason: code === LOGGED_OUT ? 'logged_out' : code === RESTART_REQUIRED ? 'restart_required' : 'other' });
+      }
+    });
+
+    sock.ev.on('messages.upsert', ({ messages }) => {
+      // 'append' carries messages that arrived while we were offline, so both kinds are real.
+      void (async () => {
+        for (const m of messages) {
+          const msg = await normalise(sock, owner, m, log);
+          if (msg) onEvent({ type: 'message', msg });
+        }
+      })().catch((err: unknown) => log.error({ owner, err: err instanceof Error ? err.name : 'error' }, 'whatsapp message handling failed'));
+    });
+
+    const refuse = (): never => {
+      throw new Error('read_only_socket');
+    };
+
+    return {
+      async sendText(phone, text, messageId) {
+        if (readOnly) return refuse();
+        await sock.sendMessage(`${phoneDigits(phone)}@s.whatsapp.net`, { text }, { messageId });
+      },
+      async sendTyping(phone) {
+        if (readOnly) return refuse();
+        await sock.sendPresenceUpdate('composing', `${phoneDigits(phone)}@s.whatsapp.net`);
+      },
+      async isOnWhatsApp(phone) {
+        if (readOnly) return refuse();
+        const res = await sock.onWhatsApp(phoneDigits(phone));
+        return res?.[0]?.exists === true;
+      },
+      logout: () => sock.logout(),
+      close() {
+        sock.end(undefined).catch(() => {});
+      },
+    };
+  };
+}
+
+function ownNumber(sock: Sock): string | null {
+  const me = sock.user;
+  return phoneFromPnJid(me?.phoneNumber) ?? phoneFromPnJid(me?.id);
+}
+
+async function resolvePhone(sock: Sock, key: WAMessage['key']): Promise<string | null> {
+  const direct = phoneFromPnJid(key.remoteJid);
+  if (direct) return direct;
+  const viaAlt = phoneFromPnJid(key.remoteJidAlt);
+  if (viaAlt) return viaAlt;
+  if (key.remoteJid && jidServer(key.remoteJid).includes('lid')) {
+    try {
+      return phoneFromPnJid(await sock.signalRepository.lidMapping.getPNForLID(key.remoteJid));
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+type MediaKind = NonNullable<WaInbound['media_kind']>;
+
+async function normalise(sock: Sock, owner: WaInbound['owner'], m: WAMessage, log: Logger): Promise<WaInbound | null> {
+  const id = m.key.id;
+  if (!id) return null;
+  const content = normalizeMessageContent(m.message);
+  if (!content) return null;
+
+  let media: MediaKind | null = null;
+  let text: string | null = null;
+  if (content.conversation) text = content.conversation;
+  else if (content.extendedTextMessage) text = content.extendedTextMessage.text ?? null;
+  else if (content.audioMessage) media = 'audio';
+  else if (content.imageMessage) [media, text] = ['image', content.imageMessage.caption ?? null];
+  else if (content.videoMessage) [media, text] = ['video', content.videoMessage.caption ?? null];
+  else if (content.documentMessage) [media, text] = ['document', content.documentMessage.caption ?? null];
+  else if (content.stickerMessage) media = 'sticker';
+  else if (content.locationMessage || content.contactMessage || content.contactsArrayMessage) media = 'other';
+  else return null; // reactions, protocol messages, receipts-as-messages, polls…
+  if (!text && !media) return null;
+
+  const kind = chatKindOf(m.key.remoteJid);
+  const phone = kind === 'user' ? await resolvePhone(sock, m.key) : null;
+  if (kind === 'user' && !phone) {
+    // Only the server part of the jid is safe to log.
+    log.warn({ owner, server: jidServer(m.key.remoteJid) }, 'whatsapp message dropped: phone not resolved');
+    return null;
+  }
+
+  const ts = m.messageTimestamp;
+  const seconds = typeof ts === 'number' ? ts : (ts?.toNumber() ?? 0);
+  return {
+    owner,
+    wa_message_id: id,
+    chat_kind: kind,
+    remote_phone: phone,
+    from_me: m.key.fromMe === true,
+    text,
+    media_kind: media,
+    timestamp: new Date(seconds > 0 ? seconds * 1000 : Date.now()).toISOString(),
+  };
+}
