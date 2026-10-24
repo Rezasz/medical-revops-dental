@@ -1,5 +1,8 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, relative } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { authCookie, buildTestApp, captureLogger, seedAgent, type TestApp } from '../test/helpers.js';
+import { authCookie, buildTestApp, captureLogger, seedAgent, testEnv, type TestApp } from '../test/helpers.js';
 import { API_ROUTES, WEBHOOK_ROUTES } from './contracts.js';
 
 let t: TestApp;
@@ -34,6 +37,17 @@ describe('app shell', () => {
   it('accepts JSON bodies only', async () => {
     const res = await t.app.inject({ method: 'POST', url: '/api/auth/logout', headers: { 'content-type': 'text/plain' }, payload: 'x' });
     expect(res.statusCode).toBe(415);
+  });
+});
+
+describe('web dist', () => {
+  it('serves the SPA when WEB_DIST is a relative path', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ld-web-'));
+    writeFileSync(join(dir, 'index.html'), '<!doctype html><title>LD</title>');
+    t = await buildTestApp({ env: testEnv({ WEB_DIST: relative(process.cwd(), dir) }) });
+    const res = await t.app.inject({ url: '/leads/5' });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('<title>LD</title>');
   });
 });
 
