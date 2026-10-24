@@ -21,7 +21,7 @@ LD-0 merged on main: full gate green (typecheck, server 52/52, smoke 1/1, web 6/
 |---|---|---|---|---|
 | LD-0 | Foundation | done | 2026-10-24 17:30 | 2026-10-24 17:47 |
 | LD-1 | WhatsApp sessions, QR API, business number | review | 2026-10-24 17:42 | |
-| LD-2 | Auth and sessions | review | 2026-10-24 17:42 | |
+| LD-2 | Auth and sessions | fix | 2026-10-24 17:42 | |
 | LD-3 | LLM, MCP, Bitrix clients, settings API | done | 2026-10-24 17:42 | 2026-10-24 17:54 |
 | LD-4 | Web: login, leads list, lead detail | done | 2026-10-24 17:42 | 2026-10-24 17:48 |
 | LD-5 | Web: agents, playbooks, settings, My WhatsApp, My leads | todo | | |
@@ -37,7 +37,7 @@ LD-0 merged on main: full gate green (typecheck, server 52/52, smoke 1/1, web 6/
 
 ## In flight
 Base for all: main @ 0012ffc. Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
-- LD-2 · implementation done (2 commits on ld-2, 45 tests) · REVIEW in flight: reviewer (opus), detached checkout of ld-2, report → .agents/LD-2/review.md
+- LD-2 · review: CHANGES REQUIRED (test gap only; 41 plants, 38 caught) → fix round 1 in flight on ld-2 (same implementer, worktree .claude/worktrees/agent-a0166861b36c61d21)
 - LD-1 · implementation done (2 commits on ld-1, 114 tests) · REVIEW in flight: reviewer (opus), detached checkout of ld-1, report → .agents/LD-1/review.md
 - LD-6 · general-purpose (opus, high) · branch ld-6 · base main @ f1cc611
 - LD-8 · implementation done (2 commits on ld-8, 62 tests + 2 skipped parser suites) · REVIEW in flight: reviewer (opus), report → .agents/LD-8/review.md
@@ -49,6 +49,7 @@ Base for all: main @ 0012ffc. Each agent works in its own Agent-tool worktree on
 - [ ] 2026-10-24 · Captured Bitrix responses (crm.duplicate.findbycomm, crm.lead.add) to replace the minimal bodies the Bitrix tests use
 
 ## Follow-ups
+- LD-2 review: anyone who knows an agent's number can void their PIN with 15 wrong attempts (~30 min); consider alerting the admin when a PIN is voided. issuePin sends to inactive agents; concurrent issuePin sends two PINs (last wins).
 - LD-1 manual test with a real phone: QR rotation + 515 reopen, linked_number + mismatch, upsert normalisation (text, captions, media, LID→phone, append), own-send echo not pausing, onWhatsApp on unregistered number, typing visible, restoreAll after restart, unlink removes device, phone logout → Relink, agent session never sends.
 - LD-1: offline 'append' messages replay into the AI without a staleness cut-off.
 - LD-9: re-assigning a handed_over lead resends both messages (allowed); lead-send failures other than not_on_whatsapp are only logged.
@@ -60,6 +61,7 @@ Base for all: main @ 0012ffc. Each agent works in its own Agent-tool worktree on
 - 2026-10-24 · After a handover the AI is paused "forever" (`ai_paused_until = 9999-12-31`); Resume AI clears it. One rule decides whether the AI may reply: status not personal/won/lost and not paused.
 - 2026-10-24 · A number whose newest lead is `personal` keeps its messages on that lead and never reaches the AI (otherwise a new lead would be re-classified).
 - 2026-10-24 · Bitrix Retry on a handed_over lead re-runs onQualified (LD-3 addition, kept: otherwise a failed handover update can never be retried).
+- 2026-10-24 · Send new PIN deletes the agent's sessions (signs them out everywhere) so the admin can cut off a leaked PIN; deactivating an agent (LD-7) also deletes their sessions.
 - 2026-10-24 · No sitemap/robots: the web rules' sitemap requirement targets marketing sites; this is a private signed-in app.
 - 2026-10-24 · No router dependency: the web shell has a ~60-line history router (spec lists no router).
 
