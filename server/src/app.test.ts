@@ -51,6 +51,40 @@ describe('web dist', () => {
   });
 });
 
+describe('cross-site requests', () => {
+  beforeEach(async () => {
+    t = await buildTestApp();
+  });
+  const post = (headers: Record<string, string>) =>
+    t.app.inject({ method: 'POST', url: '/api/auth/logout', headers: { host: 'prima.example.test', ...headers } });
+
+  it('refuses a state-changing API call from another origin, even a sibling subdomain', async () => {
+    for (const origin of ['https://evil.example.test', 'https://other.qualibot.pro', 'null']) {
+      const res = await post({ origin });
+      expect(res.statusCode, origin).toBe(403);
+      expect(res.json()).toEqual({ error: 'bad_origin' });
+    }
+    expect((await post({ 'sec-fetch-site': 'same-site' })).statusCode).toBe(403);
+  });
+
+  it('accepts same-origin calls and clients that send no Origin', async () => {
+    expect((await post({ origin: 'https://prima.example.test' })).statusCode).toBe(200);
+    expect((await post({ 'sec-fetch-site': 'same-origin' })).statusCode).toBe(200);
+    expect((await post({})).statusCode).toBe(200);
+  });
+
+  it('leaves GETs and webhooks to their own checks', async () => {
+    expect((await t.app.inject({ url: '/api/health', headers: { origin: 'https://evil.example.test' } })).statusCode).toBe(200);
+    const hook = await t.app.inject({
+      method: 'POST',
+      url: '/webhooks/bayut',
+      headers: { origin: 'https://evil.example.test', 'content-type': 'application/json', 'x-webhook-secret': 'bayut-secret' },
+      payload: '{}',
+    });
+    expect(hook.statusCode).not.toBe(403);
+  });
+});
+
 describe('session loading', () => {
   it('sets req.user only for a valid signed, unexpired session', async () => {
     t = await buildTestApp();

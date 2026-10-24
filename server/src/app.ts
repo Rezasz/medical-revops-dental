@@ -85,6 +85,27 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     return sendError(reply, status, code, err.message);
   });
 
+  // SameSite=lax still lets sibling *.qualibot.pro sites on the shared host POST with our cookie,
+  // so a browser call that changes state must come from our own origin. Clients that send neither
+  // header (curl, server-to-server) carry no browser cookie jar and are left to the auth checks.
+  app.addHook('onRequest', async (req, reply) => {
+    if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return;
+    if (!req.url.startsWith('/api/')) return;
+    const origin = req.headers.origin;
+    const site = req.headers['sec-fetch-site'];
+    let ok = true;
+    if (origin !== undefined) {
+      try {
+        ok = new URL(origin).host === req.headers.host;
+      } catch {
+        ok = false;
+      }
+    } else if (site !== undefined) {
+      ok = site === 'same-origin' || site === 'none';
+    }
+    if (!ok) return sendError(reply, 403, 'bad_origin');
+  });
+
   await registerAuth(app, deps);
 
   app.get('/api/health', async () => ({ ok: true as const, version: '0.1.0' }));

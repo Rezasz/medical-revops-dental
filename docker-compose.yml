@@ -3,7 +3,10 @@ services:
     build: .
     restart: unless-stopped
     env_file: .env
+    # environment wins over env_file, so a blank NODE_ENV= copied from .env.example cannot
+    # switch off secure cookies and the proxy setting.
     environment:
+      NODE_ENV: production
       DATA_DIR: /data
     volumes:
       - lead-desk-data:/data

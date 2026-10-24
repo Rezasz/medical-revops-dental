@@ -50,6 +50,11 @@ function brief(err: unknown): string {
   return (err instanceof Error ? err.message : String(err)).replace(/\s+/g, ' ').trim().slice(0, 160) || 'unknown error';
 }
 
+/** Provider, MCP and database errors can quote stored values; logs carry only the class name. */
+function errName(err: unknown): string {
+  return err instanceof Error ? err.name : 'error';
+}
+
 function toTurnError(kind: ErrorKind, err: unknown, signal: AbortSignal): TurnError {
   if (err instanceof TurnError) return err;
   return new TurnError(kind, signal.aborted ? 'timeout after 60s' : brief(err), err);
@@ -193,7 +198,7 @@ export function createAiEngine(deps: AppDeps, opts: AiEngineOptions = {}): AiEng
           }
           changeLeadStatus(db, leadId, 'chatting', 'ai');
           // Not awaited: ensureLead retries for several seconds and must not delay the reply.
-          void deps.bitrix.ensureLead(leadId, texts[0]).catch((err: unknown) => deps.log.error({ leadId, err }, 'ai: bitrix ensureLead failed'));
+          void deps.bitrix.ensureLead(leadId, texts[0]).catch((err: unknown) => deps.log.error({ leadId, err: errName(err) }, 'ai: bitrix ensureLead failed'));
         } else {
           changeLeadStatus(db, leadId, 'chatting', 'ai');
         }
@@ -229,7 +234,7 @@ export function createAiEngine(deps: AppDeps, opts: AiEngineOptions = {}): AiEng
     } catch (err) {
       const e = toTurnError('ai_error', err, ac.signal);
       setAttention(db, leadId, `${e.kind}: ${e.message}`);
-      deps.log.error({ leadId, err: e.original }, 'ai turn failed');
+      deps.log.error({ leadId, kind: e.kind, err: errName(e.original) }, 'ai turn failed');
     } finally {
       clearTimeout(timer);
     }

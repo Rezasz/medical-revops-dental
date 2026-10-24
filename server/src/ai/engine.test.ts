@@ -363,6 +363,22 @@ describe('limits and errors', () => {
     expect(cap.text()).not.toContain('SECRET-LEAD-TEXT');
   });
 
+  it('logs only the error name, never an error message that quotes stored data', async () => {
+    const cap = captureLogger();
+    const deps = setup({
+      log: cap.log,
+      chatModel: fakeChatModel(() => {
+        throw new TypeError('constraint failed for +971501234567: budget 1.1M');
+      }),
+    });
+    const lead = seedLead(deps.db, { status: 'chatting', category: 'offplan' });
+    inbound(deps.db, lead, 'hello');
+    await createAiEngine(deps).onLeadMessages(lead.id);
+    expect(cap.lines().find((l) => l.level === 50)).toMatchObject({ leadId: lead.id, err: 'TypeError' });
+    expect(cap.text()).not.toContain('+971501234567');
+    expect(cap.text()).not.toContain('stack');
+  });
+
   it('an MCP error sends nothing and sets mcp_error attention', async () => {
     const tools = fakeTools({
       props__search: {

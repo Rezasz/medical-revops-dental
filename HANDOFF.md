@@ -1,11 +1,11 @@
 ---
 status: active
-phase: M1 · Parallel build
-next: LD-12 · final review; LD-11 · deploy
-tests: server 493/493 (+2 skipped parser suites) · smoke 1/1 · web 30/30 (2026-10-24, full gate after LD-7)
+phase: M2 · Deploy
+next: LD-11 · push + Dokploy (needs .env credentials)
+tests: server 594/594 (+2 skipped parser suites) · web 50/50 · smoke 2/2 (2026-10-24, full gate after LD-12 hardening)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-24 19:01 +04
+updated: 2026-10-24 19:10 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -33,11 +33,10 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 | LD-14 | Agent WhatsApp observer | done | 2026-10-24 18:12 | 2026-10-24 18:40 |
 | LD-15 | Web design pass to the training guide | done | 2026-10-24 18:24 | 2026-10-24 18:52 |
 | LD-10 | Wire-up and smoke test | done | 2026-10-24 18:17 | 2026-10-24 18:55 |
-| LD-12 | Final review | active | 2026-10-24 18:56 | |
+| LD-12 | Final review | done | 2026-10-24 18:56 | 2026-10-24 19:10 |
 | LD-11 | Deploy, README | active | 2026-10-24 18:58 | |
 
 ## In flight
-- LD-12 · final review (opus, general-purpose) · detached at 95fc8b7 · report → .agents/LD-12/review.md
 - LD-11 · orchestrator · Dockerfile/compose committed (image built and run locally: 398 MB, health/SPA/manifest 200, sqlite in /data), README written. Next: after LD-12 → list files, push, Dokploy app (needs .env credentials to boot).
 Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
 
@@ -49,6 +48,7 @@ Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and r
 - [ ] 2026-10-24 · Captured Bitrix responses (crm.duplicate.findbycomm, crm.lead.add) to replace the minimal bodies the Bitrix tests use
 
 ## Follow-ups
+- LD-12 review (APPROVE, plants 41/41): agents can move their own won/lost lead back to contacted/viewing (product question); ADMIN_MOBILE messaging the business number becomes a lead (add it to the ignore list); an agent can link a phone that isn't theirs (only warned) — consider not observing while numbers mismatch; loadOldestWaiting agent filter has no observable effect. Fixed now: cross-site POST guard, AI error logs name-only, compose NODE_ENV.
 - LD-15: gold buttons use dark text (white on gold is 3.1:1); --muted/--teal/--orange darkened slightly for AA; login opens on the Admin tab (the guide shows Agent first — one-line change if wanted); LeadCard is shared from features/leads into my-leads.
 - LD-14 review: contacted events from offline 'append' messages are stamped at processing time (handover→contacted grows by an outage); let changeLeadStatus take an event time later. insertMessage sets leads.updated_at from msg.timestamp, so a late old message moves it backwards — don't sort by updated_at. Lead chats on an agent phone under an unmapped LID are dropped (not stored).
 - LD-7: lead list capped at 500 rows (no pagination); unlink throwing after deactivation commit → 500 (admin retries unlink); duplicate-WhatsApp pre-check redundant with the UNIQUE catch. Admin may use the status route (actor admin).
