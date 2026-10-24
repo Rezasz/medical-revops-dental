@@ -1,8 +1,9 @@
 import { CATEGORIES, CATEGORY_LABELS, type Agent, type AgentInput, type AgentWithWa, type Category, type PinIssueResult } from '@contracts';
+import { KeyRound, Pencil, Plus } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api, errorMessage } from '../../lib/api';
 import { fullTime } from '../../lib/format';
-import { Avatar, Button, Card, CategoryTag, Empty, Field, Notice, Spinner, Tag, Toggle, useAction } from '../../ui';
+import { Avatar, Button, CATEGORY_ICONS, Card, CategoryTag, Chip, Empty, Field, Notice, Spinner, Tag, Toast, Toggle, useAction } from '../../ui';
 import './agents.css';
 
 /** Where the PIN went. The server never returns a PIN, only whether the WhatsApp send worked. */
@@ -47,16 +48,16 @@ export function AgentsPage() {
   }
 
   return (
-    <div className="stack">
-      <div>
-        <Button onClick={() => setEditing({ kind: 'new' })}>Add agent</Button>
-      </div>
+    <div className="stack agents-list">
       {error && <Notice tone="error">{error}</Notice>}
       {!agents && !error && <Spinner />}
       {agents && agents.length === 0 && <Empty>No agents yet.</Empty>}
       {agents?.map((a) => (
         <AgentCard key={a.id} agent={a} onEdit={() => setEditing({ kind: 'edit', agent: a })} onChanged={load} />
       ))}
+      <button type="button" className="fab" aria-label="Add agent" onClick={() => setEditing({ kind: 'new' })}>
+        <Plus size={26} />
+      </button>
     </div>
   );
 }
@@ -82,30 +83,50 @@ function AgentCard({ agent, onEdit, onChanged }: { agent: AgentWithWa; onEdit: (
   });
 
   return (
-    <Card className="agent-card">
-      <div className="row">
-        <Avatar name={name} />
+    <Card className={`agent-card ${agent.active ? '' : 'agent-card--inactive'}`}>
+      <div className="agent-card__top">
+        <Avatar name={name} size={44} category={agent.categories[0] ?? null} />
         <div className="agent-card__who">
           <strong dir="auto">{name}</strong>
-          <span className="muted small">{agent.whatsapp}</span>
+          <span className="muted small agent-card__contact">
+            {agent.whatsapp}
+            {agent.email ? ` · ${agent.email}` : ''}
+          </span>
+          <div className="tags">
+            {agent.categories.map((c) => (
+              <CategoryTag key={c} category={c} />
+            ))}
+            {!agent.active && <Tag tone="orange">Inactive</Tag>}
+            {agent.pin_void && <Tag tone="orange">PIN void</Tag>}
+            {locked && <Tag tone="red">Locked until {fullTime(locked)}</Tag>}
+            <Tag tone={agent.wa.status === 'linked' ? 'green' : 'orange'} title={agent.wa.linked_number ?? undefined}>
+              {WA_LABEL[agent.wa.status]}
+            </Tag>
+          </div>
         </div>
-        <Button small variant="secondary" onClick={onEdit}>
-          Edit
-        </Button>
-      </div>
-      <div className="tags">
-        {agent.categories.map((c) => (
-          <CategoryTag key={c} category={c} />
-        ))}
-        <Tag tone={agent.active ? 'green' : 'muted'}>{agent.active ? 'Active' : 'Inactive'}</Tag>
-        {agent.pin_void && <Tag tone="orange">PIN void</Tag>}
-        {locked && <Tag tone="red">Locked until {fullTime(locked)}</Tag>}
-        <Tag tone={agent.wa.status === 'linked' ? 'green' : agent.wa.status === 'logged_out' ? 'orange' : 'muted'} title={agent.wa.linked_number ?? undefined}>
-          {WA_LABEL[agent.wa.status]}
-        </Tag>
+        <div className="agent-card__buttons">
+          <button type="button" className="icon-btn" aria-label={`Edit ${name}`} title="Edit" onClick={onEdit}>
+            <Pencil size={18} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={`Send new PIN to ${agent.first_name}`}
+            title="Send new PIN (signs the agent out everywhere)"
+            disabled={sendPin.busy}
+            onClick={() => void sendPin.run()}
+          >
+            <KeyRound size={18} />
+          </button>
+        </div>
       </div>
 
-      {pin && <PinNotice result={pin} />}
+      {pin?.ok && (
+        <Toast onClose={() => setPin(null)}>
+          New PIN sent to {agent.first_name} on WhatsApp. The old PIN no longer works.
+        </Toast>
+      )}
+      {pin && !pin.ok && <PinNotice result={pin} />}
       {sendPin.error && <Notice tone="error">{sendPin.error}</Notice>}
       {unlink.error && <Notice tone="error">{unlink.error}</Notice>}
 
@@ -124,18 +145,14 @@ function AgentCard({ agent, onEdit, onChanged }: { agent: AgentWithWa; onEdit: (
           </div>
         </Notice>
       ) : (
-        <div className="btn-row">
-          <Button small variant="secondary" busy={sendPin.busy} onClick={() => void sendPin.run()}>
-            Send new PIN
-          </Button>
-          {agent.wa.status !== 'unlinked' && (
+        agent.wa.status !== 'unlinked' && (
+          <div className="btn-row">
             <Button small variant="ghost" onClick={() => setConfirmUnlink(true)}>
               Unlink WhatsApp
             </Button>
-          )}
-        </div>
+          </div>
+        )
       )}
-      <span className="muted small">Send new PIN signs the agent out everywhere.</span>
     </Card>
   );
 }
@@ -249,9 +266,9 @@ function AgentForm({ agent, onDone }: { agent: Agent | null; onDone: () => void 
             <span className="field__label">Categories</span>
             <div className="tags">
               {CATEGORIES.map((c) => (
-                <button key={c} type="button" className="chip" aria-pressed={f.categories.includes(c)} onClick={() => toggleCategory(c)}>
+                <Chip key={c} icon={CATEGORY_ICONS[c]} selected={f.categories.includes(c)} onClick={() => toggleCategory(c)}>
                   {CATEGORY_LABELS[c]}
-                </button>
+                </Chip>
               ))}
             </div>
           </div>

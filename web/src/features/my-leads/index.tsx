@@ -1,9 +1,10 @@
 import { AGENT_SETTABLE_STATUSES, type AgentSettableStatus, type LeadDetail } from '@contracts';
 import { useEffect, useState } from 'react';
-import { navigate } from '../../app/router';
+import { TopbarExtra } from '../../app/Shell';
 import { api } from '../../lib/api';
-import { SOURCE_LABELS, STATUS_LABELS, fullTime, shortTime } from '../../lib/format';
-import { Avatar, Button, Card, CategoryTag, Empty, Notice, Spinner, StatusTag, Transcript, useAction } from '../../ui';
+import { SOURCE_LABELS, STATUS_LABELS, categoryLabel, fullTime } from '../../lib/format';
+import { Avatar, Button, Card, CategoryTag, CollectedChips, Empty, Notice, SectionLabel, Spinner, StatusTag, Transcript, useAction } from '../../ui';
+import { LeadCard } from '../leads/LeadCard';
 import './my-leads.css';
 import { usePolling } from './usePolling';
 
@@ -17,25 +18,7 @@ export function MyLeadsPage() {
       {!leads && !error && <Spinner />}
       {leads && leads.length === 0 && <Empty>No leads assigned to you yet.</Empty>}
       {leads?.map((lead) => (
-        <Card key={lead.id} className="lead-card" onClick={() => navigate(`/my-leads/${lead.id}`)}>
-          <div className="row lead-card__head">
-            <Avatar name={lead.name ?? lead.phone} />
-            <div className="lead-card__who">
-              <strong dir="auto">{lead.name ?? lead.phone}</strong>
-              <span className="muted small">{SOURCE_LABELS[lead.source]}</span>
-            </div>
-            <span className="muted small">{shortTime(lead.last_message_at ?? lead.created_at)}</span>
-          </div>
-          {lead.last_message_text && (
-            <p className="lead-card__preview muted" dir="auto">
-              {lead.last_message_text}
-            </p>
-          )}
-          <div className="tags">
-            <CategoryTag category={lead.category} />
-            <StatusTag status={lead.status} />
-          </div>
-        </Card>
+        <LeadCard key={lead.id} lead={lead} to={`/my-leads/${lead.id}`} extras={false} />
       ))}
     </div>
   );
@@ -72,12 +55,27 @@ function Detail({ detail, onChange, loadError, params }: {
 
   return (
     <div className="stack">
+      <TopbarExtra>
+        <div className="lead-head">
+          <Avatar name={lead.name ?? lead.phone} size={44} category={lead.category} />
+          <div className="lead-head__text">
+            <span className="lead-head__name" dir="auto">
+              {lead.name ?? lead.phone}
+            </span>
+            <span className="lead-head__status">
+              {STATUS_LABELS[lead.status]} · {categoryLabel(lead.category)}
+            </span>
+          </div>
+        </div>
+      </TopbarExtra>
       {loadError && <Notice tone="error">{loadError}</Notice>}
+      {fields.length > 0 && (
+        <div className="chat-details">
+          <CollectedChips fields={fields} collected={lead.collected} />
+        </div>
+      )}
       <Card>
-        <h2 className="serif" dir="auto" style={{ margin: 0 }}>
-          {lead.name ?? lead.phone}
-        </h2>
-        <div className="tags" style={{ margin: '8px 0 12px' }}>
+        <div className="tags" style={{ marginBottom: 12 }}>
           <CategoryTag category={lead.category} />
           <StatusTag status={lead.status} />
         </div>
@@ -146,29 +144,8 @@ function Detail({ detail, onChange, loadError, params }: {
         </div>
       </Card>
 
-      <Card title="Collected fields">
-        {fields.length === 0 ? (
-          <p className="muted" style={{ margin: 0 }}>
-            No fields for this lead.
-          </p>
-        ) : (
-          <dl className="detail-grid">
-            {fields.map((f) => {
-              const value = lead.collected[f.key];
-              return (
-                <div key={f.key} style={{ display: 'contents' }}>
-                  <dt>{f.label}</dt>
-                  <dd dir="auto">{value ? value : <span className="muted">–</span>}</dd>
-                </div>
-              );
-            })}
-          </dl>
-        )}
-      </Card>
-
-      <Card title="Conversation">
-        <Transcript messages={messages} leadName={lead.name} />
-      </Card>
+      <SectionLabel>Conversation</SectionLabel>
+      <Transcript messages={messages} leadName={lead.name} />
     </div>
   );
 }

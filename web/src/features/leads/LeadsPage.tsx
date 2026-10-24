@@ -1,11 +1,13 @@
 import { CATEGORIES, CATEGORY_LABELS, LEAD_STATUSES, SOURCES } from '@contracts';
-import { Search } from 'lucide-react';
+import { Bell, CircleAlert, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { TopbarExtra } from '../../app/Shell';
 import { navigate, useSearch } from '../../app/router';
 import { api } from '../../lib/api';
-import { SOURCE_LABELS, STATUS_LABELS, shortTime } from '../../lib/format';
-import { Avatar, CategoryTag, Card, Empty, Notice, Select, Spinner, StatusTag, Tag } from '../../ui';
-import { filtersToQuery, filtersToSearch, leadPills, queryFromSearch, type LeadFilters } from './filters';
+import { SOURCE_LABELS, STATUS_LABELS, dubaiToday } from '../../lib/format';
+import { CATEGORY_ICONS, Chip, Empty, Notice, Select, Spinner, StatTile } from '../../ui';
+import { filtersToQuery, filtersToSearch, queryFromSearch, type LeadFilters } from './filters';
+import { LeadCard } from './LeadCard';
 import './leads.css';
 import { usePolling } from './usePolling';
 
@@ -29,27 +31,56 @@ export function LeadsPage() {
   const key = filtersToSearch(filters);
   const { data: leads, error } = usePolling(() => api('GET /api/leads', { query: filtersToQuery(filters) }), [key]);
 
+  const today = dubaiToday();
+  const newToday = leads?.filter((l) => dubaiToday(new Date(l.created_at)) === today).length;
+  const qualified = leads?.filter((l) => l.status === 'qualified').length;
+  const needYou = leads?.filter((l) => l.attention_reason !== null).length;
+
   return (
     <div className="stack">
-      <div className="leads-search">
-        <Search size={16} aria-hidden />
-        <input
-          className="input"
-          type="search"
-          placeholder="Search name or phone"
-          aria-label="Search name or phone"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
+      <TopbarExtra>
+        <div className="topbar-search">
+          <Search size={16} aria-hidden />
+          <input
+            type="search"
+            placeholder="Search name or phone"
+            aria-label="Search name or phone"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </div>
+      </TopbarExtra>
+
+      {/* Counted from the list on screen, so they follow the filters. */}
+      <div className="stat-tiles">
+        <StatTile value={newToday ?? '–'} label="New today" />
+        <StatTile value={qualified ?? '–'} label="Qualified" tone="gold" />
+        <StatTile value={needYou ?? '–'} label="Need you" tone="orange" />
+      </div>
+
+      <div className="chips-row" role="group" aria-label="Filters">
+        <Chip selected={filters.category === ''} onClick={() => setFilters({ ...filters, category: '' })}>
+          All
+        </Chip>
+        {CATEGORIES.map((c) => (
+          <Chip
+            key={c}
+            icon={CATEGORY_ICONS[c]}
+            selected={filters.category === c}
+            onClick={() => setFilters({ ...filters, category: filters.category === c ? '' : c })}
+          >
+            {CATEGORY_LABELS[c]}
+          </Chip>
+        ))}
+        <Chip icon={CircleAlert} selected={filters.needsAgent} onClick={() => setFilters({ ...filters, needsAgent: !filters.needsAgent })}>
+          Needs agent
+        </Chip>
+        <Chip icon={Bell} selected={filters.attention} onClick={() => setFilters({ ...filters, attention: !filters.attention })}>
+          Needs you
+        </Chip>
       </div>
 
       <div className="leads-filters">
-        <Select
-          label="Category"
-          value={filters.category}
-          onChange={(v) => setFilters({ ...filters, category: v })}
-          options={[{ value: ANY, label: 'All' }, ...CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))]}
-        />
         <Select
           label="Status"
           value={filters.status}
@@ -64,50 +95,12 @@ export function LeadsPage() {
         />
       </div>
 
-      <div className="tags">
-        <button type="button" className="chip" aria-pressed={filters.needsAgent} onClick={() => setFilters({ ...filters, needsAgent: !filters.needsAgent })}>
-          Needs agent
-        </button>
-        <button type="button" className="chip" aria-pressed={filters.attention} onClick={() => setFilters({ ...filters, attention: !filters.attention })}>
-          Needs you
-        </button>
-      </div>
-
       {error && <Notice tone="error">{error}</Notice>}
       {!leads && !error && <Spinner />}
       {leads && leads.length === 0 && <Empty>No leads match.</Empty>}
-      {leads?.map((lead) => {
-        const pills = leadPills(lead);
-        return (
-          <Card key={lead.id} className="lead-card" onClick={() => navigate(`/leads/${lead.id}`)}>
-            <div className="row lead-card__head">
-              <Avatar name={lead.name ?? lead.phone} />
-              <div className="lead-card__who">
-                <strong dir="auto">{lead.name ?? lead.phone}</strong>
-                <span className="muted small">
-                  {SOURCE_LABELS[lead.source]}
-                  {lead.agent_name ? ` · ${lead.agent_name}` : ''}
-                </span>
-              </div>
-              <span className="muted small">{shortTime(lead.last_message_at ?? lead.created_at)}</span>
-            </div>
-            {lead.last_message_text && (
-              <p className="lead-card__preview muted" dir="auto">
-                {lead.last_message_text}
-              </p>
-            )}
-            <div className="tags">
-              <CategoryTag category={lead.category} />
-              <StatusTag status={lead.status} />
-              {pills.map((p) => (
-                <Tag key={p.label} tone={p.tone} title={p.title}>
-                  {p.label}
-                </Tag>
-              ))}
-            </div>
-          </Card>
-        );
-      })}
+      {leads?.map((lead) => (
+        <LeadCard key={lead.id} lead={lead} to={`/leads/${lead.id}`} />
+      ))}
     </div>
   );
 }

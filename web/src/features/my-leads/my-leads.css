@@ -1,23 +1,4 @@
-.lead-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.lead-card__head {
-  align-items: center;
-}
-.lead-card__who {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.lead-card__preview {
-  margin: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+/* The list card (.lead-card) and the lead header (.lead-head) are styled in leads.css. */
 .detail-grid {
   display: grid;
   grid-template-columns: auto 1fr;

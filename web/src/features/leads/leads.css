@@ -1,54 +1,85 @@
-.leads-search {
+/* Search sits inside the navy top bar (rendered through TopbarExtra). */
+.topbar-search {
   position: relative;
 }
-.leads-search svg {
+.topbar-search svg {
   position: absolute;
-  left: 12px;
+  left: 14px;
   top: 50%;
   transform: translateY(-50%);
-  color: var(--muted);
+  color: rgba(255, 255, 255, 0.8);
   pointer-events: none;
 }
-.leads-search .input {
-  padding-left: 36px;
+.topbar-search input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 16px 0 40px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  outline: none;
+}
+.topbar-search input::placeholder {
+  color: rgba(255, 255, 255, 0.78);
+}
+.topbar-search input:focus {
+  border-color: var(--gold-300);
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.chips-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 16px;
+  margin: -4px -16px;
+  scrollbar-width: none;
+}
+.chips-row::-webkit-scrollbar {
+  display: none;
 }
 .leads-filters {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
-.chip {
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  padding: 6px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--card);
-  color: var(--muted);
-  cursor: pointer;
-}
-.chip[aria-pressed='true'] {
-  background: var(--navy);
-  border-color: var(--navy);
-  color: #fff;
-}
+
 .lead-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  padding: 12px 14px;
 }
 .lead-card__head {
-  align-items: center;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
 }
-.lead-card__who {
+.lead-card__body {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
+  gap: 6px;
+}
+.lead-card__line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.lead-card__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lead-card__time {
+  flex: none;
+  font-size: 0.78rem;
+  color: var(--muted);
 }
 .lead-card__preview {
   margin: 0;
+  font-size: 0.88rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -71,4 +102,63 @@
 .field-missing {
   color: var(--orange);
   font-weight: 600;
+}
+
+/* Lead header inside the navy top bar. */
+.lead-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.lead-head__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.lead-head__name {
+  font-family: var(--font-head);
+  font-size: 1.1rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lead-head__status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.85);
+}
+.lead-head__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4ade80;
+}
+.lead-head__dot--paused {
+  background: #fbbf24;
+}
+
+/* Conversation panel: collected chips, then the chat on the page background. */
+.chat-details {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+}
+
+/* Composer sticks above the tab bar while the chat is long. */
+.composer-wrap {
+  position: sticky;
+  bottom: calc(var(--tabbar-h) + 8px + env(safe-area-inset-bottom));
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  margin: 0 -8px;
+  background: var(--bg);
+  border-radius: var(--radius);
 }
