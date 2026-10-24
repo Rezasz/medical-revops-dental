@@ -2,10 +2,10 @@
 status: active
 phase: M1 · Parallel build
 next: LD-10 · wire-up (after LD-5, LD-7, LD-13, LD-14)
-tests: server 371/371 · smoke 1/1 · web 13/13 (2026-10-24, full gate after LD-1)
+tests: server 493/493 (+2 skipped parser suites) · smoke 1/1 · web 30/30 (2026-10-24, full gate after LD-7)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-24 18:24 +04
+updated: 2026-10-24 18:28 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -13,7 +13,7 @@ updated: 2026-10-24 18:24 +04
 Spec: `docs/spec.md` (verbatim). Plan + task contracts: `docs/plan.md`. Orchestrator: Opus 5.5, high effort.
 
 ## Current state
-Merged on main: LD-0, LD-1, LD-2, LD-3, LD-4, LD-6, LD-5, LD-8, LD-9 (2 merges since the last full gate). Full gate after LD-1 green: build, server 371/371, web 13/13, smoke 1/1. Services are still stubs in main.ts until LD-10.
+Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gate after LD-7 green (server 493 + 2 skipped, web 30, smoke 1); a QR-test timing flake it exposed is fixed (waitFor). LD-13 merged after it (quick gate green, 1 merge since the full gate). Real services wired in main.ts.
 
 ## Tasks
 
@@ -26,10 +26,10 @@ Merged on main: LD-0, LD-1, LD-2, LD-3, LD-4, LD-6, LD-5, LD-8, LD-9 (2 merges s
 | LD-4 | Web: login, leads list, lead detail | done | 2026-10-24 17:42 | 2026-10-24 17:48 |
 | LD-5 | Web: agents, playbooks, settings, My WhatsApp, My leads | done | 2026-10-24 18:10 | 2026-10-24 18:15 |
 | LD-6 | AI engine and playbooks API | done | 2026-10-24 17:55 | 2026-10-24 18:09 |
-| LD-7 | Agents and leads API | active | 2026-10-24 18:12 | |
+| LD-7 | Agents and leads API | done | 2026-10-24 18:12 | 2026-10-24 18:24 |
 | LD-8 | Portal webhooks | done | 2026-10-24 17:59 | 2026-10-24 18:14 |
 | LD-9 | Handover | done | 2026-10-24 17:50 | 2026-10-24 17:57 |
-| LD-13 | Reports | active | 2026-10-24 18:14 | |
+| LD-13 | Reports | done | 2026-10-24 18:14 | 2026-10-24 18:27 |
 | LD-14 | Agent WhatsApp observer | review | 2026-10-24 18:12 | |
 | LD-15 | Web design pass to the training guide | active | 2026-10-24 18:24 | |
 | LD-10 | Wire-up and smoke test | active | 2026-10-24 18:17 | |
@@ -40,8 +40,6 @@ Merged on main: LD-0, LD-1, LD-2, LD-3, LD-4, LD-6, LD-5, LD-8, LD-9 (2 merges s
 - LD-15 · implementer (sonnet, high) · branch ld-15 · base main · web visuals per docs/design.md (not reports, owned by LD-13) · no review
 - LD-10 · orchestrator · on main: `server/src/services.ts` wireServices(deps) wires every merged service in main.ts (agent observer still a stub until LD-14). Boot check with placeholder env: health ok, SPA deep link 200, 401s correct, no warnings. Remaining: observer, AgentCard on My leads, smoke flow test.
 Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
-- LD-13 · implementer (sonnet, high) · branch ld-13 · base main @ 8316b50 · no review
-- LD-7 · implementer (sonnet, high) · branch ld-7 · base main @ merge of ld-1 · no review
 - LD-14 · implementation done (436b53c, 44 tests, 18 plants) · REVIEW in flight: reviewer (opus), report → .agents/LD-14/review.md
 
 ## Needs you
@@ -52,6 +50,8 @@ Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and r
 - [ ] 2026-10-24 · Captured Bitrix responses (crm.duplicate.findbycomm, crm.lead.add) to replace the minimal bodies the Bitrix tests use
 
 ## Follow-ups
+- LD-7: lead list capped at 500 rows (no pagination); unlink throwing after deactivation commit → 500 (admin retries unlink); duplicate-WhatsApp pre-check redundant with the UNIQUE catch. Admin may use the status route (actor admin).
+- LD-13: leaderboard stacks overlapping raw counts (per spec wording); admin AgentCard has no leads link (no agent filter in LeadListQuery); funnel is non-monotonic when a stage is skipped; phone-width layout of reports unchecked.
 - LD-8 review minors: non-JSON (form-encoded) portal bodies get 415 before auth, so a form-encoded first delivery is lost (spec §5 says JSON only — revisit when real samples arrive); a send_failed retry could duplicate the opening if the real sender reports send_failed after WhatsApp accepted it (check in LD-10); webhook secrets have no minimum length (env.ts, hardening pass: min 24) and the routes have no rate limit.
 - LD-6: the final no-tools call after 5 tool rounds carries tool history without `tools` — verify against OpenAI/DeepInfra in the smoke/manual test.
 - LD-1 review minors: our message ids are 'LD'+20 hex (not Baileys' format — check on a real phone or use Baileys' generator); 'composing' sent without 'available' (typing may not show); isOnWhatsApp lookups bypass the send queue; leftover waiting_qr/linked rows of skipped owners count toward the 25 cap; link() starts a socket before 404 for a deleted agent.
