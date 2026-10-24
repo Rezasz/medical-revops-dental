@@ -5,7 +5,7 @@ next: LD-11 · phone test (link business WhatsApp, agent PIN, test lead)
 tests: server 609/609 (+2 skipped parser suites) · web 61/61 · smoke 2/2 (2026-10-25, full gate after LD-17)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-25 00:36 +04
+updated: 2026-10-25 01:49 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -39,11 +39,14 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 | LD-16 | Admin playground (AI chat + MCP tool runner) | done | 2026-10-25 00:09 | 2026-10-25 00:16 |
 
 ## In flight
+- 2026-10-25 01:49 · Production LLM: deepinfra / google/gemini-3.1-flash-lite (user's choice after the benchmark; live test chat 4.2 s, searched, saved area/bedrooms/name/budget). OpenAI has no credits, so openai models fail the settings check.
 - LD-16 + LD-17 · done; LD-17 2026-10-25 00:36. Both committed, NOT pushed or deployed yet (push only when asked). Local check harness (session scratchpad, gone after restart): mobile/desk-shoot.cjs, desk-flow.cjs, pg-shoot.cjs, shoot.cjs.
 - LD-11 · orchestrator · LIVE at https://prima.qualibot.pro since 20:34 (deploys b9KPEFwZ0NF8y-w_UWLjH, dTaw219Cva670SWJmwra5 at 23766b1): health 200, SPA/manifest/deep link 200, http→https 301, Let's Encrypt to 2027-01-22, /api unauth 401, MCP inventory connected with 6 tools. Remaining for LD-11: the user's phone test (README → Manual test). repo Rezasz/prima-lead-desk (private) pushed at c561d65. Dokploy project `prima` (xtgm-CF9kmIRcoRTzok2O), compose `lead-desk` (ZX7Dart8J2EvaWZ8LtpfG, appName prima-lead-desk-jvqtbk), github provider Yg1aMXRdIPOy-CNbpgdVs, branch main, ./docker-compose.prod.yml, autoDeploy off; loadServices(fetch) → [lead-desk]. Environment prefilled with non-secret values and blank secrets; waiting for the user to fill it. NEVER call compose-saveEnvironment again: reads come back redacted, so a save would wipe the user's secrets.
 Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
 
 ## Needs you
+- [x] 2026-10-25 · (answered 2026-10-25 01:48: switch to google/gemini-3.1-flash-lite) Live AI model after the DeepInfra benchmark (recommended: google/gemini-3.1-flash-lite; budget runner-up google/gemma-4-31B-it-turbo).
+- [ ] 2026-10-25 · OpenAI has no credits: top up OpenAI, or stay on DeepInfra (recommended: stay on DeepInfra; choose between Qwen3-235B and DeepSeek-V4-Flash after a speed test)
 - [x] 2026-10-24 · (fixed 20:37, redeploy dTaw219Cva670SWJmwra5 → log `tools:6`) Production MCP shows 7 tools (start_crawl visible to the AI): check the MCP_TOOLS line in Dokploy → Environment, then redeploy (recommended: paste the 6-tool line from chat)
 - [x] 2026-10-24 · (answered: allowlist + agents) The unified inventory MCP exposes start_crawl (a write tool, opens a crawl run) and list_agents (agent contact details) to the lead-facing AI. Options: a token without the crawl scope, or an optional per-server `tools` allowlist in MCP_SERVERS (recommended: allowlist search_listings, get_listing, listing_history, market_summary, list_agencies)
 - [x] 2026-10-24 · Create the private repo and push (the auto-mode permission check blocked it for the orchestrator): `gh repo create Rezasz/prima-lead-desk --private --source . --remote origin --push` (recommended: run it as `! …` in the session)
@@ -54,6 +57,7 @@ Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and r
 - [ ] 2026-10-24 · Captured Bitrix responses (crm.duplicate.findbycomm, crm.lead.add) to replace the minimal bodies the Bitrix tests use
 
 ## Follow-ups
+- Engine: when a model hits the 5-round tool cap, its forced final reply can be a note to itself (DeepSeek-V4: 'Let me present these to the lead'). Consider a no-tools final call with an explicit 'write your reply to the lead' instruction, or dropping replies that talk about 'the lead'.
 - LD-17: lead cards are clickable <section>s with no keyboard focus (from LD-4); a mouse is fine, but Tab can't reach them on desktop. On screens ≥ 1400 px the lead's Details/Actions cards could move into a third column. The leads split starts at 1100 px, the sidebar at 1024 px; between those, Leads is the single-column list.
 - LD-16: the Test chat shows the provider's raw error; on a wrong OpenAI key that includes OpenAI's masked key fragment (first/last characters), admin-only. Consider mapping 401 to "the API key was refused".
 - LD-12 review (APPROVE, plants 41/41): agents can move their own won/lost lead back to contacted/viewing (product question); ADMIN_MOBILE messaging the business number becomes a lead (add it to the ignore list); an agent can link a phone that isn't theirs (only warned) — consider not observing while numbers mismatch; loadOldestWaiting agent filter has no observable effect. Fixed now: cross-site POST guard, AI error logs name-only, compose NODE_ENV.
@@ -87,6 +91,8 @@ Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and r
 - 2026-10-24 · User said "go ahead" (18:38) to the plan to push and deploy when ready; the live app still needs the .env credentials.
 - 2026-10-24 · BITRIX_QUALIFIED_STATUS_ID=PROCESSED ("Qualified, waiting for agent", ID read back from the portal by the user). Never CONVERTED: it means the lead became a deal, which Lead Desk does not create. Portal statuses: NEW New enquiry · IN_PROCESS AI qualifying · PROCESSED Qualified, waiting for agent · CONVERTED Sent to agent (success) · JUNK Not a lead · NO_REPLY No reply. The code sets only NEW (Bitrix default on add) and PROCESSED (on qualified).
 - 2026-10-24 · No router dependency: the web shell has a ~60-line history router (spec lists no router).
+- 2026-10-25 · Qwen3-235B-A22B-Instruct-2507 tested live through the Test chat (real inventory MCP, saved playbooks): refuses off-topic and injection; replies in EN/AR/RU/FA; slow: 15–60 s per turn, 33–34 s even alone, one 60 s timeout under 6 parallel chats; mistakes: put two areas in one community filter (Dubai Marina, JVC → 0 results), invented cash_or_mortgage=cash in Persian, saved no fields in Russian.
+- 2026-10-25 · DeepInfra benchmark, 11 models, same 7 test-chat turns each, sequential, real playbooks + inventory MCP (one run each; latency varies with DeepInfra load: Qwen3-235B med 33 s in the first run, 9.5 s in the second). Best: gemini-3.1-flash-lite (med 2.8 s, max 5.6 s, fields saved correctly in EN/AR/RU/FA, nothing invented, qualified only when complete, refused off-topic + injection). Runner-up: gemma-4-31B-it-turbo (med 3.4 s, max 13.6 s, clean, but saved no fields for RU/FA). Qwen3-235B: med 9.5 s, ok, saved no FA fields. Out: Qwen3-Next-80B (invented listings without searching), Llama-3.3-70B (raw function syntax sent as text, invented listings, timeout), Mistral-Small-3.2 (English reply to Russian, saves nothing), DeepSeek-V4-Flash/-0731 (10 searches per turn, sends its own notes to the lead at the round cap: 'Let me present these to the lead'), DeepSeek-V3.2 (garbled RU/FA replies), Kimi-K2.6 (good but med 34 s, max 55 s, 8x price). Nemotron-3-Super: not tested, DeepInfra answered 429 model busy.
 
 ## Next steps
 1. User fills the blank values in Dokploy (plus the MCP_TOOLS line given in chat) → prima → lead-desk → Environment and says "env done".
