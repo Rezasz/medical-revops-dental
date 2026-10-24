@@ -207,8 +207,15 @@ describe('opening message', () => {
   it('does not retry a number that is not on WhatsApp', async () => {
     const { deps, portals, db } = setup();
     deps.waSender.notOnWhatsApp.add('+971501234567');
+    const realSend = deps.waSender.sendToLead;
+    let attempts = 0;
+    deps.waSender.sendToLead = (...args) => {
+      attempts += 1;
+      return realSend(...args);
+    };
     const res = await portals.ingestNormalised(normalised(), {});
     await vi.advanceTimersByTimeAsync(OPENING_RETRY_MS * (OPENING_MAX_RETRIES + 2));
+    expect(attempts).toBe(1);
     expect(deps.waSender.sent).toHaveLength(0);
     expect(getLead(db, res.lead_id!)!.opening_sent_at).toBeNull();
   });
@@ -340,9 +347,18 @@ describe('resumePending', () => {
 
   it('does not double-send when an opening is already scheduled', async () => {
     const { deps, portals } = setup();
+    // A slow send keeps the first attempt in flight while a second timer (same instant) fires.
+    const realSend = deps.waSender.sendToLead;
+    let attempts = 0;
+    deps.waSender.sendToLead = async (...args) => {
+      attempts += 1;
+      await new Promise((r) => setTimeout(r, 1_000));
+      return realSend(...args);
+    };
     await portals.ingestNormalised(normalised(), {});
     await portals.resumePending();
     await vi.advanceTimersByTimeAsync(120_000);
+    expect(attempts).toBe(1);
     expect(deps.waSender.sent).toHaveLength(1);
   });
 });
