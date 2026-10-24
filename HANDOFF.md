@@ -1,11 +1,11 @@
 ---
 status: active
 phase: M1 · Parallel build
-next: LD-10 · wire-up (after LD-5, LD-7, LD-13, LD-14)
+next: LD-12 · final review; LD-11 · deploy
 tests: server 493/493 (+2 skipped parser suites) · smoke 1/1 · web 30/30 (2026-10-24, full gate after LD-7)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-24 18:41 +04
+updated: 2026-10-24 18:55 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -31,14 +31,12 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 | LD-9 | Handover | done | 2026-10-24 17:50 | 2026-10-24 17:57 |
 | LD-13 | Reports | done | 2026-10-24 18:14 | 2026-10-24 18:27 |
 | LD-14 | Agent WhatsApp observer | done | 2026-10-24 18:12 | 2026-10-24 18:40 |
-| LD-15 | Web design pass to the training guide | active | 2026-10-24 18:24 | |
-| LD-10 | Wire-up and smoke test | active | 2026-10-24 18:17 | |
+| LD-15 | Web design pass to the training guide | done | 2026-10-24 18:24 | 2026-10-24 18:52 |
+| LD-10 | Wire-up and smoke test | done | 2026-10-24 18:17 | 2026-10-24 18:55 |
 | LD-12 | Final review | todo | | |
 | LD-11 | Deploy, README | todo | | |
 
 ## In flight
-- LD-15 · implementer (sonnet, high) · branch ld-15 · base main · web visuals per docs/design.md (not reports, owned by LD-13) · no review
-- LD-10 · orchestrator · on main: every service wired incl. the agent observer; smoke flow covers the agent's own WhatsApp (private chat dropped, lead chat stored, contacted). Remaining: AgentCard on My leads after LD-15 merges.
 - LD-11 · orchestrator · Dockerfile / docker-compose / .dockerignore drafted (uncommitted until the image builds: better-sqlite3 needs build tools in the image).
 Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
 
@@ -50,6 +48,7 @@ Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and r
 - [ ] 2026-10-24 · Captured Bitrix responses (crm.duplicate.findbycomm, crm.lead.add) to replace the minimal bodies the Bitrix tests use
 
 ## Follow-ups
+- LD-15: gold buttons use dark text (white on gold is 3.1:1); --muted/--teal/--orange darkened slightly for AA; login opens on the Admin tab (the guide shows Agent first — one-line change if wanted); LeadCard is shared from features/leads into my-leads.
 - LD-14 review: contacted events from offline 'append' messages are stamped at processing time (handover→contacted grows by an outage); let changeLeadStatus take an event time later. insertMessage sets leads.updated_at from msg.timestamp, so a late old message moves it backwards — don't sort by updated_at. Lead chats on an agent phone under an unmapped LID are dropped (not stored).
 - LD-7: lead list capped at 500 rows (no pagination); unlink throwing after deactivation commit → 500 (admin retries unlink); duplicate-WhatsApp pre-check redundant with the UNIQUE catch. Admin may use the status route (actor admin).
 - LD-13: leaderboard stacks overlapping raw counts (per spec wording); admin AgentCard has no leads link (no agent filter in LeadListQuery); funnel is non-monotonic when a stage is skipped; phone-width layout of reports unchecked.

@@ -5,6 +5,7 @@ import { api } from '../../lib/api';
 import { SOURCE_LABELS, STATUS_LABELS, categoryLabel, fullTime } from '../../lib/format';
 import { Avatar, Button, Card, CategoryTag, CollectedChips, Empty, Notice, SectionLabel, Spinner, StatusTag, Transcript, useAction } from '../../ui';
 import { LeadCard } from '../leads/LeadCard';
+import { MyCard } from './MyCard';
 import './my-leads.css';
 import { usePolling } from './usePolling';
 
@@ -13,7 +14,7 @@ export function MyLeadsPage() {
 
   return (
     <div className="stack">
-      {/* AgentCard (LD-10) */}
+      <MyCard />
       {error && <Notice tone="error">{error}</Notice>}
       {!leads && !error && <Spinner />}
       {leads && leads.length === 0 && <Empty>No leads assigned to you yet.</Empty>}

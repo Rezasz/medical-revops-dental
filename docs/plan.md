@@ -295,7 +295,7 @@ README (setup, env table, linking WhatsApp, manual test), HANDOFF.
 - LD-3: chat model (settings read per call), MCP tools (reconnect, 8000-char cap, redacted errors), Bitrix (1+3 attempts, coalesced, webhook scrubbed), settings routes. 47 tests.
 - LD-9: handover (portal match id/email/phone, round-robin, needs_agent + alert, assign with safe failure modes). 27 tests.
 - LD-6: AI engine (classifier, prompt order, data wrapping, 4 local tools, 5-round cap + final call, 60 s turn, mid-turn pause re-check), playbooks routes, seeds (called in main.ts). 76 tests.
-- LD-2: admin + agent sign-in, signed session cookie (bare or foreign-signed ids refused), PIN issue (6 digits, bcrypt, sent via sendToNumber, never logged/returned), 5-wrong lock 15 min, 3 locks/24 h void, 10/min/IP. A successful issuePin deletes that agent's sessions. 50 tests.
+- LD-2: admin + agent sign-in, signed session cookie (bare or foreign-signed ids refused), PIN issue (4 digits, bcrypt, sent via sendToNumber, never logged/returned), 5-wrong lock 15 min, 3 locks/24 h void, 10/min/IP. A successful issuePin deletes that agent's sessions. 50 tests.
 - LD-1: interface ships as `createWhatsApp(deps, opts?) → { sessions, sender }` (shared sentIds), not two separate factories — LD-10 wires that. Agent sockets are read-only at the adapter (`toWaSocket(sock, readOnly)`). Media-only lead messages get one polite text request (only when aiMayReply) and no AI turn. Test fakes `src/**/fake-*.ts` are excluded from the build. 122 tests.
 - LD-8: webhooks (header wins over ?token=, SHA-256 + timingSafeEqual), unparsed payloads → portal_inbox 202 with ≤20 capped keys logged, repeat id 200, opening after 30–90 s unless the conversation already started / AI may not reply, in-process retry 5 min ×3, resumePending. Parsers return null until real fixtures exist. 64 tests + 2 skipped parser suites.
 - LD-5: agents, playbooks (+ Test chat with unsaved edits), settings, MyWhatsApp({role}) polling only while waiting_qr, agent My leads with the AgentCard slot marked. 24 web tests.
@@ -303,4 +303,6 @@ README (setup, env table, linking WhatsApp, manual test), HANDOFF.
 - LD-13: Dubai-window report queries (overview, per agent, card), routes (admin / me), Reports page + AgentCard (optional `animate` prop). 45 server + 19 web tests.
 - LD-14: agent observer — drops non-lead chats before any DB read or log, stores assigned-lead chats both ways, contacted on the agent's first message in the same tx; pre-match failures log nothing; agent-socket logs in wa/ carry no owner. 46 tests.
 - LD-10 (so far): `server/src/services.ts` wireServices(deps, opts) wires all services (smoke seams: whatsapp, portals, keep); reports route lazy-loaded; smoke flow end to end.
+- LD-15: design pass to docs/design.md (shell band + TopbarExtra portal, additive ui pieces, leads/detail/playbooks/agents/settings/My WhatsApp/login restyled). Screens at 390 px in .agents/LD-15/screens/.
+- LD-10: AgentCard (last 30 days, lazy chunk) at the top of My leads via MyCard.
 - main: `server/src/lib/portalRef.ts` fixes the portal_agent_ref format shared by LD-8 and LD-9.
