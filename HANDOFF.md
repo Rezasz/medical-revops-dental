@@ -5,7 +5,7 @@ next: LD-11 · push + Dokploy (needs .env credentials)
 tests: server 594/594 (+2 skipped parser suites) · web 50/50 · smoke 2/2 (2026-10-24, full gate after LD-12 hardening)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-24 19:26 +04
+updated: 2026-10-24 19:37 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -37,11 +37,11 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 | LD-11 | Deploy, README | active | 2026-10-24 18:58 | |
 
 ## In flight
-- LD-11 · orchestrator · Dockerfile/compose committed (image built and run locally: 398 MB, health/SPA/manifest 200, sqlite in /data), README written. Next: after LD-12 → list files, push, Dokploy app (needs .env credentials to boot).
+- LD-11 · orchestrator · repo Rezasz/prima-lead-desk (private) pushed at c561d65. Dokploy project `prima` (xtgm-CF9kmIRcoRTzok2O), compose `lead-desk` (ZX7Dart8J2EvaWZ8LtpfG, appName prima-lead-desk-jvqtbk), github provider Yg1aMXRdIPOy-CNbpgdVs, branch main, ./docker-compose.prod.yml, autoDeploy off; loadServices(fetch) → [lead-desk]. Environment prefilled with non-secret values and blank secrets; waiting for the user to fill it. NEVER call compose-saveEnvironment again: reads come back redacted, so a save would wipe the user's secrets.
 Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
 
 ## Needs you
-- [ ] 2026-10-24 · Create the private repo and push (the auto-mode permission check blocked it for the orchestrator): `gh repo create Rezasz/prima-lead-desk --private --source . --remote origin --push` (recommended: run it as `! …` in the session)
+- [x] 2026-10-24 · Create the private repo and push (the auto-mode permission check blocked it for the orchestrator): `gh repo create Rezasz/prima-lead-desk --private --source . --remote origin --push` (recommended: run it as `! …` in the session)
 - [x] 2026-10-24 · `web/public/logo.png` and `web/public/crest.png` — taken from the training guide PDF (2026-10-24)
 - [ ] 2026-10-24 · A high-resolution crest (≥ 512 px, ideally transparent PNG or SVG): the PWA icons are upscaled from the guide's 136 px crest and look soft
 - [ ] 2026-10-24 · Real Bayut and Property Finder webhook samples in `server/fixtures/{bayut,propertyfinder}/*.json` (until then the endpoints store the payload in `portal_inbox`, return 202 and log top-level keys)
@@ -77,8 +77,8 @@ Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and r
 - 2026-10-24 · No router dependency: the web shell has a ~60-line history router (spec lists no router).
 
 ## Next steps
-1. On the LD-12 verdict: apply the single fix round (orchestrator), full gate, record.
-2. Push: create the private GitHub repo `Rezasz/prima-lead-desk`, list the files in the push, `git remote add origin` + `git push -u origin main`.
-3. Dokploy: new project `prima`, application `lead-desk` from the GitHub repo, Dockerfile build, volume at /data, domain prima.qualibot.pro (DNS already → 176.9.17.10) with HTTPS on port 3000. Touch nothing else on the host.
-4. Environment: needs the user's credentials (Needs you). Until then the container exits listing the missing variables; deploy only once they are set.
-5. After it is live: link the business WhatsApp, run the README manual test; no IndexNow (private app, no sitemap).
+1. User fills the blank values in Dokploy → prima → lead-desk → Environment and says "env done".
+2. compose-deploy ZX7Dart8J2EvaWZ8LtpfG; watch deployment-allByCompose, then compose-readLogs for "server listening"; a missing variable shows as "missing: NAME" in the logs.
+3. curl https://prima.qualibot.pro/api/health → 200, the SPA root → 200, and http:// → 308 to https.
+4. The user runs the phone checks (README → Manual test). No IndexNow (private app, no sitemap).
+5. Mark LD-11 done, update front matter (status, live), commit.
