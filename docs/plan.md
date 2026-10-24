@@ -218,7 +218,7 @@ constant-time compare, wrong/missing → 401; reply fast, work in-process. Parse
 random 30–90 s delay, opening message (`fillTemplate` with `{lead_name}`, `{listing_ref}`; neutral opening when
 category unknown) via `sendToLead(..., 'ai')`, set `opening_sent_at`. `createPortals(deps).resumePending()` at
 startup retries leads without `opening_sent_at` or with `bitrix_sync_error`. portal_agent_ref = listing agent id
-plus email/phone when present.
+plus email/phone when present, written with `formatPortalAgentRef` (`server/src/lib/portalRef.ts`).
 Unknown-shape storage: migration 001 adds `portal_inbox(id, source, raw_payload, created_at)` beyond §3, for
 payloads the parser cannot read yet (noted under Needs you).
 Acceptance: secret check (header, query, wrong, missing, length-mismatch) ; repeat id 200 with no second lead; no
@@ -229,7 +229,7 @@ skip with a visible reason until fixtures exist (counted as open in the report, 
 
 Files: `server/src/handover/**`.
 Provides `createHandover(deps): Handover`. `onQualified(leadId)`: portal lead → active agent whose
-`bayut_agent_ref`/`pf_agent_ref` matches `portal_agent_ref` by id, else email, else phone; otherwise round-robin
+`bayut_agent_ref`/`pf_agent_ref` matches `portal_agent_ref` (read with `parsePortalAgentRef`) by id, else email, else phone; otherwise round-robin
 (if on) over active agents for the category by oldest `last_assigned_at` (nulls first, then id); otherwise
 `needs_agent` + alert ADMIN_MOBILE. `assign(leadId, agentId, actor)`: agent template to the agent
 (`sendToNumber`), handover message to the lead (`sendToLead(..., 'system')`), `changeLeadStatus(handed_over, actor,
@@ -284,3 +284,5 @@ README (setup, env table, linking WhatsApp, manual test), HANDOFF.
 ## As-built notes
 
 - LD-0: contracts, env, migration 001 (+ portal_inbox), db helpers, 501 stubs, test helpers, web shell. `server/src/auth/index.ts` already loads `req.user` from the signed cookie so route tasks can test with `authCookie()`; LD-2 owns and hardens it. PWA registration is the plugin-injected script (no workbox-window). TS 7 needs `rootDir` set for cross-package includes.
+- LD-4: login, leads list, lead detail; pure filter/pill helpers tested (7). Screens unverified against a server until LD-7.
+- main: `server/src/lib/portalRef.ts` fixes the portal_agent_ref format shared by LD-8 and LD-9.

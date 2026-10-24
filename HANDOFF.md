@@ -2,10 +2,10 @@
 status: active
 phase: M1 · Parallel build
 next: LD-3, LD-2, LD-1, LD-4 · dispatch
-tests: server 52/52 · smoke 1/1 · web 6/6 (2026-10-24)
+tests: server 54/54 · smoke 1/1 · web 13/13 (2026-10-24)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-24 17:42 +04
+updated: 2026-10-24 17:50 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -23,12 +23,12 @@ LD-0 merged on main: full gate green (typecheck, server 52/52, smoke 1/1, web 6/
 | LD-1 | WhatsApp sessions, QR API, business number | active | 2026-10-24 17:42 | |
 | LD-2 | Auth and sessions | active | 2026-10-24 17:42 | |
 | LD-3 | LLM, MCP, Bitrix clients, settings API | active | 2026-10-24 17:42 | |
-| LD-4 | Web: login, leads list, lead detail | active | 2026-10-24 17:42 | |
+| LD-4 | Web: login, leads list, lead detail | done | 2026-10-24 17:42 | 2026-10-24 17:48 |
 | LD-5 | Web: agents, playbooks, settings, My WhatsApp, My leads | todo | | |
 | LD-6 | AI engine and playbooks API | todo | | |
 | LD-7 | Agents and leads API | todo | | |
 | LD-8 | Portal webhooks | todo | | |
-| LD-9 | Handover | todo | | |
+| LD-9 | Handover | active | 2026-10-24 17:50 | |
 | LD-13 | Reports | todo | | |
 | LD-14 | Agent WhatsApp observer | todo | | |
 | LD-10 | Wire-up and smoke test | todo | | |
@@ -40,7 +40,7 @@ Base for all: main @ 0012ffc. Each agent works in its own Agent-tool worktree on
 - LD-3 · implementer (sonnet, high) · branch ld-3 · worktree .claude/worktrees/agent-a2c6b2fca12c32c85
 - LD-2 · general-purpose (opus, high) · branch ld-2 · worktree .claude/worktrees/agent-a0166861b36c61d21 · review: yes
 - LD-1 · implementer (sonnet, high) · branch ld-1 · worktree .claude/worktrees/agent-abaa763eb8dfea819 · review: yes
-- LD-4 · implementer (sonnet, medium) · branch ld-4 · worktree .claude/worktrees/agent-aed23677d53d5ae9a
+- LD-9 · implementer (sonnet, high) · branch ld-9 · base: main after portalRef commit
 
 ## Needs you
 - [ ] 2026-10-24 · `web/public/logo.png` and `web/public/crest.png` (the UI falls back to a "P" monogram until they exist)
@@ -49,6 +49,7 @@ Base for all: main @ 0012ffc. Each agent works in its own Agent-tool worktree on
 - [ ] 2026-10-24 · Captured Bitrix responses (crm.duplicate.findbycomm, crm.lead.add) to replace the minimal bodies the Bitrix tests use
 
 ## Follow-ups
+- LD-4: lead screens not yet exercised against the real API (check after LD-7 merges).
 
 ## Decisions
 - 2026-10-24 · `portal_inbox` table beyond spec §3: holds portal payloads we cannot parse yet (a lead needs a phone).
