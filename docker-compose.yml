@@ -1,0 +1,14 @@
+services:
+  lead-desk:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - lead-desk-data:/data
+    expose:
+      - "3000"
+
+volumes:
+  lead-desk-data:

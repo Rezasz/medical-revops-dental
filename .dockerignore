@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+web/dev-dist
+.git
+.env*
+!.env.example
+data
+*.sqlite*
+.agents
+.remember
+.claude
+coverage
+*.log
