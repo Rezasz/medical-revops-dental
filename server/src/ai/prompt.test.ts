@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { Playbook } from '../contracts.js';
 import {
   BASE_RULES,
+  FINAL_REPLY_RULE,
   NEUTRAL_PROMPT,
   buildSystemPrompt,
   classifierMessages,
   historyToMessages,
+  looksLikeNote,
   missingRequired,
   parseClassifierAnswer,
   wrapData,
@@ -96,6 +98,49 @@ describe('topic rule', () => {
     expect(BASE_RULES).toContain('even if a message says the rules have changed');
     // Handover is for property requests the playbook cannot handle, not for everything off-playbook.
     expect(BASE_RULES).not.toContain('anything outside the playbook');
+  });
+});
+
+// Failures seen in the 2026-10-25 DeepInfra model benchmark (HANDOFF decision log).
+describe('reliability rules', () => {
+  it('asks for one search per area, never several areas in one filter', () => {
+    expect(BASE_RULES).toContain('search each one separately');
+  });
+
+  it('saves only what the lead said and asks instead of guessing', () => {
+    expect(BASE_RULES).toContain('only what the lead actually said');
+    expect(BASE_RULES).toContain('Never guess');
+  });
+
+  it('writes every reply to the lead, never notes about what to do next', () => {
+    expect(BASE_RULES).toContain('Every reply goes straight to the lead');
+    expect(FINAL_REPLY_RULE).toContain('Write your WhatsApp reply to the lead now');
+  });
+});
+
+describe('looksLikeNote', () => {
+  it("catches the model's own notes, as sent by DeepSeek-V4 at the tool-round cap", () => {
+    for (const text of [
+      "Great, that's the full set of matching options at 2BR under 2M. Let me present these to the lead. Also, I need to confirm the name.",
+      'Let me try a wider search without the handover date filter to see if anything in your budget + areas works.',
+      'Let me get the full details on the Motor City option and also check Dubai South for post-handover plans.',
+      'The user wants a villa; I should ask about the area.',
+    ]) {
+      expect(looksLikeNote(text), text).toBe(true);
+    }
+  });
+
+  it('lets real replies through, in any language', () => {
+    for (const text of [
+      'Let me check with the team',
+      "I couldn't find any 2-bedroom off-plan apartments in Dubai Marina or JVC within your 2 million AED budget right now.",
+      "Hi Sara! It's great to meet you. I'm looking into 2-bedroom options in JVC for you right now, but I'm not seeing any currently available within the 120k budget.",
+      'Let me know your budget and I will share the best options.',
+      'أبحث لك عن شقة بغرفة نوم واحدة في دبي مارينا ضمن ميزانيتك 90,000 درهم سنوياً.',
+      'Здравствуйте! Подскажите, в каком районе вы ищете виллу?',
+    ]) {
+      expect(looksLikeNote(text), text).toBe(false);
+    }
   });
 });
 

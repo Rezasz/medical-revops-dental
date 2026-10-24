@@ -26,7 +26,7 @@ import {
   updateLeadFields,
 } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
-import { buildSystemPrompt, classifierMessages, historyToMessages, parseClassifierAnswer, wrapData } from './prompt.js';
+import { FINAL_REPLY_RULE, buildSystemPrompt, classifierMessages, historyToMessages, looksLikeNote, parseClassifierAnswer, wrapData } from './prompt.js';
 import { createMemoryHost, isLocalTool, localToolDefs, runLocalTool, type ToolHost } from './tools.js';
 
 const MAX_TOOL_ROUNDS = 5;
@@ -116,20 +116,29 @@ export function createAiEngine(deps: AppDeps, opts: AiEngineOptions = {}): AiEng
   /** The tool loop shared by real turns and the test chat. Returns the reply text, or null when empty. */
   async function runTurn(ctx: TurnContext): Promise<string | null> {
     const scratch: ChatMessage[] = [];
+    let forceFinal = false;
     for (let round = 0; ; round++) {
       const st = ctx.host.state();
       // Re-read every round: set_category switches to that playbook for the rest of the turn.
       const playbook = st.category ? ctx.host.playbook(st.category) : null;
-      const system = buildSystemPrompt(playbook, { collected: st.collected, ...ctx.known });
-      // After 5 tool rounds one last call goes out without tools so the lead still gets an answer.
-      const withTools = round < MAX_TOOL_ROUNDS;
+      // After 5 tool rounds (or a reply that was the model's own notes) one last call goes out without
+      // tools, told to answer the lead now, so the lead still gets an answer.
+      const withTools = round < MAX_TOOL_ROUNDS && !forceFinal;
+      const base = buildSystemPrompt(playbook, { collected: st.collected, ...ctx.known });
+      const system = withTools ? base : `${base}\n\n${FINAL_REPLY_RULE}`;
       const res = await complete({
         messages: [{ role: 'system', content: system }, ...ctx.history, ...scratch],
         ...(withTools ? { tools: [...localToolDefs(playbook), ...deps.tools.list()] } : {}),
         signal: ctx.signal,
         max_tokens: REPLY_MAX_TOKENS,
       });
-      if (!withTools || res.tool_calls.length === 0) return res.content?.trim() || null;
+      if (!withTools || res.tool_calls.length === 0) {
+        const text = res.content?.trim() || null;
+        if (!text || !looksLikeNote(text)) return text;
+        if (!withTools) throw new TurnError('ai_error', 'unusable reply', null);
+        forceFinal = true;
+        continue;
+      }
       scratch.push({ role: 'assistant', content: res.content, tool_calls: res.tool_calls });
       for (const call of res.tool_calls) {
         const { args, result } = await runTool(call, ctx);

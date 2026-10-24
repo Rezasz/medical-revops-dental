@@ -121,6 +121,10 @@ Settings → Connections → Playground (`/playground`). It does not send WhatsA
   the AI stops for that lead, the lead shows "Needs attention" (`ai_reply_limit`), and the admin gets one WhatsApp
   alert to continue personally.
 - Per turn: at most 5 tool rounds, 60 seconds and 1,000 output tokens. Tool results are capped at 8,000 characters.
+- The last call of a turn goes out without tools and is told to answer the lead now. A reply that reads like the model's
+  own notes ("Let me present these to the lead") gets that last call early. If the last reply is still a note, nothing
+  is sent and the lead shows "Needs you" (`ai_error: unusable reply`).
+- The rules also ask for one search per area the lead names, and for saving only what the lead actually said.
 
 ## Known gaps
 - Bayut and Property Finder parsers need real captured payloads. Until they exist, every delivery is kept in

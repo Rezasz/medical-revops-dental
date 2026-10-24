@@ -15,6 +15,7 @@ import {
   type TmpDb,
 } from '../../test/helpers.js';
 import { createAiEngine } from './engine.js';
+import { FINAL_REPLY_RULE } from './prompt.js';
 import { SEED_PLAYBOOKS } from './playbooks.js';
 
 let tmp: TmpDb | undefined;
@@ -394,6 +395,39 @@ describe('limits and errors', () => {
     expect(deps.chatModel.requests.slice(0, 5).every((r) => r.tools?.length)).toBe(true);
     expect(deps.chatModel.requests[5]!.tools).toBeUndefined();
     expect(deps.waSender.sent.map((s) => s.text)).toEqual(['Let me check with the team']);
+  });
+
+  const systemOf = (req: ChatRequest): string => (req.messages[0]?.role === 'system' ? req.messages[0].content : '');
+
+  it('the last call without tools tells the model to write its reply to the lead now', async () => {
+    const tools = fakeTools({ props__search: { run: () => 'nothing' } });
+    const deps = setup({ tools, chatModel: fakeChatModel((req) => (req.tools ? use(call('props__search', {})) : say('Let me check with the team'))) });
+    const lead = chatting(deps.db);
+    await createAiEngine(deps).onLeadMessages(lead.id);
+    const systems = deps.chatModel.requests.map(systemOf);
+    expect(systems.slice(0, 5).some((x) => x.includes(FINAL_REPLY_RULE))).toBe(false);
+    expect(systems[5]).toContain(FINAL_REPLY_RULE);
+  });
+
+  it("a reply that reads like the model's own notes gets one more call without tools, and only the real reply is sent", async () => {
+    const deps = setup({
+      chatModel: fakeChatModel((_r, i) => (i === 0 ? say("That's the full set of options. Let me present these to the lead.") : say('Here are two options in JVC'))),
+    });
+    const lead = chatting(deps.db);
+    await createAiEngine(deps).onLeadMessages(lead.id);
+    expect(deps.chatModel.requests).toHaveLength(2);
+    expect(deps.chatModel.requests[1]!.tools).toBeUndefined();
+    expect(systemOf(deps.chatModel.requests[1]!)).toContain(FINAL_REPLY_RULE);
+    expect(deps.waSender.sent.map((x) => x.text)).toEqual(['Here are two options in JVC']);
+  });
+
+  it('notes again on the last call: nothing is sent and the lead is flagged for a human', async () => {
+    const deps = setup({ chatModel: fakeChatModel(() => say('Let me try a wider search without the handover filter.')) });
+    const lead = chatting(deps.db);
+    await createAiEngine(deps).onLeadMessages(lead.id);
+    expect(deps.chatModel.requests).toHaveLength(2);
+    expect(deps.waSender.sent).toHaveLength(0);
+    expect(getLead(deps.db, lead.id)!.attention_reason).toBe('ai_error: unusable reply');
   });
 
   it('an LLM error sends nothing, sets ai_error attention and logs without message text', async () => {

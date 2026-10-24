@@ -2,10 +2,10 @@
 status: active
 phase: M2 · Deploy
 next: LD-11 · phone test (link business WhatsApp, agent PIN, test lead)
-tests: server 609/609 (+2 skipped parser suites) · web 61/61 · smoke 2/2 (2026-10-25, full gate after LD-17)
+tests: server 617/617 (+2 skipped parser suites) · web 61/61 · smoke 2/2 (2026-10-25, full gate after LD-18)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-25 02:04 +04
+updated: 2026-10-25 02:32 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -35,10 +35,12 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 | LD-10 | Wire-up and smoke test | done | 2026-10-24 18:17 | 2026-10-24 18:55 |
 | LD-12 | Final review | done | 2026-10-24 18:56 | 2026-10-24 19:10 |
 | LD-11 | Deploy, README | active | 2026-10-24 18:58 | |
+| LD-18 | AI reliability fixes (areas, save only what was said, round-cap reply) | done | 2026-10-25 02:29 | 2026-10-25 02:32 |
 | LD-17 | Desktop layout for the admin | done | 2026-10-25 00:17 | 2026-10-25 00:36 |
 | LD-16 | Admin playground (AI chat + MCP tool runner) | done | 2026-10-25 00:09 | 2026-10-25 00:16 |
 
 ## In flight
+- LD-18 · done 2026-10-25 02:32: committed; pushing and deploying (the chosen option said "then deploy"). Next: live Test chat on Gemini to confirm.
 - 2026-10-25 01:49 · Production LLM: deepinfra / google/gemini-3.1-flash-lite (user's choice after the benchmark; live test chat 4.2 s, searched, saved area/bedrooms/name/budget). OpenAI has no credits, so openai models fail the settings check.
 - LD-16 + LD-17 · LIVE 2026-10-25 02:04 (pushed 3fc1958..760e395, Dokploy deploy live ~40 s later): health 200; /playground and /leads/1 200; playground API signed out 401, cross-site 403; live CSS index-DeIswPSb.css = local build; log: inventory connected, 6 tools. Unchecked: a signed-in look at the desktop layout on the live site (Chrome didn't respond).
 - LD-11 · orchestrator · LIVE at https://prima.qualibot.pro since 20:34 (deploys b9KPEFwZ0NF8y-w_UWLjH, dTaw219Cva670SWJmwra5 at 23766b1): health 200, SPA/manifest/deep link 200, http→https 301, Let's Encrypt to 2027-01-22, /api unauth 401, MCP inventory connected with 6 tools. Remaining for LD-11: the user's phone test (README → Manual test). repo Rezasz/prima-lead-desk (private) pushed at c561d65. Dokploy project `prima` (xtgm-CF9kmIRcoRTzok2O), compose `lead-desk` (ZX7Dart8J2EvaWZ8LtpfG, appName prima-lead-desk-jvqtbk), github provider Yg1aMXRdIPOy-CNbpgdVs, branch main, ./docker-compose.prod.yml, autoDeploy off; loadServices(fetch) → [lead-desk]. Environment prefilled with non-secret values and blank secrets; waiting for the user to fill it. NEVER call compose-saveEnvironment again: reads come back redacted, so a save would wipe the user's secrets.
@@ -57,7 +59,6 @@ Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and r
 - [ ] 2026-10-24 · Captured Bitrix responses (crm.duplicate.findbycomm, crm.lead.add) to replace the minimal bodies the Bitrix tests use
 
 ## Follow-ups
-- Engine: when a model hits the 5-round tool cap, its forced final reply can be a note to itself (DeepSeek-V4: 'Let me present these to the lead'). Consider a no-tools final call with an explicit 'write your reply to the lead' instruction, or dropping replies that talk about 'the lead'.
 - LD-17: lead cards are clickable <section>s with no keyboard focus (from LD-4); a mouse is fine, but Tab can't reach them on desktop. On screens ≥ 1400 px the lead's Details/Actions cards could move into a third column. The leads split starts at 1100 px, the sidebar at 1024 px; between those, Leads is the single-column list.
 - LD-16: the Test chat shows the provider's raw error; on a wrong OpenAI key that includes OpenAI's masked key fragment (first/last characters), admin-only. Consider mapping 401 to "the API key was refused".
 - LD-12 review (APPROVE, plants 41/41): agents can move their own won/lost lead back to contacted/viewing (product question); ADMIN_MOBILE messaging the business number becomes a lead (add it to the ignore list); an agent can link a phone that isn't theirs (only warned) — consider not observing while numbers mismatch; loadOldestWaiting agent filter has no observable effect. Fixed now: cross-site POST guard, AI error logs name-only, compose NODE_ENV.

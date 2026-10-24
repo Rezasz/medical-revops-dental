@@ -45,6 +45,7 @@ One Node service (Fastify) + one SQLite file + a React PWA served by the same pr
 | LD-10 | sonnet | no | all | server/src/app.ts + server/src/main.ts (handed over), web/src/lib/**, web/src/features/my-leads/**, tests/smoke/** |
 | LD-12 | opus | is the review | LD-10 | read-only + fixes |
 | LD-11 | orchestrator | gate | LD-12 | Dockerfile, docker-compose.yml, README.md, HANDOFF.md |
+| LD-18 | orchestrator | gate | LD-17 | server/src/ai/** (prompt rules, round-cap final reply) |
 | LD-17 | orchestrator | gate | LD-16 | web shell + styles, leads split view, wide layouts (playbooks, playground, agents, settings) |
 | LD-16 | orchestrator | gate | LD-11 | server/src/routes/playground.ts, contracts, web/src/features/playground/**, TestChat, settings link |
 
@@ -312,6 +313,16 @@ URL; at ≥ 1024 px the layout changes, under it nothing changes (phone PWA stay
 - Wide layouts: Playbooks editor | Test chat side by side; Playground AI chat | MCP tools side by side (no
   switch); Agents and Settings in two columns; content up to 1280 px.
 - Check: screenshots + overflow audit at 1440×900 and 1024×768, and the iPhone audit again (must be unchanged).
+
+## LD-18 — AI reliability fixes from the model benchmark
+
+Asked 2026-10-25 ("Fix AI reliability"). Fixes for any model, from the 11-model DeepInfra benchmark (HANDOFF decision log):
+- Search each area separately when the lead names several (one search with "Dubai Marina, JVC" found 0).
+- Save only what the lead actually said: never guess a field (a model saved cash_or_mortgage=cash unasked).
+- At the tool-round cap, the forced final reply must be a message to the lead, never the model's own notes
+  ("Let me present these to the lead"): the final call gets no tools and an explicit instruction, and a reply that
+  still reads as a note is not sent.
+- Check: unit tests on the prompt and the engine (fake chat model), then a live Test chat on Gemini Flash-Lite.
 
 ## As-built notes
 
