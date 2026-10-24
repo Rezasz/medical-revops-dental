@@ -44,6 +44,9 @@ body {
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+  /* Stops iOS enlarging text on its own when the phone turns sideways. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 h1,
@@ -72,6 +75,12 @@ select,
 textarea {
   font: inherit;
   color: inherit;
+}
+/* iOS Safari zooms the whole page into any focused field under 16px, and it stays zoomed. */
+input,
+select,
+textarea {
+  font-size: 16px;
 }
 
 .muted {
