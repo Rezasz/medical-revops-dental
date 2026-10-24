@@ -5,7 +5,7 @@ next: LD-12 · final review; LD-11 · deploy
 tests: server 493/493 (+2 skipped parser suites) · smoke 1/1 · web 30/30 (2026-10-24, full gate after LD-7)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-24 18:59 +04
+updated: 2026-10-24 19:01 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -75,6 +75,8 @@ Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and r
 - 2026-10-24 · No router dependency: the web shell has a ~60-line history router (spec lists no router).
 
 ## Next steps
-2. On LD-7 / LD-5: scope check, merge, quick gate (full gate after every 3 merges).
-3. On LD-14: dispatch the Opus reviewer (plants: other agent's lead stored, non-lead chat stored or logged, group stored, won/lost lead stored, contacted set twice), one fix round, merge.
-5. Then LD-10 wire-up (createWhatsApp(deps) → {sessions, sender}; createAgentPins; createAiEngine; createHandover; createChatModel/PropertyTools/BitrixClient; createPortals; createAgentObserver; AgentCard on My leads; smoke flow), LD-12 final review, LD-11 deploy.
+1. On the LD-12 verdict: apply the single fix round (orchestrator), full gate, record.
+2. Push: create the private GitHub repo `Rezasz/prima-lead-desk`, list the files in the push, `git remote add origin` + `git push -u origin main`.
+3. Dokploy: new project `prima`, application `lead-desk` from the GitHub repo, Dockerfile build, volume at /data, domain prima.qualibot.pro (DNS already → 176.9.17.10) with HTTPS on port 3000. Touch nothing else on the host.
+4. Environment: needs the user's credentials (Needs you). Until then the container exits listing the missing variables; deploy only once they are set.
+5. After it is live: link the business WhatsApp, run the README manual test; no IndexNow (private app, no sitemap).
