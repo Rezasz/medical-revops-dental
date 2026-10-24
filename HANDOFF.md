@@ -30,7 +30,7 @@ Merged on main: LD-0, LD-1, LD-2, LD-3, LD-4, LD-6, LD-5, LD-8, LD-9 (2 merges s
 | LD-8 | Portal webhooks | done | 2026-10-24 17:59 | 2026-10-24 18:14 |
 | LD-9 | Handover | done | 2026-10-24 17:50 | 2026-10-24 17:57 |
 | LD-13 | Reports | active | 2026-10-24 18:14 | |
-| LD-14 | Agent WhatsApp observer | active | 2026-10-24 18:12 | |
+| LD-14 | Agent WhatsApp observer | review | 2026-10-24 18:12 | |
 | LD-10 | Wire-up and smoke test | active | 2026-10-24 18:17 | |
 | LD-12 | Final review | todo | | |
 | LD-11 | Deploy, README | todo | | |
@@ -40,7 +40,7 @@ Merged on main: LD-0, LD-1, LD-2, LD-3, LD-4, LD-6, LD-5, LD-8, LD-9 (2 merges s
 Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
 - LD-13 · implementer (sonnet, high) · branch ld-13 · base main @ 8316b50 · no review
 - LD-7 · implementer (sonnet, high) · branch ld-7 · base main @ merge of ld-1 · no review
-- LD-14 · general-purpose (opus, high) · branch ld-14 · base main @ merge of ld-1 · review: yes (opus)
+- LD-14 · implementation done (436b53c, 44 tests, 18 plants) · REVIEW in flight: reviewer (opus), report → .agents/LD-14/review.md
 
 ## Needs you
 - [ ] 2026-10-24 · `web/public/logo.png` and `web/public/crest.png` (the UI falls back to a "P" monogram until they exist)
