@@ -5,7 +5,7 @@ next: LD-11 · push + Dokploy (needs .env credentials)
 tests: server 594/594 (+2 skipped parser suites) · web 50/50 · smoke 2/2 (2026-10-24, full gate after LD-12 hardening)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-24 19:37 +04
+updated: 2026-10-24 19:59 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -41,6 +41,7 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
 
 ## Needs you
+- [ ] 2026-10-24 · The unified inventory MCP exposes start_crawl (a write tool, opens a crawl run) and list_agents (agent contact details) to the lead-facing AI. Options: a token without the crawl scope, or an optional per-server `tools` allowlist in MCP_SERVERS (recommended: allowlist search_listings, get_listing, listing_history, market_summary, list_agencies)
 - [x] 2026-10-24 · Create the private repo and push (the auto-mode permission check blocked it for the orchestrator): `gh repo create Rezasz/prima-lead-desk --private --source . --remote origin --push` (recommended: run it as `! …` in the session)
 - [x] 2026-10-24 · `web/public/logo.png` and `web/public/crest.png` — taken from the training guide PDF (2026-10-24)
 - [ ] 2026-10-24 · A high-resolution crest (≥ 512 px, ideally transparent PNG or SVG): the PWA icons are upscaled from the guide's 136 px crest and look soft
@@ -65,6 +66,7 @@ Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and r
 - LD-4/LD-5: web screens not yet exercised in a browser against the real API (check in LD-10 smoke / LD-12). LD-5: .detail-grid/.chip CSS duplicated per feature; MyWhatsApp does not retry a failed first load.
 
 ## Decisions
+- 2026-10-24 · MCP: one unified server `inventory` (https://inventory-mcp.176-9-17-10.sslip.io/mcp, Bearer token held by the user) replaces the three. Tested 19:58: no token → 401; token → initialize 200, 7 tools; agency Prima 10842 with 106 active listings (offplan 55, sale 23, rent 28); the app's own MCP client (server/dist) connected and returned a 3,852-char search (cap 8,000). The user pastes the MCP_SERVERS line into Dokploy from the clipboard.
 - 2026-10-24 · `portal_inbox` table beyond spec §3: holds portal payloads we cannot parse yet (a lead needs a phone).
 - 2026-10-24 · After a handover the AI is paused "forever" (`ai_paused_until = 9999-12-31`); Resume AI clears it. One rule decides whether the AI may reply: status not personal/won/lost and not paused.
 - 2026-10-24 · A number whose newest lead is `personal` keeps its messages on that lead and never reaches the AI (otherwise a new lead would be re-classified).
