@@ -49,7 +49,7 @@ without printing any values. `.env` is never committed, and `.env.example` ships
 | `LLM_PROVIDER`, `LLM_MODEL` | First-boot defaults (`openai` or `deepinfra`); Settings changes them afterwards |
 | `MCP_SERVERS` | A JSON array of `{"name","url","headers"}` property servers |
 | `BITRIX_WEBHOOK_URL` | The Bitrix24 inbound webhook URL (it is a secret: never logged) |
-| `BITRIX_QUALIFIED_STATUS_ID` | The Bitrix lead status used when a lead is qualified |
+| `BITRIX_QUALIFIED_STATUS_ID` | The Bitrix lead status set when a lead is qualified: `PROCESSED` on Prima's portal ("Qualified, waiting for agent"). Never `CONVERTED`, which means the lead became a deal |
 | `BAYUT_WEBHOOK_SECRET`, `PF_WEBHOOK_SECRET` | Portal webhook secrets, sent as `X-Webhook-Secret` or `?token=` |
 | `AI_PAUSE_HOURS` | Optional, default 12: how long the AI stays quiet after an admin message |
 | `WEB_DIST` | Optional: the folder with the built web app (Docker sets `/app/web/dist`) |

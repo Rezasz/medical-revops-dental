@@ -5,7 +5,7 @@ next: LD-11 · push + Dokploy (needs .env credentials)
 tests: server 594/594 (+2 skipped parser suites) · web 50/50 · smoke 2/2 (2026-10-24, full gate after LD-12 hardening)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-24 19:12 +04
+updated: 2026-10-24 19:26 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -73,6 +73,7 @@ Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and r
 - 2026-10-24 · No sitemap/robots: the web rules' sitemap requirement targets marketing sites; this is a private signed-in app.
 - 2026-10-24 · Visual design follows the client's training guide (graphics only; spec stays authoritative): `docs/design.md`. LD-15 design pass added.
 - 2026-10-24 · User said "go ahead" (18:38) to the plan to push and deploy when ready; the live app still needs the .env credentials.
+- 2026-10-24 · BITRIX_QUALIFIED_STATUS_ID=PROCESSED ("Qualified, waiting for agent", ID read back from the portal by the user). Never CONVERTED: it means the lead became a deal, which Lead Desk does not create. Portal statuses: NEW New enquiry · IN_PROCESS AI qualifying · PROCESSED Qualified, waiting for agent · CONVERTED Sent to agent (success) · JUNK Not a lead · NO_REPLY No reply. The code sets only NEW (Bitrix default on add) and PROCESSED (on qualified).
 - 2026-10-24 · No router dependency: the web shell has a ~60-line history router (spec lists no router).
 
 ## Next steps
