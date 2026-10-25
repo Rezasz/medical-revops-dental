@@ -414,6 +414,25 @@ server, with filters. No AI is involved, so it costs no model tokens.
   502, unknown fields dropped, agent allowed, signed out 401); callJson test against a real SDK MCP server; web
   filter tests; local Chrome at iPhone width.
 
+## LD-24 — Listing detail: photos, brochures, full facts
+
+Asked 2026-10-25 ("if we make them clickable to show it in full with images and brochures will be better"). A tap
+on an Inventory card opens /inventory/:id with the listing in full.
+- Source: the inventory server's `get_listing` (already in the production MCP_TOOLS allowlist). Captured 2026-10-25
+  from its test stack: stored photos carry a signed link on the inventory server, valid for an hour; pending ones
+  have none. Brochures (PDF links) and YouTube videos come from its `listing_links` table, which nothing writes yet
+  (filled by hand), so production listings have none today. The description is the portal's HTML.
+- API: GET /api/inventory/:id (any signed-in user, 60/min); the id must be a UUID (400 before any call). The answer is
+  trimmed like the list plus description (as plain text: line breaks kept, tags dropped, entities decoded last),
+  amenities, stored photos and floor plans, brochures, videos, the first payment plan's installments, map position
+  and the listing agent (name, mobile, WhatsApp). Links that are not http(s) are dropped. "listing not found" →
+  404; other failures 502 with the detail in the log only.
+- Web: swipeable photos with a count and a full-screen viewer; price, title, place, Map and portal links; brochures
+  and videos; details table; payment plan; description (long ones fold); amenities; Call / WhatsApp the listing
+  agent. Back returns to the list as it was (same filters, "Show more" pages and scroll) for 5 minutes.
+- Check: route tests on the captured fixtures; plainText and helper unit tests; plants; local Chrome at iPhone and
+  desktop width against a stand-in serving the fixtures.
+
 ## As-built notes
 
 - LD-0: contracts, env, migration 001 (+ portal_inbox), db helpers, 501 stubs, test helpers, web shell. `server/src/auth/index.ts` already loads `req.user` from the signed cookie so route tasks can test with `authCookie()`; LD-2 owns and hardens it. PWA registration is the plugin-injected script (no workbox-window). TS 7 needs `rootDir` set for cross-package includes.
@@ -437,3 +456,7 @@ server, with filters. No AI is involved, so it costs no model tokens.
   hold four server connections for a pick list). All has no price sort (sale prices and rents are not comparable);
   Rent sorts by yearly rent. Plants 9/9; the number-pattern plant first slipped through (the upper bound still
   refused 1e400), so negative and exponent prices joined the 400 cases.
+- LD-24 (2026-10-25): as planned. No CSP exists, so photos load straight from the inventory server's signed links
+  (no proxy; `referrerPolicy="no-referrer"`). A photo that fails (a page left open past the hour) shows a reload
+  hint. Plants 11/11; the leak plant first slipped through (the 502 test checked only a shape mismatch), so a tool
+  error carrying an internal address joined it.

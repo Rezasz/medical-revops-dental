@@ -1,8 +1,8 @@
 import type { InventoryListing, InventoryOption, InventoryOptions, InventoryPage as Page, InventoryQuery, InventorySegment, InventorySort } from '@contracts';
 import { Construction, ExternalLink, House, KeyRound, LayoutGrid, MapPin, Search, SlidersHorizontal } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { TopbarExtra } from '../../app/Shell';
-import { navigate, useSearch } from '../../app/router';
+import { Link, navigate, useSearch } from '../../app/router';
 import { api, errorMessage } from '../../lib/api';
 import { Button, Card, Chip, Empty, Field, Notice, Select, Spinner, Tag } from '../../ui';
 import { BEDS, bedsOf, extraCount, queryFromSearch, searchFromQuery, sortsFor, withBeds, withSegment, type Beds } from './filters';
@@ -29,6 +29,12 @@ const SORT_LABELS: Record<InventorySort, string> = {
 };
 const BEDS_LABELS: Record<Beds, string> = { '': 'Any', studio: 'Studio', '1': '1', '2': '2', '3': '3', '4': '4', '5+': '5+' };
 const NO_OPTIONS: InventoryOptions = { communities: [], property_types: [], developers: [], furnishings: [] };
+const RESTORE_MS = 5 * 60_000;
+
+export { ListingDetailPage } from './ListingDetailPage';
+
+// The list as it was when a listing was opened, so Back lands on the same card with "Show more" pages kept.
+let lastList: { key: string; page: Page; scrollY: number; at: number } | null = null;
 
 /** Keeps typing instant; the URL (and the request) follow after a pause. */
 function useDraft(value: string, commit: (v: string) => void, ms = 400): [string, (v: string) => void] {
@@ -81,7 +87,7 @@ function PickOrType({ label, value, options, onChange }: { label: string; value:
   );
 }
 
-function ListingCard({ listing: l }: { listing: InventoryListing }) {
+function ListingCard({ listing: l, onOpen }: { listing: InventoryListing; onOpen: () => void }) {
   const offplan = offplanLine(l);
   const place = placeLine(l);
   const spec = [l.property_type, specLine(l)].filter(Boolean).join(' · ');
@@ -91,11 +97,16 @@ function ListingCard({ listing: l }: { listing: InventoryListing }) {
         <span className="listing-card__price">{priceLine(l)}</span>
         {l.segment && <Tag tone={SEGMENT_TONES[l.segment]}>{SEGMENT_LABELS[l.segment]}</Tag>}
       </div>
-      {l.title && (
-        <div className="listing-card__title" dir="auto">
-          {l.title}
-        </div>
-      )}
+      {/* Its ::after covers the card, so a tap anywhere opens the listing; the portal link sits above it. */}
+      <Link to={`/inventory/${l.id}`} className="listing-card__open" onClick={onOpen}>
+        {l.title ? (
+          <span className="listing-card__title" dir="auto">
+            {l.title}
+          </span>
+        ) : (
+          <span className="sr-only">Open listing</span>
+        )}
+      </Link>
       {spec && <div className="listing-card__line">{spec}</div>}
       {place && (
         <div className="listing-card__line listing-card__place">
@@ -134,7 +145,8 @@ export function InventoryPage() {
   const [text, setText] = useDraft(q.text ?? '', (v) => put({ text: v.trim() || undefined }), 300);
   const [options, setOptions] = useState<InventoryOptions>(NO_OPTIONS);
   const [more, setMore] = useState(extraCount(q) > 0);
-  const [results, setResults] = useState<Results>({ key, page: null, error: null });
+  const restored = useRef(lastList && lastList.key === key && Date.now() - lastList.at < RESTORE_MS ? lastList : null);
+  const [results, setResults] = useState<Results>({ key, page: restored.current?.page ?? null, error: null });
   const [loadingMore, setLoadingMore] = useState(false);
 
   useEffect(() => {
@@ -143,6 +155,13 @@ export function InventoryPage() {
   }, []);
 
   useEffect(() => {
+    const y = restored.current?.scrollY;
+    if (y) requestAnimationFrame(() => window.scrollTo(0, y));
+  }, []);
+
+  useEffect(() => {
+    if (restored.current?.key === key) return;
+    restored.current = null;
     let live = true;
     setResults({ key, page: null, error: null });
     api('GET /api/inventory', { query: q }).then(
@@ -306,7 +325,9 @@ export function InventoryPage() {
         </p>
       )}
       {page && page.total === 0 && <Empty>No listings match.</Empty>}
-      {page?.items.map((l) => <ListingCard key={l.id} listing={l} />)}
+      {page?.items.map((l) => (
+        <ListingCard key={l.id} listing={l} onOpen={() => (lastList = { key, page, scrollY: window.scrollY, at: Date.now() })} />
+      ))}
       {page && page.items.length < page.total && (
         <Button variant="secondary" block busy={loadingMore} onClick={() => void showMore()}>
           Show more ({page.total - page.items.length} left)

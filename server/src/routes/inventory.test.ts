@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { InventoryOptions, InventoryPage } from '../contracts.js';
+import type { InventoryListingDetail, InventoryOptions, InventoryPage } from '../contracts.js';
+import { plainText } from './inventory.js';
 import { authCookie, buildTestApp, captureLogger, fakeTools, seedAgent, type TestApp } from '../../test/helpers.js';
 
 // Fixtures are the real inventory server's answers (test/fixtures/inventory/README.md).
@@ -9,6 +10,10 @@ const fixture = (name: string): unknown =>
 const SEARCH_ALL = fixture('search_all.json') as { total: number; items: Record<string, unknown>[] };
 const COMMUNITIES = (fixture('summary_community.json') as { result: Record<string, unknown>[] }).result;
 const PROPERTY_TYPES = (fixture('summary_property_type.json') as { result: Record<string, unknown>[] }).result;
+const DETAIL_OFFPLAN = fixture('detail_offplan.json') as Record<string, unknown> & { id: string; media: Record<string, unknown>[] };
+const DETAIL_RENT = fixture('detail_rent_no_photos.json') as Record<string, unknown> & { id: string };
+// The real server's error text for an unknown id, as callJson throws it.
+const NOT_FOUND = (fixture('detail_missing.raw.json') as { content: string[] }).content[0]!;
 
 let t: TestApp | undefined;
 afterEach(async () => {
@@ -228,5 +233,143 @@ describe('GET /api/inventory/options', () => {
   it('answers empty lists when the server has no summary tool, so the page falls back to typing', async () => {
     const { cookie } = await signedIn(fakeTools({ inventory__search_listings: { run: () => JSON.stringify(SEARCH_ALL) } }));
     expect((await get('/api/inventory/options', cookie)).json()).toEqual({ communities: [], property_types: [], developers: [], furnishings: [] });
+  });
+});
+
+function detailTools(answer: (args: Record<string, unknown>) => unknown) {
+  return fakeTools({ inventory__get_listing: { run: (args) => JSON.stringify(answer(args as Record<string, unknown>)) } });
+}
+
+describe('GET /api/inventory/:id', () => {
+  const url = `/api/inventory/${DETAIL_OFFPLAN.id}`;
+
+  it('signed out is 401 and runs no tool', async () => {
+    const { tools } = await signedIn(detailTools(() => DETAIL_OFFPLAN));
+    expect((await get(url)).statusCode).toBe(401);
+    expect(tools.calls).toEqual([]);
+  });
+
+  it('shows one listing in full: stored photos, brochures, video, payment plan, agent', async () => {
+    const { cookie, tools } = await signedIn(detailTools(() => DETAIL_OFFPLAN));
+    const res = await get(url, cookie);
+    expect(res.statusCode).toBe(200);
+    expect(tools.calls).toEqual([{ name: 'inventory__get_listing', args: { listing_id: DETAIL_OFFPLAN.id } }]);
+    const d = res.json<InventoryListingDetail>();
+    expect(d).toMatchObject({ id: DETAIL_OFFPLAN.id, title: 'High Floor | Creek Tower View | Motivated Seller', segment: 'offplan', price: 2030000 });
+    // 10 photos, one still pending on the server: only the 9 stored ones have a picture to show.
+    expect(DETAIL_OFFPLAN.media).toHaveLength(10);
+    expect(d.photos).toHaveLength(9);
+    expect(d.photos[0]).toEqual({ url: DETAIL_OFFPLAN.media[0]!.url, kind: 'photo' });
+    expect(d.brochures).toEqual([
+      { url: 'https://prima-example.test/brochures/tower.pdf', title: 'Tower brochure' },
+      { url: 'https://prima-example.test/brochures/plans.pdf', title: null },
+    ]);
+    expect(d.videos).toEqual([{ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', title: 'Walkthrough' }]);
+    expect(d.installments).toHaveLength(7);
+    expect(d.installments[0]).toEqual({ pct: 10, stage: 'pre_handover', description: 'On January 2026' });
+    expect(d.amenities).toContain('Swimming Pool');
+    expect(d.agent).toEqual({ name: 'Niloofar Toreihi', phone: '+971523675199', whatsapp: '971545695868' });
+    expect(d.latitude).toBeCloseTo(25.2, 1);
+    expect(d.description).toMatch(/^Prima Luxury Real Estate is pleased/);
+    expect(d.description).toContain('\nProperty Details\nBedrooms: 1');
+    expect(d.description).not.toMatch(/<|&nbsp;/);
+    for (const internal of ['media', 'cover_media_id', 'agency_id', 'source_listing_id', 'dld_property_id', 'payment_plans', 'status']) {
+      expect(d).not.toHaveProperty(internal);
+    }
+  });
+
+  it('is open to agents, and a listing without photos or brochures shows empty lists', async () => {
+    const { cookie } = await signedIn(detailTools(() => DETAIL_RENT), 'agent');
+    const res = await get(`/api/inventory/${DETAIL_RENT.id}`, cookie);
+    expect(res.statusCode).toBe(200);
+    expect(res.json<InventoryListingDetail>()).toMatchObject({ segment: 'rent', photos: [], brochures: [], videos: [], installments: [] });
+  });
+
+  it('refuses an id that is not a UUID without calling the server', async () => {
+    const { cookie, tools } = await signedIn(detailTools(() => DETAIL_OFFPLAN));
+    for (const bad of ['not-a-uuid', '1', `${DETAIL_OFFPLAN.id}x`]) {
+      const res = await get(`/api/inventory/${bad}`, cookie);
+      expect(res.statusCode, bad).toBe(400);
+    }
+    expect(tools.calls).toEqual([]);
+  });
+
+  it('answers 404 for a listing the server does not have', async () => {
+    const { cookie } = await signedIn(
+      fakeTools({
+        inventory__get_listing: {
+          run: () => {
+            throw new Error(NOT_FOUND);
+          },
+        },
+      }),
+    );
+    const res = await get(url, cookie);
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toMatchObject({ error: 'not_found' });
+  });
+
+  it('drops photos, brochures and videos whose link is not http(s)', async () => {
+    const { cookie } = await signedIn(
+      detailTools(() => ({
+        ...DETAIL_OFFPLAN,
+        media: [
+          { id: 'a', kind: 'photo', status: 'stored', url: 'javascript:alert(1)' },
+          { id: 'b', kind: 'video', status: 'stored', url: 'https://cdn.example/clip.mp4' },
+          { id: 'c', kind: 'floor_plan', status: 'stored', url: 'https://inv.example/media/x?sig=1' },
+        ],
+        brochures: [{ url: 'data:application/pdf;base64,AAAA', title: 'x' }, { url: 'https://a.example/b.pdf', title: 7 }],
+        youtube_videos: [{ url: 'vbscript:x', title: 'y' }],
+        agent: 'not an object',
+      })),
+    );
+    const d = (await get(url, cookie)).json<InventoryListingDetail>();
+    expect(d.photos).toEqual([{ url: 'https://inv.example/media/x?sig=1', kind: 'floor_plan' }]);
+    expect(d.brochures).toEqual([{ url: 'https://a.example/b.pdf', title: null }]);
+    expect(d.videos).toEqual([]);
+    expect(d.agent).toBeNull();
+  });
+
+  it('answers 503 without a get_listing tool, and 502 on any other failure', async () => {
+    let r = await signedIn(inventoryTools());
+    expect((await get(url, r.cookie)).statusCode).toBe(503);
+    await t!.cleanup();
+    r = await signedIn(detailTools(() => ({ rows: [] })));
+    const res = await get(url, r.cookie);
+    expect(res.statusCode).toBe(502);
+    expect(res.json()).toMatchObject({ error: 'inventory_error' });
+    await t!.cleanup();
+    r = await signedIn(
+      fakeTools({
+        inventory__get_listing: {
+          run: () => {
+            throw new Error('Error executing tool get_listing: db at 10.0.0.5 down');
+          },
+        },
+      }),
+    );
+    const failed = await get(url, r.cookie);
+    expect(failed.statusCode).toBe(502);
+    expect(failed.body).not.toContain('10.0.0.5');
+  });
+});
+
+describe('plainText', () => {
+  it('keeps line breaks and paragraphs, drops tags and decodes entities', () => {
+    expect(plainText('One<br />Two<br><br/>Three')).toBe('One\nTwo\n\nThree');
+    expect(plainText('<p>A &amp; B</p><p>C&nbsp;&lt;3 &#39;x&#39; &#x41;</p>')).toBe('A & B\n\nC <3 \'x\' A');
+    expect(plainText('<ul><li>Pool</li><li>Gym</li></ul>')).toBe('• Pool\n• Gym');
+    expect(plainText('a<br><br><br><br>b')).toBe('a\n\nb');
+  });
+
+  it('turns markup into text, never into tags', () => {
+    expect(plainText('<script>alert(1)</script>Hi')).toBe('alert(1)Hi');
+    // An escaped tag stays visible text; the page renders it as text, so it never runs.
+    expect(plainText('&lt;img src=x onerror=alert(1)&gt;')).toBe('<img src=x onerror=alert(1)>');
+  });
+
+  it('answers null for nothing to show', () => {
+    expect(plainText(null)).toBeNull();
+    expect(plainText('  <br/> ')).toBeNull();
   });
 });

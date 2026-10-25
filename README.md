@@ -122,10 +122,18 @@ progress, down payment and payment after handover. The community, property type,
 come from the server's own values with counts (`market_summary`, cached 10 minutes); without that tool they become
 text boxes. 50 listings at a time, **Show more** for the next 50; each card links to the listing on Bayut. Filters
 stay in the address, so a filtered list can be shared.
+
+A tap on a card opens the listing in full (`/inventory/<id>`, `GET /api/inventory/:id` → `get_listing`): swipeable
+photos with a full-screen view, brochures and videos, the details, the off-plan payment plan, the description,
+amenities, a map link and Call / WhatsApp for the listing agent. Back returns to the list where it was.
+- Photos are the inventory server's signed links, valid for an hour; a page left open longer asks for a reload.
+- Brochures and videos show when the inventory has them (its `listing_links` table; nothing fills it automatically
+  yet).
 - It calls the server's `search_listings` directly (`GET /api/inventory`). No AI is involved, so it costs no model
   tokens. Only the filters above reach the server, always for active listings.
 - It finds the tool by name (`*__search_listings`), so it works whatever the server is called in `MCP_SERVERS`, as
-  long as `MCP_TOOLS` lets `search_listings` (and `market_summary` for the pick lists) through. No server: the page
+  long as `MCP_TOOLS` lets `search_listings` (and `market_summary` for the pick lists, `get_listing` for a listing in
+  full) through. No server: the page
   says the inventory is not connected.
 
 ## Playground (admin)

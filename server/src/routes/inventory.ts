@@ -6,6 +6,9 @@ import {
   INVENTORY_SORTS,
   RENT_FREQUENCIES,
   SALE_TYPES,
+  type InventoryInstallment,
+  type InventoryLink,
+  type InventoryListingDetail,
   type InventoryOption,
   type InventoryOptions,
   type InventoryPage,
@@ -107,6 +110,67 @@ const listing = z.object({
   furnishing: str,
   listed_at: str,
 });
+const httpUrl = z.string().regex(/^https?:\/\//i);
+const media = z.object({ kind: z.string(), status: z.string(), url: httpUrl.optional().catch(undefined) });
+const link = z.object({ url: httpUrl.nullable().catch(null), title: str });
+const installment = z.object({ pct: n, stage: str, description: str });
+// get_listing's answer: the summary plus the full facts, trimmed the same way (no ids of other systems, no DLD numbers).
+const detail = listing.extend({
+  description: str,
+  amenities: z.array(z.string()).catch([]),
+  latitude: n,
+  longitude: n,
+  media: z.array(media.nullable().catch(null)).catch([]),
+  brochures: z.array(link.nullable().catch(null)).catch([]),
+  youtube_videos: z.array(link.nullable().catch(null)).catch([]),
+  payment_plans: z.array(z.object({ installments: z.array(installment.nullable().catch(null)).catch([]) }).nullable().catch(null)).catch([]),
+  agent: z.object({ name: str, phone: str, mobile: str, whatsapp: str }).nullable().catch(null),
+});
+const LISTING_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PHOTO_KINDS = new Set(['photo', 'floor_plan']);
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+
+/** A portal description (HTML) as plain text: line breaks and paragraphs kept, tags dropped, entities decoded. */
+export function plainText(html: string | null): string | null {
+  if (!html) return null;
+  const text = html
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li|h[1-6])\s*>/gi, '\n\n')
+    .replace(/<li[^>]*>/gi, '• ')
+    .replace(/<[^>]*>/g, '')
+    // Decoded last, so an escaped tag ends up as text, never as markup.
+    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
+      if (e[0] !== '#') return ENTITIES[e.toLowerCase()] ?? m;
+      const code = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1));
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m;
+    })
+    .split('\n')
+    .map((line) => line.trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/\n\n(?=• )/g, '\n')
+    .trim();
+  return text || null;
+}
+
+function toDetail(d: z.infer<typeof detail>): InventoryListingDetail {
+  const { media: m, brochures, youtube_videos, payment_plans, agent, description, ...rest } = d;
+  const links = (xs: (z.infer<typeof link> | null)[]): InventoryLink[] =>
+    xs.flatMap((x) => (x?.url ? [{ url: x.url, title: x.title }] : []));
+  return {
+    ...rest,
+    description: plainText(description),
+    photos: m.flatMap((x) =>
+      x && x.status === 'stored' && x.url && PHOTO_KINDS.has(x.kind) ? [{ url: x.url, kind: x.kind as 'photo' | 'floor_plan' }] : [],
+    ),
+    brochures: links(brochures),
+    videos: links(youtube_videos),
+    installments: (payment_plans.find((p) => p !== null)?.installments ?? []).filter((i): i is InventoryInstallment => i !== null),
+    agent: agent && { name: agent.name, phone: agent.mobile ?? agent.phone, whatsapp: agent.whatsapp },
+  };
+}
+
 const searchAnswer = z.object({ total: z.number().int().nonnegative(), items: z.array(listing) });
 const summaryAnswer = z.array(z.object({ key: z.unknown(), listings: z.number() }).loose());
 
@@ -145,6 +209,26 @@ export async function inventoryRoutes(app: FastifyInstance, deps: AppDeps): Prom
         return failed(req, reply, tool, err);
       }
       return { total: answer.total, offset, items: answer.items };
+    },
+  );
+
+  app.get(
+    '/api/inventory/:id',
+    { preHandler: requireUser, config: { rateLimit: { max: 60, timeWindow: '1 minute' } } },
+    async (req, reply): Promise<InventoryListingDetail | FastifyReply> => {
+      const { id } = req.params as { id: string };
+      if (!LISTING_ID.test(id)) return sendError(reply, 400, 'invalid_id', 'Not a listing id.');
+      const tool = findTool(deps, 'get_listing');
+      if (!tool) return sendError(reply, 503, 'inventory_unavailable', 'The inventory server is not connected.');
+      let answer;
+      try {
+        answer = detail.parse(await deps.tools.callJson(tool, { listing_id: id }, AbortSignal.timeout(CALL_TIMEOUT_MS)));
+      } catch (err) {
+        // The listing went since the list was loaded (or the link is stale).
+        if (err instanceof Error && /listing not found$/.test(err.message)) return sendError(reply, 404, 'not_found', 'This listing is no longer in the inventory.');
+        return failed(req, reply, tool, err);
+      }
+      return toDetail(answer);
     },
   );
 

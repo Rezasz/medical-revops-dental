@@ -627,6 +627,40 @@ export interface InventoryOption {
   listings: number;
 }
 
+/** A brochure (PDF) or a video of the agency's own; url is always http(s). */
+export interface InventoryLink {
+  url: string;
+  title: string | null;
+}
+
+export interface InventoryPhoto {
+  /** signed by the inventory server; expires within the hour */
+  url: string;
+  kind: 'photo' | 'floor_plan';
+}
+
+export interface InventoryInstallment {
+  pct: number | null;
+  stage: string | null;
+  description: string | null;
+}
+
+/** One listing in full (LD-24), from get_listing. */
+export interface InventoryListingDetail extends InventoryListing {
+  /** plain text: the portal's HTML with line breaks kept and tags dropped */
+  description: string | null;
+  amenities: string[];
+  /** stored photos and floor plans in the server's order; ones still downloading are left out */
+  photos: InventoryPhoto[];
+  brochures: InventoryLink[];
+  videos: InventoryLink[];
+  /** the first payment plan's installments; empty when there is none */
+  installments: InventoryInstallment[];
+  latitude: number | null;
+  longitude: number | null;
+  agent: { name: string | null; phone: string | null; whatsapp: string | null } | null;
+}
+
 /** Pick-list values for the filters, from market_summary; empty when the server has none. */
 export interface InventoryOptions {
   communities: InventoryOption[];
@@ -825,6 +859,7 @@ export interface Api {
   // inventory (LD-23) — any signed-in user
   'GET /api/inventory': { query: InventoryQuery; res: InventoryPage };
   'GET /api/inventory/options': { res: InventoryOptions };
+  'GET /api/inventory/:id': { params: { id: string }; res: InventoryListingDetail };
 
   // push notifications (LD-19) — any signed-in user, for their own devices
   'GET /api/push/key': { res: PushKeyResponse };
@@ -882,6 +917,7 @@ export const API_ROUTES = [
   'POST /api/playground/transcribe',
   'GET /api/inventory',
   'GET /api/inventory/options',
+  'GET /api/inventory/:id',
   'GET /api/push/key',
   'POST /api/push/subscribe',
   'POST /api/push/unsubscribe',
