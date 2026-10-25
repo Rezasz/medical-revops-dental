@@ -1,8 +1,9 @@
 import type { Category, LeadStatus, Message, PlaybookField } from '@contracts';
-import { Check, CircleAlert, Construction, House, KeyRound, Mic, Sparkles, type LucideIcon } from 'lucide-react';
+import { Check, CircleAlert, Construction, House, KeyRound, Mic, Shapes, Sparkles, type LucideIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react';
 import { errorMessage } from '../lib/api';
-import { CATEGORY_TONES, STATUS_LABELS, STATUS_TONES, categoryLabel, initials, shortTime, voiceNote, type Tone } from '../lib/format';
+import { STATUS_LABELS, STATUS_TONES, initials, shortTime, voiceNote, type Tone } from '../lib/format';
+import { typeLabel, typeTint, typeTone, useLeadTypes } from '../lib/leadTypes';
 
 export function Card({ title, action, children, className = '', onClick }: {
   title?: ReactNode;
@@ -57,11 +58,21 @@ export function StatusTag({ status }: { status: LeadStatus }) {
   );
 }
 
-/** Off-plan, secondary and rental icons, shared by the filter chips, playbook cards and agent form. */
-export const CATEGORY_ICONS: Record<Category, LucideIcon> = { offplan: Construction, secondary: House, rental: KeyRound };
+const BUILT_IN_ICONS: Record<string, LucideIcon> = { offplan: Construction, secondary: House, rental: KeyRound };
+
+/** A lead type's icon for the filter chips, playbook cards and agent form; added types share one. */
+export function typeIcon(c: Category): LucideIcon {
+  return BUILT_IN_ICONS[c] ?? Shapes;
+}
 
 export function CategoryTag({ category }: { category: Category | null }) {
-  return <Tag tone={category ? CATEGORY_TONES[category] : 'muted'}>{categoryLabel(category)}</Tag>;
+  const types = useLeadTypes();
+  return <Tag tone={typeTone(category)}>{typeLabel(types, category)}</Tag>;
+}
+
+/** The type's name as text, kept in step with the admin's renames. */
+export function CategoryName({ category }: { category: Category | null }) {
+  return <>{typeLabel(useLeadTypes(), category)}</>;
 }
 
 /** "+971" for UAE numbers, else "+" and the first two digits: stands in for initials when a lead has no name. */
@@ -85,7 +96,7 @@ export function Avatar({ name, size = 40, tone = 'navy', category }: {
   const style: CSSProperties = { width: size, height: size, fontSize: size * (isPhone ? 0.27 : 0.38) };
   if (category === undefined) style.background = tone === 'gold' ? 'var(--gold)' : tone === 'teal' ? 'var(--teal)' : 'var(--navy)';
   return (
-    <span className={`avatar ${category === undefined ? '' : `avatar--${category ?? 'none'}`}`} style={style} aria-hidden>
+    <span className={`avatar ${category === undefined ? '' : `avatar--${typeTint(category)}`}`} style={style} aria-hidden>
       {text}
     </span>
   );

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AiEngine, Category, Playbook, TestChatRequest, TestChatResponse } from '../contracts.js';
+import type { AiEngine, ApiError, Category, LeadType, Playbook, TestChatRequest, TestChatResponse } from '../contracts.js';
 import { SEED_PLAYBOOKS, createAiEngine, ensureSeedPlaybooks } from '../ai/index.js';
 import { getPlaybook } from '../db/index.js';
 import { authCookie, buildTestApp, fakeChatModel, seedAgent, type TestApp } from '../../test/helpers.js';
@@ -21,6 +21,7 @@ const testReq: TestChatRequest = { transcript: [{ role: 'lead', text: 'hi' }] };
 
 const ROUTES = [
   { method: 'GET', url: '/api/playbooks' },
+  { method: 'POST', url: '/api/playbooks', payload: { label: 'Commercial', when_to_use: 'Offices.' } },
   { method: 'PUT', url: '/api/playbooks/rental', payload: valid },
   { method: 'POST', url: '/api/playbooks/rental/test', payload: testReq },
 ] as const;
@@ -39,11 +40,61 @@ describe('playbook routes are admin only', () => {
 });
 
 describe('GET /api/playbooks', () => {
-  it('lists the three playbooks', async () => {
+  it('lists the three playbooks in their order', async () => {
     const { t, cookie } = await admin();
     const res = await t.app.inject({ method: 'GET', url: '/api/playbooks', headers: { cookie } });
     expect(res.statusCode).toBe(200);
-    expect(res.json<Playbook[]>().map((p) => p.category)).toEqual(['offplan', 'rental', 'secondary']);
+    expect(res.json<Playbook[]>().map((p) => p.category)).toEqual(['offplan', 'secondary', 'rental']);
+  });
+});
+
+describe('POST /api/playbooks', () => {
+  const create = (t: TestApp, cookie: string, payload: object) => t.app.inject({ method: 'POST', url: '/api/playbooks', headers: { cookie }, payload });
+
+  it('adds a lead type with a starter playbook', async () => {
+    const { t, cookie } = await admin();
+    const res = await create(t, cookie, { label: '  Holiday homes ', when_to_use: 'Short stays for visitors.' });
+    expect(res.statusCode).toBe(201);
+    expect(res.json<Playbook>()).toMatchObject({ category: 'holiday_homes', label: 'Holiday homes', active: true, built_in: false });
+    expect(getPlaybook(t.db, 'holiday_homes')!.when_to_use).toBe('Short stays for visitors.');
+  });
+
+  it('409s a name already used', async () => {
+    const { t, cookie } = await admin();
+    const res = await create(t, cookie, { label: 'Off-Plan', when_to_use: 'x' });
+    expect(res.statusCode).toBe(409);
+    expect(res.json<ApiError>().error).toBe('name_taken');
+  });
+
+  for (const [what, payload] of [
+    ['an empty name', { label: ' ', when_to_use: 'x' }],
+    ['a name over 40 characters', { label: 'x'.repeat(41), when_to_use: 'x' }],
+    ['no when-to-use line', { label: 'Commercial' }],
+  ] as const) {
+    it(`rejects ${what} with 400`, async () => {
+      const { t, cookie } = await admin();
+      expect((await create(t, cookie, payload)).statusCode).toBe(400);
+      expect((await t.app.inject({ method: 'GET', url: '/api/playbooks', headers: { cookie } })).json<Playbook[]>()).toHaveLength(3);
+    });
+  }
+});
+
+describe('GET /api/categories', () => {
+  it('gives any signed-in user the names, retired types included; signed out 401', async () => {
+    const { t, cookie } = await admin();
+    await t.app.inject({ method: 'POST', url: '/api/playbooks', headers: { cookie }, payload: { label: 'Commercial', when_to_use: 'Offices.' } });
+    await t.app.inject({ method: 'PUT', url: '/api/playbooks/commercial', headers: { cookie }, payload: { ...valid, label: 'Commercial', active: false } });
+    const agent = seedAgent(t.db);
+    const agentCookie = authCookie(t.app, t.db, { role: 'agent', agent_id: agent.id });
+    const res = await t.app.inject({ url: '/api/categories', headers: { cookie: agentCookie } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json<LeadType[]>()).toEqual([
+      { category: 'offplan', label: 'Off-plan', active: true, built_in: true },
+      { category: 'secondary', label: 'Secondary', active: true, built_in: true },
+      { category: 'rental', label: 'Rental', active: true, built_in: true },
+      { category: 'commercial', label: 'Commercial', active: false, built_in: false },
+    ]);
+    expect((await t.app.inject({ url: '/api/categories' })).statusCode).toBe(401);
   });
 });
 
@@ -79,6 +130,19 @@ describe('PUT /api/playbooks/:category', () => {
       expect(getPlaybook(t.db, 'rental')).toEqual(before);
     });
   }
+
+  it('renames a type; a built-in one cannot be retired', async () => {
+    const { t, cookie } = await admin();
+    const res = await t.app.inject({ method: 'PUT', url: '/api/playbooks/rental', headers: { cookie }, payload: { ...valid, label: 'Lettings', active: false } });
+    expect(res.json<Playbook>()).toMatchObject({ label: 'Lettings', active: true });
+  });
+
+  it('409s renaming a type to another type\'s name', async () => {
+    const { t, cookie } = await admin();
+    const res = await t.app.inject({ method: 'PUT', url: '/api/playbooks/rental', headers: { cookie }, payload: { ...valid, label: 'secondary' } });
+    expect(res.statusCode).toBe(409);
+    expect(getPlaybook(t.db, 'rental')!.label).toBe('Rental');
+  });
 
   it('404s an unknown category', async () => {
     const { t, cookie } = await admin();

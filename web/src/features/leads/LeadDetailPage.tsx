@@ -3,8 +3,8 @@ import { Pause, Play, SendHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { TopbarExtra } from '../../app/Shell';
 import { api } from '../../lib/api';
-import { SOURCE_LABELS, STATUS_LABELS, categoryLabel, fullTime } from '../../lib/format';
-import { Avatar, Button, Card, CollectedChips, Notice, Select, Spinner, StatusTag, CategoryTag, Transcript, useAction } from '../../ui';
+import { SOURCE_LABELS, STATUS_LABELS, fullTime } from '../../lib/format';
+import { Avatar, Button, Card, CategoryName, CollectedChips, Notice, Select, Spinner, StatusTag, CategoryTag, Transcript, useAction } from '../../ui';
 import './leads.css';
 import { usePolling } from './usePolling';
 
@@ -58,7 +58,7 @@ function Detail({ detail, onChange, loadError, params }: {
             </span>
             <span className="lead-head__status">
               <span className={`lead-head__dot ${ai_paused ? 'lead-head__dot--paused' : ''}`} aria-hidden />
-              {aiLine} · {categoryLabel(lead.category)}
+              {aiLine} · <CategoryName category={lead.category} />
             </span>
           </div>
         </div>

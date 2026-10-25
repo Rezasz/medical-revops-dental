@@ -14,12 +14,19 @@ describe('filtersToQuery', () => {
 });
 
 describe('queryFromSearch', () => {
+  it('keeps a lead type the admin added once it is known', () => {
+    const search = new URLSearchParams('category=commercial');
+    expect(queryFromSearch(search, ['offplan']).category).toBe('');
+    expect(queryFromSearch(search, ['offplan', 'commercial']).category).toBe('commercial');
+  });
+
+
   it('round-trips through the URL', () => {
     const f = { category: 'offplan', status: 'qualified', source: 'whatsapp', needsAgent: true, attention: false, q: 'dubai' };
-    expect(queryFromSearch(new URLSearchParams(filtersToSearch(f)))).toEqual(f);
+    expect(queryFromSearch(new URLSearchParams(filtersToSearch(f)), ['offplan', 'rental'])).toEqual(f);
   });
   it('ignores unknown enum values', () => {
-    expect(queryFromSearch(new URLSearchParams('category=villa&status=zzz&source=x&needs_agent=0'))).toEqual(EMPTY_FILTERS);
+    expect(queryFromSearch(new URLSearchParams('category=villa&status=zzz&source=x&needs_agent=0'), ['offplan', 'rental'])).toEqual(EMPTY_FILTERS);
   });
   it('gives an empty string when nothing is set', () => {
     expect(filtersToSearch(EMPTY_FILTERS)).toBe('');

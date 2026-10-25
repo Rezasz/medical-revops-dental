@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AgentCardData, AgentReportRow, ApiError, ReportOverview } from '../contracts.js';
+import { ensureSeedPlaybooks } from '../ai/index.js';
 import { changeLeadStatus } from '../db/index.js';
 import { authCookie, buildTestApp, seedAgent, seedLead, type TestApp } from '../../test/helpers.js';
 
@@ -14,6 +15,7 @@ const SMALL = '?from=2026-10-01&to=2026-10-31';
 
 async function setup() {
   t = await buildTestApp();
+  ensureSeedPlaybooks(t.db);
   const alice = seedAgent(t.db, { first_name: 'Alice' });
   const bob = seedAgent(t.db, { first_name: 'Bob' });
   // a lead per agent, assigned now (inside any range that includes today)

@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
   AGENT_SETTABLE_STATUSES,
-  CATEGORIES,
+  CATEGORY_KEY_PATTERN,
   LEAD_STATUSES,
   SOURCES,
   type Lead,
@@ -31,7 +31,7 @@ import { normalisePhone } from '../lib/phone.js';
 const LIST_LIMIT = 500;
 
 const listQuery = z.object({
-  category: z.enum(CATEGORIES).optional(),
+  category: z.string().regex(new RegExp(CATEGORY_KEY_PATTERN)).optional(),
   status: z.enum(LEAD_STATUSES).optional(),
   source: z.enum(SOURCES).optional(),
   needs_agent: z.literal('1').optional(),
@@ -111,6 +111,7 @@ export async function leadRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
     const query = listQuery.safeParse(req.query);
     if (!query.success) return invalid(reply, query.error);
     const f = query.data;
+    if (f.category && !getPlaybook(deps.db, f.category)) return sendError(reply, 400, 'invalid_query', 'category: unknown lead type');
     const agentId = scopeOf(req);
 
     const where: string[] = [];

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Agent, AssignResult, LeadDetail, LeadEvent, LeadListItem, LeadStatus } from '../contracts.js';
+import { createPlaybook, ensureSeedPlaybooks } from '../ai/index.js';
 import { changeLeadStatus, getLead, insertMessage, updateLeadFields } from '../db/index.js';
 import {
   authCookie,
@@ -21,6 +22,7 @@ afterEach(async () => {
 
 async function setup(overrides: Parameters<typeof buildTestApp>[0] = {}) {
   t = await buildTestApp(overrides);
+  ensureSeedPlaybooks(t.db);
   const admin = authCookie(t.app, t.db, { role: 'admin' });
   const agentCookie = (a: Agent) => authCookie(t!.app, t!.db, { role: 'agent', agent_id: a.id });
   return { t, admin, agentCookie };
@@ -125,6 +127,15 @@ describe('GET /api/leads (admin)', () => {
     expect(await ids('?needs_agent=1')).toEqual([offplan.id]);
     expect(await ids('?attention=1')).toEqual([flagged.id]);
     expect(await ids('?category=offplan&status=chatting&source=propertyfinder')).toEqual([flagged.id]);
+  });
+
+  it('filters by a lead type the admin added', async () => {
+    const { admin } = await setup();
+    createPlaybook(t!.db, { label: 'Commercial', when_to_use: 'Offices.' });
+    const shop = seedLead(t!.db, { category: 'commercial' });
+    seedLead(t!.db, { category: 'rental' });
+    const res = await t!.app.inject({ url: '/api/leads?category=commercial', headers: { cookie: admin } });
+    expect(res.json<LeadListItem[]>().map((l) => l.id)).toEqual([shop.id]);
   });
 
   it('rejects unknown filter values', async () => {

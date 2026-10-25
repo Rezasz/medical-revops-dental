@@ -96,7 +96,7 @@ describe('buildTemplateValues', () => {
   } as Lead;
 
   it('builds every placeholder, falling back to the phone for a missing name', () => {
-    const v = buildTemplateValues(lead, agent({ id: 1, first_name: 'Sara' }), 'https://x.test');
+    const v = buildTemplateValues(lead, agent({ id: 1, first_name: 'Sara' }), 'https://x.test', 'Off-plan');
     expect(v).toEqual({
       lead_name: '+971551234567',
       lead_phone: '+971551234567',
@@ -111,7 +111,7 @@ describe('buildTemplateValues', () => {
   });
 
   it('leaves category, summary and listing_ref empty when the lead has none', () => {
-    const v = buildTemplateValues({ ...lead, category: null, summary: null, listing_ref: null }, agent({ id: 1 }), 'https://x.test');
+    const v = buildTemplateValues({ ...lead, category: null, summary: null, listing_ref: null }, agent({ id: 1 }), 'https://x.test', '');
     expect(v.category).toBe('');
     expect(v.summary).toBe('');
     expect(v.listing_ref).toBe('');

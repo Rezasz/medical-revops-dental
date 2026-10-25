@@ -1,8 +1,9 @@
-import { CATEGORIES, CATEGORY_LABELS, type Category, type Playbook, type PlaybookInput } from '@contracts';
-import { Sparkles } from 'lucide-react';
+import type { Category, Playbook, PlaybookInput } from '@contracts';
+import { Plus, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useReducer, useState } from 'react';
 import { api, errorMessage } from '../../lib/api';
-import { Button, CATEGORY_ICONS, Card, Field, Notice, SectionLabel, Spinner, Toggle, useAction } from '../../ui';
+import { setLeadTypes } from '../../lib/leadTypes';
+import { Button, Card, Field, Notice, SectionLabel, Spinner, Toggle, typeIcon, useAction } from '../../ui';
 import { duplicateKeys, fieldsReducer, rowsFromFields, rowsToFields } from './fields';
 import './playbooks.css';
 import { TestChat } from './TestChat';
@@ -10,37 +11,102 @@ import { TestChat } from './TestChat';
 export function PlaybooksPage() {
   const [playbooks, setPlaybooks] = useState<Playbook[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [category, setCategory] = useState<Category>('offplan');
+  const [category, setCategory] = useState<Category | typeof NEW>('offplan');
 
   useEffect(() => {
     api('GET /api/playbooks').then(setPlaybooks, (err) => setError(errorMessage(err)));
   }, []);
 
+  // Every other screen names types from the shared list, so it follows each change made here.
+  const update = (next: Playbook[]) => {
+    setPlaybooks(next);
+    setLeadTypes(next.map(({ category, label, active, built_in }) => ({ category, label, active, built_in })));
+  };
+
   return (
     <div className="stack">
-      <div className="cat-cards" role="group" aria-label="Category">
-        {CATEGORIES.map((c) => {
-          const Icon = CATEGORY_ICONS[c];
+      <div className="cat-cards" role="group" aria-label="Lead type">
+        {playbooks?.map((p) => {
+          const Icon = typeIcon(p.category);
           return (
-            <button key={c} type="button" aria-pressed={c === category} onClick={() => setCategory(c)}>
+            <button
+              key={p.category}
+              type="button"
+              className={p.active ? undefined : 'cat-cards__retired'}
+              aria-pressed={p.category === category}
+              onClick={() => setCategory(p.category)}
+            >
               <Icon size={22} aria-hidden />
-              {CATEGORY_LABELS[c]}
+              {p.label}
+              {!p.active && <span className="cat-cards__note">Retired</span>}
             </button>
           );
         })}
+        {playbooks && (
+          <button type="button" aria-pressed={category === NEW} onClick={() => setCategory(NEW)}>
+            <Plus size={22} aria-hidden />
+            New type
+          </button>
+        )}
       </div>
       {error && <Notice tone="error">{error}</Notice>}
       {!playbooks && !error && <Spinner />}
+      {category === NEW && playbooks && (
+        <NewTypeCard
+          onCreated={(made) => {
+            update([...playbooks, made]);
+            setCategory(made.category);
+          }}
+        />
+      )}
       {/* All tabs stay mounted so unsaved edits survive switching between them. */}
       {playbooks?.map((p) => (
         <div key={p.category} className="stack" hidden={p.category !== category}>
           <PlaybookEditor
             playbook={p}
-            onSaved={(saved) => setPlaybooks((all) => all?.map((x) => (x.category === saved.category ? saved : x)) ?? null)}
+            onSaved={(saved) => update(playbooks.map((x) => (x.category === saved.category ? saved : x)))}
           />
         </div>
       ))}
     </div>
+  );
+}
+
+const NEW = '__new__';
+
+/** Name and when to use it; the server adds a starter playbook the admin then edits. */
+function NewTypeCard({ onCreated }: { onCreated: (p: Playbook) => void }) {
+  const [label, setLabel] = useState('');
+  const [whenToUse, setWhenToUse] = useState('');
+  const create = useAction(async () => {
+    onCreated(await api('POST /api/playbooks', { body: { label: label.trim(), when_to_use: whenToUse.trim() } }));
+  });
+  return (
+    <Card title="New lead type">
+      <div className="stack">
+        <p className="muted" style={{ margin: 0 }}>
+          The AI sorts leads into it, agents can be given it, and the Leads filters and Reports show it. It starts with a
+          simple playbook you can edit straight after.
+        </p>
+        <Field label="Name" dir="auto" value={label} onChange={setLabel} maxLength={40} hint="For example Commercial or Holiday homes" />
+        <Field
+          label="When should the AI choose it?"
+          dir="auto"
+          multiline
+          rows={2}
+          value={whenToUse}
+          onChange={setWhenToUse}
+          maxLength={300}
+          hint="One line, for example: Renting or buying offices, shops or warehouses."
+        />
+        <div>
+          <Button variant="gold" busy={create.busy} disabled={!label.trim() || !whenToUse.trim()} onClick={() => void create.run()}>
+            Create
+          </Button>
+        </div>
+        {create.error && <Notice tone="error">{create.error}</Notice>}
+      </div>
+    </Card>
   );
 }
 
@@ -58,6 +124,7 @@ const TEXT_FIELDS = [
 function PlaybookEditor({ playbook, onSaved }: { playbook: Playbook; onSaved: (p: Playbook) => void }) {
   const [saved, setSaved] = useState(playbook);
   const [prompt, setPrompt] = useState(playbook.system_prompt);
+  const [type, setType] = useState({ label: playbook.label, when_to_use: playbook.when_to_use, active: playbook.active });
   const [texts, setTexts] = useState({
     opening_message: playbook.opening_message,
     handover_message_to_lead: playbook.handover_message_to_lead,
@@ -66,11 +133,14 @@ function PlaybookEditor({ playbook, onSaved }: { playbook: Playbook; onSaved: (p
   const [rows, dispatch] = useReducer(fieldsReducer, playbook.fields, rowsFromFields);
 
   const draft: PlaybookInput = useMemo(
-    () => ({ system_prompt: prompt, fields: rowsToFields(rows), ...texts }),
-    [prompt, rows, texts],
+    () => ({ ...type, system_prompt: prompt, fields: rowsToFields(rows), ...texts }),
+    [type, prompt, rows, texts],
   );
   const dirty = useMemo(
     () => JSON.stringify(draft) !== JSON.stringify({
+      label: saved.label,
+      when_to_use: saved.when_to_use,
+      active: saved.active,
       system_prompt: saved.system_prompt,
       fields: saved.fields,
       opening_message: saved.opening_message,
@@ -81,7 +151,9 @@ function PlaybookEditor({ playbook, onSaved }: { playbook: Playbook; onSaved: (p
   );
 
   const dups = duplicateKeys(rows);
-  const problem = rows.some((r) => !r.label.trim() || !r.key.trim())
+  const problem = !type.label.trim() || !type.when_to_use.trim()
+    ? 'The type needs a name and a line on when to use it.'
+    : rows.some((r) => !r.label.trim() || !r.key.trim())
     ? 'Every field needs a label and a key.'
     : dups.size > 0
       ? `Duplicate keys: ${[...dups].join(', ')}`
@@ -106,6 +178,35 @@ function PlaybookEditor({ playbook, onSaved }: { playbook: Playbook; onSaved: (p
   return (
     <div className="playbook-layout">
       <div className="stack">
+        <SectionLabel>Lead type</SectionLabel>
+        <Card>
+          <div className="stack">
+            <Field
+              label="Name"
+              dir="auto"
+              maxLength={40}
+              value={type.label}
+              onChange={(label) => { setType((t) => ({ ...t, label })); setJustSaved(false); }}
+            />
+            <Field
+              label="When should the AI choose it?"
+              dir="auto"
+              multiline
+              rows={2}
+              maxLength={300}
+              value={type.when_to_use}
+              onChange={(when_to_use) => { setType((t) => ({ ...t, when_to_use })); setJustSaved(false); }}
+            />
+            <Toggle
+              checked={type.active}
+              disabled={playbook.built_in}
+              onChange={(active) => { setType((t) => ({ ...t, active })); setJustSaved(false); }}
+              label={playbook.built_in ? 'Active · built-in types are always on' : 'Active · offered to the AI and for new agents and filters'}
+            />
+            {!type.active && <p className="muted small" style={{ margin: 0 }}>Retired: its leads keep it, but the AI no longer picks it.</p>}
+          </div>
+        </Card>
+
         <SectionLabel>Instructions for the AI</SectionLabel>
         <Field
           label="System prompt"

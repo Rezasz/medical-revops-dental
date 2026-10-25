@@ -37,7 +37,7 @@ import type {
   WaSessions,
   WaSessionView,
 } from '../src/contracts.js';
-import { SESSION_COOKIE } from '../src/contracts.js';
+import { BUILT_IN_CATEGORIES, SESSION_COOKIE } from '../src/contracts.js';
 import {
   getAgent,
   getLead,
@@ -203,15 +203,26 @@ export function seedLead(
   return getLead(db, lead.id)!;
 }
 
+const nextOrder = (db: Db) => (db.prepare('SELECT COALESCE(MAX(sort_order), 3) + 1 FROM playbooks').pluck().get() as number);
+
+const BUILT_IN_LABELS: Record<string, string> = { offplan: 'Off-plan', secondary: 'Secondary', rental: 'Rental' };
+
 export function seedPlaybook(db: Db, category: Category, p: Partial<Omit<Playbook, 'category'>> = {}): void {
   db.prepare(
-    `INSERT INTO playbooks (category, system_prompt, fields, opening_message, handover_message_to_lead,
-       agent_message_template, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT (category) DO UPDATE SET system_prompt = excluded.system_prompt, fields = excluded.fields,
+    `INSERT INTO playbooks (label, when_to_use, active, built_in, sort_order, category, system_prompt, fields, opening_message,
+       handover_message_to_lead, agent_message_template, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (category) DO UPDATE SET label = excluded.label, when_to_use = excluded.when_to_use, active = excluded.active,
+       system_prompt = excluded.system_prompt, fields = excluded.fields,
        opening_message = excluded.opening_message, handover_message_to_lead = excluded.handover_message_to_lead,
        agent_message_template = excluded.agent_message_template, updated_at = excluded.updated_at`,
   ).run(
+    p.label ?? (BUILT_IN_LABELS[category] ?? category),
+    p.when_to_use ?? `Leads who want ${category}.`,
+    p.active === false ? 0 : 1,
+    (BUILT_IN_CATEGORIES as readonly string[]).includes(category) ? 1 : 0,
+    // built-ins first in their usual order, then added types in the order they were seeded
+    p.sort_order ?? ((BUILT_IN_CATEGORIES as readonly string[]).indexOf(category) + 1 || nextOrder(db)),
     category,
     p.system_prompt ?? `You help ${category} leads.`,
     JSON.stringify(

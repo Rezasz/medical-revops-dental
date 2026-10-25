@@ -29,8 +29,18 @@ export function looksLikeNote(text: string): boolean {
   return NOTE_PATTERNS.some((re) => re.test(text));
 }
 
-export const NEUTRAL_PROMPT = `We do not know yet whether this lead wants off-plan (buying from a developer), secondary (buying a ready property) or rental.
-Greet them briefly, answer what they asked, and find out which of the three they want. As soon as it is clear, call set_category.`;
+/** What the AI needs to choose a lead type: the admin's active types (LD-22). */
+export type LeadTypeChoice = Pick<Playbook, 'category' | 'label' | 'when_to_use'>;
+
+export function typeLines(types: LeadTypeChoice[]): string {
+  return types.map((t) => `- ${t.category} (${t.label})${t.when_to_use.trim() ? `: ${t.when_to_use.trim()}` : ''}`).join('\n');
+}
+
+export function neutralPrompt(types: LeadTypeChoice[]): string {
+  return `We do not know yet what this lead wants. The lead types are:
+${typeLines(types)}
+Greet them briefly, answer what they asked, and find out which type fits. As soon as it is clear, call set_category with its key.`;
+}
 
 /** Neutralises any literal opening or closing tag of the wrapper so data cannot end its block early. */
 function neutralise(tag: string, text: string): string {
@@ -52,7 +62,7 @@ export function missingRequired(playbook: Pick<Playbook, 'fields'>, collected: R
 }
 
 /** Section order is fixed by the spec (§8): rules, playbook, fields, collected. */
-export function buildSystemPrompt(playbook: Playbook | null, lead: PromptLead): string {
+export function buildSystemPrompt(playbook: Playbook | null, lead: PromptLead, types: LeadTypeChoice[]): string {
   const sections = [BASE_RULES];
   if (playbook) {
     sections.push(`## Playbook (${playbook.category})\n${playbook.system_prompt.trim()}`);
@@ -63,7 +73,7 @@ export function buildSystemPrompt(playbook: Playbook | null, lead: PromptLead): 
     });
     sections.push(`## Fields to collect (save_fields keys)\n${lines.length ? lines.join('\n') : '(none)'}`);
   } else {
-    sections.push(`## No category yet\n${NEUTRAL_PROMPT}`);
+    sections.push(`## No category yet\n${neutralPrompt(types)}`);
   }
   const known = [
     ...(lead.name ? [`contact name on record: ${lead.name}`] : []),

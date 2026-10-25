@@ -45,6 +45,7 @@ One Node service (Fastify) + one SQLite file + a React PWA served by the same pr
 | LD-10 | sonnet | no | all | server/src/app.ts + server/src/main.ts (handed over), web/src/lib/**, web/src/features/my-leads/**, tests/smoke/** |
 | LD-12 | opus | is the review | LD-10 | read-only + fixes |
 | LD-11 | orchestrator | gate | LD-12 | Dockerfile, docker-compose.yml, README.md, HANDOFF.md |
+| LD-22 | orchestrator | gate | LD-21 | lead types: migration 003, contracts, playbooks/AI/agents/leads/reports, web store + pages |
 | LD-21 | orchestrator | gate | LD-20 | web/vite.config.ts, web/src/lib/update.ts, web/src/main.tsx |
 | LD-20 | orchestrator | gate | LD-19 | server/src/wa/**, server/src/llm/**, inbound voice notes, transcript display |
 | LD-19 | orchestrator | gate | LD-18 | push subscriptions (migration 002), notifier, service worker push, badge |
@@ -366,6 +367,28 @@ skipWaiting but no clientsClaim and no page reload, so a deploy showed only afte
 - Check: unit test of the draft rule; local Playwright run: deploy a changed build under an open page, bring it
   back, see the new build; with a draft typed, no reload.
 
+## LD-22 — The admin adds lead types (playbooks)
+
+Asked 2026-10-25 ("make admin add more playbooks"); chose "New lead types" over project variants. A lead type is a
+playbook row: Off-plan, Secondary, Rental stay as built-ins (renamable, not retirable: portal parsers map to them);
+the admin adds others (e.g. Commercial, Holiday homes), renames them, or retires them (kept on old leads, no longer
+offered to the AI or for new filters/assignments). At most 20 types.
+- Category becomes a string key (`^[a-z][a-z0-9_]{1,29}$`, from the name, never changes). Built-in keys unchanged.
+- Migration 003: playbooks rebuilt with label, when_to_use (one line telling the AI when to choose it), active,
+  built_in, sort_order; leads.category loses its CHECK via add/copy/drop/rename column (SQLite 3.53 allows dropping a
+  column with a column CHECK; leads keeps its rows, messages and events untouched). Validation moves to the app.
+- API: GET /api/categories (any signed-in user: key, label, active, built_in) for labels everywhere;
+  POST /api/playbooks {label, when_to_use} creates a type with a starter playbook (admin); PUT /api/playbooks/:category
+  also saves label, when_to_use, active. Agents' categories and lead filters accept any existing key.
+- AI: set_category's enum and description, and the no-category prompt, list the active types with their
+  when_to_use; retired types are refused. Agent messages and notifications use the type's label.
+- Reports: by_category over all types that exist, plus "not yet known".
+- Web: one lead-types store loaded after sign-in (labels, icon, tone); Playbooks page lists every type plus
+  "New lead type" (name + when to use), and the editor gains name, when-to-use and an active switch (custom types).
+  Leads chips, agent form, reports filter and Playground use the store.
+- Check: migration test on a DB with the old schema and data; route, AI-tool, prompt and report tests; web store
+  tests; local Playwright: create "Commercial", chat in Playground as a commercial lead, AI sets the category.
+
 ## As-built notes
 
 - LD-0: contracts, env, migration 001 (+ portal_inbox), db helpers, 501 stubs, test helpers, web shell. `server/src/auth/index.ts` already loads `req.user` from the signed cookie so route tasks can test with `authCookie()`; LD-2 owns and hardens it. PWA registration is the plugin-injected script (no workbox-window). TS 7 needs `rootDir` set for cross-package includes.
@@ -384,3 +407,4 @@ skipWaiting but no clientsClaim and no page reload, so a deploy showed only afte
 - LD-15: design pass to docs/design.md (shell band + TopbarExtra portal, additive ui pieces, leads/detail/playbooks/agents/settings/My WhatsApp/login restyled). Screens at 390 px in .agents/LD-15/screens/.
 - LD-10: AgentCard (last 30 days, lazy chunk) at the top of My leads via MyCard.
 - main: `server/src/lib/portalRef.ts` fixes the portal_agent_ref format shared by LD-8 and LD-9.
+- LD-22: migration 003 + CATEGORY_KEY_PATTERN; types from the playbooks table (`activePlaybooks`, `listLeadTypes`, `categoryLabel`); `set_category` enum, its description and the no-category prompt built from active types; POST /api/playbooks, GET /api/categories (any signed-in user); filters keep 400 for an unknown type (DB check); web `lib/leadTypes.ts` store loaded after sign-in, plum tone for added types. Plants 7/7 caught.

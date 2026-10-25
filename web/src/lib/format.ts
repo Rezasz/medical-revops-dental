@@ -1,4 +1,4 @@
-import { CATEGORY_LABELS, VOICE_NOTE_TAG, type Category, type LeadSource, type LeadStatus } from '@contracts';
+import { VOICE_NOTE_TAG, type LeadSource, type LeadStatus } from '@contracts';
 
 const TZ = 'Asia/Dubai';
 
@@ -15,7 +15,7 @@ export const STATUS_LABELS: Record<LeadStatus, string> = {
   personal: 'Personal',
 };
 
-export type Tone = 'navy' | 'gold' | 'teal' | 'green' | 'orange' | 'red' | 'muted';
+export type Tone = 'navy' | 'gold' | 'teal' | 'green' | 'orange' | 'red' | 'plum' | 'muted';
 
 export const STATUS_TONES: Record<LeadStatus, Tone> = {
   new: 'muted',
@@ -30,17 +30,11 @@ export const STATUS_TONES: Record<LeadStatus, Tone> = {
   personal: 'muted',
 };
 
-export const CATEGORY_TONES: Record<Category, Tone> = { offplan: 'gold', secondary: 'navy', rental: 'teal' };
-
 export const SOURCE_LABELS: Record<LeadSource, string> = {
   bayut: 'Bayut',
   propertyfinder: 'Property Finder',
   whatsapp: 'WhatsApp',
 };
-
-export function categoryLabel(c: Category | null | undefined): string {
-  return c ? CATEGORY_LABELS[c] : 'Unknown';
-}
 
 export function initials(name: string | null | undefined): string {
   const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);

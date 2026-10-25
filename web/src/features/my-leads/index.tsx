@@ -2,8 +2,8 @@ import { AGENT_SETTABLE_STATUSES, type AgentSettableStatus, type LeadDetail } fr
 import { useEffect, useState } from 'react';
 import { TopbarExtra } from '../../app/Shell';
 import { api } from '../../lib/api';
-import { SOURCE_LABELS, STATUS_LABELS, categoryLabel, fullTime } from '../../lib/format';
-import { Avatar, Button, Card, CategoryTag, CollectedChips, Empty, Notice, SectionLabel, Spinner, StatusTag, Transcript, useAction } from '../../ui';
+import { SOURCE_LABELS, STATUS_LABELS, fullTime } from '../../lib/format';
+import { Avatar, Button, Card, CategoryName, CategoryTag, CollectedChips, Empty, Notice, SectionLabel, Spinner, StatusTag, Transcript, useAction } from '../../ui';
 import { LeadCard } from '../leads/LeadCard';
 import { MyCard } from './MyCard';
 import './my-leads.css';
@@ -64,7 +64,7 @@ function Detail({ detail, onChange, loadError, params }: {
               {lead.name ?? lead.phone}
             </span>
             <span className="lead-head__status">
-              {STATUS_LABELS[lead.status]} · {categoryLabel(lead.category)}
+              {STATUS_LABELS[lead.status]} · <CategoryName category={lead.category} />
             </span>
           </div>
         </div>

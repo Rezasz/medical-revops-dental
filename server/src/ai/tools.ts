@@ -1,5 +1,5 @@
-import { CATEGORIES, type Category, type LeadStatus, type Playbook, type ToolDef } from '../contracts.js';
-import { missingRequired } from './prompt.js';
+import type { Category, LeadStatus, Playbook, ToolDef } from '../contracts.js';
+import { missingRequired, typeLines, type LeadTypeChoice } from './prompt.js';
 
 export const LOCAL_TOOL_NAMES = ['set_category', 'save_fields', 'mark_qualified', 'handover_to_admin'] as const;
 export type LocalToolName = (typeof LOCAL_TOOL_NAMES)[number];
@@ -21,6 +21,8 @@ export interface ToolState {
 export interface ToolHost {
   state(): ToolState;
   playbook(category: Category): Playbook | null;
+  /** the active lead types: the only ones set_category accepts */
+  types(): LeadTypeChoice[];
   setCategory(category: Category): void;
   saveFields(fields: Record<string, string>): void;
   /** Called only after validation passed; returns the tool result for the model. */
@@ -28,15 +30,17 @@ export interface ToolHost {
   handover(reason: string): Promise<string>;
 }
 
-const SET_CATEGORY: ToolDef = {
-  name: 'set_category',
-  description: 'Set what the lead wants: offplan (buy from a developer), secondary (buy a ready property) or rental.',
-  parameters: {
-    type: 'object',
-    properties: { category: { type: 'string', enum: [...CATEGORIES] } },
-    required: ['category'],
-  },
-};
+function setCategoryDef(types: LeadTypeChoice[]): ToolDef {
+  return {
+    name: 'set_category',
+    description: `Set what the lead wants. The lead types:\n${typeLines(types)}`,
+    parameters: {
+      type: 'object',
+      properties: { category: { type: 'string', enum: types.map((t) => t.category) } },
+      required: ['category'],
+    },
+  };
+}
 
 const HANDOVER: ToolDef = {
   name: 'handover_to_admin',
@@ -48,7 +52,8 @@ const HANDOVER: ToolDef = {
   },
 };
 
-export function localToolDefs(playbook: Playbook | null): ToolDef[] {
+export function localToolDefs(playbook: Playbook | null, types: LeadTypeChoice[]): ToolDef[] {
+  const SET_CATEGORY = setCategoryDef(types);
   if (!playbook) return [SET_CATEGORY, HANDOVER];
   const keys = playbook.fields.map((f) => f.key).join(', ');
   return [
@@ -89,8 +94,9 @@ export async function runLocalTool(name: LocalToolName, rawArgs: unknown, host: 
   const st = host.state();
 
   if (name === 'set_category') {
-    const c = text(args.category) as Category;
-    if (!CATEGORIES.includes(c)) return `error: category must be one of ${CATEGORIES.join(', ')}`;
+    const c = text(args.category);
+    const keys = host.types().map((t) => t.category);
+    if (!keys.includes(c)) return `error: category must be one of ${keys.join(', ')}`;
     if (!host.playbook(c)) return `error: no playbook for ${c}`;
     host.setCategory(c);
     return `ok: category set to ${c}`;
@@ -143,7 +149,9 @@ export interface MemoryHost extends ToolHost {
 }
 
 /** The test chat's host: every local tool acts on an in-memory copy only. */
-export function createMemoryHost(init: ToolState & { playbookFor: (c: Category) => Playbook | null }): MemoryHost {
+export function createMemoryHost(
+  init: ToolState & { playbookFor: (c: Category) => Playbook | null; types: LeadTypeChoice[] },
+): MemoryHost {
   const state: ToolState = { category: init.category, collected: { ...init.collected }, status: init.status };
   const host: MemoryHost = {
     qualified: false,
@@ -151,6 +159,7 @@ export function createMemoryHost(init: ToolState & { playbookFor: (c: Category) 
     handedOver: null,
     state: () => ({ ...state, collected: { ...state.collected } }),
     playbook: init.playbookFor,
+    types: () => init.types,
     setCategory(c) {
       state.category = c;
     },

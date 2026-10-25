@@ -1,4 +1,4 @@
-import { CATEGORIES, type PortalSource } from '../contracts.js';
+import type { PortalSource } from '../contracts.js';
 import {
   aiMayReply,
   getLead,
@@ -82,7 +82,7 @@ export function createPortals(deps: AppDeps, opts: PortalsOptions = {}): Portals
     const lead = getLead(deps.db, leadId);
     if (!lead) return null;
     const values = { lead_name: lead.name, listing_ref: lead.listing_ref };
-    const playbook = lead.category && CATEGORIES.includes(lead.category) ? getPlaybook(deps.db, lead.category) : null;
+    const playbook = lead.category ? getPlaybook(deps.db, lead.category) : null;
     const text = playbook ? fillTemplate(playbook.opening_message, values) : '';
     return text || fillTemplate(NEUTRAL_OPENING, values);
   }

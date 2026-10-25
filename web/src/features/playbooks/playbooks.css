@@ -10,6 +10,9 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
+  padding: 8px 6px;
+  text-align: center;
+  overflow-wrap: anywhere;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--card);
@@ -25,6 +28,13 @@
 }
 .cat-cards button[aria-pressed='true'] svg {
   color: var(--gold);
+}
+.cat-cards button.cat-cards__retired {
+  border-style: dashed;
+}
+.cat-cards__note {
+  font-size: 0.7rem;
+  font-weight: 600;
 }
 .field-row {
   display: flex;

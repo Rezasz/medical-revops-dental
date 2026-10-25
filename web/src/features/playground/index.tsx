@@ -1,8 +1,9 @@
-import { CATEGORIES, CATEGORY_LABELS, type Category, type PlaygroundCallResponse, type PlaygroundToolsResponse, type PlaygroundTranscribeResponse } from '@contracts';
+import { type Category, type PlaygroundCallResponse, type PlaygroundToolsResponse, type PlaygroundTranscribeResponse } from '@contracts';
 import { Mic, Play, RefreshCw, Square, Upload } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from '../../lib/api';
-import { Button, CATEGORY_ICONS, Card, Empty, Field, Notice, Segmented, Select, Spinner, Tag } from '../../ui';
+import { Button, Card, Empty, Field, Notice, Segmented, Select, Spinner, Tag, typeIcon } from '../../ui';
+import { choosable, useLeadTypes } from '../../lib/leadTypes';
 import { TestChat } from '../playbooks/TestChat';
 import { argsTemplate, parseArgs, prettyResult, schemaParams } from './args';
 import './playground.css';
@@ -57,15 +58,16 @@ export function PlaygroundPage() {
 
 function ChatPane() {
   const [category, setCategory] = useState<Category>('offplan');
+  const types = useLeadTypes();
   return (
     <>
       <div className="cat-cards" role="group" aria-label="Playbook">
-        {CATEGORIES.map((c) => {
-          const Icon = CATEGORY_ICONS[c];
+        {choosable(types, [category]).map(({ category: c, label }) => {
+          const Icon = typeIcon(c);
           return (
             <button key={c} type="button" aria-pressed={c === category} onClick={() => setCategory(c)}>
               <Icon size={22} aria-hidden />
-              {CATEGORY_LABELS[c]}
+              {label}
             </button>
           );
         })}

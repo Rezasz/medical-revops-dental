@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Category, LeadSource, LeadStatus } from '../contracts.js';
+import { createPlaybook, ensureSeedPlaybooks } from '../ai/index.js';
 import { changeLeadStatus, insertMessage, type Db } from '../db/index.js';
 import { seedAgent, seedLead, tmpDb, type TmpDb } from '../../test/helpers.js';
 import { agentCard, agentRows, overview } from './queries.js';
@@ -110,7 +111,9 @@ describe('overview', () => {
     expect(o.range).toEqual({ from: '2026-10-10', to: '2026-10-16', prev_from: '2026-10-03', prev_to: '2026-10-09' });
   });
 
-  it('splits by source and category, with unknown category counted', () => {
+  it('splits by source and every lead type in the admin\'s order, with unknown category counted', () => {
+    ensureSeedPlaybooks(db);
+    createPlaybook(db, { label: 'Commercial', when_to_use: 'Offices.' });
     seedWorld();
     const o = overview(db, R, {});
     expect(o.by_source).toEqual([
@@ -122,6 +125,7 @@ describe('overview', () => {
       { category: 'offplan', count: 2 },
       { category: 'secondary', count: 2 },
       { category: 'rental', count: 1 },
+      { category: 'commercial', count: 0 },
       { category: 'unknown', count: 1 },
     ]);
   });

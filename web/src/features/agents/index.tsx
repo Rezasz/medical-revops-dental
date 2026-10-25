@@ -1,9 +1,10 @@
-import { CATEGORIES, CATEGORY_LABELS, type Agent, type AgentInput, type AgentWithWa, type Category, type PinIssueResult } from '@contracts';
+import { type Agent, type AgentInput, type AgentWithWa, type Category, type PinIssueResult } from '@contracts';
 import { KeyRound, Pencil, Plus } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api, errorMessage } from '../../lib/api';
 import { fullTime } from '../../lib/format';
-import { Avatar, Button, CATEGORY_ICONS, Card, CategoryTag, Chip, Empty, Field, Notice, Spinner, Tag, Toast, Toggle, useAction } from '../../ui';
+import { Avatar, Button, Card, CategoryTag, Chip, Empty, Field, Notice, Spinner, Tag, Toast, Toggle, typeIcon, useAction } from '../../ui';
+import { choosable, useLeadTypes } from '../../lib/leadTypes';
 import './agents.css';
 
 /** Where the PIN went. The server never returns a PIN, only whether the WhatsApp send worked. */
@@ -199,8 +200,12 @@ function AgentForm({ agent, onDone }: { agent: Agent | null; onDone: () => void 
   });
   const [created, setCreated] = useState<{ agent: Agent; pin: PinIssueResult } | null>(null);
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF((s) => ({ ...s, [k]: v }));
+  const types = useLeadTypes();
   const toggleCategory = (c: Category) =>
-    set('categories', f.categories.includes(c) ? f.categories.filter((x) => x !== c) : CATEGORIES.filter((x) => x === c || f.categories.includes(x)));
+    set(
+      'categories',
+      f.categories.includes(c) ? f.categories.filter((x) => x !== c) : types.map((t) => t.category).filter((x) => x === c || f.categories.includes(x)),
+    );
 
   const save = useAction(async () => {
     if (agent) {
@@ -265,9 +270,9 @@ function AgentForm({ agent, onDone }: { agent: Agent | null; onDone: () => void 
           <div className="field">
             <span className="field__label">Categories</span>
             <div className="tags">
-              {CATEGORIES.map((c) => (
-                <Chip key={c} icon={CATEGORY_ICONS[c]} selected={f.categories.includes(c)} onClick={() => toggleCategory(c)}>
-                  {CATEGORY_LABELS[c]}
+              {choosable(types, f.categories).map(({ category: c, label }) => (
+                <Chip key={c} icon={typeIcon(c)} selected={f.categories.includes(c)} onClick={() => toggleCategory(c)}>
+                  {label}
                 </Chip>
               ))}
             </div>

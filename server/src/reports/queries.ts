@@ -1,5 +1,4 @@
 import {
-  CATEGORIES,
   FUNNEL_STAGES,
   SOURCES,
   type AgentCardData,
@@ -11,6 +10,7 @@ import {
   type ReportOverview,
 } from '../contracts.js';
 import type { Db } from '../db/core.js';
+import { listPlaybooks } from '../db/playbooks.js';
 import { median, type Range } from './range.js';
 
 // Plain SQL over leads, messages and lead_events, always with a Dubai-day half-open window
@@ -150,7 +150,7 @@ export function overview(db: Db, range: Range, f: ReportFilters): ReportOverview
     needs_agent_now: needs.n,
     by_source: SOURCES.map((source) => ({ source, count: rows.filter((r) => r.source === source).length })),
     by_category: [
-      ...CATEGORIES.map((category) => ({ category, count: rows.filter((r) => r.category === category).length })),
+      ...listPlaybooks(db).map(({ category }) => ({ category, count: rows.filter((r) => r.category === category).length })),
       { category: 'unknown' as const, count: rows.filter((r) => r.category === null).length },
     ],
     funnel,

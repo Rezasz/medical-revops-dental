@@ -1,4 +1,4 @@
-import { CATEGORY_LABELS, type Agent, type Category, type Lead, type LeadSource } from '../contracts.js';
+import { type Agent, type Category, type Lead, type LeadSource } from '../contracts.js';
 import { waLink } from '../lib/phone.js';
 import { parsePortalAgentRef } from '../lib/portalRef.js';
 
@@ -50,11 +50,13 @@ export function buildTemplateValues(
   lead: Pick<Lead, 'id' | 'name' | 'phone' | 'category' | 'summary' | 'listing_ref' | 'source'>,
   agent: Pick<Agent, 'first_name'>,
   publicUrl: string,
+  /** the lead type's name (LD-22: types live in the database) */
+  categoryLabel: string,
 ): Record<string, string> {
   return {
     lead_name: lead.name ?? lead.phone,
     lead_phone: lead.phone,
-    category: lead.category ? CATEGORY_LABELS[lead.category] : '',
+    category: categoryLabel,
     summary: lead.summary ?? '',
     listing_ref: lead.listing_ref ?? '',
     source: SOURCE_LABELS[lead.source],

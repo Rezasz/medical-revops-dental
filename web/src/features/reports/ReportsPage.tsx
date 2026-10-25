@@ -1,8 +1,9 @@
-import { CATEGORIES, CATEGORY_LABELS, SOURCES, type AgentReportRow, type Category, type LeadSource, type ReportOverview, type ReportQuery } from '@contracts';
+import { SOURCES, type AgentReportRow, type Category, type LeadSource, type ReportOverview, type ReportQuery } from '@contracts';
 import { useState } from 'react';
 import { Link } from '../../app/router';
 import { api } from '../../lib/api';
 import { SOURCE_LABELS, dubaiToday, duration, percent } from '../../lib/format';
+import { typeLabel, useLeadTypes } from '../../lib/leadTypes';
 import { Card, Empty, Field, Notice, Segmented, Select, Spinner } from '../../ui';
 import { AgentCard } from './AgentCard';
 import { FunnelChart, LeaderboardChart, LeadsAreaChart, SourceDonut } from './charts';
@@ -80,6 +81,7 @@ export function ReportsPage() {
   const [custom, setCustom] = useState({ from: '', to: '' });
   const [category, setCategory] = useState<Category | Any>('');
   const [source, setSource] = useState<LeadSource | Any>('');
+  const types = useLeadTypes();
 
   const range = preset === 'custom' ? custom : presetRange(preset, dubaiToday());
   const rangeError = preset === 'custom' ? customRangeError(custom.from, custom.to) : null;
@@ -119,7 +121,7 @@ export function ReportsPage() {
           label="Category"
           value={category}
           onChange={setCategory}
-          options={[{ value: '', label: 'All categories' }, ...CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))]}
+          options={[{ value: '', label: 'All categories' }, ...types.map((t) => ({ value: t.category, label: t.active ? t.label : `${t.label} (retired)` }))]}
         />
         <Select<LeadSource | Any>
           label="Source"
@@ -166,7 +168,7 @@ export function ReportsPage() {
                 .filter((c) => c.count > 0)
                 .map((c) => (
                   <li key={c.category}>
-                    {c.category === 'unknown' ? 'Not yet known' : CATEGORY_LABELS[c.category]}
+                    {c.category === 'unknown' ? 'Not yet known' : typeLabel(types, c.category)}
                     <b>{c.count}</b>
                   </li>
                 ))}

@@ -1,14 +1,15 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import {
-  CATEGORIES,
+  CATEGORY_KEY_PATTERN,
+  MAX_LEAD_TYPES,
   type Agent,
   type AgentWithWa,
   type CreateAgentResponse,
   type PinIssueResult,
   type WaSessionView,
 } from '../contracts.js';
-import { getAgentRow, listAgents, rowToAgent, tx } from '../db/index.js';
+import { getAgentRow, listAgents, listPlaybooks, rowToAgent, tx } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
 import { intParam, requireAdmin, sendError } from '../http.js';
 import { normalisePhone } from '../lib/phone.js';
@@ -31,7 +32,7 @@ const agentFields = {
     .nullable()
     .transform((v) => (v === '' ? null : v)),
   whatsapp: z.string().trim().min(1).max(40),
-  categories: z.array(z.enum(CATEGORIES)).max(CATEGORIES.length),
+  categories: z.array(z.string().regex(new RegExp(CATEGORY_KEY_PATTERN))).max(MAX_LEAD_TYPES),
   bitrix_user_id: optional(40),
   bayut_agent_ref: optional(80),
   pf_agent_ref: optional(80),
@@ -68,12 +69,20 @@ export async function agentRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     listAgents(db).map((a) => ({ ...a, wa: deps.waSessions.status(`agent:${a.id}`) })),
   );
 
+  // A retired type may stay on an agent (it still owns that type's old leads); a type that never existed may not.
+  const unknownType = (keys: string[]) => {
+    const known = new Set(listPlaybooks(db).map((p) => p.category));
+    return keys.some((k) => !known.has(k));
+  };
+  const unknownTypeError = (reply: FastifyReply) => sendError(reply, 400, 'invalid_request', 'categories: unknown lead type');
+
   app.post('/api/agents', admin, async (req, reply): Promise<CreateAgentResponse | FastifyReply> => {
     const body = createBody.safeParse(req.body);
     if (!body.success) return invalid(reply, body.error);
     const phone = checkNumber(reply, body.data.whatsapp);
     if (typeof phone !== 'string') return phone;
     const a = body.data;
+    if (unknownType(a.categories)) return unknownTypeError(reply);
 
     let id: number;
     try {
@@ -104,6 +113,7 @@ export async function agentRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     const body = patchBody.safeParse(req.body);
     if (!body.success) return invalid(reply, body.error);
     const patch = body.data;
+    if (patch.categories && unknownType(patch.categories)) return unknownTypeError(reply);
 
     let phone = current.whatsapp;
     if (patch.whatsapp !== undefined) {

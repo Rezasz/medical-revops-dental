@@ -19,6 +19,8 @@
   --orange-50: #fbefe3;
   --red: #b42318;
   --red-50: #fdecea;
+  --plum: #6b3a85;
+  --plum-50: #f3ecf7;
 
   --radius: 14px;
   --radius-sm: 12px;
@@ -309,6 +311,10 @@ textarea {
   background: var(--red-50);
   color: var(--red);
 }
+.tag--plum {
+  background: var(--plum-50);
+  color: var(--plum);
+}
 .tag--muted {
   background: var(--bg);
   color: var(--muted);
@@ -347,6 +353,10 @@ textarea {
 .avatar--rental {
   background: var(--teal-50);
   color: var(--teal);
+}
+.avatar--other {
+  background: var(--plum-50);
+  color: var(--plum);
 }
 .avatar--none {
   background: #eceef3;

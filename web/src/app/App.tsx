@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { LoginPage } from '../features/login';
 import { api } from '../lib/api';
+import { loadLeadTypes } from '../lib/leadTypes';
 import { setBadge, syncPush } from '../lib/push';
 import { DESK_SPLIT_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { Spinner } from '../ui';
@@ -23,6 +24,7 @@ function Routes() {
   useEffect(() => {
     if (!role) return;
     void syncPush();
+    void loadLeadTypes();
     // The icon badge: refreshed while the app is open; pushes update it while it is closed.
     const tick = () => {
       if (document.visibilityState === 'visible') api('GET /api/badge').then((r) => setBadge(r.count), () => {});

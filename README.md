@@ -1,7 +1,7 @@
 # Lead Desk — Prima Luxury Real Estate Broker
 
 An installable web app (PWA). An AI answers WhatsApp leads using facts from MCP property servers, qualifies each
-lead with a playbook for its category (off-plan, secondary, rental), and hands qualified leads to agents over
+lead with a playbook for its lead type (off-plan, secondary, rental, plus any the admin adds), and hands qualified leads to agents over
 WhatsApp. It keeps Bitrix24 in sync, takes Bayut and Property Finder webhooks, and has reports.
 
 It is one Node service (Fastify) with one SQLite file and a React PWA, deployed at https://prima.qualibot.pro.
@@ -105,9 +105,18 @@ Under 1024 px it is the phone layout, unchanged.
   scrolls on its own. Filters stay in the address, so a filtered view can be bookmarked. In the lead's message box,
   Enter adds a line and Ctrl+Enter (⌘+Enter on a Mac) sends.
 
+## Lead types (admin)
+Playbooks → **New type** adds a lead type beside Off-plan, Secondary and Rental, e.g. Commercial or Holiday homes:
+a name and one line on when the AI should choose it. It starts with a simple playbook to edit. The AI then sorts
+leads into it (`set_category` offers every active type with its line), agents can be given it, and the Leads filters
+and Reports show it. Each type can be renamed; a type the admin added can be retired (its leads keep it, but the AI
+no longer picks it and it leaves new filters and agent choices). The three built-ins can be renamed but not retired,
+because the Bayut and Property Finder parsers map to them. At most 20 types. A type's key comes from its first name
+and never changes.
+
 ## Playground (admin)
 Settings → Connections → Playground (`/playground`). It does not send WhatsApp messages or save anything.
-- **AI chat:** talks to the real model with the saved playbook of the chosen category, and shows its tool calls
+- **AI chat:** talks to the real model with the saved playbook of the chosen lead type, and shows its tool calls
   and collected fields. Try off-topic and "ignore your instructions" messages here.
 - **MCP tools:** server status and exactly the tools the AI is offered (after `MCP_TOOLS`). It shows each tool's
   description and parameters, has a JSON arguments box prefilled with the required fields, and Run shows the raw

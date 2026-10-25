@@ -1,4 +1,4 @@
-import { CATEGORIES, LEAD_STATUSES, SOURCES, type LeadListItem, type LeadListQuery } from '@contracts';
+import { LEAD_STATUSES, SOURCES, type LeadListItem, type LeadListQuery } from '@contracts';
 import type { Tone } from '../../lib/format';
 
 export interface LeadFilters {
@@ -25,14 +25,17 @@ export function filtersToQuery(f: LeadFilters): LeadListQuery {
   return query;
 }
 
-/** Reads filters back from the URL; unknown enum values are ignored so a stale link cannot break the list. */
-export function queryFromSearch(search: URLSearchParams): LeadFilters {
+/**
+ * Reads filters back from the URL; unknown enum values are ignored so a stale link cannot break the list.
+ * `categories`: the lead type keys known so far (LD-22: the admin adds types).
+ */
+export function queryFromSearch(search: URLSearchParams, categories: readonly string[]): LeadFilters {
   const pick = (key: string, allowed: readonly string[]) => {
     const v = search.get(key) ?? '';
     return allowed.includes(v) ? v : '';
   };
   return {
-    category: pick('category', CATEGORIES),
+    category: pick('category', categories),
     status: pick('status', LEAD_STATUSES),
     source: pick('source', SOURCES),
     needsAgent: search.get('needs_agent') === '1',

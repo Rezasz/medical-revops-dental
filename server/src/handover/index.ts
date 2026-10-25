@@ -1,6 +1,5 @@
 import {
   AI_PAUSE_FOREVER,
-  CATEGORY_LABELS,
   CLOSED_STATUSES,
   type Actor,
   type AssignResult,
@@ -8,6 +7,7 @@ import {
   type HandoverResult,
 } from '../contracts.js';
 import {
+  categoryLabel,
   changeLeadStatus,
   getAgent,
   getLead,
@@ -40,7 +40,7 @@ export function createHandover(deps: AppDeps): Handover {
     if (deps.waSender.status().status !== 'linked') return { ok: false, error: 'whatsapp_not_linked' };
 
     const playbook = lead.category ? getPlaybook(db, lead.category) : null;
-    const values = buildTemplateValues(lead, agent, deps.env.PUBLIC_URL);
+    const values = buildTemplateValues(lead, agent, deps.env.PUBLIC_URL, categoryLabel(db, lead.category));
     const agentText = fillTemplate(playbook?.agent_message_template.trim() || FALLBACK_AGENT_MESSAGE, values);
     const leadText = fillTemplate(playbook?.handover_message_to_lead.trim() || FALLBACK_LEAD_MESSAGE, values);
 
@@ -68,7 +68,7 @@ export function createHandover(deps: AppDeps): Handover {
       { role: 'agent', agent_id: agentId },
       {
         title: 'New lead for you',
-        body: `${lead.name ?? lead.phone}${lead.category ? ` (${CATEGORY_LABELS[lead.category]})` : ''}`,
+        body: `${lead.name ?? lead.phone}${lead.category ? ` (${categoryLabel(db, lead.category)})` : ''}`,
         url: `/my-leads/${leadId}`,
         tag: `lead-${leadId}`,
       },
@@ -80,7 +80,7 @@ export function createHandover(deps: AppDeps): Handover {
   async function needsAgent(leadId: number): Promise<void> {
     changeLeadStatus(db, leadId, 'needs_agent', 'system');
     const lead = getLead(db, leadId);
-    const category = lead?.category ? CATEGORY_LABELS[lead.category] : 'no category';
+    const category = lead?.category ? categoryLabel(db, lead.category) : 'no category';
     const text = `Lead needs an agent: ${lead?.name ?? lead?.phone ?? `#${leadId}`} (${category}). Assign: ${deps.env.PUBLIC_URL.replace(/\/+$/, '')}/leads/${leadId}`;
     void deps.notifier.notify(
       { role: 'admin' },

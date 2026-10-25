@@ -16,6 +16,7 @@ import {
   changeLeadStatus,
   countAiReplies,
   getLead,
+  activePlaybooks,
   getPlaybook,
   nowIso,
   pauseAi,
@@ -124,11 +125,12 @@ export function createAiEngine(deps: AppDeps, opts: AiEngineOptions = {}): AiEng
       // After 5 tool rounds (or a reply that was the model's own notes) one last call goes out without
       // tools, told to answer the lead now, so the lead still gets an answer.
       const withTools = round < MAX_TOOL_ROUNDS && !forceFinal;
-      const base = buildSystemPrompt(playbook, { collected: st.collected, ...ctx.known });
+      const types = ctx.host.types();
+      const base = buildSystemPrompt(playbook, { collected: st.collected, ...ctx.known }, types);
       const system = withTools ? base : `${base}\n\n${FINAL_REPLY_RULE}`;
       const res = await complete({
         messages: [{ role: 'system', content: system }, ...ctx.history, ...scratch],
-        ...(withTools ? { tools: [...localToolDefs(playbook), ...deps.tools.list()] } : {}),
+        ...(withTools ? { tools: [...localToolDefs(playbook, types), ...deps.tools.list()] } : {}),
         signal: ctx.signal,
         max_tokens: REPLY_MAX_TOKENS,
       });
@@ -157,6 +159,7 @@ export function createAiEngine(deps: AppDeps, opts: AiEngineOptions = {}): AiEng
         return { category: lead.category, collected: lead.collected, status: lead.status };
       },
       playbook: (c: Category) => getPlaybook(deps.db, c),
+      types: () => activePlaybooks(deps.db),
       setCategory(c: Category) {
         updateLeadFields(deps.db, leadId, { category: c });
       },
@@ -289,7 +292,9 @@ export function createAiEngine(deps: AppDeps, opts: AiEngineOptions = {}): AiEng
 
   async function testChat(category: Category, req: TestChatRequest): Promise<TestChatResponse> {
     const saved = getPlaybook(deps.db, category);
-    const tested = req.playbook ? { ...req.playbook, category, updated_at: saved?.updated_at ?? nowIso() } : saved;
+    const tested = req.playbook
+      ? { built_in: saved?.built_in ?? false, sort_order: saved?.sort_order ?? 0, ...req.playbook, category, updated_at: saved?.updated_at ?? nowIso() }
+      : saved;
     const toolCalls: TestChatToolCall[] = [];
     const collected = req.collected ?? {};
     if (!tested) return { transcript: req.transcript, tool_calls: [], collected, qualified: false, error: 'playbook not found' };
@@ -299,6 +304,8 @@ export function createAiEngine(deps: AppDeps, opts: AiEngineOptions = {}): AiEng
       collected,
       status: 'chatting',
       playbookFor: (c) => (c === category ? tested : getPlaybook(deps.db, c)),
+      // The tested type is offered even while retired, so a draft can be tried before it goes live.
+      types: [...activePlaybooks(deps.db).filter((p) => p.category !== category), tested],
     });
     const ac = new AbortController();
     const timer = setTimeout(() => ac.abort(new Error('turn timeout')), turnTimeoutMs);

@@ -1,0 +1,99 @@
+import Database from 'better-sqlite3';
+import { copyFileSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it } from 'vitest';
+import { migrate } from './index.js';
+
+const MIGRATIONS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'migrations');
+let dirs: string[] = [];
+afterEach(() => {
+  for (const d of dirs) rmSync(d, { recursive: true, force: true });
+  dirs = [];
+});
+
+/** A migrations folder holding only the files before `name`, to build a database as it was then. */
+function upTo(name: string): string {
+  const dir = mkdtempSync(join(tmpdir(), 'ld-mig-'));
+  dirs.push(dir);
+  for (const f of readdirSync(MIGRATIONS).filter((f) => f < name)) copyFileSync(join(MIGRATIONS, f), join(dir, f));
+  return dir;
+}
+
+function oldDb() {
+  const db = new Database(':memory:');
+  db.pragma('foreign_keys = ON');
+  migrate(db, upTo('003'));
+  const pb = db.prepare(
+    `INSERT INTO playbooks (category, system_prompt, fields, opening_message, handover_message_to_lead, agent_message_template)
+     VALUES (?, ?, '[{"key":"budget_aed","label":"Budget","required":true}]', 'hi', 'bye', 'agent')`,
+  );
+  for (const c of ['offplan', 'secondary', 'rental']) pb.run(c, `PROMPT-${c}`);
+  db.prepare(`INSERT INTO agents (first_name, last_name, whatsapp, categories) VALUES ('Sara', 'K', '+971500000001', '["rental"]')`).run();
+  const lead = db.prepare(
+    `INSERT INTO leads (source, external_id, phone, name, category, status, agent_id, collected) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  lead.run('whatsapp', 'a', '+971551', 'Omar', 'offplan', 'chatting', null, '{"budget_aed":"2m"}');
+  lead.run('bayut', 'b', '+971552', 'Layla', 'rental', 'handed_over', 1, '{}');
+  lead.run('whatsapp', 'c', '+971553', null, null, 'new', null, '{}');
+  db.prepare(`INSERT INTO messages (lead_id, direction, author, text) VALUES (1, 'in', 'lead', 'hello')`).run();
+  db.prepare(`INSERT INTO lead_events (lead_id, type, to_status, actor) VALUES (2, 'status', 'handed_over', 'admin')`).run();
+  return db;
+}
+
+describe('migration 003: lead types', () => {
+  it('keeps every lead, message and event, and the three playbooks become built-in types with labels', () => {
+    const db = oldDb();
+    const leadsBefore = db.prepare('SELECT id, source, external_id, phone, name, category, status, agent_id, collected FROM leads ORDER BY id').all();
+    expect(migrate(db, MIGRATIONS)).toContain('003_lead_types.sql');
+
+    expect(db.prepare('SELECT id, source, external_id, phone, name, category, status, agent_id, collected FROM leads ORDER BY id').all()).toEqual(leadsBefore);
+    expect(db.prepare('SELECT lead_id, text FROM messages').all()).toEqual([{ lead_id: 1, text: 'hello' }]);
+    expect(db.prepare('SELECT lead_id, to_status FROM lead_events').all()).toEqual([{ lead_id: 2, to_status: 'handed_over' }]);
+    expect(db.pragma('foreign_key_check')).toEqual([]);
+
+    expect(
+      db.prepare('SELECT category, label, active, built_in, sort_order, system_prompt FROM playbooks ORDER BY sort_order').all(),
+    ).toEqual([
+      { category: 'offplan', label: 'Off-plan', active: 1, built_in: 1, sort_order: 1, system_prompt: 'PROMPT-offplan' },
+      { category: 'secondary', label: 'Secondary', active: 1, built_in: 1, sort_order: 2, system_prompt: 'PROMPT-secondary' },
+      { category: 'rental', label: 'Rental', active: 1, built_in: 1, sort_order: 3, system_prompt: 'PROMPT-rental' },
+    ]);
+    const whenToUse = db.prepare('SELECT when_to_use FROM playbooks').pluck().all() as string[];
+    expect(whenToUse.every((w) => w.length > 20)).toBe(true);
+  });
+
+  it('a lead may now have a new type, and the leads indexes survive', () => {
+    const db = oldDb();
+    migrate(db, MIGRATIONS);
+    db.prepare(`INSERT INTO leads (source, external_id, phone, category) VALUES ('whatsapp', 'd', '+971554', 'commercial')`).run();
+    expect(db.prepare(`SELECT category FROM leads WHERE external_id = 'd'`).pluck().get()).toBe('commercial');
+    const indexes = db.prepare(`SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'leads' AND name NOT LIKE 'sqlite_%' ORDER BY name`).pluck().all();
+    expect(indexes).toEqual(['leads_agent', 'leads_created', 'leads_phone']);
+  });
+
+  it('a type key must look like a key', () => {
+    const db = oldDb();
+    migrate(db, MIGRATIONS);
+    const add = (key: string) =>
+      db
+        .prepare(
+          `INSERT INTO playbooks (category, label, system_prompt, opening_message, handover_message_to_lead, agent_message_template)
+           VALUES (?, 'X', 'p', 'o', 'h', 'a')`,
+        )
+        .run(key);
+    expect(() => add('commercial_2')).not.toThrow();
+    for (const bad of ['Commercial', '2nd', 'a', 'has space', 'x'.repeat(31), "o'neil"]) {
+      expect(() => add(bad), bad).toThrow(/CHECK/);
+    }
+  });
+
+  it('a fresh database gets the same schema', () => {
+    const db = new Database(':memory:');
+    db.pragma('foreign_keys = ON');
+    migrate(db, MIGRATIONS);
+    const cols = (db.prepare('PRAGMA table_info(playbooks)').all() as { name: string }[]).map((c) => c.name);
+    expect(cols).toEqual(expect.arrayContaining(['category', 'label', 'when_to_use', 'active', 'built_in', 'sort_order']));
+  });
+});

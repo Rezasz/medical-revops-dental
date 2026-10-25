@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Agent, AgentWithWa, AgentInput, CreateAgentResponse, PinIssueResult } from '../contracts.js';
+import { ensureSeedPlaybooks } from '../ai/index.js';
 import { getAgent } from '../db/index.js';
 import { authCookie, buildTestApp, fakePins, seedAgent, type TestApp } from '../../test/helpers.js';
 
@@ -11,6 +12,7 @@ afterEach(async () => {
 
 async function setup(overrides: Parameters<typeof buildTestApp>[0] = {}) {
   t = await buildTestApp(overrides);
+  ensureSeedPlaybooks(t.db);
   return { t, cookie: authCookie(t.app, t.db, { role: 'admin' }) };
 }
 
