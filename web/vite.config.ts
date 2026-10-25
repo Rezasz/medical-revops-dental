@@ -35,6 +35,10 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // Push and notification taps (LD-19).
         importScripts: ['/push-sw.js'],
+        // A new version activates and takes over open pages at once; src/lib/update.ts reloads them into it (LD-21).
+        // Without skipWaiting it waited until every window was closed (often two relaunches on an iPhone).
+        skipWaiting: true,
+        clientsClaim: true,
       },
     }),
   ],

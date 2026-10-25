@@ -45,6 +45,7 @@ One Node service (Fastify) + one SQLite file + a React PWA served by the same pr
 | LD-10 | sonnet | no | all | server/src/app.ts + server/src/main.ts (handed over), web/src/lib/**, web/src/features/my-leads/**, tests/smoke/** |
 | LD-12 | opus | is the review | LD-10 | read-only + fixes |
 | LD-11 | orchestrator | gate | LD-12 | Dockerfile, docker-compose.yml, README.md, HANDOFF.md |
+| LD-21 | orchestrator | gate | LD-20 | web/vite.config.ts, web/src/lib/update.ts, web/src/main.tsx |
 | LD-20 | orchestrator | gate | LD-19 | server/src/wa/**, server/src/llm/**, inbound voice notes, transcript display |
 | LD-19 | orchestrator | gate | LD-18 | push subscriptions (migration 002), notifier, service worker push, badge |
 | LD-18 | orchestrator | gate | LD-17 | server/src/ai/** (prompt rules, round-cap final reply) |
@@ -354,6 +355,16 @@ Asked 2026-10-25. Personal data (a lead's voice goes to the transcription provid
   A failed or empty transcript falls back to today's polite "please type" request. Transcripts never logged.
 - Prompt rule: "[voice note] …" is an automatic transcript. Web shows a mic label on those bubbles.
 - Playground: admin can upload an audio file and see the transcript (live check without a linked WhatsApp).
+
+## LD-21 — The app switches to a new version by itself
+
+Asked 2026-10-25 after the user could not see LD-20 on the iPhone (old cached version). The service worker had
+skipWaiting but no clientsClaim and no page reload, so a deploy showed only after a full relaunch, sometimes two.
+- Workbox clientsClaim: the new worker takes over open pages. The page checks for a new worker when it comes back
+  to the screen (at most once a minute) and reloads when a new one takes control, but never while a text box holds
+  unsent text or is focused; then it waits for the next time the app comes back. No reload on a first install.
+- Check: unit test of the draft rule; local Playwright run: deploy a changed build under an open page, bring it
+  back, see the new build; with a draft typed, no reload.
 
 ## As-built notes
 

@@ -2,10 +2,10 @@
 status: active
 phase: M2 · Deploy
 next: LD-11 · phone test (link business WhatsApp, agent PIN, test lead)
-tests: server 664/664 (+2 skipped parser suites) · web 67/67 · smoke 2/2 (2026-10-25, full gate after LD-20)
+tests: server 664/664 (+2 skipped parser suites) · web 72/72 · smoke 2/2 (2026-10-25, full gate after LD-21)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-25 04:25 +04
+updated: 2026-10-25 05:06 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -35,6 +35,7 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 | LD-10 | Wire-up and smoke test | done | 2026-10-24 18:17 | 2026-10-24 18:55 |
 | LD-12 | Final review | done | 2026-10-24 18:56 | 2026-10-24 19:10 |
 | LD-11 | Deploy, README | active | 2026-10-24 18:58 | |
+| LD-21 | App switches to a new version by itself | done | 2026-10-25 05:00 | 2026-10-25 05:06 |
 | LD-19 | Push notifications + app-icon badge | done | 2026-10-25 03:26 | 2026-10-25 03:46 |
 | LD-20 | Voice notes transcribed for the AI | done | 2026-10-25 03:46 | 2026-10-25 03:55 |
 | LD-18 | AI reliability fixes (areas, save only what was said, round-cap reply) | done | 2026-10-25 02:29 | 2026-10-25 02:32 |
@@ -42,6 +43,7 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 | LD-16 | Admin playground (AI chat + MCP tool runner) | done | 2026-10-25 00:09 | 2026-10-25 00:16 |
 
 ## In flight
+- LD-21 · done 2026-10-25 05:06, committed, not pushed (awaiting "deploy"). Root cause: generated sw.js ran skipWaiting only on a SKIP_WAITING message nobody sent, so new versions waited until every window closed. After deploying LD-21 the phone needs one last manual relaunch; later deploys apply on their own.
 - LD-19 · done 2026-10-25 03:46, committed, not pushed. Verified locally end to end in Chrome: Turn on → real FCM subscription → Send a test → the service worker showed it. Not yet seen on an iPhone.
 - LD-20 · done 2026-10-25 03:55, committed, not pushed. Local: Playground upload → server → OpenAI transcription endpoint reached (401 with the local placeholder key). Live check after deploy: Playground → Voice note with the DeepInfra key.
 - LD-19 + LD-20 · LIVE 2026-10-25 04:25 (pushed 253e0c8..43e63af, deploy live in ~50 s). Checked: health 200; /push-sw.js served and imported by sw.js; /api/push/key, /api/badge, /api/playground/transcribe 401 signed out; /api/push/subscribe cross-site 403; live assets = local build (index-lO9uvoe-.js, index-DDf3dRXU.css); container log clean, inventory MCP 6 tools. Unchecked: live transcription with the DeepInfra key (Chrome extension not connected) and an iPhone notification — both handed to the user.
