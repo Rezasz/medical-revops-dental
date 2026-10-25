@@ -1,0 +1,6 @@
+{
+ "isError": true,
+ "content": [
+  "Error executing tool search_listings: sort must be one of ['annual_rent_asc', 'annual_rent_desc', 'area_desc', 'completion_desc', 'handover_asc', 'handover_desc', 'newest', 'price_asc', 'price_desc']"
+ ]
+}

@@ -369,6 +369,13 @@ export function fakeTools(handlers: Record<string, { def?: Partial<ToolDef>; run
       if (!h) throw new Error(`unknown tool ${name}`);
       return (await h.run(args)).slice(0, 8000);
     },
+    /** The handler's text, parsed: handlers return what callJson would (a list already out of {result}). */
+    async callJson(name, args) {
+      calls.push({ name, args });
+      const h = handlers[name];
+      if (!h) throw new Error(`unknown tool ${name}`);
+      return JSON.parse(await h.run(args)) as unknown;
+    },
     status: () => [{ name: 'fake', connected: true, tool_count: Object.keys(handlers).length, error: null }],
   };
 }

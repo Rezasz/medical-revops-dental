@@ -2,10 +2,10 @@
 status: active
 phase: M2 · Deploy
 next: LD-11 · phone test (link business WhatsApp, agent PIN, test lead)
-tests: server 687/687 (+2 skipped parser suites) · web 76/76 · smoke 2/2 (2026-10-25, full gate after LD-22)
+tests: server 713/713 (+2 skipped parser suites) · web 86/86 · smoke 2/2 (2026-10-25, full gate after LD-23)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-25 11:09 +04
+updated: 2026-10-25 16:17 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -36,6 +36,7 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 | LD-12 | Final review | done | 2026-10-24 18:56 | 2026-10-24 19:10 |
 | LD-11 | Deploy, README | active | 2026-10-24 18:58 | |
 | LD-22 | Admin adds lead types (playbooks) | done | 2026-10-25 05:17 | 2026-10-25 05:35 |
+| LD-23 | Inventory list with filters | done | 2026-10-25 16:05 | 2026-10-25 16:17 |
 | LD-21 | App switches to a new version by itself | done | 2026-10-25 05:00 | 2026-10-25 05:06 |
 | LD-19 | Push notifications + app-icon badge | done | 2026-10-25 03:26 | 2026-10-25 03:46 |
 | LD-20 | Voice notes transcribed for the AI | done | 2026-10-25 03:46 | 2026-10-25 03:55 |
@@ -44,7 +45,8 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 | LD-16 | Admin playground (AI chat + MCP tool runner) | done | 2026-10-25 00:09 | 2026-10-25 00:16 |
 
 ## In flight
-- LD-21 + LD-22 · LIVE 2026-10-25 11:09 (pushed 43e63af..96d9e57; deploy nNayTnyKOX7zFA-Z8I4yT done in 32 s). Checked: migration 003 applied (server started, log clean, inventory MCP 6 tools); health 200; /api/categories and POST /api/playbooks 401 signed out (404 before); live assets = local build (index-D4mxXgxy.js, index-zYCjMuOG.css); live sw.js has skipWaiting + clientsClaim. Unchecked: a signed-in look at the new Playbooks cards on the live site, and the real model choosing an added type. The phone needs one last manual relaunch to pick up LD-21.
+- LD-23 · done 2026-10-25 16:17, committed, not pushed (awaiting "deploy"). Inventory tab for admin and agents over the inventory MCP's search_listings + market_summary (no LLM). Gate: server 713 (+2 skipped), web 86, smoke 2. Plants 9/9 (one first missed → added price_max=-5 and area_max=1e3 cases). Local Chrome 11/11 at 428 px against a stand-in MCP serving the captured fixtures (scratchpad mobile/inventory-flow.cjs, shots mobile/ld23/). Unverified: the live inventory server's answers through the page (needs the deploy); live MCP_TOOLS must keep inventory__search_listings and inventory__market_summary (both in the 6-tool line).
+- LD-21 + LD-22 · LIVE 2026-10-25 11:09 (pushed 43e63af..96d9e57; deploy nNayTnyKOX7zFA-Z8I4yT done in 32 s). Checked: migration 003 applied (server started, log clean, inventory MCP 6 tools); health 200; /api/categories and POST /api/playbooks 401 signed out (404 before); live assets = local build (index-D4mxXgxy.js, index-zYCjMuOG.css); live sw.js has skipWaiting + clientsClaim. 2026-10-25 14:45 the user confirmed on the live site: adding a type and testing it worked (and the phone relaunch for LD-21 done).
 - LD-22 · done 2026-10-25 05:35, live 11:09. Migration 003 runs on deploy (rebuilds playbooks, drops the CHECK on leads.category; checked on a used test DB: 10 leads and 11 messages kept). Local Chrome flow 8/8: create, rename, agent chip, leads filter, Playground test chat, retire. The AI picking a new type is covered by an engine test with a fake model, not yet by the real model.
 - LD-21 · done 2026-10-25 05:06, live 11:09. Root cause: generated sw.js ran skipWaiting only on a SKIP_WAITING message nobody sent, so new versions waited until every window closed. After deploying LD-21 the phone needs one last manual relaunch; later deploys apply on their own.
 - LD-19 · done 2026-10-25 03:46, committed, not pushed. Verified locally end to end in Chrome: Turn on → real FCM subscription → Send a test → the service worker showed it. Not yet seen on an iPhone.

@@ -114,6 +114,20 @@ no longer picks it and it leaves new filters and agent choices). The three built
 because the Bayut and Property Finder parsers map to them. At most 20 types. A type's key comes from its first name
 and never changes.
 
+## Inventory
+The **Inventory** tab (admin and agents) lists the listings of the inventory MCP server: All, Ready, Rent or Off-plan,
+a search box, community, property type, beds, price (yearly rent for rentals) and sort. **More filters** adds size,
+building and furnishing; rentals add how the rent is paid; off-plan adds developer, project, handover by, build
+progress, down payment and payment after handover. The community, property type, developer and furnishing lists
+come from the server's own values with counts (`market_summary`, cached 10 minutes); without that tool they become
+text boxes. 50 listings at a time, **Show more** for the next 50; each card links to the listing on Bayut. Filters
+stay in the address, so a filtered list can be shared.
+- It calls the server's `search_listings` directly (`GET /api/inventory`). No AI is involved, so it costs no model
+  tokens. Only the filters above reach the server, always for active listings.
+- It finds the tool by name (`*__search_listings`), so it works whatever the server is called in `MCP_SERVERS`, as
+  long as `MCP_TOOLS` lets `search_listings` (and `market_summary` for the pick lists) through. No server: the page
+  says the inventory is not connected.
+
 ## Playground (admin)
 Settings → Connections → Playground (`/playground`). It does not send WhatsApp messages or save anything.
 - **AI chat:** talks to the real model with the saved playbook of the chosen lead type, and shows its tool calls

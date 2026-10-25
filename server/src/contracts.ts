@@ -311,6 +311,11 @@ export interface PropertyTools {
   list(): ToolDef[];
   /** Calls a tool; result text truncated to 8000 chars. Throws on MCP errors. */
   call(name: string, args: unknown, signal?: AbortSignal): Promise<string>;
+  /**
+   * Calls a tool for its data (LD-23): the structuredContent, a list unwrapped from {result}, else the text
+   * parsed as JSON. Not truncated: for screens, never for the AI. Throws on MCP errors and on text that is not JSON.
+   */
+  callJson(name: string, args: unknown, signal?: AbortSignal): Promise<unknown>;
   status(): McpServerStatus[];
 }
 
@@ -527,6 +532,109 @@ export interface PlaygroundTranscribeRequest {
 
 export type PlaygroundTranscribeResponse = { ok: true; text: string; ms: number } | { ok: false; error: string; ms: number };
 
+// ───────────────────────────── Inventory (LD-23) ─────────────────────────────
+// The listings of the inventory MCP server, for people: no AI, so no model tokens.
+
+export const INVENTORY_SEGMENTS = ['sale', 'rent', 'offplan'] as const;
+export type InventorySegment = (typeof INVENTORY_SEGMENTS)[number];
+/** The server's own sort names (search_listings). */
+export const INVENTORY_SORTS = [
+  'newest',
+  'price_asc',
+  'price_desc',
+  'area_desc',
+  'annual_rent_asc',
+  'annual_rent_desc',
+  'handover_asc',
+  'handover_desc',
+  'completion_desc',
+] as const;
+export type InventorySort = (typeof INVENTORY_SORTS)[number];
+export const RENT_FREQUENCIES = ['yearly', 'monthly', 'weekly', 'daily'] as const;
+export const SALE_TYPES = ['new', 'resale'] as const;
+export const INVENTORY_PAGE_SIZE = 50;
+
+/** Query string of GET /api/inventory: every value a string, as in the URL. */
+export interface InventoryQuery {
+  segment?: InventorySegment;
+  text?: string;
+  community?: string;
+  building?: string;
+  property_type?: string;
+  bedrooms_min?: string;
+  bedrooms_max?: string;
+  price_min?: string;
+  price_max?: string;
+  area_min?: string;
+  area_max?: string;
+  furnishing?: string;
+  rent_frequency?: (typeof RENT_FREQUENCIES)[number];
+  annual_rent_min?: string;
+  annual_rent_max?: string;
+  sale_type?: (typeof SALE_TYPES)[number];
+  developer?: string;
+  project?: string;
+  /** YYYY-MM-DD */
+  handover_to?: string;
+  completion_min?: string;
+  down_payment_max?: string;
+  post_handover?: 'true' | 'false';
+  sort?: InventorySort;
+  offset?: string;
+}
+
+export interface InventoryListing {
+  id: string;
+  reference_number: string | null;
+  /** the portal page; null unless http(s) */
+  url: string | null;
+  title: string | null;
+  property_type: string | null;
+  segment: InventorySegment | null;
+  bedrooms: number | null;
+  is_studio: boolean | null;
+  bathrooms: number | null;
+  area_sqft: number | null;
+  price: number | null;
+  currency: string | null;
+  rent_frequency: string | null;
+  annual_rent: number | null;
+  sale_type: string | null;
+  project_name: string | null;
+  developer_name: string | null;
+  handover_date: string | null;
+  completion_percentage: number | null;
+  down_payment_pct: number | null;
+  pre_handover_pct: number | null;
+  handover_pct: number | null;
+  post_handover_pct: number | null;
+  emirate: string | null;
+  community: string | null;
+  sub_community: string | null;
+  building: string | null;
+  furnishing: string | null;
+  listed_at: string | null;
+}
+
+export interface InventoryPage {
+  total: number;
+  offset: number;
+  items: InventoryListing[];
+}
+
+export interface InventoryOption {
+  value: string;
+  listings: number;
+}
+
+/** Pick-list values for the filters, from market_summary; empty when the server has none. */
+export interface InventoryOptions {
+  communities: InventoryOption[];
+  property_types: InventoryOption[];
+  developers: InventoryOption[];
+  furnishings: InventoryOption[];
+}
+
 // ───────────────────────────── Push notifications (LD-19) ─────────────────────────────
 
 export interface PushKeyResponse {
@@ -714,6 +822,10 @@ export interface Api {
   'POST /api/playground/tools/call': { body: PlaygroundCallRequest; res: PlaygroundCallResponse };
   'POST /api/playground/transcribe': { body: PlaygroundTranscribeRequest; res: PlaygroundTranscribeResponse };
 
+  // inventory (LD-23) — any signed-in user
+  'GET /api/inventory': { query: InventoryQuery; res: InventoryPage };
+  'GET /api/inventory/options': { res: InventoryOptions };
+
   // push notifications (LD-19) — any signed-in user, for their own devices
   'GET /api/push/key': { res: PushKeyResponse };
   'POST /api/push/subscribe': { body: PushSubscribeRequest; res: { ok: true } };
@@ -768,6 +880,8 @@ export const API_ROUTES = [
   'GET /api/playground/tools',
   'POST /api/playground/tools/call',
   'POST /api/playground/transcribe',
+  'GET /api/inventory',
+  'GET /api/inventory/options',
   'GET /api/push/key',
   'POST /api/push/subscribe',
   'POST /api/push/unsubscribe',

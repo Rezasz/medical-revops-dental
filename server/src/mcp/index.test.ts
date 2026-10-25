@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -23,6 +24,39 @@ function propertyServer(opts: { onSearch?: (q: string) => string } = {}): McpSer
   server.registerTool('broken', { description: 'Always fails' }, async () => ({
     isError: true,
     content: [{ type: 'text' as const, text: 'upstream exploded' }],
+  }));
+  return server;
+}
+
+const fixture = (name: string): unknown =>
+  JSON.parse(readFileSync(new URL(`../../test/fixtures/inventory/${name}`, import.meta.url), 'utf8'));
+
+/** Answers like the real inventory server (LD-23, captured): structuredContent beside the text blocks. */
+function inventoryServer(): McpServer {
+  const server = new McpServer({ name: 'inventory', version: '1.0.0' });
+  const rows = z.array(z.record(z.string(), z.unknown()));
+  const all = fixture('search_all.json') as { total: number; items: Record<string, unknown>[] };
+  server.registerTool(
+    'search_listings',
+    { description: 'Search listings', inputSchema: { limit: z.number().optional() }, outputSchema: { total: z.number(), items: rows } },
+    async ({ limit }) => {
+      // 50 rows, well past the 8000-character cap call() applies for the AI.
+      const items = Array.from({ length: limit ?? 20 }, (_, i) => ({ ...all.items[i % all.items.length]!, id: `row-${i}` }));
+      const out = { total: 106, items };
+      return { content: [{ type: 'text' as const, text: JSON.stringify(out, null, 2) }], structuredContent: out };
+    },
+  );
+  const raw = fixture('summary_community.raw.json') as { content: string[]; structuredContent: { result: Record<string, unknown>[] } };
+  server.registerTool('market_summary', { description: 'Summary', outputSchema: { result: rows } }, async () => ({
+    content: raw.content.map((text) => ({ type: 'text' as const, text })),
+    structuredContent: raw.structuredContent,
+  }));
+  server.registerTool('plain_json', { description: 'Text only' }, async () => ({ content: [{ type: 'text' as const, text: '{"total":0,"items":[]}' }] }));
+  server.registerTool('plain_text', { description: 'Not JSON' }, async () => ({ content: [{ type: 'text' as const, text: 'found nothing' }] }));
+  const bad = fixture('search_bad_sort.raw.json') as { content: string[] };
+  server.registerTool('bad_sort', { description: 'Fails' }, async () => ({
+    isError: true,
+    content: bad.content.map((text) => ({ type: 'text' as const, text })),
   }));
   return server;
 }
@@ -124,6 +158,33 @@ describe('createPropertyTools', () => {
     await expect(t.tools.call('alpha__nope', {})).rejects.toThrow(/Unknown or unavailable tool/);
     // A tool-level error is not a dropped connection.
     expect(t.tools.status()[0]?.connected).toBe(true);
+    await t.tools.stop();
+  });
+
+  it('callJson returns structuredContent whole, unwrapping a list from {result}', async () => {
+    const t = setup([cfg('inventory')], () => inventoryServer());
+    await t.tools.start();
+    const page = (await t.tools.callJson('inventory__search_listings', { limit: 50 })) as { total: number; items: { id: string }[] };
+    expect(page.total).toBe(106);
+    expect(page.items).toHaveLength(50);
+    expect(page.items[49]!.id).toBe('row-49');
+    expect(JSON.stringify(page).length).toBeGreaterThan(8000);
+    const summary = await t.tools.callJson('inventory__market_summary', {});
+    expect(summary).toEqual((fixture('summary_community.json') as { result: unknown }).result);
+    // Why call() is not enough for a list: the server sends one text block per row.
+    const joined = await t.tools.call('inventory__market_summary', {});
+    expect(joined).toContain('Downtown Dubai');
+    expect(() => JSON.parse(joined)).toThrow();
+    await t.tools.stop();
+  });
+
+  it('callJson parses a text-only JSON answer and throws on text that is not JSON or on a tool error', async () => {
+    const t = setup([cfg('inventory')], () => inventoryServer());
+    await t.tools.start();
+    expect(await t.tools.callJson('inventory__plain_json', {})).toEqual({ total: 0, items: [] });
+    await expect(t.tools.callJson('inventory__plain_text', {})).rejects.toThrow(/not JSON/);
+    await expect(t.tools.callJson('inventory__bad_sort', {})).rejects.toThrow(/sort must be one of/);
+    await expect(t.tools.callJson('inventory__nope', {})).rejects.toThrow(/Unknown or unavailable tool/);
     await t.tools.stop();
   });
 

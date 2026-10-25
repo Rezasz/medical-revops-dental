@@ -1,0 +1,20 @@
+{
+ "result": [
+  {
+   "key": "Apartment",
+   "listings": 6,
+   "price_min": 130000.0,
+   "price_median": 2030000.0,
+   "price_max": 3650000.0,
+   "price_per_sqft_median": 2761.904761904762,
+   "handover_earliest": "2030-04-30",
+   "handover_latest": "2030-04-30",
+   "completion_percentage_median": null,
+   "down_payment_pct_median": 10.0,
+   "annual_rent_min": 130000.0,
+   "annual_rent_median": 130000.0,
+   "annual_rent_max": 130000.0,
+   "annual_rent_per_sqft_median": 237.6599634369287
+  }
+ ]
+}

@@ -1,6 +1,6 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
+import { ErrorCode, McpError, type CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { McpServerStatus, PropertyTools, ToolDef } from '../contracts.js';
 import type { AppDeps } from '../deps.js';
 import type { McpServerConfig } from '../env.js';
@@ -126,6 +126,31 @@ export function createPropertyTools(deps: AppDeps, opts: PropertyToolsOptions = 
     }
   }
 
+  /** Runs a tool on the server that offers it; the raw result and its text blocks joined. */
+  async function invoke(name: string, args: unknown, signal?: AbortSignal): Promise<{ result: CallToolResult; text: string }> {
+    const s = [...servers.values()].find((x) => x.toolNames.has(name));
+    const tool = s?.toolNames.get(name);
+    if (!s || !s.client || !tool) throw new Error(`Unknown or unavailable tool ${name}`);
+    const client = s.client;
+    let result: CallToolResult;
+    try {
+      result = (await client.callTool(
+        { name: tool, arguments: (args ?? {}) as Record<string, unknown> },
+        undefined,
+        signal ? { signal } : undefined,
+      )) as CallToolResult;
+    } catch (err) {
+      // Protocol-level answers (bad arguments, timeouts) leave the connection alone; anything else
+      // means the transport is gone and the next attempt needs a fresh connection.
+      const protocolError = err instanceof McpError && err.code !== ErrorCode.ConnectionClosed;
+      if (!protocolError && !signal?.aborted) drop(s, client, scrub(s.cfg, err));
+      throw new Error(scrub(s.cfg, err));
+    }
+    const content = Array.isArray(result.content) ? result.content : [];
+    const text = content.map((c) => (c.type === 'text' ? c.text : `[${c.type} content omitted]`)).join('\n');
+    return { result, text };
+  }
+
   return {
     async start() {
       stopped = false;
@@ -152,31 +177,27 @@ export function createPropertyTools(deps: AppDeps, opts: PropertyToolsOptions = 
     },
 
     async call(name, args, signal) {
-      const s = [...servers.values()].find((x) => x.toolNames.has(name));
-      const tool = s?.toolNames.get(name);
-      if (!s || !s.client || !tool) throw new Error(`Unknown or unavailable tool ${name}`);
-      const client = s.client;
-      let result;
-      try {
-        result = await client.callTool(
-          { name: tool, arguments: (args ?? {}) as Record<string, unknown> },
-          undefined,
-          signal ? { signal } : undefined,
-        );
-      } catch (err) {
-        // Protocol-level answers (bad arguments, timeouts) leave the connection alone; anything else
-        // means the transport is gone and the next attempt needs a fresh connection.
-        const protocolError = err instanceof McpError && err.code !== ErrorCode.ConnectionClosed;
-        if (!protocolError && !signal?.aborted) drop(s, client, scrub(s.cfg, err));
-        throw new Error(scrub(s.cfg, err));
-      }
-      const content = Array.isArray(result.content) ? result.content : [];
-      const text = content
-        .map((c) => (c.type === 'text' ? c.text : `[${c.type} content omitted]`))
-        .join('\n');
+      const { result, text } = await invoke(name, args, signal);
       const out = (text || (result.structuredContent ? JSON.stringify(result.structuredContent) : '')).slice(0, MAX_TOOL_RESULT_CHARS);
       if (result.isError) throw new Error(out || `Tool ${name} failed`);
       return out;
+    },
+
+    async callJson(name, args, signal) {
+      const { result, text } = await invoke(name, args, signal);
+      if (result.isError) throw new Error(text.slice(0, MAX_TOOL_RESULT_CHARS) || `Tool ${name} failed`);
+      const data = result.structuredContent;
+      if (data) {
+        // Servers built on the Python SDK wrap a list (any non-object) answer in {result}.
+        const keys = Object.keys(data);
+        return keys.length === 1 && keys[0] === 'result' ? data.result : data;
+      }
+      // A list without structuredContent arrives as one text block per item, so the joined text is not JSON.
+      try {
+        return JSON.parse(text) as unknown;
+      } catch {
+        throw new Error(`Tool ${name} answered text that is not JSON`);
+      }
     },
 
     status(): McpServerStatus[] {

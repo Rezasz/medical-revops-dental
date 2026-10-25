@@ -389,6 +389,31 @@ offered to the AI or for new filters/assignments). At most 20 types.
 - Check: migration test on a DB with the old schema and data; route, AI-tool, prompt and report tests; web store
   tests; local Playwright: create "Commercial", chat in Playground as a commercial lead, AI sets the category.
 
+## LD-23 — Inventory list with filters
+
+Asked 2026-10-25 ("lets have inventory list as well with filtering for different fields"). A new Inventory tab for
+the admin and for agents (assumed: agents answer leads and need it most) lists the listings of the inventory MCP
+server, with filters. No AI is involved, so it costs no model tokens.
+- Source: the inventory server's read tools, already in the production MCP_TOOLS allowlist: `search_listings`
+  (filters, sort, limit ≤ 50, offset → {total, items}) and `market_summary` (group_by → counts per value, used for
+  the community / property type / developer / furnishing pick lists). Found by suffix (`*__search_listings`), so the
+  server's configured name does not matter; none connected → 503 inventory_unavailable.
+- MCP client: `PropertyTools.callJson()` returns the tool's structuredContent (a list comes as {result: [...]}) with
+  no 8,000-character cap. `call()` stays as it is for the AI. Captured 2026-10-25 from the real server
+  (MCP Inventory Qualibot 8fe810a, its test stack, three Bayut detail fixtures per segment): a list result arrives
+  as one text block per item, so joining the text is not JSON; structuredContent is.
+- API: GET /api/inventory (any signed-in user) validates every filter with zod (enums for segment, sort, rent
+  frequency, sale type; numbers; dates) and passes only those to search_listings with limit 50; the answer is
+  checked and trimmed to the fields the page shows. GET /api/inventory/options returns the pick lists, cached
+  10 minutes. Tool errors → 502 inventory_error with a plain message (details stay in the server log).
+- Web: Inventory page — segment chips (All, Ready, Rent, Off-plan), search box, pick lists, beds, price and size
+  ranges, sort; off-plan adds developer, handover by, build progress, down payment, payment after handover; rent adds
+  frequency. Filters live in the URL. Cards show price, beds/baths/size, place, segment, reference and a link to the
+  portal; "Show more" loads the next 50.
+- Check: route tests on the captured fixtures (filters passed through, bad values 400, unavailable 503, tool error
+  502, unknown fields dropped, agent allowed, signed out 401); callJson test against a real SDK MCP server; web
+  filter tests; local Chrome at iPhone width.
+
 ## As-built notes
 
 - LD-0: contracts, env, migration 001 (+ portal_inbox), db helpers, 501 stubs, test helpers, web shell. `server/src/auth/index.ts` already loads `req.user` from the signed cookie so route tasks can test with `authCookie()`; LD-2 owns and hardens it. PWA registration is the plugin-injected script (no workbox-window). TS 7 needs `rootDir` set for cross-package includes.
@@ -408,3 +433,7 @@ offered to the AI or for new filters/assignments). At most 20 types.
 - LD-10: AgentCard (last 30 days, lazy chunk) at the top of My leads via MyCard.
 - main: `server/src/lib/portalRef.ts` fixes the portal_agent_ref format shared by LD-8 and LD-9.
 - LD-22: migration 003 + CATEGORY_KEY_PATTERN; types from the playbooks table (`activePlaybooks`, `listLeadTypes`, `categoryLabel`); `set_category` enum, its description and the no-category prompt built from active types; POST /api/playbooks, GET /api/categories (any signed-in user); filters keep 400 for an unknown type (DB check); web `lib/leadTypes.ts` store loaded after sign-in, plum tone for added types. Plants 7/7 caught.
+- LD-23 (2026-10-25): as planned. The pick lists are fetched one group at a time (four parallel group-bys would
+  hold four server connections for a pick list). All has no price sort (sale prices and rents are not comparable);
+  Rent sorts by yearly rent. Plants 9/9; the number-pattern plant first slipped through (the upper bound still
+  refused 1e400), so negative and exponent prices joined the 400 cases.

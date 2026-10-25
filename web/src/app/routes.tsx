@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { AgentsPage } from '../features/agents';
+import { InventoryPage } from '../features/inventory';
 import { LeadsRoute } from '../features/leads';
 import { MyLeadDetailPage, MyLeadsPage } from '../features/my-leads';
 import { PlaybooksPage } from '../features/playbooks';
@@ -25,6 +26,7 @@ export const ADMIN_ROUTES: RouteDef[] = [
   { pattern: '/leads/:id', title: 'Lead', deskTitle: 'Leads', back: '/leads', render: (p) => <LeadsRoute id={Number(p.id)} /> },
   { pattern: '/agents', title: 'Agents', render: () => <AgentsPage /> },
   { pattern: '/playbooks', title: 'Playbooks', render: () => <PlaybooksPage /> },
+  { pattern: '/inventory', title: 'Inventory', render: () => <InventoryPage /> },
   { pattern: '/reports', title: 'Reports', render: () => (
       <Suspense fallback={<Spinner />}>
         <ReportsPage />
@@ -37,5 +39,6 @@ export const ADMIN_ROUTES: RouteDef[] = [
 export const AGENT_ROUTES: RouteDef[] = [
   { pattern: '/my-leads', title: 'My leads', render: () => <MyLeadsPage /> },
   { pattern: '/my-leads/:id', title: 'Lead', back: '/my-leads', render: (p) => <MyLeadDetailPage id={Number(p.id)} /> },
+  { pattern: '/inventory', title: 'Inventory', render: () => <InventoryPage /> },
   { pattern: '/settings', title: 'Settings', render: () => <SettingsPage /> },
 ];
