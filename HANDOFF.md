@@ -5,7 +5,7 @@ next: LD-11 · phone test (link business WhatsApp, agent PIN, test lead)
 tests: server 713/713 (+2 skipped parser suites) · web 86/86 · smoke 2/2 (2026-10-25, full gate after LD-23)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-25 16:17 +04
+updated: 2026-10-25 17:42 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -14,6 +14,7 @@ Spec: `docs/spec.md` (verbatim). Plan + task contracts: `docs/plan.md`. Orchestr
 
 ## Current state
 Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gate after LD-7 green (server 493 + 2 skipped, web 30, smoke 1); a QR-test timing flake it exposed is fixed (waitFor). LD-13 merged after it (quick gate green, 1 merge since the full gate). Real services wired in main.ts.
+Since then LD-10…LD-23 shipped and are live (see Tasks and In flight). Last code commit: 9dc49d0 `feat: inventory list with filters for the admin and agents` (pushed, deployed).
 
 ## Tasks
 
@@ -45,7 +46,8 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 | LD-16 | Admin playground (AI chat + MCP tool runner) | done | 2026-10-25 00:09 | 2026-10-25 00:16 |
 
 ## In flight
-- LD-23 · done 2026-10-25 16:17, committed, not pushed (awaiting "deploy"). Inventory tab for admin and agents over the inventory MCP's search_listings + market_summary (no LLM). Gate: server 713 (+2 skipped), web 86, smoke 2. Plants 9/9 (one first missed → added price_max=-5 and area_max=1e3 cases). Local Chrome 11/11 at 428 px against a stand-in MCP serving the captured fixtures (scratchpad mobile/inventory-flow.cjs, shots mobile/ld23/). Unverified: the live inventory server's answers through the page (needs the deploy); live MCP_TOOLS must keep inventory__search_listings and inventory__market_summary (both in the 6-tool line).
+- LD-23 · LIVE 2026-10-25 16:20 (pushed 96d9e57..9dc49d0; deploy 5_BXPD492UOdumvrCDizw done in 33 s). Checked: /api/inventory and /api/inventory/options 401 signed out (404 before); /inventory deep link 200; live assets = local build (index-7NmkZD92.js, index-BIEnGkEu.css); log clean, inventory MCP 6 tools. Unchecked: a signed-in look at the live list against the real inventory server (I don't sign in on the live site) — handed to the user.
+- LD-23 · done 2026-10-25 16:17, live 16:20. Inventory tab for admin and agents over the inventory MCP's search_listings + market_summary (no LLM). Gate: server 713 (+2 skipped), web 86, smoke 2. Plants 9/9 (one first missed → added price_max=-5 and area_max=1e3 cases). Local Chrome 11/11 at 428 px against a stand-in MCP serving the captured fixtures (scratchpad mobile/inventory-flow.cjs, shots mobile/ld23/). Live MCP_TOOLS must keep inventory__search_listings and inventory__market_summary (both in the 6-tool line).
 - LD-21 + LD-22 · LIVE 2026-10-25 11:09 (pushed 43e63af..96d9e57; deploy nNayTnyKOX7zFA-Z8I4yT done in 32 s). Checked: migration 003 applied (server started, log clean, inventory MCP 6 tools); health 200; /api/categories and POST /api/playbooks 401 signed out (404 before); live assets = local build (index-D4mxXgxy.js, index-zYCjMuOG.css); live sw.js has skipWaiting + clientsClaim. 2026-10-25 14:45 the user confirmed on the live site: adding a type and testing it worked (and the phone relaunch for LD-21 done).
 - LD-22 · done 2026-10-25 05:35, live 11:09. Migration 003 runs on deploy (rebuilds playbooks, drops the CHECK on leads.category; checked on a used test DB: 10 leads and 11 messages kept). Local Chrome flow 8/8: create, rename, agent chip, leads filter, Playground test chat, retire. The AI picking a new type is covered by an engine test with a fake model, not yet by the real model.
 - LD-21 · done 2026-10-25 05:06, live 11:09. Root cause: generated sw.js ran skipWaiting only on a SKIP_WAITING message nobody sent, so new versions waited until every window closed. After deploying LD-21 the phone needs one last manual relaunch; later deploys apply on their own.
@@ -59,6 +61,7 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
 
 ## Needs you
+- [ ] 2026-10-25 · Signed in on https://prima.qualibot.pro/inventory: does the list show the real listings (about 106), and does the Community dropdown list communities with counts? (Not checked live: I don't sign in there.)
 - [ ] 2026-10-25 · On the iPhone Home Screen app: Settings → Notifications → Turn on → Send a test; Playground → Voice note → Record. (Confirms push on iOS and Whisper on DeepInfra live.)
 - [x] 2026-10-25 · (answered 2026-10-25 01:48: switch to google/gemini-3.1-flash-lite) Live AI model after the DeepInfra benchmark (recommended: google/gemini-3.1-flash-lite; budget runner-up google/gemma-4-31B-it-turbo).
 - [ ] 2026-10-25 · OpenAI has no credits: top up OpenAI, or stay on DeepInfra (recommended: stay on DeepInfra; choose between Qwen3-235B and DeepSeek-V4-Flash after a speed test)
@@ -109,8 +112,7 @@ Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and r
 - 2026-10-25 · DeepInfra benchmark, 11 models, same 7 test-chat turns each, sequential, real playbooks + inventory MCP (one run each; latency varies with DeepInfra load: Qwen3-235B med 33 s in the first run, 9.5 s in the second). Best: gemini-3.1-flash-lite (med 2.8 s, max 5.6 s, fields saved correctly in EN/AR/RU/FA, nothing invented, qualified only when complete, refused off-topic + injection). Runner-up: gemma-4-31B-it-turbo (med 3.4 s, max 13.6 s, clean, but saved no fields for RU/FA). Qwen3-235B: med 9.5 s, ok, saved no FA fields. Out: Qwen3-Next-80B (invented listings without searching), Llama-3.3-70B (raw function syntax sent as text, invented listings, timeout), Mistral-Small-3.2 (English reply to Russian, saves nothing), DeepSeek-V4-Flash/-0731 (10 searches per turn, sends its own notes to the lead at the round cap: 'Let me present these to the lead'), DeepSeek-V3.2 (garbled RU/FA replies), Kimi-K2.6 (good but med 34 s, max 55 s, 8x price). Nemotron-3-Super: not tested, DeepInfra answered 429 model busy.
 
 ## Next steps
-1. User fills the blank values in Dokploy (plus the MCP_TOOLS line given in chat) → prima → lead-desk → Environment and says "env done".
-2. compose-deploy ZX7Dart8J2EvaWZ8LtpfG; watch deployment-allByCompose, then compose-readLogs for "server listening"; a missing variable shows as "missing: NAME" in the logs.
-3. curl https://prima.qualibot.pro/api/health → 200, the SPA root → 200, and http:// → 308 to https.
-4. The user runs the phone checks (README → Manual test). No IndexNow (private app, no sitemap).
-5. Mark LD-11 done, update front matter (status, live), commit.
+1. The user checks the live Inventory tab signed in (Needs you). If it shows "not connected" or "could not answer", read compose-readLogs for `inventory call failed`.
+2. The user runs the iPhone checks (Needs you: notifications test, voice note).
+3. LD-11 · phone test: link the business WhatsApp, agent PIN, a test lead (README → Manual test). Then mark LD-11 done.
+4. Possible follow-ups, only on request: a listing detail view via get_listing (photos, brochures); a copy-link button to send a listing to a lead.
