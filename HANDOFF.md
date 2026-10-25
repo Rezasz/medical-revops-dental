@@ -5,7 +5,7 @@ next: LD-11 · phone test (link business WhatsApp, agent PIN, test lead)
 tests: server 664/664 (+2 skipped parser suites) · web 67/67 · smoke 2/2 (2026-10-25, full gate after LD-20)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-25 03:55 +04
+updated: 2026-10-25 04:25 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -44,7 +44,7 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 ## In flight
 - LD-19 · done 2026-10-25 03:46, committed, not pushed. Verified locally end to end in Chrome: Turn on → real FCM subscription → Send a test → the service worker showed it. Not yet seen on an iPhone.
 - LD-20 · done 2026-10-25 03:55, committed, not pushed. Local: Playground upload → server → OpenAI transcription endpoint reached (401 with the local placeholder key). Live check after deploy: Playground → Voice note with the DeepInfra key.
-- LD-19 + LD-20 · deploying 2026-10-25 04:22 (user said "Deploy"): push origin/main → Dokploy compose-deploy ZX7Dart8J2EvaWZ8LtpfG. Next: check deployment status, health, /push-sw.js, /api/push/key 401 signed out, migration 002 in logs; Playground voice note live test in Chrome.
+- LD-19 + LD-20 · LIVE 2026-10-25 04:25 (pushed 253e0c8..43e63af, deploy live in ~50 s). Checked: health 200; /push-sw.js served and imported by sw.js; /api/push/key, /api/badge, /api/playground/transcribe 401 signed out; /api/push/subscribe cross-site 403; live assets = local build (index-lO9uvoe-.js, index-DDf3dRXU.css); container log clean, inventory MCP 6 tools. Unchecked: live transcription with the DeepInfra key (Chrome extension not connected) and an iPhone notification — both handed to the user.
 - LD-18 · LIVE 2026-10-25 02:35 (deploy dmYiW_wKTQp-S0RudOlKt at 253e0c8, done in 31 s). Live Test chat on Gemini Flash-Lite: two areas → two searches (Dubai Marina, JVC), 3.3 s; Persian lead → no invented payment method, it asked cash or mortgage instead, 3.5 s.
 - 2026-10-25 01:49 · Production LLM: deepinfra / google/gemini-3.1-flash-lite (user's choice after the benchmark; live test chat 4.2 s, searched, saved area/bedrooms/name/budget). OpenAI has no credits, so openai models fail the settings check.
 - LD-16 + LD-17 · LIVE 2026-10-25 02:04 (pushed 3fc1958..760e395, Dokploy deploy live ~40 s later): health 200; /playground and /leads/1 200; playground API signed out 401, cross-site 403; live CSS index-DeIswPSb.css = local build; log: inventory connected, 6 tools. Unchecked: a signed-in look at the desktop layout on the live site (Chrome didn't respond).
@@ -52,6 +52,7 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
 
 ## Needs you
+- [ ] 2026-10-25 · On the iPhone Home Screen app: Settings → Notifications → Turn on → Send a test; Playground → Voice note → Record. (Confirms push on iOS and Whisper on DeepInfra live.)
 - [x] 2026-10-25 · (answered 2026-10-25 01:48: switch to google/gemini-3.1-flash-lite) Live AI model after the DeepInfra benchmark (recommended: google/gemini-3.1-flash-lite; budget runner-up google/gemma-4-31B-it-turbo).
 - [ ] 2026-10-25 · OpenAI has no credits: top up OpenAI, or stay on DeepInfra (recommended: stay on DeepInfra; choose between Qwen3-235B and DeepSeek-V4-Flash after a speed test)
 - [x] 2026-10-24 · (fixed 20:37, redeploy dTaw219Cva670SWJmwra5 → log `tools:6`) Production MCP shows 7 tools (start_crawl visible to the AI): check the MCP_TOOLS line in Dokploy → Environment, then redeploy (recommended: paste the 6-tool line from chat)
