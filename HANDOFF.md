@@ -5,7 +5,7 @@ next: LD-11 · phone test (link business WhatsApp, agent PIN, test lead)
 tests: server 687/687 (+2 skipped parser suites) · web 76/76 · smoke 2/2 (2026-10-25, full gate after LD-22)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-25 05:35 +04
+updated: 2026-10-25 11:09 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -44,8 +44,9 @@ Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gat
 | LD-16 | Admin playground (AI chat + MCP tool runner) | done | 2026-10-25 00:09 | 2026-10-25 00:16 |
 
 ## In flight
-- LD-22 · done 2026-10-25 05:35, committed, not pushed (awaiting "deploy"). Migration 003 runs on deploy (rebuilds playbooks, drops the CHECK on leads.category; checked on a used test DB: 10 leads and 11 messages kept). Local Chrome flow 8/8: create, rename, agent chip, leads filter, Playground test chat, retire. The AI picking a new type is covered by an engine test with a fake model, not yet by the real model.
-- LD-21 · done 2026-10-25 05:06, committed, not pushed (awaiting "deploy"). Root cause: generated sw.js ran skipWaiting only on a SKIP_WAITING message nobody sent, so new versions waited until every window closed. After deploying LD-21 the phone needs one last manual relaunch; later deploys apply on their own.
+- LD-21 + LD-22 · LIVE 2026-10-25 11:09 (pushed 43e63af..96d9e57; deploy nNayTnyKOX7zFA-Z8I4yT done in 32 s). Checked: migration 003 applied (server started, log clean, inventory MCP 6 tools); health 200; /api/categories and POST /api/playbooks 401 signed out (404 before); live assets = local build (index-D4mxXgxy.js, index-zYCjMuOG.css); live sw.js has skipWaiting + clientsClaim. Unchecked: a signed-in look at the new Playbooks cards on the live site, and the real model choosing an added type. The phone needs one last manual relaunch to pick up LD-21.
+- LD-22 · done 2026-10-25 05:35, live 11:09. Migration 003 runs on deploy (rebuilds playbooks, drops the CHECK on leads.category; checked on a used test DB: 10 leads and 11 messages kept). Local Chrome flow 8/8: create, rename, agent chip, leads filter, Playground test chat, retire. The AI picking a new type is covered by an engine test with a fake model, not yet by the real model.
+- LD-21 · done 2026-10-25 05:06, live 11:09. Root cause: generated sw.js ran skipWaiting only on a SKIP_WAITING message nobody sent, so new versions waited until every window closed. After deploying LD-21 the phone needs one last manual relaunch; later deploys apply on their own.
 - LD-19 · done 2026-10-25 03:46, committed, not pushed. Verified locally end to end in Chrome: Turn on → real FCM subscription → Send a test → the service worker showed it. Not yet seen on an iPhone.
 - LD-20 · done 2026-10-25 03:55, committed, not pushed. Local: Playground upload → server → OpenAI transcription endpoint reached (401 with the local placeholder key). Live check after deploy: Playground → Voice note with the DeepInfra key.
 - LD-19 + LD-20 · LIVE 2026-10-25 04:25 (pushed 253e0c8..43e63af, deploy live in ~50 s). Checked: health 200; /push-sw.js served and imported by sw.js; /api/push/key, /api/badge, /api/playground/transcribe 401 signed out; /api/push/subscribe cross-site 403; live assets = local build (index-lO9uvoe-.js, index-DDf3dRXU.css); container log clean, inventory MCP 6 tools. Unchecked: live transcription with the DeepInfra key (Chrome extension not connected) and an iPhone notification — both handed to the user.
