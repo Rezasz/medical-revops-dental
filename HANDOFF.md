@@ -5,7 +5,7 @@ next: LD-11 · phone test (link business WhatsApp, agent PIN, test lead)
 tests: server 763/763 (+2 skipped parser suites) · web 93/93 · smoke 2/2 (2026-10-25, full gate after LD-26)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-25 21:20 +04
+updated: 2026-10-26 00:33 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -14,7 +14,7 @@ Spec: `docs/spec.md` (verbatim). Plan + task contracts: `docs/plan.md`. Orchestr
 
 ## Current state
 Merged on main: LD-0…LD-9 except LD-10's remaining parts, plus LD-13. Full gate after LD-7 green (server 493 + 2 skipped, web 30, smoke 1); a QR-test timing flake it exposed is fixed (waitFor). LD-13 merged after it (quick gate green, 1 merge since the full gate). Real services wired in main.ts.
-Since then LD-10…LD-23 shipped and are live (see Tasks and In flight). Last code commit: 9dc49d0 `feat: inventory list with filters for the admin and agents` (pushed, deployed).
+Since then LD-10…LD-26 shipped and are live (see Tasks and In flight). Last code commit: 56dc71d `feat: demo leads about the real inventory, kept away from whatsapp, bitrix and reports` (pushed, deployed).
 
 ## Tasks
 
@@ -40,7 +40,7 @@ Since then LD-10…LD-23 shipped and are live (see Tasks and In flight). Last co
 | LD-23 | Inventory list with filters | done | 2026-10-25 16:05 | 2026-10-25 16:17 |
 | LD-24 | Listing detail: photos, brochures, full facts | done | 2026-10-25 17:49 | 2026-10-25 18:13 |
 | LD-25 | ADMIN_MOBILE takes any number (any format; unknown numbers kept as + and digits). LIVE 2026-10-25 20:46 (pushed da48878..e517a90; deploy 0vfnlQr7RgmsllxCkYMWU done in 33 s) | done | 2026-10-25 20:42 | 2026-10-25 20:44 |
-| LD-26 | Demo leads about the real inventory (migration 004, guards, Settings card) | done | 2026-10-25 21:05 | 2026-10-25 21:20 |
+| LD-26 | Demo leads about the real inventory (migration 004, guards, Settings card). LIVE 2026-10-25 21:22 (pushed e517a90..56dc71d; deploy OPG7tPn3ZxVfazwKEmtTS done in 34 s) | done | 2026-10-25 21:05 | 2026-10-25 21:20 |
 | LD-21 | App switches to a new version by itself | done | 2026-10-25 05:00 | 2026-10-25 05:06 |
 | LD-19 | Push notifications + app-icon badge | done | 2026-10-25 03:26 | 2026-10-25 03:46 |
 | LD-20 | Voice notes transcribed for the AI | done | 2026-10-25 03:46 | 2026-10-25 03:55 |
@@ -49,6 +49,8 @@ Since then LD-10…LD-23 shipped and are live (see Tasks and In flight). Last co
 | LD-16 | Admin playground (AI chat + MCP tool runner) | done | 2026-10-25 00:09 | 2026-10-25 00:16 |
 
 ## In flight
+- LD-26 · LIVE 2026-10-25 21:22 (pushed e517a90..56dc71d; deploy OPG7tPn3ZxVfazwKEmtTS done in 34 s). Checked: /api/demo-leads 401 signed out; health 200; live assets = local build (index-guhZ6wWZ.js, index-eBzpy0dS.css); log clean (migration 004 applied, inventory MCP 6 tools, WhatsApp linked). Unchecked: Add 20 against the live inventory (needs a signed-in admin) — handed to the user.
+- LD-25 · LIVE 2026-10-25 20:46. ADMIN_MOBILE accepts any number; the value itself is still the user's to set in Dokploy (Needs you).
 - LD-24 · LIVE 2026-10-25 19:09 (pushed 6e9a240..da48878; deploy o2UefwlgYpWAcxxcVV_lJ done in 33 s). Checked: /api/inventory/<uuid> 401 signed out (404 before); /inventory/<uuid> deep link 200; live assets = local build (index-DHRUaONY.js, index-eBzpy0dS.css); log clean, inventory MCP 6 tools. Unchecked: a signed-in look at a real listing (photos from the inventory server) — handed to the user. Done 18:13. Listing detail /inventory/:id over get_listing: photos (signed, 1 h) + full-screen viewer, brochures, videos, details, payment plan, description (HTML → text), amenities, map, Call/WhatsApp agent; Back keeps the list. Gate: server 723 (+2 skipped), web 93, smoke 2. Plants 11/11 (leak plant first missed → 502 test now checks an internal address stays out). Local Chrome 17/17 at 428 px + desktop against a stand-in serving the captured fixtures (scratchpad mobile/ld24-flow.cjs, shots mobile/ld24/). Unverified: real production photos through the page (needs the deploy). Prod has no brochures yet: listing_links has no writer (filled by hand).
 - LD-23 · LIVE 2026-10-25 16:20 (pushed 96d9e57..9dc49d0; deploy 5_BXPD492UOdumvrCDizw done in 33 s). Checked: /api/inventory and /api/inventory/options 401 signed out (404 before); /inventory deep link 200; live assets = local build (index-7NmkZD92.js, index-BIEnGkEu.css); log clean, inventory MCP 6 tools. Unchecked: a signed-in look at the live list against the real inventory server (I don't sign in on the live site) — handed to the user.
 - LD-23 · done 2026-10-25 16:17, live 16:20. Inventory tab for admin and agents over the inventory MCP's search_listings + market_summary (no LLM). Gate: server 713 (+2 skipped), web 86, smoke 2. Plants 9/9 (one first missed → added price_max=-5 and area_max=1e3 cases). Local Chrome 11/11 at 428 px against a stand-in MCP serving the captured fixtures (scratchpad mobile/inventory-flow.cjs, shots mobile/ld23/). Live MCP_TOOLS must keep inventory__search_listings and inventory__market_summary (both in the 6-tool line).
@@ -65,7 +67,7 @@ Since then LD-10…LD-23 shipped and are live (see Tasks and In flight). Last co
 Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
 
 ## Needs you
-- [ ] 2026-10-25 · LD-26 is committed, not pushed. Say "deploy", then Settings → Leads → Demo leads → Add 20 on the live site (signed in; I don't sign in there).
+- [ ] 2026-10-25 · LD-26 is live: signed in, Settings → Leads → Demo leads → Add 20, then look through Leads (not checked live: I don't sign in there).
 - [x] 2026-10-25 · (answered 21:02: live, marked demo → LD-26) 20 mock leads asking about real inventory: where? Live inserts sync to Bitrix, send the AI opening over WhatsApp and can never be deleted (lead_events append-only). (Recommended: a demo flag in live — no Bitrix, no WhatsApp, no push, out of Reports, removable; else a local demo copy.)
 - [x] 2026-10-25 · (answered 20:27: 00971523669087 → +971523669087, valid UAE mobile) New ADMIN_MOBILE number.
 - [ ] 2026-10-25 · In Dokploy → prima → lead-desk → Environment, set `ADMIN_MOBILE=+971523669087` (since LD-25 any format works, e.g. 00971523669087) and save (saving the env through MCP would wipe the secrets); then tell me and I redeploy and check the boot. LD-25 is live.
@@ -122,7 +124,8 @@ Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and r
 
 ## Next steps
 
-1. The user opens a listing signed in on the live site (Needs you). Photos not loading → the inventory server's PUBLIC_BASE_URL must be reachable from phones; "could not answer" → compose-readLogs for `inventory call failed`.
-2. The user runs the iPhone checks (Needs you: notifications test, voice note).
-3. LD-11 · phone test: link the business WhatsApp, agent PIN, a test lead (README → Manual test). Then mark LD-11 done.
-4. Possible follow-ups, only on request: a way to add brochures (the inventory has no writer for listing_links); a copy-link button to send a listing to a lead.
+1. The user sets ADMIN_MOBILE in Dokploy and says so; I redeploy and check the boot. The user tries Settings → Leads → Demo leads → Add 20 signed in; an error → compose-readLogs for `inventory call failed`.
+2. The user opens a listing signed in on the live site (Needs you). Photos not loading → the inventory server's PUBLIC_BASE_URL must be reachable from phones; "could not answer" → compose-readLogs for `inventory call failed`.
+3. The user runs the iPhone checks (Needs you: notifications test, voice note).
+4. LD-11 · phone test: link the business WhatsApp, agent PIN, a test lead (README → Manual test). Then mark LD-11 done.
+5. Possible follow-ups, only on request: a way to add brochures (the inventory has no writer for listing_links); a copy-link button to send a listing to a lead.
