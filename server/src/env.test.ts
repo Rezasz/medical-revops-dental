@@ -42,12 +42,23 @@ describe('parseEnv', () => {
     expect(r.problems.join(' ')).not.toContain('sk-1');
   });
 
-  it('requires the key of the chosen provider and E.164 numbers', () => {
-    const r = parseEnv({ ...valid, LLM_PROVIDER: 'deepinfra', ADMIN_MOBILE: '0501234567' });
+  it('requires the key of the chosen provider and an E.164 business number', () => {
+    const r = parseEnv({ ...valid, LLM_PROVIDER: 'deepinfra', WA_BUSINESS_NUMBER: '0501234567' });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.problems.some((p) => p.startsWith('DEEPINFRA_API_KEY'))).toBe(true);
-    expect(r.problems.some((p) => p.startsWith('ADMIN_MOBILE'))).toBe(true);
+    expect(r.problems.some((p) => p.startsWith('WA_BUSINESS_NUMBER'))).toBe(true);
+  });
+
+  it('takes any phone number for ADMIN_MOBILE, written any way, as + and digits', () => {
+    const admin = (v: string) => {
+      const r = parseEnv({ ...valid, ADMIN_MOBILE: v });
+      return r.ok ? r.env.ADMIN_MOBILE : r.problems.join('; ');
+    };
+    expect(admin('00971523669087')).toBe('+971523669087');
+    expect(admin('050 123 4567')).toBe('+971501234567');
+    expect(admin('009713669087')).toBe('+9713669087');
+    expect(admin('abc')).toMatch(/^ADMIN_MOBILE/);
   });
 
   it('reads MCP_TOOLS as a comma-separated allowlist, blank meaning every tool', () => {

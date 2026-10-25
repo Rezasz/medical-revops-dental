@@ -1,8 +1,15 @@
 import { z } from 'zod';
-import { normalisePhone } from './lib/phone.js';
+import { anyPhone, normalisePhone } from './lib/phone.js';
 
 const required = z.string().trim().min(1, 'is required');
 const e164 = required.refine((v) => normalisePhone(v) === v, 'must be E.164, e.g. +971501234567');
+// The admin's own number may be one the phone library does not know yet; alerts still go to it.
+const anyNumber = required.transform((v, ctx) => {
+  const phone = anyPhone(v);
+  if (phone) return phone;
+  ctx.addIssue({ code: 'custom', message: 'must be a phone number, e.g. +971501234567' });
+  return z.NEVER;
+});
 const optional = z
   .string()
   .trim()
@@ -21,7 +28,7 @@ export const envSchema = z
     PORT: z.coerce.number().int().positive().default(3000),
     ADMIN_USERNAME: required,
     ADMIN_PASSWORD: required,
-    ADMIN_MOBILE: e164,
+    ADMIN_MOBILE: anyNumber,
     WA_BUSINESS_NUMBER: e164,
     SESSION_SECRET: required.refine((v) => v.length >= 32, 'must be at least 32 characters'),
     PUBLIC_URL: z.url(),

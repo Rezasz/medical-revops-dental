@@ -150,6 +150,13 @@ describe('rate limits', () => {
     expect(await Promise.all(results)).toSatisfy((r: { ok: boolean }[]) => r.every((x) => x.ok));
   });
 
+  it('sendToNumber sends to a number the phone library does not know (the admin may use one)', async () => {
+    c = await setup();
+    expect(await c.sender.sendToNumber('009713669087', 'alert')).toMatchObject({ ok: true });
+    expect(c.socket.sent[0]).toMatchObject({ phone: '+9713669087', text: 'alert' });
+    expect(await c.sender.sendToNumber('abc', 'alert')).toEqual({ ok: false, error: 'send_failed' });
+  });
+
   it('sendToNumber counts against the same global limit', async () => {
     c = await setup();
     for (let i = 0; i < 20; i += 1) void c.sender.sendToNumber(`+97155300${String(1000 + i)}`, 'pin');

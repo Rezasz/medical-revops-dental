@@ -17,6 +17,19 @@ export function normalisePhone(input: string | null | undefined): string | null 
   return parsed.number;
 }
 
+/**
+ * Like normalisePhone, but a number the phone library does not know (a new range, a short
+ * line) is kept as + and its digits. For numbers the admin sets, not for lead data.
+ */
+export function anyPhone(input: string | null | undefined): string | null {
+  const known = normalisePhone(input);
+  if (known || !input) return known;
+  const raw = input.trim().replace(/[\s().-]/g, '');
+  const digits = raw.startsWith('+') ? raw.slice(1) : raw.startsWith('00') ? raw.slice(2) : raw;
+  // A leading 0 left here is a local number with no country code to keep.
+  return /^[1-9]\d{6,14}$/.test(digits) ? `+${digits}` : null;
+}
+
 /** Digits only, as WhatsApp uses in jids and wa.me links. */
 export function phoneDigits(e164: string): string {
   return e164.replace(/\D/g, '');

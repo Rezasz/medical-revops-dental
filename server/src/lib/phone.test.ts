@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalisePhone, waLink } from './phone.js';
+import { anyPhone, normalisePhone, waLink } from './phone.js';
 
 describe('normalisePhone', () => {
   it.each([
@@ -29,6 +29,24 @@ describe('normalisePhone', () => {
 
   it.each([[''], ['   '], ['abc'], ['123'], ['+971 12'], [null], [undefined]])('rejects %s', (input) => {
     expect(normalisePhone(input)).toBeNull();
+  });
+
+  it.each([
+    ['009713669087', '+9713669087'],
+    ['+971 366 9087', '+9713669087'],
+    ['9713669087', '+9713669087'],
+  ])('keeps number %s the phone library does not know as %s', (input, expected) => {
+    expect(normalisePhone(input)).toBeNull();
+    expect(anyPhone(input)).toBe(expected);
+  });
+
+  it('reads known numbers as normalisePhone does', () => {
+    expect(anyPhone('00971523669087')).toBe('+971523669087');
+    expect(anyPhone('050 123 4567')).toBe('+971501234567');
+  });
+
+  it.each([[''], ['abc'], ['123456'], ['0123456'], ['+0123456789'], ['+1234567890123456'], [null]])('anyPhone rejects %s', (input) => {
+    expect(anyPhone(input)).toBeNull();
   });
 
   it('builds wa.me links from digits', () => {

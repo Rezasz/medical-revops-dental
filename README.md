@@ -40,7 +40,7 @@ without printing any values. `.env` is never committed, and `.env.example` ships
 | `NODE_ENV` | `production` on the server: secure cookies, trust one proxy hop |
 | `PORT` | HTTP port (the container listens on 3000) |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | The admin sign-in. It is compared as SHA-256 digests with `timingSafeEqual` |
-| `ADMIN_MOBILE` | The admin's own WhatsApp in E.164; it receives "Needs agent" alerts |
+| `ADMIN_MOBILE` | The admin's own WhatsApp; it receives "Needs agent" alerts. Any number, written any way (`+971…`, `00971…`, `050…`); one the phone library does not know is kept as `+` and its digits |
 | `WA_BUSINESS_NUMBER` | The dedicated business WhatsApp in E.164, linked under Settings → My WhatsApp |
 | `SESSION_SECRET` | At least 32 random characters (`openssl rand -base64 48`); it signs session cookies |
 | `PUBLIC_URL` | `https://prima.qualibot.pro`, used in PIN and handover messages |

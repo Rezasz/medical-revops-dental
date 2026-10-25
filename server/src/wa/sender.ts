@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { SendResult, WaSender } from '../contracts.js';
 import { getLead, insertMessage, setAttention } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
-import { normalisePhone } from '../lib/phone.js';
+import { anyPhone } from '../lib/phone.js';
 import type { WaSocket } from './socket.js';
 
 /** Ids of messages this app sent, so the fromMe echo is not mistaken for the admin typing. */
@@ -151,7 +151,7 @@ export function createWaSender(deps: AppDeps, status: WaSender['status'], opts: 
 
     async sendToNumber(phone, text) {
       if (!opts.businessSocket()) return { ok: false, error: 'not_linked' };
-      const e164 = normalisePhone(phone);
+      const e164 = anyPhone(phone);
       if (!e164) return { ok: false, error: 'send_failed' };
       return enqueue(e164, text);
     },
