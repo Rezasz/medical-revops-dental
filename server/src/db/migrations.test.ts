@@ -97,3 +97,36 @@ describe('migration 003: lead types', () => {
     expect(cols).toEqual(expect.arrayContaining(['category', 'label', 'when_to_use', 'active', 'built_in', 'sort_order']));
   });
 });
+
+describe('migration 004: demo leads', () => {
+  function db003() {
+    const db = oldDb();
+    migrate(db, upTo('004'));
+    return db;
+  }
+
+  it('existing leads are not demo, and their events stay append-only', () => {
+    const db = db003();
+    expect(migrate(db, MIGRATIONS)).toEqual(['004_demo_leads.sql']);
+    expect(db.prepare('SELECT demo FROM leads ORDER BY id').pluck().all()).toEqual([0, 0, 0]);
+    expect(() => db.prepare('DELETE FROM lead_events WHERE lead_id = 2').run()).toThrow(/append-only/);
+    expect(() => db.prepare('UPDATE lead_events SET actor = ? WHERE lead_id = 2').run('ai')).toThrow(/append-only/);
+    expect(db.prepare('SELECT COUNT(*) FROM lead_events').pluck().get()).toBe(1);
+  });
+
+  it("a demo lead's events, messages and row can be deleted; demo must be 0 or 1", () => {
+    const db = db003();
+    migrate(db, MIGRATIONS);
+    const id = Number(
+      db.prepare(`INSERT INTO leads (source, external_id, phone, demo) VALUES ('bayut', 'demo-1', '+971500000101', 1)`).run().lastInsertRowid,
+    );
+    db.prepare(`INSERT INTO lead_events (lead_id, type, to_status, actor) VALUES (?, 'created', 'new', 'system')`).run(id);
+    db.prepare(`INSERT INTO messages (lead_id, direction, author, text) VALUES (?, 'in', 'lead', 'hi')`).run(id);
+    db.prepare('DELETE FROM messages WHERE lead_id = ?').run(id);
+    expect(db.prepare('DELETE FROM lead_events WHERE lead_id = ?').run(id).changes).toBe(1);
+    expect(db.prepare('DELETE FROM leads WHERE id = ?').run(id).changes).toBe(1);
+    // The real lead's event is untouched.
+    expect(db.prepare('SELECT lead_id FROM lead_events').pluck().all()).toEqual([2]);
+    expect(() => db.prepare(`INSERT INTO leads (source, external_id, phone, demo) VALUES ('bayut', 'x', '+971500000102', 2)`).run()).toThrow(/CHECK/);
+  });
+});

@@ -29,6 +29,7 @@ export interface LeadRow {
   bitrix_sync_error: string | null;
   opening_sent_at: string | null;
   ai_paused_until: string | null;
+  demo: number;
   raw_payload: string | null;
   created_at: string;
   updated_at: string;
@@ -37,11 +38,11 @@ export interface LeadRow {
 /** Column list for SELECTs that leave out raw_payload. */
 export const LEAD_COLUMNS = `id, source, external_id, name, phone, email, category, status, attention_reason,
   collected, summary, listing_ref, portal_agent_ref, agent_id, bitrix_lead_id, bitrix_sync_error,
-  opening_sent_at, ai_paused_until, created_at, updated_at`;
+  opening_sent_at, ai_paused_until, demo, created_at, updated_at`;
 
 export function rowToLead(row: Omit<LeadRow, 'raw_payload'> & { raw_payload?: string | null }): Lead {
-  const { raw_payload: _raw, collected, ...rest } = row;
-  return { ...rest, collected: parseJson<Record<string, string>>(collected, {}) };
+  const { raw_payload: _raw, collected, demo, ...rest } = row;
+  return { ...rest, demo: demo === 1, collected: parseJson<Record<string, string>>(collected, {}) };
 }
 
 export function getLead(db: Db, id: number): Lead | null {
@@ -78,6 +79,7 @@ export interface NewLead {
   listing_ref?: string | null;
   portal_agent_ref?: string | null;
   raw_payload?: unknown;
+  demo?: boolean;
   created_at?: string;
 }
 
@@ -92,8 +94,8 @@ export function insertLead(db: Db, l: NewLead, actor: Actor = 'system'): Lead | 
     const res = db
       .prepare(
         `INSERT INTO leads (source, external_id, name, phone, email, category, status, listing_ref,
-           portal_agent_ref, raw_payload, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           portal_agent_ref, raw_payload, demo, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (source, external_id) DO NOTHING`,
       )
       .run(
@@ -107,6 +109,7 @@ export function insertLead(db: Db, l: NewLead, actor: Actor = 'system'): Lead | 
         l.listing_ref ?? null,
         l.portal_agent_ref ?? null,
         l.raw_payload === undefined ? null : JSON.stringify(l.raw_payload),
+        l.demo ? 1 : 0,
         created,
         created,
       );
@@ -273,14 +276,15 @@ export type InboundMatch =
  */
 export function findLeadForInbound(db: Db, phone: string): InboundMatch {
   const newest = db
-    .prepare(`SELECT ${LEAD_COLUMNS} FROM leads WHERE phone = ? ORDER BY created_at DESC, id DESC LIMIT 1`)
+    // Demo leads carry made-up numbers; a real person who happens to have one starts a real lead.
+    .prepare(`SELECT ${LEAD_COLUMNS} FROM leads WHERE phone = ? AND demo = 0 ORDER BY created_at DESC, id DESC LIMIT 1`)
     .get(phone) as LeadRow | undefined;
   if (!newest) return { kind: 'none' };
   if (newest.status === 'personal') return { kind: 'personal', lead: rowToLead(newest) };
   const open = db
     .prepare(
       `SELECT ${LEAD_COLUMNS} FROM leads
-       WHERE phone = ? AND status NOT IN ('won', 'lost', 'personal')
+       WHERE phone = ? AND demo = 0 AND status NOT IN ('won', 'lost', 'personal')
        ORDER BY created_at DESC, id DESC LIMIT 1`,
     )
     .get(phone) as LeadRow | undefined;

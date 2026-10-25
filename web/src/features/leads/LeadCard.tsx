@@ -43,6 +43,7 @@ export function LeadCard({ lead, to, extras = true, selected = false }: {
               </Tag>
             ))}
             <Tag outline>{SOURCE_LABELS[lead.source]}</Tag>
+            {lead.demo && <Tag tone="plum">Demo</Tag>}
             {extras && lead.agent_name && (
               <Tag outline icon={User}>
                 {lead.agent_name}

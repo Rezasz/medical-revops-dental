@@ -482,3 +482,42 @@ describe('POST /api/leads/:id/bitrix-retry', () => {
     expect(t.deps.bitrix.calls).toEqual([]);
   });
 });
+
+describe('demo leads', () => {
+  it('every action answers 409 demo_lead and nothing is sent, synced or changed', async () => {
+    const { t, admin } = await setup();
+    const agent = seedAgent(t.db);
+    const lead = seedLead(t.db, { status: 'chatting', demo: true, ai_paused_until: null });
+    const eventsBefore = events(t.db, lead.id).length;
+    const actions: [string, object | undefined][] = [
+      ['pause-ai', undefined],
+      ['resume-ai', undefined],
+      ['assign', { agent_id: agent.id }],
+      ['messages', { text: 'Hello' }],
+      ['personal', undefined],
+      ['bitrix-retry', undefined],
+      ['status', { status: 'won' }],
+    ];
+    for (const [action, payload] of actions) {
+      const res = await post(admin, `/api/leads/${lead.id}/${action}`, payload);
+      expect(res.statusCode, action).toBe(409);
+      expect(res.json<{ error: string }>().error, action).toBe('demo_lead');
+    }
+    expect(t.deps.waSender.sent).toEqual([]);
+    expect(t.deps.bitrix.calls).toEqual([]);
+    expect((t.deps.handover as ReturnType<typeof fakeHandover>).assigned).toEqual([]);
+    expect(getLead(t.db, lead.id)).toMatchObject({ status: 'chatting', agent_id: null, ai_paused_until: null, demo: true });
+    expect(events(t.db, lead.id)).toHaveLength(eventsBefore);
+  });
+
+  it('reads like any lead, with demo set', async () => {
+    const { t, admin } = await setup();
+    const lead = seedLead(t.db, { demo: true });
+    const real = seedLead(t.db);
+    const items = await list(admin);
+    expect(items.find((l) => l.id === lead.id)?.demo).toBe(true);
+    expect(items.find((l) => l.id === real.id)?.demo).toBe(false);
+    const res = await t.app.inject({ url: `/api/leads/${lead.id}`, headers: { cookie: admin } });
+    expect(res.json<LeadDetail>().lead.demo).toBe(true);
+  });
+});

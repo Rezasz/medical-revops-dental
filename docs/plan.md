@@ -433,7 +433,30 @@ on an Inventory card opens /inventory/:id with the listing in full.
 - Check: route tests on the captured fixtures; plainText and helper unit tests; plants; local Chrome at iPhone and
   desktop width against a stand-in serving the fixtures.
 
+## LD-26 — Demo leads about the real inventory
+
+Asked 2026-10-25 ("Add 20 mockup leads querying about our real inventory"); answered: live, marked demo.
+- Risk: security-critical (migration; outward sends to WhatsApp, Bitrix and push must never fire for a demo lead;
+  deleting from append-only lead_events).
+- Migration 004: `leads.demo` (0/1, default 0). The lead_events no-delete trigger keeps refusing for every lead
+  except a demo one, so demo leads can be removed and real history stays append-only.
+- Create: POST /api/demo-leads (admin; 409 when demo leads exist) reads active listings from the inventory server's
+  `search_listings` (sale, rent, off-plan) and writes 20 leads with templated chats about them: price, size,
+  community, handover and payment split from the listing, the lead's name and phone made up, source from the listing's
+  portal. Spread over the last 10 days; statuses new, chatting, qualified, needs_agent, lost; never assigned.
+  No model call, no Bitrix, no WhatsApp, no push. GET /api/demo-leads → count; DELETE removes messages, events and
+  leads of demo leads only.
+- Guards (defence in depth): sendToLead refuses a demo lead; Bitrix ensureLead/onQualified skip it; resumePending
+  and the Bitrix retry skip it; inbound WhatsApp and agent-chat matching never attach to it; every mutating lead
+  route answers 409 demo_lead; Reports and the badge counts leave demo leads out.
+- Web: a Demo tag on the card and lead page, a notice instead of the composer and actions; Settings → Demo leads
+  (count, Add 20, Remove all).
+- Check: migration test on a 003 database with data; trigger refuses deleting a real lead's events; store tests on
+  real SQLite; route tests with the captured search fixtures; plants on each guard.
+
 ## As-built notes
+- LD-26 (2026-10-25): as planned. Also: Bitrix addComment skips demo leads; older chats are moved to Dubai daytime
+  and a project named after its area is not repeated. Plants 20/20 caught; local Chrome 8/8 at 428 px and 1280 px.
 
 - LD-0: contracts, env, migration 001 (+ portal_inbox), db helpers, 501 stubs, test helpers, web shell. `server/src/auth/index.ts` already loads `req.user` from the signed cookie so route tasks can test with `authCookie()`; LD-2 owns and hardens it. PWA registration is the plugin-injected script (no workbox-window). TS 7 needs `rootDir` set for cross-package includes.
 - LD-4: login, leads list, lead detail; pure filter/pill helpers tested (7). Screens unverified against a server until LD-7.

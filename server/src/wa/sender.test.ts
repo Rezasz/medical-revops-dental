@@ -53,6 +53,17 @@ describe('sendToLead', () => {
     expect(c.sentIds.has(c.socket.sent[0]!.id)).toBe(true);
   });
 
+  it('never sends to a demo lead, nor asks WhatsApp about its number', async () => {
+    c = await setup();
+    const lead = seedLead(c.tmp.db, { phone: '+971551000009', demo: true });
+    const asked = vi.spyOn(c.socket, 'isOnWhatsApp');
+    expect(await c.sender.sendToLead(lead.id, 'Hello', 'admin')).toEqual({ ok: false, error: 'send_failed' });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(c.socket.sent).toHaveLength(0);
+    expect(asked).not.toHaveBeenCalled();
+    expect(listMessages(c.tmp.db, lead.id)).toHaveLength(0);
+  });
+
   it('checks isOnWhatsApp before the first message only', async () => {
     c = await setup({ minChatGapMs: 0 });
     const lead = seedLead(c.tmp.db, { phone: '+971551000001' });

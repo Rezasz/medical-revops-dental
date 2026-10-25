@@ -100,10 +100,16 @@ export async function leadRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
     return { lead, messages: messagesFor(leadId, agentId), fields, agent, ai_paused: isAiPaused(lead) };
   }
 
-  /** Reads the :id param and returns the admin's detail view, or sends the 404. */
+  /** Demo leads are for looking at: every action on one is refused before it can send, sync or change anything. */
+  const demoRefused = (reply: FastifyReply): FastifyReply =>
+    sendError(reply, 409, 'demo_lead', 'This is a demo lead: it cannot be messaged, assigned or changed.');
+
+  /** Reads the :id param and returns the admin's detail view, or sends the 404 (or the demo 409). */
   function adminLead(req: FastifyRequest, reply: FastifyReply): { id: number } | FastifyReply {
     const id = intParam((req.params as { id?: string }).id);
-    if (id === null || !detailFor(id, null)) return sendError(reply, 404, 'not_found');
+    const detail = id === null ? null : detailFor(id, null);
+    if (id === null || !detail) return sendError(reply, 404, 'not_found');
+    if (detail.lead.demo) return demoRefused(reply);
     return { id };
   }
 
@@ -229,7 +235,9 @@ export async function leadRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
   app.post('/api/leads/:id/status', anyUser, async (req, reply): Promise<LeadDetail | FastifyReply> => {
     const id = intParam((req.params as { id?: string }).id);
     const scope = scopeOf(req);
-    if (id === null || !detailFor(id, scope)) return sendError(reply, 404, 'not_found');
+    const detail = id === null ? null : detailFor(id, scope);
+    if (id === null || !detail) return sendError(reply, 404, 'not_found');
+    if (detail.lead.demo) return demoRefused(reply);
     const body = statusBody.safeParse(req.body);
     if (!body.success) return invalid(reply, body.error);
     const status = body.data.status;

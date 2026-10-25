@@ -72,6 +72,21 @@ describe('ensureLead', () => {
     expect(getLead(t.db, lead.id)?.bitrix_lead_id).toBe('902');
   });
 
+  it('never calls Bitrix for a demo lead, created or qualified', async () => {
+    const { client, calls, db } = setup(() => none);
+    const lead = seedLead(db, { source: 'bayut', demo: true, status: 'qualified' });
+    await client.ensureLead(lead.id, 'hi');
+    await client.onQualified(lead.id);
+    await client.addComment(lead.id, 'x');
+    // Even one that somehow carries a Bitrix id.
+    const linked = seedLead(db, { source: 'bayut', demo: true, status: 'handed_over', bitrix_lead_id: '77', bitrix_sync_error: 'x' });
+    await client.ensureLead(linked.id);
+    await client.onQualified(linked.id);
+    await client.addComment(linked.id, 'x');
+    expect(calls).toEqual([]);
+    expect(getLead(db, lead.id)).toMatchObject({ bitrix_lead_id: null, bitrix_sync_error: null });
+  });
+
   it('does nothing for a lead that already has a Bitrix id and no error', async () => {
     const t = setup(() => none);
     const lead = seedLead(t.db, { bitrix_lead_id: '5' });

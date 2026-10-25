@@ -171,15 +171,15 @@ function toDetail(d: z.infer<typeof detail>): InventoryListingDetail {
   };
 }
 
-const searchAnswer = z.object({ total: z.number().int().nonnegative(), items: z.array(listing) });
+export const searchAnswer = z.object({ total: z.number().int().nonnegative(), items: z.array(listing) });
 const summaryAnswer = z.array(z.object({ key: z.unknown(), listings: z.number() }).loose());
 
 /** The connected server's tool, whatever its configured name ({server}__{tool}). */
-function findTool(deps: AppDeps, tool: string): string | null {
+export function findTool(deps: AppDeps, tool: string): string | null {
   return deps.tools.list().find((t) => t.name.endsWith(`__${tool}`))?.name ?? null;
 }
 
-function failed(req: FastifyRequest, reply: FastifyReply, tool: string, err: unknown): FastifyReply {
+export function failed(req: FastifyRequest, reply: FastifyReply, tool: string, err: unknown): FastifyReply {
   // The detail (a server error, a shape mismatch) is for the admin's log, not for the screen.
   req.log.warn({ tool, error: err instanceof Error ? err.message.slice(0, 300) : String(err) }, 'inventory call failed');
   return sendError(reply, 502, 'inventory_error', 'The inventory server could not answer. Try again.');

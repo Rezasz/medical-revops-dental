@@ -45,7 +45,7 @@ export function createAgentObserver(deps: AppDeps): AgentChatObserver {
           const lead = db
             .prepare(
               `SELECT id, status FROM leads
-               WHERE phone = ? AND agent_id = ? AND status IN ('handed_over', 'contacted', 'viewing')
+               WHERE phone = ? AND agent_id = ? AND demo = 0 AND status IN ('handed_over', 'contacted', 'viewing')
                ORDER BY created_at DESC, id DESC LIMIT 1`,
             )
             .get(phone, agentId) as { id: number; status: LeadStatus } | undefined;

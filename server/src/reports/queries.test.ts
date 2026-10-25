@@ -111,6 +111,18 @@ describe('overview', () => {
     expect(o.range).toEqual({ from: '2026-10-10', to: '2026-10-16', prev_from: '2026-10-03', prev_to: '2026-10-09' });
   });
 
+  it('leaves demo leads out of every figure', () => {
+    seedWorld();
+    const before = overview(db, R, {});
+    const d = seedLead(db, { created_at: t('12 08:00:00'), source: 'bayut', demo: true });
+    step(d.id, '12 09:00:00', 'qualified');
+    step(d.id, '12 09:30:00', 'needs_agent');
+    say(d.id, '12 08:01:00', 'lead');
+    say(d.id, '12 08:02:00', 'ai');
+    expect(overview(db, R, {})).toEqual(before);
+    expect(overview(db, R, { source: 'bayut' }).leads.value).toBe(before.by_source.find((s) => s.source === 'bayut')?.count ?? 0);
+  });
+
   it('splits by source and every lead type in the admin\'s order, with unknown category counted', () => {
     ensureSeedPlaybooks(db);
     createPlaybook(db, { label: 'Commercial', when_to_use: 'Offices.' });

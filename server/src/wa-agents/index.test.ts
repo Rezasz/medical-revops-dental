@@ -109,6 +109,12 @@ describe('stores chats with the agent’s own assigned leads', () => {
     expect(getLead(c.tmp.db, lead.id)!.ai_paused_until).toBeNull();
   });
 
+  it('never stores a chat on a demo lead', async () => {
+    seedLead(c.tmp.db, { phone: PHONE, status: 'handed_over', agent_id: c.me.id, demo: true });
+    await c.observer.onAgentMessage(c.me.id, wa(c.me.id));
+    expect(msgCount(c)).toBe(0);
+  });
+
   it('same phone: an older closed lead and a newer assigned lead → stored on the assigned one', async () => {
     const old = seedLead(c.tmp.db, { phone: PHONE, status: 'lost', agent_id: c.me.id, created_at: '2026-01-01T00:00:00.000Z' });
     const cur = seedLead(c.tmp.db, { phone: PHONE, status: 'contacted', agent_id: c.me.id, created_at: '2026-06-01T00:00:00.000Z' });

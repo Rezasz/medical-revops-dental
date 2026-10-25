@@ -131,7 +131,8 @@ export function createWaSender(deps: AppDeps, status: WaSender['status'], opts: 
     async sendToLead(leadId, text, author) {
       if (!opts.businessSocket()) return { ok: false, error: 'not_linked' };
       const lead = getLead(deps.db, leadId);
-      if (!lead) return { ok: false, error: 'send_failed' };
+      // A demo lead's number is made up: nothing ever goes to it.
+      if (!lead || lead.demo) return { ok: false, error: 'send_failed' };
       if (!hasEarlierOut(lead.phone)) {
         let onWa: boolean;
         try {

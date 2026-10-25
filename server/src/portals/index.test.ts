@@ -389,6 +389,16 @@ describe('resumePending', () => {
     expect(deps.waSender.sent).toHaveLength(0);
   });
 
+  it('never opens or syncs a demo lead after a restart', async () => {
+    const { deps, portals, db } = setup();
+    seedLead(db, { source: 'bayut', phone: '+971501110031', demo: true });
+    seedLead(db, { source: 'propertyfinder', phone: '+971501110032', demo: true, bitrix_sync_error: 'timeout' });
+    await portals.resumePending();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(deps.waSender.sent).toHaveLength(0);
+    expect(deps.bitrix.calls).toEqual([]);
+  });
+
   it('retries Bitrix for portal leads with a sync error only', async () => {
     const { deps, portals, db } = setup();
     const failed = seedLead(db, { source: 'bayut', phone: '+971501110021', bitrix_sync_error: 'timeout', opening_sent_at: '2026-01-01T00:00:00.000Z' });

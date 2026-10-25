@@ -207,7 +207,7 @@ export function createPortals(deps: AppDeps, opts: PortalsOptions = {}): Portals
       const openings = deps.db
         .prepare(
           `SELECT id FROM leads
-           WHERE source IN ${PORTAL_SOURCES_SQL} AND opening_sent_at IS NULL AND status = 'new'
+           WHERE source IN ${PORTAL_SOURCES_SQL} AND opening_sent_at IS NULL AND status = 'new' AND demo = 0
              AND (attention_reason IS NULL OR attention_reason NOT LIKE 'not_on_whatsapp%')
            ORDER BY id`,
         )
@@ -216,7 +216,7 @@ export function createPortals(deps: AppDeps, opts: PortalsOptions = {}): Portals
       for (const id of openings) scheduleOpening(id, openingDelayMs());
 
       const unsynced = deps.db
-        .prepare(`SELECT id FROM leads WHERE source IN ${PORTAL_SOURCES_SQL} AND bitrix_sync_error IS NOT NULL ORDER BY id`)
+        .prepare(`SELECT id FROM leads WHERE source IN ${PORTAL_SOURCES_SQL} AND bitrix_sync_error IS NOT NULL AND demo = 0 ORDER BY id`)
         .pluck()
         .all() as number[];
       // One at a time and detached: a slow Bitrix must not hold up startup.

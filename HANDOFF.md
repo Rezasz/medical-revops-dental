@@ -2,10 +2,10 @@
 status: active
 phase: M2 · Deploy
 next: LD-11 · phone test (link business WhatsApp, agent PIN, test lead)
-tests: server 736/736 (+2 skipped parser suites) · web 93/93 · smoke 2/2 (2026-10-25, full gate after LD-25)
+tests: server 763/763 (+2 skipped parser suites) · web 93/93 · smoke 2/2 (2026-10-25, full gate after LD-26)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-25 20:44 +04
+updated: 2026-10-25 21:20 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -39,7 +39,8 @@ Since then LD-10…LD-23 shipped and are live (see Tasks and In flight). Last co
 | LD-22 | Admin adds lead types (playbooks) | done | 2026-10-25 05:17 | 2026-10-25 05:35 |
 | LD-23 | Inventory list with filters | done | 2026-10-25 16:05 | 2026-10-25 16:17 |
 | LD-24 | Listing detail: photos, brochures, full facts | done | 2026-10-25 17:49 | 2026-10-25 18:13 |
-| LD-25 | ADMIN_MOBILE takes any number (any format; unknown numbers kept as + and digits) | done | 2026-10-25 20:42 | 2026-10-25 20:44 |
+| LD-25 | ADMIN_MOBILE takes any number (any format; unknown numbers kept as + and digits). LIVE 2026-10-25 20:46 (pushed da48878..e517a90; deploy 0vfnlQr7RgmsllxCkYMWU done in 33 s) | done | 2026-10-25 20:42 | 2026-10-25 20:44 |
+| LD-26 | Demo leads about the real inventory (migration 004, guards, Settings card) | done | 2026-10-25 21:05 | 2026-10-25 21:20 |
 | LD-21 | App switches to a new version by itself | done | 2026-10-25 05:00 | 2026-10-25 05:06 |
 | LD-19 | Push notifications + app-icon badge | done | 2026-10-25 03:26 | 2026-10-25 03:46 |
 | LD-20 | Voice notes transcribed for the AI | done | 2026-10-25 03:46 | 2026-10-25 03:55 |
@@ -64,8 +65,10 @@ Since then LD-10…LD-23 shipped and are live (see Tasks and In flight). Last co
 Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
 
 ## Needs you
+- [ ] 2026-10-25 · LD-26 is committed, not pushed. Say "deploy", then Settings → Leads → Demo leads → Add 20 on the live site (signed in; I don't sign in there).
+- [x] 2026-10-25 · (answered 21:02: live, marked demo → LD-26) 20 mock leads asking about real inventory: where? Live inserts sync to Bitrix, send the AI opening over WhatsApp and can never be deleted (lead_events append-only). (Recommended: a demo flag in live — no Bitrix, no WhatsApp, no push, out of Reports, removable; else a local demo copy.)
 - [x] 2026-10-25 · (answered 20:27: 00971523669087 → +971523669087, valid UAE mobile) New ADMIN_MOBILE number.
-- [ ] 2026-10-25 · In Dokploy → prima → lead-desk → Environment, set `ADMIN_MOBILE=+971523669087` (since LD-25 any format works, e.g. 00971523669087) and save (saving the env through MCP would wipe the secrets); then I deploy and check the boot. LD-25 is committed, not pushed.
+- [ ] 2026-10-25 · In Dokploy → prima → lead-desk → Environment, set `ADMIN_MOBILE=+971523669087` (since LD-25 any format works, e.g. 00971523669087) and save (saving the env through MCP would wipe the secrets); then tell me and I redeploy and check the boot. LD-25 is live.
 - [ ] 2026-10-25 · Signed in on https://prima.qualibot.pro/inventory, tap a listing: do the photos load and swipe, and do details, payment plan and agent buttons look right? (Not checked live: I don't sign in there.)
 - [x] 2026-10-25 · (answered 17:49: "the inventory tab was ok"; next, listing detail with images and brochures → LD-24) Signed in on https://prima.qualibot.pro/inventory: does the list show the real listings (about 106), and does the Community dropdown list communities with counts? (Not checked live: I don't sign in there.)
 - [ ] 2026-10-25 · On the iPhone Home Screen app: Settings → Notifications → Turn on → Send a test; Playground → Voice note → Record. (Confirms push on iOS and Whisper on DeepInfra live.)
@@ -118,6 +121,7 @@ Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and r
 - 2026-10-25 · DeepInfra benchmark, 11 models, same 7 test-chat turns each, sequential, real playbooks + inventory MCP (one run each; latency varies with DeepInfra load: Qwen3-235B med 33 s in the first run, 9.5 s in the second). Best: gemini-3.1-flash-lite (med 2.8 s, max 5.6 s, fields saved correctly in EN/AR/RU/FA, nothing invented, qualified only when complete, refused off-topic + injection). Runner-up: gemma-4-31B-it-turbo (med 3.4 s, max 13.6 s, clean, but saved no fields for RU/FA). Qwen3-235B: med 9.5 s, ok, saved no FA fields. Out: Qwen3-Next-80B (invented listings without searching), Llama-3.3-70B (raw function syntax sent as text, invented listings, timeout), Mistral-Small-3.2 (English reply to Russian, saves nothing), DeepSeek-V4-Flash/-0731 (10 searches per turn, sends its own notes to the lead at the round cap: 'Let me present these to the lead'), DeepSeek-V3.2 (garbled RU/FA replies), Kimi-K2.6 (good but med 34 s, max 55 s, 8x price). Nemotron-3-Super: not tested, DeepInfra answered 429 model busy.
 
 ## Next steps
+
 1. The user opens a listing signed in on the live site (Needs you). Photos not loading → the inventory server's PUBLIC_BASE_URL must be reachable from phones; "could not answer" → compose-readLogs for `inventory call failed`.
 2. The user runs the iPhone checks (Needs you: notifications test, voice note).
 3. LD-11 · phone test: link the business WhatsApp, agent PIN, a test lead (README → Manual test). Then mark LD-11 done.

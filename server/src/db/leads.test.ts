@@ -114,6 +114,15 @@ describe('findLeadForInbound', () => {
     const m = findLeadForInbound(t.db, phone);
     expect(m.kind === 'open' && m.lead.id).toBe(old.id);
   });
+  it('never joins a demo lead, so a real message from that number starts a real lead', () => {
+    seedLead(t.db, { phone, status: 'chatting', demo: true });
+    expect(findLeadForInbound(t.db, phone).kind).toBe('none');
+    seedLead(t.db, { phone, status: 'personal', demo: true, created_at: '2030-01-01T00:00:00.000Z' });
+    expect(findLeadForInbound(t.db, phone).kind).toBe('none');
+    // A closed real lead is newest: the open demo lead behind it is still not joined.
+    seedLead(t.db, { phone, status: 'lost', created_at: '2031-01-01T00:00:00.000Z' });
+    expect(findLeadForInbound(t.db, phone).kind).toBe('none');
+  });
   it('none when every lead is closed', () => {
     seedLead(t.db, { phone, status: 'lost' });
     expect(findLeadForInbound(t.db, phone).kind).toBe('none');

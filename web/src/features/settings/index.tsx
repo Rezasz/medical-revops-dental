@@ -1,5 +1,5 @@
 import type { CheckResult, LlmProvider, SettingsResponse } from '@contracts';
-import { Database, FlaskConical, Server, Shuffle, Sparkles, UserX } from 'lucide-react';
+import { Database, FlaskConical, Server, Shuffle, Sparkles, UserRoundPlus, UserX } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from '../../app/router';
 import { useSession } from '../../app/session';
@@ -68,6 +68,7 @@ function AdminSettings({ onSignOut }: { onSignOut: () => void }) {
       <IgnoreCard settings={settings} onSaved={setSettings} />
       <SectionLabel>Leads</SectionLabel>
       <AutoAssignCard settings={settings} onChange={setSettings} />
+      <DemoLeadsCard />
       <Card>
         <Button variant="secondary" block onClick={onSignOut}>
           Sign out
@@ -234,6 +235,66 @@ function BitrixCard() {
           {result?.ok && <Notice tone="ok">Bitrix answered.</Notice>}
           {result && !result.ok && <Notice tone="error">{result.error}</Notice>}
           {test.error && <Notice tone="error">{test.error}</Notice>}
+        </div>
+      )}
+    </SettingRow>
+  );
+}
+
+/** Made-up leads about the real inventory, for showing the app (LD-26). */
+function DemoLeadsCard() {
+  const [count, setCount] = useState<number | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  useEffect(() => {
+    api('GET /api/demo-leads').then((r) => setCount(r.count), (err) => setLoadError(errorMessage(err)));
+  }, []);
+  const add = useAction(async () => setCount((await api('POST /api/demo-leads')).count));
+  const remove = useAction(async () => {
+    setCount((await api('DELETE /api/demo-leads')).count);
+    setConfirmRemove(false);
+  });
+  const sub =
+    count === null ? 'Made-up leads asking about your real listings' : count === 0 ? 'None yet: add 20 made-up leads asking about your real listings' : `${count} in Leads, tagged Demo`;
+  return (
+    <SettingRow
+      icon={UserRoundPlus}
+      tone="muted"
+      title="Demo leads"
+      sub={sub}
+      right={
+        count === 0 ? (
+          <Button small variant="secondary" busy={add.busy} onClick={() => void add.run()}>
+            Add 20
+          </Button>
+        ) : count ? (
+          <Button small variant="ghost" onClick={() => setConfirmRemove(true)}>
+            Remove
+          </Button>
+        ) : null
+      }
+    >
+      {(loadError || add.error || remove.error || confirmRemove || count === 0) && (
+        <div className="stack">
+          {count === 0 && !add.error && <span className="muted small">They are never messaged, never sent to Bitrix, and stay out of the reports.</span>}
+          {confirmRemove && (
+            <Notice tone="warn">
+              <div className="stack">
+                <span>Remove all {count} demo leads and their chats? Real leads are not touched.</span>
+                <div className="btn-row">
+                  <Button variant="danger" busy={remove.busy} onClick={() => void remove.run()}>
+                    Yes, remove
+                  </Button>
+                  <Button variant="ghost" onClick={() => setConfirmRemove(false)}>
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            </Notice>
+          )}
+          {loadError && <Notice tone="error">{loadError}</Notice>}
+          {add.error && <Notice tone="error">{add.error}</Notice>}
+          {remove.error && <Notice tone="error">{remove.error}</Notice>}
         </div>
       )}
     </SettingRow>

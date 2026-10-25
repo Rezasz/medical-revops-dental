@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { TopbarExtra } from '../../app/Shell';
 import { api } from '../../lib/api';
 import { SOURCE_LABELS, STATUS_LABELS, fullTime } from '../../lib/format';
-import { Avatar, Button, Card, CategoryName, CollectedChips, Notice, Select, Spinner, StatusTag, CategoryTag, Transcript, useAction } from '../../ui';
+import { Avatar, Button, Card, CategoryName, CollectedChips, Notice, Select, Spinner, StatusTag, CategoryTag, Tag, Transcript, useAction } from '../../ui';
 import './leads.css';
 import { usePolling } from './usePolling';
 
@@ -65,6 +65,9 @@ function Detail({ detail, onChange, loadError, params }: {
       </TopbarExtra>
 
       {loadError && <Notice tone="error">{loadError}</Notice>}
+      {lead.demo && (
+        <Notice>Demo lead: made up to show the app with a real listing. Nothing is sent to it, and it is not in Bitrix or the reports.</Notice>
+      )}
       {lead.attention_reason && <Notice tone="warn">Needs you: {lead.attention_reason}</Notice>}
       {lead.bitrix_sync_error && (
         <Notice tone="error">
@@ -86,48 +89,52 @@ function Detail({ detail, onChange, loadError, params }: {
 
       <Transcript messages={messages} leadName={lead.name} />
 
-      <div className="composer-wrap">
-        {pause.error && <span className="field__error">{pause.error}</span>}
-        {send.error && <span className="field__error">{send.error}</span>}
-        <div className="composer">
-          <button
-            type="button"
-            className="round-btn"
-            aria-label={ai_paused ? 'Resume AI' : 'Pause AI'}
-            title={ai_paused ? 'Resume AI' : 'Pause AI'}
-            disabled={pause.busy}
-            onClick={() => void pause.run()}
-          >
-            {ai_paused ? <Play size={18} /> : <Pause size={18} />}
-          </button>
-          <textarea
-            className="composer__input"
-            rows={1}
-            dir="auto"
-            placeholder="Message as admin…"
-            aria-label="Message as admin"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              // Desktop shortcut; plain Enter keeps adding lines, as on the phone.
-              if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey)) return;
-              e.preventDefault();
-              if (text.trim() && !send.busy) void send.run();
-            }}
-          />
-          <button type="button" className="round-btn round-btn--gold" aria-label="Send message" disabled={send.busy || !text.trim()} onClick={() => void send.run()}>
-            <SendHorizontal size={18} />
-          </button>
+      {/* A demo lead is for looking at; the server refuses every action on it anyway. */}
+      {!lead.demo && (
+        <div className="composer-wrap">
+          {pause.error && <span className="field__error">{pause.error}</span>}
+          {send.error && <span className="field__error">{send.error}</span>}
+          <div className="composer">
+            <button
+              type="button"
+              className="round-btn"
+              aria-label={ai_paused ? 'Resume AI' : 'Pause AI'}
+              title={ai_paused ? 'Resume AI' : 'Pause AI'}
+              disabled={pause.busy}
+              onClick={() => void pause.run()}
+            >
+              {ai_paused ? <Play size={18} /> : <Pause size={18} />}
+            </button>
+            <textarea
+              className="composer__input"
+              rows={1}
+              dir="auto"
+              placeholder="Message as admin…"
+              aria-label="Message as admin"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                // Desktop shortcut; plain Enter keeps adding lines, as on the phone.
+                if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey)) return;
+                e.preventDefault();
+                if (text.trim() && !send.busy) void send.run();
+              }}
+            />
+            <button type="button" className="round-btn round-btn--gold" aria-label="Send message" disabled={send.busy || !text.trim()} onClick={() => void send.run()}>
+              <SendHorizontal size={18} />
+            </button>
+          </div>
+          <span className="muted small">
+            Sending pauses the AI for this lead.<span className="desk-only"> Ctrl+Enter (⌘+Enter on a Mac) sends.</span>
+          </span>
         </div>
-        <span className="muted small">
-          Sending pauses the AI for this lead.<span className="desk-only"> Ctrl+Enter (⌘+Enter on a Mac) sends.</span>
-        </span>
-      </div>
+      )}
 
       <Card title="Details">
         <div className="tags" style={{ marginBottom: 12 }}>
           <CategoryTag category={lead.category} />
           <StatusTag status={lead.status} />
+          {lead.demo && <Tag tone="plum">Demo</Tag>}
         </div>
         <dl className="detail-grid">
           <dt>Phone</dt>
@@ -168,51 +175,53 @@ function Detail({ detail, onChange, loadError, params }: {
         )}
       </Card>
 
-      <Card title="Actions">
-        <div className="stack">
-          <div className="row" style={{ alignItems: 'flex-end' }}>
-            <div className="spacer">
-              <Select
-                label="Assign agent"
-                value={agentId}
-                onChange={setAgentId}
-                options={[
-                  { value: '', label: 'Choose an agent' },
-                  ...activeAgents.map((a) => ({ value: String(a.id), label: `${a.first_name} ${a.last_name}` })),
-                ]}
-              />
-            </div>
-            <Button busy={assign.busy} disabled={!agentId} onClick={() => void assign.run()}>
-              Assign
-            </Button>
-          </div>
-          {assign.error && <span className="field__error">{assign.error}</span>}
-
-          {lead.status !== 'personal' &&
-            (confirmPersonal ? (
-              <Notice tone="warn">
-                <div className="stack">
-                  <span>Mark this lead as personal? The AI stops and the lead is closed.</span>
-                  <div className="btn-row">
-                    <Button variant="danger" busy={personal.busy} onClick={() => void personal.run()}>
-                      Yes, mark personal
-                    </Button>
-                    <Button variant="ghost" onClick={() => setConfirmPersonal(false)}>
-                      Cancel
-                    </Button>
-                  </div>
-                  {personal.error && <span className="field__error">{personal.error}</span>}
-                </div>
-              </Notice>
-            ) : (
-              <div>
-                <Button variant="ghost" onClick={() => setConfirmPersonal(true)}>
-                  Mark personal
-                </Button>
+      {!lead.demo && (
+        <Card title="Actions">
+          <div className="stack">
+            <div className="row" style={{ alignItems: 'flex-end' }}>
+              <div className="spacer">
+                <Select
+                  label="Assign agent"
+                  value={agentId}
+                  onChange={setAgentId}
+                  options={[
+                    { value: '', label: 'Choose an agent' },
+                    ...activeAgents.map((a) => ({ value: String(a.id), label: `${a.first_name} ${a.last_name}` })),
+                  ]}
+                />
               </div>
-            ))}
-        </div>
-      </Card>
+              <Button busy={assign.busy} disabled={!agentId} onClick={() => void assign.run()}>
+                Assign
+              </Button>
+            </div>
+            {assign.error && <span className="field__error">{assign.error}</span>}
+
+            {lead.status !== 'personal' &&
+              (confirmPersonal ? (
+                <Notice tone="warn">
+                  <div className="stack">
+                    <span>Mark this lead as personal? The AI stops and the lead is closed.</span>
+                    <div className="btn-row">
+                      <Button variant="danger" busy={personal.busy} onClick={() => void personal.run()}>
+                        Yes, mark personal
+                      </Button>
+                      <Button variant="ghost" onClick={() => setConfirmPersonal(false)}>
+                        Cancel
+                      </Button>
+                    </div>
+                    {personal.error && <span className="field__error">{personal.error}</span>}
+                  </div>
+                </Notice>
+              ) : (
+                <div>
+                  <Button variant="ghost" onClick={() => setConfirmPersonal(true)}>
+                    Mark personal
+                  </Button>
+                </div>
+              ))}
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

@@ -33,7 +33,8 @@ function seconds(fromIso: string, toIso: string): number {
 }
 
 function filterSql(f: ReportFilters): { sql: string; params: string[] } {
-  const parts: string[] = [];
+  // Every report query goes through here, so demo leads never count.
+  const parts: string[] = ['AND l.demo = 0'];
   const params: string[] = [];
   if (f.category) {
     parts.push('AND l.category = ?');

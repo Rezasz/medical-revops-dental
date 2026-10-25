@@ -183,6 +183,7 @@ export function seedLead(
     status: l.status ?? 'new',
     listing_ref: l.listing_ref ?? null,
     portal_agent_ref: l.portal_agent_ref ?? null,
+    demo: l.demo,
     created_at: l.created_at,
   })!;
   // Direct column writes are fine in seeds; production code uses changeLeadStatus.

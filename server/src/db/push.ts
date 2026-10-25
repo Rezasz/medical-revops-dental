@@ -60,10 +60,10 @@ const CLOSED_SQL = `(${CLOSED_STATUSES.map((s) => `'${s}'`).join(', ')})`;
 /** Admin: open leads flagged "Needs you" or waiting for an agent. Agent: their leads not yet contacted. */
 export function badgeCount(db: Db, user: SessionUser): number {
   if (user.role === 'agent') {
-    return db.prepare(`SELECT COUNT(*) FROM leads WHERE agent_id = ? AND status = 'handed_over'`).pluck().get(user.agent_id) as number;
+    return db.prepare(`SELECT COUNT(*) FROM leads WHERE agent_id = ? AND status = 'handed_over' AND demo = 0`).pluck().get(user.agent_id) as number;
   }
   return db
-    .prepare(`SELECT COUNT(*) FROM leads WHERE status NOT IN ${CLOSED_SQL} AND (attention_reason IS NOT NULL OR status = 'needs_agent')`)
+    .prepare(`SELECT COUNT(*) FROM leads WHERE demo = 0 AND status NOT IN ${CLOSED_SQL} AND (attention_reason IS NOT NULL OR status = 'needs_agent')`)
     .pluck()
     .get() as number;
 }

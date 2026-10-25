@@ -147,7 +147,8 @@ export function createBitrixClient(deps: AppDeps, opts: BitrixOptions = {}): Bit
 
   async function ensureLead(leadId: number, firstMessage?: string): Promise<void> {
     const lead = getLead(deps.db, leadId);
-    if (!lead) return;
+    // Demo leads are made up and never reach the CRM.
+    if (!lead || lead.demo) return;
     if (lead.bitrix_lead_id) {
       // Retry button on a lead that was created but whose handover update failed.
       if (lead.bitrix_sync_error && lead.status === 'handed_over') return onQualified(leadId);
@@ -160,7 +161,7 @@ export function createBitrixClient(deps: AppDeps, opts: BitrixOptions = {}): Bit
 
   async function onQualified(leadId: number): Promise<void> {
     let lead = getLead(deps.db, leadId);
-    if (!lead) return;
+    if (!lead || lead.demo) return;
     if (!lead.bitrix_lead_id) {
       await ensureLead(leadId);
       lead = getLead(deps.db, leadId);
@@ -191,7 +192,7 @@ export function createBitrixClient(deps: AppDeps, opts: BitrixOptions = {}): Bit
     async addComment(leadId, text) {
       try {
         const lead = getLead(deps.db, leadId);
-        if (!lead?.bitrix_lead_id) return;
+        if (!lead?.bitrix_lead_id || lead.demo) return;
         await call('crm.timeline.comment.add', { fields: { ENTITY_ID: lead.bitrix_lead_id, ENTITY_TYPE: 'lead', COMMENT: text } });
       } catch (err) {
         // A missed comment is not worth a "sync failed" banner on the lead.

@@ -168,4 +168,14 @@ describe('GET /api/badge', () => {
     expect(await count(adminCookie)).toBe(2);
     expect(await count(agentCookie)).toBe(2);
   });
+
+  it('demo leads never add to the badge', async () => {
+    const { t, adminCookie, agentCookie, agent } = await setup();
+    seedLead(t.db, { status: 'needs_agent', demo: true });
+    seedLead(t.db, { status: 'chatting', attention_reason: 'x', demo: true });
+    seedLead(t.db, { status: 'handed_over', agent_id: agent.id, demo: true });
+    const count = async (cookie: string) => (await t.app.inject({ method: 'GET', url: '/api/badge', headers: { cookie } })).json<{ count: number }>().count;
+    expect(await count(adminCookie)).toBe(0);
+    expect(await count(agentCookie)).toBe(0);
+  });
 });

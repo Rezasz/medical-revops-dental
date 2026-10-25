@@ -127,6 +127,8 @@ export interface Lead {
   bitrix_sync_error: string | null;
   opening_sent_at: IsoTime | null;
   ai_paused_until: IsoTime | null;
+  /** made up to show the app (LD-26): never sent to WhatsApp, Bitrix or push, left out of reports */
+  demo: boolean;
   created_at: IsoTime;
   updated_at: IsoTime;
   // raw_payload is stored but never leaves the server.
@@ -461,6 +463,15 @@ export interface LeadListItem extends Lead {
   last_message_text: string | null;
   last_message_at: IsoTime | null;
   ai_paused: boolean;
+}
+
+/** How many demo leads there are (LD-26). */
+export interface DemoLeadsResponse {
+  count: number;
+}
+
+export interface DemoLeadsRemoved extends DemoLeadsResponse {
+  removed: number;
 }
 
 export interface LeadDetail {
@@ -861,6 +872,11 @@ export interface Api {
   'GET /api/inventory/options': { res: InventoryOptions };
   'GET /api/inventory/:id': { params: { id: string }; res: InventoryListingDetail };
 
+  // demo leads (LD-26) — admin
+  'GET /api/demo-leads': { res: DemoLeadsResponse };
+  'POST /api/demo-leads': { res: DemoLeadsResponse };
+  'DELETE /api/demo-leads': { res: DemoLeadsRemoved };
+
   // push notifications (LD-19) — any signed-in user, for their own devices
   'GET /api/push/key': { res: PushKeyResponse };
   'POST /api/push/subscribe': { body: PushSubscribeRequest; res: { ok: true } };
@@ -918,6 +934,9 @@ export const API_ROUTES = [
   'GET /api/inventory',
   'GET /api/inventory/options',
   'GET /api/inventory/:id',
+  'GET /api/demo-leads',
+  'POST /api/demo-leads',
+  'DELETE /api/demo-leads',
   'GET /api/push/key',
   'POST /api/push/subscribe',
   'POST /api/push/unsubscribe',
