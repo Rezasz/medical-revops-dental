@@ -2,10 +2,10 @@
 status: active
 phase: M2 · Deploy
 next: LD-11 · phone test (link business WhatsApp, agent PIN, test lead)
-tests: server 763/763 (+2 skipped parser suites) · web 93/93 · smoke 2/2 (2026-10-25, full gate after LD-26)
+tests: server 763/763 (+2 skipped parser suites) · web 104/104 · smoke 2/2 (2026-10-27, full gate before pushing LD-27)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-27 19:17 +04
+updated: 2026-10-27 19:48 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -41,7 +41,7 @@ Since then LD-10…LD-26 shipped and are live (see Tasks and In flight). Last co
 | LD-24 | Listing detail: photos, brochures, full facts | done | 2026-10-25 17:49 | 2026-10-25 18:13 |
 | LD-25 | ADMIN_MOBILE takes any number (any format; unknown numbers kept as + and digits). LIVE 2026-10-25 20:46 (pushed da48878..e517a90; deploy 0vfnlQr7RgmsllxCkYMWU done in 33 s) | done | 2026-10-25 20:42 | 2026-10-25 20:44 |
 | LD-26 | Demo leads about the real inventory (migration 004, guards, Settings card). LIVE 2026-10-25 21:22 (pushed e517a90..56dc71d; deploy OPG7tPn3ZxVfazwKEmtTS done in 34 s) | done | 2026-10-25 21:05 | 2026-10-25 21:20 |
-| LD-27 | Playbook flow diagram (BPMN-style, read-only, from the draft). Committed, not pushed | done | 2026-10-27 19:08 | 2026-10-27 19:17 |
+| LD-27 | Playbook flow diagram (BPMN-style, read-only, from the draft). Pushed 2026-10-27 19:47 (c4fd457..20be3c1); waiting for the Dokploy deploy | done | 2026-10-27 19:08 | 2026-10-27 19:17 |
 | LD-21 | App switches to a new version by itself | done | 2026-10-25 05:00 | 2026-10-25 05:06 |
 | LD-19 | Push notifications + app-icon badge | done | 2026-10-25 03:26 | 2026-10-25 03:46 |
 | LD-20 | Voice notes transcribed for the AI | done | 2026-10-25 03:46 | 2026-10-25 03:55 |
@@ -50,7 +50,7 @@ Since then LD-10…LD-26 shipped and are live (see Tasks and In flight). Last co
 | LD-16 | Admin playground (AI chat + MCP tool runner) | done | 2026-10-25 00:09 | 2026-10-25 00:16 |
 
 ## In flight
-- LD-27 · done 2026-10-27 19:17, committed, not pushed. Playbooks → Editor | Flow: SVG drawn by flow.ts (pure layout, 11 unit tests) + FlowDiagram.tsx, no new dependency. Gate: web build OK, web 104/104. Plant (optional counted as required) failed 3 tests, reverted. Seen as PNG (react-dom/server → resvg in the scratchpad, fallback font): offplan 6 fields and 0 fields, no overlaps. Unverified: in a real browser at 428 px and desktop (no browser on this machine).
+- LD-27 · pushed 2026-10-27 19:47 (c4fd457..20be3c1); this session has no Dokploy access, so the user starts the deploy. Live check: assets index-BPT832OK.js / index-CWjS-Xp0.css replace index-guhZ6wWZ.js / index-eBzpy0dS.css. Done 19:17. Playbooks → Editor | Flow: SVG drawn by flow.ts (pure layout, 11 unit tests) + FlowDiagram.tsx, no new dependency. Gate: web build OK, web 104/104. Plant (optional counted as required) failed 3 tests, reverted. Seen as PNG (react-dom/server → resvg in the scratchpad, fallback font): offplan 6 fields and 0 fields, no overlaps. Unverified: in a real browser at 428 px and desktop (no browser on this machine).
 - LD-26 · LIVE 2026-10-25 21:22 (pushed e517a90..56dc71d; deploy OPG7tPn3ZxVfazwKEmtTS done in 34 s). Checked: /api/demo-leads 401 signed out; health 200; live assets = local build (index-guhZ6wWZ.js, index-eBzpy0dS.css); log clean (migration 004 applied, inventory MCP 6 tools, WhatsApp linked). Unchecked: Add 20 against the live inventory (needs a signed-in admin) — handed to the user.
 - LD-25 · LIVE 2026-10-25 20:46. ADMIN_MOBILE accepts any number; the value itself is still the user's to set in Dokploy (Needs you).
 - LD-24 · LIVE 2026-10-25 19:09 (pushed 6e9a240..da48878; deploy o2UefwlgYpWAcxxcVV_lJ done in 33 s). Checked: /api/inventory/<uuid> 401 signed out (404 before); /inventory/<uuid> deep link 200; live assets = local build (index-DHRUaONY.js, index-eBzpy0dS.css); log clean, inventory MCP 6 tools. Unchecked: a signed-in look at a real listing (photos from the inventory server) — handed to the user. Done 18:13. Listing detail /inventory/:id over get_listing: photos (signed, 1 h) + full-screen viewer, brochures, videos, details, payment plan, description (HTML → text), amenities, map, Call/WhatsApp agent; Back keeps the list. Gate: server 723 (+2 skipped), web 93, smoke 2. Plants 11/11 (leak plant first missed → 502 test now checks an internal address stays out). Local Chrome 17/17 at 428 px + desktop against a stand-in serving the captured fixtures (scratchpad mobile/ld24-flow.cjs, shots mobile/ld24/). Unverified: real production photos through the page (needs the deploy). Prod has no brochures yet: listing_links has no writer (filled by hand).
@@ -65,10 +65,11 @@ Since then LD-10…LD-26 shipped and are live (see Tasks and In flight). Last co
 - LD-18 · LIVE 2026-10-25 02:35 (deploy dmYiW_wKTQp-S0RudOlKt at 253e0c8, done in 31 s). Live Test chat on Gemini Flash-Lite: two areas → two searches (Dubai Marina, JVC), 3.3 s; Persian lead → no invented payment method, it asked cash or mortgage instead, 3.5 s.
 - 2026-10-25 01:49 · Production LLM: deepinfra / google/gemini-3.1-flash-lite (user's choice after the benchmark; live test chat 4.2 s, searched, saved area/bedrooms/name/budget). OpenAI has no credits, so openai models fail the settings check.
 - LD-16 + LD-17 · LIVE 2026-10-25 02:04 (pushed 3fc1958..760e395, Dokploy deploy live ~40 s later): health 200; /playground and /leads/1 200; playground API signed out 401, cross-site 403; live CSS index-DeIswPSb.css = local build; log: inventory connected, 6 tools. Unchecked: a signed-in look at the desktop layout on the live site (Chrome didn't respond).
-- LD-11 · orchestrator · LIVE at https://prima.qualibot.pro since 20:34 (deploys b9KPEFwZ0NF8y-w_UWLjH, dTaw219Cva670SWJmwra5 at 23766b1): health 200, SPA/manifest/deep link 200, http→https 301, Let's Encrypt to 2027-01-22, /api unauth 401, MCP inventory connected with 6 tools. Remaining for LD-11: the user's phone test (README → Manual test). repo Rezasz/prima-lead-desk (private) pushed at c561d65. Dokploy project `prima` (xtgm-CF9kmIRcoRTzok2O), compose `lead-desk` (ZX7Dart8J2EvaWZ8LtpfG, appName prima-lead-desk-jvqtbk), github provider Yg1aMXRdIPOy-CNbpgdVs, branch main, ./docker-compose.prod.yml, autoDeploy off; loadServices(fetch) → [lead-desk]. Environment prefilled with non-secret values and blank secrets; waiting for the user to fill it. NEVER call compose-saveEnvironment again: reads come back redacted, so a save would wipe the user's secrets.
+- LD-11 · orchestrator · LIVE at https://prima.qualibot.pro since 20:34 (deploys b9KPEFwZ0NF8y-w_UWLjH, dTaw219Cva670SWJmwra5 at 23766b1): health 200, SPA/manifest/deep link 200, http→https 301, Let's Encrypt to 2027-01-22, /api unauth 401, MCP inventory connected with 6 tools. Remaining for LD-11: the user's phone test (README → Manual test). repo Rezasz/prima-lead-desk (private) pushed at c561d65. Dokploy project `prima` (xtgm-CF9kmIRcoRTzok2O), compose `lead-desk` (ZX7Dart8J2EvaWZ8LtpfG, appName prima-lead-desk-jvqtbk), github provider Yg1aMXRdIPOy-CNbpgdVs, branch main, ./docker-compose.prod.yml, autoDeploy off (2026-10-27 21:04: the user chose to turn it on); loadServices(fetch) → [lead-desk]. Environment prefilled with non-secret values and blank secrets; waiting for the user to fill it. NEVER call compose-saveEnvironment again: reads come back redacted, so a save would wipe the user's secrets.
 Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and report at `.agents/LD-N/progress.md` and `.agents/LD-N/report.md` (main repo path).
 
 ## Needs you
+- [ ] 2026-10-27 · Deploy LD-27: (answered 21:04: turn on Auto Deploy) enable Auto Deploy on lead-desk and click Deploy once for 20be3c1; then Playbooks → Flow on the phone and a laptop.
 - [ ] 2026-10-25 · LD-26 is live: signed in, Settings → Leads → Demo leads → Add 20, then look through Leads (not checked live: I don't sign in there).
 - [x] 2026-10-25 · (answered 21:02: live, marked demo → LD-26) 20 mock leads asking about real inventory: where? Live inserts sync to Bitrix, send the AI opening over WhatsApp and can never be deleted (lead_events append-only). (Recommended: a demo flag in live — no Bitrix, no WhatsApp, no push, out of Reports, removable; else a local demo copy.)
 - [x] 2026-10-25 · (answered 20:27: 00971523669087 → +971523669087, valid UAE mobile) New ADMIN_MOBILE number.
