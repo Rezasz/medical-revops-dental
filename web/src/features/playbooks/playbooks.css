@@ -137,3 +137,160 @@
     top: calc(var(--topbar-h) + 16px);
   }
 }
+.flow__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-family: var(--font-body);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.flow__lane {
+  fill: var(--card);
+  stroke: var(--border);
+}
+.flow__lane--alt {
+  fill: var(--bg);
+}
+.flow__lane-band--navy { fill: var(--navy); }
+.flow__lane-band--gold { fill: var(--gold); }
+.flow__lane-band--teal { fill: var(--teal); }
+.flow__lane-band--green { fill: var(--green); }
+.flow__lane-title {
+  fill: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.flow__edge {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+.flow__arrowhead {
+  fill: var(--muted);
+}
+.flow__edge-label {
+  fill: var(--muted);
+  font-size: 9.5px;
+  font-weight: 700;
+}
+.flow__box {
+  fill: var(--card);
+  stroke: var(--navy);
+  stroke-width: 1.4;
+}
+.flow__box--sub {
+  fill: var(--gold-50);
+  stroke: var(--gold);
+  stroke-width: 1.6;
+}
+.flow__label {
+  fill: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+}
+.flow__sub {
+  fill: var(--muted);
+  font-size: 9.5px;
+}
+.flow__row {
+  fill: var(--text);
+  font-weight: 600;
+}
+.flow__icon {
+  color: var(--navy);
+}
+.flow__icon--send {
+  color: var(--gold);
+}
+.flow__icon--boundary {
+  color: var(--orange);
+}
+.flow__task--clickable {
+  cursor: pointer;
+  outline: none;
+}
+.flow__task--clickable:hover .flow__box,
+.flow__task--clickable:focus-visible .flow__box {
+  stroke: var(--gold);
+  stroke-width: 2.2;
+}
+.flow__task--open .flow__box {
+  fill: var(--gold-50);
+  stroke: var(--gold);
+  stroke-width: 2.2;
+}
+.flow__event {
+  fill: var(--card);
+}
+.flow__event--start {
+  stroke: var(--green);
+  stroke-width: 1.6;
+}
+.flow__event--end {
+  stroke-width: 3.4;
+}
+.flow__event--won { stroke: var(--green); }
+.flow__event--lost { stroke: var(--red); }
+.flow__event--muted { stroke: var(--muted); }
+.flow__gateway {
+  fill: var(--card);
+  stroke: var(--navy);
+  stroke-width: 1.4;
+}
+.flow__gateway-x {
+  stroke: var(--navy);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.flow__boundary {
+  fill: var(--card);
+  stroke: var(--orange);
+  stroke-width: 1.2;
+}
+.flow__boundary--inner {
+  fill: none;
+}
+.flow__boundary-label {
+  fill: var(--orange);
+  font-size: 9.5px;
+  font-weight: 700;
+}
+.flow__dot { fill: var(--muted); }
+.flow__dot--req { fill: var(--gold); }
+.flow__pill {
+  fill: var(--card);
+  stroke: var(--border);
+}
+.flow__pill--req {
+  fill: var(--navy);
+  stroke: var(--navy);
+}
+.flow__pill-text {
+  font-size: 8.5px;
+  font-weight: 700;
+  fill: var(--muted);
+}
+.flow__pill--req + .flow__pill-text {
+  fill: #fff;
+}
+.flow__hint {
+  margin: 10px 0 0;
+}
+.flow__tip {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--gold);
+  border-radius: var(--radius-sm);
+  background: var(--gold-50);
+}
+.flow__tip p {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}

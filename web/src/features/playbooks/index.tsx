@@ -3,8 +3,9 @@ import { Plus, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useReducer, useState } from 'react';
 import { api, errorMessage } from '../../lib/api';
 import { setLeadTypes } from '../../lib/leadTypes';
-import { Button, Card, Field, Notice, SectionLabel, Spinner, Toggle, typeIcon, useAction } from '../../ui';
+import { Button, Card, Field, Notice, SectionLabel, Segmented, Spinner, Toggle, typeIcon, useAction } from '../../ui';
 import { duplicateKeys, fieldsReducer, rowsFromFields, rowsToFields } from './fields';
+import { FlowDiagram } from './FlowDiagram';
 import './playbooks.css';
 import { TestChat } from './TestChat';
 
@@ -131,6 +132,7 @@ function PlaybookEditor({ playbook, onSaved }: { playbook: Playbook; onSaved: (p
     agent_message_template: playbook.agent_message_template,
   });
   const [rows, dispatch] = useReducer(fieldsReducer, playbook.fields, rowsFromFields);
+  const [view, setView] = useState<'edit' | 'flow'>('edit');
 
   const draft: PlaybookInput = useMemo(
     () => ({ ...type, system_prompt: prompt, fields: rowsToFields(rows), ...texts }),
@@ -178,97 +180,111 @@ function PlaybookEditor({ playbook, onSaved }: { playbook: Playbook; onSaved: (p
   return (
     <div className="playbook-layout">
       <div className="stack">
-        <SectionLabel>Lead type</SectionLabel>
-        <Card>
-          <div className="stack">
-            <Field
-              label="Name"
-              dir="auto"
-              maxLength={40}
-              value={type.label}
-              onChange={(label) => { setType((t) => ({ ...t, label })); setJustSaved(false); }}
-            />
-            <Field
-              label="When should the AI choose it?"
-              dir="auto"
-              multiline
-              rows={2}
-              maxLength={300}
-              value={type.when_to_use}
-              onChange={(when_to_use) => { setType((t) => ({ ...t, when_to_use })); setJustSaved(false); }}
-            />
-            <Toggle
-              checked={type.active}
-              disabled={playbook.built_in}
-              onChange={(active) => { setType((t) => ({ ...t, active })); setJustSaved(false); }}
-              label={playbook.built_in ? 'Active · built-in types are always on' : 'Active · offered to the AI and for new agents and filters'}
-            />
-            {!type.active && <p className="muted small" style={{ margin: 0 }}>Retired: its leads keep it, but the AI no longer picks it.</p>}
-          </div>
-        </Card>
-
-        <SectionLabel>Instructions for the AI</SectionLabel>
-        <Field
-          label="System prompt"
-          hideLabel
-          multiline
-          rows={12}
-          dir="auto"
-          value={prompt}
-          onChange={(v) => { setPrompt(v); setJustSaved(false); }}
+        <Segmented
+          label="View"
+          value={view}
+          onChange={setView}
+          options={[{ value: 'edit', label: 'Editor' }, { value: 'flow', label: 'Flow' }]}
         />
-
-        <SectionLabel>Ask before handover · {rows.length} fields</SectionLabel>
-        <div className="stack">
-          {rows.length === 0 && <p className="muted" style={{ margin: 0 }}>No fields yet.</p>}
-          {rows.map((r, i) => {
-            const dup = dups.has(r.key.trim());
-            return (
-              <Card key={i} className="field-row">
-                <div className="field-row__inputs">
-                  <Field label="Label" dir="auto" value={r.label} onChange={(label) => dispatch({ type: 'rename', index: i, label })} />
-                  <Field
-                    label="Key"
-                    value={r.key}
-                    error={dup ? 'Duplicate key' : null}
-                    onChange={(key) => dispatch({ type: 'setKey', index: i, key })}
-                    autoComplete="off"
-                  />
-                </div>
-                <div className="row">
-                  <Toggle checked={r.required} onChange={() => dispatch({ type: 'toggleRequired', index: i })} label="Required" />
-                  <span className="spacer" />
-                  <Button small variant="ghost" onClick={() => dispatch({ type: 'remove', index: i })}>
-                    Remove
-                  </Button>
-                </div>
-              </Card>
-            );
-          })}
-          <div>
-            <Button variant="secondary" small onClick={() => dispatch({ type: 'add' })}>
-              Add field
-            </Button>
-          </div>
-        </div>
-
-        <SectionLabel>Messages</SectionLabel>
-        <Card>
-          <div className="stack">
-            {TEXT_FIELDS.map((f) => (
+        {/* Drawn from the draft, so unsaved edits show at once. */}
+        {view === 'flow' && (
+          <Card title={`${type.label || 'Unnamed'} · lead flow`}>
+            <FlowDiagram playbook={draft} />
+          </Card>
+        )}
+        <div className="stack" hidden={view !== 'edit'}>
+          <SectionLabel>Lead type</SectionLabel>
+          <Card>
+            <div className="stack">
               <Field
-                key={f.key}
-                label={f.label}
-                hint={f.hint}
-                multiline
-                rows={f.rows}
+                label="Name"
                 dir="auto"
-                value={texts[f.key]}
-                onChange={(v) => { setTexts((t) => ({ ...t, [f.key]: v })); setJustSaved(false); }}
+                maxLength={40}
+                value={type.label}
+                onChange={(label) => { setType((t) => ({ ...t, label })); setJustSaved(false); }}
               />
-            ))}
+              <Field
+                label="When should the AI choose it?"
+                dir="auto"
+                multiline
+                rows={2}
+                maxLength={300}
+                value={type.when_to_use}
+                onChange={(when_to_use) => { setType((t) => ({ ...t, when_to_use })); setJustSaved(false); }}
+              />
+              <Toggle
+                checked={type.active}
+                disabled={playbook.built_in}
+                onChange={(active) => { setType((t) => ({ ...t, active })); setJustSaved(false); }}
+                label={playbook.built_in ? 'Active · built-in types are always on' : 'Active · offered to the AI and for new agents and filters'}
+              />
+              {!type.active && <p className="muted small" style={{ margin: 0 }}>Retired: its leads keep it, but the AI no longer picks it.</p>}
+            </div>
+          </Card>
+  
+          <SectionLabel>Instructions for the AI</SectionLabel>
+          <Field
+            label="System prompt"
+            hideLabel
+            multiline
+            rows={12}
+            dir="auto"
+            value={prompt}
+            onChange={(v) => { setPrompt(v); setJustSaved(false); }}
+          />
+  
+          <SectionLabel>Ask before handover · {rows.length} fields</SectionLabel>
+          <div className="stack">
+            {rows.length === 0 && <p className="muted" style={{ margin: 0 }}>No fields yet.</p>}
+            {rows.map((r, i) => {
+              const dup = dups.has(r.key.trim());
+              return (
+                <Card key={i} className="field-row">
+                  <div className="field-row__inputs">
+                    <Field label="Label" dir="auto" value={r.label} onChange={(label) => dispatch({ type: 'rename', index: i, label })} />
+                    <Field
+                      label="Key"
+                      value={r.key}
+                      error={dup ? 'Duplicate key' : null}
+                      onChange={(key) => dispatch({ type: 'setKey', index: i, key })}
+                      autoComplete="off"
+                    />
+                  </div>
+                  <div className="row">
+                    <Toggle checked={r.required} onChange={() => dispatch({ type: 'toggleRequired', index: i })} label="Required" />
+                    <span className="spacer" />
+                    <Button small variant="ghost" onClick={() => dispatch({ type: 'remove', index: i })}>
+                      Remove
+                    </Button>
+                  </div>
+                </Card>
+              );
+            })}
+            <div>
+              <Button variant="secondary" small onClick={() => dispatch({ type: 'add' })}>
+                Add field
+              </Button>
+            </div>
           </div>
-        </Card>
+  
+          <SectionLabel>Messages</SectionLabel>
+          <Card>
+            <div className="stack">
+              {TEXT_FIELDS.map((f) => (
+                <Field
+                  key={f.key}
+                  label={f.label}
+                  hint={f.hint}
+                  multiline
+                  rows={f.rows}
+                  dir="auto"
+                  value={texts[f.key]}
+                  onChange={(v) => { setTexts((t) => ({ ...t, [f.key]: v })); setJustSaved(false); }}
+                />
+              ))}
+            </div>
+          </Card>
+        </div>
 
         <div className="save-bar">
           <span className={dirty ? 'unsaved' : 'muted small'}>{dirty ? 'Unsaved changes' : justSaved ? 'Saved' : 'No changes'}</span>

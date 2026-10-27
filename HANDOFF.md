@@ -5,7 +5,7 @@ next: LD-11 · phone test (link business WhatsApp, agent PIN, test lead)
 tests: server 763/763 (+2 skipped parser suites) · web 93/93 · smoke 2/2 (2026-10-25, full gate after LD-26)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-26 00:33 +04
+updated: 2026-10-27 19:17 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -41,6 +41,7 @@ Since then LD-10…LD-26 shipped and are live (see Tasks and In flight). Last co
 | LD-24 | Listing detail: photos, brochures, full facts | done | 2026-10-25 17:49 | 2026-10-25 18:13 |
 | LD-25 | ADMIN_MOBILE takes any number (any format; unknown numbers kept as + and digits). LIVE 2026-10-25 20:46 (pushed da48878..e517a90; deploy 0vfnlQr7RgmsllxCkYMWU done in 33 s) | done | 2026-10-25 20:42 | 2026-10-25 20:44 |
 | LD-26 | Demo leads about the real inventory (migration 004, guards, Settings card). LIVE 2026-10-25 21:22 (pushed e517a90..56dc71d; deploy OPG7tPn3ZxVfazwKEmtTS done in 34 s) | done | 2026-10-25 21:05 | 2026-10-25 21:20 |
+| LD-27 | Playbook flow diagram (BPMN-style, read-only, from the draft). Committed, not pushed | done | 2026-10-27 19:08 | 2026-10-27 19:17 |
 | LD-21 | App switches to a new version by itself | done | 2026-10-25 05:00 | 2026-10-25 05:06 |
 | LD-19 | Push notifications + app-icon badge | done | 2026-10-25 03:26 | 2026-10-25 03:46 |
 | LD-20 | Voice notes transcribed for the AI | done | 2026-10-25 03:46 | 2026-10-25 03:55 |
@@ -49,6 +50,7 @@ Since then LD-10…LD-26 shipped and are live (see Tasks and In flight). Last co
 | LD-16 | Admin playground (AI chat + MCP tool runner) | done | 2026-10-25 00:09 | 2026-10-25 00:16 |
 
 ## In flight
+- LD-27 · done 2026-10-27 19:17, committed, not pushed. Playbooks → Editor | Flow: SVG drawn by flow.ts (pure layout, 11 unit tests) + FlowDiagram.tsx, no new dependency. Gate: web build OK, web 104/104. Plant (optional counted as required) failed 3 tests, reverted. Seen as PNG (react-dom/server → resvg in the scratchpad, fallback font): offplan 6 fields and 0 fields, no overlaps. Unverified: in a real browser at 428 px and desktop (no browser on this machine).
 - LD-26 · LIVE 2026-10-25 21:22 (pushed e517a90..56dc71d; deploy OPG7tPn3ZxVfazwKEmtTS done in 34 s). Checked: /api/demo-leads 401 signed out; health 200; live assets = local build (index-guhZ6wWZ.js, index-eBzpy0dS.css); log clean (migration 004 applied, inventory MCP 6 tools, WhatsApp linked). Unchecked: Add 20 against the live inventory (needs a signed-in admin) — handed to the user.
 - LD-25 · LIVE 2026-10-25 20:46. ADMIN_MOBILE accepts any number; the value itself is still the user's to set in Dokploy (Needs you).
 - LD-24 · LIVE 2026-10-25 19:09 (pushed 6e9a240..da48878; deploy o2UefwlgYpWAcxxcVV_lJ done in 33 s). Checked: /api/inventory/<uuid> 401 signed out (404 before); /inventory/<uuid> deep link 200; live assets = local build (index-DHRUaONY.js, index-eBzpy0dS.css); log clean, inventory MCP 6 tools. Unchecked: a signed-in look at a real listing (photos from the inventory server) — handed to the user. Done 18:13. Listing detail /inventory/:id over get_listing: photos (signed, 1 h) + full-screen viewer, brochures, videos, details, payment plan, description (HTML → text), amenities, map, Call/WhatsApp agent; Back keeps the list. Gate: server 723 (+2 skipped), web 93, smoke 2. Plants 11/11 (leak plant first missed → 502 test now checks an internal address stays out). Local Chrome 17/17 at 428 px + desktop against a stand-in serving the captured fixtures (scratchpad mobile/ld24-flow.cjs, shots mobile/ld24/). Unverified: real production photos through the page (needs the deploy). Prod has no brochures yet: listing_links has no writer (filled by hand).

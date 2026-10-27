@@ -114,6 +114,12 @@ no longer picks it and it leaves new filters and agent choices). The three built
 because the Bayut and Property Finder parsers map to them. At most 20 types. A type's key comes from its first name
 and never changes.
 
+Each playbook has an **Editor | Flow** switch. Flow draws the lead's path for that type as a BPMN-style diagram: lanes
+for the lead, the AI, Lead Desk and the agent; the playbook's fields with required or optional; the gateways
+(all required answered, agent found); the interruptions (admin types, complaint or haggling, the 20th AI reply);
+and the ends (won, lost, not a lead). It is read-only and drawn from the editor's current values, so unsaved changes
+show at once. A tap on a step with an envelope shows its message. The AI still chooses the order of the questions.
+
 ## Inventory
 The **Inventory** tab (admin and agents) lists the listings of the inventory MCP server: All, Ready, Rent or Off-plan,
 a search box, community, property type, beds, price (yearly rent for rentals) and sort. **More filters** adds size,
