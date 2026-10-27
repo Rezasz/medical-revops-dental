@@ -5,7 +5,7 @@ next: LD-11 · phone test (link business WhatsApp, agent PIN, test lead)
 tests: server 777/777 (+2 skipped parser suites) · web 104/104 · smoke 2/2 (2026-10-27, full gate after LD-28)
 hosting: dokploy:prima/lead-desk
 live: https://prima.qualibot.pro
-updated: 2026-10-27 22:04 +04
+updated: 2026-10-27 23:24 +04
 ---
 
 # Lead Desk — HANDOFF
@@ -41,8 +41,8 @@ Since then LD-10…LD-26 shipped and are live (see Tasks and In flight). Last co
 | LD-24 | Listing detail: photos, brochures, full facts | done | 2026-10-25 17:49 | 2026-10-25 18:13 |
 | LD-25 | ADMIN_MOBILE takes any number (any format; unknown numbers kept as + and digits). LIVE 2026-10-25 20:46 (pushed da48878..e517a90; deploy 0vfnlQr7RgmsllxCkYMWU done in 33 s) | done | 2026-10-25 20:42 | 2026-10-25 20:44 |
 | LD-26 | Demo leads about the real inventory (migration 004, guards, Settings card). LIVE 2026-10-25 21:22 (pushed e517a90..56dc71d; deploy OPG7tPn3ZxVfazwKEmtTS done in 34 s) | done | 2026-10-25 21:05 | 2026-10-25 21:20 |
-| LD-27 | Playbook flow diagram (BPMN-style, read-only, from the draft). Pushed 2026-10-27 19:47 (c4fd457..20be3c1); waiting for the Dokploy deploy | done | 2026-10-27 19:08 | 2026-10-27 19:17 |
-| LD-28 | Demo data for Reports: 5 demo agents + 50 worked leads, Reports count demo (migration 005) | done | 2026-10-27 21:52 | 2026-10-27 22:04 |
+| LD-27 | Playbook flow diagram (BPMN-style, read-only, from the draft). LIVE by 2026-10-27 22:03 (index-BPT832OK.js served) | done | 2026-10-27 19:08 | 2026-10-27 19:17 |
+| LD-28 | Demo data for Reports: 5 demo agents + 50 worked leads, Reports count demo (migration 005). LIVE 2026-10-27 22:10 (pushed 18aa0ad..d156783) | done | 2026-10-27 21:52 | 2026-10-27 22:04 |
 | LD-21 | App switches to a new version by itself | done | 2026-10-25 05:00 | 2026-10-25 05:06 |
 | LD-19 | Push notifications + app-icon badge | done | 2026-10-25 03:26 | 2026-10-25 03:46 |
 | LD-20 | Voice notes transcribed for the AI | done | 2026-10-25 03:46 | 2026-10-25 03:55 |
@@ -52,7 +52,7 @@ Since then LD-10…LD-26 shipped and are live (see Tasks and In flight). Last co
 
 ## In flight
 Notes on LD-16…LD-23 (all live since 2026-10-25): `docs/handoff-archive.md`.
-- LD-28 · done 2026-10-27 22:04. Plan: docs/superpowers/plans/2026-10-27-demo-reports.md. Settings → Demo leads → Add demo data now writes 20 recent + 50 worked leads and 5 demo agents (agents.demo, migration 005: inactive, no PIN, +999 numbers). Reports count demo while it exists (notice on Reports); Remove deletes leads then agents. Security-critical guards (real lead never reaches a demo agent; no PIN/WhatsApp): handover.assign → agent_demo, matchPortalAgent/pickRoundRobin skip demo, issuePin refuses, PATCH/pin/unlink → 409 demo_agent, agentPhones skips demo, assign picker hides demo. Gate: server 777 (+2 skipped), web 104, smoke 2. Plants 10/10 caught on their own assertions (assign guard, round robin, portal match, patch/pin/unlink routes, issuePin, agentPhones, stored active, remove agents), all reverted. Numbers on the captured 6-listing fixture: 30 days 53 leads, funnel to 8 won / 9 lost, 5 agents 3–8 leads each; 7 days has no won yet (use 30 days in the demo). Unverified: the live inventory's listings and the screens in a browser.
+- LD-28 · LIVE 2026-10-27 22:10 (index-Cwbvk4gj.js served; health 200; /api/demo-leads 401 signed out). Rechecked 22:23 after the user saw the old app: sw.js precaches index-Cwbvk4gj.js and the bundle has "Add demo data" and "lead flow", so the old screen was a cached copy on the device (hard-reload, or close and reopen the Home Screen app twice). Unchecked: Add demo data against the live inventory (needs a signed-in admin). Done 22:04. Plan: docs/superpowers/plans/2026-10-27-demo-reports.md. Settings → Demo leads → Add demo data now writes 20 recent + 50 worked leads and 5 demo agents (agents.demo, migration 005: inactive, no PIN, +999 numbers). Reports count demo while it exists (notice on Reports); Remove deletes leads then agents. Security-critical guards (real lead never reaches a demo agent; no PIN/WhatsApp): handover.assign → agent_demo, matchPortalAgent/pickRoundRobin skip demo, issuePin refuses, PATCH/pin/unlink → 409 demo_agent, agentPhones skips demo, assign picker hides demo. Gate: server 777 (+2 skipped), web 104, smoke 2. Plants 10/10 caught on their own assertions (assign guard, round robin, portal match, patch/pin/unlink routes, issuePin, agentPhones, stored active, remove agents), all reverted. Numbers on the captured 6-listing fixture: 30 days 53 leads, funnel to 8 won / 9 lost, 5 agents 3–8 leads each; 7 days has no won yet (use 30 days in the demo). Unverified: the live inventory's listings and the screens in a browser.
 - LD-27 · pushed 2026-10-27 19:47 (c4fd457..20be3c1); this session has no Dokploy access, so the user starts the deploy. Live check: assets index-BPT832OK.js / index-CWjS-Xp0.css replace index-guhZ6wWZ.js / index-eBzpy0dS.css. Done 19:17. Playbooks → Editor | Flow: SVG drawn by flow.ts (pure layout, 11 unit tests) + FlowDiagram.tsx, no new dependency. Gate: web build OK, web 104/104. Plant (optional counted as required) failed 3 tests, reverted. Seen as PNG (react-dom/server → resvg in the scratchpad, fallback font): offplan 6 fields and 0 fields, no overlaps. Unverified: in a real browser at 428 px and desktop (no browser on this machine).
 - LD-26 · LIVE 2026-10-25 21:22 (pushed e517a90..56dc71d; deploy OPG7tPn3ZxVfazwKEmtTS done in 34 s). Checked: /api/demo-leads 401 signed out; health 200; live assets = local build (index-guhZ6wWZ.js, index-eBzpy0dS.css); log clean (migration 004 applied, inventory MCP 6 tools, WhatsApp linked). Unchecked: Add 20 against the live inventory (needs a signed-in admin) — handed to the user.
 - LD-25 · LIVE 2026-10-25 20:46. ADMIN_MOBILE accepts any number; the value itself is still the user's to set in Dokploy (Needs you).
@@ -63,7 +63,8 @@ Each agent works in its own Agent-tool worktree on branch `ld-N`; progress and r
 ## Needs you
 Answered items: `docs/handoff-archive.md`.
 - [ ] 2026-10-27 · LD-28 demo: after the deploy, Settings → Leads → Demo leads → Remove (the old 20), then Add demo data; open Reports → 30 days. Remove again after the demo.
-- [ ] 2026-10-27 · Deploy LD-27: (answered 21:04: turn on Auto Deploy) enable Auto Deploy on lead-desk and click Deploy once for 20be3c1; then Playbooks → Flow on the phone and a laptop.
+- [x] 2026-10-27 · (deployed by 22:03: live serves index-BPT832OK.js) Deploy LD-27: (answered 21:04: turn on Auto Deploy) enable Auto Deploy on lead-desk and click Deploy once for 20be3c1; then Playbooks → Flow on the phone and a laptop.
+- [ ] 2026-10-27 · Auto Deploy on lead-desk did not fire on the pushes of 20be3c1 and d156783 (both deployed by hand). Check the GitHub webhook in Dokploy → lead-desk → Deployments, or keep clicking Deploy (recommended: check the webhook once).
 - [ ] 2026-10-25 · LD-26 is live: signed in, Settings → Leads → Demo leads → Add 20, then look through Leads (not checked live: I don't sign in there).
 - [ ] 2026-10-25 · In Dokploy → prima → lead-desk → Environment, set `ADMIN_MOBILE=+971523669087` (since LD-25 any format works, e.g. 00971523669087) and save (saving the env through MCP would wipe the secrets); then tell me and I redeploy and check the boot. LD-25 is live.
 - [ ] 2026-10-25 · Signed in on https://prima.qualibot.pro/inventory, tap a listing: do the photos load and swipe, and do details, payment plan and agent buttons look right? (Not checked live: I don't sign in there.)
