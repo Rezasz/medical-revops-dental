@@ -56,6 +56,7 @@ const ASSIGN_ERRORS: Record<string, number> = {
   lead_not_found: 404,
   agent_not_found: 404,
   agent_inactive: 409,
+  agent_demo: 409,
   lead_closed: 409,
   whatsapp_not_linked: 409,
 };

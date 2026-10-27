@@ -147,8 +147,8 @@ export function seedAgent(
   const res = db
     .prepare(
       `INSERT INTO agents (first_name, last_name, email, whatsapp, pin_hash, categories, bitrix_user_id,
-         bayut_agent_ref, pf_agent_ref, active, last_assigned_at, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         bayut_agent_ref, pf_agent_ref, active, last_assigned_at, created_at, demo)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       a.first_name ?? `Agent${seq}`,
@@ -163,6 +163,7 @@ export function seedAgent(
       a.active === false ? 0 : 1,
       a.last_assigned_at ?? null,
       a.created_at ?? nowIso(),
+      a.demo ? 1 : 0,
     );
   return getAgent(db, Number(res.lastInsertRowid))!;
 }

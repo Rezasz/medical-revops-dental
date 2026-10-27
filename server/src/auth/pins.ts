@@ -25,6 +25,8 @@ export function createAgentPins(deps: AppDeps): AgentPins {
     async issuePin(agentId) {
       const agent = getAgentRow(deps.db, agentId);
       if (!agent) return { ok: false, error: 'agent_not_found' };
+      // A demo agent's number is made up: nothing is ever sent to it (LD-28).
+      if (agent.demo) return { ok: false, error: 'agent_demo' };
       // Checked first so the PIN is never generated, let alone shown, without a way to deliver it.
       if (deps.waSender.status().status !== 'linked') return { ok: false, error: 'whatsapp_not_linked' };
       const pin = generatePin();

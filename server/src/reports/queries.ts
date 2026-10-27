@@ -33,8 +33,8 @@ function seconds(fromIso: string, toIso: string): number {
 }
 
 function filterSql(f: ReportFilters): { sql: string; params: string[] } {
-  // Every report query goes through here, so demo leads never count.
-  const parts: string[] = ['AND l.demo = 0'];
+  // Demo leads count while they exist (LD-28): the admin adds them to show Reports and removes them after.
+  const parts: string[] = [];
   const params: string[] = [];
   if (f.category) {
     parts.push('AND l.category = ?');

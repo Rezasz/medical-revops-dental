@@ -18,6 +18,7 @@ export interface AgentRow {
   active: number;
   last_assigned_at: string | null;
   created_at: string;
+  demo: number;
 }
 
 /** Public view: never includes pin_hash or lockout history. */
@@ -37,6 +38,7 @@ export function rowToAgent(row: AgentRow): Agent {
     created_at: row.created_at,
     pin_void: row.pin_hash === null,
     pin_locked_until: row.pin_locked_until,
+    demo: row.demo === 1,
   };
 }
 
@@ -53,7 +55,7 @@ export function listAgents(db: Db): Agent[] {
   return (db.prepare('SELECT * FROM agents ORDER BY first_name, last_name, id').all() as AgentRow[]).map(rowToAgent);
 }
 
-/** E.164 numbers of every agent (active or not): the business session ignores them. */
+/** E.164 numbers of every real agent (active or not): the business session ignores them. Demo numbers are made up. */
 export function agentPhones(db: Db): Set<string> {
-  return new Set(db.prepare('SELECT whatsapp FROM agents').pluck().all() as string[]);
+  return new Set(db.prepare('SELECT whatsapp FROM agents WHERE demo = 0').pluck().all() as string[]);
 }

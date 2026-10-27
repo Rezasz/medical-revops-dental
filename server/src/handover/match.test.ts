@@ -17,6 +17,7 @@ function agent(over: Partial<Agent> & { id: number }): Agent {
     created_at: '2026-01-01T00:00:00.000Z',
     pin_void: false,
     pin_locked_until: null,
+    demo: false,
     ...over,
   };
 }
@@ -115,5 +116,21 @@ describe('buildTemplateValues', () => {
     expect(v.category).toBe('');
     expect(v.summary).toBe('');
     expect(v.listing_ref).toBe('');
+  });
+});
+
+describe('demo agents (LD-28)', () => {
+  // Stored inactive, but these hold even if one were active: a real lead must never reach a demo agent.
+  const demo = agent({ id: 1, demo: true, active: true, bayut_agent_ref: 'X9', email: 'd@example.com', last_assigned_at: null });
+  const real = agent({ id: 2, last_assigned_at: '2026-01-02T00:00:00.000Z' });
+
+  it('are never matched to a portal lead', () => {
+    expect(matchPortalAgent([demo], 'bayut', 'id=X9')).toBeNull();
+    expect(matchPortalAgent([demo], 'bayut', 'email=d@example.com')).toBeNull();
+  });
+
+  it('are never picked by round robin, even when they would be next', () => {
+    expect(pickRoundRobin([demo, real], 'offplan')?.id).toBe(2);
+    expect(pickRoundRobin([demo], 'offplan')).toBeNull();
   });
 });

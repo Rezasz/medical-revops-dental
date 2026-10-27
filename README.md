@@ -142,19 +142,26 @@ amenities, a map link and Call / WhatsApp for the listing agent. Back returns to
   full) through. No server: the page
   says the inventory is not connected.
 
-## Demo leads (admin)
-Settings → Leads → **Demo leads** → **Add 20** writes 20 made-up leads asking about listings in the real inventory
-(`POST /api/demo-leads` → `search_listings`, active listings, newest first). Each has a scripted chat that quotes
-the listing's own price or rent, size, community and payment plan; they are spread over the last 9 days as 4 new,
-8 chatting, 4 qualified, 3 waiting for an agent and 1 lost, and none is assigned. No model call, so no tokens.
-- They carry a **Demo** tag and are read-only: no composer or actions, and the server answers 409 `demo_lead` to
-  every action on one.
-- Nothing ever reaches them or leaves for them: no WhatsApp (the sender refuses them, a restart never sends their
-  opening, an incoming message from the same number starts a real lead), no Bitrix, no push. They stay out of
-  Reports and the badge.
-- **Remove** (with a confirm) deletes them with their chats and history (`DELETE /api/demo-leads`). Real leads'
-  history stays append-only: the database refuses to delete it (migration 004).
-- One batch at a time: Add answers 409 while demo leads are there.
+## Demo data (admin)
+Settings → Leads → **Demo leads** → **Add demo data** writes made-up leads asking about listings in the real inventory
+(`POST /api/demo-leads` → `search_listings`, active listings, newest first), and 5 demo agents who worked them, so
+Leads and Reports can be shown. No model call, so no tokens.
+- **20 recent leads** over the last 9 days: 4 new, 8 chatting, 4 qualified, 3 waiting for an agent and 1 lost, none
+  assigned. Each has a scripted chat that quotes the listing's own price or rent, size, community and payment plan.
+- **50 worked leads** over the last 8 weeks, denser towards today, from Bayut, Property Finder and WhatsApp. Each was
+  qualified and handed to a demo agent who handles its type, with a full, timed history: contacted, viewing, then won
+  or lost. The newest three are still waiting for the agent's first call. Each agent has a different speed and record.
+- **5 demo agents** (numbers `+999…`, which is no country's code) are read-only: stored inactive and without a PIN,
+  they cannot sign in, are never picked for a real lead (portal match, round robin or the admin's Assign), and the
+  server answers 409 `demo_agent` to edit, PIN and unlink.
+- **Reports count demo data while it is there** and say so at the top. The 30-day range shows the whole funnel to won.
+- Demo leads carry a **Demo** tag and are read-only: no composer or actions, and the server answers 409 `demo_lead`
+  to every action on one. Nothing ever reaches them or leaves for them: no WhatsApp (the sender refuses them, a
+  restart never sends their opening, an incoming message from the same number starts a real lead), no Bitrix, no
+  push, and they stay out of the badge.
+- **Remove** (with a confirm) deletes the demo leads with their chats and history, then the demo agents
+  (`DELETE /api/demo-leads`). Real leads' history stays append-only: the database refuses to delete it (migration 004).
+- One batch at a time: Add answers 409 while demo data is there.
 
 ## Playground (admin)
 Settings → Connections → Playground (`/playground`). It does not send WhatsApp messages or save anything.

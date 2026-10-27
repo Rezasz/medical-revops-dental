@@ -201,6 +201,21 @@ describe('assign', () => {
     expect(getLead(tmp.db, lead.id)!.status).toBe('needs_agent');
   });
 
+  it('never hands a real lead to a demo agent, even an active one (LD-28)', async () => {
+    const { deps, tmp, handover } = setup();
+    setSetting(tmp.db, 'auto_assign_round_robin', true);
+    // Active and never assigned, so round robin would pick it first if it were allowed to.
+    const demo = seedAgent(tmp.db, { demo: true, active: true, bayut_agent_ref: 'X9', categories: ['offplan'] });
+    const lead = seedLead(tmp.db, { category: 'offplan', status: 'needs_agent' });
+    expect(await handover.assign(lead.id, demo.id, 'admin')).toEqual({ ok: false, error: 'agent_demo' });
+    const portal = seedLead(tmp.db, { category: 'offplan', status: 'qualified', source: 'bayut', portal_agent_ref: 'id=X9' });
+    expect(await handover.onQualified(portal.id)).toEqual({ outcome: 'needs_agent' });
+    // Only the admin alert went out, to the admin's number; nothing to the demo agent.
+    expect(deps.waSender.sent.map((m) => m.to)).not.toContain(demo.whatsapp);
+    expect(getLead(tmp.db, lead.id)).toMatchObject({ status: 'needs_agent', agent_id: null });
+    expect(getLead(tmp.db, portal.id)).toMatchObject({ status: 'needs_agent', agent_id: null });
+  });
+
   it('with the business number unlinked, fails with no state change and no Bitrix call', async () => {
     const { deps, tmp, handover } = setup();
     const agent = seedAgent(tmp.db);

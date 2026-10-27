@@ -84,7 +84,7 @@ function AgentCard({ agent, onEdit, onChanged }: { agent: AgentWithWa; onEdit: (
   });
 
   return (
-    <Card className={`agent-card ${agent.active ? '' : 'agent-card--inactive'}`}>
+    <Card className={`agent-card ${agent.active || agent.demo ? '' : 'agent-card--inactive'}`}>
       <div className="agent-card__top">
         <Avatar name={name} size={44} category={agent.categories[0] ?? null} />
         <div className="agent-card__who">
@@ -97,15 +97,22 @@ function AgentCard({ agent, onEdit, onChanged }: { agent: AgentWithWa; onEdit: (
             {agent.categories.map((c) => (
               <CategoryTag key={c} category={c} />
             ))}
-            {!agent.active && <Tag tone="orange">Inactive</Tag>}
-            {agent.pin_void && <Tag tone="orange">PIN void</Tag>}
-            {locked && <Tag tone="red">Locked until {fullTime(locked)}</Tag>}
-            <Tag tone={agent.wa.status === 'linked' ? 'green' : 'orange'} title={agent.wa.linked_number ?? undefined}>
-              {WA_LABEL[agent.wa.status]}
-            </Tag>
+            {/* A demo agent is read-only and never signs in: its PIN and WhatsApp states mean nothing. */}
+            {agent.demo ? (
+              <Tag tone="plum">Demo</Tag>
+            ) : (
+              <>
+                {!agent.active && <Tag tone="orange">Inactive</Tag>}
+                {agent.pin_void && <Tag tone="orange">PIN void</Tag>}
+                {locked && <Tag tone="red">Locked until {fullTime(locked)}</Tag>}
+                <Tag tone={agent.wa.status === 'linked' ? 'green' : 'orange'} title={agent.wa.linked_number ?? undefined}>
+                  {WA_LABEL[agent.wa.status]}
+                </Tag>
+              </>
+            )}
           </div>
         </div>
-        <div className="agent-card__buttons">
+        {!agent.demo && <div className="agent-card__buttons">
           <button type="button" className="icon-btn" aria-label={`Edit ${name}`} title="Edit" onClick={onEdit}>
             <Pencil size={18} />
           </button>
@@ -119,7 +126,7 @@ function AgentCard({ agent, onEdit, onChanged }: { agent: AgentWithWa; onEdit: (
           >
             <KeyRound size={18} />
           </button>
-        </div>
+        </div>}
       </div>
 
       {pin?.ok && (

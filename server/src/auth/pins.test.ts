@@ -100,6 +100,13 @@ describe('issuePin', () => {
     expect(JSON.stringify(res)).not.toContain(pin);
   });
 
+  it('never sends a PIN to a demo agent, whatever its fields say (LD-28)', async () => {
+    const agent = seedAgent(deps.db, { demo: true, active: true });
+    expect(await createAgentPins(deps).issuePin(agent.id)).toEqual({ ok: false, error: 'agent_demo' });
+    expect(deps.waSender.sent).toEqual([]);
+    expect(row(agent.id).pin_hash).toBeNull();
+  });
+
   it('never logs the PIN or the message text', async () => {
     const cap = captureLogger();
     deps.log = cap.log;

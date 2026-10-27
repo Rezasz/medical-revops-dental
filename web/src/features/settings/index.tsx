@@ -1,4 +1,4 @@
-import type { CheckResult, LlmProvider, SettingsResponse } from '@contracts';
+import type { CheckResult, DemoLeadsResponse, LlmProvider, SettingsResponse } from '@contracts';
 import { Database, FlaskConical, Server, Shuffle, Sparkles, UserRoundPlus, UserX } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from '../../app/router';
@@ -243,19 +243,24 @@ function BitrixCard() {
 
 /** Made-up leads about the real inventory, for showing the app (LD-26). */
 function DemoLeadsCard() {
-  const [count, setCount] = useState<number | null>(null);
+  const [demo, setDemo] = useState<DemoLeadsResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   useEffect(() => {
-    api('GET /api/demo-leads').then((r) => setCount(r.count), (err) => setLoadError(errorMessage(err)));
+    api('GET /api/demo-leads').then(setDemo, (err) => setLoadError(errorMessage(err)));
   }, []);
-  const add = useAction(async () => setCount((await api('POST /api/demo-leads')).count));
+  const add = useAction(async () => setDemo(await api('POST /api/demo-leads')));
   const remove = useAction(async () => {
-    setCount((await api('DELETE /api/demo-leads')).count);
+    setDemo(await api('DELETE /api/demo-leads'));
     setConfirmRemove(false);
   });
+  const count = demo?.count ?? null;
   const sub =
-    count === null ? 'Made-up leads asking about your real listings' : count === 0 ? 'None yet: add 20 made-up leads asking about your real listings' : `${count} in Leads, tagged Demo`;
+    demo === null
+      ? 'Made-up leads and agents about your real listings'
+      : demo.count === 0
+        ? 'None yet: add made-up leads about your real listings, worked by 5 demo agents'
+        : `${demo.count} leads and ${demo.agents} agents, tagged Demo`;
   return (
     <SettingRow
       icon={UserRoundPlus}
@@ -265,7 +270,7 @@ function DemoLeadsCard() {
       right={
         count === 0 ? (
           <Button small variant="secondary" busy={add.busy} onClick={() => void add.run()}>
-            Add 20
+            Add demo data
           </Button>
         ) : count ? (
           <Button small variant="ghost" onClick={() => setConfirmRemove(true)}>
@@ -276,11 +281,16 @@ function DemoLeadsCard() {
     >
       {(loadError || add.error || remove.error || confirmRemove || count === 0) && (
         <div className="stack">
-          {count === 0 && !add.error && <span className="muted small">They are never messaged, never sent to Bitrix, and stay out of the reports.</span>}
+          {count === 0 && !add.error && (
+            <span className="muted small">
+              20 recent leads plus 50 from the last 8 weeks handed to demo agents, so Reports has something to show. Nothing is
+              messaged or sent to Bitrix, and Reports count them until you remove them.
+            </span>
+          )}
           {confirmRemove && (
             <Notice tone="warn">
               <div className="stack">
-                <span>Remove all {count} demo leads and their chats? Real leads are not touched.</span>
+                <span>Remove all {count} demo leads, their chats and the {demo?.agents ?? 0} demo agents? Real leads and agents are not touched.</span>
                 <div className="btn-row">
                   <Button variant="danger" busy={remove.busy} onClick={() => void remove.run()}>
                     Yes, remove

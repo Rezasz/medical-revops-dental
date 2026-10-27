@@ -1,12 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { LeadListItem } from '../contracts.js';
+import type { Agent, AgentReportRow, LeadListItem, ReportOverview } from '../contracts.js';
+import { WORKED_LEADS } from '../demo/index.js';
 import { authCookie, buildTestApp, captureLogger, fakeTools, seedAgent, seedLead, type TestApp } from '../../test/helpers.js';
 
 // The real inventory server's search answer (test/fixtures/inventory/README.md).
 const SEARCH_ALL = JSON.parse(readFileSync(new URL('../../test/fixtures/inventory/search_all.json', import.meta.url), 'utf8')) as {
   items: Record<string, unknown>[];
 };
+
+const FULL = { count: 20 + WORKED_LEADS, agents: 5 };
 
 let t: TestApp | undefined;
 afterEach(async () => {
@@ -39,20 +42,24 @@ describe('/api/demo-leads', () => {
     expect(t!.db.prepare('SELECT COUNT(*) FROM leads').pluck().get()).toBe(0);
   });
 
-  it('adds 20 demo leads from the active inventory, sending, syncing and notifying nothing', async () => {
+  it('adds 20 recent leads, 50 worked leads and 5 demo agents, sending, syncing and notifying nothing', async () => {
     const { admin, tools } = await setup();
-    expect((await call('GET', admin)).json()).toEqual({ count: 0 });
+    expect((await call('GET', admin)).json()).toEqual({ count: 0, agents: 0 });
     const res = await call('POST', admin);
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ count: 20 });
+    expect(res.json()).toEqual(FULL);
     expect(tools.calls).toEqual([{ name: 'inventory__search_listings', args: { status: 'active', limit: 50, sort: 'newest' } }]);
     expect(t!.deps.waSender.sent).toEqual([]);
     expect(t!.deps.bitrix.calls).toEqual([]);
     expect(t!.deps.notifier.sent).toEqual([]);
-    expect((await call('GET', admin)).json()).toEqual({ count: 20 });
+    expect((await call('GET', admin)).json()).toEqual(FULL);
     const list = (await t!.app.inject({ url: '/api/leads', headers: { cookie: admin } })).json<LeadListItem[]>();
-    expect(list).toHaveLength(20);
-    expect(list.every((l) => l.demo && l.agent_id === null)).toBe(true);
+    expect(list).toHaveLength(FULL.count);
+    expect(list.every((l) => l.demo)).toBe(true);
+    // Every assigned lead belongs to a demo agent.
+    const demoAgents = new Set(t!.db.prepare('SELECT id FROM agents WHERE demo = 1').pluck().all() as number[]);
+    expect(list.filter((l) => l.agent_id !== null).every((l) => demoAgents.has(l.agent_id!))).toBe(true);
+    expect(list.filter((l) => l.agent_id !== null).length).toBeGreaterThan(30);
   });
 
   it('refuses a second batch with 409, even when two requests race', async () => {
@@ -60,20 +67,69 @@ describe('/api/demo-leads', () => {
     const [a, b] = await Promise.all([call('POST', admin), call('POST', admin)]);
     expect([a.statusCode, b.statusCode].sort()).toEqual([200, 409]);
     expect([a, b].find((r) => r.statusCode === 409)!.json()).toMatchObject({ error: 'demo_exists' });
-    expect((await call('GET', admin)).json()).toEqual({ count: 20 });
+    expect((await call('GET', admin)).json()).toEqual(FULL);
     expect((await call('POST', admin)).statusCode).toBe(409);
   });
 
-  it('removes every demo lead and keeps real ones', async () => {
+  it('removes every demo lead and demo agent and keeps real ones', async () => {
     const { admin } = await setup();
     const real = seedLead(t!.db, { status: 'chatting' });
+    const realAgents = t!.db.prepare('SELECT id FROM agents').pluck().all();
     await call('POST', admin);
     const res = await call('DELETE', admin);
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ count: 0, removed: 20 });
+    expect(res.json()).toEqual({ count: 0, agents: 0, removed: FULL.count });
     expect(t!.db.prepare('SELECT id FROM leads').pluck().all()).toEqual([real.id]);
+    expect(t!.db.prepare('SELECT id FROM agents').pluck().all()).toEqual(realAgents);
     // And a fresh batch can follow.
-    expect((await call('POST', admin)).json()).toEqual({ count: 20 });
+    expect((await call('POST', admin)).json()).toEqual(FULL);
+  });
+
+  it('demo agents are listed as demo and inactive, and cannot be edited, sent a PIN or unlinked', async () => {
+    const { admin } = await setup();
+    await call('POST', admin);
+    const agents = (await t!.app.inject({ url: '/api/agents', headers: { cookie: admin } })).json<Agent[]>();
+    const demo = agents.filter((a) => a.demo);
+    expect(demo).toHaveLength(5);
+    expect(demo.every((a) => !a.active && a.pin_void && a.whatsapp.startsWith('+999'))).toBe(true);
+    const id = demo[0]!.id;
+    const tries = [
+      { method: 'PATCH' as const, url: `/api/agents/${id}`, payload: { active: true } },
+      { method: 'POST' as const, url: `/api/agents/${id}/pin` },
+      { method: 'POST' as const, url: `/api/agents/${id}/whatsapp/unlink` },
+    ];
+    for (const r of tries) {
+      const res = await t!.app.inject({ ...r, headers: { cookie: admin } });
+      expect(res.statusCode, r.url).toBe(409);
+      expect(res.json(), r.url).toMatchObject({ error: 'demo_agent' });
+    }
+    expect(t!.db.prepare('SELECT active, pin_hash FROM agents WHERE id = ?').get(id)).toEqual({ active: 0, pin_hash: null });
+    expect(t!.deps.waSender.sent).toEqual([]);
+  });
+
+  it('reports count the demo data: leads, the funnel to won, and every demo agent with a record', async () => {
+    const { admin } = await setup();
+    await call('POST', admin);
+    const day = (ms: number) => new Date(ms + 4 * 3_600_000).toISOString().slice(0, 10);
+    const qs = `?from=${day(Date.now() - 59 * 86_400_000)}&to=${day(Date.now())}`;
+    const get = async <T,>(url: string) => (await t!.app.inject({ url: url + qs, headers: { cookie: admin } })).json<T>();
+    const o = await get<ReportOverview>('/api/reports/overview');
+    expect(o.leads.value).toBe(FULL.count);
+    const stage = (s: string) => o.funnel.find((f) => f.stage === s)!.count;
+    expect(stage('qualified')).toBeGreaterThan(30);
+    expect(stage('handed_over')).toBeGreaterThan(30);
+    expect(stage('won')).toBeGreaterThan(5);
+    expect(stage('lost')).toBeGreaterThan(5);
+    expect(o.median_first_reply_s.value).toBeGreaterThan(0);
+    const rows = await get<AgentReportRow[]>('/api/reports/agents');
+    const demoRows = rows.filter((r) => r.assigned > 0);
+    expect(demoRows).toHaveLength(5);
+    for (const r of demoRows) {
+      expect(r.contacted, r.name).toBeGreaterThan(0);
+      expect(r.median_handover_to_contacted_s, r.name).toBeGreaterThan(0);
+    }
+    // Not every agent has the same record.
+    expect(new Set(demoRows.map((r) => r.won)).size).toBeGreaterThan(1);
   });
 
   it('503 without the inventory tool; 502 on a tool error, the detail in the log only; 502 when nothing is listed', async () => {

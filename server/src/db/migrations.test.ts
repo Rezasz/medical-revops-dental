@@ -107,7 +107,7 @@ describe('migration 004: demo leads', () => {
 
   it('existing leads are not demo, and their events stay append-only', () => {
     const db = db003();
-    expect(migrate(db, MIGRATIONS)).toEqual(['004_demo_leads.sql']);
+    expect(migrate(db, upTo('005'))).toEqual(['004_demo_leads.sql']);
     expect(db.prepare('SELECT demo FROM leads ORDER BY id').pluck().all()).toEqual([0, 0, 0]);
     expect(() => db.prepare('DELETE FROM lead_events WHERE lead_id = 2').run()).toThrow(/append-only/);
     expect(() => db.prepare('UPDATE lead_events SET actor = ? WHERE lead_id = 2').run('ai')).toThrow(/append-only/);
@@ -128,5 +128,19 @@ describe('migration 004: demo leads', () => {
     // The real lead's event is untouched.
     expect(db.prepare('SELECT lead_id FROM lead_events').pluck().all()).toEqual([2]);
     expect(() => db.prepare(`INSERT INTO leads (source, external_id, phone, demo) VALUES ('bayut', 'x', '+971500000102', 2)`).run()).toThrow(/CHECK/);
+  });
+});
+
+describe('migration 005: demo agents', () => {
+  it('existing agents are not demo, keep their data, and demo must be 0 or 1', () => {
+    const db = oldDb();
+    migrate(db, upTo('005'));
+    db.prepare(`INSERT INTO agents (first_name, last_name, whatsapp, categories) VALUES ('Sara', 'Ali', '+971501111111', '["offplan"]')`).run();
+    expect(migrate(db, MIGRATIONS)).toEqual(['005_demo_agents.sql']);
+    expect(db.prepare(`SELECT first_name, whatsapp, categories, active, demo FROM agents WHERE whatsapp = '+971501111111'`).all()).toEqual([
+      { first_name: 'Sara', whatsapp: '+971501111111', categories: '["offplan"]', active: 1, demo: 0 },
+    ]);
+    expect(db.prepare('SELECT DISTINCT demo FROM agents').pluck().all()).toEqual([0]);
+    expect(() => db.prepare(`INSERT INTO agents (first_name, last_name, whatsapp, demo) VALUES ('X', 'Y', '+971502222222', 2)`).run()).toThrow(/CHECK/);
   });
 });

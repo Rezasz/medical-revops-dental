@@ -36,6 +36,8 @@ export function createHandover(deps: AppDeps): Handover {
     if ((CLOSED_STATUSES as readonly string[]).includes(lead.status)) return { ok: false, error: 'lead_closed' };
     const agent = getAgent(db, agentId);
     if (!agent) return { ok: false, error: 'agent_not_found' };
+    // Checked before active: a demo agent must never receive a lead or a WhatsApp, whatever its other fields say.
+    if (agent.demo) return { ok: false, error: 'agent_demo' };
     if (!agent.active) return { ok: false, error: 'agent_inactive' };
     if (deps.waSender.status().status !== 'linked') return { ok: false, error: 'whatsapp_not_linked' };
 

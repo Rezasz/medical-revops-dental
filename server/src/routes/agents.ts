@@ -65,6 +65,10 @@ export async function agentRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     return phone;
   }
 
+  // Demo agents (LD-28) are read-only: no edits, PINs or WhatsApp, so none can be made reachable or routable.
+  const demoRefused = (reply: FastifyReply) =>
+    sendError(reply, 409, 'demo_agent', 'This is a demo agent: it cannot be changed, sent a PIN or linked.');
+
   app.get('/api/agents', admin, async (): Promise<AgentWithWa[]> =>
     listAgents(db).map((a) => ({ ...a, wa: deps.waSessions.status(`agent:${a.id}`) })),
   );
@@ -110,6 +114,7 @@ export async function agentRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     const id = intParam((req.params as { id?: string }).id);
     const current = id === null ? null : getAgentRow(db, id);
     if (id === null || !current) return sendError(reply, 404, 'not_found');
+    if (current.demo) return demoRefused(reply);
     const body = patchBody.safeParse(req.body);
     if (!body.success) return invalid(reply, body.error);
     const patch = body.data;
@@ -157,13 +162,17 @@ export async function agentRoutes(app: FastifyInstance, deps: AppDeps): Promise<
 
   app.post('/api/agents/:id/pin', admin, async (req, reply): Promise<PinIssueResult | FastifyReply> => {
     const id = intParam((req.params as { id?: string }).id);
-    if (id === null || !getAgentRow(db, id)) return sendError(reply, 404, 'not_found');
+    const row = id === null ? null : getAgentRow(db, id);
+    if (id === null || !row) return sendError(reply, 404, 'not_found');
+    if (row.demo) return demoRefused(reply);
     return deps.pins.issuePin(id);
   });
 
   app.post('/api/agents/:id/whatsapp/unlink', admin, async (req, reply): Promise<WaSessionView | FastifyReply> => {
     const id = intParam((req.params as { id?: string }).id);
-    if (id === null || !getAgentRow(db, id)) return sendError(reply, 404, 'not_found');
+    const row = id === null ? null : getAgentRow(db, id);
+    if (id === null || !row) return sendError(reply, 404, 'not_found');
+    if (row.demo) return demoRefused(reply);
     return deps.waSessions.unlink(`agent:${id}`);
   });
 }

@@ -1,17 +1,38 @@
-import type { Category, InventoryListing, LeadSource, LeadStatus } from '../contracts.js';
-import { insertLead, insertMessage, saveCollected, updateLeadFields, type Db } from '../db/index.js';
+import { AI_PAUSE_FOREVER, type Actor, type Category, type InventoryListing, type LeadSource, type LeadStatus } from '../contracts.js';
+import { insertLead, insertLeadEvent, insertMessage, saveCollected, updateLeadFields, type Db } from '../db/index.js';
 
 /**
  * Demo leads (LD-26): made-up people asking about real listings, so the app can be shown with the real
  * inventory. Scripted, not written by the model: no tokens, and the same listing always reads the same way.
- * They are stored with demo = 1, which keeps them away from WhatsApp, Bitrix, push and the reports.
+ * They are stored with demo = 1, which keeps them away from WhatsApp, Bitrix and push. Reports count them while they
+ * exist (LD-28), with demo agents (agents.demo = 1) that worked the older ones through to won or lost.
  */
 
 export interface DemoMessage {
   direction: 'in' | 'out';
-  author: 'lead' | 'ai';
+  author: 'lead' | 'ai' | 'agent' | 'system';
   text: string;
   created_at: string;
+  /** written by the lead's demo agent (from their own phone) */
+  by_agent?: boolean;
+}
+
+/** One lead_events row; `by_agent` fills agent_id with the lead's demo agent. */
+export interface DemoEvent {
+  type: 'created' | 'status' | 'assigned';
+  from_status: LeadStatus | null;
+  to_status: LeadStatus | null;
+  actor: Actor;
+  created_at: string;
+  by_agent?: boolean;
+}
+
+export interface DemoAgent {
+  first_name: string;
+  last_name: string;
+  email: string;
+  whatsapp: string;
+  categories: Category[];
 }
 
 export interface DemoLead {
@@ -27,6 +48,10 @@ export interface DemoLead {
   created_at: string;
   listing_id: string;
   messages: DemoMessage[];
+  /** the status history, oldest first; the first is always 'created' as new */
+  events: DemoEvent[];
+  /** index into the batch's agents; null when no agent has it */
+  agent: number | null;
 }
 
 const NAMES = [
@@ -250,6 +275,15 @@ export function buildDemoLeads(listings: InventoryListing[], now: Date): DemoLea
       return { direction: lead ? 'in' : 'out', author: lead ? 'lead' : 'ai', text, created_at: new Date(at).toISOString() };
     });
     const qualified = status === 'qualified' || status === 'needs_agent';
+    const createdIso = new Date(created).toISOString();
+    const replyAt = messages[1]?.created_at ?? createdIso;
+    const lastAt = messages.at(-1)!.created_at;
+    const step = (from: LeadStatus, to: LeadStatus, actor: Actor, at: string): DemoEvent => ({ type: 'status', from_status: from, to_status: to, actor, created_at: at });
+    const events: DemoEvent[] = [{ type: 'created', from_status: null, to_status: 'new', actor: 'system', created_at: createdIso }];
+    if (status !== 'new') events.push(step('new', 'chatting', 'ai', replyAt));
+    if (qualified) events.push(step('chatting', 'qualified', 'ai', lastAt));
+    if (status === 'needs_agent') events.push(step('qualified', 'needs_agent', 'system', plus(lastAt, 1)));
+    if (status === 'lost') events.push(step('chatting', 'lost', 'admin', plus(lastAt, 2)));
     return {
       source: sourceOf(l.url, i),
       external_id: `demo-${batch}-${i + 1}`,
@@ -261,50 +295,224 @@ export function buildDemoLeads(listings: InventoryListing[], now: Date): DemoLea
       // A lost lead left before answering anything but its name.
       collected: qualified ? script.full : status === 'new' ? {} : status === 'lost' ? { name: full } : script.early,
       summary: qualified ? script.summary : null,
-      created_at: new Date(created).toISOString(),
+      created_at: createdIso,
       listing_id: l.id,
       messages,
+      events,
+      agent: null,
     };
   });
 }
+
+const plus = (iso: string, minutes: number): string => new Date(Date.parse(iso) + minutes * 60_000).toISOString();
+
+// ───────────── worked leads and demo agents (LD-28) ─────────────
+
+/** Made-up agents; +999 is no country's code, so these numbers can never reach anyone. */
+export const DEMO_AGENTS: DemoAgent[] = [
+  { first_name: 'Sara', last_name: 'Haddad', email: 'sara.demo@example.com', whatsapp: '+999000000001', categories: ['offplan', 'secondary'] },
+  { first_name: 'Daniel', last_name: 'Brooks', email: 'daniel.demo@example.com', whatsapp: '+999000000002', categories: ['secondary', 'rental'] },
+  { first_name: 'Mariam', last_name: 'Al Falasi', email: 'mariam.demo@example.com', whatsapp: '+999000000003', categories: ['offplan'] },
+  { first_name: 'Arjun', last_name: 'Kapoor', email: 'arjun.demo@example.com', whatsapp: '+999000000004', categories: ['rental', 'secondary'] },
+  { first_name: 'Elena', last_name: 'Ivanova', email: 'elena.demo@example.com', whatsapp: '+999000000005', categories: ['offplan', 'rental'] },
+];
+
+/** Typical minutes from handover to first contact, per agent: some are quick, some are not. */
+const CONTACT_MIN = [9, 38, 16, 75, 26];
+/** Where each agent's leads end up, taken in turn; null stops at contacted. Gives each agent a different record. */
+const OUTCOMES: (('viewing' | 'won' | 'lost' | 'contacted'))[][] = [
+  ['won', 'viewing', 'won', 'lost', 'won', 'contacted'],
+  ['lost', 'won', 'contacted', 'lost', 'viewing', 'lost'],
+  ['won', 'lost', 'viewing', 'won', 'contacted', 'won'],
+  ['contacted', 'lost', 'lost', 'viewing', 'won', 'lost'],
+  ['viewing', 'won', 'lost', 'contacted', 'lost', 'won'],
+];
+
+const FIRST = ['Khalid', 'Grace', 'Vikram', 'Noura', 'Oliver', 'Sana', 'Marco', 'Hiba', 'Pavel', 'Zara', 'Ali', 'Julia', 'Rohan', 'Maya', 'Faisal', 'Ines', 'Tariq'];
+const LAST = ['Rahimi', 'Bennett', 'Sharma', 'Al Suwaidi', 'Fischer', 'Malik', 'Romano', 'Aziz', 'Orlov'];
+
+export const WORKED_LEADS = 50;
+const WORKED_SPAN_DAYS = 56;
+const DAY_MS = 86_400_000;
+
+/** Moves a time into Dubai working hours (9:00 to 20:59): a night time goes to the next morning. */
+function daytime(ms: number): number {
+  const hour = (new Date(ms).getUTCHours() + 4) % 24;
+  if (hour >= 21) return ms + (24 - hour + 9) * 3_600_000 + (ms % 1_800_000);
+  if (hour < 9) return ms + (9 - hour) * 3_600_000 + (ms % 1_800_000);
+  return ms;
+}
+
+/**
+ * Leads from the last 8 weeks that were qualified and handed to a demo agent, each with its whole history.
+ * A stage that would fall in the future is not reached, so recent leads are still waiting or being worked.
+ */
+export function buildWorkedLeads(listings: InventoryListing[], now: Date): DemoLead[] {
+  const pool = interleave(listings);
+  if (pool.length === 0) return [];
+  const batch = now.getTime().toString(36);
+  const cutoff = now.getTime() - 5 * 60_000;
+  const perAgent = DEMO_AGENTS.map(() => 0);
+  const perType = new Map<Category, number>();
+  const out: DemoLead[] = [];
+  for (let i = 0; i < WORKED_LEADS; i += 1) {
+    const l = pool[(i + 7) % pool.length]!;
+    const category = CATEGORY[l.segment ?? ''] ?? 'secondary';
+    const full = `${FIRST[i % FIRST.length]} ${LAST[(i * 2 + Math.floor(i / FIRST.length)) % LAST.length]}`;
+    const first = full.split(' ')[0]!;
+    const script = SCRIPTS[category as keyof typeof SCRIPTS](factsOf(l), l, first, full, i);
+    // Denser towards today, like a growing pipeline, so the default 7-day report has enough to show.
+    const age = 1 + (WORKED_SPAN_DAYS - 1) * ((WORKED_LEADS - 1 - i) / (WORKED_LEADS - 1)) ** 1.5;
+    const created = daytime(now.getTime() - age * DAY_MS);
+    // Made-up leads, so the sources are spread for the source chart rather than read from the listing's link.
+    const source: LeadSource = (['bayut', 'propertyfinder', 'bayut', 'whatsapp'] as const)[i % 4]!;
+
+    let at = created;
+    const messages: DemoMessage[] = script.turns.map((text, n) => {
+      if (n > 0) at += (n % 2 === 1 ? 0.5 + (i % 3) * 0.4 : 3 + (i % 6)) * 60_000;
+      const lead = n % 2 === 0;
+      return { direction: lead ? 'in' : 'out', author: lead ? 'lead' : 'ai', text, created_at: new Date(at).toISOString() };
+    });
+    const iso = (ms: number) => new Date(ms).toISOString();
+    const events: DemoEvent[] = [
+      { type: 'created', from_status: null, to_status: 'new', actor: 'system', created_at: iso(created) },
+      { type: 'status', from_status: 'new', to_status: 'chatting', actor: 'ai', created_at: messages[1]!.created_at },
+      { type: 'status', from_status: 'chatting', to_status: 'qualified', actor: 'ai', created_at: messages.at(-1)!.created_at },
+    ];
+    let status: LeadStatus = 'qualified';
+    let t = Date.parse(messages.at(-1)!.created_at);
+
+    // Agents who handle the type take leads in turn; every fifth lead waited for the admin to pick one.
+    const candidates = DEMO_AGENTS.map((a, n) => (a.categories.includes(category) ? n : -1)).filter((n) => n >= 0);
+    // Turns are counted per type: counting by lead would follow the listing rotation and give one type one agent.
+    const turn = perType.get(category) ?? 0;
+    perType.set(category, turn + 1);
+    const agent = candidates[turn % candidates.length]!;
+    const k = perAgent[agent]!;
+    const waited = i % 5 === 4;
+    const go = (to: LeadStatus, ms: number, actor: Actor, byAgent: boolean): boolean => {
+      if (ms > cutoff) return false;
+      events.push({ type: 'status', from_status: status, to_status: to, actor, created_at: iso(ms), ...(byAgent ? { by_agent: true } : {}) });
+      status = to;
+      t = ms;
+      return true;
+    };
+    if (waited) go('needs_agent', t + 30_000, 'system', false);
+    const assignAt = waited ? daytime(t + (40 + (i % 4) * 35) * 60_000) : t + (1 + (i % 3)) * 60_000;
+    let agentIndex: number | null = null;
+    if (assignAt <= cutoff) {
+      agentIndex = agent;
+      perAgent[agent] = k + 1;
+      events.push({ type: 'assigned', from_status: null, to_status: null, actor: waited ? 'admin' : 'system', created_at: iso(assignAt), by_agent: true });
+      go('handed_over', assignAt, waited ? 'admin' : 'system', true);
+      messages.push({ direction: 'out', author: 'system', text: `Thank you, ${first}. ${DEMO_AGENTS[agent]!.first_name} from our team will contact you shortly.`, created_at: iso(assignAt) });
+      const outcome = OUTCOMES[agent]![k % OUTCOMES[agent]!.length]!;
+      const contactAt = daytime(assignAt + CONTACT_MIN[agent]! * (0.5 + ((i * 7) % 10) / 8) * 60_000);
+      // The newest handovers are still waiting for the agent's first call, so Reports shows who is waiting.
+      const waiting = i >= WORKED_LEADS - 3;
+      if (!waiting && go('contacted', contactAt, 'agent', true)) {
+        messages.push({
+          direction: 'out', author: 'agent', by_agent: true, created_at: iso(contactAt),
+          text: `Hi ${first}, this is ${DEMO_AGENTS[agent]!.first_name} from Prima. Is now a good time for a quick call about ${f(l)}?`,
+        });
+        const viewingAt = daytime(contactAt + (1 + (i % 2)) * DAY_MS);
+        if (outcome === 'lost' && k % 2 === 1) go('lost', daytime(contactAt + (1 + (i % 2)) * DAY_MS), 'agent', true);
+        else if (outcome !== 'contacted' && go('viewing', viewingAt, 'agent', true) && outcome !== 'viewing') {
+          go(outcome, daytime(viewingAt + (1 + (i % 4)) * DAY_MS), 'agent', true);
+        }
+      }
+    }
+    out.push({
+      source,
+      external_id: `demo-${batch}-w${i + 1}`,
+      name: full,
+      phone: `+971500000${200 + i}`,
+      category,
+      status,
+      listing_ref: l.reference_number ?? l.title,
+      collected: script.full,
+      summary: script.summary,
+      created_at: iso(created),
+      listing_id: l.id,
+      messages: messages.filter((m) => Date.parse(m.created_at) <= cutoff),
+      events,
+      agent: agentIndex,
+    });
+  }
+  return out;
+}
+
+/** How the agent names the listing in their first message. */
+const f = (l: InventoryListing): string => factsOf(l).name;
 
 export function countDemoLeads(db: Db): number {
   return db.prepare('SELECT COUNT(*) FROM leads WHERE demo = 1').pluck().get() as number;
 }
 
-/** Writes the batch in one transaction; 0 when demo leads are already there (checked inside it, so two calls cannot both write). */
-export function insertDemoLeads(db: Db, leads: DemoLead[]): number {
+export function countDemoAgents(db: Db): number {
+  return db.prepare('SELECT COUNT(*) FROM agents WHERE demo = 1').pluck().get() as number;
+}
+
+/**
+ * Writes the batch in one transaction; 0 when demo data is already there (checked inside it, so two calls cannot
+ * both write). Demo agents are stored inactive and without a PIN, so nothing can sign in as one or route to one.
+ */
+export function insertDemoLeads(db: Db, leads: DemoLead[], agents: DemoAgent[] = []): number {
   return db.transaction(() => {
-    if (countDemoLeads(db) > 0) return 0;
+    if (countDemoLeads(db) > 0 || countDemoAgents(db) > 0) return 0;
+    const agentIds = agents.map((a) =>
+      Number(
+        db
+          .prepare(
+            `INSERT INTO agents (first_name, last_name, email, whatsapp, categories, active, demo, created_at)
+             VALUES (?, ?, ?, ?, ?, 0, 1, ?)`,
+          )
+          .run(a.first_name, a.last_name, a.email, a.whatsapp, JSON.stringify(a.categories), leads.map((l) => l.created_at).sort()[0] ?? new Date().toISOString())
+          .lastInsertRowid,
+      ),
+    );
     for (const d of leads) {
+      const agentId = d.agent === null ? null : agentIds[d.agent];
+      if (agentId === undefined) throw new Error(`demo lead ${d.external_id} names an agent that is not in the batch`);
       const lead = insertLead(db, {
         source: d.source,
         external_id: d.external_id,
         phone: d.phone,
         name: d.name,
         category: d.category,
-        status: d.status,
+        // The 'created' event says new; the rest of the history follows below.
+        status: 'new',
         listing_ref: d.listing_ref,
         raw_payload: { demo: true, listing_id: d.listing_id },
         demo: true,
         created_at: d.created_at,
       });
       if (!lead) throw new Error(`demo lead ${d.external_id} already exists`);
+      for (const e of d.events.slice(1)) {
+        insertLeadEvent(db, { lead_id: lead.id, type: e.type, actor: e.actor, from_status: e.from_status, to_status: e.to_status, agent_id: e.by_agent ? agentId : null, created_at: e.created_at });
+      }
+      // A handed-over lead has the AI paused for good, as after a real handover.
+      db.prepare('UPDATE leads SET status = ?, agent_id = ?, ai_paused_until = ? WHERE id = ?').run(d.status, agentId, agentId === null ? null : AI_PAUSE_FOREVER, lead.id);
       if (Object.keys(d.collected).length > 0) saveCollected(db, lead.id, d.collected);
       updateLeadFields(db, lead.id, { summary: d.summary, opening_sent_at: d.messages[1]?.created_at ?? d.created_at });
       // Last, so updated_at ends on the last message like a real chat.
-      for (const m of d.messages) insertMessage(db, { lead_id: lead.id, ...m });
+      for (const { by_agent, ...m } of d.messages) insertMessage(db, { lead_id: lead.id, ...m, agent_id: by_agent ? agentId : null });
     }
     return leads.length;
   })();
 }
 
-/** Deletes every demo lead with its messages and events (the trigger allows that for demo leads only). */
+/**
+ * Deletes every demo lead with its messages and events (the trigger allows that for demo leads only), then the demo
+ * agents. A real lead or event pointing at a demo agent would make the agent delete fail and roll everything back.
+ */
 export function removeDemoLeads(db: Db): number {
   return db.transaction(() => {
     const demo = 'SELECT id FROM leads WHERE demo = 1';
     db.prepare(`DELETE FROM messages WHERE lead_id IN (${demo})`).run();
     db.prepare(`DELETE FROM lead_events WHERE lead_id IN (${demo})`).run();
-    return db.prepare('DELETE FROM leads WHERE demo = 1').run().changes;
+    const removed = db.prepare('DELETE FROM leads WHERE demo = 1').run().changes;
+    db.prepare('DELETE FROM agents WHERE demo = 1').run();
+    return removed;
   })();
 }

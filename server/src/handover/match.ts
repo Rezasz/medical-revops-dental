@@ -15,7 +15,7 @@ export const SOURCE_LABELS: Record<LeadSource, string> = {
 export function matchPortalAgent(agents: Agent[], source: LeadSource, portalAgentRef: string | null): Agent | null {
   if (source === 'whatsapp') return null;
   const ref = parsePortalAgentRef(portalAgentRef);
-  const active = agents.filter((a) => a.active);
+  const active = agents.filter((a) => a.active && !a.demo);
   if (ref.id) {
     const byId = active.find((a) => (source === 'bayut' ? a.bayut_agent_ref : a.pf_agent_ref) === ref.id);
     if (byId) return byId;
@@ -33,7 +33,7 @@ export function matchPortalAgent(agents: Agent[], source: LeadSource, portalAgen
 
 /** Oldest last_assigned_at first (never-assigned agents first), then lowest id. */
 export function pickRoundRobin(agents: Agent[], category: Category): Agent | null {
-  const candidates = agents.filter((a) => a.active && a.categories.includes(category));
+  const candidates = agents.filter((a) => a.active && !a.demo && a.categories.includes(category));
   candidates.sort((a, b) => {
     if (a.last_assigned_at !== b.last_assigned_at) {
       if (a.last_assigned_at === null) return -1;

@@ -77,6 +77,8 @@ export interface Agent {
   pin_void: boolean;
   /** set while the agent is locked out after 5 wrong PINs */
   pin_locked_until: IsoTime | null;
+  /** a made-up agent for showing Reports (LD-28): read-only, never sent to or picked for a lead */
+  demo: boolean;
 }
 
 export interface PlaybookField {
@@ -388,7 +390,7 @@ export interface Handover {
 
 export type PinIssueResult =
   | { ok: true }
-  | { ok: false; error: 'whatsapp_not_linked' | 'send_failed' | 'agent_not_found' };
+  | { ok: false; error: 'whatsapp_not_linked' | 'send_failed' | 'agent_not_found' | 'agent_demo' };
 
 export interface AgentPins {
   /** New random PIN, bcrypt-hashed, sent from the business number. Never returned. */
@@ -468,6 +470,8 @@ export interface LeadListItem extends Lead {
 /** How many demo leads there are (LD-26). */
 export interface DemoLeadsResponse {
   count: number;
+  /** demo agents (LD-28), added and removed with the demo leads */
+  agents: number;
 }
 
 export interface DemoLeadsRemoved extends DemoLeadsResponse {
