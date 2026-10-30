@@ -67,6 +67,10 @@ LeadDesk qualifies property leads on WhatsApp with an AI and hands them to a hum
    and the lead the *Handover message to the lead*, pauses the AI, and updates Bitrix. If no agent fits, the
    admin is alerted to assign one by hand (status *needs agent*).
 
+**Limits that shape a playbook:** the AI sends at most **20 messages per lead** (the opening included). After
+that it stops for that lead and the admin is alerted to continue by hand. Each reply can run at most 5 tool rounds
+in 60 seconds. A playbook that needs more than about 8-10 exchanges to collect its required fields is too long.
+
 Lead statuses in LeadDesk: new → chatting → qualified → needs_agent / handed_over → contacted → viewing →
 won / lost. `personal` marks a number that is not a lead (friends, spam); the AI never answers it.
 
@@ -201,7 +205,8 @@ sees a raw `{token}`. Placeholders are lower-case in curly braces; nothing else 
 
 ## 7. Rules of thumb for good playbooks
 
-- **4-6 required fields**, always including `name`. Put "nice to know" items as optional.
+- **4-6 required fields**, always including `name`. Put "nice to know" items as optional. Leads must qualify
+  well inside the 20-message limit.
 - **One fact per field.** `budget_aed`, not `budget_and_timeline`. Say the unit in the label: "Budget (AED)",
   "Yearly budget (AED)", "Size (sq ft)".
 - **Reuse the existing keys** where the meaning is the same (`area`, `bedrooms`, `budget_aed`, `timeline`,
