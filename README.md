@@ -9,6 +9,7 @@ It is one Node service (Fastify) with one SQLite file and a React PWA, deployed 
 - Spec: `docs/spec.md`.
 - Build plan and as-built notes: `docs/plan.md`.
 - Visual design: `docs/design.md`.
+- Playbook Builder GPT (knowledge file for a ChatGPT GPT that drafts lead types, playbooks and explains the Bitrix sync): `docs/playbook-gpt.md`.
 - Current status: `HANDOFF.md`.
 
 ## Layout
