@@ -26,6 +26,10 @@ import { FIRST_NAMES, LAST_NAMES } from './names.js';
  * Randomness is split into streams. The people stream depends on the seed only, so moving `today` keeps the same
  * patients (ids, names, dates of birth, contacts); everything that is relative to the date is derived from
  * day offsets drawn without looking at `today`, or from a stream mixed with `today`.
+ *
+ * Streams, by the number mixed into `derive`: 1 people, 2 window appointments, 3 treatment plans, 4 balances,
+ * 5 waitlist, 6 documents, 7 incomplete notes, 91 visit history (FD-91). History draws from its own stream and only
+ * reads what the others produced, so it adds `apt_h` appointments and changes no value that exists without it.
  */
 
 const DAY_MS = 86_400_000;
@@ -46,6 +50,8 @@ const addDays = (d: string, n: number): string => new Date(toMs(d) + n * DAY_MS)
 const daysBetween = (from: string, to: string): number => Math.round((toMs(to) - toMs(from)) / DAY_MS);
 const weekday = (d: string): number => new Date(toMs(d)).getUTCDay();
 const isOpenDay = (d: string): boolean => weekday(d) >= 1 && weekday(d) <= 5;
+const earliest = (...dates: [string, ...string[]]): string => dates.reduce((a, b) => (a < b ? a : b));
+const latest = (...dates: [string, ...string[]]): string => dates.reduce((a, b) => (a > b ? a : b));
 const pad2 = (n: number): string => String(n).padStart(2, '0');
 const toMin = (t: string): number => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 const toTime = (m: number): string => `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`;
@@ -625,6 +631,224 @@ function buildAppointments(
   return { drafts, focusDays };
 }
 
+// ----------------------------------------------------------------------------------------- visit history (FD-91)
+
+/** History reaches back this far, or to the day the patient was created if that is later. */
+const HISTORY_DAYS = 1095;
+const RECALL_INTERVAL = { prophy: 180, perio_maint: 90 } as const;
+/** A recall visit lands within this many days of the interval; placement may drift a few days more. Together ±14. */
+const RHYTHM_JITTER = 10;
+const MAX_DRIFT = 4;
+/** A make-up must still leave this many days before the next visit. */
+const MAKE_UP_ROOM = 30;
+
+/** The appointment type that fits a treatment item, by CDT code (the codes `PLAN_ITEMS` uses). */
+const TREATMENT_TYPE: Readonly<Record<string, AppointmentType>> = {
+  D6010: 'implant_crown', D2740: 'crown_prep', D6240: 'bridge', D5110: 'denture', D5213: 'denture',
+  D3330: 'root_canal', D3310: 'root_canal', D2391: 'filling', D2393: 'filling', D4341: 'filling',
+  D1351: 'filling', D1206: 'consult', D9944: 'consult', D9972: 'consult',
+};
+
+/**
+ * The completed visits that led to each patient's `last_visit`, before the window. Pure: it reads the finished
+ * patients, plans and window appointments and changes none of them. A `last_visit` that falls on a closed day keeps
+ * its date (the patient field cannot move), so that one visit sits on the template's hours of a day the template has
+ * no blocks for.
+ *
+ * Every recall patient's hygiene chain starts from one of three places, whichever is true of them:
+ *  - last_visit before the window: a completed visit on last_visit, then back at the recall interval;
+ *  - a completed hygiene visit in the window: back from the earliest of those (their pre-window date is gone);
+ *  - last seen in the window by another kind of visit: a completed visit on recall_due minus the interval (recall_due
+ *    only moves on hygiene, so that is their pre-window hygiene date), then back from it.
+ * A new patient (the earliest completed window hygiene visit is their new-patient exam) has no history at all.
+ */
+function buildHistory(
+  seed: number,
+  today: string,
+  patients: readonly Patient[],
+  plans: readonly TreatmentPlan[],
+  windowAppointments: readonly Appointment[],
+): Draft[] {
+  const rng = createRandom(derive(seed, toMs(today) / DAY_MS, 91));
+  const windowStart = addDays(today, -WINDOW_DAYS);
+  const historyEnd = addDays(windowStart, -1);
+  const floor = addDays(today, -HISTORY_DAYS);
+  const occupied = new Map<string, (readonly [number, number])[]>();
+  const patientDays = new Set<string>();
+  const drafts: Draft[] = [];
+
+  /** Free starts on the 30-minute grid; `aligned` ones are whole visit lengths from the block's start (no wasted gap). */
+  const slotsFor = (
+    provider: string,
+    date: string,
+    type: AppointmentType,
+  ): { minute: number; operatory: string; aligned: boolean }[] => {
+    const taken = occupied.get(`${provider}|${date}`) ?? [];
+    const out: { minute: number; operatory: string; aligned: boolean }[] = [];
+    for (const [who, operatory, start, end, kind] of DAY_TEMPLATE) {
+      if (who !== provider || kind === 'lunch' || !BLOCK_TYPES[kind].some(([t]) => t === type)) continue;
+      for (let minute = toMin(start); minute + DURATION[type] <= toMin(end); minute += 30) {
+        if (!taken.some(([s, e]) => minute < e && s < minute + DURATION[type])) {
+          out.push({ minute, operatory, aligned: (minute - toMin(start)) % DURATION[type] === 0 });
+        }
+      }
+    }
+    return out;
+  };
+
+  const place = (
+    patient: Patient,
+    provider: string,
+    date: string,
+    type: AppointmentType,
+    status: Appointment['status'],
+    procedures: string[],
+    packed = false,
+  ): boolean => {
+    if (patientDays.has(`${patient.id}|${date}`)) return false;
+    const slots = slotsFor(provider, date, type);
+    if (slots.length === 0) return false;
+    // Visits that must land on a given day (last_visit) fill the chair without gaps, so a busy day still fits them all;
+    // the rest start off the whole-visit grid one time in five, as the window's do.
+    const aligned = slots.filter((s) => s.aligned);
+    const { minute, operatory } = rng.pick(aligned.length > 0 && (packed || rng.chance(0.8)) ? aligned : slots);
+    const key = `${provider}|${date}`;
+    occupied.set(key, [...(occupied.get(key) ?? []), [minute, minute + DURATION[type]] as const]);
+    patientDays.add(`${patient.id}|${date}`);
+    drafts.push({
+      patient_id: patient.id,
+      provider_id: provider,
+      operatory_id: operatory,
+      date,
+      start: toTime(minute),
+      end: toTime(minute + DURATION[type]),
+      type,
+      procedures,
+      status,
+      booked_by: 'staff',
+      note: null,
+      // the draw is kept; a booking is never stamped before the patient's record exists
+      created_at: stamp(latest(addDays(date, -rng.int(3, 40)), patient.created_at.slice(0, 10)), '15:00:00'),
+      updated_at: stamp(date, '23:00:00'),
+    });
+    return true;
+  };
+
+  /** Open days of [lo, hi] nearest the target first, the target's own (or next open) day before any other. */
+  const openDaysNear = (target: string, lo: string, hi: string, drift: number): string[] => {
+    const days: string[] = [];
+    for (let d = lo; d <= hi; d = addDays(d, 1)) if (isOpenDay(d) && Math.abs(daysBetween(target, d)) <= drift) days.push(d);
+    const first = days.find((d) => d >= target);
+    const distance = (d: string): number => Math.abs(daysBetween(target, d));
+    return days.sort((a, b) => (a === first ? -1 : b === first ? 1 : 0) || distance(a) - distance(b) || a.localeCompare(b));
+  };
+
+  const byId = new Map(patients.map((p) => [p.id, p] as const));
+  const hygieneTypes: readonly AppointmentType[] = ['prophy', 'perio_maint', 'new_patient_exam'];
+  const firstWindowHygiene = new Map<string, Appointment>();
+  for (const a of windowAppointments) {
+    const had = firstWindowHygiene.get(a.patient_id);
+    if (a.status === 'completed' && hygieneTypes.includes(a.type) && (had === undefined || a.date < had.date)) {
+      firstWindowHygiene.set(a.patient_id, a);
+    }
+  }
+  // Read from the window's visits, not from recall_type: the window gives a new patient 'prophy' once their exam is done.
+  const isNewPatient = (p: Patient): boolean => firstWindowHygiene.get(p.id)?.type === 'new_patient_exam';
+
+  /** A perio_maint patient is booked as prophy until their 18th birthday, as the window does not book them before. */
+  const typeOn = (p: Patient, date: string): 'prophy' | 'perio_maint' =>
+    p.recall_type === 'perio_maint' && ageOn(p.date_of_birth, date) >= (MIN_AGE.perio_maint ?? 0) ? 'perio_maint' : 'prophy';
+  /** A child's cleaning is coded by age on the visit day, not by age today. */
+  const proceduresOn = (p: Patient, type: 'prophy' | 'perio_maint', date: string): string[] =>
+    type === 'prophy' && ageOn(p.date_of_birth, date) < 14 ? ['D1120'] : [...PROCEDURES[type]];
+
+  interface Chain {
+    patient: Patient;
+    /** the date the chain goes back from */
+    from: string;
+    /** a window patient's first visit before the window may predate their record, as an anchor does */
+    first: boolean;
+  }
+  const chains: Chain[] = [];
+
+  // 1. Each recall patient's anchor, so nothing else takes that day: last_visit itself, or (for a patient last seen in
+  //    the window by a non-hygiene visit) the hygiene date recall_due leaves. A window hygiene visit is its own anchor.
+  for (const p of patients) {
+    if (p.recall_type === null || p.last_visit === null || isNewPatient(p)) continue;
+    const window = firstWindowHygiene.get(p.id);
+    if (p.last_visit < windowStart) {
+      place(p, SALES, p.last_visit, typeOn(p, p.last_visit), 'completed', proceduresOn(p, typeOn(p, p.last_visit), p.last_visit), true);
+      chains.push({ patient: p, from: p.last_visit, first: false });
+    } else if (window !== undefined) {
+      chains.push({ patient: p, from: window.date, first: true });
+    } else if (p.recall_due !== null) {
+      const target = addDays(p.recall_due, -RECALL_INTERVAL[p.recall_type]);
+      const date = openDaysNear(target, floor, historyEnd, MAX_DRIFT).find((d) => {
+        const type = typeOn(p, d);
+        return place(p, SALES, d, type, 'completed', proceduresOn(p, type, d), true);
+      });
+      if (date !== undefined) chains.push({ patient: p, from: date, first: false });
+    }
+  }
+
+  // 2. A completed visit for each completed treatment item of a plan made before the window. It cannot fall after
+  //    the patient's last_visit, which stays the date of their latest completed visit. A new patient has none: their
+  //    first visit is in the window.
+  for (const plan of plans) {
+    const patient = byId.get(plan.patient_id);
+    if (patient === undefined || plan.created_on >= windowStart || isNewPatient(patient)) continue;
+    for (const item of plan.items) {
+      if (item.status !== 'completed') continue;
+      if (patient.last_visit === null) continue;
+      const lo = addDays(plan.created_on, 7);
+      const newest = earliest(addDays(plan.created_on, 60), historyEnd, patient.last_visit);
+      if (lo > newest) continue;
+      const target = addDays(plan.created_on, rng.int(7, 60));
+      const aim = target > newest ? newest : target;
+      for (const date of openDaysNear(aim, lo, newest, 60)) {
+        if (place(patient, ASHTIANI, date, TREATMENT_TYPE[item.cdt_code] ?? 'consult', 'completed', [item.cdt_code])) break;
+      }
+    }
+  }
+
+  // 3. Recall visits back from each chain's start at the recall interval, each missed one made up.
+  for (const { patient: p, from, first } of chains) {
+    const interval = RECALL_INTERVAL[p.recall_type === 'perio_maint' ? 'perio_maint' : 'prophy'];
+    const start = latest(floor, p.created_at.slice(0, 10));
+    let next = from;
+    let isFirst = first;
+    for (;;) {
+      const nominal = addDays(next, -interval - rng.int(-RHYTHM_JITTER, RHYTHM_JITTER));
+      const limit = isFirst ? floor : start;
+      if (nominal < limit) break;
+      isFirst = false;
+      const status = weighted<Appointment['status']>(rng, [['completed', 84], ['no_show', 7], ['cancelled', 9]]);
+      const date = openDaysNear(nominal, limit, addDays(next, -1), MAX_DRIFT).find((d) => {
+        const type = typeOn(p, d);
+        return place(p, SALES, d, type, status, proceduresOn(p, type, d));
+      });
+      if (date === undefined) {
+        next = nominal; // not placeable: keep the rhythm anyway
+        continue;
+      }
+      if (status !== 'completed') {
+        const lo = addDays(date, 7);
+        const hi = earliest(addDays(date, 21), addDays(next, -MAKE_UP_ROOM));
+        if (lo <= hi) {
+          const target = addDays(date, rng.int(7, 21));
+          openDaysNear(target > hi ? hi : target, lo, hi, 30).find((d) => {
+            const type = typeOn(p, d);
+            return place(p, SALES, d, type, 'completed', proceduresOn(p, type, d));
+          });
+        }
+      }
+      next = date;
+    }
+  }
+
+  return drafts;
+}
+
 // ---------------------------------------------------------------------------------------------------- balances
 
 function buildBalances(rng: Random, patients: readonly Patient[], today: string): Balance[] {
@@ -789,6 +1013,11 @@ export function generateDentrixDataset(opts: { seed: number; today: LocalDate })
     }
   }
 
+  // After the recall loop above: history reads the finished patients and never writes to them.
+  const history = buildHistory(seed, today, patients, plans, appointments)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start) || a.provider_id.localeCompare(b.provider_id))
+    .map((d, i): Appointment => ({ ...d, id: `apt_h${String(i + 1).padStart(4, '0')}` }));
+
   const incomplete_notes = buildIncompleteNotes(createRandom(derive(seed, todayKey, 7)), appointments, openDays, today);
 
   return {
@@ -797,7 +1026,7 @@ export function generateDentrixDataset(opts: { seed: number; today: LocalDate })
     operatories: structuredClone(OPERATORIES),
     blocks,
     patients,
-    appointments,
+    appointments: [...history, ...appointments],
     treatment_plans: plans,
     balances: buildBalances(createRandom(derive(seed, todayKey, 4)), patients, today),
     waitlist: buildWaitlist(createRandom(derive(seed, todayKey, 5)), patients, today),

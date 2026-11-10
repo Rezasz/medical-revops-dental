@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   DentrixDataset as DentrixDatasetSchema,
@@ -266,7 +267,8 @@ describe('generateDentrixDataset', () => {
   });
 
   it('places every appointment in an allowed block without overlaps', () => {
-    const live = ds.appointments.filter((a) => a.status !== 'cancelled');
+    // the window's own appointments; FD-91's `apt_h` history is checked below against the template
+    const live = ds.appointments.filter((a) => a.status !== 'cancelled' && !a.id.startsWith('apt_h'));
     expect(live.length).toBeGreaterThan(250);
     for (const a of live) {
       expect(a.booked_by).toBe('staff');
@@ -298,7 +300,7 @@ describe('generateDentrixDataset', () => {
   });
 
   it('fills about 70 percent of block time', () => {
-    const live = ds.appointments.filter((a) => a.status !== 'cancelled' && a.type !== 'emergency');
+    const live = ds.appointments.filter((a) => a.status !== 'cancelled' && a.type !== 'emergency' && !a.id.startsWith('apt_h'));
     const booked = live.reduce((s, a) => s + mins(a.end) - mins(a.start), 0);
     const work = ds.blocks
       .filter((b) => b.kind !== 'lunch' && b.kind !== 'emergency_reserve')
@@ -400,6 +402,388 @@ describe('generateDentrixDataset', () => {
       expect(d.incomplete_notes.length).toBeGreaterThanOrEqual(3);
       expect(d.treatment_plans.filter((t) => t.status === 'open').length).toBeGreaterThanOrEqual(40);
     }
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ FD-91 history
+
+const HISTORY_END = shift(TODAY, -22); // the day before the window
+const isHistory = (a: Appointment): boolean => a.id.startsWith('apt_h');
+const HISTORY: Appointment[] = ds.appointments.filter(isHistory);
+const HYGIENE: readonly AppointmentType[] = ['prophy', 'perio_maint', 'new_patient_exam'];
+const INTERVAL = { prophy: 180, perio_maint: 90 } as const;
+const gap = (from: string, to: string): number => Math.round((dayMs(to) - dayMs(from)) / 86_400_000);
+const byPatient = (list: readonly Appointment[]): Map<string, Appointment[]> => {
+  const out = new Map<string, Appointment[]>();
+  for (const a of list) out.set(a.patient_id, [...(out.get(a.patient_id) ?? []), a]);
+  for (const v of out.values()) v.sort((x, y) => x.date.localeCompare(y.date) || x.start.localeCompare(y.start));
+  return out;
+};
+
+/** Whole years on a day, counted from the birthday (an independent copy of the generator's rule). */
+const ageOnDay = (dob: string, day: string): number => {
+  let age = Number(day.slice(0, 4)) - Number(dob.slice(0, 4));
+  if (day.slice(5) < dob.slice(5)) age -= 1;
+  return age;
+};
+
+/** Where each recall patient's hygiene chain starts, read from the finished dataset and the window's own visits. */
+interface ChainHead {
+  /** last_visit: seen before the window; window: their earliest completed window hygiene visit; recall_due: seen in
+   *  the window through a non-hygiene visit, so the hygiene date before it is recall_due minus the interval. */
+  kind: 'last_visit' | 'window' | 'recall_due';
+  date: string;
+  visit: Appointment | null;
+}
+function chainHeads(data: DentrixDataset, today: string): { heads: Map<string, ChainHead>; newPatients: Set<string> } {
+  const windowStart = shift(today, -21);
+  const firstHygiene = new Map<string, Appointment>();
+  for (const a of data.appointments) {
+    if (isHistory(a) || a.status !== 'completed' || !HYGIENE.includes(a.type)) continue;
+    const had = firstHygiene.get(a.patient_id);
+    if (had === undefined || a.date < had.date) firstHygiene.set(a.patient_id, a);
+  }
+  const heads = new Map<string, ChainHead>();
+  const newPatients = new Set<string>();
+  for (const p of data.patients) {
+    if (p.recall_type === null || p.last_visit === null || p.recall_due === null) continue;
+    const seen = firstHygiene.get(p.id);
+    // not from recall_type: the window sets it for a new patient's first exam
+    if (seen?.type === 'new_patient_exam') newPatients.add(p.id);
+    else if (p.last_visit < windowStart) heads.set(p.id, { kind: 'last_visit', date: p.last_visit, visit: null });
+    else if (seen !== undefined) heads.set(p.id, { kind: 'window', date: seen.date, visit: seen });
+    else heads.set(p.id, { kind: 'recall_due', date: shift(p.recall_due, -INTERVAL[p.recall_type]), visit: null });
+  }
+  return { heads, newPatients };
+}
+
+/** The default dataset plus other seeds and dates, so a rule is not checked on one lucky draw. */
+const VARIANTS = [
+  { seed: SEED, today: TODAY },
+  { seed: 1, today: '2026-11-10' },
+  { seed: 3, today: '2026-11-10' },
+  { seed: 1, today: '2027-03-01' },
+  { seed: 3, today: '2026-06-06' },
+].map((v) => ({ ...v, data: v.seed === SEED && v.today === TODAY ? ds : generateDentrixDataset(v) }));
+
+describe('visit history before the window (FD-91)', () => {
+  it('history leaves everything else byte-identical', () => {
+    // Computed on main at 5d33d52, before this change, after `pnpm --filter server build`, run in server/:
+    //   node --input-type=module -e "import { createHash } from 'node:crypto';
+    //     import { generateDentrixDataset } from './dist/mocks/dentrix/generate.js';
+    //     const ds = generateDentrixDataset({ seed: 20261110, today: '2026-11-10' });
+    //     const json = JSON.stringify({ ...ds, appointments: ds.appointments.filter((a) => !a.id.startsWith('apt_h')) });
+    //     console.log(createHash('sha256').update(json).digest('hex'));"
+    const BEFORE_FD91 = 'c2f40c29d10b91382c8533ff87782d6ccb98a8041c2c99010fbf53b0d1326530';
+    // a guard that passes with no history added would prove nothing
+    expect(HISTORY.length).toBeGreaterThan(1000);
+    const rest = JSON.stringify({ ...ds, appointments: ds.appointments.filter((a) => !isHistory(a)) });
+    expect(createHash('sha256').update(rest).digest('hex')).toBe(BEFORE_FD91);
+  });
+
+  it("every recall patient's last_visit is their latest completed visit", () => {
+    const completed = byPatient(ds.appointments.filter((a) => a.status === 'completed'));
+    let withHistory = 0;
+    for (const p of ds.patients) {
+      if (p.recall_type === null) continue;
+      const visits = completed.get(p.id) ?? [];
+      const newest = visits[visits.length - 1]?.date ?? null;
+      expect(newest, `${p.id} newest completed visit`).toBe(p.last_visit);
+      if (HISTORY.some((a) => a.patient_id === p.id)) withHistory += 1;
+    }
+    expect(withHistory).toBeGreaterThan(200);
+    // no recall type, no hygiene history
+    const noRecall = new Set(ds.patients.filter((p) => p.recall_type === null).map((p) => p.id));
+    expect(noRecall.size).toBeGreaterThan(0);
+    expect(HISTORY.filter((a) => noRecall.has(a.patient_id) && HYGIENE.includes(a.type))).toEqual([]);
+  });
+
+  it('history follows the recall interval back three years, and misses are made up', () => {
+    const patients = new Map(ds.patients.map((p) => [p.id, p] as const));
+    const { heads } = chainHeads(ds, TODAY);
+    const hygiene = byPatient(HISTORY.filter((a) => a.provider_id === 'prov_sales'));
+    const checked = { prophy: 0, perio_maint: 0 };
+    const kinds = { last_visit: 0, window: 0, recall_due: 0 };
+    let misses = 0;
+    let madeUp = 0;
+    let longest = 0;
+    const lists: Appointment[][] = [];
+    for (const [id, head] of heads) {
+      const p = patients.get(id) as (typeof ds.patients)[number];
+      const type = p.recall_type as 'prophy' | 'perio_maint';
+      kinds[head.kind] += 1;
+      const history = hygiene.get(id) ?? [];
+      expect(history.length, `${id} has hygiene history (${head.kind})`).toBeGreaterThan(0);
+      // a perio_maint patient's visits before the 18th birthday are prophies
+      for (const a of history) {
+        const expected = type === 'perio_maint' && ageOnDay(p.date_of_birth, a.date) >= 18 ? 'perio_maint' : 'prophy';
+        expect(a.type, `${a.id} type`).toBe(expected);
+      }
+      // the window's own first hygiene visit is the end of a window patient's chain
+      const list = head.visit === null ? history : [...history, head.visit];
+      lists.push(list);
+      // a make-up is a visit 7 to 21 days after a missed one; every other visit is on the recall rhythm
+      const isMakeUp = (i: number): boolean => {
+        const before = list[i - 1];
+        return before !== undefined && before.status !== 'completed' && gap(before.date, (list[i] as Appointment).date) <= 21;
+      };
+      const regular = list.filter((_, i) => !isMakeUp(i));
+      for (let i = 1; i < regular.length; i++) {
+        const g = gap((regular[i - 1] as Appointment).date, (regular[i] as Appointment).date);
+        expect(Math.abs(g - INTERVAL[type]), `${id} gap ${g}`).toBeLessThanOrEqual(14);
+      }
+      if (regular.length >= 3) checked[type] += 1;
+      // the chain ends on its head: last_visit, the window visit, or (recall_due) within a few days of recall_due - interval
+      const last = list[list.length - 1] as Appointment;
+      expect(last.status).toBe('completed');
+      if (head.kind === 'recall_due') {
+        expect(Math.abs(gap(last.date, head.date)), `${id} anchor near recall_due - interval`).toBeLessThanOrEqual(4);
+        expect(last.date <= HISTORY_END).toBe(true);
+      } else {
+        expect(last.date).toBe(head.date);
+      }
+      longest = Math.max(longest, gap((list[0] as Appointment).date, last.date));
+      for (const a of history) {
+        if (a === history[history.length - 1] && head.kind !== 'window') continue; // the anchor keeps its date
+        expect(a.date >= shift(TODAY, -1095) && a.date <= HISTORY_END, `${a.id} inside history`).toBe(true);
+        // a window patient's first visit before the window is placed even when it predates the patient record, as an
+        // anchor is; every other visit starts on or after the patient's first day
+        const first = head.kind === 'window' && gap(a.date, head.date) <= INTERVAL[type] + 14;
+        expect(first || a.date >= p.created_at.slice(0, 10), `${a.id} not before the patient existed`).toBe(true);
+      }
+      // misses and their make-ups
+      list.forEach((a, i) => {
+        if (a.status === 'completed' || isMakeUp(i)) return;
+        misses += 1;
+        const next = list.find((_, j) => j > i && !isMakeUp(j)) as Appointment;
+        const made = list.find((b) => b.status === 'completed' && gap(a.date, b.date) >= 7 && gap(a.date, b.date) <= 21);
+        if (made !== undefined) {
+          madeUp += 1;
+          expect(gap(made.date, next.date), `${a.id} make-up leaves 30 days before the next visit`).toBeGreaterThanOrEqual(30);
+        } else {
+          expect(gap(a.date, next.date), `${a.id} has no make-up, so the next visit is close`).toBeLessThan(37);
+        }
+      });
+    }
+    expect(kinds.last_visit).toBeGreaterThan(100);
+    expect(kinds.window).toBeGreaterThan(20);
+    expect(kinds.recall_due).toBeGreaterThan(20);
+    expect(checked.prophy).toBeGreaterThan(50);
+    expect(checked.perio_maint).toBeGreaterThan(10);
+    expect(misses).toBeGreaterThan(100);
+    expect(madeUp).toBeGreaterThan(100);
+    expect(longest).toBeGreaterThan(900);
+    // the window's mix among the visits that are not a patient's last_visit or a make-up: 84 / 7 / 9
+    const rhythm = lists.flatMap((l) => l.filter((_, i) => i < l.length - 1 && !(i > 0 && (l[i - 1] as Appointment).status !== 'completed' && gap((l[i - 1] as Appointment).date, (l[i] as Appointment).date) <= 21)));
+    const share = (s: Appointment['status']): number => rhythm.filter((a) => a.status === s).length / rhythm.length;
+    expect(share('completed')).toBeGreaterThan(0.8);
+    expect(share('completed')).toBeLessThan(0.88);
+    expect(share('no_show')).toBeGreaterThan(0.04);
+    expect(share('no_show')).toBeLessThan(0.1);
+    expect(share('cancelled')).toBeGreaterThan(0.06);
+    expect(share('cancelled')).toBeLessThan(0.12);
+  });
+
+  it("history visits sit in the template's blocks and never overlap per provider or operatory", () => {
+    // The template is read from the window's own blocks (Monday to Friday are identical).
+    const monday = ds.blocks.filter((b) => b.date === '2026-11-09');
+    expect(monday.length).toBeGreaterThan(5);
+    const patients = new Map(ds.patients.map((p) => [p.id, p] as const));
+    const seen = new Map<string, Appointment[]>();
+    let closedDay = 0;
+    for (const a of HISTORY) {
+      expect(a.booked_by).toBe('staff');
+      expect(a.date <= HISTORY_END, `${a.id} before the window`).toBe(true);
+      expect(mins(a.end) - mins(a.start)).toBe(DURATION[a.type]);
+      const block = monday.find((b) => b.provider_id === a.provider_id && mins(b.start) <= mins(a.start) && mins(a.end) <= mins(b.end));
+      expect(block, `${a.id} has a containing block`).toBeDefined();
+      expect(block?.operatory_id).toBe(a.operatory_id);
+      expect(ALLOWED[block?.kind ?? 'lunch']).toContain(a.type);
+      expect((mins(a.start) - mins(block?.start ?? '00:00')) % 30, `${a.id} on the 30-minute grid`).toBe(0);
+      // the one exception: a last_visit that falls on a closed day keeps its date
+      if (!isWeekday(a.date)) {
+        closedDay += 1;
+        expect(a.date, `${a.id} on a closed day`).toBe(patients.get(a.patient_id)?.last_visit);
+      }
+      for (const key of [`p|${a.provider_id}|${a.date}`, `o|${a.operatory_id}|${a.date}`]) seen.set(key, [...(seen.get(key) ?? []), a]);
+    }
+    for (const list of seen.values()) {
+      list.sort((x, y) => mins(x.start) - mins(y.start));
+      for (let i = 1; i < list.length; i++) {
+        expect(mins((list[i] as Appointment).start)).toBeGreaterThanOrEqual(mins((list[i - 1] as Appointment).end));
+      }
+    }
+    expect(closedDay).toBeGreaterThan(0);
+    expect(closedDay).toBeLessThan(HISTORY.length * 0.12);
+    // a patient is in one chair a day
+    const patientDay = HISTORY.map((a) => `${a.patient_id}|${a.date}`);
+    expect(new Set(patientDay).size).toBe(patientDay.length);
+  });
+
+  it('numbers history visits in date order and stamps them like the window', () => {
+    expect(HISTORY.length).toBeGreaterThan(1000);
+    expect(HISTORY.map((a) => a.id)).toEqual(HISTORY.map((_, i) => `apt_h${String(i + 1).padStart(4, '0')}`));
+    for (let i = 1; i < HISTORY.length; i++) expect((HISTORY[i] as Appointment).date >= (HISTORY[i - 1] as Appointment).date).toBe(true);
+    const patients = new Map(ds.patients.map((p) => [p.id, p] as const));
+    for (const a of HISTORY) {
+      const p = patients.get(a.patient_id) as (typeof ds.patients)[number];
+      expect(a.updated_at).toBe(`${a.date}T23:00:00.000Z`);
+      // 3 to 40 days ahead, unless that is before the patient existed: then the day they were created
+      const lead = gap(a.created_at.slice(0, 10), a.date);
+      const clamped = a.created_at === `${p.created_at.slice(0, 10)}T15:00:00.000Z`;
+      expect(clamped || (lead >= 3 && lead <= 40), `${a.id} created ${lead} days before`).toBe(true);
+      if (a.type === 'prophy') {
+        // by age on the visit day: a child grown past 14 since is still coded as a child's cleaning back then
+        expect(a.procedures, `${a.id} procedures`).toEqual(ageOnDay(p.date_of_birth, a.date) < 14 ? ['D1120'] : ['D1110']);
+      }
+      if (a.type === 'perio_maint') expect(a.procedures).toEqual(['D4910']);
+    }
+    // the window keeps its own ids
+    expect(ds.appointments.filter((a) => a.id.startsWith('appt_'))).toHaveLength(ds.appointments.length - HISTORY.length);
+  });
+
+  it('every recall patient has hygiene history, chained back from where the window leaves off', () => {
+    const counts = { last_visit: 0, window: 0, recall_due: 0, newPatients: 0 };
+    for (const { seed, today, data } of VARIANTS) {
+      const { heads, newPatients } = chainHeads(data, today);
+      const hygieneHistory = new Map<string, Appointment[]>();
+      for (const a of data.appointments) {
+        if (isHistory(a) && HYGIENE.includes(a.type)) hygieneHistory.set(a.patient_id, [...(hygieneHistory.get(a.patient_id) ?? []), a]);
+      }
+      for (const [id, head] of heads) {
+        const list = (hygieneHistory.get(id) ?? []).sort((x, y) => x.date.localeCompare(y.date));
+        expect(list.length, `${seed} ${today} ${id} (${head.kind}) has hygiene history`).toBeGreaterThan(0);
+        counts[head.kind] += 1;
+        const newest = list[list.length - 1] as Appointment;
+        if (head.kind === 'last_visit') expect(newest.date).toBe(head.date);
+        if (head.kind === 'recall_due') {
+          expect(newest.status, `${id} anchor`).toBe('completed');
+          expect(Math.abs(gap(newest.date, head.date)), `${id} anchor near recall_due - interval`).toBeLessThanOrEqual(4);
+        }
+        if (head.kind === 'window') {
+          // chained from the window visit (the interval test checks the gaps), not from the pre-window date it replaced:
+          // so never two completed hygiene visits days apart
+          for (const a of list) if (a.status === 'completed') expect(gap(a.date, head.date), `${a.id} close to the window visit`).toBeGreaterThan(30);
+        }
+      }
+      counts.newPatients += newPatients.size;
+    }
+    expect(counts.last_visit).toBeGreaterThan(100);
+    expect(counts.window).toBeGreaterThan(50);
+    expect(counts.recall_due).toBeGreaterThan(50);
+  });
+
+  it('a new patient, whose first visit is in the window, has no history at all', () => {
+    // read from the window's visits, not from recall_type: the window gives a new patient 'prophy' once seen
+    let seen = 0;
+    for (const { seed, today, data } of VARIANTS) {
+      const { newPatients } = chainHeads(data, today);
+      seen += newPatients.size;
+      const exam = new Set(data.appointments.filter((a) => !isHistory(a) && a.type === 'new_patient_exam' && a.status === 'completed').map((a) => a.patient_id));
+      for (const id of newPatients) expect(exam.has(id), `${id} has a completed new-patient exam`).toBe(true);
+      const withHistory = data.appointments.filter((a) => isHistory(a) && newPatients.has(a.patient_id));
+      expect(withHistory.map((a) => `${seed} ${today} ${a.patient_id} ${a.type} ${a.date}`)).toEqual([]);
+    }
+    expect(seen).toBeGreaterThan(10);
+  });
+
+  it('a child is coded D1120 for every visit made before the 14th birthday, whatever their age today', () => {
+    let grownSince = 0;
+    for (const { today, data } of VARIANTS) {
+      const born = new Map(data.patients.map((p) => [p.id, p.date_of_birth] as const));
+      for (const a of data.appointments) {
+        if (!isHistory(a) || a.type !== 'prophy') continue;
+        const dob = born.get(a.patient_id) as string;
+        const child = ageOnDay(dob, a.date) < 14;
+        if (child && ageOnDay(dob, today) >= 14) grownSince += 1;
+        expect(a.procedures, `${a.id} at ${ageOnDay(dob, a.date)}`).toEqual(child ? ['D1120'] : ['D1110']);
+      }
+    }
+    expect(grownSince, 'visits of a child who has turned 14 since').toBeGreaterThan(5);
+  });
+
+  it('no perio_maint visit is booked before the patient turns 18; those visits are prophies', () => {
+    let underage = 0;
+    for (const { data } of VARIANTS) {
+      const born = new Map(data.patients.map((p) => [p.id, p] as const));
+      for (const a of data.appointments) {
+        if (!isHistory(a) || !HYGIENE.includes(a.type)) continue;
+        const p = born.get(a.patient_id) as (typeof data.patients)[number];
+        if (ageOnDay(p.date_of_birth, a.date) >= 18) continue;
+        underage += 1;
+        expect(a.type, `${a.id} at ${ageOnDay(p.date_of_birth, a.date)}`).toBe('prophy');
+      }
+    }
+    expect(underage, 'hygiene visits before the 18th birthday').toBeGreaterThan(5);
+  });
+
+  it("a booking is never stamped before the patient's record exists", () => {
+    let clamped = 0;
+    for (const { seed, today, data } of VARIANTS) {
+      const created = new Map(data.patients.map((p) => [p.id, p.created_at] as const));
+      for (const a of data.appointments) {
+        if (!isHistory(a)) continue;
+        const since = created.get(a.patient_id) as string;
+        expect(a.created_at >= since, `${seed} ${today} ${a.id} created ${a.created_at}, patient ${since}`).toBe(true);
+        if (a.created_at.slice(0, 10) === since.slice(0, 10)) clamped += 1;
+      }
+    }
+    expect(clamped, 'stamps held at the patient creation day').toBeGreaterThan(5);
+  });
+
+  it('completed treatment items have a completed visit with their code', () => {
+    const patients = new Map(ds.patients.map((p) => [p.id, p] as const));
+    const claimed = new Set<string>();
+    const { newPatients } = chainHeads(ds, TODAY);
+    let items = 0;
+    let withoutVisit = 0;
+    for (const plan of ds.treatment_plans) {
+      if (plan.created_on >= shift(TODAY, -21)) continue;
+      for (const item of plan.items) {
+        if (item.status !== 'completed') continue;
+        items += 1;
+        const visit = HISTORY.find(
+          (a) =>
+            !claimed.has(a.id) &&
+            a.patient_id === plan.patient_id &&
+            a.provider_id === 'prov_ashtiani' &&
+            a.procedures.length === 1 &&
+            a.procedures[0] === item.cdt_code,
+        );
+        // A visit later than the patient's last_visit would break "last_visit is the latest completed visit", and
+        // last_visit cannot move: an item whose plan is newer than the last visit keeps no visit.
+        const last = patients.get(plan.patient_id)?.last_visit ?? null;
+        if (newPatients.has(plan.patient_id)) {
+          expect(visit, `${item.id} is a new patient's: no history`).toBeUndefined();
+          withoutVisit += 1;
+          continue;
+        }
+        if (last === null || last < shift(plan.created_on, 7)) {
+          expect(visit, `${item.id} would post-date last_visit`).toBeUndefined();
+          withoutVisit += 1;
+          continue;
+        }
+        expect(visit, `${item.id} has a visit`).toBeDefined();
+        const v = visit as Appointment;
+        claimed.add(v.id);
+        expect(v.status).toBe('completed');
+        expect(gap(plan.created_on, v.date)).toBeGreaterThanOrEqual(7);
+        expect(gap(plan.created_on, v.date)).toBeLessThanOrEqual(60);
+        expect(v.date <= HISTORY_END).toBe(true);
+        expect(v.date <= last).toBe(true);
+        expect([...ALLOWED.major_production, ...ALLOWED.restorative]).toContain(v.type);
+      }
+    }
+    expect(items).toBeGreaterThan(5);
+    expect(items - withoutVisit).toBeGreaterThan(5);
+  });
+
+  it('the same seed and today give the same history', () => {
+    const again = generateDentrixDataset({ seed: SEED, today: TODAY });
+    expect(HISTORY.length).toBeGreaterThan(0);
+    expect(again.appointments.filter(isHistory)).toEqual(HISTORY);
+    const other = generateDentrixDataset({ seed: SEED + 1, today: TODAY });
+    expect(other.appointments.filter(isHistory)).not.toEqual(HISTORY);
   });
 });
 
