@@ -36,6 +36,10 @@ export const AUDIT_ACTIONS = {
   'promise_targets.update': ['fields'], // comma list of target names
   'connector.call': ['role', 'tool'], // the role key and the contract's tool name, never arguments or results
   'crm.sync_request': ['kind'], // full | incremental
+  'patient.view': ['section'], // record | visits | plans | conversations
+  'patient.list': ['filter'], // the filter chip, never the search text
+  'patient.update': ['fields'], // comma list of field names
+  'patient.create': [],
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

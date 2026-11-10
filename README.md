@@ -218,6 +218,29 @@ the next sync. Visit notes, patient notes, documents and the waitlist are not co
   answers 202, or 409 `sync_running` while one runs; each request is audited with its kind. Both are admin-only.
   Closing the app aborts a running sync: a full writes nothing, and an incremental keeps only the pages it finished.
 
+## Patients
+The patients API serves the CRM's copy of Dentrix to every signed-in user: staff, staff admins and the owner.
+- **List.** `GET /api/patients` takes three parameters:
+  - `q`: every word must match a name, email or phone; accents and case are ignored, and a phone matches in any format;
+  - `filter`: `all`, `recall_due`, `overdue_90`, `balance_30`, `balance_60`, `balance_90`, `open_treatment`, `new`,
+    `ahcccs_va` or `dormant`;
+  - a cursor.
+
+  Each row carries its labels, and `counts` gives each filter's total for the same search. A patient is dormant when
+  active, with no completed visit in over 540 days and nothing booked. The last visit is the later of Dentrix's
+  `last_visit` and the CRM's newest completed visit. A patient never seen is new, never dormant.
+- **Record.** `GET /api/patients/:id` returns the record, with `/visits`, `/plans` and `/conversations` beside it.
+  - Opening a record refreshes it from Dentrix, at most once a minute, and waits up to 2 seconds.
+  - `fresh: false` means the copy shown is over 5 minutes old and the refresh did not finish in time.
+- **Edits go to Dentrix.**
+  - `PATCH /api/patients/:id` changes phone, email and contact preferences in Dentrix, then refreshes the copy. Names and
+    date of birth change in Dentrix only (`dentrix_only`). A phone or email can be changed here but not cleared.
+  - `POST /api/patients` creates a patient in Dentrix, or returns the one with the same name and date of birth. Send an
+    `Idempotency-Key` header to make a retry safe.
+- **Audit.** Every record section viewed, every list (by filter, never the search text), every update (field names
+  only) and every create is audited. An owner's view is audited as break-glass. Logs and errors carry ids and codes
+  only.
+
 ## Notifications and the icon badge
 
 Settings → This device → **Notifications on this device** → Turn on, then **Send a test**. Each phone or computer

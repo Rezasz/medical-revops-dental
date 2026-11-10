@@ -1,0 +1,128 @@
+[
+  {
+    "id": "record-view-audit-removed",
+    "file": "server/src/routes/patients.ts",
+    "find": "    recordAudit(db, { actor: auditActorOf(req.user), action: 'patient.view', target: { kind: 'patient', id }, detail: { section } });\n",
+    "replace": "",
+    "test": "server/src/routes/patients.test.ts"
+  },
+  {
+    "id": "label-sql-recall-ignores-booked-hygiene",
+    "file": "server/src/crm/labels.ts",
+    "find": " AND NOT ${HYGIENE_BOOKED})`;",
+    "replace": ")`;",
+    "test": "server/src/crm/labels-sql.test.ts"
+  },
+  {
+    "id": "search-percent-unescaped",
+    "file": "server/src/crm/queries.ts",
+    "find": "s.replace(/[\\\\%_]/g,",
+    "replace": "s.replace(/[\\\\_]/g,",
+    "test": "server/src/crm/queries.test.ts"
+  },
+  {
+    "id": "patch-accepts-last-name",
+    "file": "server/src/routes/patients.ts",
+    "find": "const DENTRIX_ONLY = ['first_name', 'last_name', 'date_of_birth'];",
+    "replace": "const DENTRIX_ONLY = ['first_name', 'date_of_birth'];",
+    "test": "server/src/routes/patients.test.ts"
+  },
+  {
+    "id": "list-without-auth-guard",
+    "file": "server/src/routes/patients.ts",
+    "find": "app.get('/api/patients', { preHandler: requireUser }, ",
+    "replace": "app.get('/api/patients', ",
+    "test": "server/src/routes/patients.test.ts"
+  },
+  {
+    "id": "query-text-in-list-audit",
+    "file": "server/src/routes/patients.ts",
+    "find": "action: 'patient.list', detail: { filter } });",
+    "replace": "action: 'patient.list', detail: { filter: (query.data.q ?? filter).replace(/[^A-Za-z0-9]/g, '') } });",
+    "test": "server/src/routes/patients.test.ts"
+  },
+  {
+    "id": "close-leaves-record-refresh-running",
+    "file": "server/src/routes/patients.ts",
+    "find": "    shutdown.abort();\n",
+    "replace": "",
+    "test": "server/src/routes/patients.test.ts"
+  },
+  {
+    "id": "record-open-skips-refresh",
+    "file": "server/src/routes/patients.ts",
+    "find": "const refreshed = await refreshWithin(id, REFRESH_WAIT_MS);",
+    "replace": "const refreshed: SyncResult | null = null;",
+    "test": "server/src/routes/patients.test.ts"
+  },
+  {
+    "id": "edit-not-refreshed-from-dentrix",
+    "file": "server/src/routes/patients.ts",
+    "find": "      refreshed = await refresh(id, true).catch(() => null);\n",
+    "replace": "",
+    "test": "server/src/routes/patients.test.ts"
+  },
+  {
+    "id": "conversations-of-other-patients",
+    "file": "server/src/crm/queries.ts",
+    "find": "FROM conversations WHERE kind = 'patient' AND patient_id = ?\n       ORDER BY",
+    "replace": "FROM conversations WHERE kind = 'patient' AND (patient_id = ? OR patient_id IS NOT NULL)\n       ORDER BY",
+    "test": "server/src/routes/patients.test.ts"
+  },
+  {
+    "id": "list-counts-ignore-the-query",
+    "file": "server/src/crm/queries.ts",
+    "find": "const row = db.prepare(`SELECT ${columns} FROM crm_patients p WHERE ${search.sql}`)",
+    "replace": "const row = db.prepare(`SELECT ${columns} FROM crm_patients p WHERE 1 = 1`)",
+    "test": "server/src/crm/queries.test.ts"
+  },
+  {
+    "id": "dormant-from-mirror-date-alone",
+    "file": "server/src/crm/labels.ts",
+    "find": "seen !== null && daysBetween(seen, today) > DORMANT_DAYS",
+    "replace": "f.lastCompletedDate !== null && daysBetween(f.lastCompletedDate, today) > DORMANT_DAYS",
+    "test": "server/src/crm/labels.test.ts"
+  },
+  {
+    "id": "label-sql-never-seen-dormant",
+    "file": "server/src/crm/labels.ts",
+    "find": "dormant: `(p.status = 'active' AND ${EVER_SEEN} AND ",
+    "replace": "dormant: `(p.status = 'active' AND ",
+    "test": "server/src/crm/labels-sql.test.ts"
+  },
+  {
+    "id": "create-audit-after-the-502",
+    "file": "server/src/routes/patients.ts",
+    "find": "    if (created) recordAudit(db, { actor: auditActorOf(req.user), action: 'patient.create', target: { kind: 'patient', id } });\n    const refreshed = await refresh(id, true).catch(() => null);\n    const record = recordFrom(id, refreshed);\n    // Dentrix has the patient but the mirror could not fetch them: a retry (same key, or the same name and birth date)\n    // answers the same patient, so nothing is lost.\n    if (!record) return sendError(reply, 502, 'pms_error');\n",
+    "replace": "    const refreshed = await refresh(id, true).catch(() => null);\n    const record = recordFrom(id, refreshed);\n    // Dentrix has the patient but the mirror could not fetch them: a retry (same key, or the same name and birth date)\n    // answers the same patient, so nothing is lost.\n    if (!record) return sendError(reply, 502, 'pms_error');\n    if (created) recordAudit(db, { actor: auditActorOf(req.user), action: 'patient.create', target: { kind: 'patient', id } });\n",
+    "test": "server/src/routes/patients.test.ts"
+  },
+  {
+    "id": "review-record-always-fresh",
+    "file": "server/src/routes/patients.ts",
+    "find": "    const fresh = refreshed?.ok === true || (age >= 0 && age < FRESH_MS);\n",
+    "replace": "    const fresh = refreshed?.ok === true || age >= 0;\n",
+    "test": "server/src/routes/patients.test.ts"
+  },
+  {
+    "id": "review-partial-edit-not-audited",
+    "file": "server/src/routes/patients.ts",
+    "find": "    if (written.size > 0) {\n",
+    "replace": "    if (written.size > 0 && failure === null) {\n",
+    "test": "server/src/routes/patients.test.ts"
+  },
+  {
+    "id": "review-removed-anchor-restarts",
+    "file": "server/src/crm/queries.ts",
+    "find": "    if (!anchor) throw new InvalidCursorError();\n    after =",
+    "replace": "    if (!anchor) return listPatients(db, { ...q, cursor: undefined }, today);\n    after =",
+    "test": "server/src/crm/queries.test.ts"
+  },
+  {
+    "id": "search-bracketed-token-matched-raw",
+    "file": "server/src/crm/queries.ts",
+    "find": "const needle = PHONE_LIKE.test(token) && digitsOf(token) ? digitsOf(token) : token;",
+    "replace": "const needle = token;",
+    "test": "server/src/crm/queries.test.ts"
+  }
+]

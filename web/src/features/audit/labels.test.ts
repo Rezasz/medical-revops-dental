@@ -18,6 +18,6 @@ describe('audit labels', () => {
 
   it('an action the page does not know yet shows as its key', () => {
     expect(actionLabel('session.sign_in')).toBe(AUDIT_ACTION_LABELS['session.sign_in']);
-    expect(actionLabel('patient.view')).toBe('patient.view');
+    expect(actionLabel('future.unknown_action')).toBe('future.unknown_action');
   });
 });

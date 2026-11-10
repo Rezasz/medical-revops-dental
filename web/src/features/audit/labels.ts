@@ -31,6 +31,10 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'promise_targets.update': 'Changed the reply-time targets',
   'connector.call': 'Called a connector tool',
   'crm.sync_request': 'Asked for a CRM sync',
+  'patient.view': 'Opened a patient record',
+  'patient.list': 'Listed patients',
+  'patient.update': 'Edited a patient in Dentrix',
+  'patient.create': 'Registered a new patient',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */
