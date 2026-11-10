@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation → M1 Data and connectors
-next: FD-12 SEC fix 2 · then FD-15, FD-18, FD-28
+next: FD-12 SEC re-review 2 · then FD-15, FD-18, FD-28
 tests: main · server 1066 passed | 3 todo · web 115/115 · smoke 2/2 (2026-11-10 13:19, quick gate after FD-23; last full gate 13:14 at 2e8db19)
-updated: 2026-11-10 13:40 +04
+updated: 2026-11-10 13:51 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -32,8 +32,9 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   `9068df6`, 8/8 items red first, gate green (server 988 passed | 3 todo); blank `NODE_ENV` still refuses boot (accepted,
   note in `fix1-report.md`). SEC re-review `ac8f07d4d00b7c036` 13:32: CHANGES REQUIRED (major: a
   refusal drops the shared client, blaming calls in flight and cycling the session every 20 s against real servers;
-  minor 1 endless tools/list paging; minor 2 attribution untested; plants 68/68, reviewer's 1/2). Fix 2 of 2
-  (general-purpose opus high, same worktree) id `a04ac8366665ced23`, dispatched 13:33 → `fix2-report.md`, decision at the end of `rereview.md`. README's MCP lines are mine at merge.
+  minor 1 endless tools/list paging; minor 2 attribution untested; plants 68/68, reviewer's 1/2). Fix 2 `a04ac8366665ced23` done 13:50: 3 commits to
+  `b75806c`, per-call refusal records (no client drop), listings bounded; gate green (server 994 passed | 3 todo).
+  SEC re-review 2 (general-purpose opus high) dispatching 13:51 → `rereview2.md`, decision at the end of `rereview.md`. README's MCP lines are mine at merge.
 - FD-12 adds a line to `contracts/audit.ts` and `web/src/features/audit/labels.ts`: keep every line at merge.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`). Last full gate:
@@ -87,7 +88,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-9 | PMS tool contract and mock Dentrix read tools | done | 2026-11-10 09:04 | 2026-11-10 09:30 |
 | FD-10 | Mock Dentrix write tools and change log | done | 2026-11-10 09:30 | 2026-11-10 10:07 |
 | FD-11 | Encrypted integrations store | done | 2026-11-10 10:56 | 2026-11-10 11:47 |
-| FD-12 | Connector registry, role contracts, contract check, URL safety | fix | 2026-11-10 11:55 | |
+| FD-12 | Connector registry, role contracts, contract check, URL safety | review | 2026-11-10 11:55 | |
 | FD-13 | Mock SMS and email providers | done | 2026-11-10 09:16 | 2026-11-10 09:54 |
 | FD-14 | Conversation core (patient and operations kinds), teams, labels | done | 2026-11-10 11:55 | 2026-11-10 12:38 |
 | FD-15 | Channel abstraction and signed inbound webhooks | todo | | |
