@@ -1,7 +1,7 @@
 // App settings and the admin settings API.
 
 import type { CheckResult, LlmProvider } from './llm.js';
-import type { McpServerStatus } from './tools.js';
+import type { ConnectorStatus } from './connectors.js';
 
 export interface AppSettings {
   llm_provider: LlmProvider;
@@ -12,7 +12,8 @@ export interface AppSettings {
 }
 
 export interface SettingsResponse extends AppSettings {
-  mcp: McpServerStatus[];
+  /** one row per connector role */
+  connectors: ConnectorStatus[];
   /** which providers have an API key configured (keys themselves never leave the server) */
   providers_configured: Record<LlmProvider, boolean>;
 }

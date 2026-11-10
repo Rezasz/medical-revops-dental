@@ -27,7 +27,7 @@ import {
   updateLeadFields,
 } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
-import { FINAL_REPLY_RULE, buildSystemPrompt, classifierMessages, historyToMessages, looksLikeNote, parseClassifierAnswer, wrapData } from './prompt.js';
+import { FINAL_REPLY_RULE, buildSystemPrompt, classifierMessages, historyToMessages, looksLikeNote, parseClassifierAnswer } from './prompt.js';
 import { createMemoryHost, isLocalTool, localToolDefs, runLocalTool, type ToolHost } from './tools.js';
 import { nowMs } from '../lib/clock.js';
 
@@ -107,12 +107,8 @@ export function createAiEngine(deps: AppDeps, opts: AiEngineOptions = {}): AiEng
         throw toTurnError('ai_error', err, ctx.signal);
       }
     }
-    if (!deps.tools.list().some((t) => t.name === call.name)) return { args, result: `error: unknown tool ${call.name}` };
-    try {
-      return { args, result: wrapData('tool_output', await deps.tools.call(call.name, args, ctx.signal)) };
-    } catch (err) {
-      throw toTurnError('mcp_error', err, ctx.signal);
-    }
+    // Connector tools reach the assistant through the action catalog (FD-29), not here.
+    return { args, result: `error: unknown tool ${call.name}` };
   }
 
   /** The tool loop shared by real turns and the test chat. Returns the reply text, or null when empty. */
@@ -131,7 +127,7 @@ export function createAiEngine(deps: AppDeps, opts: AiEngineOptions = {}): AiEng
       const system = withTools ? base : `${base}\n\n${FINAL_REPLY_RULE}`;
       const res = await complete({
         messages: [{ role: 'system', content: system }, ...ctx.history, ...scratch],
-        ...(withTools ? { tools: [...localToolDefs(playbook, types), ...deps.tools.list()] } : {}),
+        ...(withTools ? { tools: localToolDefs(playbook, types) } : {}),
         signal: ctx.signal,
         max_tokens: REPLY_MAX_TOKENS,
       });

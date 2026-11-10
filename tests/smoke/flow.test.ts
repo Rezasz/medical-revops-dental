@@ -13,7 +13,6 @@ import {
   buildTestApp,
   fakeChatModel,
   fakeNotifier,
-  fakeTools,
   makeDeps,
   seedAgent,
   testEnv,
@@ -74,12 +73,12 @@ describe('smoke', () => {
     const dataDir = mkdtempSync(join(tmpdir(), 'ld-smoke-'));
     const fake = fakeSocketFactory();
     const model = fakeChatModel(scriptedModel);
-    const { deps, tmp } = makeDeps({ env: testEnv({ DATA_DIR: dataDir }), chatModel: model, tools: fakeTools() });
+    const { deps, tmp } = makeDeps({ env: testEnv({ DATA_DIR: dataDir }), chatModel: model });
     cleanups.push(() => tmp.cleanup());
     ensureSeedPlaybooks(deps.db);
     wireServices(deps, {
       whatsapp: { socketFactory: fake.factory, typingMs: [0, 0], debounceMs: 50, minChatGapMs: 0 },
-      keep: ['chatModel', 'tools'],
+      keep: ['chatModel'],
     });
     // The push recorder instead of the real notifier; services read it from deps at call time.
     const push = fakeNotifier();
@@ -88,6 +87,7 @@ describe('smoke', () => {
     await app.ready();
     cleanups.push(async () => {
       await deps.waSessions.stopAll();
+      await deps.connectors.close();
       await app.close();
     });
 

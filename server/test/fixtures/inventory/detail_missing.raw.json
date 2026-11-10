@@ -1,7 +1,0 @@
-{
- "is_error": true,
- "content": [
-  "Error executing tool get_listing: listing not found"
- ],
- "structured": null
-}

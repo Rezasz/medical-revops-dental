@@ -11,6 +11,7 @@ import {
   createIntegration,
   getIntegration,
   IntegrationNotFoundError,
+  integrationRevision,
   InvalidConfigError,
   InvalidRoleError,
   listIntegrations,
@@ -28,7 +29,8 @@ import { INTEGRATION_TESTERS, runIntegrationTester } from '../integrations/testi
 
 const KEY = /^[a-z][a-z0-9_]{0,63}$/;
 // Control characters, and the bidi controls that can make a name read as another (U+202E reverses what follows).
-const NAME_FORBIDDEN = /[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
+// Cc covers C0, DEL and C1; Bidi_Control every bidi control, U+061C included; Cs a lone surrogate.
+const NAME_FORBIDDEN = /[\p{Cc}\p{Bidi_Control}\p{Cs}]/u;
 // Checked before trim, so a control character at either edge is refused rather than quietly removed.
 const name = z
   .string()
@@ -53,7 +55,7 @@ const patchBody = z
 // A lone surrogate (what isWellFormed() rejects; the ES2023 lib here does not type that method) would be stored as
 // U+FFFD, so the secret read back would differ from the one sent.
 const LONE_SURROGATE = /\p{Cs}/u;
-const CONTROL = /[\u0000-\u001f\u007f]/;
+const CONTROL = /\p{Cc}/u;
 // Edge whitespace and control characters in a key are almost always a paste slip; inner spaces (`Bearer abc`) stay.
 const secretValue = z
   .string()
@@ -87,6 +89,10 @@ const target = (id: number) => ({ kind: 'integration', id });
 export async function integrationRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
   const { db } = deps;
   const key = parseSettingsKey(deps.env.SETTINGS_KEY);
+  /** A connector's clients hold its URL and auth header: after any change the next call reads the store again. */
+  const reloadIfConnector = (id: number): void => {
+    if (getIntegration(db, id)?.kind === 'connector') deps.connectors.reload();
+  };
 
   // Its own scope, for an error handler that never echoes a message: the JSON parser's message quotes the start of
   // a malformed body, which here may be a secret. Logs carry the error class only.
@@ -110,7 +116,7 @@ export async function integrationRoutes(app: FastifyInstance, deps: AppDeps): Pr
       if (!body.success) return invalid(reply, body.error);
       const input = body.data;
       try {
-        return tx(db, () => {
+        const created = tx(db, () => {
           const view = createIntegration(db, { ...input, config: input.config ?? {} });
           recordAudit(db, {
             actor: auditActorOf(req.user),
@@ -120,6 +126,8 @@ export async function integrationRoutes(app: FastifyInstance, deps: AppDeps): Pr
           });
           return view;
         });
+        reloadIfConnector(created.id);
+        return created;
       } catch (err) {
         return storeError(reply, err);
       }
@@ -134,11 +142,13 @@ export async function integrationRoutes(app: FastifyInstance, deps: AppDeps): Pr
       // Field names only: config values never reach the audit log.
       const fields = (['name', 'config'] as const).filter((f) => patch[f] !== undefined);
       try {
-        return tx(db, () => {
+        const updated = tx(db, () => {
           const view = updateIntegration(db, id, patch);
           recordAudit(db, { actor: auditActorOf(req.user), action: 'integration.update', target: target(id), detail: { fields: fields.join(',') } });
           return view;
         });
+        reloadIfConnector(id);
+        return updated;
       } catch (err) {
         return storeError(reply, err);
       }
@@ -159,6 +169,7 @@ export async function integrationRoutes(app: FastifyInstance, deps: AppDeps): Pr
       } catch (err) {
         return storeError(reply, err);
       }
+      reloadIfConnector(id);
       return reply.code(204).send();
     });
 
@@ -177,6 +188,7 @@ export async function integrationRoutes(app: FastifyInstance, deps: AppDeps): Pr
       } catch (err) {
         return storeError(reply, err);
       }
+      reloadIfConnector(id);
       return reply.code(204).send();
     });
 
@@ -186,7 +198,7 @@ export async function integrationRoutes(app: FastifyInstance, deps: AppDeps): Pr
         const id = idOf(req);
         if (id === null) return sendError(reply, 404, 'not_found');
         try {
-          return tx(db, () => {
+          const changed = tx(db, () => {
             const before = getIntegration(db, id);
             const view = setEnabled(db, id, enabled);
             if (before && before.enabled !== enabled) {
@@ -198,6 +210,8 @@ export async function integrationRoutes(app: FastifyInstance, deps: AppDeps): Pr
             }
             return view;
           });
+          reloadIfConnector(id);
+          return changed;
         } catch (err) {
           return storeError(reply, err);
         }
@@ -211,10 +225,12 @@ export async function integrationRoutes(app: FastifyInstance, deps: AppDeps): Pr
       const tester = Object.hasOwn(INTEGRATION_TESTERS, view.provider) ? INTEGRATION_TESTERS[view.provider] : undefined;
       if (!tester) return sendError(reply, 409, 'no_tester');
       // Network work happens outside the transaction; only the outcome and its audit entry are written together.
+      // Taken before the run: a secret or config change while the tester runs leaves the result unrecorded.
+      const revision = integrationRevision(db, id);
       const result = await runIntegrationTester(tester, view, (name) => readSecret(db, key, id, name));
       try {
         return tx(db, () => {
-          const tested = recordTest(db, id, result);
+          const tested = recordTest(db, id, result, revision);
           recordAudit(db, { actor: auditActorOf(req.user), action: 'integration.test', target: target(id), detail: { status: tested.status } });
           return tested;
         });

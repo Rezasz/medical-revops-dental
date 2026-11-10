@@ -1,0 +1,289 @@
+[
+  {
+    "id": "ipv4-mapped-ipv6-not-blocked",
+    "file": "server/src/connectors/safeFetch.ts",
+    "find": "  if (zeroTo(5) && g5 === 0xffff) return blockedV4(v4Of(g6, g7)); // ::ffff:a.b.c.d, mapped\n",
+    "replace": "",
+    "test": "server/src/connectors/safeFetch.test.ts"
+  },
+  {
+    "id": "nat64-not-blocked",
+    "file": "server/src/connectors/safeFetch.ts",
+    "find": "  if (g0 === 0x64 && g1 === 0xff9b && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0) return blockedV4(v4Of(g6, g7)); // NAT64\n",
+    "replace": "",
+    "test": "server/src/connectors/safeFetch.test.ts"
+  },
+  {
+    "id": "resolved-addresses-unchecked",
+    "file": "server/src/connectors/safeFetch.ts",
+    "find": "      if (!internalOk && addresses.some((a) => isBlockedAddress(a))) throw new UnsafeRequestError('address');\n",
+    "replace": "",
+    "test": "server/src/connectors/safeFetch.test.ts"
+  },
+  {
+    "id": "connection-not-pinned",
+    "file": "server/src/connectors/safeFetch.ts",
+    "find": "      lookup: pinnedLookup(address),\n",
+    "replace": "",
+    "test": "server/src/connectors/safeFetch.test.ts"
+  },
+  {
+    "id": "redirect-followed",
+    "file": "server/src/connectors/safeFetch.ts",
+    "find": "      if (status >= 300 && status < 400) return fail(new UnsafeRequestError('redirect'));\n",
+    "replace": "",
+    "test": "server/src/connectors/safeFetch.test.ts"
+  },
+  {
+    "id": "size-cap-removed",
+    "file": "server/src/connectors/safeFetch.ts",
+    "find": "            if (total > policy.maxResponseBytes) return fail(new UnsafeRequestError('too_large'));\n",
+    "replace": "",
+    "test": "server/src/connectors/safeFetch.test.ts"
+  },
+  {
+    "id": "timeout-never-fires",
+    "file": "server/src/connectors/safeFetch.ts",
+    "find": "    const timer = setTimeout(() => fail(new UnsafeRequestError('timeout')), policy.timeoutMs);",
+    "replace": "    const timer = setTimeout(() => {}, policy.timeoutMs);",
+    "test": "server/src/connectors/safeFetch.test.ts"
+  },
+  {
+    "id": "credentials-in-url-allowed",
+    "file": "server/src/connectors/safeFetch.ts",
+    "find": "  if (url.username !== '' || url.password !== '') throw new UnsafeRequestError('credentials');\n",
+    "replace": "",
+    "test": "server/src/connectors/safeFetch.test.ts"
+  },
+  {
+    "id": "output-not-parsed-by-contract",
+    "file": "server/src/connectors/client.ts",
+    "find": "      const output = spec.output.safeParse(payloadOf(result));",
+    "replace": "      const output = { success: true as const, data: payloadOf(result) };",
+    "test": "server/src/connectors/client.test.ts"
+  },
+  {
+    "id": "tool-outside-contract-allowed",
+    "file": "server/src/connectors/client.ts",
+    "find": "      const spec = roleTool(role, tool);",
+    "replace": "      const spec = roleTool(role, tool) ?? roleTool(role, 'get_practice');",
+    "test": "server/src/connectors/client.test.ts"
+  },
+  {
+    "id": "arguments-sent-unparsed",
+    "file": "server/src/connectors/client.ts",
+    "find": "      if (!input.success) return done(tool, started, { ok: false, code: 'invalid_args' });",
+    "replace": "      if (!input.success && args === undefined) return done(tool, started, { ok: false, code: 'invalid_args' });",
+    "test": "server/src/connectors/client.test.ts"
+  },
+  {
+    "id": "tool-error-code-dropped",
+    "file": "server/src/connectors/client.ts",
+    "find": "      if (result.isError) return done(tool, started, { ok: false, code: toolErrorCode(result) });",
+    "replace": "      if (result.isError) return done(tool, started, { ok: false, code: 'unavailable' });",
+    "test": "server/src/connectors/client.test.ts"
+  },
+  {
+    "id": "auth-header-in-connect-log",
+    "file": "server/src/connectors/client.ts",
+    "find": "            log.warn({ role, err_class: classOf(err), code: codeOf(err), ms: realNowMs() - started }, 'connector connect failed');",
+    "replace": "            log.warn({ role, err_class: classOf(err), code: codeOf(err), auth: opts.authHeader, ms: realNowMs() - started }, 'connector connect failed');",
+    "test": "server/src/connectors/registry.test.ts"
+  },
+  {
+    "id": "no-backoff-after-failed-connect",
+    "file": "server/src/connectors/client.ts",
+    "find": "            retryAt = realNowMs() + backoffMs(failures);",
+    "replace": "            retryAt = 0;",
+    "test": "server/src/connectors/client.test.ts"
+  },
+  {
+    "id": "role-tool-prototype-keys",
+    "file": "server/src/connectors/roles.ts",
+    "find": "  return Object.hasOwn(tools, tool) ? tools[tool] : undefined;",
+    "replace": "  return (tools as Record<string, RoleTool | undefined>)[tool];",
+    "test": "server/src/connectors/roles.test.ts"
+  },
+  {
+    "id": "check-ignores-required-inputs",
+    "file": "server/src/connectors/check.ts",
+    "find": "      if (!requiredOf(tool.input).every((p) => properties.has(p))) mismatched.push(name);",
+    "replace": "      if (properties.size < 0) mismatched.push(name);",
+    "test": "server/src/connectors/check.test.ts"
+  },
+  {
+    "id": "routes-forget-reload",
+    "file": "server/src/routes/integrations.ts",
+    "find": "    if (getIntegration(db, id)?.kind === 'connector') deps.connectors.reload();",
+    "replace": "    void getIntegration(db, id);",
+    "test": "server/src/connectors/registry.test.ts"
+  },
+  {
+    "id": "playground-offers-write-tools",
+    "file": "server/src/routes/playground.ts",
+    "find": "      if (spec.kind !== 'read') continue;",
+    "replace": "      if (spec.kind === undefined) continue;",
+    "test": "server/src/routes/playground.test.ts"
+  },
+  {
+    "id": "seed-not-idempotent",
+    "file": "server/src/connectors/seed.ts",
+    "find": "    if (taken) continue;",
+    "replace": "    if (taken && seed.role !== 'pms') continue;",
+    "test": "server/src/connectors/seed.test.ts"
+  },
+  {
+    "id": "pinned-lookup-answers-synchronously",
+    "file": "server/src/connectors/safeFetch.ts",
+    "find": "    process.nextTick(() => {\n      if (options.all) callback(null, [{ address, family }]);\n      else callback(null, address, family);\n    });\n",
+    "replace": "    if (options.all) callback(null, [{ address, family }]);\n    else callback(null, address, family);\n",
+    "test": "server/src/connectors/safeFetch.test.ts"
+  },
+  {
+    "id": "seed-connectors-blank-refused",
+    "file": "server/src/env.ts",
+    "find": "    SEED_CONNECTORS: blankIsUnset(z.enum(['none', 'mocks']).default('none')),\n",
+    "replace": "    SEED_CONNECTORS: z.enum(['none', 'mocks']).default('none'),\n",
+    "test": "server/src/env.test.ts"
+  },
+  {
+    "id": "siit-not-blocked",
+    "file": "server/src/connectors/safeFetch.ts",
+    "find": "  if (zeroTo(4) && g4 === 0xffff && g5 === 0) return true; // ::ffff:0:0/96, SIIT (IPv4-translated)\n",
+    "replace": "",
+    "test": "server/src/connectors/safeFetch.test.ts"
+  },
+  {
+    "id": "local-use-nat64-not-blocked",
+    "file": "server/src/connectors/safeFetch.ts",
+    "find": "  if (g0 === 0x64 && g1 === 0xff9b && g2 === 1) return true; // 64:ff9b:1::/48, local-use NAT64\n",
+    "replace": "",
+    "test": "server/src/connectors/safeFetch.test.ts"
+  },
+  {
+    "id": "benchmark-range-not-blocked",
+    "file": "server/src/connectors/safeFetch.ts",
+    "find": "  ['198.18.0.0', 15], // benchmarking\n",
+    "replace": "",
+    "test": "server/src/connectors/safeFetch.test.ts"
+  },
+  {
+    "id": "ietf-protocol-range-not-blocked",
+    "file": "server/src/connectors/safeFetch.ts",
+    "find": "  ['192.0.0.0', 24], // IETF protocol assignments\n",
+    "replace": "",
+    "test": "server/src/connectors/safeFetch.test.ts"
+  },
+  {
+    "id": "tester-deadline-removed",
+    "file": "server/src/connectors/registry.ts",
+    "find": "  const deadline = AbortSignal.any([signal, AbortSignal.timeout(limits.testMs)]);\n",
+    "replace": "  const deadline = signal;\n",
+    "test": "server/src/connectors/client.test.ts"
+  },
+  {
+    "id": "connect-limit-not-under-test-limit",
+    "file": "server/src/connectors/client.ts",
+    "find": "  connectMs: 10_000,\n",
+    "replace": "  connectMs: 15_000,\n",
+    "test": "server/src/connectors/client.test.ts"
+  },
+  {
+    "id": "stream-refusal-unwatched",
+    "file": "server/src/connectors/client.ts",
+    "find": "      fetch: watchRefusals(opts.fetch, listenerFor),\n",
+    "replace": "      fetch: opts.fetch,\n",
+    "test": "server/src/connectors/client.test.ts"
+  },
+  {
+    "id": "reviewer-allowlist-mocks-without-seed",
+    "file": "server/src/connectors/registry.ts",
+    "find": "  if (env.SEED_CONNECTORS === 'mocks' && env.MOCKS_URL) hosts.push(",
+    "replace": "  if (env.MOCKS_URL) hosts.push(",
+    "test": "server/src/connectors/registry.test.ts"
+  },
+  {
+    "id": "reviewer-call-timeout-and-signal-dropped",
+    "file": "server/src/connectors/client.ts",
+    "find": "            timeout: CALL_TIMEOUT_MS,\n            signal: scope.signal,\n",
+    "replace": "",
+    "test": "server/src/connectors/client.test.ts"
+  },
+  {
+    "id": "seeded-connector-sends-no-auth",
+    "file": "server/src/connectors/client.ts",
+    "find": "      ...(opts.authHeader ? { requestInit: { headers: { authorization: opts.authHeader } } } : {}),\n",
+    "replace": "",
+    "test": "server/src/connectors/client.test.ts"
+  },
+  {
+    "id": "playground-offers-missing-roles",
+    "file": "server/src/routes/playground.ts",
+    "find": "    if (status.state === 'missing' || status.state === 'disabled') continue;\n",
+    "replace": "    if (status.state === 'disabled') continue;\n",
+    "test": "server/src/routes/playground.test.ts"
+  },
+  {
+    "id": "contract-check-ignores-missing",
+    "file": "server/src/connectors/registry.ts",
+    "find": "    const complete = check.missing.length === 0 && check.mismatched.length === 0;\n",
+    "replace": "    const complete = check.mismatched.length === 0;\n",
+    "test": "server/src/routes/integrations.test.ts"
+  },
+  {
+    "id": "playground-drops-error-code",
+    "file": "server/src/routes/playground.ts",
+    "find": "{ ok: false, error: result.code, ms }",
+    "replace": "{ ok: false, error: 'unavailable', ms }",
+    "test": "server/src/routes/playground.test.ts"
+  },
+  {
+    "id": "playground-ignores-disconnect",
+    "file": "server/src/routes/playground.ts",
+    "find": ".call(name, args, AbortSignal.any([AbortSignal.timeout(CALL_TIMEOUT_MS), gone.signal]))",
+    "replace": ".call(name, args, AbortSignal.timeout(CALL_TIMEOUT_MS))",
+    "test": "server/src/routes/playground.test.ts"
+  },
+  {
+    "id": "rereview-refusal-blamed-on-any-error",
+    "file": "server/src/connectors/client.ts",
+    "find": "  function codeOf(err: unknown, signal?: AbortSignal, refusal: UnsafeRequestError | null = null): ConnectorErrorCode {\n    const unsafe = unsafeOf(err) ?? refusal;\n",
+    "replace": "  let lastUnsafe: UnsafeRequestError | null = null;\n  function codeOf(err: unknown, signal?: AbortSignal, refusal: UnsafeRequestError | null = null): ConnectorErrorCode {\n    lastUnsafe = refusal ?? lastUnsafe;\n    const unsafe = unsafeOf(err) ?? lastUnsafe;\n",
+    "test": "server/src/connectors/client.test.ts"
+  },
+  {
+    "id": "get-stream-refusal-drops-client",
+    "file": "server/src/connectors/client.ts",
+    "find": "      if (init?.method !== 'POST') return null;\n",
+    "replace": "      if (init?.method !== 'POST') return () => drop(c);\n",
+    "test": "server/src/connectors/client.test.ts"
+  },
+  {
+    "id": "refusal-blamed-on-every-call-in-flight",
+    "file": "server/src/connectors/client.ts",
+    "find": "  function newScope(signal: AbortSignal | undefined): CallScope {\n    const stop = new AbortController();\n    return { refusal: null, stop, signal: signal ? AbortSignal.any([signal, stop.signal]) : stop.signal };\n",
+    "replace": "  let shared: CallScope | null = null;\n  function newScope(signal: AbortSignal | undefined): CallScope {\n    const stop = new AbortController();\n    return (shared ??= { refusal: null, stop, signal: signal ? AbortSignal.any([signal, stop.signal]) : stop.signal });\n",
+    "test": "server/src/connectors/client.test.ts"
+  },
+  {
+    "id": "post-refusal-drops-client",
+    "file": "server/src/connectors/client.ts",
+    "find": "        scope.stop.abort();\n",
+    "replace": "        scope.stop.abort();\n        drop(c);\n",
+    "test": "server/src/connectors/client.test.ts"
+  },
+  {
+    "id": "fetch-refusal-drops-client",
+    "file": "server/src/connectors/client.ts",
+    "find": "        const kept = (err instanceof McpError && err.code !== ErrorCode.ConnectionClosed) || unsafeOf(err) !== null;\n",
+    "replace": "        const kept = err instanceof McpError && err.code !== ErrorCode.ConnectionClosed;\n",
+    "test": "server/src/connectors/client.test.ts"
+  },
+  {
+    "id": "tools-listing-unbounded",
+    "file": "server/src/connectors/client.ts",
+    "find": "        } while (cursor && pages < MAX_LIST_PAGES && tools.length < MAX_LISTED_TOOLS);\n        if (cursor || tools.length > MAX_LISTED_TOOLS) code = 'unavailable';\n",
+    "replace": "        } while (cursor);\n",
+    "test": "server/src/connectors/client.test.ts"
+  }
+]

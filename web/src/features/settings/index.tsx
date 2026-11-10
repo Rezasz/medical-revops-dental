@@ -1,10 +1,11 @@
-import type { CheckResult, LlmProvider, SettingsResponse } from '@contracts';
+import type { CheckResult, ConnectorStatus, LlmProvider, SettingsResponse } from '@contracts';
 import { FlaskConical, Server, Shuffle, Sparkles, UserX } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from '../../app/router';
 import { sessionView, useSession } from '../../app/session';
 import { api, errorMessage } from '../../lib/api';
 import { Button, Card, Field, Notice, SectionLabel, Select, SettingRow, Spinner, Tag, Toggle, useAction } from '../../ui';
+import type { Tone } from '../../lib/format';
 import { MyWhatsApp } from './MyWhatsApp';
 import { NotificationsRow } from './Notifications';
 import './settings.css';
@@ -58,7 +59,7 @@ function AdminSettings({ onSignOut }: { onSignOut: () => void }) {
       <NotificationsRow />
       <SectionLabel>Connections</SectionLabel>
       <LlmCard settings={settings} onSaved={setSettings} />
-      <McpCard settings={settings} />
+      <ConnectorsCard settings={settings} />
       <PlaygroundRow />
       <SectionLabel>WhatsApp</SectionLabel>
       <MyWhatsApp />
@@ -172,20 +173,27 @@ function AutoAssignCard({ settings, onChange }: { settings: SettingsResponse; on
   );
 }
 
-function McpCard({ settings }: { settings: SettingsResponse }) {
-  if (settings.mcp.length === 0) return <SettingRow icon={Server} tone="muted" title="Connectors" sub="None configured" />;
+const CONNECTOR_STATES: Record<ConnectorStatus['state'], { label: string; tone: Tone }> = {
+  missing: { label: 'Not set up', tone: 'muted' },
+  disabled: { label: 'Off', tone: 'muted' },
+  untested: { label: 'Not tested', tone: 'gold' },
+  ok: { label: 'Working', tone: 'green' },
+  error: { label: 'Failing', tone: 'orange' },
+};
+
+function ConnectorsCard({ settings }: { settings: SettingsResponse }) {
   return (
     <>
-      {settings.mcp.map((s) => (
+      {settings.connectors.map((c) => (
         <SettingRow
-          key={s.name}
+          key={c.role}
           icon={Server}
           tone="muted"
-          title={s.name}
-          sub={`${s.tool_count} ${s.tool_count === 1 ? 'tool' : 'tools'}`}
-          right={<Tag tone={s.connected ? 'green' : 'orange'}>{s.connected ? 'Connected' : 'Disconnected'}</Tag>}
+          title={c.label}
+          sub={c.name ?? 'No connector'}
+          right={<Tag tone={CONNECTOR_STATES[c.state].tone}>{CONNECTOR_STATES[c.state].label}</Tag>}
         >
-          {s.error && <span className="field__error">{s.error}</span>}
+          {c.last_test_summary && <span className="muted small">{c.last_test_summary}</span>}
         </SettingRow>
       ))}
     </>

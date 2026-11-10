@@ -20,22 +20,24 @@ const settingsKey = required.refine((v) => {
     return false;
   }
 }, 'must be base64 of exactly 32 bytes (openssl rand -base64 32)');
+// A line copied blank from .env.example (KEY=) means unset, so the variable takes its default (or is missing).
+const blankIsUnset = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), schema);
 const optional = z
   .string()
   .trim()
   .optional()
   .transform((v) => (v ? v : undefined));
 
-const mcpServer = z.object({
-  name: z.string().regex(/^[A-Za-z0-9_-]+$/, 'name must be letters, digits, _ or -'),
-  url: z.url(),
-  headers: z.record(z.string(), z.string()).default({}),
-});
+// host:port, the host a name, an IPv4 address or a bracketed IPv6 address; compared case-insensitively.
+const HOST_PORT = /^(\[[0-9a-f:.]+\]|[a-z0-9.-]+):\d{1,5}$/;
+const httpUrl = z.url().refine((v) => /^https?:$/.test(new URL(v).protocol), 'must be an http or https URL');
 
 export const envSchema = z
   .object({
+    // Not blankIsUnset: a blank NODE_ENV would turn off secure cookies and the proxy setting, so it stops the boot.
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-    PORT: z.coerce.number().int().positive().default(3000),
+    PORT: blankIsUnset(z.coerce.number().int().positive().default(3000)),
     ADMIN_USERNAME: required,
     ADMIN_PASSWORD: required,
     ADMIN_MOBILE: anyNumber,
@@ -47,50 +49,45 @@ export const envSchema = z
     DATA_DIR: required,
     OPENAI_API_KEY: optional,
     DEEPINFRA_API_KEY: optional,
-    LLM_PROVIDER: z.enum(['openai', 'deepinfra']),
+    LLM_PROVIDER: blankIsUnset(z.enum(['openai', 'deepinfra'])),
     LLM_MODEL: required,
-    /** Blank or unset means no connectors. */
-    MCP_SERVERS: optional.transform((v, ctx) => {
-      if (v === undefined) return [];
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(v);
-      } catch {
-        ctx.addIssue({ code: 'custom', message: 'must be a JSON array of {name, url, headers}' });
+    /**
+     * Comma list of host:port a connector may reach even when it resolves to an internal address (the mocks on
+     * localhost, a connector on the private network). Blank means none: every other host must resolve to public addresses.
+     */
+    CONNECTOR_HOST_ALLOWLIST: optional.transform((v, ctx) => {
+      const entries = (v ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+      if (entries.some((e) => !HOST_PORT.test(e))) {
+        ctx.addIssue({ code: 'custom', message: 'must be comma-separated host:port entries' });
         return z.NEVER;
       }
-      const result = z.array(mcpServer).safeParse(parsed);
-      if (!result.success) {
-        ctx.addIssue({ code: 'custom', message: 'must be a JSON array of {name, url, headers}' });
-        return z.NEVER;
-      }
-      return result.data;
+      return entries;
     }),
-    /** Optional allowlist of {server}__{tool} names the AI may use; blank offers every tool. */
-    MCP_TOOLS: optional.transform((v, ctx) => {
-      if (v === undefined) return undefined;
-      const names = v.split(',').map((n) => n.trim()).filter(Boolean);
-      if (names.some((n) => !/^[A-Za-z0-9_-]+__[A-Za-z0-9_.-]+$/.test(n))) {
-        ctx.addIssue({ code: 'custom', message: 'must be comma-separated {server}__{tool} names' });
-        return z.NEVER;
-      }
-      return names.length ? names : undefined;
-    }),
+    /** `mocks` creates a connector for each mock at boot (once per role), from MOCKS_URL and the mock tokens; `none` creates none. */
+    SEED_CONNECTORS: blankIsUnset(z.enum(['none', 'mocks']).default('none')),
+    /** where the app reaches the mocks process, e.g. http://localhost:4100; required when SEED_CONNECTORS=mocks */
+    MOCKS_URL: optional.pipe(httpUrl.optional()),
+    /** the mock Dentrix MCP server's bearer token; required when SEED_CONNECTORS=mocks */
+    MOCK_DENTRIX_TOKEN: optional,
     /** Only fictional data is supported in this build (spec §11 MUST 5); a live mode is a deliberate later change. */
-    DATA_MODE: z.enum(['fictional']).default('fictional'),
-    AI_PAUSE_HOURS: z.coerce.number().positive().default(12),
+    DATA_MODE: blankIsUnset(z.enum(['fictional']).default('fictional')),
+    AI_PAUSE_HOURS: blankIsUnset(z.coerce.number().positive().default(12)),
     /** which install's seed runs at boot: `atlantic` adds Atlantic Dental's staff (FD-6); `none` seeds nothing */
-    INSTALL_PROFILE: z.enum(['none', 'atlantic']).default('none'),
+    INSTALL_PROFILE: blankIsUnset(z.enum(['none', 'atlantic']).default('none')),
     /** built web files; defaults to ../web/dist relative to the server package */
     WEB_DIST: optional,
   })
   .superRefine((env, ctx) => {
     const key = env.LLM_PROVIDER === 'openai' ? 'OPENAI_API_KEY' : 'DEEPINFRA_API_KEY';
     if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: `is required when LLM_PROVIDER=${env.LLM_PROVIDER}` });
+    if (env.SEED_CONNECTORS === 'mocks') {
+      for (const name of ['MOCKS_URL', 'MOCK_DENTRIX_TOKEN'] as const) {
+        if (!env[name]) ctx.addIssue({ code: 'custom', path: [name], message: 'is required when SEED_CONNECTORS=mocks' });
+      }
+    }
   });
 
 export type Env = z.infer<typeof envSchema>;
-export type McpServerConfig = Env['MCP_SERVERS'][number];
 
 export type EnvResult = { ok: true; env: Env } | { ok: false; problems: string[] };
 

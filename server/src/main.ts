@@ -1,9 +1,11 @@
 import { join } from 'node:path';
 import { ensureSeedPlaybooks } from './ai/index.js';
 import { buildApp, createLogger, createStubServices } from './app.js';
+import { seedConnectorsFromEnv } from './connectors/seed.js';
 import { initSettings, openDb } from './db/index.js';
 import type { AppDeps } from './deps.js';
 import { loadEnvOrExit } from './env.js';
+import { parseSettingsKey } from './integrations/crypto.js';
 import { loadDemoOffset } from './practice/demoTime.js';
 import { seedInstallProfile } from './seed/atlantic.js';
 import { startBackgroundJobs, wireServices } from './services.js';
@@ -17,6 +19,9 @@ ensureSeedPlaybooks(db);
 const seeded = seedInstallProfile(db, env.INSTALL_PROFILE);
 // Indexes into the seed list and staff ids only: never a name or a number in the log.
 if (seeded.skipped.length > 0) log.warn({ skipped: seeded.skipped }, 'seed_skipped');
+// Role keys only: never a URL or a token.
+const connectors = seedConnectorsFromEnv(db, env, parseSettingsKey(env.SETTINGS_KEY));
+if (connectors.created.length > 0) log.info({ roles: connectors.created }, 'connectors_seeded');
 
 // Stubs first so every field exists, then the real services replace them.
 const deps: AppDeps = { env, db, log, ...createStubServices() };
@@ -26,7 +31,6 @@ const jobs = startBackgroundJobs(deps);
 const app = await buildApp(deps);
 await app.listen({ host: '0.0.0.0', port: env.PORT });
 
-await deps.tools.start().catch((err: unknown) => log.error({ err }, 'mcp start failed'));
 await deps.waSessions.restoreAll().catch((err: unknown) => log.error({ err }, 'whatsapp restore failed'));
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
@@ -35,7 +39,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     jobs.stop();
     await app.close();
     await deps.waSessions.stopAll().catch(() => {});
-    await deps.tools.stop().catch(() => {});
+    await deps.connectors.close().catch(() => {});
     db.close();
     process.exit(0);
   });

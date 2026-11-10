@@ -7,13 +7,13 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pino } from 'pino';
 import { registerAuth } from './auth/index.js';
+import type { ConnectorRegistry } from './connectors/registry.js';
 import type {
   AgentPins,
   AiEngine,
   ChatModel,
   Handover,
   Notifier,
-  PropertyTools,
   WaOwner,
   WaSender,
   WaSessions,
@@ -151,17 +151,11 @@ export function createStubServices(): Omit<AppDeps, 'env' | 'db' | 'log'> {
       throw new Error('chat model not wired');
     },
   };
-  const tools: PropertyTools = {
-    start: async () => {},
-    stop: async () => {},
-    list: () => [],
-    call: async () => {
-      throw new Error('mcp not wired');
-    },
-    callJson: async () => {
-      throw new Error('mcp not wired');
-    },
+  const connectors: ConnectorRegistry = {
+    forRole: () => null,
     status: () => [],
+    reload: () => {},
+    close: async () => {},
   };
   const ai: AiEngine = {
     onLeadMessages: async () => {},
@@ -173,5 +167,5 @@ export function createStubServices(): Omit<AppDeps, 'env' | 'db' | 'log'> {
   };
   const pins: AgentPins = { issuePin: async () => ({ ok: false, error: 'whatsapp_not_linked' }) };
   const notifier: Notifier = { notify: async () => 0 };
-  return { waSessions, waSender, chatModel, tools, ai, handover, pins, notifier };
+  return { waSessions, waSender, chatModel, connectors, ai, handover, pins, notifier };
 }

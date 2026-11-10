@@ -1,8 +1,9 @@
-import { type Category, type PlaygroundCallResponse, type PlaygroundToolsResponse, type PlaygroundTranscribeResponse } from '@contracts';
+import { type Category, type ConnectorStatus, type PlaygroundCallResponse, type PlaygroundToolsResponse, type PlaygroundTranscribeResponse } from '@contracts';
 import { Mic, Play, RefreshCw, Square, Upload } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from '../../lib/api';
 import { Button, Card, Empty, Field, Notice, Segmented, Select, Spinner, Tag, typeIcon } from '../../ui';
+import type { Tone } from '../../lib/format';
 import { choosable, useLeadTypes } from '../../lib/leadTypes';
 import { TestChat } from '../playbooks/TestChat';
 import { argsTemplate, parseArgs, prettyResult, schemaParams } from './args';
@@ -10,8 +11,13 @@ import './playground.css';
 
 type Pane = 'chat' | 'tools';
 
-// The real client cuts every tool result here, so the admin sees what the AI would see.
-const RESULT_CAP = 8000;
+const CONNECTOR_STATES: Record<ConnectorStatus['state'], { label: string; tone: Tone }> = {
+  missing: { label: 'Not set up', tone: 'muted' },
+  disabled: { label: 'Off', tone: 'muted' },
+  untested: { label: 'Not tested', tone: 'gold' },
+  ok: { label: 'Working', tone: 'green' },
+  error: { label: 'Failing', tone: 'orange' },
+};
 
 export function PlaygroundPage() {
   const [pane, setPane] = useState<Pane>('chat');
@@ -33,7 +39,7 @@ export function PlaygroundPage() {
           onChange={setPane}
           options={[
             { value: 'chat', label: 'AI chat' },
-            { value: 'tools', label: 'MCP tools' },
+            { value: 'tools', label: 'Connector tools' },
           ]}
         />
       </div>
@@ -238,7 +244,7 @@ function ToolsPane({ data, onRefresh }: { data: PlaygroundToolsResponse; onRefre
   return (
     <>
       <Card
-        title="Servers"
+        title="Connectors"
         action={
           <Button small variant="ghost" onClick={onRefresh} aria-label="Refresh">
             <RefreshCw size={16} />
@@ -246,26 +252,23 @@ function ToolsPane({ data, onRefresh }: { data: PlaygroundToolsResponse; onRefre
         }
       >
         <div className="stack">
-          {data.servers.length === 0 && <span className="muted small">No MCP servers configured (MCP_SERVERS).</span>}
-          {data.servers.map((s) => (
-            <div key={s.name} className="playground__server">
-              <strong>{s.name}</strong>
-              <span className="muted small">
-                {s.tool_count} {s.tool_count === 1 ? 'tool' : 'tools'} offered to the AI
-              </span>
-              <Tag tone={s.connected ? 'green' : 'orange'}>{s.connected ? 'Connected' : 'Disconnected'}</Tag>
-              {s.error && <span className="field__error">{s.error}</span>}
+          {data.connectors.map((c) => (
+            <div key={c.role} className="playground__server">
+              <strong>{c.label}</strong>
+              <span className="muted small">{c.name ?? 'No connector'}</span>
+              <Tag tone={CONNECTOR_STATES[c.state].tone}>{CONNECTOR_STATES[c.state].label}</Tag>
+              {c.last_test_summary && <span className="muted small">{c.last_test_summary}</span>}
             </div>
           ))}
         </div>
       </Card>
 
       {!tool ? (
-        <Empty>No tools are offered to the AI right now. Check that a server is connected and MCP_TOOLS lists its tools.</Empty>
+        <Empty>No connector tools to run. Turn on a connector in Integrations, then refresh.</Empty>
       ) : (
         <Card title="Run a tool">
           <div className="stack">
-            <span className="muted small">Exactly the tools the AI can use, called the same way. Results are not saved.</span>
+            <span className="muted small">The read tools of each connector that is on. Nothing is changed and results are not saved.</span>
             <Select label="Tool" value={tool.name} onChange={pick} options={data.tools.map((t) => ({ value: t.name, label: t.name }))} />
             {tool.description && <p className="playground__desc small">{tool.description}</p>}
             {params.length > 0 && (
@@ -304,7 +307,6 @@ function ToolsPane({ data, onRefresh }: { data: PlaygroundToolsResponse; onRefre
               <div className="stack">
                 <Notice tone={result.ok ? 'ok' : 'error'}>
                   {result.ok ? 'Tool answered' : 'Tool failed'} in {result.ms < 1000 ? `${result.ms} ms` : `${(result.ms / 1000).toFixed(1)} s`} (limit 30 s)
-                  {result.ok && result.result.length >= RESULT_CAP && ' · cut at 8,000 characters, as the AI sees it'}
                 </Notice>
                 <pre className="playground__result">{result.ok ? prettyResult(result.result) || '(empty result)' : result.error}</pre>
               </div>

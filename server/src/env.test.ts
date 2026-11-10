@@ -16,7 +16,6 @@ const valid = {
   DEEPINFRA_API_KEY: '',
   LLM_PROVIDER: 'openai',
   LLM_MODEL: 'gpt-4.1-mini',
-  MCP_SERVERS: '[{"name":"props","url":"https://mcp.example.com/mcp","headers":{"Authorization":"Bearer t"}}]',
 };
 
 describe('parseEnv', () => {
@@ -35,20 +34,13 @@ describe('parseEnv', () => {
     }
   });
 
-  it('MCP_SERVERS defaults to an empty list', () => {
-    const { MCP_SERVERS: _m, ...rest } = valid;
-    const r = parseEnv(rest);
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
-    expect(r.env.MCP_SERVERS).toEqual([]);
-  });
-
   it('accepts a full environment with defaults', () => {
     const r = parseEnv(valid);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.env.AI_PAUSE_HOURS).toBe(12);
-    expect(r.env.MCP_SERVERS[0]?.name).toBe('props');
+    expect(r.env.SEED_CONNECTORS).toBe('none');
+    expect(r.env.CONNECTOR_HOST_ALLOWLIST).toEqual([]);
     expect(r.env.DEEPINFRA_API_KEY).toBeUndefined();
   });
 
@@ -94,9 +86,9 @@ describe('parseEnv', () => {
     }
   });
 
-  it('a blank DATA_MODE stops the boot, and .env.example ships a value that boots', () => {
+  it('a blank DATA_MODE means fictional, and .env.example ships a value that boots', () => {
     const blank = parseEnv({ ...valid, DATA_MODE: '' });
-    expect(blank.ok).toBe(false);
+    expect(blank.ok ? blank.env.DATA_MODE : blank.problems.join('; ')).toBe('fictional');
     const example = readFileSync(fileURLToPath(new URL('../../.env.example', import.meta.url)), 'utf8');
     const line = example.split('\n').find((l) => l.startsWith('DATA_MODE='));
     expect(line, 'DATA_MODE is listed in .env.example').toBeDefined();
@@ -114,14 +106,6 @@ describe('parseEnv', () => {
     if (!bad.ok) expect(bad.problems.some((p) => p.startsWith('INSTALL_PROFILE'))).toBe(true);
     const example = readFileSync(fileURLToPath(new URL('../../.env.example', import.meta.url)), 'utf8');
     expect(example.split('\n')).toContain('INSTALL_PROFILE=atlantic');
-  });
-
-  it('reads MCP_TOOLS as a comma-separated allowlist, blank meaning every tool', () => {
-    const r = parseEnv({ ...valid, MCP_TOOLS: ' inventory__search_listings, inventory__get_listing ,' });
-    expect(r.ok && r.env.MCP_TOOLS).toEqual(['inventory__search_listings', 'inventory__get_listing']);
-    const blank = parseEnv({ ...valid, MCP_TOOLS: '' });
-    expect(blank.ok && blank.env.MCP_TOOLS).toBeUndefined();
-    expect(parseEnv({ ...valid, MCP_TOOLS: 'search_listings' }).ok).toBe(false);
   });
 
   it('SETTINGS_KEY is required and must decode to 32 bytes', () => {
@@ -152,8 +136,77 @@ describe('parseEnv', () => {
     expect(example[at - 1]).toContain('openssl rand -base64 32');
   });
 
-  it('rejects malformed MCP_SERVERS', () => {
-    const r = parseEnv({ ...valid, MCP_SERVERS: 'not json' });
-    expect(r.ok).toBe(false);
+  it('SEED_CONNECTORS=mocks needs MOCKS_URL and MOCK_DENTRIX_TOKEN', () => {
+    // A stand-in, built at run time; not a credential.
+    const token = ['standin', 'dentrix', 'token', 'x'.repeat(16)].join('-');
+    const missing = parseEnv({ ...valid, SEED_CONNECTORS: 'mocks' });
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) expect(missing.problems).toEqual(expect.arrayContaining(['MOCKS_URL is missing', 'MOCK_DENTRIX_TOKEN is missing']));
+    const badUrl = parseEnv({ ...valid, SEED_CONNECTORS: 'mocks', MOCKS_URL: 'ftp://mocks.example.com', MOCK_DENTRIX_TOKEN: token });
+    expect(badUrl.ok).toBe(false);
+    if (!badUrl.ok) expect(badUrl.problems.join(' ')).not.toContain(token);
+    const ok = parseEnv({ ...valid, SEED_CONNECTORS: 'mocks', MOCKS_URL: 'http://localhost:4100', MOCK_DENTRIX_TOKEN: token });
+    expect(ok.ok && ok.env.SEED_CONNECTORS).toBe('mocks');
+    expect(ok.ok && ok.env.MOCKS_URL).toBe('http://localhost:4100');
+    // Without mocks, neither is needed; anything else is refused.
+    expect(parseEnv({ ...valid, SEED_CONNECTORS: 'none' }).ok).toBe(true);
+    expect(parseEnv({ ...valid, SEED_CONNECTORS: 'dentrix' }).ok).toBe(false);
+    // The allowlist is host:port entries, lower-cased.
+    const allow = parseEnv({ ...valid, CONNECTOR_HOST_ALLOWLIST: ' Mocks.Internal:4100, 10.0.0.5:443 ,[::1]:4100,' });
+    expect(allow.ok && allow.env.CONNECTOR_HOST_ALLOWLIST).toEqual(['mocks.internal:4100', '10.0.0.5:443', '[::1]:4100']);
+    for (const bad of ['mocks.internal', 'http://mocks.internal:4100', 'a b:80']) {
+      expect(parseEnv({ ...valid, CONNECTOR_HOST_ALLOWLIST: bad }).ok, bad).toBe(false);
+    }
+    // .env.example ships every new variable blank.
+    const example = readFileSync(fileURLToPath(new URL('../../.env.example', import.meta.url)), 'utf8').split('\n');
+    for (const name of ['CONNECTOR_HOST_ALLOWLIST', 'SEED_CONNECTORS', 'MOCKS_URL', 'MOCK_DENTRIX_TOKEN']) expect(example, name).toContain(`${name}=`);
+  });
+
+  it('a blank value takes the default, and the values .env.example ships boot', () => {
+    // KEY= copied from the template reaches the app as an empty string (compose's env_file, Dokploy).
+    const defaults = { PORT: 3000, SEED_CONNECTORS: 'none', DATA_MODE: 'fictional', AI_PAUSE_HOURS: 12, INSTALL_PROFILE: 'none' } as const;
+    for (const [name, value] of Object.entries(defaults)) {
+      for (const blank of ['', '  ']) {
+        const r = parseEnv({ ...valid, [name]: blank });
+        expect.soft(r.ok ? r.env[name as keyof typeof defaults] : r.problems.join('; '), `${name}=${JSON.stringify(blank)}`).toBe(value);
+      }
+    }
+    // A variable with no default is still missing when blank. NODE_ENV stays refused blank: a blank one would turn off
+    // secure cookies, and both compose files set it.
+    const noProvider = parseEnv({ ...valid, LLM_PROVIDER: '' });
+    expect(!noProvider.ok && noProvider.problems).toContain('LLM_PROVIDER is missing');
+    const noMode = parseEnv({ ...valid, NODE_ENV: '' });
+    expect(!noMode.ok && noMode.problems).toContain('NODE_ENV is missing');
+
+    // Every line .env.example ships, with only what an operator must fill filled in, and NODE_ENV as compose sets it.
+    const example = readFileSync(fileURLToPath(new URL('../../.env.example', import.meta.url)), 'utf8');
+    const shipped = Object.fromEntries(example.split('\n').flatMap((line) => {
+      const m = /^([A-Z0-9_]+)=(.*)$/.exec(line);
+      return m ? [[m[1]!, m[2]!]] : [];
+    }));
+    expect(shipped.SEED_CONNECTORS, 'SEED_CONNECTORS ships blank').toBe('');
+    const booted = parseEnv({ ...shipped, ...valid, NODE_ENV: 'production' });
+    expect(booted.ok ? 'boots' : booted.problems.join('; ')).toBe('boots');
+    if (!booted.ok) return;
+    const { PORT, SEED_CONNECTORS, CONNECTOR_HOST_ALLOWLIST, MOCKS_URL, DATA_MODE, AI_PAUSE_HOURS, INSTALL_PROFILE } = booted.env;
+    expect({ PORT, SEED_CONNECTORS, CONNECTOR_HOST_ALLOWLIST, MOCKS_URL, DATA_MODE, AI_PAUSE_HOURS, INSTALL_PROFILE }).toEqual({
+      PORT: 3000,
+      SEED_CONNECTORS: 'none',
+      CONNECTOR_HOST_ALLOWLIST: [],
+      MOCKS_URL: undefined,
+      DATA_MODE: 'fictional',
+      AI_PAUSE_HOURS: 12,
+      INSTALL_PROFILE: 'atlantic',
+    });
+  });
+
+  it('MCP_SERVERS is no longer read', () => {
+    const r = parseEnv({ ...valid, MCP_SERVERS: 'not json', MCP_TOOLS: 'search_listings' });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.env).not.toHaveProperty('MCP_SERVERS');
+    expect(r.env).not.toHaveProperty('MCP_TOOLS');
+    const example = readFileSync(fileURLToPath(new URL('../../.env.example', import.meta.url)), 'utf8');
+    expect(example).not.toMatch(/^MCP_(SERVERS|TOOLS)=/m);
   });
 });

@@ -3,7 +3,8 @@
 // Callers that change a row audit it in the same transaction (routes/integrations.ts).
 
 import type { IntegrationKind, IntegrationStatus, IntegrationView } from '../contracts.js';
-import { parseJson, type Db } from '../db/core.js';
+import { createHash } from 'node:crypto';
+import { parseJson, tx, type Db } from '../db/core.js';
 import { realNowMs } from '../lib/clock.js';
 import { openSecret, sealSecret } from './crypto.js';
 import { PROVIDERS, type ProviderSpec } from './providers.js';
@@ -209,13 +210,34 @@ export function readSecret(db: Db, key: Buffer, id: number, name: string): strin
   return sealed === undefined ? null : openSecret(sealed, key, aadFor(id, name));
 }
 
-/** Stores the outcome. An error class that is not a plain name is kept as "Error"; the summary is cut to 200 characters. */
-export function recordTest(db: Db, id: number, result: IntegrationTestResult): IntegrationView {
-  rowOf(db, id);
-  const errorClass = result.ok ? null : ERROR_CLASS.test(result.errorClass) ? result.errorClass : 'Error';
-  const summary = result.summary ? result.summary.slice(0, MAX_TEST_SUMMARY) : null;
-  db.prepare(
-    `UPDATE integrations SET status = ?, last_tested_at = ?, last_error_class = ?, last_test_summary = ? WHERE id = ?`,
-  ).run(result.ok ? 'ok' : 'error', stamp(), errorClass, summary, id);
-  return toView(db, rowOf(db, id));
+/**
+ * What a test result depends on: the row's config and each secret's sealed value. Every seal draws a fresh IV, so
+ * setting a secret, even to the same value, changes it; a rename or an enable does not.
+ */
+export function integrationRevision(db: Db, id: number): string {
+  const row = rowOf(db, id);
+  const secrets = db
+    .prepare('SELECT name, sealed FROM integration_secrets WHERE integration_id = ? ORDER BY name')
+    .all(id) as { name: string; sealed: string }[];
+  return createHash('sha256')
+    .update(JSON.stringify([row.config, secrets.map((s) => [s.name, s.sealed])]))
+    .digest('hex');
+}
+
+/**
+ * Stores the outcome when the integration is unchanged since `revision` was taken (before the test ran); otherwise it
+ * leaves the row as it is, untested since the change. An error class that is not a plain name is kept as "Error"; the
+ * summary is cut to 200 characters.
+ */
+export function recordTest(db: Db, id: number, result: IntegrationTestResult, revision: string): IntegrationView {
+  return tx(db, () => {
+    rowOf(db, id);
+    if (integrationRevision(db, id) !== revision) return toView(db, rowOf(db, id));
+    const errorClass = result.ok ? null : ERROR_CLASS.test(result.errorClass) ? result.errorClass : 'Error';
+    const summary = result.summary ? result.summary.slice(0, MAX_TEST_SUMMARY) : null;
+    db.prepare(
+      `UPDATE integrations SET status = ?, last_tested_at = ?, last_error_class = ?, last_test_summary = ? WHERE id = ?`,
+    ).run(result.ok ? 'ok' : 'error', stamp(), errorClass, summary, id);
+    return toView(db, rowOf(db, id));
+  });
 }

@@ -9,6 +9,7 @@ import {
   clearSecret,
   createIntegration,
   getIntegration,
+  integrationRevision,
   InvalidConfigError,
   listIntegrations,
   readSecret,
@@ -179,7 +180,7 @@ describe('integrations store', () => {
 
   it('a secret or config change resets the test status; a rename keeps it', () => {
     const p = pms('Dentrix');
-    const failed = () => recordTest(t.db, p.id, { ok: false, errorClass: 'AuthError', summary: '0 of 11 actions available' });
+    const failed = () => recordTest(t.db, p.id, { ok: false, errorClass: 'AuthError', summary: '0 of 11 actions available' }, integrationRevision(t.db, p.id));
     const untested = (tested: string | null) => ({ status: 'untested', last_error_class: null, last_test_summary: null, last_tested_at: tested });
 
     const first = failed();
@@ -201,8 +202,49 @@ describe('integrations store', () => {
     expect(getIntegration(t.db, p.id)).toMatchObject(untested(again));
 
     // Changing the config.
-    const third = recordTest(t.db, p.id, { ok: true, summary: '11 of 11 actions available' }).last_tested_at;
+    const third = recordTest(t.db, p.id, { ok: true, summary: '11 of 11 actions available' }, integrationRevision(t.db, p.id)).last_tested_at;
     expect(getIntegration(t.db, p.id)?.status).toBe('ok');
     expect(updateIntegration(t.db, p.id, { config: { base_url: 'http://localhost:4100/v2' } })).toMatchObject(untested(third));
+  });
+
+  it('a result taken before a secret or config change is not recorded', () => {
+    const p = pms('Dentrix');
+    setSecret(t.db, key, p.id, 'token', PLAIN);
+    const fresh = { status: 'untested', last_tested_at: null, last_error_class: null, last_test_summary: null };
+
+    // A secret set while the test ran: the old revision no longer matches.
+    const beforeSecret = integrationRevision(t.db, p.id);
+    setSecret(t.db, key, p.id, 'token', `${PLAIN}-rotated`);
+    expect(recordTest(t.db, p.id, { ok: true, summary: '11 of 11 actions available' }, beforeSecret)).toMatchObject(fresh);
+    expect(getIntegration(t.db, p.id)).toMatchObject(fresh);
+
+    // The same value set again still changes the revision: every seal draws a fresh IV.
+    const beforeSame = integrationRevision(t.db, p.id);
+    setSecret(t.db, key, p.id, 'token', `${PLAIN}-rotated`);
+    expect(integrationRevision(t.db, p.id)).not.toBe(beforeSame);
+
+    // A config change while the test ran.
+    const beforeConfig = integrationRevision(t.db, p.id);
+    updateIntegration(t.db, p.id, { config: { base_url: 'http://localhost:4100/v2' } });
+    expect(recordTest(t.db, p.id, { ok: false, errorClass: 'AuthError' }, beforeConfig)).toMatchObject(fresh);
+
+    // A cleared secret while the test ran.
+    const beforeClear = integrationRevision(t.db, p.id);
+    clearSecret(t.db, p.id, 'token');
+    expect(recordTest(t.db, p.id, { ok: true }, beforeClear)).toMatchObject(fresh);
+    expect(getIntegration(t.db, p.id)).toMatchObject(fresh);
+
+    // A rename or an enable is not a change the test result depends on.
+    const now = integrationRevision(t.db, p.id);
+    updateIntegration(t.db, p.id, { name: 'Dentrix main' });
+    setEnabled(t.db, p.id, true);
+    expect(integrationRevision(t.db, p.id)).toBe(now);
+
+    // With a revision taken after the last change, the result is recorded.
+    expect(recordTest(t.db, p.id, { ok: true, summary: '11 of 11 actions available' }, now)).toMatchObject({
+      status: 'ok',
+      last_test_summary: '11 of 11 actions available',
+      last_tested_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
+    });
   });
 });

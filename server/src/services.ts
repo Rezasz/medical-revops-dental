@@ -1,10 +1,11 @@
 import { createAiEngine } from './ai/index.js';
 import { createAgentPins } from './auth/pins.js';
+import { createConnectorRegistry } from './connectors/registry.js';
 import { startPromiseSweeper } from './conversations/promises.js';
 import type { AppDeps } from './deps.js';
 import { createHandover } from './handover/index.js';
+import { parseSettingsKey } from './integrations/crypto.js';
 import { createChatModel } from './llm/index.js';
-import { createPropertyTools } from './mcp/index.js';
 import { createNotifier } from './push/index.js';
 import { createWhatsApp, type WhatsAppOpts } from './wa/index.js';
 
@@ -12,7 +13,7 @@ import { createWhatsApp, type WhatsAppOpts } from './wa/index.js';
 export interface ServiceOpts {
   whatsapp?: WhatsAppOpts;
   /** keep these services as already set on deps (e.g. fakes behind our own interfaces) */
-  keep?: ReadonlyArray<'chatModel' | 'tools'>;
+  keep?: ReadonlyArray<'chatModel' | 'connectors'>;
 }
 
 /**
@@ -25,7 +26,9 @@ export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
   deps.waSessions = wa.sessions;
   deps.waSender = wa.sender;
   if (!keep.has('chatModel')) deps.chatModel = createChatModel(deps);
-  if (!keep.has('tools')) deps.tools = createPropertyTools(deps);
+  if (!keep.has('connectors')) {
+    deps.connectors = createConnectorRegistry({ db: deps.db, env: deps.env, settingsKey: parseSettingsKey(deps.env.SETTINGS_KEY), log: deps.log });
+  }
   deps.ai = createAiEngine(deps);
   deps.handover = createHandover(deps);
   deps.pins = createAgentPins(deps);

@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import { buildApp, createLogger } from '../src/app.js';
+import { createConnectorRegistry } from '../src/connectors/registry.js';
+import { parseSettingsKey } from '../src/integrations/crypto.js';
 import type {
   Actor,
   Agent,
@@ -24,7 +26,6 @@ import type {
   LeadStatus,
   Notifier,
   Playbook,
-  PropertyTools,
   PushMessage,
   PushRecipient,
   SendResult,
@@ -72,8 +73,10 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
     DEEPINFRA_API_KEY: 'di-test',
     LLM_PROVIDER: 'openai',
     LLM_MODEL: 'gpt-test',
-    MCP_SERVERS: [],
-    MCP_TOOLS: undefined,
+    CONNECTOR_HOST_ALLOWLIST: [],
+    SEED_CONNECTORS: 'none',
+    MOCKS_URL: undefined,
+    MOCK_DENTRIX_TOKEN: undefined,
     AI_PAUSE_HOURS: 12,
     DATA_MODE: 'fictional',
     WEB_DIST: join(tmpdir(), 'lead-desk-no-web'),
@@ -358,39 +361,6 @@ export function fakeChatModel(
   };
 }
 
-export interface FakeTools extends PropertyTools {
-  calls: { name: string; args: unknown }[];
-}
-
-export function fakeTools(handlers: Record<string, { def?: Partial<ToolDef>; run: (args: unknown) => string | Promise<string> }> = {}): FakeTools {
-  const calls: FakeTools['calls'] = [];
-  return {
-    calls,
-    start: async () => {},
-    stop: async () => {},
-    list: () =>
-      Object.entries(handlers).map(([name, h]) => ({
-        name,
-        description: h.def?.description ?? name,
-        parameters: h.def?.parameters ?? { type: 'object', properties: {} },
-      })),
-    async call(name, args) {
-      calls.push({ name, args });
-      const h = handlers[name];
-      if (!h) throw new Error(`unknown tool ${name}`);
-      return (await h.run(args)).slice(0, 8000);
-    },
-    /** The handler's text, parsed: handlers return what callJson would (a list already out of {result}). */
-    async callJson(name, args) {
-      calls.push({ name, args });
-      const h = handlers[name];
-      if (!h) throw new Error(`unknown tool ${name}`);
-      return JSON.parse(await h.run(args)) as unknown;
-    },
-    status: () => [{ name: 'fake', connected: true, tool_count: Object.keys(handlers).length, error: null }],
-  };
-}
-
 export interface FakeAi extends AiEngine {
   calls: number[];
 }
@@ -463,7 +433,6 @@ export interface TestDeps extends AppDeps {
   waSessions: FakeWaSessions;
   waSender: FakeWaSender;
   chatModel: FakeChatModel;
-  tools: FakeTools;
   ai: FakeAi;
   handover: FakeHandover;
   pins: FakePins;
@@ -475,14 +444,18 @@ export interface TestDeps extends AppDeps {
  * (e.g. the real one under test); the returned type still names the fakes, so cast overridden ones.
  */
 export function makeDeps(overrides: Partial<AppDeps> = {}, db: TmpDb = tmpDb()): { deps: TestDeps; tmp: TmpDb } {
+  const env = overrides.env ?? testEnv();
+  const log = overrides.log ?? createLogger({ NODE_ENV: 'test' });
   const base: TestDeps = {
-    env: testEnv(),
+    env,
     db: db.db,
-    log: createLogger({ NODE_ENV: 'test' }),
+    log,
     waSessions: fakeWaSessions(),
     waSender: fakeWaSender(db.db),
     chatModel: fakeChatModel(),
-    tools: fakeTools(),
+    // The real registry over the test's own database (and env: an allowlist set there applies): it holds no
+    // connector until a test creates one, and builds nothing until asked for a role.
+    connectors: overrides.connectors ?? createConnectorRegistry({ db: db.db, env, settingsKey: parseSettingsKey(env.SETTINGS_KEY), log }),
     ai: fakeAi(),
     handover: fakeHandover(),
     pins: fakePins(),
@@ -509,6 +482,7 @@ export async function buildTestApp(overrides: Partial<AppDeps> = {}): Promise<Te
     db: tmp.db,
     async cleanup() {
       await app.close();
+      await deps.connectors.close();
       tmp.cleanup();
     },
   };

@@ -1,8 +1,16 @@
 import type { InjectOptions, LightMyRequestResponse } from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { authCookie, buildTestApp, captureLogger, seedAgent, type TestApp } from '../../test/helpers.js';
+import { authCookie, buildTestApp, captureLogger, seedAgent, testEnv, type TestApp } from '../../test/helpers.js';
+import { seedConnectorsFromEnv } from '../connectors/seed.js';
 import { INTEGRATIONS_ROUTES, type IntegrationsResponse, type IntegrationView } from '../contracts.js';
+import { PMS_TOOLS } from '../integrations/contracts/pms.js';
 import { parseSettingsKey } from '../integrations/crypto.js';
+import type { MockModule } from '../mocks/app.js';
+import { dentrixModule } from '../mocks/dentrix/module.js';
+import { READ_TOOLS } from '../mocks/dentrix/read.js';
+import { WRITE_TOOLS } from '../mocks/dentrix/write.js';
+import { startMocks, type RunningMocks } from '../mocks/harness.js';
+import { mountMcpServer } from '../mocks/mcp.js';
 import { readSecret } from '../integrations/store.js';
 import { INTEGRATION_TESTERS } from '../integrations/testing.js';
 import { setDemoOffsetMs } from '../lib/clock.js';
@@ -11,13 +19,26 @@ import { setDemoOffsetMs } from '../lib/clock.js';
 const PLAIN = 'sk-test-PLAINTEXT-123456789';
 
 let t: TestApp | undefined;
+let mocks: RunningMocks | undefined;
 afterEach(async () => {
   delete INTEGRATION_TESTERS.openai;
   vi.useRealTimers();
   setDemoOffsetMs(0);
   await t?.cleanup();
   t = undefined;
+  await mocks?.close();
+  mocks = undefined;
 });
+
+/** The app with the pms connector seeded from env against the in-process mocks running `modules`. */
+async function seededConnector(modules: readonly MockModule[]): Promise<{ t: TestApp; admin: string; id: number }> {
+  mocks = await startMocks({ modules });
+  const env = testEnv({ SEED_CONNECTORS: 'mocks', MOCKS_URL: mocks.url, MOCK_DENTRIX_TOKEN: mocks.token('dentrix') });
+  t = await buildTestApp({ env });
+  expect(seedConnectorsFromEnv(t.db, env, parseSettingsKey(env.SETTINGS_KEY)).created).toEqual(['pms']);
+  const id = (t.db.prepare("SELECT id FROM integrations WHERE role = 'pms'").pluck().get() as number | undefined) ?? 0;
+  return { t, admin: authCookie(t.app, t.db, { role: 'admin' }), id };
+}
 
 async function setup(overrides: Parameters<typeof buildTestApp>[0] = {}) {
   t = await buildTestApp(overrides);
@@ -407,5 +428,94 @@ describe('integrations routes', () => {
       expect((await call(t, 'PUT', url, admin, { value })).statusCode, value.slice(0, 12)).toBe(204);
       expect(readSecret(t.db, key, view.id, 'api_key') === value, value.slice(0, 12)).toBe(true);
     }
+  });
+
+  it('a test running while the secret changes leaves the status untested', async () => {
+    const { t, admin } = await setup();
+    const view = await createLlm(t, admin);
+    const base = `/api/integrations/${view.id}`;
+    expect((await call(t, 'PUT', `${base}/secrets/api_key`, admin, { value: PLAIN })).statusCode).toBe(204);
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let started: () => void = () => {};
+    const reading = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    INTEGRATION_TESTERS.openai = async (_v, secret) => {
+      const used = secret('api_key');
+      started();
+      await gate;
+      return used === PLAIN ? { ok: true, summary: 'old key worked' } : { ok: false, errorClass: 'AuthError' };
+    };
+    const pending = call(t, 'POST', `${base}/test`, admin);
+    await reading;
+    expect((await call(t, 'PUT', `${base}/secrets/api_key`, admin, { value: `${PLAIN}-new` })).statusCode).toBe(204);
+    release();
+    const tested = await pending;
+    expect(tested.statusCode).toBe(200);
+    expect(tested.json<IntegrationView>()).toMatchObject({ status: 'untested', last_test_summary: null, last_error_class: null });
+    const list = await call(t, 'GET', '/api/integrations', admin);
+    expect(list.json<IntegrationsResponse>().integrations[0]).toMatchObject({ status: 'untested', last_test_summary: null });
+
+    // A test with nothing changing underneath it is recorded.
+    INTEGRATION_TESTERS.openai = async () => ({ ok: true, summary: 'new key worked' });
+    expect((await call(t, 'POST', `${base}/test`, admin)).json<IntegrationView>()).toMatchObject({ status: 'ok', last_test_summary: 'new key worked' });
+  });
+
+  it('names refuse C1 and every bidi control; secret values refuse any control character', async () => {
+    const { t, admin } = await setup();
+    const view = await createLlm(t, admin);
+    for (const name of ['Main\u0085model', 'Main\u009bmodel', 'Main\u061Cmodel', 'Main\ud800model', 'Main\u2067model']) {
+      const label = JSON.stringify(name);
+      const created = await call(t, 'POST', '/api/integrations', admin, { kind: 'llm', provider: 'deepinfra', name, config: {} });
+      expect(created.statusCode, `create ${label}`).toBe(400);
+      const renamed = await call(t, 'PATCH', `/api/integrations/${view.id}`, admin, { name });
+      expect(renamed.statusCode, `rename ${label}`).toBe(400);
+    }
+    const url = `/api/integrations/${view.id}/secrets/api_key`;
+    for (const value of [`${PLAIN}\u0085x`, `${PLAIN}\u009bx`, `Bearer\u0080${PLAIN}`]) {
+      const res = await call(t, 'PUT', url, admin, { value });
+      expect(res.statusCode, JSON.stringify(value.slice(-3))).toBe(400);
+      expect(res.json()).toEqual({ error: 'invalid_request', message: 'invalid: value' });
+    }
+    expect(sealedValues(t)).toEqual([]);
+    expect((await call(t, 'GET', '/api/integrations', admin)).json<IntegrationsResponse>().integrations.map((i) => i.name)).toEqual(['Main model']);
+  });
+});
+
+describe('the connector test (contract check)', () => {
+  const N = Object.keys(PMS_TOOLS).length;
+
+  it('Test on the seeded pms connector reports every action available', async () => {
+    const { t, admin, id } = await seededConnector([dentrixModule]);
+    const res = await call(t, 'POST', `/api/integrations/${id}/test`, admin);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json<IntegrationView>()).toMatchObject({
+      status: 'ok',
+      last_error_class: null,
+      last_test_summary: `${N} of ${N} actions available`,
+    });
+    expect(t.deps.connectors.status()).toEqual([expect.objectContaining({ role: 'pms', integration_id: id, state: 'ok' })]);
+    expect(res.body).not.toContain(mocks!.token('dentrix'));
+  });
+
+  it('Test on a server missing a tool names it', async () => {
+    const without: MockModule = {
+      name: 'dentrix',
+      register(app, ctx) {
+        const tools = [...READ_TOOLS, ...WRITE_TOOLS].filter((tool) => tool.name !== 'list_waitlist');
+        mountMcpServer(app, ctx, { path: '/mcp/dentrix', name: 'dentrix', token: ctx.token('dentrix'), tools });
+      },
+    };
+    const { t, admin, id } = await seededConnector([without]);
+    const res = await call(t, 'POST', `/api/integrations/${id}/test`, admin);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json<IntegrationView>()).toMatchObject({
+      status: 'error',
+      last_error_class: 'contract_incomplete',
+      last_test_summary: `${N - 1} of ${N} actions available; missing: list_waitlist`,
+    });
   });
 });

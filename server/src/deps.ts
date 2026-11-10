@@ -4,11 +4,11 @@ import type {
   ChatModel,
   Handover,
   Notifier,
-  PropertyTools,
   WaSender,
   WaSessions,
 } from './contracts.js';
 import type { Logger as PinoLogger } from 'pino';
+import type { ConnectorRegistry } from './connectors/registry.js';
 import type { Db } from './db/core.js';
 import type { Env } from './env.js';
 
@@ -29,7 +29,7 @@ export interface AppDeps {
   waSessions: WaSessions;
   waSender: WaSender;
   chatModel: ChatModel;
-  tools: PropertyTools;
+  connectors: ConnectorRegistry;
   ai: AiEngine;
   handover: Handover;
   pins: AgentPins;

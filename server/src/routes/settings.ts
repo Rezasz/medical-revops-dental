@@ -23,7 +23,7 @@ export async function settingsRoutes(app: FastifyInstance, deps: AppDeps): Promi
   function view(): SettingsResponse {
     return {
       ...getSettings(deps.db),
-      mcp: deps.tools.status(),
+      connectors: deps.connectors.status(),
       providers_configured: { openai: !!deps.env.OPENAI_API_KEY, deepinfra: !!deps.env.DEEPINFRA_API_KEY },
     };
   }

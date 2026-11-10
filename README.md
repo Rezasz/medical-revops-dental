@@ -49,8 +49,9 @@ without printing any values. `.env` is never committed, and `.env.example` ships
 | `DATA_DIR` | Holds `lead-desk.sqlite` and the WhatsApp auth folders (`/data` in Docker) |
 | `OPENAI_API_KEY`, `DEEPINFRA_API_KEY` | The key of the chosen provider is required; the other may be blank |
 | `LLM_PROVIDER`, `LLM_MODEL` | First-boot defaults (`openai` or `deepinfra`); Settings changes them afterwards |
-| `MCP_SERVERS` | Optional (default `[]`): a JSON array of `{"name","url","headers"}` MCP servers |
-| `MCP_TOOLS` | Optional: comma-separated `{server}__{tool}` names the AI may use. Blank offers every tool. Production lists the read tools of the `inventory` server and leaves out `start_crawl` |
+| `CONNECTOR_HOST_ALLOWLIST` | Optional (blank: none): comma-separated `host:port` that a connector may reach although it is internal, such as a connector on the private network. Every other connector host must resolve to public addresses only |
+| `SEED_CONNECTORS` | Optional, default `none` (also when blank). `mocks` creates a connector for each mock at boot, once per role, and lets the app reach `MOCKS_URL`'s host:port |
+| `MOCKS_URL`, `MOCK_DENTRIX_TOKEN` | Required when `SEED_CONNECTORS=mocks`: where the app reaches the mocks process (e.g. `http://localhost:4100`), and the mock Dentrix server's bearer token, the same value the mocks process uses, which seeds the Dentrix (mock) connector |
 | `DATA_MODE` | Optional, default and only value `fictional`: the app holds fictional patients only. Leave it unset or `fictional`; a blank or any other value stops the server |
 | `AI_PAUSE_HOURS` | Optional, default 12: how long the AI stays quiet after an admin message |
 | `INSTALL_PROFILE` | Optional, default `none`: `atlantic` adds Atlantic Dental's four staff on the install's first boot only (a member whose email or number is already taken is skipped and logged as `seed_skipped` by index and staff id; no PINs or passwords); `none` adds nothing |
@@ -135,28 +136,6 @@ for the lead, the AI, Lead Desk and the agent; the playbook's fields with requir
 and the ends (won, lost, not a lead). It is read-only and drawn from the editor's current values, so unsaved changes
 show at once. A tap on a step with an envelope shows its message. The AI still chooses the order of the questions.
 
-## Inventory
-The **Inventory** tab (admin and agents) lists the listings of the inventory MCP server: All, Ready, Rent or Off-plan,
-a search box, community, property type, beds, price (yearly rent for rentals) and sort. **More filters** adds size,
-building and furnishing; rentals add how the rent is paid; off-plan adds developer, project, handover by, build
-progress, down payment and payment after handover. The community, property type, developer and furnishing lists
-come from the server's own values with counts (`market_summary`, cached 10 minutes); without that tool they become
-text boxes. 50 listings at a time, **Show more** for the next 50; each card links to the listing on Bayut. Filters
-stay in the address, so a filtered list can be shared.
-
-A tap on a card opens the listing in full (`/inventory/<id>`, `GET /api/inventory/:id` → `get_listing`): swipeable
-photos with a full-screen view, brochures and videos, the details, the off-plan payment plan, the description,
-amenities, a map link and Call / WhatsApp for the listing agent. Back returns to the list where it was.
-- Photos are the inventory server's signed links, valid for an hour; a page left open longer asks for a reload.
-- Brochures and videos show when the inventory has them (its `listing_links` table; nothing fills it automatically
-  yet).
-- It calls the server's `search_listings` directly (`GET /api/inventory`). No AI is involved, so it costs no model
-  tokens. Only the filters above reach the server, always for active listings.
-- It finds the tool by name (`*__search_listings`), so it works whatever the server is called in `MCP_SERVERS`, as
-  long as `MCP_TOOLS` lets `search_listings` (and `market_summary` for the pick lists, `get_listing` for a listing in
-  full) through. No server: the page
-  says the inventory is not connected.
-
 ## Demo data (admin)
 Settings → Leads → **Demo leads** → **Add demo data** writes made-up leads asking about listings in the real inventory
 (`POST /api/demo-leads` → `search_listings`, active listings, newest first), and 5 demo agents who worked them, so
@@ -182,10 +161,11 @@ Leads and Reports can be shown. No model call, so no tokens.
 Settings → Connections → Playground (`/playground`). It does not send WhatsApp messages or save anything.
 - **AI chat:** talks to the real model with the saved playbook of the chosen lead type, and shows its tool calls
   and collected fields. Try off-topic and "ignore your instructions" messages here.
-- **MCP tools:** server status and exactly the tools the AI is offered (after `MCP_TOOLS`). It shows each tool's
-  description and parameters, has a JSON arguments box prefilled with the required fields, and Run shows the raw
-  result (cut at 8,000 characters, as the AI sees it) and the time taken. At most 30 runs a minute, 30 seconds each.
-  Only the tool name and outcome are logged.
+- **Connectors:** each role's connector and its status, and the read tools of the enabled connectors; write tools
+  are never offered or callable here. It shows each tool's description and parameters, has a JSON arguments box
+  prefilled with the required fields, and Run shows the result and the time taken. At most 30 runs a minute,
+  30 seconds each. Each run is audited as "Called a connector tool" with the role and tool only, never the
+  arguments or the result.
 
 ## Notifications and the icon badge
 

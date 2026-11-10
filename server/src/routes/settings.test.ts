@@ -38,7 +38,7 @@ describe('settings routes are admin only', () => {
 });
 
 describe('GET /api/settings', () => {
-  it('returns settings, MCP status and which keys are configured, never a key', async () => {
+  it('returns settings, connector status by role and which keys are configured, never a key', async () => {
     const { t, cookie } = await admin();
     const res = await t.app.inject({ method: 'GET', url: '/api/settings', headers: { cookie } });
     expect(res.statusCode).toBe(200);
@@ -48,7 +48,9 @@ describe('GET /api/settings', () => {
       llm_model: 'gpt-test',
       auto_assign_round_robin: false,
       ignore_numbers: [],
-      mcp: [{ name: 'fake', connected: true, tool_count: 0, error: null }],
+      connectors: [
+        { role: 'pms', label: 'Practice management', integration_id: null, name: null, state: 'missing', last_tested_at: null, last_error_class: null, last_test_summary: null },
+      ],
       providers_configured: { openai: true, deepinfra: true },
     });
     expect(res.body).not.toContain('sk-test');

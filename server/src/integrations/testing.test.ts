@@ -144,4 +144,59 @@ describe('runIntegrationTester', () => {
       errorClass: 'AuthError',
     });
   });
+
+  it('odd tester results become an Error result, never a throw', async () => {
+    // Settled, so a runner that throws fails this test's assertion rather than the test itself.
+    const settle = (tester: IntegrationTester) =>
+      run(tester).then(
+        (value) => ({ value }),
+        (err: unknown) => ({ threw: err instanceof Error ? err.constructor.name : typeof err }),
+      );
+    const error = { value: { ok: false, errorClass: 'Error' } };
+    type Result = Awaited<ReturnType<IntegrationTester>>;
+    expect(await settle(async () => undefined as unknown as Result), 'undefined').toEqual(error);
+    expect(await settle(async () => null as unknown as Result), 'null').toEqual(error);
+    const throwingSummary = {
+      ok: true,
+      get summary(): string {
+        throw new RangeError('no summary');
+      },
+    };
+    expect(await settle(async () => throwingSummary as Result), 'summary getter').toEqual(error);
+    expect(
+      await settle(async () => {
+        const err = new Error('refused');
+        Object.defineProperty(err, 'name', {
+          get(): string {
+            throw new TypeError('no name');
+          },
+        });
+        throw err;
+      }),
+      'name getter',
+    ).toEqual(error);
+  });
+
+  it('a secret base64-encoded after one or two leading bytes is caught', async () => {
+    const bytes = Buffer.from(VALUE, 'utf8');
+    const forms: Record<string, string> = {};
+    for (const prefix of ['x', 'x:']) {
+      const encoded = Buffer.concat([Buffer.from(prefix, 'utf8'), bytes]);
+      forms[`base64 after ${prefix}`] = encoded.toString('base64');
+      forms[`base64url after ${prefix}`] = encoded.toString('base64url');
+      // As a Basic auth header would carry it, with more after the value.
+      forms[`basic header after ${prefix}`] = `Basic ${Buffer.concat([encoded, Buffer.from('@host')]).toString('base64')}`;
+    }
+    for (const [form, text] of Object.entries(forms)) {
+      expect(await run(answering(() => ({ ok: true, summary: `echoed ${text}` }))), form).toEqual({ ok: true });
+      expect(await run(answering(() => ({ ok: false, errorClass: 'AuthError', summary: `echoed ${text}` }))), form).toEqual({
+        ok: false,
+        errorClass: 'Error',
+      });
+    }
+    // The harmless summaries still pass.
+    for (const summary of ['3 of 3 models available', '0 of 3 models available', '11 of 11 actions available', `piece ${VALUE.slice(4, 11)}`]) {
+      expect(await run(answering(() => ({ ok: true, summary }))), summary).toEqual({ ok: true, summary });
+    }
+  });
 });

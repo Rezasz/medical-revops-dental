@@ -142,8 +142,8 @@
   {
     "id": "tester-base64-forms-unchecked",
     "file": "server/src/integrations/testing.ts",
-    "find": "    for (const form of [value, bytes.toString('base64'), bytes.toString('base64url')]) {",
-    "replace": "    for (const form of [value]) {",
+    "find": "    const whole = [value, bytes.toString('base64'), bytes.toString('base64url')];",
+    "replace": "    const whole = [value];",
     "test": "server/src/integrations/testing.test.ts"
   },
   {
@@ -184,8 +184,8 @@
   {
     "id": "name-bidi-controls-accepted",
     "file": "server/src/routes/integrations.ts",
-    "find": "const NAME_FORBIDDEN = /[\\u0000-\\u001f\\u007f\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]/;",
-    "replace": "const NAME_FORBIDDEN = /[\\u0000-\\u001f\\u007f]/;",
+    "find": "const NAME_FORBIDDEN = /[\\p{Cc}\\p{Bidi_Control}\\p{Cs}]/u;",
+    "replace": "const NAME_FORBIDDEN = /[\\p{Cc}\\p{Cs}]/u;",
     "test": "server/src/routes/integrations.test.ts"
   },
   {
@@ -201,5 +201,33 @@
     "find": "  if (config !== row.config) markUntested(db, id);\n",
     "replace": "",
     "test": "server/src/integrations/store.test.ts"
+  },
+  {
+    "id": "test-recorded-without-revision-check",
+    "file": "server/src/integrations/store.ts",
+    "find": "    if (integrationRevision(db, id) !== revision) return toView(db, rowOf(db, id));\n",
+    "replace": "",
+    "test": "server/src/integrations/store.test.ts"
+  },
+  {
+    "id": "name-c1-controls-accepted",
+    "file": "server/src/routes/integrations.ts",
+    "find": "const NAME_FORBIDDEN = /[\\p{Cc}\\p{Bidi_Control}\\p{Cs}]/u;",
+    "replace": "const NAME_FORBIDDEN = /[\\u0000-\\u001f\\u007f\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]/;",
+    "test": "server/src/routes/integrations.test.ts"
+  },
+  {
+    "id": "tester-null-result-throws",
+    "file": "server/src/integrations/testing.ts",
+    "find": "  const fields = fieldsOf(result);\n",
+    "replace": "  const fields = { ok: result.ok, summary: result.summary, errorClass: result.ok ? null : result.errorClass };\n",
+    "test": "server/src/integrations/testing.test.ts"
+  },
+  {
+    "id": "tester-base64-offsets-unchecked",
+    "file": "server/src/integrations/testing.ts",
+    "find": "    for (const form of [...whole, ...offsetForms(bytes, 1), ...offsetForms(bytes, 2)]) {\n",
+    "replace": "    for (const form of whole) {\n",
+    "test": "server/src/integrations/testing.test.ts"
   }
 ]
