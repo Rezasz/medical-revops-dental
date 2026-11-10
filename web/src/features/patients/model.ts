@@ -275,7 +275,8 @@ export function startSearchPause(text: string, getQuery: () => PatientsQuery, go
 // ------------------------------------------------------------------------------------------------ errors
 
 const ERROR_TEXT: Record<string, string> = {
-  conflict: 'Dentrix changed this patient since you opened it. Reload and try again.',
+  // The edit form has already taken the fresh copy (rebaseForm), so a reload would only lose the user's edits.
+  conflict: "Dentrix changed this patient while you were editing. The form now shows Dentrix's copy with your changes kept. Check it and save again.",
   pms_unavailable: "Dentrix isn't connected right now.",
   pms_error: 'Dentrix returned an error. Try again in a minute.',
   invalid_args: "Dentrix didn't accept these details.",

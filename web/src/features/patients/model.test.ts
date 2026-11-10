@@ -183,7 +183,7 @@ describe('practice record', () => {
 describe('errors', () => {
   it('API errors read as plain sentences', () => {
     const code = (status: number, c: string) => apiErrorText(new ApiError(status, c));
-    expect(code(409, 'conflict')).toBe('Dentrix changed this patient since you opened it. Reload and try again.');
+    expect(code(409, 'conflict')).toBe("Dentrix changed this patient while you were editing. The form now shows Dentrix's copy with your changes kept. Check it and save again.");
     expect(code(503, 'pms_unavailable')).toBe("Dentrix isn't connected right now.");
     expect(code(502, 'pms_error')).toBe('Dentrix returned an error. Try again in a minute.');
     expect(code(400, 'invalid_args')).toBe("Dentrix didn't accept these details.");
