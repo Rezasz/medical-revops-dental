@@ -30,11 +30,10 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   back synchronously, so an unroutable address crashes the process; M2 a blank `SEED_CONNECTORS` refuses boot;
   m1–m7; plants 52/52, reviewer's 0/2), decision at the end of `review.md`. Fix 1 (general-purpose opus high, same
   worktree) id `af6d08773752ad70a`, dispatched 12:56 → `fix1-report.md`. README's MCP lines are mine at merge.
-- FD-23 · Reply-time promises in business minutes; teams and labels API (std) — `implementer` `a6727f559dce44d9b` done
-  12:54: 2 commits to `5b7d6c2` (base `6c7886c`), gate green (server 1032 passed | 3 todo, web 113, smoke 2). Q1 decided:
-  a blocked or failed reply is not a staff reply (note in `report.md`). Review `aefa8fbc474b90d49` 13:04: CHANGES REQUIRED (M1 the Q1 decision not built; m1–m6; plants 3/3), decision
-  at the end of `review.md`. Fix 1 (`implementer`, same worktree) dispatching 13:05 → `fix1-report.md` (FD-14 merged). Touches `core.ts`, `contracts/audit.ts`,
-  `services.ts` and `main.ts`, which FD-12 and FD-90 also touch: resolve at merge.
+- FD-23 · Reply-time promises; teams and labels API (std) — implementer `a6727f559dce44d9b` done 12:54 (2 commits to
+  `5b7d6c2`). Review `aefa8fbc474b90d49` 13:04: CHANGES REQUIRED (M1 a blocked or failed reply still clears the promise;
+  m1 → FD-24's contract), decision in `review.md`. Fix 1 (`implementer`, same worktree) id `a2244ab59a4f7eb14`,
+  dispatched 13:05 → `fix1-report.md`.
 - FD-90 · Staff password sign-in and team management (SEC) — implementer `ac352bc085bf0b807` done 12:13: 3 commits to
   `f1d5789`, gate green (server 983 passed | 3 todo, web 113, smoke 2), report `.agents/FD-90/report.md` (239,072 tokens,
   91 tool uses, 15.8 min). SEC review `a5e874ed990899aa8` 12:32: CHANGES REQUIRED (B1 the must-change
