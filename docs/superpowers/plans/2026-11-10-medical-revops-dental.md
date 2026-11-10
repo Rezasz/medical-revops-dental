@@ -4091,6 +4091,9 @@ Cross-task facts found while writing the contracts above; each goes into the nam
 - FD-35 (Today v1): the open chair time tile reads FD-28's `openChairTime` and FD-31's `listOpenFills(db, date)`; the
   callbacks tile reads FD-32's `listCallbacks(db, date, profile)` and records outcomes through its route.
 - FD-41 (teams and promise settings): the callback hours editor per team, on FD-32's `GET`/`PUT /api/callbacks/hours`.
+- FD-58 (demo time controls) and whichever task first adds a practice profile route: a route that calls
+  `saveDemoOffset` or `savePracticeProfile` records FD-5's `settings.change` with its key (`demo_offset`,
+  `practice_profile`), in the same transaction (FD-5's review).
 - FD-69 (online booking): the 10-minute hold's "reply YES" is a second `ReplyResponder` (FD-30), after FD-31's;
   FD-16's opt-in no longer takes a YES from an address that is not opted out.
 - FD-38 (guardrails screen), from FD-27's narrow re-review (`.agents/FD-27/narrow-review.md`, finding 2): a line break
