@@ -161,6 +161,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-20 | Patients list, filters, record panel | M2 | std | FD-19, FD-4 | — |
 | FD-21 | Patient page (thin) | M2 | std | FD-20 | — |
 | FD-95 | Mock Dentrix: lapsed patients for Dormant and Reactivation | M2 | std | FD-19, FD-91 | — |
+| FD-96 | Opt-out words past the 256-character guard | M3a | SEC | FD-16 | — |
 | FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | M3a | SEC | FD-14, FD-15, FD-16 | 013 |
 | FD-92 | Retire the leads core: code, screens and tables | M3a | SEC | FD-22, FD-24 | 015 |
 | FD-23 | Reply-time promises in business minutes; teams and labels API | M3a | std | FD-14 | — |
@@ -2940,7 +2941,11 @@ dataset changes.
     without the 30 lapsed patients, equals a constant computed on `main` before the change. The command that made it goes
     in a comment beside it.
   - › "no other patient looks lapsed".
-  - › "the same seed picks the same lapsed patients on another date".
+  - › "the same seed picks the same lapsed patients on another date". Amended 2026-11-10 17:33: who is eligible
+    follows the window, plans and waitlist, which are drawn with `today`, so only the ranking and the day offsets
+    belong to the seed. On two other dates there are 30 lapsed, at least 10 of them shared with the first date; each
+    shared patient whose record is at least 1,030 days old keeps its offset; another seed shares fewer than 10. The
+    same seed and date give the same set.
   - FD-8's and FD-91's tests pass, with exactly two changes:
     - in "makes 400 patients, 200 of them overdue for recall", the 400-day bound applies to the 170 overdue patients
       that are not lapsed;
@@ -2953,6 +2958,42 @@ dataset changes.
 **Plants** (`plants/mock.plants.json`), each caught by the test it names:
 - the 365-day `inactive` rule applied to lapsed patients;
 - lapsed patients drawn without excluding those booked in the window.
+
+### FD-96 · Opt-out words past the 256-character guard
+
+**Risk:** SEC · **Depends on:** FD-16 · **Migration:** —
+
+**Task.** FD-16's second re-review, minor m1. `keywordOf` in `server/src/gate/optOut.ts` returns `''` for any text over
+256 characters. The bound keeps its end trim, a regular expression, from going quadratic on a patient's text. It also
+hides a real opt-out word whose own paragraph carries more than about 252 characters of padding. Each of these read as
+an opt-out before the bound, and must again:
+- an email body of STOP, 260 no-break spaces on the same line, a blank line, then a signature;
+- STOP, a newline, a 300-character dash rule, then a blank line;
+- an email subject of STOP followed by 300 no-break spaces.
+
+**Files.** Modify `server/src/gate/optOut.ts` and `optOut.test.ts`, and add to `plants/gate.plants.json`.
+
+**Rules.**
+- `keywordOf` trims both ends in one linear pass over code points, with no regular expression that can backtrack over
+  a run. It drops:
+  - white space, including U+00A0 and U+2028/2029;
+  - punctuation and symbols (`\p{P}`, `\p{S}`);
+  - the format characters `fold` already removes.
+- A length bound, if one remains, applies to the trimmed text. A word with any amount of padding is read; a long
+  sentence is not.
+- Everything else FD-16 reads keeps its outcome, and FD-16's tests pass unchanged.
+
+**Acceptance tests** (`gate/optOut.test.ts`, through the real handler on a real database, as FD-16's are).
+- › "STOP padded past the guard on its line still opts out": the body and the subject above.
+- › "STOP above a long dash rule still opts out".
+- › "a long sentence that ends in STOP is still not an opt-out": 300 characters of words, then STOP.
+- › "a long first paragraph is checked in linear time" gains the three padded shapes at 250 KB, under its 50 ms bound.
+
+**Plants** (`plants/gate.plants.json`), each caught by the test it names:
+- the end trim removed, so the padding stays;
+- the end trim as `/^[\p{P}\p{S}\s]+|[\p{P}\p{S}\s]+$/gu` again, with no bound.
+
+**Review.** Also re-run FD-16's ReDoS probe shapes against the built code at 262,144 characters, bound 50 ms a message.
 
 ### FD-22 · WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop
 
