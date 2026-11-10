@@ -3,7 +3,7 @@ status: active
 phase: FD · M1 Practice system and channels → M2 Patients
 next: FD-29 re-review 2, FD-92 review, FD-100 review running; M7 consultants; then FD-99, FD-30, FD-25, FD-26, FD-98
 tests: main · server 1324 passed | 3 todo · web 159/159 · smoke 2/2 (2026-11-10 21:20, quick gate at d0f972d; full gate 10faa5e)
-updated: 2026-11-10 22:05 +04
+updated: 2026-11-10 22:08 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -41,10 +41,10 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   `review.md`, brief `review-brief.md`, plants in `~/Developer/fd92-plants`. At merge, `plants/connectors.plants.json`
   conflicts with main's `c0d1c04` (both retarget `routes-forget-reload`): take FD-92's file. Never at once with FD-98.
 - FD-100 · Inbox access rules (SEC; new, from the FD-25 access consultant) — worktree `agent-ada6114a02da9bb15`, base
-  `4cb3dcf`. Implement done 21:52: `f670e20` (1 commit, 11 files), gate green (server 1328 passed | 3 todo, web
-  159/159) (`report.md`). Review (SEC) general-purpose opus high `a9ae6cbd61a49766f` dispatched 21:53 → `review.md`, brief
-  `review-brief.md`, plants in `~/Developer/fd100-plants`. FD-92 merges first: both edit `gate/gate.test.ts` and
-  `server/test/access.ts`.
+  `4cb3dcf`. Implement `f670e20` (1 commit, gate green). Review `a9ae6cbd61a49766f` 22:05 CHANGES REQUIRED
+  (`review.md`): M1 the contract verified a staff link on a shared number for good (plan amended, `9ab486a`); m1, m2
+  two pins; 6/6 contract plants caught, 9/11 of its own. Fix 1 (SEC) general-purpose opus high `ac621f03859a53068`
+  dispatched 22:08 in the worktree → `fix1-report.md`, brief `fix1-brief.md`. FD-92 merges first.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1), FD-19 (`04e8725`), FD-16 (`57cfd9e`), FD-95 (`b226aa6`), FD-20 (`238bd2e`, then `472c47e` for its re-review's minor B), FD-22
   (`288adf2`), FD-21 (`f760be9`), FD-96 (`a15c708`; its quick gate's 12 load timeouts passed on re-run), FD-97 (`10faa5e`), FD-24 (`d0f972d`). Last full gate:
@@ -144,7 +144,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | done | 2026-11-10 17:34 | 2026-11-10 18:31 |
 | FD-23 | Reply-time promises in business minutes; teams and labels API | done | 2026-11-10 12:38 | 2026-11-10 13:19 |
 | FD-24 | Inbox API | done | 2026-11-10 20:24 | 2026-11-10 21:26 |
-| FD-100 | Inbox access rules: staff link tiers, break-glass read only | review | 2026-11-10 21:42 | |
+| FD-100 | Inbox access rules: staff link tiers, break-glass read only | fix | 2026-11-10 21:42 | |
 | FD-25 | Inbox web: list and thread | todo | | |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | done | 2026-11-10 06:34 | 2026-11-10 09:56 |
@@ -239,6 +239,8 @@ copies whose `.git` files point at Prima's repository: never run git inside them
     `.gitattributes`, `connectors/roles.ts` and `connectors/seed.ts` merge with the union driver (`13f0bc2`).
 - Moved to `docs/handoff-archive.md` ("Moved 2026-11-10 22:05"): FD-29's 19:12 policy calls (now in FD-29's contract,
   FD-99 and FD-30) and its 21:2x re-review calls (N2 and item 9 still open; FD-89 reads them).
+- Moved to `docs/handoff-archive.md` ("Moved 2026-11-10 22:08"): the mocks note for M5 (FD-13's SMS mock already caps
+  at 1,600) and FD-97's re-review N1 (still open: the next task editing `web/src/brand.test.ts`, else FD-89).
 - Moved to `docs/handoff-archive.md` ("Moved 2026-11-10 21:06"): the 18:10 brand-kit decision (done in FD-97 and the
   Global Constraints), the 18:36 follow-ups, the vitest cache note, FD-23's n1/n2, and the FD-16 and media notes
   that E1–E3 now settle (FD-16's send window still uses real time before any real mode).
@@ -249,8 +251,6 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 - Earlier decisions (spec phase, plan, FD-5 and FD-53 rounds, the FD-31–FD-36, M3b, M4a and M4b contracts, FD-28's review) are in
   `docs/handoff-archive.md`, newest move first; open follow-ups moved at 20:4x are there too (FD-89 and each file's next
   owner read them).
-- Mocks, for the M5 contracts (FD-63's simulator work): cap a simulated SMS at 1,600 characters; the app's webhook
-  stores what it is sent (FD-15 review m7).
 - Open follow-ups for FD-89, deploy and later tasks (FD-5, FD-6, FD-12, FD-17, FD-23, FD-53 and FD-90 reviews; the
   mocks' secrets; audit budgets; PMS id checks): `docs/handoff-archive.md`, "Moved 2026-11-10 18:40" (still open;
   FD-89 reads them).
@@ -263,6 +263,13 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   is not (`contracts.test.ts:55` matches only `import { `). Eyeball the barrel and registry diff at each merge.
 - 2026-11-10 17:06 · FD-16 re-review D, for FD-44's dispatch: when `outreach_batch_caps` is unreadable, `GET /api/gate`
   shows `batch_caps: {}` while the gate holds every workflow at 0; FD-44's caps view must show what the gate enforces.
+- 2026-11-10 22:08 · FD-100 review, the orchestrator's calls (`.agents/FD-100/review.md`; plan `9ab486a`).
+  - M1, taken: a staff link verifies only a number holding exactly one patient. The 21:34 call below cited FD-29's D1
+    for household members, but D1's pick lapses and a staff link would not. FD-30 makes a first name and date of birth
+    verify a shared-number staff link, lapsing as D1's pick does; FD-26's confirm says so.
+  - m1, m2: pinned in fix 1. m3 (the list throttle's unindexed scan): FD-79 adds `audit_log(action, at)`.
+  - m4, accepted: the owner's team delete clears `team_id` on resolved conversations as `break_glass`. It is admin
+    configuration, sends nothing and is audited.
 - 2026-11-10 21:34 · FD-25 access consultant (`.agents/FD-25/consultant.md`), in the user's place; plan `852c16e`.
   - Q1: any staff member links after an inline confirm. The link is `verified` only for an SMS or WhatsApp number on
     file for that patient, else `unverified`. The audit row names both patient ids and the tier. FD-30's
@@ -274,6 +281,3 @@ copies whose `.git` files point at Prima's repository: never run git inside them
     FD-36 and FD-60 are amended.
   - Orchestrator: the owner can still write patient records through FD-19's `PATCH` and `POST /api/patients`. The same
     rule fits, with FD-20's Add and Edit hidden for the owner: a follow-up for FD-89, kept out of FD-100.
-- 2026-11-10 21:12 · FD-97 re-review N1 (follow-up for the next task editing `web/src/brand.test.ts`, else FD-89): the
-  fill-token test skips a whole rule whose selector text ends in `svg`, so `.price, .toast svg` or `.flow__svg` would hide a
-  text colour; skip per comma part with `/(^|\s)svg$/` or allow-list `.toast svg`.
