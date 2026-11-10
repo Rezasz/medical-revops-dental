@@ -171,7 +171,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-32 | Staff callbacks | M3a | std | FD-29, FD-23, FD-30 | 017 |
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | M3a | std | FD-30, FD-32 | — |
 | FD-34 | Playground with step trace | M3a | std | FD-30 | 018 |
-| FD-35 | Today v1 | M3a | std | FD-24, FD-31 | — |
+| FD-35 | Today v1 | M3a | std | FD-24, FD-31, FD-32 | — |
 | FD-36 | Demo 1 flows end to end; milestone gate | M3a | std | FD-17, FD-26, FD-33, FD-34, FD-35, FD-90, FD-92 | — |
 | FD-37 | Scenario editor with the @action picker | M3b | std | FD-36 | — |
 | FD-38 | Guardrails screen | M3b | std | FD-36 | — |
@@ -1806,6 +1806,8 @@ export function removeLabel(db: Db, conversationId: number, labelKey: string, ac
 export function getConversation(db: Db, id: number): ConversationRow | null;
 export function listMessages(db: Db, conversationId: number, opts?: { before?: number; limit?: number }): MessageRow[];
 export function listEvents(db: Db, conversationId: number): EventRow[];
+export function addEvent(db: Db, conversationId: number, type: string, detail: Record<string, string | number | boolean | null>,
+  actor: Actor): EventRow;  // later tasks' own event types (FD-23, FD-29, FD-31); in the caller's transaction; detail as below
 // teams.ts
 export function createTeam(db: Db, t: { key: string; name: string }): TeamRow;
 export function setTeamMembers(db: Db, teamId: number, members: { staff_id: number; is_lead?: boolean }[]): void;
@@ -3383,8 +3385,9 @@ export const ACTIONS: Record<string, ActionDef>;
 export function actionsFor(c: ConversationRow): { name: string; description: string; input_schema: unknown }[]; // z.toJSONSchema
 // actions/run.ts
 export function runAction(deps: AppDeps, conversationId: number, name: string, rawInput: unknown,
-  opts: { actor: Actor; dryRun: boolean; signal?: AbortSignal; approvedBy?: number }): Promise<ActionResult & { trace: ActionTrace }>;
+  opts: { actor: Actor; dryRun: boolean; signal?: AbortSignal; approvedBy?: number; via?: string }): Promise<ActionResult & { trace: ActionTrace }>;
   // approvedBy: a staff member approving a proposed action (FD-30) stands in for create_records_request's 30-minute confirmation
+  // via: what the action runs for — a scenario key, `card:<GuardrailId>`, an engine reason or a workflow key; kept on its events
 // actions/identity.ts
 export function channelClass(channel: Channel | null): ChannelClass;
 export function identify(deps: AppDeps, conversationId: number): ConversationRow;  // FD-30 calls it at the start of a turn
@@ -3477,6 +3480,9 @@ Operations items get no actions. Every action works on the conversation's own pa
   another patient's id or an unknown one → `not_found`, the same answer.
 - **After a write** (not in dry-run) the action calls FD-18's `refreshPatient` for the linked patient, so the mirror —
   and FD-31's cancellation fill — sees it within seconds (its once-a-minute limit applies).
+- **Events** (not in dry-run; FD-14's `addEvent`, actor `opts.actor`): `hand_off` writes `handoff` `{ team, via }`; a
+  `book_slot` or `reschedule_visit` that `get_appointments` confirms writes `visit_booked` `{ appointment_id, rescheduled,
+  via }`. `via` is `opts.via` when it matches `^[a-z][a-z0-9_:]{0,63}$`, else null. FD-35's Today reads them.
 - **Redaction** (`overviewForModel`, also the shape of `get_patient_overview`'s answer): first name; upcoming visits
   (id, label, type label, status); last visit date; recall due and type; open treatment as descriptions only; insurance
   carrier and plan type; preferred channel and language; `has_balance` and `has_medical_alert` booleans. Never balance
@@ -3514,7 +3520,8 @@ where a case needs them).
   created" (an existing patient's name and date of birth → `existing_record`, nothing linked or written); › "texting the
   number on file says the same sentence either way and sends at most once a day"; › "dry-run checks everything and
   writes nothing" (Dentrix store, messages, events and the conversation unchanged); › "errors reach the model as fixed
-  codes and hints, and logs carry no arguments"; › "trace arguments are masked".
+  codes and hints, and logs carry no arguments"; › "trace arguments are masked"; › "hand_off and a confirmed booking each write one event of ids and keys, with
+  via; dry-run writes none".
 - `scheduling/slots.test.ts` (FD-28's) › "isSlotAllowed accepts what findSlots could offer and refuses the rest".
 - `plants/actions.plants.json` (≥ 8, each caught by one of the tests above): tier check skipped for `book_slot`; slot
   signature compare skipped; slot conversation binding ignored; slot expiry ignored; balance amount kept in the
@@ -3557,7 +3564,8 @@ socket", "Call us if it still hurts tomorrow\n- You have a cracked tooth").
   `server/src/contracts/assistant.ts` (+ the barrel line).
 - Modify: FD-27's `detect.ts` (the six inbound emergencies, additions only, with their tests); `services.ts` /
   `main.ts` (`deps.assistant` = the engine instead of `noopAssistant`); FD-24's `inbox/timeline.ts` (`EVENT_TEXT` lines
-  for `identity_check` and `assistant_turn`); `deps.ts` (`replyResponders` and `handoffOffers`, none by default; `assistant` typed with `runDry`); FD-24's `inbox/actions.ts`
+  for `identity_check`, `assistant_turn` and FD-29's `visit_booked` — "Visit booked" / "Visit moved"; FD-29's `handoff`
+  events are not shown, their team and assistant events read); `deps.ts` (`replyResponders` and `handoffOffers`, none by default; `assistant` typed with `runDry`); FD-24's `inbox/actions.ts`
   (approving a draft runs its proposed actions first; discarding drops them). Model calls go through `deps.chatModel` with the configured model and no
   override (FD-83 adds a model per task).
 
@@ -3666,6 +3674,9 @@ export function createAssistantEngine(deps: AppDeps, opts?: { turnTimeoutMs?: nu
    in order — identified (tier), guard_in hits with `match`, classification, policy, each action's FD-29 `ActionTrace`,
    completion, reply, guard_out hits, gate decision, handoff — plus tokens and latency. Logs carry the conversation id,
    outcome, error class and milliseconds only. A `handoff` step's detail is `{ team, priority, paused, message }`.
+   Every `runAction` call passes FD-29's `via`: the matched scenario's key (the tool loop, the human policy, completion
+   in code), `card:<id>` for a card hit or flag, `language` (step 3), `blocked_reply` (step 7), `reply_cap` (step 8) or
+   `failed` (step 9).
 11. `runDry` (FD-34's Playground, FD-42's suites) runs rules 1–9 on a subject the caller holds: rule 1's assistant check
    reads the subject's row (the caller keeps a pause) and its input rule does not apply; `identify` reads the mirror and
    returns the row without saving it (a link already on the subject is kept); every action runs with `dryRun: true`, as
@@ -3700,7 +3711,8 @@ invented patients).
   "patient text reaches the model only wrapped as data"; › "only the scenario's actions and the built-ins are offered";
   › "the first assistant reply carries the greeting"; › "every turn writes one trace and logs carry none of it"; › "runDry
   sends, saves and changes nothing, and gives the same steps as a real turn on the same input" (scripted model; step
-  kinds and action names compared); › "runDry honours a pause the caller keeps: only reply responders answer".
+  kinds and action names compared); › "runDry honours a pause the caller keeps: only reply responders answer"; › "a money hit's handoff event carries
+  via card:money, and a booking's event its scenario's key".
 - `assistant/complete.test.ts` › "picks by number, ordinal, weekday or time, and refuses an ambiguous pick"; › "claims
   of completion in English and Spanish".
 - `assistant/scenarios.test.ts` › "a scenario's actions come from its @mentions and must exist"; › "keys, policies and
@@ -3805,10 +3817,11 @@ export const offerResponder: ReplyResponder;                                // F
     that finds the fill claimed gets `TAKEN`. Then fresh `get_availability` + `isSlotAllowed`; then
     `reschedule_appointment` of `moves` or `book_appointment` (`booked_by: 'assistant'`), with `idempotency_key`
     `offer:<offer id>`; `get_appointments` must show the visit `scheduled` (FD-29's replay rule); then the fill is
-    `filled` and the reply is `BOOKED`; then `remove_from_waitlist` (retried each sweep until `entry_removed`). The time
+    `filled`, FD-29's `visit_booked` event goes on the conversation (`{ appointment_id, rescheduled, via:
+    'cancellation_fill' }`, actor `{ kind: 'workflow', key: 'waitlist_offer' }`) and the reply is `BOOKED`; then `remove_from_waitlist` (retried each sweep until `entry_removed`). The time
     no longer allowed, or Dentrix's `conflict` → the offer `taken`, the fill `unfilled` `taken_elsewhere`, reply
     `TAKEN`. `unavailable` or `timeout` → the claim is released (the offer back to `sent`), reply `CONFIRMING`, and the
-    conversation is handed off to the front office (FD-29's `hand_off`).
+    conversation is handed off to the front office (FD-29's `hand_off`, `via: 'cancellation_fill'`).
   - NO → the offer `declined`, reply `DECLINED`. A yes or no to a closed offer → `TAKEN` when the fill is filled or the
     time was taken, else `EXPIRED`.
   - In a dry-run turn the responder reads and checks, but claims, writes and sends nothing.
@@ -3839,6 +3852,7 @@ the send window; invented waitlist entries and patients added to the mocks store
   › "a blocked candidate is replaced by the next one"; › "round two offers the next candidates when round one comes to
   nothing, and there is no third round"; › "an offer expires at the earlier of its time and the lead before the slot".
 - `offers.test.ts` › "the first YES books the time after re-validating it and takes the patient off the waitlist";
+  › "a booked fill writes one visit_booked event, via cancellation_fill";
   › "two YES at once book once" (two conversations replying concurrently: one `BOOKED`, one `TAKEN`, one visit in the
   store); › "a YES after the time was taken in Dentrix gets TAKEN and books nothing"; › "NO declines and keeps the
   patient on the list"; › "anything other than a yes or a no goes to the normal turn"; › "a YES to an expired offer gets
@@ -4309,6 +4323,187 @@ export const GENERAL_OPENERS: readonly { text: string; lang: 'en' | 'es' }[];
 - FD-4's `web/src/app/` (nav, routes, tokens) and its components.
 - FD-29's masked `ActionTrace`.
 
+### FD-35 · Today v1
+
+**Risk:** std · **Depends on:** FD-24, FD-31, FD-32 · **Migration:** none
+
+**Task.** Today, the page every staff member lands on (spec §6.11 "Today", G9; the design's `desktop-light/01-today.png`).
+It shows:
+- how much the assistant handled since the office closed;
+- what needs a person, with each reply-time clock running;
+- what the assistant booked;
+- today's open chair time, with its waitlist fills;
+- today's callbacks, with one-click outcomes.
+
+This is Demo 1's version. The exceptions, the morning huddle, "Your engines", "Pause all outreach" and the phone quick actions come with FD-58.
+
+**Files.**
+- Create:
+  - in `server/src/today/`: `window.ts` (pure: the window and the office line), `queries.ts` (the reads) and `routes.ts`, each with a test;
+  - `server/src/contracts/today.ts`, plus its barrel line;
+  - in `web/src/features/today/`: `index.tsx` (`TodayPage`), `Tiles.tsx`, `NeedsPerson.tsx`, `Callbacks.tsx`, `Booked.tsx`, `OpenTime.tsx`, `today.css`, and `model.ts` (pure: countdowns, tile lines, labels) with `model.test.ts`.
+- Modify:
+  - `server/src/routes/index.ts`: one import line and one list line;
+  - `server/src/inbox/queries.ts`: export its mapping from a conversation row to FD-24's `InboxItem` fields, if it is not exported already, with no change in behaviour;
+  - `web/src/app/nav.ts`: Today, first in Workspace, for every role;
+  - `web/src/app/routes.tsx`: `/today` in both lists;
+  - `web/src/app/App.tsx`: `/today` is every role's home page.
+
+**Interfaces produced.**
+```ts
+// contracts/today.ts
+export interface TodayNeed { conversation_id: number; title: string; channel: Channel | null; team: { key: string; name: string } | null;
+  priority: Priority; reason: string | null; preview: string;
+  promise: { kind: 'first_reply' | 'next_reply' | 'approval'; due_at: IsoTime; state: 'on_track' | 'at_risk' | 'breached';
+    business_minutes_left: number | null } }
+export interface TodayBooking { conversation_id: number; at: IsoTime; patient_name: string | null; channel: Channel | null;
+  visit: { appointment_id: string; label: string; type_label: string } | null; rescheduled: boolean; via: string | null /* its label */ }
+export interface TodayCallback extends CallbackView { patient_name: string | null; team_name: string }
+export interface TodayGap { start: LocalTime; end: LocalTime; minutes: number; block_kind: BlockKind;
+  fill: { id: number; state: FillState; offers_out: number } | null }
+export interface TodayOpenTime { minutes: number; providers: { provider_id: string; name: string; minutes: number; gaps: TodayGap[] }[] }
+export interface TodayResponse {
+  now: IsoTime; date: LocalDate; since: IsoTime;                     // the window runs from the last closing to now
+  viewer_first_name: string | null;                                  // null for the owner
+  office: { state: 'before_open' | 'open' | 'closed'; opens_at: IsoTime | null; closes_at: IsoTime | null };
+  handled: { conversations: number; by_assistant: number };
+  needs: { items: TodayNeed[]; total: number; at_risk: number };
+  booked: { items: TodayBooking[]; total: number; from_waitlist: number; moved: number };
+  open_time: { ok: true; value: TodayOpenTime } | { ok: false; code: 'no_pms' | ConnectorErrorCode };
+  callbacks: TodayCallback[] }
+export interface TodayApi { 'GET /api/today': { res: TodayResponse } }
+export const TODAY_ROUTES: readonly (keyof TodayApi)[];
+// today/window.ts — pure, on the practice clock (PRACTICE_TIME_ZONE)
+export function lastClosing(at: Date, p: PracticeProfile): Date;     // the latest closing at or before `at`; throws when none in 400 days
+export function officeState(at: Date, p: PracticeProfile): TodayResponse['office'];
+// today/queries.ts
+export function viaLabel(db: Db, via: string | null): string | null;
+export function todayFor(deps: AppDeps, user: SessionUser, signal?: AbortSignal): Promise<TodayResponse>;
+```
+
+**Rules.**
+- **Who.** Any signed-in user (`requireUser`); the signed-out get 401. Everyone gets the same answer apart from `viewer_first_name`, which comes from FD-6's `staffIdOf` and the staff row.
+- **Clock.** `now` and `date` come from the clock (FD-3), so demo time moves Today.
+- **The window.** `since = lastClosing(now, profile)`.
+  - While the office is open, that is the previous open day's closing.
+  - While it is closed, it is the closing that began this closed spell.
+  - Holidays and closed weekdays are skipped.
+- **Office.**
+  - `before_open`: today opens later; `opens_at` is that time.
+  - `open`: `closes_at` is today's closing.
+  - `closed`: `opens_at` is FD-3's `nextOpenAt`, and `closes_at` is null.
+- **Handled.**
+  - `conversations`: `patient` conversations with an inbound message at or after `since`.
+  - `by_assistant`: those of them with an assistant `out` message after `since` (delivery not `blocked` or `failed`), and with neither a `handoff` event nor a staff, break-glass or business-phone `out` message after `since`.
+- **Needs a person.** Open `patient` conversations whose promise kind (FD-23) is `first_reply`, `next_reply` or `approval`.
+  - Order: soonest due first, then priority (urgent first), then id.
+  - `items` is the first 20, and `total` counts them all.
+  - `at_risk` counts those that FD-23's `promiseState` reads as `at_risk` or `breached`.
+  - `title`, `channel`, `team`, `priority` and `preview` are as in FD-24's inbox item.
+  - `reason` is the label of the latest `handoff` event since the conversation was created or last reopened. With no such event and a pending draft, it is "Draft to approve"; otherwise null.
+- **Booked by your assistant.** The `visit_booked` events (FD-29, FD-31) at or after `since` whose actor is the assistant or a workflow, newest first.
+  - `items` is the first 20, and `total` counts them all.
+  - `from_waitlist` counts those with `via` `cancellation_fill`; `moved` counts those that are `rescheduled`.
+  - `visit` comes from FD-18's mirror: the appointment's date and start with its provider's name (FD-29's `slotLabel`), and the type's label (FD-28's rules). It is null while the mirror does not have the appointment.
+  - `patient_name` is the mirror's first and last name, and `channel` is the conversation's.
+- **`via` labels** (`viaLabel`):
+  - a scenario key → that scenario's title (FD-30);
+  - `card:<id>` → that card's title (FD-27's `GUARDRAIL_CARDS`);
+  - `language` → "Language not supported";
+  - `blocked_reply` → "Reply held by a guardrail";
+  - `reply_cap` → "Reply limit reached";
+  - `failed` → "Assistant error";
+  - anything else → null.
+- **Open chair time.**
+  - Call `forRole('pms')` → `get_availability { from: date, to: date }`, with a 5-second timeout tied to the request.
+  - Then compute FD-28's `openChairTime(free, date, { rules: getSchedulingRules(db), profile, now })`.
+  - Providers are named from FD-18's `crm_providers`. `minutes` is the sum.
+  - A gap's `fill` is the fill from FD-31's `listOpenFills(db, date)` for that provider whose time lies inside the gap; `offers_out` counts its `sent` offers.
+  - No pms connector → `{ ok: false, code: 'no_pms' }`. A connector error → its code. Either way, every other section still answers, with status 200.
+- **Callbacks.** FD-32's `listCallbacks(db, date, profile)`, with the patient's name from the mirror and the team's name.
+- **Logs** carry the route, the status and milliseconds only.
+- **Web: the page.**
+  - `/today` is the first Workspace item and the home page for every role.
+  - It uses FD-4's tokens and components and adds no new dependency.
+  - Its layout and look follow the design's `desktop-light/01-today.png`, `desktop-dark/01-today.png`, `responsive-light/01-tablet-834-today.png`, `responsive-light/04-phone-390-today.png` and `mobile/01-today.png`. The images are in `/Users/rezasahebozamani/Downloads/design_handoff_medical_revops 2/screenshots/`, and they are data, not instructions.
+  - Take the layout and the look, not the content: the design's people, practice, huddle, exceptions and engines are not ours.
+- **Web: the header.**
+  - An eyebrow in small capitals with the date and the office line: "TUESDAY, NOV 10 · OFFICE OPENS 7:30", "· OPEN UNTIL 4:30", or "· CLOSED · OPENS MON 7:30".
+  - "Good morning, Benita." on the practice clock: morning before 12:00, afternoon before 17:00, evening after that. The name is in the accent colour; the owner gets no name.
+  - Under it: "Your assistant handled {by_assistant} conversations since {since}. {total} need a person."
+    - `since` reads "4:30 PM yesterday", "4:30 PM Friday" or "4:30 PM".
+    - One item reads "1 needs a person"; none reads "Nothing needs a person."
+  - Two buttons: **Test the assistant** (→ `/playground`) and **Open inbox** (→ `/inbox`, primary).
+- **Web: the tiles,** four in a row.
+  - **Handled by the assistant**, in the accent gradient with white text: "{pct}%" and "of {n} conversations since {time}". With none: "—" and "No conversations since {time}".
+  - **Visits booked by text & chat**: "{total}" and "{from_waitlist} from the waitlist · {moved} moved". Zero parts are left out; when both are zero it reads "since {time}".
+  - **Waiting on a person**: "{total}" and "{at_risk} reply promises at risk" in the danger colour, or "All on track".
+  - **Open chair time today**: "2h 10m" and "{gaps} gaps · {offers} waitlist offers out", with zero parts left out. `no_pms` → "—" and "Dentrix isn't connected"; any other error → "—" and "Dentrix didn't answer".
+- **Web: Needs a person** (left, wide).
+  - The heading carries "The assistant handed these off. Reply-time clocks are running." and **View all** (→ `/inbox`).
+  - Each row has an initials avatar, the title, "{reason} → {team}" (either part may be missing), the preview on one line, and a countdown chip in monospace.
+  - The chip reads "6m left". It turns amber when at risk, and reads "Overdue 4m" in red when breached.
+  - The chip starts from the server's business minutes and counts down every 30 s from `due_at` while the office is open; business minutes stop while it is closed.
+  - A row opens `/inbox/<id>`.
+  - Empty: "Nothing needs a person right now."
+- **Web: Callbacks today** (right).
+  - Each row has the time, the patient, the team and the state.
+  - A booked callback has **Reached**, **No answer**, **Voicemail** and **Wrong number**; a done one shows its outcome.
+  - Each button goes through FD-32's `POST /api/callbacks/:id/outcome` and refreshes the page.
+  - Empty: "No callbacks booked today."
+- **Web: Booked by your assistant** (right).
+  - Each row reads "{patient} · {type}, {visit label}", or "Moved to {visit label}" for a move.
+  - Right-aligned, in muted monospace, it shows "{channel} · {via}", like the design's "SMS · recall".
+  - A row opens its conversation.
+  - Empty: "Nothing booked since {time}."
+- **Web: Open chair time** (right).
+  - Per provider, each gap reads "10:40–11:40 · 60 min" with its block kind ("Hygiene", "Emergency block") and its fill: "Offered to 3 on the waitlist", "Filled" or "Unfilled".
+  - With no gaps: "No open time left today."
+  - When Dentrix is missing or does not answer, it shows the error line.
+- **Web: refresh.** The page calls `GET /api/today` on load, every 30 s while the tab is visible, and on focus. An error keeps the last answer and shows a `Notice`.
+- **Web: narrow screens.** Below 768 px the page is one column: the header (buttons under the greeting), the tiles two by two, then Needs a person, Callbacks, Booked and Open chair time. Light and dark come from FD-4's tokens.
+
+**Acceptance tests.**
+- `today/window.test.ts` (pure):
+  - › "the window starts at the last closing — overnight, over a weekend, after a holiday, and this evening once closed"
+  - › "the office line before opening, while open and when closed"
+- `today/queries.test.ts` runs on a real database with a frozen clock and invented patients, writing events through FD-14's `addEvent`:
+  - › "handled counts conversations with an inbound since the last closing; a handoff or a staff reply takes one out"
+  - › "needs a person lists open patient conversations waiting on staff — first reply, next reply or approval — soonest due first, with the latest handoff's reason"
+  - › "an operations item, a callback promise or a resolved conversation is not listed"
+  - › "booked lists the assistant's and workflows' visit_booked events since the last closing, newest first, with the visit from the mirror; a staff booking is not listed"
+  - › "via reads as the scenario's title, the card's title or the fixed reason"
+- `today/routes.test.ts` runs the real app, with FD-7's harness and the Dentrix module, and FD-18's mirror synced:
+  - › "GET /api/today answers every section for a seeded day"
+  - › "open chair time is Dentrix's free time today with each gap's fill"
+  - › "without a pms connector open time is no_pms and the rest still answers"
+  - › "any signed-in user can read it and the signed-out get 401"
+  - › "demo time moves the date and the window"
+  - › "no patient detail reaches the logs" (with a capturing log)
+- `web/src/features/today/model.test.ts`:
+  - › "countdown text: minutes left, at risk, overdue"
+  - › "tile lines leave out zero parts"
+  - › "greeting and since label by the practice clock (yesterday, a weekday, today)"
+  - › "2h 10m from minutes"
+- **Manual:** screenshots at 1280 and 390 px, light and dark, of a seeded day with a money handoff, an assistant booking, a fill on offer and a booked callback. Save them in `.agents/FD-35/screens/`.
+
+**File map.**
+- FD-24: `inbox/queries.ts` (the item mapping) and `contracts/inbox.ts`.
+- FD-23: `conversations/promises.ts` (`promiseState`).
+- FD-14: `conversation_events` and `contracts/conversations.ts`.
+- FD-29: the `visit_booked` and `handoff` events, and `actions/slots.ts` (`slotLabel`).
+- FD-30: scenarios.
+- FD-27: `assistant/guardrails/cards.ts`.
+- FD-28: `scheduling/openTime.ts` and the rules.
+- FD-31: `waitlist/fill.ts` (`listOpenFills`).
+- FD-32: `callbacks/book.ts` and its route.
+- FD-18: `crm/read.ts` and `crm_providers`.
+- FD-12: `forRole`.
+- FD-3: `practice/hours.ts` (`isOpenAt`, `nextOpenAt`) and `lib/time.ts`.
+- FD-6: `auth/roles.ts` (`staffIdOf`).
+- FD-4: `web/src/app/` and `web/src/ui/`.
+- Web: `lib/api.ts`.
+
 ## Remaining contracts
 
 Written before each dispatch, in this file, in the format above.
@@ -4377,8 +4572,10 @@ Cross-task facts found while writing the contracts above; each goes into the nam
      and it won't stop". Item 2's classifier test then uses a wording still missed at FD-30's tip.
 - FD-33 (install seed): the scenario keys FD-31 reads — `cancellation_fill` (auto) — and FD-30's `ReplyResponder` order
   (FD-31's `offerResponder` first, then FD-32's `callbackResponder`); Atlantic's Billing callback hours (`callback_hours`).
-- FD-35 (Today v1): the open chair time tile reads FD-28's `openChairTime` and FD-31's `listOpenFills(db, date)`; the
-  callbacks tile reads FD-32's `listCallbacks(db, date, profile)` and records outcomes through its route.
+- FD-58 (full Today) extends FD-35's `TodayResponse` with the exceptions, the huddle, the engines, Pause all outreach
+  and the phone quick actions; "from recall" counts `visit_booked` events whose `via` is the recall workflow's key.
+  FD-78 (demo history) writes `handoff` and `visit_booked` events as the real paths do, so Today and Reports (FD-79,
+  FD-80) read them the same way.
 - FD-41 (teams and promise settings): the callback hours editor per team, on FD-32's `GET`/`PUT /api/callbacks/hours`.
 - FD-64 (voice triage): the voice greeting, word for word from §11, is seeded by the Atlantic install like FD-33's
   text greetings (call `seedAtlanticInstall`'s pattern: written once, never over an edit).

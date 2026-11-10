@@ -15,6 +15,10 @@ Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Ne
 
 ### Decisions
 
+- 2026-11-10 10:31 · FD-33 contract (my calls): the Atlantic setup is seeded once at boot and never over an admin's edit
+  (insert when absent; FD-87's demo reset re-runs it); FD-30's default assistant is neutral (human name `Dana`), so
+  real names stay in the install seed. Billing callback hours Mon–Fri 09:00–12:00 and 13:00–16:00; Erika sits in
+  Clinical, Benita leads Front Office and Billing; Emergency or broken tooth routes to Clinical, high priority.
 - 2026-11-10 10:11 · FD-31 contract (my calls): a YES or NO to a waitlist offer is read in code through a new FD-30 seam, reply
   responders, never by the model; FD-16's opt-in keywords (YES among them) act only on an opted-out address, or every
   "Reply YES" would be swallowed. No unsolicited "it's taken" text, since each candidate already had the day's one

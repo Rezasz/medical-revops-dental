@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation
-next: FD-6 and FD-11 (SEC) building · contracts FD-35 onward
+next: FD-6 and FD-11 (SEC) building · contracts FD-36 onward
 tests: main · server 908 passed | 3 todo · web 109/109 · smoke 2/2 (2026-11-10 10:54, quick gate after FD-5)
-updated: 2026-11-10 10:57 +04
+updated: 2026-11-10 10:59 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -26,7 +26,7 @@ reuse-map.md).
 
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
 - FD-6 · Staff, roles, break-glass owner, Atlantic staff seed (SEC) — general-purpose opus high id `a21e4b3ecfc003040`,
-  dispatched 10:57 from main `f610ba9` (worktree path in its progress file); progress `.agents/FD-6/progress.md` → report `.agents/FD-6/report.md`.
+  dispatched 10:57 from main `b8f14f6` (worktree path in its progress file); progress `.agents/FD-6/progress.md` → report `.agents/FD-6/report.md`.
 - FD-11 · Encrypted integrations store (SEC) — general-purpose opus high id `abc9ae320dd319e24`, dispatched 10:57; progress
   `.agents/FD-11/progress.md` → report `.agents/FD-11/report.md`. FD-6 and FD-11 both add `AUDIT_ACTIONS` and labels
   lines and edit `.env.example` (not on the union driver): resolve by keeping both at the second merge.
@@ -46,7 +46,7 @@ Next steps:
    first): FD-6 and FD-11 after FD-5; FD-90 and FD-14 after FD-6; FD-12 after FD-9 + FD-11; FD-17 after FD-10 +
    FD-13; FD-28 after FD-12; FD-15 after FD-11, FD-12, FD-13, FD-14; FD-18 after FD-10, FD-12, FD-91; then FD-16,
    FD-19–FD-26, FD-92 and on by their dependencies.
-5. Contracts in the plan: FD-1–FD-34, FD-53, FD-90, FD-91, FD-92. Next to write, in dispatch order: FD-35 onward.
+5. Contracts in the plan: FD-1–FD-35, FD-53, FD-90, FD-91, FD-92. Next to write, in dispatch order: FD-36 onward.
 6. Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — published 08:00 (snapshot 07:59, FD-4 merged).
    Data script and page in `.agents/article/` (`python3 -I .agents/article/progress-data.py <out-dir> --print`; update
    its BRANCHES / MERGED_CODE first). To refresh: upload the 8 JSON files as assets, `set` each `datasets/<id>` with the
@@ -192,15 +192,10 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   blocks it built (2026's pano eligible again 2028-01-01) would read wrong to an office manager. D0274 stays one per
   calendar year. Its duplicated `tool()` factory and hash helper wait for a later cleanup.
 
-- 2026-11-10 10:41 · FD-31 and FD-32 contract decisions moved to `docs/handoff-archive.md` (their contracts carry them).
+- 2026-11-10 10:41 · FD-31, FD-32 (and at 11:00 FD-33) contract decisions moved to `docs/handoff-archive.md` (their contracts carry them).
 
 - 2026-11-10 10:27 · FD-5 and FD-53 fix rounds (decisions at the end of each `review.md`): FD-5 takes M1, m1–m4 and a
   `/\d{7,}/` refusal for string audit values; FD-53 takes M1 and minors 1–6 (cheap now, and FD-54–FD-56 show them).
-
-- 2026-11-10 10:31 · FD-33 contract (my calls): the Atlantic setup is seeded once at boot and never over an admin's edit
-  (insert when absent; FD-87's demo reset re-runs it); FD-30's default assistant is neutral (human name `Dana`), so
-  real names stay in the install seed. Billing callback hours Mon–Fri 09:00–12:00 and 13:00–16:00; Erika sits in
-  Clinical, Benita leads Front Office and Billing; Emergency or broken tooth routes to Clinical, high priority.
 
 - 2026-11-10 10:39 · FD-34 contract (my calls): the Playground runs turns through a new FD-30 entry point, `runDry`, on a
   subject the playground holds (its own sessions, messages and turns; conversation id = −session id), so a test
@@ -208,6 +203,13 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   loses `dry_run`. Playing a chosen patient is pre-linked and verified on every channel; a new number is unknown.
   A pause carries across the session as in a real conversation. Scenarios gain `openers` (FD-30, seeded by FD-33),
   and the classifier returns a one-line `reason` for the trace. FD-34 takes migration 018 (next free: 019).
+
+- 2026-11-10 10:59 · FD-35 contract (my calls): a booking and a handoff each leave a conversation event (`visit_booked`,
+  `handoff`) carrying `via` — the scenario, guardrail card, engine reason or workflow behind it — so Today lists what
+  the assistant booked by channel and why each conversation needs a person ("Money → Billing") without parsing turn
+  traces, and Reports can count the same events later; FD-14 exports `addEvent`, FD-29 writes both, FD-30 and FD-31
+  pass `via`. Today's window runs from the last closing. "Handled by the assistant" counts conversations with an
+  inbound since then that got an assistant reply with no handoff and no staff reply. FD-35 now waits on FD-32 too.
 
 ## Follow-ups
 - FD-17 re-review minor 1 (`.agents/FD-17/rereview.md`): the simulator keeps the previous patient's email subject
