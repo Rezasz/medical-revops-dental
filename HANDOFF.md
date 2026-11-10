@@ -29,8 +29,10 @@ In flight (dispatched 06:35 from main at `02d1e55`; worktree `.claude/worktrees/
   `.agents/FD-1/progress.md`.
 - FD-8 · PMS entities and mock Dentrix generator — implementer done 06:46 (report `.agents/FD-8/report.md`,
   commit `cda0d06`); in review by `reviewer` id `a7c3ad251f55fc3aa` (progress `.agents/FD-8/review-progress.md`).
-- FD-27 · Guardrail detectors and plants runner (SEC) — `general-purpose`, opus, high, id `ac771065940d16022`;
-  progress `.agents/FD-27/progress.md`.
+- FD-27 · Guardrail detectors and plants runner (SEC) — implementer done 06:51 (report `.agents/FD-27/report.md`,
+  commits `ea00027`, `a210780`); in security review by `general-purpose` opus id `a6e5f04c633e7ee21` (progress
+  `.agents/FD-27/review-progress.md`; it runs the plants in the throwaway worktree `~/Developer/fd27-plants` and
+  removes it — if that folder is left behind after a restart, remove it, never merge it).
 Each hand-back is saved to `.agents/FD-N/report.md` before anything else. Uncommitted: HANDOFF.md (this note).
 
 Next steps:
@@ -86,7 +88,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-24 | Inbox API | todo | | |
 | FD-25 | Inbox web: list and thread | todo | | |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
-| FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | active | 2026-11-10 06:34 | |
+| FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | review | 2026-11-10 06:34 | |
 | FD-28 | Scheduling rules and slot finder | todo | | |
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | todo | | |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | todo | | |

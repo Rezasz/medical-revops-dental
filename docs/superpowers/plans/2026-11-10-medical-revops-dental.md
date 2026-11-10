@@ -1119,6 +1119,94 @@ the contract's output schema):
 **File map.** FD-9's `server/src/integrations/contracts/pms.ts`, `server/src/mocks/dentrix/` (`module.ts`, `read.ts`,
 `read.test.ts` for the test pattern); FD-7's `server/src/mocks/store.ts` and `mcp.ts`.
 
+### FD-11 · Encrypted integrations store
+
+**Risk:** SEC · **Depends on:** FD-5 · **Migration:** `009_integrations.sql`
+
+**Task.** The store behind every integration (spec §6.2): one row per integration — kind, provider, role, name,
+non-secret config, enabled, test status — with its secrets sealed by AES-256-GCM under `SETTINGS_KEY` from the
+environment, write-only through an admin API, never returned, never logged, every change audited. A provider registry
+in code says which config fields and which secret names each provider takes. No screen here (FD-83); FD-12 adds
+connectors on top and FD-15 adds channel providers.
+
+**Files.**
+- Create: `server/migrations/009_integrations.sql`, `server/src/integrations/crypto.ts`, `store.ts`, `providers.ts`
+  (each with a test), `server/src/contracts/integrations.ts`, `server/src/routes/integrations.ts` (+test),
+  `plants/integrations.plants.json`.
+- Modify: `server/src/env.ts` (`SETTINGS_KEY`: required, base64 of exactly 32 bytes; the error names the variable and
+  never echoes it), `.env.example` (`SETTINGS_KEY=` blank, with a comment on generating one with `openssl rand
+  -base64 32`), `server/test/helpers.ts` (`testEnv` gets a fixed test key), the barrel and route registry (one line
+  each), `server/src/contracts/audit.ts` (the actions below, one line each).
+
+**Schema.** `integrations(id INTEGER PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('llm','channel','connector')),
+provider TEXT NOT NULL, role TEXT, name TEXT NOT NULL UNIQUE, config TEXT NOT NULL DEFAULT '{}', enabled INTEGER NOT
+NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'untested' CHECK (status IN ('untested','ok','error')), last_tested_at
+TEXT, last_error_class TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`; a partial unique index so at most
+one enabled connector holds a role (`ON integrations(role) WHERE kind = 'connector' AND enabled = 1`);
+`integration_secrets(integration_id INTEGER NOT NULL REFERENCES integrations(id) ON DELETE CASCADE, name TEXT NOT NULL,
+sealed TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (integration_id, name))`.
+
+**Interfaces produced.**
+```ts
+// crypto.ts — node:crypto only
+export function parseSettingsKey(b64: string): Buffer;                       // exactly 32 bytes, else throws
+export function sealSecret(plain: string, key: Buffer, aad: string): string;  // 'v1:' + iv:ciphertext:tag, base64url; fresh 12-byte IV
+export function openSecret(sealed: string, key: Buffer, aad: string): string; // throws SecretOpenError on any mismatch
+export class SecretOpenError extends Error {}
+// aad = `integration:${id}:${secretName}` — a sealed value only opens on its own row and field
+// providers.ts — one entry per line; FD-12 and FD-15 add theirs
+export interface ProviderSpec { kind: 'llm' | 'channel' | 'connector'; label: string; config: z.ZodObject; secrets: readonly string[]; roles?: readonly string[] }
+export const PROVIDERS: Record<string, ProviderSpec>; // now: openai, deepinfra (llm; secret api_key; config {})
+// store.ts
+export interface IntegrationView { id: number; kind: 'llm' | 'channel' | 'connector'; provider: string; role: string | null; name: string;
+  config: Record<string, unknown>; enabled: boolean; status: 'untested' | 'ok' | 'error'; last_tested_at: IsoTime | null;
+  last_error_class: string | null; secrets: { name: string; set: boolean; updated_at: IsoTime | null }[] }
+export function listIntegrations(db: Db): IntegrationView[];
+export function getIntegration(db: Db, id: number): IntegrationView | null;
+export function createIntegration(db: Db, input: { kind; provider; role?: string | null; name: string; config: unknown }): IntegrationView; // config validated by the provider's schema
+export function updateIntegration(db: Db, id: number, patch: { name?: string; config?: unknown }): IntegrationView;
+export function setEnabled(db: Db, id: number, enabled: boolean): IntegrationView; // a second enabled connector for a role throws RoleTakenError
+export function setSecret(db: Db, key: Buffer, id: number, name: string, value: string): void; // name must be in the provider's secrets
+export function clearSecret(db: Db, id: number, name: string): void;
+export function readSecret(db: Db, key: Buffer, id: number, name: string): string | null;     // server-internal only; never reaches a route
+export function recordTest(db: Db, id: number, result: { ok: true } | { ok: false; errorClass: string }): IntegrationView;
+// testing — the per-kind tester registry; FD-12 registers connectors
+export type IntegrationTester = (view: IntegrationView, secret: (name: string) => string | null, signal: AbortSignal) => Promise<{ ok: true } | { ok: false; errorClass: string }>;
+export const INTEGRATION_TESTERS: Partial<Record<string, IntegrationTester>>; // keyed by provider
+```
+Routes (admin only; staff 403, signed out 401; `contracts/integrations.ts` holds `IntegrationsApi` and
+`INTEGRATIONS_ROUTES`): `GET /api/integrations` → `{ integrations: IntegrationView[] }`; `POST /api/integrations`;
+`PATCH /api/integrations/:id`; `PUT /api/integrations/:id/secrets/:name` `{ value: string (1–4096) }` → 204;
+`DELETE /api/integrations/:id/secrets/:name` → 204; `POST /api/integrations/:id/enable` and `/disable` (409
+`role_taken`); `POST /api/integrations/:id/test` → the view after recording the result (a provider with no tester →
+409 `no_tester`; a tester that throws or passes 15 s → `error` with its class name).
+Audit actions (added to `AUDIT_ACTIONS`): `integration.create` [kind, provider], `integration.update` [fields],
+`integration.secret_set` [secret], `integration.secret_clear` [secret], `integration.enable` [], `integration.disable`
+[], `integration.test` [status] — target `integration:<id>`.
+
+**Acceptance tests.**
+- `crypto.test.ts` › "seals and opens a secret"; › "two seals of the same secret differ"; › "a tampered IV,
+  ciphertext or tag does not open"; › "a wrong key does not open"; › "a value sealed for one row or field does not
+  open on another" (aad); › "the settings key must be 32 bytes" (31 and 33 throw).
+- `store.test.ts` (a real database file) › "the plaintext secret is nowhere in the database file": set
+  `sk-test-PLAINTEXT-123456789`, checkpoint the WAL, read the file's bytes → the string is absent and `readSecret`
+  returns it; › "config is validated by the provider's schema"; › "a secret name the provider does not take is
+  refused"; › "one enabled connector per role" (the second `setEnabled` throws `RoleTakenError`); › "deleting an
+  integration deletes its secrets".
+- `routes/integrations.test.ts` (the real app) › "no response ever carries a secret": after setting one, `GET` and
+  every write route's response contain neither the value nor any 8-character substring of it, and show `set: true`;
+  › "staff get 403 on every integrations route and the signed-out get 401"; › "secret changes are audited by name
+  only" (no audit row contains the value); › "nothing logged carries the secret" (build the app with a capturing log
+  stream at debug level, set a secret, scan every line); › "test records ok, error class, or no_tester".
+- `env.test.ts` › "SETTINGS_KEY is required and must decode to 32 bytes".
+- `plants/integrations.plants.json`, at least: seal with an empty aad; return the sealed or plain value in
+  `IntegrationView`; drop the admin guard on `PUT …/secrets/:name`; drop the partial unique index from
+  `009_integrations.sql`; log the request body in the secrets route.
+
+**File map.** `server/src/env.ts` (the schema and `parseEnv` error style); `server/src/app.ts` `createLogger`
+(redaction, the stream parameter); `server/src/db/settings.ts` (storage style); FD-5's `server/src/audit/index.ts` and
+`contracts/audit.ts`; FD-2's barrel and route registry; `server/test/helpers.ts`.
+
 ---
 
 ## Remaining contracts
@@ -1138,3 +1226,7 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   and the lead `demo` flag (kept by FD-1).
 - FD-17 (Dentrix appointment book): signing an incomplete note is a mocks-only action on the book page ("sign"), not
   a PMS tool — the app only ever asks staff to sign in Dentrix.
+- FD-30 (engine): a message that names the human ("Hi Benita, running late") is a person request and hands off —
+  intended, the greeting promises "say Benita any time". FD-27's fixed messages fill `{human_name}` and fall back to
+  "our team" when no name is set.
+- FD-38 (guardrails screen): outbound impersonation has no card of its own; its rule sits in the person_request card.
