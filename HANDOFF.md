@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M1 Practice system and channels → M2 Patients
-next: FD-29 fix 1, FD-24, FD-96 re-review 2 running; FD-97 fix 1 next; then FD-98, FD-92, FD-25, FD-26, FD-99
+next: FD-24, FD-96 re-review 2, FD-29 re-review running; FD-97 fix 1 next; then FD-98, FD-92, FD-25, FD-26, FD-99
 tests: main · server 1286 passed | 3 todo · web 152/152 · smoke 2/2 (2026-11-10 18:59, quick gate at f760be9 after FD-21; full gate green at 288adf2)
-updated: 2026-11-10 20:40 +04
+updated: 2026-11-10 20:36 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -32,7 +32,10 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   `confirm:<id>` answer after a reschedule; Major 2 a household pick never expires; minors 3–7; plants 16/16 shipped,
   20/27 extra (`review.md`). Consultant general-purpose opus xhigh `a3be679f49d70165c` dispatched 19:08 decides D1 pick
   lifetime, D2 lock per number, D3 register disclosure, D4 refreshPatient gap → `consultant.md` (19:12, see Decisions).
-  Fix 1 general-purpose opus high `ae8ac1f5f91f960be` dispatched 20:14 → `fix1-report.md`, brief `fix1-brief.md`.
+  Fix 1 general-purpose opus high `ae8ac1f5f91f960be` done 20:34: 8 commits to `147841f` (confirm re-read, slot op keys,
+  D1–D3, trace masking by schema, item-7 tests; 30 plants), gate green (server 1361 passed | 3 todo) (`fix1-report.md`).
+  Re-review (SEC) general-purpose opus high `aa12fb627db76b8c2` dispatched 20:36 → `rereview.md`, brief `rereview-brief.md`,
+  plants in `~/Developer/fd29-rr-plants`.
 - FD-96 · Opt-out words past the 256-character guard (SEC) — worktree `agent-a7f32a925a517e40b` (branch
   `worktree-agent-a7f32a925a517e40b`), base `3dc9ba6`. Implement `a7f32a925a517e40b` done 18:36: 4 commits to `72fb583`,
   gate green (server 1313 passed | 3 todo); it removed FD-16's plant `fix2-a-keyword-length-unbounded` and times the
@@ -75,13 +78,14 @@ Next steps:
 3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
    first (FD-22 checked 17:34: the contract's `gate/send.ts` is `gate/gate.ts`; `auth/pins.ts` and `handover/index.ts`
-   already call `sendToNumber`, settled in its brief). In build: FD-29 fix 1, FD-24, FD-96 re-review 2; FD-97 fix 1 waits for a slot. Ready next, in order:
+   already call `sendToNumber`, settled in its brief). In build: FD-24, FD-96 re-review 2, FD-29 re-review; FD-97 fix 1 waits for a slot. Ready next, in order:
    FD-24 (std, on the Demo 1 path: FD-24 → FD-92 → FD-30) and FD-98 (SEC); briefs ready in `.agents/FD-24/brief.md` and
    `.agents/FD-98/brief.md`; replace `BASE_SHA` and `MERGED_UP_TO` at dispatch. FD-24's contract took FD-16's
    reconcile of sends left reserved (`25628a1`). FD-97 fix 1 (brief `.agents/FD-97/fix1-brief.md`) takes the next free
    slot. FD-92 (SEC) after FD-24 merges: brief ready in `.agents/FD-92/brief.md` (fill `BASE_SHA`, `MERGED_UP_TO`).
    FD-92 and FD-98 share `gate/scan.test.ts`, `wa/sender*.ts` and `plants/whatsapp.plants.json`: never at once, and
-   FD-92 (Demo 1 path) goes first when both are ready. Then FD-25, FD-26, FD-99 and on, by their dependencies. FD-89
+   FD-92 (Demo 1 path) goes first when both are ready. FD-99 (std) after FD-29 merges: brief ready in
+   `.agents/FD-99/brief.md`. Then FD-25, FD-26 and on, by their dependencies. FD-89
    runs last.
 5. Contracts in the plan: FD-1–FD-62, FD-90–FD-99 (FD-99 added 20:2x, `8d81fdd`, with FD-29's and FD-30's amendments) (M4b integrated 13:4x). Next to write: M6 (drafting since 20:24), then
    M5 on M6's interfaces, then M7, before their dispatch. Dispatch orders for M3b, M4a and M4b are in the plan's notes.
@@ -150,7 +154,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | done | 2026-11-10 06:34 | 2026-11-10 09:56 |
 | FD-28 | Scheduling rules and slot finder | done | 2026-11-10 14:17 | 2026-11-10 15:09 |
-| FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | fix | 2026-11-10 18:03 | |
+| FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | review | 2026-11-10 18:03 | |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | todo | | |
 | FD-31 | Waitlist and cancellation fill | todo | | |
 | FD-32 | Staff callbacks | todo | | |
