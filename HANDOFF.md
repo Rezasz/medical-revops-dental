@@ -3,7 +3,7 @@ status: active
 phase: FD · M0 Foundation → M1 Data and connectors
 next: FD-12, FD-90 (SEC) and FD-14 implementing · M4a contracts drafting
 tests: main · server 964 passed | 3 todo · web 113/113 · smoke 2/2 (2026-11-10 11:51, full gate after FD-6)
-updated: 2026-11-10 11:55 +04
+updated: 2026-11-10 12:07 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -27,7 +27,9 @@ reuse-map.md).
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
 - FD-12 · Connector registry, role contracts, contract check, URL safety (SEC) — implementer (general-purpose opus
   high, worktree) id `ae540efcca022fcd4`, dispatched 11:55 → `.agents/FD-12/report.md`; carries FD-11's re-review minors.
-- FD-14 · Conversation core (std) — `implementer` (worktree) id `a811629116ba89392`, dispatched 11:55 → `.agents/FD-14/report.md`.
+- FD-14 · Conversation core (std) — `implementer` `a811629116ba89392` done 12:06: 1 commit `4450fe5`, gate green (server
+  994 passed | 3 todo, web 113, smoke 2), report `.agents/FD-14/report.md` (171,866 tokens, 45 tool uses, 9.2 min). Review
+  (`reviewer`) id `a59ec7e68a184bddb`, dispatched 12:07 → `.agents/FD-14/review.md`.
 - FD-90 · Staff password sign-in and team management (SEC) — implementer (general-purpose opus high, worktree)
   id `ac352bc085bf0b807`, dispatched 11:55 → `.agents/FD-90/report.md`; carries FD-6's n1 (the seed's IMMEDIATE transaction).
   FD-12 and FD-90 each add one line to `contracts/audit.ts` and `web/src/features/audit/labels.ts`: keep both at
@@ -92,7 +94,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-11 | Encrypted integrations store | done | 2026-11-10 10:56 | 2026-11-10 11:47 |
 | FD-12 | Connector registry, role contracts, contract check, URL safety | active | 2026-11-10 11:55 | |
 | FD-13 | Mock SMS and email providers | done | 2026-11-10 09:16 | 2026-11-10 09:54 |
-| FD-14 | Conversation core (patient and operations kinds), teams, labels | active | 2026-11-10 11:55 | |
+| FD-14 | Conversation core (patient and operations kinds), teams, labels | review | 2026-11-10 11:55 | |
 | FD-15 | Channel abstraction and signed inbound webhooks | todo | | |
 | FD-16 | Send gate: kill switch, window, caps, opt-outs, demo allowlist | todo | | |
 | FD-17 | Patient simulator and Dentrix appointment book (mocks pages) | done | 2026-11-10 10:08 | 2026-11-10 10:51 |
