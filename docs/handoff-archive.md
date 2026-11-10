@@ -2,6 +2,14 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 17:55: FD-95's in-flight note (merged as `b226aa6`)
+
+- FD-95 · Mock Dentrix: lapsed patients (std) — worktree `agent-a2bdf73489b2a12c3` (branch
+  `worktree-agent-a2bdf73489b2a12c3`), base `04e8725`. Implement `a2bdf73489b2a12c3` done 17:30: `c7e854d`, gate green
+  (server 1258 passed | 3 todo); decisions in `.agents/FD-95/decision.md` (Q1: the weaker other-date test stands; the
+  edge hold accepted, subject to review). Review `reviewer` `abf4dd0d9bb90fb23` 17:34: APPROVED 17:53
+  (plants 5/5; eligible never under 45 over two years against 30; three minors, see Follow-ups). Squash-merging 17:54.
+
 ## Moved 2026-11-10 17:34: FD-16's in-flight note (merged as `57cfd9e`)
 
 - FD-16 · Send gate: kill switch, window, caps, opt-outs, demo allowlist (SEC) — worktree `agent-a425e87f30ce30d15`

@@ -3,7 +3,7 @@ status: active
 phase: FD · M1 Practice system and channels → M2 Patients
 next: FD-22 and FD-20 building, FD-95 in review; then FD-29, FD-96 and FD-21
 tests: main · server 1305 passed | 3 todo · web 128/128 · smoke 2/2 (2026-11-10 17:28, full gate at 57cfd9e after FD-16)
-updated: 2026-11-10 17:34 +04
+updated: 2026-11-10 17:56 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -25,19 +25,18 @@ published at https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (Next steps 6). D
 reuse-map.md).
 
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
-- FD-20 · Patients list, filters, record panel (std) — `implementer` `a78ffcc75e0e98251`, worktree `agent-a78ffcc75e0e98251` (branch
-  `worktree-agent-a78ffcc75e0e98251`), base `04e8725`, dispatched 17:20 → `report.md`; brief `.agents/FD-20/brief.md`.
-- FD-95 · Mock Dentrix: lapsed patients (std) — worktree `agent-a2bdf73489b2a12c3` (branch
-  `worktree-agent-a2bdf73489b2a12c3`), base `04e8725`. Implement `a2bdf73489b2a12c3` done 17:30: `c7e854d`, gate green
-  (server 1258 passed | 3 todo); decisions in `.agents/FD-95/decision.md` (Q1: the weaker other-date test stands; the
-  edge hold accepted, subject to review). Review `reviewer` `abf4dd0d9bb90fb23` dispatched 17:34 → `review.md`
-  (plants in `~/Developer/fd95-plants`, removed after).
-- FD-22 · WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop (SEC) — general-purpose opus
-  high `a7eda452e21e8337d`, worktree `agent-a7eda452e21e8337d` (branch `worktree-agent-a7eda452e21e8337d`), base
-  `57cfd9e`, dispatched 17:34 → `report.md`; brief `.agents/FD-22/brief.md`.
+- FD-20 · Patients list, filters, record panel (std) — worktree `agent-a78ffcc75e0e98251` (branch
+  `worktree-agent-a78ffcc75e0e98251`), base `04e8725`. Implement `a78ffcc75e0e98251` done 17:53: 3 commits to `b26e851`, gate
+  green (web 138/138); decisions in `.agents/FD-20/decision.md`. Review `reviewer` `adbd7c425b2e07f6a` dispatched 17:54 → `review.md`
+  (plants in `~/Developer/fd20-plants`).
+- FD-22 · WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop (SEC) — worktree `agent-a7eda452e21e8337d`
+  (branch `worktree-agent-a7eda452e21e8337d`), base `57cfd9e`. Implement `a7eda452e21e8337d` (general-purpose opus high)
+  done 17:56: 6 commits to `7de20c9`, gate green (server 1277 passed | 3 todo), 15 plants written; decisions in
+  `.agents/FD-22/decision.md`. SEC review `a1cdbf372efce7a80` (general-purpose opus high) dispatched 17:56 → `review.md` (plants in
+  `~/Developer/fd22-plants`, removed after).
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
-  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1), FD-19 (`04e8725`), FD-16 (`57cfd9e`). Last full gate:
-  `57cfd9e` (after FD-16) green 17:28 (`.agents/FD-16/full-gate.log`). Merges since then: none.
+  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1), FD-19 (`04e8725`), FD-16 (`57cfd9e`), FD-95 (`b226aa6`). Last full gate:
+  `57cfd9e` (after FD-16) green 17:28 (`.agents/FD-16/full-gate.log`). Merges since then: FD-95.
 Uncommitted: HANDOFF.md (this note).
 
 Next steps:
@@ -99,11 +98,11 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-17 | Patient simulator and Dentrix appointment book (mocks pages) | done | 2026-11-10 10:08 | 2026-11-10 10:51 |
 | FD-18 | CRM sync from Dentrix | done | 2026-11-10 14:17 | 2026-11-10 15:56 |
 | FD-19 | Patients API with view audit | done | 2026-11-10 15:58 | 2026-11-10 17:20 |
-| FD-20 | Patients list, filters, record panel | active | 2026-11-10 17:20 | |
+| FD-20 | Patients list, filters, record panel | review | 2026-11-10 17:20 | |
 | FD-21 | Patient page (thin) | todo | | |
-| FD-95 | Mock Dentrix: lapsed patients for Dormant and Reactivation | review | 2026-11-10 17:20 | |
+| FD-95 | Mock Dentrix: lapsed patients for Dormant and Reactivation | done | 2026-11-10 17:20 | 2026-11-10 17:55 |
 | FD-96 | Opt-out words past the 256-character guard | todo | | |
-| FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | active | 2026-11-10 17:34 | |
+| FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | review | 2026-11-10 17:34 | |
 | FD-23 | Reply-time promises in business minutes; teams and labels API | done | 2026-11-10 12:38 | 2026-11-10 13:19 |
 | FD-24 | Inbox API | todo | | |
 | FD-25 | Inbox web: list and thread | todo | | |
@@ -293,3 +292,9 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   than 252 characters in its paragraph (NBSPs, a dash rule). Fix: trim the ends with a linear code-point scan, then drop
   the bound; one test per shape. FD-22 does not touch it (the handler reads SMS and email only, as the spec says), so
   it is filed as FD-96 (SEC, after FD-16).
+- 2026-11-10 17:54 · FD-95 review minors (`.agents/FD-95/review.md`): the edge hold leaves `recall_due` short of the
+  interval (realism only); the command beside `BEFORE_FD95` needs its ids filled in; `=buildHistory` lacks a space.
+- 2026-11-10 17:54 · FD-20: the web sends no `Idempotency-Key` on patient edit and add (`lib/api.ts` has no header option).
+- 2026-11-10 17:56 · For FD-92: remove `handover/index.ts` and `ai/engine.ts` from `gate/scan.test.ts`'s `sendToNumber`
+  allowed list when the leads core goes. For FD-30: the trigger fires for media with no text; the runner must not
+  answer a bare placeholder.
