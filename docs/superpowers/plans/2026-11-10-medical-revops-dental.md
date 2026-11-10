@@ -107,6 +107,11 @@ These go first in every dispatch prompt, word for word.
   `pnpm --filter server exec vitest run <path>` / `pnpm --filter web exec vitest run <path>`; the gate is
   `pnpm -r typecheck && pnpm -r build && pnpm -r test`. Send long output to a file in your scratch folder and paste the
   summary lines (`Test Files …`, `Tests …`) with their counts.
+- On the coding server (since 2026-11-11, PM ruling 10), every full suite takes one shared lock and runs packages one
+  at a time:
+  `flock -w 2700 /home/coder/projects/medical-revops-dental/.agents/gate.lock bash -c 'W=<worktree>; pnpm --dir $W -r typecheck && pnpm --dir $W -r build && pnpm --dir $W -r --workspace-concurrency=1 test'`.
+  - Single-file runs and plant runs take no lock.
+  - A test in the task's own files that takes over 7.5 s alone is a review finding.
 
 **Security-critical tasks** (marked SEC) also commit a planted-defect file `plants/<area>.plants.json` (format in
 FD-27). Implementers write it but never run it; the reviewer runs it in a throwaway worktree with
@@ -117,7 +122,8 @@ FD-27). Implementers write it but never run it; the reviewer runs it in a throwa
   dependency, a spec question — stop and return it as a question instead of doing it.
 - Commit on your branch with Conventional Commits (`feat(area): …`, lowercase imperative); end each message with
   the trailer line `Task: FD-<n>` in the last paragraph.
-- Append one line per finished step to `/Users/rezasahebozamani/Projects/Dental LeadDeck/.agents/FD-<n>/progress.md`.
+- Append one line per finished step to `/home/coder/projects/medical-revops-dental/.agents/FD-<n>/progress.md` (on the
+  Mac it was `/Users/rezasahebozamani/Projects/Dental LeadDeck/.agents/FD-<n>/progress.md`).
 - Never push, never touch remotes, never run git in another worktree, never `cd` outside your worktree.
 - Return the final report as text: branch and worktree path, commits (`git log --oneline <base>..HEAD`), files
   changed, tests added (names) with red-then-green evidence, gate summary lines with counts, decisions you made,
@@ -141,6 +147,10 @@ FD-27). Implementers write it but never run it; the reviewer runs it in a throwa
   and Claude-Session lines; then remove the worktree and branch.
 - Gate after every merge on main: `pnpm -r typecheck && pnpm -r test` (the full suite runs in seconds). Milestone
   gates add `pnpm -r build` and every plants file, run in `~/Developer/dental-gate` on the merged commit.
+  - On the coding server, full gates run in `.claude/worktrees/gate`, a detached worktree. It sits on the projects
+    volume, which holds the pnpm store.
+  - These gates also take the shared lock in the Conventions. The server suite takes ~3 min here, against 73 s on the
+    Mac.
 - At most 3 agents that run builds or suites at once. Never two tasks that edit the same non-union file at once.
   In M7 that means never FD-83, FD-85 and FD-87 together: all three edit `web/src/features/settings/index.tsx`,
   and each edits `server/src/main.ts`.
@@ -3159,6 +3169,16 @@ No screen's layout or behaviour changes.
 **Review.** Also check `ChannelRegistry`'s public surface: no getter hands out a provider, so `forChannel` stays the
 only way to one.
 
+**Amended 2026-11-11 (PM consult 1, rulings 1–3; the review's B1, M1, m1 and m2).**
+- **The import scan.** It flags every relative string literal that resolves to a provider module. Discovery handles
+  `export default` and commented export forms.
+- **New acceptance test.** › "the channel registry's exports are listed, so a new one is reviewed".
+- **New plants**, in `plants/gate.plants.json`, each with test `server/src/gate/scan.test.ts`:
+  - `provider-discovery-misses-default-export`;
+  - `provider-import-scan-keyword-only`;
+  - `registry-exports-unchecked`.
+- **For FD-89.** The WhatsApp shutdown gaps N1d and N1e, which predate FD-98, are a follow-up.
+
 ### FD-22 · WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop
 
 **Risk:** SEC · **Depends on:** FD-14, FD-15, FD-16 · **Migration:** 013
@@ -3782,6 +3802,21 @@ labels API; `web/src/features/patients/` (FD-20's `PatientsList.tsx` split-view 
 `web/src/ui/index.tsx`; `web/src/lib/` (`api.ts`, `format.ts` with `initials`, `CHANNEL_LABELS`, `shortDate`,
 `useMediaQuery.ts`, `usePolling.ts`).
 
+**Amended 2026-11-11 (PM consult 1, rulings 4–8; the review's F1–F5).**
+- **The composer.** A 4xx refusal is an answer. A 5xx, a dropped connection or an abort keeps the reference. Only an
+  `ApiError` below 500 counts as an answer. The gate deduplicates a repeated `client_ref`, so reusing one never sends
+  twice.
+- **Interfaces.** These gain:
+  - `mergeEarlier(current, earlier)` for "Load earlier": on a tie, the server's order wins. `mergeEntries` stays for
+    the poll.
+  - `isAnswer(err)`.
+  - the reference keeper's `failed(err)`.
+  - `cardPreview(item)`, which drops a preview that repeats the card's title. The fix is web only; FD-24's
+    `previewOf` is unchanged.
+- **Files.** Files gain `web/src/features/patients/patients.css`, for the one row-link rule `a.prow__what`.
+- **Accepted.** The edge where two answers are lost and the text is then edited back to its first words.
+- **Follow-up.** The design's operations summary line is decided at FD-54's dispatch.
+
 ### FD-26 · Inbox web: record panel, notes, drafts, resolve
 
 **Risk:** std · **Depends on:** FD-25, FD-20, FD-100 · **Migration:** none
@@ -4172,6 +4207,13 @@ and FD-30, which relies on the same lookup.
 
 **File map.** FD-18's `crm/store.ts`, `crm/read.ts` and `crm/sync.ts`; `lib/phone.ts`; FD-29's `actions/identity.ts`;
 FD-100's `inbox/actions.ts` (`staffLinkTier`).
+
+**Amended 2026-11-11 (PM consult 1, rulings 9 and 10).**
+- **Files.** Files gain `server/src/crm/sync.test.ts`, for two things:
+  - FD-99's N1 test;
+  - the split of FD-99's re-read test (L990), whose cases run as separate tests with the same assertions and no
+    raised timeout. On this server the test took 11.5 s alone and 19 s under load, against vitest's 15 s.
+- **Plants.** They gain `reread-checkpoint-before-apply-dropped`.
 
 ### FD-30 · Assistant engine: identify, scenarios, policies, completion check, guards, trace
 
