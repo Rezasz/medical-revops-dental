@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation
-next: FD-6 and FD-11 (SEC) in re-review · then FD-12, FD-14, FD-90
-tests: main · server 908 passed | 3 todo · web 109/109 · smoke 2/2 (2026-11-10 10:54, quick gate after FD-5)
-updated: 2026-11-10 11:45 +04
+next: FD-6 (SEC) in re-review · FD-12 (SEC) dispatching · then FD-14, FD-90
+tests: main · server 939 passed | 3 todo · web 109/109 · smoke 2/2 (2026-11-10 11:47, quick gate after FD-11)
+updated: 2026-11-10 11:49 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -31,15 +31,8 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   (M1 the seed's number-conflict path untested; plants staff 11/11, audit 19/19, the reviewer's seed plant missed),
   decision at the end of `.agents/FD-6/review.md`. Fix 1 `ad7ad5764860f1994` done 11:39: 6 commits to `30397b8`, gate green
   (server 933 passed | 3 todo, web 113, smoke 2), plants staff 14 + audit 19 (`fix1-report.md`). SEC re-review
-  (general-purpose opus high) id `aeadf5df269ee70b6`, dispatched 11:39 → `rereview.md`.
-- FD-11 · Encrypted integrations store (SEC) — implementer `abc9ae320dd319e24` done 11:12: 3 commits to `b0c51d2`,
-  gate green, report `.agents/FD-11/report.md` (222,573 tokens, 93 tool uses, 15.5 min). SEC review `af09230bd519ba6f5` 11:26: CHANGES
-  REQUIRED (M1 a plant no test can catch, M2 tester output can carry a secret; plants 17/18), decision at the end of
-  `.agents/FD-11/review.md`. Fix 1 `a25facfedecc6897a` done 11:36: 9 commits to `954c6e6`, gate green (server 939 passed | 3 todo,
-  web 109, smoke 2), plants 29 (`fix1-report.md`). SEC re-review `ad0e7f2d16fabcc1a` 11:43: APPROVED (plants 31/31; minors m-a, m-b, m-c and a
-  base64-offset note go to FD-12's contract, decision at the end of `rereview.md`). Squash-merging 11:45, quick gate →
-  `merge-gate.log`. FD-6 and FD-11 both add `AUDIT_ACTIONS` and labels
-  lines and edit `.env.example` (not on the union driver): resolve by keeping both at the second merge.
+  `aeadf5df269ee70b6` 11:48: APPROVED (plants staff 16/16, audit 19/19; n1 → FD-90's contract, n2 done in the merge;
+  decision at the end of `rereview.md`). Squash-merging 11:49 as the second of the pair, quick gate → `merge-gate.log`.
 - M4a contract drafts (FD-93, FD-44–FD-50, FD-61) — consultant (general-purpose opus xhigh) id `a3d879fc176c8d6b7`, dispatched 11:42; no git, no
   tracked files; drafts `.agents/FD-N/contract-draft.md`, calls `.agents/M4a-contracts/decisions.md`. M4b (FD-51, FD-52,
   FD-54–FD-60, FD-62) follows once these are in the plan.
@@ -48,8 +41,8 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   8 routes to `server/test/access.ts` ADMIN_ONLY, one per line; keep both sides in README's env table (FD-11's
   `SETTINGS_KEY` row, FD-6's `INSTALL_PROFILE` row and recovery line), `AUDIT_ACTIONS`, labels and `.env.example`.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
-  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`). Last full gate:
-  `b8f14f6` green 10:55 (`.agents/FD-5/full-gate.log`). Merges since the last full gate: 0.
+  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`). Last full gate:
+  `b8f14f6` green 10:55 (`.agents/FD-5/full-gate.log`); on `816bf8d` running since 11:47 → `.agents/FD-11/full-gate.log`.
 Uncommitted: HANDOFF.md (this note).
 
 Next steps:
@@ -58,7 +51,7 @@ Next steps:
    agents; std tasks get 1 fix round, SEC tasks 2.
 2. On approval: `git merge --squash` into main, one commit with the report in the body and `Task: FD-N` last; remove
    the worktree and branch; quick gate `pnpm -r typecheck && pnpm -r test` → `.agents/FD-N/merge-gate.log`.
-3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: `585437d`, FD-27).
+3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents (re-read each contract's file map against main
    first): FD-6 and FD-11 after FD-5; FD-90 and FD-14 after FD-6; FD-12 after FD-9 + FD-11; FD-17 after FD-10 +
    FD-13; FD-28 after FD-12; FD-15 after FD-11, FD-12, FD-13, FD-14; FD-18 after FD-10, FD-12, FD-91; then FD-16,
@@ -100,7 +93,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | done | 2026-11-10 06:34 | 2026-11-10 07:09 |
 | FD-9 | PMS tool contract and mock Dentrix read tools | done | 2026-11-10 09:04 | 2026-11-10 09:30 |
 | FD-10 | Mock Dentrix write tools and change log | done | 2026-11-10 09:30 | 2026-11-10 10:07 |
-| FD-11 | Encrypted integrations store | review | 2026-11-10 10:56 | |
+| FD-11 | Encrypted integrations store | done | 2026-11-10 10:56 | 2026-11-10 11:47 |
 | FD-12 | Connector registry, role contracts, contract check, URL safety | todo | | |
 | FD-13 | Mock SMS and email providers | done | 2026-11-10 09:16 | 2026-11-10 09:54 |
 | FD-14 | Conversation core (patient and operations kinds), teams, labels | todo | | |

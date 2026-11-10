@@ -26,8 +26,10 @@ import type {
   Playbook,
   PropertyTools,
   PushMessage,
+  PushRecipient,
   SendResult,
   SessionUser,
+  StaffRole,
   ToolDef,
   WaOwner,
   WaSender,
@@ -75,6 +77,7 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
     AI_PAUSE_HOURS: 12,
     DATA_MODE: 'fictional',
     WEB_DIST: join(tmpdir(), 'lead-desk-no-web'),
+    INSTALL_PROFILE: 'none',
     ...overrides,
   };
 }
@@ -151,13 +154,13 @@ let seq = 0;
 
 export function seedAgent(
   db: Db,
-  a: Partial<Omit<Agent, 'id' | 'pin_void' | 'pin_locked_until'>> & { pin_hash?: string | null } = {},
+  a: Partial<Omit<Agent, 'id' | 'pin_void' | 'pin_locked_until'>> & { pin_hash?: string | null; role?: StaffRole; title?: string | null } = {},
 ): Agent {
   seq += 1;
   const res = db
     .prepare(
-      `INSERT INTO agents (first_name, last_name, email, whatsapp, pin_hash, categories, active, last_assigned_at, created_at, demo)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO agents (first_name, last_name, email, whatsapp, pin_hash, categories, active, last_assigned_at, created_at, demo, role, title)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       a.first_name ?? `Agent${seq}`,
@@ -170,6 +173,8 @@ export function seedAgent(
       a.last_assigned_at ?? null,
       a.created_at ?? nowIso(),
       a.demo ? 1 : 0,
+      a.role ?? 'staff',
+      a.title ?? null,
     );
   return getAgent(db, Number(res.lastInsertRowid))!;
 }
@@ -439,7 +444,7 @@ export function fakePins(): FakePins {
 }
 
 export interface FakeNotifier extends Notifier {
-  sent: { to: SessionUser; msg: PushMessage }[];
+  sent: { to: PushRecipient; msg: PushMessage }[];
 }
 
 /** Records every notification at call time, so a fire-and-forget notify is visible straight away. */
@@ -509,13 +514,27 @@ export async function buildTestApp(overrides: Partial<AppDeps> = {}): Promise<Te
   };
 }
 
-/** Creates a session row and returns a Cookie header value for app.inject({ headers: { cookie } }). */
-export function authCookie(app: FastifyInstance, db: Db, user: SessionUser, ttlMs = 3_600_000): string {
+/** The session shapes from before FD-6, still accepted by authCookie: `admin` is the owner, `agent` a staff member. */
+export type LegacySessionUser = { role: 'admin' } | { role: 'agent'; agent_id: number };
+
+/**
+ * Creates a session row and returns a Cookie header value for app.inject({ headers: { cookie } }).
+ * A staff session stores only the member's id: the role the request gets is whatever agents.role says, so seed the
+ * member with the role you want (seedAgent({ role: 'admin' })). A `role` that differs from the row throws, since the
+ * test would otherwise run as the row's role; the legacy `agent` shape names no role and takes the row's.
+ */
+export function authCookie(app: FastifyInstance, db: Db, user: SessionUser | LegacySessionUser, ttlMs = 3_600_000): string {
+  if ('kind' in user && user.kind === 'staff') {
+    const rowRole = db.prepare('SELECT role FROM agents WHERE id = ?').pluck().get(user.staff_id) as string | undefined;
+    if (rowRole === undefined) throw new Error(`authCookie: no member ${user.staff_id}`);
+    if (rowRole !== user.role) throw new Error(`authCookie: role ${user.role} differs from member ${user.staff_id}'s ${rowRole}`);
+  }
   const id = randomBytes(32).toString('base64url');
+  const staffId = 'kind' in user ? (user.kind === 'staff' ? user.staff_id : null) : user.role === 'agent' ? user.agent_id : null;
   db.prepare('INSERT INTO sessions (id, role, agent_id, expires_at) VALUES (?, ?, ?, ?)').run(
     id,
-    user.role,
-    user.role === 'agent' ? user.agent_id : null,
+    staffId === null ? 'admin' : 'agent',
+    staffId,
     new Date(realNowMs() + ttlMs).toISOString(), // real time, as production writes sessions
   );
   return `${SESSION_COOKIE}=${app.signCookie(id)}`;

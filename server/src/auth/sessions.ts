@@ -4,6 +4,7 @@ import { SESSION_COOKIE, type SessionUser } from '../contracts.js';
 import type { Db } from '../db/core.js';
 import type { Env } from '../env.js';
 import { realNowMs } from '../lib/clock.js';
+import { isAdmin, staffIdOf } from './roles.js';
 
 const DAY_MS = 86_400_000;
 export const ADMIN_SESSION_MS = 7 * DAY_MS;
@@ -21,9 +22,13 @@ function cookieOptions(env: Pick<Env, 'NODE_ENV'>) {
   return { signed: true, httpOnly: true, sameSite: 'lax', secure: env.NODE_ENV === 'production', path: '/' } as const;
 }
 
-/** Creates a sessions row and sets the signed cookie. Replaces the session the browser already had. */
+/**
+ * Creates a sessions row and sets the signed cookie. Replaces the session the browser already had. The lifetime is
+ * fixed now from the role at sign-in (admins 7 days, staff 30); a later role change ends the session instead.
+ */
 export function startSession(db: Db, env: Pick<Env, 'NODE_ENV'>, req: FastifyRequest, reply: FastifyReply, user: SessionUser): void {
-  const ttlMs = user.role === 'admin' ? ADMIN_SESSION_MS : AGENT_SESSION_MS;
+  const ttlMs = isAdmin(user) ? ADMIN_SESSION_MS : AGENT_SESSION_MS;
+  const staffId = staffIdOf(user);
   // Real time: a demo-time jump must never expire a session.
   const now = realNowMs();
   const id = randomBytes(32).toString('base64url');
@@ -33,8 +38,8 @@ export function startSession(db: Db, env: Pick<Env, 'NODE_ENV'>, req: FastifyReq
   db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(new Date(now).toISOString());
   db.prepare('INSERT INTO sessions (id, role, agent_id, expires_at) VALUES (?, ?, ?, ?)').run(
     id,
-    user.role,
-    user.role === 'agent' ? user.agent_id : null,
+    staffId === null ? 'admin' : 'agent',
+    staffId,
     new Date(now + ttlMs).toISOString(),
   );
   reply.setCookie(SESSION_COOKIE, id, { ...cookieOptions(env), maxAge: ttlMs / 1000 });

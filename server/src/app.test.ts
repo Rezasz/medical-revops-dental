@@ -110,7 +110,7 @@ describe('session loading', () => {
     const good = authCookie(app, t.db, { role: 'agent', agent_id: agent.id });
     const expired = authCookie(app, t.db, { role: 'admin' }, -1000);
     const who = async (cookie?: string) => (await app.inject({ url: '/__whoami', headers: cookie ? { cookie } : {} })).json().user;
-    expect(await who(good)).toEqual({ role: 'agent', agent_id: agent.id });
+    expect(await who(good)).toEqual({ kind: 'staff', staff_id: agent.id, role: 'staff' });
     expect(await who(expired)).toBeNull();
     expect(await who(good.replace(/\.[^.]+$/, '.forged'))).toBeNull();
     expect(await who('ld_session=unsigned-id')).toBeNull();

@@ -5,22 +5,23 @@ import { loadLeadTypes } from '../lib/leadTypes';
 import { setBadge, syncPush } from '../lib/push';
 import { DESK_SPLIT_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { Spinner } from '../ui';
-import { ADMIN_ROUTES, AGENT_ROUTES } from './routes';
+import { ADMIN_ROUTES, STAFF_ROUTES } from './routes';
 import { matchPath, navigate, usePathname } from './router';
-import { SessionProvider, useSession } from './session';
+import { SessionProvider, sessionView, useSession } from './session';
 import { Shell, type ShellUser } from './Shell';
 
 function Routes() {
   const { me, loading } = useSession();
   const path = usePathname();
   const split = useMediaQuery(DESK_SPLIT_QUERY);
-  const home = me?.role === 'agent' ? '/my-leads' : '/leads';
-  const routes = me?.role === 'agent' ? AGENT_ROUTES : ADMIN_ROUTES;
+  const view = me ? sessionView(me) : null;
+  const home = view?.home ?? '/leads';
+  const routes = view?.role === 'staff' ? STAFF_ROUTES : ADMIN_ROUTES;
   const match = routes
     .map((r) => ({ r, params: matchPath(r.pattern, path) }))
     .find((m) => m.params !== null);
 
-  const role = me?.role;
+  const role = view?.role;
   const [inbox, setInbox] = useState(0);
   useEffect(() => {
     if (!role) return;
@@ -55,9 +56,8 @@ function Routes() {
   if (loading) return <Spinner />;
   if (!me) return <LoginPage />;
   if (!match) return <Spinner />;
-  const user: ShellUser = me.role === 'agent'
-    ? { name: `${me.agent.first_name} ${me.agent.last_name}`.trim(), roleLabel: 'Agent', role: 'agent' }
-    : { name: 'Admin', roleLabel: 'Administrator', role: 'admin' };
+  const shown = sessionView(me);
+  const user: ShellUser = { name: shown.name, roleLabel: shown.roleLabel, role: shown.role };
   return (
     <Shell title={(split && match.r.deskTitle) || match.r.title} back={match.r.back} user={user} badges={{ inbox }}>
       {match.r.render(match.params ?? {})}

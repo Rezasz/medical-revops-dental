@@ -2,6 +2,7 @@ import type { MeResponse } from '@contracts';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, onUnauthorized } from '../lib/api';
 import { forgetPush } from '../lib/push';
+import { navRoleOf, type NavRole } from './nav';
 
 interface Session {
   /** null while signed out */
@@ -13,6 +14,22 @@ interface Session {
 }
 
 const SessionContext = createContext<Session | null>(null);
+
+export interface SessionView {
+  /** whose pages and nav: the owner and staff admins are `admin` */
+  role: NavRole;
+  home: string;
+  name: string;
+  roleLabel: string;
+}
+
+/** How the app shows a signed-in user. Rights are the server's to enforce; this only picks pages and labels. */
+export function sessionView(me: MeResponse): SessionView {
+  const role = navRoleOf(me.user);
+  const home = role === 'admin' ? '/leads' : '/my-leads';
+  if (me.user.kind === 'owner') return { role, home, name: me.name ?? 'Owner', roleLabel: 'Owner (break-glass)' };
+  return { role, home, name: me.name ?? '', roleLabel: role === 'admin' ? 'Admin' : 'Staff' };
+}
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<MeResponse | null>(null);

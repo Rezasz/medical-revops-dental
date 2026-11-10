@@ -1,32 +1,44 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { auditActorOf, recordAudit } from '../audit/index.js';
+import { staffIdOf } from '../auth/roles.js';
 import {
   CATEGORY_KEY_PATTERN,
   MAX_LEAD_TYPES,
-  type Agent,
-  type CreateAgentResponse,
+  type CreateStaffResponse,
   type PinIssueResult,
+  type StaffMember,
 } from '../contracts.js';
-import { getAgentRow, listAgents, listPlaybooks, nowIso, rowToAgent, tx } from '../db/index.js';
+import { getAgentRow, listPlaybooks, listStaff, nowIso, rowToStaff, tx } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
 import { intParam, requireAdmin, sendError } from '../http.js';
 import { normalisePhone } from '../lib/phone.js';
 
 const name = z.string().trim().min(1).max(80);
-const agentFields = {
+const staffFields = {
   first_name: name,
-  last_name: name,
-  email: z
-    .union([z.literal(''), z.email().max(200)])
-    .nullable()
-    .transform((v) => (v === '' ? null : v)),
+  // May be empty: some staff go by one name (the Atlantic seed's office manager).
+  last_name: z.string().trim().max(80),
+  // Required: FD-90 signs staff in by email.
+  email: z.email().max(200),
   whatsapp: z.string().trim().min(1).max(40),
   categories: z.array(z.string().regex(new RegExp(CATEGORY_KEY_PATTERN))).max(MAX_LEAD_TYPES),
   active: z.boolean(),
+  role: z.enum(['admin', 'staff']),
+  title: z
+    .string()
+    .trim()
+    .max(80)
+    .nullable()
+    .transform((v) => (v === '' ? null : v)),
 };
-const createBody = z.object(agentFields);
-const patchBody = z.object(agentFields).partial();
+const createBody = z.object(staffFields);
+const patchBody = z.object(staffFields).partial();
+
+/** Thrown inside the write transaction when the change would leave no active staff admin; rolls the write back. */
+class LastAdminError extends Error {
+  override name = 'LastAdminError';
+}
 
 function invalid(reply: FastifyReply, error: z.ZodError): FastifyReply {
   return sendError(reply, 400, 'invalid_request', error.issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`).join('; '));
@@ -36,10 +48,22 @@ function isUniqueViolation(err: unknown): boolean {
   return typeof err === 'object' && err !== null && (err as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE';
 }
 
-export async function agentRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
+/** A unique violation on the email index (008_staff.sql), as opposed to the WhatsApp number's. */
+function isEmailViolation(err: unknown): boolean {
+  return isUniqueViolation(err) && err instanceof Error && err.message.includes('agents_email_unique');
+}
+
+/** Active staff admins; demo members are never active, and the owner has no row. */
+function countActiveAdmins(db: AppDeps['db']): number {
+  return db.prepare(`SELECT COUNT(*) FROM agents WHERE role = 'admin' AND active = 1 AND demo = 0`).pluck().get() as number;
+}
+
+export async function staffRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
   const { db } = deps;
   const admin = { preHandler: requireAdmin };
   const businessNumber = normalisePhone(deps.env.WA_BUSINESS_NUMBER) ?? deps.env.WA_BUSINESS_NUMBER;
+  const duplicateEmail = (reply: FastifyReply) => sendError(reply, 409, 'duplicate_email', 'Another team member uses that email');
+  const duplicateNumber = (reply: FastifyReply) => sendError(reply, 409, 'duplicate_whatsapp', 'Another team member uses that number');
 
   /** E.164 of a submitted number, or the error reply to send. */
   function checkNumber(reply: FastifyReply, raw: string, selfId?: number): string | FastifyReply {
@@ -48,15 +72,21 @@ export async function agentRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     // The business number sends the PINs and handovers; an agent on it would message themselves.
     if (phone === businessNumber) return sendError(reply, 400, 'business_number', 'That is the business number');
     const taken = db.prepare('SELECT id FROM agents WHERE whatsapp = ?').get(phone) as { id: number } | undefined;
-    if (taken && taken.id !== selfId) return sendError(reply, 409, 'duplicate_whatsapp', 'Another agent uses that number');
+    if (taken && taken.id !== selfId) return duplicateNumber(reply);
     return phone;
+  }
+
+  /** The error reply when another member already has this email in any case, else null. */
+  function emailTaken(reply: FastifyReply, email: string, selfId?: number): FastifyReply | null {
+    const taken = db.prepare('SELECT id FROM agents WHERE lower(email) = lower(?)').get(email) as { id: number } | undefined;
+    return taken && taken.id !== selfId ? duplicateEmail(reply) : null;
   }
 
   // Demo agents (LD-28) are read-only: no edits or PINs, so none can be made reachable or routable.
   const demoRefused = (reply: FastifyReply) =>
-    sendError(reply, 409, 'demo_agent', 'This is a demo agent: it cannot be changed or sent a PIN.');
+    sendError(reply, 409, 'demo_agent', 'This is a demo team member: it cannot be changed or sent a PIN.');
 
-  app.get('/api/agents', admin, async (): Promise<Agent[]> => listAgents(db));
+  app.get('/api/staff', admin, async (): Promise<StaffMember[]> => listStaff(db));
 
   // A retired type may stay on an agent (it still owns that type's old leads); a type that never existed may not.
   const unknownType = (keys: string[]) => {
@@ -65,13 +95,15 @@ export async function agentRoutes(app: FastifyInstance, deps: AppDeps): Promise<
   };
   const unknownTypeError = (reply: FastifyReply) => sendError(reply, 400, 'invalid_request', 'categories: unknown lead type');
 
-  app.post('/api/agents', admin, async (req, reply): Promise<CreateAgentResponse | FastifyReply> => {
+  app.post('/api/staff', admin, async (req, reply): Promise<CreateStaffResponse | FastifyReply> => {
     const body = createBody.safeParse(req.body);
     if (!body.success) return invalid(reply, body.error);
     const phone = checkNumber(reply, body.data.whatsapp);
     if (typeof phone !== 'string') return phone;
     const a = body.data;
     if (unknownType(a.categories)) return unknownTypeError(reply);
+    const emailRefused = emailTaken(reply, a.email);
+    if (emailRefused) return emailRefused;
 
     const actor = auditActorOf(req.user);
     let id: number;
@@ -80,10 +112,20 @@ export async function agentRoutes(app: FastifyInstance, deps: AppDeps): Promise<
         const created = Number(
           t
             .prepare(
-              `INSERT INTO agents (first_name, last_name, email, whatsapp, categories, active, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?)`,
+              `INSERT INTO agents (first_name, last_name, email, whatsapp, categories, active, role, title, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             )
-            .run(a.first_name, a.last_name, a.email, phone, JSON.stringify([...new Set(a.categories)]), a.active ? 1 : 0, nowIso())
+            .run(
+              a.first_name,
+              a.last_name,
+              a.email,
+              phone,
+              JSON.stringify([...new Set(a.categories)]),
+              a.active ? 1 : 0,
+              a.role,
+              a.title,
+              nowIso(),
+            )
             .lastInsertRowid,
         );
         recordAudit(t, { actor, action: 'staff.create', target: { kind: 'staff', id: created } });
@@ -92,16 +134,17 @@ export async function agentRoutes(app: FastifyInstance, deps: AppDeps): Promise<
         return created;
       });
     } catch (err) {
-      // Lost a race with a concurrent create of the same number.
-      if (isUniqueViolation(err)) return sendError(reply, 409, 'duplicate_whatsapp', 'Another agent uses that number');
+      // Lost a race with a concurrent create of the same number or email.
+      if (isEmailViolation(err)) return duplicateEmail(reply);
+      if (isUniqueViolation(err)) return duplicateNumber(reply);
       throw err;
     }
-    // The PIN goes out over WhatsApp and is never returned; a failure leaves the agent created and the admin can resend.
+    // The PIN goes out over WhatsApp and is never returned; a failure leaves the member created and the admin can resend.
     const pin = await deps.pins.issuePin(id);
-    return { agent: rowToAgent(getAgentRow(db, id)!), pin };
+    return { member: rowToStaff(getAgentRow(db, id)!), pin };
   });
 
-  app.patch('/api/agents/:id', admin, async (req, reply): Promise<Agent | FastifyReply> => {
+  app.patch('/api/staff/:id', admin, async (req, reply): Promise<StaffMember | FastifyReply> => {
     const id = intParam((req.params as { id?: string }).id);
     const current = id === null ? null : getAgentRow(db, id);
     if (id === null || !current) return sendError(reply, 404, 'not_found');
@@ -117,7 +160,14 @@ export async function agentRoutes(app: FastifyInstance, deps: AppDeps): Promise<
       if (typeof checked !== 'string') return checked;
       phone = checked;
     }
+    if (patch.email !== undefined) {
+      const emailRefused = emailTaken(reply, patch.email, id);
+      if (emailRefused) return emailRefused;
+    }
     const deactivated = patch.active === false;
+    const role = patch.role ?? current.role;
+    const title = patch.title !== undefined ? patch.title : current.title;
+    const roleChanged = role !== current.role;
     const categories = patch.categories ? JSON.stringify([...new Set(patch.categories)]) : current.categories;
     // Field names only: the old and new values never reach the audit log.
     const changed = [
@@ -126,15 +176,22 @@ export async function agentRoutes(app: FastifyInstance, deps: AppDeps): Promise<
       patch.email !== undefined && patch.email !== current.email && 'email',
       phone !== current.whatsapp && 'whatsapp',
       categories !== current.categories && 'categories',
+      roleChanged && 'role',
+      title !== current.title && 'title',
     ].filter((f): f is string => typeof f === 'string');
     const active = patch.active === undefined ? current.active : patch.active ? 1 : 0;
     const actor = auditActorOf(req.user);
     const target = { kind: 'staff', id };
+    // An active admin stops being one when demoted or deactivated.
+    const losesAdmin = current.role === 'admin' && current.active === 1 && (role !== 'admin' || active !== 1);
+    if (losesAdmin && staffIdOf(req.user) === id) {
+      return sendError(reply, 409, 'self_change', 'You cannot remove your own admin role or deactivate yourself.');
+    }
 
     try {
       tx(db, (t) => {
         t.prepare(
-          `UPDATE agents SET first_name = ?, last_name = ?, email = ?, whatsapp = ?, categories = ?, active = ?
+          `UPDATE agents SET first_name = ?, last_name = ?, email = ?, whatsapp = ?, categories = ?, active = ?, role = ?, title = ?
            WHERE id = ?`,
         ).run(
           patch.first_name ?? current.first_name,
@@ -143,22 +200,29 @@ export async function agentRoutes(app: FastifyInstance, deps: AppDeps): Promise<
           phone,
           categories,
           active,
+          role,
+          title,
           id,
         );
-        // Deactivating must cut access at once, and reactivating must not bring old sessions back.
-        if (deactivated) t.prepare('DELETE FROM sessions WHERE agent_id = ?').run(id);
+        // Counted after the write, in the same transaction, so two demotions at once cannot both pass.
+        if (losesAdmin && countActiveAdmins(t) === 0) throw new LastAdminError('no active admin would remain');
+        // Deactivating must cut access at once, and reactivating must not bring old sessions back. A role change ends
+        // the member's sessions too, so a session's lifetime always matches the role it was started with.
+        if (deactivated || roleChanged) t.prepare('DELETE FROM sessions WHERE agent_id = ?').run(id);
         if (changed.length) recordAudit(t, { actor, action: 'staff.update', target, detail: { fields: changed.join(',') } });
         if (active !== current.active) recordAudit(t, { actor, action: active ? 'staff.activate' : 'staff.deactivate', target });
       });
     } catch (err) {
-      if (isUniqueViolation(err)) return sendError(reply, 409, 'duplicate_whatsapp', 'Another agent uses that number');
+      if (err instanceof LastAdminError) return sendError(reply, 409, 'last_admin', 'The practice needs at least one active admin.');
+      if (isEmailViolation(err)) return duplicateEmail(reply);
+      if (isUniqueViolation(err)) return duplicateNumber(reply);
       throw err;
     }
 
-    return rowToAgent(getAgentRow(db, id)!);
+    return rowToStaff(getAgentRow(db, id)!);
   });
 
-  app.post('/api/agents/:id/pin', admin, async (req, reply): Promise<PinIssueResult | FastifyReply> => {
+  app.post('/api/staff/:id/pin', admin, async (req, reply): Promise<PinIssueResult | FastifyReply> => {
     const id = intParam((req.params as { id?: string }).id);
     const row = id === null ? null : getAgentRow(db, id);
     if (id === null || !row) return sendError(reply, 404, 'not_found');

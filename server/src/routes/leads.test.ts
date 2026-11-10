@@ -22,8 +22,8 @@ afterEach(async () => {
 async function setup(overrides: Parameters<typeof buildTestApp>[0] = {}) {
   t = await buildTestApp(overrides);
   ensureSeedPlaybooks(t.db);
-  const admin = authCookie(t.app, t.db, { role: 'admin' });
-  const agentCookie = (a: Agent) => authCookie(t!.app, t!.db, { role: 'agent', agent_id: a.id });
+  const admin = authCookie(t.app, t.db, { kind: 'owner' });
+  const agentCookie = (a: Agent) => authCookie(t!.app, t!.db, { kind: 'staff', staff_id: a.id, role: 'staff' });
   return { t, admin, agentCookie };
 }
 
@@ -158,7 +158,36 @@ describe('GET /api/leads (admin)', () => {
   });
 });
 
-describe('agent access to leads', () => {
+describe('staff access to leads', () => {
+  it('a staff admin sees every lead; staff see only theirs', async () => {
+    const { t, agentCookie } = await setup();
+    const admin = seedAgent(t.db, { role: 'admin' });
+    const member = seedAgent(t.db);
+    const adminCookie = authCookie(t.app, t.db, { kind: 'staff', staff_id: admin.id, role: 'admin' });
+    const mine = seedLead(t.db, { status: 'handed_over', agent_id: member.id, name: 'Shared Name' });
+    const adminsOwn = seedLead(t.db, { status: 'handed_over', agent_id: admin.id, name: 'Shared Name' });
+    const unassigned = seedLead(t.db, { status: 'needs_agent', name: 'Shared Name' });
+    insertMessage(t.db, { lead_id: mine.id, direction: 'out', author: 'agent', agent_id: member.id, text: 'MEMBER-CHAT' });
+    const everyId = [mine.id, adminsOwn.id, unassigned.id].sort();
+
+    // The staff admin: every lead, every message, and the admin-only filters, like the owner.
+    expect((await list(adminCookie)).map((i) => i.id).sort()).toEqual(everyId);
+    expect((await list(adminCookie, '?needs_agent=1')).map((i) => i.id)).toEqual([unassigned.id]);
+    for (const lead of [mine, unassigned]) {
+      expect((await t.app.inject({ url: `/api/leads/${lead.id}`, headers: { cookie: adminCookie } })).statusCode).toBe(200);
+    }
+    const detail = (await t.app.inject({ url: `/api/leads/${mine.id}`, headers: { cookie: adminCookie } })).json<LeadDetail>();
+    expect(detail.messages.map((m) => m.text)).toEqual(['MEMBER-CHAT']);
+
+    // The staff member: their own lead only; the others look missing.
+    const cookie = agentCookie(member);
+    expect((await list(cookie)).map((i) => i.id)).toEqual([mine.id]);
+    expect((await list(cookie, '?q=Shared')).map((i) => i.id)).toEqual([mine.id]);
+    for (const lead of [adminsOwn, unassigned]) {
+      expect((await t.app.inject({ url: `/api/leads/${lead.id}`, headers: { cookie } })).statusCode).toBe(404);
+    }
+  });
+
   it('lists only the agent\'s own leads in every assigned status, including a search that would match others', async () => {
     const { t, agentCookie } = await setup();
     const me = seedAgent(t.db);
@@ -203,7 +232,7 @@ describe('agent access to leads', () => {
     expect((await list(cookie))[0]!.last_message_text).toBe('my own chat');
 
     // The admin sees everything.
-    const admin = authCookie(t.app, t.db, { role: 'admin' });
+    const admin = authCookie(t.app, t.db, { kind: 'owner' });
     const full = (await t.app.inject({ url: `/api/leads/${lead.id}`, headers: { cookie: admin } })).json<LeadDetail>();
     expect(full.messages).toHaveLength(5);
     expect((await list(admin))[0]!.last_message_text).toBe('PREVIOUS-AGENT-LATEST');

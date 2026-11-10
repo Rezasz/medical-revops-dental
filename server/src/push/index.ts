@@ -1,5 +1,6 @@
 import webpush from 'web-push';
-import type { Notifier, PushMessage, SessionUser } from '../contracts.js';
+import type { Notifier, PushMessage, PushRecipient, SessionUser } from '../contracts.js';
+import { isAdmin } from '../auth/roles.js';
 import {
   badgeCount,
   dropPushEndpoint,
@@ -69,12 +70,22 @@ function statusOf(err: unknown): number | null {
   return typeof code === 'number' ? code : null;
 }
 
+/** Whose devices a signed-in user's push rows belong to: the owner's are `admin`, a staff member's their own. */
+export function pushRecipientOf(user: SessionUser): PushRecipient {
+  return user.kind === 'owner' ? { role: 'admin' } : { role: 'agent', agent_id: user.staff_id };
+}
+
+/** The count a user's app icon shows: admins (owner or staff admin) see the admin inbox's, staff their own. */
+export function badgeRecipientOf(user: SessionUser): PushRecipient {
+  return isAdmin(user) ? { role: 'admin' } : pushRecipientOf(user);
+}
+
 export function createNotifier(deps: AppDeps, transport: PushTransport = webPushTransport): Notifier {
   // VAPID subject must be https: or mailto:; a local http PUBLIC_URL falls back to a placeholder address.
   const subject = () => (deps.env.PUBLIC_URL.startsWith('https://') ? deps.env.PUBLIC_URL : 'mailto:noreply@example.com');
 
   return {
-    async notify(to: SessionUser, msg: PushMessage): Promise<number> {
+    async notify(to: PushRecipient, msg: PushMessage): Promise<number> {
       try {
         if (to.role === 'agent' && !getAgent(deps.db, to.agent_id)?.active) return 0;
         const subs = listPushSubscriptions(deps.db, to);

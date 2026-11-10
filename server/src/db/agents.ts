@@ -1,4 +1,4 @@
-import type { Agent, Category } from '../contracts.js';
+import type { Agent, Category, StaffMember, StaffRole } from '../contracts.js';
 import { parseJson, type Db } from './core.js';
 
 export interface AgentRow {
@@ -16,6 +16,13 @@ export interface AgentRow {
   last_assigned_at: string | null;
   created_at: string;
   demo: number;
+  role: StaffRole;
+  title: string | null;
+  password_hash: string | null;
+  password_must_change: number;
+  password_failed_count: number;
+  password_locked_until: string | null;
+  password_lockouts: string;
 }
 
 /** Public view: never includes pin_hash or lockout history. */
@@ -36,6 +43,11 @@ export function rowToAgent(row: AgentRow): Agent {
   };
 }
 
+/** Public staff view: the agent view plus role and title; never a credential or lockout history. */
+export function rowToStaff(row: AgentRow): StaffMember {
+  return { ...rowToAgent(row), role: row.role, title: row.title };
+}
+
 export function getAgentRow(db: Db, id: number): AgentRow | null {
   return (db.prepare('SELECT * FROM agents WHERE id = ?').get(id) as AgentRow | undefined) ?? null;
 }
@@ -47,6 +59,16 @@ export function getAgent(db: Db, id: number): Agent | null {
 
 export function listAgents(db: Db): Agent[] {
   return (db.prepare('SELECT * FROM agents ORDER BY first_name, last_name, id').all() as AgentRow[]).map(rowToAgent);
+}
+
+export function getStaffMember(db: Db, id: number): StaffMember | null {
+  const row = getAgentRow(db, id);
+  return row ? rowToStaff(row) : null;
+}
+
+/** Every staff row, in the Team page's order. The owner has no row, so never appears here. */
+export function listStaff(db: Db): StaffMember[] {
+  return (db.prepare('SELECT * FROM agents ORDER BY first_name, last_name, id').all() as AgentRow[]).map(rowToStaff);
 }
 
 /** E.164 numbers of every real agent (active or not): the business session ignores them. Demo numbers are made up. */

@@ -1,6 +1,6 @@
 import { createECDH, randomBytes } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { SessionUser } from '../contracts.js';
+import type { PushRecipient } from '../contracts.js';
 import { listPushSubscriptions } from '../db/index.js';
 import { authCookie, buildTestApp, seedAgent, seedLead, type TestApp } from '../../test/helpers.js';
 
@@ -20,7 +20,7 @@ function browserSub(endpoint = `https://fcm.googleapis.com/fcm/send/${randomByte
 async function setup() {
   t = await buildTestApp();
   const agent = seedAgent(t.db);
-  const asAgent: SessionUser = { role: 'agent', agent_id: agent.id };
+  const asAgent: PushRecipient = { role: 'agent', agent_id: agent.id };
   return {
     t,
     agent,

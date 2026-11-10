@@ -2,7 +2,7 @@ import type { CheckResult, LlmProvider, SettingsResponse } from '@contracts';
 import { FlaskConical, Server, Shuffle, Sparkles, UserX } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from '../../app/router';
-import { useSession } from '../../app/session';
+import { sessionView, useSession } from '../../app/session';
 import { api, errorMessage } from '../../lib/api';
 import { Button, Card, Field, Notice, SectionLabel, Select, SettingRow, Spinner, Tag, Toggle, useAction } from '../../ui';
 import { MyWhatsApp } from './MyWhatsApp';
@@ -14,7 +14,7 @@ export { MyWhatsApp };
 export function SettingsPage() {
   const { me, signOut } = useSession();
   if (!me) return null;
-  if (me.role === 'agent') {
+  if (sessionView(me).role === 'staff') {
     return (
       <div className="stack">
         <SectionLabel>This device</SectionLabel>

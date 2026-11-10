@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { AppDeps } from '../deps.js';
-import { agentRoutes } from './agents.js';
+import { staffRoutes } from './staff.js';
 import { authRoutes } from './auth.js';
 import { leadRoutes } from './leads.js';
 import { playbookRoutes } from './playbooks.js';
@@ -18,7 +18,7 @@ export type RouteModule = (app: FastifyInstance, deps: AppDeps) => Promise<void>
 export const ROUTE_MODULES: readonly RouteModule[] = [
   authRoutes,
   whatsappRoutes,
-  agentRoutes,
+  staffRoutes,
   leadRoutes,
   playbookRoutes,
   settingsRoutes,

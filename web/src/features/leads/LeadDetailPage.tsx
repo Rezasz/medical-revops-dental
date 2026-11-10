@@ -27,7 +27,7 @@ function Detail({ detail, onChange, loadError, params }: {
   const [text, setText] = useState('');
   const [confirmPersonal, setConfirmPersonal] = useState(false);
 
-  const agents = usePolling(() => api('GET /api/agents'), [], 60_000);
+  const agents = usePolling(() => api('GET /api/staff'), [], 60_000);
   const activeAgents = (agents.data ?? []).filter((a) => a.active && !a.demo);
 
   const pause = useAction(async () => onChange(await api(ai_paused ? 'POST /api/leads/:id/resume-ai' : 'POST /api/leads/:id/pause-ai', { params })));

@@ -79,11 +79,11 @@ export function recordAudit(db: Db, entry: AuditInput): void {
   );
 }
 
-/** The admin is break-glass until FD-6 gives staff their own admin sign-in; an agent is staff; nobody is anonymous. */
+/** The owner is break-glass; a staff member of either role is staff with their id; nobody is anonymous. */
 export function auditActorOf(user: SessionUser | null): AuditInput['actor'] {
   if (!user) return { kind: 'anonymous', id: null };
-  if (user.role === 'admin') return { kind: 'break_glass', id: null };
-  return { kind: 'staff', id: user.agent_id };
+  if (user.kind === 'owner') return { kind: 'break_glass', id: null };
+  return { kind: 'staff', id: user.staff_id };
 }
 
 const ACTOR_NAMES: Partial<Record<AuditActorKind, string>> = {

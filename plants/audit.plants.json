@@ -71,7 +71,7 @@
   },
   {
     "id": "staff-create-not-audited",
-    "file": "server/src/routes/agents.ts",
+    "file": "server/src/routes/staff.ts",
     "find": "        recordAudit(t, { actor, action: 'staff.create', target: { kind: 'staff', id: created } });\n",
     "replace": "",
     "test": "server/src/routes/audit.test.ts"
@@ -107,20 +107,20 @@
   {
     "id": "review-admin-session-survives-audit-failure",
     "file": "server/src/routes/auth.ts",
-    "find": "      tx(db, () => {\n        recordAudit(db, { actor: { kind: 'break_glass' }, action: 'session.sign_in', detail: { method: 'admin' } });\n        startSession(db, deps.env, req, reply, { role: 'admin' });\n      });",
-    "replace": "      startSession(db, deps.env, req, reply, { role: 'admin' });\n      try {\n        recordAudit(db, { actor: { kind: 'break_glass' }, action: 'session.sign_in', detail: { method: 'admin' } });\n      } catch {}",
+    "find": "      tx(db, () => {\n        recordAudit(db, { actor: { kind: 'break_glass' }, action: 'session.sign_in', detail: { method: 'admin' } });\n        startSession(db, deps.env, req, reply, { kind: 'owner' });\n      });",
+    "replace": "      startSession(db, deps.env, req, reply, { kind: 'owner' });\n      try {\n        recordAudit(db, { actor: { kind: 'break_glass' }, action: 'session.sign_in', detail: { method: 'admin' } });\n      } catch {}",
     "test": "server/src/routes/audit.test.ts"
   },
   {
     "id": "rereview-pin-session-survives-audit-failure",
     "file": "server/src/routes/auth.ts",
-    "find": "      tx(deps.db, () => {\n        recordAudit(deps.db, {\n          actor: { kind: 'staff', id: agent.id },\n          action: 'session.sign_in',\n          target: { kind: 'staff', id: agent.id },\n          detail: { method: 'pin' },\n        });\n        startSession(deps.db, deps.env, req, reply, { role: 'agent', agent_id: agent.id });\n      });\n",
-    "replace": "      startSession(deps.db, deps.env, req, reply, { role: 'agent', agent_id: agent.id });\n      try {\n        recordAudit(deps.db, { actor: { kind: 'staff', id: agent.id }, action: 'session.sign_in', target: { kind: 'staff', id: agent.id }, detail: { method: 'pin' } });\n      } catch {}\n",
+    "find": "      tx(deps.db, () => {\n        recordAudit(deps.db, {\n          actor: { kind: 'staff', id: agent.id },\n          action: 'session.sign_in',\n          target: { kind: 'staff', id: agent.id },\n          detail: { method: 'pin' },\n        });\n        startSession(deps.db, deps.env, req, reply, user);\n      });\n",
+    "replace": "      startSession(deps.db, deps.env, req, reply, user);\n      try {\n        recordAudit(deps.db, { actor: { kind: 'staff', id: agent.id }, action: 'session.sign_in', target: { kind: 'staff', id: agent.id }, detail: { method: 'pin' } });\n      } catch {}\n",
     "test": "server/src/routes/audit.test.ts"
   },
   {
     "id": "rereview-staff-patch-outside-tx",
-    "file": "server/src/routes/agents.ts",
+    "file": "server/src/routes/staff.ts",
     "find": "    try {\n      tx(db, (t) => {\n        t.prepare(\n          `UPDATE agents SET first_name",
     "replace": "    try {\n      ((fn: (t: typeof db) => void) => fn(db))((t) => {\n        t.prepare(\n          `UPDATE agents SET first_name",
     "test": "server/src/routes/audit.test.ts"

@@ -160,9 +160,10 @@ describe('recordAudit', () => {
 });
 
 describe('auditActorOf', () => {
-  it('admin is break-glass, an agent is staff with its id, nobody is anonymous', () => {
-    expect(auditActorOf({ role: 'admin' })).toEqual({ kind: 'break_glass', id: null });
-    expect(auditActorOf({ role: 'agent', agent_id: 7 })).toEqual({ kind: 'staff', id: 7 });
+  it('the owner is break-glass, staff of either role are staff with their id, nobody is anonymous', () => {
+    expect(auditActorOf({ kind: 'owner' })).toEqual({ kind: 'break_glass', id: null });
+    expect(auditActorOf({ kind: 'staff', staff_id: 7, role: 'staff' })).toEqual({ kind: 'staff', id: 7 });
+    expect(auditActorOf({ kind: 'staff', staff_id: 8, role: 'admin' })).toEqual({ kind: 'staff', id: 8 });
     expect(auditActorOf(null)).toEqual({ kind: 'anonymous', id: null });
   });
 });

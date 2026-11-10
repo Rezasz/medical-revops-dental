@@ -15,7 +15,7 @@ afterEach(async () => {
 
 async function setup() {
   t = await buildTestApp();
-  return { t, admin: authCookie(t.app, t.db, { role: 'admin' }) };
+  return { t, admin: authCookie(t.app, t.db, { kind: 'owner' }) };
 }
 
 let ipSeq = 0;
@@ -34,11 +34,11 @@ function newest(app: TestApp) {
 const parsed = (app: TestApp) => rows(app).map((r) => ({ ...r, detail: JSON.parse(r.detail) as unknown }));
 
 describe('sign-ins are audited', () => {
-  it('an admin sign-in is recorded as break-glass', async () => {
+  it('an owner sign-in is recorded as break-glass', async () => {
     const { t } = await setup();
     const res = await t.app.inject({ method: 'POST', url: '/api/auth/admin/login', payload: ADMIN, remoteAddress: freshIp() });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ role: 'admin' });
+    expect(res.json()).toEqual({ user: { kind: 'owner' }, name: null });
     expect(newest(t)).toEqual(
       expect.objectContaining({ actor_kind: 'break_glass', actor_id: null, action: 'session.sign_in', detail: { method: 'admin' } }),
     );
@@ -66,7 +66,7 @@ describe('sign-ins are audited', () => {
     for (const secret of ['someone', typed.password, 'admin-typo-secret']) expect(all).not.toContain(secret);
   });
 
-  it('agent PIN sign-ins and failures are recorded against the agent', async () => {
+  it('staff PIN sign-ins and failures are recorded against the member', async () => {
     const { t } = await setup();
     const number = '+16025550111';
     const agent = seedAgent(t.db, { first_name: 'Ondine', last_name: 'Varga', whatsapp: number, pin_hash: bcrypt.hashSync('0042', 4) });
@@ -112,7 +112,7 @@ describe('sign-ins are audited', () => {
   it('a sign-out is recorded against who signed out, and nothing when signed out', async () => {
     const { t, admin } = await setup();
     const agent = seedAgent(t.db);
-    const agentCookie = authCookie(t.app, t.db, { role: 'agent', agent_id: agent.id });
+    const agentCookie = authCookie(t.app, t.db, { kind: 'staff', staff_id: agent.id, role: 'staff' });
     expect((await t.app.inject({ method: 'POST', url: '/api/auth/logout', headers: { cookie: agentCookie } })).json()).toEqual({ ok: true });
     expect((await t.app.inject({ method: 'POST', url: '/api/auth/logout', headers: { cookie: admin } })).statusCode).toBe(200);
     expect((await t.app.inject({ method: 'POST', url: '/api/auth/logout' })).statusCode).toBe(200);
@@ -124,6 +124,34 @@ describe('sign-ins are audited', () => {
 });
 
 describe('admin changes are audited', () => {
+  it("a staff admin's actions are audited as staff with their id; the owner's as break-glass", async () => {
+    const { t, admin: owner } = await setup();
+    const staffAdmin = seedAgent(t.db, { role: 'admin' });
+    const staffAdminCookie = authCookie(t.app, t.db, { kind: 'staff', staff_id: staffAdmin.id, role: 'admin' });
+    const member = seedAgent(t.db);
+    const put = (cookie: string, enabled: boolean) =>
+      t.app.inject({ method: 'PUT', url: '/api/settings/auto-assign', headers: { cookie }, payload: { enabled } });
+
+    expect((await put(staffAdminCookie, true)).statusCode).toBe(200);
+    expect(newest(t)).toEqual(expect.objectContaining({ actor_kind: 'staff', actor_id: staffAdmin.id, action: 'settings.change' }));
+    const sendPin = await t.app.inject({ method: 'POST', url: `/api/staff/${member.id}/pin`, headers: { cookie: staffAdminCookie } });
+    expect(sendPin.statusCode).toBe(200);
+    expect(newest(t)).toEqual(
+      expect.objectContaining({ actor_kind: 'staff', actor_id: staffAdmin.id, action: 'staff.pin_issue', target_kind: 'staff', target_id: String(member.id) }),
+    );
+
+    expect((await put(owner, false)).statusCode).toBe(200);
+    expect(newest(t)).toEqual(expect.objectContaining({ actor_kind: 'break_glass', actor_id: null, action: 'settings.change' }));
+
+    // The log names the staff admin to admins, and the owner as break-glass.
+    const page = (await t.app.inject({ url: '/api/audit', headers: { cookie: owner } })).json() as AuditPage;
+    expect(page.entries.map((e) => [e.actor_kind, e.actor_name])).toEqual([
+      ['break_glass', 'Owner (break-glass)'],
+      ['staff', `${staffAdmin.first_name} ${staffAdmin.last_name}`],
+      ['staff', `${staffAdmin.first_name} ${staffAdmin.last_name}`],
+    ]);
+  });
+
   it('a settings change records the key, never the value', async () => {
     const { t, admin } = await setup();
     const res = await t.app.inject({ method: 'PUT', url: '/api/settings/llm', headers: { cookie: admin }, payload: { provider: 'openai', model: 'model-x' } });
@@ -151,19 +179,19 @@ describe('admin changes are audited', () => {
     const { t, admin } = await setup();
     const created = await t.app.inject({
       method: 'POST',
-      url: '/api/agents',
+      url: '/api/staff',
       headers: { cookie: admin },
-      payload: { first_name: 'Ilse', last_name: 'Brandt', email: 'ilse@example.com', whatsapp: '+1 602 555 0133', categories: [], active: true },
+      payload: { first_name: 'Ilse', last_name: 'Brandt', email: 'ilse@example.com', whatsapp: '+1 602 555 0133', categories: [], active: true, role: 'staff', title: null },
     });
     expect(created.statusCode).toBe(200);
-    const id = (created.json() as { agent: { id: number } }).agent.id;
+    const id = (created.json() as { member: { id: number } }).member.id;
     const staffTarget = { target_kind: 'staff', target_id: String(id) };
     expect(parsed(t)).toEqual([
       expect.objectContaining({ actor_kind: 'break_glass', action: 'staff.create', ...staffTarget, detail: {} }),
       expect.objectContaining({ actor_kind: 'break_glass', action: 'staff.pin_issue', ...staffTarget, detail: {} }),
     ]);
 
-    const patch = (payload: object) => t.app.inject({ method: 'PATCH', url: `/api/agents/${id}`, headers: { cookie: admin }, payload });
+    const patch = (payload: object) => t.app.inject({ method: 'PATCH', url: `/api/staff/${id}`, headers: { cookie: admin }, payload });
     expect((await patch({ active: false })).statusCode).toBe(200);
     expect(newest(t)).toEqual(expect.objectContaining({ action: 'staff.deactivate', ...staffTarget, detail: {} }));
     expect((await patch({ active: true })).statusCode).toBe(200);
@@ -171,15 +199,17 @@ describe('admin changes are audited', () => {
     expect((await patch({ first_name: 'Ilsa', last_name: 'Brandt', whatsapp: '(602) 555-0144' })).statusCode).toBe(200);
     // last_name was sent unchanged, so only the fields that changed are named.
     expect(newest(t)).toEqual(expect.objectContaining({ action: 'staff.update', ...staffTarget, detail: { fields: 'first_name,whatsapp' } }));
+    expect((await patch({ role: 'admin', title: 'Front desk lead' })).statusCode).toBe(200);
+    expect(newest(t)).toEqual(expect.objectContaining({ action: 'staff.update', ...staffTarget, detail: { fields: 'role,title' } }));
     const before = rows(t).length;
     expect((await patch({ first_name: 'Ilsa' })).statusCode).toBe(200);
     expect(rows(t)).toHaveLength(before);
 
-    expect((await t.app.inject({ method: 'POST', url: `/api/agents/${id}/pin`, headers: { cookie: admin } })).json()).toEqual({ ok: true });
+    expect((await t.app.inject({ method: 'POST', url: `/api/staff/${id}/pin`, headers: { cookie: admin } })).json()).toEqual({ ok: true });
     expect(newest(t)).toEqual(expect.objectContaining({ action: 'staff.pin_issue', ...staffTarget }));
 
     const all = JSON.stringify(rows(t));
-    for (const detail of ['Ilse', 'Ilsa', 'Brandt', 'example.com', '5550']) expect(all).not.toContain(detail);
+    for (const detail of ['Ilse', 'Ilsa', 'Brandt', 'example.com', '5550', 'Front desk']) expect(all).not.toContain(detail);
   });
 });
 
@@ -196,7 +226,7 @@ describe('when the audit log refuses an entry', () => {
     const { t, admin } = await setup();
     const number = '+16025550121';
     const agent = seedAgent(t.db, { whatsapp: number, pin_hash: bcrypt.hashSync('0042', 4) });
-    const agentCookie = authCookie(t.app, t.db, { role: 'agent', agent_id: agent.id });
+    const agentCookie = authCookie(t.app, t.db, { kind: 'staff', staff_id: agent.id, role: 'staff' });
     const agentRow = () => t.db.prepare('SELECT first_name, active FROM agents WHERE id = ?').get(agent.id);
     const agentBefore = agentRow();
     const llmBefore = getSettings(t.db).llm_model;
@@ -213,9 +243,9 @@ describe('when the audit log refuses an entry', () => {
     // A staff create: no agent row, and no PIN sent.
     const created = await t.app.inject({
       method: 'POST',
-      url: '/api/agents',
+      url: '/api/staff',
       headers: { cookie: admin },
-      payload: { first_name: 'Tamsin', last_name: 'Holloway', email: null, whatsapp: '+1 602 555 0122', categories: [], active: true },
+      payload: { first_name: 'Tamsin', last_name: 'Holloway', email: 'tamsin@example.com', whatsapp: '+1 602 555 0122', categories: [], active: true, role: 'staff', title: null },
     });
     expect(created.statusCode).toBe(500);
     expect(t.db.prepare('SELECT COUNT(*) FROM agents').pluck().get()).toBe(agentsBefore);
@@ -236,7 +266,7 @@ describe('when the audit log refuses an entry', () => {
     // A staff patch that renames and deactivates: the row is unchanged and the agent's session still works.
     const patched = await t.app.inject({
       method: 'PATCH',
-      url: `/api/agents/${agent.id}`,
+      url: `/api/staff/${agent.id}`,
       headers: { cookie: admin },
       payload: { first_name: 'X', active: false },
     });
@@ -256,8 +286,8 @@ describe('when the audit log refuses an entry', () => {
     const cap = captureLogger();
     t = await buildTestApp({ log: cap.log });
     const agent = seedAgent(t.db);
-    const agentCookie = authCookie(t.app, t.db, { role: 'agent', agent_id: agent.id });
-    const admin = authCookie(t.app, t.db, { role: 'admin' });
+    const agentCookie = authCookie(t.app, t.db, { kind: 'staff', staff_id: agent.id, role: 'staff' });
+    const admin = authCookie(t.app, t.db, { kind: 'owner' });
     refuseAudit(t);
 
     for (const cookie of [agentCookie, admin]) {
@@ -283,7 +313,7 @@ describe('when the audit log refuses an entry', () => {
     const oldHash = bcrypt.hashSync('0042', 4);
     const agent = seedAgent(t.db, { whatsapp: '+16025550123', pin_hash: oldHash });
     const pinHash = () => t.db.prepare('SELECT pin_hash FROM agents WHERE id = ?').pluck().get(agent.id);
-    const sendPin = () => t.app.inject({ method: 'POST', url: `/api/agents/${agent.id}/pin`, headers: { cookie: admin } });
+    const sendPin = () => t.app.inject({ method: 'POST', url: `/api/staff/${agent.id}/pin`, headers: { cookie: admin } });
     refuseAudit(t);
 
     const refused = await sendPin();
@@ -308,7 +338,7 @@ describe('GET /api/audit', () => {
     const { t, admin } = await setup();
     recordAudit(t.db, { actor: { kind: 'system' }, action: 'session.sign_out' });
     const agent = seedAgent(t.db);
-    const agentCookie = authCookie(t.app, t.db, { role: 'agent', agent_id: agent.id });
+    const agentCookie = authCookie(t.app, t.db, { kind: 'staff', staff_id: agent.id, role: 'staff' });
     const asAgent = await t.app.inject({ url: '/api/audit', headers: { cookie: agentCookie } });
     expect(asAgent.statusCode).toBe(403);
     expect(asAgent.json()).toEqual({ error: 'forbidden' });

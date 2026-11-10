@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { CATEGORY_KEY_PATTERN, SOURCES } from '../contracts.js';
 import { getPlaybook, type Db } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
-import { intParam, requireAdmin, requireAgent, sendError } from '../http.js';
+import { staffIdOf } from '../auth/roles.js';
+import { intParam, requireAdmin, requireStaffMember, sendError } from '../http.js';
 import { agentCard, agentRows, overview, type ReportFilters } from '../reports/queries.js';
 import { daysBetween, makeRange, parseDay, type Range } from '../reports/range.js';
 
@@ -58,12 +59,12 @@ export async function reportRoutes(app: FastifyInstance, deps: AppDeps): Promise
     return card ?? sendError(reply, 404, 'not_found');
   });
 
-  // The id comes from the session only, so an agent can never ask for another agent's card.
-  app.get('/api/reports/me', { preHandler: requireAgent }, async (req, reply) => {
+  // The id comes from the session only, so a member can never ask for another member's card.
+  app.get('/api/reports/me', { preHandler: requireStaffMember }, async (req, reply) => {
     const q = parseQuery(req.query, reply, deps.db);
     if (!q) return reply;
-    const user = req.user;
-    const card = user?.role === 'agent' ? agentCard(deps.db, user.agent_id, q.range, q.filters) : null;
+    const staffId = staffIdOf(req.user);
+    const card = staffId === null ? null : agentCard(deps.db, staffId, q.range, q.filters);
     return card ?? sendError(reply, 404, 'not_found');
   });
 }

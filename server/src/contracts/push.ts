@@ -1,6 +1,5 @@
 // Push notifications, the notifier and the badge count.
 
-import type { SessionUser } from './common.js';
 
 export interface PushKeyResponse {
   /** VAPID public key, base64url: the browser's applicationServerKey */
@@ -36,9 +35,15 @@ export interface PushMessage {
   tag: string;
 }
 
+/**
+ * Whose devices a push goes to: `admin` is the owner's devices, `agent` one staff member's. Kept in the pre-FD-6 shape
+ * the push_subscriptions table stores; routes map a SessionUser onto it.
+ */
+export type PushRecipient = { role: 'admin' } | { role: 'agent'; agent_id: number };
+
 export interface Notifier {
   /** Sends to every device of that user. Never throws; failures are logged without endpoints or text. */
-  notify(to: SessionUser, msg: PushMessage): Promise<number>;
+  notify(to: PushRecipient, msg: PushMessage): Promise<number>;
 }
 
 export interface PushApi {

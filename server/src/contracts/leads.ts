@@ -1,6 +1,6 @@
 // Leads: the record, its messages and events, and the inbox API.
 
-import type { Agent } from './agents.js';
+import type { Agent } from './staff.js';
 import type { Actor, IsoTime } from './common.js';
 import type { Category, PlaybookField } from './playbooks.js';
 

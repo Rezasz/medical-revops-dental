@@ -76,8 +76,11 @@ These go first in every dispatch prompt, word for word.
   file `contracts/<area>.ts` exporting `<Area>Api` and `<AREA>_ROUTES`, and adds one line in each list of the barrel.
   Web imports them through the `@contracts` alias.
 - Route modules register in `server/src/routes/index.ts` (after FD-2): one import line and one list line per module.
-- The barrel, the route registry, `web/src/app/routes.tsx` and `web/src/app/nav.ts` merge with git's union driver
-  (`.gitattributes`): keep one entry per line, trailing commas, and never reformat those files.
+- The barrel, the route registry, `web/src/app/routes.tsx`, `web/src/app/nav.ts` and `server/test/access.ts` merge
+  with git's union driver (`.gitattributes`): keep one entry per line, trailing commas, and never reformat those files.
+- Every API route a task adds goes into `server/test/access.ts` (after FD-6) under exactly one access class —
+  `PUBLIC`, `ADMIN_ONLY`, `STAFF_MEMBER_ONLY` or `ANY_USER` — one route per line. `routes/staff.test.ts` fails on a
+  route listed in none or in two, and walks every class as each kind of caller.
 - Services hang off the one mutable `AppDeps` object (`server/src/deps.ts`); factories read sibling services from
   `deps` at call time (see the comment at `deps.ts` L33-39). Fakes for tests live in `server/test/helpers.ts`.
 - Migrations: `server/migrations/NNN_name.sql`, forward-only, applied in name order by `server/src/db/index.ts`. Use
@@ -1374,8 +1377,11 @@ export function staffIdOf(user: SessionUser | null): number | null;  // null for
 export const requireUser: preHandler;          // any signed-in user (401)
 export const requireAdmin: preHandler;         // isAdmin (401 / 403)
 export const requireStaffMember: preHandler;   // kind 'staff' (401 / 403) — routes that need a staff row
-// seed/atlantic.ts — idempotent by email
-export function seedAtlanticStaff(db: Db): { created: number };
+// seed/atlantic.ts — runs once per install: the settings key `seed.atlantic_staff`, read and written in its transaction
+export interface SeedReport { created: number; skipped: { index: number; holder_id: number; by: 'email' | 'number' }[] }
+export const ATLANTIC_STAFF: readonly SeedMember[];
+export function seedAtlanticStaff(db: Db): SeedReport;  // an entry whose email or number is held is skipped, never written over
+export function seedInstallProfile(db: Db, profile: Env['INSTALL_PROFILE']): SeedReport; // the boot call; main.ts logs `seed_skipped`, ids only
 ```
 Seed (fictional emails and phones; real names only here): Benita — admin, "Office manager", `benita@example.com`,
 `+16025550101`; Dr. Ashtiani — admin, "Dentist (owner)", `dr.ashtiani@example.com`, `+16025550102`; Erika Sales —
@@ -4074,8 +4080,9 @@ The seed is written once, at boot, under `INSTALL_PROFILE=atlantic`, and never o
 **Files.**
 - Create: `server/src/seed/atlanticSetup.ts` (the data and `seedAtlanticSetup`) and `atlanticSetup.test.ts`.
 - Modify:
-  - `server/src/seed/atlantic.ts`: `seedAtlanticInstall(db)` runs FD-6's `seedAtlanticStaff`, then `seedAtlanticSetup`, in one transaction.
-  - `server/src/main.ts`: the boot seed calls `seedAtlanticInstall` instead of `seedAtlanticStaff`.
+  - `server/src/seed/atlantic.ts`: `seedAtlanticInstall(db): SeedReport` runs FD-6's `seedAtlanticStaff`, then `seedAtlanticSetup`, in one
+    transaction begun IMMEDIATE, and returns the staff report; `seedInstallProfile`'s `atlantic` branch calls it.
+  - `server/src/main.ts`: unchanged (FD-6's `seedInstallProfile` call and its `seed_skipped` line stay).
   - FD-6's `seed/atlantic.test.ts`: follows the rename.
 
 **Interfaces produced.**

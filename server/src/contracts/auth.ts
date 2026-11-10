@@ -1,9 +1,12 @@
 // Sign-in and the signed-in user.
 
-import type { Agent } from './agents.js';
-import type { Ok } from './common.js';
+import type { Ok, SessionUser } from './common.js';
 
-export type MeResponse = { role: 'admin' } | { role: 'agent'; agent: Agent };
+/** The signed-in user; name is the staff member's full name, null for the owner. */
+export interface MeResponse {
+  user: SessionUser;
+  name: string | null;
+}
 
 export interface AdminLoginRequest {
   username: string;

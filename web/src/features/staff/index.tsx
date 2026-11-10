@@ -1,32 +1,38 @@
-import { type Agent, type AgentInput, type Category, type PinIssueResult } from '@contracts';
+import { type Category, type PinIssueResult, type StaffInput, type StaffMember, type StaffRole } from '@contracts';
 import { KeyRound, Pencil, Plus } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api, errorMessage } from '../../lib/api';
 import { fullTime } from '../../lib/format';
-import { Avatar, Button, Card, CategoryTag, Chip, Empty, Field, Notice, Spinner, Tag, Toast, Toggle, typeIcon, useAction } from '../../ui';
+import { Avatar, Button, Card, CategoryTag, Chip, Empty, Field, Notice, Select, Spinner, Tag, Toast, Toggle, typeIcon, useAction } from '../../ui';
 import { choosable, useLeadTypes } from '../../lib/leadTypes';
-import './agents.css';
+import './staff.css';
 
 /** Where the PIN went. The server never returns a PIN, only whether the WhatsApp send worked. */
 function PinNotice({ result }: { result: PinIssueResult }) {
-  if (result.ok) return <Notice tone="ok">PIN sent by WhatsApp. It signs the agent out everywhere else.</Notice>;
+  if (result.ok) return <Notice tone="ok">PIN sent by WhatsApp. It signs them out everywhere else.</Notice>;
   if (result.error === 'whatsapp_not_linked') {
     return <Notice tone="warn">Link the business WhatsApp in Settings, then tap Send new PIN.</Notice>;
   }
-  if (result.error === 'agent_not_found') return <Notice tone="error">Agent not found.</Notice>;
+  if (result.error === 'agent_not_found') return <Notice tone="error">Team member not found.</Notice>;
   return <Notice tone="error">The PIN could not be sent by WhatsApp. Try Send new PIN again.</Notice>;
 }
 
-type Editing = { kind: 'new' } | { kind: 'edit'; agent: Agent } | null;
+type Editing = { kind: 'new' } | { kind: 'edit'; agent: StaffMember } | null;
 
-export function AgentsPage() {
-  const [agents, setAgents] = useState<Agent[] | null>(null);
+const ROLE_OPTIONS: { value: StaffRole; label: string }[] = [
+  { value: 'staff', label: 'Staff' },
+  { value: 'admin', label: 'Admin' },
+];
+
+/** The Team page: staff of both roles. The break-glass owner has no staff row, so never appears here. */
+export function StaffPage() {
+  const [agents, setAgents] = useState<StaffMember[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
 
   const load = useCallback(async () => {
     try {
-      setAgents(await api('GET /api/agents'));
+      setAgents(await api('GET /api/staff'));
       setError(null);
     } catch (err) {
       setError(errorMessage(err));
@@ -52,26 +58,26 @@ export function AgentsPage() {
     <div className="stack agents-list">
       {error && <Notice tone="error">{error}</Notice>}
       {!agents && !error && <Spinner />}
-      {agents && agents.length === 0 && <Empty>No agents yet.</Empty>}
+      {agents && agents.length === 0 && <Empty>No team members yet.</Empty>}
       {agents?.map((a) => (
         <AgentCard key={a.id} agent={a} onEdit={() => setEditing({ kind: 'edit', agent: a })} onChanged={load} />
       ))}
-      <button type="button" className="fab" aria-label="Add agent" onClick={() => setEditing({ kind: 'new' })}>
+      <button type="button" className="fab" aria-label="Add team member" onClick={() => setEditing({ kind: 'new' })}>
         <Plus size={26} />
       </button>
     </div>
   );
 }
 
-function AgentCard({ agent, onEdit, onChanged }: { agent: Agent; onEdit: () => void; onChanged: () => Promise<void> }) {
+function AgentCard({ agent, onEdit, onChanged }: { agent: StaffMember; onEdit: () => void; onChanged: () => Promise<void> }) {
   const [pin, setPin] = useState<PinIssueResult | null>(null);
-  const name = `${agent.first_name} ${agent.last_name}`;
+  const name = `${agent.first_name} ${agent.last_name}`.trim();
   const params = { id: String(agent.id) };
   const locked = agent.pin_locked_until && new Date(agent.pin_locked_until) > new Date() ? agent.pin_locked_until : null;
 
   const sendPin = useAction(async () => {
     setPin(null);
-    setPin(await api('POST /api/agents/:id/pin', { params }));
+    setPin(await api('POST /api/staff/:id/pin', { params }));
     await onChanged();
   });
 
@@ -81,11 +87,13 @@ function AgentCard({ agent, onEdit, onChanged }: { agent: Agent; onEdit: () => v
         <Avatar name={name} size={44} category={agent.categories[0] ?? null} />
         <div className="agent-card__who">
           <strong dir="auto">{name}</strong>
+          {agent.title && <span className="muted small">{agent.title}</span>}
           <span className="muted small agent-card__contact">
             {agent.whatsapp}
             {agent.email ? ` · ${agent.email}` : ''}
           </span>
           <div className="tags">
+            {agent.role === 'admin' && <Tag tone="plum">Admin</Tag>}
             {agent.categories.map((c) => (
               <CategoryTag key={c} category={c} />
             ))}
@@ -109,7 +117,7 @@ function AgentCard({ agent, onEdit, onChanged }: { agent: Agent; onEdit: () => v
             type="button"
             className="icon-btn"
             aria-label={`Send new PIN to ${agent.first_name}`}
-            title="Send new PIN (signs the agent out everywhere)"
+            title="Send new PIN (signs them out everywhere)"
             disabled={sendPin.busy}
             onClick={() => void sendPin.run()}
           >
@@ -136,22 +144,26 @@ interface FormState {
   whatsapp: string;
   categories: Category[];
   active: boolean;
+  role: StaffRole;
+  title: string;
 }
 
 const blankToNull = (s: string) => (s.trim() === '' ? null : s.trim());
 
-function toInput(f: FormState): AgentInput {
+function toInput(f: FormState): StaffInput {
   return {
     first_name: f.first_name.trim(),
     last_name: f.last_name.trim(),
-    email: blankToNull(f.email),
+    email: f.email.trim(),
     whatsapp: f.whatsapp.trim(),
     categories: f.categories,
     active: f.active,
+    role: f.role,
+    title: blankToNull(f.title),
   };
 }
 
-function AgentForm({ agent, onDone }: { agent: Agent | null; onDone: () => void }) {
+function AgentForm({ agent, onDone }: { agent: StaffMember | null; onDone: () => void }) {
   const [f, setF] = useState<FormState>({
     first_name: agent?.first_name ?? '',
     last_name: agent?.last_name ?? '',
@@ -159,8 +171,10 @@ function AgentForm({ agent, onDone }: { agent: Agent | null; onDone: () => void 
     whatsapp: agent?.whatsapp ?? '',
     categories: agent?.categories ?? [],
     active: agent?.active ?? true,
+    role: agent?.role ?? 'staff',
+    title: agent?.title ?? '',
   });
-  const [created, setCreated] = useState<{ agent: Agent; pin: PinIssueResult } | null>(null);
+  const [created, setCreated] = useState<{ member: StaffMember; pin: PinIssueResult } | null>(null);
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF((s) => ({ ...s, [k]: v }));
   const types = useLeadTypes();
   const toggleCategory = (c: Category) =>
@@ -171,26 +185,26 @@ function AgentForm({ agent, onDone }: { agent: Agent | null; onDone: () => void 
 
   const save = useAction(async () => {
     if (agent) {
-      await api('PATCH /api/agents/:id', { params: { id: String(agent.id) }, body: toInput(f) });
+      await api('PATCH /api/staff/:id', { params: { id: String(agent.id) }, body: toInput(f) });
       onDone();
     } else {
-      setCreated(await api('POST /api/agents', { body: toInput(f) }));
+      setCreated(await api('POST /api/staff', { body: toInput(f) }));
     }
   });
 
   const resend = useAction(async () => {
     if (!created) return;
-    const pin = await api('POST /api/agents/:id/pin', { params: { id: String(created.agent.id) } });
+    const pin = await api('POST /api/staff/:id/pin', { params: { id: String(created.member.id) } });
     setCreated({ ...created, pin });
   });
 
   if (created) {
     return (
       <div className="stack">
-        <Card title="Agent added">
+        <Card title="Team member added">
           <div className="stack">
             <span dir="auto">
-              {created.agent.first_name} {created.agent.last_name} can now sign in with their WhatsApp number and PIN.
+              {`${created.member.first_name} ${created.member.last_name}`.trim()} can now sign in with their WhatsApp number and PIN.
             </span>
             <PinNotice result={created.pin} />
             {!created.pin.ok && (
@@ -210,15 +224,16 @@ function AgentForm({ agent, onDone }: { agent: Agent | null; onDone: () => void 
     );
   }
 
-  const valid = f.first_name.trim() && f.last_name.trim() && f.whatsapp.trim();
+  const valid = f.first_name.trim() && f.email.trim() && f.whatsapp.trim();
   return (
     <div className="stack">
-      <Card title={agent ? 'Edit agent' : 'Add agent'}>
+      <Card title={agent ? 'Edit team member' : 'Add team member'}>
         <div className="stack">
           <div className="agent-form__pair">
             <Field label="First name" dir="auto" value={f.first_name} onChange={(v) => set('first_name', v)} autoComplete="off" />
             <Field label="Last name" dir="auto" value={f.last_name} onChange={(v) => set('last_name', v)} autoComplete="off" />
           </div>
+          <Field label="Title" dir="auto" value={f.title} onChange={(v) => set('title', v)} hint="e.g. Office manager" autoComplete="off" />
           <Field label="Email" type="email" value={f.email} onChange={(v) => set('email', v)} autoComplete="off" />
           <Field
             label="WhatsApp"
@@ -226,7 +241,7 @@ function AgentForm({ agent, onDone }: { agent: Agent | null; onDone: () => void 
             inputMode="tel"
             value={f.whatsapp}
             onChange={(v) => set('whatsapp', v)}
-            hint="With country code, e.g. +16025550123. The agent signs in with it."
+            hint="With country code, e.g. +16025550123. They sign in with it."
             autoComplete="off"
           />
           <div className="field">
@@ -239,17 +254,21 @@ function AgentForm({ agent, onDone }: { agent: Agent | null; onDone: () => void 
               ))}
             </div>
           </div>
+          <Select label="Role" value={f.role} onChange={(v) => set('role', v)} options={ROLE_OPTIONS} />
           <Toggle checked={f.active} onChange={(v) => set('active', v)} label="Active" />
           {save.error && <Notice tone="error">{save.error}</Notice>}
           <div className="btn-row">
             <Button busy={save.busy} disabled={!valid} onClick={() => void save.run()}>
-              {agent ? 'Save' : 'Add agent'}
+              {agent ? 'Save' : 'Add team member'}
             </Button>
             <Button variant="ghost" onClick={onDone}>
               Cancel
             </Button>
           </div>
-          {!agent && <span className="muted small">A PIN is sent to the agent by WhatsApp from the business number.</span>}
+          {!agent && <span className="muted small">A PIN is sent to them by WhatsApp from the business number.</span>}
+          {agent && f.role !== agent.role && (
+            <span className="muted small">Changing the role signs them out everywhere.</span>
+          )}
         </div>
       </Card>
     </div>

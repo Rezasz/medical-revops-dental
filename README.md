@@ -53,7 +53,10 @@ without printing any values. `.env` is never committed, and `.env.example` ships
 | `MCP_TOOLS` | Optional: comma-separated `{server}__{tool}` names the AI may use. Blank offers every tool. Production lists the read tools of the `inventory` server and leaves out `start_crawl` |
 | `DATA_MODE` | Optional, default and only value `fictional`: the app holds fictional patients only. Leave it unset or `fictional`; a blank or any other value stops the server |
 | `AI_PAUSE_HOURS` | Optional, default 12: how long the AI stays quiet after an admin message |
+| `INSTALL_PROFILE` | Optional, default `none`: `atlantic` adds Atlantic Dental's four staff on the install's first boot only (a member whose email or number is already taken is skipped and logged as `seed_skipped` by index and staff id; no PINs or passwords); `none` adds nothing |
 | `WEB_DIST` | Optional: the folder with the built web app (Docker sets `/app/web/dist`) |
+
+If boot stops at migration 008 with `UNIQUE constraint failed: index 'agents_email_unique'`, two staff emails differ only in case (the database is left at 007): find them with `SELECT lower(email), count(*) FROM agents GROUP BY 1 HAVING count(*) > 1`, change one of each pair, and restart.
 
 ## Deploy (Dokploy)
 The `Dockerfile` builds both packages and runs `node server/dist/main.js` as the `node` user. Keep one volume

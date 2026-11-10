@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { isAdmin } from './auth/roles.js';
 import type { ApiError, ApiRoute, SessionUser } from './contracts.js';
 
 declare module 'fastify' {
@@ -18,16 +19,16 @@ export async function requireUser(req: FastifyRequest, reply: FastifyReply): Pro
   if (!req.user) await sendError(reply, 401, 'unauthorized');
 }
 
-/** preHandler: the admin only. */
+/** preHandler: an admin — the owner or a staff admin (auth/roles.ts isAdmin). */
 export async function requireAdmin(req: FastifyRequest, reply: FastifyReply): Promise<void> {
   if (!req.user) await sendError(reply, 401, 'unauthorized');
-  else if (req.user.role !== 'admin') await sendError(reply, 403, 'forbidden');
+  else if (!isAdmin(req.user)) await sendError(reply, 403, 'forbidden');
 }
 
-/** preHandler: an agent only. */
-export async function requireAgent(req: FastifyRequest, reply: FastifyReply): Promise<void> {
+/** preHandler: a staff member of either role — routes that need a staff row. The owner has none. */
+export async function requireStaffMember(req: FastifyRequest, reply: FastifyReply): Promise<void> {
   if (!req.user) await sendError(reply, 401, 'unauthorized');
-  else if (req.user.role !== 'agent') await sendError(reply, 403, 'forbidden');
+  else if (req.user.kind !== 'staff') await sendError(reply, 403, 'forbidden');
 }
 
 /** Splits an API_ROUTES key into Fastify's method and url. */

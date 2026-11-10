@@ -4,7 +4,7 @@
 export * from './contracts/common.js';
 export * from './contracts/auth.js';
 export * from './contracts/whatsapp.js';
-export * from './contracts/agents.js';
+export * from './contracts/staff.js';
 export * from './contracts/leads.js';
 export * from './contracts/playbooks.js';
 export * from './contracts/llm.js';
@@ -21,7 +21,7 @@ export * from './contracts/integrations.js';
 import { COMMON_ROUTES, type CommonApi } from './contracts/common.js';
 import { AUTH_ROUTES, type AuthApi } from './contracts/auth.js';
 import { WHATSAPP_ROUTES, type WhatsappApi } from './contracts/whatsapp.js';
-import { AGENTS_ROUTES, type AgentsApi } from './contracts/agents.js';
+import { STAFF_ROUTES, type StaffApi } from './contracts/staff.js';
 import { LEADS_ROUTES, type LeadsApi } from './contracts/leads.js';
 import { PLAYBOOKS_ROUTES, type PlaybooksApi } from './contracts/playbooks.js';
 import { SETTINGS_ROUTES, type SettingsApi } from './contracts/settings.js';
@@ -41,7 +41,7 @@ export interface Api extends
   CommonApi,
   AuthApi,
   WhatsappApi,
-  AgentsApi,
+  StaffApi,
   LeadsApi,
   PlaybooksApi,
   SettingsApi,
@@ -59,7 +59,7 @@ export const API_ROUTES = [
   ...COMMON_ROUTES,
   ...AUTH_ROUTES,
   ...WHATSAPP_ROUTES,
-  ...AGENTS_ROUTES,
+  ...STAFF_ROUTES,
   ...LEADS_ROUTES,
   ...PLAYBOOKS_ROUTES,
   ...SETTINGS_ROUTES,

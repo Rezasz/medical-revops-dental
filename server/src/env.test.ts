@@ -104,6 +104,18 @@ describe('parseEnv', () => {
     expect(shipped.ok && shipped.env.DATA_MODE).toBe('fictional');
   });
 
+  it('INSTALL_PROFILE defaults to none, takes atlantic, and rejects anything else', () => {
+    const none = parseEnv(valid);
+    expect(none.ok && none.env.INSTALL_PROFILE).toBe('none');
+    const atlantic = parseEnv({ ...valid, INSTALL_PROFILE: 'atlantic' });
+    expect(atlantic.ok && atlantic.env.INSTALL_PROFILE).toBe('atlantic');
+    const bad = parseEnv({ ...valid, INSTALL_PROFILE: 'prima' });
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.problems.some((p) => p.startsWith('INSTALL_PROFILE'))).toBe(true);
+    const example = readFileSync(fileURLToPath(new URL('../../.env.example', import.meta.url)), 'utf8');
+    expect(example.split('\n')).toContain('INSTALL_PROFILE=atlantic');
+  });
+
   it('reads MCP_TOOLS as a comma-separated allowlist, blank meaning every tool', () => {
     const r = parseEnv({ ...valid, MCP_TOOLS: ' inventory__search_listings, inventory__get_listing ,' });
     expect(r.ok && r.env.MCP_TOOLS).toEqual(['inventory__search_listings', 'inventory__get_listing']);

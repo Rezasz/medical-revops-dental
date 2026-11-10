@@ -1,0 +1,100 @@
+[
+  {
+    "id": "isadmin-true-for-staff",
+    "file": "server/src/auth/roles.ts",
+    "find": "  return user.kind === 'staff' && user.role === 'admin';",
+    "replace": "  return user.kind === 'staff';",
+    "test": "server/src/auth/roles.test.ts"
+  },
+  {
+    "id": "role-change-keeps-sessions",
+    "file": "server/src/routes/staff.ts",
+    "find": "if (deactivated || roleChanged) t.prepare('DELETE FROM sessions WHERE agent_id = ?').run(id);",
+    "replace": "if (deactivated) t.prepare('DELETE FROM sessions WHERE agent_id = ?').run(id);",
+    "test": "server/src/routes/staff.test.ts"
+  },
+  {
+    "id": "staff-admin-session-30-days",
+    "file": "server/src/auth/sessions.ts",
+    "find": "const ttlMs = isAdmin(user) ? ADMIN_SESSION_MS : AGENT_SESSION_MS;",
+    "replace": "const ttlMs = isAdmin(user) && user.kind === 'owner' ? ADMIN_SESSION_MS : AGENT_SESSION_MS;",
+    "test": "server/src/routes/staff.test.ts"
+  },
+  {
+    "id": "last-admin-check-dropped",
+    "file": "server/src/routes/staff.ts",
+    "find": "if (losesAdmin && countActiveAdmins(t) === 0) throw new LastAdminError('no active admin would remain');",
+    "replace": "if (losesAdmin && countActiveAdmins(t) < 0) throw new LastAdminError('no active admin would remain');",
+    "test": "server/src/routes/staff.test.ts"
+  },
+  {
+    "id": "require-staff-member-lets-owner",
+    "file": "server/src/http.ts",
+    "find": "  else if (req.user.kind !== 'staff') await sendError(reply, 403, 'forbidden');",
+    "replace": "  else if (req.user.kind !== 'staff' && !isAdmin(req.user)) await sendError(reply, 403, 'forbidden');",
+    "test": "server/src/routes/staff.test.ts"
+  },
+  {
+    "id": "session-hook-makes-everyone-admin",
+    "file": "server/src/auth/index.ts",
+    "find": "  return { kind: 'staff', staff_id: row.agent_id, role: row.staff_role };",
+    "replace": "  return { kind: 'staff', staff_id: row.agent_id, role: 'admin' };",
+    "test": "server/src/routes/staff.test.ts"
+  },
+  {
+    "id": "self-demotion-allowed",
+    "file": "server/src/routes/staff.ts",
+    "find": "    if (losesAdmin && staffIdOf(req.user) === id) {",
+    "replace": "    if (losesAdmin && staffIdOf(req.user) === -1) {",
+    "test": "server/src/routes/staff.test.ts"
+  },
+  {
+    "id": "staff-admin-scoped-to-own-leads",
+    "file": "server/src/routes/leads.ts",
+    "find": "(isAdmin(req.user) ? null : staffIdOf(req.user))",
+    "replace": "(req.user?.kind === 'owner' ? null : staffIdOf(req.user))",
+    "test": "server/src/routes/leads.test.ts"
+  },
+  {
+    "id": "staff-see-every-lead",
+    "file": "server/src/routes/leads.ts",
+    "find": "(isAdmin(req.user) ? null : staffIdOf(req.user))",
+    "replace": "(req.user ? null : staffIdOf(req.user))",
+    "test": "server/src/routes/leads.test.ts"
+  },
+  {
+    "id": "seed-runs-for-every-profile",
+    "file": "server/src/seed/atlantic.ts",
+    "find": "  return profile === 'atlantic' ? seedAtlanticStaff(db) : { created: 0, skipped: [] };",
+    "replace": "  return profile ? seedAtlanticStaff(db) : { created: 0, skipped: [] };",
+    "test": "server/src/seed/atlantic.test.ts"
+  },
+  {
+    "id": "owner-audited-as-staff",
+    "file": "server/src/audit/index.ts",
+    "find": "  if (user.kind === 'owner') return { kind: 'break_glass', id: null };",
+    "replace": "",
+    "test": "server/src/routes/audit.test.ts"
+  },
+  {
+    "id": "reviewer-seed-overwrites-number-holder",
+    "file": "server/src/seed/atlantic.ts",
+    "find": "VALUES (?, ?, ?, ?, ?, ?, '[]', 1, ?) ON CONFLICT DO NOTHING`",
+    "replace": "VALUES (?, ?, ?, ?, ?, ?, '[]', 1, ?) ON CONFLICT(whatsapp) DO UPDATE SET role = excluded.role, title = excluded.title`",
+    "test": "server/src/seed/atlantic.test.ts"
+  },
+  {
+    "id": "seed-ledger-check-dropped",
+    "file": "server/src/seed/atlantic.ts",
+    "find": "    if (t.prepare('SELECT 1 FROM settings WHERE key = ?').get(ATLANTIC_SEED_KEY) !== undefined) return { created: 0, skipped: [] };",
+    "replace": "",
+    "test": "server/src/seed/atlantic.test.ts"
+  },
+  {
+    "id": "admin-session-cap-checks-owner-rows",
+    "file": "server/src/auth/index.ts",
+    "find": "    if (row.role === 'agent' && row.staff_role === 'admin' && Date.parse(row.expires_at) - now > ADMIN_SESSION_MS) {",
+    "replace": "    if (row.role === 'admin' && row.staff_role === 'admin' && Date.parse(row.expires_at) - now > ADMIN_SESSION_MS) {",
+    "test": "server/src/routes/staff.test.ts"
+  }
+]

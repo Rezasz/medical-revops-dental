@@ -109,7 +109,7 @@ export function LoginPage() {
               login.setError(null);
             }}
             options={[
-              { value: 'agent', label: 'Agent' },
+              { value: 'agent', label: 'Staff' },
               { value: 'admin', label: 'Admin' },
             ]}
           />

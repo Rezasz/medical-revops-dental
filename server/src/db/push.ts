@@ -1,4 +1,4 @@
-import { CLOSED_STATUSES, type SessionUser } from '../contracts.js';
+import { CLOSED_STATUSES, type PushRecipient } from '../contracts.js';
 import { nowIso, parseJson, type Db } from './core.js';
 
 export interface PushSubscriptionRow {
@@ -24,12 +24,12 @@ export function ensureVapidKeys(db: Db, generate: () => VapidKeys): VapidKeys {
   return read()!;
 }
 
-function owner(user: SessionUser): [role: string, agentId: number | null] {
+function owner(user: PushRecipient): [role: string, agentId: number | null] {
   return user.role === 'agent' ? ['agent', user.agent_id] : ['admin', null];
 }
 
 /** One row per endpoint: a browser that re-subscribes under another sign-in now belongs to that user. */
-export function savePushSubscription(db: Db, user: SessionUser, sub: PushSubscriptionRow): void {
+export function savePushSubscription(db: Db, user: PushRecipient, sub: PushSubscriptionRow): void {
   const [role, agentId] = owner(user);
   db.prepare(
     `INSERT INTO push_subscriptions (endpoint, p256dh, auth, role, agent_id, created_at) VALUES (?, ?, ?, ?, ?, ?)
@@ -38,7 +38,7 @@ export function savePushSubscription(db: Db, user: SessionUser, sub: PushSubscri
 }
 
 /** Only the owner's own row: another user cannot switch off someone else's device. */
-export function deletePushSubscription(db: Db, user: SessionUser, endpoint: string): void {
+export function deletePushSubscription(db: Db, user: PushRecipient, endpoint: string): void {
   const [role, agentId] = owner(user);
   db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ? AND role = ? AND agent_id IS ?').run(endpoint, role, agentId);
 }
@@ -48,7 +48,7 @@ export function dropPushEndpoint(db: Db, endpoint: string): void {
   db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').run(endpoint);
 }
 
-export function listPushSubscriptions(db: Db, user: SessionUser): PushSubscriptionRow[] {
+export function listPushSubscriptions(db: Db, user: PushRecipient): PushSubscriptionRow[] {
   const [role, agentId] = owner(user);
   return db
     .prepare('SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE role = ? AND agent_id IS ? ORDER BY id')
@@ -58,7 +58,7 @@ export function listPushSubscriptions(db: Db, user: SessionUser): PushSubscripti
 const CLOSED_SQL = `(${CLOSED_STATUSES.map((s) => `'${s}'`).join(', ')})`;
 
 /** Admin: open leads flagged "Needs you" or waiting for an agent. Agent: their leads not yet contacted. */
-export function badgeCount(db: Db, user: SessionUser): number {
+export function badgeCount(db: Db, user: PushRecipient): number {
   if (user.role === 'agent') {
     return db.prepare(`SELECT COUNT(*) FROM leads WHERE agent_id = ? AND status = 'handed_over' AND demo = 0`).pluck().get(user.agent_id) as number;
   }

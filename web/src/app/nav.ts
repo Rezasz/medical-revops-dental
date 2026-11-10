@@ -1,7 +1,8 @@
 import { BarChart3, BookOpen, FlaskConical, Inbox, ListChecks, Settings, Users, type LucideIcon } from 'lucide-react';
 import { ScrollText } from 'lucide-react';
+import type { SessionUser } from '@contracts';
 
-export type NavRole = 'admin' | 'agent';
+export type NavRole = 'admin' | 'staff';
 export type NavSectionId = 'workspace' | 'assistant' | 'practice';
 
 export interface NavSection {
@@ -28,14 +29,19 @@ export const NAV_SECTIONS: NavSection[] = [
 
 export const NAV_ITEMS: NavItem[] = [
   { path: '/leads', label: 'Inbox', icon: Inbox, section: 'workspace', roles: ['admin'], badge: 'inbox' },
-  { path: '/my-leads', label: 'My inbox', icon: ListChecks, section: 'workspace', roles: ['agent'] },
+  { path: '/my-leads', label: 'My inbox', icon: ListChecks, section: 'workspace', roles: ['staff'] },
   { path: '/reports', label: 'Reports', icon: BarChart3, section: 'workspace', roles: ['admin'] },
   { path: '/playbooks', label: 'Playbooks', icon: BookOpen, section: 'assistant', roles: ['admin'] },
   { path: '/playground', label: 'Playground', icon: FlaskConical, section: 'assistant', roles: ['admin'] },
-  { path: '/agents', label: 'Team', icon: Users, section: 'practice', roles: ['admin'] },
-  { path: '/settings', label: 'Setup & settings', icon: Settings, section: 'practice', roles: ['admin', 'agent'] },
+  { path: '/staff', label: 'Team', icon: Users, section: 'practice', roles: ['admin'] },
+  { path: '/settings', label: 'Setup & settings', icon: Settings, section: 'practice', roles: ['admin', 'staff'] },
   { path: '/audit', label: 'Audit log', icon: ScrollText, section: 'practice', roles: ['admin'] },
 ];
+
+/** The nav a user gets: the owner counts as an admin, as do staff whose role is admin. */
+export function navRoleOf(user: SessionUser): NavRole {
+  return user.kind === 'owner' || user.role === 'admin' ? 'admin' : 'staff';
+}
 
 export interface NavGroup {
   section: NavSection;

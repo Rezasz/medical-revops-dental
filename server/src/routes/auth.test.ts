@@ -39,7 +39,7 @@ describe('POST /api/auth/admin/login', () => {
     const before = Date.now();
     const res = await adminLogin(ADMIN);
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ role: 'admin' });
+    expect(res.json()).toEqual({ user: { kind: 'owner' }, name: null });
     const c = sessionCookie(res);
     expect(c.httpOnly).toBe(true);
     expect(c.sameSite).toBe('Lax');
@@ -56,7 +56,7 @@ describe('POST /api/auth/admin/login', () => {
     const ttl = Date.parse(rows[0]!.expires_at) - before;
     expect(ttl).toBeGreaterThanOrEqual(7 * DAY_S * 1000 - 1000);
     expect(ttl).toBeLessThanOrEqual(7 * DAY_S * 1000 + 5000);
-    expect((await me(c.header)).json()).toEqual({ role: 'admin' });
+    expect((await me(c.header)).json()).toEqual({ user: { kind: 'owner' }, name: null });
   });
 
   it('marks the cookie secure in production', async () => {
@@ -110,7 +110,7 @@ describe('POST /api/auth/agent/login', () => {
     const res = await agentLogin({ whatsapp: '(602) 555-1122', pin: '0042' });
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body).toEqual({ role: 'agent', agent: expect.objectContaining({ id: agent.id, whatsapp: '+16025551122' }) });
+    expect(body).toEqual({ user: { kind: 'staff', staff_id: agent.id, role: 'staff' }, name: `${agent.first_name} ${agent.last_name}` });
     expect(JSON.stringify(body)).not.toContain('pin_hash');
     expect(JSON.stringify(body)).not.toContain('$2');
     const c = sessionCookie(res);
@@ -123,7 +123,7 @@ describe('POST /api/auth/agent/login', () => {
     const ttl = Date.parse(rows[0]!.expires_at) - before;
     expect(ttl).toBeGreaterThanOrEqual(30 * DAY_S * 1000 - 1000);
     expect(ttl).toBeLessThanOrEqual(30 * DAY_S * 1000 + 5000);
-    expect((await me(c.header)).json()).toEqual({ role: 'agent', agent: expect.objectContaining({ id: agent.id }) });
+    expect((await me(c.header)).json()).toEqual({ user: { kind: 'staff', staff_id: agent.id, role: 'staff' }, name: `${agent.first_name} ${agent.last_name}` });
   });
 
   it('answers unknown number, wrong PIN, voided PIN and inactive agent identically', async () => {
@@ -198,7 +198,7 @@ describe('sessions', () => {
     expect((await me(expired)).statusCode).toBe(401);
     const good = authCookie(t.app, t.db, { role: 'admin' });
     expect((await me(good.replace(/\.[^.]+$/, '.forged'))).statusCode).toBe(401);
-    expect((await me(good)).json()).toEqual({ role: 'admin' });
+    expect((await me(good)).json()).toEqual({ user: { kind: 'owner' }, name: null });
   });
 
   it('refuses a valid session id sent unsigned or signed with another secret', async () => {
@@ -296,7 +296,7 @@ describe('sessions', () => {
     t = await buildTestApp();
     const agent = seedAgent(t.db);
     const cookie = authCookie(t.app, t.db, { role: 'agent', agent_id: agent.id });
-    expect((await me(cookie)).json()).toMatchObject({ role: 'agent', agent: { id: agent.id } });
+    expect((await me(cookie)).json()).toMatchObject({ user: { kind: 'staff', staff_id: agent.id } });
     t.db.prepare('UPDATE agents SET active = 0 WHERE id = ?').run(agent.id);
     expect((await me(cookie)).statusCode).toBe(401);
   });

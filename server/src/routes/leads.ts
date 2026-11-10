@@ -25,6 +25,7 @@ import {
   type LeadRow,
 } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
+import { isAdmin, staffIdOf } from '../auth/roles.js';
 import { intParam, requireAdmin, requireUser, sendError } from '../http.js';
 import { normalisePhone } from '../lib/phone.js';
 
@@ -63,8 +64,11 @@ export async function leadRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
   const admin = { preHandler: requireAdmin };
   const anyUser = { preHandler: requireUser };
 
-  /** The agent a request is limited to, or null for the admin. Only call behind requireUser. */
-  const scopeOf = (req: FastifyRequest): number | null => (req.user?.role === 'agent' ? req.user.agent_id : null);
+  /**
+   * The staff member a request is limited to, or null for an admin (the owner or a staff admin), who sees everything.
+   * Only call behind requireUser: a signed-in non-admin is always a staff member with an id.
+   */
+  const scopeOf = (req: FastifyRequest): number | null => (isAdmin(req.user) ? null : staffIdOf(req.user));
 
   /**
    * Messages an agent may read: the AI conversation plus their own WhatsApp chat with the lead,

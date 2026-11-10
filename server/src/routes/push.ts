@@ -4,7 +4,7 @@ import type { BadgeResponse, PushKeyResponse, PushTestResponse } from '../contra
 import { badgeCount, deletePushSubscription, savePushSubscription } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
 import { requireUser, sendError } from '../http.js';
-import { allowedEndpoint, vapidKeys } from '../push/index.js';
+import { allowedEndpoint, badgeRecipientOf, pushRecipientOf, vapidKeys } from '../push/index.js';
 
 const base64url = z.string().regex(/^[A-Za-z0-9_-]+=*$/, 'must be base64url');
 
@@ -28,19 +28,19 @@ export async function pushRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
   app.post('/api/push/subscribe', { ...user, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
     const body = subscribeBody.safeParse(req.body);
     if (!body.success) return invalid(reply, body.error);
-    savePushSubscription(deps.db, req.user!, { endpoint: body.data.endpoint, ...body.data.keys });
+    savePushSubscription(deps.db, pushRecipientOf(req.user!), { endpoint: body.data.endpoint, ...body.data.keys });
     return { ok: true as const };
   });
 
   app.post('/api/push/unsubscribe', user, async (req, reply) => {
     const body = unsubscribeBody.safeParse(req.body);
     if (!body.success) return invalid(reply, body.error);
-    deletePushSubscription(deps.db, req.user!, body.data.endpoint);
+    deletePushSubscription(deps.db, pushRecipientOf(req.user!), body.data.endpoint);
     return { ok: true as const };
   });
 
   app.post('/api/push/test', { ...user, config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req): Promise<PushTestResponse> => {
-    const sent = await deps.notifier.notify(req.user!, {
+    const sent = await deps.notifier.notify(pushRecipientOf(req.user!), {
       title: 'Lead Desk',
       body: 'Notifications are on for this device.',
       url: '/',
@@ -49,5 +49,5 @@ export async function pushRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
     return { sent };
   });
 
-  app.get('/api/badge', user, async (req): Promise<BadgeResponse> => ({ count: badgeCount(deps.db, req.user!) }));
+  app.get('/api/badge', user, async (req): Promise<BadgeResponse> => ({ count: badgeCount(deps.db, badgeRecipientOf(req.user!)) }));
 }

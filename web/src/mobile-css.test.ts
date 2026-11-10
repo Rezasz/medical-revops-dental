@@ -77,7 +77,7 @@ describe('iPhone fit', () => {
     expect(wrap).toMatch(/padding(-bottom)?:[^;]*calc\(16px \+ env\(safe-area-inset-bottom\)\)/);
     expect(wrap).toMatch(/background:\s*var\(--bg\)/);
     // The phone has no bottom tab bar any more, so nothing may offset from one.
-    for (const file of ['./styles.css', './features/leads/leads.css', './features/agents/agents.css', './features/playbooks/playbooks.css']) {
+    for (const file of ['./styles.css', './features/leads/leads.css', './features/staff/staff.css', './features/playbooks/playbooks.css']) {
       expect(css(file), file).not.toMatch(/tabbar/);
     }
   });

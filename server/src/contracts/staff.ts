@@ -1,6 +1,7 @@
-// Agents (the people leads are handed to): the record, input and PIN issuing.
+// Staff (spec §6.12): the practice's people, admins and staff. The table and the leads core still say "agent" until
+// FD-22; the API says staff. The owner (break-glass env admin) is never a staff member.
 
-import type { IsoTime } from './common.js';
+import type { IsoTime, StaffRole } from './common.js';
 import type { Category } from './playbooks.js';
 
 export interface Agent {
@@ -31,30 +32,39 @@ export interface AgentPins {
   issuePin(agentId: number): Promise<PinIssueResult>;
 }
 
-export interface AgentInput {
+export interface StaffMember extends Agent {
+  role: StaffRole;
+  /** job title shown on the Team page, e.g. "Office manager" */
+  title: string | null;
+}
+
+export interface StaffInput {
   first_name: string;
   last_name: string;
-  email: string | null;
+  /** required, unique in any case */
+  email: string;
   whatsapp: string;
   categories: Category[];
   active: boolean;
+  role: StaffRole;
+  title: string | null;
 }
 
-export interface CreateAgentResponse {
-  agent: Agent;
+export interface CreateStaffResponse {
+  member: StaffMember;
   pin: PinIssueResult;
 }
 
-export interface AgentsApi {
-  'GET /api/agents': { res: Agent[] };
-  'POST /api/agents': { body: AgentInput; res: CreateAgentResponse };
-  'PATCH /api/agents/:id': { params: { id: string }; body: Partial<AgentInput>; res: Agent };
-  'POST /api/agents/:id/pin': { params: { id: string }; res: PinIssueResult };
+export interface StaffApi {
+  'GET /api/staff': { res: StaffMember[] };
+  'POST /api/staff': { body: StaffInput; res: CreateStaffResponse };
+  'PATCH /api/staff/:id': { params: { id: string }; body: Partial<StaffInput>; res: StaffMember };
+  'POST /api/staff/:id/pin': { params: { id: string }; res: PinIssueResult };
 }
 
-export const AGENTS_ROUTES = [
-  'GET /api/agents',
-  'POST /api/agents',
-  'PATCH /api/agents/:id',
-  'POST /api/agents/:id/pin',
-] as const satisfies readonly (keyof AgentsApi)[];
+export const STAFF_ROUTES = [
+  'GET /api/staff',
+  'POST /api/staff',
+  'PATCH /api/staff/:id',
+  'POST /api/staff/:id/pin',
+] as const satisfies readonly (keyof StaffApi)[];

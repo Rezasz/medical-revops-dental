@@ -79,6 +79,8 @@ export const envSchema = z
     /** Only fictional data is supported in this build (spec §11 MUST 5); a live mode is a deliberate later change. */
     DATA_MODE: z.enum(['fictional']).default('fictional'),
     AI_PAUSE_HOURS: z.coerce.number().positive().default(12),
+    /** which install's seed runs at boot: `atlantic` adds Atlantic Dental's staff (FD-6); `none` seeds nothing */
+    INSTALL_PROFILE: z.enum(['none', 'atlantic']).default('none'),
     /** built web files; defaults to ../web/dist relative to the server package */
     WEB_DIST: optional,
   })

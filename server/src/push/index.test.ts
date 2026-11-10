@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { SessionUser } from '../contracts.js';
+import type { PushRecipient } from '../contracts.js';
 import { listPushSubscriptions, savePushSubscription, type Db } from '../db/index.js';
 import { captureLogger, freezeClock, makeDeps, seedAgent, seedLead, type TestDeps, type TmpDb } from '../../test/helpers.js';
 import { setDemoOffsetMs } from '../lib/clock.js';
@@ -17,7 +17,7 @@ function setup(log?: TestDeps['log']): TestDeps {
   return made.deps;
 }
 
-function device(db: Db, user: SessionUser, endpoint: string): void {
+function device(db: Db, user: PushRecipient, endpoint: string): void {
   savePushSubscription(db, user, { endpoint, p256dh: 'BPk'.padEnd(87, 'a'), auth: 'q'.repeat(22) });
 }
 

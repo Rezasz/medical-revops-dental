@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { auditActorOf, recordAudit } from '../audit/index.js';
-import { adminCredentialsMatch, endSession, startSession, verifyAgentPin, type PinCheck } from '../auth/index.js';
-import type { AdminLoginRequest, AgentLoginRequest, MeResponse, Ok } from '../contracts.js';
-import { getAgent } from '../db/agents.js';
+import { adminCredentialsMatch, endSession, staffIdOf, startSession, verifyAgentPin, type PinCheck } from '../auth/index.js';
+import type { AdminLoginRequest, AgentLoginRequest, MeResponse, Ok, SessionUser } from '../contracts.js';
+import { getStaffMember } from '../db/agents.js';
 import { tx, type Db } from '../db/core.js';
 import type { AppDeps } from '../deps.js';
 import { requireUser, sendError } from '../http.js';
@@ -44,6 +44,8 @@ function auditPinFailure(db: Db, whatsapp: string, check: PinCheck): void {
   });
 }
 
+const OWNER: MeResponse = { user: { kind: 'owner' }, name: null };
+
 export async function authRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
   app.post<{ Body: AdminLoginRequest }>(
     '/api/auth/admin/login',
@@ -55,13 +57,12 @@ export async function authRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
         recordAudit(db, { actor: { kind: 'anonymous' }, action: 'session.sign_in_failed', detail: { method: 'admin', reason: 'bad_credentials' } });
         return sendError(reply, 401, 'invalid_credentials', 'Wrong username or password.');
       }
-      // Every admin session is the env admin until FD-6, so it is recorded as break-glass.
+      // The env admin is the break-glass owner (spec §11.1): no staff row, recorded as break-glass.
       tx(db, () => {
         recordAudit(db, { actor: { kind: 'break_glass' }, action: 'session.sign_in', detail: { method: 'admin' } });
-        startSession(db, deps.env, req, reply, { role: 'admin' });
+        startSession(db, deps.env, req, reply, { kind: 'owner' });
       });
-      const res: MeResponse = { role: 'admin' };
-      return res;
+      return OWNER;
     },
   );
 
@@ -83,11 +84,13 @@ export async function authRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
         }
         return sendError(reply, 401, 'invalid_credentials', 'Wrong WhatsApp number or PIN.');
       }
-      const agent = getAgent(deps.db, check.agent_id);
+      const agent = getStaffMember(deps.db, check.agent_id);
       if (!agent) {
         auditPinFailure(deps.db, req.body.whatsapp, check);
         return sendError(reply, 401, 'invalid_credentials', 'Wrong WhatsApp number or PIN.');
       }
+      // The role at this moment sets the session's lifetime; later requests read it again from the database.
+      const user: SessionUser = { kind: 'staff', staff_id: agent.id, role: agent.role };
       tx(deps.db, () => {
         recordAudit(deps.db, {
           actor: { kind: 'staff', id: agent.id },
@@ -95,9 +98,9 @@ export async function authRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
           target: { kind: 'staff', id: agent.id },
           detail: { method: 'pin' },
         });
-        startSession(deps.db, deps.env, req, reply, { role: 'agent', agent_id: agent.id });
+        startSession(deps.db, deps.env, req, reply, user);
       });
-      const res: MeResponse = { role: 'agent', agent };
+      const res: MeResponse = { user, name: `${agent.first_name} ${agent.last_name}`.trim() };
       return res;
     },
   );
@@ -112,7 +115,7 @@ export async function authRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
         recordAudit(deps.db, {
           actor: auditActorOf(user),
           action: 'session.sign_out',
-          target: user.role === 'agent' ? { kind: 'staff', id: user.agent_id } : null,
+          target: user.kind === 'staff' ? { kind: 'staff', id: user.staff_id } : null,
         });
       } catch (err) {
         deps.log.error({ err: err instanceof Error ? err.name : 'error' }, 'sign-out not audited');
@@ -125,13 +128,11 @@ export async function authRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
 
   app.get('/api/auth/me', { preHandler: requireUser }, async (req, reply) => {
     const user = req.user!;
-    if (user.role === 'admin') {
-      const res: MeResponse = { role: 'admin' };
-      return res;
-    }
-    const agent = getAgent(deps.db, user.agent_id);
-    if (!agent) return sendError(reply, 401, 'unauthorized');
-    const res: MeResponse = { role: 'agent', agent };
+    const staffId = staffIdOf(user);
+    if (staffId === null) return OWNER;
+    const member = getStaffMember(deps.db, staffId);
+    if (!member) return sendError(reply, 401, 'unauthorized');
+    const res: MeResponse = { user, name: `${member.first_name} ${member.last_name}`.trim() };
     return res;
   });
 }
