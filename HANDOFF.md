@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M1 Practice system and channels → M2 Patients
-next: FD-24, FD-96 re-review 2, FD-29 re-review running; FD-97 fix 1 next; then FD-98, FD-92, FD-25, FD-26, FD-99
+next: FD-24 review, FD-96 re-review 2, FD-29 re-review running; FD-97 fix 1 next; then FD-98, FD-92, FD-25, FD-26, FD-99
 tests: main · server 1286 passed | 3 todo · web 152/152 · smoke 2/2 (2026-11-10 18:59, quick gate at f760be9 after FD-21; full gate green at 288adf2)
-updated: 2026-11-10 20:36 +04
+updated: 2026-11-10 20:45 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -53,8 +53,11 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
 - M6 contracts (FD-63–FD-66) · consultant general-purpose opus xhigh `ae054bd26e26c457b` dispatched 20:24 → drafts
   `.agents/FD-N/contract-draft.md`, calls in `.agents/M6-contracts/decisions.md`; brief `.agents/M6-contracts/brief.md`.
   Then: review and integrate into the plan (`docs(plan): …`), and draft M5 on M6's interfaces, then M7.
-- FD-24 · Inbox API (std) — `implementer` `a7d3ed438772ab97e`, worktree `agent-a7d3ed438772ab97e`, base `a2b7782`, dispatched 20:24 →
-  `report.md`; brief `.agents/FD-24/brief.md`.
+- FD-24 · Inbox API (std) — worktree `agent-a7d3ed438772ab97e` (branch `worktree-agent-a7d3ed438772ab97e`), base `a2b7782`.
+  Implement `a7d3ed438772ab97e` done 20:43: 5 commits to `5aa0905`, 19 files, gate green (server 1315 passed | 3 todo,
+  web 152); 14 decisions in `report.md`; it also added 2 audit labels in `web/src/features/audit/labels.ts` (typecheck).
+  Review `reviewer` `afbd9f035e2467d89` dispatched 20:45 → `review.md`, brief `review-brief.md`, plants in `~/Developer/fd24-plants`.
+  At merge: a README paragraph on the Inbox API and the boot-time reconcile.
 - FD-97 · The brand kit in the web app (std) — worktree `agent-a8a0bb9c22d8c5a22` (branch
   `worktree-agent-a8a0bb9c22d8c5a22`), base `f760be9`. Implement `a8a0bb9c22d8c5a22` done 20:07: 3 commits to `97b1758`,
   gate green (web 157/157); visual check had Patients only empty (mock CRM sync never imported in 80 s) (`report.md`).
@@ -78,7 +81,7 @@ Next steps:
 3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
    first (FD-22 checked 17:34: the contract's `gate/send.ts` is `gate/gate.ts`; `auth/pins.ts` and `handover/index.ts`
-   already call `sendToNumber`, settled in its brief). In build: FD-24, FD-96 re-review 2, FD-29 re-review; FD-97 fix 1 waits for a slot. Ready next, in order:
+   already call `sendToNumber`, settled in its brief). In build: FD-24 review, FD-96 re-review 2, FD-29 re-review; FD-97 fix 1 waits for a slot. Ready next, in order:
    FD-24 (std, on the Demo 1 path: FD-24 → FD-92 → FD-30) and FD-98 (SEC); briefs ready in `.agents/FD-24/brief.md` and
    `.agents/FD-98/brief.md`; replace `BASE_SHA` and `MERGED_UP_TO` at dispatch. FD-24's contract took FD-16's
    reconcile of sends left reserved (`25628a1`). FD-97 fix 1 (brief `.agents/FD-97/fix1-brief.md`) takes the next free
@@ -149,7 +152,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-99 | refreshPatient re-reads the visits the overview left out | todo | | |
 | FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | done | 2026-11-10 17:34 | 2026-11-10 18:31 |
 | FD-23 | Reply-time promises in business minutes; teams and labels API | done | 2026-11-10 12:38 | 2026-11-10 13:19 |
-| FD-24 | Inbox API | active | 2026-11-10 20:24 | |
+| FD-24 | Inbox API | review | 2026-11-10 20:24 | |
 | FD-25 | Inbox web: list and thread | todo | | |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | done | 2026-11-10 06:34 | 2026-11-10 09:56 |
