@@ -2,6 +2,17 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 22:34
+
+- FD-100 · Inbox access rules (SEC; new, from the FD-25 access consultant) — worktree `agent-ada6114a02da9bb15`, base
+  `4cb3dcf`. Implement `f670e20` (1 commit, gate green). Review `a9ae6cbd61a49766f` 22:05 CHANGES REQUIRED
+  (`review.md`): M1 the contract verified a staff link on a shared number for good (plan amended, `9ab486a`); m1, m2
+  two pins; 6/6 contract plants caught, 9/11 of its own. Fix 1 (SEC) general-purpose opus high `ac621f03859a53068`
+  done 22:12: 3 commits to `c4d2182`, gate green (server 1328 passed | 3 todo) (`fix1-report.md`). Re-review `a944309b9575f7e74`
+  APPROVED 22:27 (`rereview.md`; plants 6/6, 1/1, 11/11, 3/3; its N1, two spellings of one number in the mirror,
+  becomes FD-101). Merging 22:29 ahead of FD-92 (both merge-trees clean): squash, README, quick gate, full gate. README at merge: `python3 -I .agents/FD-100/readme-merge.py`.
+  Merged 2026-11-10 22:30 as `3aa28a1`; quick gate and full gate green.
+
 ## Moved 2026-11-10 22:21
 
 - 2026-11-10 22:05 · M5 contracts (FD-67–FD-77) in the plan (`7b5f2da`). The two consultants' calls stand, in the
