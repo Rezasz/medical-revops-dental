@@ -85,6 +85,10 @@ These go first in every dispatch prompt, word for word.
 - Every API route a task adds goes into `server/test/access.ts` (after FD-6) under exactly one access class —
   `PUBLIC`, `ADMIN_ONLY`, `STAFF_MEMBER_ONLY` or `ANY_USER` — one route per line. `routes/staff.test.ts` fails on a
   route listed in none or in two, and walks every class as each kind of caller.
+- After FD-85 merges, every web route a task adds also gets one line in `web/src/app/phone.ts`'s `PHONE_TREATMENT`
+  (`phone.test.ts` fails on a route left out). After FD-87 merges, every table a task adds gets one line in
+  `server/src/demo/resetTables.ts`, in `RESET_TABLES` or `KEEP_TABLES` (FD-87's test fails on a table in neither
+  or both).
 - Services hang off the one mutable `AppDeps` object (`server/src/deps.ts`); factories read sibling services from
   `deps` at call time (see the comment at `deps.ts` L33-39). Fakes for tests live in `server/test/helpers.ts`.
 - Migrations: `server/migrations/NNN_name.sql`, forward-only, applied in name order by `server/src/db/index.ts`. Use
@@ -133,6 +137,8 @@ FD-27). Implementers write it but never run it; the reviewer runs it in a throwa
 - Gate after every merge on main: `pnpm -r typecheck && pnpm -r test` (the full suite runs in seconds). Milestone
   gates add `pnpm -r build` and every plants file, run in `~/Developer/dental-gate` on the merged commit.
 - At most 3 agents that run builds or suites at once. Never two tasks that edit the same non-union file at once.
+  In M7 that means never FD-83, FD-85 and FD-87 together: all three edit `web/src/features/settings/index.tsx`,
+  and each edits `server/src/main.ts`.
 
 ## Task index
 
@@ -230,17 +236,21 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-75 | Content library, generation and approval | M5 | SEC | FD-66, FD-70 | 041 |
 | FD-76 | Content calendar and automations | M5 | std | FD-75 | 043 |
 | FD-77 | Mock social; connected accounts; comments and DMs to the inbox | M5 | SEC | FD-75 | 044 |
-| FD-78 | Demo history generator | M7 | std | FD-77 | — |
-| FD-79 | Reports: live operations | M7 | std | FD-78 | — |
-| FD-80 | Reports: roadmap KPIs | M7 | std | FD-79 | — |
-| FD-81 | Setup checklist | M7 | std | FD-78 | — |
-| FD-82 | Help centre | M7 | std | FD-78 | — |
-| FD-83 | Integrations screen; LLM keys in the store | M7 | SEC | FD-78 | — |
-| FD-84 | Deferred items: model comparison, lifecycle map, survey, hand-logged calls | M7 | std | FD-80 | — |
-| FD-85 | Mobile polish: bottom bar, sheets, More, quick actions | M7 | std | FD-78 | — |
-| FD-86 | Dark-mode audit and visual QA | M7 | std | FD-85 | — |
-| FD-87 | Demo reset | M7 | std | FD-78 | — |
-| FD-88 | README, HANDOFF, ARCHITECTURE, deploy files for app + mocks | M7 | std | FD-87 | — |
+| FD-78 | Demo history generator: conversations, calls, workflows | M7 | std | FD-77 | 052 |
+| FD-102 | Demo history for Growth: website, ads, reputation, content | M7 | std | FD-78 | 053 |
+| FD-79 | Reports: live operations | M7 | std | FD-78 | 054 |
+| FD-80 | Reports: roadmap KPIs | M7 | std | FD-79, FD-102 | — |
+| FD-81 | Setup checklist | M7 | std | FD-78, FD-40, FD-41, FD-64, FD-69, FD-71, FD-72, FD-83 | — |
+| FD-82 | Help centre | M7 | std | FD-81 | — |
+| FD-83 | Integrations screen; LLM keys in the store | M7 | SEC | FD-78, FD-68, FD-73, FD-74, FD-76, FD-77, FD-92 | 058 |
+| FD-84 | Satisfaction survey after resolution | M7 | std | FD-79 | 055 |
+| FD-103 | Hand-logged staff calls | M7 | std | FD-65 | — |
+| FD-104 | Patient lifecycle map | M7 | std | FD-45, FD-71 | — |
+| FD-105 | Model comparison over a test suite | M7 | std | FD-42, FD-83 | 056 |
+| FD-85 | Mobile polish: bottom bar, sheets, More, quick actions | M7 | std | FD-78, FD-65, FD-68, FD-71, FD-72, FD-73, FD-74, FD-76, FD-81, FD-83 | — |
+| FD-86 | Dark-mode audit and visual QA | M7 | std | FD-78, FD-79, FD-80, FD-81, FD-82, FD-83, FD-84, FD-85, FD-87, FD-102, FD-103, FD-104, FD-105 | — |
+| FD-87 | Demo reset | M7 | std | FD-78, FD-102, FD-84 | — |
+| FD-88 | README, HANDOFF, ARCHITECTURE, deploy files for app + mocks | M7 | std | FD-87, FD-78, FD-79, FD-80, FD-81, FD-82, FD-83, FD-84, FD-85, FD-86, FD-102, FD-103, FD-104, FD-105 | — |
 | FD-89 | Final whole-branch security review | M7 | SEC | all | — |
 
 ---
@@ -5212,6 +5222,7 @@ export function todayFor(deps: AppDeps, user: SessionUser, signal?: AbortSignal)
 - **Handled.**
   - `conversations`: `patient` conversations with an inbound message at or after `since`.
   - `by_assistant`: those of them with an assistant `out` message after `since` (delivery not `blocked` or `failed`), and with neither a `handoff` event nor a staff, break-glass or business-phone `out` message after `since`.
+  - Both counts come from `handledBetween(db: Db, from: Date, to: Date): { conversations: number; by_assistant: number }`, exported from `today/queries.ts`, which applies this rule over [from, to); `todayFor` calls it with (since, now). FD-52's weekly summary and FD-80 call it too.
 - **Needs a person.** Open `patient` conversations whose promise kind (FD-23) is `first_reply`, `next_reply` or `approval`.
   - Order: soonest due first, then priority (urgent first), then id.
   - `items` is the first 20, and `total` counts them all.
@@ -6151,7 +6162,7 @@ export function listCases(db: Db, o?: { suiteId?: number }): TestCase[];
 export function passedOnSetup(db: Db, suiteId: number, fingerprint: string): boolean;  // latest run passed with it
 export function markInterrupted(db: Db): number;
 // suites/runner.ts — limits in the rules; tests pass smaller ones
-export interface SuiteRunner { start(suiteId: number, actor: Actor): TestRunView; stop(runId: number, reason: 'staff' | 'shutdown'): TestRunView | null;
+export interface SuiteRunner { start(suiteId: number, actor: Actor, o?: { model?: ModelChoice /* FD-105, after FD-83 */ }): TestRunView; stop(runId: number, reason: 'staff' | 'shutdown'): TestRunView | null;
   stopAll(): void; idle(): Promise<void> }                       // tests wait on idle(), never on sleeps
 export function createSuiteRunner(deps: AppDeps, limits?: Partial<RunLimits>): SuiteRunner;
 ```
@@ -6167,8 +6178,8 @@ export function createSuiteRunner(deps: AppDeps, limits?: Partial<RunLimits>): S
   settings' `human_name` for `amount` hits. A turn with outcome `failed` adds an `engine` failure. No failures = passed.
 - **A run.**
   - Start (admin): 404; 409 `empty_suite`; 409 `run_in_progress` (one run per install); 429 `too_many_runs` (20 starts
-    in a rolling hour). It records `<provider>:<model>` (the env's `LLM_PROVIDER` and `LLM_MODEL` until FD-83) and
-    `setupFingerprint(db)`.
+    in a rolling hour). It records `<provider>:<model>` (`o.model`'s when given, else the env's `LLM_PROVIDER` and
+    `LLM_MODEL` until FD-83) and `setupFingerprint(db)`.
   - A case: a conversation row from FD-34's `playerConversation` (amendment A6) with id −(1 000 000 000 + case id),
     assistant on, empty history; per input, in order, `runDry({ conversation, history, input: [input] }, { signal })`,
     then the input and the reply join the history as `playerMessage` rows. A `handoff` step with `paused: true` pauses
@@ -8673,13 +8684,13 @@ export function cdtLabel(code: string): string;              // 'D2740 crown'; u
       default the newest of each required kind). Input refused when a required kind is missing ("An x-ray is
       required"). Dry run previews "Payer · AHCCCS", "Procedures · D2740 crown", "Documents · 1 x-ray, 1 treatment
       plan", "Narrative · 312 characters". A real run takes FD-54's lease, sets `submitting`, calls
-      `submit_authorization`, and on the answer sets `submitted` with the `authorization_id` and resolves the item
+      `submit_authorization`, and on the answer sets `submitted` with the `authorization_id` and `data.submitted_at` (the clock's now), and resolves the item
       (outcome `submitted`): it now waits on the payer, not a person. A lost answer leaves `unknown` (FD-54).
     - `mark_submitted` ("Submitted outside the portal"; optional field `authorization_id`): resolves; with an id the
       row is followed like a portal submission, without one it becomes `outside` and is not followed.
     - `draft_narrative`: `fill: { narrative }` from `draftNarrative`, nothing written; `not available` without a key.
     - `close` (on a denied item: "Patient told; nothing more to do"): resolves `denied_closed`.
-  - **Follow.** Rows `submitted` or `in_review`: `get_authorization_status`. `approved` → the row is `approved` and
+  - **Follow.** Rows `submitted` or `in_review`: `get_authorization_status`. Any decision (`approved`, `denied`, `more_info`) writes `data.decided_at` from the portal's `decided_at` (FD-80's turnaround). `approved` → the row is `approved` and
     the resolved item gets `exception` `{ outcome: 'approved' }`; `denied` → a new item "AHCCCS denied · visit …";
     `more_info` → a new item "AHCCCS asks for more information · visit …" whose `submit` sends a new submission
     (`submissions` + 1). No decision `decision_lead_days` business days before the visit → a new item "AHCCCS decision
@@ -9020,7 +9031,7 @@ export const weeklyReport: ReportKind<WeeklyBody>;                 // key 'weekl
   staff-facing only; nothing here reaches a patient or a push (FD-51's `pushLine` for AR says "AR aging is ready").
 - **Weekly summary** (admins only; FD-51 returns 403 to staff). The seven practice-calendar days before the report's
   Monday, and the same for the week before (`previous`):
-  - `handled` as FD-35 counts it, over the week;
+  - `handled` from FD-35's `handledBetween` over the week;
   - `booked`: `visit_booked` events; `by_assistant` with an assistant or workflow actor; `by_via` with FD-35's
     `viaLabel` (scenario titles, workflow names);
   - `workflows`: FD-44's `workflowSummary(db, from)` for the cadences;
@@ -9272,7 +9283,7 @@ proposals that act, each after an explicit OK.
   - in `web/src/features/ask/`: `AskPalette.tsx`, `AssistantPage.tsx` (`/assistant`), `Answer.tsx`, `FactCards.tsx`,
     `useAsk.ts`, `model.ts` (pure) with its test, `ask.css`.
 - Modify: union lines in `contracts.ts`, `routes/index.ts`, `test/access.ts`, `web/src/app/routes.tsx`
-  (`/assistant`), `web/src/app/nav.ts` (Assistant, both roles, phones only); FD-4's `web/src/app/Shell.tsx` (the
+  (`/assistant`), `web/src/app/nav.ts` (Ask AI, `/assistant`, Lucide `Sparkles`, section `workspace`, both roles, last in its section; FD-85 puts `/assistant` in the phone's bottom bar and More leaves bar items out); FD-4's `web/src/app/Shell.tsx` (the
   sidebar's "Ask AI or search… ⌘K" field and the palette mounted once); FD-58's `today/engines.ts` (the "Ask AI ⌘K"
   line: Live with an LLM key) and `web/src/features/today/quick.ts` (Text the waitlist, Ask the assistant).
 
@@ -13120,6 +13131,2731 @@ export function platformChips(o: AdsOverview): { key: AdPlatform | 'all'; label:
 (`crm_appointments`); FD-61 (`leadNotBooked`); FD-66 (`CALL_OPENINGS`); FD-74 (`tabs.ts`); FD-17 (sim pages); FD-5
 (audit); FD-97 (`web/src/ui/`).
 
+### FD-78 · Demo history generator: conversations, calls, workflows
+
+**Risk:** std · **Depends on:** FD-77 · **Migration:** `052_demo_history.sql`
+
+**Task.** Spec §11.1 "Demo history", §6.14 and §6.4 (one clock). This is the first task of M7.
+
+It writes consistent past activity into our own tables, so Today, the inbox, Calls, Workflows and the reports look
+lived-in: patient conversations with their messages and events (handoffs, bookings, promises kept and breached), calls,
+workflow runs, callbacks and fills, all tied to mock Dentrix's appointments.
+
+The history is deterministic from a seed, written once, flagged as demo, and fictional mode only. Growth's history is
+FD-102.
+
+**Files.**
+- Create:
+  - `server/migrations/052_demo_history.sql`;
+  - `server/src/lib/random.ts`, moved from `mocks/random.ts` with its test, plus `deriveSeed`;
+  - in `server/src/demo/history/`, each with a test: `types.ts`, `context.ts`, `mix.ts`, the pure planners
+    `episodes.ts`, `calls.ts`, `workflows.ts` and `fills.ts`, then `execute.ts`, `run.ts`, `notice.ts`, `boot.ts`, and
+    `parts.ts` (`HISTORY_PARTS` only);
+  - `parity.test.ts` and `scan.test.ts` in the same folder;
+  - `server/scripts/demo-history.ts` (the `demo:history` script);
+  - `web/src/features/demo/DemoDataNote.tsx`, and `model.ts` with its test.
+- Modify:
+  - `lib/clock.ts` and its test;
+  - `mocks/random.ts`, which becomes a re-export;
+  - FD-8's `mocks/dentrix/generate.ts` (stream 78) and `generate.test.ts` (L284, L607, L636–650);
+  - FD-48's `contracts/demo.ts`, `routes/demo.ts` and `demo/night.ts` (`NightBlock` gains `history_running`);
+  - FD-35's `contracts/today.ts`, `today/queries.ts` and the Today page;
+  - one `<DemoDataNote>` line each on FD-65's Calls page, FD-45's `ResultsStrip` and FD-72's SMS view;
+  - `contracts/audit.ts` and `features/audit/labels.ts`;
+  - `services.ts` (`startHistoryOnBoot`);
+  - `env.ts`: `DEMO_HISTORY`, `on` or `off`, default `on`; `DEMO_HISTORY_SEED`, default `20261110`;
+  - `server/test/access.ts`;
+  - `.gitattributes`: `server/src/demo/history/parts.ts merge=union`.
+
+**Schema** (052).
+- Add `demo INTEGER NOT NULL DEFAULT 0 CHECK (demo IN (0, 1))` to `conversations`, `calls`, `workflow_runs`,
+  `waitlist_fills` and `callbacks`.
+- Add a partial index `WHERE demo = 1` on `conversations (created_at)` and on `calls (started_at)`.
+- Every row history writes is flagged, or hangs by a NOT NULL foreign key on a flagged row: messages, events, labels,
+  `assistant_turns`, run steps and offers.
+
+**Interfaces produced.**
+```ts
+// contracts/demo.ts — added to FD-48's DemoApi
+export type HistoryBlock = 'not_fictional' | 'disabled' | 'no_pms' | 'mirror_empty' | 'generated' | 'running' | 'night_running' | 'reset_running';
+export interface DemoHistoryView { state: 'none' | 'running' | 'done' | 'interrupted' | 'failed'; seed: number | null; days: number | null;
+  from: LocalDate | null; to: LocalDate | null; done_through: LocalDate | null; counts: Record<string, number>;
+  generated_at: IsoTime | null; error_class: string | null }
+export interface DemoNotice { from: LocalDate; to: LocalDate; conversations: number; calls: number }
+//   'GET /api/demo/history': { res: { history: DemoHistoryView; available: { ok: true } | { ok: false; reason: HistoryBlock } } };
+//   'POST /api/demo/history': { body: { days?: number /* 28–91, 91 */ }; res: { history: DemoHistoryView } }; // 202; 409 { error }
+//   'GET /api/demo/notice': { query: { from: string; to: string }; res: { notice: DemoNotice | null } };
+// contracts/today.ts: TodayResponse gains  demo: DemoNotice | null
+export function atPracticeTime<T>(at: Date, fn: () => T): T;   // lib/clock.ts; sync only, throws on nesting or a thenable
+export function createRandom(seed: number): Random;             // lib/random.ts (moved); Random as today
+export function deriveSeed(...parts: (number | string)[]): number;
+// demo/history/types.ts
+export interface HistoryBooking { appointment_id: string; patient_id: string; booked_by: 'assistant' | 'online';
+  created_at: IsoTime; date: LocalDate; start: LocalTime; type: AppointmentType }
+export interface HistoryContext { seed: number; anchor: Date; from: LocalDate; to: LocalDate; profile: PracticeProfile;
+  patients: { id: string; first_name: string; phone: string | null; email: string | null; lang: 'en' | 'es' }[];
+  bookings: HistoryBooking[]; freeNumbers: string[]; takenAddresses: ReadonlySet<string>;
+  teams: { key: string; staff_ids: number[] }[]; scenarios: { key: string; policy: Policy; team_key: string | null }[];
+  workflows: { id: number; key: string; kind: CadenceKind | null; version: number }[] }
+export type HistoryAction = { at: Date; episode: string } & (
+  | { kind: 'inbound'; channel: Channel; address: string; patient_id: string | null; text: string; call_turn?: true }
+  | { kind: 'outbound'; author: ConversationActor; text: string; call_turn?: true }
+  | { kind: 'draft'; text: string; approve_by: number }
+  | { kind: 'event'; type: 'handoff' | 'visit_booked' | 'team' | 'assignee' | 'call_started' | 'call_ended'; detail: EventDetail; actor: ConversationActor }
+  | { kind: 'resolve'; actor: ConversationActor }
+  | { kind: 'turn'; scenario_key: string | null; outcome: TurnOutcome; latency_ms: number }
+  | { kind: 'row'; table: HistoryTable; values: Record<string, unknown> }  // HistoryTable: the direct-insert tables; FD-102 widens it
+  | { kind: 'sweep' });
+export interface HistoryPart { key: string; plan(ctx: HistoryContext, day: LocalDate, rng: Random): HistoryAction[] } // pure
+export const HISTORY_PARTS: readonly HistoryPart[];  // conversations, calls, workflows, fills; FD-102 and FD-84 add lines
+// demo/history/run.ts, notice.ts, boot.ts
+export function historyAvailability(deps: AppDeps): { ok: true } | { ok: false; reason: HistoryBlock };
+export function generateHistory(deps: AppDeps, o: { seed: number; days: number; actor: Actor; signal?: AbortSignal }): Promise<DemoHistoryView>;
+export function historyState(db: Db): DemoHistoryView;
+export function demoNotice(db: Db, from: Date, to: Date): DemoNotice | null;   // null when nothing flagged in [from, to)
+export function startHistoryOnBoot(deps: AppDeps): { stop(): void };
+export function DemoDataNote(p: { notice: DemoNotice | null }): JSX.Element | null;  // web
+```
+
+**Rules.**
+- **Who and when.**
+  - `POST` is `STAFF_MEMBER_ONLY` and requires the admin role: staff get 403 `admin_only`, and the owner gets 403,
+    since the owner never writes to the inbox (FD-25). The two `GET`s are `ANY_USER`.
+  - It is refused when the mode is not fictional, with no `pms` connector, with an empty mirror, while the night or a
+    reset runs, when the history is already `done` (`generated`), or while it is `running`.
+  - It runs from the route, from the CLI (`pnpm --filter server demo:history [--days N] [--seed N]`), or at first
+    boot.
+  - At first boot `startHistoryOnBoot` runs it when the mode is fictional, `INSTALL_PROFILE=atlantic`,
+    `DEMO_HISTORY=on` and `demo_history` is absent. It checks every 60 s on an unref'd timer until FD-18's first full
+    sync has succeeded, then runs once.
+  - `buildTestApp` never starts it. It never fakes Play the night and calls no model.
+- **Window.**
+  - `days` is 28–91, default 91 (`.agents/M7a-contracts/decisions.md` Q1).
+  - The window ends at the anchor, the clock's now at the first start, which is kept in the setting.
+  - Days are practice days.
+- **Mix** (`mix.ts` constants; tests pin the bounds).
+  - About 22 episodes on a weekday, 8 on a Saturday and 4 on a Sunday. 35 % arrive after hours, when only the
+    assistant answers.
+  - **Who resolves them.**
+    - 62 % are resolved by the assistant alone.
+    - 28 % are handed off, to the scenario's team or the card's: money to Billing, emergency to Clinical at high.
+    - 10 % are drafts that staff approve.
+    - Staff answer 85 % inside the promise. The rest breach through FD-23's `sweepPromises(db, t)`, run at every
+      practice hour.
+  - **Bookings.** Each `HistoryBooking` is an episode ending in `visit_booked` at its `created_at`. `via` is the
+    scenario key, or `wf:recall` after a recall text.
+  - **Calls.**
+    - About 14 a weekday and 3 on a weekend day. The agent answers after hours and on overflow (about 35 %).
+    - Each follows the plan's note: a `calls` row with `source: 'provider'` and `provider_call_id` `demo:<episode>`
+      on the number's voice thread. It carries `call_turn` messages, the `call_started`, `call_ended`, `handoff` and
+      `visit_booked` events, floors and ceiling around the turns, and the outcome from FD-64's `callOutcome`.
+    - Unknown callers use `freeNumbers`; with fewer than 10 free, those episodes use web chat instead.
+  - **Workflows.**
+    - Per weekday: recall 12 sends, treatment 4, balance 5, reactivation 3, no-show 1, review 6.
+    - 25 % get replies, and 18 % of recall sends book.
+    - Every run ends `completed` or `exited`, with `audience_ref` `demo:<n>`, so it never meets a live enrolment.
+  - **Fills and callbacks.** Two fills a week, 60 % filled through offers. Billing handoffs get a callback, done on the
+    next open day.
+- **How it writes.**
+  - Each day's actions are sorted by time. Each runs in `atPracticeTime(action.at, …)` through FD-14's core
+    (`openPatientConversation`, `recordInbound`, `recordOutbound` delivered, `addDraft`/`settleDraft`,
+    `updateConversation`, `addEvent`).
+  - The `handoff` and `visit_booked` writes are the same core calls, in the same order, that FD-29's `hand_off` and
+    `book_slot` make.
+  - Direct inserts, in the real column shapes, for `calls`, `assistant_turns` (trace `[]`), runs and steps, fills and
+    offers, and callbacks.
+  - The flag is set in the transaction that creates the row.
+  - Nothing is sent: no gate call, no provider call, no `send_log` row, no push. The only audit row is `demo.history`.
+- **Nothing left for a person.**
+  - Every episode ends resolved, except up to 12 assistant threads from the last 2 days that wait on the patient,
+    with no promise.
+  - No operations item, pending draft or open callback is left.
+  - So Needs a person, its at-risk count, and Demo 2's "3 items need you" do not change.
+- **Threads.**
+  - History writes only threads it opens: a `channel:address` that already has a thread is skipped. Addresses are
+    stored as FD-15 and FD-101 store them.
+  - One episode per thread at a time, with at least 2 days between them.
+- **Mock Dentrix, stream 78.**
+  - After the appointments are built, `derive(seed, todayKey, 78)` marks those with `created_at` in the last 91 days:
+    35 % become `booked_by: 'assistant'` and 5 % `'online'`.
+  - Each gets a believable practice-local time on its day. For the assistant, 40 % fall in 17:00–21:30 or
+    06:00–07:25; online bookings fall anywhere in 06:00–22:00.
+  - `updated_at` follows `created_at` when the two were equal.
+  - The tests at L284 and L607 accept all three values. L636–650 counts lead days in practice-local time.
+  - History reads the appointments through `forRole('pms')` `list_appointments`, in spans of 62 days or less.
+- **Deterministic, once and resumable.**
+  - The same seed, anchor, mirror and mocks give identical rows, ids too on an empty database.
+  - Each day draws from `deriveSeed(seed, day, part.key)`.
+  - The setting `demo_history` holds `{ state, seed, days, anchor, from, to, done_through, counts, generated_at,
+    error_class }`.
+  - Each day is one transaction, oldest first, and it moves `done_through`. The run yields between days.
+  - A restart reads as `interrupted`, and a new start resumes after `done_through`.
+  - `done` refuses with 409 `generated`. Running it twice adds nothing.
+- **Labels.**
+  - `demoNotice` counts flagged conversations by `created_at` and calls by `started_at`.
+  - `DemoDataNote` reads "Includes demo history · Oct 12 – Nov 10", in `--warning-50`, with the tooltip "Generated
+    past activity on fictional patients. Reset demo removes it."
+  - It shows on Today (for the window since closing), Calls, Workflows, the SMS view and the reports.
+- **Audit:** `'demo.history': ['days']`, target `demo:history`, label "Generated demo history".
+- **Logs:** part keys, days, counts, ms, error classes. Never text, names or numbers.
+- **Bounds** at 91 days: 60 000 rows at most (about 1 900 conversations and 1 000 calls); under 400 ms a day and 30 s
+  in all on the dev Mac. Report the per-day distribution.
+
+**Acceptance tests** (real database; FD-7's harness with Dentrix; the mirror synced; frozen clock; invented staff).
+- `lib/clock.test.ts` › "atPracticeTime pins now and restores it; nesting or a promise throws".
+- `lib/random.test.ts` › "the moved generator draws as before".
+- `generate.test.ts` › "stream 78: about 35 % assistant and 5 % online among the last 91 days' bookings, at believable
+  times, deterministic".
+- Planners (pure):
+  - › "volumes and shares inside their bounds";
+  - › "everything resolved except up to 12 recent assistant threads with no promise";
+  - › "one episode per thread, two days apart";
+  - › "bookings carry their appointment, time and via";
+  - › "call outcomes from callOutcome";
+  - › "every run ended".
+- `run.test.ts`:
+  - › "two fresh databases from one seed hold identical rows";
+  - › "a second run adds nothing; a run stopped after day 10 resumes and ends identical";
+  - › "every row is flagged or hangs on a flagged row";
+  - › "each refusal";
+  - › "no send_log, push or provider call; one audit row".
+- `parity.test.ts`:
+  - › "Today, the inbox list, callStats and workflowSummary read history as they read live rows" (against counts from
+    the plan's actions);
+  - › "handoff and visit_booked rows match FD-29's";
+  - › "Needs a person is unchanged";
+  - › "breaches come from sweepPromises".
+- `notice.test.ts` › "counts in range; null without".
+- `scan.test.ts` › "`recordOutbound(` only in conversations/core.ts, gate/gate.ts, wa/inbound.ts and
+  demo/history/execute.ts".
+- `boot.test.ts` › "waits for the first full sync, runs once; off with DEMO_HISTORY=off".
+- routes › "staff admins start it (202); owner 403; staff 403 admin_only; reads for anyone".
+- web `model.test.ts` › "the note's text; nothing for null".
+- **Manual:** Today, Inbox, Calls and Workflows after a 91-day run, at 1280 and 390 px, light and dark, to
+  `.agents/FD-78/screens/`.
+
+**File map.**
+- FD-3: `lib/clock.ts`.
+- FD-14: `conversations/core.ts`.
+- FD-23: `promises.ts`, `practice/hours.ts`.
+- FD-29: `actions/` (the `hand_off` and `book_slot` writes).
+- FD-30: `assistant_turns`.
+- FD-31 and FD-32: tables.
+- FD-35: `today/queries.ts`.
+- FD-44: schema, `workflowSummary`.
+- FD-48: `contracts/demo.ts`, `routes/demo.ts`, `demo/night.ts`.
+- FD-64: `calls`, `callOutcome`.
+- FD-8 and FD-91: `generate.ts` and its test.
+- FD-18 and FD-101: `crm/store.ts`, `crm_sync_state`.
+- FD-12: `forRole`.
+- FD-33: teams and staff.
+
+---
+
+### FD-102 · Demo history for Growth: website, ads, reputation, content
+
+**Risk:** std · **Depends on:** FD-78 · **Migration:** `053_demo_history_growth.sql`
+
+**Task.** M5a's and M5b's history notes, as five more parts on FD-78's `HISTORY_PARTS`. This task follows all of
+FD-78's rules: the window, determinism, flags, the once-only run, nothing sent, and nothing left for a person.
+
+**Files.**
+- Create in `server/src/demo/history/`, each with a test: `website.ts`, `ads.ts`, `reputation.ts`, `content.ts`,
+  `social.ts`, plus `growthParity.test.ts`.
+- Modify:
+  - `parts.ts` (five lines);
+  - `context.ts` (the campaigns, the review list and the social accounts);
+  - one `<DemoDataNote>` line each on Website stats (FD-67), Paid ads (FD-73), Reputation (FD-70) and the Content
+    library (FD-75).
+
+**Schema** (053). Add FD-78's `demo` column to `site_daily`, `attributions`, `booking_holds`, `web_requests`,
+`form_submissions`, `ad_leads`, `content_items`, `social_posts`, `content_automation_runs` and `review_posts`.
+
+**Rules.**
+- **Website.**
+  - `site_daily` covers every published page plus page 0, over the window, with a weekday shape.
+  - `chats`, `bookings` and `forms` equal that day's history webchat, booking and form episodes, so FD-67's
+    `siteStats` agrees with the conversations.
+  - `attributions` cover those sources. Ad-sourced rows carry the campaign's `utm_campaign` code from its `final_url`.
+- **Online bookings.** Each FD-78 `online` booking gets a `booked` `booking_holds` row with its `appointment_id`, a
+  `site`, `embed` or `chat` source, and its conversation.
+- **Forms.** `form_submissions` are `texted` or `with_team`, each with its conversation. Their `web_requests` rows are
+  `answered`.
+- **Ads.**
+  - Read `campaign_stats` through `forRole('ads')` over the window, in spans of 93 days or less.
+  - Leads are drawn per day in proportion to spend: about 1 lead per $60 of spend.
+  - Each lead gets an `ad_leads` row, texted 5–40 s after it arrived, with a speed-to-lead run and conversation.
+  - 30 % of leads book, through an FD-78 booking on that patient. So FD-73's `bookedByCampaign` and `AdsOverview`
+    count them, and cost per booked = the mock's spend ÷ booked.
+- **Reputation.**
+  - The ~800 reviews come from the reviews mock's seed through FD-70's sync. History never writes `reviews`.
+  - It posts replies to about 70 % of the reviews more than 3 days old, through FD-70's reply path to the mock, with
+    a `review_posts` row. Their times follow the sync's review times: 60 % within 24 h.
+  - It leaves 3 reviews with drafts awaiting approval. One is a 2★ review whose `review_followup` conversation is
+    resolved: the team texted and the patient answered. Today's count does not change.
+- **Content.**
+  - Items in every status, including one `needs_consent` item featuring a fictional patient, with `consent_state
+    'needed'`.
+  - 2–3 published posts a week, with `published` `social_posts` rows.
+  - 7 posts scheduled over the next 7 days. The live scheduler publishes them at their time.
+  - `content_automation_runs` for automations whose sources exist.
+- **Social.**
+  - Resolved DM and comment threads (`social_threads` and their conversations).
+  - One of them is a comment with health details, handled the way FD-77 handles one.
+- **Visibility.** History writes none. FD-74's sync of the mock's 84-day trend already gives the 12 weeks; history
+  calls `syncVisibility` once when `visibility_sync.as_of` is null.
+- **Logs and bounds:** as FD-78. This adds no more than 25 000 rows.
+
+**Acceptance tests** (real database; FD-7's harness with the ads, reviews and social mocks).
+- `growthParity.test.ts`:
+  - › "siteStats' chats, bookings and forms equal the history's conversations";
+  - › "AdsOverview's leads, booked and cost per booked follow the mock's spend and the history's bookings";
+  - › "ReputationSummary's replied within 24 h matches the posted replies";
+  - › "Today's Needs a person is unchanged".
+- Per part: › "deterministic and flagged" › "content in every status, with one needing consent" › "no review row
+  written".
+- **Manual:** Website, Paid ads, Reputation and Content after a run, at 1280 and 390 px, light and dark, to
+  `.agents/FD-78/screens/`.
+
+**File map.**
+- FD-67: `site/` (`siteStats`, `recordAttribution`).
+- FD-69: booking and forms tables.
+- FD-73: `ads/attribution.ts`, `ads/leads.ts`.
+- FD-70: the reply path and `ReputationSummary`.
+- FD-75 and FD-76: `content_items`, the automations.
+- FD-77: `social_threads`, `social_posts`.
+- FD-74: `syncVisibility`.
+
+### FD-79 · Reports: live operations
+
+**Risk:** std · **Depends on:** FD-78 · **Migration:** `054_reports.sql`
+
+**Task.** This task implements spec §6.11's Reports "live operations" with §6.14's demo label:
+- open, unattended, unassigned and pending;
+- traffic by hour, split office hours and after hours;
+- who is online;
+- handled by the assistant and each team, with conversations, first reply, promise kept and satisfaction.
+
+It builds the new `/reports` page with its tab list (FD-80 adds the KPIs tab) and the chart kit FD-80 and
+FD-105 use. It also adds the `audit_log(action, at)` index from FD-100's review (m3). Charts use `recharts`, already
+in `web/package.json`; it is not a new dependency.
+
+**Files.**
+- Create:
+  - `server/migrations/054_reports.sql`;
+  - `server/src/contracts/reports.ts` (+ barrel line). FD-92 deleted the old area, so the name is free.
+  - in `server/src/reports/`, each with a test: `episodes.ts`, `live.ts`, `presence.ts`, `routes.ts`, plus
+    `indexes.test.ts`;
+  - in `web/src/features/reports/`: `index.tsx` (`ReportsPage`), `tabs.ts` (`REPORT_TABS`), `LivePanel.tsx`,
+    `TrafficChart.tsx`, `WhoOnline.tsx`, `HandledTable.tsx`, `RangePicker.tsx`, `api.ts`, `reports.css`, and
+    `model.ts` with `model.test.ts`;
+  - in `web/src/ui/charts/`: `palette.ts` with `palette.test.ts`, `ChartFrame.tsx`, `Sparkline.tsx` and `charts.css`.
+- Modify:
+  - `routes/index.ts` and `contracts.ts` (one line each);
+  - `server/test/access.ts` (two lines);
+  - `reports/range.ts` (FD-92 kept it; + `parseReportRange`) and its test;
+  - `auth/index.ts`: one line in the `onRequest` hook, `touchPresence` for staff sessions;
+  - `web/src/app/nav.ts`: Reports, `/reports`, section `workspace`, both roles, after Patients;
+  - `routes.tsx`;
+  - `web/src/styles.css`: `--series-1` … `--series-6` in each of the three token blocks;
+  - `.gitattributes`: `web/src/features/reports/tabs.ts merge=union`.
+
+**Schema** (`054_reports.sql`).
+- `CREATE INDEX audit_log_action_at ON audit_log (action, at);` (FD-100 m3).
+- `CREATE INDEX conversation_events_type_at ON conversation_events (type, at);`
+- `CREATE INDEX conversation_messages_created ON conversation_messages (created_at);`
+
+**Interfaces produced.**
+```ts
+// contracts/reports.ts
+export type RangePreset = 'today' | '7d' | '30d' | '90d';
+export interface LiveTiles { open: number; unattended: number; unattended_at_risk: number; unassigned: number; pending_approval: number }
+export interface PresenceRow { staff_id: number; name: string; title: string | null; teams: string[];
+  state: 'online' | 'away' | 'offline'; last_seen_at: IsoTime | null }
+export interface TrafficHour { hour: number /* 0–23, practice time */; office: number; after_hours: number }
+export interface HandledRow { key: string /* 'assistant' | team key | 'unrouted' */; label: string; conversations: number;
+  first_reply: { median: number; unit: 's' | 'business_min' } | null; promises: { kept: number; due: number };
+  satisfaction: { average: number; answers: number } | null }            // null until FD-84
+export interface LiveNow { now: IsoTime; tiles: LiveTiles; online: PresenceRow[] }
+export interface LiveReport { range: { from: LocalDate; to: LocalDate; days: number }; traffic: TrafficHour[];
+  peak: { weekday: Weekday; hour: number; count: number } | null; after_hours_share: number | null;
+  handled: HandledRow[]; demo: DemoNotice | null }
+export interface ReportsApi {
+  'GET /api/reports/live/now': { res: LiveNow };
+  'GET /api/reports/live': { query: { range?: string; from?: string; to?: string }; res: LiveReport };
+}
+export const REPORTS_ROUTES: readonly (keyof ReportsApi)[];
+// reports/episodes.ts
+export interface Episode { conversation_id: number; channel: Channel | null; start: IsoTime; end: IsoTime | null;
+  handled_by: string /* 'assistant' | team key | 'unrouted' */; handoff_at: IsoTime | null; handoff_via: string | null;
+  first_assistant_reply_s: number | null; first_person_reply_min: number | null;
+  promises: { kind: PromiseKind; due_at: IsoTime; kept: boolean | null }[]; demo: boolean }
+export function episodesBetween(db: Db, from: Date, to: Date, now: Date, p: PracticeProfile): Episode[]; // ≤ 20 000
+export function episodeEnding(db: Db, conversationId: number, resolvedAt: IsoTime, now: Date, p: PracticeProfile): Episode | null; // FD-84
+// reports/live.ts
+export function liveTiles(db: Db, now: Date, p: PracticeProfile): LiveTiles;
+export function trafficByHour(eps: readonly Episode[], p: PracticeProfile): TrafficHour[];                  // pure
+export function handledBy(eps: readonly Episode[], teams: readonly { key: string; name: string }[],
+  satisfaction?: ReadonlyMap<string, { average: number; answers: number }>): HandledRow[];                // pure
+// reports/presence.ts — in memory, real time
+export function touchPresence(staffId: number, atMs?: number): void;   // at most one update per staff per 15 s
+export function presenceRows(db: Db, nowMs: number): PresenceRow[];
+// reports/range.ts
+export function parseReportRange(q: { range?: string; from?: string; to?: string }, today: LocalDate): Range | null;
+// web/src/ui/charts
+export const SERIES: readonly string[];                 // 'var(--series-1)' … 'var(--series-6)', validated order
+export function ChartFrame(p: { title: string; sub?: string; legend?: { label: string; color: string }[];
+  table: { columns: string[]; rows: (string | number)[][] }; children: ReactNode }): JSX.Element;
+export function ChartTooltip(p: TooltipContentProps<number, string>): JSX.Element | null;  // recharts content
+export function Sparkline(p: { values: readonly number[]; label: string }): JSX.Element;    // inline SVG
+```
+
+**Rules.**
+- **Who.**
+  - Both routes are `ANY_USER`: staff, admins and the read-only owner. They return aggregate counts and staff names
+    only, with no patient detail. Signed-out users get 401.
+  - The Reports nav item is for both roles.
+- **Episodes** cover `patient` conversations.
+  - An episode runs from a `created` or `reopened` event to the next `status` event that resolves it. Otherwise it is
+    still open.
+  - `handled_by` is `assistant` when FD-35's by-assistant rule holds inside the episode. That means an assistant
+    `out` message whose delivery is not blocked or failed, no `handoff` event, and no staff, break-glass or
+    business-phone `out` message.
+  - Otherwise `handled_by` is the team of the episode's latest `handoff` or `team` event, then the conversation's
+    team, and else `unrouted`.
+  - `first_assistant_reply_s` counts wall seconds from the first inbound to the first assistant `out` message.
+  - `first_person_reply_min` counts FD-3's `businessMinutesBetween`, from the handoff to the first staff or
+    business-phone `out` message. With no handoff, it counts from the first inbound.
+  - A promise is each `promise` event with a kind. It counts as kept unless a `promise_breached` event comes before
+    the next `promise` event or the episode's end. It is null while it is still pending and due after `now`.
+  - A range holding more than 20 000 episodes gets 400 `range_too_big`.
+- **Live tiles.** These are the current state of `patient` conversations with status `open`. Snoozed conversations
+  and operations items are left out.
+  - **Open:** all of them.
+  - **Unattended:** `promise_kind` is `first_reply` or `next_reply`, so the patient is waiting on a person.
+    `unattended_at_risk` counts those that FD-23's `promiseState` reads as `at_risk` or `breached`.
+  - **Unassigned:** `assistant` is not `on` and `assignee_id` is null.
+  - **Pending approval:** `promise_kind = 'approval'`.
+  - Each tile links to `/inbox` with FD-25's matching filter where one exists.
+- **Traffic.**
+  - Counts episodes starting in the range, by practice-local hour.
+  - `office` means the profile is open at that instant (FD-3's `practice/hours.ts`); `after_hours` is everything else.
+  - `peak` is the busiest weekday and hour.
+  - `after_hours_share` is after-hours episodes ÷ all episodes (null with none).
+- **Who's online.**
+  - Lists active staff (`agents` with a staff role). The owner is never listed.
+  - `online` means a request in the last 2 minutes, `away` in the last 15, and otherwise `offline`.
+  - Times are real time, never demo time. Presence is held in memory only, so a restart shows everyone offline until
+    their next request.
+- **Handled by.**
+  - One row for the Assistant, one per team from FD-23's `listTeams` in team order, and Unrouted only when it is
+    above 0.
+  - `first_reply` is the median: seconds for the Assistant, business minutes for the teams.
+  - Promise kept is `kept / due` over decided promises.
+  - `satisfaction` is null here. FD-84 passes its map to `handledBy`.
+- **Ranges.**
+  - The presets are `today`, `7d` (the default), `30d` and `90d`, each ending today in practice time.
+  - A custom range is `from` and `to` as `LocalDate`, at most 92 days, and no earlier than 400 days ago. Bad input
+    gets 400 `invalid_range`.
+  - Ranges use FD-92's `makeRange`.
+- **Demo label.** `demo` is FD-78's `demoNotice(db, start, end)`, and the page shows `DemoDataNote`.
+- **Refresh.**
+  - `live/now` refreshes every 15 s and the range report every 60 s, only while the tab is visible.
+  - "Updated 12 s ago" shows beside a live dot, which pulses unless `prefers-reduced-motion` is set.
+- **Logs** carry the route, status, milliseconds and episode count. Never names or text.
+- **Bounds.** A `90d` report over FD-78's 91-day history answers in under 400 ms at p95 on the dev Mac; report the
+  distribution.
+- **Charts** (the rule set; `ui/charts`):
+  - one value axis, never two;
+  - series colours in `SERIES` order;
+  - a legend for 2 or more series;
+  - `ChartTooltip` on hover;
+  - a Chart | Table toggle (FD-4's `Segmented`) in every `ChartFrame`;
+  - dark mode chosen through its own token values, not flipped.
+  - `--series-1` starts from `--accent` and `--series-2` from `--accent-2`. The rest are picked under the palette test.
+  - Every colour sits inside the three token blocks (`brand.test.ts`).
+- **Web** (FD-4 and FD-97's tokens, Manrope and Plus Jakarta Sans; the layout and look of `desktop-light/18-reports.png`
+  and its dark twin, not the content; "cooler" than the handoff):
+  - **Header.** The eyebrow "REPORTS · LIVE" with the live dot. The heading "See what's happening, live." has "live"
+    in the accent. Tabs: Live operations · KPIs (from `REPORT_TABS`). `RangePicker` sits at the right as a Segmented
+    control for Today / 7 days / 30 days / 90 days, with a Custom popover. `DemoDataNote` goes under the header.
+  - **Tiles.** Four tiles. Open is the hero, with `--brand-gradient`. Unattended carries a danger chip
+    "{n} at risk". Then Unassigned and Pending approval. Each is clickable.
+  - **Traffic by hour** (two thirds of the width) is a stacked bar chart over 24 hours:
+    - office bars use an SVG gradient from `--series-1` to `--series-2`;
+    - after-hours bars use `--series-2` at reduced opacity;
+    - the legend reads "Office hours" / "After hours · assistant only";
+    - a peak pill reads "Busiest: Tue 9 am · 38";
+    - a callout reads "After hours, the assistant took 41 % of all conversations".
+  - **Who's online** (one third). Avatars with a presence ring: success, warning or muted. Then name, title, teams
+    and the state. The header reads "3 online".
+  - **Handled by** table, with the columns HANDLED BY · CONVERSATIONS · FIRST REPLY · PROMISE KEPT · SATISFACTION:
+    - the Assistant row has a sparkle icon, and teams have their colour dot;
+    - conversations show with an inline proportion bar;
+    - first reply reads "4 s", "12 min" or "1 h 05";
+    - promise kept is a small SVG ring with "92 %";
+    - satisfaction reads "—" with the tooltip "Survey not on yet".
+  - **Empty state:** "No conversations in this range."
+  - **Below 768 px:** tiles 2×2; the chart at full width with hour labels every 3 h; the online list; the table as
+    cards.
+
+**Acceptance tests** (store tests on a real database, written through FD-14's core under a frozen clock, with
+invented staff).
+- `episodes.test.ts`:
+  - › "an episode runs from created or reopened to resolved";
+  - › "the assistant handled it only with no handoff and no person's reply";
+  - › "first replies: the assistant in seconds, people in business minutes from the handoff";
+  - › "a promise is kept unless breached before it moved or ended; one not yet due is null".
+- `live.test.ts`:
+  - › "tiles count open, unattended, unassigned and pending approval; snoozed and operations items are left out";
+  - › "traffic splits office and after hours by the profile, per practice hour" (pure);
+  - › "rows: the assistant, each team, and unrouted only when present".
+- `presence.test.ts` › "online under 2 minutes, away under 15, otherwise offline; never the owner; touches throttled to
+  one per 15 s".
+- `routes.test.ts`:
+  - › "any signed-in user reads both routes; signed out gets 401";
+  - › "presets, custom ranges up to 92 days, and bad input gets 400";
+  - › "the demo notice is set when history falls in the range";
+  - › "a 90-day report on FD-78's history stays inside its bound" (prints the distribution);
+  - › "logs carry the route, status and milliseconds only".
+- `indexes.test.ts` › "EXPLAIN QUERY PLAN uses audit_log_action_at for FD-100's owner list audit query (copied from its
+  file), and conversation_events_type_at for the episode query". It asserts `USING INDEX`, and no
+  `SCAN audit_log`.
+- `ui/charts/palette.test.ts` reads `styles.css`. › "six series in all three blocks, the two dark lists equal, at least
+  3:1 against --surface in light and dark, and neighbours apart by at least 15 L* or 25° of hue".
+- web `model.test.ts` › "4 s, 12 min, 1 h 05; 92 %; — for none" › "peak and after-hours lines" › "range labels".
+- **Manual:** at 1280 and 390 px, light and dark, a 30-day range on history, to `.agents/FD-79/screens/`.
+
+**File map.**
+- FD-14: schema and `conversations/core.ts`.
+- FD-23: `promises.ts` (`promiseState`), `practice/hours.ts`, `conversations/teams.ts` (`listTeams`).
+- FD-35: `today/queries.ts` (the handled rule; amendment A1).
+- FD-78: `demoNotice`, `DemoDataNote`.
+- FD-92: `reports/range.ts`.
+- FD-100: the owner list audit query in `server/src/inbox/`.
+- FD-6: `auth/index.ts`, `agents`.
+- FD-4 and FD-97: `web/src/ui/`, `styles.css`, `theme-css.test.ts`, `brand.test.ts`.
+- FD-52: `WeeklySummaryView` (recharts in use).
+- Prima's `web/src/features/reports/charts.tsx` and `motion.ts` in git history before FD-92
+  (`useLoadAnimation`, `usePrefersReducedMotion`).
+
+### FD-80 · Reports: roadmap KPIs
+
+**Risk:** std · **Depends on:** FD-79, FD-102 · **Migration:** none
+
+**Task.** Spec §6.11's roadmap KPIs, on `/reports` as a second tab ("KPIs"), with date ranges and §6.14's demo label.
+The scorecard is grouped as a practice manager reads it: Front desk, Patients, Operations, Money and Growth. Each
+card says how it counts, over what window, and from what source.
+
+Each figure comes from the function that already counts it. FD-80 counts something itself only where no function
+exists, in `server/src/reports/kpis/`.
+
+The charts use FD-79's kit (`recharts`, already a dependency).
+
+**Files.**
+- Create:
+  - in `server/src/reports/kpis/`, each with a test: `registry.ts` (`KPIS`, one per line), `frontdesk.ts`,
+    `patients.ts`, `operations.ts`, `money.ts`, `growth.ts` and `compute.ts`;
+  - `server/src/reports/kpis/scan.test.ts`;
+  - in `web/src/features/reports/`: `KpiPanel.tsx`, `KpiCard.tsx`, `FunnelChart.tsx`, `ArBar.tsx`,
+    `TrendChart.tsx`, `OutcomeBars.tsx`, and `kpi-model.ts` with `kpi-model.test.ts`.
+- Modify:
+  - `contracts/reports.ts` (the types and one route);
+  - `reports/routes.ts` (one route);
+  - `features/reports/tabs.ts` (one line);
+  - `server/test/access.ts` (one line, `ADMIN_ONLY`);
+  - `.gitattributes` (`server/src/reports/kpis/registry.ts merge=union`).
+
+**Interfaces produced.**
+```ts
+// contracts/reports.ts — added
+export type KpiGroup = 'front_desk' | 'patients' | 'operations' | 'money' | 'growth';
+export type KpiWindow = 'range' | 'last_30' | 'month' | 'now' | 'next_5_days' | 'latest_report';
+export type KpiUnit = 'pct' | 'count' | 'seconds' | 'business_min' | 'business_days' | 'cents' | 'hours' | 'minutes' | 'rating' | 'per_100';
+export type KpiUnavailable = 'no_connector' | 'timed_out' | 'no_data' | 'too_few' | 'no_report' | 'not_measured';
+export type KpiValue =
+  | { state: 'ok'; value: number; unit: KpiUnit; numerator: number | null; denominator: number | null;
+      previous: number | null /* null unless the previous period is fully covered */; parts?: { label: string; value: number }[] }
+  | { state: 'unavailable'; reason: KpiUnavailable; detail: string };
+export interface KpiView { key: string; group: KpiGroup; label: string; how: string; window: KpiWindow; window_label: string;
+  source: string; better: 'higher' | 'lower' | null; value: KpiValue }
+export interface KpiCharts {
+  containment_weekly: { week: LocalDate; pct: number | null }[];
+  treatment_funnel: TreatmentFunnel | null;                       // FD-49
+  ar_aging: ArAgingBody['buckets'] | null;                        // FD-52
+  calls_by_outcome: { outcome: CallOutcome; count: number }[];   // FD-64
+  site_trend: SiteStats['trend'] | null }                         // FD-67
+export interface KpiReport { range: { from: LocalDate; to: LocalDate; days: number }; kpis: KpiView[]; charts: KpiCharts;
+  demo: DemoNotice | null }
+//   ReportsApi gains 'GET /api/reports/kpis': { query: { range?: '7d' | '30d' | '90d' }; res: KpiReport };
+// reports/kpis/registry.ts
+export interface KpiDef { key: string; group: KpiGroup; label: string; how: string; window: KpiWindow;
+  better: 'higher' | 'lower' | null; source: string;
+  compute(deps: AppDeps, r: Range, now: Date, signal: AbortSignal): Promise<KpiValue> }
+export const KPIS: readonly KpiDef[];
+// reports/kpis/compute.ts
+export function kpiReport(deps: AppDeps, r: Range, now: Date, signal: AbortSignal): Promise<KpiReport>;
+```
+
+**The KPIs.** "Range" means the selected range: 7, 30 or 90 days ending today. The ranges always end today, so FD-44's
+`since`-only summaries are exact.
+
+| key | label | definition: numerator ÷ denominator | window | source |
+|---|---|---|---|---|
+| `containment` | Resolved by the assistant | by_assistant ÷ conversations | range | FD-35 `handledBetween` (A1) |
+| `transfer_rate` | Handed to a person | episodes with a `handoff` ÷ episodes | range | FD-79 `episodesBetween` |
+| `assistant_reply` | Assistant's first reply | median seconds | range | FD-79 `handledBy` |
+| `person_reply` | First reply by a person | median business minutes, all teams | range | FD-79 `handledBy` |
+| `new_patient_conversion` | New-patient conversion | episodes whose first classified turn is `new_patient_intake` (any channel, voice too) with a `visit_booked` within 14 days ÷ those episodes | range | `assistant_turns` + events |
+| `emergency_conversion` | Emergencies seen | emergency episodes (`handoff` via `card:emergency`, or scenario `emergency_broken_tooth`) with a `visit_booked` within 2 days ÷ those; urgent calls as a part (`callStats.urgent`) | range | events, FD-64 `callStats` |
+| `recall_population` | Patients due for recall | members of the `recall` workflow's audience with its saved params | now | FD-44 `AudienceDef.members` (FD-47) |
+| `recall_conversion` | Recall bookings per 100 texts | booked ÷ sent × 100, `recall` kind | range | FD-44 `workflowSummary` |
+| `unscheduled_treatment` | Unscheduled treatment | open plans and value, A/B/C as parts | latest_report | FD-52 `treatment_list` (`latestReport`) |
+| `treatment_conversion` | Treatment scheduled | `scheduled` ÷ `presented` | range (days) | FD-49 `treatmentFunnel` |
+| `eligibility_automation` | Insurance checked without a person | eligibility rows due in range that are `verified` with no item ever opened (`conversation_id` null) ÷ rows checked, self-pay left out | range | FD-54 `exception_checks` |
+| `prior_auth_turnaround` | Prior-auth turnaround | median business days, `data.submitted_at` → `data.decided_at`, AHCCCS rows decided in range; fewer than 3 is `too_few` | range | FD-55 (A2) |
+| `fill_rate` | Cancellation fill rate | `filled` ÷ (`filled` + `unfilled`) closed in range | range | FD-31 `waitlist_fills` |
+| `no_show_rate` | No-show rate | `no_show` ÷ (`completed` + `no_show`), visits dated in range up to yesterday | range | FD-18 `crm_appointments` |
+| `cancellation_rate` | Cancellation rate | `cancelled` ÷ (`completed` + `no_show` + `cancelled`), same visits | range | FD-18 mirror |
+| `chair_hours` | Doctor vs hygiene hours | booked hours of completed visits by provider kind (dentist, hygienist) as parts; value = the doctor's share | range | FD-18 mirror + `crm_providers.kind` |
+| `open_chair_time` | Open chair time | open minutes on the next 5 open days | next_5_days | FD-28 `openChairTime` over `get_availability` (FD-35's call) |
+| `ar_over` | AR over 30 / 60 / 90 days | 31–60, 61–90 and 90+ bucket sums as parts; value = their share of total AR | latest_report | FD-52 `ar_aging` |
+| `cost_per_booked` | Cost per booked patient | spend ÷ booked | month | FD-73 `AdsOverview.tiles` |
+| `rating` | Average rating | average, with total as a part | now | FD-70 `ReputationSummary` |
+| `review_reply_time` | Reviews replied within 24 h | `replied_24h_pct` | FD-70's | FD-70 `ReputationSummary` |
+| `review_requests` | Review requests sent | sent, with reviews left as a part, `review` kind | range | FD-44 `workflowSummary` (FD-71) |
+| `website_conversion` | Visitors to bookings | `visitor_to_booking` | last_30 | FD-67 `siteStats` |
+| `content_per_week` | Posts published a week | `published` `social_posts` in range ÷ weeks | range | `social_posts`, `content_items.published_at` |
+| `visibility` | Share of AI answers | latest `ai_share`, with Google position as a part | now | FD-74 `visibility_scores` |
+
+**Rules.**
+- **Who.**
+  - `GET /api/reports/kpis` is `ADMIN_ONLY`, which includes the owner, since it shows AR and ad spend. Staff get 403.
+  - The KPIs tab is hidden for staff.
+- **Never re-count.** A KPI with a source function calls it.
+  - `scan.test.ts` fails when `reports/kpis/` has SQL reading `calls`, `reviews`, `review_platforms`, `site_daily`,
+    `ad_leads`, `workflow_runs` or `workflow_run_steps`.
+  - The KPIs counted here (transfer, conversions, eligibility, turnaround, fills, no-show, cancellation, chair hours,
+    content per week) have no earlier function, and this task is their one home.
+- **Honest values.** A KPI that cannot be computed is `unavailable` with its reason and a line in words. It is never a
+  zero.
+  - `no_connector`: "Connect Dentrix to see this".
+  - `timed_out`: each connector call gets 5 s in parallel. "Dentrix didn't answer in time".
+  - `no_data`: "Nothing to count in this range".
+  - `too_few`: fewer than 5 in the denominator (3 for turnaround). "Only 2 so far".
+  - `no_report`: "The AR aging report first runs at 6:00 AM on a weekday".
+  - `not_measured`: for example `prior_auth_turnaround` until A2 lands. "Not measured yet".
+  - One KPI's error never fails the response. It is logged by class.
+- **Previous period.** `previous` is computed only for `range` KPIs, and only when `prevStart` is at or after the
+  earliest conversation in the database. Otherwise it is null and the card shows "—" with no arrow.
+- **Demo label.** `demo` is FD-78's `demoNotice` for the range, shown with `DemoDataNote`. A card whose source is a
+  mock (rating, ads, visibility, mirror visits) carries the mock's own label: "Mock Dentrix", "Mock reviews".
+- **Bounds.** Under 1.5 s at p95 for `90d` on the 91-day history with the mocks local; report the distribution.
+- **Logs:** KPI keys, states, reason codes, milliseconds. Never a name or an amount.
+- **Web** (FD-79's frame, kit and range control, presets only; tokens, light and dark):
+  - **Header.** The eyebrow "REPORTS · KPIs"; the heading "How the practice is doing." with "doing" in the accent;
+    the lead line "Every number links to how it is counted."
+  - **The hero band.** Three large figures: Resolved by the assistant, Patients due for recall, and Cost per booked
+    patient. Each has its delta chip ("▲ 4 pts" in success or danger by `better`) and a `Sparkline` of the weekly
+    trend.
+  - **Groups.** Each group is a titled grid of `KpiCard`s. A card shows the figure in Plus Jakarta Sans display
+    weight, the label, and the window chip ("30 days", "This month", "Next 5 open days", "From Monday's report").
+    It also shows the delta and "312 of 412 conversations" from the numerator and denominator. "How we count" opens
+    a popover with `how` and `source`.
+  - **Unavailable cards** get a dashed border, a muted icon, the reason line, and a link to the screen that fixes it
+    (Integrations, the workflow's page).
+  - **Charts**, each in a `ChartFrame` with its Table view:
+    - containment by week, a line on one % axis;
+    - the treatment acceptance funnel: horizontal bars `presented` → `completed`, with the reasons as a ranked bar
+      list beside it;
+    - AR aging as one stacked horizontal bar of 4 series, with a legend;
+    - calls by outcome as sorted horizontal bars;
+    - website visitors as an area, with bookings as their own sparkline below. Small multiples, never a second axis.
+  - **Motion:** a count-up on first load (FD-79's reduced-motion check).
+  - **Below 768 px:** one column, the hero band stacked, and the charts at full width.
+
+**Acceptance tests** (store tests on a real database with invented rows and a frozen clock; FD-7's harness where a
+connector is needed).
+- `frontdesk.test.ts` › "containment, transfer and reply times from fixed episodes".
+- `patients.test.ts`:
+  - › "new-patient and emergency conversion count bookings within 14 and 2 days";
+  - › "recall population is the audience's members";
+  - › "per 100 texts from the workflow summary".
+- `operations.test.ts`:
+  - › "eligibility automation leaves out self-pay and counts items as a person's work";
+  - › "turnaround in business days; under 3 is too_few; without A2's fields not_measured";
+  - › "fill, no-show and cancellation rates";
+  - › "chair hours by provider kind".
+- `money.test.ts` › "AR from the latest report, no_report without one; cost per booked from the overview".
+- `growth.test.ts` › "rating, reply time, requests, visitors to bookings, posts a week, visibility".
+- `registry.test.ts`:
+  - › "keys are unique, and each has a group, words, a window and a source";
+  - › "every KPI in §6.11's list maps to a key" (a fixed list of the 19 spec items).
+- `scan.test.ts` › "no hand count of a table a function counts".
+- `routes.test.ts`:
+  - › "admins and the owner read; staff 403; signed out 401";
+  - › "a missing connector gives unavailable cards, not an error";
+  - › "a connector that hangs times out at 5 s and the rest still answer";
+  - › "previous is null when the previous period starts before the data";
+  - › "90 days on history stays inside its bound".
+- web `kpi-model.test.ts` › "values in words per unit ($62, 4 s, 12 min, 3.2 days, 18 per 100)" › "delta colour by
+  better" › "unavailable reasons in words" › "window labels".
+- **Manual:** at 1280 and 390 px, light and dark, 30 and 90 days on history, with one connector removed, to
+  `.agents/FD-80/screens/`.
+
+**File map.**
+- FD-79: `contracts/reports.ts`, `reports/episodes.ts`, `live.ts`, `routes.ts`, `ui/charts/`, `features/reports/`.
+- FD-35: `today/queries.ts` (`handledBetween`, A1; the open-time call).
+- FD-64: `calls/read.ts` (`callStats`).
+- FD-44: `workflowSummary`, `AudienceDef`, `listWorkflows`; FD-47's recall audience.
+- FD-49: `treatment/funnel.ts`.
+- FD-51 and FD-52: `latestReport`, `ArAgingBody`, `TreatmentListBody`.
+- FD-54 and FD-55: `exception_checks`, `ahcccs.ts`.
+- FD-31: `waitlist_fills`.
+- FD-18: the mirror tables.
+- FD-28: `scheduling/openTime.ts`.
+- FD-67: `siteStats`.
+- FD-70: `ReputationSummary`.
+- FD-73: `AdsOverview`.
+- FD-74: `visibility_scores`.
+- FD-75 and FD-77: `content_items`, `social_posts`.
+- FD-78: `demoNotice`.
+
+### FD-84 · Satisfaction survey after resolution
+
+**Risk:** std · **Depends on:** FD-79 · **Migration:** `055_survey.sql`
+
+**Task.** Spec §6.11: satisfaction from an optional, one-question survey after resolution. §11 defers it past Demo 1.
+
+When an admin has the survey on and a patient conversation on SMS, email or WhatsApp is resolved, the patient later
+gets one question on the same thread. It goes as a proactive send through FD-16's gate, so opt-outs, the send window
+and caps apply.
+
+A reply of 1–5 within 72 hours is the answer. A reply responder reads it before the assistant. FD-79's Satisfaction
+column then shows the average per handler.
+
+**Files.**
+- Create:
+  - `server/migrations/055_survey.sql`;
+  - `server/src/contracts/survey.ts` (+ barrel line);
+  - in `server/src/survey/`, each with a test: `eligible.ts` (pure), `texts.ts`, `job.ts`, `responder.ts`,
+    `stats.ts`, `routes.ts`;
+  - `server/src/demo/history/survey.ts` (a history part) with its test;
+  - `web/src/features/settings/SurveyCard.tsx`, and `survey-model.ts` with `survey-model.test.ts`.
+- Modify:
+  - `routes/index.ts` and `contracts.ts` (one line each);
+  - `server/test/access.ts` (two lines);
+  - `services.ts`: `startSurveyJob` in the background jobs, and `surveyResponder` last in `deps.replyResponders`, after
+    FD-31's, FD-32's and FD-69's;
+  - FD-79's `reports/routes.ts` passes `satisfactionBy` to `handledBy` (one line);
+  - FD-79's `HandledTable.tsx`: the column shows values, and for admins with the survey off, "Turn on the survey";
+  - `demo/history/parts.ts` (one line);
+  - `contracts/audit.ts` and `features/audit/labels.ts` (one action);
+  - the Settings page (one line for the card).
+
+**Schema** (`055_survey.sql`).
+- `survey_requests(id INTEGER PRIMARY KEY, conversation_id INTEGER NOT NULL REFERENCES conversations(id), resolved_at
+  TEXT NOT NULL, handled_by TEXT NOT NULL, channel TEXT NOT NULL, address_key TEXT NOT NULL, state TEXT NOT NULL CHECK
+  (state IN ('due','sending','sent','answered','expired','skipped')), reason TEXT, send_at TEXT NOT NULL, sent_at TEXT,
+  message_id INTEGER, score INTEGER CHECK (score BETWEEN 1 AND 5), answered_at TEXT, demo INTEGER NOT NULL DEFAULT 0
+  CHECK (demo IN (0, 1)), created_at TEXT NOT NULL, UNIQUE (conversation_id, resolved_at))`.
+- Indexes: `(state, send_at)`, `(address_key, created_at)` and `(resolved_at)`.
+- Settings: `survey_settings` `{ enabled: boolean /* false */; delay_minutes: number /* 60, 15–1440 */ }` and
+  `survey_cursor` (the last `conversation_events.id` read).
+
+**Interfaces produced.**
+```ts
+// contracts/survey.ts
+export interface SurveySettings { enabled: boolean; delay_minutes: number }
+export interface SurveyApi {
+  'GET /api/survey/settings': { res: { settings: SurveySettings; preview: { en: string; es: string }; answered_30d: number } };
+  'PUT /api/survey/settings': { body: SurveySettings; res: { settings: SurveySettings } };
+}
+export const SURVEY_ROUTES: readonly (keyof SurveyApi)[];
+// survey/eligible.ts — pure
+export function surveySkip(e: { channel: Channel | null; demo: boolean; cards: readonly string[]; lastSurveyAt: IsoTime | null;
+  optedOut: boolean }, now: Date): 'channel' | 'demo' | 'emergency_or_complaint' | 'recent' | 'opted_out' | null;
+// survey/texts.ts
+export const SURVEY_TEXT: Record<'en' | 'es', string>;   // ≤ 160 characters with the STOP line
+export const SURVEY_THANKS: Record<'en' | 'es', string>;
+export function readScore(text: string): 1 | 2 | 3 | 4 | 5 | null;   // pure
+// survey/job.ts
+export function runSurveyTick(deps: AppDeps, now: Date): Promise<{ queued: number; sent: number; skipped: number; expired: number }>;
+export function startSurveyJob(deps: AppDeps, opts?: { intervalMs?: number /* 60 000 */ }): { stop(): Promise<void> };
+// survey/responder.ts
+export const surveyResponder: ReplyResponder;            // FD-30's seam
+// survey/stats.ts
+export function satisfactionBy(db: Db, from: Date, to: Date): Map<string, { average: number; answers: number }>; // by handled_by
+```
+
+**Rules.**
+- **Who.** `GET` and `PUT /api/survey/settings` are `ADMIN_ONLY`. Staff get 403 and signed-out users get 401. The
+  setting is off by default (`.agents/M7a-contracts/decisions.md` Q5).
+- **Queue.**
+  - Each tick reads `status` events that resolve a `patient` conversation after `survey_cursor`.
+  - For each, `surveySkip` decides. The survey is only for `sms`, `email` and `whatsapp`, and never for a demo-flagged
+    conversation. It is skipped when the episode had an `emergency` or `complaint` card handoff. It is skipped for
+    an address surveyed in the last 30 days, and for an opted-out address.
+  - Otherwise it writes a `due` row with `send_at = resolved_at + delay_minutes`. `handled_by` comes from FD-79's
+    `episodeEnding`.
+  - The cursor moves in the same transaction. A resolve while the survey is off is passed over, never queued later.
+- **Send.**
+  - A due row is claimed `due → sending` in one guarded UPDATE, so two ticks never send one survey twice.
+  - It is then sent with `sendThroughGate`: `kind: 'proactive'`, `author: { kind: 'workflow', key: 'survey' }`,
+    `workflow: { key: 'survey', priority: 'review' }` (the lowest), and `client_ref: 'survey:<id>'`.
+  - **Outcomes.**
+    - `sent` → `sent`.
+    - `outside_window` → back to `due` at `next_window_at`.
+    - `daily_cap`, `weekly_cap`, `batch_cap`, `paused` or `opted_out` → `skipped` with the reason. A survey is never
+      pushed into a later day.
+    - `failed` → `skipped` `failed`.
+  - The send must not reopen the thread: the conversation is resolved again after it, as workflows do (M4a C10).
+  - The language is the linked patient's (Spanish or English).
+- **The answer.**
+  - `surveyResponder` handles an inbound when the conversation has a `sent` row less than 72 h old and `readScore`
+    reads the whole message. That is a digit 1–5, alone or with "stars", punctuation or an emoji, in English or Spanish.
+  - It records `score` and `answered_at` and replies `SURVEY_THANKS`. It runs while the assistant is paused too, as
+    FD-30's step 2 allows.
+  - A score of 1 or 2 also hands the conversation to the front office through FD-29's `hand_off`, with the note
+    "Survey answer: {n} of 5", so a person follows up (`.agents/M7a-contracts/decisions.md` Q4).
+  - Any other reply, or a second answer, is not handled: the turn goes on as usual.
+  - A `sent` row unanswered after 72 h becomes `expired`.
+- **Stats.** `satisfactionBy` averages answered rows with `resolved_at` in the range, per `handled_by`. FD-79 shows
+  "4.6" with "38 answers" in its tooltip, and "—" with none.
+- **Demo history.** The `survey` part writes answered rows for FD-78's resolved history episodes that qualify. The
+  answer rate is 30 %, the mean score 4.6 for the assistant and 4.4 for teams, and every row is flagged. The rows
+  carry no messages, because a history survey's text is never written. The column is honest about that: it averages
+  answers.
+- **Texts** (no practice or staff name, no PHI):
+  - en: "Thanks for contacting us. How did we do? Reply 1 (poor) to 5 (great). Reply STOP to opt out."
+  - es: "Gracias por escribirnos. ¿Cómo lo hicimos? Responda del 1 (mal) al 5 (excelente). Responda STOP para no
+    recibir más."
+  - Thanks: "Thank you for letting us know." / "Gracias por decírnoslo."
+- **Audit:** `'survey.settings': ['enabled']`, target `settings:survey`, label "Changed the satisfaction survey".
+- **Logs** carry row ids, states, reasons and counts. Never a score with a name, never text.
+- **Web.**
+  - The Settings card "Satisfaction survey" (admins) has a Toggle, a delay Select (15 min, 1 h, 4 h, next day =
+    1440), the two texts as read-only previews, and "{n} answers in the last 30 days".
+  - Below 768 px it stacks.
+  - Light and dark from the tokens.
+
+**Acceptance tests** (store tests on a real database; FD-7's harness with the SMS mock; FD-16's gate; frozen clock).
+- `eligible.test.ts` (pure) › "only sms, email and whatsapp; never after an emergency or a complaint; once per address
+  in 30 days; never demo; never opted out".
+- `texts.test.ts` › "readScore reads 1–5 with stars, punctuation and emoji, in both languages, and nothing else" › "the
+  texts fit 160 characters".
+- `job.test.ts`:
+  - › "with the survey on, a resolve queues one request, sent through the gate after the delay";
+  - › "outside the window it waits for next_window_at; capped, paused or opted out it is skipped with the reason";
+  - › "two ticks at once send one survey" (concurrent);
+  - › "the thread stays resolved";
+  - › "unanswered after 72 h it expires";
+  - › "a resolve while off is never queued".
+- `responder.test.ts`:
+  - › "a 1–5 reply within 72 h is the answer, with a thank-you";
+  - › "1 or 2 hands the thread to the front office";
+  - › "other text and a second answer are not handled".
+- `stats.test.ts` › "averages per handler in range; null without answers".
+- `routes.test.ts` › "admins read and change it, audited; staff 403".
+- web `survey-model.test.ts` › "delay labels; the column's text with and without answers".
+- **Manual:** the Settings card and FD-79's column with answers, at 1280 and 390 px, light and dark, to
+  `.agents/FD-84/screens/`.
+
+**File map.**
+- FD-16: `gate/gate.ts` (`sendThroughGate`, `conversationFor`), `optOut.ts`.
+- FD-30: `ReplyResponder`, `deps.replyResponders`.
+- FD-29: `hand_off`.
+- FD-14: core, `status` events.
+- FD-44: the C10 resolve-after-send pattern.
+- FD-79: `episodeEnding`, `handledBy`, `HandledTable.tsx`.
+- FD-78: `HISTORY_PARTS`.
+- FD-23: `getPracticeProfile`.
+
+---
+
+### FD-103 · Hand-logged staff calls
+
+**Risk:** std · **Depends on:** FD-65 · **Migration:** none (FD-64's `calls.source`)
+
+**Task.** Spec §6.10: staff calls without telephony are logged by hand. §11 defers this. The plan's note: a `calls` row
+with `source: 'manual'`, `handled_by: 'staff'` and `provider_call_id` `manual:<uuid>`. It sits on the patient's voice
+thread, has no transcript, and lists under the Calls page's Staff filter.
+
+**Files.**
+- Create: `server/src/calls/manual.ts` with its test; `web/src/features/calls/LogCallDialog.tsx`, and
+  `logCall-model.ts` with `logCall-model.test.ts`.
+- Modify:
+  - FD-64's `contracts/calls.ts` (the types and one route) and `calls/routes.ts` (one route);
+  - `server/test/access.ts` (one line, `STAFF_MEMBER_ONLY`);
+  - `contracts/audit.ts` and `features/audit/labels.ts` (one action);
+  - FD-65's Calls page header (a **Log a call** button) and the patient page's Calls section (the same action).
+
+**Interfaces produced.**
+```ts
+// contracts/calls.ts — added
+export const MANUAL_CALL_OUTCOMES = ['booked', 'rescheduled', 'answered', 'voicemail', 'no_answer'] as const; // ⊂ CALL_OUTCOMES
+export interface ManualCallInput { patient_id: string; direction: CallDirection; started_at: IsoTime; duration_min: number;
+  outcome: (typeof MANUAL_CALL_OUTCOMES)[number]; note: string; client_ref: string /* uuid */ }
+//   'POST /api/calls/manual': { body: ManualCallInput; res: { call: CallListItem } }
+// calls/manual.ts
+export function logManualCall(deps: AppDeps, input: ManualCallInput, actor: { kind: 'staff'; id: number }): CallListItem;
+```
+
+**Rules.**
+- **Who.** Signed-in staff (`STAFF_MEMBER_ONLY`). The break-glass owner gets 403, because the owner never writes to the
+  inbox (FD-25). Signed-out users get 401.
+- **Input.**
+  - The patient must be in FD-18's mirror (404) and have a phone (400 `no_phone`).
+  - `started_at` must be within the last 7 days on the clock and not in the future (400 `invalid_time`).
+  - `duration_min` is 1–120. `note` is 0–500 characters.
+  - `client_ref` is a UUID, and `provider_call_id` is `manual:<client_ref>`, which is UNIQUE. A retry returns the same
+    call, and two requests at once make one row.
+- **The write** is one transaction.
+  - The thread is FD-16's `conversationFor` on `voice` with the patient's phone.
+  - The `calls` row has `source: 'manual'`, `handled_by: 'staff'`, the actor as `answered_by`, `ended_at = started_at
+    + duration`, and no transcript.
+  - Then `call_started` and `call_ended` events, with explicit `at`s at those times.
+  - The note is an internal note by the staff member (FD-14's `addNote`).
+  - It writes no `call_turn` messages, no summary by a model, and no `visit_booked`. Dentrix holds the booking.
+- **Counts.** `callStats` counts these as staff-answered. The agent's share of inbound calls falls when staff log
+  inbound calls, which is honest.
+- **Audit:** `'call.log': ['call']`, target `call:<id>`, label "Logged a call". The note never goes in the audit.
+- **Logs:** call and conversation ids, outcome, status. Never the note.
+- **Web.**
+  - The dialog has fields for Patient (FD-20's patient search), Direction (In / Out), When (today by default; date and
+    time), Minutes, Outcome and Note, then **Log call**.
+  - It becomes a sheet below 768 px.
+  - The call appears at once under Staff.
+
+**Acceptance tests** (real database; frozen clock; invented patients).
+- `manual.test.ts`:
+  - › "a logged call sits on the patient's voice thread, with events at its times and no transcript";
+  - › "it lists under Calls → Staff and counts in callStats as staff-answered";
+  - › "a retry returns the same call; two at once make one" (concurrent);
+  - › "owner 403; time, duration and patient checks";
+  - › "audit and logs carry ids only".
+- web `logCall-model.test.ts` › "default times and validation messages".
+- **Manual:** the dialog and the Staff list, at 1280 and 390 px, light and dark, to `.agents/FD-84/screens/`.
+
+**File map.**
+- FD-64: `contracts/calls.ts`, `calls/routes.ts`, `calls/read.ts`, the `calls` schema.
+- FD-65: `web/src/features/calls/`, the patient Calls section.
+- FD-16: `conversationFor`.
+- FD-14: `addEvent`, `addNote`.
+- FD-20: patient search.
+
+---
+
+### FD-104 · Patient lifecycle map
+
+**Risk:** std · **Depends on:** FD-45, FD-71 · **Migration:** none
+
+**Task.** Spec §6.5's lifecycle map. It shows confirmation → pre-visit → appointment → post-visit → treatment → recall →
+reactivation → review → AR, which workflows cover each stage, and live counts. It is pure SVG through FD-45's
+`FlowSvg`, as the first tab on `/workflows`.
+
+**Files.**
+- Create:
+  - `server/src/workflows/lifecycle.ts` with its test;
+  - in `web/src/features/workflows/lifecycle/`: `LifecycleMap.tsx`, and `lifecycleFlow.ts` (pure) with
+    `lifecycleFlow.test.ts`;
+  - `server/src/workflows/stages.ts` (`STAGE_OF_WORKFLOW`, one per line).
+- Modify:
+  - FD-44's `contracts/workflows.ts` (types and one route) and its routes file (one route);
+  - `server/test/access.ts` (one line, `ANY_USER`);
+  - FD-45's `features/workflows/tabs.ts` (one line);
+  - `.gitattributes` (`server/src/workflows/stages.ts merge=union`).
+
+**Interfaces produced.**
+```ts
+// contracts/workflows.ts — added
+export const LIFECYCLE_STAGES = ['confirmation', 'pre_visit', 'appointment', 'post_visit', 'treatment', 'recall',
+  'reactivation', 'review', 'ar'] as const;
+export type LifecycleStage = (typeof LIFECYCLE_STAGES)[number];
+export interface LifecycleStageView { key: LifecycleStage; label: string; patients: number | null;
+  workflows: { key: string; name: string; pattern: 'cadence' | 'exception' | 'report'; status: 'on' | 'off';
+    active: number; sent_7d: number; booked_7d: number }[]; covered: boolean }
+//   'GET /api/workflows/lifecycle': { res: { stages: LifecycleStageView[]; demo: DemoNotice | null } }
+// workflows/stages.ts
+export const STAGE_OF_WORKFLOW: Readonly<Record<string, LifecycleStage>>;   // workflow key → stage; seeds and copies by kind
+// workflows/lifecycle.ts
+export function lifecycle(db: Db, now: Date): LifecycleStageView[];
+```
+
+**Rules.**
+- **Who.** Any signed-in user can read it.
+- **Population now** (FD-18's mirror, at the clock's now):
+  - confirmation: `scheduled` visits in the next 2 days;
+  - pre-visit: visits in the next 7 days;
+  - appointment: visits today;
+  - post-visit: completed in the last 2 days;
+  - treatment: open plans with proposed items (FD-52's rule);
+  - recall: FD-47's audience members;
+  - reactivation: FD-61's dormant members;
+  - review: completed in the last 7 days;
+  - AR: balances above 0 older than 30 days.
+  - Null when the mirror is empty.
+- **Coverage.**
+  - Each workflow maps to one stage through `STAGE_OF_WORKFLOW`; a copy maps by its kind.
+  - Exception checks go on their stage: eligibility and prior auth on pre-visit, records and unsigned notes on
+    post-visit.
+  - `covered` is true when at least one workflow on that stage is `on`.
+  - Counts come from FD-44's `cadenceLive` (active runs) and `workflowSummary(db, now − 7 d)`. Nothing is counted by
+    hand.
+- **The diagram.**
+  - 9 stage nodes in a loop: recall loops back to appointment.
+  - Each node reads, for example, "Recall · 214 due", with its workflow chips under it: accent when on, a dashed
+    warning chip "Not covered" for a gap.
+  - The edge `traffic` is FD-45's speed from `sent_7d`, and the motion respects reduced motion.
+  - A click opens the stage's workflows, as links to their pages.
+  - Below 768 px it becomes a vertical list of stages.
+  - The demo label is FD-78's `DemoDataNote`.
+- **Logs:** route, status, ms.
+
+**Acceptance tests.**
+- `lifecycle.test.ts` (real database, invented mirror rows, frozen clock):
+  - › "stage populations from the mirror at now";
+  - › "each seeded workflow maps to one stage; a stage with none on is not covered";
+  - › "every seeded workflow key has a stage".
+- `lifecycleFlow.test.ts` (pure) › "nine nodes, the recall loop, chips and gaps, traffic from sends".
+- **Manual:** at 1280 and 390 px, light and dark, on history, to `.agents/FD-84/screens/`.
+
+**File map.**
+- FD-44: `contracts/workflows.ts`, `listWorkflows`, `cadenceLive`, `workflowSummary`, `AudienceDef`.
+- FD-45: `diagram/FlowDiagram.tsx` (`FlowSvg`, `traffic`), `tabs.ts`.
+- FD-47, FD-49, FD-50, FD-54 to FD-57, FD-61, FD-71: their workflow keys.
+- FD-18: mirror tables.
+
+---
+
+### FD-83 · Integrations screen; LLM keys in the store
+
+**Risk:** SEC · **Depends on:** FD-78, FD-68, FD-73, FD-74, FD-76, FD-77, FD-92 · **Migration:** `058_integration_tools.sql`
+> Longer than 12 KB: it moves every LLM key reader, adds a per-task model choice that every model call site takes, and
+> fixes `safeFetch`, each with its plants.
+
+**Task.** This task implements:
+- §6.2 Settings → Integrations, by category:
+  - **AI models**: OpenAI and DeepInfra keys, plus a model per task;
+  - **Channels**;
+  - **Practice systems (MCP)**;
+  - **Growth platforms (MCP)**.
+- Each row: provider, non-secret config, write-only masked secrets (replace or clear), enabled, status with the last
+  test time and error class, and **Test**. MCP rows add URL, auth header, **Sync tools**, per-tool allow toggles and
+  the contract check ("11 of 11 actions available").
+- §6.2 "LLM keys may seed the settings on first boot from env": keys move from env into FD-11's store, seeded once,
+  behind the same `deps.chatModel`.
+- §11 models: DeepInfra `google/gemini-3.1-flash-lite` for every text task, overridable per task; transcription
+  `openai/whisper-large-v3-turbo`.
+- The plan's FD-83 notes:
+  - the model per task, which FD-30's reply loop and classifiers pass;
+  - a read-tool test panel on FD-92's `GET /api/integrations/tools` and `POST /api/integrations/tools/call`;
+  - the M5 roles and the `social_inbox` channel on the screen; `webhook_secret` as the `mcp` provider's second secret;
+  - the `safeFetch` `addresses[0]` fix;
+  - the voice and real-provider notes (Rules › Real providers).
+
+**Files.**
+- Create:
+  - `server/src/llm/models.ts`: `MODEL_TASKS`, the defaults, `getModelChoices` and `saveModelChoices`.
+  - `server/src/llm/keys.ts`: `llmKeyFor` and `seedLlmFromEnv`.
+  - `server/src/llm/tester.ts`: `llmKeyTester`.
+  - `server/src/integrations/catalog.ts`: categories, field labels and badges.
+  - `server/src/integrations/tools.ts`: tool rows, sync and allow.
+  - Each of the four with a test.
+  - `server/src/llm/envScan.test.ts`.
+  - `server/migrations/058_integration_tools.sql`.
+  - In `web/src/features/integrations/`:
+    - `index.tsx` (`IntegrationsPage`);
+    - `Category.tsx`, `IntegrationRow.tsx`, `SecretField.tsx`, `AddIntegration.tsx`, `Models.tsx`, `McpTools.tsx`,
+      `ToolPanel.tsx`;
+    - `api.ts`, `integrations.css`;
+    - `model.ts` with `model.test.ts`.
+- Modify:
+  - `contracts/llm.ts`:
+    - `ModelTask`;
+    - `ChatRequest.task` (required);
+    - `ChatModel.ready`.
+  - `contracts/integrations.ts`: the types and routes below, and `INTEGRATIONS_ROUTES` lines.
+  - `contracts/settings.ts`, `routes/settings.ts`, `contracts/playground.ts`: drop `llm_provider`, `llm_model` and
+    `providers_configured`, and `PUT /api/settings/llm` and `POST /api/settings/llm/check` with their tests.
+  - `llm/index.ts`: keys from the store and the model from the task.
+  - `integrations/providers.ts`: the `mcp` line's `secrets`, if FD-70 has not already made it
+    `['auth_header','webhook_secret']`.
+  - `integrations/testing.ts`: the `openai` and `deepinfra` lines.
+  - `connectors/client.ts`, `connectors/registry.ts`: the allowed tools.
+  - `connectors/safeFetch.ts`: the address fix.
+  - `env.ts`: the four LLM variables become optional, and the superRefine goes.
+  - `main.ts` and `services.ts`: `seedLlmFromEnv` before the first model call.
+  - FD-42's fingerprint: the model part.
+  - Every model call site (`task:`), and every reader of the LLM env variables, both listed below.
+  - `server/test/access.ts`: whole lines only. Seven lines go into ADMIN_ONLY, and the two `/api/settings/llm` lines
+    go.
+  - `contracts/audit.ts` and `web/src/features/audit/labels.ts`: five actions.
+  - `web/src/app/nav.ts`: Integrations, `/settings/integrations`, Lucide `Plug`, section `practice`, admin only.
+  - `web/src/app/routes.tsx`: one line in the admin list.
+  - `web/src/features/settings/index.tsx`:
+    - `LlmCard` and `ConnectorsCard` go;
+    - a "Connections" `SettingRow` links to `/settings/integrations`.
+  - `.env.example`: the four LLM lines are commented "first boot only".
+  - `plants/integrations.plants.json` and `plants/connectors.plants.json`.
+
+**Schema** (`058_integration_tools.sql`).
+- `integration_tools(integration_id INTEGER NOT NULL REFERENCES integrations(id), tool TEXT NOT NULL, in_contract
+  INTEGER NOT NULL, schema_ok INTEGER NOT NULL, allowed INTEGER NOT NULL, synced_at TEXT NOT NULL, PRIMARY KEY
+  (integration_id, tool))`.
+- A connector with no rows has never been synced. Every tool in its role contract is then allowed, so the mock
+  connectors seeded at boot keep working.
+
+**Interfaces produced.**
+```ts
+// contracts/llm.ts (additions)
+export const MODEL_TASKS = ['patient_chat', 'voice_chat', 'classify', 'drafting', 'copilot', 'transcription',
+  'review_reply', 'content_generate', 'content_series'] as const;
+export type ModelTask = (typeof MODEL_TASKS)[number];
+export interface ModelChoice { provider: LlmProvider; model: string /* 1–120, ^[A-Za-z0-9._:/-]+$ */ }
+export type ModelChoices = Record<ModelTask, ModelChoice>;
+// ChatRequest gains `task: ModelTask` (required). An explicit provider and model, both together, still win; only
+// check() and FD-84's model comparison pass them.
+// ChatModel gains ready(task: ModelTask): boolean  // the task's provider has an enabled llm row with api_key set
+// contracts/integrations.ts (additions)
+export type IntegrationCategory = 'ai' | 'channels' | 'practice' | 'growth';
+export interface CatalogProvider { provider: string; label: string; kind: IntegrationKind; roles: string[];
+  secrets: string[]; config: { name: string; label: string; type: 'url' | 'text' }[]; badge: 'no_baa' | null;
+  built_in: boolean }
+export interface IntegrationCatalog { categories: { key: IntegrationCategory; label: string;
+  providers: CatalogProvider[]; rows: number[] /* integration ids, in order */ }[];
+  roles: (ConnectorStatus & { category: IntegrationCategory })[]; data_mode: string /* env DATA_MODE */ }
+export interface ToolRow { tool: string; in_contract: boolean; schema_ok: boolean; allowed: boolean;
+  required: boolean /* the role contract names it */; synced_at: IsoTime }
+export interface ToolsView { rows: ToolRow[]; check: { available: number; total: number; missing: string[];
+  mismatched: string[]; blocked: string[] /* contract tools allowed=false */ }; summary: string }
+export interface ModelsView { choices: ModelChoices; ready: Record<ModelTask, boolean>;
+  defaults: ModelChoices; providers: { provider: LlmProvider; label: string; key_set: boolean; enabled: boolean }[] }
+export interface IntegrationsScreenApi {
+  'GET /api/integrations/catalog': { res: IntegrationCatalog };
+  'GET /api/integrations/models': { res: ModelsView };
+  'PUT /api/integrations/models': { body: Partial<ModelChoices>; res: ModelsView };
+  'POST /api/integrations/models/check': { body: { task: ModelTask }; res: CheckResult };
+  'GET /api/integrations/:id/tools': { params: { id: string }; res: ToolsView };
+  'POST /api/integrations/:id/tools/sync': { params: { id: string }; res: ToolsView };
+  'PUT /api/integrations/:id/tools/:tool': { params: { id: string; tool: string }; body: { allowed: boolean };
+    res: ToolsView };
+}
+// llm/models.ts
+export const DEFAULT_MODELS: ModelChoices;      // deepinfra google/gemini-3.1-flash-lite; transcription: TRANSCRIBE_MODELS.deepinfra
+export function getModelChoices(db: Db): ModelChoices;                 // settings key `integration.models`; defaults fill gaps
+export function saveModelChoices(db: Db, patch: Partial<ModelChoices>): { choices: ModelChoices; changed: ModelTask[] };
+export type ModelOption = ModelChoice & { label: string };            // 'DeepInfra · google/gemini-3.1-flash-lite'
+export function modelChoices(deps: AppDeps): ModelOption[];            // distinct text-task choices and defaults whose provider is ready; FD-105
+export function chatModelFor(deps: AppDeps, c: ModelChoice): ChatModel; // deps.chatModel with c forced on every request; FD-105
+// llm/keys.ts
+export function llmKeyFor(db: Db, key: Buffer, provider: LlmProvider): { id: number; value: string; revision: string } | null;
+export function seedLlmFromEnv(db: Db, env: Env, key: Buffer): { created: LlmProvider[] };
+// integrations/tools.ts
+export function syncTools(db: Db, id: number, server: readonly { name: string; inputSchema: unknown }[], now: Date): ToolsView;
+export function setToolAllowed(db: Db, id: number, tool: string, allowed: boolean): ToolsView;   // 404 unknown tool; 409 not in contract
+export function allowedTools(db: Db, id: number): ReadonlySet<string> | null;                    // null: never synced
+export function categoryOf(v: IntegrationView): IntegrationCategory;
+// connectors/client.ts: RoleClientOptions gains `allowed?: ReadonlySet<string> | null`
+```
+
+**Rules.**
+- **Who.**
+  - Every route here is ADMIN_ONLY: the break-glass owner and staff admins. Staff get 403 and the signed-out 401.
+  - The owner may manage integrations: a new install has no staff admin until the owner adds one, and the first key is
+    typed then. Every write the owner makes is audited with actor kind `break_glass`.
+  - The page and its nav item are admin-only.
+- **Categories** (`catalog.ts`; one line per provider and per role, so a new provider is one line):
+  - **AI models** (`ai`): `openai` and `deepinfra`.
+  - **Channels** (`channels`):
+    - WhatsApp, linked by QR as today. Its row embeds the existing link component.
+    - The SMS, email and voice providers.
+    - Website chat (`webchat`, built in, no secrets).
+    - `social_inbox`.
+  - **Practice systems** (`practice`): roles `pms`, `eligibility`, `payer_portal`, `referral_network`.
+  - **Growth platforms** (`growth`): roles `ads`, `social`, `reviews`, `visibility`.
+  - `CONNECTOR_CATEGORY satisfies Record<ConnectorRole, 'practice' | 'growth'>` makes a new role fail typecheck until
+    it is placed.
+  - Each role shows its `ConnectorStatus`, with **Add connector** when the role is missing.
+- **Rows.**
+  - Config fields come from the provider's zod schema keys.
+  - Secrets show "Set · updated {date}" or "Not set", with **Replace** and **Clear**. A value is never sent back, and the
+    field is a password input with `autocomplete="off"`.
+  - **Enabled** is a `Toggle`.
+  - Status is a `Tag`:
+    - untested is muted;
+    - ok shows the summary;
+    - error shows the error-class label (`model.ts` `errorLabel`).
+  - Then the last test time and **Test**.
+  - A failed test shows its class as words, never a provider message:
+
+    | Class | Message |
+    |---|---|
+    | `unauthorized` | "The provider refused the key." |
+    | `model_not_found` | "That model isn't available on this key." |
+    | `rate_limited` | |
+    | `timeout` | |
+    | `unavailable` | |
+    | `contract_incomplete` | the summary |
+    | `blocked` | "That address isn't allowed." |
+    | `SecretOpenError` | "Can't read the saved key — set it again." |
+
+  - The summary holds names and counts only, as FD-11's.
+- **WhatsApp badge.**
+  - The WhatsApp row and its catalog entry carry "No BAA — not for real patients" (`badge: 'no_baa'`).
+  - The badge is warning-toned in fictional mode, and danger-toned in any other mode (only `fictional` exists today).
+    It is always visible, and on narrow screens too.
+  - Nothing is blocked by it.
+- **LLM keys in the store.**
+  - `seedLlmFromEnv` runs at boot, after migrations and before any service starts. For each provider whose env key is
+    set and which has no `llm` row at all, it creates the row ("OpenAI" or "DeepInfra"), sets `api_key`, and enables
+    it. It audits `integration.create`, `integration.secret_set` and `integration.enable` as `{ kind: 'system' }`, in
+    one transaction.
+  - Once a row exists, env is never read for keys again: clearing the secret or disabling the row does not bring the
+    env key back. This is "seeded once".
+  - If `integration.models` is unset, the seed also writes it once:
+    - every text task gets the `llm_provider` and `llm_model` settings, else env `LLM_PROVIDER` and `LLM_MODEL`, else
+      `DEFAULT_MODELS`;
+    - transcription gets `TRANSCRIBE_MODELS[provider]`.
+  - The old `llm_provider` and `llm_model` rows are left and never read.
+  - `env.ts`: `OPENAI_API_KEY`, `DEEPINFRA_API_KEY`, `LLM_PROVIDER` and `LLM_MODEL` are optional. The app boots with
+    none, and every model feature then shows its own "no key" state.
+  - `envScan.test.ts` fails if any file under `server/src` other than `env.ts` and `llm/keys.ts` names one of the four.
+- **One enabled key per provider.** Enabling a second `llm` row of a provider that already has an enabled one is 409
+  `provider_taken`. `llmKeyFor` reads the enabled row of that provider with `api_key` set, else null.
+- **`deps.chatModel`** keeps its interface; callers change only by `task`.
+  - `complete(req)`:
+    - The task's choice comes from `getModelChoices`, read at every call (as `getSettings` is today).
+    - The key comes from `llmKeyFor` at every call, so a rotated key applies to the next call. Calls in flight finish on
+      the old key.
+    - SDK clients are cached by provider and key `revision`.
+    - With no key it throws `NoModelKeyError`, whose message is the class name only.
+  - `transcribe` uses the `transcription` task.
+  - `check(provider, model)` is unchanged, with the stored key.
+  - `scrub(err)` redacts the stored key it used, and the env keys too.
+  - `ready(task)` reads the store only, with no network. It replaces every "is there an LLM key" check built before
+    this task. Each such reader becomes `deps.chatModel.ready(<its task>)`, with the same refusal code and copy.
+- **Call sites** (each passes its task; typecheck finds them all):
+
+  | Task | Call sites |
+  |---|---|
+  | `patient_chat` | FD-30's reply loop, which also serves the website chat and social DMs |
+  | `classify` | `classifyInbound` and `classifyOutbound` |
+  | `voice_chat` | FD-64's voice turns |
+  | `copilot` | FD-59 and FD-60 |
+  | `drafting` | FD-55's narrative and FD-68's `rewriteField` |
+  | `review_reply` | FD-70 |
+  | `content_generate` | FD-75 |
+  | `content_series` | FD-76 |
+  | `transcription` | the playground and WhatsApp voice notes |
+
+  - Any other model call found picks the nearest task and is named in the report.
+- **Readers of the four env variables** (rewritten to `deps.chatModel.ready`; the scan proves the list):
+  - FD-48's `no_llm`;
+  - FD-55's narrative null;
+  - FD-58's "Setting up";
+  - FD-59's `no_key`;
+  - FD-68's, FD-75's and FD-76's `no_model`;
+  - FD-70's template fallback.
+- **Model per task.**
+  - The screen has one row per task with its label:
+
+    | Task | Label |
+    |---|---|
+    | `patient_chat` | Patient chat |
+    | `voice_chat` | Phone calls |
+    | `classify` | Sorting messages |
+    | `drafting` | Drafting |
+    | `copilot` | ⌘K assistant |
+    | `transcription` | Voice notes |
+    | `review_reply` | Review replies |
+    | `content_generate` | Content |
+    | `content_series` | Content series |
+
+  - Each row has a provider select, a free-text model and **Check**. Check is `POST /api/integrations/models/check`:
+    one small request through `check`, at most 10 a minute per user, 429 past that.
+  - A task whose provider has no key shows "Add a {provider} key above" and its Check is disabled.
+  - The helper text under "Phone calls" says "Pick a fast model: a caller hears the wait."
+  - Saving writes only the changed tasks (zod on each `ModelChoice`; 400 with the task).
+- **FD-42's fingerprint.**
+  - The model part is `patient_chat`'s `<provider>:<model>`, the format it has today, so an unchanged model keeps
+    suites passing.
+  - `|classify=<provider>:<model>` is appended only when `classify` differs.
+- **MCP rows.**
+  - URL: FD-12's `checkConnectorUrl`, 400 `invalid_url`.
+  - Auth header, and `webhook_secret` for roles that push webhooks: write-only secrets.
+  - **Sync tools**:
+    - `client.listServerTools` (15 s, FD-12's limits) → `syncTools`, which replaces the integration's rows in one
+      transaction;
+    - a tool in the role contract keeps its earlier `allowed`, or `true` when new;
+    - a tool outside the contract is stored `allowed = 0` and cannot be turned on (409 `not_in_contract`): the app has
+      no code that calls it, and it is shown greyed with "Not used by Medical RevOps";
+    - `schema_ok` comes from `checkContract`'s mismatches.
+  - **Allow toggles** (contract tools only):
+    - turning one off makes `RoleClient.call` refuse that tool with FD-12's existing `not_allowed` before any network;
+    - the registry reloads, as `reloadIfLive` does today;
+    - the contract check counts a blocked required tool under `blocked` and is not complete ("10 of 11 actions
+      available · blocked: post_reply").
+  - **Test** stays FD-12's `mcpContractTester`, plus the blocked tools.
+  - At most 200 tool rows per integration; a server listing more is 422 `too_many_tools`, with nothing written.
+- **Read-tool panel.**
+  - Under the practice and growth categories, a collapsed "Try a read tool" panel holds a select of FD-92's
+    `GET /api/integrations/tools`, an arguments JSON box (≤ 4 KB) and **Call**.
+  - It shows the result in a `<pre>`, or the error code, with the ms.
+  - It is FD-92's routes unchanged: write tools are never listed. Their audit `connector.call` stays.
+  - `PlaygroundToolsResponse` loses `llm_provider` and `llm_model`.
+- **`safeFetch` addresses** (the plan's note):
+  - Every resolved address must still pass `isBlockedAddress` unless allowlisted, before any connect, as today.
+  - Then up to the first 4 addresses are tried in resolver order.
+  - The next one is tried only when the connect itself failed (`ECONNREFUSED`, `EHOSTUNREACH`, `ENETUNREACH`,
+    `EADDRNOTAVAIL`) and no request byte was written.
+  - All of it stays inside the one `timeoutMs`.
+  - Each try uses `pinnedLookup` of that address.
+  - The error after the last try is the last one's.
+- **Real providers** (written in the help text and the README by FD-88, not built here):
+  - A real voice provider is a `PROVIDERS` line plus an adapter with FD-63's `VoiceControl`. Overflow is by ring
+    timeout (20 s). In fictional mode it dials only allowlisted numbers.
+  - A real ads platform implements FD-73's `ADS_TOOLS`, with its lead webhook mapped to `AdLead`.
+  - Real SMS needs 10DLC registration.
+  - `SITE_HOST` needs DNS and TLS (FD-88).
+- **Limits** (as FD-11's routes):
+  - secrets 1–4096 characters;
+  - Test and Sync at most 10 a minute per user each (429);
+  - one test or sync in flight per integration (409 `busy`).
+- **Audit** (target `integration:<id>`, id-only details):
+  - `integration.models` `['tasks']`: the comma list of changed task keys, never model names. Its target is
+    `settings:integration.models`.
+  - `integration.tools_sync` `['count', 'status']`: status `ok` or `error`.
+  - `integration.tool_allow` `['tool']`.
+  - `integration.tool_block` `['tool']`.
+  - `integration.models_check` `['task', 'status']`.
+  - Labels:
+
+    | Action | Label |
+    |---|---|
+    | `integration.models` | "Changed the AI models" |
+    | `integration.tools_sync` | "Synced a connector's tools" |
+    | `integration.tool_allow` | "Allowed a connector tool" |
+    | `integration.tool_block` | "Blocked a connector tool" |
+    | `integration.models_check` | "Checked an AI model" |
+
+  - Existing `integration.*` actions are reused for create, secret, enable and test.
+- **Logs** carry the route, status, ms, integration id, provider, task and error class. They never carry a key, an
+  auth header, a URL's query, a model's answer or a provider message.
+- **Web** (`/settings/integrations`, FD-4's and FD-97's tokens, light and dark; no new dependency):
+  - Eyebrow "SETTINGS · INTEGRATIONS". Heading "Everything the front desk talks to". The lead is "Keys are encrypted
+    and never shown again."
+  - Four `SectionLabel`ed categories. AI models opens with `Models.tsx` under the two provider rows.
+  - Below 768 px: one column, rows as cards, the config and secret fields stacked, and the tool list as a toggle list.
+    The page stays admin-usable on a phone, but FD-85's More leaves it out.
+  - The Settings page keeps the device and WhatsApp sections and links here.
+
+**Acceptance tests** (real database; FD-7's harness for MCP; a fake `openai` fetch from FD-30's captured fixtures for
+the LLM; invented names):
+- `llm/keys.test.ts`:
+  - › "seeds a key from env once and never again": boot with `DEEPINFRA_API_KEY`, then clear the secret, then reboot
+    → the row exists, the key is unset, and no second row appears;
+  - › "seeds models from the old settings";
+  - › "no env key boots and ready is false".
+- `llm/index.test.ts`:
+  - › "reads the task's model and the stored key at every call";
+  - › "a replaced key is used on the next call": rotation;
+  - › "a provider error never carries the stored key", run against a key echoed in the error;
+  - › "no key throws NoModelKeyError";
+  - › "explicit provider and model win".
+- `llm/models.test.ts`:
+  - › "defaults fill missing tasks";
+  - › "save returns only changed tasks";
+  - › "rejects a bad model name".
+- `llm/envScan.test.ts` › "only env.ts and llm/keys.ts name the LLM env variables".
+- `integrations/tools.test.ts`:
+  - › "sync keeps earlier allow choices, adds new contract tools allowed and others blocked";
+  - › "a tool outside the contract cannot be allowed";
+  - › "two syncs at once leave one consistent set": run concurrently with `Promise.all` on one id → 409 `busy` for
+    one, and the rows are equal to a single sync's.
+- `connectors/client.test.ts` › "a blocked tool answers not_allowed and makes no request".
+- `connectors/safeFetch.test.ts`, on the `lookup` seam:
+  - › "tries the next checked address when the first refuses": `127.0.0.2` closed, then `127.0.0.1` listening,
+    allowlisted;
+  - › "never tries past a written request";
+  - › "one blocked address in the answer refuses before any connect";
+  - › "gives up after four".
+- `routes/integrationsScreen.test.ts`:
+  - › "every route is admin only and the owner's writes are audited break_glass";
+  - › "catalog places every role and provider in a category";
+  - › "a second enabled key for one provider is 409";
+  - › "models check is rate limited";
+  - › "each action audits id-only details";
+  - › "WhatsApp carries no_baa".
+- `features/integrations/model.test.ts`: `errorLabel` for each class, `categoryRows`, and `taskLabel` for every
+  `ModelTask`.
+- `routes/staff.test.ts` walks the new ADMIN_ONLY lines (no new test).
+- Manual: screenshots at 1440 and 390 in light and dark, to `.agents/FD-83/screens/`, of:
+  - each category;
+  - a failed test;
+  - Sync with one tool blocked;
+  - the models section.
+
+**Plants** (`plants/integrations.plants.json` and `plants/connectors.plants.json`):
+1. `seedLlmFromEnv` re-seeds when the secret is cleared (drop the "any row" check).
+2. `complete` reads `env.DEEPINFRA_API_KEY` instead of the store.
+3. `scrub` skips the stored key.
+4. `ready` returns true when the row is disabled.
+5. `RoleClient.call` ignores `allowed`.
+6. `setToolAllowed` accepts a tool outside the contract.
+7. `safeFetch` tries the next address after a written request.
+8. `safeFetch` checks only the address it tries, not every address.
+9. `PUT /api/integrations/models` takes `requireUser`.
+10. `integration.models` detail carries the model name.
+
+Each plant must fail its own assertion.
+
+**File map.**
+- FD-11: `integrations/store.ts`, `crypto.ts`, `providers.ts`, `testing.ts`, `routes/integrations.ts` (the error
+  handler, `requireAdmin`, `reloadIfLive`).
+- FD-12: `connectors/client.ts`, `registry.ts`, `check.ts`, `roles.ts`, `safeFetch.ts`, `seed.ts`.
+- FD-15: `channels/registry.ts`.
+- FD-22: the WhatsApp link component.
+- FD-92: the tools routes.
+- FD-30: the call sites and `classify*`.
+- FD-42: `setupFingerprint`.
+- `server/src/llm/index.ts`; `contracts/llm.ts`, `settings.ts`, `playground.ts`; `server/src/env.ts`, `main.ts`,
+  `services.ts`.
+- `web/src/features/settings/index.tsx`, `web/src/ui/index.tsx`.
+- `server/test/helpers.ts` (`authCookie`, `buildTestApp`, `fakeChatModel`).
+
+### FD-105 · Model comparison over a test suite
+
+**Risk:** std · **Depends on:** FD-42, FD-83 · **Migration:** `056_test_compare.sql`
+
+**Task.** Spec §6.6: compare two models side by side, in Test cases, after Demo 1. An admin picks a suite and two
+models from FD-83's configured choices. The suite runs once per model on FD-42's runner, through FD-30's `runDry`, so
+nothing is sent. The results show side by side per case.
+
+**Files.**
+- Create:
+  - `server/migrations/056_test_compare.sql`;
+  - `server/src/suites/compare.ts` with its test;
+  - `web/src/features/suites/CompareDialog.tsx`, `CompareView.tsx`, and `compare-model.ts` with
+    `compare-model.test.ts`.
+- Modify:
+  - FD-42's `contracts/suites.ts` (types and three routes), `suites/routes.ts`, `suites/runner.ts` (amendment A3:
+    `start` takes a model) and `SuiteDetail.tsx` (**Compare models**, admins);
+  - `server/test/access.ts` (three lines);
+  - `contracts/audit.ts` and labels (one action).
+
+**Schema** (056): `test_comparisons(id INTEGER PRIMARY KEY, suite_id INTEGER NOT NULL REFERENCES test_suites(id) ON
+DELETE CASCADE, run_a INTEGER NOT NULL REFERENCES test_runs(id) ON DELETE CASCADE, run_b INTEGER REFERENCES
+test_runs(id) ON DELETE CASCADE, model_b TEXT NOT NULL, created_by INTEGER REFERENCES agents(id), created_at TEXT NOT
+NULL)`.
+
+**Interfaces produced.**
+```ts
+// consumed from FD-83: ModelChoice { provider; model }, ModelOption = ModelChoice & { label },
+//   modelChoices(deps): ModelOption[], chatModelFor(deps, c: ModelChoice): ChatModel
+// contracts/suites.ts — added
+export interface CompareView { id: number; suite_id: number; a: TestRunView; b: TestRunView | null; created_at: IsoTime;
+  cases: { case_id: number; case_title: string; a: TestResultView | null; b: TestResultView | null }[] }
+//   'GET /api/tests/models': { res: { models: ModelOption[] } };
+//   'POST /api/tests/suites/:id/compare': { params: { id: string }; body: { a: ModelChoice; b: ModelChoice }; res: { comparison: CompareView } }; // 202
+//   'GET /api/tests/comparisons/:id': { params: { id: string }; res: { comparison: CompareView } };
+// suites/compare.ts
+export function startComparison(deps: AppDeps, suiteId: number, a: ModelChoice, b: ModelChoice, actor: Actor): CompareView;
+```
+
+**Rules.**
+- **Who.** Admins only (`ADMIN_ONLY`). Staff get 403.
+- **Input.**
+  - `a` and `b` must differ (400 `same_model`).
+  - Each must match a `modelChoices` entry by provider and model (400 `unknown_model`).
+  - FD-42's start rules hold: 404, 409 `empty_suite`, 409 `run_in_progress`, and the 20 starts an hour count it as 2.
+- **The runs.**
+  - Run a starts with model `a`. When a ends, run b starts with `b`. They are one after the other, because FD-42
+    allows one run per install.
+  - Each records `<provider>:<model>` and the setup fingerprint, and has its own 1.5 M token budget.
+  - A stopped or interrupted a leaves b unstarted.
+  - The runner builds each run's engine with FD-30's
+    `createAssistantEngine({ ...deps, chatModel: chatModelFor(deps, choice) })`; the factory takes `AppDeps`.
+- **Nothing outside the suite tables changes.** No key or secret reaches the web: `ModelChoice` and `ModelOption` hold names only.
+- **Audit:** `'test_run.compare': ['suite']`, target `test_suite:<id>`, label "Compared two models".
+- **Logs:** ids, models, outcomes, tokens, milliseconds. Never inputs or replies.
+- **Web.**
+  - In FD-42's suite view: **Compare models** opens a dialog with two Selects and **Run comparison**.
+  - The view has a header with pass rate, median latency and tokens per model, and the better value in success.
+  - The table reads Case · Model A (result chip, reply, latency, tokens) · Model B. A row expands to both traces
+    (FD-34's `Trace`).
+  - While running it polls every 3 s.
+  - Below 768 px each case stacks A over B.
+
+**Acceptance tests** (real database; FD-42's runner over a scripted model per choice, as FD-36's `script.ts`).
+- `compare.test.ts`:
+  - › "a comparison runs the suite once per model and records each";
+  - › "nothing outside the suite tables changes";
+  - › "same or unknown model 400; staff 403";
+  - › "the two runs share the hourly limit and run one at a time";
+  - › "a stopped first run leaves the second unstarted".
+- web `compare-model.test.ts` › "header figures and the better side; rows pair by case".
+- **Manual:** a comparison with one differing case, at 1280 and 390 px, light and dark, to `.agents/FD-84/screens/`.
+
+**File map.**
+- FD-42: `suites/` (`runner.ts`, `store.ts`, `routes.ts`), `contracts/suites.ts`, `features/suites/`.
+- FD-30: `runDry`, the engine factory.
+- FD-83: `ModelChoice`, `ModelOption`, `modelChoices`, `chatModelFor`.
+- FD-34: `Trace.tsx`.
+
+### FD-81 · Setup checklist
+
+**Risk:** std · **Depends on:** FD-78, FD-40, FD-41, FD-64, FD-69, FD-71, FD-72, FD-83 · **Migration:** —
+
+**Task.** This task implements:
+- §6.11 Setup: the five steps, plus a sixth, "Prove it":
+  - connect channels;
+  - teach your assistant;
+  - build scenarios;
+  - route and track;
+  - reach out.
+- Each item is computed from real configuration (e.g. "Connect Dentrix · 11 actions available").
+- Progress ("16/20") shows in the sidebar with the next item, and every item links to its screen.
+- Design: `desktop-light/23-setup.png`.
+- Nothing is ever stored as ticked. An item is done because the configuration says so, at the moment it is read.
+
+**Files.**
+- Create:
+  - In `server/src/setup/`:
+    - `checklist.ts`: `CHECKLIST_STEPS`, and `CHECKLIST_ITEMS`, one per line;
+    - `routes.ts`;
+    - each with a test.
+  - In `web/src/features/setup/`:
+    - `index.tsx` (`SetupPage`);
+    - `StepCard.tsx`;
+    - `SidebarCard.tsx` (`SetupProgressCard`);
+    - `api.ts`, `setup.css`;
+    - `model.ts` with `model.test.ts`.
+- Modify:
+  - FD-40's `contracts/setup.ts`: the types and the route below, and its `SETUP_ROUTES` line.
+  - `routes/index.ts`: one line.
+  - `server/test/access.ts`: ADMIN_ONLY `GET /api/setup/checklist` (one line).
+  - `web/src/app/nav.ts`: Setup checklist, `/setup`, Lucide `ListChecks`, section `practice`, admin only, first in its
+    section.
+  - `web/src/app/routes.tsx`: one line in the admin list.
+  - `web/src/app/Shell.tsx`: one line in the sidebar, between the nav groups and the user card,
+    `{isAdmin && <SetupProgressCard />}`.
+  - `.gitattributes`: `server/src/setup/checklist.ts merge=union`.
+
+**Interfaces produced.**
+```ts
+// contracts/setup.ts (additions)
+export type ChecklistStepId = 'channels' | 'teach' | 'scenarios' | 'route' | 'reach' | 'prove';
+export const CHECKLIST_ITEM_IDS = ['webchat', 'sms', 'voice', 'email', 'whatsapp', 'practice', 'persona', 'greetings',
+  'guardrails', 'knowledge', 'dentrix', 'systems', 'scenarios', 'playground', 'teams', 'promises', 'callbacks',
+  'recall', 'bubble', 'reviews', 'prove'] as const;   // FD-82's articles name these; a test keeps it equal to CHECKLIST_ITEMS
+export type ChecklistItemId = (typeof CHECKLIST_ITEM_IDS)[number];
+export interface ChecklistItemView { id: string; label: string; done: boolean; detail: string;
+  optional: boolean; badge: 'no_baa' | null; fix: { path: string; label: string } | null }
+export interface ChecklistStepView { id: ChecklistStepId; n: number /* 1–6 */; title: string; blurb: string;
+  items: ChecklistItemView[]; done: number; total: number }
+export interface SetupChecklist { steps: ChecklistStepView[]; done: number; total: number;
+  next: { id: string; label: string; fix: { path: string; label: string } | null } | null }
+export interface ChecklistApi { 'GET /api/setup/checklist': { res: SetupChecklist } }
+// setup/checklist.ts
+export interface ChecklistItem { id: ChecklistItemId; step: ChecklistStepId; label: string; optional?: boolean;
+  badge?: 'no_baa'; fix: { path: string; label: string } | null;
+  run(deps: AppDeps): { done: boolean; detail: string } }      // reads the store and in-memory registries only
+export const CHECKLIST_STEPS: readonly { id: ChecklistStepId; title: string; blurb: string }[];
+export const CHECKLIST_ITEMS: readonly ChecklistItem[];
+export function fromSetupCheck(id: string, over?: Partial<Pick<ChecklistItem, 'label' | 'fix'>>): Pick<ChecklistItem, 'run' | 'fix'>;
+export function setupChecklist(deps: AppDeps): SetupChecklist;
+// web/src/features/setup/model.ts — pure
+export function progressText(c: Pick<SetupChecklist, 'done' | 'total'>): string;   // '16/20'
+export function eyebrow(c: SetupChecklist): string;                                  // 'SETUP · 16 OF 20 DONE'
+export function stepState(s: ChecklistStepView): 'done' | 'current' | 'todo';        // current: first step not done
+export function shouldRefresh(lastMs: number, nowMs: number): boolean;               // ≥ 30 000 ms
+```
+
+**Rules.**
+- **Who.**
+  - Admins only: the owner and staff admins. Staff get 403 and the signed-out 401.
+  - The page, the nav item and the sidebar card are admin-only. Staff cannot change most of what the checklist
+    measures, so showing it to them would only point at screens they can't open.
+- **Relation to FD-40's setup score.**
+  - FD-40's score (0–100, weighted) stays on `/assistant/setup` as the assistant's own score.
+  - The checklist counts items, not weights, across the whole practice.
+  - Where an item measures what an FD-40 check measures, it calls that check's `run` through `fromSetupCheck(id)`.
+    The two screens can then never disagree.
+  - A check that throws is not done, with detail "Couldn't check", and logs its id and error class only (as FD-40).
+- **The items** (`CHECKLIST_ITEMS`, in this order; 20 counted, plus 1 optional; a later task adds one line):
+
+  | Step | id | Label | Done when | Fix |
+  |---|---|---|---|---|
+  | 01 Connect channels | `webchat` | Website chat on your site | FD-15's registry offers `webchat`, and FD-67's `listPages` has a published page; detail "{n} pages" | `/website` |
+  | | `sms` | Texts (SMS) | the registry offers `sms`; detail names the provider | `/settings/integrations#channels` |
+  | | `voice` | Phone line | the registry offers `voice` | same |
+  | | `email` | Email | the registry offers `email` | same |
+  | | `whatsapp` | WhatsApp (optional) | the registry offers `whatsapp`; `optional`, `badge: 'no_baa'` | same |
+  | 02 Teach your assistant | `practice` | Practice details and hours | FD-40 `practice` | FD-40's |
+  | | `persona` | Name, job and a person to ask for | FD-40 `persona` and `human` both done | FD-40's |
+  | | `greetings` | Greetings | FD-40 `greetings` | FD-40's |
+  | | `guardrails` | Every guardrail on | `getGuardrailToggles(db).off` is empty; detail "{n} off" | `/assistant/guardrails` |
+  | | `knowledge` | Practice documents | FD-40 `knowledge` | FD-40's |
+  | 03 Build scenarios | `dentrix` | Connect Dentrix | FD-40 `dentrix`; detail "{n} actions available" | `/settings/integrations#practice` (FD-40's was null) |
+  | | `systems` | Eligibility, payer portals, referrals | `forRole` has a client for `eligibility`, `payer_portal` and `referral_network`; detail "{n} of 3 connected" | same |
+  | | `scenarios` | Scenarios on | FD-40 `scenarios` | FD-40's |
+  | | `playground` | Tried in the Playground | FD-40 `playground` | FD-40's |
+  | 04 Route and track | `teams` | A team for every handoff | FD-40 `teams` | `/settings/inbox#teams` |
+  | | `promises` | Reply-time promises | FD-23's `promise_targets` setting is stored (not only the code default) | `/settings/inbox#promises` |
+  | | `callbacks` | Callback hours | every team that FD-32's callbacks book for has at least one range; detail names the missing team keys | `/settings/inbox#callbacks` |
+  | 05 Reach out | `recall` | Recall is on | FD-44's `listWorkflows` has `recall` enabled | `/workflows` |
+  | | `bubble` | A website bubble | at least one enabled FD-69 `ChatTrigger`; detail "{n} on" | FD-72's live-chat tab |
+  | | `reviews` | Your review link | FD-71's `getReviewLinkSettings` has a public link; detail "requests on" or "requests off" | FD-71's page |
+  | 06 Prove it | `prove` | Proven by a test suite | FD-40 `prove` | `/assistant/tests` |
+
+  - An item with no screen in this build has fix null. A path with no route is hidden by FD-40's `fixLink`, which
+    is reused on the web.
+  - Detail strings carry counts, keys and names of staff, teams or providers only.
+- **Counting.**
+  - `total` is the counted items; `done` is the counted items done. Optional items never count either way.
+  - `next` is the first counted item not done, in step order; null when all are done.
+  - A step's `total` counts its counted items.
+- **Cost.**
+  - `run` reads the database and in-memory registries only. It never calls a connector, a channel provider or the
+    model.
+  - The route answers from one synchronous pass.
+  - A test proves the reads: the checklist runs with every connector client's `call` and every provider's `send`
+    throwing.
+- **Logs:** route, status, ms; item ids and error classes on failure. Never setting values.
+- **Audit:** none. The route is a read of configuration, not of patient data, and this task writes nothing. The
+  `setup.*` names stay free for a later write.
+- **Web: the page** (`/setup`; FD-4's and FD-97's tokens, light and dark; no new dependency):
+  - Eyebrow `eyebrow(c)` ("SETUP · 16 OF 20 DONE"). Heading "Five steps to a front desk that runs itself." Lead "Each
+    box ticks itself when the setting is in place. Click any line to go there."
+  - A progress bar (`--accent` on `--surface-2`), with the count in mono.
+  - Six numbered step cards ("01" … "06") in a column:
+    - The current step (`stepState`) is the inverted card of the design. Done steps show a check in the number. The
+      sixth card's title is "Prove it", with the blurb "A passing test suite on your current setup."
+    - Each item row has:
+      - a check box, display only (`role="img"`, aria-label "Done" or "Not done"), never clickable;
+      - the label and the detail;
+      - at the right, the fix label in mono ("Settings → Integrations") as a link.
+    - Optional rows carry an "Optional" `Tag`. WhatsApp's carries the warning-toned "No BAA — not for real patients".
+  - All done: the heading reads "Your front desk is set up." and the bar is full.
+  - Below 768 px:
+    - one column;
+    - the fix link wraps under the label;
+    - the step cards keep their numbers.
+- **Web: the sidebar card** (`SetupProgressCard`, admins only):
+  - "Setup progress", `progressText` with a thin bar, and "Next: {label}" linking to the next item's fix, or to
+    `/setup` when it has none.
+  - The card links to `/setup`.
+  - It is hidden when `next` is null, and when the request fails: it never shows an error in the sidebar.
+  - It refetches on route change, at most every 30 s (`shouldRefresh`).
+  - It shows in the drawer below 1024 px as in the sidebar. FD-85's phone bar does not show it.
+
+**Acceptance tests** (real database; FD-7's harness with the mocks seeded; FD-33's Atlantic seed where named;
+invented names):
+- `setup/checklist.test.ts`:
+  - › "a fresh install shows what is missing and nothing is done that isn't": an empty store and no connectors;
+    `done` equals the items whose configuration a fresh database already holds.
+  - › "the Atlantic install after seeding is mostly done": names the exact undone ids.
+  - › "an item follows its configuration both ways": disable `sms` → not done; enable → done; turn a guardrail
+    off → `guardrails` not done with "1 off".
+  - › "optional WhatsApp never counts": `total` and `done` are unchanged with or without it.
+  - › "next is the first undone counted item in step order".
+  - › "CHECKLIST_ITEM_IDS lists CHECKLIST_ITEMS' ids, in order".
+  - › "a check that throws is not done and logs only its id and class".
+  - › "no network: connector calls and provider sends throw and the checklist still answers".
+  - › "an item reusing an FD-40 check reads done exactly when that check's configuration is in place": set
+    FD-40's practice phone and address and an open day; the item is done; clear the phone; it is not.
+- `setup/routes.test.ts`:
+  - › "admins and the owner read it; staff 403; signed out 401";
+  - › "the body carries no setting values": the persona name set to a marker is absent from the JSON.
+- `features/setup/model.test.ts`: `progressText`, `eyebrow`, `stepState` (first undone is current), and
+  `shouldRefresh` at 29 999 and 30 000.
+- `routes/staff.test.ts` walks the new ADMIN_ONLY line.
+- Manual: screenshots of `/setup` and the sidebar card at 1440, 834 and 390, light and dark, to
+  `.agents/FD-81/screens/`.
+
+**File map.**
+- FD-40: `assistant/setupScore.ts` (`SETUP_CHECKS`), `contracts/setup.ts`, `features/assistant-setup/model.ts`
+  (`fixLink`).
+- FD-15: `channels/registry.ts`.
+- FD-12: `forRole`.
+- FD-23: `getPromiseTargets`.
+- FD-27 and FD-38: `getGuardrailToggles`.
+- FD-32: callback hours.
+- FD-44: `listWorkflows`.
+- FD-67: `listPages`.
+- FD-69: chat triggers.
+- FD-71: `getReviewLinkSettings`.
+- FD-83: `/settings/integrations` and its anchors.
+- FD-4: `web/src/app/Shell.tsx`, `nav.ts`.
+- FD-97: tokens.
+
+### FD-82 · Help centre
+
+**Risk:** std · **Depends on:** FD-81 · **Migration:** —
+
+**Task.** This task implements §6.11's help centre:
+- searchable how-to articles for each setup step: seeded markdown, written from our own setup guide's text;
+- "the recipe" (six moves);
+- **Contact support**;
+- **Chat as a patient**, which opens the simulator.
+
+Design: `desktop-light/24-help-center.png`. It shows:
+- "How do I…" with a search box;
+- the recipe strip;
+- six cards of expandable articles;
+- the footer banner with the two buttons.
+
+The checklist (FD-81) gains a "How?" link on each item that has an article.
+
+**Files.**
+- Create:
+  - In `web/src/features/help/`:
+    - `index.tsx` (`HelpPage`), `Article.tsx` (`HelpArticlePage`), `Recipe.tsx`, `SearchBox.tsx`, `help.css`;
+    - `articles.ts`: loading, front matter and `ARTICLE_GROUPS`;
+    - `markdown.tsx`: the safe renderer, to React elements;
+    - `search.ts`;
+    - `recipe.ts`: `RECIPE`, the six moves;
+    - `articles/*.md`: 21 articles, listed below;
+    - tests: `articles.test.ts`, `markdown.test.tsx`, `search.test.ts`.
+  - `server/src/help/routes.ts` with its test.
+  - `server/src/contracts/help.ts`, with its barrel line.
+- Modify:
+  - `routes/index.ts`: one line.
+  - `server/test/access.ts`: ANY_USER `GET /api/help/config` (one line).
+  - `env.ts`: optional `SIMULATOR_URL` and `SUPPORT_EMAIL`.
+  - `.env.example`: both, blank, with comments.
+  - `web/src/app/nav.ts`: Help, `/help`, Lucide `LifeBuoy`, section `practice`, both roles, last.
+  - `web/src/app/routes.tsx`: `/help` and `/help/:slug` in both lists. The second has `back: '/help'`.
+  - FD-81's `web/src/features/setup/StepCard.tsx`: an item with an article shows "How?" → `/help/<slug>`, through
+    `articleForItem`.
+
+**Interfaces produced.**
+```ts
+// contracts/help.ts
+export interface HelpConfig { simulator_url: string | null; support_email: string | null }
+export interface HelpApi { 'GET /api/help/config': { res: HelpConfig } }
+export const HELP_ROUTES: readonly (keyof HelpApi)[];
+// web/src/features/help/articles.ts
+export type ArticleGroup = 'channels' | 'teach' | 'scenarios' | 'route' | 'reach' | 'prove';   // FD-81's step ids
+export interface HelpArticle { slug: string /* ^[a-z0-9-]{3,60}$, the file name */; title: string; group: ArticleGroup;
+  order: number; items: string[] /* FD-81 item ids */; body: string /* markdown without front matter */; text: string /* plain, for search */ }
+export const ARTICLE_GROUPS: readonly { id: ArticleGroup; title: string }[];
+export const ARTICLES: readonly HelpArticle[];          // import.meta.glob('./articles/*.md', { query: '?raw', import: 'default', eager: true })
+export function parseArticle(slug: string, raw: string): HelpArticle;   // throws on bad front matter
+export function articleForItem(itemId: string): HelpArticle | null;
+// web/src/features/help/markdown.tsx
+export type Block = { kind: 'h2' | 'h3' | 'p' | 'tip'; inline: Inline[] } | { kind: 'ul' | 'ol'; items: Inline[][] };
+export type Inline = { kind: 'text' | 'strong' | 'em' | 'code'; text: string } | { kind: 'link'; text: string; href: string };
+export function parseMarkdown(src: string): Block[];
+export function linkTarget(href: string, patterns: readonly string[]): { kind: 'app'; path: string } | { kind: 'web'; url: string } | null;
+export function Markdown(props: { src: string; patterns: readonly string[] }): ReactElement;
+// web/src/features/help/search.ts
+export function searchArticles(articles: readonly HelpArticle[], q: string): { article: HelpArticle; snippet: { before: string; hit: string; after: string } }[];
+// web/src/features/help/recipe.ts
+export const RECIPE: readonly { n: number; title: string; line: string; slug: string }[];   // exactly 6
+```
+
+**Rules.**
+- **Who.**
+  - Every signed-in user, staff included. The owner reads it too. Help is read-only.
+  - `GET /api/help/config` is ANY_USER. The signed-out get 401.
+- **Where the articles live.** They are markdown files in the web bundle (`web/src/features/help/articles/`), loaded
+  by Vite's `import.meta.glob` with `?raw`.
+  - No server route serves them, and nothing is stored.
+  - Editing an article is a code change, reviewed like one.
+  - Total raw size is at most 120 KB (a test). Each article holds 120–900 words.
+- **Front matter**, exactly this, parsed by hand (`parseArticle`):
+  ```
+  ---
+  title: …            (4–70 characters)
+  group: …            (an ArticleGroup)
+  order: 10           (an integer; ties are an error)
+  items: sms, voice   (optional; FD-81 item ids, comma list)
+  ---
+  ```
+  - An unknown key, a missing title or group, or an unknown item id fails `articles.test.ts`.
+- **The seeded articles** (slug: title; their counts follow the design's cards):
+
+  | Group | Slug | Title |
+  |---|---|---|
+  | channels | `texts-and-email` | Connect texts and email (items `sms`, `email`, `whatsapp`; WhatsApp's "No BAA" explained) |
+  | | `website-chat` | Put chat on your website (`webchat`) |
+  | | `phone-line` | Answer the phone (`voice`; ring timeout, overflow to a person) |
+  | teach | `practice-details` | Practice details and hours (`practice`) |
+  | | `name-and-greetings` | Name your assistant and write its greetings (`persona`, `greetings`) |
+  | | `guardrails` | The rules it never breaks (`guardrails`) |
+  | | `practice-documents` | Teach it from your documents (`knowledge`) |
+  | scenarios | `connect-dentrix` | Connect Dentrix and the other practice systems (`dentrix`, `systems`) |
+  | | `write-a-scenario` | Write a scenario with the @action picker (`scenarios`) |
+  | | `auto-draft-human` | Auto, draft or a person: choosing the policy |
+  | | `playground` | Try it in the Playground (`playground`) |
+  | route | `teams-and-handoffs` | Teams and handoffs (`teams`) |
+  | | `reply-time-promises` | Reply-time promises (`promises`) |
+  | | `callback-hours` | Callback hours (`callbacks`) |
+  | | `labels-and-macros` | Labels and macros |
+  | | `inbox-day-to-day` | The inbox, day to day |
+  | reach | `recall` | Recall and the other workflows (`recall`) |
+  | | `website-bubbles` | Website bubbles (`bubble`) |
+  | | `review-link` | Your review link, with no gating (`reviews`) |
+  | prove | `test-suites` | Prove it with a test suite (`prove`) |
+  | | `reports` | Read your reports and the morning huddle |
+
+  - Text comes from our setup guide's structure (`~/Downloads/QualiBot for Dental Practices — Setup Guide (1).pdf`,
+    outside the repo), rewritten in our words for this build's screens and paths.
+  - A test fails if any article holds:
+    - "QualiBot" or "Bright Smile";
+    - a real staff name (Ashtiani, Erika, Benita);
+    - a phone number, or an email other than `@example.com`.
+  - Staff appear by role: "your front office lead".
+- **The recipe** (`RECIPE`, the design's strip):
+
+  | # | Move | Opens |
+  |---|---|---|
+  | 1 | How does it start? | `write-a-scenario` |
+  | 2 | Name the situation | `write-a-scenario` |
+  | 3 | Write the steps | `write-a-scenario` |
+  | 4 | Check the limits | `guardrails` |
+  | 5 | Route the exceptions | `teams-and-handoffs` |
+  | 6 | Test, then go live | `test-suites` |
+
+  - Each move has one line under it and opens its article.
+- **Safe markdown** (`markdown.tsx`):
+  - Supported:
+    - `##` and `###` headings;
+    - paragraphs;
+    - `-` and `1.` lists, one level;
+    - `> ` as a tip callout;
+    - `**strong**`, `_em_`, `` `code` ``;
+    - `[text](href)`.
+  - Everything is built as React elements, so text is escaped by React. `dangerouslySetInnerHTML` never appears under
+    `features/help/` (a scan test).
+  - Raw HTML is not markup: `<b>` renders as the text "<b>". `articles.test.ts` also fails an article with `<` followed
+    by a letter, `/` or `!`.
+  - **Links** (`linkTarget`):
+    - An href starting with `/` is an app link. It is kept only when its path matches a route pattern of the reader's
+      role (`ADMIN_ROUTES` or `STAFF_ROUTES`), and is rendered with the app's `Link`.
+    - `https://` is a web link, opened with `target="_blank" rel="noopener noreferrer"`.
+    - Anything else (`http:`, `javascript:`, `data:`, `mailto:`, `//host`, a relative path) renders as its text, not a
+      link.
+    - An app link to an admin-only page reads as text plus "(admins)" for staff.
+  - `articles.test.ts` › "every link in every article is an app path some role can open, or https".
+- **Search** (`searchArticles`):
+  - The query is case-folded, has its diacritics stripped, and is cut to 80 characters. It is split on spaces, and
+    tokens of 1 character are dropped.
+  - An article matches when every token is in its title or text.
+  - Score: 3 per token found in the title, plus 1 per token found in the text. Ties go by group order, then `order`.
+  - At most 20 results.
+  - The snippet is the 60 characters on each side of the first hit, with the hit in a `<mark>` element.
+  - The search runs in the browser, with no request. An empty query shows the groups.
+  - "No article mentions '{q}'. Try fewer words." The query text stays on the page and is never sent or logged.
+- **Contact support and Chat as a patient** (`GET /api/help/config`):
+  - `support_email` is env `SUPPORT_EMAIL` (optional, an email). The button is a `mailto:` with the subject
+    "Medical RevOps help" and no body: no patient data leaves through it. Unset: the button is disabled, with "Support
+    isn't set up for this install."
+  - `simulator_url` is env `SIMULATOR_URL` (optional, an http(s) URL, the browser-reachable mocks `/sim`). It is null
+    outside fictional mode whatever the env says: there is no simulator beside real patients. `DATA_MODE` has only
+    `fictional` today; the check guards a later mode.
+    - The button opens the URL in a new tab. FD-17's page asks for its own token; the app never knows or sends it.
+    - Unset: "The patient simulator isn't reachable from here — see the README." The README (FD-88) gives
+      `http://localhost:4100/sim` for local runs, and the SSH-tunnel URL for a server.
+  - Logs carry the route, status and ms.
+- **Audit:** none. Reading help reads no patient or configuration data. `help.*` stays free.
+- **Web** (FD-4's and FD-97's tokens, light and dark; no new dependency):
+  - **The page** (`/help`):
+    - Eyebrow "HELP CENTRE". Heading "How do I…". A search box (`type="search"`, label "Search help").
+    - The recipe strip: six numbered tiles in a row on desktop; 2 × 3 at 834; a horizontal scroll-snap row below 768.
+    - Six group cards in a 3-column grid (2 at 834, 1 below 768). Each holds its articles as disclosure rows (button
+      with `aria-expanded`); opening one renders it in place, with "Open as a page" linking `/help/:slug`.
+    - The footer banner: the gradient of the design from FD-97's accent tokens, holding "Still stuck?" and the two
+      buttons.
+  - **The article page** (`/help/:slug`): title, group eyebrow, the body, and "Related: the setup item" linking to FD-81's
+    item fix. An unknown slug shows "That article isn't here" with a link to `/help`.
+  - Below 768 px everything is one column, and the banner stacks its buttons full width.
+
+**Acceptance tests** (web tests on in-memory data; server: real database):
+- `articles.test.ts`:
+  - › "every seeded article parses, with unique slugs and orders";
+  - › "group counts are 3, 4, 4, 5, 3, 2";
+  - › "every items id is an FD-81 checklist id": each is in `CHECKLIST_ITEM_IDS` from `@contracts`;
+  - › "no raw HTML, no forbidden names, no real contact data";
+  - › "links: app paths some role can open, or https";
+  - › "total raw size ≤ 120 KB".
+- `markdown.test.tsx`:
+  - › "renders the supported subset";
+  - › "`<script>`, `<img onerror>` and `javascript:` links render as text";
+  - › "an app link outside the role's routes is text with (admins)";
+  - › "no dangerouslySetInnerHTML under features/help".
+- `search.test.ts`:
+  - › "every token must match";
+  - › "title hits rank first";
+  - › "diacritics and case fold";
+  - › "at most 20";
+  - › "snippet around the first hit".
+- `help/routes.test.ts`:
+  - › "any signed-in user reads the config; signed out 401";
+  - › "simulator_url is null outside fictional mode even when set", with the env parsed and then overridden in the test;
+  - › "unset values are null".
+- `routes/staff.test.ts` walks the ANY_USER line.
+- Manual: `/help` with a search and an open article, and `/help/connect-dentrix`, at 1440, 834 and 390, light and
+  dark, to `.agents/FD-82/screens/`.
+
+**File map.**
+- FD-81: `contracts/setup.ts`, `setup/checklist.ts` (item ids), `features/setup/StepCard.tsx`.
+- FD-4: `web/src/app/routes.tsx` (`ADMIN_ROUTES`, `STAFF_ROUTES`), `router` (`Link`), `nav.ts`.
+- FD-97: tokens.
+- FD-17: the `/sim` page.
+- FD-3: `DATA_MODE`.
+- `server/src/env.ts`.
+- `web/src/ui/index.tsx`.
+
+### FD-85 · Mobile polish: bottom bar, sheets, More, quick actions
+
+**Risk:** std · **Depends on:** FD-78, FD-65, FD-68, FD-71, FD-72, FD-73, FD-74, FD-76, FD-81, FD-83 · **Migration:** —
+
+**Task.** This task implements the phone layer of §6.11 and the design's mobile frames (`mobile/*.png`,
+`responsive-light/04-phone-390-*.png`):
+- the bottom bar: Today, Inbox, Assistant in the centre, Calls, More;
+- the sheets;
+- **More**;
+- phone Settings;
+- the quick actions' sublines;
+- the PWA's install, offline shell and push.
+
+Pages built desktop-first give phones review, approve and act only.
+
+It also closes two push gaps:
+- FD-6's Q1: "admin" pushes reach staff admins too;
+- §11's handoff pushes: urgent clinical to Clinical and to the admins. No task builds this today.
+
+**Files.**
+- Create:
+  - In `web/src/app/`:
+    - `BottomBar.tsx`;
+    - `phone.ts`: `BAR_ITEMS`, `PHONE_TREATMENT` (one per line) and `barVisible`, with `phone.test.ts`;
+    - `More.tsx` (`MorePage`).
+  - `web/src/ui/DeskOnly.tsx`.
+  - In `web/src/lib/`:
+    - `install.ts` (`installState`, `promptInstall`);
+    - `useOnline.ts`;
+    - each with a test.
+  - `web/src/features/settings/PhoneSettings.tsx`.
+  - `web/src/app/OfflineBanner.tsx`.
+  - `server/src/push/handoffs.ts` (`startHandoffPush`), with its test.
+  - `.agents/FD-85/phone-audit.md`: every route, its treatment, and what changed.
+- Modify:
+  - `web/src/app/Shell.tsx`:
+    - below 768 px the bar replaces the menu button and the drawer;
+    - 768–1023 px keeps the drawer;
+    - the bar and the banner are mounted once.
+  - `web/src/lib/useMediaQuery.ts`: one line, `export const BAR_QUERY = '(max-width: 767.98px)';`.
+  - `web/src/styles.css`: the bar, More and banner rules, from tokens.
+  - `web/src/mobile-css.test.ts`: the "no bottom tab bar" assertion becomes the bar's, below.
+  - `web/src/ui/Sheet.tsx`:
+    - the drag handle and swipe-down;
+    - the system back button closes the top sheet;
+    - safe-area padding;
+    - `max-height: calc(100dvh - 48px)`.
+  - `web/src/app/routes.tsx`: `/more` in both lists, one line each.
+  - FD-58's `web/src/features/today/quick.ts` and `QuickActions.tsx`: `sub`.
+  - FD-58's phone Today: the install banner.
+  - `web/src/features/settings/index.tsx`: below 768 px it renders `PhoneSettings`.
+  - `server/src/push/index.ts`: the admin fan-out.
+  - `main.ts`: `startHandoffPush`, stopped on shutdown.
+  - Each page the audit finds without a phone treatment: one `DeskOnly` wrap.
+  - `.gitattributes`: `web/src/app/phone.ts merge=union`.
+
+**Interfaces produced.**
+```ts
+// web/src/app/phone.ts
+export type PhoneTreatment = 'full' | 'review' | 'desk_only';   // review: read, approve and act; no editors
+export const BAR_ITEMS: readonly { path: '/today' | '/inbox' | '/assistant' | '/calls' | '/more'; label: string;
+  icon: LucideIcon; centre?: true; badge?: 'inbox' }[];
+export const PHONE_TREATMENT: Readonly<Record<string, PhoneTreatment>>;   // keyed by route pattern; one per line
+export function barVisible(p: { route: RouteDef | null; sheetOpen: boolean; typing: boolean }): boolean;
+export function moreSections(items: NavItem[]): { id: NavSectionId; label: string; items: NavItem[] }[]; // nav minus bar and desk_only
+// web/src/ui/DeskOnly.tsx
+export function DeskOnly(props: { what: string /* "the cadence editor" */; children: ReactNode }): ReactElement;
+// below 768: "Edit {what} on a computer." and nothing of children; from 768: children
+// web/src/lib/install.ts
+export type InstallState = 'installed' | 'available' | 'ios' | 'unsupported';
+export function installState(): InstallState;            // standalone display mode → installed; a held beforeinstallprompt → available
+export function promptInstall(): Promise<'accepted' | 'dismissed' | 'unavailable'>;
+// web/src/lib/useOnline.ts
+export function useOnline(): boolean;
+// server/src/push/handoffs.ts
+export function startHandoffPush(deps: AppDeps, opts?: { intervalMs?: number /* 10 000 */ }): { stop(): Promise<void> };
+export function handoffPushes(db: Db, now: Date, cursor: number): { cursor: number; pushes: { to: PushRecipient; msg: PushMessage }[] }; // pure over reads
+// FD-58's quick.ts: each QUICK_ACTIONS entry gains `sub: string`
+```
+
+**Rules.**
+- **The bar** (below 768 px only, `BAR_QUERY`):
+  - Today, Inbox (FD-4's inbox badge), **Assistant** (centre, raised), Calls, More.
+    - The raised button is a 56 px circle in the accent gradient from FD-97's tokens. It shows the assistant mark and
+      the label "Assistant".
+    - Every other item is a Lucide icon over a label of 11 px or more.
+  - Both roles see the same five. FD-65 gives staff Calls.
+  - Active state: the longest matching path (FD-41's `activePath`). `aria-current="page"`.
+  - The bar is a `<nav aria-label="Main">` fixed at the bottom. Its height is 64 px plus `env(safe-area-inset-bottom)`.
+  - The page gets `padding-bottom` to match, so nothing hides under the bar. FD-59's Assistant input sits above it, as
+    its contract says.
+  - `barVisible` hides the bar:
+    - on any route with `back` (a thread, a record, an article), as in the design's thread view;
+    - while a sheet is open;
+    - while a text field has focus, so it never rides the keyboard.
+  - Below 768 px the topbar keeps the title, the back arrow and the actions. The menu button and the drawer go.
+- **More** (`/more`, both roles; from 768 px it redirects to `/today`):
+  - **"Needs a decision"**: one row per approval kind that has open items. Each row shows the label, the count and a
+    chevron, and links to its surface:
+    - Reviews → `/reputation?filter=needs_reply`;
+    - Approve content → `/content?status=in_review`.
+    - Counts come from FD-54's `GET /api/exceptions?check=<kind>&state=open` (`total`), for `review_reply_approval` and
+      `content_approval`. There is no new route.
+    - Zero hides the row. Both zero hides the section.
+  - Then the nav sections from `moreSections(navFor(role))`, with the label of each section ("Workspace", "Growth",
+    "Assistant", "Practice"):
+    - every item not in the bar whose `PHONE_TREATMENT` is not `desk_only`;
+    - Settings and Help are last;
+    - then **Sign out**.
+  - Footnote: "Scenarios, website editing, ads and setup live on the desktop dashboard."
+- **Phone treatments** (`PHONE_TREATMENT`; `phone.test.ts` fails when a pattern in `ADMIN_ROUTES` or `STAFF_ROUTES`
+  has none):
+  - `full`: works as on desktop.
+  - `review`: lists, records and approvals, plus their one-tap actions (approve, reply from a draft, call back, mark
+    done). Any editor inside shows `DeskOnly`.
+  - `desk_only`: the page renders `DeskOnly` and More leaves it out.
+  - Existing phone work is kept, not redone:
+    - FD-58's phone Today; FD-25's list and thread; FD-26's record sheet; FD-65's call sheet;
+    - FD-37's read-only scenarios notice; FD-68's "Edit the website on a computer";
+    - FD-70's Reputation hero and cards; FD-73's `AdsCompact`; FD-74's `/campaigns` Compacts; FD-75's `ApproveList`.
+  - The audit file lists each route with its treatment and what this task changed. Every new `DeskOnly` is a
+    one-element wrap of an editor, and no page logic changes.
+  - Expected `desk_only`:
+    - the scenario editor (`/assistant/scenarios/:key`);
+    - the cadence editor;
+    - the test-case editor;
+    - `/assistant/setup`'s forms (the score stays readable);
+    - `/setup`;
+    - `/settings/inbox`;
+    - `/settings/integrations`. Admins use it on a computer, and its secrets are not typed on a phone.
+- **Sheets.**
+  - A 36 × 4 px handle sits at the top, and swiping it or the header down more than 80 px (or faster than 0.5 px/ms)
+    closes the sheet. Reduced motion: no drag animation.
+  - Opening a sheet pushes one history entry, and the system back button closes the top sheet only. Closing by any
+    other way pops that entry.
+  - Bottom padding uses `env(safe-area-inset-bottom)`.
+  - Escape and the inert layers stay as they are.
+- **Quick actions:**
+  - every entry gains a one-line `sub`:
+    - Approve content: "Posts waiting for your OK";
+    - Reply to reviews: "Answer what came in";
+    - Text the waitlist: "Fill an open slot";
+    - Ask the assistant: "Anything about today".
+  - Shown under the label, muted, one line, with an ellipsis.
+  - Each still lands where FD-70 and FD-75 set.
+- **Phone Settings** (below 768 px; the same route `/settings`):
+  - A profile card: avatar initials, name, role and practice.
+  - Then toggles, each backed by something real:
+    - **Dark mode**: FD-4's theme. It turns on to dark and off to light, and "System" is a third row choice.
+    - **Push notifications**: the existing `turnOnPush` and `pushState`.
+    - **Install the app**, by `installState`:
+      - `available` is a button;
+      - `ios` shows "Share → Add to Home Screen";
+      - `installed` shows "Installed";
+      - `unsupported` hides the row.
+  - The design's reply-time, review and huddle toggles are not shown. There are no per-kind push preferences to back
+    them (decisions: open question 2). No toggle is drawn that changes nothing.
+  - Then admins get a "Practice settings live on the desktop" row and Sign out.
+- **Install banner** (phone Today, once):
+  - "Add RevOps to your home screen" with **Install** and **Not now**, shown only when `installState` is `available`
+    or `ios`.
+  - **Not now** is kept in `localStorage` (`install-banner`, every access wrapped in try/catch). The banner never
+    shows when storage throws.
+- **Offline.**
+  - Workbox's `navigateFallback` already gives the shell.
+  - `OfflineBanner` shows "You're offline. Nothing sends until you're back." whenever `useOnline()` is false. It sits
+    under the topbar, has `role="status"`, and disappears on reconnect.
+  - The service worker never caches `/api/` or `/webhooks/`: a test reads `vite.config.ts` and fails on any
+    `runtimeCaching` entry that could match them. Patient data never sits in Cache Storage.
+- **Push.**
+  - **Admin fan-out** (`push/index.ts`): `{ role: 'admin' }` now reaches the owner's devices and every active staff
+    admin's devices. This is FD-6's Q1. Senders don't change: FD-51's and FD-70's admin pushes follow.
+  - **Handoffs** (`startHandoffPush`, every 10 s):
+    - It reads `conversation_events` with `id >` the cursor (settings key `push.handoff_cursor`), types `team` (with a
+      `to`) and FD-29's `handoff`, at most 200 a tick.
+    - For each event, it pushes to every active member of the conversation's current team:
+      - the conversation must still be open and in that team;
+      - the event's actor is skipped;
+      - priority `urgent` also goes to `{ role: 'admin' }`.
+    - The message:
+
+      | Field | Value |
+      |---|---|
+      | `title` | "{Team name}: a conversation needs you" ("Urgent · {Team name}" when urgent) |
+      | `body` | "Open it in the inbox." |
+      | `url` | `/inbox/<id>` |
+      | `tag` | `conv:<id>` |
+
+      It never carries a patient name, a number or message text, since it shows on a lock screen.
+    - Old and replayed events never push:
+      - on first start, the cursor is set to the current `MAX(id)`;
+      - an event whose `at` is more than 10 minutes from the real wall clock (not the demo clock) is skipped. FD-78's
+        history, a demo time jump and FD-48's Play the night therefore never push;
+      - an event on a conversation with `demo = 1` (FD-78's column, migration 052) never pushes;
+      - a cursor above `MAX(id)` (after FD-87's reset) is set back to it.
+    - At most 20 pushes a tick, the rest on the next.
+    - Each tick claims its range first: it reads the cursor, computes the pushes and writes the new cursor in one
+      `BEGIN IMMEDIATE` transaction, then sends. Delivery is at most once.
+    - `notify` never throws (FD-6). A tick that fails before its commit logs the error class and leaves the cursor
+      unchanged.
+- **Logs** carry route and error-class names only. The browser console shows codes only.
+- **Audit:** none. Nothing here writes configuration or reads patient data beyond what the pages already audit.
+- **Layout** (FD-4's and FD-97's tokens, light and dark; no new dependency): at 390 px, no screen scrolls sideways, and
+  every tap target is at least 44 × 44 px.
+
+**Acceptance tests** (web: in-memory; server: real database, frozen clock, invented names):
+- `app/phone.test.ts`:
+  - › "every route pattern has a phone treatment";
+  - › "barVisible hides on back routes, open sheets and typing";
+  - › "More lists nav minus bar items and desk_only, Settings and Help last";
+  - › "the bar is the same five for both roles".
+- `mobile-css.test.ts`, rewritten in place:
+  - › "below 768px the bar shows, the menu button hides, and the page pads for the bar";
+  - › "from 768px the bar is gone and the drawer works as before";
+  - › "the bar pads for the safe area".
+- `lib/install.test.ts`: the four states from stubbed `matchMedia`, `navigator.standalone` and a held prompt.
+- `lib/useOnline.test.ts`: it follows the `online` and `offline` events.
+- `ui/Sheet.test.tsx`:
+  - › "back closes only the top sheet";
+  - › "a swipe past 80px closes; a short one springs back".
+- `pwa.test.ts`: › "no runtime cache can match /api/ or /webhooks/".
+- `push/index.test.ts`: › "an admin push reaches the owner and each active staff admin, not staff or inactive admins".
+- `push/handoffs.test.ts`:
+  - › "a team handoff pushes the team's active members, not the actor";
+  - › "urgent also pushes admins";
+  - › "no name, number or text in any push";
+  - › "first start, a stale event, a demo-offset event, a history conversation and a cursor past MAX(id) push nothing";
+  - › "twenty a tick, the rest next tick";
+  - › "two sweeps at once push each event once": two `startHandoffPush` loops on one database file tick together
+    (`Promise.all`), and each event is sent once.
+- Manual: screenshots to `.agents/FD-85/screens/`, at 390 light and dark, and at 834:
+  - Today with the bar;
+  - Inbox;
+  - a thread without the bar;
+  - More;
+  - phone Settings;
+  - a sheet mid-swipe;
+  - the offline banner;
+  - each `desk_only` page.
+
+**File map.**
+- FD-4: `Shell.tsx`, `nav.ts` (`navFor`, `NavItem`), `routes.tsx`, `useMediaQuery.ts`, the theme hook.
+- FD-41: `activePath`.
+- FD-20: `ui/Sheet.tsx`.
+- FD-58: `features/today/quick.ts`, `QuickActions.tsx`, the phone Today.
+- FD-59: `/assistant`.
+- FD-54: `GET /api/exceptions`.
+- FD-57: `APPROVAL_KINDS`.
+- FD-70, FD-75: the landing paths.
+- FD-6 and the existing push: `server/src/push/index.ts`, `contracts/push.ts`, `web/src/lib/push.ts`,
+  `web/public/push-sw.js`.
+- FD-14: `conversation_events`, teams and members.
+- FD-29: the `handoff` event.
+- FD-97: tokens.
+- `web/vite.config.ts`.
+
+### FD-87 · Demo reset
+
+**Risk:** std · **Depends on:** FD-78, FD-102, FD-84 · **Migration:** none
+
+**Task.** Spec §6.14: Reset demo (admin) reseeds the mocks, clears our activity and resyncs. §6.4: demo time goes back
+to real time; it is the only way back. The plan's FD-87 notes, and M4a's, M5a's and M5b's, name the tables, the
+triggers, `mocksAdmin.reset()`, `crmLock(db).idle()`, `runFullSync` and `seedAtlanticInstall`.
+
+It runs in fictional mode only and for staff admins only, after a typed confirmation. It is audited, and its audit row
+survives. While it runs, the app is in maintenance: the jobs, the scheduler, the assistant and inbound are stopped, and
+no send is in flight. By default it then regenerates FD-78's history.
+
+**Files.**
+- Create:
+  - in `server/src/demo/`, each with a test: `resetTables.ts` (lists only, one entry per line), `reset.ts`,
+    `quiesce.ts`, `resetRoutes.ts`;
+  - `web/src/features/settings/DemoDataCard.tsx`, `ResetDialog.tsx`, and `reset-model.ts` with `reset-model.test.ts`;
+  - `web/src/app/Maintenance.tsx`.
+- Modify:
+  - `contracts/demo.ts` (types and `DemoApi` lines);
+  - `routes/index.ts` (one line);
+  - `server/test/access.ts` (two lines);
+  - `app.ts`: the maintenance `onRequest` hook, and an in-flight request counter;
+  - `deps.ts`: `maintenance: boolean` and `jobs: BackgroundJobs`;
+  - `services.ts`: `startBackgroundJobs` becomes `createBackgroundJobs(deps)` with `start()` and `stop()`, and the same
+    body;
+  - `main.ts`: it uses `deps.jobs`, and calls `markResetInterrupted` at boot;
+  - FD-16's `gate/gate.ts` (+ `gateIdle`, a counter around the provider send) and its test;
+  - `demo/night.ts` and FD-78's `demo/history/run.ts`: one `reset_running` line each;
+  - `contracts/audit.ts` and `features/audit/labels.ts`;
+  - the Settings page (one line for the card);
+  - `web/src/lib/api.ts`: a 503 `resetting` shows `Maintenance`;
+  - `.gitattributes`: `server/src/demo/resetTables.ts merge=union`.
+
+**Interfaces produced.**
+```ts
+// contracts/demo.ts — added
+export type ResetBlock = 'not_fictional' | 'admin_only' | 'confirm_mismatch' | 'reset_running' | 'night_running' | 'history_running';
+export type ResetStep = 'pausing' | 'clearing' | 'mocks' | 'sync' | 'seeding' | 'resuming' | 'history' | 'done';
+export type ResetError = 'busy' | 'mocks_unreachable' | 'sync_failed' | 'history_failed' | 'internal';
+export interface DemoResetView { state: 'none' | 'running' | 'done' | 'failed' | 'interrupted'; step: ResetStep | null;
+  history: boolean; started_at: IsoTime | null; finished_at: IsoTime | null; cleared: Record<string, number> | null;
+  error_code: ResetError | null }
+//   'GET /api/demo/reset': { res: { reset: DemoResetView } };
+//   'POST /api/demo/reset': { body: { confirm: string; history?: boolean /* true */ }; res: { reset: DemoResetView } };
+//      202; 400 { error: 'confirm_mismatch' }; 403 { error: 'admin_only' }; 409 { error: ResetBlock }
+// demo/resetTables.ts — union-merged; every table in a migrated database is in exactly one list
+export const RESET_TABLES: readonly string[];    // cleared in fictional mode
+export const KEEP_TABLES: readonly string[];     // survive
+export const RESET_SETTINGS: readonly string[];  // settings keys deleted
+// demo/reset.ts
+export const RESET_CONFIRM = 'RESET';
+export function resetBlock(env: { DATA_MODE: string }, s: { running: boolean; night: boolean; history: boolean }): ResetBlock | null; // pure
+export function clearDemoData(db: Db, actor: Actor, o: { history: boolean }): Record<string, number>;  // one transaction
+export function startDemoReset(deps: AppDeps, user: SessionUser, o: { history: boolean }): DemoResetView;
+export function resetState(db: Db): DemoResetView;
+export function markResetInterrupted(db: Db): void;
+// demo/quiesce.ts
+export interface Quiesce { pause(): Promise<void>; resume(): void }
+export function createQuiesce(deps: AppDeps): Quiesce;
+// services.ts
+export interface BackgroundJobs { start(): void; stop(): Promise<void>; running(): boolean }
+export function createBackgroundJobs(deps: AppDeps): BackgroundJobs;
+// gate/gate.ts — added
+export function gateIdle(timeoutMs: number): Promise<boolean>;  // true once no send is between its reservation and its record
+```
+
+**Rules.**
+- **Who.**
+  - `POST` is `STAFF_MEMBER_ONLY` and requires the admin role: staff get 403 `admin_only`.
+  - The break-glass owner gets 403. A reset deletes the inbox, and the owner never writes to it (FD-25; `.agents/M7a-contracts/decisions.md` Q2).
+  - `GET /api/demo/reset` is `ANY_USER`, so every screen can poll it during maintenance.
+- **Before anything is touched** (all synchronous, so two POSTs at once give one 202 and one 409):
+  - `resetBlock`: not fictional → 409 `not_fictional`; FD-48's night `running` → `night_running`; FD-78's history
+    `running` → `history_running`; already running → `reset_running`.
+  - `confirm.trim()` must equal `RESET` (400 `confirm_mismatch`).
+  - Then the in-process lock is set, and the setting `demo_reset` becomes `running`, step `pausing`.
+  - A second reset during the first is refused, never queued; the web shows the first one's progress.
+- **Steps** (the setting's `step` moves at each one).
+  1. **Pausing** (`quiesce.pause()`):
+     - `deps.maintenance = true`, and every `/api/` and `/webhooks/` request then gets 503 `{ error: 'resetting' }`,
+       except `GET /api/demo/reset`, `GET /api/health` and the auth routes. The mocks' outbox retries their webhooks
+       later.
+     - `await deps.jobs.stop()` stops every background job and waits for a running CRM sync.
+     - `deps.assistantTrigger.stop()` aborts turns, then `drainInbound`.
+     - In-flight API requests other than this one must reach 0, and `gateIdle(30 000)` must be true.
+     - If either takes over 30 s, the reset fails `busy` before anything is cleared, and it resumes.
+  2. **Clearing**: `clearDemoData` in one `immediate` transaction.
+     - `PRAGMA defer_foreign_keys = ON`, so the delete order cannot break a foreign key.
+     - Read the `sql` of every trigger on a `RESET_TABLES` table from `sqlite_master` and drop them. Delete every
+       `RESET_TABLES` table. Re-create each trigger from its saved SQL, word for word.
+     - `channel_opt_outs` keeps the rows whose number is on `demo_allowlist`: a real person who said STOP stays opted
+       out.
+     - Delete `RESET_SETTINGS`. Set demo time back to 0 with FD-3's `saveDemoOffset` and FD-5's `settings.change`
+       `{ key: 'demo_offset' }`, per FD-58's rule.
+     - Write the `demo.reset` audit row in this same transaction.
+     - Any throw rolls back all of it, the triggers included.
+  3. **Mocks:** `createMocksAdmin(env).reset()`, then `setClock(0)`. Null or a failure → `failed` with
+     `mocks_unreachable`.
+  4. **Sync:** `await crmLock(db).idle()`, then `runFullSync(deps)`. On `busy` it retries 3 times, 5 s apart; still
+     failing → `sync_failed`. An incremental sync removes nothing after a reset, so this must be a full sync.
+  5. **Seeding:** FD-33's `seedAtlanticInstall(db)` (setup, `voice_agent`), FD-67's `seedSite(db)` and FD-69's forms
+     seed. Each inserts only what is missing.
+  6. **Resuming** (`quiesce.resume()`): a new `createAssistantTrigger(deps)`, `deps.jobs.start()`, and maintenance off.
+  7. **History** (when `history` is true; the default): FD-78's `generateHistory` with the seed from env, anchored now.
+     The app serves meanwhile. A failure → `failed` with `history_failed`, and the rest stays done.
+  8. **Done.**
+  - Any failure after step 1 resumes the app first. A failed reset can run again, since every step can be repeated.
+- **What is cleared and what survives** (`resetTables.ts`; `.agents/M7a-contracts/decisions.md` C11):
+  - **Cleared:**
+    - FD-14's `conversations`, `conversation_messages`, `conversation_events` and `conversation_labels`;
+    - FD-16's `send_log` and `channel_opt_outs` (except allowlisted numbers), and FD-22's `inbound_drops`;
+    - FD-30's `assistant_turns` and `draft_actions`;
+    - FD-31's `waitlist_fills` and `waitlist_offers`, and FD-32's `callbacks` and `callback_offers`;
+    - FD-34's `playground_sessions`, `playground_messages` and `playground_turns`;
+    - FD-44's `workflow_runs`, `workflow_run_steps` and `workflow_daily`, and FD-49's `treatment_reasons`;
+    - FD-54's `exception_checks` and `exception_runs`, FD-51's `report_runs` and FD-60's `assistant_proposals`;
+    - FD-64's `calls`;
+    - FD-67's `site_daily`, `site_visitor_marks` and `attributions`;
+    - FD-69's `booking_holds`, `web_requests` and `form_submissions`, and FD-73's `ad_leads`;
+    - FD-70's `review_posts`, `review_links`, `reviews`, `review_platforms` and `review_sync_state`;
+    - FD-77's `social_posts`, `social_threads` and `social_accounts`;
+    - FD-76's `content_automation_runs` and FD-75's `content_items`;
+    - FD-74's `visibility_scores`, `visibility_queries` and `visibility_sync`;
+    - FD-84's `survey_requests`.
+  - **Kept:**
+    - `agents`, `sessions`, `settings` (all but `RESET_SETTINGS`), `push_subscriptions`, `wa_sessions`, `integrations`
+      and `integration_secrets`;
+    - `teams`, `team_members`, `labels`, `demo_allowlist` and `audit_log`;
+    - `scenarios`, `knowledge_docs`, `knowledge_chunks` and `macros`;
+    - the `test_*` tables (FD-43's language gate reads them);
+    - `workflows` and `workflow_versions`;
+    - `site_pages`, `site_page_versions`, `site_forms`, `chat_triggers` and `content_automations`;
+    - the `crm_*` tables, which the full sync rewrites, and the migrations table.
+  - **`RESET_SETTINGS`:** `demo_night`, `demo_history`, `ads_leads_cursor`, `survey_cursor`.
+  - A task that adds a table after this one adds its line. The test below fails until it does.
+- **Restart.** At boot `markResetInterrupted` turns a `running` reset into `interrupted`. Maintenance lives in memory,
+  so the app starts normally, and a new reset can run.
+- **Audit:** `'demo.reset': ['history']` (`on` or `off`), target `demo:reset`, label "Reset the demo". The audit log is
+  never cleared, and no SQL in `server/src/demo/` names `audit_log` (scan test).
+- **Logs** carry the step, table names with counts, milliseconds and error classes. Never text.
+- **Bounds.** Pausing takes 30 s at most. The clear runs under 2 s on FD-78 plus FD-102's history; the whole reset
+  without history under 60 s. Report each step's time.
+- **Web.**
+  - **Settings → Demo data** (admins in fictional mode; the mobile `13-settings.png` look):
+    - the history line "Demo history · 91 days · Oct 12 – Nov 10 · 1,912 conversations", with **Generate** when there
+      is none;
+    - the demo time line;
+    - **Reset demo**, a danger button.
+  - **The dialog** has two lists:
+    - "Cleared": conversations and calls, workflow runs, reports and exceptions, website and ads activity, reviews and
+      content, demo time back to now;
+    - "Kept": staff and sign-ins, settings, integrations and keys, scenarios, workflows, test suites, the audit log.
+    - Then a checkbox "Generate fresh demo history" (on) and the field "Type RESET to confirm". **Reset demo** stays
+      disabled until it matches.
+  - **Progress** is a step list with a spinner or check per step, polling every 2 s.
+  - **Maintenance:** any screen that gets 503 `resetting` shows "Resetting the demo… This takes about a minute." with
+    the current step, and reloads when the reset is done.
+  - Below 768 px the dialog becomes a sheet. Light and dark come from the tokens.
+
+**Acceptance tests** (real database, migrated to head; FD-7's harness with every mock; FD-78's history plus live rows;
+frozen clock).
+- `resetTables.test.ts`:
+  - › "every table is in exactly one list";
+  - › "audit_log, agents, sessions, settings, integrations and integration_secrets are kept";
+  - › "every table with a foreign key into a cleared table is cleared" (walks `PRAGMA foreign_key_list`).
+- `reset.test.ts` (`clearDemoData`):
+  - › "clears every reset table and leaves each kept table identical" (a digest per kept table);
+  - › "triggers come back word for word and still refuse a delete";
+  - › "a failure in the middle rolls back everything, the triggers too" (planted through a `RESET_TABLES` entry that
+    names a missing table);
+  - › "the audit row and the demo_offset change are written with it; older audit rows remain";
+  - › "allowlisted opt-outs survive; the rest go".
+- `quiesce.test.ts`:
+  - › "pause stops the jobs, the trigger and inbound, and waits for requests and sends";
+  - › "resume starts them again";
+  - › "a send stuck past 30 s fails the reset busy with nothing cleared".
+- `resetRoutes.test.ts`:
+  - › "the whole reset: clear, mocks, wait for the CRM lock, full sync retrying busy, seeds, resume, history";
+  - › "two resets at once: one 202, one 409 reset_running" (concurrent);
+  - › "refused during the night or history, and outside fictional mode (resetBlock)";
+  - › "while resetting, API routes and webhooks answer 503 except the allowed ones";
+  - › "staff admins only: owner 403, staff 403 admin_only, signed out 401; confirm must be RESET";
+  - › "a restart mid-reset reads interrupted and a new reset runs";
+  - › "history: false leaves no history".
+- `gate.test.ts` › "gateIdle waits for a send between its reservation and its record".
+- `scan.test.ts` › "no SQL in server/src/demo names audit_log".
+- web `reset-model.test.ts` › "the button enables only on RESET; step labels; maintenance text".
+- **Manual:** the card, the dialog, progress and the maintenance screen, at 1280 and 390 px, light and dark, to
+  `.agents/FD-87/screens/`.
+
+**File map.**
+- FD-48: `demo/mocksAdmin.ts`, `demo/night.ts`, `contracts/demo.ts`, `routes/demo.ts`.
+- FD-58: `demo/time.ts` (`saveDemoOffset`, `settings.change`).
+- FD-78: `demo/history/run.ts`.
+- FD-18: `crm/store.ts` (`crmLock`), `crm/sync.ts` (`runFullSync`).
+- FD-33: `seedAtlanticInstall`. FD-67: `seedSite`. FD-69: the forms seed.
+- FD-16: `gate/gate.ts`, `demo_allowlist`.
+- FD-22: `services.ts` (`stopForShutdown`), `channels/inbound.ts` (`drainInbound`).
+- `app.ts`, `main.ts`, `deps.ts`.
+- FD-5: `recordAudit`.
+- Every migration from 001 to 056, for the table lists.
+
+### FD-86 · Dark-mode audit and visual QA
+
+**Risk:** std · **Depends on:** FD-78, FD-79, FD-80, FD-81, FD-82, FD-83, FD-84, FD-85, FD-87, FD-102, FD-103, FD-104,
+FD-105 · **Migration:** —
+
+**Task.**
+- FD-4's promise: "a full dark-mode audit of every page is FD-86".
+- §6.11 Settings › appearance (light, dark, system), on every screen the build has.
+- Every screen is captured in light and dark at desktop (1440 × 900), tablet (834 × 1112) and phone (390 × 844), and
+  checked against the checklist below, with bounds.
+- What fails is fixed here when it is CSS, a token or a class name. Anything else is filed against the task that owns
+  it.
+- It also closes three follow-ups:
+  - FD-97's N1: `brand.test.ts` skips a whole rule whose selector ends in `svg`;
+  - FD-92's review: `styles.css` still holds the leads core's CSS, and `.topbar-inline` is unused and unstyled;
+  - the FD-4 drawer and theme hooks have no automated check.
+
+**Files.**
+- Create:
+  - `tests/visual/shots.mjs`: the capture and sweep script, run by hand. It drives the system Chrome through the
+    DevTools protocol with Node 22's built-in `WebSocket` and `fetch`. No new dependency.
+  - `tests/visual/sweep.js`: the in-page checks the script injects.
+  - `tests/visual/screens.mjs`: the screen list, keyed by route pattern, with the fixture id and the state to open.
+  - `web/src/css-hygiene.test.ts`.
+  - `.agents/FD-86/checklist.md`: the matrix, one row per screen × theme × width, with each check's result.
+  - `.agents/FD-86/findings.md`.
+  - `.agents/FD-86/screens/`: the captures.
+- Modify:
+  - `web/src/brand.test.ts`:
+    - the svg skip, per comma part;
+    - the pairing rules below.
+  - `web/src/styles.css` and any `web/src/**/*.css`: token values, rules, and the removal of unused CSS.
+  - `.tsx` files, for class names, `aria-*` and replacing an inline colour with a token class only.
+  - `tests/package.json`: one script line, `"shots": "node visual/shots.mjs"`.
+
+**Interfaces produced.**
+```js
+// tests/visual/screens.mjs
+export const SCREENS = [ /* { pattern: '/inbox/:id', path: '/inbox/3', role: 'admin' | 'staff', state?: 'sheet' | 'palette' | 'empty' | 'error' | 'drawer' } */ ];
+// tests/visual/shots.mjs — node visual/shots.mjs --base http://localhost:3000 --out ../.agents/FD-86/screens [--only /inbox]
+//   signs in with the env's admin and an invented staff member, sets data-theme (light, dark) and the
+//   prefers-color-scheme emulation (for "system"), sets the viewport, opens each SCREENS entry, waits for network idle,
+//   saves <pattern-slug>.<theme>.<width>.png, runs sweep.js, and prints and writes a results table.
+// tests/visual/sweep.js — returns { overflowX: number; lowContrast: {sel, ratio, need}[]; smallTargets: {sel, w, h}[];
+//   unmatchedSelectors: string[] /* from every stylesheet rule, none matched on this page */ }
+```
+```ts
+// web/src/brand.test.ts (helpers made testable)
+export function fillTextHits(css: string): string[];        // per comma part; skips only parts matching /(^|\s)svg$/
+export function pairingHits(css: string): string[];         // color: from text tokens; background: from ground and fill tokens
+```
+
+**Rules.**
+- **Screens.**
+  - Every pattern in `ADMIN_ROUTES` and `STAFF_ROUTES` is a screen. `css-hygiene.test.ts` › "every route pattern is in
+    SCREENS" keeps the list whole.
+  - States, each its own row:
+    - the drawer (834);
+    - the bottom bar and More (390);
+    - an open sheet;
+    - the ⌘K palette;
+    - a toast;
+    - an empty list;
+    - an error notice;
+    - the sign-in page.
+  - Data: FD-78's history on the Atlantic install, in fictional mode, so lists are full. The mocks' own pages and the
+    hosted website are out of scope: the site is themed by the practice, and FD-67's `themeCss` already holds 4.5:1.
+- **The checklist** (`checklist.md`; one row per screen × theme × width; each check passes, or names a finding):
+
+  | # | Check | Bound | How |
+  |---|---|---|---|
+  | 1 | No sideways scroll | `scrollWidth − innerWidth` = 0 | sweep |
+  | 2 | Text contrast | ≥ 4.5:1; ≥ 3:1 for text of 24 px or more, or 18.66 px bold | sweep, against the nearest opaque background |
+  | 3 | Icons, chart marks, focus rings, borders that carry meaning | ≥ 3:1 against what is next to them | by eye with the tokens' ratios; FD-79's palette test for series |
+  | 4 | Tap targets at 390 | ≥ 44 × 44 px, inline text links excepted | sweep |
+  | 5 | No light island in dark (or dark in light) | none: no white card, image box, SVG fill or `<pre>` that keeps its light colours | by eye |
+  | 6 | Light, dark and system render alike | system-dark equals dark, pixel for pixel, on 3 screens | script compares the PNG bytes |
+  | 7 | Theme survives reload with no flash | `data-theme` is set before first paint | script reads it at `DOMContentLoaded` |
+  | 8 | Truncation | no label cut mid-word without an ellipsis and a `title` | by eye |
+  | 9 | Charts | series from FD-79's `--series-1…6`, grid from `--border`, labels from `--muted` | FD-79's `palette.test.ts`, plus by eye |
+
+  - The sweep's numbers sit in the table with their bounds. A screen that fails a check is a finding. It is fixed here,
+    or filed.
+- **Chart colours.**
+  - FD-79's `--series-1…6` and its `ui/charts/palette.test.ts` own the series colours, both themes and the 3:1 bound.
+    FD-86 adds no chart token.
+  - It audits every chart (FD-79, FD-80, FD-104, FD-105) and FD-70's and FD-74's sparklines. A `stroke` or `fill` that
+    is not a `var()` of a token moves to one.
+- **`brand.test.ts`.**
+  - `fillTextHits`:
+    - the selector is split on top-level commas;
+    - a part is skipped only when it matches `/(^|\s)svg$/`;
+    - every other part's `color: var(--accent | --accent-2)` is a hit.
+  - `pairingHits`:
+    - `color:` may take only:
+      - `--text`, `--muted`, `--accent-text`, `--accent-2-text`, `--on-accent`;
+      - `--danger`, `--warning`, `--success`;
+      - `--series-*` (legend swatches only, under FD-79's `charts.css`);
+      - `inherit` and `currentColor`;
+    - `background`/`background-color` may take only the ground, tint and fill tokens.
+    - A rule that needs an exception names it in an allow-list in the test, with the reason. At most 10 entries.
+  - Both run on every `.css` file under `web/src`, as today.
+- **Unused CSS** (the FD-92 note):
+  - A selector is a removal candidate when `sweep.js` reports it unmatched on every screen, in every state, at every
+    width and in both themes, **and** no `.tsx` or `.ts` file under `web/src` names its class.
+    - The grep covers `className` strings, `clsx`-style template parts and class names built with `+`.
+    - A class built from a variable (`badge--${tone}`) keeps every rule with that prefix.
+  - Removals go in one commit of their own, after the fixes:
+    - before and after, every screen is captured at 1440 and 390 in both themes;
+    - the two sets are compared by PNG bytes;
+    - any screen whose bytes differ is opened side by side and judged, and a real change puts its rules back.
+  - `.topbar-inline` is removed with its component if FD-85 left it unused, else styled.
+  - `css-hygiene.test.ts` › "no rule names a class from the retired leads core" is a list of prefixes from FD-92's
+    deletions: `.lead-`, `.leads-`, `.my-leads`, `.playbook-`.
+- **What FD-86 may change:**
+  - token values (every AA test still passes);
+  - CSS rules in any stylesheet;
+  - class names and `aria-*` in markup;
+  - an inline colour moved to a token class.
+  - Each fix is at most 20 changed lines in one file.
+- **What FD-86 may not change:** behaviour, routes, API calls, copy (beyond adding a `title` for a truncated label),
+  layout structure, or anything under `server/`.
+  - A finding outside these limits is filed in `findings.md` with:
+    - the id `F86-<n>`;
+    - the screen, theme and width;
+    - the screenshot name;
+    - what is wrong and the bound it breaks;
+    - the task that owns the screen;
+    - severity: `blocker` (unreadable or unusable) or `polish`.
+  - The orchestrator copies the blockers to HANDOFF's follow-ups. They are fixed before FD-89, or FD-89 judges them.
+- **No new dependency.**
+  - The script needs Chrome on the machine (`CHROME_PATH`, else the macOS and Linux default paths), and stops with a
+    clear message when there is none.
+  - It is not part of `pnpm -r test`. It is run by hand, and its table is pasted into the report.
+- **Data and logs.**
+  - Screens use fictional patients only.
+  - The script prints paths, counts and ratios. It never prints page text.
+  - `.agents/` is git-ignored, so the captures stay out of the repository.
+
+**Acceptance tests.**
+- `brand.test.ts`:
+  - › "fill tokens are never text colours" now calls `fillTextHits` on each file;
+  - › "fillTextHits catches a text part beside an svg part": the input `.price, .toast svg { color: var(--accent) }`
+    gives one hit, and `.toast svg { … }` gives none;
+  - › "colours pair with their kind of token": `pairingHits` over every file is empty, and a planted
+    `.x { color: var(--surface) }` input gives one hit;
+- `css-hygiene.test.ts`:
+  - › "every route pattern is in SCREENS";
+  - › "no rule names a class from the retired leads core";
+  - › "no inline colour literal in tsx": a `style={{ color: '#…' }}`, `fill="#…"` or `stroke="#…"` fails.
+- The red run, saved to `.agents/FD-86/red.log`, runs the new cases before the fixes. Each fails on its own assertion.
+- **Manual:**
+  - `pnpm --filter tests shots` against the composed app, with FD-78's history:
+    - every SCREENS entry × light, dark × 1440, 834, 390;
+    - plus system-dark on three screens.
+  - The results table, pasted into the report, gives:
+    - per check, the count of rows passing out of the total;
+    - the worst value against its bound;
+    - the findings by severity.
+
+**File map.**
+- FD-4: `styles.css` token blocks, the theme hook, `Shell.tsx`.
+- FD-97: `brand.test.ts`, tokens, `mobile-css.test.ts`.
+- FD-85: the bar, More, `phone.ts`.
+- FD-4 and later: `web/src/app/routes.tsx` (`ADMIN_ROUTES`, `STAFF_ROUTES`).
+- FD-78: the history.
+- FD-79: `ui/charts/` (`palette.ts`, `charts.css`); FD-80, FD-104, FD-105: their charts.
+- FD-92: what it deleted.
+- `tests/e2e/stack.ts` (FD-36), to start the composed app.
+
+### FD-88 · README, HANDOFF, ARCHITECTURE, deploy files for app + mocks
+
+**Risk:** std · **Depends on:** FD-87, FD-78, FD-79, FD-80, FD-81, FD-82, FD-83, FD-84, FD-85, FD-86, FD-102, FD-103,
+FD-104, FD-105 · **Migration:** —
+
+**Task.** This task closes the build's documentation and packaging (spec §5 "never push", §6.12, §11). It produces:
+- `README.md`, rewritten for Medical RevOps;
+- the final HANDOFF text;
+- `docs/ARCHITECTURE.md`;
+- Docker and compose files that run the app and the mocks as two services from one image, with health checks, a data
+  volume, and every env variable blank in the example.
+
+It never deploys. It runs no command against a server and no Dokploy call, and it does not push. The hosted website is
+a second DNS name on the same app service. The mocks are never reachable from outside the host.
+
+**Files.**
+- Create:
+  - `docs/ARCHITECTURE.md`.
+  - `server/src/deploy.test.ts`: env, compose and README consistency.
+  - `.agents/FD-88/handoff-final.md`: the final HANDOFF body. The orchestrator applies it, since HANDOFF.md is the
+    orchestrator's file during the build.
+- Modify:
+  - `README.md`: whole rewrite.
+  - `Dockerfile`: comments, and a `LABEL org.opencontainers.image.title="medical-revops"`. The build is unchanged
+    unless the smoke run below fails.
+  - `docker-compose.yml` (local) and `docker-compose.prod.yml` (Dokploy): rewritten.
+  - `.dockerignore`: adds `docs/archive`, and `tests/visual` output.
+  - `.env.example`:
+    - every value is blank (`DATA_MODE` and `INSTALL_PROFILE` too);
+    - each comment gives the demo value;
+    - the "use 127.0.0.1, not localhost" note goes once FD-83's address fix is in;
+    - FD-82's and FD-83's lines are kept.
+  - Root `package.json`: `"name": "medical-revops"`. The lockfile does not change, and the gate proves it.
+  - `git mv` of `docs/spec.md`, `docs/plan.md`, `docs/design.md` and `docs/playbook-gpt.md` to `docs/archive/prima/`.
+  - Server strings that still say "Lead Desk": in `push`, `pins`, `baileys`, and any FD-92 left. They become "Medical
+    RevOps", each one line.
+
+**Interfaces produced.** None in code. The compose services:
+```yaml
+# docker-compose.prod.yml (shape; exact keys in Rules)
+services:
+  app:    { build: ., env_file: .env, environment: {NODE_ENV, PORT, DATA_DIR, WEB_DIST}, volumes: [medical-revops-data:/data],
+            networks: [dokploy-network, revops-internal], labels: [traefik routers for ${PUBLIC_HOST} and ${SITE_HOST}],
+            depends_on: { mocks: { condition: service_started } } }
+  mocks:  { build: ., command: ["node", "server/dist/mocks/main.js"], environment: {only the mocks' keys, from ${…}},
+            volumes: [medical-revops-mocks:/mocks-data], networks: [revops-internal],
+            ports: ["127.0.0.1:${MOCKS_TUNNEL_PORT:-14100}:4100"], healthcheck: GET /health }
+networks: { dokploy-network: { external: true }, revops-internal: { internal: true } }
+```
+
+**Rules.**
+- **Never deploys.**
+  - The task writes files and runs local commands only: the gate, `docker compose config` and the local smoke run below.
+  - It does not run `ssh`, `scp` or `git push`. It does not change a remote or call Dokploy.
+  - The README's deploy section is instructions for later. It is headed "When this product has its own repository",
+    and repeats that `origin` is still Prima's.
+- **One image, two services.**
+  - The mocks run `node server/dist/mocks/main.js` from the same image: the server build already compiles
+    `server/src/mocks`.
+  - **The app service.** It routes through Traefik on `dokploy-network`:
+    - one router for `Host(${PUBLIC_HOST})`;
+    - one for `Host(${SITE_HOST})`, M5a's Q3: the hosted website is a second DNS name to the same service, never a path
+      on the app host;
+    - each has TLS (`${CERT_RESOLVER:-letsencrypt}`) and an http→https redirect, as today;
+    - router and middleware names are prefixed `medical-revops-`.
+    - The app publishes no host port, so the one trusted proxy hop (`app.ts`) is the only way in.
+    - `app` env: `env_file: .env`, with `environment` pinning `NODE_ENV=production`, `PORT=3000`, `DATA_DIR=/data` and
+      `WEB_DIST=/app/web/dist`.
+  - **The mocks service.**
+    - It is only on `revops-internal` (`internal: true`), with no Traefik labels.
+    - Its environment lists the mocks' keys alone, interpolated from the one `.env` Dokploy writes. The mocks container
+      never holds the app's secrets (`SETTINGS_KEY`, `SESSION_SECRET`, `ADMIN_PASSWORD`).
+    - Its one published port is loopback-only (`127.0.0.1:${MOCKS_TUNNEL_PORT:-14100}`) for an SSH tunnel. That is how
+      a person reaches the simulator, the book and the pay pages on a server. The README says to check the port is free
+      on a shared host first.
+  - Wiring:
+    - `MOCKS_URL=http://mocks:4100`;
+    - `MOCKS_APP_WEBHOOK_BASE=http://app:3000/webhooks`;
+    - `MOCKS_PUBLIC_URL` and FD-82's `SIMULATOR_URL` are the tunnel's `http://127.0.0.1:14100`.
+    - `SEED_CONNECTORS=mocks` allowlists `mocks:4100`, as FD-12 does for `MOCKS_URL`.
+  - **Health.**
+    - The app keeps the Dockerfile's `HEALTHCHECK` on `/api/health`.
+    - The mocks override it in compose: a `node -e fetch('http://127.0.0.1:4100/health')` check, interval 30 s,
+      timeout 5 s, start period 20 s.
+    - The app does not wait on the mocks' health: it boots without them, and its connectors retry.
+  - **Data.**
+    - `medical-revops-data:/data` holds `lead-desk.sqlite` (the name stays; FD-92's review), `wa-auth/` and the push
+      keys.
+    - `medical-revops-mocks:/mocks-data` (`MOCKS_DATA_DIR=/mocks-data`) holds `mocks.sqlite`, which is disposable.
+    - One app process per database file: `deploy.replicas` is not set, and the README says never scale `app` past one.
+  - `docker-compose.yml` (local) has the same two services without Traefik. It publishes the app on
+    `127.0.0.1:3000` and the mocks on `127.0.0.1:4100`, and uses local volumes.
+- **Env** (`deploy.test.ts`, which reads the schemas, not a hand list):
+  - › "every app env key is in .env.example and the README's table": the keys of `server/src/env.ts`'s schema.
+  - › "every mocks key is in .env.example, in the mocks service's environment, and in the README":
+    - `mocksEnvSchema`'s keys;
+    - every `MOCK_MODULES[*].secrets` name;
+    - every `MOCK_<NAME>_TOKEN`.
+  - › "every .env.example key is read by the app or the mocks": no orphan.
+  - › "every value in .env.example is blank".
+  - › "the mocks service's environment names no app-only key".
+  - › "compose: the mocks have no labels and no non-loopback port; the app publishes no port": each service's block is
+    cut out by indentation and read as text (no YAML dependency). The mocks block has no `labels:`, and every one of its
+    `ports:` entries starts with `127.0.0.1:`. The app block in the prod file has no `ports:`.
+  - › "the database file name in the README is main.ts's".
+- **README** (for a person with the repository and nothing else; replaces Prima's text whole):
+  1. What it is, and that it runs on fictional patients only. Dentrix and every outside system are mocked. The design
+     spec, plan and HANDOFF are linked.
+  2. The hard rules:
+     - never push while `origin` is Prima's;
+     - fictional data only;
+     - logs carry ids only.
+  3. Develop:
+     - `pnpm install --frozen-lockfile`;
+     - the env file;
+     - running the app and the mocks (`pnpm --filter server dev`, and the mocks command);
+     - the simulator at `http://localhost:4100/sim`;
+     - the gate.
+  4. The env table: every key, who reads it (app, mocks, both), required or optional, and its demo value.
+     - It includes the ADMIN_MOBILE fix (US examples, not UAE: the archived follow-up).
+     - LLM keys are first-boot only; afterwards they live in Settings → Integrations (FD-83).
+  5. Demos: `docs/demo-1.md`, `docs/demo-2.md`, and FD-78's history and FD-87's reset.
+  6. Features, one short paragraph each, linking the help centre:
+     - inbox;
+     - assistant;
+     - workflows;
+     - exceptions;
+     - calls;
+     - website;
+     - reputation;
+     - content;
+     - campaigns and ads;
+     - reports;
+     - setup;
+     - integrations;
+     - phones and PWA.
+  7. Security:
+     - secrets sealed with `SETTINGS_KEY`. Changing it makes stored keys unreadable: set them again in Integrations;
+     - one trusted proxy hop;
+     - one app process per database file;
+     - the mocks refuse to boot without each module secret of 32+ characters, and the README lists them;
+     - WhatsApp has no BAA.
+  8. Deploy, "When this product has its own repository":
+     - a Dokploy compose project from `docker-compose.prod.yml`;
+     - DNS A records for `PUBLIC_HOST` and `SITE_HOST` (`site.<app domain>`);
+     - the Environment tab from `.env.example`;
+     - the SSH tunnel command for the mocks (`ssh -L 14100:127.0.0.1:14100 <host alias>`);
+     - real SMS needs 10DLC, and a real voice provider or ads platform is a `PROVIDERS` line plus an adapter (FD-83).
+  9. Known gaps: the open follow-ups at the time, from HANDOFF.
+  - Under 30 KB, with no Prima, UAE or "Lead Desk" text except the database file name and the archive pointer.
+- **`docs/ARCHITECTURE.md`**, a mermaid `flowchart LR`, one subgraph per zone, nodes `Name<br/>tech`, planned parts
+  `:::planned` with a `classDef planned` (dashed):
+
+  | Zone | Nodes |
+  |---|---|
+  | Users | Front office and clinical staff; Admins and the break-glass owner; Patients (fictional); Website visitors |
+  | Apps | Staff app<br/>React 19 PWA; Hosted website<br/>server-rendered HTML; Patient simulator<br/>mocks pages |
+  | Services | App server<br/>Fastify 5 · Node 22 (assistant engine, send gate, workflows and scheduler, connectors, push); Mocks<br/>Fastify · second process |
+  | Data | lead-desk.sqlite<br/>SQLite (better-sqlite3); mocks.sqlite<br/>SQLite, disposable; wa-auth<br/>files |
+  | External | LLM<br/>DeepInfra · OpenAI; WhatsApp<br/>Baileys; Web Push<br/>VAPID; Dentrix<br/>MCP:::planned; SMS<br/>10DLC provider:::planned; Voice<br/>provider:::planned; Review, social and ads platforms<br/>MCP:::planned |
+  | Hosting | Traefik<br/>Dokploy proxy:::planned; Docker Compose<br/>app + mocks |
+
+  - Edges:
+    - users → apps;
+    - Staff app → App server (HTTPS JSON);
+    - Hosted website → App server;
+    - App server → Mocks (MCP and provider APIs over the internal network);
+    - Mocks → App server (signed webhooks);
+    - App server → LLM, WhatsApp and Web Push;
+    - App server → lead-desk.sqlite;
+    - Mocks → mocks.sqlite;
+    - Traefik → App server.
+    - Each mocked system has a dashed edge to its planned real one.
+  - Below the diagram, at most 15 lines: what each zone holds, and where the code lives.
+- **HANDOFF's final state** (`handoff-final.md`):
+  - The front matter: `status: done` for the build, or `paused` if the Needs-you items are still open; `phase: M7 ·
+    Finish`; `next: FD-89 · final review`; `tests:` the gate's counts with the date; no `hosting` or `live`.
+  - Then:
+    - "Current state", in 10 lines;
+    - "What's working", by milestone;
+    - "What's next": FD-89, then the Needs-you items;
+    - "Needs you", kept from HANDOFF: a new GitHub repository, hosting and a domain (a Dokploy project with two
+      services), and a DeepInfra key;
+    - "Follow-ups", the open ones;
+    - "Last commit".
+  - Under 25 KB. Closed items are moved by the orchestrator to `docs/handoff-archive.md`.
+- **No new dependency.** No Dockerfile base change beyond the label, unless the smoke run shows the mocks failing to
+  start from the image. Such a change is reported.
+- Logs and docs carry no secret, no real patient data and no real staff names beyond what the Atlantic seed already
+  documents.
+
+**Acceptance tests.**
+- `server/src/deploy.test.ts`: the cases in Rules › Env. Red run: they run before the files change and fail on their
+  own assertions (the blank-values case on `DATA_MODE=fictional`, the mocks-env case on today's single service). This
+  is saved to `.agents/FD-88/red.log`.
+- `deploy.test.ts` › "no 'Lead Desk' or 'Prima' string in server/src outside tests and migrations".
+- The gate: `pnpm -r typecheck && pnpm -r build && pnpm -r test`, with the counts pasted. `git diff --stat
+  pnpm-lock.yaml` is empty.
+- If docker exists on the machine (else "unverified: no docker", with the reason):
+  - `docker compose -f docker-compose.prod.yml config` with dummy `PUBLIC_HOST` and `SITE_HOST` exits 0;
+  - `docker compose up --build` from `docker-compose.yml`, with a filled local `.env` (never committed), gives `app`
+    healthy and `mocks` healthy within 90 s;
+  - `curl 127.0.0.1:3000/api/health` and `127.0.0.1:4100/health` answer 200;
+  - the output lines are pasted.
+- Manual: the README's develop steps are followed once from a fresh clone, in a scratch worktree, with nothing but
+  `.env` filled. Where they diverge from what works, the README is fixed.
+
+**File map.**
+- `Dockerfile`, `docker-compose*.yml`, `.dockerignore`, `.env.example`.
+- `server/src/env.ts`, `server/src/mocks/env.ts`, `server/src/mocks/modules.ts` (`MOCK_MODULES`, secrets),
+  `server/src/main.ts` (`lead-desk.sqlite`), `server/src/app.ts` (`trustProxy`).
+- FD-67: `siteHostOf`.
+- FD-82: `SIMULATOR_URL`.
+- FD-83: Integrations, and the LLM env lines.
+- FD-36 and FD-62: the runbooks.
+- `HANDOFF.md`, `docs/handoff-archive.md`.
+- The spec and plan.
+
 ## Remaining contracts
 
 Written before each dispatch, in this file, in the format above.
@@ -13342,3 +16078,30 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   the contract states. FD-89 removes it, with its lockfile change, if nothing uses it after M7.
 - FD-89, from FD-92's review: `WaSender.isOnWhatsApp` has no caller and lost its only test; `Agent.last_assigned_at`
   and the comment on the contract's `demo` field outlive the leads core. Remove them with the other dead code.
+- FD-89 (final security review), from M7's contracts. Check that:
+  1. only `env.ts` and `llm/keys.ts` read `OPENAI_API_KEY`, `DEEPINFRA_API_KEY`, `LLM_PROVIDER` and `LLM_MODEL`
+     (FD-83's `envScan.test.ts`);
+  2. no integrations response or log carries a secret, an auth header or a provider message, and every FD-83 route is
+     `ADMIN_ONLY`;
+  3. `safeFetch` connects only to checked addresses and never retries after bytes were written;
+  4. `features/help` has no `dangerouslySetInnerHTML`, and every help article link is an app route or `https`;
+  5. FD-85's pushes carry no patient name, number or text; the admin fan-out skips inactive admins and staff; the
+     service worker caches no `/api/` or `/webhooks/` response;
+  6. in the compose files the mocks have no labels, no network but the internal one and loopback ports only, the app
+     publishes no port, `.env.example` is all blank, and the mocks' environment holds no app secret;
+  7. FD-86's blocker findings are closed or judged;
+  8. `audit_log_action_at` (054) landed, and FD-100's owner list audit uses it;
+  9. the `recordOutbound(` scan allows only `conversations/core.ts`, `gate/gate.ts`, `wa/inbound.ts` and
+     `demo/history/execute.ts`, and history makes no gate or provider call;
+  10. history and reset refuse outside fictional mode, the boot run never starts in `buildTestApp` or a non-Atlantic
+      install, and history uses fictional first names and no real staff name;
+  11. the reset never touches `audit_log`; its triggers are dropped only inside the clear transaction and come back
+      word for word, and a failed clear leaves them in place; reset and history start are staff-admin only (the owner
+      gets 403) behind a typed confirmation; opt-outs of allowlisted real numbers survive; while resetting only the
+      three allowed routes answer, and `gateIdle` is true before the clear;
+  12. the survey goes only through the gate, honours opt-out, the window and the caps, never follows an emergency or a
+      complaint, and carries no PHI and no practice or staff name;
+  13. the owner cannot write hand-logged calls, and their note stays out of logs and audit;
+  14. a model comparison sends nothing, and no key reaches the web;
+  15. FD-83's plants all go red, none on a setup failure.
+  `recharts` is used by FD-79 and FD-80 now, so it stays; M5a's Q4 is the note above.
