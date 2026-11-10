@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation
-next: FD-1 · FD-8 · FD-27 running, then FD-2 · FD-4, then FD-3
+next: FD-1 review · FD-8 re-review · FD-27 fix 1, then merges, then FD-2 · FD-4, then FD-3
 tests: baseline at fork · server 777/777 (+2 skipped) · web 104/104 · smoke 2/2 (2026-11-10 05:45)
-updated: 2026-11-10 06:34 +04
+updated: 2026-11-10 07:00 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -19,22 +19,23 @@ into it before its dispatch). Project rules: `CLAUDE.md`. Prima's own HANDOFF an
 `main` deploys Prima's live app.**
 
 ## Resume here
-2026-11-10 06:34 — the user is asleep and delegated decisions to an Opus xhigh consultant agent; the run is autonomous and
-multi-agent. Design and plan are committed. Spec-phase reports: `.agents/FD-spec/` (consultant.md, builder-check.md,
+2026-11-10 07:00 — the user delegated decisions to an Opus xhigh consultant agent; the run is autonomous and
+multi-agent. 06:58 the user asked for a progress article (graphs of work done and remaining, time estimates): it is
+built as an Artifact from HANDOFF, the plan's task index and git (data script in the session scratchpad,
+`progress-data.py`); if it is not published yet, build it before the next merge. Design and plan are committed. Spec-phase reports: `.agents/FD-spec/` (consultant.md, builder-check.md,
 reuse-map.md).
 
-In flight (dispatched 06:35 from main at `02d1e55`; worktree `.claude/worktrees/agent-<id>`, branch
-`worktree-agent-<id>`):
-- FD-1 · Remove the real-estate integrations — `implementer`, id `a7ab70267aa15d804`; progress
-  `.agents/FD-1/progress.md`.
-- FD-8 · PMS entities and mock Dentrix generator — review 06:53: CHANGES REQUIRED (`.agents/FD-8/review.md`: the
-  practice phone is in the patient pool, plus 5 cheap minors). Fix round 1 by a fresh `implementer` id
-  `a5c16b3798f211cb5` in the same worktree (progress `.agents/FD-8/fix1-progress.md`). Then: re-review (same
-  reviewer type), merge. Merge note: put `Task: FD-8` in the last trailer paragraph.
-- FD-27 · Guardrail detectors and plants runner (SEC) — implementer done 06:51 (report `.agents/FD-27/report.md`,
-  commits `ea00027`, `a210780`); in security review by `general-purpose` opus id `a6e5f04c633e7ee21` (progress
-  `.agents/FD-27/review-progress.md`; it runs the plants in the throwaway worktree `~/Developer/fd27-plants` and
-  removes it — if that folder is left behind after a restart, remove it, never merge it).
+In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`, all from `02d1e55`):
+- FD-1 · Remove the real-estate integrations — implementer done 06:55 (`.agents/FD-1/report.md`, commit `6c587ba`);
+  review by `reviewer` id `ae815f762942150c0`, dispatched 07:00 (progress `.agents/FD-1/review-progress.md`; throwaway worktrees
+  `~/Developer/fd1-base`, `~/Developer/fd1-plants` — remove if left behind, never merge).
+- FD-8 · PMS entities and mock Dentrix generator — fix round 1 done 06:55 (`.agents/FD-8/fix1-report.md`, commit
+  `c83ecd9`); re-review by a fresh `reviewer` id `af9a6724691abace2`, dispatched 07:00 (progress `.agents/FD-8/fix1-review-progress.md`;
+  throwaway `~/Developer/fd8-fix1-plants`). Merge note: put `Task: FD-8` in the last trailer paragraph.
+- FD-27 · Guardrail detectors and plants runner (SEC) — review 06:59 CHANGES REQUIRED (`.agents/FD-27/review.md`:
+  emergency misses, narrow outbound detectors, runner has no baseline run); fix round 1 of 2 by a fresh
+  `general-purpose` opus high id `a453aa533df847dff`, dispatched 07:00 (progress `.agents/FD-27/fix1-progress.md`). Then a fresh SEC re-review
+  that re-runs `.agents/FD-27/review/attack.mjs` and the plants.
 Each hand-back is saved to `.agents/FD-N/report.md` before anything else. Uncommitted: HANDOFF.md (this note).
 
 Next steps:
@@ -64,14 +65,14 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 |---|---|---|---|---|
 | FD-S | Design (spec) and consultant approval | done | 2026-11-10 05:23 | 2026-11-10 06:14 |
 | FD-P | Implementation plan | done | 2026-11-10 06:14 | 2026-11-10 06:34 |
-| FD-1 | Remove the real-estate integrations | active | 2026-11-10 06:34 | |
+| FD-1 | Remove the real-estate integrations | review | 2026-11-10 06:34 | |
 | FD-2 | Contracts by area, route registry, union merge | todo | | |
 | FD-3 | Clock, practice profile and local time, US phone region, fictional-data mode | todo | | |
 | FD-4 | Theme (light/dark), brand and navigation shell | todo | | |
 | FD-5 | Audit log | todo | | |
 | FD-6 | Staff, roles, password sign-in, Atlantic staff seed | todo | | |
 | FD-7 | Mocks process skeleton and in-process harness | todo | | |
-| FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | fix | 2026-11-10 06:34 | |
+| FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | review | 2026-11-10 06:34 | |
 | FD-9 | PMS tool contract and mock Dentrix read tools | todo | | |
 | FD-10 | Mock Dentrix write tools and change log | todo | | |
 | FD-11 | Encrypted integrations store | todo | | |
@@ -90,7 +91,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-24 | Inbox API | todo | | |
 | FD-25 | Inbox web: list and thread | todo | | |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
-| FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | review | 2026-11-10 06:34 | |
+| FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | fix | 2026-11-10 06:34 | |
 | FD-28 | Scheduling rules and slot finder | todo | | |
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | todo | | |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | todo | | |
@@ -230,8 +231,13 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   only the real-estate integrations; lead sources and the leads core stay until FD-22 retires them. The
   planted-defect runner is part of the server build (`node server/dist/devtools/run-plants.js`), so it is
   type-checked.
+- 2026-11-10 07:00 · FD-27 guardrails (consultant): the emergency detector checks every supported language whatever
+  `langs` says; the other detectors stay gated by `langs`. A missed emergency is the one failure with physical harm; a
+  false one costs one handoff.
 
 ## Follow-ups
+- 2026-11-10 · FD-1: `docs/spec.md` and `docs/playbook-gpt.md` are Prima-era documents that still describe Bitrix and
+  the portals — archive them in the final README/HANDOFF rewrite.
 - 2026-11-10 · FD-8 review minor 4: the mock's birth dates are anchored to 2026-11-10, so moving the demo date
   backwards makes the youngest patients younger than 4. Matters only if a demo moves time backwards.
 - From Prima, still relevant to the reused engine: 2026-11-01 — the model did not call the completing tool
