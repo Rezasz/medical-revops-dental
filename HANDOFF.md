@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M1 Practice system and channels → M2 Patients
-next: FD-16 fix 1 and FD-19 fix 1 running; FD-95 contract to write
-tests: main · server 1216 passed | 3 todo · web 128/128 · smoke 2/2 (2026-11-10 15:55, full gate at aa26735 after FD-18)
-updated: 2026-11-10 16:42 +04
+next: FD-16 re-review 2 (decides its merge); FD-20 and FD-95 building; full gate after FD-19
+tests: main · server 1253 passed | 3 todo · web 128/128 · smoke 2/2 (2026-11-10 17:19, quick gate on FD-19's merge)
+updated: 2026-11-10 17:20 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -26,19 +26,24 @@ reuse-map.md).
 
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
 - FD-16 · Send gate: kill switch, window, caps, opt-outs, demo allowlist (SEC) — worktree `agent-a425e87f30ce30d15`
-  (branch `worktree-agent-a425e87f30ce30d15`). Implementer `a425e87f30ce30d15` finished at `a427515`, gate green. SEC
-  review `a89f17fbb4d28d97c` 16:27: CHANGES REQUIRED (M1–M4, m1–m7; decision with Q1–Q3 at the end of
-  `.agents/FD-16/review.md`). Fix 1 `abd483f5e56fe19de` (general-purpose opus high), dispatched 16:30 →
-  `fix1-report.md`. Merge: keep both sides in `services.ts`' `startBackgroundJobs`, `contracts/audit.ts` and
-  `labels.ts` (FD-18 changed them).
-- FD-19 · Patients API with view audit (SEC) — worktree `agent-a08e8fcbf00108d32` (branch
-  `worktree-agent-a08e8fcbf00108d32`). Implementer `a08e8fcbf00108d32` finished at `e7140de`, gate green. SEC review
-  `aa13ab63d0ffa4c3e` 16:38: CHANGES REQUIRED (M1 the dormant amendment, M2 the create audit, m1–m4; decision at the
-  end of `.agents/FD-19/review.md`). Fix 1 `ac26359b80799e4a0` (general-purpose opus high), dispatched 16:41 →
-  `fix1-report.md`.
+  (branch `worktree-agent-a425e87f30ce30d15`). Review 16:27 changes required (decision with Q1–Q3 in
+  `.agents/FD-16/review.md`); fix 1 done 16:48 at `7e927d1`, gate green (server 1221 passed | 3 todo). SEC re-review
+  `aeb48051cff19de5d` 17:04: CHANGES REQUIRED (A a quadratic opt-out regex on long email text; B the plants
+  file refused by its runner, 2 plants broken; C two untested behaviours; D a view gap, FD-44 follow-up). Fix 2 `aa79dd63081e8c8a1` (the
+  last; general-purpose opus high), dispatched 17:06; done 17:12: 3 commits to `e295dd7`, gate green
+  (server 1224 passed | 3 todo), 39 gate plants with ids and finds checked. SEC re-review 2 `a440777cb689af0c0` dispatched 17:13 →
+  `rereview2.md` (plants in `~/Developer/fd16-plants3`, removed after). Merge (trial 16:52: conflicts only in `services.ts`,
+  `contracts/audit.ts`, `labels.ts`): keep both sides; the jobs comment names all three timers. Fix 1's m6 test calls
+  `startBackgroundJobs`, which after FD-18 also starts the CRM scheduler and has an async `stop`: make it
+  `await jobs.stop()`, then run the quick gate.
+- FD-20 · Patients list, filters, record panel (std) — `implementer` `a78ffcc75e0e98251`, worktree `agent-a78ffcc75e0e98251` (branch
+  `worktree-agent-a78ffcc75e0e98251`), base `04e8725`, dispatched 17:20 → `report.md`; brief `.agents/FD-20/brief.md`.
+- FD-95 · Mock Dentrix: lapsed patients (std) — `implementer` `a2bdf73489b2a12c3`, worktree `agent-a2bdf73489b2a12c3` (branch
+  `worktree-agent-a2bdf73489b2a12c3`), base `04e8725`, dispatched 17:20 →
+  `report.md`; brief `.agents/FD-95/brief.md`.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
-  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1). Last full gate:
-  `aa26735` (after FD-18) green 15:55 (`.agents/FD-18/full-gate.log`). Merges since then: none.
+  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1), FD-19 (`04e8725`). Last full gate:
+  `04e8725` (after FD-19) running since 17:20 → `.agents/FD-19/full-gate.log` (previous: `aa26735` green 15:55).
 Uncommitted: HANDOFF.md (this note).
 
 Next steps:
@@ -50,8 +55,9 @@ Next steps:
 3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
    first (FD-16 checked 15:40, FD-19 15:58). In build: FD-16, FD-19. FD-29 waits on FD-16 (Decisions,
-   15:58); then FD-20–FD-26, FD-92 and on, by their dependencies. FD-89 runs last.
-5. Contracts in the plan: FD-1–FD-62, FD-90–FD-94 (M4b integrated 13:4x). Next to write: M5 onward (FD-63+),
+   15:58); FD-20 and FD-95 wait on FD-19 (briefs ready: `.agents/FD-{20,95}/brief.md`, fill
+   `{BASE}` and `{MAIN_INCLUDES}`; dispatch with `isolation: worktree`, agent `implementer`); then FD-20–FD-26, FD-92 and on, by their dependencies. FD-89 runs last.
+5. Contracts in the plan: FD-1–FD-62, FD-90–FD-95 (FD-95 added 16:44, `0da2f48`) (M4b integrated 13:4x). Next to write: M5 onward (FD-63+),
    before their dispatch. Dispatch orders for M3b, M4a and M4b are in the plan's notes.
 6. Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — refreshed 16:36 at the user's 16:23 request
    (snapshot 16:33: 23 of 94 build tasks merged, FD-16 and FD-19 in fix; median finish 2026-11-11 20:47). Data script,
@@ -95,13 +101,13 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-13 | Mock SMS and email providers | done | 2026-11-10 09:16 | 2026-11-10 09:54 |
 | FD-14 | Conversation core (patient and operations kinds), teams, labels | done | 2026-11-10 11:55 | 2026-11-10 12:38 |
 | FD-15 | Channel abstraction and signed inbound webhooks | done | 2026-11-10 14:17 | 2026-11-10 15:38 |
-| FD-16 | Send gate: kill switch, window, caps, opt-outs, demo allowlist | fix | 2026-11-10 15:40 | |
+| FD-16 | Send gate: kill switch, window, caps, opt-outs, demo allowlist | review | 2026-11-10 15:40 | |
 | FD-17 | Patient simulator and Dentrix appointment book (mocks pages) | done | 2026-11-10 10:08 | 2026-11-10 10:51 |
 | FD-18 | CRM sync from Dentrix | done | 2026-11-10 14:17 | 2026-11-10 15:56 |
-| FD-19 | Patients API with view audit | fix | 2026-11-10 15:58 | |
-| FD-20 | Patients list, filters, record panel | todo | | |
+| FD-19 | Patients API with view audit | done | 2026-11-10 15:58 | 2026-11-10 17:20 |
+| FD-20 | Patients list, filters, record panel | active | 2026-11-10 17:20 | |
 | FD-21 | Patient page (thin) | todo | | |
-| FD-95 | Mock Dentrix: lapsed patients for Dormant and Reactivation | todo | | |
+| FD-95 | Mock Dentrix: lapsed patients for Dormant and Reactivation | active | 2026-11-10 17:20 | |
 | FD-22 | Retire the leads core; WhatsApp into conversations; fictional-mode inbound drop | todo | | |
 | FD-23 | Reply-time promises in business minutes; teams and labels API | done | 2026-11-10 12:38 | 2026-11-10 13:19 |
 | FD-24 | Inbox API | todo | | |
@@ -279,13 +285,12 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   patient (`server/src/mocks/dentrix/generate.ts` documents draw). Fix both by anchoring to `today`.
 - Before a live Dentrix: PMS ids with a run of 7+ digits are refused as audit targets (a 500 on every view;
   FD-19 review); connector ids need their own audit-target check.
-- 2026-11-10 16:30 · FD-16 review follow-ups (details in `.agents/FD-16/review.md`): before FD-30's dispatch, check its contract
-  gives the assistant a path for opt-out intent inside a sentence ("Stop texting me"); a boot-time reconcile of
-  reserved sends left `pending` by a stopped process belongs with FD-24; the send window must use real time before
-  any real mode.
-- 2026-11-10 16:41 · The mock gets lapsed patients: with FD-19's dormant rule (the later of `last_visit` and the mirror's
-  newest completed visit), FD-8's dataset has none, so the Dormant chip and the seeded Reactivation workflow (design
-  §6.5, on in Atlantic) would show an empty audience in the demos. New task FD-95 (std, M2, after FD-19):
-  30 of FD-8's overdue patients become lapsed (active, last visit 541–1,000 days ago, nothing booked). FD-8's pinned
-  counts stay. FD-19 review follow-ups: two PATCHes to one patient at once; folding ø/æ/ß/ł in the store and the
-  query (needs a re-sync); FD-20 keeps search text out of the URL path.
+- 2026-11-10 16:30 · FD-16 follow-ups (`.agents/FD-16/review.md`): FD-30's contract needs a path for opt-out intent
+  inside a sentence; FD-24 reconciles reserved sends left `pending`; the send window uses real time before any real mode.
+- FD-19 review follow-ups: two PATCHes to one patient at once; folding ø/æ/ß/ł in the store and the query (needs a
+  re-sync).
+- 2026-11-10 17:06 · FD-16 re-review D, for FD-44's dispatch: when `outreach_batch_caps` is unreadable, `GET /api/gate`
+  shows `batch_caps: {}` while the gate holds every workflow at 0; FD-44's caps view must show what the gate enforces.
+- 2026-11-10 17:18 · FD-19 re-review minors (`.agents/FD-19/rereview.md`): a POST retried with the same `Idempotency-Key`
+  after a 502 writes a second `patient.create` row for one Dentrix patient (skip when one exists for the target; next
+  task that owns `routes/patients.ts`, else FD-89); m4 matches phone-like tokens by digits, so `+1` alone now matches as `1`.

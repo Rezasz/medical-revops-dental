@@ -2,6 +2,41 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 17:20: the 16:41 FD-95 decision (now FD-95's contract, `0da2f48`)
+
+- 2026-11-10 16:41 · The mock gets lapsed patients: with FD-19's dormant rule (the later of `last_visit` and the mirror's
+  newest completed visit), FD-8's dataset has none, so the Dormant chip and the seeded Reactivation workflow (design
+  §6.5, on in Atlantic) would show an empty audience in the demos. New task FD-95 (std, M2, after FD-19):
+  30 of FD-8's overdue patients become lapsed (active, last visit 541–1,000 days ago, nothing booked). FD-8's pinned
+  counts stay. FD-19 review follow-ups: two PATCHes to one patient at once; folding ø/æ/ß/ł in the store and the
+  query (needs a re-sync); FD-20 keeps search text out of the URL path.
+
+## Moved 2026-11-10 17:20: FD-19's in-flight note (merged as `04e8725`)
+
+- FD-19 · Patients API with view audit (SEC) — worktree `agent-a08e8fcbf00108d32` (branch
+  `worktree-agent-a08e8fcbf00108d32`). Review 16:38 changes required (decision in `.agents/FD-19/review.md`); fix 1
+  done 16:51 at `2ede000`, gate green (server 1253 passed | 3 todo); the mock's dormant count is now 0 (FD-95). SEC
+  re-review `a33d1f84a228ca275` 17:17: APPROVED (plants 18/18, 17/17, 19/19, 15/15 and its own 8/8; two minors,
+  see Decisions). Squash-merging 17:18.
+
+## Moved 2026-11-10 16:52: FD-16 and FD-19 fix-round detail (both re-reviews dispatched)
+
+- FD-16 · Send gate: kill switch, window, caps, opt-outs, demo allowlist (SEC) — worktree `agent-a425e87f30ce30d15`
+  (branch `worktree-agent-a425e87f30ce30d15`). Implementer `a425e87f30ce30d15` finished at `a427515`, gate green. SEC
+  review `a89f17fbb4d28d97c` 16:27: CHANGES REQUIRED (M1–M4, m1–m7; decision with Q1–Q3 at the end of
+  `.agents/FD-16/review.md`). Fix 1 `abd483f5e56fe19de` (general-purpose opus high), dispatched 16:30 →
+  `fix1-report.md`. Done 16:48: 11 commits to `7e927d1`, gate green (server 1221 passed | 3 todo, web 128/128,
+  smoke 2/2); 35 gate plants, unrun. SEC re-review `aeb48051cff19de5d` (general-purpose opus high), dispatched 16:49 →
+  `rereview.md` (plants in `~/Developer/fd16-plants2`, removed after). Merge (trial 16:52: conflicts only in `services.ts`, `contracts/audit.ts`, `labels.ts`): keep
+  both sides; the jobs comment names all three timers. Fix 1's m6 test calls `startBackgroundJobs`, which after FD-18
+  also starts the CRM scheduler and has an async `stop`: make it `await jobs.stop()`, then run the quick gate.
+- FD-19 · Patients API with view audit (SEC) — worktree `agent-a08e8fcbf00108d32` (branch
+  `worktree-agent-a08e8fcbf00108d32`). Implementer `a08e8fcbf00108d32` finished at `e7140de`, gate green. SEC review
+  `aa13ab63d0ffa4c3e` 16:38: CHANGES REQUIRED (M1 the dormant amendment, M2 the create audit, m1–m4; decision at the
+  end of `.agents/FD-19/review.md`). Fix 1 `ac26359b80799e4a0` (general-purpose opus high), dispatched 16:41 →
+  `fix1-report.md`. Done 16:51: 5 commits to `2ede000`, gate green (server 1253 passed | 3 todo, web 128/128, smoke
+  2/2); 18 patients plants, unrun; mock dormant count 0 (FD-95). SEC re-review `a33d1f84a228ca275` dispatched 16:51 → `rereview.md`.
+
 ## Moved 2026-11-10 16:42: FD-16 and FD-19 implementer and review detail, the 16:24 FD-19 decision (now in its contract and
 review decision), and the 08:00 progress-article step
 
