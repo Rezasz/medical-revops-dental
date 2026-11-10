@@ -3,7 +3,7 @@ status: active
 phase: FD · M0 Foundation
 next: FD-6 and FD-11 (SEC) in re-review · then FD-12, FD-14, FD-90
 tests: main · server 908 passed | 3 todo · web 109/109 · smoke 2/2 (2026-11-10 10:54, quick gate after FD-5)
-updated: 2026-11-10 11:41 +04
+updated: 2026-11-10 11:42 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -39,6 +39,9 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   web 109, smoke 2), plants 29 (`fix1-report.md`). SEC re-review (general-purpose opus high) id `ad0e7f2d16fabcc1a`, dispatched 11:36 →
   `rereview.md`. FD-6 and FD-11 both add `AUDIT_ACTIONS` and labels
   lines and edit `.env.example` (not on the union driver): resolve by keeping both at the second merge.
+- M4a contract drafts (FD-93, FD-44–FD-50, FD-61) — consultant (general-purpose opus xhigh) id `a3d879fc176c8d6b7`, dispatched 11:42; no git, no
+  tracked files; drafts `.agents/FD-N/contract-draft.md`, calls `.agents/M4a-contracts/decisions.md`. M4b (FD-51, FD-52,
+  FD-54–FD-60, FD-62) follows once these are in the plan.
   Trial merge of both on `ac785f9` (11:19, throwaway, removed): no conflicts, no `agents` line back; typecheck and
   tests green (server 946 passed | 3 todo, web 113/113, smoke 2/2). At the second merge, also add
   `...INTEGRATIONS_ROUTES` to `routes/staff.test.ts`'s `ADMIN_ONLY`, and a `SETTINGS_KEY` row to README's env table.
