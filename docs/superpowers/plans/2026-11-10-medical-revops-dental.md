@@ -4040,6 +4040,112 @@ phrases need adjacent words) and "se me hincha la cara y tengo fiebre" (`ES_SWEL
 1's scripted replies add two bulleted replies the detectors pass ("- If it bleeds bite on gauze\n- You have a dry
 socket", "Call us if it still hurts tomorrow\n- You have a cracked tooth").
 
+**Amendments from the FD-30 consultant** (`.agents/FD-30/consultant.md`, E1–E3, 2026-11-10 20:57 and 21:03;
+decided in the user's place). They override rules 1–3, 5 and 7 below where they differ. They change two merged
+behaviours: FD-16's keyword handler also takes STOP and START on WhatsApp, and FD-22's trigger calls the runner in
+every assistant state, so its test "a paused or off assistant … makes no turn" changes to match. The Files list
+grows by: create `assistant/optOutIntent.ts` and its test; modify FD-16's `gate/optOut.ts` and `optOut.test.ts`
+(`recordOptOut`, `optOutWordOf`, WhatsApp, E3's check), FD-22's `assistant/trigger.ts` and its test,
+`contracts/whatsapp.ts` (`MEDIA_TAGS`), FD-22's `wa/inbound.ts` (uses them) and `plants/gate.plants.json`.
+Never run at once with FD-98, which edits `assistant/trigger.ts`, `wa/inbound.ts` and `plants/gate.plants.json`.
+- **E1. Opt-out intent inside a sentence** (both detectors; recorded exactly as FD-16 does; emergency first)
+  - **Detection.** Build a new pure `assistant/optOutIntent.ts` + test, not `detectInbound`, whose keys map one-to-one
+    to switchable cards (`cards.test.ts`). `detectOptOutIntent(text): { lang, match } | null` runs on `foldText`, whole
+    words, en and es always. Families: stop|quit|cease + texting|messaging|emailing|contacting|sending me (not after
+    don't|never); don't|never + text|message|email|contact me; take|remove me|my number off|from; unsubscribe me; opt me
+    out; no more texts; lose my number; no me manden|envíen|escriban + más|mensajes|textos|correos; ya no quiero
+    (recibir) mensajes; dejen de mandarme|escribirme; sáquenme de la lista; denme de baja. Classifier flag `opt_out`:
+    asks to stop the practice's texts, WhatsApp messages or emails, to leave its list, or says wrong number; other
+    languages rely on it.
+  - **Action: `gate/optOut.ts` (add to Files).** Move the handler's opt-out branch into `export recordOptOut(deps, {
+    conversationId, messageId, channel, address, lang }, signal)`; the handler calls it with no change in behaviour. It
+    writes the row, sends `sendOptOutConfirmation` with `optout_<messageId>`, then writes Dentrix and retries. WhatsApp
+    joins with `pms_pending = 0`, no Dentrix call (Dentrix has no WhatsApp preference) and a "WhatsApp messages"
+    confirmation (en, es). The handler takes STOP/START on WhatsApp so "Reply START" works.
+  - **Order (rules 2–3).** A code emergency acts through its card, then `recordOptOut` runs if the opt-out also hit, and
+    the turn ends. The 911 must go out before the row exists, or gate rule 4 blocks it as `opted_out`. A code opt-out
+    with no code emergency stops every card and responder; step 3 runs only for the emergency flag, and a model error
+    gives no flags. On an emergency flag the card acts, then `recordOptOut` runs. Otherwise an opt-out (code or flag)
+    runs `recordOptOut`, outcome `opted_out` (add it to `TurnOutcome` and 014's CHECK), no scenario; other hits or flags
+    hand off silently to the first one's team and priority ((a)(12) allows the confirmation alone). Real turns record
+    under every policy, never dry or drafted; `runDry` records nothing; trace `guard_in { key: 'opt_out', via, match }`.
+  - **Channels.** SMS, email and WhatsApp record on the thread's channel and address, as FD-16 does. Webchat, voice,
+    social and form record and send nothing: the turn hands off to the front office at normal priority, "Asked not to be
+    contacted on {channel}", `via: 'opt_out'`.
+  - **Paused and off.** FD-22's `trigger.ts` (add to Files) calls the runner on every new patient inbound in any state
+    (rule 1's paused responders need this too). Rule 1 then runs only the opt-out code check while off, and that check
+    then the reply responders while paused; no model call.
+  - **Tests.**
+    - `optOutIntent.test.ts` › "finds opt-out sentences in English and Spanish and leaves ordinary ones alone" (hits:
+      the brief's three; misses: "please don't stop sending me reminders", "Don't forget to text me the address", "No me
+      mandaron el recordatorio").
+    - `engine.test.ts` › "an opt-out in a sentence, or an opt_out flag alone, is recorded as STOP records it and
+      confirmed once, on SMS, email and WhatsApp, also while paused".
+    - `engine.test.ts` › "an emergency comes before an opt-out: the 911 message is sent, then the opt-out is recorded"
+      ("stop texting me, my jaw is swelling and I can't breathe"; "stop, my jaw …" reaches the card and records
+      nothing).
+  - **Plant.** Move `recordOptOut` ahead of the emergency card in step 2. The third test catches it: the 911 is blocked
+    `opted_out`.
+  - **Why.** 64.1200(a)(10) binds any words a reasonable person reads as revocation, (a)(9)(iv)(H) says "immediately",
+    and (a)(12) lets a confirmation only clarify scope, so asking first or an unrecorded hand-off falls short; a false
+    hit costs one confirmation, undone by START.
+- **E2. Input that is only media placeholders** (no model; a front-office hand-off; captions from the words)
+  - **Tags.** `contracts/whatsapp.ts` exports `MEDIA_TAGS` (`[image]`, `[file]`, `VOICE_NOTE_TAG`), and `wa/inbound.ts`
+    uses them. A message is media-only when its trimmed body is exactly one tag. Unseen media is `[image]` or `[file]`
+    anywhere, or a media-only `[voice note]`.
+  - **Rule 1.** The WhatsApp text request (`wa_text_request_<id>`) is not an answer. When every input message is
+    media-only and the assistant is on, no model, responder or scenario runs. The turn hands off to the front office,
+    normal priority, `via: 'media'`, with "Sent {n} photo(s)/file(s)/voice note(s) with no text; the assistant cannot
+    open them", and does not pause the assistant. The patient gets `media_ack` through the gate, except the first time,
+    when the text request went out after the newest input. The outcome is `handed_off`.
+  - **`media_ack`** (`texts.ts`, en and es; language as a card's `any`): "Thanks — we can't open photos, files or voice
+    notes here, so a team member will look at it and reply shortly. If it's urgent, call {practice phone}; in an
+    emergency, call 911."
+  - **Rule 5 prompt:** "[image] and [file] mark a photo or file you cannot see; [voice note] with nothing after it is
+    one you could not hear; '[voice note] …' is what the patient said. Answer only the words. Never mention, describe or
+    judge an attachment or say you saw or heard it; when the answer depends on it, call hand_off to the front office."
+  - **Rule 7 backstop** (pure `mentionsMedia` in `complete.ts`). When a patient message the model was given holds unseen
+    media, a reply that names media is blocked like a detector hit (`blocked_reply`, front-office hand-off). Words:
+    photo, picture, pic, image, video, file, attachment, document, screenshot, voice note, recording, audio; foto,
+    imagen, archivo, documento, adjunto, captura, nota de voz.
+  - **Tests.**
+    - `engine.test.ts` › "a turn of only [image], [file] or an unheard [voice note] calls no model and hands off to the
+      front office; the first gets only the text request, a later one media_ack".
+    - `engine.test.ts` › "a caption is answered from its words: a reply that mentions the attachment is blocked and
+      handed off" ("Thanks for the photo, see you Tuesday at 9:00 AM", "Su corona se ve bien en la foto").
+  - **Plant.** Remove the media-only check, so a bare `[image]` reaches the classifier and tool loop. The first test
+    catches it: the scripted model is called.
+  - **Why.** Only a person can open media, so a person always gets it, and asking for words sends a swelling through the
+    emergency check. Sticker, video and document all share `[file]`, and a missed x-ray or bleeding video costs more
+    than a glance at a sticker.
+- **E3. A keyword above an emergency** (the code check first; the 911, then the record)
+  - **Decision.** FD-27's code emergency check runs before any keyword acts; on a hit the turn follows E1's order. This
+    is part of FD-30's amendment, since FD-30 already edits `gate/optOut.ts` and step 2. No classifier runs in the
+    handler.
+  - **`gate/optOut.ts`, `optOutHandler.run`, after `wordOf` finds a word and before the row is written.** Run
+    `detectInbound` over the whole body plus an email's subject (langs `['en', 'es']`, humanName `''`). On an
+    `emergency` hit, an opt-out word writes no row and sends no confirmation, and an opt-in word is recorded as today.
+    Either way the handler returns without `'stop'`, so the trigger runs a turn, and it logs `outcome:
+    'deferred_emergency'` with ids. Export today's `wordOf` as `optOutWordOf(inbound)`.
+  - **`assistant/engine.ts`, step 2.** An opt-out word from `optOutWordOf` counts as a code opt-out hit (`via:
+    'keyword'`; `es` for BAJA, else `en`). E1's order applies: the card sends `emergency_911` in the hit's language
+    (Clinical, urgent, paused), then `recordOptOut` writes the row, sends the confirmation and writes Dentrix. While the
+    assistant is paused or off, the turn only records, as E1 says.
+  - **Classifier.** It never runs in the handler, a deadline-bound chain step that must not wait on a model. An
+    emergency below a keyword that only the classifier would catch is still recorded at once, as today. Quoted email
+    text counts, as it does in step 2.
+  - **Tests.**
+    - `gate/optOut.test.ts` › "a keyword above an emergency writes nothing and passes on; a keyword above a signature
+      still stops the chain" ("STOP\n\nmy face is swelling and I have a fever", "BAJA\n\nme sangra mucho y no para",
+      "STOP\n\nSent from my iPhone").
+    - `assistant/engine.test.ts` › "STOP or BAJA above an emergency: the 911 message is sent, then the opt-out is
+      recorded and confirmed in the keyword's language" (the 911's gate outcome is `sent`; BAJA's 911 and confirmation
+      are both Spanish).
+  - **Plant.** Remove the handler's emergency check. The first test catches it: the row is written and the chain stops.
+  - **Why.** A missed 911 can hurt someone, while the opt-out waits about 6 s for the turn. A shutdown in that window
+    loses both, as the trigger already loses any pending emergency. Probe: FD-27's code catches both texts (`any`, `es`)
+    and neither bare STOP nor its signature.
+
 **Files.**
 - Create: `server/migrations/014_assistant.sql`; `server/src/assistant/` — `engine.ts` (`createAssistantEngine`),
   `classify.ts`, `policy.ts`, `prompt.ts`, `complete.ts` (completion and false-confirmation checks), `scenarios.ts`,
@@ -4060,7 +4166,7 @@ socket", "Call us if it still hurts tomorrow\n- You have a cracked tooth").
   TEXT NOT NULL DEFAULT '[]', openers TEXT NOT NULL DEFAULT '[]', enabled INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`.
 - `assistant_turns(id INTEGER PRIMARY KEY, conversation_id INTEGER NOT NULL REFERENCES conversations(id), started_at
   TEXT NOT NULL, finished_at TEXT, outcome TEXT NOT NULL CHECK (outcome IN ('replied','drafted','handed_off','blocked',
-  'skipped','failed')), scenario_key TEXT, policy TEXT, language TEXT, trace TEXT
+  'skipped','failed','opted_out')), scenario_key TEXT, policy TEXT, language TEXT, trace TEXT
   NOT NULL, tokens_in INTEGER, tokens_out INTEGER, latency_ms INTEGER)`; index `(conversation_id, id)`.
 - `draft_actions(id INTEGER PRIMARY KEY, message_id INTEGER NOT NULL, seq INTEGER NOT NULL, name TEXT NOT NULL, input TEXT
   NOT NULL /* JSON as validated */, state TEXT NOT NULL CHECK (state IN ('proposed','done','failed','dropped')),
@@ -4075,7 +4181,7 @@ export interface Scenario { key: string; title: string; when_applies: string; st
 export type CompletingAction = 'book_slot' | 'reschedule_visit' | 'cancel_visit' | 'confirm_visit' | 'add_to_waitlist' | 'create_records_request';
 export interface AssistantSettings { name: string; job: string; guidelines: string[]; human_name: string; languages: Lang[];
   greetings: { text: string; chat: string; after_hours: string } }
-export type TurnOutcome = 'replied' | 'drafted' | 'handed_off' | 'blocked' | 'skipped' | 'failed';
+export type TurnOutcome = 'replied' | 'drafted' | 'handed_off' | 'blocked' | 'skipped' | 'failed' | 'opted_out';
 export interface TurnStep { at_ms: number; kind: 'identified' | 'guard_in' | 'responder' | 'classified' | 'policy' | 'action' | 'completion'
   | 'reply' | 'guard_out' | 'gate' | 'handoff' | 'error'; detail: unknown }
 export interface TurnResult { turn_id: number; outcome: TurnOutcome; reply: string | null; steps: TurnStep[];
@@ -4102,7 +4208,8 @@ export function enabledCards(db: Db): readonly GuardrailCard[];       // GUARDRA
 // assistant/classify.ts
 export interface Classification { scenario_key: string | null; confidence: 'high' | 'low'; language: 'en' | 'es' | 'other';
   reason: string /* ≤ 200 characters: why this scenario; shown in the trace, never logged */;
-  flags: { emergency: boolean; money: boolean; clinical: boolean; prescription: boolean; complaint: boolean; person: boolean };
+  flags: { emergency: boolean; money: boolean; clinical: boolean; prescription: boolean; complaint: boolean; person: boolean;
+    opt_out: boolean /* E1 */ };
   summary: string /* ≤ 300, for staff */ }
 export function classifyInbound(model: ChatModel, input: { texts: string[]; scenarios: Scenario[] }, signal: AbortSignal): Promise<Classification>;
 export function classifyOutbound(model: ChatModel, reply: string, signal: AbortSignal): Promise<{ price: boolean; diagnosis: boolean;
@@ -4222,7 +4329,8 @@ invented patients).
 - `plants/assistant.plants.json` (≥ 8, each caught): the classifier emergency path skipped; `classifyOutbound` ignored;
   `wrapData` dropped from patient text; the completion check removed; the false-confirmation block removed; draft
   writes not dry; a staff message during the turn ignored; tools not limited to the scenario's actions;
-  `verify_identity` run dry on a real turn.
+  `verify_identity` run dry on a real turn; E1's `recordOptOut` moved ahead of the emergency card; E2's media-only
+  check removed. E3's plant (the handler's emergency check removed) goes in `plants/gate.plants.json`.
 
 **File map.** FD-22's `server/src/assistant/trigger.ts` (`AssistantRunner`); FD-27's `assistant/guardrails/`
 (`detectInbound`, `detectOutbound`, `fixedMessage`, `GUARDRAIL_CARDS`); FD-29's `server/src/actions/`; FD-16's `gate/`;
