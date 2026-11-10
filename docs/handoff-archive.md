@@ -2,6 +2,38 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 10:15: earlier merge notes, closed decisions
+
+### Merged, as last written
+
+- Merged (earlier merge notes: `docs/handoff-archive.md`): FD-8, FD-1, FD-2, FD-4, FD-3, FD-7, FD-9, FD-91; FD-13
+  09:54 as `1227e0d` (review APPROVED; union driver garbled `mocks/modules.ts`, fixed by hand; quick gate server
+  761/761, web 104/104, smoke 2/2, `.agents/FD-13/merge-gate.log`); FD-27 09:56 as `585437d` (narrow re-review;
+  check 1's stray space restored in `a78e69d`; quick gate server 828 passed | 3 todo, web 104/104, smoke 2/2,
+  `.agents/FD-27/merge-gate.log`). Full gate on `585437d` in `~/Developer/dental-gate` green 09:57: server 828
+  passed | 3 todo (831), web 104/104, smoke 2/2 (`.agents/FD-27/full-gate.log`). Both worktrees removed. FD-10 10:07 as
+  `487c1dc` (review APPROVED, `.agents/FD-10/review.md`; quick gate server 846 passed | 3 todo, web 104/104, smoke
+  2/2, `.agents/FD-10/merge-gate.log`); worktree removed. Merges since the last full gate: 1.
+
+### Decisions
+
+- 2026-11-10 08:35 · FD-7: the mocks store's `reset` clears documents and changes but sequence numbers keep rising, so a
+  sync cursor held across a reset cannot miss new changes (implementer's call, accepted; FD-18 relies on it).
+- 2026-11-10 08:47 · FD-7 fix round (`.agents/FD-7/review.md`, decision at the end): mocks modules declare their secrets
+  (`MockModule.secrets`, read with `ctx.secret`), the harness generates them and takes env overrides, so later mocks
+  tasks never edit the harness.
+- 2026-11-10 08:57 · FD-91 (orchestrator; `.agents/FD-91/report.md`, end): a `last_visit` on a closed day keeps its
+  visit there; completed treatment items newer than `last_visit` get no visit; patients last seen inside the window
+  also get history, chained back from their earliest window hygiene visit (fix round).
+- 2026-11-10 09:52 · FD-13 merges as approved. Major 1 (FD-15 checked freshness against the demo clock) is fixed in the plan:
+  FD-15 verifies with `realNowMs()` and tests a demo offset. Minor 3 (simulate input) goes to FD-17; minors 1, 2, 4
+  and 5 to Follow-ups. Its `list_changes` note is not a bug: FD-9's contract makes `last_seq` the head and pages by
+  the last returned `seq`, which is what FD-18 does.
+- 2026-11-10 10:07 · FD-10 merges as approved; both questions confirmed (new change kinds; the matched carrier shown for an HMO
+  ask). M1: FD-18 stores the answer's `last_seq` when a page is not full (the reviewer's recommendation; FD-9's `last_seq`
+  stays the head). Minors 1, 2, 6 go into FD-17 (it already edits the Dentrix module), 3–5 into FD-29 (cancel without a
+  note, records mapping, a replayed booking checked against the visit's status).
+
 ## Moved 2026-11-10 09:58: FD-27 and FD-13 in-flight notes, earlier merges, closed decisions
 
 ### In flight, as last written

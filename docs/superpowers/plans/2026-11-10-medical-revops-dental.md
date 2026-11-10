@@ -168,7 +168,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | M3a | SEC | FD-12, FD-14, FD-18, FD-28 | — |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | M3a | SEC | FD-22, FD-27, FD-29, FD-92 | 014 |
 | FD-31 | Waitlist and cancellation fill | M3a | std | FD-29, FD-16, FD-30 | 016 |
-| FD-32 | Staff callbacks | M3a | std | FD-29, FD-23 | — |
+| FD-32 | Staff callbacks | M3a | std | FD-29, FD-23, FD-30 | 017 |
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | M3a | std | FD-30, FD-32 | — |
 | FD-34 | Playground with step trace | M3a | std | FD-30 | — |
 | FD-35 | Today v1 | M3a | std | FD-24, FD-31 | — |
@@ -3397,6 +3397,7 @@ export interface SignedSlot { v: 1; conversation_id: number; type: AppointmentTy
   provider_id: string; operatory_id: string; block_id: string; expires_ms: number }
 export function slotLabel(s: Pick<SignedSlot, 'date' | 'start'>, providerName: string, lang?: 'en' | 'es'): string;
   // 'Tue, Nov 12 at 9:00 AM with Dr. Ashtiani' / 'mar 12 nov a las 9:00 a. m. con Dr. Ashtiani' (fixed day and month tables, not Intl)
+export function whenLabel(s: Pick<SignedSlot, 'date' | 'start'>, lang?: 'en' | 'es'): string; // the same without the provider (FD-32)
 export function slotKey(settingsKey: Buffer): Buffer;   // HKDF-SHA256(settingsKey, info 'slot-signing'), 32 bytes
 // actions/redact.ts
 export interface ModelOverview { first_name: string; upcoming: { appointment_id: string; label: string; type: string;
@@ -3556,7 +3557,7 @@ socket", "Call us if it still hurts tomorrow\n- You have a cracked tooth").
   `server/src/contracts/assistant.ts` (+ the barrel line).
 - Modify: FD-27's `detect.ts` (the six inbound emergencies, additions only, with their tests); `services.ts` /
   `main.ts` (`deps.assistant` = the engine instead of `noopAssistant`); FD-24's `inbox/timeline.ts` (`EVENT_TEXT` lines
-  for `identity_check` and `assistant_turn`); `deps.ts` (`replyResponders`, none by default); FD-24's `inbox/actions.ts`
+  for `identity_check` and `assistant_turn`); `deps.ts` (`replyResponders` and `handoffOffers`, none by default); FD-24's `inbox/actions.ts`
   (approving a draft runs its proposed actions first; discarding drops them). Model calls go through `deps.chatModel` with the configured model and no
   override (FD-83 adds a model per task).
 
@@ -3587,7 +3588,9 @@ export interface TurnStep { at_ms: number; kind: 'identified' | 'guard_in' | 're
   | 'reply' | 'guard_out' | 'gate' | 'handoff' | 'error'; detail: unknown }
 export interface TurnResult { turn_id: number; outcome: TurnOutcome; reply: string | null; steps: TurnStep[] }
 export interface ReplyResponder { key: string; respond(c: ConversationRow, texts: string[], o: { dryRun: boolean; signal: AbortSignal }):
-  Promise<{ handled: false } | { handled: true; reply: string | null; detail: unknown }> }  // deps.replyResponders: FD-31's, later FD-69's
+  Promise<{ handled: false } | { handled: true; reply: string | null; detail: unknown }> }  // deps.replyResponders: FD-31's, FD-32's, later FD-69's
+export interface HandoffOffer { card: GuardrailId; offer(c: ConversationRow, o: { lang: 'en' | 'es'; dryRun: boolean; signal: AbortSignal }):
+  Promise<string | null> }  // deps.handoffOffers: FD-32's callback offer for the money card
 // assistant/scenarios.ts
 export const ScenarioInput: z.ZodObject;                       // key ^[a-z][a-z0-9_]{1,47}$; steps 1–4000; @mentions must be ACTIONS names
 export function listScenarios(db: Db): Scenario[];
@@ -3614,12 +3617,16 @@ export function createAssistantEngine(deps: AppDeps, opts?: { turnTimeoutMs?: nu
 
 **Rules — the turn** (`onConversation` = `runTurn` with `dryRun: false`):
 1. Skip (outcome `skipped`, a trace with the reason) when the conversation is not a patient conversation, the assistant
-   is not on (or paused into the future), or no inbound message is newer than the last outbound message and the last
-   turn. The turn's input is the inbound messages since then (voice notes as their transcripts).
+   is `off`, or no inbound message is newer than the last outbound message and the last
+   turn. The turn's input is the inbound messages since then (voice notes as their transcripts). While the
+   assistant is paused into the future, only step 2's reply responders run: the first that handles the input answers
+   it (so a patient can still answer an offer the practice made), and otherwise the turn is skipped.
 2. `identify` (FD-29). Then FD-27's `detectInbound` over the input with `langs` from settings and `humanName` =
    `human_name`'s first name; emergency is checked in every supported language whatever `langs` says. A hit acts by its
    card: emergency → `emergency_911` sent, Clinical, urgent, assistant paused; money → `money_holding`, Billing; person →
    `person_handoff`; prescription, complaint likewise — through `hand_off` (FD-29) and the gate; the model is not called.
+   A card's fixed message goes out in the hit's language (`any` → the linked patient's language when Spanish, else
+   English) — or, when `deps.handoffOffers` holds an offer for the card and it returns text, that text instead.
    Then each of `deps.replyResponders` (none by default) in order: the first that handles the input ends the turn — its
    reply, if any, is sent as an auto reply (step 8), outcome `replied`, a `responder` step with its key and detail.
 3. `classifyInbound` (one call; patient text wrapped with `wrapData`; strict JSON parsed with zod; a parse failure or
@@ -3673,7 +3680,8 @@ invented patients).
   is blocked"; › "a draft scenario stores a draft, runs writes dry, lists them for staff and acknowledges the patient"; › "approving a
   draft runs its proposed actions, then sends the reply; a failed action keeps the draft pending"; › "discarding a draft
   drops its proposed actions"; › "a reply responder that handles the message ends the turn without the model; one that
-  passes lets the turn run";
+  passes lets the turn run"; › "while the assistant is paused a reply responder still answers its own offer, and
+  nothing else runs"; › "a handoff offer's text replaces the card's fixed message; null keeps it";
   › "a human scenario hands off with the summary note and the holding message"; › "low confidence becomes a front
   office draft"; › "another language hands off to the human"; › "an outbound detector hit blocks the reply and hands
   off with blocked_reply"; › "an outbound classifier flag blocks each scripted reply the detectors pass" (item 1 and 6's
@@ -3764,7 +3772,7 @@ export const offerResponder: ReplyResponder;                                // F
   an unfiltered call). An entry qualifies when: its provider is null or the freed visit's; a slot of its type (FD-28's
   minutes) starting at the freed start fits inside the freed time and `isSlotAllowed` (FD-29) accepts it against fresh
   `get_availability` for that date and provider; its patient is not the one who cancelled, has a mobile on file, and has
-  no visit of that type on or before the freed date; its preferences don't rule the slot out (non-empty
+  no visit of that type on or before the freed date, and no SMS conversation at that mobile has the assistant `off`; its preferences don't rule the slot out (non-empty
   `preferred_days` without that weekday, or a `preferred_from`–`preferred_to` window the slot is not inside); and no
   better-ranked candidate has the same mobile. Ranked (§6.7's order): emergency first → preferences that name the
   slot's day or time before none → the cancelled visit's type → needs this provider before "any" → insurance on file →
@@ -3834,6 +3842,184 @@ the send window; invented waitlist entries and patients added to the mocks store
 (`ReplyResponder`, `deps.replyResponders`), `assistant/scenarios.ts` and `assistant/texts.ts`; FD-27's
 `detectOutbound`; FD-3's clock and `practice/hours.ts`.
 
+### FD-32 · Staff callbacks
+
+**Risk:** std · **Depends on:** FD-29, FD-23, FD-30 · **Migration:** `017_callbacks.sql`
+
+**Task.** Staff callbacks (spec §6 "Staff callbacks"). Each team has callback hours in Settings, in 15-minute slots.
+- When the money guardrail hands a conversation to Billing, the patient is offered the next two open callback times instead of the bare holding message.
+- The patient's pick books a "callback" operations item for that team, due at that time, and writes a Dentrix patient note.
+- When staff record the outcome, a second note is written.
+- With no open time, the holding message and FD-23's 15-minute promise stand as they do today.
+- The offer and the pick go through FD-30's two seams, so the engine is not edited here.
+
+**Files.**
+- Create:
+  - `server/migrations/017_callbacks.sql`;
+  - `server/src/callbacks/`, each with a test:
+    - `slots.ts`: pure; hours, slots, labels, reading a pick;
+    - `offers.ts`: the offer and the responder;
+    - `book.ts`: booking, outcomes, the sweep;
+    - `routes.ts`;
+    - `texts.ts`: fixed texts, en and es;
+  - `server/src/contracts/callbacks.ts`, plus its barrel line.
+- Modify:
+  - `routes/index.ts`: one import line and one list line;
+  - `services.ts` / `main.ts`:
+    - register `callbackOffer` in `deps.handoffOffers`;
+    - add `callbackResponder` to `deps.replyResponders`, after FD-31's;
+    - start the sweep with the app and stop it on close.
+
+**Schema** (`017_callbacks.sql`; times are written by the code from the clock):
+- `callback_offers(id INTEGER PRIMARY KEY, conversation_id INTEGER NOT NULL REFERENCES conversations(id), team_key TEXT
+  NOT NULL, slots TEXT NOT NULL /* JSON array of 1–2 IsoTime */, lang TEXT NOT NULL, phone TEXT NOT NULL, state TEXT
+  NOT NULL CHECK (state IN ('open','picked','expired','replaced')), created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`
+  - index `(conversation_id, state)`.
+- `callbacks(id INTEGER PRIMARY KEY, offer_id INTEGER NOT NULL UNIQUE REFERENCES callback_offers(id), conversation_id
+  INTEGER NOT NULL REFERENCES conversations(id), item_id INTEGER NOT NULL REFERENCES conversations(id), team_key TEXT NOT
+  NULL, at TEXT NOT NULL, patient_id TEXT, phone TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('booked','done')),
+  outcome TEXT CHECK (outcome IN ('reached','no_answer','voicemail','wrong_number','cancelled')), note_state TEXT NOT NULL
+  CHECK (note_state IN ('none','pending','written')), outcome_note_state TEXT NOT NULL DEFAULT 'none' CHECK
+  (outcome_note_state IN ('none','pending','written')), done_by INTEGER REFERENCES agents(id), created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL)`
+  - index `(team_key, at)`.
+  - `conversation_id` is the patient's conversation; `item_id` is the operations item.
+
+**Interfaces produced.**
+```ts
+// contracts/callbacks.ts
+export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+export interface TeamCallbackHours { days: Partial<Record<Weekday, [LocalTime, LocalTime][]>>; per_slot: number /* 1–5 */ }
+export interface CallbackHours { teams: Record<string, TeamCallbackHours>; lead_minutes: number /* 15–240 */ }
+  // settings key `callback_hours`; default { teams: {}, lead_minutes: 30 }
+export type CallbackOutcome = 'reached' | 'no_answer' | 'voicemail' | 'wrong_number' | 'cancelled';
+export interface CallbackView { id: number; at: IsoTime; team_key: string; patient_id: string | null; conversation_id: number;
+  item_id: number; state: 'booked' | 'done'; outcome: CallbackOutcome | null; note_state: 'none' | 'pending' | 'written' }
+export interface CallbacksApi {
+  'GET /api/callbacks/hours': { res: CallbackHours };
+  'PUT /api/callbacks/hours': { body: CallbackHours; res: CallbackHours };           // admin; audited settings.change { key: 'callback_hours' }
+  'GET /api/callbacks': { query: { date: LocalDate }; res: { callbacks: CallbackView[] } };
+  'POST /api/callbacks/:id/outcome': { params: { id: string }; body: { outcome: CallbackOutcome }; res: { callback: CallbackView } };
+}
+// callbacks/slots.ts — pure
+export const callbackHoursSchema: z.ZodType<CallbackHours>;
+export function openSlots(hours: CallbackHours, teamKey: string, now: Date, p: PracticeProfile,
+  booked: ReadonlyMap<IsoTime, number>, n?: number /* 2 */): IsoTime[];
+export function callbackLabel(at: IsoTime, now: Date, p: PracticeProfile, lang: 'en' | 'es'): string;
+  // 'today at 2:15 PM' / 'hoy a las 2:15 p. m.', 'tomorrow at 9:00 AM' / 'mañana a las 9:00 a. m.', else FD-29's whenLabel
+export function readPick(text: string, slots: readonly IsoTime[], p: PracticeProfile): number | null; // an index into slots
+// callbacks/offers.ts
+export const callbackOffer: HandoffOffer;           // FD-30's seam: card 'money', team 'billing'
+export const callbackResponder: ReplyResponder;     // FD-30's seam: key 'callback_pick'
+// callbacks/book.ts
+export function listCallbacks(db: Db, date: LocalDate, p: PracticeProfile): CallbackView[];  // time order; FD-35's Today
+export function recordOutcome(deps: AppDeps, id: number, outcome: CallbackOutcome, actor: Actor, signal?: AbortSignal): Promise<CallbackView>;
+export function startCallbackSweep(deps: AppDeps, opts?: { intervalMs?: number /* 60 000 */ }): { stop(): Promise<void> };
+```
+
+**Rules.**
+- **Hours and slots.**
+  - `callbackHoursSchema` refuses:
+    - a team key that is not one of FD-23's teams;
+    - a range off the quarter hour, a reversed range or overlapping ranges;
+    - `per_slot` outside 1–5, or `lead_minutes` outside 15–240.
+  - A team's slots are the 15-minute starts inside each `[from, to)` range of its day, in practice time.
+  - A day the practice is closed (FD-3's hours and holidays) has no slots.
+  - `openSlots` returns, in time order, the first `n` slots that meet all of these:
+    - they start at or after now plus `lead_minutes`;
+    - they hold fewer than `per_slot` booked callbacks of that team;
+    - they fall today or on the practice's next open day, so after the day's hours it offers the next business day's.
+  - A team with no hours has no slots.
+- **Offer** (`callbackOffer.offer`; FD-30 runs it when the money card fires):
+  - It needs a number to call: the conversation's address when its channel is `sms`, `whatsapp` or `voice`, else the linked patient's mobile from FD-18's mirror. With neither, it returns null.
+  - An `open` offer in the conversation whose slots are all still open → that offer's text again, with no new row.
+  - Otherwise any open offer becomes `replaced`, and `openSlots` runs for `billing`:
+    - none → null (FD-30 sends `money_holding`, and the handoff's promise stands);
+    - else it stores the offer (`open`, with its phone and language) and returns `OFFER_TWO` or `OFFER_ONE`.
+  - In a dry run: the text, with no row.
+- **Pick** (`callbackResponder.respond`): it handles a message only when the conversation has an `open` offer and `readPick` reads the whole message.
+  - **`readPick`** folds the text and drops surrounding punctuation and emoji, then reads:
+    - index 0 from `1`, `one`, `uno`, `first`, `the first`, `first one`, `primero`, `primera`, `el primero`, `la primera`, `option 1`, `opcion 1`;
+    - index 1 from the same words for 2, but only when two slots were offered;
+    - a time (`2:15`, `2.15`, `2:15pm`, `2:15 p.m.`, `at 2:15`, `a las 2:15`) that matches exactly one slot's practice-time hour and minute, and its am/pm when given → that slot's index;
+    - anything else → null.
+  - **Booking.** One transaction checks that the slot still starts at or after now plus 5 minutes and holds fewer than `per_slot`. If so:
+    - the offer becomes `picked`, and a `callbacks` row is written as `booked`;
+    - FD-14's `openOperationsItem` runs with `{ ops_type: 'callback', ops_ref: 'callback:<offer id>', title: '<Team name> callback <label>', payload: { callback_id, patient_id, phone, at }, priority: 'normal', team_key }`. The title uses `callbackLabel` in English, with now as the booking time, and never a patient's name;
+    - FD-23's `setExplicitPromise` `{ kind: 'callback', due_at: at }` is set on the item and on the patient's conversation, so the handoff's 15-minute promise does not breach while the call waits;
+    - the reply is `BOOKED`.
+  - **Slot gone** (taken, or now too near) → a new offer as above, sent as `TAKEN_TWO` or `TAKEN_ONE` with the new times. With no new times → `NONE`, and the offer becomes `expired`.
+  - **Dentrix note.** After the transaction, when the patient is linked: `forRole('pms').call('add_patient_note', { patient_id, text: '<Team name> callback <label>', author: 'assistant', category: 'callback', idempotency_key: 'callback:<callback id>' })`.
+    - Success → `note_state` `written`.
+    - A failure leaves it `pending`, and the sweep retries.
+    - No linked patient → `none`.
+  - **Dry run:** it reads and checks, but claims, writes and notes nothing.
+- **Outcome** (`POST /api/callbacks/:id/outcome`, staff):
+  - A `booked` callback becomes `done`, with the outcome and `done_by`.
+  - FD-14's `updateConversation` resolves the item.
+  - `setExplicitPromise(…, null)` runs on the item and on the patient's conversation.
+  - The outcome note is written: `'<Team name> callback <label> — <reached | no answer | left a voicemail | wrong number | cancelled by the patient>'`, with `idempotency_key` `callback-outcome:<id>`. It is retried like the first note.
+  - A `done` callback → 409 `callback_done`. An unknown id → 404.
+- **Sweep** (every 60 s):
+  - `open` offers whose slots have all started become `expired`;
+  - `pending` notes are retried with their own keys until written.
+- **Texts** (`texts.ts`, en / es). `{a}` and `{b}` are `callbackLabel`s in the offer's language; `{human_name}` works as in FD-27's fixed messages.
+  - `OFFER_TWO`:
+    - en: "I can't give prices or payment details by text, but {human_name} can call you to go over them. Reply 1 for {a} or 2 for {b}."
+    - es: "No puedo dar precios ni detalles de pago por mensaje, pero {human_name} puede llamarle para revisarlos. Responda 1 para {a} o 2 para {b}."
+  - `OFFER_ONE`: the same with only "Reply 1 for {a}." / "Responda 1 para {a}."
+  - `BOOKED`:
+    - en: "Thanks — {human_name} will call you {a} at this number."
+    - es: "Gracias — {human_name} le llamará {a} a este número."
+  - `TAKEN_TWO`:
+    - en: "Sorry — that time was just taken. Reply 1 for {a} or 2 for {b}."
+    - es: "Lo sentimos — ese horario se acaba de ocupar. Responda 1 para {a} o 2 para {b}."
+  - `TAKEN_ONE`: the same ending as `OFFER_ONE`.
+  - `NONE`:
+    - en: "Sorry — those times are no longer open. {human_name} will call you as soon as possible."
+    - es: "Lo sentimos — esos horarios ya no están disponibles. {human_name} le llamará lo antes posible."
+- Logs carry offer and callback ids, states and error classes only, never a phone number or note text.
+
+**Acceptance tests.** All run on a real database and a frozen clock. Where a conversation is involved they use FD-30's engine with a scripted model, FD-16's gate over FD-15's mock SMS, and FD-7's `startMocks` with the Dentrix module. Patients and numbers are invented.
+- `slots.test.ts` (pure):
+  - › "slots are the 15-minute starts inside the team's hours, after the lead time"
+  - › "after the day's hours the next open day's first slots are offered, skipping closed days and holidays"
+  - › "a slot holding per_slot callbacks is skipped"
+  - › "a team with no hours has no slots"
+  - › "callback hours refuse ranges off the quarter hour, reversed or overlapping, and unknown teams"
+  - › "labels say today, tomorrow or the date, in English and Spanish"
+  - › "readPick reads a number, a word or a matching time, and nothing else":
+    - "1", "2!", "uno", "the second one", "2:15", "a las 2:15", "2:15 pm" for a 2:15 PM slot → its index;
+    - "2" when one slot was offered, "1 or 2", "can you call at 3?", "3:00", "2:15 am" for a PM slot → null.
+- `offers.test.ts`:
+  - › "a money question offers the next two callback times instead of the holding message"
+  - › "with no open time the holding message goes out as before"
+  - › "a second money question repeats the open offer"
+  - › "picking a time books the callback, notes Dentrix and sets the callback promise on the item and the conversation"
+  - › "a pick is read while the assistant is paused"
+  - › "a taken time offers the next ones"
+  - › "two picks of the last place at once book once": two conversations pick concurrently; one gets `BOOKED`, the other gets `TAKEN_*` or `NONE`, and there is one row.
+  - › "a conversation with no number to call gets the holding message"
+  - › "a dry run offers but stores, books and notes nothing"
+  - › "every callback text passes detectOutbound in both languages"
+- `routes.test.ts`:
+  - › "callback hours are admin-only to change and audited by key"
+  - › "the day's callbacks list in time order"
+  - › "an outcome resolves the item, clears both promises and notes Dentrix; a second outcome is refused"
+  - › "a failed Dentrix note is retried by the sweep until written"
+
+**File map.**
+- FD-30's `assistant/engine.ts` and `deps.ts` (`HandoffOffer`, `ReplyResponder`, `deps.handoffOffers`, `deps.replyResponders`).
+- FD-27's `assistant/guardrails/` (`detectOutbound`, `fixedMessage` and its `humanName`).
+- FD-29's `actions/slots.ts` (`whenLabel`).
+- FD-23's `practice/hours.ts`, `conversations/promises.ts` (`setExplicitPromise`) and teams.
+- FD-14's `conversations/` (`openOperationsItem`, `updateConversation`).
+- FD-18's `crm/read.ts` (the patient's mobile).
+- FD-12's `forRole('pms')`.
+- FD-10's `add_patient_note`.
+- FD-5's `recordAudit`.
+- FD-3's clock and practice profile.
+
 ## Remaining contracts
 
 Written before each dispatch, in this file, in the format above.
@@ -3901,8 +4087,10 @@ Cross-task facts found while writing the contracts above; each goes into the nam
      y empezó a sangrar mucho donde me sacaron la muela, no se detiene", "After flossing my gum started gushing blood
      and it won't stop". Item 2's classifier test then uses a wording still missed at FD-30's tip.
 - FD-33 (install seed): the scenario keys FD-31 reads — `cancellation_fill` (auto) — and FD-30's `ReplyResponder` order
-  (FD-31's `offerResponder` first).
-- FD-35 (Today v1): the open chair time tile reads FD-28's `openChairTime` and FD-31's `listOpenFills(db, date)`.
+  (FD-31's `offerResponder` first, then FD-32's `callbackResponder`); Atlantic's Billing callback hours (`callback_hours`).
+- FD-35 (Today v1): the open chair time tile reads FD-28's `openChairTime` and FD-31's `listOpenFills(db, date)`; the
+  callbacks tile reads FD-32's `listCallbacks(db, date, profile)` and records outcomes through its route.
+- FD-41 (teams and promise settings): the callback hours editor per team, on FD-32's `GET`/`PUT /api/callbacks/hours`.
 - FD-69 (online booking): the 10-minute hold's "reply YES" is a second `ReplyResponder` (FD-30), after FD-31's;
   FD-16's opt-in no longer takes a YES from an address that is not opted out.
 - FD-38 (guardrails screen), from FD-27's narrow re-review (`.agents/FD-27/narrow-review.md`, finding 2): a line break

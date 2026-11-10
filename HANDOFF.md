@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation
-next: FD-5 (SEC), FD-53 and FD-17 build · contracts FD-31 onward
+next: FD-5 (SEC) and FD-53 review, FD-17 build · contracts FD-33 onward
 tests: main · server 846 passed | 3 todo · web 104/104 · smoke 2/2 (2026-11-10 10:07, quick gate after FD-10)
-updated: 2026-11-10 10:11 +04
+updated: 2026-11-10 10:22 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -28,20 +28,17 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
 - FD-17 · Patient simulator and Dentrix appointment book — `implementer`, worktree isolation, from `487c1dc`,
   id `a4a28ef41aeffb6ae`, dispatched 10:08 (progress `.agents/FD-17/progress.md`, red `red.log`, gate `gate.log`; hand-back →
   `.agents/FD-17/report.md`). Then a `reviewer`.
-- FD-5 · Audit log (SEC) — general-purpose opus high, worktree isolation, from `dcc3e61`, id `a1f40aa4c3e1717ff`, dispatched 09:58
-  (progress `.agents/FD-5/progress.md`, red `red.log`, gate `gate.log`; hand-back → `.agents/FD-5/report.md`). Then a
-  SEC review (general-purpose opus high, runs `plants/audit.plants.json`).
+- FD-5 · Audit log (SEC) — general-purpose opus high, worktree isolation, from `dcc3e61`, id `a1f40aa4c3e1717ff`, dispatched 09:58;
+  handed back 10:13 (`.agents/FD-5/report.md`: 3 commits to `d3b18fe`, gate green, 12 plants unrun). SEC review
+  (general-purpose opus high; plants in `~/Developer/fd5-plants`) id `ace2fd58ddcaa413f`, dispatched 10:17 (progress
+  `.agents/FD-5/review-progress.md`; report → `.agents/FD-5/review.md`).
 - FD-53 · Mock eligibility, payer portals and referral network — `implementer`, worktree isolation, from `dcc3e61`,
-  id `a132d77b9a781c03c`, dispatched 09:58 (progress `.agents/FD-53/progress.md`, red `red.log`, gate `gate.log`; hand-back →
-  `.agents/FD-53/report.md`). Then a `reviewer`.
-- Merged (earlier merge notes: `docs/handoff-archive.md`): FD-8, FD-1, FD-2, FD-4, FD-3, FD-7, FD-9, FD-91; FD-13
-  09:54 as `1227e0d` (review APPROVED; union driver garbled `mocks/modules.ts`, fixed by hand; quick gate server
-  761/761, web 104/104, smoke 2/2, `.agents/FD-13/merge-gate.log`); FD-27 09:56 as `585437d` (narrow re-review;
-  check 1's stray space restored in `a78e69d`; quick gate server 828 passed | 3 todo, web 104/104, smoke 2/2,
-  `.agents/FD-27/merge-gate.log`). Full gate on `585437d` in `~/Developer/dental-gate` green 09:57: server 828
-  passed | 3 todo (831), web 104/104, smoke 2/2 (`.agents/FD-27/full-gate.log`). Both worktrees removed. FD-10 10:07 as
-  `487c1dc` (review APPROVED, `.agents/FD-10/review.md`; quick gate server 846 passed | 3 todo, web 104/104, smoke
-  2/2, `.agents/FD-10/merge-gate.log`); worktree removed. Merges since the last full gate: 1.
+  id `a132d77b9a781c03c`, dispatched 09:58; handed back 10:13 (`.agents/FD-53/report.md`: 6 commits to
+  `13264a7`, gate green). `reviewer` id `a02f4049f9221ae6e`, dispatched 10:17, with a trial
+  merge onto main in `~/Developer/fd53-merge` (progress `.agents/FD-53/review-progress.md`; report → `.agents/FD-53/review.md`).
+- Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
+  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`). Last full gate:
+  `585437d` green 09:57 (`.agents/FD-27/full-gate.log`). Merges since the last full gate: 1.
 Uncommitted: HANDOFF.md (this note).
 
 Next steps:
@@ -55,7 +52,7 @@ Next steps:
    first): FD-6 and FD-11 after FD-5; FD-90 and FD-14 after FD-6; FD-12 after FD-9 + FD-11; FD-17 after FD-10 +
    FD-13; FD-28 after FD-12; FD-15 after FD-11, FD-12, FD-13, FD-14; FD-18 after FD-10, FD-12, FD-91; then FD-16,
    FD-19–FD-26, FD-92 and on by their dependencies.
-5. Contracts in the plan: FD-1–FD-31, FD-53, FD-90, FD-91, FD-92. Next to write, in dispatch order: FD-32 onward.
+5. Contracts in the plan: FD-1–FD-32, FD-53, FD-90, FD-91, FD-92. Next to write, in dispatch order: FD-33 onward.
 6. Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — published 08:00 (snapshot 07:59, FD-4 merged).
    Data script and page in `.agents/article/` (`python3 -I .agents/article/progress-data.py <out-dir> --print`; update
    its BRANCHES / MERGED_CODE first). To refresh: upload the 8 JSON files as assets, `set` each `datasets/<id>` with the
@@ -82,7 +79,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-2 | Contracts by area, route registry, union merge | done | 2026-11-10 07:12 | 2026-11-10 07:41 |
 | FD-3 | Clock, practice profile and local time, US phone region, fictional-data mode | done | 2026-11-10 07:42 | 2026-11-10 08:21 |
 | FD-4 | Theme (light/dark), brand and navigation shell | done | 2026-11-10 07:12 | 2026-11-10 07:58 |
-| FD-5 | Audit log | active | 2026-11-10 09:58 | |
+| FD-5 | Audit log | review | 2026-11-10 09:58 | |
 | FD-6 | Staff, roles, break-glass owner, Atlantic staff seed | todo | | |
 | FD-90 | Staff password sign-in and team management | todo | | |
 | FD-91 | Mock Dentrix visit history before the window | done | 2026-11-10 08:46 | 2026-11-10 09:30 |
@@ -132,7 +129,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-50 | Balance reminders | todo | | |
 | FD-51 | Report engine and the morning huddle | todo | | |
 | FD-52 | Treatment list, AR aging and weekly summary | todo | | |
-| FD-53 | Mock eligibility, payer portals and referral network | active | 2026-11-10 09:58 | |
+| FD-53 | Mock eligibility, payer portals and referral network | review | 2026-11-10 09:58 | |
 | FD-54 | Exception engine and eligibility | todo | | |
 | FD-55 | Prior authorization: AHCCCS and VA | todo | | |
 | FD-56 | Referrals | todo | | |
@@ -199,21 +196,10 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   a template dynamic import over a folder is globbed at compile time, so a file added later is "unknown" until the
   test file changes. Folder-scanning tests import by file URL at run time (`75fea26`); new ones must too.
 
-- 2026-11-10 08:35 · FD-7: the mocks store's `reset` clears documents and changes but sequence numbers keep rising, so a
-  sync cursor held across a reset cannot miss new changes (implementer's call, accepted; FD-18 relies on it).
-
 - 2026-11-10 08:47 · FD-91 added (orchestrator): the mock Dentrix holds visits only three weeks either side of today, so
   most patients would show no visit history, against G3 and the user's "all the patients and their visit histories".
   FD-91 adds three years of completed past visits to FD-8's generator in its own random stream (every existing value
   byte-identical, pinned by a hash). Additive, mocks only; FD-18's full sync walks it.
-- 2026-11-10 08:47 · FD-7 fix round (`.agents/FD-7/review.md`, decision at the end): mocks modules declare their secrets
-  (`MockModule.secrets`, read with `ctx.secret`), the harness generates them and takes env overrides, so later mocks
-  tasks never edit the harness.
-
-- 2026-11-10 08:57 · FD-91 (orchestrator; `.agents/FD-91/report.md`, end): a `last_visit` on a closed day keeps its
-  visit there; completed treatment items newer than `last_visit` get no visit; patients last seen inside the window
-  also get history, chained back from their earliest window hygiene visit (fix round).
-
 - 2026-11-10 09:07 · FD-20 (orchestrator): the Patients screen lists Dentrix patients only; a non-patient contact is a
   conversation with no patient and stays in the inbox (spec §6.8's "adds a non-patient contact" is starting a
   conversation to an address, FD-26). FD-19 gained `recall.booked`, upcoming visits and a conversations route for
@@ -225,16 +211,6 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   typed on the business phone is a new actor, `business_phone` (FD-14), and resets the reply cap (FD-16).
 
 
-- 2026-11-10 09:52 · FD-13 merges as approved. Major 1 (FD-15 checked freshness against the demo clock) is fixed in the plan:
-  FD-15 verifies with `realNowMs()` and tests a demo offset. Minor 3 (simulate input) goes to FD-17; minors 1, 2, 4
-  and 5 to Follow-ups. Its `list_changes` note is not a bug: FD-9's contract makes `last_seq` the head and pages by
-  the last returned `seq`, which is what FD-18 does.
-
-- 2026-11-10 10:07 · FD-10 merges as approved; both questions confirmed (new change kinds; the matched carrier shown for an HMO
-  ask). M1: FD-18 stores the answer's `last_seq` when a page is not full (the reviewer's recommendation; FD-9's `last_seq`
-  stays the head). Minors 1, 2, 6 go into FD-17 (it already edits the Dentrix module), 3–5 into FD-29 (cancel without a
-  note, records mapping, a replayed booking checked against the visit's status).
-
 - 2026-11-10 10:11 · FD-31 contract (my calls): a YES or NO to a waitlist offer is read in code through a new FD-30 seam, reply
   responders, never by the model; FD-16's opt-in keywords (YES among them) act only on an opted-out address, or every
   "Reply YES" would be swallowed. No unsolicited "it's taken" text, since each candidate already had the day's one
@@ -242,6 +218,20 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   run when staff approve it (FD-30), so a records request is actually made; approval stands in for the 30-minute
   identity window. Fills run only while the `cancellation_fill` scenario is auto. FD-31 now depends on FD-30 and takes
   migration 016 (next free: 017).
+
+- 2026-11-10 10:15 · FD-5's questions go to its SEC reviewer: phone-shaped all-digit values (7+ digits) in audit details,
+  growth from unauthenticated failed sign-ins (10 a minute per IP), and the `+971` / `example.test` test helpers
+  (Prima's, a later cleanup). FD-53 (my call): D0330 counts in a rolling 3-year window ending on the date of service,
+  and `next_eligible_on` is the oldest counted service plus 3 years, as a payer would say it; the fixed calendar
+  blocks it built (2026's pano eligible again 2028-01-01) would read wrong to an office manager. D0274 stays one per
+  calendar year. Its duplicated `tool()` factory and hash helper wait for a later cleanup.
+
+- 2026-11-10 10:22 · FD-32 contract (my calls): the money handoff offers the next two Billing callback times through a new
+  FD-30 seam (handoff offers) and reads the pick through a reply responder; while the assistant is paused, reply
+  responders still run (nothing else does), so a patient can answer an offer we made; FD-31 skips a candidate whose
+  conversation has the assistant off. Booking sets the callback promise on the item and on the patient's conversation
+  so the handoff's 15-minute promise does not breach while the call waits. Lead time 30 minutes; one call per
+  15-minute slot by default. FD-32 depends on FD-30 and takes migration 017 (next free: 018).
 
 ## Follow-ups
 - FD-13 review minors (`.agents/FD-13/review.md`): (1) no test for a reset during a delivery attempt
