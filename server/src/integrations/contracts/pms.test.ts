@@ -27,22 +27,42 @@ const READ_TOOLS = [
   'check_insurance_participation',
   'list_changes',
   'get_appointments',
+  'list_patient_notes',
+];
+
+const WRITE_TOOLS = [
+  'book_appointment',
+  'reschedule_appointment',
+  'confirm_appointment',
+  'cancel_appointment',
+  'add_to_waitlist',
+  'remove_from_waitlist',
+  'register_new_patient',
+  'update_patient',
+  'set_contact_preference',
+  'add_patient_note',
+  'create_records_request',
 ];
 
 const entries = (): [string, (typeof PMS_TOOLS)[keyof typeof PMS_TOOLS]][] =>
   Object.entries(PMS_TOOLS) as [string, (typeof PMS_TOOLS)[keyof typeof PMS_TOOLS]][];
 
 describe('the PMS tool contract', () => {
-  it('every read tool has an input and an output schema and a description', () => {
-    const read = entries().filter(([, t]) => t.kind === 'read');
-    expect(read.map(([name]) => name).sort()).toEqual([...READ_TOOLS].sort());
-    for (const [name, tool] of read) {
+  it('every tool has an input and an output schema and a description, and every write an idempotency key', () => {
+    const all = entries();
+    expect(all.filter(([, t]) => t.kind === 'read').map(([name]) => name).sort()).toEqual([...READ_TOOLS].sort());
+    expect(all.filter(([, t]) => t.kind === 'write').map(([name]) => name).sort()).toEqual([...WRITE_TOOLS].sort());
+    for (const [name, tool] of all) {
       expect(tool.input, name).toBeInstanceOf(z.ZodObject);
       expect(tool.output, name).toBeInstanceOf(z.ZodObject); // FD-7 returns structuredContent for plain objects only
       expect(tool.description.trim().length, name).toBeGreaterThanOrEqual(20);
       expect(z.toJSONSchema(tool.input, { io: 'input' }).type, name).toBe('object');
       // the output schema is a real check: an empty object is not a valid answer
       expect(tool.output.safeParse({}).success, name).toBe(false);
+      if (tool.kind === 'write') {
+        const props = (z.toJSONSchema(tool.input, { io: 'input' }) as { properties: Record<string, { minLength?: number; maxLength?: number }> }).properties;
+        expect(props.idempotency_key, name).toMatchObject({ minLength: 8, maxLength: 128 });
+      }
     }
   });
 });
@@ -53,7 +73,7 @@ describe('the mock Dentrix against the contract', () => {
     for (const r of running.splice(0)) await r.close();
   });
 
-  it("the mock serves exactly the contract's read tools", async () => {
+  it("the mock serves exactly the contract's tools", async () => {
     const m = await startMocks({ modules: [dentrixModule] });
     running.push(m);
     const client = new Client({ name: 'test', version: '1.0.0' });
@@ -65,11 +85,11 @@ describe('the mock Dentrix against the contract', () => {
     try {
       const listed = (await client.listTools()).tools.map((t) => t.name).sort();
       const contract = entries()
-        .filter(([, t]) => t.kind === 'read')
         .map(([name]) => name)
         .sort();
       expect(listed).toEqual(contract);
-      expect(listed.length).toBeGreaterThan(0);
+      // counted from the independent lists as well as from the registry
+      expect(listed).toEqual([...READ_TOOLS, ...WRITE_TOOLS].sort());
     } finally {
       await client.close();
     }

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import {
+  PatientSummary,
   PMS_TOOLS,
   type Appointment,
   type Balance,
@@ -39,6 +40,8 @@ interface Session {
   /** Moves the mocks' clock (the test's own clock module) to a time on `date` in Phoenix. */
   clock(time: string, date?: string): void;
   call<N extends PmsToolName>(name: N, args: In<N>): Promise<Out<N>>;
+  /** The answer exactly as sent (`structuredContent`), not parsed: parsing strips keys the contract does not list. */
+  raw(name: PmsToolName, args: unknown): Promise<unknown>;
   fail(name: PmsToolName, args: unknown): Promise<{ code: string; message: string }>;
 }
 
@@ -73,6 +76,11 @@ async function boot(env?: Record<string, string>): Promise<Session> {
       const result = await client.callTool({ name, arguments: args as Record<string, unknown> });
       expect(result.isError, `${name} answered with ${JSON.stringify(result.structuredContent)}`).toBeFalsy();
       return def.output.parse(result.structuredContent) as Out<typeof name>;
+    },
+    async raw(name, args) {
+      const result = await client.callTool({ name, arguments: args as Record<string, unknown> });
+      expect(result.isError, `${name} answered with ${JSON.stringify(result.structuredContent)}`).toBeFalsy();
+      return result.structuredContent;
     },
     async fail(name, args) {
       const result = await client.callTool({ name, arguments: args as Record<string, unknown> });
@@ -219,6 +227,19 @@ describe('find_patient', () => {
     expect(one.matches.map((p) => p.id)).toContain(member.id);
 
     expect((await s.call('find_patient', { phone: '+16025559999' })).matches).toEqual([]);
+  });
+
+  it('find_patient sends exactly the summary fields', async () => {
+    const s = await boot();
+    const member = must(ds.patients.find((p) => p.household_id !== null && p.phone !== null));
+    const wanted = Object.keys(PatientSummary.shape).sort();
+    expect(wanted.length).toBeLessThan(Object.keys(member).length); // the summary really is narrower than a record
+    // the raw answer, not the parsed one: a handler that sends whole records would still parse down to the summary
+    for (const args of [{ phone: member.phone as string }, { first_name: member.first_name, last_name: member.last_name }]) {
+      const raw = (await s.raw('find_patient', args)) as { matches: Record<string, unknown>[] };
+      expect(raw.matches.length).toBeGreaterThanOrEqual(1);
+      for (const p of raw.matches) expect(Object.keys(p).sort()).toEqual(wanted);
+    }
   });
 
   it('matches names and date of birth regardless of case and accents', async () => {
@@ -631,23 +652,39 @@ describe('check_insurance_participation', () => {
   it('knows the in-network carriers', async () => {
     const s = await boot();
     const check = (carrier: string, plan_type?: 'ppo' | 'hmo' | 'ahcccs' | 'va') => s.call('check_insurance_participation', { carrier, ...(plan_type ? { plan_type } : {}) });
-    expect(await check('Delta Dental PPO')).toEqual({ in_network: true, carrier: 'Delta Dental PPO' });
-    expect(await check('Aetna')).toEqual({ in_network: false, carrier: null });
+    expect(await check('Delta Dental PPO')).toEqual({ in_network: true, carrier: 'Delta Dental PPO', plan_types: ['ppo'] }); // the full name carries its plan
+    expect(await check('Aetna')).toEqual({ in_network: false, carrier: null, plan_types: null });
     for (const name of ['Cigna Dental PPO', 'MetLife PPO', 'Guardian', 'AHCCCS', 'VA Community Care']) {
-      expect(await check(name), name).toEqual({ in_network: true, carrier: name });
+      expect(await check(name), name).toEqual({ in_network: true, carrier: name, plan_types: name.endsWith('PPO') ? ['ppo'] : null });
     }
     // case, accents and stray spaces do not matter
-    expect(await check('  DELTA dental ppo ')).toEqual({ in_network: true, carrier: 'Delta Dental PPO' });
-    expect(await check('Guardían')).toEqual({ in_network: true, carrier: 'Guardian' });
-    expect(await check('ahcccs')).toEqual({ in_network: true, carrier: 'AHCCCS' });
+    expect(await check('  DELTA dental ppo ')).toEqual({ in_network: true, carrier: 'Delta Dental PPO', plan_types: ['ppo'] });
+    expect(await check('Guardían')).toEqual({ in_network: true, carrier: 'Guardian', plan_types: null });
+    expect(await check('ahcccs')).toEqual({ in_network: true, carrier: 'AHCCCS', plan_types: null });
     // the carrier names on the charts (insurance.carrier) resolve too; half a name does not
-    expect(await check('Delta Dental', 'ppo')).toEqual({ in_network: true, carrier: 'Delta Dental PPO' });
-    expect(await check('Delta Dental', 'hmo')).toEqual({ in_network: false, carrier: null });
-    expect(await check('Delta')).toEqual({ in_network: false, carrier: null });
-    expect(await check('Guardian', 'hmo')).toEqual({ in_network: true, carrier: 'Guardian' });
+    expect(await check('Delta Dental', 'ppo')).toEqual({ in_network: true, carrier: 'Delta Dental PPO', plan_types: ['ppo'] });
+    expect(await check('Delta Dental', 'hmo')).toEqual({ in_network: false, carrier: 'Delta Dental PPO', plan_types: ['ppo'] });
+    expect(await check('Delta')).toEqual({ in_network: false, carrier: null, plan_types: null });
+    expect(await check('Guardian', 'hmo')).toEqual({ in_network: true, carrier: 'Guardian', plan_types: null });
     expect((await s.fail('check_insurance_participation', { carrier: '' })).code).toBe('invalid_args');
     // every carrier on the seeded charts is one the practice takes
     for (const p of ds.patients) if (p.insurance) expect((await check(p.insurance.carrier, p.insurance.plan_type)).in_network, p.insurance.carrier).toBe(true);
+  });
+
+  it('participation without a plan type is unknown for a carrier taken only for some plans', async () => {
+    const s = await boot();
+    const check = (args: In<'check_insurance_participation'>) => s.call('check_insurance_participation', args);
+    expect(await check({ carrier: 'Delta Dental' })).toEqual({ in_network: null, carrier: 'Delta Dental PPO', plan_types: ['ppo'] });
+    expect((await check({ carrier: 'Delta Dental', plan_type: 'ppo' })).in_network).toBe(true);
+    expect((await check({ carrier: 'Delta Dental', plan_type: 'hmo' })).in_network).toBe(false);
+    // the same for the other carriers taken for one plan type only
+    expect((await check({ carrier: 'Cigna Dental' })).in_network).toBeNull();
+    expect((await check({ carrier: 'metlife' })).in_network).toBeNull();
+    // a carrier taken for every plan needs no plan type
+    expect(await check({ carrier: 'Guardian' })).toEqual({ in_network: true, carrier: 'Guardian', plan_types: null });
+    expect((await check({ carrier: 'Guardian', plan_type: 'hmo' })).in_network).toBe(true);
+    // nothing matched: no, with no plan types, whatever the plan type
+    expect(await check({ carrier: 'Aetna', plan_type: 'ppo' })).toEqual({ in_network: false, carrier: null, plan_types: null });
   });
 });
 

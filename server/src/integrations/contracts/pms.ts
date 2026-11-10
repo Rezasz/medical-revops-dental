@@ -261,7 +261,18 @@ export const FreeInterval = z.object({
 });
 export type FreeInterval = z.infer<typeof FreeInterval>;
 
-export const PMS_CHANGE_KINDS = ['patient', 'appointment', 'treatment_plan', 'balance', 'waitlist', 'document', 'incomplete_note'] as const;
+// A note and a records request are written by the app and change nothing else on the chart, so each is its own kind.
+export const PMS_CHANGE_KINDS = [
+  'patient',
+  'appointment',
+  'treatment_plan',
+  'balance',
+  'waitlist',
+  'document',
+  'incomplete_note',
+  'patient_note',
+  'records_request',
+] as const;
 export const PmsChangeKind = z.enum(PMS_CHANGE_KINDS);
 export type PmsChangeKind = z.infer<typeof PmsChangeKind>;
 
@@ -275,6 +286,46 @@ export const PmsChange = z.object({
   patient_id: z.string().nullable(),
 });
 export type PmsChange = z.infer<typeof PmsChange>;
+
+export const PatientNote = z.object({
+  id: z.string(),
+  patient_id: z.string(),
+  created_at: IsoTimestamp,
+  author: z.enum(['assistant', 'staff']),
+  category: z.enum(['general', 'callback', 'billing', 'clinical']),
+  text: z.string(),
+});
+export type PatientNote = z.infer<typeof PatientNote>;
+
+export const RecordsRecipient = z.object({
+  name: z.string(),
+  kind: z.enum(['dentist', 'specialist', 'patient', 'insurer', 'other']),
+  email: z.string().optional(),
+  fax: z.string().optional(),
+});
+export type RecordsRecipient = z.infer<typeof RecordsRecipient>;
+
+export const RecordsRequest = z.object({
+  id: z.string(),
+  patient_id: z.string(),
+  recipient: RecordsRecipient,
+  document_ids: z.union([z.array(z.string()), z.literal('all')]),
+  status: z.literal('pending'),
+  created_at: IsoTimestamp,
+});
+export type RecordsRequest = z.infer<typeof RecordsRequest>;
+
+/** Every write carries a key: the same key with the same arguments answers the first result and writes nothing. */
+const writeInput = <S extends z.ZodRawShape>(shape: S) => z.strictObject({ ...shape, idempotency_key: z.string().min(8).max(128) });
+const NoteText = z.string().max(500);
+const Name = z.string().trim().min(1).max(100);
+const ContactFields = {
+  phone: E164.optional(),
+  email: z.email().max(200).optional(),
+  preferred_channel: Patient.shape.preferred_channel.optional(),
+  preferred_language: Patient.shape.preferred_language.optional(),
+};
+const AppointmentSlot = { date: LocalDate, start: LocalTime, end: LocalTime };
 
 const AppointmentStatus = Appointment.shape.status;
 
@@ -305,7 +356,7 @@ export const PMS_TOOLS = {
   ),
   list_patients: pmsTool(
     'read',
-    'Patients ordered by (updated_at, id), optionally only those updated at or after a time. Page with the opaque cursor from the previous answer; limit 1-200, default 100.',
+    'Patients ordered by (updated_at, id), optionally only those updated at or after a time (UTC, written with a trailing Z). Page with the opaque cursor from the previous answer; limit 1-200, default 100.',
     z.strictObject({ updated_since: IsoTimestamp.optional(), cursor: z.string().min(1).max(500).optional(), limit: z.number().int().min(1).max(200).default(100) }),
     z.object({ patients: z.array(Patient), next_cursor: z.string().nullable() }),
   ),
@@ -367,9 +418,15 @@ export const PMS_TOOLS = {
   ),
   check_insurance_participation: pmsTool(
     'read',
-    'Whether the practice is in network with an insurance carrier (name matched ignoring case and accents; plan type narrows a carrier that is in network for some plans only).',
+    'Whether the practice is in network with an insurance carrier (name matched ignoring case and accents). plan_types lists the plan types taken for the matched carrier (null when every plan is taken, or nothing matched). A carrier taken for some plan types only is in_network null until a plan_type is given, then true when that plan type is taken and false when it is not.',
     z.strictObject({ carrier: Text, plan_type: Insurance.shape.plan_type.optional() }),
-    z.object({ in_network: z.boolean(), carrier: z.string().nullable() }),
+    z.object({ in_network: z.boolean().nullable(), carrier: z.string().nullable(), plan_types: z.array(Insurance.shape.plan_type).nullable() }),
+  ),
+  list_patient_notes: pmsTool(
+    'read',
+    "A patient's notes, newest first.",
+    z.strictObject({ patient_id: Id }),
+    z.object({ notes: z.array(PatientNote) }),
   ),
   list_changes: pmsTool(
     'read',
@@ -382,6 +439,91 @@ export const PMS_TOOLS = {
     'Appointments by id; ids that do not exist are listed in missing rather than failing the call.',
     z.strictObject({ ids: z.array(Id).min(1).max(100) }),
     z.object({ appointments: z.array(Appointment), missing: z.array(z.string()) }),
+  ),
+  // ---------------------------------------------------------------------------------------- writes
+  book_appointment: pmsTool(
+    'write',
+    "Book a visit. The time must sit inside one non-lunch block of the provider, overlap no live visit of the provider or the room, and start after now (practice time). Which visit types may use which block is the caller's rule.",
+    writeInput({
+      patient_id: Id,
+      provider_id: Id,
+      operatory_id: Id,
+      ...AppointmentSlot,
+      type: AppointmentType,
+      procedures: z.array(z.string().min(1).max(40)).max(20).optional(),
+      booked_by: Appointment.shape.booked_by,
+      note: NoteText.optional(),
+    }),
+    z.object({ appointment: Appointment }),
+  ),
+  reschedule_appointment: pmsTool(
+    'write',
+    'Move a scheduled or confirmed visit to a new time, optionally with another provider or room. The rules of a booking apply and the status goes back to scheduled.',
+    writeInput({ appointment_id: Id, ...AppointmentSlot, provider_id: Id.optional(), operatory_id: Id.optional() }),
+    z.object({ appointment: Appointment }),
+  ),
+  confirm_appointment: pmsTool('write', 'Mark a scheduled visit confirmed.', writeInput({ appointment_id: Id }), z.object({ appointment: Appointment })),
+  cancel_appointment: pmsTool(
+    'write',
+    'Cancel a visit and free its time. Cancelling a cancelled visit returns it unchanged.',
+    writeInput({ appointment_id: Id, reason: z.enum(['patient', 'practice']), note: NoteText.optional() }),
+    z.object({ appointment: Appointment }),
+  ),
+  add_to_waitlist: pmsTool(
+    'write',
+    'Put an active patient on the waitlist for an appointment type.',
+    writeInput({
+      patient_id: Id,
+      appointment_type: AppointmentType,
+      provider_id: Id.optional(),
+      preferred_days: WaitlistEntry.shape.preferred_days.optional(),
+      preferred_from: LocalTime.optional(),
+      preferred_to: LocalTime.optional(),
+      emergency: z.boolean().optional(),
+      note: NoteText.optional(),
+    }),
+    z.object({ entry: WaitlistEntry }),
+  ),
+  remove_from_waitlist: pmsTool('write', 'Remove a waitlist entry.', writeInput({ entry_id: Id }), z.object({ removed: z.literal(true) })),
+  register_new_patient: pmsTool(
+    'write',
+    'Register a patient. An exact first name, last name and date of birth match (ignoring case and accents) returns the existing patient with created false.',
+    writeInput({ first_name: Name, last_name: Name, date_of_birth: LocalDate, ...ContactFields, insurance: Insurance.nullable().optional() }),
+    z.object({ patient: Patient, created: z.boolean() }),
+  ),
+  update_patient: pmsTool(
+    'write',
+    "Change a patient's phone, email, preferred channel or preferred language. Names and dates of birth are changed by staff in Dentrix only.",
+    writeInput({ patient_id: Id, changes: z.strictObject(ContactFields) }),
+    z.object({ patient: Patient }),
+  ),
+  set_contact_preference: pmsTool(
+    'write',
+    'Record whether the practice may contact a patient on a channel (allowed false is an opt-out).',
+    writeInput({ patient_id: Id, channel: z.enum(['sms', 'email', 'phone']), allowed: z.boolean() }),
+    z.object({ patient: Patient }),
+  ),
+  add_patient_note: pmsTool(
+    'write',
+    "Add a note to a patient's chart (1-2000 characters).",
+    writeInput({ patient_id: Id, text: z.string().min(1).max(2000), author: PatientNote.shape.author, category: PatientNote.shape.category }),
+    z.object({ note: PatientNote }),
+  ),
+  create_records_request: pmsTool(
+    'write',
+    "Ask the front desk to send a patient's records to a recipient: some documents of the chart by id, or all of them. The request stays pending until staff act.",
+    writeInput({
+      patient_id: Id,
+      recipient: z.strictObject({
+        name: Name,
+        kind: RecordsRecipient.shape.kind,
+        email: z.email().max(200).optional(),
+        fax: z.string().trim().min(1).max(40).optional(),
+      }),
+      document_ids: z.union([z.array(Id).max(100), z.literal('all')]),
+      note: NoteText.optional(),
+    }),
+    z.object({ request: RecordsRequest }),
   ),
 } as const;
 export type PmsToolName = keyof typeof PMS_TOOLS;

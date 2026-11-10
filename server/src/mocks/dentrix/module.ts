@@ -2,6 +2,7 @@ import { generateDentrixDataset } from './generate.js';
 import type { MockContext, MockModule } from '../app.js';
 import { mountMcpServer } from '../mcp.js';
 import { READ_TOOLS } from './read.js';
+import { WRITE_TOOLS } from './write.js';
 
 /** Writes the whole dataset in one transaction. Runs on first boot and after every `POST /admin/reset`. */
 function seedDentrix(ctx: MockContext): void {
@@ -29,6 +30,6 @@ export const dentrixModule: MockModule = {
   register(app, ctx) {
     // A store that already holds a practice keeps what it has (including staff-made changes); reset reseeds it.
     if (ctx.store.get('practice', 'practice') === null) seedDentrix(ctx);
-    mountMcpServer(app, ctx, { path: '/mcp/dentrix', name: 'dentrix', token: ctx.token('dentrix'), tools: READ_TOOLS });
+    mountMcpServer(app, ctx, { path: '/mcp/dentrix', name: 'dentrix', token: ctx.token('dentrix'), tools: [...READ_TOOLS, ...WRITE_TOOLS] });
   },
 };

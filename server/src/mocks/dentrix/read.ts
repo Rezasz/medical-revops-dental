@@ -8,6 +8,7 @@ import {
   type Operatory,
   type Patient,
   type PatientDocument,
+  type PatientNote,
   type PmsToolName,
   type Practice,
   type Provider,
@@ -22,8 +23,9 @@ import { MockToolError, type MockTool } from '../mcp.js';
 import { checkParticipation, fold } from './insurance.js';
 
 // The read half of the PMS contract, served from the mocks store (kinds: practice, provider, operatory, block,
-// patient, appointment, treatment_plan, balance [keyed by patient id], waitlist, document, incomplete_note).
-// Errors carry a fixed phrase, never an id's owner or any patient detail.
+// patient, appointment, treatment_plan, balance [keyed by patient id], waitlist, document, incomplete_note; the write
+// half adds patient_note, records_request, tombstone and idempotency). Errors carry a fixed phrase, never an id's
+// owner or any patient detail.
 
 type ReadToolName = {
   [N in PmsToolName]: (typeof PMS_TOOLS)[N]['kind'] extends 'read' ? N : never;
@@ -32,20 +34,26 @@ type Args<N extends PmsToolName> = z.output<(typeof PMS_TOOLS)[N]['input']>;
 type Answer<N extends PmsToolName> = z.input<(typeof PMS_TOOLS)[N]['output']>;
 type Handler<N extends PmsToolName> = (args: Args<N>, ctx: MockContext) => Answer<N>;
 
-const cmp = (a: string | number, b: string | number): number => (a < b ? -1 : a > b ? 1 : 0);
-const minutes = (t: string): number => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const cmp =(a: string | number, b: string | number): number => (a < b ? -1 : a > b ? 1 : 0);
+export const minutes = (t: string): number => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 const clock = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
 /** Date and start, then id: the ids of generated history (`apt_h…`) do not sort with the window's (`appt_…`). */
 const byTime = (a: Appointment, b: Appointment): number => cmp(a.date, b.date) || cmp(a.start, b.start) || cmp(a.id, b.id);
 
-function requirePatient(ctx: MockContext, id: string): Patient {
+/**
+ * Where a write leaves the patient of a record it is about to remove: the change log keeps the kind and id of a
+ * delete, but the body is gone, so `list_changes` reads the owner from here.
+ */
+export const tombstoneId = (kind: string, id: string): string => `${kind}:${id}`;
+
+export function requirePatient(ctx: MockContext, id: string): Patient {
   const patient = ctx.store.get<Patient>('patient', id);
   if (!patient) throw new MockToolError('not_found', 'patient not found');
   return patient;
 }
 
-function requireProvider(ctx: MockContext, id: string | undefined): void {
+export function requireProvider(ctx: MockContext, id: string | undefined): void {
   if (id !== undefined && ctx.store.get<Provider>('provider', id) === null) throw new MockToolError('not_found', 'provider not found');
 }
 
@@ -68,7 +76,7 @@ function decodeCursor(text: string): { t: number; i: string } {
 // ------------------------------------------------------------------------------------------------ free time
 
 /** The practice's current minute of the day, rounded up so a slot never starts before now. */
-function practiceNow(ctx: MockContext): { date: string; minute: number } {
+export function practiceNow(ctx: MockContext): { date: string; minute: number } {
   const at = now();
   const parts = localParts(at, ctx.env.MOCKS_TIME_ZONE);
   const partial = at.getUTCSeconds() > 0 || at.getUTCMilliseconds() > 0;
@@ -271,6 +279,16 @@ const handlers: { [N in ReadToolName]: Handler<N> } = {
 
   check_insurance_participation: (args) => checkParticipation(args.carrier, args.plan_type),
 
+  list_patient_notes(args, ctx) {
+    requirePatient(ctx, args.patient_id);
+    // Newest first. Ids are numbered in the order the notes were written, so they settle notes made in one minute.
+    const notes = ctx.store
+      .list<PatientNote>('patient_note')
+      .filter((n) => n.patient_id === args.patient_id)
+      .sort((a, b) => cmp(b.created_at, a.created_at) || cmp(b.id, a.id));
+    return { notes };
+  },
+
   list_changes(args, ctx) {
     const log = ctx.store.changesSince(0);
     const kinds = new Set<string>(args.kinds ?? PMS_CHANGE_KINDS);
@@ -301,12 +319,14 @@ const handlers: { [N in ReadToolName]: Handler<N> } = {
 
 /**
  * The patient a change belongs to. A removed record's body is gone from the store, so only a patient or a balance
- * (keyed by patient id) can still name its patient then.
+ * (keyed by patient id), or a record whose remover left a tombstone, can still name its patient then. That holds for
+ * the record's earlier creates and updates as well as for its delete.
  */
 function ownerOf(ctx: MockContext, change: { kind: string; id: string; op: string }): string | null {
   if (change.kind === 'patient' || change.kind === 'balance') return change.id;
-  if (change.op === 'delete') return null;
-  return ctx.store.get<{ patient_id?: string }>(change.kind, change.id)?.patient_id ?? null;
+  const stored = ctx.store.get<{ patient_id?: string }>(change.kind, change.id);
+  if (stored) return stored.patient_id ?? null;
+  return ctx.store.get<{ patient_id: string }>('tombstone', tombstoneId(change.kind, change.id))?.patient_id ?? null;
 }
 
 function toMockTool<N extends ReadToolName>(name: N): MockTool {
