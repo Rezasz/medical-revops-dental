@@ -5,3 +5,6 @@ web/src/app/nav.ts merge=union
 server/src/mocks/modules.ts merge=union
 server/test/access.ts merge=union
 web/src/features/patients/sections.tsx merge=union
+.gitattributes merge=union
+server/src/connectors/roles.ts merge=union
+server/src/connectors/seed.ts merge=union
