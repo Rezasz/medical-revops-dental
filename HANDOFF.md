@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M1 Practice system and channels → M2 Patients
-next: FD-29 fix 1, FD-96 fix 2, FD-97 review; then FD-98, FD-23–FD-26 and FD-92
+next: FD-29 fix 1, FD-24 building, FD-97 review; FD-96 re-review 2 next; then FD-98, FD-92, FD-25, FD-26, FD-99
 tests: main · server 1286 passed | 3 todo · web 152/152 · smoke 2/2 (2026-11-10 18:59, quick gate at f760be9 after FD-21; full gate green at 288adf2)
-updated: 2026-11-10 20:15 +04
+updated: 2026-11-10 20:24 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -43,7 +43,11 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   general-purpose opus high `a6cdb654fcb012256` 20:07: CHANGES REQUIRED, tests only — M1 and m1 closed, 45/45 project
   plants, but 8 of its 12 check-2 plants survive (N1 marks inside the word, N2 the selector ranges' far ends, N3 a
   literal U+2028 in the test source); 15.39 ms worst, bound 50 (`rereview.md`; its plants in `rereview-plants/`).
-  Fix 2 (the last) general-purpose opus high `ae1194ac0443daf2d` dispatched 20:14 → `fix2-report.md`, brief `fix2-brief.md`.
+  Fix 2 (the last) general-purpose opus high `ae1194ac0443daf2d` done 20:21: `764f5dc` tests only (N1 new test, N2 cases,
+  N3 escapes; 4 plants; all 8 missed plants red by hand), gate green (server 1315 passed | 3 todo) (`fix2-report.md`).
+  Re-review 2 (SEC) waits for a slot: brief `rereview2-brief.md` → `rereview2.md`, plants in `~/Developer/fd96-rr2-plants`.
+- FD-24 · Inbox API (std) — `implementer` `PENDING-24`, worktree `agent-PENDING-24`, base `BASE24`, dispatched 20:2x →
+  `report.md`; brief `.agents/FD-24/brief.md`.
 - FD-97 · The brand kit in the web app (std) — worktree `agent-a8a0bb9c22d8c5a22` (branch
   `worktree-agent-a8a0bb9c22d8c5a22`), base `f760be9`. Implement `a8a0bb9c22d8c5a22` done 20:07: 3 commits to `97b1758`,
   gate green (web 157/157); visual check had Patients only empty (mock CRM sync never imported in 80 s) (`report.md`).
@@ -63,9 +67,12 @@ Next steps:
 3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
    first (FD-22 checked 17:34: the contract's `gate/send.ts` is `gate/gate.ts`; `auth/pins.ts` and `handover/index.ts`
-   already call `sendToNumber`, settled in its brief). In build: FD-29 fix 1, FD-96 fix 2 (last); FD-97 in review. Ready next, in order:
-   FD-98 (SEC): brief ready in `.agents/FD-98/brief.md`; replace `BASE_SHA` and `MERGED_UP_TO` at dispatch. Then FD-23–FD-26, FD-92 and on, by their dependencies. FD-89 runs last.
-5. Contracts in the plan: FD-1–FD-62, FD-90–FD-95 (FD-95 added 16:44, `0da2f48`) (M4b integrated 13:4x). Next to write: M5 onward (FD-63+),
+   already call `sendToNumber`, settled in its brief). In build: FD-29 fix 1, FD-24; FD-97 in review; FD-96 re-review 2 waits for a slot. Ready next, in order:
+   FD-24 (std, on the Demo 1 path: FD-24 → FD-92 → FD-30) and FD-98 (SEC); briefs ready in `.agents/FD-24/brief.md` and
+   `.agents/FD-98/brief.md`; replace `BASE_SHA` and `MERGED_UP_TO` at dispatch. FD-24's contract took FD-16's
+   reconcile of sends left reserved (`25628a1`). Then FD-92, FD-25, FD-26, FD-99 and on, by their dependencies. FD-89
+   runs last.
+5. Contracts in the plan: FD-1–FD-62, FD-90–FD-99 (FD-99 added 20:2x, `8d81fdd`, with FD-29's and FD-30's amendments) (M4b integrated 13:4x). Next to write: M5 onward (FD-63+),
    before their dispatch. Dispatch orders for M3b, M4a and M4b are in the plan's notes.
 6. Mockup article (the user's 17:36 request, published 18:1x): https://claude.ai/artifact/VGyLSmFnexcccrqCihRxmh —
    the finished app's screens through one practice day, fictional names. Version 2 (18:27) wears the brand kit and
@@ -129,7 +136,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-99 | refreshPatient re-reads the visits the overview left out | todo | | |
 | FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | done | 2026-11-10 17:34 | 2026-11-10 18:31 |
 | FD-23 | Reply-time promises in business minutes; teams and labels API | done | 2026-11-10 12:38 | 2026-11-10 13:19 |
-| FD-24 | Inbox API | todo | | |
+| FD-24 | Inbox API | active | 2026-11-10 20:24 | |
 | FD-25 | Inbox web: list and thread | todo | | |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | done | 2026-11-10 06:34 | 2026-11-10 09:56 |
