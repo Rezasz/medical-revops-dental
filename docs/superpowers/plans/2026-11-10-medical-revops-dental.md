@@ -33,7 +33,7 @@ consultant (§11 and §11.1 are binding). Read the sections a task cites.
 - Practice time zone `America/Phoenix` (UTC−7 all year, no daylight saving). Every wall-clock read goes through
   `server/src/lib/clock.ts` once FD-3 lands.
 - Brand: product **Medical RevOps**, practice **Atlantic Dental**. No "Prima", "Lead Desk" or "Luxury" in UI copy.
-- Every outbound patient message goes through the send gate (`server/src/outbound/gate.ts`, FD-16); nothing else
+- Every outbound patient message goes through the send gate (`server/src/gate/gate.ts`, FD-16); nothing else
   calls a channel provider's `send`.
 - Logs, error bodies and the browser console carry ids and error-class names only — never names, phone numbers,
   emails, message text, notes or amounts.
@@ -70,7 +70,7 @@ These go first in every dispatch prompt, word for word.
 **Where things live**
 - Server areas are folders under `server/src/`: `lib/` (clock, phone, template, shared helpers), `practice/`,
   `audit/`, `auth/` + `staff/`, `integrations/` (store, registry, `contracts/<role>.ts` shared with the mocks),
-  `channels/`, `outbound/`, `crm/`, `conversations/`, `assistant/`, `scheduling/`, `workflows/`, `copilot/`, `calls/`,
+  `channels/`, `gate/`, `crm/`, `conversations/`, `assistant/`, `scheduling/`, `workflows/`, `copilot/`, `calls/`,
   `growth/`, `reports/`, `mocks/` (the second process). Web features are folders under `web/src/features/`.
 - API types: `server/src/contracts.ts` is a barrel over `server/src/contracts/*.ts` (after FD-2). An area adds its
   file `contracts/<area>.ts` exporting `<Area>Api` and `<AREA>_ROUTES`, and adds one line in each list of the barrel.

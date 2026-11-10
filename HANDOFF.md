@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M1 Practice system and channels → M2 Patients
-next: FD-16 and FD-19 in build; FD-29 after FD-16's merge
+next: FD-16 review, FD-19 in build; FD-29 after FD-16's merge
 tests: main · server 1216 passed | 3 todo · web 128/128 · smoke 2/2 (2026-11-10 15:55, full gate at aa26735 after FD-18)
-updated: 2026-11-10 15:58 +04
+updated: 2026-11-10 16:13 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -26,9 +26,13 @@ reuse-map.md).
 
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
 - FD-16 · Send gate: kill switch, window, caps, opt-outs, demo allowlist (SEC) — implementer `a425e87f30ce30d15` (general-purpose
-  opus high), worktree `agent-a425e87f30ce30d15` (branch `worktree-agent-a425e87f30ce30d15`), dispatched 15:40 → `report.md`. Carries n1–n7 (n6, n7 from FD-15's re-review).
-- FD-19 · Patients API with view audit (SEC) — implementer (general-purpose opus high, own worktree) dispatching
-  15:58 → `report.md`.
+  opus high), worktree `agent-a425e87f30ce30d15` (branch `worktree-agent-a425e87f30ce30d15`), dispatched 15:40 → `report.md`. Carries n1–n7 (n6, n7 from FD-15's re-review). Done 16:11: 2 commits
+  to `a427515`, gate green (server 1208 passed | 3 todo, web 128/128, smoke 2/2); 26 plants, unrun. It followed the
+  contract's `server/src/gate/` over Global Constraints' `outbound/` (plan amended 16:13). SEC review (general-purpose
+  opus high) dispatching 16:13 → `review.md`. Merge: FD-18 changed `services.ts`' `startBackgroundJobs`, `contracts/audit.ts`
+  and `labels.ts` since this branch's base: keep both sides.
+- FD-19 · Patients API with view audit (SEC) — implementer `a08e8fcbf00108d32` (general-purpose opus high),
+  worktree `agent-a08e8fcbf00108d32` (branch `worktree-agent-a08e8fcbf00108d32`), dispatched 15:58 → `report.md`.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1). Last full gate:
   `aa26735` (after FD-18) green 15:55 (`.agents/FD-18/full-gate.log`). Merges since then: none.
@@ -85,7 +89,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-13 | Mock SMS and email providers | done | 2026-11-10 09:16 | 2026-11-10 09:54 |
 | FD-14 | Conversation core (patient and operations kinds), teams, labels | done | 2026-11-10 11:55 | 2026-11-10 12:38 |
 | FD-15 | Channel abstraction and signed inbound webhooks | done | 2026-11-10 14:17 | 2026-11-10 15:38 |
-| FD-16 | Send gate: kill switch, window, caps, opt-outs, demo allowlist | active | 2026-11-10 15:40 | |
+| FD-16 | Send gate: kill switch, window, caps, opt-outs, demo allowlist | review | 2026-11-10 15:40 | |
 | FD-17 | Patient simulator and Dentrix appointment book (mocks pages) | done | 2026-11-10 10:08 | 2026-11-10 10:51 |
 | FD-18 | CRM sync from Dentrix | done | 2026-11-10 14:17 | 2026-11-10 15:56 |
 | FD-19 | Patients API with view audit | active | 2026-11-10 15:58 | |
