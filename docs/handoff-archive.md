@@ -2,7 +2,15 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
-## Moved 2026-11-11 01:47
+## Moved 2026-11-11 02:05
+
+From HANDOFF's Decisions; done, because FD-98 merged at 02:03:
+- 2026-11-10 23:15 · FD-98 before FD-30 (orchestrator's call). FD-98 waited for FD-30 only because they must never
+  run at once (shared `wa/inbound.ts`, `plants/gate.plants.json`) and FD-92 then held its other files. FD-92 has
+  merged and FD-30 now waits behind FD-99 and FD-101, so FD-98 takes the free build slot; FD-30 starts once FD-98 has
+  merged.
+
+## Moved 2026-11-11 01:46
 
 HANDOFF's merged list, up to FD-99. Merge notes are in `docs/handoff-archive.md`, the merge commits and
 `.agents/FD-N/merge-gate.log`:
