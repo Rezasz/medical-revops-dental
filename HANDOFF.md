@@ -3,7 +3,7 @@ status: active
 phase: FD · M0 Foundation → M1 Data and connectors
 next: FD-12, FD-90 (SEC) and FD-14 implementing · M4a contracts drafting
 tests: main · server 964 passed | 3 todo · web 113/113 · smoke 2/2 (2026-11-10 11:51, full gate after FD-6)
-updated: 2026-11-10 12:07 +04
+updated: 2026-11-10 12:14 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -30,8 +30,10 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
 - FD-14 · Conversation core (std) — `implementer` `a811629116ba89392` done 12:06: 1 commit `4450fe5`, gate green (server
   994 passed | 3 todo, web 113, smoke 2), report `.agents/FD-14/report.md` (171,866 tokens, 45 tool uses, 9.2 min). Review
   (`reviewer`) id `a59ec7e68a184bddb`, dispatched 12:07 → `.agents/FD-14/review.md`.
-- FD-90 · Staff password sign-in and team management (SEC) — implementer (general-purpose opus high, worktree)
-  id `ac352bc085bf0b807`, dispatched 11:55 → `.agents/FD-90/report.md`; carries FD-6's n1 (the seed's IMMEDIATE transaction).
+- FD-90 · Staff password sign-in and team management (SEC) — implementer `ac352bc085bf0b807` done 12:13: 3 commits to
+  `f1d5789`, gate green (server 983 passed | 3 todo, web 113, smoke 2), report `.agents/FD-90/report.md` (239,072 tokens,
+  91 tool uses, 15.8 min). SEC review (general-purpose opus high) id `a5e874ed990899aa8`, dispatched 12:14 → `review.md`.
+  README sign-in lines are mine at merge.
   FD-12 and FD-90 each add one line to `contracts/audit.ts` and `web/src/features/audit/labels.ts`: keep both at
   merge. New routes go in `server/test/access.ts` (FD-90: staff login PUBLIC, password change STAFF_MEMBER_ONLY,
   temporary password ADMIN_ONLY).
@@ -85,7 +87,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-4 | Theme (light/dark), brand and navigation shell | done | 2026-11-10 07:12 | 2026-11-10 07:58 |
 | FD-5 | Audit log | done | 2026-11-10 09:58 | 2026-11-10 10:54 |
 | FD-6 | Staff, roles, break-glass owner, Atlantic staff seed | done | 2026-11-10 10:56 | 2026-11-10 11:50 |
-| FD-90 | Staff password sign-in and team management | active | 2026-11-10 11:55 | |
+| FD-90 | Staff password sign-in and team management | review | 2026-11-10 11:55 | |
 | FD-91 | Mock Dentrix visit history before the window | done | 2026-11-10 08:46 | 2026-11-10 09:30 |
 | FD-7 | Mocks process skeleton and in-process harness | done | 2026-11-10 08:27 | 2026-11-10 09:03 |
 | FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | done | 2026-11-10 06:34 | 2026-11-10 07:09 |
