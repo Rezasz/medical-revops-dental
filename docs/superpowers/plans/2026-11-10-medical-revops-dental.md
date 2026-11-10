@@ -3264,8 +3264,8 @@ come with their own tasks; between this merge and theirs those screens are absen
 **Files.**
 - Delete, server: `db/leads.ts`, `db/messages.ts`, `db/playbooks.ts`, `ai/` (after moving `wrapData` and its tests,
   below), `handover/`, `reports/queries.ts` (+test), `routes/leads.ts`, `routes/playbooks.ts`, `routes/playground.ts`,
-  `routes/reports.ts` (with their tests), the `leads`, `playbooks`, `reports` and `ai` contract areas and their barrel
-  lines, the lead parts of `contracts.ts`, `db/index.ts`, `deps.ts`, `services.ts`, `main.ts`, `routes/index.ts`,
+  `routes/reports.ts` (with their tests), the `leads`, `playbooks`, `reports` and `ai` contract areas and the old
+  `playground` area (its transcribe route goes; FD-34 makes a new `playground` area), with their barrel lines, the lead parts of `contracts.ts`, `db/index.ts`, `deps.ts`, `services.ts`, `main.ts`, `routes/index.ts`,
   `wa/sender.ts` (`sendToLead`, `hasEarlierOut`, the demo-lead guard) and `push/index.ts` (lead notifications — keep
   subscriptions and the generic send; `GET /api/badge` now counts FD-24's `inboxCounts` Mine + Unassigned), and lead-only env variables and settings keys (with `.env.example` lines).
 - Delete, web: `features/leads`, `features/my-leads`, `features/playground`, `features/reports`, `features/playbooks`
@@ -3281,6 +3281,10 @@ come with their own tasks; between this merge and theirs those screens are absen
   imported by `FlowDiagram.tsx`.
   `features/leads/usePolling.ts` to `web/src/lib/usePolling.ts` (the inbox uses it; `my-leads`'s copy goes).
   `AI_REPLY_LIMIT`, if FD-16's gate still imports it from `ai/engine.ts`, moves into the gate.
+  FD-12's connector read-tool routes (`GET /api/playground/tools`, `POST /api/playground/tools/call`, audited
+  `connector.call`) move with their tests into `routes/integrations.ts` as `GET /api/integrations/tools` and
+  `POST /api/integrations/tools/call`, with the same behaviour and access class; their four plants in
+  `connectors.plants.json` follow them. FD-83's Integrations screen gives them a UI again.
 - Create: `server/migrations/015_drop_leads.sql`.
 
 **Rules.**
@@ -3293,6 +3297,7 @@ come with their own tasks; between this merge and theirs those screens are absen
   "lead" alone stays allowed (ad lead forms are a spec feature).
 - The env admin, staff sign-in, WhatsApp linking (`/api/whatsapp`), the patients screens, push subscription and the
   FD-22 inbound path keep working.
+- `gate/scan.test.ts`'s `sendToNumber` allowed list loses `handover/index.ts` and `ai/engine.ts`.
 
 **Acceptance tests.**
 - `db/migrations.test.ts` › "015 drops the leads core and keeps staff, sessions, settings, WhatsApp sessions and push
@@ -3306,7 +3311,7 @@ come with their own tasks; between this merge and theirs those screens are absen
 - Manual: start the app on a fresh data folder and on a copy of a pre-015 database, sign in, link status of WhatsApp
   shows, and `/patients` loads.
 - Plants (in the report, run by the reviewer): a lead table left out of 015; a kept table dropped; the triggers not
-  dropped first.
+  dropped first. The two `staff.plants.json` plants on `routes/leads.ts` go with it.
 
 **File map.** `server/migrations/001_init.sql`–`006`, `server/src/db/`, `server/src/ai/`, `server/src/handover/`,
 `server/src/reports/`, `server/src/routes/`, `server/src/contracts/` and `contracts.ts`, `server/src/wa/sender.ts`,
@@ -9500,6 +9505,9 @@ Cross-task facts found while writing the contracts above; each goes into the nam
 - FD-71 (review requests): the `visit_completed` audience (anchor `instant`, `hours`), a seed that is off with the
   Doctible banner, on FD-44's registries; the `review_left` goal.
 - FD-73 (speed-to-lead): widen FD-61's `lead_not_booked` to lead-form and ad conversations.
+- FD-83 (integrations): FD-92 moves FD-12's connector read-tool routes to `GET /api/integrations/tools` and
+  `POST /api/integrations/tools/call`, with no screen on them; give the Integrations screen connector status by role
+  and a read-tool test panel on them.
 - FD-83 (integrations): `connectors/safeFetch.ts` dials only the first address a host resolves to (`addresses[0]`),
   so a host that resolves to `::1` first fails when its server listens on IPv4 only (FD-97's review: with
   `MOCKS_URL=http://localhost:…` the CRM sync never ran on macOS). Try each checked address in turn after a refused

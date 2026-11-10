@@ -3,7 +3,7 @@ status: active
 phase: FD · M1 Practice system and channels → M2 Patients
 next: FD-29 fix 1, FD-24, FD-96 re-review 2 running; FD-97 fix 1 next; then FD-98, FD-92, FD-25, FD-26, FD-99
 tests: main · server 1286 passed | 3 todo · web 152/152 · smoke 2/2 (2026-11-10 18:59, quick gate at f760be9 after FD-21; full gate green at 288adf2)
-updated: 2026-11-10 20:24 +04
+updated: 2026-11-10 20:40 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -78,7 +78,10 @@ Next steps:
    already call `sendToNumber`, settled in its brief). In build: FD-29 fix 1, FD-24, FD-96 re-review 2; FD-97 fix 1 waits for a slot. Ready next, in order:
    FD-24 (std, on the Demo 1 path: FD-24 → FD-92 → FD-30) and FD-98 (SEC); briefs ready in `.agents/FD-24/brief.md` and
    `.agents/FD-98/brief.md`; replace `BASE_SHA` and `MERGED_UP_TO` at dispatch. FD-24's contract took FD-16's
-   reconcile of sends left reserved (`25628a1`). Then FD-92, FD-25, FD-26, FD-99 and on, by their dependencies. FD-89
+   reconcile of sends left reserved (`25628a1`). FD-97 fix 1 (brief `.agents/FD-97/fix1-brief.md`) takes the next free
+   slot. FD-92 (SEC) after FD-24 merges: brief ready in `.agents/FD-92/brief.md` (fill `BASE_SHA`, `MERGED_UP_TO`).
+   FD-92 and FD-98 share `gate/scan.test.ts`, `wa/sender*.ts` and `plants/whatsapp.plants.json`: never at once, and
+   FD-92 (Demo 1 path) goes first when both are ready. Then FD-25, FD-26, FD-99 and on, by their dependencies. FD-89
    runs last.
 5. Contracts in the plan: FD-1–FD-62, FD-90–FD-99 (FD-99 added 20:2x, `8d81fdd`, with FD-29's and FD-30's amendments) (M4b integrated 13:4x). Next to write: M6 (drafting since 20:24), then
    M5 on M6's interfaces, then M7, before their dispatch. Dispatch orders for M3b, M4a and M4b are in the plan's notes.
@@ -224,6 +227,10 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   not wait on it.
 
 ## Decisions
+- 2026-11-10 20:3x · FD-92 (orchestrator's call): FD-12's connector read-tool routes live in the old playground's
+  `routes/playground.ts`; FD-92 moves them to `GET`/`POST /api/integrations/tools[/call]` (same behaviour, tests,
+  audit and plants) instead of deleting them, and FD-83's Integrations screen gives them a UI. The old playground's
+  transcribe route and `contracts/playground.ts` go (FD-34 makes a new area). Plan amended.
 - 2026-11-10 19:12 · FD-29 policy, decided by the consultant in the user's place (`.agents/FD-29/consultant.md`):
   - D1: a household pick stands while no gap between the pick, each later inbound message and now exceeds 30
     minutes, within one practice day; `verify_identity` on a household number checks every member.
