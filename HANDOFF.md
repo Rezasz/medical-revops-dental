@@ -46,7 +46,10 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   Fix 2 (the last) general-purpose opus high `ae1194ac0443daf2d` done 20:21: `764f5dc` tests only (N1 new test, N2 cases,
   N3 escapes; 4 plants; all 8 missed plants red by hand), gate green (server 1315 passed | 3 todo) (`fix2-report.md`).
   Re-review 2 (SEC) waits for a slot: brief `rereview2-brief.md` → `rereview2.md`, plants in `~/Developer/fd96-rr2-plants`.
-- FD-24 · Inbox API (std) — `implementer` `PENDING-24`, worktree `agent-PENDING-24`, base `BASE24`, dispatched 20:2x →
+- M6 contracts (FD-63–FD-66) · consultant general-purpose opus xhigh `ae054bd26e26c457b` dispatched 20:24 → drafts
+  `.agents/FD-N/contract-draft.md`, calls in `.agents/M6-contracts/decisions.md`; brief `.agents/M6-contracts/brief.md`.
+  Then: review and integrate into the plan (`docs(plan): …`), and draft M5 on M6's interfaces, then M7.
+- FD-24 · Inbox API (std) — `implementer` `a7d3ed438772ab97e`, worktree `agent-a7d3ed438772ab97e`, base `a2b7782`, dispatched 20:24 →
   `report.md`; brief `.agents/FD-24/brief.md`.
 - FD-97 · The brand kit in the web app (std) — worktree `agent-a8a0bb9c22d8c5a22` (branch
   `worktree-agent-a8a0bb9c22d8c5a22`), base `f760be9`. Implement `a8a0bb9c22d8c5a22` done 20:07: 3 commits to `97b1758`,
@@ -72,8 +75,8 @@ Next steps:
    `.agents/FD-98/brief.md`; replace `BASE_SHA` and `MERGED_UP_TO` at dispatch. FD-24's contract took FD-16's
    reconcile of sends left reserved (`25628a1`). Then FD-92, FD-25, FD-26, FD-99 and on, by their dependencies. FD-89
    runs last.
-5. Contracts in the plan: FD-1–FD-62, FD-90–FD-99 (FD-99 added 20:2x, `8d81fdd`, with FD-29's and FD-30's amendments) (M4b integrated 13:4x). Next to write: M5 onward (FD-63+),
-   before their dispatch. Dispatch orders for M3b, M4a and M4b are in the plan's notes.
+5. Contracts in the plan: FD-1–FD-62, FD-90–FD-99 (FD-99 added 20:2x, `8d81fdd`, with FD-29's and FD-30's amendments) (M4b integrated 13:4x). Next to write: M6 (drafting since 20:24), then
+   M5 on M6's interfaces, then M7, before their dispatch. Dispatch orders for M3b, M4a and M4b are in the plan's notes.
 6. Mockup article (the user's 17:36 request, published 18:1x): https://claude.ai/artifact/VGyLSmFnexcccrqCihRxmh —
    the finished app's screens through one practice day, fictional names. Version 2 (18:27) wears the brand kit and
    fixes a phone-width overflow; its parts are `p1`–`p9` in the session scratchpad's `finished/` folder. To change it from another session, read it
