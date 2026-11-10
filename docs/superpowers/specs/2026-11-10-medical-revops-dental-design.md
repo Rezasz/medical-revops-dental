@@ -667,7 +667,10 @@ questions (06:08) are listed at the end of §11 with their answers.
   message and the 15-minute promise.
 - **Sign-in:** one staff table with roles admin and staff; Benita and Dr. Ashtiani are admins with staff rows. Staff
   sign in with email and password: an admin issues a temporary password, seen once; a new password (at least 12
-  characters) is required at first sign-in; sign-in is rate-limited with lockout; no email reset (an admin re-issues).
+  characters) is required at first sign-in; sign-in is rate-limited with lockout; no email reset (an admin re-issues). Accepted disclosure (FD-90 review): a
+  locked account answers 423 `locked` and a voided one 423 `password_void`, unlike a wrong password's 401, so five
+  tries tell a guesser that an email belongs to staff. Staff emails are not secret, PIN sign-in answers 423 the same
+  way, and telling a locked member "wrong password" would push them on into a void.
   WhatsApp PIN sign-in stays for staff with real numbers. The env admin stays as a break-glass owner with no staff row:
   every use is audited and it never appears in assignment lists.
 - **WhatsApp in fictional-data mode:** inbound from a number off the demo allowlist is dropped — never stored, never

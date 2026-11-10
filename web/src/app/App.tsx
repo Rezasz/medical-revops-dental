@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { LoginPage } from '../features/login';
+import { ChangePasswordPage } from '../features/login/ChangePassword';
 import { api } from '../lib/api';
 import { loadLeadTypes } from '../lib/leadTypes';
 import { setBadge, syncPush } from '../lib/push';
@@ -21,7 +22,8 @@ function Routes() {
     .map((r) => ({ r, params: matchPath(r.pattern, path) }))
     .find((m) => m.params !== null);
 
-  const role = view?.role;
+  // A member holding a temporary password reaches nothing but the change-password screen, so nothing else is loaded.
+  const role = me?.must_change ? undefined : view?.role;
   const [inbox, setInbox] = useState(0);
   useEffect(() => {
     if (!role) return;
@@ -55,6 +57,7 @@ function Routes() {
 
   if (loading) return <Spinner />;
   if (!me) return <LoginPage />;
+  if (me.must_change) return <ChangePasswordPage />;
   if (!match) return <Spinner />;
   const shown = sessionView(me);
   const user: ShellUser = { name: shown.name, roleLabel: shown.roleLabel, role: shown.role };

@@ -2,7 +2,7 @@
 // The only place real staff names appear; emails and phone numbers are fictional. No PINs or passwords are set here.
 
 import type { StaffRole } from '../contracts.js';
-import { nowIso, tx, type Db } from '../db/index.js';
+import { nowIso, type Db } from '../db/index.js';
 import type { Env } from '../env.js';
 
 export interface SeedMember {
@@ -44,7 +44,9 @@ export interface SeedReport {
  * added a second time.
  */
 export function seedAtlanticStaff(db: Db): SeedReport {
-  return tx(db, (t) => {
+  // IMMEDIATE takes the write lock before the ledger is read: a second process booting on the same file waits for the
+  // first one's seed (busy_timeout) and then sees its ledger, instead of failing with SQLITE_BUSY on its first insert.
+  const seed = db.transaction((t: Db): SeedReport => {
     if (t.prepare('SELECT 1 FROM settings WHERE key = ?').get(ATLANTIC_SEED_KEY) !== undefined) return { created: 0, skipped: [] };
     const byEmail = t.prepare('SELECT id FROM agents WHERE lower(email) = lower(?)').pluck();
     const byNumber = t.prepare('SELECT id FROM agents WHERE whatsapp = ?').pluck();
@@ -72,6 +74,7 @@ export function seedAtlanticStaff(db: Db): SeedReport {
     t.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING').run(ATLANTIC_SEED_KEY, JSON.stringify(nowIso()));
     return report;
   });
+  return seed.immediate(db);
 }
 
 /** The boot step: runs the seed of the configured install profile; `none` seeds nothing. */

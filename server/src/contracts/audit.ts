@@ -7,8 +7,8 @@ import type { IsoTime } from './common.js';
  * Detail values are ids, keys and codes only: never names, phone numbers, emails, message text, setting values or secrets.
  */
 export const AUDIT_ACTIONS = {
-  'session.sign_in': ['method'], // method: admin | pin
-  'session.sign_in_failed': ['method', 'reason'], // reason: bad_credentials | locked | inactive
+  'session.sign_in': ['method'], // method: admin | pin | password
+  'session.sign_in_failed': ['method', 'reason'], // reason: bad_credentials | locked | inactive | void
   'session.sign_out': [],
   'settings.change': ['key'],
   'staff.create': [],
@@ -16,6 +16,9 @@ export const AUDIT_ACTIONS = {
   'staff.deactivate': [],
   'staff.activate': [],
   'staff.pin_issue': [],
+  'staff.password_issue': [],
+  'session.password_change': [],
+  'session.password_change_failed': ['reason'], // reason: bad_credentials | locked | void | inactive
   'integration.create': ['kind', 'provider'],
   'integration.update': ['fields'], // comma list of field names
   'integration.secret_set': ['secret'], // the secret's name, never its value

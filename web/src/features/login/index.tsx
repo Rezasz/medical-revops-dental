@@ -4,10 +4,11 @@ import { PRACTICE_NAME, PRODUCT_NAME } from '../../app/brand';
 import { BrandMark } from '../../app/BrandMark';
 import { useSession } from '../../app/session';
 import { api } from '../../lib/api';
-import { Button, Card, Field, Notice, Segmented, useAction } from '../../ui';
+import { Card, Field, Notice, useAction } from '../../ui';
 import './login.css';
 
-type Tab = 'admin' | 'agent';
+/** Email and password first; the WhatsApp PIN and the owner's break-glass sign-in are secondary. */
+type Mode = 'staff' | 'pin' | 'owner';
 
 /** Four boxes drawn over one real input, so autofill, paste and the numeric keypad keep working. */
 function PinField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -70,22 +71,34 @@ function PhoneField({ value, onChange }: { value: string; onChange: (v: string) 
 
 export function LoginPage() {
   const { refresh } = useSession();
-  const [tab, setTab] = useState<Tab>('admin');
+  const [mode, setMode] = useState<Mode>('staff');
+  const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   const [pin, setPin] = useState('');
 
   const login = useAction(async () => {
-    if (tab === 'admin') await api('POST /api/auth/admin/login', { body: { username: username.trim(), password } });
+    if (mode === 'staff') await api('POST /api/auth/staff/login', { body: { email: email.trim(), password } });
+    else if (mode === 'owner') await api('POST /api/auth/admin/login', { body: { username: username.trim(), password } });
     else await api('POST /api/auth/agent/login', { body: { whatsapp: whatsapp.trim(), pin } });
     await refresh();
   });
 
-  const canSubmit = tab === 'admin' ? username.trim() !== '' && password !== '' : whatsapp.trim() !== '' && pin.length === 4;
+  const canSubmit =
+    mode === 'staff'
+      ? email.trim() !== '' && password !== ''
+      : mode === 'owner'
+        ? username.trim() !== '' && password !== ''
+        : whatsapp.trim() !== '' && pin.length === 4;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (canSubmit) void login.run();
+  };
+  const switchTo = (next: Mode) => {
+    setMode(next);
+    setPassword('');
+    login.setError(null);
   };
 
   return (
@@ -98,27 +111,31 @@ export function LoginPage() {
       <Card className="login__card">
         <form className="stack" onSubmit={submit}>
           <div className="login__welcome">
-            <h1>Welcome back</h1>
-            <span className="muted">Sign in to {PRODUCT_NAME}</span>
+            <h1>{mode === 'owner' ? 'Owner sign-in' : 'Welcome back'}</h1>
+            <span className="muted">
+              {mode === 'owner' ? 'Break-glass access for the practice owner' : `Sign in to ${PRODUCT_NAME}`}
+            </span>
           </div>
-          <Segmented
-            label="Sign in as"
-            value={tab}
-            onChange={(t) => {
-              setTab(t);
-              login.setError(null);
-            }}
-            options={[
-              { value: 'agent', label: 'Staff' },
-              { value: 'admin', label: 'Admin' },
-            ]}
-          />
-          {tab === 'admin' ? (
+          {mode === 'staff' && (
+            <>
+              <Field label="Email" type="email" inputMode="email" value={email} onChange={setEmail} autoComplete="username" />
+              <Field
+                label="Password"
+                type="password"
+                value={password}
+                onChange={setPassword}
+                autoComplete="current-password"
+                hint="Forgot it? Ask an admin to issue you a temporary password."
+              />
+            </>
+          )}
+          {mode === 'owner' && (
             <>
               <Field label="Username" value={username} onChange={setUsername} autoComplete="username" />
               <Field label="Password" type="password" value={password} onChange={setPassword} autoComplete="current-password" />
             </>
-          ) : (
+          )}
+          {mode === 'pin' && (
             <>
               <PhoneField value={whatsapp} onChange={setWhatsapp} />
               <PinField value={pin} onChange={setPin} />
@@ -129,6 +146,23 @@ export function LoginPage() {
             <Lock size={16} aria-hidden />
             {login.busy ? 'Signing in…' : 'Sign in'}
           </button>
+          <div className="login__alternatives">
+            {mode !== 'staff' && (
+              <button type="button" className="login__link" onClick={() => switchTo('staff')}>
+                Sign in with email and password
+              </button>
+            )}
+            {mode !== 'pin' && (
+              <button type="button" className="login__link" onClick={() => switchTo('pin')}>
+                Sign in with WhatsApp PIN
+              </button>
+            )}
+            {mode !== 'owner' && (
+              <button type="button" className="login__link" onClick={() => switchTo('owner')}>
+                Owner sign-in
+              </button>
+            )}
+          </div>
         </form>
       </Card>
     </main>

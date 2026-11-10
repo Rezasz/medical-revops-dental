@@ -40,7 +40,7 @@ without printing any values. `.env` is never committed, and `.env.example` ships
 |---|---|
 | `NODE_ENV` | `production` on the server: secure cookies, trust one proxy hop |
 | `PORT` | HTTP port (the container listens on 3000) |
-| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | The admin sign-in. It is compared as SHA-256 digests with `timingSafeEqual` |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | The owner's break-glass sign-in (the "Owner sign-in" link on the sign-in page). It is compared as SHA-256 digests with `timingSafeEqual` |
 | `ADMIN_MOBILE` | The admin's own WhatsApp; it receives "Needs agent" alerts. Any number, written any way (`+971…`, `00971…`, `050…`); one the phone library does not know is kept as `+` and its digits |
 | `WA_BUSINESS_NUMBER` | The dedicated business WhatsApp in E.164, linked under Settings → My WhatsApp |
 | `SESSION_SECRET` | At least 32 random characters (`openssl rand -base64 48`); it signs session cookies |
@@ -72,11 +72,22 @@ mounted at `/data`. `docker-compose.yml` is the same setup for a plain Docker ho
 4. Point the portals' webhooks at `https://prima.qualibot.pro/webhooks/bayut` and `/webhooks/propertyfinder`, each
    with its secret.
 
+## Staff sign-in
+- An admin issues a temporary password from Team (the lock button on a member's card). It is shown once, and issuing
+  it signs the member out everywhere. An admin cannot issue one to themselves.
+- The first sign-in must set a new password before anything else works, PIN sign-ins included: at least 12
+  characters and at most 72 bytes, not the temporary one, and not containing the part of the email before the @
+  when that part is 4 characters or longer.
+- 5 wrong passwords lock the account for 15 minutes. 3 lockouts within 24 hours void the password until an admin
+  issues a new one.
+- There is no email reset: an admin issues a new temporary password.
+
 ## Linking WhatsApp
-- **Business number (admin):** sign in as admin, then go to Settings → My WhatsApp → Link WhatsApp. On the
+- **Business number (admin):** sign in as an admin (email and password), or with Owner sign-in, then go to Settings → My WhatsApp → Link WhatsApp. On the
   business phone, open WhatsApp → Settings → Linked devices → Link a device, and scan the QR. The page warns if
   the scanned number is not `WA_BUSINESS_NUMBER`. Agents' PINs can only be sent once this link is up.
-- **Agents (optional):** each agent signs in with their number and PIN, then links their own WhatsApp the same
+- **Agents (optional):** each staff member signs in with email and password, or with "Sign in with WhatsApp PIN",
+  then links their own WhatsApp the same
   way. An agent link only observes:
   - it never sends;
   - it stores only chats with leads assigned to that agent;
@@ -85,6 +96,7 @@ mounted at `/data`. `docker-compose.yml` is the same setup for a plain Docker ho
 
 ## Manual test (real phones)
 1. Link the business number. Create an agent and check the PIN arrives on WhatsApp. Sign in as the agent.
+   Issue the agent a temporary password from Team, sign in with it, and set a new one.
 2. From another phone, message the business number. The AI should answer in the lead's language, ask the
    playbook questions and quote only facts from the MCP data.
 3. Answer every required question. The lead should become qualified, the agent should get the summary on
@@ -156,7 +168,7 @@ Leads and Reports can be shown. No model call, so no tokens.
   or lost. The newest three are still waiting for the agent's first call. Each agent has a different speed and record.
 - **5 demo agents** (numbers `+999…`, which is no country's code) are read-only: stored inactive and without a PIN,
   they cannot sign in, are never picked for a real lead (portal match, round robin or the admin's Assign), and the
-  server answers 409 `demo_agent` to edit, PIN and unlink.
+  server answers 409 `demo_agent` to edit, PIN, temporary password and unlink.
 - **Reports count demo data while it is there** and say so at the top. The 30-day range shows the whole funnel to won.
 - Demo leads carry a **Demo** tag and are read-only: no composer or actions, and the server answers 409 `demo_lead`
   to every action on one. Nothing ever reaches them or leaves for them: no WhatsApp (the sender refuses them, a

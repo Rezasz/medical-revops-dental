@@ -103,3 +103,24 @@
   border: 0;
   cursor: text;
 }
+
+.login__alternatives {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+.login__link {
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.login__link:hover {
+  text-decoration: underline;
+}

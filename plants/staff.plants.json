@@ -96,5 +96,12 @@
     "find": "    if (row.role === 'agent' && row.staff_role === 'admin' && Date.parse(row.expires_at) - now > ADMIN_SESSION_MS) {",
     "replace": "    if (row.role === 'admin' && row.staff_role === 'admin' && Date.parse(row.expires_at) - now > ADMIN_SESSION_MS) {",
     "test": "server/src/routes/staff.test.ts"
+  },
+  {
+    "id": "seed-transaction-deferred",
+    "file": "server/src/seed/atlantic.ts",
+    "find": "  return seed.immediate(db);",
+    "replace": "  return seed(db);",
+    "test": "server/src/seed/atlantic.test.ts"
   }
 ]

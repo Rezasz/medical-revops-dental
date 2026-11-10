@@ -1,6 +1,7 @@
 import { type Category, type PinIssueResult, type StaffInput, type StaffMember, type StaffRole } from '@contracts';
-import { KeyRound, Pencil, Plus } from 'lucide-react';
+import { Check, Copy, KeyRound, LockKeyhole, Pencil, Plus } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { useSession } from '../../app/session';
 import { api, errorMessage } from '../../lib/api';
 import { fullTime } from '../../lib/format';
 import { Avatar, Button, Card, CategoryTag, Chip, Empty, Field, Notice, Select, Spinner, Tag, Toast, Toggle, typeIcon, useAction } from '../../ui';
@@ -17,6 +18,42 @@ function PinNotice({ result }: { result: PinIssueResult }) {
   return <Notice tone="error">The PIN could not be sent by WhatsApp. Try Send new PIN again.</Notice>;
 }
 
+/**
+ * A temporary password, shown once: the server keeps only its hash and never returns it again. It lives in this
+ * component's state until the admin closes it, and is never logged or stored in the browser.
+ */
+function TemporaryPassword({ name, password, onClose }: { name: string; password: string; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(password);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <div className="stack temp-password">
+      <Notice tone="warn">
+        Shown once. Give it to {name} in person; they choose their own password when they first sign in. Their other
+        sessions have ended.
+      </Notice>
+      <div className="temp-password__value" aria-label="Temporary password">
+        {password}
+      </div>
+      <div className="btn-row">
+        <Button variant="secondary" small onClick={() => void copy()}>
+          {copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
+          {copied ? 'Copied' : 'Copy'}
+        </Button>
+        <Button small onClick={onClose}>
+          Done
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 type Editing = { kind: 'new' } | { kind: 'edit'; agent: StaffMember } | null;
 
 const ROLE_OPTIONS: { value: StaffRole; label: string }[] = [
@@ -29,6 +66,8 @@ export function StaffPage() {
   const [agents, setAgents] = useState<StaffMember[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
+  const { me } = useSession();
+  const ownId = me?.user.kind === 'staff' ? me.user.staff_id : null;
 
   const load = useCallback(async () => {
     try {
@@ -60,7 +99,7 @@ export function StaffPage() {
       {!agents && !error && <Spinner />}
       {agents && agents.length === 0 && <Empty>No team members yet.</Empty>}
       {agents?.map((a) => (
-        <AgentCard key={a.id} agent={a} onEdit={() => setEditing({ kind: 'edit', agent: a })} onChanged={load} />
+        <AgentCard key={a.id} agent={a} self={a.id === ownId} onEdit={() => setEditing({ kind: 'edit', agent: a })} onChanged={load} />
       ))}
       <button type="button" className="fab" aria-label="Add team member" onClick={() => setEditing({ kind: 'new' })}>
         <Plus size={26} />
@@ -69,8 +108,21 @@ export function StaffPage() {
   );
 }
 
-function AgentCard({ agent, onEdit, onChanged }: { agent: StaffMember; onEdit: () => void; onChanged: () => Promise<void> }) {
+/** `self`: the signed-in admin's own card, which offers no temporary password (the server refuses it, 409 own_password). */
+export function AgentCard({
+  agent,
+  self,
+  onEdit,
+  onChanged,
+}: {
+  agent: StaffMember;
+  self: boolean;
+  onEdit: () => void;
+  onChanged: () => Promise<void>;
+}) {
   const [pin, setPin] = useState<PinIssueResult | null>(null);
+  const [confirmIssue, setConfirmIssue] = useState(false);
+  const [temporary, setTemporary] = useState<string | null>(null);
   const name = `${agent.first_name} ${agent.last_name}`.trim();
   const params = { id: String(agent.id) };
   const locked = agent.pin_locked_until && new Date(agent.pin_locked_until) > new Date() ? agent.pin_locked_until : null;
@@ -78,6 +130,13 @@ function AgentCard({ agent, onEdit, onChanged }: { agent: StaffMember; onEdit: (
   const sendPin = useAction(async () => {
     setPin(null);
     setPin(await api('POST /api/staff/:id/pin', { params }));
+    await onChanged();
+  });
+
+  const issuePassword = useAction(async () => {
+    setConfirmIssue(false);
+    const res = await api('POST /api/staff/:id/temporary-password', { params });
+    setTemporary(res.password);
     await onChanged();
   });
 
@@ -123,6 +182,21 @@ function AgentCard({ agent, onEdit, onChanged }: { agent: StaffMember; onEdit: (
           >
             <KeyRound size={18} />
           </button>
+          {!self && (
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={`Issue temporary password to ${agent.first_name}`}
+              title="Issue temporary password (signs them out everywhere)"
+              disabled={issuePassword.busy}
+              onClick={() => {
+                setTemporary(null);
+                setConfirmIssue(true);
+              }}
+            >
+              <LockKeyhole size={18} />
+            </button>
+          )}
         </div>}
       </div>
 
@@ -133,6 +207,23 @@ function AgentCard({ agent, onEdit, onChanged }: { agent: StaffMember; onEdit: (
       )}
       {pin && !pin.ok && <PinNotice result={pin} />}
       {sendPin.error && <Notice tone="error">{sendPin.error}</Notice>}
+      {confirmIssue && (
+        <div className="stack">
+          <Notice tone="warn">
+            Issue a temporary password to {agent.first_name}? It replaces their password and signs them out everywhere.
+          </Notice>
+          <div className="btn-row">
+            <Button small busy={issuePassword.busy} onClick={() => void issuePassword.run()}>
+              Issue temporary password
+            </Button>
+            <Button variant="ghost" small onClick={() => setConfirmIssue(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+      {temporary && <TemporaryPassword name={agent.first_name} password={temporary} onClose={() => setTemporary(null)} />}
+      {issuePassword.error && <Notice tone="error">{issuePassword.error}</Notice>}
     </Card>
   );
 }

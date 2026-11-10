@@ -55,11 +55,17 @@ export interface CreateStaffResponse {
   pin: PinIssueResult;
 }
 
+/** A temporary password, shown to the admin once: the server keeps only its hash and never returns it again. */
+export interface TemporaryPasswordResponse {
+  password: string;
+}
+
 export interface StaffApi {
   'GET /api/staff': { res: StaffMember[] };
   'POST /api/staff': { body: StaffInput; res: CreateStaffResponse };
   'PATCH /api/staff/:id': { params: { id: string }; body: Partial<StaffInput>; res: StaffMember };
   'POST /api/staff/:id/pin': { params: { id: string }; res: PinIssueResult };
+  'POST /api/staff/:id/temporary-password': { params: { id: string }; res: TemporaryPasswordResponse };
 }
 
 export const STAFF_ROUTES = [
@@ -67,4 +73,5 @@ export const STAFF_ROUTES = [
   'POST /api/staff',
   'PATCH /api/staff/:id',
   'POST /api/staff/:id/pin',
+  'POST /api/staff/:id/temporary-password',
 ] as const satisfies readonly (keyof StaffApi)[];

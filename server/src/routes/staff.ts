@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { auditActorOf, recordAudit } from '../audit/index.js';
+import { generateTemporaryPassword, hashPassword } from '../auth/passwords.js';
 import { staffIdOf } from '../auth/roles.js';
 import {
   CATEGORY_KEY_PATTERN,
@@ -8,6 +9,7 @@ import {
   type CreateStaffResponse,
   type PinIssueResult,
   type StaffMember,
+  type TemporaryPasswordResponse,
 } from '../contracts.js';
 import { getAgentRow, listPlaybooks, listStaff, nowIso, rowToStaff, tx } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
@@ -231,5 +233,32 @@ export async function staffRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     // fails leaves the entry and is reported to the admin as before.
     recordAudit(db, { actor: auditActorOf(req.user), action: 'staff.pin_issue', target: { kind: 'staff', id } });
     return deps.pins.issuePin(id);
+  });
+
+  // The one place a password leaves the server: in this response, once. Only its hash is kept; the audit entry, the
+  // logs and every later response carry none of it. There is no email reset: issuing again is how an admin resets.
+  app.post('/api/staff/:id/temporary-password', admin, async (req, reply): Promise<TemporaryPasswordResponse | FastifyReply> => {
+    const id = intParam((req.params as { id?: string }).id);
+    const row = id === null ? null : getAgentRow(db, id);
+    if (id === null || !row) return sendError(reply, 404, 'not_found');
+    if (row.demo) return demoRefused(reply);
+    // Issuing to yourself would end your own session before the password reached you.
+    if (staffIdOf(req.user) === id) {
+      return sendError(reply, 409, 'own_password', 'You cannot issue yourself a temporary password. Change your own password instead, or ask another admin.');
+    }
+    const password = generateTemporaryPassword();
+    const hash = await hashPassword(password);
+    tx(db, (t) => {
+      // A fresh start: failures, lockouts and a void are cleared, and the member must replace it before anything else.
+      t.prepare(
+        `UPDATE agents SET password_hash = ?, password_must_change = 1, password_failed_count = 0, password_locked_until = NULL,
+         password_lockouts = '[]' WHERE id = ?`,
+      ).run(hash, id);
+      // Also the admin's way to cut off a suspected compromise: the member is signed out everywhere.
+      t.prepare('DELETE FROM sessions WHERE agent_id = ?').run(id);
+      recordAudit(t, { actor: auditActorOf(req.user), action: 'staff.password_issue', target: { kind: 'staff', id } });
+    });
+    reply.header('cache-control', 'no-store');
+    return { password };
   });
 }

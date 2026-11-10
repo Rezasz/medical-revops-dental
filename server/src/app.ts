@@ -21,7 +21,7 @@ import type {
 } from './contracts.js';
 import type { AppDeps, Logger } from './deps.js';
 import type { Env } from './env.js';
-import { sendError } from './http.js';
+import { isApiRoute, sendError } from './http.js';
 import { ROUTE_MODULES } from './routes/index.js';
 
 const SERVER_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -80,9 +80,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   // SameSite=lax still lets sibling *.qualibot.pro sites on the shared host POST with our cookie,
   // so a browser call that changes state must come from our own origin. Clients that send neither
   // header (curl, server-to-server) carry no browser cookie jar and are left to the auth checks.
+  // Decided on the matched route, not the raw URL, which `/%61pi/…` would slip past (http.ts isApiRoute).
   app.addHook('onRequest', async (req, reply) => {
     if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return;
-    if (!req.url.startsWith('/api/')) return;
+    if (!isApiRoute(req)) return;
     const origin = req.headers.origin;
     const site = req.headers['sec-fetch-site'];
     let ok = true;

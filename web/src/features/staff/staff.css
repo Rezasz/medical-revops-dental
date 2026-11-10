@@ -75,3 +75,19 @@ body:has(.toast) .fab {
     right: 32px;
   }
 }
+
+.temp-password {
+  margin-top: 12px;
+}
+.temp-password__value {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  overflow-wrap: anywhere;
+  user-select: all;
+}

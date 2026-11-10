@@ -164,6 +164,7 @@ describe('access levels', () => {
     expect((await t.app.inject({ url: '/api/auth/me', headers: { cookie: memberCookie } })).json()).toEqual({
       user: { kind: 'staff', staff_id: member.id, role: 'staff' },
       name: 'Pell Ruddock',
+      must_change: false,
     });
   });
 
@@ -299,7 +300,7 @@ describe('roles and sessions', () => {
       expect(ttl, `${days} days`).toBeGreaterThanOrEqual(days * DAY_S * 1000 - 1000);
       expect(ttl, `${days} days`).toBeLessThanOrEqual(days * DAY_S * 1000 + 5000);
     }
-    expect(adminRes.json<MeResponse>()).toEqual({ user: { kind: 'staff', staff_id: admin.id, role: 'admin' }, name: admin.first_name + ' Test' });
+    expect(adminRes.json<MeResponse>()).toEqual({ user: { kind: 'staff', staff_id: admin.id, role: 'admin' }, name: admin.first_name + ' Test', must_change: false });
   });
 
   it('the last active admin cannot be demoted or deactivated', async () => {
@@ -361,7 +362,7 @@ describe('roles and sessions', () => {
       remoteAddress: freshIp(),
     });
     expect(login.statusCode).toBe(200);
-    expect(login.json<MeResponse>()).toEqual({ user: { kind: 'owner' }, name: null });
+    expect(login.json<MeResponse>()).toEqual({ user: { kind: 'owner' }, name: null, must_change: false });
     const owner = `${SESSION_COOKIE}=${login.cookies.find((c) => c.name === SESSION_COOKIE)!.value}`;
     const staffAdmin = authCookie(t.app, t.db, { kind: 'staff', staff_id: a.id, role: 'admin' });
 

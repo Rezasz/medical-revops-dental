@@ -38,7 +38,7 @@ describe('sign-ins are audited', () => {
     const { t } = await setup();
     const res = await t.app.inject({ method: 'POST', url: '/api/auth/admin/login', payload: ADMIN, remoteAddress: freshIp() });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ user: { kind: 'owner' }, name: null });
+    expect(res.json()).toEqual({ user: { kind: 'owner' }, name: null, must_change: false });
     expect(newest(t)).toEqual(
       expect.objectContaining({ actor_kind: 'break_glass', actor_id: null, action: 'session.sign_in', detail: { method: 'admin' } }),
     );

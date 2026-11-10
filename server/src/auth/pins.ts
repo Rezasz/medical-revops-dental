@@ -68,25 +68,23 @@ const dummyHash = bcrypt.hash(randomBytes(16).toString('hex'), PIN_BCRYPT_ROUNDS
 type PinState = Pick<AgentRow, 'id' | 'pin_hash' | 'pin_failed_count' | 'pin_locked_until' | 'pin_lockouts_24h' | 'active'>;
 const PIN_STATE = 'SELECT id, pin_hash, pin_failed_count, pin_locked_until, pin_lockouts_24h, active FROM agents';
 
-/**
- * Agent sign-in check with the lockout rules of spec §5. `now` is the clock seam for tests.
- * Status changes are not involved, so this writes the agents PIN columns directly.
- */
-export async function verifyAgentPin(db: Db, whatsapp: string, pin: string, now: () => Date = () => new Date(realNowMs())): Promise<PinCheck> {
-  const phone = normalisePhone(whatsapp);
-  const agent = phone ? (db.prepare(`${PIN_STATE} WHERE whatsapp = ?`).get(phone) as PinState | undefined) : undefined;
-  if (!agent || agent.active !== 1 || agent.pin_hash === null) {
-    await bcrypt.compare(pin, await dummyHash);
-    return INVALID;
-  }
+type PinReservation =
+  | { kind: 'refused' }
+  | { kind: 'locked'; until: IsoTime }
+  | { kind: 'reserved'; agent: PinState; hash: string; ownLock: IsoTime | null };
 
-  // No await between the read above and this write: better-sqlite3 is synchronous, so the
-  // attempt is reserved atomically before the slow comparison starts.
-  const at = now();
+/**
+ * Reads the agent and counts this attempt before the slow comparison. It runs as one IMMEDIATE transaction, so a
+ * second process counting at the same moment waits for this write and counts on top of it, instead of both reading
+ * the same count and one write overwriting the other.
+ */
+function reservePin(db: Db, phone: string | null, at: Date): PinReservation {
+  const agent = phone ? (db.prepare(`${PIN_STATE} WHERE whatsapp = ?`).get(phone) as PinState | undefined) : undefined;
+  if (!agent || agent.active !== 1 || agent.pin_hash === null) return { kind: 'refused' };
   const atIso = at.toISOString();
   if (agent.pin_locked_until !== null && agent.pin_locked_until > atIso) {
     // During a lock nothing is checked and nothing counts toward another lock.
-    return { ok: false, reason: 'locked', until: agent.pin_locked_until };
+    return { kind: 'locked', until: agent.pin_locked_until };
   }
   const attempt = agent.pin_failed_count + 1;
   let ownLock: IsoTime | null = null;
@@ -98,8 +96,26 @@ export async function verifyAgentPin(db: Db, whatsapp: string, pin: string, now:
   } else {
     db.prepare('UPDATE agents SET pin_failed_count = ?, pin_locked_until = NULL WHERE id = ?').run(attempt, agent.id);
   }
+  return { kind: 'reserved', agent, hash: agent.pin_hash, ownLock };
+}
 
-  const match = await bcrypt.compare(pin, agent.pin_hash);
+/**
+ * Agent sign-in check with the lockout rules of spec §5. `now` is the clock seam for tests.
+ * Status changes are not involved, so this writes the agents PIN columns directly.
+ */
+export async function verifyAgentPin(db: Db, whatsapp: string, pin: string, now: () => Date = () => new Date(realNowMs())): Promise<PinCheck> {
+  const phone = normalisePhone(whatsapp);
+  const at = now();
+  const reserved = db.transaction(reservePin).immediate(db, phone, at);
+  if (reserved.kind === 'refused') {
+    await bcrypt.compare(pin, await dummyHash);
+    return INVALID;
+  }
+  if (reserved.kind === 'locked') return { ok: false, reason: 'locked', until: reserved.until };
+  const { agent, ownLock } = reserved;
+  const atIso = at.toISOString();
+
+  const match = await bcrypt.compare(pin, reserved.hash);
 
   return tx(db, (): PinCheck => {
     const cur = db.prepare(`${PIN_STATE} WHERE id = ?`).get(agent.id) as PinState | undefined;

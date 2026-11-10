@@ -10,6 +10,7 @@ export const PUBLIC: readonly ApiRoute[] = [
   'POST /api/auth/admin/login',
   'POST /api/auth/agent/login',
   'POST /api/auth/logout',
+  'POST /api/auth/staff/login',
 ];
 
 /** The owner and staff admins only. Every route that was admin-only before FD-6 is here. */
@@ -50,11 +51,13 @@ export const ADMIN_ONLY: readonly ApiRoute[] = [
   'POST /api/integrations/:id/enable',
   'POST /api/integrations/:id/disable',
   'POST /api/integrations/:id/test',
+  'POST /api/staff/:id/temporary-password',
 ];
 
 /** Routes that need a staff row (they were agent-only): staff of either role, never the owner. */
 export const STAFF_MEMBER_ONLY: readonly ApiRoute[] = [
   'GET /api/reports/me',
+  'POST /api/auth/password',
 ];
 
 /** Any signed-in user: the owner and staff of either role. */

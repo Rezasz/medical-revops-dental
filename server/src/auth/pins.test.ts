@@ -1,4 +1,6 @@
 import bcrypt from 'bcryptjs';
+import { createRequire } from 'node:module';
+import { Worker } from 'node:worker_threads';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { captureLogger, makeDeps, seedAgent, type TestDeps, type TmpDb } from '../../test/helpers.js';
 import { getAgentRow } from '../db/agents.js';
@@ -330,6 +332,35 @@ describe('verifyAgentPin', () => {
     expect(results.filter((r) => r.ok)).toEqual([]);
     expect(results.filter((r) => !r.ok && r.reason === 'invalid')).toHaveLength(4);
     expect(lockouts(agent.id)).toHaveLength(1);
+  });
+
+  it('a wrong PIN counts on top of failures another connection is still writing', async () => {
+    const agent = seedAgent(deps.db, { pin_hash: hash('1234') });
+    // Plain JavaScript on the server's own better-sqlite3: a second process on the same file. It takes the write lock,
+    // raises the agent's failures to 4, tells the test, holds the lock for 200 ms and commits.
+    const worker = new Worker(
+      `const { parentPort, workerData } = require('node:worker_threads');
+       const Database = require(workerData.driver);
+       const db = new Database(workerData.file);
+       db.pragma('busy_timeout = 5000');
+       db.exec('BEGIN IMMEDIATE');
+       db.prepare('UPDATE agents SET pin_failed_count = 4 WHERE id = ?').run(workerData.id);
+       parentPort.postMessage('holding');
+       setTimeout(() => { db.exec('COMMIT'); db.close(); }, 200);`,
+      { eval: true, workerData: { driver: createRequire(import.meta.url).resolve('better-sqlite3'), file: tmp.file, id: agent.id } },
+    );
+    try {
+      await new Promise<void>((resolve, reject) => {
+        worker.once('message', () => resolve());
+        worker.once('error', reject);
+      });
+      // The fifth failure in a row: it waits for the other write, counts on top of it, and locks.
+      expect(await verifyAgentPin(deps.db, agent.whatsapp, '0000', at(0))).toMatchObject({ ok: false, reason: 'locked' });
+      expect(row(agent.id).pin_locked_until).toBe(new Date(T0.getTime() + PIN_LOCK_MS).toISOString());
+      expect(row(agent.id).pin_failed_count).toBe(0);
+    } finally {
+      await worker.terminate();
+    }
   });
 
   it('refuses a right PIN when another attempt locked the agent while it was being checked', async () => {

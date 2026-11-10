@@ -6,6 +6,8 @@ declare module 'fastify' {
   interface FastifyRequest {
     /** Set by the auth plugin (LD-2) from the signed session cookie; null when signed out. */
     user: SessionUser | null;
+    /** Set by the auth plugin: the signed-in member holds a temporary password that must be changed first (FD-90). */
+    passwordMustChange: boolean;
   }
 }
 
@@ -29,6 +31,32 @@ export async function requireAdmin(req: FastifyRequest, reply: FastifyReply): Pr
 export async function requireStaffMember(req: FastifyRequest, reply: FastifyReply): Promise<void> {
   if (!req.user) await sendError(reply, 401, 'unauthorized');
   else if (req.user.kind !== 'staff') await sendError(reply, 403, 'forbidden');
+}
+
+/**
+ * Whether the request reached an API route. Decided on the route the router matched, never on the raw URL: the router
+ * decodes percent-escapes and drops an absolute-form origin before it matches, so `/%61pi/staff` and
+ * `http://host/api/staff` both reach `/api/staff` while their raw URL does not start with `/api/`.
+ */
+export function isApiRoute(req: FastifyRequest): boolean {
+  return req.routeOptions.url?.startsWith('/api/') ?? false;
+}
+
+/** All a member holding a temporary password may call until it is changed. */
+export const PASSWORD_CHANGE_ROUTES: readonly ApiRoute[] = ['GET /api/auth/me', 'POST /api/auth/password', 'POST /api/auth/logout'];
+
+/**
+ * onRequest, after the session is read: while the member must change their password, every API call but those three
+ * answers 403 password_change_required, whichever way they signed in. The rule follows the member's row, read on every
+ * request, so a PIN session is held as a password one is. Plain page loads (a GET or HEAD that matched no API route)
+ * still answer, so the app can show the change-password screen.
+ */
+export async function holdForPasswordChange(req: FastifyRequest, reply: FastifyReply): Promise<void> {
+  if (!req.passwordMustChange) return;
+  if (!isApiRoute(req) && (req.method === 'GET' || req.method === 'HEAD')) return;
+  const route = `${req.method} ${req.routeOptions.url ?? ''}`;
+  if ((PASSWORD_CHANGE_ROUTES as readonly string[]).includes(route)) return;
+  await sendError(reply, 403, 'password_change_required', 'Choose a new password first.');
 }
 
 /** Splits an API_ROUTES key into Fastify's method and url. */

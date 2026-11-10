@@ -1,6 +1,8 @@
+import { createRequire } from 'node:module';
+import { Worker } from 'node:worker_threads';
 import { afterEach, describe, expect, it } from 'vitest';
 import { seedAgent, tmpDb, type TmpDb } from '../../test/helpers.js';
-import { ATLANTIC_STAFF, seedAtlanticStaff, seedInstallProfile } from './atlantic.js';
+import { ATLANTIC_SEED_KEY, ATLANTIC_STAFF, seedAtlanticStaff, seedInstallProfile } from './atlantic.js';
 
 let tmp: TmpDb | undefined;
 afterEach(() => {
@@ -89,6 +91,37 @@ describe('the Atlantic install seed', () => {
     expect(seedInstallProfile(tmp.db, 'atlantic')).toEqual({ created: 0, skipped: [] });
     expect(tmp.db.prepare('SELECT * FROM agents ORDER BY id').all()).toEqual(before);
     expect(ledger()).toBe(1);
+  });
+
+  it("a seed that meets another process's open seed waits, then adds nobody", async () => {
+    tmp = tmpDb();
+    // Plain JavaScript on the server's own better-sqlite3: another process booting on the same file. It takes the write
+    // lock, writes the ledger key, tells the test, holds the lock for 200 ms and commits.
+    const worker = new Worker(
+      `const { parentPort, workerData } = require('node:worker_threads');
+       const Database = require(workerData.driver);
+       const db = new Database(workerData.file);
+       db.pragma('busy_timeout = 5000');
+       db.exec('BEGIN IMMEDIATE');
+       db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').run(workerData.key, JSON.stringify('other process'));
+       parentPort.postMessage('holding');
+       setTimeout(() => { db.exec('COMMIT'); db.close(); }, 200);`,
+      { eval: true, workerData: { driver: createRequire(import.meta.url).resolve('better-sqlite3'), file: tmp.file, key: ATLANTIC_SEED_KEY } },
+    );
+    try {
+      await new Promise<void>((resolve, reject) => {
+        worker.once('message', () => resolve());
+        worker.once('error', reject);
+      });
+      let report: unknown;
+      expect(() => {
+        report = seedInstallProfile(tmp!.db, 'atlantic');
+      }).not.toThrow();
+      expect(report).toEqual({ created: 0, skipped: [] });
+      expect(staffRows(tmp)).toEqual([]);
+    } finally {
+      await worker.terminate();
+    }
   });
 
   it('only the atlantic profile seeds', () => {
