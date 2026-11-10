@@ -3741,6 +3741,8 @@ export function startErrorText(code: string): string;
 - `DraftCard`: a pending draft shows its body with "Approve and send", "Edit" and "Discard". Edit opens a textarea with
   the channel's `replyLimit` and "Send edited" / "Cancel". Approving uses FD-25's `client_ref` rule and `decisionNotice`;
   409 `draft_settled` refreshes the thread. A settled draft shows "Sent" or "Discarded" and no buttons.
+  - A 400 `invalid: client_ref` means a lost answer's approval was already decided under that key (FD-24's fix
+    round). It refreshes the thread, and the next approval mints a new key.
 - Start a conversation (`POST /api/inbox/start`, signed-in staff): the patient's mobile phone (sms, whatsapp) or email
   from FD-18's mirror → FD-16's `conversationFor` with the caller as actor; the conversation is linked to the patient
   (`identity: 'verified'`); an existing one is returned (`created: false`). 404 `unknown_patient`; 409 `no_address`;
@@ -4292,6 +4294,19 @@ export function createAssistantEngine(deps: AppDeps, opts?: { turnTimeoutMs?: nu
   the approving staff member (`runAction` with `dryRun: false` and `approvedBy`; input, tier and ownership checked
   again); the reply goes out only when every one succeeds; a failure stops there, keeps the draft pending and shows the
   action's code in the thread; approving again skips the actions already `done`. Discarding marks them `dropped`.
+- **Approving a draft at once with another** (carry-over from FD-24's re-review, N2: `.agents/FD-24/rereview.md`).
+  - FD-24 refuses a `client_ref` the gate has already seen: 400 `invalid: client_ref`, the draft left `pending`. That
+    is race-free today only because no `await` sits between its check and the gate's synchronous reservation, and
+    the actions put awaits there.
+  - So, in one synchronous step before the first `await`: the in-flight guard takes the draft; the key is checked
+    against `send_log` and against the keys of approvals still in flight; and the key is held until the approval
+    settles.
+  - A refused approval runs no action, sends nothing and leaves the draft pending.
+  - Tests in `inbox/actions.test.ts`, red first on their own assertions:
+    - › "two drafts with proposed actions approved at once with one new client_ref: one runs its actions and sends,
+      the other is refused, runs no action and stays pending" (`Promise.allSettled`; one provider send);
+    - › "one draft with a proposed booking approved twice at once books once and sends once".
+  - Keep `plants/inbox.plants.json` valid: each `find` occurs once. Add the plant "the in-flight key hold removed".
 
 **Acceptance tests** (real database; FD-7's `startMocks` with the Dentrix module; FD-12's registry; FD-18's mirror;
 FD-16's gate with a fake provider; a scripted `ChatModel` — our interface, its responses set per test; frozen clock;
