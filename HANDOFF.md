@@ -29,16 +29,16 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   `a80ddae`. Review 19:06 CHANGES REQUIRED; consultant D1–D4; fix 1 to `147841f`. Re-review `aa12fb627db76b8c2` 21:19:
   CHANGES REQUIRED: both majors and minors 3–7 closed, shipped plants 30/30, its own 20/23. Round 2 must break the
   import cycle catalog → pms → redact (N1: with `pms.js` loaded first, 10 of 16 `ACTIONS` are undefined) and pin two
-  branches (N3, N4) (`rereview.md`). Fix 2, the last, general-purpose opus high `PENDING-29F2`, dispatched 21:2x in the
+  branches (N3, N4) (`rereview.md`). Fix 2, the last, general-purpose opus high `a39f609c7e00fabd6`, dispatched 21:2x in the
   same worktree → `fix2-red.log`, `fix2-gate.log`, `fix2-progress.md`, brief `fix2-brief.md`; then a narrow re-review.
 - M5 contracts · two consultants, general-purpose opus xhigh, dispatched 21:1x: M5a (FD-67, FD-68, FD-69, FD-72,
   FD-73; migrations 028–039) `a15c6f1759019c8f3` and M5b (FD-70, FD-71, FD-74–FD-77; migrations 040–051) `ae02ea12805cf760a` →
   `.agents/FD-N/contract-draft.md` and `.agents/M5{a,b}-contracts/decisions.md`; briefs `.agents/M5{a,b}-contracts/brief.md`.
   Then integrate both into the plan, then M7 (FD-78–FD-88).
-- FD-92 · Retire the leads core (SEC) — implement general-purpose opus high `PENDING-92`, isolation worktree,
-  dispatched 21:2x from `BASE92` (brief `.agents/FD-92/brief.md`) → its report as text, `red.log`, `progress.md`.
+- FD-92 · Retire the leads core (SEC) — implement general-purpose opus high `ada40babddd4ccf5e`, isolation worktree,
+  dispatched 21:2x from `82ed73e` (brief `.agents/FD-92/brief.md`) → its report as text, `red.log`, `progress.md`.
   Never at once with FD-98.
-- FD-25 access questions · consultant general-purpose opus xhigh `PENDING-25C`, dispatched 21:2x →
+- FD-25 access questions · consultant general-purpose opus xhigh `ab913293b4134f1f9`, dispatched 21:2x →
   `.agents/FD-25/consultant.md` (brief `consultant-brief.md`): Q1 linking a patient (confirm step, re-link, the audit
   row), Q2 the break-glass owner sending to patients. Fold the answers into FD-25 and FD-26 before FD-25's dispatch.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
