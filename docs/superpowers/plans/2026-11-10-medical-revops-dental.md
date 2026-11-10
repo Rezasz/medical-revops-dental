@@ -4696,7 +4696,9 @@ scans catch mistakes in our own code, not evasion: where a shape is ambiguous, f
 - › "provider modules are found, not listed". Each n1 shape, in an in-memory folder, is found as a provider module, or
   a route that imports it is flagged.
   - The existing negatives stay.
-  - The repo still gives the three provider modules, and `[]` importers.
+  - The repo gives exactly the three provider modules, pinned in › "the repo's provider modules are listed, so a new
+    one is reviewed" (a `PROVIDER_MODULES` list, one module per line with its reason), and `[]` importers (PM
+    consult 6).
 - › "the channel registry's exports are listed, so a new one is reviewed". Each n2 shape gives a non-empty `added`:
   the right name, or `?`.
 - A new test, › "the channel registry's members are listed, so a new one is reviewed":
@@ -4716,6 +4718,11 @@ scans catch mistakes in our own code, not evasion: where a shape is ambiguous, f
   - `registry-member-hands-out-providers` (R3).
 - On `channels/thread.ts`: `channel-module-export-list-comment-from` (R4). A `create…Provider` is exported in R4's
   shape, so `gate/gate.ts`, which imports `thread.ts`, is flagged.
+
+**Amended 2026-11-11 (PM consult 6).** The repo's provider modules are pinned exactly, in their own test. The
+fail-closed discovery (a `channels/` module whose exports read `default` or `?`) excuses a wrongly found module from
+the importer check for its own imports, so `arrayContaining` would hide one. A module that rule finds and that is
+not a provider is reworded, not listed.
 
 ### FD-107 · Messaging mock test: wait for the outbox rows, not the hit
 
@@ -10424,6 +10431,11 @@ seed); FD-16: `gate/` (gate, rules, optOut, scan); FD-22: `assistant/trigger.ts`
 `conversations/core.ts`; FD-18: `crm/read.ts`; FD-24: `inbox/timeline.ts`; FD-19: `patient.view`; FD-5:
 `recordAudit`; FD-3: clock, `practice/hours.ts`.
 
+**Amended 2026-11-11 (PM consult 6).** This task adds non-test modules under `server/src/channels/`, so it runs
+`gate/scan.test.ts`. A new provider module joins that file's `PROVIDER_MODULES` (FD-106) with its reason, and the
+review checks that the channel registry is its only importer. A module that the scan's fail-closed rule finds
+(exports that read `default` or `?`) and that is not a provider is reworded, never listed.
+
 ### FD-65 · Calls page and mobile call sheet
 
 **Risk:** std · **Depends on:** FD-64 (and FD-32 built with amendment A2) · **Migration:** none
@@ -10734,6 +10746,7 @@ forms, embed and triggers are FD-69.
     `PROVIDERS` line: `webchat: { kind: 'channel', label: 'Website chat', config: noConfig, secrets: [], roles:
     ['webchat'] }`); FD-15's `channels/seed.ts`: the `webchat` channel is seeded enabled at every boot when absent,
     whatever `SEED_CONNECTORS` says (it has no config and no secret);
+  - FD-106's `gate/scan.test.ts`: `channels/webchat.ts` joins `PROVIDER_MODULES` with its reason (PM consult 6);
   - FD-22's `assistant/trigger.ts`: the `debounceMs` function (FD-64) gains `webchat → 1500`;
   - FD-30's `assistant/engine.ts`: follow-up F1 (decisions §4);
   - FD-24's `inbox/timeline.ts`: one `EVENT_TEXT` line, `chat_started` → "Chat started on {page}";
@@ -10965,6 +10978,11 @@ FD-15 (`channels/registry.ts`, `seed.ts`, `inbound.ts` `handleInbound`); FD-16 (
 (`EVENT_TEXT`); FD-27 (`detectOutbound`); FD-30 (engine rule 8, greetings); FD-33 (`ATLANTIC_ASSISTANT.greetings`);
 FD-39 (`knowledge/store.ts`); FD-4/FD-97 (`web/src/ui/`, tokens); FD-17 (`mocks/sim/page.ts` for the string-page
 precedent).
+
+**Amended 2026-11-11 (PM consult 6).** This task adds non-test modules under `server/src/channels/`, so it runs
+`gate/scan.test.ts`. A new provider module joins that file's `PROVIDER_MODULES` (FD-106) with its reason, and the
+review checks that the channel registry is its only importer. A module that the scan's fail-closed rule finds
+(exports that read `default` or `?`) and that is not a provider is reworded, never listed.
 
 ### FD-70 · Mock review platforms; reputation feed with drafted replies
 
@@ -12855,6 +12873,7 @@ opt-out sentence hands off, under FD-30's E1.
   - `integrations/providers.ts`: the provider `social_inbox` (kind `channel`, channel `social`, empty config, no
     secrets).
   - FD-15's `channels/registry.ts`: one adapter line. It stays the only importer of provider modules (FD-98).
+  - FD-106's `gate/scan.test.ts`: `channels/social.ts` joins `PROVIDER_MODULES` with its reason (PM consult 6).
   - FD-15's `channels/seed.ts`: `social_inbox`, enabled alongside the social connector seed.
   - `server/src/mocks/modules.ts`: one line.
   - FD-63's `outbox.ts`: `OutboxChannel` gains `'social'`.
@@ -13130,6 +13149,11 @@ real.
 - FD-63: `outbox.ts`.
 - FD-70: `connectors/{webhooks,webhookHandlers}.ts`, `assistant/guardrails/public.ts`, `reputation/draft.ts`.
 - FD-75: `content/{store,check,consent,publishers}.ts` and its web feature.
+
+**Amended 2026-11-11 (PM consult 6).** This task adds non-test modules under `server/src/channels/`, so it runs
+`gate/scan.test.ts`. A new provider module joins that file's `PROVIDER_MODULES` (FD-106) with its reason, and the
+review checks that the channel registry is its only importer. A module that the scan's fail-closed rule finds
+(exports that read `default` or `?`) and that is not a provider is reworded, never listed.
 
 ### FD-72 · Campaigns: SMS view and live chat
 
