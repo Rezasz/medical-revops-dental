@@ -2,6 +2,13 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 03:24
+
+From HANDOFF's Decisions (still open, for FD-44's dispatch):
+
+- 2026-11-10 17:06 · FD-16 re-review D, for FD-44's dispatch: when `outreach_batch_caps` is unreadable, `GET /api/gate`
+  shows `batch_caps: {}` while the gate holds every workflow at 0; FD-44's caps view must show what the gate enforces.
+
 ## Moved 2026-11-11 02:42
 
 Full gate 14 was red. It is closed: gate 15 was green at 02:40 on `03b2a7d`.
