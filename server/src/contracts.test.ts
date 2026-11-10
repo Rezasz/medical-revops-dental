@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { basename } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { basename, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { API_ROUTES } from './contracts.js';
 
@@ -23,7 +23,9 @@ describe('contracts barrel', () => {
     for (const file of files) {
       const area = basename(file, '.ts');
       expect(BARREL, `${area}: export line`).toContain(`export * from './contracts/${area}.js';`);
-      const mod = (await import(`./contracts/${area}.ts`)) as Record<string, unknown>;
+      // A run-time URL, not a template: Vite globs a template import when it compiles this file and vitest's
+      // module cache keeps that compiled glob, so an area file added later would be reported as unknown.
+      const mod = (await import(/* @vite-ignore */ pathToFileURL(join(AREA_DIR, file)).href)) as Record<string, unknown>;
       for (const [name, value] of Object.entries(mod)) {
         if (!name.endsWith('_ROUTES')) continue;
         expect(Array.isArray(value), `${area}: ${name} is an array`).toBe(true);

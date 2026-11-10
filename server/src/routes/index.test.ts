@@ -1,5 +1,6 @@
 import { readdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ROUTE_MODULES } from './index.js';
 
@@ -12,7 +13,9 @@ describe('route registry', () => {
     );
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
-      const mod = (await import(`./${file.replace(/\.ts$/, '.js')}`)) as Record<string, unknown>;
+      // A run-time URL, not a template: Vite globs a template import when it compiles this file and vitest's
+      // module cache keeps that compiled glob, so a route module added later would be reported as unknown.
+      const mod = (await import(/* @vite-ignore */ pathToFileURL(join(ROUTES_DIR, file)).href)) as Record<string, unknown>;
       const fns = Object.entries(mod).filter(([name, v]) => name.endsWith('Routes') && typeof v === 'function');
       expect(fns.length, `${file} exports a ...Routes function`).toBeGreaterThanOrEqual(1);
       for (const [name, fn] of fns) {
