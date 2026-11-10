@@ -3,7 +3,7 @@ status: active
 phase: FD · M0 Foundation → M1 Data and connectors
 next: FD-12, FD-90 (SEC) and FD-14 implementing · M4a contracts drafting
 tests: main · server 964 passed | 3 todo · web 113/113 · smoke 2/2 (2026-11-10 11:51, full gate after FD-6)
-updated: 2026-11-10 12:18 +04
+updated: 2026-11-10 12:23 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -30,8 +30,9 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
 - FD-14 · Conversation core (std) — `implementer` `a811629116ba89392` done 12:06: 1 commit `4450fe5`, gate green (server
   994 passed | 3 todo, web 113, smoke 2), report `.agents/FD-14/report.md` (171,866 tokens, 45 tool uses, 9.2 min). Review
   `a59ec7e68a184bddb` 12:15: CHANGES REQUIRED (M1 no opener for a patient thread without an inbound message, M2
-  the actor type not in the barrel; m1–m7; plants 2/3), decision at the end of `review.md`. Fix 1 (`implementer`, same
-  worktree) id `a1f2e4348bdea5fd9`, dispatched 12:18 → `fix1-report.md`; plan amendments to FD-14/16/22/23/24 done on main.
+  the actor type not in the barrel; m1–m7; plants 2/3), decision at the end of `review.md`. Fix 1 `a1f2e4348bdea5fd9` done 12:23: 3
+  commits to `5c105b5`, all 11 items, gate green (server 1003 passed | 3 todo). Narrow re-review (`reviewer`) id
+  `a19589fb1fa60c64b`, dispatched 12:23 → `rereview.md`; plan amendments to FD-14/16/22/23/24 done on main.
 - FD-90 · Staff password sign-in and team management (SEC) — implementer `ac352bc085bf0b807` done 12:13: 3 commits to
   `f1d5789`, gate green (server 983 passed | 3 todo, web 113, smoke 2), report `.agents/FD-90/report.md` (239,072 tokens,
   91 tool uses, 15.8 min). SEC review (general-purpose opus high) id `a5e874ed990899aa8`, dispatched 12:14 → `review.md`.
@@ -99,7 +100,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-11 | Encrypted integrations store | done | 2026-11-10 10:56 | 2026-11-10 11:47 |
 | FD-12 | Connector registry, role contracts, contract check, URL safety | active | 2026-11-10 11:55 | |
 | FD-13 | Mock SMS and email providers | done | 2026-11-10 09:16 | 2026-11-10 09:54 |
-| FD-14 | Conversation core (patient and operations kinds), teams, labels | fix | 2026-11-10 11:55 | |
+| FD-14 | Conversation core (patient and operations kinds), teams, labels | review | 2026-11-10 11:55 | |
 | FD-15 | Channel abstraction and signed inbound webhooks | todo | | |
 | FD-16 | Send gate: kill switch, window, caps, opt-outs, demo allowlist | todo | | |
 | FD-17 | Patient simulator and Dentrix appointment book (mocks pages) | done | 2026-11-10 10:08 | 2026-11-10 10:51 |
