@@ -5,8 +5,13 @@
 
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
+import { recordAudit } from '../audit/index.js';
 import { CONVERSATION_STATUSES, PRIORITIES, type SessionUser } from '../contracts.js';
+import { addressOk } from '../conversations/core.js';
+import { getCrmPatient } from '../crm/read.js';
+import { listStaff } from '../db/agents.js';
 import type { AppDeps } from '../deps.js';
+import { conversationFor } from '../gate/gate.js';
 import { intParam, requireStaffMember, requireUser, sendError } from '../http.js';
 import {
   addStaffNote,
@@ -27,6 +32,7 @@ import {
 } from '../inbox/actions.js';
 import { getInboxDetail, INBOX_LIMIT, InvalidCursorError, listInbox } from '../inbox/queries.js';
 import { InvalidBeforeError, listTimeline, TIMELINE_LIMIT } from '../inbox/timeline.js';
+import { normalisePhone } from '../lib/phone.js';
 
 const CLIENT_REF = /^[A-Za-z0-9_.:-]{1,128}$/;
 const ref = z.string().max(64);
@@ -58,6 +64,7 @@ const priorityBody = z.strictObject({ priority: z.enum(PRIORITIES) });
 const statusBody = z.strictObject({ status: z.enum(CONVERSATION_STATUSES), snoozed_until: z.string().max(40).optional() });
 const assistantBody = z.strictObject({ mode: z.enum(['on', 'paused', 'off']), minutes: z.number().finite().optional() });
 const patientBody = z.strictObject({ patient_id: ref.min(1).nullable() });
+const startBody = z.strictObject({ patient_id: ref.min(1), channel: z.enum(['sms', 'whatsapp', 'email']) });
 
 /** Names the fields only: nothing that was sent, not even an unknown key, is echoed. */
 function invalid(reply: FastifyReply, error: z.ZodError): FastifyReply {
@@ -82,6 +89,22 @@ function refused(reply: FastifyReply, err: unknown): FastifyReply {
   if (!(err instanceof InboxError)) throw err;
   if (err.code === 'invalid_input') return sendError(reply, 400, 'invalid_request', `invalid: ${err.field ?? 'body'}`);
   return sendError(reply, STATUS[err.code], err.code);
+}
+
+/**
+ * Whether WhatsApp is offered, decided as the channel registry's `whatsappReady` decides it: an enabled channel
+ * integration holds the role and the business session is linked. Read here rather than by asking the registry for a
+ * provider, which only the gate does.
+ */
+function whatsappOffered(deps: AppDeps): boolean {
+  const enabled = deps.db.prepare("SELECT 1 FROM integrations WHERE kind = 'channel' AND role = 'whatsapp' AND enabled = 1").get() !== undefined;
+  return enabled && deps.waSessions.status('business').status === 'linked';
+}
+
+/** The patient's address on the channel, in the form the conversation core takes; null when there is none it would take. */
+function addressFor(channel: 'sms' | 'whatsapp' | 'email', patient: { phone: string | null; email: string | null }): string | null {
+  const address = channel === 'email' ? (patient.email?.trim().toLowerCase() ?? '') : (normalisePhone(patient.phone) ?? '');
+  return address !== '' && addressOk(channel, address) ? address : null;
 }
 
 /** The owner is break-glass; staff carry their id. */
@@ -109,6 +132,13 @@ export async function inboxRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     recordListRead(db, actorOf(req.user));
     return page;
   });
+
+  // Who "Assign to…" offers: the active staff, by name, with nothing about how to reach them or their role.
+  app.get('/api/inbox/assignees', guarded, async () => ({
+    staff: listStaff(db)
+      .filter((s) => s.active)
+      .map((s) => ({ id: s.id, name: `${s.first_name} ${s.last_name}`, title: s.title })),
+  }));
 
   app.get<{ Params: { id: string } }>('/api/inbox/:id', guarded, async (req, reply) => {
     const id = intParam(req.params.id);
@@ -264,5 +294,35 @@ export async function inboxRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     } catch (err) {
       return refused(reply, err);
     }
+  });
+
+  // ───────────── starting a conversation ─────────────
+
+  // The patient's thread on the channel, opened when there is none, and linked to them at the tier FD-100's rule gives
+  // (a household's shared number links unverified). The first message is staff's to write, through the gate.
+  app.post('/api/inbox/start', staffOnly, async (req, reply) => {
+    const body = startBody.safeParse(req.body);
+    if (!body.success) return invalid(reply, body.error);
+    const { patient_id: patientId, channel } = body.data;
+    const patient = getCrmPatient(db, patientId);
+    if (!patient) return sendError(reply, 404, 'unknown_patient');
+    // Everything is checked before anything is written.
+    if (channel === 'whatsapp' && !whatsappOffered(deps)) return sendError(reply, 409, 'channel_unavailable');
+    const address = addressFor(channel, patient);
+    if (address === null) return sendError(reply, 409, 'no_address');
+    const actor = actorOf(req.user);
+    const { conversation, created } = conversationFor(deps, { channel, address }, actor);
+    try {
+      linkPatient(db, conversation.id, actor, patientId);
+    } catch (err) {
+      return refused(reply, err);
+    }
+    recordAudit(db, {
+      actor: actor.kind === 'staff' ? { kind: 'staff', id: actor.id } : { kind: 'break_glass', id: null },
+      action: 'conversation.start',
+      target: { kind: 'patient', id: patientId },
+      detail: { channel },
+    });
+    return { conversation_id: conversation.id, created };
   });
 }

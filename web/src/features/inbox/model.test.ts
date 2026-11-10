@@ -27,9 +27,11 @@ import {
   replyLimit,
   replyPlaceholder,
   searchFromInboxQuery,
+  sendOnce,
   threadSubtitle,
   timelineRows,
   titleInitials,
+  withEarlier,
   type InboxQuery,
   type ListWindow,
 } from './model';
@@ -356,6 +358,19 @@ describe('the thread', () => {
     expect(out[2]).toBe(again);
   });
 
+  it("loading an earlier page goes above what is held and moves the cursor to the page's", () => {
+    const T = '2026-11-10T16:00:00.000Z';
+    const held = { entries: [entry({ id: 'm:99', at: T }), entry({ id: 'm:100', at: '2026-11-10T16:01:00.000Z' })], before: 'm:99' };
+    const page = { timeline: [entry({ id: 'm:97', at: '2026-11-10T15:59:00.000Z' }), entry({ id: 'm:98', at: T })], next_before: 'm:97' };
+    const out = withEarlier(held, page);
+    // The page's entry of the boundary's instant goes before the held one: it is older in the server's order.
+    expect(out.entries.map((e) => e.id)).toEqual(['m:97', 'm:98', 'm:99', 'm:100']);
+    expect(out.before).toBe('m:97');
+    // The first page of all: nothing earlier is left.
+    expect(withEarlier(out, { timeline: [entry({ id: 'm:1', at: '2026-11-10T15:00:00.000Z' })], next_before: null })).toMatchObject({ before: null });
+    expect(held.entries.map((e) => e.id)).toEqual(['m:99', 'm:100']);
+  });
+
   it('a polled page puts held entries of an instant before the page\'s new ones', () => {
     const T = '2026-11-10T16:00:00.000Z';
     const m1 = entry({ id: 'm:1', at: T });
@@ -503,5 +518,25 @@ describe('the reply', () => {
     expect(cardPreview(item({ title: 'Lena Park', preview: 'How much would the crown cost' }))).toBe('How much would the crown cost');
     expect(cardPreview(item({ preview: '' }))).toBeNull();
     expect(cardPreview(item({ preview: '   ' }))).toBeNull();
+  });
+
+  it('one attempt keeps its reference while the send gets no answer, and a refusal or a decision ends it', async () => {
+    let n = 0;
+    const refs = createRefKeeper(() => `ref-${++n}`);
+    const words = { body: 'See you Friday', subject: null };
+    const seen: string[] = [];
+    const outcomes: (Error | 'ok')[] = [new TypeError('Failed to fetch'), new ApiError(503, 'unavailable'), new ApiError(400, 'invalid_request'), 'ok', 'ok'];
+    for (const outcome of outcomes) {
+      const attempt = sendOnce(refs, words, async (client_ref) => {
+        seen.push(client_ref);
+        if (outcome !== 'ok') throw outcome;
+        return { sent: client_ref };
+      });
+      // A throw comes back to the caller as it was; an answer is returned.
+      if (outcome === 'ok') await expect(attempt).resolves.toEqual({ sent: seen.at(-1) });
+      else await expect(attempt).rejects.toBe(outcome);
+    }
+    // No answer (a dropped connection, a 503): the same reference again. A refusal ends it; so does a decision.
+    expect(seen).toEqual(['ref-1', 'ref-1', 'ref-1', 'ref-2', 'ref-3']);
   });
 });

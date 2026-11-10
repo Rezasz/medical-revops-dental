@@ -3,6 +3,7 @@ import { Cog, Phone, Workflow, type LucideIcon } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BrandMark } from '../../app/BrandMark';
 import { Button } from '../../ui';
+import { DraftCard, type DraftContext } from './DraftCard';
 import { avatarOf, timelineRows, type AvatarSpec, type TimelineRow } from './model';
 
 /** A reader this close to the end (px) is "at the end": new messages keep them there. */
@@ -53,7 +54,7 @@ function Words({ text }: { text: string | undefined }) {
   );
 }
 
-function Row({ row, title }: { row: TimelineRow; title: string }) {
+function Row({ row, title, draft }: { row: TimelineRow; title: string; draft: DraftContext | undefined }) {
   switch (row.type) {
     case 'day':
       return (
@@ -104,18 +105,8 @@ function Row({ row, title }: { row: TimelineRow; title: string }) {
           <Words text={row.entry.body} />
         </div>
       );
-    case 'draft': {
-      const state = row.entry.draft_state;
-      return (
-        <div className="ib-draft">
-          <div className="ib-card-head">
-            DRAFT · {row.who} · {state === 'sent' ? 'sent' : state === 'discarded' ? 'discarded' : 'awaiting approval'}
-          </div>
-          <Words text={row.entry.body} />
-          <Media media={row.entry.media} />
-        </div>
-      );
-    }
+    case 'draft':
+      return <DraftCard entry={row.entry} who={row.who} time={row.time} context={draft} media={<Media media={row.entry.media} />} />;
     case 'event':
       return (
         <div className="ib-event">
@@ -131,7 +122,7 @@ function Row({ row, title }: { row: TimelineRow; title: string }) {
  * The thread's entries, oldest at the top, opening at the end. A reader at the end stays there as entries arrive;
  * one reading further up gets a "New messages" button instead. "Load earlier" keeps the reader's place.
  */
-export function Timeline({ entries, title, now, hasEarlier, loadingEarlier, onLoadEarlier, pin }: {
+export function Timeline({ entries, title, now, hasEarlier, loadingEarlier, onLoadEarlier, pin, draft }: {
   entries: TimelineEntry[];
   /** the patient's name, for their messages */
   title: string;
@@ -141,6 +132,8 @@ export function Timeline({ entries, title, now, hasEarlier, loadingEarlier, onLo
   onLoadEarlier: () => void;
   /** a number that goes up when the reader's own send should bring them to the end */
   pin: number;
+  /** what a pending draft can do; absent for a reader who only reads */
+  draft?: DraftContext;
 }) {
   const rows = useMemo(() => timelineRows(entries, title, now), [entries, title, now]);
   const scroller = useRef<HTMLDivElement>(null);
@@ -209,7 +202,7 @@ export function Timeline({ entries, title, now, hasEarlier, loadingEarlier, onLo
         )}
         <div className="ib-log" role="log" aria-live="polite" aria-label="Conversation">
           {rows.map((row) => (
-            <Row key={row.key} row={row} title={title} />
+            <Row key={row.key} row={row} title={title} draft={draft} />
           ))}
         </div>
       </div>

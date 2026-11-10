@@ -73,6 +73,7 @@ export const STAFF_MEMBER_ONLY: readonly ApiRoute[] = [
   'POST /api/inbox/:id/status',
   'POST /api/inbox/:id/assistant',
   'POST /api/inbox/:id/patient',
+  'POST /api/inbox/start',
 ];
 
 /** Any signed-in user: the owner and staff of either role. */
@@ -96,4 +97,5 @@ export const ANY_USER: readonly ApiRoute[] = [
   'POST /api/patients',
   'GET /api/inbox',
   'GET /api/inbox/:id',
+  'GET /api/inbox/assignees',
 ];

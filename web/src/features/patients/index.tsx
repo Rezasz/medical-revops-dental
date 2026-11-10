@@ -2,8 +2,11 @@ import { Plus, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { TopbarExtra } from '../../app/Shell';
 import { navigate, useSearch } from '../../app/router';
-import { DESK_SPLIT_QUERY, useMediaQuery } from '../../lib/useMediaQuery';
+import { useSession } from '../../app/session';
+import { DESK_SPLIT_QUERY, INBOX_SPLIT_QUERY, useMediaQuery } from '../../lib/useMediaQuery';
 import { Button, Chip, Toast } from '../../ui';
+import { inboxReadOnly } from '../inbox/model';
+import { StartConversation } from '../inbox/StartConversation';
 import { AddPatient } from './AddPatient';
 import { FILTER_CHIPS, addNoticeHome, queryFromSearch, searchFromQuery, startSearchPause, type PatientsQuery } from './model';
 import { PatientPanel } from './PatientPanel';
@@ -20,6 +23,11 @@ export function PatientsRoute() {
   const list = usePatientList(query.q, query.filter);
   const [adding, setAdding] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  // Message starts a conversation; the owner reads and never writes to a patient.
+  const { me } = useSession();
+  const canMessage = !(me && inboxReadOnly(me.user));
+  // Below 768px each row also offers "Text".
+  const phone = !useMediaQuery(INBOX_SPLIT_QUERY);
 
   // None of these moves the page: they change what this screen shows, not which screen it is.
   const go = (next: PatientsQuery, replace = false) => navigate(`/patients${searchFromQuery(next)}`, { replace, keepScroll: true });
@@ -95,13 +103,23 @@ export function PatientsRoute() {
           selectedId={query.open}
           filtered={filtered}
           onOpen={open}
+          canText={phone && canMessage}
           onClear={() => {
             setText('');
             sent.current = '';
             go({ q: '', filter: 'all', open: query.open });
           }}
         />
-        {query.open && <PatientPanel key={query.open} id={query.open} onClose={close} onChanged={list.reload} notice={home === 'sheet' ? toast : null} />}
+        {query.open && (
+          <PatientPanel
+            key={query.open}
+            id={query.open}
+            onClose={close}
+            onChanged={list.reload}
+            notice={home === 'sheet' ? toast : null}
+            actions={canMessage ? (record) => <StartConversation patient={record.patient} /> : undefined}
+          />
+        )}
       </div>
 
       <AddPatient

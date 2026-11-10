@@ -20,7 +20,7 @@ export class ApiError extends Error {
 export function buildUrl(route: ApiRoute, req?: { params?: object; query?: object }): string {
   const path = route.slice(route.indexOf(' ') + 1);
   const params = (req?.params ?? {}) as Record<string, string | number>;
-  const filled = path.replace(/:([a-z_]+)/g, (_m, key: string) => {
+  const filled = path.replace(/:(\w+)/g, (_m, key: string) => {
     const value = params[key];
     if (value === undefined) throw new Error(`missing param ${key} for ${route}`);
     return encodeURIComponent(String(value));

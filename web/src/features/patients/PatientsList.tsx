@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, api } from '../../lib/api';
 import { formatPhone, initials, practiceToday } from '../../lib/format';
 import { Button, Empty, Notice, Spinner, Tag } from '../../ui';
+import { TextButton } from '../inbox/StartConversation';
 import { LABEL_TEXT, TAG_TONES, labelTone, nextVisitText, recallStatus, visibleLabels } from './model';
 
 const PAGE = 50;
@@ -154,7 +155,7 @@ function Labels({ item }: { item: PatientListItem }) {
 }
 
 /** The list: a table on the desktop split view, rows below it. Search and chips are the route's. */
-export function PatientsList({ list, split, selectedId, filtered, onOpen, onClear }: {
+export function PatientsList({ list, split, selectedId, filtered, onOpen, onClear, canText = false }: {
   list: PatientList;
   split: boolean;
   selectedId: string | null;
@@ -162,6 +163,8 @@ export function PatientsList({ list, split, selectedId, filtered, onOpen, onClea
   filtered: boolean;
   onOpen: (id: string) => void;
   onClear: () => void;
+  /** each row also offers "Text" (an SMS conversation): on a phone, for staff */
+  canText?: boolean;
 }) {
   const { items, loading, error } = list;
   const today = practiceToday();
@@ -195,8 +198,9 @@ export function PatientsList({ list, split, selectedId, filtered, onOpen, onClea
     const selected = p.id === selectedId;
     const name = `${p.first_name} ${p.last_name}`;
     if (!split) {
+      const text = canText && p.phone !== null;
       return (
-        <li key={p.id}>
+        <li key={p.id} className={text ? 'ib-textable' : undefined}>
           <button type="button" className="patient-row" aria-current={selected ? 'true' : undefined} onClick={() => onOpen(p.id)}>
             <Initials first={p.first_name} last={p.last_name} />
             <span className="patient-row__text">
@@ -206,6 +210,8 @@ export function PatientsList({ list, split, selectedId, filtered, onOpen, onClea
               </span>
             </span>
           </button>
+          {/* A sibling of the row's button, never inside it. */}
+          {text && <TextButton patientId={p.id} name={name} />}
         </li>
       );
     }

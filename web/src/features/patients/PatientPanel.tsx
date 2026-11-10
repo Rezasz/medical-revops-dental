@@ -93,15 +93,18 @@ function Body({ record, actions, onEdit, today }: { record: PatientRecord; actio
 /**
  * One patient's record, read from the mirror (opening it is audited by the server, so it loads once per patient, not
  * on every render). A right-hand column from 1100px, a sheet below. `actions` is where Message, Call and the like go.
- * `onChanged` fires after an edit, so the list can reload.
+ * `onChanged` fires after an edit, so the list can reload. `frame: 'none'` gives the record alone, for a caller that
+ * frames it itself (the inbox's record panel).
  */
-export function PatientPanel({ id, onClose, actions, onChanged, notice }: {
+export function PatientPanel({ id, onClose, actions, onChanged, notice, frame = 'auto' }: {
   id: string;
   onClose?: () => void;
   actions?: (record: PatientRecord) => ReactNode;
   onChanged?: () => void;
   /** a message for the top of the record, announced while a sheet covers the rest of the screen */
   notice?: string | null;
+  /** 'auto': a column from 1100px and a sheet below it; 'none': no frame */
+  frame?: 'auto' | 'none';
 }) {
   const wide = useMediaQuery(DESK_SPLIT_QUERY);
   const [load, setLoad] = useState<Load>({ state: 'loading' });
@@ -172,6 +175,7 @@ export function PatientPanel({ id, onClose, actions, onChanged, notice }: {
     </>
   );
 
+  if (frame === 'none') return body;
   if (!wide) {
     const name = record ? `${record.patient.first_name} ${record.patient.last_name}` : 'Patient';
     return (

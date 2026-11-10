@@ -9,6 +9,27 @@ import { Thread } from './Thread';
 import './inbox.css';
 
 const CLOCK_MS = 30_000;
+const RECORD_KEY = 'revops.inbox.record';
+
+/** Whether the record pane is open, remembered per browser. Storage can throw (private windows, blocked site data). */
+function useRecordPane(): [boolean, (open: boolean) => void] {
+  const [open, setOpen] = useState(() => {
+    try {
+      return window.localStorage.getItem(RECORD_KEY) === 'open';
+    } catch {
+      return false;
+    }
+  });
+  const set = (next: boolean) => {
+    setOpen(next);
+    try {
+      window.localStorage.setItem(RECORD_KEY, next ? 'open' : 'closed');
+    } catch {
+      // The choice then lasts until the page closes.
+    }
+  };
+  return [open, set];
+}
 
 /** The time the screen reads "9m" and "Today" against, moved on every half minute. */
 function useNow(ms: number): Date {
@@ -34,6 +55,8 @@ export function InboxRoute({ id }: { id?: string }) {
   const list = useInboxList(query);
   // Kept here, not in the list, so it survives the list leaving the screen while a thread is open (phones).
   const scrollMemo = useRef(0);
+  const [recordPane, setRecordPane] = useRecordPane();
+  const meId = me?.user.kind === 'staff' ? me.user.staff_id : null;
 
   const linkSearch = searchFromInboxQuery(query, readOnly);
   const go = (next: InboxQuery, replace = false) => navigate(`${id ? `/inbox/${id}` : '/inbox'}${searchFromInboxQuery(next, readOnly)}`, { replace, keepScroll: true });
@@ -48,7 +71,18 @@ export function InboxRoute({ id }: { id?: string }) {
       <div className="inbox__panes">
         {(split || !id) && <InboxList query={query} readOnly={readOnly} list={list} selectedId={id ?? null} now={now} linkSearch={linkSearch} onQuery={go} scrollMemo={scrollMemo} />}
         {id ? (
-          <Thread key={id} id={id} backTo={`/inbox${linkSearch}`} split={split} readOnly={readOnly} now={now} onChanged={list.reload} />
+          <Thread
+            key={id}
+            id={id}
+            backTo={`/inbox${linkSearch}`}
+            split={split}
+            readOnly={readOnly}
+            meId={meId}
+            now={now}
+            onChanged={list.reload}
+            recordPane={recordPane}
+            onRecordPane={setRecordPane}
+          />
         ) : (
           split && (
             <section className="ib-thread ib-thread--empty">

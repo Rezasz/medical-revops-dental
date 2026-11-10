@@ -1,12 +1,15 @@
-import type { InboxApi, TimelineEntry } from '@contracts';
+import type { InboxApi, InboxItem, TimelineEntry } from '@contracts';
 import { ChevronLeft } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link } from '../../app/router';
 import { ApiError, api } from '../../lib/api';
+import { RECORD_PANE_QUERY, useMediaQuery } from '../../lib/useMediaQuery';
 import { usePolling } from '../../lib/usePolling';
 import { Button, Empty, Notice, Spinner, Tag } from '../../ui';
-import { Composer } from './Composer';
-import { canReply, mergeEarlier, mergeEntries, promiseChip, threadSubtitle } from './model';
+import { ThreadComposer } from './Composer';
+import { mergeEntries, promiseChip, threadSubtitle, withEarlier } from './model';
+import { RecordPanel } from './RecordPanel';
+import { ThreadActions, useConversationActions } from './ThreadActions';
 import { Timeline } from './Timeline';
 
 const POLL_MS = 5000;
@@ -48,7 +51,7 @@ function useThread(id: string) {
     setEarlierError(null);
     api('GET /api/inbox/:id', { params: { id }, query: { before: ready.before } }).then(
       (res) => {
-        poll.set((prev) => (prev && 'entries' in prev ? { ...prev, entries: mergeEarlier(prev.entries, res.timeline), before: res.next_before } : prev));
+        poll.set((prev) => (prev && 'entries' in prev ? { ...prev, ...withEarlier(prev, res) } : prev));
         setLoadingEarlier(false);
       },
       (err: unknown) => {
@@ -63,6 +66,11 @@ function useThread(id: string) {
     poll.set((prev) => (prev && 'entries' in prev ? { ...prev, entries: mergeEntries(prev.entries, [entry]) } : prev));
   };
 
+  /** An action's answer: the header shows the new item at once. */
+  const applyItem = (item: InboxItem) => {
+    poll.set((prev) => (prev && 'entries' in prev ? { ...prev, conversation: { ...prev.conversation, ...item } } : prev));
+  };
+
   return {
     missing: data !== null && 'missing' in data,
     ready,
@@ -72,22 +80,37 @@ function useThread(id: string) {
     earlierError,
     loadEarlier,
     addEntry,
+    applyItem,
   };
 }
 
-/** The thread's header, timeline and composer (or the reason there is none). */
-export function Thread({ id, backTo, split, readOnly, now, onChanged }: {
+/**
+ * The thread's header with its actions, the timeline and the composer (or the reason there is none), and the record
+ * panel: a pane beside the thread from 1280px, whose being open the browser remembers, else a sheet opened on demand.
+ */
+export function Thread({ id, backTo, split, readOnly, meId, now, onChanged, recordPane, onRecordPane }: {
   id: string;
   /** the list, with its query */
   backTo: string;
   split: boolean;
   readOnly: boolean;
+  /** the signed-in staff member; null for the owner */
+  meId: number | null;
   now: Date;
-  /** the conversation changed (a reply went out): the list reloads */
+  /** the conversation changed (a reply went out, an action answered): the list reloads */
   onChanged: () => void;
+  /** the record pane is open (from 1280px) */
+  recordPane: boolean;
+  onRecordPane: (open: boolean) => void;
 }) {
   const thread = useThread(id);
   const [pin, setPin] = useState(0);
+  const wide = useMediaQuery(RECORD_PANE_QUERY);
+  const [sheet, setSheet] = useState(false);
+  const actions = useConversationActions(Number(id), (item) => {
+    thread.applyItem(item);
+    onChanged();
+  });
 
   if (thread.missing) {
     return (
@@ -121,55 +144,85 @@ export function Thread({ id, backTo, split, readOnly, now, onChanged }: {
 
   const { conversation: c, entries, before } = thread.ready;
   const promise = promiseChip(c.promise, now);
+  const pendingDraft = entries.some((e) => e.type === 'draft' && e.draft_state === 'pending');
+  const recordOpen = wide ? recordPane : sheet;
+  const relinked = () => {
+    void thread.refresh();
+    onChanged();
+  };
+  const addEntry = (entry: TimelineEntry) => {
+    thread.addEntry(entry);
+    setPin((n) => n + 1);
+  };
+  const record = recordOpen && (
+    <RecordPanel
+      conversation={c}
+      // The thread's first entry is its creation once nothing earlier is left to load.
+      createdAt={before === null ? (entries[0]?.at ?? null) : null}
+      readOnly={readOnly}
+      meId={meId}
+      pendingDraft={pendingDraft}
+      wide={wide}
+      actions={actions}
+      onClose={() => (wide ? onRecordPane(false) : setSheet(false))}
+      onRelinked={relinked}
+    />
+  );
   return (
-    <section className="ib-thread" aria-label={`Conversation with ${c.title}`}>
-      <header className="ib-thread__head">
-        {!split && (
-          <Link to={backTo} className="ib-back" aria-label="Back to conversations">
-            <ChevronLeft size={22} aria-hidden />
-          </Link>
+    <>
+      <section className="ib-thread" aria-label={`Conversation with ${c.title}`}>
+        <header className="ib-thread__head">
+          {!split && (
+            <Link to={backTo} className="ib-back" aria-label="Back to conversations">
+              <ChevronLeft size={22} aria-hidden />
+            </Link>
+          )}
+          <div className="ib-thread__who">
+            <h2 dir="auto">{c.title}</h2>
+            <p className="small muted">{threadSubtitle(c)}</p>
+          </div>
+          <div className="tags ib-thread__tags">
+            {c.priority === 'urgent' && <Tag tone="red">Urgent</Tag>}
+            {c.priority === 'high' && <Tag tone="orange">High</Tag>}
+            {promise && <Tag tone={promise.tone === 'danger' ? 'red' : 'muted'}>{promise.text}</Tag>}
+          </div>
+          <ThreadActions
+            conversation={c}
+            pendingDraft={pendingDraft}
+            meId={meId}
+            readOnly={readOnly}
+            actions={actions}
+            recordOpen={recordOpen}
+            onToggleRecord={() => (wide ? onRecordPane(!recordPane) : setSheet((v) => !v))}
+          />
+        </header>
+        {actions.error && <Notice tone="error">{actions.error}</Notice>}
+
+        {thread.error && (
+          <Notice tone="warn">
+            <span>Could not refresh this conversation.</span>
+          </Notice>
         )}
-        <div className="ib-thread__who">
-          <h2 dir="auto">{c.title}</h2>
-          <p className="small muted">{threadSubtitle(c)}</p>
-        </div>
-        <div className="tags ib-thread__tags">
-          {c.priority === 'urgent' && <Tag tone="red">Urgent</Tag>}
-          {c.priority === 'high' && <Tag tone="orange">High</Tag>}
-          {promise && <Tag tone={promise.tone === 'danger' ? 'red' : 'muted'}>{promise.text}</Tag>}
-        </div>
-        {/* FD-26 puts the thread's actions here. */}
-        <div className="ib-thread__actions" />
-      </header>
-
-      {thread.error && (
-        <Notice tone="warn">
-          <span>Could not refresh this conversation.</span>
-        </Notice>
-      )}
-      {thread.earlierError && (
-        <Notice tone="error">
-          <span>{thread.earlierError}</span>
-        </Notice>
-      )}
-      <Timeline entries={entries} title={c.title} now={now} hasEarlier={before !== null} loadingEarlier={thread.loadingEarlier} onLoadEarlier={thread.loadEarlier} pin={pin} />
-
-      {c.kind === 'operations' ? null : readOnly ? (
-        <div className="ib-composer ib-composer--note">Read only. Sign in as a staff member to reply.</div>
-      ) : canReply(c) && c.channel ? (
-        <Composer
-          key={c.id}
-          conversation={{ id: c.id, title: c.title, channel: c.channel, patient_id: c.patient_id }}
-          onEntry={(entry) => {
-            thread.addEntry(entry);
-            setPin((n) => n + 1);
-          }}
-          onSent={onChanged}
+        {thread.earlierError && (
+          <Notice tone="error">
+            <span>{thread.earlierError}</span>
+          </Notice>
+        )}
+        <Timeline
+          entries={entries}
+          title={c.title}
+          now={now}
+          hasEarlier={before !== null}
+          loadingEarlier={thread.loadingEarlier}
+          onLoadEarlier={thread.loadEarlier}
+          pin={pin}
+          {...(readOnly ? {} : { draft: { conversationId: c.id, channel: c.channel, onEntry: addEntry, onRefresh: () => void thread.refresh(), onSent: onChanged } })}
         />
-      ) : (
-        <div className="ib-composer ib-composer--note">This channel can&apos;t take a reply.</div>
-      )}
-    </section>
+
+        <ThreadComposer conversation={c} readOnly={readOnly} onEntry={addEntry} onSent={onChanged} />
+      </section>
+      {record}
+    </>
   );
 }
 

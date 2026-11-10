@@ -447,3 +447,28 @@ export function createRefKeeper(make: () => string = newClientRef) {
     },
   };
 }
+
+/** What `createRefKeeper` returns. */
+export type RefKeeper = ReturnType<typeof createRefKeeper>;
+
+/** "Load earlier": the page goes above the held entries (`mergeEarlier`), and the cursor moves to the page's own. */
+export function withEarlier(held: { entries: TimelineEntry[]; before: string | null }, page: { timeline: TimelineEntry[]; next_before: string | null }): { entries: TimelineEntry[]; before: string | null } {
+  return { entries: mergeEarlier(held.entries, page.timeline), before: page.next_before };
+}
+
+/**
+ * One attempt at a send that carries a `client_ref` (a reply, a draft's approval): the reference `refs` holds for these
+ * words, then `post`. An answer ends the attempt; a throw ends it only when it is a refusal (`isAnswer`), and is rethrown.
+ */
+export async function sendOnce<T>(refs: RefKeeper, words: { body: string; subject: string | null }, post: (client_ref: string) => Promise<T>): Promise<T> {
+  const ref = refs.refFor(words.body, words.subject);
+  let res: T;
+  try {
+    res = await post(ref);
+  } catch (err) {
+    refs.failed(err);
+    throw err;
+  }
+  refs.answered();
+  return res;
+}

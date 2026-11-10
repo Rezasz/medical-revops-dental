@@ -42,6 +42,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'conversation.view': 'Opened a conversation',
   'conversation.link_patient': 'Linked a conversation to a patient',
   'conversation.list': 'Opened the inbox',
+  'conversation.start': 'Started a conversation with a patient',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */

@@ -98,6 +98,13 @@ export interface InboxApi {
     res: { item: InboxItem };
   };
   'POST /api/inbox/:id/patient': { params: { id: string }; body: { patient_id: string | null }; res: { item: InboxItem } };
+  /** the active staff, for "Assign to…": any signed-in user */
+  'GET /api/inbox/assignees': { res: { staff: { id: number; name: string; title: string | null }[] } };
+  /** opens (or finds) the patient's thread on the channel and links them; a staff member only */
+  'POST /api/inbox/start': {
+    body: { patient_id: string; channel: 'sms' | 'whatsapp' | 'email' };
+    res: { conversation_id: number; created: boolean };
+  };
 }
 
 export const INBOX_ROUTES = [
@@ -114,4 +121,6 @@ export const INBOX_ROUTES = [
   'POST /api/inbox/:id/status',
   'POST /api/inbox/:id/assistant',
   'POST /api/inbox/:id/patient',
+  'GET /api/inbox/assignees',
+  'POST /api/inbox/start',
 ] as const satisfies readonly (keyof InboxApi)[];

@@ -47,6 +47,7 @@ export const AUDIT_ACTIONS = {
   'conversation.view': [],
   'conversation.link_patient': ['patient_id', 'previous_patient_id', 'identity'], // mirror ids or null; identity: verified | unverified | unknown
   'conversation.list': [], // the owner's (break-glass) list reads, at most once per ten minutes
+  'conversation.start': ['channel'], // target patient:<mirror id>; the channel, never the address
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

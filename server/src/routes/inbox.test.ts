@@ -5,6 +5,7 @@ import { INBOX_ROUTES, PRACTICE_TIME_ZONE, type PracticeProfile } from '../contr
 import { addDraft, addLabel, getConversation, getMessage, openOperationsItem, recordInbound } from '../conversations/core.js';
 import { createLabel, createTeam } from '../conversations/teams.js';
 import { applyFull } from '../crm/store.js';
+import { createIntegration, setEnabled } from '../integrations/store.js';
 import type { Patient } from '../integrations/contracts/pms.js';
 import { setClockForTests, setDemoOffsetMs } from '../lib/clock.js';
 import { zonedInstant } from '../lib/time.js';
@@ -98,9 +99,10 @@ describe('the inbox routes', () => {
       'POST /api/inbox/:id/status': { status: 'open' },
       'POST /api/inbox/:id/assistant': { mode: 'on' },
       'POST /api/inbox/:id/patient': { patient_id: null },
+      'POST /api/inbox/start': { patient_id: 'pat_none', channel: 'sms' },
     };
     const urlOf = (route: string) => route.split(' ')[1]!.replace(':messageId', String(draft.id)).replace(':id', String(c.id));
-    expect(INBOX_ROUTES).toHaveLength(13);
+    expect(INBOX_ROUTES).toHaveLength(15);
     for (const route of INBOX_ROUTES) {
       const [method] = route.split(' ') as ['GET' | 'POST'];
       const url = urlOf(route);
@@ -116,14 +118,14 @@ describe('the inbox routes', () => {
       expect([401, 403], `${route}`).not.toContain(res.statusCode);
       expect(res.statusCode, `${route}`).toBeLessThan(500);
     }
-    // the owner (break-glass) reads: the two GETs answer, and each of the eleven writes is 403
+    // the owner (break-glass) reads: the three GETs answer, and each of the twelve writes is 403
     for (const route of INBOX_ROUTES) {
       const [method] = route.split(' ') as ['GET' | 'POST'];
       const res = await call(method, urlOf(route), owner, bodies[route]);
       if (method === 'GET') expect(res.statusCode, `${route} owner`).toBe(200);
       else expect([res.statusCode, res.json()], `${route} owner`).toEqual([403, { error: 'forbidden' }]);
     }
-    expect(INBOX_ROUTES.filter((r) => r.startsWith('POST '))).toHaveLength(11);
+    expect(INBOX_ROUTES.filter((r) => r.startsWith('POST '))).toHaveLength(12);
     expect((await call('GET', '/api/inbox', owner)).statusCode).toBe(200);
     expect((await call('GET', `/api/inbox/${c.id}`, owner)).statusCode).toBe(200);
     expect((await call('POST', urlOf('POST /api/inbox/:id/drafts/:messageId/discard'), cookie)).statusCode).toBeLessThan(500);
@@ -508,6 +510,154 @@ describe('the inbox routes', () => {
     // nor does the log
     expect(log.text()).not.toContain('Quimby');
     expect(log.text()).not.toContain('6025550188');
+  });
+});
+
+// ───────────── starting a conversation, and who can be assigned ─────────────
+
+describe('starting a conversation and the assignees', () => {
+  type Started = { conversation_id: number; created: boolean };
+  type Detail = { conversation: InboxItem & { patient_id: string | null; identity: string; address: string | null } };
+
+  /** WhatsApp's channel integration, enabled, and the business session in the state given. */
+  function whatsapp(db: TestApp['db'], status: 'linked' | 'unlinked'): void {
+    const view = createIntegration(db, { kind: 'channel', provider: 'whatsapp_business', role: 'whatsapp', name: 'WhatsApp Business', config: {} });
+    setEnabled(db, view.id, true);
+    t!.deps.waSessions.views.set('business', { owner: 'business', status, qr_data_url: null, linked_number: status === 'linked' ? '+16025550100' : null });
+  }
+
+  it("starting a conversation opens or finds the patient's thread on that channel and links the patient", async () => {
+    const { db, call, cookie, quill } = await setup();
+    mirror(db, [
+      person({ id: 'pat_s1', first_name: 'Ysolde', last_name: 'Varga', phone: '+16025550151', email: 'Ysolde.Varga@Example.com' }),
+      // a household: two members share one mobile number
+      person({ id: 'pat_s2', first_name: 'Tamsin', last_name: 'Orrell', phone: '+14805550152', household_id: 'hh_1' }),
+      person({ id: 'pat_s3', first_name: 'Corin', last_name: 'Orrell', phone: '+14805550152', household_id: 'hh_1' }),
+    ]);
+    const start = async (patient_id: string, channel: string) => {
+      const r = await call('POST', '/api/inbox/start', cookie, { patient_id, channel });
+      return { status: r.statusCode, json: r.json() as Started };
+    };
+    const detail = async (id: number) => ((await call('GET', `/api/inbox/${id}`, cookie)).json() as Detail).conversation;
+
+    // SMS to the mobile on file for this patient alone: a new thread, linked and verified
+    const sms = await start('pat_s1', 'sms');
+    expect(sms.status).toBe(200);
+    expect(sms.json.created).toBe(true);
+    expect(await detail(sms.json.conversation_id)).toMatchObject({ kind: 'patient', channel: 'sms', address: '+16025550151', patient_id: 'pat_s1', identity: 'verified', title: 'Ysolde Varga' });
+    // a second start finds the same thread
+    const again = await start('pat_s1', 'sms');
+    expect(again).toEqual({ status: 200, json: { conversation_id: sms.json.conversation_id, created: false } });
+
+    // email: the address lower-cased, linked but never verified
+    const email = await start('pat_s1', 'email');
+    expect(email.status).toBe(200);
+    expect(email.json.created).toBe(true);
+    expect(email.json.conversation_id).not.toBe(sms.json.conversation_id);
+    expect(await detail(email.json.conversation_id)).toMatchObject({ channel: 'email', address: 'ysolde.varga@example.com', patient_id: 'pat_s1', identity: 'unverified' });
+
+    // a shared number: one thread per number and channel, linked unverified to whoever staff started it for
+    const first = await start('pat_s2', 'sms');
+    expect(first.json.created).toBe(true);
+    expect(await detail(first.json.conversation_id)).toMatchObject({ address: '+14805550152', patient_id: 'pat_s2', identity: 'unverified' });
+    const second = await start('pat_s3', 'sms');
+    expect(second).toEqual({ status: 200, json: { conversation_id: first.json.conversation_id, created: false } });
+    expect(await detail(first.json.conversation_id)).toMatchObject({ patient_id: 'pat_s3', identity: 'unverified' });
+    const links = db
+      .prepare("SELECT actor_kind, actor_id, target_id, detail FROM audit_log WHERE action = 'conversation.link_patient' AND target_id = ? ORDER BY id")
+      .all(String(first.json.conversation_id)) as { actor_kind: string; actor_id: number; target_id: string; detail: string }[];
+    expect(links.map((l) => [l.actor_kind, l.actor_id, JSON.parse(l.detail)])).toEqual([
+      ['staff', quill.id, { patient_id: 'pat_s2', previous_patient_id: null, identity: 'unverified' }],
+      ['staff', quill.id, { patient_id: 'pat_s3', previous_patient_id: 'pat_s2', identity: 'unverified' }],
+    ]);
+    // nothing went out: the first message is staff's to write
+    expect(db.prepare('SELECT COUNT(*) FROM conversation_messages').pluck().get()).toBe(0);
+  });
+
+  it('a patient without that address cannot be messaged on it', async () => {
+    const { db, call, cookie } = await setup();
+    mirror(db, [
+      person({ id: 'pat_n1', first_name: 'Nell', last_name: 'Abara', phone: null, email: null }),
+      person({ id: 'pat_n2', first_name: 'Ivo', last_name: 'Pratt', phone: '555', email: 'not an email' }),
+      person({ id: 'pat_n3', first_name: 'Wren', last_name: 'Lisle', phone: '+16235550153', email: null }),
+    ]);
+    const start = async (patient_id: string, channel: string) => {
+      const r = await call('POST', '/api/inbox/start', cookie, { patient_id, channel });
+      return [r.statusCode, r.json()];
+    };
+    const written = () => ({
+      conversations: db.prepare('SELECT * FROM conversations ORDER BY id').all(),
+      events: db.prepare('SELECT * FROM conversation_events ORDER BY id').all(),
+      audit: db.prepare("SELECT * FROM audit_log WHERE action LIKE 'conversation.%' ORDER BY id").all(),
+    });
+    const before = written();
+
+    expect(await start('pat_n1', 'sms')).toEqual([409, { error: 'no_address' }]);
+    expect(await start('pat_n1', 'email')).toEqual([409, { error: 'no_address' }]);
+    // an address the channel cannot take is no address
+    expect(await start('pat_n2', 'sms')).toEqual([409, { error: 'no_address' }]);
+    expect(await start('pat_n2', 'email')).toEqual([409, { error: 'no_address' }]);
+    // WhatsApp is not offered: no integration, then one whose business session is not linked
+    expect(await start('pat_n3', 'whatsapp')).toEqual([409, { error: 'channel_unavailable' }]);
+    whatsapp(db, 'unlinked');
+    expect(await start('pat_n3', 'whatsapp')).toEqual([409, { error: 'channel_unavailable' }]);
+    // a patient the mirror does not hold, and a body the route refuses
+    expect(await start('pat_nope', 'sms')).toEqual([404, { error: 'unknown_patient' }]);
+    expect(await start('pat_n3', 'voice')).toEqual([400, { error: 'invalid_request', message: 'invalid: channel' }]);
+    expect(written()).toEqual(before);
+
+    // once the session is linked, WhatsApp opens to the mobile on file
+    t!.deps.waSessions.views.set('business', { owner: 'business', status: 'linked', qr_data_url: null, linked_number: '+16025550100' });
+    const [status, json] = await start('pat_n3', 'whatsapp');
+    expect(status).toBe(200);
+    const id = (json as Started).conversation_id;
+    expect(getConversation(db, id)).toMatchObject({ channel: 'whatsapp', address: '+16235550153', patient_id: 'pat_n3', identity: 'verified' });
+  });
+
+  it('starting is audited with the channel and never the address', async () => {
+    const { db, call, cookie, owner, quill, log } = await setup();
+    mirror(db, [person({ id: 'pat_a1', first_name: 'Ottoline', last_name: 'Brack', phone: '+15205550154', email: 'ottoline.brack@example.com' })]);
+    const starts = () => db.prepare("SELECT actor_kind, actor_id, target_kind, target_id, detail FROM audit_log WHERE action = 'conversation.start' ORDER BY id").all();
+
+    // the owner starts nothing
+    expect([(await call('POST', '/api/inbox/start', owner, { patient_id: 'pat_a1', channel: 'sms' })).statusCode]).toEqual([403]);
+    expect(db.prepare('SELECT COUNT(*) FROM conversations').pluck().get()).toBe(0);
+    expect(starts()).toEqual([]);
+
+    for (const channel of ['sms', 'email', 'sms']) {
+      expect((await call('POST', '/api/inbox/start', cookie, { patient_id: 'pat_a1', channel })).statusCode, channel).toBe(200);
+    }
+    const row = (channel: string) => ({ actor_kind: 'staff', actor_id: quill.id, target_kind: 'patient', target_id: 'pat_a1', detail: JSON.stringify({ channel }) });
+    expect(starts()).toEqual([row('sms'), row('email'), row('sms')]);
+    // a refused start is not audited
+    expect((await call('POST', '/api/inbox/start', cookie, { patient_id: 'pat_a1', channel: 'whatsapp' })).statusCode).toBe(409);
+    expect(starts()).toHaveLength(3);
+    // no address and no name anywhere in the audit or the log
+    const audit = JSON.stringify(db.prepare('SELECT * FROM audit_log').all());
+    for (const text of [audit, log.text()]) {
+      for (const secret of ['5205550154', '555-0154', 'ottoline', 'Ottoline', 'Brack']) expect(text).not.toContain(secret);
+    }
+  });
+
+  it('assignees are the active staff, for any signed-in user', async () => {
+    const { db, call, cookie, owner, quill, brio } = await setup();
+    const admin = seedAgent(db, { first_name: 'Aldous', last_name: 'Fenwick', role: 'admin', title: 'Office manager', email: 'aldous.fenwick@example.com', whatsapp: '+16025550155' });
+    seedAgent(db, { first_name: 'Dorian', last_name: 'Kell', role: 'staff', active: false, title: 'Hygienist' });
+    const adminCookie = authCookie(t!.app, db, { kind: 'staff', staff_id: admin.id, role: 'admin' });
+    const expected = [
+      { id: admin.id, name: 'Aldous Fenwick', title: 'Office manager' },
+      { id: brio.id, name: 'Brio Tester', title: null },
+      { id: quill.id, name: 'Quill Tester', title: null },
+    ];
+    for (const who of [cookie, adminCookie, owner]) {
+      const res = await call('GET', '/api/inbox/assignees', who);
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ staff: expected });
+    }
+    // nothing about how to reach them, nor their role
+    const body = (await call('GET', '/api/inbox/assignees', cookie)).body;
+    for (const secret of ['example.com', '6025550155', 'admin', 'Dorian']) expect(body).not.toContain(secret);
+    expect((await call('GET', '/api/inbox/assignees')).statusCode).toBe(401);
   });
 });
 

@@ -1,3 +1,4 @@
+import { API_ROUTES, type ApiRoute } from '@contracts';
 import { describe, expect, it } from 'vitest';
 import { buildUrl } from './api';
 import { duration, initials, shortTime } from './format';
@@ -13,6 +14,31 @@ describe('buildUrl', () => {
   });
   it('throws on a missing param', () => {
     expect(() => buildUrl('GET /api/patients/:id', {})).toThrow(/missing param id/);
+  });
+  it('fills a camelCase param', () => {
+    const params = { id: '7', messageId: '42' };
+    expect(buildUrl('POST /api/inbox/:id/drafts/:messageId/approve', { params })).toBe('/api/inbox/7/drafts/42/approve');
+    expect(buildUrl('POST /api/inbox/:id/drafts/:messageId/discard', { params })).toBe('/api/inbox/7/drafts/42/discard');
+    expect(() => buildUrl('POST /api/inbox/:id/drafts/:messageId/discard', { params: { id: '7' } })).toThrow(/missing param messageId/);
+  });
+  it('every API route fills each param of its path', () => {
+    // The expected URL comes from splitting the path on '/', never from buildUrl's own pattern.
+    const wrong: string[] = [];
+    let mostParams = 0;
+    for (const route of API_ROUTES as readonly ApiRoute[]) {
+      const segments = route.slice(route.indexOf(' ') + 1).split('/');
+      const names = segments.filter((s) => s.startsWith(':')).map((s) => s.slice(1));
+      mostParams = Math.max(mostParams, names.length);
+      const params = Object.fromEntries(names.map((n, i) => [n, `v${i}`]));
+      const expected = segments.map((s) => (s.startsWith(':') ? params[s.slice(1)] : s)).join('/');
+      try {
+        if (buildUrl(route, { params }) !== expected) wrong.push(route);
+      } catch {
+        wrong.push(route);
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(mostParams).toBeGreaterThanOrEqual(2);
   });
 });
 

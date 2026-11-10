@@ -9,6 +9,9 @@ export const DESK_SPLIT_QUERY = '(min-width: 1100px)';
 /** The inbox shows its list (320px) beside the thread from this width; below it they are two screens. */
 export const INBOX_SPLIT_QUERY = '(min-width: 768px)';
 
+/** The inbox's record panel is a third pane (360px) from this width; below it, a sheet. */
+export const RECORD_PANE_QUERY = '(min-width: 1280px)';
+
 export function useMediaQuery(query: string): boolean {
   return useSyncExternalStore(
     (onChange) => {
