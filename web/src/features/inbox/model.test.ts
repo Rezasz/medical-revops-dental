@@ -25,6 +25,7 @@ import {
   searchFromInboxQuery,
   threadSubtitle,
   timelineRows,
+  titleInitials,
   type InboxQuery,
   type ListWindow,
 } from './model';
@@ -285,6 +286,12 @@ describe('the thread', () => {
     // A staff member who has since left is still someone.
     const [row] = timelineRows([entry({ id: 'm:1', at: ago(MIN), direction: 'out', author: { kind: 'staff', id: 99 } })], 'Lena Park', NOW).filter((r) => r.type === 'message');
     expect(row).toMatchObject({ who: 'Staff', avatar: { kind: 'initials', text: 'S' } });
+    // A conversation titled by a phone number has no letters to take initials from.
+    const [anon] = timelineRows([entry({ id: 'm:1', at: ago(MIN) })], '(623) 555-0133', NOW).filter((r) => r.type === 'message');
+    expect(anon).toMatchObject({ avatar: { kind: 'initials', text: '#' } });
+    expect(titleInitials('(623) 555-0133')).toBe('#');
+    expect(titleInitials('Lena Park')).toBe('LP');
+    expect(titleInitials('maria@example.com')).toBe('M');
     // No entries, no rows.
     expect(timelineRows([], 'Lena Park', NOW)).toEqual([]);
   });

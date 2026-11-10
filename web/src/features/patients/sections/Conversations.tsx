@@ -1,4 +1,5 @@
 import type { PatientConversationItem } from '@contracts';
+import { Link } from '../../../app/router';
 import { api } from '../../../lib/api';
 import { CHANNEL_LABELS, shortTime, type Tone } from '../../../lib/format';
 import { Tag } from '../../../ui';
@@ -13,7 +14,7 @@ const STATUS: Record<PatientConversationItem['status'], { text: string; tone: To
   resolved: { text: 'Resolved', tone: 'muted' },
 };
 
-/** Plain rows for now; FD-25 makes each one a link to its thread. The server sends them latest first. */
+/** Each row links to its thread in the inbox. The server sends them latest first. */
 export function Conversations({ patientId }: { patientId: string }) {
   const { state, reload } = useSection(patientId, loadConversations);
   return (
@@ -22,10 +23,10 @@ export function Conversations({ patientId }: { patientId: string }) {
         <ul className="prows">
           {items.map((c) => (
             <li key={c.id} className="prow prow--two">
-              <div className="prow__what">
+              <Link to={`/inbox/${c.id}`} className="prow__what">
                 <strong>{CHANNEL_LABELS[c.channel]}</strong>
                 <span className="muted small">Last activity {shortTime(c.last_activity_at)}</span>
-              </div>
+              </Link>
               <Tag tone={STATUS[c.status].tone}>{STATUS[c.status].text}</Tag>
             </li>
           ))}

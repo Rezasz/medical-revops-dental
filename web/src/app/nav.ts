@@ -30,6 +30,7 @@ export const NAV_SECTIONS: NavSection[] = [
 ];
 
 export const NAV_ITEMS: NavItem[] = [
+  { path: '/inbox', label: 'Inbox', icon: Inbox, section: 'workspace', roles: ['admin', 'staff'], badge: 'inbox' },
   { path: '/patients', label: 'Patients', icon: Contact, section: 'workspace', roles: ['admin', 'staff'] },
   { path: '/staff', label: 'Team', icon: Users, section: 'practice', roles: ['admin'] },
   { path: '/settings', label: 'Setup & settings', icon: Settings, section: 'practice', roles: ['admin', 'staff'] },

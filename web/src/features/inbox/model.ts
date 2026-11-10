@@ -257,11 +257,16 @@ function whoOf(entry: TimelineEntry, title: string): string {
   return entry.author?.name || (kind ? WHO[kind] : undefined) || 'System';
 }
 
+/** A conversation's initials: a title with no letters (a phone number shown as the title) reads '#', not '(5'. */
+export function titleInitials(title: string): string {
+  return /\p{L}/u.test(title) ? initials(title) : '#';
+}
+
 /** The picture beside an entry: initials for people, the brand mark for the assistant, an icon for the rest. */
 export function avatarOf(entry: TimelineEntry, title: string): AvatarSpec {
   switch (entry.author?.kind) {
     case 'patient':
-      return { kind: 'initials', text: initials(title) };
+      return { kind: 'initials', text: titleInitials(title) };
     case 'assistant':
       return { kind: 'brand' };
     case 'staff':

@@ -7,16 +7,16 @@ describe('navigation', () => {
     const admin = navFor('admin');
     // The Growth and AI assistant sections have no items until later tasks add theirs, so they are left out.
     expect(admin.map((g) => g.section.id)).toEqual(['workspace', 'practice']);
-    expect(admin.map((g) => g.items.map((i) => i.path))).toEqual([['/patients'], ['/staff', '/settings', '/settings/schedule', '/audit']]);
+    expect(admin.map((g) => g.items.map((i) => i.path))).toEqual([['/inbox', '/patients'], ['/staff', '/settings', '/settings/schedule', '/audit']]);
     const staff = navFor('staff');
     expect(staff.map((g) => g.section.id)).toEqual(['workspace', 'practice']);
-    expect(staff.map((g) => g.items.map((i) => i.path))).toEqual([['/patients'], ['/settings']]);
+    expect(staff.map((g) => g.items.map((i) => i.path))).toEqual([['/inbox', '/patients'], ['/settings']]);
     for (const role of ['admin', 'staff'] as const) {
       for (const g of navFor(role)) for (const item of g.items) expect(item.roles).toContain(role);
     }
     expect(NAV_SECTIONS.map((s) => s.id)).toEqual(['workspace', 'growth', 'assistant', 'practice']);
-    // The leads Inbox carried the badge; nothing does until the inbox screen comes back.
-    expect(NAV_ITEMS.filter((i) => i.badge)).toHaveLength(0);
+    // The Inbox leads its section and is the one item that carries the waiting count.
+    expect(NAV_ITEMS.filter((i) => i.badge).map((i) => i.path)).toEqual(['/inbox']);
     for (const gone of ['/leads', '/my-leads', '/reports', '/playbooks', '/playground']) {
       expect(NAV_ITEMS.map((i) => i.path), gone).not.toContain(gone);
     }
