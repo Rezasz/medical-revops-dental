@@ -9500,6 +9500,11 @@ Cross-task facts found while writing the contracts above; each goes into the nam
 - FD-71 (review requests): the `visit_completed` audience (anchor `instant`, `hours`), a seed that is off with the
   Doctible banner, on FD-44's registries; the `review_left` goal.
 - FD-73 (speed-to-lead): widen FD-61's `lead_not_booked` to lead-form and ad conversations.
+- FD-83 (integrations): `connectors/safeFetch.ts` dials only the first address a host resolves to (`addresses[0]`),
+  so a host that resolves to `::1` first fails when its server listens on IPv4 only (FD-97's review: with
+  `MOCKS_URL=http://localhost:…` the CRM sync never ran on macOS). Try each checked address in turn after a refused
+  connection, every one still passing `isBlockedAddress`, with a test on the `lookup` seam. The examples say
+  127.0.0.1 meanwhile.
 - M4 dispatch pairs that edit one file that is not union-merged, never at once: FD-49 with any task editing FD-29's
   `actions/catalog.ts` or FD-24's `inbox/timeline.ts`; FD-45 with FD-37 (`FlowDiagram.tsx`); FD-93 with FD-38
   (`detect.ts`), and FD-93 never while FD-30 is open. After FD-44, FD-45 (web) and FD-47 (server) run together; after
