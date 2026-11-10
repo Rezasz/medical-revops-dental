@@ -7,13 +7,13 @@ describe('navigation', () => {
     const admin = navFor('admin');
     expect(admin.map((g) => g.section.id)).toEqual(['workspace', 'assistant', 'practice']);
     expect(admin.map((g) => g.items.map((i) => i.path))).toEqual([
-      ['/leads', '/reports'],
+      ['/leads', '/patients', '/reports'],
       ['/playbooks', '/playground'],
       ['/staff', '/settings', '/settings/schedule', '/audit'],
     ]);
     const staff = navFor('staff');
     expect(staff.map((g) => g.section.id)).toEqual(['workspace', 'practice']);
-    expect(staff.map((g) => g.items.map((i) => i.path))).toEqual([['/my-leads'], ['/settings']]);
+    expect(staff.map((g) => g.items.map((i) => i.path))).toEqual([['/my-leads', '/patients'], ['/settings']]);
     for (const role of ['admin', 'staff'] as const) {
       for (const g of navFor(role)) for (const item of g.items) expect(item.roles).toContain(role);
     }

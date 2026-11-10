@@ -94,3 +94,27 @@ export function voiceNote(text: string): { transcript: string | null } | null {
   const transcript = text.slice(VOICE_NOTE_TAG.length).trim();
   return { transcript: transcript || null };
 }
+
+/** '+14805550182' → '(480) 555-0182'; a number outside the US or Canada is left as given; null → ''. */
+export function formatPhone(e164: string | null | undefined): string {
+  if (!e164) return '';
+  const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(e164);
+  return m ? `(${m[1]}) ${m[2]}-${m[3]}` : e164;
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** '2026-11-12' → 'Nov 12'; a date outside the current year (`today`'s) adds it: 'Apr 18, 2025'. Plain strings, no zone. */
+export function shortDate(d: string, today: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
+  if (!m) return d;
+  const text = `${MONTHS[Number(m[2]) - 1] ?? m[2]} ${Number(m[3])}`;
+  return m[1] === today.slice(0, 4) ? text : `${text}, ${m[1]}`;
+}
+
+const USD = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+/** 184000 → '$1,840.00'. */
+export function money(cents: number): string {
+  return USD.format(cents / 100);
+}

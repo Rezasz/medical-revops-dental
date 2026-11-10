@@ -13,12 +13,13 @@ function subscribe(fn: () => void): () => void {
   };
 }
 
-export function navigate(to: string, opts: { replace?: boolean } = {}): void {
+/** `keepScroll`: leave the page where it is, for a change to the same screen (a chip, a search, an open panel). */
+export function navigate(to: string, opts: { replace?: boolean; keepScroll?: boolean } = {}): void {
   if (to === window.location.pathname + window.location.search) return;
   if (opts.replace) window.history.replaceState(null, '', to);
   else window.history.pushState(null, '', to);
   listeners.forEach((fn) => fn());
-  window.scrollTo(0, 0);
+  if (!opts.keepScroll) window.scrollTo(0, 0);
 }
 
 /** Current pathname, re-rendering on navigation. */

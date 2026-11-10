@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { AuditLogPage } from '../features/audit';
 import { LeadsRoute } from '../features/leads';
 import { MyLeadDetailPage, MyLeadsPage } from '../features/my-leads';
+import { PatientsRoute } from '../features/patients';
 import { PlaybooksPage } from '../features/playbooks';
 import { PlaygroundPage } from '../features/playground';
 import { SchedulePage } from '../features/schedule';
@@ -34,6 +35,7 @@ export interface RouteDef {
 export const ADMIN_ROUTES: RouteDef[] = [
   { pattern: '/leads', title: 'Inbox', render: () => <LeadsRoute /> },
   { pattern: '/leads/:id', title: 'Lead', deskTitle: 'Inbox', back: '/leads', render: (p) => <LeadsRoute id={Number(p.id)} /> },
+  { pattern: '/patients', title: 'Patients', render: () => <PatientsRoute /> },
   { pattern: '/staff', title: 'Team', render: () => <StaffPage /> },
   { pattern: '/playbooks', title: 'Playbooks', render: () => <PlaybooksPage /> },
   { pattern: '/reports', title: 'Reports', render: () => <ReportsRoute /> },
@@ -46,5 +48,6 @@ export const ADMIN_ROUTES: RouteDef[] = [
 export const STAFF_ROUTES: RouteDef[] = [
   { pattern: '/my-leads', title: 'My inbox', render: () => <MyLeadsPage /> },
   { pattern: '/my-leads/:id', title: 'Lead', back: '/my-leads', render: (p) => <MyLeadDetailPage id={Number(p.id)} /> },
+  { pattern: '/patients', title: 'Patients', render: () => <PatientsRoute /> },
   { pattern: '/settings', title: 'Setup & settings', render: () => <SettingsPage /> },
 ];

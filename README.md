@@ -280,6 +280,10 @@ The patients API serves the CRM's copy of Dentrix to every signed-in user: staff
     date of birth change in Dentrix only (`dentrix_only`). A phone or email can be changed here but not cleared.
   - `POST /api/patients` creates a patient in Dentrix, or returns the one with the same name and date of birth. Send an
     `Idempotency-Key` header to make a retry safe.
+- **The screen.** Workspace → Patients shows the list with a search box and each filter's count; a row opens the
+  record panel, a sheet on a phone. The panel shows the record, visits, treatment plans and conversations. Edit
+  changes phone, email and contact preferences; Add creates a patient, or opens the one Dentrix already has. When
+  Dentrix changed the patient while the form was open, the form takes Dentrix's copy and keeps the fields you edited.
 - **Audit.** Every record section viewed, every list (by filter, never the search text), every update (field names
   only) and every create is audited. An owner's view is audited as break-glass. Logs and errors carry ids and codes
   only.
