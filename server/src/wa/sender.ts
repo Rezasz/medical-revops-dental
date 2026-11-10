@@ -92,7 +92,8 @@ export function createWaSender(deps: AppDeps, status: WaSender['status'], opts: 
       if (lastToChat.size > 10_000) lastToChat.delete(lastToChat.keys().next().value as string);
       return { ok: true, wa_message_id: id };
     } catch (err) {
-      opts.sentIds.delete(id);
+      // The id stays: a send that throws (a timeout) may still have reached WhatsApp, and its echo must then be known
+      // as ours, not read as someone typing on the business phone (which pauses the assistant).
       deps.log.warn({ err: err instanceof Error ? err.name : 'error' }, 'whatsapp send failed');
       return { ok: false, error: 'send_failed' };
     }

@@ -1,7 +1,6 @@
 import { join } from 'node:path';
 import { ensureSeedPlaybooks } from './ai/index.js';
 import { buildApp, createLogger, createStubServices } from './app.js';
-import { drainInbound } from './channels/inbound.js';
 import { seedChannelsFromEnv } from './channels/seed.js';
 import { seedConnectorsFromEnv } from './connectors/seed.js';
 import { initSettings, openDb } from './db/index.js';
@@ -10,7 +9,7 @@ import { loadEnvOrExit } from './env.js';
 import { parseSettingsKey } from './integrations/crypto.js';
 import { loadDemoOffset } from './practice/demoTime.js';
 import { seedInstallProfile } from './seed/atlantic.js';
-import { startBackgroundJobs, wireServices } from './services.js';
+import { startBackgroundJobs, stopForShutdown, wireServices } from './services.js';
 
 const env = loadEnvOrExit();
 const log = createLogger(env);
@@ -43,9 +42,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     log.info({ signal }, 'shutting down');
     await jobs.stop();
     await app.close();
-    // Inbound handlers the webhooks queued finish before the database closes, or are aborted after a bounded wait.
-    await drainInbound(log);
-    await deps.waSessions.stopAll().catch(() => {});
+    await stopForShutdown(deps);
     await deps.connectors.close().catch(() => {});
     db.close();
     process.exit(0);

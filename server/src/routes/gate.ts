@@ -1,17 +1,21 @@
 // The send gate's controls (spec §6.3, §6.12), admin only: the "Pause all outreach" kill switch, the batch caps as they
-// stand (FD-44 edits them) and the demo WhatsApp allowlist. Every change is audited by action and actor only: a phone
-// number is never audit detail, never echoed in an error and never in a log line.
+// stand (FD-44 edits them), the demo WhatsApp allowlist and the count of inbound it dropped (FD-22). Every change is
+// audited by action and actor only: a phone number is never audit detail, never echoed in an error and never in a log
+// line.
 
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { auditActorOf, recordAudit, type AuditInput } from '../audit/index.js';
-import type { GateSettingsView } from '../contracts.js';
+import { listDrops } from '../channels/drops.js';
+import { PRACTICE_TIME_ZONE, type GateSettingsView } from '../contracts.js';
 import type { Db } from '../db/core.js';
 import type { AppDeps } from '../deps.js';
 import { addToDemoAllowlist, listDemoAllowlist, removeFromDemoAllowlist } from '../gate/allowlist.js';
 import { batchCaps, outreachPaused, setOutreachPaused } from '../gate/gate.js';
 import { requireAdmin, sendError } from '../http.js';
+import { now } from '../lib/clock.js';
 import { anyPhone } from '../lib/phone.js';
+import { addDays, localParts } from '../lib/time.js';
 
 const allowlistBody = z.strictObject({
   phone: z
@@ -31,6 +35,9 @@ function invalid(reply: FastifyReply, error: z.ZodError): FastifyReply {
 function write<T>(db: Db, fn: () => T): T {
   return db.transaction(fn).immediate();
 }
+
+/** The drops view covers today and the 13 practice days before it. */
+const DROPS_DAYS = 14;
 
 export function gateView(db: Db): GateSettingsView {
   return { outreach_paused: outreachPaused(db), batch_caps: batchCaps(db), allowlist: listDemoAllowlist(db) };
@@ -78,5 +85,12 @@ export async function gateRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
       return true;
     });
     return removed ? gateView(db) : sendError(reply, 404, 'not_found');
+  });
+
+  // FD-22: what fictional-data mode dropped at the door, by practice day, channel and reason. Counts only: the drops
+  // kept no number and no content.
+  app.get('/api/gate/drops', admin, async () => {
+    const today = localParts(now(), PRACTICE_TIME_ZONE).date;
+    return { days: listDrops(db, addDays(today, -(DROPS_DAYS - 1))) };
   });
 }

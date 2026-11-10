@@ -7,7 +7,9 @@ import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import { buildApp, createLogger } from '../src/app.js';
+import { noopAssistant, type AssistantTrigger } from '../src/assistant/trigger.js';
 import { createChannelRegistry } from '../src/channels/registry.js';
+import type { InboundResult } from '../src/conversations/types.js';
 import { createConnectorRegistry } from '../src/connectors/registry.js';
 import { parseSettingsKey } from '../src/integrations/crypto.js';
 import type {
@@ -431,11 +433,23 @@ export function fakeNotifier(): FakeNotifier {
   };
 }
 
+export interface FakeAssistantTrigger extends AssistantTrigger {
+  /** every inbound result the last inbound handler handed on */
+  heard: InboundResult[];
+}
+
+/** Records what the inbound chain hands the trigger and runs no turn; trigger tests build the real one. */
+export function fakeAssistantTrigger(): FakeAssistantTrigger {
+  const heard: InboundResult[] = [];
+  return { heard, onInbound: (result) => void heard.push(result), stop: () => {}, idle: async () => {} };
+}
+
 export interface TestDeps extends AppDeps {
   waSessions: FakeWaSessions;
   waSender: FakeWaSender;
   chatModel: FakeChatModel;
   ai: FakeAi;
+  assistantTrigger: FakeAssistantTrigger;
   handover: FakeHandover;
   pins: FakePins;
   notifier: FakeNotifier;
@@ -458,14 +472,19 @@ export function makeDeps(overrides: Partial<AppDeps> = {}, db: TmpDb = tmpDb()):
     // The real registry over the test's own database (and env: an allowlist set there applies): it holds no
     // connector until a test creates one, and builds nothing until asked for a role.
     connectors: overrides.connectors ?? createConnectorRegistry({ db: db.db, env, settingsKey: parseSettingsKey(env.SETTINGS_KEY), log }),
-    // The real registry too: no channel until a test creates one.
-    channels: overrides.channels ?? createChannelRegistry({ db: db.db, env, log }),
+    // Replaced below by the real registry over these deps, so it reads the WhatsApp services a test sets on them.
+    channels: { forChannel: () => null, reload: () => {}, webhookSecret: () => null },
     ai: fakeAi(),
+    assistant: noopAssistant,
+    assistantTrigger: fakeAssistantTrigger(),
     handover: fakeHandover(),
     pins: fakePins(),
     notifier: fakeNotifier(),
   };
-  return { deps: { ...base, ...overrides } as TestDeps, tmp: db };
+  const deps = { ...base, ...overrides } as TestDeps;
+  // The real registry too: no channel until a test creates one.
+  deps.channels = overrides.channels ?? createChannelRegistry(deps);
+  return { deps, tmp: db };
 }
 
 export interface TestApp {

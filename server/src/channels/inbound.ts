@@ -4,6 +4,7 @@
 // Each handler has a deadline, so one that never settles cannot hold its conversation, and shutdown waits a bounded
 // time before aborting what still runs.
 
+import { assistantTriggerHandler } from '../assistant/trigger.js';
 import { recordInbound } from '../conversations/core.js';
 import type { InboundResult } from '../conversations/types.js';
 import type { Db } from '../db/core.js';
@@ -29,9 +30,11 @@ export interface InboundTestLimits {
   shutdownWaitMs?: number;
 }
 
-// One entry per line, run in order. FD-16 adds STOP/START; FD-30 identification and the assistant.
+// One entry per line, run in order. FD-16 adds STOP/START; FD-30 identification. The assistant trigger (FD-22) stays
+// last: it answers at once, and the turn it schedules runs after the handlers, under the trigger's own signal.
 export const INBOUND_HANDLERS: readonly InboundHandler[] = [
   optOutHandler,
+  assistantTriggerHandler,
 ];
 
 // The tail of each conversation's queue, per database (tests run several apps in one process).

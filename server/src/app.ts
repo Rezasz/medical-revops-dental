@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pino } from 'pino';
+import { noopAssistant, type AssistantTrigger } from './assistant/trigger.js';
 import { registerAuth } from './auth/index.js';
 import type { ChannelRegistry } from './channels/registry.js';
 import type { ConnectorRegistry } from './connectors/registry.js';
@@ -163,11 +164,13 @@ export function createStubServices(): Omit<AppDeps, 'env' | 'db' | 'log'> {
     onLeadMessages: async () => {},
     testChat: async () => ({ transcript: [], tool_calls: [], collected: {}, qualified: false, error: 'not wired' }),
   };
+  // Hears nothing: wireServices replaces it with the real trigger.
+  const assistantTrigger: AssistantTrigger = { onInbound: () => {}, stop: () => {}, idle: async () => {} };
   const handover: Handover = {
     onQualified: async () => ({ outcome: 'error', error: 'not wired' }),
     assign: async () => ({ ok: false, error: 'not wired' }),
   };
   const pins: AgentPins = { issuePin: async () => ({ ok: false, error: 'whatsapp_not_linked' }) };
   const notifier: Notifier = { notify: async () => 0 };
-  return { waSessions, waSender, chatModel, connectors, channels, ai, handover, pins, notifier };
+  return { waSessions, waSender, chatModel, connectors, channels, ai, assistant: noopAssistant, assistantTrigger, handover, pins, notifier };
 }

@@ -1,5 +1,7 @@
 import { createAiEngine } from './ai/index.js';
+import { createAssistantTrigger, noopAssistant } from './assistant/trigger.js';
 import { createAgentPins } from './auth/pins.js';
+import { drainInbound } from './channels/inbound.js';
 import { createChannelRegistry } from './channels/registry.js';
 import { createConnectorRegistry } from './connectors/registry.js';
 import { startCrmScheduler } from './crm/scheduler.js';
@@ -34,6 +36,10 @@ export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
   }
   deps.channels = createChannelRegistry(deps);
   deps.ai = createAiEngine(deps);
+  // The assistant is FD-30's; until then its turn is a no-op. The trigger is not a background job: main.ts stops it
+  // before it drains the inbound handlers.
+  deps.assistant = noopAssistant;
+  deps.assistantTrigger = createAssistantTrigger(deps);
   deps.handover = createHandover(deps);
   deps.pins = createAgentPins(deps);
   deps.notifier = createNotifier(deps);
@@ -56,4 +62,19 @@ export function startBackgroundJobs(deps: AppDeps): { stop(): Promise<void> } {
       await crm.stop();
     },
   };
+}
+
+/**
+ * Shutdown's middle step (main.ts), after the background jobs and the HTTP server and before the database closes.
+ * True when the inbound handlers finished in time.
+ */
+export async function stopForShutdown(deps: AppDeps): Promise<boolean> {
+  // The assistant's turns run outside the handlers' signals: their timers are cancelled and running turns aborted
+  // first, so none starts while the handlers drain.
+  deps.assistantTrigger.stop();
+  // WhatsApp inbound stops next and its chats' queues settle, so every message it recorded has queued its handlers
+  // before the drain below, and none arrives after it.
+  await deps.waSessions.stopAll().catch(() => {});
+  // Inbound handlers the webhooks queued finish before the database closes, or are aborted after a bounded wait.
+  return drainInbound(deps.log);
 }

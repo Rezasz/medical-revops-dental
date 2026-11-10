@@ -1,7 +1,8 @@
 // Seeds the mock SMS and email channels at boot when SEED_CONNECTORS=mocks (spec §6.3), after the connector seed:
 // enabled, sending from the practice profile's phone and email, their API key and webhook secret sealed in the
-// integrations store, audited as the system's doing. Idempotent: a role that has any channel row is left alone, so an
-// admin's own channel, or a seeded one they changed or turned off, is never touched.
+// integrations store, audited as the system's doing. The WhatsApp channel (FD-22) is seeded enabled beside them, with no
+// config or secret: it is offered only once the business session is linked by QR. Idempotent: a role that has any
+// channel row is left alone, so an admin's own channel, or a seeded one they changed or turned off, is never touched.
 
 import { recordAudit } from '../audit/index.js';
 import { tx, type Db } from '../db/core.js';
@@ -9,11 +10,11 @@ import type { Env } from '../env.js';
 import { createIntegration, NameTakenError, setEnabled, setSecret } from '../integrations/store.js';
 import { getPracticeProfile } from '../practice/profile.js';
 
-type SeededChannel = 'sms' | 'email';
+type SeededChannel = 'sms' | 'email' | 'whatsapp';
 
 // One line per mock channel.
 const MOCK_CHANNEL_SEEDS: readonly {
-  role: SeededChannel;
+  role: 'sms' | 'email';
   provider: string;
   name: string;
   apiKeyEnv: 'MOCK_SMS_API_KEY' | 'MOCK_EMAIL_API_KEY';
@@ -57,5 +58,25 @@ export function seedChannelsFromEnv(db: Db, env: Env, key: Buffer): { created: S
       throw err;
     }
   }
+  if (seedWhatsApp(db)) created.push('whatsapp');
   return { created };
+}
+
+/** The WhatsApp channel, enabled, unless a WhatsApp channel row exists. True when it was created. */
+function seedWhatsApp(db: Db): boolean {
+  if (db.prepare("SELECT 1 FROM integrations WHERE kind = 'channel' AND role = 'whatsapp' LIMIT 1").get()) return false;
+  const system = { kind: 'system' as const };
+  try {
+    tx(db, () => {
+      const view = createIntegration(db, { kind: 'channel', provider: 'whatsapp_business', role: 'whatsapp', name: 'WhatsApp Business', config: {} });
+      const target = { kind: 'integration', id: view.id };
+      recordAudit(db, { actor: system, action: 'integration.create', target, detail: { kind: view.kind, provider: view.provider } });
+      setEnabled(db, view.id, true);
+      recordAudit(db, { actor: system, action: 'integration.enable', target });
+    });
+    return true;
+  } catch (err) {
+    if (err instanceof NameTakenError) return false;
+    throw err;
+  }
 }

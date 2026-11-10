@@ -11,7 +11,6 @@ export { POLITE_TEXT_REQUEST } from './inbound.js';
 export interface WhatsAppOpts {
   socketFactory?: SocketFactory;
   typingMs?: [number, number];
-  debounceMs?: number;
   maxPerMinute?: number;
   minChatGapMs?: number;
   maxQueue?: number;
@@ -22,7 +21,8 @@ export interface WhatsAppOpts {
 
 /**
  * The WhatsApp subsystem LD-10 wires into AppDeps. Sessions and sender share the business socket
- * and the set of ids we sent; nothing else can reach a socket's send path.
+ * and the set of ids we sent; nothing else can reach a socket's send path. Inbound goes into
+ * conversations (FD-22); the channel registry's WhatsApp provider sends through the sender.
  */
 export function createWhatsApp(deps: AppDeps, opts: WhatsAppOpts = {}): { sessions: WaSessions; sender: WaSender } {
   const sentIds = createSentIds();
@@ -53,12 +53,7 @@ export function createWhatsApp(deps: AppDeps, opts: WhatsAppOpts = {}): { sessio
     ...(opts.random && { random: opts.random }),
   });
 
-  const inbound = createInbound(deps, {
-    sender,
-    sentIds,
-    ownNumber: () => manager.status('business').linked_number,
-    ...(opts.debounceMs !== undefined && { debounceMs: opts.debounceMs }),
-  });
+  const inbound = createInbound(deps, { sentIds, ownNumber: () => manager.status('business').linked_number });
 
   const sessions: WaSessions = {
     link: manager.link,
@@ -67,8 +62,11 @@ export function createWhatsApp(deps: AppDeps, opts: WhatsAppOpts = {}): { sessio
     unlink: manager.unlink,
     restoreAll: manager.restoreAll,
     async stopAll() {
-      inbound.stop();
+      // Inbound takes nothing more and its chats settle while the socket is still open, so a text request in flight
+      // ends as sent or failed rather than with the database gone (shutdown's drain comes after this).
+      const settled = inbound.stop();
       sender.stop();
+      await settled;
       await manager.stopAll();
     },
   };

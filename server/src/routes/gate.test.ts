@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { authCookie, buildTestApp, captureLogger, seedAgent, type TestApp } from '../../test/helpers.js';
+import { authCookie, buildTestApp, captureLogger, freezeClock, seedAgent, type TestApp } from '../../test/helpers.js';
+import { countDrop } from '../channels/drops.js';
 import { isDemoAllowlisted } from '../gate/allowlist.js';
 import { outreachPaused } from '../gate/gate.js';
 
@@ -102,5 +103,43 @@ describe('the gate routes', () => {
     expect(failures[0]).toMatchObject({ level: 50, err: expect.objectContaining({ type: 'SqliteError' }) });
     expect(captured.lines().filter((l) => l.msg === 'incoming request' || l.msg === 'request completed')).toEqual([]);
     expect(captured.text()).not.toContain('5550142');
+  });
+
+  it('drops are admin-only', async () => {
+    // Tuesday 2026-11-10, 10:00 in Phoenix (17:00 UTC): the practice day is the 10th whatever UTC says.
+    const restore = freezeClock('2026-11-10T17:00:00.000Z');
+    try {
+      t = await buildTestApp();
+      const { app, db } = t;
+      const owner = authCookie(app, db, { kind: 'owner' });
+      const admin = seedAgent(db, { role: 'admin', email: 'odile.marsh@example.com', whatsapp: '+16025550173' });
+      const adminCookie = authCookie(app, db, { kind: 'staff', staff_id: admin.id, role: 'admin' });
+      const member = seedAgent(db, { role: 'staff', email: 'pell.ruddock@example.com', whatsapp: '+16025550174' });
+      const memberCookie = authCookie(app, db, { kind: 'staff', staff_id: member.id, role: 'staff' });
+      const get = (cookie?: string) => app.inject({ method: 'GET', url: '/api/gate/drops', ...(cookie ? { headers: { cookie } } : {}) });
+
+      countDrop(db, 'whatsapp', 'not_allowlisted', '2026-11-10');
+      countDrop(db, 'whatsapp', 'not_allowlisted', '2026-11-10');
+      // The 14 practice days are the 28th through today; the 27th is outside them.
+      countDrop(db, 'whatsapp', 'not_allowlisted', '2026-10-28');
+      countDrop(db, 'whatsapp', 'not_allowlisted', '2026-10-27');
+
+      expect((await get()).statusCode).toBe(401);
+      const staff = await get(memberCookie);
+      expect(staff.statusCode).toBe(403);
+      expect(staff.json()).toEqual({ error: 'forbidden' });
+
+      const days = [
+        { day: '2026-10-28', channel: 'whatsapp', reason: 'not_allowlisted', count: 1 },
+        { day: '2026-11-10', channel: 'whatsapp', reason: 'not_allowlisted', count: 2 },
+      ];
+      for (const cookie of [owner, adminCookie]) {
+        const res = await get(cookie);
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toEqual({ days });
+      }
+    } finally {
+      restore();
+    }
   });
 });

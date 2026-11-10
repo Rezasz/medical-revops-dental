@@ -156,3 +156,15 @@ describe('migration 006: portal inbox', () => {
     expect(db.prepare('SELECT name FROM schema_migrations').pluck().all()).toContain('006_drop_portal_inbox.sql');
   });
 });
+
+describe('migration 013: inbound drops', () => {
+  it('013 keeps no number or content for a dropped message', () => {
+    const db = openDb(':memory:');
+    const columns = db.prepare("SELECT name FROM pragma_table_info('inbound_drops') ORDER BY cid").pluck().all();
+    expect(columns).toEqual(['day', 'channel', 'reason', 'count']);
+    expect(db.prepare('SELECT name FROM schema_migrations').pluck().all()).toContain('013_inbound_drops.sql');
+    // A row is only ever written for a drop: a count is at least one.
+    const zero = db.prepare("INSERT INTO inbound_drops (day, channel, reason, count) VALUES ('2026-11-10', 'whatsapp', 'not_allowlisted', 0)");
+    expect(() => zero.run()).toThrow(/CHECK constraint failed/);
+  });
+});

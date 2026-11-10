@@ -70,6 +70,7 @@ export const ADMIN_ONLY: readonly ApiRoute[] = [
   'POST /api/gate/outreach/resume',
   'POST /api/gate/demo-allowlist',
   'DELETE /api/gate/demo-allowlist/:phone',
+  'GET /api/gate/drops',
 ];
 
 /** Routes that need a staff row (they were agent-only): staff of either role, never the owner. */

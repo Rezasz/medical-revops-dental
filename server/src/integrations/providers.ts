@@ -43,4 +43,5 @@ export const PROVIDERS: Record<string, ProviderSpec> = {
   mcp: { kind: 'connector', label: 'MCP connector', config: z.object({ url: connectorUrl }).strict(), secrets: ['auth_header'], roles: Object.keys(CONNECTOR_ROLES) },
   mock_sms: { kind: 'channel', label: 'Mock SMS', config: z.object({ base_url: connectorUrl, from_number: e164 }).strict(), secrets: ['api_key', 'webhook_secret'], roles: ['sms'] },
   mock_email: { kind: 'channel', label: 'Mock email', config: z.object({ base_url: connectorUrl, from_address: z.email() }).strict(), secrets: ['api_key', 'webhook_secret'], roles: ['email'] },
+  whatsapp_business: { kind: 'channel', label: 'WhatsApp Business', config: noConfig, secrets: [], roles: ['whatsapp'] },
 };

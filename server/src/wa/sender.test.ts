@@ -102,7 +102,7 @@ describe('sendToLead', () => {
     expect(listMessages(c.tmp.db, lead.id)).toEqual([]);
   });
 
-  it('forgets the id of a send that failed', async () => {
+  it('keeps the id of a send that failed: WhatsApp may have taken it, and its echo is ours', async () => {
     c = await setup();
     const lead = seedLead(c.tmp.db);
     let seen = '';
@@ -112,7 +112,7 @@ describe('sendToLead', () => {
       throw new Error('nope');
     });
     await c.sender.sendToLead(lead.id, 'x', 'ai');
-    expect(c.sentIds.has(seen)).toBe(false);
+    expect(c.sentIds.has(seen)).toBe(true);
   });
 });
 

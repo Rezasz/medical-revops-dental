@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { pino } from 'pino';
 import { afterEach, describe, expect, it } from 'vitest';
-import { TEST_SETTINGS_KEY, testEnv, tmpDb, type TmpDb } from '../../test/helpers.js';
+import { fakeWaSender, fakeWaSessions, TEST_SETTINGS_KEY, testEnv, tmpDb, type TmpDb } from '../../test/helpers.js';
 import type { Db } from '../db/core.js';
 import type { Env } from '../env.js';
 import { parseSettingsKey } from '../integrations/crypto.js';
@@ -45,7 +45,7 @@ function addChannel(
   return view.id;
 }
 
-const registryOver = (db: Db, env: Env = testEnv()) => createChannelRegistry({ db, env, log: silent });
+const registryOver = (db: Db, env: Env = testEnv()) => createChannelRegistry({ db, env, log: silent, waSender: fakeWaSender(db), waSessions: fakeWaSessions() });
 
 describe('channel registry', () => {
   it('forChannel returns the enabled provider, or null', () => {

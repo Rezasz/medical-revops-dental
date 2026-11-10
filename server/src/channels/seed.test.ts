@@ -29,10 +29,12 @@ describe('seeding the mock channels', () => {
   it('SEED_CONNECTORS=mocks seeds the mock SMS and email channels once, enabled, with sealed secrets', () => {
     // An invented number and address: the seed reads them from the saved practice profile.
     savePracticeProfile(t.db, { ...DEFAULT_PRACTICE_PROFILE, phone: '+16025550111', email: 'desk@example.com' });
-    expect(seedChannelsFromEnv(t.db, mocksEnv(), key)).toEqual({ created: ['sms', 'email'] });
+    expect(seedChannelsFromEnv(t.db, mocksEnv(), key)).toEqual({ created: ['sms', 'email', 'whatsapp'] });
     expect(seedChannelsFromEnv(t.db, mocksEnv(), key)).toEqual({ created: [] });
     const rows = channelRows();
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(3);
+    // WhatsApp too, enabled, with no config and no secret: the business session linked by QR is its account.
+    expect(rows.find((r) => r.role === 'whatsapp')).toMatchObject({ provider: 'whatsapp_business', name: 'WhatsApp Business', enabled: true, config: {}, secrets: [] });
     const sms = rows.find((r) => r.role === 'sms');
     const email = rows.find((r) => r.role === 'email');
     const secrets = [
@@ -62,14 +64,19 @@ describe('seeding the mock channels', () => {
       ['system', 'integration.secret_set'],
       ['system', 'integration.enable'],
     ];
-    expect(audit.map((a) => [a.actor_kind, a.action])).toEqual([...perChannel, ...perChannel]);
+    expect(audit.map((a) => [a.actor_kind, a.action])).toEqual([
+      ...perChannel,
+      ...perChannel,
+      ['system', 'integration.create'],
+      ['system', 'integration.enable'],
+    ]);
     for (const value of Object.values(values)) expect(JSON.stringify(audit)).not.toContain(value);
   });
 
   it('a role that already has a channel is left alone', () => {
     // Disabled, with no secret: an admin's own SMS channel, which the seed must not touch or add to.
     createIntegration(t.db, { kind: 'channel', provider: 'mock_sms', role: 'sms', name: 'Our SMS', config: { base_url: 'https://sms.example.com', from_number: '+16025550100' } });
-    expect(seedChannelsFromEnv(t.db, mocksEnv(), key)).toEqual({ created: ['email'] });
+    expect(seedChannelsFromEnv(t.db, mocksEnv(), key)).toEqual({ created: ['email', 'whatsapp'] });
     const sms = channelRows().filter((r) => r.role === 'sms');
     expect(sms).toEqual([expect.objectContaining({ name: 'Our SMS', enabled: false, secrets: [expect.objectContaining({ set: false }), expect.objectContaining({ set: false })] })]);
     // Without mocks, nothing is seeded.

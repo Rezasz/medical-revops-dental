@@ -8,6 +8,7 @@ import type {
   WaSessions,
 } from './contracts.js';
 import type { Logger as PinoLogger } from 'pino';
+import type { AssistantRunner, AssistantTrigger } from './assistant/trigger.js';
 import type { ChannelRegistry } from './channels/registry.js';
 import type { ConnectorRegistry } from './connectors/registry.js';
 import type { Db } from './db/core.js';
@@ -33,6 +34,10 @@ export interface AppDeps {
   connectors: ConnectorRegistry;
   channels: ChannelRegistry;
   ai: AiEngine;
+  /** the assistant's turn over a conversation (FD-30; a no-op until then) */
+  assistant: AssistantRunner;
+  /** runs the assistant after an inbound message, one turn per conversation at a time (FD-22) */
+  assistantTrigger: AssistantTrigger;
   handover: Handover;
   pins: AgentPins;
   notifier: Notifier;

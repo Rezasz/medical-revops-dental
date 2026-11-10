@@ -1,31 +1,40 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { inboundIdle } from '../channels/inbound.js';
 import type { WaInbound } from '../contracts.js';
-import { getLead, listMessages } from '../db/index.js';
+import { getConversation, listMessages } from '../conversations/core.js';
 import type { AppDeps } from '../deps.js';
-import { makeDeps, testEnv, tmpDb, type TestDeps, type TmpDb } from '../../test/helpers.js';
+import { addToDemoAllowlist } from '../gate/allowlist.js';
+import { sendThroughGate } from '../gate/gate.js';
+import { createIntegration, setEnabled } from '../integrations/store.js';
+import { captureLogger, makeDeps, testEnv, tmpDb, type CapturedLog, type TestDeps, type TmpDb } from '../../test/helpers.js';
+import { stopForShutdown } from '../services.js';
 import { fakeSocketFactory, type FakeSocketFactory } from './fake-socket.js';
 import { createWhatsApp, POLITE_TEXT_REQUEST } from './index.js';
 
-const PHONE = '+971551234567';
+// Invented numbers; the threads hold fictional messages only.
+const PHONE = '+16025550142';
+const PHONE_2 = '+14805550143';
 
 interface Ctx {
   tmp: TmpDb;
   deps: TestDeps;
+  cap: CapturedLog;
   fake: FakeSocketFactory;
   wa: ReturnType<typeof createWhatsApp>;
 }
 
 async function setup(): Promise<Ctx> {
   const tmp = tmpDb();
-  const { deps } = makeDeps({ env: testEnv({ DATA_DIR: tmp.dir }) }, tmp);
+  const cap = captureLogger();
+  const { deps } = makeDeps({ env: testEnv({ DATA_DIR: tmp.dir }), log: cap.log }, tmp);
   const fake = fakeSocketFactory();
-  const wa = createWhatsApp(deps as AppDeps, { socketFactory: fake.factory, typingMs: [0, 0] });
+  const wa = createWhatsApp(deps as AppDeps, { socketFactory: fake.factory, typingMs: [0, 0], minChatGapMs: 0 });
   // LD-10 does this: the real services replace the fakes in the one shared object.
   deps.waSessions = wa.sessions as never;
   deps.waSender = wa.sender as never;
   await wa.sessions.link('business');
   fake.last('business').emit({ type: 'open', number: '+971500000002' });
-  return { tmp, deps, fake, wa };
+  return { tmp, deps, cap, fake, wa };
 }
 
 const incoming = (o: Partial<WaInbound> = {}): WaInbound => ({
@@ -46,53 +55,112 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await c.wa.sessions.stopAll();
+  await inboundIdle();
   c.tmp.cleanup();
   vi.useRealTimers();
 });
 
+/** The WhatsApp channel, enabled, and the patient's number on the demo allowlist. */
+function channelAndAllowlist(): void {
+  const view = createIntegration(c.tmp.db, { kind: 'channel', provider: 'whatsapp_business', role: 'whatsapp', name: 'WhatsApp Business', config: {} });
+  setEnabled(c.tmp.db, view.id, true);
+  c.deps.channels.reload();
+  addToDemoAllowlist(c.tmp.db, { phone: PHONE, label: 'Demo phone' }, null);
+}
+
+const thread = (): number => c.tmp.db.prepare("SELECT id FROM conversations WHERE channel = 'whatsapp' AND address = ?").pluck().get(PHONE) as number;
+
 describe('createWhatsApp wiring', () => {
-  it('lead message → debounced AI turn → AI reply goes out through the business socket; its echo is not the admin', async () => {
+  it('patient message → conversation → a reply through the gate goes out the business socket; its echo is not the business phone', async () => {
     c = await setup();
-    c.deps.ai.onLeadMessages = async (leadId) => {
-      c.deps.ai.calls.push(leadId);
-      await c.wa.sender.sendToLead(leadId, 'Welcome! What area?', 'ai');
-    };
+    channelAndAllowlist();
     c.fake.last('business').emit({ type: 'message', msg: incoming() });
-    await vi.advanceTimersByTimeAsync(6_000);
-    expect(c.deps.ai.calls).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(0);
+    await inboundIdle();
+    expect(c.deps.assistantTrigger.heard).toHaveLength(1);
+    const id = thread();
+    const sent = await sendThroughGate(c.deps, { conversationId: id, content: { body: 'Welcome! How can we help?' }, author: { kind: 'assistant' }, kind: 'reply' });
+    expect(sent.outcome).toBe('sent');
     const sock = c.fake.last('business');
-    expect(sock.sent.map((s) => [s.phone, s.text])).toEqual([[PHONE, 'Welcome! What area?']]);
+    expect(sock.sent.map((s) => [s.phone, s.text])).toEqual([[PHONE, 'Welcome! How can we help?']]);
 
     // Baileys echoes our own message back as fromMe, with the id we chose.
-    const lead = c.tmp.db.prepare('SELECT id FROM leads').get() as { id: number };
-    sock.emit({ type: 'message', msg: incoming({ from_me: true, wa_message_id: sock.sent[0]!.id, text: 'Welcome! What area?' }) });
+    sock.emit({ type: 'message', msg: incoming({ from_me: true, wa_message_id: sock.sent[0]!.id, text: 'Welcome! How can we help?' }) });
     await vi.advanceTimersByTimeAsync(0);
-    expect(listMessages(c.tmp.db, lead.id).map((m) => m.author)).toEqual(['lead', 'ai']);
-    expect(getLead(c.tmp.db, lead.id)!.ai_paused_until).toBeNull();
+    expect(listMessages(c.tmp.db, id).map((m) => m.author_kind)).toEqual(['patient', 'assistant']);
+    expect(getConversation(c.tmp.db, id)?.assistant).toBe('on');
 
-    // The admin typing on the phone is a different id.
-    sock.emit({ type: 'message', msg: incoming({ from_me: true, text: 'Hi, Reza here' }) });
+    // Someone typing on the business phone is a different id.
+    sock.emit({ type: 'message', msg: incoming({ from_me: true, text: 'Hi, front desk here' }) });
     await vi.advanceTimersByTimeAsync(0);
-    expect(listMessages(c.tmp.db, lead.id).map((m) => m.author)).toEqual(['lead', 'ai', 'admin']);
-    expect(getLead(c.tmp.db, lead.id)!.ai_paused_until).not.toBeNull();
+    expect(listMessages(c.tmp.db, id).map((m) => m.author_kind)).toEqual(['patient', 'assistant', 'business_phone']);
+    expect(getConversation(c.tmp.db, id)?.assistant).toBe('paused');
   });
 
-  it('a voice note makes the polite text request go out through the sender and stores it', async () => {
+  it('a voice note it cannot hear makes the text request go out through the gate and the business socket', async () => {
     c = await setup();
+    channelAndAllowlist();
     c.fake.last('business').emit({ type: 'message', msg: incoming({ text: null, media_kind: 'audio' }) });
     await vi.advanceTimersByTimeAsync(0);
     expect(c.fake.last('business').sent.map((s) => s.text)).toEqual([POLITE_TEXT_REQUEST]);
-    const lead = c.tmp.db.prepare('SELECT id FROM leads').get() as { id: number };
-    expect(listMessages(c.tmp.db, lead.id).map((m) => m.text)).toEqual(['[voice note]', POLITE_TEXT_REQUEST]);
+    expect(listMessages(c.tmp.db, thread()).map((m) => m.body)).toEqual(['[voice note]', POLITE_TEXT_REQUEST]);
   });
 
-  it('stopAll cancels pending debounce timers', async () => {
+  it('stopAll stops inbound: a message after it is not recorded', async () => {
     c = await setup();
-    c.fake.last('business').emit({ type: 'message', msg: incoming() });
-    await vi.advanceTimersByTimeAsync(0);
+    channelAndAllowlist();
+    const sock = c.fake.last('business');
     await c.wa.sessions.stopAll();
+    sock.emit({ type: 'message', msg: incoming() });
+    // The old socket's events are ignored by the session anyway; a new session's reach inbound, so only inbound's own
+    // stop keeps this one out.
+    await c.wa.sessions.unlink('business');
+    await c.wa.sessions.link('business');
+    const next = c.fake.last('business');
+    expect(next).not.toBe(sock);
+    next.emit({ type: 'open', number: '+971500000002' });
+    next.emit({ type: 'message', msg: incoming() });
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(c.deps.ai.calls).toEqual([]);
+    expect(c.tmp.db.prepare('SELECT COUNT(*) FROM conversation_messages').pluck().get()).toBe(0);
+  });
+
+  it('shutdown stops WhatsApp inbound before the handlers drain: a message during it is not recorded, and nothing runs after', async () => {
+    c = await setup();
+    channelAndAllowlist();
+    addToDemoAllowlist(c.tmp.db, { phone: PHONE_2, label: 'Demo phone' }, null);
+    let hearing = 'idle';
+    c.deps.chatModel.transcribe = (_audio, _mime, signal) => {
+      hearing = 'running';
+      // Like the provider's HTTP call: it ends only when its signal aborts.
+      return new Promise<string>((_resolve, reject) =>
+        signal?.addEventListener('abort', () => {
+          hearing = 'aborted';
+          reject(new Error('aborted'));
+        }),
+      );
+    };
+    const sock = c.fake.last('business');
+    const audio = { seconds: 8, bytes: 16_000, mime: 'audio/ogg; codecs=opus', download: async () => Buffer.from('OggS-voice-bytes') };
+    sock.emit({ type: 'message', msg: incoming({ text: null, media_kind: 'audio', audio }) });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(hearing).toBe('running');
+
+    const done = stopForShutdown(c.deps);
+    // A message that arrives while shutdown runs.
+    sock.emit({ type: 'message', msg: incoming({ remote_phone: PHONE_2, text: 'Are you open on Friday?' }) });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(await done).toBe(true);
+    // Done means no WhatsApp work is left: the voice note was not waited out but aborted, and neither message was
+    // recorded or reached the handlers.
+    expect(hearing).toBe('aborted');
+    expect(c.tmp.db.prepare('SELECT COUNT(*) FROM conversation_messages').pluck().get()).toBe(0);
+    expect(c.deps.assistantTrigger.heard).toEqual([]);
+
+    // The database closes, as main.ts does next: nothing reaches it afterwards.
+    c.tmp.db.close();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(c.cap.lines().filter((l) => (l.level as number) >= 50)).toEqual([]);
+    expect(c.deps.assistantTrigger.heard).toEqual([]);
   });
 
   it('the sender status follows the business session', async () => {

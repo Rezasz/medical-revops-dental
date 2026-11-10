@@ -1,6 +1,7 @@
 // The channel registry (spec §6.3): the app asks it for a channel's provider. One enabled channel integration holds
 // each role (the integrations store's index); the providers are built from them on first ask and dropped on
-// reload(), which the integrations routes call after any change to a channel. Also the mock providers' testers.
+// reload(), which the integrations routes call after any change to a channel. WhatsApp (FD-22) is offered only while
+// the business session is linked. Also the mock providers' testers.
 
 import type { Channel } from '../contracts.js';
 import { connectorAllowHosts } from '../connectors/registry.js';
@@ -13,6 +14,7 @@ import type { IntegrationTester } from '../integrations/testing.js';
 import { createMockEmailProvider } from './mockEmail.js';
 import { CHANNEL_SEND_TIMEOUT_MS, createMockSmsProvider, type MockProviderOptions } from './mockSms.js';
 import type { ChannelProvider } from './types.js';
+import { createWhatsAppProvider } from './whatsapp.js';
 
 export interface ChannelRegistry {
   /** null: no enabled channel holds the role */
@@ -23,11 +25,36 @@ export interface ChannelRegistry {
   webhookSecret(channel: 'sms' | 'email'): string | null;
 }
 
-/** The channel providers this build has an adapter for: the role each holds and where its config keeps the sender. */
-const ADAPTERS: Record<string, { channel: 'sms' | 'email'; from: string; create(o: MockProviderOptions): ChannelProvider }> = {
-  mock_sms: { channel: 'sms', from: 'from_number', create: createMockSmsProvider },
-  mock_email: { channel: 'email', from: 'from_address', create: createMockEmailProvider },
-};
+/** What an adapter builds a provider from: the integration's id and config, and its secrets read when asked. */
+interface AdapterInput {
+  integrationId: number;
+  config: Record<string, unknown>;
+  apiKey(): string | null;
+  fetch: FetchLike;
+}
+
+/** A mock channel over HTTP: its base URL and sender in the config, its API key sealed. */
+function httpAdapter(channel: 'sms' | 'email', fromKey: string, create: (o: MockProviderOptions) => ChannelProvider, log: AppDeps['log']) {
+  return {
+    channel,
+    create(i: AdapterInput): ChannelProvider | null {
+      const baseUrl = i.config.base_url;
+      const from = i.config[fromKey];
+      if (typeof baseUrl !== 'string' || typeof from !== 'string') return null;
+      return create({ integrationId: i.integrationId, baseUrl, from, apiKey: i.apiKey(), fetch: i.fetch, log });
+    },
+  };
+}
+
+/** The channel providers this build has an adapter for, one entry per line, and the role each holds. */
+function adapters(deps: ChannelRegistryDeps): Record<string, { channel: Channel; create(i: AdapterInput): ChannelProvider | null }> {
+  return {
+    mock_sms: httpAdapter('sms', 'from_number', createMockSmsProvider, deps.log),
+    mock_email: httpAdapter('email', 'from_address', createMockEmailProvider, deps.log),
+    // No URL, sender or key: the business session linked by QR is the account.
+    whatsapp_business: { channel: 'whatsapp', create: (i) => createWhatsAppProvider(deps, i.integrationId) },
+  };
+}
 
 /** FD-12's safe fetch with its allowlist (CONNECTOR_HOST_ALLOWLIST, and MOCKS_URL when the mocks are seeded). */
 function channelFetch(env: Env | null): FetchLike {
@@ -63,7 +90,10 @@ function accountTester(path: string): IntegrationTester {
 export const mockSmsTester = accountTester('/sms/v1/account');
 export const mockEmailTester = accountTester('/email/v1/account');
 
-export function createChannelRegistry(deps: Pick<AppDeps, 'db' | 'env' | 'log'>): ChannelRegistry {
+/** What the registry and its providers read; the WhatsApp services are read from deps when asked, never kept. */
+export type ChannelRegistryDeps = Pick<AppDeps, 'db' | 'env' | 'log' | 'waSender' | 'waSessions'>;
+
+export function createChannelRegistry(deps: ChannelRegistryDeps): ChannelRegistry {
   const { db, log } = deps;
   const key = parseSettingsKey(deps.env.SETTINGS_KEY);
   const fetch = channelFetch(deps.env);
@@ -80,27 +110,38 @@ export function createChannelRegistry(deps: Pick<AppDeps, 'db' | 'env' | 'log'>)
     }
   }
 
+  const byProvider = adapters(deps);
+
   function build(): Map<Channel, ChannelProvider> {
     const built = new Map<Channel, ChannelProvider>();
     const ids = db.prepare("SELECT id FROM integrations WHERE kind = 'channel' AND enabled = 1 ORDER BY id").pluck().all() as number[];
     for (const id of ids) {
       const view = getIntegration(db, id);
-      const adapter = view && Object.hasOwn(ADAPTERS, view.provider) ? ADAPTERS[view.provider] : undefined;
+      const adapter = view && Object.hasOwn(byProvider, view.provider) ? byProvider[view.provider] : undefined;
       if (!view || !adapter || view.role !== adapter.channel || built.has(adapter.channel)) continue;
-      const baseUrl = view.config.base_url;
-      const from = view.config[adapter.from];
-      if (typeof baseUrl !== 'string' || typeof from !== 'string') continue;
-      const apiKey = secretOf(id, 'api_key', adapter.channel);
-      built.set(adapter.channel, adapter.create({ integrationId: id, baseUrl, from, apiKey, fetch, log }));
+      const channel = adapter.channel;
+      const provider = adapter.create({ integrationId: id, config: view.config, apiKey: () => secretOf(id, 'api_key', channel), fetch });
+      if (provider) built.set(channel, provider);
     }
     return built;
   }
 
   const current = (): Map<Channel, ChannelProvider> => (providers ??= build());
 
+  /**
+   * WhatsApp is offered only while its integration is still enabled and the business session is linked, checked on
+   * every ask: the providers are cached until reload(), and a session drops or is unlinked without one.
+   */
+  function whatsappReady(integrationId: number): boolean {
+    const enabled = db.prepare('SELECT enabled FROM integrations WHERE id = ?').pluck().get(integrationId) === 1;
+    return enabled && deps.waSessions.status('business').status === 'linked';
+  }
+
   return {
     forChannel(channel) {
-      return current().get(channel) ?? null;
+      const provider = current().get(channel) ?? null;
+      if (provider && channel === 'whatsapp' && !whatsappReady(provider.integrationId)) return null;
+      return provider;
     },
     reload() {
       providers = null;

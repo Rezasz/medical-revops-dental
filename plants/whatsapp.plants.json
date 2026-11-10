@@ -1,0 +1,114 @@
+[
+  {
+    "id": "allowlist-check-removed",
+    "file": "server/src/wa/inbound.ts",
+    "find": "if (deps.env.DATA_MODE === 'fictional' && !isDemoAllowlisted(deps.db, phone)) {",
+    "replace": "if (deps.env.DATA_MODE === 'fictional' && isDemoAllowlisted(deps.db, phone) && false) {",
+    "test": "server/src/wa/inbound.test.ts"
+  },
+  {
+    "id": "drop-after-store",
+    "file": "server/src/wa/inbound.ts",
+    "find": "        countDrop(deps.db, 'whatsapp', 'not_allowlisted', localParts(now(), PRACTICE_TIME_ZONE).date);\n",
+    "replace": "        await recordMessage(phone, msg);\n        countDrop(deps.db, 'whatsapp', 'not_allowlisted', localParts(now(), PRACTICE_TIME_ZONE).date);\n",
+    "test": "server/src/wa/inbound.test.ts"
+  },
+  {
+    "id": "voice-downloaded-before-allowlist",
+    "file": "server/src/wa/inbound.ts",
+    "find": "      // Fictional-data mode: a number off the demo allowlist leaves a count and nothing else, before any download,\n",
+    "replace": "      if (msg.audio) await msg.audio.download();\n      // Fictional-data mode: a number off the demo allowlist leaves a count and nothing else, before any download,\n",
+    "test": "server/src/wa/inbound.test.ts"
+  },
+  {
+    "id": "trigger-without-debounce",
+    "file": "server/src/assistant/trigger.ts",
+    "find": "s.timer = setTimeout(() => fire(c.id, s), debounceMs);",
+    "replace": "s.timer = setTimeout(() => fire(c.id, s), 0);",
+    "test": "server/src/assistant/trigger.test.ts"
+  },
+  {
+    "id": "per-conversation-lock-removed",
+    "file": "server/src/assistant/trigger.ts",
+    "find": "    if (slot.running) {\n      slot.again = true;\n      return;\n    }\n",
+    "replace": "",
+    "test": "server/src/assistant/trigger.test.ts"
+  },
+  {
+    "id": "from-me-opens-conversation",
+    "file": "server/src/wa/inbound.ts",
+    "find": "        const c = threadOf(phone);\n        if (!c) return;\n",
+    "replace": "        const c = threadOf(phone);\n        if (!c) {\n          const at = nowIso();\n          deps.db.prepare(\"INSERT INTO conversations (kind, channel, address, last_activity_at, created_at, updated_at) VALUES ('patient', 'whatsapp', ?, ?, ?, ?)\").run(phone, at, at, at);\n          return recordBusinessPhone(phone, msg, body);\n        }\n",
+    "test": "server/src/wa/inbound.test.ts"
+  },
+  {
+    "id": "from-me-does-not-pause",
+    "file": "server/src/wa/inbound.ts",
+    "find": "        if (!keep) updateConversation(deps.db, c.id, { assistant: 'paused', assistant_paused_until: until }, BUSINESS_PHONE);\n",
+    "replace": "",
+    "test": "server/src/wa/inbound.test.ts"
+  },
+  {
+    "id": "send-to-number-from-a-route",
+    "file": "server/src/routes/gate.ts",
+    "find": "  app.get('/api/gate/drops', admin, async () => {\n",
+    "replace": "  app.get('/api/gate/drops', admin, async () => {\n    void deps.waSender.sendToNumber(deps.env.ADMIN_MOBILE, 'drops viewed');\n",
+    "test": "server/src/gate/scan.test.ts"
+  },
+  {
+    "id": "registry-ignores-the-link",
+    "file": "server/src/channels/registry.ts",
+    "find": "    return enabled && deps.waSessions.status('business').status === 'linked';\n",
+    "replace": "    return enabled;\n",
+    "test": "server/src/channels/whatsapp.test.ts"
+  },
+  {
+    "id": "drops-route-admin-guard-dropped",
+    "file": "server/src/routes/gate.ts",
+    "find": "  app.get('/api/gate/drops', admin, async () => {\n",
+    "replace": "  app.get('/api/gate/drops', async () => {\n",
+    "test": "server/src/routes/gate.test.ts"
+  },
+  {
+    "id": "text-request-while-staff-have-it",
+    "file": "server/src/wa/inbound.ts",
+    "find": "    if (!assistantActive(c, nowIso())) return;\n",
+    "replace": "",
+    "test": "server/src/wa/inbound.test.ts"
+  },
+  {
+    "id": "replay-check-removed",
+    "file": "server/src/wa/inbound.ts",
+    "find": "    if (stopped || alreadyRecorded(phone, msg.wa_message_id)) return;\n",
+    "replace": "    if (stopped) return;\n",
+    "test": "server/src/wa/inbound.test.ts"
+  },
+  {
+    "id": "stop-does-not-abort-turns",
+    "file": "server/src/assistant/trigger.ts",
+    "find": "        slot.running?.abort();\n",
+    "replace": "",
+    "test": "server/src/assistant/trigger.test.ts"
+  },
+  {
+    "id": "drop-counted-as-a-number",
+    "file": "server/migrations/013_inbound_drops.sql",
+    "find": "  reason  TEXT NOT NULL,\n",
+    "replace": "  reason  TEXT NOT NULL,\n  address TEXT,\n",
+    "test": "server/src/db/migrations.test.ts"
+  },
+  {
+    "id": "whatsapp-provider-ignores-failure",
+    "file": "server/src/channels/whatsapp.ts",
+    "find": "      if (!res.ok) throw new ChannelError('unavailable');\n      return { provider_message_id: res.wa_message_id };\n",
+    "replace": "      return { provider_message_id: res.ok ? res.wa_message_id : 'unsent' };\n",
+    "test": "server/src/channels/whatsapp.test.ts"
+  },
+  {
+    "id": "ignored-numbers-check-removed",
+    "file": "server/src/wa/inbound.ts",
+    "find": "      if (ignoredNumber(phone)) return;\n",
+    "replace": "",
+    "test": "server/src/wa/inbound.test.ts"
+  }
+]

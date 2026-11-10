@@ -96,6 +96,14 @@ mounted at `/data`. `docker-compose.yml` is the same setup for a plain Docker ho
   - it stores only chats with leads assigned to that agent;
   - everything else on the phone is dropped before it is stored or logged;
   - the agent's first message to a handed-over lead marks the lead contacted.
+- **Into conversations.** A WhatsApp message to the business number lands in Conversations beside text and email,
+  through the same handlers. The business number, staff phones and ignored numbers are never recorded. A WhatsApp
+  STOP is recorded but is not an opt-out: opt-outs are SMS and email only.
+- **Fictional mode drops at the door.** In the demo, a number off the demo allowlist is dropped before anything is
+  stored, downloaded or transcribed. Only a count by practice day, channel and reason is kept; admins see the last 14
+  days at `GET /api/gate/drops`.
+- **The assistant trigger.** A new inbound message starts one assistant turn per conversation, after a 6-second pause
+  so a burst of messages is read together. On shutdown WhatsApp stops taking messages before the handlers drain.
 
 ## Text and email (mock channels)
 The app sends and receives patient texts and emails through one enabled SMS and one enabled email provider in the

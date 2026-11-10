@@ -1,538 +1,401 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { captureLogger, freezeClock, makeDeps, seedAgent, testEnv, tmpDb, type CapturedLog, type TestDeps, type TmpDb } from '../../test/helpers.js';
+import { inboundIdle } from '../channels/inbound.js';
+import { listDrops } from '../channels/drops.js';
 import type { WaAudio, WaInbound } from '../contracts.js';
-import { getLead, listMessages, setSetting } from '../db/index.js';
-import type { AppDeps } from '../deps.js';
-import { captureLogger, fakeAi, fakeWaSender, makeDeps, seedAgent, seedLead, testEnv, tmpDb, type FakeAi, type FakeWaSender, type TmpDb } from '../../test/helpers.js';
+import { getConversation, listMessages, recordInbound, updateConversation } from '../conversations/core.js';
+import { setSetting } from '../db/index.js';
+import { addToDemoAllowlist } from '../gate/allowlist.js';
+import { sendThroughGate } from '../gate/gate.js';
+import { createIntegration, setEnabled } from '../integrations/store.js';
+import { fakeSocketFactory, type FakeSocket } from './fake-socket.js';
 import { createInbound, POLITE_TEXT_REQUEST, type Inbound } from './inbound.js';
-import { createSentIds, type SentIds } from './sender.js';
+import { createSentIds, createWaSender, type SentIds } from './sender.js';
+import { createWaSessions } from './sessions.js';
 
-const PHONE = '+971551234567';
+// Invented numbers (+1 602/480/623/520 555-01xx) and fictional messages only.
+const BUSINESS = '+16025550100';
+const LINKED = '+16025550101';
+const PATIENT = '+16025550142';
+const PATIENT_2 = '+14805550143';
+const STRANGER = '+16235550166';
+const STRANGER_DIGITS = '5550166';
+const TODAY = '2026-11-10';
+const NOW = '2026-11-10T17:00:00.000Z'; // 10:00 in Phoenix, a Tuesday
+
 let n = 0;
-
-function inb(o: Partial<WaInbound> = {}): WaInbound {
+function msg(o: Partial<WaInbound> = {}): WaInbound {
   n += 1;
   return {
     owner: 'business',
-    wa_message_id: `WAID${n}`,
+    wa_message_id: `3EB0${n}`,
     chat_kind: 'user',
-    remote_phone: PHONE,
+    remote_phone: PATIENT,
     from_me: false,
-    text: 'hello',
+    text: 'Hi, can I move my cleaning to Friday?',
     media_kind: null,
-    timestamp: new Date().toISOString(),
+    timestamp: NOW,
     ...o,
   };
 }
 
+function voice(over: Partial<WaAudio> = {}): { audio: WaAudio; downloads: number[] } {
+  const downloads: number[] = [];
+  const audio: WaAudio = {
+    seconds: 12,
+    bytes: 24_000,
+    mime: 'audio/ogg; codecs=opus',
+    download: async () => {
+      downloads.push(1);
+      return Buffer.from('OggS-voice-bytes');
+    },
+    ...over,
+  };
+  return { audio, downloads };
+}
+
 interface Ctx {
   tmp: TmpDb;
-  deps: AppDeps;
-  ai: FakeAi;
-  sender: FakeWaSender;
-  sentIds: SentIds;
+  deps: TestDeps;
+  cap: CapturedLog;
   inbound: Inbound;
+  sentIds: SentIds;
+  socket(): FakeSocket;
+  /** transcriptions asked for, by audio */
+  heard: string[];
+  stop(): Promise<void>;
 }
 
-function setup(onTurn?: (leadId: number) => Promise<void> | void): Ctx {
+let c: Ctx | undefined;
+let restoreClock: (() => void) | undefined;
+afterEach(async () => {
+  await inboundIdle();
+  await c?.stop();
+  c?.tmp.cleanup();
+  c = undefined;
+  restoreClock?.();
+});
+
+/** The real business session, sender and inbound over the fake socket, linked, with the fake trigger on deps. */
+async function setup(o: { transcribe?: (audio: Buffer) => Promise<string> } = {}): Promise<Ctx> {
+  restoreClock = freezeClock(NOW);
   const tmp = tmpDb();
-  const ai = fakeAi(onTurn);
-  const { deps } = makeDeps({ env: testEnv({ DATA_DIR: tmp.dir }), ai }, tmp);
-  const sender = fakeWaSender(tmp.db);
+  const cap = captureLogger();
+  const { deps } = makeDeps({ env: testEnv({ DATA_DIR: tmp.dir, WA_BUSINESS_NUMBER: BUSINESS }), log: cap.log }, tmp);
+  const heard: string[] = [];
+  deps.chatModel.transcribe = async (audio) => {
+    heard.push(audio.toString());
+    if (!o.transcribe) throw new Error('no transcript in this test');
+    return o.transcribe(audio);
+  };
+  const fake = fakeSocketFactory();
   const sentIds = createSentIds();
-  const inbound = createInbound(deps, { sender, sentIds, ownNumber: () => null });
-  return { tmp, deps, ai, sender, sentIds, inbound };
+  let inbound: Inbound | null = null;
+  const sessions = createWaSessions(deps, { socketFactory: fake.factory, onBusinessMessage: (m) => (inbound as Inbound).handle(m) });
+  const sender = createWaSender(deps, () => sessions.status('business'), { businessSocket: () => sessions.businessSocket(), sentIds, typingMs: [0, 0], minChatGapMs: 0 });
+  inbound = createInbound(deps, { sentIds, ownNumber: () => sessions.status('business').linked_number });
+  deps.waSessions = sessions as never;
+  deps.waSender = sender as never;
+  await sessions.link('business');
+  fake.last('business').emit({ type: 'open', number: LINKED });
+  c = {
+    tmp,
+    deps,
+    cap,
+    inbound,
+    sentIds,
+    heard,
+    socket: () => fake.last('business'),
+    async stop() {
+      const settled = inbound?.stop();
+      sender.stop();
+      await settled;
+      await sessions.stopAll();
+    },
+  };
+  return c;
 }
 
-const leadCount = (c: Ctx): number => (c.tmp.db.prepare('SELECT COUNT(*) FROM leads').pluck().get() as number);
-const msgCount = (c: Ctx): number => (c.tmp.db.prepare('SELECT COUNT(*) FROM messages').pluck().get() as number);
+const allow = (x: Ctx, phone: string): void => void addToDemoAllowlist(x.deps.db, { phone, label: 'Demo phone' }, null);
 
-let c: Ctx;
-beforeEach(() => {
-  vi.useFakeTimers();
-});
-afterEach(() => {
-  c.inbound.stop();
-  c.tmp.cleanup();
-  vi.useRealTimers();
-});
+/** The WhatsApp channel, enabled; the session is linked by setup. */
+function whatsappChannel(x: Ctx): void {
+  const view = createIntegration(x.deps.db, { kind: 'channel', provider: 'whatsapp_business', role: 'whatsapp', name: 'WhatsApp Business', config: {} });
+  setEnabled(x.deps.db, view.id, true);
+  x.deps.channels.reload();
+}
 
-describe('inbound filter', () => {
-  it.each([
-    ['group', { chat_kind: 'group', remote_phone: null }],
-    ['broadcast', { chat_kind: 'broadcast', remote_phone: null }],
-    ['status update', { chat_kind: 'status', remote_phone: null }],
-    ['newsletter', { chat_kind: 'newsletter', remote_phone: null }],
-    ['other chat kind', { chat_kind: 'other', remote_phone: null }],
-    ['chat with an unresolved phone', { remote_phone: null }],
-    ['group even if a phone is attached', { chat_kind: 'group' }],
-    ['message from an agent session', { owner: 'agent:3' }],
-  ] as [string, Partial<WaInbound>][])('drops %s', async (_name, over) => {
-    c = setup();
-    await c.inbound.handle(inb(over));
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect(leadCount(c)).toBe(0);
-    expect(msgCount(c)).toBe(0);
-    expect(c.ai.calls).toEqual([]);
-  });
+const count = (x: Ctx, table: string): number => x.deps.db.prepare(`SELECT COUNT(*) FROM ${table}`).pluck().get() as number;
+const threadOf = (x: Ctx, phone: string) =>
+  x.deps.db.prepare("SELECT id FROM conversations WHERE kind = 'patient' AND channel = 'whatsapp' AND address = ?").pluck().get(phone) as number | undefined;
+const bodies = (x: Ctx, phone: string): [string, string, string][] =>
+  listMessages(x.deps.db, threadOf(x, phone) ?? 0).map((m) => [m.direction, m.author_kind, m.body]);
 
-  it("drops an agent's number, even for fromMe", async () => {
-    c = setup();
-    const agent = seedAgent(c.tmp.db, { whatsapp: '+971502223333' });
-    await c.inbound.handle(inb({ remote_phone: agent.whatsapp }));
-    await c.inbound.handle(inb({ remote_phone: agent.whatsapp, from_me: true }));
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect(leadCount(c)).toBe(0);
-    expect(c.ai.calls).toEqual([]);
-  });
+/** Every row of every table, as text: a dropped number must be in none of them. */
+function everyRow(x: Ctx): string {
+  const tables = x.deps.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").pluck().all() as string[];
+  return tables.map((t) => JSON.stringify(x.deps.db.prepare(`SELECT * FROM "${t}"`).all())).join('\n');
+}
 
-  it('drops numbers in ignore_numbers, read fresh on every message', async () => {
-    c = setup();
-    await c.inbound.handle(inb());
-    expect(leadCount(c)).toBe(1);
-    setSetting(c.tmp.db, 'ignore_numbers', ['+971559999999']);
-    await c.inbound.handle(inb({ remote_phone: '+971559999999' }));
-    expect(leadCount(c)).toBe(1);
-  });
+describe('WhatsApp into conversations', () => {
+  it("an allowlisted number's message opens a conversation and runs the handlers", async () => {
+    const x = await setup();
+    allow(x, PATIENT);
+    await x.inbound.handle(msg({ wa_message_id: '3EB0OPEN', text: 'Hi, can I move my cleaning to Friday?' }));
+    await inboundIdle();
 
-  it('drops a chat with the business number itself', async () => {
-    c = setup();
-    await c.inbound.handle(inb({ remote_phone: testEnv().WA_BUSINESS_NUMBER }));
-    expect(leadCount(c)).toBe(0);
-  });
-
-  it('drops a message with neither text nor media', async () => {
-    c = setup();
-    await c.inbound.handle(inb({ text: null, media_kind: null }));
-    expect(leadCount(c)).toBe(0);
-  });
-});
-
-describe('lead matching', () => {
-  it('joins the newest open lead with that phone', async () => {
-    c = setup();
-    seedLead(c.tmp.db, { phone: PHONE, status: 'chatting', created_at: '2026-01-01T00:00:00.000Z' });
-    const newer = seedLead(c.tmp.db, { phone: PHONE, status: 'qualified', created_at: '2026-02-01T00:00:00.000Z' });
-    await c.inbound.handle(inb({ text: 'my budget is 2m' }));
-    expect(leadCount(c)).toBe(2);
-    expect(listMessages(c.tmp.db, newer.id).map((m) => [m.direction, m.author, m.text])).toEqual([['in', 'lead', 'my budget is 2m']]);
-  });
-
-  it('skips won and lost leads and starts a new whatsapp lead', async () => {
-    c = setup();
-    seedLead(c.tmp.db, { phone: PHONE, status: 'won' });
-    seedLead(c.tmp.db, { phone: PHONE, status: 'lost' });
-    await c.inbound.handle(inb());
-    expect(leadCount(c)).toBe(3);
-    const fresh = c.tmp.db.prepare('SELECT * FROM leads ORDER BY id DESC LIMIT 1').get() as { source: string; status: string; phone: string; external_id: string };
-    expect(fresh).toMatchObject({ source: 'whatsapp', status: 'new', phone: PHONE });
-    expect(fresh.external_id.startsWith(`${PHONE}:`)).toBe(true);
-  });
-
-  it('creates a new whatsapp lead for an unknown number and wakes the AI once', async () => {
-    c = setup();
-    await c.inbound.handle(inb());
-    expect(leadCount(c)).toBe(1);
-    await vi.advanceTimersByTimeAsync(6_000);
-    expect(c.ai.calls).toHaveLength(1);
-  });
-
-  it('stores a personal contact message on the personal lead and never calls the AI', async () => {
-    c = setup();
-    const personal = seedLead(c.tmp.db, { phone: PHONE, status: 'personal' });
-    await c.inbound.handle(inb({ text: 'dinner?' }));
-    await c.inbound.handle(inb({ text: null, media_kind: 'audio' }));
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(leadCount(c)).toBe(1);
-    expect(listMessages(c.tmp.db, personal.id).map((m) => m.text)).toEqual(['dinner?', '[voice note]']);
-    expect(c.ai.calls).toEqual([]);
-    expect(c.sender.sent).toEqual([]);
-  });
-
-  it('keeps a personal lead personal even when an older open lead exists with the same phone', async () => {
-    c = setup();
-    seedLead(c.tmp.db, { phone: PHONE, status: 'chatting', created_at: '2026-01-01T00:00:00.000Z' });
-    const personal = seedLead(c.tmp.db, { phone: PHONE, status: 'personal', created_at: '2026-02-01T00:00:00.000Z' });
-    await c.inbound.handle(inb());
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect(listMessages(c.tmp.db, personal.id)).toHaveLength(1);
-    expect(c.ai.calls).toEqual([]);
-  });
-});
-
-describe('duplicates', () => {
-  it('drops a repeated wa_message_id: one message, one lead, one AI turn', async () => {
-    c = setup();
-    const m = inb();
-    await c.inbound.handle(m);
-    await c.inbound.handle({ ...m });
-    await vi.advanceTimersByTimeAsync(6_000);
-    expect(leadCount(c)).toBe(1);
-    expect(msgCount(c)).toBe(1);
-    expect(c.ai.calls).toHaveLength(1);
-  });
-
-  it('does not create a lead for a duplicate whose lead was closed meanwhile', async () => {
-    c = setup();
-    const m = inb();
-    await c.inbound.handle(m);
-    c.tmp.db.prepare(`UPDATE leads SET status = 'lost'`).run();
-    await vi.advanceTimersByTimeAsync(10); // new leads are keyed by creation time
-    await c.inbound.handle({ ...m });
-    expect(leadCount(c)).toBe(1);
-  });
-});
-
-describe('messages typed on the business phone', () => {
-  it('stores an unknown fromMe id as admin and pauses the AI for AI_PAUSE_HOURS', async () => {
-    c = setup();
-    const lead = seedLead(c.tmp.db, { phone: PHONE, status: 'chatting' });
-    const before = Date.now();
-    await c.inbound.handle(inb({ from_me: true, text: 'I will take it from here' }));
-    const [m] = listMessages(c.tmp.db, lead.id);
-    expect(m).toMatchObject({ direction: 'out', author: 'admin', text: 'I will take it from here' });
-    const until = Date.parse(getLead(c.tmp.db, lead.id)!.ai_paused_until!);
-    expect(until).toBeGreaterThanOrEqual(before + 12 * 3_600_000);
-    expect(until).toBeLessThan(before + 12 * 3_600_000 + 5_000);
-    const ev = c.tmp.db.prepare(`SELECT actor FROM lead_events WHERE lead_id = ? AND type = 'ai_paused'`).all(lead.id);
-    expect(ev).toEqual([{ actor: 'admin' }]);
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect(c.ai.calls).toEqual([]);
-  });
-
-  it('does not schedule an AI turn for a message typed on the business phone', async () => {
-    c = setup();
-    seedLead(c.tmp.db, { phone: PHONE, status: 'chatting' });
-    await c.inbound.handle(inb({ from_me: true, text: 'let me handle this' }));
-    await c.inbound.handle(inb({ from_me: true, text: null, media_kind: 'image' }));
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(c.ai.calls).toEqual([]);
-    expect(c.sender.sent).toEqual([]);
-  });
-
-  it('ignores the echo of a message the app sent (id remembered by the sender)', async () => {
-    c = setup();
-    const lead = seedLead(c.tmp.db, { phone: PHONE, status: 'chatting' });
-    c.sentIds.add('OURS1');
-    await c.inbound.handle(inb({ from_me: true, wa_message_id: 'OURS1', text: 'ai reply' }));
-    expect(listMessages(c.tmp.db, lead.id)).toEqual([]);
-    expect(getLead(c.tmp.db, lead.id)!.ai_paused_until).toBeNull();
-  });
-
-  it('does not create leads from fromMe messages', async () => {
-    c = setup();
-    await c.inbound.handle(inb({ from_me: true }));
-    expect(leadCount(c)).toBe(0);
-  });
-
-  it('does not start a lead for a closed lead either', async () => {
-    c = setup();
-    seedLead(c.tmp.db, { phone: PHONE, status: 'lost' });
-    await c.inbound.handle(inb({ from_me: true }));
-    expect(leadCount(c)).toBe(1);
-    expect(msgCount(c)).toBe(0);
-  });
-
-  it('stores it on a personal lead as admin without pausing', async () => {
-    c = setup();
-    const lead = seedLead(c.tmp.db, { phone: PHONE, status: 'personal' });
-    await c.inbound.handle(inb({ from_me: true, text: 'see you' }));
-    expect(listMessages(c.tmp.db, lead.id)[0]).toMatchObject({ author: 'admin', direction: 'out' });
-    expect(getLead(c.tmp.db, lead.id)!.ai_paused_until).toBeNull();
-  });
-});
-
-describe('media', () => {
-  it.each([
-    ['audio', '[voice note]'],
-    ['image', '[image]'],
-    ['document', '[file]'],
-    ['video', '[file]'],
-    ['sticker', '[file]'],
-  ] as const)('%s is stored as %s and the lead is asked for text', async (kind, placeholder) => {
-    c = setup();
-    await c.inbound.handle(inb({ text: null, media_kind: kind }));
-    const lead = c.tmp.db.prepare('SELECT id FROM leads').get() as { id: number };
-    expect(listMessages(c.tmp.db, lead.id).map((m) => [m.author, m.text])).toEqual([
-      ['lead', placeholder],
-      ['system', POLITE_TEXT_REQUEST],
+    const id = threadOf(x, PATIENT);
+    expect(id).toBeDefined();
+    expect(getConversation(x.deps.db, id ?? 0)).toMatchObject({ kind: 'patient', channel: 'whatsapp', address: PATIENT, status: 'open', assistant: 'on' });
+    expect(listMessages(x.deps.db, id ?? 0)).toMatchObject([
+      { direction: 'in', author_kind: 'patient', body: 'Hi, can I move my cleaning to Friday?', provider_message_id: '3EB0OPEN' },
     ]);
-    expect(c.sender.sent).toHaveLength(1);
+    // The handler chain ran to its end: the assistant trigger heard the new message.
+    expect(x.deps.assistantTrigger.heard.map((r) => [r.conversation.id, r.duplicate])).toEqual([[id, false]]);
   });
 
-  it('asks only once per lead, even for simultaneous media', async () => {
-    c = setup();
-    await Promise.all([
-      c.inbound.handle(inb({ text: null, media_kind: 'audio' })),
-      c.inbound.handle(inb({ text: null, media_kind: 'image' })),
-    ]);
-    await c.inbound.handle(inb({ text: null, media_kind: 'document' }));
-    expect(c.sender.sent.filter((s) => s.text === POLITE_TEXT_REQUEST)).toHaveLength(1);
+  it('a WhatsApp STOP is recorded and reaches the trigger: opt-outs are SMS and email only', async () => {
+    const x = await setup();
+    allow(x, PATIENT);
+    await x.inbound.handle(msg({ text: 'STOP' }));
+    await inboundIdle();
+    expect(bodies(x, PATIENT)).toEqual([['in', 'patient', 'STOP']]);
+    expect(count(x, 'channel_opt_outs')).toBe(0);
+    expect(x.deps.assistantTrigger.heard).toHaveLength(1);
+    expect(x.socket().sent).toEqual([]);
   });
 
-  it('asks once even while the first request is still waiting in the send queue', async () => {
-    c = setup();
-    const slow = { sendToLead: async (...args: Parameters<FakeWaSender['sendToLead']>) => {
-      await new Promise((r) => setTimeout(r, 5_000));
-      return c.sender.sendToLead(...args);
-    } };
-    c.inbound.stop();
-    c.inbound = createInbound(c.deps, { sender: slow, sentIds: c.sentIds, ownNumber: () => null });
-    const first = c.inbound.handle(inb({ text: null, media_kind: 'audio' }));
-    const second = c.inbound.handle(inb({ text: null, media_kind: 'image' }));
-    await vi.advanceTimersByTimeAsync(5_000);
-    await Promise.all([first, second]);
-    expect(c.sender.sent.filter((s) => s.text === POLITE_TEXT_REQUEST)).toHaveLength(1);
-  });
+  it('in fictional mode a number off the allowlist is dropped: nothing stored, sent, downloaded or transcribed, and one drop counted', async () => {
+    const x = await setup({ transcribe: async () => 'Please call me back about my crown' });
+    whatsappChannel(x);
+    allow(x, PATIENT);
+    const before = { conversations: count(x, 'conversations'), audit: count(x, 'audit_log') };
 
-  it('a media-only message gets the text request but no AI turn (the AI would only see a placeholder)', async () => {
-    c = setup();
-    await c.inbound.handle(inb({ text: null, media_kind: 'audio' }));
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(c.sender.sent.map((s) => s.text)).toEqual([POLITE_TEXT_REQUEST]);
-    expect(c.ai.calls).toEqual([]);
-  });
+    await x.inbound.handle(msg({ remote_phone: STRANGER, text: 'Hi, this is Marlo Quint, can I book?' }));
+    await inboundIdle();
+    expect(count(x, 'conversations')).toBe(before.conversations);
+    expect(count(x, 'conversation_messages')).toBe(0);
+    expect(listDrops(x.deps.db, TODAY)).toEqual([{ day: TODAY, channel: 'whatsapp', reason: 'not_allowlisted', count: 1 }]);
 
-  it('text that follows a voice note does wake the AI', async () => {
-    c = setup();
-    await c.inbound.handle(inb({ text: null, media_kind: 'audio' }));
-    await c.inbound.handle(inb({ text: 'budget 2m' }));
-    await vi.advanceTimersByTimeAsync(6_000);
-    expect(c.ai.calls).toHaveLength(1);
-  });
-
-  it.each([
-    ['paused for 12 h', { status: 'chatting', ai_paused_until: new Date(Date.now() + 3_600_000).toISOString() }],
-    ['handed over (paused for ever)', { status: 'handed_over', ai_paused_until: '9999-12-31T00:00:00.000Z' }],
-  ] as const)('stores the placeholder but sends no text request while the AI is %s', async (_n, over) => {
-    c = setup();
-    const lead = seedLead(c.tmp.db, { phone: PHONE, ...over });
-    await c.inbound.handle(inb({ text: null, media_kind: 'audio' }));
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(listMessages(c.tmp.db, lead.id).map((m) => m.text)).toEqual(['[voice note]']);
-    expect(c.sender.sent).toEqual([]);
-    expect(c.ai.calls).toEqual([]);
-  });
-
-  it('keeps a caption and does not nag', async () => {
-    c = setup();
-    await c.inbound.handle(inb({ text: 'this one please', media_kind: 'image' }));
-    await vi.advanceTimersByTimeAsync(6_000);
-    expect(c.ai.calls).toHaveLength(1);
-    const lead = c.tmp.db.prepare('SELECT id FROM leads').get() as { id: number };
-    expect(listMessages(c.tmp.db, lead.id).map((m) => m.text)).toEqual(['[image] this one please']);
-    expect(c.sender.sent).toEqual([]);
-  });
-
-  it('never replies to media from a personal contact', async () => {
-    c = setup();
-    seedLead(c.tmp.db, { phone: PHONE, status: 'personal' });
-    await c.inbound.handle(inb({ text: null, media_kind: 'audio' }));
-    expect(c.sender.sent).toEqual([]);
-  });
-});
-
-describe('debounce and per-lead lock', () => {
-  it('three messages within 6 s make one AI call, 6 s after the last', async () => {
-    c = setup();
-    await c.inbound.handle(inb({ text: 'a' }));
-    await vi.advanceTimersByTimeAsync(2_000);
-    await c.inbound.handle(inb({ text: 'b' }));
-    await vi.advanceTimersByTimeAsync(2_000);
-    await c.inbound.handle(inb({ text: 'c' }));
-    await vi.advanceTimersByTimeAsync(5_999);
-    expect(c.ai.calls).toEqual([]);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(c.ai.calls).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(c.ai.calls).toHaveLength(1);
-  });
-
-  it('debounces each lead on its own', async () => {
-    c = setup();
-    await c.inbound.handle(inb({ remote_phone: '+971551111111' }));
-    await vi.advanceTimersByTimeAsync(3_000);
-    await c.inbound.handle(inb({ remote_phone: '+971552222222' }));
-    await vi.advanceTimersByTimeAsync(3_000);
-    expect(c.ai.calls).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(3_000);
-    expect(c.ai.calls).toHaveLength(2);
-    expect(new Set(c.ai.calls).size).toBe(2);
-  });
-
-  it('never overlaps two turns of one lead; messages during a turn schedule a follow-up', async () => {
-    let running = 0;
-    let maxRunning = 0;
-    let release: () => void = () => {};
-    let first = true;
-    c = setup(async () => {
-      running += 1;
-      maxRunning = Math.max(maxRunning, running);
-      if (first) {
-        first = false;
-        await new Promise<void>((r) => (release = r));
-      }
-      running -= 1;
-    });
-    await c.inbound.handle(inb({ text: 'one' }));
-    await vi.advanceTimersByTimeAsync(6_000);
-    expect(c.ai.calls).toHaveLength(1);
-
-    // The turn is still running when more messages arrive and their debounce expires.
-    await c.inbound.handle(inb({ text: 'two' }));
-    await vi.advanceTimersByTimeAsync(6_000);
-    expect(c.ai.calls).toHaveLength(1);
-    expect(maxRunning).toBe(1);
-
-    release();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(c.ai.calls).toHaveLength(2);
-    expect(maxRunning).toBe(1);
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(c.ai.calls).toHaveLength(2);
-  });
-
-  it('keeps the debounce for a message that arrives during a turn which ends sooner', async () => {
-    let release: () => void = () => {};
-    let first = true;
-    c = setup(async () => {
-      if (first) {
-        first = false;
-        await new Promise<void>((r) => (release = r));
-      }
-    });
-    await c.inbound.handle(inb({ text: 'one' }));
-    await vi.advanceTimersByTimeAsync(6_000);
-    await c.inbound.handle(inb({ text: 'two' }));
-    release();
-    await vi.advanceTimersByTimeAsync(5_999);
-    expect(c.ai.calls).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(c.ai.calls).toHaveLength(2);
-  });
-
-  it('a failing AI turn is logged without content and does not wedge the lead', async () => {
-    const cap = captureLogger();
-    let calls = 0;
-    c = setup(() => {
-      calls += 1;
-      if (calls === 1) throw new Error('boom: secret message body');
-    });
-    (c.deps as { log: unknown }).log = cap.log;
-    await c.inbound.handle(inb({ text: 'my secret body' }));
-    await vi.advanceTimersByTimeAsync(6_000);
-    await c.inbound.handle(inb({ text: 'again' }));
-    await vi.advanceTimersByTimeAsync(6_000);
-    expect(calls).toBe(2);
-    expect(cap.text()).not.toContain('secret');
-  });
-});
-
-describe('voice notes (LD-20)', () => {
-  const TRANSCRIPT = 'I want a villa in Dubai Hills, budget eight million';
-
-  function voice(over: Partial<WaAudio> = {}) {
-    const downloads: number[] = [];
-    const audio: WaAudio = {
-      seconds: 12,
-      bytes: 24_000,
-      mime: 'audio/ogg; codecs=opus',
-      download: async () => {
-        downloads.push(1);
-        return Buffer.from('OggS-voice-bytes');
-      },
-      ...over,
-    };
-    return { audio, downloads };
-  }
-
-  function hearing(transcribe: (audio: Buffer, mime: string) => Promise<string>) {
-    const cap = captureLogger();
-    const tmp = tmpDb();
-    const ai = fakeAi();
-    const heard: { audio: string; mime: string }[] = [];
-    const { deps } = makeDeps({ env: testEnv({ DATA_DIR: tmp.dir }), ai, log: cap.log }, tmp);
-    deps.chatModel.transcribe = async (audio, mime) => {
-      heard.push({ audio: audio.toString(), mime });
-      return transcribe(audio, mime);
-    };
-    const sender = fakeWaSender(tmp.db);
-    const sentIds = createSentIds();
-    const inbound = createInbound(deps, { sender, sentIds, ownNumber: () => null });
-    c = { tmp, deps, ai, sender, sentIds, inbound };
-    return { cap, heard };
-  }
-
-  const texts = () => c.tmp.db.prepare('SELECT text FROM messages ORDER BY id').pluck().all();
-
-  it('is transcribed, stored as "[voice note] <transcript>", and wakes the AI with no text request', async () => {
-    const { cap, heard } = hearing(async () => `  ${TRANSCRIPT} `);
-    const { audio } = voice();
-    await c.inbound.handle(inb({ text: null, media_kind: 'audio', audio }));
-    await vi.advanceTimersByTimeAsync(6_000);
-    expect(heard).toEqual([{ audio: 'OggS-voice-bytes', mime: 'audio/ogg; codecs=opus' }]);
-    expect(texts()).toEqual([`[voice note] ${TRANSCRIPT}`]);
-    expect(c.ai.calls).toHaveLength(1);
-    expect(c.sender.sent).toEqual([]);
-    expect(cap.text()).not.toContain('Dubai Hills');
-  });
-
-  it('a failed transcription keeps the tag, asks the lead to type, and logs no content', async () => {
-    const { cap } = hearing(async () => {
-      throw new Error('503 model busy');
-    });
-    await c.inbound.handle(inb({ text: null, media_kind: 'audio', audio: voice().audio }));
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(texts()).toEqual(['[voice note]', POLITE_TEXT_REQUEST]);
-    expect(c.ai.calls).toEqual([]);
-    expect(cap.lines().find((l) => l.msg === 'voice note not transcribed')).toMatchObject({ err: 'Error' });
-  });
-
-  it('an empty transcript counts as not heard', async () => {
-    hearing(async () => '   ');
-    await c.inbound.handle(inb({ text: null, media_kind: 'audio', audio: voice().audio }));
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(texts()).toEqual(['[voice note]', POLITE_TEXT_REQUEST]);
-    expect(c.ai.calls).toEqual([]);
-  });
-
-  it.each([
-    ['longer than 3 minutes', { seconds: 181 }],
-    ['bigger than 5 MB', { bytes: 5 * 1024 * 1024 + 1 }],
-  ] as const)('a voice note %s is never downloaded; the lead is asked to type', async (_n, over) => {
-    const { heard } = hearing(async () => TRANSCRIPT);
-    const { audio, downloads } = voice(over);
-    await c.inbound.handle(inb({ text: null, media_kind: 'audio', audio }));
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(downloads).toEqual([]);
-    expect(heard).toEqual([]);
-    expect(c.sender.sent.map((s) => s.text)).toEqual([POLITE_TEXT_REQUEST]);
-  });
-
-  it('a personal contact’s voice note is never downloaded', async () => {
-    const { heard } = hearing(async () => TRANSCRIPT);
-    seedLead(c.tmp.db, { phone: PHONE, status: 'personal' });
+    // A voice note, a photo, and a message typed on the business phone to that number: the same.
     const { audio, downloads } = voice();
-    await c.inbound.handle(inb({ text: null, media_kind: 'audio', audio }));
-    await vi.advanceTimersByTimeAsync(60_000);
+    await x.inbound.handle(msg({ remote_phone: STRANGER, text: null, media_kind: 'audio', audio }));
+    await x.inbound.handle(msg({ remote_phone: STRANGER, text: null, media_kind: 'image' }));
+    await x.inbound.handle(msg({ remote_phone: STRANGER, from_me: true, text: 'Who is this?' }));
+    await inboundIdle();
+
+    expect(count(x, 'conversations')).toBe(before.conversations);
+    expect(count(x, 'conversation_messages')).toBe(0);
+    expect(count(x, 'audit_log')).toBe(before.audit);
+    expect(count(x, 'send_log')).toBe(0);
     expect(downloads).toEqual([]);
-    expect(heard).toEqual([]);
+    expect(x.heard).toEqual([]);
+    const socket = x.socket();
+    expect([socket.sent, socket.typing, socket.onWaChecks, socket.sendAttempts]).toEqual([[], [], [], 0]);
+    expect(x.deps.assistantTrigger.heard).toEqual([]);
+    expect(listDrops(x.deps.db, TODAY)).toEqual([{ day: TODAY, channel: 'whatsapp', reason: 'not_allowlisted', count: 4 }]);
+
+    // The count is the only trace: the number and the text are in no row and no log line.
+    expect(everyRow(x)).not.toContain(STRANGER_DIGITS);
+    expect(everyRow(x)).not.toContain('Marlo');
+    expect(x.cap.text()).not.toContain(STRANGER_DIGITS);
+    expect(x.cap.text()).not.toContain('Marlo');
+    expect(x.cap.text()).not.toContain('crown');
   });
 
-  it('while the admin has the lead it is still transcribed for them to read, with no text request', async () => {
-    hearing(async () => TRANSCRIPT);
-    seedLead(c.tmp.db, { phone: PHONE, status: 'chatting', ai_paused_until: new Date(Date.now() + 3_600_000).toISOString() });
-    await c.inbound.handle(inb({ text: null, media_kind: 'audio', audio: voice().audio }));
-    await vi.advanceTimersByTimeAsync(6_000);
-    expect(texts()).toEqual([`[voice note] ${TRANSCRIPT}`]);
-    expect(c.sender.sent).toEqual([]);
+  it('a message typed on the business phone is recorded and pauses the assistant, but never opens a conversation', async () => {
+    const x = await setup();
+    allow(x, PATIENT);
+    allow(x, PATIENT_2);
+    // No thread with the number yet: nothing is opened for it.
+    await x.inbound.handle(msg({ from_me: true, text: 'Hi, this is the front desk at Atlantic Dental' }));
+    expect(count(x, 'conversations')).toBe(0);
+    expect(count(x, 'conversation_messages')).toBe(0);
+
+    await x.inbound.handle(msg({ text: 'Can I move my cleaning?' }));
+    await x.inbound.handle(msg({ from_me: true, wa_message_id: '3EB0DESK', text: 'Sure, Friday at 9 works.' }));
+    await inboundIdle();
+    const id = threadOf(x, PATIENT) ?? 0;
+    expect(listMessages(x.deps.db, id).map((m) => [m.direction, m.author_kind, m.body, m.delivery, m.provider_message_id])).toEqual([
+      ['in', 'patient', 'Can I move my cleaning?', null, expect.any(String)],
+      ['out', 'business_phone', 'Sure, Friday at 9 works.', 'sent', '3EB0DESK'],
+    ]);
+    const until = new Date(Date.parse(NOW) + x.deps.env.AI_PAUSE_HOURS * 3_600_000).toISOString();
+    expect(getConversation(x.deps.db, id)).toMatchObject({ assistant: 'paused', assistant_paused_until: until });
+    // The business phone's message is no patient message: the trigger heard the patient's alone.
+    expect(x.deps.assistantTrigger.heard).toHaveLength(1);
+
+    // An assistant someone turned off stays off.
+    await x.inbound.handle(msg({ remote_phone: PATIENT_2, text: 'Hello' }));
+    const id2 = threadOf(x, PATIENT_2) ?? 0;
+    updateConversation(x.deps.db, id2, { assistant: 'off' }, { kind: 'system' });
+    await x.inbound.handle(msg({ remote_phone: PATIENT_2, from_me: true, text: 'Hi there' }));
+    expect(getConversation(x.deps.db, id2)).toMatchObject({ assistant: 'off', assistant_paused_until: null });
   });
 
-  it('a repeated delivery of the same voice note is transcribed once', async () => {
-    const { heard } = hearing(async () => TRANSCRIPT);
-    const msg = inb({ text: null, media_kind: 'audio', audio: voice().audio });
-    await c.inbound.handle(msg);
-    await c.inbound.handle(msg);
-    await vi.advanceTimersByTimeAsync(6_000);
-    expect(heard).toHaveLength(1);
+  it("the app's own sends are not recorded twice", async () => {
+    const x = await setup();
+    whatsappChannel(x);
+    allow(x, PATIENT);
+    const id = recordInbound(x.deps.db, { channel: 'whatsapp', address: PATIENT, body: 'Can I move my cleaning?', provider_message_id: '3EB0FIRST' }).conversation.id;
+    const sent = await sendThroughGate(x.deps, { conversationId: id, content: { body: 'Friday at 9 works.' }, author: { kind: 'assistant' }, kind: 'reply' });
+    expect(sent.outcome).toBe('sent');
+    const out = x.socket().sent[0];
+    expect(out?.text).toBe('Friday at 9 works.');
+
+    // Baileys echoes the app's own message back as from_me, with the id the sender chose.
+    const echo = msg({ from_me: true, wa_message_id: out?.id ?? '', text: 'Friday at 9 works.' });
+    await x.inbound.handle(echo);
+    // After a restart the sender no longer remembers the id: the thread does.
+    x.sentIds.delete(out?.id ?? '');
+    await x.inbound.handle(echo);
+    await inboundIdle();
+    expect(bodies(x, PATIENT)).toEqual([
+      ['in', 'patient', 'Can I move my cleaning?'],
+      ['out', 'assistant', 'Friday at 9 works.'],
+    ]);
+    expect(getConversation(x.deps.db, id)).toMatchObject({ assistant: 'on', assistant_paused_until: null });
+  });
+
+  it('a send that fails after WhatsApp may have taken it keeps its id, so its echo does not pause the assistant', async () => {
+    const x = await setup();
+    whatsappChannel(x);
+    allow(x, PATIENT);
+    const id = recordInbound(x.deps.db, { channel: 'whatsapp', address: PATIENT, body: 'Can I move my cleaning?', provider_message_id: '3EB0FIRST' }).conversation.id;
+    const sock = x.socket();
+    const accept = sock.sendText.bind(sock);
+    // WhatsApp takes the message, then the call times out.
+    sock.sendText = async (phone, text, waId) => {
+      await accept(phone, text, waId);
+      throw new Error('Timed Out');
+    };
+    const sent = await sendThroughGate(x.deps, { conversationId: id, content: { body: 'Friday at 9 works.' }, author: { kind: 'assistant' }, kind: 'reply' });
+    expect(sent.outcome).not.toBe('sent');
+    const out = sock.sent[0];
+    expect(out?.text).toBe('Friday at 9 works.');
+
+    await x.inbound.handle(msg({ from_me: true, wa_message_id: out?.id ?? '', text: 'Friday at 9 works.' }));
+    await inboundIdle();
+    expect(bodies(x, PATIENT).filter(([, author]) => author === 'business_phone')).toEqual([]);
+    expect(getConversation(x.deps.db, id)).toMatchObject({ assistant: 'on', assistant_paused_until: null });
+  });
+
+  it('a voice note is transcribed before it is recorded, and a text after it stays in order', async () => {
+    let release: (text: string) => void = () => {};
+    const x = await setup({ transcribe: () => new Promise<string>((r) => (release = r)) });
+    allow(x, PATIENT);
+    allow(x, PATIENT_2);
+    const { audio, downloads } = voice();
+    const first = x.inbound.handle(msg({ text: null, media_kind: 'audio', audio }));
+    const second = x.inbound.handle(msg({ text: 'Also, is Friday free?' }));
+    // Another chat is not held up by this one's voice note: chats run in parallel.
+    await x.inbound.handle(msg({ remote_phone: PATIENT_2, text: 'Hello from the other chat' }));
+    expect(bodies(x, PATIENT_2)).toEqual([['in', 'patient', 'Hello from the other chat']]);
+    // Nothing of the first chat is recorded while its voice note is being heard, not even the text sent after it.
+    expect(downloads).toEqual([1]);
+    expect(threadOf(x, PATIENT)).toBeUndefined();
+
+    release('  I need to move my cleaning  ');
+    await Promise.all([first, second]);
+    expect(bodies(x, PATIENT)).toEqual([
+      ['in', 'patient', '[voice note] I need to move my cleaning'],
+      ['in', 'patient', 'Also, is Friday free?'],
+    ]);
+    // A voice note too long to hear is never downloaded, and is recorded as the tag alone.
+    const long = voice({ seconds: 181 });
+    await x.inbound.handle(msg({ text: null, media_kind: 'audio', audio: long.audio }));
+    expect(long.downloads).toEqual([]);
+    expect(bodies(x, PATIENT).filter(([direction]) => direction === 'in').at(-1)).toEqual(['in', 'patient', '[voice note]']);
+    expect(x.cap.text()).not.toContain('move my cleaning');
+  });
+
+  it('a photo without text asks once for text, through the gate, only while the assistant is active', async () => {
+    const x = await setup();
+    whatsappChannel(x);
+    allow(x, PATIENT);
+    allow(x, PATIENT_2);
+    await x.inbound.handle(msg({ text: null, media_kind: 'image' }));
+    await x.inbound.handle(msg({ text: null, media_kind: 'image' }));
+    await x.inbound.handle(msg({ text: 'My crown', media_kind: 'image' }));
+    expect(bodies(x, PATIENT)).toEqual([
+      ['in', 'patient', '[image]'],
+      ['out', 'system', POLITE_TEXT_REQUEST],
+      ['in', 'patient', '[image]'],
+      ['in', 'patient', '[image] My crown'],
+    ]);
+    // Through the gate and the business socket, once.
+    expect(x.socket().sent.map((s) => [s.phone, s.text])).toEqual([[PATIENT, POLITE_TEXT_REQUEST]]);
+    expect(x.deps.db.prepare("SELECT author_kind, outcome FROM send_log").all()).toEqual([{ author_kind: 'system', outcome: 'sent' }]);
+
+    // Staff have the conversation: no request.
+    recordInbound(x.deps.db, { channel: 'whatsapp', address: PATIENT_2, body: 'Hello', provider_message_id: 'wa_seed' });
+    const id2 = threadOf(x, PATIENT_2) ?? 0;
+    updateConversation(x.deps.db, id2, { assistant: 'paused', assistant_paused_until: '2026-11-11T17:00:00.000Z' }, { kind: 'system' });
+    await x.inbound.handle(msg({ remote_phone: PATIENT_2, text: null, media_kind: 'document' }));
+    expect(bodies(x, PATIENT_2)).toEqual([
+      ['in', 'patient', 'Hello'],
+      ['in', 'patient', '[file]'],
+    ]);
+    expect(x.socket().sent).toHaveLength(1);
+  });
+
+  it('a replayed WhatsApp message is recorded once', async () => {
+    const x = await setup({ transcribe: async () => 'I need to move my cleaning' });
+    allow(x, PATIENT);
+    const text = msg({ text: 'Hello' });
+    const note = msg({ text: null, media_kind: 'audio', audio: voice().audio });
+    await x.inbound.handle(text);
+    await x.inbound.handle(text);
+    await x.inbound.handle(note);
+    await x.inbound.handle(note);
+    await inboundIdle();
+    expect(bodies(x, PATIENT)).toEqual([
+      ['in', 'patient', 'Hello'],
+      ['in', 'patient', '[voice note] I need to move my cleaning'],
+    ]);
+    // Heard once, and the handlers ran once per message.
+    expect(x.heard).toHaveLength(1);
+    expect(x.deps.assistantTrigger.heard).toHaveLength(2);
+  });
+
+  it('stop gives up waiting for a chat after its bound and logs only how many are still busy', async () => {
+    let release: (text: string) => void = () => {};
+    // A transcriber that ignores the abort: the bound is what ends the wait.
+    const x = await setup({ transcribe: () => new Promise<string>((r) => (release = r)) });
+    allow(x, PATIENT);
+    const note = x.inbound.handle(msg({ text: null, media_kind: 'audio', audio: voice().audio }));
+    await new Promise((r) => setTimeout(r, 5));
+    expect(x.heard).toHaveLength(1);
+    await x.inbound.stop(20);
+    const warned = x.cap.lines().filter((l) => l.msg === 'whatsapp_inbound_idle_timeout');
+    expect(warned).toEqual([expect.objectContaining({ chats: 1 })]);
+    expect(x.cap.text()).not.toContain(PATIENT);
+    release('I need to move my cleaning');
+    await note;
+    // Stopped: the late transcript is not recorded.
+    expect(threadOf(x, PATIENT)).toBeUndefined();
+  });
+
+  it('the business number, staff phones and ignored numbers are never recorded', async () => {
+    const x = await setup();
+    const staff = seedAgent(x.deps.db, { first_name: 'Tamsin', email: 'tamsin.orr@example.com', whatsapp: '+16025550172' });
+    const ignored = '+15205550177';
+    setSetting(x.deps.db, 'ignore_numbers', ['(520) 555-0177']);
+    // On the allowlist too, so it is the ignore rule that keeps them out, not the drop.
+    for (const phone of [BUSINESS, LINKED, staff.whatsapp, ignored]) allow(x, phone);
+
+    for (const phone of [BUSINESS, LINKED, staff.whatsapp, ignored]) {
+      await x.inbound.handle(msg({ remote_phone: phone }));
+      await x.inbound.handle(msg({ remote_phone: phone, from_me: true }));
+    }
+    // Groups, broadcasts and chats with no number are not one-to-one chats.
+    await x.inbound.handle(msg({ chat_kind: 'group', remote_phone: null }));
+    await x.inbound.handle(msg({ chat_kind: 'broadcast', remote_phone: null }));
+    await x.inbound.handle(msg({ remote_phone: null }));
+    await inboundIdle();
+    expect(count(x, 'conversations')).toBe(0);
+    expect(count(x, 'conversation_messages')).toBe(0);
+    expect(listDrops(x.deps.db, TODAY)).toEqual([]);
+    expect(x.deps.assistantTrigger.heard).toEqual([]);
   });
 });

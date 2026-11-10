@@ -4,7 +4,7 @@
 import type { SendContent } from '../channels/types.js';
 import type { ChannelErrorCode } from './channels.js';
 import type { IsoTime } from './common.js';
-import type { ConversationActor, MessageRow } from './conversations.js';
+import type { Channel, ConversationActor, MessageRow } from './conversations.js';
 
 /** Highest first: spec §6.3's five, plus FD-44's three. A waitlist offer may take a lower priority's day. */
 export const OUTREACH_PRIORITIES = ['waitlist_offer', 'speed_to_lead', 'treatment', 'recall', 'no_show', 'balance', 'reactivation', 'review'] as const;
@@ -55,12 +55,25 @@ export interface GateSettingsView {
   allowlist: DemoAllowlistEntry[];
 }
 
+/** Why an inbound message was dropped before anything was stored (FD-22). */
+export type DropReason = 'not_allowlisted';
+
+/** One practice day's count of dropped inbound messages for a channel and reason: no number, name or content. */
+export interface InboundDropDay {
+  /** YYYY-MM-DD, practice time */
+  day: string;
+  channel: Channel;
+  reason: DropReason;
+  count: number;
+}
+
 export interface GateApi {
   'GET /api/gate': { res: GateSettingsView };
   'POST /api/gate/outreach/pause': { res: GateSettingsView };
   'POST /api/gate/outreach/resume': { res: GateSettingsView };
   'POST /api/gate/demo-allowlist': { body: { phone: string; label: string }; res: GateSettingsView };
   'DELETE /api/gate/demo-allowlist/:phone': { params: { phone: string }; res: GateSettingsView };
+  'GET /api/gate/drops': { res: { days: InboundDropDay[] } };
 }
 
 export const GATE_ROUTES = [
@@ -69,4 +82,5 @@ export const GATE_ROUTES = [
   'POST /api/gate/outreach/resume',
   'POST /api/gate/demo-allowlist',
   'DELETE /api/gate/demo-allowlist/:phone',
+  'GET /api/gate/drops',
 ] as const satisfies readonly (keyof GateApi)[];
