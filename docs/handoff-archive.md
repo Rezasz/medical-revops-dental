@@ -2,6 +2,41 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 23:16
+
+Decisions now written into the plan (FD-100 and FD-92 are merged; M7 is integrated):
+- 2026-11-10 22:08 · FD-100 review, the orchestrator's calls (`.agents/FD-100/review.md`; plan `9ab486a`).
+  - M1, taken: a staff link verifies only a number holding exactly one patient. The 21:34 call below cited FD-29's D1
+    for household members, but D1's pick lapses and a staff link would not. FD-30 makes a first name and date of birth
+    verify a shared-number staff link, lapsing as D1's pick does; FD-26's confirm says so.
+  - m1, m2: pinned in fix 1. m3 (the list throttle's unindexed scan): FD-79 adds `audit_log(action, at)`.
+  - m4, accepted: the owner's team delete clears `team_id` on resolved conversations as `break_glass`. It is admin
+    configuration, sends nothing and is audited.
+- 2026-11-10 22:19 · FD-30 amendment (plan `e830065`): whether a staff link's number is shared is read at each
+  inbound message, so a verified link on a number that later gains a second patient drops to unverified then.
+- 2026-11-10 22:34 · FD-92 review and FD-100 re-review, the orchestrator's calls (plan `6fda769`).
+  - FD-92 fix 1 takes the review's three findings, its R11 follow-up (no test pins the migration runner's rollback,
+    which 015's drops rely on) and the last "Lead Desk" copy with a guard. Its leftovers go to their owners: the flow
+    renderer's wording to FD-37, dead lead CSS to FD-86, the database file name to FD-88, recharts to FD-79, FD-80 and
+    FD-89, and `isOnWhatsApp`, `last_assigned_at` and the `demo` comment to FD-89.
+  - FD-100's N1 (two spellings of one number in FD-18's mirror) becomes FD-101, SEC, after FD-99; FD-30 depends on it.
+  - FD-100 merged ahead of FD-92: both merge-trees were clean, and FD-92 now needs a fix round.
+- 2026-11-10 22:47 · M7b's eight questions (`.agents/M7b-contracts/decisions.md`), answered as recommended, in the
+  user's place: no per-kind push toggles in M7; FD-85 stays whole and carries spec §11's handoff push; the app boots
+  with no LLM key (a behaviour change: FD-83 seeds keys from env once into the encrypted store); the break-glass owner
+  manages integrations, audited; `SUPPORT_EMAIL` and `SIMULATOR_URL` are optional env; `voice_chat` is a ninth model
+  task; FD-85 (14.5 KB) and FD-88 (13.4 KB) are accepted. The FD-59 nav amendment lands with M7's integration.
+- 2026-11-10 22:58 · M7a's eleven questions (`.agents/M7a-contracts/decisions.md` §8), answered as recommended, in the
+  user's place: history covers 91 days (§11.1 says about four weeks; 91 fills the 30-, 60- and 90-day ranges, and 28
+  stays selectable); reset and history start are staff-admin only, the owner gets 403; site pages and forms survive a
+  reset, replacing M5a's "pages return to the seed" (the seeds re-run, so missing defaults come back); a survey score
+  of 1 or 2 hands the thread to the front office; the survey starts off; live operations for all staff, KPIs for
+  admins; mock Dentrix's stream 78 (35 % assistant and 5 % online bookings); the splits into FD-102–FD-105; A2;
+  who's online kept in memory; the 13–15 KB contracts.
+  - Integration (plan `acaab2e`): FD-105 takes FD-83's `ModelChoice` (no label) and `ModelOption` (with one). M7a's
+    follow-ups need nothing: FD-92 keeps `reports/range.ts`; FD-30's `createAssistantEngine` takes `AppDeps`, so a
+    pinned `chatModel` works; FD-78's parity test guards `hand_off` and `book_slot`.
+
 ## Moved 2026-11-10 22:47
 
 Next steps 6 as it stood:
