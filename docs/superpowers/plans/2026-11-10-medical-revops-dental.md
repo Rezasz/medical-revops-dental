@@ -162,7 +162,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-25 | Inbox web: list and thread | M3a | std | FD-24 | — |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | M3a | std | FD-25, FD-20 | — |
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | M3a | SEC | — | — |
-| FD-28 | Scheduling rules and slot finder | M3a | std | FD-9, FD-3 | — |
+| FD-28 | Scheduling rules and slot finder | M3a | std | FD-9, FD-3, FD-12 | — |
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | M3a | SEC | FD-12, FD-14, FD-18, FD-28 | — |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | M3a | SEC | FD-22, FD-27, FD-29 | 014 |
 | FD-31 | Waitlist and cancellation fill | M3a | std | FD-29, FD-16 | — |
@@ -1142,7 +1142,7 @@ connectors on top and FD-15 adds channel providers.
 **Schema.** `integrations(id INTEGER PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('llm','channel','connector')),
 provider TEXT NOT NULL, role TEXT, name TEXT NOT NULL UNIQUE, config TEXT NOT NULL DEFAULT '{}', enabled INTEGER NOT
 NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'untested' CHECK (status IN ('untested','ok','error')), last_tested_at
-TEXT, last_error_class TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`; a partial unique index so at most
+TEXT, last_error_class TEXT, last_test_summary TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`; a partial unique index so at most
 one enabled connector holds a role (`ON integrations(role) WHERE kind = 'connector' AND enabled = 1`);
 `integration_secrets(integration_id INTEGER NOT NULL REFERENCES integrations(id) ON DELETE CASCADE, name TEXT NOT NULL,
 sealed TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (integration_id, name))`.
@@ -1161,7 +1161,7 @@ export const PROVIDERS: Record<string, ProviderSpec>; // now: openai, deepinfra 
 // store.ts
 export interface IntegrationView { id: number; kind: 'llm' | 'channel' | 'connector'; provider: string; role: string | null; name: string;
   config: Record<string, unknown>; enabled: boolean; status: 'untested' | 'ok' | 'error'; last_tested_at: IsoTime | null;
-  last_error_class: string | null; secrets: { name: string; set: boolean; updated_at: IsoTime | null }[] }
+  last_error_class: string | null; last_test_summary: string | null; secrets: { name: string; set: boolean; updated_at: IsoTime | null }[] }
 export function listIntegrations(db: Db): IntegrationView[];
 export function getIntegration(db: Db, id: number): IntegrationView | null;
 export function createIntegration(db: Db, input: { kind; provider; role?: string | null; name: string; config: unknown }): IntegrationView; // config validated by the provider's schema
@@ -1170,9 +1170,10 @@ export function setEnabled(db: Db, id: number, enabled: boolean): IntegrationVie
 export function setSecret(db: Db, key: Buffer, id: number, name: string, value: string): void; // name must be in the provider's secrets
 export function clearSecret(db: Db, id: number, name: string): void;
 export function readSecret(db: Db, key: Buffer, id: number, name: string): string | null;     // server-internal only; never reaches a route
-export function recordTest(db: Db, id: number, result: { ok: true } | { ok: false; errorClass: string }): IntegrationView;
+export function recordTest(db: Db, id: number, result: { ok: true; summary?: string } | { ok: false; errorClass: string; summary?: string }): IntegrationView; // stores the summary, or null
 // testing — the per-kind tester registry; FD-12 registers connectors
-export type IntegrationTester = (view: IntegrationView, secret: (name: string) => string | null, signal: AbortSignal) => Promise<{ ok: true } | { ok: false; errorClass: string }>;
+export type IntegrationTester = (view: IntegrationView, secret: (name: string) => string | null, signal: AbortSignal) => Promise<{ ok: true; summary?: string } | { ok: false; errorClass: string; summary?: string }>;
+// summary: at most 200 characters of names and counts (FD-12: "11 of 11 actions available"), never a secret or a value
 export const INTEGRATION_TESTERS: Partial<Record<string, IntegrationTester>>; // keyed by provider
 ```
 Routes (admin only; staff 403, signed out 401; `contracts/integrations.ts` holds `IntegrationsApi` and
@@ -1198,7 +1199,7 @@ Audit actions (added to `AUDIT_ACTIONS`): `integration.create` [kind, provider],
   every write route's response contain neither the value nor any 8-character substring of it, and show `set: true`;
   › "staff get 403 on every integrations route and the signed-out get 401"; › "secret changes are audited by name
   only" (no audit row contains the value); › "nothing logged carries the secret" (build the app with a capturing log
-  stream at debug level, set a secret, scan every line); › "test records ok, error class, or no_tester".
+  stream at debug level, set a secret, scan every line); › "test records ok, error class, or no_tester, and the tester's summary".
 - `env.test.ts` › "SETTINGS_KEY is required and must decode to 32 bytes".
 - `plants/integrations.plants.json`, at least: seal with an empty aad; return the sealed or plain value in
   `IntegrationView`; drop the admin guard on `PUT …/secrets/:name`; drop the partial unique index from
@@ -1416,6 +1417,271 @@ Audit actions (added to `AUDIT_ACTIONS`, one line each): `session.sign_in` gains
 **File map.** FD-6's `auth/roles.ts`, `http.ts`, `routes/staff.ts`; `server/src/auth/pins.ts` (the lockout pattern to
 mirror) and `routes/auth.ts`; FD-5's `audit/index.ts`; web `features/login/`, `features/staff/`.
 
+### FD-12 · Connector registry, role contracts, contract check, URL safety
+
+**Risk:** SEC · **Depends on:** FD-9, FD-11 · **Migration:** none
+
+**Task.** MCP connectors on top of FD-11's integrations store (spec §6.2): provider `mcp` (config `url`, secret
+`auth_header`); a role registry in code — each role names its contract, the tools the app may call with their input
+and output schemas (`pms` → FD-9's `PMS_TOOLS`; later tasks add `eligibility`, `payer_portal`, `referral_network`,
+`ads`, `social`, `reviews`, `visibility`, one line each); a registry the app asks for a role's client (one enabled
+connector per role, FD-11's index); every result parsed by the contract's output schema before the app sees it; the
+contract check behind the integration **Test** ("11 of 11 actions available", or what is missing); URL safety on every
+outbound connector request; the mock connectors seeded from env at boot. No new screen (the Integrations screen is
+FD-83). It retires `PropertyTools`, `server/src/mcp/`, `MCP_SERVERS`, `MCP_TOOLS` and `server/test/fixtures/inventory/`;
+the AI engine offers only its local tools until FD-29 adds the action catalog.
+
+**Files.**
+- Create in `server/src/connectors/`: `roles.ts`, `safeFetch.ts`, `client.ts`, `registry.ts`, `check.ts`, `seed.ts`
+  (each with a test); `server/src/contracts/connectors.ts` (+ the barrel line); `plants/connectors.plants.json`.
+- Modify: `integrations/providers.ts` (the `mcp` provider, one line: config `{ url }` checked by `checkConnectorUrl`,
+  secrets `['auth_header']`, roles `Object.keys(CONNECTOR_ROLES)`); FD-11's routes call `deps.connectors.reload()` after
+  any change to a connector (create, config, secret, enable, disable); `INTEGRATION_TESTERS` (`mcp` → the contract
+  check); `env.ts` (remove `MCP_SERVERS` and `MCP_TOOLS`; add `CONNECTOR_HOST_ALLOWLIST` — comma list of `host:port`,
+  default empty; `SEED_CONNECTORS` — `none` | `mocks`, default `none`; `MOCKS_URL` and `MOCK_DENTRIX_TOKEN` required
+  when `SEED_CONNECTORS=mocks`); `.env.example`; `deps.ts`, `services.ts`, `app.ts`, `main.ts` (`deps.connectors:
+  ConnectorRegistry` replaces `deps.tools`; seed after migrations; close on shutdown); `ai/engine.ts` (drop the
+  connector tool branch); `contracts/tools.ts` (drop `PropertyTools`, `McpServerStatus`); `contracts/settings.ts` and
+  `routes/settings.ts` (`mcp` → `connectors: ConnectorStatus[]`); `contracts/playground.ts`, `routes/playground.ts`,
+  `web/src/features/playground/` (below); `contracts/audit.ts` (`connector.call: ['role', 'tool']`, one line).
+- Delete: `server/src/mcp/` (with its test), `server/test/fixtures/inventory/`, the env tests of the two removed
+  variables. Name every deleted or rewritten test in the report.
+
+**Interfaces produced.**
+```ts
+// connectors/roles.ts — one entry per line; later tasks add their roles
+export interface RoleTool { kind: 'read' | 'write'; input: z.ZodObject; output: z.ZodType; description: string }
+export interface RoleContract { label: string; tools: Record<string, RoleTool> }
+export const CONNECTOR_ROLES = { pms: { label: 'Practice management', tools: PMS_TOOLS } } as const satisfies Record<string, RoleContract>;
+export type ConnectorRole = keyof typeof CONNECTOR_ROLES;
+// ToolName<R>, ToolInput<R, N> (z.input) and ToolOutput<R, N> (z.output) are derived from CONNECTOR_ROLES
+// connectors/safeFetch.ts — node:http / node:https only, no new dependency
+export type BlockReason = 'scheme' | 'credentials' | 'address' | 'redirect' | 'too_large' | 'timeout';
+export class UnsafeRequestError extends Error { constructor(readonly reason: BlockReason) }
+export function isBlockedAddress(ip: string): boolean;
+export function checkConnectorUrl(raw: string): URL; // http(s) and no user or password, else UnsafeRequestError
+export interface SafeFetchPolicy { allowHosts: readonly string[]; maxResponseBytes: number; timeoutMs: number;
+  lookup?: (host: string) => Promise<string[]> } // resolver seam for tests; default: node:dns lookup, all addresses
+export function createSafeFetch(policy: SafeFetchPolicy): FetchLike; // the MCP SDK's FetchLike
+// connectors/client.ts
+export type ConnectorErrorCode = 'unavailable' | 'not_found' | 'invalid_args' | 'conflict' | 'bad_output' | 'not_allowed' | 'timeout' | 'blocked';
+export type ConnectorResult<T> = { ok: true; value: T } | { ok: false; code: ConnectorErrorCode };
+export interface RoleClient<R extends ConnectorRole> {
+  call<N extends ToolName<R>>(tool: N, args: ToolInput<R, N>, signal?: AbortSignal): Promise<ConnectorResult<ToolOutput<R, N>>>;
+  listServerTools(signal?: AbortSignal): Promise<{ name: string; inputSchema: unknown }[]>;
+}
+// connectors/registry.ts
+export interface ConnectorRegistry {
+  forRole<R extends ConnectorRole>(role: R): RoleClient<R> | null; // null: no enabled connector holds the role
+  status(): ConnectorStatus[];                                     // one row per role in CONNECTOR_ROLES
+  reload(): void;                                                  // drop the clients; the next forRole reads the store
+  close(): Promise<void>;
+}
+export function createConnectorRegistry(deps: { db: Db; env: Env; settingsKey: Buffer; log: Logger }, opts?: { fetch?: FetchLike }): ConnectorRegistry;
+// connectors/check.ts — pure
+export interface ContractCheck { available: number; total: number; missing: string[]; mismatched: string[] }
+export function checkContract(role: ConnectorRole, serverTools: readonly { name: string; inputSchema: unknown }[]): ContractCheck;
+export function checkSummary(c: ContractCheck): string; // "11 of 11 actions available" | "9 of 11 actions available; missing: a, b; mismatched: c"
+// connectors/seed.ts — one line per mock; later tasks add theirs
+export const MOCK_CONNECTOR_SEEDS: readonly { role: ConnectorRole; name: string; path: string; tokenEnv: string }[]; // pms: 'Dentrix (mock)', '/mcp/dentrix', 'MOCK_DENTRIX_TOKEN'
+export function seedConnectorsFromEnv(db: Db, env: Env, key: Buffer): { created: ConnectorRole[] }; // idempotent; a role with any connector row is skipped
+// contracts/connectors.ts
+export interface ConnectorStatus { role: string; label: string; integration_id: number | null; name: string | null;
+  state: 'missing' | 'disabled' | 'untested' | 'ok' | 'error'; last_tested_at: IsoTime | null; last_error_class: string | null;
+  last_test_summary: string | null }
+```
+
+**Rules.**
+- **URL safety.** Every connector request goes through `createSafeFetch`, passed as the transport's `fetch`. The URL
+  must be `http:` or `https:` with no user or password. Unless its `host:port` (port defaulted by scheme, host compared
+  case-insensitively) is in the allowlist, the host is resolved and every address it resolves to must pass
+  `isBlockedAddress` — loopback, private (10/8, 172.16/12, 192.168/16), link-local (169.254/16, fe80::/10), CGNAT
+  (100.64/10), unique-local (fc00::/7), multicast, broadcast, unspecified, `0.0.0.0/8`, and the IPv4-mapped and
+  IPv4-compatible IPv6 forms of each — and the connection is made to the checked address (the `lookup` option of
+  `http.request`), so a DNS answer that changes between check and connect cannot reach a blocked address. The check
+  runs on `url.hostname` (the URL parser already turns decimal, octal and hex IPv4 into dotted form). Redirects are
+  never followed (a 3xx is `redirect`); bodies are capped at 2 MB (`too_large`, socket destroyed); each request times
+  out after 20 s (`timeout`). With `SEED_CONNECTORS=mocks`, `MOCKS_URL`'s `host:port` joins the allowlist (operator-set
+  env, not admin-entered).
+- **Calls.** Only tools named in the role contract are callable (`not_allowed`, no request sent). Arguments are parsed
+  by the tool's input schema first (`invalid_args`, no request sent). A result is the tool's `structuredContent`, else
+  its text parsed as JSON, and must parse by the tool's output schema (`bad_output` otherwise — never passed through).
+  An MCP tool error carrying a mock code (`not_found`, `invalid_args`, `conflict`, `unavailable`) keeps it; any other
+  failure is `unavailable`, a blocked request `blocked`. Clients connect lazily, reconnect with the existing backoff
+  (1 s doubling to 60 s), and close on `reload()` and `close()`.
+- **Logs and errors** carry the role, the tool name, the error code or class and the duration — never the URL's path or
+  query, the auth header, arguments or results (results hold patient data). What reaches the store
+  (`last_error_class`, `last_test_summary`) is class names, tool names and counts only.
+- **Contract check.** A contract tool is available when the server lists a tool of that name whose
+  `inputSchema.properties` holds every required property of the contract's input; absent → missing; present without a
+  required property → mismatched. The `mcp` tester connects, lists tools, and is ok only when nothing is missing or
+  mismatched, with `checkSummary` as its summary; a failure's error class is `contract_incomplete`, `blocked`,
+  `timeout` or `unavailable`.
+- **Playground.** `GET /api/playground/tools` returns `connectors: ConnectorStatus[]` and, as `tools`, the read tools of
+  each role with an enabled connector, named `<role>__<tool>`, with their input JSON schema (`z.toJSONSchema`).
+  `POST /api/playground/tools/call` calls only those, through the registry, and audits `connector.call` with the role
+  and tool, never arguments or results. Write tools are never callable from the playground (FD-29 runs writes, with
+  dry-run). The web playground shows connector status by role instead of MCP servers.
+
+**Acceptance tests.**
+- `safeFetch.test.ts` › "only http and https, and no credentials in the URL" (`file:`, `ftp:`, `data:`, `gopher:` and
+  `http://u:p@host/` refused); › "blocked addresses are refused in every form" (`127.0.0.1`, `10.0.0.1`,
+  `172.16.0.1`, `192.168.1.1`, `169.254.169.254`, `100.64.0.1`, `0.0.0.0`, `255.255.255.255`, `224.0.0.1`, `::1`, `::`,
+  `fe80::1`, `fc00::1`, `::ffff:127.0.0.1`, `::ffff:7f00:1`, and the URLs `http://2130706433/`, `http://0x7f.0.0.1/`,
+  `http://017700000001/`, `http://[::ffff:169.254.169.254]/` → `address`; `8.8.8.8` and `2606:4700::1111` pass);
+  › "a name that resolves to a blocked address is refused at connect time" (the `lookup` seam answers `127.0.0.1` for
+  `connector.example` → `address`; a real local server on that port receives nothing); › "an allowlisted host may be
+  internal" (a local server on 127.0.0.1, its `host:port` allowlisted, answers); › "redirects are not followed" (the
+  allowlisted server answers 302 to another local server → `redirect`; the other server receives nothing); › "a
+  response over 2 MB is cut off" (`too_large`); › "a slow response times out" (a 50 ms policy, a server that never
+  answers → `timeout`).
+- `check.test.ts` › "every contract tool present reads N of N"; › "a missing tool is named"; › "a tool without a
+  required input property is mismatched".
+- `client.test.ts` and `registry.test.ts`, through FD-7's `startMocks` with FD-9's Dentrix module and the real
+  integrations store: › "a pms connector seeded from env reaches the mock Dentrix" (`forRole('pms').call('get_practice',
+  {})` → Atlantic Dental); › "results are parsed by the contract; a wrong shape is bad_output" (a test-only module
+  answering `get_practice` with `{ practice: 1 }`); › "tools outside the contract are not_allowed and never sent" (the
+  mock records no request); › "bad arguments are invalid_args and never sent"; › "a tool error keeps its code"
+  (`get_patient` of an unknown id → `not_found`); › "no enabled connector gives null, and a change applies without a
+  restart" (disable → null; enable → works; replace the secret with a wrong token → `unavailable`); › "the auth header,
+  arguments and results never reach the log" (a capturing log stream at debug level; `find_patient` for a fictional
+  patient; no line holds the token, the patient's name or phone).
+- `seed.test.ts` › "seeds the mock connectors once" (twice → one row, enabled, `auth_header` set and sealed); › "a role
+  that already has a connector is left alone"; › "SEED_CONNECTORS=none seeds nothing".
+- `routes/integrations.test.ts` (added) › "Test on the seeded pms connector reports every action available" (`ok`,
+  `last_test_summary` "N of N actions available", N = the number of `PMS_TOOLS`); › "Test on a server missing a tool
+  names it" (a test-only module without `list_waitlist` → `error`, `contract_incomplete`, the summary names it).
+- `routes/playground.test.ts` (rewritten) › "the playground lists and calls only the read tools of enabled connectors,
+  and audits each call" (a write tool's name → 404; the audit row has role and tool and no argument value).
+- `env.test.ts` › "SEED_CONNECTORS=mocks needs MOCKS_URL and MOCK_DENTRIX_TOKEN"; › "MCP_SERVERS is no longer read".
+- `plants/connectors.plants.json`, at least: `isBlockedAddress` forgets IPv4-mapped IPv6; the connect-time lookup check
+  removed (only the syntactic check runs); redirects followed; the size cap removed; results passed through without the
+  output schema; a tool outside the contract allowed; the auth header written into a logged connect error.
+
+**File map.** `server/src/mcp/index.ts` (the client pattern to keep — connect timeout, backoff, header scrubbing — then
+delete it); FD-11's `integrations/` (`store.ts`, `providers.ts`, `INTEGRATION_TESTERS`) and `routes/integrations.ts`;
+FD-9's `integrations/contracts/pms.ts`; FD-7's `mocks/harness.ts` (`startMocks`, `token(name)`); `server/src/app.ts`
+`createLogger` (the stream parameter); `env.ts`; `deps.ts`, `services.ts`, `ai/engine.ts` (L109–133, the tool branch);
+`routes/playground.ts`, `routes/settings.ts`; the MCP SDK's `StreamableHTTPClientTransport` options (`fetch`).
+
+### FD-28 · Scheduling rules and slot finder
+
+**Risk:** std · **Depends on:** FD-9, FD-3, FD-12 · **Migration:** none
+
+**Task.** The app's half of scheduling (spec §6.7): appointment-type rules kept in the app (Settings → Schedule) and a
+slot finder that turns Dentrix's free time into at most three good offers. Dentrix (the mock) owns the weekly block
+template and the free intervals (`get_availability`); the app owns which type may use which block, durations, holds,
+notice, preferences and ranking. The finder is pure; a thin service fetches availability through the `pms` connector.
+Open chair time (Today, FD-35; huddle, FD-51) uses the same logic. Booking itself, signed slots and dry-run are FD-29;
+the waitlist and cancellation fill are FD-31.
+
+**Files.**
+- Create in `server/src/scheduling/`: `rules.ts` (rules, defaults, load and save), `slots.ts` (the finder, pure),
+  `openTime.ts` (pure), `service.ts` (availability through the connector) — each with a test;
+  `server/src/contracts/scheduling.ts` (+ the barrel line); `server/src/routes/scheduling.ts` (+test, + the registry
+  line); `web/src/features/schedule/` (page + test).
+- Modify: `web/src/app/routes.tsx` and `web/src/app/nav.ts` (one line each: "Schedule", `/settings/schedule`, practice
+  section, admin only).
+
+**Interfaces produced.**
+```ts
+// rules.ts — stored as one settings key (`scheduling_rules`), as FD-3 stores the practice profile
+export interface AppointmentTypeRule { type: AppointmentType; label: string; minutes: number;   // 15–240, a multiple of 15
+  provider: { kind: 'dentist' | 'hygienist' } | { id: string };   // the default provider or provider role
+  blocks: BlockKind[];        // allowed blocks, at least one, never 'lunch'
+  production: boolean;        // a production type: production blocks are kept for these
+  self_bookable: boolean;     // offered on online booking (FD-69)
+  min_notice_minutes: number; // earliest start from now
+  note: string | null }
+export interface SchedulingRules { types: AppointmentTypeRule[]; max_offers: number /* 3 */; step_minutes: 15; spread_minutes: number /* 60 */ }
+export const DEFAULT_SCHEDULING_RULES: SchedulingRules;
+export function getSchedulingRules(db: Db): SchedulingRules;            // a copy; the default when unset or invalid (warns, error class only)
+export function saveSchedulingRules(db: Db, rules: SchedulingRules): void; // zod-validated: one rule per AppointmentType; throws and saves nothing on invalid
+// slots.ts — pure
+export interface SlotRequest { type: AppointmentType; from: LocalDate; to: LocalDate /* inclusive, span ≤ 14 days */;
+  provider_id?: string;                                            // hard filter
+  prefer?: { days?: Weekday[]; from?: LocalTime; to?: LocalTime }; // soft: ranks, never filters
+  exclude?: { date: LocalDate; start: LocalTime }[] }              // times already offered and declined
+export interface Slot { date: LocalDate; start: LocalTime; end: LocalTime; provider_id: string; operatory_id: string;
+  block_id: string; block_kind: BlockKind; matches_preference: boolean }
+export interface SlotContext { rules: SchedulingRules; profile: PracticeProfile; providers: Provider[]; now: Date }
+export function findSlots(free: readonly FreeInterval[], req: SlotRequest, ctx: SlotContext): Slot[];
+// openTime.ts — pure
+export interface OpenTime { provider_id: string; minutes: number; intervals: { start: LocalTime; end: LocalTime; block_kind: BlockKind }[] }
+export function openChairTime(free: readonly FreeInterval[], date: LocalDate, ctx: Omit<SlotContext, 'providers'>): OpenTime[];
+// service.ts
+export type SlotsOutcome = { ok: true; slots: Slot[] } | { ok: false; code: 'no_pms' | ConnectorErrorCode };
+export function findSlotsFor(deps: { db: Db; connectors: ConnectorRegistry }, req: SlotRequest, signal?: AbortSignal): Promise<SlotsOutcome>;
+```
+Defaults (from the Dentrix dataset, FD-8): prophy "Cleaning" 60 hygienist [hygiene]; perio_maint "Periodontal
+maintenance" 60 hygienist [hygiene]; new_patient_exam "New patient exam" 60 hygienist [hygiene]; emergency "Emergency
+visit" 30 dentist [emergency_reserve]; crown_prep "Crown preparation" 90, implant_crown "Implant crown" 60, bridge
+"Bridge" 90, denture "Denture" 60, root_canal "Root canal" 90 — dentist [major_production], production; crown_seat
+"Crown seat" 30 dentist [restorative, major_production]; filling "Filling" 60, extraction "Extraction" 60, consult
+"Consultation" 30 — dentist [restorative]. Self-bookable: prophy, new_patient_exam, consult (my call). Notice: 120
+minutes, emergency 30 (my call).
+
+**Finder rules** (all in practice-local time, `PRACTICE_TIME_ZONE`):
+- A candidate lies inside one free interval whose provider matches the rule (by kind through `providers`, or by id) and
+  `req.provider_id` when given; starts on a `step_minutes` boundary; lasts the rule's minutes; starts at least
+  `min_notice_minutes` after `now`; lies inside the profile's opening hours for that weekday; is not on a holiday; is not
+  in `exclude`.
+- Block kinds: the rule's `blocks`. An `emergency_reserve` interval is also open to any type once released — its date is
+  today and the local time is at or after its `hold_until`; before that, and on any later day, only emergencies use it.
+- Emergencies search today, then the next open day: on each day reserve blocks first, then any other doctor time that
+  day (major_production, restorative); today before the next day. Nothing → `[]` (the caller waitlists with emergency
+  priority and hands off — FD-30/FD-31).
+- Other types rank: preference match first (every stated preference holds); then, for a type that is not `production`,
+  slots outside `major_production` before slots inside it; then earliest.
+- Offers: take in rank order, skipping a candidate that starts within `spread_minutes` of one already taken for the same
+  provider and date; at most `max_offers`.
+- Open chair time: free minutes per provider on the date inside opening hours, without lunch, without time already past,
+  and without reserve time still held; released reserve time counts.
+
+**Routes** (`contracts/scheduling.ts` holds `SchedulingApi` and `SCHEDULING_ROUTES`): `GET /api/scheduling/rules` and
+`PUT /api/scheduling/rules` (admin; a save is audited `settings.change` with key `scheduling_rules`);
+`GET /api/scheduling/template?from=` (admin; the 7 days from `from`, default this week's Monday: `list_schedule_blocks`
++ `list_providers` through `pms`; no connector → 503 `no_pms`); `POST /api/scheduling/slots` (any signed-in user; body
+`SlotRequest` → `{ slots: Slot[] }`, 503 `no_pms`).
+
+**Web.** `/settings/schedule` (admin): the appointment types table — label, minutes, provider, allowed blocks as chips,
+online bookable, notice, note — edited in place with one Save; and the week template read-only as a grid per provider,
+blocks shaded by kind with the labels Major production, Restorative, Emergency reserve, Hygiene, Lunch, held reserves
+showing "Held until 1:00 pm", and a line saying the template is kept in Dentrix. Works in light and dark and at phone
+width (the grid scrolls inside its card).
+
+**Acceptance tests.**
+- `slots.test.ts` (pure; free intervals built in the test from FD-8's Monday template; `now` an instant, e.g.
+  2026-11-10T15:30Z = 08:30 in Phoenix) › "offers at most three slots, earliest first, an hour apart on the same day";
+  › "a type is offered only in its blocks and with its provider" (prophy only in hygiene with the hygienist; root_canal
+  only in major_production with the dentist); › "a slot fits the type's length inside one free interval";
+  › "held reserve time is kept for emergencies until its release" (a filling asked for at 12:30 today is not offered the
+  15:00 reserve; at 13:00 it is; tomorrow's reserve never); › "emergencies use today's reserve, then other doctor
+  time today, then the next open day"; › "production blocks are kept for production types" (crown_seat: a later
+  restorative slot ranks before an earlier major_production one); › "preferences rank, never filter" (Tuesday
+  afternoons first; with none matching, the earliest are still offered, `matches_preference: false`); › "opening
+  hours, holidays and notice are respected" (a holiday offers nothing; prophy 60 minutes from now is not offered;
+  an emergency 30 minutes from now is); › "declined times are not offered again".
+- `openTime.test.ts` › "counts free chair time per provider without lunch, past time or held reserve".
+- `rules.test.ts` › "every appointment type has exactly one rule"; › "invalid rules are refused and nothing is saved"
+  (minutes 0 or 250 or 20, no blocks, `lunch` in blocks, a duplicate or missing type); › "an invalid stored value
+  falls back to the defaults, and callers get a copy".
+- `service.test.ts` (FD-7's `startMocks` with FD-9's Dentrix module and the seeded `pms` connector; the clocks frozen
+  at a weekday 08:30 in Phoenix) › "every mock appointment sits in a block its default rule allows, with the rule's
+  length" (every non-cancelled `list_appointments` row over the dataset window — the mock wrote them, the app's rules
+  were written separately); › "slots found through the mock Dentrix overlap no appointment" (prophy over 7 days → 3
+  slots, each inside a hygiene block, none overlapping `list_appointments`); › "no pms connector gives no_pms".
+- `routes/scheduling.test.ts` (the real app) › "staff can find slots; only admins read or change rules and the
+  template" (staff 403, signed out 401); › "a rules change is audited by its key, never its value".
+- `web/src/features/schedule/` › "shows the week template read-only and saves an edited appointment type" (fixture
+  data; the PUT body carries the edited minutes).
+
+**File map.** FD-9's `integrations/contracts/pms.ts` (`FreeInterval`, `ScheduleBlock`, `Provider`, `get_availability`,
+`list_schedule_blocks`); FD-8's `mocks/dentrix/generate.ts` header comment (the template and type table — read, never
+import); FD-3's `lib/time.ts`, `practice/profile.ts`, `practice/hours.ts`; FD-12's `connectors/registry.ts`
+(`forRole('pms')`); FD-5's `audit/index.ts`; `server/src/db/settings.ts`; FD-4's `web/src/app/nav.ts`, `routes.tsx`
+and theme tokens.
+
 ## Remaining contracts
 
 Written before each dispatch, in this file, in the format above.
@@ -1428,7 +1694,6 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   must learn the server's offset (e.g. in `GET /api/auth/me`) and add it.
 - FD-33 / FD-8 holidays: the practice profile ships with no holidays and the mock Dentrix schedules every weekday; if
   the install seed adds holidays, the mock must skip them too.
-- FD-12 retires `PropertyTools`, `MCP_SERVERS` and `server/test/fixtures/inventory/` (kept by FD-1 for the MCP tests).
 - FD-22 retires the leads core, including lead sources `bayut`/`propertyfinder`, `listing_ref`, `portal_agent_ref`
   and the lead `demo` flag (kept by FD-1).
 - FD-17 (Dentrix appointment book): signing an incomplete note is a mocks-only action on the book page ("sign"), not
