@@ -1,7 +1,7 @@
 ---
 status: active
 phase: FD · M1 Practice system and channels → M2 Patients
-next: FD-29, FD-96 and FD-21 building; then FD-97, FD-98, FD-23–FD-26 and FD-92
+next: FD-21 building; FD-96 and FD-29 in review; then FD-97, FD-98, FD-23–FD-26 and FD-92
 tests: main · server 1305 passed | 3 todo · web 128/128 · smoke 2/2 (2026-11-10 17:28, full gate at 57cfd9e after FD-16)
 updated: 2026-11-10 18:33 +04
 ---
@@ -25,9 +25,11 @@ published at https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (Next steps 6). D
 reuse-map.md).
 
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
-- FD-29 · Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers (SEC) — general-purpose opus high
-  `a9d0dba7bc7133e2a`, worktree `agent-a9d0dba7bc7133e2a` (branch `worktree-agent-a9d0dba7bc7133e2a`), base `a80ddae`,
-  dispatched 18:03 → `report.md`; brief `.agents/FD-29/brief.md`.
+- FD-29 · Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers (SEC) — worktree
+  `agent-a9d0dba7bc7133e2a` (branch `worktree-agent-a9d0dba7bc7133e2a`), base `a80ddae`. Implement `a9d0dba7bc7133e2a`
+  done 18:39: 3 commits to `6f0c546`, gate green (server 1348 passed | 3 todo), 16 plants (`report.md`). SEC review
+  general-purpose opus high `ab8daeea57a0d009c` dispatched 18:41 → `review.md`, brief `review-brief.md`, plants in
+  `~/Developer/fd29-plants`.
 - FD-96 · Opt-out words past the 256-character guard (SEC) — worktree `agent-a7f32a925a517e40b` (branch
   `worktree-agent-a7f32a925a517e40b`), base `3dc9ba6`. Implement `a7f32a925a517e40b` done 18:36: 4 commits to `72fb583`,
   gate green (server 1313 passed | 3 todo); it removed FD-16's plant `fix2-a-keyword-length-unbounded` and times the
@@ -50,8 +52,9 @@ Next steps:
 3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
    first (FD-22 checked 17:34: the contract's `gate/send.ts` is `gate/gate.ts`; `auth/pins.ts` and `handover/index.ts`
-   already call `sendToNumber`, settled in its brief). In build: FD-29, FD-96, FD-21. Ready next, in order:
-   FD-97 (brand), FD-98 (SEC); then FD-23–FD-26, FD-92 and on, by their dependencies. FD-89 runs last.
+   already call `sendToNumber`, settled in its brief). In build: FD-21; FD-96 and FD-29 in review. Ready next, in order:
+   FD-97 (brand, std) and FD-98 (SEC): briefs ready in `.agents/FD-97/brief.md` and `.agents/FD-98/brief.md`;
+   replace `BASE_SHA` and `MERGED_UP_TO` at dispatch. Then FD-23–FD-26, FD-92 and on, by their dependencies. FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-62, FD-90–FD-95 (FD-95 added 16:44, `0da2f48`) (M4b integrated 13:4x). Next to write: M5 onward (FD-63+),
    before their dispatch. Dispatch orders for M3b, M4a and M4b are in the plan's notes.
 6. Mockup article (the user's 17:36 request, published 18:1x): https://claude.ai/artifact/VGyLSmFnexcccrqCihRxmh —
@@ -115,7 +118,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | done | 2026-11-10 06:34 | 2026-11-10 09:56 |
 | FD-28 | Scheduling rules and slot finder | done | 2026-11-10 14:17 | 2026-11-10 15:09 |
-| FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | active | 2026-11-10 18:03 | |
+| FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | review | 2026-11-10 18:03 | |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | todo | | |
 | FD-31 | Waitlist and cancellation fill | todo | | |
 | FD-32 | Staff callbacks | todo | | |
@@ -209,6 +212,8 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   - README "Linking WhatsApp" still describes Lead Desk agent links (`wa/sessions.ts` ignores agent sessions): fix in
     the final README.
   - In briefs, use `git grep -w`: macOS git's ERE has no `\b`.
+  - FD-29: FD-18's `refreshPatient` cannot show a cancelled future visit (the overview's `upcoming` leaves cancelled
+    visits out, and `applyPatientOverview` never removes them). The FD-29 review confirms it; then a small FD-18 follow-up.
 - Earlier decisions (spec phase, plan, FD-5 and FD-53 rounds, the FD-31–FD-36, M3b, M4a and M4b contracts, FD-28's review) are in
   `docs/handoff-archive.md`, newest move first.
 - 2026-11-10 08:25 · Vitest keeps compiled test files in `node_modules/.vitest-cache`, keyed by the file's own content:
