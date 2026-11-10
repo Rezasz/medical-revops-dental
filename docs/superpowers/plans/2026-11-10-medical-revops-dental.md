@@ -187,7 +187,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-50 | Balance reminders | M4 | std | FD-47 | — |
 | FD-51 | Report engine and the morning huddle | M4 | std | FD-44 | — |
 | FD-52 | Treatment list, AR aging and weekly summary | M4 | std | FD-51 | — |
-| FD-53 | Mock eligibility, payer portals and referral network | M4 | std | FD-7 | — |
+| FD-53 | Mock eligibility, payer portals and referral network | M4 | std | FD-7, FD-9 | — |
 | FD-54 | Exception engine and eligibility | M4 | std | FD-44, FD-53 | — |
 | FD-55 | Prior authorization: AHCCCS and VA | M4 | std | FD-54 | — |
 | FD-56 | Referrals | M4 | std | FD-54 | — |
@@ -1794,6 +1794,172 @@ moves `last_activity_at`. Only active staff can be assignees (`not_staff` otherw
 pattern); `server/src/db/leads.ts` (the existing core's style: transactions with their events); `server/src/db/core.ts`
 (`tx`, `nowIso`); FD-3's `lib/phone.ts` and `lib/clock.ts`; FD-6's staff columns on `agents` (`role`, `active`); FD-2's
 contracts barrel.
+
+### FD-53 · Mock eligibility, payer portals and referral network
+
+**Risk:** std · **Depends on:** FD-7, FD-9 · **Migration:** none
+
+**Task.** Three more outside systems in the mocks process (spec §6.2, pattern 3 in §6.5): `eligibility` (a
+clearinghouse checking a patient's dental benefits), `payer_portal` (AHCCCS prior authorization and the VA's two-stage
+community-care authorization) and `referral_network` (find a specialist, send a referral, follow it). Each is an MCP
+server behind its own token, with its role contract written once in `server/src/integrations/contracts/` so the app's
+ports (FD-54, FD-55, FD-56) and the mocks import the same schemas. Answers are deterministic from `MOCKS_SEED` and the
+ids, agree with the Dentrix dataset (each patient's insurance and completed visits are read from the mocks store, which
+FD-9 seeds), and pending states move forward on the mocks clock, so a demo-time jump advances them. The app side
+(connector roles, seeds, exception items) is FD-54 onward.
+
+**Files.**
+- Create: `server/src/integrations/contracts/eligibility.ts`, `payerPortal.ts`, `referral.ts` (each `<ROLE>_TOOLS`,
+  every tool in FD-9's `PmsTool` shape) and `server/src/integrations/contracts/roles3.test.ts`;
+  `server/src/mocks/eligibility/module.ts`, `server/src/mocks/payer/module.ts`, `server/src/mocks/referral/module.ts`
+  (each with its data and a test); `server/src/mocks/businessTime.ts` (+test).
+- Modify: `server/src/mocks/modules.ts` (three lines), `.env.example` (`MOCK_ELIGIBILITY_TOKEN=`,
+  `MOCK_PAYER_PORTAL_TOKEN=`, `MOCK_REFERRAL_NETWORK_TOKEN=`).
+
+**Tools** (dates `LocalDate`, times ISO; ids `elig_…`, `auth_…`, `vaauth_…`, `varec_…`, `spec_…`, `ref_…`):
+- Eligibility at `/mcp/eligibility`, token `eligibility`:
+  - `list_supported_payers` `{}` → `{ payers: { id, name, plan_types: ('ppo'|'hmo'|'ahcccs'|'va')[] }[] }` — Delta
+    Dental, Cigna Dental, MetLife, Guardian, AHCCCS, VA Community Care.
+  - `check_eligibility` `{ patient_id, date_of_service, procedures?: string[] (CDT) }` → `{ status: 'active' |
+    'inactive' | 'payer_unavailable'; checked_at; payer: string | null; subscriber_on_file: boolean; plan: {
+    annual_max_cents, remaining_cents, deductible_cents, deductible_met_cents } | null; coverage: { category:
+    'preventive' | 'basic' | 'major'; percent }[]; frequencies: { code, label, per: 'calendar_year' | '3_years',
+    allowed, used, next_eligible_on: LocalDate | null }[]; messages: string[] }`. Frequencies: D0120 periodic exam 2
+    per calendar year, D1110 prophylaxis 2, D0274 bitewings 1, D0330 panoramic 1 per 3 years; `used` counts the
+    patient's completed Dentrix appointments carrying the code in the period. A patient with no insurance →
+    `inactive`, `subscriber_on_file: false`. By a hash of (seed, patient id): about 8% `inactive` (coverage ended),
+    4% insured with `subscriber_on_file: false`, 3% `payer_unavailable` — which clears 10 minutes of mock time after
+    the first such answer for that patient.
+- Payer portals at `/mcp/payer-portal`, token `payer_portal`:
+  - `get_authorization_requirements` `{ payer: 'ahcccs' | 'va', procedures: string[] }` → `{ requirements: { code,
+    needs_authorization: boolean, documents: ('xray' | 'perio_chart' | 'treatment_plan' | 'narrative')[] }[] }`.
+    AHCCCS: crowns (D27xx), root canals (D33xx), dentures (D51xx–D52xx) and bridges (D62xx–D67xx) need authorization
+    with an x-ray and a narrative; preventive codes need none. VA: every code is covered only through a VA
+    authorization (stage 1), none needs a separate submission.
+  - `submit_authorization` `{ patient_id, payer: 'ahcccs', procedures, documents: { kind, document_id }[], narrative:
+    string (20–2000) }` → `{ authorization_id, status: 'submitted' }`; a missing required document kind is
+    `invalid_args`; a document id not in the patient's Dentrix documents is `not_found`.
+  - `get_authorization_status` `{ authorization_id }` → `{ status: 'submitted' | 'in_review' | 'approved' | 'denied' |
+    'more_info'; updated_at; decided_at: string | null; valid_until: LocalDate | null; note: string | null }` —
+    `in_review` one business hour after submission, decided two business days after (about 80% approved, 10% denied,
+    10% more_info, by hash); approved ones are valid 180 days.
+  - `get_va_authorization` `{ patient_id }` → `{ authorization: null | { id, status: 'pending' | 'approved' |
+    'expired', approved_codes: string[], visits_allowed, visits_used, valid_from, valid_until } }` — for `va` patients:
+    about 70% approved, 15% pending (approved after three business days), 15% expired; others `null`.
+  - `submit_va_treatment_record` `{ authorization_id, appointment_id, procedures, notes_document_id }` → `{ record_id,
+    status: 'received' }` — stage 2, only for an approved, unexpired authorization whose `approved_codes` hold every
+    procedure and whose visits are not used up (`conflict` otherwise); it counts one visit.
+- Referral network at `/mcp/referral-network`, token `referral_network`:
+  - `search_specialists` `{ specialty: 'endodontics' | 'oral_surgery' | 'periodontics' | 'orthodontics' | 'pediatric'
+    | 'prosthodontics'; plan_type?; urgency?: 'routine' | 'urgent' }` → `{ specialists: { id, name, practice,
+    specialty, accepts: plan_type[], next_available: LocalDate, phone (a fictional 555 number), distance_miles }[] }` —
+    2–4 fictional Phoenix-area specialists per specialty; `urgent` sorts by `next_available`, else by distance.
+  - `send_referral` `{ patient_id, specialist_id, reason: string (10–1000), urgency, document_ids: string[] }` → `{
+    referral_id, status: 'sent' }`.
+  - `get_referral_status` `{ referral_id }` → `{ status: 'sent' | 'received' | 'scheduled' | 'completed' |
+    'declined'; appointment_date: LocalDate | null; updated_at }` — received 2 hours after sending, scheduled one
+    business day later (about 10% declined instead, by hash), completed once the mock date passes the appointment.
+Unknown ids are `not_found`, bad input `invalid_args` (FD-7's `MockToolError`). Business time (`businessTime.ts`):
+Mon–Fri 08:00–17:00 in `MOCKS_TIME_ZONE`; adding business hours or days skips the rest. Submissions are stored as mocks
+documents (kinds `elig_outage`, `authorization`, `va_authorization`, `va_record`, `referral`) so `/admin/reset` clears
+them.
+
+**Acceptance tests.**
+- `roles3.test.ts` › "every tool of the three contracts has an input, an output and a description"; › "each mock
+  serves exactly its contract's tools" (through `startMocks`: `listTools` names equal the contract's).
+- `mocks/eligibility/module.test.ts` (through `startMocks` with FD-9's Dentrix module and the SDK client; results
+  parsed with the contract's output schemas) › "an insured patient is active, with frequencies counted from their
+  completed visits" (`used` for D1110 equals the patient's completed appointments with D1110 this calendar year, read
+  through the Dentrix mock's `list_appointments`); › "a patient without insurance has no subscriber on file";
+  › "the same patient and date give the same answer"; › "a payer outage clears after ten minutes of mock time"
+  (advanced with `/admin/clock`); › "an unknown patient is not_found".
+- `mocks/payer/module.test.ts` › "AHCCCS needs authorization for a crown with an x-ray and a narrative, not for a
+  cleaning"; › "a submission without a required document is invalid_args"; › "an authorization reaches a decision as
+  mock time passes" (submitted → in_review after one business hour → decided after two business days; a Friday
+  submission is decided on Tuesday); › "the VA's two stages: a treatment record needs an approved, unexpired
+  authorization that covers the codes, and uses a visit".
+- `mocks/referral/module.test.ts` › "specialists are filtered by specialty and plan and ordered by urgency";
+  › "a referral moves from sent to scheduled as mock time passes".
+- `mocks/businessTime.test.ts` › "business hours and days skip nights and weekends in Phoenix".
+
+**File map.** FD-7's `server/src/mocks/` (`app.ts`, `mcp.ts` `mountMcpServer`, `store.ts`, `harness.ts`
+`startMocks`, `modules.ts`); FD-9's `integrations/contracts/pms.ts` (`PmsTool`, `LocalDate`) and
+`mocks/dentrix/module.ts` (the model for a module and its seed); FD-8's `mocks/dentrix/generate.ts` header (insurance
+mix, document kinds); FD-3's `lib/clock.ts` and `lib/time.ts`.
+
+### FD-17 · Patient simulator and Dentrix appointment book (mocks pages)
+
+**Risk:** std · **Depends on:** FD-10, FD-13 · **Migration:** none
+
+**Task.** The two pages the demo is driven from, served by the mocks process (spec §6.2 table): the **patient
+simulator** — pick a fictional patient (or type a new number or email) and send the practice an SMS or an email as
+that patient, then watch what the practice sends back — and the **Dentrix appointment book** — a day view per provider
+with the blocks shaded by kind, held emergency reserves with their release time, bookings tagged "by assistant", and
+the day's incomplete notes with a **Sign** button (a mocks-only action; the app only ever asks staff to sign in
+Dentrix). Later tasks add their own simulator tabs (calls FD-63, reviews FD-70, ad leads FD-73, social FD-77).
+Binding a real WhatsApp number to a fictional patient belongs to the app's demo allowlist (FD-22), not this page.
+
+**Files.**
+- Create in `server/src/mocks/sim/`: `routes.ts` (the page routes and their JSON API), `book.ts` (the day view data,
+  pure over the store's documents), `page.ts` and `bookPage.ts` (each exports the page's HTML with inline CSS and
+  script as a string — the server build is plain `tsc`, so no asset copying), `sim.test.ts`, `book.test.ts`.
+- Modify: `server/src/mocks/modules.ts` (one line: `simModule`), `server/src/mocks/env.ts` (`MOCKS_SIMULATOR_TOKEN`, at
+  least 32 characters), `.env.example` (`MOCKS_SIMULATOR_TOKEN=`), FD-10's Dentrix module (a `signIncompleteNote(ctx,
+  id)` helper that removes the note and logs the change, so `list_incomplete_notes` and `list_changes` see it).
+
+**Interfaces and routes.** Pages: `GET /sim` and `GET /sim/book` (HTML, no token; every API call needs `Authorization:
+Bearer <MOCKS_SIMULATOR_TOKEN>`, compared in constant time; the page asks for the token once and keeps it in
+`sessionStorage`; a `#token=` fragment is accepted and then removed from the address bar). Both pages send
+`Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline';
+img-src 'self' data:` and load nothing from other origins.
+```ts
+// JSON API (all under /sim/api, bearer token)
+GET  /sim/api/patients?q=          → { patients: { id, name, phone, email }[] }   // ≤ 20; name, phone or email contains q
+GET  /sim/api/practice             → { name, sms_number, email }                   // the Dentrix practice's phone and email
+POST /sim/api/sms   { from, body }                     → { id }                         // simulateInboundSms to the practice number
+POST /sim/api/email { from, subject, text, in_reply_to? } → { id, message_id }          // simulateInboundEmail to the practice email
+GET  /sim/api/thread?channel=sms|email&party=          → { messages: MockMessage[] }    // both directions, oldest first, ≤ 200
+GET  /sim/api/book?date=YYYY-MM-DD                     → BookDay
+POST /sim/api/notes/:id/sign                            → 204
+// book.ts — pure
+export interface BookDay { date: LocalDate; now_local: LocalTime | null /* when date is today */; providers: { id, name, kind,
+  blocks: { id, start, end, kind: BlockKind, hold_until: LocalTime | null, held: boolean }[],
+  appointments: { id, start, end, type, patient_name, status, booked_by }[] }[];
+  incomplete_notes: { id, provider_id, patient_name, appointment_date, kind }[] }
+export function bookDay(docs: { blocks; appointments; patients; providers; notes }, date: LocalDate, now: Date, tz: string): BookDay;
+```
+`held` is true for an emergency reserve on today's date before its `hold_until`, and on any later date; false once
+released or past. Patient names appear on these mocks pages only (all fictional); logs carry ids only.
+
+**Pages.** The simulator: a patient picker (search, or "new number / new email"), a channel switch (SMS, Email), a
+thread showing both directions with times and the practice's replies, a composer, refresh every 2 seconds while
+visible. The book: a date picker (default today, practice time), one column per provider, blocks shaded Major
+production, Restorative, Emergency reserve, Hygiene, Lunch with a legend, held reserves labelled "Held until 1:00 pm"
+and released ones "Released", appointments as cards with type, patient, status and a "by assistant" or "online" tag,
+cancelled ones struck through, and the incomplete-notes list with Sign. Both follow `prefers-color-scheme`, use the
+app's brand tokens (copied values), and work at phone width.
+
+**Acceptance tests.**
+- `sim.test.ts` (through FD-7's `startMocks` with the Dentrix, messaging and sim modules, and a `node:http` receiver
+  standing in for the app's webhooks) › "the simulator API needs its token" (none or wrong → 401 on every API route;
+  the pages themselves load without it); › "an SMS from the simulator reaches the app's webhook and shows in the
+  thread"; › "the thread shows what the practice sent back" (an `POST /sms/v1/messages` to the patient, as the app
+  would send, appears after the inbound one); › "an email from a patient carries its subject and threading";
+  › "patient search finds fictional patients by name, phone or email"; › "the pages send the content security policy
+  and reference no other origin".
+- `book.test.ts` › "a day lists each provider's blocks and appointments in time order" (FD-8's Monday template);
+  › "held reserves show their release, and release at hold_until" (the same day at 12:59 and at 13:00, and a later
+  day); › "assistant and online bookings are tagged"; › "signing a note removes it from list_incomplete_notes and
+  logs the change" (through the Dentrix MCP tools).
+- Manual: build, start the mocks with a throwaway env in your scratch folder, and take headless Chrome screenshots of
+  `/sim` and `/sim/book` at 1280 and 390 px wide, light and dark (`"/Applications/Google Chrome.app/Contents/MacOS/Google
+  Chrome" --headless=new --disable-gpu --user-data-dir=<fresh dir> --window-size=W,H --screenshot=<file> <url>#token=…`);
+  list the files in the report.
+
+**File map.** FD-7's `server/src/mocks/` (`app.ts`, `store.ts`, `harness.ts`, `modules.ts`, `env.ts`); FD-9's and
+FD-10's `server/src/mocks/dentrix/` (`read.ts`, the write tools, the change log); FD-13's `server/src/mocks/messaging/`
+(`simulateInboundSms`, `simulateInboundEmail`, `listMockMessages`); FD-8's dataset types; FD-4's
+`web/src/styles.css` `:root` tokens, light and dark (copy the values); FD-3's `lib/time.ts` (`localParts`).
 
 ## Remaining contracts
 

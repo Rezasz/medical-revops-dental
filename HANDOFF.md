@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation
-next: FD-27 re-review 2 running · FD-7 next (FD-3 merged); then FD-5 (needs FD-27), FD-9, FD-13
-tests: main · server 597/597 · web 102/102 · smoke 2/2 (2026-11-10 07:58, full gate)
-updated: 2026-11-10 08:21 +04
+next: FD-27 blocked (consultant deciding) · FD-7 next; then FD-9, FD-13, FD-53; FD-5 waits on FD-27
+tests: main · server 666/666 · web 104/104 · smoke 2/2 (2026-11-10 08:25, quick gate)
+updated: 2026-11-10 08:31 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -34,12 +34,20 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   832 passed | 2 skipped, web 104/104, smoke 2/2; 18 plants, 5 new, not run). Re-review 2 by a fresh general-purpose
   opus high id `a986b8ce6f7fb3e34`, dispatched 08:08 (progress `.agents/FD-27/rereview2-progress.md`, scratch
   `.agents/FD-27/rereview2/`; report → `.agents/FD-27/rereview2.md`). No file overlap with main (merge-tree clean).
-  No fix rounds left: anything it finds is the orchestrator's call (fix in-session, accept as residual risk, or a
-  Follow-up).
+  Re-review 2 08:23 CHANGES REQUIRED (`.agents/FD-27/rereview2.md`): round 2 narrowed rules — 58 of 135 adversarial
+  inputs round 1 got right are now wrong (missed emergencies when a message mentions brushing; price, diagnosis,
+  guarantee leaks); 18/18 plants caught; gate green; candidate fixes F1–F6 in `.agents/FD-27/rereview2/candidate-fix.mjs`
+  restore 51/58 (full gate not run on them). Fix rounds spent → stopped, under Needs you; per the user's delegation the
+  consultant (general-purpose opus xhigh id `a15168871573167bb`, dispatched 08:27) decides; its answer → `.agents/FD-27/consultant.md`.
+- FD-7 · Mocks process skeleton and in-process harness — `implementer` id `a91857d1b0a6c7fa5`, dispatched 08:28 from `75fea26`
+  (worktree isolation; progress `.agents/FD-7/progress.md`, red `red.log`, gate `gate.log`; hand-back →
+  `.agents/FD-7/report.md`). Then a `reviewer`.
 - Merged: FD-8 07:09, FD-1 07:11, FD-2 07:41 (quick gate on main 07:43 green: server 597/597, web 87/87, smoke 2/2,
   `.agents/FD-2/merge-gate.log`), FD-4 07:58 (re-review APPROVED 07:56, `.agents/FD-4/rereview.md`; full gate in
   `~/Developer/dental-gate` on the merge commit → `.agents/FD-4/merge-gate.log`), FD-3 08:21 (re-review APPROVED 08:20,
-  `.agents/FD-3/rereview.md`; quick gate → `.agents/FD-3/merge-gate.log`).
+  `.agents/FD-3/rereview.md`; quick gate red on a stale vitest transform cache →
+  `.agents/FD-3/merge-gate.log`; fixed by `75fea26`, quick gate green 08:25: server 666/666, web 104/104, smoke 2/2,
+  `.agents/FD-3/merge-gate2.log`).
 Uncommitted: HANDOFF.md (this note).
 
 Next steps:
@@ -49,10 +57,11 @@ Next steps:
 2. On approval: `git merge --squash` into main, one commit with the report in the body and `Task: FD-N` last; remove
    the worktree and branch; quick gate `pnpm -r typecheck && pnpm -r test` → `.agents/FD-N/merge-gate.log`.
 3. Full gate in `~/Developer/dental-gate` after the FD-27 merge (SEC) and every 3–4 merges (last: the FD-4 merge).
-4. Dispatch as dependencies merge, at most 3 build-running agents: FD-7 (mocks process; needs FD-2, FD-3) once FD-3
-   merges; FD-5 (audit log, SEC; needs FD-2, FD-3, FD-4, FD-27); FD-9 after FD-7. Re-read each contract's file map
-   against main first.
-5. Contracts to write: FD-12; FD-14…FD-89 (FD-6 and FD-90 are in the plan, 08:06, uncommitted).
+4. Dispatch as dependencies merge, at most 3 build-running agents (re-read each contract's file map against main
+   first): FD-9 and FD-13 after FD-7; FD-10 and FD-53 after FD-9; FD-5 (SEC) after FD-27; FD-6 and FD-11 after FD-5;
+   FD-90 and FD-14 after FD-6; FD-12 after FD-9 + FD-11; FD-17 after FD-10 + FD-13; FD-28 after FD-12.
+5. Contracts in the plan: FD-1–FD-14, FD-17, FD-27, FD-28, FD-53, FD-90. Next to write, in dispatch order: FD-15,
+   FD-18, FD-16, FD-19, FD-20, FD-21, FD-22, FD-23, FD-24, FD-25, FD-26, FD-29, FD-30, then FD-31 onward.
 6. Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — published 08:00 (snapshot 07:59, FD-4 merged).
    Data script and page in `.agents/article/` (`python3 -I .agents/article/progress-data.py <out-dir> --print`; update
    its BRANCHES / MERGED_CODE first). To refresh: upload the 8 JSON files as assets, `set` each `datasets/<id>` with the
@@ -82,7 +91,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-5 | Audit log | todo | | |
 | FD-6 | Staff, roles, break-glass owner, Atlantic staff seed | todo | | |
 | FD-90 | Staff password sign-in and team management | todo | | |
-| FD-7 | Mocks process skeleton and in-process harness | todo | | |
+| FD-7 | Mocks process skeleton and in-process harness | active | 2026-11-10 08:27 | |
 | FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | done | 2026-11-10 06:34 | 2026-11-10 07:09 |
 | FD-9 | PMS tool contract and mock Dentrix read tools | todo | | |
 | FD-10 | Mock Dentrix write tools and change log | todo | | |
@@ -102,7 +111,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-24 | Inbox API | todo | | |
 | FD-25 | Inbox web: list and thread | todo | | |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
-| FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | review | 2026-11-10 06:34 | |
+| FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | blocked | 2026-11-10 06:34 | |
 | FD-28 | Scheduling rules and slot finder | todo | | |
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | todo | | |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | todo | | |
@@ -167,6 +176,9 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-89 | Final whole-branch security review | todo | | |
 
 ## Needs you
+- [ ] 2026-11-10 · FD-27 (SEC) has spent its 2 fix rounds and re-review 2 found round-2 regressions (missed
+  emergencies, price/diagnosis/guarantee leaks): allow a third, tightly scoped fix round — the reviewer's F1–F6 plus
+  M1–M3, its inputs pinned as tests — then a fresh SEC re-review? (recommend yes; delegated to the consultant)
 - [ ] 2026-11-10 · A new GitHub repository for this product, then point `origin` at it (recommended: a private
   `Rezasz/medical-revops-dental`). Until then nothing is pushed.
 - [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and
@@ -196,6 +208,10 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   and staff admins 7 days, staff 30); a role change ends the member's sessions, as deactivation does; the
   must-change-password rule follows the member whatever the sign-in method; passwords use bcryptjs (already the PIN
   hash, no new dependency). FD-90 is added to the index (M0, SEC, needs FD-6) and to FD-36's dependencies.
+
+- 2026-11-10 08:25 · Vitest keeps compiled test files in `node_modules/.vitest-cache`, keyed by the file's own content:
+  a template dynamic import over a folder is globbed at compile time, so a file added later is "unknown" until the
+  test file changes. Folder-scanning tests import by file URL at run time (`75fea26`); new ones must too.
 
 ## Follow-ups
 - FD-3 re-review minors: the wall-clock scan misses `globalThis.Date.now()` and reads after a `//` inside a string
