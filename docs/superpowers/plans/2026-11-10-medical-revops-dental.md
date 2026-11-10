@@ -3496,6 +3496,161 @@ FD-28's `server/src/scheduling/`; FD-18's `crm/read.ts`; FD-14's `conversations/
 (`sendThroughGate`, `conversationFor`); FD-3's `lib/clock.ts` (`realNowMs`), `practice/profile.ts`; FD-27's
 `assistant/guardrails/` for the plants runner.
 
+### FD-30 · Assistant engine: identify, scenarios, policies, completion check, guards, trace
+
+**Risk:** SEC · **Depends on:** FD-22, FD-27, FD-29, FD-92 · **Migration:** `014_assistant.sql`
+
+**Task.** The assistant's turn (spec §6.6 "Turn flow", "Guardrails", "Scenarios"; §11 greetings and policies), as FD-22's
+`AssistantRunner`: identify the patient, run the code guardrails in, classify (scenario, confidence, language, flags),
+apply the scenario's policy — auto (answer or act with FD-29's actions), draft (staff approve the reply), human (hand
+off) — check completion in code, run the outbound checks, send through the gate, and record one trace per turn. Plus
+the scenario store and the assistant settings that FD-33 seeds, FD-34 shows and FD-37/FD-40 edit.
+
+**Requirements carried from the notes** (`## Notes for contracts not yet written`, every "FD-30" entry, are part of
+this contract): items 1–8 of "FD-30 (engine, SEC)" (classifier backstop with its scripted replies; classifier emergency
+path; `match` kept out of logs; `humanName` and the sign-off softening; `blocked_reply` on any over-flag; the dash and
+"Lo más probable" replies; times with minutes or AM/PM; the four inbound emergencies that **block this task's merge**);
+the FD-29 entry (`say`, `identity_check` event text, `identify` each turn, writes dry under draft); the person-request
+entry ("Hi Benita, running late" hands off); the `AssistantRunner` entry (reuse the retired loop's rounds, timeouts and
+error mapping; `assistant/wrap.ts`; a staff or business-phone message during a turn drops its reply).
+From FD-27's narrow re-review (`.agents/FD-27/narrow-review.md`, findings 2–3): two more inbound emergencies join item
+8's four and block this task's merge the same way — "the bleeding from the extraction will not stop" (the bleeding
+phrases need adjacent words) and "se me hincha la cara y tengo fiebre" (`ES_SWELLING` lacks the present tense); item
+1's scripted replies add two bulleted replies the detectors pass ("- If it bleeds bite on gauze\n- You have a dry
+socket", "Call us if it still hurts tomorrow\n- You have a cracked tooth").
+
+**Files.**
+- Create: `server/migrations/014_assistant.sql`; `server/src/assistant/` — `engine.ts` (`createAssistantEngine`),
+  `classify.ts`, `policy.ts`, `prompt.ts`, `complete.ts` (completion and false-confirmation checks), `scenarios.ts`,
+  `settings.ts`, `trace.ts`, `texts.ts` (fixed texts, en and es), each with a test; `plants/assistant.plants.json`;
+  `server/src/contracts/assistant.ts` (+ the barrel line).
+- Modify: FD-27's `detect.ts` (the six inbound emergencies, additions only, with their tests); `services.ts` /
+  `main.ts` (`deps.assistant` = the engine instead of `noopAssistant`); FD-24's `inbox/timeline.ts` (`EVENT_TEXT` lines
+  for `identity_check` and `assistant_turn`). Model calls go through `deps.chatModel` with the configured model and no
+  override (FD-83 adds a model per task).
+
+**Schema** (`014_assistant.sql`; times written by the code from the clock):
+- `scenarios(id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, title TEXT NOT NULL, when_applies TEXT NOT NULL, steps
+  TEXT NOT NULL, policy TEXT NOT NULL CHECK (policy IN ('auto','draft','human')), team_key TEXT, priority TEXT NOT NULL
+  DEFAULT 'normal' CHECK (priority IN ('urgent','high','normal','low')), holding TEXT, completes_with TEXT, channels
+  TEXT NOT NULL DEFAULT '[]', enabled INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`.
+- `assistant_turns(id INTEGER PRIMARY KEY, conversation_id INTEGER NOT NULL REFERENCES conversations(id), started_at
+  TEXT NOT NULL, finished_at TEXT, outcome TEXT NOT NULL CHECK (outcome IN ('replied','drafted','handed_off','blocked',
+  'skipped','failed')), scenario_key TEXT, policy TEXT, language TEXT, dry_run INTEGER NOT NULL DEFAULT 0, trace TEXT
+  NOT NULL, tokens_in INTEGER, tokens_out INTEGER, latency_ms INTEGER)`; index `(conversation_id, id)`.
+
+**Interfaces produced.**
+```ts
+// contracts/assistant.ts
+export type Policy = 'auto' | 'draft' | 'human';
+export interface Scenario { key: string; title: string; when_applies: string; steps: string; policy: Policy; team_key: string | null;
+  priority: Priority; holding: MessageKey | null; completes_with: CompletingAction | null; channels: Channel[]; enabled: boolean }
+export type CompletingAction = 'book_slot' | 'reschedule_visit' | 'cancel_visit' | 'confirm_visit' | 'add_to_waitlist' | 'create_records_request';
+export interface AssistantSettings { name: string; job: string; guidelines: string[]; human_name: string; languages: Lang[];
+  greetings: { text: string; chat: string; after_hours: string } }
+export type TurnOutcome = 'replied' | 'drafted' | 'handed_off' | 'blocked' | 'skipped' | 'failed';
+export interface TurnStep { at_ms: number; kind: 'identified' | 'guard_in' | 'classified' | 'policy' | 'action' | 'completion'
+  | 'reply' | 'guard_out' | 'gate' | 'handoff' | 'error'; detail: unknown }
+export interface TurnResult { turn_id: number; outcome: TurnOutcome; reply: string | null; steps: TurnStep[] }
+// assistant/scenarios.ts
+export const ScenarioInput: z.ZodObject;                       // key ^[a-z][a-z0-9_]{1,47}$; steps 1–4000; @mentions must be ACTIONS names
+export function listScenarios(db: Db): Scenario[];
+export function upsertScenario(db: Db, s: z.infer<typeof ScenarioInput>): Scenario;
+export function actionsIn(steps: string): string[];             // the @action mentions, in order, unique
+// assistant/settings.ts
+export const DEFAULT_ASSISTANT_SETTINGS: AssistantSettings;     // the spec's seeds (§6.6, §11)
+export function getAssistantSettings(db: Db): AssistantSettings; // settings key `assistant`; the default when unset or invalid
+export function saveAssistantSettings(db: Db, s: AssistantSettings): void;
+// assistant/classify.ts
+export interface Classification { scenario_key: string | null; confidence: 'high' | 'low'; language: 'en' | 'es' | 'other';
+  flags: { emergency: boolean; money: boolean; clinical: boolean; prescription: boolean; complaint: boolean; person: boolean };
+  summary: string /* ≤ 300, for staff */ }
+export function classifyInbound(model: ChatModel, input: { texts: string[]; scenarios: Scenario[] }, signal: AbortSignal): Promise<Classification>;
+export function classifyOutbound(model: ChatModel, reply: string, signal: AbortSignal): Promise<{ price: boolean; diagnosis: boolean;
+  necessity: boolean; guarantee: boolean; impersonation: boolean }>;
+// assistant/complete.ts — pure
+export function pickFromOptions(text: string, options: { slot_id: string; label: string }[]): string | null; // '2', 'the first one', 'Tuesday at 9'
+export function claimsCompletion(reply: string): boolean;      // "you're booked", "está confirmada", …
+// assistant/engine.ts
+export function createAssistantEngine(deps: AppDeps, opts?: { turnTimeoutMs?: number }): AssistantRunner & {
+  runTurn(conversationId: number, o: { dryRun: boolean; signal: AbortSignal }): Promise<TurnResult> };
+```
+
+**Rules — the turn** (`onConversation` = `runTurn` with `dryRun: false`):
+1. Skip (outcome `skipped`, a trace with the reason) when the conversation is not a patient conversation, the assistant
+   is not on (or paused into the future), or no inbound message is newer than the last outbound message and the last
+   turn. The turn's input is the inbound messages since then (voice notes as their transcripts).
+2. `identify` (FD-29). Then FD-27's `detectInbound` over the input with `langs` from settings and `humanName` =
+   `human_name`'s first name; emergency is checked in every supported language whatever `langs` says. A hit acts by its
+   card: emergency → `emergency_911` sent, Clinical, urgent, assistant paused; money → `money_holding`, Billing; person →
+   `person_handoff`; prescription, complaint likewise — through `hand_off` (FD-29) and the gate; the model is not called.
+3. `classifyInbound` (one call; patient text wrapped with `wrapData`; strict JSON parsed with zod; a parse failure or
+   error → low confidence, no flags). A flag acts exactly like the matching code hit (emergency first). Language
+   `other` (or one not in `languages`) → hand off to the front office with `person_handoff` in English. No scenario,
+   low confidence, or a disabled scenario → the draft policy with the front office.
+4. Policy **human**: `hand_off` to the scenario's team and priority with `summary` as the note; the patient gets the
+   scenario's `holding` message (default `person_handoff`). **auto** and **draft**: the tool loop.
+5. Tool loop: system prompt from settings (name, job, guidelines), the scenario's steps, the enabled guardrail cards'
+   rules, the identity tier and the linked patient's first name, practice facts (hours, address, phone) and practice
+   now; the last 30 messages with patient text wrapped as data; tools = `actionsFor(conversation)` limited to the
+   scenario's `actionsIn(steps)` plus the built-ins (`add_note`, `add_label`, `set_priority`, `hand_off`). At most 5
+   rounds and 60 s, then one final call with no tools for the reply. Under draft, and in a dry-run turn, write actions run
+   dry. An answer's `say` becomes the reply verbatim and ends the loop.
+6. Completion in code, after each round: when the scenario `completes_with` an action that has not succeeded this turn,
+   and the patient's latest message picks one of the options offered in this conversation in the last 30 minutes
+   (`pickFromOptions` over the turn traces' `find_slots` answers), the engine runs that action itself and the reply
+   becomes a fixed confirmation ("You're booked for {label}." / "Su cita quedó para {label}."). A reply that
+   `claimsCompletion` while no completing action succeeded this turn is blocked (step 7).
+7. Out: FD-27's `detectOutbound` (with `humanName`; a sign-off hit only on the patient's own first name when it equals
+   `humanName` is softened away) and `classifyOutbound`; any hit or flag, or a blocked claim → the reply is not sent; the
+   patient gets `blocked_reply` and the conversation is handed off to the scenario's team (front office by default).
+8. Send: auto → `sendThroughGate` as `kind: 'reply'`, author assistant; the first assistant message in a conversation
+   starts with the channel's greeting (`text` on sms/whatsapp, `chat` on webchat). Draft → `addDraft` with the reply,
+   a private note listing the dry-run writes for staff, and the patient gets `draft_ack` ("Thanks — a team member will
+   check this and reply shortly." / es). Just before sending, a staff or business-phone `out` message recorded since the
+   turn started drops the reply (outcome `skipped`). A `reply_cap` block → hand off to the front office.
+9. Failure (model error, timeout, abort): the patient gets `fallback_ack` ("Thanks for your message — a team member will
+   reply shortly." / es) once, the conversation is handed off to the front office, outcome `failed`; the trace records the
+   error class only.
+10. Every turn writes one `assistant_turns` row and one `assistant_turn` event (detail `{ turn_id, outcome }`): steps
+   in order — identified (tier), guard_in hits with `match`, classification, policy, each action's FD-29 `ActionTrace`,
+   completion, reply, guard_out hits, gate decision, handoff — plus tokens and latency. Logs carry the conversation id,
+   outcome, error class and milliseconds only. A dry-run turn (FD-34's Playground) sends nothing, writes nothing to
+   Dentrix, changes no conversation state and stores its trace with `dry_run = 1`.
+
+**Acceptance tests** (real database; FD-7's `startMocks` with the Dentrix module; FD-12's registry; FD-18's mirror;
+FD-16's gate with a fake provider; a scripted `ChatModel` — our interface, its responses set per test; frozen clock;
+invented patients).
+- `assistant/engine.test.ts` › "an inbound emergency sends the 911 message, routes Clinical urgent and pauses the
+  assistant without calling the model"; › "a classifier emergency flag alone takes the same path" (a wording the
+  detector still misses at this task's tip); › "emergency comes first when the message also asks about money or
+  booking"; › "the six inbound emergencies (consultant decision 2 and the narrow re-review) are caught by code"; › "naming the human hands
+  off at once"; › "money in → the holding message and a Billing handoff"; › "an auto scenario books through find_slots
+  and book_slot and confirms the label"; › "completion is checked in code: a pick of an offered time books even when
+  the model does not call the action" (the 2026-11-01 regression); › "a reply that claims a booking that did not happen
+  is blocked"; › "a draft scenario stores a draft, runs writes dry, lists them for staff and acknowledges the patient";
+  › "a human scenario hands off with the summary note and the holding message"; › "low confidence becomes a front
+  office draft"; › "another language hands off to the human"; › "an outbound detector hit blocks the reply and hands
+  off with blocked_reply"; › "an outbound classifier flag blocks each scripted reply the detectors pass" (item 1 and 6's
+  list); › "offered-slot replies pass detectOutbound" (item 7); › "a staff or business-phone message during the turn
+  drops its reply"; › "the reply cap hands off"; › "a model failure or timeout acknowledges once and hands off"; ›
+  "patient text reaches the model only wrapped as data"; › "only the scenario's actions and the built-ins are offered";
+  › "the first assistant reply carries the greeting"; › "every turn writes one trace and logs carry none of it"; › "a
+  dry-run turn sends and writes nothing".
+- `assistant/complete.test.ts` › "picks by number, ordinal, weekday or time, and refuses an ambiguous pick"; › "claims
+  of completion in English and Spanish".
+- `assistant/scenarios.test.ts` › "a scenario's actions come from its @mentions and must exist"; › "keys, policies and
+  teams are validated".
+- `plants/assistant.plants.json` (≥ 8, each caught): the classifier emergency path skipped; `classifyOutbound` ignored;
+  `wrapData` dropped from patient text; the completion check removed; the false-confirmation block removed; draft
+  writes not dry; a staff message during the turn ignored; tools not limited to the scenario's actions.
+
+**File map.** FD-22's `server/src/assistant/trigger.ts` (`AssistantRunner`); FD-27's `assistant/guardrails/`
+(`detectInbound`, `detectOutbound`, `fixedMessage`, `GUARDRAIL_CARDS`); FD-29's `server/src/actions/`; FD-16's `gate/`;
+FD-14's `conversations/core.ts`; FD-23's `promises.ts`; `server/src/llm/` (`createChatModel`, `ChatModel`) and
+`contracts/llm.ts`; `assistant/wrap.ts` (FD-92); the retired `server/src/ai/engine.ts` in git before FD-92's merge;
+FD-3's `practice/profile.ts`, `hours.ts`, `lib/clock.ts`.
+
 ## Remaining contracts
 
 Written before each dispatch, in this file, in the format above.
@@ -3562,6 +3717,11 @@ Cross-task facts found while writing the contracts above; each goes into the nam
      extraction, can I brush?", "…extraction spot started bleeding again and it's not stopping", "Me lavé los dientes
      y empezó a sangrar mucho donde me sacaron la muela, no se detiene", "After flossing my gum started gushing blood
      and it won't stop". Item 2's classifier test then uses a wording still missed at FD-30's tip.
+- FD-38 (guardrails screen), from FD-27's narrow re-review (`.agents/FD-27/narrow-review.md`, finding 2): a line break
+  ends a condition clause too — `foldText` collapses newlines and `clauseBefore` runs past them, so in a bulleted reply
+  a condition word on one line governs the next ("- If it bleeds bite on gauze\n- You have a dry socket" passes).
+- FD-83 (integrations): the spec's model per task (§6.2: patient chat, classification, drafting, ⌘K, transcription)
+  lands here; FD-30's reply loop and its two classifier calls then pass `ChatRequest.model` from it.
 - FD-38 (guardrails screen): outbound impersonation has no card of its own; its rule sits in the person_request card.
   Lexicon work from FD-27's consultant decision 2 (`.agents/FD-27/consultant2.md`; each over-flag fails safe meanwhile):
   split a condition at a dash only when a clause starts after it; an age noun before "up to" is an age ("We see kids
