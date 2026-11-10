@@ -2,6 +2,14 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 18:02: FD-16's m1 (now FD-96 in the plan) and the no-action follow-ups note
+
+- 2026-11-10 17:25 · FD-16 re-review 2 m1 (`.agents/FD-16/rereview2.md`): the 256-character guard misses STOP padded with more
+  than 252 characters in its paragraph (NBSPs, a dash rule). Fix: trim the ends with a linear code-point scan, then drop
+  the bound; one test per shape. FD-22 does not touch it (the handler reads SMS and email only, as the spec says), so
+  it is filed as FD-96 (SEC, after FD-16).
+- Accepted follow-ups that need no action (FD-7, FD-91), and the web clock note now in FD-58's plan note, moved to `docs/handoff-archive.md` (2026-11-10 12:43).
+
 ## Moved 2026-11-10 17:55: FD-95's in-flight note (merged as `b226aa6`)
 
 - FD-95 · Mock Dentrix: lapsed patients (std) — worktree `agent-a2bdf73489b2a12c3` (branch

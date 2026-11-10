@@ -52,7 +52,10 @@ Next steps:
    FD-29 (SEC), FD-96 (SEC), FD-21 after FD-20; then FD-23–FD-26, FD-92 and on, by their dependencies. FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-62, FD-90–FD-95 (FD-95 added 16:44, `0da2f48`) (M4b integrated 13:4x). Next to write: M5 onward (FD-63+),
    before their dispatch. Dispatch orders for M3b, M4a and M4b are in the plan's notes.
-6. Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — refreshed 16:36 at the user's 16:23 request
+6. Mockup article (the user's 17:36 request, published 18:1x): https://claude.ai/artifact/VGyLSmFnexcccrqCihRxmh —
+   the finished app's screens through one practice day, fictional names. To change it from another session, read it
+   by URL and publish to that `url`. Its "merged so far" list dates from FD-95's merge.
+   Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — refreshed 16:36 at the user's 16:23 request
    (snapshot 16:33: 23 of 94 build tasks merged, FD-16 and FD-19 in fix; median finish 2026-11-11 20:47). Data script,
    page copy and render harness in `.agents/article/` (`python3 -I .agents/article/progress-data.py <out-dir> --print`;
    set BRANCHES to the open branches first; merged tasks come from main's `Task:` trailers). To refresh: upload the 8
@@ -210,7 +213,6 @@ copies whose `.git` files point at Prima's repository: never run git inside them
      is set.
   4. A connect whose SSE answer floods reports `timeout` after 10 s, not `blocked`.
   The reviewer's two missed plants are in `rereview2/rereviewer2.plants.json`.
-- Accepted follow-ups that need no action (FD-7, FD-91), and the web clock note now in FD-58's plan note, moved to `docs/handoff-archive.md` (2026-11-10 12:43).
 - FD-90 review Q3: the Team page shows no password state (none, temporary, set, locked, void), and its key (PIN) and
   lock (password) buttons look alike. A later Team page task shows the state and labels the buttons.
 - Deploy (FD-90 review, unverified): production trusts one proxy hop, so the app port must be reachable only through
@@ -288,10 +290,6 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 - 2026-11-10 17:18 · FD-19 re-review minors (`.agents/FD-19/rereview.md`): a POST retried with the same `Idempotency-Key`
   after a 502 writes a second `patient.create` row for one Dentrix patient (skip when one exists for the target; next
   task that owns `routes/patients.ts`, else FD-89); m4 matches phone-like tokens by digits, so `+1` alone now matches as `1`.
-- 2026-11-10 17:25 · FD-16 re-review 2 m1 (`.agents/FD-16/rereview2.md`): the 256-character guard misses STOP padded with more
-  than 252 characters in its paragraph (NBSPs, a dash rule). Fix: trim the ends with a linear code-point scan, then drop
-  the bound; one test per shape. FD-22 does not touch it (the handler reads SMS and email only, as the spec says), so
-  it is filed as FD-96 (SEC, after FD-16).
 - 2026-11-10 17:54 · FD-95 review minors (`.agents/FD-95/review.md`): the edge hold leaves `recall_due` short of the
   interval (realism only); the command beside `BEFORE_FD95` needs its ids filled in; `=buildHistory` lacks a space.
 - 2026-11-10 17:54 · FD-20: the web sends no `Idempotency-Key` on patient edit and add (`lib/api.ts` has no header option).
