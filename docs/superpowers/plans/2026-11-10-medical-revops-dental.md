@@ -172,13 +172,14 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-92 | Retire the leads core: code, screens and tables | M3a | SEC | FD-22, FD-24 | 015 |
 | FD-23 | Reply-time promises in business minutes; teams and labels API | M3a | std | FD-14 | — |
 | FD-24 | Inbox API | M3a | std | FD-22, FD-23, FD-18 | — |
+| FD-100 | Inbox access rules: staff link tiers, break-glass read only | M3a | SEC | FD-24 | — |
 | FD-25 | Inbox web: list and thread | M3a | std | FD-21, FD-24, FD-92 | — |
-| FD-26 | Inbox web: record panel, notes, drafts, resolve | M3a | std | FD-25, FD-20 | — |
+| FD-26 | Inbox web: record panel, notes, drafts, resolve | M3a | std | FD-25, FD-20, FD-100 | — |
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | M3a | SEC | — | — |
 | FD-28 | Scheduling rules and slot finder | M3a | std | FD-9, FD-3, FD-12 | — |
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | M3a | SEC | FD-12, FD-14, FD-16, FD-18, FD-28 | — |
 | FD-99 | refreshPatient re-reads the visits the overview left out | M3a | std | FD-18, FD-29 | — |
-| FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | M3a | SEC | FD-22, FD-27, FD-29, FD-92 | 014 |
+| FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | M3a | SEC | FD-22, FD-27, FD-29, FD-92, FD-100 | 014 |
 | FD-31 | Waitlist and cancellation fill | M3a | std | FD-29, FD-16, FD-30, FD-99 | 016 |
 | FD-32 | Staff callbacks | M3a | std | FD-29, FD-23, FD-30 | 017 |
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | M3a | std | FD-30, FD-32 | — |
@@ -3560,6 +3561,72 @@ answers `failed` with `unavailable` and sends nothing.
 `crm/read.ts` (`getCrmPatient`); FD-5's `audit/`; FD-6's `http.ts` guards; `server/src/lib/phone.ts`;
 `server/src/contracts/reports.ts` (the `Api` and `_ROUTES` shape).
 
+### FD-100 · Inbox access rules: staff link tiers, break-glass read only
+
+**Risk:** SEC · **Depends on:** FD-24 · **Migration:** none
+
+**Task.** The server side of the access rules the FD-25 access consultant decided in the user's place
+(`.agents/FD-25/consultant.md`, 2026-11-10 21:34). A staff link verifies only what the spec's identity rule (§11.1)
+verifies. The break-glass owner reads the inbox and never writes to it or sends to a patient. Every use of the owner's
+inbox is audited (spec: the env admin is "a break-glass owner with no staff row: every use is audited"). The screens are
+FD-25's and FD-26's amendments; FD-30 and FD-60 carry the rest.
+
+**Files.**
+- Modify: FD-24's `server/src/inbox/actions.ts` (+ `actions.test.ts`) and `server/src/routes/inbox.ts` (+
+  `inbox.test.ts`); FD-16's `server/src/gate/gate.ts` (`checkRequest`, + `gate.test.ts`);
+  `server/src/contracts/audit.ts` (`conversation.link_patient`'s detail keys; `conversation.list`, one line);
+  `web/src/features/audit/labels.ts` (one line: `'conversation.list': 'Opened the inbox'`); `server/test/access.ts`
+  (whole lines only: the eleven `POST` routes move from `ANY_USER` to `STAFF_MEMBER_ONLY`); `plants/inbox.plants.json`;
+  `plants/gate.plants.json`.
+
+**Interfaces produced.**
+```ts
+// inbox/actions.ts
+export function staffLinkTier(db: Db, conversation: Conversation, patientId: string): 'verified' | 'unverified';
+```
+
+**Rules.**
+- **Link tier.** `staffLinkTier` is `verified` only when the conversation's channel is `sms` or `whatsapp` and
+  `findCrmPatientsByAddress(db, channel, address)` holds that patient, a household member included (FD-29's consultant,
+  D1). Every other link is `unverified`, with the patient still linked:
+  - a number not on file for that patient;
+  - voice, where §11.1 also asks for last name and date of birth;
+  - email, even on file;
+  - web chat, social and forms.
+- `linkPatient` sets the tier from `staffLinkTier`. A re-link is a link under the same rule. Unlinking stays
+  `{ patient_id: null, identity: 'unknown' }`.
+- `conversation.link_patient` is written on a change only. Its details are `['patient_id', 'previous_patient_id',
+  'identity']`: mirror ids or null, and the tier.
+- **The owner reads only.** FD-24's eleven `POST /api/inbox/:id/…` routes take `requireStaffMember`. The break-glass
+  owner gets 403 `forbidden`, and nothing changes. The two `GET`s stay open to the owner.
+  - In `server/test/access.ts` the eleven move from `ANY_USER` to `STAFF_MEMBER_ONLY`, which `routes/staff.test.ts`
+    walks.
+  - FD-24's › "every inbox route needs a signed-in staff member" changes: the owner gets the two `GET`s and 403 on the
+    eleven. So does any other FD-24 test where the owner writes.
+- **The gate refuses the owner.** `checkRequest` refuses a send authored `break_glass` with `invalid_input`, before
+  anything is read or written, so no later path sends as the owner. The owner's PIN messages to staff go through
+  `waSender.sendToNumber`, not the gate, and do not change.
+- **Every use audited.** An owner's `GET /api/inbox` writes `conversation.list` (no target, no details) at most once per
+  10 minutes. Opening a thread stays audited as `conversation.view`. A staff member's list reads are not audited.
+
+**Acceptance tests** (real database; red first, each on its own assertion):
+- `inbox/actions.test.ts` › "a staff link verifies only an SMS or WhatsApp number on file for that patient; every other
+  link stays unverified"; › "linking, re-linking and unlinking are audited with both patient ids and the tier".
+- `routes/inbox.test.ts` › "the owner reads the inbox, each opening audited, and every write answers 403 and changes
+  nothing"; › "an owner's list reads are audited at most once per ten minutes, and a staff member's never".
+- `gate/gate.test.ts` › "a send authored as the owner is refused before anything is written".
+- `routes/staff.test.ts` walks the eleven routes once they are in `STAFF_MEMBER_ONLY`; no new test there.
+
+**Plants** (each caught on its own assertion):
+- `link-tier-always-verified`: `staffLinkTier` returns `'verified'`;
+- `owner-reply-allowed`: the reply route back on the any-user guard;
+- `gate-allows-owner`: the `break_glass` refusal removed;
+- `owner-list-unaudited`: the owner's list audit removed.
+
+**File map.** FD-24's `inbox/actions.ts` and `routes/inbox.ts` (`actorOf`, `guarded`); FD-18's `crm/read.ts`
+(`findCrmPatientsByAddress`); FD-6's `http.ts` (`requireStaffMember`, `requireUser`); FD-5's `audit/index.ts`
+(`recordAudit`); FD-16's `gate/gate.ts`; `server/test/access.ts`; `routes/staff.test.ts`.
+
 ### FD-25 · Inbox web: list and thread
 
 **Risk:** std · **Depends on:** FD-21, FD-24, FD-92 · **Migration:** none
@@ -3569,6 +3636,15 @@ answers `failed` with `unavailable` and sends nothing.
 conversation list with its three views, counts, filters and search; the thread with every kind of timeline entry; and
 the reply composer, which sends through FD-24 and so through the send gate. The record panel, private notes, draft
 approval, assignment, snooze and resolve are FD-26.
+
+**Amendment from the access consultant** (`.agents/FD-25/consultant.md`, Q2, 2026-11-10 21:34; decided in the user's
+place). The break-glass owner reads the inbox and never writes to it; FD-100 enforces that on the server.
+- `model.ts` gains `inboxReadOnly(user: SessionUser): boolean`, true for the owner.
+- For the owner, a Notice heads the inbox: "Break-glass access: read only. Each conversation you open is recorded in the
+  audit log." There is no Mine tab. The default view is All in both URL helpers, and `view=mine` reads as All.
+- In the composer's place the owner sees "Read only. Sign in as a staff member to reply."
+- Messages the owner sent before FD-100 still read "Owner".
+- Test: `features/inbox/model.test.ts` › "the owner's inbox is read only, with no Mine tab and All by default".
 
 **Files.**
 - Create: `web/src/features/inbox/index.tsx` (`InboxRoute`), `InboxList.tsx`, `ConversationCard.tsx`, `Thread.tsx`,
@@ -3684,13 +3760,30 @@ labels API; `web/src/features/patients/` (FD-20's `PatientsList.tsx` split-view 
 
 ### FD-26 · Inbox web: record panel, notes, drafts, resolve
 
-**Risk:** std · **Depends on:** FD-25, FD-20 · **Migration:** none
+**Risk:** std · **Depends on:** FD-25, FD-20, FD-100 · **Migration:** none
 
 **Task.** Everything staff do to a thread besides replying (spec G1, §6.13; the design's `02-inbox.png`): the record
 panel beside the thread — FD-20's `PatientPanel` for a linked patient, a "Link a patient" search otherwise, the item's
 details for an operations item; private notes; draft approval, edit and discard; assign, team, labels, priority, snooze,
 resolve and reopen; the assistant switch. Plus starting a conversation with a patient: the panel's Message action and
 the phone patients list's "Text" button (two small server routes).
+
+**Amendments from the access consultant** (`.agents/FD-25/consultant.md`, 2026-11-10 21:34; decided in the user's
+place). FD-100 puts these rules on the server first.
+- **Linking (Q1).**
+  - "Link" turns its result row into a confirm: "Link to {full name}, born {date of birth}?".
+  - On SMS and WhatsApp it adds: "If this number is on file for {first name}, the assistant will answer it as
+    {first name} and can see and change {first name}'s visits. If it isn't, only staff will." Elsewhere: "Staff will
+    see {first name}'s record here. The assistant won't treat this sender as {first name}."
+  - The buttons are "Link to {first name}" and "Cancel". Unlink needs no confirm.
+  - Under the linked name the panel shows "Verified", or "Not verified — the assistant won't discuss visits or records
+    here".
+  - A pure `linkConfirm(channel, patient)` in `actions-model.ts` makes these texts, with its test.
+  - `POST /api/inbox/start` links through FD-100's `staffLinkTier`: SMS or WhatsApp to the mobile on file is
+    `verified`, email `unverified`. › "starting a conversation … links the patient" expects both. The route is
+    `STAFF_MEMBER_ONLY` in `server/test/access.ts`.
+- **The owner (Q2).** The owner sees no Resolve, "…" menu, Private note tab, Link, Unlink or Message. A pending draft
+  shows "awaiting approval" with no buttons.
 
 **Files.**
 - Create: `web/src/features/inbox/RecordPanel.tsx`, `LinkPatient.tsx`, `OpsDetails.tsx`, `ThreadActions.tsx`,
@@ -4021,7 +4114,7 @@ removes the missing ids), `server/src/crm/sync.test.ts`, `server/src/actions/run
 
 ### FD-30 · Assistant engine: identify, scenarios, policies, completion check, guards, trace
 
-**Risk:** SEC · **Depends on:** FD-22, FD-27, FD-29, FD-92 · **Migration:** `014_assistant.sql`
+**Risk:** SEC · **Depends on:** FD-22, FD-27, FD-29, FD-92, FD-100 · **Migration:** `014_assistant.sql`
 
 **Task.** The assistant's turn (spec §6.6 "Turn flow", "Guardrails", "Scenarios"; §11 greetings and policies), as FD-22's
 `AssistantRunner`: identify the patient, run the code guardrails in, classify (scenario, confidence, language, flags),
@@ -4147,6 +4240,12 @@ Never run at once with FD-98, which edits `assistant/trigger.ts`, `wa/inbound.ts
   - **Why.** A missed 911 can hurt someone, while the opt-out waits about 6 s for the turn. A shutdown in that window
     loses both, as the trigger already loses any pending emergency. Probe: FD-27's code catches both texts (`any`, `es`)
     and neither bare STOP nor its signature.
+
+**Amendment from the access consultant** (`.agents/FD-25/consultant.md`, Q1, 2026-11-10 21:34). On a conversation staff
+linked to a patient whose number does not hold them (`findCrmPatientsByAddress` for the thread's channel and address),
+FD-29's `verify_identity` answers `not_allowed` and writes nothing. Otherwise a name and date of birth would verify an
+address §11.1 says cannot. Files: modify FD-29's `actions/identity.ts` and its test. Test: `actions/identity.test.ts` ›
+"a name and date of birth never verify a staff link to an off-file number".
 
 **Files.**
 - Create: `server/migrations/014_assistant.sql`; `server/src/assistant/` — `engine.ts` (`createAssistantEngine`),
@@ -5271,6 +5370,7 @@ Only the language model is replaced, by a script. This task's tests, its manual 
     key goes (pasted in, never committed);
   - starting the mocks and the app;
   - the first sign-in as the owner, and issuing staff passwords (FD-90);
+  - signing in as a staff member for the moments, because the owner is read only in the inbox (FD-100);
   - setting demo time to a weekday morning;
   - opening the simulator on a phone (its URL and token);
   - picking a patient for each moment, including how to find one due for a cleaning;
@@ -9257,6 +9357,12 @@ checks it with a dry run, stores it, and signs a single-use token bound to the p
 minutes. Only that person's tap on the card runs it, through the same paths the app already guards: FD-29's actions,
 FD-16's gate, FD-31's offers, FD-44's switch-on with its preview token, FD-16's pause. Proposals are tracked on the
 "Assistant proposals" pattern-3 workflow and audited.
+
+**Amendment from the access consultant** (`.agents/FD-25/consultant.md`, Q2, 2026-11-10 21:34). `ProposalKindDef` gains
+`staffMemberOnly: boolean`, true for `message`, `text_waitlist` and `action`. The owner making one gets `not_allowed`,
+so nothing reaches a patient as the owner. `pause_outreach` stays admin, owner included, as the emergency stop, and
+`workflow_on` keeps its access. Test: › "the owner cannot propose a message, a waitlist text or an action, and can still
+pause outreach".
 
 **Files.**
 - Create:
