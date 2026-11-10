@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { AuditLogPage } from '../features/audit';
+import { InboxRoute } from '../features/inbox';
 import { PatientsRoute } from '../features/patients';
 import { PatientPage } from '../features/patients/PatientPage';
 import { SchedulePage } from '../features/schedule';
@@ -18,6 +19,8 @@ export interface RouteDef {
 
 // One route per line, trailing commas: these lists merge with git's union driver.
 export const ADMIN_ROUTES: RouteDef[] = [
+  { pattern: '/inbox', title: 'Inbox', render: () => <InboxRoute /> },
+  { pattern: '/inbox/:id', title: 'Inbox', render: (p) => <InboxRoute id={p.id ?? ''} /> },
   { pattern: '/patients', title: 'Patients', render: () => <PatientsRoute /> },
   { pattern: '/patients/:id', title: 'Patient', back: '/patients', render: (p) => <PatientPage id={p.id ?? ''} /> },
   { pattern: '/staff', title: 'Team', render: () => <StaffPage /> },
@@ -27,6 +30,8 @@ export const ADMIN_ROUTES: RouteDef[] = [
 ];
 
 export const STAFF_ROUTES: RouteDef[] = [
+  { pattern: '/inbox', title: 'Inbox', render: () => <InboxRoute /> },
+  { pattern: '/inbox/:id', title: 'Inbox', render: (p) => <InboxRoute id={p.id ?? ''} /> },
   { pattern: '/patients', title: 'Patients', render: () => <PatientsRoute /> },
   { pattern: '/patients/:id', title: 'Patient', back: '/patients', render: (p) => <PatientPage id={p.id ?? ''} /> },
   { pattern: '/settings', title: 'Setup & settings', render: () => <SettingsPage /> },

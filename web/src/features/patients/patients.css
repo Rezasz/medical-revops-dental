@@ -516,6 +516,14 @@ body.sheet-open {
 .prow__what > span {
   overflow-wrap: anywhere;
 }
+/* A Conversations row is itself the link to its thread; it keeps the row's own colours. */
+a.prow__what {
+  color: inherit;
+  text-decoration: none;
+}
+a.prow__what:hover strong {
+  text-decoration: underline;
+}
 .prow__end {
   text-align: right;
   font-weight: 600;
