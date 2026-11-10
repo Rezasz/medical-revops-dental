@@ -3,7 +3,7 @@ status: active
 phase: FD · M0 Foundation → M1 Data and connectors
 next: FD-12, FD-90 (SEC) and FD-14 implementing · M4a contracts drafting
 tests: main · server 964 passed | 3 todo · web 113/113 · smoke 2/2 (2026-11-10 11:51, full gate after FD-6)
-updated: 2026-11-10 12:23 +04
+updated: 2026-11-10 12:35 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -25,18 +25,23 @@ published at https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (Next steps 6). D
 reuse-map.md).
 
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
-- FD-12 · Connector registry, role contracts, contract check, URL safety (SEC) — implementer (general-purpose opus
-  high, worktree) id `ae540efcca022fcd4`, dispatched 11:55 → `.agents/FD-12/report.md`; carries FD-11's re-review minors.
+- FD-12 · Connector registry, role contracts, contract check, URL safety (SEC) — implementer `ae540efcca022fcd4` done
+  12:27: 3 commits to `f145f65`, gate green (server 981 passed | 3 todo, web 113, smoke 2), plants connectors 19 +
+  integrations +4 (`report.md`). SEC review (general-purpose opus high) id `a946739d5c42b2b5e`, dispatched 12:28 → `review.md`. README's MCP
+  lines are mine at merge.
 - FD-14 · Conversation core (std) — `implementer` `a811629116ba89392` done 12:06: 1 commit `4450fe5`, gate green (server
   994 passed | 3 todo, web 113, smoke 2), report `.agents/FD-14/report.md` (171,866 tokens, 45 tool uses, 9.2 min). Review
   `a59ec7e68a184bddb` 12:15: CHANGES REQUIRED (M1 no opener for a patient thread without an inbound message, M2
   the actor type not in the barrel; m1–m7; plants 2/3), decision at the end of `review.md`. Fix 1 `a1f2e4348bdea5fd9` done 12:23: 3
-  commits to `5c105b5`, all 11 items, gate green (server 1003 passed | 3 todo). Narrow re-review (`reviewer`) id
-  `a19589fb1fa60c64b`, dispatched 12:23 → `rereview.md`; plan amendments to FD-14/16/22/23/24 done on main.
+  commits to `5c105b5`, all 11 items, gate green (server 1003 passed | 3 todo). Re-review `a19589fb1fa60c64b` 12:31: APPROVED,
+  plants 3/3; minors n1–n3 carried to FD-16's contract; plan mismatches fixed on main. Merging 12:33 (squash); plan amendments to FD-14/16/22/23/24 done on main.
 - FD-90 · Staff password sign-in and team management (SEC) — implementer `ac352bc085bf0b807` done 12:13: 3 commits to
   `f1d5789`, gate green (server 983 passed | 3 todo, web 113, smoke 2), report `.agents/FD-90/report.md` (239,072 tokens,
-  91 tool uses, 15.8 min). SEC review (general-purpose opus high) id `a5e874ed990899aa8`, dispatched 12:14 → `review.md`.
-  README sign-in lines are mine at merge.
+  91 tool uses, 15.8 min). SEC review `a5e874ed990899aa8` 12:32: CHANGES REQUIRED (B1 the must-change
+  hold bypassed by `/%61pi/…`; M1 the change route guesses outside the lockout; M2 the origin hook bypassed the same
+  way, predating FD-90; m1–m4; reviewer plants 0/2), decision at the end of `review.md`. Fix 1 (general-purpose opus
+  high, same worktree) dispatching 12:35 → `fix1-report.md`. README sign-in lines and the spec's accepted disclosure
+  are mine at merge.
   FD-12 and FD-90 each add one line to `contracts/audit.ts` and `web/src/features/audit/labels.ts`: keep both at
   merge. New routes go in `server/test/access.ts` (FD-90: staff login PUBLIC, password change STAFF_MEMBER_ONLY,
   temporary password ADMIN_ONLY).
@@ -91,14 +96,14 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-4 | Theme (light/dark), brand and navigation shell | done | 2026-11-10 07:12 | 2026-11-10 07:58 |
 | FD-5 | Audit log | done | 2026-11-10 09:58 | 2026-11-10 10:54 |
 | FD-6 | Staff, roles, break-glass owner, Atlantic staff seed | done | 2026-11-10 10:56 | 2026-11-10 11:50 |
-| FD-90 | Staff password sign-in and team management | review | 2026-11-10 11:55 | |
+| FD-90 | Staff password sign-in and team management | fix | 2026-11-10 11:55 | |
 | FD-91 | Mock Dentrix visit history before the window | done | 2026-11-10 08:46 | 2026-11-10 09:30 |
 | FD-7 | Mocks process skeleton and in-process harness | done | 2026-11-10 08:27 | 2026-11-10 09:03 |
 | FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | done | 2026-11-10 06:34 | 2026-11-10 07:09 |
 | FD-9 | PMS tool contract and mock Dentrix read tools | done | 2026-11-10 09:04 | 2026-11-10 09:30 |
 | FD-10 | Mock Dentrix write tools and change log | done | 2026-11-10 09:30 | 2026-11-10 10:07 |
 | FD-11 | Encrypted integrations store | done | 2026-11-10 10:56 | 2026-11-10 11:47 |
-| FD-12 | Connector registry, role contracts, contract check, URL safety | active | 2026-11-10 11:55 | |
+| FD-12 | Connector registry, role contracts, contract check, URL safety | review | 2026-11-10 11:55 | |
 | FD-13 | Mock SMS and email providers | done | 2026-11-10 09:16 | 2026-11-10 09:54 |
 | FD-14 | Conversation core (patient and operations kinds), teams, labels | review | 2026-11-10 11:55 | |
 | FD-15 | Channel abstraction and signed inbound webhooks | todo | | |
@@ -204,6 +209,10 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   Amendments A1–A9 to FD-30, FD-34, FD-92 and the notes, A5 included: the after-hours greeting is sent while closed.
 
 ## Follow-ups
+- FD-90 review Q3: the Team page shows no password state (none, temporary, set, locked, void), and its key (PIN) and
+  lock (password) buttons look alike. A later Team page task shows the state and labels the buttons.
+- Deploy (FD-90 review, unverified): production trusts one proxy hop, so the app port must be reachable only through
+  Traefik; check the host's port bindings at deploy.
 - FD-6 review Q1: pushes addressed to "admin" reach only the owner's devices, not staff admins' (fails closed;
   only the leads core sends them, and it retires at FD-92). Any later admin push must address staff admins too.
 - FD-17 re-review minor 1 (`.agents/FD-17/rereview.md`): the simulator keeps the previous patient's email subject
