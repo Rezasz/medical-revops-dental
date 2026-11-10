@@ -6,7 +6,7 @@ import type { AppDeps } from './deps.js';
 import { loadEnvOrExit } from './env.js';
 import { loadDemoOffset } from './practice/demoTime.js';
 import { seedInstallProfile } from './seed/atlantic.js';
-import { wireServices } from './services.js';
+import { startBackgroundJobs, wireServices } from './services.js';
 
 const env = loadEnvOrExit();
 const log = createLogger(env);
@@ -21,6 +21,7 @@ if (seeded.skipped.length > 0) log.warn({ skipped: seeded.skipped }, 'seed_skipp
 // Stubs first so every field exists, then the real services replace them.
 const deps: AppDeps = { env, db, log, ...createStubServices() };
 wireServices(deps);
+const jobs = startBackgroundJobs(deps);
 
 const app = await buildApp(deps);
 await app.listen({ host: '0.0.0.0', port: env.PORT });
@@ -31,6 +32,7 @@ await deps.waSessions.restoreAll().catch((err: unknown) => log.error({ err }, 'w
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, async () => {
     log.info({ signal }, 'shutting down');
+    jobs.stop();
     await app.close();
     await deps.waSessions.stopAll().catch(() => {});
     await deps.tools.stop().catch(() => {});

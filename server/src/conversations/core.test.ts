@@ -241,6 +241,8 @@ describe('events', () => {
       { type: 'team', actor_kind: 'staff', actor_id: staff.id, detail: { from: null, to: 'front_desk' } },
       { type: 'assignee', actor_kind: 'staff', actor_id: staff.id, detail: { from: null, to: staff.id } },
       { type: 'assistant', actor_kind: 'assistant', actor_id: null, detail: { from: 'on', to: 'paused', until: '2026-11-11T09:00:00.000Z' } },
+      // the pause hands the conversation to people, which starts a promise (FD-23)
+      { type: 'promise', actor_kind: 'system', actor_id: null, detail: { kind: 'first_reply', due_at: expect.any(String) as string } },
       { type: 'identified', actor_kind: 'workflow', actor_id: null, detail: { patient_id: 'pat_00042', identity: 'verified', workflow: 'identify' } },
       { type: 'label_added', actor_kind: 'staff', actor_id: staff.id, detail: { label: 'vip' } },
       { type: 'label_removed', actor_kind: 'staff', actor_id: staff.id, detail: { label: 'vip' } },
@@ -566,10 +568,13 @@ describe('notes and drafts', () => {
     expect(codeOf(() => settleDraft(t.db, note.id, 'sent', by))).toBe('not_found');
     expect(getConversation(t.db, id)?.last_activity_at).toBe('2026-11-10T11:00:00.000Z');
 
-    expect(events(t, id).slice(-3)).toEqual([
+    // a pending draft is an approval promise (FD-23): it starts with the draft and ends when the draft is settled
+    expect(events(t, id).slice(-5)).toEqual([
       { type: 'note', actor_kind: 'staff', actor_id: staff.id, detail: { message_id: note.id } },
       { type: 'draft', actor_kind: 'assistant', actor_id: null, detail: { message_id: draft.id } },
+      { type: 'promise', actor_kind: 'system', actor_id: null, detail: { kind: 'approval', due_at: expect.any(String) as string } },
       { type: 'draft_settled', actor_kind: 'staff', actor_id: staff.id, detail: { message_id: draft.id, state: 'sent' } },
+      { type: 'promise', actor_kind: 'system', actor_id: null, detail: { kind: null } },
     ]);
   });
 

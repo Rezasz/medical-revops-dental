@@ -21,6 +21,14 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'integration.enable': 'Turned on an integration',
   'integration.disable': 'Turned off an integration',
   'integration.test': 'Tested an integration',
+  'team.create': 'Added a team',
+  'team.update': 'Edited a team',
+  'team.members': 'Changed a team\'s members',
+  'team.delete': 'Deleted a team',
+  'label.create': 'Added a label',
+  'label.update': 'Edited a label',
+  'label.delete': 'Deleted a label',
+  'promise_targets.update': 'Changed the reply-time targets',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */

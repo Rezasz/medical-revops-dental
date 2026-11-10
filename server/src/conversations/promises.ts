@@ -1,0 +1,381 @@
+// Reply-time promises (spec §6.11, §11.1): every conversation that waits on a person carries one due time, counted in
+// business minutes so the clock pauses while the practice is closed. The promise is derived from the conversation's
+// state and kept in its promise columns by recomputePromise, which core.ts calls in the same transaction as every
+// change that can move it; a sweeper marks the ones whose due has passed.
+
+import { z } from 'zod';
+import {
+  PRACTICE_TIME_ZONE,
+  type ConversationRow,
+  type EventDetail,
+  type IsoTime,
+  type PracticeProfile,
+  type PromiseKind,
+  type PromiseTarget,
+  type PromiseTargets,
+} from '../contracts.js';
+import { parseJson, type Db } from '../db/core.js';
+import type { AppDeps } from '../deps.js';
+import { now as clockNow } from '../lib/clock.js';
+import { localParts } from '../lib/time.js';
+import { addBusinessDays, addBusinessMinutes, businessMinutesBetween } from '../practice/hours.js';
+import { getPracticeProfile } from '../practice/profile.js';
+import { addEvent, assistantActive, getConversation } from './core.js';
+import { ConversationError, type Actor } from './types.js';
+
+export type { PromiseTarget, PromiseTargets };
+
+// ───────────── targets ─────────────
+
+export const DEFAULT_PROMISE_TARGETS: PromiseTargets = {
+  first_reply: { minutes: 15 },
+  urgent_first_reply: { minutes: 5 },
+  clinical_first_reply: { minutes: 30 },
+  next_reply: { minutes: 30 },
+  resolution: { business_days: 1 },
+  approval: { minutes: 15 },
+  exception: { business_days: 1 },
+};
+
+export const PROMISE_TARGET_NAMES = Object.keys(DEFAULT_PROMISE_TARGETS) as (keyof PromiseTargets)[];
+
+// Whole numbers, exactly one of the two units: minutes 1-10080 (a week), business days 1-10.
+const targetSchema = z.union([
+  z.strictObject({ minutes: z.number().int().min(1).max(10_080) }),
+  z.strictObject({ business_days: z.number().int().min(1).max(10) }),
+]);
+
+export const promiseTargetsSchema = z.strictObject({
+  first_reply: targetSchema,
+  urgent_first_reply: targetSchema,
+  clinical_first_reply: targetSchema,
+  next_reply: targetSchema,
+  resolution: targetSchema,
+  approval: targetSchema,
+  exception: targetSchema,
+});
+
+const TARGETS_KEY = 'promise_targets';
+
+/** The saved targets. A target that is missing or no longer valid takes its default, so a damaged row never stops a reply. */
+export function getPromiseTargets(db: Db): PromiseTargets {
+  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(TARGETS_KEY) as { value: string } | undefined;
+  const saved = parseJson<Record<string, unknown>>(row?.value, {});
+  const out = structuredClone(DEFAULT_PROMISE_TARGETS);
+  if (saved === null || typeof saved !== 'object') return out;
+  for (const name of PROMISE_TARGET_NAMES) {
+    const parsed = targetSchema.safeParse(saved[name]);
+    if (parsed.success) out[name] = parsed.data;
+  }
+  return out;
+}
+
+/** Validates, then saves. Throws on an invalid set and saves nothing. */
+export function setPromiseTargets(db: Db, t: PromiseTargets): void {
+  const valid = promiseTargetsSchema.parse(t);
+  db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').run(
+    TARGETS_KEY,
+    JSON.stringify(valid),
+  );
+}
+
+// ───────────── deriving the promise ─────────────
+
+export interface PromiseFacts {
+  /** when the conversation was last handed to people: the assistant left `on`, or the conversation was reopened */
+  handed_off_at: IsoTime | null;
+  last_staff_reply_at: IsoTime | null;
+  oldest_unanswered_inbound_at: IsoTime | null;
+  oldest_pending_draft_at: IsoTime | null;
+  team_key: string | null;
+  explicit: { kind: 'callback' | 'due'; due_at: IsoTime } | null;
+}
+
+export interface DerivedPromise {
+  kind: PromiseKind;
+  due_at: IsoTime;
+}
+
+/**
+ * The start plus a target, on the practice's open time. A profile that never opens cannot count business time; the
+ * promise then runs on the wall clock rather than a message failing to be recorded.
+ */
+function dueAfter(start: Date, target: PromiseTarget, p: PracticeProfile): Date {
+  try {
+    return 'minutes' in target ? addBusinessMinutes(start, target.minutes, p) : addBusinessDays(start, target.business_days, p);
+  } catch {
+    // degrade seam: addBusiness* throws only for a profile with no open day
+    const ms = 'minutes' in target ? target.minutes * 60_000 : target.business_days * 86_400_000;
+    return new Date(start.getTime() + ms);
+  }
+}
+
+/**
+ * The earliest due among the promises that apply, none for a resolved conversation (the rules are in the plan, FD-23).
+ * `now` only decides whether a paused assistant's pause has run out: it defaults to the clock.
+ */
+export function derivePromise(
+  c: ConversationRow,
+  facts: PromiseFacts,
+  targets: PromiseTargets,
+  p: PracticeProfile,
+  now: Date = clockNow(),
+): DerivedPromise | null {
+  if (c.status === 'resolved') return null;
+  if (facts.explicit) return { kind: facts.explicit.kind, due_at: facts.explicit.due_at };
+
+  // Listed in the order a tie is settled: the earlier one in this list wins.
+  const found: DerivedPromise[] = [];
+  const push = (kind: PromiseKind, start: IsoTime, target: PromiseTarget): void => {
+    found.push({ kind, due_at: dueAfter(new Date(start), target, p).toISOString() });
+  };
+
+  if (facts.oldest_pending_draft_at) push('approval', facts.oldest_pending_draft_at, targets.approval);
+
+  if (c.kind === 'patient' && !assistantActive(c, now.toISOString())) {
+    const handed = facts.handed_off_at ?? c.created_at;
+    const replied = facts.last_staff_reply_at !== null && facts.last_staff_reply_at >= handed;
+    if (!replied) {
+      const target = c.priority === 'urgent' ? targets.urgent_first_reply : facts.team_key === 'clinical' ? targets.clinical_first_reply : targets.first_reply;
+      push('first_reply', handed, target);
+    } else if (facts.oldest_unanswered_inbound_at) {
+      push('next_reply', facts.oldest_unanswered_inbound_at, targets.next_reply);
+    } else {
+      push('resolution', handed, targets.resolution);
+    }
+  }
+
+  if (c.kind === 'operations') push('due', c.created_at, targets.exception);
+
+  let best: DerivedPromise | null = null;
+  for (const f of found) if (best === null || f.due_at < best.due_at) best = f;
+  return best;
+}
+
+// A reply the gate blocked, or that failed to send, never reached the patient: it answers nothing (see the reply query).
+const STAFF_AUTHORS = "('staff', 'break_glass', 'business_phone')";
+
+/** Reads the facts derivePromise needs from the conversation's messages and events. */
+function readFacts(db: Db, c: ConversationRow, now: Date): PromiseFacts {
+  const events = db
+    .prepare("SELECT id, at, type, detail FROM conversation_events WHERE conversation_id = ? AND type IN ('assistant', 'status', 'reopened', 'promise_set') ORDER BY id")
+    .all(c.id) as { id: number; at: IsoTime; type: string; detail: string }[];
+
+  // One pass over the events, in order.
+  let inactiveSince: IsoTime | null = null; // when the assistant last left `on`
+  let pauseEnds: IsoTime | null = null; // the end of the pause that is running, when it has one
+  let resolved = false;
+  let reopenedAt: IsoTime | null = null;
+  let explicit: PromiseFacts['explicit'] = null;
+  for (const e of events) {
+    const d = parseJson<EventDetail>(e.detail, {});
+    if (e.type === 'assistant') {
+      // A pause that had ended by now means the assistant was back on: this change hands the conversation over afresh.
+      if (inactiveSince !== null && pauseEnds !== null && pauseEnds <= e.at) inactiveSince = null;
+      pauseEnds = null;
+      if (d.to === 'off') {
+        inactiveSince ??= e.at;
+      } else if (d.to === 'paused') {
+        const until = typeof d.until === 'string' ? d.until : null;
+        if (until !== null && until <= e.at) {
+          inactiveSince = null;
+        } else {
+          inactiveSince ??= e.at;
+          pauseEnds = until;
+        }
+      } else {
+        inactiveSince = null;
+      }
+    } else if (e.type === 'status') {
+      if (d.to === 'resolved') {
+        resolved = true;
+        explicit = null; // an explicit promise ends with the conversation
+      } else {
+        if (resolved) reopenedAt = e.at;
+        resolved = false;
+      }
+    } else if (e.type === 'reopened') {
+      // The same event wakes a snoozed conversation; only a resolved one starts again.
+      if (resolved) reopenedAt = e.at;
+      resolved = false;
+    } else if (e.type === 'promise_set') {
+      if (d.kind === 'callback' || d.kind === 'due') {
+        if (typeof d.due_at === 'string') explicit = { kind: d.kind, due_at: d.due_at };
+      } else if (d.kind === null) {
+        explicit = null;
+      }
+    }
+  }
+
+  // The column decides whether the assistant is active; the events only say since when. No event (a conversation
+  // that began without the assistant) counts from its creation.
+  let handed: IsoTime | null = inactiveSince ?? (assistantActive(c, now.toISOString()) ? null : c.created_at);
+  if (reopenedAt !== null && (handed === null || reopenedAt > handed)) handed = reopenedAt;
+
+  const reply = db
+    .prepare(`SELECT id, created_at FROM conversation_messages WHERE conversation_id = ? AND direction = 'out' AND author_kind IN ${STAFF_AUTHORS} AND (delivery IS NULL OR delivery NOT IN ('blocked', 'failed')) ORDER BY id DESC LIMIT 1`)
+    .get(c.id) as { id: number; created_at: IsoTime } | undefined;
+  const inbound = db
+    .prepare("SELECT created_at FROM conversation_messages WHERE conversation_id = ? AND direction = 'in' AND id > ? ORDER BY id LIMIT 1")
+    .get(c.id, reply?.id ?? 0) as { created_at: IsoTime } | undefined;
+  const draft = db
+    .prepare("SELECT MIN(created_at) AS at FROM conversation_messages WHERE conversation_id = ? AND kind = 'draft' AND draft_state = 'pending'")
+    .get(c.id) as { at: IsoTime | null };
+  const team =
+    c.team_id === null ? undefined : (db.prepare('SELECT key FROM teams WHERE id = ?').get(c.team_id) as { key: string } | undefined);
+
+  return {
+    handed_off_at: handed,
+    last_staff_reply_at: reply?.created_at ?? null,
+    oldest_unanswered_inbound_at: inbound?.created_at ?? null,
+    oldest_pending_draft_at: draft.at,
+    team_key: team?.key ?? null,
+    explicit,
+  };
+}
+
+const SYSTEM: Actor = { kind: 'system' };
+
+/**
+ * Re-derives the conversation's promise and writes the promise columns. A changed kind or due clears the breach
+ * stamp and writes one `promise` event; nothing changed writes nothing. Joins the caller's transaction.
+ */
+export function recomputePromise(db: Db, conversationId: number, now: Date): ConversationRow {
+  return db
+    .transaction((): ConversationRow => {
+      const c = getConversation(db, conversationId);
+      if (!c) throw new ConversationError('not_found');
+      const derived = derivePromise(c, readFacts(db, c, now), getPromiseTargets(db), getPracticeProfile(db), now);
+      const kind = derived?.kind ?? null;
+      const due = derived?.due_at ?? null;
+      if (kind === c.promise_kind && due === c.promise_due_at) return c;
+      db.prepare('UPDATE conversations SET promise_kind = ?, promise_due_at = ?, promise_breached_at = NULL WHERE id = ?').run(kind, due, conversationId);
+      addEvent(db, conversationId, 'promise', kind === null ? { kind: null } : { kind, due_at: due }, SYSTEM, now.toISOString());
+      return getConversation(db, conversationId) as ConversationRow;
+    })
+    .immediate();
+}
+
+/** Sets (or, with null, clears) the promise a person or workflow chose: a callback time, an item's due. */
+export function setExplicitPromise(db: Db, conversationId: number, p: { kind: 'callback' | 'due'; due_at: IsoTime } | null, actor: Actor): void {
+  let due: IsoTime | null = null;
+  if (p !== null) {
+    const ms = typeof p.due_at === 'string' ? Date.parse(p.due_at) : Number.NaN;
+    if ((p.kind !== 'callback' && p.kind !== 'due') || !Number.isFinite(ms)) throw new ConversationError('invalid_input');
+    due = new Date(ms).toISOString(); // one format, so stored times compare as text
+  }
+  db.transaction(() => {
+    const at = clockNow();
+    addEvent(db, conversationId, 'promise_set', p === null ? { kind: null } : { kind: p.kind, due_at: due }, actor, at.toISOString());
+    recomputePromise(db, conversationId, at);
+  }).immediate();
+}
+
+// ───────────── state ─────────────
+
+const AT_RISK_MINUTES = 5;
+const AT_RISK_SHARE = 0.25;
+
+function minutesOfDay(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number);
+  return (h ?? 0) * 60 + (m ?? 0);
+}
+
+/** The full length of the promise in open minutes, for the 25% rule; null when it has no target (a callback). */
+function targetMinutes(kind: PromiseKind, targets: PromiseTargets, due: Date, p: PracticeProfile): number | null {
+  const target = kind === 'first_reply' ? targets.first_reply
+    : kind === 'next_reply' ? targets.next_reply
+    : kind === 'resolution' ? targets.resolution
+    : kind === 'approval' ? targets.approval
+    : kind === 'due' ? targets.exception
+    : null;
+  if (target === null) return null;
+  if ('minutes' in target) return target.minutes;
+  // A business-day target is as long as that many open days; the due's own day stands in for them.
+  const { date, weekday } = localParts(due, PRACTICE_TIME_ZONE);
+  const hours = p.holidays.includes(date) ? null : p.hours[weekday];
+  return hours ? target.business_days * (minutesOfDay(hours.close) - minutesOfDay(hours.open)) : null;
+}
+
+/**
+ * Where the promise stands at `now`. `breached` once the sweeper stamped it or the due has passed; `at_risk` with five
+ * open minutes or fewer left, or a quarter of the target (the targets default to the standard ones).
+ * `business_minutes_left` rounds up, and is 0 once breached.
+ */
+export function promiseState(
+  c: Pick<ConversationRow, 'promise_kind' | 'promise_due_at' | 'promise_breached_at'>,
+  now: Date,
+  p: PracticeProfile,
+  targets: PromiseTargets = DEFAULT_PROMISE_TARGETS,
+): { state: 'none' | 'on_track' | 'at_risk' | 'breached'; business_minutes_left: number | null } {
+  if (c.promise_kind === null || c.promise_due_at === null) return { state: 'none', business_minutes_left: null };
+  const due = new Date(c.promise_due_at);
+  if (c.promise_breached_at !== null || due.getTime() < now.getTime()) return { state: 'breached', business_minutes_left: 0 };
+  const left = businessMinutesBetween(now, due, p);
+  const total = targetMinutes(c.promise_kind, targets, due, p);
+  const atRisk = left <= AT_RISK_MINUTES || (total !== null && left <= total * AT_RISK_SHARE);
+  return { state: atRisk ? 'at_risk' : 'on_track', business_minutes_left: Math.ceil(left) };
+}
+
+// ───────────── the sweeper ─────────────
+
+/**
+ * One sweep at `now`; answers how many breaches it marked. First it re-derives the promises of conversations whose
+ * assistant pause has run out (nothing writes at that moment, and the assistant answers again). Then it stamps every
+ * unresolved conversation whose due has passed, once, with one `promise_breached` event. The stamp is a single
+ * guarded UPDATE in its own transaction: a reply that moved the promise a moment ago is not stamped.
+ */
+export function sweepPromises(db: Db, now: Date): number {
+  const at = now.toISOString();
+  const lapsed = db
+    .prepare(
+      `SELECT id FROM conversations WHERE kind = 'patient' AND status != 'resolved' AND assistant = 'paused'
+         AND assistant_paused_until IS NOT NULL AND assistant_paused_until <= ?
+         AND promise_kind IN ('first_reply', 'next_reply', 'resolution')`,
+    )
+    .pluck()
+    .all(at) as number[];
+  for (const id of lapsed) recomputePromise(db, id, now);
+
+  const late = db
+    .prepare(
+      `SELECT id, promise_kind AS kind, promise_due_at AS due FROM conversations
+       WHERE status != 'resolved' AND promise_due_at IS NOT NULL AND promise_breached_at IS NULL AND promise_due_at < ?`,
+    )
+    .all(at) as { id: number; kind: PromiseKind; due: IsoTime }[];
+  let marked = 0;
+  for (const c of late) {
+    marked += db
+      .transaction((): number => {
+        const info = db
+          .prepare(
+            `UPDATE conversations SET promise_breached_at = ?
+             WHERE id = ? AND status != 'resolved' AND promise_breached_at IS NULL AND promise_kind = ? AND promise_due_at = ?`,
+          )
+          .run(at, c.id, c.kind, c.due);
+        if (info.changes === 0) return 0;
+        addEvent(db, c.id, 'promise_breached', { kind: c.kind }, SYSTEM, at);
+        return 1;
+      })
+      .immediate();
+  }
+  return marked;
+}
+
+/** Sweeps every minute (or `everyMs`) on the practice clock, so a demo-time jump moves it. The timer never keeps the process alive. */
+export function startPromiseSweeper(deps: AppDeps, everyMs = 60_000): { stop(): void } {
+  const timer = setInterval(() => {
+    try {
+      sweepPromises(deps.db, clockNow());
+    } catch (err) {
+      // the error class only: a message could carry a row's text
+      deps.log.error({ err: err instanceof Error ? err.name : 'error' }, 'promise sweep failed');
+    }
+  }, everyMs);
+  timer.unref();
+  return {
+    stop() {
+      clearInterval(timer);
+    },
+  };
+}

@@ -1,5 +1,6 @@
 import { createAiEngine } from './ai/index.js';
 import { createAgentPins } from './auth/pins.js';
+import { startPromiseSweeper } from './conversations/promises.js';
 import type { AppDeps } from './deps.js';
 import { createHandover } from './handover/index.js';
 import { createChatModel } from './llm/index.js';
@@ -29,4 +30,17 @@ export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
   deps.handover = createHandover(deps);
   deps.pins = createAgentPins(deps);
   deps.notifier = createNotifier(deps);
+}
+
+/**
+ * Starts the timers that keep derived data current (the promise sweeper, FD-23). main.ts calls it once after the
+ * services are wired and stops it first on shutdown; tests do not call it.
+ */
+export function startBackgroundJobs(deps: AppDeps): { stop(): void } {
+  const promises = startPromiseSweeper(deps);
+  return {
+    stop() {
+      promises.stop();
+    },
+  };
 }

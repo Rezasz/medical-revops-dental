@@ -19,6 +19,7 @@ import type {
 import { parseJson, type Db } from '../db/core.js';
 import { nowIso } from '../lib/clock.js';
 import { anyPhone } from '../lib/phone.js';
+import { recomputePromise } from './promises.js';
 import { ConversationError, type Actor, type InboundMessage, type InboundResult } from './types.js';
 
 export { ConversationError };
@@ -114,9 +115,9 @@ function writeEvent(db: Db, conversationId: number, type: string, detail: EventD
 }
 
 /** Appends an event of a later task's own type. Runs in the caller's transaction; the detail is checked, never stored if it holds text. */
-export function addEvent(db: Db, conversationId: number, type: string, detail: EventDetail, actor: Actor): EventRow {
+export function addEvent(db: Db, conversationId: number, type: string, detail: EventDetail, actor: Actor, at: IsoTime = nowIso()): EventRow {
   needConversation(db, conversationId);
-  return writeEvent(db, conversationId, type, detail, actor, nowIso());
+  return writeEvent(db, conversationId, type, detail, actor, at);
 }
 
 export function listEvents(db: Db, conversationId: number): EventRow[] {
@@ -272,6 +273,7 @@ export function recordInbound(db: Db, m: InboundMessage): InboundResult {
       at,
     });
     db.prepare('UPDATE conversations SET last_inbound_at = ?, last_activity_at = ?, updated_at = ? WHERE id = ?').run(at, at, at, id);
+    recomputePromise(db, id, new Date(at));
     return {
       conversation: toConversation(needConversation(db, id)),
       message: messageById(db, messageId),
@@ -323,6 +325,7 @@ export function recordOutbound(
     db.prepare(
       'UPDATE conversations SET last_activity_at = ?, updated_at = ?, last_outbound_at = CASE WHEN ? THEN ? ELSE last_outbound_at END WHERE id = ?',
     ).run(at, at, reached ? 1 : 0, at, conversationId);
+    recomputePromise(db, conversationId, new Date(at));
     return messageById(db, id);
   });
 }
@@ -352,6 +355,8 @@ export function setDelivery(db: Db, messageId: number, delivery: MessageRow['del
     if (row.delivery === 'pending' && (delivery === 'sent' || delivery === 'delivered' || delivery === 'read')) {
       db.prepare('UPDATE conversations SET last_outbound_at = ?, updated_at = ? WHERE id = ?').run(at, at, row.conversation_id);
     }
+    // A reply that failed to send no longer answers the patient, so the promise it had ended comes back.
+    if (delivery === 'failed') recomputePromise(db, row.conversation_id, new Date(at));
     return true;
   });
 }
@@ -382,6 +387,7 @@ function addInternal(db: Db, conversationId: number, kind: 'note' | 'draft', bod
     });
     db.prepare('UPDATE conversations SET last_activity_at = ?, updated_at = ? WHERE id = ?').run(at, at, conversationId);
     writeEvent(db, conversationId, kind, { message_id: id }, author, at);
+    if (kind === 'draft') recomputePromise(db, conversationId, new Date(at)); // a pending draft is an approval promise
     return messageById(db, id);
   });
 }
@@ -405,6 +411,7 @@ export function settleDraft(db: Db, messageId: number, state: 'sent' | 'discarde
     const at = nowIso();
     db.prepare('UPDATE conversation_messages SET draft_state = ?, updated_at = ? WHERE id = ?').run(state, at, messageId);
     writeEvent(db, row.conversation_id, 'draft_settled', { message_id: messageId, state }, actor, at);
+    recomputePromise(db, row.conversation_id, new Date(at));
   });
 }
 
@@ -452,6 +459,7 @@ export function openOperationsItem(
       .run(item.ops_type, ref, item.title, JSON.stringify(item.payload ?? {}), item.priority ?? 'normal', teamId, at, at, at);
     const id = Number(info.lastInsertRowid);
     writeEvent(db, id, 'created', {}, actor, at);
+    recomputePromise(db, id, new Date(at)); // an item is due its exception target after it opens
     return { conversation: toConversation(needConversation(db, id)), created: true };
   });
 }
@@ -553,6 +561,8 @@ export function updateConversation(db: Db, id: number, patch: ConversationPatch,
       id,
     );
     for (const e of events) writeEvent(db, id, e.type, e.detail, actor, at);
+    // Status, priority, team and the assistant all move the promise; the events above are part of what it reads.
+    recomputePromise(db, id, new Date(at));
     return toConversation(needConversation(db, id));
   });
 }

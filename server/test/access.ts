@@ -52,6 +52,14 @@ export const ADMIN_ONLY: readonly ApiRoute[] = [
   'POST /api/integrations/:id/disable',
   'POST /api/integrations/:id/test',
   'POST /api/staff/:id/temporary-password',
+  'POST /api/teams',
+  'PATCH /api/teams/:id',
+  'PUT /api/teams/:id/members',
+  'DELETE /api/teams/:id',
+  'POST /api/labels',
+  'PATCH /api/labels/:id',
+  'DELETE /api/labels/:id',
+  'PUT /api/settings/promises',
 ];
 
 /** Routes that need a staff row (they were agent-only): staff of either role, never the owner. */
@@ -72,4 +80,7 @@ export const ANY_USER: readonly ApiRoute[] = [
   'POST /api/push/test',
   'GET /api/badge',
   'GET /api/categories',
+  'GET /api/teams',
+  'GET /api/labels',
+  'GET /api/settings/promises',
 ];
