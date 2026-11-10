@@ -2,6 +2,19 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 21:4x
+
+- 2026-11-10 21:1x · FD-24 merge: its re-review N1 (the reused-key plant aimed at a test the runner reads as broken)
+  was fixed at merge by aiming it at the route test, which the re-reviewer had run: 2 of 2 caught. N2, no concurrent
+  test, went into FD-30's contract, whose actions add awaits to that path (`0ddc057`).
+- 2026-11-10 21:07 · M6 consultant (`.agents/M6-contracts/decisions.md`), in the user's place; its recommendations on
+  Q1–Q6 accepted: an SMS STOP stops calls, a spoken opt-out stops calls only (Q1); Call back is a staff task (Q2);
+  voice stays off for real data until a transcript retention period is set at go-live, 90 days recommended (Q3); A1 and
+  A2 landed before FD-32 (Q4); FD-64 carries F1–F3 (Q5); FD-83 picks a fast model for voice (Q6).
+- 2026-11-10 20:56 · FD-24 review minors for later (`.agents/FD-24/review.md`): m2 a business-day due that
+  `addBusinessDays` clamped is measured from the wrong start (store the promise's start; FD-89); m4 the request log keeps a
+  non-numeric path id (redact `:id` segments in `createLogger`; FD-89).
+
 ## Moved 2026-11-10 21:26
 
 - FD-30 pre-dispatch · consultant general-purpose opus xhigh `a8197be81a99ed299` (E1, E2 20:59, E3 21:03: done, in the plan) dispatched 20:47 decides E1 opt-out intent

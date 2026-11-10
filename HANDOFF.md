@@ -41,7 +41,7 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   dispatched 21:2x from `82ed73e` (brief `.agents/FD-92/brief.md`) → its report as text, `red.log`, `progress.md`.
   Never at once with FD-98.
 - FD-100 · Inbox access rules (SEC; new, from the FD-25 access consultant) — implement general-purpose opus high
-  `PENDING-100`, isolation worktree, dispatched 21:4x from `BASE100` (brief `.agents/FD-100/brief.md`) → its report as
+  `ada6114a02da9bb15`, isolation worktree, dispatched 21:4x from `4cb3dcf` (brief `.agents/FD-100/brief.md`) → its report as
   text, `red.log`, `progress.md`. FD-92 merges first: both edit `gate/gate.test.ts` and `server/test/access.ts`.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1), FD-19 (`04e8725`), FD-16 (`57cfd9e`), FD-95 (`b226aa6`), FD-20 (`238bd2e`, then `472c47e` for its re-review's minor B), FD-22
@@ -229,6 +229,8 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 - Moved to `docs/handoff-archive.md` ("Moved 2026-11-10 21:06"): the 18:10 brand-kit decision (done in FD-97 and the
   Global Constraints), the 18:36 follow-ups, the vitest cache note, FD-23's n1/n2, and the FD-16 and media notes
   that E1–E3 now settle (FD-16's send window still uses real time before any real mode).
+- Moved to `docs/handoff-archive.md` ("Moved 2026-11-10 21:4x"): the FD-24 merge note, the M6 consultant's Q1–Q6 (in
+  the plan), and FD-24's review minors m2 and m4 (still open; FD-89 reads them).
 - Moved to `docs/handoff-archive.md` ("Moved 2026-11-10 21:26"): FD-24's in-flight history, the FD-30 consultant's
   dispatch and its 20:59 decision (now in FD-30's contract), and the 20:3x FD-92 decision (in FD-92's contract).
 - Earlier decisions (spec phase, plan, FD-5 and FD-53 rounds, the FD-31–FD-36, M3b, M4a and M4b contracts, FD-28's review) are in
@@ -270,16 +272,6 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   - The household last-name note is accepted. A pick needs exactly one hit, so twins fail closed, and within a family
     the first name adds no secret.
   - FD-30: a draft's approval runs `identify` before its actions (plan `b18c90d`).
-- 2026-11-10 21:1x · FD-24 merge: its re-review N1 (the reused-key plant aimed at a test the runner reads as broken)
-  was fixed at merge by aiming it at the route test, which the re-reviewer had run: 2 of 2 caught. N2, no concurrent
-  test, went into FD-30's contract, whose actions add awaits to that path (`0ddc057`).
-- 2026-11-10 21:07 · M6 consultant (`.agents/M6-contracts/decisions.md`), in the user's place; its recommendations on
-  Q1–Q6 accepted: an SMS STOP stops calls, a spoken opt-out stops calls only (Q1); Call back is a staff task (Q2);
-  voice stays off for real data until a transcript retention period is set at go-live, 90 days recommended (Q3); A1 and
-  A2 landed before FD-32 (Q4); FD-64 carries F1–F3 (Q5); FD-83 picks a fast model for voice (Q6).
 - 2026-11-10 21:12 · FD-97 re-review N1 (follow-up for the next task editing `web/src/brand.test.ts`, else FD-89): the
   fill-token test skips a whole rule whose selector text ends in `svg`, so `.price, .toast svg` or `.flow__svg` would hide a
   text colour; skip per comma part with `/(^|\s)svg$/` or allow-list `.toast svg`.
-- 2026-11-10 20:56 · FD-24 review minors for later (`.agents/FD-24/review.md`): m2 a business-day due that
-  `addBusinessDays` clamped is measured from the wrong start (store the promise's start; FD-89); m4 the request log keeps a
-  non-numeric path id (redact `:id` segments in `createLogger`; FD-89).
