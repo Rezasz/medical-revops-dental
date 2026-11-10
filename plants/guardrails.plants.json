@@ -1,0 +1,198 @@
+[
+  {
+    "id": "fold-keeps-diacritics",
+    "file": "server/src/assistant/guardrails/fold.ts",
+    "find": ".replace(/\\p{M}+/gu, '')",
+    "replace": ".replace(/(?!)/gu, '')",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "swelling-without-fever",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "if (swelling && fever) return",
+    "replace": "if (swelling) return",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "spanish-money-list-empty",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "money: ES_MONEY,",
+    "replace": "money: [],",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "dollar-sign-amount-dropped",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "String.raw`\\$ ?\\d[\\d,.]*`",
+    "replace": "String.raw`(?!)`",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "word-start-boundary-dropped",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "const B_START = '(?<![\\\\p{L}\\\\p{N}])';",
+    "replace": "const B_START = '';",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "human-name-ignored",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "return name ? wordsRegex([name]) : null;",
+    "replace": "return null;",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "money-outranks-emergency",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "['emergency', 'person_request', 'complaint', 'prescription', 'money']",
+    "replace": "['money', 'emergency', 'person_request', 'complaint', 'prescription']",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "emergency-card-not-urgent",
+    "file": "server/src/assistant/guardrails/cards.ts",
+    "find": "priority: 'urgent',",
+    "replace": "priority: 'normal',",
+    "test": "server/src/assistant/guardrails/cards.test.ts"
+  },
+  {
+    "id": "emergency-gated-by-langs",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "detectEmergency(folded, LANGS)",
+    "replace": "detectEmergency(folded, langs)",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "bare-amount-dropped",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "amountMatch(folded) ?? bareAmountMatch(folded)",
+    "replace": "amountMatch(folded)",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "plant-counted-without-baseline",
+    "file": "server/src/devtools/plants.ts",
+    "find": "if (!baseline.get(plant.test)) {",
+    "replace": "if (false) {",
+    "test": "server/src/devtools/plants.test.ts"
+  },
+  {
+    "id": "planted-file-not-restored",
+    "file": "server/src/devtools/plants.ts",
+    "find": "restore = () => writeFileSync(file, original);",
+    "replace": "restore = () => undefined;",
+    "test": "server/src/devtools/plants.test.ts"
+  },
+  {
+    "id": "flag-like-test-path-allowed",
+    "file": "server/src/devtools/plants.ts",
+    "find": " || p.startsWith('-')",
+    "replace": "",
+    "test": "server/src/devtools/plants.test.ts"
+  },
+  {
+    "id": "routine-bleeding-ignores-heavy-words",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "return ROUTINE_BLEEDING_RE.test(text) && !HEAVY_BLEEDING_RE.test(text);",
+    "replace": "return ROUTINE_BLEEDING_RE.test(text);",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "word-amounts-dropped",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "return wordAmount(folded);",
+    "replace": "return null;",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "price-range-dropped",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "${NUMBER}(?: ?[-–—] ?${NUMBER})?${NUMBER_AFTER}",
+    "replace": "${NUMBER}${NUMBER_AFTER}",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "signature-title-dropped",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "${who}${B_END}${title}",
+    "replace": "${who}${B_END}",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "sighup-not-handled",
+    "file": "server/src/devtools/plants.ts",
+    "find": "const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;",
+    "replace": "const SIGNALS = ['SIGINT', 'SIGTERM'] as const;",
+    "test": "server/src/devtools/plants.test.ts"
+  },
+  {
+    "id": "r3-f1-price-lead-tail-dropped",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "// \"Crown: 1200\", \"Crown - 1200\", \"The crown's 1200\": the lead may end in a colon, a dash, \"=\" or \"'s\".\nconst PRICE_LEAD = new RegExp(\n  `${B_START}(${alternation([...AMOUNT_PRICE_LEADS, ...AMOUNT_PROCEDURE_WORDS])})(?:'s| ?[:=\\\\-–—])? $`,\n  'u',\n);\n",
+    "replace": "const PRICE_LEAD = new RegExp(`${B_START}(${alternation([...AMOUNT_PRICE_LEADS, ...AMOUNT_PROCEDURE_WORDS])}) $`, 'u');\n",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "r3-f2-brushing-word-anywhere",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "const ROUTINE_BLEEDING_RE = new RegExp(`${B_START}(?:${alternation(ROUTINE_BLEEDING_LEADS)}) (?:(?:${alternation(ROUTINE_BLEEDING_PRONOUNS)}) )?(?:${alternation(ROUTINE_BLEEDING)})${B_END}`, 'u');\n",
+    "replace": "const ROUTINE_BLEEDING_RE = wordsRegex(ROUTINE_BLEEDING);\n",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "r3-f3-condition-runs-past-because",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "if (!DIAGNOSIS_CONDITION.test(conditionClause(folded, hit.index))) return hit[0];",
+    "replace": "if (!DIAGNOSIS_CONDITION.test(clauseBefore(folded, hit.index))) return hit[0];",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "r3-f4-promise-words-read-as-questions",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "// \"Our team will check whether your plan covers it\" asks, it does not promise: a question word in\n// the same clause, up to three words before the promise or inside it, cancels it. \"que\", \"see\" and\n// \"confirm\" also introduce a promise (\"le confirmo que su seguro cubre…\"), so they are not here.\nconst GUARANTEE_QUESTION_WORDS = [\n  'what', 'whether', 'if', 'how much', 'check', 'verify', 'review', 'si', 'cuanto', 'lo que',\n  'revisar', 'verificar',\n];\n",
+    "replace": "// \"Our team will check whether your plan covers it\" asks, it does not promise: a question word in\n// the same clause, up to three words before the promise or inside it, cancels it.\nconst GUARANTEE_QUESTION_WORDS = [\n  'what', 'whether', 'if', 'how much', 'check', 'see', 'verify', 'confirm', 'review', 'que', 'si', 'cuanto',\n  'revisar', 'verificar', 'confirmar',\n];\n",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "r3-f5-covered-in-any-plan-is-a-document",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "// \"is covered in our calendar\", \"is covered on the patient portal\" talk about a document; \"is covered\n// in your plan\" promises.\nconst COVERED_IN_DOCUMENT =\n  `(?! (?:in|on) (?:the|our|your|this|that|a|an) (?:[\\\\p{L}']+ )?(?:calendar|schedule|portal|email|letter|form|forms|chart|file|record|records|system|app|website|site|page|guide|faq|notes|summary|message)${B_END})`;\n",
+    "replace": "// \"is covered in our calendar\", \"is covered on the patient portal\" talk about a document.\nconst COVERED_IN_DOCUMENT = `(?! (?:in|on) (?:the|our|your|this|that|a|an)${B_END})`;\n",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "r3-f6-cuesta-price-only-before-a-noun",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "    moneyCost: costVerbRegex(lex.moneyCostVerbs),",
+    "replace": "    moneyCost: wordsRegex(lex.moneyCostVerbs, COST_VERB_NOT_BEFORE),",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "r3-m2-newline-and-emoji-marks-dropped",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "  // A line break or an emoji before the name is a sign-off mark too: \"Thanks so much\\nDana\".\n  const marks = [...SIGNOFF_MARKS.map(escapeRegex), '\\\\n', '\\\\p{Extended_Pictographic}'].join('|');\n",
+    "replace": "  const marks = SIGNOFF_MARKS.map(escapeRegex).join('|');\n",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "r3-m3-covered-adverbs-dropped",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "  'can be covered', ...COVERED_ADVERBS.flatMap((a) => [`is ${a} covered`, `are ${a} covered`]),\n",
+    "replace": "",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "r3-e1-post-op-bleeding-words-dropped",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "  'removed', 'taken out', 'pulled out', 'wisdom', 'root canal', 'oral surgery', 'stitches', 'socket', 'quitaron',\n  'sacaron', 'extrajeron', 'muela del juicio', 'endodoncia', 'puntos',\n",
+    "replace": "",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "r3-f3-dash-ends-condition",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "const CONDITION_END = new RegExp(`${B_START}(?:${alternation(CONDITION_ENDS)})${B_END}`, 'u');",
+    "replace": "const CONDITION_END = new RegExp(`[—–]| - |${B_START}(?:${alternation(CONDITION_ENDS)})${B_END}`, 'u');",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  }
+]
