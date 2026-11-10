@@ -4,7 +4,7 @@ import type { BlockKind, FreeInterval, Provider } from '../integrations/contract
 import type { LocalDate } from '../lib/time.js';
 import { DEFAULT_PRACTICE_PROFILE } from '../practice/profile.js';
 import { DEFAULT_SCHEDULING_RULES } from './rules.js';
-import { findSlots, reserveReleased, type SlotContext } from './slots.js';
+import { findSlots, isSlotAllowed, reserveReleased, type SlotContext } from './slots.js';
 
 // Invented providers: the finder reads kinds and ids, never names.
 const DENTIST = 'prov_d1';
@@ -340,5 +340,55 @@ describe('reserveReleased', () => {
 
   it('is never released without a release time', () => {
     expect(reserveReleased({ date: TODAY, hold_until: null }, new Date('2026-11-10T22:00:00Z'))).toBe(false);
+  });
+});
+
+describe('isSlotAllowed', () => {
+  it('isSlotAllowed accepts what findSlots could offer and refuses the rest', () => {
+    const free = dayFree(TOMORROW);
+    const wide = ctx({ rules: { max_offers: 200, spread_minutes: 0 } });
+    const types = ['prophy', 'crown_prep', 'crown_seat', 'filling', 'consult', 'emergency'] as const;
+    // Every candidate findSlots knows of, with rank, spread and max_offers out of the way, is allowed; and so is every
+    // offer under the real rules (which skips some of them for spread).
+    let checked = 0;
+    for (const type of types) {
+      for (const s of [...findSlots(free, req({ type }), wide), ...findSlots(free, req({ type }), ctx())]) {
+        expect(isSlotAllowed(free, s, type, ctx()), `${type} ${s.start}`).toBe(true);
+        checked += 1;
+      }
+    }
+    expect(checked).toBeGreaterThan(40);
+    // 07:45 is never offered under the real rules (within an hour of 07:30) but findSlots could offer it.
+    expect(starts(findSlots(free, req({ type: 'prophy' }), ctx()))).not.toContain('07:45');
+    const hyg = { date: TOMORROW, provider_id: HYGIENIST, operatory_id: 'op_hyg', block_id: `blk_${TOMORROW}_6` };
+    expect(isSlotAllowed(free, { ...hyg, start: '07:45', end: '08:45' }, 'prophy', ctx())).toBe(true);
+
+    const prep = { date: TOMORROW, provider_id: DENTIST, operatory_id: 'op_1', block_id: `blk_${TOMORROW}_1`, start: '08:00', end: '09:30' };
+    expect(isSlotAllowed(free, prep, 'crown_prep', ctx())).toBe(true);
+    const refused: Record<string, boolean> = {
+      // the rules: a block the type may not use, another provider kind, its length, the step
+      'prophy in a production block': isSlotAllowed(free, { ...prep, start: '08:00', end: '09:00' }, 'prophy', ctx()),
+      'crown prep in a hygiene block': isSlotAllowed(free, { ...hyg, start: '07:30', end: '09:00' }, 'crown_prep', ctx()),
+      'too short for the type': isSlotAllowed(free, { ...prep, end: '09:00' }, 'crown_prep', ctx()),
+      'too long for the type': isSlotAllowed(free, { ...hyg, start: '07:30', end: '09:00' }, 'prophy', ctx()),
+      'off the step': isSlotAllowed(free, { ...hyg, start: '07:40', end: '08:40' }, 'prophy', ctx()),
+      // Dentrix: time it does not report free, or free time that is not that block, room or day
+      'not free': isSlotAllowed(free.filter((f) => f.block_id !== hyg.block_id), { ...hyg, start: '07:30', end: '08:30' }, 'prophy', ctx()),
+      'past the free interval': isSlotAllowed(free, { ...hyg, start: '11:30', end: '12:30' }, 'prophy', ctx()),
+      'another block id': isSlotAllowed(free, { ...hyg, block_id: `blk_${TOMORROW}_7`, start: '07:30', end: '08:30' }, 'prophy', ctx()),
+      'another room': isSlotAllowed(free, { ...hyg, operatory_id: 'op_2', start: '07:30', end: '08:30' }, 'prophy', ctx()),
+      'another provider': isSlotAllowed(free, { ...hyg, provider_id: DENTIST, start: '07:30', end: '08:30' }, 'prophy', ctx()),
+      'another day': isSlotAllowed(free, { ...hyg, date: '2026-11-12', start: '07:30', end: '08:30' }, 'prophy', ctx()),
+      lunch: isSlotAllowed(dayFree(TOMORROW, [[DENTIST, 'op_1', '12:00', '13:00', 'lunch', null]]), { ...prep, block_id: `blk_${TOMORROW}_1`, start: '12:00', end: '12:30' }, 'consult', ctx()),
+      // the clock: notice, a held reserve, a holiday, a closed day
+      'inside the notice': isSlotAllowed(dayFree(TODAY), { ...hyg, date: TODAY, block_id: `blk_${TODAY}_6`, start: '09:30', end: '10:30' }, 'prophy', ctx()),
+      'held reserve': isSlotAllowed(free, { ...prep, block_id: `blk_${TOMORROW}_3`, start: '11:00', end: '12:00' }, 'filling', ctx()),
+      holiday: isSlotAllowed(free, { ...hyg, start: '07:30', end: '08:30' }, 'prophy', ctx({ profile: { holidays: [TOMORROW] } })),
+      'closed day': isSlotAllowed(dayFree('2026-11-14'), { ...hyg, date: '2026-11-14', block_id: 'blk_2026-11-14_6', start: '07:30', end: '08:30' }, 'prophy', ctx()),
+      'an emergency a day too far': isSlotAllowed(dayFree('2026-11-12'), { ...prep, date: '2026-11-12', block_id: 'blk_2026-11-12_3', start: '11:00', end: '11:30' }, 'emergency', ctx()),
+    };
+    expect(refused).toEqual(Object.fromEntries(Object.keys(refused).map((k) => [k, false])));
+    // The same reserve is an emergency's to take.
+    expect(isSlotAllowed(free, { ...prep, block_id: `blk_${TOMORROW}_3`, start: '11:00', end: '11:30' }, 'emergency', ctx())).toBe(true);
   });
 });

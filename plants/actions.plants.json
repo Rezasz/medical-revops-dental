@@ -1,0 +1,233 @@
+[
+  {
+    "id": "book-slot-tier-skipped",
+    "file": "server/src/actions/pms.ts",
+    "find": "  input: z.strictObject({ slot_id: SlotId }),\n  allowed: ALLOW.verified,",
+    "replace": "  input: z.strictObject({ slot_id: SlotId }),\n  allowed: ALLOW.any,",
+    "test": "server/src/actions/run.test.ts"
+  },
+  {
+    "id": "slot-signature-compare-skipped",
+    "file": "server/src/actions/slots.ts",
+    "find": "  if (given.length !== wanted.length || !timingSafeEqual(given, wanted)) return null;\n",
+    "replace": "",
+    "test": "server/src/actions/slots.test.ts"
+  },
+  {
+    "id": "slot-conversation-binding-ignored",
+    "file": "server/src/actions/slots.ts",
+    "find": "  if (s.conversation_id !== conversationId) return null;\n",
+    "replace": "",
+    "test": "server/src/actions/slots.test.ts"
+  },
+  {
+    "id": "slot-expiry-ignored",
+    "file": "server/src/actions/slots.ts",
+    "find": "  if (!(nowMs < s.expires_ms)) return null;\n",
+    "replace": "",
+    "test": "server/src/actions/slots.test.ts"
+  },
+  {
+    "id": "overview-balance-amount-kept",
+    "file": "server/src/actions/overview.ts",
+    "find": "    has_balance: extra.balance !== null && extra.balance.total_cents > 0,\n",
+    "replace": "    has_balance: extra.balance !== null && extra.balance.total_cents > 0,\n    balance_cents: extra.balance?.total_cents ?? 0,\n",
+    "test": "server/src/actions/redact.test.ts"
+  },
+  {
+    "id": "register-links-existing-record",
+    "file": "server/src/actions/pms.ts",
+    "find": "    if (same.value.matches.length > 0) return fail('existing_record');\n",
+    "replace": "    if (same.value.matches.length > 0) {\n      updateConversation(ctx.deps.db, ctx.conversation.id, { patient_id: same.value.matches[0]!.id, identity: 'verified' }, ASSISTANT);\n      return { ok: true, value: { registered: true } };\n    }\n",
+    "test": "server/src/actions/run.test.ts"
+  },
+  {
+    "id": "text-on-file-answer-differs",
+    "file": "server/src/actions/builtin.ts",
+    "find": "    if (findCrmPatientsByAddress(db, 'sms', phone).length === 0) return same;\n",
+    "replace": "    if (findCrmPatientsByAddress(db, 'sms', phone).length === 0) return { ok: true, value: {}, say: 'That number is not in our records.' };\n",
+    "test": "server/src/actions/run.test.ts"
+  },
+  {
+    "id": "dry-run-writes-booking",
+    "file": "server/src/actions/pms.ts",
+    "find": "    if (ctx.dryRun) return { ok: true, value: { booked: { appointment_id: null, label }, dry_run: true } };\n",
+    "replace": "",
+    "test": "server/src/actions/run.test.ts"
+  },
+  {
+    "id": "appointment-ownership-skipped",
+    "file": "server/src/actions/pms.ts",
+    "find": "  if (!visit || visit.patient_id !== r.patientId) return fail('not_found');\n",
+    "replace": "  if (!visit) return fail('not_found');\n",
+    "test": "server/src/actions/run.test.ts"
+  },
+  {
+    "id": "verify-lock-never-reached",
+    "file": "server/src/actions/identity.ts",
+    "find": "export const LOCK_AFTER = 3;\n",
+    "replace": "export const LOCK_AFTER = Number.MAX_SAFE_INTEGER;\n",
+    "test": "server/src/actions/identity.test.ts"
+  },
+  {
+    "id": "records-confirmation-skipped",
+    "file": "server/src/actions/pms.ts",
+    "find": "    if (!recordsConfirmed(ctx.deps.db, ctx.conversation.id, ctx.now) && !approvedByStaff(ctx)) return fail('needs_dob');\n",
+    "replace": "",
+    "test": "server/src/actions/identity.test.ts"
+  },
+  {
+    "id": "booking-status-not-confirmed",
+    "file": "server/src/actions/pms.ts",
+    "find": "  return visit !== undefined && visit.patient_id === r.patientId && LIVE.has(visit.status) && at(visit, s);\n",
+    "replace": "  return visit !== undefined;\n",
+    "test": "server/src/actions/run.test.ts"
+  },
+  {
+    "id": "trace-args-unmasked",
+    "file": "server/src/actions/run.ts",
+    "find": "args: maskArgs(traced, rawInput)",
+    "replace": "args: rawInput",
+    "test": "server/src/actions/run.test.ts"
+  },
+  {
+    "id": "other-channel-auto-linked",
+    "file": "server/src/actions/identity.ts",
+    "find": "  if (channelClass(c.channel) === 'other') {\n",
+    "replace": "  if (channelClass(c.channel) === 'other' && c.channel === null) {\n",
+    "test": "server/src/actions/identity.test.ts"
+  },
+  {
+    "id": "slot-allowed-ignores-block",
+    "file": "server/src/scheduling/slots.ts",
+    "find": "      c.slot.block_id === slot.block_id,\n  );",
+    "replace": "      true,\n  );",
+    "test": "server/src/scheduling/slots.test.ts"
+  },
+  {
+    "id": "reschedule-slot-type-ignored",
+    "file": "server/src/actions/pms.ts",
+    "find": "  if (wantType !== null && s.type !== wantType) return invalid(['slot_id']);\n",
+    "replace": "",
+    "test": "server/src/actions/run.test.ts"
+  },
+  {
+    "id": "household-pick-never-expires",
+    "file": "server/src/actions/identity.ts",
+    "find": "    if (picked && pickStands(db, c.id, now())) return { patient_id: c.patient_id, identity: 'verified' };\n",
+    "replace": "    if (picked) return { patient_id: c.patient_id, identity: 'verified' };\n",
+    "test": "server/src/actions/identity.test.ts"
+  },
+  {
+    "id": "verify-checks-linked-member-only",
+    "file": "server/src/actions/identity.ts",
+    "find": "      const household = members.length > 1 && !staffLinked(db, c);\n",
+    "replace": "      const household = false;\n",
+    "test": "server/src/actions/identity.test.ts"
+  },
+  {
+    "id": "lock-counted-per-thread",
+    "file": "server/src/actions/identity.ts",
+    "find": "      const failures = failuresOn(db, c.address, day);\n",
+    "replace": "      const failures = eventsOnDay(db, [c.id], 'identity_check', day).filter((r) => detailOf(r).result === 'no_match').length;\n",
+    "test": "server/src/actions/identity.test.ts"
+  },
+  {
+    "id": "register-unlimited-per-number",
+    "file": "server/src/actions/pms.ts",
+    "find": "      if (eventsOnDay(db, phoneThreadIds(db, phone), 'registration_check', today(ctx)).length > 0) return false;\n",
+    "replace": "      if (eventsOnDay(db, [ctx.conversation.id], 'registration_check', today(ctx)).length > 0) return false;\n",
+    "test": "server/src/actions/run.test.ts"
+  },
+  {
+    "id": "confirm-key-fixed-for-life",
+    "file": "server/src/actions/pms.ts",
+    "find": "idempotency_key: `confirm:${v.id}:${v.date}T${v.start}`",
+    "replace": "idempotency_key: `confirm:${v.id}`",
+    "test": "server/src/actions/run.test.ts"
+  },
+  {
+    "id": "confirm-trusts-replay",
+    "file": "server/src/actions/pms.ts",
+    "find": "    if (after?.patient_id !== r.patientId || after.status !== 'confirmed') return fail('expired');\n",
+    "replace": "",
+    "test": "server/src/actions/run.test.ts"
+  },
+  {
+    "id": "trace-keeps-unknown-keys",
+    "file": "server/src/actions/redact.ts",
+    "find": "    if (field === undefined) others += 1;\n    else masked[key] = maskField(key, value, field);\n",
+    "replace": "    masked[key] = field === undefined ? value : maskField(key, value, field);\n",
+    "test": "server/src/actions/run.test.ts"
+  },
+  {
+    "id": "book-and-move-share-key",
+    "file": "server/src/actions/pms.ts",
+    "find": "  return op === 'book' ? `slot:book:${hash}` : `slot:move:${op.move}:${hash}`;\n",
+    "replace": "  return `slot:${hash}`;\n",
+    "test": "server/src/actions/run.test.ts"
+  },
+  {
+    "id": "records-survives-relink",
+    "file": "server/src/actions/identity.ts",
+    "find": "    if (row.type === 'identified') return false;\n",
+    "replace": "",
+    "test": "server/src/actions/identity.test.ts"
+  },
+  {
+    "id": "verify-any-patient",
+    "file": "server/src/actions/identity.ts",
+    "find": "      const candidates = c.patient_id === null || household ? members : linked ? [linked] : [];\n",
+    "replace": "      const candidates = (db.prepare('SELECT id FROM crm_patients').pluck().all() as string[]).map((x) => getCrmPatient(db, x)!);\n",
+    "test": "server/src/actions/identity.test.ts"
+  },
+  {
+    "id": "unknown-name-traced",
+    "file": "server/src/actions/run.ts",
+    "find": "const traced = def ? def.name : 'unknown';",
+    "replace": "const traced = def ? def.name : name;",
+    "test": "server/src/actions/run.test.ts"
+  },
+  {
+    "id": "action-error-logs-message",
+    "file": "server/src/actions/run.ts",
+    "find": "deps.log.warn({ action: def.name, err_class: err instanceof Error ? err.name : typeof err }, 'action failed');",
+    "replace": "deps.log.warn({ action: def.name, err_class: err instanceof Error ? err.message : typeof err }, 'action failed');",
+    "test": "server/src/actions/run.test.ts"
+  },
+  {
+    "id": "text-on-file-logs-message",
+    "file": "server/src/actions/builtin.ts",
+    "find": "ctx.deps.log.warn({ action: 'text_number_on_file', err_class: err instanceof Error ? err.name : typeof err }, 'action send failed');",
+    "replace": "ctx.deps.log.warn({ action: 'text_number_on_file', err_class: err instanceof Error ? err.message : typeof err }, 'action send failed');",
+    "test": "server/src/actions/run.test.ts"
+  },
+  {
+    "id": "book-retry-ignores-type",
+    "file": "server/src/actions/pms.ts",
+    "find": "return isResult(own) ? own : own !== null && own.type === s.type;",
+    "replace": "return isResult(own) ? own : own !== null;",
+    "test": "server/src/actions/run.test.ts"
+  },
+  {
+    "id": "actions-load-cycle",
+    "file": "server/src/actions/pms.ts",
+    "find": "import { overviewForModel } from './overview.js';\n",
+    "replace": "import { overviewForModel } from './redact.js';\n",
+    "test": "server/src/actions/load-order.test.ts"
+  },
+  {
+    "id": "verify-household-staff-link-ignored",
+    "file": "server/src/actions/identity.ts",
+    "find": "      const household = members.length > 1 && !staffLinked(db, c);\n",
+    "replace": "      const household = members.length > 1;\n",
+    "test": "server/src/actions/identity.test.ts"
+  },
+  {
+    "id": "confirm-key-date-only",
+    "file": "server/src/actions/pms.ts",
+    "find": "idempotency_key: `confirm:${v.id}:${v.date}T${v.start}`",
+    "replace": "idempotency_key: `confirm:${v.id}:${v.date}`",
+    "test": "server/src/actions/run.test.ts"
+  }
+]

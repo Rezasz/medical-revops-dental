@@ -193,6 +193,45 @@ The server side of the inbox; the screens come next. Every route needs a signed-
 - Resolving waits until no draft awaits approval (409 `pending_draft`). Linking a patient marks the conversation's
   identity verified and is audited.
 
+## Assistant actions
+Everything the assistant can do to a conversation, a patient record or a visit is one catalog of actions in
+`server/src/actions/`. Each action says whether it reads or writes and which channel and identity tier it needs. It
+validates its input and can run dry. The model never passes a patient id: every action works on the conversation's
+own patient.
+- **Any conversation:** add a note or a label, set the priority, hand off to a team, check an insurance carrier, and
+  find times.
+- **A phone thread** (SMS, WhatsApp, voice): register a new patient from an unknown number, at most once per number per
+  practice day, and verify identity.
+- **Email, web chat, social and forms:** text the number on file. The answer is the same whether or not the number is
+  on file.
+- **A verified patient:** the patient overview; booking, moving, cancelling and confirming visits; and the waitlist. A
+  records request also needs the last name and date of birth confirmed in the last 30 minutes.
+
+**Identity.**
+- On a phone channel, a number on file for one patient links that patient as verified.
+- A number a household shares stays unverified until a name and the date of birth match exactly one member. The pick
+  lasts while the patient keeps writing within 30 minutes of each message, and never past the practice day.
+- Other channels are never linked automatically.
+- Three wrong answers in a practice day lock the number on its SMS, WhatsApp and voice threads until the next day. A
+  failed answer never says which field was wrong.
+
+**Booking.**
+- `find_slots` offers at most three times. Each is a signed slot id, valid for 30 minutes and bound to the conversation
+  and the visit type.
+- Booking checks the signature, re-reads Dentrix against the scheduling rules, and writes once per slot, so a retry
+  never books twice.
+- A booking or a confirm is reported only when Dentrix then reads the visit scheduled or confirmed.
+
+**What the model sees.**
+- The overview gives the first name, upcoming visits, the last visit, recall, open treatment as descriptions, the
+  insurance carrier and plan, preferences, and whether there is a balance or a medical alert.
+- It never gives amounts, notes, alert details, the date of birth, the address, phone, email or member id.
+- A trace keeps the argument keys from the action's schema, and their values only when they parse. It masks dates of
+  birth and phones, and counts other keys without naming them.
+- Logs carry ids and error classes only.
+
+**Dry run.** Every check runs, including fresh reads from Dentrix. No write, send, event or conversation change happens.
+
 ## Manual test (real phones)
 1. Link the business number. Create an agent and check the PIN arrives on WhatsApp. Sign in as the agent.
    Issue the agent a temporary password from Team, sign in with it, and set a new one.

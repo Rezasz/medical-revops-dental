@@ -1,5 +1,5 @@
 import { PRACTICE_TIME_ZONE, type AppointmentTypeRule, type PracticeProfile, type SchedulingRules, type Slot, type SlotRequest } from '../contracts.js';
-import type { FreeInterval, Provider } from '../integrations/contracts/pms.js';
+import type { AppointmentType, FreeInterval, Provider } from '../integrations/contracts/pms.js';
 import { addDays, localParts, weekdayOf, zonedInstant, type LocalDate } from '../lib/time.js';
 
 // The slot finder (spec §6.7): pure. Dentrix reports free time inside its blocks; this decides which of it a visit
@@ -172,4 +172,29 @@ export function findSlots(free: readonly FreeInterval[], req: SlotRequest, ctx: 
     if (!crowded) taken.push(c);
   }
   return taken.map((c) => c.slot);
+}
+
+/**
+ * Whether `findSlots` could offer this exact slot for the type (FD-29 re-checks a signed slot with it before booking):
+ * the same candidates, from the same free time, rules, hours, notice and reserve holds, with rank, spread and
+ * `max_offers` out of the way. Date, start, end, provider, room and block must all be one candidate's.
+ */
+export function isSlotAllowed(
+  free: readonly FreeInterval[],
+  slot: Pick<Slot, 'date' | 'start' | 'end' | 'provider_id' | 'operatory_id' | 'block_id'>,
+  type: AppointmentType,
+  ctx: SlotContext,
+): boolean {
+  const rule = ctx.rules.types.find((r) => r.type === type);
+  if (!rule) return false;
+  const req: SlotRequest = { type, from: slot.date, to: slot.date, provider_id: slot.provider_id };
+  return candidatesOf(free, req, ctx, rule).some(
+    (c) =>
+      c.slot.date === slot.date &&
+      c.slot.start === slot.start &&
+      c.slot.end === slot.end &&
+      c.slot.provider_id === slot.provider_id &&
+      c.slot.operatory_id === slot.operatory_id &&
+      c.slot.block_id === slot.block_id,
+  );
 }
