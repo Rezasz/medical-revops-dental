@@ -70,7 +70,7 @@ describe('buildFlow', () => {
 
   it('puts the type name in the AI lane and the messages in the send tooltips', () => {
     const flow = buildFlow(playbook);
-    expect(flow.lanes.map((l) => l.title)).toEqual(['Lead', 'AI · Off-plan', 'Lead Desk', 'Agent']);
+    expect(flow.lanes.map((l) => l.title)).toEqual(['Lead', 'AI · Off-plan', 'Medical RevOps', 'Agent']);
     const opening = node(flow, 'opening');
     expect(opening.kind === 'send' && opening.tip).toBe('Hi {lead_name}!');
     const handover = node(flow, 'handover');

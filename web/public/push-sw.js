@@ -1,4 +1,4 @@
-// Push notifications for Lead Desk, imported by the generated service worker (vite.config.ts → workbox.importScripts).
+// Push notifications for Medical RevOps, imported by the generated service worker (vite.config.ts → workbox.importScripts).
 // Payload from the server (server/src/push): { title, body, url, tag, badge }.
 
 self.addEventListener('push', (event) => {
@@ -8,7 +8,7 @@ self.addEventListener('push', (event) => {
   } catch {
     data = { body: event.data ? event.data.text() : '' };
   }
-  const shown = self.registration.showNotification(data.title || 'Lead Desk', {
+  const shown = self.registration.showNotification(data.title || 'Medical RevOps', {
     body: data.body || '',
     tag: data.tag || undefined,
     // A newer notification for the same lead replaces the old one and still alerts.

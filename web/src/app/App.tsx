@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { LoginPage } from '../features/login';
 import { api } from '../lib/api';
 import { loadLeadTypes } from '../lib/leadTypes';
@@ -8,7 +8,7 @@ import { Spinner } from '../ui';
 import { ADMIN_ROUTES, AGENT_ROUTES } from './routes';
 import { matchPath, navigate, usePathname } from './router';
 import { SessionProvider, useSession } from './session';
-import { ADMIN_TABS, AGENT_TABS, Shell } from './Shell';
+import { Shell, type ShellUser } from './Shell';
 
 function Routes() {
   const { me, loading } = useSession();
@@ -21,13 +21,19 @@ function Routes() {
     .find((m) => m.params !== null);
 
   const role = me?.role;
+  const [inbox, setInbox] = useState(0);
   useEffect(() => {
     if (!role) return;
     void syncPush();
     void loadLeadTypes();
     // The icon badge: refreshed while the app is open; pushes update it while it is closed.
     const tick = () => {
-      if (document.visibilityState === 'visible') api('GET /api/badge').then((r) => setBadge(r.count), () => {});
+      if (document.visibilityState === 'visible') {
+        api('GET /api/badge').then((r) => {
+          setBadge(r.count);
+          setInbox(r.count);
+        }, () => {});
+      }
     };
     tick();
     const timer = setInterval(tick, 30_000);
@@ -36,6 +42,7 @@ function Routes() {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', tick);
       setBadge(0);
+      setInbox(0);
     };
   }, [role]);
 
@@ -48,8 +55,11 @@ function Routes() {
   if (loading) return <Spinner />;
   if (!me) return <LoginPage />;
   if (!match) return <Spinner />;
+  const user: ShellUser = me.role === 'agent'
+    ? { name: `${me.agent.first_name} ${me.agent.last_name}`.trim(), roleLabel: 'Agent', role: 'agent' }
+    : { name: 'Admin', roleLabel: 'Administrator', role: 'admin' };
   return (
-    <Shell title={(split && match.r.deskTitle) || match.r.title} back={match.r.back} tabs={me.role === 'agent' ? AGENT_TABS : ADMIN_TABS}>
+    <Shell title={(split && match.r.deskTitle) || match.r.title} back={match.r.back} user={user} badges={{ inbox }}>
       {match.r.render(match.params ?? {})}
     </Shell>
   );

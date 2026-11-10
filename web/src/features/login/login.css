@@ -6,17 +6,20 @@
   justify-content: center;
   gap: 8px;
   padding: 24px 16px;
-  background: var(--card);
+  background: var(--surface);
 }
-.login__logo {
-  max-width: 260px;
-  width: 70%;
+.login__brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
 }
-.login__wordmark {
-  font-family: var(--font-head);
-  font-size: 28px;
-  letter-spacing: 0.12em;
-  color: var(--gold);
+.login__product {
+  margin: 8px 0 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+.login__practice {
   margin: 0;
 }
 .login .login__card {
@@ -35,7 +38,7 @@
 }
 .login__welcome h1 {
   font-size: 1.6rem;
-  color: var(--navy);
+  color: var(--accent-text);
 }
 
 .phone-field {
@@ -44,11 +47,11 @@
   min-height: 48px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--card);
+  background: var(--surface);
 }
 .phone-field:focus-within {
-  border-color: var(--navy);
-  box-shadow: 0 0 0 3px var(--navy-50);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-50);
 }
 .phone-field__prefix {
   padding: 0 12px 0 14px;
@@ -81,14 +84,14 @@
   place-items: center;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--card);
-  font-family: var(--font-head);
+  background: var(--surface);
+  font-family: var(--font-body);
   font-size: 1.3rem;
-  color: var(--navy);
+  color: var(--accent-text);
 }
 .pin__box--active {
-  border-color: var(--gold);
-  box-shadow: 0 0 0 3px var(--gold-50);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-50);
 }
 /* The real input covers the boxes: invisible, but it takes the taps, focus and autofill. */
 .pin__input {

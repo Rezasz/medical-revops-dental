@@ -1,41 +1,19 @@
-import { BarChart3, BookOpen, ChevronLeft, Inbox, ListChecks, Settings, Users, type LucideIcon } from 'lucide-react';
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { ChevronLeft, Menu } from 'lucide-react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { initials } from '../lib/format';
+import { SIDEBAR_QUERY, useMediaQuery } from '../lib/useMediaQuery';
+import { PRACTICE_NAME, PRODUCT_NAME } from './brand';
+import { BrandMark } from './BrandMark';
+import { drawerAfterWidthChange } from './drawer';
+import { navFor, type NavRole } from './nav';
 import { Link, navigate, usePathname } from './router';
-
-interface Tab {
-  to: string;
-  label: string;
-  icon: LucideIcon;
-}
-
-export const ADMIN_TABS: Tab[] = [
-  { to: '/leads', label: 'Leads', icon: Inbox },
-  { to: '/agents', label: 'Agents', icon: Users },
-  { to: '/playbooks', label: 'Playbooks', icon: BookOpen },
-  { to: '/reports', label: 'Reports', icon: BarChart3 },
-  { to: '/settings', label: 'Settings', icon: Settings },
-];
-
-export const AGENT_TABS: Tab[] = [
-  { to: '/my-leads', label: 'My leads', icon: ListChecks },
-  { to: '/settings', label: 'Settings', icon: Settings },
-];
-
-/** The crest in a white circle with a gold ring; a "P" monogram until crest.png is supplied. */
-export function Crest() {
-  const [failed, setFailed] = useState(false);
-  return (
-    <span className="topbar__crest">
-      {failed ? <span className="monogram">P</span> : <img src="/crest.png" alt="" onError={() => setFailed(true)} />}
-    </span>
-  );
-}
+import { useTheme } from './theme';
 
 const TopbarSlot = createContext<HTMLElement | null>(null);
 const InlineTopbar = createContext(false);
 
-/** Renders its children inside the navy top bar, under the title row (search on Leads, the lead's name on a lead). */
+/** Renders its children inside the top bar, under the title row (search on Leads, the lead's name on a lead). */
 export function TopbarExtra({ children }: { children: ReactNode }) {
   const slot = useContext(TopbarSlot);
   const inline = useContext(InlineTopbar);
@@ -48,29 +26,90 @@ export function TopbarInline({ children }: { children: ReactNode }) {
   return <InlineTopbar.Provider value={true}>{children}</InlineTopbar.Provider>;
 }
 
-export function Shell({ title, back, actions, tabs, children }: {
+export interface ShellUser {
+  name: string;
+  /** shown under the name, e.g. "Admin" */
+  roleLabel: string;
+  role: NavRole;
+}
+
+export function Shell({ title, back, actions, user, badges, children }: {
   title: string;
   /** path for the back arrow; omitted on top-level pages */
   back?: string;
   actions?: ReactNode;
-  tabs: Tab[];
+  user: ShellUser;
+  /** counts for items that declare a `badge` (GET /api/badge feeds `inbox`) */
+  badges: { inbox: number };
   children: ReactNode;
 }) {
   const path = usePathname();
+  const wide = useMediaQuery(SIDEBAR_QUERY);
+  const { theme, toggle } = useTheme();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [opened, setOpened] = useState(false);
+  const menuRef = useRef<HTMLButtonElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+  // At 1024px and up the sidebar is always there; the drawer state only matters below it.
+  const open = opened && !wide;
+  // Reaching the sidebar width closes the drawer for good, so narrowing again does not bring it back open.
+  useEffect(() => {
+    setOpened((o) => drawerAfterWidthChange(o, wide));
+  }, [wide]);
+
+  // Focus goes back to the menu button once the page behind the drawer is no longer inert.
+  const restoreFocus = useRef(false);
+  const close = useCallback((restore: boolean) => {
+    restoreFocus.current = restore;
+    setOpened(false);
+  }, []);
+  useEffect(() => {
+    if (open || !restoreFocus.current) return;
+    restoreFocus.current = false;
+    menuRef.current?.focus();
+  }, [open]);
+
+  // Navigating closes the drawer.
+  const lastPath = useRef(path);
+  useEffect(() => {
+    if (lastPath.current === path) return;
+    lastPath.current = path;
+    if (opened) close(true);
+  }, [path, opened, close]);
+
+  useEffect(() => {
+    if (!open) return;
+    const sidebar = sidebarRef.current;
+    (sidebar?.querySelector<HTMLElement>('a[aria-current="page"]') ?? sidebar?.querySelector<HTMLElement>('a'))?.focus();
+    document.body.classList.add('drawer-open');
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close(true);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.body.classList.remove('drawer-open');
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open, close]);
+
+  const groups = navFor(user.role);
   return (
     <div className="shell">
-      <header className="topbar">
+      <header className="topbar" inert={open}>
         <div className="topbar__row">
+          <button ref={menuRef} className="topbar__menu" aria-label="Open menu" aria-expanded={open} aria-controls="sidebar" onClick={() => setOpened(true)}>
+            <Menu size={20} />
+          </button>
           {back ? (
             <button className="topbar__back" aria-label="Back" onClick={() => (window.history.length > 1 ? window.history.back() : navigate(back))}>
               <ChevronLeft size={24} />
             </button>
           ) : (
-            <Crest />
+            <span className="topbar__mark">
+              <BrandMark size={30} />
+            </span>
           )}
           <div className="topbar__titles">
-            <span className="topbar__brand">PRIMA LUXURY</span>
             <span className="topbar__title">{title}</span>
           </div>
           {actions && <div className="topbar__actions">{actions}</div>}
@@ -78,29 +117,55 @@ export function Shell({ title, back, actions, tabs, children }: {
         <div className="topbar__extra" ref={setSlot} />
       </header>
       <TopbarSlot.Provider value={slot}>
-        <main className="page">{children}</main>
+        <main className="page" inert={open}>
+          {children}
+        </main>
       </TopbarSlot.Provider>
-      <nav className="tabbar" aria-label="Main">
-        {/* Shown only as the desktop sidebar's header. */}
-        <div className="tabbar__brand" aria-hidden>
-          <Crest />
-          <span className="topbar__titles">
-            <span className="topbar__brand">PRIMA LUXURY</span>
-            <span className="tabbar__app">Lead Desk</span>
+      {open && <button className="drawer-backdrop" aria-label="Close menu" tabIndex={-1} onClick={() => close(true)} />}
+      <aside id="sidebar" ref={sidebarRef} className={`sidebar ${open ? 'sidebar--open' : ''}`}>
+        <div className="sidebar__brand">
+          <BrandMark size={34} />
+          <span className="sidebar__names">
+            <span className="sidebar__product">{PRODUCT_NAME}</span>
+            <span className="sidebar__practice">{PRACTICE_NAME}</span>
           </span>
         </div>
-        <div className="tabbar__inner">
-          {tabs.map((t) => {
-            const active = path === t.to || path.startsWith(`${t.to}/`);
-            return (
-              <Link key={t.to} to={t.to} className={`tab ${active ? 'tab--active' : ''}`} aria-current={active ? 'page' : undefined}>
-                <t.icon size={22} strokeWidth={active ? 2.4 : 1.8} />
-                {t.label}
-              </Link>
-            );
-          })}
+        <nav aria-label="Main">
+          {groups.map(({ section, items }) => (
+            <div key={section.id}>
+              <div className="sidebar__label">{section.label}</div>
+              <div className="sidebar__nav">
+                {items.map((item) => {
+                  const active = path === item.path || path.startsWith(`${item.path}/`);
+                  const count = item.badge === 'inbox' ? badges.inbox : 0;
+                  return (
+                    <Link key={item.path} to={item.path} className={`nav-item ${active ? 'nav-item--active' : ''}`} aria-current={active ? 'page' : undefined}>
+                      <span className="nav-item__label">{item.label}</span>
+                      {count > 0 && (
+                        <span className="nav-badge" aria-label={`${count} waiting`}>
+                          {count > 99 ? '99+' : count}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+        <div className="sidebar__user">
+          <span className="avatar sidebar__avatar" aria-hidden>
+            {initials(user.name)}
+          </span>
+          <span className="sidebar__who">
+            <span className="sidebar__name">{user.name}</span>
+            <span className="sidebar__role">{user.roleLabel}</span>
+          </span>
+          <button className="theme-switch" onClick={toggle} aria-label={`Switch to the ${theme === 'dark' ? 'light' : 'dark'} theme`}>
+            {theme === 'dark' ? 'LIGHT' : 'DARK'}
+          </button>
         </div>
-      </nav>
+      </aside>
     </div>
   );
 }

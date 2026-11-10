@@ -1,9 +1,10 @@
-/* My WhatsApp: the QR sits in a gold frame with the crest in the middle. */
+/* My WhatsApp: the QR sits in an accent frame with the brand mark in the middle. A QR code needs a light
+   quiet zone in both themes, so these two backgrounds stay white. */
 .wa-qr-frame {
   align-self: center;
   width: min(100%, 264px);
   padding: 10px;
-  border: 2px solid var(--gold);
+  border: 2px solid var(--accent);
   border-radius: 20px;
   background: #fff;
 }
@@ -25,21 +26,20 @@
   transform: translate(-50%, -50%);
   border-radius: 50%;
   background: #fff;
-  border: 2px solid var(--gold);
+  border: 2px solid var(--accent);
   display: grid;
   place-items: center;
   overflow: hidden;
 }
-.wa-qr-crest img {
+.wa-qr-crest svg {
   width: 76%;
   height: 76%;
-  object-fit: contain;
 }
 .wa-status {
   margin: 0;
   text-align: center;
   font-weight: 700;
-  color: var(--orange);
+  color: var(--warning);
 }
 .wa-steps {
   list-style: none;
@@ -59,7 +59,7 @@
   padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--card);
+  background: var(--surface);
 }
 .wa-steps li::before {
   content: counter(step);
@@ -67,8 +67,8 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: var(--navy);
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   font-size: 0.75rem;
   font-weight: 700;
   display: grid;

@@ -7,8 +7,16 @@ import { PlaygroundPage } from '../features/playground';
 import { SettingsPage } from '../features/settings';
 import { Spinner } from '../ui';
 
-// Recharts is most of the bundle; only the admin's Reports tab pays for it.
+// Recharts is most of the bundle; only the admin's Reports page pays for it.
 const ReportsPage = lazy(() => import('../features/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })));
+
+function ReportsRoute() {
+  return (
+    <Suspense fallback={<Spinner />}>
+      <ReportsPage />
+    </Suspense>
+  );
+}
 
 export interface RouteDef {
   pattern: string;
@@ -20,22 +28,19 @@ export interface RouteDef {
   render: (params: Record<string, string>) => ReactNode;
 }
 
+// One route per line, trailing commas: these lists merge with git's union driver.
 export const ADMIN_ROUTES: RouteDef[] = [
-  { pattern: '/leads', title: 'Leads', render: () => <LeadsRoute /> },
-  { pattern: '/leads/:id', title: 'Lead', deskTitle: 'Leads', back: '/leads', render: (p) => <LeadsRoute id={Number(p.id)} /> },
-  { pattern: '/agents', title: 'Agents', render: () => <AgentsPage /> },
+  { pattern: '/leads', title: 'Inbox', render: () => <LeadsRoute /> },
+  { pattern: '/leads/:id', title: 'Lead', deskTitle: 'Inbox', back: '/leads', render: (p) => <LeadsRoute id={Number(p.id)} /> },
+  { pattern: '/agents', title: 'Team', render: () => <AgentsPage /> },
   { pattern: '/playbooks', title: 'Playbooks', render: () => <PlaybooksPage /> },
-  { pattern: '/reports', title: 'Reports', render: () => (
-      <Suspense fallback={<Spinner />}>
-        <ReportsPage />
-      </Suspense>
-    ) },
-  { pattern: '/settings', title: 'Settings', render: () => <SettingsPage /> },
-  { pattern: '/playground', title: 'Playground', back: '/settings', render: () => <PlaygroundPage /> },
+  { pattern: '/reports', title: 'Reports', render: () => <ReportsRoute /> },
+  { pattern: '/settings', title: 'Setup & settings', render: () => <SettingsPage /> },
+  { pattern: '/playground', title: 'Playground', render: () => <PlaygroundPage /> },
 ];
 
 export const AGENT_ROUTES: RouteDef[] = [
-  { pattern: '/my-leads', title: 'My leads', render: () => <MyLeadsPage /> },
+  { pattern: '/my-leads', title: 'My inbox', render: () => <MyLeadsPage /> },
   { pattern: '/my-leads/:id', title: 'Lead', back: '/my-leads', render: (p) => <MyLeadDetailPage id={Number(p.id)} /> },
-  { pattern: '/settings', title: 'Settings', render: () => <SettingsPage /> },
+  { pattern: '/settings', title: 'Setup & settings', render: () => <SettingsPage /> },
 ];

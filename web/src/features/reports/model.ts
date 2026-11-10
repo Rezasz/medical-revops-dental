@@ -3,16 +3,17 @@ import { SOURCE_LABELS, STATUS_LABELS } from '../../lib/format';
 
 // Pure helpers for the reports screens: date ranges, delta text and chart data. No DOM.
 
-/** Brand colours (spec §4) as hex, because chart libraries need literal colours. */
+/** Chart colours as CSS variables, so charts follow the light and dark theme (SVG attributes accept var()). */
 export const BRAND = {
-  navy: '#1F2A5E',
-  gold: '#B08D3C',
-  teal: '#0F7C83',
-  green: '#17784A',
-  orange: '#B45309',
-  muted: '#6B7290',
-  border: '#E5E7EF',
-  text: '#151B38',
+  accent: 'var(--accent)',
+  accent2: 'var(--accent-2)',
+  success: 'var(--success)',
+  warning: 'var(--warning)',
+  danger: 'var(--danger)',
+  muted: 'var(--muted)',
+  border: 'var(--border)',
+  text: 'var(--text)',
+  surface: 'var(--surface)',
 } as const;
 
 // ───────────── ranges ─────────────
@@ -73,7 +74,7 @@ export function perDayChart(rows: ReportOverview['per_day']) {
   return rows.map((r) => ({ date: r.date, label: dayLabel(r.date), leads: r.leads, qualified: r.qualified }));
 }
 
-const SOURCE_COLORS: Record<LeadSource, string> = { bayut: BRAND.navy, propertyfinder: BRAND.gold, whatsapp: BRAND.teal };
+const SOURCE_COLORS: Record<LeadSource, string> = { bayut: BRAND.accent, propertyfinder: BRAND.warning, whatsapp: BRAND.accent2 };
 
 export function sourceSlices(rows: ReportOverview['by_source']) {
   return SOURCES.flatMap((source) => {
@@ -84,13 +85,13 @@ export function sourceSlices(rows: ReportOverview['by_source']) {
 
 const STAGE_COLORS: Record<FunnelStage, string> = {
   new: BRAND.muted,
-  chatting: BRAND.navy,
-  qualified: BRAND.gold,
-  handed_over: BRAND.navy,
-  contacted: BRAND.teal,
-  viewing: BRAND.teal,
-  won: BRAND.green,
-  lost: BRAND.orange,
+  chatting: BRAND.accent,
+  qualified: BRAND.warning,
+  handed_over: BRAND.accent,
+  contacted: BRAND.accent2,
+  viewing: BRAND.accent2,
+  won: BRAND.success,
+  lost: BRAND.danger,
 };
 
 export function funnelBars(rows: ReportOverview['funnel']) {
@@ -117,7 +118,7 @@ export function ringData(rate: number | null) {
   if (rate === null) return [{ name: 'rest', value: 1, color: BRAND.border }];
   const r = Math.min(1, Math.max(0, rate));
   return [
-    { name: 'won', value: r, color: BRAND.green },
+    { name: 'won', value: r, color: BRAND.success },
     { name: 'rest', value: 1 - r, color: BRAND.border },
   ];
 }

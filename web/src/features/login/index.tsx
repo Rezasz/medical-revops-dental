@@ -1,5 +1,7 @@
 import { Lock } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
+import { PRACTICE_NAME, PRODUCT_NAME } from '../../app/brand';
+import { BrandMark } from '../../app/BrandMark';
 import { useSession } from '../../app/session';
 import { api } from '../../lib/api';
 import { Button, Card, Field, Notice, Segmented, useAction } from '../../ui';
@@ -35,7 +37,7 @@ function PinField({ value, onChange }: { value: string; onChange: (v: string) =>
           autoComplete="one-time-code"
         />
       </div>
-      <span className="field__hint">Your PIN comes by WhatsApp from the Prima number. Ask the admin for a new one.</span>
+      <span className="field__hint">Your PIN comes by WhatsApp from the practice number. Ask the admin for a new one.</span>
     </div>
   );
 }
@@ -49,19 +51,19 @@ function PhoneField({ value, onChange }: { value: string; onChange: (v: string) 
       </label>
       <div className="phone-field">
         <span className="phone-field__prefix" aria-hidden>
-          +971
+          +1
         </span>
         <input
           id={id}
           type="tel"
           inputMode="tel"
-          placeholder="50 123 4567"
+          placeholder="602 555 0123"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           autoComplete="tel"
         />
       </div>
-      <span className="field__hint">Without the leading zero. For another country, start with +.</span>
+      <span className="field__hint">Ten digits, no country code. For another country, start with +.</span>
     </div>
   );
 }
@@ -69,7 +71,6 @@ function PhoneField({ value, onChange }: { value: string; onChange: (v: string) 
 export function LoginPage() {
   const { refresh } = useSession();
   const [tab, setTab] = useState<Tab>('admin');
-  const [logoFailed, setLogoFailed] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
@@ -89,16 +90,16 @@ export function LoginPage() {
 
   return (
     <main className="login">
-      {logoFailed ? (
-        <p className="login__wordmark">PRIMA LUXURY</p>
-      ) : (
-        <img className="login__logo" src="/logo.png" alt="Prima Luxury" onError={() => setLogoFailed(true)} />
-      )}
+      <div className="login__brand">
+        <BrandMark size={56} />
+        <p className="login__product">{PRODUCT_NAME}</p>
+        <p className="login__practice muted">{PRACTICE_NAME}</p>
+      </div>
       <Card className="login__card">
         <form className="stack" onSubmit={submit}>
           <div className="login__welcome">
-            <h1 className="serif">Welcome back</h1>
-            <span className="muted">Sign in to the lead desk</span>
+            <h1>Welcome back</h1>
+            <span className="muted">Sign in to {PRODUCT_NAME}</span>
           </div>
           <Segmented
             label="Sign in as"

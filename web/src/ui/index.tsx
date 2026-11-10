@@ -75,14 +75,14 @@ export function CategoryName({ category }: { category: Category | null }) {
   return <>{typeLabel(useLeadTypes(), category)}</>;
 }
 
-/** "+971" for UAE numbers, else "+" and the first two digits: stands in for initials when a lead has no name. */
+/** "+1" for US numbers, else "+" and the first two digits: stands in for initials when a lead has no name. */
 function phoneBadge(phone: string): string {
   const digits = phone.replace(/\D/g, '');
-  return digits.startsWith('971') ? '+971' : `+${digits.slice(0, 2)}`;
+  return digits.startsWith('1') ? '+1' : `+${digits.slice(0, 2)}`;
 }
 
 /**
- * With `category` the avatar is a pale tint (gold off-plan, navy secondary, teal rental, grey when null);
+ * With `category` the avatar is a pale tint (amber off-plan, blue secondary, teal rental, grey when null);
  * without it the solid `tone` colour is used.
  */
 export function Avatar({ name, size = 40, tone = 'navy', category }: {
@@ -94,7 +94,7 @@ export function Avatar({ name, size = 40, tone = 'navy', category }: {
   const isPhone = /^\+?\d/.test((name ?? '').trim());
   const text = isPhone ? phoneBadge(name ?? '') : initials(name);
   const style: CSSProperties = { width: size, height: size, fontSize: size * (isPhone ? 0.27 : 0.38) };
-  if (category === undefined) style.background = tone === 'gold' ? 'var(--gold)' : tone === 'teal' ? 'var(--teal)' : 'var(--navy)';
+  if (category === undefined) style.background = tone === 'gold' ? 'var(--warning)' : tone === 'teal' ? 'var(--accent-2)' : 'var(--accent)';
   return (
     <span className={`avatar ${category === undefined ? '' : `avatar--${typeTint(category)}`}`} style={style} aria-hidden>
       {text}

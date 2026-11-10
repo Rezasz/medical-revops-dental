@@ -23,7 +23,7 @@ export function FlowDiagram({ playbook }: { playbook: PlaybookInput }) {
   const tip = opened && opened.kind === 'send' ? opened.tip : undefined;
 
   const summary = `Flow for ${playbook.label}: a lead arrives from a portal or WhatsApp, the AI asks ${playbook.fields.length} questions `
-    + `(${flow.requiredCount} required), marks it qualified, Lead Desk hands it to an agent or asks the admin for one, `
+    + `(${flow.requiredCount} required), marks it qualified, Medical RevOps hands it to an agent or asks the admin for one, `
     + 'and the agent takes it to contacted, viewing, won or lost.';
 
   return (

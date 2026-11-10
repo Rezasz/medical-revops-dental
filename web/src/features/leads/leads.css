@@ -1,4 +1,4 @@
-/* Search sits inside the navy top bar (rendered through TopbarExtra). */
+/* Search sits inside the top bar (rendered through TopbarExtra). */
 .topbar-search {
   position: relative;
 }
@@ -7,25 +7,25 @@
   left: 14px;
   top: 50%;
   transform: translateY(-50%);
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--muted);
   pointer-events: none;
 }
 .topbar-search input {
   width: 100%;
   min-height: 46px;
   padding: 0 16px 0 40px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid var(--border);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  color: #fff;
+  background: var(--surface-2);
+  color: var(--text);
   outline: none;
 }
 .topbar-search input::placeholder {
-  color: rgba(255, 255, 255, 0.78);
+  color: var(--muted);
 }
 .topbar-search input:focus {
-  border-color: var(--gold-300);
-  background: rgba(255, 255, 255, 0.2);
+  border-color: var(--accent);
+  background: var(--surface);
 }
 
 .chips-row {
@@ -100,11 +100,11 @@
   overflow-wrap: anywhere;
 }
 .field-missing {
-  color: var(--orange);
+  color: var(--warning);
   font-weight: 600;
 }
 
-/* Lead header inside the navy top bar. */
+/* Lead header inside the top bar. */
 .lead-head {
   display: flex;
   align-items: center;
@@ -117,7 +117,7 @@
   min-width: 0;
 }
 .lead-head__name {
-  font-family: var(--font-head);
+  font-family: var(--font-body);
   font-size: 1.1rem;
   font-weight: 600;
   overflow: hidden;
@@ -129,36 +129,37 @@
   align-items: center;
   gap: 6px;
   font-size: 0.8rem;
-  color: rgba(255, 255, 255, 0.85);
+  color: var(--muted);
 }
 .lead-head__dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #4ade80;
+  background: var(--success);
 }
 .lead-head__dot--paused {
-  background: #fbbf24;
+  background: var(--warning);
 }
 
 /* Conversation panel: collected chips, then the chat on the page background. */
 .chat-details {
-  background: var(--card);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 10px 12px;
 }
 
-/* Composer sticks above the tab bar while the chat is long. */
+/* Composer sticks to the bottom of the viewport while the chat is long. */
 .composer-wrap {
   position: sticky;
-  /* Flush with the tab bar: its own padding keeps the visual gap, so no message shows through it. */
-  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  /* Flush with the viewport edge, so no message shows through below it. The opaque background covers the
+     home-indicator strip, and the inset is added to the bottom padding instead. */
+  bottom: 0;
   z-index: 5;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 8px 8px 16px;
+  padding: 8px 8px calc(16px + env(safe-area-inset-bottom));
   margin: 0 -8px;
   background: var(--bg);
   border-radius: var(--radius) var(--radius) 0 0;
@@ -166,8 +167,8 @@
 
 /* Desktop split view: the list and the open lead scroll on their own, under a fixed top bar. */
 .lead-card--selected {
-  border-color: var(--gold);
-  box-shadow: 0 0 0 2px var(--gold-50);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-50);
 }
 @media (min-width: 1100px) {
   .shell:has(.leads-desk) {

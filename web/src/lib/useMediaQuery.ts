@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from 'react';
 
-/** The admin's desktop layout (sidebar, leads split view) starts here; the CSS uses the same widths. */
+/** From this width the navigation is a fixed sidebar; below it, a drawer. styles.css switches at the same width. */
+export const SIDEBAR_QUERY = '(min-width: 1024px)';
+
+/** The leads split view starts here; the CSS uses the same width. */
 export const DESK_SPLIT_QUERY = '(min-width: 1100px)';
 
 export function useMediaQuery(query: string): boolean {

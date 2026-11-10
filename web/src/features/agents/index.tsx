@@ -226,7 +226,7 @@ function AgentForm({ agent, onDone }: { agent: Agent | null; onDone: () => void 
             inputMode="tel"
             value={f.whatsapp}
             onChange={(v) => set('whatsapp', v)}
-            hint="With country code, e.g. +971501234567. The agent signs in with it."
+            hint="With country code, e.g. +16025550123. The agent signs in with it."
             autoComplete="off"
           />
           <div className="field">

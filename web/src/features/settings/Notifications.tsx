@@ -8,7 +8,7 @@ const SUB: Record<PushState, string> = {
   on: 'On: new leads and anything that needs you',
   off: 'Off',
   blocked: 'Blocked in this browser’s settings. Allow notifications for this site, then come back.',
-  'needs-install': 'On iPhone: tap Share, then “Add to Home Screen”, and open Lead Desk from there.',
+  'needs-install': 'On iPhone: tap Share, then “Add to Home Screen”, and open Medical RevOps from there.',
   unsupported: 'This browser cannot show notifications.',
 };
 

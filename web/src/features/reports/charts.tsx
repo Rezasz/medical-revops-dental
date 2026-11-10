@@ -21,15 +21,15 @@ import { CHART_ANIMATION_MS } from './motion';
 
 const TOOLTIP = {
   contentStyle: {
-    background: '#fff',
+    background: BRAND.surface,
     border: `1px solid ${BRAND.border}`,
     borderRadius: 10,
-    boxShadow: '0 4px 16px rgba(21, 27, 56, 0.1)',
+    boxShadow: 'var(--shadow)',
     fontSize: 13,
     color: BRAND.text,
   },
-  labelStyle: { fontWeight: 700, color: BRAND.navy },
-  cursor: { fill: 'rgba(31, 42, 94, 0.06)' },
+  labelStyle: { fontWeight: 700, color: BRAND.text },
+  cursor: { fill: 'var(--surface-2)' },
 } as const;
 
 const AXIS = { fontSize: 12, fill: BRAND.muted } as const;
@@ -49,12 +49,12 @@ export function LeadsAreaChart({ data, animate }: Animated & { data: ReportOverv
         <AreaChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
           <defs>
             <linearGradient id="rep-all" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={BRAND.navy} stopOpacity={0.35} />
-              <stop offset="100%" stopColor={BRAND.navy} stopOpacity={0.02} />
+              <stop offset="0%" stopColor={BRAND.accent} stopOpacity={0.35} />
+              <stop offset="100%" stopColor={BRAND.accent} stopOpacity={0.02} />
             </linearGradient>
             <linearGradient id="rep-qualified" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={BRAND.gold} stopOpacity={0.5} />
-              <stop offset="100%" stopColor={BRAND.gold} stopOpacity={0.05} />
+              <stop offset="0%" stopColor={BRAND.warning} stopOpacity={0.5} />
+              <stop offset="100%" stopColor={BRAND.warning} stopOpacity={0.05} />
             </linearGradient>
           </defs>
           <CartesianGrid stroke={BRAND.border} vertical={false} />
@@ -62,8 +62,8 @@ export function LeadsAreaChart({ data, animate }: Animated & { data: ReportOverv
           <YAxis allowDecimals={false} tick={AXIS} tickLine={false} axisLine={false} />
           <Tooltip {...TOOLTIP} />
           <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-          <Area type="monotone" dataKey="leads" name="All leads" stroke={BRAND.navy} strokeWidth={2} fill="url(#rep-all)" {...anim(animate)} />
-          <Area type="monotone" dataKey="qualified" name="Qualified" stroke={BRAND.gold} strokeWidth={2} fill="url(#rep-qualified)" {...anim(animate)} />
+          <Area type="monotone" dataKey="leads" name="All leads" stroke={BRAND.accent} strokeWidth={2} fill="url(#rep-all)" {...anim(animate)} />
+          <Area type="monotone" dataKey="qualified" name="Qualified" stroke={BRAND.warning} strokeWidth={2} fill="url(#rep-qualified)" {...anim(animate)} />
         </AreaChart>
       </ResponsiveContainer>
     </div>
@@ -138,9 +138,9 @@ export function LeaderboardChart({ rows, animate }: Animated & { rows: AgentRepo
           <YAxis allowDecimals={false} tick={AXIS} tickLine={false} axisLine={false} />
           <Tooltip {...TOOLTIP} />
           <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-          <Bar dataKey="contacted" name="Contacted" stackId="a" fill={BRAND.teal} {...anim(animate)} />
-          <Bar dataKey="viewing" name="Viewing" stackId="a" fill={BRAND.gold} {...anim(animate)} />
-          <Bar dataKey="won" name="Won" stackId="a" fill={BRAND.green} radius={[6, 6, 0, 0]} {...anim(animate)} />
+          <Bar dataKey="contacted" name="Contacted" stackId="a" fill={BRAND.accent2} {...anim(animate)} />
+          <Bar dataKey="viewing" name="Viewing" stackId="a" fill={BRAND.warning} {...anim(animate)} />
+          <Bar dataKey="won" name="Won" stackId="a" fill={BRAND.success} radius={[6, 6, 0, 0]} {...anim(animate)} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -176,7 +176,7 @@ export function AssignedColumns({ data, animate }: Animated & { data: AgentCardD
         <BarChart data={rows} margin={{ top: 4, right: 4, bottom: 0, left: 4 }}>
           <XAxis dataKey="label" hide />
           <Tooltip {...TOOLTIP} />
-          <Bar dataKey="assigned" name="Assigned" fill={BRAND.navy} radius={[4, 4, 0, 0]} {...anim(animate)} />
+          <Bar dataKey="assigned" name="Assigned" fill={BRAND.accent} radius={[4, 4, 0, 0]} {...anim(animate)} />
         </BarChart>
       </ResponsiveContainer>
     </div>

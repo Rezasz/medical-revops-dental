@@ -135,7 +135,7 @@ describe('chart shaping', () => {
 
   it('ringData splits the ring into rate and rest, and is empty without a rate', () => {
     expect(ringData(0.25)).toEqual([
-      { name: 'won', value: 0.25, color: BRAND.green },
+      { name: 'won', value: 0.25, color: BRAND.success },
       { name: 'rest', value: 0.75, color: BRAND.border },
     ]);
     expect(ringData(null)).toEqual([{ name: 'rest', value: 1, color: BRAND.border }]);

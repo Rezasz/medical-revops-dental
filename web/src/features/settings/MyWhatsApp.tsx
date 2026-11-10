@@ -1,5 +1,6 @@
 import type { WaMeResponse } from '@contracts';
 import { useEffect, useState } from 'react';
+import { BrandMark } from '../../app/BrandMark';
 import { api, errorMessage } from '../../lib/api';
 import { Button, Card, Notice, Spinner, Tag, useAction } from '../../ui';
 import './settings.css';
@@ -71,9 +72,9 @@ export function MyWhatsApp() {
               <div className="wa-qr-frame">
                 <div className="wa-qr-box">
                   <img className="wa-qr" src={me.qr_data_url} alt="WhatsApp link QR code" width={240} height={240} />
-                  {/* The QR carries error correction; the crest covers under 20% of its width. */}
+                  {/* The QR carries error correction; the brand mark covers under 20% of its width. */}
                   <span className="wa-qr-crest" aria-hidden>
-                    <img src="/crest.png" alt="" />
+                    <BrandMark size={28} />
                   </span>
                 </div>
               </div>

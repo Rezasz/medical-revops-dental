@@ -30,7 +30,7 @@ export interface FlowLane {
   title: string;
   y: number;
   h: number;
-  tone: 'navy' | 'gold' | 'teal' | 'green';
+  tone: 'accent' | 'warning' | 'accent-2' | 'success';
 }
 
 export interface Flow {
@@ -115,7 +115,7 @@ export function buildFlow(playbook: Pick<PlaybookInput, 'label' | 'fields' | 'op
   edges.push({ id: 'e-wa', points: [[waX, startY + EVENT_R], [waX, tasksY]] });
   edges.push({ id: 'e-personal', points: [[waX + 68, tasksY + TASK_H / 2], [356 - EVENT_R, tasksY + TASK_H / 2]] });
   const lane1H = tasksY + TASK_H + 20 - top;
-  lanes.push({ id: 'lane-lead', title: 'Lead', y: top, h: lane1H, tone: 'navy' });
+  lanes.push({ id: 'lane-lead', title: 'Lead', y: top, h: lane1H, tone: 'accent' });
 
   // Lane 2: the AI asks the playbook's fields until every required one is answered.
   top += lane1H;
@@ -150,7 +150,7 @@ export function buildFlow(playbook: Pick<PlaybookInput, 'label' | 'fields' | 'op
   task('qualify', 'task', MAIN_X, qualY, MAIN_W, 'Mark qualified', 'AI calls mark_qualified');
   edges.push({ id: 'e-yes', label: 'yes', points: [[MAIN_X, g1Y + GATE_R], [MAIN_X, qualY]] });
   const lane2H = qualY + TASK_H + 18 - top;
-  lanes.push({ id: 'lane-ai', title: `AI · ${truncate(playbook.label || 'Unnamed', 22)}`, y: top, h: lane2H, tone: 'gold' });
+  lanes.push({ id: 'lane-ai', title: `AI · ${truncate(playbook.label || 'Unnamed', 22)}`, y: top, h: lane2H, tone: 'warning' });
 
   // Lane 3: the server finds an agent, or asks the admin for one.
   top += lane2H;
@@ -167,7 +167,7 @@ export function buildFlow(playbook: Pick<PlaybookInput, 'label' | 'fields' | 'op
   edges.push({ id: 'e-agent-yes', label: 'yes', points: [[MAIN_X, g2Y + GATE_R], [MAIN_X, assignY]] });
   edges.push({ id: 'e-assign', points: [[SIDE_X - SIDE_W / 2, assignY + TASK_H / 2], [MAIN_X + MAIN_W / 2, assignY + TASK_H / 2]] });
   const lane3H = assignY + TASK_H + 18 - top;
-  lanes.push({ id: 'lane-team', title: 'Lead Desk', y: top, h: lane3H, tone: 'teal' });
+  lanes.push({ id: 'lane-team', title: 'Medical RevOps', y: top, h: lane3H, tone: 'accent-2' });
 
   // Lane 4: the agent's part.
   top += lane3H;
@@ -188,7 +188,7 @@ export function buildFlow(playbook: Pick<PlaybookInput, 'label' | 'fields' | 'op
   edges.push({ id: 'e-won', points: [[MAIN_X - GATE_R, g3Y], [wonX, g3Y], [wonX, endY - EVENT_R]] });
   edges.push({ id: 'e-lost', points: [[MAIN_X + GATE_R, g3Y], [lostX, g3Y], [lostX, endY - EVENT_R]] });
   const lane4H = endY + EVENT_R + 34 - top;
-  lanes.push({ id: 'lane-agent', title: 'Agent', y: top, h: lane4H, tone: 'green' });
+  lanes.push({ id: 'lane-agent', title: 'Agent', y: top, h: lane4H, tone: 'success' });
 
   return { width: FLOW_WIDTH, height: top + lane4H, lanes, nodes, edges, requiredCount };
 }

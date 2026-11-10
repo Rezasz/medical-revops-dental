@@ -13,13 +13,13 @@ export default defineConfig({
       registerType: 'autoUpdate',
       // Plugin-injected registerSW.js; avoids the workbox-window dependency of virtual:pwa-register.
       injectRegister: 'script',
-      includeAssets: ['logo.png', 'crest.png', 'favicon.png', 'apple-touch-icon.png'],
+      includeAssets: ['icon.svg', 'favicon.png', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Prima Lead Desk',
-        short_name: 'Lead Desk',
-        description: 'Prima Luxury Real Estate — WhatsApp lead desk',
-        theme_color: '#1F2A5E',
-        background_color: '#F4F5F9',
+        name: 'Medical RevOps',
+        short_name: 'RevOps',
+        description: 'AI front desk and practice operations for Atlantic Dental',
+        theme_color: '#1769c4', // --accent
+        background_color: '#f7f8fc', // --bg
         display: 'standalone',
         start_url: '/',
         icons: [

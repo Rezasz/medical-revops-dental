@@ -243,8 +243,8 @@ function IgnoreCard({ settings, onSaved }: { settings: SettingsResponse; onSaved
             rows={5}
             value={text}
             onChange={(v) => { setText(v); setSaved(false); }}
-            hint="One number per line, with country code, e.g. +971501234567"
-            placeholder="+971501234567"
+            hint="One number per line, with country code, e.g. +16025550123"
+            placeholder="+16025550123"
           />
           <div>
             <Button variant="gold" busy={save.busy} onClick={() => void save.run()}>

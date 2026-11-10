@@ -26,7 +26,7 @@
   }
 }
 .rep-tile {
-  background: var(--card);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
@@ -51,13 +51,13 @@
   letter-spacing: 0.03em;
 }
 .rep-stat__value {
-  font-family: var(--font-head);
+  font-family: var(--font-body);
   font-size: 1.35rem;
   font-weight: 600;
   color: var(--text);
 }
 .rep-stat__value--orange {
-  color: var(--orange);
+  color: var(--warning);
 }
 .rep-delta {
   font-size: 0.8rem;
@@ -65,10 +65,10 @@
   color: var(--muted);
 }
 .rep-delta--good {
-  color: var(--green);
+  color: var(--success);
 }
 .rep-delta--bad {
-  color: var(--orange);
+  color: var(--warning);
 }
 .rep-note {
   margin: -4px 2px 0;
@@ -142,7 +142,7 @@
   font-weight: 800;
 }
 .rep-row__waiting {
-  color: var(--orange);
+  color: var(--warning);
   font-size: 0.82rem;
   font-weight: 700;
 }
@@ -208,12 +208,12 @@
 }
 .rep-counts dd {
   margin: 0;
-  font-family: var(--font-head);
+  font-family: var(--font-body);
   font-size: 1.25rem;
   font-weight: 600;
 }
 .rep-agent__link {
   align-self: flex-start;
   font-weight: 800;
-  color: var(--navy);
+  color: var(--accent-text);
 }

@@ -36,29 +36,29 @@
   gap: 8px;
 }
 
-/* Gold add button floating above the tab bar. */
+/* Accent add button floating at the bottom corner. */
 .fab {
   position: fixed;
   z-index: 15;
   right: max(16px, calc((100vw - 760px) / 2 + 16px));
-  bottom: calc(var(--tabbar-h) + 16px + env(safe-area-inset-bottom));
+  bottom: calc(16px + env(safe-area-inset-bottom));
   width: 56px;
   height: 56px;
   border: 0;
   border-radius: 50%;
-  background: var(--gold);
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   display: grid;
   place-items: center;
   cursor: pointer;
-  box-shadow: 0 6px 16px rgba(176, 141, 60, 0.45);
+  box-shadow: var(--shadow);
 }
 /* Room for the button under the last card, and out of the toast's way. */
 .agents-list {
   padding-bottom: 64px;
 }
 body:has(.toast) .fab {
-  bottom: calc(var(--tabbar-h) + 88px + env(safe-area-inset-bottom));
+  bottom: calc(88px + env(safe-area-inset-bottom));
 }
 @media (min-width: 1024px) {
   /* .stack is declared later with the same weight; the doubled class wins. */
