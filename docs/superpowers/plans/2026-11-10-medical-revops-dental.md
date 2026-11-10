@@ -1236,8 +1236,8 @@ FD-17; this task exposes the functions it will call.
 - Modify: `server/src/mocks/modules.ts` (one line), `server/src/mocks/env.ts` (+ `MOCKS_APP_WEBHOOK_BASE`, a URL such
   as `http://localhost:3000/webhooks`; tests set it with `startMocks({ env })`). The messaging module declares
   `secrets: ['MOCK_SMS_API_KEY', 'MOCK_SMS_WEBHOOK_SECRET', 'MOCK_EMAIL_API_KEY', 'MOCK_EMAIL_WEBHOOK_SECRET']` (FD-7's
-  declared module secrets, read with `ctx.secret`); the harness generates them and returns them in its `env`, so app
-  tests can call and verify; `.env.example` (`MOCK_SMS_API_KEY=`, `MOCK_SMS_WEBHOOK_SECRET=`,
+  declared module secrets, read with `ctx.secret`); the harness generates them, and app tests read them with the
+  result's `ctx.secret(name)` (or pass fixed ones through `startMocks({ env })`); `.env.example` (`MOCK_SMS_API_KEY=`, `MOCK_SMS_WEBHOOK_SECRET=`,
   `MOCK_EMAIL_API_KEY=`, `MOCK_EMAIL_WEBHOOK_SECRET=`, `MOCKS_APP_WEBHOOK_BASE=`).
 
 **Interfaces produced.**
@@ -1274,6 +1274,16 @@ with `error_code: 'undeliverable'` for numbers ending `0199`; `bounced` for addr
 Webhooks go to `MOCKS_APP_WEBHOOK_BASE + '/sms/mock'` or `'/email/mock'`, signed with the channel's webhook secret,
 from an outbox kept in the mocks store, delivered in order per channel, retried after 1 s, 5 s, 30 s and 2 min, then
 marked dead (still listed). Logs carry ids only.
+
+- From FD-7's re-review (`.agents/FD-7/rereview.md`, minors 2–4): `simulateInboundSms` / `simulateInboundEmail` only
+  record the message in the store (the caller's `ctx` supplies the store and the clock); the messaging module's own
+  delivery step, started in its `register` with its own `ctx`, signs and posts the webhook — `ctx.secret` reads only
+  the declaring module's names, so a caller such as FD-17's sim module never needs the messaging secrets. The
+  `/admin/messaging/*` routes sit in the module's scope and add `bearerGuard(ctx.env.MOCKS_ADMIN_TOKEN)` as its
+  `onRequest` hook (FD-7's core guard covers only `/admin/clock` and `/admin/reset`). In `server/src/mocks/app.test.ts`,
+  the `{}` case of "a declared secret that is missing or short stops the boot…" switches to invented names
+  (`MOCK_TEST_ONLY_KEY`, `MOCK_TEST_ONLY_TOKEN`), so a shell holding the real values cannot make the boot succeed.
+  Test: › "a module that declares no secrets can simulate an inbound SMS, and the app receives it correctly signed".
 
 **Acceptance tests.**
 - `mockProvider.test.ts` › "a signed webhook verifies"; › "a wrong secret, a changed body, a missing header and a
@@ -1961,7 +1971,8 @@ app's brand tokens (copied values), and work at phone width.
 
 **Acceptance tests.**
 - `sim.test.ts` (through FD-7's `startMocks` with the Dentrix, messaging and sim modules, and a `node:http` receiver
-  standing in for the app's webhooks, set with `env: { MOCKS_APP_WEBHOOK_BASE }`; the token from the result's `env`) › "the simulator API needs its token" (none or wrong → 401 on every API route;
+  standing in for the app's webhooks, set with `env: { MOCKS_APP_WEBHOOK_BASE }`; the token from the result's
+  `ctx.secret('MOCKS_SIMULATOR_TOKEN')`) › "the simulator API needs its token" (none or wrong → 401 on every API route;
   the pages themselves load without it); › "an SMS from the simulator reaches the app's webhook and shows in the
   thread"; › "the thread shows what the practice sent back" (an `POST /sms/v1/messages` to the patient, as the app
   would send, appears after the inbound one); › "an email from a patient carries its subject and threading";
@@ -2066,7 +2077,7 @@ export function emailThreadFor(db: Db, conversationId: number): { subject: strin
 
 **Acceptance tests** (real database; unless said, the app listening on a random port and FD-7's `startMocks` with
 FD-13's messaging module and `env: { MOCKS_APP_WEBHOOK_BASE }` pointing at it; the provider keys and webhook secrets
-from the result's `env`).
+from the result's `ctx.secret(name)`).
 - `webhooks.test.ts` › "an inbound SMS from the mock opens a conversation and runs the handlers once" (FD-13's `POST
   /admin/messaging/sms` → the webhook → conversation `(sms, from)` holds the message; a test handler list sees it once);
   › "an inbound email keeps its subject, lower-cased address and Message-ID"; › "a sent SMS moves to delivered, an
