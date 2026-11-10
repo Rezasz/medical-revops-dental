@@ -138,7 +138,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-2 | Contracts by area, route registry, union merge | M0 | std | FD-1 | — |
 | FD-3 | Clock, practice profile and local time, US phone region, fictional-data mode | M0 | std | FD-2 | — |
 | FD-4 | Theme (light/dark), brand and navigation shell | M0 | std | FD-1 | — |
-| FD-5 | Audit log | M0 | SEC | FD-2, FD-3, FD-27 | 007 |
+| FD-5 | Audit log | M0 | SEC | FD-2, FD-3, FD-4, FD-27 | 007 |
 | FD-6 | Staff, roles, password sign-in, Atlantic staff seed | M0 | SEC | FD-4, FD-5 | 008 |
 | FD-7 | Mocks process skeleton and in-process harness | M0 | std | FD-2, FD-3 | — |
 | FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | M1 | std | — | — |
@@ -795,6 +795,172 @@ holidays none.
 **File map.** Reuse map §1 (`main.ts`, `env.ts`), §3 (`auth/`, `lib/`, `reports/`, `wa/`); `server/src/db/core.ts`;
 `server/src/db/settings.ts` (`getSettings`, `setSetting`, for the storage pattern); `server/src/lib/phone.ts`
 (`normalisePhone`, L8-18); `server/test/helpers.ts` (`testEnv`); `web/src/lib/format.ts`.
+
+### FD-5 · Audit log
+
+**Risk:** SEC · **Depends on:** FD-2, FD-3, FD-4, FD-27 · **Migration:** `007_audit_log.sql`
+
+**Task.** An append-only audit log in the database (spec §6.4, §6.12): who did what to which record, written by the
+server when it happens, readable only by admins. This task records sign-ins (every admin session is the env admin
+until FD-6, so it is recorded as break-glass), failed sign-ins, sign-outs, settings changes and staff (agent)
+management; later tasks add their own actions (patient record views and exports, secret changes, approvals, demo
+reset). Entries hold ids and keys only — never names, phone numbers, emails, message text, setting values or secrets.
+Entries are stamped with real time (`realNowMs()`), never demo time: it is a security record.
+
+**Files.**
+- Create: `server/migrations/007_audit_log.sql`, `server/src/audit/index.ts` (+test), `server/src/contracts/audit.ts`,
+  `server/src/routes/audit.ts` (+test), `web/src/features/audit/` (page, labels, test), `plants/audit.plants.json`.
+- Modify: the barrel and route registry (one line in each list), `server/src/routes/auth.ts` (admin and agent sign-in,
+  success and failure; sign-out), `server/src/routes/settings.ts` (every change), `server/src/routes/agents.ts`
+  (create, update, deactivate, activate, PIN issue), `web/src/app/routes.tsx` and `web/src/app/nav.ts` (one line
+  each: "Audit log", `/audit`, practice section, admin only).
+
+**Schema.** `audit_log(id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, actor_kind TEXT NOT NULL CHECK
+(actor_kind IN ('staff','break_glass','system','assistant','anonymous')), actor_id INTEGER, action TEXT NOT NULL,
+target_kind TEXT, target_id TEXT, detail TEXT NOT NULL DEFAULT '{}')`, an index on `(target_kind, target_id)`, and
+`BEFORE UPDATE` / `BEFORE DELETE` triggers raising `audit_log is append-only`.
+
+**Interfaces produced.**
+```ts
+// contracts/audit.ts — later tasks add their actions here, one line each
+export const AUDIT_ACTIONS = {
+  'session.sign_in': ['method'],                 // method: admin | pin
+  'session.sign_in_failed': ['method', 'reason'], // reason: bad_credentials | locked | inactive
+  'session.sign_out': [],
+  'settings.change': ['key'],
+  'staff.create': [],
+  'staff.update': ['fields'],                    // comma list of field names
+  'staff.deactivate': [],
+  'staff.activate': [],
+  'staff.pin_issue': [],
+} as const satisfies Record<string, readonly string[]>;
+export type AuditAction = keyof typeof AUDIT_ACTIONS;
+export type AuditActorKind = 'staff' | 'break_glass' | 'system' | 'assistant' | 'anonymous';
+export type AuditDetail = Record<string, string | number | boolean | null>;
+export interface AuditEntryView { id: number; at: IsoTime; actor_kind: AuditActorKind; actor_id: number | null;
+  actor_name: string | null; action: AuditAction; target_kind: string | null; target_id: string | null; detail: AuditDetail }
+export interface AuditQuery { action?: string; actor_id?: string; target_kind?: string; target_id?: string; before?: string; limit?: string }
+export interface AuditPage { entries: AuditEntryView[]; next_before: number | null }
+export interface AuditApi { 'GET /api/audit': { query: AuditQuery; res: AuditPage } }
+export const AUDIT_ROUTES = ['GET /api/audit'] as const;
+// audit/index.ts
+export interface AuditInput { actor: { kind: AuditActorKind; id?: number | null }; action: AuditAction;
+  target?: { kind: string; id: string | number } | null; detail?: AuditDetail }
+export class AuditDetailError extends Error {}
+export function recordAudit(db: Db, entry: AuditInput): void; // throws AuditDetailError and writes nothing on a bad detail
+export function auditActorOf(user: SessionUser | null): AuditInput['actor']; // admin → break_glass; agent → staff + id; none → anonymous
+export function listAudit(db: Db, q: { action?: AuditAction; actorId?: number; targetKind?: string; targetId?: string; before?: number; limit: number }): AuditPage;
+```
+Detail rules, enforced in `recordAudit`: keys exactly from `AUDIT_ACTIONS[action]` (missing keys allowed, unknown keys
+throw); string values match `/^[A-Za-z0-9_.:,-]{1,64}$/`; numbers finite; booleans; null. The error message names the
+key, never the value. `GET /api/audit` is admin-only, newest first, `limit` default 50 and at most 200, `before` an
+id cursor; `actor_name` is the staff member's name (staff names may be shown to admins), "Owner (break-glass)",
+"System" or "Assistant".
+
+**Web.** `/audit`: a table (time in practice time, who, action label, target, detail keys and values), an action
+filter, "Load older", an empty state. Labels for every action live in `web/src/features/audit/labels.ts`.
+
+**Acceptance tests.**
+- `audit/index.test.ts` (real database) › "the audit log is append-only": UPDATE and DELETE on a row both throw
+  `audit_log is append-only`. › "stamps real time, not demo time": real clock frozen at T, demo offset +3 days → the
+  entry's `at` is T. › "accepts only the action's detail keys": `settings.change` with `{ key: 'llm_model' }` is
+  written; `{ value: 'x' }` throws. › "accepts only id-like values": `'Jane Doe'`, `'+16025550142'`,
+  `'jane@example.com'` and a 65-character string throw; `'llm_model'`, `42`, `true` and `null` pass. › "a rejected
+  entry writes nothing".
+- `routes/audit.test.ts` (the real app through `app.inject`) › "an admin sign-in is recorded as break-glass" (newest
+  entry `{ actor_kind: 'break_glass', action: 'session.sign_in', detail: { method: 'admin' } }`); › "a failed
+  sign-in is recorded without what was typed" (wrong password for username `someone` → `session.sign_in_failed`, and
+  no column of any row contains `someone` or the password); › "agent PIN sign-ins and failures are recorded against
+  the agent"; › "a settings change records the key, never the value" (set the LLM model to `model-x` → `{ key:
+  'llm_model' }`; no row contains `model-x`); › "staff management is recorded" (create → `staff.create` with target
+  `staff:<id>`; deactivate → `staff.deactivate`); › "only admins can read it" (agent 403, signed out 401);
+  › "newest first, paged by before, filtered by action" (60 entries → 50 and a cursor, then 10; a filter returns only
+  that action).
+- `web/src/features/audit/labels.test.ts` › "every action has a label".
+- `plants/audit.plants.json`, at least these, each naming the test that must catch it: drop the UPDATE trigger from
+  `007_audit_log.sql`; remove the detail key check; stamp `nowIso()` instead of real time; drop the admin guard on
+  `GET /api/audit`; remove the audit call from the admin sign-in route.
+
+**File map.** `server/src/routes/auth.ts`, `routes/settings.ts`, `routes/agents.ts` (current code); `server/src/http.ts`
+(guards); `server/src/db/core.ts` (`tx`, `nowIso`); the trigger pattern of an existing append-only table (`grep -rn
+"RAISE(ABORT" server/migrations`); `server/test/helpers.ts` (`buildTestApp`, `authCookie`); the barrel and registry
+(FD-2) and `web/src/app/routes.tsx` / `nav.ts` (FD-4).
+
+### FD-7 · Mocks process skeleton and in-process harness
+
+**Risk:** std · **Depends on:** FD-2, FD-3 · **Migration:** none (the mocks keep their own SQLite file)
+
+**Task.** The frame of the mocks process (spec §6.1): a second entry point of the server package,
+`node dist/mocks/main.js`, that will play Dentrix and the other outside systems. This task builds only the frame — its
+env, a Fastify app, a module registry, a document store with a change log on its own SQLite file, a helper that
+mounts an MCP server (Streamable HTTP, stateless) behind a bearer token, admin endpoints (health, clock, reset) — plus
+an in-process harness for tests and the isolation test. No mock system yet (FD-9 and later add modules).
+
+**Files.**
+- Create in `server/src/mocks/`: `main.ts`, `env.ts` (+test), `app.ts` (+test), `modules.ts` (`MOCK_MODULES`, one per
+  line; empty for now), `store.ts` (+test), `mcp.ts`, `harness.ts`, `isolation.test.ts`.
+- Modify: `.gitattributes` (+ `server/src/mocks/modules.ts merge=union`), `server/package.json` (script
+  `"start:mocks": "node dist/mocks/main.js"`), `.env.example` (the mocks variables, blank).
+
+**Interfaces produced.**
+```ts
+// env.ts — the mocks' own env, separate from the app's
+// MOCKS_PORT (default 4100), MOCKS_DATA_DIR (required), MOCKS_ADMIN_TOKEN (at least 32 chars),
+// MOCKS_SEED (integer, default 20261110), MOCKS_TIME_ZONE (default America/Phoenix), MOCKS_PUBLIC_URL (URL).
+export type MocksEnv; export function loadMocksEnvOrExit(source?: NodeJS.ProcessEnv): MocksEnv;
+// store.ts — documents by kind and id, plus a change log; the schema is created by the store itself (the mocks'
+// file is disposable: reset reseeds it)
+export interface MockChange { seq: number; kind: string; id: string; op: 'create' | 'update' | 'delete'; at: string }
+export interface MocksStore {
+  get<T>(kind: string, id: string): T | null;
+  list<T>(kind: string): T[];                         // ordered by id
+  put<T>(kind: string, id: string, doc: T): void;     // create or update; appends to the change log
+  remove(kind: string, id: string): void;             // appends a delete
+  changesSince(seq: number, kinds?: readonly string[]): MockChange[];
+  transaction<T>(fn: () => T): T;
+  reset(): void;                                      // documents and change log
+  close(): void;
+}
+export function openMocksStore(file: string): MocksStore; // ':memory:' allowed
+// app.ts
+export interface MockContext { env: MocksEnv; store: MocksStore; log: Logger; token(name: string): string; today(): string } // today: YYYY-MM-DD in MOCKS_TIME_ZONE, from lib/clock now()
+export interface MockModule { name: string; register(app: FastifyInstance, ctx: MockContext): void | Promise<void>; seed?(ctx: MockContext): void }
+export function buildMocksApp(opts: { env: MocksEnv; store: MocksStore; modules: readonly MockModule[]; tokens?: Record<string, string> }): Promise<FastifyInstance>;
+// mcp.ts
+export interface MockTool { name: string; description: string; input: z.ZodObject; handler(args: unknown, ctx: MockContext): unknown | Promise<unknown> }
+export class MockToolError extends Error { constructor(code: 'not_found' | 'invalid_args' | 'conflict' | 'unavailable', message?: string) }
+export function mountMcpServer(app: FastifyInstance, ctx: MockContext, opts: { path: string; name: string; token: string; tools: readonly MockTool[] }): void;
+// harness.ts — for tests only (app tests may import this one file)
+export function startMocks(opts?: { modules?: readonly MockModule[]; seed?: number }): Promise<{
+  url: string; adminToken: string; token(name: string): string; store: MocksStore; close(): Promise<void> }>;
+```
+Behaviour: a module's MCP token is env `MOCK_<NAME>_TOKEN` (at least 32 chars, read through `ctx.token(name)`; the
+harness generates them); `mountMcpServer` compares bearer tokens in constant time and answers 401 without one; each
+request gets a fresh stateless transport; arguments are validated by the tool's zod object (invalid → a tool error
+`invalid_args`, never a thrown request); results come back as JSON text content plus `structuredContent`; a
+`MockToolError` becomes `isError: true` with its code and no stack. Admin endpoints use `MOCKS_ADMIN_TOKEN`:
+`GET /health` (no token) → `{ ok: true, modules: [names] }`; `POST /admin/clock { offset_ms }` → `setDemoOffsetMs`;
+`POST /admin/reset` → `store.reset()` then every module's `seed`. Logs carry ids and error classes only.
+
+**Acceptance tests.**
+- `isolation.test.ts` › "app code never imports the mocks": no non-test file in `server/src` outside `mocks/`
+  imports from `server/src/mocks/` (tests may import `mocks/harness.ts`). › "the mocks import only lib,
+  integrations/contracts and packages": every relative import in a non-test file under `mocks/` resolves inside
+  `mocks/`, `lib/` or `integrations/contracts/`. Both first assert that `server/src/mocks/main.ts` exists (red on main).
+- `store.test.ts` (a real temp SQLite file) › "put, get and list round-trip and log changes"; › "changesSince filters
+  by sequence and kind"; › "a transaction that throws leaves nothing behind"; › "reset clears documents and changes".
+- `app.test.ts` (through `startMocks` with a test module that mounts an `echo` tool) › "an MCP tool answers over
+  Streamable HTTP with the right token" (SDK `Client` + `StreamableHTTPClientTransport`: `listTools` has `echo`;
+  `callTool` returns `{ text: 'hi' }`); › "a wrong or missing token gets 401"; › "invalid arguments come back as an
+  invalid_args tool error"; › "admin endpoints need the admin token, and the clock moves" (401 without; with it the
+  mocks' `now()` moves by the offset); › "reset empties the store and reseeds".
+- `env.test.ts` › "requires the data dir and a 32-character admin token; defaults the rest".
+- Manual: `pnpm --filter server build`, start `node server/dist/mocks/main.js` with a throwaway env in your scratch
+  folder, `curl /health`; paste the output.
+
+**File map.** `server/src/mcp/index.test.ts` (L1-60 and ~L240: how the tests serve MCP with the SDK, stateless
+Streamable HTTP); `server/src/app.ts` (`createLogger`, Fastify options); `server/src/main.ts` (boot pattern);
+`server/src/lib/clock.ts` and `lib/time.ts` (FD-3); `server/tsconfig.build.json` (what gets built).
 
 ---
 
