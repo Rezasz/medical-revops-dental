@@ -394,3 +394,182 @@ body.sheet-open {
     height: 32px;
   }
 }
+
+/* "Open full record" is a link styled as a small button. */
+.panel__actions a.btn {
+  text-decoration: none;
+}
+
+/* ───────── the patient page: one column, two from 1024px (header card left and sticky, sections right) ───────── */
+
+.patient-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.patient-page__head,
+.patient-page__sections {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.patient-head .panel__head {
+  padding-right: 0;
+}
+.patient-head__who h2 {
+  font-size: 1.2rem;
+  margin: 0;
+}
+.patient-head .panel-list--contact dt {
+  width: 84px;
+  flex: none;
+}
+@media (min-width: 1024px) {
+  .patient-page {
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+  .patient-page__head {
+    position: sticky;
+    /* Below the top bar. */
+    top: calc(var(--topbar-h) + 24px);
+  }
+}
+
+/* A section's rows: when and what on the left, the status, fee or amount on the right. */
+.psection .empty {
+  padding: 16px 0;
+}
+.prows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.prow {
+  display: grid;
+  /* Wide enough for "Sep 17, 2025" on one line. */
+  grid-template-columns: 6.8rem minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: start;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.prows > .prow:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.prow--two {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.prow__when,
+.prow__what {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.prow__what > span {
+  overflow-wrap: anywhere;
+}
+.prow__end {
+  text-align: right;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.prow__code {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+.prow__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+.prow__codes {
+  font-family: var(--font-mono);
+}
+.psection__more {
+  display: flex;
+  justify-content: center;
+  margin-top: 8px;
+}
+.plans {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.plan + .plan {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+.plan__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.plan__total {
+  margin-left: auto;
+  font-weight: 600;
+}
+
+/* Balance: a bar of the four aging buckets' shares, then the amounts. */
+.balance__total {
+  margin: 0 0 10px;
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.balance__bar {
+  display: flex;
+  height: 12px;
+  gap: 2px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.balance__seg {
+  flex-basis: 0;
+  min-width: 4px;
+}
+.balance__seg--0 {
+  background: var(--accent-2);
+}
+.balance__seg--1 {
+  background: var(--accent);
+}
+.balance__seg--2 {
+  background: var(--warning);
+}
+.balance__seg--3 {
+  background: var(--danger);
+}
+.balance__legend {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px 16px;
+}
+.balance__legend li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 2px 8px;
+  font-size: 0.88rem;
+}
+.balance__legend strong {
+  grid-column: 2;
+}
+.balance__swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}

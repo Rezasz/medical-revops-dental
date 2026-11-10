@@ -1,4 +1,4 @@
-import { PRACTICE_TIME_ZONE, VOICE_NOTE_TAG, type LeadSource, type LeadStatus } from '@contracts';
+import { PRACTICE_TIME_ZONE, VOICE_NOTE_TAG, type Channel, type LeadSource, type LeadStatus } from '@contracts';
 
 const TZ = PRACTICE_TIME_ZONE;
 
@@ -34,6 +34,17 @@ export const SOURCE_LABELS: Record<LeadSource, string> = {
   bayut: 'Bayut',
   propertyfinder: 'Property Finder',
   whatsapp: 'WhatsApp',
+};
+
+/** A conversation's channel in words (the patient page, the inbox). `voice` is a phone call. */
+export const CHANNEL_LABELS: Record<Channel, string> = {
+  sms: 'SMS',
+  whatsapp: 'WhatsApp',
+  email: 'Email',
+  webchat: 'Web chat',
+  voice: 'Call',
+  social: 'Social',
+  form: 'Form',
 };
 
 export function initials(name: string | null | undefined): string {

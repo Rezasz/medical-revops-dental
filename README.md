@@ -292,6 +292,10 @@ The patients API serves the CRM's copy of Dentrix to every signed-in user: staff
   record panel, a sheet on a phone. The panel shows the record, visits, treatment plans and conversations. Edit
   changes phone, email and contact preferences; Add creates a patient, or opens the one Dentrix already has. When
   Dentrix changed the patient while the form was open, the form takes Dentrix's copy and keeps the fields you edited.
+- **The patient page.** "Open full record" in the panel opens `/patients/:id`: the header card (born, insurance,
+  contact preferences, a "Medical alert" tag with no details, Edit) beside upcoming visits, visit history (20 at a time),
+  treatment plans with the open total, balance aging and conversations. Each section loads and fails on its own, with
+  Retry, so one failure never blanks the page. Opening it reads the record once, which refreshes and audits it.
 - **Audit.** Every record section viewed, every list (by filter, never the search text), every update (field names
   only) and every create is audited. An owner's view is audited as break-glass. Logs and errors carry ids and codes
   only.

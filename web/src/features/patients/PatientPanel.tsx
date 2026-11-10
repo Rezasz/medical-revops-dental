@@ -1,6 +1,7 @@
 import type { PatientRecord } from '@contracts';
 import { Pencil, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link } from '../../app/router';
 import { ApiError, api } from '../../lib/api';
 import { formatPhone, initials, practiceToday, shortDate, shortTime } from '../../lib/format';
 import { DESK_SPLIT_QUERY, useMediaQuery } from '../../lib/useMediaQuery';
@@ -10,7 +11,7 @@ import { LABEL_TEXT, PLAN_TYPE_LABELS, TAG_TONES, apiErrorText, balanceText, lab
 
 type Load = { state: 'loading' } | { state: 'gone' } | { state: 'error'; text: string } | { state: 'ready'; record: PatientRecord };
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+export function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="panel-row">
       <dt>{label}</dt>
@@ -57,6 +58,9 @@ function Body({ record, actions, onEdit, today }: { record: PatientRecord; actio
         <Button small variant="secondary" onClick={onEdit}>
           <Pencil size={14} aria-hidden /> Edit
         </Button>
+        <Link to={`/patients/${encodeURIComponent(p.id)}`} className="btn btn--secondary btn--small">
+          Open full record
+        </Link>
         {actions?.(record)}
       </div>
       <h4 className="section-label panel__label">Practice record</h4>
