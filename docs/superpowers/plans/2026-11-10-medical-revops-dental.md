@@ -170,7 +170,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-31 | Waitlist and cancellation fill | M3a | std | FD-29, FD-16, FD-30 | 016 |
 | FD-32 | Staff callbacks | M3a | std | FD-29, FD-23, FD-30 | 017 |
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | M3a | std | FD-30, FD-32 | — |
-| FD-34 | Playground with step trace | M3a | std | FD-30 | — |
+| FD-34 | Playground with step trace | M3a | std | FD-30 | 018 |
 | FD-35 | Today v1 | M3a | std | FD-24, FD-31 | — |
 | FD-36 | Demo 1 flows end to end; milestone gate | M3a | std | FD-17, FD-26, FD-33, FD-34, FD-35, FD-90, FD-92 | — |
 | FD-37 | Scenario editor with the @action picker | M3b | std | FD-36 | — |
@@ -1952,7 +1952,7 @@ mix, document kinds); FD-3's `lib/clock.ts` and `lib/time.ts`.
 simulator** — pick a fictional patient (or type a new number or email) and send the practice an SMS or an email as
 that patient, then watch what the practice sends back — and the **Dentrix appointment book** — a day view per provider
 with the blocks shaded by kind, held emergency reserves with their release time, bookings tagged "by assistant", and
-the day's incomplete notes with a **Sign** button (a mocks-only action; the app only ever asks staff to sign in
+the incomplete notes from visits on or before the day, with a **Sign** button (a mocks-only action; the app only ever asks staff to sign in
 Dentrix). Later tasks add their own simulator tabs (calls FD-63, reviews FD-70, ad leads FD-73, social FD-77).
 Binding a real WhatsApp number to a fictional patient belongs to the app's demo allowlist (FD-22), not this page.
 
@@ -1978,7 +1978,7 @@ img-src 'self' data:` and load nothing from other origins.
 ```ts
 // JSON API (all under /sim/api, bearer token)
 GET  /sim/api/patients?q=          → { patients: { id, name, phone, email }[] }   // ≤ 20; name, phone or email contains q
-GET  /sim/api/practice             → { name, sms_number, email }                   // the Dentrix practice's phone and email
+GET  /sim/api/practice             → { name, sms_number, email, time_zone }                   // the Dentrix practice's phone and email
 POST /sim/api/sms   { from, body }                     → { id }                         // simulateInboundSms to the practice number
 POST /sim/api/email { from, subject, text, in_reply_to? } → { id, message_id }          // simulateInboundEmail to the practice email
 GET  /sim/api/thread?channel=sms|email&party=          → { messages: MockMessage[] }    // both directions, oldest first, ≤ 200
@@ -3557,7 +3557,7 @@ socket", "Call us if it still hurts tomorrow\n- You have a cracked tooth").
   `server/src/contracts/assistant.ts` (+ the barrel line).
 - Modify: FD-27's `detect.ts` (the six inbound emergencies, additions only, with their tests); `services.ts` /
   `main.ts` (`deps.assistant` = the engine instead of `noopAssistant`); FD-24's `inbox/timeline.ts` (`EVENT_TEXT` lines
-  for `identity_check` and `assistant_turn`); `deps.ts` (`replyResponders` and `handoffOffers`, none by default); FD-24's `inbox/actions.ts`
+  for `identity_check` and `assistant_turn`); `deps.ts` (`replyResponders` and `handoffOffers`, none by default; `assistant` typed with `runDry`); FD-24's `inbox/actions.ts`
   (approving a draft runs its proposed actions first; discarding drops them). Model calls go through `deps.chatModel` with the configured model and no
   override (FD-83 adds a model per task).
 
@@ -3565,10 +3565,10 @@ socket", "Call us if it still hurts tomorrow\n- You have a cracked tooth").
 - `scenarios(id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, title TEXT NOT NULL, when_applies TEXT NOT NULL, steps
   TEXT NOT NULL, policy TEXT NOT NULL CHECK (policy IN ('auto','draft','human')), team_key TEXT, priority TEXT NOT NULL
   DEFAULT 'normal' CHECK (priority IN ('urgent','high','normal','low')), holding TEXT, completes_with TEXT, channels
-  TEXT NOT NULL DEFAULT '[]', enabled INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`.
+  TEXT NOT NULL DEFAULT '[]', openers TEXT NOT NULL DEFAULT '[]', enabled INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`.
 - `assistant_turns(id INTEGER PRIMARY KEY, conversation_id INTEGER NOT NULL REFERENCES conversations(id), started_at
   TEXT NOT NULL, finished_at TEXT, outcome TEXT NOT NULL CHECK (outcome IN ('replied','drafted','handed_off','blocked',
-  'skipped','failed')), scenario_key TEXT, policy TEXT, language TEXT, dry_run INTEGER NOT NULL DEFAULT 0, trace TEXT
+  'skipped','failed')), scenario_key TEXT, policy TEXT, language TEXT, trace TEXT
   NOT NULL, tokens_in INTEGER, tokens_out INTEGER, latency_ms INTEGER)`; index `(conversation_id, id)`.
 - `draft_actions(id INTEGER PRIMARY KEY, message_id INTEGER NOT NULL, seq INTEGER NOT NULL, name TEXT NOT NULL, input TEXT
   NOT NULL /* JSON as validated */, state TEXT NOT NULL CHECK (state IN ('proposed','done','failed','dropped')),
@@ -3579,7 +3579,7 @@ socket", "Call us if it still hurts tomorrow\n- You have a cracked tooth").
 // contracts/assistant.ts
 export type Policy = 'auto' | 'draft' | 'human';
 export interface Scenario { key: string; title: string; when_applies: string; steps: string; policy: Policy; team_key: string | null;
-  priority: Priority; holding: MessageKey | null; completes_with: CompletingAction | null; channels: Channel[]; enabled: boolean }
+  priority: Priority; holding: MessageKey | null; completes_with: CompletingAction | null; channels: Channel[]; openers: string[]; enabled: boolean }
 export type CompletingAction = 'book_slot' | 'reschedule_visit' | 'cancel_visit' | 'confirm_visit' | 'add_to_waitlist' | 'create_records_request';
 export interface AssistantSettings { name: string; job: string; guidelines: string[]; human_name: string; languages: Lang[];
   greetings: { text: string; chat: string; after_hours: string } }
@@ -3592,7 +3592,7 @@ export interface ReplyResponder { key: string; respond(c: ConversationRow, texts
 export interface HandoffOffer { card: GuardrailId; offer(c: ConversationRow, o: { lang: 'en' | 'es'; dryRun: boolean; signal: AbortSignal }):
   Promise<string | null> }  // deps.handoffOffers: FD-32's callback offer for the money card
 // assistant/scenarios.ts
-export const ScenarioInput: z.ZodObject;                       // key ^[a-z][a-z0-9_]{1,47}$; steps 1–4000; @mentions must be ACTIONS names
+export const ScenarioInput: z.ZodObject;                       // key ^[a-z][a-z0-9_]{1,47}$; steps 1–4000; @mentions must be ACTIONS names; openers ≤ 5, each 1–160
 export function listScenarios(db: Db): Scenario[];
 export function upsertScenario(db: Db, s: z.infer<typeof ScenarioInput>): Scenario;
 export function actionsIn(steps: string): string[];             // the @action mentions, in order, unique
@@ -3603,6 +3603,7 @@ export function getAssistantSettings(db: Db): AssistantSettings; // settings key
 export function saveAssistantSettings(db: Db, s: AssistantSettings): void;
 // assistant/classify.ts
 export interface Classification { scenario_key: string | null; confidence: 'high' | 'low'; language: 'en' | 'es' | 'other';
+  reason: string /* ≤ 200 characters: why this scenario; shown in the trace, never logged */;
   flags: { emergency: boolean; money: boolean; clinical: boolean; prescription: boolean; complaint: boolean; person: boolean };
   summary: string /* ≤ 300, for staff */ }
 export function classifyInbound(model: ChatModel, input: { texts: string[]; scenarios: Scenario[] }, signal: AbortSignal): Promise<Classification>;
@@ -3612,11 +3613,14 @@ export function classifyOutbound(model: ChatModel, reply: string, signal: AbortS
 export function pickFromOptions(text: string, options: { slot_id: string; label: string }[]): string | null; // '2', 'the first one', 'Tuesday at 9'
 export function claimsCompletion(reply: string): boolean;      // "you're booked", "está confirmada", …
 // assistant/engine.ts
+export interface TurnSubject { conversation: ConversationRow; history: MessageRow[] /* oldest first, at most the last 30 */; input: string[] }
+export function loadSubject(db: Db, conversationId: number): TurnSubject; // rule 1's input and the history a real turn reads
 export function createAssistantEngine(deps: AppDeps, opts?: { turnTimeoutMs?: number }): AssistantRunner & {
-  runTurn(conversationId: number, o: { dryRun: boolean; signal: AbortSignal }): Promise<TurnResult> };
+  runTurn(conversationId: number, o: { signal: AbortSignal }): Promise<TurnResult>;  // a real turn: never dry
+  runDry(subject: TurnSubject, o: { signal: AbortSignal }): Promise<TurnResult> };   // rule 11: FD-34's Playground, FD-42's suites
 ```
 
-**Rules — the turn** (`onConversation` = `runTurn` with `dryRun: false`):
+**Rules — the turn** (`onConversation` = `runTurn`; `runDry` is rule 11):
 1. Skip (outcome `skipped`, a trace with the reason) when the conversation is not a patient conversation, the assistant
    is `off`, or no inbound message is newer than the last outbound message and the last
    turn. The turn's input is the inbound messages since then (voice notes as their transcripts). While the
@@ -3658,11 +3662,16 @@ export function createAssistantEngine(deps: AppDeps, opts?: { turnTimeoutMs?: nu
 9. Failure (model error, timeout, abort): the patient gets `fallback_ack` ("Thanks for your message — a team member will
    reply shortly." / es) once, the conversation is handed off to the front office, outcome `failed`; the trace records the
    error class only.
-10. Every turn writes one `assistant_turns` row and one `assistant_turn` event (detail `{ turn_id, outcome }`): steps
+10. Every real turn writes one `assistant_turns` row and one `assistant_turn` event (detail `{ turn_id, outcome }`): steps
    in order — identified (tier), guard_in hits with `match`, classification, policy, each action's FD-29 `ActionTrace`,
    completion, reply, guard_out hits, gate decision, handoff — plus tokens and latency. Logs carry the conversation id,
-   outcome, error class and milliseconds only. A dry-run turn (FD-34's Playground) sends nothing, writes nothing to
-   Dentrix, changes no conversation state and stores its trace with `dry_run = 1`.
+   outcome, error class and milliseconds only. A `handoff` step's detail is `{ team, priority, paused, message }`.
+11. `runDry` (FD-34's Playground, FD-42's suites) runs rules 1–9 on a subject the caller holds: rule 1's assistant check
+   reads the subject's row (the caller keeps a pause) and its input rule does not apply; `identify` reads the mirror and
+   returns the row without saving it (a link already on the subject is kept); every action runs with `dryRun: true`, as
+   do reply responders and handoff offers. The reply, a fixed message, a draft with its proposed actions, a handoff and
+   a pause are in the result and its steps, and nothing is sent, saved or changed — no message, event, draft, note,
+   conversation change, Dentrix write or `assistant_turns` row. Real conversations never run dry.
 - **Approving a draft** (FD-24's approve route, modified here): its proposed actions run first, in order, for real, as
   the approving staff member (`runAction` with `dryRun: false` and `approvedBy`; input, tier and ownership checked
   again); the reply goes out only when every one succeeds; a failure stops there, keeps the draft pending and shows the
@@ -3689,8 +3698,9 @@ invented patients).
   list); › "offered-slot replies pass detectOutbound" (item 7); › "a staff or business-phone message during the turn
   drops its reply"; › "the reply cap hands off"; › "a model failure or timeout acknowledges once and hands off"; ›
   "patient text reaches the model only wrapped as data"; › "only the scenario's actions and the built-ins are offered";
-  › "the first assistant reply carries the greeting"; › "every turn writes one trace and logs carry none of it"; › "a
-  dry-run turn sends and writes nothing".
+  › "the first assistant reply carries the greeting"; › "every turn writes one trace and logs carry none of it"; › "runDry
+  sends, saves and changes nothing, and gives the same steps as a real turn on the same input" (scripted model; step
+  kinds and action names compared); › "runDry honours a pause the caller keeps: only reply responders answer".
 - `assistant/complete.test.ts` › "picks by number, ordinal, weekday or time, and refuses an ambiguous pick"; › "claims
   of completion in English and Spanish".
 - `assistant/scenarios.test.ts` › "a scenario's actions come from its @mentions and must exist"; › "keys, policies and
@@ -4105,6 +4115,8 @@ export function seedAtlanticInstall(db: Db): { staff: number; teams: number; sce
 | prescription | Prescription | human | clinical | normal | prescription_handoff | — | staff answer; one line |
 | complaint | Complaint | human | front_office | high | complaint_handoff | — | staff answer; one line |
 
+- **Openers** (FD-30's `openers`, shown by FD-34's Playground): each scenario gets 1–3 openers a patient would really
+  send, at most 160 characters; insurance_question, emergency_broken_tooth and cost_financing also get one in Spanish.
 - **Callback hours.** FD-32's `callback_hours`: Billing Mon–Fri `09:00–12:00` and `13:00–16:00`, `per_slot` 1, `lead_minutes` 30. These sit inside the practice's Mon–Fri 07:30–16:30.
 - **Promises.** FD-23's defaults are §11's targets, so the seed writes none.
 - **Guardrails.** FD-27's cards are code. They use this seed's `human_name` and languages, and there is nothing else to seed.
@@ -4135,6 +4147,167 @@ export function seedAtlanticInstall(db: Db): { staff: number; teams: number; sce
 - FD-27's `detectOutbound`.
 - FD-3's practice profile (the opening hours).
 - The PMS contract's `AppointmentType`.
+
+### FD-34 · Playground with step trace
+
+**Risk:** std · **Depends on:** FD-30 · **Migration:** `018_playground.sql`
+
+**Task.** Build the Playground (spec §6.6 "Playground"). Staff play the patient on a chosen channel: SMS, WhatsApp, email, website chat or a call. They play either a chosen fictional patient or a new number. The page offers suggested openers and Start over. For every turn it shows a step-by-step trace:
+- who the patient was identified as;
+- which scenario matched, and why;
+- which guardrails fired;
+- each action, with its arguments and results;
+- the policy and the reply;
+- latency and tokens.
+
+Turns run through FD-30's `runDry`, so nothing is booked, sent or saved outside the playground's own tables. A scenario opens the page with its own openers; FD-37 adds that button.
+
+**Files.**
+- Create:
+  - `server/migrations/018_playground.sql`;
+  - in `server/src/playground/`: `sessions.ts` (the store and the subject), `openers.ts` and `routes.ts`, with `routes.test.ts`;
+  - `server/src/contracts/playground.ts`, plus its barrel line;
+  - in `web/src/features/playground/`:
+    - `index.tsx` (the page);
+    - `Conversation.tsx` (the thread, styled by channel);
+    - `Trace.tsx` (the step timeline);
+    - `trace.ts` (pure: one-line summaries and the timeline);
+    - `session.ts` (pure: the page's state);
+    - `labels.ts` (step labels and icons);
+    - `api.ts`;
+    - tests for the pure modules.
+- Modify:
+  - `server/src/routes/index.ts`: one import line and one list line;
+  - `web/src/app/nav.ts` and `routes.tsx`: one entry line each, plus an import line.
+
+**Schema** (`018_playground.sql`; times are written by the code from the clock):
+- `playground_sessions(id INTEGER PRIMARY KEY, staff_id INTEGER REFERENCES agents(id) /* NULL: the owner */, channel
+  TEXT NOT NULL CHECK (channel IN ('sms','whatsapp','email','webchat','voice')), address TEXT NOT NULL, patient_id TEXT,
+  assistant TEXT NOT NULL DEFAULT 'on' CHECK (assistant IN ('on','paused')), scenario_key TEXT, created_at TEXT NOT
+  NULL, updated_at TEXT NOT NULL)`, with an index on `(staff_id, id)`.
+- `playground_messages(id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL REFERENCES playground_sessions(id) ON DELETE
+  CASCADE, direction TEXT NOT NULL CHECK (direction IN ('in','out')), body TEXT NOT NULL, turn_id INTEGER, at TEXT NOT NULL)`.
+- `playground_turns(id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL REFERENCES playground_sessions(id) ON DELETE
+  CASCADE, outcome TEXT NOT NULL, scenario_key TEXT, steps TEXT NOT NULL /* JSON TurnStep[] */, tokens_in INTEGER,
+  tokens_out INTEGER, latency_ms INTEGER NOT NULL, created_at TEXT NOT NULL)`.
+
+**Interfaces produced.**
+```ts
+// contracts/playground.ts
+export type PlaygroundChannel = 'sms' | 'whatsapp' | 'email' | 'webchat' | 'voice';
+export interface PlaygroundSession { id: number; channel: PlaygroundChannel; patient: { id: string; name: string } | null;
+  identity: 'verified' | 'unknown'; assistant: 'on' | 'paused'; scenario_key: string | null; created_at: IsoTime }
+export interface PlaygroundMessage { id: number; direction: 'in' | 'out'; body: string; turn_id: number | null; at: IsoTime }
+export interface PlaygroundTurn { id: number; outcome: TurnOutcome; scenario_key: string | null; steps: TurnStep[];
+  tokens_in: number | null; tokens_out: number | null; latency_ms: number }
+export interface PlaygroundApi {
+  'GET /api/playground/openers': { query: { scenario?: string }; res: { openers: { text: string; lang: 'en' | 'es' }[] } };
+  'GET /api/playground/sessions': { res: { sessions: PlaygroundSession[] } };              // the caller's, newest first, at most 20
+  'POST /api/playground/sessions': { body: { channel: PlaygroundChannel; patient_id: string | null; scenario_key?: string | null };
+    res: { session: PlaygroundSession } };
+  'GET /api/playground/sessions/:id': { params: { id: string }; res: { session: PlaygroundSession; messages: PlaygroundMessage[]; turns: PlaygroundTurn[] } };
+  'POST /api/playground/sessions/:id/messages': { params: { id: string }; body: { body: string };
+    res: { messages: PlaygroundMessage[]; turn: PlaygroundTurn } };                          // the inbound and, when there is one, the would-be reply
+  'DELETE /api/playground/sessions/:id': { params: { id: string }; res: void };
+}
+export const PLAYGROUND_ROUTES: readonly (keyof PlaygroundApi)[];
+// playground/sessions.ts
+export function subjectFor(db: Db, sessionId: number, input: string[]): TurnSubject; // conversation id = −session id
+// playground/openers.ts
+export const GENERAL_OPENERS: readonly { text: string; lang: 'en' | 'es' }[];
+```
+
+**Rules.**
+- **Who.** Any signed-in staff member, or the owner. A session belongs to the person who created it; anyone else gets 404. Each person keeps at most 20 sessions, so creating the 21st deletes their oldest.
+- **Playing a chosen patient.** The patient comes from FD-18's mirror, and an unknown id gets 404.
+  - The address is their mobile on `sms`, `whatsapp` and `voice`, their email on `email`, and a fresh `pg-<session id>` visitor id on `webchat`.
+  - The patient is linked in advance and `verified`, because the player has said who they are. FD-29's `identify` keeps a link.
+  - A channel with no address on file gets 409 `no_address`.
+- **Playing a new number.** The address is a `+1602555` number plus 4 digits, or `new.<n>@example.com` for email. `findCrmPatientsByAddress` must find no patient with it; if it does, a new one is drawn. There is no patient, and the identity is `unknown`.
+- **A turn** (`POST …/messages`, body 1–1600 characters). Each turn:
+  1. Stores the inbound message.
+  2. Builds the subject. Its conversation is a `ConversationRow` with:
+     - id = −session id;
+     - kind `patient`;
+     - the session's channel, address and link;
+     - the identity above;
+     - the session's assistant state;
+     - status `open`.
+     
+     `history` is the session's last 30 messages as FD-14 message rows (in = patient, out = assistant). `input` is `[body]`.
+  3. Calls `deps.assistant.runDry(subject, { signal })`, under the engine's turn timeout.
+  4. Stores the turn with its steps as returned, and stores the would-be reply, when there is one, as an `out` message.
+  5. Sets the session's `assistant` to `paused` when a `handoff` step says `paused`.
+  
+  One turn runs at a time per session; a send while one is running gets 409 `turn_running`. Each person may run 20 turns a minute.
+- **Paused.** FD-30 then answers only through reply responders, as it would in a real paused conversation (a callback pick, a waitlist YES). The page says "The assistant is paused — staff would answer now." and keeps the composer. Start over starts a fresh session with the same channel and player.
+- **Nothing leaves the playground.** `runDry` sends nothing and saves nothing. The negative conversation id makes any write that slipped through fail on its foreign key. Only the three playground tables change.
+- **Openers.** `GENERAL_OPENERS` are, in order:
+  - "I'm running 20 minutes late"
+  - "How much is a crown?"
+  - "My face is swelling"
+  - "Do you take Cigna?"
+  - "Can I talk to a person?"
+  - "¿Cuánto cuesta una limpieza?"
+  - "Se me está hinchando la cara y tengo fiebre"
+  
+  With `?scenario=`, that scenario's `openers` (FD-30) come first. A session started from a scenario shows its openers.
+- **Logs** carry session and turn ids, the outcome and milliseconds only, never typed text or replies.
+- **Web.** The page is `/playground`, with a nav entry "Playground" for every signed-in user; `?scenario=<key>` preselects a scenario. It uses FD-4's tokens and components, adds no new dependency, and FD-37 links "Test in Playground" here.
+  - **Setup bar:**
+    - a channel segmented control with icons: SMS, WhatsApp, Email, Website chat, Call;
+    - "Play as": a patient search (FD-19's `GET /api/patients?q=`) or "A new number";
+    - Start over.
+  - **Conversation pane,** styled by channel:
+    - SMS and WhatsApp as phone bubbles;
+    - email as message cards;
+    - website chat as the chat widget;
+    - a call as a transcript with "Caller" and "Assistant" labels.
+    
+    Every would-be reply carries a "Not sent" tag. Openers sit as chips above the composer, and a typing indicator shows while a turn runs.
+  - **Trace pane.** It shows the latest turn, or the turn of the assistant message clicked.
+    - A header shows:
+      - the outcome badge;
+      - the matched scenario's title, confidence and the classifier's `reason`;
+      - the policy and language;
+      - latency and tokens.
+    - The steps follow as a vertical timeline, in order. Each step has:
+      - an icon and label per kind: Identified, Guardrail in, Responder, Classified, Policy, Action, Completion, Reply, Guardrail out, Gate, Handoff or Error;
+      - a one-line summary, such as "Identified as Jane Doe · verified", "find_slots → 3 options" or "money · Billing · paused";
+      - a latency bar placed on the turn's timeline, from its `at_ms` to the next step's;
+      - an expandable detail with the arguments and results as returned, already masked by FD-29.
+    - Dry actions carry a "dry run" tag.
+  - **Narrow screens.** Below 768 px, the trace opens in a bottom sheet from a "Trace" button on each assistant message.
+  - **Motion.** Steps appear one after another with a 40 ms stagger, unless the user prefers reduced motion.
+
+**Acceptance tests.**
+- `playground/routes.test.ts` runs on a real database, with FD-30's engine over a scripted model, FD-7's mocks with the Dentrix module, FD-18's mirror synced and invented patients:
+  - › "a chosen patient plays verified and linked on every channel; a new number is unknown and on file nowhere"
+  - › "a booking conversation runs dry: the reply confirms the time, and no appointment, message, event, draft, conversation or assistant turn is written outside the playground". It counts rows, including the mocks' appointments and sent messages, before and after.
+  - › "a turn's steps come back in order — identified, classified with its reason, policy, actions with masked arguments, reply, gate — with latency and tokens"
+  - › "history carries across turns, and a new session starts empty"
+  - › "a money opener hands off and pauses the session; the next message is answered only by a reply responder". It uses a stub responder.
+  - › "sessions are private to their creator and capped at 20"
+  - › "a second message while a turn runs is refused"
+  - › "openers: a scenario's own first, then the general ones"
+  - › "typed text and replies never reach the logs"
+- Web (pure modules; the web tests run without a DOM):
+  - `labels.test.ts` › "every step kind has a label and an icon"
+  - `trace.test.ts` › "each step kind summarizes in one line"
+  - `trace.test.ts` › "latency bars run from each step to the next, and the last to the turn's end"
+  - `session.test.ts` › "sending, a turn's arrival, a pause and Start over move the page's state"
+  - `session.test.ts` › "a paused session keeps the composer and says staff would answer"
+- **Manual:** screenshots at 1280 and 390 px, light and dark, of a money opener's turn with the trace open.
+
+**File map.**
+- FD-30's `assistant/engine.ts`: `runDry`, `TurnSubject`, `TurnStep`, `TurnResult`, and the `handoff` step's `paused`.
+- FD-30's `assistant/scenarios.ts`: a scenario's `openers`.
+- FD-14's `ConversationRow` and `MessageRow`.
+- FD-18's `crm/read.ts`: the patient and `findCrmPatientsByAddress`.
+- FD-19's `GET /api/patients`.
+- FD-6's `staffIdOf` and guards.
+- FD-4's `web/src/app/` (nav, routes, tokens) and its components.
+- FD-29's masked `ActionTrace`.
 
 ## Remaining contracts
 
@@ -4209,6 +4382,9 @@ Cross-task facts found while writing the contracts above; each goes into the nam
 - FD-41 (teams and promise settings): the callback hours editor per team, on FD-32's `GET`/`PUT /api/callbacks/hours`.
 - FD-64 (voice triage): the voice greeting, word for word from §11, is seeded by the Atlantic install like FD-33's
   text greetings (call `seedAtlanticInstall`'s pattern: written once, never over an edit).
+- FD-42 (test cases and suites): a test case saves a Playground session (FD-34: its messages and turns) with its
+  expectations; a suite replays each case's inputs through FD-30's `runDry` on a fresh subject built like FD-34's
+  `subjectFor`, never on a real conversation.
 - FD-87 (demo reset): after clearing, call FD-33's `seedAtlanticInstall` so the install's setup comes back.
 - FD-58 (demo time controls) and whichever task first adds a practice profile route: a route that calls
   `saveDemoOffset` or `savePracticeProfile` records FD-5's `settings.change` with its key (`demo_offset`,

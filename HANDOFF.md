@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation
-next: FD-5 (SEC) and FD-53 fixes, FD-17 review · contracts FD-34 onward
+next: FD-5 (SEC) and FD-53 fixes, FD-17 review · contracts FD-35 onward
 tests: main · server 846 passed | 3 todo · web 104/104 · smoke 2/2 (2026-11-10 10:07, quick gate after FD-10)
-updated: 2026-11-10 10:31 +04
+updated: 2026-11-10 10:39 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -26,15 +26,17 @@ reuse-map.md).
 
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
 - FD-17 · Patient simulator and Dentrix appointment book — `implementer` id `a4a28ef41aeffb6ae` from `487c1dc`;
-  handed back 10:26 (`.agents/FD-17/report.md`: 3 commits to `ff31998`, gate green). `reviewer` id `a6f73ebed97ee84d4`, dispatched 10:28, with a
-  trial merge onto main (progress `.agents/FD-17/review-progress.md`; report → `.agents/FD-17/review.md`).
+  handed back 10:26 (`.agents/FD-17/report.md`: 3 commits to `ff31998`, gate green). Review 10:38 CHANGES REQUIRED (`.agents/FD-17/review.md`: M1 the hidden
+  party box shows and is ignored; minors; trial merge clean; plants 3/3). Fix round 1 of 1 by a fresh `implementer`
+  id `a55608bb8e9582b37`, dispatched 10:39 (progress `.agents/FD-17/fix1-progress.md`; report → `.agents/FD-17/fix1-report.md`).
 - FD-5 · Audit log (SEC) — worktree `agent-a1f40aa4c3e1717ff`, tip `d3b18fe`. Review 10:24 CHANGES REQUIRED
-  (`.agents/FD-5/review.md`: M1 REPLACE rewrites an entry; m1–m4; decision at its end). Fix round 1 of 2 by a fresh
-  general-purpose opus high id `ad6462adb096fca9b`, dispatched 10:28 (progress `.agents/FD-5/fix1-progress.md`; report → `.agents/FD-5/fix1-report.md`).
+  (`.agents/FD-5/review.md`: M1 REPLACE rewrites an entry; m1–m4; decision at its end). Fix round 1 of 2 (`ad6462adb096fca9b`)
+  handed back 10:35: `4e53a6b`, `b787918`, gate green, 16 plants unrun (`.agents/FD-5/fix1-report.md`). SEC re-review
+  (general-purpose opus high, all 16 plants in `~/Developer/fd5-plants2`) id `a08f523babcff7fb8`, dispatched 10:36 → `.agents/FD-5/rereview.md`.
 - FD-53 · Mock eligibility, payer portals and referral network — worktree `agent-a132d77b9a781c03c`, tip `13264a7`.
   Review 10:25 CHANGES REQUIRED (`.agents/FD-53/review.md`: M1 D0330 window, minors 1–6; trial merge clean; decision
-  at its end). Fix round 1 of 1 by a fresh `implementer` id `a2d755f8eb94de4fd`, dispatched 10:28 (progress
-  `.agents/FD-53/fix1-progress.md`; report → `.agents/FD-53/fix1-report.md`).
+  at its end). Fix round 1 of 1 (`a2d755f8eb94de4fd`) handed back 10:33: `35eb834`, gate green
+  (`.agents/FD-53/fix1-report.md`). Narrow re-review (`reviewer`) id `a47f182a54b7c4004`, dispatched 10:34 → `.agents/FD-53/rereview.md`.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`). Last full gate:
   `585437d` green 09:57 (`.agents/FD-27/full-gate.log`). Merges since the last full gate: 1.
@@ -51,7 +53,7 @@ Next steps:
    first): FD-6 and FD-11 after FD-5; FD-90 and FD-14 after FD-6; FD-12 after FD-9 + FD-11; FD-17 after FD-10 +
    FD-13; FD-28 after FD-12; FD-15 after FD-11, FD-12, FD-13, FD-14; FD-18 after FD-10, FD-12, FD-91; then FD-16,
    FD-19–FD-26, FD-92 and on by their dependencies.
-5. Contracts in the plan: FD-1–FD-33, FD-53, FD-90, FD-91, FD-92. Next to write, in dispatch order: FD-34 onward.
+5. Contracts in the plan: FD-1–FD-34, FD-53, FD-90, FD-91, FD-92. Next to write, in dispatch order: FD-35 onward.
 6. Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — published 08:00 (snapshot 07:59, FD-4 merged).
    Data script and page in `.agents/article/` (`python3 -I .agents/article/progress-data.py <out-dir> --print`; update
    its BRANCHES / MERGED_CODE first). To refresh: upload the 8 JSON files as assets, `set` each `datasets/<id>` with the
@@ -78,7 +80,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-2 | Contracts by area, route registry, union merge | done | 2026-11-10 07:12 | 2026-11-10 07:41 |
 | FD-3 | Clock, practice profile and local time, US phone region, fictional-data mode | done | 2026-11-10 07:42 | 2026-11-10 08:21 |
 | FD-4 | Theme (light/dark), brand and navigation shell | done | 2026-11-10 07:12 | 2026-11-10 07:58 |
-| FD-5 | Audit log | fix | 2026-11-10 09:58 | |
+| FD-5 | Audit log | review | 2026-11-10 09:58 | |
 | FD-6 | Staff, roles, break-glass owner, Atlantic staff seed | todo | | |
 | FD-90 | Staff password sign-in and team management | todo | | |
 | FD-91 | Mock Dentrix visit history before the window | done | 2026-11-10 08:46 | 2026-11-10 09:30 |
@@ -92,7 +94,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-14 | Conversation core (patient and operations kinds), teams, labels | todo | | |
 | FD-15 | Channel abstraction and signed inbound webhooks | todo | | |
 | FD-16 | Send gate: kill switch, window, caps, opt-outs, demo allowlist | todo | | |
-| FD-17 | Patient simulator and Dentrix appointment book (mocks pages) | review | 2026-11-10 10:08 | |
+| FD-17 | Patient simulator and Dentrix appointment book (mocks pages) | fix | 2026-11-10 10:08 | |
 | FD-18 | CRM sync from Dentrix | todo | | |
 | FD-19 | Patients API with view audit | todo | | |
 | FD-20 | Patients list, filters, record panel | todo | | |
@@ -128,7 +130,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-50 | Balance reminders | todo | | |
 | FD-51 | Report engine and the morning huddle | todo | | |
 | FD-52 | Treatment list, AR aging and weekly summary | todo | | |
-| FD-53 | Mock eligibility, payer portals and referral network | fix | 2026-11-10 09:58 | |
+| FD-53 | Mock eligibility, payer portals and referral network | review | 2026-11-10 09:58 | |
 | FD-54 | Exception engine and eligibility | todo | | |
 | FD-55 | Prior authorization: AHCCCS and VA | todo | | |
 | FD-56 | Referrals | todo | | |
@@ -220,11 +222,22 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   real names stay in the install seed. Billing callback hours Mon–Fri 09:00–12:00 and 13:00–16:00; Erika sits in
   Clinical, Benita leads Front Office and Billing; Emergency or broken tooth routes to Clinical, high priority.
 
+- 2026-11-10 10:39 · FD-34 contract (my calls): the Playground runs turns through a new FD-30 entry point, `runDry`, on a
+  subject the playground holds (its own sessions, messages and turns; conversation id = −session id), so a test
+  conversation can never reach the inbox, a sweep or a send; real conversations never run dry, and `assistant_turns`
+  loses `dry_run`. Playing a chosen patient is pre-linked and verified on every channel; a new number is unknown.
+  A pause carries across the session as in a real conversation. Scenarios gain `openers` (FD-30, seeded by FD-33),
+  and the classifier returns a one-line `reason` for the trace. FD-34 takes migration 018 (next free: 019).
+
 ## Follow-ups
+- Deploy and README: the mocks process refuses to boot unless every module secret is set (at least 32 characters):
+  `MOCK_DENTRIX_TOKEN`, the messaging secrets, `MOCK_ELIGIBILITY_TOKEN`, `MOCK_PAYER_PORTAL_TOKEN`,
+  `MOCK_REFERRAL_NETWORK_TOKEN`, `MOCKS_SIMULATOR_TOKEN` (FD-17 review). The README rewrite lists them.
 - Before any real install: a global budget for failed-sign-in audit entries (FD-5 review Q2: one IP can add 14,400
   rows a day). For FD-89 or deploy hardening.
 - `messaging/module.ts` keeps its own `SimulateSms`/`SimulateEmail` picks, now also in `sms.ts`/`email.ts` (FD-17);
-  FD-53's three contract files repeat a 4-line `tool()` factory and a hash helper. One small cleanup later.
+  FD-53's three contract files repeat a 4-line `tool()` factory and a hash helper; `mocks/sim/routes.ts` repeats
+  `refuse` from `messaging/outbox.ts` (FD-17 review minor 5). One small cleanup later.
 - FD-13 review minors (`.agents/FD-13/review.md`): (1) no test for a reset during a delivery attempt
   (`mocks/messaging/outbox.ts:150`, the `event_id` check; plant P2 survived; correct today, probes P10/P10b);
   (2) no test for an app endpoint that never answers (`outbox.ts:138`, the 5 s attempt timeout; plant P3 survived;
