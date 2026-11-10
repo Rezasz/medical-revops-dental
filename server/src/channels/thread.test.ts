@@ -99,4 +99,24 @@ describe('email threading', () => {
       references: ['<ok1.thread@example.com>', longest, '<ok2.thread@example.com>'],
     });
   });
+
+  it('a long practice name with a line break still gives a clean subject of at most 200 characters', () => {
+    t = tmpDb();
+    const { db } = t;
+    // An invented name an admin might paste: a line break, a tab, and far past the provider's limit.
+    savePracticeProfile(db, { ...DEFAULT_PRACTICE_PROFILE, name: `Saguaro Family\r\nDental\tand ${'Orthodontics '.repeat(20)}` });
+    const fresh = openPatientConversation(db, { channel: 'email', address: PATIENT }, { kind: 'system' }).conversation;
+    const { subject } = emailThreadFor(db, fresh.id);
+    expect(subject).not.toMatch(/[\u0000-\u001F\u007F-\u009F\u2028\u2029]/);
+    expect(subject.length).toBeLessThanOrEqual(200);
+    expect(subject.startsWith('Message from Saguaro Family Dental and Orthodontics Orthodontics')).toBe(true);
+    expect(subject).toBe(subject.trim());
+    expect(subject).not.toMatch(/\s{2}/);
+
+    // A surrogate pair is never cut in half at the cap.
+    savePracticeProfile(db, { ...DEFAULT_PRACTICE_PROFILE, name: `${'a'.repeat(186)}\u{1F9B7}x` });
+    const capped = emailThreadFor(db, fresh.id).subject;
+    expect(capped.length).toBeLessThanOrEqual(200);
+    expect(capped).not.toMatch(/[\uD800-\uDBFF]$/);
+  });
 });

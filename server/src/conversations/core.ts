@@ -68,7 +68,7 @@ function messageById(db: Db, id: number): MessageRow {
 // ───────────── addresses ─────────────
 
 /** Addresses arrive normalised; anything the channel's normaliser would change is refused rather than guessed at. */
-function addressOk(channel: Channel, address: string): boolean {
+export function addressOk(channel: Channel, address: string): boolean {
   if (typeof address !== 'string') return false;
   if (PHONE_CHANNELS.has(channel)) return anyPhone(address) === address;
   if (channel === 'email') return address.length <= 254 && address === address.toLowerCase() && /^[^@\s]+@[^@\s]+$/.test(address);
@@ -209,11 +209,13 @@ export function openPatientConversation(
   actor: Actor,
 ): { conversation: ConversationRow; created: boolean } {
   if (!addressOk(to.channel, to.address)) throw new ConversationError('invalid_address');
+  const patientId = to.patient_id || null;
+  // Refused before anything is written, and whether or not the thread exists: the id goes into an event's detail.
+  if (patientId !== null) checkDetail('identified', { patient_id: patientId, identity: 'unverified' });
   return write(db, () => {
     const found = findPatientThread(db, to.channel, to.address);
     if (found) return { conversation: toConversation(found), created: false };
     const at = nowIso();
-    const patientId = to.patient_id || null;
     const info = db
       .prepare(
         `INSERT INTO conversations (kind, channel, address, patient_id, identity, last_activity_at, created_at, updated_at)
@@ -222,6 +224,8 @@ export function openPatientConversation(
       .run(to.channel, to.address, patientId, patientId ? 'unverified' : 'unknown', at, at, at);
     const id = Number(info.lastInsertRowid);
     writeEvent(db, id, 'created', {}, actor, at);
+    // The link is recorded as updateConversation records one, so the thread's history says who linked the patient.
+    if (patientId !== null) writeEvent(db, id, 'identified', { patient_id: patientId, identity: 'unverified' }, actor, at);
     return { conversation: toConversation(needConversation(db, id)), created: true };
   });
 }
@@ -299,6 +303,14 @@ export function recordOutbound(
 ): MessageRow {
   return write(db, () => {
     needConversation(db, conversationId);
+    // An inbound message's provider id is the patient's message: an outbound one claiming it is a caller's mistake,
+    // refused by its code rather than left to the unique index.
+    if (m.provider_message_id) {
+      const inbound = db
+        .prepare("SELECT 1 FROM conversation_messages WHERE conversation_id = ? AND direction = 'in' AND provider_message_id = ?")
+        .get(conversationId, m.provider_message_id);
+      if (inbound) throw new ConversationError('invalid_input');
+    }
     // A replayed echo (a from_me message seen again after a reconnect) names a provider id the thread already holds.
     if (m.provider_message_id) {
       const seen = db
@@ -323,7 +335,8 @@ export function recordOutbound(
     // reached the patient; setDelivery moves last_outbound_at when a pending message is sent.
     const reached = m.delivery === 'sent';
     db.prepare(
-      'UPDATE conversations SET last_activity_at = ?, updated_at = ?, last_outbound_at = CASE WHEN ? THEN ? ELSE last_outbound_at END WHERE id = ?',
+      `UPDATE conversations SET last_activity_at = ?, updated_at = ?,
+         last_outbound_at = CASE WHEN ? THEN MAX(COALESCE(last_outbound_at, ''), ?) ELSE last_outbound_at END WHERE id = ?`,
     ).run(at, at, reached ? 1 : 0, at, conversationId);
     recomputePromise(db, conversationId, new Date(at));
     return messageById(db, id);
@@ -344,21 +357,42 @@ function deliveryMayMove(from: DeliveryState | null, to: DeliveryState | null): 
 export function setDelivery(db: Db, messageId: number, delivery: MessageRow['delivery'], providerMessageId?: string): boolean {
   return write(db, () => {
     const row = db
-      .prepare("SELECT conversation_id, delivery FROM conversation_messages WHERE id = ? AND direction = 'out'")
-      .get(messageId) as { conversation_id: number; delivery: DeliveryState } | undefined;
+      .prepare("SELECT conversation_id, delivery, created_at FROM conversation_messages WHERE id = ? AND direction = 'out'")
+      .get(messageId) as { conversation_id: number; delivery: DeliveryState; created_at: IsoTime } | undefined;
     if (!row || !deliveryMayMove(row.delivery, delivery)) return false;
     const at = nowIso();
     db.prepare(
       'UPDATE conversation_messages SET delivery = ?, provider_message_id = COALESCE(provider_message_id, ?), updated_at = ? WHERE id = ?',
     ).run(delivery, providerMessageId ?? null, at, messageId);
-    // The message first reached the provider (sent, or delivered or read when sent was never reported).
+    // The message first reached the provider (sent, or delivered or read when sent was never reported). It counts from
+    // when it was written, not confirmed: a patient message that came in meanwhile is still newer than it (the send
+    // gate's reply rule), and an older message confirmed late never moves the time back.
     if (row.delivery === 'pending' && (delivery === 'sent' || delivery === 'delivered' || delivery === 'read')) {
-      db.prepare('UPDATE conversations SET last_outbound_at = ?, updated_at = ? WHERE id = ?').run(at, at, row.conversation_id);
+      db.prepare("UPDATE conversations SET last_outbound_at = MAX(COALESCE(last_outbound_at, ''), ?), updated_at = ? WHERE id = ?").run(
+        row.created_at,
+        at,
+        row.conversation_id,
+      );
+    }
+    // A message that was sent and then failed never reached the patient: the time goes back to the last one that did.
+    if (row.delivery === 'sent' && delivery === 'failed') {
+      db.prepare(
+        `UPDATE conversations SET updated_at = ?, last_outbound_at = (
+           SELECT MAX(created_at) FROM conversation_messages
+           WHERE conversation_id = ? AND direction = 'out' AND delivery IN ('sent', 'delivered', 'read')
+         ) WHERE id = ?`,
+      ).run(at, row.conversation_id, row.conversation_id);
     }
     // A reply that failed to send no longer answers the patient, so the promise it had ended comes back.
     if (delivery === 'failed') recomputePromise(db, row.conversation_id, new Date(at));
     return true;
   });
+}
+
+/** One message by id; null when there is none. */
+export function getMessage(db: Db, id: number): MessageRow | null {
+  const row = db.prepare('SELECT * FROM conversation_messages WHERE id = ?').get(id) as MessageRaw | undefined;
+  return row ? toMessage(row) : null;
 }
 
 export function findOutboundByProviderId(db: Db, channel: Channel, providerMessageId: string): MessageRow | null {

@@ -114,6 +114,47 @@ creates the two mock providers at boot. A change through the integrations API ap
 - **Inbound handlers** run in order, one message at a time per conversation. Each gets 120 seconds; on shutdown the
   app waits at most 10 seconds for them, then stops them.
 
+## Send gate
+Every message to a patient goes through one gate, `server/src/gate/`: a staff reply, the assistant, a workflow or an
+offer. The gate decides, reserves, sends through the channel's provider and records the outcome. Nothing else calls a
+provider's `send`, and a scan test enforces this.
+
+It runs these checks in order, and the first that fails blocks the message:
+1. The message must be for a patient conversation with a valid address, on a channel that has a provider.
+2. In fictional-data mode, WhatsApp goes only to numbers on the demo allowlist, replies included.
+3. A message counts as a reply only when the patient wrote within 24 hours and after the last message sent. Anything
+   else is proactive.
+4. An address opted out on that channel gets no proactive message. It gets a reply only to a message it wrote after
+   opting out; the opt-out confirmation is the one exception.
+5. "Pause all outreach" blocks proactive messages.
+6. Proactive messages wait for the send window: Monday to Friday 08:00–19:00 and Saturday 09:00–13:00, practice time,
+   never on Sundays or holidays.
+7. The assistant sends at most 20 messages in a conversation since it opened or last had a staff message.
+8. Each patient gets at most 1 proactive message per practice day and 3 in 7 days, across workflows and channels.
+9. Each workflow sends at most its daily batch cap, 50 by default.
+
+All checks and the reservation run in one transaction, so two sends cannot take the same last slot.
+
+**Opt-outs.** A text or email opts that channel and address out when either of these is an opt-out word:
+- its first paragraph;
+- for an email, its subject without `Re:`/`Fwd:`.
+
+The opt-out words are STOP, STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT, REVOKE, OPTOUT, OPT-OUT and BAJA. They count with
+punctuation, symbols or invisible characters around them.
+
+An opt-out then does three things:
+- it writes the opt-out to Dentrix for the whole household, retried every 10 minutes while Dentrix is down;
+- it sends one confirmation, which also gives the office's number for changing a visit;
+- START, UNSTOP, YES or ALTA later opts the address back in.
+
+**Admin routes.** All four kinds of change are audited, and the phone never goes in the audit:
+- `GET /api/gate` shows the pause state, the batch caps and the allowlist;
+- `POST /api/gate/outreach/pause` and `/resume`;
+- `POST /api/gate/demo-allowlist`;
+- `DELETE /api/gate/demo-allowlist/:phone`.
+
+Logs, `send_log` and audit rows carry ids, reasons and counts only.
+
 ## Manual test (real phones)
 1. Link the business number. Create an agent and check the PIN arrives on WhatsApp. Sign in as the agent.
    Issue the agent a temporary password from Team, sign in with it, and set a new one.

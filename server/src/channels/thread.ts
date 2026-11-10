@@ -20,11 +20,16 @@ function topicOf(subject: string | null | undefined): string {
   return (subject ?? '').replace(CONTROL_CHARS, ' ').replace(REPLY_PREFIXES, '').replace(/\s+/g, ' ').trim();
 }
 
-/** "Re: " + topic within MAX_SUBJECT, never ending in half of a surrogate pair. */
-function replySubject(topic: string): string {
-  let subject = `Re: ${topic}`.slice(0, MAX_SUBJECT);
-  if (/[\uD800-\uDBFF]$/.test(subject)) subject = subject.slice(0, -1);
-  return subject.trimEnd();
+/** One line, as a topic is: control characters and line separators become spaces, runs of spaces one. */
+function oneLine(text: string): string {
+  return text.replace(CONTROL_CHARS, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/** Within MAX_SUBJECT, never ending in half of a surrogate pair. */
+function capped(subject: string): string {
+  let out = subject.slice(0, MAX_SUBJECT);
+  if (/[\uD800-\uDBFF]$/.test(out)) out = out.slice(0, -1);
+  return out.trimEnd();
 }
 
 export function emailThreadFor(db: Db, conversationId: number): { subject: string; in_reply_to: string | null; references: string[] } {
@@ -39,7 +44,8 @@ export function emailThreadFor(db: Db, conversationId: number): { subject: strin
   const topic = topicOf(last?.subject);
   const usable = (id: string | undefined): id is string => id !== undefined && MESSAGE_ID.test(id);
   return {
-    subject: topic ? replySubject(topic) : `Message from ${getPracticeProfile(db).name}`,
+    // The practice name has no length limit and may hold a line break, so the fallback is cleaned and capped as a reply's is.
+    subject: capped(topic ? `Re: ${topic}` : oneLine(`Message from ${getPracticeProfile(db).name}`)),
     in_reply_to: usable(last?.message_id) ? last.message_id : null,
     references: rows.map((r) => r.message_id).filter(usable).reverse(),
   };

@@ -1,0 +1,275 @@
+[
+  {
+    "id": "window-check-removed",
+    "file": "server/src/gate/rules.ts",
+    "find": "  if (proactive && !inSendWindow(now, profile)) return block('outside_window', nextWindowStart(now, profile));\n",
+    "replace": "",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "opt-out-check-removed",
+    "file": "server/src/gate/rules.ts",
+    "find": "  if (facts.optedOut && !(kind === 'reply' && (facts.confirmsOptOut || newer(c.last_inbound_at, facts.optedOutAt)))) return block('opted_out');\n",
+    "replace": "",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "outreach-paused-ignored",
+    "file": "server/src/gate/gate.ts",
+    "find": "    paused: outreachPaused(db),\n",
+    "replace": "    paused: false,\n",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "daily-cap-off-by-one",
+    "file": "server/src/gate/rules.ts",
+    "find": "  if (today.length < DAILY_CAP) return false;\n",
+    "replace": "  if (today.length <= DAILY_CAP) return false;\n",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "reservation-outside-transaction",
+    "file": "server/src/gate/gate.ts",
+    "find": "  const step = write(db, () => reserveOnce(deps, req, confirmsOptOut));\n",
+    "replace": "  const step = reserveOnce(deps, req, confirmsOptOut);\n",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "allowlist-skipped-for-replies",
+    "file": "server/src/gate/rules.ts",
+    "find": "  if (facts.fictional && c.channel === 'whatsapp' && !facts.allowlisted) return block('not_allowlisted');\n",
+    "replace": "  if (proactive && facts.fictional && c.channel === 'whatsapp' && !facts.allowlisted) return block('not_allowlisted');\n",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "reply-accepted-with-no-newer-inbound",
+    "file": "server/src/gate/rules.ts",
+    "find": "  if (c.last_outbound_at !== null && !(inbound > Date.parse(c.last_outbound_at))) return 'proactive';\n",
+    "replace": "",
+    "test": "server/src/gate/rules.test.ts"
+  },
+  {
+    "id": "content-in-log-line",
+    "file": "server/src/gate/gate.ts",
+    "find": "  deps.log.info({ send_id: r.logId, conversation_id: r.message.conversation_id, message_id: r.message.id, outcome: 'sent' }, 'gate send');\n",
+    "replace": "  deps.log.info({ send_id: r.logId, conversation_id: r.message.conversation_id, message_id: r.message.id, outcome: 'sent', body: r.content.body }, 'gate send');\n",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "n1-last-outbound-from-confirmation-time",
+    "file": "server/src/conversations/core.ts",
+    "find": "      db.prepare(\"UPDATE conversations SET last_outbound_at = MAX(COALESCE(last_outbound_at, ''), ?), updated_at = ? WHERE id = ?\").run(\n        row.created_at,\n",
+    "replace": "      db.prepare(\"UPDATE conversations SET last_outbound_at = ?, updated_at = ? WHERE id = ?\").run(\n        at,\n",
+    "test": "server/src/conversations/core.test.ts"
+  },
+  {
+    "id": "n2-inbound-provider-id-accepted",
+    "file": "server/src/conversations/core.ts",
+    "find": "      if (inbound) throw new ConversationError('invalid_input');\n",
+    "replace": "",
+    "test": "server/src/conversations/core.test.ts"
+  },
+  {
+    "id": "n3-patient-id-not-prechecked",
+    "file": "server/src/conversations/core.ts",
+    "find": "  if (patientId !== null) checkDetail('identified', { patient_id: patientId, identity: 'unverified' });\n",
+    "replace": "",
+    "test": "server/src/conversations/core.test.ts"
+  },
+  {
+    "id": "n4-failed-after-sent-keeps-time",
+    "file": "server/src/conversations/core.ts",
+    "find": "    if (row.delivery === 'sent' && delivery === 'failed') {\n",
+    "replace": "    if (row.delivery === 'sent' && delivery === 'failed' && at === '') {\n",
+    "test": "server/src/conversations/core.test.ts"
+  },
+  {
+    "id": "n5-await-before-provider-id-stored",
+    "file": "server/src/gate/gate.ts",
+    "find": "  // Straight after the send returns, before any other await: a status the provider sends at once must find its message.\n",
+    "replace": "  // Straight after the send returns, before any other await: a status the provider sends at once must find its message.\n  await new Promise((resolve) => setTimeout(resolve, 5));\n",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "n6-fallback-subject-not-cleaned",
+    "file": "server/src/channels/thread.ts",
+    "find": "    subject: capped(topic ? `Re: ${topic}` : oneLine(`Message from ${getPracticeProfile(db).name}`)),\n",
+    "replace": "    subject: topic ? capped(`Re: ${topic}`) : `Message from ${getPracticeProfile(db).name}`,\n",
+    "test": "server/src/channels/thread.test.ts"
+  },
+  {
+    "id": "weekly-cap-off-by-one",
+    "file": "server/src/gate/rules.ts",
+    "find": "  if (proactive && facts.patientWeek >= WEEKLY_CAP) return block('weekly_cap');\n",
+    "replace": "  if (proactive && facts.patientWeek > WEEKLY_CAP) return block('weekly_cap');\n",
+    "test": "server/src/gate/rules.test.ts"
+  },
+  {
+    "id": "batch-cap-ignored",
+    "file": "server/src/gate/gate.ts",
+    "find": "    batchCap: capFor(caps, workflow),\n",
+    "replace": "    batchCap: DEFAULT_BATCH_CAP,\n",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "reply-cap-off-by-one",
+    "file": "server/src/gate/rules.ts",
+    "find": "  if (req.author.kind === 'assistant' && facts.assistantMessages >= AI_REPLY_LIMIT) return block('reply_cap');\n",
+    "replace": "  if (req.author.kind === 'assistant' && facts.assistantMessages > AI_REPLY_LIMIT) return block('reply_cap');\n",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "staff-message-does-not-reset-reply-cap",
+    "file": "server/src/gate/gate.ts",
+    "find": "    .get(conversationId, lastHuman ?? 0, openedAt ?? '') as number;\n",
+    "replace": "    .get(conversationId, 0, openedAt ?? '') as number;\n",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "client-ref-not-kept",
+    "file": "server/src/gate/gate.ts",
+    "find": "        req.client_ref ?? null,\n",
+    "replace": "        null,\n",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "opt-out-not-gathered",
+    "file": "server/src/gate/gate.ts",
+    "find": "    optedOut: channel !== null && address !== null && isOptedOut(db, channel, address),\n",
+    "replace": "    optedOut: false,\n",
+    "test": "server/src/gate/optOut.test.ts"
+  },
+  {
+    "id": "opt-out-handler-not-registered",
+    "file": "server/src/channels/inbound.ts",
+    "find": "  optOutHandler,\n",
+    "replace": "",
+    "test": "server/src/gate/optOut.test.ts"
+  },
+  {
+    "id": "opt-out-pending-cleared-on-failure",
+    "file": "server/src/gate/optOut.ts",
+    "find": "    if (optOut && written) clearPending(db, channel, address, stamp);\n",
+    "replace": "    if (optOut) clearPending(db, channel, address, stamp);\n",
+    "test": "server/src/gate/optOut.test.ts"
+  },
+  {
+    "id": "blocked-staff-message-not-in-thread",
+    "file": "server/src/gate/gate.ts",
+    "find": "    if (req.author.kind !== 'workflow' && c.kind === 'patient') {\n",
+    "replace": "    if (req.author.kind === ('none' as string) && c.kind === 'patient') {\n",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "allowlist-delete-route-logs-url",
+    "file": "server/src/routes/gate.ts",
+    "find": "{ ...admin, logLevel: 'warn' }",
+    "replace": "admin",
+    "test": "server/src/routes/gate.test.ts"
+  },
+  {
+    "id": "send-window-saturday-closes-late",
+    "file": "server/src/gate/window.ts",
+    "find": "  sat: { open: '09:00', close: '13:00' },\n",
+    "replace": "  sat: { open: '09:00', close: '14:00' },\n",
+    "test": "server/src/gate/window.test.ts"
+  },
+  {
+    "id": "send-window-holiday-ignored",
+    "file": "server/src/gate/window.ts",
+    "find": "  if (profile.holidays.includes(date)) return false;\n",
+    "replace": "",
+    "test": "server/src/gate/window.test.ts"
+  },
+  {
+    "id": "review-scan-bypass-optional-call",
+    "file": "server/src/routes/gate.ts",
+    "find": "  app.get('/api/gate', admin, async () => gateView(db));\n",
+    "replace": "  app.get('/api/gate', admin, async () => gateView(db));\n  app.post('/api/gate/raw-send', admin, async () => deps.channels.forChannel?.('sms')?.send('+16025550142', { body: 'x' }));\n",
+    "test": "server/src/gate/scan.test.ts"
+  },
+  {
+    "id": "review-opt-out-retry-not-started",
+    "file": "server/src/services.ts",
+    "find": "  const optOuts = startOptOutRetry(deps);\n",
+    "replace": "  const optOuts = { stop() {} };\n",
+    "test": "server/src/gate/optOut.test.ts"
+  },
+  {
+    "id": "review-workflow-without-priority-accepted",
+    "file": "server/src/gate/gate.ts",
+    "find": "  if (req.author.kind === 'workflow' && req.workflow === undefined) bad();\n",
+    "replace": "",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "fix1-m1-opt-out-word-not-folded",
+    "file": "server/src/gate/optOut.ts",
+    "find": "  const read = [keywordOf(firstParagraph(inbound.body))];\n",
+    "replace": "  const read = [inbound.body.trim().toLowerCase()];\n",
+    "test": "server/src/gate/optOut.test.ts"
+  },
+  {
+    "id": "fix1-m2-reply-to-opted-out-allowed",
+    "file": "server/src/gate/rules.ts",
+    "find": "  if (facts.optedOut && !(kind === 'reply' && (facts.confirmsOptOut || newer(c.last_inbound_at, facts.optedOutAt)))) return block('opted_out');\n",
+    "replace": "  if (facts.optedOut && kind !== 'reply') return block('opted_out');\n",
+    "test": "server/src/gate/rules.test.ts"
+  },
+  {
+    "id": "fix1-m1-client-ref-lookup-outside-transaction",
+    "file": "server/src/gate/gate.ts",
+    "find": "  const step = write(db, () => reserveOnce(deps, req, confirmsOptOut));\n",
+    "replace": "  const early = req.client_ref !== undefined ? priorDecision(deps, req.client_ref, req.conversationId) : null;\n  if (early) return early;\n  const step = write(db, () => decideAndReserve(deps, req, confirmsOptOut));\n",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "fix1-m2-client-ref-other-conversation-accepted",
+    "file": "server/src/gate/gate.ts",
+    "find": "  if (row.conversation_id !== conversationId) throw new ConversationError('invalid_input');\n",
+    "replace": "",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "fix1-m3-late-linked-thread-not-counted",
+    "file": "server/src/gate/gate.ts",
+    "find": "conversation_id IN (SELECT id FROM conversations WHERE patient_id = ?)",
+    "replace": "conversation_id IN (SELECT id FROM conversations WHERE 0 AND patient_id = ?)",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "fix1-m4-kill-switch-fails-open",
+    "file": "server/src/gate/gate.ts",
+    "find": "  return parseJson<unknown>(setting(db, PAUSED_KEY), null) !== false;\n",
+    "replace": "  return parseJson<unknown>(setting(db, PAUSED_KEY), false) === true;\n",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "rr-second-stop-keeps-old-time",
+    "file": "server/src/gate/optOut.ts",
+    "find": "DO UPDATE SET opted_out_at = excluded.opted_out_at, pms_pending = 1",
+    "replace": "DO UPDATE SET pms_pending = 1",
+    "test": "server/src/gate/optOut.test.ts"
+  },
+  {
+    "id": "rr-opt-in-word-wins",
+    "file": "server/src/gate/optOut.ts",
+    "find": "return read.find((w) => OPT_OUT_WORDS.has(w)) ?? read.find((w) => OPT_IN_WORDS.has(w)) ?? null;",
+    "replace": "return read.find((w) => OPT_IN_WORDS.has(w) || OPT_OUT_WORDS.has(w)) ?? null;",
+    "test": "server/src/gate/optOut.test.ts"
+  },
+  {
+    "id": "rr-workflow-reply-accepted",
+    "file": "server/src/gate/gate.ts",
+    "find": "  if (req.author.kind === 'workflow' && req.kind !== 'proactive') bad();\n",
+    "replace": "",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "fix2-a-keyword-length-unbounded",
+    "file": "server/src/gate/optOut.ts",
+    "find": "  if (text.length > 256) return '';\n",
+    "replace": "",
+    "test": "server/src/gate/optOut.test.ts"
+  }
+]

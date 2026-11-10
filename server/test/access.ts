@@ -65,6 +65,11 @@ export const ADMIN_ONLY: readonly ApiRoute[] = [
   'GET /api/scheduling/template',
   'GET /api/crm/sync',
   'POST /api/crm/sync',
+  'GET /api/gate',
+  'POST /api/gate/outreach/pause',
+  'POST /api/gate/outreach/resume',
+  'POST /api/gate/demo-allowlist',
+  'DELETE /api/gate/demo-allowlist/:phone',
 ];
 
 /** Routes that need a staff row (they were agent-only): staff of either role, never the owner. */

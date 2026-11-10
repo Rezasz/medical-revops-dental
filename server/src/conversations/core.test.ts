@@ -22,6 +22,7 @@ import {
   settleDraft,
   updateConversation,
 } from './core.js';
+import { effectiveKind } from '../gate/rules.js';
 import { createLabel, createTeam } from './teams.js';
 import { ConversationError, type Actor } from './types.js';
 
@@ -486,14 +487,15 @@ describe('delivery', () => {
     const pending = recordOutbound(t.db, id, { body: 'x', author: SYSTEM, delivery: 'pending' });
     expect(lastOut()).toBeNull();
 
+    // It takes the message's own time (FD-16 n1), not the time the provider confirmed it.
     clockAt('2026-11-10T10:05:00.000Z');
     expect(setDelivery(t.db, pending.id, 'sent')).toBe(true);
-    expect(lastOut()).toBe('2026-11-10T10:05:00.000Z');
+    expect(lastOut()).toBe('2026-11-10T10:00:00.000Z');
 
     // a later step of the same message is not a new send
     clockAt('2026-11-10T10:06:00.000Z');
     expect(setDelivery(t.db, pending.id, 'delivered')).toBe(true);
-    expect(lastOut()).toBe('2026-11-10T10:05:00.000Z');
+    expect(lastOut()).toBe('2026-11-10T10:00:00.000Z');
 
     // a message recorded sent moves it at once
     clockAt('2026-11-10T10:10:00.000Z');
@@ -512,7 +514,76 @@ describe('delivery', () => {
     const quick = recordOutbound(t.db, id, { body: 'x', author: SYSTEM, delivery: 'pending' });
     clockAt('2026-11-10T10:31:00.000Z');
     expect(setDelivery(t.db, quick.id, 'read')).toBe(true);
-    expect(lastOut()).toBe('2026-11-10T10:31:00.000Z');
+    expect(lastOut()).toBe('2026-11-10T10:30:00.000Z');
+
+    // an older message confirmed after a newer one never moves it back
+    clockAt('2026-11-10T10:40:00.000Z');
+    const slow = recordOutbound(t.db, id, { body: 'x', author: SYSTEM, delivery: 'pending' });
+    clockAt('2026-11-10T10:45:00.000Z');
+    recordOutbound(t.db, id, { body: 'x', author: { kind: 'business_phone' }, delivery: 'sent' });
+    clockAt('2026-11-10T10:46:00.000Z');
+    expect(setDelivery(t.db, slow.id, 'sent')).toBe(true);
+    expect(lastOut()).toBe('2026-11-10T10:45:00.000Z');
+  });
+
+  it("a patient message that arrives while the practice's message is pending stays newer than it", () => {
+    const t = fresh();
+    clockAt('2026-11-10T09:00:00.000Z');
+    const id = recordInbound(t.db, sms()).conversation.id;
+    clockAt('2026-11-10T10:00:00.000Z');
+    const pending = recordOutbound(t.db, id, { body: 'See you Friday.', author: SYSTEM, delivery: 'pending' });
+    // The patient answers before the provider has confirmed the practice's message.
+    clockAt('2026-11-10T10:01:00.000Z');
+    recordInbound(t.db, sms(PHONE, { body: 'Can it be Saturday?' }));
+    clockAt('2026-11-10T10:02:00.000Z');
+    expect(setDelivery(t.db, pending.id, 'sent', 'prov-n1')).toBe(true);
+    const c = getConversation(t.db, id)!;
+    expect(c.last_outbound_at).toBe('2026-11-10T10:00:00.000Z');
+    expect(Date.parse(c.last_inbound_at!)).toBeGreaterThan(Date.parse(c.last_outbound_at!));
+    // So the gate honours a reply to it.
+    expect(effectiveKind('reply', c, new Date('2026-11-10T10:03:00.000Z'))).toBe('reply');
+  });
+
+  it('a reply that failed after it was sent does not make the next reply proactive', () => {
+    const t = fresh();
+    clockAt('2026-11-10T09:00:00.000Z');
+    const id = recordInbound(t.db, sms()).conversation.id;
+    const lastOut = () => getConversation(t.db, id)!.last_outbound_at;
+    // A reply the provider took, then reported undeliverable.
+    clockAt('2026-11-10T09:05:00.000Z');
+    const lost = recordOutbound(t.db, id, { body: 'Friday works.', author: { kind: 'assistant' }, delivery: 'pending' });
+    expect(setDelivery(t.db, lost.id, 'sent', 'prov-n4a')).toBe(true);
+    expect(lastOut()).toBe('2026-11-10T09:05:00.000Z');
+    clockAt('2026-11-10T09:06:00.000Z');
+    expect(setDelivery(t.db, lost.id, 'failed')).toBe(true);
+    expect(lastOut()).toBeNull();
+    expect(effectiveKind('reply', getConversation(t.db, id)!, new Date('2026-11-10T09:10:00.000Z'))).toBe('reply');
+
+    // With an earlier message that did arrive, it goes back to that one; failed and blocked ones never count.
+    clockAt('2026-11-10T10:00:00.000Z');
+    recordOutbound(t.db, id, { body: 'Reminder', author: SYSTEM, delivery: 'sent' });
+    clockAt('2026-11-10T10:30:00.000Z');
+    recordInbound(t.db, sms(PHONE, { body: 'Thanks, one more question' }));
+    clockAt('2026-11-10T10:31:00.000Z');
+    recordOutbound(t.db, id, { body: 'x', author: SYSTEM, delivery: 'blocked' });
+    const second = recordOutbound(t.db, id, { body: 'Yes, we take that plan.', author: { kind: 'assistant' }, delivery: 'pending' });
+    expect(setDelivery(t.db, second.id, 'sent', 'prov-n4b')).toBe(true);
+    expect(setDelivery(t.db, second.id, 'failed')).toBe(true);
+    expect(lastOut()).toBe('2026-11-10T10:00:00.000Z');
+    expect(effectiveKind('reply', getConversation(t.db, id)!, new Date('2026-11-10T10:35:00.000Z'))).toBe('reply');
+  });
+
+  it('recording a provider id an inbound message holds is invalid_input and writes nothing', () => {
+    const t = fresh();
+    const id = recordInbound(t.db, sms(PHONE, { provider_message_id: 'sms_in_n2' })).conversation.id;
+    const before = { conv: getConversation(t.db, id), messages: count(t, 'conversation_messages'), events: count(t, 'conversation_events') };
+    expect(codeOf(() => recordOutbound(t.db, id, { body: 'x', author: SYSTEM, delivery: 'sent', provider_message_id: 'sms_in_n2' }))).toBe('invalid_input');
+    expect(count(t, 'conversation_messages')).toBe(before.messages);
+    expect(count(t, 'conversation_events')).toBe(before.events);
+    expect(getConversation(t.db, id)).toEqual(before.conv);
+    // Another thread's inbound id is no clash.
+    const other = recordInbound(t.db, sms(OTHER_PHONE)).conversation.id;
+    expect(recordOutbound(t.db, other, { body: 'x', author: SYSTEM, delivery: 'sent', provider_message_id: 'sms_in_n2' }).provider_message_id).toBe('sms_in_n2');
   });
 
   it('recording a provider id the conversation already holds returns that message and writes nothing', () => {
@@ -659,7 +730,11 @@ describe('openPatientConversation', () => {
       last_activity_at: '2026-11-10T10:00:00.000Z',
     });
     expect(count(t, 'conversation_messages')).toBe(0);
-    expect(events(t, a.conversation.id)).toEqual([{ type: 'created', actor_kind: 'workflow', actor_id: null, detail: { workflow: 'recall' } }]);
+    // With a patient, the link is an event too, in the same transaction (FD-16 n3).
+    expect(events(t, a.conversation.id)).toEqual([
+      { type: 'created', actor_kind: 'workflow', actor_id: null, detail: { workflow: 'recall' } },
+      { type: 'identified', actor_kind: 'workflow', actor_id: null, detail: { patient_id: 'pat_00042', identity: 'unverified', workflow: 'recall' } },
+    ]);
     expect(getConversation(t.db, a.conversation.id)).toEqual(a.conversation);
 
     // without a patient the identity is unknown; the actor can be staff
@@ -684,6 +759,22 @@ describe('openPatientConversation', () => {
     const inbound = recordInbound(t.db, sms(OTHER_PHONE)).conversation;
     const found = openPatientConversation(t.db, { channel: 'sms', address: OTHER_PHONE, patient_id: 'pat_00007' }, SYSTEM);
     expect(found).toEqual({ conversation: inbound, created: false });
+  });
+
+  it('refuses a patient id the event detail would refuse, and writes nothing', () => {
+    const t = fresh();
+    for (const patientId of ['Wren Halloway', '6025550142', 'pat_6025550142', '602-555-0142', 'x'.repeat(65), 'pat/1']) {
+      expect(codeOf(() => openPatientConversation(t.db, { channel: 'sms', address: PHONE, patient_id: patientId }, SYSTEM)), patientId).toBe('invalid_input');
+    }
+    expect(count(t, 'conversations')).toBe(0);
+    expect(count(t, 'conversation_events')).toBe(0);
+    // An id the detail takes opens the thread with the link.
+    const ok = openPatientConversation(t.db, { channel: 'sms', address: PHONE, patient_id: 'pat_w004' }, SYSTEM);
+    expect(events(t, ok.conversation.id).map((e) => e.type)).toEqual(['created', 'identified']);
+    // The thread now exists, and an existing thread returns before any write: the id is refused all the same.
+    const before = count(t, 'conversation_events');
+    expect(codeOf(() => openPatientConversation(t.db, { channel: 'sms', address: PHONE, patient_id: '6025550142' }, SYSTEM))).toBe('invalid_input');
+    expect(count(t, 'conversation_events')).toBe(before);
   });
 
   it('refuses an address the channel would change, and writes nothing', () => {

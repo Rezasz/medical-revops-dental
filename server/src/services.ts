@@ -5,6 +5,7 @@ import { createConnectorRegistry } from './connectors/registry.js';
 import { startCrmScheduler } from './crm/scheduler.js';
 import { startPromiseSweeper } from './conversations/promises.js';
 import type { AppDeps } from './deps.js';
+import { startOptOutRetry } from './gate/optOut.js';
 import { createHandover } from './handover/index.js';
 import { parseSettingsKey } from './integrations/crypto.js';
 import { createChatModel } from './llm/index.js';
@@ -39,15 +40,18 @@ export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
 }
 
 /**
- * Starts the timers that keep derived data current (the promise sweeper, FD-23; the CRM sync, FD-18). main.ts calls it
- * once after the migrations, the seeds and the services, and stops it first on shutdown; tests do not call it.
+ * Starts the timers that keep derived data current (the promise sweeper, FD-23; the CRM sync, FD-18; the opt-out
+ * retry, FD-16). main.ts calls it once after the migrations, the seeds and the services, and stops it first on
+ * shutdown.
  */
 export function startBackgroundJobs(deps: AppDeps): { stop(): Promise<void> } {
   const promises = startPromiseSweeper(deps);
   const crm = startCrmScheduler(deps);
+  const optOuts = startOptOutRetry(deps);
   return {
     async stop() {
       promises.stop();
+      optOuts.stop();
       // Waits for a running sync, so the database outlives it.
       await crm.stop();
     },

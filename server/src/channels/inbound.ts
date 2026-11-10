@@ -8,6 +8,7 @@ import { recordInbound } from '../conversations/core.js';
 import type { InboundResult } from '../conversations/types.js';
 import type { Db } from '../db/core.js';
 import type { AppDeps, Logger } from '../deps.js';
+import { optOutHandler } from '../gate/optOut.js';
 import type { NormalizedInbound } from './types.js';
 
 export interface InboundHandler {
@@ -30,6 +31,7 @@ export interface InboundTestLimits {
 
 // One entry per line, run in order. FD-16 adds STOP/START; FD-30 identification and the assistant.
 export const INBOUND_HANDLERS: readonly InboundHandler[] = [
+  optOutHandler,
 ];
 
 // The tail of each conversation's queue, per database (tests run several apps in one process).

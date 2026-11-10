@@ -300,6 +300,49 @@ describe('signed inbound webhooks', () => {
     expect(counts(s.t.db)).toEqual(before);
   });
 
+  it('a flood past the 10,000 cap evicts the oldest, so its window restarts', async () => {
+    const s = await setup();
+    const clock = heldClock();
+    // Each from its own address, as a flood would come: the per-address rate limit is not what is under test.
+    const from = (event: unknown, remoteAddress: string) => {
+      const raw = JSON.stringify(event);
+      return s.t.app.inject({
+        method: 'POST',
+        url: '/webhooks/sms/mock',
+        headers: { 'content-type': 'application/json', ...signedHeaders(s.secret('MOCK_SMS_WEBHOOK_SECRET'), raw) },
+        payload: raw,
+        remoteAddress,
+      });
+    };
+    const oldest = smsStatus('sms_flood_oldest', 'delivered');
+    expect((await from(oldest, '10.9.0.1')).statusCode).toBe(409);
+    let last: ReturnType<typeof smsStatus> | undefined;
+    for (let k = 0; k < 10_000; k++) {
+      last = smsStatus(`sms_flood${k}`, 'delivered');
+      expect((await from(last, `10.${(k >> 16) & 255}.${(k >> 8) & 255}.${k & 255}`)).statusCode).toBe(409);
+    }
+    // 30 s on: kept, the oldest would be past its window (200 unknown); evicted, it is a first sighting again.
+    clock.advance(30_000);
+    expect((await from(oldest, '10.9.0.2')).statusCode).toBe(409);
+    // The newest is still remembered, so its window has run out.
+    expect((await from(last!, '10.9.0.3')).json()).toEqual({ ok: true, unknown: true });
+  }, 120_000);
+
+  it('a status resent 91 s after its first sighting is answered 409 again', async () => {
+    const s = await setup();
+    const clock = heldClock();
+    const status = smsStatus('sms_aged1', 'delivered');
+    expect((await postSigned(s, 'sms', status)).statusCode).toBe(409);
+    // A sighting is kept for the window plus a minute; past that the same status starts a new window.
+    clock.advance(91_000);
+    const again = await postSigned(s, 'sms', status);
+    expect(again.statusCode).toBe(409);
+    expect(again.json()).toEqual({ error: 'unknown_message' });
+    // That new window runs its 30 s, then the status is answered as unknown.
+    clock.advance(30_000);
+    expect((await postSigned(s, 'sms', status)).json()).toEqual({ ok: true, unknown: true });
+  });
+
   it('an `at` 3 days ahead, as under a demo offset, is still answered 409 at its first sighting', async () => {
     const s = await setup();
     const days = 3 * 86_400_000;

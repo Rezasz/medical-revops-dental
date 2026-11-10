@@ -145,5 +145,19 @@
     "find": "    const timer = setTimeout(() => deadline.abort(), deadlineMs);\n",
     "replace": "    const timer = setTimeout(() => {}, deadlineMs);\n",
     "test": "server/src/channels/inbound.test.ts"
+  },
+  {
+    "id": "rereview-sightings-cap-removed",
+    "file": "server/src/channels/webhooks.ts",
+    "find": "      if (firstAt.size >= SEEN_MAX) {\n",
+    "replace": "      if (firstAt.size >= Number.MAX_SAFE_INTEGER) {\n",
+    "test": "server/src/channels/webhooks.test.ts"
+  },
+  {
+    "id": "rereview-sightings-never-age-out",
+    "file": "server/src/channels/webhooks.ts",
+    "find": "        if (now - at <= SIGHTING_FOR_MS) break;\n",
+    "replace": "        if (now - at <= Number.MAX_SAFE_INTEGER) break;\n",
+    "test": "server/src/channels/webhooks.test.ts"
   }
 ]

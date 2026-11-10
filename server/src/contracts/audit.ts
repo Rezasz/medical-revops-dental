@@ -40,6 +40,10 @@ export const AUDIT_ACTIONS = {
   'patient.list': ['filter'], // the filter chip, never the search text
   'patient.update': ['fields'], // comma list of field names
   'patient.create': [],
+  'gate.outreach_pause': [],
+  'gate.outreach_resume': [],
+  'gate.allowlist_add': [], // the phone is never audit detail
+  'gate.allowlist_remove': [],
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

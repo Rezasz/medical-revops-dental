@@ -35,6 +35,10 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'patient.list': 'Listed patients',
   'patient.update': 'Edited a patient in Dentrix',
   'patient.create': 'Registered a new patient',
+  'gate.outreach_pause': 'Paused all outreach',
+  'gate.outreach_resume': 'Resumed outreach',
+  'gate.allowlist_add': 'Added a number to the demo allowlist',
+  'gate.allowlist_remove': 'Removed a number from the demo allowlist',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */
