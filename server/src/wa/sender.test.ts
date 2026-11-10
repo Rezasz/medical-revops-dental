@@ -62,6 +62,16 @@ describe('failed sends', () => {
   });
 });
 
+describe('sent ids', () => {
+  it('the sent-ids set keeps only its newest ids', async () => {
+    c = await setup(); // the file's teardown stops a sender
+    const ids = createSentIds(3);
+    for (const id of ['3EB0-sent-1', '3EB0-sent-2', '3EB0-sent-3', '3EB0-sent-4']) ids.add(id);
+    expect(ids.has('3EB0-sent-1')).toBe(false);
+    expect(['3EB0-sent-2', '3EB0-sent-3', '3EB0-sent-4'].map((id) => ids.has(id))).toEqual([true, true, true]);
+  });
+});
+
 describe('typing', () => {
   it('shows typing 1 s before the send at the low end of the range and 3 s at the high end', async () => {
     for (const [random, expected] of [[0, 1_000], [1, 3_000]] as const) {

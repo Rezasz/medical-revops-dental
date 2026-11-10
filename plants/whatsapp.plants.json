@@ -117,5 +117,19 @@
     "find": "Browsers.ubuntu('Medical RevOps')",
     "replace": "Browsers.ubuntu('Lead Desk')",
     "test": "server/src/no-real-estate.test.ts"
+  },
+  {
+    "id": "inbound-stop-no-abort",
+    "file": "server/src/wa/inbound.ts",
+    "find": "      stopping.abort();\n",
+    "replace": "",
+    "test": "server/src/wa/index.test.ts"
+  },
+  {
+    "id": "sent-ids-eviction-removed",
+    "file": "server/src/wa/sender.ts",
+    "find": "      if (ids.size > max) ids.delete(ids.values().next().value as string);\n",
+    "replace": "",
+    "test": "server/src/wa/sender.test.ts"
   }
 ]

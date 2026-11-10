@@ -348,5 +348,33 @@
     "find": "  if (req.author.kind === 'break_glass') bad();\n",
     "replace": "",
     "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "provider-import-scan-checks-no-files",
+    "file": "server/src/gate/scan.test.ts",
+    "find": "  return [...src]\n    .filter(([f]) => !isTest(f) && !providers.includes(f))\n",
+    "replace": "  return [...new Map<string, string>()]\n    .filter(([f]) => !isTest(f) && !providers.includes(f))\n",
+    "test": "server/src/gate/scan.test.ts"
+  },
+  {
+    "id": "provider-discovery-misses-default-export",
+    "file": "server/src/gate/scan.test.ts",
+    "find": "    String.raw`\\bexport${GAP}+default${GAP}+(?:async${GAP}+)?(?:function${GAP}*\\*?${GAP}*)?create\\w*Provider\\b`,\n",
+    "replace": "",
+    "test": "server/src/gate/scan.test.ts"
+  },
+  {
+    "id": "provider-import-scan-keyword-only",
+    "file": "server/src/gate/scan.test.ts",
+    "find": "const RELATIVE_SPECIFIER = /(['\"`])(\\.\\.?\\/[^'\"`\\n]*)(?=\\1)/g;",
+    "replace": "const RELATIVE_SPECIFIER = /(?<=\\b(?:from|import)\\s*\\(?\\s*)(['\"`])(\\.\\.?\\/[^'\"`\\n]*)(?=\\1)/g;",
+    "test": "server/src/gate/scan.test.ts"
+  },
+  {
+    "id": "registry-exports-unchecked",
+    "file": "server/src/gate/scan.test.ts",
+    "find": "    added: names.filter((n) => !REGISTRY_EXPORTS.includes(n)),\n",
+    "replace": "    added: names.filter(() => false),\n",
+    "test": "server/src/gate/scan.test.ts"
   }
 ]
