@@ -33,8 +33,9 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
 - FD-22 · WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop (SEC) — worktree `agent-a7eda452e21e8337d`
   (branch `worktree-agent-a7eda452e21e8337d`), base `57cfd9e`. Implement `a7eda452e21e8337d` (general-purpose opus high)
   done 17:56: 6 commits to `7de20c9`, gate green (server 1277 passed | 3 todo), 15 plants written; decisions in
-  `.agents/FD-22/decision.md`. SEC review `a1cdbf372efce7a80` (general-purpose opus high) dispatched 17:56 → `review.md` (plants in
-  `~/Developer/fd22-plants`, removed after).
+  `.agents/FD-22/decision.md`. SEC review `a1cdbf372efce7a80` 18:04: CHANGES REQUIRED (one acceptance test never
+  seen red; the `sendToNumber` scan bypassable; 3 minors; plants 18/18; the drop leaves only the count). Fix 1
+  `a5a4efd144b63943b` (general-purpose opus high) dispatched 18:05 → `fix1-report.md`: both majors (and the `forChannel` scan), minors 3–5.
 - FD-29 · Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers (SEC) — general-purpose opus high
   `a9d0dba7bc7133e2a`, worktree `agent-a9d0dba7bc7133e2a` (branch `worktree-agent-a9d0dba7bc7133e2a`), base `a80ddae`,
   dispatched 18:03 → `report.md`; brief `.agents/FD-29/brief.md`.
@@ -109,7 +110,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-21 | Patient page (thin) | todo | | |
 | FD-95 | Mock Dentrix: lapsed patients for Dormant and Reactivation | done | 2026-11-10 17:20 | 2026-11-10 17:55 |
 | FD-96 | Opt-out words past the 256-character guard | todo | | |
-| FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | review | 2026-11-10 17:34 | |
+| FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | fix | 2026-11-10 17:34 | |
 | FD-23 | Reply-time promises in business minutes; teams and labels API | done | 2026-11-10 12:38 | 2026-11-10 13:19 |
 | FD-24 | Inbox API | todo | | |
 | FD-25 | Inbox web: list and thread | todo | | |
@@ -263,3 +264,6 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   answer a bare placeholder.
 - 2026-11-10 18:02 · FD-20 review minor 4: browser Back with the panel and Edit sheets open drops focus to `<body>`
   (`web/src/ui/Sheet.tsx:40-45`); for the next task that touches `Sheet`.
+- 2026-11-10 18:05 · FD-22 review, outside its scope: Baileys' login folder may keep a session file per contact,
+  strangers included (unverified; FD-89, then the README's WhatsApp section); FD-15's `handleInbound` ignores
+  `received_at`, so offline WhatsApp messages take the arrival time (the next task owning `channels/inbound.ts`).
