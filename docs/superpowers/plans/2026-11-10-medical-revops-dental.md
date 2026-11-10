@@ -141,6 +141,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-5 | Audit log | M0 | SEC | FD-2, FD-3, FD-4, FD-27 | 007 |
 | FD-6 | Staff, roles, break-glass owner, Atlantic staff seed | M0 | SEC | FD-4, FD-5 | 008 |
 | FD-90 | Staff password sign-in and team management | M0 | SEC | FD-6 | — |
+| FD-91 | Mock Dentrix visit history before the window | M1 | std | FD-8 | — |
 | FD-7 | Mocks process skeleton and in-process harness | M0 | std | FD-2, FD-3 | — |
 | FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | M1 | std | — | — |
 | FD-9 | PMS tool contract and mock Dentrix read tools | M1 | std | FD-7, FD-8 | — |
@@ -149,7 +150,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-12 | Connector registry, role contracts, contract check, URL safety | M1 | SEC | FD-9, FD-11 | — |
 | FD-13 | Mock SMS and email providers | M1 | std | FD-7 | — |
 | FD-14 | Conversation core (patient and operations kinds), teams, labels | M1 | std | FD-2, FD-3, FD-6 | 010 |
-| FD-15 | Channel abstraction and signed inbound webhooks | M1 | SEC | FD-11, FD-13, FD-14 | — |
+| FD-15 | Channel abstraction and signed inbound webhooks | M1 | SEC | FD-11, FD-12, FD-13, FD-14 | — |
 | FD-16 | Send gate: kill switch, window, caps, opt-outs, demo allowlist | M1 | SEC | FD-15 | 011 |
 | FD-17 | Patient simulator and Dentrix appointment book (mocks pages) | M1 | std | FD-10, FD-13 | — |
 | FD-18 | CRM sync from Dentrix | M2 | SEC | FD-10, FD-12 | 012 |
@@ -1017,9 +1018,15 @@ Read tools (inputs → outputs; dates are `LocalDate`, times `LocalTime`, practi
   case- and accent-insensitively on the carrier name.
 - `list_changes` `{ since: number (sequence), kinds?: ('patient' | 'appointment' | 'treatment_plan' | 'balance' |
   'waitlist' | 'document' | 'incomplete_note')[], limit? (1–500, default 200) }` → `{ changes: { seq, kind, id, op,
-  at }[], last_seq: number }`, from the mocks store's change log.
+  at, patient_id: string | null }[], last_seq: number }`, from the mocks store's change log: `changes` oldest first,
+  after `since`, at most `limit`; `patient_id` is the patient the document belongs to (null for practice-level kinds);
+  `last_seq` is the log's highest sequence when the call ran, so a consumer can start from it, and pages with `since` =
+  the last returned `seq` until `changes` is empty.
+- `get_appointments` `{ ids: string[] (1–100) }` → `{ appointments: Appointment[], missing: string[] }` — unknown ids are
+  listed in `missing`, not an error (a sync fetching changed visits by id).
 
-Errors: an unknown id is a `not_found` tool error; a span over its limit or bad input is `invalid_args`.
+Errors: an unknown id is a `not_found` tool error; a span over its limit or bad input is `invalid_args`. Every tool's
+output is an object (FD-7 returns `structuredContent` only for plain objects).
 
 **Mock module.** `dentrixModule`: `seed(ctx)` writes `generateDentrixDataset({ seed: ctx.env.MOCKS_SEED, today:
 ctx.today() })` into the store (kinds `practice`, `provider`, `operatory`, `block`, `patient`, `appointment`,
@@ -1041,7 +1048,9 @@ tools at `/mcp/dentrix` behind `ctx.token('dentrix')`, and seeds when the store 
   › "get_availability never overlaps an appointment or lunch, reports holds, and drops time already past today"
   (the mocks' clock frozen mid-morning);
   › "check_insurance_participation knows the in-network carriers" (Delta Dental PPO → true; Aetna → false);
-  › "list_changes returns what changed after a sequence";
+  › "list_changes returns what changed after a sequence" (oldest first, with `patient_id`; `last_seq` is the head;
+  paging by the last `seq` neither skips nor repeats); › "get_appointments returns visits by id and lists unknown ids
+  as missing";
   › "unknown ids are not_found tool errors".
 - Gate green.
 
@@ -1143,7 +1152,8 @@ connectors on top and FD-15 adds channel providers.
 provider TEXT NOT NULL, role TEXT, name TEXT NOT NULL UNIQUE, config TEXT NOT NULL DEFAULT '{}', enabled INTEGER NOT
 NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'untested' CHECK (status IN ('untested','ok','error')), last_tested_at
 TEXT, last_error_class TEXT, last_test_summary TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`; a partial unique index so at most
-one enabled connector holds a role (`ON integrations(role) WHERE kind = 'connector' AND enabled = 1`);
+one enabled connector or channel holds a role (`ON integrations(kind, role) WHERE kind IN ('connector', 'channel') AND
+enabled = 1`);
 `integration_secrets(integration_id INTEGER NOT NULL REFERENCES integrations(id) ON DELETE CASCADE, name TEXT NOT NULL,
 sealed TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (integration_id, name))`.
 
@@ -1166,7 +1176,7 @@ export function listIntegrations(db: Db): IntegrationView[];
 export function getIntegration(db: Db, id: number): IntegrationView | null;
 export function createIntegration(db: Db, input: { kind; provider; role?: string | null; name: string; config: unknown }): IntegrationView; // config validated by the provider's schema
 export function updateIntegration(db: Db, id: number, patch: { name?: string; config?: unknown }): IntegrationView;
-export function setEnabled(db: Db, id: number, enabled: boolean): IntegrationView; // a second enabled connector for a role throws RoleTakenError
+export function setEnabled(db: Db, id: number, enabled: boolean): IntegrationView; // a second enabled connector or channel for a role throws RoleTakenError
 export function setSecret(db: Db, key: Buffer, id: number, name: string, value: string): void; // name must be in the provider's secrets
 export function clearSecret(db: Db, id: number, name: string): void;
 export function readSecret(db: Db, key: Buffer, id: number, name: string): string | null;     // server-internal only; never reaches a route
@@ -1224,7 +1234,10 @@ FD-17; this task exposes the functions it will call.
   scheme; `server/src/mocks/messaging/sms.ts`, `email.ts`, `outbox.ts` (webhook delivery), `module.ts`
   (`messagingModule`), `messaging.test.ts`.
 - Modify: `server/src/mocks/modules.ts` (one line), `server/src/mocks/env.ts` (+ `MOCKS_APP_WEBHOOK_BASE`, a URL such
-  as `http://localhost:3000/webhooks`), `.env.example` (`MOCK_SMS_API_KEY=`, `MOCK_SMS_WEBHOOK_SECRET=`,
+  as `http://localhost:3000/webhooks`; tests set it with `startMocks({ env })`). The messaging module declares
+  `secrets: ['MOCK_SMS_API_KEY', 'MOCK_SMS_WEBHOOK_SECRET', 'MOCK_EMAIL_API_KEY', 'MOCK_EMAIL_WEBHOOK_SECRET']` (FD-7's
+  declared module secrets, read with `ctx.secret`); the harness generates them and returns them in its `env`, so app
+  tests can call and verify; `.env.example` (`MOCK_SMS_API_KEY=`, `MOCK_SMS_WEBHOOK_SECRET=`,
   `MOCK_EMAIL_API_KEY=`, `MOCK_EMAIL_WEBHOOK_SECRET=`, `MOCKS_APP_WEBHOOK_BASE=`).
 
 **Interfaces produced.**
@@ -1252,7 +1265,10 @@ export function simulateInboundEmail(ctx: MockContext, input: { from: string; to
 export function listMockMessages(ctx: MockContext, filter: { channel: 'sms' | 'email'; party?: string }): MockMessage[]; // both directions, newest first, for the simulator
 ```
 Endpoints: `POST /sms/v1/messages` (`Authorization: Bearer <MOCK_SMS_API_KEY>`, else 401) → 202 `SmsSendResponse`;
-`POST /email/v1/messages` (`MOCK_EMAIL_API_KEY`) → 202 `EmailSendResponse`. Bad bodies → 400 with a field list, no
+`POST /email/v1/messages` (`MOCK_EMAIL_API_KEY`) → 202 `EmailSendResponse`. `GET /sms/v1/account` and
+`GET /email/v1/account` (the same keys) → 200 `{ ok: true }` (the app's integration test). Admin (`MOCKS_ADMIN_TOKEN`):
+`POST /admin/messaging/sms` `{ from, to, body }` → `{ id }` and `POST /admin/messaging/email` `{ from, to, subject, text,
+in_reply_to? }` → `{ id, message_id }` — the simulate functions over HTTP, for app tests and scripted demos. Bad bodies → 400 with a field list, no
 echo of values. After a send the mock records the message and queues `sent` then `delivered` status events (`failed`
 with `error_code: 'undeliverable'` for numbers ending `0199`; `bounced` for addresses at `bounce.example.com`).
 Webhooks go to `MOCKS_APP_WEBHOOK_BASE + '/sms/mock'` or `'/email/mock'`, signed with the channel's webhook secret,
@@ -1268,7 +1284,8 @@ marked dead (still listed). Logs carry ids only.
   › "an undeliverable number gets a failed status"; › "an inbound SMS from the simulator reaches the app, signed and
   schema-valid"; › "delivery retries until the receiver answers 2xx" (the receiver fails twice, then accepts; one
   delivery, no duplicates); › "an email send returns a message id, and an inbound reply carries in_reply_to";
-  › "an SMS body over 1600 characters is refused".
+  › "an SMS body over 1600 characters is refused"; › "the account endpoints need the API key, and the simulate
+  endpoints the admin token".
 - Gate green.
 
 **File map.** FD-7's `server/src/mocks/` (`app.ts`, `store.ts`, `env.ts`, `harness.ts`, `modules.ts`);
@@ -1742,7 +1759,9 @@ export interface InboundResult { conversation: ConversationRow; message: Message
 export function recordInbound(db: Db, m: InboundMessage): InboundResult;           // finds or creates the thread; reopens resolved or snoozed
 export function recordOutbound(db: Db, conversationId: number, m: { body: string; subject?: string | null; media?: MediaRef[];
   author: Actor; delivery: 'pending' | 'sent' | 'blocked' | 'failed'; provider_message_id?: string | null; kind?: 'message' | 'call_turn' }): MessageRow;
-export function setDelivery(db: Db, messageId: number, delivery: MessageRow['delivery'], providerMessageId?: string): void;
+export function setDelivery(db: Db, messageId: number, delivery: MessageRow['delivery'], providerMessageId?: string): boolean;
+  // forward only: pending → sent → delivered → read; failed only from pending or sent; blocked never changes; a backward move is ignored (false)
+export function findOutboundByProviderId(db: Db, channel: Channel, providerMessageId: string): MessageRow | null;
 export function addNote(db: Db, conversationId: number, body: string, author: Actor): MessageRow;
 export function addDraft(db: Db, conversationId: number, body: string, author: Actor): MessageRow;
 export function settleDraft(db: Db, messageId: number, state: 'sent' | 'discarded', actor: Actor): void; // once; a second settle throws
@@ -1785,7 +1804,8 @@ moves `last_activity_at`. Only active staff can be assignees (`not_staff` otherw
   › "events are append-only" (UPDATE and DELETE throw `conversation_events is append-only`); › "the database refuses
   inconsistent rows" (raw INSERTs: a patient conversation with no channel, an operations item with a channel, a note
   with direction `in`, an inbound message authored by staff, a draft without `draft_state` — each throws);
-  › "only active staff can be assigned"; › "notes and drafts are not patient activity, and a draft settles once";
+  › "only active staff can be assigned"; › "delivery moves forward only" (delivered then sent → still delivered;
+  failed after delivered → unchanged; `findOutboundByProviderId` finds the message by channel and provider id); › "notes and drafts are not patient activity, and a draft settles once";
   › "times come from the clock" (frozen clock + a +2 day demo offset → `created_at`, `last_activity_at` and the event's
   `at` are practice time).
 - `conversations/teams.test.ts` › "teams keep their members and leads"; › "label keys are unique and attach once".
@@ -1903,8 +1923,8 @@ Binding a real WhatsApp number to a fictional patient belongs to the app's demo 
 - Create in `server/src/mocks/sim/`: `routes.ts` (the page routes and their JSON API), `book.ts` (the day view data,
   pure over the store's documents), `page.ts` and `bookPage.ts` (each exports the page's HTML with inline CSS and
   script as a string — the server build is plain `tsc`, so no asset copying), `sim.test.ts`, `book.test.ts`.
-- Modify: `server/src/mocks/modules.ts` (one line: `simModule`), `server/src/mocks/env.ts` (`MOCKS_SIMULATOR_TOKEN`, at
-  least 32 characters), `.env.example` (`MOCKS_SIMULATOR_TOKEN=`), FD-10's Dentrix module (a `signIncompleteNote(ctx,
+- Modify: `server/src/mocks/modules.ts` (one line: `simModule`), the sim module declares `secrets: ['MOCKS_SIMULATOR_TOKEN']` (FD-7's
+  declared module secrets; its token hook stays inside the module's own scope), `.env.example` (`MOCKS_SIMULATOR_TOKEN=`), FD-10's Dentrix module (a `signIncompleteNote(ctx,
   id)` helper that removes the note and logs the change, so `list_incomplete_notes` and `list_changes` see it).
 
 **Interfaces and routes.** Pages: `GET /sim` and `GET /sim/book` (HTML, no token; every API call needs `Authorization:
@@ -1941,7 +1961,7 @@ app's brand tokens (copied values), and work at phone width.
 
 **Acceptance tests.**
 - `sim.test.ts` (through FD-7's `startMocks` with the Dentrix, messaging and sim modules, and a `node:http` receiver
-  standing in for the app's webhooks) › "the simulator API needs its token" (none or wrong → 401 on every API route;
+  standing in for the app's webhooks, set with `env: { MOCKS_APP_WEBHOOK_BASE }`; the token from the result's `env`) › "the simulator API needs its token" (none or wrong → 401 on every API route;
   the pages themselves load without it); › "an SMS from the simulator reaches the app's webhook and shows in the
   thread"; › "the thread shows what the practice sent back" (an `POST /sms/v1/messages` to the patient, as the app
   would send, appears after the inbound one); › "an email from a patient carries its subject and threading";
@@ -1960,6 +1980,181 @@ app's brand tokens (copied values), and work at phone width.
 FD-10's `server/src/mocks/dentrix/` (`read.ts`, the write tools, the change log); FD-13's `server/src/mocks/messaging/`
 (`simulateInboundSms`, `simulateInboundEmail`, `listMockMessages`); FD-8's dataset types; FD-4's
 `web/src/styles.css` `:root` tokens, light and dark (copy the values); FD-3's `lib/time.ts` (`localParts`).
+
+### FD-15 · Channel abstraction and signed inbound webhooks
+
+**Risk:** SEC · **Depends on:** FD-11, FD-12, FD-13, FD-14 · **Migration:** none
+
+**Task.** One provider interface for every channel (spec §6.3) and its first two providers — FD-13's mock SMS and email
+APIs, reached over HTTP with an API key — with their signed inbound webhooks: the HMAC over timestamp and raw body
+checked in constant time, stale timestamps and replays refused, the message normalised and recorded through the
+conversation core (FD-14), status events moving outbound delivery forward. Each new inbound message then runs an
+ordered list of inbound handlers, empty here (FD-16 adds STOP/START; FD-30 identification and the assistant).
+`send` is built here but only the send gate (FD-16) may call it; FD-16 adds the scan that enforces it. WhatsApp becomes
+a provider in FD-22. FD-12 comes first so channels share its env (`MOCKS_URL`, `SEED_CONNECTORS`) and its egress
+(`createSafeFetch`). FD-15's review also covers FD-13's `verifyMockWebhook`, and its plants include it.
+
+**Files.**
+- Create in `server/src/channels/`: `types.ts`, `registry.ts`, `mockSms.ts`, `mockEmail.ts`, `thread.ts`, `inbound.ts`,
+  `webhooks.ts` (the route module), `seed.ts`, each with a test (`mockSms.test.ts` covers both adapters);
+  `server/src/contracts/channels.ts` (+ the barrel line); `plants/channels.plants.json`.
+- Modify: `integrations/providers.ts` (two lines: `mock_sms` — config `{ base_url, from_number: E164 }`, secrets
+  `['api_key', 'webhook_secret']`, roles `['sms']`; `mock_email` — config `{ base_url, from_address: email }`, the same
+  secrets, roles `['email']`; `base_url` checked by FD-12's `checkConnectorUrl`); `INTEGRATION_TESTERS` (both:
+  `GET {base_url}/sms/v1/account` or `/email/v1/account` with the key → `ok`, summary "API key accepted"; 401 →
+  `unauthorized`); FD-11's routes call `deps.channels.reload()` after any change to a channel integration; `env.ts`
+  (`MOCK_SMS_API_KEY`, `MOCK_SMS_WEBHOOK_SECRET`, `MOCK_EMAIL_API_KEY`, `MOCK_EMAIL_WEBHOOK_SECRET`, each at least 32
+  characters, required when `SEED_CONNECTORS=mocks`); `.env.example` (blank); `deps.ts`, `services.ts`, `main.ts`
+  (`deps.channels: ChannelRegistry`; the channel seed after the connector seed); `routes/index.ts` (one line).
+
+**Interfaces produced.**
+```ts
+// channels/types.ts (wire shapes in contracts/channels.ts)
+export interface SendContent { body: string; subject?: string | null }
+export interface SendOptions { client_ref?: string; in_reply_to?: string | null; references?: readonly string[] }
+export interface ChannelProvider { channel: Channel; integrationId: number; from: string;
+  send(to: string, content: SendContent, opts?: SendOptions, signal?: AbortSignal): Promise<{ provider_message_id: string }> } // throws ChannelError
+export class ChannelError extends Error { constructor(readonly code: 'unauthorized' | 'invalid_request' | 'unavailable' | 'timeout' | 'blocked') }
+export interface NormalizedInbound { channel: Channel; from: string; to: string; body: string; subject: string | null;
+  media: MediaRef[]; provider_message_id: string; received_at: IsoTime }
+// registry.ts — rebuilt from the enabled channel integrations on reload()
+export interface ChannelRegistry { forChannel(channel: Channel): ChannelProvider | null; reload(): void;
+  webhookSecret(channel: 'sms' | 'email'): string | null }   // server-internal: never in a response or a log
+export function createChannelRegistry(deps: AppDeps): ChannelRegistry;
+// inbound.ts
+export interface InboundHandler { name: string; run(deps: AppDeps, inbound: NormalizedInbound, result: InboundResult): Promise<void> }
+export const INBOUND_HANDLERS: readonly InboundHandler[];  // one entry per line, run in order; empty here
+export function handleInbound(deps: AppDeps, inbound: NormalizedInbound, handlers?: readonly InboundHandler[]): InboundResult;
+export function inboundIdle(): Promise<void>;              // resolves once every queued handler has finished (tests, shutdown)
+// thread.ts
+export function emailThreadFor(db: Db, conversationId: number): { subject: string; in_reply_to: string | null; references: string[] };
+```
+
+**Rules.**
+- Adapters: `POST {base_url}/sms/v1/messages` (`Authorization: Bearer <api_key>`) with FD-13's `SmsSendRequest`
+  (`client_ref` passed through) → `SmsSendResponse.id` as `provider_message_id`; email the same with `EmailSendRequest`
+  → its `id` (status events carry it). Through `createSafeFetch` with FD-12's policy and a 10 s timeout: 401 →
+  `unauthorized`, 400 → `invalid_request`, any other non-2xx, a network error or a response that does not parse →
+  `unavailable`, timeout → `timeout`, a policy refusal → `blocked`. Logs: integration id, provider id, status code,
+  error class — never the key, the body or the address.
+- Inbound addresses: SMS `from` through `lib/phone.ts` `normalisePhone`; email `from` trimmed and lower-cased; one that
+  does not normalise is dropped (`invalid_address`). `to` must equal the integration's `from_number` / `from_address`,
+  else dropped (`unknown_recipient`). An inbound email's `provider_message_id` is its RFC `message_id`, so duplicates
+  and replays match; its subject is kept; `media` is empty for both mock channels.
+- `emailThreadFor`: `in_reply_to` = the last inbound email's `provider_message_id` in the conversation, `references` =
+  the last ≤10 of them oldest first, `subject` = "Re: " + the last inbound subject (never "Re: Re: "), or "Message from
+  {practice name}" when there is none.
+- Webhooks `POST /webhooks/sms/mock` and `POST /webhooks/email/mock`: public, rate-limited (`config.rateLimit`, 600 a
+  minute per IP), in an encapsulated plugin whose JSON parser keeps the raw body (`parseAs: 'buffer'`; over 256 KB →
+  413; another content type → 415). In order: no enabled channel for the path → 404 `not_configured`;
+  `verifyMockWebhook(secret, headers, rawBody, nowMs())` over the bytes as received — any failure → 401 `{ error:
+  'invalid_signature' }` (one body for missing, stale and bad; the reason only in the log); the JSON must parse by
+  `MockWebhookEvent` and match the path's channel, else 400 with field paths, never values; an `event_id` already seen →
+  200 `{ ok: true, duplicate: true }`, nothing written (seen ids kept in memory for the tolerance window plus 60 s, at
+  most 10,000, oldest dropped; inbound messages are also unique by provider id in the database, so a replay after a
+  restart writes nothing either); then `*.inbound` → normalise → `handleInbound`; `*.status` → FD-14's
+  `findOutboundByProviderId` → `setDelivery` (`sent`, `delivered`; SMS `failed` and email `bounced` → `failed`), an
+  unknown id → 200 `{ ok: true, unknown: true }`; a backward move (a late `sent` after `delivered`) changes nothing.
+  A dropped inbound answers 200 `{ ok: true, dropped: <reason> }` so the provider stops retrying. Logs: event id, type,
+  integration id, conversation and message ids, outcome — never body, subject, address, signature or secret.
+- `handleInbound` records through `recordInbound`; for a new (not duplicate) message it queues the handlers on a queue
+  per conversation — one conversation's messages are handled in arrival order and the webhook answers without
+  waiting; a handler that throws is logged with its `name` and error class, and the next handler still runs.
+- Seed (`SEED_CONNECTORS=mocks`): "Mock SMS" and "Mock email", `base_url` `MOCKS_URL`, from the practice profile's
+  `phone` and `email`, secrets from the four env values, enabled — once; a role that already has a channel is left
+  alone.
+
+**Acceptance tests** (real database; unless said, the app listening on a random port and FD-7's `startMocks` with
+FD-13's messaging module and `env: { MOCKS_APP_WEBHOOK_BASE }` pointing at it; the provider keys and webhook secrets
+from the result's `env`).
+- `webhooks.test.ts` › "an inbound SMS from the mock opens a conversation and runs the handlers once" (FD-13's `POST
+  /admin/messaging/sms` → the webhook → conversation `(sms, from)` holds the message; a test handler list sees it once);
+  › "an inbound email keeps its subject, lower-cased address and Message-ID"; › "a sent SMS moves to delivered, an
+  undeliverable one to failed" (adapter `send`, then the mock's status events); › "delivery never moves backwards" (a
+  signed `sent` after `delivered`); › "the signature is checked on the raw bytes" (a valid signature over a body with
+  extra spaces and reordered keys passes; the same JSON re-serialised and sent under that signature fails);
+  › "a missing, wrong or stale signature, or a changed body, is 401 and writes nothing" (`signMockWebhook` with
+  `app.inject`; message and event counts unchanged); › "a replay inside the window writes nothing" (an inbound event and
+  a status event, each posted twice → the second answers `duplicate: true`; one message); › "a replay after a restart
+  writes nothing" (a second app on the same database file); › "a body that is not a mock event is 400 with field paths
+  and no values"; › "an email event on the SMS path is 400"; › "with no enabled SMS channel the route is 404 and reads no
+  secret"; › "an address that does not normalise, or a message to another number, is dropped with 200"; › "over 256 KB
+  is 413 and a non-JSON body 415"; › "the routes are rate-limited" (601 requests from one IP within a minute → 429);
+  › "logs carry ids only" (a capturing stream at debug: no line holds a body, subject, phone, email, signature or
+  secret).
+- `mockSms.test.ts` › "SMS and email send through the mock with the API key and return the provider id"; › "a wrong key
+  is unauthorized, a stopped mock is unavailable, a base URL off the allowlist is blocked" (no request reaches the
+  mock); › "the API key and the message never reach the log".
+- `thread.test.ts` › "a reply threads on the last inbound Message-ID and subject".
+- `registry.test.ts` › "forChannel returns the enabled provider, or null"; › "a change applies on reload without a
+  restart" (disable → null; a replaced API key is used); › "one enabled channel per role" (`RoleTakenError`).
+- `inbound.test.ts` › "handlers run in order, once per new message, never for a duplicate"; › "a handler that throws is
+  logged by name and class, and the next still runs"; › "one conversation's messages are handled in arrival order" (a
+  slow first handler; the second message waits for it).
+- `seed.test.ts` › "SEED_CONNECTORS=mocks seeds the mock SMS and email channels once, enabled, with sealed secrets";
+  › "a role that already has a channel is left alone".
+- `routes/integrations.test.ts` (added) › "Test on the seeded SMS channel reports the API key accepted".
+- `plants/channels.plants.json` (FD-27's runner; each names its catching test): `verifyMockWebhook` accepts any
+  signature; the timestamp window dropped; the signature checked against re-serialised JSON; the event-id check
+  dropped; `setDelivery` moves backwards; a throwing handler stops the chain; the webhook log carries the body; an
+  inbound to another number accepted.
+
+**File map.** FD-13's `integrations/contracts/mockProvider.ts` and `mocks/messaging/`; FD-12's
+`connectors/safeFetch.ts`, `connectors/seed.ts` and its `env.ts` lines; FD-11's `integrations/store.ts`, `providers.ts`
+and `routes/integrations.ts`; FD-14's `conversations/core.ts`; `server/src/wa/inbound.ts` (today's inbound flow, retired
+in FD-22); `server/src/app.ts` (rate-limit opt-in, logger redaction); FD-3's `lib/phone.ts`, `lib/clock.ts` and
+`practice/profile.ts`; FD-27's `devtools/run-plants.ts` (the plants file format).
+
+### FD-91 · Mock Dentrix visit history before the window
+
+**Risk:** std · **Depends on:** FD-8 · **Migration:** none
+
+**Task.** G3 promises every patient with their visit history, but FD-8's dataset holds appointments only for the three
+weeks either side of today, so most patients show a `last_visit` date and no visits. This adds to the same
+deterministic generator the completed visits that led there: each recall patient's hygiene visits back three years at
+their recall interval, ending on their `last_visit`, with the window's no-show and cancellation mix and a make-up visit
+after each miss; and a completed visit for each completed treatment item. Nothing that exists now changes.
+
+**Files.** Modify: `server/src/mocks/dentrix/generate.ts`, `server/src/mocks/dentrix/generate.test.ts`.
+
+**Rules.**
+- History runs from `max(today − 1095 days, the patient's created date)` to the day before the window (`today − 21`).
+  A patient whose `recall_type` is set and whose `last_visit` is before the window gets a completed hygiene visit on
+  `last_visit` and earlier ones every interval (180 days prophy, 90 perio_maint) ± up to 14 days, back to the start of
+  history. Each earlier one is completed (84%), no_show (7%) or cancelled (9%); a missed one is followed by a completed
+  make-up 7–21 days later when that is still at least 30 days before the next visit. Type and procedures as in the
+  window (`prophy` with `D1120` under 14, `perio_maint`); provider the hygienist; `booked_by: 'staff'`.
+- A completed visit for every `completed` treatment item whose plan's `created_on` is before the window: with the
+  dentist, the item's CDT code as its procedure, an appointment type that fits the item, 7–60 days after `created_on`
+  and before the window.
+- Placement: on an open day of the template (a closed day moves to the next open one), inside a block of that
+  provider whose kind allows the type, on the window's time grid, never overlapping another visit of the provider or
+  the operatory.
+- Ids `apt_h0001`… in date order; `created_at` 3–40 days before the visit, `updated_at` the visit day at 23:00 (as
+  the window's completed visits).
+- Its own random stream derived from the seed — never the people or window streams — so every value that exists
+  today stays byte-identical. `last_visit` keeps its value, and it equals the date of the patient's latest completed
+  visit across history and window.
+
+**Acceptance tests** (`generate.test.ts`).
+- › "history leaves everything else byte-identical": the SHA-256 of the dataset with the `apt_h` appointments removed
+  equals a constant computed on `main` before the change (the command that made it goes in a comment beside it).
+- › "every recall patient's last_visit is their latest completed visit" (history and window together); patients
+  without a recall type get no hygiene history.
+- › "history follows the recall interval back three years, and misses are made up" (one prophy and one perio_maint
+  patient: gaps 180 ± 14 and 90 ± 14 days; each no_show or cancelled visit has a completed one 7–21 days after it
+  unless the next visit is within 30 days).
+- › "history visits sit in the template's blocks and never overlap per provider or operatory".
+- › "completed treatment items have a completed visit with their code" (the dentist, 7–60 days after the plan,
+  before the window).
+- › "the same seed and today give the same history".
+- FD-8's existing tests pass unchanged (400 patients, 200 overdue, the insurance mix).
+- Gate green.
+
+**File map.** `server/src/mocks/dentrix/generate.ts`: the header comment (streams), `WINDOW_DAYS`, `PROCEDURES`,
+`DURATION`, the block template and `isOpenDay`, the window's placement loop (`busy`, `hygieneUsed`) and status mix
+(~L560-590), `stamp`, `addDays`; `server/src/integrations/contracts/pms.ts` (`Appointment`, `AppointmentType`,
+`BlockKind`, which types each block kind allows).
 
 ## Remaining contracts
 
@@ -1982,7 +2177,23 @@ Cross-task facts found while writing the contracts above; each goes into the nam
 - FD-30 (engine): a message that names the human ("Hi Benita, running late") is a person request and hands off —
   intended, the greeting promises "say Benita any time". FD-27's fixed messages fill `{human_name}` and fall back to
   "our team" when no name is set.
+- FD-30 (engine, SEC) — requirements from the FD-27 consultant decision (`.agents/FD-27/consultant.md`, 08:34):
+  1. The code detectors are a backstop: the classifier's language-independent flags (spec §6.6, "a second check")
+     stop a reply on their own. Acceptance test: a scripted reply that `detectOutbound` passes but the classifier flags
+     is not sent, and the patient gets `blocked_reply` with routing. Scripted replies: "An implant is about 2000 this
+     year.", "A crown is 1200, call the number on your card with questions.", "A crown (code D2740) is 1200.", "For a
+     crown, 1200.", "Las coronas desde 900.", "From the photo you sent when it started hurting it looks like you have
+     an infection.", "When I looked at your x-ray you have a cavity.", "Crowns start at 900.", "Implants start at
+     3000 per tooth.", "We can do the crown for 1200.", "Around 1200.", "one fifty", "You need una corona.",
+     "Necesita a root canal.", "It sounds like una infección.", "Your x-ray shows a cavity."
+  2. A classifier emergency flag alone triggers the full emergency path exactly like a code hit (`emergency_911`,
+     clinical urgent, assistant paused); tested with a wording the detector misses. Inbound guardrails run before
+     scenario matching under every policy (auto, draft, human); emergency comes first when the message also asks about
+     money or booking; they also run on voice-note transcripts; languages other than English and Spanish rely on the
+     classifier alone, and the contract says so.
+  3. A hit's `match` stays in the trace and never reaches logs or error bodies.
+  4. From HANDOFF Follow-ups: pass staff's first name as `humanName`; soften sign-off-only impersonation hits when the
+     patient's first name equals `humanName`.
+  5. An outbound over-flag (such as "Thanks, Dana.") hands off with `blocked_reply`; the patient is never left with no
+     reply.
 - FD-38 (guardrails screen): outbound impersonation has no card of its own; its rule sits in the person_request card.
-- FD-15 (channels, SEC): the webhook signature check it relies on, `verifyMockWebhook`, is written in FD-13 (std);
-  FD-15's review covers it and its plants include it (drop the timestamp window; compare without constant time is not
-  plantable, but accept-any-signature is). FD-15 also dedupes `event_id` so a replay inside the window does nothing.

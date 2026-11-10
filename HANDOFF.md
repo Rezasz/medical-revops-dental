@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation
-next: FD-27 blocked (consultant deciding) · FD-7 next; then FD-9, FD-13, FD-53; FD-5 waits on FD-27
+next: FD-27 fix 3 · FD-7 fix 1 · FD-91 build running · then FD-9, FD-13 after FD-7; FD-5 after FD-27
 tests: main · server 666/666 · web 104/104 · smoke 2/2 (2026-11-10 08:25, quick gate)
-updated: 2026-11-10 08:31 +04
+updated: 2026-11-10 08:46 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -39,9 +39,22 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   guarantee leaks); 18/18 plants caught; gate green; candidate fixes F1–F6 in `.agents/FD-27/rereview2/candidate-fix.mjs`
   restore 51/58 (full gate not run on them). Fix rounds spent → stopped, under Needs you; per the user's delegation the
   consultant (general-purpose opus xhigh id `a15168871573167bb`, dispatched 08:27) decides; its answer → `.agents/FD-27/consultant.md`.
+  Consultant 08:34: a third and last fix round, fixed scope and merge conditions (`.agents/FD-27/consultant.md`). Fix
+  round 3 by a fresh general-purpose opus high id `ab8444fc17f373044`, dispatched 08:36 (progress
+  `.agents/FD-27/fix3-progress.md`, red `fix3-red.log`, gate `fix3-gate.log`; hand-back → `.agents/FD-27/fix3-report.md`).
+  Then re-review 3 by a fresh general-purpose opus high: held-out set written before reading the diff; the 135 inputs
+  and the held-out set against `da6ce98`, `76d48f5` and round 3; merge conditions 1–9 of the decision.
 - FD-7 · Mocks process skeleton and in-process harness — `implementer` id `a91857d1b0a6c7fa5`, dispatched 08:28 from `75fea26`
   (worktree isolation; progress `.agents/FD-7/progress.md`, red `red.log`, gate `gate.log`; hand-back →
-  `.agents/FD-7/report.md`). Then a `reviewer`.
+  `.agents/FD-7/report.md`). Handed back 08:34 (`1e53bfc`, `28b3b6f`; gate server 695/695, web 104/104, smoke 2/2).
+  Review by `reviewer` id `aec6095e3771fb24b`, dispatched 08:36 (progress `.agents/FD-7/review-progress.md`; report →
+  `.agents/FD-7/review.md`). Review 08:45 CHANGES REQUIRED (B1 non-object arguments thrown as a JSON-RPC error; M1 401
+  only after body parsing; M2 harness env fixed; minors; plants 3/3). Fix round 1 of 1 by a fresh `implementer` id
+  `a4b0680f071589c99`, dispatched 08:46 (progress `.agents/FD-7/fix1-progress.md`, red `fix1-red.log`, gate `fix1-gate.log`;
+  hand-back → `.agents/FD-7/fix1-report.md`). Then a re-review by a fresh `reviewer`.
+- FD-91 · Mock Dentrix visit history before the window — `implementer` id `a2539dec4d2e3b5e4`, dispatched 08:46 from `5d33d52`
+  (worktree isolation; progress `.agents/FD-91/progress.md`, red `red.log`, gate `gate.log`; hand-back →
+  `.agents/FD-91/report.md`). Then a `reviewer`.
 - Merged: FD-8 07:09, FD-1 07:11, FD-2 07:41 (quick gate on main 07:43 green: server 597/597, web 87/87, smoke 2/2,
   `.agents/FD-2/merge-gate.log`), FD-4 07:58 (re-review APPROVED 07:56, `.agents/FD-4/rereview.md`; full gate in
   `~/Developer/dental-gate` on the merge commit → `.agents/FD-4/merge-gate.log`), FD-3 08:21 (re-review APPROVED 08:20,
@@ -91,7 +104,8 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-5 | Audit log | todo | | |
 | FD-6 | Staff, roles, break-glass owner, Atlantic staff seed | todo | | |
 | FD-90 | Staff password sign-in and team management | todo | | |
-| FD-7 | Mocks process skeleton and in-process harness | active | 2026-11-10 08:27 | |
+| FD-91 | Mock Dentrix visit history before the window | active | 2026-11-10 08:46 | |
+| FD-7 | Mocks process skeleton and in-process harness | fix | 2026-11-10 08:27 | |
 | FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | done | 2026-11-10 06:34 | 2026-11-10 07:09 |
 | FD-9 | PMS tool contract and mock Dentrix read tools | todo | | |
 | FD-10 | Mock Dentrix write tools and change log | todo | | |
@@ -111,7 +125,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-24 | Inbox API | todo | | |
 | FD-25 | Inbox web: list and thread | todo | | |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
-| FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | blocked | 2026-11-10 06:34 | |
+| FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | fix | 2026-11-10 06:34 | |
 | FD-28 | Scheduling rules and slot finder | todo | | |
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | todo | | |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | todo | | |
@@ -176,9 +190,10 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-89 | Final whole-branch security review | todo | | |
 
 ## Needs you
-- [ ] 2026-11-10 · FD-27 (SEC) has spent its 2 fix rounds and re-review 2 found round-2 regressions (missed
+- [x] 2026-11-10 · FD-27 (SEC) has spent its 2 fix rounds and re-review 2 found round-2 regressions (missed
   emergencies, price/diagnosis/guarantee leaks): allow a third, tightly scoped fix round — the reviewer's F1–F6 plus
   M1–M3, its inputs pinned as tests — then a fresh SEC re-review? (recommend yes; delegated to the consultant)
+  — answered 08:34 by the consultant: yes, amended (`.agents/FD-27/consultant.md`).
 - [ ] 2026-11-10 · A new GitHub repository for this product, then point `origin` at it (recommended: a private
   `Rezasz/medical-revops-dental`). Until then nothing is pushed.
 - [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and
@@ -212,6 +227,25 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 - 2026-11-10 08:25 · Vitest keeps compiled test files in `node_modules/.vitest-cache`, keyed by the file's own content:
   a template dynamic import over a folder is globbed at compile time, so a file added later is "unknown" until the
   test file changes. Folder-scanning tests import by file URL at run time (`75fea26`); new ones must too.
+
+- 2026-11-10 08:34 · FD-27 (consultant, per the user's delegation; `.agents/FD-27/consultant.md`): a third and last fix
+  round limited to `detect.ts`, `detect.test.ts`, `plants/guardrails.plants.json` — F1–F6 as strict TypeScript, M2
+  sign-offs, M3 passive coverage, E1 (post-op words in the heavy-bleeding list; "hard for me to breathe") — with named
+  negatives and one plant per edit group. Merge only if no emergency round 1 caught is missed, nothing right at
+  `76d48f5` goes wrong, ≥51 of 58 regressions restored (7 named misses allowed), over-flag bounds hold, every plant
+  caught, full gate green. Fallback: an emergency rule that regresses goes back to round 1's text; an outbound edit
+  that regresses goes back to round 2's. Anything else stays unmerged for the user; no fourth round. FD-30
+  requirements carried to the plan's notes.
+- 2026-11-10 08:35 · FD-7: the mocks store's `reset` clears documents and changes but sequence numbers keep rising, so a
+  sync cursor held across a reset cannot miss new changes (implementer's call, accepted; FD-18 relies on it).
+
+- 2026-11-10 08:47 · FD-91 added (orchestrator): the mock Dentrix holds visits only three weeks either side of today, so
+  most patients would show no visit history, against G3 and the user's "all the patients and their visit histories".
+  FD-91 adds three years of completed past visits to FD-8's generator in its own random stream (every existing value
+  byte-identical, pinned by a hash). Additive, mocks only; FD-18's full sync walks it.
+- 2026-11-10 08:47 · FD-7 fix round (`.agents/FD-7/review.md`, decision at the end): mocks modules declare their secrets
+  (`MockModule.secrets`, read with `ctx.secret`), the harness generates them and takes env overrides, so later mocks
+  tasks never edit the harness.
 
 ## Follow-ups
 - FD-3 re-review minors: the wall-clock scan misses `globalThis.Date.now()` and reads after a `//` inside a string
