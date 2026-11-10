@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M1 Practice system and channels → M2 Patients
-next: FD-29 fix 2, FD-92, FD-25 access consultant, M5a/M5b contracts running; then FD-99, FD-30, FD-25, FD-98
+next: FD-29 re-review 2, FD-92, FD-25 access consultant, M5a/M5b contracts running; then FD-99, FD-30, FD-25, FD-98
 tests: main · server 1324 passed | 3 todo · web 159/159 · smoke 2/2 (2026-11-10 21:20, quick gate at d0f972d; full gate 10faa5e)
-updated: 2026-11-10 21:26 +04
+updated: 2026-11-10 21:35 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -29,8 +29,10 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   `a80ddae`. Review 19:06 CHANGES REQUIRED; consultant D1–D4; fix 1 to `147841f`. Re-review `aa12fb627db76b8c2` 21:19:
   CHANGES REQUIRED: both majors and minors 3–7 closed, shipped plants 30/30, its own 20/23. Round 2 must break the
   import cycle catalog → pms → redact (N1: with `pms.js` loaded first, 10 of 16 `ACTIONS` are undefined) and pin two
-  branches (N3, N4) (`rereview.md`). Fix 2, the last, general-purpose opus high `a39f609c7e00fabd6`, dispatched 21:2x in the
-  same worktree → `fix2-red.log`, `fix2-gate.log`, `fix2-progress.md`, brief `fix2-brief.md`; then a narrow re-review.
+  branches (N3, N4) (`rereview.md`). Fix 2 `a39f609c7e00fabd6` done 21:34: 4 commits to `76f2b25` (`overview.ts` breaks
+  the cycle, 9 of 9 built modules load first; two tests; 33 plants), gate green (server 1364 passed | 3 todo)
+  (`fix2-report.md`). Narrow re-review 2 (SEC) general-purpose opus high `PENDING-29RR2` dispatched 21:3x →
+  `rereview2.md`, brief `rereview2-brief.md`, plants in `~/Developer/fd29-rr2-plants`. No fix round left.
 - M5 contracts · two consultants, general-purpose opus xhigh, dispatched 21:1x: M5a (FD-67, FD-68, FD-69, FD-72,
   FD-73; migrations 028–039) `a15c6f1759019c8f3` and M5b (FD-70, FD-71, FD-74–FD-77; migrations 040–051) `ae02ea12805cf760a` →
   `.agents/FD-N/contract-draft.md` and `.agents/M5{a,b}-contracts/decisions.md`; briefs `.agents/M5{a,b}-contracts/brief.md`.
@@ -56,7 +58,7 @@ Next steps:
 3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
    first (FD-22 checked 17:34: the contract's `gate/send.ts` is `gate/gate.ts`; `auth/pins.ts` and `handover/index.ts`
-   already call `sendToNumber`, settled in its brief). In build: FD-29 fix 2, FD-92. Ready next, in order:
+   already call `sendToNumber`, settled in its brief). In build: FD-29 re-review 2, FD-92. Ready next, in order:
    - FD-99 (std) after FD-29 merges: brief `.agents/FD-99/brief.md` (fill `BASE_SHA`, `MERGED_UP_TO`).
    - FD-30 (SEC, Demo 1 path) after FD-29 and FD-92 merge. Brief drafted 21:3x in `.agents/FD-30/brief.md`, with
      `notes.md` (its three note entries). At dispatch: re-extract `contract.md` from the plan (it carries E1–E3, FD-24's
