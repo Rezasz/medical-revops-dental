@@ -3,7 +3,7 @@ status: paused
 phase: FD · M1 Practice system and channels → M2 Patients
 next: paused at the user's 23:43 request; FD-25 and FD-98 reviews finish, then GitHub (target: Needs you)
 tests: main · server 1158 passed | 3 todo · web 109/109 · smoke 2/2 (2026-11-10 23:05, full gate 12 at 111724c)
-updated: 2026-11-10 23:45 +04
+updated: 2026-11-10 23:49 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -15,8 +15,9 @@ every external system mocked. Design: `docs/superpowers/specs/2026-11-10-medical
 into it before its dispatch). Project rules: `CLAUDE.md`. Prima's own HANDOFF and archive:
 `docs/archive/prima/`.
 
-**Never push from this repository until `origin` points at a new repo: it is still `Rezasz/prima-lead-desk`, whose
-`main` deploys Prima's live app.**
+**`origin` is this product's own private repository, `Rezasz/medical-revops-dental` (2026-11-10 23:49). Prima's
+`Rezasz/prima-lead-desk` is the remote `prima`, with its push URL disabled: never push to it, its `main` deploys
+Prima's live app.**
 
 ## Resume here
 2026-11-10 07:00 — the user delegated decisions to an Opus xhigh consultant agent; the run is autonomous and
@@ -217,8 +218,10 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-89 | Final whole-branch security review | todo | | |
 
 ## Needs you
-- [ ] 2026-11-10 · A new GitHub repository for this product, then point `origin` at it (recommended: a private
-  `Rezasz/medical-revops-dental`). Until then nothing is pushed.
+- [x] 2026-11-10 · A new GitHub repository for this product, then point `origin` at it (recommended: a private
+  `Rezasz/medical-revops-dental`). Answered 23:48: yes, as recommended (Decisions, 23:48).
+- [x] 2026-11-10 · How `.agents/` (207 MB, gitignored) and the design screenshots reach the coding server. Answered 23:48:
+  scp both once the user names the server's ssh alias.
 - [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and
   mocks). Not needed until the first deploy.
 - [ ] 2026-11-10 · An LLM key for the live Demo 1 run (FD-36's manual step): DeepInfra, which the plan uses until FD-83
@@ -269,3 +272,9 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 - 2026-11-10 23:15 · FD-98 before FD-30 (orchestrator's call). FD-98 waited for FD-30 only because they must never run at once
   (shared `wa/inbound.ts`, `plants/gate.plants.json`) and FD-92 then held its other files. FD-92 has merged and FD-30
   now waits behind FD-99 and FD-101, so FD-98 takes the free build slot; FD-30 starts once FD-98 has merged.
+- 2026-11-10 23:48 · Moving to GitHub and the coding server (the user's answers, 23:48).
+  - A new private repository `Rezasz/medical-revops-dental` becomes `origin`. Prima's `Rezasz/prima-lead-desk` stays
+    as remote `prima`, with its push URL disabled: it is never pushed to (its `main` deploys Prima's live app).
+  - Pushed: `main`, and each unmerged task branch once the running reviews finish.
+  - `.agents/` and `/Users/rezasahebozamani/Downloads/design_handoff_medical_revops 2/` go to the coding server by scp
+    once the user names its ssh alias. Nothing extra enters the repository.

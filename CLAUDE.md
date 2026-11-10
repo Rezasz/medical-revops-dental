@@ -6,8 +6,9 @@ mocked. Design: `docs/superpowers/specs/2026-11-10-medical-revops-dental-design.
 `docs/superpowers/plans/2026-11-10-medical-revops-dental.md`. State and next steps: `HANDOFF.md`.
 
 ## Hard rules
-- **Never push and never change git remotes.** `origin` is still `Rezasz/prima-lead-desk`, whose `main` deploys
-  Prima's live app. This holds until HANDOFF says `origin` points at this product's own repository.
+- **Never push to Prima's repository, and never change git remotes.** `origin` is this product's own private
+  repository, `Rezasz/medical-revops-dental` (since 2026-11-10). Prima's `Rezasz/prima-lead-desk` is the remote `prima`,
+  with its push URL disabled: its `main` deploys Prima's live app. Push to `origin` only when the user asks.
 - Never run git inside the `.claude/worktrees/agent-*` folders dated Oct 24: they are copies whose `.git` points at
   Prima's repository. Never merge from them.
 - Fictional patients only — no real patient data in the database, fixtures, logs or prompts. Real staff names
