@@ -3,7 +3,7 @@ status: active
 phase: FD · M0 Foundation
 next: FD-27 re-review 3 · FD-91 review · FD-9 build · then FD-13 when a slot frees; FD-5 after FD-27
 tests: main · server 666/666 · web 104/104 · smoke 2/2 (2026-11-10 08:25, quick gate)
-updated: 2026-11-10 09:07 +04
+updated: 2026-11-10 09:08 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -53,6 +53,10 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   `.agents/FD-91/report.md`). Handed back 08:56 (`4073f64`; 1537 history visits, 273 patients; server 673 green). Review
   by `reviewer` id `a4e7dffee1627a374`, dispatched 08:57 (progress `.agents/FD-91/review-progress.md`; report →
   `.agents/FD-91/review.md`); the fix round then also takes decision 3 (`.agents/FD-91/report.md`, end).
+  Review 09:07 CHANGES REQUIRED (M1 ~50 recall patients a dataset without history; M2 child codes by today's age;
+  minors; plants 3/3; gate green). Fix round 1 of 1 by a fresh `implementer` id `aa6e196045e09410c`, dispatched 09:08
+  (progress `.agents/FD-91/fix1-progress.md`, red `fix1-red.log`, gate `fix1-gate.log`; hand-back →
+  `.agents/FD-91/fix1-report.md`). Then a re-review by a fresh `reviewer`.
 - FD-9 · PMS tool contract and mock Dentrix read tools — `implementer` id `a4a41fef38a432ae1`, dispatched 09:04 from `b791dc3`
   (worktree isolation; progress `.agents/FD-9/progress.md`, red `red.log`, gate `gate.log`; hand-back →
   `.agents/FD-9/report.md`). Then a `reviewer`.
@@ -106,7 +110,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-5 | Audit log | todo | | |
 | FD-6 | Staff, roles, break-glass owner, Atlantic staff seed | todo | | |
 | FD-90 | Staff password sign-in and team management | todo | | |
-| FD-91 | Mock Dentrix visit history before the window | review | 2026-11-10 08:46 | |
+| FD-91 | Mock Dentrix visit history before the window | fix | 2026-11-10 08:46 | |
 | FD-7 | Mocks process skeleton and in-process harness | done | 2026-11-10 08:27 | 2026-11-10 09:03 |
 | FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | done | 2026-11-10 06:34 | 2026-11-10 07:09 |
 | FD-9 | PMS tool contract and mock Dentrix read tools | active | 2026-11-10 09:04 | |
@@ -259,6 +263,10 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   the screens.
 
 ## Follow-ups
+- FD-91 (`.agents/FD-91/review.md` minors 5–8): the history test's 30-day make-up branch is a catch-all, never
+  exercised (chain gaps ≥ 76 days); cancelled history visits stamp `updated_at` at the visit day 23:00 (accepted);
+  the window can book a no-show or cancelled hygiene visit within 30 days of a history anchor (FD-8, accepted);
+  history never touches a patient's `updated_at`, so nothing may infer visits from it.
 - FD-7 (`.agents/FD-7/review.md` minor 3, decided): an MCP tool whose output is an array gets no `structuredContent`;
   every PMS tool returns an object (FD-9's contract), so nothing hits it today.
 - FD-7 (`.agents/FD-7/rereview.md` minor 1): a batch with two calls sharing one id, one with non-object arguments,

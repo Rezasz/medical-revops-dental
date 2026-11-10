@@ -1856,7 +1856,9 @@ FD-9 seeds), and pending states move forward on the mocks clock, so a demo-time 
     'preventive' | 'basic' | 'major'; percent }[]; frequencies: { code, label, per: 'calendar_year' | '3_years',
     allowed, used, next_eligible_on: LocalDate | null }[]; messages: string[] }`. Frequencies: D0120 periodic exam 2
     per calendar year, D1110 prophylaxis 2, D0274 bitewings 1, D0330 panoramic 1 per 3 years; `used` counts the
-    patient's completed Dentrix appointments carrying the code in the period. A patient with no insurance →
+    patient's completed Dentrix appointments carrying the code in the period, and may exceed `allowed` (FD-91's history
+    has patient-years with three D1110 and up to five D4910): `remaining` is never negative and `next_eligible_on` is
+    the period's end + 1 day when used ≥ allowed. A patient with no insurance →
     `inactive`, `subscriber_on_file: false`. By a hash of (seed, patient id): about 8% `inactive` (coverage ended),
     4% insured with `subscriber_on_file: false`, 3% `payer_unavailable` — which clears 10 minutes of mock time after
     the first such answer for that patient.
@@ -1901,6 +1903,7 @@ them.
   parsed with the contract's output schemas) › "an insured patient is active, with frequencies counted from their
   completed visits" (`used` for D1110 equals the patient's completed appointments with D1110 this calendar year, read
   through the Dentrix mock's `list_appointments`); › "a patient without insurance has no subscriber on file";
+  › "a patient over the frequency limit gets no negative remaining and the next period's start";
   › "the same patient and date give the same answer"; › "a payer outage clears after ten minutes of mock time"
   (advanced with `/admin/clock`); › "an unknown patient is not_found".
 - `mocks/payer/module.test.ts` › "AHCCCS needs authorization for a crown with an x-ray and a narrative, not for a
@@ -1966,7 +1969,9 @@ thread showing both directions with times and the practice's replies, a composer
 visible. The book: a date picker (default today, practice time), one column per provider, blocks shaded Major
 production, Restorative, Emergency reserve, Hygiene, Lunch with a legend, held reserves labelled "Held until 1:00 pm"
 and released ones "Released", appointments as cards with type, patient, status and a "by assistant" or "online" tag,
-cancelled ones struck through, and the incomplete-notes list with Sign. Both follow `prefers-color-scheme`, use the
+cancelled ones struck through, and the incomplete-notes list with Sign. Blocks exist only for FD-8's ±21-day window;
+a date outside it shows the template's blocks for that weekday (FD-8's template) and its visits, and a closed day
+(FD-91 keeps some completed visits on weekends) shows its visits with no blocks. Both follow `prefers-color-scheme`, use the
 app's brand tokens (copied values), and work at phone width.
 
 **Acceptance tests.**
@@ -1980,7 +1985,8 @@ app's brand tokens (copied values), and work at phone width.
   and reference no other origin".
 - `book.test.ts` › "a day lists each provider's blocks and appointments in time order" (FD-8's Monday template);
   › "held reserves show their release, and release at hold_until" (the same day at 12:59 and at 13:00, and a later
-  day); › "assistant and online bookings are tagged"; › "signing a note removes it from list_incomplete_notes and
+  day); › "assistant and online bookings are tagged"; › "a past date outside the window shows the template's blocks, and a
+  weekend shows its visits without blocks"; › "signing a note removes it from list_incomplete_notes and
   logs the change" (through the Dentrix MCP tools).
 - Manual: build, start the mocks with a throwaway env in your scratch folder, and take headless Chrome screenshots of
   `/sim` and `/sim/book` at 1280 and 390 px wide, light and dark (`"/Applications/Google Chrome.app/Contents/MacOS/Google
