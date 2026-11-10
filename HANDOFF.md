@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation → M1 Data and connectors
-next: FD-12 SEC re-review · M4b contracts drafting · then FD-15, FD-18, FD-28
+next: FD-12 SEC fix 2 · M4b contracts drafting · then FD-15, FD-18, FD-28
 tests: main · server 1066 passed | 3 todo · web 115/115 · smoke 2/2 (2026-11-10 13:19, quick gate after FD-23; last full gate 13:14 at 2e8db19)
-updated: 2026-11-10 13:19 +04
+updated: 2026-11-10 13:33 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -30,7 +30,10 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   back synchronously, so an unroutable address crashes the process; M2 a blank `SEED_CONNECTORS` refuses boot;
   m1–m7; plants 52/52, reviewer's 0/2), decision at the end of `review.md`. Fix 1 `af6d08773752ad70a` done 13:15: 5 commits to
   `9068df6`, 8/8 items red first, gate green (server 988 passed | 3 todo); blank `NODE_ENV` still refuses boot (accepted,
-  note in `fix1-report.md`). SEC re-review (general-purpose opus high) id `ac8f07d4d00b7c036`, dispatched 13:15 → `rereview.md`. README's MCP lines are mine at merge.
+  note in `fix1-report.md`). SEC re-review `ac8f07d4d00b7c036` 13:32: CHANGES REQUIRED (major: a
+  refusal drops the shared client, blaming calls in flight and cycling the session every 20 s against real servers;
+  minor 1 endless tools/list paging; minor 2 attribution untested; plants 68/68, reviewer's 1/2). Fix 2 of 2
+  (general-purpose opus high, same worktree) dispatching 13:33 → `fix2-report.md`, decision at the end of `rereview.md`. README's MCP lines are mine at merge.
 - FD-12 adds a line to `contracts/audit.ts` and `web/src/features/audit/labels.ts`: keep every line at merge.
 - M4 contracts. M4a (FD-93, FD-44–FD-50, FD-61) is in the plan, with amendments to FD-16, FD-30 and FD-33
   (decision above). M4b (FD-51, FD-52, FD-54–FD-60, FD-62) goes to the consultant (general-purpose opus xhigh,
@@ -89,7 +92,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-9 | PMS tool contract and mock Dentrix read tools | done | 2026-11-10 09:04 | 2026-11-10 09:30 |
 | FD-10 | Mock Dentrix write tools and change log | done | 2026-11-10 09:30 | 2026-11-10 10:07 |
 | FD-11 | Encrypted integrations store | done | 2026-11-10 10:56 | 2026-11-10 11:47 |
-| FD-12 | Connector registry, role contracts, contract check, URL safety | review | 2026-11-10 11:55 | |
+| FD-12 | Connector registry, role contracts, contract check, URL safety | fix | 2026-11-10 11:55 | |
 | FD-13 | Mock SMS and email providers | done | 2026-11-10 09:16 | 2026-11-10 09:54 |
 | FD-14 | Conversation core (patient and operations kinds), teams, labels | done | 2026-11-10 11:55 | 2026-11-10 12:38 |
 | FD-15 | Channel abstraction and signed inbound webhooks | todo | | |
