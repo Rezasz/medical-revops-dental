@@ -385,8 +385,8 @@ fixed because FD-9, FD-10, FD-17, FD-18 and FD-28 consume them):
   `ahcccs`), 5% VA Community Care (plan `va`), 20% none.
 - Recall: exactly 200 patients have `recall_due` before `today` (1–400 days overdue, some 90+); most others due within
   the next 6 months; about 15% `perio_maint`. About 8% have `medical_alert`.
-- Appointments for every open day in the ±21-day window fill about 70% of each block with types allowed there, never
-  overlapping per provider; past ones mostly completed with some no_show and cancelled; future ones scheduled or
+- Appointments for every open day in the ±21-day window fill about 70% of each non-reserve block with types allowed
+  there, never overlapping per provider; emergency reserves stay mostly empty (about 20%; accepted at review, 06:54); past ones mostly completed with some no_show and cancelled; future ones scheduled or
   confirmed; today and the next open day include unconfirmed visits, a cancellation and gaps (open chair time). All
   `booked_by: 'staff'`.
 - About 45 open treatment plans with unscheduled items across priorities A (implant, crown, bridge, denture, partial),
@@ -1207,6 +1207,71 @@ Audit actions (added to `AUDIT_ACTIONS`): `integration.create` [kind, provider],
 (redaction, the stream parameter); `server/src/db/settings.ts` (storage style); FD-5's `server/src/audit/index.ts` and
 `contracts/audit.ts`; FD-2's barrel and route registry; `server/test/helpers.ts`.
 
+### FD-13 · Mock SMS and email providers
+
+**Risk:** std · **Depends on:** FD-7 · **Migration:** none
+
+**Task.** Two mock provider APIs in the mocks process, shaped like real SMS and email providers (spec §6.2, §6.3):
+the app sends through them over HTTP with an API key, and they push inbound messages and delivery statuses back to
+the app by signed webhooks with retries — exactly what a real provider would do, so the app holds no demo-only branch.
+The webhook signature scheme is a shared contract module (the app verifies with it in FD-15). The simulator page is
+FD-17; this task exposes the functions it will call.
+
+**Files.**
+- Create: `server/src/integrations/contracts/mockProvider.ts` (+test) — request and event schemas and the signature
+  scheme; `server/src/mocks/messaging/sms.ts`, `email.ts`, `outbox.ts` (webhook delivery), `module.ts`
+  (`messagingModule`), `messaging.test.ts`.
+- Modify: `server/src/mocks/modules.ts` (one line), `server/src/mocks/env.ts` (+ `MOCKS_APP_WEBHOOK_BASE`, a URL such
+  as `http://localhost:3000/webhooks`), `.env.example` (`MOCK_SMS_API_KEY=`, `MOCK_SMS_WEBHOOK_SECRET=`,
+  `MOCK_EMAIL_API_KEY=`, `MOCK_EMAIL_WEBHOOK_SECRET=`, `MOCKS_APP_WEBHOOK_BASE=`).
+
+**Interfaces produced.**
+```ts
+// integrations/contracts/mockProvider.ts — shared by the mocks and the app's channel adapters
+export const SmsSendRequest = z.object({ from: E164, to: E164, body: z.string().min(1).max(1600), client_ref: z.string().max(64).optional() });
+export const SmsSendResponse = z.object({ id: z.string(), status: z.literal('queued') });
+export const EmailSendRequest = z.object({ from: z.email(), to: z.email(), subject: z.string().min(1).max(200), text: z.string().min(1).max(20000),
+  in_reply_to: z.string().max(300).optional(), references: z.array(z.string().max(300)).max(20).optional(), client_ref: z.string().max(64).optional() });
+export const EmailSendResponse = z.object({ id: z.string(), message_id: z.string() });
+export const MockWebhookEvent = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('sms.inbound'), event_id: z.string(), id: z.string(), from: E164, to: E164, body: z.string(), received_at: IsoTime }),
+  z.object({ type: z.literal('sms.status'), event_id: z.string(), id: z.string(), status: z.enum(['sent', 'delivered', 'failed']), error_code: z.string().nullable(), at: IsoTime }),
+  z.object({ type: z.literal('email.inbound'), event_id: z.string(), id: z.string(), message_id: z.string(), in_reply_to: z.string().nullable(),
+    from: z.email(), to: z.email(), subject: z.string(), text: z.string(), received_at: IsoTime }),
+  z.object({ type: z.literal('email.status'), event_id: z.string(), id: z.string(), status: z.enum(['sent', 'delivered', 'bounced']), at: IsoTime }),
+]);
+export const MOCK_SIGNATURE_HEADER = 'x-mock-signature'; export const MOCK_TIMESTAMP_HEADER = 'x-mock-timestamp';
+export function signMockWebhook(secret: string, timestampMs: number, rawBody: string): string;   // hex HMAC-SHA256 of `${timestampMs}.${rawBody}`
+export function verifyMockWebhook(secret: string, headers: { signature?: string; timestamp?: string }, rawBody: string, nowMs: number,
+  toleranceMs?: number /* default 300_000 */): { ok: true } | { ok: false; reason: 'missing' | 'stale' | 'bad_signature' };   // constant-time compare
+// mocks/messaging
+export function simulateInboundSms(ctx: MockContext, input: { from: string; to: string; body: string }): { id: string };
+export function simulateInboundEmail(ctx: MockContext, input: { from: string; to: string; subject: string; text: string; in_reply_to?: string }): { id: string; message_id: string };
+export function listMockMessages(ctx: MockContext, filter: { channel: 'sms' | 'email'; party?: string }): MockMessage[]; // both directions, newest first, for the simulator
+```
+Endpoints: `POST /sms/v1/messages` (`Authorization: Bearer <MOCK_SMS_API_KEY>`, else 401) → 202 `SmsSendResponse`;
+`POST /email/v1/messages` (`MOCK_EMAIL_API_KEY`) → 202 `EmailSendResponse`. Bad bodies → 400 with a field list, no
+echo of values. After a send the mock records the message and queues `sent` then `delivered` status events (`failed`
+with `error_code: 'undeliverable'` for numbers ending `0199`; `bounced` for addresses at `bounce.example.com`).
+Webhooks go to `MOCKS_APP_WEBHOOK_BASE + '/sms/mock'` or `'/email/mock'`, signed with the channel's webhook secret,
+from an outbox kept in the mocks store, delivered in order per channel, retried after 1 s, 5 s, 30 s and 2 min, then
+marked dead (still listed). Logs carry ids only.
+
+**Acceptance tests.**
+- `mockProvider.test.ts` › "a signed webhook verifies"; › "a wrong secret, a changed body, a missing header and a
+  timestamp outside five minutes do not" (each `reason`); › "the comparison does not throw on a signature of the wrong
+  length".
+- `messaging.test.ts` (through `startMocks` and a small `node:http` receiver standing in for the app):
+  › "sending needs the API key"; › "a sent SMS is stored and its sent and delivered statuses arrive signed, in order";
+  › "an undeliverable number gets a failed status"; › "an inbound SMS from the simulator reaches the app, signed and
+  schema-valid"; › "delivery retries until the receiver answers 2xx" (the receiver fails twice, then accepts; one
+  delivery, no duplicates); › "an email send returns a message id, and an inbound reply carries in_reply_to";
+  › "an SMS body over 1600 characters is refused".
+- Gate green.
+
+**File map.** FD-7's `server/src/mocks/` (`app.ts`, `store.ts`, `env.ts`, `harness.ts`, `modules.ts`);
+`server/src/lib/clock.ts` (FD-3).
+
 ---
 
 ## Remaining contracts
@@ -1230,3 +1295,6 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   intended, the greeting promises "say Benita any time". FD-27's fixed messages fill `{human_name}` and fall back to
   "our team" when no name is set.
 - FD-38 (guardrails screen): outbound impersonation has no card of its own; its rule sits in the person_request card.
+- FD-15 (channels, SEC): the webhook signature check it relies on, `verifyMockWebhook`, is written in FD-13 (std);
+  FD-15's review covers it and its plants include it (drop the timestamp window; compare without constant time is not
+  plantable, but accept-any-signature is). FD-15 also dedupes `event_id` so a replay inside the window does nothing.

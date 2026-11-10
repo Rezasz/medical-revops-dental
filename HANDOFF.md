@@ -27,8 +27,10 @@ In flight (dispatched 06:35 from main at `02d1e55`; worktree `.claude/worktrees/
 `worktree-agent-<id>`):
 - FD-1 · Remove the real-estate integrations — `implementer`, id `a7ab70267aa15d804`; progress
   `.agents/FD-1/progress.md`.
-- FD-8 · PMS entities and mock Dentrix generator — implementer done 06:46 (report `.agents/FD-8/report.md`,
-  commit `cda0d06`); in review by `reviewer` id `a7c3ad251f55fc3aa` (progress `.agents/FD-8/review-progress.md`).
+- FD-8 · PMS entities and mock Dentrix generator — review 06:53: CHANGES REQUIRED (`.agents/FD-8/review.md`: the
+  practice phone is in the patient pool, plus 5 cheap minors). Fix round 1 by a fresh `implementer` id
+  `a5c16b3798f211cb5` in the same worktree (progress `.agents/FD-8/fix1-progress.md`). Then: re-review (same
+  reviewer type), merge. Merge note: put `Task: FD-8` in the last trailer paragraph.
 - FD-27 · Guardrail detectors and plants runner (SEC) — implementer done 06:51 (report `.agents/FD-27/report.md`,
   commits `ea00027`, `a210780`); in security review by `general-purpose` opus id `a6e5f04c633e7ee21` (progress
   `.agents/FD-27/review-progress.md`; it runs the plants in the throwaway worktree `~/Developer/fd27-plants` and
@@ -69,7 +71,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-5 | Audit log | todo | | |
 | FD-6 | Staff, roles, password sign-in, Atlantic staff seed | todo | | |
 | FD-7 | Mocks process skeleton and in-process harness | todo | | |
-| FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | review | 2026-11-10 06:34 | |
+| FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | fix | 2026-11-10 06:34 | |
 | FD-9 | PMS tool contract and mock Dentrix read tools | todo | | |
 | FD-10 | Mock Dentrix write tools and change log | todo | | |
 | FD-11 | Encrypted integrations store | todo | | |
@@ -230,6 +232,8 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   type-checked.
 
 ## Follow-ups
+- 2026-11-10 · FD-8 review minor 4: the mock's birth dates are anchored to 2026-11-10, so moving the demo date
+  backwards makes the youngest patients younger than 4. Matters only if a demo moves time backwards.
 - From Prima, still relevant to the reused engine: 2026-11-01 — the model did not call the completing tool
   (mark_qualified) once every required field was in (gemini-3.1-flash-lite). The design moves completion checks into
   code; the plan adds a regression test.
