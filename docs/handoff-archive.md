@@ -2,6 +2,40 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 21:06: decisions and follow-ups (follow-ups still open; FD-89 and each file's next owner read them)
+
+- 2026-11-10 18:10 · The user: the brand kit in `brand-kit/` is for everything; 18:11 "adopt them for our own code u
+  r not bound to the brand kit". Decided:
+  - The kit's colors, gradient, type and MR mark become our tokens. We add what it lacks: status colors, dark tints,
+    dense data styles.
+  - The staff app takes them in FD-97, with the three fonts self-hosted. Global Constraints were amended (`c9d0dd4`);
+    patient-facing surfaces keep the practice's own look.
+  - Deliverables use the kit: the mockup article is restyled (version 2).
+  - The kit (23 MB) stays out of git; the app copies only what it serves. The fonts and OFL texts are in
+    `.agents/FD-97/fonts/`.
+- 2026-11-10 18:36 · Follow-ups:
+  - FD-20 re-review minor A: the web has no DOM test environment, so component wiring (`startSearchPause`,
+    `rebaseForm`) is untested. jsdom would be a new dependency; decide with the first task that needs a component test.
+  - The plant `routes-forget-reload` (`plants/connectors.plants.json`) finds nothing; this predates FD-22. Fix it in
+    the next task that owns `routes/integrations.ts`, else FD-89.
+  - `sender.stop()` does not cut short a WhatsApp send waiting on the per-minute limit; shutdown's 10 s bound covers it.
+  - README "Linking WhatsApp" still describes Lead Desk agent links (`wa/sessions.ts` ignores agent sessions): fix in
+    the final README.
+  - In briefs, use `git grep -w`: macOS git's ERE has no `\b`.
+  - FD-21 review minor 2: the insurance line repeats a carrier equal to its plan type ("AHCCCS AHCCCS"),
+    `page-model.ts:104` and FD-20's `PatientPanel.tsx:26`; cosmetic, the next task in `features/patients/`.
+- 2026-11-10 08:25 · Vitest keeps compiled test files in `node_modules/.vitest-cache`, keyed by the file's own content:
+  a template dynamic import over a folder is globbed at compile time, so a file added later is "unknown" until the
+  test file changes. Folder-scanning tests import by file URL at run time (`75fea26`); new ones must too.
+- FD-23 re-review (`.agents/FD-23/rereview.md`): n1 the `delivery IS NULL` branch in the staff-reply query is dead
+  (`conversations/promises.ts:216`; migration 010's CHECK makes outbound delivery NOT NULL); n2 no rollback test for
+  `setDelivery`'s recompute (`conversations/core.ts:359`). `last_outbound_at` after `sent` → `failed` is FD-16's n4.
+- 2026-11-10 16:30 · FD-16 follow-ups (`.agents/FD-16/review.md`): FD-30's contract needs a path for opt-out intent
+  inside a sentence (check before FD-30's dispatch); the send window uses real time before any real mode. (FD-24
+  took the reconcile of reserved sends.)
+- 2026-11-10 17:56 · For FD-30: the trigger fires for media with no text; the runner must not answer a bare
+  placeholder. (The FD-92 half is in its contract.)
+
 ## Moved 2026-11-10 20:46: FD-29's and FD-96's round history (both still in flight)
 
 - FD-29 · Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers (SEC) — worktree
