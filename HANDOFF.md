@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation
-next: FD-5 (SEC) re-review 2 → merge, full gate · then FD-6 and FD-11 · contracts FD-35 onward
-tests: main · server 889 passed | 3 todo · web 104/104 · smoke 2/2 (2026-11-10 10:51, quick gate after FD-17)
-updated: 2026-11-10 10:52 +04
+next: FD-6 and FD-11 (SEC) building · contracts FD-35 onward
+tests: main · server 908 passed | 3 todo · web 109/109 · smoke 2/2 (2026-11-10 10:54, quick gate after FD-5)
+updated: 2026-11-10 10:57 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -25,16 +25,14 @@ published at https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (Next steps 6). D
 reuse-map.md).
 
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
-- FD-5 · Audit log (SEC) — worktree `agent-a1f40aa4c3e1717ff`, tip `d3b18fe`. Review 10:24 CHANGES REQUIRED
-  (`.agents/FD-5/review.md`: M1 REPLACE rewrites an entry; m1–m4; decision at its end). Fix round 1 of 2 (`ad6462adb096fca9b`)
-  handed back 10:35: `4e53a6b`, `b787918`, gate green, 16 plants unrun (`.agents/FD-5/fix1-report.md`). SEC re-review
-  (`a08f523babcff7fb8`) 10:45 APPROVED with minors, plants 16/16 (`.agents/FD-5/rereview.md`, decision at its end).
-  Fix round 2 of 2 (`a4766fd5d7cf7e4ce`) handed back 10:48: `72ae15b`,
-  gate green, 19 plants unrun (`.agents/FD-5/fix2-report.md`). Narrow SEC re-review (general-purpose opus high) id
-  `a891189767f6e6eb4`, dispatched 10:49, 19 plants in `~/Developer/fd5-plants3` (progress `.agents/FD-5/rereview2-progress.md`) → `.agents/FD-5/rereview2.md`.
+- FD-6 · Staff, roles, break-glass owner, Atlantic staff seed (SEC) — general-purpose opus high id `a21e4b3ecfc003040`,
+  dispatched 10:57 from main `f610ba9` (worktree path in its progress file); progress `.agents/FD-6/progress.md` → report `.agents/FD-6/report.md`.
+- FD-11 · Encrypted integrations store (SEC) — general-purpose opus high id `abc9ae320dd319e24`, dispatched 10:57; progress
+  `.agents/FD-11/progress.md` → report `.agents/FD-11/report.md`. FD-6 and FD-11 both add `AUDIT_ACTIONS` and labels
+  lines and edit `.env.example` (not on the union driver): resolve by keeping both at the second merge.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
-  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`). Last full gate:
-  `585437d` green 09:57 (`.agents/FD-27/full-gate.log`). Merges since the last full gate: 3 (the next one runs after FD-5's merge).
+  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`). Last full gate:
+  `b8f14f6` green 10:55 (`.agents/FD-5/full-gate.log`). Merges since the last full gate: 0.
 Uncommitted: HANDOFF.md (this note).
 
 Next steps:
@@ -75,15 +73,15 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-2 | Contracts by area, route registry, union merge | done | 2026-11-10 07:12 | 2026-11-10 07:41 |
 | FD-3 | Clock, practice profile and local time, US phone region, fictional-data mode | done | 2026-11-10 07:42 | 2026-11-10 08:21 |
 | FD-4 | Theme (light/dark), brand and navigation shell | done | 2026-11-10 07:12 | 2026-11-10 07:58 |
-| FD-5 | Audit log | review | 2026-11-10 09:58 | |
-| FD-6 | Staff, roles, break-glass owner, Atlantic staff seed | todo | | |
+| FD-5 | Audit log | done | 2026-11-10 09:58 | 2026-11-10 10:54 |
+| FD-6 | Staff, roles, break-glass owner, Atlantic staff seed | active | 2026-11-10 10:56 | |
 | FD-90 | Staff password sign-in and team management | todo | | |
 | FD-91 | Mock Dentrix visit history before the window | done | 2026-11-10 08:46 | 2026-11-10 09:30 |
 | FD-7 | Mocks process skeleton and in-process harness | done | 2026-11-10 08:27 | 2026-11-10 09:03 |
 | FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | done | 2026-11-10 06:34 | 2026-11-10 07:09 |
 | FD-9 | PMS tool contract and mock Dentrix read tools | done | 2026-11-10 09:04 | 2026-11-10 09:30 |
 | FD-10 | Mock Dentrix write tools and change log | done | 2026-11-10 09:30 | 2026-11-10 10:07 |
-| FD-11 | Encrypted integrations store | todo | | |
+| FD-11 | Encrypted integrations store | active | 2026-11-10 10:56 | |
 | FD-12 | Connector registry, role contracts, contract check, URL safety | todo | | |
 | FD-13 | Mock SMS and email providers | done | 2026-11-10 09:16 | 2026-11-10 09:54 |
 | FD-14 | Conversation core (patient and operations kinds), teams, labels | todo | | |
