@@ -2,6 +2,19 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 15:58: FD-18's in-flight note (merged `aa26735`)
+
+- FD-18 · CRM sync from Dentrix (SEC) — implementer `ac70828587454539c` done 14:38: 3 commits to `d9be57a`, gate green
+  (server 1123 passed | 3 todo, web 115/115, smoke 2/2); 17/17 contract tests red first; 10 plants, unrun. SEC review
+  `a35202a4e15482ead` 14:54: CHANGES REQUIRED (M1 a runaway run reports success, and a full sync then deletes
+  most of the mirror; M2 removed owners untested; minors 3–8; plants 10/10, the reviewer's 1/2), decision at the end of
+  `review.md`. Fix 1 `a41b4edb0bbdf0bf0` done 15:15: 3 commits to `2dac48b`,
+  9/9 items, gate green (server 1137 passed | 3 todo, web 115/115, smoke 2/2). SEC re-review `a7fad3166499a85b3` 15:29:
+  CHANGES REQUIRED (8/9; M1 a busy nightly full can run twice; 2 test gaps, the re-reviewer's plants 0/2, the
+  implementer's 13/13), decision at the end of `rereview.md`. Fix 2 `aed98b44640f22e93` done 15:37: 3 commits to `9c6efce`,
+  3/3, gate green (server 1140 passed | 3 todo). SEC re-review 2 `aec354fda0d1dd5bf` 15:52: APPROVED (3/3,
+  plants 16/16; minor 1, a test for "retry only after busy", added on main after the merge). Merging 15:53.
+
 ## Moved 2026-11-10 15:38: FD-15's in-flight note (merged `3c96983`)
 
 - FD-15 · Channel abstraction and signed inbound webhooks (SEC) — implementer `a2e83cefb0457886b` done 14:41: 4 commits

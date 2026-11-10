@@ -168,12 +168,12 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | M3a | std | FD-25, FD-20 | — |
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | M3a | SEC | — | — |
 | FD-28 | Scheduling rules and slot finder | M3a | std | FD-9, FD-3, FD-12 | — |
-| FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | M3a | SEC | FD-12, FD-14, FD-18, FD-28 | — |
+| FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | M3a | SEC | FD-12, FD-14, FD-16, FD-18, FD-28 | — |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | M3a | SEC | FD-22, FD-27, FD-29, FD-92 | 014 |
 | FD-31 | Waitlist and cancellation fill | M3a | std | FD-29, FD-16, FD-30 | 016 |
 | FD-32 | Staff callbacks | M3a | std | FD-29, FD-23, FD-30 | 017 |
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | M3a | std | FD-30, FD-32 | — |
-| FD-34 | Playground with step trace | M3a | std | FD-30 | 018 |
+| FD-34 | Playground with step trace | M3a | std | FD-19, FD-30 | 018 |
 | FD-35 | Today v1 | M3a | std | FD-24, FD-31, FD-32 | — |
 | FD-36 | Demo 1 flows end to end; milestone gate | M3a | std | FD-17, FD-26, FD-33, FD-34, FD-35, FD-90, FD-92 | — |
 | FD-37 | Scenario editor with the @action picker | M3b | std | FD-36 | — |
@@ -3504,7 +3504,7 @@ FD-18's `crm/read.ts`; FD-22's channel registry; FD-5's `audit/`.
 
 ### FD-29 · Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers
 
-**Risk:** SEC · **Depends on:** FD-12, FD-14, FD-18, FD-28 · **Migration:** none
+**Risk:** SEC · **Depends on:** FD-12, FD-14, FD-16, FD-18, FD-28 · **Migration:** none
 
 **Task.** Everything the assistant can do, as one catalog of actions (spec §6.6 "Action catalog", "Scheduling actions
 enforce the rules"; §11 "Identity"): built-in actions on the conversation and practice-system actions wrapped by the
@@ -4348,7 +4348,7 @@ export function seedAtlanticInstall(db: Db): { staff: number; teams: number; sce
 
 ### FD-34 · Playground with step trace
 
-**Risk:** std · **Depends on:** FD-30 · **Migration:** `018_playground.sql`
+**Risk:** std · **Depends on:** FD-19, FD-30 · **Migration:** `018_playground.sql`
 
 **Task.** Build the Playground (spec §6.6 "Playground"). Staff play the patient on a chosen channel: SMS, WhatsApp, email, website chat or a call. They play either a chosen fictional patient or a new number. The page offers suggested openers and Start over. For every turn it shows a step-by-step trace:
 - who the patient was identified as;
