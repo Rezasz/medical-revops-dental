@@ -2654,13 +2654,16 @@ export const PATIENTS_ROUTES = [/* the seven keys */] as const;
 - Labels (today = practice date): `recall-due` — `recall_due` ≤ today + 30 and no future hygiene visit; `recall-30` —
   overdue 30–89 days, `recall-90` — overdue 90 or more (both also `recall-due`); `ar-30` / `ar-60` / `ar-90` — the
   balance's `d31_60` / `d61_90` / `d90_plus` above 0, independently; `treatment-open` — `open_treatment_count` > 0;
-  `new-patient` — created within 90 days or no completed visit; `dormant` — active, no completed visit in 540 days and
-  no future visit. Filters: `recall_due` → `recall-due`, `overdue_90` → `recall-90`, `balance_30/60/90` → `ar-*`,
+  `new-patient` — created within 90 days or no completed visit; `dormant` — active, a last completed visit more than 540
+  days ago and no future visit: a patient never seen is new, never dormant (the Reactivation audience's rule). The
+  last completed visit is the later of Dentrix's `last_visit` and the newest completed visit in the mirror, whose
+  history reaches back 1,100 days only (orchestrator, 2026-11-10 after the build). Filters: `recall_due` → `recall-due`, `overdue_90` → `recall-90`, `balance_30/60/90` → `ar-*`,
   `open_treatment`, `new`, `ahcccs_va` (plan type `ahcccs` or `va`), `dormant`. A future visit is any not cancelled or
   no-show from today.
 - Search: the query lower-cased with accents removed, split on spaces; every token must appear in `search` (LIKE with
   `%` and `_` escaped); a token of 4 or more digits also matches the phone's digits. Order: last name, first name, id;
-  `limit` 1–100 (default 50); the cursor is opaque and stable under new rows. `counts` gives each filter's total for the
+  `limit` 1–100 (default 50); the cursor is opaque and stable under new rows; one whose
+  anchor patient has left the mirror, or a malformed one, answers 400 `invalid_cursor`. `counts` gives each filter's total for the
   current query.
 - The record: `last_contact_at` is the latest inbound or outbound message on any of the patient's conversations
   (FD-14). Opening it calls FD-18's `refreshPatient` and waits up to 2 s: `fresh: true` when that refresh succeeded or
@@ -2675,7 +2678,8 @@ export const PATIENTS_ROUTES = [/* the seven keys */] as const;
   into audit, logs or error bodies.
 - Edits go to Dentrix through `forRole('pms')`: phone, email, preferred channel and language → `update_patient`;
   contact preferences → `set_contact_preference`; then `refreshPatient(…, { force: true })` and the record comes back. Names and date of
-  birth are changed in Dentrix only (400 `dentrix_only`). `POST` → `register_new_patient` (an exact match returns the
+  birth are changed in Dentrix only (400 `dentrix_only`), and so is clearing: `phone: null` or `email: null` answers
+  400 `dentrix_only`, since `update_patient` only sets values. `POST` → `register_new_patient` (an exact match returns the
   existing patient, `created: false`). Each write sends an `idempotency_key` (the request's `Idempotency-Key` header,
   else a random one). Audited `patient.update` [fields] / `patient.create` []. Connector errors map to: no connector →
   503 `pms_unavailable`; `not_found` → 404; `invalid_args` → 400; `conflict` → 409; anything else → 502
@@ -2686,7 +2690,8 @@ export const PATIENTS_ROUTES = [/* the seven keys */] as const;
 sync, unless pure).
 - `labels.test.ts` (pure) › each rule at its boundaries (recall due at today + 30 and + 31; overdue 29, 30, 89 and 90
   days; a booked hygiene visit clears the recall labels; each balance bucket; created 90 and 91 days ago; dormant at
-  540 and 541 days).
+  540 and 541 days); › "a patient never seen is new, never dormant"; › "a last visit older than the mirror's history
+  counts: dormant, not new" (an invented patient whose `last_visit` is 1,200 days ago, with no mirrored visits).
 - `labels-sql.test.ts` › "LABEL_SQL selects exactly the patients patientLabels labels" for every label, on today, today
   + 45 days and today + 400 days (the demo offset).
 - `queries.test.ts` › "search finds a patient by name without accents, by phone digits and by email"; › "a query with
@@ -2770,7 +2775,8 @@ export function money(cents: number): string;                            // 1840
   `aria-pressed`; a horizontal scroller on phones.
 - The list: desktop is a table (Name — initials avatar, name, phone, label tags; Next visit; Recall in its tone);
   below 1100px, rows with the name and "recall · next visit" (the mobile frame). 50 at a time with "Show more" (the
-  cursor); a new search or chip starts over. Empty: "No patients match." with "Clear search and filters" when either
+  cursor); a new search or chip starts over, and so
+  does a 400 `invalid_cursor` (that patient left Dentrix). Empty: "No patients match." with "Clear search and filters" when either
   is set. Loading shows the Spinner; a failed load shows a Notice with Retry.
 - Recall status, in order (today = the practice date, `practiceToday()`): a `new-patient` label → "New patient"
   (accent); `recall.booked` → "Booked" (success); overdue → "1 day overdue" / "64 days overdue" (danger); due today →
@@ -2788,11 +2794,12 @@ export function money(cents: number): string;                            // 1840
   no longer in Dentrix."
 - Edit (in a `Sheet`): phone, email, preferred channel (SMS, Email, Phone call, WhatsApp), language (English,
   Spanish, Persian), contact preferences (three toggles). Name and date of birth are shown read-only with "Change these
-  in Dentrix". Save sends `editPatch` (disabled when it is null) and shows the returned record; the list reloads its
+  in Dentrix". Save sends `editPatch` (disabled when it is null) and shows the returned record. Phone
+  and email can be changed, not cleared: an emptied one shows "Remove it in Dentrix." and is not sent. Then the list reloads its
   loaded pages so the row matches. `apiErrorText`: `conflict` → "Dentrix changed this patient since you opened it.
   Reload and try again."; `pms_unavailable` → "Dentrix isn't connected right now."; `pms_error` → "Dentrix returned an
   error. Try again in a minute."; `invalid_args` → "Dentrix didn't accept these details."; `not_found` → "This patient
-  is no longer in Dentrix.".
+  is no longer in Dentrix."; `dentrix_only` → "Change this in Dentrix.".
 - Add patient (a button beside search; a `Sheet`): first and last name, date of birth (not in the future), phone,
   email, preferred channel and language. `created: true` → toast "Added to Dentrix." and the panel opens on them;
   `created: false` → toast "Already in Dentrix — opened their record." and the panel opens on them.
@@ -2807,8 +2814,8 @@ export function money(cents: number): string;                            // 1840
   › "recall status reads as the design" (today 2026-11-10: new patient; booked; 1 day and 64 days overdue; due today;
   due 2026-11-20 → "Due Nov 20"; due in 31 days → "Up to date"; no recall → "—"; each with its tone); › "the next
   visit reads with the type's label, adds the year in another year, and says None scheduled"; › "tags show the most
-  specific recall label"; › "editPatch sends only what changed and null when nothing did" (clearing the email sends
-  `email: null`; turning SMS off sends `contact_prefs: { sms: false }`; the result never has a name or date-of-birth
+  specific recall label"; › "editPatch sends only what changed and null when nothing did" (an emptied email is not
+  sent, so alone it gives null; turning SMS off sends `contact_prefs: { sms: false }`; the result never has a name or date-of-birth
   key); › "API errors read as plain sentences".
 - `lib/format.test.ts` › "formatPhone formats US numbers and leaves others as given"; › "shortDate adds the year only
   outside the current one"; › "money formats cents as dollars".

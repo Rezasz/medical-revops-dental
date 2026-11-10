@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M1 Practice system and channels → M2 Patients
-next: FD-16 review, FD-19 in build; FD-29 after FD-16's merge
+next: FD-16 and FD-19 in review; FD-29 after FD-16's merge; progress article refresh (asked 16:23)
 tests: main · server 1216 passed | 3 todo · web 128/128 · smoke 2/2 (2026-11-10 15:55, full gate at aa26735 after FD-18)
-updated: 2026-11-10 16:13 +04
+updated: 2026-11-10 16:24 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -28,11 +28,14 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
 - FD-16 · Send gate: kill switch, window, caps, opt-outs, demo allowlist (SEC) — implementer `a425e87f30ce30d15` (general-purpose
   opus high), worktree `agent-a425e87f30ce30d15` (branch `worktree-agent-a425e87f30ce30d15`), dispatched 15:40 → `report.md`. Carries n1–n7 (n6, n7 from FD-15's re-review). Done 16:11: 2 commits
   to `a427515`, gate green (server 1208 passed | 3 todo, web 128/128, smoke 2/2); 26 plants, unrun. It followed the
-  contract's `server/src/gate/` over Global Constraints' `outbound/` (plan amended 16:13). SEC review (general-purpose
-  opus high) dispatching 16:13 → `review.md`. Merge: FD-18 changed `services.ts`' `startBackgroundJobs`, `contracts/audit.ts`
+  contract's `server/src/gate/` over Global Constraints' `outbound/` (plan amended 16:13). SEC review `a89f17fbb4d28d97c`
+  (general-purpose opus high), dispatched 16:13 → `review.md`. Merge: FD-18 changed `services.ts`' `startBackgroundJobs`, `contracts/audit.ts`
   and `labels.ts` since this branch's base: keep both sides.
 - FD-19 · Patients API with view audit (SEC) — implementer `a08e8fcbf00108d32` (general-purpose opus high),
-  worktree `agent-a08e8fcbf00108d32` (branch `worktree-agent-a08e8fcbf00108d32`), dispatched 15:58 → `report.md`.
+  worktree `agent-a08e8fcbf00108d32` (branch `worktree-agent-a08e8fcbf00108d32`), dispatched 15:58 → `report.md`. Done 16:19:
+  2 commits to `e7140de`, gate green (server 1245 passed | 3 todo, web 128/128, smoke 2/2); 11 plants, unrun. Decisions
+  16:24 (see Decisions): `dormant` and the last completed visit change in its fix round; clearing and `invalid_cursor`
+  accepted, FD-20 amended. SEC review (general-purpose opus high) dispatching 16:24 → `review.md`.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1). Last full gate:
   `aa26735` (after FD-18) green 15:55 (`.agents/FD-18/full-gate.log`). Merges since then: none.
@@ -53,7 +56,7 @@ Next steps:
 6. Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — published 08:00 (snapshot 07:59, FD-4 merged).
    Data script and page in `.agents/article/` (`python3 -I .agents/article/progress-data.py <out-dir> --print`; update
    its BRANCHES / MERGED_CODE first). To refresh: upload the 8 JSON files as assets, `set` each `datasets/<id>` with the
-   new `/_blob/<id>` url and `if_version`, delete the old assets. Refresh only when the user asks.
+   new `/_blob/<id>` url and `if_version`, delete the old assets. Refresh only when the user asks. 2026-11-10 16:24: the user asked to update it; refreshing.
 
 After a restart every agent listed above is dead: check `git worktree list` and each `progress.md`; keep a finished
 report, otherwise judge the partial diff in its worktree and re-dispatch or finish it.
@@ -92,7 +95,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-16 | Send gate: kill switch, window, caps, opt-outs, demo allowlist | review | 2026-11-10 15:40 | |
 | FD-17 | Patient simulator and Dentrix appointment book (mocks pages) | done | 2026-11-10 10:08 | 2026-11-10 10:51 |
 | FD-18 | CRM sync from Dentrix | done | 2026-11-10 14:17 | 2026-11-10 15:56 |
-| FD-19 | Patients API with view audit | active | 2026-11-10 15:58 | |
+| FD-19 | Patients API with view audit | review | 2026-11-10 15:58 | |
 | FD-20 | Patients list, filters, record panel | todo | | |
 | FD-21 | Patient page (thin) | todo | | |
 | FD-22 | Retire the leads core; WhatsApp into conversations; fictional-mode inbound drop | todo | | |
@@ -276,3 +279,12 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   through): FD-29's `text_number_on_file` sends through FD-16's gate and its tests use that gate, so FD-16 joins its
   Depends-on and FD-29 waits for FD-16's merge; FD-34's "Play as" search calls FD-19's `GET /api/patients`, so FD-19
   joins its. FD-46 names FD-38's contract only conditionally ("if it exposes them; otherwise the card id"): left.
+- 2026-11-10 16:24 · FD-19's build. (1) Required in its fix round: `dormant` needs a last completed visit more than 540 days
+  ago — a patient never seen is new, never dormant, as in the Reactivation audience (with seed 20261110, 9 never-seen
+  active patients would be both). The last completed visit is the later of Dentrix's `last_visit` and the mirror's
+  newest completed visit: the mirror's history reaches back 1,100 days (the mock has no patient beyond it; real
+  practices do). (2) Accepted, FD-20 amended to match: clearing a phone or email answers 400 `dentrix_only`
+  (`update_patient` only sets values); a cursor anchored by patient id answers 400 `invalid_cursor` once that patient
+  has left the mirror, and the list then reloads from the first page. (3) Before a live Dentrix: PMS ids with a run of 7+
+  digits are refused as audit targets by the audit log's phone rule (a 500 on every view), so connector ids need
+  their own target check.
