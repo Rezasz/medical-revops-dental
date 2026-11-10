@@ -29,7 +29,9 @@ import { FIRST_NAMES, LAST_NAMES } from './names.js';
  *
  * Streams, by the number mixed into `derive`: 1 people, 2 window appointments, 3 treatment plans, 4 balances,
  * 5 waitlist, 6 documents, 7 incomplete notes, 91 visit history (FD-91). History draws from its own stream and only
- * reads what the others produced, so it adds `apt_h` appointments and changes no value that exists without it.
+ * reads what the others produced, so it adds `apt_h` appointments and changes no value that exists without it. 95 lapsed
+ * patients (FD-95): mixed with the seed only, like the people stream, it picks which overdue patients lapsed and how far
+ * back each was last seen; it runs after the window, the plans and the waitlist exist, and before history.
  */
 
 const DAY_MS = 86_400_000;
@@ -631,6 +633,67 @@ function buildAppointments(
   return { drafts, focusDays };
 }
 
+// ------------------------------------------------------------------------------------ lapsed patients (FD-95)
+
+const LAPSED_COUNT = 30;
+/** A lapsed patient was last seen this many days before `today`: past the 540 days that make a patient dormant. */
+const LAPSED_AGO = { min: 541, max: 1000 } as const;
+const DORMANT_DAYS = 540;
+/** ...and their record already existed this long before that visit. */
+const LAPSED_RECORD_DAYS = 30;
+
+/**
+ * Lapses LAPSED_COUNT overdue patients, so the Dormant filter and the Reactivation workflow have an audience: they stay
+ * `active` (the 365-days-late rule does not apply to them), keep their recall type, and were last seen 541-1,000 days
+ * ago, with `recall_due` one interval later. Mutates `patients`, as the recall loop in `generateDentrixDataset` does,
+ * and must run after it: it reads the finished window, plans and waitlist and picks only patients none of them touch.
+ *
+ * Stream 95 depends on the seed only. Every overdue patient is ranked and given a day offset in that one order whether
+ * or not they are eligible, so a patient's offset and place in the ranking do not move with `today`; the window decides
+ * who is eligible, so another date keeps most of the picks, not all. An offset is drawn over 541-1,000 and scaled into
+ * the days the patient's record leaves (a patient created recently cannot have been seen long ago); with a record at
+ * least 1,030 days old the scale is one to one.
+ *
+ * Nobody else may look lapsed. A natural overdue patient last seen a little over 540 days ago, with nothing live from
+ * today on, would list as dormant too, so that visit date is held at the 540-day edge. (The default dataset has none.)
+ */
+function lapsePatients(
+  seed: number,
+  today: string,
+  patients: readonly Patient[],
+  overdue: ReadonlySet<string>,
+  windowAppointments: readonly Appointment[],
+  plans: readonly TreatmentPlan[],
+  waitlist: readonly WaitlistEntry[],
+): void {
+  const rng = createRandom(derive(seed, 95));
+  const taken = new Set([...windowAppointments, ...plans, ...waitlist].map((x) => x.patient_id));
+  const ranked = rng.shuffle(patients.filter((p) => overdue.has(p.id)));
+  const draws = ranked.map(() => rng.int(LAPSED_AGO.min, LAPSED_AGO.max));
+  const span = LAPSED_AGO.max - LAPSED_AGO.min + 1;
+  const lapsed = new Set<string>();
+  ranked.forEach((p, i) => {
+    if (lapsed.size >= LAPSED_COUNT || taken.has(p.id) || p.recall_type === null) return;
+    const room = daysBetween(addDays(p.created_at.slice(0, 10), LAPSED_RECORD_DAYS), today);
+    if (room < LAPSED_AGO.min) return;
+    const reach = Math.min(LAPSED_AGO.max, room) - LAPSED_AGO.min + 1;
+    const ago = LAPSED_AGO.min + Math.floor(((must(draws[i]) - LAPSED_AGO.min) * reach) / span);
+    p.status = 'active';
+    p.last_visit = addDays(today, -ago);
+    p.recall_due = addDays(p.last_visit, p.recall_type === 'perio_maint' ? 90 : 180);
+    p.updated_at = stamp(p.last_visit, '23:00:00');
+    lapsed.add(p.id);
+  });
+  if (lapsed.size < LAPSED_COUNT) throw new Error('too few overdue patients to lapse');
+
+  const live = new Set(windowAppointments.filter((a) => a.date >= today && a.status !== 'cancelled' && a.status !== 'no_show').map((a) => a.patient_id));
+  const edge = addDays(today, -DORMANT_DAYS);
+  for (const p of patients) {
+    if (lapsed.has(p.id) || p.status !== 'active' || p.last_visit === null || p.last_visit >= edge || live.has(p.id)) continue;
+    p.last_visit = edge;
+  }
+}
+
 // ----------------------------------------------------------------------------------------- visit history (FD-91)
 
 /** History reaches back this far, or to the day the patient was created if that is later. */
@@ -1013,8 +1076,17 @@ export function generateDentrixDataset(opts: { seed: number; today: LocalDate })
     }
   }
 
+  // Balances, the waitlist and documents read each patient's status: they are drawn from the patients as the people
+  // stream made them, before the lapse changes a few records, so nothing in them moves.
+  const balances = buildBalances(createRandom(derive(seed, todayKey, 4)), patients, today);
+  const waitlist = buildWaitlist(createRandom(derive(seed, todayKey, 5)), patients, today);
+  const documents = buildDocuments(createRandom(derive(seed, todayKey, 6)), patients, planPatients, today);
+
+  // After the window, the plans and the waitlist exist, and before history, which follows the new last_visit.
+  lapsePatients(seed, today, patients, overdue, appointments, plans, waitlist);
+
   // After the recall loop above: history reads the finished patients and never writes to them.
-  const history = buildHistory(seed, today, patients, plans, appointments)
+  const history =buildHistory(seed, today, patients, plans, appointments)
     .sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start) || a.provider_id.localeCompare(b.provider_id))
     .map((d, i): Appointment => ({ ...d, id: `apt_h${String(i + 1).padStart(4, '0')}` }));
 
@@ -1028,9 +1100,9 @@ export function generateDentrixDataset(opts: { seed: number; today: LocalDate })
     patients,
     appointments: [...history, ...appointments],
     treatment_plans: plans,
-    balances: buildBalances(createRandom(derive(seed, todayKey, 4)), patients, today),
-    waitlist: buildWaitlist(createRandom(derive(seed, todayKey, 5)), patients, today),
-    documents: buildDocuments(createRandom(derive(seed, todayKey, 6)), patients, planPatients, today),
+    balances,
+    waitlist,
+    documents,
     incomplete_notes,
   };
 }

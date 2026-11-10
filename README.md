@@ -270,6 +270,8 @@ The patients API serves the CRM's copy of Dentrix to every signed-in user: staff
   Each row carries its labels, and `counts` gives each filter's total for the same search. A patient is dormant when
   active, with no completed visit in over 540 days and nothing booked. The last visit is the later of Dentrix's
   `last_visit` and the CRM's newest completed visit. A patient never seen is new, never dormant.
+  The mock practice has 30 lapsed patients (last seen 541–1,000 days ago, nothing booked), and they are exactly the
+  Dormant filter.
 - **Record.** `GET /api/patients/:id` returns the record, with `/visits`, `/plans` and `/conversations` beside it.
   - Opening a record refreshes it from Dentrix, at most once a minute, and waits up to 2 seconds.
   - `fresh: false` means the copy shown is over 5 minutes old and the refresh did not finish in time.

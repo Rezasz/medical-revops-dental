@@ -40,6 +40,12 @@ const openDaysBefore = (d: string, n: number): string[] => {
   return out;
 };
 
+/** FD-95: who looks lapsed to the Dormant filter and the Reactivation workflow, read from the finished dataset alone. */
+const looksLapsed = (data: DentrixDataset, today: string): DentrixDataset['patients'] => {
+  const booked = new Set(data.appointments.filter((a) => a.date >= shift(today, -21)).map((a) => a.patient_id));
+  return data.patients.filter((p) => p.status === 'active' && p.last_visit !== null && p.last_visit < shift(today, -540) && !booked.has(p.id));
+};
+
 const ds: DentrixDataset = generateDentrixDataset({ seed: SEED, today: TODAY });
 
 describe('generateDentrixDataset', () => {
@@ -97,7 +103,11 @@ describe('generateDentrixDataset', () => {
     expect(overdue).toHaveLength(200);
     const days = overdue.map((p) => (dayMs(TODAY) - dayMs(p.recall_due as string)) / 86_400_000);
     expect(Math.min(...days)).toBeGreaterThanOrEqual(1);
-    expect(Math.max(...days)).toBeLessThanOrEqual(400);
+    // FD-95: the 400-day bound holds for the 170 overdue patients that are not lapsed
+    const lapsedIds = new Set(looksLapsed(ds, TODAY).map((p) => p.id));
+    const notLapsed = overdue.filter((p) => !lapsedIds.has(p.id));
+    expect(notLapsed).toHaveLength(170);
+    expect(Math.max(...notLapsed.map((p) => (dayMs(TODAY) - dayMs(p.recall_due as string)) / 86_400_000))).toBeLessThanOrEqual(400);
     expect(days.filter((d) => d >= 90).length).toBeGreaterThan(30);
     const rest = ds.patients.filter((p) => p.recall_due !== null && p.recall_due >= TODAY);
     const within6m = rest.filter((p) => (p.recall_due as string) <= shift(TODAY, 183));
@@ -468,13 +478,15 @@ const VARIANTS = [
 
 describe('visit history before the window (FD-91)', () => {
   it('history leaves everything else byte-identical', () => {
-    // Computed on main at 5d33d52, before this change, after `pnpm --filter server build`, run in server/:
+    // FD-91 computed this on main at 5d33d52, before history. FD-95 then changed 30 patient records (status, last_visit,
+    // recall_due, updated_at), so the constant is recomputed with the same command on the build of FD-95's generator
+    // (`pnpm --filter server build`, then in server/):
     //   node --input-type=module -e "import { createHash } from 'node:crypto';
     //     import { generateDentrixDataset } from './dist/mocks/dentrix/generate.js';
     //     const ds = generateDentrixDataset({ seed: 20261110, today: '2026-11-10' });
     //     const json = JSON.stringify({ ...ds, appointments: ds.appointments.filter((a) => !a.id.startsWith('apt_h')) });
     //     console.log(createHash('sha256').update(json).digest('hex'));"
-    const BEFORE_FD91 = 'c2f40c29d10b91382c8533ff87782d6ccb98a8041c2c99010fbf53b0d1326530';
+    const BEFORE_FD91 = '2c5394f9b3bb485076e7b856b622fa355db268738c61b3f29f9906fff7abab1b';
     // a guard that passes with no history added would prove nothing
     expect(HISTORY.length).toBeGreaterThan(1000);
     const rest = JSON.stringify({ ...ds, appointments: ds.appointments.filter((a) => !isHistory(a)) });
@@ -784,6 +796,108 @@ describe('visit history before the window (FD-91)', () => {
     expect(again.appointments.filter(isHistory)).toEqual(HISTORY);
     const other = generateDentrixDataset({ seed: SEED + 1, today: TODAY });
     expect(other.appointments.filter(isHistory)).not.toEqual(HISTORY);
+  });
+});
+
+// -------------------------------------------------------------------------------------------- FD-95 lapsed patients
+
+describe('lapsed patients (FD-95)', () => {
+  const WINDOW_START = shift(TODAY, -21);
+  const lapsed = looksLapsed(ds, TODAY);
+
+  it('30 overdue patients are lapsed: active, last seen 541–1,000 days ago, nothing booked', () => {
+    expect(lapsed).toHaveLength(30);
+    const planned = new Set(ds.treatment_plans.map((t) => t.patient_id));
+    const waiting = new Set(ds.waitlist.map((w) => w.patient_id));
+    const hygiene = byPatient(ds.appointments.filter((a) => isHistory(a) && HYGIENE.includes(a.type)));
+    for (const p of lapsed) {
+      const last = p.last_visit as string;
+      const type = p.recall_type;
+      expect(type, `${p.id} keeps a recall type`).not.toBeNull();
+      expect(p.status).toBe('active');
+      expect(gap(last, TODAY), `${p.id} days since last visit`).toBeGreaterThanOrEqual(541);
+      expect(gap(last, TODAY), `${p.id} days since last visit`).toBeLessThanOrEqual(1000);
+      expect(gap(p.created_at.slice(0, 10), last), `${p.id} created before last visit`).toBeGreaterThanOrEqual(30);
+      expect(p.recall_due, `${p.id} recall_due`).toBe(shift(last, INTERVAL[type as 'prophy' | 'perio_maint']));
+      expect((p.recall_due as string) < TODAY, `${p.id} is overdue`).toBe(true);
+      expect(ds.appointments.filter((a) => a.patient_id === p.id && a.date >= WINDOW_START), `${p.id} booked in the window`).toEqual([]);
+      expect(planned.has(p.id), `${p.id} has a plan`).toBe(false);
+      expect(waiting.has(p.id), `${p.id} is on the waitlist`).toBe(false);
+      const list = hygiene.get(p.id) ?? [];
+      const newest = list[list.length - 1] as Appointment;
+      expect(newest.date, `${p.id} hygiene history ends on last_visit`).toBe(last);
+      expect(newest.status).toBe('completed');
+      expect(ds.appointments.filter((a) => a.patient_id === p.id && a.date > last)).toEqual([]);
+    }
+    // spread over the range, not clustered at one end
+    const ago = lapsed.map((p) => gap(p.last_visit as string, TODAY));
+    expect(Math.max(...ago) - Math.min(...ago)).toBeGreaterThan(200);
+  });
+
+  it('lapsing leaves everyone else byte-identical', () => {
+    // Computed on main at 04e8725, before this change: a build of that commit (`pnpm --filter server build`), run in
+    // server/, with the 30 patients this change lapses taken out (their ids are LAPSED_IDS, listed below). The other
+    // tables are as that commit makes them; the hash is of the same dataset as FD-91's, minus those 30 patients:
+    //   node --input-type=module -e "import { createHash } from 'node:crypto';
+    //     import { generateDentrixDataset } from './dist/mocks/dentrix/generate.js';
+    //     const gone = new Set(LAPSED_IDS);
+    //     const ds = generateDentrixDataset({ seed: 20261110, today: '2026-11-10' });
+    //     const json = JSON.stringify({ ...ds, patients: ds.patients.filter((p) => !gone.has(p.id)),
+    //       appointments: ds.appointments.filter((a) => !a.id.startsWith('apt_h')) });
+    //     console.log(createHash('sha256').update(json).digest('hex'));"
+    // LAPSED_IDS = pat_0001 pat_0037 pat_0041 pat_0043 pat_0080 pat_0084 pat_0096 pat_0100 pat_0146 pat_0154 pat_0155
+    //   pat_0164 pat_0198 pat_0202 pat_0220 pat_0224 pat_0238 pat_0283 pat_0311 pat_0319 pat_0327 pat_0341 pat_0343
+    //   pat_0345 pat_0349 pat_0351 pat_0356 pat_0365 pat_0369 pat_0392
+    const BEFORE_FD95 = '38297694de34a16ba407011b4e08195e0b66bede68898da67b8acaaa6498790e';
+    expect(lapsed).toHaveLength(30);
+    const gone = new Set(lapsed.map((p) => p.id));
+    const rest = JSON.stringify({
+      ...ds,
+      patients: ds.patients.filter((p) => !gone.has(p.id)),
+      appointments: ds.appointments.filter((a) => !isHistory(a)),
+    });
+    expect(createHash('sha256').update(rest).digest('hex')).toBe(BEFORE_FD95);
+  });
+
+  it('no other patient looks lapsed', () => {
+    // across seeds and dates, and also by the Dormant filter's wider reading: nothing live from today on
+    for (const { seed, today, data } of VARIANTS) {
+      const looks = looksLapsed(data, today);
+      expect(looks, `${seed} ${today}`).toHaveLength(30);
+      const live = new Set(data.appointments.filter((a) => a.date >= today && a.status !== 'cancelled' && a.status !== 'no_show').map((a) => a.patient_id));
+      const dormant = data.patients.filter((p) => p.status === 'active' && p.last_visit !== null && p.last_visit < shift(today, -540) && !live.has(p.id));
+      expect(dormant.map((p) => p.id).sort(), `${seed} ${today} dormant`).toEqual(looks.map((p) => p.id).sort());
+      // the 365-days-late rule still holds for everyone who is not lapsed
+      const lapsedIds = new Set(looks.map((p) => p.id));
+      for (const p of data.patients) {
+        if (lapsedIds.has(p.id) || p.recall_due === null || p.recall_due >= today) continue;
+        expect(p.status === 'inactive', `${p.id} is inactive exactly when 365 or more days late`).toBe(gap(p.recall_due, today) >= 365);
+      }
+    }
+  });
+
+  it('the same seed picks the same lapsed patients on another date', () => {
+    // The draw order and each patient's day offset depend on the seed alone; whether a patient is eligible depends on
+    // the window, so another date keeps most of the picks, not every one.
+    const first = new Set(lapsed.map((p) => p.id));
+    const created = (id: string): string => (ds.patients.find((p) => p.id === id) as { created_at: string }).created_at.slice(0, 10);
+    for (const today of ['2026-11-17', '2026-12-01']) {
+      const later = generateDentrixDataset({ seed: SEED, today });
+      const picked = looksLapsed(later, today);
+      expect(picked, today).toHaveLength(30);
+      const shared = picked.filter((p) => first.has(p.id));
+      expect(shared.length, `${today} shares the first date's picks`).toBeGreaterThanOrEqual(10);
+      // a patient created long enough ago keeps the same day offset
+      const settled = shared.filter((p) => gap(created(p.id), TODAY) >= 1030);
+      expect(settled.length).toBeGreaterThan(0);
+      for (const p of settled) {
+        const before = lapsed.find((q) => q.id === p.id) as { last_visit: string | null };
+        expect(gap(p.last_visit as string, today), `${p.id} offset`).toBe(gap(before.last_visit as string, TODAY));
+      }
+    }
+    // a different seed picks other people
+    const other = generateDentrixDataset({ seed: SEED + 1, today: TODAY });
+    expect(looksLapsed(other, TODAY).filter((p) => first.has(p.id)).length).toBeLessThan(10);
   });
 });
 

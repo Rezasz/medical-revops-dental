@@ -1,0 +1,16 @@
+[
+  {
+    "id": "lapsed-365-day-inactive-rule",
+    "file": "server/src/mocks/dentrix/generate.ts",
+    "find": "    p.status = 'active';\n",
+    "replace": "    p.status = ago - (p.recall_type === 'perio_maint' ? 90 : 180) >= 365 ? 'inactive' : 'active';\n",
+    "test": "server/src/mocks/dentrix/generate.test.ts"
+  },
+  {
+    "id": "lapsed-drawn-without-excluding-booked",
+    "file": "server/src/mocks/dentrix/generate.ts",
+    "find": "taken.has(p.id) || ",
+    "replace": "",
+    "test": "server/src/mocks/dentrix/generate.test.ts"
+  }
+]
