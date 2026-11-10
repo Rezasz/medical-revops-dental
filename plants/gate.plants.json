@@ -348,5 +348,12 @@
     "find": "  if (req.author.kind === 'break_glass') bad();\n",
     "replace": "",
     "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "provider-import-scan-checks-no-files",
+    "file": "server/src/gate/scan.test.ts",
+    "find": "  return [...src]\n    .filter(([f]) => !isTest(f) && !providers.includes(f))\n",
+    "replace": "  return [...new Map<string, string>()]\n    .filter(([f]) => !isTest(f) && !providers.includes(f))\n",
+    "test": "server/src/gate/scan.test.ts"
   }
 ]
