@@ -1962,7 +1962,9 @@ Binding a real WhatsApp number to a fictional patient belongs to the app's demo 
   script as a string — the server build is plain `tsc`, so no asset copying), `sim.test.ts`, `book.test.ts`.
 - Modify: `server/src/mocks/modules.ts` (one line: `simModule`), the sim module declares `secrets: ['MOCKS_SIMULATOR_TOKEN']` (FD-7's
   declared module secrets; its token hook stays inside the module's own scope), `.env.example` (`MOCKS_SIMULATOR_TOKEN=`), FD-10's Dentrix module (a `signIncompleteNote(ctx,
-  id)` helper that removes the note and logs the change, so `list_incomplete_notes` and `list_changes` see it).
+  id)` helper that removes the note and logs the change, so `list_incomplete_notes` and `list_changes` see it), FD-13's
+  `mocks/messaging/sms.ts` and `email.ts` (`simulateInboundSms` and `simulateInboundEmail` parse their input with the
+  send-request schemas and throw before anything is queued; FD-13's review, minor 3).
 
 **Interfaces and routes.** Pages: `GET /sim` and `GET /sim/book` (HTML, no token; every API call needs `Authorization:
 Bearer <MOCKS_SIMULATOR_TOKEN>`, compared in constant time; the page asks for the token once and keeps it in
@@ -2002,7 +2004,8 @@ app's brand tokens (copied values), and work at phone width.
 - `sim.test.ts` (through FD-7's `startMocks` with the Dentrix, messaging and sim modules, and a `node:http` receiver
   standing in for the app's webhooks, set with `env: { MOCKS_APP_WEBHOOK_BASE }`; the token from the result's
   `ctx.secret('MOCKS_SIMULATOR_TOKEN')`) › "the simulator API needs its token" (none or wrong → 401 on every API route;
-  the pages themselves load without it); › "an SMS from the simulator reaches the app's webhook and shows in the
+  the pages themselves load without it); › "a simulated message with an empty body or a bad number is refused
+  before it is queued" (the function throws; the API answers 400 with field paths; no outbox row); › "an SMS from the simulator reaches the app's webhook and shows in the
   thread"; › "the thread shows what the practice sent back" (an `POST /sms/v1/messages` to the patient, as the app
   would send, appears after the inbound one); › "an email from a patient carries its subject and threading";
   › "patient search finds fictional patients by name, phone or email"; › "the pages send the content security policy
@@ -2088,10 +2091,11 @@ export function emailThreadFor(db: Db, conversationId: number): { subject: strin
 - Webhooks `POST /webhooks/sms/mock` and `POST /webhooks/email/mock`: public, rate-limited (`config.rateLimit`, 600 a
   minute per IP), in an encapsulated plugin whose JSON parser keeps the raw body (`parseAs: 'buffer'`; over 256 KB →
   413; another content type → 415). In order: no enabled channel for the path → 404 `not_configured`;
-  `verifyMockWebhook(secret, headers, rawBody, nowMs())` over the bytes as received — any failure → 401 `{ error:
+  `verifyMockWebhook(secret, headers, rawBody, realNowMs())` over the bytes as received (the buffer decoded as
+  UTF-8; invalid bytes then fail as a bad signature) — any failure → 401 `{ error:
   'invalid_signature' }` (one body for missing, stale and bad; the reason only in the log); the JSON must parse by
   `MockWebhookEvent` and match the path's channel, else 400 with field paths, never values; an `event_id` already seen →
-  200 `{ ok: true, duplicate: true }`, nothing written (seen ids kept in memory for the tolerance window plus 60 s, at
+  200 `{ ok: true, duplicate: true }`, nothing written (seen ids kept in memory for the tolerance window plus 60 s of real time, at
   most 10,000, oldest dropped; inbound messages are also unique by provider id in the database, so a replay after a
   restart writes nothing either); then `*.inbound` → normalise → `handleInbound`; `*.status` → FD-14's
   `findOutboundByProviderId` → `setDelivery` (`sent`, `delivered`; SMS `failed` and email `bounced` → `failed`), an
@@ -2115,7 +2119,9 @@ from the result's `ctx.secret(name)`).
   signed `sent` after `delivered`); › "the signature is checked on the raw bytes" (a valid signature over a body with
   extra spaces and reordered keys passes; the same JSON re-serialised and sent under that signature fails);
   › "a missing, wrong or stale signature, or a changed body, is 401 and writes nothing" (`signMockWebhook` with
-  `app.inject`; message and event counts unchanged); › "a replay inside the window writes nothing" (an inbound event and
+  `app.inject`; message and event counts unchanged); › "signatures and replays run on real time" (the demo clock moved +1
+  day: a fresh webhook from FD-13's mock is accepted and its replay answers `duplicate: true`; FD-13's review, major
+  1); › "a replay inside the window writes nothing" (an inbound event and
   a status event, each posted twice → the second answers `duplicate: true`; one message); › "a replay after a restart
   writes nothing" (a second app on the same database file); › "a body that is not a mock event is 400 with field paths
   and no values"; › "an email event on the SMS path is 400"; › "with no enabled SMS channel the route is 404 and reads no
