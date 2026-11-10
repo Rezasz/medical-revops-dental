@@ -37,7 +37,7 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   its search box and chips styles with `leads.css`; minors: the tool call's 400 unpinned, two stale Settings strings.
   Fix 1 (SEC) general-purpose opus high `a54bb9398587db5f0` done 22:44: 6 commits to `52b0659` (styles restored in
   `patients.css`, screens checked; four tests and seven plants; gate green, server 1100 passed | 3 todo, web 109/109).
-  Re-review (SEC) general-purpose opus high `PENDING-92rr` dispatched 22:46 → `rereview.md`, brief `rereview-brief.md`,
+  Re-review (SEC) general-purpose opus high `ad40c52ab8ba6e72b` dispatched 22:46 → `rereview.md`, brief `rereview-brief.md`,
   plants in `~/Developer/fd92-rr-plants`. Fix 1 was dispatched 22:34 in the worktree → `fix1-report.md`, brief
   `fix1-brief.md` (also R11, the runner's rollback test, and the last "Lead Desk" copy), screens in `screens/`. At
   merge, `plants/connectors.plants.json` conflicts with main's `c0d1c04` (`routes-forget-reload`): take FD-92's file.
