@@ -1,9 +1,9 @@
 ---
-status: active
+status: paused
 phase: FD · M1 Practice system and channels → M2 Patients
-next: FD-99 re-review, FD-25 review and FD-98 review running; then FD-101, FD-30 (after FD-98), FD-26
+next: paused at the user's 23:43 request; FD-25 and FD-98 reviews finish, then GitHub (target: Needs you)
 tests: main · server 1158 passed | 3 todo · web 109/109 · smoke 2/2 (2026-11-10 23:05, full gate 12 at 111724c)
-updated: 2026-11-10 23:40 +04
+updated: 2026-11-10 23:45 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -24,16 +24,13 @@ multi-agent. 06:58 the user asked for a progress article (graphs of work done an
 published at https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (Next steps 6). Design and plan are committed. Spec-phase reports: `.agents/FD-spec/` (consultant.md, builder-check.md,
 reuse-map.md).
 
+**Paused 23:45, at the user's request ("when the current processes finish pause and update github i wanna move the
+project to the coding server").** No new agent starts. The two running reviews (FD-25, FD-98) finish; an approved one
+is merged, one that asks for changes keeps its branch and its fix waits. Then GitHub is updated. `origin` is still
+Prima's repository, so the push target waits on the user's answer (Needs you). FD-101 was next and is not dispatched;
+its brief now carries FD-99's re-review N1.
+
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
-- FD-99 · refreshPatient re-reads the visits the overview left out (std) — worktree `agent-acc6c2c439dc801e6`, base
-  `fe601d7`. Implement `acc6c2c439dc801e6` done 22:25: `1c14bde` (1 commit, 4 tests and 4 plants; gate green, server
-  1382 passed | 3 todo) (`report.md`). Review `ae7d92e7d23b12fc8` 23:00 CHANGES REQUIRED (`review.md`): code right,
-  11/11 probes, gate green; F1 blocker: FD-99 broke plant `patient-name-in-sync-log` (re-anchor); F2 the re-read's
-  guard and F3 its abort untested (R2, R6, R1b, R5 missed); F5, the re-read set has no cap against a real Dentrix:
-  a follow-up for real mode and FD-89. Fix 1 `a69eb16c371fd5573` done 23:08: `0c31bf8` (plant re-anchored; guard
-  and abort tests, red with R2, R6, R1b and R5; 4 plants; gate green, server 1384 passed | 3 todo). Re-review (std)
-  `reviewer` `a5dbc358fd7ac5748` dispatched 23:09 → `rereview.md`, brief `rereview-brief.md`, plants in
-  `~/Developer/fd99-rr-plants`. FD-101 follows it in `crm/store.ts`.
 - FD-25 · Inbox web: list and thread (std) — worktree `agent-ac20f4fe2b0688c16`, base `cf9a81f`. Implement (std)
   `implementer` `ac20f4fe2b0688c16` dispatched 23:13 → hand-back saved to `report.md`; brief `brief.md` (filled 23:13: base,
   merged up to FD-92, context checked against main; the contract's dark desktop screenshot is `desktop-dark/02-inbox.png`),
@@ -54,7 +51,8 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1), FD-19 (`04e8725`), FD-16 (`57cfd9e`), FD-95 (`b226aa6`), FD-20 (`238bd2e`, then `472c47e` for its re-review's minor B), FD-22
   (`288adf2`), FD-21 (`f760be9`), FD-96 (`a15c708`; its quick gate's 12 load timeouts passed on re-run), FD-97 (`10faa5e`), FD-24 (`d0f972d`), FD-29 (`9dfa57c`), FD-100
   (`3aa28a1`), FD-92 (`9e75deb`; quick gate server 1158 passed | 3 todo, web 109/109, smoke 2/2), then the growth
-  nav section (`111724c`). Last full gate: `3aa28a1` (after FD-100) green 22:31 (`.agents/full-gate-11.log`): server
+  nav section (`111724c`), FD-99 (`0322cdd`; quick gate web 109/109, smoke 2/2, server 1163 passed | 3 todo with one
+  15 s timeout in the untouched `mocks/eligibility/module.test.ts`, which passed 7/7 alone). Last full gate: `3aa28a1` (after FD-100) green 22:31 (`.agents/full-gate-11.log`): server
   1382 passed | 3 todo, web 159/159, smoke 2/2. Full gate 12 ran on the nav commit from 23:03 →
   `.agents/full-gate-12.log`. Full gate 12 green 23:05: server 1158 passed | 3 todo, web 109/109, smoke 2/2. FD-92's
   worktree is removed.
@@ -68,9 +66,10 @@ Next steps:
 3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
    first (FD-22 checked 17:34: the contract's `gate/send.ts` is `gate/gate.ts`; `auth/pins.ts` and `handover/index.ts`
-   already call `sendToNumber`, settled in its brief). In build: FD-99 (re-review), FD-25 (review), FD-98 (review). Ready next, in order:
-   - FD-101 (SEC, contract `6fda769`) after FD-99 merges. Brief drafted 22:36 in `.agents/FD-101/brief.md` (fill
-     `BASE_SHA`, `MERGED_UP_TO`; `contract.md` extracted): general-purpose opus high with its own worktree.
+   already call `sendToNumber`, settled in its brief). In build: FD-25 (review), FD-98 (review). Paused: nothing new starts (see Resume here). Ready next, in order:
+   - FD-101 (SEC, contract `6fda769`), ready now (FD-99 is in). Brief drafted 22:36 in `.agents/FD-101/brief.md` (fill
+     `BASE_SHA`, `MERGED_UP_TO`; `contract.md` extracted; FD-99's N1 carried in 23:45): general-purpose opus high with its
+     own worktree.
    - FD-30 (SEC, Demo 1 path) after FD-101 and FD-98 merge (FD-29, FD-92 and FD-100 are in). Brief drafted 21:3x in `.agents/FD-30/brief.md`, with
      `notes.md` (its three note entries). At dispatch: re-extract `contract.md` from the plan (it carries E1–E3, FD-24's
      approval race, `identify` before a draft's actions, and the shared-number staff link: `9ab486a`, `e830065`); fill `BASE_SHA`, `MERGED_UP_TO`, `PRE92_SHA` (the parent
