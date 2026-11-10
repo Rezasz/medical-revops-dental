@@ -37,6 +37,9 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
 - M6 contracts (FD-63–FD-66) · consultant general-purpose opus xhigh `ae054bd26e26c457b` dispatched 20:24 → drafts
   `.agents/FD-N/contract-draft.md`, calls in `.agents/M6-contracts/decisions.md`; brief `.agents/M6-contracts/brief.md`.
   Then: review and integrate into the plan (`docs(plan): …`), and draft M5 on M6's interfaces, then M7.
+- FD-30 pre-dispatch · consultant general-purpose opus xhigh `a8197be81a99ed299` dispatched 20:47 decides E1 opt-out intent
+  inside a sentence and E2 media-only input → `.agents/FD-30/consultant.md`, brief `consultant-brief.md`. Then amend
+  FD-30's contract (`docs(plan): …`) before its dispatch; FD-30 waits for FD-29 and FD-92 to merge.
 - FD-24 · Inbox API (std) — worktree `agent-a7d3ed438772ab97e` (branch `worktree-agent-a7d3ed438772ab97e`), base `a2b7782`.
   Implement `a7d3ed438772ab97e` done 20:43: 5 commits to `5aa0905`, 19 files, gate green (server 1315 passed | 3 todo,
   web 152); 14 decisions in `report.md`; it also added 2 audit labels in `web/src/features/audit/labels.ts` (typecheck).
