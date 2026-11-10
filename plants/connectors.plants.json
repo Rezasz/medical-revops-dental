@@ -114,8 +114,8 @@
   {
     "id": "routes-forget-reload",
     "file": "server/src/routes/integrations.ts",
-    "find": "    if (getIntegration(db, id)?.kind === 'connector') deps.connectors.reload();",
-    "replace": "    void getIntegration(db, id);",
+    "find": "    if (kind === 'connector') deps.connectors.reload();",
+    "replace": "    void deps.connectors;",
     "test": "server/src/connectors/registry.test.ts"
   },
   {
