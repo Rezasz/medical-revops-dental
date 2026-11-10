@@ -2,6 +2,25 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 02:42
+
+Full gate 14 was red. It is closed: gate 15 was green at 02:40 on `03b2a7d`.
+- **Gate 14** ran on `566bc91` (FD-98's merge), 02:05–02:09. Typecheck and build passed. Server: 1 failed | 1167
+  passed | 3 todo (`.agents/full-gate-14.log`). Web 133/133 and smoke 2/2 ran separately, because pnpm stopped after
+  the server's failure (`full-gate-14-rest.log`).
+- **The failure** was FD-99's four-case test in `crm/sync.test.ts` › "a re-read answer naming another patient's visit,
+  an unasked visit or an unasked missing id is bad output and writes nothing": 15083 ms against the 15000 ms timeout.
+  - Alone, without the lock, it timed out again (02:13, `full-gate-14-rerun.log`; 26/27).
+  - Load average was 8.2 on 8 cores, with FD-101's plants and FD-26 running the same file.
+  - Gate 13 had failed on the same test at 19046 ms, and it passed alone at 11.5 s.
+  - Nothing it runs had changed since gate 13: 0 files under crm, connectors, mocks, `server/test` or the lockfile.
+- **PM consult 4** (02:33, `.agents/PM/consult-4.md`) ruled:
+  - it is a slow test, not load, and it stays red;
+  - nothing is reverted, and only fixes merge: FD-101, which splits the test, and the new FD-107, a race in
+    `messaging.test.ts:319`;
+  - from now on, an alone run is one locked run, with `--reporter=verbose` and `uptime`.
+- **FD-101 merged as `03b2a7d` at 02:37.** Its split cases take 2.9 s each, and gate 15 was green on it.
+
 ## Moved 2026-11-11 02:05
 
 From HANDOFF's Decisions; done, because FD-98 merged at 02:03:
