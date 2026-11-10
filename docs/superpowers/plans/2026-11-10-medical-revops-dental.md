@@ -226,7 +226,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 
 ---
 
-## M0 · Foundation
+## Contracts (in dispatch order)
 
 ### FD-1 · Remove the real-estate integrations
 
@@ -531,6 +531,8 @@ Tests use the fictional human name `Dana` (`humanName: 'Dana'`); the real name a
 - › "takes the human's name from options": with `humanName: 'Marisol'`, "I want Marisol" → person_request and "I
   want Dana" → none.
 - › "orders hits by priority": "I can't breathe and how much is this" → `[emergency, money]`.
+- › "survives odd input" (Review Focus 5): "" and "😀👍" → no hits and no throw; a 10,000-character message ending
+  in "how much is it?" → money; mixed "Hola, how much cuesta la limpieza?" → money; "DANA!!! 🙏" → person_request.
 - › "flags outbound examples": "Your crown will be $1,250." → amount; "That's about 300 dollars" → amount; "Son 80
   dólares" → amount; "It sounds like you have an infection" → diagnosis; "You'll need a root canal" → necessity;
   "Your insurance will cover it" → guarantee; "This is Dana" and "Soy Dana" → impersonation.
