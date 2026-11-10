@@ -14,13 +14,16 @@ export type SmsSendRequest = z.infer<typeof SmsSendRequest>;
 export const SmsSendResponse = z.object({ id: z.string(), status: z.literal('queued') });
 export type SmsSendResponse = z.infer<typeof SmsSendResponse>;
 
+// A header value: a CR or LF in it would start another header (the text is the body, where line breaks belong).
+const HeaderValue = z.string().regex(/^[^\r\n]*$/);
+
 export const EmailSendRequest = z.object({
   from: z.email(),
   to: z.email(),
-  subject: z.string().min(1).max(200),
+  subject: HeaderValue.min(1).max(200),
   text: z.string().min(1).max(20000),
-  in_reply_to: z.string().max(300).optional(),
-  references: z.array(z.string().max(300)).max(20).optional(),
+  in_reply_to: HeaderValue.max(300).optional(),
+  references: z.array(HeaderValue.max(300)).max(20).optional(),
   client_ref: z.string().max(64).optional(),
 });
 export type EmailSendRequest = z.infer<typeof EmailSendRequest>;
@@ -77,6 +80,8 @@ export function verifyMockWebhook(
   const { signature, timestamp } = headers;
   if (!signature || !timestamp) return { ok: false, reason: 'missing' };
   if (!/^\d{1,16}$/.test(timestamp)) return { ok: false, reason: 'bad_signature' };
+  // One spelling per timestamp: `0${ts}` reads as the same number, so it would carry ts's signature under other text.
+  if (/^0\d/.test(timestamp)) return { ok: false, reason: 'bad_signature' };
   const signedAt = Number(timestamp);
   // Hashing both sides first gives timingSafeEqual equal-length inputs whatever the caller sent, so a signature of
   // the wrong length (or one that is not hex) is a plain mismatch and never an exception.

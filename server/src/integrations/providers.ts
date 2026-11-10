@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { CONNECTOR_ROLES } from '../connectors/roles.js';
 import { checkConnectorUrl } from '../connectors/safeFetch.js';
 import type { IntegrationKind } from '../contracts.js';
+import { normalisePhone } from '../lib/phone.js';
 
 export interface ProviderSpec {
   kind: IntegrationKind;
@@ -32,9 +33,14 @@ const connectorUrl = z
     }
   });
 
+/** The practice's own number, already E.164 (normalisePhone leaves it as it is). */
+const e164 = z.string().refine((v) => normalisePhone(v) === v);
+
 // One entry per line.
 export const PROVIDERS: Record<string, ProviderSpec> = {
   openai: { kind: 'llm', label: 'OpenAI', config: noConfig, secrets: ['api_key'] },
   deepinfra: { kind: 'llm', label: 'DeepInfra', config: noConfig, secrets: ['api_key'] },
   mcp: { kind: 'connector', label: 'MCP connector', config: z.object({ url: connectorUrl }).strict(), secrets: ['auth_header'], roles: Object.keys(CONNECTOR_ROLES) },
+  mock_sms: { kind: 'channel', label: 'Mock SMS', config: z.object({ base_url: connectorUrl, from_number: e164 }).strict(), secrets: ['api_key', 'webhook_secret'], roles: ['sms'] },
+  mock_email: { kind: 'channel', label: 'Mock email', config: z.object({ base_url: connectorUrl, from_address: z.email() }).strict(), secrets: ['api_key', 'webhook_secret'], roles: ['email'] },
 };

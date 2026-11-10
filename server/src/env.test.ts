@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -17,6 +18,12 @@ const valid = {
   LLM_PROVIDER: 'openai',
   LLM_MODEL: 'gpt-4.1-mini',
 };
+
+/** The four mock channel secrets, stand-ins made at run time (not credentials). */
+function channelSecrets(): Record<'MOCK_SMS_API_KEY' | 'MOCK_SMS_WEBHOOK_SECRET' | 'MOCK_EMAIL_API_KEY' | 'MOCK_EMAIL_WEBHOOK_SECRET', string> {
+  const make = (): string => randomBytes(24).toString('hex');
+  return { MOCK_SMS_API_KEY: make(), MOCK_SMS_WEBHOOK_SECRET: make(), MOCK_EMAIL_API_KEY: make(), MOCK_EMAIL_WEBHOOK_SECRET: make() };
+}
 
 describe('parseEnv', () => {
   it('drops the Bitrix, Bayut and Property Finder variables', () => {
@@ -145,7 +152,7 @@ describe('parseEnv', () => {
     const badUrl = parseEnv({ ...valid, SEED_CONNECTORS: 'mocks', MOCKS_URL: 'ftp://mocks.example.com', MOCK_DENTRIX_TOKEN: token });
     expect(badUrl.ok).toBe(false);
     if (!badUrl.ok) expect(badUrl.problems.join(' ')).not.toContain(token);
-    const ok = parseEnv({ ...valid, SEED_CONNECTORS: 'mocks', MOCKS_URL: 'http://localhost:4100', MOCK_DENTRIX_TOKEN: token });
+    const ok = parseEnv({ ...valid, SEED_CONNECTORS: 'mocks', MOCKS_URL: 'http://localhost:4100', MOCK_DENTRIX_TOKEN: token, ...channelSecrets() });
     expect(ok.ok && ok.env.SEED_CONNECTORS).toBe('mocks');
     expect(ok.ok && ok.env.MOCKS_URL).toBe('http://localhost:4100');
     // Without mocks, neither is needed; anything else is refused.
@@ -160,6 +167,29 @@ describe('parseEnv', () => {
     // .env.example ships every new variable blank.
     const example = readFileSync(fileURLToPath(new URL('../../.env.example', import.meta.url)), 'utf8').split('\n');
     for (const name of ['CONNECTOR_HOST_ALLOWLIST', 'SEED_CONNECTORS', 'MOCKS_URL', 'MOCK_DENTRIX_TOKEN']) expect(example, name).toContain(`${name}=`);
+  });
+
+  it('SEED_CONNECTORS=mocks needs the four mock channel secrets, each at least 32 characters; blank is unset', () => {
+    const base = { ...valid, SEED_CONNECTORS: 'mocks', MOCKS_URL: 'http://localhost:4100', MOCK_DENTRIX_TOKEN: 'standin-dentrix-token-'.padEnd(40, 'x') };
+    const secrets = channelSecrets();
+    const names = Object.keys(secrets);
+    expect(names).toEqual(['MOCK_SMS_API_KEY', 'MOCK_SMS_WEBHOOK_SECRET', 'MOCK_EMAIL_API_KEY', 'MOCK_EMAIL_WEBHOOK_SECRET']);
+    const ok = parseEnv({ ...base, ...secrets });
+    expect(ok.ok ? 'boots' : ok.problems.join('; ')).toBe('boots');
+    if (ok.ok) expect(ok.env.MOCK_SMS_API_KEY).toBe(secrets.MOCK_SMS_API_KEY);
+    for (const name of names) {
+      for (const blank of [undefined, '', '   ']) {
+        const r = parseEnv({ ...base, ...secrets, [name]: blank });
+        expect(r.ok ? 'boots' : r.problems, `${name}=${JSON.stringify(blank)}`).toEqual([`${name} is missing`]);
+      }
+      // Too short is named, and the value is not.
+      const short = 's'.repeat(31);
+      const r = parseEnv({ ...base, ...secrets, [name]: short });
+      expect(r.ok ? 'boots' : r.problems, name).toEqual([`${name} must be at least 32 characters`]);
+    }
+    // Without mocks none is needed, and a blank one is unset.
+    const none = parseEnv({ ...valid, MOCK_SMS_API_KEY: '', MOCK_EMAIL_WEBHOOK_SECRET: ' ' });
+    expect(none.ok && [none.env.MOCK_SMS_API_KEY, none.env.MOCK_EMAIL_WEBHOOK_SECRET]).toEqual([undefined, undefined]);
   });
 
   it('a blank value takes the default, and the values .env.example ships boot', () => {

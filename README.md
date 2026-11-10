@@ -52,6 +52,7 @@ without printing any values. `.env` is never committed, and `.env.example` ships
 | `CONNECTOR_HOST_ALLOWLIST` | Optional (blank: none): comma-separated `host:port` that a connector may reach although it is internal, such as a connector on the private network. Every other connector host must resolve to public addresses only |
 | `SEED_CONNECTORS` | Optional, default `none` (also when blank). `mocks` creates a connector for each mock at boot, once per role, and lets the app reach `MOCKS_URL`'s host:port |
 | `MOCKS_URL`, `MOCK_DENTRIX_TOKEN` | Required when `SEED_CONNECTORS=mocks`: where the app reaches the mocks process (e.g. `http://localhost:4100`), and the mock Dentrix server's bearer token, the same value the mocks process uses, which seeds the Dentrix (mock) connector |
+| `MOCK_SMS_API_KEY`, `MOCK_SMS_WEBHOOK_SECRET`, `MOCK_EMAIL_API_KEY`, `MOCK_EMAIL_WEBHOOK_SECRET` | Required when `SEED_CONNECTORS=mocks` (blank means unset), each at least 32 characters whenever set: the mock SMS and email providers' API keys and webhook secrets, the same values the mocks process uses. They seed the two mock channels |
 | `DATA_MODE` | Optional, default and only value `fictional`: the app holds fictional patients only. Leave it unset or `fictional`; a blank or any other value stops the server |
 | `AI_PAUSE_HOURS` | Optional, default 12: how long the AI stays quiet after an admin message |
 | `INSTALL_PROFILE` | Optional, default `none`: `atlantic` adds Atlantic Dental's four staff on the install's first boot only (a member whose email or number is already taken is skipped and logged as `seed_skipped` by index and staff id; no PINs or passwords); `none` adds nothing |
@@ -94,6 +95,23 @@ mounted at `/data`. `docker-compose.yml` is the same setup for a plain Docker ho
   - it stores only chats with leads assigned to that agent;
   - everything else on the phone is dropped before it is stored or logged;
   - the agent's first message to a handed-over lead marks the lead contacted.
+
+## Text and email (mock channels)
+The app sends and receives patient texts and emails through one enabled SMS and one enabled email provider in the
+integrations store; each has an API key and a webhook secret, sealed with `SETTINGS_KEY`. `SEED_CONNECTORS=mocks`
+creates the two mock providers at boot. A change through the integrations API applies at once.
+- **Sending** reaches the provider only through the connectors' safe fetch (no redirects, answers up to 2 MB, 10 s).
+  A reply email threads on the patient's last message: its subject is "Re: " and their subject, cleaned of line
+  breaks and control characters and at most 200 characters, and only well-formed Message-IDs go into `In-Reply-To`
+  and `References`.
+- **Webhooks** `POST /webhooks/sms/mock` and `POST /webhooks/email/mock` take no session. Each event must be signed
+  with the provider's webhook secret over the raw body, within 5 minutes, and an event id is acted on once. An
+  inbound message opens or joins the patient's conversation; one sent to another number or address, or from the
+  practice's own, is dropped. Delivery statuses only move forward, and a status for a message not stored yet is
+  answered 409 for 30 seconds, so the provider retries. Each path takes 600 requests a minute per IP and bodies up
+  to 256 KB.
+- **Inbound handlers** run in order, one message at a time per conversation. Each gets 120 seconds; on shutdown the
+  app waits at most 10 seconds for them, then stops them.
 
 ## Manual test (real phones)
 1. Link the business number. Create an agent and check the PIN arrives on WhatsApp. Sign in as the agent.

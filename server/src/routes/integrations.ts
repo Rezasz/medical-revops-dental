@@ -89,9 +89,11 @@ const target = (id: number) => ({ kind: 'integration', id });
 export async function integrationRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
   const { db } = deps;
   const key = parseSettingsKey(deps.env.SETTINGS_KEY);
-  /** A connector's clients hold its URL and auth header: after any change the next call reads the store again. */
-  const reloadIfConnector = (id: number): void => {
-    if (getIntegration(db, id)?.kind === 'connector') deps.connectors.reload();
+  /** A connector's clients and a channel's provider hold its URL and keys: after any change the next use reads the store again. */
+  const reloadIfLive = (id: number): void => {
+    const kind = getIntegration(db, id)?.kind;
+    if (kind === 'connector') deps.connectors.reload();
+    if (kind === 'channel') deps.channels.reload();
   };
 
   // Its own scope, for an error handler that never echoes a message: the JSON parser's message quotes the start of
@@ -126,7 +128,7 @@ export async function integrationRoutes(app: FastifyInstance, deps: AppDeps): Pr
           });
           return view;
         });
-        reloadIfConnector(created.id);
+        reloadIfLive(created.id);
         return created;
       } catch (err) {
         return storeError(reply, err);
@@ -147,7 +149,7 @@ export async function integrationRoutes(app: FastifyInstance, deps: AppDeps): Pr
           recordAudit(db, { actor: auditActorOf(req.user), action: 'integration.update', target: target(id), detail: { fields: fields.join(',') } });
           return view;
         });
-        reloadIfConnector(id);
+        reloadIfLive(id);
         return updated;
       } catch (err) {
         return storeError(reply, err);
@@ -169,7 +171,7 @@ export async function integrationRoutes(app: FastifyInstance, deps: AppDeps): Pr
       } catch (err) {
         return storeError(reply, err);
       }
-      reloadIfConnector(id);
+      reloadIfLive(id);
       return reply.code(204).send();
     });
 
@@ -188,7 +190,7 @@ export async function integrationRoutes(app: FastifyInstance, deps: AppDeps): Pr
       } catch (err) {
         return storeError(reply, err);
       }
-      reloadIfConnector(id);
+      reloadIfLive(id);
       return reply.code(204).send();
     });
 
@@ -210,7 +212,7 @@ export async function integrationRoutes(app: FastifyInstance, deps: AppDeps): Pr
             }
             return view;
           });
-          reloadIfConnector(id);
+          reloadIfLive(id);
           return changed;
         } catch (err) {
           return storeError(reply, err);

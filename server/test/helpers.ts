@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import { buildApp, createLogger } from '../src/app.js';
+import { createChannelRegistry } from '../src/channels/registry.js';
 import { createConnectorRegistry } from '../src/connectors/registry.js';
 import { parseSettingsKey } from '../src/integrations/crypto.js';
 import type {
@@ -456,6 +457,8 @@ export function makeDeps(overrides: Partial<AppDeps> = {}, db: TmpDb = tmpDb()):
     // The real registry over the test's own database (and env: an allowlist set there applies): it holds no
     // connector until a test creates one, and builds nothing until asked for a role.
     connectors: overrides.connectors ?? createConnectorRegistry({ db: db.db, env, settingsKey: parseSettingsKey(env.SETTINGS_KEY), log }),
+    // The real registry too: no channel until a test creates one.
+    channels: overrides.channels ?? createChannelRegistry({ db: db.db, env, log }),
     ai: fakeAi(),
     handover: fakeHandover(),
     pins: fakePins(),

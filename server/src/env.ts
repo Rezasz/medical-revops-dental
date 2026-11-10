@@ -31,7 +31,12 @@ const optional = z
 
 // host:port, the host a name, an IPv4 address or a bracketed IPv6 address; compared case-insensitively.
 const HOST_PORT = /^(\[[0-9a-f:.]+\]|[a-z0-9.-]+):\d{1,5}$/;
+// A shared secret with the mocks: blank is unset; set, it must be long enough not to be guessed.
+const mockSecret = blankIsUnset(z.string().min(32, 'must be at least 32 characters').optional());
 const httpUrl = z.url().refine((v) => /^https?:$/.test(new URL(v).protocol), 'must be an http or https URL');
+
+/** The env values the mock channels are seeded from (channels/seed.ts). */
+export const MOCK_CHANNEL_SECRETS = ['MOCK_SMS_API_KEY', 'MOCK_SMS_WEBHOOK_SECRET', 'MOCK_EMAIL_API_KEY', 'MOCK_EMAIL_WEBHOOK_SECRET'] as const;
 
 export const envSchema = z
   .object({
@@ -69,6 +74,11 @@ export const envSchema = z
     MOCKS_URL: optional.pipe(httpUrl.optional()),
     /** the mock Dentrix MCP server's bearer token; required when SEED_CONNECTORS=mocks */
     MOCK_DENTRIX_TOKEN: optional,
+    /** the mock SMS and email providers' API keys and webhook secrets (FD-15's seeded channels); required when SEED_CONNECTORS=mocks */
+    MOCK_SMS_API_KEY: mockSecret,
+    MOCK_SMS_WEBHOOK_SECRET: mockSecret,
+    MOCK_EMAIL_API_KEY: mockSecret,
+    MOCK_EMAIL_WEBHOOK_SECRET: mockSecret,
     /** Only fictional data is supported in this build (spec §11 MUST 5); a live mode is a deliberate later change. */
     DATA_MODE: blankIsUnset(z.enum(['fictional']).default('fictional')),
     AI_PAUSE_HOURS: blankIsUnset(z.coerce.number().positive().default(12)),
@@ -81,7 +91,8 @@ export const envSchema = z
     const key = env.LLM_PROVIDER === 'openai' ? 'OPENAI_API_KEY' : 'DEEPINFRA_API_KEY';
     if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: `is required when LLM_PROVIDER=${env.LLM_PROVIDER}` });
     if (env.SEED_CONNECTORS === 'mocks') {
-      for (const name of ['MOCKS_URL', 'MOCK_DENTRIX_TOKEN'] as const) {
+      const needed = ['MOCKS_URL', 'MOCK_DENTRIX_TOKEN', ...MOCK_CHANNEL_SECRETS] as const;
+      for (const name of needed) {
         if (!env[name]) ctx.addIssue({ code: 'custom', path: [name], message: 'is required when SEED_CONNECTORS=mocks' });
       }
     }

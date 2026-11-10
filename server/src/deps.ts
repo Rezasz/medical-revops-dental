@@ -8,6 +8,7 @@ import type {
   WaSessions,
 } from './contracts.js';
 import type { Logger as PinoLogger } from 'pino';
+import type { ChannelRegistry } from './channels/registry.js';
 import type { ConnectorRegistry } from './connectors/registry.js';
 import type { Db } from './db/core.js';
 import type { Env } from './env.js';
@@ -30,6 +31,7 @@ export interface AppDeps {
   waSender: WaSender;
   chatModel: ChatModel;
   connectors: ConnectorRegistry;
+  channels: ChannelRegistry;
   ai: AiEngine;
   handover: Handover;
   pins: AgentPins;

@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { MOCK_SIGNATURE_HEADER, MOCK_TIMESTAMP_HEADER, signMockWebhook, verifyMockWebhook } from './mockProvider.js';
+import { EmailSendRequest, MOCK_SIGNATURE_HEADER, MOCK_TIMESTAMP_HEADER, signMockWebhook, verifyMockWebhook } from './mockProvider.js';
 
 const SECRET = 'invented-webhook-secret-for-tests-0001';
 const BODY = JSON.stringify({ type: 'sms.status', event_id: 'evt_1', id: 'sms_1', status: 'sent', error_code: null, at: '2026-11-10T17:00:00.000Z' });
@@ -46,10 +46,52 @@ describe('mock webhook signature', () => {
     expect(verifyMockWebhook(SECRET, { signature: headers.signature, timestamp: 'yesterday' }, BODY, NOW)).toEqual({ ok: false, reason: 'bad_signature' });
   });
 
+  it('a timestamp written with leading zeros is refused, even when signed', () => {
+    // `0${NOW}` reads as the same number as NOW, so NOW's own signature would pass under it: one timestamp has exactly
+    // one spelling, the one that was signed.
+    const { signature } = headersFor(NOW);
+    for (const timestamp of [`0${NOW}`, `00${NOW}`]) {
+      expect(verifyMockWebhook(SECRET, { signature, timestamp }, BODY, NOW), timestamp).toEqual({ ok: false, reason: 'bad_signature' });
+    }
+    expect(verifyMockWebhook(SECRET, { signature: signMockWebhook(SECRET, 123, BODY), timestamp: '0123' }, BODY, 123)).toEqual({ ok: false, reason: 'bad_signature' });
+    // The same message under its plain spelling verifies, and a lone zero is a plain spelling.
+    expect(verifyMockWebhook(SECRET, { signature, timestamp: String(NOW) }, BODY, NOW)).toEqual({ ok: true });
+    expect(verifyMockWebhook(SECRET, { signature: signMockWebhook(SECRET, 0, BODY), timestamp: '0' }, BODY, 0)).toEqual({ ok: true });
+  });
+
   it('the comparison does not throw on a signature of the wrong length', () => {
     const good = headersFor(NOW);
     for (const signature of ['abc', good.signature.slice(0, 10), `${good.signature}00`, 'z'.repeat(64), 'é'.repeat(64), good.signature.toUpperCase().slice(1)]) {
       expect(verifyMockWebhook(SECRET, { signature, timestamp: good.timestamp }, BODY, NOW)).toEqual({ ok: false, reason: 'bad_signature' });
+    }
+  });
+});
+
+describe('mock email send request', () => {
+  it('an email send with CR or LF in its subject or thread headers is refused', () => {
+    // A fictional patient and an invented practice address.
+    const ok = {
+      from: 'frontdesk@example.com',
+      to: 'wren.halloway@example.com',
+      subject: 'Re: Cleaning question',
+      text: 'Friday at 9 is open.\r\nSee you then.',
+      in_reply_to: '<m1.thread@example.com>',
+      references: ['<m0.thread@example.com>', '<m1.thread@example.com>'],
+    };
+    // Line breaks in the text are the message; in a header they would start a new header.
+    expect(EmailSendRequest.safeParse(ok).success).toBe(true);
+    const cases: [string, Record<string, unknown>][] = [
+      ['CR LF in subject', { subject: 'Hi\r\nBcc: leak@example.com' }],
+      ['LF in subject', { subject: 'Hi\nBcc: leak@example.com' }],
+      ['CR in subject', { subject: 'Hi\rBcc: leak@example.com' }],
+      ['CR LF in in_reply_to', { in_reply_to: '<a1@example.com>\r\nBcc: leak@example.com' }],
+      ['LF in in_reply_to', { in_reply_to: '<a1@example.com>\n' }],
+      ['CR in a references entry', { references: ['<m0.thread@example.com>', '<a1@example.com>\rBcc: leak@example.com'] }],
+      ['LF in a references entry', { references: ['<a1@example.com>\nBcc: leak@example.com'] }],
+    ];
+    for (const [name, change] of cases) {
+      const parsed = EmailSendRequest.safeParse({ ...ok, ...change });
+      expect(parsed.success, name).toBe(false);
     }
   });
 });

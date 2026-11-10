@@ -1,6 +1,8 @@
 import { join } from 'node:path';
 import { ensureSeedPlaybooks } from './ai/index.js';
 import { buildApp, createLogger, createStubServices } from './app.js';
+import { drainInbound } from './channels/inbound.js';
+import { seedChannelsFromEnv } from './channels/seed.js';
 import { seedConnectorsFromEnv } from './connectors/seed.js';
 import { initSettings, openDb } from './db/index.js';
 import type { AppDeps } from './deps.js';
@@ -22,6 +24,9 @@ if (seeded.skipped.length > 0) log.warn({ skipped: seeded.skipped }, 'seed_skipp
 // Role keys only: never a URL or a token.
 const connectors = seedConnectorsFromEnv(db, env, parseSettingsKey(env.SETTINGS_KEY));
 if (connectors.created.length > 0) log.info({ roles: connectors.created }, 'connectors_seeded');
+// Channel keys only: never a URL, a key, a number or an address.
+const channels = seedChannelsFromEnv(db, env, parseSettingsKey(env.SETTINGS_KEY));
+if (channels.created.length > 0) log.info({ channels: channels.created }, 'channels_seeded');
 
 // Stubs first so every field exists, then the real services replace them.
 const deps: AppDeps = { env, db, log, ...createStubServices() };
@@ -38,6 +43,8 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     log.info({ signal }, 'shutting down');
     jobs.stop();
     await app.close();
+    // Inbound handlers the webhooks queued finish before the database closes, or are aborted after a bounded wait.
+    await drainInbound(log);
     await deps.waSessions.stopAll().catch(() => {});
     await deps.connectors.close().catch(() => {});
     db.close();

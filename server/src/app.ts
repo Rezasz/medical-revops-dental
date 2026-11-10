@@ -7,6 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pino } from 'pino';
 import { registerAuth } from './auth/index.js';
+import type { ChannelRegistry } from './channels/registry.js';
 import type { ConnectorRegistry } from './connectors/registry.js';
 import type {
   AgentPins,
@@ -157,6 +158,7 @@ export function createStubServices(): Omit<AppDeps, 'env' | 'db' | 'log'> {
     reload: () => {},
     close: async () => {},
   };
+  const channels: ChannelRegistry = { forChannel: () => null, reload: () => {}, webhookSecret: () => null };
   const ai: AiEngine = {
     onLeadMessages: async () => {},
     testChat: async () => ({ transcript: [], tool_calls: [], collected: {}, qualified: false, error: 'not wired' }),
@@ -167,5 +169,5 @@ export function createStubServices(): Omit<AppDeps, 'env' | 'db' | 'log'> {
   };
   const pins: AgentPins = { issuePin: async () => ({ ok: false, error: 'whatsapp_not_linked' }) };
   const notifier: Notifier = { notify: async () => 0 };
-  return { waSessions, waSender, chatModel, connectors, ai, handover, pins, notifier };
+  return { waSessions, waSender, chatModel, connectors, channels, ai, handover, pins, notifier };
 }

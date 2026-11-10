@@ -1,0 +1,149 @@
+[
+  {
+    "id": "verify-accepts-any-signature",
+    "file": "server/src/integrations/contracts/mockProvider.ts",
+    "find": "  if (!timingSafeEqual(given, wanted)) return { ok: false, reason: 'bad_signature' };\n",
+    "replace": "",
+    "test": "server/src/channels/webhooks.test.ts"
+  },
+  {
+    "id": "timestamp-window-dropped",
+    "file": "server/src/integrations/contracts/mockProvider.ts",
+    "find": "  if (Math.abs(nowMs - signedAt) > toleranceMs) return { ok: false, reason: 'stale' };\n",
+    "replace": "",
+    "test": "server/src/channels/webhooks.test.ts"
+  },
+  {
+    "id": "timestamp-leading-zeros-accepted",
+    "file": "server/src/integrations/contracts/mockProvider.ts",
+    "find": "  if (/^0\\d/.test(timestamp)) return { ok: false, reason: 'bad_signature' };\n",
+    "replace": "",
+    "test": "server/src/integrations/contracts/mockProvider.test.ts"
+  },
+  {
+    "id": "signature-over-reserialised-json",
+    "file": "server/src/channels/webhooks.ts",
+    "find": "    const raw = Buffer.isBuffer(req.body) ? req.body.toString('utf8') : '';\n",
+    "replace": "    const raw = Buffer.isBuffer(req.body) ? JSON.stringify(JSON.parse(req.body.toString('utf8'))) : '';\n",
+    "test": "server/src/channels/webhooks.test.ts"
+  },
+  {
+    "id": "event-id-check-dropped",
+    "file": "server/src/channels/webhooks.ts",
+    "find": "    if (seen.has(key)) {\n",
+    "replace": "    if (seen.has(key) && key === '') {\n",
+    "test": "server/src/channels/webhooks.test.ts"
+  },
+  {
+    "id": "delivery-moves-backwards",
+    "file": "server/src/channels/webhooks.ts",
+    "find": "    const moved = setDelivery(deps.db, message.id, delivery);\n",
+    "replace": "    const moved = deps.db.prepare('UPDATE conversation_messages SET delivery = ? WHERE id = ?').run(delivery, message.id).changes > 0;\n",
+    "test": "server/src/channels/webhooks.test.ts"
+  },
+  {
+    "id": "throwing-handler-stops-chain",
+    "file": "server/src/channels/inbound.ts",
+    "find": "      deps.log.error({ handler: handler.name, ...ids, err_class: classOf(err) }, 'inbound handler failed');\n",
+    "replace": "      deps.log.error({ handler: handler.name, ...ids, err_class: classOf(err) }, 'inbound handler failed');\n      return;\n",
+    "test": "server/src/channels/inbound.test.ts"
+  },
+  {
+    "id": "webhook-log-carries-body",
+    "file": "server/src/channels/webhooks.ts",
+    "find": "      { ...ids, outcome: result.duplicate ? 'duplicate' : 'recorded', conversation_id: result.conversation.id, message_id: result.message?.id ?? null },\n",
+    "replace": "      { ...ids, text: normalized.body, outcome: result.duplicate ? 'duplicate' : 'recorded', conversation_id: result.conversation.id, message_id: result.message?.id ?? null },\n",
+    "test": "server/src/channels/webhooks.test.ts"
+  },
+  {
+    "id": "inbound-to-another-number-accepted",
+    "file": "server/src/channels/webhooks.ts",
+    "find": "    if (!toPractice) return drop('unknown_recipient');\n",
+    "replace": "",
+    "test": "server/src/channels/webhooks.test.ts"
+  },
+  {
+    "id": "duplicate-runs-handlers",
+    "file": "server/src/channels/inbound.ts",
+    "find": "  if (result.duplicate || handlers.length === 0) return result;\n",
+    "replace": "  if (handlers.length === 0) return result;\n",
+    "test": "server/src/channels/inbound.test.ts"
+  },
+  {
+    "id": "disabled-channel-used",
+    "file": "server/src/channels/registry.ts",
+    "find": "\"SELECT id FROM integrations WHERE kind = 'channel' AND enabled = 1 ORDER BY id\"",
+    "replace": "\"SELECT id FROM integrations WHERE kind = 'channel' ORDER BY id\"",
+    "test": "server/src/channels/registry.test.ts"
+  },
+  {
+    "id": "channel-not-reloaded-after-change",
+    "file": "server/src/routes/integrations.ts",
+    "find": "    if (kind === 'channel') deps.channels.reload();\n",
+    "replace": "",
+    "test": "server/src/routes/integrations.test.ts"
+  },
+  {
+    "id": "not-configured-check-skipped",
+    "file": "server/src/channels/webhooks.ts",
+    "find": "    if (!provider) {\n      req.log.info({ channel, outcome: 'not_configured' }, 'webhook refused');\n      return sendError(reply, 404, 'not_configured');\n    }\n    const base = { channel, integration_id: provider.integrationId };\n",
+    "replace": "    const base = { channel, integration_id: provider?.integrationId ?? null };\n",
+    "test": "server/src/channels/webhooks.test.ts"
+  },
+  {
+    "id": "webhook-body-limit-raised",
+    "file": "server/src/channels/webhooks.ts",
+    "find": "export const WEBHOOK_BODY_LIMIT = 256 * 1024;\n",
+    "replace": "export const WEBHOOK_BODY_LIMIT = 1024 * 1024;\n",
+    "test": "server/src/channels/webhooks.test.ts"
+  },
+  {
+    "id": "webhook-rate-limit-removed",
+    "file": "server/src/channels/webhooks.ts",
+    "find": "{ bodyLimit: WEBHOOK_BODY_LIMIT, config: { rateLimit: RATE_LIMIT } }",
+    "replace": "{ bodyLimit: WEBHOOK_BODY_LIMIT }",
+    "test": "server/src/channels/webhooks.test.ts"
+  },
+  {
+    "id": "adapter-logs-address",
+    "file": "server/src/channels/mockSms.ts",
+    "find": "      o.log.info({ integration_id: o.integrationId, channel: 'sms', provider_message_id: answer.id }, 'channel send accepted');\n",
+    "replace": "      o.log.info({ integration_id: o.integrationId, channel: 'sms', provider_message_id: answer.id, to }, 'channel send accepted');\n",
+    "test": "server/src/channels/mockSms.test.ts"
+  },
+  {
+    "id": "review-seen-before-handled",
+    "file": "server/src/channels/webhooks.ts",
+    "find": "    const answer = event.type === 'sms.inbound' || event.type === 'email.inbound' ?",
+    "replace": "    seen.add(key);\n    const answer = event.type === 'sms.inbound' || event.type === 'email.inbound' ?",
+    "test": "server/src/channels/webhooks.test.ts"
+  },
+  {
+    "id": "reply-topic-keeps-control-characters",
+    "file": "server/src/channels/thread.ts",
+    "find": "  return (subject ?? '').replace(CONTROL_CHARS, ' ').replace(REPLY_PREFIXES, '').replace(/\\s+/g, ' ').trim();\n",
+    "replace": "  return (subject ?? '').replace(REPLY_PREFIXES, '').trim();\n",
+    "test": "server/src/channels/thread.test.ts"
+  },
+  {
+    "id": "early-status-answered-200",
+    "file": "server/src/channels/webhooks.ts",
+    "find": "      if (realNowMs() - sightings.of(key) < STATUS_RETRY_WINDOW_MS) {\n",
+    "replace": "      if (realNowMs() - sightings.of(key) < STATUS_RETRY_WINDOW_MS && channel === ('none' as string)) {\n",
+    "test": "server/src/channels/webhooks.test.ts"
+  },
+  {
+    "id": "own-address-check-removed",
+    "file": "server/src/channels/webhooks.ts",
+    "find": "    if (fromPractice) return drop('own_address');\n",
+    "replace": "    if (fromPractice && channel === ('none' as string)) return drop('own_address');\n",
+    "test": "server/src/channels/webhooks.test.ts"
+  },
+  {
+    "id": "handler-deadline-never-fires",
+    "file": "server/src/channels/inbound.ts",
+    "find": "    const timer = setTimeout(() => deadline.abort(), deadlineMs);\n",
+    "replace": "    const timer = setTimeout(() => {}, deadlineMs);\n",
+    "test": "server/src/channels/inbound.test.ts"
+  }
+]

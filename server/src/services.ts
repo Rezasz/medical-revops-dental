@@ -1,5 +1,6 @@
 import { createAiEngine } from './ai/index.js';
 import { createAgentPins } from './auth/pins.js';
+import { createChannelRegistry } from './channels/registry.js';
 import { createConnectorRegistry } from './connectors/registry.js';
 import { startPromiseSweeper } from './conversations/promises.js';
 import type { AppDeps } from './deps.js';
@@ -29,6 +30,7 @@ export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
   if (!keep.has('connectors')) {
     deps.connectors = createConnectorRegistry({ db: deps.db, env: deps.env, settingsKey: parseSettingsKey(deps.env.SETTINGS_KEY), log: deps.log });
   }
+  deps.channels = createChannelRegistry(deps);
   deps.ai = createAiEngine(deps);
   deps.handover = createHandover(deps);
   deps.pins = createAgentPins(deps);

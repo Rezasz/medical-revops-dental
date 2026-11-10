@@ -54,6 +54,8 @@ export const PASSWORD_CHANGE_ROUTES: readonly ApiRoute[] = ['GET /api/auth/me', 
 export async function holdForPasswordChange(req: FastifyRequest, reply: FastifyReply): Promise<void> {
   if (!req.passwordMustChange) return;
   if (!isApiRoute(req) && (req.method === 'GET' || req.method === 'HEAD')) return;
+  // A provider's webhook authenticates by its signature alone; a session cookie sent along with it means nothing.
+  if (req.routeOptions.url?.startsWith('/webhooks/')) return;
   const route = `${req.method} ${req.routeOptions.url ?? ''}`;
   if ((PASSWORD_CHANGE_ROUTES as readonly string[]).includes(route)) return;
   await sendError(reply, 403, 'password_change_required', 'Choose a new password first.');

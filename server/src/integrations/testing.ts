@@ -2,6 +2,7 @@
 // registers connectors, FD-15 channels. A tester reads the secrets it needs through `secret`; what comes back is a
 // status, an error class name and a short summary of names and counts, never a secret or a value.
 
+import { mockEmailTester, mockSmsTester } from '../channels/registry.js';
 import { mcpContractTester } from '../connectors/registry.js';
 import type { IntegrationView } from '../contracts.js';
 import type { IntegrationTestResult } from './store.js';
@@ -17,6 +18,8 @@ export type IntegrationTester = (
 /** Keyed by provider; one entry per line. */
 export const INTEGRATION_TESTERS: Partial<Record<string, IntegrationTester>> = {
   mcp: mcpContractTester,
+  mock_sms: mockSmsTester,
+  mock_email: mockEmailTester,
 };
 
 export const TEST_TIMEOUT_MS = 15_000;

@@ -1,6 +1,9 @@
+import { randomBytes } from 'node:crypto';
 import type { InjectOptions, LightMyRequestResponse } from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { authCookie, buildTestApp, captureLogger, seedAgent, testEnv, type TestApp } from '../../test/helpers.js';
+import { seedChannelsFromEnv } from '../channels/seed.js';
+import type { ChannelError } from '../channels/types.js';
 import { seedConnectorsFromEnv } from '../connectors/seed.js';
 import { INTEGRATIONS_ROUTES, type IntegrationsResponse, type IntegrationView } from '../contracts.js';
 import { PMS_TOOLS } from '../integrations/contracts/pms.js';
@@ -10,6 +13,7 @@ import { dentrixModule } from '../mocks/dentrix/module.js';
 import { READ_TOOLS } from '../mocks/dentrix/read.js';
 import { WRITE_TOOLS } from '../mocks/dentrix/write.js';
 import { startMocks, type RunningMocks } from '../mocks/harness.js';
+import { messagingModule } from '../mocks/messaging/module.js';
 import { mountMcpServer } from '../mocks/mcp.js';
 import { readSecret } from '../integrations/store.js';
 import { INTEGRATION_TESTERS } from '../integrations/testing.js';
@@ -517,5 +521,47 @@ describe('the connector test (contract check)', () => {
       last_error_class: 'contract_incomplete',
       last_test_summary: `${N - 1} of ${N} actions available; missing: list_waitlist`,
     });
+  });
+});
+
+describe('the channel test (API key check)', () => {
+  it('Test on the seeded SMS channel reports the API key accepted', async () => {
+    mocks = await startMocks({ modules: [messagingModule] });
+    const m = mocks;
+    const env = testEnv({
+      SEED_CONNECTORS: 'mocks',
+      MOCKS_URL: m.url,
+      MOCK_DENTRIX_TOKEN: m.token('dentrix'),
+      MOCK_SMS_API_KEY: m.ctx.secret('MOCK_SMS_API_KEY'),
+      MOCK_SMS_WEBHOOK_SECRET: m.ctx.secret('MOCK_SMS_WEBHOOK_SECRET'),
+      MOCK_EMAIL_API_KEY: m.ctx.secret('MOCK_EMAIL_API_KEY'),
+      MOCK_EMAIL_WEBHOOK_SECRET: m.ctx.secret('MOCK_EMAIL_WEBHOOK_SECRET'),
+    });
+    t = await buildTestApp({ env });
+    const app = t;
+    seedChannelsFromEnv(app.db, env, parseSettingsKey(env.SETTINGS_KEY));
+    const idOf = (role: string) => (app.db.prepare("SELECT id FROM integrations WHERE kind = 'channel' AND role = ?").pluck().get(role) as number | undefined) ?? 0;
+    const admin = authCookie(app.app, app.db, { role: 'admin' });
+
+    const res = await call(app, 'POST', `/api/integrations/${idOf('sms')}/test`, admin);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json<IntegrationView>()).toMatchObject({ status: 'ok', last_error_class: null, last_test_summary: 'API key accepted' });
+    expect(res.body).not.toContain(m.ctx.secret('MOCK_SMS_API_KEY'));
+    const email = await call(app, 'POST', `/api/integrations/${idOf('email')}/test`, admin);
+    expect(email.json<IntegrationView>()).toMatchObject({ status: 'ok', last_test_summary: 'API key accepted' });
+
+    // A wrong key set through the route: Test says unauthorized, and the live channel uses the new key at once.
+    expect(app.deps.channels.forChannel('sms')).not.toBeNull();
+    const wrong = randomBytes(24).toString('hex');
+    expect((await call(app, 'PUT', `/api/integrations/${idOf('sms')}/secrets/api_key`, admin, { value: wrong })).statusCode).toBe(204);
+    const refused = await call(app, 'POST', `/api/integrations/${idOf('sms')}/test`, admin);
+    expect(refused.json<IntegrationView>()).toMatchObject({ status: 'error', last_error_class: 'unauthorized' });
+    // Settled first, so a send that wrongly succeeds fails on this assertion (the plant runner counts AssertionErrors).
+    const live = app.deps.channels.forChannel('sms');
+    expect(live).not.toBeNull();
+    expect(await live!.send('+16025550142', { body: 'Hello.' }).then(() => 'sent', (e: ChannelError) => e.code)).toBe('unauthorized');
+    // Disabled through the route: gone from the registry without a restart.
+    expect((await call(app, 'POST', `/api/integrations/${idOf('sms')}/disable`, admin)).statusCode).toBe(200);
+    expect(app.deps.channels.forChannel('sms')).toBeNull();
   });
 });
