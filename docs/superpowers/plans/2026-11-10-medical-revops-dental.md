@@ -158,9 +158,9 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-20 | Patients list, filters, record panel | M2 | std | FD-19, FD-4 | — |
 | FD-21 | Patient page (thin) | M2 | std | FD-20 | — |
 | FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | M3a | SEC | FD-14, FD-15, FD-16 | 013 |
-| FD-92 | Retire the leads core: code, screens and tables | M3a | SEC | FD-22 | 015 |
+| FD-92 | Retire the leads core: code, screens and tables | M3a | SEC | FD-22, FD-24 | 015 |
 | FD-23 | Reply-time promises in business minutes; teams and labels API | M3a | std | FD-14 | — |
-| FD-24 | Inbox API | M3a | std | FD-22, FD-23 | — |
+| FD-24 | Inbox API | M3a | std | FD-22, FD-23, FD-18 | — |
 | FD-25 | Inbox web: list and thread | M3a | std | FD-24, FD-92 | — |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | M3a | std | FD-25, FD-20 | — |
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | M3a | SEC | — | — |
@@ -1757,7 +1757,7 @@ keeps running beside it until FD-22. The Atlantic teams are seeded by FD-33; tes
   `(conversation_id, id)`.
 - `conversation_events(id INTEGER PRIMARY KEY, conversation_id INTEGER NOT NULL REFERENCES conversations(id), at TEXT
   NOT NULL, actor_kind TEXT NOT NULL CHECK (actor_kind IN ('staff','break_glass','assistant','workflow','system',
-  'patient')), actor_id INTEGER, type TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '{}')` with `BEFORE UPDATE` and `BEFORE
+  'patient','business_phone')), actor_id INTEGER, type TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '{}')` with `BEFORE UPDATE` and `BEFORE
   DELETE` triggers raising `conversation_events is append-only`.
 
 **Interfaces produced** (`server/src/conversations/`: `core.ts`, `teams.ts`, `types.ts`; enums and row types in
@@ -1802,7 +1802,10 @@ pattern), email lower-case with one `@`, webchat, social and form an opaque id o
 `invalid_address`. Every write runs in one transaction with its event. Event `type`s: `created`, `reopened`, `status`,
 `priority`, `team`, `assignee`, `assistant`, `identified` (patient or identity set), `label_added`, `label_removed`,
 `note`, `draft`, `draft_settled`; `detail` holds ids, keys and enum values only — never message text, names, phone
-numbers or emails. Notes and drafts never move `last_inbound_at` or `last_outbound_at`; every message, note and draft
+numbers or emails. Details: `status` `{ from, to }` (+ `until` when snoozed); `priority` `{ from, to }`; `assistant`
+`{ from, to }` (+ `until` when paused); `team` `{ from, to }` as team keys or null; `assignee` `{ from, to }` as staff
+ids or null; `identified` `{ patient_id, identity }`; `label_added`, `label_removed` `{ label }` (its key); `note`,
+`draft` `{ message_id }`; `draft_settled` `{ message_id, state }`; `created`, `reopened` `{}`. Notes and drafts never move `last_inbound_at` or `last_outbound_at`; every message, note and draft
 moves `last_activity_at`. Only active staff can be assignees (`not_staff` otherwise; the owner has no staff row).
 
 **Acceptance tests** (real database).
@@ -2827,7 +2830,7 @@ FD-11's `integrations/providers.ts`, `server/src/llm/index.ts` (`transcribe`), F
 
 ### FD-92 · Retire the leads core: code, screens and tables
 
-**Risk:** SEC (a migration drops tables) · **Depends on:** FD-22 · **Migration:** 015
+**Risk:** SEC (a migration drops tables) · **Depends on:** FD-22, FD-24 · **Migration:** 015
 
 **Task.** Once WhatsApp feeds conversations (FD-22), the leads core receives nothing: delete it (spec §6.15) — the
 lead and message tables and their code, the old AI engine, handover, playbooks, the lead reports, the old playground,
@@ -2842,7 +2845,7 @@ come with their own tasks; between this merge and theirs those screens are absen
   `routes/reports.ts` (with their tests), the `leads`, `playbooks`, `reports` and `ai` contract areas and their barrel
   lines, the lead parts of `contracts.ts`, `db/index.ts`, `deps.ts`, `services.ts`, `main.ts`, `routes/index.ts`,
   `wa/sender.ts` (`sendToLead`, `hasEarlierOut`, the demo-lead guard) and `push/index.ts` (lead notifications — keep
-  subscriptions and the generic send), and lead-only env variables and settings keys (with `.env.example` lines).
+  subscriptions and the generic send; `GET /api/badge` now counts FD-24's `inboxCounts` Mine + Unassigned), and lead-only env variables and settings keys (with `.env.example` lines).
 - Delete, web: `features/leads`, `features/my-leads`, `features/playground`, `features/reports`, `features/playbooks`
   except the flow renderer; their nav items and routes; the UI-kit and `lib/` pieces only they use (`leadTypes.ts`, the
   lead labels in `format.ts`, `StatusTag`, `CategoryTag`, `CategoryName`, `Transcript`, `CollectedChips`, …).
@@ -2881,6 +2884,223 @@ come with their own tasks; between this merge and theirs those screens are absen
 `server/src/reports/`, `server/src/routes/`, `server/src/contracts/` and `contracts.ts`, `server/src/wa/sender.ts`,
 `server/src/push/`, `server/src/services.ts`, `deps.ts`, `main.ts`, `server/src/no-real-estate.test.ts`; `web/src/features/`,
 `web/src/app/nav.ts`, `routes.tsx`, `web/src/ui/index.tsx`, `web/src/lib/`.
+
+### FD-23 · Reply-time promises in business minutes; teams and labels API
+
+**Risk:** std · **Depends on:** FD-14 · **Migration:** none
+
+**Task.** Every conversation that waits on a person carries one reply-time promise — a due time counted in business
+minutes, so the clock pauses while the practice is closed (spec §6.11, §11.1) — derived from the conversation's state,
+kept current on every change, and marked breached when it passes. Plus the admin API for teams, labels and the promise
+targets. The inbox (FD-24, FD-25), Today (FD-35), callbacks (FD-32) and exceptions (FD-54) read and set it here.
+
+**Files.**
+- Create: `server/src/conversations/promises.ts` (+test), `server/src/contracts/teams.ts` (+ the barrel line),
+  `server/src/routes/teams.ts` (+test).
+- Modify: `server/src/practice/hours.ts` (+ test: business-time functions); `server/src/conversations/core.ts` (after
+  each change that can move a promise — `recordInbound`, `recordOutbound`, `addDraft`, `settleDraft`,
+  `updateConversation`, `openOperationsItem` — call `recomputePromise` in the same transaction); `routes/index.ts`
+  (one line); `contracts/audit.ts` (one line each: `team.create` ['key'], `team.update` ['fields'], `team.members` [],
+  `team.delete` [], `label.create` ['key'], `label.update` ['fields'], `label.delete` [], `promise_targets.update`
+  ['fields']); `services.ts` and `main.ts` (start and stop the sweeper).
+
+**Interfaces produced.**
+```ts
+// practice/hours.ts — pure, on the practice clock (PRACTICE_TIME_ZONE, opening hours, holidays)
+export function addBusinessMinutes(at: Date, minutes: number, p: PracticeProfile): Date;  // counts only open minutes; a start while closed counts from the next opening
+export function businessMinutesBetween(from: Date, to: Date, p: PracticeProfile): number; // open minutes in [from, to); 0 when to <= from
+export function addBusinessDays(at: Date, days: number, p: PracticeProfile): Date;         // the same wall time on the n-th next open day, clamped into that day's hours
+// conversations/promises.ts
+export type PromiseTarget = { minutes: number } | { business_days: number };
+export interface PromiseTargets { first_reply: PromiseTarget; urgent_first_reply: PromiseTarget; clinical_first_reply: PromiseTarget;
+  next_reply: PromiseTarget; resolution: PromiseTarget; approval: PromiseTarget; exception: PromiseTarget }
+export const DEFAULT_PROMISE_TARGETS: PromiseTargets;  // 15, 5, 30, 30 min; 1 business day; 15 min; 1 business day
+export function getPromiseTargets(db: Db): PromiseTargets;          // settings key `promise_targets`, defaults when absent
+export function setPromiseTargets(db: Db, t: PromiseTargets): void;
+export interface PromiseFacts { handed_off_at: IsoTime | null; last_staff_reply_at: IsoTime | null;
+  oldest_unanswered_inbound_at: IsoTime | null; oldest_pending_draft_at: IsoTime | null; team_key: string | null;
+  explicit: { kind: 'callback' | 'due'; due_at: IsoTime } | null }   // recomputePromise reads these from messages and events
+export interface DerivedPromise { kind: PromiseKind; due_at: IsoTime }
+export function derivePromise(c: ConversationRow, facts: PromiseFacts, targets: PromiseTargets, p: PracticeProfile): DerivedPromise | null; // pure
+export function recomputePromise(db: Db, conversationId: number, now: Date): ConversationRow; // reads facts, writes the promise columns, one event when they change
+export function setExplicitPromise(db: Db, conversationId: number, p: { kind: 'callback' | 'due'; due_at: IsoTime } | null, actor: Actor): void;
+export function promiseState(c: Pick<ConversationRow, 'promise_kind' | 'promise_due_at' | 'promise_breached_at'>, now: Date, p: PracticeProfile):
+  { state: 'none' | 'on_track' | 'at_risk' | 'breached'; business_minutes_left: number | null };
+export function startPromiseSweeper(deps: AppDeps, everyMs?: number /* 60000 */): { stop(): void }; // marks breaches
+// contracts/teams.ts
+export interface TeamsApi {
+  'GET /api/teams': { res: { teams: { id; key; name; members: { staff_id; name; is_lead: boolean }[] }[] } };
+  'POST /api/teams': { body: { key: string; name: string }; res: { team: TeamRow } };
+  'PATCH /api/teams/:id': { params: { id: string }; body: { name?: string }; res: { team: TeamRow } };
+  'PUT /api/teams/:id/members': { params: { id: string }; body: { members: { staff_id: number; is_lead?: boolean }[] }; res: { ok: true } };
+  'DELETE /api/teams/:id': { params: { id: string }; res: { ok: true } };
+  'GET /api/labels': { res: { labels: LabelRow[] } };
+  'POST /api/labels': { body: { key: string; name: string; color: LabelColor }; res: { label: LabelRow } };
+  'PATCH /api/labels/:id': { params: { id: string }; body: { name?: string; color?: LabelColor }; res: { label: LabelRow } };
+  'DELETE /api/labels/:id': { params: { id: string }; res: { ok: true } };
+  'GET /api/settings/promises': { res: { targets: PromiseTargets } };
+  'PUT /api/settings/promises': { body: { targets: PromiseTargets }; res: { targets: PromiseTargets } };
+}
+export const LABEL_COLORS = ['blue', 'teal', 'green', 'amber', 'red', 'purple', 'gray'] as const;
+export type LabelColor = (typeof LABEL_COLORS)[number];
+```
+
+**Rules.**
+- Business time: only minutes inside the profile's opening hours count; nights, closed weekdays and holidays pause
+  the clock. `{ minutes: n }` → `addBusinessMinutes(start, n)`; `{ business_days: n }` → `addBusinessDays(start, n)`.
+- The derived promise of a conversation, the earliest due among those that apply (none when `resolved`):
+  - a pending draft → `approval`, from the oldest pending draft's time;
+  - a `patient` conversation with staff — the assistant `paused` or `off`, `handed_off_at` = when it last left `on`
+    (from its events) — and no staff reply since then → `first_reply` from `handed_off_at`, with
+    `urgent_first_reply` when the priority is `urgent`, `clinical_first_reply` when its team's key is `clinical`, else
+    `first_reply`; after a staff reply, an inbound newer than the latest staff reply → `next_reply` from the oldest
+    such inbound; otherwise → `resolution` from `handed_off_at`;
+  - an `operations` item → kind `due`, at its creation plus the `exception` target;
+  - an explicit promise (`setExplicitPromise`: a callback time, an item's due) replaces all of the above until it is
+    replaced, cleared or the conversation is resolved. It is kept as a `promise_set` event (detail `{ kind, due_at }`, or
+    `{ kind: null }` to clear); the latest one since the conversation was last resolved applies.
+  A staff reply is an `out` message authored by staff, break-glass or `business_phone`. Snoozed conversations keep
+  their promise.
+- `recomputePromise` writes `promise_kind` and `promise_due_at`, clears `promise_breached_at` when the kind or due
+  changes, and writes one `promise` event (detail `{ kind, due_at }`, or `{ kind: null }`) only when something changed. The sweeper sets `promise_breached_at` (once)
+  for every open conversation whose due has passed, with one `promise_breached` event (actor `system`, detail `{ kind }`); it reads time through the clock (FD-3), so demo time moves it.
+- `promiseState`: `breached` once due has passed; `at_risk` when 5 business minutes or fewer, or 25% of the target or
+  less, remain; else `on_track`.
+- Teams: key `^[a-z][a-z0-9_]{1,31}$`, unique; name 1–60 characters; members are active staff (else 400
+  `unknown_staff`); deleting a team still set on an open conversation → 409 `team_in_use`. Labels: the same key rule,
+  name 1–40, color from `LABEL_COLORS`; deleting removes it from conversations (FD-14's cascade). Targets: minutes
+  1–10080, business days 1–10.
+- Reads need a signed-in user; writes need an admin (staff 403, signed out 401); every write is audited (actions
+  above; never a patient detail).
+
+**Acceptance tests** (real database; FD-3's clock frozen; a test profile open Mon–Fri 08:00–17:00 and Sat 09:00–13:00
+with one holiday).
+- `practice/hours.test.ts` › "business minutes skip nights, Sundays and holidays" (Friday 16:50 + 15 → Saturday 09:05;
+  Saturday 12:55 + 15 → Monday 08:10; the day before a holiday); › "a start while closed counts from the next opening";
+  › "minutes between two times count only open minutes"; › "a business day later lands on the same wall time on the next
+  open day".
+- `conversations/promises.test.ts` › "a handoff starts a 15-minute first-reply promise in business minutes"; › "urgent
+  and clinical handoffs use their own targets"; › "a staff reply turns it into resolution, and a new message from the
+  patient into next reply"; › "a business-phone reply counts as a staff reply"; › "a pending draft adds an approval
+  promise and the earlier due wins"; › "resolving clears it and reopening starts again"; › "an explicit callback promise
+  applies until cleared"; › "the sweeper marks a breach once, and a new promise clears it"; › "promise state turns at
+  risk near the due"; › "a recompute that changes nothing writes no event".
+- `routes/teams.test.ts` › "teams, labels and targets are readable by staff and writable by admins only"; › "every
+  write is audited"; › "a team in use cannot be deleted"; › "members must be active staff"; › "keys, names, colours and
+  targets are validated".
+
+**File map.** FD-14's `server/src/conversations/` (`core.ts`, `teams.ts`, `types.ts`) and `010_conversations.sql`;
+FD-3's `server/src/practice/hours.ts`, `profile.ts` and `lib/clock.ts`, `lib/time.ts`; FD-5's `audit/` and
+`contracts/audit.ts`; FD-6's `http.ts` guards; `server/src/contracts/reports.ts` (the `Api` and `_ROUTES` shape);
+`server/src/db/settings.ts`.
+
+### FD-24 · Inbox API
+
+**Risk:** std · **Depends on:** FD-22, FD-23, FD-18 · **Migration:** none
+
+**Task.** The API behind the three-pane inbox (spec G1, §6.4, §6.13; the design's `desktop-light/02-inbox.png`): the
+conversation list with its views, filters, counts and promises; the thread with messages, private notes, drafts and
+events in one timeline; and every staff action — reply through the send gate, private note, approve or discard a
+draft, assign, team, labels, priority, snooze, resolve, the assistant switch, and linking a patient. The screens are
+FD-25 and FD-26.
+
+**Files.**
+- Create: `server/src/inbox/queries.ts` (+test), `server/src/inbox/actions.ts` (+test), `server/src/inbox/timeline.ts`
+  (+test; `EVENT_TEXT`), `server/src/contracts/inbox.ts` (+ the barrel line), `server/src/routes/inbox.ts` (+test).
+- Modify: `routes/index.ts` (one line); `contracts/audit.ts` (one line each: `conversation.view` [],
+  `conversation.link_patient` []).
+
+**Interfaces produced.**
+```ts
+// contracts/inbox.ts
+export type InboxView = 'mine' | 'unassigned' | 'all';
+export interface InboxItem { id: number; kind: 'patient' | 'operations'; channel: Channel | null; title: string; preview: string;
+  team: { key: string; name: string } | null; assignee: { id: number; name: string } | null; priority: Priority;
+  status: ConversationStatus; labels: { key: string; name: string; color: LabelColor }[]; assistant: 'on' | 'paused' | 'off';
+  promise: { kind: PromiseKind; due_at: IsoTime; state: 'on_track' | 'at_risk' | 'breached'; business_minutes_left: number | null } | null;
+  last_activity_at: IsoTime }
+export interface TimelineEntry { id: string /* 'm:<id>' | 'e:<id>' */; at: IsoTime;
+  type: 'message' | 'note' | 'draft' | 'call_turn' | 'event'; direction?: 'in' | 'out' | 'internal';
+  author?: { kind: Actor['kind']; id?: number; name?: string }; body?: string; subject?: string | null; media?: MediaRef[];
+  delivery?: MessageRow['delivery']; draft_state?: 'pending' | 'sent' | 'discarded'; text?: string /* events */ }
+export interface InboxApi {
+  'GET /api/inbox': { query: { view?: InboxView; status?: ConversationStatus; kind?: 'patient' | 'operations'; team?: string;
+    label?: string; q?: string; cursor?: string; limit?: number }; res: { items: InboxItem[]; next_cursor: string | null;
+    counts: Record<InboxView, number> } };
+  'GET /api/inbox/:id': { params: { id: string }; query: { before?: string; limit?: number };
+    res: { conversation: InboxItem & { patient_id: string | null; identity: Identity; address: string | null; payload: unknown };
+      timeline: TimelineEntry[]; next_before: string | null } };
+  'POST /api/inbox/:id/reply': { params: { id: string }; body: { body: string; subject?: string | null; client_ref: string };
+    res: { decision: GateDecision; entry: TimelineEntry | null } };
+  'POST /api/inbox/:id/notes': { params: { id: string }; body: { body: string }; res: { entry: TimelineEntry } };
+  'POST /api/inbox/:id/drafts/:messageId/approve': { params: { id: string; messageId: string }; body: { body?: string; client_ref: string };
+    res: { decision: GateDecision; entry: TimelineEntry | null } };
+  'POST /api/inbox/:id/drafts/:messageId/discard': { params: { id: string; messageId: string }; res: { ok: true } };
+  'POST /api/inbox/:id/assign': { params: { id: string }; body: { staff_id: number | null }; res: { item: InboxItem } };
+  'POST /api/inbox/:id/team': { params: { id: string }; body: { team_key: string | null }; res: { item: InboxItem } };
+  'POST /api/inbox/:id/labels': { params: { id: string }; body: { add?: string[]; remove?: string[] }; res: { item: InboxItem } };
+  'POST /api/inbox/:id/priority': { params: { id: string }; body: { priority: Priority }; res: { item: InboxItem } };
+  'POST /api/inbox/:id/status': { params: { id: string }; body: { status: ConversationStatus; snoozed_until?: IsoTime }; res: { item: InboxItem } };
+  'POST /api/inbox/:id/assistant': { params: { id: string }; body: { mode: 'on' | 'paused' | 'off'; minutes?: number }; res: { item: InboxItem } };
+  'POST /api/inbox/:id/patient': { params: { id: string }; body: { patient_id: string | null }; res: { item: InboxItem } };
+}
+export const INBOX_ROUTES = [/* the thirteen keys */] as const;
+// inbox/queries.ts
+export function inboxCounts(db: Db, staffId: number | null): Record<InboxView, number>;  // open items; FD-92 points the nav badge at it
+// inbox/timeline.ts — one entry per line (union merge); later tasks add their event types
+export interface NameLookup { staff(id: number): string | null; team(key: string): string | null; label(key: string): string | null }
+export const EVENT_TEXT: Record<string, (e: EventRow, names: NameLookup) => string>;
+```
+
+**Rules.**
+- Views (default `all`, status default `open`): `mine` = assigned to the caller; `unassigned` = no assignee; `all` =
+  everything. Order: priority (`urgent`, `high`, `normal`, `low`), then promise due (soonest first, none last), then
+  latest activity; the cursor is opaque and stable under new activity. `limit` 1–100 (default 50). `counts` are the
+  open items per view for the caller, with the other filters applied.
+- `title`: the patient's name from FD-18's mirror when `patient_id` is set, else the address formatted for display
+  (US numbers as `(602) 555-0142`), else the operations item's `title`. `preview`: the latest message's body (not
+  notes or events), at most 140 characters; an operations item shows its title. `q` matches the title (accents and
+  case folded) or, with 4 or more digits, the address's digits — never message text.
+- Timeline: messages, notes, drafts, call turns and events of one conversation, oldest first within a page; pages go
+  back with `before` (`limit` 1–100, default 50). Events read through `EVENT_TEXT` (FD-14's thirteen types and FD-23's
+  `promise`, `promise_set`, `promise_breached`; `note` and `draft` events are not shown, their messages are); an unknown type reads "Updated". Author names come
+  from staff rows; the assistant shows as "Assistant", the business phone as "WhatsApp phone".
+- Reply: `body` 1–1600 characters on SMS, 1–4096 on WhatsApp, 1–20000 on email (`subject` email only), 1–4096 elsewhere; it goes
+  through FD-16's `sendThroughGate` as `kind: 'reply'` with the caller as author and `client_ref` as its idempotency key (a repeat returns
+  the first decision); the gate treats a stale reply as proactive and decides every block; a block answers 200 with the decision
+  and no send. A note never reaches a channel. Approving a draft sends its (optionally edited) body through the gate as
+  the approving staff member and settles it `sent` only when the gate sent it; a draft can be settled once (409
+  `draft_settled`).
+- Assignment: to any active staff member or nobody (400 `unknown_staff`); team by key or nobody; labels by key (400
+  `unknown_label`); snoozing needs a future `snoozed_until` (400); resolving is refused while a draft awaits approval
+  (409 `pending_draft`); `paused` needs `minutes` 1–10080. Every change goes through FD-14's core with the caller as
+  actor (one event per change; FD-23 keeps the promise current).
+- Linking a patient (`patient_id` from FD-18's mirror, else 404 `unknown_patient`) sets `identity` to `verified` with
+  the caller as actor and writes `conversation.link_patient`; unlinking sets it back to `unknown`.
+- Every route needs a signed-in staff member (break-glass included; signed out 401). Opening a thread
+  (`GET /api/inbox/:id` without `before`) writes `conversation.view` (target `conversation:<id>`), at most once per
+  caller and conversation every 10 minutes; list polling is not audited. Logs and error bodies carry ids and codes only;
+  a 404 does not echo the id's text.
+
+**Acceptance tests** (real database; FD-16's gate with a fake channel provider; FD-3's clock frozen).
+- `inbox/queries.test.ts` › "the three views and their counts"; › "urgent first, then the soonest promise, then the
+  latest activity"; › "filters by status, kind, team and label"; › "search by name and by phone digits, never by
+  message text"; › "paging returns every item once while new messages arrive"; › "titles come from the patient
+  mirror, the address or the operations title".
+- `inbox/timeline.test.ts` › "messages, notes, drafts and events interleave in time and page backwards"; › "every
+  FD-14 event type has a text, and an unknown one reads Updated".
+- `inbox/actions.test.ts` › "a staff reply goes through the gate, is authored by the caller and satisfies the
+  promise"; › "a blocked reply returns the gate's reason and sends nothing"; › "a repeated client_ref sends once"; ›
+  "a note never reaches the provider"; › "approving a draft sends the edited body once, and a second settle is refused";
+  › "resolving with a pending draft is refused"; › "assign, team, labels, priority, snooze and the assistant switch each
+  write one event"; › "linking a patient verifies the identity and is audited".
+- `routes/inbox.test.ts` › "every inbox route needs a signed-in staff member"; › "opening a thread is audited once per
+  ten minutes, with no message text"; › "reply length is checked per channel"; › "a 404 does not echo the request".
+
+**File map.** FD-14's `server/src/conversations/` (`core.ts`, `teams.ts`, `types.ts`); FD-23's `promises.ts`
+(`promiseState`) and `contracts/teams.ts`; FD-16's `server/src/gate/` (`sendThroughGate`, `GateDecision`); FD-18's
+`crm/read.ts` (`getCrmPatient`); FD-5's `audit/`; FD-6's `http.ts` guards; `server/src/lib/phone.ts`;
+`server/src/contracts/reports.ts` (the `Api` and `_ROUTES` shape).
 
 ## Remaining contracts
 
