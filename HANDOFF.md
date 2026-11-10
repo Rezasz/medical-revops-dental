@@ -3,7 +3,7 @@ status: active
 phase: FD · M1 Practice system and channels → M2 Patients
 next: FD-99 re-review, FD-25 and FD-98 implement running; then FD-101, FD-30 (after FD-98), FD-26
 tests: main · server 1158 passed | 3 todo · web 109/109 · smoke 2/2 (2026-11-10 23:05, full gate 12 at 111724c)
-updated: 2026-11-10 23:15 +04
+updated: 2026-11-10 23:17 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -67,7 +67,9 @@ Next steps:
      `notes.md` (its three note entries). At dispatch: re-extract `contract.md` from the plan (it carries E1–E3, FD-24's
      approval race, `identify` before a draft's actions, and the shared-number staff link: `9ab486a`, `e830065`); fill `BASE_SHA`, `MERGED_UP_TO`, `PRE92_SHA` (the parent
      of FD-92's merge) and `CONTEXT_AT_DISPATCH` (its file map re-checked against main, as FD-92's brief did).
-   - FD-26 after FD-25 merges (FD-100 is in). FD-25 is in flight (23:13).
+   - FD-26 after FD-25 merges (FD-100 is in). FD-25 is in flight (23:13). Brief drafted 23:17 in `.agents/FD-26/brief.md`,
+     contract re-extracted 23:17 (with the access amendments). At dispatch fill `BASE_SHA`, `MERGED_UP_TO`,
+     `FD25_CARRIED` (FD-25's review leftovers) and `CONTEXT_AT_DISPATCH`. It shares no file with FD-101.
    - FD-98 is in flight (23:15), ahead of FD-30 (Decisions, 23:15). It shares `wa/inbound.ts` and
      `plants/gate.plants.json` with FD-30: never at once.
    - Then the rest by their dependencies. FD-89 runs last.
