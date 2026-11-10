@@ -3438,9 +3438,11 @@ FD-25 and FD-26.
 
 **Files.**
 - Create: `server/src/inbox/queries.ts` (+test), `server/src/inbox/actions.ts` (+test), `server/src/inbox/timeline.ts`
-  (+test; `EVENT_TEXT`), `server/src/contracts/inbox.ts` (+ the barrel line), `server/src/routes/inbox.ts` (+test).
+  (+test; `EVENT_TEXT`), `server/src/contracts/inbox.ts` (+ the barrel line), `server/src/routes/inbox.ts` (+test),
+  `server/src/gate/reconcile.ts` (+test; the FD-16 carry-over below).
 - Modify: `routes/index.ts` (one line); `contracts/audit.ts` (one line each: `conversation.view` [],
-  `conversation.link_patient` []); FD-23's `conversations/promises.ts` and its test (the carry-over below).
+  `conversation.link_patient` []); FD-23's `conversations/promises.ts` and its test (the carry-over below);
+  `services.ts` (one line); `server/test/access.ts` (the thirteen routes in `ANY_USER`, one per line).
 
 **Interfaces produced.**
 ```ts
@@ -3521,6 +3523,14 @@ judges the 25% rule against the target the promise was made under:
 - a business-day target's exact length in open minutes, measured back from the due. A 1-business-day promise due Sat
   11:00 is 480 minutes long, from Fri 11:00.
 
+**Carry-over from FD-16's review** (`.agents/FD-16/review.md`, "Follow-ups, not in this round"). A send reserved by a
+process that stopped before its provider answered keeps its message `pending` for good, and the inbox shows delivery
+states. `reconcileReservedSends(db: Db): number` in `gate/reconcile.ts`, called once at the top of `services.ts`'s
+`startBackgroundJobs`, turns every `send_log` row still `reserved` into `failed` with reason `unavailable`, and its
+message's `delivery` into `failed` through FD-14's `setDelivery`, in one transaction; it answers how many it turned and
+logs that count only. The day's cap stays taken (it fails closed), and a repeat of the row's `client_ref` still
+answers `failed` with `unavailable` and sends nothing.
+
 **Acceptance tests** (real database; FD-16's gate with a fake channel provider; FD-3's clock frozen).
 - `inbox/queries.test.ts` › "the three views and their counts"; › "urgent first, then the soonest promise, then the
   latest activity"; › "filters by status, kind, team and label"; › "search by name and by phone digits, never by
@@ -3533,6 +3543,8 @@ judges the 25% rule against the target the promise was made under:
   "a note never reaches the provider"; › "approving a draft sends the edited body once, and a second settle is refused";
   › "resolving with a pending draft is refused"; › "assign, team, labels, priority, snooze and the assistant switch each
   write one event"; › "linking a patient verifies the identity and is audited".
+- `gate/reconcile.test.ts` › "a send reserved before a restart reads failed after it, and its key still sends
+  nothing".
 - `routes/inbox.test.ts` › "every inbox route needs a signed-in staff member"; › "opening a thread is audited once per
   ten minutes, with no message text"; › "reply length is checked per channel"; › "a 404 does not echo the request".
 
