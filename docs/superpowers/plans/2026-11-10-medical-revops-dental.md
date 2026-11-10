@@ -221,6 +221,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-99 | refreshPatient re-reads the visits the overview left out | M3a | std | FD-18, FD-29 | — |
 | FD-101 | The mirror stores each phone number in one form | M3a | SEC | FD-99, FD-100 | — |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | M3a | SEC | FD-22, FD-27, FD-29, FD-92, FD-100, FD-101 | 014 |
+| FD-106 | Gate scan: FD-98's re-review minors (export shapes, comments in exports, registry members) | M3a | SEC | FD-98 | — |
 | FD-31 | Waitlist and cancellation fill | M3a | std | FD-29, FD-16, FD-30, FD-99 | 016 |
 | FD-32 | Staff callbacks | M3a | std | FD-29, FD-23, FD-30 | 017 |
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | M3a | std | FD-30, FD-32 | — |
@@ -3198,6 +3199,9 @@ only way to one.
   - `registry-exports-unchecked`.
 - **For FD-89.** The WhatsApp shutdown gaps N1d and N1e, which predate FD-98, are a follow-up.
 
+*(Amended 2026-11-11, PM consult 3: merged as `566bc91` (task head `f6141c5`) on re-review 1's approval, with fix
+round 2 unused. Its re-review minors n1–n3 moved to FD-106.)*
+
 ### FD-22 · WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop
 
 **Risk:** SEC · **Depends on:** FD-14, FD-15, FD-16 · **Migration:** 013
@@ -4622,6 +4626,63 @@ FD-3's `practice/profile.ts`, `hours.ts`, `lib/clock.ts`.
 - **Resumable work.** The implementer keeps a `tests.md` checklist and makes one commit per area. It hands back
   "partial" if its context runs low.
 - **Agent.** Implement and review run on general-purpose, opus, xhigh.
+
+### FD-106 · Gate scan: FD-98's re-review minors (export shapes, comments in exports, registry members)
+
+**Risk:** SEC · **Depends on:** FD-98 · **Migration:** —
+
+*(Added 2026-11-11, PM consult 3. FD-98 merged on its re-review 1's approval. Its three minors, n1-n3, come here
+instead of FD-98's last fix round. No task depends on FD-106; it merges before FD-36.)*
+
+**Task.** FD-98's re-review 1 (`.agents/FD-98/rereview1.md`) found three minor fail-opens in
+`server/src/gate/scan.test.ts`. Each needs code in a style the repo never writes, and none is in the repo today. The
+scans catch mistakes in our own code, not evasion: where a shape is ambiguous, flag it.
+- **n1. Discovery misses some export shapes.**
+  - An export list without `;` followed by a line comment that holds `from`
+    (`export { createFaxProvider } // split from mockSms`) reads as a re-export. So does a list whose next line is a
+    comment beginning `// from`. The cause: inside `PROVIDER_FACTORY`'s lookahead, `GAP`'s `//[^\n]*` can stop partway
+    through a comment.
+  - Also missed:
+    - `export const a = 1, createFaxProvider = …`;
+    - `export const { createFaxProvider } = …`;
+    - `export default (createFaxProvider);`;
+    - an anonymous `export default function (…)` that another file re-exports as
+      `export { default as createFaxProvider } from './faximpl.js'`.
+- **n2. The registry-export tripwire misnames comment shapes.** Each of these gives `{ added: [], gone: [] }`, while the
+  doc of `exportedNames` says the collector fails closed:
+  - A `}` inside a line comment in an export list ends the list early.
+  - A `;` inside a comment ends `declaresMore`'s count of declarators.
+  - `export // {mockSmsTester}`⏎`const waFactory = …` is read as exporting `mockSmsTester`.
+- **n3. Nothing pins the members of `ChannelRegistry`.** Adding `all(): Map<Channel, ChannelProvider>` to it would let
+  a route reach a provider without naming `forChannel`. The comment on `REGISTRY_EXPORTS` reads as if it pinned that.
+
+**Files.** `server/src/gate/scan.test.ts` and `plants/channels.plants.json`. No production code.
+- Do not edit `plants/gate.plants.json`. FD-30 appends to it, and it is not union-merged.
+
+**Acceptance tests.**
+- › "provider modules are found, not listed". Each n1 shape, in an in-memory folder, is found as a provider module, or
+  a route that imports it is flagged.
+  - The existing negatives stay.
+  - The repo still gives the three provider modules, and `[]` importers.
+- › "the channel registry's exports are listed, so a new one is reviewed". Each n2 shape gives a non-empty `added`:
+  the right name, or `?`.
+- A new test, › "the channel registry's members are listed, so a new one is reviewed":
+  - `ChannelRegistry`'s members are exactly `forChannel`, `reload` and `webhookSecret`.
+  - An added member fails the test.
+  - A member it cannot name fails closed (`?`).
+  - A listed member that is gone fails.
+- The comments say what is pinned and what is left to review:
+  - `GAP` and `PROVIDER_FACTORY`;
+  - `REGISTRY_EXPORTS`;
+  - `exportedNames`' doc.
+
+**Plants.** In `plants/channels.plants.json`, each a real-file plant with `test` = `server/src/gate/scan.test.ts`.
+- On `channels/registry.ts`:
+  - `registry-export-list-comment-brace` (R1);
+  - `registry-declarator-after-comment-semicolon` (R2);
+  - `registry-member-hands-out-providers` (R3).
+- On `channels/thread.ts`: `channel-module-export-list-comment-from` (R4). A `create…Provider` is exported in R4's
+  shape, so `gate/gate.ts`, which imports `thread.ts`, is flagged.
 
 ### FD-31 · Waitlist and cancellation fill
 
