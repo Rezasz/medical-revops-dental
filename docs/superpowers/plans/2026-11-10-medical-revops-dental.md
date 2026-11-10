@@ -3587,9 +3587,12 @@ export function staffLinkTier(db: Db, conversation: Conversation, patientId: str
 
 **Rules.**
 - **Link tier.** `staffLinkTier` is `verified` only when the conversation's channel is `sms` or `whatsapp` and
-  `findCrmPatientsByAddress(db, channel, address)` holds that patient, a household member included (FD-29's consultant,
-  D1). Every other link is `unverified`, with the patient still linked:
+  `findCrmPatientsByAddress(db, channel, address)` holds exactly one patient, that patient. Every other link is
+  `unverified`, with the patient still linked:
   - a number not on file for that patient;
+  - a number several patients share, a household or not. §11.1 asks first name and date of birth there before the
+    assistant acts, and FD-30 makes that answer lapse as FD-29's household pick does (D1). A `verified` staff link on a
+    shared number would never lapse, because FD-29's `identify` leaves staff links alone (FD-100 review, M1);
   - voice, where §11.1 also asks for last name and date of birth;
   - email, even on file;
   - web chat, social and forms.
@@ -3610,15 +3613,19 @@ export function staffLinkTier(db: Db, conversation: Conversation, patientId: str
   10 minutes. Opening a thread stays audited as `conversation.view`. A staff member's list reads are not audited.
 
 **Acceptance tests** (real database; red first, each on its own assertion):
-- `inbox/actions.test.ts` › "a staff link verifies only an SMS or WhatsApp number on file for that patient; every other
-  link stays unverified"; › "linking, re-linking and unlinking are audited with both patient ids and the tier".
+- `inbox/actions.test.ts` › "a staff link verifies only an SMS or WhatsApp number on file for that patient alone; every
+  other link stays unverified", with a number two patients share among the unverified cases; › "linking, re-linking
+  and unlinking are audited with both patient ids and the tier".
 - `routes/inbox.test.ts` › "the owner reads the inbox, each opening audited, and every write answers 403 and changes
-  nothing"; › "an owner's list reads are audited at most once per ten minutes, and a staff member's never".
+  nothing"; › "an owner's list reads are audited at most once per ten minutes, and a staff member's never". The second
+  also pins (review m1, m2): an owner list refused for a bad cursor answers 400 and writes no row, and under a demo
+  offset of days two owner reads a real minute apart write one row.
 - `gate/gate.test.ts` › "a send authored as the owner is refused before anything is written".
 - `routes/staff.test.ts` walks the eleven routes once they are in `STAFF_MEMBER_ONLY`; no new test there.
 
 **Plants** (each caught on its own assertion):
 - `link-tier-always-verified`: `staffLinkTier` returns `'verified'`;
+- `link-tier-shared-number-verifies`: `staffLinkTier` takes any patient the number holds, not exactly one;
 - `owner-reply-allowed`: the reply route back on the any-user guard;
 - `gate-allows-owner`: the `break_glass` refusal removed;
 - `owner-list-unaudited`: the owner's list audit removed.
@@ -3772,9 +3779,10 @@ the phone patients list's "Text" button (two small server routes).
 place). FD-100 puts these rules on the server first.
 - **Linking (Q1).**
   - "Link" turns its result row into a confirm: "Link to {full name}, born {date of birth}?".
-  - On SMS and WhatsApp it adds: "If this number is on file for {first name}, the assistant will answer it as
-    {first name} and can see and change {first name}'s visits. If it isn't, only staff will." Elsewhere: "Staff will
-    see {first name}'s record here. The assistant won't treat this sender as {first name}."
+  - On SMS and WhatsApp it adds: "If this number is on file for {first name} alone, the assistant will answer it as
+    {first name} and can see and change {first name}'s visits. If others share it, the assistant asks for a first name
+    and date of birth first. If it isn't on file, only staff will." Elsewhere: "Staff will see {first name}'s record
+    here. The assistant won't treat this sender as {first name}." (The shared-number sentence: FD-100 review, M1.)
   - The buttons are "Link to {first name}" and "Cancel". Unlink needs no confirm.
   - Under the linked name the panel shows "Verified", or "Not verified — the assistant won't discuss visits or records
     here".
@@ -4246,6 +4254,12 @@ linked to a patient whose number does not hold them (`findCrmPatientsByAddress` 
 FD-29's `verify_identity` answers `not_allowed` and writes nothing. Otherwise a name and date of birth would verify an
 address §11.1 says cannot. Files: modify FD-29's `actions/identity.ts` and its test. Test: `actions/identity.test.ts` ›
 "a name and date of birth never verify a staff link to an off-file number".
+- On a staff-linked conversation whose number several patients share (FD-100 review, M1, 2026-11-10 22:1x), `identify`
+  no longer leaves the link alone. FD-100 links it `unverified`. A first name and date of birth that match the linked
+  patient verify it as FD-29's household pick does (D1: no gap over 30 minutes between the answer, each later inbound
+  message and now, within one practice day), and a lapse returns it to `unverified` with the link kept. Test:
+  `actions/identity.test.ts` › "a staff link on a shared number is verified only by a first name and date of birth,
+  and lapses like a household pick".
 
 **Files.**
 - Create: `server/migrations/014_assistant.sql`; `server/src/assistant/` — `engine.ts` (`createAssistantEngine`),
@@ -13270,3 +13284,7 @@ Cross-task facts found while writing the contracts above; each goes into the nam
 - FD-89 (final security review), from M5a's Q4, not decided: whether FD-29's `text_number_on_file` should open a
   `web_requests` row so its text goes out after hours. An unverified visitor would trigger a text to a number on file;
   take it up only as its own SEC task, after FD-69 merges.
+- FD-79 (reports: live operations), from FD-100's review (m3): FD-100's owner list audit reads `audit_log` by action and
+  time with no index (`SCAN audit_log`; at 100,000 rows p95 3.15 ms, inside the write lock, on every owner poll). FD-79
+  adds `CREATE INDEX audit_log_action_at ON audit_log(action, at)` in its migration, with an `EXPLAIN QUERY PLAN`
+  test; FD-89 checks it landed.
