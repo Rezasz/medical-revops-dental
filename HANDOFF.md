@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M1 Practice system and channels → M2 Patients
-next: FD-97 building, FD-29 in review, FD-96 in fix; then FD-98, FD-23–FD-26 and FD-92
-tests: main · server 1305 passed | 3 todo · web 128/128 · smoke 2/2 (2026-11-10 17:28, full gate at 57cfd9e after FD-16)
-updated: 2026-11-10 18:33 +04
+next: FD-97 building, FD-96 re-review, FD-29 consultant then fix; then FD-98, FD-23–FD-26 and FD-92
+tests: main · server 1286 passed | 3 todo · web 152/152 · smoke 2/2 (2026-11-10 18:59, quick gate at f760be9 after FD-21; full gate green at 288adf2)
+updated: 2026-11-10 19:02 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -28,21 +28,25 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
 - FD-29 · Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers (SEC) — worktree
   `agent-a9d0dba7bc7133e2a` (branch `worktree-agent-a9d0dba7bc7133e2a`), base `a80ddae`. Implement `a9d0dba7bc7133e2a`
   done 18:39: 3 commits to `6f0c546`, gate green (server 1348 passed | 3 todo), 16 plants (`report.md`). SEC review
-  general-purpose opus high `ab8daeea57a0d009c` dispatched 18:41 → `review.md`, brief `review-brief.md`, plants in
-  `~/Developer/fd29-plants`.
+  general-purpose opus high `ab8daeea57a0d009c` 19:06: CHANGES REQUIRED — Major 1 `confirm_visit` replays a stale
+  `confirm:<id>` answer after a reschedule; Major 2 a household pick never expires; minors 3–7; plants 16/16 shipped,
+  20/27 extra (`review.md`). Consultant general-purpose opus xhigh `a3be679f49d70165c` dispatched 19:08 decides D1 pick
+  lifetime, D2 lock per number, D3 register disclosure, D4 refreshPatient gap → `consultant.md`; then fix 1.
 - FD-96 · Opt-out words past the 256-character guard (SEC) — worktree `agent-a7f32a925a517e40b` (branch
   `worktree-agent-a7f32a925a517e40b`), base `3dc9ba6`. Implement `a7f32a925a517e40b` done 18:36: 4 commits to `72fb583`,
   gate green (server 1313 passed | 3 todo); it removed FD-16's plant `fix2-a-keyword-length-unbounded` and times the
   padded shapes to the first `await` (`report.md`). SEC review `a1a8d0edd2a4a2574` 18:56: CHANGES REQUIRED, tests only
   (M1: four planted defects in the code-point walk uncaught; m1: `STOP ❤️` missed, from FD-16, put in this round; the
   code matches the old trim on every code point; 13.81 ms worst at 262,144 characters, bound 50). Fix 1 general-purpose
-  opus high `aeecbe64995c368a3` dispatched 18:58 → `fix1-report.md`, brief `fix1-brief.md`.
+  opus high `aeecbe64995c368a3` done 19:06: `02ca504`, `efca475`, gate green (server 1314 passed | 3 todo). Re-review
+  general-purpose opus high `a6cdb654fcb012256` dispatched 19:08 → `rereview.md`, brief `rereview-brief.md`, plants in
+  `~/Developer/fd96-rr-plants`.
 - FD-97 · The brand kit in the web app (std) — `implementer` `a8a0bb9c22d8c5a22`, worktree `agent-a8a0bb9c22d8c5a22` (branch `worktree-agent-a8a0bb9c22d8c5a22`), base `f760be9`, dispatched 19:00 →
   `report.md`; brief `.agents/FD-97/brief.md`.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1), FD-19 (`04e8725`), FD-16 (`57cfd9e`), FD-95 (`b226aa6`), FD-20 (`238bd2e`, then `472c47e` for its re-review's minor B), FD-22
-  (`288adf2`), FD-21 (`f760be9`). Last full gate: `57cfd9e` (after FD-16) green 17:28 (`.agents/FD-16/full-gate.log`). Full gate at
-  `288adf2` (after FD-22) running since 18:31 → `.agents/FD-22/full-gate.log`.
+  (`288adf2`), FD-21 (`f760be9`). Last full gate: `288adf2` (after FD-22) green 18:33 (`.agents/FD-22/full-gate.log`): server 1286
+  passed | 3 todo, web 147/147, smoke 2/2. The server count fell from 1305 because FD-22 replaced the leads-core WhatsApp tests.
 Uncommitted: HANDOFF.md (this note).
 
 Next steps:
@@ -54,7 +58,7 @@ Next steps:
 3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
    first (FD-22 checked 17:34: the contract's `gate/send.ts` is `gate/gate.ts`; `auth/pins.ts` and `handover/index.ts`
-   already call `sendToNumber`, settled in its brief). In build: FD-97; FD-29 in review; FD-96 in fix. Ready next, in order:
+   already call `sendToNumber`, settled in its brief). In build: FD-97; FD-96 in re-review; FD-29 awaiting the consultant, then fix 1. Ready next, in order:
    FD-98 (SEC): brief ready in `.agents/FD-98/brief.md`; replace `BASE_SHA` and `MERGED_UP_TO` at dispatch. Then FD-23–FD-26, FD-92 and on, by their dependencies. FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-62, FD-90–FD-95 (FD-95 added 16:44, `0da2f48`) (M4b integrated 13:4x). Next to write: M5 onward (FD-63+),
    before their dispatch. Dispatch orders for M3b, M4a and M4b are in the plan's notes.
@@ -111,7 +115,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-20 | Patients list, filters, record panel | done | 2026-11-10 17:20 | 2026-11-10 18:22 |
 | FD-21 | Patient page (thin) | done | 2026-11-10 18:33 | 2026-11-10 18:59 |
 | FD-95 | Mock Dentrix: lapsed patients for Dormant and Reactivation | done | 2026-11-10 17:20 | 2026-11-10 17:55 |
-| FD-96 | Opt-out words past the 256-character guard | fix | 2026-11-10 18:20 | |
+| FD-96 | Opt-out words past the 256-character guard | review | 2026-11-10 18:20 | |
 | FD-97 | The brand kit in the web app: tokens, type, mark and icons | active | 2026-11-10 19:00 | |
 | FD-98 | Gate scan: provider modules reach only the registry; FD-22 re-review minors | todo | | |
 | FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | done | 2026-11-10 17:34 | 2026-11-10 18:31 |
@@ -121,7 +125,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | done | 2026-11-10 06:34 | 2026-11-10 09:56 |
 | FD-28 | Scheduling rules and slot finder | done | 2026-11-10 14:17 | 2026-11-10 15:09 |
-| FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | review | 2026-11-10 18:03 | |
+| FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | fix | 2026-11-10 18:03 | |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | todo | | |
 | FD-31 | Waitlist and cancellation fill | todo | | |
 | FD-32 | Staff callbacks | todo | | |
