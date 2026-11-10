@@ -3063,8 +3063,10 @@ export interface DerivedPromise { kind: PromiseKind; due_at: IsoTime }
 export function derivePromise(c: ConversationRow, facts: PromiseFacts, targets: PromiseTargets, p: PracticeProfile): DerivedPromise | null; // pure
 export function recomputePromise(db: Db, conversationId: number, now: Date): ConversationRow; // reads facts, writes the promise columns, one event when they change
 export function setExplicitPromise(db: Db, conversationId: number, p: { kind: 'callback' | 'due'; due_at: IsoTime } | null, actor: Actor): void;
-export function promiseState(c: Pick<ConversationRow, 'promise_kind' | 'promise_due_at' | 'promise_breached_at'>, now: Date, p: PracticeProfile):
-  { state: 'none' | 'on_track' | 'at_risk' | 'breached'; business_minutes_left: number | null };
+export function promiseState(c: Pick<ConversationRow, 'promise_kind' | 'promise_due_at' | 'promise_breached_at'>, now: Date, p: PracticeProfile,
+  targets?: PromiseTargets): { state: 'none' | 'on_track' | 'at_risk' | 'breached'; business_minutes_left: number | null };
+  // callers pass getPromiseTargets(db); the 25% rule needs the target's length
+
 export function startPromiseSweeper(deps: AppDeps, everyMs?: number /* 60000 */): { stop(): void }; // marks breaches
 // contracts/teams.ts
 export interface TeamsApi {
@@ -3239,7 +3241,7 @@ export const EVENT_TEXT: Record<string, (e: EventRow, names: NameLookup) => stri
   ten minutes, with no message text"; › "reply length is checked per channel"; › "a 404 does not echo the request".
 
 **File map.** FD-14's `server/src/conversations/` (`core.ts`, `teams.ts`, `types.ts`); FD-23's `promises.ts`
-(`promiseState`) and `contracts/teams.ts`; FD-16's `server/src/gate/` (`sendThroughGate`, `GateDecision`); FD-18's
+(`promiseState`, called with `getPromiseTargets(db)`) and `contracts/teams.ts`; FD-16's `server/src/gate/` (`sendThroughGate`, `GateDecision`); FD-18's
 `crm/read.ts` (`getCrmPatient`); FD-5's `audit/`; FD-6's `http.ts` guards; `server/src/lib/phone.ts`;
 `server/src/contracts/reports.ts` (the `Api` and `_ROUTES` shape).
 
@@ -4613,7 +4615,7 @@ export function todayFor(deps: AppDeps, user: SessionUser, signal?: AbortSignal)
 
 **File map.**
 - FD-24: `inbox/queries.ts` (the item mapping) and `contracts/inbox.ts`.
-- FD-23: `conversations/promises.ts` (`promiseState`).
+- FD-23: `conversations/promises.ts` (`promiseState`, called with `getPromiseTargets(db)`).
 - FD-14: `conversation_events` and `contracts/conversations.ts`.
 - FD-29: the `visit_booked` and `handoff` events, and `actions/slots.ts` (`slotLabel`).
 - FD-30: scenarios.

@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation → M1 Data and connectors
-next: FD-23 implementing · FD-12 SEC review · FD-90 SEC fix 1 · M4b contracts drafting
+next: FD-12 SEC fix 1 · FD-90 SEC re-review · FD-23 review · M4b contracts drafting
 tests: main · server 1003 passed | 3 todo · web 113/113 · smoke 2/2 (2026-11-10 12:36, quick gate after FD-14; last full gate 11:51 after FD-6)
-updated: 2026-11-10 12:54 +04
+updated: 2026-11-10 12:56 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -26,11 +26,13 @@ reuse-map.md).
 
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
 - FD-12 · Connector registry, role contracts, contract check, URL safety (SEC) — implementer `ae540efcca022fcd4` done
-  12:27: 3 commits to `f145f65`, gate green (server 981 passed | 3 todo, web 113, smoke 2), plants connectors 19 +
-  integrations +4 (`report.md`). SEC review (general-purpose opus high) id `a946739d5c42b2b5e`, dispatched 12:28 → `review.md`. README's MCP
-  lines are mine at merge.
-- FD-23 · Reply-time promises in business minutes; teams and labels API (std) — `implementer` (worktree) id `a6727f559dce44d9b`,
-  dispatched 12:38 → `.agents/FD-23/report.md`; base `6c7886c` (FD-14 merged). Touches `core.ts`, `contracts/audit.ts`,
+  12:27 (3 commits to `f145f65`). SEC review `a946739d5c42b2b5e` 12:55: CHANGES REQUIRED (B1 the pinned lookup calls
+  back synchronously, so an unroutable address crashes the process; M2 a blank `SEED_CONNECTORS` refuses boot;
+  m1–m7; plants 52/52, reviewer's 0/2), decision at the end of `review.md`. Fix 1 (general-purpose opus high, same
+  worktree) dispatching 12:56 → `fix1-report.md`. README's MCP lines are mine at merge.
+- FD-23 · Reply-time promises in business minutes; teams and labels API (std) — `implementer` `a6727f559dce44d9b` done
+  12:54: 2 commits to `5b7d6c2` (base `6c7886c`), gate green (server 1032 passed | 3 todo, web 113, smoke 2). Q1 decided:
+  a blocked or failed reply is not a staff reply (note in `report.md`). Review (`reviewer`) dispatching 12:56 → `review.md` (FD-14 merged). Touches `core.ts`, `contracts/audit.ts`,
   `services.ts` and `main.ts`, which FD-12 and FD-90 also touch: resolve at merge.
 - FD-90 · Staff password sign-in and team management (SEC) — implementer `ac352bc085bf0b807` done 12:13: 3 commits to
   `f1d5789`, gate green (server 983 passed | 3 todo, web 113, smoke 2), report `.agents/FD-90/report.md` (239,072 tokens,
@@ -102,7 +104,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-9 | PMS tool contract and mock Dentrix read tools | done | 2026-11-10 09:04 | 2026-11-10 09:30 |
 | FD-10 | Mock Dentrix write tools and change log | done | 2026-11-10 09:30 | 2026-11-10 10:07 |
 | FD-11 | Encrypted integrations store | done | 2026-11-10 10:56 | 2026-11-10 11:47 |
-| FD-12 | Connector registry, role contracts, contract check, URL safety | review | 2026-11-10 11:55 | |
+| FD-12 | Connector registry, role contracts, contract check, URL safety | fix | 2026-11-10 11:55 | |
 | FD-13 | Mock SMS and email providers | done | 2026-11-10 09:16 | 2026-11-10 09:54 |
 | FD-14 | Conversation core (patient and operations kinds), teams, labels | done | 2026-11-10 11:55 | 2026-11-10 12:38 |
 | FD-15 | Channel abstraction and signed inbound webhooks | todo | | |
@@ -113,7 +115,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-20 | Patients list, filters, record panel | todo | | |
 | FD-21 | Patient page (thin) | todo | | |
 | FD-22 | Retire the leads core; WhatsApp into conversations; fictional-mode inbound drop | todo | | |
-| FD-23 | Reply-time promises in business minutes; teams and labels API | active | 2026-11-10 12:38 |  |
+| FD-23 | Reply-time promises in business minutes; teams and labels API | review | 2026-11-10 12:38 |  |
 | FD-24 | Inbox API | todo | | |
 | FD-25 | Inbox web: list and thread | todo | | |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
@@ -222,6 +224,8 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   022 for FD-44, 023 for FD-49.
 
 ## Follow-ups
+- FD-12 review m7c: the MCP SDK's GET event stream reopens every 20 s under the safe fetch's request limit; harmless
+  against the mocks (405). Revisit when a real MCP server is connected.
 - Accepted follow-ups that need no action (FD-7, FD-91) moved to `docs/handoff-archive.md` (2026-11-10 12:43).
 - FD-90 review Q3: the Team page shows no password state (none, temporary, set, locked, void), and its key (PIN) and
   lock (password) buttons look alike. A later Team page task shows the state and labels the buttons.
