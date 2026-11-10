@@ -173,5 +173,26 @@
     "find": "{ ids: ids.slice(i, i + IDS_PER_CALL) }, scope.signal);\n      visits.push(...found.appointments);\n      missing.push(...found.missing);\n    }\n    // Only the visits asked for, and only this patient's: a write never lands on another row or another patient.\n    if (visits.some((a) => !asked.has(a.id) || a.patient_id !== patientId) || missing.some((id) => !asked.has(id))) {\n      return failed('patient', 'bad_output', counts);\n    }\n    checkpoint(scope.signal);\n",
     "replace": "{ ids: ids.slice(i, i + IDS_PER_CALL) }, new AbortController().signal);\n      visits.push(...found.appointments);\n      missing.push(...found.missing);\n    }\n    // Only the visits asked for, and only this patient's: a write never lands on another row or another patient.\n    if (visits.some((a) => !asked.has(a.id) || a.patient_id !== patientId) || missing.some((id) => !asked.has(id))) {\n      return failed('patient', 'bad_output', counts);\n    }\n",
     "test": "server/src/crm/sync.test.ts"
+  },
+  {
+    "id": "mirror-phone-verbatim",
+    "file": "server/src/crm/store.ts",
+    "find": "    phone: normalisePhone(p.phone) ?? p.phone,\n",
+    "replace": "    phone: p.phone,\n",
+    "test": "server/src/crm/store.test.ts"
+  },
+  {
+    "id": "mirror-phone-refused-dropped",
+    "file": "server/src/crm/store.ts",
+    "find": "    phone: normalisePhone(p.phone) ?? p.phone,\n",
+    "replace": "    phone: normalisePhone(p.phone),\n",
+    "test": "server/src/crm/store.test.ts"
+  },
+  {
+    "id": "reread-checkpoint-before-apply-dropped",
+    "file": "server/src/crm/sync.ts",
+    "find": "    checkpoint(scope.signal);\n    addCounts(counts, applyRereadVisits(",
+    "replace": "    addCounts(counts, applyRereadVisits(",
+    "test": "server/src/crm/sync.test.ts"
   }
 ]

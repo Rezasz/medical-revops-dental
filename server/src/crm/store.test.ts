@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { tmpDb, type TmpDb } from '../../test/helpers.js';
-import type { Appointment, Balance, Patient, TreatmentPlan } from '../integrations/contracts/pms.js';
-import { getCrmPatient, getSyncStatus, listCrmAppointments } from './read.js';
+import { Patient, type Appointment, type Balance, type TreatmentPlan } from '../integrations/contracts/pms.js';
+import { normalisePhone } from '../lib/phone.js';
+import { findCrmPatientsByAddress, getCrmPatient, getSyncStatus, listCrmAppointments } from './read.js';
 import { applyChangesPage, applyFull, applyPatientOverview, crmLock, CursorMovedError, searchText, type ChangesPage } from './store.js';
 
 // Invented people only.
@@ -138,6 +139,63 @@ describe('the CRM store', () => {
     expect(t.db.prepare("SELECT id FROM crm_treatment_plans WHERE patient_id = 'pat_a'").pluck().all()).toEqual(['tp2']);
     expect(t.db.prepare("SELECT COUNT(*) FROM crm_balances WHERE patient_id = 'pat_a'").pluck().get()).toBe(0);
     expect(getCrmPatient(t.db, 'pat_a')).toMatchObject({ open_treatment_count: 0 });
+  });
+
+  it('two spellings of one number find both patients', () => {
+    // One invented UK number, with its trunk 0 kept and without: the connector takes both, and they are one number.
+    const kept = '+4402071234567';
+    const plain = '+442071234567';
+    for (const phone of [kept, plain]) expect(Patient.safeParse(person('pat_x', { phone })).success, phone).toBe(true);
+    expect(normalisePhone(kept)).toBe(plain);
+
+    // One holder through a full sync, the other through a page of changes that moves them onto the number.
+    applyFull(t.db, {
+      head: 10,
+      providers: [],
+      patients: [person('pat_a', { phone: kept }), person('pat_b', { first_name: 'Ulla', phone: '+16025550151' })],
+      appointments: [],
+      plans: [],
+      balances: [],
+      range: { from: '2026-01-01', to: '2026-12-31' },
+    });
+    applyChangesPage(t.db, page({ patients: [person('pat_b', { first_name: 'Ulla', phone: plain })] }));
+    const holders = (channel: 'sms' | 'whatsapp', address: string) => findCrmPatientsByAddress(t.db, channel, address).map((p) => p.id);
+    for (const channel of ['sms', 'whatsapp'] as const) {
+      for (const address of [plain, kept]) expect(holders(channel, address), `${channel} ${address}`).toEqual(['pat_a', 'pat_b']);
+    }
+    expect([getCrmPatient(t.db, 'pat_a')?.phone, getCrmPatient(t.db, 'pat_b')?.phone]).toEqual([plain, plain]);
+
+    // A one-patient refresh that sends the other spelling writes the same form.
+    applyPatientOverview(t.db, { patient: person('pat_b', { first_name: 'Ulla', phone: kept }), visits: [], openPlans: [], balance: null });
+    expect(getCrmPatient(t.db, 'pat_b')?.phone).toBe(plain);
+    for (const channel of ['sms', 'whatsapp'] as const) expect(holders(channel, plain), channel).toEqual(['pat_a', 'pat_b']);
+    // The search column keeps the digits as Dentrix sent them.
+    expect(t.db.prepare("SELECT search FROM crm_patients WHERE id = 'pat_a'").pluck().get()).toContain('4402071234567');
+  });
+
+  it('a phone the normaliser refuses is stored as sent and matches no thread', () => {
+    // An invented number with one digit too many: the connector's pattern takes it, the phone library does not.
+    const refused = '+160255501500';
+    expect(Patient.safeParse(person('pat_x', { phone: refused })).success).toBe(true);
+    expect(normalisePhone(refused)).toBeNull();
+
+    applyFull(t.db, {
+      head: 10,
+      providers: [],
+      patients: [person('pat_a', { phone: refused }), person('pat_b', { first_name: 'Ulla', phone: '+16025550151' })],
+      appointments: [],
+      plans: [],
+      balances: [],
+      range: { from: '2026-01-01', to: '2026-12-31' },
+    });
+    expect(getCrmPatient(t.db, 'pat_a')?.phone).toBe(refused);
+    // Through a page of changes too.
+    applyChangesPage(t.db, page({ patients: [person('pat_b', { first_name: 'Ulla', phone: refused })] }));
+    expect(getCrmPatient(t.db, 'pat_b')?.phone).toBe(refused);
+
+    for (const channel of ['sms', 'whatsapp', 'voice'] as const) {
+      for (const address of [refused, refused.slice(1)]) expect(findCrmPatientsByAddress(t.db, channel, address), `${channel} ${address}`).toEqual([]);
+    }
   });
 
   it('the run lock hands over in turn and gives up after its wait', async () => {

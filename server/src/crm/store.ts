@@ -6,6 +6,7 @@
 import type { SyncCounts } from '../contracts.js';
 import { nowIso, tx, type Db } from '../db/core.js';
 import type { Appointment, Balance, Patient, Provider, TreatmentPlan } from '../integrations/contracts/pms.js';
+import { normalisePhone } from '../lib/phone.js';
 
 export interface FullSnapshot {
   /** the change log's head, read before anything else */
@@ -91,7 +92,10 @@ function upsertPatient(db: Db, p: Patient, at: string): void {
     first_name: p.first_name,
     last_name: p.last_name,
     date_of_birth: p.date_of_birth,
-    phone: p.phone,
+    // One form per number, the one findCrmPatientsByAddress normalises a thread's address to: two spellings Dentrix
+    // accepts (+4402071234567, +442071234567) must find both holders. A number the normaliser refuses is kept as sent
+    // and matches no thread. `search` keeps the digits as sent.
+    phone: normalisePhone(p.phone) ?? p.phone,
     email: p.email,
     household_id: p.household_id,
     preferred_channel: p.preferred_channel,

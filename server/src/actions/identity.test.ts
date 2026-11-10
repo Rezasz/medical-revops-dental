@@ -6,6 +6,7 @@ import type { Channel, ConversationRow, CrmPatientRow } from '../contracts.js';
 import { getConversation, listEvents, openPatientConversation, recordInbound, updateConversation } from '../conversations/core.js';
 import { runFullSync } from '../crm/sync.js';
 import type { Db } from '../db/core.js';
+import type { Patient } from '../integrations/contracts/pms.js';
 import { parseSettingsKey } from '../integrations/crypto.js';
 import { setClockForTests } from '../lib/clock.js';
 import { dentrixModule } from '../mocks/dentrix/module.js';
@@ -31,12 +32,20 @@ interface Rig {
   file: string;
 }
 
-/** The app's deps over a real database file, the pms connector at the in-process mock Dentrix, the mirror synced. */
-async function rig(): Promise<Rig> {
+/**
+ * The app's deps over a real database file, the pms connector at the in-process mock Dentrix, the mirror synced.
+ * `patients` adds records to Dentrix before the sync, each made from one of its own.
+ */
+async function rig(opts: { patients?: (like: Patient) => Patient[] } = {}): Promise<Rig> {
   clockMs = TUESDAY_10;
   setClockForTests(() => clockMs);
   const mocks = await startMocks({ modules: [dentrixModule] });
   cleanups.push(() => mocks.close());
+  if (opts.patients) {
+    const like = mocks.store.list<Patient>('patient')[0];
+    if (!like) throw new Error('the dataset has no patient');
+    for (const p of opts.patients(like)) mocks.store.put('patient', p.id, p);
+  }
   const env = testEnv({ SEED_CONNECTORS: 'mocks', MOCKS_URL: mocks.url, MOCK_DENTRIX_TOKEN: mocks.token('dentrix') });
   const { deps, tmp } = makeDeps({ env });
   cleanups.push(async () => {
@@ -136,6 +145,28 @@ describe('identity tiers', () => {
     const stranger = inbound(r.db, 'sms', '+16025550181');
     expect(r.db.prepare("SELECT COUNT(*) FROM crm_patients WHERE phone = '+16025550181'").pluck().get()).toBe(0);
     expect(identify(r.deps, stranger)).toMatchObject({ patient_id: null, identity: 'unknown' });
+  });
+
+  it('a number two patients hold in two spellings is not verified on its own', async () => {
+    // Two invented people, no household, on one invented UK number: Dentrix holds it with the trunk 0 on one record and
+    // without on the other. Both come through the connector and the full sync.
+    const plain = '+442071234567';
+    const r = await rig({
+      patients: (like) => [
+        { ...like, id: 'pat_t901', first_name: 'Hesper', last_name: 'Quayle', date_of_birth: '1981-03-04', phone: '+4402071234567', household_id: null },
+        { ...like, id: 'pat_t902', first_name: 'Orrin', last_name: 'Vantongeren', date_of_birth: '1979-05-06', phone: plain, household_id: null },
+      ],
+    });
+    expect(r.db.prepare("SELECT id FROM crm_patients WHERE id IN ('pat_t901', 'pat_t902') ORDER BY id").pluck().all()).toEqual(['pat_t901', 'pat_t902']);
+
+    for (const channel of ['sms', 'whatsapp', 'voice'] as const) {
+      const id = inbound(r.db, channel, plain);
+      // Either of them could be holding the phone: the number alone links nobody.
+      expect(identify(r.deps, id), channel).toMatchObject({ patient_id: null, identity: 'unverified' });
+      expect(row(r.db, id), channel).toMatchObject({ patient_id: null, identity: 'unverified' });
+      // The first name and date of birth of the one writing pick them, as on any shared number.
+      expect(verifyIdentity(r.deps, id, { first_name: 'Hesper', date_of_birth: '1981-03-04' }), channel).toEqual({ ok: true, patient_id: 'pat_t901' });
+    }
   });
 
   it('a household number stays unverified until first name and date of birth pick one', async () => {

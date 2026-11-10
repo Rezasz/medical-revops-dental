@@ -508,6 +508,25 @@ describe('staff actions on a conversation', () => {
     expect(staffLinkTier(db, { channel: null, address: null }, 'pat_t1')).toBe('unverified');
   });
 
+  it('a staff link on a number two patients hold in two spellings stays unverified', () => {
+    const { db, QUILL } = setup();
+    // One invented UK number, kept with its trunk 0 on one record and without on the other: two people, no household.
+    const KEPT = '+4402071234567';
+    const PLAIN = '+442071234567';
+    mirror(db, [
+      person({ id: 'pat_t8', first_name: 'Hesper', last_name: 'Quayle', phone: KEPT }),
+      person({ id: 'pat_t9', first_name: 'Orrin', last_name: 'Vantongeren', phone: PLAIN }),
+    ]);
+    for (const channel of ['sms', 'whatsapp'] as const) {
+      for (const patientId of ['pat_t8', 'pat_t9']) {
+        const c = openPatientConversation(db, { channel, address: PLAIN }, { kind: 'system' }).conversation;
+        linkPatient(db, c.id, QUILL, patientId);
+        expect(getConversation(db, c.id), `${channel} ${patientId}`).toMatchObject({ patient_id: patientId, identity: 'unverified' });
+        for (const address of [PLAIN, KEPT]) expect(staffLinkTier(db, { channel, address }, patientId), `${channel} ${address} ${patientId}`).toBe('unverified');
+      }
+    }
+  });
+
   it('linking, re-linking and unlinking are audited with both patient ids and the tier', () => {
     const { db, quill, QUILL } = setup();
     mirror(db, [
