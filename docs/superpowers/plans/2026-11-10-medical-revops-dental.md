@@ -3745,8 +3745,9 @@ export function clockTime(iso: string): string;             // '8:41 AM' in the 
   no composer here): a "Reply" tab (FD-26 adds "Private note"); a textarea with `replyPlaceholder` ("Reply to Lena by
   SMS" when a patient is linked, else "Reply by SMS"); a Subject field on email; a counter from 90% of `replyLimit`, and
   Send disabled past it or when blank; Cmd/Ctrl+Enter sends. Send posts `POST /api/inbox/:id/reply` with a
-  `client_ref` made per attempt: a send that got no answer (network error) retries with the same one; any answer mints
-  a new one for the next send. `sent` clears the text and appends the entry; `blocked` and `failed` keep the text, append
+  `client_ref` that names one payload: a send that got no answer (network error) retries with the same one while its
+  words and subject are unchanged; any answer, or any edit, mints a new one (FD-25 review F4, 2026-11-10: the gate
+  answers a repeated key with its first decision, so an edit under the old key would silently never go out). `sent` clears the text and appends the entry; `blocked` and `failed` keep the text, append
   the recorded entry and show `decisionNotice` ("Not sent — Outside the sending window. Next window Mon 8:00 AM."); a
   network or API error shows `errorMessage` and keeps the text.
 - `BLOCK_REASON_TEXT`: invalid_address "This address can't receive messages."; no_channel "No provider is connected for
