@@ -184,6 +184,28 @@ describe('the CRM sync scheduler', () => {
     expect(fulls).toEqual(['2026-11-10 02:00', '2026-11-12 02:00']);
   });
 
+  it('a nightly full that fails for a reason other than busy is not tried again that night', async () => {
+    const deps = setup({ CRM_SYNC_INTERVAL_MS: HOUR });
+    const fulls: string[] = [];
+    const runners: CrmRunners = {
+      incremental: async () => done('incremental'),
+      // A run stopped at its 15-minute limit: tried again at every check, it would hold the lock all day.
+      full: async () => {
+        const at = localParts(now(), PRACTICE_TIME_ZONE);
+        fulls.push(`${at.date} ${at.time}`);
+        return { ...done('full'), ok: false, error_class: 'runaway', last_seq: null };
+      },
+    };
+    const scheduler = startCrmScheduler(deps, runners);
+    cleanups.push(() => scheduler.stop());
+
+    await vi.advanceTimersByTimeAsync(4 * HOUR);
+    expect(fulls).toEqual(['2026-11-10 02:00']);
+    // The next night tries again, once.
+    await vi.advanceTimersByTimeAsync(24 * HOUR);
+    expect(fulls).toEqual(['2026-11-10 02:00', '2026-11-11 02:00']);
+  });
+
   it('stop ends a running sync within 2 s, and a full sync stopped that way writes nothing', async () => {
     // Real timers and a real Dentrix whose patient list answers only once the test lets it.
     let open!: () => void;

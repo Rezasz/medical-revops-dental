@@ -110,5 +110,12 @@
     "find": "    if (kind === 'full') fullDue = false;\n",
     "replace": "",
     "test": "server/src/crm/scheduler.test.ts"
+  },
+  {
+    "id": "rereview2-full-retried-after-any-failure",
+    "file": "server/src/crm/scheduler.ts",
+    "find": "if (kind === 'full' && result.error_class === 'busy') fullDue = true;",
+    "replace": "if (kind === 'full' && !result.ok) fullDue = true;",
+    "test": "server/src/crm/scheduler.test.ts"
   }
 ]
