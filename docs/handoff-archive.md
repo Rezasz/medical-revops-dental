@@ -2,6 +2,25 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 10:31: decisions now carried by written contracts
+
+- 2026-11-10 08:06 · FD-6 / FD-90 contracts (my calls): a session's lifetime is set at sign-in from the role then (owner
+  and staff admins 7 days, staff 30); a role change ends the member's sessions, as deactivation does; the
+  must-change-password rule follows the member whatever the sign-in method; passwords use bcryptjs (already the PIN
+  hash, no new dependency). FD-90 is added to the index (M0, SEC, needs FD-6) and to FD-36's dependencies.
+- 2026-11-10 08:47 · FD-91 added (orchestrator): the mock Dentrix holds visits only three weeks either side of today, so
+  most patients would show no visit history, against G3 and the user's "all the patients and their visit histories".
+  FD-91 adds three years of completed past visits to FD-8's generator in its own random stream (every existing value
+  byte-identical, pinned by a hash). Additive, mocks only; FD-18's full sync walks it.
+- 2026-11-10 09:07 · FD-20 (orchestrator): the Patients screen lists Dentrix patients only; a non-patient contact is a
+  conversation with no patient and stays in the inbox (spec §6.8's "adds a non-patient contact" is starting a
+  conversation to an address, FD-26). FD-19 gained `recall.booked`, upcoming visits and a conversations route for
+  the screens.
+- 2026-11-10 09:18 · FD-22 split (orchestrator): FD-22 keeps WhatsApp into conversations, the shared assistant trigger
+  (debounce and per-conversation lock) and the fictional-mode inbound drop; a new FD-92 (SEC, migration 015) retires
+  the leads core — code, screens and tables — after it. FD-25, FD-30 and FD-36 now also wait on FD-92. A message
+  typed on the business phone is a new actor, `business_phone` (FD-14), and resets the reply cap (FD-16).
+
 ## Moved 2026-11-10 10:15: earlier merge notes, closed decisions
 
 ### Merged, as last written

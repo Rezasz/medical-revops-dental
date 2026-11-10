@@ -3597,7 +3597,8 @@ export function listScenarios(db: Db): Scenario[];
 export function upsertScenario(db: Db, s: z.infer<typeof ScenarioInput>): Scenario;
 export function actionsIn(steps: string): string[];             // the @action mentions, in order, unique
 // assistant/settings.ts
-export const DEFAULT_ASSISTANT_SETTINGS: AssistantSettings;     // the spec's seeds (§6.6, §11)
+export const DEFAULT_ASSISTANT_SETTINGS: AssistantSettings;     // neutral: no practice or real staff name, human_name 'Dana', languages ['en'];
+                                                                // the Atlantic values are FD-33's install seed
 export function getAssistantSettings(db: Db): AssistantSettings; // settings key `assistant`; the default when unset or invalid
 export function saveAssistantSettings(db: Db, s: AssistantSettings): void;
 // assistant/classify.ts
@@ -4020,6 +4021,121 @@ export function startCallbackSweep(deps: AppDeps, opts?: { intervalMs?: number /
 - FD-5's `recordAudit`.
 - FD-3's clock and practice profile.
 
+### FD-33 · Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours
+
+**Risk:** std · **Depends on:** FD-30, FD-32 · **Migration:** none
+
+**Task.** Seed the Atlantic install profile's practice setup (spec §6.6 "Setup", "Seeds", "Scenarios"; §11 greetings, scenario policies and reply-time promises). It covers:
+- three teams with their members;
+- the assistant's persona and greetings;
+- the eighteen scenarios with their policies;
+- Billing's callback hours.
+
+The seed is written once, at boot, under `INSTALL_PROFILE=atlantic`, and never over an admin's edits. Real staff names appear here and in FD-8's mock practice, nowhere else. FD-30's neutral defaults hold under `INSTALL_PROFILE=none`.
+
+**Files.**
+- Create: `server/src/seed/atlanticSetup.ts` (the data and `seedAtlanticSetup`) and `atlanticSetup.test.ts`.
+- Modify:
+  - `server/src/seed/atlantic.ts`: `seedAtlanticInstall(db)` runs FD-6's `seedAtlanticStaff`, then `seedAtlanticSetup`, in one transaction.
+  - `server/src/main.ts`: the boot seed calls `seedAtlanticInstall` instead of `seedAtlanticStaff`.
+  - FD-6's `seed/atlantic.test.ts`: follows the rename.
+
+**Interfaces produced.**
+```ts
+// seed/atlanticSetup.ts
+export const ATLANTIC_TEAMS: readonly { key: string; name: string; members: readonly { email: string; lead: boolean }[] }[];
+export const ATLANTIC_ASSISTANT: AssistantSettings;
+export const ATLANTIC_SCENARIOS: readonly z.infer<typeof ScenarioInput>[];
+export const ATLANTIC_CALLBACK_HOURS: CallbackHours;
+export function seedAtlanticSetup(db: Db): { teams: number; scenarios: number; assistant: boolean; callback_hours: boolean }; // what it created
+// seed/atlantic.ts
+export function seedAtlanticInstall(db: Db): { staff: number; teams: number; scenarios: number; assistant: boolean; callback_hours: boolean };
+```
+
+**Rules.**
+- **Once, never over edits.** Each part is written only when it is absent:
+  - a team, by its key (members are added only to a team the seed creates);
+  - the `assistant` and `callback_hours` settings keys, only when unset;
+  - a scenario, only when its key is absent (not `upsertScenario` over an existing row).
+  
+  A second boot writes nothing. FD-87's demo reset clears the data and calls `seedAtlanticInstall` again.
+- **Teams.** FD-14's `teams` and `team_members`, with members looked up by FD-6's seeded staff emails:
+  - Front Office (`front_office`): Benita (lead) and Jordan Lee.
+  - Billing (`billing`): Benita (lead).
+  - Clinical (`clinical`): Dr. Ashtiani (lead) and Erika Sales.
+- **Assistant.** Written with FD-30's `saveAssistantSettings`:
+  - name: "Atlantic Dental virtual assistant";
+  - job: "Scheduling, rescheduling, recall, treatment follow-up, records requests and practice questions for Atlantic Dental.";
+  - guidelines: "Keep replies short, warm and plain.", "Offer at most three times, using the slot labels word for word.", "Confirm a booked time in one sentence.", "Ask one question at a time.";
+  - human_name: "Benita";
+  - languages: `en`, `es`. FD-30 hands off any other language, including Farsi, until a suite passes (FD-43);
+  - greetings, word for word from §11:
+    - text: "Hi, this is Atlantic Dental's virtual assistant. I can book or move a visit and answer questions. Reply BENITA any time to reach Benita."
+    - chat: "Hi! I'm Atlantic Dental's virtual assistant — I can book your visit in under a minute or answer a question."
+    - after_hours: "We're closed right now, but I can still book or move your visit. Benita will follow up on anything else when we open."
+  
+  The voice greeting belongs to FD-64. The model comes from the env (`LLM_PROVIDER=deepinfra`, `LLM_MODEL=google/gemini-3.1-flash-lite`) until FD-83.
+- **Scenarios.** Every scenario is enabled, with channels `sms`, `whatsapp`, `email`, `webchat` and `voice`.
+  - `when_applies` is one sentence a classifier can match, for example "The patient says they will be late for today's visit."
+  - `steps` are numbered, plain-English instructions to the model, at most 1200 characters:
+    - one question to the patient at a time;
+    - each `@action` comes from FD-29's catalog;
+    - every action the table names appears in the steps;
+    - no price, diagnosis, coverage promise or staff name used as the speaker.
+  - `find_slots` types come from the PMS contract's `AppointmentType`.
+
+| key | title | policy | team | priority | holding | completes_with | the steps cover |
+|---|---|---|---|---|---|---|---|
+| running_late | Running late | auto | front_office | normal | — | — | thank them; `@add_note` with how late they expect to be; if they want to move the visit, `@get_patient_overview`, `@find_slots`, `@reschedule_visit` |
+| cancellation_fill | Cancellation → fill the gap | auto | front_office | normal | — | cancel_visit | `@get_patient_overview`; confirm which visit; `@cancel_visit` with their reason; offer a new time (`@find_slots`, `@book_slot`) |
+| new_patient_intake | New patient intake | auto | front_office | normal | — | book_slot | first name, last name, date of birth one at a time; `@register_new_patient`; `@find_slots` type `new_patient_exam`; `@book_slot` |
+| recall_reply | Recall reply | auto | front_office | normal | — | book_slot | they are answering a recall reminder; `@find_slots` type `prophy` (`perio_maint` when the overview shows it); `@book_slot` |
+| call_if_earlier | "Call me if earlier opens" | auto | front_office | normal | — | add_to_waitlist | `@get_patient_overview`; `@add_to_waitlist` with the visit's type and the days or times they prefer |
+| reschedule | Reschedule | auto | front_office | normal | — | reschedule_visit | `@get_patient_overview`; `@find_slots` for the same type; `@reschedule_visit` |
+| hours_faq | Hours, location and FAQ | auto | front_office | low | — | — | answer from the practice facts in the instructions; anything else → `@hand_off` to front_office |
+| insurance_question | Insurance question | auto | billing | normal | — | — | `@check_insurance_participation`; say only whether we are in network; anything else → `@hand_off` to billing |
+| referral_question | Referral question | auto | front_office | normal | — | — | how referrals work, from the instructions; a referral's status → `@hand_off` to front_office |
+| treatment_followup | Treatment follow-up | auto | front_office | normal | — | book_slot | `@get_patient_overview`; offer to schedule the pending treatment (`@find_slots`, `@book_slot`); cost or insurance as the reason → `@hand_off` to billing |
+| emergency_broken_tooth | Emergency or broken tooth | auto | clinical | high | — | book_slot | never diagnose; ask what happened, then about pain, swelling and bleeding, one at a time; `@find_slots` type `emergency`; `@book_slot`; `@add_note` with what they reported |
+| records_request | Records or x-rays request | draft | front_office | normal | — | create_records_request | last name and date of birth; `@verify_identity`; records, x-rays or both, and where to send them; `@create_records_request` |
+| post_op_checkin | Post-op check-in | draft | clinical | normal | — | — | ask how they are feeling; general after-care questions from the after-care instructions; worse pain, swelling, fever or bleeding → `@hand_off` to clinical |
+| balance_reply | Balance reply | human | billing | normal | money_holding | — | staff answer; one line |
+| cost_financing | Cost and financing | human | billing | normal | money_holding | — | staff answer; one line |
+| clinical_question | Clinical question | human | clinical | normal | clinical_handoff | — | staff answer; one line |
+| prescription | Prescription | human | clinical | normal | prescription_handoff | — | staff answer; one line |
+| complaint | Complaint | human | front_office | high | complaint_handoff | — | staff answer; one line |
+
+- **Callback hours.** FD-32's `callback_hours`: Billing Mon–Fri `09:00–12:00` and `13:00–16:00`, `per_slot` 1, `lead_minutes` 30. These sit inside the practice's Mon–Fri 07:30–16:30.
+- **Promises.** FD-23's defaults are §11's targets, so the seed writes none.
+- **Guardrails.** FD-27's cards are code. They use this seed's `human_name` and languages, and there is nothing else to seed.
+
+**Acceptance tests.** All in `seed/atlanticSetup.test.ts`, on a real database, with FD-6's staff seeded first.
+- › "the atlantic install seeds three teams, the assistant, eighteen scenarios and Billing's callback hours": check the counts, the members by email, and the leads.
+- › "a second boot writes nothing": every count is 0 the second time.
+- › "an admin's edits survive the next boot": change a scenario's policy, the guidelines, a team's members and the callback hours, seed again, and see them unchanged.
+- › "policies, teams, priorities, holding messages and completing actions match the table": table-driven.
+- › "every seeded scenario is valid and names its actions":
+  - `ScenarioInput` parses each one;
+  - `actionsIn(steps)` are all FD-29 actions;
+  - the table's actions are included.
+- › "no scenario's steps trip detectOutbound" (`humanName` `Benita`).
+- › "the greetings are word for word".
+- › "only the atlantic profile seeds": `INSTALL_PROFILE=none` gives no teams, no scenarios and FD-30's neutral assistant.
+- › "the seed is what FD-31 and FD-32 read":
+  - `cancellation_fill` is auto and enabled;
+  - `openSlots` for billing at 08:00 on a Monday gives 09:00 and 09:15;
+  - at 16:30 it gives the next weekday's 09:00 and 09:15.
+
+**File map.**
+- FD-6's `seed/atlantic.ts` (`seedAtlanticStaff`, the staff emails) and its boot call in `main.ts`.
+- FD-14's `teams` and `team_members`.
+- FD-30's `assistant/scenarios.ts` (`ScenarioInput`, `listScenarios`, `actionsIn`) and `assistant/settings.ts` (`saveAssistantSettings`, `DEFAULT_ASSISTANT_SETTINGS`).
+- FD-29's `ACTIONS`.
+- FD-32's `callbacks/slots.ts` (`callbackHoursSchema`, `openSlots`).
+- FD-27's `detectOutbound`.
+- FD-3's practice profile (the opening hours).
+- The PMS contract's `AppointmentType`.
+
 ## Remaining contracts
 
 Written before each dispatch, in this file, in the format above.
@@ -4091,6 +4207,9 @@ Cross-task facts found while writing the contracts above; each goes into the nam
 - FD-35 (Today v1): the open chair time tile reads FD-28's `openChairTime` and FD-31's `listOpenFills(db, date)`; the
   callbacks tile reads FD-32's `listCallbacks(db, date, profile)` and records outcomes through its route.
 - FD-41 (teams and promise settings): the callback hours editor per team, on FD-32's `GET`/`PUT /api/callbacks/hours`.
+- FD-64 (voice triage): the voice greeting, word for word from §11, is seeded by the Atlantic install like FD-33's
+  text greetings (call `seedAtlanticInstall`'s pattern: written once, never over an edit).
+- FD-87 (demo reset): after clearing, call FD-33's `seedAtlanticInstall` so the install's setup comes back.
 - FD-58 (demo time controls) and whichever task first adds a practice profile route: a route that calls
   `saveDemoOffset` or `savePracticeProfile` records FD-5's `settings.change` with its key (`demo_offset`,
   `practice_profile`), in the same transaction (FD-5's review).

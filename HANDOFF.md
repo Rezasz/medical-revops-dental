@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation
-next: FD-5 (SEC) and FD-53 fixes, FD-17 review · contracts FD-33 onward
+next: FD-5 (SEC) and FD-53 fixes, FD-17 review · contracts FD-34 onward
 tests: main · server 846 passed | 3 todo · web 104/104 · smoke 2/2 (2026-11-10 10:07, quick gate after FD-10)
-updated: 2026-11-10 10:27 +04
+updated: 2026-11-10 10:31 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -51,7 +51,7 @@ Next steps:
    first): FD-6 and FD-11 after FD-5; FD-90 and FD-14 after FD-6; FD-12 after FD-9 + FD-11; FD-17 after FD-10 +
    FD-13; FD-28 after FD-12; FD-15 after FD-11, FD-12, FD-13, FD-14; FD-18 after FD-10, FD-12, FD-91; then FD-16,
    FD-19–FD-26, FD-92 and on by their dependencies.
-5. Contracts in the plan: FD-1–FD-32, FD-53, FD-90, FD-91, FD-92. Next to write, in dispatch order: FD-33 onward.
+5. Contracts in the plan: FD-1–FD-33, FD-53, FD-90, FD-91, FD-92. Next to write, in dispatch order: FD-34 onward.
 6. Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — published 08:00 (snapshot 07:59, FD-4 merged).
    Data script and page in `.agents/article/` (`python3 -I .agents/article/progress-data.py <out-dir> --print`; update
    its BRANCHES / MERGED_CODE first). To refresh: upload the 8 JSON files as assets, `set` each `datasets/<id>` with the
@@ -186,29 +186,9 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   planted-defect runner is part of the server build (`node server/dist/devtools/run-plants.js`), so it is
   type-checked.
 
-- 2026-11-10 08:06 · FD-6 / FD-90 contracts (my calls): a session's lifetime is set at sign-in from the role then (owner
-  and staff admins 7 days, staff 30); a role change ends the member's sessions, as deactivation does; the
-  must-change-password rule follows the member whatever the sign-in method; passwords use bcryptjs (already the PIN
-  hash, no new dependency). FD-90 is added to the index (M0, SEC, needs FD-6) and to FD-36's dependencies.
-
 - 2026-11-10 08:25 · Vitest keeps compiled test files in `node_modules/.vitest-cache`, keyed by the file's own content:
   a template dynamic import over a folder is globbed at compile time, so a file added later is "unknown" until the
   test file changes. Folder-scanning tests import by file URL at run time (`75fea26`); new ones must too.
-
-- 2026-11-10 08:47 · FD-91 added (orchestrator): the mock Dentrix holds visits only three weeks either side of today, so
-  most patients would show no visit history, against G3 and the user's "all the patients and their visit histories".
-  FD-91 adds three years of completed past visits to FD-8's generator in its own random stream (every existing value
-  byte-identical, pinned by a hash). Additive, mocks only; FD-18's full sync walks it.
-- 2026-11-10 09:07 · FD-20 (orchestrator): the Patients screen lists Dentrix patients only; a non-patient contact is a
-  conversation with no patient and stays in the inbox (spec §6.8's "adds a non-patient contact" is starting a
-  conversation to an address, FD-26). FD-19 gained `recall.booked`, upcoming visits and a conversations route for
-  the screens.
-
-- 2026-11-10 09:18 · FD-22 split (orchestrator): FD-22 keeps WhatsApp into conversations, the shared assistant trigger
-  (debounce and per-conversation lock) and the fictional-mode inbound drop; a new FD-92 (SEC, migration 015) retires
-  the leads core — code, screens and tables — after it. FD-25, FD-30 and FD-36 now also wait on FD-92. A message
-  typed on the business phone is a new actor, `business_phone` (FD-14), and resets the reply cap (FD-16).
-
 
 - 2026-11-10 10:11 · FD-31 contract (my calls): a YES or NO to a waitlist offer is read in code through a new FD-30 seam, reply
   responders, never by the model; FD-16's opt-in keywords (YES among them) act only on an opted-out address, or every
@@ -234,6 +214,11 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 
 - 2026-11-10 10:27 · FD-5 and FD-53 fix rounds (decisions at the end of each `review.md`): FD-5 takes M1, m1–m4 and a
   `/\d{7,}/` refusal for string audit values; FD-53 takes M1 and minors 1–6 (cheap now, and FD-54–FD-56 show them).
+
+- 2026-11-10 10:31 · FD-33 contract (my calls): the Atlantic setup is seeded once at boot and never over an admin's edit
+  (insert when absent; FD-87's demo reset re-runs it); FD-30's default assistant is neutral (human name `Dana`), so
+  real names stay in the install seed. Billing callback hours Mon–Fri 09:00–12:00 and 13:00–16:00; Erika sits in
+  Clinical, Benita leads Front Office and Billing; Emergency or broken tooth routes to Clinical, high priority.
 
 ## Follow-ups
 - Before any real install: a global budget for failed-sign-in audit entries (FD-5 review Q2: one IP can add 14,400
