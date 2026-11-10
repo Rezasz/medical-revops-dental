@@ -1964,7 +1964,11 @@ Binding a real WhatsApp number to a fictional patient belongs to the app's demo 
   declared module secrets; its token hook stays inside the module's own scope), `.env.example` (`MOCKS_SIMULATOR_TOKEN=`), FD-10's Dentrix module (a `signIncompleteNote(ctx,
   id)` helper that removes the note and logs the change, so `list_incomplete_notes` and `list_changes` see it), FD-13's
   `mocks/messaging/sms.ts` and `email.ts` (`simulateInboundSms` and `simulateInboundEmail` parse their input with the
-  send-request schemas and throw before anything is queued; FD-13's review, minor 3).
+  send-request schemas and throw before anything is queued; FD-13's review, minor 3). From FD-10's review
+  (`.agents/FD-10/review.md`, minors 1, 2, 6): `create_records_request`'s `document_ids` array gets `.min(1)` in
+  `integrations/contracts/pms.ts` (an empty list → `invalid_args`; test in FD-10's `write.test.ts` › "a records request for
+  no documents is refused"), the `write.ts` comment that says the store keeps no note text is corrected (the idempotency
+  record keeps the answer), and `write.ts` exports its remove-with-tombstone helper for `signIncompleteNote`.
 
 **Interfaces and routes.** Pages: `GET /sim` and `GET /sim/book` (HTML, no token; every API call needs `Authorization:
 Bearer <MOCKS_SIMULATOR_TOKEN>`, compared in constant time; the page asks for the token once and keeps it in
@@ -2274,7 +2278,8 @@ Routes (admin only; staff 403, signed out 401): `GET /api/crm/sync` → `SyncSta
   `get_patient` (`not_found` → removed with their rows); visits → `get_appointments` by id in chunks of 100 (`missing`
   → removed); a `treatment_plan` change → `list_treatment_plans({ patient_id })` for that patient (their plans
   replaced); any `balance` change → `list_balances {}` once per run (all balances replaced); other kinds are passed over.
-  Each page's writes and its new `last_seq` (the page's last `seq`) commit in one transaction, after every fetch for
+  Each page's writes and its new `last_seq` (the page's last `seq` when the page is full, else the answer's
+  `last_seq`, the head: Dentrix's hidden bookkeeping changes sit after the last listed one; FD-10's review, M1) commit in one transaction, after every fetch for
   the page has succeeded.
 - **One patient.** `get_patient_overview` → the patient, upcoming and recent visits, open plans and balance upserted
   (older history left as it is); `not_found` → removed. At most once a minute per patient: a second call inside the
@@ -3419,7 +3424,7 @@ export function isSlotAllowed(free: readonly FreeInterval[], slot: Pick<Slot, 'd
 | `cancel_visit` | write | `appointment_id`, `reason?` (≤ 200) | `verified` |
 | `confirm_visit` | write | `appointment_id` | `verified` |
 | `add_to_waitlist` | write | `type`, `prefer?` | `verified` |
-| `create_records_request` | write | `what` (`records`, `xrays`, `both`), `send_to?` (≤ 200) | `verified` + last name and date of birth confirmed in the last 30 minutes |
+| `create_records_request` | write | `what` (`records`, `xrays`, `both`), `send_to?` (≤ 100) | `verified` + last name and date of birth confirmed in the last 30 minutes |
 Operations items get no actions. Every action works on the conversation's own patient; the model never passes a
 `patient_id`.
 
@@ -3452,7 +3457,16 @@ Operations items get no actions. Every action works on the conversation's own pa
   offer new times — tampered and foreign ids read the same), then re-read Dentrix's free intervals for that date and
   provider and require `isSlotAllowed`; then write with `idempotency_key` = `slot:` + the first 32 hex of SHA-256(slot
   id), so a retried turn books once. Dentrix's overlap refusal → `conflict` ("that time was just taken"). The answer is
-  `{ booked: { appointment_id, label } }`.
+  `{ booked: { appointment_id, label } }` — only after `get_appointments` shows that visit `scheduled` or `confirmed`:
+  Dentrix answers a replayed key with its first answer whatever happened since, so a slot booked, cancelled and booked
+  again under the same id would otherwise read as booked; any other status → `expired` (FD-10's review, minor 5).
+- **cancel_visit** sends `cancel_appointment { reason: 'patient' }` with no `note` (a note replaces the visit's booking
+  note in Dentrix); the patient's `reason`, when given, goes into a private conversation note for staff (FD-10's review,
+  minor 3).
+- **create_records_request** maps `what` through `list_documents`: `xrays` → the `xray` documents, `records` → every
+  other kind, `both` → `'all'`; none of that kind → `not_found` with the hint to hand off to the front office. The
+  recipient is `{ kind: 'patient', name: <first name> }` without `send_to`, else `{ kind: 'other', name: send_to }`
+  (FD-10's recipient name holds 100 characters; FD-10's review, minor 4).
 - **reschedule / cancel / confirm** first check the appointment belongs to the linked patient (`get_appointments`);
   another patient's id or an unknown one → `not_found`, the same answer.
 - **Redaction** (`overviewForModel`, also the shape of `get_patient_overview`'s answer): first name; upcoming visits
@@ -3484,7 +3498,9 @@ where a case needs them).
 - `actions/run.test.ts` › "every action refuses a tier or channel it does not allow, before any connector call"; ›
   "find_slots offers at most three signed options with labels and nothing else"; › "booking re-validates against the
   rules and Dentrix, and a slot id books once" (a time taken since the offer → `conflict`; the same call twice → one
-  appointment); › "reschedule, cancel and confirm touch only the linked patient's visits"; › "the overview the model sees
+  appointment); › "reschedule, cancel and confirm touch only the linked patient's visits"; › "a slot booked, cancelled and
+  booked again under the same id is not reported as booked"; › "a cancel keeps the visit's booking note and the
+  patient's reason reaches staff"; › "a records request maps what to documents and names the recipient"; › "the overview the model sees
   carries no amount, note text, medical-alert detail or contact detail"; › "registering links only a record Dentrix
   created" (an existing patient's name and date of birth → `existing_record`, nothing linked or written); › "texting the
   number on file says the same sentence either way and sends at most once a day"; › "dry-run checks everything and

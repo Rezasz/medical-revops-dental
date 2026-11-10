@@ -3,7 +3,7 @@ status: active
 phase: FD · M0 Foundation
 next: FD-10 review · FD-5 (SEC) and FD-53 build · contracts FD-31 onward
 tests: main · server 828 passed | 3 todo · web 104/104 · smoke 2/2 (2026-11-10 09:57, full gate on 585437d)
-updated: 2026-11-10 09:58 +04
+updated: 2026-11-10 10:07 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -30,11 +30,13 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   Review by `reviewer` id `abc510cd6191485fb`, dispatched 09:52, re-running FD-9's plants P1 and P2 (progress
   `.agents/FD-10/review-progress.md`; report → `.agents/FD-10/review.md`). Its two questions (new change kinds,
   the HMO carrier answer) are the reviewer's to judge.
-- FD-5 · Audit log (SEC) — general-purpose opus high, worktree isolation, from `585437d`, dispatched 09:58; id below
+  Review 10:04 APPROVED (`.agents/FD-10/review.md`; probe all within bounds, plants P1, P2 and its own P3 caught,
+  gate server 758/758). Squash-merging now, then dispatch FD-17 (its dependencies FD-10 and FD-13 are then on main).
+- FD-5 · Audit log (SEC) — general-purpose opus high, worktree isolation, from `dcc3e61`, id `a1f40aa4c3e1717ff`, dispatched 09:58
   (progress `.agents/FD-5/progress.md`, red `red.log`, gate `gate.log`; hand-back → `.agents/FD-5/report.md`). Then a
   SEC review (general-purpose opus high, runs `plants/audit.plants.json`).
-- FD-53 · Mock eligibility, payer portals and referral network — `implementer`, worktree isolation, from `585437d`,
-  dispatched 09:58; id below (progress `.agents/FD-53/progress.md`, red `red.log`, gate `gate.log`; hand-back →
+- FD-53 · Mock eligibility, payer portals and referral network — `implementer`, worktree isolation, from `dcc3e61`,
+  id `a132d77b9a781c03c`, dispatched 09:58 (progress `.agents/FD-53/progress.md`, red `red.log`, gate `gate.log`; hand-back →
   `.agents/FD-53/report.md`). Then a `reviewer`.
 - Merged (earlier merge notes: `docs/handoff-archive.md`): FD-8, FD-1, FD-2, FD-4, FD-3, FD-7, FD-9, FD-91; FD-13
   09:54 as `1227e0d` (review APPROVED; union driver garbled `mocks/modules.ts`, fixed by hand; quick gate server
@@ -229,6 +231,11 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   FD-15 verifies with `realNowMs()` and tests a demo offset. Minor 3 (simulate input) goes to FD-17; minors 1, 2, 4
   and 5 to Follow-ups. Its `list_changes` note is not a bug: FD-9's contract makes `last_seq` the head and pages by
   the last returned `seq`, which is what FD-18 does.
+
+- 2026-11-10 10:07 · FD-10 merges as approved; both questions confirmed (new change kinds; the matched carrier shown for an HMO
+  ask). M1: FD-18 stores the answer's `last_seq` when a page is not full (the reviewer's recommendation; FD-9's `last_seq`
+  stays the head). Minors 1, 2, 6 go into FD-17 (it already edits the Dentrix module), 3–5 into FD-29 (cancel without a
+  note, records mapping, a replayed booking checked against the visit's status).
 
 ## Follow-ups
 - FD-13 review minors (`.agents/FD-13/review.md`): (1) no test for a reset during a delivery attempt
