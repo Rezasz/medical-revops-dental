@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { copyFileSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,7 +46,7 @@ describe('migration 003: lead types', () => {
   it('keeps every lead, message and event, and the three playbooks become built-in types with labels', () => {
     const db = oldDb();
     const leadsBefore = db.prepare('SELECT id, source, external_id, phone, name, category, status, agent_id, collected FROM leads ORDER BY id').all();
-    expect(migrate(db, MIGRATIONS)).toContain('003_lead_types.sql');
+    expect(migrate(db, upTo('015'))).toContain('003_lead_types.sql');
 
     expect(db.prepare('SELECT id, source, external_id, phone, name, category, status, agent_id, collected FROM leads ORDER BY id').all()).toEqual(leadsBefore);
     expect(db.prepare('SELECT lead_id, text FROM messages').all()).toEqual([{ lead_id: 1, text: 'hello' }]);
@@ -66,7 +66,7 @@ describe('migration 003: lead types', () => {
 
   it('a lead may now have a new type, and the leads indexes survive', () => {
     const db = oldDb();
-    migrate(db, MIGRATIONS);
+    migrate(db, upTo('015'));
     db.prepare(`INSERT INTO leads (source, external_id, phone, category) VALUES ('whatsapp', 'd', '+971554', 'commercial')`).run();
     expect(db.prepare(`SELECT category FROM leads WHERE external_id = 'd'`).pluck().get()).toBe('commercial');
     const indexes = db.prepare(`SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'leads' AND name NOT LIKE 'sqlite_%' ORDER BY name`).pluck().all();
@@ -75,7 +75,7 @@ describe('migration 003: lead types', () => {
 
   it('a type key must look like a key', () => {
     const db = oldDb();
-    migrate(db, MIGRATIONS);
+    migrate(db, upTo('015'));
     const add = (key: string) =>
       db
         .prepare(
@@ -92,7 +92,7 @@ describe('migration 003: lead types', () => {
   it('a fresh database gets the same schema', () => {
     const db = new Database(':memory:');
     db.pragma('foreign_keys = ON');
-    migrate(db, MIGRATIONS);
+    migrate(db, upTo('015'));
     const cols = (db.prepare('PRAGMA table_info(playbooks)').all() as { name: string }[]).map((c) => c.name);
     expect(cols).toEqual(expect.arrayContaining(['category', 'label', 'when_to_use', 'active', 'built_in', 'sort_order']));
   });
@@ -116,7 +116,7 @@ describe('migration 004: demo leads', () => {
 
   it("a demo lead's events, messages and row can be deleted; demo must be 0 or 1", () => {
     const db = db003();
-    migrate(db, MIGRATIONS);
+    migrate(db, upTo('015'));
     const id = Number(
       db.prepare(`INSERT INTO leads (source, external_id, phone, demo) VALUES ('bayut', 'demo-1', '+971500000101', 1)`).run().lastInsertRowid,
     );
@@ -166,5 +166,151 @@ describe('migration 013: inbound drops', () => {
     // A row is only ever written for a drop: a count is at least one.
     const zero = db.prepare("INSERT INTO inbound_drops (day, channel, reason, count) VALUES ('2026-11-10', 'whatsapp', 'not_allowlisted', 0)");
     expect(() => zero.run()).toThrow(/CHECK constraint failed/);
+  });
+});
+
+describe('migration 015: the leads core goes', () => {
+  const LEADS_CORE = ['lead_events', 'leads', 'messages', 'playbooks'];
+  // Lead-only settings keys 015 deletes; every other key stays.
+  const LEAD_ONLY_KEYS = ['auto_assign_round_robin'];
+  const FILE = join(MIGRATIONS, '015_drop_leads.sql');
+  const names = (db: Database.Database, type: 'table' | 'index' | 'trigger'): string[] =>
+    db.prepare("SELECT name FROM sqlite_master WHERE type = ? AND name NOT LIKE 'sqlite_%' ORDER BY name").pluck().all(type) as string[];
+  const rowsOf = (db: Database.Database, table: string): unknown[] =>
+    table === 'settings'
+      ? db.prepare(`SELECT * FROM settings WHERE key NOT IN (${LEAD_ONLY_KEYS.map(() => '?').join(', ')}) ORDER BY key`).all(...LEAD_ONLY_KEYS)
+      : db.prepare(`SELECT * FROM "${table}" ORDER BY rowid`).all();
+
+  /** A database as main left it before 015, with the leads core in use beside staff, sessions, settings and push. */
+  function before015(): Database.Database {
+    const db = new Database(':memory:');
+    db.pragma('foreign_keys = ON');
+    migrate(db, upTo('015'));
+    const staff = Number(
+      db
+        .prepare(
+          `INSERT INTO agents (first_name, last_name, email, whatsapp, role, title)
+           VALUES ('Quill', 'Ferro', 'quill@example.com', '+16025550141', 'admin', 'Office manager')`,
+        )
+        .run().lastInsertRowid,
+    );
+    db.prepare(
+      `INSERT INTO playbooks (category, label, system_prompt, opening_message, handover_message_to_lead, agent_message_template)
+       VALUES ('general', 'General', 'p', 'o', 'h', 'a')`,
+    ).run();
+    const lead = Number(
+      db
+        .prepare(
+          `INSERT INTO leads (source, external_id, phone, name, category, status, agent_id)
+           VALUES ('whatsapp', 'w-1', '+16025550142', 'Brio Tamsin', 'general', 'handed_over', ?)`,
+        )
+        .run(staff).lastInsertRowid,
+    );
+    db.prepare(`INSERT INTO messages (lead_id, direction, author, agent_id, text) VALUES (?, 'in', 'lead', NULL, 'hello')`).run(lead);
+    db.prepare(`INSERT INTO lead_events (lead_id, type, to_status, agent_id, actor) VALUES (?, 'assigned', 'handed_over', ?, 'admin')`).run(lead, staff);
+    db.prepare(`INSERT INTO sessions (id, role, agent_id, expires_at) VALUES ('sess-1', 'agent', ?, '2026-12-01T00:00:00.000Z')`).run(staff);
+    db.prepare(`INSERT INTO sessions (id, role, agent_id, expires_at) VALUES ('sess-2', 'admin', NULL, '2026-12-01T00:00:00.000Z')`).run();
+    db.prepare(
+      `INSERT INTO push_subscriptions (endpoint, p256dh, auth, role, agent_id) VALUES ('https://fcm.googleapis.com/fcm/send/q', 'p256', 'auth', 'agent', ?)`,
+    ).run(staff);
+    db.prepare(`INSERT INTO wa_sessions (owner, status, linked_number) VALUES ('business', 'linked', '+16025550100')`).run();
+    const setting = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)');
+    setting.run('llm_provider', '"openai"');
+    setting.run('ignore_numbers', '["+16025550143"]');
+    setting.run('auto_assign_round_robin', 'true');
+    setting.run('vapid_keys', '{"publicKey":"pub","privateKey":"priv"}');
+    return db;
+  }
+
+  it('015 drops the leads core and keeps staff, sessions, settings, WhatsApp sessions and push subscriptions', () => {
+    const db = before015();
+    const tablesBefore = names(db, 'table');
+    expect(tablesBefore).toEqual(expect.arrayContaining(LEADS_CORE));
+    const kept = tablesBefore.filter((t) => !LEADS_CORE.includes(t));
+    // The rule names these; every table from 007 on is kept too, so the whole remainder is compared row by row.
+    expect(kept).toEqual(expect.arrayContaining(['agents', 'sessions', 'settings', 'wa_sessions', 'push_subscriptions', 'schema_migrations']));
+    const keptRows = Object.fromEntries(kept.filter((t) => t !== 'schema_migrations').map((t) => [t, rowsOf(db, t)]));
+    expect(keptRows.agents).toHaveLength(1);
+    expect(keptRows.sessions).toHaveLength(2);
+    expect(keptRows.push_subscriptions).toHaveLength(1);
+    expect(keptRows.wa_sessions).toHaveLength(1);
+
+    expect(migrate(db, MIGRATIONS)).toContain('015_drop_leads.sql');
+
+    const tablesAfter = names(db, 'table');
+    for (const t of LEADS_CORE) expect(tablesAfter, t).not.toContain(t);
+    expect(tablesAfter).toEqual(kept);
+    for (const t of kept.filter((t) => t !== 'schema_migrations')) expect(rowsOf(db, t), t).toEqual(keptRows[t]);
+    // Only the lead-only key went: 011's send-gate keys and the rest stay with their values.
+    expect(db.prepare('SELECT key FROM settings ORDER BY key').pluck().all()).toEqual([
+      'ignore_numbers',
+      'llm_provider',
+      'outreach_batch_caps',
+      'outreach_paused',
+      'vapid_keys',
+    ]);
+    // Their indexes and triggers went with them.
+    expect(names(db, 'trigger').filter((n) => n.startsWith('lead_events'))).toEqual([]);
+    expect(names(db, 'index').filter((n) => /^(leads|messages|lead_events)_/.test(n))).toEqual([]);
+    expect(db.pragma('foreign_key_check')).toEqual([]);
+    // No kept table points at a dropped one.
+    for (const t of tablesAfter) {
+      const targets = db.prepare('SELECT "table" FROM pragma_foreign_key_list(?)').pluck().all(t) as string[];
+      expect(targets.filter((x) => LEADS_CORE.includes(x)), t).toEqual([]);
+    }
+  });
+
+  it("015 drops lead_events's append-only triggers before any table", () => {
+    expect(existsSync(FILE)).toBe(true);
+    // SQLite drops a table's triggers with it and its implicit delete fires none, so the order is checked on the text.
+    const statements = readFileSync(FILE, 'utf8')
+      .replace(/--.*$/gm, '')
+      .split(';')
+      .map((s) => s.replace(/\s+/g, ' ').trim())
+      .filter(Boolean);
+    const firstTableDrop = statements.findIndex((s) => /^DROP TABLE/i.test(s));
+    expect(firstTableDrop).toBeGreaterThan(-1);
+    for (const trigger of ['lead_events_no_update', 'lead_events_no_delete']) {
+      const at = statements.findIndex((s) => new RegExp(`^DROP TRIGGER (IF EXISTS )?${trigger}$`, 'i').test(s));
+      expect(at, trigger).toBeGreaterThan(-1);
+      expect(at, trigger).toBeLessThan(firstTableDrop);
+    }
+  });
+
+  it('015 runs on a fresh database', () => {
+    const db = openDb(':memory:');
+    expect(db.prepare('SELECT name FROM schema_migrations').pluck().all()).toContain('015_drop_leads.sql');
+    const tables = names(db, 'table');
+    for (const t of LEADS_CORE) expect(tables, t).not.toContain(t);
+    expect(tables).toEqual(expect.arrayContaining(['agents', 'sessions', 'settings', 'wa_sessions', 'push_subscriptions', 'conversations', 'inbound_drops']));
+    expect(names(db, 'trigger').filter((n) => n.startsWith('lead_events'))).toEqual([]);
+    expect(db.pragma('foreign_key_check')).toEqual([]);
+  });
+});
+
+describe('the migration runner', () => {
+  it('a migration that fails part-way leaves the schema, every row and schema_migrations as they were', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ld-mig-'));
+    dirs.push(dir);
+    writeFileSync(join(dir, '001_kept.sql'), "CREATE TABLE kept (id INTEGER PRIMARY KEY, v TEXT NOT NULL);\nINSERT INTO kept (v) VALUES ('one');\n");
+    const db = new Database(':memory:');
+    db.pragma('foreign_keys = ON');
+    expect(migrate(db, dir)).toEqual(['001_kept.sql']);
+
+    const schema = () => db.prepare('SELECT type, name, sql FROM sqlite_master ORDER BY type, name').all();
+    const rows = () => db.prepare('SELECT id, v FROM kept ORDER BY id').all();
+    const applied = () => db.prepare('SELECT name FROM schema_migrations ORDER BY name').pluck().all();
+    const before = { schema: schema(), rows: rows(), applied: applied() };
+
+    // Its first statements succeed; the last names a table that does not exist.
+    writeFileSync(
+      join(dir, '002_fails.sql'),
+      "CREATE TABLE half (id INTEGER PRIMARY KEY);\nINSERT INTO half (id) VALUES (1);\nINSERT INTO kept (v) VALUES ('two');\nUPDATE kept SET v = 'changed' WHERE id = 1;\nINSERT INTO no_such_table (id) VALUES (1);\n",
+    );
+    expect(() => migrate(db, dir)).toThrow(/no_such_table/);
+
+    expect(schema()).toEqual(before.schema);
+    expect(rows()).toEqual(before.rows);
+    expect(applied()).toEqual(before.applied);
   });
 });

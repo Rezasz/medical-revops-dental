@@ -20,7 +20,6 @@ const ROUTES = [
   { method: 'GET', url: '/api/settings' },
   { method: 'PUT', url: '/api/settings/llm', payload: { provider: 'openai', model: 'x' } },
   { method: 'POST', url: '/api/settings/llm/check', payload: { provider: 'openai', model: 'x' } },
-  { method: 'PUT', url: '/api/settings/auto-assign', payload: { enabled: true } },
   { method: 'PUT', url: '/api/settings/ignore-numbers', payload: { numbers: [] } },
 ] as const;
 
@@ -46,7 +45,6 @@ describe('GET /api/settings', () => {
     expect(body).toEqual({
       llm_provider: 'openai',
       llm_model: 'gpt-test',
-      auto_assign_round_robin: false,
       ignore_numbers: [],
       connectors: [
         { role: 'pms', label: 'Practice management', integration_id: null, name: null, state: 'missing', last_tested_at: null, last_error_class: null, last_test_summary: null },
@@ -140,16 +138,6 @@ describe('POST /api/settings/llm/check', () => {
   });
 });
 
-describe('PUT /api/settings/auto-assign', () => {
-  it('saves the toggle and returns settings', async () => {
-    const { t, cookie } = await admin();
-    const res = await t.app.inject({ method: 'PUT', url: '/api/settings/auto-assign', headers: { cookie }, payload: { enabled: true } });
-    expect(res.json<SettingsResponse>().auto_assign_round_robin).toBe(true);
-    expect(getSettings(t.db).auto_assign_round_robin).toBe(true);
-    const bad = await t.app.inject({ method: 'PUT', url: '/api/settings/auto-assign', headers: { cookie }, payload: { enabled: 'yes' } });
-    expect(bad.statusCode).toBe(400);
-  });
-});
 
 describe('PUT /api/settings/ignore-numbers', () => {
   it('normalises to E.164 and removes duplicates', async () => {

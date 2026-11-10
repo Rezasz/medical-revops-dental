@@ -9,7 +9,6 @@ const member: StaffMember = {
   last_name: 'Ecker',
   email: 'rowan.ecker@example.com',
   whatsapp: '+16025550177',
-  categories: [],
   active: true,
   last_assigned_at: null,
   created_at: '2026-11-10T15:00:00.000Z',

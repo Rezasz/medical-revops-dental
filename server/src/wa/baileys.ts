@@ -20,7 +20,7 @@ export function createBaileysFactory(log: Logger): SocketFactory {
     const { state, saveCreds } = await useMultiFileAuthState(authDir);
     const sock = makeWASocket({
       auth: state,
-      browser: Browsers.ubuntu('Lead Desk'),
+      browser: Browsers.ubuntu('Medical RevOps'),
       // Silent: Baileys' own logs can carry message content.
       logger: pino({ level: 'silent' }),
       markOnlineOnConnect: false,

@@ -64,13 +64,7 @@ export type SendResult = { ok: true; wa_message_id: string } | { ok: false; erro
 export interface WaSender {
   status(): WaSessionView;
   isOnWhatsApp(phone: string): Promise<boolean>;
-  /**
-   * Sends to a lead's phone and stores the message (direction out, given author).
-   * Checks isOnWhatsApp before the first message to the number and sets attention_reason
-   * (not_on_whatsapp) when it is not. Applies typing 1–3 s and the rate limits.
-   */
-  sendToLead(leadId: number, text: string, author: 'ai' | 'admin' | 'system'): Promise<SendResult>;
-  /** Sends to any number without storing or logging the text (PINs, agent handovers, admin alerts). */
+  /** Sends to any number without storing or logging the text: staff PINs, and the WhatsApp provider behind the gate. */
   sendToNumber(phone: string, text: string): Promise<SendResult>;
 }
 

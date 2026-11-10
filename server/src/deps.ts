@@ -1,8 +1,6 @@
 import type {
   AgentPins,
-  AiEngine,
   ChatModel,
-  Handover,
   Notifier,
   WaSender,
   WaSessions,
@@ -33,12 +31,10 @@ export interface AppDeps {
   chatModel: ChatModel;
   connectors: ConnectorRegistry;
   channels: ChannelRegistry;
-  ai: AiEngine;
   /** the assistant's turn over a conversation (FD-30; a no-op until then) */
   assistant: AssistantRunner;
   /** runs the assistant after an inbound message, one turn per conversation at a time (FD-22) */
   assistantTrigger: AssistantTrigger;
-  handover: Handover;
   pins: AgentPins;
   notifier: Notifier;
 }

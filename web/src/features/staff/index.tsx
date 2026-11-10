@@ -1,11 +1,10 @@
-import { type Category, type PinIssueResult, type StaffInput, type StaffMember, type StaffRole } from '@contracts';
+import { type PinIssueResult, type StaffInput, type StaffMember, type StaffRole } from '@contracts';
 import { Check, Copy, KeyRound, LockKeyhole, Pencil, Plus } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useSession } from '../../app/session';
 import { api, errorMessage } from '../../lib/api';
 import { fullTime } from '../../lib/format';
-import { Avatar, Button, Card, CategoryTag, Chip, Empty, Field, Notice, Select, Spinner, Tag, Toast, Toggle, typeIcon, useAction } from '../../ui';
-import { choosable, useLeadTypes } from '../../lib/leadTypes';
+import { Avatar, Button, Card, Empty, Field, Notice, Select, Spinner, Tag, Toast, Toggle, useAction } from '../../ui';
 import './staff.css';
 
 /** Where the PIN went. The server never returns a PIN, only whether the WhatsApp send worked. */
@@ -143,7 +142,7 @@ export function AgentCard({
   return (
     <Card className={`agent-card ${agent.active || agent.demo ? '' : 'agent-card--inactive'}`}>
       <div className="agent-card__top">
-        <Avatar name={name} size={44} category={agent.categories[0] ?? null} />
+        <Avatar name={name} size={44} />
         <div className="agent-card__who">
           <strong dir="auto">{name}</strong>
           {agent.title && <span className="muted small">{agent.title}</span>}
@@ -153,9 +152,6 @@ export function AgentCard({
           </span>
           <div className="tags">
             {agent.role === 'admin' && <Tag tone="plum">Admin</Tag>}
-            {agent.categories.map((c) => (
-              <CategoryTag key={c} category={c} />
-            ))}
             {/* A demo agent is read-only and never signs in: its PIN state means nothing. */}
             {agent.demo ? (
               <Tag tone="plum">Demo</Tag>
@@ -233,7 +229,6 @@ interface FormState {
   last_name: string;
   email: string;
   whatsapp: string;
-  categories: Category[];
   active: boolean;
   role: StaffRole;
   title: string;
@@ -247,7 +242,6 @@ function toInput(f: FormState): StaffInput {
     last_name: f.last_name.trim(),
     email: f.email.trim(),
     whatsapp: f.whatsapp.trim(),
-    categories: f.categories,
     active: f.active,
     role: f.role,
     title: blankToNull(f.title),
@@ -260,19 +254,12 @@ function AgentForm({ agent, onDone }: { agent: StaffMember | null; onDone: () =>
     last_name: agent?.last_name ?? '',
     email: agent?.email ?? '',
     whatsapp: agent?.whatsapp ?? '',
-    categories: agent?.categories ?? [],
     active: agent?.active ?? true,
     role: agent?.role ?? 'staff',
     title: agent?.title ?? '',
   });
   const [created, setCreated] = useState<{ member: StaffMember; pin: PinIssueResult } | null>(null);
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF((s) => ({ ...s, [k]: v }));
-  const types = useLeadTypes();
-  const toggleCategory = (c: Category) =>
-    set(
-      'categories',
-      f.categories.includes(c) ? f.categories.filter((x) => x !== c) : types.map((t) => t.category).filter((x) => x === c || f.categories.includes(x)),
-    );
 
   const save = useAction(async () => {
     if (agent) {
@@ -335,16 +322,6 @@ function AgentForm({ agent, onDone }: { agent: StaffMember | null; onDone: () =>
             hint="With country code, e.g. +16025550123. They sign in with it."
             autoComplete="off"
           />
-          <div className="field">
-            <span className="field__label">Categories</span>
-            <div className="tags">
-              {choosable(types, f.categories).map(({ category: c, label }) => (
-                <Chip key={c} icon={typeIcon(c)} selected={f.categories.includes(c)} onClick={() => toggleCategory(c)}>
-                  {label}
-                </Chip>
-              ))}
-            </div>
-          </div>
           <Select label="Role" value={f.role} onChange={(v) => set('role', v)} options={ROLE_OPTIONS} />
           <Toggle checked={f.active} onChange={(v) => set('active', v)} label="Active" />
           {save.error && <Notice tone="error">{save.error}</Notice>}

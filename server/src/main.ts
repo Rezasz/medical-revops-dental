@@ -1,5 +1,4 @@
 import { join } from 'node:path';
-import { ensureSeedPlaybooks } from './ai/index.js';
 import { buildApp, createLogger, createStubServices } from './app.js';
 import { seedChannelsFromEnv } from './channels/seed.js';
 import { seedConnectorsFromEnv } from './connectors/seed.js';
@@ -16,7 +15,6 @@ const log = createLogger(env);
 const db = openDb(join(env.DATA_DIR, 'lead-desk.sqlite'));
 loadDemoOffset(db);
 initSettings(db, { llm_provider: env.LLM_PROVIDER, llm_model: env.LLM_MODEL });
-ensureSeedPlaybooks(db);
 const seeded = seedInstallProfile(db, env.INSTALL_PROFILE);
 // Indexes into the seed list and staff ids only: never a name or a number in the log.
 if (seeded.skipped.length > 0) log.warn({ skipped: seeded.skipped }, 'seed_skipped');

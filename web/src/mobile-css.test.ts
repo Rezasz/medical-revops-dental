@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DESK_SPLIT_QUERY, SIDEBAR_QUERY } from './lib/useMediaQuery';
 
@@ -50,15 +50,40 @@ describe('desktop layout stays off the phone', () => {
     expect(rule(inside, '.drawer-backdrop')).toMatch(/display:\s*none/);
   });
 
-  it('shows both playground panes only at desktop width', () => {
-    const { inside, outside } = splitMedia(css('./features/playground/playground.css'), DESK);
-    expect(inside).toContain('.playground__pane[hidden]');
-    expect(outside).not.toContain('.playground__pane[hidden]');
+  it('opens the patients split view at the width the code switches at', () => {
+    const { inside, outside } = splitMedia(css('./features/patients/patients.css'), DESK_SPLIT_QUERY);
+    expect(inside).toContain('.patients-desk--open {');
+    expect(outside).not.toContain('.patients-desk--open {');
   });
+});
 
-  it('opens the leads split view at the width the code switches at', () => {
-    const { inside } = splitMedia(css('./features/leads/leads.css'), DESK_SPLIT_QUERY);
-    expect(inside).toContain('.leads-desk {');
+/** Every stylesheet a module under `dir` imports, recursively, as URLs. */
+function importedCss(dir: URL): URL[] {
+  const out: URL[] = [];
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    if (e.isDirectory()) out.push(...importedCss(new URL(`${e.name}/`, dir)));
+    else if (/\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name)) {
+      const module = new URL(e.name, dir);
+      for (const m of readFileSync(module, 'utf8').matchAll(/^import\s+['"](\.[^'"]+\.css)['"]/gm)) out.push(new URL(m[1]!, module));
+    }
+  }
+  return out;
+}
+
+describe('patients page', () => {
+  it('the patients page loads its search box and filter row styles', () => {
+    // What the page gets: the app-wide styles.css (main.tsx imports it), and whatever its own modules import. A rule
+    // moved to a stylesheet the page does not load is not found.
+    const own = importedCss(new URL('./features/patients/', import.meta.url));
+    expect(own.length).toBeGreaterThan(0);
+    const loaded = [css('./styles.css'), ...[...new Set(own.map(String))].map((u) => readFileSync(new URL(u), 'utf8'))].join('\n');
+    // The search icon sits inside the box, and the input leaves room for it.
+    expect(rule(loaded, '.topbar-search svg')).toMatch(/position:\s*absolute/);
+    expect(rule(loaded, '.topbar-search input')).toMatch(/padding-left:\s*40px|padding:\s*\S+\s+\S+\s+\S+\s+40px/);
+    // The filter chips are a spaced row that scrolls sideways on a phone.
+    const chips = rule(loaded, '.chips-row');
+    expect(chips).toMatch(/display:\s*flex/);
+    expect(chips).toMatch(/overflow-x:\s*auto/);
   });
 });
 
@@ -69,15 +94,8 @@ describe('iPhone fit', () => {
     expect(Number(size)).toBeGreaterThanOrEqual(16);
   });
 
-  it('the lead composer sits flush with the bottom edge, leaving no gap for the conversation to show through', () => {
-    const wrap = rule(css('./features/leads/leads.css'), '.composer-wrap');
-    // The home-indicator strip is covered by the composer's own opaque background, not left empty below it.
-    expect(wrap).toMatch(/bottom:\s*0\s*;/);
-    // Its own 16px bottom padding stays, with the inset added to it.
-    expect(wrap).toMatch(/padding(-bottom)?:[^;]*calc\(16px \+ env\(safe-area-inset-bottom\)\)/);
-    expect(wrap).toMatch(/background:\s*var\(--bg\)/);
-    // The phone has no bottom tab bar any more, so nothing may offset from one.
-    for (const file of ['./styles.css', './features/leads/leads.css', './features/staff/staff.css', './features/playbooks/playbooks.css']) {
+  it('nothing offsets from the bottom tab bar the phone no longer has', () => {
+    for (const file of ['./styles.css', './features/staff/staff.css']) {
       expect(css(file), file).not.toMatch(/tabbar/);
     }
   });

@@ -1,4 +1,3 @@
-import { createAiEngine } from './ai/index.js';
 import { createAssistantTrigger, noopAssistant } from './assistant/trigger.js';
 import { createAgentPins } from './auth/pins.js';
 import { drainInbound } from './channels/inbound.js';
@@ -9,7 +8,6 @@ import { startPromiseSweeper } from './conversations/promises.js';
 import type { AppDeps } from './deps.js';
 import { startOptOutRetry } from './gate/optOut.js';
 import { reconcileReservedSends } from './gate/reconcile.js';
-import { createHandover } from './handover/index.js';
 import { parseSettingsKey } from './integrations/crypto.js';
 import { createChatModel } from './llm/index.js';
 import { createNotifier } from './push/index.js';
@@ -36,12 +34,10 @@ export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
     deps.connectors = createConnectorRegistry({ db: deps.db, env: deps.env, settingsKey: parseSettingsKey(deps.env.SETTINGS_KEY), log: deps.log });
   }
   deps.channels = createChannelRegistry(deps);
-  deps.ai = createAiEngine(deps);
   // The assistant is FD-30's; until then its turn is a no-op. The trigger is not a background job: main.ts stops it
   // before it drains the inbound handlers.
   deps.assistant = noopAssistant;
   deps.assistantTrigger = createAssistantTrigger(deps);
-  deps.handover = createHandover(deps);
   deps.pins = createAgentPins(deps);
   deps.notifier = createNotifier(deps);
 }

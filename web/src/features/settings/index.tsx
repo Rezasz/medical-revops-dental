@@ -1,10 +1,9 @@
 import type { CheckResult, ConnectorStatus, LlmProvider, SettingsResponse } from '@contracts';
-import { FlaskConical, Server, Shuffle, Sparkles, UserX } from 'lucide-react';
+import { Server, Sparkles, UserX } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link } from '../../app/router';
 import { sessionView, useSession } from '../../app/session';
 import { api, errorMessage } from '../../lib/api';
-import { Button, Card, Field, Notice, SectionLabel, Select, SettingRow, Spinner, Tag, Toggle, useAction } from '../../ui';
+import { Button, Card, Field, Notice, SectionLabel, Select, SettingRow, Spinner, Tag, useAction } from '../../ui';
 import type { Tone } from '../../lib/format';
 import { MyWhatsApp } from './MyWhatsApp';
 import { NotificationsRow } from './Notifications';
@@ -60,12 +59,9 @@ function AdminSettings({ onSignOut }: { onSignOut: () => void }) {
       <SectionLabel>Connections</SectionLabel>
       <LlmCard settings={settings} onSaved={setSettings} />
       <ConnectorsCard settings={settings} />
-      <PlaygroundRow />
       <SectionLabel>WhatsApp</SectionLabel>
       <MyWhatsApp />
       <IgnoreCard settings={settings} onSaved={setSettings} />
-      <SectionLabel>Leads</SectionLabel>
-      <AutoAssignCard settings={settings} onChange={setSettings} />
       <Card>
         <Button variant="secondary" block onClick={onSignOut}>
           Sign out
@@ -151,28 +147,6 @@ function LlmCard({ settings, onSaved }: { settings: SettingsResponse; onSaved: (
   );
 }
 
-function AutoAssignCard({ settings, onChange }: { settings: SettingsResponse; onChange: (s: SettingsResponse) => void }) {
-  const toggle = useAction(async (enabled: boolean) => onChange(await api('PUT /api/settings/auto-assign', { body: { enabled } })));
-  return (
-    <SettingRow
-      icon={Shuffle}
-      tone="teal"
-      title="Auto-assign"
-      sub="Round-robin among the agents for the lead's type"
-      right={
-        <Toggle
-          checked={settings.auto_assign_round_robin}
-          disabled={toggle.busy}
-          onChange={(v) => void toggle.run(v)}
-          label={<span className="sr-only">Round-robin among the agents for the lead's type</span>}
-        />
-      }
-    >
-      {toggle.error && <span className="field__error">{toggle.error}</span>}
-    </SettingRow>
-  );
-}
-
 const CONNECTOR_STATES: Record<ConnectorStatus['state'], { label: string; tone: Tone }> = {
   missing: { label: 'Not set up', tone: 'muted' },
   disabled: { label: 'Off', tone: 'muted' },
@@ -199,24 +173,6 @@ function ConnectorsCard({ settings }: { settings: SettingsResponse }) {
     </>
   );
 }
-
-function PlaygroundRow() {
-  return (
-    <SettingRow
-      icon={FlaskConical}
-      tone="gold"
-      title="Playground"
-      sub="Chat with the AI and run the property tools by hand"
-      right={
-        <Link to="/playground" className="btn btn--small btn--secondary">
-          Open
-        </Link>
-      }
-    />
-  );
-}
-
-
 
 function IgnoreCard({ settings, onSaved }: { settings: SettingsResponse; onSaved: (s: SettingsResponse) => void }) {
   const [text, setText] = useState(settings.ignore_numbers.join('\n'));

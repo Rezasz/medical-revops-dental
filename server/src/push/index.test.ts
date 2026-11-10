@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { PushRecipient } from '../contracts.js';
+import { recordInbound, updateConversation } from '../conversations/core.js';
 import { listPushSubscriptions, savePushSubscription, type Db } from '../db/index.js';
-import { captureLogger, freezeClock, makeDeps, seedAgent, seedLead, type TestDeps, type TmpDb } from '../../test/helpers.js';
+import { captureLogger, freezeClock, makeDeps, seedAgent, type TestDeps, type TmpDb } from '../../test/helpers.js';
 import { setDemoOffsetMs } from '../lib/clock.js';
 import { allowedEndpoint, createNotifier, type PushSend, type PushTransport } from './index.js';
 
@@ -40,12 +41,18 @@ describe('notifier', () => {
     device(deps.db, { role: 'admin' }, 'https://web.push.apple.com/b');
     const agent = seedAgent(deps.db);
     device(deps.db, { role: 'agent', agent_id: agent.id }, 'https://fcm.googleapis.com/fcm/send/agent');
-    seedLead(deps.db, { status: 'needs_agent' });
+    // One conversation nobody holds and one the agent holds: the badge is each recipient's Mine plus Unassigned.
+    recordInbound(deps.db, { channel: 'sms', address: '+16025550111', body: 'hello', provider_message_id: 'n-1' });
+    const held = recordInbound(deps.db, { channel: 'sms', address: '+16025550112', body: 'hello', provider_message_id: 'n-2' }).conversation;
+    updateConversation(deps.db, held.id, { assignee_id: agent.id }, { kind: 'staff', id: agent.id });
     const t = recorder();
     const sent = await createNotifier(deps, t).notify({ role: 'admin' }, MSG);
     expect(sent).toBe(2);
     expect(t.sends.map((s) => s.sub.endpoint)).toEqual(['https://fcm.googleapis.com/fcm/send/a', 'https://web.push.apple.com/b']);
     expect(JSON.parse(t.sends[0]!.payload)).toEqual({ ...MSG, badge: 1 });
+    const toAgent = recorder();
+    await createNotifier(deps, toAgent).notify({ role: 'agent', agent_id: agent.id }, MSG);
+    expect(JSON.parse(toAgent.sends[0]!.payload)).toEqual({ ...MSG, badge: 2 });
     expect(t.sends[0]!.vapid.subject).toBe('https://prima.example.test');
     expect(t.sends[0]!.vapid.publicKey).toMatch(/^[A-Za-z0-9_-]{80,90}$/);
   });

@@ -115,15 +115,15 @@
     "id": "routes-forget-reload",
     "file": "server/src/routes/integrations.ts",
     "find": "    if (kind === 'connector') deps.connectors.reload();",
-    "replace": "    void deps.connectors;",
+    "replace": "    void 0;",
     "test": "server/src/connectors/registry.test.ts"
   },
   {
     "id": "playground-offers-write-tools",
-    "file": "server/src/routes/playground.ts",
+    "file": "server/src/routes/integrations.ts",
     "find": "      if (spec.kind !== 'read') continue;",
     "replace": "      if (spec.kind === undefined) continue;",
-    "test": "server/src/routes/playground.test.ts"
+    "test": "server/src/routes/integrations-tools.test.ts"
   },
   {
     "id": "seed-not-idempotent",
@@ -218,10 +218,10 @@
   },
   {
     "id": "playground-offers-missing-roles",
-    "file": "server/src/routes/playground.ts",
+    "file": "server/src/routes/integrations.ts",
     "find": "    if (status.state === 'missing' || status.state === 'disabled') continue;\n",
     "replace": "    if (status.state === 'disabled') continue;\n",
-    "test": "server/src/routes/playground.test.ts"
+    "test": "server/src/routes/integrations-tools.test.ts"
   },
   {
     "id": "contract-check-ignores-missing",
@@ -232,17 +232,17 @@
   },
   {
     "id": "playground-drops-error-code",
-    "file": "server/src/routes/playground.ts",
+    "file": "server/src/routes/integrations.ts",
     "find": "{ ok: false, error: result.code, ms }",
     "replace": "{ ok: false, error: 'unavailable', ms }",
-    "test": "server/src/routes/playground.test.ts"
+    "test": "server/src/routes/integrations-tools.test.ts"
   },
   {
     "id": "playground-ignores-disconnect",
-    "file": "server/src/routes/playground.ts",
+    "file": "server/src/routes/integrations.ts",
     "find": ".call(name, args, AbortSignal.any([AbortSignal.timeout(CALL_TIMEOUT_MS), gone.signal]))",
     "replace": ".call(name, args, AbortSignal.timeout(CALL_TIMEOUT_MS))",
-    "test": "server/src/routes/playground.test.ts"
+    "test": "server/src/routes/integrations-tools.test.ts"
   },
   {
     "id": "rereview-refusal-blamed-on-any-error",
@@ -285,5 +285,12 @@
     "find": "        } while (cursor && pages < MAX_LIST_PAGES && tools.length < MAX_LISTED_TOOLS);\n        if (cursor || tools.length > MAX_LISTED_TOOLS) code = 'unavailable';\n",
     "replace": "        } while (cursor);\n",
     "test": "server/src/connectors/client.test.ts"
+  },
+  {
+    "id": "tool-call-400-echoes-the-body",
+    "file": "server/src/routes/integrations.ts",
+    "find": "      const body = callBody.safeParse(req.body);\n      if (!body.success) return invalid(reply, body.error);\n",
+    "replace": "      const body = callBody.safeParse(req.body);\n      if (!body.success) return sendError(reply, 400, 'invalid_request', JSON.stringify(req.body));\n",
+    "test": "server/src/routes/integrations-tools.test.ts"
   }
 ]

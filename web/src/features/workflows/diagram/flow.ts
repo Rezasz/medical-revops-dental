@@ -1,9 +1,17 @@
-import type { PlaybookInput } from '@contracts';
-
 /**
- * A BPMN-style picture of what happens to a lead of one type, drawn from its playbook. It is read-only: the order
+ * A BPMN-style picture of what happens to a lead of one type, drawn from that type's setup. It is read-only: the order
  * of the questions is the AI's choice, so the diagram shows the steps the server enforces, not a script.
+ * Kept from the retired lead-type editor (FD-92) to be generalised for workflow diagrams.
  */
+
+/** What the renderer draws: the shape the retired lead-type editor passed in, unchanged. */
+export interface FlowInput {
+  label: string;
+  fields: { key: string; label: string; required: boolean }[];
+  opening_message: string;
+  handover_message_to_lead: string;
+  agent_message_template: string;
+}
 
 export type FlowNode =
   | { kind: 'start' | 'end'; id: string; x: number; y: number; label: string[]; tone?: 'won' | 'lost' }
@@ -84,7 +92,7 @@ export function truncate(text: string, max: number): string {
   return t.length <= max ? t : `${t.slice(0, max - 1)}…`;
 }
 
-export function buildFlow(playbook: Pick<PlaybookInput, 'label' | 'fields' | 'opening_message' | 'handover_message_to_lead' | 'agent_message_template'>): Flow {
+export function buildFlow(input: FlowInput): Flow {
   const nodes: FlowNode[] = [];
   const edges: FlowEdge[] = [];
   const lanes: FlowLane[] = [];
@@ -108,8 +116,8 @@ export function buildFlow(playbook: Pick<PlaybookInput, 'label' | 'fields' | 'op
   nodes.push({ kind: 'start', id: 'start-portal', x: portalX, y: startY, label: ['Bayut / Property Finder'] });
   nodes.push({ kind: 'start', id: 'start-wa', x: waX, y: startY, label: ['WhatsApp message'] });
   const tasksY = startY + EVENT_R + 30;
-  task('opening', 'send', portalX, tasksY, 136, 'Send opening', 'from the playbook', playbook.opening_message);
-  task('classify', 'task', waX, tasksY, 136, 'AI picks a type', `this one: ${playbook.label || 'unnamed'}`);
+  task('opening', 'send', portalX, tasksY, 136, 'Send opening', 'from the template', input.opening_message);
+  task('classify', 'task', waX, tasksY, 136, 'AI picks a type', `this one: ${input.label || 'unnamed'}`);
   nodes.push({ kind: 'end', id: 'end-personal', x: 356, y: tasksY + TASK_H / 2, label: ['Not a', 'lead'] });
   edges.push({ id: 'e-portal', points: [[portalX, startY + EVENT_R], [portalX, tasksY]] });
   edges.push({ id: 'e-wa', points: [[waX, startY + EVENT_R], [waX, tasksY]] });
@@ -117,12 +125,12 @@ export function buildFlow(playbook: Pick<PlaybookInput, 'label' | 'fields' | 'op
   const lane1H = tasksY + TASK_H + 20 - top;
   lanes.push({ id: 'lane-lead', title: 'Lead', y: top, h: lane1H, tone: 'accent' });
 
-  // Lane 2: the AI asks the playbook's fields until every required one is answered.
+  // Lane 2: the AI asks the type's fields until every required one is answered.
   top += lane1H;
   const subTop = top + 22;
   const subW = 222;
   const subX = MAIN_X - subW / 2;
-  const rows: FlowRow[] = playbook.fields.map((f) => ({ label: truncate(f.label || f.key || 'Unnamed field', 20), full: f.label || f.key, required: f.required }));
+  const rows: FlowRow[] = input.fields.map((f) => ({ label: truncate(f.label || f.key || 'Unnamed field', 20), full: f.label || f.key, required: f.required }));
   const boundaryLabels = [
     ['Admin types', 'AI pauses'],
     ['Complaint or', 'haggling → admin'],
@@ -150,7 +158,7 @@ export function buildFlow(playbook: Pick<PlaybookInput, 'label' | 'fields' | 'op
   task('qualify', 'task', MAIN_X, qualY, MAIN_W, 'Mark qualified', 'AI calls mark_qualified');
   edges.push({ id: 'e-yes', label: 'yes', points: [[MAIN_X, g1Y + GATE_R], [MAIN_X, qualY]] });
   const lane2H = qualY + TASK_H + 18 - top;
-  lanes.push({ id: 'lane-ai', title: `AI · ${truncate(playbook.label || 'Unnamed', 22)}`, y: top, h: lane2H, tone: 'warning' });
+  lanes.push({ id: 'lane-ai', title: `AI · ${truncate(input.label || 'Unnamed', 22)}`, y: top, h: lane2H, tone: 'warning' });
 
   // Lane 3: the server finds an agent, or asks the admin for one.
   top += lane2H;
@@ -163,7 +171,7 @@ export function buildFlow(playbook: Pick<PlaybookInput, 'label' | 'fields' | 'op
   const assignY = needY + TASK_H + 22;
   task('assign', 'task', SIDE_X, assignY, SIDE_W, 'Admin assigns');
   edges.push({ id: 'e-need', points: [[SIDE_X, needY + TASK_H], [SIDE_X, assignY]] });
-  task('handover', 'send', MAIN_X, assignY, MAIN_W, 'Hand over', 'agent and lead messaged; AI stops', `To the lead:\n${playbook.handover_message_to_lead}\n\nTo the agent:\n${playbook.agent_message_template}`);
+  task('handover', 'send', MAIN_X, assignY, MAIN_W, 'Hand over', 'agent and lead messaged; AI stops', `To the lead:\n${input.handover_message_to_lead}\n\nTo the agent:\n${input.agent_message_template}`);
   edges.push({ id: 'e-agent-yes', label: 'yes', points: [[MAIN_X, g2Y + GATE_R], [MAIN_X, assignY]] });
   edges.push({ id: 'e-assign', points: [[SIDE_X - SIDE_W / 2, assignY + TASK_H / 2], [MAIN_X + MAIN_W / 2, assignY + TASK_H / 2]] });
   const lane3H = assignY + TASK_H + 18 - top;

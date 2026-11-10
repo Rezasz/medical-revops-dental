@@ -2,6 +2,8 @@
 // says whether each one is set, never its value.
 
 import type { IsoTime } from './common.js';
+import type { ConnectorStatus } from './connectors.js';
+import type { LlmProvider, ToolDef } from './llm.js';
 
 export type IntegrationKind = 'llm' | 'channel' | 'connector';
 export type IntegrationStatus = 'untested' | 'ok' | 'error';
@@ -73,3 +75,32 @@ export const INTEGRATIONS_ROUTES = [
   'POST /api/integrations/:id/disable',
   'POST /api/integrations/:id/test',
 ] as const satisfies readonly (keyof IntegrationsApi)[];
+
+/** The admin's view of the connectors' read tools (FD-12; moved here from the retired playground by FD-92). */
+export interface IntegrationToolsResponse {
+  llm_provider: LlmProvider;
+  llm_model: string;
+  connectors: ConnectorStatus[];
+  /** named <role>__<tool>, with the tool's input JSON schema as parameters; write tools are never listed */
+  tools: ToolDef[];
+}
+
+export interface IntegrationToolCallRequest {
+  /** <role>__<tool>, one of IntegrationToolsResponse.tools */
+  name: string;
+  arguments: Record<string, unknown>;
+}
+
+/** `result` is the tool's output as JSON, parsed by the role contract; `error` is a connector error code. */
+export type IntegrationToolCallResponse = { ok: true; result: string; ms: number } | { ok: false; error: string; ms: number };
+
+// A list of their own: they keep the app's error handler and a guard before the handler, unlike the store's routes above.
+export interface IntegrationToolsApi {
+  'GET /api/integrations/tools': { res: IntegrationToolsResponse };
+  'POST /api/integrations/tools/call': { body: IntegrationToolCallRequest; res: IntegrationToolCallResponse };
+}
+
+export const INTEGRATION_TOOLS_ROUTES = [
+  'GET /api/integrations/tools',
+  'POST /api/integrations/tools/call',
+] as const satisfies readonly (keyof IntegrationToolsApi)[];

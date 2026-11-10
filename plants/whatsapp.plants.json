@@ -110,5 +110,12 @@
     "find": "      if (ignoredNumber(phone)) return;\n",
     "replace": "",
     "test": "server/src/wa/inbound.test.ts"
+  },
+  {
+    "id": "linked-device-named-lead-desk",
+    "file": "server/src/wa/baileys.ts",
+    "find": "Browsers.ubuntu('Medical RevOps')",
+    "replace": "Browsers.ubuntu('Lead Desk')",
+    "test": "server/src/no-real-estate.test.ts"
   }
 ]

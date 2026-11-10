@@ -1,10 +1,12 @@
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { auditActorOf, recordAudit } from '../audit/index.js';
-import type { IntegrationsResponse, IntegrationView } from '../contracts.js';
-import { tx } from '../db/index.js';
+import type { IntegrationsResponse, IntegrationToolCallResponse, IntegrationToolsResponse, IntegrationView, ToolDef } from '../contracts.js';
+import { roleContract, type ConnectorRole, type ToolInput, type ToolName } from '../connectors/roles.js';
+import { getSettings, tx } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
 import { intParam, requireAdmin, sendError } from '../http.js';
+import { realNowMs } from '../lib/clock.js';
 import { parseSettingsKey } from '../integrations/crypto.js';
 import {
   clearSecret,
@@ -63,6 +65,36 @@ const secretValue = z
   .max(4096)
   .refine((v) => !LONE_SURROGATE.test(v) && !CONTROL.test(v) && v === v.trim());
 const secretBody = z.object({ value: secretValue }).strict();
+
+const CALL_TIMEOUT_MS = 30_000;
+const callBody = z.object({
+  name: z.string().trim().min(1).max(200),
+  arguments: z.record(z.string(), z.unknown()),
+});
+
+interface ConnectorReadTool {
+  def: ToolDef;
+  role: ConnectorRole;
+  tool: string;
+}
+
+/**
+ * The read tools of each role whose connector is enabled, named <role>__<tool>. Write tools are never offered here:
+ * the assistant's action catalog runs them, with a dry run (FD-29).
+ */
+function connectorReadTools(deps: AppDeps): ConnectorReadTool[] {
+  const out: ConnectorReadTool[] = [];
+  for (const status of deps.connectors.status()) {
+    if (status.state === 'missing' || status.state === 'disabled') continue;
+    const role = status.role as ConnectorRole;
+    for (const [tool, spec] of Object.entries(roleContract(role).tools)) {
+      if (spec.kind !== 'read') continue;
+      const parameters = z.toJSONSchema(spec.input, { io: 'input' }) as Record<string, unknown>;
+      out.push({ role, tool, def: { name: `${role}__${tool}`, description: spec.description, parameters } });
+    }
+  }
+  return out;
+}
 
 /** Names the fields only: a body here may hold a secret, so nothing that was sent is echoed. */
 function invalid(reply: FastifyReply, error: z.ZodError): FastifyReply {
@@ -241,4 +273,45 @@ export async function integrationRoutes(app: FastifyInstance, deps: AppDeps): Pr
       }
     });
   });
+
+  // The connectors' read tools (FD-12), outside the scope above: they keep the app's error handler, as they had in
+  // the retired playground (FD-92 moved them here). The Integrations screen gives them a UI again (FD-83).
+  const admin = { preHandler: requireAdmin };
+
+  app.get('/api/integrations/tools', admin, async (): Promise<IntegrationToolsResponse> => {
+    const { llm_provider, llm_model } = getSettings(db);
+    return { llm_provider, llm_model, connectors: deps.connectors.status(), tools: connectorReadTools(deps).map((t) => t.def) };
+  });
+
+  app.post(
+    '/api/integrations/tools/call',
+    { ...admin, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } },
+    async (req, reply): Promise<IntegrationToolCallResponse | FastifyReply> => {
+      const body = callBody.safeParse(req.body);
+      if (!body.success) return invalid(reply, body.error);
+      // Only what the list offers: a write tool, or a tool of a role without an enabled connector, is unknown here.
+      const offered = connectorReadTools(deps).find((t) => t.def.name === body.data.name);
+      const client = offered ? deps.connectors.forRole(offered.role) : null;
+      if (!offered || !client) return sendError(reply, 404, 'not_found', 'unknown tool');
+      const { role, tool } = offered;
+      const started = realNowMs();
+      // The name was matched against the contract above, and the client parses the arguments by the tool's own schema.
+      const name = tool as ToolName<typeof role>;
+      const args = body.data.arguments as ToolInput<typeof role, typeof name>;
+      // A caller that goes away ends the call: nobody is left to read its answer.
+      const gone = new AbortController();
+      const onClose = (): void => {
+        if (!reply.raw.writableEnded) gone.abort();
+      };
+      reply.raw.once('close', onClose);
+      const result = await client
+        .call(name, args, AbortSignal.any([AbortSignal.timeout(CALL_TIMEOUT_MS), gone.signal]))
+        .finally(() => reply.raw.off('close', onClose));
+      const ms = realNowMs() - started;
+      // The role and the tool's name only: arguments and results hold patient details.
+      recordAudit(db, { actor: auditActorOf(req.user), action: 'connector.call', detail: { role, tool } });
+      req.log.info({ role, tool, ok: result.ok, ...(result.ok ? {} : { code: result.code }), ms }, 'connector tool call');
+      return result.ok ? { ok: true, result: JSON.stringify(result.value), ms } : { ok: false, error: result.code, ms };
+    },
+  );
 }

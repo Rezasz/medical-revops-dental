@@ -5,14 +5,9 @@ export * from './contracts/common.js';
 export * from './contracts/auth.js';
 export * from './contracts/whatsapp.js';
 export * from './contracts/staff.js';
-export * from './contracts/leads.js';
-export * from './contracts/playbooks.js';
 export * from './contracts/llm.js';
-export * from './contracts/ai.js';
 export * from './contracts/settings.js';
-export * from './contracts/playground.js';
 export * from './contracts/push.js';
-export * from './contracts/reports.js';
 export * from './contracts/practice.js';
 export * from './contracts/audit.js';
 export * from './contracts/integrations.js';
@@ -31,14 +26,11 @@ import { COMMON_ROUTES, type CommonApi } from './contracts/common.js';
 import { AUTH_ROUTES, type AuthApi } from './contracts/auth.js';
 import { WHATSAPP_ROUTES, type WhatsappApi } from './contracts/whatsapp.js';
 import { STAFF_ROUTES, type StaffApi } from './contracts/staff.js';
-import { LEADS_ROUTES, type LeadsApi } from './contracts/leads.js';
-import { PLAYBOOKS_ROUTES, type PlaybooksApi } from './contracts/playbooks.js';
 import { SETTINGS_ROUTES, type SettingsApi } from './contracts/settings.js';
-import { PLAYGROUND_ROUTES, type PlaygroundApi } from './contracts/playground.js';
 import { PUSH_ROUTES, type PushApi } from './contracts/push.js';
-import { REPORTS_ROUTES, type ReportsApi } from './contracts/reports.js';
 import { AUDIT_ROUTES, type AuditApi } from './contracts/audit.js';
 import { INTEGRATIONS_ROUTES, type IntegrationsApi } from './contracts/integrations.js';
+import { INTEGRATION_TOOLS_ROUTES, type IntegrationToolsApi } from './contracts/integrations.js';
 import { TEAMS_ROUTES, type TeamsApi } from './contracts/teams.js';
 import { CONNECTORS_ROUTES, type ConnectorsApi } from './contracts/connectors.js';
 import { SCHEDULING_ROUTES, type SchedulingApi } from './contracts/scheduling.js';
@@ -60,14 +52,11 @@ export interface Api extends
   AuthApi,
   WhatsappApi,
   StaffApi,
-  LeadsApi,
-  PlaybooksApi,
   SettingsApi,
-  PlaygroundApi,
   PushApi,
-  ReportsApi,
   AuditApi,
   IntegrationsApi,
+  IntegrationToolsApi,
   TeamsApi,
   ConnectorsApi,
   SchedulingApi,
@@ -87,14 +76,11 @@ export const API_ROUTES = [
   ...AUTH_ROUTES,
   ...WHATSAPP_ROUTES,
   ...STAFF_ROUTES,
-  ...LEADS_ROUTES,
-  ...PLAYBOOKS_ROUTES,
   ...SETTINGS_ROUTES,
-  ...PLAYGROUND_ROUTES,
   ...PUSH_ROUTES,
-  ...REPORTS_ROUTES,
   ...AUDIT_ROUTES,
   ...INTEGRATIONS_ROUTES,
+  ...INTEGRATION_TOOLS_ROUTES,
   ...TEAMS_ROUTES,
   ...CONNECTORS_ROUTES,
   ...SCHEDULING_ROUTES,

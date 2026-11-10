@@ -11,11 +11,10 @@ import {
   type StaffInput,
   type StaffMember,
 } from '../contracts.js';
-import { ensureSeedPlaybooks } from '../ai/index.js';
 import { getAgent } from '../db/index.js';
 import { routeParts } from '../http.js';
 import { ADMIN_ONLY, ANY_USER, PUBLIC, STAFF_MEMBER_ONLY } from '../../test/access.js';
-import { authCookie, buildTestApp, fakePins, freezeClock, seedAgent, seedLead, type TestApp } from '../../test/helpers.js';
+import { authCookie, buildTestApp, fakePins, freezeClock, seedAgent, type TestApp } from '../../test/helpers.js';
 import { realNowMs, setDemoOffsetMs } from '../lib/clock.js';
 
 let t: TestApp | undefined;
@@ -26,7 +25,6 @@ afterEach(async () => {
 
 async function setup(overrides: Parameters<typeof buildTestApp>[0] = {}) {
   t = await buildTestApp(overrides);
-  ensureSeedPlaybooks(t.db);
   return { t, cookie: authCookie(t.app, t.db, { kind: 'owner' }) };
 }
 
@@ -35,7 +33,6 @@ const input = (over: Partial<StaffInput> = {}): StaffInput => ({
   last_name: 'Hassan',
   email: 'layla@example.com',
   whatsapp: '+971 50 123 4567',
-  categories: ['offplan', 'rental'],
   active: true,
   role: 'staff',
   title: null,
@@ -159,7 +156,6 @@ describe('access levels', () => {
     expect(t.deps.pins.issued).toEqual([]);
     expect(t.deps.waSessions.calls).toEqual([]);
     // Their own routes still answer.
-    expect(REFUSED).not.toContain((await call('GET /api/reports/me', memberCookie)).statusCode);
     for (const route of ANY_USER) expect(REFUSED, route).not.toContain((await call(route, memberCookie)).statusCode);
     expect((await t.app.inject({ url: '/api/auth/me', headers: { cookie: memberCookie } })).json()).toEqual({
       user: { kind: 'staff', staff_id: member.id, role: 'staff' },
@@ -371,11 +367,6 @@ describe('roles and sessions', () => {
       expect(list.map((m) => m.id)).toEqual([a.id, b.id]);
     }
     expect(t.db.prepare('SELECT COUNT(*) FROM agents').pluck().get()).toBe(2);
-    // The owner has no staff id, so no lead can be handed to them.
-    const lead = seedLead(t.db, { status: 'needs_agent', category: 'rental' });
-    const res = await t.app.inject({ method: 'POST', url: `/api/leads/${lead.id}/assign`, headers: { cookie: owner }, payload: { agent_id: 0 } });
-    expect(res.statusCode).toBe(400);
-    expect(t.deps.handover.assigned).toEqual([]);
   });
 });
 
@@ -408,7 +399,6 @@ describe('POST /api/staff', () => {
       first_name: 'Layla',
       whatsapp: '+971501234567',
       email: 'layla@example.com',
-      categories: ['offplan', 'rental'],
       active: true,
       role: 'admin',
       title: 'Front desk',
@@ -485,7 +475,6 @@ describe('POST /api/staff', () => {
     const { t, cookie } = await setup();
     const bad: unknown[] = [
       { ...input(), first_name: '  ' },
-      { ...input(), categories: ['commercial'] },
       { ...input(), email: 'not-an-email' },
       { ...input(), email: '' },
       { ...input(), email: null },
@@ -506,14 +495,13 @@ describe('POST /api/staff', () => {
 describe('PATCH /api/staff/:id', () => {
   it('updates only the given fields, role and title included', async () => {
     const { t, cookie } = await setup();
-    const a = seedAgent(t.db, { first_name: 'Amal', categories: ['rental'] });
-    const res = await patchAs(cookie, a.id, { last_name: 'Nasser', categories: ['offplan', 'offplan'], title: 'Hygienist' });
+    const a = seedAgent(t.db, { first_name: 'Amal' });
+    const res = await patchAs(cookie, a.id, { last_name: 'Nasser', title: 'Hygienist' });
     expect(res.statusCode).toBe(200);
     expect(res.json<StaffMember>()).toMatchObject({
       id: a.id,
       first_name: 'Amal',
       last_name: 'Nasser',
-      categories: ['offplan'],
       whatsapp: a.whatsapp,
       active: true,
       role: 'staff',

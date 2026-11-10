@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { Worker } from 'node:worker_threads';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildTestApp, captureLogger, seedAgent, testEnv, TEST_SETTINGS_KEY, tmpDb, type TestApp, type TmpDb } from '../../test/helpers.js';
-import { AI_REPLY_LIMIT } from '../ai/engine.js';
+import { AI_REPLY_LIMIT } from './rules.js';
 import type { ChannelRegistry } from '../channels/registry.js';
 import type { ChannelProvider } from '../channels/types.js';
 import type { Channel, ConversationActor, GateDecision, GateRequest, MessageRow, OutreachPriority } from '../contracts.js';

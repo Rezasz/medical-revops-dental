@@ -1,9 +1,7 @@
-import type { Category, LeadStatus, Message, PlaybookField } from '@contracts';
-import { Check, CircleAlert, Construction, House, KeyRound, Mic, Shapes, Sparkles, type LucideIcon } from 'lucide-react';
+import { Check, type LucideIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react';
 import { errorMessage } from '../lib/api';
-import { STATUS_LABELS, STATUS_TONES, initials, shortTime, voiceNote, type Tone } from '../lib/format';
-import { typeLabel, typeTint, typeTone, useLeadTypes } from '../lib/leadTypes';
+import { initials, type Tone } from '../lib/format';
 
 export function Card({ title, action, children, className = '', onClick }: {
   title?: ReactNode;
@@ -42,61 +40,28 @@ export function Tag({ tone = 'muted', children, title, icon: Icon, outline }: {
   );
 }
 
-const STATUS_ICONS: Partial<Record<LeadStatus, LucideIcon>> = {
-  chatting: Sparkles,
-  qualified: Check,
-  needs_agent: CircleAlert,
-  handed_over: Check,
-  won: Check,
-};
-
-export function StatusTag({ status }: { status: LeadStatus }) {
-  return (
-    <Tag tone={STATUS_TONES[status]} icon={STATUS_ICONS[status]}>
-      {STATUS_LABELS[status]}
-    </Tag>
-  );
-}
-
-const BUILT_IN_ICONS: Record<string, LucideIcon> = { offplan: Construction, secondary: House, rental: KeyRound };
-
-/** A lead type's icon for the filter chips, playbook cards and agent form; added types share one. */
-export function typeIcon(c: Category): LucideIcon {
-  return BUILT_IN_ICONS[c] ?? Shapes;
-}
-
-export function CategoryTag({ category }: { category: Category | null }) {
-  const types = useLeadTypes();
-  return <Tag tone={typeTone(category)}>{typeLabel(types, category)}</Tag>;
-}
-
-/** The type's name as text, kept in step with the admin's renames. */
-export function CategoryName({ category }: { category: Category | null }) {
-  return <>{typeLabel(useLeadTypes(), category)}</>;
-}
-
-/** "+1" for US numbers, else "+" and the first two digits: stands in for initials when a lead has no name. */
+/** "+1" for US numbers, else "+" and the first two digits: stands in for initials when a contact has no name. */
 function phoneBadge(phone: string): string {
   const digits = phone.replace(/\D/g, '');
   return digits.startsWith('1') ? '+1' : `+${digits.slice(0, 2)}`;
 }
 
-/**
- * With `category` the avatar is a pale tint (amber off-plan, blue secondary, teal rental, grey when null);
- * without it the solid `tone` colour is used.
- */
-export function Avatar({ name, size = 40, tone = 'navy', category }: {
+/** A solid `tone` circle with initials, or a short number badge when the name is a phone number. */
+export function Avatar({ name, size = 40, tone = 'navy' }: {
   name: string | null | undefined;
   size?: number;
   tone?: 'navy' | 'gold' | 'teal';
-  category?: Category | null;
 }) {
   const isPhone = /^\+?\d/.test((name ?? '').trim());
   const text = isPhone ? phoneBadge(name ?? '') : initials(name);
-  const style: CSSProperties = { width: size, height: size, fontSize: size * (isPhone ? 0.27 : 0.38) };
-  if (category === undefined) style.background = tone === 'gold' ? 'var(--warning)' : tone === 'teal' ? 'var(--accent-2)' : 'var(--accent)';
+  const style: CSSProperties = {
+    width: size,
+    height: size,
+    fontSize: size * (isPhone ? 0.27 : 0.38),
+    background: tone === 'gold' ? 'var(--warning)' : tone === 'teal' ? 'var(--accent-2)' : 'var(--accent)',
+  };
   return (
-    <span className={`avatar ${category === undefined ? '' : `avatar--${typeTint(category)}`}`} style={style} aria-hidden>
+    <span className="avatar" style={style} aria-hidden>
       {text}
     </span>
   );
@@ -219,48 +184,6 @@ export function Empty({ children }: { children: ReactNode }) {
   return <div className="empty">{children}</div>;
 }
 
-const AUTHOR_LABEL: Record<Message['author'], string> = { lead: 'Lead', ai: 'AI', admin: 'You', agent: 'Agent', system: 'System' };
-
-/**
- * Conversation view. Messages that came through an agent's own WhatsApp (agent_id set) carry a
- * "via agent WhatsApp" label. Message text uses dir="auto" for Arabic/Persian/English.
- */
-export function Transcript({ messages, leadName }: { messages: Message[]; leadName?: string | null }) {
-  if (messages.length === 0) return <Empty>No messages yet.</Empty>;
-  return (
-    <div className="transcript">
-      {messages.map((m) => {
-        const viaAgent = m.agent_id !== null;
-        const cls =
-          m.author === 'system'
-            ? 'bubble bubble--system'
-            : `bubble bubble--${m.direction} ${m.direction === 'out' ? `bubble--${m.author}` : ''} ${viaAgent ? 'bubble--via-agent' : ''}`;
-        const who = m.author === 'lead' ? (leadName ?? 'Lead') : AUTHOR_LABEL[m.author];
-        const voice = voiceNote(m.text);
-        return (
-          <div key={m.id} className={cls}>
-            {viaAgent && m.author !== 'system' && <span className="bubble__via">Via agent WhatsApp</span>}
-            {voice && (
-              <span className="bubble__voice">
-                <Mic size={12} aria-hidden /> {voice.transcript ? 'Voice note · transcript' : 'Voice note'}
-              </span>
-            )}
-            {voice ? (
-              voice.transcript ? <span dir="auto">{voice.transcript}</span> : <span className="muted">Not transcribed</span>
-            ) : (
-              <span dir="auto">{m.text}</span>
-            )}
-            <span className="bubble__meta">
-              {m.author === 'ai' && <Sparkles size={11} aria-hidden />}
-              {who} · {shortTime(m.created_at)}
-            </span>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 /** Small caps label above a group of cards or fields. */
 export function SectionLabel({ children }: { children: ReactNode }) {
   return <h3 className="section-label">{children}</h3>;
@@ -312,31 +235,6 @@ export function SettingRow({ icon: Icon, tone = 'navy', title, sub, right, child
       </div>
       {children && <div className="setting-row__body">{children}</div>}
     </section>
-  );
-}
-
-/** Details the AI has collected: green with a check when filled, dashed when a required one is still missing. */
-export function CollectedChips({ fields, collected }: { fields: PlaybookField[]; collected: Record<string, string> }) {
-  const shown = fields.filter((f) => collected[f.key] || f.required);
-  if (shown.length === 0) return null;
-  return (
-    <ul className="dchips" aria-label="Collected details">
-      {shown.map((f) => {
-        const value = collected[f.key];
-        return value ? (
-          <li key={f.key} className="dchip dchip--done">
-            <Check size={13} strokeWidth={2.6} aria-hidden />
-            <span className="dchip__label">{f.label}</span>
-            <span dir="auto">{value}</span>
-          </li>
-        ) : (
-          <li key={f.key} className="dchip dchip--missing">
-            <span className="sr-only">Missing: </span>
-            {f.label}
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { errorMessage } from '../../lib/api';
+import { errorMessage } from './api';
 
 /**
  * Loads on mount and whenever `deps` change, then every `ms` while the tab is visible.

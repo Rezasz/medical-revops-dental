@@ -124,5 +124,26 @@
     "find": "const needle = PHONE_LIKE.test(token) && digitsOf(token) ? digitsOf(token) : token;",
     "replace": "const needle = token;",
     "test": "server/src/crm/queries.test.ts"
+  },
+  {
+    "id": "search-icon-not-inside-the-box",
+    "file": "web/src/features/patients/patients.css",
+    "find": ".topbar-search svg {\n  position: absolute;\n",
+    "replace": ".topbar-search svg {\n  position: static;\n",
+    "test": "web/src/mobile-css.test.ts"
+  },
+  {
+    "id": "search-input-no-room-for-the-icon",
+    "file": "web/src/features/patients/patients.css",
+    "find": "  padding: 0 16px 0 40px;\n",
+    "replace": "  padding: 0 16px;\n",
+    "test": "web/src/mobile-css.test.ts"
+  },
+  {
+    "id": "filter-chips-row-does-not-scroll",
+    "file": "web/src/features/patients/patients.css",
+    "find": ".chips-row {\n  display: flex;\n  gap: 8px;\n  overflow-x: auto;\n",
+    "replace": ".chips-row {\n  display: flex;\n  gap: 8px;\n",
+    "test": "web/src/mobile-css.test.ts"
   }
 ]

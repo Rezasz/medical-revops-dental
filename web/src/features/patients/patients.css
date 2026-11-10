@@ -1,4 +1,46 @@
-/* Search and Add patient share the row in the top bar. The search box itself is .topbar-search (leads.css). */
+/* The search box in the top bar, and the filter chips row. Only this page draws them; they lived in leads.css until FD-92. */
+.topbar-search {
+  position: relative;
+}
+.topbar-search svg {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.topbar-search input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 16px 0 40px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  outline: none;
+}
+.topbar-search input::placeholder {
+  color: var(--muted);
+}
+.topbar-search input:focus {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.chips-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 16px;
+  margin: -4px -16px;
+  scrollbar-width: none;
+}
+.chips-row::-webkit-scrollbar {
+  display: none;
+}
+
+/* Search and Add patient share the row in the top bar. */
 .patients-bar {
   display: flex;
   align-items: center;

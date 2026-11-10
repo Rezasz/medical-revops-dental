@@ -104,7 +104,7 @@ export function MyWhatsApp() {
             {confirmUnlink ? (
               <Notice tone="warn">
                 <div className="stack">
-                  <span>Unlink this WhatsApp? The AI stops answering leads until it is linked again.</span>
+                  <span>Unlink this WhatsApp? The practice's WhatsApp stops sending and receiving until it is linked again.</span>
                   <div className="btn-row">
                     <Button variant="danger" busy={unlink.busy} onClick={() => void unlink.run()}>
                       Yes, unlink

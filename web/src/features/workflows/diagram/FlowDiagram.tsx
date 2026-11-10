@@ -1,7 +1,7 @@
-import type { PlaybookInput } from '@contracts';
 import { ArrowUp, Ban, Mail, Pause, RotateCw, Sparkles, User, type LucideIcon } from 'lucide-react';
 import { useMemo, useState, type KeyboardEvent } from 'react';
-import { buildFlow, EVENT_RADIUS, FONT, GATEWAY_RADIUS, LANE_LABEL_W, ROW_HEIGHT, SUBPROCESS_HEAD, type FlowNode } from './flow';
+import { buildFlow, EVENT_RADIUS, FONT, GATEWAY_RADIUS, LANE_LABEL_W, ROW_HEIGHT, SUBPROCESS_HEAD, type FlowInput, type FlowNode } from './flow';
+import './diagram.css';
 
 /** BPMN task markers: who does the step. */
 const TASK_ICONS: Record<string, LucideIcon> = {
@@ -16,13 +16,13 @@ const TASK_ICONS: Record<string, LucideIcon> = {
 };
 const BOUNDARY_ICONS: LucideIcon[] = [Pause, ArrowUp, Ban];
 
-export function FlowDiagram({ playbook }: { playbook: PlaybookInput }) {
-  const flow = useMemo(() => buildFlow(playbook), [playbook]);
+export function FlowDiagram({ input }: { input: FlowInput }) {
+  const flow = useMemo(() => buildFlow(input), [input]);
   const [open, setOpen] = useState<string | null>(null);
   const opened = flow.nodes.find((n) => n.id === open);
   const tip = opened && opened.kind === 'send' ? opened.tip : undefined;
 
-  const summary = `Flow for ${playbook.label}: a lead arrives from a portal or WhatsApp, the AI asks ${playbook.fields.length} questions `
+  const summary = `Flow for ${input.label}: a lead arrives from a portal or WhatsApp, the AI asks ${input.fields.length} questions `
     + `(${flow.requiredCount} required), marks it qualified, Medical RevOps hands it to an agent or asks the admin for one, `
     + 'and the agent takes it to contacted, viewing, won or lost.';
 

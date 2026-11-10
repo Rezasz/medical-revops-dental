@@ -1,8 +1,6 @@
 import webpush from 'web-push';
 import type { Notifier, PushMessage, PushRecipient, SessionUser } from '../contracts.js';
-import { isAdmin } from '../auth/roles.js';
 import {
-  badgeCount,
   dropPushEndpoint,
   ensureVapidKeys,
   getAgent,
@@ -12,6 +10,7 @@ import {
   type VapidKeys,
 } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
+import { inboxCounts } from '../inbox/queries.js';
 
 // The server POSTs to whatever URL a browser hands it, so only real push services are accepted.
 const PUSH_HOSTS = ['fcm.googleapis.com', 'android.googleapis.com', 'web.push.apple.com', 'updates.push.services.mozilla.com'];
@@ -75,9 +74,13 @@ export function pushRecipientOf(user: SessionUser): PushRecipient {
   return user.kind === 'owner' ? { role: 'admin' } : { role: 'agent', agent_id: user.staff_id };
 }
 
-/** The count a user's app icon shows: admins (owner or staff admin) see the admin inbox's, staff their own. */
-export function badgeRecipientOf(user: SessionUser): PushRecipient {
-  return isAdmin(user) ? { role: 'admin' } : pushRecipientOf(user);
+/**
+ * The count a user's app icon shows: their open inbox items, Mine plus Unassigned (FD-24's counts). `staffId` is null
+ * for the owner, who holds no conversation, so sees the unassigned ones only.
+ */
+export function badgeCount(db: Db, staffId: number | null): number {
+  const counts = inboxCounts(db, staffId);
+  return counts.mine + counts.unassigned;
 }
 
 export function createNotifier(deps: AppDeps, transport: PushTransport = webPushTransport): Notifier {
@@ -90,7 +93,7 @@ export function createNotifier(deps: AppDeps, transport: PushTransport = webPush
         if (to.role === 'agent' && !getAgent(deps.db, to.agent_id)?.active) return 0;
         const subs = listPushSubscriptions(deps.db, to);
         if (subs.length === 0) return 0;
-        const payload = JSON.stringify({ ...msg, body: msg.body.slice(0, BODY_MAX), badge: badgeCount(deps.db, to) });
+        const payload = JSON.stringify({ ...msg, body: msg.body.slice(0, BODY_MAX), badge: badgeCount(deps.db, to.role === 'agent' ? to.agent_id : null) });
         const vapid = { ...vapidKeys(deps.db), subject: subject() };
         let sent = 0;
         for (const sub of subs) {

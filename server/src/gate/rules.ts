@@ -3,7 +3,6 @@
 // proactive rules (5–6 and 8–9); the address, the allowlist and the assistant's cap apply to every send. An opt-out
 // (rule 4) holds back replies too, unless the patient wrote after opting out.
 
-import { AI_REPLY_LIMIT } from '../ai/engine.js';
 import {
   OUTREACH_PRIORITIES,
   type BlockReason,
@@ -15,6 +14,8 @@ import {
 } from '../contracts.js';
 import { inSendWindow, nextWindowStart } from './window.js';
 
+/** The assistant's messages in one conversation: past this a person takes over, whatever the conversation says. */
+export const AI_REPLY_LIMIT = 20;
 /** A reply is honoured to a patient message at most this old. */
 export const REPLY_WINDOW_MS = 24 * 60 * 60 * 1000;
 /** Proactive messages per patient: one a practice day, three in the last seven. */

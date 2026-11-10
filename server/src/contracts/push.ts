@@ -22,7 +22,7 @@ export interface PushTestResponse {
 }
 
 export interface BadgeResponse {
-  /** admin: open leads that need them; agent: their leads not yet contacted */
+  /** the caller's open inbox items: Mine plus Unassigned (the owner holds none, so sees the unassigned) */
   count: number;
 }
 
@@ -31,7 +31,7 @@ export interface PushMessage {
   title: string;
   body: string;
   url: string;
-  /** same tag replaces the earlier notification (one per lead) */
+  /** same tag replaces the earlier notification (one per conversation) */
   tag: string;
 }
 

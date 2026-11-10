@@ -1,8 +1,9 @@
 import { createECDH, randomBytes } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { PushRecipient } from '../contracts.js';
+import { recordInbound, updateConversation } from '../conversations/core.js';
 import { listPushSubscriptions } from '../db/index.js';
-import { authCookie, buildTestApp, seedAgent, seedLead, type TestApp } from '../../test/helpers.js';
+import { authCookie, buildTestApp, seedAgent, type TestApp } from '../../test/helpers.js';
 
 let t: TestApp | undefined;
 afterEach(async () => {
@@ -153,27 +154,36 @@ describe('POST /api/push/test', () => {
 });
 
 describe('GET /api/badge', () => {
-  it('admin: open leads that need them; agent: their leads not yet contacted', async () => {
+  it("counts the caller's open inbox items, Mine plus Unassigned", async () => {
     const { t, adminCookie, agentCookie, agent } = await setup();
-    const other = seedAgent(t.db);
-    seedLead(t.db, { status: 'chatting', attention_reason: 'ai_error: x' });
-    seedLead(t.db, { status: 'needs_agent' });
-    seedLead(t.db, { status: 'won', attention_reason: 'old' });
-    seedLead(t.db, { status: 'chatting' });
-    seedLead(t.db, { status: 'handed_over', agent_id: agent.id });
-    seedLead(t.db, { status: 'handed_over', agent_id: agent.id });
-    seedLead(t.db, { status: 'contacted', agent_id: agent.id });
-    seedLead(t.db, { status: 'handed_over', agent_id: other.id });
+    const other = seedAgent(t.db, { role: 'admin' });
+    const otherCookie = authCookie(t.app, t.db, { kind: 'staff', staff_id: other.id, role: 'admin' });
+    const by = { kind: 'staff', id: other.id } as const;
+    let n = 0;
+    const thread = () =>
+      recordInbound(t.db, { channel: 'sms', address: `+160255501${String(10 + (n += 1))}`, body: 'hello', provider_message_id: `b-${n}` }).conversation;
+    const mine1 = thread();
+    const mine2 = thread();
+    const theirs = thread();
+    const done = thread();
+    thread();
+    thread();
+    updateConversation(t.db, mine1.id, { assignee_id: agent.id }, by);
+    updateConversation(t.db, mine2.id, { assignee_id: agent.id }, by);
+    updateConversation(t.db, theirs.id, { assignee_id: other.id }, by);
+    updateConversation(t.db, done.id, { assignee_id: agent.id }, by);
+    updateConversation(t.db, done.id, { status: 'resolved' }, by);
     const count = async (cookie: string) => (await t.app.inject({ method: 'GET', url: '/api/badge', headers: { cookie } })).json<{ count: number }>().count;
+    // two of their own and the two nobody holds; the resolved one counts for nobody
+    expect(await count(agentCookie)).toBe(4);
+    // a staff admin's badge is their own too, not the whole inbox
+    expect(await count(otherCookie)).toBe(3);
+    // the owner holds no conversation: only the unassigned ones
     expect(await count(adminCookie)).toBe(2);
-    expect(await count(agentCookie)).toBe(2);
   });
 
-  it('demo leads never add to the badge', async () => {
-    const { t, adminCookie, agentCookie, agent } = await setup();
-    seedLead(t.db, { status: 'needs_agent', demo: true });
-    seedLead(t.db, { status: 'chatting', attention_reason: 'x', demo: true });
-    seedLead(t.db, { status: 'handed_over', agent_id: agent.id, demo: true });
+  it('is zero with an empty inbox', async () => {
+    const { t, adminCookie, agentCookie } = await setup();
     const count = async (cookie: string) => (await t.app.inject({ method: 'GET', url: '/api/badge', headers: { cookie } })).json<{ count: number }>().count;
     expect(await count(adminCookie)).toBe(0);
     expect(await count(agentCookie)).toBe(0);

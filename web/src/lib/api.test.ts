@@ -4,22 +4,22 @@ import { duration, initials, shortTime } from './format';
 
 describe('buildUrl', () => {
   it('fills params and encodes them', () => {
-    expect(buildUrl('GET /api/leads/:id', { params: { id: '12' } })).toBe('/api/leads/12');
-    expect(buildUrl('PUT /api/playbooks/:category', { params: { category: 'offplan' } })).toBe('/api/playbooks/offplan');
+    expect(buildUrl('GET /api/patients/:id', { params: { id: '12' } })).toBe('/api/patients/12');
+    expect(buildUrl('GET /api/patients/:id/visits', { params: { id: 'p 1/2' } })).toBe('/api/patients/p%201%2F2/visits');
   });
   it('appends only defined query values', () => {
-    expect(buildUrl('GET /api/leads', { query: { status: 'new', q: '', category: undefined } })).toBe('/api/leads?status=new');
-    expect(buildUrl('GET /api/leads', { query: { q: '+971 50' } })).toBe('/api/leads?q=%2B971+50');
+    expect(buildUrl('GET /api/patients', { query: { filter: 'all', q: '', cursor: undefined } })).toBe('/api/patients?filter=all');
+    expect(buildUrl('GET /api/patients', { query: { q: '+1 602' } })).toBe('/api/patients?q=%2B1+602');
   });
   it('throws on a missing param', () => {
-    expect(() => buildUrl('GET /api/leads/:id', {})).toThrow(/missing param id/);
+    expect(() => buildUrl('GET /api/patients/:id', {})).toThrow(/missing param id/);
   });
 });
 
 describe('format', () => {
   it('initials', () => {
-    expect(initials('Sara Al Mansoori')).toBe('SM');
-    expect(initials('omar')).toBe('O');
+    expect(initials('Quill Brio Ferro')).toBe('QF');
+    expect(initials('tamsin')).toBe('T');
     expect(initials(null)).toBe('?');
   });
   it('duration', () => {

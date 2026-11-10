@@ -18,7 +18,7 @@ const wordmark = { lead: PRODUCT_NAME.slice(0, SPLIT), accent: PRODUCT_NAME.slic
 const TopbarSlot = createContext<HTMLElement | null>(null);
 const InlineTopbar = createContext(false);
 
-/** Renders its children inside the top bar, under the title row (search on Leads, the lead's name on a lead). */
+/** Renders its children inside the top bar, under the title row (a list's search, a record's name). */
 export function TopbarExtra({ children }: { children: ReactNode }) {
   const slot = useContext(TopbarSlot);
   const inline = useContext(InlineTopbar);
@@ -26,7 +26,7 @@ export function TopbarExtra({ children }: { children: ReactNode }) {
   return slot ? createPortal(children, slot) : null;
 }
 
-/** On the desktop split view the lead's header sits on top of its own column, not in the shared top bar. */
+/** On the desktop split view a record's header sits on top of its own column, not in the shared top bar. */
 export function TopbarInline({ children }: { children: ReactNode }) {
   return <InlineTopbar.Provider value={true}>{children}</InlineTopbar.Provider>;
 }

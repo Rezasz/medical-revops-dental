@@ -1,6 +1,5 @@
 import { randomBytes } from 'node:crypto';
 import type { SendResult, WaSender } from '../contracts.js';
-import { getLead, insertMessage, setAttention } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
 import { anyPhone } from '../lib/phone.js';
 import type { WaSocket } from './socket.js';
@@ -49,7 +48,7 @@ export function createWaSender(deps: AppDeps, status: WaSender['status'], opts: 
   const [typingMin, typingMax] = opts.typingMs ?? [1_000, 3_000];
   const maxPerMinute = opts.maxPerMinute ?? 20;
   const minChatGapMs = opts.minChatGapMs ?? 3_000;
-  // 100 queued messages is 5 minutes of backlog at 20/min: anything older is stale for a lead.
+  // 100 queued messages is 5 minutes of backlog at 20/min: anything older is stale for a chat.
   const maxQueue = opts.maxQueue ?? 100;
   const random = opts.random ?? Math.random;
 
@@ -110,17 +109,6 @@ export function createWaSender(deps: AppDeps, status: WaSender['status'], opts: 
     return job;
   }
 
-  function hasEarlierOut(phone: string): boolean {
-    return (
-      deps.db
-        .prepare(
-          `SELECT 1 FROM messages m JOIN leads l ON l.id = m.lead_id
-           WHERE l.phone = ? AND m.direction = 'out' AND m.agent_id IS NULL LIMIT 1`,
-        )
-        .get(phone) !== undefined
-    );
-  }
-
   const sender: InternalSender = {
     status,
 
@@ -128,28 +116,6 @@ export function createWaSender(deps: AppDeps, status: WaSender['status'], opts: 
       const socket = opts.businessSocket();
       if (!socket) throw new Error('not_linked');
       return socket.isOnWhatsApp(phone);
-    },
-
-    async sendToLead(leadId, text, author) {
-      if (!opts.businessSocket()) return { ok: false, error: 'not_linked' };
-      const lead = getLead(deps.db, leadId);
-      // A demo lead's number is made up: nothing ever goes to it.
-      if (!lead || lead.demo) return { ok: false, error: 'send_failed' };
-      if (!hasEarlierOut(lead.phone)) {
-        let onWa: boolean;
-        try {
-          onWa = await sender.isOnWhatsApp(lead.phone);
-        } catch {
-          return { ok: false, error: 'send_failed' };
-        }
-        if (!onWa) {
-          setAttention(deps.db, leadId, 'not_on_whatsapp: this number is not registered on WhatsApp');
-          return { ok: false, error: 'not_on_whatsapp' };
-        }
-      }
-      const res = await enqueue(lead.phone, text);
-      if (res.ok) insertMessage(deps.db, { lead_id: leadId, direction: 'out', author, text, wa_message_id: res.wa_message_id });
-      return res;
     },
 
     async sendToNumber(phone, text) {

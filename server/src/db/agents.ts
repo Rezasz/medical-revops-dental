@@ -1,5 +1,5 @@
-import type { Agent, Category, StaffMember, StaffRole } from '../contracts.js';
-import { parseJson, type Db } from './core.js';
+import type { Agent, StaffMember, StaffRole } from '../contracts.js';
+import type { Db } from './core.js';
 
 export interface AgentRow {
   id: number;
@@ -33,7 +33,6 @@ export function rowToAgent(row: AgentRow): Agent {
     last_name: row.last_name,
     email: row.email,
     whatsapp: row.whatsapp,
-    categories: parseJson<Category[]>(row.categories, []),
     active: row.active === 1,
     last_assigned_at: row.last_assigned_at,
     created_at: row.created_at,

@@ -29,12 +29,7 @@ export const NAV_SECTIONS: NavSection[] = [
 ];
 
 export const NAV_ITEMS: NavItem[] = [
-  { path: '/leads', label: 'Inbox', icon: Inbox, section: 'workspace', roles: ['admin'], badge: 'inbox' },
-  { path: '/my-leads', label: 'My inbox', icon: ListChecks, section: 'workspace', roles: ['staff'] },
   { path: '/patients', label: 'Patients', icon: Contact, section: 'workspace', roles: ['admin', 'staff'] },
-  { path: '/reports', label: 'Reports', icon: BarChart3, section: 'workspace', roles: ['admin'] },
-  { path: '/playbooks', label: 'Playbooks', icon: BookOpen, section: 'assistant', roles: ['admin'] },
-  { path: '/playground', label: 'Playground', icon: FlaskConical, section: 'assistant', roles: ['admin'] },
   { path: '/staff', label: 'Team', icon: Users, section: 'practice', roles: ['admin'] },
   { path: '/settings', label: 'Setup & settings', icon: Settings, section: 'practice', roles: ['admin', 'staff'] },
   { path: '/settings/schedule', label: 'Schedule', icon: CalendarDays, section: 'practice', roles: ['admin'] },

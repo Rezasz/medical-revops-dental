@@ -1,4 +1,4 @@
-import { CLOSED_STATUSES, type PushRecipient } from '../contracts.js';
+import type { PushRecipient } from '../contracts.js';
 import { nowIso, parseJson, type Db } from './core.js';
 
 export interface PushSubscriptionRow {
@@ -53,17 +53,4 @@ export function listPushSubscriptions(db: Db, user: PushRecipient): PushSubscrip
   return db
     .prepare('SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE role = ? AND agent_id IS ? ORDER BY id')
     .all(role, agentId) as PushSubscriptionRow[];
-}
-
-const CLOSED_SQL = `(${CLOSED_STATUSES.map((s) => `'${s}'`).join(', ')})`;
-
-/** Admin: open leads flagged "Needs you" or waiting for an agent. Agent: their leads not yet contacted. */
-export function badgeCount(db: Db, user: PushRecipient): number {
-  if (user.role === 'agent') {
-    return db.prepare(`SELECT COUNT(*) FROM leads WHERE agent_id = ? AND status = 'handed_over' AND demo = 0`).pluck().get(user.agent_id) as number;
-  }
-  return db
-    .prepare(`SELECT COUNT(*) FROM leads WHERE demo = 0 AND status NOT IN ${CLOSED_SQL} AND (attention_reason IS NOT NULL OR status = 'needs_agent')`)
-    .pluck()
-    .get() as number;
 }

@@ -49,20 +49,6 @@
     "test": "server/src/routes/staff.test.ts"
   },
   {
-    "id": "staff-admin-scoped-to-own-leads",
-    "file": "server/src/routes/leads.ts",
-    "find": "(isAdmin(req.user) ? null : staffIdOf(req.user))",
-    "replace": "(req.user?.kind === 'owner' ? null : staffIdOf(req.user))",
-    "test": "server/src/routes/leads.test.ts"
-  },
-  {
-    "id": "staff-see-every-lead",
-    "file": "server/src/routes/leads.ts",
-    "find": "(isAdmin(req.user) ? null : staffIdOf(req.user))",
-    "replace": "(req.user ? null : staffIdOf(req.user))",
-    "test": "server/src/routes/leads.test.ts"
-  },
-  {
     "id": "seed-runs-for-every-profile",
     "file": "server/src/seed/atlantic.ts",
     "find": "  return profile === 'atlantic' ? seedAtlanticStaff(db) : { created: 0, skipped: [] };",

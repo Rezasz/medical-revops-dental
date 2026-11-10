@@ -78,7 +78,7 @@ describe('generatePin', () => {
 describe('issuePin', () => {
   const sentPin = () => {
     const last = deps.waSender.sent.at(-1)!;
-    const m = /^Your Lead Desk PIN is (\d{4})\. Log in at (.+)$/.exec(last.text);
+    const m = /^Your Medical RevOps PIN is (\d{4})\. Log in at (.+)$/.exec(last.text);
     expect(m, last.text).not.toBeNull();
     expect(m![2]).toBe(deps.env.PUBLIC_URL);
     return m![1]!;
@@ -96,9 +96,9 @@ describe('issuePin', () => {
     expect(r.pin_hash).not.toContain(pin);
     expect(bcrypt.getRounds(r.pin_hash!)).toBe(PIN_BCRYPT_ROUNDS);
     expect(await bcrypt.compare(pin, r.pin_hash!)).toBe(true);
-    // Nothing else in the agents row or the messages table holds the PIN.
+    // Nothing else in the agents row or the conversation messages hold the PIN.
     expect(Object.values(r).filter((v) => v === pin)).toEqual([]);
-    expect(deps.db.prepare('SELECT COUNT(*) FROM messages').pluck().get()).toBe(0);
+    expect(deps.db.prepare('SELECT COUNT(*) FROM conversation_messages').pluck().get()).toBe(0);
     expect(JSON.stringify(res)).not.toContain(pin);
   });
 
@@ -116,7 +116,7 @@ describe('issuePin', () => {
     await createAgentPins(deps).issuePin(agent.id);
     const pin = sentPin();
     expect(cap.lines().length).toBeGreaterThan(0);
-    expect(cap.text()).not.toContain('Your Lead Desk PIN');
+    expect(cap.text()).not.toContain('Your Medical RevOps PIN');
     // pid/time/hostname are pino's own fields and could hold the same four digits by chance.
     const fields = cap.lines().map(({ pid: _p, time: _t, hostname: _h, ...rest }) => rest);
     expect(JSON.stringify(fields)).not.toMatch(new RegExp(`\\b${pin}\\b`));

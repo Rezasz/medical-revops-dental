@@ -1,5 +1,5 @@
 // Connectors (spec §6.2): which connector holds each role, and how its last test went. No routes of its own: the
-// settings and playground responses carry these rows, and the integrations routes change connectors.
+// settings and the integrations tool responses carry these rows, and the integrations routes change connectors.
 
 import type { IsoTime } from './common.js';
 

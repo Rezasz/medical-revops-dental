@@ -7,7 +7,6 @@ import { parseEnv } from './env.js';
 const valid = {
   ADMIN_USERNAME: 'admin',
   ADMIN_PASSWORD: 'pw',
-  ADMIN_MOBILE: '+16025550123',
   WA_BUSINESS_NUMBER: '+16025550124',
   SESSION_SECRET: 'x'.repeat(40),
   SETTINGS_KEY: Buffer.alloc(32, 3).toString('base64'),
@@ -68,17 +67,6 @@ describe('parseEnv', () => {
     if (r.ok) return;
     expect(r.problems.some((p) => p.startsWith('DEEPINFRA_API_KEY'))).toBe(true);
     expect(r.problems.some((p) => p.startsWith('WA_BUSINESS_NUMBER'))).toBe(true);
-  });
-
-  it('takes any phone number for ADMIN_MOBILE, written any way, as + and digits', () => {
-    const admin = (v: string) => {
-      const r = parseEnv({ ...valid, ADMIN_MOBILE: v });
-      return r.ok ? r.env.ADMIN_MOBILE : r.problems.join('; ');
-    };
-    expect(admin('00971523669087')).toBe('+971523669087');
-    expect(admin('(602) 555-0142')).toBe('+16025550142');
-    expect(admin('009713669087')).toBe('+9713669087');
-    expect(admin('abc')).toMatch(/^ADMIN_MOBILE/);
   });
 
   it('DATA_MODE defaults to fictional and rejects anything else', () => {

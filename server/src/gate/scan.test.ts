@@ -49,7 +49,7 @@ const FOR_CHANNEL_DEFINITIONS: Definition[] = [
 const asksForProvider = (text: string, definitions: readonly string[] = []): boolean => names('forChannel', text, definitions);
 
 // The files that may send to a WhatsApp number directly: the WhatsApp provider and the sender itself (wa/sender.ts
-// defines sendToNumber, wa/index.ts hands it on), and three that only ever write to staff, never to a patient. Every
+// defines sendToNumber, wa/index.ts hands it on), and one that only ever writes to staff, never to a patient. Every
 // other WhatsApp message goes through the gate and the provider.
 const SENDS_TO_NUMBER = (file: string): boolean =>
   file.startsWith(`channels${sep}`) ||
@@ -57,10 +57,6 @@ const SENDS_TO_NUMBER = (file: string): boolean =>
   [
     // a staff member's sign-in PIN, to their own number
     path('auth', 'pins.ts'),
-    // alerts to a staff member and the admin, until FD-92 deletes the leads core
-    path('handover', 'index.ts'),
-    // the leads AI's alerts to ADMIN_MOBILE, until FD-92 deletes the leads core
-    path('ai', 'engine.ts'),
   ].includes(file);
 
 // Every other place that defines sendToNumber. Only the exact text is excused; the rest of its file is still scanned.

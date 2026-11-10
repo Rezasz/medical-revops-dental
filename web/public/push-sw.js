@@ -11,7 +11,7 @@ self.addEventListener('push', (event) => {
   const shown = self.registration.showNotification(data.title || 'Medical RevOps', {
     body: data.body || '',
     tag: data.tag || undefined,
-    // A newer notification for the same lead replaces the old one and still alerts.
+    // A newer notification for the same conversation replaces the old one and still alerts.
     renotify: Boolean(data.tag),
     icon: '/icon-192.png',
     badge: '/icon-192.png',

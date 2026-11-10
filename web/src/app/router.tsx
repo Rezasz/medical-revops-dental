@@ -33,7 +33,7 @@ export function useSearch(): URLSearchParams {
   return new URLSearchParams(search);
 }
 
-/** matchPath('/leads/:id', '/leads/12') → { id: '12' }; null when it does not match. */
+/** matchPath('/patients/:id', '/patients/12') → { id: '12' }; null when it does not match. */
 export function matchPath(pattern: string, path: string): Record<string, string> | null {
   const p = pattern.split('/').filter(Boolean);
   const s = path.split('/').filter(Boolean);

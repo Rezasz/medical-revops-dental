@@ -5,21 +5,21 @@ import { ADMIN_ROUTES, STAFF_ROUTES } from './routes';
 describe('navigation', () => {
   it('each role sees only its items, grouped in section order', () => {
     const admin = navFor('admin');
-    expect(admin.map((g) => g.section.id)).toEqual(['workspace', 'assistant', 'practice']);
-    expect(admin.map((g) => g.items.map((i) => i.path))).toEqual([
-      ['/leads', '/patients', '/reports'],
-      ['/playbooks', '/playground'],
-      ['/staff', '/settings', '/settings/schedule', '/audit'],
-    ]);
+    // The AI assistant section has no items until later tasks add theirs, so it is left out.
+    expect(admin.map((g) => g.section.id)).toEqual(['workspace', 'practice']);
+    expect(admin.map((g) => g.items.map((i) => i.path))).toEqual([['/patients'], ['/staff', '/settings', '/settings/schedule', '/audit']]);
     const staff = navFor('staff');
     expect(staff.map((g) => g.section.id)).toEqual(['workspace', 'practice']);
-    expect(staff.map((g) => g.items.map((i) => i.path))).toEqual([['/my-leads', '/patients'], ['/settings']]);
+    expect(staff.map((g) => g.items.map((i) => i.path))).toEqual([['/patients'], ['/settings']]);
     for (const role of ['admin', 'staff'] as const) {
       for (const g of navFor(role)) for (const item of g.items) expect(item.roles).toContain(role);
     }
     expect(NAV_SECTIONS.map((s) => s.id)).toEqual(['workspace', 'assistant', 'practice']);
-    expect(admin.flatMap((g) => g.items).find((i) => i.path === '/leads')?.badge).toBe('inbox');
-    expect(NAV_ITEMS.filter((i) => i.badge)).toHaveLength(1);
+    // The leads Inbox carried the badge; nothing does until the inbox screen comes back.
+    expect(NAV_ITEMS.filter((i) => i.badge)).toHaveLength(0);
+    for (const gone of ['/leads', '/my-leads', '/reports', '/playbooks', '/playground']) {
+      expect(NAV_ITEMS.map((i) => i.path), gone).not.toContain(gone);
+    }
   });
 
   it('every nav path has a route for that role', () => {
@@ -46,8 +46,5 @@ describe('navigation', () => {
         }
       }
     }
-    // The desktop split view shows the list under the same name as its nav item.
-    const inbox = NAV_ITEMS.find((i) => i.path === '/leads');
-    expect(ADMIN_ROUTES.find((r) => r.pattern === '/leads/:id')?.deskTitle).toBe(inbox?.label);
   });
 });

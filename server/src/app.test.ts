@@ -34,6 +34,12 @@ describe('app shell', () => {
       ['GET', '/api/demo-leads'],
       ['POST', '/api/settings/bitrix/test'],
       ['POST', '/api/leads/1/bitrix-retry'],
+      ['GET', '/api/leads'],
+      ['GET', '/api/playbooks'],
+      ['GET', '/api/reports/overview'],
+      ['GET', '/api/reports/me'],
+      ['GET', '/api/playground/tools'],
+      ['POST', '/api/playground/transcribe'],
       ['POST', '/webhooks/bayut'],
       ['POST', '/webhooks/propertyfinder'],
     ];

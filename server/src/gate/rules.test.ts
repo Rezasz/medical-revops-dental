@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { AI_REPLY_LIMIT } from '../ai/engine.js';
 import type { OutreachPriority, PracticeProfile } from '../contracts.js';
 import { DEFAULT_PRACTICE_PROFILE } from '../practice/profile.js';
-import { decide, effectiveKind, type GateFacts, type RuleConversation, type RuleRequest } from './rules.js';
+import { AI_REPLY_LIMIT, decide, effectiveKind, type GateFacts, type RuleConversation, type RuleRequest } from './rules.js';
 
 const phx = (date: string, time: string): Date => new Date(`${date}T${time}:00-07:00`);
 const PROFILE: PracticeProfile = structuredClone(DEFAULT_PRACTICE_PROFILE);

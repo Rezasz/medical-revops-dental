@@ -279,7 +279,6 @@ describe('the CRM sync scheduler', () => {
     const base = {
       ADMIN_USERNAME: 'admin',
       ADMIN_PASSWORD: 'pw',
-      ADMIN_MOBILE: '+16025550123',
       WA_BUSINESS_NUMBER: '+16025550124',
       SESSION_SECRET: 'x'.repeat(40),
       SETTINGS_KEY: Buffer.alloc(32, 3).toString('base64'),

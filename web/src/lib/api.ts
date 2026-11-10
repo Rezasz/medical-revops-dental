@@ -42,7 +42,7 @@ export function onUnauthorized(fn: Listener): () => void {
 }
 
 /**
- * Typed call: api('POST /api/leads/:id/assign', { params: { id: '3' }, body: { agent_id: 2 } }).
+ * Typed call: api('PATCH /api/patients/:id', { params: { id: '3' }, body: { email: 'a@example.com' } }).
  * Throws ApiError with the server's { error, message } on non-2xx.
  */
 export async function api<R extends ApiRoute>(route: R, ...args: Args<R>): Promise<ApiResponse<R>> {

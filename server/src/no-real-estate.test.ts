@@ -35,3 +35,40 @@ describe('the real-estate integrations are gone', () => {
     expect(hits).toEqual([]);
   });
 });
+
+// FD-92: the identifiers of the retired leads core. "lead" alone stays allowed: ad lead forms are a spec feature.
+const LEADS_CORE = /sendToLead|onLeadMessages|insertLead|lead_events|LeadStatus|playbook/i;
+
+describe('the leads core is gone', () => {
+  it('no leads core remains', () => {
+    const files = [...sources(SERVER_SRC), ...sources(join(REPO, 'server', 'test')), ...sources(join(REPO, 'web', 'src'))];
+    expect(files.length).toBeGreaterThan(50);
+    const hits: string[] = [];
+    for (const file of files) {
+      readFileSync(file, 'utf8')
+        .split('\n')
+        .forEach((line, i) => {
+          if (LEADS_CORE.test(line)) hits.push(`${relative(REPO, file)}:${i + 1}`);
+        });
+    }
+    expect(hits).toEqual([]);
+  });
+});
+
+describe('the product is Medical RevOps', () => {
+  it('no product copy says Lead Desk', () => {
+    // History comments may name it; copy may not. The database file name lead-desk.sqlite has no space and stays.
+    const files = [...sources(SERVER_SRC), ...sources(join(REPO, 'web', 'src'))];
+    expect(files.length).toBeGreaterThan(50);
+    const hits: string[] = [];
+    for (const file of files) {
+      readFileSync(file, 'utf8')
+        .split('\n')
+        .forEach((line, i) => {
+          if (/^\s*(\/\/|\/\*|\*)/.test(line)) return;
+          if (/lead desk/i.test(line)) hits.push(`${relative(REPO, file)}:${i + 1}`);
+        });
+    }
+    expect(hits).toEqual([]);
+  });
+});

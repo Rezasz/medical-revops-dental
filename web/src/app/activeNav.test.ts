@@ -17,15 +17,15 @@ describe('the active nav item', () => {
   });
 
   it('keeps a detail page under its list item', () => {
-    expect(activeNavPath('/leads/42', adminItems)).toBe('/leads');
-    expect(activeNavPath('/my-leads/42', staffItems)).toBe('/my-leads');
+    expect(activeNavPath('/patients/42', adminItems)).toBe('/patients');
+    expect(activeNavPath('/patients/42', staffItems)).toBe('/patients');
   });
 
   it('matches whole path segments only', () => {
-    expect(activeNavPath('/playground', adminItems)).toBe('/playground');
-    expect(activeNavPath('/playbooks', adminItems)).toBe('/playbooks');
+    expect(activeNavPath('/audit', adminItems)).toBe('/audit');
+    expect(activeNavPath('/staff', adminItems)).toBe('/staff');
     // A path that merely begins with an item's characters is not under it.
-    expect(activeNavPath('/playbooks-archive', [{ path: '/playbooks' }])).toBeNull();
+    expect(activeNavPath('/patients-archive', [{ path: '/patients' }])).toBeNull();
     expect(activeNavPath('/settingsx', adminItems)).toBeNull();
   });
 

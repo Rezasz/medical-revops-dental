@@ -129,8 +129,8 @@ describe('admin changes are audited', () => {
     const staffAdmin = seedAgent(t.db, { role: 'admin' });
     const staffAdminCookie = authCookie(t.app, t.db, { kind: 'staff', staff_id: staffAdmin.id, role: 'admin' });
     const member = seedAgent(t.db);
-    const put = (cookie: string, enabled: boolean) =>
-      t.app.inject({ method: 'PUT', url: '/api/settings/auto-assign', headers: { cookie }, payload: { enabled } });
+    const put = (cookie: string, ignoreOne: boolean) =>
+      t.app.inject({ method: 'PUT', url: '/api/settings/ignore-numbers', headers: { cookie }, payload: { numbers: ignoreOne ? ['(480) 555-0177'] : [] } });
 
     expect((await put(staffAdminCookie, true)).statusCode).toBe(200);
     expect(newest(t)).toEqual(expect.objectContaining({ actor_kind: 'staff', actor_id: staffAdmin.id, action: 'settings.change' }));
@@ -162,14 +162,12 @@ describe('admin changes are audited', () => {
       expect.objectContaining({ actor_kind: 'break_glass', action: 'settings.change', target_kind: null, target_id: null, detail: { key: 'llm_model' } }),
     ]);
 
-    expect((await t.app.inject({ method: 'PUT', url: '/api/settings/auto-assign', headers: { cookie: admin }, payload: { enabled: true } })).statusCode).toBe(200);
-    expect(newest(t)).toEqual(expect.objectContaining({ action: 'settings.change', detail: { key: 'auto_assign_round_robin' } }));
     const ignore = await t.app.inject({ method: 'PUT', url: '/api/settings/ignore-numbers', headers: { cookie: admin }, payload: { numbers: ['(480) 555-0177'] } });
     expect(ignore.json()).toMatchObject({ ignore_numbers: ['+14805550177'] });
     expect(newest(t)).toEqual(expect.objectContaining({ action: 'settings.change', detail: { key: 'ignore_numbers' } }));
     // Saving the same values again changes nothing, so nothing more is recorded.
-    await t.app.inject({ method: 'PUT', url: '/api/settings/auto-assign', headers: { cookie: admin }, payload: { enabled: true } });
-    expect(rows(t)).toHaveLength(3);
+    await t.app.inject({ method: 'PUT', url: '/api/settings/ignore-numbers', headers: { cookie: admin }, payload: { numbers: ['(480) 555-0177'] } });
+    expect(rows(t)).toHaveLength(2);
 
     const all = JSON.stringify(rows(t));
     for (const value of ['model-x', '5550', 'true']) expect(all).not.toContain(value);
@@ -181,7 +179,7 @@ describe('admin changes are audited', () => {
       method: 'POST',
       url: '/api/staff',
       headers: { cookie: admin },
-      payload: { first_name: 'Ilse', last_name: 'Brandt', email: 'ilse@example.com', whatsapp: '+1 602 555 0133', categories: [], active: true, role: 'staff', title: null },
+      payload: { first_name: 'Ilse', last_name: 'Brandt', email: 'ilse@example.com', whatsapp: '+1 602 555 0133', active: true, role: 'staff', title: null },
     });
     expect(created.statusCode).toBe(200);
     const id = (created.json() as { member: { id: number } }).member.id;
@@ -245,7 +243,7 @@ describe('when the audit log refuses an entry', () => {
       method: 'POST',
       url: '/api/staff',
       headers: { cookie: admin },
-      payload: { first_name: 'Tamsin', last_name: 'Holloway', email: 'tamsin@example.com', whatsapp: '+1 602 555 0122', categories: [], active: true, role: 'staff', title: null },
+      payload: { first_name: 'Tamsin', last_name: 'Holloway', email: 'tamsin@example.com', whatsapp: '+1 602 555 0122', active: true, role: 'staff', title: null },
     });
     expect(created.statusCode).toBe(500);
     expect(t.db.prepare('SELECT COUNT(*) FROM agents').pluck().get()).toBe(agentsBefore);

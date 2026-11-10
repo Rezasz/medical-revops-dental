@@ -1,40 +1,11 @@
-import { PRACTICE_TIME_ZONE, VOICE_NOTE_TAG, type Channel, type LeadSource, type LeadStatus } from '@contracts';
+import { PRACTICE_TIME_ZONE, VOICE_NOTE_TAG, type Channel } from '@contracts';
 
 const TZ = PRACTICE_TIME_ZONE;
 
-export const STATUS_LABELS: Record<LeadStatus, string> = {
-  new: 'New',
-  chatting: 'Chatting',
-  qualified: 'Qualified',
-  needs_agent: 'Needs agent',
-  handed_over: 'Handed over',
-  contacted: 'Contacted',
-  viewing: 'Viewing',
-  won: 'Won',
-  lost: 'Lost',
-  personal: 'Personal',
-};
 
 export type Tone = 'navy' | 'gold' | 'teal' | 'green' | 'orange' | 'red' | 'plum' | 'muted';
 
-export const STATUS_TONES: Record<LeadStatus, Tone> = {
-  new: 'muted',
-  chatting: 'navy',
-  qualified: 'gold',
-  needs_agent: 'orange',
-  handed_over: 'navy',
-  contacted: 'teal',
-  viewing: 'teal',
-  won: 'green',
-  lost: 'muted',
-  personal: 'muted',
-};
 
-export const SOURCE_LABELS: Record<LeadSource, string> = {
-  bayut: 'Bayut',
-  propertyfinder: 'Property Finder',
-  whatsapp: 'WhatsApp',
-};
 
 /** A conversation's channel in words (the patient page, the inbox). `voice` is a phone call. */
 export const CHANNEL_LABELS: Record<Channel, string> = {

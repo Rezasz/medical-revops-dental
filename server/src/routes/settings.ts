@@ -11,7 +11,6 @@ const llmBody = z.object({
   provider: z.enum(['openai', 'deepinfra']),
   model: z.string().trim().min(1).max(200),
 });
-const toggleBody = z.object({ enabled: z.boolean() });
 const ignoreBody = z.object({ numbers: z.array(z.string().trim().min(1).max(40)).max(1000) });
 
 function invalid(reply: FastifyReply, error: z.ZodError): FastifyReply {
@@ -64,13 +63,6 @@ export async function settingsRoutes(app: FastifyInstance, deps: AppDeps): Promi
     const body = llmBody.safeParse(req.body);
     if (!body.success) return invalid(reply, body.error);
     return deps.chatModel.check(body.data.provider, body.data.model);
-  });
-
-  app.put('/api/settings/auto-assign', admin, async (req, reply): Promise<SettingsResponse | FastifyReply> => {
-    const body = toggleBody.safeParse(req.body);
-    if (!body.success) return invalid(reply, body.error);
-    save(req, { auto_assign_round_robin: body.data.enabled });
-    return view();
   });
 
   app.put('/api/settings/ignore-numbers', admin, async (req, reply): Promise<SettingsResponse | FastifyReply> => {

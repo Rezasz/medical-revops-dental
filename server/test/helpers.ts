@@ -13,22 +13,12 @@ import type { InboundResult } from '../src/conversations/types.js';
 import { createConnectorRegistry } from '../src/connectors/registry.js';
 import { parseSettingsKey } from '../src/integrations/crypto.js';
 import type {
-  Actor,
   Agent,
   AgentPins,
-  AiEngine,
-  AssignResult,
-  Category,
   ChatModel,
   ChatRequest,
   ChatResponse,
-  Handover,
-  HandoverResult,
-  Lead,
-  LeadSource,
-  LeadStatus,
   Notifier,
-  Playbook,
   PushMessage,
   PushRecipient,
   SendResult,
@@ -40,17 +30,8 @@ import type {
   WaSessions,
   WaSessionView,
 } from '../src/contracts.js';
-import { BUILT_IN_CATEGORIES, SESSION_COOKIE } from '../src/contracts.js';
-import {
-  getAgent,
-  getLead,
-  initSettings,
-  insertLead,
-  insertMessage,
-  nowIso,
-  openDb,
-  type Db,
-} from '../src/db/index.js';
+import { SESSION_COOKIE } from '../src/contracts.js';
+import { getAgent, initSettings, nowIso, openDb, type Db } from '../src/db/index.js';
 import type { AppDeps, Logger } from '../src/deps.js';
 import { realNowMs, setClockForTests } from '../src/lib/clock.js';
 import type { Env } from '../src/env.js';
@@ -66,7 +47,6 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
     PORT: 0,
     ADMIN_USERNAME: 'admin',
     ADMIN_PASSWORD: 'correct horse battery staple',
-    ADMIN_MOBILE: '+971500000001',
     WA_BUSINESS_NUMBER: '+971500000002',
     SESSION_SECRET: 'test-session-secret-that-is-long-enough-0123456789',
     SETTINGS_KEY: TEST_SETTINGS_KEY,
@@ -166,8 +146,8 @@ export function seedAgent(
   seq += 1;
   const res = db
     .prepare(
-      `INSERT INTO agents (first_name, last_name, email, whatsapp, pin_hash, categories, active, last_assigned_at, created_at, demo, role, title)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO agents (first_name, last_name, email, whatsapp, pin_hash, active, last_assigned_at, created_at, demo, role, title)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       a.first_name ?? `Agent${seq}`,
@@ -175,7 +155,6 @@ export function seedAgent(
       a.email ?? `agent${seq}@example.test`,
       a.whatsapp ?? `+97150${String(1_000_000 + seq).slice(-7)}`,
       a.pin_hash ?? null,
-      JSON.stringify(a.categories ?? ['offplan', 'secondary', 'rental']),
       a.active === false ? 0 : 1,
       a.last_assigned_at ?? null,
       a.created_at ?? nowIso(),
@@ -184,79 +163,6 @@ export function seedAgent(
       a.title ?? null,
     );
   return getAgent(db, Number(res.lastInsertRowid))!;
-}
-
-export function seedLead(
-  db: Db,
-  l: Partial<Omit<Lead, 'id' | 'collected'>> & { collected?: Record<string, string>; source?: LeadSource; status?: LeadStatus } = {},
-): Lead {
-  seq += 1;
-  const phone = l.phone ?? `+97155${String(1_000_000 + seq).slice(-7)}`;
-  const lead = insertLead(db, {
-    source: l.source ?? 'whatsapp',
-    external_id: l.external_id ?? `${phone}:${seq}`,
-    phone,
-    name: l.name ?? `Lead ${seq}`,
-    email: l.email ?? null,
-    category: l.category ?? null,
-    status: l.status ?? 'new',
-    listing_ref: l.listing_ref ?? null,
-    portal_agent_ref: l.portal_agent_ref ?? null,
-    demo: l.demo,
-    created_at: l.created_at,
-  })!;
-  // Direct column writes are fine in seeds; production code uses changeLeadStatus.
-  db.prepare(
-    `UPDATE leads SET agent_id = ?, collected = ?, summary = ?, attention_reason = ?, ai_paused_until = ?,
-       opening_sent_at = ? WHERE id = ?`,
-  ).run(
-    l.agent_id ?? null,
-    JSON.stringify(l.collected ?? {}),
-    l.summary ?? null,
-    l.attention_reason ?? null,
-    l.ai_paused_until ?? null,
-    l.opening_sent_at ?? null,
-    lead.id,
-  );
-  return getLead(db, lead.id)!;
-}
-
-const nextOrder = (db: Db) => (db.prepare('SELECT COALESCE(MAX(sort_order), 3) + 1 FROM playbooks').pluck().get() as number);
-
-const BUILT_IN_LABELS: Record<string, string> = { offplan: 'Off-plan', secondary: 'Secondary', rental: 'Rental' };
-
-export function seedPlaybook(db: Db, category: Category, p: Partial<Omit<Playbook, 'category'>> = {}): void {
-  db.prepare(
-    `INSERT INTO playbooks (label, when_to_use, active, built_in, sort_order, category, system_prompt, fields, opening_message,
-       handover_message_to_lead, agent_message_template, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT (category) DO UPDATE SET label = excluded.label, when_to_use = excluded.when_to_use, active = excluded.active,
-       system_prompt = excluded.system_prompt, fields = excluded.fields,
-       opening_message = excluded.opening_message, handover_message_to_lead = excluded.handover_message_to_lead,
-       agent_message_template = excluded.agent_message_template, updated_at = excluded.updated_at`,
-  ).run(
-    p.label ?? (BUILT_IN_LABELS[category] ?? category),
-    p.when_to_use ?? `Leads who want ${category}.`,
-    p.active === false ? 0 : 1,
-    (BUILT_IN_CATEGORIES as readonly string[]).includes(category) ? 1 : 0,
-    // built-ins first in their usual order, then added types in the order they were seeded
-    p.sort_order ?? ((BUILT_IN_CATEGORIES as readonly string[]).indexOf(category) + 1 || nextOrder(db)),
-    category,
-    p.system_prompt ?? `You help ${category} leads.`,
-    JSON.stringify(
-      p.fields ?? [
-        { key: 'area', label: 'Area', required: true },
-        { key: 'budget', label: 'Budget (AED)', required: true },
-        { key: 'name', label: 'Name', required: true },
-        { key: 'timeline', label: 'Timeline', required: false },
-      ],
-    ),
-    p.opening_message ?? 'Hi {lead_name}, thanks for your enquiry about {listing_ref}.',
-    p.handover_message_to_lead ?? '{agent_first_name} from Prima will contact you shortly.',
-    p.agent_message_template ??
-      'New {category} lead: {lead_name} {lead_phone}\n{summary}\nListing: {listing_ref} ({source})\n{wa_link}\n{app_link}',
-    p.updated_at ?? nowIso(),
-  );
 }
 
 // ───────────── fakes behind our interfaces ─────────────
@@ -298,8 +204,6 @@ export function fakeWaSessions(): FakeWaSessions {
 export interface FakeSend {
   to: string;
   text: string;
-  lead_id: number | null;
-  author: 'ai' | 'admin' | 'system' | null;
 }
 
 export interface FakeWaSender extends WaSender {
@@ -308,8 +212,8 @@ export interface FakeWaSender extends WaSender {
   notOnWhatsApp: Set<string>;
 }
 
-/** Records sends; sendToLead also stores the message like the real sender does. */
-export function fakeWaSender(db: Db): FakeWaSender {
+/** Records sends; nothing is stored, as with the real sender. */
+export function fakeWaSender(): FakeWaSender {
   let n = 0;
   const sender: FakeWaSender = {
     sent: [],
@@ -317,21 +221,10 @@ export function fakeWaSender(db: Db): FakeWaSender {
     notOnWhatsApp: new Set(),
     status: () => (sender.linked ? view('business', 'linked', '+971500000002') : view('business')),
     isOnWhatsApp: async (phone) => !sender.notOnWhatsApp.has(phone),
-    async sendToLead(leadId, text, author): Promise<SendResult> {
-      if (!sender.linked) return { ok: false, error: 'not_linked' };
-      const lead = getLead(db, leadId);
-      if (!lead) return { ok: false, error: 'send_failed' };
-      if (sender.notOnWhatsApp.has(lead.phone)) return { ok: false, error: 'not_on_whatsapp' };
-      n += 1;
-      const id = `FAKE-OUT-${n}`;
-      sender.sent.push({ to: lead.phone, text, lead_id: leadId, author });
-      insertMessage(db, { lead_id: leadId, direction: 'out', author, text, wa_message_id: id });
-      return { ok: true, wa_message_id: id };
-    },
     async sendToNumber(phone, text): Promise<SendResult> {
       if (!sender.linked) return { ok: false, error: 'not_linked' };
       n += 1;
-      sender.sent.push({ to: phone, text, lead_id: null, author: null });
+      sender.sent.push({ to: phone, text });
       return { ok: true, wa_message_id: `FAKE-OUT-${n}` };
     },
   };
@@ -363,43 +256,6 @@ export function fakeChatModel(
       throw new Error('no transcript in this test');
     },
   };
-}
-
-export interface FakeAi extends AiEngine {
-  calls: number[];
-}
-
-export function fakeAi(onTurn?: (leadId: number) => Promise<void> | void): FakeAi {
-  const calls: number[] = [];
-  return {
-    calls,
-    async onLeadMessages(leadId) {
-      calls.push(leadId);
-      await onTurn?.(leadId);
-    },
-    testChat: async () => ({ transcript: [], tool_calls: [], collected: {}, qualified: false, error: null }),
-  };
-}
-
-export interface FakeHandover extends Handover {
-  qualified: number[];
-  assigned: { leadId: number; agentId: number; actor: Actor }[];
-}
-
-export function fakeHandover(result: HandoverResult = { outcome: 'needs_agent' }, assignResult: AssignResult = { ok: true }): FakeHandover {
-  const h: FakeHandover = {
-    qualified: [],
-    assigned: [],
-    async onQualified(leadId) {
-      h.qualified.push(leadId);
-      return result;
-    },
-    async assign(leadId, agentId, actor) {
-      h.assigned.push({ leadId, agentId, actor });
-      return assignResult;
-    },
-  };
-  return h;
 }
 
 export interface FakePins extends AgentPins {
@@ -448,9 +304,7 @@ export interface TestDeps extends AppDeps {
   waSessions: FakeWaSessions;
   waSender: FakeWaSender;
   chatModel: FakeChatModel;
-  ai: FakeAi;
   assistantTrigger: FakeAssistantTrigger;
-  handover: FakeHandover;
   pins: FakePins;
   notifier: FakeNotifier;
 }
@@ -467,17 +321,15 @@ export function makeDeps(overrides: Partial<AppDeps> = {}, db: TmpDb = tmpDb()):
     db: db.db,
     log,
     waSessions: fakeWaSessions(),
-    waSender: fakeWaSender(db.db),
+    waSender: fakeWaSender(),
     chatModel: fakeChatModel(),
     // The real registry over the test's own database (and env: an allowlist set there applies): it holds no
     // connector until a test creates one, and builds nothing until asked for a role.
     connectors: overrides.connectors ?? createConnectorRegistry({ db: db.db, env, settingsKey: parseSettingsKey(env.SETTINGS_KEY), log }),
     // Replaced below by the real registry over these deps, so it reads the WhatsApp services a test sets on them.
     channels: { forChannel: () => null, reload: () => {}, webhookSecret: () => null },
-    ai: fakeAi(),
     assistant: noopAssistant,
     assistantTrigger: fakeAssistantTrigger(),
-    handover: fakeHandover(),
     pins: fakePins(),
     notifier: fakeNotifier(),
   };

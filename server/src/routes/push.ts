@@ -1,10 +1,11 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import type { BadgeResponse, PushKeyResponse, PushTestResponse } from '../contracts.js';
-import { badgeCount, deletePushSubscription, savePushSubscription } from '../db/index.js';
+import { staffIdOf } from '../auth/roles.js';
+import { deletePushSubscription, savePushSubscription } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
 import { requireUser, sendError } from '../http.js';
-import { allowedEndpoint, badgeRecipientOf, pushRecipientOf, vapidKeys } from '../push/index.js';
+import { allowedEndpoint, badgeCount, pushRecipientOf, vapidKeys } from '../push/index.js';
 
 const base64url = z.string().regex(/^[A-Za-z0-9_-]+=*$/, 'must be base64url');
 
@@ -41,7 +42,7 @@ export async function pushRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
 
   app.post('/api/push/test', { ...user, config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req): Promise<PushTestResponse> => {
     const sent = await deps.notifier.notify(pushRecipientOf(req.user!), {
-      title: 'Lead Desk',
+      title: 'Medical RevOps',
       body: 'Notifications are on for this device.',
       url: '/',
       tag: 'test',
@@ -49,5 +50,5 @@ export async function pushRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
     return { sent };
   });
 
-  app.get('/api/badge', user, async (req): Promise<BadgeResponse> => ({ count: badgeCount(deps.db, badgeRecipientOf(req.user!)) }));
+  app.get('/api/badge', user, async (req): Promise<BadgeResponse> => ({ count: badgeCount(deps.db, staffIdOf(req.user)) }));
 }

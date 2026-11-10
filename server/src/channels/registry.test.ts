@@ -45,7 +45,7 @@ function addChannel(
   return view.id;
 }
 
-const registryOver = (db: Db, env: Env = testEnv()) => createChannelRegistry({ db, env, log: silent, waSender: fakeWaSender(db), waSessions: fakeWaSessions() });
+const registryOver = (db: Db, env: Env = testEnv()) => createChannelRegistry({ db, env, log: silent, waSender: fakeWaSender(), waSessions: fakeWaSessions() });
 
 describe('channel registry', () => {
   it('forChannel returns the enabled provider, or null', () => {

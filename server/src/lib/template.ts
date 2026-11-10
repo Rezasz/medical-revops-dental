@@ -11,7 +11,7 @@ export function fillTemplate(template: string, values: Record<string, string | n
     .trim();
 }
 
-/** Placeholder names present in a template, for the playbook editor's hints. */
+/** Placeholder names present in a template, for a template editor's hints. */
 export function placeholders(template: string): string[] {
   return [...new Set([...template.matchAll(/\{([a-z_]+)\}/g)].map((m) => m[1]!))];
 }

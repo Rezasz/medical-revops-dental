@@ -4,14 +4,12 @@ import { auditActorOf, recordAudit } from '../audit/index.js';
 import { generateTemporaryPassword, hashPassword } from '../auth/passwords.js';
 import { staffIdOf } from '../auth/roles.js';
 import {
-  CATEGORY_KEY_PATTERN,
-  MAX_LEAD_TYPES,
   type CreateStaffResponse,
   type PinIssueResult,
   type StaffMember,
   type TemporaryPasswordResponse,
 } from '../contracts.js';
-import { getAgentRow, listPlaybooks, listStaff, nowIso, rowToStaff, tx } from '../db/index.js';
+import { getAgentRow, listStaff, nowIso, rowToStaff, tx } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
 import { intParam, requireAdmin, sendError } from '../http.js';
 import { normalisePhone } from '../lib/phone.js';
@@ -24,7 +22,6 @@ const staffFields = {
   // Required: FD-90 signs staff in by email.
   email: z.email().max(200),
   whatsapp: z.string().trim().min(1).max(40),
-  categories: z.array(z.string().regex(new RegExp(CATEGORY_KEY_PATTERN))).max(MAX_LEAD_TYPES),
   active: z.boolean(),
   role: z.enum(['admin', 'staff']),
   title: z
@@ -90,20 +87,12 @@ export async function staffRoutes(app: FastifyInstance, deps: AppDeps): Promise<
 
   app.get('/api/staff', admin, async (): Promise<StaffMember[]> => listStaff(db));
 
-  // A retired type may stay on an agent (it still owns that type's old leads); a type that never existed may not.
-  const unknownType = (keys: string[]) => {
-    const known = new Set(listPlaybooks(db).map((p) => p.category));
-    return keys.some((k) => !known.has(k));
-  };
-  const unknownTypeError = (reply: FastifyReply) => sendError(reply, 400, 'invalid_request', 'categories: unknown lead type');
-
   app.post('/api/staff', admin, async (req, reply): Promise<CreateStaffResponse | FastifyReply> => {
     const body = createBody.safeParse(req.body);
     if (!body.success) return invalid(reply, body.error);
     const phone = checkNumber(reply, body.data.whatsapp);
     if (typeof phone !== 'string') return phone;
     const a = body.data;
-    if (unknownType(a.categories)) return unknownTypeError(reply);
     const emailRefused = emailTaken(reply, a.email);
     if (emailRefused) return emailRefused;
 
@@ -114,15 +103,14 @@ export async function staffRoutes(app: FastifyInstance, deps: AppDeps): Promise<
         const created = Number(
           t
             .prepare(
-              `INSERT INTO agents (first_name, last_name, email, whatsapp, categories, active, role, title, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              `INSERT INTO agents (first_name, last_name, email, whatsapp, active, role, title, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
             )
             .run(
               a.first_name,
               a.last_name,
               a.email,
               phone,
-              JSON.stringify([...new Set(a.categories)]),
               a.active ? 1 : 0,
               a.role,
               a.title,
@@ -154,7 +142,6 @@ export async function staffRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     const body = patchBody.safeParse(req.body);
     if (!body.success) return invalid(reply, body.error);
     const patch = body.data;
-    if (patch.categories && unknownType(patch.categories)) return unknownTypeError(reply);
 
     let phone = current.whatsapp;
     if (patch.whatsapp !== undefined) {
@@ -170,14 +157,12 @@ export async function staffRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     const role = patch.role ?? current.role;
     const title = patch.title !== undefined ? patch.title : current.title;
     const roleChanged = role !== current.role;
-    const categories = patch.categories ? JSON.stringify([...new Set(patch.categories)]) : current.categories;
     // Field names only: the old and new values never reach the audit log.
     const changed = [
       patch.first_name !== undefined && patch.first_name !== current.first_name && 'first_name',
       patch.last_name !== undefined && patch.last_name !== current.last_name && 'last_name',
       patch.email !== undefined && patch.email !== current.email && 'email',
       phone !== current.whatsapp && 'whatsapp',
-      categories !== current.categories && 'categories',
       roleChanged && 'role',
       title !== current.title && 'title',
     ].filter((f): f is string => typeof f === 'string');
@@ -193,14 +178,13 @@ export async function staffRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     try {
       tx(db, (t) => {
         t.prepare(
-          `UPDATE agents SET first_name = ?, last_name = ?, email = ?, whatsapp = ?, categories = ?, active = ?, role = ?, title = ?
+          `UPDATE agents SET first_name = ?, last_name = ?, email = ?, whatsapp = ?, active = ?, role = ?, title = ?
            WHERE id = ?`,
         ).run(
           patch.first_name ?? current.first_name,
           patch.last_name ?? current.last_name,
           patch.email !== undefined ? patch.email : current.email,
           phone,
-          categories,
           active,
           role,
           title,

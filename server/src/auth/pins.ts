@@ -32,7 +32,7 @@ export function createAgentPins(deps: AppDeps): AgentPins {
       if (deps.waSender.status().status !== 'linked') return { ok: false, error: 'whatsapp_not_linked' };
       const pin = generatePin();
       const pinHash = await bcrypt.hash(pin, PIN_BCRYPT_ROUNDS);
-      const sent = await deps.waSender.sendToNumber(agent.whatsapp, `Your Lead Desk PIN is ${pin}. Log in at ${deps.env.PUBLIC_URL}`);
+      const sent = await deps.waSender.sendToNumber(agent.whatsapp, `Your Medical RevOps PIN is ${pin}. Log in at ${deps.env.PUBLIC_URL}`);
       if (!sent.ok) {
         // The old PIN stays valid: replacing it with one the agent never received would lock them out.
         deps.log.warn({ agent_id: agentId, error: sent.error }, 'pin send failed');

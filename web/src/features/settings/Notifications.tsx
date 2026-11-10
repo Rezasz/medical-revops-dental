@@ -5,7 +5,7 @@ import { readPushState, turnOffPush, turnOnPush, type PushState } from '../../li
 import { Button, Notice, SettingRow, useAction } from '../../ui';
 
 const SUB: Record<PushState, string> = {
-  on: 'On: new leads and anything that needs you',
+  on: 'On: this device gets your reports and alerts',
   off: 'Off',
   blocked: 'Blocked in this browser’s settings. Allow notifications for this site, then come back.',
   'needs-install': 'On iPhone: tap Share, then “Add to Home Screen”, and open Medical RevOps from there.',

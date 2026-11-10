@@ -1,20 +1,22 @@
-# Lead Desk — Prima Luxury Real Estate Broker
+# Medical RevOps (dental)
 
-An installable web app (PWA). An AI answers WhatsApp leads using facts from MCP property servers, qualifies each
-lead with a playbook for its lead type (off-plan, secondary, rental, plus any the admin adds), and hands qualified leads to agents over
-WhatsApp. It keeps Bitrix24 in sync, takes Bayut and Property Finder webhooks, and has reports.
+An AI front desk and practice-operations app for dental practices, being rebuilt from Lead Desk (Prima, real estate).
+The first install is Atlantic Dental (Phoenix), on fictional patients, with Dentrix and every other external system
+mocked by a second process (`server/src/mocks/`). FD-92 retired Lead Desk's leads core: leads, playbooks, its AI
+engine, handover, reports and the playground. FD-88 rewrites this README for the finished app; until then the deploy
+sections still describe Lead Desk's.
 
-It is one Node service (Fastify) with one SQLite file and a React PWA, deployed at https://prima.qualibot.pro.
+It is one Node service (Fastify) with one SQLite file and a React PWA.
 
-- Spec: `docs/spec.md`.
-- Build plan and as-built notes: `docs/plan.md`.
-- Visual design: `docs/design.md`.
-- Playbook Builder GPT (knowledge file for a ChatGPT GPT that drafts lead types, playbooks and explains the Bitrix sync): `docs/playbook-gpt.md`.
+- Design: `docs/superpowers/specs/2026-11-10-medical-revops-dental-design.md`.
+- Plan and task contracts: `docs/superpowers/plans/2026-11-10-medical-revops-dental.md`.
 - Current status: `HANDOFF.md`.
+- Lead Desk's own documents (`docs/spec.md`, `docs/plan.md`, `docs/design.md`, `docs/playbook-gpt.md`) describe the
+  retired real-estate app.
 
 ## Layout
-- `server/` is Fastify, better-sqlite3 and Baileys 7.0.0-rc14 (pinned exactly), plus the AI engine, handover,
-  Bitrix, portals and reports. Migrations live in `server/migrations/`.
+- `server/` is Fastify, better-sqlite3 and Baileys 7.0.0-rc14 (pinned exactly). Migrations live in
+  `server/migrations/`.
 - `web/` is React 19, Vite and the PWA plugin. Shared API types come from `server/src/contracts.ts` through the
   `@contracts` alias.
 - The staff app wears the Medical RevOps brand kit: colour tokens for light and dark in `web/src/styles.css`, the MR
@@ -45,7 +47,6 @@ without printing any values. `.env` is never committed, and `.env.example` ships
 | `NODE_ENV` | `production` on the server: secure cookies, trust one proxy hop |
 | `PORT` | HTTP port (the container listens on 3000) |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | The owner's break-glass sign-in (the "Owner sign-in" link on the sign-in page). It is compared as SHA-256 digests with `timingSafeEqual` |
-| `ADMIN_MOBILE` | The admin's own WhatsApp; it receives "Needs agent" alerts. Any number, written any way (`+971…`, `00971…`, `050…`); one the phone library does not know is kept as `+` and its digits |
 | `WA_BUSINESS_NUMBER` | The dedicated business WhatsApp in E.164, linked under Settings → My WhatsApp |
 | `SESSION_SECRET` | At least 32 random characters (`openssl rand -base64 48`); it signs session cookies |
 | `SETTINGS_KEY` | Required: base64 of exactly 32 random bytes (`openssl rand -base64 32`); it seals integration secrets (AES-256-GCM). Losing or changing it makes every stored secret unreadable |
@@ -93,13 +94,8 @@ mounted at `/data`. `docker-compose.yml` is the same setup for a plain Docker ho
 - **Business number (admin):** sign in as an admin (email and password), or with Owner sign-in, then go to Settings → My WhatsApp → Link WhatsApp. On the
   business phone, open WhatsApp → Settings → Linked devices → Link a device, and scan the QR. The page warns if
   the scanned number is not `WA_BUSINESS_NUMBER`. Agents' PINs can only be sent once this link is up.
-- **Agents (optional):** each staff member signs in with email and password, or with "Sign in with WhatsApp PIN",
-  then links their own WhatsApp the same
-  way. An agent link only observes:
-  - it never sends;
-  - it stores only chats with leads assigned to that agent;
-  - everything else on the phone is dropped before it is stored or logged;
-  - the agent's first message to a handed-over lead marks the lead contacted.
+- **Staff (optional):** each staff member signs in with email and password, or with "Sign in with WhatsApp PIN",
+  then links their own WhatsApp the same way. A staff link never sends, and nothing it sees is stored or logged.
 - **Into conversations.** A WhatsApp message to the business number lands in Conversations beside text and email,
   through the same handlers. The business number, staff phones and ignored numbers are never recorded. A WhatsApp
   STOP is recorded but is not an opt-out: opt-outs are SMS and email only.
@@ -238,77 +234,21 @@ own patient.
 **Dry run.** Every check runs, including fresh reads from Dentrix. No write, send, event or conversation change happens.
 
 ## Manual test (real phones)
-1. Link the business number. Create an agent and check the PIN arrives on WhatsApp. Sign in as the agent.
-   Issue the agent a temporary password from Team, sign in with it, and set a new one.
-2. From another phone, message the business number. The AI should answer in the lead's language, ask the
-   playbook questions and quote only facts from the MCP data.
-3. Answer every required question. The lead should become qualified, the agent should get the summary on
-   WhatsApp, and the lead should get the handover message. Bitrix should show the lead.
-4. From the business phone, type into a chat. The AI should pause for that lead (Lead detail shows "AI paused").
-5. Link the agent's WhatsApp. Message the lead from it and the lead should become contacted. Message someone who
-   is not a lead and nothing should appear in Lead Desk.
-6. Post a test delivery to `/webhooks/bayut` with the secret. Until real samples are captured, the payload goes to
-   `portal_inbox` and the endpoint answers 202.
-7. Reports should show the leads, the funnel and the agent card.
+1. Link the business number. Create a staff member and check the PIN arrives on WhatsApp. Sign in as them. Issue
+   them a temporary password from Team, sign in with it, and set a new one.
 
-The LD-1 follow-ups in `HANDOFF.md` list more phone checks: QR rotation, logout and Relink, restoring after a
-restart, and the typing indicator.
-
+Lead Desk's lead-flow checks went with its leads core (FD-92); the assistant's come with FD-30 and FD-36. Lead
+Desk's LD-1 follow-ups list more phone checks: QR rotation, logout and Relink, restoring after a restart, and the
+typing indicator.
 ## Desktop
 The same app at the same address works on a laptop. Open https://prima.qualibot.pro in Chrome, Edge or Safari.
-Under 1024 px it is the phone layout, unchanged.
-- From 1024 px a navy sidebar replaces the bottom tabs. Playbooks shows the editor next to the Test chat, the
-  Playground shows the AI chat next to the MCP tools, and Agents is a two-column grid.
-- From 1100 px Leads is a split view: the list stays on the left, the open lead is on the right, and each side
-  scrolls on its own. Filters stay in the address, so a filtered view can be bookmarked. In the lead's message box,
-  Enter adds a line and Ctrl+Enter (⌘+Enter on a Mac) sends.
-
-## Lead types (admin)
-Playbooks → **New type** adds a lead type beside Off-plan, Secondary and Rental, e.g. Commercial or Holiday homes:
-a name and one line on when the AI should choose it. It starts with a simple playbook to edit. The AI then sorts
-leads into it (`set_category` offers every active type with its line), agents can be given it, and the Leads filters
-and Reports show it. Each type can be renamed; a type the admin added can be retired (its leads keep it, but the AI
-no longer picks it and it leaves new filters and agent choices). The three built-ins can be renamed but not retired,
-because the Bayut and Property Finder parsers map to them. At most 20 types. A type's key comes from its first name
-and never changes.
-
-Each playbook has an **Editor | Flow** switch. Flow draws the lead's path for that type as a BPMN-style diagram: lanes
-for the lead, the AI, Lead Desk and the agent; the playbook's fields with required or optional; the gateways
-(all required answered, agent found); the interruptions (admin types, complaint or haggling, the 20th AI reply);
-and the ends (won, lost, not a lead). It is read-only and drawn from the editor's current values, so unsaved changes
-show at once. A tap on a step with an envelope shows its message. The AI still chooses the order of the questions.
-
-## Demo data (admin)
-Settings → Leads → **Demo leads** → **Add demo data** writes made-up leads asking about listings in the real inventory
-(`POST /api/demo-leads` → `search_listings`, active listings, newest first), and 5 demo agents who worked them, so
-Leads and Reports can be shown. No model call, so no tokens.
-- **20 recent leads** over the last 9 days: 4 new, 8 chatting, 4 qualified, 3 waiting for an agent and 1 lost, none
-  assigned. Each has a scripted chat that quotes the listing's own price or rent, size, community and payment plan.
-- **50 worked leads** over the last 8 weeks, denser towards today, from Bayut, Property Finder and WhatsApp. Each was
-  qualified and handed to a demo agent who handles its type, with a full, timed history: contacted, viewing, then won
-  or lost. The newest three are still waiting for the agent's first call. Each agent has a different speed and record.
-- **5 demo agents** (numbers `+999…`, which is no country's code) are read-only: stored inactive and without a PIN,
-  they cannot sign in, are never picked for a real lead (portal match, round robin or the admin's Assign), and the
-  server answers 409 `demo_agent` to edit, PIN, temporary password and unlink.
-- **Reports count demo data while it is there** and say so at the top. The 30-day range shows the whole funnel to won.
-- Demo leads carry a **Demo** tag and are read-only: no composer or actions, and the server answers 409 `demo_lead`
-  to every action on one. Nothing ever reaches them or leaves for them: no WhatsApp (the sender refuses them, a
-  restart never sends their opening, an incoming message from the same number starts a real lead), no Bitrix, no
-  push, and they stay out of the badge.
-- **Remove** (with a confirm) deletes the demo leads with their chats and history, then the demo agents
-  (`DELETE /api/demo-leads`). Real leads' history stays append-only: the database refuses to delete it (migration 004).
-- One batch at a time: Add answers 409 while demo data is there.
-
-## Playground (admin)
-Settings → Connections → Playground (`/playground`). It does not send WhatsApp messages or save anything.
-- **AI chat:** talks to the real model with the saved playbook of the chosen lead type, and shows its tool calls
-  and collected fields. Try off-topic and "ignore your instructions" messages here.
-- **Connectors:** each role's connector and its status, and the read tools of the enabled connectors; write tools
-  are never offered or callable here. It shows each tool's description and parameters, has a JSON arguments box
-  prefilled with the required fields, and Run shows the result and the time taken. At most 30 runs a minute,
-  30 seconds each. Each run is audited as "Called a connector tool" with the role and tool only, never the
-  arguments or the result.
-
+Under 1024 px it is the phone layout, unchanged. From 1024 px a navy sidebar replaces the bottom tabs.
+## Connector tools (admin, API)
+`GET /api/integrations/tools` lists the read tools of each enabled connector, with each tool's description and
+parameters; write tools are never offered or callable. `POST /api/integrations/tools/call` runs one
+(`{ name, arguments }`): at most 30 calls a minute, 30 seconds each. A bad body is answered 400 with the field names
+only, never a value sent. Each call is audited as `connector.call` with the role and tool only, never the arguments
+or the result. FD-83 gives these routes their screen; the old Playground went with FD-92.
 ## Schedule (admin)
 Settings → Schedule (`/settings/schedule`) holds the rules the assistant and the front desk offer appointment times by.
 - **Appointment types:** each type's name, length (15 to 240 minutes), provider, the blocks it may use, whether it is
@@ -379,38 +319,20 @@ The patients API serves the CRM's copy of Dentrix to every signed-in user: staff
 Settings → This device → **Notifications on this device** → Turn on, then **Send a test**. Each phone or computer
 is turned on separately and belongs to whoever is signed in on it (signing out stops it).
 - iPhone: only for the app added to the Home Screen (Share → Add to Home Screen), iOS 16.4 or later.
-- The admin is notified of: a new lead (portal, or a WhatsApp number the AI classified as a lead), the AI handing a
-  lead over, a lead needing an agent, the AI's reply limit, and an AI reply that failed. An agent is notified of a
-  lead assigned to them. A newer notification for the same lead replaces the older one.
-- The icon badge counts open leads that need the admin (Needs you or Needs agent); for an agent, their leads not yet
-  contacted. It updates every 30 s while the app is open and with every notification.
+- Today a device gets the test push; FD-51 adds report pushes to staff.
+- The icon badge counts the signed-in member's open inbox items, Mine plus Unassigned (the owner sees Unassigned).
+  It updates every 30 s while the app is open and with every notification.
 - The push keys (VAPID) are generated on first use and kept in the database; no environment variable. The server
   only sends to Apple, Google, Mozilla and Microsoft push services, and logs only their host name.
 
 ## Voice notes
 
-A lead's voice note on the business number is downloaded, turned into text with Whisper on the AI provider in use
+A patient's voice note on the business number is downloaded, turned into text with Whisper on the AI provider in use
 (DeepInfra `openai/whisper-large-v3-turbo`, OpenAI `whisper-1`; same API key), and stored as
-`[voice note] <transcript>`. The AI answers it like a typed message; the conversation shows it with a mic label.
-- Up to 3 minutes / 5 MB. Longer ones, failures and empty transcripts keep `[voice note]` and the lead is asked to
-  type, as before. A personal contact's voice notes are never downloaded; agents' phones never are.
-- Transcribed even while the admin has the lead (so they can read it); the AI still only answers when it may.
-- Transcripts are never logged. Playground → Voice note: record or upload a file to hear it the same way.
-
-## AI limits
-- The AI talks only about Dubai and UAE property. Anything else gets a one-line refusal and a question about the
-  lead's property needs. This is a prompt rule, so test it in Playbooks → Test chat.
-- At most 20 AI messages per lead, the portal opening included. The next message from the lead reaches no model:
-  the AI stops for that lead, the lead shows "Needs attention" (`ai_reply_limit`), and the admin gets one WhatsApp
-  alert to continue personally.
-- Per turn: at most 5 tool rounds, 60 seconds and 1,000 output tokens. Tool results are capped at 8,000 characters.
-- The last call of a turn goes out without tools and is told to answer the lead now. A reply that reads like the model's
-  own notes ("Let me present these to the lead") gets that last call early. If the last reply is still a note, nothing
-  is sent and the lead shows "Needs you" (`ai_error: unusable reply`).
-- The rules also ask for one search per area the lead names, and for saving only what the lead actually said.
+`[voice note] <transcript>`.
+- Up to 3 minutes / 5 MB. Longer ones, failures and empty transcripts keep `[voice note]` and the patient is asked
+  to type. A personal contact's voice notes are never downloaded; staff phones never are.
+- Transcripts are never logged.
 
 ## Known gaps
-- Bayut and Property Finder parsers need real captured payloads. Until they exist, every delivery is kept in
-  `portal_inbox`.
-- The Bitrix response shapes are assumed until real responses are captured.
 - See `HANDOFF.md` → Needs you and Follow-ups.

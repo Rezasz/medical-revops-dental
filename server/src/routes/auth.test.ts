@@ -429,13 +429,13 @@ describe('staff password sign-in', () => {
       walked++;
       if (res.statusCode !== 403 || res.json<{ error?: string }>().error !== HELD.error) leaks.push(`${route} -> ${res.statusCode}`);
     }
-    for (const url of ['/%61pi/staff', '/%61pi/leads', '/%61pi/badge', '/%61pi/audit']) {
+    for (const url of ['/%61pi/staff', '/%61pi/inbox', '/%61pi/badge', '/%61pi/audit']) {
       const res = await get(url, cookie);
       if (res.statusCode !== 403 || res.json<{ error?: string }>().error !== HELD.error) leaks.push(`GET ${url} -> ${res.statusCode}`);
     }
     if (!t.app.server.listening) await t.app.listen({ port: 0, host: '127.0.0.1' });
     const { port } = t.app.server.address() as AddressInfo;
-    for (const path of ['/api/staff', '/api/leads']) {
+    for (const path of ['/api/staff', '/api/inbox']) {
       const raw = await rawRequest(
         port,
         `GET http://127.0.0.1:${port}${path} HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nCookie: ${cookie}\r\nConnection: close\r\n\r\n`,
@@ -484,13 +484,13 @@ describe('staff password sign-in', () => {
       expect(res.statusCode, error).toBe(400);
       expect(res.json(), error).toMatchObject({ error });
     }
-    expect((await get('/api/leads', c)).statusCode).toBe(403);
+    expect((await get('/api/inbox', c)).statusCode).toBe(403);
 
     const changed = await changePassword(c, { current_password: temp, new_password: NEW_PW });
     expect(changed.statusCode).toBe(200);
     expect(changed.json()).toEqual({ ok: true });
     expect((await me(c)).json()).toEqual({ user, name: 'Marisol Quint', must_change: false });
-    expect((await get('/api/leads', c)).statusCode).toBe(200);
+    expect((await get('/api/inbox', c)).statusCode).toBe(200);
     expect((await get('/api/badge', c)).statusCode).toBe(200);
     // The change ends the member's other sessions and keeps this one.
     expect((await me(pinCookie)).statusCode).toBe(401);
@@ -669,7 +669,7 @@ describe('staff password sign-in', () => {
     const pinRes = await agentLogin({ whatsapp: m.whatsapp, pin: '0042' });
     expect(pinRes.statusCode).toBe(200);
     expect(pinRes.json()).toMatchObject({ user: { kind: 'staff', staff_id: m.id }, must_change: false });
-    expect((await get('/api/leads', sessionCookie(pinRes).header)).statusCode).toBe(200);
+    expect((await get('/api/inbox', sessionCookie(pinRes).header)).statusCode).toBe(200);
     // The owner has no staff row, so no password of their own to change.
     expect((await changePassword(sessionCookie(ownerRes).header, { current_password: 'x', new_password: NEW_PW })).statusCode).toBe(403);
   });

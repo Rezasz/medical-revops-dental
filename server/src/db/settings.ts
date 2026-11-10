@@ -9,7 +9,6 @@ export function initSettings(db: Db, defaults: { llm_provider: LlmProvider; llm_
   db.transaction(() => {
     insert.run('llm_provider', JSON.stringify(defaults.llm_provider));
     insert.run('llm_model', JSON.stringify(defaults.llm_model));
-    insert.run('auto_assign_round_robin', JSON.stringify(false));
     insert.run('ignore_numbers', JSON.stringify([]));
   })();
 }
@@ -21,7 +20,6 @@ export function getSettings(db: Db): AppSettings {
   return {
     llm_provider: parseJson<LlmProvider>(map.get('llm_provider'), 'openai'),
     llm_model: parseJson<string>(map.get('llm_model'), ''),
-    auto_assign_round_robin: parseJson<boolean>(map.get('auto_assign_round_robin'), false),
     ignore_numbers: parseJson<string[]>(map.get('ignore_numbers'), []),
   };
 }
