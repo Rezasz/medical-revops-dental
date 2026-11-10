@@ -29,7 +29,9 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   `worktree-agent-a78ffcc75e0e98251`), base `04e8725`. Implement `a78ffcc75e0e98251` done 17:53: 3 commits to `b26e851`, gate
   green (web 138/138); decisions in `.agents/FD-20/decision.md`. Review `adbd7c425b2e07f6a` 18:02: CHANGES REQUIRED (B1 a retry after a
   conflict reverts a newer Dentrix value; M1 the Add toast hidden under the phone sheet; 5 minors; plants 3/3).
-  Fix 1 `implementer` `a1ff1d6e61f1c8114` (the only round) dispatched 18:02 → `fix1-report.md`: B1, M1, minors 1, 2, 3, 5.
+  Fix 1 `a1ff1d6e61f1c8114` done 18:06: `1e99cba`, gate green (web 147/147); M1 not
+  checked in a browser. Re-review `reviewer` `a2136b0710cf05024` (narrow) dispatched 18:07 → `rereview.md`
+  (plants in `~/Developer/fd20-plants2`).
 - FD-22 · WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop (SEC) — worktree `agent-a7eda452e21e8337d`
   (branch `worktree-agent-a7eda452e21e8337d`), base `57cfd9e`. Implement `a7eda452e21e8337d` (general-purpose opus high)
   done 17:56: 6 commits to `7de20c9`, gate green (server 1277 passed | 3 todo), 15 plants written; decisions in
@@ -106,7 +108,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-17 | Patient simulator and Dentrix appointment book (mocks pages) | done | 2026-11-10 10:08 | 2026-11-10 10:51 |
 | FD-18 | CRM sync from Dentrix | done | 2026-11-10 14:17 | 2026-11-10 15:56 |
 | FD-19 | Patients API with view audit | done | 2026-11-10 15:58 | 2026-11-10 17:20 |
-| FD-20 | Patients list, filters, record panel | fix | 2026-11-10 17:20 | |
+| FD-20 | Patients list, filters, record panel | review | 2026-11-10 17:20 | |
 | FD-21 | Patient page (thin) | todo | | |
 | FD-95 | Mock Dentrix: lapsed patients for Dormant and Reactivation | done | 2026-11-10 17:20 | 2026-11-10 17:55 |
 | FD-96 | Opt-out words past the 256-character guard | todo | | |
