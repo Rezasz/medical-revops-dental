@@ -341,5 +341,12 @@
     "find": "const PAD = /^[\\s\\p{P}\\p{S}\\p{Cf}\\u{FE00}-\\u{FE0F}\\u{E0100}-\\u{E01EF}]$/u;",
     "replace": "const PAD = /^[\\s\\p{P}\\p{S}\\p{Cf}\\u{FE00}-\\u{FE0F}\\u{E0100}]$/u;",
     "test": "server/src/gate/optOut.test.ts"
+  },
+  {
+    "id": "gate-allows-owner",
+    "file": "server/src/gate/gate.ts",
+    "find": "  if (req.author.kind === 'break_glass') bad();\n",
+    "replace": "",
+    "test": "server/src/gate/gate.test.ts"
   }
 ]

@@ -77,6 +77,17 @@ export const ADMIN_ONLY: readonly ApiRoute[] = [
 export const STAFF_MEMBER_ONLY: readonly ApiRoute[] = [
   'GET /api/reports/me',
   'POST /api/auth/password',
+  'POST /api/inbox/:id/reply',
+  'POST /api/inbox/:id/notes',
+  'POST /api/inbox/:id/drafts/:messageId/approve',
+  'POST /api/inbox/:id/drafts/:messageId/discard',
+  'POST /api/inbox/:id/assign',
+  'POST /api/inbox/:id/team',
+  'POST /api/inbox/:id/labels',
+  'POST /api/inbox/:id/priority',
+  'POST /api/inbox/:id/status',
+  'POST /api/inbox/:id/assistant',
+  'POST /api/inbox/:id/patient',
 ];
 
 /** Any signed-in user: the owner and staff of either role. */
@@ -104,15 +115,4 @@ export const ANY_USER: readonly ApiRoute[] = [
   'POST /api/patients',
   'GET /api/inbox',
   'GET /api/inbox/:id',
-  'POST /api/inbox/:id/reply',
-  'POST /api/inbox/:id/notes',
-  'POST /api/inbox/:id/drafts/:messageId/approve',
-  'POST /api/inbox/:id/drafts/:messageId/discard',
-  'POST /api/inbox/:id/assign',
-  'POST /api/inbox/:id/team',
-  'POST /api/inbox/:id/labels',
-  'POST /api/inbox/:id/priority',
-  'POST /api/inbox/:id/status',
-  'POST /api/inbox/:id/assistant',
-  'POST /api/inbox/:id/patient',
 ];

@@ -15,7 +15,7 @@ import {
   settleDraft,
   updateConversation,
 } from '../conversations/core.js';
-import { getCrmPatient } from '../crm/read.js';
+import { findCrmPatientsByAddress, getCrmPatient } from '../crm/read.js';
 import type { Db } from '../db/core.js';
 import { sendThroughGate, type GateDeps } from '../gate/gate.js';
 import { now as clockNow, realNowMs } from '../lib/clock.js';
@@ -310,16 +310,38 @@ export function setAssistant(db: Db, id: number, actor: InboxActor, change: { mo
 }
 
 /**
- * Links the patient (a mirror id) and sets the identity to `verified` with the caller as actor, or unlinks and sets it
- * back to `unknown`. A change is audited; a patient the mirror does not hold changes nothing.
+ * What a staff link proves about the person writing: only what the spec's identity rule (§11.1) proves. An SMS or
+ * WhatsApp number on file for that patient alone verifies. A number several patients share, a household or not, does
+ * not: §11.1 asks first name and date of birth there, and a verified staff link would never lapse (FD-29's `identify`
+ * leaves staff links alone). Anything else, voice (which also asks for last name and date of birth) and email
+ * included, links the patient unverified.
+ */
+export function staffLinkTier(db: Db, conversation: Pick<ConversationRow, 'channel' | 'address'>, patientId: string): 'verified' | 'unverified' {
+  const { channel, address } = conversation;
+  if ((channel !== 'sms' && channel !== 'whatsapp') || address === null) return 'unverified';
+  const holders = findCrmPatientsByAddress(db, channel, address);
+  return holders.length === 1 && holders[0]?.id === patientId ? 'verified' : 'unverified';
+}
+
+/**
+ * Links the patient (a mirror id) at the tier `staffLinkTier` gives, with the caller as actor, or unlinks and sets the
+ * identity back to `unknown`. A re-link is a link under the same rule. A change is audited with both patient ids and
+ * the identity; a patient the mirror does not hold changes nothing.
  */
 export function linkPatient(db: Db, id: number, actor: InboxActor, patientId: string | null): InboxItem {
   write(db, () => {
     const cur = need(db, id);
     if (patientId !== null && !getCrmPatient(db, patientId)) throw new InboxError('unknown_patient');
-    const next = guard(() => updateConversation(db, id, patientId === null ? { patient_id: null, identity: 'unknown' } : { patient_id: patientId, identity: 'verified' }, actor));
+    const next = guard(() =>
+      updateConversation(db, id, patientId === null ? { patient_id: null, identity: 'unknown' } : { patient_id: patientId, identity: staffLinkTier(db, cur, patientId) }, actor),
+    );
     if (next.patient_id !== cur.patient_id || next.identity !== cur.identity) {
-      recordAudit(db, { actor: auditActor(actor), action: 'conversation.link_patient', target: { kind: 'conversation', id } });
+      recordAudit(db, {
+        actor: auditActor(actor),
+        action: 'conversation.link_patient',
+        target: { kind: 'conversation', id },
+        detail: { patient_id: next.patient_id, previous_patient_id: cur.patient_id, identity: next.identity },
+      });
     }
   });
   return itemOf(db, id);
@@ -343,5 +365,18 @@ export function recordView(db: Db, id: number, actor: InboxActor): void {
       )
       .get(a.kind, a.id ?? null, String(id), since);
     if (!seen) recordAudit(db, { actor: a, action: 'conversation.view', target: { kind: 'conversation', id } });
+  });
+}
+
+/**
+ * The owner's list reads are break-glass use, so they are audited, at most once per ten minutes; a staff member's list
+ * polling is not.
+ */
+export function recordListRead(db: Db, actor: InboxActor): void {
+  if (actor.kind !== 'break_glass') return;
+  write(db, () => {
+    const since = new Date(realNowMs() - VIEW_AUDIT_WINDOW_MS).toISOString();
+    const seen = db.prepare("SELECT 1 FROM audit_log WHERE action = 'conversation.list' AND actor_kind = 'break_glass' AND at > ? LIMIT 1").get(since);
+    if (!seen) recordAudit(db, { actor: auditActor(actor), action: 'conversation.list' });
   });
 }

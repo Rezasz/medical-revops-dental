@@ -12,5 +12,33 @@
     "find": "  deps.log.info({ count: reconcileReservedSends(deps.db) }, 'reconciled reserved sends');\n",
     "replace": "  void reconcileReservedSends;\n",
     "test": "server/src/gate/reconcile.test.ts"
+  },
+  {
+    "id": "link-tier-always-verified",
+    "file": "server/src/inbox/actions.ts",
+    "find": "  const { channel, address } = conversation;\n",
+    "replace": "  return 'verified';\n",
+    "test": "server/src/inbox/actions.test.ts"
+  },
+  {
+    "id": "link-tier-shared-number-verifies",
+    "file": "server/src/inbox/actions.ts",
+    "find": "  return holders.length === 1 && holders[0]?.id === patientId ? 'verified' : 'unverified';\n",
+    "replace": "  return holders.some((p) => p.id === patientId) ? 'verified' : 'unverified';\n",
+    "test": "server/src/inbox/actions.test.ts"
+  },
+  {
+    "id": "owner-reply-allowed",
+    "file": "server/src/routes/inbox.ts",
+    "find": "  app.post<{ Params: { id: string } }>('/api/inbox/:id/reply', staffOnly, async (req, reply) => {\n",
+    "replace": "  app.post<{ Params: { id: string } }>('/api/inbox/:id/reply', guarded, async (req, reply) => {\n",
+    "test": "server/src/routes/inbox.test.ts"
+  },
+  {
+    "id": "owner-list-unaudited",
+    "file": "server/src/routes/inbox.ts",
+    "find": "    recordListRead(db, actorOf(req.user));\n",
+    "replace": "",
+    "test": "server/src/routes/inbox.test.ts"
   }
 ]

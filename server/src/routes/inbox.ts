@@ -1,12 +1,13 @@
 // The inbox API (spec G1, §6.4, §6.13): the list, one thread's timeline, and every staff action on a conversation.
-// Every route needs a signed-in user: staff of either role, or the owner as break-glass. Errors carry a code and, for a
-// refused field, its name: never an id, a name, an address or message text.
+// The two reads need a signed-in user: staff of either role, or the owner as break-glass, whose list reads and openings
+// are audited. Every write needs a staff member. Errors carry a code and, for a refused field, its name: never an id, a
+// name, an address or message text.
 
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { CONVERSATION_STATUSES, PRIORITIES, type SessionUser } from '../contracts.js';
 import type { AppDeps } from '../deps.js';
-import { intParam, requireUser, sendError } from '../http.js';
+import { intParam, requireStaffMember, requireUser, sendError } from '../http.js';
 import {
   addStaffNote,
   approveDraft,
@@ -15,6 +16,7 @@ import {
   discardDraft,
   InboxError,
   linkPatient,
+  recordListRead,
   recordView,
   sendReply,
   setAssistant,
@@ -90,17 +92,22 @@ function actorOf(user: SessionUser | null): InboxActor {
 export async function inboxRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
   const { db } = deps;
   const guarded = { preHandler: requireUser };
+  // Every write: the break-glass owner reads the inbox and never writes to it or sends to a patient.
+  const staffOnly = { preHandler: requireStaffMember };
 
   app.get('/api/inbox', guarded, async (req, reply) => {
     const q = listQuery.safeParse(req.query);
     if (!q.success) return invalid(reply, q.error);
     const staffId = req.user?.kind === 'staff' ? req.user.staff_id : null;
+    let page: ReturnType<typeof listInbox>;
     try {
-      return listInbox(db, staffId, q.data);
+      page = listInbox(db, staffId, q.data);
     } catch (err) {
       if (err instanceof InvalidCursorError) return sendError(reply, 400, 'invalid_request', 'invalid: cursor');
       throw err;
     }
+    recordListRead(db, actorOf(req.user));
+    return page;
   });
 
   app.get<{ Params: { id: string } }>('/api/inbox/:id', guarded, async (req, reply) => {
@@ -124,7 +131,7 @@ export async function inboxRoutes(app: FastifyInstance, deps: AppDeps): Promise<
 
   // ───────────── reply, notes, drafts ─────────────
 
-  app.post<{ Params: { id: string } }>('/api/inbox/:id/reply', guarded, async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/api/inbox/:id/reply', staffOnly, async (req, reply) => {
     const id = intParam(req.params.id);
     if (id === null) return sendError(reply, 404, 'not_found');
     const body = replyBody.safeParse(req.body);
@@ -136,7 +143,7 @@ export async function inboxRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     }
   });
 
-  app.post<{ Params: { id: string } }>('/api/inbox/:id/notes', guarded, async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/api/inbox/:id/notes', staffOnly, async (req, reply) => {
     const id = intParam(req.params.id);
     if (id === null) return sendError(reply, 404, 'not_found');
     const body = noteBody.safeParse(req.body);
@@ -148,7 +155,7 @@ export async function inboxRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     }
   });
 
-  app.post<{ Params: { id: string; messageId: string } }>('/api/inbox/:id/drafts/:messageId/approve', guarded, async (req, reply) => {
+  app.post<{ Params: { id: string; messageId: string } }>('/api/inbox/:id/drafts/:messageId/approve', staffOnly, async (req, reply) => {
     const id = intParam(req.params.id);
     const messageId = intParam(req.params.messageId);
     if (id === null || messageId === null) return sendError(reply, 404, 'not_found');
@@ -161,7 +168,7 @@ export async function inboxRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     }
   });
 
-  app.post<{ Params: { id: string; messageId: string } }>('/api/inbox/:id/drafts/:messageId/discard', guarded, async (req, reply) => {
+  app.post<{ Params: { id: string; messageId: string } }>('/api/inbox/:id/drafts/:messageId/discard', staffOnly, async (req, reply) => {
     const id = intParam(req.params.id);
     const messageId = intParam(req.params.messageId);
     if (id === null || messageId === null) return sendError(reply, 404, 'not_found');
@@ -175,7 +182,7 @@ export async function inboxRoutes(app: FastifyInstance, deps: AppDeps): Promise<
 
   // ───────────── changes ─────────────
 
-  app.post<{ Params: { id: string } }>('/api/inbox/:id/assign', guarded, async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/api/inbox/:id/assign', staffOnly, async (req, reply) => {
     const id = intParam(req.params.id);
     if (id === null) return sendError(reply, 404, 'not_found');
     const body = assignBody.safeParse(req.body);
@@ -187,7 +194,7 @@ export async function inboxRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     }
   });
 
-  app.post<{ Params: { id: string } }>('/api/inbox/:id/team', guarded, async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/api/inbox/:id/team', staffOnly, async (req, reply) => {
     const id = intParam(req.params.id);
     if (id === null) return sendError(reply, 404, 'not_found');
     const body = teamBody.safeParse(req.body);
@@ -199,7 +206,7 @@ export async function inboxRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     }
   });
 
-  app.post<{ Params: { id: string } }>('/api/inbox/:id/labels', guarded, async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/api/inbox/:id/labels', staffOnly, async (req, reply) => {
     const id = intParam(req.params.id);
     if (id === null) return sendError(reply, 404, 'not_found');
     const body = labelsBody.safeParse(req.body);
@@ -211,7 +218,7 @@ export async function inboxRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     }
   });
 
-  app.post<{ Params: { id: string } }>('/api/inbox/:id/priority', guarded, async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/api/inbox/:id/priority', staffOnly, async (req, reply) => {
     const id = intParam(req.params.id);
     if (id === null) return sendError(reply, 404, 'not_found');
     const body = priorityBody.safeParse(req.body);
@@ -223,7 +230,7 @@ export async function inboxRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     }
   });
 
-  app.post<{ Params: { id: string } }>('/api/inbox/:id/status', guarded, async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/api/inbox/:id/status', staffOnly, async (req, reply) => {
     const id = intParam(req.params.id);
     if (id === null) return sendError(reply, 404, 'not_found');
     const body = statusBody.safeParse(req.body);
@@ -235,7 +242,7 @@ export async function inboxRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     }
   });
 
-  app.post<{ Params: { id: string } }>('/api/inbox/:id/assistant', guarded, async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/api/inbox/:id/assistant', staffOnly, async (req, reply) => {
     const id = intParam(req.params.id);
     if (id === null) return sendError(reply, 404, 'not_found');
     const body = assistantBody.safeParse(req.body);
@@ -247,7 +254,7 @@ export async function inboxRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     }
   });
 
-  app.post<{ Params: { id: string } }>('/api/inbox/:id/patient', guarded, async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/api/inbox/:id/patient', staffOnly, async (req, reply) => {
     const id = intParam(req.params.id);
     if (id === null) return sendError(reply, 404, 'not_found');
     const body = patientBody.safeParse(req.body);

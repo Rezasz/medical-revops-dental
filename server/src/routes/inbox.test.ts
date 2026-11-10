@@ -6,7 +6,7 @@ import { addDraft, addLabel, getConversation, getMessage, openOperationsItem, re
 import { createLabel, createTeam } from '../conversations/teams.js';
 import { applyFull } from '../crm/store.js';
 import type { Patient } from '../integrations/contracts/pms.js';
-import { setClockForTests } from '../lib/clock.js';
+import { setClockForTests, setDemoOffsetMs } from '../lib/clock.js';
 import { zonedInstant } from '../lib/time.js';
 import { DEFAULT_PRACTICE_PROFILE, savePracticeProfile } from '../practice/profile.js';
 import type { ChannelProvider } from '../channels/types.js';
@@ -108,16 +108,22 @@ describe('the inbox routes', () => {
       expect(signedOut.statusCode, `${route} signed out`).toBe(401);
       expect(signedOut.json(), route).toEqual({ error: 'unauthorized' });
     }
-    // staff of either role and the owner (break-glass) get in: the answer is the route's own, never 401 or 403
-    for (const who of [cookie, owner]) {
-      for (const route of INBOX_ROUTES) {
-        const [method] = route.split(' ') as ['GET' | 'POST'];
-        if (route.endsWith('/discard')) continue; // settles the draft: checked below
-        const res = await call(method, urlOf(route), who, bodies[route]);
-        expect([401, 403], `${route}`).not.toContain(res.statusCode);
-        expect(res.statusCode, `${route}`).toBeLessThan(500);
-      }
+    // staff of either role get in: the answer is the route's own, never 401 or 403
+    for (const route of INBOX_ROUTES) {
+      const [method] = route.split(' ') as ['GET' | 'POST'];
+      if (route.endsWith('/discard')) continue; // settles the draft: checked below
+      const res = await call(method, urlOf(route), cookie, bodies[route]);
+      expect([401, 403], `${route}`).not.toContain(res.statusCode);
+      expect(res.statusCode, `${route}`).toBeLessThan(500);
     }
+    // the owner (break-glass) reads: the two GETs answer, and each of the eleven writes is 403
+    for (const route of INBOX_ROUTES) {
+      const [method] = route.split(' ') as ['GET' | 'POST'];
+      const res = await call(method, urlOf(route), owner, bodies[route]);
+      if (method === 'GET') expect(res.statusCode, `${route} owner`).toBe(200);
+      else expect([res.statusCode, res.json()], `${route} owner`).toEqual([403, { error: 'forbidden' }]);
+    }
+    expect(INBOX_ROUTES.filter((r) => r.startsWith('POST '))).toHaveLength(11);
     expect((await call('GET', '/api/inbox', owner)).statusCode).toBe(200);
     expect((await call('GET', `/api/inbox/${c.id}`, owner)).statusCode).toBe(200);
     expect((await call('POST', urlOf('POST /api/inbox/:id/drafts/:messageId/discard'), cookie)).statusCode).toBeLessThan(500);
@@ -229,6 +235,112 @@ describe('the inbox routes', () => {
     expect(everything).not.toContain(PHONE);
   });
 
+  it('the owner reads the inbox, each opening audited, and every write answers 403 and changes nothing', async () => {
+    const { db, call, cookie, owner, quill, sent } = await setup();
+    createTeam(db, { key: 'front_desk', name: 'Front desk' });
+    createLabel(db, { key: 'new_patient', name: 'New patient', color: 'blue' });
+    mirror(db, [person({ id: 'pat_o1', first_name: 'Odalys', last_name: 'Fernsby', phone: PHONE })]);
+    const c = patientWrites(db);
+    const draft = addDraft(db, c.id, 'Friday at 9?', { kind: 'assistant' });
+    at('09:05');
+
+    // the owner lists and opens; the opening is audited as break-glass
+    const list = await call('GET', '/api/inbox', owner);
+    expect(list.statusCode).toBe(200);
+    expect((list.json() as { items: InboxItem[] }).items.map((i) => i.id)).toEqual([c.id]);
+    const opened = await call('GET', `/api/inbox/${c.id}`, owner);
+    expect(opened.statusCode).toBe(200);
+    expect((opened.json() as { timeline: TimelineEntry[] }).timeline.length).toBeGreaterThan(0);
+    const views = () => db.prepare("SELECT actor_kind, actor_id, target_kind, target_id FROM audit_log WHERE action = 'conversation.view' ORDER BY id").all();
+    expect(views()).toEqual([{ actor_kind: 'break_glass', actor_id: null, target_kind: 'conversation', target_id: String(c.id) }]);
+
+    // every write: 403, and nothing in the conversation, its messages, events, sends or audit moves
+    const state = () => ({
+      conversation: getConversation(db, c.id),
+      messages: db.prepare('SELECT * FROM conversation_messages ORDER BY id').all(),
+      events: db.prepare('SELECT * FROM conversation_events ORDER BY id').all(),
+      labels: db.prepare('SELECT * FROM conversation_labels ORDER BY conversation_id, label_id').all(),
+      sends: db.prepare('SELECT * FROM send_log ORDER BY id').all(),
+      audit: db.prepare("SELECT * FROM audit_log WHERE action NOT IN ('conversation.view', 'conversation.list') ORDER BY id").all(),
+    });
+    const before = state();
+    const writes: [string, unknown][] = [
+      [`/api/inbox/${c.id}/reply`, { body: 'Friday at 9 is open.', client_ref: 'owner-1' }],
+      [`/api/inbox/${c.id}/notes`, { body: 'Owner note.' }],
+      [`/api/inbox/${c.id}/drafts/${draft.id}/approve`, { client_ref: 'owner-2' }],
+      [`/api/inbox/${c.id}/drafts/${draft.id}/discard`, undefined],
+      [`/api/inbox/${c.id}/assign`, { staff_id: quill.id }],
+      [`/api/inbox/${c.id}/team`, { team_key: 'front_desk' }],
+      [`/api/inbox/${c.id}/labels`, { add: ['new_patient'] }],
+      [`/api/inbox/${c.id}/priority`, { priority: 'urgent' }],
+      [`/api/inbox/${c.id}/status`, { status: 'snoozed', snoozed_until: '2026-11-11T16:00:00.000Z' }],
+      [`/api/inbox/${c.id}/assistant`, { mode: 'off' }],
+      [`/api/inbox/${c.id}/patient`, { patient_id: 'pat_o1' }],
+    ];
+    expect(writes).toHaveLength(11);
+    for (const [url, body] of writes) {
+      const res = await call('POST', url, owner, body);
+      expect([res.statusCode, res.json()], url).toEqual([403, { error: 'forbidden' }]);
+    }
+    expect(state()).toEqual(before);
+    expect(sent).toEqual([]);
+    expect(getMessage(db, draft.id)?.draft_state).toBe('pending');
+
+    // the same writes are a staff member's to make
+    expect((await call('POST', `/api/inbox/${c.id}/priority`, cookie, { priority: 'urgent' })).statusCode).toBe(200);
+    expect((await call('POST', `/api/inbox/${c.id}/reply`, cookie, { body: 'Friday at 9 is open.', client_ref: 'staff-1' })).statusCode).toBe(200);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("an owner's list reads are audited at most once per ten minutes, and a staff member's never", async () => {
+    const { db, call, cookie, brioCookie, owner } = await setup();
+    const c = patientWrites(db);
+    const lists = () => db.prepare("SELECT actor_kind, actor_id, target_kind, target_id, detail FROM audit_log WHERE action = 'conversation.list' ORDER BY id").all();
+    const OWNER_ROW = { actor_kind: 'break_glass', actor_id: null, target_kind: null, target_id: null, detail: '{}' };
+
+    // staff poll the list: never audited
+    for (let i = 0; i < 3; i += 1) {
+      expect((await call('GET', '/api/inbox', cookie)).statusCode).toBe(200);
+      expect((await call('GET', '/api/inbox?view=unassigned', brioCookie)).statusCode).toBe(200);
+    }
+    expect(lists()).toEqual([]);
+
+    // the owner's first list read is audited, with no target and no details
+    expect((await call('GET', '/api/inbox', owner)).statusCode).toBe(200);
+    expect(lists()).toEqual([OWNER_ROW]);
+    // more reads within ten minutes, any view or filter: still one
+    clockMs += 4 * 60_000;
+    expect((await call('GET', '/api/inbox?view=unassigned', owner)).statusCode).toBe(200);
+    clockMs += 5 * 60_000;
+    expect((await call('GET', '/api/inbox?status=resolved', owner)).statusCode).toBe(200);
+    expect(lists()).toHaveLength(1);
+    // opening a thread is a view, not a list read
+    expect((await call('GET', `/api/inbox/${c.id}`, owner)).statusCode).toBe(200);
+    expect(lists()).toHaveLength(1);
+
+    // past ten minutes since the audited read: a refused query lists nothing and is not audited; the next read is
+    clockMs += 2 * 60_000;
+    expect((await call('GET', '/api/inbox?view=everything', owner)).statusCode).toBe(400);
+    expect(lists()).toHaveLength(1);
+    // a query the schema accepts but the list refuses: the audit follows a successful list only
+    expect((await call('GET', '/api/inbox?cursor=not-a-cursor', owner)).statusCode).toBe(400);
+    expect(lists()).toHaveLength(1);
+    expect((await call('GET', '/api/inbox', owner)).statusCode).toBe(200);
+    expect(lists()).toEqual([OWNER_ROW, OWNER_ROW]);
+    // and staff reads in between still add nothing
+    await call('GET', '/api/inbox', cookie);
+    expect(lists()).toHaveLength(2);
+
+    // the throttle runs on real time, like the audit stamp: a demo offset of days moves neither
+    clockMs += 11 * 60_000;
+    setDemoOffsetMs(3 * 24 * 60 * 60_000);
+    expect((await call('GET', '/api/inbox', owner)).statusCode).toBe(200);
+    expect(lists()).toHaveLength(3);
+    clockMs += 60_000;
+    expect((await call('GET', '/api/inbox', owner)).statusCode).toBe(200);
+    expect(lists()).toHaveLength(3);
+  });
+
   it('reply length is checked per channel', async () => {
     const { db, call, cookie, sent } = await setup();
     const sms = patientWrites(db, PHONE, 'sms');
@@ -285,7 +397,7 @@ describe('the inbox routes', () => {
     const { db, call, cookie, quill, sent } = await setup();
     createTeam(db, { key: 'front_desk', name: 'Front desk' });
     createLabel(db, { key: 'new_patient', name: 'New patient', color: 'blue' });
-    mirror(db, [person({ id: 'pat_h1', first_name: 'Odalys', last_name: 'Fernsby' })]);
+    mirror(db, [person({ id: 'pat_h1', first_name: 'Odalys', last_name: 'Fernsby', phone: PHONE })]);
     const c = patientWrites(db);
     const post = async <T>(path: string, body?: unknown): Promise<{ status: number; json: T }> => {
       const r = await call('POST', `/api/inbox/${c.id}/${path}`, cookie, body ?? {});

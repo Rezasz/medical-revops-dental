@@ -173,7 +173,9 @@ reads failed. The day's cap stays taken, and a repeat of its key still sends not
 Logs, `send_log` and audit rows carry ids, reasons and counts only.
 
 ## Inbox (API)
-The server side of the inbox; the screens come next. Every route needs a signed-in staff member.
+The server side of the inbox; the screens come next. Every route needs a signed-in staff member, except that the
+break-glass owner may read the list and open a thread. Every write answers the owner 403 and changes nothing, and
+the send gate refuses any send authored as the owner.
 - `GET /api/inbox` lists patient conversations and operations items in three views: `all` (the default), `mine` and
   `unassigned`. It shows open items unless a status is given, and filters by status, kind, team and label. Urgent
   comes first, then the soonest promise, then the latest activity. Pages hold 1–100 items (50 by default) and follow a
@@ -181,8 +183,8 @@ The server side of the inbox; the screens come next. Every route needs a signed-
 - `q` matches the patient's name, accents and case ignored, or with 4 or more digits the phone's digits. It never
   searches message text.
 - `GET /api/inbox/:id` is one thread: messages, notes, drafts, call turns and events, oldest first, paged back with
-  `before`. Opening a thread is audited at most once per staff member and conversation every 10 minutes. Polling the
-  list is never audited.
+  `before`. Opening a thread is audited at most once per staff member and conversation every 10 minutes. A staff
+  member's list reads are never audited; the owner's are, at most once every 10 minutes.
 - The actions are `POST /api/inbox/:id/…`: `reply`, `notes`, `drafts/:messageId/approve` and `/discard`, `assign`,
   `team`, `labels`, `priority`, `status`, `assistant` (on, off, or paused for 1–10080 minutes) and `patient`.
 - A reply and an approved draft go through the send gate as the staff member, with the request's `client_ref` as the
@@ -190,8 +192,11 @@ The server side of the inbox; the screens come next. Every route needs a signed-
 - A draft is settled once (409 `draft_settled`) and reads sent only when its own send went out. Approving with a
   `client_ref` the gate has already seen is a 400 and leaves the draft pending. After a blocked or failed approval,
   approve again with a new key.
-- Resolving waits until no draft awaits approval (409 `pending_draft`). Linking a patient marks the conversation's
-  identity verified and is audited.
+- Resolving waits until no draft awaits approval (409 `pending_draft`).
+- Linking a patient is audited with both patient ids and the identity it sets. A link is verified only on an SMS or
+  WhatsApp number on file for that patient alone. A number several patients share, a number not on file, voice,
+  email, web chat, social and forms link the patient unverified, so the assistant does not act for them on the
+  link alone.
 
 ## Assistant actions
 Everything the assistant can do to a conversation, a patient record or a visit is one catalog of actions in

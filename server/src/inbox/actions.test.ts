@@ -32,6 +32,7 @@ import {
   setPriority,
   setStatus,
   setTeam,
+  staffLinkTier,
   type InboxActor,
 } from './actions.js';
 
@@ -141,14 +142,19 @@ describe('staff actions on a conversation', () => {
     // the first reply is answered: the promise moves on
     expect(getConversation(db, c.id)).toMatchObject({ promise_kind: 'resolution', last_outbound_at: msg.created_at });
 
-    // the owner replies as break-glass
+    // the owner (break-glass) never writes to a patient: the gate refuses the send, and nothing is sent or written
     at('09:06');
     recordInbound(db, { channel: 'sms', address: PHONE, body: 'Thanks', provider_message_id: 'a-owner' });
     at('09:07');
-    const o = await sendReply(deps, c.id, OWNER, { body: 'You are welcome.', client_ref: 'reply-2' });
-    expect(outcome(o.decision)).toBe('sent');
-    expect(o.decision.message).toMatchObject({ author_kind: 'break_glass', author_id: null });
-    expect(o.entry?.author).toEqual({ kind: 'break_glass', name: 'Owner' });
+    const messagesBefore = listMessages(db, c.id).length;
+    const owner = await sendReply(deps, c.id, OWNER, { body: 'You are welcome.', client_ref: 'reply-2' }).then(
+      () => 'sent',
+      (e: unknown) => (e instanceof InboxError ? e.code : 'other'),
+    );
+    expect(owner).toBe('invalid_input');
+    expect(sent).toHaveLength(1);
+    expect(listMessages(db, c.id)).toHaveLength(messagesBefore);
+    expect(db.prepare("SELECT COUNT(*) FROM send_log WHERE author_kind = 'break_glass'").pluck().get()).toBe(0);
     // a failed send is told as it is, with the message in the thread as failed
     at('09:08');
     recordInbound(db, { channel: 'sms', address: PHONE, body: 'One more thing', provider_message_id: 'a-owner-2' });
@@ -436,32 +442,121 @@ describe('staff actions on a conversation', () => {
     expect(setAssistant(db, c.id, QUILL, { mode: 'paused', minutes: 10080 }).assistant).toBe('paused');
   });
 
-  it('linking a patient verifies the identity and is audited', () => {
-    const { db, quill, QUILL, OWNER } = setup();
-    mirror(db, [person({ id: 'pat_l1', first_name: 'Odalys', last_name: 'Fernsby' })]);
+  it('a staff link verifies only an SMS or WhatsApp number on file for that patient alone; every other link stays unverified', () => {
+    const { db, QUILL } = setup();
+    const EMAIL = 'odalys.fernsby@example.com';
+    const HOUSEHOLD_PHONE = '+16025550146';
+    const SHARED_WA = '+14805550147';
+    mirror(db, [
+      person({ id: 'pat_t1', first_name: 'Odalys', last_name: 'Fernsby', phone: PHONE, email: EMAIL }),
+      // two household members on one number
+      person({ id: 'pat_t2', first_name: 'Teodor', last_name: 'Fernsby', phone: HOUSEHOLD_PHONE, household_id: 'hh_t1' }),
+      person({ id: 'pat_t5', first_name: 'Mireille', last_name: 'Fernsby', phone: HOUSEHOLD_PHONE, household_id: 'hh_t1' }),
+      // two people who share a number and no household
+      person({ id: 'pat_t6', first_name: 'Bram', last_name: 'Kettering', phone: SHARED_WA }),
+      person({ id: 'pat_t7', first_name: 'Linnea', last_name: 'Osgood', phone: SHARED_WA }),
+      // someone whose number is another one
+      person({ id: 'pat_t3', first_name: 'Ysolde', last_name: 'Prandt', phone: '+16235550145' }),
+      person({ id: 'pat_t4', first_name: 'Corwin', last_name: 'Ashby', phone: WA_PHONE }),
+    ]);
+    const open = (channel: Channel, address: string) => openPatientConversation(db, { channel, address }, { kind: 'system' }).conversation;
+    const linkedAs = (channel: Channel, address: string, patientId: string) => {
+      const c = open(channel, address);
+      linkPatient(db, c.id, QUILL, patientId);
+      return getConversation(db, c.id);
+    };
+
+    // a number that is not on file for the patient: linked, never verified
+    expect(linkedAs('sms', PHONE, 'pat_t3')).toMatchObject({ patient_id: 'pat_t3', identity: 'unverified' });
+    expect(linkedAs('whatsapp', WA_PHONE, 'pat_t1')).toMatchObject({ patient_id: 'pat_t1', identity: 'unverified' });
+    // a number several patients share, a household or not: whoever holds the phone could be any of them (§11.1 asks
+    // first name and date of birth there), so linking either one stays unverified
+    for (const patientId of ['pat_t2', 'pat_t5']) {
+      expect(linkedAs('sms', HOUSEHOLD_PHONE, patientId), patientId).toMatchObject({ patient_id: patientId, identity: 'unverified' });
+      expect(linkedAs('whatsapp', HOUSEHOLD_PHONE, patientId), patientId).toMatchObject({ patient_id: patientId, identity: 'unverified' });
+    }
+    for (const patientId of ['pat_t6', 'pat_t7']) {
+      expect(linkedAs('whatsapp', SHARED_WA, patientId), patientId).toMatchObject({ patient_id: patientId, identity: 'unverified' });
+    }
+    // voice asks for more than the number (§11.1); email and the other channels never verify, even when on file
+    expect(linkedAs('voice', PHONE, 'pat_t1')).toMatchObject({ patient_id: 'pat_t1', identity: 'unverified' });
+    expect(linkedAs('email', EMAIL, 'pat_t1')).toMatchObject({ patient_id: 'pat_t1', identity: 'unverified' });
+    for (const channel of ['webchat', 'social', 'form'] as const) {
+      // an address that happens to read as the number on file proves nothing off SMS and WhatsApp
+      expect(linkedAs(channel, PHONE, 'pat_t1'), channel).toMatchObject({ patient_id: 'pat_t1', identity: 'unverified' });
+    }
+
+    // SMS and WhatsApp from a number on file for that patient alone verify the patient
+    expect(linkedAs('sms', PHONE, 'pat_t1')).toMatchObject({ patient_id: 'pat_t1', identity: 'verified' });
+    expect(linkedAs('whatsapp', PHONE, 'pat_t1')).toMatchObject({ patient_id: 'pat_t1', identity: 'verified' });
+    expect(linkedAs('whatsapp', WA_PHONE, 'pat_t4')).toMatchObject({ patient_id: 'pat_t4', identity: 'verified' });
+
+    // the tier on its own
+    const tier = (channel: Channel, address: string | null, patientId: string) => staffLinkTier(db, { channel, address }, patientId);
+    expect(tier('sms', PHONE, 'pat_t1')).toBe('verified');
+    expect(tier('whatsapp', WA_PHONE, 'pat_t4')).toBe('verified');
+    expect(tier('sms', HOUSEHOLD_PHONE, 'pat_t2')).toBe('unverified');
+    expect(tier('sms', HOUSEHOLD_PHONE, 'pat_t5')).toBe('unverified');
+    expect(tier('whatsapp', SHARED_WA, 'pat_t6')).toBe('unverified');
+    expect(tier('whatsapp', SHARED_WA, 'pat_t7')).toBe('unverified');
+    expect(tier('sms', PHONE, 'pat_t3')).toBe('unverified');
+    expect(tier('sms', PHONE, 'pat_nope')).toBe('unverified');
+    expect(tier('voice', PHONE, 'pat_t1')).toBe('unverified');
+    expect(tier('email', EMAIL, 'pat_t1')).toBe('unverified');
+    for (const channel of ['webchat', 'social', 'form'] as const) expect(tier(channel, PHONE, 'pat_t1'), channel).toBe('unverified');
+    expect(tier('sms', null, 'pat_t1')).toBe('unverified');
+    expect(staffLinkTier(db, { channel: null, address: null }, 'pat_t1')).toBe('unverified');
+  });
+
+  it('linking, re-linking and unlinking are audited with both patient ids and the tier', () => {
+    const { db, quill, QUILL } = setup();
+    mirror(db, [
+      person({ id: 'pat_l1', first_name: 'Odalys', last_name: 'Fernsby', phone: PHONE }),
+      person({ id: 'pat_l2', first_name: 'Ysolde', last_name: 'Prandt', phone: '+16235550145' }),
+    ]);
     const c = openPatientConversation(db, { channel: 'sms', address: PHONE }, { kind: 'system' }).conversation;
     expect(c).toMatchObject({ patient_id: null, identity: 'unknown' });
-    const audit = () => db.prepare('SELECT actor_kind, actor_id, action, target_kind, target_id, detail FROM audit_log WHERE action = ? ORDER BY id').all('conversation.link_patient');
+    const audit = () =>
+      (db.prepare('SELECT actor_kind, actor_id, action, target_kind, target_id, detail FROM audit_log WHERE action = ? ORDER BY id').all('conversation.link_patient') as { detail: string }[]).map(
+        (r) => ({ ...r, detail: JSON.parse(r.detail) as unknown }),
+      );
+    const row = (detail: Record<string, string | null>) => ({ actor_kind: 'staff', actor_id: quill.id, action: 'conversation.link_patient', target_kind: 'conversation', target_id: String(c.id), detail });
 
+    // a link
     const item = linkPatient(db, c.id, QUILL, 'pat_l1');
     expect(item.title).toBe('Odalys Fernsby');
     expect(getConversation(db, c.id)).toMatchObject({ patient_id: 'pat_l1', identity: 'verified' });
     expect(listEvents(db, c.id).at(-1)).toMatchObject({ type: 'identified', actor_kind: 'staff', actor_id: quill.id, detail: { patient_id: 'pat_l1', identity: 'verified' } });
-    expect(audit()).toEqual([{ actor_kind: 'staff', actor_id: quill.id, action: 'conversation.link_patient', target_kind: 'conversation', target_id: String(c.id), detail: '{}' }]);
+    expect(audit()).toEqual([row({ patient_id: 'pat_l1', previous_patient_id: null, identity: 'verified' })]);
+    // the same link again changes nothing and is not audited
+    linkPatient(db, c.id, QUILL, 'pat_l1');
+    expect(audit()).toHaveLength(1);
+
+    // a re-link to someone the number is not on file for: linked, unverified, both ids audited
+    linkPatient(db, c.id, QUILL, 'pat_l2');
+    expect(getConversation(db, c.id)).toMatchObject({ patient_id: 'pat_l2', identity: 'unverified' });
+    expect(audit()[1]).toEqual(row({ patient_id: 'pat_l2', previous_patient_id: 'pat_l1', identity: 'unverified' }));
 
     // a patient the mirror does not hold: nothing changes, nothing is audited
     expect(() => linkPatient(db, c.id, QUILL, 'pat_nope')).toThrow(expect.objectContaining({ code: 'unknown_patient' }));
-    expect(getConversation(db, c.id)).toMatchObject({ patient_id: 'pat_l1', identity: 'verified' });
-    expect(audit()).toHaveLength(1);
-
-    // unlinking sets the identity back, by the owner this time
-    linkPatient(db, c.id, OWNER, null);
-    expect(getConversation(db, c.id)).toMatchObject({ patient_id: null, identity: 'unknown' });
-    expect(audit()[1]).toMatchObject({ actor_kind: 'break_glass', actor_id: null, target_id: String(c.id) });
-    expect(listEvents(db, c.id).at(-1)).toMatchObject({ type: 'identified', actor_kind: 'break_glass', detail: { patient_id: null, identity: 'unknown' } });
-    // unlinking what is not linked changes nothing
-    linkPatient(db, c.id, OWNER, null);
+    expect(getConversation(db, c.id)).toMatchObject({ patient_id: 'pat_l2', identity: 'unverified' });
     expect(audit()).toHaveLength(2);
+
+    // unlinking: no patient and no identity, with the patient it had
+    linkPatient(db, c.id, QUILL, null);
+    expect(getConversation(db, c.id)).toMatchObject({ patient_id: null, identity: 'unknown' });
+    expect(audit()[2]).toEqual(row({ patient_id: null, previous_patient_id: 'pat_l2', identity: 'unknown' }));
+    expect(listEvents(db, c.id).at(-1)).toMatchObject({ type: 'identified', actor_kind: 'staff', detail: { patient_id: null, identity: 'unknown' } });
+    // unlinking what is not linked changes nothing
+    linkPatient(db, c.id, QUILL, null);
+    expect(audit()).toHaveLength(3);
+
+    // the same patient at a new tier is a change: the assistant linked them unverified, a staff link on file verifies
+    updateConversation(db, c.id, { patient_id: 'pat_l1', identity: 'unverified' }, { kind: 'assistant' });
+    linkPatient(db, c.id, QUILL, 'pat_l1');
+    expect(getConversation(db, c.id)).toMatchObject({ patient_id: 'pat_l1', identity: 'verified' });
+    expect(audit()[3]).toEqual(row({ patient_id: 'pat_l1', previous_patient_id: 'pat_l1', identity: 'verified' }));
+    expect(audit()).toHaveLength(4);
   });
 });
 

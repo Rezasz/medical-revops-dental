@@ -99,6 +99,8 @@ function checkRequest(req: GateRequest): void {
     throw new ConversationError('invalid_input');
   };
   if (req.author.kind === 'patient') bad();
+  // The break-glass owner is a shared, nameless login: nothing reaches a patient as the owner, by any road.
+  if (req.author.kind === 'break_glass') bad();
   if (req.kind !== 'reply' && req.kind !== 'proactive') bad();
   if (req.author.kind === 'workflow' && req.workflow === undefined) bad();
   // A workflow never replies: its sends are proactive (FD-31's and FD-44's; a booking answer goes out as the assistant's).

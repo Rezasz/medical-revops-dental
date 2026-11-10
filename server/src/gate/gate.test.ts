@@ -621,6 +621,29 @@ describe('the send gate', () => {
     expect(outcomeOf(await sendThroughGate(s.t.deps, recall))).toBe('sent');
   });
 
+  it('a send authored as the owner is refused before anything is written', async () => {
+    const s = await setup();
+    const id = patientWrites(s.db, 'sms', PHONE);
+    const before = { log: sendLog(s.db).length, messages: listMessages(s.db, id).length, conversation: getConversation(s.db, id) };
+    const owner: ConversationActor = { kind: 'break_glass' };
+    const sends: [string, GateRequest][] = [
+      ['reply', { conversationId: id, content: { body: 'Friday at 9 is open.' }, author: owner, kind: 'reply' }],
+      ['reply with a key', { conversationId: id, content: { body: 'Friday at 9 is open.' }, author: owner, kind: 'reply', client_ref: 'inbox:owner1' }],
+      ['proactive', { conversationId: id, content: { body: 'Time for your cleaning.' }, author: owner, kind: 'proactive' }],
+      // refused before the conversation is even read: a missing one answers the same
+      ['missing conversation', { conversationId: 99999, content: { body: 'Hello' }, author: owner, kind: 'reply' }],
+    ];
+    for (const [name, req] of sends) expect(await codeOf(() => sendThroughGate(s.t.deps, req)), name).toBe('invalid_input');
+    expect(sendLog(s.db)).toHaveLength(before.log);
+    expect(listMessages(s.db, id)).toHaveLength(before.messages);
+    expect(getConversation(s.db, id)).toEqual(before.conversation);
+    expect(smsOut(s.m)).toEqual([]);
+    // the key the owner's send carried was never taken: a staff reply with it goes
+    const staff = await sendThroughGate(s.t.deps, { conversationId: id, content: { body: 'Friday at 9 is open.' }, author: s.staff, kind: 'reply', client_ref: 'inbox:owner1' });
+    expect(outcomeOf(staff)).toBe('sent');
+    expect(smsOut(s.m)).toHaveLength(1);
+  });
+
   it('conversationFor opens a patient thread once, for the actor, with the patient linked', async () => {
     const s = await setup();
     const a = conversationFor(s.t.deps, { channel: 'sms', address: PHONE, patient_id: 'pat_c1' }, { kind: 'workflow', key: 'recall' });

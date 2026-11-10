@@ -45,7 +45,8 @@ export const AUDIT_ACTIONS = {
   'gate.allowlist_add': [], // the phone is never audit detail
   'gate.allowlist_remove': [],
   'conversation.view': [],
-  'conversation.link_patient': [],
+  'conversation.link_patient': ['patient_id', 'previous_patient_id', 'identity'], // mirror ids or null; identity: verified | unverified | unknown
+  'conversation.list': [], // the owner's (break-glass) list reads, at most once per ten minutes
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;
