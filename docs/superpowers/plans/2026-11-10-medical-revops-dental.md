@@ -153,8 +153,8 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-15 | Channel abstraction and signed inbound webhooks | M1 | SEC | FD-11, FD-12, FD-13, FD-14 | — |
 | FD-16 | Send gate: kill switch, window, caps, opt-outs, demo allowlist | M1 | SEC | FD-15 | 011 |
 | FD-17 | Patient simulator and Dentrix appointment book (mocks pages) | M1 | std | FD-10, FD-13 | — |
-| FD-18 | CRM sync from Dentrix | M2 | SEC | FD-10, FD-12 | 012 |
-| FD-19 | Patients API with view audit | M2 | SEC | FD-18 | — |
+| FD-18 | CRM sync from Dentrix | M2 | SEC | FD-10, FD-12, FD-91 | 012 |
+| FD-19 | Patients API with view audit | M2 | SEC | FD-14, FD-18 | — |
 | FD-20 | Patients list, filters, record panel | M2 | std | FD-19, FD-4 | — |
 | FD-21 | Patient page (thin) | M2 | std | FD-20 | — |
 | FD-22 | Retire the leads core; WhatsApp into conversations; fictional-mode inbound drop | M3a | SEC | FD-14, FD-15, FD-16 | 013 |
@@ -2022,7 +2022,7 @@ export interface ChannelRegistry { forChannel(channel: Channel): ChannelProvider
   webhookSecret(channel: 'sms' | 'email'): string | null }   // server-internal: never in a response or a log
 export function createChannelRegistry(deps: AppDeps): ChannelRegistry;
 // inbound.ts
-export interface InboundHandler { name: string; run(deps: AppDeps, inbound: NormalizedInbound, result: InboundResult): Promise<void> }
+export interface InboundHandler { name: string; run(deps: AppDeps, inbound: NormalizedInbound, result: InboundResult): Promise<void | 'stop'> } // 'stop' ends the chain for this message
 export const INBOUND_HANDLERS: readonly InboundHandler[];  // one entry per line, run in order; empty here
 export function handleInbound(deps: AppDeps, inbound: NormalizedInbound, handlers?: readonly InboundHandler[]): InboundResult;
 export function inboundIdle(): Promise<void>;              // resolves once every queued handler has finished (tests, shutdown)
@@ -2089,7 +2089,8 @@ from the result's `env`).
 - `registry.test.ts` › "forChannel returns the enabled provider, or null"; › "a change applies on reload without a
   restart" (disable → null; a replaced API key is used); › "one enabled channel per role" (`RoleTakenError`).
 - `inbound.test.ts` › "handlers run in order, once per new message, never for a duplicate"; › "a handler that throws is
-  logged by name and class, and the next still runs"; › "one conversation's messages are handled in arrival order" (a
+  logged by name and class, and the next still runs"; › "a handler that returns 'stop' ends the chain
+  for that message"; › "one conversation's messages are handled in arrival order" (a
   slow first handler; the second message waits for it).
 - `seed.test.ts` › "SEED_CONNECTORS=mocks seeds the mock SMS and email channels once, enabled, with sealed secrets";
   › "a role that already has a channel is left alone".
@@ -2155,6 +2156,356 @@ after each miss; and a completed visit for each completed treatment item. Nothin
 `DURATION`, the block template and `isOpenDay`, the window's placement loop (`busy`, `hygieneUsed`) and status mix
 (~L560-590), `stamp`, `addDays`; `server/src/integrations/contracts/pms.ts` (`Appointment`, `AppointmentType`,
 `BlockKind`, which types each block kind allows).
+
+### FD-18 · CRM sync from Dentrix
+
+**Risk:** SEC · **Depends on:** FD-10, FD-12, FD-91 · **Migration:** `012_crm.sql`
+
+**Task.** The mini CRM's store (spec §6.8 "Sync", §6.4): a local mirror of Dentrix's patients, their visits — history
+and upcoming — treatment plans, balances and providers, filled through the `pms` connector (FD-12): a full sync on
+first connect and nightly, an incremental sync every five minutes from `list_changes`, and a refresh of one patient on
+demand (FD-19 calls it when a record opens, FD-24 when a conversation opens). Only this module writes these tables;
+nothing is edited locally — edits go to Dentrix and come back by sync. It mirrors the minimum the record panel, list
+and patient page need: no visit notes, patient notes, documents or waitlist (fetched live where needed). No patient
+routes or screens (FD-19 adds the API and the label filters, FD-20 the list); only the sync status and "sync now".
+
+**Files.**
+- Create: `server/migrations/012_crm.sql`; in `server/src/crm/`: `store.ts` (the only writer), `sync.ts`,
+  `scheduler.ts`, `read.ts`, each with a test; `server/src/contracts/crm.ts` (+ the barrel line); `server/src/routes/
+  crm.ts` (+test); `plants/crm.plants.json`.
+- Modify: `env.ts` (`CRM_SYNC_INTERVAL_MS`, default 300000, at least 60000); `.env.example`; `main.ts` (start the
+  scheduler after migrations and seeds, stop it on shutdown); `routes/index.ts` and `contracts/audit.ts` (one line
+  each: `'crm.sync_request': ['kind']`).
+
+**Schema** (`012_crm.sql`; every row has `synced_at TEXT NOT NULL`):
+- `crm_patients(id TEXT PRIMARY KEY, first_name, last_name, date_of_birth TEXT NOT NULL, phone TEXT, email TEXT,
+  household_id TEXT, preferred_channel, preferred_language TEXT NOT NULL, contact_sms, contact_email, contact_phone
+  INTEGER NOT NULL, insurance_carrier TEXT, insurance_plan_type TEXT CHECK (insurance_plan_type IN
+  ('ppo','hmo','ahcccs','va')), insurance_member_last4 TEXT, recall_type TEXT, recall_due TEXT, last_visit TEXT,
+  medical_alert INTEGER NOT NULL, status TEXT NOT NULL CHECK (status IN ('active','inactive')), pms_created_at,
+  pms_updated_at TEXT NOT NULL, open_treatment_count INTEGER NOT NULL DEFAULT 0, open_treatment_cents INTEGER NOT NULL
+  DEFAULT 0, search TEXT NOT NULL)` — `search` is first name, last name, phone digits and email, lower-cased with accents
+  removed; indexes on `phone`, `email`, `last_name`, `recall_due`.
+- `crm_appointments(id TEXT PRIMARY KEY, patient_id, provider_id, date, start, end, type TEXT NOT NULL, procedures TEXT
+  NOT NULL /* JSON CDT codes */, status, booked_by TEXT NOT NULL, pms_updated_at TEXT NOT NULL)`; indexes `(patient_id,
+  date)`, `(date)`.
+- `crm_treatment_plans(id TEXT PRIMARY KEY, patient_id, created_on, status TEXT NOT NULL, items TEXT NOT NULL /* JSON
+  TreatmentItem[] */)`; `crm_balances(patient_id TEXT PRIMARY KEY, as_of TEXT NOT NULL, total_cents, d0_30, d31_60,
+  d61_90, d90_plus INTEGER NOT NULL)`; `crm_providers(id TEXT PRIMARY KEY, name, kind TEXT NOT NULL)`.
+- `crm_sync_state(id INTEGER PRIMARY KEY CHECK (id = 1), last_seq INTEGER, full_synced_at TEXT, last_run_at TEXT,
+  last_run_kind TEXT, last_ok_at TEXT, last_error_class TEXT, last_counts TEXT /* JSON */)`.
+
+**Interfaces produced.**
+```ts
+// contracts/crm.ts — row types (CrmPatientRow, CrmAppointmentRow, CrmPlanRow, CrmBalanceRow, CrmProviderRow), SyncStatus, CRM_ROUTES
+export interface SyncResult { kind: 'full' | 'incremental' | 'patient'; ok: boolean; error_class: string | null;
+  counts: { patients: number; appointments: number; plans: number; balances: number; removed: number }; last_seq: number | null }
+// crm/sync.ts
+export function runFullSync(deps: AppDeps, signal?: AbortSignal): Promise<SyncResult>;
+export function runIncrementalSync(deps: AppDeps, signal?: AbortSignal): Promise<SyncResult>; // a full sync when never fully synced
+export function refreshPatient(deps: AppDeps, patientId: string, signal?: AbortSignal): Promise<SyncResult>;
+// crm/scheduler.ts
+export function startCrmScheduler(deps: AppDeps): { stop(): Promise<void> }; // incremental every CRM_SYNC_INTERVAL_MS; full nightly at 02:00 practice time
+// crm/read.ts — for FD-19, FD-29 and FD-30
+export function getCrmPatient(db: Db, id: string): CrmPatientRow | null;
+export function findCrmPatientsByAddress(db: Db, channel: 'sms' | 'whatsapp' | 'voice' | 'email', address: string): CrmPatientRow[]; // a household shares a number: every match
+export function listCrmAppointments(db: Db, patientId: string): CrmAppointmentRow[];             // newest first
+export function getSyncStatus(db: Db): SyncStatus;
+```
+Routes (admin only; staff 403, signed out 401): `GET /api/crm/sync` → `SyncStatus`; `POST /api/crm/sync` `{ kind: 'full'
+| 'incremental' }` → 202 and the run starts in the background (409 `sync_running` while one runs), audited
+`crm.sync_request` [kind].
+
+**Rules.**
+- **Full.** Read the head first (`list_changes({ since: 0, limit: 1 })` → `last_seq`, FD-9); then `list_providers`,
+  `list_patients` in pages of 200, `list_appointments` in 62-day windows from today − 1100 days to today + 400 days,
+  `list_treatment_plans {}`, `list_balances {}`. Then one transaction: upsert everything, delete local rows Dentrix no
+  longer lists (patients, plans, balances, and visits inside the walked range — this is also how a mocks reset is
+  absorbed, since a reset logs no deletes), recompute `open_treatment_*` (proposed items in open plans), set `last_seq`
+  to the head read first and `full_synced_at`. Readers never see a half-written sync.
+- **Incremental.** Page `list_changes({ since: last_seq, limit: 500 })` until it returns nothing. Per page: patients →
+  `get_patient` (`not_found` → removed with their rows); visits → `get_appointments` by id in chunks of 100 (`missing`
+  → removed); a `treatment_plan` change → `list_treatment_plans({ patient_id })` for that patient (their plans
+  replaced); any `balance` change → `list_balances {}` once per run (all balances replaced); other kinds are passed over.
+  Each page's writes and its new `last_seq` (the page's last `seq`) commit in one transaction, after every fetch for
+  the page has succeeded.
+- **One patient.** `get_patient_overview` → the patient, upcoming and recent visits, open plans and balance upserted
+  (older history left as it is); `not_found` → removed. At most once a minute per patient: a second call inside the
+  minute returns the last result and sends nothing.
+- **Failures.** No `pms` connector → `{ ok: false, error_class: 'no_pms' }`, nothing written. A connector error
+  (`unavailable`, `timeout`, `bad_output`, …) stops the run: nothing from the failing page is written, the cursor stays,
+  `last_error_class` records the code, and the next run retries.
+- **One run at a time.** Full, incremental and one-patient runs share one lock; a run that finds the lock taken waits
+  up to 10 s, then returns `{ ok: false, error_class: 'busy' }`.
+- **Time and logs.** The scheduler's "nightly at 02:00" and every timestamp come from FD-3's clock (the demo offset
+  applies); the scheduler does not start under `NODE_ENV=test`. Logs carry the run kind, counts, record ids and error
+  classes — never a name, phone, email or date of birth.
+
+**Acceptance tests** (real database; FD-7's `startMocks` with the Dentrix module of FD-9, FD-10 and FD-91, and FD-12's
+connector seeded from env).
+- `sync.test.ts` › "a full sync mirrors every patient, visit, plan, balance and provider" (counts equal the mock
+  dataset's; one patient's fields equal `get_patient`); › "a patient's visit history is complete" (`listCrmAppointments`
+  equals the mock's visits for that patient over three years, every status); › "an incremental sync applies Dentrix
+  writes" (book, reschedule and cancel visits and `update_patient` through the mock's write tools → mirrored;
+  `last_seq` equals the head); › "paging over more than 500 changes skips and repeats nothing"; › "a failed page writes
+  nothing and keeps the cursor" (a test module whose `get_appointments` fails with `unavailable`; mirror and `last_seq`
+  unchanged; the next run succeeds); › "a full sync drops what Dentrix no longer lists" (a patient registered through
+  `register_new_patient`, then `POST /admin/reset`, then a full sync → that patient and their rows are gone);
+  › "refreshing one patient sends at most one request a minute" (two calls → one request; after 61 s of mock time →
+  a second); › "with no pms connector nothing is written and the result is no_pms"; › "two runs at once: one runs, the
+  other waits for it" (started together; no interleaved writes; the second finds nothing new); › "a visit note written
+  in Dentrix is nowhere in the database file" (`book_appointment` with a note; full sync; WAL checkpointed; the file's
+  bytes lack it); › "sync logs carry ids and counts only" (a capturing stream at debug; no line holds a synced
+  patient's name, phone, email or date of birth).
+- `read.test.ts` › "a household's shared number finds every member"; › "an email lookup ignores case".
+- `scheduler.test.ts` › "an incremental sync every interval and a full one at 02:00 practice time" (fake timers and a
+  frozen clock with a demo offset); › "stop waits for the running sync".
+- `routes/crm.test.ts` › "sync status and sync now are admin-only"; › "sync now is audited, runs in the background and
+  refuses a second while one runs".
+- `plants/crm.plants.json` (FD-27's runner; each names its catching test): the cursor saved before the page's writes;
+  the full sync keeps rows Dentrix no longer lists; the one-patient throttle removed; the lock removed; a patient's name
+  in a sync log line; visit notes mirrored.
+
+**File map.** FD-12's `connectors/registry.ts` and `client.ts` (`forRole('pms').call`, `ConnectorResult`) and
+`connectors/seed.ts`; `integrations/contracts/pms.ts` (FD-9 and FD-10 tools, `list_changes` paging, `get_appointments`);
+FD-7's `mocks/harness.ts`; FD-91's history in `mocks/dentrix/generate.ts`; FD-3's `lib/clock.ts`, `lib/time.ts` and
+`practice/profile.ts` (time zone); FD-5's `audit/` (`recordAudit`); FD-6's `http.ts` guards; `server/src/db/core.ts`
+(`tx`); `server/src/main.ts` (boot and shutdown).
+
+### FD-16 · Send gate: kill switch, window, caps, opt-outs, demo allowlist
+
+**Risk:** SEC · **Depends on:** FD-15 · **Migration:** `011_send_gate.sql`
+
+**Task.** The one send gate (spec §6.3 "One send gate", §6.12): every outbound patient message — assistant replies,
+staff replies, workflows, offers, ⌘K proposals — goes through `sendThroughGate`, which decides, reserves, sends through
+the channel provider and records the outcome; it is the only code that asks for a provider. Opt-out keywords (STOP,
+UNSUBSCRIBE, START) are handled as the first inbound handler, recorded per channel and address and written to Dentrix.
+Also here: the "Pause all outreach" kill switch, the send window, per-patient and per-workflow caps, the assistant's
+per-conversation reply cap, and the demo WhatsApp allowlist that keeps fictional-data mode from messaging a real
+person. A committed planted-defect suite (consultant). WhatsApp goes through the gate once FD-22 makes it a provider;
+until then the scan below covers channel providers only.
+
+**Files.**
+- Create: `server/migrations/011_send_gate.sql`; in `server/src/gate/`: `gate.ts`, `rules.ts` (pure decisions),
+  `window.ts` (pure), `optOut.ts` (the inbound handler and the Dentrix write), `allowlist.ts`, each with a test;
+  `server/src/gate/scan.test.ts`; `server/src/contracts/gate.ts` (+ the barrel line); `server/src/routes/gate.ts`
+  (+test); `plants/gate.plants.json`.
+- Modify: `channels/inbound.ts` (`INBOUND_HANDLERS` gets `optOutHandler` first, one line); `routes/index.ts` and
+  `contracts/audit.ts` (one line each per action below).
+
+**Schema** (`011_send_gate.sql`).
+- `send_log(id INTEGER PRIMARY KEY, client_ref TEXT UNIQUE, conversation_id INTEGER REFERENCES conversations(id),
+  message_id INTEGER, channel TEXT NOT NULL, patient_id TEXT, address_key TEXT NOT NULL /* sha256 of channel:address
+  */, kind TEXT NOT NULL CHECK (kind IN ('reply','proactive')), author_kind TEXT NOT NULL, workflow_key TEXT, priority
+  TEXT, outcome TEXT NOT NULL CHECK (outcome IN ('reserved','sent','failed','blocked')), reason TEXT, practice_day TEXT
+  NOT NULL, at TEXT NOT NULL)`; indexes `(patient_id, practice_day)`, `(address_key, practice_day)`, `(workflow_key,
+  practice_day)`.
+- `channel_opt_outs(channel TEXT NOT NULL, address TEXT NOT NULL, opted_out_at TEXT NOT NULL, pms_pending INTEGER NOT
+  NULL DEFAULT 0, PRIMARY KEY (channel, address))` — a row means opted out; START deletes it.
+- `demo_allowlist(phone TEXT PRIMARY KEY /* E.164 */, label TEXT NOT NULL, added_by INTEGER REFERENCES agents(id),
+  added_at TEXT NOT NULL)`.
+- Settings (existing table): `outreach_paused` (boolean, default false); `outreach_batch_caps` (JSON map workflow key →
+  daily cap, default 50 each; FD-44 edits it).
+
+**Interfaces produced.**
+```ts
+// contracts/gate.ts
+export type OutreachPriority = 'waitlist_offer' | 'treatment' | 'recall' | 'balance' | 'reactivation'; // highest first
+export type BlockReason = 'invalid_address' | 'no_channel' | 'not_allowlisted' | 'opted_out' | 'paused' | 'outside_window'
+  | 'reply_cap' | 'daily_cap' | 'weekly_cap' | 'batch_cap';
+export interface GateRequest { conversationId: number; content: SendContent; author: Actor; kind: 'reply' | 'proactive';
+  workflow?: { key: string; priority: OutreachPriority };  // required when author.kind is 'workflow'
+  client_ref?: string }                                     // idempotency: a repeat returns the first decision and sends nothing
+export type GateDecision =
+  | { outcome: 'sent'; message: MessageRow }
+  | { outcome: 'failed'; message: MessageRow; error: ChannelError['code'] }
+  | { outcome: 'blocked'; reason: BlockReason; message: MessageRow | null; next_window_at: IsoTime | null };
+// gate/gate.ts
+export function sendThroughGate(deps: AppDeps, req: GateRequest): Promise<GateDecision>;
+export function conversationFor(deps: AppDeps, to: { channel: Channel; address: string; patient_id?: string | null }, actor: Actor): ConversationRow; // workflows open the thread first
+// gate/window.ts — pure
+export function inSendWindow(at: Date, profile: PracticeProfile): boolean;
+export function nextWindowStart(at: Date, profile: PracticeProfile): Date;
+// gate/optOut.ts
+export const optOutHandler: InboundHandler;
+export function isOptedOut(db: Db, channel: Channel, address: string): boolean;
+```
+Routes (admin; staff 403, signed out 401): `GET /api/gate` → `{ outreach_paused, batch_caps, allowlist: { phone, label,
+added_at }[] }`; `POST /api/gate/outreach/pause` and `/resume`; `POST /api/gate/demo-allowlist` `{ phone, label }`;
+`DELETE /api/gate/demo-allowlist/:phone`. Audit (`AUDIT_ACTIONS`): `gate.outreach_pause` [], `gate.outreach_resume` [],
+`gate.allowlist_add` [], `gate.allowlist_remove` [] — the phone is not audit detail.
+
+**Rules** (checked in this order; the first that fails blocks).
+1. The conversation is a patient conversation with a valid address (`invalid_address`), and its channel has a
+   provider (`no_channel`).
+2. Fictional-data mode (`DATA_MODE=fictional`, the only mode in this build): a WhatsApp send to a number not on the
+   demo allowlist is `not_allowlisted` — replies included.
+3. A reply is honoured only when the conversation's latest inbound message is newer than its latest outbound message
+   that was sent, and at most 24 hours old; any other "reply" is treated as proactive. Rules 4–6 and 8–9 apply to
+   proactive sends only.
+4. Opted out on this channel and address → `opted_out`.
+5. `outreach_paused` → `paused`.
+6. Outside the send window → `outside_window` with `next_window_at`: Mon–Fri 08:00–19:00, Sat 09:00–13:00 in the
+   practice time zone (FD-3's profile), never Sundays or the profile's holidays; a send window that ends at 19:00 does
+   not include 19:00.
+7. An assistant message when the conversation already has 20 assistant messages since it last opened or last had a
+   staff message → `reply_cap` (the existing `AI_REPLY_LIMIT`, now per conversation).
+8. Per patient (the conversation's patient id, else its address), across all workflows and channels: at most 1
+   proactive message per practice day (`daily_cap`) and 3 in the last 7 practice days (`weekly_cap`), counting
+   reserved, sent and failed sends. A `waitlist_offer` may take a day whose one message was of lower priority (an offer
+   is time-bound), still within 3 a week; otherwise the first send of the day keeps it, and the workflow engine (FD-44)
+   runs workflows highest priority first.
+9. A workflow's sends per practice day are at most its `outreach_batch_caps` entry (default 50) → `batch_cap`.
+- Every check and the reservation (`send_log` row `reserved`) run in one transaction, so two sends at once cannot both
+  take the last slot. Then the provider's `send` runs outside the transaction; the message is recorded through FD-14
+  (`recordOutbound` with `delivery: 'pending'`, then `setDelivery` `sent` with the provider id, or `failed`) and the
+  log row moves to `sent` or `failed`. A blocked staff or assistant message is recorded in the conversation with
+  `delivery: 'blocked'` (the thread shows it); a blocked workflow message is in `send_log` only.
+- Opt-outs: an inbound SMS or email whose whole text, trimmed and case-folded, is STOP, STOPALL, UNSUBSCRIBE, CANCEL,
+  END, QUIT or BAJA opts that channel and address out; START, UNSTOP, YES or ALTA opts it back in. Each sends one
+  confirmation reply through the gate ("You're unsubscribed from Atlantic Dental texts. Reply START to resubscribe." and
+  its email and Spanish forms, fixed text in `optOut.ts`) and returns `'stop'` so later handlers (the assistant) do
+  not run. Every Dentrix patient matched by `find_patient` on that phone or email gets `set_contact_preference` for
+  the channel; with no `pms` connector or a failed call the row keeps `pms_pending = 1` and is retried every 10
+  minutes.
+- Logs and `send_log` carry ids, enum values and the address hash — never the address, the content or a name.
+
+**Acceptance tests** (real database; FD-15's mock channels through FD-7's `startMocks` unless pure).
+- `window.test.ts` (pure) › "Mon–Fri 08:00–19:00 and Sat 09:00–13:00 in Phoenix" (07:59, 08:00, 18:59, 19:00, Saturday
+  13:00, Sunday noon); › "holidays are closed and the next window skips them".
+- `rules.test.ts` (pure, every rule with its boundary) › "rules run in order and the first failure is the reason";
+  › "a reply older than 24 hours, or with an outbound after it, is proactive"; › "a waitlist offer may take a lower
+  priority's day, never a fourth message in a week".
+- `gate.test.ts` › "a reply goes out and is recorded sent with the provider id"; › "a proactive message outside the
+  window is blocked with the next window"; › "pausing outreach blocks proactive sends and never replies";
+  › "opted-out addresses get replies only"; › "daily, weekly and batch caps count across workflows and channels";
+  › "two sends at once cannot both take the last daily slot" (run concurrently); › "the twenty-first assistant message
+  in a conversation is blocked, and a staff message resets the count"; › "in fictional mode a WhatsApp send to a number
+  off the allowlist is blocked, replies too"; › "a repeated client_ref sends nothing and returns the first decision";
+  › "a provider failure is recorded failed"; › "a blocked workflow message is in send_log only; a blocked staff message
+  shows in the thread"; › "logs and send_log hold no address, content or name" (capturing stream at debug; the
+  `send_log` table bytes).
+- `optOut.test.ts` › "STOP opts out, confirms once and stops the assistant handler"; › "START opts back in"; › "the
+  opt-out reaches Dentrix for every household member on that number" (the mock's `list_changes` shows the preference
+  changes); › "with Dentrix down the opt-out is kept and retried"; › "STOP inside a sentence is not an opt-out" ("please
+  don't stop the reminders").
+- `scan.test.ts` › "only the gate asks for a channel provider": no non-test file outside `server/src/gate/` and
+  `server/src/channels/` contains `forChannel(` (files read at run time; first asserts `gate/gate.ts` exists).
+- `routes/gate.test.ts` › "gate settings and the allowlist are admin-only and audited without the phone".
+- `plants/gate.plants.json` (FD-27's runner; each names its catching test): the window check removed; the opt-out
+  check removed; `outreach_paused` ignored; the daily cap off by one; the reservation outside the transaction (the
+  concurrency test); the allowlist check skipped for replies; a reply accepted with no newer inbound; the content in a
+  log line.
+
+**File map.** FD-15's `server/src/channels/` (`registry.ts` `forChannel`, `inbound.ts` `INBOUND_HANDLERS`, the mock
+adapters); FD-14's `conversations/core.ts` (`recordOutbound`, `setDelivery`, `listMessages`); FD-12's `connectors/`
+(`forRole('pms')`: `find_patient`, `set_contact_preference`); FD-3's `practice/profile.ts` (hours, holidays, time zone),
+`lib/clock.ts`, `lib/time.ts`; `server/src/ai/engine.ts` (`AI_REPLY_LIMIT`, `countAiReplies`: the cap's origin);
+`server/src/db/settings.ts`; `env.ts` (`DATA_MODE`); FD-5's `audit/`; FD-6's `http.ts` guards; FD-27's
+`devtools/run-plants.ts`.
+
+### FD-19 · Patients API with view audit
+
+**Risk:** SEC · **Depends on:** FD-14, FD-18 · **Migration:** none
+
+**Task.** The patients API over FD-18's mirror (spec §6.8): search and the list's filter chips, the record panel, visit
+history and treatment plans for the patient page, and edits that go to Dentrix through the connector and come back by
+refresh — never edited locally. Every record view writes an audit entry; list access is audited by filter, never by
+query text. The pure label rules live here with their SQL twins, tested equal. The screens are FD-20 and FD-21.
+
+**Files.**
+- Create: `server/src/crm/labels.ts` (+test), `server/src/crm/labels-sql.test.ts`, `server/src/crm/queries.ts`
+  (+test), `server/src/contracts/patients.ts` (+ the barrel line), `server/src/routes/patients.ts` (+test),
+  `plants/patients.plants.json`.
+- Modify: `routes/index.ts` (one line); `contracts/audit.ts` (one line each: `'patient.view': ['section']`,
+  `'patient.list': ['filter']`, `'patient.update': ['fields']`, `'patient.create': []`).
+
+**Interfaces produced.**
+```ts
+// crm/labels.ts — pure; LABEL_SQL holds the same rules as WHERE fragments over crm_patients p (parameter :today)
+export type PatientLabel = 'recall-due' | 'recall-30' | 'recall-90' | 'ar-30' | 'ar-60' | 'ar-90' | 'treatment-open' | 'new-patient' | 'dormant';
+export interface PatientFacts { patient: CrmPatientRow; balance: CrmBalanceRow | null; nextHygieneDate: LocalDate | null;
+  nextVisitDate: LocalDate | null; lastCompletedDate: LocalDate | null }
+export function patientLabels(f: PatientFacts, today: LocalDate): PatientLabel[];
+export const LABEL_SQL: Record<PatientLabel, string>;
+// contracts/patients.ts
+export type PatientFilter = 'all' | 'recall_due' | 'overdue_90' | 'balance_30' | 'balance_60' | 'balance_90' | 'open_treatment' | 'new' | 'ahcccs_va' | 'dormant';
+export interface PatientListItem { id: string; first_name: string; last_name: string; phone: string | null; email: string | null;
+  labels: PatientLabel[]; next_visit: { date: LocalDate; start: LocalTime; type: AppointmentType } | null;
+  recall: { type: 'prophy' | 'perio_maint'; due: LocalDate; overdue_days: number } | null }
+export interface PatientRecord { patient: { id; first_name; last_name; date_of_birth; phone; email; preferred_channel;
+  preferred_language; contact_prefs: { sms; email; phone }; insurance: { carrier; plan_type; member_id_last4 } | null;
+  medical_alert: boolean; status: 'active' | 'inactive' };
+  practice: { next_visit: PatientListItem['next_visit']; recall: PatientListItem['recall']; labels: PatientLabel[];
+    open_treatment: { count: number; cents: number }; balance: { total_cents; d0_30; d31_60; d61_90; d90_plus } | null;
+    last_contact_at: IsoTime | null };
+  sync: { synced_at: IsoTime; fresh: boolean } }
+export interface PatientsApi {
+  'GET /api/patients': { query: { q?: string; filter?: PatientFilter; cursor?: string; limit?: number }; res: { patients: PatientListItem[]; next_cursor: string | null; counts: Record<PatientFilter, number> } };
+  'GET /api/patients/:id': { params: { id: string }; res: PatientRecord };
+  'GET /api/patients/:id/visits': { params: { id: string }; query: { before?: string; limit?: number }; res: { visits: { id; date; start; provider_name; type; procedures: string[]; status }[]; next_before: string | null } };
+  'GET /api/patients/:id/plans': { params: { id: string }; res: { plans: CrmPlanRow[] } };
+  'PATCH /api/patients/:id': { params: { id: string }; body: { phone?: string | null; email?: string | null; preferred_channel?; preferred_language?; contact_prefs?: Partial<{ sms: boolean; email: boolean; phone: boolean }> }; res: PatientRecord };
+  'POST /api/patients': { body: { first_name; last_name; date_of_birth; phone?; email?; preferred_channel?; preferred_language? }; res: { patient: PatientRecord; created: boolean } };
+}
+export const PATIENTS_ROUTES = [/* the six keys */] as const;
+```
+
+**Rules.**
+- Every route needs a signed-in user (staff, staff admin or owner; 401 otherwise). Balance amounts are shown to all of
+  them (staff-only means never on patient-facing pages).
+- Labels (today = practice date): `recall-due` — `recall_due` ≤ today + 30 and no future hygiene visit; `recall-30` —
+  overdue 30–89 days, `recall-90` — overdue 90 or more (both also `recall-due`); `ar-30` / `ar-60` / `ar-90` — the
+  balance's `d31_60` / `d61_90` / `d90_plus` above 0, independently; `treatment-open` — `open_treatment_count` > 0;
+  `new-patient` — created within 90 days or no completed visit; `dormant` — active, no completed visit in 540 days and
+  no future visit. Filters: `recall_due` → `recall-due`, `overdue_90` → `recall-90`, `balance_30/60/90` → `ar-*`,
+  `open_treatment`, `new`, `ahcccs_va` (plan type `ahcccs` or `va`), `dormant`. A future visit is any not cancelled or
+  no-show from today.
+- Search: the query lower-cased with accents removed, split on spaces; every token must appear in `search` (LIKE with
+  `%` and `_` escaped); a token of 4 or more digits also matches the phone's digits. Order: last name, first name, id;
+  `limit` 1–100 (default 50); the cursor is opaque and stable under new rows. `counts` gives each filter's total for the
+  current query.
+- The record: `last_contact_at` is the latest inbound or outbound message on any of the patient's conversations
+  (FD-14). Opening it calls FD-18's `refreshPatient` and waits up to 2 s: `fresh: true` when that refresh succeeded or
+  the mirror is under 5 minutes old, else the mirror is served as it is with `fresh: false`.
+- Audit: `GET /api/patients/:id` → `patient.view` [section `record`], `/visits` → [section `visits`], `/plans` →
+  [section `plans`], target `patient:<id>`; `GET /api/patients` → `patient.list` [filter] — the query text never goes
+  into audit, logs or error bodies.
+- Edits go to Dentrix through `forRole('pms')`: phone, email, preferred channel and language → `update_patient`;
+  contact preferences → `set_contact_preference`; then `refreshPatient` and the record comes back. Names and date of
+  birth are changed in Dentrix only (400 `dentrix_only`). `POST` → `register_new_patient` (an exact match returns the
+  existing patient, `created: false`). Each write sends an `idempotency_key` (the request's `Idempotency-Key` header,
+  else a random one). Audited `patient.update` [fields] / `patient.create` []. Connector errors map to: no connector →
+  503 `pms_unavailable`; `not_found` → 404; `invalid_args` → 400; `conflict` → 409; anything else → 502
+  `pms_error`.
+- Unknown ids → 404 `not_found`; error bodies carry ids and error codes only.
+
+**Acceptance tests** (real database; FD-7's `startMocks` with the Dentrix module, FD-12's connector and one FD-18 full
+sync, unless pure).
+- `labels.test.ts` (pure) › each rule at its boundaries (recall due at today + 30 and + 31; overdue 29, 30, 89 and 90
+  days; a booked hygiene visit clears the recall labels; each balance bucket; created 90 and 91 days ago; dormant at
+  540 and 541 days).
+- `labels-sql.test.ts` › "LABEL_SQL selects exactly the patients patientLabels labels" for every label, on today, today
+  + 45 days and today + 400 days (the demo offset).
+- `queries.test.ts` › "search finds a patient by name without accents, by phone digits and by email"; › "a query with
+  % or _ matches them literally"; › "paging returns every patient once"; › "each filter count equals its list's
+  length".
+- `routes/patients.test.ts` › "the list, record, visits and plans need a signed-in user"; › "the record carries the
+  practice view and last contact"; › "opening a record refreshes it, at most once a minute"; › "every record view is
+  audited with its section and no patient details" (audit rows: action, target, detail `{ section }` only); › "the list
+  is audited by filter, never by query text"; › "visit history is newest first and pages"; › "editing a phone goes to
+  Dentrix and comes back" (the mock's `get_patient` shows the new phone; the record too); › "names and date of birth are
+  refused as dentrix_only"; › "registering an existing patient returns them with created false"; › "without a pms
+  connector edits answer 503 pms_unavailable"; › "a 404 does not echo the query" (`/api/patients/pat_x?q=Maria`).
+- `plants/patients.plants.json` (FD-27's runner; each names its catching test): the view audit removed; `LABEL_SQL`
+  recall-due ignoring a booked hygiene visit; search without escaping `%`; PATCH accepting `last_name`; the list without
+  the auth guard; the query text in the `patient.list` audit detail.
+
+**File map.** FD-18's `server/src/crm/` (`read.ts`, `sync.ts` `refreshPatient`, `contracts/crm.ts` rows) and
+`012_crm.sql`; FD-14's `conversations/core.ts` (patient conversations); FD-12's `connectors/client.ts`;
+`integrations/contracts/pms.ts` (FD-10's `update_patient`, `set_contact_preference`, `register_new_patient`); FD-5's
+`audit/`; FD-6's `http.ts` guards; FD-3's `lib/clock.ts` and `lib/time.ts`; `server/src/contracts/reports.ts` (the
+`Api` and `_ROUTES` shape).
 
 ## Remaining contracts
 
