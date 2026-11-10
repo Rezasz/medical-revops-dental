@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M1 Practice system and channels → M2 Patients
-next: FD-29 re-review 2, FD-92 review, FD-100 review running; M7 consultants; then FD-99, FD-30, FD-25, FD-26, FD-98
-tests: main · server 1324 passed | 3 todo · web 159/159 · smoke 2/2 (2026-11-10 21:20, quick gate at d0f972d; full gate 10faa5e)
-updated: 2026-11-10 22:11 +04
+next: FD-92 review, FD-100 re-review, FD-99 running; M7 consultants; then FD-30, FD-25, FD-26, FD-98
+tests: main · server 1378 passed | 3 todo · web 159/159 · smoke 2/2 (2026-11-10 22:17, full gate at 9dfa57c)
+updated: 2026-11-10 22:19 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -25,14 +25,6 @@ published at https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (Next steps 6). D
 reuse-map.md).
 
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
-- FD-29 · Action catalog (SEC) — worktree `agent-a9d0dba7bc7133e2a` (branch `worktree-agent-a9d0dba7bc7133e2a`), base
-  `a80ddae`. Review 19:06 CHANGES REQUIRED; consultant D1–D4; fix 1 to `147841f`. Re-review `aa12fb627db76b8c2` 21:19:
-  CHANGES REQUIRED: both majors and minors 3–7 closed, shipped plants 30/30, its own 20/23. Round 2 must break the
-  import cycle catalog → pms → redact (N1: with `pms.js` loaded first, 10 of 16 `ACTIONS` are undefined) and pin two
-  branches (N3, N4) (`rereview.md`). Fix 2 `a39f609c7e00fabd6` done 21:34: 4 commits to `76f2b25` (`overview.ts` breaks
-  the cycle, 9 of 9 built modules load first; two tests; 33 plants), gate green (server 1364 passed | 3 todo)
-  (`fix2-report.md`). Narrow re-review 2 (SEC) general-purpose opus high `a2342f19bb6ae99f5` dispatched 21:3x →
-  `rereview2.md`, brief `rereview2-brief.md`, plants in `~/Developer/fd29-rr2-plants`. No fix round left.
 - M7 contracts · two consultants, general-purpose opus xhigh, dispatched 22:11: M7a (FD-78, FD-79, FD-80, FD-84,
   FD-87; migrations 052–057) `ac8990a8baf11e744` and M7b (FD-81, FD-82, FD-83, FD-85, FD-86, FD-88; migrations 058–063)
   `af89d903f4c4d8d5c` → `.agents/FD-N/contract-draft.md` and `.agents/M7{a,b}-contracts/decisions.md`; briefs
@@ -43,15 +35,20 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   explained per file in `report.md`). Review (SEC) general-purpose opus high `aa56f5495fd8ea29b` dispatched 22:04 →
   `review.md`, brief `review-brief.md`, plants in `~/Developer/fd92-plants`. At merge, `plants/connectors.plants.json`
   conflicts with main's `c0d1c04` (both retarget `routes-forget-reload`): take FD-92's file. Never at once with FD-98.
+- FD-99 · refreshPatient re-reads the visits the overview left out (std) — `implementer` `PENDING-99`, dispatched
+  22:19 with its own worktree, base `BASE99` → report `.agents/FD-99/report.md` (saved from the hand-back),
+  progress `progress.md`, brief `brief.md`.
 - FD-100 · Inbox access rules (SEC; new, from the FD-25 access consultant) — worktree `agent-ada6114a02da9bb15`, base
   `4cb3dcf`. Implement `f670e20` (1 commit, gate green). Review `a9ae6cbd61a49766f` 22:05 CHANGES REQUIRED
   (`review.md`): M1 the contract verified a staff link on a shared number for good (plan amended, `9ab486a`); m1, m2
   two pins; 6/6 contract plants caught, 9/11 of its own. Fix 1 (SEC) general-purpose opus high `ac621f03859a53068`
-  dispatched 22:08 in the worktree → `fix1-report.md`, brief `fix1-brief.md`. FD-92 merges first.
+  done 22:12: 3 commits to `c4d2182`, gate green (server 1328 passed | 3 todo) (`fix1-report.md`). Re-review (SEC)
+  general-purpose opus high `PENDING-100rr` dispatched 22:19 → `rereview.md`, brief `rereview-brief.md`, plants in
+  `~/Developer/fd100-rr-plants`. FD-92 merges first.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1), FD-19 (`04e8725`), FD-16 (`57cfd9e`), FD-95 (`b226aa6`), FD-20 (`238bd2e`, then `472c47e` for its re-review's minor B), FD-22
-  (`288adf2`), FD-21 (`f760be9`), FD-96 (`a15c708`; its quick gate's 12 load timeouts passed on re-run), FD-97 (`10faa5e`), FD-24 (`d0f972d`). Last full gate:
-  `10faa5e` (after FD-97) green 21:14 (`.agents/FD-97/full-gate.log`): server 1291 passed | 3 todo, web 159/159,
+  (`288adf2`), FD-21 (`f760be9`), FD-96 (`a15c708`; its quick gate's 12 load timeouts passed on re-run), FD-97 (`10faa5e`), FD-24 (`d0f972d`), FD-29 (`9dfa57c`). Last full
+  gate: `9dfa57c` (after FD-29) green 22:17 (`.agents/full-gate-10.log`): server 1378 passed | 3 todo, web 159/159,
   smoke 2/2.
 
 Next steps:
@@ -63,11 +60,10 @@ Next steps:
 3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
    first (FD-22 checked 17:34: the contract's `gate/send.ts` is `gate/gate.ts`; `auth/pins.ts` and `handover/index.ts`
-   already call `sendToNumber`, settled in its brief). In build: FD-29 re-review 2, FD-92, FD-100. Ready next, in order:
-   - FD-99 (std) after FD-29 merges: brief `.agents/FD-99/brief.md` (fill `BASE_SHA`, `MERGED_UP_TO`).
-   - FD-30 (SEC, Demo 1 path) after FD-29, FD-92 and FD-100 merge. Brief drafted 21:3x in `.agents/FD-30/brief.md`, with
+   already call `sendToNumber`, settled in its brief). In build: FD-92 (review), FD-100 (re-review), FD-99. Ready next, in order:
+   - FD-30 (SEC, Demo 1 path) after FD-92 and FD-100 merge (FD-29 is in). Brief drafted 21:3x in `.agents/FD-30/brief.md`, with
      `notes.md` (its three note entries). At dispatch: re-extract `contract.md` from the plan (it carries E1–E3, FD-24's
-     approval race and `identify` before a draft's actions); fill `BASE_SHA`, `MERGED_UP_TO`, `PRE92_SHA` (the parent
+     approval race, `identify` before a draft's actions, and the shared-number staff link: `9ab486a`, `e830065`); fill `BASE_SHA`, `MERGED_UP_TO`, `PRE92_SHA` (the parent
      of FD-92's merge) and `CONTEXT_AT_DISPATCH` (its file map re-checked against main, as FD-92's brief did).
    - FD-25 (std) after FD-92 merges. Brief drafted 21:4x in `.agents/FD-25/brief.md`, carrying FD-24's m1 (append
      pages de-duplicated by id; reload from the first page after an edit in the list). At dispatch: re-extract
@@ -143,16 +139,16 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-96 | Opt-out words past the 256-character guard | done | 2026-11-10 18:20 | 2026-11-10 21:06 |
 | FD-97 | The brand kit in the web app: tokens, type, mark and icons | done | 2026-11-10 19:00 | 2026-11-10 21:13 |
 | FD-98 | Gate scan: provider modules reach only the registry; FD-22 re-review minors | todo | | |
-| FD-99 | refreshPatient re-reads the visits the overview left out | todo | | |
+| FD-99 | refreshPatient re-reads the visits the overview left out | active | 2026-11-10 22:19 | |
 | FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | done | 2026-11-10 17:34 | 2026-11-10 18:31 |
 | FD-23 | Reply-time promises in business minutes; teams and labels API | done | 2026-11-10 12:38 | 2026-11-10 13:19 |
 | FD-24 | Inbox API | done | 2026-11-10 20:24 | 2026-11-10 21:26 |
-| FD-100 | Inbox access rules: staff link tiers, break-glass read only | fix | 2026-11-10 21:42 | |
+| FD-100 | Inbox access rules: staff link tiers, break-glass read only | review | 2026-11-10 21:42 | |
 | FD-25 | Inbox web: list and thread | todo | | |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | done | 2026-11-10 06:34 | 2026-11-10 09:56 |
 | FD-28 | Scheduling rules and slot finder | done | 2026-11-10 14:17 | 2026-11-10 15:09 |
-| FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | fix | 2026-11-10 18:03 | |
+| FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | done | 2026-11-10 18:03 | 2026-11-10 22:15 |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | todo | | |
 | FD-31 | Waitlist and cancellation fill | todo | | |
 | FD-32 | Staff callbacks | todo | | |
@@ -240,6 +236,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   - Orchestrator: Growth's pages sit in the spec's own nav group, landed once before M5. FD-73 takes FD-70's generic
     connector webhook and adds FD-76's "Repurpose top ads", which each half had left to the other.
     `.gitattributes`, `connectors/roles.ts` and `connectors/seed.ts` merge with the union driver (`13f0bc2`).
+- Moved to `docs/handoff-archive.md` ("Moved 2026-11-10 22:19"): FD-29's in-flight history (merged `9dfa57c`).
 - Moved to `docs/handoff-archive.md` ("Moved 2026-11-10 22:05"): FD-29's 19:12 policy calls (now in FD-29's contract,
   FD-99 and FD-30) and its 21:2x re-review calls (N2 and item 9 still open; FD-89 reads them).
 - Moved to `docs/handoff-archive.md` ("Moved 2026-11-10 22:08"): the mocks note for M5 (FD-13's SMS mock already caps
@@ -273,6 +270,8 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   - m1, m2: pinned in fix 1. m3 (the list throttle's unindexed scan): FD-79 adds `audit_log(action, at)`.
   - m4, accepted: the owner's team delete clears `team_id` on resolved conversations as `break_glass`. It is admin
     configuration, sends nothing and is audited.
+- 2026-11-10 22:19 · FD-30 amendment (plan `e830065`): whether a staff link's number is shared is read at each
+  inbound message, so a verified link on a number that later gains a second patient drops to unverified then.
 - 2026-11-10 21:34 · FD-25 access consultant (`.agents/FD-25/consultant.md`), in the user's place; plan `852c16e`.
   - Q1: any staff member links after an inline confirm. The link is `verified` only for an SMS or WhatsApp number on
     file for that patient, else `unverified`. The audit row names both patient ids and the tier. FD-30's

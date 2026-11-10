@@ -2,6 +2,19 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 22:19
+
+- FD-29 · Action catalog (SEC) — worktree `agent-a9d0dba7bc7133e2a` (branch `worktree-agent-a9d0dba7bc7133e2a`), base
+  `a80ddae`. Review 19:06 CHANGES REQUIRED; consultant D1–D4; fix 1 to `147841f`. Re-review `aa12fb627db76b8c2` 21:19:
+  CHANGES REQUIRED: both majors and minors 3–7 closed, shipped plants 30/30, its own 20/23. Round 2 must break the
+  import cycle catalog → pms → redact (N1: with `pms.js` loaded first, 10 of 16 `ACTIONS` are undefined) and pin two
+  branches (N3, N4) (`rereview.md`). Fix 2 `a39f609c7e00fabd6` done 21:34: 4 commits to `76f2b25` (`overview.ts` breaks
+  the cycle, 9 of 9 built modules load first; two tests; 33 plants), gate green (server 1364 passed | 3 todo)
+  (`fix2-report.md`). Narrow re-review 2 (SEC) general-purpose opus high `a2342f19bb6ae99f5` dispatched 21:3x →
+  `rereview2.md`: APPROVED 22:11 (N1, N3, N4 closed; shipped plants 33/33, its own 22/23). Merging 22:14:
+  squash, README, quick gate → `.agents/FD-29/merge-gate.log`, then the full gate and FD-99.
+  Merged 2026-11-10 22:15 as `9dfa57c`; quick gate and full gate green.
+
 ## Moved 2026-11-10 22:08
 
 - Mocks, for the M5 contracts (FD-63's simulator work): cap a simulated SMS at 1,600 characters; the app's webhook
