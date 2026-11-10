@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M1 Practice system and channels → M2 Patients
-next: FD-92 merging, then the growth nav and full gate 12; FD-99 review running; then FD-101, FD-30, FD-25, FD-26, FD-98
+next: progress article refresh; FD-99 fix 1 running; full gate 12; FD-25 ready; then FD-101, FD-30, FD-26, FD-98
 tests: main · server 1382 passed | 3 todo · web 159/159 · smoke 2/2 (2026-11-10 22:31, full gate at 3aa28a1)
-updated: 2026-11-10 22:58 +04
+updated: 2026-11-10 23:03 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -25,22 +25,21 @@ published at https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (Next steps 6). D
 reuse-map.md).
 
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
-- FD-92 · Retire the leads core (SEC) — worktree `agent-ada40babddd4ccf5e`, base `82ed73e`, HEAD `52b0659` (12
-  commits, −9,713 lines). Review 22:23 CHANGES REQUIRED; fix 1 22:44; re-review `ad40c52ab8ba6e72b` 22:55 APPROVED
-  (`rereview.md`: findings closed, plants 7/7 and 12/12, gate green; its follow-up, the "Lead Desk" guard reads line by
-  line and skips comment-led lines, goes to FD-89). MERGING since 22:58: squash into main, FD-92's
-  `plants/connectors.plants.json` over main's, the README's retired sections dropped, quick gate → `merge-gate.log`,
-  then full gate 12. The session's shell sits in this worktree's folder, so the folder stays (detached, branch
-  deleted) until the next session runs `git worktree remove --force` on it.
 - FD-99 · refreshPatient re-reads the visits the overview left out (std) — worktree `agent-acc6c2c439dc801e6`, base
   `fe601d7`. Implement `acc6c2c439dc801e6` done 22:25: `1c14bde` (1 commit, 4 tests and 4 plants; gate green, server
-  1382 passed | 3 todo) (`report.md`). Review (std) `reviewer` `ae7d92e7d23b12fc8` dispatched 22:34 → `review.md`, brief
-  `review-brief.md`, plants in `~/Developer/fd99-plants`. FD-101 follows it in `crm/store.ts`.
+  1382 passed | 3 todo) (`report.md`). Review `ae7d92e7d23b12fc8` 23:00 CHANGES REQUIRED (`review.md`): code right,
+  11/11 probes, gate green; F1 blocker: FD-99 broke plant `patient-name-in-sync-log` (re-anchor); F2 the re-read's
+  guard and F3 its abort untested (R2, R6, R1b, R5 missed); F5, the re-read set has no cap against a real Dentrix:
+  a follow-up for real mode and FD-89. Fix 1 (std) `implementer` `a69eb16c371fd5573` dispatched 23:02 in the worktree →
+  `fix1-report.md`, brief `fix1-brief.md`; then a narrow re-review. FD-101 follows it in `crm/store.ts`.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1), FD-19 (`04e8725`), FD-16 (`57cfd9e`), FD-95 (`b226aa6`), FD-20 (`238bd2e`, then `472c47e` for its re-review's minor B), FD-22
   (`288adf2`), FD-21 (`f760be9`), FD-96 (`a15c708`; its quick gate's 12 load timeouts passed on re-run), FD-97 (`10faa5e`), FD-24 (`d0f972d`), FD-29 (`9dfa57c`), FD-100
-  (`3aa28a1`). Last full gate: `3aa28a1` (after FD-100) green 22:31 (`.agents/full-gate-11.log`): server 1382 passed |
-  3 todo, web 159/159, smoke 2/2.
+  (`3aa28a1`), FD-92 (`9e75deb`; quick gate server 1158 passed | 3 todo, web 109/109, smoke 2/2), then the growth
+  nav section (`111724c`). Last full gate: `3aa28a1` (after FD-100) green 22:31 (`.agents/full-gate-11.log`): server
+  1382 passed | 3 todo, web 159/159, smoke 2/2. Full gate 12 runs on the nav commit from 23:03 →
+  `.agents/full-gate-12.log`. FD-92's worktree folder `agent-ada40babddd4ccf5e` stays, detached and with its branch
+  deleted, because this session's shell sits in it: the next session runs `git worktree remove --force` on it.
 
 Next steps:
 1. As each agent returns: save its hand-back to the path above, then dispatch the next stage in the same worktree
@@ -51,14 +50,14 @@ Next steps:
 3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
    first (FD-22 checked 17:34: the contract's `gate/send.ts` is `gate/gate.ts`; `auth/pins.ts` and `handover/index.ts`
-   already call `sendToNumber`, settled in its brief). In build: FD-99 (review); FD-92 merging. Ready next, in order:
+   already call `sendToNumber`, settled in its brief). In build: FD-99 (fix 1). Ready next, in order:
    - FD-101 (SEC, contract `6fda769`) after FD-99 merges. Brief drafted 22:36 in `.agents/FD-101/brief.md` (fill
      `BASE_SHA`, `MERGED_UP_TO`; `contract.md` extracted): general-purpose opus high with its own worktree.
-   - FD-30 (SEC, Demo 1 path) after FD-92 and FD-101 merge (FD-29 and FD-100 are in). Brief drafted 21:3x in `.agents/FD-30/brief.md`, with
+   - FD-30 (SEC, Demo 1 path) after FD-101 merges (FD-29, FD-92 and FD-100 are in). Brief drafted 21:3x in `.agents/FD-30/brief.md`, with
      `notes.md` (its three note entries). At dispatch: re-extract `contract.md` from the plan (it carries E1–E3, FD-24's
      approval race, `identify` before a draft's actions, and the shared-number staff link: `9ab486a`, `e830065`); fill `BASE_SHA`, `MERGED_UP_TO`, `PRE92_SHA` (the parent
      of FD-92's merge) and `CONTEXT_AT_DISPATCH` (its file map re-checked against main, as FD-92's brief did).
-   - FD-25 (std) after FD-92 merges. Brief drafted 21:4x in `.agents/FD-25/brief.md`, carrying FD-24's m1 (append
+   - FD-25 (std), ready now (FD-92 is in). Brief drafted 21:4x in `.agents/FD-25/brief.md`, carrying FD-24's m1 (append
      pages de-duplicated by id; reload from the first page after an edit in the list). At dispatch: re-extract
      `contract.md` from the plan (re-extracted 21:4x, with the access amendment), and fill `BASE_SHA`, `MERGED_UP_TO`
      and `CONTEXT_AT_DISPATCH`. Then FD-26, after FD-25 and FD-100.
@@ -70,14 +69,12 @@ Next steps:
    `1145fce`); FD-89's is written at its dispatch. Dispatch orders for M3b, M4a, M4b, M5 and M6 are in the plan's
    notes; M7's is its contract order, never FD-83, FD-85 and FD-87 at once. Before FD-78: only `generate.test.ts`
    L284 and L607 pin a generated `booked_by: 'staff'` (checked 22:58; other tests set it as input).
-   Right after FD-92 merges (it rewrites `nav.test.ts`), before FD-25 or any M5 dispatch: land the `growth` nav section
-   with `python3 -I .agents/M5-growth-nav.py` (dry-run clean on FD-92's files), web tests, one `feat(nav)` commit.
    - The next SEC review brief that runs `plants/connectors.plants.json` runs `routes-forget-reload` too: retargeted
      on main (`c0d1c04`) and in FD-92 (`264627c`), not yet seen caught. FD-92's review runs it.
    - Briefs: tell each agent to keep scratch files in `.agents/FD-N/`. FD-100's scratch script in the shared
      scratchpad was overwritten by another agent's.
 6. Articles: the mockup https://claude.ai/artifact/VGyLSmFnexcccrqCihRxmh and the progress article
-   https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (refreshed 19:13). Refresh only when the user asks; leave old
+   https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (refreshed 19:13; the user asked for a refresh at 23:01). Refresh only when the user asks; leave old
    assets unless asked. The refresh procedure (data script, assets, ArtifactData batch) is in the archive, "Moved
    2026-11-10 22:47".
 
@@ -106,7 +103,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-6 | Staff, roles, break-glass owner, Atlantic staff seed | done | 2026-11-10 10:56 | 2026-11-10 11:50 |
 | FD-90 | Staff password sign-in and team management | done | 2026-11-10 11:55 | 2026-11-10 13:13 |
 | FD-91 | Mock Dentrix visit history before the window | done | 2026-11-10 08:46 | 2026-11-10 09:30 |
-| FD-92 | Retire the leads core: code, screens and tables | fix | 2026-11-10 21:26 | |
+| FD-92 | Retire the leads core: code, screens and tables | done | 2026-11-10 21:26 | 2026-11-10 23:03 |
 | FD-7 | Mocks process skeleton and in-process harness | done | 2026-11-10 08:27 | 2026-11-10 09:03 |
 | FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | done | 2026-11-10 06:34 | 2026-11-10 07:09 |
 | FD-9 | PMS tool contract and mock Dentrix read tools | done | 2026-11-10 09:04 | 2026-11-10 09:30 |
@@ -126,7 +123,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-96 | Opt-out words past the 256-character guard | done | 2026-11-10 18:20 | 2026-11-10 21:06 |
 | FD-97 | The brand kit in the web app: tokens, type, mark and icons | done | 2026-11-10 19:00 | 2026-11-10 21:13 |
 | FD-98 | Gate scan: provider modules reach only the registry; FD-22 re-review minors | todo | | |
-| FD-99 | refreshPatient re-reads the visits the overview left out | review | 2026-11-10 22:19 | |
+| FD-99 | refreshPatient re-reads the visits the overview left out | fix | 2026-11-10 22:19 | |
 | FD-101 | The mirror stores each phone number in one form | todo | | |
 | FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | done | 2026-11-10 17:34 | 2026-11-10 18:31 |
 | FD-23 | Reply-time promises in business minutes; teams and labels API | done | 2026-11-10 12:38 | 2026-11-10 13:19 |
