@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M1 Practice system and channels → M2 Patients
-next: FD-92 fix 1, FD-99 review running; M7 consultants; then FD-101, FD-30, FD-25, FD-26, FD-98
+next: FD-92 merging, then the growth nav and full gate 12; FD-99 review running; then FD-101, FD-30, FD-25, FD-26, FD-98
 tests: main · server 1382 passed | 3 todo · web 159/159 · smoke 2/2 (2026-11-10 22:31, full gate at 3aa28a1)
-updated: 2026-11-10 22:47 +04
+updated: 2026-11-10 22:58 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -25,23 +25,13 @@ published at https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (Next steps 6). D
 reuse-map.md).
 
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
-- M7 contracts · two consultants, general-purpose opus xhigh, dispatched 22:11: M7a (FD-78, FD-79, FD-80, FD-84,
-  FD-87; migrations 052–057) `ac8990a8baf11e744` (still drafting; new ids FD-102–FD-105) and M7b, done 22:46 (6 drafts,
-  migration 058, 8 questions; `.agents/M7b-contracts/handback.md`), (FD-81, FD-82, FD-83, FD-85, FD-86, FD-88; migrations 058–063)
-  `af89d903f4c4d8d5c` → `.agents/FD-N/contract-draft.md` and `.agents/M7{a,b}-contracts/decisions.md`; briefs
-  `.agents/M7{a,b}-contracts/brief.md` (part + `.agents/M7-shared.md`). Then integrate both into the plan. M5 is in the
-  plan (`7b5f2da`).
-- FD-92 · Retire the leads core (SEC) — worktree `agent-ada40babddd4ccf5e`, base `82ed73e`, implement `e97fb9d` (6
-  commits, −9,706 lines). Review `aa56f5495fd8ea29b` 22:23 CHANGES REQUIRED (`review.md`): no data loss, no key into a
-  dropped table, rollback sound, kept paths boot, shipped plants 57/57, its own 10/12. Major: the Patients page lost
-  its search box and chips styles with `leads.css`; minors: the tool call's 400 unpinned, two stale Settings strings.
-  Fix 1 (SEC) general-purpose opus high `a54bb9398587db5f0` done 22:44: 6 commits to `52b0659` (styles restored in
-  `patients.css`, screens checked; four tests and seven plants; gate green, server 1100 passed | 3 todo, web 109/109).
-  Re-review (SEC) general-purpose opus high `ad40c52ab8ba6e72b` dispatched 22:46 → `rereview.md`, brief `rereview-brief.md`,
-  plants in `~/Developer/fd92-rr-plants`. Fix 1 was dispatched 22:34 in the worktree → `fix1-report.md`, brief
-  `fix1-brief.md` (also R11, the runner's rollback test, and the last "Lead Desk" copy), screens in `screens/`. At
-  merge, `plants/connectors.plants.json` conflicts with main's `c0d1c04` (`routes-forget-reload`): take FD-92's file.
-  Never at once with FD-98.
+- FD-92 · Retire the leads core (SEC) — worktree `agent-ada40babddd4ccf5e`, base `82ed73e`, HEAD `52b0659` (12
+  commits, −9,713 lines). Review 22:23 CHANGES REQUIRED; fix 1 22:44; re-review `ad40c52ab8ba6e72b` 22:55 APPROVED
+  (`rereview.md`: findings closed, plants 7/7 and 12/12, gate green; its follow-up, the "Lead Desk" guard reads line by
+  line and skips comment-led lines, goes to FD-89). MERGING since 22:58: squash into main, FD-92's
+  `plants/connectors.plants.json` over main's, the README's retired sections dropped, quick gate → `merge-gate.log`,
+  then full gate 12. The session's shell sits in this worktree's folder, so the folder stays (detached, branch
+  deleted) until the next session runs `git worktree remove --force` on it.
 - FD-99 · refreshPatient re-reads the visits the overview left out (std) — worktree `agent-acc6c2c439dc801e6`, base
   `fe601d7`. Implement `acc6c2c439dc801e6` done 22:25: `1c14bde` (1 commit, 4 tests and 4 plants; gate green, server
   1382 passed | 3 todo) (`report.md`). Review (std) `reviewer` `ae7d92e7d23b12fc8` dispatched 22:34 → `review.md`, brief
@@ -61,7 +51,7 @@ Next steps:
 3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
    first (FD-22 checked 17:34: the contract's `gate/send.ts` is `gate/gate.ts`; `auth/pins.ts` and `handover/index.ts`
-   already call `sendToNumber`, settled in its brief). In build: FD-92 (fix 1), FD-99 (review). Ready next, in order:
+   already call `sendToNumber`, settled in its brief). In build: FD-99 (review); FD-92 merging. Ready next, in order:
    - FD-101 (SEC, contract `6fda769`) after FD-99 merges. Brief drafted 22:36 in `.agents/FD-101/brief.md` (fill
      `BASE_SHA`, `MERGED_UP_TO`; `contract.md` extracted): general-purpose opus high with its own worktree.
    - FD-30 (SEC, Demo 1 path) after FD-92 and FD-101 merge (FD-29 and FD-100 are in). Brief drafted 21:3x in `.agents/FD-30/brief.md`, with
@@ -76,8 +66,10 @@ Next steps:
      `plants/whatsapp.plants.json` with FD-92, and `assistant/trigger.ts`, `wa/inbound.ts` and `plants/gate.plants.json`
      with FD-30: never at once with either.
    - Then the rest by their dependencies. FD-89 runs last.
-5. Contracts in the plan: FD-1–FD-77, FD-90–FD-100 (M5 added 22:05, `7b5f2da`; M6 21:0x, `1145fce`). Next: M7
-   (FD-78–FD-88), then FD-89's at its dispatch. Dispatch orders for M3b, M4a, M4b, M5 and M6 are in the plan's notes.
+5. Contracts in the plan: FD-1–FD-88 and FD-90–FD-105 (M7 added 22:58, `acaab2e`; M5 22:05, `7b5f2da`; M6 21:0x,
+   `1145fce`); FD-89's is written at its dispatch. Dispatch orders for M3b, M4a, M4b, M5 and M6 are in the plan's
+   notes; M7's is its contract order, never FD-83, FD-85 and FD-87 at once. Before FD-78: only `generate.test.ts`
+   L284 and L607 pin a generated `booked_by: 'staff'` (checked 22:58; other tests set it as input).
    Right after FD-92 merges (it rewrites `nav.test.ts`), before FD-25 or any M5 dispatch: land the `growth` nav section
    with `python3 -I .agents/M5-growth-nav.py` (dry-run clean on FD-92's files), web tests, one `feat(nav)` commit.
    - The next SEC review brief that runs `plants/connectors.plants.json` runs `routes-forget-reload` too: retargeted
@@ -195,13 +187,17 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-75 | Content library, generation and approval | todo | | |
 | FD-76 | Content calendar and automations | todo | | |
 | FD-77 | Mock social; connected accounts; comments and DMs to the inbox | todo | | |
-| FD-78 | Demo history generator | todo | | |
+| FD-78 | Demo history generator: conversations, calls, workflows | todo | | |
+| FD-102 | Demo history for Growth: website, ads, reputation, content | todo | | |
 | FD-79 | Reports: live operations | todo | | |
 | FD-80 | Reports: roadmap KPIs | todo | | |
 | FD-81 | Setup checklist | todo | | |
 | FD-82 | Help centre | todo | | |
 | FD-83 | Integrations screen; LLM keys in the store | todo | | |
-| FD-84 | Deferred items: model comparison, lifecycle map, survey, hand-logged calls | todo | | |
+| FD-84 | Satisfaction survey after resolution | todo | | |
+| FD-103 | Hand-logged staff calls | todo | | |
+| FD-104 | Patient lifecycle map | todo | | |
+| FD-105 | Model comparison over a test suite | todo | | |
 | FD-85 | Mobile polish: bottom bar, sheets, More, quick actions | todo | | |
 | FD-86 | Dark-mode audit and visual QA | todo | | |
 | FD-87 | Demo reset | todo | | |
@@ -266,6 +262,16 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   with no LLM key (a behaviour change: FD-83 seeds keys from env once into the encrypted store); the break-glass owner
   manages integrations, audited; `SUPPORT_EMAIL` and `SIMULATOR_URL` are optional env; `voice_chat` is a ninth model
   task; FD-85 (14.5 KB) and FD-88 (13.4 KB) are accepted. The FD-59 nav amendment lands with M7's integration.
+- 2026-11-10 22:58 · M7a's eleven questions (`.agents/M7a-contracts/decisions.md` §8), answered as recommended, in the
+  user's place: history covers 91 days (§11.1 says about four weeks; 91 fills the 30-, 60- and 90-day ranges, and 28
+  stays selectable); reset and history start are staff-admin only, the owner gets 403; site pages and forms survive a
+  reset, replacing M5a's "pages return to the seed" (the seeds re-run, so missing defaults come back); a survey score
+  of 1 or 2 hands the thread to the front office; the survey starts off; live operations for all staff, KPIs for
+  admins; mock Dentrix's stream 78 (35 % assistant and 5 % online bookings); the splits into FD-102–FD-105; A2;
+  who's online kept in memory; the 13–15 KB contracts.
+  - Integration (plan `acaab2e`): FD-105 takes FD-83's `ModelChoice` (no label) and `ModelOption` (with one). M7a's
+    follow-ups need nothing: FD-92 keeps `reports/range.ts`; FD-30's `createAssistantEngine` takes `AppDeps`, so a
+    pinned `chatModel` works; FD-78's parity test guards `hand_off` and `book_slot`.
 - 2026-11-10 21:34 · FD-25 access consultant (`.agents/FD-25/consultant.md`), in the user's place; plan `852c16e`.
   - Q1: any staff member links after an inline confirm. The link is `verified` only for an SMS or WhatsApp number on
     file for that patient, else `unverified`. The audit row names both patient ids and the tier. FD-30's
