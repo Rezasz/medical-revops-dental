@@ -962,6 +962,92 @@ request gets a fresh stateless transport; arguments are validated by the tool's 
 Streamable HTTP); `server/src/app.ts` (`createLogger`, Fastify options); `server/src/main.ts` (boot pattern);
 `server/src/lib/clock.ts` and `lib/time.ts` (FD-3); `server/tsconfig.build.json` (what gets built).
 
+### FD-9 · PMS tool contract and mock Dentrix read tools
+
+**Risk:** std · **Depends on:** FD-7, FD-8 · **Migration:** none
+
+**Task.** The practice-management (PMS) role contract — every tool the app may call on a Dentrix connector, with its
+input and output schemas, written once in the shared contract module — and the mock Dentrix that serves the read
+tools over MCP from the FD-8 dataset (spec §6.2, §6.7). FD-10 adds the write tools; FD-12 checks a connector against
+this contract; FD-18 syncs from it. Mock data is seeded into the mocks store on first boot and on reset.
+
+**Files.**
+- Modify: `server/src/integrations/contracts/pms.ts` (add the tool schemas and `PMS_TOOLS`, below).
+- Create: `server/src/mocks/dentrix/module.ts` (`dentrixModule: MockModule`), `server/src/mocks/dentrix/read.ts` (the
+  read tools), `server/src/mocks/dentrix/insurance.ts` (the practice's in-network list), tests
+  `server/src/mocks/dentrix/read.test.ts` and `server/src/integrations/contracts/pms.test.ts`.
+- Modify: `server/src/mocks/modules.ts` (one line: `dentrixModule`), `.env.example` (`MOCK_DENTRIX_TOKEN=`).
+
+**Interfaces produced** (in `pms.ts`; zod objects, each with its inferred type):
+```ts
+export interface PmsTool<I extends z.ZodObject, O extends z.ZodType> { kind: 'read' | 'write'; input: I; output: O; description: string }
+export const PMS_TOOLS = { /* name → PmsTool; FD-10 adds the write tools, one entry per line */ } as const;
+export type PmsToolName = keyof typeof PMS_TOOLS;
+```
+Read tools (inputs → outputs; dates are `LocalDate`, times `LocalTime`, practice-local):
+- `get_practice` `{}` → `{ practice: Practice }`.
+- `find_patient` `{ phone?: E.164, email?, first_name?, last_name?, date_of_birth? }` (at least one field) →
+  `{ matches: PatientSummary[] }`, at most 10, where `PatientSummary = { id, first_name, last_name, date_of_birth,
+  phone, email, household_id }`. Phone matches exactly (E.164); email, first and last name match case- and
+  accent-insensitively; every given field must match. A shared number returns the whole household.
+- `get_patient` `{ patient_id }` → `{ patient: Patient }`.
+- `get_patient_overview` `{ patient_id }` → `{ patient, upcoming: Appointment[] (not cancelled, from today, at most
+  10), recent: Appointment[] (before today, newest first, at most 20), open_plans: TreatmentPlan[], balance: Balance |
+  null, waitlist: WaitlistEntry[], documents_count: number }`.
+- `list_patients` `{ updated_since?: ISO time, cursor?: string, limit?: 1–200 (default 100) }` → `{ patients:
+  Patient[], next_cursor: string | null }`, ordered by `(updated_at, id)`; the cursor is opaque.
+- `list_appointments` `{ from, to (inclusive, span ≤ 62 days), provider_id?, patient_id?, statuses? }` →
+  `{ appointments: Appointment[] }` ordered by date and start.
+- `list_schedule_blocks` `{ from, to (span ≤ 31 days), provider_id? }` → `{ blocks: ScheduleBlock[] }`.
+- `get_availability` `{ from, to (span ≤ 14 days), provider_id?, block_kinds?, min_minutes? (default 15) }` →
+  `{ free: FreeInterval[] }`, `FreeInterval = { provider_id, operatory_id, block_id, block_kind, hold_until, date,
+  start, end }`: the maximal free intervals inside blocks — never inside a non-cancelled appointment, never in lunch,
+  never before the mock's current practice time. Rules about which types may use which block, holds and slot sizes are
+  the app's (FD-28); the mock only reports free time and the block it sits in.
+- `list_treatment_plans` `{ patient_id?, status? }` → `{ plans: TreatmentPlan[] }`.
+- `list_balances` `{ min_total_cents? }` → `{ balances: Balance[] }`.
+- `list_providers` `{}` → `{ providers: Provider[] }`; `list_operatories` `{}` → `{ operatories: Operatory[] }`.
+- `list_waitlist` `{ provider_id?, appointment_type? }` → `{ entries: WaitlistEntry[] }`.
+- `list_documents` `{ patient_id }` → `{ documents: PatientDocument[] }`; `get_document` `{ document_id }` →
+  `{ document: PatientDocument, text: string }` (a short fictional body).
+- `list_incomplete_notes` `{ provider_id?, before? }` → `{ notes: IncompleteNote[] }`.
+- `check_insurance_participation` `{ carrier, plan_type? }` → `{ in_network: boolean, carrier: string | null }` —
+  in network: Delta Dental PPO, Cigna Dental PPO, MetLife PPO, Guardian, AHCCCS, VA Community Care (my call); matched
+  case- and accent-insensitively on the carrier name.
+- `list_changes` `{ since: number (sequence), kinds?: ('patient' | 'appointment' | 'treatment_plan' | 'balance' |
+  'waitlist' | 'document' | 'incomplete_note')[], limit? (1–500, default 200) }` → `{ changes: { seq, kind, id, op,
+  at }[], last_seq: number }`, from the mocks store's change log.
+
+Errors: an unknown id is a `not_found` tool error; a span over its limit or bad input is `invalid_args`.
+
+**Mock module.** `dentrixModule`: `seed(ctx)` writes `generateDentrixDataset({ seed: ctx.env.MOCKS_SEED, today:
+ctx.today() })` into the store (kinds `practice`, `provider`, `operatory`, `block`, `patient`, `appointment`,
+`treatment_plan`, `balance`, `waitlist`, `document`, `incomplete_note`), in one transaction; `register` mounts the read
+tools at `/mcp/dentrix` behind `ctx.token('dentrix')`, and seeds when the store holds no practice yet.
+
+**Acceptance tests.**
+- `integrations/contracts/pms.test.ts` › "every read tool has an input and an output schema and a description";
+  › "the mock serves exactly the contract's read tools" (through `startMocks`: the `listTools` names equal the read
+  entries of `PMS_TOOLS`).
+- `mocks/dentrix/read.test.ts`, all through `startMocks` and the SDK client, every result parsed with the contract's
+  output schema:
+  › "find_patient by a shared number returns the whole household"; › "find_patient matches names and date of birth
+  regardless of case and accents"; › "find_patient needs at least one field";
+  › "get_patient_overview gathers visits, open plans, balance and waitlist";
+  › "list_patients pages without gaps or repeats, and updated_since narrows it";
+  › "list_appointments filters by range, provider and status, and refuses a span over 62 days";
+  › "list_schedule_blocks follows the template";
+  › "get_availability never overlaps an appointment or lunch, reports holds, and drops time already past today"
+  (the mocks' clock frozen mid-morning);
+  › "check_insurance_participation knows the in-network carriers" (Delta Dental PPO → true; Aetna → false);
+  › "list_changes returns what changed after a sequence";
+  › "unknown ids are not_found tool errors".
+- Gate green.
+
+**File map.** FD-7's `server/src/mocks/` (`app.ts`, `mcp.ts`, `store.ts`, `harness.ts`, `modules.ts`); FD-8's
+`server/src/integrations/contracts/pms.ts` and `server/src/mocks/dentrix/generate.ts` (read its header comment and
+exports, not the whole generator).
+
 ---
 
 ## Remaining contracts

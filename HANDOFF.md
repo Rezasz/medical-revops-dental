@@ -27,8 +27,8 @@ In flight (dispatched 06:35 from main at `02d1e55`; worktree `.claude/worktrees/
 `worktree-agent-<id>`):
 - FD-1 · Remove the real-estate integrations — `implementer`, id `a7ab70267aa15d804`; progress
   `.agents/FD-1/progress.md`.
-- FD-8 · PMS entities and mock Dentrix generator — `implementer`, id `ad85aaa91ce70a41d`; progress
-  `.agents/FD-8/progress.md`.
+- FD-8 · PMS entities and mock Dentrix generator — implementer done 06:46 (report `.agents/FD-8/report.md`,
+  commit `cda0d06`); in review by `reviewer` id `a7c3ad251f55fc3aa` (progress `.agents/FD-8/review-progress.md`).
 - FD-27 · Guardrail detectors and plants runner (SEC) — `general-purpose`, opus, high, id `ac771065940d16022`;
   progress `.agents/FD-27/progress.md`.
 Each hand-back is saved to `.agents/FD-N/report.md` before anything else. Uncommitted: HANDOFF.md (this note).
@@ -67,7 +67,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-5 | Audit log | todo | | |
 | FD-6 | Staff, roles, password sign-in, Atlantic staff seed | todo | | |
 | FD-7 | Mocks process skeleton and in-process harness | todo | | |
-| FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | active | 2026-11-10 06:34 | |
+| FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | review | 2026-11-10 06:34 | |
 | FD-9 | PMS tool contract and mock Dentrix read tools | todo | | |
 | FD-10 | Mock Dentrix write tools and change log | todo | | |
 | FD-11 | Encrypted integrations store | todo | | |
