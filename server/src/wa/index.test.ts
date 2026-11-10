@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { inboundIdle } from '../channels/inbound.js';
+import { INBOUND_SHUTDOWN_WAIT_MS, inboundIdle } from '../channels/inbound.js';
 import type { WaInbound } from '../contracts.js';
 import { getConversation, listMessages } from '../conversations/core.js';
 import type { AppDeps } from '../deps.js';
@@ -54,7 +54,11 @@ beforeEach(() => {
   vi.useFakeTimers();
 });
 afterEach(async () => {
-  await c.wa.sessions.stopAll();
+  // Fake time moves past inbound's shutdown bound while it stops: a test that failed with a chat still running would
+  // otherwise wait here on a bound these timers never reach, and end on the hook's timeout instead of its assertion.
+  const stopped = c.wa.sessions.stopAll();
+  await vi.advanceTimersByTimeAsync(INBOUND_SHUTDOWN_WAIT_MS);
+  await stopped;
   await inboundIdle();
   c.tmp.cleanup();
   vi.useRealTimers();
@@ -149,10 +153,12 @@ describe('createWhatsApp wiring', () => {
     // A message that arrives while shutdown runs.
     sock.emit({ type: 'message', msg: incoming({ remote_phone: PHONE_2, text: 'Are you open on Friday?' }) });
     await vi.advanceTimersByTimeAsync(10);
-    expect(await done).toBe(true);
-    // Done means no WhatsApp work is left: the voice note was not waited out but aborted, and neither message was
-    // recorded or reached the handlers.
+    // The voice note was not waited out but aborted. Asserted before awaiting done: without the abort, done waits for
+    // the 10 s bound these fake timers never reach, and the test would end on a timeout instead of here.
     expect(hearing).toBe('aborted');
+    expect(c.tmp.db.prepare('SELECT COUNT(*) FROM conversation_messages').pluck().get()).toBe(0);
+    expect(await done).toBe(true);
+    // Done means no WhatsApp work is left: neither message was recorded or reached the handlers.
     expect(c.tmp.db.prepare('SELECT COUNT(*) FROM conversation_messages').pluck().get()).toBe(0);
     expect(c.deps.assistantTrigger.heard).toEqual([]);
 
