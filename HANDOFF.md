@@ -31,7 +31,7 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   import cycle catalog → pms → redact (N1: with `pms.js` loaded first, 10 of 16 `ACTIONS` are undefined) and pin two
   branches (N3, N4) (`rereview.md`). Fix 2 `a39f609c7e00fabd6` done 21:34: 4 commits to `76f2b25` (`overview.ts` breaks
   the cycle, 9 of 9 built modules load first; two tests; 33 plants), gate green (server 1364 passed | 3 todo)
-  (`fix2-report.md`). Narrow re-review 2 (SEC) general-purpose opus high `PENDING-29RR2` dispatched 21:3x →
+  (`fix2-report.md`). Narrow re-review 2 (SEC) general-purpose opus high `a2342f19bb6ae99f5` dispatched 21:3x →
   `rereview2.md`, brief `rereview2-brief.md`, plants in `~/Developer/fd29-rr2-plants`. No fix round left.
 - M5 contracts · two consultants, general-purpose opus xhigh, dispatched 21:1x: M5a (FD-67, FD-68, FD-69, FD-72,
   FD-73; migrations 028–039) `a15c6f1759019c8f3` and M5b (FD-70, FD-71, FD-74–FD-77; migrations 040–051) `ae02ea12805cf760a` →
