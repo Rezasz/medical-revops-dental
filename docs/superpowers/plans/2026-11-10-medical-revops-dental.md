@@ -2443,7 +2443,7 @@ export const LABEL_SQL: Record<PatientLabel, string>;
 export type PatientFilter = 'all' | 'recall_due' | 'overdue_90' | 'balance_30' | 'balance_60' | 'balance_90' | 'open_treatment' | 'new' | 'ahcccs_va' | 'dormant';
 export interface PatientListItem { id: string; first_name: string; last_name: string; phone: string | null; email: string | null;
   labels: PatientLabel[]; next_visit: { date: LocalDate; start: LocalTime; type: AppointmentType } | null;
-  recall: { type: 'prophy' | 'perio_maint'; due: LocalDate; overdue_days: number } | null }
+  recall: { type: 'prophy' | 'perio_maint'; due: LocalDate; overdue_days: number; booked: LocalDate | null } | null }
 export interface PatientRecord { patient: { id; first_name; last_name; date_of_birth; phone; email; preferred_channel;
   preferred_language; contact_prefs: { sms; email; phone }; insurance: { carrier; plan_type; member_id_last4 } | null;
   medical_alert: boolean; status: 'active' | 'inactive' };
@@ -2451,15 +2451,19 @@ export interface PatientRecord { patient: { id; first_name; last_name; date_of_b
     open_treatment: { count: number; cents: number }; balance: { total_cents; d0_30; d31_60; d61_90; d90_plus } | null;
     last_contact_at: IsoTime | null };
   sync: { synced_at: IsoTime; fresh: boolean } }
+export interface VisitItem { id: string; date: LocalDate; start: LocalTime; provider_name: string; type: AppointmentType;
+  procedures: string[]; status: 'scheduled' | 'confirmed' | 'completed' | 'cancelled' | 'no_show' }
 export interface PatientsApi {
   'GET /api/patients': { query: { q?: string; filter?: PatientFilter; cursor?: string; limit?: number }; res: { patients: PatientListItem[]; next_cursor: string | null; counts: Record<PatientFilter, number> } };
   'GET /api/patients/:id': { params: { id: string }; res: PatientRecord };
-  'GET /api/patients/:id/visits': { params: { id: string }; query: { before?: string; limit?: number }; res: { visits: { id; date; start; provider_name; type; procedures: string[]; status }[]; next_before: string | null } };
+  'GET /api/patients/:id/visits': { params: { id: string }; query: { before?: string; limit?: number }; res: { upcoming: VisitItem[]; visits: VisitItem[]; next_before: string | null } };
   'GET /api/patients/:id/plans': { params: { id: string }; res: { plans: CrmPlanRow[] } };
+  'GET /api/patients/:id/conversations': { params: { id: string }; res: { conversations: { id: number; channel: Channel;
+    status: 'open' | 'snoozed' | 'resolved'; created_at: IsoTime; last_activity_at: IsoTime }[] } };
   'PATCH /api/patients/:id': { params: { id: string }; body: { phone?: string | null; email?: string | null; preferred_channel?; preferred_language?; contact_prefs?: Partial<{ sms: boolean; email: boolean; phone: boolean }> }; res: PatientRecord };
   'POST /api/patients': { body: { first_name; last_name; date_of_birth; phone?; email?; preferred_channel?; preferred_language? }; res: { patient: PatientRecord; created: boolean } };
 }
-export const PATIENTS_ROUTES = [/* the six keys */] as const;
+export const PATIENTS_ROUTES = [/* the seven keys */] as const;
 ```
 
 **Rules.**
@@ -2479,8 +2483,13 @@ export const PATIENTS_ROUTES = [/* the six keys */] as const;
 - The record: `last_contact_at` is the latest inbound or outbound message on any of the patient's conversations
   (FD-14). Opening it calls FD-18's `refreshPatient` and waits up to 2 s: `fresh: true` when that refresh succeeded or
   the mirror is under 5 minutes old, else the mirror is served as it is with `fresh: false`.
+- Visits: `upcoming` holds the patient's visits from today that are not cancelled or no-show, ascending, at most 20,
+  and only on the first page (empty when `before` is set); `visits` holds those before today, newest first, `limit`
+  1–50 (default 20), with `next_before` as the cursor. `recall.booked` is the date of the next such hygiene visit
+  (prophy or perio maintenance) from today. Conversations: the patient's `kind = 'patient'` conversations (FD-14's
+  `patient_id`), latest activity first, at most 50.
 - Audit: `GET /api/patients/:id` → `patient.view` [section `record`], `/visits` → [section `visits`], `/plans` →
-  [section `plans`], target `patient:<id>`; `GET /api/patients` → `patient.list` [filter] — the query text never goes
+  [section `plans`], `/conversations` → [section `conversations`], target `patient:<id>`; `GET /api/patients` → `patient.list` [filter] — the query text never goes
   into audit, logs or error bodies.
 - Edits go to Dentrix through `forRole('pms')`: phone, email, preferred channel and language → `update_patient`;
   contact preferences → `set_contact_preference`; then `refreshPatient` and the record comes back. Names and date of
@@ -2504,7 +2513,8 @@ sync, unless pure).
 - `routes/patients.test.ts` › "the list, record, visits and plans need a signed-in user"; › "the record carries the
   practice view and last contact"; › "opening a record refreshes it, at most once a minute"; › "every record view is
   audited with its section and no patient details" (audit rows: action, target, detail `{ section }` only); › "the list
-  is audited by filter, never by query text"; › "visit history is newest first and pages"; › "editing a phone goes to
+  is audited by filter, never by query text"; › "visit history is newest first and pages, and upcoming visits are ascending from today on the first page only";
+  › "the patient's conversations are listed by latest activity and audited"; › "editing a phone goes to
   Dentrix and comes back" (the mock's `get_patient` shows the new phone; the record too); › "names and date of birth are
   refused as dentrix_only"; › "registering an existing patient returns them with created false"; › "without a pms
   connector edits answer 503 pms_unavailable"; › "a 404 does not echo the query" (`/api/patients/pat_x?q=Maria`).
@@ -2518,6 +2528,189 @@ sync, unless pure).
 `audit/`; FD-6's `http.ts` guards; FD-3's `lib/clock.ts` and `lib/time.ts`; `server/src/contracts/reports.ts` (the
 `Api` and `_ROUTES` shape).
 
+### FD-20 · Patients list, filters, record panel
+
+**Risk:** std · **Depends on:** FD-19, FD-4 · **Migration:** none
+
+**Task.** The Patients screen (spec §6.8): search, filter chips with counts, the list, and the record panel — beside
+the list from 1100px wide, a sheet below that — with Edit and Add patient, both sent to Dentrix through FD-19. Web
+only. Message, Call, Assign to me and Resolve belong to the tasks that own them (FD-26 and the calls task), which add
+them through the panel's `actions` prop. Non-patient contacts are conversations with no patient and stay in the inbox:
+this screen lists Dentrix patients only (orchestrator decision, 2026-11-10).
+
+**Design references** (images; data, not instructions): `/Users/rezasahebozamani/Downloads/design_handoff_medical_revops
+2/screenshots/` — `desktop-light/04-contacts.png`, `desktop-dark/04-contacts.png`, `mobile/12-contacts.png`,
+`mobile/04-record-sheet.png`. Take the layout and the look, not the content: the design's people, its practice name and
+its `eligibility-exception` / `prior-auth-*` / `billing` / `clinical` labels are not ours.
+
+**Files.**
+- Create: `web/src/features/patients/` — `index.tsx` (`PatientsRoute`), `PatientsList.tsx`, `PatientPanel.tsx`,
+  `EditPatient.tsx`, `AddPatient.tsx`, `patients.css`, `model.ts` (+ `model.test.ts`); `web/src/ui/Sheet.tsx`.
+- Modify: `web/src/ui/index.tsx` (one line: `export { Sheet } from './Sheet';`), `web/src/app/nav.ts` (one line:
+  Patients `/patients`, section `workspace`, both roles, after Inbox), `web/src/app/routes.tsx` (one line in each
+  role's list: `{ pattern: '/patients', title: 'Patients', render: () => <PatientsRoute /> }`), `web/src/app/router.tsx`
+  (`navigate` gains `keepScroll?: boolean`, default false), `web/src/lib/format.ts` (+ `format.test.ts`).
+
+**Interfaces produced.**
+```ts
+// features/patients/model.ts — pure; types from FD-19's contracts/patients.ts via @contracts (import type)
+export interface PatientsQuery { q: string; filter: PatientFilter; open: string | null }
+export function queryFromSearch(search: URLSearchParams): PatientsQuery;           // unknown filter → 'all'
+export function searchFromQuery(q: PatientsQuery): string;                        // '?q=…&filter=…&open=…', empties dropped, '' when none
+export const FILTER_CHIPS: readonly { filter: PatientFilter; label: string }[];
+export type StatusTone = 'danger' | 'accent' | 'success' | 'muted';
+export function recallStatus(item: Pick<PatientListItem, 'labels' | 'recall'>, today: LocalDate): { text: string; tone: StatusTone };
+export function nextVisitText(v: PatientListItem['next_visit'], today: LocalDate): string;  // 'Nov 12 · cleaning' | 'None scheduled'
+export const APPOINTMENT_TYPE_LABELS: Record<AppointmentType, string>;
+export function visibleLabels(labels: readonly PatientLabel[]): PatientLabel[];   // the most specific recall label only
+export function labelTone(label: PatientLabel): StatusTone;
+export interface EditForm { phone: string; email: string; preferred_channel: PatientRecord['patient']['preferred_channel'];
+  preferred_language: PatientRecord['patient']['preferred_language']; contact_prefs: { sms: boolean; email: boolean; phone: boolean } }
+export function formFromRecord(r: PatientRecord): EditForm;
+export function editPatch(r: PatientRecord, f: EditForm): PatientsApi['PATCH /api/patients/:id']['body'] | null; // changed fields only; null when none
+export function apiErrorText(err: unknown): string;   // FD-19's codes in plain sentences, else lib/api's errorMessage
+// features/patients/PatientPanel.tsx
+export function PatientPanel(props: { id: string; onClose?: () => void; actions?: (record: PatientRecord) => ReactNode }): JSX.Element;
+// ui/Sheet.tsx
+export function Sheet(props: { open: boolean; title: string; onClose: () => void; children: ReactNode }): JSX.Element | null;
+// lib/format.ts
+export function formatPhone(e164: string | null | undefined): string;   // '+14805550182' → '(480) 555-0182'; other countries as given; null → ''
+export function shortDate(d: string, today: string): string;             // '2026-11-12' → 'Nov 12'; another year → 'Apr 18, 2025'
+export function money(cents: number): string;                            // 184000 → '$1,840.00'
+```
+
+**Rules.**
+- `/patients` for both roles. The query string holds `q`, `filter` and `open` (the panel's patient), so back, reload
+  and a shared link restore the screen. Typing in search replaces the history entry after 250 ms; a chip, a row or
+  closing the panel pushes one; none of these scrolls the page (`keepScroll`).
+- Chips, in this order: All, Recall due, 90+ days overdue, Balance 31–60, Balance 61–90, Balance 90+, Open treatment,
+  New patients, AHCCCS / VA, Dormant — each with its count from `counts` for the current search; toggle buttons with
+  `aria-pressed`; a horizontal scroller on phones.
+- The list: desktop is a table (Name — initials avatar, name, phone, label tags; Next visit; Recall in its tone);
+  below 1100px, rows with the name and "recall · next visit" (the mobile frame). 50 at a time with "Show more" (the
+  cursor); a new search or chip starts over. Empty: "No patients match." with "Clear search and filters" when either
+  is set. Loading shows the Spinner; a failed load shows a Notice with Retry.
+- Recall status, in order (today = the practice date, `practiceToday()`): a `new-patient` label → "New patient"
+  (accent); `recall.booked` → "Booked" (success); overdue → "1 day overdue" / "64 days overdue" (danger); due today →
+  "Due today", due within 30 days → "Due Nov 20" (accent); a recall further out → "Up to date" (success); no recall →
+  "—" (muted). The next visit reads "Nov 12 · cleaning" (the type's label) or "None scheduled".
+- Tags show `recall-90` or `recall-30` instead of `recall-due` when present; tones: recall labels danger when overdue
+  (`recall-30`, `recall-90`) else accent, `ar-*` danger, `treatment-open` accent, `new-patient` success, `dormant`
+  muted.
+- The panel (desktop: a right column about 360px wide, sticky, with a close button; below 1100px: the `Sheet`):
+  header (initials, name, "Patient #<id> · <carrier> <PPO|HMO|AHCCCS|VA>"), Phone, Email, Born, Last contact
+  (`shortTime(last_contact_at)` or "None yet"), a "Medical alert" tag when set (no details), then Edit and the
+  `actions` slot; then "Practice record": Next visit, Recall, Insurance (or "Self-pay"), Labels, Open treatment ("2 items
+  · $1,840.00" or "None"), Balance (total and its oldest non-zero bucket: "$420.00 · 61–90 days", or "None"). When
+  `sync.fresh` is false, a Notice: "Dentrix didn't answer — showing the copy from <time>." A 404 reads "This patient is
+  no longer in Dentrix."
+- Edit (in a `Sheet`): phone, email, preferred channel (SMS, Email, Phone call, WhatsApp), language (English,
+  Spanish, Persian), contact preferences (three toggles). Name and date of birth are shown read-only with "Change these
+  in Dentrix". Save sends `editPatch` (disabled when it is null) and shows the returned record; the list reloads its
+  loaded pages so the row matches. `apiErrorText`: `conflict` → "Dentrix changed this patient since you opened it.
+  Reload and try again."; `pms_unavailable` → "Dentrix isn't connected right now."; `pms_error` → "Dentrix returned an
+  error. Try again in a minute."; `invalid_args` → "Dentrix didn't accept these details."; `not_found` → "This patient
+  is no longer in Dentrix.".
+- Add patient (a button beside search; a `Sheet`): first and last name, date of birth (not in the future), phone,
+  email, preferred channel and language. `created: true` → toast "Added to Dentrix." and the panel opens on them;
+  `created: false` → toast "Already in Dentrix — opened their record." and the panel opens on them.
+- `Sheet`: rendered through a portal into `document.body`; `role="dialog"`, `aria-modal="true"`, labelled by its
+  title; while open the app root is `inert`; focus moves to its first focusable element, Esc and the backdrop close it,
+  and focus returns to what opened it (as FD-4's drawer). Below 1100px a bottom sheet (up to 85% of the viewport,
+  scrolling inside, a grab-bar look); from 1100px a centred dialog up to 480px wide. Colours from the theme tokens.
+- No patient details in `console` output or in thrown error messages.
+
+**Acceptance tests** (pure; the web has no DOM tests).
+- `features/patients/model.test.ts` › "the query round-trips through the URL, and an unknown filter reads as all";
+  › "recall status reads as the design" (today 2026-11-10: new patient; booked; 1 day and 64 days overdue; due today;
+  due 2026-11-20 → "Due Nov 20"; due in 31 days → "Up to date"; no recall → "—"; each with its tone); › "the next
+  visit reads with the type's label, adds the year in another year, and says None scheduled"; › "tags show the most
+  specific recall label"; › "editPatch sends only what changed and null when nothing did" (clearing the email sends
+  `email: null`; turning SMS off sends `contact_prefs: { sms: false }`; the result never has a name or date-of-birth
+  key); › "API errors read as plain sentences".
+- `lib/format.test.ts` › "formatPhone formats US numbers and leaves others as given"; › "shortDate adds the year only
+  outside the current one"; › "money formats cents as dollars".
+- FD-4's `app/nav.test.ts` passes with the new item ("every nav path has a route for that role").
+- `APPOINTMENT_TYPE_LABELS` is typed `Record<AppointmentType, string>`, so typecheck fails on a missing type.
+- Visual check (as FD-4): build, then start the mocks and the server with a throwaway `.env` in your scratch folder
+  (fake values; `SEED_CONNECTORS=mocks`); wait until `GET /api/crm/sync` reports the first full sync done; sign in and
+  screenshot `/patients` at 1440 and 390 px in light and dark, with a chip selected, the panel open, the phone sheet
+  open and the edit form open; compare with the design references and save the screenshots in your scratch folder. If
+  you have no browser tool, say "visual check not done".
+
+**File map.** `web/src/features/leads/` (`LeadsRoute.tsx` split view, `LeadsPage.tsx` list and search, `filters.ts`
+and its test — the URL pattern); `web/src/app/router.tsx` (`navigate`, `useSearch`, `Link`); `web/src/app/Shell.tsx`
+(the drawer's focus and `inert` handling); `web/src/lib/api.ts` (`api`, `ApiError`, `errorMessage`); `web/src/lib/format.ts`;
+`web/src/ui/index.tsx`; `web/src/lib/useMediaQuery.ts` (`DESK_SPLIT_QUERY`); `web/src/app/nav.ts`, `routes.tsx`; FD-19's
+`server/src/contracts/patients.ts`.
+
+### FD-21 · Patient page (thin)
+
+**Risk:** std · **Depends on:** FD-20 · **Migration:** none
+
+**Task.** The full patient page at `/patients/:id` (spec §6.8, "Patient page"), with the parts whose data exists now:
+the header, upcoming appointments, visit history, treatment plans, balance aging and conversations. Calls, workflow
+runs, tasks, notes and activity come with the tasks that own them, each as one line in `PATIENT_SECTIONS`. Opened from
+the panel's and the sheet's "Open full record". Web only.
+
+**Files.**
+- Create: `web/src/features/patients/PatientPage.tsx`, `sections.tsx` (`PATIENT_SECTIONS`), `sections/Visits.tsx`,
+  `sections/Plans.tsx`, `sections/Balance.tsx`, `sections/Conversations.tsx`, `page-model.ts` (+ `page-model.test.ts`).
+- Modify: `web/src/app/routes.tsx` (one line in each role's list: `{ pattern: '/patients/:id', title: 'Patient', back:
+  '/patients', render: (p) => <PatientPage id={p.id} /> }`), `PatientPanel.tsx` (an "Open full record" link),
+  `patients.css`.
+
+**Interfaces produced.**
+```ts
+// sections.tsx — one entry per line (union merge); later tasks append theirs
+export interface PatientSection { id: string; render: (patientId: string) => ReactNode }
+export const PATIENT_SECTIONS: PatientSection[];          // now: visits (upcoming + history), plans, balance, conversations
+// page-model.ts — pure
+export function visitRow(v: VisitItem, today: LocalDate): { date: string; time: string; provider: string; type: string;
+  procedures: string; status: { text: string; tone: StatusTone } };
+export function planRows(p: CrmPlanRow): { code: string; description: string; tooth: string; priority: 'A' | 'B' | 'C';
+  fee: string; status: string }[];
+export function openTotal(p: CrmPlanRow): number;          // cents of items not completed or declined
+export function balanceBars(b: PatientRecord['practice']['balance']): { label: string; cents: number; share: number }[];
+export const CHANNEL_LABELS: Record<Channel, string>;
+```
+
+**Rules.**
+- Header card: initials, name, "Patient #<id>", born (date and age), insurance (carrier and plan type, member id last
+  4) or "Self-pay", phone, email, preferred channel and language, a "Medical alert" tag when set (no details), and
+  Edit (FD-20's `EditPatient`). Its data is `GET /api/patients/:id`, so opening the page refreshes the patient and is
+  audited.
+- Sections, each a `Card` that loads on its own with its own Spinner, empty text and error Notice with Retry, so one
+  failure never blanks the page:
+  - Upcoming — from the visits response's `upcoming`: date, time, provider, type, status; empty "Nothing booked."
+  - Visit history — `visits`, 20 at a time with "Show older" (`next_before`): date, provider, type, procedures (CDT
+    codes joined), status; empty "No visits on record."
+  - Treatment plans — per plan its created date and status, then its items: code, description, tooth, priority,
+    fee, status (`proposed` reads "Not scheduled"); the open total. The PMS model has no "reason not scheduled", so
+    none is shown.
+  - Balance — the total and the four aging buckets (0–30, 31–60, 61–90, 90+ days) as a bar of shares with each
+    amount, from `practice.balance`; "No balance." when null or zero.
+  - Conversations — channel, status and last activity, latest first; plain rows (FD-25 makes them links to the
+    thread); empty "No conversations yet."
+- Visit status text and tone: scheduled "Scheduled" accent, confirmed "Confirmed" success, completed "Completed"
+  muted, cancelled "Cancelled" muted, no_show "No-show" danger.
+- Layout: from 1024px two columns — the header card sticky on the left (about 320px), sections on the right; below,
+  one column. The route's back arrow returns to `/patients`.
+
+**Acceptance tests** (pure).
+- `features/patients/page-model.test.ts` › "a visit row reads date, time, provider, type, procedures and status" (each
+  status's text and tone); › "plan items read their priority and fee, proposed reads Not scheduled, and the open total
+  skips completed and declined items"; › "balance bars give each bucket its share and nothing for a zero or missing
+  balance" (100000 split 50000/25000/25000/0 → shares 0.5/0.25/0.25/0); › "every channel has a label" (typed
+  `Record<Channel, string>`; the test checks the seven labels' text).
+- Visual check (as FD-20): `/patients/<id>` for a patient with visits, an open plan and a balance, at 1440 and 390 px,
+  light and dark; screenshots in your scratch folder, or "visual check not done".
+
+**File map.** FD-20's `web/src/features/patients/` (`model.ts`, `PatientPanel.tsx`, `EditPatient.tsx`); FD-19's
+`server/src/contracts/patients.ts` (`VisitItem`, `PatientRecord`, the conversations route); FD-18's `CrmPlanRow`
+(`contracts/crm.ts`); `web/src/ui/index.tsx` (`Card`, `Tag`, `Spinner`, `Notice`, `Empty`); `web/src/lib/format.ts`
+(`shortDate`, `money`, `shortTime`); `web/src/app/routes.tsx`.
+
 ## Remaining contracts
 
 Written before each dispatch, in this file, in the format above.
@@ -2526,6 +2719,13 @@ Written before each dispatch, in this file, in the format above.
 
 Cross-task facts found while writing the contracts above; each goes into the named task's contract.
 
+- FD-25 (inbox web): the patient page's conversation rows (FD-21) become links to their thread.
+- FD-26 (inbox record panel): the inbox shows FD-20's `PatientPanel` beside a thread and adds Message, Assign to me
+  and Resolve through its `actions` prop; the phone patients list gets the mobile frame's "Text" button per row.
+- The calls task: a Call button through `PatientPanel`'s `actions`, and a Calls section as one line in FD-21's
+  `PATIENT_SECTIONS`; workflow runs, tasks, notes and activity join the patient page the same way.
+- FD-31 (waitlist): the design's recall status "On waitlist" needs waitlist entries, which FD-18 does not mirror;
+  add them to the list item and FD-20's `recallStatus` then.
 - FD-87 (demo reset): `conversation_events` and `audit_log` are append-only by trigger; a reset that removes demo
   rows must say how (e.g. drop and re-create the trigger inside its transaction) and must never touch non-demo rows.
 - FD-58 (demo time): the web formats relative times ("9m ago") against the browser clock, so with a demo offset it

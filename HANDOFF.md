@@ -3,7 +3,7 @@ status: active
 phase: FD · M0 Foundation
 next: FD-27 re-review 3 · FD-91 review · FD-9 build · then FD-13 when a slot frees; FD-5 after FD-27
 tests: main · server 666/666 · web 104/104 · smoke 2/2 (2026-11-10 08:25, quick gate)
-updated: 2026-11-10 09:03 +04
+updated: 2026-11-10 09:07 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -53,6 +53,9 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   `.agents/FD-91/report.md`). Handed back 08:56 (`4073f64`; 1537 history visits, 273 patients; server 673 green). Review
   by `reviewer` id `a4e7dffee1627a374`, dispatched 08:57 (progress `.agents/FD-91/review-progress.md`; report →
   `.agents/FD-91/review.md`); the fix round then also takes decision 3 (`.agents/FD-91/report.md`, end).
+- FD-9 · PMS tool contract and mock Dentrix read tools — `implementer` id `a4a41fef38a432ae1`, dispatched 09:04 from `b791dc3`
+  (worktree isolation; progress `.agents/FD-9/progress.md`, red `red.log`, gate `gate.log`; hand-back →
+  `.agents/FD-9/report.md`). Then a `reviewer`.
 - Merged: FD-8 07:09, FD-1 07:11, FD-2 07:41 (quick gate on main 07:43 green: server 597/597, web 87/87, smoke 2/2,
   `.agents/FD-2/merge-gate.log`), FD-4 07:58 (re-review APPROVED 07:56, `.agents/FD-4/rereview.md`; full gate in
   `~/Developer/dental-gate` on the merge commit → `.agents/FD-4/merge-gate.log`), FD-3 08:21 (re-review APPROVED 08:20,
@@ -72,8 +75,8 @@ Next steps:
 4. Dispatch as dependencies merge, at most 3 build-running agents (re-read each contract's file map against main
    first): FD-9 and FD-13 after FD-7; FD-10 and FD-53 after FD-9; FD-5 (SEC) after FD-27; FD-6 and FD-11 after FD-5;
    FD-90 and FD-14 after FD-6; FD-12 after FD-9 + FD-11; FD-17 after FD-10 + FD-13; FD-28 after FD-12.
-5. Contracts in the plan: FD-1–FD-19, FD-27, FD-28, FD-53, FD-90, FD-91. Next to write, in dispatch order: FD-20,
-   FD-21, FD-22, FD-23, FD-24, FD-25, FD-26, FD-29, FD-30, then FD-31 onward.
+5. Contracts in the plan: FD-1–FD-21, FD-27, FD-28, FD-53, FD-90, FD-91. Next to write, in dispatch order: FD-22,
+   FD-23, FD-24, FD-25, FD-26, FD-29, FD-30, then FD-31 onward.
 6. Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — published 08:00 (snapshot 07:59, FD-4 merged).
    Data script and page in `.agents/article/` (`python3 -I .agents/article/progress-data.py <out-dir> --print`; update
    its BRANCHES / MERGED_CODE first). To refresh: upload the 8 JSON files as assets, `set` each `datasets/<id>` with the
@@ -106,7 +109,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-91 | Mock Dentrix visit history before the window | review | 2026-11-10 08:46 | |
 | FD-7 | Mocks process skeleton and in-process harness | done | 2026-11-10 08:27 | 2026-11-10 09:03 |
 | FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | done | 2026-11-10 06:34 | 2026-11-10 07:09 |
-| FD-9 | PMS tool contract and mock Dentrix read tools | todo | | |
+| FD-9 | PMS tool contract and mock Dentrix read tools | active | 2026-11-10 09:04 | |
 | FD-10 | Mock Dentrix write tools and change log | todo | | |
 | FD-11 | Encrypted integrations store | todo | | |
 | FD-12 | Connector registry, role contracts, contract check, URL safety | todo | | |
@@ -249,6 +252,11 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 - 2026-11-10 08:57 · FD-91 (orchestrator; `.agents/FD-91/report.md`, end): a `last_visit` on a closed day keeps its
   visit there; completed treatment items newer than `last_visit` get no visit; patients last seen inside the window
   also get history, chained back from their earliest window hygiene visit (fix round).
+
+- 2026-11-10 09:07 · FD-20 (orchestrator): the Patients screen lists Dentrix patients only; a non-patient contact is a
+  conversation with no patient and stays in the inbox (spec §6.8's "adds a non-patient contact" is starting a
+  conversation to an address, FD-26). FD-19 gained `recall.booked`, upcoming visits and a conversations route for
+  the screens.
 
 ## Follow-ups
 - FD-7 (`.agents/FD-7/review.md` minor 3, decided): an MCP tool whose output is an array gets no `structuredContent`;
