@@ -2,6 +2,30 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 22:05
+
+- 2026-11-10 19:12 · FD-29 policy, decided by the consultant in the user's place (`.agents/FD-29/consultant.md`):
+  - D1: a household pick stands while no gap between the pick, each later inbound message and now exceeds 30
+    minutes, within one practice day; `verify_identity` on a household number checks every member.
+  - D2: one verification lock per number per practice day, across its SMS, WhatsApp and voice threads.
+  - D3: `register_new_patient` once per number per practice day, counted before the Dentrix lookup.
+  - D4: a new task FD-99 (std; after FD-18 and FD-29; FD-31 waits on it) re-reads visits the overview left out.
+  - Dry-run: on a real turn read actions, `verify_identity` included, always run for real; only writes run dry, and
+    only under the draft policy. Goes into FD-30's contract.
+  - Orchestrator, for the fix: `confirm_visit` keys on the visit's current time and answers ok only when Dentrix reads
+    confirmed; `slot:book:` and `slot:move:<appointment_id>:` keys (FD-29 contract amended).
+- 2026-11-10 21:2x · FD-29 re-review, the orchestrator's calls (`.agents/FD-29/rereview.md`). Round 2 takes only N1, N3
+  and N4.
+  - N2 is accepted for now. A visit moved away and back cannot be confirmed again: the key replays the first confirm,
+    and the answer is `expired`, so it fails closed. If the reminders show it, key the confirm on Dentrix's
+    `updated_at`, and answer ok without a call when the visit already reads confirmed (FD-89).
+  - Item 9's free-string residual goes to FD-89: a model's text in `carrier`, `slot_id`, `appointment_id`, `label` or
+    `team` stays in the trace when it parses. Take `carrier` out of `KEPT`; keep slot ids only when they match
+    `^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$`, and ids and keys only when they match their own pattern.
+  - The household last-name note is accepted. A pick needs exactly one hit, so twins fail closed, and within a family
+    the first name adds no secret.
+  - FD-30: a draft's approval runs `identify` before its actions (plan `b18c90d`).
+
 ## Moved 2026-11-10 21:4x
 
 - 2026-11-10 21:1x · FD-24 merge: its re-review N1 (the reused-key plant aimed at a test the runner reads as broken)
