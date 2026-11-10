@@ -110,7 +110,7 @@ These go first in every dispatch prompt, word for word.
 - On the coding server (since 2026-11-11, PM ruling 10), every full suite takes one shared lock and runs packages one
   at a time:
   `flock -w 2700 /home/coder/projects/medical-revops-dental/.agents/gate.lock bash -c 'W=<worktree>; pnpm --dir $W -r typecheck && pnpm --dir $W -r build && pnpm --dir $W -r --workspace-concurrency=1 test'`.
-  - Single-file runs and plant runs take no lock.
+  - Single-file runs and plant runs take no lock, except a load exception's alone run.
   - A test in the task's own files that takes over 7.5 s alone is a review finding.
 - **Timing assertions** (PM consult 2, rulings 1–4, 2026-11-11).
   - **Kind A: a CPU-cost bound.**
@@ -129,6 +129,11 @@ These go first in every dispatch prompt, word for word.
     A task that touches either file runs that test alone 3 times, and a failure alone is a finding. Nobody raises a
     bound, adds a retry or skips a test to make a gate green. A test that needs this exception at two gates goes to
     the PM.
+
+    *(PM consult 4, 2026-11-11.)* The alone run is one run of the file under the shared lock, with
+    `--reporter=verbose` and `uptime` before and after. Its result stands; a second alone run is a retry. A 15 s
+    timeout follows the same rule. Sending a test to the PM after two gates does not decide either gate's result. The
+    count starts at gate 13, and restarts when a task changes the test.
 
 **Security-critical tasks** (marked SEC) also commit a planted-defect file `plants/<area>.plants.json` (format in
 FD-27). Implementers write it but never run it; the reviewer runs it in a throwaway worktree with
@@ -170,6 +175,11 @@ FD-27). Implementers write it but never run it; the reviewer runs it in a throwa
     Mac.
   - The orchestrator's quick and full gates use the Conventions' timing-load exception, with the same three
     conditions.
+- Before a review, if main has moved past the task's base, the orchestrator merges main into the branch (no-ff, with
+  the trailers). A conflict goes to the PM. The review covers `<main>..HEAD` and runs its gate on that tip (PM consult
+  4).
+- On a red full gate, only the fixes for its known defects merge. The full gate after the last of them decides
+  (PM consult 4).
 - At most 3 agents that run builds or suites at once. Never two tasks that edit the same non-union file at once.
   In M7 that means never FD-83, FD-85 and FD-87 together: all three edit `web/src/features/settings/index.tsx`,
   and each edits `server/src/main.ts`.
@@ -222,6 +232,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-101 | The mirror stores each phone number in one form | M3a | SEC | FD-99, FD-100 | — |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | M3a | SEC | FD-22, FD-27, FD-29, FD-92, FD-100, FD-101 | 014 |
 | FD-106 | Gate scan: FD-98's re-review minors (export shapes, comments in exports, registry members) | M3a | SEC | FD-98 | — |
+| FD-107 | Messaging mock test: wait for the outbox rows, not the hit | M3a | std | — | — |
 | FD-31 | Waitlist and cancellation fill | M3a | std | FD-29, FD-16, FD-30, FD-99 | 016 |
 | FD-32 | Staff callbacks | M3a | std | FD-29, FD-23, FD-30 | 017 |
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | M3a | std | FD-30, FD-32 | — |
@@ -3964,6 +3975,13 @@ FD-18's `crm/read.ts`; FD-22's channel registry; FD-5's `audit/`.
   draft against a settled one.
 - **Agent.** Implement and review run on opus, high.
 
+**Amended 2026-11-11 (PM consult 4, ruling 5: the implementer's questions).**
+- **Files gain** `web/src/features/audit/labels.ts`: one line labelling `conversation.start`, which
+  `AUDIT_ACTION_LABELS: Record<AuditAction, string>` needs in order to typecheck (Q1).
+- **`LinkPatient`'s results** show name and phone. The date of birth appears at the confirm, which fetches the record
+  first. `PatientListItem` gains no field; filed for FD-89 (Q2).
+- **`OpsDetails`** gets no `ops_type` or created time from the API now; FD-54 decides both (Q3).
+
 ### FD-29 · Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers
 
 **Risk:** SEC · **Depends on:** FD-12, FD-14, FD-16, FD-18, FD-28 · **Migration:** none
@@ -4683,6 +4701,35 @@ scans catch mistakes in our own code, not evasion: where a shape is ambiguous, f
   - `registry-member-hands-out-providers` (R3).
 - On `channels/thread.ts`: `channel-module-export-list-comment-from` (R4). A `create…Provider` is exported in R4's
   shape, so `gate/gate.ts`, which imports `thread.ts`, is flagged.
+
+### FD-107 · Messaging mock test: wait for the outbox rows, not the hit
+
+**Risk:** std · **Depends on:** — · **Migration:** —
+
+*(Added 2026-11-11, PM consult 4. Main has been red since full gate 14, and this is one of its two known defects. It
+merges as a fix while main is red, before FD-36.)*
+
+**Task.** `server/src/mocks/messaging/messaging.test.ts` › "an event the receiver never accepts is marked dead after the
+last retry, still listed, and does not block the next" (L301-327) failed in FD-101's review gate at 01:29 on its row
+assertion. The accepted event's row read `['pending', 0]`, where `['delivered', 1]` was expected. That is a race in the
+test, not load:
+- the test's receiver records the hit, then answers (L42-46);
+- `attemptHead` writes `delivered` only after `fetch` returns and the body is cancelled (`outbox.ts` L129-154);
+- the test waits for the hit (L314) and reads the rows at once (L318-322). Under load the read comes first.
+
+**Files.** `server/src/mocks/messaging/messaging.test.ts` only. No production code, no mock code, and no plants file
+(std).
+
+**Acceptance.**
+- The test waits until the outbox rows equal exactly `[[doomed.id, 'dead', 5], [next.id, 'delivered', 1]]`. It waits
+  with the file's own `waitUntil` (L64: `vi.waitFor`, 5000 ms, 10 ms), unchanged.
+- Every assertion the test makes today is still made, with the same values: the accepted hit is `next`, there are 5
+  doomed hits, and nothing more is sent after 150 ms.
+- No timeout is raised, no `retry` option is added, and nothing is skipped.
+- With a 200 ms delay put by hand just before `outbox.ts` L154 (never committed), today's test fails on its row
+  assertion, and the new one passes. `outbox.ts` is then restored byte for byte.
+- No other test in the file reads a row's state after waiting on hits. L298 counts rows, which exist from enqueue; L484
+  has no delivery. If you find one, report it; do not change it.
 
 ### FD-31 · Waitlist and cancellation fill
 
