@@ -3,7 +3,7 @@ status: active
 phase: FD · M1 Practice system and channels → M2 Patients
 next: FD-29 re-review 2, FD-92 review, FD-100 review running; M7 consultants; then FD-99, FD-30, FD-25, FD-26, FD-98
 tests: main · server 1324 passed | 3 todo · web 159/159 · smoke 2/2 (2026-11-10 21:20, quick gate at d0f972d; full gate 10faa5e)
-updated: 2026-11-10 22:08 +04
+updated: 2026-11-10 22:11 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -33,8 +33,11 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   the cycle, 9 of 9 built modules load first; two tests; 33 plants), gate green (server 1364 passed | 3 todo)
   (`fix2-report.md`). Narrow re-review 2 (SEC) general-purpose opus high `a2342f19bb6ae99f5` dispatched 21:3x →
   `rereview2.md`, brief `rereview2-brief.md`, plants in `~/Developer/fd29-rr2-plants`. No fix round left.
-- M5 contracts · integrated 22:05 in the plan (`7b5f2da`); hand-backs and decisions in `.agents/M5{a,b}-contracts/`.
-  Next: M7 (FD-78–FD-88), two consultants; briefs `.agents/M7{a,b}-contracts/brief.md` (being written).
+- M7 contracts · two consultants, general-purpose opus xhigh, dispatched 22:11: M7a (FD-78, FD-79, FD-80, FD-84,
+  FD-87; migrations 052–057) `ac8990a8baf11e744` and M7b (FD-81, FD-82, FD-83, FD-85, FD-86, FD-88; migrations 058–063)
+  `af89d903f4c4d8d5c` → `.agents/FD-N/contract-draft.md` and `.agents/M7{a,b}-contracts/decisions.md`; briefs
+  `.agents/M7{a,b}-contracts/brief.md` (part + `.agents/M7-shared.md`). Then integrate both into the plan. M5 is in the
+  plan (`7b5f2da`).
 - FD-92 · Retire the leads core (SEC) — worktree `agent-ada40babddd4ccf5e`, base `82ed73e`. Implement done 22:03:
   `e97fb9d` (6 commits, 140 files, −9,706 lines), gate green (server 1097 passed | 3 todo, web 108/108; the drop is
   explained per file in `report.md`). Review (SEC) general-purpose opus high `aa56f5495fd8ea29b` dispatched 22:04 →
