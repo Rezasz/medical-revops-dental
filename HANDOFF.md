@@ -1,9 +1,9 @@
 ---
 status: paused
 phase: FD · M1 Practice system and channels → M2 Patients
-next: paused at the user's 23:43 request; FD-25 and FD-98 reviews finish, then GitHub (target: Needs you)
-tests: main · server 1158 passed | 3 todo · web 109/109 · smoke 2/2 (2026-11-10 23:05, full gate 12 at 111724c)
-updated: 2026-11-10 23:50 +04
+next: on the coding server — FD-98 fix 1, FD-25 fix 1, FD-101; then FD-30, FD-26
+tests: main · server 1163 passed + 1 load timeout that passed alone | 3 todo · web 109/109 · smoke 2/2 (2026-11-10 23:43, quick gate at 0322cdd)
+updated: 2026-11-10 23:58 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -25,35 +25,52 @@ multi-agent. 06:58 the user asked for a progress article (graphs of work done an
 published at https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (Next steps 6). Design and plan are committed. Spec-phase reports: `.agents/FD-spec/` (consultant.md, builder-check.md,
 reuse-map.md).
 
-**Paused 23:45, at the user's request ("when the current processes finish pause and update github i wanna move the
-project to the coding server").** No new agent starts. The two running reviews (FD-25, FD-98) finish; an approved one
-is merged, one that asks for changes keeps its branch and its fix waits. Then GitHub is updated. `origin` is still
-Prima's repository, so the push target waits on the user's answer (Needs you). FD-101 was next and is not dispatched;
-its brief now carries FD-99's re-review N1.
+**Paused 23:45 at the user's request; every process here finished 23:56.** GitHub: `origin` is the private
+`Rezasz/medical-revops-dental`, with `main`, `task/fd-25` and `task/fd-98` pushed. The user moves the project to the
+coding server (/movetocs, project `medical-revops-dental`, `/home/coder/projects/medical-revops-dental`); the Mac copy
+stays as it was, and /movetomac brings work back.
+
+**Resume on the coding server**
+1. Copied by hand, not through git: `.agents/` and `brand-kit/`. The design screenshots travel inside `.agents/`, at
+   `.agents/design_handoff_medical_revops 2/`. Briefs, contracts and the plan name Mac paths. Read
+   `/Users/rezasahebozamani/Projects/Dental LeadDeck` as the project folder, and
+   `/Users/rezasahebozamani/Downloads/design_handoff_medical_revops 2` as that `.agents/` folder. Rewrite both in a
+   brief before dispatching it.
+2. `pnpm install --frozen-lockfile`, then the full gate once, before any dispatch. Full gates ran in a separate
+   worktree on the Mac (`~/Developer/dental-gate`); make one on the server.
+3. The task branches: `task/fd-25` and `task/fd-98` (the Mac's `worktree-agent-ac20f4fe2b0688c16` and
+   `worktree-agent-a88d48216720ad99a`). Each fix round runs in a fresh worktree of its branch.
+4. Dispatch, at most 3 at once:
+   - FD-98 fix 1 (SEC; brief from its `review.md`);
+   - FD-25 fix 1 (std; brief from its `review.md`);
+   - FD-101 (SEC, ready: fill its brief's base).
+   Then Next steps 4.
 
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
-- FD-25 · Inbox web: list and thread (std) — worktree `agent-ac20f4fe2b0688c16`, base `cf9a81f`. Implement (std)
-  `implementer` `ac20f4fe2b0688c16` dispatched 23:13 → hand-back saved to `report.md`; brief `brief.md` (filled 23:13: base,
-  merged up to FD-92, context checked against main; the contract's dark desktop screenshot is `desktop-dark/02-inbox.png`),
-  `contract.md` equal to the plan's section. Implement `ac20f4fe2b0688c16` done 23:38: `1dfc14c` (2 commits, 17 web
-  files; 14 model tests red then green, plus render tests; visual check and a 16-check browser pass, 18 screens; gate
-  green, web 128/128, server 1158 passed | 3 todo) (`report.md`). Its `client_ref` departs from the contract (an edit
-  mints a new key). Review (std) `reviewer` `a45e3a69ef3e71d79` dispatched 23:40 → `review.md`, brief `review-brief.md`, plants
-  in `~/Developer/fd25-plants`. Follow-ups it names: README's Inbox section (at merge), the landing page is still
-  `/patients` (`session.tsx`), an operations card repeats its title. FD-26 follows it.
-- FD-98 · Gate scan: provider modules reach only the registry; FD-22 re-review minors (SEC) — worktree
-  `agent-a88d48216720ad99a`, base `0a8370f`. Implement (SEC) general-purpose opus high `a88d48216720ad99a` dispatched 23:15 → hand-back
-  saved to `report.md`; brief `brief.md` (filled 23:15, with what FD-92 and FD-100 changed in its files), `contract.md`
-  equal to the plan's section. Implement `a88d48216720ad99a` done 23:24: `ca2d31b` (2 commits, 5 test and plant files;
-  scan finds the 3 provider modules, no real import outside the registry; 3 plants; gate green, server 1161 passed |
-  3 todo) (`report.md`). Review `a78d5c5ccf14428c0` 23:50 CHANGES REQUIRED (`review.md`): B1 blocker, discovery
-  misses `export default` (and `export /* c */ function`), fail-open for the next provider; M1 major, a comment inside
-  an import (an apostrophe or parentheses in braces, between `from` and the specifier, inside `import( )`) hides it, so
-  flag every relative specifier that resolves to a provider module; m1 no-space forms and `createRequire`; m2 comments
-  overclaim what the registry check catches. Fine: the registry hands out no provider (the two testers only GET
-  `/account`), shipped plants 70/70, N1–N3 right, gate green. For FD-30: keep `      stopping.abort();\n` in
-  `wa/inbound.ts` (plant `inbound-stop-no-abort`). Pushed 23:50 as `task/fd-98`. Paused: fix 1 (SEC, 2 rounds at most)
-  not dispatched; next, write `fix1-brief.md` from `review.md` and dispatch general-purpose opus high in the branch.
+- FD-25 · Inbox web: list and thread (std) — branch `task/fd-25` (Mac worktree `agent-ac20f4fe2b0688c16`), base
+  `cf9a81f`, HEAD `1dfc14c`. Implement `ac20f4fe2b0688c16` 23:38: 2 commits, 17 web files, gate green, web 128/128
+  (`report.md`). Review `a45e3a69ef3e71d79` 23:56 CHANGES REQUIRED (`review.md`; plants 8/8, gate green, merge-tree
+  clean):
+  - F1 major: `mergeEntries` breaks ties by first-seen order, so "Load earlier" puts an older entry after newer ones
+    of the same instant and the reader drifts. Keep each page's own order on ties, and add a test with a tie across
+    the page boundary.
+  - F2: the selector `.prow__what a` never matches; it should be `a.prow__what`.
+  - F3: no test pins when an attempt counts as answered (plant P8b survived).
+  - F4: taken, and the plan was amended 23:58: a `client_ref` names one payload.
+  - F5, follow-up: an operations card shows its title twice, because FD-24's `previewOf`
+    (`server/src/inbox/queries.ts:74`) makes the preview the title. Fix 1 takes it, adding that file and checking the
+    design's card.
+  Fix 1 (std, 1 round) is not dispatched (paused). FD-26 follows FD-25.
+- FD-98 · Gate scan: provider modules reach only the registry; FD-22 re-review minors (SEC) — branch `task/fd-98`
+  (Mac worktree `agent-a88d48216720ad99a`), base `0a8370f`, HEAD `ca2d31b`. Implement `a88d48216720ad99a` 23:24:
+  2 commits, 5 test and plant files (`report.md`). Review `a78d5c5ccf14428c0` 23:50 CHANGES REQUIRED (`review.md`):
+  - B1 blocker: discovery misses `export default` (and `export /* c */ function`), so the next provider fails open.
+  - M1 major: a comment inside an import hides it. Flag every relative specifier that resolves to a provider module.
+  - m1: no-space forms and `createRequire` are missed.
+  - m2: comments overclaim what the registry check catches.
+  - Fine: shipped plants 70/70; the registry hands out no provider; N1–N3 are right.
+  - For FD-30: keep `      stopping.abort();\n` in `wa/inbound.ts`.
+  Fix 1 (SEC, 2 rounds at most) is not dispatched (paused).
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1), FD-19 (`04e8725`), FD-16 (`57cfd9e`), FD-95 (`b226aa6`), FD-20 (`238bd2e`, then `472c47e` for its re-review's minor B), FD-22
   (`288adf2`), FD-21 (`f760be9`), FD-96 (`a15c708`; its quick gate's 12 load timeouts passed on re-run), FD-97 (`10faa5e`), FD-24 (`d0f972d`), FD-29 (`9dfa57c`), FD-100
@@ -73,7 +90,7 @@ Next steps:
 3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
    first (FD-22 checked 17:34: the contract's `gate/send.ts` is `gate/gate.ts`; `auth/pins.ts` and `handover/index.ts`
-   already call `sendToNumber`, settled in its brief). In build: FD-25 (review). FD-98 waits for fix 1. Paused: nothing new starts (see Resume here). Ready next, in order:
+   already call `sendToNumber`, settled in its brief). In build: none (paused; see Resume here). FD-25 and FD-98 wait for fix 1. Ready next, in order:
    - FD-101 (SEC, contract `6fda769`), ready now (FD-99 is in). Brief drafted 22:36 in `.agents/FD-101/brief.md` (fill
      `BASE_SHA`, `MERGED_UP_TO`; `contract.md` extracted; FD-99's N1 carried in 23:45): general-purpose opus high with its
      own worktree.
@@ -81,10 +98,10 @@ Next steps:
      `notes.md` (its three note entries). At dispatch: re-extract `contract.md` from the plan (it carries E1–E3, FD-24's
      approval race, `identify` before a draft's actions, and the shared-number staff link: `9ab486a`, `e830065`); fill `BASE_SHA`, `MERGED_UP_TO`, `PRE92_SHA` (the parent
      of FD-92's merge) and `CONTEXT_AT_DISPATCH` (its file map re-checked against main, as FD-92's brief did).
-   - FD-26 after FD-25 merges (FD-100 is in). FD-25 is in flight (23:13). Brief drafted 23:17 in `.agents/FD-26/brief.md`,
+   - FD-26 after FD-25 merges (FD-100 is in). Brief drafted 23:17 in `.agents/FD-26/brief.md`,
      contract re-extracted 23:17 (with the access amendments). At dispatch fill `BASE_SHA`, `MERGED_UP_TO`,
      `FD25_CARRIED` (FD-25's review leftovers) and `CONTEXT_AT_DISPATCH`. It shares no file with FD-101.
-   - FD-98 is in flight (23:15), ahead of FD-30 (Decisions, 23:15). It shares `wa/inbound.ts` and
+   - FD-98 (fix 1 next) runs ahead of FD-30 (Decisions, 23:15). It shares `wa/inbound.ts` and
      `plants/gate.plants.json` with FD-30: never at once.
    - Then the rest by their dependencies. FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-88 and FD-90–FD-105 (M7 added 22:58, `acaab2e`; M5 22:05, `7b5f2da`; M6 21:0x,
@@ -237,6 +254,8 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 
 ## Decisions
 - Moved to `docs/handoff-archive.md`, newest first ("Moved <time>"):
+  - 23:58: the 21:34 FD-25 access consultant's calls (in the plan, `852c16e`; its owner-writes-patients follow-up
+    is open for FD-89).
   - 23:16: the 22:08 FD-100 review calls, the 22:19 FD-30 amendment, the 22:34 FD-92 and FD-100 calls, and
     M7b's 22:47 and M7a's 22:58 answers (all in the plan: `9ab486a`, `e830065`, `6fda769`, `acaab2e`).
   - 22:47: the article refresh procedure (Next steps 6).
@@ -264,17 +283,6 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   is not (`contracts.test.ts:55` matches only `import { `). Eyeball the barrel and registry diff at each merge.
 - 2026-11-10 17:06 · FD-16 re-review D, for FD-44's dispatch: when `outreach_batch_caps` is unreadable, `GET /api/gate`
   shows `batch_caps: {}` while the gate holds every workflow at 0; FD-44's caps view must show what the gate enforces.
-- 2026-11-10 21:34 · FD-25 access consultant (`.agents/FD-25/consultant.md`), in the user's place; plan `852c16e`.
-  - Q1: any staff member links after an inline confirm. The link is `verified` only for an SMS or WhatsApp number on
-    file for that patient, else `unverified`. The audit row names both patient ids and the tier. FD-30's
-    `verify_identity` refuses an off-file staff link.
-  - Q2: the break-glass owner reads the inbox only: 403 on its eleven writes; the gate refuses a send authored
-    `break_glass`; its list reads are audited. FD-60's message, waitlist-text and action proposals are staff only;
-    the outreach pause stays the owner's.
-  - A new SEC task, FD-100 (after FD-24), puts both on the server; FD-26 and FD-30 now depend on it. FD-25, FD-26,
-    FD-36 and FD-60 are amended.
-  - Orchestrator: the owner can still write patient records through FD-19's `PATCH` and `POST /api/patients`. The same
-    rule fits, with FD-20's Add and Edit hidden for the owner: a follow-up for FD-89, kept out of FD-100.
 - 2026-11-10 23:15 · FD-98 before FD-30 (orchestrator's call). FD-98 waited for FD-30 only because they must never run at once
   (shared `wa/inbound.ts`, `plants/gate.plants.json`) and FD-92 then held its other files. FD-92 has merged and FD-30
   now waits behind FD-99 and FD-101, so FD-98 takes the free build slot; FD-30 starts once FD-98 has merged.

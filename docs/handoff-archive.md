@@ -2,6 +2,21 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 23:58
+
+The FD-25 access consultant's decision (in the plan since `852c16e`):
+- 2026-11-10 21:34 · FD-25 access consultant (`.agents/FD-25/consultant.md`), in the user's place; plan `852c16e`.
+  - Q1: any staff member links after an inline confirm. The link is `verified` only for an SMS or WhatsApp number on
+    file for that patient, else `unverified`. The audit row names both patient ids and the tier. FD-30's
+    `verify_identity` refuses an off-file staff link.
+  - Q2: the break-glass owner reads the inbox only: 403 on its eleven writes; the gate refuses a send authored
+    `break_glass`; its list reads are audited. FD-60's message, waitlist-text and action proposals are staff only;
+    the outreach pause stays the owner's.
+  - A new SEC task, FD-100 (after FD-24), puts both on the server; FD-26 and FD-30 now depend on it. FD-25, FD-26,
+    FD-36 and FD-60 are amended.
+  - Orchestrator: the owner can still write patient records through FD-19's `PATCH` and `POST /api/patients`. The same
+    rule fits, with FD-20's Add and Edit hidden for the owner: a follow-up for FD-89, kept out of FD-100.
+
 ## Moved 2026-11-10 23:16
 
 Decisions now written into the plan (FD-100 and FD-92 are merged; M7 is integrated):
