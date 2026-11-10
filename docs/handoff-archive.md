@@ -2,6 +2,21 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 11:36: the FD-35 and FD-36 decisions, now carried by their contracts
+
+### Decisions
+
+- 2026-11-10 10:59 · FD-35 contract (my calls): a booking and a handoff each leave a conversation event (`visit_booked`,
+  `handoff`) carrying `via` — the scenario, guardrail card, engine reason or workflow behind it — so Today lists what
+  the assistant booked by channel and why each conversation needs a person ("Money → Billing") without parsing turn
+  traces, and Reports can count the same events later; FD-14 exports `addEvent`, FD-29 writes both, FD-30 and FD-31
+  pass `via`. Today's window runs from the last closing. "Handled by the assistant" counts conversations with an
+  inbound since then that got an assistant reply with no handoff and no staff reply. FD-35 now waits on FD-32 too.
+- 2026-11-10 11:07 · FD-36 contract (my calls): the Demo 1 tests run the composed app and the mocks in one process, with
+  only the model scripted (by what each request offers, never by call index); one fresh stack per case; the runbook's
+  `dotenv` block is tested against both env parsers, so the runbook cannot drift from the code; the implementer may fix
+  wiring in `main.ts`, `services.ts` or `env.ts` only, case by case. FD-92 now also drops the leads smoke case.
+
 ## Moved 2026-11-10 11:11: FD-5 and FD-53 notes (both merged); the FD-34 decision, now carried by its contract
 
 ### Decisions

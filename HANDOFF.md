@@ -3,7 +3,7 @@ status: active
 phase: FD · M0 Foundation
 next: FD-6 and FD-11 (SEC) in fix round 1 · M3b contracts drafting
 tests: main · server 908 passed | 3 todo · web 109/109 · smoke 2/2 (2026-11-10 10:54, quick gate after FD-5)
-updated: 2026-11-10 11:28 +04
+updated: 2026-11-10 11:36 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -34,7 +34,9 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
 - FD-11 · Encrypted integrations store (SEC) — implementer `abc9ae320dd319e24` done 11:12: 3 commits to `b0c51d2`,
   gate green, report `.agents/FD-11/report.md` (222,573 tokens, 93 tool uses, 15.5 min). SEC review `af09230bd519ba6f5` 11:26: CHANGES
   REQUIRED (M1 a plant no test can catch, M2 tester output can carry a secret; plants 17/18), decision at the end of
-  `.agents/FD-11/review.md`. Fix 1 of 2 (general-purpose opus high, same worktree) id `a25facfedecc6897a`, dispatched 11:26 → `fix1-report.md`. FD-6 and FD-11 both add `AUDIT_ACTIONS` and labels
+  `.agents/FD-11/review.md`. Fix 1 `a25facfedecc6897a` done 11:36: 9 commits to `954c6e6`, gate green (server 939 passed | 3 todo,
+  web 109, smoke 2), plants 29 (`fix1-report.md`). SEC re-review (general-purpose opus high) id `ad0e7f2d16fabcc1a`, dispatched 11:36 →
+  `rereview.md`. FD-6 and FD-11 both add `AUDIT_ACTIONS` and labels
   lines and edit `.env.example` (not on the union driver): resolve by keeping both at the second merge.
   Trial merge of both on `ac785f9` (11:19, throwaway, removed): no conflicts, no `agents` line back; typecheck and
   tests green (server 946 passed | 3 todo, web 113/113, smoke 2/2). At the second merge, also add
@@ -93,7 +95,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | done | 2026-11-10 06:34 | 2026-11-10 07:09 |
 | FD-9 | PMS tool contract and mock Dentrix read tools | done | 2026-11-10 09:04 | 2026-11-10 09:30 |
 | FD-10 | Mock Dentrix write tools and change log | done | 2026-11-10 09:30 | 2026-11-10 10:07 |
-| FD-11 | Encrypted integrations store | fix | 2026-11-10 10:56 | |
+| FD-11 | Encrypted integrations store | review | 2026-11-10 10:56 | |
 | FD-12 | Connector registry, role contracts, contract check, URL safety | todo | | |
 | FD-13 | Mock SMS and email providers | done | 2026-11-10 09:16 | 2026-11-10 09:54 |
 | FD-14 | Conversation core (patient and operations kinds), teams, labels | todo | | |
@@ -199,19 +201,9 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   a template dynamic import over a folder is globbed at compile time, so a file added later is "unknown" until the
   test file changes. Folder-scanning tests import by file URL at run time (`75fea26`); new ones must too.
 
+- 11:36 · The FD-35 and FD-36 contract decisions moved to the archive (both contracts are in the plan).
 - 11:11 · FD-5 and FD-53 notes (both merged) and the FD-34 contract decision moved to the archive.
 - 2026-11-10 10:41 · FD-31, FD-32 (and at 11:00 FD-33) contract decisions moved to `docs/handoff-archive.md` (their contracts carry them).
-
-- 2026-11-10 10:59 · FD-35 contract (my calls): a booking and a handoff each leave a conversation event (`visit_booked`,
-  `handoff`) carrying `via` — the scenario, guardrail card, engine reason or workflow behind it — so Today lists what
-  the assistant booked by channel and why each conversation needs a person ("Money → Billing") without parsing turn
-  traces, and Reports can count the same events later; FD-14 exports `addEvent`, FD-29 writes both, FD-30 and FD-31
-  pass `via`. Today's window runs from the last closing. "Handled by the assistant" counts conversations with an
-  inbound since then that got an assistant reply with no handoff and no staff reply. FD-35 now waits on FD-32 too.
-- 2026-11-10 11:07 · FD-36 contract (my calls): the Demo 1 tests run the composed app and the mocks in one process, with
-  only the model scripted (by what each request offers, never by call index); one fresh stack per case; the runbook's
-  `dotenv` block is tested against both env parsers, so the runbook cannot drift from the code; the implementer may fix
-  wiring in `main.ts`, `services.ts` or `env.ts` only, case by case. FD-92 now also drops the leads smoke case.
 
 ## Follow-ups
 - FD-6 review Q1: pushes addressed to "admin" reach only the owner's devices, not staff admins' (fails closed;
