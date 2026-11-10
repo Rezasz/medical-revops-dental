@@ -48,9 +48,6 @@ function invalid(reply: FastifyReply, error: z.ZodError): FastifyReply {
 
 const escapeLike = (s: string): string => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
-/** Statuses at which the Bitrix lead exists from the qualification step on: retry runs onQualified. */
-const BEFORE_QUALIFIED: readonly LeadStatus[] = ['new', 'chatting', 'personal'];
-
 /** Handover.assign errors the admin can act on, with the HTTP status they map to. */
 const ASSIGN_ERRORS: Record<string, number> = {
   lead_not_found: 404,
@@ -223,15 +220,6 @@ export async function leadRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
     return detailFor(found.id, null)!;
   });
 
-  app.post('/api/leads/:id/bitrix-retry', admin, async (req, reply): Promise<LeadDetail | FastifyReply> => {
-    const found = adminLead(req, reply);
-    if (!('id' in found)) return found;
-    const { status } = detailFor(found.id, null)!.lead;
-    if (BEFORE_QUALIFIED.includes(status)) await deps.bitrix.ensureLead(found.id);
-    else await deps.bitrix.onQualified(found.id);
-    return detailFor(found.id, null)!;
-  });
-
   // Agents on their own leads; the admin may also use it on any lead (they can change everything, spec §5).
   app.post('/api/leads/:id/status', anyUser, async (req, reply): Promise<LeadDetail | FastifyReply> => {
     const id = intParam((req.params as { id?: string }).id);
@@ -244,14 +232,7 @@ export async function leadRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
     const status = body.data.status;
 
     // Passing the agent's own id leaves the assignment unchanged (no 'assigned' event).
-    const change = changeLeadStatus(db, id, status, scope === null ? 'admin' : 'agent', scope ?? undefined);
-    if (change.changed) {
-      const who = scope === null ? 'admin' : 'agent';
-      // Not awaited: Bitrix being slow or down must not hold up the agent's button.
-      deps.bitrix.addComment(id, `Status changed to ${status} by ${who}`).catch((err: unknown) => {
-        deps.log.warn({ leadId: id, err: err instanceof Error ? err.message : 'unknown' }, 'bitrix status comment failed');
-      });
-    }
+    changeLeadStatus(db, id, status, scope === null ? 'admin' : 'agent', scope ?? undefined);
     return detailFor(id, scope)!;
   });
 }

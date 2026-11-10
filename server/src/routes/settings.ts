@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
-import type { BitrixTestResponse, CheckResult, LlmSaveResponse, SettingsResponse } from '../contracts.js';
+import type { CheckResult, LlmSaveResponse, SettingsResponse } from '../contracts.js';
 import { getSettings, setSetting } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
 import { requireAdmin, sendError } from '../http.js';
@@ -70,6 +70,4 @@ export async function settingsRoutes(app: FastifyInstance, deps: AppDeps): Promi
     setSetting(deps.db, 'ignore_numbers', numbers);
     return view();
   });
-
-  app.post('/api/settings/bitrix/test', admin, async (): Promise<BitrixTestResponse> => deps.bitrix.test());
 }

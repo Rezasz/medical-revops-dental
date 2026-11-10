@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Agent, AgentWithWa, AgentInput, CreateAgentResponse, PinIssueResult } from '../contracts.js';
+import type { Agent, AgentInput, CreateAgentResponse, PinIssueResult } from '../contracts.js';
 import { ensureSeedPlaybooks } from '../ai/index.js';
 import { getAgent } from '../db/index.js';
 import { authCookie, buildTestApp, fakePins, seedAgent, type TestApp } from '../../test/helpers.js';
@@ -22,9 +22,6 @@ const input = (over: Partial<AgentInput> = {}): AgentInput => ({
   email: 'layla@example.test',
   whatsapp: '+971 50 123 4567',
   categories: ['offplan', 'rental'],
-  bitrix_user_id: '17',
-  bayut_agent_ref: 'bayut-9',
-  pf_agent_ref: null,
   active: true,
   ...over,
 });
@@ -38,7 +35,6 @@ describe('agent routes are admin only', () => {
     { method: 'POST', url: '/api/agents', payload: input() },
     { method: 'PATCH', url: '/api/agents/1', payload: { first_name: 'X' } },
     { method: 'POST', url: '/api/agents/1/pin' },
-    { method: 'POST', url: '/api/agents/1/whatsapp/unlink' },
   ] as const;
   for (const r of ROUTES) {
     it(`${r.method} ${r.url}: signed out 401, agent 403, nothing changed`, async () => {
@@ -56,17 +52,14 @@ describe('agent routes are admin only', () => {
 });
 
 describe('GET /api/agents', () => {
-  it('lists agents with their WhatsApp link status', async () => {
+  it('lists agents', async () => {
     const { t, cookie } = await setup();
     const a = seedAgent(t.db, { first_name: 'Amal' });
     const b = seedAgent(t.db, { first_name: 'Bilal' });
-    t.deps.waSessions.views.set(`agent:${a.id}`, { owner: `agent:${a.id}`, status: 'linked', qr_data_url: null, linked_number: a.whatsapp });
     const res = await t.app.inject({ url: '/api/agents', headers: { cookie } });
     expect(res.statusCode).toBe(200);
-    const list = res.json<AgentWithWa[]>();
+    const list = res.json<Agent[]>();
     expect(list.map((x) => x.id)).toEqual([a.id, b.id]);
-    expect(list[0]!.wa.status).toBe('linked');
-    expect(list[1]!.wa.status).toBe('unlinked');
     expect(res.body).not.toContain('pin_hash');
   });
 });
@@ -83,8 +76,6 @@ describe('POST /api/agents', () => {
       whatsapp: '+971501234567',
       email: null,
       categories: ['offplan', 'rental'],
-      bitrix_user_id: '17',
-      pf_agent_ref: null,
       active: true,
     });
     expect(t.deps.pins.issued).toEqual([body.agent.id]);
@@ -155,10 +146,10 @@ describe('PATCH /api/agents/:id', () => {
 
   it('updates only the given fields', async () => {
     const { t, cookie } = await setup();
-    const a = seedAgent(t.db, { first_name: 'Amal', bitrix_user_id: '5', categories: ['rental'] });
-    const res = await patch(cookie, a.id, { last_name: 'Nasser', categories: ['offplan', 'offplan'], bitrix_user_id: null });
+    const a = seedAgent(t.db, { first_name: 'Amal', categories: ['rental'] });
+    const res = await patch(cookie, a.id, { last_name: 'Nasser', categories: ['offplan', 'offplan'] });
     expect(res.statusCode).toBe(200);
-    expect(res.json<Agent>()).toMatchObject({ id: a.id, first_name: 'Amal', last_name: 'Nasser', categories: ['offplan'], bitrix_user_id: null, whatsapp: a.whatsapp, active: true });
+    expect(res.json<Agent>()).toMatchObject({ id: a.id, first_name: 'Amal', last_name: 'Nasser', categories: ['offplan'], whatsapp: a.whatsapp, active: true });
     expect(t.deps.waSessions.calls).toEqual([]);
   });
 
@@ -182,7 +173,7 @@ describe('PATCH /api/agents/:id', () => {
     expect(t.deps.waSessions.calls).toEqual([]);
   });
 
-  it('deactivating deletes that agent\'s sessions and unlinks their WhatsApp, leaving others alone', async () => {
+  it('deactivating deletes that agent\'s sessions, leaving others alone', async () => {
     const { t, cookie } = await setup();
     const a = seedAgent(t.db);
     const b = seedAgent(t.db);
@@ -197,7 +188,7 @@ describe('PATCH /api/agents/:id', () => {
     expect(sessionCount(t.db, a.id)).toBe(0);
     expect(sessionCount(t.db, b.id)).toBe(1);
     expect(t.db.prepare(`SELECT COUNT(*) FROM sessions WHERE role = 'admin'`).pluck().get()).toBe(1);
-    expect(t.deps.waSessions.calls).toEqual([{ op: 'unlink', owner: `agent:${a.id}` }]);
+    expect(t.deps.waSessions.calls).toEqual([]);
 
     // Reactivating does not bring the old cookie back.
     await patch(cookie, a.id, { active: true });
@@ -205,14 +196,14 @@ describe('PATCH /api/agents/:id', () => {
     expect((await t.app.inject({ url: '/api/auth/me', headers: { cookie: bCookie } })).statusCode).toBe(200);
   });
 
-  it('changing the WhatsApp number unlinks the agent\'s session; other edits do not', async () => {
+  it('changing the WhatsApp number saves it and touches no WhatsApp session', async () => {
     const { t, cookie } = await setup();
     const a = seedAgent(t.db);
     await patch(cookie, a.id, { first_name: 'Same' });
     expect(t.deps.waSessions.calls).toEqual([]);
     const res = await patch(cookie, a.id, { whatsapp: '050 222 3333' });
     expect(res.json<Agent>().whatsapp).toBe('+971502223333');
-    expect(t.deps.waSessions.calls).toEqual([{ op: 'unlink', owner: `agent:${a.id}` }]);
+    expect(t.deps.waSessions.calls).toEqual([]);
   });
 });
 
@@ -237,19 +228,3 @@ describe('POST /api/agents/:id/pin', () => {
   });
 });
 
-describe('POST /api/agents/:id/whatsapp/unlink', () => {
-  it('unlinks that agent\'s session', async () => {
-    const { t, cookie } = await setup();
-    const a = seedAgent(t.db);
-    const res = await t.app.inject({ method: 'POST', url: `/api/agents/${a.id}/whatsapp/unlink`, headers: { cookie } });
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ owner: `agent:${a.id}`, status: 'unlinked' });
-    expect(t.deps.waSessions.calls).toEqual([{ op: 'unlink', owner: `agent:${a.id}` }]);
-  });
-
-  it('404 for an unknown agent, no unlink', async () => {
-    const { t, cookie } = await setup();
-    expect((await t.app.inject({ method: 'POST', url: '/api/agents/999/whatsapp/unlink', headers: { cookie } })).statusCode).toBe(404);
-    expect(t.deps.waSessions.calls).toEqual([]);
-  });
-});

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { authCookie, buildTestApp, captureLogger, seedAgent, testEnv, type TestApp } from '../test/helpers.js';
-import { API_ROUTES, WEBHOOK_ROUTES } from './contracts.js';
+import { API_ROUTES } from './contracts.js';
 
 let t: TestApp;
 afterEach(async () => t.cleanup());
@@ -13,9 +13,9 @@ describe('app shell', () => {
     t = await buildTestApp();
   });
 
-  it('registers every API route and webhook (none fall through to 404)', async () => {
+  it('registers every API route (none fall through to 404)', async () => {
     const admin = authCookie(t.app, t.db, { role: 'admin' });
-    for (const route of [...API_ROUTES, ...WEBHOOK_ROUTES]) {
+    for (const route of API_ROUTES) {
       const [method, url] = route.split(' ') as [string, string];
       const res = await t.app.inject({
         method: method as 'GET',
@@ -24,6 +24,27 @@ describe('app shell', () => {
         payload: method === 'GET' ? undefined : '{}',
       });
       expect(res.statusCode, route).not.toBe(404);
+    }
+  });
+
+  it('removed routes answer 404', async () => {
+    const admin = authCookie(t.app, t.db, { role: 'admin' });
+    const removed: Array<[method: 'GET' | 'POST', url: string]> = [
+      ['GET', '/api/inventory'],
+      ['GET', '/api/demo-leads'],
+      ['POST', '/api/settings/bitrix/test'],
+      ['POST', '/api/leads/1/bitrix-retry'],
+      ['POST', '/webhooks/bayut'],
+      ['POST', '/webhooks/propertyfinder'],
+    ];
+    for (const [method, url] of removed) {
+      const res = await t.app.inject({
+        method,
+        url,
+        headers: { cookie: admin, 'content-type': 'application/json' },
+        payload: method === 'GET' ? undefined : '{}',
+      });
+      expect(res.statusCode, `${method} ${url}`).toBe(404);
     }
   });
 
@@ -73,15 +94,8 @@ describe('cross-site requests', () => {
     expect((await post({})).statusCode).toBe(200);
   });
 
-  it('leaves GETs and webhooks to their own checks', async () => {
+  it('leaves GETs to their own checks', async () => {
     expect((await t.app.inject({ url: '/api/health', headers: { origin: 'https://evil.example.test' } })).statusCode).toBe(200);
-    const hook = await t.app.inject({
-      method: 'POST',
-      url: '/webhooks/bayut',
-      headers: { origin: 'https://evil.example.test', 'content-type': 'application/json', 'x-webhook-secret': 'bayut-secret' },
-      payload: '{}',
-    });
-    expect(hook.statusCode).not.toBe(403);
   });
 });
 
@@ -109,9 +123,9 @@ describe('request logging', () => {
   it('never logs query strings or headers', async () => {
     const cap = captureLogger();
     t = await buildTestApp({ log: cap.log });
-    await t.app.inject({ method: 'POST', url: '/webhooks/bayut?token=SUPERSECRET', headers: { 'x-webhook-secret': 'HDRSECRET', 'content-type': 'application/json' }, payload: '{}' });
+    await t.app.inject({ method: 'POST', url: '/api/auth/logout?token=SUPERSECRET', headers: { 'x-webhook-secret': 'HDRSECRET', 'content-type': 'application/json' }, payload: '{}' });
     const text = cap.text();
-    expect(text).toContain('/webhooks/bayut');
+    expect(text).toContain('/api/auth/logout');
     expect(text).not.toContain('SUPERSECRET');
     expect(text).not.toContain('HDRSECRET');
   });

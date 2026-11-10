@@ -37,7 +37,9 @@ export const envSchema = z
     DEEPINFRA_API_KEY: optional,
     LLM_PROVIDER: z.enum(['openai', 'deepinfra']),
     LLM_MODEL: required,
-    MCP_SERVERS: required.transform((v, ctx) => {
+    /** Blank or unset means no connectors. */
+    MCP_SERVERS: optional.transform((v, ctx) => {
+      if (v === undefined) return [];
       let parsed: unknown;
       try {
         parsed = JSON.parse(v);
@@ -62,10 +64,6 @@ export const envSchema = z
       }
       return names.length ? names : undefined;
     }),
-    BITRIX_WEBHOOK_URL: z.url().transform((v) => (v.endsWith('/') ? v : `${v}/`)),
-    BITRIX_QUALIFIED_STATUS_ID: required,
-    BAYUT_WEBHOOK_SECRET: required,
-    PF_WEBHOOK_SECRET: required,
     AI_PAUSE_HOURS: z.coerce.number().positive().default(12),
     /** built web files; defaults to ../web/dist relative to the server package */
     WEB_DIST: optional,

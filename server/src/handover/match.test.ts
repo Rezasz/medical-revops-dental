@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Agent, Lead } from '../contracts.js';
-import { buildTemplateValues, matchPortalAgent, pickRoundRobin } from './match.js';
+import { buildTemplateValues, pickRoundRobin } from './match.js';
 
 function agent(over: Partial<Agent> & { id: number }): Agent {
   return {
@@ -9,9 +9,6 @@ function agent(over: Partial<Agent> & { id: number }): Agent {
     email: null,
     whatsapp: `+97150000${String(over.id).padStart(4, '0')}`,
     categories: ['offplan', 'secondary', 'rental'],
-    bitrix_user_id: null,
-    bayut_agent_ref: null,
-    pf_agent_ref: null,
     active: true,
     last_assigned_at: null,
     created_at: '2026-01-01T00:00:00.000Z',
@@ -21,46 +18,6 @@ function agent(over: Partial<Agent> & { id: number }): Agent {
     ...over,
   };
 }
-
-describe('matchPortalAgent', () => {
-  it('matches a bayut lead on bayut_agent_ref by id, not on pf_agent_ref', () => {
-    const agents = [agent({ id: 1, pf_agent_ref: 'X9' }), agent({ id: 2, bayut_agent_ref: 'X9' })];
-    expect(matchPortalAgent(agents, 'bayut', 'id=X9')?.id).toBe(2);
-    expect(matchPortalAgent(agents, 'propertyfinder', 'id=X9')?.id).toBe(1);
-  });
-
-  it('falls back to email (case-insensitive) when the id does not match', () => {
-    const agents = [agent({ id: 1, email: 'Sara@Prima.test' })];
-    expect(matchPortalAgent(agents, 'bayut', 'id=nope;email=SARA@prima.test')?.id).toBe(1);
-  });
-
-  it('falls back to phone against the agent whatsapp', () => {
-    const agents = [agent({ id: 1, whatsapp: '+971501234567' })];
-    expect(matchPortalAgent(agents, 'propertyfinder', 'phone=+971501234567')?.id).toBe(1);
-  });
-
-  it('prefers id over email over phone', () => {
-    const agents = [
-      agent({ id: 1, whatsapp: '+971501234567' }),
-      agent({ id: 2, email: 'x@prima.test' }),
-      agent({ id: 3, bayut_agent_ref: 'B1' }),
-    ];
-    const ref = 'id=B1;email=x@prima.test;phone=+971501234567';
-    expect(matchPortalAgent(agents, 'bayut', ref)?.id).toBe(3);
-    expect(matchPortalAgent(agents.slice(0, 2), 'bayut', ref)?.id).toBe(2);
-  });
-
-  it('skips inactive agents and returns null without a match or ref', () => {
-    const agents = [agent({ id: 1, bayut_agent_ref: 'B1', active: false })];
-    expect(matchPortalAgent(agents, 'bayut', 'id=B1')).toBeNull();
-    expect(matchPortalAgent(agents, 'bayut', null)).toBeNull();
-  });
-
-  it('never matches a whatsapp lead', () => {
-    const agents = [agent({ id: 1, email: 'x@prima.test' })];
-    expect(matchPortalAgent(agents, 'whatsapp', 'email=x@prima.test')).toBeNull();
-  });
-});
 
 describe('pickRoundRobin', () => {
   it('picks the oldest last_assigned_at, nulls first, then lowest id', () => {
@@ -121,13 +78,8 @@ describe('buildTemplateValues', () => {
 
 describe('demo agents (LD-28)', () => {
   // Stored inactive, but these hold even if one were active: a real lead must never reach a demo agent.
-  const demo = agent({ id: 1, demo: true, active: true, bayut_agent_ref: 'X9', email: 'd@example.com', last_assigned_at: null });
+  const demo = agent({ id: 1, demo: true, active: true, email: 'd@example.com', last_assigned_at: null });
   const real = agent({ id: 2, last_assigned_at: '2026-01-02T00:00:00.000Z' });
-
-  it('are never matched to a portal lead', () => {
-    expect(matchPortalAgent([demo], 'bayut', 'id=X9')).toBeNull();
-    expect(matchPortalAgent([demo], 'bayut', 'email=d@example.com')).toBeNull();
-  });
 
   it('are never picked by round robin, even when they would be next', () => {
     expect(pickRoundRobin([demo, real], 'offplan')?.id).toBe(2);

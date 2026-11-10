@@ -243,8 +243,6 @@ export function createAiEngine(deps: AppDeps, opts: AiEngineOptions = {}): AiEng
             { role: 'admin' },
             { title: 'New WhatsApp lead', body: `${lead.name ?? lead.phone}: ${texts.join(' ')}`, url: `/leads/${leadId}`, tag: `lead-${leadId}` },
           );
-          // Not awaited: ensureLead retries for several seconds and must not delay the reply.
-          void deps.bitrix.ensureLead(leadId, texts[0]).catch((err: unknown) => deps.log.error({ leadId, err: errName(err) }, 'ai: bitrix ensureLead failed'));
         } else {
           changeLeadStatus(db, leadId, 'chatting', 'ai');
         }

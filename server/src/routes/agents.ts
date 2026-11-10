@@ -4,10 +4,8 @@ import {
   CATEGORY_KEY_PATTERN,
   MAX_LEAD_TYPES,
   type Agent,
-  type AgentWithWa,
   type CreateAgentResponse,
   type PinIssueResult,
-  type WaSessionView,
 } from '../contracts.js';
 import { getAgentRow, listAgents, listPlaybooks, rowToAgent, tx } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
@@ -15,15 +13,6 @@ import { intParam, requireAdmin, sendError } from '../http.js';
 import { normalisePhone } from '../lib/phone.js';
 
 const name = z.string().trim().min(1).max(80);
-// Empty strings from the form mean "not set".
-const optional = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .nullable()
-    .transform((v) => (v === '' ? null : v));
-
 const agentFields = {
   first_name: name,
   last_name: name,
@@ -33,9 +22,6 @@ const agentFields = {
     .transform((v) => (v === '' ? null : v)),
   whatsapp: z.string().trim().min(1).max(40),
   categories: z.array(z.string().regex(new RegExp(CATEGORY_KEY_PATTERN))).max(MAX_LEAD_TYPES),
-  bitrix_user_id: optional(40),
-  bayut_agent_ref: optional(80),
-  pf_agent_ref: optional(80),
   active: z.boolean(),
 };
 const createBody = z.object(agentFields);
@@ -65,13 +51,11 @@ export async function agentRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     return phone;
   }
 
-  // Demo agents (LD-28) are read-only: no edits, PINs or WhatsApp, so none can be made reachable or routable.
+  // Demo agents (LD-28) are read-only: no edits or PINs, so none can be made reachable or routable.
   const demoRefused = (reply: FastifyReply) =>
-    sendError(reply, 409, 'demo_agent', 'This is a demo agent: it cannot be changed, sent a PIN or linked.');
+    sendError(reply, 409, 'demo_agent', 'This is a demo agent: it cannot be changed or sent a PIN.');
 
-  app.get('/api/agents', admin, async (): Promise<AgentWithWa[]> =>
-    listAgents(db).map((a) => ({ ...a, wa: deps.waSessions.status(`agent:${a.id}`) })),
-  );
+  app.get('/api/agents', admin, async (): Promise<Agent[]> => listAgents(db));
 
   // A retired type may stay on an agent (it still owns that type's old leads); a type that never existed may not.
   const unknownType = (keys: string[]) => {
@@ -93,11 +77,10 @@ export async function agentRoutes(app: FastifyInstance, deps: AppDeps): Promise<
       id = Number(
         db
           .prepare(
-            `INSERT INTO agents (first_name, last_name, email, whatsapp, categories, bitrix_user_id,
-               bayut_agent_ref, pf_agent_ref, active)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO agents (first_name, last_name, email, whatsapp, categories, active)
+             VALUES (?, ?, ?, ?, ?, ?)`,
           )
-          .run(a.first_name, a.last_name, a.email, phone, JSON.stringify([...new Set(a.categories)]), a.bitrix_user_id, a.bayut_agent_ref, a.pf_agent_ref, a.active ? 1 : 0)
+          .run(a.first_name, a.last_name, a.email, phone, JSON.stringify([...new Set(a.categories)]), a.active ? 1 : 0)
           .lastInsertRowid,
       );
     } catch (err) {
@@ -126,14 +109,12 @@ export async function agentRoutes(app: FastifyInstance, deps: AppDeps): Promise<
       if (typeof checked !== 'string') return checked;
       phone = checked;
     }
-    const numberChanged = phone !== current.whatsapp;
     const deactivated = patch.active === false;
 
     try {
       tx(db, (t) => {
         t.prepare(
-          `UPDATE agents SET first_name = ?, last_name = ?, email = ?, whatsapp = ?, categories = ?,
-             bitrix_user_id = ?, bayut_agent_ref = ?, pf_agent_ref = ?, active = ?
+          `UPDATE agents SET first_name = ?, last_name = ?, email = ?, whatsapp = ?, categories = ?, active = ?
            WHERE id = ?`,
         ).run(
           patch.first_name ?? current.first_name,
@@ -141,9 +122,6 @@ export async function agentRoutes(app: FastifyInstance, deps: AppDeps): Promise<
           patch.email !== undefined ? patch.email : current.email,
           phone,
           patch.categories ? JSON.stringify([...new Set(patch.categories)]) : current.categories,
-          patch.bitrix_user_id !== undefined ? patch.bitrix_user_id : current.bitrix_user_id,
-          patch.bayut_agent_ref !== undefined ? patch.bayut_agent_ref : current.bayut_agent_ref,
-          patch.pf_agent_ref !== undefined ? patch.pf_agent_ref : current.pf_agent_ref,
           patch.active === undefined ? current.active : patch.active ? 1 : 0,
           id,
         );
@@ -155,8 +133,6 @@ export async function agentRoutes(app: FastifyInstance, deps: AppDeps): Promise<
       throw err;
     }
 
-    // The linked account would no longer match the agent's number, and a deactivated agent's chats must not be read.
-    if (deactivated || numberChanged) await deps.waSessions.unlink(`agent:${id}`);
     return rowToAgent(getAgentRow(db, id)!);
   });
 
@@ -166,13 +142,5 @@ export async function agentRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     if (id === null || !row) return sendError(reply, 404, 'not_found');
     if (row.demo) return demoRefused(reply);
     return deps.pins.issuePin(id);
-  });
-
-  app.post('/api/agents/:id/whatsapp/unlink', admin, async (req, reply): Promise<WaSessionView | FastifyReply> => {
-    const id = intParam((req.params as { id?: string }).id);
-    const row = id === null ? null : getAgentRow(db, id);
-    if (id === null || !row) return sendError(reply, 404, 'not_found');
-    if (row.demo) return demoRefused(reply);
-    return deps.waSessions.unlink(`agent:${id}`);
   });
 }

@@ -24,41 +24,6 @@ function events(db: TmpDb['db'], leadId: number): { type: string; to_status: str
     .all(leadId) as never;
 }
 
-describe('onQualified: portal match', () => {
-  it('assigns a bayut lead to the agent with the matching bayut_agent_ref, ahead of round-robin', async () => {
-    const { deps, tmp, handover } = setup();
-    setSetting(tmp.db, 'auto_assign_round_robin', true);
-    seedAgent(tmp.db, { first_name: 'Never' });
-    const sara = seedAgent(tmp.db, { first_name: 'Sara', bayut_agent_ref: 'B-77', last_assigned_at: '2026-05-01T00:00:00.000Z' });
-    const lead = seedLead(tmp.db, { source: 'bayut', category: 'offplan', status: 'qualified', portal_agent_ref: 'id=B-77' });
-
-    expect(await handover.onQualified(lead.id)).toEqual({ outcome: 'assigned', agent_id: sara.id });
-    expect(getLead(tmp.db, lead.id)).toMatchObject({ status: 'handed_over', agent_id: sara.id });
-    expect(deps.waSender.sent.map((s) => s.to)).toContain(sara.whatsapp);
-  });
-
-  it('matches by email, then by phone, when the id does not match', async () => {
-    const { tmp, handover } = setup();
-    const byEmail = seedAgent(tmp.db, { email: 'omar@prima.test' });
-    const byPhone = seedAgent(tmp.db, { whatsapp: '+971501112233' });
-    const l1 = seedLead(tmp.db, { source: 'propertyfinder', status: 'qualified', portal_agent_ref: 'id=zzz;email=Omar@Prima.test' });
-    const l2 = seedLead(tmp.db, { source: 'propertyfinder', status: 'qualified', portal_agent_ref: 'phone=+971501112233' });
-
-    expect(await handover.onQualified(l1.id)).toEqual({ outcome: 'assigned', agent_id: byEmail.id });
-    expect(await handover.onQualified(l2.id)).toEqual({ outcome: 'assigned', agent_id: byPhone.id });
-  });
-
-  it('skips an inactive matching agent and falls through to needs_agent when round-robin is off', async () => {
-    const { deps, tmp, handover } = setup();
-    seedAgent(tmp.db, { bayut_agent_ref: 'B-1', active: false });
-    const lead = seedLead(tmp.db, { source: 'bayut', category: 'rental', status: 'qualified', portal_agent_ref: 'id=B-1' });
-
-    expect(await handover.onQualified(lead.id)).toEqual({ outcome: 'needs_agent' });
-    expect(getLead(tmp.db, lead.id)).toMatchObject({ status: 'needs_agent', agent_id: null });
-    expect(deps.waSender.sent.map((s) => s.to)).toEqual([deps.env.ADMIN_MOBILE]);
-  });
-});
-
 describe('onQualified: round-robin', () => {
   it('picks the oldest last_assigned_at and rotates through the agents', async () => {
     const { tmp, handover } = setup();
@@ -141,7 +106,7 @@ describe('onQualified: needs_agent', () => {
 });
 
 describe('assign', () => {
-  it('sends the agent template and the lead message, then records status, assignment, pause, last_assigned_at and Bitrix', async () => {
+  it('sends the agent template and the lead message, then records status, assignment, pause and last_assigned_at', async () => {
     const { deps, tmp, handover } = setup();
     const agent = seedAgent(tmp.db, { first_name: 'Sara', whatsapp: '+971502222222' });
     const lead = seedLead(tmp.db, {
@@ -173,7 +138,6 @@ describe('assign', () => {
       { type: 'status', to_status: 'handed_over', actor: 'admin', agent_id: agent.id },
       { type: 'ai_paused', to_status: null, actor: 'admin', agent_id: null },
     ]);
-    expect(deps.bitrix.calls).toEqual([{ op: 'onQualified', args: [lead.id] }]);
   });
 
   it('uses the built-in messages when the lead has no category', async () => {
@@ -205,18 +169,18 @@ describe('assign', () => {
     const { deps, tmp, handover } = setup();
     setSetting(tmp.db, 'auto_assign_round_robin', true);
     // Active and never assigned, so round robin would pick it first if it were allowed to.
-    const demo = seedAgent(tmp.db, { demo: true, active: true, bayut_agent_ref: 'X9', categories: ['offplan'] });
+    const demo = seedAgent(tmp.db, { demo: true, active: true, categories: ['offplan'] });
     const lead = seedLead(tmp.db, { category: 'offplan', status: 'needs_agent' });
     expect(await handover.assign(lead.id, demo.id, 'admin')).toEqual({ ok: false, error: 'agent_demo' });
-    const portal = seedLead(tmp.db, { category: 'offplan', status: 'qualified', source: 'bayut', portal_agent_ref: 'id=X9' });
-    expect(await handover.onQualified(portal.id)).toEqual({ outcome: 'needs_agent' });
+    const qualified = seedLead(tmp.db, { category: 'offplan', status: 'qualified' });
+    expect(await handover.onQualified(qualified.id)).toEqual({ outcome: 'needs_agent' });
     // Only the admin alert went out, to the admin's number; nothing to the demo agent.
     expect(deps.waSender.sent.map((m) => m.to)).not.toContain(demo.whatsapp);
     expect(getLead(tmp.db, lead.id)).toMatchObject({ status: 'needs_agent', agent_id: null });
-    expect(getLead(tmp.db, portal.id)).toMatchObject({ status: 'needs_agent', agent_id: null });
+    expect(getLead(tmp.db, qualified.id)).toMatchObject({ status: 'needs_agent', agent_id: null });
   });
 
-  it('with the business number unlinked, fails with no state change and no Bitrix call', async () => {
+  it('with the business number unlinked, fails with no state change', async () => {
     const { deps, tmp, handover } = setup();
     const agent = seedAgent(tmp.db);
     const lead = seedLead(tmp.db, { category: 'offplan', status: 'needs_agent' });
@@ -232,7 +196,6 @@ describe('assign', () => {
     expect(attempts).toBe(0);
     expect(getLead(tmp.db, lead.id)).toMatchObject({ status: 'needs_agent', agent_id: null, ai_paused_until: null });
     expect(getAgent(tmp.db, agent.id)!.last_assigned_at).toBeNull();
-    expect(deps.bitrix.calls).toEqual([]);
   });
 
   it('when the agent message fails, changes nothing and does not message the lead', async () => {
@@ -244,7 +207,6 @@ describe('assign', () => {
     expect(await handover.assign(lead.id, agent.id, 'admin')).toEqual({ ok: false, error: 'agent_send_failed' });
     expect(getLead(tmp.db, lead.id)).toMatchObject({ status: 'needs_agent', agent_id: null });
     expect(listMessages(tmp.db, lead.id)).toEqual([]);
-    expect(deps.bitrix.calls).toEqual([]);
   });
 
   it('when only the lead message fails as not_on_whatsapp, still hands over and flags the lead', async () => {
@@ -257,7 +219,6 @@ describe('assign', () => {
     const after = getLead(tmp.db, lead.id)!;
     expect(after).toMatchObject({ status: 'handed_over', agent_id: agent.id });
     expect(after.attention_reason).toMatch(/^not_on_whatsapp/);
-    expect(deps.bitrix.calls).toHaveLength(1);
   });
 
   it('a transient lead send failure still hands over without an attention flag', async () => {

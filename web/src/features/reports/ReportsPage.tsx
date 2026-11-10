@@ -1,5 +1,5 @@
 import { SOURCES, type AgentReportRow, type Category, type LeadSource, type ReportOverview, type ReportQuery } from '@contracts';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from '../../app/router';
 import { api } from '../../lib/api';
 import { SOURCE_LABELS, dubaiToday, duration, percent } from '../../lib/format';
@@ -78,11 +78,6 @@ function AgentRow({ row, query, animate }: { row: AgentReportRow; query: ReportQ
 
 export function ReportsPage() {
   const [preset, setPreset] = useState<RangePreset>('7d');
-  // Demo data counts in every figure while it exists (LD-28); say so, so nobody mistakes it for real numbers.
-  const [demoLeads, setDemoLeads] = useState(0);
-  useEffect(() => {
-    api('GET /api/demo-leads').then((r) => setDemoLeads(r.count), () => setDemoLeads(0));
-  }, []);
   const [custom, setCustom] = useState({ from: '', to: '' });
   const [category, setCategory] = useState<Category | Any>('');
   const [source, setSource] = useState<LeadSource | Any>('');
@@ -136,12 +131,6 @@ export function ReportsPage() {
         />
       </div>
 
-      {demoLeads > 0 && (
-        <Notice>
-          These figures include {demoLeads} demo leads and the demo agents. Remove them in{' '}
-          <Link to="/settings">Settings → Demo leads</Link> to see real figures only.
-        </Notice>
-      )}
       {rangeError && preset === 'custom' && custom.from && custom.to && <Notice tone="warn">{rangeError}</Notice>}
       {report.error && <Notice tone="error">{report.error}</Notice>}
       {!o && !report.error && rangeError === null && <Spinner />}

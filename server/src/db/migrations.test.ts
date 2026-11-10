@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { migrate } from './index.js';
+import { migrate, openDb } from './index.js';
 
 const MIGRATIONS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'migrations');
 let dirs: string[] = [];
@@ -136,11 +136,23 @@ describe('migration 005: demo agents', () => {
     const db = oldDb();
     migrate(db, upTo('005'));
     db.prepare(`INSERT INTO agents (first_name, last_name, whatsapp, categories) VALUES ('Sara', 'Ali', '+971501111111', '["offplan"]')`).run();
-    expect(migrate(db, MIGRATIONS)).toEqual(['005_demo_agents.sql']);
+    expect(migrate(db, upTo('006'))).toEqual(['005_demo_agents.sql']);
     expect(db.prepare(`SELECT first_name, whatsapp, categories, active, demo FROM agents WHERE whatsapp = '+971501111111'`).all()).toEqual([
       { first_name: 'Sara', whatsapp: '+971501111111', categories: '["offplan"]', active: 1, demo: 0 },
     ]);
     expect(db.prepare('SELECT DISTINCT demo FROM agents').pluck().all()).toEqual([0]);
     expect(() => db.prepare(`INSERT INTO agents (first_name, last_name, whatsapp, demo) VALUES ('X', 'Y', '+971502222222', 2)`).run()).toThrow(/CHECK/);
+  });
+});
+
+describe('migration 006: portal inbox', () => {
+  it('006 drops portal_inbox', () => {
+    const before = oldDb();
+    migrate(before, upTo('006'));
+    expect(before.prepare("SELECT name FROM sqlite_master WHERE name = 'portal_inbox'").all()).toHaveLength(1);
+
+    const db = openDb(':memory:');
+    expect(db.prepare("SELECT name FROM sqlite_master WHERE name = 'portal_inbox'").all()).toEqual([]);
+    expect(db.prepare('SELECT name FROM schema_migrations').pluck().all()).toContain('006_drop_portal_inbox.sql');
   });
 });

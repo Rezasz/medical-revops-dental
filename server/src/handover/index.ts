@@ -21,7 +21,7 @@ import {
 } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
 import { fillTemplate } from '../lib/template.js';
-import { buildTemplateValues, matchPortalAgent, pickRoundRobin } from './match.js';
+import { buildTemplateValues, pickRoundRobin } from './match.js';
 
 // Used when a lead has no category or its playbook was never saved.
 const FALLBACK_AGENT_MESSAGE = 'New lead: {lead_name} {lead_phone}\n{summary}\n{wa_link}\n{app_link}';
@@ -75,7 +75,6 @@ export function createHandover(deps: AppDeps): Handover {
         tag: `lead-${leadId}`,
       },
     );
-    await deps.bitrix.onQualified(leadId);
     return { ok: true };
   }
 
@@ -97,11 +96,8 @@ export function createHandover(deps: AppDeps): Handover {
     if (!lead) return { outcome: 'error', error: 'lead_not_found' };
 
     const agents = listAgents(db);
-    let chosen = matchPortalAgent(agents, lead.source, lead.portal_agent_ref);
     // Read per call: the admin toggles this at runtime.
-    if (!chosen && getSettings(db).auto_assign_round_robin && lead.category) {
-      chosen = pickRoundRobin(agents, lead.category);
-    }
+    const chosen = getSettings(db).auto_assign_round_robin && lead.category ? pickRoundRobin(agents, lead.category) : null;
 
     if (!chosen) {
       await needsAgent(leadId);

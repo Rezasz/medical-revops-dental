@@ -70,13 +70,7 @@ function waMsg(remoteJid: string, text = 'SECRET-BODY'): WAMessage {
 /** A socket whose LID mapping knows nobody, like a fresh LID-addressed chat. */
 const noLidMapping = { signalRepository: { lidMapping: { getPNForLID: async () => null } } } as unknown as ResolveSurface;
 
-describe('privacy of agent sockets in the adapter', () => {
-  it('an unresolved LID chat on an agent socket is dropped without a log line', async () => {
-    const cap = captureLogger();
-    expect(await normalise(noLidMapping, 'agent:7', waMsg('123456789012345@lid'), cap.log)).toBeNull();
-    expect(cap.text()).toBe('');
-  });
-
+describe('the adapter', () => {
   it('an unresolved LID chat on the business socket is dropped with a warn naming only the jid server', async () => {
     const cap = captureLogger();
     expect(await normalise(noLidMapping, 'business', waMsg('123456789012345@lid'), cap.log)).toBeNull();
@@ -86,22 +80,6 @@ describe('privacy of agent sockets in the adapter', () => {
     expect(level).toBe(40);
     expect(fields).toEqual({ owner: 'business', server: 'lid' });
     expect(cap.text()).not.toContain('123456789012345');
-    expect(cap.text()).not.toContain('SECRET-BODY');
-  });
-
-  it('a handling failure on an agent socket logs a line without the owner', async () => {
-    const cap = captureLogger();
-    const boom = (): void => {
-      throw new Error('contains SECRET-BODY');
-    };
-    await expect(handleUpsert(noLidMapping, 'agent:7', [waMsg('971551234567@s.whatsapp.net')], cap.log, boom)).resolves.toBeUndefined();
-    const lines = cap.lines();
-    expect(lines).toHaveLength(1);
-    const { level, time: _t, pid: _p, hostname: _h, msg: _m, ...fields } = lines[0]!;
-    expect(level).toBe(50);
-    expect(fields).toEqual({ err: 'Error' });
-    expect(cap.text()).not.toContain('agent:7');
-    expect(cap.text()).not.toContain('971551234567');
     expect(cap.text()).not.toContain('SECRET-BODY');
   });
 
@@ -119,14 +97,14 @@ describe('privacy of agent sockets in the adapter', () => {
     const seen: WaInbound[] = [];
     await handleUpsert(
       noLidMapping,
-      'agent:7',
+      'business',
       [waMsg('971551234567@s.whatsapp.net', 'one'), waMsg('971551234568@s.whatsapp.net', 'two')],
       cap.log,
       (m) => void seen.push(m),
     );
     expect(seen.map((m) => [m.owner, m.remote_phone, m.text])).toEqual([
-      ['agent:7', '+971551234567', 'one'],
-      ['agent:7', '+971551234568', 'two'],
+      ['business', '+971551234567', 'one'],
+      ['business', '+971551234568', 'two'],
     ]);
   });
 });
@@ -146,9 +124,8 @@ describe('voice notes (LD-20)', () => {
     expect(typeof msg!.audio!.download).toBe('function');
   });
 
-  it("never offers a download on an agent's phone, or for a voice note the business phone sent", async () => {
+  it('never offers a download for a voice note the business phone sent', async () => {
     const log = captureLogger().log;
-    expect((await normalise(noLidMapping, 'agent:7', voiceMsg(), log))!.audio).toBeUndefined();
     expect((await normalise(noLidMapping, 'business', voiceMsg(true), log))!.audio).toBeUndefined();
   });
 });

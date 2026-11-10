@@ -8,10 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { pino } from 'pino';
 import { registerAuth } from './auth/index.js';
 import type {
-  AgentChatObserver,
   AgentPins,
   AiEngine,
-  BitrixClient,
   ChatModel,
   Handover,
   Notifier,
@@ -21,20 +19,17 @@ import type {
   WaSessions,
   WaSessionView,
 } from './contracts.js';
-import type { AppDeps, Logger, Portals } from './deps.js';
+import type { AppDeps, Logger } from './deps.js';
 import type { Env } from './env.js';
 import { sendError } from './http.js';
 import { agentRoutes } from './routes/agents.js';
 import { authRoutes } from './routes/auth.js';
 import { leadRoutes } from './routes/leads.js';
 import { playbookRoutes } from './routes/playbooks.js';
-import { inventoryRoutes } from './routes/inventory.js';
-import { demoRoutes } from './routes/demo.js';
 import { playgroundRoutes } from './routes/playground.js';
 import { pushRoutes } from './routes/push.js';
 import { reportRoutes } from './routes/reports.js';
 import { settingsRoutes } from './routes/settings.js';
-import { webhookRoutes } from './routes/webhooks.js';
 import { whatsappRoutes } from './routes/whatsapp.js';
 
 const SERVER_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -121,11 +116,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await playbookRoutes(app, deps);
   await settingsRoutes(app, deps);
   await playgroundRoutes(app, deps);
-  await inventoryRoutes(app, deps);
-  await demoRoutes(app, deps);
   await pushRoutes(app, deps);
   await reportRoutes(app, deps);
-  await webhookRoutes(app, deps);
 
   // @fastify/static needs an absolute root; .env may give a path relative to the working dir.
   const webDist = env.WEB_DIST ? resolve(env.WEB_DIST) : join(SERVER_DIR, '..', 'web', 'dist');
@@ -165,7 +157,6 @@ export function createStubServices(): Omit<AppDeps, 'env' | 'db' | 'log'> {
     sendToLead: async () => ({ ok: false, error: 'not_linked' }),
     sendToNumber: async () => ({ ok: false, error: 'not_linked' }),
   };
-  const agentObserver: AgentChatObserver = { onAgentMessage: async () => {} };
   const chatModel: ChatModel = {
     complete: async () => {
       throw new Error('chat model not wired');
@@ -187,15 +178,6 @@ export function createStubServices(): Omit<AppDeps, 'env' | 'db' | 'log'> {
     },
     status: () => [],
   };
-  const bitrix: BitrixClient = {
-    call: async () => {
-      throw new Error('bitrix not wired');
-    },
-    ensureLead: async () => {},
-    onQualified: async () => {},
-    addComment: async () => {},
-    test: async () => ({ ok: false, error: 'not wired' }),
-  };
   const ai: AiEngine = {
     onLeadMessages: async () => {},
     testChat: async () => ({ transcript: [], tool_calls: [], collected: {}, qualified: false, error: 'not wired' }),
@@ -205,7 +187,6 @@ export function createStubServices(): Omit<AppDeps, 'env' | 'db' | 'log'> {
     assign: async () => ({ ok: false, error: 'not wired' }),
   };
   const pins: AgentPins = { issuePin: async () => ({ ok: false, error: 'whatsapp_not_linked' }) };
-  const portals: Portals = { receive: async () => ({ status: 202, lead_id: null }), resumePending: async () => {} };
   const notifier: Notifier = { notify: async () => 0 };
-  return { waSessions, waSender, agentObserver, chatModel, tools, bitrix, ai, handover, pins, portals, notifier };
+  return { waSessions, waSender, chatModel, tools, ai, handover, pins, notifier };
 }

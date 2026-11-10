@@ -11,7 +11,7 @@ export function LeadCard({ lead, to, extras = true, selected = false }: {
   lead: LeadListItem;
   /** where a tap goes */
   to: string;
-  /** the admin's extra pills (needs agent, AI paused, needs you, Bitrix failed) and the assigned agent */
+  /** the admin's extra pills (needs agent, AI paused, needs you) and the assigned agent */
   extras?: boolean;
   /** the lead open beside the list (desktop split view) */
   selected?: boolean;

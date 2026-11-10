@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WaInbound } from '../contracts.js';
 import { getLead, listMessages } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
-import { makeDeps, seedLead, testEnv, tmpDb, type TestDeps, type TmpDb } from '../../test/helpers.js';
+import { makeDeps, testEnv, tmpDb, type TestDeps, type TmpDb } from '../../test/helpers.js';
 import { fakeSocketFactory, type FakeSocketFactory } from './fake-socket.js';
 import { createWhatsApp, POLITE_TEXT_REQUEST } from './index.js';
 
@@ -84,38 +84,6 @@ describe('createWhatsApp wiring', () => {
     expect(c.fake.last('business').sent.map((s) => s.text)).toEqual([POLITE_TEXT_REQUEST]);
     const lead = c.tmp.db.prepare('SELECT id FROM leads').get() as { id: number };
     expect(listMessages(c.tmp.db, lead.id).map((m) => m.text)).toEqual(['[voice note]', POLITE_TEXT_REQUEST]);
-  });
-
-  it('agent socket traffic never reaches the lead pipeline and no agent socket ever sends', async () => {
-    c = await setup();
-    await c.wa.sessions.link('agent:7');
-    const agentSock = c.fake.last('agent:7');
-    agentSock.emit({ type: 'open', number: '+971501111111' });
-    const lead = seedLead(c.tmp.db, { phone: PHONE, status: 'handed_over' });
-    agentSock.emit({ type: 'message', msg: incoming({ owner: 'agent:7', text: 'from the agent phone' }) });
-    await vi.advanceTimersByTimeAsync(20_000);
-    expect(c.deps.agentObserver.seen).toHaveLength(1);
-    expect(listMessages(c.tmp.db, lead.id)).toEqual([]);
-    expect(c.deps.ai.calls).toEqual([]);
-
-    await c.wa.sender.sendToLead(lead.id, 'hello', 'admin');
-    await c.wa.sender.sendToNumber('+971502223333', 'pin');
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect(agentSock.sendAttempts).toBe(0);
-    expect(c.fake.last('business').sent.map((s) => s.text)).toEqual(['hello', 'pin']);
-  });
-
-  it('with only an agent linked the business sender reports not_linked and nothing is sent', async () => {
-    const tmp = tmpDb();
-    const { deps } = makeDeps({ env: testEnv({ DATA_DIR: tmp.dir }) }, tmp);
-    const fake = fakeSocketFactory();
-    const wa = createWhatsApp(deps as AppDeps, { socketFactory: fake.factory, typingMs: [0, 0] });
-    await wa.sessions.link('agent:7');
-    fake.last('agent:7').emit({ type: 'open', number: '+971501111111' });
-    expect(wa.sender.status().status).toBe('unlinked');
-    expect(await wa.sender.sendToNumber('+971502223333', 'pin')).toEqual({ ok: false, error: 'not_linked' });
-    expect(fake.last('agent:7').sendAttempts).toBe(0);
-    c = { tmp, deps, fake, wa };
   });
 
   it('stopAll cancels pending debounce timers', async () => {

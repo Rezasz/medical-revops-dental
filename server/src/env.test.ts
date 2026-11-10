@@ -14,30 +14,48 @@ const valid = {
   LLM_PROVIDER: 'openai',
   LLM_MODEL: 'gpt-4.1-mini',
   MCP_SERVERS: '[{"name":"props","url":"https://mcp.example.com/mcp","headers":{"Authorization":"Bearer t"}}]',
-  BITRIX_WEBHOOK_URL: 'https://x.bitrix24.com/rest/1/abc',
-  BITRIX_QUALIFIED_STATUS_ID: 'IN_PROCESS',
-  BAYUT_WEBHOOK_SECRET: 'b',
-  PF_WEBHOOK_SECRET: 'p',
 };
 
 describe('parseEnv', () => {
+  it('drops the Bitrix, Bayut and Property Finder variables', () => {
+    const r = parseEnv({
+      ...valid,
+      BITRIX_WEBHOOK_URL: 'https://x.example.com/rest/1/abc',
+      BITRIX_QUALIFIED_STATUS_ID: 'IN_PROCESS',
+      BAYUT_WEBHOOK_SECRET: 'b',
+      PF_WEBHOOK_SECRET: 'p',
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    for (const key of ['BITRIX_WEBHOOK_URL', 'BITRIX_QUALIFIED_STATUS_ID', 'BAYUT_WEBHOOK_SECRET', 'PF_WEBHOOK_SECRET']) {
+      expect(r.env, key).not.toHaveProperty(key);
+    }
+  });
+
+  it('MCP_SERVERS defaults to an empty list', () => {
+    const { MCP_SERVERS: _m, ...rest } = valid;
+    const r = parseEnv(rest);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.env.MCP_SERVERS).toEqual([]);
+  });
+
   it('accepts a full environment with defaults', () => {
     const r = parseEnv(valid);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.env.AI_PAUSE_HOURS).toBe(12);
-    expect(r.env.BITRIX_WEBHOOK_URL).toBe('https://x.bitrix24.com/rest/1/abc/');
     expect(r.env.MCP_SERVERS[0]?.name).toBe('props');
     expect(r.env.DEEPINFRA_API_KEY).toBeUndefined();
   });
 
   it('names each missing variable and never echoes values', () => {
     const { ADMIN_PASSWORD: _a, SESSION_SECRET: _s, ...rest } = valid;
-    const r = parseEnv({ ...rest, PF_WEBHOOK_SECRET: '' });
+    const r = parseEnv({ ...rest, LLM_MODEL: '' });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.problems).toEqual(
-      expect.arrayContaining(['ADMIN_PASSWORD is missing', 'SESSION_SECRET is missing', 'PF_WEBHOOK_SECRET is missing']),
+      expect.arrayContaining(['ADMIN_PASSWORD is missing', 'SESSION_SECRET is missing', 'LLM_MODEL is missing']),
     );
     expect(r.problems.join(' ')).not.toContain('sk-1');
   });

@@ -33,25 +33,5 @@ export interface SocketFactoryArgs {
 /** Creates a connecting socket. The only place that knows about Baileys. */
 export type SocketFactory = (args: SocketFactoryArgs) => Promise<WaSocket>;
 
-const AGENT_OWNER = /^agent:([1-9]\d{0,9})$/;
-const AGENT_DIR = /^agent-([1-9]\d{0,9})$/;
-
-export function isWaOwner(value: unknown): value is WaOwner {
-  return value === 'business' || (typeof value === 'string' && AGENT_OWNER.test(value));
-}
-
-/** `agent:7` → `agent-7`; the directory name never contains input-controlled path parts. */
-export function authDirName(owner: WaOwner): string {
-  return owner === 'business' ? 'business' : owner.replace(':', '-');
-}
-
-export function ownerFromDirName(name: string): WaOwner | null {
-  if (name === 'business') return 'business';
-  const m = AGENT_DIR.exec(name);
-  return m ? (`agent:${Number(m[1])}` as WaOwner) : null;
-}
-
-export function agentIdOf(owner: WaOwner): number | null {
-  const m = AGENT_OWNER.exec(owner);
-  return m ? Number(m[1]) : null;
-}
+/** The directory under DATA_DIR/wa-auth holding the business session's auth state. */
+export const BUSINESS_AUTH_DIR = 'business';

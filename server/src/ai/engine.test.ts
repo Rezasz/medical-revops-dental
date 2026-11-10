@@ -143,16 +143,14 @@ describe('first message from an unknown number', () => {
     expect(deps.chatModel.requests[0]!.tools).toBeUndefined();
     expect(deps.chatModel.requests[0]!.max_tokens).toBeLessThanOrEqual(32);
     expect(deps.waSender.sent).toHaveLength(0);
-    expect(deps.bitrix.calls).toHaveLength(0);
   });
 
-  it('"yes" moves to chatting, creates the Bitrix lead and replies in the same call', async () => {
+  it('"yes" moves to chatting and replies in the same call', async () => {
     const deps = setup({ chatModel: fakeChatModel((_r, i) => (i === 0 ? say('yes') : say('Welcome! Buying or renting?'))) });
     const lead = seedLead(deps.db, { source: 'whatsapp', status: 'new' });
     inbound(deps.db, lead, 'Do you have 2BR in Marina?');
     await createAiEngine(deps).onLeadMessages(lead.id);
     expect(getLead(deps.db, lead.id)!.status).toBe('chatting');
-    expect(deps.bitrix.calls).toEqual([{ op: 'ensureLead', args: [lead.id, 'Do you have 2BR in Marina?'] }]);
     expect(deps.chatModel.requests).toHaveLength(2);
     expect(deps.chatModel.requests[1]!.tools?.map((t) => t.name)).toContain('set_category');
     expect(deps.waSender.sent.map((s) => s.text)).toEqual(['Welcome! Buying or renting?']);
@@ -192,7 +190,6 @@ describe('first message from an unknown number', () => {
     expect(getLead(deps.db, lead.id)!.status).toBe('chatting');
     expect(deps.chatModel.requests).toHaveLength(1);
     expect(deps.chatModel.requests[0]!.tools?.length).toBeGreaterThan(0);
-    expect(deps.bitrix.calls).toHaveLength(0);
     expect(deps.waSender.sent).toHaveLength(1);
   });
 });
@@ -533,7 +530,7 @@ describe('limits and errors', () => {
 describe('testChat', () => {
   const TABLES = ['leads', 'messages', 'lead_events', 'playbooks', 'settings', 'agents', 'sessions'];
 
-  it('runs local tools in memory with no database, WhatsApp or Bitrix writes', async () => {
+  it('runs local tools in memory with no database or WhatsApp writes', async () => {
     const tools = fakeTools({ props__search: { run: () => 'Unit A' } });
     const deps = setup({
       tools,
@@ -552,7 +549,6 @@ describe('testChat', () => {
     expect(TABLES.map((t) => deps.db.prepare(`SELECT * FROM ${t}`).all())).toEqual(snapshot);
     expect(getLead(deps.db, lead.id)!.collected).toEqual({});
     expect(deps.waSender.sent).toHaveLength(0);
-    expect(deps.bitrix.calls).toHaveLength(0);
     expect(deps.handover.qualified).toHaveLength(0);
     expect(res.error).toBeNull();
     expect(res.qualified).toBe(true);

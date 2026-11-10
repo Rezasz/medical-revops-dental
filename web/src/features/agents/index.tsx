@@ -1,4 +1,4 @@
-import { type Agent, type AgentInput, type AgentWithWa, type Category, type PinIssueResult } from '@contracts';
+import { type Agent, type AgentInput, type Category, type PinIssueResult } from '@contracts';
 import { KeyRound, Pencil, Plus } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api, errorMessage } from '../../lib/api';
@@ -17,10 +17,10 @@ function PinNotice({ result }: { result: PinIssueResult }) {
   return <Notice tone="error">The PIN could not be sent by WhatsApp. Try Send new PIN again.</Notice>;
 }
 
-type Editing = { kind: 'new' } | { kind: 'edit'; agent: AgentWithWa } | null;
+type Editing = { kind: 'new' } | { kind: 'edit'; agent: Agent } | null;
 
 export function AgentsPage() {
-  const [agents, setAgents] = useState<AgentWithWa[] | null>(null);
+  const [agents, setAgents] = useState<Agent[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
 
@@ -63,10 +63,7 @@ export function AgentsPage() {
   );
 }
 
-const WA_LABEL = { unlinked: 'WhatsApp not linked', waiting_qr: 'WhatsApp waiting for scan', linked: 'WhatsApp linked', logged_out: 'WhatsApp logged out' } as const;
-
-function AgentCard({ agent, onEdit, onChanged }: { agent: AgentWithWa; onEdit: () => void; onChanged: () => Promise<void> }) {
-  const [confirmUnlink, setConfirmUnlink] = useState(false);
+function AgentCard({ agent, onEdit, onChanged }: { agent: Agent; onEdit: () => void; onChanged: () => Promise<void> }) {
   const [pin, setPin] = useState<PinIssueResult | null>(null);
   const name = `${agent.first_name} ${agent.last_name}`;
   const params = { id: String(agent.id) };
@@ -75,11 +72,6 @@ function AgentCard({ agent, onEdit, onChanged }: { agent: AgentWithWa; onEdit: (
   const sendPin = useAction(async () => {
     setPin(null);
     setPin(await api('POST /api/agents/:id/pin', { params }));
-    await onChanged();
-  });
-  const unlink = useAction(async () => {
-    await api('POST /api/agents/:id/whatsapp/unlink', { params });
-    setConfirmUnlink(false);
     await onChanged();
   });
 
@@ -97,7 +89,7 @@ function AgentCard({ agent, onEdit, onChanged }: { agent: AgentWithWa; onEdit: (
             {agent.categories.map((c) => (
               <CategoryTag key={c} category={c} />
             ))}
-            {/* A demo agent is read-only and never signs in: its PIN and WhatsApp states mean nothing. */}
+            {/* A demo agent is read-only and never signs in: its PIN state means nothing. */}
             {agent.demo ? (
               <Tag tone="plum">Demo</Tag>
             ) : (
@@ -105,9 +97,6 @@ function AgentCard({ agent, onEdit, onChanged }: { agent: AgentWithWa; onEdit: (
                 {!agent.active && <Tag tone="orange">Inactive</Tag>}
                 {agent.pin_void && <Tag tone="orange">PIN void</Tag>}
                 {locked && <Tag tone="red">Locked until {fullTime(locked)}</Tag>}
-                <Tag tone={agent.wa.status === 'linked' ? 'green' : 'orange'} title={agent.wa.linked_number ?? undefined}>
-                  {WA_LABEL[agent.wa.status]}
-                </Tag>
               </>
             )}
           </div>
@@ -136,31 +125,6 @@ function AgentCard({ agent, onEdit, onChanged }: { agent: AgentWithWa; onEdit: (
       )}
       {pin && !pin.ok && <PinNotice result={pin} />}
       {sendPin.error && <Notice tone="error">{sendPin.error}</Notice>}
-      {unlink.error && <Notice tone="error">{unlink.error}</Notice>}
-
-      {confirmUnlink ? (
-        <Notice tone="warn">
-          <div className="stack">
-            <span>Unlink {agent.first_name}'s WhatsApp? Their chats stop being recorded.</span>
-            <div className="btn-row">
-              <Button variant="danger" busy={unlink.busy} onClick={() => void unlink.run()}>
-                Yes, unlink
-              </Button>
-              <Button variant="ghost" onClick={() => setConfirmUnlink(false)}>
-                Cancel
-              </Button>
-            </div>
-          </div>
-        </Notice>
-      ) : (
-        agent.wa.status !== 'unlinked' && (
-          <div className="btn-row">
-            <Button small variant="ghost" onClick={() => setConfirmUnlink(true)}>
-              Unlink WhatsApp
-            </Button>
-          </div>
-        )
-      )}
     </Card>
   );
 }
@@ -171,9 +135,6 @@ interface FormState {
   email: string;
   whatsapp: string;
   categories: Category[];
-  bitrix_user_id: string;
-  bayut_agent_ref: string;
-  pf_agent_ref: string;
   active: boolean;
 }
 
@@ -186,9 +147,6 @@ function toInput(f: FormState): AgentInput {
     email: blankToNull(f.email),
     whatsapp: f.whatsapp.trim(),
     categories: f.categories,
-    bitrix_user_id: blankToNull(f.bitrix_user_id),
-    bayut_agent_ref: blankToNull(f.bayut_agent_ref),
-    pf_agent_ref: blankToNull(f.pf_agent_ref),
     active: f.active,
   };
 }
@@ -200,9 +158,6 @@ function AgentForm({ agent, onDone }: { agent: Agent | null; onDone: () => void 
     email: agent?.email ?? '',
     whatsapp: agent?.whatsapp ?? '',
     categories: agent?.categories ?? [],
-    bitrix_user_id: agent?.bitrix_user_id ?? '',
-    bayut_agent_ref: agent?.bayut_agent_ref ?? '',
-    pf_agent_ref: agent?.pf_agent_ref ?? '',
     active: agent?.active ?? true,
   });
   const [created, setCreated] = useState<{ agent: Agent; pin: PinIssueResult } | null>(null);
@@ -284,9 +239,6 @@ function AgentForm({ agent, onDone }: { agent: Agent | null; onDone: () => void 
               ))}
             </div>
           </div>
-          <Field label="Bitrix user id" value={f.bitrix_user_id} onChange={(v) => set('bitrix_user_id', v)} autoComplete="off" />
-          <Field label="Bayut agent id" value={f.bayut_agent_ref} onChange={(v) => set('bayut_agent_ref', v)} autoComplete="off" />
-          <Field label="Property Finder agent id" value={f.pf_agent_ref} onChange={(v) => set('pf_agent_ref', v)} autoComplete="off" />
           <Toggle checked={f.active} onChange={(v) => set('active', v)} label="Active" />
           {save.error && <Notice tone="error">{save.error}</Notice>}
           <div className="btn-row">

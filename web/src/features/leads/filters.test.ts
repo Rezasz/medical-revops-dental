@@ -34,12 +34,11 @@ describe('queryFromSearch', () => {
 });
 
 describe('leadPills', () => {
-  const base = { status: 'chatting' as const, ai_paused: false, attention_reason: null, bitrix_sync_error: null };
+  const base = { status: 'chatting' as const, ai_paused: false, attention_reason: null };
   it('has none for a quiet lead', () => expect(leadPills(base)).toEqual([]));
   it('derives all pills in order, with titles', () => {
-    const pills = leadPills({ status: 'needs_agent', ai_paused: true, attention_reason: 'angry: wants a call', bitrix_sync_error: 'HTTP 500' });
-    expect(pills.map((p) => p.label)).toEqual(['Needs agent', 'AI paused', 'Needs you', 'Bitrix sync failed']);
+    const pills = leadPills({ status: 'needs_agent', ai_paused: true, attention_reason: 'angry: wants a call' });
+    expect(pills.map((p) => p.label)).toEqual(['Needs agent', 'AI paused', 'Needs you']);
     expect(pills[2]?.title).toBe('angry: wants a call');
-    expect(pills[3]?.title).toBe('HTTP 500');
   });
 });

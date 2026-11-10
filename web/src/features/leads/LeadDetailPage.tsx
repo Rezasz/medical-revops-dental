@@ -43,7 +43,6 @@ function Detail({ detail, onChange, loadError, params }: {
     onChange(await api('POST /api/leads/:id/personal', { params }));
     setConfirmPersonal(false);
   });
-  const retry = useAction(async () => onChange(await api('POST /api/leads/:id/bitrix-retry', { params })));
 
   const aiLine = ai_paused ? 'AI paused' : lead.status === 'chatting' ? 'AI replying' : STATUS_LABELS[lead.status];
 
@@ -66,20 +65,9 @@ function Detail({ detail, onChange, loadError, params }: {
 
       {loadError && <Notice tone="error">{loadError}</Notice>}
       {lead.demo && (
-        <Notice>Demo lead: made up to show the app with a real listing. Nothing is sent to it, and it is not in Bitrix or the reports.</Notice>
+        <Notice>Demo lead: made up to show the app. Nothing is sent to it, and it is not in the reports.</Notice>
       )}
       {lead.attention_reason && <Notice tone="warn">Needs you: {lead.attention_reason}</Notice>}
-      {lead.bitrix_sync_error && (
-        <Notice tone="error">
-          <div className="row">
-            <span className="spacer">Bitrix sync failed – {lead.bitrix_sync_error}</span>
-            <Button small variant="secondary" busy={retry.busy} onClick={() => void retry.run()}>
-              Retry
-            </Button>
-          </div>
-          {retry.error && <div>{retry.error}</div>}
-        </Notice>
-      )}
 
       {fields.length > 0 && (
         <div className="chat-details">

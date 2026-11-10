@@ -1,5 +1,5 @@
 import type { PlaybookInput } from '@contracts';
-import { ArrowUp, Ban, Mail, Pause, RefreshCw, RotateCw, Sparkles, User, type LucideIcon } from 'lucide-react';
+import { ArrowUp, Ban, Mail, Pause, RotateCw, Sparkles, User, type LucideIcon } from 'lucide-react';
 import { useMemo, useState, type KeyboardEvent } from 'react';
 import { buildFlow, EVENT_RADIUS, FONT, GATEWAY_RADIUS, LANE_LABEL_W, ROW_HEIGHT, SUBPROCESS_HEAD, type FlowNode } from './flow';
 
@@ -11,7 +11,6 @@ const TASK_ICONS: Record<string, LucideIcon> = {
   'needs-agent': Mail,
   assign: User,
   handover: Mail,
-  bitrix: RefreshCw,
   contacted: User,
   viewing: User,
 };

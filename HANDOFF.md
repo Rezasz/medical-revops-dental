@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation
-next: FD-1 review · FD-8 re-review · FD-27 fix 1, then merges, then FD-2 · FD-4, then FD-3
-tests: main · server 809/809 (+2 skipped) · web 104/104 · smoke 2/2 (2026-11-10 07:09)
-updated: 2026-11-10 07:09 +04
+next: FD-2 · FD-4 dispatching, FD-27 fix 1 running, then FD-3
+tests: main · server 590/590 · web 87/87 · smoke 2/2 (2026-11-10 07:11)
+updated: 2026-11-10 07:11 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -26,9 +26,8 @@ built as an Artifact from HANDOFF, the plan's task index and git (data script in
 reuse-map.md).
 
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`, all from `02d1e55`):
-- FD-1 · Remove the real-estate integrations — implementer done 06:55 (`.agents/FD-1/report.md`, commit `6c587ba`);
-  review by `reviewer` id `ae815f762942150c0`, dispatched 07:00 (progress `.agents/FD-1/review-progress.md`; throwaway worktrees
-  `~/Developer/fd1-base`, `~/Developer/fd1-plants` — remove if left behind, never merge).
+- FD-1 · merged 07:11 (review APPROVED, `.agents/FD-1/review.md`; README drops the four variables; quick gate on
+  main green: server 590/590, web 87/87, smoke 2/2 — the 2 skipped portal suites went with FD-1).
 - FD-8 · merged 07:09 (re-review APPROVED, `.agents/FD-8/fix1-review.md`; quick gate on main green).
 - FD-27 · Guardrail detectors and plants runner (SEC) — review 06:59 CHANGES REQUIRED (`.agents/FD-27/review.md`:
   emergency misses, narrow outbound detectors, runner has no baseline run); fix round 1 of 2 by a fresh
@@ -63,7 +62,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 |---|---|---|---|---|
 | FD-S | Design (spec) and consultant approval | done | 2026-11-10 05:23 | 2026-11-10 06:14 |
 | FD-P | Implementation plan | done | 2026-11-10 06:14 | 2026-11-10 06:34 |
-| FD-1 | Remove the real-estate integrations | review | 2026-11-10 06:34 | |
+| FD-1 | Remove the real-estate integrations | done | 2026-11-10 06:34 | 2026-11-10 07:11 |
 | FD-2 | Contracts by area, route registry, union merge | todo | | |
 | FD-3 | Clock, practice profile and local time, US phone region, fictional-data mode | todo | | |
 | FD-4 | Theme (light/dark), brand and navigation shell | todo | | |
@@ -234,6 +233,13 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   false one costs one handoff.
 
 ## Follow-ups
+- 2026-11-10 · FD-1 review minors (dead code and stale comments, no behaviour): Baileys `readOnly` path
+  (`wa/socket.ts:27-29`, `wa/baileys.ts:18,48,55-70`, `wa/fake-socket.ts`) and agent-privacy branches
+  (`wa/baileys.ts:129-130,175-176,192`); `wa/sessions.ts:49` `authDir(_owner)`; `wa/sessions.ts:271-275` dead
+  try/catch; `db/leads.ts:51` unused `insertLeadEvent` export; `routes/leads.ts:11` unused `LeadStatus` import;
+  `contracts.ts:42,139,359,439` portal/observer comments; three blank lines at `web/src/features/settings/index.tsx:210`.
+  Fold into FD-15 (channels touch `wa/`) or a small cleanup task. Demo leads still count in Reports with no way to
+  remove them (`reports/queries.ts:36`) — FD-22 retires the flag.
 - 2026-11-10 · FD-1: `docs/spec.md` and `docs/playbook-gpt.md` are Prima-era documents that still describe Bitrix and
   the portals — archive them in the final README/HANDOFF rewrite.
 - 2026-11-10 · FD-8 review minor 4: the mock's birth dates are anchored to 2026-11-10, so moving the demo date

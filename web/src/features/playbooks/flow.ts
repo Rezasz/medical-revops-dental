@@ -155,7 +155,7 @@ export function buildFlow(playbook: Pick<PlaybookInput, 'label' | 'fields' | 'op
   // Lane 3: the server finds an agent, or asks the admin for one.
   top += lane2H;
   const g2Y = top + 20 + GATE_R;
-  nodes.push({ kind: 'gateway', id: 'g-agent', x: MAIN_X, y: g2Y, labelSide: 'left', label: ['Agent found?', "portal's agent,", 'else round robin'] });
+  nodes.push({ kind: 'gateway', id: 'g-agent', x: MAIN_X, y: g2Y, labelSide: 'left', label: ['Agent found?', 'by round robin'] });
   edges.push({ id: 'e-qualified', points: [[MAIN_X, qualY + TASK_H], [MAIN_X, g2Y - GATE_R]] });
   const needY = g2Y + GATE_R + 8;
   task('needs-agent', 'send', SIDE_X, needY, SIDE_W, 'Needs agent', 'admin alerted on WhatsApp');
@@ -166,17 +166,14 @@ export function buildFlow(playbook: Pick<PlaybookInput, 'label' | 'fields' | 'op
   task('handover', 'send', MAIN_X, assignY, MAIN_W, 'Hand over', 'agent and lead messaged; AI stops', `To the lead:\n${playbook.handover_message_to_lead}\n\nTo the agent:\n${playbook.agent_message_template}`);
   edges.push({ id: 'e-agent-yes', label: 'yes', points: [[MAIN_X, g2Y + GATE_R], [MAIN_X, assignY]] });
   edges.push({ id: 'e-assign', points: [[SIDE_X - SIDE_W / 2, assignY + TASK_H / 2], [MAIN_X + MAIN_W / 2, assignY + TASK_H / 2]] });
-  const bitrixY = assignY + TASK_H + 22;
-  task('bitrix', 'task', MAIN_X, bitrixY, MAIN_W, 'Update Bitrix24', 'lead marked qualified');
-  edges.push({ id: 'e-handover', points: [[MAIN_X, assignY + TASK_H], [MAIN_X, bitrixY]] });
-  const lane3H = bitrixY + TASK_H + 18 - top;
+  const lane3H = assignY + TASK_H + 18 - top;
   lanes.push({ id: 'lane-team', title: 'Lead Desk', y: top, h: lane3H, tone: 'teal' });
 
   // Lane 4: the agent's part.
   top += lane3H;
   const contactedY = top + 20;
-  task('contacted', 'task', MAIN_X, contactedY, MAIN_W, 'Contacted', "agent's first message, or set by the agent");
-  edges.push({ id: 'e-bitrix', points: [[MAIN_X, bitrixY + TASK_H], [MAIN_X, contactedY]] });
+  task('contacted', 'task', MAIN_X, contactedY, MAIN_W, 'Contacted', 'set by the agent');
+  edges.push({ id: 'e-handover', points: [[MAIN_X, assignY + TASK_H], [MAIN_X, contactedY]] });
   const viewingY = contactedY + TASK_H + 22;
   task('viewing', 'task', MAIN_X, viewingY, MAIN_W, 'Viewing', 'set by the agent');
   edges.push({ id: 'e-contacted', points: [[MAIN_X, contactedY + TASK_H], [MAIN_X, viewingY]] });

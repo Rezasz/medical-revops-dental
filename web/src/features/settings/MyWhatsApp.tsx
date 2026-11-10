@@ -5,8 +5,8 @@ import { Button, Card, Notice, Spinner, Tag, useAction } from '../../ui';
 import './settings.css';
 import { POLL_MS, shouldPoll, waView } from './waState';
 
-/** The signed-in user's own WhatsApp link: QR while waiting, Linked as … once scanned. */
-export function MyWhatsApp({ role }: { role: 'admin' | 'agent' }) {
+/** The business WhatsApp link (admin only): QR while waiting, Linked as … once scanned. */
+export function MyWhatsApp() {
   const [me, setMe] = useState<WaMeResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [confirmUnlink, setConfirmUnlink] = useState(false);
@@ -103,7 +103,7 @@ export function MyWhatsApp({ role }: { role: 'admin' | 'agent' }) {
             {confirmUnlink ? (
               <Notice tone="warn">
                 <div className="stack">
-                  <span>Unlink this WhatsApp? {role === 'admin' ? 'The AI stops answering leads until it is linked again.' : 'Your chats stop being recorded.'}</span>
+                  <span>Unlink this WhatsApp? The AI stops answering leads until it is linked again.</span>
                   <div className="btn-row">
                     <Button variant="danger" busy={unlink.busy} onClick={() => void unlink.run()}>
                       Yes, unlink
@@ -135,11 +135,6 @@ export function MyWhatsApp({ role }: { role: 'admin' | 'agent' }) {
           </>
         )}
 
-        {role === 'agent' && (
-          <p className="muted small" style={{ margin: 0 }}>
-            Read-only: the app only records your chats with the leads assigned to you. It never sends from your number.
-          </p>
-        )}
         {link.error && <Notice tone="error">{link.error}</Notice>}
         {unlink.error && <Notice tone="error">{unlink.error}</Notice>}
       </div>

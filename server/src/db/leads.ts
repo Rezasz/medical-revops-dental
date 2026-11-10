@@ -25,8 +25,6 @@ export interface LeadRow {
   listing_ref: string | null;
   portal_agent_ref: string | null;
   agent_id: number | null;
-  bitrix_lead_id: string | null;
-  bitrix_sync_error: string | null;
   opening_sent_at: string | null;
   ai_paused_until: string | null;
   demo: number;
@@ -37,7 +35,7 @@ export interface LeadRow {
 
 /** Column list for SELECTs that leave out raw_payload. */
 export const LEAD_COLUMNS = `id, source, external_id, name, phone, email, category, status, attention_reason,
-  collected, summary, listing_ref, portal_agent_ref, agent_id, bitrix_lead_id, bitrix_sync_error,
+  collected, summary, listing_ref, portal_agent_ref, agent_id,
   opening_sent_at, ai_paused_until, demo, created_at, updated_at`;
 
 export function rowToLead(row: Omit<LeadRow, 'raw_payload'> & { raw_payload?: string | null }): Lead {
@@ -237,8 +235,6 @@ export function updateLeadFields(
       | 'email'
       | 'category'
       | 'summary'
-      | 'bitrix_lead_id'
-      | 'bitrix_sync_error'
       | 'opening_sent_at'
       | 'listing_ref'
       | 'portal_agent_ref'
@@ -252,8 +248,6 @@ export function updateLeadFields(
     'email',
     'category',
     'summary',
-    'bitrix_lead_id',
-    'bitrix_sync_error',
     'opening_sent_at',
     'listing_ref',
     'portal_agent_ref',

@@ -21,7 +21,6 @@ await app.listen({ host: '0.0.0.0', port: env.PORT });
 
 await deps.tools.start().catch((err: unknown) => log.error({ err }, 'mcp start failed'));
 await deps.waSessions.restoreAll().catch((err: unknown) => log.error({ err }, 'whatsapp restore failed'));
-await deps.portals.resumePending().catch((err: unknown) => log.error({ err }, 'portal resume failed'));
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, async () => {

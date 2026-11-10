@@ -22,7 +22,6 @@ const ROUTES = [
   { method: 'POST', url: '/api/settings/llm/check', payload: { provider: 'openai', model: 'x' } },
   { method: 'PUT', url: '/api/settings/auto-assign', payload: { enabled: true } },
   { method: 'PUT', url: '/api/settings/ignore-numbers', payload: { numbers: [] } },
-  { method: 'POST', url: '/api/settings/bitrix/test', payload: {} },
 ] as const;
 
 describe('settings routes are admin only', () => {
@@ -177,14 +176,5 @@ describe('PUT /api/settings/ignore-numbers', () => {
     await t.app.inject({ method: 'PUT', url: '/api/settings/ignore-numbers', headers: { cookie }, payload: { numbers: ['0501234567'] } });
     const res = await t.app.inject({ method: 'PUT', url: '/api/settings/ignore-numbers', headers: { cookie }, payload: { numbers: [] } });
     expect(res.json<SettingsResponse>().ignore_numbers).toEqual([]);
-  });
-});
-
-describe('POST /api/settings/bitrix/test', () => {
-  it('passes the Bitrix test result through', async () => {
-    const { t, cookie } = await admin();
-    t.deps.bitrix.test = async () => ({ ok: false, error: 'Bitrix crm.lead.fields: ACCESS_DENIED' });
-    const res = await t.app.inject({ method: 'POST', url: '/api/settings/bitrix/test', headers: { cookie } });
-    expect(res.json()).toEqual({ ok: false, error: 'Bitrix crm.lead.fields: ACCESS_DENIED' });
   });
 });

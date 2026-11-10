@@ -5,7 +5,6 @@ import { createWaSender, createSentIds } from './sender.js';
 import { createWaSessions } from './sessions.js';
 import type { SocketFactory } from './socket.js';
 
-export { MAX_SESSIONS, SessionLimitError } from './sessions.js';
 export { POLITE_TEXT_REQUEST } from './inbound.js';
 
 /** Test seams; production passes none. */
@@ -16,7 +15,6 @@ export interface WhatsAppOpts {
   maxPerMinute?: number;
   minChatGapMs?: number;
   maxQueue?: number;
-  maxSessions?: number;
   reconnectBaseMs?: number;
   reconnectMaxMs?: number;
   random?: () => number;
@@ -41,7 +39,6 @@ export function createWhatsApp(deps: AppDeps, opts: WhatsAppOpts = {}): { sessio
   const manager = createWaSessions(deps, {
     socketFactory,
     onBusinessMessage: (msg) => inbound.handle(msg),
-    ...(opts.maxSessions !== undefined && { maxSessions: opts.maxSessions }),
     ...(opts.reconnectBaseMs !== undefined && { reconnectBaseMs: opts.reconnectBaseMs }),
     ...(opts.reconnectMaxMs !== undefined && { reconnectMaxMs: opts.reconnectMaxMs }),
   });

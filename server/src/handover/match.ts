@@ -1,35 +1,11 @@
 import { type Agent, type Category, type Lead, type LeadSource } from '../contracts.js';
 import { waLink } from '../lib/phone.js';
-import { parsePortalAgentRef } from '../lib/portalRef.js';
 
 export const SOURCE_LABELS: Record<LeadSource, string> = {
   bayut: 'Bayut',
   propertyfinder: 'Property Finder',
   whatsapp: 'WhatsApp',
 };
-
-/**
- * The active agent a portal lead was addressed to: portal agent id first (bayut_agent_ref or
- * pf_agent_ref depending on the source), then email, then phone. A WhatsApp lead has no portal agent.
- */
-export function matchPortalAgent(agents: Agent[], source: LeadSource, portalAgentRef: string | null): Agent | null {
-  if (source === 'whatsapp') return null;
-  const ref = parsePortalAgentRef(portalAgentRef);
-  const active = agents.filter((a) => a.active && !a.demo);
-  if (ref.id) {
-    const byId = active.find((a) => (source === 'bayut' ? a.bayut_agent_ref : a.pf_agent_ref) === ref.id);
-    if (byId) return byId;
-  }
-  if (ref.email) {
-    const byEmail = active.find((a) => a.email?.toLowerCase() === ref.email);
-    if (byEmail) return byEmail;
-  }
-  if (ref.phone) {
-    const byPhone = active.find((a) => a.whatsapp === ref.phone);
-    if (byPhone) return byPhone;
-  }
-  return null;
-}
 
 /** Oldest last_assigned_at first (never-assigned agents first), then lowest id. */
 export function pickRoundRobin(agents: Agent[], category: Category): Agent | null {

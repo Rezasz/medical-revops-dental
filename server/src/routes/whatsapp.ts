@@ -1,23 +1,12 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { SessionUser, WaMeResponse, WaOwner, WaSessionView } from '../contracts.js';
-import { getAgent } from '../db/index.js';
+import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { WaMeResponse, WaSessionView } from '../contracts.js';
 import type { AppDeps } from '../deps.js';
-import { requireUser, sendError } from '../http.js';
-import { SessionLimitError } from '../wa/sessions.js';
-
-/** The session owner is a function of who is signed in and nothing else: no param, query or body is read. */
-function ownerOf(user: SessionUser): WaOwner {
-  return user.role === 'admin' ? 'business' : `agent:${user.agent_id}`;
-}
+import { requireAdmin } from '../http.js';
 
 export async function whatsappRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
-  function expectedNumber(user: SessionUser): string | null {
-    return user.role === 'admin' ? deps.env.WA_BUSINESS_NUMBER : (getAgent(deps.db, user.agent_id)?.whatsapp ?? null);
-  }
-
-  function respond(reply: FastifyReply, user: SessionUser, view: WaSessionView): FastifyReply {
-    const expected = expectedNumber(user);
-    if (expected === null) return sendError(reply, 404, 'not_found');
+  // The only session is the business number's, so no param, query or body names an owner.
+  function respond(reply: FastifyReply, view: WaSessionView): FastifyReply {
+    const expected = deps.env.WA_BUSINESS_NUMBER;
     const body: WaMeResponse = {
       ...view,
       expected_number: expected,
@@ -29,23 +18,13 @@ export async function whatsappRoutes(app: FastifyInstance, deps: AppDeps): Promi
   // A page that keeps hitting link/unlink would otherwise spawn sockets without bound.
   const writeLimit = { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } };
 
-  app.get('/api/whatsapp/me', { preHandler: requireUser }, async (req: FastifyRequest, reply) => {
-    const user = req.user!;
-    return respond(reply, user, deps.waSessions.status(ownerOf(user)));
-  });
+  app.get('/api/whatsapp/me', { preHandler: requireAdmin }, async (_req, reply) => respond(reply, deps.waSessions.status('business')));
 
-  app.post('/api/whatsapp/me/link', { preHandler: requireUser, ...writeLimit }, async (req, reply) => {
-    const user = req.user!;
-    try {
-      return respond(reply, user, await deps.waSessions.link(ownerOf(user)));
-    } catch (err) {
-      if (err instanceof SessionLimitError) return sendError(reply, 409, 'session_limit', 'At most 25 WhatsApp sessions can be linked.');
-      throw err;
-    }
-  });
+  app.post('/api/whatsapp/me/link', { preHandler: requireAdmin, ...writeLimit }, async (_req, reply) =>
+    respond(reply, await deps.waSessions.link('business')),
+  );
 
-  app.post('/api/whatsapp/me/unlink', { preHandler: requireUser, ...writeLimit }, async (req, reply) => {
-    const user = req.user!;
-    return respond(reply, user, await deps.waSessions.unlink(ownerOf(user)));
-  });
+  app.post('/api/whatsapp/me/unlink', { preHandler: requireAdmin, ...writeLimit }, async (_req, reply) =>
+    respond(reply, await deps.waSessions.unlink('business')),
+  );
 }

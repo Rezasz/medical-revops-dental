@@ -12,9 +12,6 @@ export interface AgentRow {
   pin_locked_until: string | null;
   pin_lockouts_24h: string;
   categories: string;
-  bitrix_user_id: string | null;
-  bayut_agent_ref: string | null;
-  pf_agent_ref: string | null;
   active: number;
   last_assigned_at: string | null;
   created_at: string;
@@ -30,9 +27,6 @@ export function rowToAgent(row: AgentRow): Agent {
     email: row.email,
     whatsapp: row.whatsapp,
     categories: parseJson<Category[]>(row.categories, []),
-    bitrix_user_id: row.bitrix_user_id,
-    bayut_agent_ref: row.bayut_agent_ref,
-    pf_agent_ref: row.pf_agent_ref,
     active: row.active === 1,
     last_assigned_at: row.last_assigned_at,
     created_at: row.created_at,

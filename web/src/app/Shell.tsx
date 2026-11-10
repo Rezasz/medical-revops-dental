@@ -1,4 +1,4 @@
-import { BarChart3, BookOpen, Building2, ChevronLeft, Inbox, ListChecks, Settings, Users, type LucideIcon } from 'lucide-react';
+import { BarChart3, BookOpen, ChevronLeft, Inbox, ListChecks, Settings, Users, type LucideIcon } from 'lucide-react';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, navigate, usePathname } from './router';
@@ -13,14 +13,12 @@ export const ADMIN_TABS: Tab[] = [
   { to: '/leads', label: 'Leads', icon: Inbox },
   { to: '/agents', label: 'Agents', icon: Users },
   { to: '/playbooks', label: 'Playbooks', icon: BookOpen },
-  { to: '/inventory', label: 'Inventory', icon: Building2 },
   { to: '/reports', label: 'Reports', icon: BarChart3 },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
 export const AGENT_TABS: Tab[] = [
   { to: '/my-leads', label: 'My leads', icon: ListChecks },
-  { to: '/inventory', label: 'Inventory', icon: Building2 },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 

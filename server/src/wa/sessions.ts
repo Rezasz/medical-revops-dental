@@ -1,27 +1,17 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import QRCode from 'qrcode';
 import type { WaInbound, WaOwner, WaSessions, WaSessionStatus, WaSessionView } from '../contracts.js';
 import { nowIso } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
-import { agentIdOf, authDirName, isWaOwner, ownerFromDirName, type SocketEvent, type SocketFactory, type WaSocket } from './socket.js';
-
-export const MAX_SESSIONS = 25;
+import { BUSINESS_AUTH_DIR, type SocketEvent, type SocketFactory, type WaSocket } from './socket.js';
 
 export interface WaSessionsOpts {
   socketFactory: SocketFactory;
   /** Every message of the business socket; the inbound pipeline. */
   onBusinessMessage(msg: WaInbound): Promise<void>;
-  maxSessions?: number;
   reconnectBaseMs?: number;
   reconnectMaxMs?: number;
-}
-
-/** Thrown by link() when 25 owners already have a live session. */
-export class SessionLimitError extends Error {
-  constructor() {
-    super('session_limit');
-  }
 }
 
 interface Entry {
@@ -51,13 +41,12 @@ export interface SessionManager extends WaSessions {
 }
 
 export function createWaSessions(deps: AppDeps, opts: WaSessionsOpts): SessionManager {
-  const maxSessions = opts.maxSessions ?? MAX_SESSIONS;
   const baseMs = opts.reconnectBaseMs ?? 2_000;
   const maxMs = opts.reconnectMaxMs ?? 60_000;
   const authRoot = join(deps.env.DATA_DIR, 'wa-auth');
   const entries = new Map<WaOwner, Entry>();
 
-  const authDir = (owner: WaOwner): string => join(authRoot, authDirName(owner));
+  const authDir = (_owner: WaOwner): string => join(authRoot, BUSINESS_AUTH_DIR);
   const wipeAuth = (owner: WaOwner): void => rmSync(authDir(owner), { recursive: true, force: true });
 
   function readRow(owner: WaOwner): SessionRow | null {
@@ -101,16 +90,6 @@ export function createWaSessions(deps: AppDeps, opts: WaSessionsOpts): SessionMa
     return { owner, status, qr_data_url: null, linked_number: status === 'linked' ? (row?.linked_number ?? null) : null };
   }
 
-  function liveOwners(): Set<WaOwner> {
-    const live = new Set<WaOwner>();
-    for (const r of deps.db.prepare(`SELECT owner FROM wa_sessions WHERE status IN ('waiting_qr', 'linked')`).all() as { owner: WaOwner }[]) live.add(r.owner);
-    for (const e of entries.values()) {
-      if (e.status === 'waiting_qr' || e.status === 'linked') live.add(e.owner);
-      else live.delete(e.owner);
-    }
-    return live;
-  }
-
   function hasPairedCreds(owner: WaOwner): boolean {
     try {
       const creds = JSON.parse(readFileSync(join(authDir(owner), 'creds.json'), 'utf8')) as { me?: unknown };
@@ -123,15 +102,7 @@ export function createWaSessions(deps: AppDeps, opts: WaSessionsOpts): SessionMa
   function route(e: Entry, msg: WaInbound): void {
     // Owner comes from the socket the message arrived on, never from the adapter's payload.
     const m: WaInbound = { ...msg, owner: e.owner };
-    if (e.owner === 'business') {
-      opts.onBusinessMessage(m).catch((err: unknown) => deps.log.error({ owner: e.owner, err: errName(err) }, 'business message failed'));
-      return;
-    }
-    const agentId = agentIdOf(e.owner);
-    if (agentId === null) return;
-    // Handed over untouched, before any storing or logging: LD-14 decides what to keep.
-    // No owner on the line: it would record that this agent had a message, whatever the chat was.
-    deps.agentObserver.onAgentMessage(agentId, m).catch((err: unknown) => deps.log.error({ err: errName(err) }, 'agent observer failed'));
+    opts.onBusinessMessage(m).catch((err: unknown) => deps.log.error({ owner: e.owner, err: errName(err) }, 'business message failed'));
   }
 
   function scheduleReconnect(e: Entry): void {
@@ -213,12 +184,10 @@ export function createWaSessions(deps: AppDeps, opts: WaSessionsOpts): SessionMa
     const socket = await opts.socketFactory({
       owner: e.owner,
       authDir: authDir(e.owner),
-      readOnly: e.owner !== 'business',
+      readOnly: false,
       onEvent: (ev) => {
         onEvent(e, generation, ev).catch((err: unknown) => {
-          // A message on an agent's phone is private: the line names neither the owner nor the agent.
-          if (ev.type === 'message' && e.owner !== 'business') deps.log.error({ err: errName(err) }, 'agent whatsapp message failed');
-          else deps.log.error({ owner: e.owner, err: errName(err) }, 'whatsapp event failed');
+          deps.log.error({ owner: e.owner, err: errName(err) }, 'whatsapp event failed');
         });
       },
     });
@@ -258,12 +227,10 @@ export function createWaSessions(deps: AppDeps, opts: WaSessionsOpts): SessionMa
     },
 
     async link(owner) {
-      if (!isWaOwner(owner)) throw new Error('invalid_owner');
+      if (owner !== 'business') throw new Error('invalid_owner');
       const e = entryFor(owner);
       if (e.starting) await e.starting.catch(() => {});
       if (e.status === 'linked' || (e.status === 'waiting_qr' && e.socket)) return toView(owner);
-      const live = liveOwners();
-      if (!live.has(owner) && live.size >= maxSessions) throw new SessionLimitError();
       await start(e, hasPairedCreds(owner) ? 'linked' : 'waiting_qr');
       return toView(owner);
     },
@@ -272,7 +239,7 @@ export function createWaSessions(deps: AppDeps, opts: WaSessionsOpts): SessionMa
     status: toView,
 
     async unlink(owner) {
-      if (!isWaOwner(owner)) throw new Error('invalid_owner');
+      if (owner !== 'business') throw new Error('invalid_owner');
       const e = entryFor(owner);
       // Bump first: the close event our own logout triggers must not be read as WhatsApp's.
       e.generation += 1;
@@ -294,28 +261,17 @@ export function createWaSessions(deps: AppDeps, opts: WaSessionsOpts): SessionMa
     },
 
     async restoreAll() {
-      if (!existsSync(authRoot)) return;
-      const owners = readdirSync(authRoot)
-        .map(ownerFromDirName)
-        .filter((o): o is WaOwner => o !== null)
-        .sort((a, b) => (a === 'business' ? -1 : b === 'business' ? 1 : a.localeCompare(b)));
-      let restored = 0;
-      for (const owner of owners) {
-        if (!hasPairedCreds(owner)) {
-          // A QR that was never scanned leaves a creds-less directory behind.
-          wipeAuth(owner);
-          continue;
-        }
-        if (restored >= maxSessions) {
-          deps.log.warn({ owner }, 'whatsapp session limit reached, not restoring');
-          continue;
-        }
-        restored += 1;
-        try {
-          await start(entryFor(owner), 'linked');
-        } catch (err: unknown) {
-          deps.log.error({ owner, err: errName(err) }, 'whatsapp restore failed');
-        }
+      // Directories of other owners (agent sessions of earlier versions) are left alone.
+      if (!existsSync(authDir('business'))) return;
+      if (!hasPairedCreds('business')) {
+        // A QR that was never scanned leaves a creds-less directory behind.
+        wipeAuth('business');
+        return;
+      }
+      try {
+        await start(entryFor('business'), 'linked');
+      } catch (err: unknown) {
+        deps.log.error({ owner: 'business', err: errName(err) }, 'whatsapp restore failed');
       }
     },
 

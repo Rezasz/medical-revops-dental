@@ -1,5 +1,5 @@
-import type { CheckResult, DemoLeadsResponse, LlmProvider, SettingsResponse } from '@contracts';
-import { Database, FlaskConical, Server, Shuffle, Sparkles, UserRoundPlus, UserX } from 'lucide-react';
+import type { CheckResult, LlmProvider, SettingsResponse } from '@contracts';
+import { FlaskConical, Server, Shuffle, Sparkles, UserX } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from '../../app/router';
 import { useSession } from '../../app/session';
@@ -19,8 +19,6 @@ export function SettingsPage() {
       <div className="stack">
         <SectionLabel>This device</SectionLabel>
         <NotificationsRow />
-        <SectionLabel>WhatsApp</SectionLabel>
-        <MyWhatsApp role="agent" />
         <Card>
           <Button variant="secondary" block onClick={() => void signOut()}>
             Sign out
@@ -49,7 +47,7 @@ function AdminSettings({ onSignOut }: { onSignOut: () => void }) {
     return (
       <div className="stack">
         <SectionLabel>WhatsApp</SectionLabel>
-        <MyWhatsApp role="admin" />
+        <MyWhatsApp />
         {loadError ? <Notice tone="error">{loadError}</Notice> : <Spinner />}
       </div>
     );
@@ -62,13 +60,11 @@ function AdminSettings({ onSignOut }: { onSignOut: () => void }) {
       <LlmCard settings={settings} onSaved={setSettings} />
       <McpCard settings={settings} />
       <PlaygroundRow />
-      <BitrixCard />
       <SectionLabel>WhatsApp</SectionLabel>
-      <MyWhatsApp role="admin" />
+      <MyWhatsApp />
       <IgnoreCard settings={settings} onSaved={setSettings} />
       <SectionLabel>Leads</SectionLabel>
       <AutoAssignCard settings={settings} onChange={setSettings} />
-      <DemoLeadsCard />
       <Card>
         <Button variant="secondary" block onClick={onSignOut}>
           Sign out
@@ -161,13 +157,13 @@ function AutoAssignCard({ settings, onChange }: { settings: SettingsResponse; on
       icon={Shuffle}
       tone="teal"
       title="Auto-assign"
-      sub="Round-robin when no portal agent matches"
+      sub="Round-robin among the agents for the lead's type"
       right={
         <Toggle
           checked={settings.auto_assign_round_robin}
           disabled={toggle.busy}
           onChange={(v) => void toggle.run(v)}
-          label={<span className="sr-only">Round-robin when no portal agent matches</span>}
+          label={<span className="sr-only">Round-robin among the agents for the lead's type</span>}
         />
       }
     >
@@ -177,7 +173,7 @@ function AutoAssignCard({ settings, onChange }: { settings: SettingsResponse; on
 }
 
 function McpCard({ settings }: { settings: SettingsResponse }) {
-  if (settings.mcp.length === 0) return <SettingRow icon={Server} tone="muted" title="Property data" sub="No MCP servers configured" />;
+  if (settings.mcp.length === 0) return <SettingRow icon={Server} tone="muted" title="Connectors" sub="None configured" />;
   return (
     <>
       {settings.mcp.map((s) => (
@@ -212,104 +208,7 @@ function PlaygroundRow() {
   );
 }
 
-function BitrixCard() {
-  const [result, setResult] = useState<{ ok: true } | { ok: false; error: string } | null>(null);
-  const test = useAction(async () => {
-    setResult(null);
-    setResult(await api('POST /api/settings/bitrix/test'));
-  });
-  return (
-    <SettingRow
-      icon={Database}
-      tone="muted"
-      title="Bitrix24"
-      sub="Check the link to the CRM"
-      right={
-        <Button small variant="secondary" busy={test.busy} onClick={() => void test.run()}>
-          Test Bitrix
-        </Button>
-      }
-    >
-      {(result || test.error) && (
-        <div className="stack">
-          {result?.ok && <Notice tone="ok">Bitrix answered.</Notice>}
-          {result && !result.ok && <Notice tone="error">{result.error}</Notice>}
-          {test.error && <Notice tone="error">{test.error}</Notice>}
-        </div>
-      )}
-    </SettingRow>
-  );
-}
 
-/** Made-up leads about the real inventory, for showing the app (LD-26). */
-function DemoLeadsCard() {
-  const [demo, setDemo] = useState<DemoLeadsResponse | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [confirmRemove, setConfirmRemove] = useState(false);
-  useEffect(() => {
-    api('GET /api/demo-leads').then(setDemo, (err) => setLoadError(errorMessage(err)));
-  }, []);
-  const add = useAction(async () => setDemo(await api('POST /api/demo-leads')));
-  const remove = useAction(async () => {
-    setDemo(await api('DELETE /api/demo-leads'));
-    setConfirmRemove(false);
-  });
-  const count = demo?.count ?? null;
-  const sub =
-    demo === null
-      ? 'Made-up leads and agents about your real listings'
-      : demo.count === 0
-        ? 'None yet: add made-up leads about your real listings, worked by 5 demo agents'
-        : `${demo.count} leads and ${demo.agents} agents, tagged Demo`;
-  return (
-    <SettingRow
-      icon={UserRoundPlus}
-      tone="muted"
-      title="Demo leads"
-      sub={sub}
-      right={
-        count === 0 ? (
-          <Button small variant="secondary" busy={add.busy} onClick={() => void add.run()}>
-            Add demo data
-          </Button>
-        ) : count ? (
-          <Button small variant="ghost" onClick={() => setConfirmRemove(true)}>
-            Remove
-          </Button>
-        ) : null
-      }
-    >
-      {(loadError || add.error || remove.error || confirmRemove || count === 0) && (
-        <div className="stack">
-          {count === 0 && !add.error && (
-            <span className="muted small">
-              20 recent leads plus 50 from the last 8 weeks handed to demo agents, so Reports has something to show. Nothing is
-              messaged or sent to Bitrix, and Reports count them until you remove them.
-            </span>
-          )}
-          {confirmRemove && (
-            <Notice tone="warn">
-              <div className="stack">
-                <span>Remove all {count} demo leads, their chats and the {demo?.agents ?? 0} demo agents? Real leads and agents are not touched.</span>
-                <div className="btn-row">
-                  <Button variant="danger" busy={remove.busy} onClick={() => void remove.run()}>
-                    Yes, remove
-                  </Button>
-                  <Button variant="ghost" onClick={() => setConfirmRemove(false)}>
-                    Cancel
-                  </Button>
-                </div>
-              </div>
-            </Notice>
-          )}
-          {loadError && <Notice tone="error">{loadError}</Notice>}
-          {add.error && <Notice tone="error">{add.error}</Notice>}
-          {remove.error && <Notice tone="error">{remove.error}</Notice>}
-        </div>
-      )}
-    </SettingRow>
-  );
-}
 
 function IgnoreCard({ settings, onSaved }: { settings: SettingsResponse; onSaved: (s: SettingsResponse) => void }) {
   const [text, setText] = useState(settings.ignore_numbers.join('\n'));

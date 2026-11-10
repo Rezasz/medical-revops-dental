@@ -10,11 +10,9 @@ import { buildApp, createLogger } from '../src/app.js';
 import type {
   Actor,
   Agent,
-  AgentChatObserver,
   AgentPins,
   AiEngine,
   AssignResult,
-  BitrixClient,
   Category,
   ChatModel,
   ChatRequest,
@@ -31,7 +29,6 @@ import type {
   SendResult,
   SessionUser,
   ToolDef,
-  WaInbound,
   WaOwner,
   WaSender,
   WaSessions,
@@ -48,7 +45,7 @@ import {
   openDb,
   type Db,
 } from '../src/db/index.js';
-import type { AppDeps, Logger, Portals } from '../src/deps.js';
+import type { AppDeps, Logger } from '../src/deps.js';
 import type { Env } from '../src/env.js';
 
 // ───────────── env, db, logger ─────────────
@@ -70,10 +67,6 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
     LLM_MODEL: 'gpt-test',
     MCP_SERVERS: [],
     MCP_TOOLS: undefined,
-    BITRIX_WEBHOOK_URL: 'https://bitrix.example.test/rest/1/abc/',
-    BITRIX_QUALIFIED_STATUS_ID: 'QUALIFIED',
-    BAYUT_WEBHOOK_SECRET: 'bayut-secret',
-    PF_WEBHOOK_SECRET: 'pf-secret',
     AI_PAUSE_HOURS: 12,
     WEB_DIST: join(tmpdir(), 'lead-desk-no-web'),
     ...overrides,
@@ -146,9 +139,8 @@ export function seedAgent(
   seq += 1;
   const res = db
     .prepare(
-      `INSERT INTO agents (first_name, last_name, email, whatsapp, pin_hash, categories, bitrix_user_id,
-         bayut_agent_ref, pf_agent_ref, active, last_assigned_at, created_at, demo)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO agents (first_name, last_name, email, whatsapp, pin_hash, categories, active, last_assigned_at, created_at, demo)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       a.first_name ?? `Agent${seq}`,
@@ -157,9 +149,6 @@ export function seedAgent(
       a.whatsapp ?? `+97150${String(1_000_000 + seq).slice(-7)}`,
       a.pin_hash ?? null,
       JSON.stringify(a.categories ?? ['offplan', 'secondary', 'rental']),
-      a.bitrix_user_id ?? null,
-      a.bayut_agent_ref ?? null,
-      a.pf_agent_ref ?? null,
       a.active === false ? 0 : 1,
       a.last_assigned_at ?? null,
       a.created_at ?? nowIso(),
@@ -190,15 +179,13 @@ export function seedLead(
   // Direct column writes are fine in seeds; production code uses changeLeadStatus.
   db.prepare(
     `UPDATE leads SET agent_id = ?, collected = ?, summary = ?, attention_reason = ?, ai_paused_until = ?,
-       bitrix_lead_id = ?, bitrix_sync_error = ?, opening_sent_at = ? WHERE id = ?`,
+       opening_sent_at = ? WHERE id = ?`,
   ).run(
     l.agent_id ?? null,
     JSON.stringify(l.collected ?? {}),
     l.summary ?? null,
     l.attention_reason ?? null,
     l.ai_paused_until ?? null,
-    l.bitrix_lead_id ?? null,
-    l.bitrix_sync_error ?? null,
     l.opening_sent_at ?? null,
     lead.id,
   );
@@ -382,31 +369,6 @@ export function fakeTools(handlers: Record<string, { def?: Partial<ToolDef>; run
   };
 }
 
-export interface FakeBitrix extends BitrixClient {
-  calls: { op: string; args: unknown[] }[];
-}
-
-export function fakeBitrix(): FakeBitrix {
-  const calls: FakeBitrix['calls'] = [];
-  return {
-    calls,
-    async call(method, params) {
-      calls.push({ op: 'call', args: [method, params] });
-      return undefined as never;
-    },
-    async ensureLead(leadId, firstMessage) {
-      calls.push({ op: 'ensureLead', args: [leadId, firstMessage] });
-    },
-    async onQualified(leadId) {
-      calls.push({ op: 'onQualified', args: [leadId] });
-    },
-    async addComment(leadId, text) {
-      calls.push({ op: 'addComment', args: [leadId, text] });
-    },
-    test: async () => ({ ok: true }),
-  };
-}
-
 export interface FakeAi extends AiEngine {
   calls: number[];
 }
@@ -444,20 +406,6 @@ export function fakeHandover(result: HandoverResult = { outcome: 'needs_agent' }
   return h;
 }
 
-export interface FakeObserver extends AgentChatObserver {
-  seen: { agentId: number; msg: WaInbound }[];
-}
-
-export function fakeAgentObserver(): FakeObserver {
-  const seen: FakeObserver['seen'] = [];
-  return {
-    seen,
-    async onAgentMessage(agentId, msg) {
-      seen.push({ agentId, msg });
-    },
-  };
-}
-
 export interface FakePins extends AgentPins {
   issued: number[];
 }
@@ -471,26 +419,6 @@ export function fakePins(): FakePins {
       return { ok: true };
     },
   };
-}
-
-export interface FakePortals extends Portals {
-  resumed: number;
-  received: { source: string; payload: unknown }[];
-}
-
-export function fakePortals(): FakePortals {
-  const p: FakePortals = {
-    resumed: 0,
-    received: [],
-    async receive(source, payload) {
-      p.received.push({ source, payload });
-      return { status: 202, lead_id: null };
-    },
-    async resumePending() {
-      p.resumed += 1;
-    },
-  };
-  return p;
 }
 
 export interface FakeNotifier extends Notifier {
@@ -512,14 +440,11 @@ export function fakeNotifier(): FakeNotifier {
 export interface TestDeps extends AppDeps {
   waSessions: FakeWaSessions;
   waSender: FakeWaSender;
-  agentObserver: FakeObserver;
   chatModel: FakeChatModel;
   tools: FakeTools;
-  bitrix: FakeBitrix;
   ai: FakeAi;
   handover: FakeHandover;
   pins: FakePins;
-  portals: FakePortals;
   notifier: FakeNotifier;
 }
 
@@ -534,14 +459,11 @@ export function makeDeps(overrides: Partial<AppDeps> = {}, db: TmpDb = tmpDb()):
     log: createLogger({ NODE_ENV: 'test' }),
     waSessions: fakeWaSessions(),
     waSender: fakeWaSender(db.db),
-    agentObserver: fakeAgentObserver(),
     chatModel: fakeChatModel(),
     tools: fakeTools(),
-    bitrix: fakeBitrix(),
     ai: fakeAi(),
     handover: fakeHandover(),
     pins: fakePins(),
-    portals: fakePortals(),
     notifier: fakeNotifier(),
   };
   return { deps: { ...base, ...overrides } as TestDeps, tmp: db };

@@ -57,7 +57,7 @@ export interface Pill {
   title?: string;
 }
 
-type PillLead = Pick<LeadListItem, 'status' | 'ai_paused' | 'attention_reason' | 'bitrix_sync_error'>;
+type PillLead = Pick<LeadListItem, 'status' | 'ai_paused' | 'attention_reason'>;
 
 /** Extra pills next to the status tag, in display order. */
 export function leadPills(lead: PillLead): Pill[] {
@@ -65,6 +65,5 @@ export function leadPills(lead: PillLead): Pill[] {
   if (lead.status === 'needs_agent') pills.push({ label: 'Needs agent', tone: 'orange' });
   if (lead.ai_paused) pills.push({ label: 'AI paused', tone: 'muted' });
   if (lead.attention_reason) pills.push({ label: 'Needs you', tone: 'red', title: lead.attention_reason });
-  if (lead.bitrix_sync_error) pills.push({ label: 'Bitrix sync failed', tone: 'red', title: lead.bitrix_sync_error });
   return pills;
 }
