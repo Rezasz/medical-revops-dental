@@ -4,7 +4,7 @@ import { CalendarDays } from 'lucide-react';
 import type { SessionUser } from '@contracts';
 
 export type NavRole = 'admin' | 'staff';
-export type NavSectionId = 'workspace' | 'assistant' | 'practice';
+export type NavSectionId = 'workspace' | 'growth' | 'assistant' | 'practice';
 
 export interface NavSection {
   id: NavSectionId;
@@ -24,6 +24,7 @@ export interface NavItem {
 // One entry per line, trailing commas: these lists merge with git's union driver, and later tasks add a line each.
 export const NAV_SECTIONS: NavSection[] = [
   { id: 'workspace', label: 'Workspace' },
+  { id: 'growth', label: 'Growth' },
   { id: 'assistant', label: 'AI assistant' },
   { id: 'practice', label: 'Practice' },
 ];

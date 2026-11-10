@@ -5,7 +5,7 @@ import { ADMIN_ROUTES, STAFF_ROUTES } from './routes';
 describe('navigation', () => {
   it('each role sees only its items, grouped in section order', () => {
     const admin = navFor('admin');
-    // The AI assistant section has no items until later tasks add theirs, so it is left out.
+    // The Growth and AI assistant sections have no items until later tasks add theirs, so they are left out.
     expect(admin.map((g) => g.section.id)).toEqual(['workspace', 'practice']);
     expect(admin.map((g) => g.items.map((i) => i.path))).toEqual([['/patients'], ['/staff', '/settings', '/settings/schedule', '/audit']]);
     const staff = navFor('staff');
@@ -14,7 +14,7 @@ describe('navigation', () => {
     for (const role of ['admin', 'staff'] as const) {
       for (const g of navFor(role)) for (const item of g.items) expect(item.roles).toContain(role);
     }
-    expect(NAV_SECTIONS.map((s) => s.id)).toEqual(['workspace', 'assistant', 'practice']);
+    expect(NAV_SECTIONS.map((s) => s.id)).toEqual(['workspace', 'growth', 'assistant', 'practice']);
     // The leads Inbox carried the badge; nothing does until the inbox screen comes back.
     expect(NAV_ITEMS.filter((i) => i.badge)).toHaveLength(0);
     for (const gone of ['/leads', '/my-leads', '/reports', '/playbooks', '/playground']) {
