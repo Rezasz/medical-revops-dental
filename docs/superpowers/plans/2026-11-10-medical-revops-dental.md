@@ -218,17 +218,17 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-64 | Voice triage and call records | M6 | SEC | FD-63 | 027 |
 | FD-65 | Calls page and mobile call sheet | M6 | std | FD-64 | — |
 | FD-66 | Recall call steps through the voice provider | M6 | std | FD-64 | — |
-| FD-67 | Hosted website: pages, sections, public rendering, chat bubble | M5 | SEC | FD-66 | — |
+| FD-67 | Hosted website: pages, sections, public rendering, chat bubble | M5 | SEC | FD-66 | 028 |
 | FD-68 | Website editor with AI rewrite | M5 | std | FD-67 | — |
-| FD-69 | Online booking (10-minute hold, reply YES), forms, embed, live-chat triggers | M5 | SEC | FD-67 | — |
-| FD-70 | Mock review platforms; reputation feed with drafted replies | M5 | std | FD-66 | — |
+| FD-69 | Online booking (10-minute hold, reply YES), forms, embed, live-chat triggers | M5 | SEC | FD-67 | 029 |
+| FD-70 | Mock review platforms; reputation feed with drafted replies | M5 | SEC | FD-66 | 040 |
 | FD-71 | Review requests (no gating) and platforms | M5 | std | FD-70 | — |
-| FD-72 | Campaigns: SMS view and live chat | M5 | std | FD-69 | — |
-| FD-73 | Mock ads; paid ads, speed-to-lead and attribution | M5 | std | FD-69 | — |
-| FD-74 | Mock visibility; SEO·GEO·AEO·AIO | M5 | std | FD-66 | — |
-| FD-75 | Content library, generation and approval | M5 | std | FD-66 | — |
-| FD-76 | Content calendar and automations | M5 | std | FD-75 | — |
-| FD-77 | Mock social; connected accounts; comments and DMs to the inbox | M5 | std | FD-75 | — |
+| FD-72 | Campaigns: SMS view and live chat | M5 | std | FD-69, FD-74 | — |
+| FD-73 | Mock ads; paid ads, speed-to-lead and attribution | M5 | SEC | FD-69, FD-74, FD-76 | 030 |
+| FD-74 | Mock visibility; SEO·GEO·AEO·AIO | M5 | std | FD-66, FD-75 | 042 |
+| FD-75 | Content library, generation and approval | M5 | SEC | FD-66, FD-70 | 041 |
+| FD-76 | Content calendar and automations | M5 | std | FD-75 | 043 |
+| FD-77 | Mock social; connected accounts; comments and DMs to the inbox | M5 | SEC | FD-75 | 044 |
 | FD-78 | Demo history generator | M7 | std | FD-77 | — |
 | FD-79 | Reports: live operations | M7 | std | FD-78 | — |
 | FD-80 | Reports: roadmap KPIs | M7 | std | FD-79 | — |
@@ -5699,7 +5699,7 @@ source arrive with the hosted site (FD-67), which adds a source and sets `proces
   and `/assistant/knowledge/:id` in both lists).
 
 **Schema** (020; times from the clock):
-- `knowledge_docs(id INTEGER PRIMARY KEY, title TEXT NOT NULL, source TEXT NOT NULL CHECK (source IN ('text','file','pdf')),
+- `knowledge_docs(id INTEGER PRIMARY KEY, title TEXT NOT NULL, source TEXT NOT NULL CHECK (source IN ('text','file','pdf','website')),
   source_name TEXT, body TEXT NOT NULL, body_sha TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('synced','processing')),
   enabled INTEGER NOT NULL DEFAULT 1, review_every_days INTEGER NOT NULL DEFAULT 180, reviewed_at TEXT NOT NULL, read_at TEXT,
   created_by INTEGER REFERENCES agents(id), created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`.
@@ -5712,11 +5712,11 @@ source arrive with the hosted site (FD-67), which adds a source and sets `proces
 **Interfaces produced.**
 ```ts
 // contracts/knowledge.ts
-export type KnowledgeSource = 'text' | 'file' | 'pdf';
+export type KnowledgeSource = 'text' | 'file' | 'pdf' | 'website';  // 'website': written only by FD-67's site sync
 export type KnowledgeStatus = 'synced' | 'processing' | 'out_of_date';     // out_of_date: reviewed_at + review_every_days is past
 export interface KnowledgeDoc { id: number; title: string; source: KnowledgeSource; source_name: string | null; enabled: boolean;
   status: KnowledgeStatus; review_every_days: 90 | 180 | 365; reviewed_at: IsoTime; read_at: IsoTime | null; chunks: number; chars: number }
-export interface KnowledgeInput { title: string; source: KnowledgeSource; source_name: string | null; body: string;
+export interface KnowledgeInput { title: string; source: Exclude<KnowledgeSource, 'website'>; source_name: string | null; body: string;
   enabled: boolean; review_every_days: 90 | 180 | 365 }
 export interface Passage { doc_id: number; title: string; heading: string | null; parts: { text: string; hit: boolean }[] }
 export interface KnowledgeApi {
@@ -9067,7 +9067,7 @@ export function headline(firstName: string | null, hour: number, n: number): str
 // today/engines.ts
 export interface EngineCapability { key: string; engine: TodayEngine['key']; label: string; href: string | null;
   state(c: EngineFacts): { state: EngineState; detail: string | null } }
-export const ENGINE_CAPABILITIES: readonly EngineCapability[];
+export const ENGINE_CAPABILITIES: readonly EngineCapability[];  // one per line, trailing commas; merged with git's union driver (.gitattributes gains server/src/today/engines.ts merge=union); FD-65, FD-70, FD-74 and FD-77 add or replace a line
 export function enginesFor(deps: AppDeps, now: Date): TodayExtras['engines'];
 // contracts/demo.ts — added to FD-48's DemoApi
 export type DemoJump = { to: 'next_0700' } | { days: number /* 1–7 */ };
@@ -10352,6 +10352,2717 @@ recall seed (`RECALL_SEED`, s5 and s6); FD-45: the cadence diagram labels and Tr
 FD-64: `calls/finish.ts`, `endHandlers.ts`, `channels/voice.ts`, `gate/rules.ts`; FD-16: `gate/gate.ts`, `optOut.ts`,
 `scan.test.ts`; FD-3: `practice/hours.ts`; FD-18: `crm/read.ts`; `lib/template.ts`.
 
+### FD-67 · Hosted website: pages, sections, public rendering, chat bubble
+
+**Risk:** SEC · **Depends on:** FD-66 · **Migration:** `028_site.sql`
+
+> Over 12 KB because it opens the first anonymous, internet-facing surface: a second host, its CSP, the public chat
+> channel and cookieless counts all need exact rules and plants. FD-69 builds on every one of them.
+
+**Task.** The practice website we host (spec §6.9 "Website", §6.3 "Website chat", §6.12, §11 chat greeting): seven
+pages built from typed sections, rendered on the server on a host of their own, with our own page-view and conversion
+counts, and the chat bubble on every page as the `webchat` channel answered by FD-30's assistant. The staff side is
+the Website page's shell, its tiles and a read-only pages list with a live preview; the editor is FD-68, booking,
+forms, embed and triggers are FD-69.
+
+**Files.**
+- Create in `server/src/site/`, each with a test: `host.ts` (host checks), `sections.ts` (section schemas, pure),
+  `html.ts` (escaping and the renderer, pure), `art.ts` (bundled SVG art and the practice marks as strings),
+  `client.ts` (the `site.js` and `widget.js` sources as strings, FD-17's precedent), `theme.ts` (pure),
+  `store.ts` (pages, versions, daily counts, attributions), `seed.ts` (the seven pages), `knowledge.ts` (pages →
+  FD-39 documents), `routes.ts` (pages and assets on the site host), `chat.ts` (the public chat API) and
+  `staffRoutes.ts`; `server/src/channels/webchat.ts` (+test); `server/src/contracts/site.ts`;
+  `server/migrations/028_site.sql`.
+- Create in `web/src/features/website/`: `index.tsx` (`WebsitePage`), `tabs.ts` (`WEBSITE_TABS`, one line per tab),
+  `PagesPanel.tsx`, `Tiles.tsx`, `Preview.tsx`, `api.ts`, `model.ts` + `model.test.ts`, `website.css`.
+- Modify:
+  - `server/src/app.ts`: the host hook (rules below) and the not-found handler (no SPA fallback on the site host);
+  - `server/src/env.ts` and `.env.example`: `SITE_HOST=` (optional, blank);
+  - FD-15's `channels/registry.ts` (one adapter line, `webchat`) and FD-12's `integrations/providers.ts` (one
+    `PROVIDERS` line: `webchat: { kind: 'channel', label: 'Website chat', config: noConfig, secrets: [], roles:
+    ['webchat'] }`); FD-15's `channels/seed.ts`: the `webchat` channel is seeded enabled at every boot when absent,
+    whatever `SEED_CONNECTORS` says (it has no config and no secret);
+  - FD-22's `assistant/trigger.ts`: the `debounceMs` function (FD-64) gains `webchat → 1500`;
+  - FD-30's `assistant/engine.ts`: follow-up F1 (decisions §4);
+  - FD-24's `inbox/timeline.ts`: one `EVENT_TEXT` line, `chat_started` → "Chat started on {page}";
+  - FD-39's `knowledge/store.ts`: `website` documents are written only through `site/knowledge.ts`; the knowledge
+    routes refuse `source: 'website'` (amendment A1 adds the value);
+  - `server/src/main.ts`: `seedSite(db)` after FD-33's install seed;
+  - one line each: `contracts.ts`, `routes/index.ts`, `server/test/access.ts`, `web/src/app/routes.tsx` (`/website`),
+    `web/src/app/nav.ts` (Website `/website`, section `growth`, both roles); `.gitattributes`:
+    `web/src/features/website/tabs.ts merge=union`.
+- `nav.ts`: the `growth` section is on main before M5's first dispatch. The orchestrator lands it once (decisions D2
+  and Q1; the plan's "M5 dispatch" note), so this task adds only its Website line.
+
+**Schema** (028; times from the clock):
+- `site_pages(id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, path TEXT NOT NULL UNIQUE, nav_label TEXT NOT NULL,
+  position INTEGER NOT NULL, in_nav INTEGER NOT NULL DEFAULT 1, draft TEXT NOT NULL, draft_version INTEGER NOT NULL
+  DEFAULT 1, published TEXT, published_version INTEGER, published_at TEXT, published_by INTEGER REFERENCES agents(id),
+  archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`. `draft` and `published`
+  are `PageContent` JSON.
+- `site_page_versions(id INTEGER PRIMARY KEY, page_id INTEGER NOT NULL REFERENCES site_pages(id), version INTEGER NOT
+  NULL, content TEXT NOT NULL, published_at TEXT NOT NULL, published_by INTEGER REFERENCES agents(id), UNIQUE (page_id,
+  version))`.
+- `site_daily(day TEXT NOT NULL, page_id INTEGER NOT NULL /* 0 = the whole site */, views, visitors, chats, bookings,
+  forms INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, page_id))`.
+- `site_visitor_marks(day TEXT NOT NULL, mark BLOB NOT NULL, page_id INTEGER NOT NULL, PRIMARY KEY (day, mark,
+  page_id))`; rows older than yesterday are deleted by each day's first beacon.
+- `attributions(id INTEGER PRIMARY KEY, source TEXT NOT NULL CHECK (source IN ('chat','booking','form','ad_lead')),
+  conversation_id INTEGER REFERENCES conversations(id), ref TEXT, page_id INTEGER, utm_source TEXT, utm_medium TEXT,
+  utm_campaign TEXT, click_id TEXT, created_at TEXT NOT NULL)`; index `(utm_campaign, created_at)`. FD-69 and FD-73
+  write their sources; FD-73 matches them.
+- Settings: `site_theme` (`SiteTheme`), `site_visit_salt` (`{ day, salt }`, 32 random bytes base64, replaced daily).
+
+**Interfaces produced.**
+```ts
+// contracts/site.ts
+export const SECTION_KINDS = ['hero', 'services', 'insurance', 'reviews_quote', 'booking_band', 'faq', 'team', 'contact', 'form'] as const;
+export type SectionKind = (typeof SECTION_KINDS)[number];
+export type SiteArt = 'smile' | 'chair' | 'sunrise' | 'tooth';
+export type ButtonAction = 'book' | 'chat' | 'call';
+export type SiteSection = { id: string /* s1… */ } & (
+  | { kind: 'hero'; headline: string /* ≤80 */; text: string /* ≤240 */; button_label: string /* ≤24 */; button_action: ButtonAction; art: SiteArt }
+  | { kind: 'services'; title: string /* ≤60 */; items: { name: string /* ≤40 */; text: string /* ≤140 */ }[] /* 1–8 */ }
+  | { kind: 'insurance'; title: string; text: string /* ≤240 */; carriers: string[] /* ≤20, each ≤40 */; ask_in_chat: boolean }
+  | { kind: 'reviews_quote'; quote: string /* ≤280 */; attribution: string /* ≤60 */; rating_line: string /* ≤60 */ }
+  | { kind: 'booking_band'; title: string; text: string /* ≤160 */; button_label: string }
+  | { kind: 'faq'; title: string; items: { q: string /* ≤120 */; a: string /* ≤600 */ }[] /* 1–12 */ }
+  | { kind: 'team'; title: string; members: { name: string /* ≤60 */; role: string /* ≤60 */; bio: string /* ≤240 */ }[] /* 1–12 */ }
+  | { kind: 'contact'; title: string; text: string /* ≤240 */; show_hours: boolean; show_directions: boolean }
+  | { kind: 'form'; form_key: string /* FD-69's form key */; title: string; text: string; button_label: string });
+export interface PageSeo { title: string /* ≤60 */; description: string /* ≤155 */ }
+export interface PageContent { sections: SiteSection[] /* 1–12 */; seo: PageSeo }
+export interface SiteTheme { primary: string /* #rrggbb */; accent: string; font: 'sans' | 'serif' | 'rounded'; mark: 'tooth' | 'smile' | 'leaf' | 'none' }
+export interface SitePageSummary { id: number; key: string; path: string; nav_label: string; in_nav: boolean;
+  state: 'published' | 'draft_changes' | 'unpublished'; published_at: IsoTime | null; published_by: string | null;
+  views_30d: number; visitors_30d: number; conversions_30d: number; conversion_rate: number | null }
+export interface SiteStats { days: 30; visitors: number; views: number; bookings: number; forms: number; chats: number;
+  visitor_to_booking: number | null; trend: { day: LocalDate; visitors: number; bookings: number }[] }
+export interface SiteApi {
+  'GET /api/site/pages': { res: { pages: SitePageSummary[]; site_url: string; theme: SiteTheme } };
+  'GET /api/site/stats': { res: SiteStats };
+  'GET /api/site/pages/:id/preview': { params: { id: string }; query: { state?: 'draft' | 'published' }; res: string /* text/html */ };
+  'POST /api/public/site/view': { body: { page: string /* page key or 'embed' */; utm?: Attribution }; res: { ok: true } };
+  'GET /api/public/chat/config': { query: { page: string }; res: ChatConfig };
+  'POST /api/public/chat/messages': { body: { token?: string; client_id: string /* uuid */; text: string /* 1–1000 */;
+    page: string; trigger_id?: number; utm?: Attribution }; res: { token: string; messages: ChatMessageView[] } };
+  'GET /api/public/chat/messages': { query: { after?: string }; res: { messages: ChatMessageView[]; typing: boolean } }; // token in x-chat-token
+}
+export type AttributionSource = 'chat' | 'booking' | 'form' | 'ad_lead';
+export interface Attribution { utm_source?: string; utm_medium?: string; utm_campaign?: string; click_id?: string }
+export interface ChatConfig { greeting: string; after_hours: string | null; practice: string; phone: string;
+  trigger: { id: number; message: string; delay_s: number } | null /* FD-69 fills it */; fictional: boolean }
+export interface ChatMessageView { id: number; from: 'visitor' | 'assistant' | 'team'; text: string; at: IsoTime }
+export const SITE_ROUTES: readonly (keyof SiteApi)[];
+// site/host.ts
+export type RouteHost = 'app' | 'site' | 'both';            // a route's config.host; default 'app'
+export function siteHostOf(env: Env): string;                // SITE_HOST, else 'site.' + PUBLIC_URL's hostname
+export function siteOrigin(env: Env): string;                 // PUBLIC_URL's scheme and port with siteHostOf
+// site/html.ts — pure
+export function escapeText(s: string): string;                // & < > " ' → entities
+export function escapeAttr(s: string): string;
+export function jsonForScript(v: unknown): string;            // JSON with < > & U+2028 U+2029 escaped
+export function renderPage(p: { page: SitePageRow; content: PageContent; nav: { label: string; path: string }[]; profile: PracticeProfile;
+  theme: SiteTheme; assetsVersion: string; mode: 'live' | 'preview'; fictional: boolean }): string;
+export function renderSection(s: SiteSection, ctx: { profile: PracticeProfile; mode: 'live' | 'preview' }): string;
+// site/sections.ts — pure
+export const PageContentSchema: z.ZodType<PageContent>;       // strict; trims; plain text only (no < or > in any field)
+export function plainText(c: PageContent): string;            // Markdown-headed text for FD-39
+// site/theme.ts — pure
+export function themeCss(t: SiteTheme): string;               // CSS custom properties; text colour picked for ≥ 4.5:1
+export function contrastRatio(a: string, b: string): number;
+// site/store.ts
+export interface SitePageRow { id: number; key: string; path: string; nav_label: string; position: number; in_nav: boolean;
+  draft: PageContent; draft_version: number; published: PageContent | null; published_version: number | null; archived: boolean }
+export function listPages(db: Db): SitePageRow[];
+export function pageByPath(db: Db, path: string): SitePageRow | null;  // published, not archived
+export function countSite(db: Db, pageId: number, what: 'views' | 'chats' | 'bookings' | 'forms', at?: Date): void; // page row and row 0
+export function markVisitor(db: Db, pageId: number, ip: string, ua: string, at?: Date): void;
+export function recordAttribution(db: Db, a: { source: AttributionSource; conversation_id: number | null; ref: string | null;
+  page_id: number | null } & Attribution): number;
+export function parseAttribution(raw: unknown): Attribution;  // drops anything off-pattern
+export function siteStats(db: Db, now: Date): SiteStats;
+// site/knowledge.ts
+export function syncSiteKnowledge(db: Db, pageId: number): void; // one FD-39 'website' document per published page
+// site/seed.ts
+export const SITE_SEED_PAGES: readonly { key: string; path: string; nav_label: string; content: PageContent }[];
+export function seedSite(db: Db): { pages: number };          // once, when site_pages is empty
+// channels/webchat.ts
+export function createWebchatProvider(i: AdapterInput): ChannelProvider; // send() stores nothing, returns 'wc:<uuid>'
+export function issueChatToken(key: Buffer, nowMs: number): { token: string; address: string };
+export function readChatToken(key: Buffer, token: string, nowMs: number): { address: string } | null;
+```
+
+**Rules.**
+- **Two hosts, one process (D1).** The site answers on `siteHostOf(env)`; the staff app on `PUBLIC_URL`'s host.
+  - An `onRequest` hook in `app.ts` reads the request's Host (port ignored) and the route's `config.host`: on the site
+    host only `site` and `both` routes answer, on the app host only `app` and `both`; anything else is 404 `not_found`.
+    Unmatched paths on the site host get the site's 404 page, never the SPA.
+  - `site` routes: the pages, `/robots.txt`, `/sitemap.xml`, `/assets/site/*.js`, `/widget`, and the
+    `/api/public/*` routes. `both`: `/assets/site/*.css` and the art (static, no data). Everything else stays `app`.
+  - The session cookie is host-only, so it never reaches the site host; `app.ts`'s Origin check already refuses a
+    cross-host POST.
+- **Rendering.** Server-side HTML from `PageContent` only. Every text goes through `escapeText`, every attribute
+  through `escapeAttr`; fields are plain text (the schema refuses `<` and `>`), with blank lines as paragraph breaks.
+  Links are only internal paths, `tel:` from the profile phone, `mailto:` from the profile email, and the
+  directions link (`https://www.google.com/maps/search/?api=1&query=` + the encoded profile address, `rel="noopener
+  noreferrer"`). No uploads in M5: art and marks are bundled SVG; team members get initials avatars.
+  - Each page: practice name and mark, nav from `in_nav` pages, its sections, a footer with address, phone, hours
+    (FD-3's profile), and the chat bubble. `ButtonAction`: `book` → `/book` (FD-69 serves it), `chat` → opens the
+    widget, `call` → `tel:`. `form` sections link to `/forms/<key>` (FD-69).
+  - Head: `<title>` and meta description from `seo`; canonical URL; Open Graph title and description; JSON-LD
+    `Dentist` (name, address, phone, opening hours, url) from the profile through `jsonForScript`.
+  - System font stacks only (`font`: sans, serif or rounded). `themeCss` sets colours; the text colour on `primary`
+    and `accent` is black or white, whichever reaches 4.5:1. Light by default; dark follows `prefers-color-scheme`.
+  - Fictional mode (`DATA_MODE`): a footer line and a chat-panel line "Demo practice with fictional data. Please don't
+    enter real personal or health details."; `robots.txt` disallows all and every page sends `X-Robots-Tag: noindex`.
+- **Headers.** Pages: `Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'
+  data:; connect-src 'self'; frame-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none';
+  frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`,
+  `Permissions-Policy: camera=(), microphone=(), geolocation=()`, `Cross-Origin-Opener-Policy: same-origin`. `/widget`
+  uses `frame-ancestors 'self'` (FD-69 adds the embed origins). No inline script or style anywhere; no third-party
+  request of any kind (a test scans the rendered HTML and the client sources for `http` URLs other than the
+  directions link).
+- **Caching.** Pages: `Cache-Control: public, max-age=60` with an ETag of `published_version` and the theme hash;
+  assets: `max-age=86400` behind `?v=<assetsVersion>` (hash of the sources); every `/api/public` answer `no-store`.
+- **Counts without cookies (D3).** `site.js` sends one `navigator.sendBeacon` per page load to `POST
+  /api/public/site/view`. The server skips user agents matching `/bot|crawl|spider|preview|headless/i`, adds one view
+  to the page and to row 0, and calls `markVisitor`: `mark` = first 16 bytes of HMAC-SHA256(daily salt, ip + '\n' +
+  ua); a new mark for that page or for row 0 adds one visitor there. Neither the IP nor the user agent is stored or
+  logged. UTM values and our click id (`mrc_` + 22 base64url characters, made by `site.js` on landing) live in
+  `sessionStorage` for the tab only; values off `^[A-Za-z0-9_.:-]{1,64}$` are dropped.
+- **Conversions.** `countSite(…, 'chats')` on a visitor's first message; FD-69 counts `bookings` (a hold booked) and
+  `forms`. A page's conversions are its bookings, forms and chats; `conversion_rate` = conversions / visitors, null
+  at 0 visitors. `visitor_to_booking` = bookings / visitors over row 0.
+- **The webchat channel (D4).** FD-14 already has `webchat`; FD-67 adds its provider. `send` is local: it returns an id
+  at once and the widget reads the message by polling, so every outbound webchat message still goes through FD-16's
+  gate (rules 1, 3–8 apply as on any `other` channel).
+  - **Token.** `issueChatToken`: address `wc_` + 22 base64url characters (128 random bits); token =
+    `v1.<address>.<issued ms>.<mac>`, mac = HMAC-SHA256 under HKDF(SETTINGS_KEY, info `webchat-token`), checked in
+    constant time, valid 24 h of real time. The widget keeps it in `sessionStorage`; it is sent in `x-chat-token`, never
+    in a URL. A bad or expired token on a poll → 401 `chat_expired` and the widget starts fresh.
+  - **First message** creates the conversation through FD-15's `handleInbound` (`channel: 'webchat'`, `from` the
+    address, `to: 'site'`, `provider_message_id` `wc:` + first 32 hex of SHA-256(address + client_id), so a retried
+    post is one message). Same transaction: `chat_started { page, trigger }` event (`trigger` null until FD-69),
+    `countSite(chats)`, and `recordAttribution(source 'chat')` when the post carries UTM or a click id.
+  - **Poll** returns the thread's `message`-kind rows only: inbound, and outbound whose delivery is not `blocked` or
+    `failed`; never notes, drafts, events or call turns. Outbound by the assistant reads `assistant`, by staff
+    `team` — never a staff name. At most the latest 50, `after` an id. `typing`: the latest message is inbound, under
+    60 s old, and FD-14's `assistantActive` holds.
+  - The widget polls every 2 s for 60 s after the visitor sends, then every 10 s, and stops while the page is hidden.
+  - The panel shows FD-33's `chat` greeting as page copy and the after-hours line when FD-3's `isOpenAt` is false;
+    follow-up F1 stops FD-30 from repeating either. Text only: attachments are not offered.
+- **Limits** (`@fastify/rate-limit`, keyed by IP): pages 300/min; view beacons 60/min; chat config 60/min; chat posts
+  20/min and 200/day per token, 60/min per IP; at most 30 new webchat conversations per IP per practice day and 500
+  for the practice (then the widget says "Chat is busy right now — please call {phone}."); body limit 8 KB on every
+  public route; text 1–1000 characters. FD-16's rule 7 (20 assistant messages per conversation) caps model spend.
+- **Pages.** `SITE_SEED_PAGES`: Home `/`, New patients `/new-patients`, Emergency `/emergency`, Invisalign
+  `/invisalign`, Insurance `/insurance`, Meet the team `/team`, Contact `/contact`, published as version 1, written
+  once. Copy is fictional and passes `detectOutbound`; the team section uses FD-6's seeded staff names only under
+  `INSTALL_PROFILE=atlantic` (invented names otherwise); the reviews quote is labelled "Example review" in fictional
+  mode. `site_theme` seed: primary `#0F766E`, accent `#F59E0B`, font `rounded`, mark `tooth`.
+- **Knowledge.** `syncSiteKnowledge` writes one FD-39 document per published page (`source: 'website'`,
+  `source_name` the path, status `processing` while it re-chunks, then `synced`); archiving deletes it. Seed calls it.
+- **Staff API.** `GET /api/site/pages`, `/api/site/stats` and `…/preview`: any signed-in user. The preview renders
+  `mode: 'preview'` (no beacon, no widget) with `Content-Security-Policy: sandbox; default-src 'none'; style-src
+  'self'; img-src 'self' data:; frame-ancestors 'self'`.
+- **The Website page** (FD-97 kit; desktop-first). Header: eyebrow "WEBSITE · {site host}", title "Your website" with
+  the last word in the gradient, subline "Pages, online booking and lead forms. Every visitor can chat with the same
+  assistant.", a ghost **View live site ↗** button. Four tiles from `GET /api/site/stats`: Visitors · 30 days (a
+  sparkline from `trend`), Online bookings (the gradient tile), Visitor → booking, Chats started. Then a `Segmented`
+  over `WEBSITE_TABS` (FD-67's line: `pages`, "Pages & editor"; FD-69 adds `booking`).
+  - `PagesPanel`: the pages list (name, path in mono, a status dot "Published" / "Draft changes", "{views} views ·
+    {rate} conversion") and, beside it, `Preview` (a browser frame with a Desktop / Mobile segmented, 1200 px scaled or
+    390 px). FD-68 adds the editor column.
+  - Below 768 px: tiles two by two, the list full width, the preview behind a "Preview" button; light and dark from
+    the tokens; no new dependency.
+- **Logs** carry ids, page keys and error-class names; never message text, tokens, IPs or user agents.
+
+**Acceptance tests.** On a real database unless marked pure; HTTP through `app.inject` with explicit Host headers.
+- `site/html.test.ts` (pure) › "every text and attribute is escaped" (each kind with `<script>`, `"` and `'`
+  payloads); › "jsonForScript cannot close the script" (`</script>`, U+2028); › "only internal, tel, mailto and the
+  directions link appear as hrefs".
+- `site/sections.test.ts` (pure) › "fields refuse angle brackets, over-long text and unknown kinds".
+- `site/theme.test.ts` (pure) › "text on primary and accent reaches 4.5:1"; › "a bad colour is refused".
+- `site/routes.test.ts` › "the site host serves pages and never the staff API or SPA" (`/api/inbox`, `/login`,
+  `/api/auth/staff/login` → 404); › "the app host serves no site page"; › "pages carry the CSP and headers word for
+  word"; › "an unpublished or archived page is 404"; › "fictional mode sends noindex and the demo line"; › "no
+  rendered page or client source references another origin".
+- `site/chat.test.ts` › "a first message opens one webchat conversation, a chat_started event and a chat count; a
+  retry with the same client id adds nothing"; › "the poll shows messages only, labels staff as team, and hides
+  blocked, notes and drafts"; › "a forged, altered or 24-hour-old token is refused"; › "two concurrent first posts
+  with one token make one conversation"; › "the per-token and per-IP limits answer 429"; › "the assistant answers
+  through the gate" (scripted model; the reply is in `send_log`).
+- `site/store.test.ts` › "a view counts a visitor once per page and once for the site per day, and stores no IP";
+  › "bot user agents are not counted"; › "two concurrent beacons from one visitor count one visitor".
+- `channels/webchat.test.ts` › "the webchat channel is seeded enabled and the gate's rule 1 passes for it".
+- `site/seed.test.ts` › "seven pages are published once; a second boot writes nothing; copy passes detectOutbound".
+- `site/knowledge.test.ts` › "a published page becomes one website document; archiving removes it".
+- `web/src/features/website/model.test.ts` › "tiles, rates and status words".
+- **Manual**: the live Home page at 1280 and 390 px, light and dark; the chat panel answering; the Website page with
+  the preview. Save in `.agents/FD-67/screens/`.
+
+**Plants** (`plants/site.plants.json`, each caught above): a section text left unescaped; `escapeAttr` drops the quote;
+`jsonForScript` leaves `<`; a `javascript:` href accepted; CSP gains `'unsafe-inline'`; the site host serves
+`/api/inbox`; the app host serves `/`; the chat token's mac not checked; the poll returns notes; the poll names the
+staff member; the beacon stores the IP; the per-token chat limit removed.
+
+**File map.** FD-3 (`practice/profile.ts`, `isOpenAt`, clock); FD-5 (audit, none added here); FD-6 (guards, session
+cookie) and `app.ts`'s Origin check; FD-12 (`integrations/providers.ts`); FD-14 (`conversations/`, `assistantActive`);
+FD-15 (`channels/registry.ts`, `seed.ts`, `inbound.ts` `handleInbound`); FD-16 (the gate); FD-22 (trigger); FD-24
+(`EVENT_TEXT`); FD-27 (`detectOutbound`); FD-30 (engine rule 8, greetings); FD-33 (`ATLANTIC_ASSISTANT.greetings`);
+FD-39 (`knowledge/store.ts`); FD-4/FD-97 (`web/src/ui/`, tokens); FD-17 (`mocks/sim/page.ts` for the string-page
+precedent).
+
+### FD-70 · Mock review platforms; reputation feed with drafted replies
+
+**Risk:** SEC · **Depends on:** FD-66 · **Migration:** `040_reviews.sql`
+
+> Size: about 28 KB, over the 12 KB guide (FD-64, also SEC, is 28 KB). It is a SEC task, and its review must see four
+> things in one contract: the public-speech check, the one place that posts, the signed connector webhook, and the
+> patient-suggestion rule. FD-73 and FD-77 reuse the generic connector webhook, and FD-71, FD-75 and FD-77 reuse the
+> check, so it is written out once, here.
+
+**Task.** This task implements:
+- §6.9 Reputation: the reviews feed, an AI-drafted reply on each review under the reply rules, Regenerate and Post,
+  the low-rating flag with "Follow up privately", "What patients mention" with trends, and the KPI tiles (average
+  rating, reviews on all platforms, new this month, replied in 24 h);
+- the Reviews MCP mock of §6.2 (role `reviews`), with about 800 seeded reviews (§6.14) and a simulator tab to post a
+  review;
+- §6.12: public replies need a person's approval and pass the privacy guard;
+- §11's 24-hour target for review-reply approvals.
+
+The app never posts on its own. It never links a review to a patient on its own; it only suggests one, when asked.
+
+**Files.**
+- Create:
+  - `server/src/integrations/contracts/reviews.ts`, shared by the mocks and the app (`REVIEW_PLATFORMS`,
+    `REVIEW_TOOLS` and `ReviewsWebhookEvent`).
+  - In `server/src/mocks/reviews/`: `module.ts` (`reviewsModule`) and `generate.ts`.
+  - In `server/src/mocks/sim/`: `reviewsPage.ts` (an HTML string, like `page.ts`) and `reviewsRoutes.ts`.
+  - `server/src/connectors/webhooks.ts` and `server/src/connectors/webhookHandlers.ts`
+    (`CONNECTOR_WEBHOOK_HANDLERS`, one per line).
+  - `server/src/assistant/guardrails/public.ts`.
+  - In `server/src/reputation/`:
+    - `store.ts`, `sync.ts`, `topics.ts` (pure), `draft.ts`;
+    - `post.ts`, the only file that names `post_reply`;
+    - `approval.ts`, `suggest.ts`, `routes.ts`;
+    - `scan.test.ts`.
+  - `server/src/contracts/reputation.ts`, plus the barrel line.
+  - `server/migrations/040_reviews.sql`.
+  - In `web/src/features/reputation/`: `index.tsx` (`ReputationPage`), `tabs.ts` (`REPUTATION_TABS`, one per line),
+    `Reviews.tsx`, `ReviewCard.tsx`, `FollowUpSheet.tsx`, `Mentions.tsx`, `api.ts`, `model.ts` with `model.test.ts`,
+    and `reputation.css`.
+  - `server/test/reputation.attack.test.ts` and `plants/reputation.plants.json`.
+  - Each server file comes with a test.
+- Modify:
+  - `connectors/roles.ts`: one line, `reviews: { label: 'Review platforms', tools: REVIEW_TOOLS }`.
+  - `connectors/seed.ts`: the seed type gains `webhookSecretEnv?: string`. When that variable is set, the seed seals
+    it as the secret `webhook_secret`, audited `integration.secret_set`. One seed line: `{ role: 'reviews', name:
+    'Review platforms (mock)', path: '/mcp/reviews', tokenEnv: 'MOCK_REVIEWS_TOKEN', webhookSecretEnv:
+    'MOCK_REVIEWS_WEBHOOK_SECRET' }`.
+  - `integrations/providers.ts`: the `mcp` provider's secrets become `['auth_header', 'webhook_secret']`. The second
+    is optional, and the settings screen shows it as "Webhook signing secret".
+  - `server/src/mocks/modules.ts`: one line, `reviewsModule`.
+  - FD-63's `mocks/messaging/outbox.ts`: `OutboxChannel` gains `'reviews'`. The reviews module drains its own channel,
+    with its own secret and path.
+  - FD-17's `sim/routes.ts` (one register line) and `sim/page.ts` (a "Reviews" link).
+  - `server/src/app.ts`: registers `connectorWebhookRoutes` next to FD-15's channel webhooks.
+  - `main.ts`: `startReviewSync`, stopped on shutdown.
+  - `server/src/contracts.ts` and `routes/index.ts`: one line each.
+  - `server/test/access.ts`:
+    - ANY_USER: `GET /api/reviews`, `GET /api/reviews/summary`, `POST /api/reviews/check` and
+      `POST /api/reviews/:id/regenerate`;
+    - STAFF_MEMBER_ONLY: `POST /api/reviews/:id/reply`, `…/dismiss`, `…/suggestions` and `…/follow-up`;
+    - ADMIN_ONLY: `POST /api/reviews/sync`.
+  - `contracts/audit.ts` and `web/src/features/audit/labels.ts`: six actions.
+  - `assistant/guardrails/index.ts`: one export line.
+  - FD-57's `exceptions/approvals.ts`: one `APPROVAL_KINDS` line.
+  - FD-58's `today/engines.ts`: the "Reviews and reputation" line, replaced as below.
+  - FD-58's `web/src/features/today/quick.ts`: Reply to reviews is enabled and goes to
+    `/reputation?filter=needs_reply`.
+  - `web/src/app/routes.tsx`: `/reputation` and `/reputation/:tab`, in both lists.
+  - `web/src/app/nav.ts`: Reputation, Lucide `Star`, section `growth`, admin and staff.
+  - `.gitattributes`: `server/src/connectors/webhookHandlers.ts` and `web/src/features/reputation/tabs.ts`, each
+    `merge=union`.
+  - `.env.example`: `MOCK_REVIEWS_TOKEN=` and `MOCK_REVIEWS_WEBHOOK_SECRET=`, both blank. The mocks' `env.ts` reads
+    both.
+
+**Schema** (`040_reviews.sql`; times are written by the code, from the clock).
+- `review_platforms(key TEXT PRIMARY KEY, name TEXT NOT NULL, connected INTEGER NOT NULL, rating REAL, review_count
+  INTEGER NOT NULL DEFAULT 0, public_url TEXT, review_url TEXT, synced_at TEXT NOT NULL)`.
+- `reviews(id INTEGER PRIMARY KEY, platform TEXT NOT NULL, external_id TEXT NOT NULL, author TEXT NOT NULL, rating
+  INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5), body TEXT NOT NULL, posted_at TEXT NOT NULL, reply_body TEXT,
+  replied_at TEXT, reply_by TEXT CHECK (reply_by IN ('app','platform')), reply_staff_id INTEGER REFERENCES agents(id),
+  draft_body TEXT, draft_source TEXT CHECK (draft_source IN ('model','template')), draft_at TEXT, regen_day TEXT,
+  regen_count INTEGER NOT NULL DEFAULT 0, dismissed_at TEXT, topics TEXT NOT NULL DEFAULT '[]', synced_at TEXT NOT
+  NULL, UNIQUE (platform, external_id))`, with an index on `(posted_at)`.
+- `review_posts(review_id INTEGER PRIMARY KEY REFERENCES reviews(id), client_ref TEXT NOT NULL, state TEXT NOT NULL
+  CHECK (state IN ('posting','posted','failed')), staff_id INTEGER NOT NULL, updated_at TEXT NOT NULL)`. This is the
+  post claim.
+- `review_links(review_id INTEGER PRIMARY KEY REFERENCES reviews(id), patient_id TEXT NOT NULL, linked_by INTEGER NOT
+  NULL REFERENCES agents(id), linked_at TEXT NOT NULL)`. Only a staff member's pick writes it.
+- `review_sync_state(id INTEGER PRIMARY KEY CHECK (id = 1), next_seq INTEGER NOT NULL DEFAULT 0, last_ok_at TEXT,
+  error_class TEXT)`.
+
+**Interfaces produced.**
+```ts
+// integrations/contracts/reviews.ts
+export const REVIEW_PLATFORMS = ['google', 'facebook', 'yelp', 'zocdoc', 'healthgrades', 'ratemds', 'vitals',
+  'trustpilot', 'nextdoor'] as const;
+export type ReviewPlatform = (typeof REVIEW_PLATFORMS)[number];
+export const REVIEW_TOOLS: {
+  list_platforms; connect_platform; disconnect_platform; list_reviews; post_reply };   // RoleTool shapes, as PMS_TOOLS
+// list_reviews { since_seq?: int ≥ 0; limit?: 1–200 } → { reviews: { id; seq; platform; author; rating; body;
+//   posted_at; reply: { body; at } | null }[]; next_seq }   (connected platforms only)
+// post_reply { platform; review_id; body ≤ 4096; idempotency_key ≤ 64 } → { posted_at }
+export const ReviewsWebhookEvent: z.ZodType<{ id: string; type: 'review.created' | 'review.updated';
+  platform: ReviewPlatform; at: IsoTime }>;          // ids only: never a name or text
+
+// connectors/webhookHandlers.ts
+export interface ConnectorWebhookHandler<E = unknown> { role: ConnectorRole; event: z.ZodType<E>;
+  handle(deps: AppDeps, event: E, signal: AbortSignal): Promise<'ok' | 'retry'> }
+export const CONNECTOR_WEBHOOK_HANDLERS: readonly ConnectorWebhookHandler[];   // reviewsWebhook here; FD-77, FD-73 add
+// connectors/webhooks.ts
+export function connectorWebhookRoutes(app: FastifyInstance, deps: AppDeps): Promise<void>;
+//   POST /webhooks/connectors/:role/mock
+
+// assistant/guardrails/public.ts — pure
+export type PublicRule = 'patient_relationship' | 'treatment' | 'billing' | 'staff_name' | 'visit_time';
+export type PublicCheckKey = PublicRule | OutboundKey;
+export const PUBLIC_CHECK_LABELS: Record<PublicCheckKey, string>;   // 'Confirms they are a patient', 'Mentions treatment', …
+export function checkPublicText(text: string, ctx: { staffNames: readonly string[]; greetName: string | null }):
+  { key: PublicRule; match: string }[];
+export function greetNameOf(author: string): string | null;  // the display name's first word, 2–20 letters; else null
+
+// contracts/reputation.ts
+export interface PublicHitView { key: PublicCheckKey; label: string; match: string }
+export type ReviewState = 'needs_reply' | 'drafted' | 'replied' | 'dismissed';
+export interface ReviewView { id: number; platform: ReviewPlatform; platform_name: string; author: string;
+  rating: 1 | 2 | 3 | 4 | 5; body: string; posted_at: IsoTime; state: ReviewState; low_rating: boolean;
+  topics: string[]; draft: { body: string; source: 'model' | 'template'; at: IsoTime } | null;
+  reply: { body: string; at: IsoTime; by: 'app' | 'platform'; staff_name: string | null } | null;
+  follow_up_id: number | null; linked: boolean }
+export interface ReputationSummary { connector: boolean; average: number | null; total: number; new_this_month: number;
+  replied_24h_pct: number | null; needs_reply: number;
+  platforms: { key: ReviewPlatform; name: string; rating: number | null; count: number; synced_at: IsoTime | null }[];
+  topics: { key: string; label: string; share: number /* 0–1 */; delta: number /* points vs the 30 days before */ }[] }
+export interface PatientSuggestion { patient_id: string; name: string; last_visit: LocalDate }
+type Id = { params: { id: string } };
+export interface ReputationApi {
+  'GET /api/reviews': { query: { filter?: 'all' | 'needs_reply' | 'low' | 'replied'; platform?: string;
+    cursor?: string; limit?: string }; res: { reviews: ReviewView[]; next: string | null } };
+  'GET /api/reviews/summary': { res: ReputationSummary };
+  'POST /api/reviews/check': { body: { text: string; greet_name?: string | null }; res: { hits: PublicHitView[] } };
+  'POST /api/reviews/:id/regenerate': Id & { res: { review: ReviewView } };
+  'POST /api/reviews/:id/reply': Id & { body: { body: string; client_ref: string }; res: { review: ReviewView } };
+  'POST /api/reviews/:id/dismiss': Id & { res: { review: ReviewView } };
+  'POST /api/reviews/:id/suggestions': Id & { res: { suggestions: PatientSuggestion[] } };
+  'POST /api/reviews/:id/follow-up': Id & { body: { patient_id: string | null }; res: { conversation_id: number } };
+  'POST /api/reviews/sync': { res: { ok: true } };
+}
+export const REPUTATION_ROUTES: readonly (keyof ReputationApi)[];
+
+// reputation/*.ts
+export function publicReplyHits(deps: Pick<AppDeps, 'db'>, text: string, greetName: string | null): PublicHitView[];
+  // checkPublicText + FD-27's detectOutbound; staff names read per call from agents and crm_providers
+export function draftPublicReply(deps: AppDeps, input: { kind: 'review' | 'comment'; text: string;
+  rating: number | null; greet_name: string | null; where: string }, signal: AbortSignal):
+  Promise<{ body: string; source: 'model' | 'template' }>;                      // FD-77 reuses it for comments
+export function syncReviews(deps: AppDeps, signal: AbortSignal): Promise<{ added: number; drafted: number }>;
+export function startReviewSync(deps: AppDeps, everyMs?: number /* 15 min */): { stop(): void; nudge(): void };
+export function postReviewReply(deps: AppDeps, reviewId: number, body: string, actor: Actor & { kind: 'staff' },
+  clientRef: string, signal: AbortSignal): Promise<ReviewView>;                 // throws ReviewError(code)
+export const reviewReplyApproval: ApprovalKind;  // kind 'review_reply', workflow 'review_reply_approval', 24 h
+export function suggestPatients(db: Db, reviewId: number): PatientSuggestion[];
+export function reviewsFor(db: Db, q: { posted_after?: IsoTime; min_rating?: number }): ReviewView[];  // FD-76 reads
+```
+
+**Rules.**
+- **Who.**
+  - Reads, the check and Regenerate: any signed-in user.
+  - Post, dismiss, suggestions and follow-up: a named staff member of either role (STAFF_MEMBER_ONLY). The owner's
+    break-glass session gets 403, because a public post must name the person who made it.
+  - Sync now: admins only.
+  - `postReviewReply` throws unless `actor.kind === 'staff'`. Only the route and `reviewReplyApproval.approve` call
+    it. FD-57's approve route is open to any user, so the kind re-checks and answers `{ ok: false, message: 'Sign in
+    as yourself to post a public reply.' }`.
+  - No job, sync, draft or assistant path posts. The scan test proves it.
+- **The public check** (`checkPublicText`).
+  - It works on FD-27's `foldText`, whole words, in English and Spanish. The rules:
+    - `patient_relationship`: "your visit", "your appointment", "your treatment", "your procedure", "your care",
+      "your dentist", "your hygienist", "your provider", "your doctor", "your last", "your next", "your child's",
+      "our patient" (singular), "as a patient", "a patient of ours", "welcome back", "see you again", "see you next",
+      "when you came in", "while you were here", "we treated", "we saw you"; in Spanish "su cita", "su visita", "su
+      tratamiento", "nuestro paciente", "nuestra paciente", "lo atendimos", "la atendimos", "cuando vino".
+    - `treatment`: cleaning, deep cleaning, crown, filling, root canal, implant, extraction, wisdom tooth or teeth,
+      Invisalign, aligner, braces, whitening, veneer, bridge, denture, x-ray, scaling, periodontal, sedation,
+      anesthesia, numbing, cavity, "your teeth", "your tooth", "your gums"; in Spanish limpieza, corona, empaste,
+      endodoncia, implante, extracción, muela, frenos, blanqueamiento, radiografía, anestesia, caries.
+    - `billing`: "your bill", "your balance", "your statement", "your payment", "your insurance", "your coverage",
+      "your claim", "your copay", "your account", "your estimate", "you were billed", "you were charged", "we
+      charged", "we billed", refund, deductible, collections; in Spanish "su factura", "su saldo", "su seguro", "su
+      pago", reembolso, "le cobramos".
+    - `staff_name`: any word-run equal to an active staff member's first or last name, or a provider's name, of at
+      least 3 letters.
+    - `visit_time`: yesterday, "this morning", "this afternoon", "last week", "last time", "on {weekday}", a month
+      followed by a day, and a clock time.
+  - The greeting is allowed. A `staff_name` hit equal to `greetName` is dropped.
+  - `publicReplyHits` adds FD-27's `detectOutbound` hits (amount, diagnosis, necessity, guarantee, impersonation).
+  - The check is enforced twice: at drafting, and at Post on the server, before the connector is called.
+- **Drafting** (`draftPublicReply`).
+  - The call is one `deps.chatModel.complete` with `max_tokens` 300.
+  - The system prompt holds:
+    - the three reply rules;
+    - "at most 80 words";
+    - "greet by {greet_name} or not at all";
+    - "never repeat what they said about care, money or people";
+    - on 3★ or less, "invite them to call {practice_phone}".
+  - The review's text reaches the model only through FD-92's `wrapData('public_review', …)`.
+  - The answer is trimmed, and must be 1 to 1000 characters.
+  - On hits, it tries once more, naming the hit labels (never the matched words).
+  - It falls back to a fixed template when hits remain, the model errs, or there is no LLM key. The template depends
+    on the band; `{, Name}` is left out when there is no greet name:
+    - 4 or 5★: "Thank you{, Name} for taking the time to share this. We're so glad to hear it, and we'll pass your kind
+      words along to the team."
+    - 3★: "Thank you{, Name} for the feedback. We'd welcome the chance to hear more — please call us at
+      {practice_phone}."
+    - 1 or 2★: "Thank you{, Name} for letting us know. We take every concern seriously and would like to talk with
+      you directly. Please call our office manager at {practice_phone}."
+  - It reads only its input. Never `review_links`, the mirror, a conversation or a patient.
+- **Sync** (`syncReviews`).
+  - One run per process at a time; a second call joins the running one.
+  - Steps:
+    1. `list_platforms`, upserted into `review_platforms`.
+    2. `list_reviews` from `next_seq`, at most 10 pages of 200, upserted on `(platform, external_id)`.
+  - A reply that first shows up on the platform sets `reply_by = 'platform'` and resolves the review's approval item
+    as `replied_elsewhere`.
+  - Each new review gets its topics.
+  - A new review posted in the last 30 days, with no reply and not dismissed, gets two things. At most 20 per run;
+    the rest wait for the next run.
+    - A draft.
+    - `requestApproval(db, 'review_reply', { ref: String(id), title: '{n}★ review on {Platform}', patient_id: null,
+      preview: [Review, the first 280 characters; Draft reply] }, system)`. The item's `ops_ref` makes it
+      idempotent.
+  - A rating of 3★ or less also does two more things:
+    - it sets the item's priority to high;
+    - it calls `deps.notifier.notify({ role: 'admin' }, { title: 'New {n}★ review on {Platform}', body: 'A low rating
+      needs a reply and a private follow-up.', url: '/reputation?filter=low' })`. The notice never holds a name or
+      the review's text.
+  - Older (seeded) reviews get no item. Their card shows **Draft a reply**, which is Regenerate.
+  - Sync runs on a webhook (debounced 5 s), every 15 minutes of real time, and on Sync now.
+  - With no `reviews` connector, nothing runs, and the page says so.
+- **Post** (`post.ts`).
+  - The body is trimmed, 1–1000 characters.
+  - Refusals, in order:
+    1. Already replied: 409 `already_replied`.
+    2. Any `publicReplyHits`: 400 `reply_unsafe`, with `hits`. There is no override.
+    3. A conditional insert or update claims `review_posts`. A concurrent second post gets 409 `post_in_progress`.
+       The same `client_ref` answers the first result.
+  - Then it calls `post_reply` with the idempotency key `reply:<id>`.
+    - On ok: it stores the reply (`reply_by = 'app'`, with the staff id), resolves the item `posted`, and audits it.
+    - Not ok: the claim is marked `failed`, so the post can be tried again, and the answer is 502 `platform_error`
+      with the connector's code.
+- **Regenerate and dismiss.**
+  - Regenerate: at most 5 per review per practice day (429 `regenerate_limit`) and 30 a minute across the install
+    (429 `rate_limited`). It replaces the draft and the item's preview.
+  - Dismiss is "No reply needed". It resolves the item as `declined`; the kind's `decline` does the same.
+- **Follow up privately** (cards of 3★ or less; any card from its menu).
+  - The sheet's **Who might this be?** asks for suggestions only on that click. Nothing is computed ahead and nothing
+    is stored.
+  - It returns at most 3 patients from FD-18's mirror. Each must:
+    - have a folded first name equal to `greetNameOf(author)`;
+    - when the display name ends in an initial, have a last name starting with it;
+    - have a `completed` visit in the 90 days before `posted_at`;
+    - be 18 or older on that date.
+  - Nearest visit first. The answer is the name and the last visit date only.
+  - With no greet name, the answer is `[]`. Each ask is audited `review.suggest`.
+  - The staff member picks a suggestion, searches with FD-19, or picks no one.
+  - **Open follow-up** opens one operations item, `review_followup`:
+    - `ops_ref` `review_followup:<id>`, team `front_office`, priority high;
+    - title "Private follow-up · {n}★ {Platform} review", payload `{ review_id }`;
+    - linked to the patient when one was picked;
+    - one note: "Reach out by phone or from the patient's thread. Never discuss this review publicly."
+  - A pick writes `review_links` (audit `review.link`).
+  - The app sends nothing. Any message is staff-typed through FD-24 and FD-16's gate.
+  - The sheet's copy: "Suggestions are a guess from the name and recent visits. Confirm before you reach out."
+- **Topics** (`topics.ts`, pure).
+  - `REVIEW_TOPICS` is one per line, with English and Spanish phrases: friendly team, gentle care, wait time,
+    cleanliness, explains clearly, easy scheduling, billing and insurance, kids and family, modern office, emergency
+    help.
+  - The summary has the top 6 by share of the last 30 days' reviews, each with its delta against the 30 days before.
+- **KPIs.**
+  - Average: Σ(rating × count) / Σ count over the connected platforms' own figures, to one decimal.
+  - Total: Σ count.
+  - New this month: posted in the practice's current month.
+  - Replied in 24 h: of the last 30 days' reviews that are at least 24 h old, the share replied (either source)
+    within 24 h. Null when there are none.
+- **Connector webhook** (generic; FD-73 and FD-77 add handlers).
+  - Outside `/api`, with no session.
+  - Checks, in order:
+    1. A handler exists for `:role`, and an enabled connector holds the role with a `webhook_secret`. Otherwise 404,
+       one body.
+    2. FD-15's `verifyMockWebhook` passes over the timestamp and raw bytes. Otherwise 401, one body for every reason.
+    3. The body parses with the handler's `event`. Otherwise 400, field paths only.
+    4. An event id seen in the last 10 minutes answers 200 `duplicate`.
+    5. The handler answers: `ok` is 200, `retry` is 409.
+  - Limits: 256 KB (413), and 600 a minute per role (429).
+  - The reviews handler only nudges the sync.
+- **The mock.**
+  - MCP at `/mcp/reviews`, with the bearer `MOCK_REVIEWS_TOKEN`.
+  - `generate.ts` runs from the mocks seed and FD-8's random:
+    - connected: Google 520 at 4.9, Facebook 140 at 4.8, Yelp 88 at 4.4, Healthgrades 51 at 4.7, which is 799 in
+      all; the other five are not connected;
+    - bodies are built from topic fragments;
+    - authors are "First L." from invented lists. Over the last 90 days, one review in three is named after a
+      Dentrix patient with a completed visit in the 14 days before, so suggestions have something to find;
+    - 95% of reviews older than 3 days carry a reply;
+    - 3 recent reviews have none, one of them 2★.
+  - A webhook event goes through FD-63's outbox to `/webhooks/connectors/reviews/mock`, signed with
+    `MOCK_REVIEWS_WEBHOOK_SECRET`.
+  - Reset clears the reviews posted since boot and every reply.
+  - The simulator tab **Reviews** (FD-17's CSP and token) has two parts:
+    - a form (platform, display name, rating, text of 1–2000 characters) that posts a review;
+    - the recent reviews, with their replies.
+- **Web** (`/reputation`; tabs from `REPUTATION_TABS`, `{ key, label, order, element, roles }`, sorted by `order`;
+  Reviews is 10, and FD-71 adds Requests 20 and Platforms 30).
+  - Header: the eyebrow "Reputation" and the title "What patients are saying."
+  - A brand-gradient hero card: "{average}★ across {n} platforms", with the platform chips and their own ratings.
+  - Four `StatTile`s, whose numbers tween.
+  - Filters are a `Segmented` (All, Needs reply · {n}, 1–3★, Replied) plus a platform `Select`.
+  - A review card holds:
+    - a platform letter chip in the platform's colour, the stars, the author and relative time;
+    - the body and its topic `Chip`s;
+    - the **AI-drafted reply** box: an editable textarea whose check runs live (debounced 400 ms, `POST
+      /api/reviews/check`). Each hit is underlined in `--danger`, with a chip that names the rule;
+    - the buttons **Post reply to {Platform}** (primary; disabled while there are hits), **Regenerate**, **Follow up
+      privately**, and **No reply needed** (ghost).
+  - A low-rating card has a `--danger` left rule and the line "Low rating · office manager notified".
+  - The right column holds **What patients mention** (a share bar per topic and a ▲/▼ delta in success or danger)
+    and **Reply rules**: the three rules, then "Checked before anything is posted."
+  - With no connector, an `Empty` reads "Connect a reviews provider in Setup to see your reviews."
+  - Below 768 px:
+    - the hero first: "{avg}★ · {n} reviews · {p} platforms · {k} need a reply";
+    - the filters as scrolling chips;
+    - the cards stacked, with the reply box collapsed under **Reply**;
+    - no horizontal scroll.
+  - Light and dark come from the tokens. Motion stops under `prefers-reduced-motion`.
+- **Today.**
+  - The engines line becomes: "Reviews and reputation". It is Live with a `reviews` connector and at least one
+    connected platform, Setting up with the connector and none connected, and Available without it.
+  - Its detail is "{average}★ · {needs_reply} need a reply", and the line links to `/reputation`.
+- **Audit**, details ids only:
+  - `review.reply_post` `['review', 'platform']`;
+  - `review.dismiss` `['review']`;
+  - `review.suggest` `['review', 'count']`;
+  - `review.link` `['review', 'patient']`;
+  - `review.follow_up` `['review', 'conversation']`;
+  - `review.sync` `[]`.
+  - Labels: "Posted a review reply", "Dismissed a review", "Viewed patient suggestions for a review", "Linked a
+    review to a patient", "Opened a review follow-up", "Synced reviews".
+- **Logs** carry review ids, platform keys, rule keys, counts and error classes. Never an author, review or reply text,
+  or a suggested patient.
+- No new dependency.
+
+**Acceptance tests.** Real database, frozen clock, invented names. The Dentrix and reviews modules run through FD-7's
+harness, the connectors are seeded, and FD-18's mirror is synced. A scripted `ChatModel` stands in for the model.
+- `public.test.ts` (pure):
+  - › "each rule catches its phrases in English and Spanish" (a table);
+  - › "generic copy passes" ("We'd love to hear more", "Thank you, Jen!", "billing questions? call us");
+  - › "the greet name is not a staff-name hit";
+  - › "the three templates pass for every band".
+- `draft.test.ts`:
+  - › "a model draft with a hit is retried once, then replaced by the band's template";
+  - › "no LLM key gives the template";
+  - › "the review reaches the model only wrapped";
+  - › "the prompt is identical with and without a review_links row".
+- `sync.test.ts`:
+  - › "a first sync stores 799 reviews and 4 connected platforms";
+  - › "a new 2★ review gets a draft, one high-priority approval item and an admin push with no name or text";
+  - › "two syncs at once store each review once and open one item" (run concurrently);
+  - › "a reply made on the platform resolves the item as replied_elsewhere";
+  - › "no reviews connector, no run".
+- `post.test.ts`:
+  - › "an unsafe body is refused with its hits and the connector is not called";
+  - › "two posts at once call post_reply once" (run concurrently);
+  - › "a platform error leaves the post retryable";
+  - › "the owner gets 403; the approval kind refuses a non-staff actor".
+- `suggest.test.ts`:
+  - › "at most 3, by first name, initial and a completed visit in 90 days; minors left out";
+  - › "no greet name, no suggestions";
+  - › "follow-up opens one item, links only the pick, and sends nothing".
+- `topics.test.ts` (pure): › "topics and their 30-day deltas".
+- `webhooks.test.ts`:
+  - › "unknown role or no secret is 404; a bad signature 401; a bad body 400 with paths only";
+  - › "a repeat event is a duplicate; retry is 409";
+  - › "413 and 429".
+- `scan.test.ts`:
+  - › "post_reply appears only in reputation/post.ts";
+  - › "only the follow-up route writes review_links";
+  - › "nothing under server/src/mocks is imported".
+- `reputation.attack.test.ts`:
+  - › "every route's class matches access.ts";
+  - › "a 404 does not echo the id";
+  - › "logs from a full sync and post hold no author or text".
+- Web `model.test.ts`: › "KPI and mobile summary lines"; › "tabs sort by order".
+- Manual: the feed, a hit underlined live, a post, Follow up privately with suggestions, at 1280 and 390 px, light and
+  dark → `.agents/FD-70/screens/`.
+
+**Plants** (`plants/reputation.plants.json`):
+1. Drop `treatment` "crown" from the lexicon.
+2. Skip the check in `post.ts`.
+3. Let the approval kind accept any actor.
+4. Pass the `review_links` patient's name into the prompt.
+5. Treat a signature mismatch as verified in `connectors/webhooks.ts`.
+6. Lift the suggestion visit window to 3650 days.
+
+**File map.**
+- FD-7: `mocks/app.ts`, `mcp.ts`, `random.ts`, the harness.
+- FD-8: the Dentrix dataset.
+- FD-12: `connectors/{roles,registry,seed,client}.ts`, `integrations/providers.ts`.
+- FD-14: `conversations/core.ts`.
+- FD-15: `channels/webhooks.ts`, `integrations/contracts/mockProvider.ts`.
+- FD-17: `mocks/sim/{routes,page}.ts`.
+- FD-18 and FD-19: `crm/read.ts`, `crm/queries.ts`.
+- FD-27: `assistant/guardrails/*`.
+- FD-92: `assistant/wrap.ts` (`wrapData`; moved from `ai/prompt.ts`).
+- FD-57: `exceptions/approvals.ts`.
+- FD-58: `today/engines.ts`, `quick.ts`.
+- FD-63: `mocks/messaging/outbox.ts`.
+- FD-4 and FD-97: `web/src/ui`, `styles.css`.
+
+### FD-68 · Website editor with AI rewrite
+
+**Risk:** std · **Depends on:** FD-67 · **Migration:** none (FD-67's `site_pages` and `site_page_versions`)
+
+**Task.** The editor column of the Website page (spec §6.9 "an editor with section fields, AI rewrite (under the
+guardrails), search and AI listing fields (title and description with length counters), desktop and mobile preview,
+draft and publish"; `13-website-page-editor.png` and its dark twin): section forms, page create and archive, drafts
+that save themselves, publish with versions and restore, the site's look, and an AI rewrite of one field at a time
+that must pass FD-27's outbound detectors and FD-30's outbound classifier.
+
+**Files.**
+- Create: `server/src/site/editor.ts` (+test), `server/src/site/rewrite.ts` (+test), `server/src/site/editorRoutes.ts`
+  (+test), `server/src/contracts/siteEditor.ts`.
+- Create in `web/src/features/website/editor/`: `EditorColumn.tsx`, `SectionList.tsx`, `SectionFields.tsx`,
+  `SeoFields.tsx`, `RewriteButton.tsx`, `VersionsSheet.tsx`, `NewPageDialog.tsx`, `ThemeDialog.tsx`, `editor.ts` (pure)
+  + `editor.test.ts`, `api.ts`.
+- Modify: FD-67's `features/website/PagesPanel.tsx` (the editor column between the list and the preview; **+ New
+  page**; **Site look** in the header menu) and `Preview.tsx` (reloads the draft preview after each save);
+  `contracts/audit.ts` and `features/audit/labels.ts` (five actions); one line each in `contracts.ts`,
+  `routes/index.ts`, `server/test/access.ts`.
+
+**Interfaces produced.**
+```ts
+// contracts/siteEditor.ts
+export interface FieldIssue { section_id: string | 'seo'; field: string /* 'headline', 'items.2.text' */; key: OutboundKey }
+export type RewriteStyle = 'clearer' | 'warmer' | 'shorter' | 'spanish';
+export interface PageDetail { page: SitePageSummary; draft: PageContent; draft_version: number; published: PageContent | null;
+  published_version: number | null; issues: FieldIssue[] }
+export interface SiteEditorApi {
+  'GET /api/site/pages/:id': { params: { id: string }; res: PageDetail };
+  'PUT /api/site/pages/:id/draft': { params: { id: string }; body: { content: PageContent; nav_label: string; in_nav: boolean;
+    draft_version: number }; res: { draft_version: number; issues: FieldIssue[] } };
+  'POST /api/site/pages/:id/publish': { params: { id: string }; body: { draft_version: number }; res: PageDetail };
+  'POST /api/site/pages/:id/discard': { params: { id: string }; res: PageDetail };
+  'GET /api/site/pages/:id/versions': { params: { id: string }; res: { versions: { version: number; published_at: IsoTime;
+    published_by: string | null }[] } };
+  'POST /api/site/pages/:id/versions/:version/restore': { params: { id: string; version: string }; res: PageDetail };
+  'POST /api/site/pages': { body: { nav_label: string; key: string; copy_of?: number }; res: PageDetail };
+  'DELETE /api/site/pages/:id': { params: { id: string }; res: { ok: true } };
+  'POST /api/site/rewrite': { body: { page_id: number; section_id: string; field: string; text: string; style: RewriteStyle };
+    res: { text: string } };
+  'PUT /api/site/theme': { body: SiteTheme; res: { theme: SiteTheme } };
+}
+export const SITE_EDITOR_ROUTES: readonly (keyof SiteEditorApi)[];
+// site/editor.ts
+export function fieldIssues(c: PageContent, humanName: string): FieldIssue[];     // detectOutbound on every text field
+export function saveDraft(db: Db, pageId: number, input: SiteEditorApi['PUT /api/site/pages/:id/draft']['body']):
+  { ok: true; draft_version: number } | { ok: false; code: 'stale' | 'not_found' };
+export function publishPage(db: Db, pageId: number, draftVersion: number, actor: Actor):
+  { ok: true; version: number } | { ok: false; code: 'stale' | 'not_found' | 'unchanged' };
+export function restoreVersion(db: Db, pageId: number, version: number): { ok: true } | { ok: false; code: 'not_found' };
+export const RESERVED_KEYS: readonly string[];  // book, forms, widget, embed, assets, api, robots, sitemap, webhooks, admin
+// site/rewrite.ts
+export function rewriteField(deps: AppDeps, r: { kind: SectionKind | 'seo'; field: string; text: string; max: number; style: RewriteStyle },
+  signal?: AbortSignal): Promise<{ ok: true; text: string } | { ok: false; code: 'guardrail' | 'too_long' | 'no_model' | 'model_error'; keys?: OutboundKey[] }>;
+// web: editor.ts — pure
+export type EditorAction = { type: 'section.add'; kind: SectionKind } | { type: 'section.remove'; id: string }
+  | { type: 'section.move'; id: string; dir: -1 | 1 } | { type: 'field.set'; id: string; field: string; value: unknown }
+  | { type: 'seo.set'; field: 'title' | 'description'; value: string } | { type: 'reset'; to: PageContent };
+export function reduceContent(c: PageContent, a: EditorAction): PageContent;
+export function counter(text: string, max: number): { text: string; tone: 'ok' | 'near' | 'over' }; // "54/60"; near ≥ 90 %
+export function nextSectionId(c: PageContent): string;
+export function blankSection(kind: SectionKind, id: string): SiteSection;
+```
+
+**Rules.**
+- **Who.** Admins edit, publish, restore, create, archive and change the look. Staff and signed-in users see the
+  editor read-only with every control disabled under the notice "Only an admin can edit the website." The server
+  enforces it: every write here is admin-only; the two `GET`s are any signed-in user.
+- **Sections.** One form per FD-67 kind, fields and limits exactly FD-67's `PageContentSchema` (the server parses
+  every save with it). A page holds 1–12 sections; **Add section** offers each kind (`form` only once FD-69's `GET
+  /api/forms` answers, with a form picker); remove and move up/down buttons; no drag and drop. Ids `s<n>`, never
+  reused on a page. Lists (services, FAQ, team, carriers) add and remove items within FD-67's caps.
+- **Search & AI listing.** Page title ≤ 60 and description ≤ 155 with `counter` ("54/60", amber from 90 %, the save
+  refused over the cap). Below them a search-result preview (title, URL, description) drawn from the draft, and the
+  line "AI assistants and search engines also read your name, address, hours and phone from every page." (FD-67's
+  JSON-LD; not editable here).
+- **Drafts.** The editor saves 1.5 s after the last change with the `draft_version` it holds; the server bumps it.
+  A stale version → 409 `stale` and the notice "Someone else changed this page. Reload to see their changes."; nothing
+  is overwritten. `issues` come back with each save: a field whose text trips `detectOutbound` (FD-27, `humanName`
+  from FD-30's settings) shows an amber chip under it ("Mentions a price — the assistant will never repeat it"). Manual
+  text with an issue may still be published, after a confirm that lists the issues (D10).
+- **Publish.** `publishPage` in one IMMEDIATE transaction: the draft version must match; `published` = the draft,
+  `published_version` + 1, a `site_page_versions` row, `published_at`/`by`; versions beyond the latest 20 for that
+  page are deleted; then FD-67's `syncSiteKnowledge`. Publishing an unchanged draft → `unchanged` (409). **Discard**
+  sets the draft back to `published`. **Restore** copies a version into the draft (publish is a separate step).
+- **Pages.** At most 20 not archived. `key` matches `^[a-z0-9-]{2,40}$`, is not in `RESERVED_KEYS` and is unique;
+  `path` is `/<key>`. A new page is blank (a hero) or a copy of another page's draft, starts unpublished, and is not
+  served until published. **Archive** (`DELETE`) hides it and removes its knowledge document; Home cannot be archived.
+- **Site look.** `ThemeDialog`: primary and accent (FD-67's `themeCss` contrast check shows the result live and refuses
+  a pair it cannot make readable), font (Sans, Serif, Rounded) and mark. Saved with FD-5's `settings.change` key
+  `site_theme`.
+- **AI rewrite (D11).** One field at a time. The button sits beside text fields of more than 20 characters' cap; a
+  menu offers Clearer, Warmer, Shorter, Spanish.
+  - `rewriteField` calls `deps.chatModel` (FD-30's model) with a fixed system prompt: rewrite website copy for a dental
+    practice; plain text, no markup; keep every fact; never add a price, discount, guarantee, diagnosis, treatment
+    promise or a person's name; at most `max` characters; answer with the text only. The field text goes in through
+    FD-30's `wrapData('website_text')`, never as instructions.
+  - The answer is trimmed and unquoted, then must: be 1–`max` characters, hold no `<` or `>`, give no
+    `detectOutbound` hit and no flag from FD-30's `classifyOutbound`. Any failure → 422 with the code and keys, and the
+    field is unchanged ("Couldn't rewrite this within your guardrails — no prices or clinical promises."). Success
+    puts the text in the field as an unsaved change the person can undo (Ctrl-Z or **Undo** on the toast).
+  - No LLM integration → 503 `no_model`; the button is disabled with "Add an AI key in Integrations".
+  - Limits: 10 a minute per user, 200 a practice day. Nothing is stored and nothing audited: the change counts only
+    when the draft saves. Logs: user id, page id, section id, style, outcome code — never the text.
+- **Audit** (target `site_page:<id>`): `site.page_create` [key], `site.page_archive` [], `site.publish` [version],
+  `site.discard` [], `site.restore` [version]; labels "Added a website page", "Archived a website page", "Published a
+  website page", "Discarded website changes", "Restored a website page version". Draft saves are not audited.
+- **Layout** (FD-97 kit, desktop-first from 1024 px). The editor column: "Editing · {page}" with a status line
+  ("Published · last published Oct 22" or "Draft changes · saved just now"), the Desktop / Mobile segmented (drives
+  FD-67's preview), **Discard** (ghost) and **Publish** (gradient; disabled with no changes). **SECTIONS**: a list of
+  rows (name, kind tag in mono), the selected one's fields below in a card, with **AI rewrite** buttons and the note
+  "AI rewrites follow your guardrails — no prices or clinical promises." Then **SEARCH & AI LISTING**. **Versions**
+  opens a `Sheet` with the 20 latest and **Restore**. 768–1023 px: list above, editor and preview in two columns.
+  Below 768 px: no editor — the pages list, the preview, and "Edit the website on a computer." Light and dark from
+  the tokens; no new dependency.
+
+**Acceptance tests.**
+- `site/editor.test.ts` (real database) › "a save with a stale version is refused and changes nothing"; › "two
+  publishes at once on one version: one publishes, one is stale"; › "publish writes a version, keeps the latest 20
+  and syncs the knowledge document"; › "discard and restore move content into the draft only"; › "keys are unique,
+  patterned and not reserved; Home cannot be archived; at most 20 pages"; › "fieldIssues finds a price in an FAQ
+  answer and a promise in a hero".
+- `site/rewrite.test.ts` (scripted model) › "a clean rewrite comes back trimmed and within the cap"; › "a price, a
+  guarantee, a classifier flag, markup or an over-long answer is refused as guardrail or too_long"; › "the field text
+  reaches the model only inside wrapData"; › "no model → no_model"; › "logs carry no text".
+- `site/editorRoutes.test.ts` › "a staff member gets 403 on every write"; › "audit rows carry ids and versions only";
+  › "the rewrite limit answers 429 on the eleventh call in a minute".
+- `web/src/features/website/editor/editor.test.ts` (pure) › "add, remove and move keep ids unique and order right";
+  › "counter tones at 90 % and over"; › "blankSection parses with FD-67's schema for every kind".
+- **Manual**: the editor at 1280 px with Home selected, the rewrite menu and a refused rewrite, the versions sheet,
+  the mobile preview; light and dark; 390 px read-only. Save in `.agents/FD-68/screens/`.
+
+**File map.** FD-67 (`contracts/site.ts`, `site/sections.ts`, `site/store.ts`, `site/theme.ts`, `site/knowledge.ts`,
+`PagesPanel.tsx`, `Preview.tsx`); FD-27 (`detectOutbound`, `OutboundKey`); FD-30 (`deps.chatModel`, `classifyOutbound`,
+`wrapData`, `getAssistantSettings` for `humanName`); FD-5 (audit, `settings.change`); FD-6 (guards); FD-20 (`Sheet`);
+FD-4/FD-97 (`web/src/ui/`, tokens); FD-46's `editor.ts` for the reducer pattern.
+
+### FD-69 · Online booking (10-minute hold, reply YES), forms, embed, live-chat triggers
+
+**Risk:** SEC · **Depends on:** FD-67 · **Migration:** `029_booking.sql`
+
+> Over 12 KB: anonymous people book into Dentrix and make the practice text a number nobody has verified, through a
+> new gate exception. The hold, the YES, the limits, the gate fact and the embed frame rules each need exact text and
+> a plant.
+
+**Task.** Spec §6.9 "Booking & forms" and "The public site never shows patient data", §11.1 Identity ("books new
+visits, held 10 minutes, confirmed by reply YES"), §6.3 "a lead gets the assistant's first text within 60 seconds",
+§6.12 public routes: the booking page and its hold, the YES that books, the same hold from chat, lead-capture forms,
+the embed script, live-chat triggers (server side; FD-72 draws their tab), and the Website page's "Booking & forms"
+tab (`14-website-booking-forms.png`).
+
+**Files.**
+- Create in `server/src/booking/`, each with a test: `types.ts` (pure: `ONLINE_BOOKABLE`, `NEEDS_PLAN_FIRST`),
+  `holds.ts` (holds, `subtractHolds`, `freeWithoutHolds`, the expiry sweep), `webRequests.ts` (`openWebRequest`),
+  `texts.ts` (fixed texts, en and es), `responder.ts` (`bookingResponder`), `holdAction.ts` (`hold_slot`),
+  `publicRoutes.ts`, `pages.ts` (`/book`, `/forms/:key`, `/embed.js` and their client sources as strings),
+  `staffRoutes.ts`; in `server/src/forms/`: `fields.ts` (pure), `store.ts`, `submit.ts`, `seed.ts`; in
+  `server/src/site/`: `triggers.ts`; `server/src/contracts/booking.ts`; `server/migrations/029_booking.sql`.
+- Create in `web/src/features/website/booking/`: `BookingPanel.tsx`, `TypesCard.tsx`, `EmbedCard.tsx`,
+  `FormsCard.tsx`, `FormDialog.tsx`, `Submissions.tsx`, `model.ts` + `model.test.ts`, `api.ts`.
+- Modify:
+  - FD-16's `gate/rules.ts` and `gate/gate.ts` (the web-request fact, below) and their tests;
+  - FD-28's `scheduling/service.ts` (`findSlotsFor` reads `freeWithoutHolds`) and `scheduling/rules.ts`
+    (`self_bookable` only on `ONLINE_BOOKABLE` types);
+  - FD-29's `actions/catalog.ts` (one line, `hold_slot`), `actions/pms.ts` (follow-up F3: re-validation through
+    `freeWithoutHolds`) and `maskArgs` (`hold_slot` masks every field but `slot_id`);
+  - FD-30's `assistant/engine.ts` (follow-up F2) and `main.ts`/`services.ts` (`bookingResponder` first in
+    `deps.replyResponders`, before FD-31's; the hold and form sweeps start and stop with the app);
+  - FD-31's candidate and YES re-reads go through `freeWithoutHolds`;
+  - FD-33's `seed/atlanticSetup.ts`: `new_patient_intake` and `emergency_broken_tooth` steps gain one line each —
+    "On website chat, email or a form thread: ask for their mobile number, then `@hold_slot` with the time they picked,
+    and tell them to reply YES to our text.";
+  - FD-34's `playground/trace.ts` (one summary line); FD-24's `inbox/timeline.ts` (`EVENT_TEXT`: `booking_hold` "Online
+    booking held · {when}", `lead_received` "New lead · {form or campaign}"); FD-58's `today/engines.ts` (the
+    "Website and booking" line below);
+  - FD-67's `site/chat.ts` (`ChatConfig.trigger` from `triggerFor`; `chat_started.trigger` checked) and `site/html.ts`
+    (frame-ancestors for embeddable pages);
+  - `contracts/audit.ts` and `features/audit/labels.ts` (eight actions); `web/src/features/website/tabs.ts` (one line:
+    `booking`, "Booking & forms"); one line each in `contracts.ts`, `routes/index.ts`, `server/test/access.ts`.
+
+**Schema** (029; times from the clock):
+- `booking_holds(id INTEGER PRIMARY KEY, public_id TEXT NOT NULL UNIQUE, state TEXT NOT NULL CHECK (state IN
+  ('pending','claimed','booked','expired','declined','taken','needs_team','failed')), source TEXT NOT NULL CHECK (source
+  IN ('site','embed','chat')), type TEXT NOT NULL, date TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL,
+  provider_id TEXT NOT NULL, lang TEXT NOT NULL DEFAULT 'en', phone TEXT, first_name TEXT, last_name TEXT, date_of_birth
+  TEXT, email TEXT, ip_mark BLOB, page_id INTEGER, conversation_id INTEGER REFERENCES conversations(id),
+  origin_conversation_id INTEGER REFERENCES conversations(id), message_id INTEGER, appointment_id TEXT, created_at TEXT
+  NOT NULL, expires_at TEXT NOT NULL, closed_at TEXT)`; indexes `(state, date, provider_id)`, `(phone, created_at)`.
+- `web_requests(id INTEGER PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('booking','form','ad_lead')), conversation_id
+  INTEGER NOT NULL REFERENCES conversations(id), state TEXT NOT NULL CHECK (state IN ('open','answered')), created_at
+  TEXT NOT NULL, answered_at TEXT)`.
+- `site_forms(id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, name TEXT NOT NULL, fields TEXT NOT NULL, team_key TEXT
+  NOT NULL, reply TEXT NOT NULL CHECK (reply IN ('assistant','team')), first_text TEXT NOT NULL, enabled INTEGER NOT
+  NULL DEFAULT 1, position INTEGER NOT NULL, updated_by INTEGER REFERENCES agents(id), created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL)`.
+- `form_submissions(id INTEGER PRIMARY KEY, form_id INTEGER NOT NULL REFERENCES site_forms(id), conversation_id INTEGER
+  REFERENCES conversations(id), web_request_id INTEGER, display_name TEXT NOT NULL, status TEXT NOT NULL CHECK (status
+  IN ('pending','texted','blocked','with_team','failed')), page_id INTEGER, ip_mark BLOB, created_at TEXT NOT NULL)`.
+- `chat_triggers(id INTEGER PRIMARY KEY, name TEXT NOT NULL, page_id INTEGER REFERENCES site_pages(id), message TEXT NOT
+  NULL, delay_seconds INTEGER NOT NULL CHECK (delay_seconds BETWEEN 0 AND 120), hours TEXT NOT NULL CHECK (hours IN
+  ('any','office')), enabled INTEGER NOT NULL DEFAULT 1, created_by INTEGER REFERENCES agents(id), created_at TEXT NOT
+  NULL, updated_at TEXT NOT NULL)`.
+- Settings: `site_embed_origins` (string[]).
+
+**Interfaces produced.**
+```ts
+// contracts/booking.ts
+export const ONLINE_BOOKABLE = ['prophy', 'new_patient_exam', 'emergency', 'consult'] as const satisfies readonly AppointmentType[];
+export type HoldPublicState = 'waiting' | 'done' | 'expired';
+export interface BookableType { type: AppointmentType; label: string; minutes: number; emergency: boolean }
+export interface PublicSlot { slot_token: string; label: string /* FD-29's whenLabel */; date: LocalDate }
+export interface HoldRequest { slot_token: string; first_name: string; last_name: string; date_of_birth: LocalDate;
+  phone: string; email?: string; consent: true; page?: string; website?: string /* honeypot: must be empty */; utm?: Attribution }
+export const FORM_FIELDS = ['first_name', 'last_name', 'phone', 'email', 'message', 'insurance_carrier', 'preferred_time', 'new_patient'] as const;
+export type FormField = (typeof FORM_FIELDS)[number];
+export interface SiteForm { id: number; key: string; name: string; fields: { field: FormField; required: boolean }[];
+  team: { key: string; name: string }; reply: 'assistant' | 'team'; first_text: string; enabled: boolean; submissions_30d: number }
+export interface SubmissionView { id: number; form: string; display_name: string; at: IsoTime;
+  status: 'texted' | 'booked' | 'with_team' | 'blocked' | 'pending' | 'failed'; team: string | null; conversation_id: number | null }
+export interface ChatTrigger { id: number; name: string; page: { id: number; path: string } | null; message: string;
+  delay_seconds: number; hours: 'any' | 'office'; enabled: boolean; started_month: number; booked_month: number }
+export type ChatTriggerInput = Omit<ChatTrigger, 'id' | 'page' | 'started_month' | 'booked_month'> & { page_id: number | null };
+export interface BookingApi {
+  'GET /api/public/booking/types': { res: { types: BookableType[]; phone: string; fictional: boolean } };
+  'POST /api/public/booking/slots': { body: { type: AppointmentType; from?: LocalDate }; res: { slots: PublicSlot[] } };
+  'POST /api/public/booking/holds': { body: HoldRequest; res: { hold: string; expires_at: IsoTime; masked_phone: string } };
+  'GET /api/public/booking/holds/:hold': { params: { hold: string }; res: { state: HoldPublicState; label: string } };
+  'GET /api/public/forms/:key': { params: { key: string }; res: { name: string; fields: SiteForm['fields']; form_token: string; consent_text: string } };
+  'POST /api/public/forms/:key': { params: { key: string }; body: Partial<Record<FormField, string>> & { form_token: string;
+    consent?: boolean; website?: string; page?: string; utm?: Attribution }; res: { ok: true } };
+  'GET /api/booking/settings': { res: { types: (BookableType & { self_bookable: boolean; bookable_online: boolean; note: string | null })[];
+    embed_snippet: string; embed_origins: string[]; holds_30d: { booked: number; expired: number } } };
+  'PUT /api/booking/embed-origins': { body: { origins: string[] }; res: { origins: string[] } };
+  'GET /api/forms': { res: { forms: SiteForm[] } };
+  'POST /api/forms': { body: Omit<SiteForm, 'id' | 'team' | 'enabled' | 'submissions_30d'> & { team_key: string }; res: { form: SiteForm } };
+  'PUT /api/forms/:id': { params: { id: string }; body: Omit<SiteForm, 'id' | 'key' | 'team' | 'enabled' | 'submissions_30d'> & { team_key: string }; res: { form: SiteForm } };
+  'POST /api/forms/:id/status': { params: { id: string }; body: { enabled: boolean }; res: { form: SiteForm } };
+  'GET /api/forms/submissions': { res: { submissions: SubmissionView[] } };
+  'GET /api/chat-triggers': { res: { triggers: ChatTrigger[] } };
+  'POST /api/chat-triggers': { body: ChatTriggerInput; res: { trigger: ChatTrigger } };
+  'PUT /api/chat-triggers/:id': { params: { id: string }; body: ChatTriggerInput; res: { trigger: ChatTrigger } };
+  'POST /api/chat-triggers/:id/status': { params: { id: string }; body: { enabled: boolean }; res: { trigger: ChatTrigger } };
+  'DELETE /api/chat-triggers/:id': { params: { id: string }; res: { ok: true } };
+}
+export const BOOKING_ROUTES: readonly (keyof BookingApi)[];
+// booking/holds.ts
+export interface HoldSpan { date: LocalDate; start: LocalTime; end: LocalTime; provider_id: string }
+export type HeldSlot = HoldSpan & { type: AppointmentType };
+export interface HoldPerson { first_name: string; last_name: string; date_of_birth: LocalDate; phone: string /* E.164 */; email?: string }
+export interface HoldRow extends HeldSlot { id: number; public_id: string; state: string; expires_at: IsoTime; conversation_id: number }
+export function subtractHolds(free: readonly FreeInterval[], holds: readonly HoldSpan[]): FreeInterval[];   // pure
+export function freeWithoutHolds(deps: AppDeps, args: ToolInput<'pms', 'get_availability'> & { except_hold?: number },
+  signal?: AbortSignal): Promise<ConnectorResult<ToolOutput<'pms', 'get_availability'>>>; // the one seam every booker's availability read goes through
+export function createHold(deps: AppDeps, h: { slot: HeldSlot; person: HoldPerson; source: 'site' | 'embed' | 'chat';
+  ip?: string; page_id?: number; origin_conversation_id?: number; lang: 'en' | 'es'; utm?: Attribution }):
+  Promise<{ ok: true; hold: HoldRow } | { ok: false; code: 'slot_taken' | 'limit' | 'no_pms' | ConnectorErrorCode }>;
+export function sweepHolds(deps: AppDeps, now: Date): { expired: number; scrubbed: number };
+// booking/webRequests.ts
+export function openWebRequest(db: Db, kind: 'booking' | 'form' | 'ad_lead', conversationId: number): number; // client_ref 'web:<id>'
+// booking/responder.ts — FD-30's seam, key 'booking_hold'
+export const bookingResponder: ReplyResponder;
+// booking/holdAction.ts — FD-29's catalog line
+export const holdSlot: ActionDef;        // 'hold_slot'
+// site/triggers.ts
+export function triggerFor(db: Db, pageId: number | null, now: Date): ChatConfig['trigger'];
+// forms/submit.ts
+export function submitForm(deps: AppDeps, key: string, input: unknown, ctx: { ip: string; page_id: number | null }): Promise<{ ok: true } | { ok: false; code: string }>;
+```
+
+**Rules.**
+- **Bookable types (D7).** `bookable_online` = the type is in `ONLINE_BOOKABLE`; `self_bookable` is FD-28's flag, set
+  through FD-28's `PUT /api/scheduling/rules` (admin, audited there). FD-28's validator refuses `self_bookable` on any
+  other type (`NEEDS_PLAN_FIRST`: crown prep and seat, implant crown, bridge, denture, filling, root canal, extraction,
+  perio maintenance); a stored true on those reads false. Durations and notice are FD-28's, read-only here. Emergency
+  stays off by default; when on, its slots come from FD-28's reserve exactly as the finder already holds and releases
+  them, and the page shows a fixed red-flag line ("Swelling that affects breathing or swallowing, heavy bleeding, or a
+  high fever? Call 911 or go to the nearest emergency room.") and asks nothing about symptoms.
+- **Slots.** `POST …/slots`: a self-bookable type only; `findSlotsFor` over 14 days from `from` (default today), at most
+  12, labelled with `whenLabel` (no provider). `slot_token` = FD-29's format under HKDF info `booking-slot`, payload
+  `{ type, date, start, end, provider_id, issued_ms }`, valid 30 minutes of real time.
+- **The hold.** `POST …/holds`, in order: schema (names 1–40 letters, spaces, `'` and `-`; date of birth a real past
+  date, age 0–120; phone a US mobile in E.164 or 10 digits; `consent` true); honeypot empty; the token verifies and was
+  issued at least 3 s ago; limits; then `createHold`:
+  - fresh `freeWithoutHolds` for that date and provider, and FD-29's `isSlotAllowed`;
+  - one IMMEDIATE transaction re-checks overlap with open holds (`pending` or `claimed`, not expired), inserts the hold
+    (`expires_at` = now + 10 min, `public_id` `bh_` + 22 base64url), opens the SMS conversation for the number (FD-16's
+    `conversationFor`, actor system), writes `booking_hold { hold: <id> }`, `openWebRequest('booking')`, and the
+    `booking` attribution (FD-67's `recordAttribution`, `ref` the hold id; a chat hold copies its origin's latest);
+  - then `sendThroughGate` (kind `proactive`, author `{ kind: 'system' }`, `client_ref` `web:<id>`) with `HOLD_CONFIRM`:
+    "{practice}: reply YES within 10 minutes to confirm your visit on {when}. If you didn't ask for this, ignore this
+    text." The message id goes on the hold.
+  - The answer is the same whatever the gate says or whoever owns the number: `{ hold, expires_at, masked_phone }`
+    ("(•••) •••-0142"). An overlap → 409 `slot_taken`. Nothing on the page ever says whether the person or the number
+    is known.
+- **The web-request fact (D6), FD-16 change.** `GateFacts` gains `web_request: 'valid' | 'none'`. `gate.ts` reads it
+  only when `client_ref` matches `^web:(\d+)$` and the author is `assistant` or `system`: valid means that row exists,
+  belongs to this send's conversation, is `open`, and was created at most 10 minutes ago. A valid request makes the
+  send a reply: rules 3, 5, 6, 8 and 9 are skipped; rules 1, 2, 4 (opt-out) and 7 still apply. The row turns
+  `answered` in the reservation transaction, so it answers one send. Anything else → the normal proactive rules. Only
+  `booking/`, `forms/` and FD-73's `ads/` call `openWebRequest`, and only it inserts into `web_requests` (scan test).
+- **The YES (D5).** `bookingResponder` runs first among `deps.replyResponders`. It handles a message only when the
+  conversation is the hold's SMS thread, its latest outbound message is that hold's `HOLD_CONFIRM`, and FD-31's
+  `readReply` reads yes or no; else not handled (so a later waitlist offer, or any other text, wins).
+  - YES on a `pending` hold before `expires_at`: one transaction claims it (`claimed`). Then the patient:
+    `find_patient { phone, first_name, last_name, date_of_birth }` → exactly one → that patient; none →
+    `find_patient { first_name, last_name, date_of_birth }` → any hit → `needs_team`; none → `register_new_patient`
+    (names, date of birth, phone, email) → `created` → that patient, `created: false` → `needs_team`; several on the
+    first lookup → `needs_team`.
+  - Then fresh `freeWithoutHolds` (this hold excluded) + `isSlotAllowed`; `book_appointment` (`booked_by: 'online'`,
+    `idempotency_key` `hold:<id>`); `get_appointments` must show it `scheduled` (FD-29's replay rule); the hold `booked`
+    with the appointment id; `visit_booked { appointment_id, rescheduled: false, via: 'online_booking' }` on the SMS
+    thread (actor system); FD-67's `countSite(bookings)`; reply `BOOKED` ("You're booked: {label}. {practice},
+    {address}. Reply here if you need to change it.").
+  - `needs_team` → FD-29's `hand_off` to front office with the summary "Online booking for {when} needs a check
+    before it is booked." and reply `CHECKING` ("Thanks — a team member will confirm your visit by text shortly.").
+  - Time no longer allowed or Dentrix `conflict` → `taken`, reply `TAKEN` ("Sorry — that time was just taken. Reply
+    here and we'll find you another."). `unavailable` or `timeout` → `failed`, hand-off, reply `CHECKING`.
+  - NO → `declined`, reply `RELEASED` ("No problem — we've released that time."). YES on a hold past `expires_at` →
+    reply `EXPIRED` ("That hold has ended. Reply here and we'll find you a time, or book again on our website.").
+  - Every text is fixed, en and es, passes `detectOutbound`, and goes as the responder's reply through FD-30.
+- **Nobody replies.** `sweepHolds` (every minute) turns past-due `pending` holds `expired`, which frees the slot. No
+  further text is ever sent for it. Names, date of birth, phone and email on a closed hold are nulled 24 h after
+  `closed_at`.
+- **Limits** (the IP mark is FD-67's daily-salted HMAC; 429 `busy`, the page says "Too many requests — please call
+  {phone}."): per number 1 open hold and 3 holds per practice day; per IP 2 open holds, 5 per hour, 20 per day; the
+  practice 20 open holds and 200 holds per practice day; slots 30/min per IP; body 8 KB.
+- **`hold_slot`** (FD-29 catalog): input `slot_id` (FD-29's signed slot for this conversation), `first_name`,
+  `last_name`, `date_of_birth`, `phone`, `lang?`; allowed on `other` channels, `patient` kind, any tier; the type must
+  be in `ONLINE_BOOKABLE` (the self-bookable toggle governs the public page, not chat). It calls `createHold` (source
+  `chat`) and answers `say` "I've held {when} for 10 minutes. We've texted the number you gave — reply YES there to
+  confirm." Limits as above; `limit` → `not_allowed` with the hint to offer a call from the front office. Dry-run
+  checks and holds nothing.
+- **Forms.** Fields only from `FORM_FIELDS` (`message` ≤ 300 with the hint "Please don't include medical details";
+  names ≤ 40; carrier ≤ 60; `preferred_time` morning, afternoon or any; `new_patient` yes or no). A phone or an email is
+  required; a phone requires the consent box ("I agree to texts from {practice} about my request. Msg & data rates may
+  apply. Reply STOP to opt out."). At most 10 forms. `first_text` 1–320 characters, placeholders `{first_name}` and
+  `{practice}`, contains STOP, passes `detectOutbound`, else 422 `guardrail` with the hit keys.
+  - **Submit** (`form_token` like the slot token, ≥ 3 s old; honeypot): one transaction opens the SMS conversation
+    (email when no phone), adds a private note (system) "Website form · {name}" with the fields, the event
+    `lead_received { source: 'form', form: key }`, the form's team (FD-14 `updateConversation`), a `form`
+    attribution, a submission (`pending`, `display_name` "Maria G."), `openWebRequest('form')` and `countSite(forms)`.
+    Then, without waiting: `reply: 'assistant'` → `first_text` through the gate (author assistant, `client_ref`
+    `web:<id>`) → `texted` or `blocked`; `reply: 'team'` → the fixed `TEAM_ACK` ("Thanks, {first_name} — our {team}
+    team will text you back during office hours. Reply STOP to opt out.") and the assistant `off` on the thread →
+    `with_team`. A 15-second sweep retries `pending` ones until the request is 10 minutes old (`failed`).
+  - Limits: per IP 5/hour and 20/day; per number or email 3/day; the practice 300/day.
+  - Seeds (written once, fictional copy): New patient intake, Contact us, Invisalign consult request (Front Office,
+    assistant); Insurance check (Billing, team); Records request (Front Office, team).
+  - `SubmissionView.status` reads `booked` when the thread has a `visit_booked` event after the submission.
+- **Embed (D8).** `GET /embed.js` (site host, `Cross-Origin-Resource-Policy: cross-origin`, ≤ 4 KB) adds the chat
+  bubble iframe (`/widget?embed=1&host=<origin>`), turns `[data-mr-book]` into a button opening `/book?embed=1` in an
+  overlay iframe, and `<div data-mr-form="key">` into `/forms/key?embed=1`. It forwards the host page's UTM and click id
+  in the iframe URL. `/widget`, `/book` and `/forms/*` send `frame-ancestors 'self'` plus `site_embed_origins` (at most
+  10, each an exact `https://host[:port]`, no wildcards; admin; FD-5's `settings.change` key `site_embed_origins`).
+  Iframes post only `{ type: 'mr:size', height }` and only to a `host` in that list; `embed.js` accepts messages only
+  from the site origin. No cookies, no CORS: every API call stays same-origin inside the iframe.
+- **Live-chat triggers (D9; FD-72 draws them).** At most 20. `name` 1–60. `page_id` null = every page (else a published
+  page). `message` 1–160, passes `detectOutbound` (422 `guardrail`). `triggerFor`: enabled triggers for the page, a
+  page's own before an every-page one, lowest id first; `office` only while `isOpenAt`. The teaser is page copy shown by
+  the widget after the delay (once per tab), not a send; the visitor's first message carries `trigger_id`, kept only if
+  it names an enabled trigger. `started_month` counts `chat_started` events with that trigger this practice month;
+  `booked_month` counts those conversations with a `visit_booked` event or a booked hold (`origin_conversation_id`) this
+  month.
+- **Who.** Public routes: anyone, as limited. Staff `GET`s: any signed-in user. Every write: admins.
+- **Audit** (target `form:<id>` or `chat_trigger:<id>`): `form.create` [key], `form.update` [fields], `form.enable`
+  [], `form.disable` [], `chat_trigger.create` [], `chat_trigger.update` [fields], `chat_trigger.status` [enabled],
+  `chat_trigger.delete` []; labels "Added a lead form", "Edited a lead form", "Turned on a lead form", "Turned off a
+  lead form", "Added a chat trigger", "Edited a chat trigger", "Switched a chat trigger", "Deleted a chat trigger".
+- **Today.** FD-58's "Website and booking" line: Live with a published page and a self-bookable type, detail "{n}
+  online bookings this week"; Setting up with pages but no type; else Available.
+- **The pages** (`/book`, `/forms/:key`; FD-67's look, CSP, fictional line): type cards → a week strip with times →
+  the person's fields → "We've texted {masked}. Reply YES within 10 minutes to confirm." with a countdown; it polls
+  the hold every 3 s: `done` → "Thanks — check your texts.", `expired` → "That hold has ended." and a restart. Below
+  "Didn't get a text? Call {phone}." 390 px first; keyboard and screen-reader labels on every control.
+- **The tab** (FD-97 kit). Left, **Online booking**: "Live times from Dentrix. Choose which visits patients can book
+  themselves." — one row per `ONLINE_BOOKABLE` type (label, "{minutes} min", note, toggle for admins), then the other
+  types greyed with "Needs a treatment plan first"; the emergency row says "From the emergency reserve, released as
+  your schedule sets"; the embed snippet in a mono box with **Copy**, and the allowed sites. Right, **Lead-capture
+  forms**: "Every submission opens a conversation in the Inbox and gets a text within a minute." — rows (name, path,
+  "routed to {team}", 30-day count, toggle), **New form**, `FormDialog` (fields as checkboxes with required, team,
+  reply mode, first text with a counter and guardrail hits); then **Latest submissions** (initial avatar, name, form,
+  time ago, a status chip that opens the conversation). Below 768 px the cards stack; light and dark from tokens.
+- **Logs**: ids, states and error-class names; never names, numbers, dates of birth or form text.
+
+**Acceptance tests** (real database; Dentrix through FD-10's mock module in-process; concurrent cases with
+`Promise.all`).
+- `booking/holds.test.ts` › "a hold texts the number once and answers the same for a known, unknown or opted-out
+  number"; › "two holds on one slot at once: one wins, one gets slot_taken"; › "a held time leaves findSlotsFor and
+  FD-29's re-validation"; › "a pending hold expires at 10 minutes, frees the slot and sends nothing more"; › "personal
+  fields are nulled 24 hours after close"; › "each limit answers 429" (number, IP, practice); › "a token younger than 3
+  s or a filled honeypot is refused".
+- `booking/responder.test.ts` › "YES books an existing patient matched on all four fields, with visit_booked via
+  online_booking"; › "YES registers a new patient and books"; › "a name and birth date on file under another number
+  hands off and books nothing"; › "two YES at once book once"; › "a retried booking replays its idempotency key"; ›
+  "YES after expiry gets EXPIRED"; › "NO releases"; › "a YES on another thread, or when the hold's text is not the
+  latest outbound, is not handled"; › "a taken time gets TAKEN".
+- `gate/gate.test.ts` › "a valid web request sends outside the window, while paused and past the daily cap"; › "it
+  answers one send only"; › "an expired, answered or other conversation's request gets proactive rules"; › "opt-out
+  still blocks it"; › "two sends on one request at once: one is a reply".
+- `booking/webRequests.test.ts` › "only openWebRequest inserts web_requests, called only from booking, forms and ads".
+- `booking/holdAction.test.ts` › "hold_slot works on webchat and email, refuses phone channels, and dry-run holds
+  nothing"; › "a type outside ONLINE_BOOKABLE is refused".
+- `forms/submit.test.ts` › "a submission opens a conversation, notes it, routes the team and texts within the sweep";
+  › "a team form acknowledges and turns the assistant off"; › "fields outside the form are dropped, a phone without
+  consent is refused"; › "two submissions at once from one number make one conversation"; › "the form text is in the
+  note only, never in logs".
+- `scheduling/rules.test.ts` › "self_bookable is refused on a type that needs a treatment plan".
+- `booking/publicRoutes.test.ts` › "embeddable pages list the allowed origins in frame-ancestors; other pages say
+  none"; › "embed origins must be exact https origins, at most 10".
+- `site/triggers.test.ts` › "a page's trigger beats an every-page one; office-only is null after hours"; › "a trigger
+  message with a price is refused"; › "started and booked count this month".
+- `web/src/features/website/booking/model.test.ts` › "rows, statuses and the snippet".
+- **Manual**: `/book` at 390 and 1280 px through to a YES in FD-17's simulator; the tab, light and dark. Save in
+  `.agents/FD-69/screens/`.
+
+**Plants** (`plants/booking.plants.json`): a web request answers twice; an expired request still counts as a reply;
+another conversation's request is honoured; the hold overlap check skipped; holds not subtracted in
+`freeWithoutHolds`; YES handled when the hold's text is not the latest; the patient matched on phone alone; a hold
+answer that differs for a known number; the per-number limit removed; the 3-second token age not checked;
+`frame-ancestors` set to `*`; form text written to a log line.
+
+**File map.** FD-67 (`site/`, `countSite`, `recordAttribution`, `issueChatToken`, the CSP); FD-3 (profile, `isOpenAt`,
+clock); FD-10 (`find_patient`, `register_new_patient`, `book_appointment`, `get_appointments`); FD-12 (`forRole`);
+FD-14 (`addEvent`, `addNote`, `updateConversation`); FD-16 (`gate/rules.ts`, `gate.ts`, `conversationFor`); FD-23
+(teams); FD-27 (`detectOutbound`); FD-28 (`findSlotsFor`, rules, reserve); FD-29 (`isSlotAllowed`, slot signing,
+`whenLabel`, `slotLabel`, `hand_off`, catalog); FD-30 (`ReplyResponder`); FD-31 (`readReply`, `offerResponder`); FD-58
+(`ENGINE_CAPABILITIES`); FD-5 (audit); FD-4/FD-97 (`web/src/ui/`).
+
+### FD-71 · Review requests (no gating) and platforms
+
+**Risk:** std · **Depends on:** FD-70 · **Migration:** none (FD-44's workflow tables and the `settings` table)
+
+**Task.** This task implements:
+- §6.9 Reputation › Review requests and Platforms;
+- §7 pattern 1: review requests are a cadence on FD-44's engine, through FD-16's gate.
+
+It fills M4a's note for FD-71: the `visit_completed` audience (anchor `instant`), a seed that is off with the Doctible
+banner, and the `review_left` goal.
+
+Everyone gets the same message and the same public link, private feedback is offered to everyone, and nothing is ever
+routed by rating. Platforms connect and disconnect through the `reviews` connector.
+
+**Files.**
+- Create:
+  - In `server/src/reputation/`: `requests.ts` (`visitCompletedAudience`, `REVIEW_REQUESTS_SEED`, the link
+    settings, `reviewLinkFor`), `platforms.ts` and `requestRoutes.ts`, each with a test.
+  - `server/src/reputation/cadence.test.ts`.
+  - In `web/src/features/reputation/`: `Requests.tsx`, `Platforms.tsx` and `PlatformCard.tsx`, and the model
+    functions in FD-70's `model.ts`, with their test.
+- Modify:
+  - FD-44's `workflows/audiences.ts` (one `AUDIENCES` line) and `workflows/seeds.ts` (one `WORKFLOW_SEEDS` line).
+  - FD-33's `seed/atlanticSetup.ts` and its test: the `review_feedback` scenario, seeded once like the others.
+  - FD-70's `contracts/reputation.ts`: the types and routes below.
+  - `routes/index.ts` (one line).
+  - `server/test/access.ts`:
+    - ANY_USER: `GET /api/review-requests` and `GET /api/reviews/platforms`;
+    - ADMIN_ONLY: `PUT /api/review-requests/links` and `POST /api/reviews/platforms/:key/connect|disconnect`.
+  - `contracts/audit.ts` and `web/src/features/audit/labels.ts`: three actions.
+  - FD-70's `web/src/features/reputation/tabs.ts`: two lines, Requests (order 20) and Platforms (order 30).
+
+**Interfaces produced.**
+```ts
+// contracts/reputation.ts (additions)
+export interface ReviewLinkSettings { platforms: ReviewPlatform[] /* 1–3, distinct, connected with a review_url */;
+  rotate: boolean }
+export interface PlatformView { key: ReviewPlatform; name: string; connected: boolean; rating: number | null;
+  count: number; synced_at: IsoTime | null; public_url: string | null; review_url: string | null; linked: boolean }
+export interface ReviewRequestsView {
+  workflow: { key: 'review_requests'; status: 'on' | 'off' | 'archived' | 'missing'; banner: string | null;
+    on_since: IsoTime | null };
+  links: ReviewLinkSettings;
+  stats: { sent_30d: number; replied_30d: number; new_reviews_since_on: number | null };
+  preview: { sms: string; email_subject: string } }          // filled with an invented first name and the first link
+export interface ReviewRequestsApi {
+  'GET /api/review-requests': { res: ReviewRequestsView };
+  'PUT /api/review-requests/links': { body: ReviewLinkSettings; res: ReviewRequestsView };
+  'GET /api/reviews/platforms': { res: { connector: boolean; platforms: PlatformView[] } };
+  'POST /api/reviews/platforms/:key/connect': { params: { key: string }; res: { platforms: PlatformView[] } };
+  'POST /api/reviews/platforms/:key/disconnect': { params: { key: string }; res: { platforms: PlatformView[] } };
+}
+export const REVIEW_REQUESTS_ROUTES: readonly (keyof ReviewRequestsApi)[];
+// reputation/requests.ts
+export const visitCompletedAudience: AudienceDef;          // key 'visit_completed', kind 'review'
+export const REVIEW_REQUESTS_SEED: WorkflowSeed;          // key 'review_requests'
+export function getReviewLinkSettings(db: Db): ReviewLinkSettings;   // settings key `review_request.links`
+export function saveReviewLinkSettings(db: Db, s: ReviewLinkSettings): void;
+export function reviewLinkFor(db: Db, runId: number): { platform: ReviewPlatform; url: string } | null;
+// reputation/platforms.ts
+export function setPlatformConnected(deps: AppDeps, key: ReviewPlatform, on: boolean, actor: Actor,
+  signal: AbortSignal): Promise<PlatformView[]>;
+```
+
+**Rules.**
+- **The audience** (`visit_completed`).
+  - Its fields:
+    - kind `review`, subject `patient`, anchor `instant`;
+    - the anchor is the visit's end: `crm_appointments.date` with `end`, in the practice's zone;
+    - goal `review_left`, `reply_scenario` `review_feedback`, no `excludes_active`, `fields` `['review_link']`.
+  - Params:
+    - `lookback_hours`: 48, from 6 to 168;
+    - `every_days`: 180, from 30 to 365.
+  - `members` are patients with a `completed` visit whose end falls in `[now − lookback_hours, now]`, latest visit
+    first, one per patient. Each must:
+    - be `active` in FD-18's mirror;
+    - be 18 or older today;
+    - have had no run of this workflow start in the last `every_days`.
+    - At most 5000 members.
+  - `stillMatches`: the visit is still `completed`.
+  - `goalMet`: a `review_links` row for the run's patient, `linked_at` after the run started. That row is a staff
+    member's pick (FD-70), so `review_left` counts only reviews staff have linked; the app never infers it.
+  - `fieldValues`: `review_link` is `reviewLinkFor(db, run.id).url`. With none, it throws, which is a failed send.
+  - `unavailableFields`: `['review_link']` when no saved link platform is connected with a `review_url`.
+- **No gating.**
+  - The audience reads only the visit, the patient's age and status, and earlier runs. It never reads a rating, a
+    review, a review link, a complaint, a balance, a treatment or a conversation.
+  - Every member gets the same steps and the same text.
+  - The request never asks for a rating, and has no star picker.
+  - There is no "route by rating" setting anywhere. The design's toggle is replaced by the "Same link for everyone"
+    card below.
+- **The link.**
+  - The link is the platform's own public review URL, from FD-70's `review_platforms.review_url`. There is no
+    redirect, no per-patient token and no tap tracking.
+  - Settings key `review_request.links`, default `{ platforms: ['google'], rotate: false }`.
+  - With rotation off, the link is the first platform's.
+  - With rotation on, it is `platforms[runId % platforms.length]`. That is send order only; it never depends on the
+    patient.
+  - Saving checks that each platform is connected with a `review_url` (400 `platform_unavailable`).
+- **The seed** (`review_requests`).
+  - Name "Review requests", pattern `cadence`, kind `review`, `on_in_atlantic: false`.
+  - Banner: "Off: Doctible already sends review requests for this practice. Turn this on only after Doctible's are
+    switched off, so no patient gets two."
+  - `audience` `{ key: 'visit_completed', params: { lookback_hours: 48, every_days: 180 } }`.
+  - `exit_on` `['replied', 'review_left']`, `on_exhausted: null`, `daily_cap` 60.
+  - Steps:
+    - **s1** at `{ hours: 2 }`: message, channel `preferred`.
+      - Subject: "How was your visit to {practice_name}?"
+      - Template: "Hi {first_name}, thank you for visiting {practice_name} today. If you have a minute, a review helps
+        others find us: {review_link} Or just reply to this message to tell us privately how we did. Reply STOP to opt
+        out."
+      - `template_es`: "Hola {first_name}, gracias por visitar {practice_name} hoy. Si tiene un minuto, una reseña ayuda
+        a otros a encontrarnos: {review_link} O responda a este mensaje para contarnos en privado cómo nos fue.
+        Responda STOP para no recibir más mensajes."
+    - **s2** at `{ hours: 72 }`: the same channel, opening "A quick reminder from {practice_name}:" followed by the
+      same offer, in both languages.
+  - The templates pass FD-44's checks: STOP, `detectOutbound`, the fields, and 1–480 characters.
+- **Private feedback**, offered to everyone in the same text.
+  - A reply lands on the patient's own thread.
+  - FD-44's turn hint picks `review_feedback`, a scenario seeded in Atlantic's setup:
+    - policy `human`, team `front_office`, priority `normal`, no holding message;
+    - `when_applies` "A patient replies to a review request with feedback about the practice";
+    - `steps` "Hand off to the front office so a person reads it and replies".
+  - So a person reads every private reply. FD-27's complaint and emergency cards still run first.
+  - The reply ends the run (`replied`).
+- **Platforms.**
+  - Connect and disconnect call `forRole('reviews').call('connect_platform' | 'disconnect_platform', { platform })`,
+    then FD-70's `syncReviews`.
+  - Disconnecting the only link platform while the workflow is `on` gets 409 `platform_in_use`. Otherwise
+    disconnecting also removes the platform from the link settings.
+  - With no `reviews` connector, the answer is 409 `no_connector`, and the tab shows FD-70's Empty.
+- **Stats** (aggregate only, never per patient).
+  - `sent_30d` and `replied_30d` come from FD-44's `workflowSummary` over 30 days.
+  - `new_reviews_since_on` is FD-70's reviews with `posted_at` on or after the workflow's last switch-on. It is null
+    while the workflow is off.
+- **Who.**
+  - Reads: any signed-in user.
+  - Link settings, connect and disconnect: admins (staff 403).
+  - Switching the workflow on is FD-44's: admins, with a preview token. The tab's switch opens FD-45's workflow page
+    on its preview.
+- **Web: Requests tab.**
+  - Hero: "Ask every patient the same way."
+  - Left column:
+    - the workflow card: status pill and banner, the switch, **Open workflow**;
+    - **Which link**: a platform multi-select (1–3, connected only) and a **Rotate platforms** toggle, captioned
+      "Rotates by send order — never by rating or by who the patient is.";
+    - **Same link for everyone** (a Lucide `Lock`): "Every patient gets the same message and the same public link.
+      Anyone can reply privately instead. No one is filtered by how they might rate us.";
+    - a muted line: "Low ratings always alert the office manager."
+  - Right column:
+    - a phone-bubble preview of the SMS, with the link styled as a link;
+    - three `StatTile`s: Sent (30 days), Private replies (30 days), New reviews since on.
+- **Web: Platforms tab.** A grid of the 9 platforms: 3 columns, 2 at tablet width, 1 on phones.
+  - A connected card shows the letter chip, name, `{rating}★ · {count} reviews`, "Synced {relative}", **Open public
+    page** and **Disconnect** (admins, with a confirm).
+  - Any other card shows "Not connected" and **Connect** (admins).
+- Below 768 px, everything stacks and the preview comes after the switch. Nothing scrolls sideways. Light and dark
+  come from the tokens.
+- **Audit**, details ids only:
+  - `review.platform_connect` `['platform']`;
+  - `review.platform_disconnect` `['platform']`;
+  - `review_request.links` `['count', 'rotate']`.
+  - Labels: "Connected a review platform", "Disconnected a review platform", "Changed the review-request link".
+- **Logs** carry run, workflow, platform keys and counts. Never a name, address, link or message text.
+- No new dependency.
+
+**Acceptance tests.** Real database, frozen clock, invented patients. FD-7's harness runs with the Dentrix and reviews
+modules, and FD-18's mirror is synced. FD-16's gate uses a fake provider.
+- `requests.test.ts`:
+  - › "members are adults with a completed visit in the lookback, once per every_days";
+  - › "members ignore ratings, reviews, links, balances and complaints". Two fixtures differ only in those, and both
+    give the same members.
+  - › "rotation picks by run id; with rotation off, the first platform";
+  - › "review_link is unavailable with no connected platform";
+  - › "the goal is met only by a staff link made after the run started";
+  - › "the seed is off with the Doctible banner, and its templates pass FD-44's template checks".
+- `cadence.test.ts` (FD-44's engine and scheduler tick):
+  - › "turned on with a preview token, a visit completed at 10:00 gets one text at 12:00 through the gate, holding
+    the platform URL exactly";
+  - › "the same text goes to every member";
+  - › "a reply exits the run and hands the thread to Front Office under review_feedback";
+  - › "while off, nothing is sent".
+- `platforms.test.ts`:
+  - › "connect and disconnect go through the connector and resync";
+  - › "the only link platform can't be disconnected while the workflow is on";
+  - › "staff get 403; no connector gets 409".
+- `requestRoutes.test.ts`:
+  - › "saving a disconnected platform is 400";
+  - › "the view's stats are counts only".
+- Web `model.test.ts`: › "the preview fills an invented name and the first link"; › "platform card lines".
+- Manual: both tabs, and a switch-on through the workflow preview, at 1280 and 390 px, light and dark →
+  `.agents/FD-71/screens/`.
+
+**File map.**
+- FD-44: `workflows/{audiences,seeds,engine}.ts`, `contracts/workflows.ts` (`AudienceDef`, `WorkflowSeed`,
+  `TEMPLATE_FIELDS`), `workflowSummary`.
+- FD-45: the workflow page and its preview.
+- FD-70: `reputation/{store,sync}.ts`, `review_platforms`, `review_links`, `contracts/reputation.ts` and the web
+  feature.
+- FD-33: `seed/atlanticSetup.ts`.
+- FD-30: `contracts/assistant.ts` (`Scenario`).
+- FD-18: `crm_appointments`, `crm_patients`.
+- FD-12: `connectors/registry.ts`.
+- FD-16: the gate.
+
+### FD-75 · Content library, generation and approval
+
+**Risk:** SEC · **Depends on:** FD-66, FD-70 · **Migration:** `041_content.sql`
+
+> Size: about 24 KB, over the 12 KB guide. This SEC task carries four things the review must see together: the
+> patient-photo consent gate, an outbound consent request through the gate, public text made from a patient's review,
+> and model-written public copy.
+
+**Task.** This task implements:
+- §6.9 Content: the library of social posts, video scripts, blog articles, ad creatives and emails or newsletters,
+  each with its source, channels and status. The statuses are drafting, needs consent, in review, approved, scheduled
+  and published.
+- **Generate content**, which uses the model under the guardrails: no prices, no clinical promises.
+- §7 pattern 3: approval through FD-57's `content_approval` queue.
+- §6.12: approvals for posts.
+- §11: content approvals are due within 1 business day.
+
+A patient may be featured only with a signed consent on file in Dentrix. **Request consent** sends a fixed text
+through FD-16's gate. Content made from a 5★ review quotes the reviewer's words without their name.
+
+FD-76 adds the calendar and the automations. FD-77 adds connected accounts and publishing.
+
+**Files.**
+- Create:
+  - In `server/src/content/`:
+    - `store.ts`, `check.ts` (pure: `contentHits` and `quotableExcerpt`), `generate.ts`, `consent.ts`;
+    - `approval.ts` (the `content` `ApprovalKind`);
+    - `publishers.ts` (`CONTENT_PUBLISHERS`, one per line, empty here);
+    - `routes.ts`;
+    - each with a test.
+  - `server/src/contracts/content.ts`, plus the barrel line.
+  - `server/migrations/041_content.sql`.
+  - In `web/src/features/content/`:
+    - `index.tsx` (`ContentPage`), `tabs.ts` (`CONTENT_TABS`, one per line);
+    - `Library.tsx`, `ItemCard.tsx`, `ItemSheet.tsx`, `GenerateSheet.tsx`, `ApproveList.tsx` (phones);
+    - `api.ts`, `model.ts` with `model.test.ts`, `content.css`.
+  - `server/test/content.attack.test.ts` and `plants/content.plants.json`.
+- Modify:
+  - `server/src/contracts.ts` and `routes/index.ts`: one line each.
+  - `server/test/access.ts`:
+    - STAFF_MEMBER_ONLY: `…/approve`, `…/decline`, `…/schedule`, `…/published` and `…/request-consent`;
+    - ANY_USER: every other `/api/content` route of this task.
+  - `contracts/audit.ts` and `web/src/features/audit/labels.ts`: twelve actions.
+  - FD-57's `exceptions/approvals.ts`: one `APPROVAL_KINDS` line.
+  - FD-58's `web/src/features/today/quick.ts`: Approve content goes to `/content?status=in_review`.
+  - FD-8's `mocks/dentrix/generate.ts`: photo consents, as below.
+  - FD-17's `mocks/sim/routes.ts` and `page.ts`: **Sign photo consent** on the simulator's patient view.
+  - `web/src/app/routes.tsx`: `/content` and `/content/:tab`, in both lists.
+  - `web/src/app/nav.ts`: Content, Lucide `Sparkles`, section `growth`, admin and staff.
+  - `.gitattributes`: `server/src/content/publishers.ts` and `web/src/features/content/tabs.ts`, each `merge=union`.
+
+**Schema** (`041_content.sql`; times are written by the code).
+- `content_items(id INTEGER PRIMARY KEY, type TEXT NOT NULL CHECK (type IN ('social_post','video_script',
+  'blog_article','ad_creative','email_newsletter')), title TEXT NOT NULL, body TEXT NOT NULL, visual TEXT, channels TEXT
+  NOT NULL DEFAULT '[]', tags TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL CHECK (status IN ('drafting',
+  'needs_consent','in_review','approved','scheduled','published')), source TEXT NOT NULL, source_ref TEXT, ai INTEGER
+  NOT NULL DEFAULT 0, featured_patient_id TEXT, consent_state TEXT CHECK (consent_state IN ('on_file','needed',
+  'requested')), consent_requested_at TEXT, consent_checked_at TEXT, scheduled_for TEXT, published_at TEXT,
+  review_note TEXT, version INTEGER NOT NULL DEFAULT 1, created_by INTEGER REFERENCES agents(id), updated_by INTEGER
+  REFERENCES agents(id), created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`.
+- Indexes on `(status)`, `(scheduled_for)` and `(source, source_ref)`.
+
+**Interfaces produced.**
+```ts
+// contracts/content.ts
+export const CONTENT_TYPES = ['social_post', 'video_script', 'blog_article', 'ad_creative', 'email_newsletter'] as const;
+export const CONTENT_STATUSES = ['drafting', 'needs_consent', 'in_review', 'approved', 'scheduled', 'published'] as const;
+export const CONTENT_CHANNELS = ['instagram', 'facebook', 'google_business', 'youtube', 'tiktok', 'linkedin', 'x',
+  'pinterest', 'nextdoor', 'website', 'email', 'ads'] as const;
+export const SEO_TAGS = ['seo', 'geo', 'aeo', 'aio'] as const;
+export type ContentType = (typeof CONTENT_TYPES)[number];   // ContentStatus, ContentChannel, SeoTag likewise
+export type ContentSource = 'manual' | 'generated' | 'review' | 'blog' | 'tip' | 'closure' | 'consent_reel' | 'top_ad';
+export interface FeaturedPatient { patient_id: string; name: string; consent: 'on_file' | 'needed' | 'requested';
+  requested_at: IsoTime | null; checked_at: IsoTime | null }
+export interface ContentItem { id: number; type: ContentType; title: string; body: string; visual: string | null;
+  channels: ContentChannel[]; tags: SeoTag[]; status: ContentStatus; source: ContentSource; source_ref: string | null;
+  source_label: string /* "From a 5★ Google review", "Weekly tip", … */; ai: boolean; featured: FeaturedPatient | null;
+  scheduled_for: IsoTime | null; published_at: IsoTime | null; review_note: string | null; hits: PublicHitView[];
+  version: number; updated_at: IsoTime; approval_id: number | null }
+export interface ContentInput { type: ContentType; title: string; body: string; visual: string | null;
+  channels: ContentChannel[]; tags: SeoTag[]; featured_patient_id: string | null; version?: number }
+export interface GenerateInput { type: ContentType; brief: string; tone: 'warm' | 'professional' | 'playful';
+  channels: ContentChannel[]; tags: SeoTag[]; from_review_id: number | null }
+type Id = { params: { id: string } };
+export interface ContentApi {
+  'GET /api/content': { query: { type?: string; status?: string; tag?: string; cursor?: string; limit?: string };
+    res: { items: ContentItem[]; next: string | null; counts: Record<ContentStatus, number> } };
+  'GET /api/content/:id': Id & { res: { item: ContentItem } };
+  'POST /api/content': { body: ContentInput; res: { item: ContentItem } };
+  'PUT /api/content/:id': Id & { body: ContentInput; res: { item: ContentItem } };
+  'DELETE /api/content/:id': Id & { res: { ok: true } };
+  'POST /api/content/generate': { body: GenerateInput; res: { item: ContentItem } };
+  'POST /api/content/check': { body: { text: string; featured_patient_id: string | null }; res: { hits: PublicHitView[] } };
+  'GET /api/content/quotable-reviews': { res: { reviews: { id: number; platform_name: string; excerpt: string;
+    posted_at: IsoTime }[] } };
+  'POST /api/content/:id/submit': Id & { res: { item: ContentItem } };
+  'POST /api/content/:id/approve': Id & { res: { item: ContentItem } };
+  'POST /api/content/:id/decline': Id & { body: { note: string | null }; res: { item: ContentItem } };
+  'POST /api/content/:id/schedule': Id & { body: { at: IsoTime | null }; res: { item: ContentItem } };
+  'POST /api/content/:id/published': Id & { res: { item: ContentItem } };
+  'POST /api/content/:id/request-consent': Id & { body: { client_ref: string }; res: { item: ContentItem;
+    outcome: 'sent' | 'blocked'; reason: BlockReason | null } };
+  'POST /api/content/:id/consent-check': Id & { res: { item: ContentItem } };
+}
+export const CONTENT_ROUTES: readonly (keyof ContentApi)[];
+// content/check.ts — pure
+export function contentHits(text: string, ctx: { humanName: string; patientNames: readonly string[] }): PublicHitView[];
+export function quotableExcerpt(reviewBody: string, staffNames: readonly string[]): string | null;
+export function quoteBlock(excerpt: string, platformName: string): string;   // '“…”\n— A Google review ★★★★★'
+// content/store.ts
+export function createItem(db: Db, input: ContentInput & { source: ContentSource; source_ref: string | null; ai: boolean },
+  actor: Actor): ContentItem;               // FD-76's automations call it, then submitItem
+export function submitItem(deps: AppDeps, id: number, actor: Actor, signal: AbortSignal): Promise<ContentItem>;
+export function listItems(db: Db, q: { status?: ContentStatus[]; tags?: SeoTag[]; from?: IsoTime; to?: IsoTime }): ContentItem[];
+export function transition(db: Db, id: number, from: readonly ContentStatus[], to: ContentStatus,
+  patch: Partial<{ scheduled_for: IsoTime | null; published_at: IsoTime; review_note: string | null }>,
+  actor: Actor): ContentItem;                // one conditional UPDATE; throws ContentError('stale') when it moved
+// content/consent.ts
+export function consentOnFile(deps: AppDeps, patientId: string, signal: AbortSignal): Promise<'on_file' | 'needed' | 'unknown'>;
+export function checkPendingConsents(deps: AppDeps, signal: AbortSignal): Promise<number>;  // daily 05:30, ≤ 50 items
+// content/approval.ts
+export const contentApproval: ApprovalKind;   // kind 'content', workflow 'content_approval', approve_label 'Approve',
+                                              // due { business_days: 1 }
+// content/publishers.ts
+export interface ContentPublisher { key: string; channels: readonly ContentChannel[];
+  publish(deps: AppDeps, item: ContentItem, signal: AbortSignal): Promise<{ ok: true } | { ok: false; code: string }> }
+export const CONTENT_PUBLISHERS: readonly ContentPublisher[];   // FD-77 adds socialPublisher
+```
+
+**Rules.**
+- **Statuses.**
+
+  | From | Action | To |
+  |---|---|---|
+  | (new) | New item, Generate, an FD-76 automation | `drafting` |
+  | `drafting` | Send for approval, no featured patient or consent on file | `in_review`, with an approval item |
+  | `drafting` | Send for approval, consent not on file | `needs_consent` |
+  | `needs_consent` | consent found by a check | `in_review`, with an approval item |
+  | `in_review` | Approve | `approved` |
+  | `in_review` | Decline (an optional note of up to 200 characters) | `drafting` |
+  | `approved` | Schedule | `scheduled` |
+  | `scheduled` | Unschedule | `approved` |
+  | `approved`, `scheduled` | Mark published, or FD-77's publisher | `published` |
+
+  - Each change is one conditional `UPDATE … WHERE id = ? AND status IN (…) AND version = ?`, which also raises
+    `version`. Anything else gets 409 `stale` or `bad_status`.
+  - Editing an item in `in_review`, `approved` or `scheduled` sends it back to `drafting`, and declines its approval
+    item as `edited`.
+  - A `published` item is read-only.
+  - Delete works only in `drafting` or `needs_consent`.
+- **Who.**
+  - Reads, create, edit, delete, generate, check, submit and consent-check: any signed-in user.
+  - Approve, decline, schedule, mark published and request consent: a named staff member of either role
+    (STAFF_MEMBER_ONLY). Each is an act of the practice speaking, or a message to a patient, that must name a person.
+  - `contentApproval.approve`, called through FD-57's routes, re-checks the actor. It answers `{ ok: false, message:
+    'Sign in as yourself to approve content.' }` for anyone else.
+  - No job, automation or model call ever approves, schedules or publishes.
+- **The content check** (`contentHits`).
+  - It uses FD-27's `detectOutbound` (amount, diagnosis, necessity, guarantee, impersonation) and labels the hits
+    with FD-70's `PUBLIC_CHECK_LABELS`. An amount reads as "Mentions a price".
+  - It adds a `patient_name` hit for a featured patient's first or last name. The post shows the smile, never the
+    name.
+  - FD-70's public rules (treatment, "your visit", …) do not apply: content is general education, and it never
+    answers one person.
+  - Submit and approve are refused while there are hits (400 `content_unsafe`, with the hits). There is no override.
+- **Generate** (`generate.ts`).
+  - One `deps.chatModel.complete`. `max_tokens` is 1500, or 2500 for a blog article. The answer is JSON `{ title,
+    body, visual }`.
+  - The system prompt holds the type's shape:
+    - social post: up to 600 characters and 3–5 hashtags;
+    - video script: a hook, then 3–5 scenes of on-screen text and voice-over, up to 60 s;
+    - blog article: 600–900 words with H2s, answering a patient's question;
+    - ad creative: 3 headlines of up to 30 characters and 2 descriptions of up to 90;
+    - email or newsletter: a subject, a preheader and 3 short sections.
+  - The system prompt also holds the rules:
+    - no prices, amounts or dollar discounts;
+    - no promised results ("guaranteed", "pain-free");
+    - no diagnosis or advice to one person;
+    - no patient names or stories;
+    - no staff names unless the brief has them;
+    - the practice's name, phone and city, from FD-3's profile.
+  - The brief reaches the model only through `wrapData('content_brief', …)`.
+  - On hits, it tries once more, naming the labels. If hits remain, the item is saved `drafting` with the hits shown.
+  - With no LLM key: 409 `no_model`, "Generate needs an LLM key. Write it yourself with New item."
+- **From a 5★ review** (`from_review_id`; FD-70's store).
+  - Only a rating of 5 qualifies.
+  - `quotableExcerpt`:
+    - splits the review into sentences;
+    - drops every sentence with an FD-70 `checkPublicText` hit (treatment, billing, relationship, staff name,
+      visit time; the staff names come from the database);
+    - keeps the rest in order, joining across a gap with " … ";
+    - cuts at a sentence end at 280 characters or less;
+    - answers null under 40 characters (409 `not_quotable`).
+  - The words are verbatim.
+  - The attribution is always "— A {Platform} review ★★★★★". It never carries the reviewer's name or initial, a
+    photo, or a link to the review.
+  - The model writes only the caption. The code appends `quoteBlock`, so the model can never alter the quote.
+  - Nothing here reads `review_links`.
+- **Consent** (`consent.ts`).
+  - Consent is on file when FD-9's `list_documents { patient_id }`, through `forRole('pms')`, has a `consent`
+    document that meets both tests:
+    - its folded title equals the folded setting `content.consent_title` (default "Photo and marketing consent");
+    - its `created_on` falls within the last 24 months.
+  - Without a `pms` connector the answer is `unknown`, which counts as not on file.
+  - It is checked at submit, at approve, at schedule, at publish (FD-77 calls it), daily at 05:30 for `needs_consent`
+    items (at most 50), and on **Check again** (once a minute per item; otherwise 429).
+  - A consent that disappears sends `approved` and `scheduled` items back to `needs_consent`.
+- **Request consent.**
+  - It sends through FD-16's gate (`sendThroughGate`) to the patient's preferred SMS or email conversation (FD-16's
+    `conversationFor`): kind `proactive`, author the staff member, `client_ref` `consent:<item>:<practice day>`.
+  - The text is fixed, in English or Spanish by the patient's language:
+    - "Hi {first_name}, this is {practice_name}. We'd love to share your smile on our social media, but only with
+      your written permission. If you're happy to, we'll have a short photo consent form for you to sign at your next
+      visit — or reply here with any questions. Saying no is completely fine. Reply STOP to opt out."
+    - The Spanish text says the same.
+  - It never holds a treatment, a photo or a link.
+  - Limit: once per patient per 30 days (409 `consent_recently_requested`).
+  - The gate's verdict is returned as it is. `sent` sets `consent_state = 'requested'`. `blocked` returns its reason.
+  - Every outcome is audited.
+- **No patient media.** In this build the app never uploads, stores or sends a photo or video. An item's `visual`
+  describes the picture in words (at most 300 characters). A featured patient's photos stay in the practice's own
+  systems.
+- **The mock.**
+  - FD-8's generator gains photo consents through a random of its own (`derive(seed, 31)`), so the existing draw
+    count is unchanged.
+  - It adds a `consent` document titled "Photo and marketing consent" for about 4% of patients, at least 6.
+    Patients with a completed visit in the last 180 days that has a cosmetic code (D9972, D9975, D2962, D8090) come
+    first.
+  - The simulator's **Sign photo consent** (`POST /sim/api/patients/:id/photo-consent`, under the simulator token)
+    adds that document, dated today.
+- **Limits.**
+  - Title 1–120.
+  - Body 1–20 000; a social post up to 2200, an ad creative up to 1000.
+  - Brief 1–300.
+  - Channels: 1–6, valid for the type:
+    - social post: the nine networks;
+    - video script: youtube, tiktok, instagram, facebook;
+    - blog article: website;
+    - ad creative: ads;
+    - email or newsletter: email.
+  - Tags: 0–4.
+  - At most 2000 items (409 `content_full`).
+  - Generate: 20 an hour across the install (429 `generate_limit`).
+  - List `limit`: 1–100, default 30.
+- **Publishing.**
+  - Only `CONTENT_PUBLISHERS` publish. FD-77 adds the social networks.
+  - Other channels (website, email, ads) are **Mark published**: staff copy the approved text to where it belongs.
+    The app sends no newsletter to patients in M5 (decisions C9).
+- **Web** (`/content`; `CONTENT_TABS` sorted by `order`: Library 10 here, FD-76 Calendar 20 and Automations 30, FD-77
+  Connected accounts 40).
+  - Header: the eyebrow "Content", the title "Your practice, on every channel.", and **Generate content** (primary).
+    **Connect accounts** shows only when FD-77's tab exists.
+  - Filters: type `Chip`s (All, Social posts, Video scripts, Blog articles, Ad creatives, Emails) and a status
+    `Select` with counts.
+  - A card grid of 3 columns, 2 at tablet width. Each card holds:
+    - the type tag with its icon, and an **AI** badge (`--accent-2`);
+    - the title, a two-line blurb, the source line and the channel chips;
+    - a status pill: drafting muted, needs consent warning, in review accent, approved success, scheduled accent-2,
+      published success outline;
+    - one action: Approve, Schedule, Request consent, Check again or Edit.
+  - **ItemSheet** holds:
+    - title, body (live hits through `POST /api/content/check`, debounced 400 ms), visual, channels and tags;
+    - a featured-patient picker (FD-19's search) with the consent state;
+    - the actions Send for approval, Approve, Decline, Schedule (date and time), Mark published and Delete.
+  - **GenerateSheet** holds the type `Segmented`, brief, tone, channels and tags, and **From a 5★ review**, which
+    lists quotable excerpts only.
+  - Query parameters, which FD-58 and FD-74 link to:
+    - `?status=in_review` filters the library;
+    - `?item=<id>` opens that item's sheet;
+    - `?generate=<type>&tags=<tag>` opens GenerateSheet prefilled.
+  - Below 768 px:
+    - one column;
+    - `ApproveList` (`mobile/10-approve-content.png`) shows in-review cards with the full text, **Request changes**
+      (decline with a note) and **Approve**;
+    - no horizontal scroll.
+  - Light and dark come from the tokens.
+- **Audit**, details ids only. Each action with its label:
+
+  | Action | Detail | Label |
+  |---|---|---|
+  | `content.create` | `['item', 'type']` | "Created content" |
+  | `content.generate` | `['item', 'type']` | "Generated content" |
+  | `content.update` | `['item']` | "Edited content" |
+  | `content.delete` | `['item']` | "Deleted content" |
+  | `content.submit` | `['item', 'status']` | "Sent content for approval" |
+  | `content.approve` | `['item']` | "Approved content" |
+  | `content.decline` | `['item']` | "Sent content back" |
+  | `content.schedule` | `['item']` | "Scheduled content" |
+  | `content.unschedule` | `['item']` | "Unscheduled content" |
+  | `content.mark_published` | `['item']` | "Marked content published" |
+  | `content.consent_request` | `['item', 'patient', 'outcome']` | "Asked a patient for photo consent" |
+  | `content.consent_check` | `['item', 'patient', 'result']` | "Checked photo consent" |
+
+- **Logs** carry item ids, types, statuses, hit keys, gate outcomes and error classes. Never a body, brief, excerpt
+  or patient name.
+- No new dependency.
+
+**Acceptance tests.** Real database, frozen clock, invented names. FD-7's harness runs the Dentrix and reviews modules,
+the connectors are seeded and FD-18's mirror is synced. A scripted `ChatModel` stands in for the model, and FD-16's
+gate uses a fake provider.
+- `check.test.ts` (pure):
+  - › "a price, a guarantee and a featured patient's name are hits; general dental words are not";
+  - › "the excerpt drops sentences about treatment, billing and staff, keeps the rest verbatim, and is null under 40
+    characters";
+  - › "the attribution never carries the author".
+- `store.test.ts`:
+  - › "every transition in the table, and nothing else";
+  - › "an edit in review declines its item and returns it to drafting";
+  - › "two approvals at once: one wins, the other is stale" (run concurrently);
+  - › "an edit racing an approval: exactly one lands" (run concurrently).
+- `generate.test.ts`:
+  - › "a draft with a price is retried once, then kept as drafting with its hits";
+  - › "no key is 409 no_model";
+  - › "a review source quotes the excerpt by code, untouched by the model";
+  - › "the 21st generation in an hour is 429".
+- `consent.test.ts`:
+  - › "a matching consent within 24 months is on file; an older one, another title, or no pms connector is not";
+  - › "submit without consent goes to needs_consent; the simulator's signature and a check move it to in_review";
+  - › "a consent that disappears sends a scheduled item back";
+  - › "request consent goes through the gate as proactive with the fixed text, at most once in 30 days";
+  - › "outside the send window it is blocked and says so".
+- `approval.test.ts`:
+  - › "approve through FD-57's route moves the item; the owner and a hit are refused";
+  - › "the item is due 1 business day out".
+- `content.attack.test.ts`:
+  - › "every route's class matches access.ts";
+  - › "a staff member cannot approve through a forged version";
+  - › "logs from generate, submit and consent hold no body, brief or name".
+- Web `model.test.ts`: › "status pills and actions per status"; › "tabs sort by order"; › "channel options per type".
+- Manual: the library, generating, needs consent then consent then approval, and mobile approval, at 1280 and 390 px,
+  light and dark → `.agents/FD-75/screens/`.
+
+**Plants** (`plants/content.plants.json`):
+1. Skip `consentOnFile` in `contentApproval.approve`.
+2. Keep hit sentences in `quotableExcerpt`.
+3. Put the review's author into `quoteBlock`.
+4. Send the consent request as `kind: 'reply'`.
+5. Let submit pass with hits.
+6. Accept a consent document of any age.
+
+**File map.**
+- FD-3: `practice/profile.ts`.
+- FD-8 and FD-9: `mocks/dentrix/generate.ts`, `integrations/contracts/pms.ts` (`list_documents`).
+- FD-12: `connectors/registry.ts`.
+- FD-14: `conversations/core.ts`.
+- FD-16: `gate/gate.ts` (`sendThroughGate`, `conversationFor`).
+- FD-17: `mocks/sim/*`.
+- FD-19: patient search.
+- FD-27: `detectOutbound`.
+- FD-92: `assistant/wrap.ts` (`wrapData`).
+- FD-57: `exceptions/approvals.ts`.
+- FD-58: `quick.ts`.
+- FD-70: `assistant/guardrails/public.ts`, `reputation/store.ts`, `PublicHitView`.
+- FD-4 and FD-97: `web/src/ui`.
+
+### FD-74 · Mock visibility; SEO·GEO·AEO·AIO
+
+**Risk:** std · **Depends on:** FD-66, FD-75 · **Migration:** `042_visibility.sql`
+
+**Task.** This task implements:
+- §6.9 Campaigns › SEO·GEO·AEO·AIO: the four scores with their trends, the tracked patient questions (Google rank, and
+  whether AI Overview, ChatGPT and Perplexity cite the practice), and the content queue of FD-75's items with their
+  tags;
+- the Visibility MCP mock of §6.2 (role `visibility`), with its tracked questions and scores (§6.14);
+- the **Campaigns page shell**: its header and a tab list that FD-72 (SMS, Live chat) and FD-73 (Paid ads) fill, in
+  the order SMS, Live chat, Paid ads, SEO·GEO·AEO·AIO.
+
+The data refreshes daily, and on demand.
+
+**Files.**
+- Create:
+  - `server/src/integrations/contracts/visibility.ts` (`VISIBILITY_METRICS`, `VISIBILITY_TOOLS`).
+  - In `server/src/mocks/visibility/`: `module.ts` (`visibilityModule`) and `data.ts` (the seeded questions and the
+    daily model).
+  - In `server/src/visibility/`: `store.ts`, `sync.ts` and `routes.ts`.
+  - `server/src/contracts/visibility.ts`, plus the barrel line.
+  - `server/migrations/042_visibility.sql`.
+  - In `web/src/features/campaigns/`: `index.tsx` (`CampaignsPage`), `tabs.ts` (`CAMPAIGN_TABS`, one per line) and
+    `campaigns.css`.
+  - In `web/src/features/visibility/`: `SeoTab.tsx`, `ScoreTile.tsx` (an inline SVG sparkline), `Questions.tsx`,
+    `Queue.tsx`, `api.ts`, and `model.ts` with `model.test.ts`.
+  - Each server file comes with a test.
+- Modify:
+  - `connectors/roles.ts`: one line, `visibility: { label: 'Search visibility', tools: VISIBILITY_TOOLS }`.
+  - `connectors/seed.ts`: one line, `{ role: 'visibility', name: 'Search visibility (mock)', path:
+    '/mcp/visibility', tokenEnv: 'MOCK_VISIBILITY_TOKEN' }`.
+  - `server/src/mocks/modules.ts`: one line.
+  - `main.ts`: `startVisibilitySync`, stopped on shutdown.
+  - `server/src/contracts.ts` and `routes/index.ts`: one line each.
+  - `server/test/access.ts`:
+    - ANY_USER: `GET /api/visibility`;
+    - ADMIN_ONLY: `POST /api/visibility/refresh`, `POST /api/visibility/questions` and
+      `DELETE /api/visibility/questions/:id`.
+  - `contracts/audit.ts` and `web/src/features/audit/labels.ts`: three actions.
+  - FD-58's `today/engines.ts`: one `ENGINE_CAPABILITIES` line.
+  - `web/src/app/routes.tsx`: `/campaigns` and `/campaigns/:tab`, in both lists.
+  - `web/src/app/nav.ts`: Campaigns, Lucide `Megaphone`, section `growth`, admin and staff.
+  - `.gitattributes`: `web/src/features/campaigns/tabs.ts merge=union`.
+  - `.env.example`: `MOCK_VISIBILITY_TOKEN=`, blank. The mocks' `env.ts` reads it.
+
+**Schema** (`042_visibility.sql`).
+- `visibility_scores(metric TEXT NOT NULL, date TEXT NOT NULL, value REAL NOT NULL, PRIMARY KEY (metric, date))`.
+- `visibility_queries(id TEXT PRIMARY KEY, query TEXT NOT NULL, google_rank INTEGER, ai_overview INTEGER NOT NULL,
+  chatgpt INTEGER NOT NULL, perplexity INTEGER NOT NULL, checked_on TEXT NOT NULL, synced_at TEXT NOT NULL)`.
+- `visibility_sync(id INTEGER PRIMARY KEY CHECK (id = 1), as_of TEXT, last_ok_at TEXT, last_try_at TEXT, error_class
+  TEXT)`.
+
+**Interfaces produced.**
+```ts
+// integrations/contracts/visibility.ts
+export const VISIBILITY_METRICS = ['google_position', 'ai_share', 'answers_owned', 'aio_citations'] as const;
+export type VisibilityMetric = (typeof VISIBILITY_METRICS)[number];
+export const VISIBILITY_TOOLS: { get_scores; list_tracked_queries; add_tracked_query; remove_tracked_query };
+// get_scores { days: 7–180 } → { as_of: LocalDate; scores: { key: VisibilityMetric; value: number;
+//   trend: { date: LocalDate; value: number }[] /* weekly */ }[] }
+// list_tracked_queries {} → { queries: { id; query; google_rank: number | null; ai_overview: boolean;
+//   chatgpt: boolean; perplexity: boolean; checked_on: LocalDate }[] }
+// add_tracked_query { query: 3–160 } → { query: …same shape };  remove_tracked_query { id } → {}
+
+// contracts/visibility.ts
+export interface VisibilityScore { key: VisibilityMetric; label: string; value: number | null;
+  unit: 'position' | 'percent' | 'count'; better: 'lower' | 'higher'; delta_4w: number | null;
+  trend: { date: LocalDate; value: number }[] }
+export interface TrackedQuestion { id: string; query: string; google_rank: number | null; ai_overview: boolean;
+  chatgpt: boolean; perplexity: boolean; checked_on: LocalDate }
+export interface VisibilityView { connector: boolean; as_of: LocalDate | null; synced_at: IsoTime | null;
+  error: string | null /* an error class, for admins */; scores: VisibilityScore[]; questions: TrackedQuestion[];
+  queue: ContentItem[] /* FD-75's */ }
+export interface VisibilityApi {
+  'GET /api/visibility': { res: VisibilityView };
+  'POST /api/visibility/refresh': { res: VisibilityView };
+  'POST /api/visibility/questions': { body: { query: string }; res: VisibilityView };
+  'DELETE /api/visibility/questions/:id': { params: { id: string }; res: VisibilityView };
+}
+export const VISIBILITY_ROUTES: readonly (keyof VisibilityApi)[];
+// visibility/sync.ts
+export function syncVisibility(deps: AppDeps, signal: AbortSignal): Promise<'ok' | 'no_connector' | 'failed'>;
+export function startVisibilitySync(deps: AppDeps): { stop(): void };   // a 15-minute real-time tick
+// web/src/features/campaigns/tabs.ts
+export interface CampaignTab { key: string; label: string; order: number /* SMS 1, Live chat 2, Paid ads 3, SEO 4 */;
+  roles?: NavRole[] /* default both */; Panel: ComponentType; Actions?: ComponentType /* header buttons */;
+  Compact?: ComponentType /* the phone overview card */ }
+export const CAMPAIGN_TABS: readonly CampaignTab[];
+//   FD-74's line: { key: 'seo', label: 'SEO·GEO·AEO·AIO', order: 4, Panel: SeoTab, Actions: SeoActions, Compact: SeoCompact }
+```
+
+**Rules.**
+- **The mock.**
+  - MCP at `/mcp/visibility`, with the bearer `MOCK_VISIBILITY_TOKEN`.
+  - `data.ts` seeds 12 invented Phoenix patient questions, for example "emergency dentist open now phoenix", "dentist
+    that takes ahcccs near me", "how long does invisalign take", "is teeth whitening safe" and "kids dentist arcadia".
+  - Each question's daily values are a pure function of (mocks seed, question id, mock date). A new day is a new
+    reading, so a demo-time jump moves them:
+    - the rank drifts by at most 1 a week, from 1 to 40, or is null when unranked;
+    - each AI engine's citation flips with probability 0.05 a day.
+  - The four scores come from those questions, so they always agree with the table:
+    - **Average Google position**: the mean of the ranked questions, to one decimal (lower is better).
+    - **Share of AI answers**: citations ÷ (questions × 3 engines), as a percent.
+    - **Answers owned**: questions ranked 1–3 or cited in AI Overview.
+    - **AI Overview citations**: the count of `ai_overview`.
+  - `get_scores` returns weekly trend points for the last `days`.
+  - Up to 50 questions; added questions survive until reset.
+- **The store and refresh.**
+  - `syncVisibility` calls `get_scores { days: 84 }` and `list_tracked_queries`, then replaces both tables in one
+    transaction. It writes `as_of` and `last_ok_at`; a failure keeps the old data and writes `error_class`.
+  - **How often:**
+    - the tick syncs once a practice day, at the first tick after 06:15 practice time (the providers update
+      overnight);
+    - it syncs at boot when there is no data;
+    - **Refresh now** (admins) syncs at most once every 10 minutes (429 `refresh_limit`);
+    - adding or removing a question syncs once more.
+  - A sync is single-flight in the process; a second call joins the running one.
+  - With no `visibility` connector, nothing syncs, and the tab says so.
+- **Tracked questions.**
+  - Admins add and remove them (staff 403).
+  - A question is 3–160 characters, folded and trimmed.
+  - Refusals:
+    - a duplicate: 409 `exists`;
+    - more than 50: 409 `questions_full`;
+    - an `@`, or a run of 7 or more digits: 400 `looks_personal`. A question is a public search phrase, never a
+      patient's detail.
+- **The content queue.** It shows FD-75's items tagged `seo`, `geo`, `aeo` or `aio`:
+  - not published, or published in the last 30 days;
+  - ordered in review, needs consent, approved, scheduled, drafting, then published;
+  - at most 12;
+  - each opens `/content?item=<id>`.
+  - **New article** opens `/content?generate=blog_article&tags=seo`, where FD-75's `GenerateSheet` reads the query.
+- **Today.** One `ENGINE_CAPABILITIES` line in `gtm`: "Local search visibility".
+  - Live with a `visibility` connector and a sync in the last 2 days.
+  - Setting up with the connector but no sync.
+  - Available without it.
+  - Detail: "Avg. Google position {x} · {n} answers owned". Href `/campaigns/seo`.
+- **Who.** Reads: any signed-in user. Refresh, add and remove: admins only.
+- **The Campaigns shell** (`CampaignsPage`).
+  - This is the shape M5a's FD-72 assumes (its decisions §6): `Panel`, `Actions` and `Compact`, with orders 1–4.
+  - At 768 px and wider:
+    - `/campaigns` redirects to the first tab by `order` that the viewer's role may see. An unknown `:tab` redirects
+      the same way.
+    - The header holds the eyebrow "Campaigns" and the title "Start the conversation.", with the active tab's
+      `Actions` on the right (FD-72's "Create campaign").
+    - The tabs are a `Segmented` bar in `order`: SMS 1 and Live chat 2 (FD-72), Paid ads 3 (FD-73), SEO·GEO·AEO·AIO
+      4 (here). The active tab's `Panel` sits below it.
+  - Below 768 px:
+    - `/campaigns` stacks every visible tab's `Compact` as a card titled with its label, in `order`. A tab without
+      `Compact` shows its label and **Open**.
+    - A card opens `/campaigns/<key>`, which shows that `Panel` full width under a back link, with its `Actions`
+      beneath the title.
+    - There is no horizontal scroll.
+  - Until FD-72 and FD-73 land, the page shows only this task's tab.
+- **The SEO·GEO·AEO·AIO tab.** `SeoActions` is **Refresh now** for admins, and `SeoCompact` shows the four values
+  with their arrows.
+  - A strip of four `ScoreTile`s. The first, Answers owned, sits on `--brand-gradient`. Each tile holds:
+    - the value and unit;
+    - a 12-week inline-SVG sparkline, which uses no chart dependency and draws once under reduced motion;
+    - the four-week delta as an arrow, coloured success when it is better: for position, lower is better.
+  - **Tracked patient questions**: a table of the question, Google # and the three engines.
+    - Google # is a pill: 1–3 success, 4–10 accent, over 10 muted, "—" when unranked.
+    - Each engine is a `Chip`: "Cited", in success with a check, or "Not yet", muted.
+    - Admins get **Track a question** (an input with an add button) and a remove icon on each row.
+  - **Content queue**: FD-75's cards in a compact form, with tag chips and status pills.
+  - The footer reads "Updated {as_of} · refreshes daily".
+  - An `Empty` with no connector: "Connect a search-visibility provider in Setup."
+  - Below 768 px:
+    - tiles two by two;
+    - each question is a card, its four indicators in one row;
+    - the queue is stacked;
+    - no horizontal scroll.
+  - Light and dark come from the tokens.
+- **Audit**, details ids only:
+  - `visibility.refresh` `[]`;
+  - `visibility.query_add` `['query']`;
+  - `visibility.query_remove` `['query']`.
+  - The `query` detail is the provider's id (`q_0013`), never the text.
+  - Labels: "Refreshed search visibility", "Tracked a search question", "Stopped tracking a search question".
+- **Logs** carry metric keys, question ids, counts and error classes. Never a question's text.
+- No new dependency. The sparkline is hand-written SVG.
+
+**Acceptance tests.** Real database, frozen clock. FD-7's harness runs the visibility module, and the connectors are
+seeded.
+- `mocks/visibility/data.test.ts` (pure):
+  - › "the same seed, question and date give the same reading";
+  - › "a rank moves at most one a week";
+  - › "the four scores are computed from the questions".
+- `mocks/visibility/module.test.ts`:
+  - › "the tools need the token";
+  - › "add and remove survive until reset";
+  - › "the 51st question is refused".
+- `sync.test.ts`:
+  - › "a sync stores 12 weeks of scores and the questions in one transaction";
+  - › "a failed sync keeps the old data and records the error class";
+  - › "the tick syncs once a practice day after 06:15; a demo-time jump to the next day syncs again";
+  - › "two refreshes at once make one provider call" (run concurrently);
+  - › "no connector, no sync".
+- `routes.test.ts`:
+  - › "staff read; only admins refresh, add and remove (403 otherwise)";
+  - › "a second refresh within 10 minutes is 429";
+  - › "a duplicate, a 51st, and a question with an @ or a phone-like number are refused";
+  - › "the queue lists only tagged items, in status order, at most 12".
+- Web `model.test.ts`:
+  - › "the delta colour follows better: lower for position";
+  - › "rank pill bands";
+  - › "campaign tabs sort by order; /campaigns opens the first the role may see; on phones it stacks the Compacts".
+- Manual: the SEO tab, and the Campaigns header with only this tab, at 1280 and 390 px, light and dark →
+  `.agents/FD-74/screens/`.
+
+**File map.**
+- FD-7: `mocks/app.ts`, `mcp.ts`, `random.ts`.
+- FD-12: `connectors/{roles,seed,registry}.ts`.
+- FD-3: `lib/clock.ts`, `practice/hours.ts`.
+- FD-58: `today/engines.ts`.
+- FD-75: `content/store.ts` (`listItems`), `contracts/content.ts`, `web/src/features/content/` (`GenerateSheet`'s
+  query parameters, `ItemCard`).
+- FD-4 and FD-97: `web/src/ui`, `styles.css`.
+
+### FD-76 · Content calendar and automations
+
+**Risk:** std · **Depends on:** FD-75 · **Migration:** `043_content_automations.sql`
+
+**Task.** This task implements:
+- §6.9 Content › Calendar: a week calendar of scheduled and published items.
+- §6.9 Content › Automations, which only ever create drafts:
+  - a 5★ review becomes a social post;
+  - a blog article becomes a social series;
+  - a weekly oral-health tip;
+  - holiday and closure notices;
+  - before-and-after reels on a signed consent.
+
+"Repurpose top ads" reads FD-73's ads. FD-73 adds it as one line of this task's registry (decisions L1).
+
+Every automation item goes through FD-75's `submitItem`, which puts it in review (or in needs consent). Nothing here
+approves, schedules or publishes.
+
+**Files.**
+- Create:
+  - In `server/src/content/`:
+    - `automations.ts` (`CONTENT_AUTOMATIONS`, one per line, and the runner);
+    - one file per automation in `content/auto/`: `reviewToPost.ts`, `blogToSeries.ts`, `weeklyTip.ts`,
+      `closureNotice.ts`, `consentReel.ts`;
+    - `tips.ts` (`ORAL_HEALTH_TIPS`);
+    - `calendar.ts`;
+    - `autoRoutes.ts`;
+    - each with a test.
+  - `server/migrations/043_content_automations.sql`.
+  - In `web/src/features/content/`: `Calendar.tsx`, `Automations.tsx`, and the model functions in FD-75's
+    `model.ts`, with their test.
+- Modify:
+  - FD-75's `contracts/content.ts`: the types and routes below.
+  - `routes/index.ts` (one line).
+  - `server/test/access.ts`:
+    - ANY_USER: the two GETs;
+    - ADMIN_ONLY: `PUT /api/content/automations/:key` and `POST /api/content/automations/:key/run`.
+  - `contracts/audit.ts` and `web/src/features/audit/labels.ts`: three actions.
+  - `main.ts`: `startContentAutomations`, stopped on shutdown.
+  - FD-75's `web/src/features/content/tabs.ts`: two lines, Calendar (order 20) and Automations (order 30).
+  - `.gitattributes`: `server/src/content/automations.ts merge=union`.
+
+**Schema** (`043_content_automations.sql`).
+- `content_automations(key TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0, on_since TEXT, last_run_at TEXT,
+  last_error TEXT, made_total INTEGER NOT NULL DEFAULT 0)`.
+- `content_automation_runs(automation TEXT NOT NULL, source_ref TEXT NOT NULL, item_id INTEGER REFERENCES
+  content_items(id), created_at TEXT NOT NULL, PRIMARY KEY (automation, source_ref))`. This is the claim: one item per
+  source, ever.
+
+**Interfaces produced.**
+```ts
+// contracts/content.ts (additions)
+export interface CalendarEntry { id: number; type: ContentType; title: string; channels: ContentChannel[];
+  status: 'scheduled' | 'published'; at: IsoTime }
+export interface AutomationView { key: string; label: string; trigger: string; enabled: boolean;
+  on_since: IsoTime | null; last_run_at: IsoTime | null; made_total: number; made_30d: number;
+  last_error: string | null /* a code: no_model, no_connector, … */ }
+export interface ContentCalendarApi {
+  'GET /api/content/calendar': { query: { week?: string /* a Monday, LocalDate; default this week */ };
+    res: { week: LocalDate; today: LocalDate; days: { date: LocalDate; closed: boolean; entries: CalendarEntry[] }[];
+      ready_to_schedule: number } };
+  'GET /api/content/automations': { res: { automations: AutomationView[] } };
+  'PUT /api/content/automations/:key': { params: { key: string }; body: { enabled: boolean };
+    res: { automation: AutomationView } };
+  'POST /api/content/automations/:key/run': { params: { key: string }; res: { automation: AutomationView; made: number } };
+}
+export const CONTENT_CALENDAR_ROUTES: readonly (keyof ContentCalendarApi)[];
+// content/automations.ts
+export interface AutomationContext { now: Date; on_since: IsoTime; profile: PracticeProfile;
+  claim(sourceRef: string, make: () => ContentItem): ContentItem | null }  // INSERT OR IGNORE, then make, in one transaction
+export interface ContentAutomation { key: string; label: string; trigger: string; order: number;
+  run(deps: AppDeps, ctx: AutomationContext, signal: AbortSignal): Promise<number> }  // items made
+export const CONTENT_AUTOMATIONS: readonly ContentAutomation[];
+export function runAutomations(deps: AppDeps, now: Date, signal: AbortSignal, only?: string): Promise<Record<string, number>>;
+export function startContentAutomations(deps: AppDeps, everyMs?: number /* 5 min, real time */): { stop(): void };
+// content/tips.ts
+export const ORAL_HEALTH_TIPS: readonly { title: string; body: string }[];   // 52, English, fixed copy
+// content/calendar.ts
+export function weekOf(date: LocalDate): LocalDate;   // the Monday
+```
+
+**Rules.**
+- **The runner.**
+  - It ticks every 5 minutes of real time and reads the practice clock (FD-3), so a demo-time jump runs whatever came
+    due.
+  - Only enabled automations run, each with a 60-second deadline. An error records `last_error` as a code and the
+    next automation goes on.
+  - `claim` inserts the `(automation, source_ref)` row and creates the item in one transaction. A second runner, or
+    a second tick, makes nothing.
+  - Each item is made with FD-75's `createItem` (system actor, `ai` true when the model wrote any of it). Then
+    `submitItem` puts it `in_review` with an approval item, or `needs_consent`.
+  - Nothing older than `on_since` is a source: switching on never back-fills.
+- **The automations.** All are off by default and in the Atlantic install.
+  1. **`review_to_post`**, "When a 5★ review arrives → social post".
+     - The source is FD-70's `reviewsFor(db, { posted_after: on_since, min_rating: 5 })`. Each review's
+       `quotableExcerpt` must be non-null.
+     - At most 2 a week (Monday to Sunday). Extra reviews are skipped, not queued.
+     - One `social_post` on `instagram` and `facebook`. The caption comes from FD-75's generator, or without a model
+       it is "Words like these are why we do what we do. Thank you for sharing." Then comes `quoteBlock` (the anonymous
+       attribution).
+     - Ref `review:<id>`, source `review`.
+  2. **`blog_to_series`**, "When a blog article is approved → 3-post social series".
+     - The source is FD-75's `blog_article` items that reach `approved` after `on_since`.
+     - It makes three `social_post`s: teaser, one tip, "read the full article". The model writes them from the
+       article, wrapped with `wrapData('blog_article', …)`, and checks them with FD-75's `contentHits`.
+     - Without a model it makes nothing and sets `last_error` to `no_model`.
+     - Ref `blog:<id>`, source `blog`.
+  3. **`weekly_tip`**, "Every Monday at 8:00 AM → oral-health tip".
+     - It fires at the first tick at or after Monday 08:00 practice time.
+     - The tip is `ORAL_HEALTH_TIPS[isoWeek % 52]`. The copy is fixed: no model, no price, no promise, no advice to
+       one person.
+     - Ref `week:<ISO year>-W<nn>`, source `tip`.
+  4. **`closure_notice`**, "7 days before a holiday or closure → notice".
+     - The source is FD-3's profile `holidays`. Consecutive holiday dates, together with any closed days between
+       them, group into one notice, which comes due when its first date is 7 days away or less and still in the
+       future.
+     - The text is fixed: "{practice_name} will be closed {Thursday, Nov 26}{ through Friday, Nov 27}. We'll be back
+       {Monday, Nov 30} at {8:00 AM}. For a dental emergency, call {practice_phone} for instructions." The reopening
+       time comes from FD-3's `nextOpenAt`.
+     - Only holiday dates count. The ordinary weekend never triggers a notice.
+     - Ref `closure:<first date>`, source `closure`.
+  5. **`consent_reel`**, "When a patient signs photo consent → before-and-after reel".
+     - It runs once a practice day, at the first tick after 05:45.
+     - Candidates are patients with a `completed` visit in the last 90 days whose procedures include D9972, D9975,
+       D2962 or D8090 (FD-18's mirror, at most 30). Each needs FD-75's `consentOnFile` to be `on_file`.
+     - It makes one `video_script` featuring the patient (`featured_patient_id`), from a fixed template:
+       - hook "Same smile, new confidence.";
+       - scene 1 "Before", scene 2 "After";
+       - on-screen text "Ask us what's right for your smile.";
+       - `visual` "Before-and-after photos of the smile, cropped to the teeth, from the practice's own library".
+     - The patient's name, procedure and visit date never enter the text.
+     - Ref `reel:<patient_id>`, once per patient. Source `consent_reel`.
+  6. **`top_ads`**, "Repurpose top ads". FD-73 adds it (decisions L1).
+- **Who.**
+  - Reads: any signed-in user.
+  - Switching an automation on or off, and **Run now**: admins only. That matches FD-44's rule for switching
+    outreach on.
+  - **Run now** is at most once a minute per automation (429 `rate_limited`). It ignores the time-of-day conditions,
+    but never the claims or `on_since`.
+- **The calendar** (`GET /api/content/calendar`).
+  - It shows Monday to Sunday in the practice's zone.
+  - Entries are items `scheduled` in that week by `scheduled_for`, or `published` in it by `published_at`. Each day
+    is sorted by time, with at most 200 entries in the week.
+  - A day is `closed` when the practice is closed all day.
+  - `ready_to_schedule` counts `approved` items with no time.
+- **Web: Calendar tab.**
+  - The header holds ‹ and › week buttons, **This week**, the range "Nov 9 – 15", and a chip "{n} approved, ready to
+    schedule" that opens the library filtered to approved.
+  - The grid is 7 columns. Today's column is outlined in `--accent`, and closed days are hatched and muted.
+  - An entry shows the time, the type icon, a one-line title and the channel dots. It is `--accent-2` when scheduled
+    and success when published. Clicking it opens FD-75's `ItemSheet`, which reschedules.
+  - The footer reads: "Scheduled posts publish on their time to accounts with auto-publish on. Others wait for
+    someone to press Publish."
+  - Below 768 px it becomes an agenda: days stacked, empty days collapsed into "Nothing scheduled", and no horizontal
+    scroll.
+- **Web: Automations tab.**
+  - One row per automation, in `order`. Each row has its icon in an `--accent-50` disc, the label, the trigger line,
+    "Made {made_30d} drafts in 30 days · last {relative}", any `last_error` as a warning `Tag` ("Needs an LLM key"),
+    and a `Toggle` (admins; read-only for staff). Admins also get **Run now**, a ghost button.
+  - The footer reads: "Automations only create drafts. Nothing is published until someone approves it, and approved
+    posts go out on their own only on accounts with auto-publish on." This replaces the design's copy (decisions C8).
+- Light and dark come from the tokens.
+- **Audit**, details ids only:
+  - `content.automation_on` `['automation']`;
+  - `content.automation_off` `['automation']`;
+  - `content.automation_run` `['automation', 'count']`.
+  - Labels: "Turned on a content automation", "Turned off a content automation", "Ran a content automation".
+- **Logs** carry automation keys, source refs (ids), counts and error codes. Never a review's, article's or patient's
+  text or name.
+- No new dependency.
+
+**Acceptance tests.** Real database, frozen clock on Monday 2026-11-09, invented names. FD-7's harness runs the Dentrix
+and reviews modules, FD-18's mirror is synced, and a scripted `ChatModel` stands in for the model.
+- `automations.test.ts`:
+  - › "an automation makes nothing from sources older than on_since";
+  - › "two runners at once make one item per source" (run concurrently);
+  - › "every item is in_review with an approval item, or needs_consent; none is approved, scheduled or published";
+  - › "an error in one automation records its code and the others still run".
+- `reviewToPost.test.ts`:
+  - › "a new 5★ review makes one post with the anonymous quote";
+  - › "a review with nothing quotable makes none";
+  - › "at most 2 a week".
+- `blogToSeries.test.ts`:
+  - › "an approved article makes 3 posts, once";
+  - › "no model, no posts, last_error no_model".
+- `weeklyTip.test.ts`:
+  - › "one tip a week, at or after Monday 08:00";
+  - › "a demo-time jump of 7 days makes the next week's".
+- `closureNotice.test.ts`:
+  - › "Thanksgiving and the day after make one notice 7 days before, naming the reopening time";
+  - › "weekends make none".
+- `consentReel.test.ts`:
+  - › "a cosmetic visit with consent on file makes one reel, once per patient";
+  - › "without consent, none";
+  - › "the script holds no name, procedure or date".
+- `tips.test.ts` (pure):
+  - › "52 distinct tips, each passing FD-75's contentHits";
+  - › "each is at most 600 characters".
+- `calendar.test.ts`:
+  - › "the week runs Monday to Sunday in the practice zone";
+  - › "scheduled and published items both show; closed days are marked";
+  - › "ready_to_schedule counts approved items with no time".
+- `autoRoutes.test.ts`:
+  - › "only admins switch and run (staff 403)";
+  - › "a second Run now within a minute is 429";
+  - › "an unknown key is 404".
+- Web `model.test.ts`:
+  - › "the week label and navigation";
+  - › "agenda grouping on phones";
+  - › "an automation row's line and error tag".
+- Manual: the calendar with a week of items, the automations with one run, at 1280 and 390 px, light and dark →
+  `.agents/FD-76/screens/`.
+
+**File map.**
+- FD-3: `practice/profile.ts`, `practice/hours.ts` (`isOpenAt`, `nextOpenAt`), `lib/clock.ts`.
+- FD-18: `crm_appointments`.
+- FD-92: `assistant/wrap.ts` (`wrapData`).
+- FD-70: `reputation/store.ts` (`reviewsFor`).
+- FD-75: `content/{store,check,generate,consent}.ts`, `contracts/content.ts`, the web feature (`ItemSheet`, `tabs.ts`).
+- FD-4 and FD-97: `web/src/ui`.
+
+### FD-77 · Mock social; connected accounts; comments and DMs to the inbox
+
+**Risk:** SEC · **Depends on:** FD-75 · **Migration:** `044_social.sql`
+
+> Size: about 21 KB, over the 12 KB guide. This SEC task adds a channel, a signed inbound webhook, public comment
+> replies and automatic publishing. Its review must see the comment chain (no assistant), the provider's public
+> check, and the publish choke point in one contract.
+
+**Task.** This task implements:
+- §6.9 Content › Connected accounts: the nine networks, connect and disconnect, and two toggles per account,
+  **Auto-publish approved content** and **Route comments & DMs to Inbox**;
+- the Social MCP mock of §6.2 (role `social`), with nine accounts, four of them connected (§6.14);
+- comments and DMs pushed by webhook into FD-14's conversations as the `social` channel;
+- publishing FD-75's approved items to connected accounts.
+
+DM replies go through FD-16's gate. A public comment is never answered by the assistant: it is triaged, and a reply is
+drafted for staff to approve. A comment that holds health details gets a fixed "take it private" draft. A social
+opt-out sentence hands off, under FD-30's E1.
+
+**Files.**
+- Create:
+  - `server/src/integrations/contracts/social.ts` (`SOCIAL_NETWORKS`, `SOCIAL_TOOLS`, `SocialWebhookEvent`).
+  - In `server/src/mocks/social/`: `module.ts` (`socialModule`) and `seed.ts`.
+  - In `server/src/mocks/sim/`: `socialPage.ts` and `socialRoutes.ts`.
+  - `server/src/channels/social.ts` (`createSocialProvider`).
+  - In `server/src/social/`:
+    - `accounts.ts`, `inbox.ts` (sync and import), `comments.ts` (`publicCommentHandler`);
+    - `publish.ts`, the only file that names `publish_post`; it holds `socialPublisher` and the tick;
+    - `moderate.ts`, the only file that names `hide_comment`;
+    - `webhook.ts`, `routes.ts`, `scan.test.ts`.
+  - `server/src/contracts/social.ts`, plus the barrel line.
+  - `server/migrations/044_social.sql`.
+  - In `web/src/features/social/`: `Accounts.tsx`, `AccountCard.tsx`, `api.ts`, and `model.ts` with `model.test.ts`.
+  - `server/test/social.attack.test.ts` and `plants/social.plants.json`.
+  - Each server file comes with a test.
+- Modify:
+  - `connectors/roles.ts`: one line, `social`.
+  - `connectors/seed.ts`: one line, `{ role: 'social', name: 'Social accounts (mock)', path: '/mcp/social',
+    tokenEnv: 'MOCK_SOCIAL_TOKEN', webhookSecretEnv: 'MOCK_SOCIAL_WEBHOOK_SECRET' }`.
+  - FD-70's `connectors/webhookHandlers.ts`: one line, `socialWebhook`.
+  - `integrations/providers.ts`: the provider `social_inbox` (kind `channel`, channel `social`, empty config, no
+    secrets).
+  - FD-15's `channels/registry.ts`: one adapter line. It stays the only importer of provider modules (FD-98).
+  - FD-15's `channels/seed.ts`: `social_inbox`, enabled alongside the social connector seed.
+  - `server/src/mocks/modules.ts`: one line.
+  - FD-63's `outbox.ts`: `OutboxChannel` gains `'social'`.
+  - FD-17's `sim/routes.ts` and `page.ts`: a "Social" tab.
+  - `main.ts`: the inbox sync and the publish tick, both stopped on shutdown.
+  - FD-75's `content/publishers.ts`: one line, `socialPublisher`.
+  - FD-75's `contracts/content.ts`: `ContentItem` gains `posts: SocialPostView[]`.
+  - FD-75's `ItemCard.tsx` and `ItemSheet.tsx`: **Publish now**, and each account's result with its link.
+  - FD-75's `web/src/features/content/tabs.ts`: Connected accounts (order 40).
+  - FD-24's inbox list and thread: the title of a social thread, from `socialThreadLabel`.
+  - FD-25's thread view:
+    - **Hide comment** on comment threads;
+    - the composer's live check (FD-70's `POST /api/reviews/check`), which disables Send while hits remain on a
+      comment thread.
+  - FD-58's `today/engines.ts`: one line.
+  - `server/src/contracts.ts` and `routes/index.ts`: one line each.
+  - `server/test/access.ts`:
+    - ANY_USER: `GET /api/social/accounts`;
+    - ADMIN_ONLY: connect, disconnect and settings;
+    - STAFF_MEMBER_ONLY: `POST /api/content/:id/publish` and `POST /api/social/threads/:id/hide`.
+  - `contracts/audit.ts` and `labels.ts`: five actions.
+  - `.env.example`: `MOCK_SOCIAL_TOKEN=` and `MOCK_SOCIAL_WEBHOOK_SECRET=`, both blank.
+
+**Schema** (`044_social.sql`).
+- `social_accounts(id TEXT PRIMARY KEY, network TEXT NOT NULL, handle TEXT NOT NULL, name TEXT NOT NULL, connected
+  INTEGER NOT NULL, followers INTEGER NOT NULL DEFAULT 0, auto_publish INTEGER NOT NULL DEFAULT 0, route_inbox INTEGER
+  NOT NULL DEFAULT 0, comments_seq INTEGER, messages_seq INTEGER, synced_at TEXT NOT NULL)`.
+- `social_threads(conversation_id INTEGER PRIMARY KEY REFERENCES conversations(id), account_id TEXT NOT NULL, kind TEXT
+  NOT NULL CHECK (kind IN ('dm','comment')), external_ref TEXT NOT NULL, post_id TEXT, author_name TEXT NOT NULL,
+  hidden INTEGER NOT NULL DEFAULT 0, UNIQUE (account_id, kind, external_ref))`.
+- `social_posts(item_id INTEGER NOT NULL REFERENCES content_items(id), account_id TEXT NOT NULL, state TEXT NOT NULL
+  CHECK (state IN ('posting','published','failed')), post_id TEXT, url TEXT, attempts INTEGER NOT NULL DEFAULT 0,
+  error_code TEXT, updated_at TEXT NOT NULL, PRIMARY KEY (item_id, account_id))`.
+
+**Interfaces produced.**
+```ts
+// integrations/contracts/social.ts
+export const SOCIAL_NETWORKS = ['instagram', 'facebook', 'google_business', 'youtube', 'tiktok', 'linkedin', 'x',
+  'pinterest', 'nextdoor'] as const;                        // equal to CONTENT_CHANNELS' first nine (a test)
+export type SocialNetwork = (typeof SOCIAL_NETWORKS)[number];
+export const SOCIAL_TOOLS: { list_accounts; connect_account; disconnect_account; publish_post; schedule_post;
+  list_comments; list_messages; reply; hide_comment };
+// publish_post { account_id; text ≤ 2200; visual: string ≤ 300 | null; idempotency_key } → { post_id; url; published_at }
+// list_comments { account_id; since_seq?; limit?: 1–200 } → { comments: { id; seq; post_id; parent_id: string | null;
+//   author_id; author_name; text; at }[]; next_seq }
+// list_messages { account_id; since_seq?; limit? } → { messages: { id; seq; user_id; user_name; text; at }[]; next_seq }
+// reply { account_id; target: { kind: 'comment'; comment_id } | { kind: 'dm'; user_id }; text ≤ 2000;
+//   idempotency_key } → { id; at }    (a DM more than 24 h after the user's last message: MockToolError window_closed)
+export const SocialWebhookEvent: z.ZodType<{ id: string; type: 'comment.created' | 'message.created' |
+  'post.published'; account_id: string; at: IsoTime }>;   // ids only
+
+// contracts/social.ts
+export interface SocialAccountView { id: string; network: SocialNetwork; network_label: string; handle: string;
+  name: string; connected: boolean; followers: number; auto_publish: boolean; route_inbox: boolean; synced_at: IsoTime }
+export interface SocialPostView { account_id: string; network: SocialNetwork; state: 'posting' | 'published' |
+  'failed'; url: string | null; error_code: string | null }
+export interface SocialApi {
+  'GET /api/social/accounts': { res: { connector: boolean; accounts: SocialAccountView[] } };
+  'POST /api/social/accounts/:id/connect': { params: { id: string }; res: { accounts: SocialAccountView[] } };
+  'POST /api/social/accounts/:id/disconnect': { params: { id: string }; res: { accounts: SocialAccountView[] } };
+  'PUT /api/social/accounts/:id/settings': { params: { id: string };
+    body: { auto_publish?: boolean; route_inbox?: boolean }; res: { account: SocialAccountView } };
+  'POST /api/content/:id/publish': { params: { id: string }; res: { item: ContentItem } };
+  'POST /api/social/threads/:id/hide': { params: { id: string }; res: { ok: true } };   // :id a conversation
+}
+export const SOCIAL_ROUTES: readonly (keyof SocialApi)[];
+// channels/social.ts
+export function parseSocialAddress(a: string): { kind: 'dm' | 'comment'; account_id: string; ref: string } | null;
+export function createSocialProvider(/* as FD-15's adapters */): ChannelProvider;  // channel 'social'
+// social/*.ts
+export const publicCommentHandler: InboundHandler;          // name 'public_comment'
+export function syncSocialInbox(deps: AppDeps, accountId: string, signal: AbortSignal): Promise<{ dms: number; comments: number }>;
+export function socialThreadLabel(db: Db, c: ConversationRow): string | null;   // "Jordan K. · Instagram comment"
+export const socialPublisher: ContentPublisher;
+export function publishDue(deps: AppDeps, now: Date, signal: AbortSignal): Promise<number>;   // the 1-minute tick
+export function hideComment(deps: AppDeps, conversationId: number, actor: Actor, signal: AbortSignal): Promise<void>;
+```
+
+**Rules.**
+- **Addresses.**
+  - A DM is `dm:<account_id>:<user_id>`. A comment thread is `cm:<account_id>:<top-level comment id>`.
+  - Ids match `^[A-Za-z0-9_-]{1,40}$`, and the whole address is at most 128 characters (FD-14's `addressOk`).
+  - A reply under a comment joins its top-level comment's thread.
+- **Inbound** (`syncSocialInbox`).
+  - Only connected accounts with `route_inbox` on are synced. Nothing that arrives while routing is off is ever
+    imported.
+  - Turning routing on imports the last 7 days (at most 50 items), then only what is new.
+  - It reads `list_messages` and `list_comments` from the account's cursors, at most 5 pages of 200 each. The
+    account's own comments are skipped, and a text over 4000 characters is cut at 4000.
+  - Each message is `handleInbound(deps, { channel: 'social', from, to: account_id, body, subject: null, media: [],
+    provider_message_id: id, received_at: at }, chain)`. FD-14's dedupe on `provider_message_id` makes a repeat a no-op.
+  - Writing a `social_threads` row on a new conversation is idempotent.
+  - Sync runs on the webhook (debounced 3 s per account), every 5 minutes of real time, and when routing is turned on.
+- **DMs** use FD-15's default `INBOUND_HANDLERS`.
+  - FD-30's engine may answer. Identity stays unverified (FD-29: social is never verified).
+  - An opt-out sentence hands off to the front office ("Asked not to be contacted on social") and records nothing
+    (E1).
+  - Every reply, the assistant's or staff's, goes through FD-16's gate to `social_inbox`.
+  - The platform's 24-hour window is the mock's `window_closed`, which becomes `ChannelError('blocked')`.
+- **Comments** use the chain `[publicCommentHandler]` only. The assistant never runs on a comment.
+  - On a new thread the handler sets the assistant `off` (FD-14's `updateConversation`), the team to `front_office`,
+    and writes `social_threads`.
+  - Then it triages, first match wins:
+    1. **Emergency** (FD-27's `detectInbound`): priority urgent, team `clinical`, and the draft "We're sorry you're
+       dealing with this. If this is an emergency, please call 911. Otherwise, please call us right away at
+       {practice_phone} so we can help."
+    2. **Opt-out sentence** (FD-30's `detectOptOutIntent`): a note "Asked not to be contacted on social", and no
+       draft.
+    3. **Health or billing details**: FD-70's `checkPublicText` `treatment` or `billing` hits, or FD-27's
+       prescription, money or complaint keys. The handler:
+       - sets priority high;
+       - adds the note "This public comment mentions health or billing details. Don't repeat them publicly — invite a
+         private message or a call. You can hide the comment.";
+       - adds the fixed draft "Thanks for reaching out. To protect your privacy, please send us a direct message or
+         call {practice_phone}, and our team will help."
+    4. **Otherwise**: a draft from FD-70's `draftPublicReply({ kind: 'comment', text, rating: null, greet_name:
+       greetNameOf(author_name), where: network label })`.
+  - Drafts are FD-14's `addDraft` with the assistant as author. FD-24's draft approval sends them through the gate.
+  - Nothing is said in public until a person approves or types it.
+- **The provider** (`channels/social.ts`, the only file that names the `reply` tool).
+  - It parses the address. A bad address is `invalid_request`.
+  - The account must be connected with routing on; otherwise `unavailable`.
+  - For a comment, it runs FD-70's `publicReplyHits(deps, body, null)`. Any hit gives `ChannelError('blocked')`, and
+    the connector is never called. That holds for every route to it: a draft approval, a staff reply, any future
+    caller.
+  - Then it calls `forRole('social').call('reply', …)` with the idempotency key `client_ref`, or `msg:<sha256(to +
+    body)>` without one.
+  - Connector codes map to `ChannelError` codes.
+- **Hide comment** (`moderate.ts`). A named staff member can hide a comment thread's top-level comment through
+  `hide_comment`. It is audited, and the thread shows "Hidden on {network}". Hiding cannot be undone from the app.
+- **Accounts.**
+  - They sync at boot, every 30 minutes, and after connect or disconnect.
+  - Connect and disconnect, through `connect_account` and `disconnect_account`, are for admins. Disconnecting turns
+    both toggles off.
+  - `route_inbox` turns on when an account is connected. `auto_publish` is always off until an admin turns it on
+    (§11's admin list).
+  - Both toggles are for admins only (staff 403).
+- **Publishing** (`publish.ts`).
+  - The tick runs every minute of real time, on the practice clock. It takes `scheduled` items whose `scheduled_for`
+    has come. For each of an item's social channels it picks the connected account of that network:
+    - With `auto_publish` on: claim `social_posts (item, account)` by insert, then `publish_post` with the
+      idempotency key `post:<item>:<account>`.
+    - With it off: wait. The card reads "Due · Publish now".
+  - **Publish now** (a named staff member) works on an `approved` or `scheduled` item. It publishes to every
+    connected account among the item's channels, whatever auto-publish says.
+  - Before any call, two checks run again:
+    - FD-75's `consentOnFile` for a featured patient. On failure the item goes to `needs_consent` and nothing is
+      posted.
+    - FD-75's `contentHits`. On hits the item goes to `drafting` with a note.
+  - The item becomes `published` (FD-75's `transition`) once every social channel with a connected account has a
+    `published` post. Channels with no connected account are listed as skipped.
+  - A failed post retries on the next tick, at most 3 attempts in all; the item stays `scheduled` and the card shows
+    the error.
+  - Pause all outreach does not apply: these are not patient messages.
+  - `schedule_post` is in the mock (§6.2), but the app never calls it. The app's clock drives timing, so demo-time
+    jumps and approval checks hold.
+- **The webhook.** `socialWebhook` (role `social`; FD-70's route, signature, limits and dedupe). Comment and message
+  events nudge that account's sync. `post.published` is ignored, because the app records `publish_post`'s answer.
+- **The mock.**
+  - MCP at `/mcp/social`, with the bearer `MOCK_SOCIAL_TOKEN`.
+  - Nine accounts with invented `.demo` handles. Instagram, Facebook, Google Business Profile and YouTube are
+    connected, with invented follower counts.
+  - Ten recent posts and a dozen comments, among them a question, a compliment, and one that mentions treatment.
+    Three DMs.
+  - Signed events go through FD-63's outbox to `/webhooks/connectors/social/mock`, signed with
+    `MOCK_SOCIAL_WEBHOOK_SECRET`.
+  - Reset restores the seed.
+  - The simulator's **Social** tab:
+    - pick an account and write a comment on a recent post, or a DM, as an invented user;
+    - see each thread with the practice's replies;
+    - FD-17's CSP and token apply.
+- **Who.**
+  - Reads: any signed-in user.
+  - Connect, disconnect and the toggles: admins.
+  - Publish now and Hide comment: a named staff member (STAFF_MEMBER_ONLY).
+  - Approving a comment draft or replying uses FD-24's existing rules. The provider's check is what guards public
+    text.
+- **Web: Connected accounts tab** (order 40).
+  - A brand-gradient banner: "{n} accounts connected. Comments and DMs from routed accounts land in the shared Inbox."
+  - A grid of nine cards: 3 columns, 2 at tablet width, 1 on phones. A connected card shows:
+    - the network's letter chip and colour, name and handle;
+    - followers, compact ("12.4K"), and "Synced {relative}";
+    - two `SettingRow` toggles:
+      - **Auto-publish approved content**, captioned "Scheduled posts go out at their time without anyone pressing
+        Publish. Nothing skips approval.";
+      - **Route comments & DMs to Inbox**.
+    - **Disconnect**.
+  - Any other card shows **Connect**.
+  - Staff see the toggles read-only.
+  - Light and dark come from the tokens. Below 768 px everything stacks, with no horizontal scroll.
+- **Today.** One `gtm` line, "Social accounts":
+  - Live with at least one connected account routed to the Inbox;
+  - Setting up with a connector but none routed;
+  - Available without a connector.
+  - Detail: "{n} connected · {k} posts this week".
+- **Audit**, details ids only:
+  - `social.account_connect` `['account', 'network']`;
+  - `social.account_disconnect` `['account', 'network']`;
+  - `social.settings` `['account', 'auto_publish', 'route_inbox']`;
+  - `social.publish` `['item', 'account', 'outcome']`;
+  - `social.comment_hide` `['conversation']`.
+  - Labels: "Connected a social account", "Disconnected a social account", "Changed a social account's settings",
+    "Published content to social", "Hid a public comment".
+- **Logs** carry account, conversation, item and post ids, outcomes and error classes. Never a handle, an author's
+  name, a comment, a DM or post text.
+- No new dependency.
+
+**Acceptance tests.** Real database, frozen clock, invented names. FD-7's harness runs the Dentrix, reviews and social
+modules, the connectors and channels are seeded, a scripted `ChatModel` stands in for the model, and FD-16's gate is
+real.
+- `channels/social.test.ts`:
+  - › "addresses parse; a bad one is invalid_request";
+  - › "a DM reply goes gate → provider → reply once";
+  - › "an unsafe comment reply is blocked and the connector is not called";
+  - › "a DM past 24 h is blocked";
+  - › "an unrouted account is unavailable".
+- `inbox.test.ts`:
+  - › "a DM opens a social thread and the assistant answers through the gate";
+  - › "'stop messaging me' in a DM hands off to the front office and records no opt-out";
+  - › "a comment opens a thread with the assistant off, for the front office, with a drafted reply, and no assistant
+    turn";
+  - › "a comment about a crown gets high priority, the note and the fixed private draft, which repeats nothing";
+  - › "an emergency comment is urgent for clinical";
+  - › "replies under a comment join its thread; own comments are skipped";
+  - › "with routing off nothing is imported, and turning it on imports 7 days";
+  - › "two syncs at once import each message once" (run concurrently).
+- `publish.test.ts`:
+  - › "a due item on an auto-publish account posts once, even with two ticks at once" (run concurrently);
+  - › "without auto-publish it waits; Publish now posts";
+  - › "consent gone sends it to needs_consent with nothing posted";
+  - › "a hit sends it to drafting";
+  - › "it is published when every connected channel has posted";
+  - › "a failure retries at most 3 times".
+- `accounts.test.ts`:
+  - › "connect and disconnect are admin-only and disconnect clears both toggles";
+  - › "toggles are admin-only".
+- `moderate.test.ts`: › "hide calls hide_comment once and marks the thread".
+- `scan.test.ts`:
+  - › "publish_post only in social/publish.ts, reply only in channels/social.ts, hide_comment only in
+    social/moderate.ts, schedule_post nowhere in the app";
+  - › "the comment chain never holds the assistant trigger".
+- `social.attack.test.ts`:
+  - › "every route's class matches access.ts";
+  - › "the social webhook refuses a bad signature and an unknown role";
+  - › "logs from a sync, a reply and a publish hold no handle, name or text".
+- `mocks/social/module.test.ts`:
+  - › "tools need the token";
+  - › "the DM window";
+  - › "signed comment events";
+  - › "reset".
+- Web `model.test.ts`: › "follower counts and toggles per role".
+- Manual: the accounts, a simulator comment with health details reaching the inbox, its approval, a DM conversation,
+  and a scheduled post publishing, at 1280 and 390 px → `.agents/FD-77/screens/`.
+
+**Plants** (`plants/social.plants.json`):
+1. Put FD-22's assistant trigger in the comment chain.
+2. Skip `publicReplyHits` in the provider.
+3. Ignore `auto_publish` in the tick.
+4. Skip the publish-time consent check.
+5. Import comments while routing is off.
+6. Let the tick publish `approved` items with no `scheduled_for`.
+
+**File map.**
+- FD-14: `conversations/core.ts`.
+- FD-15: `channels/{types,registry,seed,inbound}.ts`.
+- FD-16: `gate/gate.ts`.
+- FD-17: `mocks/sim/*`.
+- FD-22: `assistant/trigger.ts`.
+- FD-24 and FD-25: the inbox routes and thread view.
+- FD-27: `detectInbound`.
+- FD-29 and FD-30: identity, the engine, `assistant/optOutIntent.ts`.
+- FD-58: `today/engines.ts`.
+- FD-63: `outbox.ts`.
+- FD-70: `connectors/{webhooks,webhookHandlers}.ts`, `assistant/guardrails/public.ts`, `reputation/draft.ts`.
+- FD-75: `content/{store,check,consent,publishers}.ts` and its web feature.
+
+### FD-72 · Campaigns: SMS view and live chat
+
+**Risk:** std · **Depends on:** FD-69, FD-74 · **Migration:** none
+
+**Task.** Two tabs of FD-74's Campaigns page (spec §6.9 "Campaigns · SMS" and "Campaigns · Live chat", §11.1 "admins
+can create … live-chat triggers"; `05-campaigns-sms.png`, `06-campaigns-live-chat.png`, mobile `11-campaigns.png`).
+Web only: the SMS tab is FD-44's pattern-1 workflows drawn with FD-45's own cadence card, so on and off are the
+workflow's route, preview and audit; the Live chat tab edits FD-69's chat triggers over FD-69's routes.
+
+**Files.**
+- Create in `web/src/features/campaigns/`:
+  - `sms/SmsTab.tsx`, `sms/SmsCompact.tsx`, `sms/sms.css`;
+  - `chat/LiveChatTab.tsx`, `chat/TriggerCard.tsx`, `chat/TriggerDialog.tsx`, `chat/ChatCompact.tsx`, `chat/chat.css`;
+  - `m5a.ts` (pure) + `m5a.test.ts`, `tabs-m5a.test.tsx`, `api-m5a.ts`.
+- Modify: FD-74's `web/src/features/campaigns/tabs.ts` — two lines (`sms`, order 1; `live_chat`, order 2). Nothing on
+  the server.
+
+**Interfaces produced.**
+```ts
+// m5a.ts — pure
+export function smsCampaigns(ws: WorkflowSummary[]): WorkflowSummary[];   // pattern 'cadence'; on first, then sent (7 d) desc, then name
+export function smsTotals(ws: WorkflowSummary[]): { on: number; sent: number; replied_pct: number | null; booked: number }; // on ones only
+export function delayWords(s: number): string;                           // 0 → "As soon as the page opens", 5 → "After 5 s on page"
+export function hoursWords(h: 'any' | 'office'): string;                 // "any time" | "office hours only"
+export function triggerLine(t: ChatTrigger): string;                     // "After 5 s on page · sent by the assistant · any time"
+export function monthLine(t: ChatTrigger): string;                       // "184 chats started · 52 booked this month"
+export function triggerIssues(i: ChatTriggerInput): string[];            // client checks mirroring FD-69's (name 1–60, message 1–160, delay 0–120)
+export const DELAY_CHOICES: readonly number[];                           // 0, 5, 10, 20, 30, 60, 120
+// tabs.ts lines (FD-74's CampaignTab shape, assumed in decisions §6)
+//   { key: 'sms', label: 'SMS', order: 1, Panel: SmsTab, Actions: SmsActions, Compact: SmsCompact },
+//   { key: 'live_chat', label: 'Live chat', order: 2, Panel: LiveChatTab, Actions: ChatActions, Compact: ChatCompact },
+```
+
+**Rules.**
+- **The same objects (D12).** The SMS tab reads FD-44's `GET /api/workflows` and draws each cadence with FD-45's
+  `PATTERN_VIEWS` cadence `Card`, unchanged: audience chip (`audience_label`), the mono `scheduleLine`, the message
+  preview through `samplePreview` with FD-45's `SAMPLE_FIRST_NAME`, `resultStats` (sent, replied, booked over 7 days,
+  as FD-44 counts them), the amber "waiting on a person" chip, and the toggle. Switching on goes through FD-45's
+  `SwitchDialog` (`POST /api/workflows/:key/preview`, then `/status` with the preview token); switching off is FD-44's
+  `/status`; both are FD-44's `workflow.status` audit. This tab adds no route, no state and no copy of a workflow.
+  - Above the cards, a strip from `smsTotals`: "{on} running · {sent} sent · {replied}% replied · {booked} booked ·
+    last 7 days". FD-44's `outreach_paused` shows FD-45's warning notice.
+  - **Create campaign** (admins; the gradient button in the tab bar's action slot) opens FD-46's `NewWorkflowDialog`
+    (blank or a copy, audience from the code-defined list) and lands on `/workflows/:key?tab=settings`.
+  - Footnote: "Previews fill in a sample first name. Each campaign is the same workflow you see on the Workflows
+    page."
+- **Live chat (D9).** `GET /api/chat-triggers` (FD-69) and FD-67's `GET /api/site/pages` (page names and the site
+  theme). Cards in a three-column grid:
+  - a teaser preview: the trigger's message in a chat bubble drawn in the practice's own colours from FD-67's
+    `SiteTheme` (the visitor's view), with the assistant's mark;
+  - the name and the toggle (admins) or a status chip;
+  - the page path in mono ("/emergency", or "Every page");
+  - `triggerLine`, then `monthLine` with the booked number in the accent colour.
+  - **New chat trigger** (admins, the action slot) and a card's **Edit** open `TriggerDialog`: name, page (Every page
+    or one published page), message with a 160-character counter, delay (`DELAY_CHOICES`), when (Any time / Office
+    hours only), on. FD-69's 422 `guardrail` shows the hit keys under the message ("Mentions a price — triggers
+    can't."). **Delete** asks "Delete this chat trigger? Its numbers go with it." The toggle calls `…/status` at once.
+  - Empty state: "No chat triggers yet. A trigger shows a short message from the assistant after a visitor spends a
+    few seconds on a page." with **New chat trigger** for admins.
+  - Footnote: "Triggers are written by your team and shown by the chat bubble; replies come from the same assistant,
+    under the same rules."
+- **Who.** Everyone sees both tabs. Admins switch, create, edit and delete; staff see status chips and no buttons.
+  The server enforces it (FD-44, FD-69).
+- **Refresh.** Both tabs load on open and refetch when the window regains focus; no polling.
+- **Narrow screens (< 768 px).** FD-74's shell stacks each tab's `Compact`: `SmsCompact` rows ("Recall" · "212 sent
+  · 61 booked" · toggle) and `ChatCompact` rows ("Emergency page" · "184 chats · 52 booked" · toggle); switching a
+  cadence on still opens `SwitchDialog`, as a sheet. Footnote: "Pause or resume here. Create and edit campaigns on a
+  computer, or ask the AI assistant."
+- **Look.** FD-97 kit, light and dark from the tokens; the booked figures and the active tab in the accent gradient;
+  cards with soft borders and a gentle lift on hover; reduced motion turns the lift off. No new dependency.
+- No audit lines of its own (FD-44's and FD-69's cover every change). The browser console never logs a message text
+  or a name.
+
+**Acceptance tests.**
+- `m5a.test.ts` (pure) › "smsCampaigns keeps cadences only, on first, then by sent"; › "smsTotals counts on ones
+  and gives null replied with nothing sent"; › "delay and hours words"; › "triggerIssues mirrors FD-69's limits"; ›
+  "monthLine reads zero as '0 chats started · 0 booked this month'".
+- `tabs-m5a.test.tsx` (`renderToStaticMarkup` over invented data) › "the SMS tab renders FD-45's cadence card for each
+  campaign and no toggle for staff"; › "the live chat tab shows each trigger's path, line and month numbers, and the
+  empty state"; › "the two tab lines sit at orders 1 and 2 with Compact views".
+- **Manual**: both tabs at 1280 px (light and dark), the switch-on dialog from the SMS tab, the trigger dialog with a
+  guardrail hit, and the 390 px merged list. Save in `.agents/FD-72/screens/`.
+
+**File map.** FD-74 (`features/campaigns/` shell and `tabs.ts`); FD-44 (`contracts/workflows.ts`: `WorkflowSummary`,
+`GET /api/workflows`, preview and status routes); FD-45 (`patterns.ts` `PATTERN_VIEWS`, `WorkflowCard.tsx`,
+`SwitchDialog.tsx`, `model.ts`: `samplePreview`, `scheduleLine`, `resultStats`, `SAMPLE_FIRST_NAME`); FD-46
+(`NewWorkflowDialog.tsx`); FD-69 (`contracts/booking.ts`: `ChatTrigger`, `ChatTriggerInput`, the trigger routes);
+FD-67 (`GET /api/site/pages`, `SiteTheme`); FD-20 (`Sheet`); FD-4/FD-97 (`web/src/ui/`, tokens).
+
+### FD-73 · Mock ads; paid ads, speed-to-lead and attribution
+
+**Risk:** SEC · **Depends on:** FD-69, FD-74, FD-76 · **Migration:** `030_ads.sql`
+
+> About 15 KB: one task carries a mock module, a signed webhook, a gate path, attribution and a tab. Splitting
+> the mock (and its sim tab) into its own task is the alternative (decisions Q8).
+
+**Task.** Spec §6.9 "Campaigns · Paid ads", §6.3 "a lead gets the assistant's first text within 60 seconds", §11.1
+"Paid ads Create campaign creates the campaign on the ads mock" (`07-campaigns-paid-ads.png`, mobile
+`11-campaigns.png`): an ads mock behind a new `ads` connector role; ad leads by signed webhook, each texted by the
+assistant within 60 s through the gate; attribution from our own campaign codes and click ids to Dentrix appointments;
+the Paid ads tab. No patient list or conversion ever goes to an ad platform.
+
+**Amendments from the M5 integration** (the orchestrator, 2026-11-10 22:02, reconciling the two M5 halves). Each
+overrides the rules it names.
+- **Risk is SEC.** This task opens the gate's web-request exception (FD-69's D6) for ad leads and texts numbers an ad
+  platform supplied, so it gets the security review.
+- **One connector webhook** (M5b's L2). Ad leads arrive through FD-70's `POST /webhooks/connectors/:role/mock`, not a
+  route of this task's own.
+  - This task adds one `CONNECTOR_WEBHOOK_HANDLERS` line, `adsWebhook` (role `ads`), with its own event schema. An
+    ad-lead event may carry the lead's details, since it is not a nudge.
+  - The mock delivers to `/webhooks/connectors/ads/mock`, the way FD-70's reviews mock delivers to its own role.
+  - Verification, the body limit and the rate limit are the generic route's.
+  - FD-70 already gives the seed type `webhookSecretEnv` and the `mcp` provider its `webhook_secret`. This task adds
+    only its seed line, with `webhookSecretEnv: 'MOCK_ADS_WEBHOOK_SECRET'`; the **Files** lines for `seed.ts`'s type,
+    `integrations/providers.ts` and a `/webhooks/ads/mock` route drop out.
+  - Tests that post to `/webhooks/ads/mock` post to `/webhooks/connectors/ads/mock` instead.
+- **Repurpose top ads** (M5b's L1; FD-76 lists it as its sixth automation). This task adds one `CONTENT_AUTOMATIONS`
+  line to FD-76's `server/src/content/automations.ts`, `topAdsAutomation`, written in
+  `server/src/ads/contentAutomation.ts` (+ test) and implementing FD-76's `ContentAutomation`:
+  - key `top_ads`, label "Repurpose top ads", trigger "Every Monday → turn your best ad into a post", order 60;
+  - it fires at the first tick at or after Monday 08:00 practice time;
+  - the source is the campaign with the most `booked` over the last 30 days (`bookedByCampaign`), ties broken by the
+    lower `cost_per_booked_cents`; a campaign with no booked patient never counts;
+  - it makes one `social_post` on `instagram` and `facebook` with FD-75's `createItem` then `submitItem`, so it waits
+    for approval like any other item. The model writes the caption from the campaign's name and type, wrapped with
+    `wrapData('ad_campaign', …)` and checked with FD-75's `contentHits`; without a model it makes nothing and sets
+    `last_error` to `no_model`;
+  - ref `ad:<campaign id>`, once per campaign; source `top_ad`.
+  - Test: `ads/contentAutomation.test.ts` › "repurpose top ads drafts one post for a new top campaign, once, and
+    nothing without a booked patient".
+
+**Files.**
+- Create: `server/src/integrations/contracts/ads.ts` (`ADS_TOOLS`, `AdLeadEvent`); `server/src/mocks/ads/module.ts`,
+  `generate.ts`, `ads.test.ts`; in `server/src/ads/`, each with a test: `leads.ts` (intake, speed-to-lead, sweep,
+  reconcile), `attribution.ts`, `overview.ts`, `routes.ts`, `texts.ts`; `server/src/contracts/ads.ts`;
+  `server/migrations/030_ads.sql`; in `web/src/features/campaigns/ads/`: `AdsTab.tsx`, `AdsCompact.tsx`,
+  `CreateCampaignDialog.tsx`, `ads.ts` (pure) + `ads.test.ts`, `ads.css`, `api.ts`.
+- Modify: `connectors/roles.ts` (one line, `ads: { label: 'Paid ads', tools: ADS_TOOLS }`); `connectors/seed.ts` (one
+  `MOCK_CONNECTOR_SEEDS` line `{ role: 'ads', name: 'Ads (mock)', path: '/mcp/ads', tokenEnv: 'MOCK_ADS_TOKEN',
+  webhookSecretEnv: 'MOCK_ADS_WEBHOOK_SECRET' }`; the seed type gains optional `webhookSecretEnv`, sealed as the
+  connector's `webhook_secret`); `integrations/providers.ts` (`mcp`'s secrets gain optional `webhook_secret`);
+  `env.ts` and `.env.example` (`MOCK_ADS_TOKEN=`, `MOCK_ADS_WEBHOOK_SECRET=`, blank); `mocks/modules.ts` (`adsModule`);
+  FD-17's `mocks/sim/routes.ts` and `page.ts` (an "Ad lead" tab); FD-61's `audiences/leadNotBooked.ts` (+test; the
+  widening below); FD-66's `workflows/call.ts` (one `CALL_OPENINGS` line, `speed_to_lead`); FD-74's `tabs.ts` (one line,
+  `paid_ads`, order 3); `services.ts`/`main.ts` (the lead sweep and reconcile timers); `contracts/audit.ts` and
+  `features/audit/labels.ts` (two actions); one line each in `contracts.ts`, `routes/index.ts`, `server/test/access.ts`.
+
+**Schema** (030): `ad_leads(id INTEGER PRIMARY KEY, connector_id INTEGER NOT NULL REFERENCES integrations(id),
+external_id TEXT NOT NULL, campaign_id TEXT NOT NULL, platform TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN
+('received','texted','blocked','failed','no_contact')), conversation_id INTEGER REFERENCES conversations(id),
+web_request_id INTEGER, attempts INTEGER NOT NULL DEFAULT 0, received_at TEXT NOT NULL, texted_at TEXT, UNIQUE
+(connector_id, external_id))`. Settings: `ads_leads_cursor` (an ISO time).
+
+**Interfaces produced.**
+```ts
+// integrations/contracts/ads.ts — FD-9's tool shape; every input strict
+export const AD_PLATFORMS = ['google', 'meta', 'tiktok', 'youtube'] as const;
+export const AD_TYPES = ['search', 'performance_max', 'local_services', 'lead_form', 'video', 'social'] as const;
+export interface AdCampaign { id: string /* ^[a-z0-9_-]{3,40}$ */; platform: AdPlatform; type: AdType; name: string /* ≤80 */;
+  status: 'on' | 'off'; daily_budget_cents: number /* 500–50000 */; final_url: string /* ≤300, carries utm_campaign */; created_at: IsoTime }
+export interface AdLead { id: string /* ^lead_[A-Za-z0-9]{8,40}$ */; campaign_id: string; platform: AdPlatform; created_at: IsoTime;
+  first_name: string /* ≤40 */; last_name?: string; phone?: string /* E.164 */; email?: string; message?: string /* ≤300 */; locale: 'en' | 'es' }
+export const ADS_TOOLS: {
+  list_campaigns: { kind: 'read'; input: {}; output: { campaigns: AdCampaign[] /* ≤50 */ } };
+  campaign_stats: { kind: 'read'; input: { from: LocalDate; to: LocalDate /* ≤93 days */ };
+    output: { rows: { campaign_id: string; date: LocalDate; spend_cents: number; impressions: number; clicks: number }[] } };
+  list_leads: { kind: 'read'; input: { since: IsoTime; limit?: number /* ≤200 */ }; output: { leads: AdLead[] } };
+  create_campaign: { kind: 'write'; input: Omit<AdCampaign, 'id' | 'status' | 'created_at'> & { idempotency_key: string }; output: { campaign: AdCampaign } };
+  set_campaign_status: { kind: 'write'; input: { campaign_id: string; status: 'on' | 'off'; idempotency_key: string }; output: { campaign: AdCampaign } };
+};   // (as zod schemas in the file)
+export const AdLeadEvent: z.ZodType<{ type: 'ad.lead'; event_id: string; lead: AdLead }>;
+// contracts/ads.ts
+export interface AdCampaignRow extends AdCampaign { code: string | null /* utm_campaign in final_url */; spend_cents: number;
+  leads: number; booked: number; cost_per_booked_cents: number | null }
+export interface AdsOverview { connected: boolean; error: ConnectorErrorCode | null; month: string /* YYYY-MM */;
+  tiles: { cost_per_booked_cents: number | null; spend_cents: number; leads: number; booked: number };
+  platforms: { platform: AdPlatform; campaigns: number }[]; campaigns: AdCampaignRow[];
+  speed: { leads: number; median_s: number | null; p90_s: number | null; over_60: number } }
+export interface AdsApi {
+  'GET /api/ads/overview': { query: { month?: string; platform?: AdPlatform }; res: AdsOverview };
+  'POST /api/ads/campaigns': { body: { platform: AdPlatform; type: AdType; name: string; daily_budget_cents: number; landing_path: string };
+    res: { campaign: AdCampaignRow } };
+  'POST /api/ads/campaigns/:id/status': { params: { id: string }; body: { status: 'on' | 'off' }; res: { campaign: AdCampaignRow } };
+}
+export const ADS_ROUTES: readonly (keyof AdsApi)[];
+// ads/leads.ts
+export function receiveAdLead(deps: AppDeps, connectorId: number, lead: AdLead): { id: number; duplicate: boolean };
+export function sendSpeedToLead(deps: AppDeps, adLeadId: number): Promise<'texted' | 'blocked' | 'failed' | 'pending'>;
+export function sweepAdLeads(deps: AppDeps, now: Date): Promise<{ retried: number; failed: number }>;
+export function reconcileAdLeads(deps: AppDeps, signal?: AbortSignal): Promise<{ seen: number; added: number }>;
+// ads/attribution.ts
+export function campaignCode(finalUrl: string): string | null;            // pure
+export function bookedByCampaign(db: Db, campaigns: readonly AdCampaign[], from: Date, to: Date):
+  Map<string, { leads: number; booked: number; appointment_ids: string[] }>;
+// web ads.ts — pure
+export function money(cents: number | null): string;                     // "$6,200", "—"
+export function speedLine(s: AdsOverview['speed']): string;               // "This month: median 8 s · none over a minute"
+export function platformChips(o: AdsOverview): { key: AdPlatform | 'all'; label: string; count: number }[];
+```
+
+**Rules.**
+- **The mock** (FD-53's pattern; `/mcp/ads`, token `MOCK_ADS_TOKEN`; documents `ads.campaign`, `ads.lead`, cleared
+  by `/admin/reset`). Seven fictional campaigns, deterministic from `MOCKS_SEED`: Google Ads (Search "Emergency
+  dentist", Performance Max "New patients", Local Services), Meta (two lead-form campaigns, Invisalign consult and
+  new patients, targeting set on the platform), TikTok (a video), YouTube (a video). Each `final_url` is a published
+  FD-67 page with `utm_source`, `utm_medium` and `utm_campaign=mr_<10 base32>`. `campaign_stats` derives 90 days of
+  spend (85–100 % of budget while on), impressions and clicks from the seed and the mocks' clock; `create_campaign`
+  and `set_campaign_status` are idempotent on their key. No tool takes a person, a list or a file (a contract test
+  walks every input schema).
+- **Leads by webhook.** The sim's **Ad lead** tab (`POST /sim/api/ads/lead { campaign_id, first_name, last_name?,
+  phone?, email?, message?, locale }`, simulator token) stores a lead and queues `ad.lead` through FD-13's outbox and
+  `startDelivery` to `${MOCKS_APP_WEBHOOK_BASE}/ads/mock`, signed with `signMockWebhook` under
+  `MOCK_ADS_WEBHOOK_SECRET`. The app's `POST /webhooks/ads/mock` (app host; raw body, 16 KB, 600/min per IP, as FD-15's
+  webhooks) verifies with `verifyMockWebhook` against the enabled `ads` connector's `webhook_secret` (none or bad →
+  401), parses `AdLeadEvent` (400), calls `receiveAdLead`, answers 200 at once and sends after the reply.
+- **Intake** (`receiveAdLead`, one IMMEDIATE transaction): `INSERT … ON CONFLICT DO NOTHING` on `(connector_id,
+  external_id)`; a duplicate does nothing else. Contact: the phone (SMS), else the email; neither → `no_contact`.
+  FD-16's `conversationFor` (actor system); a private note "Ad lead · {platform}" with the name and message; the event
+  `lead_received { source: 'ad', lead: <ad_leads id> }` (platform ids can hold digit runs FD-14's detail check refuses);
+  Front Office as team when it has none; FD-67's `recordAttribution` (`ad_lead`, `ref` the lead id, `utm_source`
+  platform, `utm_medium` `lead_form`, `utm_campaign` the campaign id); FD-69's `openWebRequest('ad_lead')`.
+- **Speed-to-lead (D13).** `sendSpeedToLead`: `sendThroughGate` (author assistant, kind `proactive`, `client_ref`
+  `web:<id>`, so FD-69's fact sends it at any hour) with `SPEED_TO_LEAD` in the lead's locale: "Hi {first_name}, this
+  is {practice}'s virtual assistant — thanks for reaching out! Would you like to book a visit? Reply with a day that
+  suits you. Reply STOP to opt out." (and es). Fixed text, passes `detectOutbound`. Sent → `texted` with `texted_at`;
+  opted out or any other block → `blocked`. `sweepAdLeads` (every 15 s) retries `received` rows up to 4 attempts
+  while the request is under 10 minutes old, then `failed`. Replies run FD-30's turn (`new_patient_intake`).
+  `reconcileAdLeads` (every 5 minutes) reads `list_leads` from the cursor minus 10 minutes, so a lost webhook is
+  texted late rather than never.
+- **Follow-up.** FD-61's `lead_not_booked` also takes a conversation with a `lead_received` event in the last
+  `within_days` (its anchor is the earlier of that event and the first inbound), so form and ad leads that never
+  answer get FD-61's +24 h, +72 h and +168 h steps. `CALL_OPENINGS` gains `speed_to_lead`: "Hi {first_name}, this is
+  {practice_name}'s virtual assistant, following up on your request for a visit." The seeded cadence gets no call
+  step; an admin may add one (FD-66's rules).
+- **Attribution (D14).** An attribution belongs to a campaign when its `utm_campaign` is the campaign's id or its
+  `campaignCode`. Its booking is: for `booking`, FD-69's hold `booked` with its appointment; otherwise the first
+  `visit_booked` (not rescheduled) on its conversation within 30 days after it. The appointment counts only when
+  FD-18's mirror holds it scheduled or completed (so a cancelled one drops out), each appointment once, to the latest
+  attribution before its booking. `booked` = distinct mirror patients; `leads` = distinct conversations attributed in
+  the month. Read-time SQL; nothing is written back and nothing leaves the app.
+- **Overview.** Practice month (default this one, last 3 allowed). Campaigns and stats through `forRole('ads')`, 5 s
+  timeout tied to the request, cached 60 s. No connector → `connected: false`; a connector error → `error` set, our
+  own counts still shown, spend 0. `cost_per_booked` = spend / booked, null at 0. `speed` over the month's `ad_leads`
+  (`texted_at − received_at`), bound 60 s.
+- **Create and switch** (admins). `landing_path` must be a published FD-67 page; `final_url` = `siteOrigin` + path +
+  `?utm_source={platform}&utm_medium={cpc|paid_social|video}&utm_campaign=mr_<10 base32>`; name 3–80; budget
+  $5–$500 a day. Keys `ads:create:<uuid>` and `ads:status:<id>:<status>:<practice minute>`. Audit (target
+  `ad_campaign:<id>`): `ads.campaign_create` [platform], `ads.campaign_status` [status]; labels "Created an ad
+  campaign", "Switched an ad campaign". FD-12's `connector.call` audits the call as usual.
+- **The tab** (FD-97 kit). Four tiles: Cost per booked patient (the gradient tile), Spend this month, Leads, Booked
+  patients. Platform chips with counts ("All platforms 7", "Google Ads 3"…). A note with a bolt icon: "Speed-to-lead:
+  every ad lead gets a text from the assistant in under 60 seconds." and `speedLine`. The table: Campaign (platform
+  tag, "{type} · {$/day}", name), Spend, Leads, Booked (accent), Per patient, toggle (admins; staff a chip). **Create
+  campaign** (admins) opens `CreateCampaignDialog`. Footnote: "Booked patients are matched to Dentrix appointments
+  through our own campaign codes. No patient list ever goes to an ad platform." Not connected: "Connect an ads account
+  in Integrations." Below 768 px: `AdsCompact` rows ("Google Ads · Search", name, "$1,912 · 27 booked", toggle).
+  Light and dark from tokens; no new dependency.
+- **Logs**: ids, states, codes; never a lead's name, number, email or message.
+
+**Acceptance tests.**
+- `mocks/ads/ads.test.ts` › "seven campaigns and their stats are the same for one seed"; › "create and status replay
+  on their key"; › "a sim lead is delivered signed and retried"; › "no ADS_TOOLS input accepts a person or a list".
+- `ads/leads.test.ts` (real database) › "a signed lead opens an SMS conversation, notes it, attributes it and texts
+  it once through the gate"; › "the text goes out at 22:00 on a Sunday"; › "an opted-out number is blocked and
+  nothing else is sent"; › "the same lead twice at once makes one row and one text"; › "a bad, missing or stale
+  signature is 401 and stores nothing"; › "the sweep retries a failed send and gives up after 10 minutes"; ›
+  "reconcile adds a lead the webhook lost, once".
+- `ads/attribution.test.ts` › "a booking via a site form, chat or hold counts for the campaign in its UTM"; › "a lead
+  booked on day 31, a rescheduled visit, or a cancelled appointment does not count"; › "one appointment counts once,
+  for the latest touch".
+- `ads/routes.test.ts` › "staff get 403 on create and status; audit details are platform and status only"; › "a
+  landing path that is not a published page is refused"; › "a connector error still returns our counts".
+- `audiences/leadNotBooked.test.ts` › "an ad or form lead with no reply is a member from its lead_received time".
+- `web/src/features/campaigns/ads/ads.test.ts` › "money, speed line and chips".
+- **Manual**: the tab at 1280 px light and dark, the create dialog, a sim ad lead texted in under a minute, 390 px.
+  Save in `.agents/FD-73/screens/`.
+
+**File map.** FD-53 and FD-63 (mock modules, `mountMcpServer`, store); FD-13 (`mocks/messaging/outbox.ts`,
+`signMockWebhook`, `verifyMockWebhook`); FD-12 (`connectors/roles.ts`, `seed.ts`, `forRole`, `connector.call`); FD-15
+(`channels/webhooks.ts`, the raw-body pattern); FD-14 (`addNote`, `addEvent`); FD-16 (gate, `conversationFor`); FD-67
+(`recordAttribution`, `siteOrigin`, pages); FD-69 (`openWebRequest`, holds, `lead_received`); FD-18
+(`crm_appointments`); FD-61 (`leadNotBooked`); FD-66 (`CALL_OPENINGS`); FD-74 (`tabs.ts`); FD-17 (sim pages); FD-5
+(audit); FD-97 (`web/src/ui/`).
+
 ## Remaining contracts
 
 Written before each dispatch, in this file, in the format above.
@@ -10466,8 +13177,9 @@ Cross-task facts found while writing the contracts above; each goes into the nam
 - FD-58 (demo time controls) and whichever task first adds a practice profile route: a route that calls
   `saveDemoOffset` or `savePracticeProfile` records FD-5's `settings.change` with its key (`demo_offset`,
   `practice_profile`), in the same transaction (FD-5's review).
-- FD-69 (online booking): the 10-minute hold's "reply YES" is a second `ReplyResponder` (FD-30), after FD-31's;
-  FD-16's opt-in no longer takes a YES from an address that is not opted out.
+- FD-69 (online booking): the 10-minute hold's "reply YES" is a second `ReplyResponder` (FD-30), run before
+  FD-31's but answering only when the hold's text is the thread's latest outbound message (M5a's D5); FD-16's
+  opt-in no longer takes a YES from an address that is not opted out.
 - FD-93 (guardrail lexicon pass), from FD-27's narrow re-review (`.agents/FD-27/narrow-review.md`, finding 2): a line break
   ends a condition clause too — `foldText` collapses newlines and `clauseBefore` runs past them, so in a bulleted reply
   a condition word on one line governs the next ("- If it bleeds bite on gauze\n- You have a dry socket" passes).
@@ -10512,3 +13224,49 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   is not union-merged: FD-54 or FD-57 with FD-49 (`inbox/timeline.ts`); FD-58 with any task editing
   `server/src/app.ts`, `web/src/lib/api.ts` or `web/src/lib/format.ts`; FD-59 with any task editing
   `web/src/app/Shell.tsx`. FD-56 adds a line to FD-21's `sections.tsx`: check that FD-21 made it union-merged.
+- M5 dispatch (integrated 2026-11-10 22:02; the calls are in `.agents/M5a-contracts/decisions.md` and
+  `.agents/M5b-contracts/decisions.md`):
+  - Before the first M5 dispatch the orchestrator lands the `growth` nav section in one commit: `NavSectionId` gains
+    `'growth'`, `NAV_SECTIONS` gains `{ id: 'growth', label: 'Growth' }` after `workspace`, and `nav.test.ts`'s
+    section list follows. Growth's items keep the spec's order: Campaigns (FD-74), Content (FD-75), Website (FD-67),
+    Reputation (FD-70). Each task puts its `nav.ts` line in that order relative to the lines already on main.
+  - Order: FD-67 and FD-70; then FD-68, FD-69, FD-71 and FD-75; then FD-74, FD-76 and FD-77; then FD-72 and FD-73.
+  - Never at once: FD-77 with FD-69, or with any task editing the gate, the channels or the assistant engine. FD-76
+    merges before FD-77: both edit FD-75's `contracts/content.ts` and `tabs.ts`.
+  - Union-merged since `13f0bc2`: `.gitattributes` itself, `server/src/connectors/roles.ts` and
+    `server/src/connectors/seed.ts`. Four M5 tasks add a role and a seed line each.
+- FD-78 (demo history), from M5: it writes `site_daily`, `attributions`, booked `booking_holds`, `form_submissions` and
+  `ad_leads` with their conversations, consistent with the ads mock's spend, and adds its demo flag to these tables by
+  its own migration. The reviews (about 800) come from the reviews mock's seed. The app's history comes through the
+  real paths:
+  - replies posted;
+  - a few open approval items, one of them a low rating with a `review_followup`;
+  - content in every status, including one `needs_consent` item featuring a fictional patient;
+  - a week of scheduled posts and their `social_posts`;
+  - automation runs;
+  - social threads, including one comment with health details;
+  - 12 weeks of visibility.
+- FD-79, FD-80 (reports), from M5: the website from FD-67's `siteStats`; ads from FD-73's `AdsOverview` and
+  `bookedByCampaign`; reputation from FD-70's `ReputationSummary`; review requests from FD-44's summaries; content
+  published per week from `social_posts` and `content_items.published_at`; visibility from `visibility_scores`. Never
+  re-count by hand where a function exists.
+- FD-83 (integrations), from M5:
+  - the connector roles `ads`, `reviews`, `visibility` and `social`, and the channel `social_inbox`, show on the screen;
+  - `webhook_secret` is the `mcp` provider's second secret (FD-70);
+  - model tasks: `review_reply` (FD-70; short, fast), `content_generate` (FD-75) and `content_series` (FD-76);
+  - a real ads platform implements `ADS_TOOLS`, and its lead webhook maps to `AdLead`;
+  - real SMS for the hold texts needs 10DLC registration, and `SITE_HOST` needs DNS and TLS.
+- FD-85 (mobile), from M5: the phone surfaces are the Reputation hero and cards, FD-75's `ApproveList`, and the stacked
+  `Compact` cards of `/campaigns` (FD-74). The quick actions "Reply to reviews" and "Approve content" land there.
+- FD-87 (demo reset), from M5:
+  - `mocksAdmin.reset()` restores the ads, reviews, visibility and social mocks;
+  - in fictional mode delete, in this order: `site_daily`, `site_visitor_marks`, `attributions`, `booking_holds`,
+    `web_requests`, `form_submissions`, `ad_leads`, `review_posts`, `review_links`, `reviews`, `review_platforms`,
+    `review_sync_state`, `social_posts`, `social_threads`, `social_accounts`, `content_automation_runs`,
+    `content_items`, `visibility_*`;
+  - keep the `content_automations` switches, and re-run `seedSite` and the forms seed.
+- FD-88 (deploy files), from M5a's Q3: the hosted site's host is `site.<app domain>`, a second DNS name and proxy rule
+  to the same process; never a path on the app host.
+- FD-89 (final security review), from M5a's Q4, not decided: whether FD-29's `text_number_on_file` should open a
+  `web_requests` row so its text goes out after hours. An unverified visitor would trigger a text to a number on file;
+  take it up only as its own SEC task, after FD-69 merges.
