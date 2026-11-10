@@ -2427,7 +2427,8 @@ until then the scan below covers channel providers only.
   `server/src/gate/scan.test.ts`; `server/src/contracts/gate.ts` (+ the barrel line); `server/src/routes/gate.ts`
   (+test); `plants/gate.plants.json`.
 - Modify: `channels/inbound.ts` (`INBOUND_HANDLERS` gets `optOutHandler` first, one line); `routes/index.ts` and
-  `contracts/audit.ts` (one line each per action below).
+  `contracts/audit.ts` (one line each per action below); `server/src/conversations/core.ts` and `core.test.ts` (the FD-14
+  carry-overs under Rules).
 
 **Schema** (`011_send_gate.sql`).
 - `send_log(id INTEGER PRIMARY KEY, client_ref TEXT UNIQUE, conversation_id INTEGER REFERENCES conversations(id),
@@ -2479,7 +2480,7 @@ added_at }[] }`; `POST /api/gate/outreach/pause` and `/resume`; `POST /api/gate/
 2. Fictional-data mode (`DATA_MODE=fictional`, the only mode in this build): a WhatsApp send to a number not on the
    demo allowlist is `not_allowlisted` — replies included.
 3. A reply is honoured only when the conversation's latest inbound message is newer than its latest outbound message
-   that was sent (`last_outbound_at`, which FD-14 moves only when a message reaches `sent`), and at most 24 hours old; any other "reply" is treated as proactive. Rules 4–6 and 8–9 apply to
+   that was sent (`last_outbound_at`, which FD-14 moves when a message first reaches `sent`, `delivered` or `read`), and at most 24 hours old; any other "reply" is treated as proactive. Rules 4–6 and 8–9 apply to
    proactive sends only.
 4. Opted out on this channel and address → `opted_out`.
 5. `outreach_paused` → `paused`.
@@ -2509,6 +2510,17 @@ added_at }[] }`; `POST /api/gate/outreach/pause` and `/resume`; `POST /api/gate/
   the channel; with no `pms` connector or a failed call the row keeps `pms_pending = 1` and is retried every 10
   minutes.
 - Logs and `send_log` carry ids, enum values and the address hash — never the address, the content or a name.
+
+**Carry-overs from FD-14's re-review** (`.agents/FD-14/rereview.md`, decision at its end). Each runs red first on its own
+assertion in `core.test.ts`, and each gets a plant in `plants/gate.plants.json`.
+- **n1.** On a message's first move to `sent`, `delivered` or `read`, `last_outbound_at` becomes the later of its
+  current value and that message's `created_at`. A patient message that arrives while the practice's message is still
+  `pending` stays newer than it, so rule 3 honours a reply to it.
+- **n2.** `recordOutbound` with a provider id that an inbound message in the same conversation holds →
+  `ConversationError('invalid_input')`, nothing written (today a raw `UNIQUE` error).
+- **n3.** `openPatientConversation` refuses a `patient_id` the event-detail check would refuse (`invalid_input`). When a
+  patient id is given, an `identified` event `{ patient_id, identity: 'unverified' }` follows `created` in the same
+  transaction.
 
 **Acceptance tests** (real database; FD-15's mock channels through FD-7's `startMocks` unless pure).
 - `window.test.ts` (pure) › "Mon–Fri 08:00–19:00 and Sat 09:00–13:00 in Phoenix" (07:59, 08:00, 18:59, 19:00, Saturday
@@ -2903,7 +2915,8 @@ practice days.
   provider id = the WhatsApp message id, received at its timestamp) and goes through `handleInbound`, so a replay is
   recorded once and the handler chain (FD-16's STOP/START first, the assistant trigger last) runs.
 - Media without text: the patient is asked once per conversation for text (`POLITE_TEXT_REQUEST`, as today), through
-  `sendThroughGate` as a reply authored by `system`, only while the conversation's assistant is on.
+  `sendThroughGate` as a reply authored by `system`, only while the conversation's assistant is active (FD-14's
+  `assistantActive`).
 - Typed on the business phone (`from_me`, not one of the app's own sends in `sentIds`): recorded as an `out` message
   authored `business_phone` with delivery `sent` and its WhatsApp id; the conversation's assistant pauses for
   `AI_PAUSE_HOURS` (`updateConversation` with `assistant: 'paused'` and its `assistant_paused_until` together; FD-14 refuses the
@@ -2924,7 +2937,7 @@ practice days.
   1; no log line contains the number); › "a message typed on the business phone is recorded and pauses the assistant,
   but never opens a conversation"; › "the app's own sends are not recorded twice"; › "a voice note is transcribed before
   it is recorded, and a text after it stays in order"; › "a photo without text asks once for text, through the gate,
-  only while the assistant is on"; › "a replayed WhatsApp message is recorded once"; › "the business number, staff
+  only while the assistant is active"; › "a replayed WhatsApp message is recorded once"; › "the business number, staff
   phones and ignored numbers are never recorded".
 - `channels/whatsapp.test.ts` › "a reply goes through the gate and the business socket and records the WhatsApp id";
   › "not linked is unavailable"; › "the registry offers WhatsApp only when the integration is enabled and the session
@@ -3075,7 +3088,8 @@ export type LabelColor = (typeof LABEL_COLORS)[number];
   the clock. `{ minutes: n }` → `addBusinessMinutes(start, n)`; `{ business_days: n }` → `addBusinessDays(start, n)`.
 - The derived promise of a conversation, the earliest due among those that apply (none when `resolved`):
   - a pending draft → `approval`, from the oldest pending draft's time;
-  - a `patient` conversation with staff — the assistant `paused` or `off`, `handed_off_at` = when it last left `on`
+  - a `patient` conversation with staff — the assistant not active (FD-14's `assistantActive` is false: `off`, or `paused` until a time not yet
+    come), `handed_off_at` = when it last left `on`
     (from its events) — and no staff reply since then → `first_reply` from `handed_off_at`, with
     `urgent_first_reply` when the priority is `urgent`, `clinical_first_reply` when its team's key is `clinical`, else
     `first_reply`; after a staff reply, an inbound newer than the latest staff reply → `next_reply` from the oldest
@@ -3092,7 +3106,7 @@ export type LabelColor = (typeof LABEL_COLORS)[number];
 - `promiseState`: `breached` once due has passed; `at_risk` when 5 business minutes or fewer, or 25% of the target or
   less, remain; else `on_track`.
 - Teams: key `^[a-z][a-z0-9_]{1,31}$`, unique; name 1–60 characters; members are active staff (else 400
-  `unknown_staff`); deleting a team still set on an open conversation → 409 `team_in_use`; otherwise, in one transaction, its resolved
+  `unknown_staff`); deleting a team still set on a conversation that is not resolved (open or snoozed) → 409 `team_in_use`; otherwise, in one transaction, its resolved
   conversations move to no team through FD-14's `updateConversation` (one `team` event each) and the team is deleted. Labels: the same key rule,
   name 1–40, color from `LABEL_COLORS`; deleting removes it from conversations (FD-14's cascade). Targets: minutes
   1–10080, business days 1–10.
@@ -3724,7 +3738,7 @@ export function createAssistantEngine(deps: AppDeps, opts?: { turnTimeoutMs?: nu
 1. Skip (outcome `skipped`, a trace with the reason) when the conversation is not a patient conversation, the assistant
    is `off`, or no inbound message is newer than the last outbound message and the last
    turn. The turn's input is the inbound messages since then (voice notes as their transcripts). While the
-   assistant is paused into the future, only step 2's reply responders run: the first that handles the input answers
+   assistant is paused into the future (FD-14's `assistantActive` is false), only step 2's reply responders run: the first that handles the input answers
    it (so a patient can still answer an offer the practice made), and otherwise the turn is skipped.
 2. `identify` (FD-29). Then FD-27's `detectInbound` over the input with `langs` from settings and `humanName` =
    `human_name`'s first name; emergency is checked in every supported language whatever `langs` says. A hit acts by its
