@@ -179,7 +179,8 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-28 | Scheduling rules and slot finder | M3a | std | FD-9, FD-3, FD-12 | — |
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | M3a | SEC | FD-12, FD-14, FD-16, FD-18, FD-28 | — |
 | FD-99 | refreshPatient re-reads the visits the overview left out | M3a | std | FD-18, FD-29 | — |
-| FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | M3a | SEC | FD-22, FD-27, FD-29, FD-92, FD-100 | 014 |
+| FD-101 | The mirror stores each phone number in one form | M3a | SEC | FD-99, FD-100 | — |
+| FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | M3a | SEC | FD-22, FD-27, FD-29, FD-92, FD-100, FD-101 | 014 |
 | FD-31 | Waitlist and cancellation fill | M3a | std | FD-29, FD-16, FD-30, FD-99 | 016 |
 | FD-32 | Staff callbacks | M3a | std | FD-29, FD-23, FD-30 | 017 |
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | M3a | std | FD-30, FD-32 | — |
@@ -4120,9 +4121,45 @@ removes the missing ids), `server/src/crm/sync.test.ts`, `server/src/actions/run
 
 **Review.** Also check that a refresh inside the once-a-minute limit still sends nothing, re-read included.
 
+### FD-101 · The mirror stores each phone number in one form
+
+**Risk:** SEC · **Depends on:** FD-99, FD-100 · **Migration:** none
+
+**Task.** FD-100's re-review, N1 (2026-11-10 22:27). FD-18's mirror stores `crm_patients.phone` as Dentrix sends it,
+and `findCrmPatientsByAddress` (`crm/read.ts`) matches the thread's address, normalised, exactly. Two spellings of one
+number that the connector accepts (`+4402071234567` and `+442071234567`) then read as two numbers. The lookup finds one
+of two patients, so a number they share can verify one of them: through FD-29's `identify`, FD-100's staff link tier,
+and FD-30, which relies on the same lookup.
+
+**Files.**
+- Modify: FD-18's `server/src/crm/store.ts` (`upsertPatient`; + `store.test.ts`); FD-29's
+  `server/src/actions/identity.test.ts` and FD-100's `server/src/inbox/actions.test.ts` (one case each);
+  `plants/crm.plants.json`.
+
+**Rules.**
+- `upsertPatient` stores `normalisePhone(p.phone) ?? p.phone`, with the normaliser the lookup applies to the address
+  (`server/src/lib/phone.ts`). A phone the normaliser refuses is stored as sent and matches no thread, as today.
+- Rows stored before this task are rewritten by FD-18's full sync, which upserts every patient on first connect and
+  nightly. No migration. Say in the report when the first full sync after a start runs.
+- Nothing else changes: the lookup's query, the other columns, the sync's counts.
+- Logs carry ids and counts only, never a phone.
+
+**Acceptance tests** (real database; red first, each on its own assertion):
+- `crm/store.test.ts` › "two spellings of one number find both patients": `+4402071234567` on one patient and
+  `+442071234567` on another, through the mirror's own write path; `findCrmPatientsByAddress` holds both on `sms` and
+  on `whatsapp`. › "a phone the normaliser refuses is stored as sent and matches no thread".
+- `actions/identity.test.ts` › "a number two patients hold in two spellings is not verified on its own".
+- `inbox/actions.test.ts` › "a staff link on a number two patients hold in two spellings stays unverified".
+
+**Plants** (`crm.plants.json`): `mirror-phone-verbatim` (`upsertPatient` stores `p.phone`);
+`mirror-phone-refused-dropped` (no fallback for a refused phone).
+
+**File map.** FD-18's `crm/store.ts`, `crm/read.ts` and `crm/sync.ts`; `lib/phone.ts`; FD-29's `actions/identity.ts`;
+FD-100's `inbox/actions.ts` (`staffLinkTier`).
+
 ### FD-30 · Assistant engine: identify, scenarios, policies, completion check, guards, trace
 
-**Risk:** SEC · **Depends on:** FD-22, FD-27, FD-29, FD-92, FD-100 · **Migration:** `014_assistant.sql`
+**Risk:** SEC · **Depends on:** FD-22, FD-27, FD-29, FD-92, FD-100, FD-101 · **Migration:** `014_assistant.sql`
 
 **Task.** The assistant's turn (spec §6.6 "Turn flow", "Guardrails", "Scenarios"; §11 greetings and policies), as FD-22's
 `AssistantRunner`: identify the patient, run the code guardrails in, classify (scenario, confidence, language, flags),
@@ -5456,7 +5493,8 @@ Red run, saved to `red.log`:
 and an editor for title, when it applies, numbered steps with `@action` mentions typed from a picker, the actions used
 (derived), channels, policy, team, priority, holding message, completing action and openers, plus "Test in Playground".
 Each scenario is also drawn as a live diagram of what happens to a patient's message, redrawn from unsaved edits, with
-FD-92's flow renderer.
+FD-92's flow renderer. FD-92 moved the renderer as it was, so its labels still carry Lead Desk's real-estate wording
+(FD-92's review): FD-37 rewords every label the renderer shows into the scenario's terms.
 
 **Files.**
 - Create: `server/src/assistant/scenarioRoutes.ts` (+test); `server/src/contracts/scenarios.ts` + barrel lines; in
@@ -13293,3 +13331,14 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   time with no index (`SCAN audit_log`; at 100,000 rows p95 3.15 ms, inside the write lock, on every owner poll). FD-79
   adds `CREATE INDEX audit_log_action_at ON audit_log(action, at)` in its migration, with an `EXPLAIN QUERY PLAN`
   test; FD-89 checks it landed.
+- FD-86 (dark-mode audit and visual QA), from FD-92's review: `styles.css` still holds the leads core's CSS, and
+  `.topbar-inline` is unused and unstyled. FD-86 removes CSS no screen uses, each removal checked against screenshots
+  of every screen at desktop and phone widths: FD-92 showed that deleting a stylesheet can break a kept screen (the
+  Patients search box and chips lost their base rules with `leads.css`).
+- FD-88 (docs and deploy files), from FD-92's review: the database file stays `lead-desk.sqlite` (`server/src/main.ts`).
+  Renaming it would leave an existing data folder behind, so FD-88's deploy files and README name it as it is.
+- FD-79 and FD-80 (reports), from FD-92's review: `recharts` is in `web/package.json` and unused once FD-92 merges (the
+  old reports were its only user). Using it is not a new dependency; drawing the charts in SVG instead is a choice
+  the contract states. FD-89 removes it, with its lockfile change, if nothing uses it after M7.
+- FD-89, from FD-92's review: `WaSender.isOnWhatsApp` has no caller and lost its only test; `Agent.last_assigned_at`
+  and the comment on the contract's `demo` field outlive the leads core. Remove them with the other dead code.
