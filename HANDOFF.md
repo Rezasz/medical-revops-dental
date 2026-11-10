@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation → M1 Data and connectors
-next: FD-12 SEC fix 1 · FD-90 SEC re-review · FD-23 fix 1 · M4b contracts drafting
+next: FD-90 merge · FD-12 SEC fix 1 · FD-23 re-review · M4b contracts drafting
 tests: main · server 1003 passed | 3 todo · web 113/113 · smoke 2/2 (2026-11-10 12:36, quick gate after FD-14; last full gate 11:51 after FD-6)
-updated: 2026-11-10 13:05 +04
+updated: 2026-11-10 13:11 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -32,19 +32,14 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   worktree) id `af6d08773752ad70a`, dispatched 12:56 → `fix1-report.md`. README's MCP lines are mine at merge.
 - FD-23 · Reply-time promises; teams and labels API (std) — implementer `a6727f559dce44d9b` done 12:54 (2 commits to
   `5b7d6c2`). Review `aefa8fbc474b90d49` 13:04: CHANGES REQUIRED (M1 a blocked or failed reply still clears the promise;
-  m1 → FD-24's contract), decision in `review.md`. Fix 1 (`implementer`, same worktree) id `a2244ab59a4f7eb14`,
-  dispatched 13:05 → `fix1-report.md`.
-- FD-90 · Staff password sign-in and team management (SEC) — implementer `ac352bc085bf0b807` done 12:13: 3 commits to
-  `f1d5789`, gate green (server 983 passed | 3 todo, web 113, smoke 2), report `.agents/FD-90/report.md` (239,072 tokens,
-  91 tool uses, 15.8 min). SEC review `a5e874ed990899aa8` 12:32: CHANGES REQUIRED (B1 the must-change
-  hold bypassed by `/%61pi/…`; M1 the change route guesses outside the lockout; M2 the origin hook bypassed the same
-  way, predating FD-90; m1–m4; reviewer plants 0/2), decision at the end of `review.md`. Fix 1 `af9db1eac926c231a` done 12:53: 5 commits to
-  `178c2ab`, all 7 items red first, gate green (server 993 passed | 3 todo, web 115, smoke 2), plants passwords 19.
-  SEC re-review (general-purpose opus high) id `aa8e37940539e0a94`, dispatched 12:54 → `rereview.md`. README sign-in lines and the spec's accepted disclosure
-  are mine at merge.
-  FD-12 and FD-90 each add one line to `contracts/audit.ts` and `web/src/features/audit/labels.ts`: keep both at
-  merge. New routes go in `server/test/access.ts` (FD-90: staff login PUBLIC, password change STAFF_MEMBER_ONLY,
-  temporary password ADMIN_ONLY).
+  m1 → FD-24's contract), decision in `review.md`. Fix 1 `a2244ab59a4f7eb14` done 13:09: 2 commits to
+  `678be49`, 5/5 items red first, gate green (server 1037 passed | 3 todo). Re-review (`reviewer`) dispatching 13:11 →
+  `rereview.md`.
+- FD-90 · Staff password sign-in and team management (SEC) — implementer `ac352bc085bf0b807` (3 commits), SEC review
+  CHANGES REQUIRED (B1 must-change hold bypassed by `/%61pi/…`, M1, M2, m1–m4), fix 1 `af9db1eac926c231a` (5 commits to
+  `178c2ab`), SEC re-review `aa8e37940539e0a94` 13:09: APPROVED (7/7 items, plants 53/53; reviewer's 0/1 → Follow-ups).
+  Merging 13:11: README gets the review's Q4 lines, the spec its accepted disclosure (`rereview.md` decision). FD-12,
+  FD-23 and FD-90 each add lines to `contracts/audit.ts` and `web/src/features/audit/labels.ts`: keep all at merge.
 - M4 contracts. M4a (FD-93, FD-44–FD-50, FD-61) is in the plan, with amendments to FD-16, FD-30 and FD-33
   (decision above). M4b (FD-51, FD-52, FD-54–FD-60, FD-62) goes to the consultant (general-purpose opus xhigh,
   no git, no tracked files) id `a502e93d214ff57b0`, dispatched 12:43. Its drafts go to `.agents/FD-N/contract-draft.md`, and its calls to
@@ -62,13 +57,12 @@ Next steps:
 2. On approval: `git merge --squash` into main, one commit with the report in the body and `Task: FD-N` last; remove
    the worktree and branch; quick gate `pnpm -r typecheck && pnpm -r test` → `.agents/FD-N/merge-gate.log`.
 3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
-4. Dispatch as dependencies merge, at most 3 build-running agents (re-read each contract's file map against main
-   first): FD-6 and FD-11 after FD-5; FD-90 and FD-14 after FD-6; FD-12 after FD-9 + FD-11; FD-17 after FD-10 +
-   FD-13; FD-28 after FD-12; FD-15 after FD-11, FD-12, FD-13, FD-14; FD-18 after FD-10, FD-12, FD-91; then FD-16,
-   FD-19–FD-26, FD-92 and on by their dependencies.
-5. Contracts in the plan: FD-1–FD-43, FD-53, FD-90, FD-91, FD-92, FD-94. Next to write, in dispatch order: FD-93, then
-   M4 (FD-44 onward). M3b dispatch order (consultant): FD-37, FD-38, FD-41, FD-42 and FD-93 together, then FD-39, FD-40,
-   FD-43; FD-94 after FD-41; FD-42 may go as soon as FD-34 merges.
+4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
+   first (FD-15, FD-18 and FD-28 checked 13:08). Next: FD-15, FD-18 and FD-28 after FD-12; then FD-16, FD-19–FD-26,
+   FD-92 and on, by their dependencies. FD-89 runs last.
+5. Contracts in the plan: FD-1–FD-50, FD-53, FD-61, FD-90–FD-94. M4b (FD-51, FD-52, FD-54–FD-60, FD-62) is with
+   the consultant; integrate its drafts as M4a was. M3b dispatch order (consultant): FD-37, FD-38, FD-41, FD-42 and
+   FD-93 together, then FD-39, FD-40, FD-43; FD-94 after FD-41; FD-42 may go as soon as FD-34 merges.
 6. Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — published 08:00 (snapshot 07:59, FD-4 merged).
    Data script and page in `.agents/article/` (`python3 -I .agents/article/progress-data.py <out-dir> --print`; update
    its BRANCHES / MERGED_CODE first). To refresh: upload the 8 JSON files as assets, `set` each `datasets/<id>` with the
@@ -115,7 +109,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-20 | Patients list, filters, record panel | todo | | |
 | FD-21 | Patient page (thin) | todo | | |
 | FD-22 | Retire the leads core; WhatsApp into conversations; fictional-mode inbound drop | todo | | |
-| FD-23 | Reply-time promises in business minutes; teams and labels API | fix | 2026-11-10 12:38 |  |
+| FD-23 | Reply-time promises in business minutes; teams and labels API | review | 2026-11-10 12:38 |  |
 | FD-24 | Inbox API | todo | | |
 | FD-25 | Inbox web: list and thread | todo | | |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
@@ -224,6 +218,9 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   022 for FD-44, 023 for FD-49.
 
 ## Follow-ups
+- FD-90 re-review m5: no test that the Team page passes `self` from the session (`web/src/features/staff/index.tsx:102`);
+  add a StaffPage render test. For FD-89: a password void leaves existing sessions open (predates FD-90), and the
+  post-compare write in `auth/passwords.ts:131` is a deferred transaction (busy is possible across processes; one today).
 - FD-23 review m6: `deleteTeam` lives in `routes/teams.ts`; move it to `conversations/teams.ts` when a task next owns
   that file. Older routes echo zod issue messages, request keys included, in 400 bodies (`routes/integrations.ts`'s
   names-only form is the pattern): FD-89 sweeps them.
