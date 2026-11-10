@@ -34,24 +34,29 @@ reuse-map.md).
 In flight (dispatched 01:03). Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs
 are in `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved
 to `<stage>-handback.md`; the implement stage drops the prefix.
-- **FD-98 fix 1** (SEC): general-purpose, opus, high; agent `ac733971225f9cb81`.
-  - Base `0a8370f`, fix base `ca2d31b`. Brief `fix1-brief.md`.
-  - On a clean hand-back: re-review 1 (general-purpose, opus, high; `rereview1-brief.md`).
-- **FD-25 fix 1** (std): implementer, sonnet, high; agent `a19ca2e22c25dc125`.
-  - Base `cf9a81f`, fix base `1dfc14c`. Brief `fix1-brief.md`.
-  - On a clean hand-back: re-review 1 (reviewer, sonnet, high; `rereview1-brief.md`).
-  - FD-26 follows FD-25.
-- **FD-101 implement** (SEC): general-purpose, opus, high; agent `a3faf1b2f1f27be80`.
-  - Base `5a9cae9`. Brief `brief.md`.
-  - On a clean hand-back: review (general-purpose, opus, high; `review-brief.md`). Its plant run takes ~30 min.
-- **The PM's first consult.**
-  - Its decisions are in `.agents/PM/consult-1.md`: the dispatch table, rulings 1–11 and the plan amendments.
-  - It ran to 295K tokens, so the next consult is a fresh PM.
-  - The plan amendments are written into the plan right after these dispatches.
-- **Full gate 13** on `370b312`: green by the load rule at 00:46 (`.agents/full-gate-13*.log`).
-  - Web 109/109, smoke 2/2; server 1163 passed | 3 todo.
-  - FD-99's re-read test timed out at 19 s; alone it takes 11.5 s. FD-101 splits it (PM ruling 9).
-  - The gate worktree is `.claude/worktrees/gate`: the projects volume holds the pnpm store, and `~/Developer` doesn't.
+- **FD-98 re-review 1** (SEC): general-purpose, opus, high; agent `a37a868766b3d529d`, dispatched 01:18.
+  - Fix 1 (general-purpose, opus, high) handed back clean at 01:18 (`fix1-handback.md`; full text in
+    `fix1-report.md`).
+    - HEAD `f6141c5`: 3 commits, only `scan.test.ts` and `gate.plants.json`, 3 new plants.
+    - Gate exit 0: server 1162 passed | 3 todo, web 109/109, smoke 2/2.
+  - Base `0a8370f`, fix base `ca2d31b`. Brief `rereview1-brief.md`; hand-back → `rereview1-handback.md`.
+  - On approval: squash-merge, then a full gate (SEC). One fix round is left (fix 2).
+- **FD-101 review** (SEC): general-purpose, opus, high; agent `ab8480645444ad84a`, dispatched 01:24. Its plant run takes ~30 min.
+  - The implementer (general-purpose, opus, high; 196K tokens, 20 min) handed back at 01:23. The harness refused its
+    report file, so the orchestrator saved the report as `report.md`.
+    - HEAD `8e18870`: 3 commits, 6 files, 3 plants.
+    - Gate exit 0: server 1172 passed | 3 todo, web 109/109, smoke 2/2.
+    - The 4 split cases take 5.8–6.4 s each alone, against the 7.5 s bound.
+    - It reshaped the carried FD-99 N1 test: as briefed, the test passed with the defect present. The review brief now
+      says so.
+  - Base `5a9cae9`. Brief `review-brief.md`; hand-back → `review-handback.md`.
+  - On approval: squash-merge, then a full gate (SEC).
+- **PM consult 2** (a fresh PM: general-purpose, opus, xhigh; agent `a2e1801b277e925d8`, dispatched 01:26).
+  - Hand-back → `.agents/PM/consult-2.md`.
+  - It writes FD-26's brief and review brief, FD-30's brief and `contract.md`, rules on the timing-bound tests
+    (`gate/optOut.test.ts:416` and their class), and updates `state.md`.
+- PM consult 1's decisions are in `.agents/PM/consult-1.md`: rulings 1–11. Its plan amendments are in `c451757`.
+  Gate 13 is under Merged.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
   The orchestrator's quick and full gates do too.
 
@@ -73,10 +78,11 @@ The Mac-session history of FD-25 and FD-98 is archived ("Moved 2026-11-11 01:03"
   (`288adf2`), FD-21 (`f760be9`), FD-96 (`a15c708`; its quick gate's 12 load timeouts passed on re-run), FD-97 (`10faa5e`), FD-24 (`d0f972d`), FD-29 (`9dfa57c`), FD-100
   (`3aa28a1`), FD-92 (`9e75deb`; quick gate server 1158 passed | 3 todo, web 109/109, smoke 2/2), then the growth
   nav section (`111724c`), FD-99 (`0322cdd`; quick gate web 109/109, smoke 2/2, server 1163 passed | 3 todo with one
-  15 s timeout in the untouched `mocks/eligibility/module.test.ts`, which passed 7/7 alone). Last full gate: `3aa28a1` (after FD-100) green 22:31 (`.agents/full-gate-11.log`): server
-  1382 passed | 3 todo, web 159/159, smoke 2/2. Full gate 12 ran on the nav commit from 23:03 →
-  `.agents/full-gate-12.log`. Full gate 12 green 23:05: server 1158 passed | 3 todo, web 109/109, smoke 2/2. FD-92's
-  worktree is removed.
+  15 s timeout in the untouched `mocks/eligibility/module.test.ts`, which passed 7/7 alone).
+  - FD-25 (`a70ac70`, 2026-11-11 01:29). Its quick gate under the lock: web 133/133, smoke 2/2.
+  - Last full gate: 13, on `370b312` (after FD-99), green by the load rule at 00:46 (`.agents/full-gate-13.log`).
+    Gates 11 and 12 are in `.agents/full-gate-1{1,2}.log`.
+  - Merges since gate 13: FD-25.
 
 Next steps:
 1. As each agent returns: save its hand-back to the path above, then dispatch the next stage in the same worktree
@@ -161,14 +167,14 @@ Environment on the coding server (checked 2026-11-11 00:42):
 | FD-95 | Mock Dentrix: lapsed patients for Dormant and Reactivation | done | 2026-11-10 17:20 | 2026-11-10 17:55 |
 | FD-96 | Opt-out words past the 256-character guard | done | 2026-11-10 18:20 | 2026-11-10 21:06 |
 | FD-97 | The brand kit in the web app: tokens, type, mark and icons | done | 2026-11-10 19:00 | 2026-11-10 21:13 |
-| FD-98 | Gate scan: provider modules reach only the registry; FD-22 re-review minors | fix | 2026-11-10 23:15 | |
+| FD-98 | Gate scan: provider modules reach only the registry; FD-22 re-review minors | review | 2026-11-10 23:15 | |
 | FD-99 | refreshPatient re-reads the visits the overview left out | done | 2026-11-10 22:19 | 2026-11-10 23:43 |
 | FD-101 | The mirror stores each phone number in one form | active | 2026-11-11 01:03 | |
 | FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | done | 2026-11-10 17:34 | 2026-11-10 18:31 |
 | FD-23 | Reply-time promises in business minutes; teams and labels API | done | 2026-11-10 12:38 | 2026-11-10 13:19 |
 | FD-24 | Inbox API | done | 2026-11-10 20:24 | 2026-11-10 21:26 |
 | FD-100 | Inbox access rules: staff link tiers, break-glass read only | done | 2026-11-10 21:42 | 2026-11-10 22:30 |
-| FD-25 | Inbox web: list and thread | fix | 2026-11-10 23:13 | |
+| FD-25 | Inbox web: list and thread | done | 2026-11-10 23:13 | 2026-11-11 01:29 |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | done | 2026-11-10 06:34 | 2026-11-10 09:56 |
 | FD-28 | Scheduling rules and slot finder | done | 2026-11-10 14:17 | 2026-11-10 15:09 |
@@ -239,6 +245,14 @@ Environment on the coding server (checked 2026-11-11 00:42):
 | FD-87 | Demo reset | todo | | |
 | FD-88 | README, HANDOFF, ARCHITECTURE, deploy files for app + mocks | todo | | |
 | FD-89 | Final whole-branch security review | todo | | |
+
+## Follow-ups
+- FD-25 re-review 1 minors (2026-11-11 01:22). Both are wiring lines that no unit test pins:
+  - P15: `web/src/features/inbox/Thread.tsx:51` calls `mergeEarlier` for "Load earlier";
+  - P8b: `Composer.tsx:57` calls `refs.failed(err)`.
+
+  PM consult 2 decides whether FD-26 takes them.
+- Older open follow-ups for FD-89 and later tasks are in `docs/handoff-archive.md` (see Decisions).
 
 ## Needs you
 - [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and
