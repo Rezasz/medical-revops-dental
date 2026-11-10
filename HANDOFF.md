@@ -35,15 +35,15 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   explained per file in `report.md`). Review (SEC) general-purpose opus high `aa56f5495fd8ea29b` dispatched 22:04 →
   `review.md`, brief `review-brief.md`, plants in `~/Developer/fd92-plants`. At merge, `plants/connectors.plants.json`
   conflicts with main's `c0d1c04` (both retarget `routes-forget-reload`): take FD-92's file. Never at once with FD-98.
-- FD-99 · refreshPatient re-reads the visits the overview left out (std) — `implementer` `PENDING-99`, dispatched
-  22:19 with its own worktree, base `BASE99` → report `.agents/FD-99/report.md` (saved from the hand-back),
+- FD-99 · refreshPatient re-reads the visits the overview left out (std) — `implementer` `acc6c2c439dc801e6`, dispatched
+  22:19 with its own worktree, base `fe601d7` → report `.agents/FD-99/report.md` (saved from the hand-back),
   progress `progress.md`, brief `brief.md`.
 - FD-100 · Inbox access rules (SEC; new, from the FD-25 access consultant) — worktree `agent-ada6114a02da9bb15`, base
   `4cb3dcf`. Implement `f670e20` (1 commit, gate green). Review `a9ae6cbd61a49766f` 22:05 CHANGES REQUIRED
   (`review.md`): M1 the contract verified a staff link on a shared number for good (plan amended, `9ab486a`); m1, m2
   two pins; 6/6 contract plants caught, 9/11 of its own. Fix 1 (SEC) general-purpose opus high `ac621f03859a53068`
   done 22:12: 3 commits to `c4d2182`, gate green (server 1328 passed | 3 todo) (`fix1-report.md`). Re-review (SEC)
-  general-purpose opus high `PENDING-100rr` dispatched 22:19 → `rereview.md`, brief `rereview-brief.md`, plants in
+  general-purpose opus high `a944309b9575f7e74` dispatched 22:19 → `rereview.md`, brief `rereview-brief.md`, plants in
   `~/Developer/fd100-rr-plants`. FD-92 merges first.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1), FD-19 (`04e8725`), FD-16 (`57cfd9e`), FD-95 (`b226aa6`), FD-20 (`238bd2e`, then `472c47e` for its re-review's minor B), FD-22
