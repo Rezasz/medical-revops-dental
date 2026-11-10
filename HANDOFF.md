@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M1 Practice system and channels → M2 Patients
-next: FD-24 re-review, FD-29 re-review, M5a/M5b contracts running; full gate at 10faa5e; fold E1–E3 into FD-30; then FD-92, FD-98, FD-25, FD-99
-tests: main · server 1286 passed | 3 todo · web 152/152 · smoke 2/2 (2026-11-10 18:59, quick gate at f760be9 after FD-21; full gate green at 288adf2)
-updated: 2026-11-10 21:13 +04
+next: FD-24 re-review, FD-29 re-review, M5a/M5b contracts running; then FD-92 (after FD-24), FD-30 (after FD-29 and FD-92), FD-98, FD-25, FD-99
+tests: main · server 1291 passed | 3 todo · web 159/159 · smoke 2/2 (2026-11-10 21:14, full gate at 10faa5e)
+updated: 2026-11-10 21:15 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -33,7 +33,7 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   FD-73; migrations 028–039) `a15c6f1759019c8f3` and M5b (FD-70, FD-71, FD-74–FD-77; migrations 040–051) `ae02ea12805cf760a` →
   `.agents/FD-N/contract-draft.md` and `.agents/M5{a,b}-contracts/decisions.md`; briefs `.agents/M5{a,b}-contracts/brief.md`.
   Then integrate both into the plan, then M7 (FD-78–FD-88).
-- FD-30 pre-dispatch · consultant general-purpose opus xhigh `a8197be81a99ed299` (E1, E2 20:59, E3 21:03: done) dispatched 20:47 decides E1 opt-out intent
+- FD-30 pre-dispatch · consultant general-purpose opus xhigh `a8197be81a99ed299` (E1, E2 20:59, E3 21:03: done, in the plan) dispatched 20:47 decides E1 opt-out intent
   inside a sentence and E2 media-only input → `.agents/FD-30/consultant.md`, brief `consultant-brief.md`. Then amend
   FD-30's contract (`docs(plan): …`) before its dispatch; FD-30 waits for FD-29 and FD-92 to merge.
 - FD-24 · Inbox API (std) — worktree `agent-a7d3ed438772ab97e` (branch `worktree-agent-a7d3ed438772ab97e`), base `a2b7782`.
@@ -52,10 +52,9 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   At merge: a README paragraph on the Inbox API and the boot-time reconcile.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1), FD-19 (`04e8725`), FD-16 (`57cfd9e`), FD-95 (`b226aa6`), FD-20 (`238bd2e`, then `472c47e` for its re-review's minor B), FD-22
-  (`288adf2`), FD-21 (`f760be9`), FD-96 (`a15c708`; its quick gate's 12 load timeouts passed on re-run), FD-97 (`10faa5e`). Full gate at
-  `10faa5e` running since 21:1x (`.agents/FD-97/full-gate.log`). Last full gate: `288adf2` (after FD-22) green 18:33 (`.agents/FD-22/full-gate.log`): server 1286
-  passed | 3 todo, web 147/147, smoke 2/2. The server count fell from 1305 because FD-22 replaced the leads-core WhatsApp tests.
-Uncommitted: HANDOFF.md (this note).
+  (`288adf2`), FD-21 (`f760be9`), FD-96 (`a15c708`; its quick gate's 12 load timeouts passed on re-run), FD-97 (`10faa5e`). Last full gate:
+  `10faa5e` (after FD-97) green 21:14 (`.agents/FD-97/full-gate.log`): server 1291 passed | 3 todo, web 159/159,
+  smoke 2/2.
 
 Next steps:
 1. As each agent returns: save its hand-back to the path above, then dispatch the next stage in the same worktree
@@ -264,7 +263,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   webchat/voice/form hand off; the trigger calls the runner in every assistant state. E2 media-only input → no model, a
   front-office hand-off and `media_ack`; captions answered from the words, a reply naming the media is blocked. To fold
   into FD-30's contract before its dispatch (its files grow: `gate/optOut.ts`, `assistant/trigger.ts`,
-  `contracts/whatsapp.ts`, `wa/inbound.ts`). E3 21:03: a keyword above a code-detected emergency writes nothing and
+  `contracts/whatsapp.ts`, `wa/inbound.ts`; folded in at 21:1x, so FD-30 never runs at once with FD-98). E3 21:03: a keyword above a code-detected emergency writes nothing and
   passes on (FD-16's handler runs `detectInbound` first; `optOutWordOf` exported); the turn sends the 911, then records.
 - 2026-11-10 20:56 · FD-24 review minors for later (`.agents/FD-24/review.md`): m2 a business-day due that
   `addBusinessDays` clamped is measured from the wrong start (store the promise's start; FD-89); m4 the request log keeps a
