@@ -2,6 +2,38 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 21:26
+
+- FD-30 pre-dispatch · consultant general-purpose opus xhigh `a8197be81a99ed299` (E1, E2 20:59, E3 21:03: done, in the plan) dispatched 20:47 decides E1 opt-out intent
+  inside a sentence and E2 media-only input → `.agents/FD-30/consultant.md`, brief `consultant-brief.md`. Then amend
+  FD-30's contract (`docs(plan): …`) before its dispatch; FD-30 waits for FD-29 and FD-92 to merge.
+- FD-24 · Inbox API (std) — worktree `agent-a7d3ed438772ab97e` (branch `worktree-agent-a7d3ed438772ab97e`), base `a2b7782`.
+  Implement `a7d3ed438772ab97e` done 20:43: 5 commits to `5aa0905`, 19 files, gate green (server 1315 passed | 3 todo,
+  web 152); 14 decisions in `report.md`; it also added 2 audit labels in `web/src/features/audit/labels.ts` (typecheck).
+  Review `reviewer` `afbd9f035e2467d89` 20:55: CHANGES REQUIRED — B1 a reused `client_ref` settles a draft never sent;
+  M1 no test that startup reconciles (plant 6 survived); m3 `services.ts:51` comment rewritten; m1/m2/m4 filed below;
+  plants 10/11; gate green (`review.md`). Fix 1 `a41892764747576a9` done 21:05: 4 commits to `cd750a4` (approval
+  refuses a used key, startup reconcile test, comment line restored, `plants/inbox.plants.json`), gate green on its
+  second run (server 1319 passed | 3 todo; run 1 load timeouts) (`fix1-report.md`). Re-review `reviewer` `ad106d0b6758295da`
+  dispatched 21:06 → `rereview.md`, brief `rereview-brief.md`, plants in `~/Developer/fd24-rr-plants`.
+  For FD-25's dispatch: (1) m1, the cursor freezes activity and due but not priority, status or assignee, so append pages
+  de-duplicated by id and reload from the first page after an edit in the list; (2) a consultant decides the review's
+  two access questions first: linking a patient sets `verified` with no confirm step and its audit row omits the patient
+  id; the break-glass owner can send patient messages.
+  At merge: a README paragraph on the Inbox API and the boot-time reconcile.
+- 2026-11-10 20:59 · FD-30 consultant (`.agents/FD-30/consultant.md`), in the user's place: E1 opt-out intent in a sentence →
+  a pure `assistant/optOutIntent.ts` (en, es) plus a classifier `opt_out` flag; recorded exactly as STOP via a new
+  `recordOptOut` in `gate/optOut.ts`; WhatsApp joins (FD-16's handler takes STOP/START there too); emergency card first;
+  webchat/voice/form hand off; the trigger calls the runner in every assistant state. E2 media-only input → no model, a
+  front-office hand-off and `media_ack`; captions answered from the words, a reply naming the media is blocked. To fold
+  into FD-30's contract before its dispatch (its files grow: `gate/optOut.ts`, `assistant/trigger.ts`,
+  `contracts/whatsapp.ts`, `wa/inbound.ts`; folded in at 21:1x, so FD-30 never runs at once with FD-98). E3 21:03: a keyword above a code-detected emergency writes nothing and
+  passes on (FD-16's handler runs `detectInbound` first; `optOutWordOf` exported); the turn sends the 911, then records.
+- 2026-11-10 20:3x · FD-92 (orchestrator's call): FD-12's connector read-tool routes live in the old playground's
+  `routes/playground.ts`; FD-92 moves them to `GET`/`POST /api/integrations/tools[/call]` (same behaviour, tests,
+  audit and plants) instead of deleting them, and FD-83's Integrations screen gives them a UI. The old playground's
+  transcribe route and `contracts/playground.ts` go (FD-34 makes a new area). Plan amended.
+
 ## Moved 2026-11-10 21:06: decisions and follow-ups (follow-ups still open; FD-89 and each file's next owner read them)
 
 - 2026-11-10 18:10 · The user: the brand kit in `brand-kit/` is for everything; 18:11 "adopt them for our own code u

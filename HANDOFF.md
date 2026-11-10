@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M1 Practice system and channels → M2 Patients
-next: FD-24 re-review, FD-29 re-review, M5a/M5b contracts running; then FD-92 (after FD-24), FD-30 (after FD-29 and FD-92), FD-98, FD-25, FD-99
-tests: main · server 1291 passed | 3 todo · web 159/159 · smoke 2/2 (2026-11-10 21:14, full gate at 10faa5e)
-updated: 2026-11-10 21:15 +04
+next: FD-29 fix 2, FD-92, FD-25 access consultant, M5a/M5b contracts running; then FD-99, FD-30, FD-25, FD-98
+tests: main · server 1324 passed | 3 todo · web 159/159 · smoke 2/2 (2026-11-10 21:20, quick gate at d0f972d; full gate 10faa5e)
+updated: 2026-11-10 21:26 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -26,33 +26,24 @@ reuse-map.md).
 
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
 - FD-29 · Action catalog (SEC) — worktree `agent-a9d0dba7bc7133e2a` (branch `worktree-agent-a9d0dba7bc7133e2a`), base
-  `a80ddae`. Review 19:06 CHANGES REQUIRED (2 major, 5 minor); consultant D1–D4 19:12; fix 1 done 20:34 to `147841f`,
-  gate green (server 1361 passed | 3 todo), 30 plants. Re-review (SEC) general-purpose opus high `aa12fb627db76b8c2`
-  dispatched 20:36 → `rereview.md`, plants in `~/Developer/fd29-rr-plants`. One fix round left. History: the archive.
+  `a80ddae`. Review 19:06 CHANGES REQUIRED; consultant D1–D4; fix 1 to `147841f`. Re-review `aa12fb627db76b8c2` 21:19:
+  CHANGES REQUIRED: both majors and minors 3–7 closed, shipped plants 30/30, its own 20/23. Round 2 must break the
+  import cycle catalog → pms → redact (N1: with `pms.js` loaded first, 10 of 16 `ACTIONS` are undefined) and pin two
+  branches (N3, N4) (`rereview.md`). Fix 2, the last, general-purpose opus high `PENDING-29F2`, dispatched 21:2x in the
+  same worktree → `fix2-red.log`, `fix2-gate.log`, `fix2-progress.md`, brief `fix2-brief.md`; then a narrow re-review.
 - M5 contracts · two consultants, general-purpose opus xhigh, dispatched 21:1x: M5a (FD-67, FD-68, FD-69, FD-72,
   FD-73; migrations 028–039) `a15c6f1759019c8f3` and M5b (FD-70, FD-71, FD-74–FD-77; migrations 040–051) `ae02ea12805cf760a` →
   `.agents/FD-N/contract-draft.md` and `.agents/M5{a,b}-contracts/decisions.md`; briefs `.agents/M5{a,b}-contracts/brief.md`.
   Then integrate both into the plan, then M7 (FD-78–FD-88).
-- FD-30 pre-dispatch · consultant general-purpose opus xhigh `a8197be81a99ed299` (E1, E2 20:59, E3 21:03: done, in the plan) dispatched 20:47 decides E1 opt-out intent
-  inside a sentence and E2 media-only input → `.agents/FD-30/consultant.md`, brief `consultant-brief.md`. Then amend
-  FD-30's contract (`docs(plan): …`) before its dispatch; FD-30 waits for FD-29 and FD-92 to merge.
-- FD-24 · Inbox API (std) — worktree `agent-a7d3ed438772ab97e` (branch `worktree-agent-a7d3ed438772ab97e`), base `a2b7782`.
-  Implement `a7d3ed438772ab97e` done 20:43: 5 commits to `5aa0905`, 19 files, gate green (server 1315 passed | 3 todo,
-  web 152); 14 decisions in `report.md`; it also added 2 audit labels in `web/src/features/audit/labels.ts` (typecheck).
-  Review `reviewer` `afbd9f035e2467d89` 20:55: CHANGES REQUIRED — B1 a reused `client_ref` settles a draft never sent;
-  M1 no test that startup reconciles (plant 6 survived); m3 `services.ts:51` comment rewritten; m1/m2/m4 filed below;
-  plants 10/11; gate green (`review.md`). Fix 1 `a41892764747576a9` done 21:05: 4 commits to `cd750a4` (approval
-  refuses a used key, startup reconcile test, comment line restored, `plants/inbox.plants.json`), gate green on its
-  second run (server 1319 passed | 3 todo; run 1 load timeouts) (`fix1-report.md`). Re-review `reviewer` `ad106d0b6758295da`
-  dispatched 21:06 → `rereview.md`, brief `rereview-brief.md`, plants in `~/Developer/fd24-rr-plants`.
-  For FD-25's dispatch: (1) m1, the cursor freezes activity and due but not priority, status or assignee, so append pages
-  de-duplicated by id and reload from the first page after an edit in the list; (2) a consultant decides the review's
-  two access questions first: linking a patient sets `verified` with no confirm step and its audit row omits the patient
-  id; the break-glass owner can send patient messages.
-  At merge: a README paragraph on the Inbox API and the boot-time reconcile.
+- FD-92 · Retire the leads core (SEC) — implement general-purpose opus high `PENDING-92`, isolation worktree,
+  dispatched 21:2x from `BASE92` (brief `.agents/FD-92/brief.md`) → its report as text, `red.log`, `progress.md`.
+  Never at once with FD-98.
+- FD-25 access questions · consultant general-purpose opus xhigh `PENDING-25C`, dispatched 21:2x →
+  `.agents/FD-25/consultant.md` (brief `consultant-brief.md`): Q1 linking a patient (confirm step, re-link, the audit
+  row), Q2 the break-glass owner sending to patients. Fold the answers into FD-25 and FD-26 before FD-25's dispatch.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1), FD-19 (`04e8725`), FD-16 (`57cfd9e`), FD-95 (`b226aa6`), FD-20 (`238bd2e`, then `472c47e` for its re-review's minor B), FD-22
-  (`288adf2`), FD-21 (`f760be9`), FD-96 (`a15c708`; its quick gate's 12 load timeouts passed on re-run), FD-97 (`10faa5e`). Last full gate:
+  (`288adf2`), FD-21 (`f760be9`), FD-96 (`a15c708`; its quick gate's 12 load timeouts passed on re-run), FD-97 (`10faa5e`), FD-24 (`d0f972d`). Last full gate:
   `10faa5e` (after FD-97) green 21:14 (`.agents/FD-97/full-gate.log`): server 1291 passed | 3 todo, web 159/159,
   smoke 2/2.
 
@@ -65,15 +56,18 @@ Next steps:
 3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
    first (FD-22 checked 17:34: the contract's `gate/send.ts` is `gate/gate.ts`; `auth/pins.ts` and `handover/index.ts`
-   already call `sendToNumber`, settled in its brief). In build: FD-24 re-review, FD-29 re-review. Ready next, in order:
-   FD-24 (std, on the Demo 1 path: FD-24 → FD-92 → FD-30) and FD-98 (SEC); briefs ready in `.agents/FD-24/brief.md` and
-   `.agents/FD-98/brief.md`; replace `BASE_SHA` and `MERGED_UP_TO` at dispatch. FD-24's contract took FD-16's
-   reconcile of sends left reserved (`25628a1`). FD-97 fix 1 (brief `.agents/FD-97/fix1-brief.md`) takes the next free
-   slot. FD-92 (SEC) after FD-24 merges: brief ready in `.agents/FD-92/brief.md` (fill `BASE_SHA`, `MERGED_UP_TO`).
-   FD-92 and FD-98 share `gate/scan.test.ts`, `wa/sender*.ts` and `plants/whatsapp.plants.json`: never at once, and
-   FD-92 (Demo 1 path) goes first when both are ready. FD-99 (std) after FD-29 merges: brief ready in
-   `.agents/FD-99/brief.md`. Then FD-25, FD-26 and on, by their dependencies. FD-89
-   runs last.
+   already call `sendToNumber`, settled in its brief). In build: FD-29 fix 2, FD-92. Ready next, in order:
+   - FD-99 (std) after FD-29 merges: brief `.agents/FD-99/brief.md` (fill `BASE_SHA`, `MERGED_UP_TO`).
+   - FD-30 (SEC, Demo 1 path) after FD-29 and FD-92 merge. Re-extract `.agents/FD-30/contract.md` from the plan first:
+     it now carries E1–E3 (`5782e28`), FD-24's approval race (`0ddc057`) and `identify` before a draft's actions
+     (`b18c90d`). Then write its brief.
+   - FD-25 (std) after FD-92 merges. First fold in the consultant's access answers and FD-24's m1: the cursor freezes
+     activity and due but not priority, status or assignee, so append pages de-duplicated by id and reload from the
+     first page after an edit in the list. Then FD-26.
+   - FD-98 (SEC; brief `.agents/FD-98/brief.md`) after FD-30 merges. It shares `gate/scan.test.ts`, `wa/sender*.ts` and
+     `plants/whatsapp.plants.json` with FD-92, and `assistant/trigger.ts`, `wa/inbound.ts` and `plants/gate.plants.json`
+     with FD-30: never at once with either.
+   - Then the rest by their dependencies. FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-66, FD-90–FD-99 (M6 added 21:0x, `1145fce`, with amendments A1–A4 to FD-32,
    FD-44 and the notes). Next: M5 (two consultants drafting since 21:1x), then M7, before their dispatch. Dispatch orders for M3b, M4a and M4b are in the plan's notes.
 6. Articles. Mockup (the user's 17:36 request): https://claude.ai/artifact/VGyLSmFnexcccrqCihRxmh, version 2 in
@@ -114,6 +108,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-6 | Staff, roles, break-glass owner, Atlantic staff seed | done | 2026-11-10 10:56 | 2026-11-10 11:50 |
 | FD-90 | Staff password sign-in and team management | done | 2026-11-10 11:55 | 2026-11-10 13:13 |
 | FD-91 | Mock Dentrix visit history before the window | done | 2026-11-10 08:46 | 2026-11-10 09:30 |
+| FD-92 | Retire the leads core: code, screens and tables | active | 2026-11-10 21:26 | |
 | FD-7 | Mocks process skeleton and in-process harness | done | 2026-11-10 08:27 | 2026-11-10 09:03 |
 | FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | done | 2026-11-10 06:34 | 2026-11-10 07:09 |
 | FD-9 | PMS tool contract and mock Dentrix read tools | done | 2026-11-10 09:04 | 2026-11-10 09:30 |
@@ -136,12 +131,12 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-99 | refreshPatient re-reads the visits the overview left out | todo | | |
 | FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | done | 2026-11-10 17:34 | 2026-11-10 18:31 |
 | FD-23 | Reply-time promises in business minutes; teams and labels API | done | 2026-11-10 12:38 | 2026-11-10 13:19 |
-| FD-24 | Inbox API | review | 2026-11-10 20:24 | |
+| FD-24 | Inbox API | done | 2026-11-10 20:24 | 2026-11-10 21:26 |
 | FD-25 | Inbox web: list and thread | todo | | |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | done | 2026-11-10 06:34 | 2026-11-10 09:56 |
 | FD-28 | Scheduling rules and slot finder | done | 2026-11-10 14:17 | 2026-11-10 15:09 |
-| FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | review | 2026-11-10 18:03 | |
+| FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | fix | 2026-11-10 18:03 | |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | todo | | |
 | FD-31 | Waitlist and cancellation fill | todo | | |
 | FD-32 | Staff callbacks | todo | | |
@@ -216,10 +211,6 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   not wait on it.
 
 ## Decisions
-- 2026-11-10 20:3x · FD-92 (orchestrator's call): FD-12's connector read-tool routes live in the old playground's
-  `routes/playground.ts`; FD-92 moves them to `GET`/`POST /api/integrations/tools[/call]` (same behaviour, tests,
-  audit and plants) instead of deleting them, and FD-83's Integrations screen gives them a UI. The old playground's
-  transcribe route and `contracts/playground.ts` go (FD-34 makes a new area). Plan amended.
 - 2026-11-10 19:12 · FD-29 policy, decided by the consultant in the user's place (`.agents/FD-29/consultant.md`):
   - D1: a household pick stands while no gap between the pick, each later inbound message and now exceeds 30
     minutes, within one practice day; `verify_identity` on a household number checks every member.
@@ -233,6 +224,8 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 - Moved to `docs/handoff-archive.md` ("Moved 2026-11-10 21:06"): the 18:10 brand-kit decision (done in FD-97 and the
   Global Constraints), the 18:36 follow-ups, the vitest cache note, FD-23's n1/n2, and the FD-16 and media notes
   that E1–E3 now settle (FD-16's send window still uses real time before any real mode).
+- Moved to `docs/handoff-archive.md` ("Moved 2026-11-10 21:26"): FD-24's in-flight history, the FD-30 consultant's
+  dispatch and its 20:59 decision (now in FD-30's contract), and the 20:3x FD-92 decision (in FD-92's contract).
 - Earlier decisions (spec phase, plan, FD-5 and FD-53 rounds, the FD-31–FD-36, M3b, M4a and M4b contracts, FD-28's review) are in
   `docs/handoff-archive.md`, newest move first; open follow-ups moved at 20:4x are there too (FD-89 and each file's next
   owner read them).
@@ -250,6 +243,20 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   is not (`contracts.test.ts:55` matches only `import { `). Eyeball the barrel and registry diff at each merge.
 - 2026-11-10 17:06 · FD-16 re-review D, for FD-44's dispatch: when `outreach_batch_caps` is unreadable, `GET /api/gate`
   shows `batch_caps: {}` while the gate holds every workflow at 0; FD-44's caps view must show what the gate enforces.
+- 2026-11-10 21:2x · FD-29 re-review, the orchestrator's calls (`.agents/FD-29/rereview.md`). Round 2 takes only N1, N3
+  and N4.
+  - N2 is accepted for now. A visit moved away and back cannot be confirmed again: the key replays the first confirm,
+    and the answer is `expired`, so it fails closed. If the reminders show it, key the confirm on Dentrix's
+    `updated_at`, and answer ok without a call when the visit already reads confirmed (FD-89).
+  - Item 9's free-string residual goes to FD-89: a model's text in `carrier`, `slot_id`, `appointment_id`, `label` or
+    `team` stays in the trace when it parses. Take `carrier` out of `KEPT`; keep slot ids only when they match
+    `^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$`, and ids and keys only when they match their own pattern.
+  - The household last-name note is accepted. A pick needs exactly one hit, so twins fail closed, and within a family
+    the first name adds no secret.
+  - FD-30: a draft's approval runs `identify` before its actions (plan `b18c90d`).
+- 2026-11-10 21:1x · FD-24 merge: its re-review N1 (the reused-key plant aimed at a test the runner reads as broken)
+  was fixed at merge by aiming it at the route test, which the re-reviewer had run: 2 of 2 caught. N2, no concurrent
+  test, went into FD-30's contract, whose actions add awaits to that path (`0ddc057`).
 - 2026-11-10 21:07 · M6 consultant (`.agents/M6-contracts/decisions.md`), in the user's place; its recommendations on
   Q1–Q6 accepted: an SMS STOP stops calls, a spoken opt-out stops calls only (Q1); Call back is a staff task (Q2);
   voice stays off for real data until a transcript retention period is set at go-live, 90 days recommended (Q3); A1 and
@@ -257,14 +264,6 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 - 2026-11-10 21:12 · FD-97 re-review N1 (follow-up for the next task editing `web/src/brand.test.ts`, else FD-89): the
   fill-token test skips a whole rule whose selector text ends in `svg`, so `.price, .toast svg` or `.flow__svg` would hide a
   text colour; skip per comma part with `/(^|\s)svg$/` or allow-list `.toast svg`.
-- 2026-11-10 20:59 · FD-30 consultant (`.agents/FD-30/consultant.md`), in the user's place: E1 opt-out intent in a sentence →
-  a pure `assistant/optOutIntent.ts` (en, es) plus a classifier `opt_out` flag; recorded exactly as STOP via a new
-  `recordOptOut` in `gate/optOut.ts`; WhatsApp joins (FD-16's handler takes STOP/START there too); emergency card first;
-  webchat/voice/form hand off; the trigger calls the runner in every assistant state. E2 media-only input → no model, a
-  front-office hand-off and `media_ack`; captions answered from the words, a reply naming the media is blocked. To fold
-  into FD-30's contract before its dispatch (its files grow: `gate/optOut.ts`, `assistant/trigger.ts`,
-  `contracts/whatsapp.ts`, `wa/inbound.ts`; folded in at 21:1x, so FD-30 never runs at once with FD-98). E3 21:03: a keyword above a code-detected emergency writes nothing and
-  passes on (FD-16's handler runs `detectInbound` first; `optOutWordOf` exported); the turn sends the 911, then records.
 - 2026-11-10 20:56 · FD-24 review minors for later (`.agents/FD-24/review.md`): m2 a business-day due that
   `addBusinessDays` clamped is measured from the wrong start (store the promise's start; FD-89); m4 the request log keeps a
   non-numeric path id (redact `:id` segments in `createLogger`; FD-89).
