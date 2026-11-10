@@ -85,10 +85,8 @@ Next steps:
    runs last.
 5. Contracts in the plan: FD-1–FD-62, FD-90–FD-99 (FD-99 added 20:2x, `8d81fdd`, with FD-29's and FD-30's amendments) (M4b integrated 13:4x). Next to write: M6 (drafting since 20:24), then
    M5 on M6's interfaces, then M7, before their dispatch. Dispatch orders for M3b, M4a and M4b are in the plan's notes.
-6. Mockup article (the user's 17:36 request, published 18:1x): https://claude.ai/artifact/VGyLSmFnexcccrqCihRxmh —
-   the finished app's screens through one practice day, fictional names. Version 2 (18:27) wears the brand kit and
-   fixes a phone-width overflow; its parts are `p1`–`p9` in the session scratchpad's `finished/` folder. To change it from another session, read it
-   by URL and publish to that `url`. Its "merged so far" list dates from FD-20's merge.
+6. Articles. Mockup (the user's 17:36 request): https://claude.ai/artifact/VGyLSmFnexcccrqCihRxmh, version 2 in
+   the brand kit (details in the archive, "Moved 2026-11-10 20:4x").
    Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — refreshed 19:13 at the user's 19:00 request
    (snapshot 19:09: 29 of 98 build tasks merged, 3 in flight; median finish 2026-11-11 19:27). It wears the brand look
    (`dash/look`: our colors in both themes, a validated five-color chart order, Manrope and Plus Jakarta Sans where a
@@ -253,7 +251,6 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 - 2026-11-10 18:36 · Follow-ups:
   - FD-20 re-review minor A: the web has no DOM test environment, so component wiring (`startSearchPause`,
     `rebaseForm`) is untested. jsdom would be a new dependency; decide with the first task that needs a component test.
-  - FD-22 re-review N1–N3 and its provider-import gap are FD-98.
   - The plant `routes-forget-reload` (`plants/connectors.plants.json`) finds nothing; this predates FD-22. Fix it in
     the next task that owns `routes/integrations.ts`, else FD-89.
   - `sender.stop()` does not cut short a WhatsApp send waiting on the per-minute limit; shutdown's 10 s bound covers it.
@@ -262,10 +259,9 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   - In briefs, use `git grep -w`: macOS git's ERE has no `\b`.
   - FD-21 review minor 2: the insurance line repeats a carrier equal to its plan type ("AHCCCS AHCCCS"),
     `page-model.ts:104` and FD-20's `PatientPanel.tsx:26`; cosmetic, the next task in `features/patients/`.
-  - FD-29: FD-18's `refreshPatient` cannot show a cancelled future visit (the overview's `upcoming` leaves cancelled
-    visits out, and `applyPatientOverview` never removes them). The FD-29 review confirms it; then a small FD-18 follow-up.
 - Earlier decisions (spec phase, plan, FD-5 and FD-53 rounds, the FD-31–FD-36, M3b, M4a and M4b contracts, FD-28's review) are in
-  `docs/handoff-archive.md`, newest move first.
+  `docs/handoff-archive.md`, newest move first; open follow-ups moved at 20:4x are there too (FD-89 and each file's next
+  owner read them).
 - 2026-11-10 08:25 · Vitest keeps compiled test files in `node_modules/.vitest-cache`, keyed by the file's own content:
   a template dynamic import over a folder is globbed at compile time, so a file added later is "unknown" until the
   test file changes. Folder-scanning tests import by file URL at run time (`75fea26`); new ones must too.
@@ -285,22 +281,9 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   are caught for `API_ROUTES`, `ROUTE_MODULES` and the barrel's four lists; a doubled `import type { … }` barrel line
   is not (`contracts.test.ts:55` matches only `import { `). Eyeball the barrel and registry diff at each merge.
 - 2026-11-10 16:30 · FD-16 follow-ups (`.agents/FD-16/review.md`): FD-30's contract needs a path for opt-out intent
-  inside a sentence; FD-24 reconciles reserved sends left `pending`; the send window uses real time before any real mode.
-- FD-19 review follow-ups: two PATCHes to one patient at once; folding ø/æ/ß/ł in the store and the query (needs a
-  re-sync).
+  inside a sentence (check before FD-30's dispatch); the send window uses real time before any real mode. (FD-24
+  took the reconcile of reserved sends.)
 - 2026-11-10 17:06 · FD-16 re-review D, for FD-44's dispatch: when `outreach_batch_caps` is unreadable, `GET /api/gate`
   shows `batch_caps: {}` while the gate holds every workflow at 0; FD-44's caps view must show what the gate enforces.
-- 2026-11-10 17:18 · FD-19 re-review minors (`.agents/FD-19/rereview.md`): a POST retried with the same `Idempotency-Key`
-  after a 502 writes a second `patient.create` row for one Dentrix patient (skip when one exists for the target; next
-  task that owns `routes/patients.ts`, else FD-89); m4 matches phone-like tokens by digits, so `+1` alone now matches as `1`.
-- 2026-11-10 17:54 · FD-95 review minors (`.agents/FD-95/review.md`): the edge hold leaves `recall_due` short of the
-  interval (realism only); the command beside `BEFORE_FD95` needs its ids filled in; `=buildHistory` lacks a space.
-- 2026-11-10 17:54 · FD-20: the web sends no `Idempotency-Key` on patient edit and add (`lib/api.ts` has no header option).
-- 2026-11-10 17:56 · For FD-92: remove `handover/index.ts` and `ai/engine.ts` from `gate/scan.test.ts`'s `sendToNumber`
-  allowed list when the leads core goes. For FD-30: the trigger fires for media with no text; the runner must not
-  answer a bare placeholder.
-- 2026-11-10 18:02 · FD-20 review minor 4: browser Back with the panel and Edit sheets open drops focus to `<body>`
-  (`web/src/ui/Sheet.tsx:40-45`); for the next task that touches `Sheet`.
-- 2026-11-10 18:05 · FD-22 review, outside its scope: Baileys' login folder may keep a session file per contact,
-  strangers included (unverified; FD-89, then the README's WhatsApp section); FD-15's `handleInbound` ignores
-  `received_at`, so offline WhatsApp messages take the arrival time (the next task owning `channels/inbound.ts`).
+- 2026-11-10 17:56 · For FD-30: the trigger fires for media with no text; the runner must not answer a bare
+  placeholder. (The FD-92 half is in its contract.)

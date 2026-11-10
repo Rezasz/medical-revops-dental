@@ -2,6 +2,31 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 20:4x: follow-ups and notes (follow-ups still open; FD-89 and each file's next owner read them)
+
+  - FD-22 re-review N1–N3 and its provider-import gap are FD-98.
+  - FD-29: FD-18's `refreshPatient` cannot show a cancelled future visit (the overview's `upcoming` leaves cancelled
+    visits out, and `applyPatientOverview` never removes them). The FD-29 review confirms it; then a small FD-18 follow-up.
+- FD-19 review follow-ups: two PATCHes to one patient at once; folding ø/æ/ß/ł in the store and the query (needs a
+  re-sync).
+- 2026-11-10 17:18 · FD-19 re-review minors (`.agents/FD-19/rereview.md`): a POST retried with the same `Idempotency-Key`
+  after a 502 writes a second `patient.create` row for one Dentrix patient (skip when one exists for the target; next
+  task that owns `routes/patients.ts`, else FD-89); m4 matches phone-like tokens by digits, so `+1` alone now matches as `1`.
+- 2026-11-10 17:54 · FD-95 review minors (`.agents/FD-95/review.md`): the edge hold leaves `recall_due` short of the
+  interval (realism only); the command beside `BEFORE_FD95` needs its ids filled in; `=buildHistory` lacks a space.
+- 2026-11-10 17:54 · FD-20: the web sends no `Idempotency-Key` on patient edit and add (`lib/api.ts` has no header option).
+- 2026-11-10 18:02 · FD-20 review minor 4: browser Back with the panel and Edit sheets open drops focus to `<body>`
+  (`web/src/ui/Sheet.tsx:40-45`); for the next task that touches `Sheet`.
+- 2026-11-10 18:05 · FD-22 review, outside its scope: Baileys' login folder may keep a session file per contact,
+  strangers included (unverified; FD-89, then the README's WhatsApp section); FD-15's `handleInbound` ignores
+  `received_at`, so offline WhatsApp messages take the arrival time (the next task owning `channels/inbound.ts`).
+- 2026-11-10 17:56 · For FD-92: remove `handover/index.ts` and `ai/engine.ts` from `gate/scan.test.ts`'s `sendToNumber`
+  allowed list when the leads core goes (now in FD-92's contract, `b118e2e`).
+6. Mockup article (the user's 17:36 request, published 18:1x): https://claude.ai/artifact/VGyLSmFnexcccrqCihRxmh —
+   the finished app's screens through one practice day, fictional names. Version 2 (18:27) wears the brand kit and
+   fixes a phone-width overflow; its parts are `p1`–`p9` in the session scratchpad's `finished/` folder. To change it from another session, read it
+   by URL and publish to that `url`. Its "merged so far" list dates from FD-20's merge.
+
 ## Open follow-ups from M0–M1 (moved 2026-11-10 18:04; still open, FD-89 reads them)
 
 - FD-13 review minors (`.agents/FD-13/review.md`): (1) no test for a reset during a delivery attempt
