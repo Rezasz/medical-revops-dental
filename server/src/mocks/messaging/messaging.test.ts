@@ -315,11 +315,14 @@ describe('mock SMS and email providers', () => {
     expect(eventOf(accepted(app)[0] as Hit)).toMatchObject({ id: next.id });
     expect(app.hits.filter((h) => h.raw.includes('doomed'))).toHaveLength(5);
 
-    const rows = m.store.list<{ state: string; attempts: number; event: { id: string } }>('messaging.outbox');
-    expect(rows.map((r) => [r.event.id, r.state, r.attempts])).toEqual([
-      [doomed.id, 'dead', 5],
-      [next.id, 'delivered', 1],
-    ]);
+    // The mock writes a row's new state only after the receiver's answer is read, so the hit is seen first.
+    await waitUntil(() => {
+      const rows = m.store.list<{ state: string; attempts: number; event: { id: string } }>('messaging.outbox');
+      expect(rows.map((r) => [r.event.id, r.state, r.attempts])).toEqual([
+        [doomed.id, 'dead', 5],
+        [next.id, 'delivered', 1],
+      ]);
+    });
     // Nothing more is sent for a dead event.
     const before = app.hits.length;
     await new Promise((r) => setTimeout(r, 150));
