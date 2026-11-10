@@ -84,12 +84,8 @@ Next:
 
 The Mac-session history of FD-25 and FD-98 is archived ("Moved 2026-11-11 01:03"); the findings are in each
 `review.md`.
-- Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
-  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1), FD-19 (`04e8725`), FD-16 (`57cfd9e`), FD-95 (`b226aa6`), FD-20 (`238bd2e`, then `472c47e` for its re-review's minor B), FD-22
-  (`288adf2`), FD-21 (`f760be9`), FD-96 (`a15c708`; its quick gate's 12 load timeouts passed on re-run), FD-97 (`10faa5e`), FD-24 (`d0f972d`), FD-29 (`9dfa57c`), FD-100
-  (`3aa28a1`), FD-92 (`9e75deb`; quick gate server 1158 passed | 3 todo, web 109/109, smoke 2/2), then the growth
-  nav section (`111724c`), FD-99 (`0322cdd`; quick gate web 109/109, smoke 2/2, server 1163 passed | 3 todo with one
-  15 s timeout in the untouched `mocks/eligibility/module.test.ts`, which passed 7/7 alone).
+- **Merged.** The Tasks table marks each merged task done. The list with merge commits up to FD-99 is archived ("Moved
+  2026-11-11 01:47"); the merge commits themselves carry the notes.
   - FD-25 (`a70ac70`, 2026-11-11 01:29). Its quick gate under the lock: web 133/133, smoke 2/2.
   - Last full gate: 13, on `370b312` (after FD-99), green by the load rule at 00:46 (`.agents/full-gate-13.log`).
     Gates 11 and 12 are in `.agents/full-gate-1{1,2}.log`.

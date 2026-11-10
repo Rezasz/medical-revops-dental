@@ -2,6 +2,29 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 01:47
+
+HANDOFF's merged list, up to FD-99. Merge notes are in `docs/handoff-archive.md`, the merge commits and
+`.agents/FD-N/merge-gate.log`:
+- FD-8, FD-1, FD-2, FD-4, FD-3, FD-7, FD-9 and FD-91.
+- FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`),
+  FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`) and FD-12
+  (`5220d85`).
+- FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1).
+- FD-15 (`3c96983`).
+- FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1).
+- FD-19 (`04e8725`), FD-16 (`57cfd9e`) and FD-95 (`b226aa6`).
+- FD-20 (`238bd2e`, then `472c47e` for its re-review's minor B).
+- FD-22 (`288adf2`) and FD-21 (`f760be9`).
+- FD-96 (`a15c708`; its quick gate's 12 load timeouts passed on re-run).
+- FD-97 (`10faa5e`), FD-24 (`d0f972d`), FD-29 (`9dfa57c`) and FD-100 (`3aa28a1`).
+- FD-92 (`9e75deb`; quick gate server 1158 passed | 3 todo, web 109/109, smoke 2/2).
+- The growth nav section (`111724c`).
+- FD-99 (`0322cdd`; quick gate web 109/109, smoke 2/2, server 1163 passed | 3 todo, with one 15 s timeout in the
+  untouched `mocks/eligibility/module.test.ts`, which passed 7/7 alone).
+- Full gates: 11 on `3aa28a1` (after FD-100), green 22:31: server 1382 passed | 3 todo, web 159/159, smoke 2/2.
+  12 on the nav commit, green 23:05: server 1158 passed | 3 todo, web 109/109, smoke 2/2.
+
 ## Moved 2026-11-11 01:03
 
 FD-25's and FD-98's in-flight history before the move. Fix 1 of each now runs on the coding server from the PM's
