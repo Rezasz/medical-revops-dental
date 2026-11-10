@@ -2,6 +2,20 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 17:34: FD-16's in-flight note (merged as `57cfd9e`)
+
+- FD-16 · Send gate: kill switch, window, caps, opt-outs, demo allowlist (SEC) — worktree `agent-a425e87f30ce30d15`
+  (branch `worktree-agent-a425e87f30ce30d15`). Review 16:27 changes required (decision with Q1–Q3 in
+  `.agents/FD-16/review.md`); fix 1 done 16:48 at `7e927d1`, gate green (server 1221 passed | 3 todo). SEC re-review
+  `aeb48051cff19de5d` 17:04: CHANGES REQUIRED (A a quadratic opt-out regex on long email text; B the plants
+  file refused by its runner, 2 plants broken; C two untested behaviours; D a view gap, FD-44 follow-up). Fix 2 `aa79dd63081e8c8a1` (the
+  last; general-purpose opus high), dispatched 17:06; done 17:12: 3 commits to `e295dd7`, gate green
+  (server 1224 passed | 3 todo), 39 gate plants with ids and finds checked. SEC re-review 2 `a440777cb689af0c0` 17:24: APPROVED (plants 39/39 and
+  23/23; the 250 KB email's opt-out check under 2.5 ms against 50; minor m1 below). Squash-merging 17:25. Merge (trial 16:52: conflicts only in `services.ts`,
+  `contracts/audit.ts`, `labels.ts`): keep both sides; the jobs comment names all three timers. Fix 1's m6 test calls
+  `startBackgroundJobs`, which after FD-18 also starts the CRM scheduler and has an async `stop`: make it
+  `await jobs.stop()`, then run the quick gate.
+
 ## Moved 2026-11-10 17:20: the 16:41 FD-95 decision (now FD-95's contract, `0da2f48`)
 
 - 2026-11-10 16:41 · The mock gets lapsed patients: with FD-19's dormant rule (the later of `last_visit` and the mirror's
