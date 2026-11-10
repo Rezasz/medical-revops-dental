@@ -167,7 +167,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-28 | Scheduling rules and slot finder | M3a | std | FD-9, FD-3, FD-12 | — |
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | M3a | SEC | FD-12, FD-14, FD-18, FD-28 | — |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | M3a | SEC | FD-22, FD-27, FD-29, FD-92 | 014 |
-| FD-31 | Waitlist and cancellation fill | M3a | std | FD-29, FD-16 | — |
+| FD-31 | Waitlist and cancellation fill | M3a | std | FD-29, FD-16, FD-30 | 016 |
 | FD-32 | Staff callbacks | M3a | std | FD-29, FD-23 | — |
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | M3a | std | FD-30, FD-32 | — |
 | FD-34 | Playground with step trace | M3a | std | FD-30 | — |
@@ -2419,7 +2419,9 @@ added_at }[] }`; `POST /api/gate/outreach/pause` and `/resume`; `POST /api/gate/
   log row moves to `sent` or `failed`. A blocked staff or assistant message is recorded in the conversation with
   `delivery: 'blocked'` (the thread shows it); a blocked workflow message is in `send_log` only.
 - Opt-outs: an inbound SMS or email whose whole text, trimmed and case-folded, is STOP, STOPALL, UNSUBSCRIBE, CANCEL,
-  END, QUIT or BAJA opts that channel and address out; START, UNSTOP, YES or ALTA opts it back in. Each sends one
+  END, QUIT or BAJA opts that channel and address out; START, UNSTOP, YES or ALTA opts it back in, but only
+  an address that is opted out — otherwise the message passes on untouched (a YES answers a waitlist offer, FD-31, or
+  a held booking, FD-69). Each opt-out or opt-in sends one
   confirmation reply through the gate ("You're unsubscribed from Atlantic Dental texts. Reply START to resubscribe." and
   its email and Spanish forms, fixed text in `optOut.ts`) and returns `'stop'` so later handlers (the assistant) do
   not run. Every Dentrix patient matched by `find_patient` on that phone or email gets `set_contact_preference` for
@@ -2442,7 +2444,8 @@ added_at }[] }`; `POST /api/gate/outreach/pause` and `/resume`; `POST /api/gate/
   › "a provider failure is recorded failed"; › "a blocked workflow message is in send_log only; a blocked staff message
   shows in the thread"; › "logs and send_log hold no address, content or name" (capturing stream at debug; the
   `send_log` table bytes).
-- `optOut.test.ts` › "STOP opts out, confirms once and stops the assistant handler"; › "START opts back in"; › "the
+- `optOut.test.ts` › "STOP opts out, confirms once and stops the assistant handler"; › "START opts back in"; › "YES from an address that is not opted out passes on" (no
+  confirmation; later handlers run); › "the
   opt-out reaches Dentrix for every household member on that number" (the mock's `list_changes` shows the preference
   changes); › "with Dentrix down the opt-out is kept and retried"; › "STOP inside a sentence is not an opt-out" ("please
   don't stop the reminders").
@@ -3380,7 +3383,8 @@ export const ACTIONS: Record<string, ActionDef>;
 export function actionsFor(c: ConversationRow): { name: string; description: string; input_schema: unknown }[]; // z.toJSONSchema
 // actions/run.ts
 export function runAction(deps: AppDeps, conversationId: number, name: string, rawInput: unknown,
-  opts: { actor: Actor; dryRun: boolean; signal?: AbortSignal }): Promise<ActionResult & { trace: ActionTrace }>;
+  opts: { actor: Actor; dryRun: boolean; signal?: AbortSignal; approvedBy?: number }): Promise<ActionResult & { trace: ActionTrace }>;
+  // approvedBy: a staff member approving a proposed action (FD-30) stands in for create_records_request's 30-minute confirmation
 // actions/identity.ts
 export function channelClass(channel: Channel | null): ChannelClass;
 export function identify(deps: AppDeps, conversationId: number): ConversationRow;  // FD-30 calls it at the start of a turn
@@ -3391,7 +3395,8 @@ export function signSlot(key: Buffer, s: SignedSlot): string;
 export function verifySlot(key: Buffer, slotId: string, conversationId: number, nowMs: number): SignedSlot | null;
 export interface SignedSlot { v: 1; conversation_id: number; type: AppointmentType; date: LocalDate; start: LocalTime; end: LocalTime;
   provider_id: string; operatory_id: string; block_id: string; expires_ms: number }
-export function slotLabel(s: Pick<SignedSlot, 'date' | 'start'>, providerName: string): string; // 'Tue, Nov 12 at 9:00 AM with Dr. Ashtiani'
+export function slotLabel(s: Pick<SignedSlot, 'date' | 'start'>, providerName: string, lang?: 'en' | 'es'): string;
+  // 'Tue, Nov 12 at 9:00 AM with Dr. Ashtiani' / 'mar 12 nov a las 9:00 a. m. con Dr. Ashtiani' (fixed day and month tables, not Intl)
 export function slotKey(settingsKey: Buffer): Buffer;   // HKDF-SHA256(settingsKey, info 'slot-signing'), 32 bytes
 // actions/redact.ts
 export interface ModelOverview { first_name: string; upcoming: { appointment_id: string; label: string; type: string;
@@ -3469,6 +3474,8 @@ Operations items get no actions. Every action works on the conversation's own pa
   (FD-10's recipient name holds 100 characters; FD-10's review, minor 4).
 - **reschedule / cancel / confirm** first check the appointment belongs to the linked patient (`get_appointments`);
   another patient's id or an unknown one → `not_found`, the same answer.
+- **After a write** (not in dry-run) the action calls FD-18's `refreshPatient` for the linked patient, so the mirror —
+  and FD-31's cancellation fill — sees it within seconds (its once-a-minute limit applies).
 - **Redaction** (`overviewForModel`, also the shape of `get_patient_overview`'s answer): first name; upcoming visits
   (id, label, type label, status); last visit date; recall due and type; open treatment as descriptions only; insurance
   carrier and plan type; preferred channel and language; `has_balance` and `has_medical_alert` booleans. Never balance
@@ -3494,13 +3501,14 @@ where a case needs them).
   saying which field was wrong"; › "a records request needs last name and date of birth confirmed in the last 30
   minutes"; › "a staff link is kept".
 - `actions/slots.test.ts` › "a slot id round-trips and binds its conversation and type"; › "a tampered, expired or
-  foreign slot id is refused the same way".
+  foreign slot id is refused the same way"; › "slot labels in English and Spanish".
 - `actions/run.test.ts` › "every action refuses a tier or channel it does not allow, before any connector call"; ›
   "find_slots offers at most three signed options with labels and nothing else"; › "booking re-validates against the
   rules and Dentrix, and a slot id books once" (a time taken since the offer → `conflict`; the same call twice → one
   appointment); › "reschedule, cancel and confirm touch only the linked patient's visits"; › "a slot booked, cancelled and
   booked again under the same id is not reported as booked"; › "a cancel keeps the visit's booking note and the
-  patient's reason reaches staff"; › "a records request maps what to documents and names the recipient"; › "the overview the model sees
+  patient's reason reaches staff"; › "a records request maps what to documents and names the recipient"; › "a staff
+  approval stands in for the records confirmation window"; › "a write refreshes the patient's mirror"; › "the overview the model sees
   carries no amount, note text, medical-alert detail or contact detail"; › "registering links only a record Dentrix
   created" (an existing patient's name and date of birth → `existing_record`, nothing linked or written); › "texting the
   number on file says the same sentence either way and sends at most once a day"; › "dry-run checks everything and
@@ -3548,7 +3556,8 @@ socket", "Call us if it still hurts tomorrow\n- You have a cracked tooth").
   `server/src/contracts/assistant.ts` (+ the barrel line).
 - Modify: FD-27's `detect.ts` (the six inbound emergencies, additions only, with their tests); `services.ts` /
   `main.ts` (`deps.assistant` = the engine instead of `noopAssistant`); FD-24's `inbox/timeline.ts` (`EVENT_TEXT` lines
-  for `identity_check` and `assistant_turn`). Model calls go through `deps.chatModel` with the configured model and no
+  for `identity_check` and `assistant_turn`); `deps.ts` (`replyResponders`, none by default); FD-24's `inbox/actions.ts`
+  (approving a draft runs its proposed actions first; discarding drops them). Model calls go through `deps.chatModel` with the configured model and no
   override (FD-83 adds a model per task).
 
 **Schema** (`014_assistant.sql`; times written by the code from the clock):
@@ -3560,6 +3569,9 @@ socket", "Call us if it still hurts tomorrow\n- You have a cracked tooth").
   TEXT NOT NULL, finished_at TEXT, outcome TEXT NOT NULL CHECK (outcome IN ('replied','drafted','handed_off','blocked',
   'skipped','failed')), scenario_key TEXT, policy TEXT, language TEXT, dry_run INTEGER NOT NULL DEFAULT 0, trace TEXT
   NOT NULL, tokens_in INTEGER, tokens_out INTEGER, latency_ms INTEGER)`; index `(conversation_id, id)`.
+- `draft_actions(id INTEGER PRIMARY KEY, message_id INTEGER NOT NULL, seq INTEGER NOT NULL, name TEXT NOT NULL, input TEXT
+  NOT NULL /* JSON as validated */, state TEXT NOT NULL CHECK (state IN ('proposed','done','failed','dropped')),
+  result_code TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE (message_id, seq))`.
 
 **Interfaces produced.**
 ```ts
@@ -3571,9 +3583,11 @@ export type CompletingAction = 'book_slot' | 'reschedule_visit' | 'cancel_visit'
 export interface AssistantSettings { name: string; job: string; guidelines: string[]; human_name: string; languages: Lang[];
   greetings: { text: string; chat: string; after_hours: string } }
 export type TurnOutcome = 'replied' | 'drafted' | 'handed_off' | 'blocked' | 'skipped' | 'failed';
-export interface TurnStep { at_ms: number; kind: 'identified' | 'guard_in' | 'classified' | 'policy' | 'action' | 'completion'
+export interface TurnStep { at_ms: number; kind: 'identified' | 'guard_in' | 'responder' | 'classified' | 'policy' | 'action' | 'completion'
   | 'reply' | 'guard_out' | 'gate' | 'handoff' | 'error'; detail: unknown }
 export interface TurnResult { turn_id: number; outcome: TurnOutcome; reply: string | null; steps: TurnStep[] }
+export interface ReplyResponder { key: string; respond(c: ConversationRow, texts: string[], o: { dryRun: boolean; signal: AbortSignal }):
+  Promise<{ handled: false } | { handled: true; reply: string | null; detail: unknown }> }  // deps.replyResponders: FD-31's, later FD-69's
 // assistant/scenarios.ts
 export const ScenarioInput: z.ZodObject;                       // key ^[a-z][a-z0-9_]{1,47}$; steps 1–4000; @mentions must be ACTIONS names
 export function listScenarios(db: Db): Scenario[];
@@ -3606,6 +3620,8 @@ export function createAssistantEngine(deps: AppDeps, opts?: { turnTimeoutMs?: nu
    `human_name`'s first name; emergency is checked in every supported language whatever `langs` says. A hit acts by its
    card: emergency → `emergency_911` sent, Clinical, urgent, assistant paused; money → `money_holding`, Billing; person →
    `person_handoff`; prescription, complaint likewise — through `hand_off` (FD-29) and the gate; the model is not called.
+   Then each of `deps.replyResponders` (none by default) in order: the first that handles the input ends the turn — its
+   reply, if any, is sent as an auto reply (step 8), outcome `replied`, a `responder` step with its key and detail.
 3. `classifyInbound` (one call; patient text wrapped with `wrapData`; strict JSON parsed with zod; a parse failure or
    error → low confidence, no flags). A flag acts exactly like the matching code hit (emergency first). Language
    `other` (or one not in `languages`) → hand off to the front office with `person_handoff` in English. No scenario,
@@ -3616,8 +3632,8 @@ export function createAssistantEngine(deps: AppDeps, opts?: { turnTimeoutMs?: nu
    rules, the identity tier and the linked patient's first name, practice facts (hours, address, phone) and practice
    now; the last 30 messages with patient text wrapped as data; tools = `actionsFor(conversation)` limited to the
    scenario's `actionsIn(steps)` plus the built-ins (`add_note`, `add_label`, `set_priority`, `hand_off`). At most 5
-   rounds and 60 s, then one final call with no tools for the reply. Under draft, and in a dry-run turn, write actions run
-   dry. An answer's `say` becomes the reply verbatim and ends the loop.
+   rounds and 60 s, then one final call with no tools for the reply. In a dry-run turn write actions run dry; under draft they
+   run dry too and become the draft's proposed actions (step 8). An answer's `say` becomes the reply verbatim and ends the loop.
 6. Completion in code, after each round: when the scenario `completes_with` an action that has not succeeded this turn,
    and the patient's latest message picks one of the options offered in this conversation in the last 30 minutes
    (`pickFromOptions` over the turn traces' `find_slots` answers), the engine runs that action itself and the reply
@@ -3628,7 +3644,7 @@ export function createAssistantEngine(deps: AppDeps, opts?: { turnTimeoutMs?: nu
    patient gets `blocked_reply` and the conversation is handed off to the scenario's team (front office by default).
 8. Send: auto → `sendThroughGate` as `kind: 'reply'`, author assistant; the first assistant message in a conversation
    starts with the channel's greeting (`text` on sms/whatsapp, `chat` on webchat). Draft → `addDraft` with the reply,
-   a private note listing the dry-run writes for staff, and the patient gets `draft_ack` ("Thanks — a team member will
+   its proposed writes stored in `draft_actions` and listed in a private note for staff, and the patient gets `draft_ack` ("Thanks — a team member will
    check this and reply shortly." / es). Just before sending, a staff or business-phone `out` message recorded since the
    turn started drops the reply (outcome `skipped`). A `reply_cap` block → hand off to the front office.
 9. Failure (model error, timeout, abort): the patient gets `fallback_ack` ("Thanks for your message — a team member will
@@ -3639,6 +3655,10 @@ export function createAssistantEngine(deps: AppDeps, opts?: { turnTimeoutMs?: nu
    completion, reply, guard_out hits, gate decision, handoff — plus tokens and latency. Logs carry the conversation id,
    outcome, error class and milliseconds only. A dry-run turn (FD-34's Playground) sends nothing, writes nothing to
    Dentrix, changes no conversation state and stores its trace with `dry_run = 1`.
+- **Approving a draft** (FD-24's approve route, modified here): its proposed actions run first, in order, for real, as
+  the approving staff member (`runAction` with `dryRun: false` and `approvedBy`; input, tier and ownership checked
+  again); the reply goes out only when every one succeeds; a failure stops there, keeps the draft pending and shows the
+  action's code in the thread; approving again skips the actions already `done`. Discarding marks them `dropped`.
 
 **Acceptance tests** (real database; FD-7's `startMocks` with the Dentrix module; FD-12's registry; FD-18's mirror;
 FD-16's gate with a fake provider; a scripted `ChatModel` — our interface, its responses set per test; frozen clock;
@@ -3650,7 +3670,10 @@ invented patients).
   off at once"; › "money in → the holding message and a Billing handoff"; › "an auto scenario books through find_slots
   and book_slot and confirms the label"; › "completion is checked in code: a pick of an offered time books even when
   the model does not call the action" (the 2026-11-01 regression); › "a reply that claims a booking that did not happen
-  is blocked"; › "a draft scenario stores a draft, runs writes dry, lists them for staff and acknowledges the patient";
+  is blocked"; › "a draft scenario stores a draft, runs writes dry, lists them for staff and acknowledges the patient"; › "approving a
+  draft runs its proposed actions, then sends the reply; a failed action keeps the draft pending"; › "discarding a draft
+  drops its proposed actions"; › "a reply responder that handles the message ends the turn without the model; one that
+  passes lets the turn run";
   › "a human scenario hands off with the summary note and the holding message"; › "low confidence becomes a front
   office draft"; › "another language hands off to the human"; › "an outbound detector hit blocks the reply and hands
   off with blocked_reply"; › "an outbound classifier flag blocks each scripted reply the detectors pass" (item 1 and 6's
@@ -3672,6 +3695,144 @@ invented patients).
 FD-14's `conversations/core.ts`; FD-23's `promises.ts`; `server/src/llm/` (`createChatModel`, `ChatModel`) and
 `contracts/llm.ts`; `assistant/wrap.ts` (FD-92); the retired `server/src/ai/engine.ts` in git before FD-92's merge;
 FD-3's `practice/profile.ts`, `hours.ts`, `lib/clock.ts`.
+
+### FD-31 · Waitlist and cancellation fill
+
+**Risk:** std · **Depends on:** FD-29, FD-16, FD-30 · **Migration:** `016_waitlist_fill.sql`
+
+**Task.** Cancellation fill (spec §6.7 "Waitlist", "Cancellation fill"; §11 Auto scenarios "Cancellation → fill the
+gap" and "Call me if earlier opens"): a visit cancelled in Dentrix — by the assistant, by staff, or seen by the CRM
+sync — offers its time by text to the best-matching waitlist patients, books the first YES after re-validating the time
+against the rules and Dentrix, and closes the other offers. The waitlist lives in Dentrix: FD-29's `add_to_waitlist`
+(the "Call me if earlier opens" scenario) and staff add to it. A YES or NO is read in code through FD-30's reply
+responders, never by the model.
+
+**Files.**
+- Create: `server/migrations/016_waitlist_fill.sql`; `server/src/waitlist/` — `match.ts` (pure), `fill.ts`,
+  `offers.ts`, `texts.ts` (fixed texts, en and es), each with a test; `server/src/contracts/waitlist.ts` (+ the barrel
+  line).
+- Modify: `services.ts` / `main.ts` (start the fill sweep with the app and stop it on close; add `offerResponder` to
+  `deps.replyResponders`).
+
+**Schema** (`016_waitlist_fill.sql`; times written by the code from the clock):
+- `waitlist_fills(id INTEGER PRIMARY KEY, appointment_id TEXT NOT NULL UNIQUE, patient_id TEXT NOT NULL, date TEXT NOT
+  NULL, start TEXT NOT NULL, end TEXT NOT NULL, provider_id TEXT NOT NULL, type TEXT NOT NULL, state TEXT NOT NULL CHECK
+  (state IN ('offering','filled','unfilled')), reason TEXT, round INTEGER NOT NULL DEFAULT 0, retry_at TEXT,
+  booked_appointment_id TEXT, entry_removed INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT
+  NULL)` — `patient_id` is the patient who cancelled; `reason` when `unfilled`: `no_match`, `too_late`,
+  `taken_elsewhere`, `no_pms`.
+- `waitlist_offers(id INTEGER PRIMARY KEY, fill_id INTEGER NOT NULL REFERENCES waitlist_fills(id), entry_id TEXT NOT
+  NULL, patient_id TEXT NOT NULL, conversation_id INTEGER REFERENCES conversations(id), round INTEGER NOT NULL, rank
+  INTEGER NOT NULL, slot TEXT NOT NULL /* JSON Slot */, moves TEXT, lang TEXT NOT NULL, state TEXT NOT NULL CHECK (state
+  IN ('sent','accepted','declined','taken','expired','blocked','failed')), expires_at TEXT, created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL, UNIQUE (fill_id, entry_id))`; index `(conversation_id, state)`.
+
+**Interfaces produced.**
+```ts
+// contracts/waitlist.ts
+export interface FillSettings { offers_per_round: number /* 3 */; max_rounds: number /* 2 */; offer_minutes: number /* 60 */;
+  min_lead_minutes: number /* 60 */ }                                        // settings key `waitlist_fill`
+export type FillState = 'offering' | 'filled' | 'unfilled';
+export type OfferState = 'sent' | 'accepted' | 'declined' | 'taken' | 'expired' | 'blocked' | 'failed';
+export interface FillView { id: number; appointment_id: string; date: LocalDate; start: LocalTime; end: LocalTime; provider_id: string;
+  type: AppointmentType; state: FillState; reason: string | null; offers: { patient_id: string; rank: number; state: OfferState }[] }
+// waitlist/match.ts — pure
+export interface FreedTime { date: LocalDate; start: LocalTime; end: LocalTime; provider_id: string; type: AppointmentType; patient_id: string }
+export interface PatientFacts { mobile: string | null; insured: boolean; lang: 'en' | 'es';
+  visits: { id: string; type: AppointmentType; date: LocalDate; start: LocalTime; status: string }[] }  // upcoming, from the mirror
+export interface Candidate { entry: WaitlistEntry; slot: Slot; moves: string | null }  // the later visit to move, else a new booking
+export function rankCandidates(freed: FreedTime, entries: readonly WaitlistEntry[], facts: { free: readonly FreeInterval[];
+  ctx: SlotContext; patients: ReadonlyMap<string, PatientFacts> }): Candidate[];
+export function readReply(text: string): 'yes' | 'no' | null;
+// waitlist/fill.ts
+export function getFillSettings(db: Db): FillSettings;                       // the default when unset or invalid
+export function runFillSweep(deps: AppDeps, signal?: AbortSignal): Promise<{ started: number; offered: number; closed: number }>;
+export function startFillSweep(deps: AppDeps, opts?: { intervalMs?: number /* 30 000 */ }): { stop(): Promise<void> };
+export function listOpenFills(db: Db, date: LocalDate): FillView[];         // FD-35's Today tile
+// waitlist/offers.ts
+export const offerResponder: ReplyResponder;                                // FD-30's seam, key 'waitlist_offer'
+```
+
+**Rules.**
+- **What starts a fill** (each sweep, every 30 s): a mirrored visit (FD-18's `crm_appointments`) now `cancelled`, whose
+  `pms_updated_at` is after `waitlist_fill_since` (a settings key the first sweep sets to now, so visits already
+  cancelled when fills began are never offered), with no fill yet, starting at least `min_lead_minutes` ahead in
+  practice time. New fills start only while FD-30's scenario `cancellation_fill` is enabled with policy `auto` (FD-33
+  seeds it). No `pms` connector → `unfilled` `no_pms`. FD-29's writes refresh the mirror at once; staff changes in
+  Dentrix arrive with FD-18's next sync.
+- **Candidates** (`rankCandidates` over `list_waitlist {}` — unfiltered, since entries with no provider come only from
+  an unfiltered call). An entry qualifies when: its provider is null or the freed visit's; a slot of its type (FD-28's
+  minutes) starting at the freed start fits inside the freed time and `isSlotAllowed` (FD-29) accepts it against fresh
+  `get_availability` for that date and provider; its patient is not the one who cancelled, has a mobile on file, and has
+  no visit of that type on or before the freed date; its preferences don't rule the slot out (non-empty
+  `preferred_days` without that weekday, or a `preferred_from`–`preferred_to` window the slot is not inside); and no
+  better-ranked candidate has the same mobile. Ranked (§6.7's order): emergency first → preferences that name the
+  slot's day or time before none → the cancelled visit's type → needs this provider before "any" → insurance on file →
+  oldest entry → id. A candidate with a later visit of that type is offered a move of it (`moves`), never a second visit.
+- **Offers.** Round 1 starts with the fill; round 2 when every round-1 offer is declined, expired, blocked or failed and
+  candidates remain; never more than `max_rounds`. A round offers the next `offers_per_round` candidates:
+  `conversationFor` an SMS conversation at the mobile, then `sendThroughGate` (kind `proactive`, author `{ kind:
+  'workflow', key: 'waitlist_offer' }`, workflow `{ key: 'waitlist_offer', priority: 'waitlist_offer' }`, `client_ref`
+  `offer:<offer id>`) with `OFFER` in the patient's language. A `daily_cap`, `weekly_cap`, `batch_cap`, `opted_out` or
+  address block makes the offer `blocked` and the next candidate takes its place; `outside_window` or `paused` holds the
+  round instead (`retry_at` = `next_window_at`, or the next sweep while paused). An offer expires at the earlier of
+  `offer_minutes` after sending and `min_lead_minutes` before the slot. When the last open offer of the last round
+  closes without a booking, the fill is `unfilled` (`no_match`, or `too_late` once the lead time has passed).
+- **Replies** (`offerResponder.respond`, run by FD-30 after its inbound guards): handles a message only when the
+  conversation has a `sent` offer and `readReply` reads the whole message (folded; surrounding punctuation and emoji
+  ignored) as yes (yes, y, yeah, yep, yes please, ok, okay, sure, take it, i'll take it, sí, si, claro, sí por favor) or
+  no (no, nope, no thanks, no gracias); anything else → not handled, and the normal turn runs.
+  - YES: one transaction claims the fill (still `offering`, no `accepted` offer) and marks the offer `accepted`; a YES
+    that finds the fill claimed gets `TAKEN`. Then fresh `get_availability` + `isSlotAllowed`; then
+    `reschedule_appointment` of `moves` or `book_appointment` (`booked_by: 'assistant'`), with `idempotency_key`
+    `offer:<offer id>`; `get_appointments` must show the visit `scheduled` (FD-29's replay rule); then the fill is
+    `filled` and the reply is `BOOKED`; then `remove_from_waitlist` (retried each sweep until `entry_removed`). The time
+    no longer allowed, or Dentrix's `conflict` → the offer `taken`, the fill `unfilled` `taken_elsewhere`, reply
+    `TAKEN`. `unavailable` or `timeout` → the claim is released (the offer back to `sent`), reply `CONFIRMING`, and the
+    conversation is handed off to the front office (FD-29's `hand_off`).
+  - NO → the offer `declined`, reply `DECLINED`. A yes or no to a closed offer → `TAKEN` when the fill is filled or the
+    time was taken, else `EXPIRED`.
+  - In a dry-run turn the responder reads and checks, but claims, writes and sends nothing.
+- **Closing.** When a fill becomes `filled` or `unfilled`, its other `sent` offers become `taken` or `expired` at once;
+  their patients hear it when they reply. No unsolicited closing text: each candidate already had the day's one
+  proactive message (FD-16's cap; my call).
+- **Texts** (`texts.ts`; `{label}` is FD-29's `slotLabel` in the patient's language): OFFER "An earlier time opened:
+  {label}. Reply YES to take it." / "Se abrió un horario más pronto: {label}. Responda SÍ para tomarlo."; BOOKED "You're
+  booked for {label}." / "Su cita quedó para {label}." (FD-30's confirmation); TAKEN "Thanks — that time was just taken.
+  You're still on our list, and we'll text you when another opens." / "Gracias — ese horario se acaba de ocupar. Sigue
+  en nuestra lista y le avisaremos cuando se abra otro."; EXPIRED "Sorry, that offer has expired. You're still on our
+  list." / "Lo sentimos, esa oferta ya venció. Sigue en nuestra lista."; DECLINED "No problem — you're still on our
+  list." / "Está bien — sigue en nuestra lista."; CONFIRMING "Thanks — a team member will confirm that time shortly." /
+  "Gracias — alguien de nuestro equipo confirmará ese horario en breve."
+- Logs carry fill and offer ids, states and error classes only.
+
+**Acceptance tests** (real database; FD-7's `startMocks` with the Dentrix module; FD-12's registry; FD-18's mirror
+synced; FD-16's gate over FD-15's mock SMS; FD-30's scenario `cancellation_fill` stored as auto; a frozen clock inside
+the send window; invented waitlist entries and patients added to the mocks store).
+- `match.test.ts` (pure) › "emergency first, then preferences, the same type, a required provider, insurance, then the
+  oldest entry"; › "an entry is out when its provider, duration, block, preferences or an earlier visit rule it out";
+  › "the patient who cancelled is never offered their own time"; › "one candidate per mobile number"; › "a later visit
+  of that type is moved, not doubled"; › "readReply reads the whole message only" ("YES", "yes!", "Sí 👍", "si por
+  favor", "ok" → yes; "no thanks" → no; "yes but later?", "is it with Erika?", "" → null).
+- `fill.test.ts` › "a visit cancelled in Dentrix offers its time to the top three matches within one sweep"; › "visits
+  already cancelled before fills began are never offered"; › "no fill while the cancellation scenario is not auto";
+  › "a time starting within the lead time is not offered"; › "outside the send window the round waits for the window";
+  › "a blocked candidate is replaced by the next one"; › "round two offers the next candidates when round one comes to
+  nothing, and there is no third round"; › "an offer expires at the earlier of its time and the lead before the slot".
+- `offers.test.ts` › "the first YES books the time after re-validating it and takes the patient off the waitlist";
+  › "two YES at once book once" (two conversations replying concurrently: one `BOOKED`, one `TAKEN`, one visit in the
+  store); › "a YES after the time was taken in Dentrix gets TAKEN and books nothing"; › "NO declines and keeps the
+  patient on the list"; › "anything other than a yes or a no goes to the normal turn"; › "a YES to an expired offer gets
+  EXPIRED"; › "Dentrix down releases the claim and hands off"; › "offers and replies follow the patient's language and
+  pass detectOutbound"; › "a dry-run reply claims, books and sends nothing".
+
+**File map.** FD-9/FD-10's `integrations/contracts/pms.ts` (`WaitlistEntry`, `list_waitlist`, `get_availability`,
+`book_appointment`, `reschedule_appointment`, `get_appointments`, `remove_from_waitlist`); FD-28's
+`server/src/scheduling/` (`getSchedulingRules`, `SlotContext`, `Slot`); FD-29's `scheduling/slots.ts`
+(`isSlotAllowed`), `actions/slots.ts` (`slotLabel`), `actions/` (`hand_off`); FD-18's `crm/` (`crm_appointments`,
+`crm_patients`, `read.ts`); FD-16's `gate/` (`sendThroughGate`, `conversationFor`); FD-30's `assistant/engine.ts`
+(`ReplyResponder`, `deps.replyResponders`), `assistant/scenarios.ts` and `assistant/texts.ts`; FD-27's
+`detectOutbound`; FD-3's clock and `practice/hours.ts`.
 
 ## Remaining contracts
 
@@ -3739,6 +3900,11 @@ Cross-task facts found while writing the contracts above; each goes into the nam
      extraction, can I brush?", "…extraction spot started bleeding again and it's not stopping", "Me lavé los dientes
      y empezó a sangrar mucho donde me sacaron la muela, no se detiene", "After flossing my gum started gushing blood
      and it won't stop". Item 2's classifier test then uses a wording still missed at FD-30's tip.
+- FD-33 (install seed): the scenario keys FD-31 reads — `cancellation_fill` (auto) — and FD-30's `ReplyResponder` order
+  (FD-31's `offerResponder` first).
+- FD-35 (Today v1): the open chair time tile reads FD-28's `openChairTime` and FD-31's `listOpenFills(db, date)`.
+- FD-69 (online booking): the 10-minute hold's "reply YES" is a second `ReplyResponder` (FD-30), after FD-31's;
+  FD-16's opt-in no longer takes a YES from an address that is not opted out.
 - FD-38 (guardrails screen), from FD-27's narrow re-review (`.agents/FD-27/narrow-review.md`, finding 2): a line break
   ends a condition clause too — `foldText` collapses newlines and `clauseBefore` runs past them, so in a bulleted reply
   a condition word on one line governs the next ("- If it bleeds bite on gauze\n- You have a dry socket" passes).

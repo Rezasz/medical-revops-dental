@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation
-next: FD-10 review · FD-5 (SEC) and FD-53 build · contracts FD-31 onward
-tests: main · server 828 passed | 3 todo · web 104/104 · smoke 2/2 (2026-11-10 09:57, full gate on 585437d)
-updated: 2026-11-10 10:07 +04
+next: FD-5 (SEC), FD-53 and FD-17 build · contracts FD-31 onward
+tests: main · server 846 passed | 3 todo · web 104/104 · smoke 2/2 (2026-11-10 10:07, quick gate after FD-10)
+updated: 2026-11-10 10:11 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -25,13 +25,9 @@ published at https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (Next steps 6). D
 reuse-map.md).
 
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
-- FD-10 · Mock Dentrix write tools and change log — `implementer` handed back 09:47 (`f732931`, worktree
-  `agent-ab11989198c1c5e46`; `.agents/FD-10/report.md`: red 19 failed (41) + 2 stub runs, gate server 758/758).
-  Review by `reviewer` id `abc510cd6191485fb`, dispatched 09:52, re-running FD-9's plants P1 and P2 (progress
-  `.agents/FD-10/review-progress.md`; report → `.agents/FD-10/review.md`). Its two questions (new change kinds,
-  the HMO carrier answer) are the reviewer's to judge.
-  Review 10:04 APPROVED (`.agents/FD-10/review.md`; probe all within bounds, plants P1, P2 and its own P3 caught,
-  gate server 758/758). Squash-merging now, then dispatch FD-17 (its dependencies FD-10 and FD-13 are then on main).
+- FD-17 · Patient simulator and Dentrix appointment book — `implementer`, worktree isolation, from `487c1dc`,
+  id `a4a28ef41aeffb6ae`, dispatched 10:08 (progress `.agents/FD-17/progress.md`, red `red.log`, gate `gate.log`; hand-back →
+  `.agents/FD-17/report.md`). Then a `reviewer`.
 - FD-5 · Audit log (SEC) — general-purpose opus high, worktree isolation, from `dcc3e61`, id `a1f40aa4c3e1717ff`, dispatched 09:58
   (progress `.agents/FD-5/progress.md`, red `red.log`, gate `gate.log`; hand-back → `.agents/FD-5/report.md`). Then a
   SEC review (general-purpose opus high, runs `plants/audit.plants.json`).
@@ -43,7 +39,9 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   761/761, web 104/104, smoke 2/2, `.agents/FD-13/merge-gate.log`); FD-27 09:56 as `585437d` (narrow re-review;
   check 1's stray space restored in `a78e69d`; quick gate server 828 passed | 3 todo, web 104/104, smoke 2/2,
   `.agents/FD-27/merge-gate.log`). Full gate on `585437d` in `~/Developer/dental-gate` green 09:57: server 828
-  passed | 3 todo (831), web 104/104, smoke 2/2 (`.agents/FD-27/full-gate.log`). Both worktrees removed.
+  passed | 3 todo (831), web 104/104, smoke 2/2 (`.agents/FD-27/full-gate.log`). Both worktrees removed. FD-10 10:07 as
+  `487c1dc` (review APPROVED, `.agents/FD-10/review.md`; quick gate server 846 passed | 3 todo, web 104/104, smoke
+  2/2, `.agents/FD-10/merge-gate.log`); worktree removed. Merges since the last full gate: 1.
 Uncommitted: HANDOFF.md (this note).
 
 Next steps:
@@ -57,7 +55,7 @@ Next steps:
    first): FD-6 and FD-11 after FD-5; FD-90 and FD-14 after FD-6; FD-12 after FD-9 + FD-11; FD-17 after FD-10 +
    FD-13; FD-28 after FD-12; FD-15 after FD-11, FD-12, FD-13, FD-14; FD-18 after FD-10, FD-12, FD-91; then FD-16,
    FD-19–FD-26, FD-92 and on by their dependencies.
-5. Contracts in the plan: FD-1–FD-30, FD-53, FD-90, FD-91, FD-92. Next to write, in dispatch order: FD-31 onward.
+5. Contracts in the plan: FD-1–FD-31, FD-53, FD-90, FD-91, FD-92. Next to write, in dispatch order: FD-32 onward.
 6. Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — published 08:00 (snapshot 07:59, FD-4 merged).
    Data script and page in `.agents/article/` (`python3 -I .agents/article/progress-data.py <out-dir> --print`; update
    its BRANCHES / MERGED_CODE first). To refresh: upload the 8 JSON files as assets, `set` each `datasets/<id>` with the
@@ -91,14 +89,14 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-7 | Mocks process skeleton and in-process harness | done | 2026-11-10 08:27 | 2026-11-10 09:03 |
 | FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | done | 2026-11-10 06:34 | 2026-11-10 07:09 |
 | FD-9 | PMS tool contract and mock Dentrix read tools | done | 2026-11-10 09:04 | 2026-11-10 09:30 |
-| FD-10 | Mock Dentrix write tools and change log | review | 2026-11-10 09:30 | |
+| FD-10 | Mock Dentrix write tools and change log | done | 2026-11-10 09:30 | 2026-11-10 10:07 |
 | FD-11 | Encrypted integrations store | todo | | |
 | FD-12 | Connector registry, role contracts, contract check, URL safety | todo | | |
 | FD-13 | Mock SMS and email providers | done | 2026-11-10 09:16 | 2026-11-10 09:54 |
 | FD-14 | Conversation core (patient and operations kinds), teams, labels | todo | | |
 | FD-15 | Channel abstraction and signed inbound webhooks | todo | | |
 | FD-16 | Send gate: kill switch, window, caps, opt-outs, demo allowlist | todo | | |
-| FD-17 | Patient simulator and Dentrix appointment book (mocks pages) | todo | | |
+| FD-17 | Patient simulator and Dentrix appointment book (mocks pages) | active | 2026-11-10 10:08 | |
 | FD-18 | CRM sync from Dentrix | todo | | |
 | FD-19 | Patients API with view audit | todo | | |
 | FD-20 | Patients list, filters, record panel | todo | | |
@@ -236,6 +234,14 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   ask). M1: FD-18 stores the answer's `last_seq` when a page is not full (the reviewer's recommendation; FD-9's `last_seq`
   stays the head). Minors 1, 2, 6 go into FD-17 (it already edits the Dentrix module), 3–5 into FD-29 (cancel without a
   note, records mapping, a replayed booking checked against the visit's status).
+
+- 2026-11-10 10:11 · FD-31 contract (my calls): a YES or NO to a waitlist offer is read in code through a new FD-30 seam, reply
+  responders, never by the model; FD-16's opt-in keywords (YES among them) act only on an opted-out address, or every
+  "Reply YES" would be swallowed. No unsolicited "it's taken" text, since each candidate already had the day's one
+  proactive message; they hear it if they reply. Under the draft policy, the turn's writes are kept with the draft and
+  run when staff approve it (FD-30), so a records request is actually made; approval stands in for the 30-minute
+  identity window. Fills run only while the `cancellation_fill` scenario is auto. FD-31 now depends on FD-30 and takes
+  migration 016 (next free: 017).
 
 ## Follow-ups
 - FD-13 review minors (`.agents/FD-13/review.md`): (1) no test for a reset during a delivery attempt
