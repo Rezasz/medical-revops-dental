@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation
-next: FD-27 fix 2 · FD-3 review running; then FD-7 (needs FD-3), FD-5 (needs FD-3, FD-27)
-tests: main · server 597/597 · web 87/87 · smoke 2/2 (2026-11-10 07:43)
-updated: 2026-11-10 07:58 +04
+next: FD-27 re-review 2 · FD-3 fix 1 running; then FD-7 (needs FD-3), FD-5 (needs FD-3, FD-27)
+tests: main · server 597/597 · web 102/102 · smoke 2/2 (2026-11-10 07:58, full gate)
+updated: 2026-11-10 08:07 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -21,8 +21,7 @@ into it before its dispatch). Project rules: `CLAUDE.md`. Prima's own HANDOFF an
 ## Resume here
 2026-11-10 07:00 — the user delegated decisions to an Opus xhigh consultant agent; the run is autonomous and
 multi-agent. 06:58 the user asked for a progress article (graphs of work done and remaining, time estimates): it is
-built as an Artifact from HANDOFF, the plan's task index and git (data script in the session scratchpad,
-`progress-data.py`); if it is not published yet, build it before the next merge. Design and plan are committed. Spec-phase reports: `.agents/FD-spec/` (consultant.md, builder-check.md,
+published at https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (Next steps 6). Design and plan are committed. Spec-phase reports: `.agents/FD-spec/` (consultant.md, builder-check.md,
 reuse-map.md).
 
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
@@ -31,12 +30,21 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   CHANGES REQUIRED (`.agents/FD-27/rereview.md`: `$` plant missed 12/13, more emergency wordings, dates and times read
   as amounts, M2–M6, m1–m7). Fix round 2 of 2 (the last) by a fresh general-purpose opus high id `a8f77b2e82c1a8380`,
   dispatched 07:41 (progress `.agents/FD-27/fix2-progress.md`, red `fix2-red.log`, gate `fix2-gate.log`; save its
-  hand-back to `.agents/FD-27/fix2-report.md`). Then a fresh SEC re-review re-runs the probes, corpus and plants.
+  hand-back to `.agents/FD-27/fix2-report.md`). Handed back 08:06 (`a7f3225`, `76d48f5`; gate server
+  832 passed | 2 skipped, web 104/104, smoke 2/2; 18 plants, 5 new, not run). Re-review 2 by a fresh general-purpose
+  opus high id `a986b8ce6f7fb3e34`, dispatched 08:08 (progress `.agents/FD-27/rereview2-progress.md`, scratch
+  `.agents/FD-27/rereview2/`; report → `.agents/FD-27/rereview2.md`). No file overlap with main (merge-tree clean).
+  No fix rounds left: anything it finds is the orchestrator's call (fix in-session, accept as residual risk, or a
+  Follow-up).
 - FD-3 · Clock, practice profile, US phone region, fictional-data mode — `implementer` id `a2059eea5985631db`,
   dispatched 07:42 from `b78aee9` (progress `.agents/FD-3/progress.md`, red `red.log`, gate `gate.log`; hand-back →
   `.agents/FD-3/report.md`). Its `lib/phone.test.ts` covers the FD-4 review's minor 3 (the login form asks for ten
   digits; `normalisePhone('6025550123')` is null on main): the FD-3 reviewer checks agent sign-in with ten digits. Handed back 07:51 (`4b3057d`, gate server 625/625, web
-  89/89, smoke 2/2). `reviewer` id `af55074e992f8a639` dispatched 07:52 (report → `.agents/FD-3/review.md`).
+  89/89, smoke 2/2). `reviewer` id `af55074e992f8a639` dispatched 07:52 (report → `.agents/FD-3/review.md`). Review 08:02 CHANGES
+  REQUIRED (`.agents/FD-3/review.md`: ten-digit WhatsApp jids read as US numbers; session-expiry and PIN-lockout
+  clocks untested; minors 1–11). Fix round 1 of 1 by a fresh `implementer` id `a4c56e62d435d4395`, dispatched 08:04, same worktree
+  (progress `.agents/FD-3/fix1-progress.md`, red `fix1-red.log`, gate `fix1-gate.log`; hand-back →
+  `.agents/FD-3/fix1-report.md`). Then a fresh `reviewer` re-review.
 - Merged: FD-8 07:09, FD-1 07:11, FD-2 07:41 (quick gate on main 07:43 green: server 597/597, web 87/87, smoke 2/2,
   `.agents/FD-2/merge-gate.log`), FD-4 07:58 (re-review APPROVED 07:56, `.agents/FD-4/rereview.md`; full gate in
   `~/Developer/dental-gate` on the merge commit → `.agents/FD-4/merge-gate.log`).
@@ -52,10 +60,11 @@ Next steps:
 4. Dispatch as dependencies merge, at most 3 build-running agents: FD-7 (mocks process; needs FD-2, FD-3) once FD-3
    merges; FD-5 (audit log, SEC; needs FD-2, FD-3, FD-4, FD-27); FD-9 after FD-7. Re-read each contract's file map
    against main first.
-5. Contracts to write: FD-6 and FD-90 (drafts in `.agents/FD-6/contract-draft.md`: verify against main, add FD-90 to
-   the index and the Tasks table); FD-12; FD-14…FD-89.
-6. Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — data script and page in `.agents/article/`
-   (`python3 -I .agents/article/progress-data.py <out-dir> --print`).
+5. Contracts to write: FD-12; FD-14…FD-89 (FD-6 and FD-90 are in the plan, 08:06, uncommitted).
+6. Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — published 08:00 (snapshot 07:59, FD-4 merged).
+   Data script and page in `.agents/article/` (`python3 -I .agents/article/progress-data.py <out-dir> --print`; update
+   its BRANCHES / MERGED_CODE first). To refresh: upload the 8 JSON files as assets, `set` each `datasets/<id>` with the
+   new `/_blob/<id>` url and `if_version`, delete the old assets. Refresh only when the user asks.
 
 After a restart every agent listed above is dead: check `git worktree list` and each `progress.md`; keep a finished
 report, otherwise judge the partial diff in its worktree and re-dispatch or finish it.
@@ -76,10 +85,11 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-P | Implementation plan | done | 2026-11-10 06:14 | 2026-11-10 06:34 |
 | FD-1 | Remove the real-estate integrations | done | 2026-11-10 06:34 | 2026-11-10 07:11 |
 | FD-2 | Contracts by area, route registry, union merge | done | 2026-11-10 07:12 | 2026-11-10 07:41 |
-| FD-3 | Clock, practice profile and local time, US phone region, fictional-data mode | review | 2026-11-10 07:42 | |
+| FD-3 | Clock, practice profile and local time, US phone region, fictional-data mode | fix | 2026-11-10 07:42 | |
 | FD-4 | Theme (light/dark), brand and navigation shell | done | 2026-11-10 07:12 | 2026-11-10 07:58 |
 | FD-5 | Audit log | todo | | |
-| FD-6 | Staff, roles, password sign-in, Atlantic staff seed | todo | | |
+| FD-6 | Staff, roles, break-glass owner, Atlantic staff seed | todo | | |
+| FD-90 | Staff password sign-in and team management | todo | | |
 | FD-7 | Mocks process skeleton and in-process harness | todo | | |
 | FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | done | 2026-11-10 06:34 | 2026-11-10 07:09 |
 | FD-9 | PMS tool contract and mock Dentrix read tools | todo | | |
@@ -100,7 +110,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-24 | Inbox API | todo | | |
 | FD-25 | Inbox web: list and thread | todo | | |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
-| FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | fix | 2026-11-10 06:34 | |
+| FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | review | 2026-11-10 06:34 | |
 | FD-28 | Scheduling rules and slot finder | todo | | |
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | todo | | |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | todo | | |
@@ -173,67 +183,10 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   the assistant live. All tests use a scripted model, so the build does not wait on it.
 
 ## Decisions
-- 2026-11-10 05:19 · PIVOT (user): this copy becomes a dental-clinic reception product, reusing the Lead Desk code.
-  Inputs: ~/Downloads "Atlantic Dental AI Automation Roadmap (1).pdf" (problem statement; its vendor stack — Retell,
-  Twilio, NexHealth, Doctible etc. — is NOT used), "Dental-Practice-workflow-patterns.pdf" (4 patterns: outreach
-  cadence, inbound triage, exception queue, daily report), "QualiBot for Dental Practices — Setup Guide (1).pdf" (our
-  earlier demo). Dentrix and the other external systems are mocked behind interfaces; many API settings and many MCP
-  connectors (one per integration); a mini CRM in the app with every patient and their visit history. Full pipeline
-  (brainstorm → spec → plan); security-critical (patient/health data). Git remote is still Rezasz/prima-lead-desk:
-  never push from here until it points at a new repo.
-- 2026-11-10 05:23 · Tenancy (user): at this step the install serves Atlantic Dental alone — one practice per
-  install, as Prima had its own.
-- 2026-11-10 05:29 · Mini CRM (user): patients and visit histories come from Dentrix (the mock); Dentrix stays the
-  system of record and the CRM is a synced copy. My call, not yet contradicted: the app's own data (conversations,
-  follow-up sequences, exceptions, staff notes) sits on top, and bookings are written back to Dentrix.
-- 2026-11-10 05:33 · Channels (user): WhatsApp (existing, real), SMS and email (new, through mock providers with a
-  play-the-patient screen, real providers plug in later), all in one inbox. Phone calls out of this build (no Retell).
-- 2026-11-10 05:40 · Order and mode (user): build all four patterns in this order — inbox + scheduling + mini CRM,
-  then outreach cadences (recall → treatment follow-up → balances), then the 07:00 huddle, then exception queues
-  (eligibility → prior auth → referrals). The user is asleep: run it autonomously in multi-agent mode; an Opus xhigh
-  "consultant" agent takes the decisions the user would take (logged here as "(consultant)"). This step runs on
-  fictional patients only (mock Dentrix). Never push: the remote is still Prima's.
-- 2026-11-10 05:45 · Scope (user): ~/Downloads/design_handoff_medical_revops 2 (25 desktop screens light/dark,
-  tablet/phone, native-mobile frames) is the client's minimum. Deliver its functionality and software features —
-  Today, Inbox, Calls, Contacts, Campaigns (SMS, live chat, paid ads, SEO/GEO/AEO/AIO), Content (library, calendar,
-  automations, connected accounts), Website (page editor, booking & forms), Reputation (reviews, requests, platforms),
-  Reports, AI (scenarios, knowledge, guardrails, playground), Setup, Help center, ⌘K AI assistant — not necessarily
-  its menu structure, and go further on workflow design, agent/AI playground setups and workflow diagrams.
-
-- 2026-11-10 06:04 · Design verdict (consultant): APPROVED WITH CHANGES. Full text `.agents/FD-spec/consultant.md`.
-  Answers: Calls in (mock voice provider + simulator, no telephony); website chat in; brand "Medical RevOps" /
-  "Atlantic Dental" with fictional site, phone and email settings; real staff names (Dr. Ashtiani, Erika Sales RDH,
-  Benita) only in the Atlantic install seed, fictional elsewhere; English + Spanish automatic, Farsi hands off until a
-  Farsi suite passes; admin-only for outreach workflows, scenario policies, guardrail toggles, auto-publish; forms +
-  live diagram, no canvas; Calls before Growth, Growth order Website → Reputation → Campaigns → Content; WhatsApp kept
-  with a "No BAA" badge.
-  Binding MUST changes: (1) no review gating — same public link for everyone, private feedback offered to all, Review
-  requests OFF by default; (2) recall cadence per roadmap §6 with +45 assistant outbound call; (3) pattern-3 items and
-  pattern-4 deliveries are inbox items of kind "operations" (one queue, one SLA/assignment system); (4) nightly
-  unsigned-notes exception to Clinical; (5) one injectable clock + admin demo-time controls; (6) "Pause all outreach"
-  kill switch, audience preview + daily batch cap 50, WhatsApp demo allowlist in fictional-data mode (security-critical,
-  planted-defect test); (7) public site shows no patient data — booking holds 10 min and confirms by "reply YES"; (8) no
-  patient lists to ad platforms, no third-party pixels, own click id/UTM; (9) code guardrails in English and Spanish, a
-  language enabled only with detector coverage and a passing suite; (10) mock Dentrix appointment book view in the
-  simulator.
-  Order: M0 → M1 trimmed (Dentrix mock, SMS/email mocks + simulator, channels, send gate + kill switch, signed
-  webhooks, connector registry in code) → M2 → M3a (engine, scheduling, inbox, seeds, playground, Today v1) = DEMO 1 →
-  M3b editors → M4 in the user's order = DEMO 2 → M6 Calls → M5 Growth → M7. Deferred past Demo 1: model comparison,
-  lifecycle map, satisfaction survey, weekly-summary email, hand-logged calls, full MCP Integrations UI. Seeds and
-  defaults (greetings, scenario policies, promises, send window, caps, model, staff and teams, treatment reasons,
-  huddle contents): consultant.md §D.
-- 2026-11-10 06:12 · Builder-check answers (consultant; `.agents/FD-spec/builder-check.md`, consultant.md round 2):
-  admins can create new pattern-1 cadences (blank or copy; audience from a fixed list of code-defined conditions) and
-  live-chat triggers, patterns 2–4 are the seeded set; a demo-flagged history generator is the first task of M7, and
-  "Play the night" is disabled without an LLM key (never faked); identity tiers — verified only for SMS/WhatsApp from a
-  number on file or a call with caller ID on file + last name + DOB, unproven channels get the same "If that number is
-  in our records, we've just texted it — reply there." reply (max once per number per day, through the gate), families
-  sharing a number give first name + DOB, email always unverified; staff callbacks from per-team callback hours (two
-  offered times → a callback operations item due then + a Dentrix note). My calls accepted with conditions: staff
-  password sign-in (change at first sign-in, ≥12 chars, rate limit + lockout, admin re-issues, break-glass env admin
-  audited and never assignable); fictional-mode WhatsApp drops off-allowlist inbound (counter only; a dedicated demo
-  number, never Atlantic's line); completion check (one forced round max, facts from saved data, else a staff draft;
-  regression test run red first).
+- 2026-11-10 05:19–06:12 · Spec-phase decisions (user and consultant): the pivot to a dental product, Atlantic
+  alone, the CRM synced from Dentrix, channels, build order and autonomous mode, the design-handoff scope, the
+  consultant's design verdict (binding MUST changes) and builder-check answers. They are in the spec (§9, §11,
+  §11.1); full text moved to `docs/handoff-archive.md` (2026-11-10 08:09).
 - 2026-11-10 06:32 · Plan (my calls): 89 tasks FD-1…FD-89 with a risk class each. The weekly block template lives in
   mock Dentrix (PMS tool `list_schedule_blocks`; emergency blocks carry `hold_until`, seeded 13:00) — the app keeps
   appointment-type rules (spec §6.7 updated). The practice is open Mon–Fri, matching the Mon–Fri huddle. FD-1 removes
@@ -247,7 +200,17 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   leaving no gap for the conversation to show through" instead of the contract's "…flush to the bottom of the viewport
   on phones": the orchestrator asked for a name that states the guarantee the old tab-bar test carried.
 
+- 2026-11-10 08:06 · FD-6 / FD-90 contracts (my calls): a session's lifetime is set at sign-in from the role then (owner
+  and staff admins 7 days, staff 30); a role change ends the member's sessions, as deactivation does; the
+  must-change-password rule follows the member whatever the sign-in method; passwords use bcryptjs (already the PIN
+  hash, no new dependency). FD-90 is added to the index (M0, SEC, needs FD-6) and to FD-36's dependencies.
+
 ## Follow-ups
+- UAE leftovers in tests and seeds (FD-3 review): `server/test/helpers.ts:60-61,162,178,233` (+971 numbers, Budget
+  (AED)), `wa/sender.test.ts`, `routes/agents.test.ts`, `routes/auth.test.ts`, `tests/smoke/flow.test.ts:33,57,96`,
+  `env.test.ts:64`, `web/src/lib/api.test.ts:12`, `web/src/lib/format.test.ts:6` ("Dubai Hills"); `routes/leads.ts:139`
+  strips a leading 0 when searching phones (UAE rule; leads retire in FD-22). FD-6 and FD-22 replace most; FD-89 sweeps.
+- Web `practiceToday()` uses the browser clock, so the demo offset doesn't reach the web — FD-58 (demo time controls).
 - FD-4: the drawer-close and theme-storage hooks (`web/src/app/Shell.tsx:56-58`, `web/src/app/theme.ts:57-69`) have no
   automated test (web tests run in node; deleting either effect leaves 102/102 green) — add a Playwright case where
   the e2e harness lands (FD-85/FD-86). The composer's `env(safe-area-inset-bottom)` term is unobserved on a device.

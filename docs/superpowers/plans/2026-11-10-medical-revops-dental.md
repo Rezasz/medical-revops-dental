@@ -139,7 +139,8 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-3 | Clock, practice profile and local time, US phone region, fictional-data mode | M0 | std | FD-2 | — |
 | FD-4 | Theme (light/dark), brand and navigation shell | M0 | std | FD-1 | — |
 | FD-5 | Audit log | M0 | SEC | FD-2, FD-3, FD-4, FD-27 | 007 |
-| FD-6 | Staff, roles, password sign-in, Atlantic staff seed | M0 | SEC | FD-4, FD-5 | 008 |
+| FD-6 | Staff, roles, break-glass owner, Atlantic staff seed | M0 | SEC | FD-4, FD-5 | 008 |
+| FD-90 | Staff password sign-in and team management | M0 | SEC | FD-6 | — |
 | FD-7 | Mocks process skeleton and in-process harness | M0 | std | FD-2, FD-3 | — |
 | FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | M1 | std | — | — |
 | FD-9 | PMS tool contract and mock Dentrix read tools | M1 | std | FD-7, FD-8 | — |
@@ -169,7 +170,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | M3a | std | FD-30, FD-32 | — |
 | FD-34 | Playground with step trace | M3a | std | FD-30 | — |
 | FD-35 | Today v1 | M3a | std | FD-24, FD-31 | — |
-| FD-36 | Demo 1 flows end to end; milestone gate | M3a | std | FD-17, FD-26, FD-33, FD-34, FD-35 | — |
+| FD-36 | Demo 1 flows end to end; milestone gate | M3a | std | FD-17, FD-26, FD-33, FD-34, FD-35, FD-90 | — |
 | FD-37 | Scenario editor with the @action picker | M3b | std | FD-36 | — |
 | FD-38 | Guardrails screen | M3b | std | FD-36 | — |
 | FD-39 | Knowledge documents and retrieval | M3b | std | FD-36 | — |
@@ -1273,6 +1274,147 @@ marked dead (still listed). Logs carry ids only.
 `server/src/lib/clock.ts` (FD-3).
 
 ---
+
+
+### FD-6 · Staff, roles, break-glass owner, Atlantic staff seed
+
+**Risk:** SEC · **Depends on:** FD-4, FD-5 · **Migration:** `008_staff.sql`
+
+**Task.** Agents become staff with two roles, admin and staff, and the env admin becomes a break-glass owner with no
+staff row (spec §6.12, §11.1 "Sign-in"). The table stays `agents` — the leads core keeps working on it until FD-22 —
+with new columns; the API, the contracts and the web say "staff". Every route keeps its access level: what was
+admin-only is open to the owner and to staff admins; what was agent-only is open to staff members. The owner never
+appears in an assignment list. The Atlantic install seed adds the practice's staff. Password sign-in is FD-90; PIN
+sign-in and the owner's sign-in keep working as they are.
+
+**Sessions.** `sessions.role` keeps its stored values (`admin` = an owner session, `agent` = a staff session, with
+`agent_id`); the member's role is read from `agents.role` on every request, never stored in the session. A session's
+lifetime is set at sign-in from the role at that moment: the owner and staff admins 7 days (`ADMIN_SESSION_MS`),
+staff 30 days (`AGENT_SESSION_MS`). Changing a member's role ends that member's sessions, as deactivation already
+does (`routes/agents.ts:129`), so a promoted member's 30-day session never carries admin rights.
+
+**Files.**
+- Create: `server/migrations/008_staff.sql` — `ALTER TABLE agents ADD COLUMN role TEXT NOT NULL DEFAULT 'staff' CHECK
+  (role IN ('admin','staff'))`, `title TEXT`, and the password columns FD-90 uses (`password_hash TEXT`,
+  `password_must_change INTEGER NOT NULL DEFAULT 0`, `password_failed_count INTEGER NOT NULL DEFAULT 0`,
+  `password_locked_until TEXT`, `password_lockouts TEXT NOT NULL DEFAULT '[]'`); a unique index on `lower(email)`
+  where email is not null. `server/src/seed/atlantic.ts` (+test), `server/src/auth/roles.ts` (+test),
+  `plants/staff.plants.json`.
+- Modify: `server/src/contracts/` — `SessionUser` becomes `{ kind: 'owner' } | { kind: 'staff'; staff_id: number;
+  role: 'admin' | 'staff' }`; the agents area becomes `contracts/staff.ts` with `StaffMember` (the old `Agent` plus
+  `role` and `title`), `StaffInput` (email required) and routes `/api/staff…` replacing `/api/agents…` one for one;
+  `MeResponse` carries `{ user: SessionUser; name: string | null }`.
+- Modify: `server/src/auth/index.ts` (the session hook reads `agents.role` on every request, so a role change or a
+  deactivation applies on the next request), `server/src/http.ts` (guards below), `server/src/routes/agents.ts` →
+  `routes/staff.ts` (role and title editable by admins; an admin cannot demote or deactivate themself; the last active
+  admin cannot be demoted or deactivated → 409 `last_admin`), every route file that reads `user.role` or
+  `user.agent_id` (leads scoping: a staff admin sees everything the owner sees; staff see their own), `audit`
+  (`auditActorOf`: owner → `break_glass`, staff → `staff` + id), `server/src/main.ts` (run the seed), `env.ts`
+  (`INSTALL_PROFILE: z.enum(['none','atlantic']).default('none')`), `.env.example` (`INSTALL_PROFILE=atlantic`).
+- Modify, web: `app/session.tsx` (the new user shape), `app/nav.ts` and `app/routes.tsx` (roles `'admin' | 'staff'`;
+  the owner counts as admin), `features/agents/` → `features/staff/` (role and title fields; page title "Team"), every
+  `role === 'admin'` / `'agent'` check in `web/src`.
+- Tests that pin the old shapes change with them; name every rewritten case in the report.
+
+**Interfaces produced.**
+```ts
+// auth/roles.ts — the one place that answers "may this user …"
+export function isAdmin(user: SessionUser | null): boolean;          // owner, or staff with role admin
+export function staffIdOf(user: SessionUser | null): number | null;  // null for the owner and the signed-out
+// http.ts guards (replacing requireAgent)
+export const requireUser: preHandler;          // any signed-in user (401)
+export const requireAdmin: preHandler;         // isAdmin (401 / 403)
+export const requireStaffMember: preHandler;   // kind 'staff' (401 / 403) — routes that need a staff row
+// seed/atlantic.ts — idempotent by email
+export function seedAtlanticStaff(db: Db): { created: number };
+```
+Seed (fictional emails and phones; real names only here): Benita — admin, "Office manager", `benita@example.com`,
+`+16025550101`; Dr. Ashtiani — admin, "Dentist (owner)", `dr.ashtiani@example.com`, `+16025550102`; Erika Sales —
+staff, "Hygienist (RDH)", `erika.sales@example.com`, `+16025550103`; Jordan Lee — staff, "Front desk",
+`jordan.lee@example.com`, `+16025550104`. No passwords and no PINs are set by the seed.
+
+**Acceptance tests.**
+- `auth/roles.test.ts` › "owner and staff admins are admins; staff are not; the signed-out are nobody".
+- `routes/staff.test.ts` (the real app) › "a staff admin can do everything the owner could on the old admin routes":
+  walk every `API_ROUTES` entry that was admin-only and call it as a staff admin — never 401/403; › "a staff member
+  gets 403 on every admin-only route" (same walk); › "the signed-out get 401 everywhere except the public routes";
+  › "a role change ends the member's sessions" (demote a signed-in admin → their next call is 401; after signing in
+  again, admin calls are 403); › "a staff admin's session lasts 7 days, a staff member's 30";
+  › "the last active admin cannot be demoted or deactivated" (409 `last_admin`); › "an admin cannot demote or
+  deactivate themself"; › "the owner never appears in staff lists or assignment choices".
+- `routes/leads.test.ts` › "a staff admin sees every lead; staff see only theirs" (rewritten from the agent cases).
+- `seed/atlantic.test.ts` (real database) › "seeds the four staff once" (twice → 4 rows, `created` 4 then 0);
+  › "only the atlantic profile seeds" (`INSTALL_PROFILE=none` → no rows after boot).
+- `audit` › "a staff admin's actions are audited as staff with their id; the owner's as break-glass".
+- `web/src/app/nav.test.ts` and `session` tests updated for the new roles.
+- `plants/staff.plants.json`, at least: `isAdmin` returns true for staff; a role change leaves the member's sessions
+  alive; a staff admin's session gets the 30-day lifetime; drop the `last_admin` check; `requireStaffMember` lets the
+  owner through.
+
+**File map.** `server/src/auth/` (`index.ts`, `sessions.ts`, `admin.ts`, `pins.ts`), `server/src/http.ts`,
+`server/src/routes/agents.ts`, `routes/auth.ts`, `routes/leads.ts` (`scopeOf`, `messagesFor`, `detailFor`),
+`server/src/db/agents.ts`, `server/migrations/001_init.sql` (`agents`, `sessions` and their CHECKs) and
+`005_demo_agents.sql`; reuse map §1 (route guards list) and §3 `auth/`; web `app/session.tsx`, `app/nav.ts`,
+`app/routes.tsx`, `features/agents/`. Use `grep -rn "agent_id\|role ===\|requireAgent" server/src web/src` for the
+call sites.
+
+### FD-90 · Staff password sign-in and team management
+
+**Risk:** SEC · **Depends on:** FD-6 · **Migration:** none (FD-6 added the columns)
+
+**Task.** Staff sign in with email and password (spec §11.1 "Sign-in"): an admin issues a temporary password, shown
+once; the first sign-in demands a new password of at least 12 characters before anything else works; sign-in is
+rate-limited with lockout; there is no email reset — an admin re-issues. PIN sign-in stays for staff with real
+WhatsApp numbers; the owner's sign-in stays as break-glass, behind its own link on the sign-in page. All of it is
+audited.
+
+**Files.**
+- Create: `server/src/auth/passwords.ts` (+test), `plants/passwords.plants.json`.
+- Modify: `server/src/routes/auth.ts` (`POST /api/auth/staff/login`, `POST /api/auth/password` to change it),
+  `server/src/routes/staff.ts` (`POST /api/staff/:id/temporary-password` → `{ password }` once), `contracts/auth.ts`
+  and `contracts/staff.ts`, `contracts/audit.ts` (actions below), `http.ts` (a must-change session may call only
+  `GET /api/auth/me`, `POST /api/auth/password` and `POST /api/auth/logout`; anything else → 403
+  `password_change_required`), web `features/login/` (email + password first; "Sign in with WhatsApp PIN" and "Owner
+  sign-in" as secondary options), a change-password screen shown whenever `must_change` is set, and the Team page's
+  "Issue temporary password" (shown once, with copy).
+
+**Interfaces produced.**
+```ts
+// auth/passwords.ts
+export function generateTemporaryPassword(): string;   // 16 chars from an unambiguous alphabet, crypto.randomInt
+export function checkNewPassword(pw: string, ctx: { email: string; temporary: string | null }): 'ok' | 'too_short' | 'same_as_temporary' | 'contains_email';
+// contains_email: the email's local part, case-insensitive, when it is at least 4 characters
+export function hashPassword(pw: string): Promise<string>;   // bcryptjs, cost 12
+export type PasswordCheck = { ok: true; staffId: number; mustChange: boolean } | { ok: false; reason: 'bad_credentials' | 'locked' | 'void' | 'inactive'; until?: IsoTime };
+export function verifyStaffPassword(db: Db, email: string, pw: string): Promise<PasswordCheck>; // lockout policy below; real time
+```
+Policy: 5 failures → locked 15 minutes; 3 lockouts within 24 hours → password void until an admin re-issues; an
+unknown email and a wrong password answer the same (`bad_credentials`, same timing — hash against a dummy when the
+email is unknown); `POST /api/auth/staff/login` is also rate-limited per IP (10 per minute). Issuing a temporary
+password clears failures, lockouts and void, sets `password_must_change = 1`, and ends the member's sessions.
+The must-change rule follows the member, not the sign-in method: while `password_must_change = 1`, any session of
+that member (password or PIN) is held to the three routes above. Changing the
+password clears `must_change`, ends the member's other sessions, keeps this one.
+Audit actions (added to `AUDIT_ACTIONS`, one line each): `session.sign_in` gains `method: password`;
+`staff.password_issue: []` (target `staff:<id>`), `session.password_change: []`; `session.sign_in_failed` gains
+`reason: void`. The session `MeResponse` gains `must_change: boolean`.
+
+**Acceptance tests.**
+- `passwords.test.ts` › "temporary passwords are 16 characters and differ"; › "new passwords: under 12 characters,
+  the temporary one, or containing the email's local part are refused".
+- `routes/auth.test.ts` (the real app) › "an issued temporary password signs in once and must be changed"
+  (sign in → `must_change`; any other API → 403 `password_change_required`; change → full access);
+  › "the temporary password is returned once and never again" (no later response or audit row contains it);
+  › "five failures lock the account for 15 minutes; three lockouts in a day void it" (real clock frozen and moved);
+  › "an unknown email and a wrong password look the same"; › "a demo-time jump does not unlock an account" (demo
+  offset +1 day while locked → still locked); › "re-issuing ends the member's sessions"; › "PIN and owner sign-in
+  still work"; › "every sign-in, failure, issue and change is audited without the password".
+- `plants/passwords.plants.json`, at least: lockout threshold off by one (6 instead of 5); `must_change` not
+  enforced on other routes; the temporary password stored in the audit detail; lockout timed with `nowMs()` (demo
+  time) instead of `realNowMs()`; unknown email answers `unknown_email`.
+
+**File map.** FD-6's `auth/roles.ts`, `http.ts`, `routes/staff.ts`; `server/src/auth/pins.ts` (the lockout pattern to
+mirror) and `routes/auth.ts`; FD-5's `audit/index.ts`; web `features/login/`, `features/staff/`.
 
 ## Remaining contracts
 
