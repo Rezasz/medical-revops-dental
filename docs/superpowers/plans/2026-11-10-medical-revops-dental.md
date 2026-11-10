@@ -160,6 +160,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-19 | Patients API with view audit | M2 | SEC | FD-14, FD-18 | — |
 | FD-20 | Patients list, filters, record panel | M2 | std | FD-19, FD-4 | — |
 | FD-21 | Patient page (thin) | M2 | std | FD-20 | — |
+| FD-95 | Mock Dentrix: lapsed patients for Dormant and Reactivation | M2 | std | FD-19, FD-91 | — |
 | FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | M3a | SEC | FD-14, FD-15, FD-16 | 013 |
 | FD-92 | Retire the leads core: code, screens and tables | M3a | SEC | FD-22, FD-24 | 015 |
 | FD-23 | Reply-time promises in business minutes; teams and labels API | M3a | std | FD-14 | — |
@@ -2900,6 +2901,58 @@ export const CHANNEL_LABELS: Record<Channel, string>;     // 'SMS', 'WhatsApp', 
 `server/src/contracts/patients.ts` (`VisitItem`, `PatientRecord`, the conversations route); FD-18's `CrmPlanRow`
 (`contracts/crm.ts`); `web/src/ui/index.tsx` (`Card`, `Tag`, `Spinner`, `Notice`, `Empty`); `web/src/lib/format.ts`
 (`shortDate`, `money`, `shortTime`); `web/src/app/routes.tsx`.
+
+### FD-95 · Mock Dentrix: lapsed patients for Dormant and Reactivation
+
+**Risk:** std · **Depends on:** FD-19, FD-91 · **Migration:** none
+
+**Task.** The seeded Reactivation workflow (spec §6.5, "dormant 18+ months", on in Atlantic) writes to patients not
+seen for 18 months, and FD-19's Dormant filter lists them: active, a last completed visit more than 540 days ago and no
+future visit. FD-8's dataset has none, because every recall patient's `last_visit` falls within about 18 months, so
+both would show an empty audience in the demos. This makes 30 of the 200 overdue patients lapsed. Nothing else in the
+dataset changes.
+
+**Files.** Modify: `server/src/mocks/dentrix/generate.ts` (and the streams list in its header comment),
+`server/src/mocks/dentrix/generate.test.ts`. Create: `server/src/crm/lapsed.test.ts`, `plants/mock.plants.json`.
+
+**Rules.**
+- **Who is lapsed.** Exactly 30 patients, drawn from their own random stream: number 95, mixed like the people stream,
+  so the seed alone picks them.
+  - They are drawn after the window appointments, plans and waitlist exist.
+  - They come from the overdue patients with no appointment in the window (past or future), no treatment plan and no
+    waitlist entry.
+- **A lapsed patient's record.**
+  - Its status is `active`: the 365-days-late `inactive` rule does not apply to it.
+  - It keeps its `recall_type`.
+  - Its `last_visit` is 541–1,000 days before `today`, drawn as a day offset rather than from `today`, and at least 30
+    days after its `created_at`.
+  - Its `recall_due` is `last_visit` plus its recall interval.
+- **History.** FD-91's history then follows the new `last_visit`, as for any recall patient. History may be redrawn.
+  Every other value stays byte-identical.
+- **No one else is lapsed.** No other patient is active with a `last_visit` more than 540 days ago and nothing booked
+  from the window's start on.
+
+**Acceptance tests.**
+- In `generate.test.ts`:
+  - › "30 overdue patients are lapsed: active, last seen 541–1,000 days ago, nothing booked". Each one's hygiene
+    history ends on its `last_visit`.
+  - › "lapsing leaves everyone else byte-identical": the SHA-256 of the dataset, without the `apt_h` appointments and
+    without the 30 lapsed patients, equals a constant computed on `main` before the change. The command that made it goes
+    in a comment beside it.
+  - › "no other patient looks lapsed".
+  - › "the same seed picks the same lapsed patients on another date".
+  - FD-8's and FD-91's tests pass, with exactly two changes:
+    - in "makes 400 patients, 200 of them overdue for recall", the 400-day bound applies to the 170 overdue patients
+      that are not lapsed;
+    - FD-91's byte-identical constant is recomputed with its own command.
+- In `crm/lapsed.test.ts`: › "the mock's lapsed patients are the Dormant filter". Run FD-18's full sync from the mock,
+  with the setup `routes/patients.test.ts` uses. Then `listPatients(db, { filter: 'dormant', limit: 100 }, today)`
+  returns exactly the 30 lapsed ids.
+- Gate green.
+
+**Plants** (`plants/mock.plants.json`), each caught by the test it names:
+- the 365-day `inactive` rule applied to lapsed patients;
+- lapsed patients drawn without excluding those booked in the window.
 
 ### FD-22 · WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop
 
