@@ -1,7 +1,7 @@
 ---
 status: active
 phase: FD · M1 Practice system and channels → M2 Patients
-next: FD-96, FD-29 and FD-21 in review; then FD-97, FD-98, FD-23–FD-26 and FD-92
+next: FD-29 and FD-21 in review, FD-96 in fix; then FD-97, FD-98, FD-23–FD-26 and FD-92
 tests: main · server 1305 passed | 3 todo · web 128/128 · smoke 2/2 (2026-11-10 17:28, full gate at 57cfd9e after FD-16)
 updated: 2026-11-10 18:33 +04
 ---
@@ -33,8 +33,10 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
 - FD-96 · Opt-out words past the 256-character guard (SEC) — worktree `agent-a7f32a925a517e40b` (branch
   `worktree-agent-a7f32a925a517e40b`), base `3dc9ba6`. Implement `a7f32a925a517e40b` done 18:36: 4 commits to `72fb583`,
   gate green (server 1313 passed | 3 todo); it removed FD-16's plant `fix2-a-keyword-length-unbounded` and times the
-  padded shapes to the first `await` (`report.md`). SEC review general-purpose opus high `a1a8d0edd2a4a2574` dispatched 18:38
-  → `review.md`, brief `review-brief.md`, plants in `~/Developer/fd96-plants`.
+  padded shapes to the first `await` (`report.md`). SEC review `a1a8d0edd2a4a2574` 18:56: CHANGES REQUIRED, tests only
+  (M1: four planted defects in the code-point walk uncaught; m1: `STOP ❤️` missed, from FD-16, put in this round; the
+  code matches the old trim on every code point; 13.81 ms worst at 262,144 characters, bound 50). Fix 1 general-purpose
+  opus high `aeecbe64995c368a3` dispatched 18:58 → `fix1-report.md`, brief `fix1-brief.md`.
 - FD-21 · Patient page (thin) (std) — worktree `agent-a427d6208c886db2b` (branch `worktree-agent-a427d6208c886db2b`),
   base `288adf2`. Implement `a427d6208c886db2b` done 18:44: `cbc76cd`, gate green (web 152/152); Conversations seen
   only empty (`report.md`). Review `reviewer` `a27edeca25ece159e` dispatched 18:46 → `review.md`, brief `review-brief.md`,
@@ -54,7 +56,7 @@ Next steps:
 3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
    first (FD-22 checked 17:34: the contract's `gate/send.ts` is `gate/gate.ts`; `auth/pins.ts` and `handover/index.ts`
-   already call `sendToNumber`, settled in its brief). In review: FD-96, FD-29, FD-21. Ready next, in order:
+   already call `sendToNumber`, settled in its brief). In review: FD-29, FD-21; FD-96 in fix. Ready next, in order:
    FD-97 (brand, std) and FD-98 (SEC): briefs ready in `.agents/FD-97/brief.md` and `.agents/FD-98/brief.md`;
    replace `BASE_SHA` and `MERGED_UP_TO` at dispatch. Then FD-23–FD-26, FD-92 and on, by their dependencies. FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-62, FD-90–FD-95 (FD-95 added 16:44, `0da2f48`) (M4b integrated 13:4x). Next to write: M5 onward (FD-63+),
@@ -112,7 +114,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-20 | Patients list, filters, record panel | done | 2026-11-10 17:20 | 2026-11-10 18:22 |
 | FD-21 | Patient page (thin) | review | 2026-11-10 18:33 | |
 | FD-95 | Mock Dentrix: lapsed patients for Dormant and Reactivation | done | 2026-11-10 17:20 | 2026-11-10 17:55 |
-| FD-96 | Opt-out words past the 256-character guard | review | 2026-11-10 18:20 | |
+| FD-96 | Opt-out words past the 256-character guard | fix | 2026-11-10 18:20 | |
 | FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | done | 2026-11-10 17:34 | 2026-11-10 18:31 |
 | FD-23 | Reply-time promises in business minutes; teams and labels API | done | 2026-11-10 12:38 | 2026-11-10 13:19 |
 | FD-24 | Inbox API | todo | | |
