@@ -1682,6 +1682,119 @@ import); FD-3's `lib/time.ts`, `practice/profile.ts`, `practice/hours.ts`; FD-12
 (`forRole('pms')`); FD-5's `audit/index.ts`; `server/src/db/settings.ts`; FD-4's `web/src/app/nav.ts`, `routes.tsx`
 and theme tokens.
 
+### FD-14 · Conversation core (patient and operations kinds), teams, labels
+
+**Risk:** std · **Depends on:** FD-2, FD-3, FD-6 · **Migration:** `010_conversations.sql`
+
+**Task.** The data core of the one inbox (spec §6.3, §6.4 "One queue"): conversations of kind `patient` — one thread per
+channel and patient address — or `operations` — an exception, approval, callback or delivery item such as the morning
+huddle — with their messages (message, private note, draft, call turn), an append-only event log, teams with members,
+and labels. One server module writes these tables; channels (FD-15), the send gate (FD-16), WhatsApp (FD-22), promises
+(FD-23), the inbox API (FD-24), the assistant (FD-30) and the exception engine (FD-54) all go through it, so the rules
+live in one place. No routes and no screens (FD-23 adds the teams and labels API, FD-24 the inbox API). The leads core
+keeps running beside it until FD-22. The Atlantic teams are seeded by FD-33; tests use invented teams.
+
+**Schema** (`010_conversations.sql`; every time column is written by the code from the clock — no `'now'` defaults):
+- `teams(id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, name TEXT NOT NULL, created_at TEXT NOT NULL)`;
+  `team_members(team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE, staff_id INTEGER NOT NULL REFERENCES
+  agents(id), is_lead INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (team_id, staff_id))`.
+- `labels(id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, name TEXT NOT NULL, color TEXT NOT NULL, created_at TEXT
+  NOT NULL)`; `conversation_labels(conversation_id INTEGER NOT NULL REFERENCES conversations(id), label_id INTEGER NOT
+  NULL REFERENCES labels(id) ON DELETE CASCADE, PRIMARY KEY (conversation_id, label_id))`.
+- `conversations(id INTEGER PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('patient','operations')), channel TEXT
+  CHECK (channel IN ('whatsapp','sms','email','webchat','voice','social','form')), address TEXT, patient_id TEXT,
+  identity TEXT NOT NULL DEFAULT 'unknown' CHECK (identity IN ('unknown','unverified','verified')), ops_type TEXT,
+  ops_ref TEXT, title TEXT, payload TEXT NOT NULL DEFAULT '{}', status TEXT NOT NULL DEFAULT 'open' CHECK (status IN
+  ('open','snoozed','resolved')), snoozed_until TEXT, priority TEXT NOT NULL DEFAULT 'normal' CHECK (priority IN
+  ('urgent','high','normal','low')), team_id INTEGER REFERENCES teams(id), assignee_id INTEGER REFERENCES agents(id),
+  assistant TEXT NOT NULL DEFAULT 'on' CHECK (assistant IN ('on','paused','off')), assistant_paused_until TEXT,
+  promise_kind TEXT CHECK (promise_kind IN ('first_reply','next_reply','resolution','approval','callback','due')),
+  promise_due_at TEXT, promise_breached_at TEXT, last_inbound_at TEXT, last_outbound_at TEXT, last_activity_at TEXT NOT
+  NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, CHECK ((kind = 'patient' AND channel IS NOT NULL AND address
+  IS NOT NULL AND ops_type IS NULL) OR (kind = 'operations' AND channel IS NULL AND address IS NULL AND ops_type IS NOT
+  NULL)))`; unique `(channel, address) WHERE kind = 'patient'`; unique `(ops_ref) WHERE kind = 'operations' AND status
+  != 'resolved' AND ops_ref IS NOT NULL`; indexes on `(status, priority, last_activity_at)` and `(patient_id)`. The
+  promise columns are FD-23's to fill; `identity` is FD-29's.
+- `conversation_messages(id INTEGER PRIMARY KEY, conversation_id INTEGER NOT NULL REFERENCES conversations(id), kind
+  TEXT NOT NULL CHECK (kind IN ('message','note','draft','call_turn')), direction TEXT NOT NULL CHECK (direction IN
+  ('in','out','internal')), author_kind TEXT NOT NULL CHECK (author_kind IN
+  ('patient','staff','break_glass','assistant','workflow','system')), author_id INTEGER REFERENCES agents(id), body TEXT
+  NOT NULL, subject TEXT, media TEXT NOT NULL DEFAULT '[]', provider_message_id TEXT, delivery TEXT CHECK (delivery IN
+  ('pending','sent','delivered','read','failed','blocked')), draft_state TEXT CHECK (draft_state IN
+  ('pending','sent','discarded')), created_at TEXT NOT NULL, updated_at TEXT NOT NULL)` with CHECKs: a `note` or
+  `draft` is `internal` and never authored by the patient; a `draft` has a `draft_state`, nothing else does; an `in`
+  message or call turn is authored by the patient; an `out` message has a `delivery`; `author_id` is set exactly when
+  the author is staff. Unique `(conversation_id, provider_message_id) WHERE provider_message_id IS NOT NULL`; index
+  `(conversation_id, id)`.
+- `conversation_events(id INTEGER PRIMARY KEY, conversation_id INTEGER NOT NULL REFERENCES conversations(id), at TEXT
+  NOT NULL, actor_kind TEXT NOT NULL CHECK (actor_kind IN ('staff','break_glass','assistant','workflow','system',
+  'patient')), actor_id INTEGER, type TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '{}')` with `BEFORE UPDATE` and `BEFORE
+  DELETE` triggers raising `conversation_events is append-only`.
+
+**Interfaces produced** (`server/src/conversations/`: `core.ts`, `teams.ts`, `types.ts`; enums and row types in
+`server/src/contracts/conversations.ts` + the barrel line):
+```ts
+export type Channel = 'whatsapp' | 'sms' | 'email' | 'webchat' | 'voice' | 'social' | 'form';
+export type Actor = { kind: 'staff'; id: number } | { kind: 'break_glass' } | { kind: 'assistant' } | { kind: 'workflow'; key: string } | { kind: 'system' } | { kind: 'patient' };
+export interface InboundMessage { channel: Channel; address: string; body: string; subject?: string | null;
+  media?: MediaRef[]; provider_message_id?: string | null; kind?: 'message' | 'call_turn' }
+export interface InboundResult { conversation: ConversationRow; message: MessageRow | null; created: boolean; reopened: boolean; duplicate: boolean }
+export function recordInbound(db: Db, m: InboundMessage): InboundResult;           // finds or creates the thread; reopens resolved or snoozed
+export function recordOutbound(db: Db, conversationId: number, m: { body: string; subject?: string | null; media?: MediaRef[];
+  author: Actor; delivery: 'pending' | 'sent' | 'blocked' | 'failed'; provider_message_id?: string | null; kind?: 'message' | 'call_turn' }): MessageRow;
+export function setDelivery(db: Db, messageId: number, delivery: MessageRow['delivery'], providerMessageId?: string): void;
+export function addNote(db: Db, conversationId: number, body: string, author: Actor): MessageRow;
+export function addDraft(db: Db, conversationId: number, body: string, author: Actor): MessageRow;
+export function settleDraft(db: Db, messageId: number, state: 'sent' | 'discarded', actor: Actor): void; // once; a second settle throws
+export function openOperationsItem(db: Db, item: { ops_type: string; ops_ref?: string | null; title: string; payload: unknown;
+  priority?: Priority; team_key?: string | null }, actor: Actor): { conversation: ConversationRow; created: boolean }; // an open item with the same ops_ref is returned, not duplicated
+export function updateConversation(db: Db, id: number, patch: { status?: ConversationStatus; snoozed_until?: IsoTime | null;
+  priority?: Priority; team_id?: number | null; assignee_id?: number | null; assistant?: 'on' | 'paused' | 'off';
+  assistant_paused_until?: IsoTime | null; patient_id?: string | null; identity?: Identity }, actor: Actor): ConversationRow; // one event per changed field
+export function addLabel(db: Db, conversationId: number, labelKey: string, actor: Actor): void;    // idempotent
+export function removeLabel(db: Db, conversationId: number, labelKey: string, actor: Actor): void;
+export function getConversation(db: Db, id: number): ConversationRow | null;
+export function listMessages(db: Db, conversationId: number, opts?: { before?: number; limit?: number }): MessageRow[];
+export function listEvents(db: Db, conversationId: number): EventRow[];
+// teams.ts
+export function createTeam(db: Db, t: { key: string; name: string }): TeamRow;
+export function setTeamMembers(db: Db, teamId: number, members: { staff_id: number; is_lead?: boolean }[]): void;
+export function listTeams(db: Db): (TeamRow & { members: { staff_id: number; is_lead: boolean }[] })[];
+export function teamsOf(db: Db, staffId: number): TeamRow[];
+export function createLabel(db: Db, l: { key: string; name: string; color: string }): LabelRow;
+export function listLabels(db: Db): LabelRow[];
+export class ConversationError extends Error { constructor(readonly code: 'invalid_address' | 'not_found' | 'not_staff' | 'already_settled' | 'unknown_label' | 'unknown_team') }
+```
+Rules: addresses arrive normalised and are checked per channel — whatsapp, sms and voice E.164 (FD-3's `lib/phone.ts`
+pattern), email lower-case with one `@`, webchat, social and form an opaque id of 1–128 characters; anything else is
+`invalid_address`. Every write runs in one transaction with its event. Event `type`s: `created`, `reopened`, `status`,
+`priority`, `team`, `assignee`, `assistant`, `identified` (patient or identity set), `label_added`, `label_removed`,
+`note`, `draft`, `draft_settled`; `detail` holds ids, keys and enum values only — never message text, names, phone
+numbers or emails. Notes and drafts never move `last_inbound_at` or `last_outbound_at`; every message, note and draft
+moves `last_activity_at`. Only active staff can be assignees (`not_staff` otherwise; the owner has no staff row).
+
+**Acceptance tests** (real database).
+- `conversations/core.test.ts` › "one patient conversation per channel and address" (two SMS from one number → one
+  conversation, two messages; the same number on WhatsApp → a second conversation); › "an inbound message reopens a
+  resolved or snoozed conversation" (`reopened` event); › "a repeated provider message id is a duplicate and writes
+  nothing"; › "addresses must be normalised for their channel" (`6025550142` on sms and `Jane@Example.com` on email are
+  `invalid_address`; `+16025550142`, `jane@example.com` pass); › "an open operations item is not duplicated by its
+  source reference" (same `ops_ref` twice → one item; after resolving, the same `ops_ref` opens a new one);
+  › "every change writes one event with its actor and no message text" (status, priority, team, assignee, assistant,
+  identity, labels; a note whose body is `Call Jane Doe at +16025550142` leaves no event detail containing either);
+  › "events are append-only" (UPDATE and DELETE throw `conversation_events is append-only`); › "the database refuses
+  inconsistent rows" (raw INSERTs: a patient conversation with no channel, an operations item with a channel, a note
+  with direction `in`, an inbound message authored by staff, a draft without `draft_state` — each throws);
+  › "only active staff can be assigned"; › "notes and drafts are not patient activity, and a draft settles once";
+  › "times come from the clock" (frozen clock + a +2 day demo offset → `created_at`, `last_activity_at` and the event's
+  `at` are practice time).
+- `conversations/teams.test.ts` › "teams keep their members and leads"; › "label keys are unique and attach once".
+
+**File map.** `server/migrations/001_init.sql` (`leads`, `messages`, `lead_events` and the append-only trigger
+pattern); `server/src/db/leads.ts` (the existing core's style: transactions with their events); `server/src/db/core.ts`
+(`tx`, `nowIso`); FD-3's `lib/phone.ts` and `lib/clock.ts`; FD-6's staff columns on `agents` (`role`, `active`); FD-2's
+contracts barrel.
+
 ## Remaining contracts
 
 Written before each dispatch, in this file, in the format above.
@@ -1690,6 +1803,8 @@ Written before each dispatch, in this file, in the format above.
 
 Cross-task facts found while writing the contracts above; each goes into the named task's contract.
 
+- FD-87 (demo reset): `conversation_events` and `audit_log` are append-only by trigger; a reset that removes demo
+  rows must say how (e.g. drop and re-create the trigger inside its transaction) and must never touch non-demo rows.
 - FD-58 (demo time): the web formats relative times ("9m ago") against the browser clock, so with a demo offset it
   must learn the server's offset (e.g. in `GET /api/auth/me`) and add it.
 - FD-33 / FD-8 holidays: the practice profile ships with no holidays and the mock Dentrix schedules every weekday; if
