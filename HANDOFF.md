@@ -3,7 +3,7 @@ status: paused
 phase: FD · M1 Practice system and channels → M2 Patients
 next: paused at the user's 23:43 request; FD-25 and FD-98 reviews finish, then GitHub (target: Needs you)
 tests: main · server 1158 passed | 3 todo · web 109/109 · smoke 2/2 (2026-11-10 23:05, full gate 12 at 111724c)
-updated: 2026-11-10 23:49 +04
+updated: 2026-11-10 23:50 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -46,8 +46,14 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   saved to `report.md`; brief `brief.md` (filled 23:15, with what FD-92 and FD-100 changed in its files), `contract.md`
   equal to the plan's section. Implement `a88d48216720ad99a` done 23:24: `ca2d31b` (2 commits, 5 test and plant files;
   scan finds the 3 provider modules, no real import outside the registry; 3 plants; gate green, server 1161 passed |
-  3 todo) (`report.md`). Review (SEC) general-purpose opus high `a78d5c5ccf14428c0` dispatched 23:26 → `review.md`, brief
-  `review-brief.md`, plants in `~/Developer/fd98-plants`.
+  3 todo) (`report.md`). Review `a78d5c5ccf14428c0` 23:50 CHANGES REQUIRED (`review.md`): B1 blocker, discovery
+  misses `export default` (and `export /* c */ function`), fail-open for the next provider; M1 major, a comment inside
+  an import (an apostrophe or parentheses in braces, between `from` and the specifier, inside `import( )`) hides it, so
+  flag every relative specifier that resolves to a provider module; m1 no-space forms and `createRequire`; m2 comments
+  overclaim what the registry check catches. Fine: the registry hands out no provider (the two testers only GET
+  `/account`), shipped plants 70/70, N1–N3 right, gate green. For FD-30: keep `      stopping.abort();\n` in
+  `wa/inbound.ts` (plant `inbound-stop-no-abort`). Pushed 23:50 as `task/fd-98`. Paused: fix 1 (SEC, 2 rounds at most)
+  not dispatched; next, write `fix1-brief.md` from `review.md` and dispatch general-purpose opus high in the branch.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1), FD-19 (`04e8725`), FD-16 (`57cfd9e`), FD-95 (`b226aa6`), FD-20 (`238bd2e`, then `472c47e` for its re-review's minor B), FD-22
   (`288adf2`), FD-21 (`f760be9`), FD-96 (`a15c708`; its quick gate's 12 load timeouts passed on re-run), FD-97 (`10faa5e`), FD-24 (`d0f972d`), FD-29 (`9dfa57c`), FD-100
@@ -67,7 +73,7 @@ Next steps:
 3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
    first (FD-22 checked 17:34: the contract's `gate/send.ts` is `gate/gate.ts`; `auth/pins.ts` and `handover/index.ts`
-   already call `sendToNumber`, settled in its brief). In build: FD-25 (review), FD-98 (review). Paused: nothing new starts (see Resume here). Ready next, in order:
+   already call `sendToNumber`, settled in its brief). In build: FD-25 (review). FD-98 waits for fix 1. Paused: nothing new starts (see Resume here). Ready next, in order:
    - FD-101 (SEC, contract `6fda769`), ready now (FD-99 is in). Brief drafted 22:36 in `.agents/FD-101/brief.md` (fill
      `BASE_SHA`, `MERGED_UP_TO`; `contract.md` extracted; FD-99's N1 carried in 23:45): general-purpose opus high with its
      own worktree.
