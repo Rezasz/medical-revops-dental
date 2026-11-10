@@ -1652,6 +1652,7 @@ export interface Slot { date: LocalDate; start: LocalTime; end: LocalTime; provi
   block_id: string; block_kind: BlockKind; matches_preference: boolean }
 export interface SlotContext { rules: SchedulingRules; profile: PracticeProfile; providers: Provider[]; now: Date }
 export function findSlots(free: readonly FreeInterval[], req: SlotRequest, ctx: SlotContext): Slot[];
+// FD-29 adds isSlotAllowed(free, slot, type, ctx) here: a slot findSlots could offer, ignoring rank, spread and max_offers
 // openTime.ts — pure
 export interface OpenTime { provider_id: string; minutes: number; intervals: { start: LocalTime; end: LocalTime; block_kind: BlockKind }[] }
 export function openChairTime(free: readonly FreeInterval[], date: LocalDate, ctx: Omit<SlotContext, 'providers'>): OpenTime[];
@@ -3330,6 +3331,171 @@ export function startErrorText(code: string): string;
 `GET /api/patients`; FD-24's `server/src/inbox/actions.ts`, `routes/inbox.ts` and its tests; FD-16's `conversationFor`;
 FD-18's `crm/read.ts`; FD-22's channel registry; FD-5's `audit/`.
 
+### FD-29 · Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers
+
+**Risk:** SEC · **Depends on:** FD-12, FD-14, FD-18, FD-28 · **Migration:** none
+
+**Task.** Everything the assistant can do, as one catalog of actions (spec §6.6 "Action catalog", "Scheduling actions
+enforce the rules"; §11 "Identity"): built-in actions on the conversation and practice-system actions wrapped by the
+app. Each action declares read or write, the identity tier and channel it needs, validates its input, supports
+dry-run, and gives the model only what it may see. The model never books a raw slot: `find_slots` returns at most three
+signed options and booking re-validates the slot against the rules and Dentrix. FD-30's engine offers `actionsFor` to
+the model and runs `runAction`; later tasks add their actions one line each (knowledge lookup FD-39, waitlist offers
+FD-31, treatment reasons FD-49, other connectors' allowlisted tools FD-83).
+
+**Files.**
+- Create (`server/src/actions/`): `catalog.ts` (`ACTIONS`, one per line; `actionsFor`), `run.ts` (`runAction`),
+  `identity.ts`, `slots.ts`, `redact.ts`, `builtin.ts`, `pms.ts`, `texts.ts` (fixed hints and texts), each with a test;
+  `plants/actions.plants.json`.
+- Modify: `server/src/contracts/` (an `actions.ts` with the shared types + the barrel line); FD-28's
+  `scheduling/slots.ts` (`isSlotAllowed`).
+
+**Interfaces produced.**
+```ts
+// contracts/actions.ts
+export type IdentityTier = 'unknown' | 'unverified' | 'verified';           // the conversation's `identity`
+export type ChannelClass = 'phone' | 'other';                               // phone: sms, whatsapp, voice
+export type ActionErrorCode = 'not_allowed' | 'identity_required' | 'needs_dob' | 'locked' | 'not_found' | 'invalid'
+  | 'conflict' | 'expired' | 'unavailable' | 'existing_record';
+export type ActionResult<O = unknown> = { ok: true; value: O; say?: string } | { ok: false; error: ActionErrorCode; hint: string };
+export interface ActionTrace { name: string; dry_run: boolean; args: unknown /* masked */; result: unknown /* as the model saw it */; ms: number }
+// actions/catalog.ts
+export interface ActionDef<I extends z.ZodObject = z.ZodObject, O = unknown> {
+  name: string; kind: 'read' | 'write'; description: string; input: I;
+  allowed(c: { tier: IdentityTier; channel: ChannelClass; kind: 'patient' | 'operations' }): boolean;
+  run(ctx: ActionContext, input: z.infer<I>): Promise<ActionResult<O>> }
+export interface ActionContext { deps: AppDeps; conversation: ConversationRow; actor: Actor; now: Date; dryRun: boolean; signal?: AbortSignal }
+export const ACTIONS: Record<string, ActionDef>;
+export function actionsFor(c: ConversationRow): { name: string; description: string; input_schema: unknown }[]; // z.toJSONSchema
+// actions/run.ts
+export function runAction(deps: AppDeps, conversationId: number, name: string, rawInput: unknown,
+  opts: { actor: Actor; dryRun: boolean; signal?: AbortSignal }): Promise<ActionResult & { trace: ActionTrace }>;
+// actions/identity.ts
+export function channelClass(channel: Channel | null): ChannelClass;
+export function identify(deps: AppDeps, conversationId: number): ConversationRow;  // FD-30 calls it at the start of a turn
+export function verifyIdentity(deps: AppDeps, conversationId: number, claim: { first_name?: string; last_name?: string;
+  date_of_birth: LocalDate }): { ok: true; patient_id: string } | { ok: false; error: 'no_match' | 'locked' | 'not_allowed' };
+// actions/slots.ts
+export function signSlot(key: Buffer, s: SignedSlot): string;
+export function verifySlot(key: Buffer, slotId: string, conversationId: number, nowMs: number): SignedSlot | null;
+export interface SignedSlot { v: 1; conversation_id: number; type: AppointmentType; date: LocalDate; start: LocalTime; end: LocalTime;
+  provider_id: string; operatory_id: string; block_id: string; expires_ms: number }
+export function slotLabel(s: Pick<SignedSlot, 'date' | 'start'>, providerName: string): string; // 'Tue, Nov 12 at 9:00 AM with Dr. Ashtiani'
+export function slotKey(settingsKey: Buffer): Buffer;   // HKDF-SHA256(settingsKey, info 'slot-signing'), 32 bytes
+// actions/redact.ts
+export interface ModelOverview { first_name: string; upcoming: { appointment_id: string; label: string; type: string;
+  status: string }[]; last_visit: LocalDate | null; recall: { type: string; due: LocalDate } | null; open_treatment: string[];
+  insurance: { carrier: string; plan_type: string } | null; preferred_channel: string; preferred_language: string;
+  has_balance: boolean; has_medical_alert: boolean }
+export function overviewForModel(o: ToolOutput<'pms', 'get_patient_overview'>, extra: { plans: TreatmentPlan[];
+  balance: Balance | null; providerNames: Record<string, string> }): ModelOverview;  // the redaction below
+export function maskArgs(name: string, args: unknown): unknown;            // for the trace
+// scheduling/slots.ts (FD-28's file)
+export function isSlotAllowed(free: readonly FreeInterval[], slot: Pick<Slot, 'date' | 'start' | 'end' | 'provider_id' |
+  'operatory_id' | 'block_id'>, type: AppointmentType, ctx: SlotContext): boolean; // one findSlots could offer, ignoring rank, spread and max_offers
+```
+
+**The catalog** (input fields; who may call it — any tier unless said; `phone`/`other` is the channel class):
+| Action | Kind | Input | May call |
+|---|---|---|---|
+| `add_note` | write | `body` 1–2000 | any |
+| `add_label` | write | `label` (an existing key) | any |
+| `set_priority` | write | `priority` | any |
+| `hand_off` | write | `team` (key), `summary` 1–1000, `priority?` | any |
+| `check_insurance_participation` | read | `carrier`, `plan_type?` | any |
+| `find_slots` | read | `type`, `from?`, `to?` (span ≤ 14 days, default the next 14), `prefer?` (FD-28's), `exclude_slot_ids?` | any |
+| `register_new_patient` | write | `first_name`, `last_name`, `date_of_birth`, `email?` | `phone`, tier `unknown` |
+| `verify_identity` | read | `first_name?`, `last_name?`, `date_of_birth` | `phone`, tier `unverified` or `verified` |
+| `text_number_on_file` | write | `phone` (E.164 or 10 US digits) | `other` |
+| `get_patient_overview` | read | — | `verified` |
+| `book_slot` | write | `slot_id` | `verified` |
+| `reschedule_visit` | write | `appointment_id`, `slot_id` | `verified` |
+| `cancel_visit` | write | `appointment_id`, `reason?` (≤ 200) | `verified` |
+| `confirm_visit` | write | `appointment_id` | `verified` |
+| `add_to_waitlist` | write | `type`, `prefer?` | `verified` |
+| `create_records_request` | write | `what` (`records`, `xrays`, `both`), `send_to?` (≤ 200) | `verified` + last name and date of birth confirmed in the last 30 minutes |
+Operations items get no actions. Every action works on the conversation's own patient; the model never passes a
+`patient_id`.
+
+**Rules.**
+- **Tiers** (`identify`, reading FD-18's mirror with `findCrmPatientsByAddress`): on `phone` channels, a number on file
+  for exactly one patient → that patient linked, `verified`; for several (a household) → `unverified`, no patient
+  linked, until `verify_identity` with first name and date of birth picks exactly one; for none → `unknown`. On `other`
+  channels the conversation is `unverified` and never linked automatically, even when the address is on file.
+  `identify` changes the conversation only through FD-14's `updateConversation` (actor `assistant`) and keeps a link
+  staff made.
+- **verify_identity**: names compare whole, case- and accent-folded; the date of birth exactly. Every check writes one
+  `identity_check` event (detail `{ result: 'match' | 'no_match', fields }` — field names, never values). Three
+  `no_match` in a practice day → `locked` for the rest of that day (the engine hands off). A failed answer never says
+  which field was wrong. With a linked patient, `last_name` + `date_of_birth` matching it records the confirmation
+  `create_records_request` needs.
+- **register_new_patient** writes through `forRole('pms').register_new_patient` with the conversation's phone; it links
+  the patient and sets `verified` only when Dentrix created the record. An existing record (same name and date of birth)
+  links nothing and answers `existing_record` with the hint to say a team member will follow up and hand off to the
+  front office — never "you are already a patient".
+- **text_number_on_file**: when the number is on file for some patient and no such text went to it this practice day,
+  sends `TEXT_ON_FILE` (texts.ts: "This is {practice}'s virtual assistant. You asked about your visit — reply to this
+  text and we'll help.") through FD-16's gate to an SMS conversation for that number (`conversationFor`, kind
+  `proactive`, author `assistant`). Whatever happens, the answer is the same: `{ ok: true, value: {}, say: "If that number
+  is in our records, we've just texted it — reply there." }`.
+- **find_slots** calls FD-28's `findSlotsFor` (at most `max_offers` 3) and answers `{ options: { slot_id, label }[] }`
+  — no provider ids, operatories or blocks. A slot id is `base64url(payload).base64url(HMAC-SHA256(slotKey, payload))`,
+  payload the canonical JSON of `SignedSlot`, valid 30 minutes of real time (`realNowMs`, not demo time) and bound to
+  the conversation and the type. `exclude_slot_ids` that verify are passed on as FD-28's `exclude`.
+- **book_slot / reschedule_visit** verify the slot id (constant-time compare; any failure → `expired` with the hint to
+  offer new times — tampered and foreign ids read the same), then re-read Dentrix's free intervals for that date and
+  provider and require `isSlotAllowed`; then write with `idempotency_key` = `slot:` + the first 32 hex of SHA-256(slot
+  id), so a retried turn books once. Dentrix's overlap refusal → `conflict` ("that time was just taken"). The answer is
+  `{ booked: { appointment_id, label } }`.
+- **reschedule / cancel / confirm** first check the appointment belongs to the linked patient (`get_appointments`);
+  another patient's id or an unknown one → `not_found`, the same answer.
+- **Redaction** (`overviewForModel`, also the shape of `get_patient_overview`'s answer): first name; upcoming visits
+  (id, label, type label, status); last visit date; recall due and type; open treatment as descriptions only; insurance
+  carrier and plan type; preferred channel and language; `has_balance` and `has_medical_alert` booleans. Never balance
+  amounts, fees, note text, medical-alert details, date of birth, address, phone, email or member id.
+- **Dry-run**: every check runs (input, tier, channel, slot signature, re-validation with fresh reads); writes, sends,
+  events and conversation changes do not. A write answers the shape it would have, plus `dry_run: true`;
+  `text_number_on_file` sends nothing and says the same sentence.
+- **Errors**: input that fails its schema → `invalid` with the field names; a tier or channel refusal → `not_allowed`,
+  `identity_required` or `needs_dob` before any connector call; `ConnectorResult` codes map `unavailable`/`timeout`/
+  `blocked`/`bad_output` → `unavailable`, `not_found` → `not_found`, `invalid_args` → `invalid`, `conflict` →
+  `conflict`, `not_allowed` → `not_allowed`; no connector → `unavailable`. Each code has one fixed English hint
+  (texts.ts) telling the model what to do next. An unknown action name → `invalid`.
+- **Trace and logs**: `runAction` returns `ActionTrace` with `maskArgs` (date of birth → `••••-••-••`; phone → its last
+  4; email → first letter + `…@domain`; names → first letter + `…`; free text → its length) and the result as the model
+  saw it. Logs carry the action name, outcome code and milliseconds only.
+
+**Acceptance tests** (real database; FD-7's `startMocks` with the Dentrix module of FD-9, FD-10 and FD-91; FD-12's
+registry; FD-18's mirror synced; FD-16's gate with a fake provider; frozen clock; invented patients added to the store
+where a case needs them).
+- `actions/identity.test.ts` › "a text from a number on file for one patient verifies and links that patient"; › "a
+  household number stays unverified until first name and date of birth pick one"; › "email, web chat, social and forms
+  are never verified, even when the address is on file"; › "three wrong answers lock verification for the day without
+  saying which field was wrong"; › "a records request needs last name and date of birth confirmed in the last 30
+  minutes"; › "a staff link is kept".
+- `actions/slots.test.ts` › "a slot id round-trips and binds its conversation and type"; › "a tampered, expired or
+  foreign slot id is refused the same way".
+- `actions/run.test.ts` › "every action refuses a tier or channel it does not allow, before any connector call"; ›
+  "find_slots offers at most three signed options with labels and nothing else"; › "booking re-validates against the
+  rules and Dentrix, and a slot id books once" (a time taken since the offer → `conflict`; the same call twice → one
+  appointment); › "reschedule, cancel and confirm touch only the linked patient's visits"; › "the overview the model sees
+  carries no amount, note text, medical-alert detail or contact detail"; › "registering links only a record Dentrix
+  created" (an existing patient's name and date of birth → `existing_record`, nothing linked or written); › "texting the
+  number on file says the same sentence either way and sends at most once a day"; › "dry-run checks everything and
+  writes nothing" (Dentrix store, messages, events and the conversation unchanged); › "errors reach the model as fixed
+  codes and hints, and logs carry no arguments"; › "trace arguments are masked".
+- `scheduling/slots.test.ts` (FD-28's) › "isSlotAllowed accepts what findSlots could offer and refuses the rest".
+- `plants/actions.plants.json` (≥ 8, each caught by one of the tests above): tier check skipped for `book_slot`; slot
+  signature compare skipped; slot conversation binding ignored; slot expiry ignored; balance amount kept in the
+  overview; `register_new_patient` links an existing record; `text_number_on_file` answers differently when the number
+  is unknown; dry-run writes the booking; appointment ownership check skipped; `verify_identity` lock never reached.
+
+**File map.** FD-12's `server/src/connectors/` (`registry.ts`, `forRole`, `ConnectorResult`); FD-9/FD-10's
+`integrations/contracts/pms.ts` (`PMS_TOOLS`, `find_patient`, `get_patient_overview`, writes with `idempotency_key`);
+FD-28's `server/src/scheduling/`; FD-18's `crm/read.ts`; FD-14's `conversations/core.ts`; FD-16's `gate/`
+(`sendThroughGate`, `conversationFor`); FD-3's `lib/clock.ts` (`realNowMs`), `practice/profile.ts`; FD-27's
+`assistant/guardrails/` for the plants runner.
+
 ## Remaining contracts
 
 Written before each dispatch, in this file, in the format above.
@@ -3382,6 +3548,9 @@ Cross-task facts found while writing the contracts above; each goes into the nam
      patient's first name equals `humanName`.
   5. An outbound over-flag (such as "Thanks, Dana.") hands off with `blocked_reply`; the patient is never left with no
      reply.
+  From FD-29: an action answer's `say` is sent verbatim instead of model text; FD-29's `identity_check` events get an
+  `EVENT_TEXT` line ("Identity check passed" / "Identity check failed"); `identify` runs at the start of every turn;
+  under the draft policy write actions run dry and the draft's note lists them for staff.
   From consultant decision 2 (`.agents/FD-27/consultant2.md`, 09:26):
   6. Item 1's scripted replies add "When you bite down — that's a cracked tooth.", "If it hurts to chew — it sounds
      like an abscess." (the dash split FD-27 removed) and "Lo más probable es que sea una infección."

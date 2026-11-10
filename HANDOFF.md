@@ -3,7 +3,7 @@ status: active
 phase: FD · M0 Foundation
 next: FD-27 narrow fix + re-review · FD-13 review · FD-10 build · then FD-53; FD-5 after FD-27
 tests: main · server 740/740 · web 104/104 · smoke 2/2 (2026-11-10 09:31, quick gate after FD-9 and FD-91)
-updated: 2026-11-10 09:38 +04
+updated: 2026-11-10 09:42 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -92,8 +92,8 @@ Next steps:
 4. Dispatch as dependencies merge, at most 3 build-running agents (re-read each contract's file map against main
    first): FD-9 and FD-13 after FD-7; FD-10 and FD-53 after FD-9; FD-5 (SEC) after FD-27; FD-6 and FD-11 after FD-5;
    FD-90 and FD-14 after FD-6; FD-12 after FD-9 + FD-11; FD-17 after FD-10 + FD-13; FD-28 after FD-12.
-5. Contracts in the plan: FD-1–FD-28, FD-53, FD-90, FD-91, FD-92. Next to write, in dispatch order: FD-29, FD-30,
-   then FD-31 onward.
+5. Contracts in the plan: FD-1–FD-29, FD-53, FD-90, FD-91, FD-92. Next to write, in dispatch order: FD-30, then
+   FD-31 onward.
 6. Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — published 08:00 (snapshot 07:59, FD-4 merged).
    Data script and page in `.agents/article/` (`python3 -I .agents/article/progress-data.py <out-dir> --print`; update
    its BRANCHES / MERGED_CODE first). To refresh: upload the 8 JSON files as assets, `set` each `datasets/<id>` with the
