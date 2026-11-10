@@ -3,7 +3,7 @@ status: active
 phase: FD · M0 Foundation → M1 Data and connectors
 next: FD-23 implementing · FD-12 SEC review · FD-90 SEC fix 1 · M4b contracts drafting
 tests: main · server 1003 passed | 3 todo · web 113/113 · smoke 2/2 (2026-11-10 12:36, quick gate after FD-14; last full gate 11:51 after FD-6)
-updated: 2026-11-10 12:43 +04
+updated: 2026-11-10 12:54 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -36,8 +36,9 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   `f1d5789`, gate green (server 983 passed | 3 todo, web 113, smoke 2), report `.agents/FD-90/report.md` (239,072 tokens,
   91 tool uses, 15.8 min). SEC review `a5e874ed990899aa8` 12:32: CHANGES REQUIRED (B1 the must-change
   hold bypassed by `/%61pi/…`; M1 the change route guesses outside the lockout; M2 the origin hook bypassed the same
-  way, predating FD-90; m1–m4; reviewer plants 0/2), decision at the end of `review.md`. Fix 1 (general-purpose opus
-  high, same worktree) id `af9db1eac926c231a`, dispatched 12:35 → `fix1-report.md`. README sign-in lines and the spec's accepted disclosure
+  way, predating FD-90; m1–m4; reviewer plants 0/2), decision at the end of `review.md`. Fix 1 `af9db1eac926c231a` done 12:53: 5 commits to
+  `178c2ab`, all 7 items red first, gate green (server 993 passed | 3 todo, web 115, smoke 2), plants passwords 19.
+  SEC re-review (general-purpose opus high) id `aa8e37940539e0a94`, dispatched 12:54 → `rereview.md`. README sign-in lines and the spec's accepted disclosure
   are mine at merge.
   FD-12 and FD-90 each add one line to `contracts/audit.ts` and `web/src/features/audit/labels.ts`: keep both at
   merge. New routes go in `server/test/access.ts` (FD-90: staff login PUBLIC, password change STAFF_MEMBER_ONLY,
@@ -94,7 +95,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-4 | Theme (light/dark), brand and navigation shell | done | 2026-11-10 07:12 | 2026-11-10 07:58 |
 | FD-5 | Audit log | done | 2026-11-10 09:58 | 2026-11-10 10:54 |
 | FD-6 | Staff, roles, break-glass owner, Atlantic staff seed | done | 2026-11-10 10:56 | 2026-11-10 11:50 |
-| FD-90 | Staff password sign-in and team management | fix | 2026-11-10 11:55 | |
+| FD-90 | Staff password sign-in and team management | review | 2026-11-10 11:55 | |
 | FD-91 | Mock Dentrix visit history before the window | done | 2026-11-10 08:46 | 2026-11-10 09:30 |
 | FD-7 | Mocks process skeleton and in-process harness | done | 2026-11-10 08:27 | 2026-11-10 09:03 |
 | FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | done | 2026-11-10 06:34 | 2026-11-10 07:09 |
