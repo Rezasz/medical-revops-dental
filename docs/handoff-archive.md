@@ -2,6 +2,61 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 01:03
+
+FD-25's and FD-98's in-flight history before the move. Fix 1 of each now runs on the coding server from the PM's
+briefs.
+- FD-25 · Inbox web: list and thread (std) — branch `task/fd-25` (Mac worktree `agent-ac20f4fe2b0688c16`), base
+  `cf9a81f`, HEAD `1dfc14c`. Implement `ac20f4fe2b0688c16` 23:38: 2 commits, 17 web files, gate green, web 128/128
+  (`report.md`). Review `a45e3a69ef3e71d79` 23:56 CHANGES REQUIRED (`review.md`; plants 8/8, gate green, merge-tree
+  clean):
+  - F1 major: `mergeEntries` breaks ties by first-seen order, so "Load earlier" puts an older entry after newer ones
+    of the same instant and the reader drifts. Keep each page's own order on ties, and add a test with a tie across
+    the page boundary.
+  - F2: the selector `.prow__what a` never matches; it should be `a.prow__what`.
+  - F3: no test pins when an attempt counts as answered (plant P8b survived).
+  - F4: taken, and the plan was amended 23:58: a `client_ref` names one payload.
+  - F5, follow-up: an operations card shows its title twice, because FD-24's `previewOf`
+    (`server/src/inbox/queries.ts:74`) makes the preview the title. The Mac plan had fix 1 take it, adding that file
+    and checking the design's card. PM ruling 6 overrode this: the fix is web only.
+
+  Fix 1 (std, 1 round) was not dispatched (paused). FD-26 follows FD-25.
+- FD-98 · Gate scan: provider modules reach only the registry; FD-22 re-review minors (SEC) — branch `task/fd-98`
+  (Mac worktree `agent-a88d48216720ad99a`), base `0a8370f`, HEAD `ca2d31b`. Implement `a88d48216720ad99a` 23:24:
+  2 commits, 5 test and plant files (`report.md`). Review `a78d5c5ccf14428c0` 23:50 CHANGES REQUIRED (`review.md`):
+  - B1 blocker: discovery misses `export default` (and `export /* c */ function`), so the next provider fails open.
+  - M1 major: a comment inside an import hides it. Flag every relative specifier that resolves to a provider module.
+  - m1: no-space forms and `createRequire` are missed.
+  - m2: comments overclaim what the registry check catches.
+  - Fine: shipped plants 70/70; the registry hands out no provider; N1–N3 are right.
+  - For FD-30: keep `      stopping.abort();\n` in `wa/inbound.ts`.
+
+  Fix 1 (SEC, 2 rounds at most) was not dispatched (paused).
+
+## Moved 2026-11-11 00:46
+
+The Mac session's pause note and resume steps. Steps 1–3 are done; step 4 now runs through the PM.
+- **Paused 23:45 at the user's request; every process here finished 23:56.** GitHub: `origin` is the private
+  `Rezasz/medical-revops-dental`, with `main`, `task/fd-25` and `task/fd-98` pushed. The user moves the project to the
+  coding server (/movetocs, project `medical-revops-dental`, `/home/coder/projects/medical-revops-dental`). The Mac copy
+  stays as it was, and /movetomac brings work back.
+- **Resume on the coding server**:
+  1. Copied by hand, not through git: `.agents/` and `brand-kit/`. The design screenshots travel inside `.agents/`, at
+     `.agents/design_handoff_medical_revops 2/`. Briefs, contracts and the plan name Mac paths. Read
+     `/Users/rezasahebozamani/Projects/Dental LeadDeck` as the project folder, and
+     `/Users/rezasahebozamani/Downloads/design_handoff_medical_revops 2` as that `.agents/` folder. Rewrite both in a
+     brief before dispatching it.
+  2. `pnpm install --frozen-lockfile`, then the full gate once, before any dispatch. Full gates ran in a separate
+     worktree on the Mac (`~/Developer/dental-gate`); make one on the server.
+  3. The task branches: `task/fd-25` and `task/fd-98` (the Mac's `worktree-agent-ac20f4fe2b0688c16` and
+     `worktree-agent-a88d48216720ad99a`). Each fix round runs in a fresh worktree of its branch.
+  4. Dispatch, at most 3 at once:
+     - FD-98 fix 1 (SEC; brief from its `review.md`);
+     - FD-25 fix 1 (std; brief from its `review.md`);
+     - FD-101 (SEC, ready: fill its brief's base).
+
+     Then Next steps 4.
+
 ## Moved 2026-11-11 00:42
 
 The answered Needs-you items and the move decision (done: `origin` is the product's repository, and `.agents/` and

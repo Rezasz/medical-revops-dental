@@ -25,67 +25,49 @@ multi-agent. 06:58 the user asked for a progress article (graphs of work done an
 published at https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (Next steps 6). Design and plan are committed. Spec-phase reports: `.agents/FD-spec/` (consultant.md, builder-check.md,
 reuse-map.md).
 
-**Paused 23:45 at the user's request; every process here finished 23:56.** GitHub: `origin` is the private
-`Rezasz/medical-revops-dental`, with `main`, `task/fd-25` and `task/fd-98` pushed. The user moves the project to the
-coding server (/movetocs, project `medical-revops-dental`, `/home/coder/projects/medical-revops-dental`); the Mac copy
-stays as it was, and /movetomac brings work back.
+**Paused 23:45 on the Mac. Resumed 2026-11-11 00:42 on the coding server** (`/home/coder/projects/medical-revops-dental`).
+- The Mac copy stays as it was; /movetomac brings work back.
+- `.agents/` and `brand-kit/` arrived by hand. This clone has only `origin`, no `prima` remote; left as is.
+- Briefs written before 00:42 name Mac paths; the PM's charter maps them.
+- A project manager now decides each dispatch (Decisions, 00:37; charter `.agents/PM/charter.md`).
 
-**2026-11-11 00:42 — resumed on the coding server** (`/home/coder/projects/medical-revops-dental`). Step 1 checked:
-`.agents/` and `brand-kit/` are here; this clone has only `origin` (no `prima` remote), left as is. A project manager
-now decides each dispatch (Decisions, 00:37; charter `.agents/PM/charter.md`). In flight:
-- install in main (done), then full gate 13 in `.claude/worktrees/gate` (detached) on `370b312` →
-  `.agents/full-gate-13.log`. The gate lives on the projects volume with the pnpm store: from `~/Developer`, another
-  volume, the offline install failed;
-- PM consult 1 (general-purpose, opus, xhigh; agent `a408d2ed124caa72e`, dispatched 00:45): hand-back →
-  `.agents/PM/consult-1.md`, progress `.agents/PM/progress.md`; it writes
-  `.agents/PM/state.md`, `decisions.md` and the briefs of the dispatches it orders.
+In flight (dispatched 01:03). Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs
+are in `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved
+to `<stage>-handback.md`; the implement stage drops the prefix.
+- **FD-98 fix 1** (SEC): general-purpose, opus, high; agent `ac733971225f9cb81`.
+  - Base `0a8370f`, fix base `ca2d31b`. Brief `fix1-brief.md`.
+  - On a clean hand-back: re-review 1 (general-purpose, opus, high; `rereview1-brief.md`).
+- **FD-25 fix 1** (std): implementer, sonnet, high; agent `a19ca2e22c25dc125`.
+  - Base `cf9a81f`, fix base `1dfc14c`. Brief `fix1-brief.md`.
+  - On a clean hand-back: re-review 1 (reviewer, sonnet, high; `rereview1-brief.md`).
+  - FD-26 follows FD-25.
+- **FD-101 implement** (SEC): general-purpose, opus, high; agent `a3faf1b2f1f27be80`.
+  - Base `5a9cae9`. Brief `brief.md`.
+  - On a clean hand-back: review (general-purpose, opus, high; `review-brief.md`). Its plant run takes ~30 min.
+- **The PM's first consult.**
+  - Its decisions are in `.agents/PM/consult-1.md`: the dispatch table, rulings 1–11 and the plan amendments.
+  - It ran to 295K tokens, so the next consult is a fresh PM.
+  - The plan amendments are written into the plan right after these dispatches.
+- **Full gate 13** on `370b312`: green by the load rule at 00:46 (`.agents/full-gate-13*.log`).
+  - Web 109/109, smoke 2/2; server 1163 passed | 3 todo.
+  - FD-99's re-read test timed out at 19 s; alone it takes 11.5 s. FD-101 splits it (PM ruling 9).
+  - The gate worktree is `.claude/worktrees/gate`: the projects volume holds the pnpm store, and `~/Developer` doesn't.
+- **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
+  The orchestrator's quick and full gates do too.
 
-Next: once gate 13 is green and consult 1 is back, make each worktree (`.claude/worktrees/fd-<n>`, branch
-`task/fd-<n>`) and dispatch the PM's table. Consult the PM on every non-clean verdict, agent question, red gate, short
-queue, milestone gate and every 4 merges; resume it by SendMessage while under ~120K, else a fresh PM from the charter,
-`state.md` and `decisions.md`.
+Next:
+1. **As each agent returns**, save its hand-back.
+   - A clean one goes straight to the next stage above. Fill in `{{FIX_BASE}}`, `{{FIX_HEAD}}` and `{{HEAD}}`.
+   - Anything else goes to a fresh PM: the charter, `state.md`, `decisions.md` and the last consult file.
+2. **Consult a fresh PM on:**
+   - an agent's question;
+   - a red gate;
+   - a queue with fewer than 3 ready dispatches;
+   - a milestone gate;
+   - every 4 merges.
 
-**Resume on the coding server** (the Mac session's steps)
-1. Copied by hand, not through git: `.agents/` and `brand-kit/`. The design screenshots travel inside `.agents/`, at
-   `.agents/design_handoff_medical_revops 2/`. Briefs, contracts and the plan name Mac paths. Read
-   `/Users/rezasahebozamani/Projects/Dental LeadDeck` as the project folder, and
-   `/Users/rezasahebozamani/Downloads/design_handoff_medical_revops 2` as that `.agents/` folder. Rewrite both in a
-   brief before dispatching it.
-2. `pnpm install --frozen-lockfile`, then the full gate once, before any dispatch. Full gates ran in a separate
-   worktree on the Mac (`~/Developer/dental-gate`); make one on the server.
-3. The task branches: `task/fd-25` and `task/fd-98` (the Mac's `worktree-agent-ac20f4fe2b0688c16` and
-   `worktree-agent-a88d48216720ad99a`). Each fix round runs in a fresh worktree of its branch.
-4. Dispatch, at most 3 at once:
-   - FD-98 fix 1 (SEC; brief from its `review.md`);
-   - FD-25 fix 1 (std; brief from its `review.md`);
-   - FD-101 (SEC, ready: fill its brief's base).
-   Then Next steps 4.
-
-In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
-- FD-25 · Inbox web: list and thread (std) — branch `task/fd-25` (Mac worktree `agent-ac20f4fe2b0688c16`), base
-  `cf9a81f`, HEAD `1dfc14c`. Implement `ac20f4fe2b0688c16` 23:38: 2 commits, 17 web files, gate green, web 128/128
-  (`report.md`). Review `a45e3a69ef3e71d79` 23:56 CHANGES REQUIRED (`review.md`; plants 8/8, gate green, merge-tree
-  clean):
-  - F1 major: `mergeEntries` breaks ties by first-seen order, so "Load earlier" puts an older entry after newer ones
-    of the same instant and the reader drifts. Keep each page's own order on ties, and add a test with a tie across
-    the page boundary.
-  - F2: the selector `.prow__what a` never matches; it should be `a.prow__what`.
-  - F3: no test pins when an attempt counts as answered (plant P8b survived).
-  - F4: taken, and the plan was amended 23:58: a `client_ref` names one payload.
-  - F5, follow-up: an operations card shows its title twice, because FD-24's `previewOf`
-    (`server/src/inbox/queries.ts:74`) makes the preview the title. Fix 1 takes it, adding that file and checking the
-    design's card.
-  Fix 1 (std, 1 round) is not dispatched (paused). FD-26 follows FD-25.
-- FD-98 · Gate scan: provider modules reach only the registry; FD-22 re-review minors (SEC) — branch `task/fd-98`
-  (Mac worktree `agent-a88d48216720ad99a`), base `0a8370f`, HEAD `ca2d31b`. Implement `a88d48216720ad99a` 23:24:
-  2 commits, 5 test and plant files (`report.md`). Review `a78d5c5ccf14428c0` 23:50 CHANGES REQUIRED (`review.md`):
-  - B1 blocker: discovery misses `export default` (and `export /* c */ function`), so the next provider fails open.
-  - M1 major: a comment inside an import hides it. Flag every relative specifier that resolves to a provider module.
-  - m1: no-space forms and `createRequire` are missed.
-  - m2: comments overclaim what the registry check catches.
-  - Fine: shipped plants 70/70; the registry hands out no provider; N1–N3 are right.
-  - For FD-30: keep `      stopping.abort();\n` in `wa/inbound.ts`.
-  Fix 1 (SEC, 2 rounds at most) is not dispatched (paused).
+The Mac-session history of FD-25 and FD-98 is archived ("Moved 2026-11-11 01:03"); the findings are in each
+`review.md`.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1), FD-19 (`04e8725`), FD-16 (`57cfd9e`), FD-95 (`b226aa6`), FD-20 (`238bd2e`, then `472c47e` for its re-review's minor B), FD-22
   (`288adf2`), FD-21 (`f760be9`), FD-96 (`a15c708`; its quick gate's 12 load timeouts passed on re-run), FD-97 (`10faa5e`), FD-24 (`d0f972d`), FD-29 (`9dfa57c`), FD-100
@@ -102,7 +84,8 @@ Next steps:
    agents; std tasks get 1 fix round, SEC tasks 2.
 2. On approval: `git merge --squash` into main, one commit with the report in the body and `Task: FD-N` last; remove
    the worktree and branch; quick gate `pnpm -r typecheck && pnpm -r test` → `.agents/FD-N/merge-gate.log`.
-3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
+3. Full gate in `.claude/worktrees/gate`, under the gate lock, after every SEC merge and every 3–4 merges (last: see
+   Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
    first (FD-22 checked 17:34: the contract's `gate/send.ts` is `gate/gate.ts`; `auth/pins.ts` and `handover/index.ts`
    already call `sendToNumber`, settled in its brief). In build: none (paused; see Resume here). FD-25 and FD-98 wait for fix 1. Ready next, in order:
@@ -135,13 +118,15 @@ Next steps:
 After a restart every agent listed above is dead: check `git worktree list` and each `progress.md`; keep a finished
 report, otherwise judge the partial diff in its worktree and re-dispatch or finish it.
 
-Environment (checked 06:00): permissions `defaultMode: auto`; a fresh worktree installs with
-`pnpm install --frozen-lockfile --offline` in 3 s and better-sqlite3 loads. Full gates run in the detached worktree
-`~/Developer/dental-gate` (`git -C ~/Developer/dental-gate checkout --detach <commit>`, then install, build, test).
-This repo was copied from `~/Projects/Prima LeadDesk`: its 16 copied worktree registrations pointed at Prima's real
-worktrees (a `git worktree remove` here would have deleted Prima's work), so they were moved to the session
-scratchpad; `git worktree list` now shows only this repo. The `.claude/worktrees/agent-*` folders dated Oct 24 are
-copies whose `.git` files point at Prima's repository: never run git inside them, never merge from them.
+Environment on the coding server (checked 2026-11-11 00:42):
+- Permissions are `defaultMode: auto`, with an hour's bash timeout.
+- A fresh worktree installs offline in about 4 s, and better-sqlite3 loads.
+- `/home/coder/projects` and `/home/coder` are separate volumes. Keep worktrees on the projects volume, where the pnpm
+  store is.
+- Full gates run in the detached `.claude/worktrees/gate`: `git -C <it> checkout --detach <commit>`, then install,
+  build and test under the gate lock.
+- The suite runs at about a third of the Mac's speed.
+- This clone has no `.claude/worktrees/agent-*` folders. The Mac copy's Oct 24 folders point at Prima's repository.
 
 ## Tasks
 
@@ -176,14 +161,14 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-95 | Mock Dentrix: lapsed patients for Dormant and Reactivation | done | 2026-11-10 17:20 | 2026-11-10 17:55 |
 | FD-96 | Opt-out words past the 256-character guard | done | 2026-11-10 18:20 | 2026-11-10 21:06 |
 | FD-97 | The brand kit in the web app: tokens, type, mark and icons | done | 2026-11-10 19:00 | 2026-11-10 21:13 |
-| FD-98 | Gate scan: provider modules reach only the registry; FD-22 re-review minors | active | 2026-11-10 23:15 | |
+| FD-98 | Gate scan: provider modules reach only the registry; FD-22 re-review minors | fix | 2026-11-10 23:15 | |
 | FD-99 | refreshPatient re-reads the visits the overview left out | done | 2026-11-10 22:19 | 2026-11-10 23:43 |
-| FD-101 | The mirror stores each phone number in one form | todo | | |
+| FD-101 | The mirror stores each phone number in one form | active | 2026-11-11 01:03 | |
 | FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | done | 2026-11-10 17:34 | 2026-11-10 18:31 |
 | FD-23 | Reply-time promises in business minutes; teams and labels API | done | 2026-11-10 12:38 | 2026-11-10 13:19 |
 | FD-24 | Inbox API | done | 2026-11-10 20:24 | 2026-11-10 21:26 |
 | FD-100 | Inbox access rules: staff link tiers, break-glass read only | done | 2026-11-10 21:42 | 2026-11-10 22:30 |
-| FD-25 | Inbox web: list and thread | active | 2026-11-10 23:13 | |
+| FD-25 | Inbox web: list and thread | fix | 2026-11-10 23:13 | |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | done | 2026-11-10 06:34 | 2026-11-10 09:56 |
 | FD-28 | Scheduling rules and slot finder | done | 2026-11-10 14:17 | 2026-11-10 15:09 |
@@ -259,12 +244,16 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 - [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and
   mocks). Not needed until the first deploy.
 - [ ] 2026-11-10 · An LLM key for the live Demo 1 run (FD-36's manual step): DeepInfra, which the plan uses until FD-83
-  (`LLM_PROVIDER=deepinfra`, `LLM_MODEL=google/gemini-3.1-flash-lite`). Copy it and say "key in clipboard"; I pipe it
-  into the local `.env` with pbpaste, never into a committed file. All tests use a scripted model, so the build does
-  not wait on it.
+  (`LLM_PROVIDER=deepinfra`, `LLM_MODEL=google/gemini-3.1-flash-lite`).
+  - This Linux server has no clipboard (`pbpaste`), so the PM recommends one of two routes (consult 1). Either you add
+    `DEEPINFRA_API_KEY=…` to `/home/coder/projects/medical-revops-dental/.env` yourself, or you leave it in a file
+    that I move into `.env` without printing it.
+  - It never goes into a committed file.
+  - All tests use a scripted model, so the build does not wait on it.
 
 ## Decisions
 - Moved to `docs/handoff-archive.md`, newest first ("Moved <time>"):
+  - 2026-11-11 00:46: the Mac session's pause note and resume steps (done; step 4 now runs through the PM).
   - 2026-11-11 00:42: the two answered Needs-you items and the 23:48 move to GitHub and the coding server (done).
   - 23:58: the 21:34 FD-25 access consultant's calls (in the plan, `852c16e`; its owner-writes-patients follow-up
     is open for FD-89).
