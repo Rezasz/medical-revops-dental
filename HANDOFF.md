@@ -1,7 +1,7 @@
 ---
 status: active
 phase: FD · M0 Foundation
-next: FD-1 · FD-8 · FD-27 running, then FD-2 · FD-3 · FD-4
+next: FD-1 · FD-8 · FD-27 running, then FD-2 · FD-4, then FD-3
 tests: baseline at fork · server 777/777 (+2 skipped) · web 104/104 · smoke 2/2 (2026-11-10 05:45)
 updated: 2026-11-10 06:34 +04
 ---
@@ -23,22 +23,25 @@ into it before its dispatch). Project rules: `CLAUDE.md`. Prima's own HANDOFF an
 multi-agent. Design and plan are committed. Spec-phase reports: `.agents/FD-spec/` (consultant.md, builder-check.md,
 reuse-map.md).
 
-In flight (dispatched from main at the plan commit; worktrees under `.claude/worktrees/`, path and branch in each
-report):
-- FD-1 · Remove the real-estate integrations — `implementer`; progress `.agents/FD-1/progress.md`.
-- FD-8 · PMS entities and mock Dentrix generator — `implementer`; progress `.agents/FD-8/progress.md`.
-- FD-27 · Guardrail detectors and plants runner (SEC) — `general-purpose`, opus, high; progress
-  `.agents/FD-27/progress.md`.
-Each hand-back is saved to `.agents/FD-N/report.md` before anything else. Uncommitted: nothing.
+In flight (dispatched 06:35 from main at `02d1e55`; worktree `.claude/worktrees/agent-<id>`, branch
+`worktree-agent-<id>`):
+- FD-1 · Remove the real-estate integrations — `implementer`, id `a7ab70267aa15d804`; progress
+  `.agents/FD-1/progress.md`.
+- FD-8 · PMS entities and mock Dentrix generator — `implementer`, id `ad85aaa91ce70a41d`; progress
+  `.agents/FD-8/progress.md`.
+- FD-27 · Guardrail detectors and plants runner (SEC) — `general-purpose`, opus, high, id `ac771065940d16022`;
+  progress `.agents/FD-27/progress.md`.
+Each hand-back is saved to `.agents/FD-N/report.md` before anything else. Uncommitted: HANDOFF.md (this note).
 
 Next steps:
 1. As each agent returns: save its report; dispatch the review in the same worktree (`reviewer` for FD-1 and FD-8;
    `general-purpose` opus high for FD-27, which also runs `plants/guardrails.plants.json`).
 2. On approval: `git merge --squash` into main, one commit with the report in the body and `Task: FD-N`; remove the
    worktree and branch; quick gate `pnpm -r typecheck && pnpm -r test`.
-3. Once FD-1 is merged: write the FD-2, FD-3 and FD-4 contracts into the plan (check their file lists for overlap)
-   and dispatch them; then follow the task index — each task as soon as its dependencies merge, at most 3
-   build-running agents, a full gate in `~/Developer/dental-gate` every 3–4 merges and after each SEC merge.
+3. Once FD-1 is merged: dispatch FD-2 and FD-4 (contracts already in the plan; they share no files), then FD-3
+   once FD-2 is merged. Re-read each contract's file map against the merged code first (FD-1 moves line numbers).
+   Then follow the task index — each task as soon as its dependencies merge, at most 3 build-running agents, a
+   full gate in `~/Developer/dental-gate` every 3–4 merges and after each SEC merge.
 
 After a restart every agent listed above is dead: check `git worktree list` and each `progress.md`; keep a finished
 report, otherwise judge the partial diff in its worktree and re-dispatch or finish it.

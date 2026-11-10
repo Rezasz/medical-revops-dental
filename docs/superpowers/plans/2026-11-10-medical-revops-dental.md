@@ -136,7 +136,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 |---|---|---|---|---|---|
 | FD-1 | Remove the real-estate integrations | M0 | std | — | 006 |
 | FD-2 | Contracts by area, route registry, union merge | M0 | std | FD-1 | — |
-| FD-3 | Clock, practice profile and local time, US phone region, fictional-data mode | M0 | std | FD-1 | — |
+| FD-3 | Clock, practice profile and local time, US phone region, fictional-data mode | M0 | std | FD-2 | — |
 | FD-4 | Theme (light/dark), brand and navigation shell | M0 | std | FD-1 | — |
 | FD-5 | Audit log | M0 | SEC | FD-2, FD-3, FD-27 | 007 |
 | FD-6 | Staff, roles, password sign-in, Atlantic staff seed | M0 | SEC | FD-4, FD-5 | 008 |
@@ -548,8 +548,268 @@ Tests use the fictional human name `Dana` (`humanName: 'Dana'`); the real name a
   diacritic stripping in `foldText`; drop the fever condition for swelling; empty the Spanish money list; drop the
   `$` amount pattern. The reviewer runs them; all must be `caught`.
 
+### FD-2 · Contracts by area, route registry, union merge
+
+**Risk:** std · **Depends on:** FD-1 · **Migration:** none
+
+**Task.** Make the shared API types and the route list safe for parallel work, with no behaviour change. Split
+`server/src/contracts.ts` into one file per area under `server/src/contracts/` and keep `contracts.ts` as a barrel,
+so every import path (server `./contracts.js`, web `@contracts`) stays as it is. Move route-module registration out of
+`app.ts` into a registry. Mark the list files for git's union merge, so two branches that each add an area or a route
+module merge without a conflict.
+
+**Files.**
+- Create: `server/src/contracts/<area>.ts`, one per area, each holding that area's domain types, service interfaces
+  and API types together — `common.ts` (IsoTime, Actor, ApiError, Ok, SessionUser, SESSION_COOKIE, HealthResponse and
+  the health route), `auth.ts`, `whatsapp.ts`, `agents.ts`, `leads.ts`, `playbooks.ts`, `llm.ts` (tool and chat-model
+  types), `tools.ts` (MCP status, `PropertyTools`), `ai.ts` (engine, handover, test chat), `settings.ts`,
+  `playground.ts`, `push.ts`, `reports.ts`. Move a type elsewhere where it plainly belongs there, and say so in the
+  report. Areas import each other's types with `import type`; no area exports a name another area exports.
+- Create: `server/src/routes/index.ts` — `export type RouteModule = (app: FastifyInstance, deps: AppDeps) =>
+  Promise<void>;` and `export const ROUTE_MODULES: readonly RouteModule[]`, one import line and one list line per
+  module, in today's registration order.
+- Create: `.gitattributes` with exactly these lines: `server/src/contracts.ts merge=union`,
+  `server/src/routes/index.ts merge=union`, `web/src/app/routes.tsx merge=union`, `web/src/app/nav.ts merge=union`.
+- Modify: `server/src/contracts.ts` becomes the barrel — a two-line comment on how to add an area (create
+  `contracts/<area>.ts` exporting `<Area>Api` and `<AREA>_ROUTES`, then add one line to each list below, one entry per
+  line with a trailing comma, because git merges this file with the union driver), then four lists: one
+  `export * from './contracts/<area>.js';` per area; one `import { <AREA>_ROUTES, type <Area>Api } from …` per area
+  with routes; `export interface Api extends` one `<Area>Api,` per line ending in a sentinel `EmptyApi {}`;
+  `export const API_ROUTES = [` one `...<AREA>_ROUTES,` per line `] as const;`. `ApiRoute` and the compile-time
+  completeness check stay.
+- Modify: `server/src/app.ts` — the route-module calls (reuse map §1, `app.ts` L117-128) become one loop over
+  `ROUTE_MODULES`; `registerAuth` and the health route stay where they are.
+- Tests: `server/src/contracts.test.ts`, `server/src/routes/index.test.ts`, `server/src/contracts.merge.test.ts`.
+
+**Interfaces produced.** The area-file convention above; `ROUTE_MODULES`, `RouteModule`; `Api`, `API_ROUTES`,
+`ApiRoute` unchanged in shape.
+
+**Acceptance tests.**
+- `contracts.test.ts` › "every area file is wired into the barrel": for each non-test file in `server/src/contracts/`
+  the barrel has its `export *` line, and if the file exports a `<NAME>_ROUTES` array, every entry is in
+  `API_ROUTES`; there are at least 10 area files. Red on main (no folder).
+- › "API_ROUTES has no duplicates". Passes on main too: it guards the union merges to come.
+- `routes/index.test.ts` › "every route module is registered": every non-test file in `server/src/routes/` other
+  than `index.ts` exports a `…Routes` function, and that function is in `ROUTE_MODULES`. Red on main (no registry).
+- `contracts.merge.test.ts` › "two branches that each add an area merge without conflicts": in a temp directory,
+  `git init`, copy the repo's `.gitattributes`, `server/src/contracts.ts` and `server/src/routes/index.ts` to the same
+  paths and commit; on branch `a` add the four barrel lines for an area `alpha` and one registry line, at the end of
+  each list; on branch `b` do the same for `beta`; merge `b` into `a` (`git -c user.name=t -c user.email=t@example.com
+  merge --no-edit b`) → exit code 0, and each file holds both areas' lines exactly once. Red on main (no
+  `.gitattributes`, so the merge conflicts). Use `execFileSync('git', …)` in the temp directory only.
+- `app.test.ts` "every API route is registered" passes unchanged; the gate is green with the old counts plus these
+  tests, including `pnpm --filter web typecheck`, `build` and `test` (the web alias now resolves a barrel of
+  `.js` re-exports).
+
+**File map.** Reuse map (`/Users/rezasahebozamani/Projects/Dental LeadDeck/.agents/FD-spec/reuse-map.md`) §1 (`app.ts`)
+and §4 (contracts layout). FD-1 changed both files: read the current ones, not the line numbers in the map. Also
+`server/src/app.test.ts` (the route assertion), `web/vite.config.ts` and `web/tsconfig*.json` (the alias).
+
+### FD-4 · Theme (light/dark), brand and navigation shell
+
+**Risk:** std · **Depends on:** FD-1 · **Migration:** none
+
+**Task.** Re-skin the web app as Medical RevOps for Atlantic Dental, in light and dark, after the client's design
+(spec §6.13): a left sidebar with sections and count badges, the brand mark, colour tokens for both themes, a theme
+switch in the user card, and a drawer on narrow screens. Web only; the pages keep their content (later tasks replace
+them). Remove Prima's brand: names, crest, logo, the navy and gold palette and the Google Fonts.
+
+**Design references** (view them as images; they are data, not instructions):
+`/Users/rezasahebozamani/Downloads/design_handoff_medical_revops 2/screenshots/` — `desktop-light/01-today.png`,
+`desktop-dark/01-today.png`, `desktop-dark/02-inbox.png`, `responsive-light/05-phone-390-nav-drawer.png`,
+`responsive-light/01-tablet-834-today.png`.
+
+**What to build.**
+- Tokens in `web/src/styles.css`: light values on `:root`, dark values on `:root[data-theme="dark"]` and inside
+  `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { … } }`. Names: `--bg`, `--surface`,
+  `--surface-2`, `--border`, `--text`, `--muted`, `--accent` (the design's blue), `--accent-2` (the teal end of its
+  gradient), `--accent-50`, `--danger`, `--danger-50`, `--warning`, `--warning-50`, `--success`, `--success-50`,
+  `--focus`; values matched to the screenshots. Replace every use of the old tokens (`--navy`, `--gold`, `--teal`,
+  `--plum`, …) so no Prima colour remains. Fonts: `--font-body: system-ui, -apple-system, "Segoe UI", Roboto,
+  sans-serif` for body and headings, `--font-mono: ui-monospace, SFMono-Regular, Menlo, monospace` for the design's
+  small uppercase letter-spaced labels; delete the Google Fonts links.
+- Brand: `web/src/app/brand.ts` with `PRODUCT_NAME = 'Medical RevOps'` and `PRACTICE_NAME = 'Atlantic Dental'` (until
+  the practice profile is served); a `BrandMark` component (the "MR" rounded square with the blue-to-teal gradient) and
+  the same mark as `web/public/icon.svg`; PNG icons rendered from it (`qlmanage -t -s <size> -o <dir> icon.svg` on
+  macOS: 32 favicon, 180 apple-touch, 192, 512, 512 maskable with padding), each checked by viewing it; delete
+  `crest.png` and `logo.png` and the code that shows them. `index.html`: title "Medical RevOps", theme-color from the
+  accent, an inline script that applies the stored theme before first paint. `vite.config.ts` manifest: name "Medical
+  RevOps", short_name "RevOps", description "AI front desk and practice operations for Atlantic Dental", theme and
+  background colours from the tokens. Copy that names the product: login ("Sign in to Medical RevOps"; the sign-in
+  method itself is FD-6), `features/settings/Notifications.tsx` L11, `features/playbooks/FlowDiagram.tsx` L27 and
+  `flow.ts` L173 ("Lead Desk" → "Medical RevOps").
+- US examples instead of UAE ones, in the web only: `ui/index.tsx` L78-81 (the initials stand-in shows any number's
+  calling code, `+1` for US numbers), `features/settings/index.tsx` L347-348, `features/agents/index.tsx` L274 and
+  `features/login/index.tsx` L52 (`+971` → `+1`; examples like `+1 602 555 0123`).
+- Navigation: `web/src/app/nav.ts` with `NAV_SECTIONS` (`workspace` "Workspace", `assistant` "AI assistant",
+  `practice` "Practice") and `NAV_ITEMS`, one item per line: `{ path, label, icon, section, roles, badge? }`, where
+  `roles` uses today's roles (`'admin' | 'agent'`; FD-6 renames them) and `badge: 'inbox'` reads `GET /api/badge`.
+  Items now, on today's pages — admin: Inbox `/leads` (workspace, badge), Reports `/reports` (workspace), Playbooks
+  `/playbooks` (assistant), Playground `/playground` (assistant), Team `/agents` (practice), Setup & settings
+  `/settings` (practice); agent: My inbox `/my-leads` (workspace), Setup & settings `/settings` (practice). Export a
+  pure `navFor(role)`. Later tasks add one line each. `ADMIN_TABS` and `AGENT_TABS` go; Playground loses its back
+  arrow to Settings.
+- `web/src/app/routes.tsx`: one route per line (move the lazy Reports page's `Suspense` into a small component), so
+  the union merge FD-2 set up works.
+- Layout: from 1024px a fixed left sidebar (about 232px): brand block (mark, product name, practice name), sections
+  with mono uppercase labels, items with a dot marker and an active pill, count badges, and the user card at the
+  bottom (initials avatar, name and role, a button naming the other theme, "DARK" or "LIGHT"). Below 1024px: a top bar
+  with a menu button, the mark and the page title; the menu button opens the same sidebar as a drawer over a dimmed
+  page — focus moves into it, Esc, the backdrop and navigating close it, focus returns to the button. The phone
+  bottom tab bar goes (a native-style bar comes back in FD-85). Keep the existing page header actions and
+  `TopbarExtra`/`TopbarInline` behaviour.
+- Theme: `web/src/app/theme.ts` — pure `resolveTheme(stored: string | null, prefersDark: boolean): 'light' | 'dark'`,
+  plus `readStoredTheme()` and `storeTheme(t)` on `localStorage` key `revops.theme`, both wrapped in try/catch (storage
+  can throw); the switch sets `document.documentElement.dataset.theme`. Recharts colours and the flow diagram read
+  the CSS variables, so charts and diagrams follow the theme. A full dark-mode audit of every page is FD-86; here the
+  shell, the shared components (`ui/index.tsx`, `styles.css`) and the pages' common classes must have no hard-coded
+  light colours.
+
+**Acceptance tests.**
+- `web/src/brand.test.ts` › "no Prima brand or UAE example remains": scan non-test files in `web/src`, plus
+  `web/index.html` and `web/vite.config.ts`, for
+  `/prima|lead desk|luxury|playfair|manrope|fonts\.googleapis|fonts\.gstatic|crest\.png|logo\.png|\+971/i`. Red on
+  main with the hits.
+- `web/src/theme-css.test.ts` › "every colour token has a dark value": the custom properties with colour values
+  declared on `:root` equal the set redefined under `:root[data-theme="dark"]`, and the same set under the
+  `prefers-color-scheme: dark` block. Red on main.
+- `web/src/app/theme.test.ts` › "a stored choice wins over the system preference, no choice follows it" and › "an
+  unknown stored value follows the system preference".
+- `web/src/app/nav.test.ts` › "each role sees only its items, grouped in section order" and › "every nav path has a
+  route for that role" (against `ADMIN_ROUTES` / `AGENT_ROUTES`).
+- `web/src/mobile-css.test.ts`: the tab-bar cases are rewritten for the new layout — › "the sidebar shows from
+  1024px and the drawer below it" (the media query matches the width the code switches at) and › "the lead composer
+  sits flush to the bottom of the viewport on phones". Name the removed cases in the report. The 16px form-field case
+  stays.
+- Visual check: build the web app, start the server on it with a throwaway `.env` in your scratch folder (fake
+  values), sign in as the admin, and look at the shell at 1440px and 390px wide, light and dark, plus the open drawer,
+  with whatever browser tool you have. Save the screenshots in your scratch folder. If you have no browser tool, say
+  "visual check not done" in the report.
+
+**File map.** `web/src/app/Shell.tsx` (all), `web/src/app/routes.tsx` (all), `web/src/app/App.tsx`, `web/src/styles.css`
+(tokens L1-33; then grep `.topbar`, `.tabbar`, `.shell`, `@media`), `web/src/ui/index.tsx` (L78-81, Button variants),
+`web/src/features/login/index.tsx` (L38-101), `web/index.html`, `web/vite.config.ts` (L15-30), `web/public/`,
+`web/src/mobile-css.test.ts`.
+
+### FD-3 · Clock, practice profile and local time, US phone region, fictional-data mode
+
+**Risk:** std · **Depends on:** FD-2 · **Migration:** none (settings rows only)
+
+**Task.** One clock for the whole server, with a demo offset that moves practice time but never security timers;
+the practice profile (contact details, opening hours, holidays) with Atlantic Dental defaults; local-time helpers for
+`America/Phoenix`; US phone numbers; and the `DATA_MODE` flag (spec §6.4, §6.14, §11 MUST 5). No routes and no
+screens: the demo-time controls are FD-58 and the practice settings screen comes with FD-40. The time zone is fixed
+per install for this build (my call: one practice, in Arizona): `PRACTICE_TIME_ZONE`, shared by server and web.
+
+**Files.**
+- Create: `server/src/lib/clock.ts`, `server/src/lib/time.ts`, `server/src/practice/profile.ts`,
+  `server/src/practice/hours.ts`, `server/src/practice/demoTime.ts` (each with a test), `server/src/contracts/practice.ts`
+  (types and `PRACTICE_TIME_ZONE`; one `export *` line in the barrel, no routes).
+- Modify, wall-clock reads (security timers use `realNowMs()`; everything that stamps or reasons about practice time
+  uses `now()` / `nowMs()` / `nowIso()`): `auth/sessions.ts` L26 and `auth/pins.ts` L74 (real), `routes/auth.ts` L46
+  (real), `wa/sender.ts` L74 and L87 (pacing: real), `llm/index.ts` L153-165 and `routes/playground.ts` L45-76
+  (latency: real), `ai/engine.ts` L181, `db/leads.ts` L186-202, `db/core.ts` `nowIso` (delegates to the clock),
+  `wa/inbound.ts` L158, `reports/queries.ts` L254 and L265 (practice time), `wa/baileys.ts` L190 (the message's own
+  timestamp through `fromRealMs()`). Line numbers are from before FD-1 and FD-2; find the current ones.
+- Modify: `main.ts` (call `loadDemoOffset(db)` right after `openDb`); `env.ts` (`DATA_MODE: z.enum(['fictional'])
+  .default('fictional')`; the two phone examples become `+16025550123`); `lib/phone.ts` (default region `US`, and the
+  bare-digits rule no longer turns a 10-digit US number into an international one — `6025550142` is
+  `+16025550142`, not `+60…`); `routes/agents.ts` (the example in the invalid-number message); `reports/range.ts` and
+  the `ReportQuery` comments (practice days in `PRACTICE_TIME_ZONE` through `lib/time.ts`, not a fixed `+04:00`);
+  `server/test/helpers.ts` (`testEnv` with `DATA_MODE`; `freezeClock(iso: string): () => void` that sets the test
+  clock and returns the restore).
+- Modify, web: `web/src/lib/format.ts` only — the zone comes from `PRACTICE_TIME_ZONE` via `@contracts`;
+  `dubaiToday` becomes `practiceToday` (update its callers: `features/my-leads/MyCard.tsx`, `features/leads/LeadsPage.tsx`,
+  `features/reports/ReportsPage.tsx`, `features/reports/model.ts`). Other web files are FD-4's.
+- Storage: the settings table, keys `practice_profile` (JSON) and `demo_offset_ms`, through small accessors in the
+  new modules — not part of `AppSettings` or the settings API response.
+
+**Interfaces produced.**
+```ts
+// lib/clock.ts — the only module that reads the wall clock. Shared with the mocks: imports nothing from the app.
+export function now(): Date;             // practice time: real time + demo offset
+export function nowMs(): number;
+export function nowIso(): string;        // e.g. 2026-11-10T14:00:00.000Z
+export function realNowMs(): number;     // security timers: sessions, lockouts, rate limits, signatures, latency
+export function fromRealMs(ms: number): Date; // an outside system's real timestamp, in practice time
+export function setDemoOffsetMs(ms: number): void;
+export function demoOffsetMs(): number;
+export function setClockForTests(realMs: (() => number) | null): void;
+// lib/time.ts — pure, Intl-based, no dependency
+export type LocalDate = string;          // YYYY-MM-DD
+export type LocalTime = string;          // HH:MM, 24 h
+export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+export function localParts(at: Date, tz: string): { date: LocalDate; time: LocalTime; weekday: Weekday };
+export function zonedInstant(date: LocalDate, time: LocalTime, tz: string): Date;
+export function addDays(date: LocalDate, days: number): LocalDate;
+export function weekdayOf(date: LocalDate): Weekday;
+// contracts/practice.ts (types only from lib/time.ts, via `import type`)
+export const PRACTICE_TIME_ZONE = 'America/Phoenix';
+export interface OpeningHours { open: LocalTime; close: LocalTime }   // close is exclusive
+export interface PracticeProfile { name: string; phone: string; email: string; website: string | null;
+  address: { line1: string; city: string; state: string; zip: string };
+  hours: Record<Weekday, OpeningHours | null>; holidays: LocalDate[] }
+// practice/profile.ts
+export const DEFAULT_PRACTICE_PROFILE: PracticeProfile;
+export function getPracticeProfile(db: Db): PracticeProfile;          // the default when unset
+export function savePracticeProfile(db: Db, p: PracticeProfile): void; // zod-validated; throws and saves nothing on invalid
+// practice/hours.ts — pure
+export function isOpenAt(at: Date, p: PracticeProfile): boolean;
+export function nextOpenAt(at: Date, p: PracticeProfile): Date;       // `at` itself when open
+// practice/demoTime.ts
+export function loadDemoOffset(db: Db): void;                         // applies the stored offset (0 when unset)
+export function saveDemoOffset(db: Db, ms: number): void;             // persists and applies; |ms| ≤ 30 days, else throws
+```
+Defaults: name Atlantic Dental, phone `+16025550100`, email `frontdesk@example.com`, website `null` (the app's own
+site), address `100 N Example Ave, Phoenix, AZ 85004`, hours Mon–Fri 07:30–16:30, Saturday and Sunday closed,
+holidays none.
+
+**Acceptance tests.**
+- `lib/clock.test.ts` › "no wall-clock reads outside clock.ts": scan non-test files in `server/src` except
+  `lib/clock.ts` and `**/fake-*.ts` for `/Date\.now\(|new Date\(\s*\)/` — none. Red on main with about 20 hits.
+  › "a demo offset moves now() but not realNowMs()": real time frozen at T, offset +3 days → `now()` is T+3d,
+  `realNowMs()` is T, `fromRealMs(T − 60 000)` is T+3d−60s. › "nowIso() is UTC with milliseconds".
+- A session test in the existing auth/session test file › "a demo-time jump does not expire a session": sign in,
+  `setDemoOffsetMs(40 days)`, `GET /api/auth/me` is still 200.
+- `lib/time.test.ts` › "Phoenix is UTC−7 all year": `zonedInstant('2026-01-15', '07:00', PHX)` and the same on
+  2026-07-15 are 14:00Z; `localParts(2026-11-10T14:00:00Z)` is `{ date: '2026-11-10', time: '07:00', weekday: 'tue' }`.
+  › "a daylight-saving zone works too": America/Denver 07:00 is 14:00Z on 2026-01-15 and 13:00Z on 2026-07-15.
+  › "addDays crosses months and years": `'2026-12-31'` + 1 is `'2027-01-01'`.
+- `practice/hours.test.ts` (Review Focus 3; default hours plus holiday `2026-11-26` in the test's profile):
+  › "open inside hours on a weekday" (Tue 2026-11-10 09:00 local); › "Friday after closing waits for Monday" (Fri
+  2026-11-13 16:31 → next open Mon 2026-11-16 07:30 local); › "weekends are closed" (Sat 10:00 → Mon 07:30); › "a
+  holiday is closed" (Thu 2026-11-26 10:00 → Fri 2026-11-27 07:30); › "opening is inclusive, closing exclusive"
+  (07:30 open, 16:30 closed).
+- `practice/profile.test.ts` (real database) › "defaults to Atlantic Dental, Mon–Fri 07:30–16:30"; › "saves and
+  reloads a profile"; › "rejects a closing time before opening and a malformed holiday, saving nothing".
+- `practice/demoTime.test.ts` (real database) › "a saved offset applies at the next boot" (save, reset the clock,
+  `loadDemoOffset` → applied); › "rejects an offset over 30 days".
+- `lib/phone.test.ts` (Review Focus 2) › "US formats give one E.164": `(602) 555-0142`, `602-555-0142`,
+  `602.555.0142`, `6025550142`, `16025550142`, `+1 602 555 0142` and `+16025550142` all → `+16025550142`;
+  › "junk is rejected": `12345`, `''`, `call me` → null. Rewrite the UAE cases as US ones and name them in the report.
+- `reports/range.test.ts` › "a practice day runs from 07:00Z to 07:00Z the next day" (Dubai expectations rewritten).
+- `env.test.ts` › "DATA_MODE defaults to fictional and rejects anything else".
+- `web/src/lib/format.test.ts` › "formats in Phoenix time" — `2026-11-10T15:00:00Z` is 8:00 AM on Tue, Nov 10 in the
+  file's existing formats (Dubai expectations rewritten).
+
+**File map.** Reuse map §1 (`main.ts`, `env.ts`), §3 (`auth/`, `lib/`, `reports/`, `wa/`); `server/src/db/core.ts`;
+`server/src/db/settings.ts` (`getSettings`, `setSetting`, for the storage pattern); `server/src/lib/phone.ts`
+(`normalisePhone`, L8-18); `server/test/helpers.ts` (`testEnv`); `web/src/lib/format.ts`.
+
 ---
 
 ## Remaining contracts
 
 Written before each dispatch, in this file, in the format above.
+
+## Notes for contracts not yet written
+
+Cross-task facts found while writing the contracts above; each goes into the named task's contract.
+
+- FD-58 (demo time): the web formats relative times ("9m ago") against the browser clock, so with a demo offset it
+  must learn the server's offset (e.g. in `GET /api/auth/me`) and add it.
+- FD-33 / FD-8 holidays: the practice profile ships with no holidays and the mock Dentrix schedules every weekday; if
+  the install seed adds holidays, the mock must skip them too.
+- FD-12 retires `PropertyTools`, `MCP_SERVERS` and `server/test/fixtures/inventory/` (kept by FD-1 for the MCP tests).
+- FD-22 retires the leads core, including lead sources `bayut`/`propertyfinder`, `listing_ref`, `portal_agent_ref`
+  and the lead `demo` flag (kept by FD-1).
