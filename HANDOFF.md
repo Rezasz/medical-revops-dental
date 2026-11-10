@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation → M1 Data and connectors
-next: FD-12, FD-90 (SEC) and FD-14 implementing · M4a contracts drafting
-tests: main · server 964 passed | 3 todo · web 113/113 · smoke 2/2 (2026-11-10 11:51, full gate after FD-6)
-updated: 2026-11-10 12:35 +04
+next: FD-23 implementing · FD-12 SEC review · FD-90 SEC fix 1 · M4a contracts into the plan
+tests: main · server 1003 passed | 3 todo · web 113/113 · smoke 2/2 (2026-11-10 12:36, quick gate after FD-14; last full gate 11:51 after FD-6)
+updated: 2026-11-10 12:38 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -29,29 +29,27 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   12:27: 3 commits to `f145f65`, gate green (server 981 passed | 3 todo, web 113, smoke 2), plants connectors 19 +
   integrations +4 (`report.md`). SEC review (general-purpose opus high) id `a946739d5c42b2b5e`, dispatched 12:28 → `review.md`. README's MCP
   lines are mine at merge.
-- FD-14 · Conversation core (std) — `implementer` `a811629116ba89392` done 12:06: 1 commit `4450fe5`, gate green (server
-  994 passed | 3 todo, web 113, smoke 2), report `.agents/FD-14/report.md` (171,866 tokens, 45 tool uses, 9.2 min). Review
-  `a59ec7e68a184bddb` 12:15: CHANGES REQUIRED (M1 no opener for a patient thread without an inbound message, M2
-  the actor type not in the barrel; m1–m7; plants 2/3), decision at the end of `review.md`. Fix 1 `a1f2e4348bdea5fd9` done 12:23: 3
-  commits to `5c105b5`, all 11 items, gate green (server 1003 passed | 3 todo). Re-review `a19589fb1fa60c64b` 12:31: APPROVED,
-  plants 3/3; minors n1–n3 carried to FD-16's contract; plan mismatches fixed on main. Merging 12:33 (squash); plan amendments to FD-14/16/22/23/24 done on main.
+- FD-23 · Reply-time promises in business minutes; teams and labels API (std) — `implementer` (worktree) dispatching
+  12:38 → `.agents/FD-23/report.md`; base `b6e45f8+1` (FD-14 merged). Touches `core.ts`, `contracts/audit.ts`,
+  `services.ts` and `main.ts`, which FD-12 and FD-90 also touch: resolve at merge.
 - FD-90 · Staff password sign-in and team management (SEC) — implementer `ac352bc085bf0b807` done 12:13: 3 commits to
   `f1d5789`, gate green (server 983 passed | 3 todo, web 113, smoke 2), report `.agents/FD-90/report.md` (239,072 tokens,
   91 tool uses, 15.8 min). SEC review `a5e874ed990899aa8` 12:32: CHANGES REQUIRED (B1 the must-change
   hold bypassed by `/%61pi/…`; M1 the change route guesses outside the lockout; M2 the origin hook bypassed the same
   way, predating FD-90; m1–m4; reviewer plants 0/2), decision at the end of `review.md`. Fix 1 (general-purpose opus
-  high, same worktree) dispatching 12:35 → `fix1-report.md`. README sign-in lines and the spec's accepted disclosure
+  high, same worktree) id `af9db1eac926c231a`, dispatched 12:35 → `fix1-report.md`. README sign-in lines and the spec's accepted disclosure
   are mine at merge.
   FD-12 and FD-90 each add one line to `contracts/audit.ts` and `web/src/features/audit/labels.ts`: keep both at
   merge. New routes go in `server/test/access.ts` (FD-90: staff login PUBLIC, password change STAFF_MEMBER_ONLY,
   temporary password ADMIN_ONLY).
-- M4a contract drafts (FD-93, FD-44–FD-50, FD-61) — consultant (general-purpose opus xhigh) id `a3d879fc176c8d6b7`, dispatched 11:42; no git, no
-  tracked files; drafts `.agents/FD-N/contract-draft.md`, calls `.agents/M4a-contracts/decisions.md`. M4b (FD-51, FD-52,
-  FD-54–FD-60, FD-62) follows once these are in the plan. When integrating, check that FD-44 says whether a workflow
-  resolves the thread it opened after its send (threads opened by outreach start `open`; FD-14 review decision).
+- M4a contract drafts (FD-93, FD-44–FD-50, FD-61) — consultant `a3d879fc176c8d6b7` done 12:31: nine drafts
+  `.agents/FD-N/contract-draft.md`, calls and amendments A1–A5 in `.agents/M4a-contracts/decisions.md`, report
+  `report.md` beside it. Orchestrator integrating them into the plan; C10 (a workflow resolves the thread it created after
+  its send) answers the FD-14 question. M4b (FD-51, FD-52, FD-54–FD-60, FD-62) is drafted once these are in the plan.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
-  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`). Last full gate:
-  `b2d8763` green 11:51 (`.agents/FD-6/full-gate.log`; `816bf8d` green 11:48). Merges since then: 0.
+  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`). Last full gate:
+  `b2d8763` green 11:51 (`.agents/FD-6/full-gate.log`; `816bf8d` green 11:48). Merges since then: 1 (FD-14, quick gate
+  green 12:36).
 Uncommitted: HANDOFF.md (this note).
 
 Next steps:
@@ -105,7 +103,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-11 | Encrypted integrations store | done | 2026-11-10 10:56 | 2026-11-10 11:47 |
 | FD-12 | Connector registry, role contracts, contract check, URL safety | review | 2026-11-10 11:55 | |
 | FD-13 | Mock SMS and email providers | done | 2026-11-10 09:16 | 2026-11-10 09:54 |
-| FD-14 | Conversation core (patient and operations kinds), teams, labels | review | 2026-11-10 11:55 | |
+| FD-14 | Conversation core (patient and operations kinds), teams, labels | done | 2026-11-10 11:55 | 2026-11-10 12:38 |
 | FD-15 | Channel abstraction and signed inbound webhooks | todo | | |
 | FD-16 | Send gate: kill switch, window, caps, opt-outs, demo allowlist | todo | | |
 | FD-17 | Patient simulator and Dentrix appointment book (mocks pages) | done | 2026-11-10 10:08 | 2026-11-10 10:51 |
@@ -114,7 +112,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-20 | Patients list, filters, record panel | todo | | |
 | FD-21 | Patient page (thin) | todo | | |
 | FD-22 | Retire the leads core; WhatsApp into conversations; fictional-mode inbound drop | todo | | |
-| FD-23 | Reply-time promises in business minutes; teams and labels API | todo | | |
+| FD-23 | Reply-time promises in business minutes; teams and labels API | active | 2026-11-10 12:38 |  |
 | FD-24 | Inbox API | todo | | |
 | FD-25 | Inbox web: list and thread | todo | | |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
