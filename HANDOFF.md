@@ -1,7 +1,7 @@
 ---
 status: active
 phase: FD · M1 Practice system and channels → M2 Patients
-next: FD-21 building; FD-96 and FD-29 in review; then FD-97, FD-98, FD-23–FD-26 and FD-92
+next: FD-96, FD-29 and FD-21 in review; then FD-97, FD-98, FD-23–FD-26 and FD-92
 tests: main · server 1305 passed | 3 todo · web 128/128 · smoke 2/2 (2026-11-10 17:28, full gate at 57cfd9e after FD-16)
 updated: 2026-11-10 18:33 +04
 ---
@@ -35,8 +35,10 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   gate green (server 1313 passed | 3 todo); it removed FD-16's plant `fix2-a-keyword-length-unbounded` and times the
   padded shapes to the first `await` (`report.md`). SEC review general-purpose opus high `a1a8d0edd2a4a2574` dispatched 18:38
   → `review.md`, brief `review-brief.md`, plants in `~/Developer/fd96-plants`.
-- FD-21 · Patient page (thin) (std) — `implementer` `a427d6208c886db2b`, worktree `agent-a427d6208c886db2b` (branch `worktree-agent-a427d6208c886db2b`), base `288adf2`, dispatched 18:33 → `report.md`;
-  brief `.agents/FD-21/brief.md`.
+- FD-21 · Patient page (thin) (std) — worktree `agent-a427d6208c886db2b` (branch `worktree-agent-a427d6208c886db2b`),
+  base `288adf2`. Implement `a427d6208c886db2b` done 18:44: `cbc76cd`, gate green (web 152/152); Conversations seen
+  only empty (`report.md`). Review `reviewer` `a27edeca25ece159e` dispatched 18:46 → `review.md`, brief `review-brief.md`,
+  plants in `~/Developer/fd21-plants`.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1), FD-19 (`04e8725`), FD-16 (`57cfd9e`), FD-95 (`b226aa6`), FD-20 (`238bd2e`, then `472c47e` for its re-review's minor B), FD-22
   (`288adf2`). Last full gate: `57cfd9e` (after FD-16) green 17:28 (`.agents/FD-16/full-gate.log`). Full gate at
@@ -52,7 +54,7 @@ Next steps:
 3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
    first (FD-22 checked 17:34: the contract's `gate/send.ts` is `gate/gate.ts`; `auth/pins.ts` and `handover/index.ts`
-   already call `sendToNumber`, settled in its brief). In build: FD-21; FD-96 and FD-29 in review. Ready next, in order:
+   already call `sendToNumber`, settled in its brief). In review: FD-96, FD-29, FD-21. Ready next, in order:
    FD-97 (brand, std) and FD-98 (SEC): briefs ready in `.agents/FD-97/brief.md` and `.agents/FD-98/brief.md`;
    replace `BASE_SHA` and `MERGED_UP_TO` at dispatch. Then FD-23–FD-26, FD-92 and on, by their dependencies. FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-62, FD-90–FD-95 (FD-95 added 16:44, `0da2f48`) (M4b integrated 13:4x). Next to write: M5 onward (FD-63+),
@@ -108,7 +110,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-18 | CRM sync from Dentrix | done | 2026-11-10 14:17 | 2026-11-10 15:56 |
 | FD-19 | Patients API with view audit | done | 2026-11-10 15:58 | 2026-11-10 17:20 |
 | FD-20 | Patients list, filters, record panel | done | 2026-11-10 17:20 | 2026-11-10 18:22 |
-| FD-21 | Patient page (thin) | active | 2026-11-10 18:33 | |
+| FD-21 | Patient page (thin) | review | 2026-11-10 18:33 | |
 | FD-95 | Mock Dentrix: lapsed patients for Dormant and Reactivation | done | 2026-11-10 17:20 | 2026-11-10 17:55 |
 | FD-96 | Opt-out words past the 256-character guard | review | 2026-11-10 18:20 | |
 | FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | done | 2026-11-10 17:34 | 2026-11-10 18:31 |
