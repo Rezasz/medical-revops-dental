@@ -2195,7 +2195,8 @@ export function emailThreadFor(db: Db, conversationId: number): { subject: strin
   most 10,000, oldest dropped; inbound messages are also unique by provider id in the database, so a replay after a
   restart writes nothing either); then `*.inbound` → normalise → `handleInbound`; `*.status` → FD-14's
   `findOutboundByProviderId` → `setDelivery` (`sent`, `delivered`; SMS `failed` and email `bounced` → `failed`), an
-  unknown id → 409 `{ error: 'unknown_message' }` while the event's `at` is within 30 s of real time, so the provider
+  unknown id → 409 `{ error: 'unknown_message' }` for 30 s of real time from the webhook's first sighting of the event
+  (kept in memory, at most 10,000; never from the event's `at`, which follows the mock's demo clock), so the provider
   retries and the event stays unseen, then 200 `{ ok: true, unknown: true }` (FD-15 review); a backward move (a late
   `sent` after `delivered`) changes nothing.
   A dropped inbound answers 200 `{ ok: true, dropped: <reason> }` so the provider stops retrying. Logs: event id, type,
