@@ -25,31 +25,15 @@ published at https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (Next steps 6). D
 reuse-map.md).
 
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
-- FD-29 · Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers (SEC) — worktree
-  `agent-a9d0dba7bc7133e2a` (branch `worktree-agent-a9d0dba7bc7133e2a`), base `a80ddae`. Implement `a9d0dba7bc7133e2a`
-  done 18:39: 3 commits to `6f0c546`, gate green (server 1348 passed | 3 todo), 16 plants (`report.md`). SEC review
-  general-purpose opus high `ab8daeea57a0d009c` 19:06: CHANGES REQUIRED — Major 1 `confirm_visit` replays a stale
-  `confirm:<id>` answer after a reschedule; Major 2 a household pick never expires; minors 3–7; plants 16/16 shipped,
-  20/27 extra (`review.md`). Consultant general-purpose opus xhigh `a3be679f49d70165c` dispatched 19:08 decides D1 pick
-  lifetime, D2 lock per number, D3 register disclosure, D4 refreshPatient gap → `consultant.md` (19:12, see Decisions).
-  Fix 1 general-purpose opus high `ae8ac1f5f91f960be` done 20:34: 8 commits to `147841f` (confirm re-read, slot op keys,
-  D1–D3, trace masking by schema, item-7 tests; 30 plants), gate green (server 1361 passed | 3 todo) (`fix1-report.md`).
-  Re-review (SEC) general-purpose opus high `aa12fb627db76b8c2` dispatched 20:36 → `rereview.md`, brief `rereview-brief.md`,
-  plants in `~/Developer/fd29-rr-plants`.
+- FD-29 · Action catalog (SEC) — worktree `agent-a9d0dba7bc7133e2a` (branch `worktree-agent-a9d0dba7bc7133e2a`), base
+  `a80ddae`. Review 19:06 CHANGES REQUIRED (2 major, 5 minor); consultant D1–D4 19:12; fix 1 done 20:34 to `147841f`,
+  gate green (server 1361 passed | 3 todo), 30 plants. Re-review (SEC) general-purpose opus high `aa12fb627db76b8c2`
+  dispatched 20:36 → `rereview.md`, plants in `~/Developer/fd29-rr-plants`. One fix round left. History: the archive.
 - FD-96 · Opt-out words past the 256-character guard (SEC) — worktree `agent-a7f32a925a517e40b` (branch
-  `worktree-agent-a7f32a925a517e40b`), base `3dc9ba6`. Implement `a7f32a925a517e40b` done 18:36: 4 commits to `72fb583`,
-  gate green (server 1313 passed | 3 todo); it removed FD-16's plant `fix2-a-keyword-length-unbounded` and times the
-  padded shapes to the first `await` (`report.md`). SEC review `a1a8d0edd2a4a2574` 18:56: CHANGES REQUIRED, tests only
-  (M1: four planted defects in the code-point walk uncaught; m1: `STOP ❤️` missed, from FD-16, put in this round; the
-  code matches the old trim on every code point; 13.81 ms worst at 262,144 characters, bound 50). Fix 1 general-purpose
-  opus high `aeecbe64995c368a3` done 19:06: `02ca504`, `efca475`, gate green (server 1314 passed | 3 todo). Re-review
-  general-purpose opus high `a6cdb654fcb012256` 20:07: CHANGES REQUIRED, tests only — M1 and m1 closed, 45/45 project
-  plants, but 8 of its 12 check-2 plants survive (N1 marks inside the word, N2 the selector ranges' far ends, N3 a
-  literal U+2028 in the test source); 15.39 ms worst, bound 50 (`rereview.md`; its plants in `rereview-plants/`).
-  Fix 2 (the last) general-purpose opus high `ae1194ac0443daf2d` done 20:21: `764f5dc` tests only (N1 new test, N2 cases,
-  N3 escapes; 4 plants; all 8 missed plants red by hand), gate green (server 1315 passed | 3 todo) (`fix2-report.md`).
-  Re-review 2 (SEC) general-purpose opus high `a19651d9cbbb18ca8` dispatched 20:27 → `rereview2.md`, brief `rereview2-brief.md`,
-  plants in `~/Developer/fd96-rr2-plants`.
+  `worktree-agent-a7f32a925a517e40b`), base `3dc9ba6`. Two fix rounds done (the last `764f5dc`, tests only, gate green:
+  server 1315 passed | 3 todo). Re-review 2 (SEC) general-purpose opus high `a19651d9cbbb18ca8` dispatched 20:27 →
+  `rereview2.md`, plants in `~/Developer/fd96-rr2-plants`. No fix round left: if it is not approved, ask the consultant.
+  History: the archive.
 - M6 contracts (FD-63–FD-66) · consultant general-purpose opus xhigh `ae054bd26e26c457b` dispatched 20:24 → drafts
   `.agents/FD-N/contract-draft.md`, calls in `.agents/M6-contracts/decisions.md`; brief `.agents/M6-contracts/brief.md`.
   Then: review and integrate into the plan (`docs(plan): …`), and draft M5 on M6's interfaces, then M7.
