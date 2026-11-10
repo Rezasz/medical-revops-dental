@@ -1,9 +1,9 @@
 ---
 status: active
-phase: FD · Plan
-next: FD-P · plan, then FD-1 · cleanup of real-estate code
+phase: FD · M0 Foundation
+next: FD-1 · FD-8 · FD-27 running, then FD-2 · FD-3 · FD-4
 tests: baseline at fork · server 777/777 (+2 skipped) · web 104/104 · smoke 2/2 (2026-11-10 05:45)
-updated: 2026-11-10 06:14 +04
+updated: 2026-11-10 06:34 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -11,22 +11,37 @@ updated: 2026-11-10 06:14 +04
 This repository is being pivoted from Lead Desk (Prima, real estate) into **Medical RevOps**, an AI front desk and
 practice-operations product for dental practices; the first install is Atlantic Dental, on fictional patients, with
 every external system mocked. Design: `docs/superpowers/specs/2026-11-10-medical-revops-dental-design.md`. Plan:
-`docs/superpowers/plans/2026-11-10-medical-revops-dental.md` (not written yet). Prima's own HANDOFF and archive:
+`docs/superpowers/plans/2026-11-10-medical-revops-dental.md` (task index FD-1…FD-89; each task's contract is written
+into it before its dispatch). Project rules: `CLAUDE.md`. Prima's own HANDOFF and archive:
 `docs/archive/prima/`.
 
 **Never push from this repository until `origin` points at a new repo: it is still `Rezasz/prima-lead-desk`, whose
 `main` deploys Prima's live app.**
 
 ## Resume here
-2026-11-10 06:14 — the user is asleep and delegated decisions to an Opus xhigh consultant agent; the run is
-autonomous and multi-agent. The design is approved with changes (consultant, 06:04 and 06:12) and committed. Reports
-saved under `.agents/FD-spec/` (consultant.md, builder-check.md, reuse-map.md). Nothing in flight.
+2026-11-10 06:34 — the user is asleep and delegated decisions to an Opus xhigh consultant agent; the run is autonomous and
+multi-agent. Design and plan are committed. Spec-phase reports: `.agents/FD-spec/` (consultant.md, builder-check.md,
+reuse-map.md).
+
+In flight (dispatched from main at the plan commit; worktrees under `.claude/worktrees/`, path and branch in each
+report):
+- FD-1 · Remove the real-estate integrations — `implementer`; progress `.agents/FD-1/progress.md`.
+- FD-8 · PMS entities and mock Dentrix generator — `implementer`; progress `.agents/FD-8/progress.md`.
+- FD-27 · Guardrail detectors and plants runner (SEC) — `general-purpose`, opus, high; progress
+  `.agents/FD-27/progress.md`.
+Each hand-back is saved to `.agents/FD-N/report.md` before anything else. Uncommitted: nothing.
 
 Next steps:
-1. Write the plan `docs/superpowers/plans/2026-11-10-medical-revops-dental.md`: header, global constraints, review
-   focus, the full task index with a risk class per task, detailed contracts for M0–M1; commit it.
-2. Dispatch FD-1 as soon as its contract is written; then follow the index (each task as soon as its dependencies
-   merge; at most 3 build-running agents).
+1. As each agent returns: save its report; dispatch the review in the same worktree (`reviewer` for FD-1 and FD-8;
+   `general-purpose` opus high for FD-27, which also runs `plants/guardrails.plants.json`).
+2. On approval: `git merge --squash` into main, one commit with the report in the body and `Task: FD-N`; remove the
+   worktree and branch; quick gate `pnpm -r typecheck && pnpm -r test`.
+3. Once FD-1 is merged: write the FD-2, FD-3 and FD-4 contracts into the plan (check their file lists for overlap)
+   and dispatch them; then follow the task index — each task as soon as its dependencies merge, at most 3
+   build-running agents, a full gate in `~/Developer/dental-gate` every 3–4 merges and after each SEC merge.
+
+After a restart every agent listed above is dead: check `git worktree list` and each `progress.md`; keep a finished
+report, otherwise judge the partial diff in its worktree and re-dispatch or finish it.
 
 Environment (checked 06:00): permissions `defaultMode: auto`; a fresh worktree installs with
 `pnpm install --frozen-lockfile --offline` in 3 s and better-sqlite3 loads. Full gates run in the detached worktree
@@ -36,24 +51,101 @@ worktrees (a `git worktree remove` here would have deleted Prima's work), so the
 scratchpad; `git worktree list` now shows only this repo. The `.claude/worktrees/agent-*` folders dated Oct 24 are
 copies whose `.git` files point at Prima's repository: never run git inside them, never merge from them.
 
-Uncommitted: `HANDOFF.md` (this rewrite), the design under `docs/superpowers/specs/`, `docs/archive/prima/` (moved
-Prima handoff files). They are committed together once the consultant approves the design.
-
-Next steps:
-1. Save each report as it lands. Sort the builder's questions: answered already → into the design; minor → settle and
-   mark "(my call)"; theirs → send to the consultant. Update the design with the consultant's answers; log them under
-   Decisions as "(consultant)"; commit the design.
-2. Invoke superpowers:writing-plans and write the plan (milestones M0–M7, tasks FD-1…, risk class per task,
-   contracts, file maps from the reuse map, acceptance tests). Commit it.
-3. Dispatch M0 tasks per `~/.claude/rules/pipeline.md` (worktree per task, branch `fd-N`, progress and report under
-   `.agents/FD-N/`), at most 3 build-running agents at once.
-
 ## Tasks
 
 | ID | Task | Status | Started | Finished |
 |---|---|---|---|---|
 | FD-S | Design (spec) and consultant approval | done | 2026-11-10 05:23 | 2026-11-10 06:14 |
-| FD-P | Implementation plan | active | 2026-11-10 06:14 | |
+| FD-P | Implementation plan | done | 2026-11-10 06:14 | 2026-11-10 06:34 |
+| FD-1 | Remove the real-estate integrations | active | 2026-11-10 06:34 | |
+| FD-2 | Contracts by area, route registry, union merge | todo | | |
+| FD-3 | Clock, practice profile and local time, US phone region, fictional-data mode | todo | | |
+| FD-4 | Theme (light/dark), brand and navigation shell | todo | | |
+| FD-5 | Audit log | todo | | |
+| FD-6 | Staff, roles, password sign-in, Atlantic staff seed | todo | | |
+| FD-7 | Mocks process skeleton and in-process harness | todo | | |
+| FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | active | 2026-11-10 06:34 | |
+| FD-9 | PMS tool contract and mock Dentrix read tools | todo | | |
+| FD-10 | Mock Dentrix write tools and change log | todo | | |
+| FD-11 | Encrypted integrations store | todo | | |
+| FD-12 | Connector registry, role contracts, contract check, URL safety | todo | | |
+| FD-13 | Mock SMS and email providers | todo | | |
+| FD-14 | Conversation core (patient and operations kinds), teams, labels | todo | | |
+| FD-15 | Channel abstraction and signed inbound webhooks | todo | | |
+| FD-16 | Send gate: kill switch, window, caps, opt-outs, demo allowlist | todo | | |
+| FD-17 | Patient simulator and Dentrix appointment book (mocks pages) | todo | | |
+| FD-18 | CRM sync from Dentrix | todo | | |
+| FD-19 | Patients API with view audit | todo | | |
+| FD-20 | Patients list, filters, record panel | todo | | |
+| FD-21 | Patient page (thin) | todo | | |
+| FD-22 | Retire the leads core; WhatsApp into conversations; fictional-mode inbound drop | todo | | |
+| FD-23 | Reply-time promises in business minutes; teams and labels API | todo | | |
+| FD-24 | Inbox API | todo | | |
+| FD-25 | Inbox web: list and thread | todo | | |
+| FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
+| FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | active | 2026-11-10 06:34 | |
+| FD-28 | Scheduling rules and slot finder | todo | | |
+| FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | todo | | |
+| FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | todo | | |
+| FD-31 | Waitlist and cancellation fill | todo | | |
+| FD-32 | Staff callbacks | todo | | |
+| FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | todo | | |
+| FD-34 | Playground with step trace | todo | | |
+| FD-35 | Today v1 | todo | | |
+| FD-36 | Demo 1 flows end to end; milestone gate | todo | | |
+| FD-37 | Scenario editor with the @action picker | todo | | |
+| FD-38 | Guardrails screen | todo | | |
+| FD-39 | Knowledge documents and retrieval | todo | | |
+| FD-40 | Assistant setup screen and setup score | todo | | |
+| FD-41 | Teams, labels, macros, routing rules and promise settings | todo | | |
+| FD-42 | Test cases and suites | todo | | |
+| FD-43 | Language switch gated by detector coverage and a passing suite | todo | | |
+| FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | todo | | |
+| FD-45 | Workflows pages with live diagrams | todo | | |
+| FD-46 | Cadence editor (blank or copy, code-defined audiences) and runs view | todo | | |
+| FD-47 | Recall workflow (call steps fall back to SMS) | todo | | |
+| FD-48 | Play the night | todo | | |
+| FD-49 | Treatment follow-up with reasons | todo | | |
+| FD-50 | Balance reminders | todo | | |
+| FD-51 | Report engine and the morning huddle | todo | | |
+| FD-52 | Treatment list, AR aging and weekly summary | todo | | |
+| FD-53 | Mock eligibility, payer portals and referral network | todo | | |
+| FD-54 | Exception engine and eligibility | todo | | |
+| FD-55 | Prior authorization: AHCCCS and VA | todo | | |
+| FD-56 | Referrals | todo | | |
+| FD-57 | Records requests, unsigned notes, approval queues | todo | | |
+| FD-58 | Full Today, Pause all outreach, demo time controls | todo | | |
+| FD-59 | ⌘K assistant: search and answers | todo | | |
+| FD-60 | ⌘K proposals that run only after OK | todo | | |
+| FD-61 | Reactivation, no-show and speed-to-lead workflows | todo | | |
+| FD-62 | Demo 2 flows end to end; milestone gate | todo | | |
+| FD-63 | Mock voice provider and call simulator | todo | | |
+| FD-64 | Voice triage and call records | todo | | |
+| FD-65 | Calls page and mobile call sheet | todo | | |
+| FD-66 | Recall call steps through the voice provider | todo | | |
+| FD-67 | Hosted website: pages, sections, public rendering, chat bubble | todo | | |
+| FD-68 | Website editor with AI rewrite | todo | | |
+| FD-69 | Online booking (10-minute hold, reply YES), forms, embed, live-chat triggers | todo | | |
+| FD-70 | Mock review platforms; reputation feed with drafted replies | todo | | |
+| FD-71 | Review requests (no gating) and platforms | todo | | |
+| FD-72 | Campaigns: SMS view and live chat | todo | | |
+| FD-73 | Mock ads; paid ads, speed-to-lead and attribution | todo | | |
+| FD-74 | Mock visibility; SEO·GEO·AEO·AIO | todo | | |
+| FD-75 | Content library, generation and approval | todo | | |
+| FD-76 | Content calendar and automations | todo | | |
+| FD-77 | Mock social; connected accounts; comments and DMs to the inbox | todo | | |
+| FD-78 | Demo history generator | todo | | |
+| FD-79 | Reports: live operations | todo | | |
+| FD-80 | Reports: roadmap KPIs | todo | | |
+| FD-81 | Setup checklist | todo | | |
+| FD-82 | Help centre | todo | | |
+| FD-83 | Integrations screen; LLM keys in the store | todo | | |
+| FD-84 | Deferred items: model comparison, lifecycle map, survey, hand-logged calls | todo | | |
+| FD-85 | Mobile polish: bottom bar, sheets, More, quick actions | todo | | |
+| FD-86 | Dark-mode audit and visual QA | todo | | |
+| FD-87 | Demo reset | todo | | |
+| FD-88 | README, HANDOFF, ARCHITECTURE, deploy files for app + mocks | todo | | |
+| FD-89 | Final whole-branch security review | todo | | |
 
 ## Needs you
 - [ ] 2026-11-10 · A new GitHub repository for this product, then point `origin` at it (recommended: a private
@@ -125,6 +217,12 @@ Next steps:
   audited and never assignable); fictional-mode WhatsApp drops off-allowlist inbound (counter only; a dedicated demo
   number, never Atlantic's line); completion check (one forced round max, facts from saved data, else a staff draft;
   regression test run red first).
+- 2026-11-10 06:32 · Plan (my calls): 89 tasks FD-1…FD-89 with a risk class each. The weekly block template lives in
+  mock Dentrix (PMS tool `list_schedule_blocks`; emergency blocks carry `hold_until`, seeded 13:00) — the app keeps
+  appointment-type rules (spec §6.7 updated). The practice is open Mon–Fri, matching the Mon–Fri huddle. FD-1 removes
+  only the real-estate integrations; lead sources and the leads core stay until FD-22 retires them. The
+  planted-defect runner is part of the server build (`node server/dist/devtools/run-plants.js`), so it is
+  type-checked.
 
 ## Follow-ups
 - From Prima, still relevant to the reused engine: 2026-11-01 — the model did not call the completing tool

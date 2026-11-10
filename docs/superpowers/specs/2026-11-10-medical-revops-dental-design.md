@@ -354,10 +354,13 @@ shared contract module that both the app's ports and the mocks import.
 ### 6.7 Scheduling (G2)
 
 - **Rules in Settings → Schedule:** appointment types (key, label, duration, default provider or provider role,
-  allowed blocks, self-bookable online or not, notes); a weekly template of blocks per provider (Dr. Ashtiani from the
-  roadmap: 8–10 major production, 10–11 restorative, 11–12 emergency reserve, 1–3 major production, 3–4
-  emergency/reserve; hygiene through Erika); when unused emergency blocks are released (default 1 pm same day, per
-  the design's "held slots, released at 1 pm"). Providers and operatories come from Dentrix.
+  allowed blocks, self-bookable online or not, notes). The weekly template of blocks per provider (Dr. Ashtiani from
+  the roadmap: 8–10 major production, 10–11 restorative, 11–12 emergency reserve, 1–3 major production, 3–4
+  emergency/reserve; hygiene through Erika) lives in Dentrix, as Dentrix's own block scheduling does, and is read with
+  the PMS tool `list_schedule_blocks`; Settings shows it read-only. Each emergency block carries `hold_until`, the
+  local time after which an unused block is released to any type (seeded 13:00, per the design's "held slots,
+  released at 1 pm"). Providers and operatories come from Dentrix. (My call, 06:32: one source of truth for the
+  schedule, the one a real practice already keeps.)
 - **Slots:** Dentrix availability → filtered by type, provider, block, duration, opening hours and the patient's
   preferences → ranked (earliest, preference match, keep production blocks for production types) → at most three.
 - **Emergency and same-day:** the emergency scenario asks only approved, non-diagnostic screening questions, uses
