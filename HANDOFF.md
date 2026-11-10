@@ -2,8 +2,8 @@
 status: active
 phase: FD · M0 Foundation
 next: FD-1 review · FD-8 re-review · FD-27 fix 1, then merges, then FD-2 · FD-4, then FD-3
-tests: baseline at fork · server 777/777 (+2 skipped) · web 104/104 · smoke 2/2 (2026-11-10 05:45)
-updated: 2026-11-10 07:00 +04
+tests: main · server 809/809 (+2 skipped) · web 104/104 · smoke 2/2 (2026-11-10 07:09)
+updated: 2026-11-10 07:09 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -29,9 +29,7 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
 - FD-1 · Remove the real-estate integrations — implementer done 06:55 (`.agents/FD-1/report.md`, commit `6c587ba`);
   review by `reviewer` id `ae815f762942150c0`, dispatched 07:00 (progress `.agents/FD-1/review-progress.md`; throwaway worktrees
   `~/Developer/fd1-base`, `~/Developer/fd1-plants` — remove if left behind, never merge).
-- FD-8 · PMS entities and mock Dentrix generator — fix round 1 done 06:55 (`.agents/FD-8/fix1-report.md`, commit
-  `c83ecd9`); re-review by a fresh `reviewer` id `af9a6724691abace2`, dispatched 07:00 (progress `.agents/FD-8/fix1-review-progress.md`;
-  throwaway `~/Developer/fd8-fix1-plants`). Merge note: put `Task: FD-8` in the last trailer paragraph.
+- FD-8 · merged 07:09 (re-review APPROVED, `.agents/FD-8/fix1-review.md`; quick gate on main green).
 - FD-27 · Guardrail detectors and plants runner (SEC) — review 06:59 CHANGES REQUIRED (`.agents/FD-27/review.md`:
   emergency misses, narrow outbound detectors, runner has no baseline run); fix round 1 of 2 by a fresh
   `general-purpose` opus high id `a453aa533df847dff`, dispatched 07:00 (progress `.agents/FD-27/fix1-progress.md`). Then a fresh SEC re-review
@@ -72,7 +70,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-5 | Audit log | todo | | |
 | FD-6 | Staff, roles, password sign-in, Atlantic staff seed | todo | | |
 | FD-7 | Mocks process skeleton and in-process harness | todo | | |
-| FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | review | 2026-11-10 06:34 | |
+| FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | done | 2026-11-10 06:34 | 2026-11-10 07:09 |
 | FD-9 | PMS tool contract and mock Dentrix read tools | todo | | |
 | FD-10 | Mock Dentrix write tools and change log | todo | | |
 | FD-11 | Encrypted integrations store | todo | | |
@@ -239,7 +237,9 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 - 2026-11-10 · FD-1: `docs/spec.md` and `docs/playbook-gpt.md` are Prima-era documents that still describe Bitrix and
   the portals — archive them in the final README/HANDOFF rewrite.
 - 2026-11-10 · FD-8 review minor 4: the mock's birth dates are anchored to 2026-11-10, so moving the demo date
-  backwards makes the youngest patients younger than 4. Matters only if a demo moves time backwards.
+  backwards makes the youngest patients younger than 4. Matters only if a demo moves time backwards. Same root
+  (re-review minor 1): `created_at` ignores `today`, so with `today` before 2025-12-11 some documents predate their
+  patient (`server/src/mocks/dentrix/generate.ts` documents draw). Fix both by anchoring to `today`.
 - From Prima, still relevant to the reused engine: 2026-11-01 — the model did not call the completing tool
   (mark_qualified) once every required field was in (gemini-3.1-flash-lite). The design moves completion checks into
   code; the plan adds a regression test.
