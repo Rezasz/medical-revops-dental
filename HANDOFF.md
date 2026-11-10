@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation → M1 Data and connectors
-next: FD-15, FD-18, FD-28 in build
-tests: main · server 1096 passed | 3 todo · web 115/115 · smoke 2/2 (2026-11-10 14:19, full gate at 5220d85 after FD-12)
-updated: 2026-11-10 15:07 +04
+next: FD-15 and FD-18 fix rounds; then FD-16, FD-19, FD-29
+tests: main · server 1125 passed | 3 todo · web 128/128 · smoke 2/2 (2026-11-10 15:09, quick gate at d040e57 after FD-28)
+updated: 2026-11-10 15:10 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -37,18 +37,11 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   most of the mirror; M2 removed owners untested; minors 3–8; plants 10/10, the reviewer's 1/2), decision at the end of
   `review.md`. Fix 1 of 2 (general-purpose opus high, same worktree)
   id `a41b4edb0bbdf0bf0`, dispatched 14:57 → `fix1-report.md`.
-- FD-28 · Scheduling rules and slot finder (std) — `implementer` `a7dcda9433a09f5e8` done 14:30: 2 commits to `ef1d87a`,
-  gate green (server 1120 passed | 3 todo, web 120/120, smoke 2/2); the Shell's double highlight is in scope (note in
-  `report.md`). Review `a60465145c0f6f450` 14:40: CHANGES REQUIRED (M1 the double
-  highlight; minors 1–7; plants 3/3), decision at the end of `review.md`. Fix 1 `a17f312715e3edcdc` done 14:51: 5 commits to
-  `8f10411`, 7/7 items, gate green (server 1125 passed | 3 todo, web 128/128). Re-review `a3f60089050af787b` 14:58:
-  APPROVED (plants 2/2; minor 1, the emergency sentence holds per day only, is fixed on main after the merge; minor 2
-  recorded). Merging 15:07.
 - FD-15 and FD-18 both edit `env.ts`, `.env.example` and `main.ts`, and FD-15 also `deps.ts` and `services.ts`: the
   second to merge keeps both sides' lines.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
-  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`). Last full gate:
-  `5220d85` (after FD-12) green 14:19 (`.agents/FD-12/full-gate.log`). Merges since then: none.
+  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1). Last full gate:
+  `5220d85` (after FD-12) green 14:19 (`.agents/FD-12/full-gate.log`). Merges since then: FD-28.
 Uncommitted: HANDOFF.md (this note).
 
 Next steps:
@@ -59,8 +52,8 @@ Next steps:
    the worktree and branch; quick gate `pnpm -r typecheck && pnpm -r test` → `.agents/FD-N/merge-gate.log`.
 3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
-   first (FD-15, FD-18 and FD-28 checked 13:08, their symbols again 14:17). In build: FD-15, FD-18, FD-28. Next: FD-16,
-   FD-19–FD-26, FD-92 and on, by their dependencies. FD-89 runs last.
+   first (FD-15, FD-18 and FD-28 checked 13:08, their symbols again 14:17). In build: FD-15, FD-18 (fix rounds). Nothing else is ready
+   (15:10): FD-16 waits on FD-15, FD-19 and FD-29 on FD-18; then FD-20–FD-26, FD-92 and on, by their dependencies. FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-62, FD-90–FD-94 (M4b integrated 13:4x). Next to write: M5 onward (FD-63+),
    before their dispatch. Dispatch orders for M3b, M4a and M4b are in the plan's notes.
 6. Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — published 08:00 (snapshot 07:59, FD-4 merged).
@@ -114,7 +107,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-25 | Inbox web: list and thread | todo | | |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | done | 2026-11-10 06:34 | 2026-11-10 09:56 |
-| FD-28 | Scheduling rules and slot finder | review | 2026-11-10 14:17 | |
+| FD-28 | Scheduling rules and slot finder | done | 2026-11-10 14:17 | 2026-11-10 15:09 |
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | todo | | |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | todo | | |
 | FD-31 | Waitlist and cancellation fill | todo | | |
@@ -190,16 +183,11 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   not wait on it.
 
 ## Decisions
-- Earlier decisions (spec phase, plan, FD-5 and FD-53 rounds, the FD-31–FD-36, M3b, M4a and M4b contracts) are in
+- Earlier decisions (spec phase, plan, FD-5 and FD-53 rounds, the FD-31–FD-36, M3b, M4a and M4b contracts, FD-28's review) are in
   `docs/handoff-archive.md`, newest move first.
 - 2026-11-10 08:25 · Vitest keeps compiled test files in `node_modules/.vitest-cache`, keyed by the file's own content:
   a template dynamic import over a folder is globbed at compile time, so a file added later is "unknown" until the
   test file changes. Folder-scanning tests import by file URL at run time (`75fea26`); new ones must too.
-- 2026-11-10 14:45 · FD-28 review (orchestrator): an open-time fill also answers an unfinished fill that overlaps it on the same
-  date and provider, since a gap's start moves as the day passes (FD-31 amended, with a test). FD-28 exports
-  `reserveReleased` for FD-51 (file map amended) and starts today's open time on the step grid.
-
-## Follow-ups
 - Mocks, for the M5 contracts (FD-63's simulator work): cap a simulated SMS at 1,600 characters; the app's webhook
   stores what it is sent (FD-15 review m7).
 - FD-23 re-review (`.agents/FD-23/rereview.md`): n1 the `delivery IS NULL` branch in the staff-reply query is dead

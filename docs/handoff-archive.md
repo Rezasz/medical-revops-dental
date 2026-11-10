@@ -2,6 +2,21 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 15:10: FD-28's in-flight note and review decision (merged `d040e57`)
+
+- FD-28 · Scheduling rules and slot finder (std) — `implementer` `a7dcda9433a09f5e8` done 14:30: 2 commits to `ef1d87a`,
+  gate green (server 1120 passed | 3 todo, web 120/120, smoke 2/2); the Shell's double highlight is in scope (note in
+  `report.md`). Review `a60465145c0f6f450` 14:40: CHANGES REQUIRED (M1 the double
+  highlight; minors 1–7; plants 3/3), decision at the end of `review.md`. Fix 1 `a17f312715e3edcdc` done 14:51: 5 commits to
+  `8f10411`, 7/7 items, gate green (server 1125 passed | 3 todo, web 128/128). Re-review `a3f60089050af787b` 14:58:
+  APPROVED (plants 2/2; minor 1, the emergency sentence holds per day only, is fixed on main after the merge; minor 2
+  recorded). Merging 15:07.
+- 2026-11-10 14:45 · FD-28 review (orchestrator): an open-time fill also answers an unfinished fill that overlaps it on the same
+  date and provider, since a gap's start moves as the day passes (FD-31 amended, with a test). FD-28 exports
+  `reserveReleased` for FD-51 (file map amended) and starts today's open time on the step grid.
+
+## Follow-ups
+
 ## Moved 2026-11-10 14:57: the M4b contracts decision
 
 - 2026-11-10 13:40 · M4b contracts (the consultant's calls D1–D13, accepted; `.agents/M4b-contracts/decisions.md`):
