@@ -67,6 +67,10 @@ Each line names the task whose tests must pin it.
 5. **Spanish, mixed English/Spanish, emoji, very long or empty messages, voice notes** → guardrails still fire, the
    reply is in the patient's language, nothing crashes (FD-27, FD-30).
 
+**Live check** (PM consult 5, 2026-11-11, after FD-26's B1): every new web call of an API route is pressed once in
+the built app, by the implementer and by the reviewer, and its request line (method, path, status) is recorded. B1
+passed two live checks and every render test because nobody pressed the draft card's buttons.
+
 ## Conventions for every task
 
 These go first in every dispatch prompt, word for word.
@@ -233,6 +237,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | M3a | SEC | FD-22, FD-27, FD-29, FD-92, FD-100, FD-101 | 014 |
 | FD-106 | Gate scan: FD-98's re-review minors (export shapes, comments in exports, registry members) | M3a | SEC | FD-98 | — |
 | FD-107 | Messaging mock test: wait for the outbox rows, not the hit | M3a | std | — | — |
+| FD-108 | Eligibility mock tests: read the visit book once, and split the seed check | M3a | std | — | — |
 | FD-31 | Waitlist and cancellation fill | M3a | std | FD-29, FD-16, FD-30, FD-99 | 016 |
 | FD-32 | Staff callbacks | M3a | std | FD-29, FD-23, FD-30 | 017 |
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | M3a | std | FD-30, FD-32 | — |
@@ -2077,9 +2082,11 @@ them.
 - `mocks/eligibility/module.test.ts` (through `startMocks` with FD-9's Dentrix module and the SDK client; results
   parsed with the contract's output schemas) › "an insured patient is active, with frequencies counted from their
   completed visits" (`used` for D1110 equals the patient's completed appointments with D1110 this calendar year, read
-  through the Dentrix mock's `list_appointments`, at most 62 days a call, so about six windows a year); › "a patient without insurance has no subscriber on file";
+  once from the Dentrix mock's book of completed visits through `list_appointments` with no `patient_id`, at most 62
+  days a call; amended by FD-108); › "a patient without insurance has no subscriber on file";
   › "a patient over the frequency limit gets no negative remaining and the next period's start";
-  › "the same patient and date give the same answer"; › "a payer outage clears after ten minutes of mock time"
+  › "the same patient and date give the same answer"; › "a different seed changes the outcome for somebody" (split
+  from the one before by FD-108); › "a payer outage clears after ten minutes of mock time"
   (advanced with `/admin/clock`); › "an unknown patient is not_found".
 - `mocks/payer/module.test.ts` › "AHCCCS needs authorization for a crown with an x-ray and a narrative, not for a
   cleaning"; › "a submission without a required document is invalid_args"; › "an authorization reaches a decision as
@@ -3913,7 +3920,8 @@ export function startErrorText(code: string): string;
   teams, None); Labels (checkboxes, applied on close as one `add`/`remove` call); Priority (Urgent, High, Normal, Low);
   Snooze (`snoozePresets`, and "Pick a time…" with a practice-time date and time input that must be in the future);
   for patient conversations the assistant: Pause 1 hour, Pause 4 hours, Turn off, Turn on (only those that change it).
-  Every action answers with the new `InboxItem`, which replaces the header and the list card at once.
+  Every action answers with the new `InboxItem`, which replaces the header at once; the list card follows on the
+  list's reload (amended by PM consult 5, m2).
 - `snoozePresets`: "In 1 hour"; "Tomorrow 8:00 AM" practice time, or "Monday 8:00 AM" when tomorrow is a Saturday or
   Sunday; "Next Monday 8:00 AM", left out when it is the same time as the second.
 - Record panel: a linked patient → FD-20's `PatientPanel` with actions Message (`StartConversation`), Assign to me and
@@ -3981,6 +3989,13 @@ FD-18's `crm/read.ts`; FD-22's channel registry; FD-5's `audit/`.
 - **`LinkPatient`'s results** show name and phone. The date of birth appears at the confirm, which fetches the record
   first. `PatientListItem` gains no field; filed for FD-89 (Q2).
 - **`OpsDetails`** gets no `ops_type` or created time from the API now; FD-54 decides both (Q3).
+
+**Amended 2026-11-11 (PM consult 5: the review's B1 and m2).**
+- **Files gain** `web/src/lib/api.ts`, where only `buildUrl`'s param pattern changes, to `/:(\w+)/g`, and
+  `web/src/lib/api.test.ts` (B1). The old pattern read `:messageId` as `:message`, so the draft card's buttons sent
+  nothing. A test builds every route in `API_ROUTES` and expects each param filled.
+- **The action rule above** now reads "replaces the header at once; the list card follows on the list's reload"
+  (m2): the item may have left the list's filter.
 
 ### FD-29 · Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers
 
@@ -4730,6 +4745,56 @@ test, not load:
   assertion, and the new one passes. `outbox.ts` is then restored byte for byte.
 - No other test in the file reads a row's state after waiting on hits. L298 counts rows, which exist from enqueue; L484
   has no delivery. If you find one, report it; do not change it.
+
+### FD-108 · Eligibility mock tests: read the visit book once, and split the seed check
+
+**Risk:** std · **Depends on:** — (FD-53, done) · **Migration:** —
+
+*(Added 2026-11-11, PM consult 5. Two tests needed the load exception at three gates on this server, and consult 4
+ordered their fix at the next exception. It merges before FD-36.)*
+
+**Task.** Two tests in `server/src/mocks/eligibility/module.test.ts` sit over the 7.5 s line when run alone on this
+server:
+- › "an insured patient is active, with frequencies counted from their completed visits" (L157-204): 7666 and 7832 ms;
+- › "the same patient and date give the same answer" (L283-305): 8060 and 8220 ms.
+
+These are FD-107's locked alone runs at 02:47 and 02:55, with a load of 9.3-9.7. Under gate load both pass 15 s:
+FD-26's implement gate run 1 took 15033 and 15066 ms. Their costs:
+- **L157.** For each of 25 compared patients, the test reads that patient's completed visits through the Dentrix mock's
+  `list_appointments`, in 62-day windows, twice. It reads the calendar year (L177, 6 calls) and the rolling 3 years
+  (L180, about 18 calls), so about 625 tool calls in all. Each call parses the whole appointment table
+  (`mocks/dentrix/read.ts` L168-182), as each `check_eligibility` does (`mocks/eligibility/module.ts` L163).
+- **L283.** It boots three mocks processes and makes up to 132 checks. One boot costs about 2.4 s: › "an unknown
+  patient is not_found" is one boot and one call, and it takes 2429-2675 ms.
+
+**Files.** `server/src/mocks/eligibility/module.test.ts` only. No mock, harness, store or app code, and no plants file
+(std).
+
+**Acceptance.**
+- **The L157 test** keeps its name. It reads the completed visit book once, before the patient loop:
+  - through the Dentrix mock's `list_appointments`, with `statuses: ['completed']` and no `patient_id`;
+  - in windows of at most 62 days that cover 2023-11-11 to 2026-12-31 with no gap and no overlap.
+
+  It then groups the book by patient in memory. Each line's expected `used` and `next_eligible_on` come from that
+  book, over the same periods as today:
+  - the calendar-year lines count the patient's completed visits from 2026-01-01 to 2026-12-31;
+  - the 3-year line counts over `PERIOD['3_years']`.
+
+  Every assertion stays, with the same values and samples: the six payers; more than 100 insured; exactly 25
+  compared; each line's `used` and `next_eligible_on`; `withVisits > 5`; `multi > 0`; and the named-procedures check.
+  The session helper `completed` (L69-81) may change; only this test uses it.
+- **The L283 test splits in two**, with the same assertions:
+  - › "the same patient and date give the same answer": boots `a` and `b` with the same seed. It asks about the four
+    picks, then again in reverse order, then through `b`;
+  - › "a different seed changes the outcome for somebody": boots `a` and `c` (seed + 1). It stops at the first
+    insured patient of `c` whose plan differs from `a`'s, among the same first 60, and asserts `differs > 0`.
+- **No relaxation.** No timeout is raised, no `retry` is added, and nothing is skipped. The file's other five tests are
+  unchanged.
+- **Bound.** Measure in one hold of the shared lock: three verbose runs of the file, with `uptime` before and after
+  each.
+  - At the task's base, report L157's and L283's durations.
+  - At HEAD, each of the three cases (L157's, and both halves of L283) must take under 6 s in each run. The plan's
+    line is 7.5 s alone; 6 s keeps 2.5× from vitest's 15 s timeout.
 
 ### FD-31 · Waitlist and cancellation fill
 
@@ -8687,6 +8752,10 @@ and `mocks/eligibility/module.ts`; FD-12: `connectors/roles.ts`, `seed.ts`, `reg
 FD-26: `OpsDetails.tsx`; FD-45: `patterns.ts`, `LiveDiagram.tsx`, `NodeDrawer.tsx`; FD-37: `FlowSvg`; FD-29:
 `actions/slots.ts` (`whenLabel`); FD-5: `audit/`; FD-3: `practice/hours.ts`.
 
+**Amended 2026-11-11 (PM consult 5).** FD-26's `OpsDetails` shows "Created" with `fullTime` ("10 Nov 2026, 15:47")
+where the thread reads "3:47 PM" (FD-26's review, m5). FD-54 decides that format, with `ops_type` and the created
+time (PM consult 4, Q3).
+
 ### FD-51 · Report engine and the morning huddle
 
 **Risk:** std · **Depends on:** FD-46, FD-54 · **Migration:** `025_report_runs.sql`
@@ -9473,6 +9542,10 @@ pause and resume routes; FD-48: `createMocksAdmin`, `demo_night`, `contracts/dem
 FD-3: `practice/demoTime.ts`, `lib/clock.ts`, `practice/hours.ts`; FD-5: `recordAudit`; FD-14: teams and members;
 FD-23: `promiseState`; FD-30: scenarios (policies) and the LLM key check FD-48 uses (`no_llm`); `server/src/app.ts`;
 `web/src/lib/api.ts`, `format.ts`.
+
+**Amended 2026-11-11 (PM consult 5).** The demo time controls move the web's clock too. FD-26's snooze presets
+("In 1 hour", "Tomorrow 8:00 AM") read the browser's clock, while the server checks snooze times against the demo
+clock (FD-26's review).
 
 ### FD-59 · ⌘K assistant: search and answers
 
@@ -16066,6 +16139,9 @@ networks: { dokploy-network: { external: true }, revops-internal: { internal: tr
 - FD-36 and FD-62: the runbooks.
 - `HANDOFF.md`, `docs/handoff-archive.md`.
 - The spec and plan.
+
+**Amended 2026-11-11 (PM consult 5).** The deployed proxy's access log drops query strings. The patient search sends a
+name or phone digits in `?q=` (FD-19, and FD-26's link search); the app's own logger already strips them.
 
 ## Remaining contracts
 
