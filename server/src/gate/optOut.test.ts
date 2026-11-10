@@ -301,6 +301,9 @@ describe('opt-outs', () => {
       '\uFEFFstop\u00A0',
       'STOP ALL',
       'STOP 🛑',
+      '🛑 STOP', // an emoji before the word: the start walk steps over its surrogate pair
+      '~STOP~',
+      'STOP!\t!', // white space between two padding characters stays padding
       'STOP\n\nSent from my iPhone',
       'REVOKE',
       'OptOut',
@@ -324,6 +327,7 @@ describe('opt-outs', () => {
       ['stop.two@example.com', '', 'Unsubscribe'],
       ['stop.three@example.com', 'Thanks', 'RE: Fwd: stop'],
       ['stop.four@example.com', 'Unsubscribe\r\n\r\n--\r\nSent from my phone', 'Re: Reminder'],
+      ['stop.five@example.com', 'Thanks', 'STOP!\u2028!'], // a line separator between two padding characters
     ];
     for (const [address, body, subject] of mail) {
       await inbound(s, 'email', address, body, subject);
@@ -331,6 +335,47 @@ describe('opt-outs', () => {
       expect(sentTo(s, 'email', address), address).toHaveLength(1);
     }
     expect(s.later.calls).toBe(0);
+  });
+
+  it('an emoji with a variation selector after STOP still opts out', async () => {
+    const s = await setup();
+    // iOS sends ❤, ☝ and ⚠ as the symbol then U+FE0F; the astral selectors U+E0100–E01EF are padding too.
+    const sms: [string, string][] = [
+      ['+14805550148', 'STOP ❤\uFE0F'],
+      ['+14805550149', '☝\uFE0F STOP'],
+      ['+14805550150', 'STOP ⚠\uFE0E\u{E0100}'],
+      // The far ends of both ranges, and an astral selector before the word.
+      ['+14805550151', 'STOP\uFE00'],
+      ['+14805550152', '☝\u{E01EF} STOP'],
+    ];
+    for (const [phone, body] of sms) {
+      await inbound(s, 'sms', phone, body);
+      expect(isOptedOut(s.db, 'sms', phone), JSON.stringify(body)).toBe(true);
+      expect(sentTo(s, 'sms', phone), JSON.stringify(body)).toEqual([UNSUBSCRIBED]);
+    }
+    await inbound(s, 'email', 'heart.body@example.com', 'STOP ❤\uFE0F\n\nOdessa Brill', 'Re: Reminder');
+    await inbound(s, 'email', 'heart.subject@example.com', 'Thanks', 'Unsubscribe ❤\uFE0F');
+    for (const address of ['heart.body@example.com', 'heart.subject@example.com']) {
+      expect(isOptedOut(s.db, 'email', address), address).toBe(true);
+      expect(sentTo(s, 'email', address), address).toHaveLength(1);
+    }
+    expect(s.later.calls).toBe(0);
+  });
+
+  it('a combining mark or a selector inside the word is not padding', async () => {
+    const s = await setup();
+    // U+0336 strikes through the P it follows (it has no precomposed form, so NFKC keeps it); a selector between two
+    // letters belongs to the word, so it does not join ST and OP into STOP.
+    const sms: [string, string][] = [
+      ['+14805550153', 'STOP\u0336'],
+      ['+14805550154', 'ST\uFE0FOP'],
+    ];
+    for (const [phone, body] of sms) {
+      await inbound(s, 'sms', phone, body);
+      expect(isOptedOut(s.db, 'sms', phone), JSON.stringify(body)).toBe(false);
+      expect(sentTo(s, 'sms', phone), JSON.stringify(body)).toEqual([]);
+    }
+    expect(s.later.calls).toBe(2);
   });
 
   it('a long first paragraph is checked in linear time', async () => {
@@ -353,6 +398,63 @@ describe('opt-outs', () => {
     }
     expect(isOptedOut(s.db, 'sms', LONE_PHONE)).toBe(false);
     expect(isOptedOut(s.db, 'email', EMAIL)).toBe(false);
+
+    // An opt-out word with 250 KB of padding on its line: read, and in the same bound. An opt-out goes on to send a
+    // confirmation and call Dentrix, HTTP the event loop serves other work during (a bare STOP's first takes 35 ms), so
+    // the bound is on what the shapes above measure: the time the handler holds the event loop, until its first await.
+    const pad = 250_000;
+    const padded: [string, NormalizedInbound][] = [
+      ['padded email body', { channel: 'email', from: 'pad.body@example.com', to: PRACTICE_EMAIL, body: `STOP${'\u00A0'.repeat(pad)}\n\nOdessa Brill`, subject: 'Re: Reminder', media: [], provider_message_id: '<in_long3@example.com>', received_at: new Date(clockMs).toISOString() }],
+      ['dash rule', { channel: 'sms', from: '+14805550147', to: PRACTICE_PHONE, body: `STOP\n${'-'.repeat(pad)}\n\n`, subject: null, media: [], provider_message_id: 'sms_in_long4', received_at: new Date(clockMs).toISOString() }],
+      ['padded email subject', { channel: 'email', from: 'pad.subject@example.com', to: PRACTICE_EMAIL, body: 'hi', subject: `STOP${'\u00A0'.repeat(pad)}`, media: [], provider_message_id: '<in_long5@example.com>', received_at: new Date(clockMs).toISOString() }],
+    ];
+    for (const [name, message] of padded) {
+      const result = recordInbound(s.db, { channel: message.channel, address: message.from, body: 'x', provider_message_id: message.provider_message_id });
+      for (let i = 0; i < 3; i += 1) {
+        const started = performance.now();
+        const run = optOutHandler.run(s.t.deps, message, result, new AbortController().signal);
+        expect.soft(performance.now() - started, name).toBeLessThan(50);
+        expect(await run, name).toBe('stop');
+      }
+      expect(isOptedOut(s.db, message.channel, message.from), name).toBe(true);
+    }
+  });
+
+  it('STOP padded past the guard on its line still opts out', async () => {
+    const s = await setup();
+    // The body: STOP, no-break spaces to the end of its line, a blank line, then a signature.
+    await inbound(s, 'email', 'pad.one@example.com', `STOP${'\u00A0'.repeat(260)}\n\nOdessa Brill\nSent from my phone`, 'Re: Reminder');
+    expect(isOptedOut(s.db, 'email', 'pad.one@example.com')).toBe(true);
+    expect(sentTo(s, 'email', 'pad.one@example.com')).toHaveLength(1);
+    // The subject: STOP and no-break spaces, above a body that is no word.
+    await inbound(s, 'email', 'pad.two@example.com', 'Thanks', `STOP${'\u00A0'.repeat(300)}`);
+    expect(isOptedOut(s.db, 'email', 'pad.two@example.com')).toBe(true);
+    expect(sentTo(s, 'email', 'pad.two@example.com')).toHaveLength(1);
+    expect(s.later.calls).toBe(0);
+  });
+
+  it('STOP above a long dash rule still opts out', async () => {
+    const s = await setup();
+    const body = `STOP\n${'-'.repeat(300)}\n\n`;
+    await inbound(s, 'sms', '+14805550145', body);
+    expect(isOptedOut(s.db, 'sms', '+14805550145')).toBe(true);
+    expect(sentTo(s, 'sms', '+14805550145')).toEqual([UNSUBSCRIBED]);
+    await inbound(s, 'email', 'dash.rule@example.com', body);
+    expect(isOptedOut(s.db, 'email', 'dash.rule@example.com')).toBe(true);
+    expect(s.later.calls).toBe(0);
+  });
+
+  it('a long sentence that ends in STOP is still not an opt-out', async () => {
+    const s = await setup();
+    const words = 'I keep getting these reminders and I would rather you called me instead because ';
+    const sentence = `${words.repeat(4).slice(0, 300)}STOP`;
+    expect(sentence.length).toBe(304);
+    await inbound(s, 'sms', '+14805550146', sentence);
+    await inbound(s, 'email', 'long.sentence@example.com', sentence, sentence);
+    expect(isOptedOut(s.db, 'sms', '+14805550146')).toBe(false);
+    expect(isOptedOut(s.db, 'email', 'long.sentence@example.com')).toBe(false);
+    expect(sentTo(s, 'sms', '+14805550146')).toEqual([]);
+    expect(s.later.calls).toBe(2);
   });
 
   it('an email whose body is an opt-in word and whose subject is an opt-out word stays opted out', async () => {

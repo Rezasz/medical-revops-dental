@@ -30,15 +30,46 @@ type OptChannel = 'sms' | 'email';
 /** Width and compatibility forms folded (NFKC), and format characters (zero-width spaces, joiners, BOM) dropped. */
 const fold = (text: string): string => text.normalize('NFKC').replace(/\p{Cf}/gu, '');
 
-/** A text as a keyword: lower-cased, punctuation, symbols and white space trimmed at both ends, inner white space removed. */
+/**
+ * One code point of padding around a word: white space (U+00A0, U+2028/2029 among it), punctuation, symbols, format
+ * characters, and the variation selectors (U+FE00–FE0F, U+E0100–E01EF), since "STOP ❤️" is the heart then U+FE0F. The
+ * selectors are marks, which `fold` keeps, so only the trim at the ends drops them; any other mark still changes the
+ * letter it follows.
+ */
+const PAD = /^[\s\p{P}\p{S}\p{Cf}\u{FE00}-\u{FE0F}\u{E0100}-\u{E01EF}]$/u;
+
+const isLowSurrogate = (unit: number): boolean => unit >= 0xdc00 && unit <= 0xdfff;
+const isHighSurrogate = (unit: number): boolean => unit >= 0xd800 && unit <= 0xdbff;
+
+/** Whether the `size` code units at `i` are PAD. ASCII is decided by code, PAD's answer for all 128, without a string per character. */
+function isPad(s: string, i: number, size: number): boolean {
+  const c = s.charCodeAt(i);
+  if (c >= 0x80) return PAD.test(s.slice(i, i + size));
+  const alnum = (c >= 0x30 && c <= 0x39) || (c >= 0x41 && c <= 0x5a) || (c >= 0x61 && c <= 0x7a);
+  return c === 0x20 || (c >= 0x09 && c <= 0x0d) || (c >= 0x21 && c <= 0x7e && !alnum);
+}
+
+/**
+ * A text as a keyword: lower-cased, punctuation, symbols and white space trimmed at both ends, inner white space removed.
+ * The trim tests one code point at a time from each end and stops at the first that is not padding, so each is looked
+ * at once: a regular expression's end trim rescans a run of punctuation between letters from every start, and the text
+ * is the patient's (100 KB held the event loop 6 s). With no length bound, a word under any amount of padding is read.
+ */
 function keywordOf(text: string): string {
-  // No opt-out or opt-in word with its padding is this long. The bound comes first because the end trim below is
-  // quadratic on a run of punctuation between letters, and the text is the patient's: 100 KB held the event loop 6 s.
-  if (text.length > 256) return '';
-  return fold(text)
-    .toLowerCase()
-    .replace(/^[\p{P}\p{S}\s]+|[\p{P}\p{S}\s]+$/gu, '')
-    .replace(/\s+/gu, '');
+  const s = fold(text).toLowerCase();
+  let start = 0;
+  while (start < s.length) {
+    const size = isHighSurrogate(s.charCodeAt(start)) && isLowSurrogate(s.charCodeAt(start + 1)) ? 2 : 1;
+    if (!isPad(s, start, size)) break;
+    start += size;
+  }
+  let end = s.length;
+  while (end > start) {
+    const size = end - 2 >= start && isLowSurrogate(s.charCodeAt(end - 1)) && isHighSurrogate(s.charCodeAt(end - 2)) ? 2 : 1;
+    if (!isPad(s, end - size, size)) break;
+    end -= size;
+  }
+  return s.slice(start, end).replace(/\s+/gu, '');
 }
 
 /** The text before the first blank line: a word above a signature or a quoted thread still counts. */

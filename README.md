@@ -148,7 +148,8 @@ All checks and the reservation run in one transaction, so two sends cannot take 
 - for an email, its subject without `Re:`/`Fwd:`.
 
 The opt-out words are STOP, STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT, REVOKE, OPTOUT, OPT-OUT and BAJA. They count with
-punctuation, symbols or invisible characters around them.
+any amount of punctuation, symbols or invisible characters around them. A combining mark or variation selector inside
+the word (`STOP̶`) makes it a different word.
 
 An opt-out then does three things:
 - it writes the opt-out to Dentrix for the whole household, retried every 10 minutes while Dentrix is down;

@@ -266,10 +266,80 @@
     "test": "server/src/gate/gate.test.ts"
   },
   {
-    "id": "fix2-a-keyword-length-unbounded",
+    "id": "fd96-end-trim-removed",
     "file": "server/src/gate/optOut.ts",
-    "find": "  if (text.length > 256) return '';\n",
-    "replace": "",
+    "find": "  return s.slice(start, end).replace(/\\s+/gu, '');\n",
+    "replace": "  return s.replace(/\\s+/gu, '');\n",
+    "test": "server/src/gate/optOut.test.ts"
+  },
+  {
+    "id": "fd96-regex-end-trim-unbounded",
+    "file": "server/src/gate/optOut.ts",
+    "find": "  return s.slice(start, end).replace(/\\s+/gu, '');\n",
+    "replace": "  return s.replace(/^[\\p{P}\\p{S}\\s]+|[\\p{P}\\p{S}\\s]+$/gu, '').replace(/\\s+/gu, '');\n",
+    "test": "server/src/gate/optOut.test.ts"
+  },
+  {
+    "id": "fd96-start-walk-ignores-pairs",
+    "file": "server/src/gate/optOut.ts",
+    "find": "    const size = isHighSurrogate(s.charCodeAt(start)) && isLowSurrogate(s.charCodeAt(start + 1)) ? 2 : 1;\n",
+    "replace": "    const size = 1;\n",
+    "test": "server/src/gate/optOut.test.ts"
+  },
+  {
+    "id": "fd96-pad-drops-whitespace-class",
+    "file": "server/src/gate/optOut.ts",
+    "find": "const PAD = /^[\\s\\p{P}\\p{S}\\p{Cf}\\u{FE00}-\\u{FE0F}\\u{E0100}-\\u{E01EF}]$/u;",
+    "replace": "const PAD = /^[\\p{P}\\p{S}\\p{Cf}\\u{FE00}-\\u{FE0F}\\u{E0100}-\\u{E01EF}]$/u;",
+    "test": "server/src/gate/optOut.test.ts"
+  },
+  {
+    "id": "fd96-ascii-tab-not-pad",
+    "file": "server/src/gate/optOut.ts",
+    "find": "(c >= 0x09 && c <= 0x0d)",
+    "replace": "(c >= 0x0a && c <= 0x0d)",
+    "test": "server/src/gate/optOut.test.ts"
+  },
+  {
+    "id": "fd96-ascii-tilde-not-pad",
+    "file": "server/src/gate/optOut.ts",
+    "find": "c <= 0x7e && !alnum",
+    "replace": "c <= 0x7d && !alnum",
+    "test": "server/src/gate/optOut.test.ts"
+  },
+  {
+    "id": "fd96-variation-selectors-not-pad",
+    "file": "server/src/gate/optOut.ts",
+    "find": "const PAD = /^[\\s\\p{P}\\p{S}\\p{Cf}\\u{FE00}-\\u{FE0F}\\u{E0100}-\\u{E01EF}]$/u;",
+    "replace": "const PAD = /^[\\s\\p{P}\\p{S}\\p{Cf}]$/u;",
+    "test": "server/src/gate/optOut.test.ts"
+  },
+  {
+    "id": "fd96-pad-all-marks",
+    "file": "server/src/gate/optOut.ts",
+    "find": "const PAD = /^[\\s\\p{P}\\p{S}\\p{Cf}\\u{FE00}-\\u{FE0F}\\u{E0100}-\\u{E01EF}]$/u;",
+    "replace": "const PAD = /^[\\s\\p{P}\\p{S}\\p{Cf}\\p{M}]$/u;",
+    "test": "server/src/gate/optOut.test.ts"
+  },
+  {
+    "id": "fd96-fold-drops-selectors",
+    "file": "server/src/gate/optOut.ts",
+    "find": "replace(/\\p{Cf}/gu, '')",
+    "replace": "replace(/[\\p{Cf}\\u{FE00}-\\u{FE0F}\\u{E0100}-\\u{E01EF}]/gu, '')",
+    "test": "server/src/gate/optOut.test.ts"
+  },
+  {
+    "id": "fd96-pad-bmp-range-only-fe0e-fe0f",
+    "file": "server/src/gate/optOut.ts",
+    "find": "const PAD = /^[\\s\\p{P}\\p{S}\\p{Cf}\\u{FE00}-\\u{FE0F}\\u{E0100}-\\u{E01EF}]$/u;",
+    "replace": "const PAD = /^[\\s\\p{P}\\p{S}\\p{Cf}\\u{FE0E}-\\u{FE0F}\\u{E0100}-\\u{E01EF}]$/u;",
+    "test": "server/src/gate/optOut.test.ts"
+  },
+  {
+    "id": "fd96-pad-astral-range-only-e0100",
+    "file": "server/src/gate/optOut.ts",
+    "find": "const PAD = /^[\\s\\p{P}\\p{S}\\p{Cf}\\u{FE00}-\\u{FE0F}\\u{E0100}-\\u{E01EF}]$/u;",
+    "replace": "const PAD = /^[\\s\\p{P}\\p{S}\\p{Cf}\\u{FE00}-\\u{FE0F}\\u{E0100}]$/u;",
     "test": "server/src/gate/optOut.test.ts"
   }
 ]
