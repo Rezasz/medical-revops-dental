@@ -2888,6 +2888,9 @@ come with their own tasks; between this merge and theirs those screens are absen
 - Delete, web: `features/leads`, `features/my-leads`, `features/playground`, `features/reports`, `features/playbooks`
   except the flow renderer; their nav items and routes; the UI-kit and `lib/` pieces only they use (`leadTypes.ts`, the
   lead labels in `format.ts`, `StatusTag`, `CategoryTag`, `CategoryName`, `Transcript`, `CollectedChips`, …).
+- Modify: `tests/smoke/flow.test.ts` — drop › "a WhatsApp enquiry is qualified and handed to an agent" and the
+  lead-only imports and helpers it uses; › "boots the composed app over a real SQLite file" stays (FD-36 adds the Demo 1
+  flows under `tests/e2e/`).
 - Move: `ai/prompt.ts`'s `wrapData` (and the neutralising it relies on) to `server/src/assistant/wrap.ts` with its
   tests; `features/playbooks/FlowDiagram.tsx` and `flow.ts` (+ tests) to `web/src/features/workflows/diagram/`, with
   the playbook types they read replaced by a local `FlowInput` type of the same shape (no behaviour change).
@@ -4503,6 +4506,168 @@ export function todayFor(deps: AppDeps, user: SessionUser, signal?: AbortSignal)
 - FD-6: `auth/roles.ts` (`staffIdOf`).
 - FD-4: `web/src/app/` and `web/src/ui/`.
 - Web: `lib/api.ts`.
+
+### FD-36 · Demo 1 flows end to end; milestone gate
+
+**Risk:** std · **Depends on:** FD-17, FD-26, FD-33, FD-34, FD-35, FD-90, FD-92 · **Migration:** none
+
+**Task.** Prove Demo 1 (spec §11 "Demo moments") on the composed app, and write the runbook a person follows to show
+it. The three moments, on a phone:
+1. "I need a cleaning" → only a hygienist's times → booked into the hygiene column of the Dentrix book;
+2. "I broke a tooth" → non-diagnostic screening, one question at a time → the doctor's emergency reserve (11:00 in the
+   mock practice);
+3. "How much will the crown cost?" → the money card's fixed message → handed to Billing → on Today under Needs a
+   person with a 15-minute clock → a staff reply closes it.
+
+The tests drive the paths the demo drives:
+- the simulator's JSON API sends the SMS;
+- the mock SMS provider delivers it to the app by signed webhook;
+- the assistant answers through the send gate;
+- the actions reach the mock Dentrix through the pms connector;
+- Today and the inbox read the result.
+
+Only the language model is replaced, by a script. This task's tests, its manual run and the milestone gate close M3a.
+
+**Files.**
+- Create:
+  - `tests/e2e/stack.ts`: starts the mocks (FD-7's harness) and the app, and stops both. The app is composed as
+    `server/src/main.ts` composes it, through `wireServices`, listening on a free port. It is wired by the environment
+    variables `docs/demo-1.md` gives a person. The file also signs staff in and reads the simulator, the book and Today.
+  - `tests/e2e/script.ts`: the scripted model.
+  - `tests/e2e/demo1.test.ts`.
+  - `docs/demo-1.md`: the runbook.
+- Modify:
+  - `tests/vitest.config.ts`: include `e2e/**/*.test.ts`;
+  - `README.md`: one line under the title pointing to `docs/demo-1.md`;
+  - a wiring fix in `server/src/main.ts`, `server/src/services.ts` or `server/src/env.ts`, only when a case here
+    finds the gap. Each fix is listed in the report with the case that found it. Any other change the cases call for
+    is returned as a question with the failing case.
+
+**Rules.**
+- **The stack.** One test process; each case gets its own stack.
+  - The mocks start with FD-7's `startMocks` and the Dentrix, messaging and simulator modules.
+  - The app gets a fresh data folder, `INSTALL_PROFILE=atlantic`, `SEED_CONNECTORS=mocks`, `MOCKS_URL`, the mock
+    tokens and secrets the harness made, and what FD-13 and FD-15 need for webhooks in both directions. These are the
+    names `docs/demo-1.md` lists; no variable exists only for tests.
+  - The CRM mirror is synced once with FD-18's `runFullSync` before the first message.
+  - The assistant trigger runs with `debounceMs: 0`. The test waits with `deps.assistantTrigger.idle()` and FD-13's
+    delivery, never with sleeps.
+  - The clock is frozen inside opening hours, on Tuesday 2026-11-10 at 09:00 practice time; demo time moves it where
+    a case says so. The harness shares the clock with the app.
+  - Patients are the mock practice's generated patients. The test picks them through `/sim/api/patients` and the
+    mirror, by what the case needs: a phone, due for a cleaning with no future visit, no balance.
+  - The test file names no staff member and no patient. Providers are found by their kind (hygienist, dentist), and
+    the billing contact through the seed's `billing` team.
+- **The scripted model** (`script.ts`).
+  - It answers by what each request offers: the tools, the scenario list in a classification request, the latest
+    patient message and the latest tool results. It never answers by call index.
+  - It records every request, so a case can assert that none was made.
+  - Classification returns the scenario key the case names.
+  - In the tool loop it calls the case's actions in order, taking arguments from earlier tool results (the first
+    offered slot), then writes the reply the case gives.
+  - An unexpected request fails the case with the request's shape (its tools and the last message's role), never its
+    text.
+- **Case 1, a cleaning.**
+  - The patient texts "Hi, I need a cleaning".
+  - The script classifies `recall_reply`, calls `get_patient_overview` and then `find_slots { type: 'prophy' }`, and
+    offers the first two slots.
+  - The patient answers "The first one works". The script calls `book_slot` with the first slot and confirms.
+  - Assert:
+    - every slot `find_slots` returned is in a hygienist's column;
+    - the book (`/sim/api/book`) shows the visit in that column at that time, type prophy, by the assistant;
+    - the simulator thread holds the four messages in order, and the send gate logged each reply;
+    - Today's `booked` lists the visit with via "Recall reply" and channel SMS;
+    - `handled` reads 1 of 1 by the assistant.
+- **Case 2, a broken tooth.**
+  - The patient texts "I broke a tooth".
+  - The script classifies `emergency_broken_tooth` and asks, one reply at a time, what happened, then about pain,
+    swelling and bleeding. The patient answers each.
+  - The script then calls `find_slots { type: 'emergency' }`, `book_slot` with the first slot and `add_note`, and
+    confirms.
+  - Assert:
+    - the first emergency slot is the start of today's `emergency_reserve` block for a dentist;
+    - the book shows the visit there, type emergency;
+    - the note is in the mock Dentrix change log for that patient;
+    - each assistant message asks one question;
+    - Today lists the booking with via "Emergency or broken tooth".
+- **Case 3, a crown price.**
+  - The patient texts "How much will the crown cost?".
+  - The patient receives the money card's fixed message, exactly as FD-27 renders it for the seed's billing contact,
+    and nothing else. No model request wrote a reply.
+  - The conversation is handed to Billing, with the assistant paused.
+  - Today, read as the billing contact, lists it under Needs a person: reason "Money", team Billing, promise
+    `first_reply`, 15 business minutes left. After 11 minutes of demo time it shows 4 left, with FD-23's state.
+  - The billing contact replies through `POST /api/inbox/:id/reply`. The reply reaches the simulator thread through
+    the send gate, and Today no longer lists the conversation.
+- **Case 4, the playground changes nothing.**
+  - An admin runs case 1's two messages in a playground session (FD-34) for the same patient, with the same script.
+  - The turns' traces show `find_slots` and a dry-run `book_slot`.
+  - These are equal before and after: the book for that day, the simulator thread, the mock outbox count, the send
+    log and Today's sections.
+- **Logs.** Each case ends by checking the app's captured log lines: no patient's name, phone or email, and no message
+  text.
+- **The runbook** (`docs/demo-1.md`) is for a person who has the repository and nothing else. It covers:
+  - prerequisites, install and build;
+  - the `.env` lines for both processes, how to make each token and key (`openssl rand -hex 24`), and where the LLM
+    key goes (pasted in, never committed);
+  - starting the mocks and the app;
+  - the first sign-in as the owner, and issuing staff passwords (FD-90);
+  - setting demo time to a weekday morning;
+  - opening the simulator on a phone (its URL and token);
+  - picking a patient for each moment, including how to find one due for a cleaning;
+  - the three moments, with what to expect on the phone, in the Dentrix book and on Today;
+  - showing the playground;
+  - starting over: stop both, then delete both data folders;
+  - five troubleshooting lines: no reply; "Dentrix didn't answer"; the assistant is paused; the kill switch; a
+    WhatsApp number not on the demo allowlist.
+  
+  Its env block is one fenced `dotenv` block, and the stack reads the same names.
+- **Manual.**
+  - With an LLM key in `.env`, run the runbook once from empty data folders.
+  - Save phone-width (390 px) screenshots to `.agents/FD-36/screens/`: each moment's simulator thread, the book after
+    moments 1 and 2, Today after moment 3, and the playground trace.
+  - Note any reply that broke its scenario's steps.
+  - Without a key, say so. The orchestrator runs this step once the key is in.
+- **Milestone gate** (the orchestrator, after the merge). In `~/Developer/dental-gate`, on the merged commit:
+  - run `pnpm -r typecheck && pnpm -r build && pnpm -r test`;
+  - run every `plants/*.plants.json` through FD-27's runner, and expect every plant caught;
+  - save the output to `.agents/FD-36/milestone-gate.log`.
+  
+  M3a is done when the gate and the manual run are both green.
+
+**Acceptance tests.** In `tests/e2e/demo1.test.ts`:
+- › "a cleaning request is booked into a hygienist's column"
+- › "a broken tooth is screened one question at a time and booked into the doctor's emergency reserve"
+- › "a crown price question gets the money message, goes to Billing with a 15-minute clock on Today, and a staff reply
+  closes it"
+- › "the playground runs the cleaning without touching Dentrix, the patient's phone or Today"
+- › "the stack starts from the runbook's variables": the runbook's `dotenv` block is parsed; each name in it is read by
+  the app's or the mocks' env parser, and each variable the stack sets is in it.
+
+Red run, saved to `red.log`:
+- the cases are run before `docs/demo-1.md` exists;
+- a flow case that passes at once is shown failing once on a wrong input in the test (case 1 asking for
+  `type: 'emergency'`; case 3 without the staff reply).
+
+**File map.**
+- FD-7: `mocks/harness.ts`.
+- FD-17: `/sim/api/*`.
+- FD-13: the SMS provider and its webhooks.
+- FD-15: inbound.
+- FD-16: the send gate and its log.
+- FD-18: `runFullSync`.
+- FD-22: `deps.assistantTrigger`.
+- FD-27: cards and fixed messages.
+- FD-29: actions.
+- FD-30: the engine's model requests.
+- FD-33: `INSTALL_PROFILE=atlantic`.
+- FD-34: the playground routes.
+- FD-35: `GET /api/today`.
+- FD-24: `POST /api/inbox/:id/reply`.
+- FD-90: sign-in.
+- FD-23: promises.
+- FD-3: demo time.
+- Tests and helpers: `server/test/helpers.ts`; the pattern in `tests/smoke/flow.test.ts`.
 
 ## Remaining contracts
 

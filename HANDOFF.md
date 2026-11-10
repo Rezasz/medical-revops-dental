@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation
-next: FD-6 and FD-11 (SEC) building · contracts FD-36 onward
+next: FD-6 and FD-11 (SEC) building · contracts FD-37 onward
 tests: main · server 908 passed | 3 todo · web 109/109 · smoke 2/2 (2026-11-10 10:54, quick gate after FD-5)
-updated: 2026-11-10 10:59 +04
+updated: 2026-11-10 11:07 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -46,7 +46,7 @@ Next steps:
    first): FD-6 and FD-11 after FD-5; FD-90 and FD-14 after FD-6; FD-12 after FD-9 + FD-11; FD-17 after FD-10 +
    FD-13; FD-28 after FD-12; FD-15 after FD-11, FD-12, FD-13, FD-14; FD-18 after FD-10, FD-12, FD-91; then FD-16,
    FD-19–FD-26, FD-92 and on by their dependencies.
-5. Contracts in the plan: FD-1–FD-35, FD-53, FD-90, FD-91, FD-92. Next to write, in dispatch order: FD-36 onward.
+5. Contracts in the plan: FD-1–FD-36, FD-53, FD-90, FD-91, FD-92. Next to write, in dispatch order: FD-37 onward (M3b).
 6. Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — published 08:00 (snapshot 07:59, FD-4 merged).
    Data script and page in `.agents/article/` (`python3 -I .agents/article/progress-data.py <out-dir> --print`; update
    its BRANCHES / MERGED_CODE first). To refresh: upload the 8 JSON files as assets, `set` each `datasets/<id>` with the
@@ -166,8 +166,10 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   `Rezasz/medical-revops-dental`). Until then nothing is pushed.
 - [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and
   mocks). Not needed until the first deploy.
-- [ ] 2026-11-10 · An LLM key (DeepInfra or OpenAI) entered in Settings → Integrations once that screen exists, to see
-  the assistant live. All tests use a scripted model, so the build does not wait on it.
+- [ ] 2026-11-10 · An LLM key for the live Demo 1 run (FD-36's manual step): DeepInfra, which the plan uses until FD-83
+  (`LLM_PROVIDER=deepinfra`, `LLM_MODEL=google/gemini-3.1-flash-lite`). Copy it and say "key in clipboard"; I pipe it
+  into the local `.env` with pbpaste, never into a committed file. All tests use a scripted model, so the build does
+  not wait on it.
 
 ## Decisions
 - 2026-11-10 05:19–06:12 · Spec-phase decisions (user and consultant): the pivot to a dental product, Atlantic
@@ -210,6 +212,10 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   traces, and Reports can count the same events later; FD-14 exports `addEvent`, FD-29 writes both, FD-30 and FD-31
   pass `via`. Today's window runs from the last closing. "Handled by the assistant" counts conversations with an
   inbound since then that got an assistant reply with no handoff and no staff reply. FD-35 now waits on FD-32 too.
+- 2026-11-10 11:07 · FD-36 contract (my calls): the Demo 1 tests run the composed app and the mocks in one process, with
+  only the model scripted (by what each request offers, never by call index); one fresh stack per case; the runbook's
+  `dotenv` block is tested against both env parsers, so the runbook cannot drift from the code; the implementer may fix
+  wiring in `main.ts`, `services.ts` or `env.ts` only, case by case. FD-92 now also drops the leads smoke case.
 
 ## Follow-ups
 - FD-17 re-review minor 1 (`.agents/FD-17/rereview.md`): the simulator keeps the previous patient's email subject
