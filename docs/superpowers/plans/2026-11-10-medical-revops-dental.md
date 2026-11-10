@@ -1845,12 +1845,15 @@ keeps running beside it until FD-22. The Atlantic teams are seeded by FD-33; tes
 export type Channel = 'whatsapp' | 'sms' | 'email' | 'webchat' | 'voice' | 'social' | 'form';
 export type Actor = { kind: 'staff'; id: number } | { kind: 'break_glass' } | { kind: 'assistant' } | { kind: 'workflow'; key: string } | { kind: 'system' } | { kind: 'patient' }
   | { kind: 'business_phone' };  // a message typed on the linked WhatsApp business phone (FD-22); only on `out` messages
+// The union is `ConversationActor` in contracts/conversations.ts (through the barrel, for contract files such as FD-16's
+// contracts/gate.ts); conversations/types.ts re-exports it as `Actor` for server code.
 export interface InboundMessage { channel: Channel; address: string; body: string; subject?: string | null;
   media?: MediaRef[]; provider_message_id?: string | null; kind?: 'message' | 'call_turn' }
 export interface InboundResult { conversation: ConversationRow; message: MessageRow | null; created: boolean; reopened: boolean; duplicate: boolean }
 export function recordInbound(db: Db, m: InboundMessage): InboundResult;           // finds or creates the thread; reopens resolved or snoozed
 export function recordOutbound(db: Db, conversationId: number, m: { body: string; subject?: string | null; media?: MediaRef[];
   author: Actor; delivery: 'pending' | 'sent' | 'blocked' | 'failed'; provider_message_id?: string | null; kind?: 'message' | 'call_turn' }): MessageRow;
+  // a provider id already recorded in that conversation returns the existing row and writes nothing
 export function setDelivery(db: Db, messageId: number, delivery: MessageRow['delivery'], providerMessageId?: string): boolean;
   // forward only: pending → sent → delivered → read; failed only from pending or sent; blocked never changes; a backward move is ignored (false)
 export function findOutboundByProviderId(db: Db, channel: Channel, providerMessageId: string): MessageRow | null;
@@ -1869,6 +1872,10 @@ export function listMessages(db: Db, conversationId: number, opts?: { before?: n
 export function listEvents(db: Db, conversationId: number): EventRow[];
 export function addEvent(db: Db, conversationId: number, type: string, detail: Record<string, string | number | boolean | null>,
   actor: Actor): EventRow;  // later tasks' own event types (FD-23, FD-29, FD-31); in the caller's transaction; detail as below
+export function openPatientConversation(db: Db, to: { channel: Channel; address: string; patient_id?: string | null }, actor: Actor):
+  { conversation: ConversationRow; created: boolean };  // FD-16's conversationFor wraps it; an existing thread is returned unchanged;
+  // a new one is open, with patient_id as given and identity 'unverified' when one is given, else 'unknown'
+export function assistantActive(c: ConversationRow, at: IsoTime): boolean; // pure: 'on', or 'paused' with assistant_paused_until at or before `at`
 // teams.ts
 export function createTeam(db: Db, t: { key: string; name: string }): TeamRow;
 export function setTeamMembers(db: Db, teamId: number, members: { staff_id: number; is_lead?: boolean }[]): void;
@@ -1876,8 +1883,18 @@ export function listTeams(db: Db): (TeamRow & { members: { staff_id: number; is_
 export function teamsOf(db: Db, staffId: number): TeamRow[];
 export function createLabel(db: Db, l: { key: string; name: string; color: string }): LabelRow;
 export function listLabels(db: Db): LabelRow[];
-export class ConversationError extends Error { constructor(readonly code: 'invalid_address' | 'not_found' | 'not_staff' | 'already_settled' | 'unknown_label' | 'unknown_team') }
+export class ConversationError extends Error { constructor(readonly code: 'invalid_address' | 'not_found' | 'not_staff' | 'already_settled' | 'unknown_label' | 'unknown_team'
+  | 'invalid_input') }  // invalid_input: a malformed key, a refused event type or detail value, an until-time without its state, or a
+  // caller's own `workflow` detail key; HTTP callers (FD-23, FD-24) answer it 400
 ```
+Amendments from the review (`.agents/FD-14/review.md`, decision at its end):
+- `last_outbound_at` moves when a message first reaches `sent`, `delivered` or `read`. It does not move on `pending`,
+  `failed` or `blocked`.
+- An until-time given while the resulting state is not `paused` or `snoozed` is `invalid_input`.
+- Event detail strings also refuse phone-shaped groups (`602-555-0142`, `602.555.0142`). The guard is a backstop, not a
+  proof: callers pass ids, keys and codes only.
+- Both partial unique indexes, on a patient thread and on an open item's `ops_ref`, are pinned by raw-insert tests.
+- Node 22.18 or later (root `engines`): the race test's worker uses type stripping and `module.registerHooks`.
 Rules: addresses arrive normalised and are checked per channel — whatsapp, sms and voice E.164 (FD-3's `lib/phone.ts`
 pattern), email lower-case with one `@`, webchat, social and form an opaque id of 1–128 characters; anything else is
 `invalid_address`. Every write runs in one transaction with its event. Event `type`s: `created`, `reopened`, `status`,
@@ -2432,7 +2449,7 @@ until then the scan below covers channel providers only.
 export type OutreachPriority = 'waitlist_offer' | 'treatment' | 'recall' | 'balance' | 'reactivation'; // highest first
 export type BlockReason = 'invalid_address' | 'no_channel' | 'not_allowlisted' | 'opted_out' | 'paused' | 'outside_window'
   | 'reply_cap' | 'daily_cap' | 'weekly_cap' | 'batch_cap';
-export interface GateRequest { conversationId: number; content: SendContent; author: Actor; kind: 'reply' | 'proactive';
+export interface GateRequest { conversationId: number; content: SendContent; author: ConversationActor; kind: 'reply' | 'proactive';
   workflow?: { key: string; priority: OutreachPriority };  // required when author.kind is 'workflow'
   client_ref?: string }                                     // idempotency: a repeat returns the first decision and sends nothing
 export type GateDecision =
@@ -2441,7 +2458,8 @@ export type GateDecision =
   | { outcome: 'blocked'; reason: BlockReason; message: MessageRow | null; next_window_at: IsoTime | null };
 // gate/gate.ts
 export function sendThroughGate(deps: AppDeps, req: GateRequest): Promise<GateDecision>;
-export function conversationFor(deps: AppDeps, to: { channel: Channel; address: string; patient_id?: string | null }, actor: Actor): ConversationRow; // workflows open the thread first
+export function conversationFor(deps: AppDeps, to: { channel: Channel; address: string; patient_id?: string | null }, actor: Actor):
+  { conversation: ConversationRow; created: boolean }; // wraps FD-14's openPatientConversation; workflows open the thread first
 // gate/window.ts — pure
 export function inSendWindow(at: Date, profile: PracticeProfile): boolean;
 export function nextWindowStart(at: Date, profile: PracticeProfile): Date;
@@ -2461,7 +2479,7 @@ added_at }[] }`; `POST /api/gate/outreach/pause` and `/resume`; `POST /api/gate/
 2. Fictional-data mode (`DATA_MODE=fictional`, the only mode in this build): a WhatsApp send to a number not on the
    demo allowlist is `not_allowlisted` — replies included.
 3. A reply is honoured only when the conversation's latest inbound message is newer than its latest outbound message
-   that was sent, and at most 24 hours old; any other "reply" is treated as proactive. Rules 4–6 and 8–9 apply to
+   that was sent (`last_outbound_at`, which FD-14 moves only when a message reaches `sent`), and at most 24 hours old; any other "reply" is treated as proactive. Rules 4–6 and 8–9 apply to
    proactive sends only.
 4. Opted out on this channel and address → `opted_out`.
 5. `outreach_paused` → `paused`.
@@ -2891,8 +2909,8 @@ practice days.
   `AI_PAUSE_HOURS`; it never opens a conversation.
 - The provider: `send` goes through `sendToNumber` (queue, typing, per-minute and per-chat limits, `sentIds`); not
   linked, rate limited or failed → `ChannelError('unavailable')`; its `from` is the business number.
-- The trigger runs for a new (not duplicate) inbound in a `patient` conversation whose assistant is `on` and not paused
-  (`assistant_paused_until` empty or past): a turn starts after `debounceMs` of quiet in that conversation; one turn per
+- The trigger runs for a new (not duplicate) inbound in a `patient` conversation whose assistant is active (FD-14's
+  `assistantActive`: `on`, or `paused` until a time now past): a turn starts after `debounceMs` of quiet in that conversation; one turn per
   conversation at a time; inbound during a turn schedules exactly one more turn after it; conversations run in
   parallel; a failed turn logs the conversation id and the error class only; `stop()` cancels timers and aborts running
   turns through their signal.
@@ -3073,7 +3091,8 @@ export type LabelColor = (typeof LABEL_COLORS)[number];
 - `promiseState`: `breached` once due has passed; `at_risk` when 5 business minutes or fewer, or 25% of the target or
   less, remain; else `on_track`.
 - Teams: key `^[a-z][a-z0-9_]{1,31}$`, unique; name 1–60 characters; members are active staff (else 400
-  `unknown_staff`); deleting a team still set on an open conversation → 409 `team_in_use`. Labels: the same key rule,
+  `unknown_staff`); deleting a team still set on an open conversation → 409 `team_in_use`; otherwise, in one transaction, its resolved
+  conversations move to no team through FD-14's `updateConversation` (one `team` event each) and the team is deleted. Labels: the same key rule,
   name 1–40, color from `LABEL_COLORS`; deleting removes it from conversations (FD-14's cascade). Targets: minutes
   1–10080, business days 1–10.
 - Reads need a signed-in user; writes need an admin (staff 403, signed out 401); every write is audited (actions
@@ -3127,7 +3146,7 @@ export interface InboxItem { id: number; kind: 'patient' | 'operations'; channel
   last_activity_at: IsoTime }
 export interface TimelineEntry { id: string /* 'm:<id>' | 'e:<id>' */; at: IsoTime;
   type: 'message' | 'note' | 'draft' | 'call_turn' | 'event'; direction?: 'in' | 'out' | 'internal';
-  author?: { kind: Actor['kind']; id?: number; name?: string }; body?: string; subject?: string | null; media?: MediaRef[];
+  author?: { kind: AuthorKind; id?: number; name?: string }; body?: string; subject?: string | null; media?: MediaRef[];
   delivery?: MessageRow['delivery']; draft_state?: 'pending' | 'sent' | 'discarded'; text?: string /* events */ }
 export interface InboxApi {
   'GET /api/inbox': { query: { view?: InboxView; status?: ConversationStatus; kind?: 'patient' | 'operations'; team?: string;
