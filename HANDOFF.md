@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (inbox web, the assistant engine)
-next: FD-30 implement (SEC, Demo 1 path); FD-26 review → merge; FD-107 → review → merge; FD-106 in the next free slot
+next: FD-30 and FD-106 implement (SEC); FD-26 fix round after PM consult 5; then FD-31, FD-32, FD-34 after FD-30
 tests: main · full gate 15 at 03b2a7d · server 1176 passed | 3 todo · web 133/133 · smoke 2/2 (2026-11-11 02:40)
-updated: 2026-11-11 02:43 +04
+updated: 2026-11-11 02:59 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -24,72 +24,64 @@ The run is autonomous and multi-agent. The user delegated decisions on 2026-11-1
 a PM agent decides each dispatch (Decisions). The progress article is in Next steps 6. Spec-phase reports are in
 `.agents/FD-spec/`.
 
-**Paused 23:45 on the Mac. Resumed 2026-11-11 00:42 on the coding server** (`/home/coder/projects/medical-revops-dental`).
+**On the coding server since 2026-11-11 00:42** (`/home/coder/projects/medical-revops-dental`).
 - The Mac copy stays as it was; /movetomac brings work back.
-- `.agents/` and `brand-kit/` arrived by hand. This clone has only `origin`, no `prima` remote; left as is.
+- `.agents/` and `brand-kit/` arrived by hand.
+- This clone has only `origin`, no `prima` remote.
 - Briefs written before 00:42 name Mac paths; the PM's charter maps them.
-- A project manager now decides each dispatch (Decisions, 00:37; charter `.agents/PM/charter.md`).
 
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
 `<stage>-handback.md`; the implement stage drops the prefix.
-- **Main is green again: full gate 15 passed at 02:40** on `03b2a7d`, FD-101's merge (see Merged). Merges resume.
-  - Gate 14 was red on FD-99's slow test, which FD-101's split fixed. Its record and PM consult 4's ruling are archived
-    ("Moved 2026-11-11 02:42").
-  - One known defect stays until FD-107 merges: a race in `mocks/messaging/messaging.test.ts:319`. Report it; never
-    re-run it.
+- **Main is green: full gate 15 passed at 02:40** on `03b2a7d`, FD-101's merge (see Merged).
+  - Gate 14's red record and PM consult 4's ruling are archived ("Moved 2026-11-11 02:42").
   - An alone run for the load exception is one run under the lock, with `--reporter=verbose` and `uptime` before and
-    after. Its result stands (PM consult 4).
-- **FD-30 implement** (SEC, the Demo 1 path): general-purpose, opus, xhigh, by PM consult 2's call; dispatched 02:43.
-  - Worktree `fd-30` on `task/fd-30`, from main after `5bc2919`.
+    after. Its result stands.
+- **FD-30 implement** (SEC, the Demo 1 path): general-purpose, opus, xhigh, by PM consult 2's call; agent
+  `a37b148d1338bd7ab`, dispatched 02:44.
+  - Worktree `fd-30` on `task/fd-30`, from `6a0387f`.
   - Brief `brief.md`, with a `tests.md` checklist and one commit per area; hand-back → `report.md`.
   - Its first commit brings the four kind-A timing bounds to the best-of-N form.
   - If it hands back "partial" because its context ran low, a fresh agent resumes from `tests.md` and its commits.
   - Next: review (general-purpose, opus, xhigh; `review-brief.md`, with plants by diff). First merge main into the
     branch if main has moved.
-- **FD-26 review** (std): reviewer, opus, high; agent `a0a8ef4554d68b664`, dispatched 02:38. Hand-back →
-  `review-handback.md`.
-  - Worktree `fd-26` at `aaffe57`: the orchestrator merged main `03b2a7d` into `task/fd-26` (PM consult 4, ruling 4).
-    FD-26's change on top of main is 26 files.
-  - The implementer (opus, high; agent `a00c1b76098f12022`, 103K tokens) handed back at 02:24 (`report.md`, with the
-    orchestrator's check). Its gate was red only on timeouts in untouched files.
-  - Its questions:
-    - Q1: keep `audit/labels.ts`, which joins its file list.
-    - Q2 and Q3: filed.
-    - Q4: the count in a comment may change.
-  - On approval it merges only once main is green. Its quick gate adds `routes/inbox.test.ts`, `gate/scan.test.ts`,
+- **FD-26: CHANGES REQUIRED at 02:57** (`review-handback.md`; the full text in `review.md`). Review agent
+  `a0a8ef4554d68b664`.
+  - B1, a blocker: draft approve and discard never send. `web/src/lib/api.ts:23` matches params with
+    `/:([a-z_]+)/g`, so `:messageId` throws before `fetch`.
+  - The fix is outside the file list, so PM consult 5 rules on it and on minors m1–m5. One fix round (std).
+  - Its gate was green: server 1180 passed | 3 todo, web 144/144, smoke 2/2. Plants 14/14.
+  - Worktree `fd-26` at `aaffe57`, with main `03b2a7d` merged in.
+  - The implementer (opus, high; agent `a00c1b76098f12022`, 103K tokens; `report.md`) can take the fix round by
+    SendMessage.
+  - On approval it merges once main is green. Its quick gate adds `routes/inbox.test.ts`, `gate/scan.test.ts`,
     `inbox/actions.test.ts` and `actions/identity.test.ts`.
-  - A fix round can resume the implementer by SendMessage.
-- **FD-107 implement** (std; new in PM consult 4): implementer, sonnet, medium; agent `a1d2fd1e422b5ce10`,
-  dispatched 02:38.
-  - Worktree `fd-107` on `task/fd-107`, from `03b2a7d`.
+- **PM consult 5** (a fresh PM: general-purpose, opus, xhigh; dispatched 02:59; hand-back → `.agents/PM/consult-5.md`).
+  It rules on:
+  - FD-26's B1 fix and its minors;
+  - a fix for the eligibility mock's two slow tests (L157, L283):
+    - a third gate needed the load exception for them (FD-26 run 1, FD-107's gate and its review's);
+    - locked alone they take 7.7–8.2 s, over the 7.5 s line;
+  - the on-track check, after 4 merges since consult 2 (FD-25, FD-98, FD-101, FD-107);
+  - when the briefs for FD-31, FD-32 and FD-34 are written.
+- **FD-106 implement** (SEC; FD-98's re-review minors n1–n3, PM consult 3): general-purpose, opus, high; dispatched
+  02:59 into FD-107's slot.
+  - Worktree `fd-106` on `task/fd-106`, from main. It touches only `gate/scan.test.ts` and
+    `plants/channels.plants.json`.
   - Brief `brief.md`; hand-back → `report.md`.
-  - Next: review (reviewer, sonnet, medium; `review-brief.md`, with `{{HEAD}}`). It merges on approval.
-- **FD-106** (new, SEC) takes FD-98's re-review minors n1–n3 (PM consult 3, `.agents/PM/consult-3.md`).
-  - It is dispatched in the first free slot once FD-30 is in flight, never ahead of an FD-101, FD-26 or FD-30 stage.
-  - Implement and review both run on general-purpose, opus, high.
-  - Briefs: `.agents/FD-106/brief.md` and `review-brief.md`. Fill `{{BASE_SHA}}` with main at dispatch.
-  - It touches only `gate/scan.test.ts` and `plants/channels.plants.json`.
+  - Next: review (general-purpose, opus, high, with plants; `review-brief.md`).
 - PM consults 1–4: `.agents/PM/consult-{1,2,3,4}.md`, with plan amendments `c451757`, `fa505f6`, `7c2b133` and
   `5bc2919`. Each consult is a fresh PM.
-  - The next is due at FD-26's merge, the fourth merge since consult 2.
-  - It makes the on-track check and writes the briefs for FD-31, FD-32 and FD-34 against FD-30's branch.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
   The orchestrator's quick and full gates do too.
 
-Next:
-1. **As each agent returns**, save its hand-back.
-   - A clean one goes straight to the next stage above. Fill in `{{FIX_BASE}}`, `{{FIX_HEAD}}` and `{{HEAD}}`.
-   - Anything else goes to a fresh PM: the charter, `state.md`, `decisions.md` and the last consult file.
-2. **Consult a fresh PM on:**
-   - an agent's question;
-   - a red gate;
-   - a queue with fewer than 3 ready dispatches;
-   - a milestone gate;
-   - every 4 merges.
+A fresh PM rules on each of these, reading the charter, `state.md`, `decisions.md` and the last consult file:
+- an agent's question, or a hand-back that is not clean;
+- a red gate;
+- a queue with fewer than 3 ready dispatches;
+- a milestone gate;
+- every 4 merges.
 
-The Mac-session history of FD-25 and FD-98 is archived ("Moved 2026-11-11 01:03"); the findings are in each
-`review.md`.
 - **Merged.** The Tasks table marks each merged task done. The list with merge commits up to FD-99 is archived ("Moved
   2026-11-11 01:46"); the merge commits themselves carry the notes.
   - FD-25 (`a70ac70`, 2026-11-11 01:29). Its quick gate under the lock: web 133/133, smoke 2/2.
@@ -97,26 +89,29 @@ The Mac-session history of FD-25 and FD-98 is archived ("Moved 2026-11-11 01:03"
     typecheck, and the 3 touched test files 27/27. The commit body has its history.
   - FD-101 (`03b2a7d`, 2026-11-11 02:37), as a fix while main was red (PM consult 4). Its quick gate: typecheck, and
     the 4 touched test files 65/65.
+  - FD-107 (`10e2008`, 2026-11-11 02:57). Its quick gate: typecheck, and `messaging.test.ts` 17/17.
   - Last full gate: 15, on `03b2a7d`, green at 02:40 (`.agents/full-gate-15.log`): server 1176 passed | 3 todo, web
     133/133, smoke 2/2, with no timeout. Before it, gate 14 (`566bc91`) was red, and gate 13 was green by the load
     rule.
-  - Merges since gate 15: none.
+  - Merges since gate 15: FD-107.
 
 Next steps:
-1. As each agent returns: save its hand-back to the path above, then dispatch the next stage in the same worktree
-   (std review `reviewer`; SEC review general-purpose opus high with plants). Fix rounds and re-reviews go to fresh
-   agents; std tasks get 1 fix round, SEC tasks 2.
+1. As each agent returns, save its hand-back to the path above.
+   - A clean hand-back goes straight to the next stage, in the same worktree. Fill in `{{FIX_BASE}}`, `{{FIX_HEAD}}`
+     or `{{HEAD}}`.
+   - A std review runs on `reviewer`. A SEC review runs on general-purpose, opus, high, with plants.
+   - Fix rounds and re-reviews go to fresh agents. Std tasks get 1 fix round, SEC tasks 2.
 2. On approval: `git merge --squash` into main, one commit with the report in the body and `Task: FD-N` last; remove
    the worktree and branch; quick gate `pnpm -r typecheck && pnpm -r test` → `.agents/FD-N/merge-gate.log`.
 3. Full gate in `.claude/worktrees/gate`, under the gate lock, after every SEC merge and every 3–4 merges (last: see
    Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents, in the order and on the agents the PM sets. Re-read
-   each contract's file map against main first. In build: FD-30 implement, FD-26 review, FD-107 implement. Ready
-   next, in order:
-   - FD-106 (SEC) beside FD-30, in the first free slot (In flight, FD-106).
-   - Then FD-31, FD-32 and FD-34 after FD-30; the next PM consult, due once FD-30 is in implement, pre-writes their
-     briefs. Then the rest by their dependencies. FD-89 runs last.
-5. Contracts in the plan: FD-1–FD-88 and FD-90–FD-105 (M7 added 22:58, `acaab2e`; M5 22:05, `7b5f2da`; M6 21:0x,
+   each contract's file map against main first. In build: FD-30 and FD-106 implement; FD-26 awaits its fix. Ready next, in
+   order:
+   - FD-26's fix round, once PM consult 5 rules.
+   - Then FD-31, FD-32 and FD-34 after FD-30. The next PM consult, at FD-26's merge, pre-writes their briefs. Then the
+     rest by their dependencies. FD-89 runs last.
+5. Contracts in the plan: FD-1–FD-88 and FD-90–FD-107 (M7 added 22:58, `acaab2e`; M5 22:05, `7b5f2da`; M6 21:0x,
    `1145fce`); FD-89's is written at its dispatch. Dispatch orders for M3b, M4a, M4b, M5 and M6 are in the plan's
    notes; M7's is its contract order, never FD-83, FD-85 and FD-87 at once. Before FD-78: only `generate.test.ts`
    L284 and L607 pin a generated `booked_by: 'staff'` (checked 22:58; other tests set it as input).
@@ -178,14 +173,14 @@ Environment on the coding server (checked 2026-11-11 00:42):
 | FD-98 | Gate scan: provider modules reach only the registry; FD-22 re-review minors | done | 2026-11-10 23:15 | 2026-11-11 02:03 |
 | FD-99 | refreshPatient re-reads the visits the overview left out | done | 2026-11-10 22:19 | 2026-11-10 23:43 |
 | FD-101 | The mirror stores each phone number in one form | done | 2026-11-11 01:03 | 2026-11-11 02:37 |
-| FD-106 | Gate scan: FD-98's re-review minors | todo | | |
-| FD-107 | Messaging mock test: wait for the outbox rows | active | 2026-11-11 02:38 | |
+| FD-106 | Gate scan: FD-98's re-review minors | active | 2026-11-11 02:59 | |
+| FD-107 | Messaging mock test: wait for the outbox rows | done | 2026-11-11 02:38 | 2026-11-11 02:57 |
 | FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | done | 2026-11-10 17:34 | 2026-11-10 18:31 |
 | FD-23 | Reply-time promises in business minutes; teams and labels API | done | 2026-11-10 12:38 | 2026-11-10 13:19 |
 | FD-24 | Inbox API | done | 2026-11-10 20:24 | 2026-11-10 21:26 |
 | FD-100 | Inbox access rules: staff link tiers, break-glass read only | done | 2026-11-10 21:42 | 2026-11-10 22:30 |
 | FD-25 | Inbox web: list and thread | done | 2026-11-10 23:13 | 2026-11-11 01:29 |
-| FD-26 | Inbox web: record panel, notes, drafts, resolve | review | 2026-11-11 01:44 | |
+| FD-26 | Inbox web: record panel, notes, drafts, resolve | fix | 2026-11-11 01:44 | |
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | done | 2026-11-10 06:34 | 2026-11-10 09:56 |
 | FD-28 | Scheduling rules and slot finder | done | 2026-11-10 14:17 | 2026-11-10 15:09 |
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | done | 2026-11-10 18:03 | 2026-11-10 22:15 |
