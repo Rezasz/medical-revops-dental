@@ -8,11 +8,16 @@ import { enqueueEvent, newId, refuse, saveMessage } from './outbox.js';
 /** Numbers ending in this are the carrier's "cannot deliver" case. */
 const UNDELIVERABLE_SUFFIX = '0199';
 
+const SimulateSms = SmsSendRequest.pick({ from: true, to: true, body: true });
+
 /**
  * A text from a patient arrives at the practice's number. Only records it and queues the webhook: the messaging
  * module's delivery step (running with its own context) signs and posts it, so a caller needs none of its secrets.
+ * The input is held to the send request's rules first and a `ZodError` is thrown before anything is queued: the app
+ * refuses an event it cannot parse, and the mock would retry it five times and mark it dead.
  */
-export function simulateInboundSms(ctx: MockContext, input: { from: string; to: string; body: string }): { id: string } {
+export function simulateInboundSms(ctx: MockContext, raw: { from: string; to: string; body: string }): { id: string } {
+  const input = SimulateSms.parse(raw);
   const id = newId('sms');
   const at = nowIso();
   ctx.store.transaction(() => {

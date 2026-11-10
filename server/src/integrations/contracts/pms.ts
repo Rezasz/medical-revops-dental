@@ -520,7 +520,7 @@ export const PMS_TOOLS = {
         email: z.email().max(200).optional(),
         fax: z.string().trim().min(1).max(40).optional(),
       }),
-      document_ids: z.union([z.array(Id).max(100), z.literal('all')]),
+      document_ids: z.union([z.array(Id).min(1).max(100), z.literal('all')]),
       note: NoteText.optional(),
     }),
     z.object({ request: RecordsRequest }),

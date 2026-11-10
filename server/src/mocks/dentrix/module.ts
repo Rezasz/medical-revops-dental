@@ -4,6 +4,8 @@ import { mountMcpServer } from '../mcp.js';
 import { READ_TOOLS } from './read.js';
 import { WRITE_TOOLS } from './write.js';
 
+export { signIncompleteNote } from './write.js';
+
 /** Writes the whole dataset in one transaction. Runs on first boot and after every `POST /admin/reset`. */
 function seedDentrix(ctx: MockContext): void {
   const data = generateDentrixDataset({ seed: ctx.env.MOCKS_SEED, today: ctx.today() });

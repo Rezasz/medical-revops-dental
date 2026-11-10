@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   PMS_TOOLS,
   type Appointment,
+  type IncompleteNote,
   type Patient,
   type PatientDocument,
   type PatientNote,
@@ -102,6 +103,15 @@ function requireAppointment(ctx: MockContext, id: string): Appointment {
   return found;
 }
 
+/**
+ * Removes a record and logs the delete. The change log keeps only a delete's kind and id, so the patient the record
+ * belonged to is left in a tombstone for `list_changes` to read. Call it inside a store transaction.
+ */
+export function removeWithTombstone(ctx: MockContext, kind: string, id: string, patientId: string): void {
+  ctx.store.put('tombstone', tombstoneId(kind, id), { patient_id: patientId });
+  ctx.store.remove(kind, id);
+}
+
 /** Rewrites a patient with its `updated_at` moved on, as every patient write does. */
 function savePatient(ctx: MockContext, patient: Patient): Patient {
   const saved: Patient = { ...patient, updated_at: nowIso() };
@@ -197,9 +207,7 @@ const handlers: { [N in WriteToolName]: Handler<N> } = {
   remove_from_waitlist(args, ctx) {
     const entry = ctx.store.get<WaitlistEntry>('waitlist', args.entry_id);
     if (!entry) throw new MockToolError('not_found', 'waitlist entry not found');
-    // The removal keeps the patient in the change log: the entry itself is gone once it is removed.
-    ctx.store.put('tombstone', tombstoneId('waitlist', entry.id), { patient_id: entry.patient_id });
-    ctx.store.remove('waitlist', entry.id);
+    removeWithTombstone(ctx, 'waitlist', entry.id, entry.patient_id);
     return { removed: true };
   },
 
@@ -303,7 +311,10 @@ function canonical(value: unknown): string {
 }
 
 interface Remembered {
-  /** A hash of the tool name and arguments, not the arguments: the store keeps no copy of a note's text. */
+  /**
+   * A hash of the tool name and arguments, so a replay with other arguments is caught without keeping a second copy of
+   * them. The first answer is kept whole in `result`, and an answer can carry a note's text.
+   */
   fingerprint: string;
   result: unknown;
 }
@@ -333,6 +344,19 @@ function toMockTool<N extends WriteToolName>(name: N): MockTool {
       });
     },
   };
+}
+
+/**
+ * Staff signing a clinical note in Dentrix (the simulator's Sign button; the app never does this): the note leaves
+ * `list_incomplete_notes` and `list_changes` reports the delete with its patient. An unknown or already signed note is
+ * `not_found` and changes nothing.
+ */
+export function signIncompleteNote(ctx: MockContext, id: string): void {
+  ctx.store.transaction(() => {
+    const note = ctx.store.get<IncompleteNote>('incomplete_note', id);
+    if (!note) throw new MockToolError('not_found', 'note not found');
+    removeWithTombstone(ctx, 'incomplete_note', id, note.patient_id);
+  });
 }
 
 export const WRITE_TOOLS: readonly MockTool[] = (Object.keys(handlers) as WriteToolName[]).map((name) => toMockTool(name));

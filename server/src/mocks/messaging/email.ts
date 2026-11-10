@@ -13,14 +13,17 @@ const domainOf = (address: string): string => address.slice(address.lastIndexOf(
 
 const messageIdFor = (address: string): string => `<${randomBytes(12).toString('hex')}@${domainOf(address)}>`;
 
+const SimulateEmail = EmailSendRequest.pick({ from: true, to: true, subject: true, text: true, in_reply_to: true });
+
 /**
- * A patient's email arrives at the practice's address. Only records it and queues the webhook (see
- * `simulateInboundSms`).
+ * A patient's email arrives at the practice's address. Only records it and queues the webhook; the input is checked
+ * first and a `ZodError` is thrown before anything is queued (see `simulateInboundSms`).
  */
 export function simulateInboundEmail(
   ctx: MockContext,
-  input: { from: string; to: string; subject: string; text: string; in_reply_to?: string },
+  raw: { from: string; to: string; subject: string; text: string; in_reply_to?: string },
 ): { id: string; message_id: string } {
+  const input = SimulateEmail.parse(raw);
   const id = newId('eml');
   const message_id = messageIdFor(input.from);
   const at = nowIso();

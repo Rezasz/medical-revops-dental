@@ -657,6 +657,23 @@ describe('notes, waitlist and records requests', () => {
     expect((await s.fail('create_records_request', { idempotency_key: key(), patient_id: owner.id, recipient, document_ids: 'some' })).code).toBe('invalid_args');
     expect(head(s)).toBe(mark);
   });
+
+  it('a records request for no documents is refused', async () => {
+    const s = await boot();
+    const owner = must(ds.patients.find((p) => ds.documents.some((d) => d.patient_id === p.id)));
+    s.clock('14:00');
+    const mark = head(s);
+    const refused = await s.fail('create_records_request', {
+      idempotency_key: key(),
+      patient_id: owner.id,
+      recipient: { name: 'Invented Dentist', kind: 'dentist' },
+      document_ids: [],
+    });
+    expect(refused.code).toBe('invalid_args');
+    expect(refused.message).toContain('document_ids');
+    expect(head(s)).toBe(mark); // nothing stored, no key used
+    expect(s.m.store.list('records_request')).toEqual([]);
+  });
 });
 
 // ------------------------------------------------------------------------------------------------ the change log
