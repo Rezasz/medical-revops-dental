@@ -153,7 +153,7 @@ export function ScheduleView({ rules, template, templateError, dirty, saving, er
             <TypeRow key={r.type} rule={r} template={template} onEdit={(patch) => onChange(editRule(rules, r.type, patch))} />
           ))}
         </div>
-        <p className="muted small">Emergencies always use the held reserve first; other types use it only after it is released.</p>
+        <p className="muted small">Emergencies are offered today, then on the next open day; on each day the held reserve comes first, then other doctor time. Other types use the reserve only after it is released.</p>
         {error && <Notice tone="error">{error}</Notice>}
         <div className="btn-row">
           <Button busy={saving} disabled={!dirty || blocked} onClick={onSave}>

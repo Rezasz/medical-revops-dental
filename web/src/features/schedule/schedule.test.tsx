@@ -116,7 +116,7 @@ describe('the Schedule page', () => {
     expect(types).toContain('Hygiene');
     expect(types).toContain('Restorative');
     expect(types).not.toContain('Emergency reserve');
-    expect(types).toContain('Emergencies always use the held reserve first; other types use it only after it is released.');
+    expect(types).toContain('Emergencies are offered today, then on the next open day; on each day the held reserve comes first, then other doctor time. Other types use the reserve only after it is released.');
   });
 
   it('describes how offers are chosen: preferences, then production time kept for production work, then the earliest', () => {
