@@ -271,6 +271,9 @@ the next sync. Visit notes, patient notes, documents and the waitlist are not co
   02:00 practice time (the demo clock applies); if another run holds the lock then, it is tried again each minute until
   it runs, once a night. An incremental sync reads Dentrix's change log every `CRM_SYNC_INTERVAL_MS`. One patient can
   also be refreshed on their own, at most once a minute.
+  A patient's refresh also re-reads, 100 at a time, each scheduled or confirmed visit that Dentrix's overview left
+  out, so a visit cancelled in Dentrix reads as cancelled within seconds. An answer that names another patient's visit
+  or a visit not asked for writes nothing, and neither does a refresh stopped part way.
 - **Safety.** One run at a time: a run that finds another waits up to 10 seconds, then answers `busy`. A full sync
   writes in one transaction and removes the rows Dentrix no longer lists, so readers never see half a sync and a failed
   full writes nothing. An incremental commits page by page, each after its fetches succeed; a failure leaves the cursor

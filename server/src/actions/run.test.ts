@@ -569,9 +569,11 @@ describe('the action catalog', () => {
     // In the mirror at once, without waiting for the next sync.
     expect(listCrmAppointments(r.db, p.id).find((x) => x.id === booked)?.status).toBe('scheduled');
     expect(codeOf(await run(r, id, 'confirm_visit', { appointment_id: booked }))).toBe('ok');
-    // A second write within the minute still refreshes (forced past the once-a-minute limit). A confirm, not a cancel:
-    // FD-18's overview refresh carries only live upcoming visits, so a cancelled one waits for the next sync.
+    // A second write within the minute still refreshes (forced past the once-a-minute limit).
     expect(listCrmAppointments(r.db, p.id).find((x) => x.id === booked)?.status).toBe('confirmed');
+    // A cancel too: Dentrix's overview leaves a cancelled visit out, so the refresh re-reads it by id.
+    expect(codeOf(await run(r, id, 'cancel_visit', { appointment_id: booked }))).toBe('ok');
+    expect(listCrmAppointments(r.db, p.id).find((x) => x.id === booked)?.status).toBe('cancelled');
   });
 
   it('the overview the model sees carries no amount, note text, medical-alert detail or contact detail', async () => {

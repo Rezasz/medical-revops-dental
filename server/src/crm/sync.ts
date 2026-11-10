@@ -16,11 +16,13 @@ import {
   applyChangesPage,
   applyFull,
   applyPatientOverview,
+  applyRereadVisits,
   crmLock,
   CursorMovedError,
   recordRun,
   removePatient,
   syncCursor,
+  unlistedLiveVisitIds,
   zeroCounts,
   type ChangesPage,
 } from './store.js';
@@ -405,10 +407,41 @@ function answersFor(ov: ToolOutput<'pms', 'get_patient_overview'>, patientId: st
 }
 
 /**
+ * The overview leaves out a visit cancelled in Dentrix (and any past the ten upcoming and twenty recent it lists), so
+ * the patient's mirrored scheduled and confirmed visits it did not list are read again by id and stored as Dentrix
+ * answers, with their status and updated time. A cancel is never inferred from a visit's absence: only an id Dentrix
+ * lists as missing is removed. Every batch is fetched before anything is written, so a failed call leaves those rows
+ * as they are; the result is then failed with the call's code, the overview's own rows (already applied) counted.
+ */
+async function rereadUnlisted(deps: AppDeps, pms: Pms, patientId: string, listed: readonly Appointment[], counts: SyncCounts, scope: RunScope): Promise<SyncResult> {
+  try {
+    const ids = unlistedLiveVisitIds(deps.db, patientId, listed.map((a) => a.id));
+    const asked = new Set(ids);
+    const visits: Appointment[] = [];
+    const missing: string[] = [];
+    for (let i = 0; i < ids.length; i += IDS_PER_CALL) {
+      const found = await fetchOk(pms, 'get_appointments', { ids: ids.slice(i, i + IDS_PER_CALL) }, scope.signal);
+      visits.push(...found.appointments);
+      missing.push(...found.missing);
+    }
+    // Only the visits asked for, and only this patient's: a write never lands on another row or another patient.
+    if (visits.some((a) => !asked.has(a.id) || a.patient_id !== patientId) || missing.some((id) => !asked.has(id))) {
+      return failed('patient', 'bad_output', counts);
+    }
+    checkpoint(scope.signal);
+    addCounts(counts, applyRereadVisits(deps.db, patientId, visits, missing));
+    return done('patient', counts, null);
+  } catch (err) {
+    return failed('patient', runErrorClass(err, scope), counts);
+  }
+}
+
+/**
  * One patient's chart from Dentrix (get_patient_overview): the patient, upcoming and recent visits, open plans and
- * balance; older history is left as it is. A patient Dentrix no longer has is removed. At most one request a minute
- * per patient: a second call inside the minute answers the last result and sends nothing. `force` skips that
- * minute (still one request, under the lock); only a caller that has just written to Dentrix passes it.
+ * balance, then the mirrored live visits the overview left out, read again by id (rereadUnlisted); older history is
+ * left as it is. A patient Dentrix no longer has is removed. At most one request a minute per patient: a second call
+ * inside the minute answers the last result and sends nothing. `force` skips that minute (still under the lock); only
+ * a caller that has just written to Dentrix passes it.
  */
 export async function refreshPatient(deps: AppDeps, patientId: string, signal?: AbortSignal, opts: { force?: boolean } = {}): Promise<SyncResult> {
   const seen = refreshesOf(deps.db);
@@ -431,8 +464,9 @@ export async function refreshPatient(deps: AppDeps, patientId: string, signal?: 
         result = failed('patient', 'bad_output');
       } else if (answer.ok) {
         const ov = answer.value;
-        const counts = applyPatientOverview(deps.db, { patient: ov.patient, visits: [...ov.upcoming, ...ov.recent], openPlans: ov.open_plans, balance: ov.balance });
-        result = done('patient', counts, null);
+        const listed = [...ov.upcoming, ...ov.recent];
+        const counts = applyPatientOverview(deps.db, { patient: ov.patient, visits: listed, openPlans: ov.open_plans, balance: ov.balance });
+        result = await rereadUnlisted(deps, pms, patientId, listed, counts, scope);
       } else if (answer.code === 'not_found') {
         result = done('patient', { ...zeroCounts(), removed: removePatient(deps.db, patientId) }, null);
       } else {

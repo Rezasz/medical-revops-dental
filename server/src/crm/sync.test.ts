@@ -838,3 +838,238 @@ describe('the CRM sync under limits, removed owners and a misbehaving Dentrix', 
     expect(r.calls).toHaveLength(2);
   });
 });
+
+// ------------------------------------------------------------------------------------------------ the visits an overview leaves out
+
+/** An active patient with a scheduled visit ahead, and the visit. Dentrix's overview lists it until it is cancelled. */
+function patientWithUpcoming(r: Rig): { patient: Patient; visit: Appointment } {
+  for (const visit of r.mocks.store.list<Appointment>('appointment').sort((a, b) => a.id.localeCompare(b.id))) {
+    const patient = r.mocks.store.get<Patient>('patient', visit.patient_id);
+    if (patient && patient.status === 'active' && visit.status === 'scheduled' && visit.date >= TOMORROW) return { patient, visit };
+  }
+  throw new Error('no patient with an upcoming visit in the dataset');
+}
+
+const mirroredVisit = (db: Db, id: string): { status: string; pms_updated_at: string } | undefined =>
+  db.prepare('SELECT status, pms_updated_at FROM crm_appointments WHERE id = ?').get(id) as { status: string; pms_updated_at: string } | undefined;
+
+const cancelInDentrix = (r: Rig, appointmentId: string) =>
+  must(r.writer, 'cancel_appointment', { idempotency_key: key(), appointment_id: appointmentId, reason: 'practice' });
+
+type Found = { appointments: Appointment[]; missing: string[] };
+
+/** A rig whose get_appointments answer the test can rewrite once `hook.rewrite` is set; the sync still reaches it through the real client. */
+async function rewritableReread() {
+  const hook: { rewrite: ((found: Found, ids: string[]) => Found) | null; onCall: ((n: number) => void) | null; calls: number } = { rewrite: null, onCall: null, calls: 0 };
+  const r = await rig({
+    modules: [
+      dentrixWith({
+        get_appointments: (a, _c, real) => {
+          hook.calls++;
+          hook.onCall?.(hook.calls);
+          const found = real(a) as Found;
+          return hook.rewrite ? hook.rewrite(found, (a as { ids: string[] }).ids) : found;
+        },
+      }),
+    ],
+  });
+  return { r, hook };
+}
+
+const rowOf = (db: Db, id: string) => db.prepare('SELECT * FROM crm_appointments WHERE id = ?').get(id);
+
+describe('a one-patient refresh and the visits Dentrix leaves out of its overview', () => {
+  it("a refresh after a cancel in Dentrix shows the visit cancelled, with Dentrix's updated time", async () => {
+    const r = await rig();
+    expect((await runFullSync(r.deps)).ok).toBe(true);
+    const { patient, visit } = patientWithUpcoming(r);
+    expect(mirroredVisit(r.db, visit.id)).toEqual({ status: 'scheduled', pms_updated_at: visit.updated_at });
+    // Staff cancel the visit in Dentrix: its overview no longer lists it.
+    const { appointment: cancelled } = await cancelInDentrix(r, visit.id);
+    expect(cancelled.status).toBe('cancelled');
+    expect(cancelled.updated_at).not.toBe(visit.updated_at);
+    const overview = await must(r.writer, 'get_patient_overview', { patient_id: patient.id });
+    const listed = new Set([...overview.upcoming, ...overview.recent].map((a) => a.id));
+    expect(listed.has(visit.id)).toBe(false);
+    r.calls.length = 0;
+
+    const result = await refreshPatient(r.deps, patient.id);
+    expect(result).toMatchObject({ kind: 'patient', ok: true, error_class: null });
+    expect(mirroredVisit(r.db, visit.id)).toEqual({ status: 'cancelled', pms_updated_at: cancelled.updated_at });
+    expect(r.calls.map((c) => c.tool)).toEqual(['get_patient_overview', 'get_appointments']);
+    // Only the visits the overview left out are asked for.
+    const ids = (r.calls[1]!.args as { ids: string[] }).ids;
+    expect(ids).toContain(visit.id);
+    expect(ids.some((id) => listed.has(id))).toBe(false);
+    expect(result.counts.appointments).toBe(listed.size + ids.length);
+
+    // Inside the minute a second refresh sends nothing, the re-read included.
+    expect(await refreshPatient(r.deps, patient.id)).toEqual(result);
+    expect(r.calls).toHaveLength(2);
+  });
+
+  it('a refreshed visit Dentrix no longer has leaves the mirror', async () => {
+    const r = await rig();
+    expect((await runFullSync(r.deps)).ok).toBe(true);
+    const { patient, visit } = patientWithUpcoming(r);
+    const before = countRows(r.db, 'crm_appointments');
+    r.mocks.store.remove('appointment', visit.id);
+    r.calls.length = 0;
+
+    const result = await refreshPatient(r.deps, patient.id);
+    expect(result).toMatchObject({ kind: 'patient', ok: true, error_class: null });
+    expect(result.counts.removed).toBe(1);
+    expect(mirroredVisit(r.db, visit.id)).toBeUndefined();
+    expect(countRows(r.db, 'crm_appointments')).toBe(before - 1);
+    // Gone, not cancelled: the visit is asked for by id and removed on Dentrix's word, never marked cancelled.
+    expect(r.calls.filter((c) => c.tool === 'get_appointments').map((c) => (c.args as { ids: string[] }).ids)).toEqual([[visit.id]]);
+  });
+
+  it('more than 100 visits to re-read go in batches of 100', async () => {
+    const r = await rig();
+    const { patient, visit } = patientWithUpcoming(r);
+    // 230 more scheduled visits ahead: the overview lists ten of the patient's, the mirror holds them all.
+    const extra = Array.from({ length: 230 }, (_, i) => `appt_fd99_${String(i).padStart(3, '0')}`);
+    extra.forEach((id, i) =>
+      r.mocks.store.put<Appointment>('appointment', id, { ...visit, id, patient_id: patient.id, date: addDays(TOMORROW, 1 + (i % 150)), start: plus('08:00', i), status: 'scheduled' }),
+    );
+    expect((await runFullSync(r.deps)).ok).toBe(true);
+    const overview = await must(r.writer, 'get_patient_overview', { patient_id: patient.id });
+    const listed = new Set([...overview.upcoming, ...overview.recent].map((a) => a.id));
+    const unlisted = (r.db
+      .prepare("SELECT id FROM crm_appointments WHERE patient_id = ? AND status IN ('scheduled', 'confirmed') ORDER BY id")
+      .pluck()
+      .all(patient.id) as string[]).filter((id) => !listed.has(id));
+    expect(unlisted.length).toBeGreaterThan(200);
+    // One of them, in the last batch, is cancelled in Dentrix.
+    const last = unlisted.at(-1)!;
+    const { appointment: cancelled } = await cancelInDentrix(r, last);
+    r.calls.length = 0;
+
+    const result = await refreshPatient(r.deps, patient.id);
+    expect(result).toMatchObject({ ok: true, error_class: null });
+    const batches = r.calls.filter((c) => c.tool === 'get_appointments').map((c) => (c.args as { ids: string[] }).ids);
+    expect(batches.map((b) => b.length)).toEqual([100, 100, unlisted.length - 200]);
+    expect(batches.flat().sort()).toEqual([...unlisted].sort());
+    expect(mirroredVisit(r.db, last)).toEqual({ status: 'cancelled', pms_updated_at: cancelled.updated_at });
+    expect(result.counts.appointments).toBe(listed.size + unlisted.length);
+  });
+
+  it("a failed re-read keeps those rows and reports failed, and the overview's rows still apply", async () => {
+    const down = { on: false };
+    const r = await rig({
+      modules: [
+        dentrixWith({
+          get_appointments: (a, _c, real) => {
+            if (down.on) throw new MockToolError('unavailable', 'down for the test');
+            return real(a);
+          },
+        }),
+      ],
+    });
+    expect((await runFullSync(r.deps)).ok).toBe(true);
+    const { patient, visit } = patientWithUpcoming(r);
+    const { appointment: cancelled } = await cancelInDentrix(r, visit.id);
+    // The overview has something new to say too.
+    r.mocks.store.put('patient', patient.id, { ...patient, email: 'overview.applies.crm@example.com', updated_at: '2026-11-10T17:31:00.000Z' });
+    down.on = true;
+
+    const result = await refreshPatient(r.deps, patient.id);
+    expect(result).toMatchObject({ kind: 'patient', ok: false, error_class: 'unavailable' });
+    expect(result.counts.patients).toBe(1);
+    expect(getCrmPatient(r.db, patient.id)?.email).toBe('overview.applies.crm@example.com');
+    // The rows the re-read would have settled are as they were: neither cancelled nor deleted.
+    expect(mirroredVisit(r.db, visit.id)).toEqual({ status: 'scheduled', pms_updated_at: visit.updated_at });
+
+    // Dentrix never answered, so nothing is remembered: the next refresh asks again and settles them.
+    down.on = false;
+    expect(await refreshPatient(r.deps, patient.id)).toMatchObject({ ok: true, error_class: null });
+    expect(mirroredVisit(r.db, visit.id)).toEqual({ status: 'cancelled', pms_updated_at: cancelled.updated_at });
+  });
+
+  it("a re-read answer naming another patient's visit, an unasked visit or an unasked missing id is bad output and writes nothing", async () => {
+    const stamp = '2026-11-10T17:59:00.000Z';
+    // Each case is its own run: Dentrix cancels a visit, then answers the re-read wrongly in one way.
+    const cases: { name: string; rewrite: (found: Found, ctx: { visit: Appointment; other: Appointment; listed: Appointment }) => Found }[] = [
+      {
+        // The id was asked for, but the visit that comes back belongs to someone else.
+        name: "an asked visit that is another patient's",
+        rewrite: (found, { visit, other }) => ({ ...found, appointments: found.appointments.map((a) => (a.id === visit.id ? { ...a, patient_id: other.patient_id } : a)) }),
+      },
+      {
+        name: "another patient's visit that was not asked for",
+        rewrite: (found, { other }) => ({ ...found, appointments: [...found.appointments, { ...other, status: 'cancelled', updated_at: stamp }] }),
+      },
+      {
+        name: "this patient's visit that was not asked for",
+        rewrite: (found, { listed }) => ({ ...found, appointments: [...found.appointments, { ...listed, status: 'cancelled', updated_at: stamp }] }),
+      },
+      {
+        name: "a missing id that was not asked for, another patient's mirrored visit",
+        rewrite: (found, { other }) => ({ ...found, missing: [...found.missing, other.id] }),
+      },
+    ];
+
+    for (const c of cases) {
+      const { r, hook } = await rewritableReread();
+      expect((await runFullSync(r.deps)).ok, c.name).toBe(true);
+      const { patient, visit } = patientWithUpcoming(r);
+      await cancelInDentrix(r, visit.id);
+      const overview = await must(r.writer, 'get_patient_overview', { patient_id: patient.id });
+      const listed = [...overview.upcoming, ...overview.recent][0]!;
+      // Another patient's visit the mirror holds as scheduled.
+      const otherId = r.db.prepare("SELECT id FROM crm_appointments WHERE patient_id <> ? AND status = 'scheduled' ORDER BY id LIMIT 1").pluck().get(patient.id) as string;
+      const other = r.mocks.store.get<Appointment>('appointment', otherId)!;
+      const before = { visit: rowOf(r.db, visit.id), other: rowOf(r.db, otherId), listed: mirroredVisit(r.db, listed.id) };
+      expect(before.visit, c.name).toMatchObject({ status: 'scheduled', patient_id: patient.id });
+      hook.rewrite = (found) => c.rewrite(found, { visit, other, listed });
+      r.calls.length = 0;
+
+      const result = await refreshPatient(r.deps, patient.id);
+      expect(result, c.name).toMatchObject({ kind: 'patient', ok: false, error_class: 'bad_output' });
+      // Nothing the re-read said was written: the cancelled visit is still scheduled, and no other row moved.
+      expect(rowOf(r.db, visit.id), c.name).toEqual(before.visit);
+      expect(rowOf(r.db, otherId), c.name).toEqual(before.other);
+      expect(mirroredVisit(r.db, listed.id), c.name).toEqual(before.listed);
+
+      // Dentrix did answer, so the answer is remembered: a second refresh inside the minute sends nothing.
+      const sent = r.calls.length;
+      expect(await refreshPatient(r.deps, patient.id), c.name).toEqual(result);
+      expect(r.calls.length, c.name).toBe(sent);
+    }
+  });
+
+  it('a refresh aborted between re-read batches writes nothing from the re-read and is retried next time', async () => {
+    const { r, hook } = await rewritableReread();
+    const { patient, visit } = patientWithUpcoming(r);
+    // 230 more scheduled visits ahead, as in the batches test: the re-read goes in three batches.
+    const extra = Array.from({ length: 230 }, (_, i) => `appt_fd99_${String(i).padStart(3, '0')}`);
+    extra.forEach((id, i) =>
+      r.mocks.store.put<Appointment>('appointment', id, { ...visit, id, patient_id: patient.id, date: addDays(TOMORROW, 1 + (i % 150)), start: plus('08:00', i), status: 'scheduled' }),
+    );
+    expect((await runFullSync(r.deps)).ok).toBe(true);
+    // One visit of the first batch is cancelled in Dentrix.
+    const first = extra[0]!;
+    const { appointment: cancelled } = await cancelInDentrix(r, first);
+    // The caller goes away while the second batch is in flight.
+    const caller = new AbortController();
+    hook.onCall = (n) => {
+      if (n === 2) caller.abort();
+    };
+    r.calls.length = 0;
+
+    const result = await refreshPatient(r.deps, patient.id, caller.signal);
+    expect(result).toMatchObject({ kind: 'patient', ok: false, error_class: 'aborted' });
+    expect(r.calls.map((c) => c.tool)).toEqual(['get_patient_overview', 'get_appointments', 'get_appointments']);
+    expect((r.calls[1]!.args as { ids: string[] }).ids).toContain(first);
+    // Fetched but never applied: the first batch's cancel is not in the mirror.
+    expect(mirroredVisit(r.db, first)).toEqual({ status: 'scheduled', pms_updated_at: visit.updated_at });
+
+    // Nothing was heard back for good, so nothing is remembered: the next refresh asks again and settles the visit.
+    hook.onCall = null;
+    r.calls.length = 0;
+    expect(await refreshPatient(r.deps, patient.id)).toMatchObject({ kind: 'patient', ok: true, error_class: null });
+    expect(r.calls.map((c) => c.tool)).toEqual(['get_patient_overview', 'get_appointments', 'get_appointments', 'get_appointments']);
+    expect(mirroredVisit(r.db, first)).toEqual({ status: 'cancelled', pms_updated_at: cancelled.updated_at });
+  });
+});

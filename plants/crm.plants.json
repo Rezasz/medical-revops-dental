@@ -30,8 +30,8 @@
   {
     "id": "patient-name-in-sync-log",
     "file": "server/src/crm/sync.ts",
-    "find": "        result = done('patient', counts, null);\n",
-    "replace": "        result = done('patient', counts, null);\n        deps.log.info({ patient: ov.patient.last_name }, 'crm patient refreshed');\n",
+    "find": "        result = await rereadUnlisted(deps, pms, patientId, listed, counts, scope);\n",
+    "replace": "        result = await rereadUnlisted(deps, pms, patientId, listed, counts, scope);\n        deps.log.info({ patient: ov.patient.last_name }, 'crm patient refreshed');\n",
     "test": "server/src/crm/sync.test.ts"
   },
   {
@@ -117,5 +117,61 @@
     "find": "if (kind === 'full' && result.error_class === 'busy') fullDue = true;",
     "replace": "if (kind === 'full' && !result.ok) fullDue = true;",
     "test": "server/src/crm/scheduler.test.ts"
+  },
+  {
+    "id": "refresh-reread-removed",
+    "file": "server/src/crm/sync.ts",
+    "find": "    const ids = unlistedLiveVisitIds(deps.db, patientId, listed.map((a) => a.id));\n",
+    "replace": "    const ids: string[] = [];\n",
+    "test": "server/src/crm/sync.test.ts"
+  },
+  {
+    "id": "refresh-reread-missing-ids-kept",
+    "file": "server/src/crm/store.ts",
+    "find": "    for (const id of missing) counts.removed += db.prepare('DELETE FROM crm_appointments WHERE id = ? AND patient_id = ?').run(id, patientId).changes;\n",
+    "replace": "",
+    "test": "server/src/crm/sync.test.ts"
+  },
+  {
+    "id": "refresh-failed-reread-deletes-rows",
+    "file": "server/src/crm/sync.ts",
+    "find": "    return failed('patient', runErrorClass(err, scope), counts);\n  }\n}\n",
+    "replace": "    deps.db.prepare(\"DELETE FROM crm_appointments WHERE patient_id = ? AND status IN ('scheduled', 'confirmed')\").run(patientId);\n    return failed('patient', runErrorClass(err, scope), counts);\n  }\n}\n",
+    "test": "server/src/crm/sync.test.ts"
+  },
+  {
+    "id": "refresh-reread-one-oversized-batch",
+    "file": "server/src/crm/sync.ts",
+    "find": "{ ids: ids.slice(i, i + IDS_PER_CALL) }",
+    "replace": "{ ids }",
+    "test": "server/src/crm/sync.test.ts"
+  },
+  {
+    "id": "reread-accepts-other-patients-visit",
+    "file": "server/src/crm/sync.ts",
+    "find": "!asked.has(a.id) || a.patient_id !== patientId)",
+    "replace": "!asked.has(a.id))",
+    "test": "server/src/crm/sync.test.ts"
+  },
+  {
+    "id": "reread-accepts-unasked-visit",
+    "file": "server/src/crm/sync.ts",
+    "find": "!asked.has(a.id) || a.patient_id !== patientId)",
+    "replace": "a.patient_id !== patientId)",
+    "test": "server/src/crm/sync.test.ts"
+  },
+  {
+    "id": "reread-unasked-missing-deletes-other-row",
+    "file": "server/src/crm/sync.ts",
+    "find": "    if (visits.some((a) => !asked.has(a.id) || a.patient_id !== patientId) || missing.some((id) => !asked.has(id))) {\n      return failed('patient', 'bad_output', counts);\n    }\n    checkpoint(scope.signal);\n    addCounts(counts, applyRereadVisits(deps.db, patientId, visits, missing));\n",
+    "replace": "    if (visits.some((a) => !asked.has(a.id) || a.patient_id !== patientId)) {\n      return failed('patient', 'bad_output', counts);\n    }\n    checkpoint(scope.signal);\n    addCounts(counts, applyRereadVisits(deps.db, patientId, visits, missing));\n    for (const id of missing) deps.db.prepare('DELETE FROM crm_appointments WHERE id = ?').run(id);\n",
+    "test": "server/src/crm/sync.test.ts"
+  },
+  {
+    "id": "reread-ignores-abort",
+    "file": "server/src/crm/sync.ts",
+    "find": "{ ids: ids.slice(i, i + IDS_PER_CALL) }, scope.signal);\n      visits.push(...found.appointments);\n      missing.push(...found.missing);\n    }\n    // Only the visits asked for, and only this patient's: a write never lands on another row or another patient.\n    if (visits.some((a) => !asked.has(a.id) || a.patient_id !== patientId) || missing.some((id) => !asked.has(id))) {\n      return failed('patient', 'bad_output', counts);\n    }\n    checkpoint(scope.signal);\n",
+    "replace": "{ ids: ids.slice(i, i + IDS_PER_CALL) }, new AbortController().signal);\n      visits.push(...found.appointments);\n      missing.push(...found.missing);\n    }\n    // Only the visits asked for, and only this patient's: a write never lands on another row or another patient.\n    if (visits.some((a) => !asked.has(a.id) || a.patient_id !== patientId) || missing.some((id) => !asked.has(id))) {\n      return failed('patient', 'bad_output', counts);\n    }\n",
+    "test": "server/src/crm/sync.test.ts"
   }
 ]

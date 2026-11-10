@@ -353,6 +353,31 @@ export function applyPatientOverview(db: Db, ov: PatientOverview): SyncCounts {
   });
 }
 
+/**
+ * The patient's mirrored visits that still read scheduled or confirmed, other than those listed: what Dentrix's
+ * overview left out, so a cancel there has not reached the mirror. In id order, for a stable order of batches.
+ */
+export function unlistedLiveVisitIds(db: Db, patientId: string, listed: readonly string[]): string[] {
+  return db
+    .prepare(
+      "SELECT id FROM crm_appointments WHERE patient_id = ? AND status IN ('scheduled', 'confirmed') AND id NOT IN (SELECT value FROM json_each(?)) ORDER BY id",
+    )
+    .pluck()
+    .all(patientId, JSON.stringify(listed)) as string[];
+}
+
+/** Visits re-read from Dentrix by id: each as Dentrix answered, and the ids it no longer has, in one transaction. */
+export function applyRereadVisits(db: Db, patientId: string, visits: readonly Appointment[], missing: readonly string[]): SyncCounts {
+  return tx(db, () => {
+    const at = nowIso();
+    const counts = zeroCounts();
+    for (const a of visits) upsertAppointment(db, a, at);
+    counts.appointments = visits.length;
+    for (const id of missing) counts.removed += db.prepare('DELETE FROM crm_appointments WHERE id = ? AND patient_id = ?').run(id, patientId).changes;
+    return counts;
+  });
+}
+
 /** A patient Dentrix no longer has, with every row of theirs; the number of rows removed. */
 export function removePatient(db: Db, patientId: string): number {
   return tx(db, () => removePatientRows(db, patientId));
