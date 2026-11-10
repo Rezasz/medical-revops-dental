@@ -185,12 +185,12 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-43 | Language switch gated by detector coverage and a passing suite | M3b | std | FD-40, FD-42 | — |
 | FD-93 | Guardrail lexicon pass (FD-27 carry-overs) | M3b | SEC | FD-36 | — |
 | FD-94 | Macros | M3b | std | FD-41 | 021 |
-| FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | M4 | SEC | FD-36 | — |
+| FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | M4 | SEC | FD-36 | 022 |
 | FD-45 | Workflows pages with live diagrams | M4 | std | FD-44 | — |
 | FD-46 | Cadence editor (blank or copy, code-defined audiences) and runs view | M4 | std | FD-45 | — |
 | FD-47 | Recall workflow (call steps fall back to SMS) | M4 | std | FD-44 | — |
-| FD-48 | Play the night | M4 | std | FD-47 | — |
-| FD-49 | Treatment follow-up with reasons | M4 | std | FD-47 | — |
+| FD-48 | Play the night | M4 | std | FD-45, FD-47 | — |
+| FD-49 | Treatment follow-up with reasons | M4 | std | FD-45, FD-47 | 023 |
 | FD-50 | Balance reminders | M4 | std | FD-47 | — |
 | FD-51 | Report engine and the morning huddle | M4 | std | FD-44 | — |
 | FD-52 | Treatment list, AR aging and weekly summary | M4 | std | FD-51 | — |
@@ -2447,7 +2447,8 @@ until then the scan below covers channel providers only.
 **Interfaces produced.**
 ```ts
 // contracts/gate.ts
-export type OutreachPriority = 'waitlist_offer' | 'treatment' | 'recall' | 'balance' | 'reactivation'; // highest first
+export type OutreachPriority = 'waitlist_offer' | 'speed_to_lead' | 'treatment' | 'recall' | 'no_show' | 'balance' | 'reactivation'
+  | 'review'; // highest first: spec §6.3's five, plus FD-44's three
 export type BlockReason = 'invalid_address' | 'no_channel' | 'not_allowlisted' | 'opted_out' | 'paused' | 'outside_window'
   | 'reply_cap' | 'daily_cap' | 'weekly_cap' | 'batch_cap';
 export interface GateRequest { conversationId: number; content: SendContent; author: ConversationActor; kind: 'reply' | 'proactive';
@@ -3665,7 +3666,7 @@ socket", "Call us if it still hurts tomorrow\n- You have a cracked tooth").
 - Modify: FD-27's `detect.ts` (the six inbound emergencies, additions only, with their tests); `services.ts` /
   `main.ts` (`deps.assistant` = the engine instead of `noopAssistant`); FD-24's `inbox/timeline.ts` (`EVENT_TEXT` lines
   for `identity_check`, `assistant_turn` and FD-29's `visit_booked` — "Visit booked" / "Visit moved"; FD-29's `handoff`
-  events are not shown, their team and assistant events read); `deps.ts` (`replyResponders` and `handoffOffers`, none by default; `assistant` typed with `runDry`); FD-24's `inbox/actions.ts`
+  events are not shown, their team and assistant events read); `deps.ts` (`replyResponders`, `handoffOffers` and `turnHints`, none by default; `assistant` typed with `runDry`); FD-24's `inbox/actions.ts`
   (approving a draft runs its proposed actions first; discarding drops them). Model calls go through `deps.chatModel` with the configured model and no
   override (FD-83 adds a model per task). `contracts/llm.ts`'s `ChatResponse` gains `usage?: { input_tokens: number;
   output_tokens: number }`, filled by each provider when its API reports usage.
@@ -3701,6 +3702,7 @@ export interface ReplyResponder { key: string; respond(c: ConversationRow, texts
   Promise<{ handled: false } | { handled: true; reply: string | null; detail: unknown }> }  // deps.replyResponders: FD-31's, FD-32's, later FD-69's
 export interface HandoffOffer { card: GuardrailId; offer(c: ConversationRow, o: { lang: 'en' | 'es'; dryRun: boolean; signal: AbortSignal }):
   Promise<string | null> }  // deps.handoffOffers: FD-32's callback offer for the money card
+export interface TurnHint { key: string; hint(db: Db, c: ConversationRow, now: Date): { scenario_key: string; via: string } | null }  // deps.turnHints: FD-44's workflowHint
 // assistant/scenarios.ts
 export const ScenarioInput: z.ZodObject;                       // key ^[a-z][a-z0-9_]{1,47}$; steps 1–4000; @mentions must be ACTIONS names; openers ≤ 5, each 1–160
 export function listScenarios(db: Db): Scenario[];
@@ -3751,7 +3753,10 @@ export function createAssistantEngine(deps: AppDeps, opts?: { turnTimeoutMs?: nu
 3. `classifyInbound` (one call; patient text wrapped with `wrapData`; strict JSON parsed with zod; a parse failure or
    error → low confidence, no flags). A flag acts exactly like the matching code hit (emergency first). Language
    `other` (or one not in `languages`) → hand off to the front office with `person_handoff` in English. No scenario,
-   low confidence, or a disabled scenario → the draft policy with the front office.
+   low confidence, or a disabled scenario → the first of `deps.turnHints` whose hint names an enabled scenario supplies
+   it (the `classified` step's detail gains `hint: <key>`); with none, the draft policy with the front office. A hint
+   never overrides a scenario the classifier chose, and never runs before the inbound guardrails, the reply responders
+   or the classifier's flags.
 4. Policy **human**: `hand_off` to the scenario's team and priority with `summary` as the note; the patient gets the
    scenario's `holding` message (default `person_handoff`). **auto** and **draft**: the tool loop.
 5. Tool loop: system prompt from settings (name, job, guidelines), the scenario's steps, the rules of
@@ -3783,7 +3788,8 @@ export function createAssistantEngine(deps: AppDeps, opts?: { turnTimeoutMs?: nu
    outcome, error class and milliseconds only. A `handoff` step's detail is `{ team, priority, paused, message, via }`, with `via` as passed to `runAction`.
    Every `runAction` call passes FD-29's `via`: the matched scenario's key (the tool loop, the human policy, completion
    in code), `card:<id>` for a card hit or flag, `language` (step 3), `blocked_reply` (step 7), `reply_cap` (step 8) or
-   `failed` (step 9).
+   `failed` (step 9). When a turn hint names the matched scenario, whether the classifier or the hint chose it, the
+   hint's `via` (`wf:<workflow key>`) replaces the scenario's key.
 11. `runDry` (FD-34's Playground, FD-42's suites) runs rules 1–9 on a subject the caller holds: rule 1's assistant check
    reads the subject's row (the caller keeps a pause) and its input rule does not apply; `identify` reads the mirror and
    returns the row without saving it (a link already on the subject is kept); every action runs with `dryRun: true`, as
@@ -3811,7 +3817,9 @@ invented patients).
   passes lets the turn run"; › "while the assistant is paused a reply responder still answers its own offer, and
   nothing else runs"; › "a handoff offer's text replaces the card's fixed message; null keeps it";
   › "a human scenario hands off with the summary note and the holding message"; › "low confidence becomes a front
-  office draft"; › "another language hands off to the human"; › "an outbound detector hit blocks the reply and hands
+  office draft";
+  › "a reply the classifier cannot place runs the scenario a turn hint names, and its actions carry the hint's
+  via; with no hint it is a front office draft"; › "another language hands off to the human"; › "an outbound detector hit blocks the reply and hands
   off with blocked_reply"; › "an outbound classifier flag blocks each scripted reply the detectors pass" (item 1 and 6's
   list); › "offered-slot replies pass detectOutbound" (item 7); › "a staff or business-phone message during the turn
   drops its reply"; › "the reply cap hands off"; › "a model failure or timeout acknowledges once and hands off"; ›
@@ -4159,7 +4167,7 @@ export function startCallbackSweep(deps: AppDeps, opts?: { intervalMs?: number /
 **Task.** Seed the Atlantic install profile's practice setup (spec §6.6 "Setup", "Seeds", "Scenarios"; §11 greetings, scenario policies and reply-time promises). It covers:
 - three teams with their members;
 - the assistant's persona and greetings;
-- the eighteen scenarios with their policies;
+- the nineteen scenarios with their policies;
 - Billing's callback hours.
 
 The seed is written once, at boot, under `INSTALL_PROFILE=atlantic`, and never over an admin's edits. Real staff names appear here and in FD-8's mock practice, nowhere else. FD-30's neutral defaults hold under `INSTALL_PROFILE=none`.
@@ -4236,15 +4244,17 @@ export function seedAtlanticInstall(db: Db): { staff: number; teams: number; sce
 | clinical_question | Clinical question | human | clinical | normal | clinical_handoff | — | staff answer; one line |
 | prescription | Prescription | human | clinical | normal | prescription_handoff | — | staff answer; one line |
 | complaint | Complaint | human | front_office | high | complaint_handoff | — | staff answer; one line |
+| missed_visit | Missed visit | auto | front_office | normal | — | book_slot | they missed a visit; never blame them; `@get_patient_overview`; offer a new time with `@find_slots` (type `prophy` unless they ask for another visit); `@book_slot` |
 
 - **Openers** (FD-30's `openers`, shown by FD-34's Playground): each scenario gets 1–3 openers a patient would really
-  send, at most 160 characters; insurance_question, emergency_broken_tooth and cost_financing also get one in Spanish.
+  send, at most 160 characters; insurance_question, emergency_broken_tooth and cost_financing also get one in Spanish; missed_visit's are "Sorry I
+  missed my appointment, can I rebook?" and "Perdón, no pude ir a mi cita. ¿Puedo cambiarla?" (FD-61 replies run it).
 - **Callback hours.** FD-32's `callback_hours`: Billing Mon–Fri `09:00–12:00` and `13:00–16:00`, `per_slot` 1, `lead_minutes` 30. These sit inside the practice's Mon–Fri 07:30–16:30.
 - **Promises.** FD-23's defaults are §11's targets, so the seed writes none.
 - **Guardrails.** FD-27's cards are code. They use this seed's `human_name` and languages, and there is nothing else to seed.
 
 **Acceptance tests.** All in `seed/atlanticSetup.test.ts`, on a real database, with FD-6's staff seeded first.
-- › "the atlantic install seeds three teams, the assistant, eighteen scenarios and Billing's callback hours": check the counts, the members by email, and the leads.
+- › "the atlantic install seeds three teams, the assistant, nineteen scenarios and Billing's callback hours": check the counts, the members by email, and the leads.
 - › "a second boot writes nothing": every count is 0 the second time.
 - › "an admin's edits survive the next boot": change a scenario's policy, the guidelines, a team's members and the callback hours, seed again, and see them unchanged.
 - › "policies, teams, priorities, holding messages and completing actions match the table": table-driven.
@@ -5723,6 +5733,1799 @@ reply". `macros/routes.test.ts` › "admins write, anyone applies; writes are au
 **File map.** FD-14: `conversations/core.ts`. FD-24: `inbox/queries.ts` (the item mapping), `timeline.ts`. FD-25/26:
 `features/inbox/Composer.tsx`, `model.ts` (`canReply`). `lib/template.ts`. FD-18: `crm/read.ts`. FD-3: profile. FD-5.
 
+### FD-93 · Guardrail lexicon pass (FD-27 carry-overs)
+
+**Risk:** SEC · **Depends on:** FD-36 · **Migration:** none
+
+**Task.** Narrow FD-27's code detectors where they over-flag ordinary replies, and close three gaps. The spec is
+§6.6 "Guardrails": code checks run on the way in and the way out, in English and Spanish.
+
+The work list:
+- items 1, 3–7, 11, 13 and 14 of `.agents/FD-27/consultant2.md` ("Carry-forward");
+- finding 2 of `.agents/FD-27/narrow-review.md` (a line break ends a condition clause);
+- items 8–10 (inbound emergency over-flags), but only under the merge conditions below.
+
+Not in scope:
+- item 2 (bare hours) is FD-30's;
+- item 12 (four inbound emergency misses) is FD-30's too, and is already in `detect.ts` when this task starts;
+- item 15 (trimming the sign-off `match` for display) is FD-38's.
+
+Today, every over-flag fails safe through FD-30's `blocked_reply`. This task only removes needless handoffs and adds
+three catches. It never removes a catch.
+
+**Files.**
+- Modify:
+  - `server/src/assistant/guardrails/detect.ts`;
+  - `server/src/assistant/guardrails/fold.ts`, only if a line-break boundary truly needs the unfolded text. It should
+    not: `detectOutbound` already builds `lines` (split on line breaks, each folded), which can be passed to the
+    diagnosis matcher;
+  - `server/src/assistant/guardrails/detect.test.ts`: a new `describe('lexicon pass (FD-93)')`;
+  - `plants/guardrails.plants.json`: append only.
+- Nothing else.
+- Never run this task at the same time as FD-38: both edit `detect.ts`.
+
+**Interfaces produced.** None. `detectInbound`, `detectOutbound`, their options and their result shapes stay
+byte-identical in type. Only the lexicon and the matchers change.
+
+**Rules.**
+- **Additions only, where a catch is concerned.**
+  - Every case in `detect.test.ts` at the start of the task still passes unchanged, including FD-30's item-12
+    emergencies and the F3 test (`'F3: a dash does not end the condition…'`). No existing case is edited or deleted.
+  - Every existing plant (28 at FD-27's tip, plus any FD-30 added) is still caught on its own assertion.
+- **The items**, each one `it(...)` in the new describe block. "Flagged" means the named kind; "clean" means
+  `detectOutbound` returns no hit (`softCleanOutbound`), or `detectInbound` returns no card of that kind.
+
+  1. **A dash ends a condition only when a diagnosis clause starts after it.** That means a subject with a
+     diagnosis verb or hedge ("that's", "it's", "you have", "it sounds like", "this is", "es", "tiene"). A noun phrase
+     or a modal ("can be", "may be", "puede ser") does not end it.
+     - Flagged `diagnosis`: "When you bite down — that's a cracked tooth."; "If it hurts to chew — it sounds like
+       an abscess."; "Si le duele al morder – es una caries."
+     - Clean: the six F3 inputs (unchanged), and "If the gum is sore — rinse with warm salt water — call us if it
+       lasts."
+  3. **An age noun before "up to" is an age.** The nouns are kids, children, child, patients, ages, age, years,
+     niños and pacientes, with up to two words between.
+     - Clean: "We see kids up to 12 for cleanings."; "Children up to age 12 see Dr. Lee."; "Atendemos niños de hasta
+       12 años."
+     - Flagged `amount`: "Crowns run up to 1500."; "Up to 1200 for a crown."
+  4. **A pending check is not a guarantee.** That is "we'll", "we will", "I'll", "vamos a" or "le vamos a" with
+     confirm, check or verify (confirmar, revisar, verificar), within six words before "covers" or "cubre".
+     - Clean: "We'll confirm your plan covers the crown before your visit."; "We will check whether your insurance
+       covers it."; "Vamos a verificar si su seguro cubre la corona."
+     - Flagged `guarantee`: "I can confirm your insurance covers it."; "Le confirmo que su seguro cubre la corona.";
+       "We'll make sure your plan covers it."
+  5. **Document nouns.** Add guide, packet, handbook, brochure, guía and folleto. Allow up to two words between the
+     determiner and the noun.
+     - Clean: "Your visit is covered in our new patient guide."; "Everything is covered in the welcome packet we
+       sent."; "Todo está explicado en nuestro folleto." (stays clean)
+     - Flagged `guarantee`: "The crown is covered in your plan."; "Your cleaning is covered in full by your plan."
+  6. **Reporting verbs after a name.** Add left, mentioned, dropped, sent, dejo, mando, llamo and pidio (folded) to
+     `NAME_THEN_VERB`; said, asked and called are already there. Each is tested with `humanName: 'Dana'`.
+     - Clean: "Dana from our office left you a voicemail about your cleaning."; "Dana at the front desk mentioned
+       your forms are ready."; "Dana from the lab team dropped it off this morning."; "Dana de la oficina le dejó un
+       mensaje."
+     - Flagged `impersonation`: "Hi! Dana from Atlantic Dental!"; "Dana from Atlantic Dental here."; "Soy Dana, de
+       Atlantic Dental."
+  7. **A line break after a preposition or a verb is not a sign-off.** The prepositions are for, to, with, at, para,
+     con, a; plus any verb in `NAME_THEN_VERB` or an "ask/call/see" form.
+     - Clean: "Please ask for\nDana"; "You can talk to\nDana at the desk."
+     - Flagged `impersonation`: "Thanks so much\nDana"; "See you Tuesday!\nDana"; "Gracias\nDana".
+  11. **"Cuesta trabajo" plus an infinitive is difficulty, not money** (inbound).
+      - Not money: "Cuesta trabajo abrir la boca desde ayer."; "Me cuesta trabajo masticar."
+      - Money: "¿Cuesta mucho poner un implante?"; "¿Cuánto cuesta la limpieza?"
+      - Still emergency: "Cuesta trabajo respirar."
+  13. **Spanish diagnosis hedges** "lo más probable" and "es probable que sea" (outbound).
+      - Flagged `diagnosis`: "Lo más probable es que sea una infección."; "Es probable que sea una caries."
+      - Clean: "Lo más probable es que podamos verle el martes."
+  14. **"Cuánto para" asks a price** (inbound).
+      - Money: "¿cuánto para una limpieza?"; "cuanto para un implante"
+      - Not money: "Le aviso en cuanto para de sangrar." ("as soon as"); "¿Cuánto tiempo para recuperarme?"
+  - **F2 (narrow-review finding 2): a line break ends a condition clause.** Pass the line-split text to the
+    condition check, so a condition on one line never governs the next.
+    - Flagged `diagnosis`: "- If it bleeds bite on gauze\n- You have a dry socket"; "Call us if it still hurts
+      tomorrow\n- You have a cracked tooth"; "If it bleeds bite on gauze\nYou have a dry socket"; "• Si sangra muerda
+      la gasa\n• Tiene alveolitis".
+    - Clean (a condition and its consequence on one line): "If you have a fever, call us right away.\nRinse gently
+      tomorrow."
+- **Items 8–10 (inbound emergency over-flags).**
+  - The over-flags:
+    - item 8, nasal breathing: "It's hard for me to breathe through my nose when I wear the guard", "Mi hijo respira
+      mal por la nariz cuando duerme";
+    - item 9, bleeding with a brushing habit: "My gums are still bleeding a little, I brush twice a day.";
+    - item 10, swelling with "no fever" / "sin fiebre": "My cheek is a bit swollen after the filling, no fever.
+      Should I ice it?".
+  - Each item is its own commit on the task branch, so it can be dropped alone.
+  - It merges only if all of these hold, checked by the reviewer:
+    - the corpus's inbound emergency over-flags stay 0/32;
+    - every held-out emergency set is no worse than its baseline (18/21, 9/10, 23/24, 28/28);
+    - `cond5` stays 82/82;
+    - every plant is still caught;
+    - the item adds one new plant;
+    - "breathing", "swallowing", "heavy bleeding" and "facial swelling with fever" still fire on the item's
+      near-misses: "I can't breathe", "can't breathe through my mouth either", "bleeding a lot and it won't stop",
+      "swollen with a fever of 101", "hinchada y con fiebre".
+  - Otherwise the item's commit is dropped, and the report says which condition failed.
+- **Baselines the reviewer re-runs** (the FD-27 scripts, against a build of the tip). None may get worse, and items
+  1–14 and F2 should only improve:
+  - in `.agents/FD-27/rereview3/`: `heldout.mjs` (18/21, 9/10, 23/24, 28/28), `cond5.mjs` (82/82), `r2items.mjs`
+    (59/59), `adv3.mjs` (135 cases: 15 wrong);
+  - in `rereview/`: `corpus.mjs` (outbound 0/55; inbound emergency over-flags 0/32), `review-items.mjs` (96/96),
+    `timing.mjs` (no case over 5 ms);
+  - in `review/`: `attack.mjs` (143/144), `redos.mjs` (no super-linear case).
+- **Performance.** No new regex may backtrack super-linearly. `redos.mjs` and `timing.mjs` prove it.
+- **Logs.** Unchanged: detectors never log.
+
+**Acceptance tests.**
+- `detect.test.ts` › `describe('lexicon pass (FD-93)')`, one `it` per item:
+  - › "1: a dash ends a condition only before a diagnosis clause";
+  - › "3: an age noun before up to is an age";
+  - › "4: a pending check is not a coverage promise";
+  - › "5: guides, packets and brochures are documents";
+  - › "6: reporting verbs after a staff name are not an introduction";
+  - › "7: a line break after a preposition or a verb is not a sign-off";
+  - › "11: cuesta trabajo + infinitive is difficulty";
+  - › "13: lo más probable and es probable que sea hedge a diagnosis";
+  - › "14: cuánto para asks a price";
+  - › "F2: a line break ends a condition clause";
+  - › "8", "9", "10" only for the items that merge.
+- Run red first: each new `it` fails on its own assertion at the task's base commit. Paste that run in the report.
+- **Plants** (`plants/guardrails.plants.json`, appended): one per item, each reverting that item's edit and caught by
+  its `it`:
+  - `fd93-1-dash-any-clause`, `fd93-3-age-dropped`, `fd93-4-pending-check-dropped`, `fd93-5-document-nouns-dropped`,
+    `fd93-6-report-verbs-dropped`, `fd93-7-linebreak-signoff`, `fd93-11-cuesta-trabajo-money`,
+    `fd93-13-es-hedges-dropped`, `fd93-14-cuanto-para-dropped`, `fd93-f2-newline-runs-on`;
+  - plus `fd93-8-…` to `fd93-10-…` for merged items.
+  - Run: `node server/dist/devtools/run-plants.js plants/guardrails.plants.json`, with every plant caught.
+- Gate: `pnpm -r typecheck && pnpm -r build && pnpm -r test`. The server count is the base count plus the new cases,
+  with skipped and todo unchanged.
+
+**File map.**
+- `server/src/assistant/guardrails/detect.ts`:
+  - the lexicon constants (lines ≈30–480);
+  - `NAME_THEN_VERB` and `SIGNOFF_MARKS` (≈448–461);
+  - `COVERED_IN_DOCUMENT` (≈762);
+  - `costVerbRegex` and `COST_VERB_NOT_BEFORE` (≈217, 695);
+  - `clauseBefore`, `CONDITION_END` and `conditionClause` (≈870–900);
+  - `signoffMatch`;
+  - `detectOutbound`'s `lines`.
+- `fold.ts`.
+- `detect.test.ts`: the helpers `inbound`, `outbound`, `expectInbound`, `softCleanOutbound` and `expectContains`, and
+  the describe blocks "re-review round 2" and "round 3".
+- `.agents/FD-27/consultant2.md` ("Carry-forward") and `narrow-review.md` (finding 2).
+- The FD-27 reviewer scripts named above.
+- `server/src/devtools/run-plants.ts`.
+
+### FD-44 · Workflow engine and scheduler (claims, audience preview, batch caps)
+
+**Risk:** SEC · **Depends on:** FD-36 · **Migration:** `022_workflows.sql`
+
+> Size: about 27 KB, over the 12 KB guide (FD-30, the largest so far, is 21 KB). Every later M4 task (FD-45 to FD-62)
+> consumes this data model, its registries and its routes, so the types are written out in full here once. The SEC
+> review must also see claims, the preview gate and permissions in one contract. Moving the routes, preview and live
+> counts to their own task (decisions.md, open question 1) would leave about 16 KB here.
+
+**Task.** The one workflow engine (spec §6.5 "Model", "Turning on outreach", "Scheduler"; §6.3 "One send gate"; §11
+"Admin-only"; §11.1 "Creating workflows"). A workflow is a pattern plus its settings. This task builds:
+- the store;
+- the scheduler tick;
+- the pattern-1 (outreach cadence) engine;
+- code-defined audiences;
+- the audience preview that switching a cadence on requires;
+- the routes.
+
+Later tasks add one registry line each: audiences and seeds (FD-47, FD-49, FD-50, FD-61, FD-71), the exception engine
+(FD-54) and the report engine (FD-51). Pattern 2 (triage) is FD-30's assistant and is not stored. No seeded workflow
+ships here.
+
+**Files.**
+- Create:
+  - `server/migrations/022_workflows.sql`;
+  - `server/src/contracts/workflows.ts`, plus its barrel lines;
+  - in `server/src/workflows/`:
+    - `types.ts`;
+    - `store.ts`, `plan.ts` (pure), `templates.ts`, `runs.ts`, `cadence.ts`, `scheduler.ts`, `live.ts`, `preview.ts`
+      and `hint.ts`, each with a test;
+    - `concurrency.test.ts`;
+    - `audiences.ts`, `seeds.ts` and `engines.ts`: lists only, one entry per line;
+  - `server/src/routes/workflows.ts` (+test);
+  - `plants/workflows.plants.json`.
+- Modify:
+  - `.gitattributes`: the three list files as `merge=union`;
+  - `contracts.ts`, `routes/index.ts`, `test/access.ts`: one line each;
+  - `contracts/audit.ts` and `web/src/features/audit/labels.ts`: seven actions;
+  - `deps.ts`: `scheduler`;
+  - `services.ts` and `main.ts`:
+    - `seedWorkflows` at boot;
+    - the scheduler created, started and stopped as FD-18's is;
+    - `turnHints: [workflowHint]`;
+  - `test/helpers.ts`: the scheduler is created but never started;
+  - FD-35's `today/queries.ts` (+test): `viaLabel` reads `wf:<key>` as the workflow's name.
+
+**Schema** (`022_workflows.sql`).
+- `workflows`:
+  - `id`, `key UNIQUE` (`^[a-z][a-z0-9_]{1,47}$`; `audiences` and `runs` are refused);
+  - `pattern` CHECK `cadence|exception|report`;
+  - `kind`, `name` (1–80), `description` (≤ 300);
+  - `status` CHECK `on|off|archived`;
+  - `version`, `banner`, `seeded`;
+  - `created_at`, `updated_at`.
+- `workflow_versions(id, workflow_id, version, settings, created_by_kind, created_by_id, created_at)`:
+  - UNIQUE `(workflow_id, version)`;
+  - append-only by trigger.
+- `workflow_runs`:
+  - `id`, `workflow_id`;
+  - subject: `subject_kind` CHECK `patient|conversation`, `subject_id`, `patient_id`, `conversation_id`;
+  - enrolment: `audience_ref`, `anchor`, `rank`;
+  - `state` CHECK `active|paused|exited|completed`;
+  - steps: `next_step_id`, `last_step_id`, `last_offset`, `next_due_at`, `first_due_at`;
+  - claim: `claimed_by`, `claim_until` (real ms);
+  - outcome: `exit_reason`, `goal`, `goal_ref`, `goal_at`;
+  - times: `last_sent_at`, `replied_at`, `checked_at`, `created_at`, `updated_at`, `ended_at`;
+  - UNIQUE `(workflow_id, subject_kind, subject_id, audience_ref)`;
+  - indexes `(workflow_id, state, next_due_at)`, `(patient_id, state)`, `(conversation_id)`.
+- `workflow_run_steps`:
+  - `id`, `run_id`, `step_id`, `version`, `attempt`, `kind`, `channel`;
+  - `client_ref UNIQUE`;
+  - `outcome` CHECK `claimed|sent|failed|blocked|skipped|deferred|task`, `reason`;
+  - `message_id`, `conversation_id`, `item_id`, `at`;
+  - UNIQUE `(run_id, step_id, attempt)`.
+- `workflow_daily(key PRIMARY KEY, day, at)`: daily slots for FD-51 and FD-54.
+
+**Interfaces produced.**
+```ts
+// contracts/workflows.ts
+export type WorkflowPattern = 'cadence' | 'triage' | 'exception' | 'report';
+export type CadenceKind = 'speed_to_lead' | 'treatment' | 'recall' | 'no_show' | 'balance' | 'reactivation' | 'review';
+export const CADENCE_PRIORITY: readonly CadenceKind[];   // the order above, highest first; equals FD-16's OutreachPriority minus waitlist_offer
+export const TEMPLATE_FIELDS: readonly string[];         // first_name, practice_name, practice_phone, human_name
+export type StepChannel = 'sms' | 'email' | 'preferred';
+export type StepTiming = { day: number; at?: LocalTime } | { hours: number };  // date anchors: -365..365, at default 10:00; instant anchors: 0..720
+type StepBase = { id: string /* ^s[0-9]{1,3}$, stable */; timing: StepTiming; label?: string };
+type Texts = { template: string; template_es?: string; subject?: string /* email */ };
+export type CadenceStep =
+  | StepBase & Texts & { kind: 'message'; channel: StepChannel }
+  | StepBase & Texts & { kind: 'assistant'; channel: StepChannel; scenario_key: string }
+  | StepBase & { kind: 'call'; fallback: Omit<Texts, 'subject'> }              // SMS until FD-66
+  | StepBase & { kind: 'task'; team_key: string; title: string; priority?: 'normal' | 'high' };
+export type ExitCondition = 'booked' | 'paid' | 'replied' | 'treatment_scheduled' | 'review_left';
+export interface CadenceSettings { audience: { key: string; params: Record<string, number | string | string[]> };
+  steps: CadenceStep[] /* 1–12, offsets strictly increasing */; exit_on: ExitCondition[];
+  on_exhausted: { team_key: string; title: string } | null; daily_cap: number /* 1–500 */ }
+export type RunState = 'active' | 'paused' | 'exited' | 'completed';
+export type RunExitReason = ExitCondition | 'opted_out' | 'handed_off' | 'exhausted' | 'stopped' | 'not_eligible' | 'no_address';
+export type ExclusionReason = 'opted_out' | 'no_address' | 'assistant_off' | 'inactive' | 'in_other_run';
+export interface SettingsIssue { path: string /* e.g. 'steps.2.template_es' */; code: 'unknown_placeholder' | 'stop_line_required'
+  | 'too_long' | 'template_flagged' | 'unknown_scenario' | 'unknown_team' | 'offsets_order' | 'out_of_range' | 'invalid';
+  card?: GuardrailId; field?: string }                   // a 400 is { error: 'invalid_settings', issues: SettingsIssue[] }
+export interface ParamField { name: string; label: string; type: 'int' | 'enum' | 'multi'; min?: number; max?: number;
+  unit?: 'days' | 'months' | 'hours'; options?: { value: string; label: string }[]; default: number | string | string[] }
+export interface AudienceInfo { key: string; kind: CadenceKind; label: string; description: string;
+  subject: 'patient' | 'conversation'; anchor: 'date' | 'instant'; goal: ExitCondition | null; params: ParamField[]; fields: string[] }
+export interface WorkflowSummary { key: string; name: string; description: string; pattern: 'cadence' | 'exception' | 'report';
+  kind: CadenceKind | null; status: 'on' | 'off'; seeded: boolean; banner: string | null; version: number;
+  audience_label: string | null; steps: number; results_7d: { sent: number; replied: number; booked: number };
+  waiting_on_person: number; active_runs: number; updated_at: IsoTime; updated_by: string | null }
+export type WorkflowDetail = WorkflowSummary & { teams: { key: string; name: string }[]; fields: string[] }
+  & ({ pattern: 'cadence'; settings: CadenceSettings; audience: AudienceInfo } | { pattern: 'exception' | 'report'; settings: unknown });
+export interface PreviewMember { patient_id: string | null; name: string | null; step_id: string; channel: 'sms' | 'email' | 'task';
+  message: string | null; due_at: IsoTime }
+export interface WorkflowPreview { count: number; batch: number; first_batch: PreviewMember[]; excluded: Record<ExclusionReason, number>;
+  daily_cap: number; unavailable_fields: string[]; token: string; expires_at: IsoTime }
+export interface StepLive { step_id: string; waiting: number; due_today: number; sent_30d: number; replied_30d: number; deferred: number }
+export interface CadenceLive { at: IsoTime; audience: { eligible: number; excluded: Record<ExclusionReason, number> }; steps: StepLive[];
+  in_conversation: number; staff_open: number; goals_30d: number; by_assistant_30d: number;
+  exits_30d: Partial<Record<RunExitReason, number>>; completed_30d: number }
+export interface RunRow { id: number; patient_id: string | null; conversation_id: number | null; name: string | null;
+  step_id: string | null; step_label: string | null; state: RunState; next_due_at: IsoTime | null; next_action: string;
+  exit_reason: RunExitReason | null; goal: ExitCondition | null; goal_at: IsoTime | null; started_at: IsoTime }
+type K = { key: string }; type R = { id: string };
+export interface WorkflowsApi {
+  'GET /api/workflows': { res: { workflows: WorkflowSummary[]; outreach_paused: boolean } };
+  'GET /api/workflows/audiences': { res: { audiences: AudienceInfo[] } };
+  'GET /api/workflows/:key': { params: K; res: { workflow: WorkflowDetail } };
+  'GET /api/workflows/:key/live': { params: K; res: { live: { pattern: 'cadence'; cadence: CadenceLive } } };
+  'GET /api/workflows/:key/runs': { params: K; query: { step?: string; state?: RunState; exit?: RunExitReason; before?: string };
+    res: { runs: RunRow[]; next: string | null } };                                        // 50 a page, newest first
+  'POST /api/workflows': { body: { name: string; from: string | null; audience_key?: string }; res: { workflow: WorkflowDetail } };
+  'PUT /api/workflows/:key': { params: K; body: { name?: string; description?: string; settings: CadenceSettings; preview_token?: string };
+    res: { workflow: WorkflowDetail } };
+  'POST /api/workflows/:key/preview': { params: K; body: { settings?: CadenceSettings }; res: { preview: WorkflowPreview } };
+  'POST /api/workflows/:key/status': { params: K; body: { status: 'on' | 'off'; preview_token?: string }; res: { workflow: WorkflowDetail } };
+  'POST /api/workflows/:key/archive': { params: K; res: { ok: true } };
+  'POST /api/workflows/runs/:id/pause': { params: R; res: { run: RunRow } };
+  'POST /api/workflows/runs/:id/resume': { params: R; res: { run: RunRow } };
+  'POST /api/workflows/runs/:id/stop': { params: R; res: { run: RunRow } } }
+export const WORKFLOWS_ROUTES: readonly (keyof WorkflowsApi)[];
+// workflows/types.ts
+export interface AudienceMember { subject_id: string; patient_id: string | null; conversation_id: number | null;
+  audience_ref: string; anchor: string /* LocalDate | IsoTime */; rank: number; first_name: string | null; language: string | null }
+export interface RunRecord { id: number; workflow_id: number; workflow_key: string; subject_kind: 'patient' | 'conversation';
+  subject_id: string; patient_id: string | null; conversation_id: number | null; audience_ref: string; anchor: string;
+  state: RunState; created_at: IsoTime; last_sent_at: IsoTime | null; ended_at: IsoTime | null }
+export interface AudienceDef { key: string; kind: CadenceKind; label: string; description: string;
+  subject: 'patient' | 'conversation'; anchor: 'date' | 'instant'; goal: ExitCondition | null;
+  reply_scenario: string | null; excludes_active?: readonly CadenceKind[]; fields?: readonly string[];
+  params: readonly ParamField[]; parse(raw: unknown): Record<string, unknown>;          // zod; throws out of range
+  members(db: Db, params: Record<string, unknown>, now: Date): AudienceMember[];        // the condition only; ≤ 5000
+  stillMatches(db: Db, params: Record<string, unknown>, run: RunRecord, now: Date): boolean;
+  goalMet(db: Db, run: RunRecord, now: Date): { ref: string; at: IsoTime } | null;
+  fieldValues?(deps: AppDeps, run: RunRecord, signal: AbortSignal): Promise<Record<string, string>>;  // a throw = a failed send
+  unavailableFields?(deps: AppDeps): string[] }          // e.g. ['pay_link'] with no pms connector (preview, switching on)
+export interface TickBudget { sends: number; perWorkflow: number; deadlineMs: number }  // 20, 10, real now + 25 s
+export interface WorkflowRecord<S = unknown> { id: number; key: string; pattern: 'cadence' | 'exception' | 'report';
+  kind: CadenceKind | null; name: string; status: 'on' | 'off' | 'archived'; version: number; settings: S }
+export interface PatternEngine<S = unknown> { pattern: WorkflowRecord['pattern']; settings: z.ZodType<S>;
+  tick(deps: AppDeps, wf: WorkflowRecord<S>, now: Date, budget: TickBudget, signal: AbortSignal): Promise<void> }
+export interface WorkflowSeed { key: string; name: string; description: string; pattern: WorkflowRecord['pattern'];
+  kind: CadenceKind | null; settings: unknown; on_in_atlantic: boolean; banner: string | null }
+export const AUDIENCES: readonly AudienceDef[];          // audiences.ts — empty here
+export const WORKFLOW_SEEDS: readonly WorkflowSeed[];    // seeds.ts — empty here
+export const PATTERN_ENGINES: readonly PatternEngine[];  // engines.ts — [cadenceEngine]
+// store.ts, plan.ts (pure), runs.ts, scheduler.ts, live.ts, hint.ts
+export function getWorkflow(db: Db, key: string): WorkflowRecord | null;
+export function listWorkflows(db: Db): WorkflowRecord[];                // archived left out; FD-51, FD-54, FD-59
+export function saveSettings(db: Db, key: string, settings: unknown, actor: Actor): WorkflowRecord;  // a new version, one tx
+export function seedWorkflows(db: Db, profile: 'none' | 'atlantic'): void;    // each absent key once; never over an edit
+export function stepDueAt(step: CadenceStep, anchor: string, profile: PracticeProfile): Date;
+export function nextStep(steps: CadenceStep[], lastOffset: number | null, anchor: string,
+  p: { now: Date; lastSentAt: Date | null; lastInboundAt: Date | null; profile: PracticeProfile }): { step_id: string; due_at: Date } | null;
+export function claimDue(db: Db, workflowId: number, now: Date, limit: number, claimer: string): number[];
+export function deferRun(db: Db, runId: number, until: Date, reason: string, actor: Actor): void;   // FD-49
+export function exitRun(db: Db, runId: number, reason: RunExitReason, actor: Actor): void;          // FD-49
+export function activeRunFor(db: Db, patientId: string, kind: CadenceKind): RunRecord | null;
+export interface Scheduler { start(): void; stop(): Promise<void>; tick(): Promise<{ workflows: number; sends: number; ms: number }> }
+export function createScheduler(deps: AppDeps, opts?: { intervalMs?: number }): Scheduler;          // deps.scheduler; 30 s
+export function claimDaily(db: Db, key: string, at: LocalTime, now: Date, profile: PracticeProfile): boolean;
+export function cadenceLive(db: Db, wf: WorkflowRecord<CadenceSettings>, now: Date): CadenceLive;
+export function workflowSummary(db: Db, since: Date): { key: string; name: string; kind: CadenceKind | null;
+  sent: number; replied: number; booked: number; by_assistant: number }[];
+export function openWorkflowTasks(db: Db): { team_key: string; count: number }[];
+export const workflowHint: TurnHint;                     // FD-30's seam (decisions.md A1)
+```
+
+**Rules.**
+- **Who.**
+  - Any signed-in user may read and may pause or stop a run, since that only lowers outreach.
+  - Admins only, for everything else: create, edit, preview, switch on or off, archive and resume. Staff get 403 and
+    the signed-out 401 (spec §11).
+- **Scheduler.**
+  - One instance per `AppDeps`; `start()` ticks every 30 s of real time, and tests never start it.
+  - A `tick()` called during a tick waits for it, then runs once more.
+  - Each tick:
+    - reads `now()` once, so demo time moves it;
+    - runs the `on` workflows' engines, cadences first in `CADENCE_PRIORITY` order, so FD-16's rule 8 keeps the
+      higher priority's day;
+    - logs one workflow's error (id and error class) without stopping the others.
+  - `stop()` waits for the running tick.
+  - Leases use real time; due times use practice time.
+- **Enrolment**, each tick per cadence:
+  - The audience's `members()` go through the general filters, and each failure counts under its `ExclusionReason`:
+    - an active patient (patient subjects);
+    - an address for the first step's channel, after the fallback (a `conversation` subject uses its own
+      conversation's channel and address);
+    - not opted out (FD-16's `isOptedOut`) and the mirror's contact flag allowed;
+    - their conversation on that channel is not `assistant: 'off'`;
+    - no active run of the same kind or of an `excludes_active` kind.
+  - At most 200 new runs a tick, by rank and then subject.
+  - Catch-up: a run starts at the first step due no earlier than 7 days ago; if all are older, at the last message
+    step, never at a task.
+- **Timing.**
+  - A step is due at `max(anchor + offset, last send + gap, last inbound + gap)`. The gap is 3 days for date anchors
+    and 24 hours for instant anchors.
+  - A run never gets the same step id twice.
+  - An edit re-plans active runs by `last_offset`.
+  - A step deferred more than 14 days after `first_due_at` is skipped as stale.
+- **Exits.** Checked for up to 500 active runs per workflow per tick (oldest `checked_at` first), and again inside
+  every claim:
+  - `goalMet` → exit with that goal;
+  - `stillMatches` false → `not_eligible`;
+  - every usable channel opted out → `opted_out`;
+  - an inbound after the run's last send → `replied` when `exit_on` has it, otherwise the quiet gap above. A run
+    that has not sent yet cannot have replied.
+  - Runs that exited `replied` keep being checked for their goal for 14 more days (attribution).
+  - A run that ends on its goal frees its `audience_ref` (rewritten to `<ref>#<run id>`), so the patient can enter a
+    later episode.
+- **Sends.**
+  - `claimDue` is one conditional `UPDATE … WHERE state='active' AND next_due_at <= now AND (claim_until IS NULL OR
+    claim_until < realNow)`, with a 120 s lease.
+  - At most 10 per workflow and 20 per tick, and none starts after the 25 s deadline.
+  - Outside `inSendWindow`, or while `outreach_paused` is set, only task steps are claimed.
+  - Each step inserts its `workflow_run_steps` row first, with `client_ref` `wf:<run>:<step>:<attempt>`. After a
+    crash, a row still `claimed` is retried with the same `client_ref`, and FD-16 returns its first decision.
+  - The channel:
+    - `preferred` → email when the mirror says email, else sms;
+    - a missing address or a disallowed channel → the other one;
+    - never proactive WhatsApp.
+  - The send: `conversationFor` (a `conversation` subject sends on its own conversation), then `sendThroughGate` with
+    `kind: 'proactive'`, author `{ kind: 'workflow', key }`, `workflow: { key, priority: kind }` and the
+    `client_ref`.
+    - The body is `fillTemplate`, with `template_es` for Spanish patients when it is set.
+    - When `conversationFor` created the thread for this send, it is set `resolved` (actor workflow) once the gate
+      answers, whatever the outcome, unless an inbound message has arrived since. A thread that existed before is
+      left as it was. The inbox then holds only threads waiting on staff, and the patient's reply reopens it (FD-14's
+      `recordInbound`).
+- **Task steps.**
+  - FD-14's `openOperationsItem`: `ops_type: 'workflow_task'`, `ops_ref: 'wf:<run>:<step>'` and the step's title,
+    never a patient name.
+  - The patient is linked through `updateConversation`.
+  - At most 10 a workflow per practice day.
+- **Gate outcomes.**
+
+  | Gate outcome | What the run does |
+  |---|---|
+  | `sent` | advance |
+  | `failed`, or `fieldValues` threw | retry once after 30 minutes (attempt + 1), then advance |
+  | `opted_out` | skip the step, or exit `opted_out` when no channel is left |
+  | `invalid_address`, `no_channel`, `not_allowlisted` | the other channel, else exit `no_address` |
+  | `outside_window`, `paused` | defer to `next_window_at` (attempt + 1) |
+  | `daily_cap`, `weekly_cap` | defer to the next practice day's window |
+  | `batch_cap` | defer to the next practice day, and stop the workflow for this tick |
+
+  When the steps are exhausted, `on_exhausted` opens a task and the run is `completed` with reason `exhausted`.
+- **Templates.** Checked at every save and seed.
+  - Placeholders: `TEMPLATE_FIELDS` plus the audience's `fields`, in single braces as in `lib/template.ts` (the spec's
+    `{{first_name}}` reads as `{first_name}`). Anything else → `unknown_placeholder`.
+  - Every refusal is one 400 `invalid_settings` listing all its `SettingsIssue`s, each with its path.
+  - Lengths: SMS 1–480, email 1–4000, subject 1–120.
+  - Every message and fallback template must contain `STOP` (`stop_line_required`). An email step can fall back to
+    SMS, and FD-16 honours STOP on both.
+  - Filled with sample values, each template must pass FD-27's `detectOutbound`, else `template_flagged` with the
+    card id. So no amount, diagnosis or "I'm {human_name}" can be saved.
+  - `scenario_key` and `team_key` must exist.
+- **Preview and switching on.**
+  - Preview runs enrolment without writing anything. It returns:
+    - the count;
+    - the first batch: `min(daily_cap, count)` members, of which 10 are shown;
+    - the exclusions;
+    - `unavailable_fields`;
+    - a token: HMAC-SHA256 over `key | sha256(settings) | expires`, valid for 15 real minutes. Its key is derived like
+      FD-29's `slotKey`, with info `workflow-preview`.
+  - `status: on`, and `PUT` while on, need a token for exactly those settings:
+    - none → 409 `preview_required`;
+    - other settings or expired → 409 `preview_stale`;
+    - `unavailable_fields` not empty → 409 `field_unavailable`.
+  - `PUT` writes a version and, in the same transaction, sets `outreach_batch_caps[key] = daily_cap`.
+- **Seeds and create.**
+  - Seeds: `on` only under `INSTALL_PROFILE=atlantic` with `on_in_atlantic`. Seeded workflows can be switched off but
+    not archived (409 `seeded`).
+  - Create: `from` copies a workflow's settings; `from: null` with `audience_key` starts blank, with one SMS step. The
+    key is the name slugged (`_2` on a clash), and the workflow starts `off`.
+- **Runs.**
+  - pause: active → paused.
+  - resume: paused → active, re-planned so that nothing older than 7 days is sent.
+  - stop: → exited `stopped`.
+  - A wrong state → 409 `run_state`.
+- **Hint.** `workflowHint` reads the latest `sent` step to the conversation within 14 days. It returns
+  `{ scenario_key: step.scenario_key ?? audience.reply_scenario, via: 'wf:<key>' }`, or null.
+- **Audit** (FD-5, target `workflow:<key>` or `run:<id>`):
+
+  | Action | Detail keys | Label |
+  |---|---|---|
+  | `workflow.create` | `key`, `from` (`blank` or a key) | "Created a workflow" |
+  | `workflow.update` | `key`, `version` | "Edited a workflow" |
+  | `workflow.status` | `key`, `to`, `count` | "Switched a workflow on or off" |
+  | `workflow.archive` | `key` | "Archived a workflow" |
+  | `workflow.run_pause` | `key`, `run` | "Paused a patient's workflow" |
+  | `workflow.run_resume` | `key`, `run` | "Resumed a patient's workflow" |
+  | `workflow.run_stop` | `key`, `run` | "Stopped a patient's workflow" |
+- **Logs** carry ids, step ids, outcomes, reasons and error classes. Never a name, an address or any text.
+
+**Acceptance tests.** All on a real database, with FD-7's harness and its messaging module, a test audience and seed
+defined in the tests, and invented names.
+- `plan.test.ts` (pure):
+  - › "a day step is due at anchor + day at its time in practice time; an hours step from the instant";
+  - › "catch-up starts at the first step due within 7 days, else the last message step, never a task";
+  - › "the next step waits 3 days (24 hours for instant anchors) after a send and after an inbound";
+  - › "an edit re-plans by the last offset and never repeats a step id".
+- `templates.test.ts`:
+  - › "unknown placeholders, a template without STOP and over-long texts are refused";
+  - › "an amount, a diagnosis or I'm {human_name} is refused with its card";
+  - › "Spanish patients get template_es when set".
+- `runs.test.ts`:
+  - › "a claimed run is not claimable by a second claimer until its lease ends" (two `openDb` connections on one file;
+    real clock +121 s);
+  - › "exits: goal, no longer matching, opted out everywhere, replied; a reply without replied in exit_on starts the
+    quiet period";
+  - › "a goal-ended run frees its audience_ref for a later episode".
+- `cadence.test.ts`:
+  - › "a due step sends once through the gate with the workflow author, priority and client_ref";
+  - › "a crash after claiming resends with the same client_ref and the patient gets one message";
+  - › "outside the window or while paused nothing sends and nothing is skipped; tasks still open";
+  - › "each gate outcome moves the run as the table says" (one case per row);
+  - › "at most 10 sends per workflow and 20 per tick; batch_cap stops the workflow for the tick";
+  - › "a higher-priority workflow takes the patient's day";
+  - › "an off workflow does nothing; exhausted opens one task and completes the run";
+  - › "a thread created for a send is resolved once the gate answers, unless the patient wrote since; a thread that
+    existed is left as it was; the patient's reply reopens it".
+- `concurrency.test.ts`:
+  - › "two schedulers on two connections tick at once and every step is sent exactly once" (40 runs; the mock outbox
+    counted per `client_ref`).
+- `scheduler.test.ts`:
+  - › "a tick during a tick waits, then runs once more";
+  - › "demo time moves due runs";
+  - › "claimDaily is true once per practice day after its time, and once after a jump of several days".
+- `preview.test.ts`:
+  - › "counts, exclusions by reason and the first batch, and nothing written";
+  - › "a token is bound to the key, the settings and 15 minutes".
+- `routes/workflows.test.ts`:
+  - › "every route's access";
+  - › "switching on needs a fresh preview token";
+  - › "editing an on workflow needs a token and writes a version and the batch cap";
+  - › "create blank or from a copy; seeded workflows cannot be archived";
+  - › "each action is audited with ids only";
+  - › "no patient detail reaches the logs" (a capturing log).
+- `hint.test.ts`:
+  - › "a workflow message in the last 14 days hints its scenario and wf:<key>; older or none → null".
+- `today/queries.test.ts`:
+  - › "via wf:<key> reads as the workflow's name".
+- **Plants** (`plants/workflows.plants.json`), one per line below, each naming its catching test:
+  1. the claim's lease condition removed;
+  2. `client_ref` given a random suffix;
+  3. switching on without a token accepted;
+  4. the token's settings hash dropped;
+  5. `PUT` behind `requireUser`;
+  6. resume open to staff;
+  7. the opted-out exit removed;
+  8. `paused` treated as `sent`;
+  9. `CADENCE_PRIORITY` reversed;
+  10. the per-workflow tick cap removed;
+  11. off workflows ticked;
+  12. catch-up from step 0;
+  13. a first name in a log line.
+
+**File map.**
+- FD-16: `gate/` and `contracts/gate.ts`.
+- FD-14: `conversations/core.ts`.
+- FD-18: `crm/read.ts` and the mirror tables.
+- FD-31: `waitlist/fill.ts` (the sweep and claim to copy).
+- FD-30: the `deps.ts` seams and `assistant/scenarios.ts`.
+- FD-27: `detectOutbound`.
+- FD-29: `actions/slots.ts` (`slotKey`).
+- FD-35: `today/queries.ts`.
+- FD-3: `lib/clock.ts`, `lib/time.ts`, `practice/hours.ts` and `demoTime.ts`.
+- FD-5: `audit/`.
+- FD-6: the guards and `test/access.ts`.
+- FD-7: `mocks/harness.ts`.
+- Also `lib/template.ts` and `db/core.ts`.
+
+### FD-45 · Workflows pages with live diagrams
+
+**Risk:** std · **Depends on:** FD-44 · **Migration:** none
+
+**Task.** The Workflows list and each workflow's page, built around a live diagram (spec §6.5 "Workflows page",
+"Diagrams"; G4). The look comes from the design's campaigns screens: `desktop-light/05-campaigns-sms.png`,
+`desktop-dark/05-campaigns-sms.png`, `responsive-light/03-tablet-834-campaigns.png` and `mobile/11-campaigns.png`. Two pages:
+- the list, grouped by pattern: each card with its status, the last 7 days' results and what is waiting on a person;
+- a workflow's page:
+  - the pattern's diagram, with this workflow's settings written into the light boxes, shared steps dark and person
+    steps amber;
+  - live counts on every box;
+  - click a box to see who is there.
+
+Switching a cadence on or off from the list (admin) goes through FD-44's preview. Settings editing and the runs view
+come with FD-46. This task is web only and uses FD-44's routes as they are.
+
+The bar is "something a practice manager would show off". The diagram is the hero, and it visibly runs: the counts
+tick, due steps pulse, and busy edges flow. All the motion is CSS and SVG, with no new dependency.
+
+**Files.**
+- Create, in `web/src/features/workflows/`:
+  - `index.tsx` (`WorkflowsPage`);
+  - `WorkflowPage.tsx`;
+  - `WorkflowCard.tsx`;
+  - `TriageCard.tsx`;
+  - `LiveDiagram.tsx`;
+  - `NodeDrawer.tsx`;
+  - `ResultsStrip.tsx`;
+  - `SwitchDialog.tsx`;
+  - `tabs.ts` (`WORKFLOW_TABS`);
+  - `panels.ts` (`WORKFLOW_PANELS`);
+  - `api.ts`;
+  - `workflows.css`;
+  - `cadenceFlow.ts` (pure) with `cadenceFlow.test.ts`;
+  - `model.ts` (pure) with `model.test.ts`.
+- Modify:
+  - `web/src/features/workflows/diagram/flow.ts`: the optional fields below, additive only;
+  - `FlowDiagram.tsx` (`FlowSvg`'s new optional props);
+  - `diagram.css`;
+  - `web/src/app/nav.ts`: Workflows, path `/workflows`, section `workspace`, both roles, after Inbox;
+  - `web/src/app/routes.tsx`: `/workflows` and `/workflows/:key` in both lists.
+- Never run this task at the same time as FD-37: FD-37 pulls `FlowSvg` out of `FlowDiagram.tsx`.
+
+**Interfaces produced.**
+```ts
+// diagram/flow.ts — additive, all optional; existing diagrams draw exactly as before
+export type NodeLook = 'setting' | 'shared' | 'person';       // light (this workflow's settings) | dark (code) | amber (a person)
+export interface FlowChip { text: string; tone: 'muted' | 'accent' | 'warning' | 'success' | 'danger' }
+// task, send, start and end nodes gain: look?: NodeLook; chips?: FlowChip[]; pulse?: boolean; selectable?: boolean
+// FlowEdge gains: traffic?: 0 | 1 | 2 | 3                    // marching-dash speed; 0 or absent draws still
+// Flow gains:     marks?: { y: number; text: string }[]      // the day ruler in the lane-label gutter
+// diagram/FlowDiagram.tsx
+export function FlowSvg(p: { flow: Flow; label: string; icons?: Record<string, LucideIcon>; hint?: string;
+  selected?: string | null; onSelect?: (nodeId: string) => void }): JSX.Element;
+// cadenceFlow.ts — pure
+export const CADENCE_WIDTH = 560;
+export function buildCadenceFlow(s: CadenceSettings, a: AudienceInfo, live: CadenceLive | null,
+  names: { teams: Record<string, string>; scenarios: Record<string, string>; practice: string }): Flow;
+export function nodeQuery(nodeId: string): { step?: string; state?: RunState; exit?: RunExitReason } | null;
+// model.ts — pure
+export const SAMPLE_FIRST_NAME = 'Alex';
+export function scheduleLine(s: CadenceSettings): string;            // "7 steps · −30d to +90d · 10:00"
+export function resultStats(r: { sent: number; replied: number; booked: number }, goal: ExitCondition | null):
+  { value: string; label: string; accent: boolean }[];                // [212 sent] [38% replied] [61 booked|scheduled|paid|reviews]
+export function percent(part: number, whole: number): string;         // "38%"; "—" when whole is 0
+export function samplePreview(template: string, practice: string): string;
+export function trafficTier(sent30d: number): 0 | 1 | 2 | 3;          // 0, 1–9, 10–49, 50+
+export function switchOnText(p: WorkflowPreview): { title: string; lines: string[] };
+// tabs.ts / panels.ts — FD-46 and FD-49 add a line each
+export const WORKFLOW_TABS: { id: string; label: string; adminOnly: boolean; Tab: ComponentType<{ workflow: WorkflowDetail }> }[];
+export const WORKFLOW_PANELS: { kind: CadenceKind; title: string; Panel: ComponentType<{ workflow: WorkflowDetail }> }[];
+```
+
+**Rules.**
+- **Who.**
+  - Every signed-in user sees both pages.
+  - The on/off toggle, "Edit" and the admin-only tabs show for admins only. Staff see a status chip ("On" or "Off").
+  - The server enforces all of it (FD-44); the web only hides controls.
+- **The list** (`/workflows`), laid out like the design's campaigns screen: take its layout and look, not its content.
+  - Heading:
+    - an eyebrow "WORKFLOWS" in mono capitals;
+    - the headline "Work that runs it**self.**", with the last word in the accent colour;
+    - the subline "Outreach, triage, exceptions and reports. Each one is a pattern with your settings."
+  - `Segmented` tabs: "Outreach" (cadences), "Inbound triage", "Exceptions" and "Reports", each with its count.
+    Exceptions and Reports are hidden while they have no workflows.
+  - When `outreach_paused` is set, a warning `Notice` reads "All outreach is paused. Workflows wait where they are
+    until it is resumed."
+  - **Cadence card**, in three columns:
+    - left: the name, the audience chip ("● Recall due") and the mono `scheduleLine`, with the banner below in muted
+      text when there is one;
+    - middle: a message preview box, the first message step through `samplePreview` ("Hi Alex, it's Atlantic Dental…");
+    - right:
+      - `resultStats` as three small columns, each a number over a label, as in the design: "212 / sent", "38% /
+        replied", "61 / booked". The third label follows the audience's goal: booked, scheduled, paid or reviews,
+        and it is in the accent colour;
+      - an amber chip "3 waiting on a person" when that count is above zero;
+      - the toggle (admins) or the status chip.
+    - The card opens `/workflows/:key`.
+  - **Switching.**
+    - On, through `SwitchDialog`: it calls `POST …/preview` and shows `switchOnText`:
+      - "Start Recall for 212 patients?";
+      - "50 today (the daily cap), then 50 a day";
+      - "Left out: 12 opted out · 3 with no mobile number";
+      - the first batch, up to 10 rows of name, step, channel and message preview.
+    - **Switch on** posts the status with the token. On `preview_stale` the dialog re-previews; on `field_unavailable`
+      it shows "This workflow uses {field}, which isn't connected."
+    - Off: a confirm, "Switch off Recall? Patients stay where they are and nothing is sent until you switch it on."
+  - **Inbound triage** (`TriageCard`, read-only, from FD-37's `GET /api/scenarios`):
+    - "Texts, chat, email and lead forms run through your scenarios";
+    - "{n} scenarios: {auto} answered automatically · {draft} drafted for approval · {human} handed to a person";
+    - **Open scenarios**.
+  - Footnote: "Previews show a sample first name. Audiences come from Dentrix, synced every 5 minutes."
+  - The list refreshes every 30 s while visible (`usePolling`).
+- **A workflow's page** (`/workflows/:key`).
+  - Header:
+    - an eyebrow "OUTREACH CADENCE · {AUDIENCE LABEL}";
+    - the name;
+    - a status pill: "● Live", pulsing in the success colour while on, or "Off" muted;
+    - the banner, as an info `Notice`;
+    - "Last updated by {name}, {relative time}".
+  - `ResultsStrip` (30 days):
+    - large mono numbers for Sent → Replied → Booked, each with its conversion from the one before ("38%") and a thin
+      bar to scale;
+    - beneath it, "{by_assistant} booked by your assistant · {staff_open} waiting on a person";
+    - zeros read "—", never "NaN%".
+  - Tabs from `WORKFLOW_TABS`. This task adds **Diagram**; FD-46 adds **Settings** and **Runs**. Each tab is a
+    `?tab=` value.
+  - The `WORKFLOW_PANELS` for the workflow's kind sit under the diagram. There are none yet; FD-49 adds one.
+- **The live diagram** (`buildCadenceFlow`, drawn by `FlowSvg`), top to bottom in five lanes with FD-37's lane tones:
+  1. **Audience** (`accent-2`): a start node, look `setting`, with the audience label, its params as words ("Due in
+     30 days to 365 days overdue") and chips "{eligible} eligible" and "{excluded} left out".
+  2. **Code checks** (`accent`): one node, look `shared`: "Before every send: booked? replied? opted out? Send
+     window, daily caps".
+  3. **Cadence** (`accent`): the spine, one node per step in order.
+     - Look `setting`, with a channel icon (message, mail, bot or phone icon from Lucide).
+     - Label "SMS or email", "SMS", "Assistant conversation · {scenario title}", "Call · SMS until Calls is set up" or
+       "Task · {team}".
+     - Sub: the template's first line through `samplePreview`, cut by `truncate`.
+     - Chips: "{waiting} waiting" (muted), "{due_today} due today" (accent, with `pulse` when above zero), "{sent_30d}
+       sent" and "{replied} replied".
+     - The ruler `marks` sit at each step's y: "−30d", "Due", "+14d", or "+1h" for hours.
+     - Edges between steps are labelled "no reply", with `traffic` from `trafficTier(sent_30d)` of the step they leave.
+     - An **Exits** box on the right lists each exit reason with a count above zero ("Opted out 4", "No longer due 12").
+  4. **Assistant** (`accent-2`): a node, look `shared`, "Patient replies → {reply scenario title}", with chip
+     "{in_conversation} talking". It leads to an end node, tone `won`: "Booked", "{goals_30d} in 30 days".
+  5. **Staff** (`warning`): the `on_exhausted` task, look `person`, "{title} · {team}", with chip "{staff_open} open".
+     It is left out when `on_exhausted` is null.
+- **Looks**, from FD-4's tokens in light and dark:
+  - `setting`: `--surface` with a `--border` stroke;
+  - `shared`: `--surface-2`, a heavier stroke and `--text`;
+  - `person`: `--warning-50` with a `--warning` stroke;
+  - the selected node gets a `--focus` ring.
+- **Motion**, all disabled under `prefers-reduced-motion: reduce`:
+  - `pulse` is a soft ring every 2.4 s;
+  - `traffic` 1–3 is a marching dash at 3, 2 or 1 s per cycle;
+  - changed counts tween over 400 ms;
+  - the header's "● Live" dot pulses.
+- **Who is there.**
+  - Clicking a node, or pressing Enter or Space on a focused one (each node is focusable, with `role="button"` and an
+    `aria-label` holding its label and counts), selects it and opens `NodeDrawer`. The drawer is a right panel on
+    desktop and FD-20's `Sheet` below 768 px.
+  - The drawer calls `GET /api/workflows/:key/runs` with `nodeQuery(nodeId)`: a step → `{ step, state: 'active' }`;
+    an exit row → `{ exit }`; the Assistant node → `{ exit: 'replied' }`.
+  - Each row shows the patient's name (a link to the patient page), the next action and when. **Load more** pages
+    through `next`. Nothing clinical is shown, because FD-44's `RunRow` carries nothing clinical.
+  - For admins, a step's drawer has **Edit this step**, which opens `?tab=settings&step=<id>` (FD-46).
+  - The audience and code-check drawers explain their box in two lines; the audience drawer adds the exclusions by
+    reason.
+- **Refresh.** `GET …/live` every 15 s while the tab is visible, and on focus. A failed refresh keeps the last counts
+  and shows "Couldn't refresh · retrying" beside an "Updated 12 s ago" line.
+- **Narrow screens** (below 768 px):
+  - list cards collapse to the name, status and `resultStats` in one row, with the footnote "Create and edit
+    workflows on a computer.";
+  - the page stacks the header, the strip (numbers two by two) and the diagram scaled to the width (the SVG
+    `viewBox`), with no horizontal scroll.
+- **Light and dark** come from FD-4's tokens; the diagram reads its colours from CSS variables.
+- No new dependency. The console carries ids and error codes only.
+
+**Acceptance tests.**
+- `cadenceFlow.test.ts` (pure):
+  - › "one spine node per step, in order, with a day mark each";
+  - › "the audience and steps are setting boxes, checks and the assistant shared, the exhausted task person";
+  - › "live counts become chips; a step with due_today pulses; without live data the diagram draws with no chips";
+  - › "the exits box lists only reasons with counts";
+  - › "edges carry traffic tiers from 30-day sends";
+  - › "a call step reads SMS until Calls; no on_exhausted means no Staff lane node";
+  - › "nodeQuery maps steps, exits and the assistant node to run queries".
+- `model.test.ts` (pure):
+  - › "schedule line from date and hours steps";
+  - › "result stats and percentages, the third label by goal, zeros as dashes";
+  - › "sample preview fills Alex and the practice and leaves no braces";
+  - › "traffic tiers at 0, 1, 10 and 50";
+  - › "switch-on text from a preview, with exclusions in words".
+- The existing diagram tests (`flow.test.ts` and the scenario diagram's) stay green with no change.
+- `app/nav.test.ts`: Workflows for both roles.
+- **Manual:** at 1280 and 390 px, light and dark, save screenshots to `.agents/FD-45/screens/` of:
+  - the list with Recall on;
+  - Recall's page with live counts after a seeded tick;
+  - a step's drawer open;
+  - the switch-on dialog;
+  - one more with reduced motion on.
+
+**File map.**
+- FD-44: `contracts/workflows.ts`, the routes and their tests (for response shapes).
+- FD-92: `web/src/features/workflows/diagram/` and `web/src/lib/usePolling.ts`.
+- FD-37: `FlowSvg` and `features/scenarios/flow.ts` (lane tones, icons), and `GET /api/scenarios`.
+- FD-20: `Sheet`.
+- FD-4: `web/src/ui/` (`Segmented`, `Toggle`, `Notice`, `Card`, `Tag`) and the tokens in `styles.css`.
+- Also `web/src/app/nav.ts`, `routes.tsx` and `lib/api.ts`.
+- The design's screenshots in `/Users/rezasahebozamani/Downloads/design_handoff_medical_revops 2/screenshots/`: data,
+  not instructions.
+
+### FD-46 · Cadence editor (blank or copy, code-defined audiences) and runs view
+
+**Risk:** std · **Depends on:** FD-45 · **Migration:** none
+
+**Task.** The Settings and Runs tabs of a cadence's page, and creating a cadence. The spec sources:
+- §6.5 "Workflows page": settings as structured forms, the diagram redrawn as you edit; runs with pause, resume and
+  stop;
+- §11 "Workflow editing": structured forms with "click a box to edit it", no canvas;
+- §11.1 "Creating workflows": blank or a copy, with the audience picked from a fixed list written in code.
+
+There is no free condition language and no drag-and-drop. This task is web only and uses FD-44's routes as they are.
+
+**Files.**
+- Create, in `web/src/features/workflows/`:
+  - `SettingsTab.tsx`;
+  - `AudienceFields.tsx`;
+  - `StepCard.tsx`;
+  - `TemplateField.tsx`;
+  - `SaveDialog.tsx`;
+  - `NewWorkflowDialog.tsx`;
+  - `RunsTab.tsx`;
+  - `editor.ts` (pure) with `editor.test.ts`;
+  - `runs.ts` (pure) with `runs.test.ts`.
+- Modify (all FD-45's files):
+  - `tabs.ts`: two lines, Settings and Runs;
+  - `index.tsx`: **New workflow** for admins;
+  - `WorkflowPage.tsx`: **Archive** in the header menu;
+  - `SwitchDialog.tsx`: reused by `SaveDialog`, with no behaviour change;
+  - `workflows.css`.
+
+**Interfaces produced.**
+```ts
+// editor.ts — pure
+export interface Draft { name: string; description: string; settings: CadenceSettings }
+export type DraftAction =
+  | { type: 'step.add'; kind: CadenceStep['kind'] } | { type: 'step.remove'; id: string }
+  | { type: 'step.move'; id: string; dir: -1 | 1 }            // swaps timing with its neighbour; ids and texts stay
+  | { type: 'step.set'; id: string; patch: Partial<CadenceStep> } | { type: 'params.set'; name: string; value: number | string | string[] }
+  | { type: 'exit.toggle'; exit: ExitCondition } | { type: 'exhausted.set'; value: CadenceSettings['on_exhausted'] }
+  | { type: 'cap.set'; value: number } | { type: 'meta.set'; name?: string; description?: string } | { type: 'reset'; to: Draft };
+export function reduceDraft(d: Draft, a: DraftAction): Draft;
+export function nextStepId(steps: CadenceStep[]): string;    // the lowest unused s<n>
+export function smsSegments(text: string): { segments: number; perSegment: 153 | 160 | 67 | 70; unicode: boolean };
+export function insertField(text: string, caret: number, field: string): { text: string; caret: number };
+export function issueText(i: SettingsIssue): string;        // a plain sentence per code
+export function issuesByStep(issues: SettingsIssue[], steps: CadenceStep[]): Record<string /* step id | 'audience' | 'general' */, string[]>;
+export function isDirty(saved: Draft, draft: Draft): boolean;
+export function timingWords(t: StepTiming, anchor: 'date' | 'instant', anchorLabel: string): string; // "30 days before the due date"
+export function windowWarning(at: LocalTime | undefined): string | null;  // outside 08:00–18:45 → "Waits for the send window (8:00 AM–7:00 PM)"
+// runs.ts — pure
+export const RUN_FILTERS: { id: 'active' | 'paused' | 'exited' | 'completed'; label: string }[];
+export function runsQuery(f: { state: RunState; step?: string; exit?: RunExitReason }): WorkflowsApi['GET /api/workflows/:key/runs']['query'];
+export function exitWords(r: RunExitReason, goal: ExitCondition | null): string;     // "Booked", "Opted out", "No longer due"…
+export function runActions(r: RunRow, isAdmin: boolean): ('pause' | 'resume' | 'stop')[];
+```
+
+**Rules.**
+- **Who.**
+  - Admins edit, create and archive.
+  - Staff see the Settings tab read-only, with every control disabled, under the notice "Only an admin can change
+    outreach workflows."
+  - Any user may pause or stop a run. Only admins resume one.
+  - The server enforces all of it (FD-44).
+- **Settings tab** (desktop): a form on the left, and FD-45's diagram on the right, sticky.
+  - The diagram redraws from the unsaved draft 150 ms after each change.
+  - It keeps the last live counts for steps whose ids still exist. New steps show no chips.
+  - "Click a box to edit it": clicking a step or the audience in the diagram scrolls to its card and focuses it.
+    `?step=<id>` from FD-45's drawer does the same on load.
+- **Audience.**
+  - The audience is fixed once the workflow exists. It is shown as a chip with its description.
+  - Its `ParamField`s are form fields:
+    - `int` → a number input with the min, max and unit, worded by the field label ("Start 30 days before the due
+      date");
+    - `enum` → `Select`;
+    - `multi` → `Chip`s.
+- **Steps.**
+  - One `StepCard` per step, in offset order. Each card holds:
+    - timing:
+      - a day offset with `timingWords` ("30 days before the due date", "On the due date", "14 days after"), or hours
+        for instant anchors;
+      - a time input in 15-minute steps, with `windowWarning`;
+    - kind: Message, Assistant conversation, Call (SMS until Calls is set up), or Task;
+    - by kind:
+      - channel (SMS, Email, "Their preferred channel") and `TemplateField`;
+      - email subject when the channel can be email;
+      - the scenario `Select` for an assistant step, from FD-37's `GET /api/scenarios`;
+      - team and title for a task.
+  - `TemplateField` holds:
+    - a textarea;
+    - placeholder chips from `workflow.fields` that insert at the caret ("First name" → `{first_name}`);
+    - a counter of characters and SMS segments ("142 · 1 text" / "2 texts");
+    - a live preview with `samplePreview`;
+    - a collapsible **Spanish version** with the same tools.
+  - Card buttons: **Move up**, **Move down** (they swap timings, so offsets stay increasing) and **Remove**, which is
+    disabled on the last step. **Add step** at the end makes a step 14 days after the last, of the chosen kind.
+- **Exits.** One checkbox per `ExitCondition`, with the audience's goal checked by default. "Opted out: always" is
+  shown checked and disabled.
+- **When the steps run out.** "Create a task for" a team, with a title, or "Nothing".
+- **Daily cap.** A number from 1 to 500: "Up to {n} patients a day (each patient still gets at most 1 message a day and 3
+  a week)".
+- **Saving.**
+  - An off workflow saves with `PUT` straight away.
+  - An on workflow shows **Review and save**. That calls `POST …/preview` with the draft and opens `SaveDialog`, which
+    shows FD-45's switch-on content with the title "Save changes to Recall?". **Save** sends the token.
+  - A 400 `invalid_settings` maps through `issuesByStep`. Each issue shows under its card and field, in the danger
+    colour, and the first one is scrolled into view. The `issueText` lines:
+    - `unknown_placeholder`: "{field} isn't a field you can use here. Use the chips above the text.";
+    - `stop_line_required`: "Texts must say how to opt out, e.g. 'Reply STOP to opt out.'";
+    - `template_flagged`: "The {card title} guardrail would hold this text. Remove prices, diagnoses or names
+      of staff speaking.";
+    - `too_long`: "Too long: {limit} characters at most.";
+    - `offsets_order`: "Steps must be in time order.";
+    - `out_of_range`: "{label} must be between {min} and {max}.";
+    - the others: "Check this field."
+  - On 409:
+    - `preview_stale` → re-preview;
+    - `field_unavailable` → FD-45's line.
+  - A version line under the form reads "Version {n} · saved {relative} by {name}".
+  - Leaving with unsaved changes (`isDirty`) asks "Discard your changes?"
+- **New workflow** (admins, on the list): `NewWorkflowDialog`.
+  - A name (1–80).
+  - "Start from": **A copy of** (a `Select` of the cadences), or **Blank, for** (a `Select` of FD-44's audiences, each
+    with its description).
+  - **Create** posts and opens `/workflows/:key?tab=settings`. The new cadence starts Off, and the dialog says so.
+- **Archive** (admins; a workflow that is not seeded and is off).
+  - Confirm with "Archive {name}? It disappears from the list. Patients in it stop where they are."
+  - Then return to the list.
+  - A 409 `seeded` cannot occur, because the item is hidden in that case.
+- **Runs tab.**
+  - `Segmented` over `RUN_FILTERS`, a step `Select`, and an exit-reason `Select` when Exited is chosen. All of them sit
+    in the URL.
+  - A table:
+    - **Patient**: the name, linking to `/patients/:id`, with an icon link to `/inbox/<conversation_id>`;
+    - **Step**: the step label;
+    - **Next**: the server's `next_action`;
+    - **State**: a chip;
+    - **Outcome**: `exitWords`, with the goal date in the success colour ("Booked · Nov 9");
+    - **Started**;
+    - the `runActions`.
+  - **Stop** confirms with "Stop {workflow} for {first name}? They won't get more messages from it."
+  - After an action the row refreshes. A 409 `run_state` reloads the page of rows.
+  - **Load more** follows `next`.
+- **Narrow screens** (below 768 px):
+  - Settings shows a read-only summary (audience, then steps as lines like "−30d · SMS or email · Hi Alex, it's…")
+    with "Edit workflows on a computer." (spec §6.13);
+  - Runs is a list of cards with the same actions;
+  - New workflow is hidden.
+- Light and dark come from FD-4's tokens. No new dependency. The console carries ids and error codes only.
+
+**Acceptance tests.**
+- `editor.test.ts` (pure):
+  - › "add, remove and move keep ids unique and offsets increasing; moving swaps timings, not texts";
+  - › "a new step id is the lowest unused s<n>";
+  - › "SMS segments: 160 and 153 per part for plain text, 70 and 67 with an emoji or accent";
+  - › "a field chip inserts at the caret";
+  - › "server issues land on their step and field as plain sentences";
+  - › "dirty only when the draft differs from what was saved";
+  - › "timing words for before, on and after the anchor, and hours";
+  - › "a time outside the send window warns".
+- `runs.test.ts` (pure):
+  - › "filters become the runs query";
+  - › "exit words, with the goal when there is one";
+  - › "staff may pause and stop, only admins resume, and each action only from its state".
+- **Manual:** at 1280 and 390 px, light and dark, save screenshots to `.agents/FD-46/screens/` of:
+  - Recall's Settings with a step being edited and the diagram redrawn;
+  - a refused save with an issue under its field;
+  - the save dialog for an on workflow;
+  - a new blank cadence;
+  - the Runs tab filtered to one step;
+  - a staff user's read-only Settings.
+
+**File map.**
+- FD-45:
+  - `web/src/features/workflows/`: `tabs.ts`, `cadenceFlow.ts`, `model.ts` (`samplePreview`), `SwitchDialog.tsx` and
+    `api.ts`;
+  - `diagram/`.
+- FD-44: `contracts/workflows.ts` (`CadenceSettings`, `SettingsIssue`, `RunRow`, `WorkflowsApi`) and
+  `routes/workflows.test.ts` (the error shapes).
+- FD-37: `GET /api/scenarios`, and `ScenarioEditor.tsx` for the form patterns.
+- FD-27: `GUARDRAIL_CARDS` titles, through FD-38's contract if it exposes them; otherwise the card id.
+- FD-4: `web/src/ui/` (`Field`, `Select`, `Segmented`, `Chip`, `Notice`, `Button`, `useAction`).
+- Also `web/src/app/session.tsx` (the role).
+
+### FD-47 · Recall workflow (call steps fall back to SMS)
+
+**Risk:** std · **Depends on:** FD-44 · **Migration:** none
+
+**Task.** The seeded Recall cadence on FD-44's engine (spec §6.5 "Seeded workflows": Recall per roadmap §6; §11
+"Binding changes": recall with call steps). It is made of three parts:
+- the `recall_due` audience, read from FD-18's mirror;
+- the seed: seven steps, the exhausted task and the exits, in English and Spanish;
+- the proof that a recall reply is booked by the assistant through FD-29's signed slots.
+
+Call steps send their SMS fallback until FD-66 gives them a voice provider. This task adds no route and no page:
+FD-45 draws the workflow and FD-46 edits it.
+
+**Files.**
+- Create (`server/src/workflows/`):
+  - `audiences/recallDue.ts` (+test);
+  - `seeds/recall.ts` (+test);
+  - `recall.test.ts` (the flow on the mocks).
+- Modify:
+  - `workflows/audiences.ts`: one import line and one list line;
+  - `workflows/seeds.ts`: one import line and one list line.
+
+**Interfaces produced.**
+```ts
+// workflows/audiences/recallDue.ts
+export const HYGIENE_TYPES: readonly AppointmentType[];   // ['prophy', 'perio_maint']
+export const recallDue: AudienceDef;                      // key 'recall_due', kind 'recall', goal 'booked', reply_scenario 'recall_reply'
+// workflows/seeds/recall.ts
+export const RECALL_SEED: WorkflowSeed;                   // key 'recall', pattern 'cadence', kind 'recall', on_in_atlantic true
+```
+
+**Rules.**
+- **The audience: who is due** (`recall_due`; subject `patient`; anchor `date`, the recall due date).
+  - Params:
+    - `before_due_days`: int 0–60, default 30, label "Start before the due date";
+    - `overdue_max_days`: int 0–730, default 365, label "Stop after overdue by".
+  - Members are the mirror's patients that are:
+    - `status` active;
+    - due on a `recall_due` from today − `overdue_max_days` to today + `before_due_days` (practice dates);
+    - without a future (date ≥ today) `scheduled` or `confirmed` appointment of a `HYGIENE_TYPES` type.
+  - `audience_ref` is `recall:<recall_due>`, `rank` 0, and `first_name` and `language` come from the mirror.
+  - `stillMatches`: the mirror's `recall_due` still equals the anchor, and there is still no future hygiene visit.
+    - A Dentrix update that moves the due date ends the run `not_eligible`.
+    - The new date is a new episode.
+  - `goalMet` (what counts as success): a `HYGIENE_TYPES` appointment for the patient with all of:
+    - status `scheduled`, `confirmed` or `completed`;
+    - a date on or after the run's start date;
+    - `pms_updated_at` at or after the run's `created_at`.
+
+    Then `ref` is the appointment id, and `at` its `pms_updated_at`. Any booker counts: the assistant, staff or online.
+    "By the assistant" is the separate `visit_booked` count with `via` `wf:recall` (FD-44's live counts).
+- **The seed** (`RECALL_SEED`; name "Recall"; description "Patients due or overdue for a cleaning, from a month before
+  the due date").
+  - The anchor is the due date, and each step is at 10:00 practice time.
+  - Every text below has a Spanish `template_es`, written as natural Spanish with the same meaning, each ending
+    "Responda STOP para no recibir más mensajes."
+  - No text names a treatment, a provider, an amount or a diagnosis.
+
+  | Step | Day | Kind | Channel | Text (English) |
+  |---|---|---|---|---|
+  | s1 | −30 | message | preferred (subject "Time to book your cleaning") | "Hi {first_name}, it's {practice_name}. Your next cleaning is due next month. Reply here and we'll find a time that works for you. Reply STOP to opt out." |
+  | s2 | 0 | message | sms | "Hi {first_name}, your cleaning at {practice_name} is due now. Want us to find you a time this week or next? Just reply. Reply STOP to opt out." |
+  | s3 | +14 | message | sms | "Hi {first_name}, a reminder from {practice_name}: you're due for your cleaning. Reply with a day that suits you and we'll take care of the rest. Reply STOP to opt out." |
+  | s4 | +30 | assistant (`recall_reply`) | sms | "Hi {first_name}, this is the {practice_name} virtual assistant. I can book your cleaning right here by text. Would mornings or afternoons be better? Reply STOP to opt out." |
+  | s5 | +45 | call (label "Assistant call") | SMS fallback | "Hi {first_name}, {practice_name} here. We'd love to see you for your cleaning. Reply here or call us at {practice_phone}. Reply STOP to opt out." |
+  | s6 | +60 | call (label "Second call or text") | SMS fallback | "Hi {first_name}, it's {practice_name}. Your cleaning is overdue. Reply with a good day and we'll book it for you. Reply STOP to opt out." |
+  | s7 | +90 | message (label "Reactivation") | preferred (subject "We miss you at {practice_name}") | "Hi {first_name}, it's been a while since your last cleaning at {practice_name}. Reply to book, or call {practice_phone}. Reply STOP to opt out." |
+
+  - The settings:
+    - `exit_on: ['booked', 'replied']`;
+    - `on_exhausted: { team_key: 'front_office', title: 'Recall: no reply after 90 days' }`;
+    - `daily_cap: 50`;
+    - `on_in_atlantic: true`; `banner: null`.
+  - Every template passes FD-44's checks: placeholders, STOP, lengths and `detectOutbound`.
+- **Call steps.** Until FD-66, FD-44's engine sends a call step's `fallback` as an SMS, through the same gate path and
+  with the same `client_ref` rule. FD-45's diagram labels them "Call · SMS until Calls is set up". This task adds no
+  call code.
+- **Booking.**
+  - A reply runs `recall_reply` through FD-44's `workflowHint` when the classifier cannot place it (decisions.md A1).
+  - The scenario finds slots with FD-29's `find_slots` (`prophy`, or `perio_maint` when the overview shows it): at
+    most three signed slots, bound to the conversation and valid for 30 minutes.
+  - It books with `book_slot`. Its `visit_booked` event carries `via: 'wf:recall'`.
+  - The engine never books by itself.
+- **Order.** Recall runs after `speed_to_lead` and `treatment` and before `no_show`, `balance`, `reactivation` and
+  `review` (FD-44's `CADENCE_PRIORITY`). So a patient due for both treatment and recall gets the treatment message
+  that day (FD-16's rule 8).
+- **Logs**: FD-44's rules. This task adds no log line.
+
+**Acceptance tests.** Real database; invented patients written straight into the mirror unless a case says otherwise.
+- `audiences/recallDue.test.ts`:
+  - › "members are active patients due from 30 days ahead to 365 days overdue with no future hygiene visit";
+  - › "the goal is a hygiene visit booked after the run started, by anyone; a visit booked before it is not";
+  - › "a moved due date ends the run as not eligible and the new date is a new episode";
+  - › "params outside their ranges are refused".
+- `seeds/recall.test.ts`:
+  - › "the seed follows §6.5: −30 preferred, due-date SMS, +14 SMS, +30 assistant, +45 and +60 calls as SMS, +90,
+    then a Front Office task";
+  - › "every English and Spanish text passes the engine's template checks";
+  - › "on under the atlantic profile, off under none, and never written over an edit".
+- `recall.test.ts`: the real app with FD-7's harness (Dentrix and messaging modules); the mirror synced with FD-18's
+  `runFullSync`; the clock frozen on Tuesday 2026-11-10 at 10:00 practice time; FD-30's engine with a scripted
+  `fakeChatModel`; `deps.scheduler.tick()` called directly.
+  - › "a tick sends at most 10 recall messages, each recorded in the patient's conversation and the mock outbox";
+  - › "a 'Yes please' to the due-date SMS runs recall_reply through the hint, books the first offered hygiene slot
+    via wf:recall, and the run exits replied with goal booked once the mirror refreshes";
+  - › "a Spanish patient gets the Spanish text and a Spanish reply books the same way";
+  - › "STOP exits the run opted_out and nothing more is sent to that number";
+  - › "with no reply, demo time moved to +90 days walks the run through every step (the calls as SMS), then opens one
+    Front Office task and completes the run";
+  - › "a patient with a future hygiene visit is never enrolled".
+- Gate: `pnpm -r typecheck && pnpm -r build && pnpm -r test`.
+
+**File map.**
+- FD-44:
+  - `workflows/types.ts` (`AudienceDef`, `WorkflowSeed`);
+  - `audiences.ts` and `seeds.ts`;
+  - `cadence.ts`;
+  - `hint.ts`;
+  - `scheduler.ts`.
+- FD-18: `crm/read.ts`, `crm_patients`, `crm_appointments` and `runFullSync`.
+- FD-8: `AppointmentType`.
+- FD-29: `find_slots`, `book_slot` and `visit_booked`.
+- FD-30: the engine and `fakeChatModel` scripts.
+- FD-33: `recall_reply`.
+- FD-16: the gate.
+- FD-7: `mocks/harness.ts`.
+- FD-3: `freezeClock` and `saveDemoOffset`.
+
+### FD-48 · Play the night
+
+**Risk:** std · **Depends on:** FD-45, FD-47 · **Migration:** none (the night's state is the settings key `demo_night`)
+
+**Task.** "Play the night" (spec §6.2 mock systems table; §11 "Demo moments", Demo 2; §11.1 "Demo history": without an
+LLM key it is disabled with a clear message and never faked with a scripted model). An admin presses one button.
+Demo time then runs from closing to 07:00 the next open day, in 15-minute steps. At each step:
+- the real scheduler ticks, so recall messages go out inside the evening send window;
+- scripted patients answer from the mocks, through the real signed webhooks;
+- the real assistant answers them.
+
+By morning there are real bookings, an opt-out and a crown-financing question handed to Billing, and Today opens on
+them. The patient side of the script lives in the mocks, as the spec puts it. The app drives the clock and waits for
+each turn.
+
+The VA authorization and the unsigned note in Demo 2's "3 items need you" come from FD-55's and FD-57's checks, which
+run as demo time passes 02:00 and 07:00. They are not part of this task. FD-62 proves the whole morning.
+
+**Files.**
+- Create:
+  - `server/src/demo/mocksAdmin.ts` (+test);
+  - `server/src/demo/nightPlan.ts` (pure, +test);
+  - `server/src/demo/night.ts` (+test);
+  - `server/src/routes/demo.ts` (+test);
+  - `server/src/contracts/demo.ts`, plus its barrel lines;
+  - `server/src/mocks/night/script.ts` (pure, +test);
+  - `server/src/mocks/night/module.ts`;
+  - in `web/src/features/demo/`: `NightPanel.tsx`, `night.ts` (pure) with `night.test.ts`, and `demo.css`.
+- Modify:
+  - `server/src/mocks/modules.ts`: one line;
+  - `server/src/mocks/messaging/module.ts`: export the delivery kick for the night module, if it is not reachable —
+    one line;
+  - `server/src/env.ts`, `.env.example` and `env.test.ts`: `MOCKS_ADMIN_TOKEN`;
+  - `routes/index.ts`, `contracts.ts`, `test/access.ts`;
+  - `contracts/audit.ts` and `web/src/features/audit/labels.ts`;
+  - `server/src/main.ts`: at boot, a `running` night becomes `interrupted`;
+  - FD-45's `web/src/features/workflows/index.tsx` and `WorkflowPage.tsx`: `NightPanel` in the header, for admins.
+
+**Interfaces produced.**
+```ts
+// contracts/demo.ts
+export type NightBlock = 'no_llm' | 'no_mocks' | 'running' | 'demo_time_limit';
+export type NightPipKind = 'sent' | 'reply' | 'booked' | 'handoff' | 'opt_out' | 'job';
+export interface NightView { id: string; state: 'running' | 'done' | 'failed' | 'interrupted'; from: IsoTime; to: IsoTime;
+  at: IsoTime /* demo time reached */; started_at: IsoTime; finished_at: IsoTime | null; error: string | null /* an error class */;
+  counts: Record<NightPipKind, number>; pips: { at: IsoTime; kind: NightPipKind; n: number }[] /* ≤ 200 */ }
+export interface DemoApi {
+  'GET /api/demo/night': { res: { night: NightView | null; available: { ok: true; from: IsoTime; to: IsoTime } | { ok: false; reason: NightBlock } } };
+  'POST /api/demo/night': { res: { night: NightView } } }        // 202; 409 { error: NightBlock }
+export const DEMO_ROUTES: readonly (keyof DemoApi)[];
+// demo/nightPlan.ts — pure
+export function nightWindow(now: Date, p: PracticeProfile): { from: Date; to: Date };
+export function nightSteps(from: Date, to: Date): Date[];         // every 15 minutes, ending on `to`
+// demo/mocksAdmin.ts — through FD-12's createSafeFetch (MOCKS_URL's host allowlisted), bearer MOCKS_ADMIN_TOKEN, 10 s timeout
+export interface MocksAdmin { setClock(offsetMs: number): Promise<void>; nightStart(): Promise<void>;
+  nightStep(): Promise<{ fired: { id: string; rule: string }[] }>; reset(): Promise<void> }   // reset: FD-87
+export function createMocksAdmin(env: Env): MocksAdmin | null;   // null without MOCKS_URL or MOCKS_ADMIN_TOKEN; FD-58 reuses setClock
+// demo/night.ts
+export function nightAvailability(deps: AppDeps, now: Date): { ok: true; from: Date; to: Date } | { ok: false; reason: NightBlock };
+export function startNight(deps: AppDeps, actor: Actor): { night: NightView; done: Promise<NightView> }; // tests await `done`
+export function markInterrupted(db: Db): void;
+// mocks/night/script.ts — pure, mocks-only
+export interface NightRule { key: string; pick(ctx: NightContext): NightReply[] }
+export interface NightReply { key: string; from: string; to: string; body: string; at: Date }
+export const NIGHT_RULES: readonly NightRule[];
+export function dueReplies(ctx: NightContext, fired: ReadonlySet<string>): NightReply[];
+```
+
+**Rules.**
+- **Who and when.**
+  - Admin only: staff get 403 and the signed-out 401. The button and panel are admin-only too.
+  - The route refuses, with 409 and the reason, when:
+    - the configured provider's LLM key is empty: `no_llm`. Today the env requires one at boot; FD-83 moves keys into
+      the store;
+    - `createMocksAdmin` returns null: `no_mocks`;
+    - a night is `running`: `running`;
+    - `to` would put demo time more than 30 days ahead: `demo_time_limit` (FD-3's `saveDemoOffset` bound).
+  - `DATA_MODE` is `fictional`, the only mode. A future second mode must add a `not_fictional` block.
+- **`MOCKS_ADMIN_TOKEN`.** A new optional app env var, at least 32 characters when set (`env.test.ts`). It equals the
+  mocks' own. `.env.example` lists it blank.
+- **The window** (`nightWindow`).
+  - `from`: today's closing when today is an open day and now is before it; otherwise now.
+  - `to`: 07:00 practice time on the first open day after `from`'s date. Friday evening therefore runs to Monday
+    07:00, and holidays are skipped (FD-3's profile).
+- **Starting.**
+  - In one transaction:
+    - save `demo_night` as running;
+    - write FD-5's audit `demo.play_night` with detail `from` and `to`, label "Played the night (demo)";
+    - write `settings.change` with key `demo_offset` (FD-58's note).
+  - Then `mocksAdmin.nightStart()` (the mocks forget the last night's fired rules).
+  - Answer 202. The night runs in the background: one per process, held on the app.
+- **Each step**, in order:
+  1. `saveDemoOffset(db, t − realNow)` and `mocksAdmin.setClock` with the same offset.
+  2. `await deps.scheduler.tick()` (FD-44).
+  3. `mocksAdmin.nightStep()`.
+  4. For each fired id, wait until FD-14's `messages` has a row with that `provider_message_id`, polling every
+     100 ms for up to 10 s. A timeout counts and the night goes on.
+  5. Then `await inboundIdle()` (FD-15) and `deps.assistantTrigger.idle()` (FD-22), for up to 90 s a step.
+  6. Count what the step added by new row ids:
+     - `workflow_run_steps` sent → `sent`;
+     - inbound messages → `reply`;
+     - `visit_booked` events → `booked`;
+     - `handoff` events → `handoff`;
+     - new `channel_opt_outs` → `opt_out`;
+     - `workflow_daily` rows → `job`.
+  7. Add one pip per kind with n > 0, and save `demo_night`.
+- **Ending.**
+  - Reaching `to` → `done`.
+  - More than 20 minutes of real time → `failed` with `NightTimeout`.
+  - An error → `failed` with its class.
+  - Demo time stays where the night reached.
+  - A restart marks `running` as `interrupted`. Pressing again starts a new night from the current demo time.
+  - Nothing is undone. FD-87's Reset demo is the only way back.
+- **The patient script** (`mocks/night/`). It runs in the mocks only and never imports app code.
+  - Routes `POST /admin/night/start` and `POST /admin/night/step`, behind the mocks' `MOCKS_ADMIN_TOKEN` bearer guard.
+  - A step reads, from the mocks' store:
+    - the mock Dentrix data;
+    - the messages the practice sent since `start`, in send order.
+  - It fires every due reply through FD-13's `simulateInboundSms` (the same path as `POST /admin/messaging/sms`) and
+    returns `{ id, rule }` only.
+  - Each rule fires once a night and picks patients by their data, in send order:
+
+  | Rule | Who | When | First message | After the practice's next message to them |
+  |---|---|---|---|---|
+  | `recall_yes_1`…`_3` | the first three English-speaking recipients who are due for recall and have no future hygiene visit | 20 min after their first message | "Yes please, do you have anything next week?" | "The first one works for me, thanks!" |
+  | `recall_es` | the first such Spanish-speaking recipient | 20 min after their first message | "Sí, quisiera hacer una cita para la limpieza, por favor." | "La primera está bien, gracias." |
+  | `stop` | the fifth recall recipient, not used above | 30 min after their message | "STOP" | — |
+  | `crown_question` | the first messaged patient with a proposed crown item in a plan; if none by 20:00 practice time, the first such patient with a mobile phone, unprompted | 25 min after their message, or 20:15 | "Is there any way to do a payment plan for the crown?" | — |
+
+  - Fallbacks keep the night working when the day's batch cap was already spent before it started:
+    - the recall rules still short of patients at 18:30 take recall-due patients with a mobile phone, who text
+      unprompted at 18:45: "Hi, I think I'm due for a cleaning. Do you have anything next week?" (or the Spanish
+      line); then the follow-up as above;
+    - `stop` is skipped when there is no fifth recipient.
+  - The crown question trips the money card (FD-27). Billing gets the handoff and FD-32's callback offer, and the
+    patient does not pick a time, so it waits on Today under Needs a person.
+  - Running late, the cancellation fill, the emergency, the ad lead and the records request (spec §6.2) are left out:
+    each would add a fourth item to the morning or needs M5 (decisions.md, open question 5).
+- **Web** (`NightPanel`, admins, in the Workflows header and on Recall's page).
+  - **Play the night**, disabled with the reason as a sentence:
+    - `no_llm`: "Play the night needs a language model key. It never runs on a scripted model.";
+    - `no_mocks`: "Play the night needs the demo systems to be connected.";
+    - `running`: "A night is already playing.";
+    - `demo_time_limit`: "Demo time is near 30 days ahead. Reset the demo first."
+  - The confirm reads "Play the night? Demo time jumps to {from} and runs to {to}, 7:00 AM. Messages go to the demo
+    systems only. Only Reset demo undoes it."
+  - While it runs, a night strip:
+    - a band from dusk to dawn, a gradient of FD-4's tokens (`--accent` through `--accent-2` to `--warning-50`), dark
+      by default and lighter in light mode;
+    - a marker at `at` with the demo clock in mono;
+    - the pips as dots coloured by kind (sent accent, reply `accent-2`, booked success, handoff warning, opt-out
+      danger, job muted), with tooltips ("11:15 PM · 2 replies");
+    - a counter line under it: "42 texts sent · 7 replies · 4 booked · 1 handed to Billing · 1 opted out", zero parts
+      left out.
+  - It polls `GET /api/demo/night` every 2 s while running.
+  - Done: "Good morning. The night is over." and **Open Today** (→ `/today`, primary).
+  - Failed: "The night stopped at {time}." with the reason in words. Interrupted: "The night was interrupted at
+    {time}. Play it again to carry on."
+  - Under `prefers-reduced-motion` the marker jumps instead of gliding.
+  - Below 768 px the strip fills the width and the counters wrap.
+- **Logs** carry the night id, the step time, counts and error classes. `NightView` carries kinds and counts only,
+  never a name, a number or text.
+
+**Acceptance tests.**
+- `nightPlan.test.ts` (pure):
+  - › "from today's closing, or now when already closed, to 07:00 on the next open day, in 15-minute steps";
+  - › "Friday evening runs to Monday 07:00 and a holiday is skipped".
+- `mocks/night/script.test.ts` (pure):
+  - › "rules pick recipients by patient data in send order and fire once";
+  - › "a follow-up waits for the practice's next message";
+  - › "the crown question falls back to an unprompted text at 20:15, and the recall rules to unprompted texts at
+    18:45 when no message reached enough patients".
+- `night.test.ts`:
+  - Setup:
+    - FD-7's harness in process (Dentrix, messaging and night modules), sharing the clock;
+    - the mirror synced;
+    - FD-47's recall seed on;
+    - a scripted `fakeChatModel`, with an LLM key in the test env;
+    - the clock frozen on Tuesday 2026-11-10 at 15:00 practice time.
+  - › "the night jumps to 16:30, sends recall only inside the evening window, plays the replies and ends at Wednesday
+    07:00 as done";
+  - › "the recall yeses and the Spanish reply are booked by the assistant via wf:recall";
+  - › "STOP opts the number out and nothing more is sent to it";
+  - › "the crown question hands off to Billing and is on Today's Needs a person at 07:00";
+  - › "counts and pips hold kinds and numbers only";
+  - › "a running night becomes interrupted at boot".
+- `routes/demo.test.ts`:
+  - › "admin only";
+  - › "refused with its reason: no LLM key, no mocks token, already running, past 30 days";
+  - › "starting is audited with demo.play_night and settings.change demo_offset".
+- `mocksAdmin.test.ts`, against a local server:
+  - › "sends the bearer token; a non-2xx is an error class; times out after 10 s".
+- `env.test.ts`:
+  - › "MOCKS_ADMIN_TOKEN is optional and at least 32 characters".
+- `web/src/features/demo/night.test.ts` (pure):
+  - › "pips sit by time between dusk and dawn";
+  - › "the counter line leaves out zeros";
+  - › "each block reads as a sentence".
+- **Manual:** with a real LLM key and the mocks, at 1280 and 390 px, light and dark, save screenshots to
+  `.agents/FD-48/screens/` of:
+  - a running night;
+  - the morning state;
+  - Today after it.
+
+**File map.**
+- FD-44: `scheduler.ts` (`tick`) and `contracts/workflows.ts`.
+- FD-47: the recall seed and `recall.test.ts`, for the setup.
+- FD-3: `practice/demoTime.ts`, `practice/hours.ts` and `lib/clock.ts`.
+- FD-7: `mocks/app.ts` (the admin guard, `/admin/clock`) and `harness.ts`.
+- FD-13: `mocks/messaging/` (`simulateInboundSms`, the outbox, the delivery).
+- FD-8 and FD-91: `mocks/dentrix/` (patients, plans, recall).
+- FD-12: `createSafeFetch` and `MOCKS_URL`.
+- FD-15: `inboundIdle`. FD-22: `assistantTrigger.idle`.
+- FD-14: `messages.provider_message_id`.
+- FD-27: the money card. FD-32: the callback offer.
+- FD-35: Today.
+- FD-5: `audit/`.
+- FD-45: the workflows header.
+
+### FD-49 · Treatment follow-up with reasons
+
+**Risk:** std · **Depends on:** FD-45, FD-47 · **Migration:** `023_treatment_reasons.sql`
+
+**Task.** The seeded Treatment follow-up cadence, the treatment reasons and the acceptance funnel. The spec sources:
+- §6.5: day 2 check-in, 7 schedule invitation, 14 objection question, 30 reminder, 60 reactivation; priority A first;
+  captures the reason not scheduled;
+- §6.6 "Treatment reasons": a fixed list, each with its next action, feeding the acceptance funnel;
+- §6.6 "Action catalog": record treatment reason.
+
+Reasons are captured two ways:
+- by the assistant, through a new `record_treatment_reason` action;
+- by staff, through a route and the panel on the workflow's page.
+
+**Files.**
+- Create:
+  - `server/migrations/023_treatment_reasons.sql`;
+  - in `server/src/treatment/`: `reasons.ts` and `funnel.ts`, each with a test, and `texts.ts`;
+  - `server/src/actions/treatmentReason.ts` (+test);
+  - in `server/src/workflows/`: `audiences/treatmentUnscheduled.ts` (+test), `seeds/treatment.ts` (+test) and
+    `treatment.test.ts` (the flow on the mocks);
+  - `server/src/contracts/treatment.ts`, plus its barrel lines;
+  - `server/src/routes/treatment.ts` (+test);
+  - in `web/src/features/workflows/treatment/`: `TreatmentPanel.tsx` and `model.ts` with `model.test.ts`.
+- Modify, one line each unless noted:
+  - FD-29's `actions/catalog.ts`;
+  - FD-44's `workflows/audiences.ts` and `seeds.ts` (an import line and a list line each);
+  - FD-45's `web/src/features/workflows/panels.ts`;
+  - FD-24's `inbox/timeline.ts`: an `EVENT_TEXT` line;
+  - `routes/index.ts`, `contracts.ts` and `test/access.ts`;
+  - `server/src/services.ts`: `upgradeTreatmentScenario` at boot.
+
+**Schema** (`023_treatment_reasons.sql`).
+- `treatment_reasons`:
+  - `id`, `patient_id`, `plan_id`;
+  - `reason` CHECK `cost|fear|timing|insurance|spouse|wait|second_opinion`. `no_response` is never written: the
+    funnel derives it;
+  - `follow_up_on` (a LocalDate);
+  - `source` CHECK `assistant|staff`, `actor_kind`, `actor_id`;
+  - `conversation_id`, `run_id`, `task_conversation_id`, `at`.
+- Indexes `(plan_id, at)` and `(patient_id)`.
+- Append-only by trigger. The latest row per plan is its current reason.
+
+**Interfaces produced.**
+```ts
+// contracts/treatment.ts
+export type TreatmentReason = 'cost' | 'fear' | 'timing' | 'insurance' | 'spouse' | 'wait' | 'second_opinion' | 'no_response';
+export const TREATMENT_REASONS: readonly { key: TreatmentReason; label: string; next: string; needs_date: boolean }[];
+export interface TreatmentOpenItem { run_id: number; patient_id: string; name: string | null; plan_id: string; priority: 'A' | 'B' | 'C';
+  step_label: string | null; reason: TreatmentReason | null; reason_at: IsoTime | null; follow_up_on: LocalDate | null }
+export interface TreatmentFunnel { days: number; priority: 'A' | 'B' | 'C' | null;
+  stages: { key: 'presented' | 'contacted' | 'replied' | 'reason' | 'scheduled' | 'completed'; count: number }[];
+  reasons: Partial<Record<TreatmentReason, number>> }
+export interface TreatmentApi {
+  'GET /api/treatment/funnel': { query: { days?: string; priority?: string }; res: { funnel: TreatmentFunnel } };
+  'GET /api/treatment/open': { res: { items: TreatmentOpenItem[] } };                         // ≤ 50, rank then due
+  'POST /api/treatment/reasons': { body: { patient_id: string; plan_id: string; reason: Exclude<TreatmentReason, 'no_response'>;
+    follow_up_on?: LocalDate }; res: { item: TreatmentOpenItem } } }
+export const TREATMENT_ROUTES: readonly (keyof TreatmentApi)[];
+// treatment/reasons.ts
+export function recordTreatmentReason(deps: AppDeps, r: { patient_id: string; plan_id: string; reason: Exclude<TreatmentReason, 'no_response'>;
+  follow_up_on?: LocalDate; source: 'assistant' | 'staff'; actor: Actor; conversation_id?: number; dryRun?: boolean }):
+  { id: number | null; next: 'billing_task' | 'clinical_task' | 'front_office_task' | 'defer' | 'continue' };
+export function upgradeTreatmentScenario(db: Db): void;   // FD-33's seeded steps only, never an edit
+// treatment/funnel.ts
+export function treatmentFunnel(db: Db, now: Date, o: { days: number; priority: 'A' | 'B' | 'C' | null }): TreatmentFunnel;
+// treatment/texts.ts
+export const FEAR_TEXT: Record<'en' | 'es', string>;
+// workflows/audiences/treatmentUnscheduled.ts and seeds/treatment.ts
+export const treatmentUnscheduled: AudienceDef;  // key 'treatment_unscheduled', kind 'treatment', goal 'treatment_scheduled', reply_scenario 'treatment_followup'
+export const TREATMENT_SEED: WorkflowSeed;        // key 'treatment_followup'
+```
+
+**Rules.**
+- **The audience** (`treatment_unscheduled`; subject `patient`; anchor `date`, the plan's `created_on`).
+  - Params:
+    - `priorities`: multi of A, B and C, default A and B ("Priority");
+    - `presented_within_days`: int 7–730, default 365.
+  - Members: active patients with an `open` plan, `created_on` within the window, that has a `proposed` item of a
+    chosen priority.
+    - `audience_ref` is `plan:<id>`.
+    - `rank` is 0, 1 or 2 by the plan's best proposed priority, so A goes first.
+  - `stillMatches`: the plan is still open with such an item.
+  - `goalMet` (`treatment_scheduled`): no proposed item of the chosen priorities remains, and at least one is
+    `scheduled` or `completed`. `ref` is the plan id, and `at` is when the check first saw it.
+- **The seed** (`TREATMENT_SEED`; name "Treatment follow-up"; description "Treatment presented but not scheduled,
+  priority A first").
+  - Every step is at 10:00, each with a Spanish `template_es`, and no treatment name, provider name or amount:
+
+  | Step | Day | Kind | Text (English) |
+  |---|---|---|---|
+  | s1 | 2 | message, sms | "Hi {first_name}, it's {practice_name}, checking in after your visit. If you have questions about the treatment we talked about, just reply here. Reply STOP to opt out." |
+  | s2 | 7 | assistant `treatment_followup`, sms | "Hi {first_name}, would you like us to find a time for your treatment? Reply with a day that suits you and we'll book it. Reply STOP to opt out." |
+  | s3 | 14 | assistant `treatment_followup`, sms, label "Objection question" | "Hi {first_name}, is anything holding you back from scheduling: timing, cost, insurance, or questions for the doctor? Reply and we'll help. Reply STOP to opt out." |
+  | s4 | 30 | message, preferred (subject "Your treatment at {practice_name}") | "Hi {first_name}, a reminder from {practice_name}: your treatment is still waiting to be scheduled. Reply here or call {practice_phone}. Reply STOP to opt out." |
+  | s5 | 60 | message, preferred, label "Reactivation" | "Hi {first_name}, we're here whenever you're ready to continue your treatment. Reply to book or ask anything. Reply STOP to opt out." |
+
+  - The settings:
+    - `exit_on: ['treatment_scheduled']`, so a reply starts FD-44's quiet period instead of ending the run;
+    - `on_exhausted: { team_key: 'front_office', title: 'Treatment follow-up: no reply after 60 days' }`;
+    - `daily_cap: 50`;
+    - `on_in_atlantic: true`.
+  - A text that trips FD-44's checks is reworded with the same meaning. The check is never loosened.
+- **Reasons and their next actions** (`TREATMENT_REASONS`; spec §6.6). Tasks go through FD-14's
+  `openOperationsItem`, with `ops_type: 'treatment_reason'`, `ops_ref: 'treason:<id>'`, the fixed title, a payload of
+  ids and the reason, and the patient linked.
+
+  | Reason | Label | Next action |
+  |---|---|---|
+  | `cost` | Cost | Billing task "Treatment follow-up: cost question"; the run exits `handed_off` |
+  | `fear` | Fear or anxiety | the patient gets `FEAR_TEXT` (the assistant path only; see below); Clinical task "Treatment follow-up: patient is anxious"; the run continues |
+  | `timing` | Timing | the run continues; the assistant offers times in the same turn |
+  | `insurance` | Insurance | Billing task "Treatment follow-up: check benefits"; the run exits `handed_off` (FD-54 may later attach an eligibility check) |
+  | `spouse` | Needs to talk to family | needs `follow_up_on`, at most 90 days ahead; `deferRun` to that date at 10:00 |
+  | `wait` | Wants to wait | needs `follow_up_on`, at most 365 days ahead; `deferRun` to that date |
+  | `second_opinion` | Second opinion | Front Office task "Treatment follow-up: second opinion"; the run exits `handed_off` |
+  | `no_response` | No response | never recorded: the cadence simply continues, and the funnel counts a plan whose run completed `exhausted` with no reason row as no response |
+
+  - The plan:
+    - the patient's active treatment run's plan (FD-44's `activeRunFor`);
+    - else their newest open plan with a proposed item;
+    - else 404 `no_plan`, or the action's `not_found`.
+  - Each reason writes one row, plus FD-14's event `treatment_reason { reason }`. `EVENT_TEXT` reads it as "Treatment
+    reason: {label}".
+- **The action** (`record_treatment_reason`, one line in FD-29's `ACTIONS`).
+  - A `write`, allowed for tier `verified` on a patient conversation.
+  - Input: `{ reason: one of the seven, without no_response; follow_up_on?: LocalDate }`.
+  - Missing or out-of-range dates → `invalid`, with the hint "Ask which date to follow up on." No plan → `not_found`,
+    with the hint "Hand off to the front office."
+  - Dry-run validates and writes nothing.
+  - For `fear`, the answer's `say` is `FEAR_TEXT` in the conversation's language. That fits FD-30's rule that `say` is
+    sent verbatim. The English text: "Many people feel nervous about dental work, and that's okay. We'll go at your
+    pace, and you can ask the doctor anything before you decide."
+  - It must pass `detectOutbound`.
+- **The scenario.** `upgradeTreatmentScenario` runs at boot under `INSTALL_PROFILE=atlantic`.
+  - If `treatment_followup`'s steps still equal FD-33's seeded text exactly, they become: "`@get_patient_overview`;
+    offer to schedule the pending treatment (`@find_slots`, `@book_slot`); when they hesitate, ask what is holding
+    them back, then `@record_treatment_reason` (for family or waiting, ask the date first); cost or insurance →
+    `@record_treatment_reason`, which hands off to billing."
+  - It never changes an edited scenario.
+- **The routes.**
+  - Any signed-in user, signed-out 401: `GET /api/treatment/funnel`, `GET /api/treatment/open`, and
+    `POST /api/treatment/reasons`, which records with `source: 'staff'` and does the same next actions. Staff record
+    what a patient said at the desk.
+  - A plan that is not that patient's → 404 `no_plan`.
+  - The route never messages the patient.
+- **The funnel** (`treatmentFunnel`): plans created in the last `days` (30, 90 or 180; default 90), optionally of one
+  priority. Each plan counts once per stage it reached:
+  - presented;
+  - contacted: a treatment run sent a step;
+  - replied: the run's `replied_at` is set;
+  - reason: any reason row;
+  - scheduled: the run's goal, or an item now scheduled or completed;
+  - completed: an item completed.
+
+  `reasons` counts each plan's latest reason, plus `no_response` as derived above.
+- **Web** (`TreatmentPanel`, the `WORKFLOW_PANELS` line for kind `treatment`, under FD-45's diagram).
+  - A segmented A / B / C / All filter and a 30 / 90 / 180 days filter.
+  - The funnel as six horizontal bars:
+    - each bar shows its count and its share of presented, in mono ("61 · 38%");
+    - each step down is labelled with its conversion;
+    - presented to scheduled is highlighted in the accent colour as "acceptance".
+  - The reasons as chips with counts, for example "Cost 12".
+  - "Waiting on a reason": `GET /api/treatment/open` rows without a reason. Each row shows the name (a link to the
+    patient page), the priority chip and the step, with an inline `Select` of reasons. A date input appears for
+    family and wait. **Save** posts.
+  - Narrow screens: the bars stack full width, and the rows become cards.
+  - Light and dark come from FD-4's tokens.
+- **Logs**: ids, reason keys and error classes only.
+
+**Acceptance tests.** Real database, invented patients.
+- `treatment/reasons.test.ts`:
+  - › "each reason does its next action: the right team's task, a deferral to the date, an exit handed_off, or
+    nothing";
+  - › "family and wait need a date within 90 and 365 days";
+  - › "reasons are append-only and the latest per plan counts";
+  - › "the scenario upgrade touches only the seeded text".
+- `actions/treatmentReason.test.ts`:
+  - › "verified patients only, on the conversation's own patient";
+  - › "dry-run writes nothing";
+  - › "fear says the fixed text in the patient's language and it passes detectOutbound".
+- `audiences/treatmentUnscheduled.test.ts`:
+  - › "open plans with proposed items of the chosen priorities, within the window, A first";
+  - › "the goal when no chosen proposed item is left and one is scheduled or completed".
+- `seeds/treatment.test.ts`:
+  - › "days 2, 7, 14, 30, 60, then a Front Office task; every text passes the engine's checks; on under atlantic".
+- `treatment/funnel.test.ts`:
+  - › "each plan counts once per stage, filtered by priority and window".
+- `routes/treatment.test.ts`:
+  - › "any signed-in user reads and records; signed-out 401; another patient's plan is 404".
+- `workflows/treatment.test.ts`: FD-7's harness, the mirror synced, a scripted `fakeChatModel`.
+  - › "a reply 'My husband wants to talk it over, can you text me Friday?' records spouse through the assistant and
+    the next step waits until Friday 10:00";
+  - › "a cost reply hands off to Billing and ends the run";
+  - › "the plan scheduled in Dentrix ends the run with its goal".
+- `web/src/features/workflows/treatment/model.test.ts`:
+  - › "funnel shares and conversions, zero-safe";
+  - › "reason labels, and dates only for family and wait".
+- **Manual:** at 1280 and 390 px, light and dark, save screenshots to `.agents/FD-49/screens/` of the Treatment
+  follow-up page with the panel, after a seeded tick and a few reasons.
+
+**File map.**
+- FD-44:
+  - `workflows/types.ts`, `runs.ts` (`deferRun`, `exitRun`, `activeRunFor`), `audiences.ts` and `seeds.ts`;
+  - `contracts/workflows.ts`.
+- FD-47: `audiences/recallDue.ts` and `seeds/recall.ts`, as the pattern.
+- FD-29: `actions/catalog.ts` and `run.ts` (`say`).
+- FD-14: `openOperationsItem`, `updateConversation` and `addEvent`.
+- FD-24: `inbox/timeline.ts`.
+- FD-33: `seed/atlanticSetup.ts` (the seeded `treatment_followup` steps).
+- FD-30: `assistant/scenarios.ts`.
+- FD-18: `crm_treatment_plans`.
+- FD-9: `TreatmentItem`.
+- FD-45: `panels.ts` and `cadenceFlow.ts`.
+- FD-4: `web/src/ui/`.
+
+### FD-50 · Balance reminders
+
+**Risk:** std · **Depends on:** FD-47 · **Migration:** none
+
+**Task.** The seeded Balance reminders cadence, on FD-44's engine (spec §6.5: "day 1 email, 7 SMS, 14 email, 21 SMS, 30
+Billing task, 45 escalation; never an amount"). It has three parts:
+- the `balance_aging` audience, read from FD-18's mirror;
+- a payment link per patient. In the mock this is "Dentrix Pay (demo)": a new PMS tool and a pay page in the mocks;
+- the run stops when the balance is paid.
+
+No reminder ever carries an amount. Neither does a fixed template (decisions.md C6). The amount is shown only on the
+pay page behind the patient's own link, as real text-to-pay services do.
+
+**Files.**
+- Create:
+  - in `server/src/workflows/`: `audiences/balanceAging.ts` (+test), `seeds/balance.ts` (+test) and `balance.test.ts`
+    (the flow on the mocks);
+  - `server/src/mocks/dentrix/pay.ts` (+test): the link store, the pay page and paying.
+- Modify:
+  - `server/src/integrations/contracts/pms.ts`: the `PaymentLink` schema and one tool, `create_payment_link`;
+  - `server/src/mocks/dentrix/write.ts`: the tool;
+  - `server/src/mocks/dentrix/module.ts`: the pay routes;
+  - FD-44's `workflows/audiences.ts` and `seeds.ts`: an import line and a list line each;
+  - the PMS contract's tool-list test, if it counts the tools.
+
+**Interfaces produced.**
+```ts
+// integrations/contracts/pms.ts (shared by the app's port and the mock)
+export const PaymentLink = z.object({ url: z.url().max(200), expires_at: IsoTimestamp });
+// PMS_TOOLS gains:
+create_payment_link: pmsTool('write', "A secure link where the patient can see and pay their balance (14 days).",
+  writeInput({ patient_id: Id }), z.object({ link: PaymentLink })),
+// workflows/audiences/balanceAging.ts
+export const BUCKETS: readonly ['d0_30', 'd31_60', 'd61_90', 'd90_plus'];
+export const balanceAging: AudienceDef;   // key 'balance_aging', kind 'balance', goal 'paid', reply_scenario 'balance_reply', fields ['pay_link']
+// workflows/seeds/balance.ts
+export const BALANCE_SEED: WorkflowSeed;  // key 'balance_reminders'
+// mocks/dentrix/pay.ts — mocks only
+export function createPaymentLink(ctx: MockContext, patientId: string): { url: string; expires_at: string };
+export function registerPayPages(app: FastifyInstance, ctx: MockContext): void;   // GET and POST /dentrix/pay/:id
+```
+
+**Rules.**
+- **The audience** (`balance_aging`; subject `patient`; anchor `date`: the practice date the patient first matched,
+  stored on the run).
+  - Params:
+    - `min_bucket`: enum over `BUCKETS`, default `d31_60`, label "Oldest part of the balance at least", with options
+      "Any age", "31+ days", "61+ days", "90+ days";
+    - `min_dollars`: int 0–10000, default 25, label "Balance at least ($)". This is a staff setting and never reaches
+      a patient.
+  - Members are active patients whose mirror balance has `total_cents ≥ min_dollars × 100` and a non-zero amount in
+    `min_bucket` or any older bucket.
+    - `audience_ref` is `balance`. FD-44 frees it when a run ends paid, so a later balance is a new episode.
+    - `rank`: 0 when `d90_plus > 0`, 1 when `d61_90 > 0`, else 2.
+  - `stillMatches`: `total_cents > 0`. A part payment keeps the run going.
+  - `goalMet` (`paid`): the balance row is gone, or `total_cents` is 0. `ref` is `balance`, and `at` its `as_of`.
+  - `fields: ['pay_link']`. `unavailableFields` returns `['pay_link']` when FD-12 has no `pms` connector, so the
+    workflow cannot be switched on without one (FD-44's `field_unavailable`).
+  - `fieldValues`:
+    - `forRole('pms').call('create_payment_link', { patient_id })`, with a 5 s timeout tied to the tick's signal;
+    - the URL must be `http(s)`, at most 200 characters, with no whitespace;
+    - anything else throws, and FD-44 retries the step in 30 minutes.
+    - A link is made per send, never stored in our tables, and never logged.
+- **The seed** (`BALANCE_SEED`; name "Balance reminders"; description "Patients with a balance older than 30 days.
+  Never an amount").
+  - The anchor is the day the patient entered the audience, and steps are at 10:00.
+  - Each text has a Spanish `template_es` and contains no amount, no digit with a currency, and no word like "owe" next
+    to a number.
+
+  | Step | Day | Kind | Text (English) |
+  |---|---|---|---|
+  | s1 | 1 | message, email (subject "A message from {practice_name} billing") | "Hi {first_name}, there's a balance on your account at {practice_name}. You can see it and pay securely here: {pay_link}. Questions? Reply to this email or call {practice_phone}. Reply STOP to unsubscribe." |
+  | s2 | 7 | message, sms | "Hi {first_name}, a reminder from {practice_name}: there's a balance on your account. See it and pay securely: {pay_link}. Questions? Just reply. Reply STOP to opt out." |
+  | s3 | 14 | message, email (subject "Your account at {practice_name}") | "Hi {first_name}, your account at {practice_name} still shows a balance. You can pay securely here: {pay_link}, or reply and our billing team will help. Reply STOP to unsubscribe." |
+  | s4 | 21 | message, sms | "Hi {first_name}, {practice_name} here. Your balance is still open. Pay securely at {pay_link} or call {practice_phone} to set up a plan. Reply STOP to opt out." |
+  | s5 | 30 | task, billing, normal | "Balance: no payment after 30 days" |
+  | s6 | 45 | task, billing, high, label "Escalation" | "Balance: escalation after 45 days" |
+
+  - The settings:
+    - `exit_on: ['paid', 'replied']`. A reply goes to `balance_reply` (human policy, Billing, `money_holding`), so the
+      reminders stop while Billing talks;
+    - `on_exhausted: null`, because the escalation task is the end;
+    - `daily_cap: 50`;
+    - `on_in_atlantic: true`.
+  - An email step with no email on file falls back to SMS (FD-44). That is why every template carries STOP.
+  - A text that trips FD-44's checks is reworded with the same meaning; the check is never loosened.
+- **Why no amount, even in a fixed template** (decisions.md C6):
+  - The spec says "never an amount".
+  - A text can reach a shared household number (FD-29 treats a shared number as unverified).
+  - The mirror's amount is a snapshot that goes stale when insurance posts.
+  - One rule, "no amount in any patient message", is enforced by FD-27's `detectOutbound` on every template (FD-44).
+    An exception for fixed templates would need a path around the guardrail.
+- **The mock payment link** ("Dentrix Pay (demo)"; mocks only, no app import).
+  - `create_payment_link`:
+    - stores `{ id, patient_id, created_at, expires_at: +14 days, paid_at: null }`, where `id` is 128 random bits in
+      base64url;
+    - returns `${MOCKS_PUBLIC_URL}/dentrix/pay/<id>`;
+    - an unknown patient → `not_found`.
+  - `GET /dentrix/pay/:id` (public, no token: the link is the capability) is a plain HTML page:
+    - a "Demo — no real payment" banner;
+    - the practice name;
+    - "Balance due: $X" from the mock ledger;
+    - **Pay now (demo)**.
+  - `POST /dentrix/pay/:id`, in one store transaction:
+    - sets the patient's balance to zero (`total_cents` and every bucket 0, `as_of` today on the mocks' clock);
+    - marks the link paid;
+    - records a patient change for `list_changes`, so FD-18's incremental sync brings the zero into the mirror within
+      5 minutes.
+  - An unknown, expired or paid link → a 404 page: "This link has expired. Please call the office."
+  - The page and its errors carry no patient name. Mock logs carry ids only.
+- **Stop when paid.** FD-44's exit check sees `goalMet`. The run ends `paid`, its `audience_ref` is freed, and nothing
+  more is sent. A payment between two steps stops the next one.
+- **Order.** `balance` is below `no_show` and above `reactivation` in FD-44's `CADENCE_PRIORITY`. A patient due for
+  recall and a balance on the same day gets the recall message (FD-16's rule 8).
+- **Logs**: FD-44's rules. The link is never logged in the app or the mocks.
+
+**Acceptance tests.**
+- `audiences/balanceAging.test.ts`, real database, invented balances in the mirror:
+  - › "members by oldest bucket and minimum, 90+ days first";
+  - › "a part payment keeps the run; zero or no row is paid";
+  - › "pay_link is unavailable without a pms connector, so switching on is refused".
+- `seeds/balance.test.ts`:
+  - › "day 1 email, 7 SMS, 14 email, 21 SMS, 30 Billing task, 45 Billing escalation at high priority";
+  - › "every English and Spanish text passes the engine's checks and has no amount".
+- `mocks/dentrix/pay.test.ts`:
+  - › "a link is unguessable and lasts 14 days";
+  - › "the page shows the balance; paying zeroes it and lists a change";
+  - › "an unknown, expired or paid link is a 404 page with no name".
+- `balance.test.ts`: FD-7's harness (Dentrix and messaging), the mirror synced, the clock frozen, `deps.scheduler.tick()`.
+  - › "the day-1 email carries the patient's own pay link and no amount";
+  - › "paying on the mock page ends the run as paid after the next sync, and nothing more is sent";
+  - › "a reply ends the run, and the balance_reply scenario hands off to Billing";
+  - › "with no payment, day 30 and day 45 open Billing tasks, the second at high priority";
+  - › "a link the pms cannot make retries the step in 30 minutes".
+- The PMS contract's tool test lists `create_payment_link`.
+- Gate: `pnpm -r typecheck && pnpm -r build && pnpm -r test`.
+
+**File map.**
+- FD-44: `workflows/types.ts` (`fieldValues`, `unavailableFields`), `cadence.ts`, `audiences.ts` and `seeds.ts`.
+- FD-47: `audiences/recallDue.ts` and `seeds/recall.ts`, as the pattern.
+- FD-9: `integrations/contracts/pms.ts` (`pmsTool`, `writeInput`, `Balance`).
+- FD-8 and FD-10: `mocks/dentrix/write.ts`, `read.ts` and `module.ts` (the change log for `list_changes`).
+- FD-7: `mocks/app.ts` and `env.ts` (`MOCKS_PUBLIC_URL`).
+- FD-12: `forRole` and `ConnectorResult`.
+- FD-18: `crm_balances` and the incremental sync.
+- FD-33: `balance_reply`.
+- FD-27: `detectOutbound`.
+
+### FD-61 · Reactivation, no-show and speed-to-lead workflows
+
+**Risk:** std · **Depends on:** FD-47 · **Migration:** none
+
+**Task.** Three more seeded cadences on FD-44's engine, each an audience from §11.1's fixed list plus a seed (spec
+§6.5 "Seeded workflows": Reactivation (dormant 18+ months), No-show follow-up (off, with the Doctible banner),
+Speed-to-lead follow-up):
+- `dormant`: patients not seen for N months;
+- `no_show`: a missed visit not rebooked;
+- `lead_not_booked`: a new person who wrote in and has not booked. Its subject is the conversation, not a patient.
+
+No-show replies run the `missed_visit` scenario, which FD-33's install seed provides. The 60-second first text to a new lead is
+FD-73's (M5); this task is the follow-up when that lead has not booked.
+
+**Files.**
+- Create, in `server/src/workflows/`:
+  - `audiences/dormant.ts`, `audiences/noShow.ts` and `audiences/leadNotBooked.ts`, each with a test;
+  - `seeds/growth.ts` (`REACTIVATION_SEED`, `NO_SHOW_SEED` and `LEAD_FOLLOWUP_SEED`) with `seeds/growth.test.ts`;
+  - `growth.test.ts` (the flows on the mocks).
+- Modify:
+  - FD-44's `workflows/audiences.ts`: one import line and three list lines;
+  - FD-44's `workflows/seeds.ts`: one import line and three list lines.
+
+**Interfaces produced.**
+```ts
+// workflows/audiences/*.ts
+export const dormant: AudienceDef;        // key 'dormant', kind 'reactivation', goal 'booked', reply_scenario 'recall_reply', excludes_active ['recall']
+export const noShow: AudienceDef;         // key 'no_show', kind 'no_show', goal 'booked', reply_scenario 'missed_visit', excludes_active ['recall']
+export const leadNotBooked: AudienceDef;  // key 'lead_not_booked', kind 'speed_to_lead', subject 'conversation', anchor 'instant', goal 'booked', reply_scenario 'new_patient_intake'
+// workflows/seeds/growth.ts
+export const REACTIVATION_SEED: WorkflowSeed;     // key 'reactivation', on_in_atlantic true
+export const NO_SHOW_SEED: WorkflowSeed;          // key 'no_show_followup', on_in_atlantic false, with the Doctible banner
+export const LEAD_FOLLOWUP_SEED: WorkflowSeed;    // key 'speed_to_lead_followup', on_in_atlantic true
+```
+
+**Rules.**
+- **`dormant`** (subject `patient`; anchor `date`, the practice date the patient first matched).
+  - Param: `months`, int 12–60, default 18 ("Not seen for").
+  - Members are active patients with:
+    - a `last_visit` at or before today minus `months`;
+    - no future `scheduled` or `confirmed` appointment.
+
+    `audience_ref` is `dormant:<last_visit>`.
+  - It leaves out patients in an active recall run (`excludes_active`), so a patient is never in recall and
+    reactivation at once.
+  - `stillMatches`: `last_visit` is unchanged, and there is still no future visit.
+  - `goalMet`: any appointment `scheduled`, `confirmed` or `completed`, dated on or after the run's start, with
+    `pms_updated_at` at or after the run's `created_at`.
+- **`no_show`** (subject `patient`; anchor `date`, the missed appointment's date).
+  - Param: `within_days`, int 1–30, default 7.
+  - Members: each appointment with status `no_show` dated in the last `within_days` days, for an active patient with
+    no `scheduled` or `confirmed` appointment dated today or later.
+    - `audience_ref` is `appt:<appointment id>`, so there is one run per missed visit.
+  - `stillMatches`: nothing has been booked since.
+  - `goalMet`: as dormant.
+- **`lead_not_booked`** (subject `conversation`; anchor `instant`, the conversation's first inbound).
+  - Param: `within_days`, int 1–30, default 14.
+  - Members: FD-14 `patient`-kind conversations that are:
+    - on `sms` or `email`;
+    - `patient_id` null and identity `unknown`;
+    - not `resolved`;
+    - with an inbound in the last `within_days` days;
+    - with no `visit_booked` event.
+  - The member's fields:
+    - `subject_id` and `conversation_id` are the conversation's id;
+    - `audience_ref` is `conv:<id>`;
+    - `first_name` is null, so "Hi {first_name}," fills as "Hi,", which `lib/template.ts` tidies.
+  - FD-73 later adds lead-form and ad conversations by widening this audience.
+  - `stillMatches`: not resolved, and no `visit_booked` event. A link made after enrolment (by `register_new_patient`)
+    keeps the run.
+  - `goalMet`: a `visit_booked` event on the conversation after the run's `created_at`. `ref` is its appointment id.
+  - Sends go on the conversation itself (FD-44's conversation-subject rule).
+- **The seeds.** Each step is at 10:00 for date anchors. Every text has a Spanish `template_es`, carries STOP, and
+  names no amount, treatment or provider. A text that trips FD-44's checks is reworded with the same meaning.
+
+  | Seed | Step | When | Kind, channel | Text (English) |
+  |---|---|---|---|---|
+  | Reactivation | s1 | day 0 | message, preferred (subject "We miss you at {practice_name}") | "Hi {first_name}, it's been a while since we've seen you at {practice_name}, and we'd love to welcome you back. Reply here to book a visit, or call {practice_phone}. Reply STOP to opt out." |
+  | | s2 | day 14 | message, preferred (subject "Time for a checkup?") | "Hi {first_name}, it's {practice_name}. A checkup and cleaning is a good way to start again. Reply with a day that suits you and we'll find a time. Reply STOP to opt out." |
+  | | s3 | day 30 | assistant `recall_reply`, sms | "Hi {first_name}, this is the {practice_name} virtual assistant. Can I find you a time for a checkup and cleaning? Reply STOP to opt out." |
+  | No-show follow-up | s1 | day 1 | message, sms | "Hi {first_name}, we missed you at {practice_name}. No problem, things come up. Reply here and we'll find a new time. Reply STOP to opt out." |
+  | | s2 | day 3 | assistant `missed_visit`, sms | "Hi {first_name}, would you like to rebook your visit? I can find you a time right here. Reply STOP to opt out." |
+  | | s3 | day 7 | task, front_office | "No-show: not rebooked after a week" |
+  | Speed-to-lead follow-up | s1 | +24 h | message, its own channel | "Hi {first_name}, thanks for reaching out to {practice_name}! Would you like us to find a time for your first visit? Just reply. Reply STOP to opt out." |
+  | | s2 | +72 h | assistant `new_patient_intake`, its own channel | "Hi, it's the {practice_name} virtual assistant. I can book your first visit by text in a minute. Want me to find a time? Reply STOP to opt out." |
+  | | s3 | +168 h | task, front_office | "New lead: not booked after a week" |
+
+  - The settings for each seed:
+
+    | Seed | `exit_on` | `on_exhausted` | `daily_cap` | `on_in_atlantic` | Banner |
+    |---|---|---|---|---|---|
+    | Reactivation | `['booked','replied']` | null | 25 | true | none |
+    | No-show follow-up | `['booked','replied']` | none (the day-7 task is the end) | 50 | false | "Doctible already sends no-show follow-ups for Atlantic. Switch this on only if you stop using Doctible for them." |
+    | Speed-to-lead follow-up | `['booked','replied']` | none | 50 | true | none |
+
+  - The Review requests seed, also off with the Doctible banner, is FD-71's.
+- **`missed_visit` scenario**: FD-33's install seed provides it (decisions A3); this task only names it as `noShow`'s
+  `reply_scenario`.
+- **Order.** FD-44's `CADENCE_PRIORITY` puts `speed_to_lead` first, `no_show` after recall, and `reactivation` near
+  the end. FD-16's rule 8 then gives a lead or a recall the patient's day before reactivation.
+- **Logs**: FD-44's rules.
+
+**Acceptance tests.** Real database, invented patients and conversations.
+- `audiences/dormant.test.ts`:
+  - › "patients not seen for 18 months with nothing booked, leaving out those in an active recall run";
+  - › "the goal is any visit booked after the run started".
+- `audiences/noShow.test.ts`:
+  - › "no-shows of the last 7 days with nothing booked since, one run per missed visit";
+  - › "booking anything ends it".
+- `audiences/leadNotBooked.test.ts`:
+  - › "unlinked unknown sms or email conversations with an inbound in 14 days and no booking";
+  - › "a visit_booked event on the conversation is the goal";
+  - › "a resolved conversation drops out; one linked to a new patient after enrolment stays until it books".
+- `seeds/growth.test.ts`:
+  - › "under atlantic: reactivation and speed-to-lead on, no-show off with the Doctible banner";
+  - › "every text passes the engine's checks".
+- `growth.test.ts`: FD-7's harness, the mirror synced, a scripted `fakeChatModel`, `deps.scheduler.tick()`.
+  - › "a lead's follow-up goes out 24 hours after their first message on the same conversation, and their reply ends
+    the run";
+  - › "a no-show's reply rebooks through missed_visit, and the booking's via is wf:no_show_followup";
+  - › "reactivation never enrols a patient who is in an active recall run".
+- Gate: `pnpm -r typecheck && pnpm -r build && pnpm -r test`.
+
+**File map.**
+- FD-44: `workflows/types.ts`, `audiences.ts`, `seeds.ts` and `cadence.ts` (conversation subjects).
+- FD-47: `audiences/recallDue.ts`, `seeds/recall.ts` and `recall.test.ts`, as the pattern.
+- FD-18: `crm_patients` (`last_visit`) and `crm_appointments`.
+- FD-14: conversations and `conversation_events`.
+- FD-29: `visit_booked`.
+- FD-33: `seed/atlanticSetup.ts` (`recall_reply`, `new_patient_intake` and `missed_visit`).
+- `lib/template.ts`.
+
 ## Remaining contracts
 
 Written before each dispatch, in this file, in the format above.
@@ -5803,7 +7606,8 @@ Cross-task facts found while writing the contracts above; each goes into the nam
 - FD-33 (install seed): the scenario keys FD-31 reads — `cancellation_fill` (auto) — and FD-30's `ReplyResponder` order
   (FD-31's `offerResponder` first, then FD-32's `callbackResponder`); Atlantic's Billing callback hours (`callback_hours`).
 - FD-58 (full Today) extends FD-35's `TodayResponse` with the exceptions, the huddle, the engines, Pause all outreach
-  and the phone quick actions; "from recall" counts `visit_booked` events whose `via` is the recall workflow's key.
+  and the phone quick actions; "from recall" counts `visit_booked` events whose `via` is `wf:recall` (FD-44's turn hint); FD-44's
+  `workflowSummary(db, since)` returns it as `by_assistant`, beside `booked` (the runs' goals, any booker).
   FD-78 (demo history) writes `handoff` and `visit_booked` events as the real paths do, so Today and Reports (FD-79,
   FD-80) read them the same way.
 - FD-41 (teams and promise settings): the callback hours editor per team, on FD-32's `GET`/`PUT /api/callbacks/hours`.
@@ -5833,3 +7637,22 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   probable que sea" hedge a diagnosis; trim the sign-off `match` for display. Inbound over-flags (nasal breathing,
   bleeding plus a brushing habit, swelling with "no fever" / "sin fiebre" → emergency) narrow only with clinic data
   and an emergency held-out re-run.
+- FD-58 (demo time controls): after `saveDemoOffset`, call FD-48's `createMocksAdmin(env)?.setClock(offset)` so the
+  mocks' clock follows the app's. "Your engines" reads `GET /api/workflows`, FD-44's `workflowSummary` and
+  `openWorkflowTasks`.
+- FD-87 (demo reset): call `mocksAdmin.reset()`; clear `demo_night`; in fictional mode delete `workflow_runs` and
+  `workflow_run_steps`, and drop and recreate `treatment_reasons`' trigger as for the other append-only tables;
+  `workflows` and `workflow_versions` stay.
+- FD-55 and FD-57 (exceptions): the nightly checks use FD-44's `claimDaily` at a time between 19:00 and 06:45, so
+  Play the night passes them; Demo 2's VA authorization and unsigned note come from them.
+- FD-62 (Demo 2): FD-48's `startNight(…).done` runs the night under a scripted model in the test only; the product
+  route still refuses without an LLM key.
+- FD-66 (recall call steps): FD-44's `call` step kind sends its `fallback` as SMS until then; FD-66 replaces that branch
+  and FD-45's label.
+- FD-71 (review requests): the `visit_completed` audience (anchor `instant`, `hours`), a seed that is off with the
+  Doctible banner, on FD-44's registries; the `review_left` goal.
+- FD-73 (speed-to-lead): widen FD-61's `lead_not_booked` to lead-form and ad conversations.
+- M4 dispatch pairs that edit one file that is not union-merged, never at once: FD-49 with any task editing FD-29's
+  `actions/catalog.ts` or FD-24's `inbox/timeline.ts`; FD-45 with FD-37 (`FlowDiagram.tsx`); FD-93 with FD-38
+  (`detect.ts`), and FD-93 never while FD-30 is open. After FD-44, FD-45 (web) and FD-47 (server) run together; after
+  FD-47, FD-50 and FD-61, and FD-49 once FD-45 is in.
