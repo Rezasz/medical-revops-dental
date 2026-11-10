@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation
-next: FD-27 consultant 2 · FD-9 review · FD-91 re-review · FD-13 build · then FD-10, FD-53 after FD-9; FD-5 after FD-27
+next: FD-27 narrow fix + re-review · FD-13 review · FD-10 build · then FD-53; FD-5 after FD-27
 tests: main · server 705/705 · web 104/104 · smoke 2/2 (2026-11-10 09:03, quick gate after FD-7)
-updated: 2026-11-10 09:24 +04
+updated: 2026-11-10 09:30 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -53,6 +53,11 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   handoffs); a literal reading of the Fallback reverts all 7 → 18/58 restored → STOP. The reviewer recommends merging.
   Consultant 2 (general-purpose opus xhigh) id `ae43d6610d33be95e`, dispatched 09:16, decides: answer →
   `.agents/FD-27/consultant2.md`. Then act on it (merge, fallback agent, or Needs you).
+  Consultant 2 09:26: NARROW — take only the dash delimiters out of F3a's `CONDITION_END` (+ comment, one test, one
+  plant), keep the other six edits. Narrow agent (general-purpose opus, SEC, in the task worktree) id `<pending-narrow>`,
+  dispatched 09:30 (red → `.agents/FD-27/narrow-red.log`; report → `.agents/FD-27/narrow-report.md`). Then a fresh
+  general-purpose opus high re-review with consultant2.md's checks 1–5 (→ `.agents/FD-27/narrow-review.md`), then the
+  SEC landing. If any check fails: squash-merge `6b3a5e3` as re-review 3 passed it, dash split to FD-38. FD-5 waits.
 - FD-91 · Mock Dentrix visit history before the window — `implementer` id `a2539dec4d2e3b5e4`, dispatched 08:46 from `5d33d52`
   (worktree isolation; progress `.agents/FD-91/progress.md`, red `red.log`, gate `gate.log`; hand-back →
   `.agents/FD-91/report.md`). Handed back 08:56 (`4073f64`; 1537 history visits, 273 patients; server 673 green). Review
@@ -65,14 +70,24 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   Handed back 09:15 (`0119082`; probe bounds 0 met on 15 datasets; gate server 678/678). Re-review by a fresh
   `reviewer` id `ad832f653e14b0d78`, dispatched 09:16 (progress `.agents/FD-91/rereview-progress.md`; report →
   `.agents/FD-91/rereview.md`). No fix rounds left.
+  Re-review 09:26 APPROVED (`.agents/FD-91/rereview.md`; 6/6 fixed; byte-identity 24/24; plants 3/3; gate 678/678).
+  Merging 09:30 (squash), then the quick gate → `.agents/FD-91/merge-gate.log`.
 - FD-9 · PMS tool contract and mock Dentrix read tools — `implementer` id `a4a41fef38a432ae1`, dispatched 09:04 from `b791dc3`
   (worktree isolation; progress `.agents/FD-9/progress.md`, red `red.log`, gate `gate.log`; hand-back →
   `.agents/FD-9/report.md`). Then a `reviewer`.
   Handed back 09:15 (`924bba6`, `e49b9fd`; gate server 728/728). Review by `reviewer` id `a1589da5994067ed5`, dispatched
   09:16 (progress `.agents/FD-9/review-progress.md`; report → `.agents/FD-9/review.md`).
+  Review 09:26 APPROVED (`.agents/FD-9/review.md`; probe 45/45 within bounds; plants P3 caught, P1 and P2 survived —
+  test gaps carried into FD-10 with the participation fix). Merging 09:30 (squash), then the quick gate →
+  `.agents/FD-9/merge-gate.log`.
 - FD-13 · Mock SMS and email providers — `implementer` id `a942eca89f114d981`, dispatched 09:16 from `eccfe02` (worktree
   isolation; progress `.agents/FD-13/progress.md`, red `red.log`, gate `gate.log`; hand-back → `.agents/FD-13/report.md`).
   Then a `reviewer`.
+  Handed back 09:26 (`eed7721`, `f3d6ac4`; gate server 726/726). Review by `reviewer` id `<pending-r13>`, dispatched
+  09:30 (progress `.agents/FD-13/review-progress.md`; report → `.agents/FD-13/review.md`).
+- FD-10 · Mock Dentrix write tools and change log — `implementer` id `<pending-fd10>`, dispatched after FD-9's merge and
+  quick gate (worktree isolation; progress `.agents/FD-10/progress.md`, red `red.log`, gate `gate.log`; hand-back →
+  `.agents/FD-10/report.md`). Then a `reviewer` that re-runs FD-9's plants P1 and P2.
 - Merged: FD-8 07:09, FD-1 07:11, FD-2 07:41 (quick gate on main 07:43 green: server 597/597, web 87/87, smoke 2/2,
   `.agents/FD-2/merge-gate.log`), FD-4 07:58 (re-review APPROVED 07:56, `.agents/FD-4/rereview.md`; full gate in
   `~/Developer/dental-gate` on the merge commit → `.agents/FD-4/merge-gate.log`), FD-3 08:21 (re-review APPROVED 08:20,
@@ -123,14 +138,14 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-5 | Audit log | todo | | |
 | FD-6 | Staff, roles, break-glass owner, Atlantic staff seed | todo | | |
 | FD-90 | Staff password sign-in and team management | todo | | |
-| FD-91 | Mock Dentrix visit history before the window | review | 2026-11-10 08:46 | |
+| FD-91 | Mock Dentrix visit history before the window | done | 2026-11-10 08:46 | 2026-11-10 09:30 |
 | FD-7 | Mocks process skeleton and in-process harness | done | 2026-11-10 08:27 | 2026-11-10 09:03 |
 | FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | done | 2026-11-10 06:34 | 2026-11-10 07:09 |
-| FD-9 | PMS tool contract and mock Dentrix read tools | review | 2026-11-10 09:04 | |
-| FD-10 | Mock Dentrix write tools and change log | todo | | |
+| FD-9 | PMS tool contract and mock Dentrix read tools | done | 2026-11-10 09:04 | 2026-11-10 09:30 |
+| FD-10 | Mock Dentrix write tools and change log | active | 2026-11-10 09:30 | |
 | FD-11 | Encrypted integrations store | todo | | |
 | FD-12 | Connector registry, role contracts, contract check, URL safety | todo | | |
-| FD-13 | Mock SMS and email providers | active | 2026-11-10 09:16 | |
+| FD-13 | Mock SMS and email providers | review | 2026-11-10 09:16 | |
 | FD-14 | Conversation core (patient and operations kinds), teams, labels | todo | | |
 | FD-15 | Channel abstraction and signed inbound webhooks | todo | | |
 | FD-16 | Send gate: kill switch, window, caps, opt-outs, demo allowlist | todo | | |
@@ -209,9 +224,10 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-89 | Final whole-branch security review | todo | | |
 
 ## Needs you
-- [ ] 2026-11-10 · FD-27: re-review 3 says MERGE (all 9 conditions pass) but 16 outbound over-flags from 7 edits
+- [x] 2026-11-10 · FD-27: re-review 3 says MERGE (all 9 conditions pass) but 16 outbound over-flags from 7 edits
   sit outside the named sets; the literal Fallback would revert them and stop the task (recommendation: merge,
   carry the over-flags to FD-30/FD-38 — the consultant decides in your place, `.agents/FD-27/consultant2.md`).
+  Consultant 09:26: NARROW — remove only the dash split, re-check, merge; the rest carried to FD-30 and FD-38.
 - [x] 2026-11-10 · FD-27 (SEC) has spent its 2 fix rounds and re-review 2 found round-2 regressions (missed
   emergencies, price/diagnosis/guarantee leaks): allow a third, tightly scoped fix round — the reviewer's F1–F6 plus
   M1–M3, its inputs pinned as tests — then a fresh SEC re-review? (recommend yes; delegated to the consultant)
@@ -283,7 +299,23 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   the leads core — code, screens and tables — after it. FD-25, FD-30 and FD-36 now also wait on FD-92. A message
   typed on the business phone is a new actor, `business_phone` (FD-14), and resets the reply cap (FD-16).
 
+- 2026-11-10 09:30 · FD-27 consultant decision 2 (`.agents/FD-27/consultant2.md`): the Fallback reverts an edit only for a
+  failed merge condition; all nine pass, so `6b3a5e3` stands except the dash split in `CONDITION_END` (post-op care
+  written with dashes read as a diagnosis), removed by a narrow change with its own checks. Over-flags and lexicon gaps
+  go to FD-30 (scripted replies, times with minutes or AM/PM, four inbound emergencies that block its merge) and FD-38.
+- 2026-11-10 09:30 · FD-9 merges as approved with no fix round: no runtime change was needed; the two test gaps (cross-room
+  availability, summary fields), the `read.ts` handler for `list_patient_notes`, the UTC note and the participation
+  answer (`in_network: null` + `plan_types` when the plan type decides it) go into FD-10; the removed-owner rule into
+  FD-18; the year-of-visits windows into FD-53. FD-13: an undeliverable SMS is `failed` straight from pending.
+- 2026-11-10 09:30 · FD-91 merges as approved; its minors 1, 2, 4 and 5 go to Follow-ups and minor 3 (up to five cleanings a
+  year) into FD-53. FD-92 keeps the polling hook as `web/src/lib/usePolling.ts` for the inbox.
+
 ## Follow-ups
+- FD-91 re-review minors (`.agents/FD-91/rereview.md`): (1) a recall visit is dropped when the hygiene chair is full
+  (`generate.ts:831`; 2 gaps in 24 datasets, seed 1 / 2027-03-01; fix: widen the drift to 14 − |jitter|); (2)
+  treatment visits before the patient's record (`generate.ts:803`, 19 in 24 datasets); (4) a treatment item with no
+  visit when its only allowed day is closed (seed 5 / 2027-03-01 `ti_047_1`); (5) an established patient with a
+  cancelled window new-patient exam keeps treatment history (seed 77 `pat_0287`).
 - FD-91 (`.agents/FD-91/fix1-report.md` Q2): history visits dated before their patient existed have
   `created_at` clamped to the patient's but `updated_at` at the visit day, so `updated_at` < `created_at` on 0–22
   first visits a dataset (accepted; nothing reads history stamps).

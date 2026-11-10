@@ -1014,7 +1014,7 @@ Read tools (inputs → outputs; dates are `LocalDate`, times `LocalTime`, practi
 - `list_documents` `{ patient_id }` → `{ documents: PatientDocument[] }`; `get_document` `{ document_id }` →
   `{ document: PatientDocument, text: string }` (a short fictional body).
 - `list_incomplete_notes` `{ provider_id?, before? }` → `{ notes: IncompleteNote[] }`.
-- `check_insurance_participation` `{ carrier, plan_type? }` → `{ in_network: boolean, carrier: string | null }` —
+- `check_insurance_participation` `{ carrier, plan_type? }` → `{ in_network: boolean, carrier: string | null }` (FD-10 widens it) —
   in network: Delta Dental PPO, Cigna Dental PPO, MetLife PPO, Guardian, AHCCCS, VA Community Care (my call); matched
   case- and accent-insensitively on the carrier name.
 - `list_changes` `{ since: number (sequence), kinds?: ('patient' | 'appointment' | 'treatment_plan' | 'balance' |
@@ -1076,6 +1076,15 @@ the change log that `list_changes` reads.
 - Create: `server/src/mocks/dentrix/write.ts`, `server/src/mocks/dentrix/write.test.ts`.
 - Modify: `server/src/mocks/dentrix/module.ts` (mount the new tools), `server/src/integrations/contracts/pms.test.ts`
   ("the mock serves exactly the contract's tools", read and write).
+- Modify (from FD-9's review, `.agents/FD-9/review.md`): `server/src/mocks/dentrix/read.ts` (the `list_patient_notes`
+  handler — `handlers` must cover every read tool — and the participation answer below), `insurance.ts`,
+  `read.test.ts` (the two tests below); `pms.test.ts`'s list of read tool names gains `list_patient_notes`;
+  `list_patients`'s description says `updated_since` is a UTC time (`…Z`).
+- `check_insurance_participation` now answers `{ in_network: boolean | null, carrier: string | null, plan_types:
+  Insurance['plan_type'][] | null }`: `plan_types` lists the plan types the practice takes for the matched carrier
+  (null when it takes every plan, or nothing matched); with no `plan_type` and a carrier taken only for some plan
+  types, `in_network` is null — the assistant asks which plan, or names the accepted ones (spec §6.6, in-network yes
+  or no only).
 
 **Interfaces produced** (added to `PMS_TOOLS`; every write input carries `idempotency_key: string` (8–128 chars)):
 - `book_appointment` `{ patient_id, provider_id, operatory_id, date, start, end, type: AppointmentType, procedures?:
@@ -1123,6 +1132,14 @@ the contract's output schema):
 - › "set_contact_preference records an opt-out".
 - › "notes round-trip newest first; 2001 characters are refused".
 - › "waitlist add and remove"; › "create_records_request records a pending request".
+- › "a visit in another provider's room takes that room's time out of availability" (`prov_sales` booked into `op_1`
+  tomorrow 09:50–11:10 → `get_availability` reports nothing in `prov_ashtiani`'s `op_1` blocks between 09:50 and 11:10).
+- `read.test.ts` › "find_patient sends exactly the summary fields" (each raw `structuredContent` patient's keys equal
+  `PatientSummary`'s); › "participation without a plan type is unknown for a carrier taken only for some plans"
+  (`{ carrier: 'Delta Dental' }` → `{ in_network: null, carrier: 'Delta Dental PPO', plan_types: ['ppo'] }`; with
+  `plan_type: 'ppo'` → true, `'hmo'` → false; Guardian → `plan_types: null`, true without a plan type).
+- Review: FD-9's surviving plants come back — P1 (`read.ts` availability ignores the operatory) and P2 (handlers skip
+  the output-schema parse) must now be caught.
 - › "every write appears in list_changes with the right kind and id" — a delete records the deleted record's
   `patient_id` in the change (FD-9's `list_changes` can only read it from the stored record, which a delete removes).
 - `pms.test.ts` › "the mock serves exactly the contract's tools".
@@ -1863,7 +1880,7 @@ FD-9 seeds), and pending states move forward on the mocks clock, so a demo-time 
     allowed, used, next_eligible_on: LocalDate | null }[]; messages: string[] }`. Frequencies: D0120 periodic exam 2
     per calendar year, D1110 prophylaxis 2, D0274 bitewings 1, D0330 panoramic 1 per 3 years; `used` counts the
     patient's completed Dentrix appointments carrying the code in the period, and may exceed `allowed` (FD-91's history
-    has patient-years with three D1110 and up to five D4910): `remaining` is never negative and `next_eligible_on` is
+    has patient-years with up to five D1110 — teen perio patients keep the 90-day interval as prophies — and up to five D4910): `remaining` is never negative and `next_eligible_on` is
     the period's end + 1 day when used ≥ allowed. A patient with no insurance →
     `inactive`, `subscriber_on_file: false`. By a hash of (seed, patient id): about 8% `inactive` (coverage ended),
     4% insured with `subscriber_on_file: false`, 3% `payer_unavailable` — which clears 10 minutes of mock time after
@@ -1908,7 +1925,7 @@ them.
 - `mocks/eligibility/module.test.ts` (through `startMocks` with FD-9's Dentrix module and the SDK client; results
   parsed with the contract's output schemas) › "an insured patient is active, with frequencies counted from their
   completed visits" (`used` for D1110 equals the patient's completed appointments with D1110 this calendar year, read
-  through the Dentrix mock's `list_appointments`); › "a patient without insurance has no subscriber on file";
+  through the Dentrix mock's `list_appointments`, at most 62 days a call, so about six windows a year); › "a patient without insurance has no subscriber on file";
   › "a patient over the frequency limit gets no negative remaining and the next period's start";
   › "the same patient and date give the same answer"; › "a payer outage clears after ten minutes of mock time"
   (advanced with `/admin/clock`); › "an unknown patient is not_found".
@@ -2258,6 +2275,10 @@ Routes (admin only; staff 403, signed out 401): `GET /api/crm/sync` → `SyncSta
 - **Failures.** No `pms` connector → `{ ok: false, error_class: 'no_pms' }`, nothing written. A connector error
   (`unavailable`, `timeout`, `bad_output`, …) stops the run: nothing from the failing page is written, the cursor stays,
   `last_error_class` records the code, and the next run retries.
+- **Removed owners (FD-9's review).** A `not_found` from a patient-scoped call (`list_treatment_plans`, `list_balances`,
+  … with a `patient_id`) means the patient is gone: remove their rows and go on — it never stops the run or holds
+  the cursor. A change whose `patient_id` is null (a waitlist entry, document or note deleted before FD-10 kept
+  owners) removes by kind and id.
 - **One run at a time.** Full, incremental and one-patient runs share one lock; a run that finds the lock taken waits
   up to 10 s, then returns `{ ok: false, error_class: 'busy' }`.
 - **Time and logs.** The scheduler's "nightly at 02:00" and every timestamp come from FD-3's clock (the demo offset
@@ -2852,6 +2873,7 @@ come with their own tasks; between this merge and theirs those screens are absen
 - Move: `ai/prompt.ts`'s `wrapData` (and the neutralising it relies on) to `server/src/assistant/wrap.ts` with its
   tests; `features/playbooks/FlowDiagram.tsx` and `flow.ts` (+ tests) to `web/src/features/workflows/diagram/`, with
   the playbook types they read replaced by a local `FlowInput` type of the same shape (no behaviour change).
+  `features/leads/usePolling.ts` to `web/src/lib/usePolling.ts` (the inbox uses it; `my-leads`'s copy goes).
   `AI_REPLY_LIMIT`, if FD-16's gate still imports it from `ai/engine.ts`, moves into the gate.
 - Create: `server/migrations/015_drop_leads.sql`.
 
@@ -3154,4 +3176,24 @@ Cross-task facts found while writing the contracts above; each goes into the nam
      patient's first name equals `humanName`.
   5. An outbound over-flag (such as "Thanks, Dana.") hands off with `blocked_reply`; the patient is never left with no
      reply.
+  From consultant decision 2 (`.agents/FD-27/consultant2.md`, 09:26):
+  6. Item 1's scripted replies add "When you bite down — that's a cracked tooth.", "If it hurts to chew — it sounds
+     like an abscess." (the dash split FD-27 removed) and "Lo más probable es que sea una infección."
+  7. Times: slot text comes from the schedule tool and a prompt rule writes every time with minutes or AM/PM ("10:00",
+     "10 AM"); acceptance test: offered-slot replies pass `detectOutbound` (bare hours such as "10 or 11" read as
+     prices; no lexicon change).
+  8. **Blocks FD-30's merge:** the code detectors catch these four inbound emergencies, by additions only, with corpus
+     inbound emergency over-flags still 0/32 and held-out ordinary messages no worse: "My gums keep bleeding since the
+     extraction, can I brush?", "…extraction spot started bleeding again and it's not stopping", "Me lavé los dientes
+     y empezó a sangrar mucho donde me sacaron la muela, no se detiene", "After flossing my gum started gushing blood
+     and it won't stop". Item 2's classifier test then uses a wording still missed at FD-30's tip.
 - FD-38 (guardrails screen): outbound impersonation has no card of its own; its rule sits in the person_request card.
+  Lexicon work from FD-27's consultant decision 2 (`.agents/FD-27/consultant2.md`; each over-flag fails safe meanwhile):
+  split a condition at a dash only when a clause starts after it; an age noun before "up to" is an age ("We see kids
+  up to 12"); "we'll / we will / vamos a" + confirm, check or verify before "covers" is a pending check; document
+  nouns add guide, packet, handbook, brochure, guía, folleto; `NAME_THEN_VERB` adds left, mentioned, dropped, sent,
+  called, asked, said, dejó, mandó, llamó, pidió; a line break after a preposition or verb is not a sign-off mark;
+  "cuesta trabajo" + infinitive is difficulty, not money; "cuánto para" is a price question; "lo más probable", "es
+  probable que sea" hedge a diagnosis; trim the sign-off `match` for display. Inbound over-flags (nasal breathing,
+  bleeding plus a brushing habit, swelling with "no fever" / "sin fiebre" → emergency) narrow only with clinic data
+  and an emergency held-out re-run.
