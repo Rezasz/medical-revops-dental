@@ -112,6 +112,23 @@ These go first in every dispatch prompt, word for word.
   `flock -w 2700 /home/coder/projects/medical-revops-dental/.agents/gate.lock bash -c 'W=<worktree>; pnpm --dir $W -r typecheck && pnpm --dir $W -r build && pnpm --dir $W -r --workspace-concurrency=1 test'`.
   - Single-file runs and plant runs take no lock.
   - A test in the task's own files that takes over 7.5 s alone is a review finding.
+- **Timing assertions** (PM consult 2, rulings 1–4, 2026-11-11).
+  - **Kind A: a CPU-cost bound.**
+    - Measure the best of N runs, with N at least 3.
+    - The bound must be at least 4× that best measured alone on this server, and at most half the planted defect's
+      value on the Mac.
+    - Today these are `gate/optOut.test.ts` L396 and L416, and `detect.test.ts` L130 and L396. FD-30's first commit
+      brings them to this form.
+  - **Kind B: a short timer that must beat a long one.** These keep their bounds.
+  - **Kind C: a lower bound.** Load cannot fail these.
+  - **When a timing failure counts as load.** All three must hold:
+    - neither the test file nor the source it measures is in the task's diff;
+    - the file passes when re-run alone;
+    - the report names the test, the value, the bound and the alone run.
+
+    A task that touches either file runs that test alone 3 times, and a failure alone is a finding. Nobody raises a
+    bound, adds a retry or skips a test to make a gate green. A test that needs this exception at two gates goes to
+    the PM.
 
 **Security-critical tasks** (marked SEC) also commit a planted-defect file `plants/<area>.plants.json` (format in
 FD-27). Implementers write it but never run it; the reviewer runs it in a throwaway worktree with
@@ -151,6 +168,8 @@ FD-27). Implementers write it but never run it; the reviewer runs it in a throwa
     volume, which holds the pnpm store.
   - These gates also take the shared lock in the Conventions. The server suite takes ~3 min here, against 73 s on the
     Mac.
+  - The orchestrator's quick and full gates use the Conventions' timing-load exception, with the same three
+    conditions.
 - At most 3 agents that run builds or suites at once. Never two tasks that edit the same non-union file at once.
   In M7 that means never FD-83, FD-85 and FD-87 together: all three edit `web/src/features/settings/index.tsx`,
   and each edits `server/src/main.ts`.
@@ -3922,6 +3941,25 @@ export function startErrorText(code: string): string;
 `GET /api/patients`; FD-24's `server/src/inbox/actions.ts`, `routes/inbox.ts` and its tests; FD-16's `conversationFor`;
 FD-18's `crm/read.ts`; FD-22's channel registry; FD-5's `audit/`.
 
+**Amended 2026-11-11 (PM consult 2, rulings 5–7).**
+- **Files gain** `web/src/features/inbox/model.ts`, `model.test.ts`, `render.test.tsx` and
+  `web/src/features/patients/PatientPanel.tsx`.
+- **Interfaces gain:**
+  - `withEarlier`, a pure "Load earlier" merge;
+  - `sendOnce(refs, words, post)`, one send attempt, called by both the composer and the DraftCard. These two close
+    FD-25's P15 and P8b.
+  - `PatientPanel`'s optional `frame?: 'auto' | 'none'`, so the inbox's record pane opens no sheet inside its sheet.
+- **The start route:**
+  - It normalises phones and lower-cases emails before `conversationFor`.
+  - It sends its two 409s itself, leaving `inbox/actions.ts` (FD-30's file) untouched.
+  - WhatsApp counts as available by the channel registry's `whatsappReady` rule, copied without naming `forChannel`.
+  - Starting a conversation for a second household member re-links the shared thread through `linkPatient`. That
+    link is unverified and audited.
+  - The access test's route counts become 15 and 12 (they were 13 and 11).
+- **Tests gain** `linkConfirm`, `withEarlier`, `sendOnce`, and two render tests: the owner's view, and a pending
+  draft against a settled one.
+- **Agent.** Implement and review run on opus, high.
+
 ### FD-29 · Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers
 
 **Risk:** SEC · **Depends on:** FD-12, FD-14, FD-16, FD-18, FD-28 · **Migration:** none
@@ -4246,6 +4284,9 @@ grows by: create `assistant/optOutIntent.ts` and its test; modify FD-16's `gate/
 (`recordOptOut`, `optOutWordOf`, WhatsApp, E3's check), FD-22's `assistant/trigger.ts` and its test,
 `contracts/whatsapp.ts` (`MEDIA_TAGS`), FD-22's `wa/inbound.ts` (uses them) and `plants/gate.plants.json`.
 Never run at once with FD-98, which edits `assistant/trigger.ts`, `wa/inbound.ts` and `plants/gate.plants.json`.
+*(Amended 2026-11-11, PM consult 2 ruling 9: FD-98, merged before FD-30, touched only `gate/scan.test.ts`, two `wa/`
+tests and two plant files. It shares `plants/gate.plants.json` with FD-30, and it constrains FD-30's code through
+its stricter provider-import scan and the plant anchor `      stopping.abort();\n` in `wa/inbound.ts`.)*
 - **E1. Opt-out intent inside a sentence** (both detectors; recorded exactly as FD-16 does; emergency first)
   - **Detection.** Build a new pure `assistant/optOutIntent.ts` + test, not `detectInbound`, whose keys map one-to-one
     to switchable cards (`cards.test.ts`). `detectOptOutIntent(text): { lang, match } | null` runs on `foldText`, whole
@@ -4567,6 +4608,20 @@ invented patients).
 FD-14's `conversations/core.ts`; FD-23's `promises.ts`; `server/src/llm/` (`createChatModel`, `ChatModel`) and
 `contracts/llm.ts`; `assistant/wrap.ts` (FD-92); the retired `server/src/ai/engine.ts` in git before FD-92's merge;
 FD-3's `practice/profile.ts`, `hours.ts`, `lib/clock.ts`.
+
+**Amended 2026-11-11 (PM consult 2, rulings 2, 3, 8, 10 and 11).**
+- **First item: the kind-A timing bounds.**
+  - `gate/optOut.test.ts` L396 and L416 become the best of 5 runs under 150 ms. Today they take each of 3 under 50.
+  - `detect.test.ts` L130 and L396 become the best of 3. Each bound is 4× its value alone on this server, rounded up
+    to 500 ms, and kept between 1000 and 5000.
+- **Test location.** › "a draft approved after its household pick lapsed …" lives in `inbox/actions.test.ts`.
+- **Plants in review** run by diff:
+  - every plants file with a plant whose file or test is in FD-30's diff;
+  - plus at least 8 plants of the reviewer's own;
+  - and a list of the files skipped.
+- **Resumable work.** The implementer keeps a `tests.md` checklist and makes one commit per area. It hands back
+  "partial" if its context runs low.
+- **Agent.** Implement and review run on general-purpose, opus, xhigh.
 
 ### FD-31 · Waitlist and cancellation fill
 
