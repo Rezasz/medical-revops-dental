@@ -1,0 +1,347 @@
+// Every staff action on a conversation (spec G1, §6.4): reply through the send gate, private note, approve or discard a
+// draft, assign, team, labels, priority, snooze or resolve, the assistant switch, and linking a patient. Each change goes
+// through FD-14's core with the caller as actor (one event per change; FD-23 keeps the promise current); a reply goes
+// through FD-16's gate and nothing else sends. Errors are InboxError codes: never the id, the text or the name.
+
+import { recordAudit, type AuditInput } from '../audit/index.js';
+import type { Channel, ConversationActor, ConversationRow, ConversationStatus, GateDecision, InboxItem, MessageRow, Priority, TimelineEntry } from '../contracts.js';
+import {
+  addNote,
+  addLabel,
+  ConversationError,
+  getConversation,
+  getMessage,
+  removeLabel,
+  settleDraft,
+  updateConversation,
+} from '../conversations/core.js';
+import { getCrmPatient } from '../crm/read.js';
+import type { Db } from '../db/core.js';
+import { sendThroughGate, type GateDeps } from '../gate/gate.js';
+import { now as clockNow, realNowMs } from '../lib/clock.js';
+import { getInboxItem } from './queries.js';
+import { messageEntry, nameLookup } from './timeline.js';
+
+/** The people who sign in: a staff member, or the owner as break-glass. */
+export type InboxActor = Extract<ConversationActor, { kind: 'staff' } | { kind: 'break_glass' }>;
+
+export type InboxErrorCode =
+  | 'not_found'
+  | 'unknown_patient'
+  | 'unknown_staff'
+  | 'unknown_team'
+  | 'unknown_label'
+  | 'invalid_input'
+  | 'invalid_snooze'
+  | 'draft_settled'
+  | 'pending_draft';
+
+/** The code is the whole message; `field` names the input that was refused, never its value. */
+export class InboxError extends Error {
+  override name = 'InboxError';
+  readonly code: InboxErrorCode;
+  readonly field: string | undefined;
+  constructor(code: InboxErrorCode, field?: string) {
+    super(code);
+    this.code = code;
+    this.field = field;
+  }
+}
+
+const CORE_CODES: Record<ConversationError['code'], InboxErrorCode> = {
+  invalid_address: 'invalid_input',
+  not_found: 'not_found',
+  not_staff: 'unknown_staff',
+  already_settled: 'draft_settled',
+  unknown_label: 'unknown_label',
+  unknown_team: 'unknown_team',
+  invalid_input: 'invalid_input',
+};
+
+/** FD-14's and the gate's refusals, in this module's codes. */
+function guard<T>(fn: () => T, field?: string): T {
+  try {
+    return fn();
+  } catch (err) {
+    if (err instanceof ConversationError) throw new InboxError(CORE_CODES[err.code], field);
+    throw err;
+  }
+}
+
+/** One write transaction; IMMEDIATE takes the write lock first, so a check and its write cannot be split by another connection. */
+function write<T>(db: Db, fn: () => T): T {
+  return db.transaction(fn).immediate();
+}
+
+const auditActor = (a: InboxActor): AuditInput['actor'] => (a.kind === 'staff' ? { kind: 'staff', id: a.id } : { kind: 'break_glass', id: null });
+
+function need(db: Db, id: number): ConversationRow {
+  const c = getConversation(db, id);
+  if (!c) throw new InboxError('not_found');
+  return c;
+}
+
+const itemOf = (db: Db, id: number): InboxItem => {
+  const item = getInboxItem(db, id);
+  if (!item) throw new InboxError('not_found');
+  return item;
+};
+
+/** Characters as a person counts them: an emoji is one. */
+const length = (s: string): number => Array.from(s).length;
+
+// ───────────── reply, note and drafts ─────────────
+
+const NOTE_MAX = 4000;
+const SUBJECT_MAX = 300;
+const REPLY_MAX: Partial<Record<Channel, number>> = { sms: 1600, whatsapp: 4096, email: 20_000 };
+const REPLY_MAX_OTHER = 4096;
+
+/** The words a reply on the conversation's channel may carry, and the subject (email only) that goes with them. */
+function checkReply(c: ConversationRow, body: string, subject: string | null | undefined): string | null {
+  const max = (c.channel !== null ? REPLY_MAX[c.channel] : undefined) ?? REPLY_MAX_OTHER;
+  if (body.trim() === '' || length(body) > max) throw new InboxError('invalid_input', 'body');
+  if (subject === undefined || subject === null || subject.trim() === '') return null;
+  if (c.channel !== 'email' || length(subject) > SUBJECT_MAX) throw new InboxError('invalid_input', 'subject');
+  return subject;
+}
+
+function entryOf(db: Db, decision: GateDecision): TimelineEntry | null {
+  return decision.message ? messageEntry(decision.message, nameLookup(db)) : null;
+}
+
+/**
+ * A staff reply, through the send gate as a `reply` with the caller as author and `client_ref` as its idempotency key:
+ * a repeat returns the first decision. A block is an answer, not an error: the decision says why and nothing was sent.
+ */
+export async function sendReply(
+  deps: GateDeps,
+  id: number,
+  actor: InboxActor,
+  input: { body: string; subject?: string | null; client_ref: string },
+): Promise<{ decision: GateDecision; entry: TimelineEntry | null }> {
+  const c = need(deps.db, id);
+  const subject = checkReply(c, input.body, input.subject);
+  const decision = await guardAsync(
+    () =>
+      sendThroughGate(deps, {
+        conversationId: id,
+        content: { body: input.body, ...(subject !== null ? { subject } : {}) },
+        author: actor,
+        kind: 'reply',
+        client_ref: input.client_ref,
+      }),
+    'client_ref',
+  );
+  return { decision, entry: entryOf(deps.db, decision) };
+}
+
+async function guardAsync<T>(fn: () => Promise<T>, field: string): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (err instanceof ConversationError) throw new InboxError(CORE_CODES[err.code], field);
+    throw err;
+  }
+}
+
+/** A private note: staff only, never a channel's. */
+export function addStaffNote(db: Db, id: number, actor: InboxActor, body: string): TimelineEntry {
+  if (body.trim() === '' || length(body) > NOTE_MAX) throw new InboxError('invalid_input', 'body');
+  const note = guard(() => addNote(db, id, body, actor));
+  return messageEntry(note, nameLookup(db));
+}
+
+// The drafts whose approval is with the gate right now, per database: a second approval, or a discard, meanwhile is a
+// second settle. A draft settles once, and its words go once.
+const settling = new WeakMap<Db, Set<number>>();
+const settlingOf = (db: Db): Set<number> => {
+  let set = settling.get(db);
+  if (!set) settling.set(db, (set = new Set()));
+  return set;
+};
+
+function needDraft(db: Db, id: number, messageId: number): MessageRow {
+  const m = getMessage(db, messageId);
+  if (!m || m.conversation_id !== id || m.kind !== 'draft') throw new InboxError('not_found');
+  return m;
+}
+
+/**
+ * Sends the draft's words, or the edited ones, through the gate as the approving staff member, and settles the draft
+ * `sent` only when this call's own send went out. A block or a failed send leaves it pending: approve again with a new
+ * `client_ref`, or discard. A draft settles once: a second settle is `draft_settled`. A `client_ref` any send already
+ * used is refused (`invalid_input`, field `client_ref`) and nothing is sent.
+ */
+export async function approveDraft(
+  deps: GateDeps,
+  id: number,
+  messageId: number,
+  actor: InboxActor,
+  input: { body?: string; client_ref: string },
+): Promise<{ decision: GateDecision; entry: TimelineEntry | null }> {
+  const { db } = deps;
+  const c = need(db, id);
+  const draft = needDraft(db, id, messageId);
+  const flights = settlingOf(db);
+  if (draft.draft_state !== 'pending' || flights.has(messageId)) throw new InboxError('draft_settled');
+  const body = input.body ?? draft.body;
+  const subject = checkReply(c, body, input.body === undefined ? draft.subject : undefined);
+  // The gate answers a key it knows with that key's earlier decision, a send that is not this draft's. A key names one
+  // send, so a used one is refused, and the draft stays pending. No await from here to the gate's reservation: a
+  // second approval with the same key finds the row.
+  if (db.prepare('SELECT 1 FROM send_log WHERE client_ref = ?').get(input.client_ref) !== undefined) throw new InboxError('invalid_input', 'client_ref');
+  flights.add(messageId);
+  try {
+    const decision = await guardAsync(
+      () =>
+        sendThroughGate(deps, {
+          conversationId: id,
+          content: { body, ...(subject !== null ? { subject } : {}) },
+          author: actor,
+          kind: 'reply',
+          client_ref: input.client_ref,
+        }),
+      'client_ref',
+    );
+    if (decision.outcome === 'sent') {
+      try {
+        settleDraft(db, messageId, 'sent', actor);
+      } catch (err) {
+        // The words went; the draft was settled by someone else in the meantime. Nothing to undo.
+        if (!(err instanceof ConversationError && err.code === 'already_settled')) throw err;
+      }
+    }
+    return { decision, entry: entryOf(db, decision) };
+  } finally {
+    flights.delete(messageId);
+  }
+}
+
+export function discardDraft(db: Db, id: number, messageId: number, actor: InboxActor): void {
+  need(db, id);
+  needDraft(db, id, messageId);
+  if (settlingOf(db).has(messageId)) throw new InboxError('draft_settled');
+  guard(() => settleDraft(db, messageId, 'discarded', actor));
+}
+
+// ───────────── changes ─────────────
+
+export function assignConversation(db: Db, id: number, actor: InboxActor, staffId: number | null): InboxItem {
+  guard(() => updateConversation(db, id, { assignee_id: staffId }, actor));
+  return itemOf(db, id);
+}
+
+export function setTeam(db: Db, id: number, actor: InboxActor, teamKey: string | null): InboxItem {
+  write(db, () => {
+    let teamId: number | null = null;
+    if (teamKey !== null) {
+      teamId = (db.prepare('SELECT id FROM teams WHERE key = ?').pluck().get(teamKey) as number | undefined) ?? null;
+      if (teamId === null) throw new InboxError('unknown_team');
+    }
+    guard(() => updateConversation(db, id, { team_id: teamId }, actor));
+  });
+  return itemOf(db, id);
+}
+
+/** Removals first, then additions; one event for each label that changes. A label in both lists, or one that does not exist, changes nothing. */
+export function changeLabels(db: Db, id: number, actor: InboxActor, change: { add?: string[]; remove?: string[] }): InboxItem {
+  const add = change.add ?? [];
+  const remove = change.remove ?? [];
+  write(db, () => {
+    need(db, id);
+    if (add.some((k) => remove.includes(k))) throw new InboxError('invalid_input', 'remove');
+    for (const key of [...add, ...remove]) {
+      if (!db.prepare('SELECT 1 FROM labels WHERE key = ?').get(key)) throw new InboxError('unknown_label');
+    }
+    guard(() => {
+      for (const key of remove) removeLabel(db, id, key, actor);
+      for (const key of add) addLabel(db, id, key, actor);
+    });
+  });
+  return itemOf(db, id);
+}
+
+export function setPriority(db: Db, id: number, actor: InboxActor, priority: Priority): InboxItem {
+  guard(() => updateConversation(db, id, { priority }, actor));
+  return itemOf(db, id);
+}
+
+const FULL_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
+/**
+ * Snoozing needs a `snoozed_until` that is still ahead; any other status takes none. Resolving is refused while a draft
+ * awaits approval: the check and the change share one transaction, so a draft cannot arrive between them.
+ */
+export function setStatus(db: Db, id: number, actor: InboxActor, change: { status: ConversationStatus; snoozed_until?: string }): InboxItem {
+  write(db, () => {
+    const cur = need(db, id);
+    let until: string | undefined;
+    if (change.status === 'snoozed') {
+      const ms = change.snoozed_until !== undefined && FULL_TIME.test(change.snoozed_until) ? Date.parse(change.snoozed_until) : Number.NaN;
+      if (!Number.isFinite(ms) || ms <= clockNow().getTime()) throw new InboxError('invalid_snooze', 'snoozed_until');
+      until = new Date(ms).toISOString();
+    } else if (change.snoozed_until !== undefined) {
+      throw new InboxError('invalid_input', 'snoozed_until');
+    }
+    if (change.status === 'resolved' && cur.status !== 'resolved') {
+      const pending = db.prepare("SELECT 1 FROM conversation_messages WHERE conversation_id = ? AND kind = 'draft' AND draft_state = 'pending' LIMIT 1").get(id);
+      if (pending) throw new InboxError('pending_draft');
+    }
+    guard(() => updateConversation(db, id, { status: change.status, ...(until !== undefined ? { snoozed_until: until } : {}) }, actor));
+  });
+  return itemOf(db, id);
+}
+
+const PAUSE_MINUTES = { min: 1, max: 10_080 } as const;
+
+/** `paused` needs whole `minutes` from 1 to 10080 (a week) and ends then; `on` and `off` take none. */
+export function setAssistant(db: Db, id: number, actor: InboxActor, change: { mode: 'on' | 'paused' | 'off'; minutes?: number }): InboxItem {
+  let until: string | null = null;
+  if (change.mode === 'paused') {
+    const m = change.minutes;
+    if (m === undefined || !Number.isInteger(m) || m < PAUSE_MINUTES.min || m > PAUSE_MINUTES.max) throw new InboxError('invalid_input', 'minutes');
+    until = new Date(clockNow().getTime() + m * 60_000).toISOString();
+  } else if (change.minutes !== undefined) {
+    throw new InboxError('invalid_input', 'minutes');
+  }
+  guard(() => updateConversation(db, id, { assistant: change.mode, assistant_paused_until: until }, actor));
+  return itemOf(db, id);
+}
+
+/**
+ * Links the patient (a mirror id) and sets the identity to `verified` with the caller as actor, or unlinks and sets it
+ * back to `unknown`. A change is audited; a patient the mirror does not hold changes nothing.
+ */
+export function linkPatient(db: Db, id: number, actor: InboxActor, patientId: string | null): InboxItem {
+  write(db, () => {
+    const cur = need(db, id);
+    if (patientId !== null && !getCrmPatient(db, patientId)) throw new InboxError('unknown_patient');
+    const next = guard(() => updateConversation(db, id, patientId === null ? { patient_id: null, identity: 'unknown' } : { patient_id: patientId, identity: 'verified' }, actor));
+    if (next.patient_id !== cur.patient_id || next.identity !== cur.identity) {
+      recordAudit(db, { actor: auditActor(actor), action: 'conversation.link_patient', target: { kind: 'conversation', id } });
+    }
+  });
+  return itemOf(db, id);
+}
+
+// ───────────── opening a thread ─────────────
+
+/** At most one `conversation.view` per caller and conversation in this window. */
+export const VIEW_AUDIT_WINDOW_MS = 10 * 60_000;
+
+/** Audits that the caller opened the thread, unless they did within the last ten minutes. List polling is not audited. */
+export function recordView(db: Db, id: number, actor: InboxActor): void {
+  const a = auditActor(actor);
+  write(db, () => {
+    // The audit log runs on real time, never the demo clock.
+    const since = new Date(realNowMs() - VIEW_AUDIT_WINDOW_MS).toISOString();
+    const seen = db
+      .prepare(
+        `SELECT 1 FROM audit_log WHERE action = 'conversation.view' AND actor_kind = ? AND actor_id IS ?
+           AND target_kind = 'conversation' AND target_id = ? AND at > ? LIMIT 1`,
+      )
+      .get(a.kind, a.id ?? null, String(id), since);
+    if (!seen) recordAudit(db, { actor: a, action: 'conversation.view', target: { kind: 'conversation', id } });
+  });
+}

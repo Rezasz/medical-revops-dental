@@ -463,14 +463,14 @@ describe('reply-time promises', () => {
   });
 
   it('promise state turns at risk near the due', () => {
-    const base = { promise_kind: 'first_reply' as const, promise_due_at: iso('2026-11-10', '10:15'), promise_breached_at: null };
+    const base = { promise_kind: 'first_reply' as const, promise_due_at: iso('2026-11-10', '10:15'), promise_breached_at: null, priority: 'normal' as const, team_key: null };
     const state = (time: string, row: Parameters<typeof promiseState>[0] = base) => promiseState(row, at('2026-11-10', time), profile);
     expect(state('09:00')).toEqual({ state: 'on_track', business_minutes_left: 75 });
     expect(state('10:09')).toEqual({ state: 'on_track', business_minutes_left: 6 });
     expect(state('10:10')).toEqual({ state: 'at_risk', business_minutes_left: 5 });
     expect(state('10:15')).toEqual({ state: 'at_risk', business_minutes_left: 0 });
     expect(state('10:16')).toEqual({ state: 'breached', business_minutes_left: 0 });
-    expect(promiseState({ promise_kind: null, promise_due_at: null, promise_breached_at: null }, at('2026-11-10', '10:00'), profile)).toEqual({
+    expect(promiseState({ promise_kind: null, promise_due_at: null, promise_breached_at: null, priority: 'normal', team_key: null }, at('2026-11-10', '10:00'), profile)).toEqual({
       state: 'none',
       business_minutes_left: null,
     });
@@ -478,15 +478,43 @@ describe('reply-time promises', () => {
     expect(state('10:00', { ...base, promise_breached_at: iso('2026-11-10', '09:59') }).state).toBe('breached');
 
     // a one-day promise is at risk in its last 25 percent (135 of 540 open minutes), counted in open minutes
-    const day = { promise_kind: 'resolution' as const, promise_due_at: iso('2026-11-11', '10:00'), promise_breached_at: null };
+    const day = { promise_kind: 'resolution' as const, promise_due_at: iso('2026-11-11', '10:00'), promise_breached_at: null, priority: 'normal' as const, team_key: null };
     expect(promiseState(day, at('2026-11-10', '16:00'), profile)).toEqual({ state: 'on_track', business_minutes_left: 180 });
     expect(promiseState(day, at('2026-11-10', '16:45'), profile)).toEqual({ state: 'at_risk', business_minutes_left: 135 });
     expect(promiseState(day, at('2026-11-10', '19:00'), profile)).toEqual({ state: 'at_risk', business_minutes_left: 120 }); // the night does not count
 
     // a callback has no target, only the five-minute rule
-    const callback = { promise_kind: 'callback' as const, promise_due_at: iso('2026-11-10', '14:00'), promise_breached_at: null };
+    const callback = { promise_kind: 'callback' as const, promise_due_at: iso('2026-11-10', '14:00'), promise_breached_at: null, priority: 'normal' as const, team_key: null };
     expect(promiseState(callback, at('2026-11-10', '09:00'), profile).state).toBe('on_track');
     expect(promiseState(callback, at('2026-11-10', '13:56'), profile).state).toBe('at_risk');
+  });
+
+  // FD-23 review m1: the 25% rule is judged against the target the promise was made under.
+  it('the at-risk rule uses the clinical and urgent first-reply targets', () => {
+    const due = { promise_kind: 'first_reply' as const, promise_due_at: iso('2026-11-10', '10:30'), promise_breached_at: null };
+    const state = (time: string, over: { priority: 'normal' | 'urgent'; team_key: string | null }) =>
+      promiseState({ ...due, ...over }, at('2026-11-10', time), profile, DEFAULT_PROMISE_TARGETS);
+    // clinical: 30 minutes, so the last 7.5 are at risk: 7 minutes left is at risk, 8 is not
+    expect(state('10:23', { priority: 'normal', team_key: 'clinical' })).toEqual({ state: 'at_risk', business_minutes_left: 7 });
+    expect(state('10:22', { priority: 'normal', team_key: 'clinical' }).state).toBe('on_track');
+    // the same due under the plain 15-minute target: 7 left is neither within 25% of 15 nor within five minutes
+    expect(state('10:23', { priority: 'normal', team_key: null }).state).toBe('on_track');
+    // urgent has its own target: with 40 minutes, 9 left is within the last 10
+    const urgent = { ...due, promise_due_at: iso('2026-11-10', '10:40'), priority: 'urgent' as const, team_key: null };
+    const targets = { ...DEFAULT_PROMISE_TARGETS, urgent_first_reply: { minutes: 40 } };
+    expect(promiseState(urgent, at('2026-11-10', '10:31'), profile, targets)).toEqual({ state: 'at_risk', business_minutes_left: 9 });
+    expect(promiseState(urgent, at('2026-11-10', '10:29'), profile, targets).state).toBe('on_track');
+  });
+
+  it('a one-day promise is as long as the open minutes back from its due', () => {
+    // Due Saturday 11:00: a one-day promise from Friday 11:00 is 360 + 120 = 480 open minutes, a quarter is 120.
+    const sat = { promise_kind: 'resolution' as const, promise_due_at: iso('2026-11-14', '11:00'), promise_breached_at: null, priority: 'normal' as const, team_key: null };
+    expect(promiseState(sat, at('2026-11-14', '09:30'), profile, DEFAULT_PROMISE_TARGETS)).toEqual({ state: 'at_risk', business_minutes_left: 90 });
+    expect(promiseState(sat, at('2026-11-13', '16:00'), profile, DEFAULT_PROMISE_TARGETS)).toEqual({ state: 'on_track', business_minutes_left: 180 });
+    // a due that is not on a short day keeps its ordinary length: Wednesday 10:00 from Tuesday 10:00 is 540 open minutes
+    const wed = { ...sat, promise_due_at: iso('2026-11-11', '10:00') };
+    expect(promiseState(wed, at('2026-11-10', '16:45'), profile, DEFAULT_PROMISE_TARGETS).state).toBe('at_risk');
+    expect(promiseState(wed, at('2026-11-10', '16:00'), profile, DEFAULT_PROMISE_TARGETS).state).toBe('on_track');
   });
 
   it('a recompute that changes nothing writes no event', () => {

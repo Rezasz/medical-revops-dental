@@ -8,6 +8,7 @@ import { startCrmScheduler } from './crm/scheduler.js';
 import { startPromiseSweeper } from './conversations/promises.js';
 import type { AppDeps } from './deps.js';
 import { startOptOutRetry } from './gate/optOut.js';
+import { reconcileReservedSends } from './gate/reconcile.js';
 import { createHandover } from './handover/index.js';
 import { parseSettingsKey } from './integrations/crypto.js';
 import { createChatModel } from './llm/index.js';
@@ -49,8 +50,11 @@ export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
  * Starts the timers that keep derived data current (the promise sweeper, FD-23; the CRM sync, FD-18; the opt-out
  * retry, FD-16). main.ts calls it once after the migrations, the seeds and the services, and stops it first on
  * shutdown.
+ * First, before any timer starts, it fails the sends the last process left reserved (FD-24).
  */
 export function startBackgroundJobs(deps: AppDeps): { stop(): Promise<void> } {
+  // First: nothing is in flight yet, so every send still reserved was lost with the last process (FD-24).
+  deps.log.info({ count: reconcileReservedSends(deps.db) }, 'reconciled reserved sends');
   const promises = startPromiseSweeper(deps);
   const crm = startCrmScheduler(deps);
   const optOuts = startOptOutRetry(deps);

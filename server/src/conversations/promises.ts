@@ -10,6 +10,7 @@ import {
   type EventDetail,
   type IsoTime,
   type PracticeProfile,
+  type Priority,
   type PromiseKind,
   type PromiseTarget,
   type PromiseTargets,
@@ -17,7 +18,7 @@ import {
 import { parseJson, type Db } from '../db/core.js';
 import type { AppDeps } from '../deps.js';
 import { now as clockNow } from '../lib/clock.js';
-import { localParts } from '../lib/time.js';
+import { addDays, localParts, weekdayOf, zonedInstant } from '../lib/time.js';
 import { addBusinessDays, addBusinessMinutes, businessMinutesBetween } from '../practice/hours.js';
 import { getPracticeProfile } from '../practice/profile.js';
 import { addEvent, assistantActive, getConversation } from './core.js';
@@ -110,6 +111,11 @@ function dueAfter(start: Date, target: PromiseTarget, p: PracticeProfile): Date 
   }
 }
 
+/** The first-reply target a promise is made under: urgent beats clinical beats the plain one. */
+function firstReplyTarget(priority: Priority, teamKey: string | null, targets: PromiseTargets): PromiseTarget {
+  return priority === 'urgent' ? targets.urgent_first_reply : teamKey === 'clinical' ? targets.clinical_first_reply : targets.first_reply;
+}
+
 /**
  * The earliest due among the promises that apply, none for a resolved conversation (the rules are in the plan, FD-23).
  * `now` only decides whether a paused assistant's pause has run out: it defaults to the clock.
@@ -136,8 +142,7 @@ export function derivePromise(
     const handed = facts.handed_off_at ?? c.created_at;
     const replied = facts.last_staff_reply_at !== null && facts.last_staff_reply_at >= handed;
     if (!replied) {
-      const target = c.priority === 'urgent' ? targets.urgent_first_reply : facts.team_key === 'clinical' ? targets.clinical_first_reply : targets.first_reply;
-      push('first_reply', handed, target);
+      push('first_reply', handed, firstReplyTarget(c.priority, facts.team_key, targets));
     } else if (facts.oldest_unanswered_inbound_at) {
       push('next_reply', facts.oldest_unanswered_inbound_at, targets.next_reply);
     } else {
@@ -276,14 +281,37 @@ export function setExplicitPromise(db: Db, conversationId: number, p: { kind: 'c
 const AT_RISK_MINUTES = 5;
 const AT_RISK_SHARE = 0.25;
 
-function minutesOfDay(hhmm: string): number {
-  const [h, m] = hhmm.split(':').map(Number);
-  return (h ?? 0) * 60 + (m ?? 0);
+const BACK_WALK_DAYS = 3660;
+
+/**
+ * The full length of a business-day target in open minutes, measured back from the due: the same wall time on the
+ * n-th open day before the due's own day, to the due. Null when there is no such day. A due that addBusinessDays moved
+ * into the day's hours reads back from where it landed, not from where the promise began.
+ */
+function businessDaysLength(due: Date, days: number, p: PracticeProfile): number | null {
+  const { date: dueDate, time } = localParts(due, PRACTICE_TIME_ZONE);
+  let date = dueDate;
+  let left = days;
+  for (let i = 0; i < BACK_WALK_DAYS && left > 0; i += 1) {
+    date = addDays(date, -1);
+    if (!p.holidays.includes(date) && p.hours[weekdayOf(date)]) left -= 1;
+  }
+  if (left > 0) return null;
+  const extra = due.getTime() - zonedInstant(dueDate, time, PRACTICE_TIME_ZONE).getTime(); // the seconds the wall time drops
+  const start = new Date(zonedInstant(date, time, PRACTICE_TIME_ZONE).getTime() + extra);
+  return businessMinutesBetween(start, due, p);
 }
 
 /** The full length of the promise in open minutes, for the 25% rule; null when it has no target (a callback). */
-function targetMinutes(kind: PromiseKind, targets: PromiseTargets, due: Date, p: PracticeProfile): number | null {
-  const target = kind === 'first_reply' ? targets.first_reply
+function targetMinutes(
+  kind: PromiseKind,
+  priority: Priority,
+  teamKey: string | null,
+  targets: PromiseTargets,
+  due: Date,
+  p: PracticeProfile,
+): number | null {
+  const target = kind === 'first_reply' ? firstReplyTarget(priority, teamKey, targets)
     : kind === 'next_reply' ? targets.next_reply
     : kind === 'resolution' ? targets.resolution
     : kind === 'approval' ? targets.approval
@@ -291,19 +319,17 @@ function targetMinutes(kind: PromiseKind, targets: PromiseTargets, due: Date, p:
     : null;
   if (target === null) return null;
   if ('minutes' in target) return target.minutes;
-  // A business-day target is as long as that many open days; the due's own day stands in for them.
-  const { date, weekday } = localParts(due, PRACTICE_TIME_ZONE);
-  const hours = p.holidays.includes(date) ? null : p.hours[weekday];
-  return hours ? target.business_days * (minutesOfDay(hours.close) - minutesOfDay(hours.open)) : null;
+  return businessDaysLength(due, target.business_days, p);
 }
 
 /**
  * Where the promise stands at `now`. `breached` once the sweeper stamped it or the due has passed; `at_risk` with five
- * open minutes or fewer left, or a quarter of the target (the targets default to the standard ones).
+ * open minutes or fewer left, or a quarter of the target the promise was made under (the priority and the team's key
+ * say which first-reply target that is; the targets default to the standard ones).
  * `business_minutes_left` rounds up, and is 0 once breached.
  */
 export function promiseState(
-  c: Pick<ConversationRow, 'promise_kind' | 'promise_due_at' | 'promise_breached_at'>,
+  c: Pick<ConversationRow, 'promise_kind' | 'promise_due_at' | 'promise_breached_at' | 'priority'> & { team_key: string | null },
   now: Date,
   p: PracticeProfile,
   targets: PromiseTargets = DEFAULT_PROMISE_TARGETS,
@@ -312,7 +338,7 @@ export function promiseState(
   const due = new Date(c.promise_due_at);
   if (c.promise_breached_at !== null || due.getTime() < now.getTime()) return { state: 'breached', business_minutes_left: 0 };
   const left = businessMinutesBetween(now, due, p);
-  const total = targetMinutes(c.promise_kind, targets, due, p);
+  const total = targetMinutes(c.promise_kind, c.priority, c.team_key, targets, due, p);
   const atRisk = left <= AT_RISK_MINUTES || (total !== null && left <= total * AT_RISK_SHARE);
   return { state: atRisk ? 'at_risk' : 'on_track', business_minutes_left: Math.ceil(left) };
 }

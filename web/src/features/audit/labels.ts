@@ -39,6 +39,8 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'gate.outreach_resume': 'Resumed outreach',
   'gate.allowlist_add': 'Added a number to the demo allowlist',
   'gate.allowlist_remove': 'Removed a number from the demo allowlist',
+  'conversation.view': 'Opened a conversation',
+  'conversation.link_patient': 'Linked a conversation to a patient',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */

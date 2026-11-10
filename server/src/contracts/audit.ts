@@ -44,6 +44,8 @@ export const AUDIT_ACTIONS = {
   'gate.outreach_resume': [],
   'gate.allowlist_add': [], // the phone is never audit detail
   'gate.allowlist_remove': [],
+  'conversation.view': [],
+  'conversation.link_patient': [],
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

@@ -1,0 +1,16 @@
+[
+  {
+    "id": "approve-reused-key-settles",
+    "file": "server/src/inbox/actions.ts",
+    "find": "  if (db.prepare('SELECT 1 FROM send_log WHERE client_ref = ?').get(input.client_ref) !== undefined) throw new InboxError('invalid_input', 'client_ref');\n",
+    "replace": "",
+    "test": "server/src/routes/inbox.test.ts"
+  },
+  {
+    "id": "reconcile-left-out-of-startup",
+    "file": "server/src/services.ts",
+    "find": "  deps.log.info({ count: reconcileReservedSends(deps.db) }, 'reconciled reserved sends');\n",
+    "replace": "  void reconcileReservedSends;\n",
+    "test": "server/src/gate/reconcile.test.ts"
+  }
+]

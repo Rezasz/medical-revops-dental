@@ -166,7 +166,32 @@ An opt-out then does three things:
 - `POST /api/gate/demo-allowlist`;
 - `DELETE /api/gate/demo-allowlist/:phone`.
 
+**After a restart.** A send whose process stopped before the provider answered stays `reserved`. When the server
+starts, before any background job runs, every such send is marked failed with reason `unavailable`, and its message
+reads failed. The day's cap stays taken, and a repeat of its key still sends nothing.
+
 Logs, `send_log` and audit rows carry ids, reasons and counts only.
+
+## Inbox (API)
+The server side of the inbox; the screens come next. Every route needs a signed-in staff member.
+- `GET /api/inbox` lists patient conversations and operations items in three views: `all` (the default), `mine` and
+  `unassigned`. It shows open items unless a status is given, and filters by status, kind, team and label. Urgent
+  comes first, then the soonest promise, then the latest activity. Pages hold 1–100 items (50 by default) and follow a
+  cursor that stays stable while new messages arrive. Each page carries the open count per view.
+- `q` matches the patient's name, accents and case ignored, or with 4 or more digits the phone's digits. It never
+  searches message text.
+- `GET /api/inbox/:id` is one thread: messages, notes, drafts, call turns and events, oldest first, paged back with
+  `before`. Opening a thread is audited at most once per staff member and conversation every 10 minutes. Polling the
+  list is never audited.
+- The actions are `POST /api/inbox/:id/…`: `reply`, `notes`, `drafts/:messageId/approve` and `/discard`, `assign`,
+  `team`, `labels`, `priority`, `status`, `assistant` (on, off, or paused for 1–10080 minutes) and `patient`.
+- A reply and an approved draft go through the send gate as the staff member, with the request's `client_ref` as the
+  key. A blocked reply answers 200 with the gate's decision and sends nothing. A note never reaches a patient.
+- A draft is settled once (409 `draft_settled`) and reads sent only when its own send went out. Approving with a
+  `client_ref` the gate has already seen is a 400 and leaves the draft pending. After a blocked or failed approval,
+  approve again with a new key.
+- Resolving waits until no draft awaits approval (409 `pending_draft`). Linking a patient marks the conversation's
+  identity verified and is audited.
 
 ## Manual test (real phones)
 1. Link the business number. Create an agent and check the PIN arrives on WhatsApp. Sign in as the agent.
