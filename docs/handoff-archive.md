@@ -46,6 +46,46 @@ Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Ne
   (re-review minor 1): `created_at` ignores `today`, so with `today` before 2025-12-11 some documents predate their
   patient (`server/src/mocks/dentrix/generate.ts` documents draw). Fix both by anchoring to `today`.
 
+## Moved 2026-11-10 18:40: open follow-ups for FD-89, deploy and later tasks (still open)
+- FD-90 re-review m5: no test that the Team page passes `self` from the session (`web/src/features/staff/index.tsx:102`);
+  add a StaffPage render test. For FD-89: a password void leaves existing sessions open (predates FD-90), and the
+  post-compare write in `auth/passwords.ts:131` is a deferred transaction (busy is possible across processes; one today).
+- FD-23 review m6: `deleteTeam` lives in `routes/teams.ts`; move it to `conversations/teams.ts` when a task next owns
+  that file. Older routes echo zod issue messages, request keys included, in 400 bodies (`routes/integrations.ts`'s
+  names-only form is the pattern): FD-89 sweeps them.
+- FD-12 re-review 2 minors (`.agents/FD-12/rereview2.md`), for FD-89's contract (no task before it edits
+  `server/src/connectors/client.ts`):
+  1. No test that a tools/list page flooding past 2 MB fails `blocked` within 2 s (`client.ts:306`, the listing's
+     `calls.run`).
+  2. No test that a lost session is dropped and the next call reconnects (`client.ts:285`).
+  3. Each refusal raised by the fetch itself (a 302, a declared size over 2 MB, no headers within 20 s) leaks one SDK
+     response handler, about 12 KB, until reload (`client.ts:284`). Fix: abort the call's scope when `unsafeOf(err)`
+     is set.
+  4. A connect whose SSE answer floods reports `timeout` after 10 s, not `blocked`.
+  The reviewer's two missed plants are in `rereview2/rereviewer2.plants.json`.
+- FD-90 review Q3: the Team page shows no password state (none, temporary, set, locked, void), and its key (PIN) and
+  lock (password) buttons look alike. A later Team page task shows the state and labels the buttons.
+- Deploy (FD-90 review, unverified): production trusts one proxy hop, so the app port must be reachable only through
+  Traefik; check the host's port bindings at deploy. Run one app process per database file: FD-18's sync lock is
+  in-process.
+- FD-6 review Q1: pushes addressed to "admin" reach only the owner's devices, not staff admins' (fails closed;
+  only the leads core sends them, and it retires at FD-92). Any later admin push must address staff admins too.
+- FD-17 re-review minor 1 (`.agents/FD-17/rereview.md`): the simulator keeps the previous patient's email subject
+  after you pick another patient (`server/src/mocks/sim/page.ts` `choose()` never clears it); clear it on pick.
+- FD-53 re-review minors (`.agents/FD-53/rereview.md`): (A) for a date of service on 29 February the D0330 window
+  starts a day late (`addYears` rolls to 1 March; clamp to the 28th); (B) no D0330 exists in the Dentrix seed, so the
+  25-patient comparison never exercises the rolling window, which only the hand-placed over-limit test pins.
+- Deploy and README: the mocks process refuses to boot unless every module secret is set (at least 32 characters):
+  `MOCK_DENTRIX_TOKEN`, the messaging secrets, `MOCK_ELIGIBILITY_TOKEN`, `MOCK_PAYER_PORTAL_TOKEN`,
+  `MOCK_REFERRAL_NETWORK_TOKEN`, `MOCKS_SIMULATOR_TOKEN` (FD-17 review). The README rewrite lists them.
+- Before any real install: a global budget for failed-sign-in audit entries (FD-5 review Q2: one IP can add 14,400
+  rows a day). For FD-89 or deploy hardening.
+- `messaging/module.ts` keeps its own `SimulateSms`/`SimulateEmail` picks, now also in `sms.ts`/`email.ts` (FD-17);
+  FD-53's three contract files repeat a 4-line `tool()` factory and a hash helper; `mocks/sim/routes.ts` repeats
+  `refuse` from `messaging/outbox.ts` (FD-17 review minor 5). One small cleanup later.
+- Before a live Dentrix: PMS ids with a run of 7+ digits are refused as audit targets (a 500 on every view;
+  FD-19 review); connector ids need their own audit-target check.
+
 ## Moved 2026-11-10 18:02: FD-16's m1 (now FD-96 in the plan) and the no-action follow-ups note
 
 - 2026-11-10 17:25 · FD-16 re-review 2 m1 (`.agents/FD-16/rereview2.md`): the 256-character guard misses STOP padded with more

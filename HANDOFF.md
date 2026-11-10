@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M1 Practice system and channels → M2 Patients
-next: FD-22 and FD-20 building, FD-95 in review; then FD-29, FD-96 and FD-21
+next: FD-29, FD-96 and FD-21 building; then FD-97, FD-98, FD-23–FD-26 and FD-92
 tests: main · server 1305 passed | 3 todo · web 128/128 · smoke 2/2 (2026-11-10 17:28, full gate at 57cfd9e after FD-16)
-updated: 2026-11-10 17:56 +04
+updated: 2026-11-10 18:33 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -25,25 +25,20 @@ published at https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (Next steps 6). D
 reuse-map.md).
 
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
-- FD-20 · Patients list, filters, record panel (std) — worktree `agent-a78ffcc75e0e98251` (branch
-  `worktree-agent-a78ffcc75e0e98251`), base `04e8725`. Implement `a78ffcc75e0e98251` done 17:53: 3 commits to `b26e851`, gate
-  green (web 138/138); decisions in `.agents/FD-20/decision.md`. Review `adbd7c425b2e07f6a` 18:02: CHANGES REQUIRED (B1 a retry after a
-  conflict reverts a newer Dentrix value; M1 the Add toast hidden under the phone sheet; 5 minors; plants 3/3).
-  Fix 1 `a1ff1d6e61f1c8114` done 18:06: `1e99cba`, gate green (web 147/147); M1 not
-  checked in a browser. Re-review `reviewer` `a2136b0710cf05024` (narrow) dispatched 18:07 → `rereview.md`
-  (plants in `~/Developer/fd20-plants2`).
-- FD-22 · WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop (SEC) — worktree `agent-a7eda452e21e8337d`
-  (branch `worktree-agent-a7eda452e21e8337d`), base `57cfd9e`. Implement `a7eda452e21e8337d` (general-purpose opus high)
-  done 17:56: 6 commits to `7de20c9`, gate green (server 1277 passed | 3 todo), 15 plants written; decisions in
-  `.agents/FD-22/decision.md`. SEC review `a1cdbf372efce7a80` 18:04: CHANGES REQUIRED (one acceptance test never
-  seen red; the `sendToNumber` scan bypassable; 3 minors; plants 18/18; the drop leaves only the count). Fix 1
-  `a5a4efd144b63943b` (general-purpose opus high) dispatched 18:05 → `fix1-report.md`: both majors (and the `forChannel` scan), minors 3–5.
 - FD-29 · Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers (SEC) — general-purpose opus high
   `a9d0dba7bc7133e2a`, worktree `agent-a9d0dba7bc7133e2a` (branch `worktree-agent-a9d0dba7bc7133e2a`), base `a80ddae`,
   dispatched 18:03 → `report.md`; brief `.agents/FD-29/brief.md`.
+- FD-96 · Opt-out words past the 256-character guard (SEC) — worktree `agent-a7f32a925a517e40b` (branch
+  `worktree-agent-a7f32a925a517e40b`), base `3dc9ba6`. Implement `a7f32a925a517e40b` done 18:36: 4 commits to `72fb583`,
+  gate green (server 1313 passed | 3 todo); it removed FD-16's plant `fix2-a-keyword-length-unbounded` and times the
+  padded shapes to the first `await` (`report.md`). SEC review general-purpose opus high `a1a8d0edd2a4a2574` dispatched 18:38
+  → `review.md`, brief `review-brief.md`, plants in `~/Developer/fd96-plants`.
+- FD-21 · Patient page (thin) (std) — `implementer` `a427d6208c886db2b`, worktree `agent-a427d6208c886db2b` (branch `worktree-agent-a427d6208c886db2b`), base `288adf2`, dispatched 18:33 → `report.md`;
+  brief `.agents/FD-21/brief.md`.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
-  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1), FD-19 (`04e8725`), FD-16 (`57cfd9e`), FD-95 (`b226aa6`). Last full gate:
-  `57cfd9e` (after FD-16) green 17:28 (`.agents/FD-16/full-gate.log`). Merges since then: FD-95.
+  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1), FD-19 (`04e8725`), FD-16 (`57cfd9e`), FD-95 (`b226aa6`), FD-20 (`238bd2e`, then `472c47e` for its re-review's minor B), FD-22
+  (`288adf2`). Last full gate: `57cfd9e` (after FD-16) green 17:28 (`.agents/FD-16/full-gate.log`). Full gate at
+  `288adf2` (after FD-22) running since 18:31 → `.agents/FD-22/full-gate.log`.
 Uncommitted: HANDOFF.md (this note).
 
 Next steps:
@@ -55,13 +50,14 @@ Next steps:
 3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
    first (FD-22 checked 17:34: the contract's `gate/send.ts` is `gate/gate.ts`; `auth/pins.ts` and `handover/index.ts`
-   already call `sendToNumber`, settled in its brief). In build: FD-20, FD-22; FD-95 in review. Ready next, in order:
-   FD-29 (SEC), FD-96 (SEC), FD-21 after FD-20; then FD-23–FD-26, FD-92 and on, by their dependencies. FD-89 runs last.
+   already call `sendToNumber`, settled in its brief). In build: FD-29, FD-96, FD-21. Ready next, in order:
+   FD-97 (brand), FD-98 (SEC); then FD-23–FD-26, FD-92 and on, by their dependencies. FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-62, FD-90–FD-95 (FD-95 added 16:44, `0da2f48`) (M4b integrated 13:4x). Next to write: M5 onward (FD-63+),
    before their dispatch. Dispatch orders for M3b, M4a and M4b are in the plan's notes.
 6. Mockup article (the user's 17:36 request, published 18:1x): https://claude.ai/artifact/VGyLSmFnexcccrqCihRxmh —
-   the finished app's screens through one practice day, fictional names. To change it from another session, read it
-   by URL and publish to that `url`. Its "merged so far" list dates from FD-95's merge.
+   the finished app's screens through one practice day, fictional names. Version 2 (18:27) wears the brand kit and
+   fixes a phone-width overflow; its parts are `p1`–`p9` in the session scratchpad's `finished/` folder. To change it from another session, read it
+   by URL and publish to that `url`. Its "merged so far" list dates from FD-20's merge.
    Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — refreshed 16:36 at the user's 16:23 request
    (snapshot 16:33: 23 of 94 build tasks merged, FD-16 and FD-19 in fix; median finish 2026-11-11 20:47). Data script,
    page copy and render harness in `.agents/article/` (`python3 -I .agents/article/progress-data.py <out-dir> --print`;
@@ -108,11 +104,11 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-17 | Patient simulator and Dentrix appointment book (mocks pages) | done | 2026-11-10 10:08 | 2026-11-10 10:51 |
 | FD-18 | CRM sync from Dentrix | done | 2026-11-10 14:17 | 2026-11-10 15:56 |
 | FD-19 | Patients API with view audit | done | 2026-11-10 15:58 | 2026-11-10 17:20 |
-| FD-20 | Patients list, filters, record panel | review | 2026-11-10 17:20 | |
-| FD-21 | Patient page (thin) | todo | | |
+| FD-20 | Patients list, filters, record panel | done | 2026-11-10 17:20 | 2026-11-10 18:22 |
+| FD-21 | Patient page (thin) | active | 2026-11-10 18:33 | |
 | FD-95 | Mock Dentrix: lapsed patients for Dormant and Reactivation | done | 2026-11-10 17:20 | 2026-11-10 17:55 |
-| FD-96 | Opt-out words past the 256-character guard | todo | | |
-| FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | fix | 2026-11-10 17:34 | |
+| FD-96 | Opt-out words past the 256-character guard | review | 2026-11-10 18:20 | |
+| FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | done | 2026-11-10 17:34 | 2026-11-10 18:31 |
 | FD-23 | Reply-time promises in business minutes; teams and labels API | done | 2026-11-10 12:38 | 2026-11-10 13:19 |
 | FD-24 | Inbox API | todo | | |
 | FD-25 | Inbox web: list and thread | todo | | |
@@ -194,6 +190,25 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   not wait on it.
 
 ## Decisions
+- 2026-11-10 18:10 · The user: the brand kit in `brand-kit/` is for everything; 18:11 "adopt them for our own code u
+  r not bound to the brand kit". Decided:
+  - The kit's colors, gradient, type and MR mark become our tokens. We add what it lacks: status colors, dark tints,
+    dense data styles.
+  - The staff app takes them in FD-97, with the three fonts self-hosted. Global Constraints were amended (`c9d0dd4`);
+    patient-facing surfaces keep the practice's own look.
+  - Deliverables use the kit: the mockup article is restyled (version 2).
+  - The kit (23 MB) stays out of git; the app copies only what it serves. The fonts and OFL texts are in
+    `.agents/FD-97/fonts/`.
+- 2026-11-10 18:36 · Follow-ups:
+  - FD-20 re-review minor A: the web has no DOM test environment, so component wiring (`startSearchPause`,
+    `rebaseForm`) is untested. jsdom would be a new dependency; decide with the first task that needs a component test.
+  - FD-22 re-review N1–N3 and its provider-import gap are FD-98.
+  - The plant `routes-forget-reload` (`plants/connectors.plants.json`) finds nothing; this predates FD-22. Fix it in
+    the next task that owns `routes/integrations.ts`, else FD-89.
+  - `sender.stop()` does not cut short a WhatsApp send waiting on the per-minute limit; shutdown's 10 s bound covers it.
+  - README "Linking WhatsApp" still describes Lead Desk agent links (`wa/sessions.ts` ignores agent sessions): fix in
+    the final README.
+  - In briefs, use `git grep -w`: macOS git's ERE has no `\b`.
 - Earlier decisions (spec phase, plan, FD-5 and FD-53 rounds, the FD-31–FD-36, M3b, M4a and M4b contracts, FD-28's review) are in
   `docs/handoff-archive.md`, newest move first.
 - 2026-11-10 08:25 · Vitest keeps compiled test files in `node_modules/.vitest-cache`, keyed by the file's own content:
@@ -204,51 +219,16 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 - FD-23 re-review (`.agents/FD-23/rereview.md`): n1 the `delivery IS NULL` branch in the staff-reply query is dead
   (`conversations/promises.ts:216`; migration 010's CHECK makes outbound delivery NOT NULL); n2 no rollback test for
   `setDelivery`'s recompute (`conversations/core.ts:359`). `last_outbound_at` after `sent` → `failed` is FD-16's n4.
-- FD-90 re-review m5: no test that the Team page passes `self` from the session (`web/src/features/staff/index.tsx:102`);
-  add a StaffPage render test. For FD-89: a password void leaves existing sessions open (predates FD-90), and the
-  post-compare write in `auth/passwords.ts:131` is a deferred transaction (busy is possible across processes; one today).
-- FD-23 review m6: `deleteTeam` lives in `routes/teams.ts`; move it to `conversations/teams.ts` when a task next owns
-  that file. Older routes echo zod issue messages, request keys included, in 400 bodies (`routes/integrations.ts`'s
-  names-only form is the pattern): FD-89 sweeps them.
-- FD-12 re-review 2 minors (`.agents/FD-12/rereview2.md`), for FD-89's contract (no task before it edits
-  `server/src/connectors/client.ts`):
-  1. No test that a tools/list page flooding past 2 MB fails `blocked` within 2 s (`client.ts:306`, the listing's
-     `calls.run`).
-  2. No test that a lost session is dropped and the next call reconnects (`client.ts:285`).
-  3. Each refusal raised by the fetch itself (a 302, a declared size over 2 MB, no headers within 20 s) leaks one SDK
-     response handler, about 12 KB, until reload (`client.ts:284`). Fix: abort the call's scope when `unsafeOf(err)`
-     is set.
-  4. A connect whose SSE answer floods reports `timeout` after 10 s, not `blocked`.
-  The reviewer's two missed plants are in `rereview2/rereviewer2.plants.json`.
-- FD-90 review Q3: the Team page shows no password state (none, temporary, set, locked, void), and its key (PIN) and
-  lock (password) buttons look alike. A later Team page task shows the state and labels the buttons.
-- Deploy (FD-90 review, unverified): production trusts one proxy hop, so the app port must be reachable only through
-  Traefik; check the host's port bindings at deploy. Run one app process per database file: FD-18's sync lock is
-  in-process.
-- FD-6 review Q1: pushes addressed to "admin" reach only the owner's devices, not staff admins' (fails closed;
-  only the leads core sends them, and it retires at FD-92). Any later admin push must address staff admins too.
+- Open follow-ups for FD-89, deploy and later tasks (FD-5, FD-6, FD-12, FD-17, FD-23, FD-53 and FD-90 reviews; the
+  mocks' secrets; audit budgets; PMS id checks): `docs/handoff-archive.md`, "Moved 2026-11-10 18:40" (still open;
+  FD-89 reads them).
 - Open follow-ups from FD-1–FD-13 and FD-91 (UAE and Lead Desk leftovers, wall-clock scan gaps, dead code, the mock's
   birth-date anchor): `docs/handoff-archive.md`, "Open follow-ups from M0–M1" (moved 2026-11-10 18:04, still open; FD-89 reads them).
-- FD-17 re-review minor 1 (`.agents/FD-17/rereview.md`): the simulator keeps the previous patient's email subject
-  after you pick another patient (`server/src/mocks/sim/page.ts` `choose()` never clears it); clear it on pick.
 - Each later task that adds a `recordAudit` call site: its review checks that no request value reaches a detail
   value or target id (FD-5 re-review minor 3: phone numbers written with separators pass the digit-run refusal).
-- FD-53 re-review minors (`.agents/FD-53/rereview.md`): (A) for a date of service on 29 February the D0330 window
-  starts a day late (`addYears` rolls to 1 March; clamp to the 28th); (B) no D0330 exists in the Dentrix seed, so the
-  25-patient comparison never exercises the rolling window, which only the hand-placed over-limit test pins.
-- Deploy and README: the mocks process refuses to boot unless every module secret is set (at least 32 characters):
-  `MOCK_DENTRIX_TOKEN`, the messaging secrets, `MOCK_ELIGIBILITY_TOKEN`, `MOCK_PAYER_PORTAL_TOKEN`,
-  `MOCK_REFERRAL_NETWORK_TOKEN`, `MOCKS_SIMULATOR_TOKEN` (FD-17 review). The README rewrite lists them.
-- Before any real install: a global budget for failed-sign-in audit entries (FD-5 review Q2: one IP can add 14,400
-  rows a day). For FD-89 or deploy hardening.
-- `messaging/module.ts` keeps its own `SimulateSms`/`SimulateEmail` picks, now also in `sms.ts`/`email.ts` (FD-17);
-  FD-53's three contract files repeat a 4-line `tool()` factory and a hash helper; `mocks/sim/routes.ts` repeats
-  `refuse` from `messaging/outbox.ts` (FD-17 review minor 5). One small cleanup later.
 - FD-2 union merge: two branches editing or deleting the same list line keep both sides silently. Duplicates
   are caught for `API_ROUTES`, `ROUTE_MODULES` and the barrel's four lists; a doubled `import type { … }` barrel line
   is not (`contracts.test.ts:55` matches only `import { `). Eyeball the barrel and registry diff at each merge.
-- Before a live Dentrix: PMS ids with a run of 7+ digits are refused as audit targets (a 500 on every view;
-  FD-19 review); connector ids need their own audit-target check.
 - 2026-11-10 16:30 · FD-16 follow-ups (`.agents/FD-16/review.md`): FD-30's contract needs a path for opt-out intent
   inside a sentence; FD-24 reconciles reserved sends left `pending`; the send window uses real time before any real mode.
 - FD-19 review follow-ups: two PATCHes to one patient at once; folding ø/æ/ß/ł in the store and the query (needs a
