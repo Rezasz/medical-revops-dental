@@ -4,6 +4,7 @@ import type { LightMyRequestResponse } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import { authCookie, buildTestApp, seedAgent, testEnv, type TestApp } from '../../test/helpers.js';
 import { SESSION_COOKIE } from '../contracts.js';
+import { setClockForTests, setDemoOffsetMs } from '../lib/clock.js';
 
 let t: TestApp;
 afterEach(async () => t.cleanup());
@@ -104,12 +105,12 @@ describe('POST /api/auth/agent/login', () => {
 
   it('signs an agent in with number + PIN for 30 days', async () => {
     t = await buildTestApp();
-    const agent = seedAgent(t.db, { whatsapp: '+971501112233', pin_hash: hash('0042') });
+    const agent = seedAgent(t.db, { whatsapp: '+16025551122', pin_hash: hash('0042') });
     const before = Date.now();
-    const res = await agentLogin({ whatsapp: '050 111 2233', pin: '0042' });
+    const res = await agentLogin({ whatsapp: '(602) 555-1122', pin: '0042' });
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body).toEqual({ role: 'agent', agent: expect.objectContaining({ id: agent.id, whatsapp: '+971501112233' }) });
+    expect(body).toEqual({ role: 'agent', agent: expect.objectContaining({ id: agent.id, whatsapp: '+16025551122' }) });
     expect(JSON.stringify(body)).not.toContain('pin_hash');
     expect(JSON.stringify(body)).not.toContain('$2');
     const c = sessionCookie(res);
@@ -216,6 +217,79 @@ describe('sessions', () => {
     expect((await me(cookie)).statusCode).toBe(200);
     t.db.prepare('UPDATE sessions SET expires_at = ?').run(new Date(Date.now() - 1).toISOString());
     expect((await me(cookie)).statusCode).toBe(401);
+  });
+
+  it('a demo-time jump does not expire a session', async () => {
+    t = await buildTestApp();
+    try {
+      const c = sessionCookie(await adminLogin(ADMIN));
+      expect((await me(c.header)).statusCode).toBe(200);
+      setDemoOffsetMs(40 * 86_400_000);
+      expect((await me(c.header)).statusCode).toBe(200);
+    } finally {
+      setClockForTests(null);
+      setDemoOffsetMs(0);
+    }
+  });
+
+  // Security timers read real time (spec §6.14): the demo offset must neither write nor lift an expiry.
+  describe('under a demo-time offset', () => {
+    const DAY_MS = 86_400_000;
+    const BASE = Date.parse('2026-11-10T14:00:00.000Z');
+    afterEach(() => {
+      setClockForTests(null);
+      setDemoOffsetMs(0);
+    });
+
+    it('a sign-in at +40 days writes an expiry measured from real time', async () => {
+      setClockForTests(() => BASE);
+      t = await buildTestApp();
+      setDemoOffsetMs(40 * DAY_MS);
+      const c = sessionCookie(await adminLogin(ADMIN));
+      expect(Date.parse(sessionRows()[0]!.expires_at)).toBe(BASE + 7 * DAY_MS);
+      expect((await me(c.header)).statusCode).toBe(200);
+      setDemoOffsetMs(0);
+      expect((await me(c.header)).statusCode).toBe(200);
+    });
+
+    it('an agent sign-in at +40 days lasts 30 days from real time', async () => {
+      setClockForTests(() => BASE);
+      t = await buildTestApp();
+      seedAgent(t.db, { whatsapp: '+16025550123', pin_hash: bcrypt.hashSync('0042', 4) });
+      setDemoOffsetMs(40 * DAY_MS);
+      expect((await agentLogin({ whatsapp: '6025550123', pin: '0042' })).statusCode).toBe(200);
+      expect(Date.parse(sessionRows()[0]!.expires_at)).toBe(BASE + 30 * DAY_MS);
+    });
+
+    it('a negative offset cannot stretch a session past its real expiry', async () => {
+      setClockForTests(() => BASE);
+      t = await buildTestApp();
+      const c = sessionCookie(await adminLogin(ADMIN));
+      setClockForTests(() => BASE + 8 * DAY_MS); // real time is past the 7-day admin session
+      setDemoOffsetMs(-29 * DAY_MS); // practice time is back inside it
+      expect((await me(c.header)).statusCode).toBe(401);
+    });
+
+    it('a PIN lockout reached under an offset lasts its real-time duration', async () => {
+      setClockForTests(() => BASE);
+      t = await buildTestApp();
+      seedAgent(t.db, { whatsapp: '+16025550123', pin_hash: bcrypt.hashSync('0042', 4) });
+      setDemoOffsetMs(40 * DAY_MS);
+      const wrong = () => agentLogin({ whatsapp: '6025550123', pin: '9999' });
+      const right = () => agentLogin({ whatsapp: '6025550123', pin: '0042' });
+      for (let i = 0; i < 4; i++) expect((await wrong()).statusCode).toBe(401);
+      const fifth = await wrong();
+      expect(fifth.statusCode).toBe(423);
+      expect(fifth.json()).toEqual({ error: 'locked', message: expect.stringMatching(/15 minutes/) });
+      // Practice time a day later, and a month earlier: real time has not moved, so still locked.
+      setDemoOffsetMs(41 * DAY_MS);
+      expect((await right()).statusCode).toBe(423);
+      setDemoOffsetMs(-30 * DAY_MS);
+      expect((await right()).statusCode).toBe(423);
+      // Real time 16 minutes on: open again, whatever the offset says.
+      setClockForTests(() => BASE + 16 * 60_000);
+      expect((await right()).statusCode).toBe(200);
+    });
   });
 
   it("an agent's session stops working once the agent is deactivated", async () => {

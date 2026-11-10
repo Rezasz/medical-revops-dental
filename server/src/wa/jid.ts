@@ -35,5 +35,6 @@ export function phoneFromPnJid(jid: string | null | undefined): string | null {
   const server = jidServer(jid);
   if (server !== 's.whatsapp.net' && server !== 'c.us' && server !== 'hosted') return null;
   const user = jid.slice(0, jid.lastIndexOf('@')).split(':')[0] ?? '';
-  return /^\d{7,15}$/.test(user) ? normalisePhone(user) : null;
+  // A jid's user part is an international number without its plus sign: ten digits are not a US number here.
+  return /^\d{7,15}$/.test(user) ? normalisePhone(`+${user}`) : null;
 }

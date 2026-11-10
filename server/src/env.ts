@@ -2,12 +2,12 @@ import { z } from 'zod';
 import { anyPhone, normalisePhone } from './lib/phone.js';
 
 const required = z.string().trim().min(1, 'is required');
-const e164 = required.refine((v) => normalisePhone(v) === v, 'must be E.164, e.g. +971501234567');
+const e164 = required.refine((v) => normalisePhone(v) === v, 'must be E.164, e.g. +16025550123');
 // The admin's own number may be one the phone library does not know yet; alerts still go to it.
 const anyNumber = required.transform((v, ctx) => {
   const phone = anyPhone(v);
   if (phone) return phone;
-  ctx.addIssue({ code: 'custom', message: 'must be a phone number, e.g. +971501234567' });
+  ctx.addIssue({ code: 'custom', message: 'must be a phone number, e.g. +16025550123' });
   return z.NEVER;
 });
 const optional = z
@@ -64,6 +64,8 @@ export const envSchema = z
       }
       return names.length ? names : undefined;
     }),
+    /** Only fictional data is supported in this build (spec §11 MUST 5); a live mode is a deliberate later change. */
+    DATA_MODE: z.enum(['fictional']).default('fictional'),
     AI_PAUSE_HOURS: z.coerce.number().positive().default(12),
     /** built web files; defaults to ../web/dist relative to the server package */
     WEB_DIST: optional,

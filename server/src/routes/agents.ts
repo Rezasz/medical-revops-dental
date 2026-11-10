@@ -7,7 +7,7 @@ import {
   type CreateAgentResponse,
   type PinIssueResult,
 } from '../contracts.js';
-import { getAgentRow, listAgents, listPlaybooks, rowToAgent, tx } from '../db/index.js';
+import { getAgentRow, listAgents, listPlaybooks, nowIso, rowToAgent, tx } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
 import { intParam, requireAdmin, sendError } from '../http.js';
 import { normalisePhone } from '../lib/phone.js';
@@ -43,7 +43,7 @@ export async function agentRoutes(app: FastifyInstance, deps: AppDeps): Promise<
   /** E.164 of a submitted number, or the error reply to send. */
   function checkNumber(reply: FastifyReply, raw: string, selfId?: number): string | FastifyReply {
     const phone = normalisePhone(raw);
-    if (!phone) return sendError(reply, 400, 'invalid_number', 'Enter a valid WhatsApp number, e.g. +971 50 123 4567');
+    if (!phone) return sendError(reply, 400, 'invalid_number', 'Enter a valid WhatsApp number, e.g. +1 602 555 0123');
     // The business number sends the PINs and handovers; an agent on it would message themselves.
     if (phone === businessNumber) return sendError(reply, 400, 'business_number', 'That is the business number');
     const taken = db.prepare('SELECT id FROM agents WHERE whatsapp = ?').get(phone) as { id: number } | undefined;
@@ -77,10 +77,10 @@ export async function agentRoutes(app: FastifyInstance, deps: AppDeps): Promise<
       id = Number(
         db
           .prepare(
-            `INSERT INTO agents (first_name, last_name, email, whatsapp, categories, active)
-             VALUES (?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO agents (first_name, last_name, email, whatsapp, categories, active, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
           )
-          .run(a.first_name, a.last_name, a.email, phone, JSON.stringify([...new Set(a.categories)]), a.active ? 1 : 0)
+          .run(a.first_name, a.last_name, a.email, phone, JSON.stringify([...new Set(a.categories)]), a.active ? 1 : 0, nowIso())
           .lastInsertRowid,
       );
     } catch (err) {

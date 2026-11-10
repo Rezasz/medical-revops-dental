@@ -4,9 +4,9 @@ import type { Category } from './playbooks.js';
 import type { LeadSource } from './leads.js';
 
 export interface ReportQuery {
-  /** YYYY-MM-DD in Asia/Dubai, inclusive */
+  /** YYYY-MM-DD in PRACTICE_TIME_ZONE, inclusive */
   from: string;
-  /** YYYY-MM-DD in Asia/Dubai, inclusive */
+  /** YYYY-MM-DD in PRACTICE_TIME_ZONE, inclusive */
   to: string;
   category?: Category;
   source?: LeadSource;
@@ -48,7 +48,7 @@ export interface ReportOverview {
   by_category: { category: Category | 'unknown'; count: number }[];
   /** leads created in the range that ever reached each stage (from lead_events) */
   funnel: { stage: FunnelStage; count: number }[];
-  /** one row per Dubai day in the range */
+  /** one row per practice day in the range */
   per_day: { date: string; leads: number; qualified: number }[];
 }
 
@@ -70,7 +70,7 @@ export interface AgentReportRow {
 }
 
 export interface AgentCardData extends AgentReportRow {
-  /** leads assigned per Dubai day in the range */
+  /** leads assigned per practice day in the range */
   per_day: { date: string; assigned: number }[];
 }
 

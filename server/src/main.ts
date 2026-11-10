@@ -4,11 +4,13 @@ import { buildApp, createLogger, createStubServices } from './app.js';
 import { initSettings, openDb } from './db/index.js';
 import type { AppDeps } from './deps.js';
 import { loadEnvOrExit } from './env.js';
+import { loadDemoOffset } from './practice/demoTime.js';
 import { wireServices } from './services.js';
 
 const env = loadEnvOrExit();
 const log = createLogger(env);
 const db = openDb(join(env.DATA_DIR, 'lead-desk.sqlite'));
+loadDemoOffset(db);
 initSettings(db, { llm_provider: env.LLM_PROVIDER, llm_model: env.LLM_MODEL });
 ensureSeedPlaybooks(db);
 

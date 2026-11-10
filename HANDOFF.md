@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation
-next: FD-27 re-review 2 · FD-3 re-review running; then FD-7 (needs FD-3), FD-5 (needs FD-3, FD-27)
+next: FD-27 re-review 2 running · FD-7 next (FD-3 merged); then FD-5 (needs FD-27), FD-9, FD-13
 tests: main · server 597/597 · web 102/102 · smoke 2/2 (2026-11-10 07:58, full gate)
-updated: 2026-11-10 08:13 +04
+updated: 2026-11-10 08:21 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -36,20 +36,10 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   `.agents/FD-27/rereview2/`; report → `.agents/FD-27/rereview2.md`). No file overlap with main (merge-tree clean).
   No fix rounds left: anything it finds is the orchestrator's call (fix in-session, accept as residual risk, or a
   Follow-up).
-- FD-3 · Clock, practice profile, US phone region, fictional-data mode — `implementer` id `a2059eea5985631db`,
-  dispatched 07:42 from `b78aee9` (progress `.agents/FD-3/progress.md`, red `red.log`, gate `gate.log`; hand-back →
-  `.agents/FD-3/report.md`). Its `lib/phone.test.ts` covers the FD-4 review's minor 3 (the login form asks for ten
-  digits; `normalisePhone('6025550123')` is null on main): the FD-3 reviewer checks agent sign-in with ten digits. Handed back 07:51 (`4b3057d`, gate server 625/625, web
-  89/89, smoke 2/2). `reviewer` id `af55074e992f8a639` dispatched 07:52 (report → `.agents/FD-3/review.md`). Review 08:02 CHANGES
-  REQUIRED (`.agents/FD-3/review.md`: ten-digit WhatsApp jids read as US numbers; session-expiry and PIN-lockout
-  clocks untested; minors 1–11). Fix round 1 of 1 by a fresh `implementer` id `a4c56e62d435d4395`, dispatched 08:04, same worktree
-  (progress `.agents/FD-3/fix1-progress.md`, red `fix1-red.log`, gate `fix1-gate.log`; hand-back →
-  `.agents/FD-3/fix1-report.md`). Handed back 08:12 (`262c455`, 10 commits; gate server 666/666, web 89/89, smoke
-  2/2). Re-review by a fresh `reviewer` id `a55c50d85c3007176`, dispatched 08:14 (progress `.agents/FD-3/rereview-progress.md`;
-  report → `.agents/FD-3/rereview.md`). No fix rounds left (std): anything it finds is the orchestrator's call.
 - Merged: FD-8 07:09, FD-1 07:11, FD-2 07:41 (quick gate on main 07:43 green: server 597/597, web 87/87, smoke 2/2,
   `.agents/FD-2/merge-gate.log`), FD-4 07:58 (re-review APPROVED 07:56, `.agents/FD-4/rereview.md`; full gate in
-  `~/Developer/dental-gate` on the merge commit → `.agents/FD-4/merge-gate.log`).
+  `~/Developer/dental-gate` on the merge commit → `.agents/FD-4/merge-gate.log`), FD-3 08:21 (re-review APPROVED 08:20,
+  `.agents/FD-3/rereview.md`; quick gate → `.agents/FD-3/merge-gate.log`).
 Uncommitted: HANDOFF.md (this note).
 
 Next steps:
@@ -87,7 +77,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-P | Implementation plan | done | 2026-11-10 06:14 | 2026-11-10 06:34 |
 | FD-1 | Remove the real-estate integrations | done | 2026-11-10 06:34 | 2026-11-10 07:11 |
 | FD-2 | Contracts by area, route registry, union merge | done | 2026-11-10 07:12 | 2026-11-10 07:41 |
-| FD-3 | Clock, practice profile and local time, US phone region, fictional-data mode | review | 2026-11-10 07:42 | |
+| FD-3 | Clock, practice profile and local time, US phone region, fictional-data mode | done | 2026-11-10 07:42 | 2026-11-10 08:21 |
 | FD-4 | Theme (light/dark), brand and navigation shell | done | 2026-11-10 07:12 | 2026-11-10 07:58 |
 | FD-5 | Audit log | todo | | |
 | FD-6 | Staff, roles, break-glass owner, Atlantic staff seed | todo | | |
@@ -208,6 +198,10 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   hash, no new dependency). FD-90 is added to the index (M0, SEC, needs FD-6) and to FD-36's dependencies.
 
 ## Follow-ups
+- FD-3 re-review minors: the wall-clock scan misses `globalThis.Date.now()` and reads after a `//` inside a string
+  (`server/src/lib/clock.test.ts:18-31`; blank string literals before stripping comments); `anyPhone` turns 9 or 11+
+  bare digits into foreign numbers (`server/src/lib/phone.ts:45`, reaches only `ADMIN_MOBILE`; null unless `+`/`00`);
+  the agents `created_at` test was never seen red on its own assertion.
 - README `ADMIN_MOBILE` row still gives UAE examples (`050…`, `00971…`); `050…` no longer parses under the US rule (FD-3
   fix report). Fix with the other UAE leftovers.
 - UAE leftovers in tests and seeds (FD-3 review): `server/test/helpers.ts:60-61,162,178,233` (+971 numbers, Budget

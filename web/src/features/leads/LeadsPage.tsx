@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { TopbarExtra } from '../../app/Shell';
 import { navigate, useSearch } from '../../app/router';
 import { api } from '../../lib/api';
-import { SOURCE_LABELS, STATUS_LABELS, dubaiToday } from '../../lib/format';
+import { SOURCE_LABELS, STATUS_LABELS, practiceToday } from '../../lib/format';
 import { choosable, useLeadTypes } from '../../lib/leadTypes';
 import { Chip, Empty, Notice, Select, Spinner, StatTile, typeIcon } from '../../ui';
 import { filtersToQuery, filtersToSearch, queryFromSearch, type LeadFilters } from './filters';
@@ -35,8 +35,8 @@ export function LeadsPage({ selectedId }: { selectedId?: number } = {}) {
   const key = filtersToSearch(filters);
   const { data: leads, error } = usePolling(() => api('GET /api/leads', { query: filtersToQuery(filters) }), [key]);
 
-  const today = dubaiToday();
-  const newToday = leads?.filter((l) => dubaiToday(new Date(l.created_at)) === today).length;
+  const today = practiceToday();
+  const newToday = leads?.filter((l) => practiceToday(new Date(l.created_at)) === today).length;
   const qualified = leads?.filter((l) => l.status === 'qualified').length;
   const needYou = leads?.filter((l) => l.attention_reason !== null).length;
 

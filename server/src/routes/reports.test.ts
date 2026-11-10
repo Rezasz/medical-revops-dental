@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AgentCardData, AgentReportRow, ApiError, ReportOverview } from '../contracts.js';
+import { PRACTICE_TIME_ZONE, type AgentCardData, type AgentReportRow, type ApiError, type ReportOverview } from '../contracts.js';
+import { localParts } from '../lib/time.js';
 import { ensureSeedPlaybooks } from '../ai/index.js';
 import { changeLeadStatus } from '../db/index.js';
 import { authCookie, buildTestApp, seedAgent, seedLead, type TestApp } from '../../test/helpers.js';
@@ -32,8 +33,8 @@ async function setup() {
   };
 }
 
-// The Dubai date now: events written by the setup carry the current time.
-const today = () => new Date(Date.now() + 4 * 3_600_000).toISOString().slice(0, 10);
+// The practice date now: events written by the setup carry the current time.
+const today = () => localParts(new Date(), PRACTICE_TIME_ZONE).date;
 const RANGE = () => `?from=${today()}&to=${today()}`;
 
 describe('access', () => {

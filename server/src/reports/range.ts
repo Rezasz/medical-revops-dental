@@ -1,5 +1,9 @@
-// Dubai is UTC+4 all year (no DST), so a Dubai day D is [D 00:00+04:00, D+1 00:00+04:00). Stored
-// times are toISOString() strings of the same shape, so plain string comparison orders them.
+// A practice day D is [D 00:00, D+1 00:00) on the wall clock of PRACTICE_TIME_ZONE (Phoenix: UTC−7, no DST,
+// so 07:00Z to 07:00Z). Stored times are toISOString() strings of the same shape, so plain string comparison
+// orders them.
+
+import { PRACTICE_TIME_ZONE } from '../contracts.js';
+import { zonedInstant } from '../lib/time.js';
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 86_400_000;
@@ -19,9 +23,9 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((new Date(`${to}T00:00:00Z`).getTime() - new Date(`${from}T00:00:00Z`).getTime()) / DAY_MS) + 1;
 }
 
-/** UTC instant of Dubai midnight at the start of `day`. */
-export function dubaiDayStart(day: string): string {
-  return new Date(`${day}T00:00:00+04:00`).toISOString();
+/** UTC instant of practice midnight at the start of `day`. */
+export function practiceDayStart(day: string): string {
+  return zonedInstant(day, '00:00', PRACTICE_TIME_ZONE).toISOString();
 }
 
 export interface Range {
@@ -34,7 +38,7 @@ export interface Range {
   end: string;
   prevStart: string;
   prevEnd: string;
-  /** every Dubai day in the range */
+  /** every practice day in the range */
   days: string[];
 }
 
@@ -47,10 +51,10 @@ export function makeRange(from: string, to: string): Range {
     to,
     prev_from,
     prev_to,
-    start: dubaiDayStart(from),
-    end: dubaiDayStart(addDays(to, 1)),
-    prevStart: dubaiDayStart(prev_from),
-    prevEnd: dubaiDayStart(from),
+    start: practiceDayStart(from),
+    end: practiceDayStart(addDays(to, 1)),
+    prevStart: practiceDayStart(prev_from),
+    prevEnd: practiceDayStart(from),
     days: Array.from({ length: n }, (_, i) => addDays(from, i)),
   };
 }

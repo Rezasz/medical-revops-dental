@@ -1,6 +1,6 @@
-import { VOICE_NOTE_TAG, type LeadSource, type LeadStatus } from '@contracts';
+import { PRACTICE_TIME_ZONE, VOICE_NOTE_TAG, type LeadSource, type LeadStatus } from '@contracts';
 
-const TZ = 'Asia/Dubai';
+const TZ = PRACTICE_TIME_ZONE;
 
 export const STATUS_LABELS: Record<LeadStatus, string> = {
   new: 'New',
@@ -42,7 +42,7 @@ export function initials(name: string | null | undefined): string {
   return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts.at(-1)?.[0] ?? '') : '')).toUpperCase();
 }
 
-/** "14:05" today, "Mon 14:05" this week, else "12 Oct" — in Dubai time. */
+/** "14:05" today, "Mon 14:05" this week, else "12 Oct" — in practice time. */
 export function shortTime(iso: string | null | undefined, now: Date = new Date()): string {
   if (!iso) return '';
   const d = new Date(iso);
@@ -55,7 +55,7 @@ export function shortTime(iso: string | null | undefined, now: Date = new Date()
   return d.toLocaleDateString('en-GB', { timeZone: TZ, day: 'numeric', month: 'short' });
 }
 
-/** Full Dubai date and time, e.g. "24 Oct 2026, 17:21". */
+/** Full practice date and time, e.g. "24 Oct 2026, 17:21". */
 export function fullTime(iso: string | null | undefined): string {
   if (!iso) return '';
   return new Date(iso).toLocaleString('en-GB', {
@@ -83,8 +83,8 @@ export function percent(ratio: number | null | undefined): string {
   return `${Math.round(ratio * 100)}%`;
 }
 
-/** Today's date in Dubai as YYYY-MM-DD. */
-export function dubaiToday(now: Date = new Date()): string {
+/** Today's date in the practice's time zone as YYYY-MM-DD. */
+export function practiceToday(now: Date = new Date()): string {
   return now.toLocaleDateString('en-CA', { timeZone: TZ });
 }
 

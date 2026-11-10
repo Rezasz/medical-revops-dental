@@ -8,6 +8,7 @@ import type { Logger } from '../deps.js';
 import { phoneDigits } from '../lib/phone.js';
 import { chatKindOf, jidServer, phoneFromPnJid } from './jid.js';
 import type { SocketFactory, SocketFactoryArgs, WaSocket } from './socket.js';
+import { fromRealMs, realNowMs } from '../lib/clock.js';
 
 type Sock = ReturnType<typeof makeWASocket>;
 
@@ -187,7 +188,7 @@ export async function normalise(sock: ResolveSurface, owner: WaInbound['owner'],
     from_me: m.key.fromMe === true,
     text,
     media_kind: media,
-    timestamp: new Date(seconds > 0 ? seconds * 1000 : Date.now()).toISOString(),
+    timestamp: fromRealMs(seconds > 0 ? seconds * 1000 : realNowMs()).toISOString(),
     // Only a lead's own voice note on the business number: agents' phones are observed, never downloaded from.
     ...(media === 'audio' && owner === 'business' && m.key.fromMe !== true ? { audio: audioOf(sock, m, content.audioMessage) } : {}),
   };

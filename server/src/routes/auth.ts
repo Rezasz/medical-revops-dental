@@ -4,6 +4,7 @@ import type { AdminLoginRequest, AgentLoginRequest, MeResponse, Ok } from '../co
 import { getAgent } from '../db/agents.js';
 import type { AppDeps } from '../deps.js';
 import { requireUser, sendError } from '../http.js';
+import { realNowMs } from '../lib/clock.js';
 
 // Per IP. Agent PINs are also capped per number by the lockout in auth/pins.ts.
 const LOGIN_RATE_LIMIT = { max: 10, timeWindow: '1 minute' };
@@ -43,7 +44,7 @@ export async function authRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
         // Unknown number, wrong PIN, voided PIN and inactive agent share one answer. Lock and void
         // messages need five wrong PINs on a real number first; see the LD-2 report for why that is acceptable.
         if (check.reason === 'locked') {
-          const minutes = Math.max(1, Math.ceil((Date.parse(check.until) - Date.now()) / 60_000));
+          const minutes = Math.max(1, Math.ceil((Date.parse(check.until) - realNowMs()) / 60_000));
           return sendError(reply, 423, 'locked', `Too many wrong PINs. Try again in ${minutes} minutes.`);
         }
         if (check.reason === 'voided') {

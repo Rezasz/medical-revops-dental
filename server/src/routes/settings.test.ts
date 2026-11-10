@@ -156,16 +156,16 @@ describe('PUT /api/settings/ignore-numbers', () => {
       method: 'PUT',
       url: '/api/settings/ignore-numbers',
       headers: { cookie },
-      payload: { numbers: ['050 123 4567', '+971501234567', '00971 52 000 1111'] },
+      payload: { numbers: ['(602) 555-0142', '+16025550142', '001 480 555 0111'] },
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json<SettingsResponse>().ignore_numbers).toEqual(['+971501234567', '+971520001111']);
-    expect(getSettings(t.db).ignore_numbers).toEqual(['+971501234567', '+971520001111']);
+    expect(res.json<SettingsResponse>().ignore_numbers).toEqual(['+16025550142', '+14805550111']);
+    expect(getSettings(t.db).ignore_numbers).toEqual(['+16025550142', '+14805550111']);
   });
 
   it('rejects an invalid number and saves nothing', async () => {
     const { t, cookie } = await admin();
-    const res = await t.app.inject({ method: 'PUT', url: '/api/settings/ignore-numbers', headers: { cookie }, payload: { numbers: ['0501234567', '12ab'] } });
+    const res = await t.app.inject({ method: 'PUT', url: '/api/settings/ignore-numbers', headers: { cookie }, payload: { numbers: ['(602) 555-0142', '12ab'] } });
     expect(res.statusCode).toBe(400);
     expect(res.json()).toMatchObject({ error: 'invalid_number', message: expect.stringContaining('12ab') });
     expect(getSettings(t.db).ignore_numbers).toEqual([]);
@@ -173,7 +173,8 @@ describe('PUT /api/settings/ignore-numbers', () => {
 
   it('an empty list clears the ignore list', async () => {
     const { t, cookie } = await admin();
-    await t.app.inject({ method: 'PUT', url: '/api/settings/ignore-numbers', headers: { cookie }, payload: { numbers: ['0501234567'] } });
+    const seeded = await t.app.inject({ method: 'PUT', url: '/api/settings/ignore-numbers', headers: { cookie }, payload: { numbers: ['(602) 555-0142'] } });
+    expect(seeded.json<SettingsResponse>().ignore_numbers).toEqual(['+16025550142']);
     const res = await t.app.inject({ method: 'PUT', url: '/api/settings/ignore-numbers', headers: { cookie }, payload: { numbers: [] } });
     expect(res.json<SettingsResponse>().ignore_numbers).toEqual([]);
   });

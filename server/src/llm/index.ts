@@ -10,6 +10,7 @@ import type {
 } from '../contracts.js';
 import { getSettings } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
+import { realNowMs } from '../lib/clock.js';
 
 export const DEEPINFRA_BASE_URL = 'https://api.deepinfra.com/v1/openai';
 
@@ -150,7 +151,7 @@ export function createChatModel(deps: AppDeps, opts: ChatModelOptions = {}): Cha
     },
 
     async check(provider, model): Promise<CheckResult> {
-      const started = Date.now();
+      const started = realNowMs();
       try {
         await run(
           {
@@ -162,7 +163,7 @@ export function createChatModel(deps: AppDeps, opts: ChatModelOptions = {}): Cha
           },
           0,
         );
-        return { ok: true, latency_ms: Date.now() - started };
+        return { ok: true, latency_ms: realNowMs() - started };
       } catch (err) {
         return { ok: false, error: scrub(err) };
       }

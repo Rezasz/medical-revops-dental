@@ -6,6 +6,7 @@ import { getAgentRow } from '../db/agents.js';
 import { parseJson, tx, type Db } from '../db/core.js';
 import type { AppDeps } from '../deps.js';
 import { normalisePhone } from '../lib/phone.js';
+import { realNowMs } from '../lib/clock.js';
 
 export const PIN_BCRYPT_ROUNDS = 10;
 /** Wrong PINs in a row that lock the agent (spec §5). */
@@ -71,7 +72,7 @@ const PIN_STATE = 'SELECT id, pin_hash, pin_failed_count, pin_locked_until, pin_
  * Agent sign-in check with the lockout rules of spec §5. `now` is the clock seam for tests.
  * Status changes are not involved, so this writes the agents PIN columns directly.
  */
-export async function verifyAgentPin(db: Db, whatsapp: string, pin: string, now: () => Date = () => new Date()): Promise<PinCheck> {
+export async function verifyAgentPin(db: Db, whatsapp: string, pin: string, now: () => Date = () => new Date(realNowMs())): Promise<PinCheck> {
   const phone = normalisePhone(whatsapp);
   const agent = phone ? (db.prepare(`${PIN_STATE} WHERE whatsapp = ?`).get(phone) as PinState | undefined) : undefined;
   if (!agent || agent.active !== 1 || agent.pin_hash === null) {

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { SessionUser } from '../contracts.js';
 import { listPushSubscriptions, savePushSubscription, type Db } from '../db/index.js';
-import { captureLogger, makeDeps, seedAgent, seedLead, type TestDeps, type TmpDb } from '../../test/helpers.js';
+import { captureLogger, freezeClock, makeDeps, seedAgent, seedLead, type TestDeps, type TmpDb } from '../../test/helpers.js';
+import { setDemoOffsetMs } from '../lib/clock.js';
 import { allowedEndpoint, createNotifier, type PushSend, type PushTransport } from './index.js';
 
 let tmp: TmpDb | undefined;
@@ -118,6 +119,20 @@ describe('allowedEndpoint', () => {
     expect(allowedEndpoint('https://FCM.googleapis.com/x')).toBe(true);
     for (const bad of ['https://fcm.googleapis.com.evil.test/x', 'https://evil.test/#@fcm.googleapis.com', 'https://.notify.windows.com/x', 'ftp://fcm.googleapis.com/x']) {
       expect(allowedEndpoint(bad), bad).toBe(false);
+    }
+  });
+});
+
+describe('push subscriptions', () => {
+  it('stamps created_at from the practice clock, not from the database default', () => {
+    const restore = freezeClock('2026-11-10T14:00:00.000Z');
+    try {
+      const deps = setup();
+      setDemoOffsetMs(3 * 86_400_000);
+      device(deps.db, { role: 'admin' }, 'https://push.example.test/a');
+      expect(deps.db.prepare('SELECT created_at FROM push_subscriptions').pluck().get()).toBe('2026-11-13T14:00:00.000Z');
+    } finally {
+      restore();
     }
   });
 });

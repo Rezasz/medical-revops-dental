@@ -3,15 +3,24 @@ import { anyPhone, normalisePhone, waLink } from './phone.js';
 
 describe('normalisePhone', () => {
   it.each([
-    ['0501234567', '+971501234567'],
-    ['050 123 4567', '+971501234567'],
-    ['050-123-4567', '+971501234567'],
+    ['(602) 555-0142', '+16025550142'],
+    ['602-555-0142', '+16025550142'],
+    ['602.555.0142', '+16025550142'],
+    ['6025550142', '+16025550142'],
+    ['16025550142', '+16025550142'],
+    ['+1 602 555 0142', '+16025550142'],
+    ['+16025550142', '+16025550142'],
+    ['001 602 555 0142', '+16025550142'],
+    ['(480) 555-0199', '+14805550199'],
+  ])('US formats give one E.164: %s as %s', (input, expected) => {
+    expect(normalisePhone(input)).toBe(expected);
+  });
+
+  it.each([
     ['+971 50 123 4567', '+971501234567'],
     ['00971501234567', '+971501234567'],
     ['971501234567', '+971501234567'],
-    ['501234567', '+971501234567'],
-    ['04 345 6789', '+97143456789'],
-  ])('reads UAE number %s as %s', (input, expected) => {
+  ])('still reads a WhatsApp-style international number %s as %s', (input, expected) => {
     expect(normalisePhone(input)).toBe(expected);
   });
 
@@ -27,22 +36,41 @@ describe('normalisePhone', () => {
     expect(normalisePhone(input)).toBe(expected);
   });
 
-  it.each([[''], ['   '], ['abc'], ['123'], ['+971 12'], [null], [undefined]])('rejects %s', (input) => {
+  // Ten bare digits are a US number or nothing; a person typing digits must not silently become a foreign number.
+  it.each([['4930123456'], ['3912345678'], ['4420794600']])('ten bare digits that are no US number are rejected: %s', (input) => {
+    expect(normalisePhone(input)).toBeNull();
+  });
+
+  it('eleven or more bare digits keep the country-code reading', () => {
+    expect(normalisePhone('4930123456789')).toBe('+4930123456789');
+    expect(normalisePhone('447911123456')).toBe('+447911123456');
+    expect(normalisePhone('16025550142')).toBe('+16025550142');
+  });
+
+  it.each([[''], ['   '], ['abc'], ['call me'], ['12345'], ['123'], ['+971 12'], ['0501234567'], [null], [undefined]])('junk is rejected: %s', (input) => {
     expect(normalisePhone(input)).toBeNull();
   });
 
   it.each([
     ['009713669087', '+9713669087'],
     ['+971 366 9087', '+9713669087'],
-    ['9713669087', '+9713669087'],
   ])('keeps number %s the phone library does not know as %s', (input, expected) => {
     expect(normalisePhone(input)).toBeNull();
     expect(anyPhone(input)).toBe(expected);
   });
 
+  it('a bare ten-digit number is a US number first: 971 is an Oregon area code', () => {
+    expect(normalisePhone('9713669087')).toBe('+19713669087');
+  });
+
+  it('anyPhone does not turn ten bare digits that are no US number into a foreign one', () => {
+    expect(anyPhone('4930123456')).toBeNull();
+    expect(anyPhone('+49 30 123456')).toBe('+4930123456');
+  });
+
   it('reads known numbers as normalisePhone does', () => {
     expect(anyPhone('00971523669087')).toBe('+971523669087');
-    expect(anyPhone('050 123 4567')).toBe('+971501234567');
+    expect(anyPhone('(602) 555-0142')).toBe('+16025550142');
   });
 
   it.each([[''], ['abc'], ['123456'], ['0123456'], ['+0123456789'], ['+1234567890123456'], [null]])('anyPhone rejects %s', (input) => {
@@ -50,6 +78,6 @@ describe('normalisePhone', () => {
   });
 
   it('builds wa.me links from digits', () => {
-    expect(waLink('+971501234567')).toBe('https://wa.me/971501234567');
+    expect(waLink('+16025550142')).toBe('https://wa.me/16025550142');
   });
 });

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ensureSeedPlaybooks } from '../../server/src/ai/index.js';
 import { buildApp } from '../../server/src/app.js';
-import type { ChatRequest, ChatResponse, ReportOverview } from '../../server/src/contracts.js';
+import { PRACTICE_TIME_ZONE, type ChatRequest, type ChatResponse, type ReportOverview } from '../../server/src/contracts.js';
 import { setSetting } from '../../server/src/db/index.js';
 import { wireServices } from '../../server/src/services.js';
 import { fakeSocketFactory } from '../../server/src/wa/fake-socket.js';
@@ -58,8 +58,8 @@ function scriptedModel(req: ChatRequest, index: number): ChatResponse {
   return { content: 'Thank you Omar, a colleague will message you shortly.', tool_calls: [] };
 }
 
-function dubaiToday(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
+function practiceToday(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: PRACTICE_TIME_ZONE }).format(new Date());
 }
 
 describe('smoke', () => {
@@ -146,7 +146,7 @@ describe('smoke', () => {
 
     // 4. Reports count one qualified lead.
     vi.useRealTimers();
-    const today = dubaiToday();
+    const today = practiceToday();
     const overview = (await app.inject({ url: `/api/reports/overview?from=${today}&to=${today}`, headers: { cookie: admin } })).json() as ReportOverview;
     expect(overview.leads.value).toBe(1);
     expect(overview.qualified.value).toBe(1);

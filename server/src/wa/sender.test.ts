@@ -216,10 +216,10 @@ describe('sendToNumber', () => {
   it('sends without storing anything', async () => {
     c = await setup();
     // A lead with this very number exists: the text must still not be stored on it.
-    const lead = seedLead(c.tmp.db, { phone: '+971501234567' });
-    const res = await c.sender.sendToNumber('0501234567', 'Your PIN is 1234');
+    const lead = seedLead(c.tmp.db, { phone: '+16025550142' });
+    const res = await c.sender.sendToNumber('(602) 555-0142', 'Your PIN is 1234');
     expect(res.ok).toBe(true);
-    expect(c.socket.sent[0]).toMatchObject({ phone: '+971501234567', text: 'Your PIN is 1234' });
+    expect(c.socket.sent[0]).toMatchObject({ phone: '+16025550142', text: 'Your PIN is 1234' });
     expect(c.tmp.db.prepare('SELECT COUNT(*) FROM messages').pluck().get()).toBe(0);
     expect(listMessages(c.tmp.db, lead.id)).toEqual([]);
     expect(c.sentIds.has((res as { wa_message_id: string }).wa_message_id)).toBe(true);

@@ -29,9 +29,9 @@ describe('format', () => {
     expect(duration(90000)).toBe('1d 1h');
     expect(duration(null)).toBe('–');
   });
-  it('shortTime uses Dubai time', () => {
+  it('shortTime uses Phoenix time', () => {
     const now = new Date('2026-10-24T10:00:00.000Z');
-    expect(shortTime('2026-10-24T09:05:00.000Z', now)).toBe('13:05');
+    expect(shortTime('2026-10-24T09:05:00.000Z', now)).toBe('02:05');
     expect(shortTime('2026-10-01T09:05:00.000Z', now)).toBe('1 Oct');
   });
 });

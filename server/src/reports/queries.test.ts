@@ -7,7 +7,7 @@ import { agentCard, agentRows, overview } from './queries.js';
 import { makeRange } from './range.js';
 
 // Real SQLite file; events are written through changeLeadStatus with the clock pinned to the
-// moment each event should have happened. Times are UTC; Dubai = UTC+4.
+// moment each event should have happened. Times are UTC; the practice day is Phoenix, UTC−7 all year, so a day runs 07:00Z to 07:00Z.
 let tmp: TmpDb;
 let db: Db;
 
@@ -75,22 +75,22 @@ function seedWorld() {
   step(C.id, '12 06:30:00', 'qualified', 'ai');
   step(C.id, '12 06:30:10', 'handed_over', 'system', bob.id);
 
-  // D: 23:59:59 Dubai on the last day (counts). E: 00:00:00 Dubai the day after (does not).
-  const D = lead('16 19:59:59', { category: 'offplan' });
-  lead('16 20:00:00', { category: 'offplan' });
-  // G: exactly 00:00:00 Dubai on the first day (counts); unknown category.
-  const G = lead('09 20:00:00');
+  // D: 23:59:59 Phoenix on the last day (counts). E: 00:00:00 Phoenix the day after (does not).
+  const D = lead('17 06:59:59', { category: 'offplan' });
+  lead('17 07:00:00', { category: 'offplan' });
+  // G: exactly 00:00:00 Phoenix on the first day (counts); unknown category.
+  const G = lead('10 07:00:00');
   // I: qualified, parked in needs_agent right now.
   const I = lead('14 05:00:00', { category: 'secondary' });
   step(I.id, '14 05:00:30', 'chatting', 'ai');
   step(I.id, '14 05:10:00', 'qualified', 'ai');
   step(I.id, '14 05:10:01', 'needs_agent', 'system');
 
-  // Previous period. F: 23:59:59 Dubai on 9 Oct, qualified, first reply 20 s.
-  const F = lead('09 19:59:59', { category: 'offplan', source: 'bayut' });
-  say(F.id, '09 20:00:00', 'lead');
-  say(F.id, '09 20:00:20', 'ai');
-  step(F.id, '09 20:05:00', 'qualified', 'ai');
+  // Previous period. F: 23:59:59 Phoenix on 9 Oct, qualified, first reply 20 s.
+  const F = lead('10 06:59:59', { category: 'offplan', source: 'bayut' });
+  say(F.id, '10 07:00:00', 'lead');
+  say(F.id, '10 07:00:20', 'ai');
+  step(F.id, '10 07:05:00', 'qualified', 'ai');
   // K: handed to Bob before the range and never contacted (the oldest waiting lead).
   const K = lead('09 10:00:00', { category: 'offplan', source: 'bayut' });
   step(K.id, '09 10:30:00', 'qualified', 'ai');
@@ -100,10 +100,10 @@ function seedWorld() {
 }
 
 describe('overview', () => {
-  it('counts leads per range with Dubai day edges, and the previous period beside it', () => {
+  it('counts leads per range with practice day edges, and the previous period beside it', () => {
     seedWorld();
     const o = overview(db, R, {});
-    // A B C D G I in range; E (00:00 Dubai on the 17th) is out. F and K are the previous period.
+    // A B C D G I in range; E (00:00 Phoenix on the 17th) is out. F and K are the previous period.
     expect(o.leads).toEqual({ value: 6, previous: 2 });
     expect(o.qualified).toEqual({ value: 4, previous: 2 });
     expect(o.qualification_rate.value).toBeCloseTo(4 / 6);
@@ -196,18 +196,18 @@ describe('overview', () => {
     expect(overview(db, R, {}).median_first_reply_s.value).toBe(25);
   });
 
-  it('buckets per_day by Dubai day, one row per day of the range', () => {
+  it('buckets per_day by practice day, one row per day of the range', () => {
     seedWorld();
     const days = overview(db, R, {}).per_day;
     expect(days).toHaveLength(7);
     expect(days.map((d) => [d.date, d.leads, d.qualified])).toEqual([
-      ['2026-10-10', 2, 1], // A (08:00Z) and G (00:00 Dubai)
-      ['2026-10-11', 1, 1],
-      ['2026-10-12', 1, 1],
-      ['2026-10-13', 0, 0],
-      ['2026-10-14', 1, 1],
+      ['2026-10-10', 2, 1], // A (08:00Z) and G (00:00 Phoenix)
+      ['2026-10-11', 2, 2], // B, and C at 23:00 Phoenix (06:00Z on the 12th)
+      ['2026-10-12', 0, 0],
+      ['2026-10-13', 1, 1], // I at 22:00 Phoenix (05:00Z on the 14th)
+      ['2026-10-14', 0, 0],
       ['2026-10-15', 0, 0],
-      ['2026-10-16', 1, 0], // D at 23:59:59 Dubai
+      ['2026-10-16', 1, 0], // D at 23:59:59 Phoenix
     ]);
   });
 
@@ -330,7 +330,7 @@ describe('agents', () => {
     }
   });
 
-  it('builds one agent card with leads assigned per Dubai day', () => {
+  it('builds one agent card with leads assigned per practice day', () => {
     const w = seedWorld();
     const card = agentCard(db, w.alice.id, R, {}, NOW)!;
     expect(card.assigned).toBe(2);

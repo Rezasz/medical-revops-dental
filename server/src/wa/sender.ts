@@ -4,6 +4,7 @@ import { getLead, insertMessage, setAttention } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
 import { anyPhone } from '../lib/phone.js';
 import type { WaSocket } from './socket.js';
+import { realNowMs } from '../lib/clock.js';
 
 /** Ids of messages this app sent, so the fromMe echo is not mistaken for the admin typing. */
 export interface SentIds {
@@ -71,7 +72,7 @@ export function createWaSender(deps: AppDeps, status: WaSender['status'], opts: 
 
   /** One send at a time, in order: the limits are only sound if nothing else can slip in between. */
   async function deliver(phone: string, text: string): Promise<SendResult> {
-    for (let wait = waitFor(phone, Date.now()); wait > 0; wait = waitFor(phone, Date.now())) {
+    for (let wait = waitFor(phone, realNowMs()); wait > 0; wait = waitFor(phone, realNowMs())) {
       await sleep(wait);
       if (stopped) return { ok: false, error: 'send_failed' };
     }
@@ -84,7 +85,7 @@ export function createWaSender(deps: AppDeps, status: WaSender['status'], opts: 
       await socket.sendTyping(phone);
       await sleep(typingMin + random() * (typingMax - typingMin));
       if (stopped) throw new Error('stopped');
-      const at = Date.now();
+      const at = realNowMs();
       await socket.sendText(phone, text, id);
       sentAt.push(at);
       lastToChat.set(phone, at);

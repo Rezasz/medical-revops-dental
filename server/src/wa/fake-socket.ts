@@ -2,6 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { WaOwner } from '../contracts.js';
+import { realNowMs } from '../lib/clock.js';
 import type { SocketEvent, SocketFactory, SocketFactoryArgs, WaSocket } from './socket.js';
 
 export class FakeSocket implements WaSocket {
@@ -23,13 +24,13 @@ export class FakeSocket implements WaSocket {
   async sendText(phone: string, text: string, id: string): Promise<void> {
     this.sendAttempts += 1;
     if (this.args.readOnly) throw new Error('read_only_socket');
-    this.sent.push({ phone, text, id, at: Date.now() });
+    this.sent.push({ phone, text, id, at: realNowMs() });
   }
 
   async sendTyping(phone: string): Promise<void> {
     this.sendAttempts += 1;
     if (this.args.readOnly) throw new Error('read_only_socket');
-    this.typing.push({ phone, at: Date.now() });
+    this.typing.push({ phone, at: realNowMs() });
   }
 
   async isOnWhatsApp(phone: string): Promise<boolean> {

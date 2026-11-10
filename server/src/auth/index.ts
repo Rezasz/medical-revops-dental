@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { SessionUser } from '../contracts.js';
-import { nowIso } from '../db/core.js';
+import { realNowMs } from '../lib/clock.js';
 import type { AppDeps } from '../deps.js';
 import { sessionIdFrom } from './sessions.js';
 
@@ -21,7 +21,7 @@ export async function registerAuth(app: FastifyInstance, deps: AppDeps): Promise
     req.user = null;
     const id = sessionIdFrom(req);
     if (!id) return;
-    const row = find.get(id, nowIso()) as { role: 'admin' | 'agent'; agent_id: number | null } | undefined;
+    const row = find.get(id, new Date(realNowMs()).toISOString()) as { role: 'admin' | 'agent'; agent_id: number | null } | undefined;
     if (!row) return;
     const user: SessionUser | null =
       row.role === 'admin' ? { role: 'admin' } : row.agent_id !== null ? { role: 'agent', agent_id: row.agent_id } : null;

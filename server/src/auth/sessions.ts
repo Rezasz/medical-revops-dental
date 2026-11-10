@@ -3,6 +3,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { SESSION_COOKIE, type SessionUser } from '../contracts.js';
 import type { Db } from '../db/core.js';
 import type { Env } from '../env.js';
+import { realNowMs } from '../lib/clock.js';
 
 const DAY_MS = 86_400_000;
 export const ADMIN_SESSION_MS = 7 * DAY_MS;
@@ -23,7 +24,8 @@ function cookieOptions(env: Pick<Env, 'NODE_ENV'>) {
 /** Creates a sessions row and sets the signed cookie. Replaces the session the browser already had. */
 export function startSession(db: Db, env: Pick<Env, 'NODE_ENV'>, req: FastifyRequest, reply: FastifyReply, user: SessionUser): void {
   const ttlMs = user.role === 'admin' ? ADMIN_SESSION_MS : AGENT_SESSION_MS;
-  const now = Date.now();
+  // Real time: a demo-time jump must never expire a session.
+  const now = realNowMs();
   const id = randomBytes(32).toString('base64url');
   const previous = sessionIdFrom(req);
   if (previous) db.prepare('DELETE FROM sessions WHERE id = ?').run(previous);

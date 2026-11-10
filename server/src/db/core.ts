@@ -1,9 +1,11 @@
 import type Database from 'better-sqlite3';
+import { nowIso as clockNowIso } from '../lib/clock.js';
 
 export type Db = Database.Database;
 
+/** Practice time as an ISO string: delegates to the clock, so the demo offset applies to every stamp. */
 export function nowIso(): string {
-  return new Date().toISOString();
+  return clockNowIso();
 }
 
 /**

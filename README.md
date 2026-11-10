@@ -50,6 +50,7 @@ without printing any values. `.env` is never committed, and `.env.example` ships
 | `LLM_PROVIDER`, `LLM_MODEL` | First-boot defaults (`openai` or `deepinfra`); Settings changes them afterwards |
 | `MCP_SERVERS` | Optional (default `[]`): a JSON array of `{"name","url","headers"}` MCP servers |
 | `MCP_TOOLS` | Optional: comma-separated `{server}__{tool}` names the AI may use. Blank offers every tool. Production lists the read tools of the `inventory` server and leaves out `start_crawl` |
+| `DATA_MODE` | Optional, default and only value `fictional`: the app holds fictional patients only. Leave it unset or `fictional`; a blank or any other value stops the server |
 | `AI_PAUSE_HOURS` | Optional, default 12: how long the AI stays quiet after an admin message |
 | `WEB_DIST` | Optional: the folder with the built web app (Docker sets `/app/web/dist`) |
 

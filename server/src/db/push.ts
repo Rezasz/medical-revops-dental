@@ -1,5 +1,5 @@
 import { CLOSED_STATUSES, type SessionUser } from '../contracts.js';
-import { parseJson, type Db } from './core.js';
+import { nowIso, parseJson, type Db } from './core.js';
 
 export interface PushSubscriptionRow {
   endpoint: string;
@@ -32,9 +32,9 @@ function owner(user: SessionUser): [role: string, agentId: number | null] {
 export function savePushSubscription(db: Db, user: SessionUser, sub: PushSubscriptionRow): void {
   const [role, agentId] = owner(user);
   db.prepare(
-    `INSERT INTO push_subscriptions (endpoint, p256dh, auth, role, agent_id) VALUES (?, ?, ?, ?, ?)
+    `INSERT INTO push_subscriptions (endpoint, p256dh, auth, role, agent_id, created_at) VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT (endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, role = excluded.role, agent_id = excluded.agent_id`,
-  ).run(sub.endpoint, sub.p256dh, sub.auth, role, agentId);
+  ).run(sub.endpoint, sub.p256dh, sub.auth, role, agentId, nowIso());
 }
 
 /** Only the owner's own row: another user cannot switch off someone else's device. */

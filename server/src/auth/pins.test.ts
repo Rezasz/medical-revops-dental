@@ -219,8 +219,8 @@ describe('issuePin', () => {
 
 describe('verifyAgentPin', () => {
   it('accepts the right PIN for the number in any common format', async () => {
-    const agent = seedAgent(deps.db, { whatsapp: '+971501234567', pin_hash: hash('0042') });
-    for (const input of ['+971501234567', '050 123 4567', '00971501234567', '971501234567']) {
+    const agent = seedAgent(deps.db, { whatsapp: '+16025550142', pin_hash: hash('0042') });
+    for (const input of ['+16025550142', '(602) 555-0142', '001 602 555 0142', '16025550142', '6025550142']) {
       expect(await verifyAgentPin(deps.db, input, '0042'), input).toEqual({ ok: true, agent_id: agent.id });
     }
   });
@@ -231,7 +231,7 @@ describe('verifyAgentPin', () => {
     const inactive = seedAgent(deps.db, { pin_hash: hash('1234'), active: false });
     const cases: [string, string][] = [
       [good.whatsapp, '9999'],
-      ['+971509999999', '1234'],
+      ['+16025559999', '1234'],
       ['not a number', '1234'],
       [voided.whatsapp, '1234'],
       [inactive.whatsapp, '1234'],

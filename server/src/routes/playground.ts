@@ -4,6 +4,7 @@ import type { PlaygroundCallResponse, PlaygroundToolsResponse, PlaygroundTranscr
 import { getSettings } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
 import { requireAdmin, sendError } from '../http.js';
+import { realNowMs } from '../lib/clock.js';
 
 const CALL_TIMEOUT_MS = 30_000;
 const TRANSCRIBE_TIMEOUT_MS = 60_000;
@@ -42,14 +43,14 @@ export async function playgroundRoutes(app: FastifyInstance, deps: AppDeps): Pro
       const { name } = body.data;
       // Only what list() offers: tools outside the MCP_TOOLS allowlist stay uncallable here too.
       if (!deps.tools.list().some((t) => t.name === name)) return sendError(reply, 404, 'not_found', 'unknown tool');
-      const started = Date.now();
+      const started = realNowMs();
       try {
         const result = await deps.tools.call(name, body.data.arguments, AbortSignal.timeout(CALL_TIMEOUT_MS));
-        const ms = Date.now() - started;
+        const ms = realNowMs() - started;
         req.log.info({ tool: name, ok: true, ms }, 'playground tool call');
         return { ok: true, result, ms };
       } catch (err) {
-        const ms = Date.now() - started;
+        const ms = realNowMs() - started;
         // Errors from the real client are already scrubbed of server headers; they go to the admin only.
         req.log.info({ tool: name, ok: false, ms }, 'playground tool call');
         return { ok: false, error: err instanceof Error ? err.message : String(err), ms };
@@ -65,15 +66,15 @@ export async function playgroundRoutes(app: FastifyInstance, deps: AppDeps): Pro
       if (!body.success) return invalid(reply, body.error);
       const audio = Buffer.from(body.data.audio_base64, 'base64');
       if (audio.length > AUDIO_MAX_BYTES) return sendError(reply, 400, 'invalid_request', 'audio is larger than 5 MB');
-      const started = Date.now();
+      const started = realNowMs();
       try {
         const text = await deps.chatModel.transcribe(audio, body.data.mime, AbortSignal.timeout(TRANSCRIBE_TIMEOUT_MS));
-        const ms = Date.now() - started;
+        const ms = realNowMs() - started;
         // Never the transcript: it is what a person said.
         req.log.info({ ok: true, ms, bytes: audio.length }, 'playground transcription');
         return { ok: true, text, ms };
       } catch (err) {
-        const ms = Date.now() - started;
+        const ms = realNowMs() - started;
         req.log.info({ ok: false, ms, bytes: audio.length }, 'playground transcription');
         return { ok: false, error: err instanceof Error ? err.message : String(err), ms };
       }

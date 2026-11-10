@@ -1,5 +1,6 @@
 import {
   FUNNEL_STAGES,
+  PRACTICE_TIME_ZONE,
   SOURCES,
   type AgentCardData,
   type AgentReportRow,
@@ -12,8 +13,10 @@ import {
 import type { Db } from '../db/core.js';
 import { listPlaybooks } from '../db/playbooks.js';
 import { median, type Range } from './range.js';
+import { now as clockNow } from '../lib/clock.js';
+import { localParts } from '../lib/time.js';
 
-// Plain SQL over leads, messages and lead_events, always with a Dubai-day half-open window
+// Plain SQL over leads, messages and lead_events, always with a practice-day half-open window
 // [start, end) on ISO strings. Times that need a difference or a median are selected per lead
 // and combined in TypeScript.
 
@@ -22,10 +25,9 @@ export interface ReportFilters {
   source?: LeadSource;
 }
 
-const DUBAI_OFFSET_MS = 4 * 3_600_000;
-
-function dubaiDay(iso: string): string {
-  return new Date(Date.parse(iso) + DUBAI_OFFSET_MS).toISOString().slice(0, 10);
+/** The practice-day (YYYY-MM-DD in PRACTICE_TIME_ZONE) a stored instant falls on. */
+function practiceDay(iso: string): string {
+  return localParts(new Date(iso), PRACTICE_TIME_ZONE).date;
 }
 
 function seconds(fromIso: string, toIso: string): number {
@@ -135,7 +137,7 @@ export function overview(db: Db, range: Range, f: ReportFilters): ReportOverview
 
   const perDay = new Map(range.days.map((d) => [d, { date: d, leads: 0, qualified: 0 }]));
   for (const r of rows) {
-    const day = perDay.get(dubaiDay(r.created_at));
+    const day = perDay.get(practiceDay(r.created_at));
     if (!day) continue;
     day.leads += 1;
     if (r.qualified_at) day.qualified += 1;
@@ -251,7 +253,7 @@ interface AgentName {
 const fullName = (a: AgentName) => `${a.first_name} ${a.last_name}`.trim();
 
 /** One row per active agent, plus inactive agents that have leads in the range or a lead waiting. */
-export function agentRows(db: Db, range: Range, f: ReportFilters, now: Date = new Date()): AgentReportRow[] {
+export function agentRows(db: Db, range: Range, f: ReportFilters, now: Date = clockNow()): AgentReportRow[] {
   const agents = db.prepare('SELECT id, first_name, last_name, active FROM agents').all() as AgentName[];
   const leads = loadAgentLeads(db, range, f);
   const oldest = loadOldestWaiting(db, f);
@@ -262,14 +264,14 @@ export function agentRows(db: Db, range: Range, f: ReportFilters, now: Date = ne
 }
 
 /** The card of one agent; null when the agent does not exist. */
-export function agentCard(db: Db, agentId: number, range: Range, f: ReportFilters, now: Date = new Date()): AgentCardData | null {
+export function agentCard(db: Db, agentId: number, range: Range, f: ReportFilters, now: Date = clockNow()): AgentCardData | null {
   const a = db.prepare('SELECT id, first_name, last_name, active FROM agents WHERE id = ?').get(agentId) as AgentName | undefined;
   if (!a) return null;
   const leads = loadAgentLeads(db, range, f, agentId);
   const row = agentRow(agentId, fullName(a), leads, loadOldestWaiting(db, f, agentId).get(agentId), now);
   const perDay = new Map(range.days.map((d) => [d, { date: d, assigned: 0 }]));
   for (const l of leads) {
-    const day = perDay.get(dubaiDay(l.assigned_at));
+    const day = perDay.get(practiceDay(l.assigned_at));
     if (day) day.assigned += 1;
   }
   return { ...row, per_day: [...perDay.values()] };

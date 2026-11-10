@@ -9,6 +9,7 @@ import {
   type LeadStatus,
 } from '../contracts.js';
 import { nowIso, parseJson, type Db } from './core.js';
+import { nowMs, now as clockNow } from '../lib/clock.js';
 
 export interface LeadRow {
   id: number;
@@ -181,7 +182,7 @@ export function pauseAi(db: Db, leadId: number, until: string, actor: Actor): vo
 }
 
 export function pauseAiForHours(db: Db, leadId: number, hours: number, actor: Actor): void {
-  pauseAi(db, leadId, new Date(Date.now() + hours * 3_600_000).toISOString(), actor);
+  pauseAi(db, leadId, new Date(nowMs() + hours * 3_600_000).toISOString(), actor);
 }
 
 export function resumeAi(db: Db, leadId: number, actor: Actor): void {
@@ -192,12 +193,12 @@ export function resumeAi(db: Db, leadId: number, actor: Actor): void {
   })();
 }
 
-export function isAiPaused(lead: Pick<Lead, 'ai_paused_until'>, now: Date = new Date()): boolean {
+export function isAiPaused(lead: Pick<Lead, 'ai_paused_until'>, now: Date = clockNow()): boolean {
   return lead.ai_paused_until !== null && lead.ai_paused_until > now.toISOString();
 }
 
 /** The single rule for whether the AI may answer a lead (spec §6, §8, §9). */
-export function aiMayReply(lead: Pick<Lead, 'status' | 'ai_paused_until'>, now: Date = new Date()): boolean {
+export function aiMayReply(lead: Pick<Lead, 'status' | 'ai_paused_until'>, now: Date = clockNow()): boolean {
   if ((CLOSED_STATUSES as readonly string[]).includes(lead.status)) return false;
   return !isAiPaused(lead, now);
 }

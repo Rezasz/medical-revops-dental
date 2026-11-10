@@ -13,7 +13,7 @@ import {
 } from './model';
 
 describe('presetRange', () => {
-  it('today is one Dubai day', () => {
+  it('today is one practice day', () => {
     expect(presetRange('today', '2026-10-24')).toEqual({ from: '2026-10-24', to: '2026-10-24' });
   });
   it('7d and 30d end today and include it', () => {

@@ -1,11 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parseEnv } from './env.js';
 
 const valid = {
   ADMIN_USERNAME: 'admin',
   ADMIN_PASSWORD: 'pw',
-  ADMIN_MOBILE: '+971501234567',
-  WA_BUSINESS_NUMBER: '+971507654321',
+  ADMIN_MOBILE: '+16025550123',
+  WA_BUSINESS_NUMBER: '+16025550124',
   SESSION_SECRET: 'x'.repeat(40),
   PUBLIC_URL: 'https://prima.qualibot.pro',
   DATA_DIR: '/data',
@@ -74,9 +76,31 @@ describe('parseEnv', () => {
       return r.ok ? r.env.ADMIN_MOBILE : r.problems.join('; ');
     };
     expect(admin('00971523669087')).toBe('+971523669087');
-    expect(admin('050 123 4567')).toBe('+971501234567');
+    expect(admin('(602) 555-0142')).toBe('+16025550142');
     expect(admin('009713669087')).toBe('+9713669087');
     expect(admin('abc')).toMatch(/^ADMIN_MOBILE/);
+  });
+
+  it('DATA_MODE defaults to fictional and rejects anything else', () => {
+    const ok = parseEnv(valid);
+    expect(ok.ok && ok.env.DATA_MODE).toBe('fictional');
+    const explicit = parseEnv({ ...valid, DATA_MODE: 'fictional' });
+    expect(explicit.ok && explicit.env.DATA_MODE).toBe('fictional');
+    for (const v of ['live', 'real', 'Fictional', 'production']) {
+      const r = parseEnv({ ...valid, DATA_MODE: v });
+      expect(r.ok, v).toBe(false);
+      if (!r.ok) expect(r.problems.some((p) => p.startsWith('DATA_MODE')), v).toBe(true);
+    }
+  });
+
+  it('a blank DATA_MODE stops the boot, and .env.example ships a value that boots', () => {
+    const blank = parseEnv({ ...valid, DATA_MODE: '' });
+    expect(blank.ok).toBe(false);
+    const example = readFileSync(fileURLToPath(new URL('../../.env.example', import.meta.url)), 'utf8');
+    const line = example.split('\n').find((l) => l.startsWith('DATA_MODE='));
+    expect(line, 'DATA_MODE is listed in .env.example').toBeDefined();
+    const shipped = parseEnv({ ...valid, DATA_MODE: line!.slice('DATA_MODE='.length).trim() });
+    expect(shipped.ok && shipped.env.DATA_MODE).toBe('fictional');
   });
 
   it('reads MCP_TOOLS as a comma-separated allowlist, blank meaning every tool', () => {

@@ -29,6 +29,7 @@ import {
 import type { AppDeps } from '../deps.js';
 import { FINAL_REPLY_RULE, buildSystemPrompt, classifierMessages, historyToMessages, looksLikeNote, parseClassifierAnswer, wrapData } from './prompt.js';
 import { createMemoryHost, isLocalTool, localToolDefs, runLocalTool, type ToolHost } from './tools.js';
+import { nowMs } from '../lib/clock.js';
 
 const MAX_TOOL_ROUNDS = 5;
 const TURN_TIMEOUT_MS = 60_000;
@@ -178,7 +179,7 @@ export function createAiEngine(deps: AppDeps, opts: AiEngineOptions = {}): AiEng
         return 'ok: qualified. An agent will contact the lead soon: tell the lead a colleague will be in touch shortly, and keep answering questions meanwhile.';
       },
       async handover(reason: string) {
-        const until = new Date(Date.now() + deps.env.AI_PAUSE_HOURS * 3_600_000).toISOString();
+        const until = new Date(nowMs() + deps.env.AI_PAUSE_HOURS * 3_600_000).toISOString();
         setAttention(deps.db, leadId, `handover_to_admin: ${reason}`);
         pauseAi(deps.db, leadId, until, 'ai');
         host.pausedUntil = until;

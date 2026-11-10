@@ -2,7 +2,7 @@ import { SOURCES, type AgentReportRow, type Category, type LeadSource, type Repo
 import { useState } from 'react';
 import { Link } from '../../app/router';
 import { api } from '../../lib/api';
-import { SOURCE_LABELS, dubaiToday, duration, percent } from '../../lib/format';
+import { SOURCE_LABELS, practiceToday, duration, percent } from '../../lib/format';
 import { typeLabel, useLeadTypes } from '../../lib/leadTypes';
 import { Card, Empty, Field, Notice, Segmented, Select, Spinner } from '../../ui';
 import { AgentCard } from './AgentCard';
@@ -83,7 +83,7 @@ export function ReportsPage() {
   const [source, setSource] = useState<LeadSource | Any>('');
   const types = useLeadTypes();
 
-  const range = preset === 'custom' ? custom : presetRange(preset, dubaiToday());
+  const range = preset === 'custom' ? custom : presetRange(preset, practiceToday());
   const rangeError = preset === 'custom' ? customRangeError(custom.from, custom.to) : null;
   const query: ReportQuery = {
     from: range.from,

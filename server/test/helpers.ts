@@ -46,6 +46,7 @@ import {
   type Db,
 } from '../src/db/index.js';
 import type { AppDeps, Logger } from '../src/deps.js';
+import { realNowMs, setClockForTests } from '../src/lib/clock.js';
 import type { Env } from '../src/env.js';
 
 // ───────────── env, db, logger ─────────────
@@ -68,9 +69,21 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
     MCP_SERVERS: [],
     MCP_TOOLS: undefined,
     AI_PAUSE_HOURS: 12,
+    DATA_MODE: 'fictional',
     WEB_DIST: join(tmpdir(), 'lead-desk-no-web'),
     ...overrides,
   };
+}
+
+/**
+ * Pins the clock to `iso` (practice time and real time alike) and returns the restore, which also zeroes any
+ * demo offset. Call the restore in afterEach.
+ */
+export function freezeClock(iso: string): () => void {
+  const at = Date.parse(iso);
+  if (Number.isNaN(at)) throw new RangeError('freezeClock needs an ISO date-time');
+  setClockForTests(() => at);
+  return () => setClockForTests(null);
 }
 
 export interface TmpDb {
@@ -499,7 +512,7 @@ export function authCookie(app: FastifyInstance, db: Db, user: SessionUser, ttlM
     id,
     user.role,
     user.role === 'agent' ? user.agent_id : null,
-    new Date(Date.now() + ttlMs).toISOString(),
+    new Date(realNowMs() + ttlMs).toISOString(), // real time, as production writes sessions
   );
   return `${SESSION_COOKIE}=${app.signCookie(id)}`;
 }

@@ -14,6 +14,7 @@ export * from './contracts/settings.js';
 export * from './contracts/playground.js';
 export * from './contracts/push.js';
 export * from './contracts/reports.js';
+export * from './contracts/practice.js';
 
 import { COMMON_ROUTES, type CommonApi } from './contracts/common.js';
 import { AUTH_ROUTES, type AuthApi } from './contracts/auth.js';

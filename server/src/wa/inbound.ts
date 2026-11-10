@@ -14,6 +14,7 @@ import {
 import type { AppDeps } from '../deps.js';
 import { normalisePhone } from '../lib/phone.js';
 import type { SentIds } from './sender.js';
+import { nowMs } from '../lib/clock.js';
 
 export const POLITE_TEXT_REQUEST = 'Sorry, I can only read text messages here. Could you type your question?';
 
@@ -155,7 +156,7 @@ export function createInbound(deps: AppDeps, opts: InboundOpts): Inbound {
       let lead: Lead;
       let isNew = false;
       if (match.kind === 'none') {
-        const created = insertLead(db, { source: 'whatsapp', external_id: `${phone}:${Date.now()}`, phone, status: 'new' });
+        const created = insertLead(db, { source: 'whatsapp', external_id: `${phone}:${nowMs()}`, phone, status: 'new' });
         if (!created) return null;
         lead = created;
         isNew = true;

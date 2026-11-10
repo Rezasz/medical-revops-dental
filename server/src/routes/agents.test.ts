@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { Agent, AgentInput, CreateAgentResponse, PinIssueResult } from '../contracts.js';
 import { ensureSeedPlaybooks } from '../ai/index.js';
 import { getAgent } from '../db/index.js';
-import { authCookie, buildTestApp, fakePins, seedAgent, type TestApp } from '../../test/helpers.js';
+import { authCookie, buildTestApp, fakePins, freezeClock, seedAgent, type TestApp } from '../../test/helpers.js';
+import { setDemoOffsetMs } from '../lib/clock.js';
 
 let t: TestApp | undefined;
 afterEach(async () => {
@@ -83,6 +84,20 @@ describe('POST /api/agents', () => {
     expect(getAgent(t.db, body.agent.id)!.whatsapp).toBe('+971501234567');
   });
 
+  it('stamps created_at from the practice clock, not from the database default', async () => {
+    const restore = freezeClock('2026-11-10T14:00:00.000Z');
+    try {
+      const { t, cookie } = await setup();
+      setDemoOffsetMs(3 * 86_400_000);
+      const res = await t.app.inject({ method: 'POST', url: '/api/agents', headers: { cookie }, payload: input() });
+      expect(res.statusCode).toBe(200);
+      const id = res.json<CreateAgentResponse>().agent.id;
+      expect(t.db.prepare('SELECT created_at FROM agents WHERE id = ?').pluck().get(id)).toBe('2026-11-13T14:00:00.000Z');
+    } finally {
+      restore();
+    }
+  });
+
   it('keeps the agent and reports the PIN failure when WhatsApp is not linked', async () => {
     const pins = fakePins();
     pins.issuePin = async () => ({ ok: false, error: 'whatsapp_not_linked' });
@@ -106,7 +121,7 @@ describe('POST /api/agents', () => {
 
   it('rejects the business number', async () => {
     const { t, cookie } = await setup();
-    const res = await t.app.inject({ method: 'POST', url: '/api/agents', headers: { cookie }, payload: input({ whatsapp: '050 000 0002' }) });
+    const res = await t.app.inject({ method: 'POST', url: '/api/agents', headers: { cookie }, payload: input({ whatsapp: '+971 50 000 0002' }) });
     expect(res.statusCode).toBe(400);
     expect(res.json()).toMatchObject({ error: 'business_number' });
     expect(t.db.prepare('SELECT COUNT(*) FROM agents').pluck().get()).toBe(0);
@@ -114,8 +129,8 @@ describe('POST /api/agents', () => {
 
   it('answers 409 duplicate_whatsapp however the existing number is written', async () => {
     const { t, cookie } = await setup();
-    seedAgent(t.db, { whatsapp: '+971501234567' });
-    const res = await t.app.inject({ method: 'POST', url: '/api/agents', headers: { cookie }, payload: input({ whatsapp: '0501234567' }) });
+    seedAgent(t.db, { whatsapp: '+16025550142' });
+    const res = await t.app.inject({ method: 'POST', url: '/api/agents', headers: { cookie }, payload: input({ whatsapp: '(602) 555-0142' }) });
     expect(res.statusCode).toBe(409);
     expect(res.json()).toMatchObject({ error: 'duplicate_whatsapp' });
     expect(t.db.prepare('SELECT COUNT(*) FROM agents').pluck().get()).toBe(1);
@@ -162,13 +177,13 @@ describe('PATCH /api/agents/:id', () => {
   it('validates a new number and refuses another agent\'s', async () => {
     const { t, cookie } = await setup();
     const a = seedAgent(t.db);
-    const b = seedAgent(t.db, { whatsapp: '+971501111111' });
+    const b = seedAgent(t.db, { whatsapp: '+16025551111' });
     expect((await patch(cookie, a.id, { whatsapp: '123' })).json()).toMatchObject({ error: 'invalid_number' });
-    const dup = await patch(cookie, a.id, { whatsapp: '050 111 1111' });
+    const dup = await patch(cookie, a.id, { whatsapp: '(602) 555-1111' });
     expect(dup.statusCode).toBe(409);
     expect(dup.json()).toMatchObject({ error: 'duplicate_whatsapp' });
     // Saving an agent with their own number is not a duplicate.
-    const same = await patch(cookie, b.id, { whatsapp: '+971501111111', first_name: 'Bee' });
+    const same = await patch(cookie, b.id, { whatsapp: '+16025551111', first_name: 'Bee' });
     expect(same.statusCode).toBe(200);
     expect(t.deps.waSessions.calls).toEqual([]);
   });
@@ -201,8 +216,8 @@ describe('PATCH /api/agents/:id', () => {
     const a = seedAgent(t.db);
     await patch(cookie, a.id, { first_name: 'Same' });
     expect(t.deps.waSessions.calls).toEqual([]);
-    const res = await patch(cookie, a.id, { whatsapp: '050 222 3333' });
-    expect(res.json<Agent>().whatsapp).toBe('+971502223333');
+    const res = await patch(cookie, a.id, { whatsapp: '(602) 555-2233' });
+    expect(res.json<Agent>().whatsapp).toBe('+16025552233');
     expect(t.deps.waSessions.calls).toEqual([]);
   });
 });

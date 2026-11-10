@@ -2,11 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { addDays, makeRange, median, parseDay } from './range.js';
 
 describe('makeRange', () => {
-  it('spans Dubai midnight to Dubai midnight, as UTC ISO strings', () => {
+  it('a practice day runs from 07:00Z to 07:00Z the next day', () => {
     const r = makeRange('2026-10-24', '2026-10-24');
-    expect(r.start).toBe('2026-10-23T20:00:00.000Z');
-    expect(r.end).toBe('2026-10-24T20:00:00.000Z');
+    expect(r.start).toBe('2026-10-24T07:00:00.000Z');
+    expect(r.end).toBe('2026-10-25T07:00:00.000Z');
     expect(r.days).toEqual(['2026-10-24']);
+  });
+
+  it('Phoenix has no daylight saving: a January day has the same edges', () => {
+    const r = makeRange('2027-01-15', '2027-01-15');
+    expect(r.start).toBe('2027-01-15T07:00:00.000Z');
+    expect(r.end).toBe('2027-01-16T07:00:00.000Z');
   });
 
   it('previous period is the same number of days immediately before from', () => {

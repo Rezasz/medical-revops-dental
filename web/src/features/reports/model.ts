@@ -26,7 +26,7 @@ function shiftDay(day: string, n: number): string {
   return new Date(new Date(`${day}T00:00:00Z`).getTime() + n * DAY_MS).toISOString().slice(0, 10);
 }
 
-/** Inclusive Dubai-day range ending today. `today` is a YYYY-MM-DD from dubaiToday(). */
+/** Inclusive practice-day range ending today. `today` is a YYYY-MM-DD from practiceToday(). */
 export function presetRange(preset: Exclude<RangePreset, 'custom'>, today: string): { from: string; to: string } {
   const days = preset === 'today' ? 1 : preset === '7d' ? 7 : 30;
   return { from: shiftDay(today, -(days - 1)), to: today };
