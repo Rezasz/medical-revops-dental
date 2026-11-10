@@ -2,6 +2,21 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 14:17: the FD-12 in-flight note, as last written (merged `5220d85`)
+
+- FD-12 · Connector registry, role contracts, contract check, URL safety (SEC) — implementer `ae540efcca022fcd4` done
+  12:27 (3 commits to `f145f65`). SEC review `a946739d5c42b2b5e` 12:55: CHANGES REQUIRED (B1 the pinned lookup calls
+  back synchronously, so an unroutable address crashes the process; M2 a blank `SEED_CONNECTORS` refuses boot;
+  m1–m7; plants 52/52, reviewer's 0/2), decision at the end of `review.md`. Fix 1 `af6d08773752ad70a` done 13:15: 5 commits to
+  `9068df6`, 8/8 items red first, gate green (server 988 passed | 3 todo); blank `NODE_ENV` still refuses boot (accepted,
+  note in `fix1-report.md`). SEC re-review `ac8f07d4d00b7c036` 13:32: CHANGES REQUIRED (major: a
+  refusal drops the shared client, blaming calls in flight and cycling the session every 20 s against real servers;
+  minor 1 endless tools/list paging; minor 2 attribution untested; plants 68/68, reviewer's 1/2). Fix 2 `a04ac8366665ced23` done 13:50: 3 commits to
+  `b75806c`, per-call refusal records (no client drop), listings bounded; gate green (server 994 passed | 3 todo).
+  SEC re-review 2 `a9cc521c3aac096e2` 14:08: APPROVED (plants 74/74; minors 1–4 to Follow-ups; the reviewer's 0/2
+  plants are minors 1–2), decision at the end of `rereview2.md`. Merging 14:13 (squash; README's connector lines are mine).
+- FD-12 adds a line to `contracts/audit.ts` and `web/src/features/audit/labels.ts`: keep every line at merge.
+
 ## Moved 2026-11-10 13:40: the M3b contracts decision
 
 - 2026-11-10 11:41 · M3b contracts (the consultant's calls, accepted; `.agents/M3b-contracts/decisions.md`): every

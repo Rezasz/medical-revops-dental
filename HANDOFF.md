@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation → M1 Data and connectors
-next: FD-12 SEC re-review 2 · then FD-15, FD-18, FD-28
-tests: main · server 1066 passed | 3 todo · web 115/115 · smoke 2/2 (2026-11-10 13:19, quick gate after FD-23; last full gate 13:14 at 2e8db19)
-updated: 2026-11-10 13:51 +04
+next: FD-15, FD-18, FD-28 in build · full gate after FD-12
+tests: main · server 1096 passed | 3 todo · web 115/115 · smoke 2/2 (2026-11-10 14:15, quick gate after FD-12; last full gate 13:14 at 2e8db19)
+updated: 2026-11-10 14:17 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -25,20 +25,18 @@ published at https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (Next steps 6). D
 reuse-map.md).
 
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
-- FD-12 · Connector registry, role contracts, contract check, URL safety (SEC) — implementer `ae540efcca022fcd4` done
-  12:27 (3 commits to `f145f65`). SEC review `a946739d5c42b2b5e` 12:55: CHANGES REQUIRED (B1 the pinned lookup calls
-  back synchronously, so an unroutable address crashes the process; M2 a blank `SEED_CONNECTORS` refuses boot;
-  m1–m7; plants 52/52, reviewer's 0/2), decision at the end of `review.md`. Fix 1 `af6d08773752ad70a` done 13:15: 5 commits to
-  `9068df6`, 8/8 items red first, gate green (server 988 passed | 3 todo); blank `NODE_ENV` still refuses boot (accepted,
-  note in `fix1-report.md`). SEC re-review `ac8f07d4d00b7c036` 13:32: CHANGES REQUIRED (major: a
-  refusal drops the shared client, blaming calls in flight and cycling the session every 20 s against real servers;
-  minor 1 endless tools/list paging; minor 2 attribution untested; plants 68/68, reviewer's 1/2). Fix 2 `a04ac8366665ced23` done 13:50: 3 commits to
-  `b75806c`, per-call refusal records (no client drop), listings bounded; gate green (server 994 passed | 3 todo).
-  SEC re-review 2 (general-purpose opus high) dispatching 13:51 → `rereview2.md`, decision at the end of `rereview.md`. README's MCP lines are mine at merge.
-- FD-12 adds a line to `contracts/audit.ts` and `web/src/features/audit/labels.ts`: keep every line at merge.
+- FD-15 · Channel abstraction and signed inbound webhooks (SEC) — implementer (general-purpose opus high) id `a2e83cefb0457886b`, dispatched
+  14:17 from `5220d85` → `.agents/FD-15/report.md`.
+- FD-18 · CRM sync from Dentrix (SEC) — implementer (general-purpose opus high) id `ac70828587454539c`, dispatched 14:17 from `5220d85` →
+  `.agents/FD-18/report.md`.
+- FD-28 · Scheduling rules and slot finder (std) — `implementer` id `a7dcda9433a09f5e8`, dispatched 14:17 from `5220d85` →
+  `.agents/FD-28/report.md`.
+- FD-15 and FD-18 both edit `env.ts`, `.env.example` and `main.ts`, and FD-15 also `deps.ts` and `services.ts`: the
+  second to merge keeps both sides' lines.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
-  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`). Last full gate:
-  `2e8db19` (after FD-90) green 13:14 (`.agents/FD-90/full-gate.log`). Merges since then: FD-23 (quick gate green 13:19).
+  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`). Last full gate:
+  `2e8db19` (after FD-90) green 13:14 (`.agents/FD-90/full-gate.log`). Merges since then: FD-23 (quick gate green 13:19),
+  FD-12 (quick gate green 14:15). Full gate at `5220d85` running since 14:17 → `.agents/FD-12/full-gate.log`.
 Uncommitted: HANDOFF.md (this note).
 
 Next steps:
@@ -49,8 +47,8 @@ Next steps:
    the worktree and branch; quick gate `pnpm -r typecheck && pnpm -r test` → `.agents/FD-N/merge-gate.log`.
 3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
-   first (FD-15, FD-18 and FD-28 checked 13:08). Next: FD-15, FD-18 and FD-28 after FD-12; then FD-16, FD-19–FD-26,
-   FD-92 and on, by their dependencies. FD-89 runs last.
+   first (FD-15, FD-18 and FD-28 checked 13:08, their symbols again 14:17). In build: FD-15, FD-18, FD-28. Next: FD-16,
+   FD-19–FD-26, FD-92 and on, by their dependencies. FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-62, FD-90–FD-94 (M4b integrated 13:4x). Next to write: M5 onward (FD-63+),
    before their dispatch. Dispatch orders for M3b, M4a and M4b are in the plan's notes.
 6. Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — published 08:00 (snapshot 07:59, FD-4 merged).
@@ -88,13 +86,13 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-9 | PMS tool contract and mock Dentrix read tools | done | 2026-11-10 09:04 | 2026-11-10 09:30 |
 | FD-10 | Mock Dentrix write tools and change log | done | 2026-11-10 09:30 | 2026-11-10 10:07 |
 | FD-11 | Encrypted integrations store | done | 2026-11-10 10:56 | 2026-11-10 11:47 |
-| FD-12 | Connector registry, role contracts, contract check, URL safety | review | 2026-11-10 11:55 | |
+| FD-12 | Connector registry, role contracts, contract check, URL safety | done | 2026-11-10 11:55 | 2026-11-10 14:17 |
 | FD-13 | Mock SMS and email providers | done | 2026-11-10 09:16 | 2026-11-10 09:54 |
 | FD-14 | Conversation core (patient and operations kinds), teams, labels | done | 2026-11-10 11:55 | 2026-11-10 12:38 |
-| FD-15 | Channel abstraction and signed inbound webhooks | todo | | |
+| FD-15 | Channel abstraction and signed inbound webhooks | active | 2026-11-10 14:17 | |
 | FD-16 | Send gate: kill switch, window, caps, opt-outs, demo allowlist | todo | | |
 | FD-17 | Patient simulator and Dentrix appointment book (mocks pages) | done | 2026-11-10 10:08 | 2026-11-10 10:51 |
-| FD-18 | CRM sync from Dentrix | todo | | |
+| FD-18 | CRM sync from Dentrix | active | 2026-11-10 14:17 | |
 | FD-19 | Patients API with view audit | todo | | |
 | FD-20 | Patients list, filters, record panel | todo | | |
 | FD-21 | Patient page (thin) | todo | | |
@@ -104,7 +102,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-25 | Inbox web: list and thread | todo | | |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | done | 2026-11-10 06:34 | 2026-11-10 09:56 |
-| FD-28 | Scheduling rules and slot finder | todo | | |
+| FD-28 | Scheduling rules and slot finder | active | 2026-11-10 14:17 | |
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | todo | | |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | todo | | |
 | FD-31 | Waitlist and cancellation fill | todo | | |
@@ -228,6 +226,16 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   names-only form is the pattern): FD-89 sweeps them.
 - FD-12 review m7c: the MCP SDK's GET event stream reopens every 20 s under the safe fetch's request limit; harmless
   against the mocks (405). Revisit when a real MCP server is connected.
+- FD-12 re-review 2 minors (`.agents/FD-12/rereview2.md`), for FD-89's contract (no task before it edits
+  `server/src/connectors/client.ts`):
+  1. No test that a tools/list page flooding past 2 MB fails `blocked` within 2 s (`client.ts:306`, the listing's
+     `calls.run`).
+  2. No test that a lost session is dropped and the next call reconnects (`client.ts:285`).
+  3. Each refusal raised by the fetch itself (a 302, a declared size over 2 MB, no headers within 20 s) leaks one SDK
+     response handler, about 12 KB, until reload (`client.ts:284`). Fix: abort the call's scope when `unsafeOf(err)`
+     is set.
+  4. A connect whose SSE answer floods reports `timeout` after 10 s, not `blocked`.
+  The reviewer's two missed plants are in `rereview2/rereviewer2.plants.json`.
 - Accepted follow-ups that need no action (FD-7, FD-91), and the web clock note now in FD-58's plan note, moved to `docs/handoff-archive.md` (2026-11-10 12:43).
 - FD-90 review Q3: the Team page shows no password state (none, temporary, set, locked, void), and its key (PIN) and
   lock (password) buttons look alike. A later Team page task shows the state and labels the buttons.
