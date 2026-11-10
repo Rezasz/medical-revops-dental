@@ -26,6 +26,8 @@ export const mocksEnvSchema = z
     MOCKS_TIME_ZONE: optional(z.string().trim().refine(validZone, 'must be an IANA time zone').default('America/Phoenix')),
     /** Where the app reaches the mocks; follows the port when it is not set. */
     MOCKS_PUBLIC_URL: optional(z.url().optional()),
+    /** Where the messaging mocks post their signed webhooks, e.g. http://localhost:3000/webhooks; unset means none are sent. */
+    MOCKS_APP_WEBHOOK_BASE: optional(z.url().optional()),
   })
   .transform((v) => ({ ...v, MOCKS_PUBLIC_URL: v.MOCKS_PUBLIC_URL ?? `http://localhost:${v.MOCKS_PORT}` }));
 

@@ -523,10 +523,14 @@ describe('the harness and module secrets', () => {
     try {
       const parsed = parseMocksEnv({ MOCKS_DATA_DIR: dir, MOCKS_ADMIN_TOKEN: 'a'.repeat(32) });
       if (!parsed.ok) throw new Error('env');
-      const secrets: Record<string, string>[] = [{}, { [SMS_KEY]: 'tiny-secret-value', [SIM_TOKEN]: 's'.repeat(40) }, { [SMS_KEY]: 'k'.repeat(40) }];
+      // Invented names: a shell that holds the real MOCK_SMS_API_KEY or MOCKS_SIMULATOR_TOKEN cannot make the boot succeed.
+      const KEY = 'MOCK_TEST_ONLY_KEY';
+      const TOKEN = 'MOCK_TEST_ONLY_TOKEN';
+      const onlyModule: MockModule = { ...smsModule, secrets: [KEY, TOKEN] };
+      const secrets: Record<string, string>[] = [{}, { [KEY]: 'tiny-secret-value', [TOKEN]: 's'.repeat(40) }, { [KEY]: 'k'.repeat(40) }];
       for (const given of secrets) {
-        const err = await rejection(buildMocksApp({ env: parsed.env, store, modules: [smsModule], secrets: given }));
-        expect(err.message).toMatch(/MOCK_SMS_API_KEY|MOCKS_SIMULATOR_TOKEN/);
+        const err = await rejection(buildMocksApp({ env: parsed.env, store, modules: [onlyModule], secrets: given }));
+        expect(err.message).toMatch(/MOCK_TEST_ONLY_KEY|MOCK_TEST_ONLY_TOKEN/);
         expect(err.message).not.toContain('tiny-secret-value');
       }
       // Exactly 32 characters is enough.
