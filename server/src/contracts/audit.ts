@@ -1,0 +1,63 @@
+// The audit log: who did what to which record (spec §6.4, §6.12). Admin-only to read.
+
+import type { IsoTime } from './common.js';
+
+/**
+ * Every audit action and the detail keys it may carry. Later tasks add their actions here, one line each.
+ * Detail values are ids, keys and codes only: never names, phone numbers, emails, message text, setting values or secrets.
+ */
+export const AUDIT_ACTIONS = {
+  'session.sign_in': ['method'], // method: admin | pin
+  'session.sign_in_failed': ['method', 'reason'], // reason: bad_credentials | locked | inactive
+  'session.sign_out': [],
+  'settings.change': ['key'],
+  'staff.create': [],
+  'staff.update': ['fields'], // comma list of field names
+  'staff.deactivate': [],
+  'staff.activate': [],
+  'staff.pin_issue': [],
+} as const satisfies Record<string, readonly string[]>;
+
+export type AuditAction = keyof typeof AUDIT_ACTIONS;
+
+export type AuditActorKind = 'staff' | 'break_glass' | 'system' | 'assistant' | 'anonymous';
+
+export type AuditDetail = Record<string, string | number | boolean | null>;
+
+export interface AuditEntryView {
+  id: number;
+  at: IsoTime;
+  actor_kind: AuditActorKind;
+  actor_id: number | null;
+  /** the staff member's name, "Owner (break-glass)", "System" or "Assistant"; null for anonymous */
+  actor_name: string | null;
+  action: AuditAction;
+  target_kind: string | null;
+  target_id: string | null;
+  detail: AuditDetail;
+}
+
+export interface AuditQuery {
+  action?: string;
+  actor_id?: string;
+  target_kind?: string;
+  target_id?: string;
+  /** id cursor: only entries older than this id */
+  before?: string;
+  /** default 50, at most 200 */
+  limit?: string;
+}
+
+export interface AuditPage {
+  entries: AuditEntryView[];
+  /** pass as `before` for the next older page; null when there is none */
+  next_before: number | null;
+}
+
+export interface AuditApi {
+  'GET /api/audit': { query: AuditQuery; res: AuditPage };
+}
+
+export const AUDIT_ROUTES = [
+  'GET /api/audit',
+] as const satisfies readonly (keyof AuditApi)[];

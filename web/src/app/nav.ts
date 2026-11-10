@@ -1,4 +1,5 @@
 import { BarChart3, BookOpen, FlaskConical, Inbox, ListChecks, Settings, Users, type LucideIcon } from 'lucide-react';
+import { ScrollText } from 'lucide-react';
 
 export type NavRole = 'admin' | 'agent';
 export type NavSectionId = 'workspace' | 'assistant' | 'practice';
@@ -33,6 +34,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/playground', label: 'Playground', icon: FlaskConical, section: 'assistant', roles: ['admin'] },
   { path: '/agents', label: 'Team', icon: Users, section: 'practice', roles: ['admin'] },
   { path: '/settings', label: 'Setup & settings', icon: Settings, section: 'practice', roles: ['admin', 'agent'] },
+  { path: '/audit', label: 'Audit log', icon: ScrollText, section: 'practice', roles: ['admin'] },
 ];
 
 export interface NavGroup {

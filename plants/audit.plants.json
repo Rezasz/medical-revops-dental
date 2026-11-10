@@ -1,0 +1,135 @@
+[
+  {
+    "id": "update-trigger-dropped",
+    "file": "server/migrations/007_audit_log.sql",
+    "find": "CREATE TRIGGER audit_log_no_update BEFORE UPDATE ON audit_log\nBEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END;\n",
+    "replace": "",
+    "test": "server/src/audit/index.test.ts"
+  },
+  {
+    "id": "delete-trigger-dropped",
+    "file": "server/migrations/007_audit_log.sql",
+    "find": "CREATE TRIGGER audit_log_no_delete BEFORE DELETE ON audit_log\nBEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END;\n",
+    "replace": "",
+    "test": "server/src/audit/index.test.ts"
+  },
+  {
+    "id": "detail-key-check-removed",
+    "file": "server/src/audit/index.ts",
+    "find": "    if (!allowed.includes(key)) throw new AuditDetailError(`audit detail key not allowed for ${entry.action}: ${key}`);\n",
+    "replace": "",
+    "test": "server/src/audit/index.test.ts"
+  },
+  {
+    "id": "detail-value-check-removed",
+    "file": "server/src/audit/index.ts",
+    "find": "    if (!checkValue(value)) throw new AuditDetailError(`audit detail value is not id-like: ${key}`);\n",
+    "replace": "",
+    "test": "server/src/audit/index.test.ts"
+  },
+  {
+    "id": "stamped-with-practice-time",
+    "file": "server/src/audit/index.ts",
+    "find": "import { realNowMs } from '../lib/clock.js';",
+    "replace": "import { nowMs as realNowMs } from '../lib/clock.js';",
+    "test": "server/src/audit/index.test.ts"
+  },
+  {
+    "id": "audit-read-admin-guard-dropped",
+    "file": "server/src/routes/audit.ts",
+    "find": "{ preHandler: requireAdmin }",
+    "replace": "{}",
+    "test": "server/src/routes/audit.test.ts"
+  },
+  {
+    "id": "admin-sign-in-not-audited",
+    "file": "server/src/routes/auth.ts",
+    "find": "        recordAudit(db, { actor: { kind: 'break_glass' }, action: 'session.sign_in', detail: { method: 'admin' } });\n",
+    "replace": "",
+    "test": "server/src/routes/audit.test.ts"
+  },
+  {
+    "id": "admin-sign-in-failure-not-audited",
+    "file": "server/src/routes/auth.ts",
+    "find": "        recordAudit(db, { actor: { kind: 'anonymous' }, action: 'session.sign_in_failed', detail: { method: 'admin', reason: 'bad_credentials' } });\n",
+    "replace": "",
+    "test": "server/src/routes/audit.test.ts"
+  },
+  {
+    "id": "pin-failure-loses-agent",
+    "file": "server/src/routes/auth.ts",
+    "find": "    target: agent ? { kind: 'staff', id: agent.id } : null,",
+    "replace": "    target: null,",
+    "test": "server/src/routes/audit.test.ts"
+  },
+  {
+    "id": "settings-audit-stores-value",
+    "file": "server/src/routes/settings.ts",
+    "find": "detail: { key } });",
+    "replace": "detail: { key: String(value) } });",
+    "test": "server/src/routes/audit.test.ts"
+  },
+  {
+    "id": "staff-create-not-audited",
+    "file": "server/src/routes/agents.ts",
+    "find": "        recordAudit(t, { actor, action: 'staff.create', target: { kind: 'staff', id: created } });\n",
+    "replace": "",
+    "test": "server/src/routes/audit.test.ts"
+  },
+  {
+    "id": "audit-cursor-repeats-row",
+    "file": "server/src/audit/index.ts",
+    "find": "where.push('l.id < ?');",
+    "replace": "where.push('l.id <= ?');",
+    "test": "server/src/routes/audit.test.ts"
+  },
+  {
+    "id": "replace-trigger-dropped",
+    "file": "server/migrations/007_audit_log.sql",
+    "find": "CREATE TRIGGER audit_log_no_replace BEFORE INSERT ON audit_log\nWHEN EXISTS (SELECT 1 FROM audit_log WHERE id = NEW.id)\nBEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END;\n",
+    "replace": "",
+    "test": "server/src/audit/index.test.ts"
+  },
+  {
+    "id": "digit-run-check-removed",
+    "file": "server/src/audit/index.ts",
+    "find": " && !DIGIT_RUN.test(value)",
+    "replace": "",
+    "test": "server/src/audit/index.test.ts"
+  },
+  {
+    "id": "review-settings-write-outside-tx",
+    "file": "server/src/routes/settings.ts",
+    "find": "    tx(deps.db, () => {\n      const current = getSettings(deps.db);",
+    "replace": "    ((fn: () => void) => fn())(() => {\n      const current = getSettings(deps.db);",
+    "test": "server/src/routes/audit.test.ts"
+  },
+  {
+    "id": "review-admin-session-survives-audit-failure",
+    "file": "server/src/routes/auth.ts",
+    "find": "      tx(db, () => {\n        recordAudit(db, { actor: { kind: 'break_glass' }, action: 'session.sign_in', detail: { method: 'admin' } });\n        startSession(db, deps.env, req, reply, { role: 'admin' });\n      });",
+    "replace": "      startSession(db, deps.env, req, reply, { role: 'admin' });\n      try {\n        recordAudit(db, { actor: { kind: 'break_glass' }, action: 'session.sign_in', detail: { method: 'admin' } });\n      } catch {}",
+    "test": "server/src/routes/audit.test.ts"
+  },
+  {
+    "id": "rereview-pin-session-survives-audit-failure",
+    "file": "server/src/routes/auth.ts",
+    "find": "      tx(deps.db, () => {\n        recordAudit(deps.db, {\n          actor: { kind: 'staff', id: agent.id },\n          action: 'session.sign_in',\n          target: { kind: 'staff', id: agent.id },\n          detail: { method: 'pin' },\n        });\n        startSession(deps.db, deps.env, req, reply, { role: 'agent', agent_id: agent.id });\n      });\n",
+    "replace": "      startSession(deps.db, deps.env, req, reply, { role: 'agent', agent_id: agent.id });\n      try {\n        recordAudit(deps.db, { actor: { kind: 'staff', id: agent.id }, action: 'session.sign_in', target: { kind: 'staff', id: agent.id }, detail: { method: 'pin' } });\n      } catch {}\n",
+    "test": "server/src/routes/audit.test.ts"
+  },
+  {
+    "id": "rereview-staff-patch-outside-tx",
+    "file": "server/src/routes/agents.ts",
+    "find": "    try {\n      tx(db, (t) => {\n        t.prepare(\n          `UPDATE agents SET first_name",
+    "replace": "    try {\n      ((fn: (t: typeof db) => void) => fn(db))((t) => {\n        t.prepare(\n          `UPDATE agents SET first_name",
+    "test": "server/src/routes/audit.test.ts"
+  },
+  {
+    "id": "id-positive-check-dropped",
+    "file": "server/migrations/007_audit_log.sql",
+    "find": "  id          INTEGER PRIMARY KEY AUTOINCREMENT CHECK (id > 0),\n",
+    "replace": "  id          INTEGER PRIMARY KEY AUTOINCREMENT,\n",
+    "test": "server/src/audit/index.test.ts"
+  }
+]

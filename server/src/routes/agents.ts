@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
+import { auditActorOf, recordAudit } from '../audit/index.js';
 import {
   CATEGORY_KEY_PATTERN,
   MAX_LEAD_TYPES,
@@ -72,17 +73,24 @@ export async function agentRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     const a = body.data;
     if (unknownType(a.categories)) return unknownTypeError(reply);
 
+    const actor = auditActorOf(req.user);
     let id: number;
     try {
-      id = Number(
-        db
-          .prepare(
-            `INSERT INTO agents (first_name, last_name, email, whatsapp, categories, active, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          )
-          .run(a.first_name, a.last_name, a.email, phone, JSON.stringify([...new Set(a.categories)]), a.active ? 1 : 0, nowIso())
-          .lastInsertRowid,
-      );
+      id = tx(db, (t) => {
+        const created = Number(
+          t
+            .prepare(
+              `INSERT INTO agents (first_name, last_name, email, whatsapp, categories, active, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            )
+            .run(a.first_name, a.last_name, a.email, phone, JSON.stringify([...new Set(a.categories)]), a.active ? 1 : 0, nowIso())
+            .lastInsertRowid,
+        );
+        recordAudit(t, { actor, action: 'staff.create', target: { kind: 'staff', id: created } });
+        // Recorded before the send, so no PIN ever goes out unrecorded; a send that then fails leaves this entry.
+        recordAudit(t, { actor, action: 'staff.pin_issue', target: { kind: 'staff', id: created } });
+        return created;
+      });
     } catch (err) {
       // Lost a race with a concurrent create of the same number.
       if (isUniqueViolation(err)) return sendError(reply, 409, 'duplicate_whatsapp', 'Another agent uses that number');
@@ -110,6 +118,18 @@ export async function agentRoutes(app: FastifyInstance, deps: AppDeps): Promise<
       phone = checked;
     }
     const deactivated = patch.active === false;
+    const categories = patch.categories ? JSON.stringify([...new Set(patch.categories)]) : current.categories;
+    // Field names only: the old and new values never reach the audit log.
+    const changed = [
+      patch.first_name !== undefined && patch.first_name !== current.first_name && 'first_name',
+      patch.last_name !== undefined && patch.last_name !== current.last_name && 'last_name',
+      patch.email !== undefined && patch.email !== current.email && 'email',
+      phone !== current.whatsapp && 'whatsapp',
+      categories !== current.categories && 'categories',
+    ].filter((f): f is string => typeof f === 'string');
+    const active = patch.active === undefined ? current.active : patch.active ? 1 : 0;
+    const actor = auditActorOf(req.user);
+    const target = { kind: 'staff', id };
 
     try {
       tx(db, (t) => {
@@ -121,12 +141,14 @@ export async function agentRoutes(app: FastifyInstance, deps: AppDeps): Promise<
           patch.last_name ?? current.last_name,
           patch.email !== undefined ? patch.email : current.email,
           phone,
-          patch.categories ? JSON.stringify([...new Set(patch.categories)]) : current.categories,
-          patch.active === undefined ? current.active : patch.active ? 1 : 0,
+          categories,
+          active,
           id,
         );
         // Deactivating must cut access at once, and reactivating must not bring old sessions back.
         if (deactivated) t.prepare('DELETE FROM sessions WHERE agent_id = ?').run(id);
+        if (changed.length) recordAudit(t, { actor, action: 'staff.update', target, detail: { fields: changed.join(',') } });
+        if (active !== current.active) recordAudit(t, { actor, action: active ? 'staff.activate' : 'staff.deactivate', target });
       });
     } catch (err) {
       if (isUniqueViolation(err)) return sendError(reply, 409, 'duplicate_whatsapp', 'Another agent uses that number');
@@ -141,6 +163,9 @@ export async function agentRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     const row = id === null ? null : getAgentRow(db, id);
     if (id === null || !row) return sendError(reply, 404, 'not_found');
     if (row.demo) return demoRefused(reply);
+    // Recorded before the send: a refused entry stops the PIN (500), so none goes out unrecorded. A send that then
+    // fails leaves the entry and is reported to the admin as before.
+    recordAudit(db, { actor: auditActorOf(req.user), action: 'staff.pin_issue', target: { kind: 'staff', id } });
     return deps.pins.issuePin(id);
   });
 }

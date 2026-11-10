@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { AgentsPage } from '../features/agents';
+import { AuditLogPage } from '../features/audit';
 import { LeadsRoute } from '../features/leads';
 import { MyLeadDetailPage, MyLeadsPage } from '../features/my-leads';
 import { PlaybooksPage } from '../features/playbooks';
@@ -37,6 +38,7 @@ export const ADMIN_ROUTES: RouteDef[] = [
   { pattern: '/reports', title: 'Reports', render: () => <ReportsRoute /> },
   { pattern: '/settings', title: 'Setup & settings', render: () => <SettingsPage /> },
   { pattern: '/playground', title: 'Playground', render: () => <PlaygroundPage /> },
+  { pattern: '/audit', title: 'Audit log', render: () => <AuditLogPage /> },
 ];
 
 export const AGENT_ROUTES: RouteDef[] = [

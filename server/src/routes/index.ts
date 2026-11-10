@@ -9,6 +9,7 @@ import { pushRoutes } from './push.js';
 import { reportRoutes } from './reports.js';
 import { settingsRoutes } from './settings.js';
 import { whatsappRoutes } from './whatsapp.js';
+import { auditRoutes } from './audit.js';
 
 export type RouteModule = (app: FastifyInstance, deps: AppDeps) => Promise<void>;
 
@@ -23,4 +24,5 @@ export const ROUTE_MODULES: readonly RouteModule[] = [
   playgroundRoutes,
   pushRoutes,
   reportRoutes,
+  auditRoutes,
 ];

@@ -1,7 +1,8 @@
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import type { CheckResult, LlmSaveResponse, SettingsResponse } from '../contracts.js';
-import { getSettings, setSetting } from '../db/index.js';
+import { auditActorOf, recordAudit } from '../audit/index.js';
+import type { AppSettings, CheckResult, LlmSaveResponse, SettingsResponse } from '../contracts.js';
+import { getSettings, setSetting, tx, type SettingKey } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
 import { requireAdmin, sendError } from '../http.js';
 import { normalisePhone } from '../lib/phone.js';
@@ -29,6 +30,23 @@ export async function settingsRoutes(app: FastifyInstance, deps: AppDeps): Promi
 
   const admin = { preHandler: requireAdmin };
 
+  /**
+   * Saves settings and audits each key whose stored value changed, in one transaction. The audit entry names
+   * the key only: setting values never reach the log.
+   */
+  function save(req: FastifyRequest, values: Partial<AppSettings>): void {
+    tx(deps.db, () => {
+      const current = getSettings(deps.db);
+      for (const key of Object.keys(values) as SettingKey[]) {
+        const value = values[key];
+        if (value === undefined) continue;
+        const changed = JSON.stringify(current[key]) !== JSON.stringify(value);
+        setSetting(deps.db, key, value);
+        if (changed) recordAudit(deps.db, { actor: auditActorOf(req.user), action: 'settings.change', detail: { key } });
+      }
+    });
+  }
+
   app.get('/api/settings', admin, async (): Promise<SettingsResponse> => view());
 
   app.put('/api/settings/llm', admin, async (req, reply): Promise<LlmSaveResponse | FastifyReply> => {
@@ -38,8 +56,7 @@ export async function settingsRoutes(app: FastifyInstance, deps: AppDeps): Promi
     // A provider or model that fails the check is not saved (spec §8).
     const check = await deps.chatModel.check(provider, model);
     if (!check.ok) return { ok: false, error: check.error };
-    setSetting(deps.db, 'llm_provider', provider);
-    setSetting(deps.db, 'llm_model', model);
+    save(req, { llm_provider: provider, llm_model: model });
     return { ok: true, settings: view() };
   });
 
@@ -52,7 +69,7 @@ export async function settingsRoutes(app: FastifyInstance, deps: AppDeps): Promi
   app.put('/api/settings/auto-assign', admin, async (req, reply): Promise<SettingsResponse | FastifyReply> => {
     const body = toggleBody.safeParse(req.body);
     if (!body.success) return invalid(reply, body.error);
-    setSetting(deps.db, 'auto_assign_round_robin', body.data.enabled);
+    save(req, { auto_assign_round_robin: body.data.enabled });
     return view();
   });
 
@@ -67,7 +84,7 @@ export async function settingsRoutes(app: FastifyInstance, deps: AppDeps): Promi
       else if (!numbers.includes(e164)) numbers.push(e164);
     }
     if (rejected.length) return sendError(reply, 400, 'invalid_number', `Not a valid phone number: ${rejected.join(', ')}`);
-    setSetting(deps.db, 'ignore_numbers', numbers);
+    save(req, { ignore_numbers: numbers });
     return view();
   });
 }
