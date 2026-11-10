@@ -3,7 +3,7 @@ status: active
 phase: FD · M0 Foundation
 next: FD-6 and FD-11 (SEC) building · contracts FD-37 onward
 tests: main · server 908 passed | 3 todo · web 109/109 · smoke 2/2 (2026-11-10 10:54, quick gate after FD-5)
-updated: 2026-11-10 11:07 +04
+updated: 2026-11-10 11:11 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -30,6 +30,9 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
 - FD-11 · Encrypted integrations store (SEC) — general-purpose opus high id `abc9ae320dd319e24`, dispatched 10:57; progress
   `.agents/FD-11/progress.md` → report `.agents/FD-11/report.md`. FD-6 and FD-11 both add `AUDIT_ACTIONS` and labels
   lines and edit `.env.example` (not on the union driver): resolve by keeping both at the second merge.
+- M3b contract drafts FD-37–FD-43 — consultant (general-purpose opus xhigh) id `a02aa6b6192855e8a`, dispatched 11:10; no git, no tracked files;
+  drafts `.agents/FD-N/contract-draft.md`, calls and amendments `.agents/M3b-contracts/decisions.md`, progress
+  `.agents/M3b-contracts/progress.md`. I review each draft before it goes into the plan.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`). Last full gate:
   `b8f14f6` green 10:55 (`.agents/FD-5/full-gate.log`). Merges since the last full gate: 0.
@@ -187,24 +190,8 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   a template dynamic import over a folder is globbed at compile time, so a file added later is "unknown" until the
   test file changes. Folder-scanning tests import by file URL at run time (`75fea26`); new ones must too.
 
-- 2026-11-10 10:15 · FD-5's questions go to its SEC reviewer: phone-shaped all-digit values (7+ digits) in audit details,
-  growth from unauthenticated failed sign-ins (10 a minute per IP), and the `+971` / `example.test` test helpers
-  (Prima's, a later cleanup). FD-53 (my call): D0330 counts in a rolling 3-year window ending on the date of service,
-  and `next_eligible_on` is the oldest counted service plus 3 years, as a payer would say it; the fixed calendar
-  blocks it built (2026's pano eligible again 2028-01-01) would read wrong to an office manager. D0274 stays one per
-  calendar year. Its duplicated `tool()` factory and hash helper wait for a later cleanup.
-
+- 11:11 · FD-5 and FD-53 notes (both merged) and the FD-34 contract decision moved to the archive.
 - 2026-11-10 10:41 · FD-31, FD-32 (and at 11:00 FD-33) contract decisions moved to `docs/handoff-archive.md` (their contracts carry them).
-
-- 2026-11-10 10:27 · FD-5 and FD-53 fix rounds (decisions at the end of each `review.md`): FD-5 takes M1, m1–m4 and a
-  `/\d{7,}/` refusal for string audit values; FD-53 takes M1 and minors 1–6 (cheap now, and FD-54–FD-56 show them).
-
-- 2026-11-10 10:39 · FD-34 contract (my calls): the Playground runs turns through a new FD-30 entry point, `runDry`, on a
-  subject the playground holds (its own sessions, messages and turns; conversation id = −session id), so a test
-  conversation can never reach the inbox, a sweep or a send; real conversations never run dry, and `assistant_turns`
-  loses `dry_run`. Playing a chosen patient is pre-linked and verified on every channel; a new number is unknown.
-  A pause carries across the session as in a real conversation. Scenarios gain `openers` (FD-30, seeded by FD-33),
-  and the classifier returns a one-line `reason` for the trace. FD-34 takes migration 018 (next free: 019).
 
 - 2026-11-10 10:59 · FD-35 contract (my calls): a booking and a handoff each leave a conversation event (`visit_booked`,
   `handoff`) carrying `via` — the scenario, guardrail card, engine reason or workflow behind it — so Today lists what

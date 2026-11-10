@@ -2,6 +2,25 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 11:11: FD-5 and FD-53 notes (both merged); the FD-34 decision, now carried by its contract
+
+### Decisions
+
+- 2026-11-10 10:15 · FD-5's questions go to its SEC reviewer: phone-shaped all-digit values (7+ digits) in audit details,
+  growth from unauthenticated failed sign-ins (10 a minute per IP), and the `+971` / `example.test` test helpers
+  (Prima's, a later cleanup). FD-53 (my call): D0330 counts in a rolling 3-year window ending on the date of service,
+  and `next_eligible_on` is the oldest counted service plus 3 years, as a payer would say it; the fixed calendar
+  blocks it built (2026's pano eligible again 2028-01-01) would read wrong to an office manager. D0274 stays one per
+  calendar year. Its duplicated `tool()` factory and hash helper wait for a later cleanup.
+- 2026-11-10 10:27 · FD-5 and FD-53 fix rounds (decisions at the end of each `review.md`): FD-5 takes M1, m1–m4 and a
+  `/\d{7,}/` refusal for string audit values; FD-53 takes M1 and minors 1–6 (cheap now, and FD-54–FD-56 show them).
+- 2026-11-10 10:39 · FD-34 contract (my calls): the Playground runs turns through a new FD-30 entry point, `runDry`, on a
+  subject the playground holds (its own sessions, messages and turns; conversation id = −session id), so a test
+  conversation can never reach the inbox, a sweep or a send; real conversations never run dry, and `assistant_turns`
+  loses `dry_run`. Playing a chosen patient is pre-linked and verified on every channel; a new number is unknown.
+  A pause carries across the session as in a real conversation. Scenarios gain `openers` (FD-30, seeded by FD-33),
+  and the classifier returns a one-line `reason` for the trace. FD-34 takes migration 018 (next free: 019).
+
 ## Moved 2026-11-10 10:41: the FD-53 merge note; decisions now carried by written contracts
 
 ### Merged
