@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation → M1 Data and connectors
-next: FD-23 implementing · FD-12 SEC review · FD-90 SEC fix 1 · M4a contracts into the plan
+next: FD-23 implementing · FD-12 SEC review · FD-90 SEC fix 1 · M4b contracts drafting
 tests: main · server 1003 passed | 3 todo · web 113/113 · smoke 2/2 (2026-11-10 12:36, quick gate after FD-14; last full gate 11:51 after FD-6)
-updated: 2026-11-10 12:38 +04
+updated: 2026-11-10 12:43 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -29,8 +29,8 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   12:27: 3 commits to `f145f65`, gate green (server 981 passed | 3 todo, web 113, smoke 2), plants connectors 19 +
   integrations +4 (`report.md`). SEC review (general-purpose opus high) id `a946739d5c42b2b5e`, dispatched 12:28 → `review.md`. README's MCP
   lines are mine at merge.
-- FD-23 · Reply-time promises in business minutes; teams and labels API (std) — `implementer` (worktree) dispatching
-  12:38 → `.agents/FD-23/report.md`; base `b6e45f8+1` (FD-14 merged). Touches `core.ts`, `contracts/audit.ts`,
+- FD-23 · Reply-time promises in business minutes; teams and labels API (std) — `implementer` (worktree) id `a6727f559dce44d9b`,
+  dispatched 12:38 → `.agents/FD-23/report.md`; base `6c7886c` (FD-14 merged). Touches `core.ts`, `contracts/audit.ts`,
   `services.ts` and `main.ts`, which FD-12 and FD-90 also touch: resolve at merge.
 - FD-90 · Staff password sign-in and team management (SEC) — implementer `ac352bc085bf0b807` done 12:13: 3 commits to
   `f1d5789`, gate green (server 983 passed | 3 todo, web 113, smoke 2), report `.agents/FD-90/report.md` (239,072 tokens,
@@ -42,10 +42,10 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   FD-12 and FD-90 each add one line to `contracts/audit.ts` and `web/src/features/audit/labels.ts`: keep both at
   merge. New routes go in `server/test/access.ts` (FD-90: staff login PUBLIC, password change STAFF_MEMBER_ONLY,
   temporary password ADMIN_ONLY).
-- M4a contract drafts (FD-93, FD-44–FD-50, FD-61) — consultant `a3d879fc176c8d6b7` done 12:31: nine drafts
-  `.agents/FD-N/contract-draft.md`, calls and amendments A1–A5 in `.agents/M4a-contracts/decisions.md`, report
-  `report.md` beside it. Orchestrator integrating them into the plan; C10 (a workflow resolves the thread it created after
-  its send) answers the FD-14 question. M4b (FD-51, FD-52, FD-54–FD-60, FD-62) is drafted once these are in the plan.
+- M4 contracts. M4a (FD-93, FD-44–FD-50, FD-61) is in the plan, with amendments to FD-16, FD-30 and FD-33
+  (decision above). M4b (FD-51, FD-52, FD-54–FD-60, FD-62) goes to the consultant (general-purpose opus xhigh,
+  no git, no tracked files) id `a502e93d214ff57b0`, dispatched 12:43. Its drafts go to `.agents/FD-N/contract-draft.md`, and its calls to
+  `.agents/M4b-contracts/decisions.md`.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`). Last full gate:
   `b2d8763` green 11:51 (`.agents/FD-6/full-gate.log`; `816bf8d` green 11:48). Merges since then: 1 (FD-14, quick gate
@@ -205,8 +205,23 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   fetching; routing is a read-only board (a rules engine is deferred); macros never send. FD-41 splits off FD-94
   (macros, migration 021); new SEC task FD-93 takes the FD-27 lexicon carry-overs. Migrations 019 FD-42, 020 FD-39.
   Amendments A1–A9 to FD-30, FD-34, FD-92 and the notes, A5 included: the after-hours greeting is sent while closed.
+- 2026-11-10 12:43 · M4a contracts (the consultant's calls, accepted; `.agents/M4a-contracts/decisions.md`). Its eight open
+  questions were taken as recommended:
+  - FD-44 stays one task, and is split into FD-95 (routes, preview, live counts) if its context passes about 150K.
+  - Three more outreach priorities, in this order after waitlist_offer: speed_to_lead, treatment, recall, no_show,
+    balance, reactivation, review.
+  - STOP is in every template.
+  - Seeds are on at boot under the Atlantic profile; only the mocks receive.
+  - Play the night keeps the 3-item story.
+  - `create_payment_link` joins the PMS contract, as the mock "Dentrix Pay".
+  - Staff may pause or stop one patient's run.
+  - A workflow resolves the thread it created once the gate answers, unless the patient wrote since. This is the
+    orchestrator's tightening of C10.
+  A3 was taken: FD-33 seeds `missed_visit` (nineteen scenarios), so FD-61 no longer touches `services.ts`. Migrations:
+  022 for FD-44, 023 for FD-49.
 
 ## Follow-ups
+- Accepted follow-ups that need no action (FD-7, FD-91) moved to `docs/handoff-archive.md` (2026-11-10 12:43).
 - FD-90 review Q3: the Team page shows no password state (none, temporary, set, locked, void), and its key (PIN) and
   lock (password) buttons look alike. A later Team page task shows the state and labels the buttons.
 - Deploy (FD-90 review, unverified): production trusts one proxy hop, so the app port must be reachable only through
@@ -240,17 +255,6 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   treatment visits before the patient's record (`generate.ts:803`, 19 in 24 datasets); (4) a treatment item with no
   visit when its only allowed day is closed (seed 5 / 2027-03-01 `ti_047_1`); (5) an established patient with a
   cancelled window new-patient exam keeps treatment history (seed 77 `pat_0287`).
-- FD-91 (`.agents/FD-91/fix1-report.md` Q2): history visits dated before their patient existed have
-  `created_at` clamped to the patient's but `updated_at` at the visit day, so `updated_at` < `created_at` on 0–22
-  first visits a dataset (accepted; nothing reads history stamps).
-- FD-91 (`.agents/FD-91/review.md` minors 5–8): the history test's 30-day make-up branch is a catch-all, never
-  exercised (chain gaps ≥ 76 days); cancelled history visits stamp `updated_at` at the visit day 23:00 (accepted);
-  the window can book a no-show or cancelled hygiene visit within 30 days of a history anchor (FD-8, accepted);
-  history never touches a patient's `updated_at`, so nothing may infer visits from it.
-- FD-7 (`.agents/FD-7/review.md` minor 3, decided): an MCP tool whose output is an array gets no `structuredContent`;
-  every PMS tool returns an object (FD-9's contract), so nothing hits it today.
-- FD-7 (`.agents/FD-7/rereview.md` minor 1): a batch with two calls sharing one id, one with non-object arguments,
-  answers once with `invalid_args` and the other call never runs (invalid JSON-RPC anyway; logging only).
 - FD-3 re-review minors: the wall-clock scan misses `globalThis.Date.now()` and reads after a `//` inside a string
   (`server/src/lib/clock.test.ts:18-31`; blank string literals before stripping comments); `anyPhone` turns 9 or 11+
   bare digits into foreign numbers (`server/src/lib/phone.ts:45`, reaches only `ADMIN_MOBILE`; null unless `+`/`00`);

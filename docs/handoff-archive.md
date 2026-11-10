@@ -2,6 +2,22 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 12:43: accepted follow-ups that need no action
+
+### Follow-ups
+
+- FD-91 (`.agents/FD-91/fix1-report.md` Q2): history visits dated before their patient existed have
+  `created_at` clamped to the patient's but `updated_at` at the visit day, so `updated_at` < `created_at` on 0–22
+  first visits a dataset (accepted; nothing reads history stamps).
+- FD-91 (`.agents/FD-91/review.md` minors 5–8): the history test's 30-day make-up branch is a catch-all, never
+  exercised (chain gaps ≥ 76 days); cancelled history visits stamp `updated_at` at the visit day 23:00 (accepted);
+  the window can book a no-show or cancelled hygiene visit within 30 days of a history anchor (FD-8, accepted);
+  history never touches a patient's `updated_at`, so nothing may infer visits from it.
+- FD-7 (`.agents/FD-7/review.md` minor 3, decided): an MCP tool whose output is an array gets no `structuredContent`;
+  every PMS tool returns an object (FD-9's contract), so nothing hits it today.
+- FD-7 (`.agents/FD-7/rereview.md` minor 1): a batch with two calls sharing one id, one with non-object arguments,
+  answers once with `invalid_args` and the other call never runs (invalid JSON-RPC anyway; logging only).
+
 ## Moved 2026-11-10 11:41: the spec-phase and plan decisions (carried by the spec and the plan) and three pointer lines
 
 ### Decisions
