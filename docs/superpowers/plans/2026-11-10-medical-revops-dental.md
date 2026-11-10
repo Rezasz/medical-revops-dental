@@ -24,7 +24,11 @@ consultant (§11 and §11.1 are binding). Read the sections a task cites.
 ## Global Constraints
 
 - No new dependencies: only what `server/package.json`, `web/package.json` and `tests/package.json` already list. No
-  CDN scripts, web fonts or third-party requests from the app or the hosted site (system font stacks only).
+  CDN scripts or third-party requests from the app or the hosted site. The staff app's fonts are the brand kit's Plus
+  Jakarta Sans, Manrope and IBM Plex Mono, self-hosted as woff2 files the app serves (FD-97), with system stacks
+  behind them; nothing loads from a font CDN. Patient-facing surfaces (the practice's site and chat) keep the
+  practice's own look and system stacks. (Amended 2026-11-10 18:40 for the user's brand kit; it read "system font
+  stacks only".)
 - pnpm only, with the existing lockfile (`pnpm install --frozen-lockfile --offline`). Never edit `pnpm-lock.yaml`.
 - TypeScript stays strict (`strict`, `noUncheckedIndexedAccess`); no `any` escapes, `@ts-ignore` or relaxed configs.
 - Fictional data only. Phone numbers `+1` + area code 602, 480, 623 or 520 + `55501xx`; emails `@example.com`.
@@ -162,6 +166,8 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-21 | Patient page (thin) | M2 | std | FD-20 | — |
 | FD-95 | Mock Dentrix: lapsed patients for Dormant and Reactivation | M2 | std | FD-19, FD-91 | — |
 | FD-96 | Opt-out words past the 256-character guard | M3a | SEC | FD-16 | — |
+| FD-97 | The brand kit in the web app: tokens, type, mark and icons | M2 | std | — | — |
+| FD-98 | Gate scan: provider modules reach only the registry; FD-22 re-review minors | M3a | SEC | FD-22 | — |
 | FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | M3a | SEC | FD-14, FD-15, FD-16 | 013 |
 | FD-92 | Retire the leads core: code, screens and tables | M3a | SEC | FD-22, FD-24 | 015 |
 | FD-23 | Reply-time promises in business minutes; teams and labels API | M3a | std | FD-14 | — |
@@ -2994,6 +3000,144 @@ an opt-out before the bound, and must again:
 - the end trim as `/^[\p{P}\p{S}\s]+|[\p{P}\p{S}\s]+$/gu` again, with no bound.
 
 **Review.** Also re-run FD-16's ReDoS probe shapes against the built code at 262,144 characters, bound 50 ms a message.
+
+### FD-97 · The brand kit in the web app: tokens, type, mark and icons
+
+**Risk:** std · **Depends on:** — · **Migration:** —
+
+**Task.** The user's Medical RevOps brand kit is the visual source for the staff app and every deliverable, adopted
+for our own code rather than followed to the letter (the user, 2026-11-10 18:10 and 18:11). FD-97 re-themes the web app
+through its tokens, adds the kit's three typefaces (self-hosted), and replaces the mark and every icon with the kit's.
+No screen's layout or behaviour changes.
+
+**Sources** (absolute paths; the kit is untracked in the main checkout):
+- `/Users/rezasahebozamani/Projects/Dental LeadDeck/brand-kit/03 Color and Type/brand-colors-and-fonts.txt`;
+- `…/brand-kit/02 Logos/Logo Mark - MR/mr-mark-gradient.png` (1024 px), `Favicons/favicon-{16,32,48,180,192,512}.png`,
+  `App Icons/app-icon-gradient.png` (1024 px);
+- the fonts, already fetched as Latin woff2 subsets with their OFL texts:
+  `/Users/rezasahebozamani/Projects/Dental LeadDeck/.agents/FD-97/fonts/` (`google.css` holds their `unicode-range`).
+
+**Files.**
+- Modify:
+  - `web/src/styles.css`: the light, dark and system-dark token blocks, the `@font-face` rules, and `--font-display`
+    on headings, page and card titles and big numbers;
+  - `web/src/app/BrandMark.tsx`;
+  - `web/src/app/Shell.tsx`: the sidebar's product name as the wordmark;
+  - `web/index.html`: `theme-color` and the icon links;
+  - `web/vite.config.ts`: the manifest's `theme_color`, `background_color`, `includeAssets` and icons;
+  - `web/src/features/settings/settings.css`: its two `#fff` become a token.
+- Replace `web/public/favicon.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` and `icon-maskable-512.png`.
+  Delete `web/public/icon.svg` and its link.
+- Create `web/public/fonts/` (the five woff2 files and the three OFL texts), `web/public/brand/mr-mark-256.png` and
+  `web/src/brand.test.ts`.
+
+**Tokens** (light / dark). The kit gives the blues, teals, red, grounds and text; the rest are ours.
+
+| token | light | dark |
+|---|---|---|
+| `--bg` | `#f5f6fa` | `#050505` |
+| `--surface` | `#ffffff` | `#0d0d0d` |
+| `--surface-2` | `#f9fafc` | `#0a0a0a` |
+| `--sidebar-bg` | `#ffffff` | `#000000` |
+| `--border` | `#dfe1e7` | `#262626` |
+| `--text` | `#0e1416` | `#ffffff` |
+| `--muted` | `#5f6366` | `#8c8c8c` |
+| `--accent` (fills) | `#1d5fd6` | `#1d5fd6` |
+| `--accent-2` (fills) | `#0b7f99` | `#0b7f99` |
+| `--accent-text` | `#164bb0` | `#6b9bff` |
+| `--accent-2-text` | `#086a80` | `#2fb8d6` |
+| `--accent-50` | `#eaf0fc` | `#16203a` |
+| `--accent-2-50` | `#e6f3f6` | `#0f2a30` |
+| `--danger` | `#c0392b` | `#ff7b6e` |
+| `--danger-50` | `#fbeceb` | `#2e1412` |
+| `--focus` | `#1d5fd6` | `#6b9bff` |
+| `--brand-gradient` (new) | `linear-gradient(150deg, #1d5fd6, #0b7f99)` | the same |
+
+- `--warning`, `--success`, their `-50`s and `--on-accent` (`#ffffff`) keep their values.
+- A primary button or hero tile filled with `--accent` today may use `--brand-gradient`.
+- Fonts:
+  - `--font-display: 'Plus Jakarta Sans'` then the body stack;
+  - `--font-body: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif`;
+  - `--font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace`.
+- `@font-face` rules: `font-display: swap`, the variable weight ranges (Jakarta 500–800, Manrope 400–700) and Google's
+  Latin `unicode-range`.
+
+**Rules.**
+- **The mark.** `BrandMark` shows the kit's mark, `/brand/mr-mark-256.png` (made with `sips -Z 256` from
+  `mr-mark-gradient.png`), as `<img alt="">` with the same `size` prop and class; the product name stands beside it.
+- **The wordmark.** The sidebar's `PRODUCT_NAME` reads as the kit's wordmark: "Medical" in `--text` and "RevOps" in
+  `--accent-text`, display face 700, letter-spacing −0.03em.
+- **Icons.**
+  - The favicons and PWA icons come from the kit's `Favicons/`.
+  - The maskable icon comes from `App Icons/app-icon-gradient.png` when its MR sits inside the central 80%; otherwise
+    explain the substitute in your report.
+  - `theme-color` and `theme_color` are `#1d5fd6`; `background_color` is `--bg`.
+- **Offline.** The service worker precaches the fonts and the mark (`globPatterns` already include `woff2` and `png`;
+  check the built `sw.js` lists them).
+- **No literals.** No color literal in `web/src` outside the token blocks, except the white `stroke`/text on the
+  gradient, which uses `--on-accent`.
+
+**Acceptance tests** (`web/src/brand.test.ts`, reading the files as text; pure).
+- › "every text token meets AA on every surface it sits on, in both themes": WCAG contrast at least 4.5 for:
+  - `--text` and `--muted` on `--bg`, `--surface`, `--surface-2`, `--sidebar-bg` and `--accent-50`;
+  - `--accent-text` on `--surface` and `--accent-50`;
+  - `--accent-2-text` on `--surface` and `--accent-2-50`;
+  - `--on-accent` on `--accent` and `--accent-2`;
+  - `--danger` on `--surface` and `--danger-50`;
+  - `--warning` and `--success` on `--surface` and their `-50`.
+- › "the dark and system-dark blocks hold the same values".
+- › "the kit's colors are the brand tokens": light `--accent` `#1d5fd6`, `--accent-2` `#0b7f99`, `--danger`
+  `#c0392b`; dark `--accent-text` `#6b9bff`, `--accent-2-text` `#2fb8d6`.
+- › "every font and icon the app references exists, and none loads from another origin": each `url()` in
+  `styles.css`, each icon in `index.html` and the manifest, all under `web/public`, and no `http(s)://` in either.
+- › "no color literal outside the token blocks" over `web/src/**/*.{css,tsx,ts}` (tests excluded).
+- Visual check (as FD-20): Login, Today and Patients at 1440 and 390 px, light and dark, with screenshots in your
+  scratch folder, or "visual check not done".
+
+**File map.** `web/src/styles.css`, `web/src/app/BrandMark.tsx`, `web/src/app/Shell.tsx` (`PRODUCT_NAME`,
+`.sidebar__product`), `web/index.html`, `web/vite.config.ts`, `web/public/`.
+
+### FD-98 · Gate scan: provider modules reach only the registry; FD-22 re-review minors
+
+**Risk:** SEC · **Depends on:** FD-22 · **Migration:** —
+
+**Task.** FD-22's re-review (`.agents/FD-22/rereview.md`) found one gap and three minors.
+- **The gap.** A route that imports `createWhatsAppProvider` from `channels/whatsapp.js` can call `.send` past the gate
+  without naming `forChannel` or `sendToNumber`. FD-15's mock SMS and email providers have the same gap. Add a third
+  scan: no non-test file except `channels/registry.ts` imports a provider module.
+  - A provider module is any non-test file under `server/src/channels/` that exports a `create…Provider` function. Find
+    them; do not type the list.
+  - One provider module may import a shared helper from another (today `mockEmail.ts` takes `postToMockProvider` from
+    `mockSms.ts`).
+  - Static `import … from`, `export … from` and `import('…')` with a string literal all count.
+- **N1.** The shutdown test in `wa/index.test.ts` asserts the transcription was aborted only after `await done`. A
+  missing `stopping.abort()` (`wa/inbound.ts`) therefore shows as a 15 s timeout. Assert it before awaiting `done`.
+- **N2.** No test pins `createSentIds`'s cap (`wa/sender.ts`).
+- **N3.** The comment at `gate/scan.test.ts:30-31` claims there is no shape to slip past. Say instead that a name built
+  at run time or written with escapes is out of scope by design: the scans catch mistakes in our own code, not evasion.
+
+**Files.** `server/src/gate/scan.test.ts`, `server/src/wa/index.test.ts`, `server/src/wa/sender.test.ts`,
+`plants/gate.plants.json`, `plants/whatsapp.plants.json`. No production code changes unless a scan finds a real import.
+
+**Acceptance tests.**
+- `gate/scan.test.ts` › "only the channel registry imports a provider module".
+  - The repo passes.
+  - A self-test on in-memory sources flags a route importing `createWhatsAppProvider` in each of the three forms.
+  - It passes the registry and `mockEmail.ts`'s helper import.
+- › "provider modules are found, not listed": today's three files are found, and a fourth `create…Provider` file in an
+  in-memory folder is too.
+- `wa/index.test.ts`: the shutdown test fails on its own assertion, within 2 s, when `stopping.abort()` is removed.
+- `wa/sender.test.ts` › "the sent-ids set keeps only its newest ids": `createSentIds(3)`, add four ids; the first is
+  gone and the other three remain.
+
+**Plants.**
+- `gate.plants.json`: the import scan checks no files.
+- `whatsapp.plants.json`:
+  - `stopping.abort();` removed (caught by an assertion, not a timeout);
+  - the `sentIds` eviction removed.
+
+**Review.** Also check `ChannelRegistry`'s public surface: no getter hands out a provider, so `forChannel` stays the
+only way to one.
 
 ### FD-22 · WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop
 
