@@ -157,21 +157,22 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-19 | Patients API with view audit | M2 | SEC | FD-14, FD-18 | — |
 | FD-20 | Patients list, filters, record panel | M2 | std | FD-19, FD-4 | — |
 | FD-21 | Patient page (thin) | M2 | std | FD-20 | — |
-| FD-22 | Retire the leads core; WhatsApp into conversations; fictional-mode inbound drop | M3a | SEC | FD-14, FD-15, FD-16 | 013 |
+| FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | M3a | SEC | FD-14, FD-15, FD-16 | 013 |
+| FD-92 | Retire the leads core: code, screens and tables | M3a | SEC | FD-22 | 015 |
 | FD-23 | Reply-time promises in business minutes; teams and labels API | M3a | std | FD-14 | — |
 | FD-24 | Inbox API | M3a | std | FD-22, FD-23 | — |
-| FD-25 | Inbox web: list and thread | M3a | std | FD-24 | — |
+| FD-25 | Inbox web: list and thread | M3a | std | FD-24, FD-92 | — |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | M3a | std | FD-25, FD-20 | — |
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | M3a | SEC | — | — |
 | FD-28 | Scheduling rules and slot finder | M3a | std | FD-9, FD-3, FD-12 | — |
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | M3a | SEC | FD-12, FD-14, FD-18, FD-28 | — |
-| FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | M3a | SEC | FD-22, FD-27, FD-29 | 014 |
+| FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | M3a | SEC | FD-22, FD-27, FD-29, FD-92 | 014 |
 | FD-31 | Waitlist and cancellation fill | M3a | std | FD-29, FD-16 | — |
 | FD-32 | Staff callbacks | M3a | std | FD-29, FD-23 | — |
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | M3a | std | FD-30, FD-32 | — |
 | FD-34 | Playground with step trace | M3a | std | FD-30 | — |
 | FD-35 | Today v1 | M3a | std | FD-24, FD-31 | — |
-| FD-36 | Demo 1 flows end to end; milestone gate | M3a | std | FD-17, FD-26, FD-33, FD-34, FD-35, FD-90 | — |
+| FD-36 | Demo 1 flows end to end; milestone gate | M3a | std | FD-17, FD-26, FD-33, FD-34, FD-35, FD-90, FD-92 | — |
 | FD-37 | Scenario editor with the @action picker | M3b | std | FD-36 | — |
 | FD-38 | Guardrails screen | M3b | std | FD-36 | — |
 | FD-39 | Knowledge documents and retrieval | M3b | std | FD-36 | — |
@@ -1122,7 +1123,8 @@ the contract's output schema):
 - › "set_contact_preference records an opt-out".
 - › "notes round-trip newest first; 2001 characters are refused".
 - › "waitlist add and remove"; › "create_records_request records a pending request".
-- › "every write appears in list_changes with the right kind and id".
+- › "every write appears in list_changes with the right kind and id" — a delete records the deleted record's
+  `patient_id` in the change (FD-9's `list_changes` can only read it from the stored record, which a delete removes).
 - `pms.test.ts` › "the mock serves exactly the contract's tools".
 - Gate green.
 
@@ -1745,7 +1747,7 @@ keeps running beside it until FD-22. The Atlantic teams are seeded by FD-33; tes
 - `conversation_messages(id INTEGER PRIMARY KEY, conversation_id INTEGER NOT NULL REFERENCES conversations(id), kind
   TEXT NOT NULL CHECK (kind IN ('message','note','draft','call_turn')), direction TEXT NOT NULL CHECK (direction IN
   ('in','out','internal')), author_kind TEXT NOT NULL CHECK (author_kind IN
-  ('patient','staff','break_glass','assistant','workflow','system')), author_id INTEGER REFERENCES agents(id), body TEXT
+  ('patient','staff','break_glass','assistant','workflow','system','business_phone')), author_id INTEGER REFERENCES agents(id), body TEXT
   NOT NULL, subject TEXT, media TEXT NOT NULL DEFAULT '[]', provider_message_id TEXT, delivery TEXT CHECK (delivery IN
   ('pending','sent','delivered','read','failed','blocked')), draft_state TEXT CHECK (draft_state IN
   ('pending','sent','discarded')), created_at TEXT NOT NULL, updated_at TEXT NOT NULL)` with CHECKs: a `note` or
@@ -1762,7 +1764,8 @@ keeps running beside it until FD-22. The Atlantic teams are seeded by FD-33; tes
 `server/src/contracts/conversations.ts` + the barrel line):
 ```ts
 export type Channel = 'whatsapp' | 'sms' | 'email' | 'webchat' | 'voice' | 'social' | 'form';
-export type Actor = { kind: 'staff'; id: number } | { kind: 'break_glass' } | { kind: 'assistant' } | { kind: 'workflow'; key: string } | { kind: 'system' } | { kind: 'patient' };
+export type Actor = { kind: 'staff'; id: number } | { kind: 'break_glass' } | { kind: 'assistant' } | { kind: 'workflow'; key: string } | { kind: 'system' } | { kind: 'patient' }
+  | { kind: 'business_phone' };  // a message typed on the linked WhatsApp business phone (FD-22); only on `out` messages
 export interface InboundMessage { channel: Channel; address: string; body: string; subject?: string | null;
   media?: MediaRef[]; provider_message_id?: string | null; kind?: 'message' | 'call_turn' }
 export interface InboundResult { conversation: ConversationRow; message: MessageRow | null; created: boolean; reopened: boolean; duplicate: boolean }
@@ -2346,6 +2349,7 @@ export function nextWindowStart(at: Date, profile: PracticeProfile): Date;
 // gate/optOut.ts
 export const optOutHandler: InboundHandler;
 export function isOptedOut(db: Db, channel: Channel, address: string): boolean;
+export function isDemoAllowlisted(db: Db, phone: string): boolean;   // allowlist.ts; FD-22's inbound drop reads it too
 ```
 Routes (admin; staff 403, signed out 401): `GET /api/gate` → `{ outreach_paused, batch_caps, allowlist: { phone, label,
 added_at }[] }`; `POST /api/gate/outreach/pause` and `/resume`; `POST /api/gate/demo-allowlist` `{ phone, label }`;
@@ -2366,7 +2370,7 @@ added_at }[] }`; `POST /api/gate/outreach/pause` and `/resume`; `POST /api/gate/
    practice time zone (FD-3's profile), never Sundays or the profile's holidays; a send window that ends at 19:00 does
    not include 19:00.
 7. An assistant message when the conversation already has 20 assistant messages since it last opened or last had a
-   staff message → `reply_cap` (the existing `AI_REPLY_LIMIT`, now per conversation).
+   staff or business-phone message → `reply_cap` (the existing `AI_REPLY_LIMIT`, now per conversation).
 8. Per patient (the conversation's patient id, else its address), across all workflows and channels: at most 1
    proactive message per practice day (`daily_cap`) and 3 in the last 7 practice days (`weekly_cap`), counting
    reserved, sent and failed sends. A `waitlist_offer` may take a day whose one message was of lower priority (an offer
@@ -2717,6 +2721,167 @@ export const CHANNEL_LABELS: Record<Channel, string>;
 (`contracts/crm.ts`); `web/src/ui/index.tsx` (`Card`, `Tag`, `Spinner`, `Notice`, `Empty`); `web/src/lib/format.ts`
 (`shortDate`, `money`, `shortTime`); `web/src/app/routes.tsx`.
 
+### FD-22 · WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop
+
+**Risk:** SEC · **Depends on:** FD-14, FD-15, FD-16 · **Migration:** 013
+
+**Task.** WhatsApp (the real Baileys business session) becomes a channel like SMS and email (spec §6.3, §11.1): its
+inbound goes through FD-15's `handleInbound` into conversations, and its sends become a `ChannelProvider` that only the
+send gate calls. In fictional-data mode, WhatsApp inbound from a number off the demo allowlist is dropped before
+anything is stored, transcribed or answered, and only counted. One assistant trigger, shared by every channel, waits for
+a quiet moment and runs one turn per conversation at a time (Review Focus 1); the assistant itself is FD-30, so the
+runner here is a no-op. The leads core stops receiving WhatsApp; FD-92 deletes it.
+
+**Files.**
+- Create: `server/src/channels/whatsapp.ts` (+test) — the provider; `server/src/assistant/trigger.ts` (+test);
+  `server/src/channels/drops.ts` (+test) — the drop counter; `server/migrations/013_inbound_drops.sql`;
+  `plants/whatsapp.plants.json`.
+- Modify: `server/src/wa/inbound.ts` (rewritten onto conversations) and `inbound.test.ts`; `server/src/wa/sender.ts`
+  (`sendToNumber`, the existing queue, typing, limits and `sentIds` — `sendToLead` stays until FD-92);
+  `server/src/integrations/providers.ts` (one line: `whatsapp_business` — kind `channel`, roles `['whatsapp']`, config
+  `{}`, no secrets; linking stays the QR flow); FD-15's `channels/registry.ts` (WhatsApp offered only while that
+  integration is enabled and the business session is linked) and its seed (`SEED_CONNECTORS=mocks` also seeds an enabled
+  WhatsApp integration); FD-15's `channels/inbound.ts` (one line in `INBOUND_HANDLERS`, last: the assistant trigger);
+  FD-16's send-scan test (no non-test file outside `channels/` and `wa/` calls `sendToNumber(`); FD-16's
+  `routes/gate.ts` (`GET /api/gate/drops`); `deps.ts`, `services.ts`, `main.ts` (`deps.assistant`,
+  `deps.assistantTrigger`, stopped on shutdown).
+
+**Interfaces produced.**
+```ts
+// channels/whatsapp.ts
+export function createWhatsAppProvider(deps: AppDeps, integrationId: number): ChannelProvider; // send → sender.sendToNumber
+// assistant/trigger.ts
+export interface AssistantRunner { onConversation(conversationId: number, signal: AbortSignal): Promise<void> } // FD-30 implements
+export const noopAssistant: AssistantRunner;
+export interface AssistantTrigger { onInbound(result: InboundResult): void; stop(): void; idle(): Promise<void> }
+export function createAssistantTrigger(deps: AppDeps, opts?: { debounceMs?: number /* 6000 */ }): AssistantTrigger;
+// channels/drops.ts
+export type DropReason = 'not_allowlisted';
+export function countDrop(db: Db, channel: Channel, reason: DropReason, day: LocalDate): void;
+export function listDrops(db: Db, sinceDay: LocalDate): { day: LocalDate; channel: Channel; reason: DropReason; count: number }[];
+// wa/sender.ts
+sendToNumber(phone: string, text: string): Promise<SendResult>;   // on the existing WaSender
+```
+Migration 013: `inbound_drops(day TEXT NOT NULL, channel TEXT NOT NULL, reason TEXT NOT NULL, count INTEGER NOT NULL
+CHECK (count > 0), PRIMARY KEY (day, channel, reason))` — no column for a number, a name or content. Route (admin;
+staff 403, signed out 401): `GET /api/gate/drops` → `{ days: { day, channel, reason, count }[] }` for the last 14
+practice days.
+
+**Rules.**
+- WhatsApp inbound, in order: only the business session's one-to-one chats; the linked number itself, the business
+  number, staff phones and `settings.ignore_numbers` are ignored (as today); then, in fictional mode
+  (`DATA_MODE=fictional`, the only mode), a number not on FD-16's demo allowlist (`isDemoAllowlisted`) is dropped —
+  nothing stored, transcribed, downloaded, answered or logged with its number or text; `countDrop(…, 'whatsapp',
+  'not_allowlisted', practice today)` is the only trace. The same holds for a message typed on the business phone to
+  such a number.
+- Messages of one chat are handled one at a time, in arrival order; different chats in parallel. A voice note is
+  transcribed first (the existing limits: 180 s, 5 MB, 60 s timeout) and recorded as `[voice note] <transcript>`, or as
+  `[voice note]` when it cannot be heard; a text sent after it is recorded after it. Media keeps today's placeholders
+  and is never downloaded except a voice note.
+- A recorded message becomes a `NormalizedInbound` (channel `whatsapp`, from the E.164 number, to the business number,
+  provider id = the WhatsApp message id, received at its timestamp) and goes through `handleInbound`, so a replay is
+  recorded once and the handler chain (FD-16's STOP/START first, the assistant trigger last) runs.
+- Media without text: the patient is asked once per conversation for text (`POLITE_TEXT_REQUEST`, as today), through
+  `sendThroughGate` as a reply authored by `system`, only while the conversation's assistant is on.
+- Typed on the business phone (`from_me`, not one of the app's own sends in `sentIds`): recorded as an `out` message
+  authored `business_phone` with delivery `sent` and its WhatsApp id; the conversation's assistant pauses for
+  `AI_PAUSE_HOURS`; it never opens a conversation.
+- The provider: `send` goes through `sendToNumber` (queue, typing, per-minute and per-chat limits, `sentIds`); not
+  linked, rate limited or failed → `ChannelError('unavailable')`; its `from` is the business number.
+- The trigger runs for a new (not duplicate) inbound in a `patient` conversation whose assistant is `on` and not paused
+  (`assistant_paused_until` empty or past): a turn starts after `debounceMs` of quiet in that conversation; one turn per
+  conversation at a time; inbound during a turn schedules exactly one more turn after it; conversations run in
+  parallel; a failed turn logs the conversation id and the error class only; `stop()` cancels timers and aborts running
+  turns through their signal.
+- Logs carry ids and error classes only — never a number, a name or message text.
+
+**Acceptance tests** (real database; the existing fake socket; fake timers for the trigger).
+- `wa/inbound.test.ts` (rewritten) › "an allowlisted number's message opens a conversation and runs the handlers";
+  › "in fictional mode a number off the allowlist is dropped: nothing stored, sent, downloaded or transcribed, and one
+  drop counted" (no conversation or message row; the fake transcriber and socket untouched; `inbound_drops` today =
+  1; no log line contains the number); › "a message typed on the business phone is recorded and pauses the assistant,
+  but never opens a conversation"; › "the app's own sends are not recorded twice"; › "a voice note is transcribed before
+  it is recorded, and a text after it stays in order"; › "a photo without text asks once for text, through the gate,
+  only while the assistant is on"; › "a replayed WhatsApp message is recorded once"; › "the business number, staff
+  phones and ignored numbers are never recorded".
+- `channels/whatsapp.test.ts` › "a reply goes through the gate and the business socket and records the WhatsApp id";
+  › "not linked is unavailable"; › "the registry offers WhatsApp only when the integration is enabled and the session
+  linked".
+- `assistant/trigger.test.ts` › "three messages in a row make one turn after the quiet period"; › "a message during a
+  turn makes exactly one more turn after it"; › "two conversations run at the same time"; › "a paused or off assistant,
+  an operations item or a duplicate makes no turn"; › "a failing turn is logged by id and the next message still runs";
+  › "stop cancels pending turns and aborts running ones".
+- `channels/drops.test.ts` › "drops count per day, channel and reason"; `db/migrations.test.ts` › "013 keeps no
+  number or content for a dropped message" (the table's columns are exactly day, channel, reason, count).
+- `routes/gate.test.ts` › "drops are admin-only".
+- `plants/whatsapp.plants.json` (FD-27's runner; each names its catching test): the allowlist check removed; the drop
+  after the message is stored; the voice note downloaded before the allowlist check; the trigger without debounce (one
+  turn per message); the per-conversation lock removed; a `from_me` message opening a conversation; `from_me` not
+  pausing the assistant; `sendToNumber` called from a route.
+
+**File map.** `server/src/wa/` (`inbound.ts` all, `sender.ts`, `index.ts`, `socket.ts`, `fake-socket.ts`,
+`inbound.test.ts` for the fixtures), FD-15's `server/src/channels/` (`types.ts`, `registry.ts`, `inbound.ts`), FD-16's
+`server/src/gate/` (`send.ts`, `allowlist.ts`, the scan test, `routes/gate.ts`), FD-14's `conversations/core.ts`,
+FD-11's `integrations/providers.ts`, `server/src/llm/index.ts` (`transcribe`), FD-3's `lib/clock.ts` and practice date,
+`server/src/env.ts` (`DATA_MODE`, `AI_PAUSE_HOURS`, `WA_BUSINESS_NUMBER`).
+
+### FD-92 · Retire the leads core: code, screens and tables
+
+**Risk:** SEC (a migration drops tables) · **Depends on:** FD-22 · **Migration:** 015
+
+**Task.** Once WhatsApp feeds conversations (FD-22), the leads core receives nothing: delete it (spec §6.15) — the
+lead and message tables and their code, the old AI engine, handover, playbooks, the lead reports, the old playground,
+and the web screens on them — and drop its tables with a migration. Keep what later tasks reuse: the WhatsApp session
+and sender, the chat model, push subscriptions, staff, sessions and settings, the prompt-injection wrapping, and the
+playbook flow renderer for workflow diagrams. The new inbox (FD-25), assistant (FD-30), playground (FD-34) and reports
+come with their own tasks; between this merge and theirs those screens are absent.
+
+**Files.**
+- Delete, server: `db/leads.ts`, `db/messages.ts`, `db/playbooks.ts`, `ai/` (after moving `wrapData` and its tests,
+  below), `handover/`, `reports/queries.ts` (+test), `routes/leads.ts`, `routes/playbooks.ts`, `routes/playground.ts`,
+  `routes/reports.ts` (with their tests), the `leads`, `playbooks`, `reports` and `ai` contract areas and their barrel
+  lines, the lead parts of `contracts.ts`, `db/index.ts`, `deps.ts`, `services.ts`, `main.ts`, `routes/index.ts`,
+  `wa/sender.ts` (`sendToLead`, `hasEarlierOut`, the demo-lead guard) and `push/index.ts` (lead notifications — keep
+  subscriptions and the generic send), and lead-only env variables and settings keys (with `.env.example` lines).
+- Delete, web: `features/leads`, `features/my-leads`, `features/playground`, `features/reports`, `features/playbooks`
+  except the flow renderer; their nav items and routes; the UI-kit and `lib/` pieces only they use (`leadTypes.ts`, the
+  lead labels in `format.ts`, `StatusTag`, `CategoryTag`, `CategoryName`, `Transcript`, `CollectedChips`, …).
+- Move: `ai/prompt.ts`'s `wrapData` (and the neutralising it relies on) to `server/src/assistant/wrap.ts` with its
+  tests; `features/playbooks/FlowDiagram.tsx` and `flow.ts` (+ tests) to `web/src/features/workflows/diagram/`, with
+  the playbook types they read replaced by a local `FlowInput` type of the same shape (no behaviour change).
+  `AI_REPLY_LIMIT`, if FD-16's gate still imports it from `ai/engine.ts`, moves into the gate.
+- Create: `server/migrations/015_drop_leads.sql`.
+
+**Rules.**
+- Migration 015, in one transaction: drop `lead_events`'s append-only triggers, then `lead_events`, `messages`,
+  `leads`, `playbooks` (and any table only they used); delete the lead-only settings keys. `agents`, `sessions`,
+  `settings`, `wa_sessions`, `push_subscriptions`, the migrations table and every table from 007 on are untouched.
+  Check for foreign keys from kept tables into dropped ones first and name any in the report.
+- Nothing kept may import a deleted module (typecheck); `no-real-estate.test.ts` gains the lead identifiers that are
+  gone (`sendToLead`, `onLeadMessages`, `insertLead`, `lead_events`, `LeadStatus`, `playbook`) for non-test files —
+  "lead" alone stays allowed (ad lead forms are a spec feature).
+- The env admin, staff sign-in, WhatsApp linking (`/api/whatsapp`), the patients screens, push subscription and the
+  FD-22 inbound path keep working.
+
+**Acceptance tests.**
+- `db/migrations.test.ts` › "015 drops the leads core and keeps staff, sessions, settings, WhatsApp sessions and push
+  subscriptions" (a database migrated to 014 with leads, messages, lead events, playbooks, staff, a session and a push
+  subscription in it, then 015: the four tables are gone, the kept rows are intact, `PRAGMA foreign_key_check` is
+  empty); › "015 runs on a fresh database".
+- `no-real-estate.test.ts` › "no leads core remains" (red on main with the hits).
+- `assistant/wrap.test.ts` (moved) and the flow-renderer tests (moved) pass in their new places.
+- FD-4's `app/nav.test.ts` passes with the items removed; the full gate is green with the test count's drop explained
+  in the report (files deleted, tests moved).
+- Manual: start the app on a fresh data folder and on a copy of a pre-015 database, sign in, link status of WhatsApp
+  shows, and `/patients` loads.
+- Plants (in the report, run by the reviewer): a lead table left out of 015; a kept table dropped; the triggers not
+  dropped first.
+
+**File map.** `server/migrations/001_init.sql`–`006`, `server/src/db/`, `server/src/ai/`, `server/src/handover/`,
+`server/src/reports/`, `server/src/routes/`, `server/src/contracts/` and `contracts.ts`, `server/src/wa/sender.ts`,
+`server/src/push/`, `server/src/services.ts`, `deps.ts`, `main.ts`, `server/src/no-real-estate.test.ts`; `web/src/features/`,
+`web/src/app/nav.ts`, `routes.tsx`, `web/src/ui/index.tsx`, `web/src/lib/`.
+
 ## Remaining contracts
 
 Written before each dispatch, in this file, in the format above.
@@ -2725,6 +2890,11 @@ Written before each dispatch, in this file, in the format above.
 
 Cross-task facts found while writing the contracts above; each goes into the named task's contract.
 
+- FD-30 (engine): implements FD-22's `AssistantRunner` (`deps.assistant`); the retired `server/src/ai/engine.ts` (in git
+  before FD-92's merge) shows the tool-round loop, timeouts and error mapping to reuse, and FD-92 moves `wrapData` to
+  `server/src/assistant/wrap.ts`. A staff or business-phone message during a turn drops the turn's reply.
+- FD-31 (waitlist): FD-9's `list_waitlist { provider_id }` matches exactly; entries with no provider ("any") come
+  only from an unfiltered call.
 - FD-25 (inbox web): the patient page's conversation rows (FD-21) become links to their thread.
 - FD-26 (inbox record panel): the inbox shows FD-20's `PatientPanel` beside a thread and adds Message, Assign to me
   and Resolve through its `actions` prop; the phone patients list gets the mobile frame's "Text" button per row.
@@ -2738,7 +2908,7 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   must learn the server's offset (e.g. in `GET /api/auth/me`) and add it.
 - FD-33 / FD-8 holidays: the practice profile ships with no holidays and the mock Dentrix schedules every weekday; if
   the install seed adds holidays, the mock must skip them too.
-- FD-22 retires the leads core, including lead sources `bayut`/`propertyfinder`, `listing_ref`, `portal_agent_ref`
+- FD-92 retires the leads core, including lead sources `bayut`/`propertyfinder`, `listing_ref`, `portal_agent_ref`
   and the lead `demo` flag (kept by FD-1).
 - FD-17 (Dentrix appointment book): signing an incomplete note is a mocks-only action on the book page ("sign"), not
   a PMS tool — the app only ever asks staff to sign in Dentrix.

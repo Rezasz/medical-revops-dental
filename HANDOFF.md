@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation
-next: FD-27 re-review 3 · FD-91 review · FD-9 build · then FD-13 when a slot frees; FD-5 after FD-27
+next: FD-27 consultant 2 · FD-9 review · FD-91 re-review · FD-13 build · then FD-10, FD-53 after FD-9; FD-5 after FD-27
 tests: main · server 666/666 · web 104/104 · smoke 2/2 (2026-11-10 08:25, quick gate)
-updated: 2026-11-10 09:08 +04
+updated: 2026-11-10 09:18 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -48,6 +48,11 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   `a551f4bcf9fde3f19`, dispatched 08:55 (progress `.agents/FD-27/rereview3-progress.md`, scratch `.agents/FD-27/rereview3/`;
   report → `.agents/FD-27/rereview3.md`): held-out set first; the 135 and the held-out set against `da6ce98`, `76d48f5`
   and round 3; merge conditions 1–9; for each failing outbound edit, the counts with that edit alone reverted.
+  Re-review 3 09:14 MERGE (`.agents/FD-27/rereview3.md`): conditions 1–9 pass; 51/58 restored; plants 27/27; gate
+  server 843 | 2 skipped | 3 todo. But a post-diff probe finds 16 outbound over-flags from 7 edits (fail-safe
+  handoffs); a literal reading of the Fallback reverts all 7 → 18/58 restored → STOP. The reviewer recommends merging.
+  Consultant 2 (general-purpose opus xhigh) id `ae43d6610d33be95e`, dispatched 09:16, decides: answer →
+  `.agents/FD-27/consultant2.md`. Then act on it (merge, fallback agent, or Needs you).
 - FD-91 · Mock Dentrix visit history before the window — `implementer` id `a2539dec4d2e3b5e4`, dispatched 08:46 from `5d33d52`
   (worktree isolation; progress `.agents/FD-91/progress.md`, red `red.log`, gate `gate.log`; hand-back →
   `.agents/FD-91/report.md`). Handed back 08:56 (`4073f64`; 1537 history visits, 273 patients; server 673 green). Review
@@ -57,9 +62,17 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   minors; plants 3/3; gate green). Fix round 1 of 1 by a fresh `implementer` id `aa6e196045e09410c`, dispatched 09:08
   (progress `.agents/FD-91/fix1-progress.md`, red `fix1-red.log`, gate `fix1-gate.log`; hand-back →
   `.agents/FD-91/fix1-report.md`). Then a re-review by a fresh `reviewer`.
+  Handed back 09:15 (`0119082`; probe bounds 0 met on 15 datasets; gate server 678/678). Re-review by a fresh
+  `reviewer` id `ad832f653e14b0d78`, dispatched 09:16 (progress `.agents/FD-91/rereview-progress.md`; report →
+  `.agents/FD-91/rereview.md`). No fix rounds left.
 - FD-9 · PMS tool contract and mock Dentrix read tools — `implementer` id `a4a41fef38a432ae1`, dispatched 09:04 from `b791dc3`
   (worktree isolation; progress `.agents/FD-9/progress.md`, red `red.log`, gate `gate.log`; hand-back →
   `.agents/FD-9/report.md`). Then a `reviewer`.
+  Handed back 09:15 (`924bba6`, `e49b9fd`; gate server 728/728). Review by `reviewer` id `a1589da5994067ed5`, dispatched
+  09:16 (progress `.agents/FD-9/review-progress.md`; report → `.agents/FD-9/review.md`).
+- FD-13 · Mock SMS and email providers — `implementer` id `a942eca89f114d981`, dispatched 09:16 from `eccfe02` (worktree
+  isolation; progress `.agents/FD-13/progress.md`, red `red.log`, gate `gate.log`; hand-back → `.agents/FD-13/report.md`).
+  Then a `reviewer`.
 - Merged: FD-8 07:09, FD-1 07:11, FD-2 07:41 (quick gate on main 07:43 green: server 597/597, web 87/87, smoke 2/2,
   `.agents/FD-2/merge-gate.log`), FD-4 07:58 (re-review APPROVED 07:56, `.agents/FD-4/rereview.md`; full gate in
   `~/Developer/dental-gate` on the merge commit → `.agents/FD-4/merge-gate.log`), FD-3 08:21 (re-review APPROVED 08:20,
@@ -79,7 +92,7 @@ Next steps:
 4. Dispatch as dependencies merge, at most 3 build-running agents (re-read each contract's file map against main
    first): FD-9 and FD-13 after FD-7; FD-10 and FD-53 after FD-9; FD-5 (SEC) after FD-27; FD-6 and FD-11 after FD-5;
    FD-90 and FD-14 after FD-6; FD-12 after FD-9 + FD-11; FD-17 after FD-10 + FD-13; FD-28 after FD-12.
-5. Contracts in the plan: FD-1–FD-21, FD-27, FD-28, FD-53, FD-90, FD-91. Next to write, in dispatch order: FD-22,
+5. Contracts in the plan: FD-1–FD-22, FD-27, FD-28, FD-53, FD-90, FD-91, FD-92. Next to write, in dispatch order:
    FD-23, FD-24, FD-25, FD-26, FD-29, FD-30, then FD-31 onward.
 6. Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — published 08:00 (snapshot 07:59, FD-4 merged).
    Data script and page in `.agents/article/` (`python3 -I .agents/article/progress-data.py <out-dir> --print`; update
@@ -110,14 +123,14 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-5 | Audit log | todo | | |
 | FD-6 | Staff, roles, break-glass owner, Atlantic staff seed | todo | | |
 | FD-90 | Staff password sign-in and team management | todo | | |
-| FD-91 | Mock Dentrix visit history before the window | fix | 2026-11-10 08:46 | |
+| FD-91 | Mock Dentrix visit history before the window | review | 2026-11-10 08:46 | |
 | FD-7 | Mocks process skeleton and in-process harness | done | 2026-11-10 08:27 | 2026-11-10 09:03 |
 | FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | done | 2026-11-10 06:34 | 2026-11-10 07:09 |
-| FD-9 | PMS tool contract and mock Dentrix read tools | active | 2026-11-10 09:04 | |
+| FD-9 | PMS tool contract and mock Dentrix read tools | review | 2026-11-10 09:04 | |
 | FD-10 | Mock Dentrix write tools and change log | todo | | |
 | FD-11 | Encrypted integrations store | todo | | |
 | FD-12 | Connector registry, role contracts, contract check, URL safety | todo | | |
-| FD-13 | Mock SMS and email providers | todo | | |
+| FD-13 | Mock SMS and email providers | active | 2026-11-10 09:16 | |
 | FD-14 | Conversation core (patient and operations kinds), teams, labels | todo | | |
 | FD-15 | Channel abstraction and signed inbound webhooks | todo | | |
 | FD-16 | Send gate: kill switch, window, caps, opt-outs, demo allowlist | todo | | |
@@ -196,6 +209,9 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-89 | Final whole-branch security review | todo | | |
 
 ## Needs you
+- [ ] 2026-11-10 · FD-27: re-review 3 says MERGE (all 9 conditions pass) but 16 outbound over-flags from 7 edits
+  sit outside the named sets; the literal Fallback would revert them and stop the task (recommendation: merge,
+  carry the over-flags to FD-30/FD-38 — the consultant decides in your place, `.agents/FD-27/consultant2.md`).
 - [x] 2026-11-10 · FD-27 (SEC) has spent its 2 fix rounds and re-review 2 found round-2 regressions (missed
   emergencies, price/diagnosis/guarantee leaks): allow a third, tightly scoped fix round — the reviewer's F1–F6 plus
   M1–M3, its inputs pinned as tests — then a fresh SEC re-review? (recommend yes; delegated to the consultant)
@@ -262,7 +278,15 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   conversation to an address, FD-26). FD-19 gained `recall.booked`, upcoming visits and a conversations route for
   the screens.
 
+- 2026-11-10 09:18 · FD-22 split (orchestrator): FD-22 keeps WhatsApp into conversations, the shared assistant trigger
+  (debounce and per-conversation lock) and the fictional-mode inbound drop; a new FD-92 (SEC, migration 015) retires
+  the leads core — code, screens and tables — after it. FD-25, FD-30 and FD-36 now also wait on FD-92. A message
+  typed on the business phone is a new actor, `business_phone` (FD-14), and resets the reply cap (FD-16).
+
 ## Follow-ups
+- FD-91 (`.agents/FD-91/fix1-report.md` Q2): history visits dated before their patient existed have
+  `created_at` clamped to the patient's but `updated_at` at the visit day, so `updated_at` < `created_at` on 0–22
+  first visits a dataset (accepted; nothing reads history stamps).
 - FD-91 (`.agents/FD-91/review.md` minors 5–8): the history test's 30-day make-up branch is a catch-all, never
   exercised (chain gaps ≥ 76 days); cancelled history visits stamp `updated_at` at the visit day 23:00 (accepted);
   the window can book a no-show or cancelled hygiene visit within 30 days of a history anchor (FD-8, accepted);
