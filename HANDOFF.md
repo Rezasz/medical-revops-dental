@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation
-next: FD-5 (SEC) re-review, FD-17 fix · then FD-6 and FD-11 · contracts FD-35 onward
-tests: main · server 871 passed | 3 todo · web 104/104 · smoke 2/2 (2026-11-10 10:40, quick gate after FD-53)
-updated: 2026-11-10 10:41 +04
+next: FD-5 (SEC) re-review 2 → merge, full gate · then FD-6 and FD-11 · contracts FD-35 onward
+tests: main · server 889 passed | 3 todo · web 104/104 · smoke 2/2 (2026-11-10 10:51, quick gate after FD-17)
+updated: 2026-11-10 10:52 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -25,17 +25,16 @@ published at https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (Next steps 6). D
 reuse-map.md).
 
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
-- FD-17 · Patient simulator and Dentrix appointment book — `implementer` id `a4a28ef41aeffb6ae` from `487c1dc`;
-  handed back 10:26 (`.agents/FD-17/report.md`: 3 commits to `ff31998`, gate green). Review 10:38 CHANGES REQUIRED (`.agents/FD-17/review.md`: M1 the hidden
-  party box shows and is ignored; minors; trial merge clean; plants 3/3). Fix round 1 of 1 by a fresh `implementer`
-  id `a55608bb8e9582b37`, dispatched 10:39 (progress `.agents/FD-17/fix1-progress.md`; report → `.agents/FD-17/fix1-report.md`).
 - FD-5 · Audit log (SEC) — worktree `agent-a1f40aa4c3e1717ff`, tip `d3b18fe`. Review 10:24 CHANGES REQUIRED
   (`.agents/FD-5/review.md`: M1 REPLACE rewrites an entry; m1–m4; decision at its end). Fix round 1 of 2 (`ad6462adb096fca9b`)
   handed back 10:35: `4e53a6b`, `b787918`, gate green, 16 plants unrun (`.agents/FD-5/fix1-report.md`). SEC re-review
-  (general-purpose opus high, all 16 plants in `~/Developer/fd5-plants2`) id `a08f523babcff7fb8`, dispatched 10:36 → `.agents/FD-5/rereview.md`.
+  (`a08f523babcff7fb8`) 10:45 APPROVED with minors, plants 16/16 (`.agents/FD-5/rereview.md`, decision at its end).
+  Fix round 2 of 2 (`a4766fd5d7cf7e4ce`) handed back 10:48: `72ae15b`,
+  gate green, 19 plants unrun (`.agents/FD-5/fix2-report.md`). Narrow SEC re-review (general-purpose opus high) id
+  `a891189767f6e6eb4`, dispatched 10:49, 19 plants in `~/Developer/fd5-plants3` (progress `.agents/FD-5/rereview2-progress.md`) → `.agents/FD-5/rereview2.md`.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
-  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`). Last full gate:
-  `585437d` green 09:57 (`.agents/FD-27/full-gate.log`). Merges since the last full gate: 2.
+  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`). Last full gate:
+  `585437d` green 09:57 (`.agents/FD-27/full-gate.log`). Merges since the last full gate: 3 (the next one runs after FD-5's merge).
 Uncommitted: HANDOFF.md (this note).
 
 Next steps:
@@ -90,7 +89,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-14 | Conversation core (patient and operations kinds), teams, labels | todo | | |
 | FD-15 | Channel abstraction and signed inbound webhooks | todo | | |
 | FD-16 | Send gate: kill switch, window, caps, opt-outs, demo allowlist | todo | | |
-| FD-17 | Patient simulator and Dentrix appointment book (mocks pages) | fix | 2026-11-10 10:08 | |
+| FD-17 | Patient simulator and Dentrix appointment book (mocks pages) | done | 2026-11-10 10:08 | 2026-11-10 10:51 |
 | FD-18 | CRM sync from Dentrix | todo | | |
 | FD-19 | Patients API with view audit | todo | | |
 | FD-20 | Patients list, filters, record panel | todo | | |
@@ -213,6 +212,10 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   and the classifier returns a one-line `reason` for the trace. FD-34 takes migration 018 (next free: 019).
 
 ## Follow-ups
+- FD-17 re-review minor 1 (`.agents/FD-17/rereview.md`): the simulator keeps the previous patient's email subject
+  after you pick another patient (`server/src/mocks/sim/page.ts` `choose()` never clears it); clear it on pick.
+- Each later task that adds a `recordAudit` call site: its review checks that no request value reaches a detail
+  value or target id (FD-5 re-review minor 3: phone numbers written with separators pass the digit-run refusal).
 - FD-53 re-review minors (`.agents/FD-53/rereview.md`): (A) for a date of service on 29 February the D0330 window
   starts a day late (`addYears` rolls to 1 March; clamp to the 28th); (B) no D0330 exists in the Dentrix seed, so the
   25-patient comparison never exercises the rolling window, which only the hand-placed over-limit test pins.

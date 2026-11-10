@@ -6,6 +6,9 @@ Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Ne
 
 ### Merged
 
+- FD-17 10:51 as `009fe87`: review CHANGES REQUIRED (M1 the party box showed while hidden; minors 1–4), fix 1
+  `62a6069`, narrow re-review APPROVED (plants 2/2, browser probe); `.env.example` conflicted with FD-53's block
+  (it is not on the union driver) and kept both; quick gate server 889 passed | 3 todo (892), web 104/104, smoke 2/2.
 - FD-53 10:40 as `4e98d4e`: review CHANGES REQUIRED (M1 D0330 counted in calendar blocks; minors 1–6), fix 1
   `35eb834`, re-review APPROVED (plant 1/1 caught); union-merged `mocks/modules.ts` and `.env.example` checked by
   eye; quick gate server 871 passed | 3 todo (874), web 104/104, smoke 2/2 (`.agents/FD-53/merge-gate.log`).
