@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation
-next: FD-2 · FD-4 dispatching, FD-27 fix 1 running, then FD-3
+next: FD-2 · FD-4 · FD-27 fix 1 running, then FD-3 once FD-2 merges
 tests: main · server 590/590 · web 87/87 · smoke 2/2 (2026-11-10 07:11)
-updated: 2026-11-10 07:11 +04
+updated: 2026-11-10 07:12 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -25,7 +25,11 @@ built as an Artifact from HANDOFF, the plan's task index and git (data script in
 `progress-data.py`); if it is not published yet, build it before the next merge. Design and plan are committed. Spec-phase reports: `.agents/FD-spec/` (consultant.md, builder-check.md,
 reuse-map.md).
 
-In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`, all from `02d1e55`):
+In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
+- FD-2 · Contracts by area, route registry, union merge — `implementer` id `ae0a744b59a0bc883`, dispatched 07:12
+  from `d65baf3` (progress `.agents/FD-2/progress.md`).
+- FD-4 · Theme, brand and navigation shell — `implementer` id `ab324aacdd1d62e20`, dispatched 07:12 from `d65baf3`
+  (progress `.agents/FD-4/progress.md`). FD-4 edits `web/vite.config.ts` (manifest); FD-2 only reads it.
 - FD-1 · merged 07:11 (review APPROVED, `.agents/FD-1/review.md`; README drops the four variables; quick gate on
   main green: server 590/590, web 87/87, smoke 2/2 — the 2 skipped portal suites went with FD-1).
 - FD-8 · merged 07:09 (re-review APPROVED, `.agents/FD-8/fix1-review.md`; quick gate on main green).
@@ -63,9 +67,9 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-S | Design (spec) and consultant approval | done | 2026-11-10 05:23 | 2026-11-10 06:14 |
 | FD-P | Implementation plan | done | 2026-11-10 06:14 | 2026-11-10 06:34 |
 | FD-1 | Remove the real-estate integrations | done | 2026-11-10 06:34 | 2026-11-10 07:11 |
-| FD-2 | Contracts by area, route registry, union merge | todo | | |
+| FD-2 | Contracts by area, route registry, union merge | active | 2026-11-10 07:12 | |
 | FD-3 | Clock, practice profile and local time, US phone region, fictional-data mode | todo | | |
-| FD-4 | Theme (light/dark), brand and navigation shell | todo | | |
+| FD-4 | Theme (light/dark), brand and navigation shell | active | 2026-11-10 07:12 | |
 | FD-5 | Audit log | todo | | |
 | FD-6 | Staff, roles, password sign-in, Atlantic staff seed | todo | | |
 | FD-7 | Mocks process skeleton and in-process harness | todo | | |
