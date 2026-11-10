@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation
-next: FD-2 · FD-4 · FD-27 fix 1 running, then FD-3 once FD-2 merges
+next: FD-27 fix 2 · FD-3 · FD-4 review running; then FD-5 (needs FD-3, FD-4, FD-27), FD-7 (needs FD-3)
 tests: main · server 590/590 · web 87/87 · smoke 2/2 (2026-11-10 07:11)
-updated: 2026-11-10 07:12 +04
+updated: 2026-11-10 07:41 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -26,17 +26,22 @@ built as an Artifact from HANDOFF, the plan's task index and git (data script in
 reuse-map.md).
 
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
-- FD-2 · Contracts by area, route registry, union merge — `implementer` id `ae0a744b59a0bc883`, dispatched 07:12
-  from `d65baf3` (progress `.agents/FD-2/progress.md`).
+- FD-2 · merged 07:41 (re-review APPROVED 07:39, `.agents/FD-2/rereview.md`: decoy untouched, plants 2/2
+  caught + negative control; quick gate on main → `.agents/FD-2/merge-gate.log`).
 - FD-4 · Theme, brand and navigation shell — `implementer` id `ab324aacdd1d62e20`, dispatched 07:12 from `d65baf3`
   (progress `.agents/FD-4/progress.md`). FD-4 edits `web/vite.config.ts` (manifest); FD-2 only reads it.
+  Handed back 07:34 (`bfe98f9`, gate web 94/94, server 590/590, smoke 2/2; `.agents/FD-4/report.md`); `reviewer`
+  id `a2c1a14cd04bf946f` dispatched 07:35.
 - FD-1 · merged 07:11 (review APPROVED, `.agents/FD-1/review.md`; README drops the four variables; quick gate on
   main green: server 590/590, web 87/87, smoke 2/2 — the 2 skipped portal suites went with FD-1).
 - FD-8 · merged 07:09 (re-review APPROVED, `.agents/FD-8/fix1-review.md`; quick gate on main green).
 - FD-27 · Guardrail detectors and plants runner (SEC) — review 06:59 CHANGES REQUIRED (`.agents/FD-27/review.md`:
   emergency misses, narrow outbound detectors, runner has no baseline run); fix round 1 of 2 by a fresh
-  `general-purpose` opus high id `a453aa533df847dff`, dispatched 07:00 (progress `.agents/FD-27/fix1-progress.md`). Then a fresh SEC re-review
-  that re-runs `.agents/FD-27/review/attack.mjs` and the plants.
+  `general-purpose` opus high id `a453aa533df847dff`, dispatched 07:00, handed back 07:23 (`d00a992`, `da6ce98`; gate
+  820+2/104/2; `.agents/FD-27/fix1-report.md`). Fresh SEC re-review (general-purpose opus high, id `aff5120cdde08bd02`) dispatched 07:25: re-runs
+  `.agents/FD-27/review/attack.mjs`, `sigint.mjs` and the 13 plants (report → `.agents/FD-27/rereview.md`) Re-review 07:39 CHANGES
+  REQUIRED (`.agents/FD-27/rereview.md`: `$` plant missed 12/13, more emergency wordings, date/time shapes read as
+  amounts, M2–M6, m1–m7); fix round 2 of 2 by a fresh general-purpose opus high dispatched 07:41.
 Each hand-back is saved to `.agents/FD-N/report.md` before anything else. Uncommitted: HANDOFF.md (this note).
 
 Next steps:
@@ -67,9 +72,9 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-S | Design (spec) and consultant approval | done | 2026-11-10 05:23 | 2026-11-10 06:14 |
 | FD-P | Implementation plan | done | 2026-11-10 06:14 | 2026-11-10 06:34 |
 | FD-1 | Remove the real-estate integrations | done | 2026-11-10 06:34 | 2026-11-10 07:11 |
-| FD-2 | Contracts by area, route registry, union merge | active | 2026-11-10 07:12 | |
+| FD-2 | Contracts by area, route registry, union merge | done | 2026-11-10 07:12 || 2026-11-10 07:41 |
 | FD-3 | Clock, practice profile and local time, US phone region, fictional-data mode | todo | | |
-| FD-4 | Theme (light/dark), brand and navigation shell | active | 2026-11-10 07:12 | |
+| FD-4 | Theme (light/dark), brand and navigation shell | review | 2026-11-10 07:12 | |
 | FD-5 | Audit log | todo | | |
 | FD-6 | Staff, roles, password sign-in, Atlantic staff seed | todo | | |
 | FD-7 | Mocks process skeleton and in-process harness | todo | | |
@@ -92,7 +97,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-24 | Inbox API | todo | | |
 | FD-25 | Inbox web: list and thread | todo | | |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
-| FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | fix | 2026-11-10 06:34 | |
+| FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | review | 2026-11-10 06:34 | |
 | FD-28 | Scheduling rules and slot finder | todo | | |
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | todo | | |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | todo | | |
@@ -237,6 +242,11 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   false one costs one handoff.
 
 ## Follow-ups
+- FD-2 union merge: two branches editing or deleting the same list line keep both sides silently. Duplicates
+  are caught for `API_ROUTES`, `ROUTE_MODULES` and the barrel's four lists; a doubled `import type { … }` barrel line
+  is not (`contracts.test.ts:55` matches only `import { `). Eyeball the barrel and registry diff at each merge.
+- FD-27 → FD-30: pass the first name staff sign with as `humanName` (a full "Erika Sales" misses "Best, Erika");
+  soften sign-off-only impersonation hits when the patient's first name equals `humanName`.
 - 2026-11-10 · FD-1 review minors (dead code and stale comments, no behaviour): Baileys `readOnly` path
   (`wa/socket.ts:27-29`, `wa/baileys.ts:18,48,55-70`, `wa/fake-socket.ts`) and agent-privacy branches
   (`wa/baileys.ts:129-130,175-176,192`); `wa/sessions.ts:49` `authDir(_owner)`; `wa/sessions.ts:271-275` dead

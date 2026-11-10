@@ -22,15 +22,7 @@ import type {
 import type { AppDeps, Logger } from './deps.js';
 import type { Env } from './env.js';
 import { sendError } from './http.js';
-import { agentRoutes } from './routes/agents.js';
-import { authRoutes } from './routes/auth.js';
-import { leadRoutes } from './routes/leads.js';
-import { playbookRoutes } from './routes/playbooks.js';
-import { playgroundRoutes } from './routes/playground.js';
-import { pushRoutes } from './routes/push.js';
-import { reportRoutes } from './routes/reports.js';
-import { settingsRoutes } from './routes/settings.js';
-import { whatsappRoutes } from './routes/whatsapp.js';
+import { ROUTE_MODULES } from './routes/index.js';
 
 const SERVER_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -109,15 +101,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await registerAuth(app, deps);
 
   app.get('/api/health', async () => ({ ok: true as const, version: '0.1.0' }));
-  await authRoutes(app, deps);
-  await whatsappRoutes(app, deps);
-  await agentRoutes(app, deps);
-  await leadRoutes(app, deps);
-  await playbookRoutes(app, deps);
-  await settingsRoutes(app, deps);
-  await playgroundRoutes(app, deps);
-  await pushRoutes(app, deps);
-  await reportRoutes(app, deps);
+  for (const register of ROUTE_MODULES) await register(app, deps);
 
   // @fastify/static needs an absolute root; .env may give a path relative to the working dir.
   const webDist = env.WEB_DIST ? resolve(env.WEB_DIST) : join(SERVER_DIR, '..', 'web', 'dist');
