@@ -2906,7 +2906,8 @@ practice days.
   `sendThroughGate` as a reply authored by `system`, only while the conversation's assistant is on.
 - Typed on the business phone (`from_me`, not one of the app's own sends in `sentIds`): recorded as an `out` message
   authored `business_phone` with delivery `sent` and its WhatsApp id; the conversation's assistant pauses for
-  `AI_PAUSE_HOURS`; it never opens a conversation.
+  `AI_PAUSE_HOURS` (`updateConversation` with `assistant: 'paused'` and its `assistant_paused_until` together; FD-14 refuses the
+  time alone); it never opens a conversation.
 - The provider: `send` goes through `sendToNumber` (queue, typing, per-minute and per-chat limits, `sentIds`); not
   linked, rate limited or failed → `ChannelError('unavailable')`; its `from` is the business number.
 - The trigger runs for a new (not duplicate) inbound in a `patient` conversation whose assistant is active (FD-14's
