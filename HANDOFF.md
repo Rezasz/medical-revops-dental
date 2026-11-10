@@ -3,7 +3,7 @@ status: active
 phase: FD · M0 Foundation
 next: FD-6 and FD-11 (SEC) building · contracts FD-37 onward
 tests: main · server 908 passed | 3 todo · web 109/109 · smoke 2/2 (2026-11-10 10:54, quick gate after FD-5)
-updated: 2026-11-10 11:11 +04
+updated: 2026-11-10 11:14 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -27,8 +27,9 @@ reuse-map.md).
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
 - FD-6 · Staff, roles, break-glass owner, Atlantic staff seed (SEC) — general-purpose opus high id `a21e4b3ecfc003040`,
   dispatched 10:57 from main `b8f14f6` (worktree path in its progress file); progress `.agents/FD-6/progress.md` → report `.agents/FD-6/report.md`.
-- FD-11 · Encrypted integrations store (SEC) — general-purpose opus high id `abc9ae320dd319e24`, dispatched 10:57; progress
-  `.agents/FD-11/progress.md` → report `.agents/FD-11/report.md`. FD-6 and FD-11 both add `AUDIT_ACTIONS` and labels
+- FD-11 · Encrypted integrations store (SEC) — implementer `abc9ae320dd319e24` done 11:12: 3 commits to `b0c51d2`,
+  gate green, report `.agents/FD-11/report.md` (222,573 tokens, 93 tool uses, 15.5 min). SEC review (general-purpose
+  opus high) id `af09230bd519ba6f5`, dispatched 11:14 → `.agents/FD-11/review.md`; plants in the throwaway `~/Developer/fd11-plants`. FD-6 and FD-11 both add `AUDIT_ACTIONS` and labels
   lines and edit `.env.example` (not on the union driver): resolve by keeping both at the second merge.
 - M3b contract drafts FD-37–FD-43 — consultant (general-purpose opus xhigh) id `a02aa6b6192855e8a`, dispatched 11:10; no git, no tracked files;
   drafts `.agents/FD-N/contract-draft.md`, calls and amendments `.agents/M3b-contracts/decisions.md`, progress
@@ -84,7 +85,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | done | 2026-11-10 06:34 | 2026-11-10 07:09 |
 | FD-9 | PMS tool contract and mock Dentrix read tools | done | 2026-11-10 09:04 | 2026-11-10 09:30 |
 | FD-10 | Mock Dentrix write tools and change log | done | 2026-11-10 09:30 | 2026-11-10 10:07 |
-| FD-11 | Encrypted integrations store | active | 2026-11-10 10:56 | |
+| FD-11 | Encrypted integrations store | review | 2026-11-10 10:56 | |
 | FD-12 | Connector registry, role contracts, contract check, URL safety | todo | | |
 | FD-13 | Mock SMS and email providers | done | 2026-11-10 09:16 | 2026-11-10 09:54 |
 | FD-14 | Conversation core (patient and operations kinds), teams, labels | todo | | |
