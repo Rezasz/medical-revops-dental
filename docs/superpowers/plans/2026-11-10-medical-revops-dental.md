@@ -161,7 +161,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-92 | Retire the leads core: code, screens and tables | M3a | SEC | FD-22, FD-24 | 015 |
 | FD-23 | Reply-time promises in business minutes; teams and labels API | M3a | std | FD-14 | — |
 | FD-24 | Inbox API | M3a | std | FD-22, FD-23, FD-18 | — |
-| FD-25 | Inbox web: list and thread | M3a | std | FD-24, FD-92 | — |
+| FD-25 | Inbox web: list and thread | M3a | std | FD-21, FD-24, FD-92 | — |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | M3a | std | FD-25, FD-20 | — |
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | M3a | SEC | — | — |
 | FD-28 | Scheduling rules and slot finder | M3a | std | FD-9, FD-3, FD-12 | — |
@@ -2692,7 +2692,7 @@ the panel's and the sheet's "Open full record". Web only.
   `sections/Plans.tsx`, `sections/Balance.tsx`, `sections/Conversations.tsx`, `page-model.ts` (+ `page-model.test.ts`).
 - Modify: `web/src/app/routes.tsx` (one line in each role's list: `{ pattern: '/patients/:id', title: 'Patient', back:
   '/patients', render: (p) => <PatientPage id={p.id} /> }`), `PatientPanel.tsx` (an "Open full record" link),
-  `patients.css`.
+  `patients.css`, `web/src/lib/format.ts` (`CHANNEL_LABELS`, which the inbox reads too).
 
 **Interfaces produced.**
 ```ts
@@ -2706,7 +2706,8 @@ export function planRows(p: CrmPlanRow): { code: string; description: string; to
   fee: string; status: string }[];
 export function openTotal(p: CrmPlanRow): number;          // cents of items not completed or declined
 export function balanceBars(b: PatientRecord['practice']['balance']): { label: string; cents: number; share: number }[];
-export const CHANNEL_LABELS: Record<Channel, string>;
+// lib/format.ts
+export const CHANNEL_LABELS: Record<Channel, string>;     // 'SMS', 'WhatsApp', 'Email', 'Web chat', 'Call', 'Social', 'Form'
 ```
 
 **Rules.**
@@ -3090,7 +3091,7 @@ export const EVENT_TEXT: Record<string, (e: EventRow, names: NameLookup) => stri
 - Reply: `body` 1–1600 characters on SMS, 1–4096 on WhatsApp, 1–20000 on email (`subject` email only), 1–4096 elsewhere; it goes
   through FD-16's `sendThroughGate` as `kind: 'reply'` with the caller as author and `client_ref` as its idempotency key (a repeat returns
   the first decision); the gate treats a stale reply as proactive and decides every block; a block answers 200 with the decision
-  and no send. A note never reaches a channel. Approving a draft sends its (optionally edited) body through the gate as
+  and no send. A note (1–4000 characters) never reaches a channel. Approving a draft sends its (optionally edited) body through the gate as
   the approving staff member and settles it `sent` only when the gate sent it; a draft can be settled once (409
   `draft_settled`).
 - Assignment: to any active staff member or nobody (400 `unknown_staff`); team by key or nobody; labels by key (400
@@ -3123,6 +3124,211 @@ export const EVENT_TEXT: Record<string, (e: EventRow, names: NameLookup) => stri
 (`promiseState`) and `contracts/teams.ts`; FD-16's `server/src/gate/` (`sendThroughGate`, `GateDecision`); FD-18's
 `crm/read.ts` (`getCrmPatient`); FD-5's `audit/`; FD-6's `http.ts` guards; `server/src/lib/phone.ts`;
 `server/src/contracts/reports.ts` (the `Api` and `_ROUTES` shape).
+
+### FD-25 · Inbox web: list and thread
+
+**Risk:** std · **Depends on:** FD-21, FD-24, FD-92 · **Migration:** none
+
+**Task.** The inbox screens (spec G1, §6.13; the design's `desktop-light/02-inbox.png`, `desktop-dark/15-dark-inbox.png`,
+`responsive-light/02-tablet-834-inbox.png`, `06-phone-390-inbox-list.png`, `07-phone-390-inbox-thread.png`): the
+conversation list with its three views, counts, filters and search; the thread with every kind of timeline entry; and
+the reply composer, which sends through FD-24 and so through the send gate. The record panel, private notes, draft
+approval, assignment, snooze and resolve are FD-26.
+
+**Files.**
+- Create: `web/src/features/inbox/index.tsx` (`InboxRoute`), `InboxList.tsx`, `ConversationCard.tsx`, `Thread.tsx`,
+  `Timeline.tsx`, `Composer.tsx`, `inbox.css`, `model.ts` (+ `model.test.ts`).
+- Modify: `web/src/app/nav.ts` (Inbox `/inbox`, workspace, both roles, `badge: 'inbox'`, first in its section);
+  `web/src/app/routes.tsx` (`/inbox` and `/inbox/:id` in both roles' lists, one line each); `web/src/lib/useMediaQuery.ts`
+  (`INBOX_SPLIT_QUERY = '(min-width: 768px)'`); `web/src/lib/format.ts` (`clockTime`); FD-21's
+  `features/patients/sections/Conversations.tsx` (each row links to `/inbox/<id>`).
+
+**Interfaces produced** (`model.ts`, pure; types from FD-24's `contracts/inbox.ts` and FD-16's `contracts/gate.ts`):
+```ts
+export interface InboxQuery { view: InboxView; status: ConversationStatus; kind: 'patient' | 'operations' | null;
+  team: string | null; label: string | null; q: string }
+export const DEFAULT_INBOX_QUERY: InboxQuery;              // view 'mine', status 'open', no filters, q ''
+export function inboxQueryFromSearch(search: URLSearchParams): InboxQuery;  // unknown or bad values → the default's
+export function searchFromInboxQuery(q: InboxQuery): string;                // defaults left out; '' when all default
+export function cardMeta(item: InboxItem): string;          // 'SMS · BILLING', 'OPERATIONS · FRONT OFFICE', 'WHATSAPP'
+export function listTime(iso: IsoTime, now: Date): string;  // 'now', '9m', '2h', '7:00 AM', 'Yesterday', 'Tue', 'Oct 27'
+export function promiseChip(p: InboxItem['promise']): { text: string; tone: 'danger' | 'muted' } | null;
+export type AvatarSpec = { kind: 'initials'; text: string } | { kind: 'brand' } | { kind: 'icon'; icon: 'phone' | 'workflow' | 'system' };
+export type TimelineRow =
+  | { type: 'day'; key: string; label: string }                                 // 'Today', 'Yesterday', 'Tue, Oct 27'
+  | { type: 'message'; key: string; side: 'in' | 'out'; entry: TimelineEntry; who: string; avatar: AvatarSpec;
+      time: string; status: string | null; problem: boolean }
+  | { type: 'note' | 'draft' | 'call_turn' | 'event'; key: string; entry: TimelineEntry; who: string; time: string };
+export function timelineRows(entries: TimelineEntry[], title: string, now: Date): TimelineRow[];
+export function mergeEntries(current: TimelineEntry[], incoming: TimelineEntry[]): TimelineEntry[]; // by id; time order; incoming wins
+export const DELIVERY_TEXT: Record<NonNullable<TimelineEntry['delivery']>, string>;
+export const BLOCK_REASON_TEXT: Record<BlockReason, string>;
+export function decisionNotice(d: GateDecision): { tone: 'warning' | 'danger'; text: string } | null; // null when sent
+export const REPLY_CHANNELS: readonly Channel[];            // sms, whatsapp, email, webchat, social
+export function replyLimit(channel: Channel): number;       // sms 1600, whatsapp 4096, email 20000, others 4096
+export function replyPlaceholder(c: { title: string; channel: Channel | null; patient_id: string | null }): string;
+export function canReply(c: { kind: 'patient' | 'operations'; channel: Channel | null }): boolean;
+// lib/format.ts
+export function clockTime(iso: string): string;             // '8:41 AM' in the practice time zone
+```
+
+**Rules.**
+- Layout: from 768 px (`INBOX_SPLIT_QUERY`) the list (320 px) and the thread sit side by side, and `/inbox` shows the
+  list beside an empty state "Pick a conversation". Below 768 px `/inbox` is the list and `/inbox/:id` is the thread
+  alone, with a back button. The list's query lives in the URL (`inboxQueryFromSearch`); card links and the back button
+  carry it, so opening and leaving a thread keeps the list as it was.
+- List header: "Conversations"; a status menu (Open, Snoozed, Resolved — the design's "OPEN" chip); a search field
+  ("Search name or phone", 300 ms debounce, 2+ characters, Esc clears); the view tabs Mine, Unassigned and All with the
+  API's counts (`role="tablist"`); a "Filters" button showing the active count ("Filters · 2") that opens a row of
+  Selects for kind (All, Patients, Operations), team and label (FD-23's `GET /api/teams` and `GET /api/labels`; a Select
+  with no options is hidden). Empty states: "Nothing assigned to you", "No unassigned conversations", "No conversations",
+  and with a filter or search "No conversations match" with a "Clear filters" button.
+- Card: initials avatar of the title; `cardMeta` in small capitals; `listTime(last_activity_at)`; the title in bold; the
+  preview on one line with an ellipsis; then a chip row: an "Urgent" (red) or "High" (amber) tag, `promiseChip`, and up
+  to 3 labels (colour dot + name, then "+N"). The whole card is a `Link`; the open one has `aria-current="page"` and the
+  accent bar.
+- `listTime`: under 1 min "now"; under 60 min "9m"; under 6 h "2h"; the same practice day `clockTime`; the day before
+  "Yesterday"; under 7 days the weekday ("Tue"); else FD-20's `shortDate`. `promiseChip`: none → null; `breached` →
+  "Overdue" danger; `at_risk` → minutes or hours left, danger; `on_track` → "Nm left" under 60 business minutes, "Nh
+  left" under 600, else "Due " + `listTime`-style day and `clockTime`, muted; `business_minutes_left` null → the due form.
+- List data: first page `limit` 50, "Load more" while `next_cursor`; polling every 10 s while the tab is visible
+  re-reads from the start with the loaded count as the limit (at most 100) and replaces those rows. FD-92's
+  `web/src/lib/usePolling.ts` does the polling.
+- Thread header: the title; a subtitle `channel label · team · Assigned to {name}` ("Unassigned" when nobody; an
+  operations item reads "Operations · team"); the priority tag and `promiseChip`. Below 768 px a back button leads.
+  FD-26 adds its buttons here.
+- Timeline: oldest at the top; opens scrolled to the end; "Load earlier" at the top while `next_before`, keeping the
+  reader's place; polling every 5 s re-reads the newest page and merges it (`mergeEntries`). A reader within 80 px of
+  the end stays at the end; otherwise a "New messages" button appears and scrolls down. The list of rows is
+  `role="log"` with `aria-live="polite"`; day separators between days.
+  - `in` messages and call turns sit left with the title's initials; `out` ones sit right: the assistant with the brand
+    mark, staff and the owner with their initials, the business phone, workflows and the system with an icon. `who`:
+    the author's name, else "Assistant", "WhatsApp phone", "Workflow", "System", "Owner"; the caption is `who · time`.
+  - Under an `out` message, `DELIVERY_TEXT` (pending "Sending…", sent "Sent", delivered "Delivered", read "Read", failed
+    "Not delivered", blocked "Not sent"); failed and blocked are `problem` and red.
+  - A note is an amber card headed "PRIVATE NOTE · who · time"; a draft a dashed card headed "DRAFT · who ·" plus
+    "awaiting approval", "sent" or "discarded" (FD-26 adds its buttons); an event a centred small line with its `text`
+    and time; an email message shows its subject in bold above the body; media as chips (kind and name), never fetched.
+  - Text renders as text with line breaks kept; nothing is linkified or read as HTML.
+- Composer (only where `canReply`; voice and form threads say "This channel can't take a reply."; operations items get
+  no composer here): a "Reply" tab (FD-26 adds "Private note"); a textarea with `replyPlaceholder` ("Reply to Lena by
+  SMS" when a patient is linked, else "Reply by SMS"); a Subject field on email; a counter from 90% of `replyLimit`, and
+  Send disabled past it or when blank; Cmd/Ctrl+Enter sends. Send posts `POST /api/inbox/:id/reply` with a
+  `client_ref` made per attempt: a send that got no answer (network error) retries with the same one; any answer mints
+  a new one for the next send. `sent` clears the text and appends the entry; `blocked` and `failed` keep the text, append
+  the recorded entry and show `decisionNotice` ("Not sent — Outside the sending window. Next window Mon 8:00 AM."); a
+  network or API error shows `errorMessage` and keeps the text.
+- `BLOCK_REASON_TEXT`: invalid_address "This address can't receive messages."; no_channel "No provider is connected for
+  this channel."; not_allowlisted "Demo mode: this number isn't on the demo allowlist."; opted_out "This patient opted
+  out of this channel."; paused "Outreach is paused."; outside_window "Outside the sending window."; reply_cap "This
+  conversation reached its reply limit."; daily_cap "This patient already got today's message."; weekly_cap "This
+  patient reached this week's message limit."; batch_cap "This workflow reached today's limit.".
+- A 404 thread shows "This conversation doesn't exist." with a link back to the list. The browser console carries ids
+  and error classes only, never names or message text.
+
+**Acceptance tests** (`features/inbox/model.test.ts`, pure, a frozen `now` of 2026-11-10 15:00 practice time).
+- › "the inbox query round-trips through the URL and leaves defaults out"; › "bad query values fall back to the
+  defaults"; › "card meta names the channel and team in capitals"; › "list times read now, minutes, hours, today's
+  clock, yesterday, weekday and date"; › "promise chips: overdue and at risk are red, on track counts down, long ones
+  show the due time"; › "timeline rows put the patient left and everyone else right, with names, avatars and day
+  separators"; › "every delivery state has a text and problems are flagged"; › "merging a polled page keeps one copy of
+  each entry in time order"; › "every block reason has a text, and a blocked send names the next window"; › "reply
+  limits, placeholders and which conversations take a reply".
+- Visual check (implementer, then reviewer): desktop 1280 light and dark, tablet 834 and phone 390 (list and thread)
+  against the design files, from a dev server whose fictional conversations come through the mocks' simulate routes
+  (FD-13, FD-22) plus a scratch script (not committed) that adds a note, a draft, events and an operations item through
+  FD-14's core; screenshots in `.agents/FD-25/screens/`.
+
+**File map.** FD-24's `server/src/contracts/inbox.ts` and routes; FD-16's `contracts/gate.ts`; FD-23's teams and
+labels API; `web/src/features/patients/` (FD-20's `PatientsList.tsx` split-view and `Sheet`, FD-21's page);
+`web/src/app/` (`nav.ts`, `routes.tsx`, `router.tsx` with `useSearch`, `Link`, `navigate`; `Shell.tsx`'s `badges`);
+`web/src/ui/index.tsx`; `web/src/lib/` (`api.ts`, `format.ts` with `initials`, `CHANNEL_LABELS`, `shortDate`,
+`useMediaQuery.ts`, `usePolling.ts`).
+
+### FD-26 · Inbox web: record panel, notes, drafts, resolve
+
+**Risk:** std · **Depends on:** FD-25, FD-20 · **Migration:** none
+
+**Task.** Everything staff do to a thread besides replying (spec G1, §6.13; the design's `02-inbox.png`): the record
+panel beside the thread — FD-20's `PatientPanel` for a linked patient, a "Link a patient" search otherwise, the item's
+details for an operations item; private notes; draft approval, edit and discard; assign, team, labels, priority, snooze,
+resolve and reopen; the assistant switch. Plus starting a conversation with a patient: the panel's Message action and
+the phone patients list's "Text" button (two small server routes).
+
+**Files.**
+- Create: `web/src/features/inbox/RecordPanel.tsx`, `LinkPatient.tsx`, `OpsDetails.tsx`, `ThreadActions.tsx`,
+  `DraftCard.tsx`, `StartConversation.tsx` (the channel picker), `actions-model.ts` (+ `actions-model.test.ts`).
+- Modify: FD-25's `Thread.tsx` (header: Show record, Resolve or Reopen, the "…" menu), `Timeline.tsx` (draft rows render
+  `DraftCard`), `Composer.tsx` (the "Private note" tab), `index.tsx` (the record pane), `inbox.css`;
+  `web/src/lib/useMediaQuery.ts` (`RECORD_PANE_QUERY = '(min-width: 1280px)'`); FD-20's `features/patients/index.tsx`
+  (`PatientPanel` actions: Message) and `PatientsList.tsx` (a "Text" button on each row below 768 px); FD-24's
+  `server/src/routes/inbox.ts`, `contracts/inbox.ts` (two routes) and `routes/inbox.test.ts`; `contracts/audit.ts` (one
+  line: `conversation.start` ['channel']).
+
+**Interfaces produced.**
+```ts
+// contracts/inbox.ts — added to InboxApi and INBOX_ROUTES
+'GET /api/inbox/assignees': { res: { staff: { id: number; name: string; title: string | null }[] } };  // active staff
+'POST /api/inbox/start': { body: { patient_id: string; channel: 'sms' | 'whatsapp' | 'email' };
+  res: { conversation_id: number; created: boolean } };
+// features/inbox/actions-model.ts — pure
+export interface MenuState { kind: 'patient' | 'operations'; status: ConversationStatus; assistant: 'on' | 'paused' | 'off';
+  pendingDraft: boolean; assigneeId: number | null; meId: number }
+export function threadMenu(s: MenuState): { id: string; label: string; disabled?: string }[]; // disabled carries the reason
+export function snoozePresets(now: Date): { label: string; until: IsoTime }[];  // 'In 1 hour', 'Tomorrow 8:00 AM', 'Monday 8:00 AM'
+export const PAUSE_PRESETS: { label: string; minutes: number }[];               // 'Pause 1 hour' 60, 'Pause 4 hours' 240
+export function payloadRows(payload: unknown): { label: string; value: string | string[] }[] | null; // null → show JSON
+export function startErrorText(code: string): string;
+```
+
+**Rules.**
+- Header: "Show record" toggles the record panel — a third pane (360 px) from 1280 px, FD-20's `Sheet` below; whether it
+  is open is remembered per browser (`localStorage`, read and written inside try/catch). "Resolve" (or "Reopen" when
+  resolved) beside it; a resolve refused for a pending draft (409 `pending_draft`) reads "Approve or discard the draft
+  first." The "…" menu (`threadMenu`): Assign to me, Assign to… (FD-26's `GET /api/inbox/assignees`), Unassign; Team (the
+  teams, None); Labels (checkboxes, applied on close as one `add`/`remove` call); Priority (Urgent, High, Normal, Low);
+  Snooze (`snoozePresets`, and "Pick a time…" with a practice-time date and time input that must be in the future);
+  for patient conversations the assistant: Pause 1 hour, Pause 4 hours, Turn off, Turn on (only those that change it).
+  Every action answers with the new `InboxItem`, which replaces the header and the list card at once.
+- `snoozePresets`: "In 1 hour"; "Tomorrow 8:00 AM" practice time, or "Monday 8:00 AM" when tomorrow is a Saturday or
+  Sunday; "Next Monday 8:00 AM", left out when it is the same time as the second.
+- Record panel: a linked patient → FD-20's `PatientPanel` with actions Message (`StartConversation`), Assign to me and
+  Resolve, plus "Unlink" (`POST /api/inbox/:id/patient` null). A patient conversation with no patient → `LinkPatient`: a
+  search over FD-19's `GET /api/patients?q=` (300 ms debounce, 2+ characters; prefilled with the address's last 7 digits
+  when it is a phone), each result with name, date of birth and phone, and "Link" → `POST /api/inbox/:id/patient`. An
+  operations item → `OpsDetails`: its title, type and created time, then `payloadRows` (keys humanised: `due_date` →
+  "Due date"; strings, numbers and booleans as text; an array of scalars as a list; one level of nested object; anything
+  deeper → null, and the panel shows the JSON in a `<pre>`).
+- Private note tab (both conversation kinds; the only composer on an operations item): an amber textarea "Write a private
+  note — the patient never sees it", 1–4000 characters, sent to `POST /api/inbox/:id/notes`; the note appears at once.
+- `DraftCard`: a pending draft shows its body with "Approve and send", "Edit" and "Discard". Edit opens a textarea with
+  the channel's `replyLimit` and "Send edited" / "Cancel". Approving uses FD-25's `client_ref` rule and `decisionNotice`;
+  409 `draft_settled` refreshes the thread. A settled draft shows "Sent" or "Discarded" and no buttons.
+- Start a conversation (`POST /api/inbox/start`, signed-in staff): the patient's mobile phone (sms, whatsapp) or email
+  from FD-18's mirror → FD-16's `conversationFor` with the caller as actor; the conversation is linked to the patient
+  (`identity: 'verified'`); an existing one is returned (`created: false`). 404 `unknown_patient`; 409 `no_address`;
+  WhatsApp while FD-22's registry does not offer it → 409 `channel_unavailable`. Audited `conversation.start` (target
+  `patient:<id>`, detail the channel — never the address). The web then opens `/inbox/<id>`; the first message there is
+  proactive, so the gate's window and caps apply. `startErrorText`: no_address "No mobile number on file." / "No email
+  on file." by channel; channel_unavailable "WhatsApp isn't connected."; anything else `errorMessage`'s text.
+- `GET /api/inbox/assignees`: active staff (id, name, title), any signed-in user.
+- Logs and the console carry ids and error codes only.
+
+**Acceptance tests.**
+- `server/src/routes/inbox.test.ts` (real database) › "starting a conversation opens or finds the patient's thread on
+  that channel and links the patient"; › "a patient without that address cannot be messaged on it"; › "starting is
+  audited with the channel and never the address"; › "assignees are the active staff, for any signed-in user".
+- `features/inbox/actions-model.test.ts` (pure) › "the menu offers only what the conversation's state allows" (resolved
+  → Reopen; operations → no assistant items; a pending draft disables Resolve with its reason; assigned to me → no
+  Assign to me); › "snooze presets land on practice time, skipping the weekend"; › "pause presets are minutes"; ›
+  "payload rows humanise keys, keep one level of nesting and give up on deeper shapes"; › "start errors read as plain
+  sentences".
+- Visual check as FD-25's: the record pane at 1280 and 1440, the sheet at 834 and 390, a pending draft, a note, the menu,
+  and the phone patients list's Text button; screenshots in `.agents/FD-26/screens/`.
+
+**File map.** FD-25's `web/src/features/inbox/`; FD-20's `PatientPanel`, `Sheet` and `PatientsList.tsx`; FD-19's
+`GET /api/patients`; FD-24's `server/src/inbox/actions.ts`, `routes/inbox.ts` and its tests; FD-16's `conversationFor`;
+FD-18's `crm/read.ts`; FD-22's channel registry; FD-5's `audit/`.
 
 ## Remaining contracts
 

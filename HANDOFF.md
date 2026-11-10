@@ -2,8 +2,8 @@
 status: active
 phase: FD · M0 Foundation
 next: FD-27 narrow fix + re-review · FD-13 review · FD-10 build · then FD-53; FD-5 after FD-27
-tests: main · server 705/705 · web 104/104 · smoke 2/2 (2026-11-10 09:03, quick gate after FD-7)
-updated: 2026-11-10 09:30 +04
+tests: main · server 740/740 · web 104/104 · smoke 2/2 (2026-11-10 09:31, quick gate after FD-9 and FD-91)
+updated: 2026-11-10 09:38 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -54,39 +54,20 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   Consultant 2 (general-purpose opus xhigh) id `ae43d6610d33be95e`, dispatched 09:16, decides: answer →
   `.agents/FD-27/consultant2.md`. Then act on it (merge, fallback agent, or Needs you).
   Consultant 2 09:26: NARROW — take only the dash delimiters out of F3a's `CONDITION_END` (+ comment, one test, one
-  plant), keep the other six edits. Narrow agent (general-purpose opus, SEC, in the task worktree) id `<pending-narrow>`,
+  plant), keep the other six edits. Narrow agent (general-purpose opus, SEC, in the task worktree) id `a906d0ab7698fd741`,
   dispatched 09:30 (red → `.agents/FD-27/narrow-red.log`; report → `.agents/FD-27/narrow-report.md`). Then a fresh
   general-purpose opus high re-review with consultant2.md's checks 1–5 (→ `.agents/FD-27/narrow-review.md`), then the
   SEC landing. If any check fails: squash-merge `6b3a5e3` as re-review 3 passed it, dash split to FD-38. FD-5 waits.
-- FD-91 · Mock Dentrix visit history before the window — `implementer` id `a2539dec4d2e3b5e4`, dispatched 08:46 from `5d33d52`
-  (worktree isolation; progress `.agents/FD-91/progress.md`, red `red.log`, gate `gate.log`; hand-back →
-  `.agents/FD-91/report.md`). Handed back 08:56 (`4073f64`; 1537 history visits, 273 patients; server 673 green). Review
-  by `reviewer` id `a4e7dffee1627a374`, dispatched 08:57 (progress `.agents/FD-91/review-progress.md`; report →
-  `.agents/FD-91/review.md`); the fix round then also takes decision 3 (`.agents/FD-91/report.md`, end).
-  Review 09:07 CHANGES REQUIRED (M1 ~50 recall patients a dataset without history; M2 child codes by today's age;
-  minors; plants 3/3; gate green). Fix round 1 of 1 by a fresh `implementer` id `aa6e196045e09410c`, dispatched 09:08
-  (progress `.agents/FD-91/fix1-progress.md`, red `fix1-red.log`, gate `fix1-gate.log`; hand-back →
-  `.agents/FD-91/fix1-report.md`). Then a re-review by a fresh `reviewer`.
-  Handed back 09:15 (`0119082`; probe bounds 0 met on 15 datasets; gate server 678/678). Re-review by a fresh
-  `reviewer` id `ad832f653e14b0d78`, dispatched 09:16 (progress `.agents/FD-91/rereview-progress.md`; report →
-  `.agents/FD-91/rereview.md`). No fix rounds left.
-  Re-review 09:26 APPROVED (`.agents/FD-91/rereview.md`; 6/6 fixed; byte-identity 24/24; plants 3/3; gate 678/678).
-  Merging 09:30 (squash), then the quick gate → `.agents/FD-91/merge-gate.log`.
-- FD-9 · PMS tool contract and mock Dentrix read tools — `implementer` id `a4a41fef38a432ae1`, dispatched 09:04 from `b791dc3`
-  (worktree isolation; progress `.agents/FD-9/progress.md`, red `red.log`, gate `gate.log`; hand-back →
-  `.agents/FD-9/report.md`). Then a `reviewer`.
-  Handed back 09:15 (`924bba6`, `e49b9fd`; gate server 728/728). Review by `reviewer` id `a1589da5994067ed5`, dispatched
-  09:16 (progress `.agents/FD-9/review-progress.md`; report → `.agents/FD-9/review.md`).
-  Review 09:26 APPROVED (`.agents/FD-9/review.md`; probe 45/45 within bounds; plants P3 caught, P1 and P2 survived —
-  test gaps carried into FD-10 with the participation fix). Merging 09:30 (squash), then the quick gate →
-  `.agents/FD-9/merge-gate.log`.
+  Narrow handed back 09:33 (`663c47f`, `7380c14`; red F3 6/6 on its own assertion; gate server 844 | 2 skipped | 3
+  todo, web 104/104, smoke 2/2). Re-review (general-purpose opus high) id `a0e822339105420d1`, dispatched 09:35 (progress
+  `.agents/FD-27/narrow-review-progress.md`; report → `.agents/FD-27/narrow-review.md`).
 - FD-13 · Mock SMS and email providers — `implementer` id `a942eca89f114d981`, dispatched 09:16 from `eccfe02` (worktree
   isolation; progress `.agents/FD-13/progress.md`, red `red.log`, gate `gate.log`; hand-back → `.agents/FD-13/report.md`).
   Then a `reviewer`.
-  Handed back 09:26 (`eed7721`, `f3d6ac4`; gate server 726/726). Review by `reviewer` id `<pending-r13>`, dispatched
+  Handed back 09:26 (`eed7721`, `f3d6ac4`; gate server 726/726). Review by `reviewer` id `a11d29fe6c272c3e8`, dispatched
   09:30 (progress `.agents/FD-13/review-progress.md`; report → `.agents/FD-13/review.md`).
-- FD-10 · Mock Dentrix write tools and change log — `implementer` id `<pending-fd10>`, dispatched after FD-9's merge and
-  quick gate (worktree isolation; progress `.agents/FD-10/progress.md`, red `red.log`, gate `gate.log`; hand-back →
+- FD-10 · Mock Dentrix write tools and change log — `implementer` id `ab11989198c1c5e46`, dispatched 09:32 from `60842ad`
+  (worktree isolation; progress `.agents/FD-10/progress.md`, red `red.log`, gate `gate.log`; hand-back →
   `.agents/FD-10/report.md`). Then a `reviewer` that re-runs FD-9's plants P1 and P2.
 - Merged: FD-8 07:09, FD-1 07:11, FD-2 07:41 (quick gate on main 07:43 green: server 597/597, web 87/87, smoke 2/2,
   `.agents/FD-2/merge-gate.log`), FD-4 07:58 (re-review APPROVED 07:56, `.agents/FD-4/rereview.md`; full gate in
@@ -94,7 +75,11 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   `.agents/FD-3/rereview.md`; quick gate red on a stale vitest transform cache →
   `.agents/FD-3/merge-gate.log`; fixed by `75fea26`, quick gate green 08:25: server 666/666, web 104/104, smoke 2/2,
   `.agents/FD-3/merge-gate2.log`), FD-7 09:03 (re-review APPROVED 09:01, `.agents/FD-7/rereview.md`; quick gate →
-  `.agents/FD-7/merge-gate.log`).
+  `.agents/FD-7/merge-gate.log`), FD-9 09:31 as `28f4eab` (review APPROVED 09:26, `.agents/FD-9/review.md`) and FD-91
+  09:31 as `60842ad` (re-review APPROVED 09:26, `.agents/FD-91/rereview.md`); one quick gate after both, green: server
+  740/740, web 104/104, smoke 2/2 (`.agents/FD-9/merge-gate.log`). Full gate on `60842ad` in `~/Developer/dental-gate`
+  (3 merges since the last) green 09:33: server 740/740, web 104/104, smoke 2/2 (`.agents/FD-91/full-gate.log`).
+  Both worktrees removed.
 Uncommitted: HANDOFF.md (this note).
 
 Next steps:
@@ -107,8 +92,8 @@ Next steps:
 4. Dispatch as dependencies merge, at most 3 build-running agents (re-read each contract's file map against main
    first): FD-9 and FD-13 after FD-7; FD-10 and FD-53 after FD-9; FD-5 (SEC) after FD-27; FD-6 and FD-11 after FD-5;
    FD-90 and FD-14 after FD-6; FD-12 after FD-9 + FD-11; FD-17 after FD-10 + FD-13; FD-28 after FD-12.
-5. Contracts in the plan: FD-1–FD-24, FD-27, FD-28, FD-53, FD-90, FD-91, FD-92. Next to write, in dispatch order:
-   FD-25, FD-26, FD-29, FD-30, then FD-31 onward.
+5. Contracts in the plan: FD-1–FD-28, FD-53, FD-90, FD-91, FD-92. Next to write, in dispatch order: FD-29, FD-30,
+   then FD-31 onward.
 6. Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — published 08:00 (snapshot 07:59, FD-4 merged).
    Data script and page in `.agents/article/` (`python3 -I .agents/article/progress-data.py <out-dir> --print`; update
    its BRANCHES / MERGED_CODE first). To refresh: upload the 8 JSON files as assets, `set` each `datasets/<id>` with the
