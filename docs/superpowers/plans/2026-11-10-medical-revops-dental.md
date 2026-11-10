@@ -4260,6 +4260,11 @@ address §11.1 says cannot. Files: modify FD-29's `actions/identity.ts` and its 
   message and now, within one practice day), and a lapse returns it to `unverified` with the link kept. Test:
   `actions/identity.test.ts` › "a staff link on a shared number is verified only by a first name and date of birth,
   and lapses like a household pick".
+- Whether the number is shared is read from the mirror at each inbound message, not from the tier stored when staff
+  linked the thread. A staff link made `verified` on a number that later gains a second patient (a sync adds a household
+  member) drops to `unverified` at the next inbound message, with the link kept, and then follows the rule above. Test:
+  `actions/identity.test.ts` › "a verified staff link whose number gains a second patient drops to unverified at the
+  next message".
 
 **Files.**
 - Create: `server/migrations/014_assistant.sql`; `server/src/assistant/` — `engine.ts` (`createAssistantEngine`),
