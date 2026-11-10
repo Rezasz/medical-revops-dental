@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation
-next: FD-6 and FD-11 (SEC) building · contracts FD-37 onward
+next: FD-6 and FD-11 (SEC) in review · M3b contracts drafting
 tests: main · server 908 passed | 3 todo · web 109/109 · smoke 2/2 (2026-11-10 10:54, quick gate after FD-5)
-updated: 2026-11-10 11:14 +04
+updated: 2026-11-10 11:17 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -25,8 +25,10 @@ published at https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (Next steps 6). D
 reuse-map.md).
 
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
-- FD-6 · Staff, roles, break-glass owner, Atlantic staff seed (SEC) — general-purpose opus high id `a21e4b3ecfc003040`,
-  dispatched 10:57 from main `b8f14f6` (worktree path in its progress file); progress `.agents/FD-6/progress.md` → report `.agents/FD-6/report.md`.
+- FD-6 · Staff, roles, break-glass owner, Atlantic staff seed (SEC) — implementer `a21e4b3ecfc003040` done 11:15:
+  2 commits to `57cf73a` (squash together: the first alone fails the web typecheck), gate green, report
+  `.agents/FD-6/report.md` (296,536 tokens, 94 tool uses, 18.5 min). SEC review (general-purpose opus high)
+  id `ab05379843e8e9004`, dispatched 11:17 → `.agents/FD-6/review.md`; plants (staff 11, audit 19) in the throwaway `~/Developer/fd6-plants`.
 - FD-11 · Encrypted integrations store (SEC) — implementer `abc9ae320dd319e24` done 11:12: 3 commits to `b0c51d2`,
   gate green, report `.agents/FD-11/report.md` (222,573 tokens, 93 tool uses, 15.5 min). SEC review (general-purpose
   opus high) id `af09230bd519ba6f5`, dispatched 11:14 → `.agents/FD-11/review.md`; plants in the throwaway `~/Developer/fd11-plants`. FD-6 and FD-11 both add `AUDIT_ACTIONS` and labels
@@ -78,7 +80,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-3 | Clock, practice profile and local time, US phone region, fictional-data mode | done | 2026-11-10 07:42 | 2026-11-10 08:21 |
 | FD-4 | Theme (light/dark), brand and navigation shell | done | 2026-11-10 07:12 | 2026-11-10 07:58 |
 | FD-5 | Audit log | done | 2026-11-10 09:58 | 2026-11-10 10:54 |
-| FD-6 | Staff, roles, break-glass owner, Atlantic staff seed | active | 2026-11-10 10:56 | |
+| FD-6 | Staff, roles, break-glass owner, Atlantic staff seed | review | 2026-11-10 10:56 | |
 | FD-90 | Staff password sign-in and team management | todo | | |
 | FD-91 | Mock Dentrix visit history before the window | done | 2026-11-10 08:46 | 2026-11-10 09:30 |
 | FD-7 | Mocks process skeleton and in-process harness | done | 2026-11-10 08:27 | 2026-11-10 09:03 |
