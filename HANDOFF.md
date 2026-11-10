@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M1 Practice system and channels → M2 Patients
-next: FD-24 review, FD-96 re-review 2, FD-29 re-review running; FD-97 fix 1 next; then FD-98, FD-92, FD-25, FD-26, FD-99
+next: FD-24 fix 1, FD-97 fix 1, FD-29 re-review running; FD-96 merging; then FD-98, FD-92, FD-25, FD-26, FD-99
 tests: main · server 1286 passed | 3 todo · web 152/152 · smoke 2/2 (2026-11-10 18:59, quick gate at f760be9 after FD-21; full gate green at 288adf2)
-updated: 2026-11-10 20:45 +04
+updated: 2026-11-10 20:58 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -32,7 +32,8 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
 - FD-96 · Opt-out words past the 256-character guard (SEC) — worktree `agent-a7f32a925a517e40b` (branch
   `worktree-agent-a7f32a925a517e40b`), base `3dc9ba6`. Two fix rounds done (the last `764f5dc`, tests only, gate green:
   server 1315 passed | 3 todo). Re-review 2 (SEC) general-purpose opus high `a19651d9cbbb18ca8` dispatched 20:27 →
-  `rereview2.md`, plants in `~/Developer/fd96-rr2-plants`. No fix round left: if it is not approved, ask the consultant.
+  `rereview2.md`: APPROVED 20:54 (no findings; plants 49/49 + 26/26; gate green, server 1315 passed | 3 todo).
+  Merging now (squash, quick gate, then the full gate in `~/Developer/dental-gate`).
   History: the archive.
 - M6 contracts (FD-63–FD-66) · consultant general-purpose opus xhigh `ae054bd26e26c457b` dispatched 20:24 → drafts
   `.agents/FD-N/contract-draft.md`, calls in `.agents/M6-contracts/decisions.md`; brief `.agents/M6-contracts/brief.md`.
@@ -43,16 +44,23 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
 - FD-24 · Inbox API (std) — worktree `agent-a7d3ed438772ab97e` (branch `worktree-agent-a7d3ed438772ab97e`), base `a2b7782`.
   Implement `a7d3ed438772ab97e` done 20:43: 5 commits to `5aa0905`, 19 files, gate green (server 1315 passed | 3 todo,
   web 152); 14 decisions in `report.md`; it also added 2 audit labels in `web/src/features/audit/labels.ts` (typecheck).
-  Review `reviewer` `afbd9f035e2467d89` dispatched 20:45 → `review.md`, brief `review-brief.md`, plants in `~/Developer/fd24-plants`.
+  Review `reviewer` `afbd9f035e2467d89` 20:55: CHANGES REQUIRED — B1 a reused `client_ref` settles a draft never sent;
+  M1 no test that startup reconciles (plant 6 survived); m3 `services.ts:51` comment rewritten; m1/m2/m4 filed below;
+  plants 10/11; gate green (`review.md`). Fix 1 `implementer` `a41892764747576a9` dispatched 20:58 in the task worktree →
+  `fix1-report.md`, brief `fix1-brief.md`; then a narrow `reviewer` re-review of B1, M1, m3.
+  For FD-25's dispatch: (1) m1, the cursor freezes activity and due but not priority, status or assignee, so append pages
+  de-duplicated by id and reload from the first page after an edit in the list; (2) a consultant decides the review's
+  two access questions first: linking a patient sets `verified` with no confirm step and its audit row omits the patient
+  id; the break-glass owner can send patient messages.
   At merge: a README paragraph on the Inbox API and the boot-time reconcile.
 - FD-97 · The brand kit in the web app (std) — worktree `agent-a8a0bb9c22d8c5a22` (branch
   `worktree-agent-a8a0bb9c22d8c5a22`), base `f760be9`. Implement `a8a0bb9c22d8c5a22` done 20:07: 3 commits to `97b1758`,
   gate green (web 157/157); visual check had Patients only empty (mock CRM sync never imported in 80 s) (`report.md`).
   Review `reviewer` `aceb054354195c5c1` 20:25: CHANGES REQUIRED — major: dark `--muted` on `--accent-2-50` 4.48:1 (agent
   bubble meta), missing from the test's pairs; minors: `--accent` used as text (`.big-number`, `.stat-tile--gold`),
-  apple-touch-icon transparent corners, a doubled precache entry; plants 6/6; gate green (`review.md`). Fix 1 waits
-  for a slot: brief `fix1-brief.md`. Outside FD-97: `MOCKS_URL=http://localhost:…` never syncs on macOS (safeFetch dials
-  only the first address, `::1`; the mocks listen on IPv4) — examples moved to 127.0.0.1, fix filed for FD-83.
+  apple-touch-icon transparent corners, a doubled precache entry; plants 6/6; gate green (`review.md`). Fix 1
+  `implementer` `a1db6974f3298d69a` dispatched 20:55 in the task worktree → `fix1-report.md`, brief `fix1-brief.md`; then a
+  narrow `reviewer` re-review. (Its review's `localhost` finding: examples now say 127.0.0.1; the fix is FD-83's.)
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1), FD-19 (`04e8725`), FD-16 (`57cfd9e`), FD-95 (`b226aa6`), FD-20 (`238bd2e`, then `472c47e` for its re-review's minor B), FD-22
   (`288adf2`), FD-21 (`f760be9`). Last full gate: `288adf2` (after FD-22) green 18:33 (`.agents/FD-22/full-gate.log`): server 1286
@@ -68,7 +76,7 @@ Next steps:
 3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
    first (FD-22 checked 17:34: the contract's `gate/send.ts` is `gate/gate.ts`; `auth/pins.ts` and `handover/index.ts`
-   already call `sendToNumber`, settled in its brief). In build: FD-24 review, FD-96 re-review 2, FD-29 re-review; FD-97 fix 1 waits for a slot. Ready next, in order:
+   already call `sendToNumber`, settled in its brief). In build: FD-24 fix 1, FD-97 fix 1, FD-29 re-review. FD-96 approved, merging. Ready next, in order:
    FD-24 (std, on the Demo 1 path: FD-24 → FD-92 → FD-30) and FD-98 (SEC); briefs ready in `.agents/FD-24/brief.md` and
    `.agents/FD-98/brief.md`; replace `BASE_SHA` and `MERGED_UP_TO` at dispatch. FD-24's contract took FD-16's
    reconcile of sends left reserved (`25628a1`). FD-97 fix 1 (brief `.agents/FD-97/fix1-brief.md`) takes the next free
@@ -139,7 +147,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-99 | refreshPatient re-reads the visits the overview left out | todo | | |
 | FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | done | 2026-11-10 17:34 | 2026-11-10 18:31 |
 | FD-23 | Reply-time promises in business minutes; teams and labels API | done | 2026-11-10 12:38 | 2026-11-10 13:19 |
-| FD-24 | Inbox API | review | 2026-11-10 20:24 | |
+| FD-24 | Inbox API | fix | 2026-11-10 20:24 | |
 | FD-25 | Inbox web: list and thread | todo | | |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | done | 2026-11-10 06:34 | 2026-11-10 09:56 |
@@ -279,5 +287,8 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   took the reconcile of reserved sends.)
 - 2026-11-10 17:06 · FD-16 re-review D, for FD-44's dispatch: when `outreach_batch_caps` is unreadable, `GET /api/gate`
   shows `batch_caps: {}` while the gate holds every workflow at 0; FD-44's caps view must show what the gate enforces.
+- 2026-11-10 20:56 · FD-24 review minors for later (`.agents/FD-24/review.md`): m2 a business-day due that
+  `addBusinessDays` clamped is measured from the wrong start (store the promise's start; FD-89); m4 the request log keeps a
+  non-numeric path id (redact `:id` segments in `createLogger`; FD-89).
 - 2026-11-10 17:56 · For FD-30: the trigger fires for media with no text; the runner must not answer a bare
   placeholder. (The FD-92 half is in its contract.)
