@@ -44,7 +44,7 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   two pins; 6/6 contract plants caught, 9/11 of its own. Fix 1 (SEC) general-purpose opus high `ac621f03859a53068`
   done 22:12: 3 commits to `c4d2182`, gate green (server 1328 passed | 3 todo) (`fix1-report.md`). Re-review (SEC)
   general-purpose opus high `a944309b9575f7e74` dispatched 22:19 → `rereview.md`, brief `rereview-brief.md`, plants in
-  `~/Developer/fd100-rr-plants`. FD-92 merges first.
+  `~/Developer/fd100-rr-plants`. FD-92 merges first. README at merge: `python3 -I .agents/FD-100/readme-merge.py`.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1), FD-19 (`04e8725`), FD-16 (`57cfd9e`), FD-95 (`b226aa6`), FD-20 (`238bd2e`, then `472c47e` for its re-review's minor B), FD-22
   (`288adf2`), FD-21 (`f760be9`), FD-96 (`a15c708`; its quick gate's 12 load timeouts passed on re-run), FD-97 (`10faa5e`), FD-24 (`d0f972d`), FD-29 (`9dfa57c`). Last full
@@ -75,8 +75,8 @@ Next steps:
    - Then the rest by their dependencies. FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-77, FD-90–FD-100 (M5 added 22:05, `7b5f2da`; M6 21:0x, `1145fce`). Next: M7
    (FD-78–FD-88), then FD-89's at its dispatch. Dispatch orders for M3b, M4a, M4b, M5 and M6 are in the plan's notes.
-   Before M5's first dispatch, and after FD-92 merges (it rewrites `nav.test.ts`): land the `growth` nav section (the
-   plan's "M5 dispatch" note).
+   Right after FD-92 merges (it rewrites `nav.test.ts`), before FD-25 or any M5 dispatch: land the `growth` nav section
+   with `python3 -I .agents/M5-growth-nav.py` (dry-run clean on FD-92's files), web tests, one `feat(nav)` commit.
    - The next SEC review brief that runs `plants/connectors.plants.json` runs `routes-forget-reload` too: retargeted
      on main (`c0d1c04`) and in FD-92 (`264627c`), not yet seen caught. FD-92's review runs it.
    - Briefs: tell each agent to keep scratch files in `.agents/FD-N/`. FD-100's scratch script in the shared
@@ -223,31 +223,15 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   not wait on it.
 
 ## Decisions
-- 2026-11-10 22:05 · M5 contracts (FD-67–FD-77) in the plan (`7b5f2da`). The two consultants' calls stand, in the
-  user's place (`.agents/M5a-contracts/decisions.md`, `.agents/M5b-contracts/decisions.md`).
-  - Risk: FD-70, FD-75 and FD-77 become SEC (consultant); FD-73 too (orchestrator: it opens the gate's web-request
-    exception for ad leads).
-  - Their open questions, each answered as recommended: emergency online booking off by default; the site on
-    `site.<app domain>` (an FD-88 note); online bookings stay out of Today's "Booked by your assistant"; the Paid ads
-    Leads tile counts attributed conversations; FD-70 and FD-73 stay whole; any named staff member posts review
-    replies and approves content; review links rotate by send order, off by default; no newsletters to patients and
-    no patient media in M5; the "41% tapped" tile becomes "new reviews since on".
-  - Not decided: FD-29's `text_number_on_file` through a web request (M5a's Q4), left as an FD-89 note.
-  - Orchestrator: Growth's pages sit in the spec's own nav group, landed once before M5. FD-73 takes FD-70's generic
-    connector webhook and adds FD-76's "Repurpose top ads", which each half had left to the other.
-    `.gitattributes`, `connectors/roles.ts` and `connectors/seed.ts` merge with the union driver (`13f0bc2`).
-- Moved to `docs/handoff-archive.md` ("Moved 2026-11-10 22:19"): FD-29's in-flight history (merged `9dfa57c`).
-- Moved to `docs/handoff-archive.md` ("Moved 2026-11-10 22:05"): FD-29's 19:12 policy calls (now in FD-29's contract,
-  FD-99 and FD-30) and its 21:2x re-review calls (N2 and item 9 still open; FD-89 reads them).
-- Moved to `docs/handoff-archive.md` ("Moved 2026-11-10 22:08"): the mocks note for M5 (FD-13's SMS mock already caps
-  at 1,600) and FD-97's re-review N1 (still open: the next task editing `web/src/brand.test.ts`, else FD-89).
-- Moved to `docs/handoff-archive.md` ("Moved 2026-11-10 21:06"): the 18:10 brand-kit decision (done in FD-97 and the
-  Global Constraints), the 18:36 follow-ups, the vitest cache note, FD-23's n1/n2, and the FD-16 and media notes
-  that E1–E3 now settle (FD-16's send window still uses real time before any real mode).
-- Moved to `docs/handoff-archive.md` ("Moved 2026-11-10 21:4x"): the FD-24 merge note, the M6 consultant's Q1–Q6 (in
-  the plan), and FD-24's review minors m2 and m4 (still open; FD-89 reads them).
-- Moved to `docs/handoff-archive.md` ("Moved 2026-11-10 21:26"): FD-24's in-flight history, the FD-30 consultant's
-  dispatch and its 20:59 decision (now in FD-30's contract), and the 20:3x FD-92 decision (in FD-92's contract).
+- Moved to `docs/handoff-archive.md`, newest first ("Moved <time>"):
+  - 22:21: the M5 contracts decision (22:05; now in the plan, `7b5f2da`).
+  - 22:19: FD-29's in-flight history (merged `9dfa57c`).
+  - 22:08: the M5 mocks note; FD-97's re-review N1 (open: the next task editing `web/src/brand.test.ts`, else FD-89).
+  - 22:05: FD-29's 19:12 policy calls and 21:2x re-review calls (N2 and item 9 open; FD-89 reads them).
+  - 21:4x: the FD-24 merge note, the M6 consultant's Q1–Q6, FD-24's m2 and m4 (open; FD-89 reads them).
+  - 21:26: FD-24's in-flight history, the FD-30 consultant's dispatch and 20:59 decision, the 20:3x FD-92 decision.
+  - 21:06: the 18:10 brand-kit decision, the 18:36 follow-ups, the vitest cache note, FD-23's n1/n2, the FD-16 and
+    media notes (FD-16's send window still uses real time before any real mode).
 - Earlier decisions (spec phase, plan, FD-5 and FD-53 rounds, the FD-31–FD-36, M3b, M4a and M4b contracts, FD-28's review) are in
   `docs/handoff-archive.md`, newest move first; open follow-ups moved at 20:4x are there too (FD-89 and each file's next
   owner read them).

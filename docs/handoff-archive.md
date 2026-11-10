@@ -2,6 +2,22 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 22:21
+
+- 2026-11-10 22:05 · M5 contracts (FD-67–FD-77) in the plan (`7b5f2da`). The two consultants' calls stand, in the
+  user's place (`.agents/M5a-contracts/decisions.md`, `.agents/M5b-contracts/decisions.md`).
+  - Risk: FD-70, FD-75 and FD-77 become SEC (consultant); FD-73 too (orchestrator: it opens the gate's web-request
+    exception for ad leads).
+  - Their open questions, each answered as recommended: emergency online booking off by default; the site on
+    `site.<app domain>` (an FD-88 note); online bookings stay out of Today's "Booked by your assistant"; the Paid ads
+    Leads tile counts attributed conversations; FD-70 and FD-73 stay whole; any named staff member posts review
+    replies and approves content; review links rotate by send order, off by default; no newsletters to patients and
+    no patient media in M5; the "41% tapped" tile becomes "new reviews since on".
+  - Not decided: FD-29's `text_number_on_file` through a web request (M5a's Q4), left as an FD-89 note.
+  - Orchestrator: Growth's pages sit in the spec's own nav group, landed once before M5. FD-73 takes FD-70's generic
+    connector webhook and adds FD-76's "Repurpose top ads", which each half had left to the other.
+    `.gitattributes`, `connectors/roles.ts` and `connectors/seed.ts` merge with the union driver (`13f0bc2`).
+
 ## Moved 2026-11-10 22:19
 
 - FD-29 · Action catalog (SEC) — worktree `agent-a9d0dba7bc7133e2a` (branch `worktree-agent-a9d0dba7bc7133e2a`), base
