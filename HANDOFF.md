@@ -58,12 +58,15 @@ Next steps:
    first (FD-22 checked 17:34: the contract's `gate/send.ts` is `gate/gate.ts`; `auth/pins.ts` and `handover/index.ts`
    already call `sendToNumber`, settled in its brief). In build: FD-29 fix 2, FD-92. Ready next, in order:
    - FD-99 (std) after FD-29 merges: brief `.agents/FD-99/brief.md` (fill `BASE_SHA`, `MERGED_UP_TO`).
-   - FD-30 (SEC, Demo 1 path) after FD-29 and FD-92 merge. Re-extract `.agents/FD-30/contract.md` from the plan first:
-     it now carries E1–E3 (`5782e28`), FD-24's approval race (`0ddc057`) and `identify` before a draft's actions
-     (`b18c90d`). Then write its brief.
-   - FD-25 (std) after FD-92 merges. First fold in the consultant's access answers and FD-24's m1: the cursor freezes
-     activity and due but not priority, status or assignee, so append pages de-duplicated by id and reload from the
-     first page after an edit in the list. Then FD-26.
+   - FD-30 (SEC, Demo 1 path) after FD-29 and FD-92 merge. Brief drafted 21:3x in `.agents/FD-30/brief.md`, with
+     `notes.md` (its three note entries). At dispatch: re-extract `contract.md` from the plan (it carries E1–E3, FD-24's
+     approval race and `identify` before a draft's actions); fill `BASE_SHA`, `MERGED_UP_TO`, `PRE92_SHA` (the parent
+     of FD-92's merge) and `CONTEXT_AT_DISPATCH` (its file map re-checked against main, as FD-92's brief did).
+   - FD-25 (std) after FD-92 merges. Brief drafted 21:4x in `.agents/FD-25/brief.md`, carrying FD-24's m1 (append
+     pages de-duplicated by id; reload from the first page after an edit in the list). At dispatch: re-extract
+     `contract.md` from the plan (the copy is stale), fold the consultant's access answers into the plan's FD-25/FD-26
+     (and any server task they name), and fill `BASE_SHA`, `MERGED_UP_TO`, `CONSULTANT_RULES` and `CONTEXT_AT_DISPATCH`.
+     Then FD-26.
    - FD-98 (SEC; brief `.agents/FD-98/brief.md`) after FD-30 merges. It shares `gate/scan.test.ts`, `wa/sender*.ts` and
      `plants/whatsapp.plants.json` with FD-92, and `assistant/trigger.ts`, `wa/inbound.ts` and `plants/gate.plants.json`
      with FD-30: never at once with either.
