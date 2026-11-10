@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation
-next: FD-27 fix 3 · FD-7 fix 1 · FD-91 build running · then FD-9, FD-13 after FD-7; FD-5 after FD-27
+next: FD-27 re-review 3 · FD-91 review · FD-9 build · then FD-13 when a slot frees; FD-5 after FD-27
 tests: main · server 666/666 · web 104/104 · smoke 2/2 (2026-11-10 08:25, quick gate)
-updated: 2026-11-10 08:46 +04
+updated: 2026-11-10 09:03 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -42,25 +42,24 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   Consultant 08:34: a third and last fix round, fixed scope and merge conditions (`.agents/FD-27/consultant.md`). Fix
   round 3 by a fresh general-purpose opus high id `ab8444fc17f373044`, dispatched 08:36 (progress
   `.agents/FD-27/fix3-progress.md`, red `fix3-red.log`, gate `fix3-gate.log`; hand-back → `.agents/FD-27/fix3-report.md`).
-  Then re-review 3 by a fresh general-purpose opus high: held-out set written before reading the diff; the 135 inputs
-  and the held-out set against `da6ce98`, `76d48f5` and round 3; merge conditions 1–9 of the decision.
-- FD-7 · Mocks process skeleton and in-process harness — `implementer` id `a91857d1b0a6c7fa5`, dispatched 08:28 from `75fea26`
-  (worktree isolation; progress `.agents/FD-7/progress.md`, red `red.log`, gate `gate.log`; hand-back →
-  `.agents/FD-7/report.md`). Handed back 08:34 (`1e53bfc`, `28b3b6f`; gate server 695/695, web 104/104, smoke 2/2).
-  Review by `reviewer` id `aec6095e3771fb24b`, dispatched 08:36 (progress `.agents/FD-7/review-progress.md`; report →
-  `.agents/FD-7/review.md`). Review 08:45 CHANGES REQUIRED (B1 non-object arguments thrown as a JSON-RPC error; M1 401
-  only after body parsing; M2 harness env fixed; minors; plants 3/3). Fix round 1 of 1 by a fresh `implementer` id
-  `a4b0680f071589c99`, dispatched 08:46 (progress `.agents/FD-7/fix1-progress.md`, red `fix1-red.log`, gate `fix1-gate.log`;
-  hand-back → `.agents/FD-7/fix1-report.md`). Then a re-review by a fresh `reviewer`.
+  Handed back 08:54 (`44a934e`, `6b3a5e3`; `.agents/FD-27/fix3-report.md`): restored 51/58, still wrong only the 7
+  named, newly wrong 0, emergencies 18/18, corpus byte-identical, gate server 843 passed | 2 skipped | 3 todo; it
+  reports two new over-flags (F1b `like`, M2 introductions). Re-review 3 by a fresh general-purpose opus high id
+  `a551f4bcf9fde3f19`, dispatched 08:55 (progress `.agents/FD-27/rereview3-progress.md`, scratch `.agents/FD-27/rereview3/`;
+  report → `.agents/FD-27/rereview3.md`): held-out set first; the 135 and the held-out set against `da6ce98`, `76d48f5`
+  and round 3; merge conditions 1–9; for each failing outbound edit, the counts with that edit alone reverted.
 - FD-91 · Mock Dentrix visit history before the window — `implementer` id `a2539dec4d2e3b5e4`, dispatched 08:46 from `5d33d52`
   (worktree isolation; progress `.agents/FD-91/progress.md`, red `red.log`, gate `gate.log`; hand-back →
-  `.agents/FD-91/report.md`). Then a `reviewer`.
+  `.agents/FD-91/report.md`). Handed back 08:56 (`4073f64`; 1537 history visits, 273 patients; server 673 green). Review
+  by `reviewer` id `a4e7dffee1627a374`, dispatched 08:57 (progress `.agents/FD-91/review-progress.md`; report →
+  `.agents/FD-91/review.md`); the fix round then also takes decision 3 (`.agents/FD-91/report.md`, end).
 - Merged: FD-8 07:09, FD-1 07:11, FD-2 07:41 (quick gate on main 07:43 green: server 597/597, web 87/87, smoke 2/2,
   `.agents/FD-2/merge-gate.log`), FD-4 07:58 (re-review APPROVED 07:56, `.agents/FD-4/rereview.md`; full gate in
   `~/Developer/dental-gate` on the merge commit → `.agents/FD-4/merge-gate.log`), FD-3 08:21 (re-review APPROVED 08:20,
   `.agents/FD-3/rereview.md`; quick gate red on a stale vitest transform cache →
   `.agents/FD-3/merge-gate.log`; fixed by `75fea26`, quick gate green 08:25: server 666/666, web 104/104, smoke 2/2,
-  `.agents/FD-3/merge-gate2.log`).
+  `.agents/FD-3/merge-gate2.log`), FD-7 09:03 (re-review APPROVED 09:01, `.agents/FD-7/rereview.md`; quick gate →
+  `.agents/FD-7/merge-gate.log`).
 Uncommitted: HANDOFF.md (this note).
 
 Next steps:
@@ -73,8 +72,8 @@ Next steps:
 4. Dispatch as dependencies merge, at most 3 build-running agents (re-read each contract's file map against main
    first): FD-9 and FD-13 after FD-7; FD-10 and FD-53 after FD-9; FD-5 (SEC) after FD-27; FD-6 and FD-11 after FD-5;
    FD-90 and FD-14 after FD-6; FD-12 after FD-9 + FD-11; FD-17 after FD-10 + FD-13; FD-28 after FD-12.
-5. Contracts in the plan: FD-1–FD-14, FD-17, FD-27, FD-28, FD-53, FD-90. Next to write, in dispatch order: FD-15,
-   FD-18, FD-16, FD-19, FD-20, FD-21, FD-22, FD-23, FD-24, FD-25, FD-26, FD-29, FD-30, then FD-31 onward.
+5. Contracts in the plan: FD-1–FD-19, FD-27, FD-28, FD-53, FD-90, FD-91. Next to write, in dispatch order: FD-20,
+   FD-21, FD-22, FD-23, FD-24, FD-25, FD-26, FD-29, FD-30, then FD-31 onward.
 6. Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — published 08:00 (snapshot 07:59, FD-4 merged).
    Data script and page in `.agents/article/` (`python3 -I .agents/article/progress-data.py <out-dir> --print`; update
    its BRANCHES / MERGED_CODE first). To refresh: upload the 8 JSON files as assets, `set` each `datasets/<id>` with the
@@ -104,8 +103,8 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-5 | Audit log | todo | | |
 | FD-6 | Staff, roles, break-glass owner, Atlantic staff seed | todo | | |
 | FD-90 | Staff password sign-in and team management | todo | | |
-| FD-91 | Mock Dentrix visit history before the window | active | 2026-11-10 08:46 | |
-| FD-7 | Mocks process skeleton and in-process harness | fix | 2026-11-10 08:27 | |
+| FD-91 | Mock Dentrix visit history before the window | review | 2026-11-10 08:46 | |
+| FD-7 | Mocks process skeleton and in-process harness | done | 2026-11-10 08:27 | 2026-11-10 09:03 |
 | FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | done | 2026-11-10 06:34 | 2026-11-10 07:09 |
 | FD-9 | PMS tool contract and mock Dentrix read tools | todo | | |
 | FD-10 | Mock Dentrix write tools and change log | todo | | |
@@ -247,7 +246,15 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   (`MockModule.secrets`, read with `ctx.secret`), the harness generates them and takes env overrides, so later mocks
   tasks never edit the harness.
 
+- 2026-11-10 08:57 · FD-91 (orchestrator; `.agents/FD-91/report.md`, end): a `last_visit` on a closed day keeps its
+  visit there; completed treatment items newer than `last_visit` get no visit; patients last seen inside the window
+  also get history, chained back from their earliest window hygiene visit (fix round).
+
 ## Follow-ups
+- FD-7 (`.agents/FD-7/review.md` minor 3, decided): an MCP tool whose output is an array gets no `structuredContent`;
+  every PMS tool returns an object (FD-9's contract), so nothing hits it today.
+- FD-7 (`.agents/FD-7/rereview.md` minor 1): a batch with two calls sharing one id, one with non-object arguments,
+  answers once with `invalid_args` and the other call never runs (invalid JSON-RPC anyway; logging only).
 - FD-3 re-review minors: the wall-clock scan misses `globalThis.Date.now()` and reads after a `//` inside a string
   (`server/src/lib/clock.test.ts:18-31`; blank string literals before stripping comments); `anyPhone` turns 9 or 11+
   bare digits into foreign numbers (`server/src/lib/phone.ts:45`, reaches only `ADMIN_MOBILE`; null unless `+`/`00`);

@@ -11,6 +11,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "start": "node dist/main.js",
+    "start:mocks": "node dist/mocks/main.js",
     "dev": "node --watch --experimental-strip-types src/main.ts"
   },
   "dependencies": {

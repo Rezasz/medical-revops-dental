@@ -2,3 +2,4 @@ server/src/contracts.ts merge=union
 server/src/routes/index.ts merge=union
 web/src/app/routes.tsx merge=union
 web/src/app/nav.ts merge=union
+server/src/mocks/modules.ts merge=union
