@@ -2522,6 +2522,10 @@ assertion in `core.test.ts`, and each gets a plant in `plants/gate.plants.json`.
 - **n3.** `openPatientConversation` refuses a `patient_id` the event-detail check would refuse (`invalid_input`). When a
   patient id is given, an `identified` event `{ patient_id, identity: 'unverified' }` follows `created` in the same
   transaction.
+- **n4** (FD-23's re-review). A message that moves from `sent` to `failed` never reached the patient. `setDelivery`
+  then sets `last_outbound_at` to the latest `created_at` among the conversation's outbound messages that reached
+  `sent`, `delivered` or `read` and did not fail, or null when there are none, in the same transaction. Test: "a reply
+  that failed after it was sent does not make the next reply proactive".
 
 **Acceptance tests** (real database; FD-15's mock channels through FD-7's `startMocks` unless pure).
 - `window.test.ts` (pure) › "Mon–Fri 08:00–19:00 and Sat 09:00–13:00 in Phoenix" (07:59, 08:00, 18:59, 19:00, Saturday

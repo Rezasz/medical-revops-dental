@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation → M1 Data and connectors
-next: FD-12 SEC re-review · FD-23 re-review · M4b contracts drafting
-tests: main · server 1032 passed | 3 todo · web 115/115 · smoke 2/2 (2026-11-10 13:14, full gate at 2e8db19 after FD-90)
-updated: 2026-11-10 13:15 +04
+next: FD-12 SEC re-review · M4b contracts drafting · then FD-15, FD-18, FD-28
+tests: main · server 1066 passed | 3 todo · web 115/115 · smoke 2/2 (2026-11-10 13:19, quick gate after FD-23; last full gate 13:14 at 2e8db19)
+updated: 2026-11-10 13:19 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -30,20 +30,15 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   back synchronously, so an unroutable address crashes the process; M2 a blank `SEED_CONNECTORS` refuses boot;
   m1–m7; plants 52/52, reviewer's 0/2), decision at the end of `review.md`. Fix 1 `af6d08773752ad70a` done 13:15: 5 commits to
   `9068df6`, 8/8 items red first, gate green (server 988 passed | 3 todo); blank `NODE_ENV` still refuses boot (accepted,
-  note in `fix1-report.md`). SEC re-review (general-purpose opus high) dispatching 13:15 → `rereview.md`. README's MCP lines are mine at merge.
-- FD-23 · Reply-time promises; teams and labels API (std) — implementer `a6727f559dce44d9b` done 12:54 (2 commits to
-  `5b7d6c2`). Review `aefa8fbc474b90d49` 13:04: CHANGES REQUIRED (M1 a blocked or failed reply still clears the promise;
-  m1 → FD-24's contract), decision in `review.md`. Fix 1 `a2244ab59a4f7eb14` done 13:09: 2 commits to
-  `678be49`, 5/5 items red first, gate green (server 1037 passed | 3 todo). Re-review (`reviewer`) dispatching 13:11 →
-  `rereview.md`.
-- FD-12 and FD-23 each add lines to `contracts/audit.ts` and `web/src/features/audit/labels.ts`: keep all at merge.
+  note in `fix1-report.md`). SEC re-review (general-purpose opus high) id `ac8f07d4d00b7c036`, dispatched 13:15 → `rereview.md`. README's MCP lines are mine at merge.
+- FD-12 adds a line to `contracts/audit.ts` and `web/src/features/audit/labels.ts`: keep every line at merge.
 - M4 contracts. M4a (FD-93, FD-44–FD-50, FD-61) is in the plan, with amendments to FD-16, FD-30 and FD-33
   (decision above). M4b (FD-51, FD-52, FD-54–FD-60, FD-62) goes to the consultant (general-purpose opus xhigh,
   no git, no tracked files) id `a502e93d214ff57b0`, dispatched 12:43. Its drafts go to `.agents/FD-N/contract-draft.md`, and its calls to
   `.agents/M4b-contracts/decisions.md`.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
-  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`). Last full gate:
-  `2e8db19` (after FD-90) green 13:14 (`.agents/FD-90/full-gate.log`). Merges since then: 0.
+  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`). Last full gate:
+  `2e8db19` (after FD-90) green 13:14 (`.agents/FD-90/full-gate.log`). Merges since then: FD-23 (quick gate green 13:19).
 Uncommitted: HANDOFF.md (this note).
 
 Next steps:
@@ -105,7 +100,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-20 | Patients list, filters, record panel | todo | | |
 | FD-21 | Patient page (thin) | todo | | |
 | FD-22 | Retire the leads core; WhatsApp into conversations; fictional-mode inbound drop | todo | | |
-| FD-23 | Reply-time promises in business minutes; teams and labels API | review | 2026-11-10 12:38 |  |
+| FD-23 | Reply-time promises in business minutes; teams and labels API | done | 2026-11-10 12:38 | 2026-11-10 13:19 |
 | FD-24 | Inbox API | todo | | |
 | FD-25 | Inbox web: list and thread | todo | | |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
@@ -214,6 +209,9 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   022 for FD-44, 023 for FD-49.
 
 ## Follow-ups
+- FD-23 re-review (`.agents/FD-23/rereview.md`): n1 the `delivery IS NULL` branch in the staff-reply query is dead
+  (`conversations/promises.ts:216`; migration 010's CHECK makes outbound delivery NOT NULL); n2 no rollback test for
+  `setDelivery`'s recompute (`conversations/core.ts:359`). `last_outbound_at` after `sent` → `failed` is FD-16's n4.
 - FD-90 re-review m5: no test that the Team page passes `self` from the session (`web/src/features/staff/index.tsx:102`);
   add a StaffPage render test. For FD-89: a password void leaves existing sessions open (predates FD-90), and the
   post-compare write in `auth/passwords.ts:131` is a deferred transaction (busy is possible across processes; one today).
