@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatPhone, fullTime, money, practiceToday, shortDate, shortTime, voiceNote } from './format';
+import { clockTime, formatPhone, fullTime, money, practiceToday, shortDate, shortTime, voiceNote } from './format';
 
 describe('voiceNote', () => {
   it('splits the tag from the transcript; a bare tag was not transcribed', () => {
@@ -24,6 +24,17 @@ describe('formats in Phoenix time', () => {
     expect(shortTime('2026-11-09T15:00:00.000Z', now)).toBe('Mon 08:00');
     expect(shortTime('2026-10-01T15:00:00.000Z', now)).toBe('1 Oct');
     expect(fullTime('2026-11-10T15:00:00.000Z')).toBe('10 Nov 2026, 08:00');
+  });
+
+  it('clockTime is the 12-hour Phoenix clock with a plain space', () => {
+    expect(clockTime('2026-11-10T15:41:00.000Z')).toBe('8:41 AM');
+    expect(clockTime('2026-11-10T22:00:00.000Z')).toBe('3:00 PM');
+    // Midnight and noon, and the minute of the hour that carries a zero.
+    expect(clockTime('2026-11-10T07:05:00.000Z')).toBe('12:05 AM');
+    expect(clockTime('2026-11-10T19:00:00.000Z')).toBe('12:00 PM');
+    // The space is U+0020: a narrow no-break space would not match what the tests and the design read.
+    expect(clockTime('2026-11-10T15:41:00.000Z')).not.toMatch(/\u202f|\u00a0/);
+    expect(clockTime('not a time')).toBe('');
   });
 
   it('practiceToday is the Phoenix calendar day', () => {

@@ -84,6 +84,16 @@ export function formatPhone(e164: string | null | undefined): string {
   return m ? `(${m[1]}) ${m[2]}-${m[3]}` : e164;
 }
 
+const CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit', hour12: true });
+
+/** '8:41 AM' in the practice time zone. Built from the parts, so the space is a plain one whatever the ICU version. */
+export function clockTime(iso: string): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return '';
+  const part = (type: Intl.DateTimeFormatPartTypes) => CLOCK.formatToParts(at).find((p) => p.type === type)?.value ?? '';
+  return `${part('hour')}:${part('minute')} ${part('dayPeriod')}`;
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** '2026-11-12' → 'Nov 12'; a date outside the current year (`today`'s) adds it: 'Apr 18, 2025'. Plain strings, no zone. */
