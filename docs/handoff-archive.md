@@ -2,6 +2,50 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Open follow-ups from M0–M1 (moved 2026-11-10 18:04; still open, FD-89 reads them)
+
+- FD-13 review minors (`.agents/FD-13/review.md`): (1) no test for a reset during a delivery attempt
+  (`mocks/messaging/outbox.ts:150`, the `event_id` check; plant P2 survived; correct today, probes P10/P10b);
+  (2) no test for an app endpoint that never answers (`outbox.ts:138`, the 5 s attempt timeout; plant P3 survived;
+  correct today, probe P9) — make the timeout configurable in `createMessagingModule`; (4) a timestamp header with
+  leading zeros verifies (`mockProvider.ts:79-84`; not forgeable; reject `^0\d`); (5) every poll reads the whole
+  outbox, nothing prunes it, and each SMS adds 8 change-log rows that `list_changes` re-reads from 0
+  (`outbox.ts:87,122`, `dentrix/read.ts:275`; performance only).
+- FD-91 re-review minors (`.agents/FD-91/rereview.md`): (1) a recall visit is dropped when the hygiene chair is full
+  (`generate.ts:831`; 2 gaps in 24 datasets, seed 1 / 2027-03-01; fix: widen the drift to 14 − |jitter|); (2)
+  treatment visits before the patient's record (`generate.ts:803`, 19 in 24 datasets); (4) a treatment item with no
+  visit when its only allowed day is closed (seed 5 / 2027-03-01 `ti_047_1`); (5) an established patient with a
+  cancelled window new-patient exam keeps treatment history (seed 77 `pat_0287`).
+- FD-3 re-review minors: the wall-clock scan misses `globalThis.Date.now()` and reads after a `//` inside a string
+  (`server/src/lib/clock.test.ts:18-31`; blank string literals before stripping comments); `anyPhone` turns 9 or 11+
+  bare digits into foreign numbers (`server/src/lib/phone.ts:45`, reaches only `ADMIN_MOBILE`; null unless `+`/`00`);
+  the agents `created_at` test was never seen red on its own assertion.
+- README `ADMIN_MOBILE` row still gives UAE examples (`050…`, `00971…`); `050…` no longer parses under the US rule (FD-3
+  fix report). Fix with the other UAE leftovers.
+- UAE leftovers in tests and seeds (FD-3 review): `server/test/helpers.ts:60-61,162,178,233` (+971 numbers, Budget
+  (AED)), `wa/sender.test.ts`, `routes/agents.test.ts`, `routes/auth.test.ts`, `tests/smoke/flow.test.ts:33,57,96`,
+  `env.test.ts:64`, `web/src/lib/api.test.ts:12`, `web/src/lib/format.test.ts:6` ("Dubai Hills"); `routes/leads.ts:139`
+  strips a leading 0 when searching phones (UAE rule; leads retire in FD-22). FD-6 and FD-22 replace most; FD-89 sweeps.
+- FD-4: the drawer-close and theme-storage hooks (`web/src/app/Shell.tsx:56-58`, `web/src/app/theme.ts:57-69`) have no
+  automated test (web tests run in node; deleting either effect leaves 102/102 green) — add a Playwright case where
+  the e2e harness lands (FD-85/FD-86). The composer's `env(safe-area-inset-bottom)` term is unobserved on a device.
+- Server-side 'Lead Desk' strings (FD-4 review): `server/src/routes/push.ts:44`, `server/src/auth/pins.ts:34`,
+  `server/src/ai/playbooks.ts:14`, `server/src/wa/baileys.ts:22` — the task that next rewrites each file renames it;
+  FD-89 sweeps what is left.
+- 2026-11-10 · FD-1 review minors (dead code and stale comments, no behaviour): Baileys `readOnly` path
+  (`wa/socket.ts:27-29`, `wa/baileys.ts:18,48,55-70`, `wa/fake-socket.ts`) and agent-privacy branches
+  (`wa/baileys.ts:129-130,175-176,192`); `wa/sessions.ts:49` `authDir(_owner)`; `wa/sessions.ts:271-275` dead
+  try/catch; `db/leads.ts:51` unused `insertLeadEvent` export; `routes/leads.ts:11` unused `LeadStatus` import;
+  `contracts.ts:42,139,359,439` portal/observer comments; three blank lines at `web/src/features/settings/index.tsx:210`.
+  Fold into FD-22 (it retires the old WhatsApp flow) or a small cleanup task. Demo leads still count in Reports with no way to
+  remove them (`reports/queries.ts:36`) — FD-22 retires the flag.
+- 2026-11-10 · FD-1: `docs/spec.md` and `docs/playbook-gpt.md` are Prima-era documents that still describe Bitrix and
+  the portals — archive them in the final README/HANDOFF rewrite.
+- 2026-11-10 · FD-8 review minor 4: the mock's birth dates are anchored to 2026-11-10, so moving the demo date
+  backwards makes the youngest patients younger than 4. Matters only if a demo moves time backwards. Same root
+  (re-review minor 1): `created_at` ignores `today`, so with `today` before 2025-12-11 some documents predate their
+  patient (`server/src/mocks/dentrix/generate.ts` documents draw). Fix both by anchoring to `today`.
+
 ## Moved 2026-11-10 18:02: FD-16's m1 (now FD-96 in the plan) and the no-action follow-ups note
 
 - 2026-11-10 17:25 · FD-16 re-review 2 m1 (`.agents/FD-16/rereview2.md`): the 256-character guard misses STOP padded with more
