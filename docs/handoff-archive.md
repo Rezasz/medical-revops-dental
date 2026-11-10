@@ -2,6 +2,23 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 14:45: the M4a contracts decision
+
+- 2026-11-10 12:43 · M4a contracts (the consultant's calls, accepted; `.agents/M4a-contracts/decisions.md`). Its eight open
+  questions were taken as recommended:
+  - FD-44 stays one task, and is split into FD-95 (routes, preview, live counts) if its context passes about 150K.
+  - Three more outreach priorities, in this order after waitlist_offer: speed_to_lead, treatment, recall, no_show,
+    balance, reactivation, review.
+  - STOP is in every template.
+  - Seeds are on at boot under the Atlantic profile; only the mocks receive.
+  - Play the night keeps the 3-item story.
+  - `create_payment_link` joins the PMS contract, as the mock "Dentrix Pay".
+  - Staff may pause or stop one patient's run.
+  - A workflow resolves the thread it created once the gate answers, unless the patient wrote since. This is the
+    orchestrator's tightening of C10.
+  A3 was taken: FD-33 seeds `missed_visit` (nineteen scenarios), so FD-61 no longer touches `services.ts`. Migrations:
+  022 for FD-44, 023 for FD-49.
+
 ## Moved 2026-11-10 14:17: the FD-12 in-flight note, as last written (merged `5220d85`)
 
 - FD-12 · Connector registry, role contracts, contract check, URL safety (SEC) — implementer `ae540efcca022fcd4` done

@@ -1717,6 +1717,10 @@ export function findSlots(free: readonly FreeInterval[], req: SlotRequest, ctx: 
 // openTime.ts — pure
 export interface OpenTime { provider_id: string; minutes: number; intervals: { start: LocalTime; end: LocalTime; block_kind: BlockKind }[] }
 export function openChairTime(free: readonly FreeInterval[], date: LocalDate, ctx: Omit<SlotContext, 'providers'>): OpenTime[];
+//   today's time starts at the first `step_minutes` boundary at or after now (10:37 → 10:45; FD-28 review)
+export function reserveReleased(interval: Pick<FreeInterval, 'date' | 'hold_until'>, now: Date): boolean;
+//   slots.ts: true only on the interval's own date, at or after its `hold_until` in practice time, and never without
+//   one; the finder, openChairTime and FD-51's huddle use it
 // service.ts
 export type SlotsOutcome = { ok: true; slots: Slot[] } | { ok: false; code: 'no_pms' | ConnectorErrorCode };
 export function findSlotsFor(deps: { db: Db; connectors: ConnectorRegistry }, req: SlotRequest, signal?: AbortSignal): Promise<SlotsOutcome>;
@@ -3915,7 +3919,9 @@ export function listOpenFills(db: Db, date: LocalDate): FillView[];         // F
 export function startFill(deps: AppDeps, freed: FreedTime, o: { ref: string; entries?: readonly string[]; actor: Actor }): Promise<FillView>;
 //   FD-60: open time after a person's OK. Same rounds, offers, expiry and YES booking as a cancellation's fill;
 //   `entries` (in rank order) limit round one to them, each re-ranked now and skipped if no longer a candidate;
-//   an existing `ref` answers its fill and sends nothing. The sweep never starts an open-time fill itself.
+//   an existing `ref` answers its fill and sends nothing; for open time, so does an unfinished fill on the same date
+//   and provider whose time overlaps, checked in the insert's immediate transaction (a gap's start moves as the day
+//   passes; FD-28 review). The sweep never starts an open-time fill itself.
 // waitlist/offers.ts
 export const offerResponder: ReplyResponder;                                // FD-30's seam, key 'waitlist_offer'
 ```
@@ -3982,6 +3988,8 @@ the send window; invented waitlist entries and patients added to the mocks store
   › "the patient who cancelled is never offered their own time"; › "one candidate per mobile number"; › "a later visit
   of that type is moved, not doubled"; › "readReply reads the whole message only" ("YES", "yes!", "Sí 👍", "si por
   favor", "ok" → yes; "no thanks" → no; "yes but later?", "is it with Erika?", "" → null).
+- `fill.test.ts` › "an open-time fill that overlaps an unfinished one on the same date and provider answers it and
+  sends nothing; two started at once make one".
 - `fill.test.ts` › "a visit cancelled in Dentrix offers its time to the top three matches within one sweep"; › "visits
   already cancelled before fills began are never offered"; › "no fill while the cancellation scenario is not auto";
   › "a time starting within the lead time is not offered"; › "outside the send window the round waits for the window";
@@ -7939,7 +7947,7 @@ synced; frozen clock on Tuesday 2026-11-10 06:59; invented names).
 
 **File map.** FD-44: `workflows/types.ts`, `engines.ts`, `seeds.ts`, `scheduler.ts` (`claimDaily`), `contracts/workflows.ts`;
 FD-54: `exceptions/eligibility.ts` (`eligibilityForVisits`), the `workflow.run_now` audit action; FD-35:
-`today/queries.ts` (the open-time call to copy); FD-28: `scheduling/openTime.ts`, the rules; FD-31: `waitlist/match.ts`
+`today/queries.ts` (the open-time call to copy); FD-28: `scheduling/openTime.ts`, the rules, and `reserveReleased` (`scheduling/slots.ts`) for the emergency block; FD-31: `waitlist/match.ts`
 (`rankCandidates`, `PatientFacts`); FD-18: `crm/read.ts` and the mirror tables; FD-12: `forRole`; the notifier in
 `server/src/push/index.ts`; FD-14: teams and members; FD-45 and FD-46: `patterns.ts`, `tabs.ts`, `SettingsTab.tsx`;
 FD-37: `FlowSvg`; FD-3: `practice/hours.ts`.
