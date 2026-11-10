@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { createPortal } from 'react-dom';
 import { initials } from '../lib/format';
 import { SIDEBAR_QUERY, useMediaQuery } from '../lib/useMediaQuery';
+import { activeNavPath } from './activeNav';
 import { PRACTICE_NAME, PRODUCT_NAME } from './brand';
 import { BrandMark } from './BrandMark';
 import { drawerAfterWidthChange } from './drawer';
@@ -93,6 +94,7 @@ export function Shell({ title, back, actions, user, badges, children }: {
   }, [open, close]);
 
   const groups = navFor(user.role);
+  const activePath = activeNavPath(path, groups.flatMap((g) => g.items));
   return (
     <div className="shell">
       <header className="topbar" inert={open}>
@@ -136,7 +138,7 @@ export function Shell({ title, back, actions, user, badges, children }: {
               <div className="sidebar__label">{section.label}</div>
               <div className="sidebar__nav">
                 {items.map((item) => {
-                  const active = path === item.path || path.startsWith(`${item.path}/`);
+                  const active = item.path === activePath;
                   const count = item.badge === 'inbox' ? badges.inbox : 0;
                   return (
                     <Link key={item.path} to={item.path} className={`nav-item ${active ? 'nav-item--active' : ''}`} aria-current={active ? 'page' : undefined}>

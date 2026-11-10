@@ -167,6 +167,20 @@ Settings → Connections → Playground (`/playground`). It does not send WhatsA
   30 seconds each. Each run is audited as "Called a connector tool" with the role and tool only, never the
   arguments or the result.
 
+## Schedule (admin)
+Settings → Schedule (`/settings/schedule`) holds the rules the assistant and the front desk offer appointment times by.
+- **Appointment types:** each type's name, length (15 to 240 minutes), provider, the blocks it may use, whether it is
+  offered for online booking, its notice (up to 30 days) and a note, edited in place with one Save. A production type
+  keeps the major production blocks for its own work. A save is audited as a settings change, by its key only.
+- **Offers:** at most 3, and one provider's offers on one day at least 60 minutes apart. For a visit other than an
+  emergency they follow the patient's stated preferences, then time outside the production blocks (for a type that
+  is not a production type), then the earliest. Emergencies are offered today, then on the next open day, with the
+  held reserve first on each day. Other types use a held reserve only after its release time.
+- **Week template:** one row per provider, blocks shaded by kind (Major production, Restorative, Emergency reserve,
+  Hygiene, Lunch), held reserves with their release time. It is kept in Dentrix; this page only shows it.
+- Chair time and the template come from Dentrix through the `pms` connector. Without one, the template and the slot
+  search (`POST /api/scheduling/slots`, any signed-in user) answer 503 `no_pms`.
+
 ## Notifications and the icon badge
 
 Settings → This device → **Notifications on this device** → Turn on, then **Send a test**. Each phone or computer

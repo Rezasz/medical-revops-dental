@@ -1,0 +1,111 @@
+/* Settings → Schedule. Colours come from the theme tokens only, so both themes work; the week grid scrolls inside its
+   card so the page itself never scrolls sideways on a phone. */
+.schedule__types {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 12px 0;
+}
+.schedule__type {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.schedule__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.schedule__field--name,
+.schedule__field--wide {
+  grid-column: 1 / -1;
+}
+.schedule__field .input,
+.schedule__field .select {
+  width: 100%;
+}
+.schedule__type p {
+  margin: 0;
+}
+.schedule__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.schedule__scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.schedule__grid {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: separate;
+  border-spacing: 4px;
+  font-size: 0.8125rem;
+}
+.schedule__grid th {
+  text-align: left;
+  font-weight: 600;
+  padding: 4px 6px;
+  white-space: nowrap;
+}
+.schedule__grid td {
+  vertical-align: top;
+  min-width: 108px;
+  padding: 0;
+}
+.schedule__block {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-bottom: 4px;
+  padding: 5px 7px;
+  border-radius: 8px;
+  border-left: 4px solid var(--muted);
+  background: var(--surface-2);
+  color: var(--text);
+}
+.schedule__block em {
+  font-style: normal;
+  color: var(--warning);
+}
+/* Shading by kind; the name is always written out as well, so colour is never the only signal. */
+.schedule__block[data-kind='major_production'] {
+  border-left-color: var(--accent);
+  background: var(--accent-50);
+}
+.schedule__block[data-kind='restorative'] {
+  border-left-color: var(--accent-2);
+  background: var(--accent-2-50);
+}
+.schedule__block[data-kind='emergency_reserve'] {
+  border-left-color: var(--danger);
+  background: var(--danger-50);
+}
+.schedule__block[data-kind='hygiene'] {
+  border-left-color: var(--success);
+  background: var(--success-50);
+}
+.schedule__block[data-kind='lunch'] {
+  border-left-color: var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+@media (min-width: 720px) {
+  .schedule__type {
+    grid-template-columns: 2fr 1fr 2fr 1fr;
+  }
+  .schedule__field--name {
+    grid-column: auto;
+  }
+  .schedule__field--wide {
+    grid-column: 1 / -1;
+  }
+}

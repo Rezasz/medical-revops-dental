@@ -9,7 +9,7 @@ describe('navigation', () => {
     expect(admin.map((g) => g.items.map((i) => i.path))).toEqual([
       ['/leads', '/reports'],
       ['/playbooks', '/playground'],
-      ['/staff', '/settings', '/audit'],
+      ['/staff', '/settings', '/settings/schedule', '/audit'],
     ]);
     const staff = navFor('staff');
     expect(staff.map((g) => g.section.id)).toEqual(['workspace', 'practice']);

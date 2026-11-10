@@ -4,6 +4,7 @@ import { LeadsRoute } from '../features/leads';
 import { MyLeadDetailPage, MyLeadsPage } from '../features/my-leads';
 import { PlaybooksPage } from '../features/playbooks';
 import { PlaygroundPage } from '../features/playground';
+import { SchedulePage } from '../features/schedule';
 import { SettingsPage } from '../features/settings';
 import { StaffPage } from '../features/staff';
 import { Spinner } from '../ui';
@@ -37,6 +38,7 @@ export const ADMIN_ROUTES: RouteDef[] = [
   { pattern: '/playbooks', title: 'Playbooks', render: () => <PlaybooksPage /> },
   { pattern: '/reports', title: 'Reports', render: () => <ReportsRoute /> },
   { pattern: '/settings', title: 'Setup & settings', render: () => <SettingsPage /> },
+  { pattern: '/settings/schedule', title: 'Schedule', render: () => <SchedulePage /> },
   { pattern: '/playground', title: 'Playground', render: () => <PlaygroundPage /> },
   { pattern: '/audit', title: 'Audit log', render: () => <AuditLogPage /> },
 ];
