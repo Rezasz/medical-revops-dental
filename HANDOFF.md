@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation → M1 Data and connectors
-next: FD-90 merge · FD-12 SEC fix 1 · FD-23 re-review · M4b contracts drafting
-tests: main · server 1003 passed | 3 todo · web 113/113 · smoke 2/2 (2026-11-10 12:36, quick gate after FD-14; last full gate 11:51 after FD-6)
-updated: 2026-11-10 13:11 +04
+next: full gate after FD-90 · FD-12 SEC fix 1 · FD-23 re-review · M4b contracts drafting
+tests: main · server 1032 passed | 3 todo · web 115/115 · smoke 2/2 (2026-11-10 13:13, quick gate after FD-90; last full gate 11:51 after FD-6)
+updated: 2026-11-10 13:13 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -35,19 +35,16 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   m1 → FD-24's contract), decision in `review.md`. Fix 1 `a2244ab59a4f7eb14` done 13:09: 2 commits to
   `678be49`, 5/5 items red first, gate green (server 1037 passed | 3 todo). Re-review (`reviewer`) dispatching 13:11 →
   `rereview.md`.
-- FD-90 · Staff password sign-in and team management (SEC) — implementer `ac352bc085bf0b807` (3 commits), SEC review
-  CHANGES REQUIRED (B1 must-change hold bypassed by `/%61pi/…`, M1, M2, m1–m4), fix 1 `af9db1eac926c231a` (5 commits to
-  `178c2ab`), SEC re-review `aa8e37940539e0a94` 13:09: APPROVED (7/7 items, plants 53/53; reviewer's 0/1 → Follow-ups).
-  Merging 13:11: README gets the review's Q4 lines, the spec its accepted disclosure (`rereview.md` decision). FD-12,
-  FD-23 and FD-90 each add lines to `contracts/audit.ts` and `web/src/features/audit/labels.ts`: keep all at merge.
+- FD-12 and FD-23 each add lines to `contracts/audit.ts` and `web/src/features/audit/labels.ts`: keep all at merge.
 - M4 contracts. M4a (FD-93, FD-44–FD-50, FD-61) is in the plan, with amendments to FD-16, FD-30 and FD-33
   (decision above). M4b (FD-51, FD-52, FD-54–FD-60, FD-62) goes to the consultant (general-purpose opus xhigh,
   no git, no tracked files) id `a502e93d214ff57b0`, dispatched 12:43. Its drafts go to `.agents/FD-N/contract-draft.md`, and its calls to
   `.agents/M4b-contracts/decisions.md`.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
-  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`). Last full gate:
-  `b2d8763` green 11:51 (`.agents/FD-6/full-gate.log`; `816bf8d` green 11:48). Merges since then: 1 (FD-14, quick gate
-  green 12:36).
+  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`). Last full gate:
+  `b2d8763` green 11:51 (`.agents/FD-6/full-gate.log`). Merges since then: FD-14 (quick gate green 12:36), FD-90
+  (quick gate green 13:13). Full gate at `2e8db19` running in `~/Developer/dental-gate` since 13:13 →
+  `.agents/FD-90/full-gate.log`.
 Uncommitted: HANDOFF.md (this note).
 
 Next steps:
@@ -91,7 +88,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-4 | Theme (light/dark), brand and navigation shell | done | 2026-11-10 07:12 | 2026-11-10 07:58 |
 | FD-5 | Audit log | done | 2026-11-10 09:58 | 2026-11-10 10:54 |
 | FD-6 | Staff, roles, break-glass owner, Atlantic staff seed | done | 2026-11-10 10:56 | 2026-11-10 11:50 |
-| FD-90 | Staff password sign-in and team management | review | 2026-11-10 11:55 | |
+| FD-90 | Staff password sign-in and team management | done | 2026-11-10 11:55 | 2026-11-10 13:13 |
 | FD-91 | Mock Dentrix visit history before the window | done | 2026-11-10 08:46 | 2026-11-10 09:30 |
 | FD-7 | Mocks process skeleton and in-process harness | done | 2026-11-10 08:27 | 2026-11-10 09:03 |
 | FD-8 | PMS entity contract and mock Dentrix dataset generator (pure) | done | 2026-11-10 06:34 | 2026-11-10 07:09 |
