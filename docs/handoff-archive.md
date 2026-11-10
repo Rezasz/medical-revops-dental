@@ -2,6 +2,25 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 14:57: the M4b contracts decision
+
+- 2026-11-10 13:40 · M4b contracts (the consultant's calls D1–D13, accepted; `.agents/M4b-contracts/decisions.md`):
+  - Exceptions are one engine, with checks as data. They raise FD-14 operations items that carry FD-23 promises.
+  - Payer and referral writes are never retried by code.
+  - Demo 2's three items are deterministic.
+  - Reports are prepared once a day, by code.
+  - ⌘K's answers are code's facts in the model's words. ⌘K changes things only through single-use, HMAC-bound
+    proposals, which run through the existing guarded paths.
+  Amendments B1–B5 go to FD-44, FD-45, FD-46, FD-29, FD-31 and FD-48. Migrations: 024 for FD-54, 025 for FD-51, 026 for
+  FD-60. Its six open questions were taken as recommended:
+  - the boot day's backlog shows as "+N still open from before";
+  - FD-54 goes whole, and its web part splits off if its context passes about 150K;
+  - FD-60 keeps the `message` kind (send gate, cited conversations only, the maker's tap);
+  - demo time moves forward only;
+  - FD-51 keeps its FD-54 edge;
+  - admins see every team; staff see their teams and their own items.
+  The orchestrator also fixed FD-54's file map, and added M4b's tables to FD-87's note.
+
 ## Moved 2026-11-10 14:45: the M4a contracts decision
 
 - 2026-11-10 12:43 · M4a contracts (the consultant's calls, accepted; `.agents/M4a-contracts/decisions.md`). Its eight open

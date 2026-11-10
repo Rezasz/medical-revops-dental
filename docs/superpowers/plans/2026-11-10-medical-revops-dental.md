@@ -2152,12 +2152,16 @@ export interface NormalizedInbound { channel: Channel; from: string; to: string;
 // registry.ts — rebuilt from the enabled channel integrations on reload()
 export interface ChannelRegistry { forChannel(channel: Channel): ChannelProvider | null; reload(): void;
   webhookSecret(channel: 'sms' | 'email'): string | null }   // server-internal: never in a response or a log
-export function createChannelRegistry(deps: AppDeps): ChannelRegistry;
+export function createChannelRegistry(deps: Pick<AppDeps, 'db' | 'env' | 'log'>): ChannelRegistry; // the Pick avoids a construction cycle; FD-22 widens it
 // inbound.ts
-export interface InboundHandler { name: string; run(deps: AppDeps, inbound: NormalizedInbound, result: InboundResult): Promise<void | 'stop'> } // 'stop' ends the chain for this message
+export interface InboundHandler { name: string; run(deps: AppDeps, inbound: NormalizedInbound, result: InboundResult, signal: AbortSignal): Promise<void | 'stop'> } // 'stop' ends the chain for this message
+//   the signal aborts at the handler's deadline (INBOUND_HANDLER_DEADLINE_MS, 120 s) and on abortInbound(); a handler past
+//   its deadline is logged by name (`handler_timeout`) and the chain goes on, as after a throw (FD-15 review)
 export const INBOUND_HANDLERS: readonly InboundHandler[];  // one entry per line, run in order; empty here
 export function handleInbound(deps: AppDeps, inbound: NormalizedInbound, handlers?: readonly InboundHandler[]): InboundResult;
-export function inboundIdle(): Promise<void>;              // resolves once every queued handler has finished (tests, shutdown)
+export function inboundIdle(timeoutMs?: number): Promise<boolean>; // true once every queued handler has finished,
+//   false when timeoutMs passes first; shutdown waits 10 s, then calls abortInbound(), logs and closes (FD-15 review)
+export function abortInbound(): void;                              // aborts every running handler's signal
 // thread.ts
 export function emailThreadFor(db: Db, conversationId: number): { subject: string; in_reply_to: string | null; references: string[] };
 ```
@@ -2171,11 +2175,15 @@ export function emailThreadFor(db: Db, conversationId: number): { subject: strin
   error class — never the key, the body or the address.
 - Inbound addresses: SMS `from` through `lib/phone.ts` `normalisePhone`; email `from` trimmed and lower-cased; one that
   does not normalise is dropped (`invalid_address`). `to` must equal the integration's `from_number` / `from_address`,
-  else dropped (`unknown_recipient`). An inbound email's `provider_message_id` is its RFC `message_id`, so duplicates
-  and replays match; its subject is kept; `media` is empty for both mock channels.
+  else dropped (`unknown_recipient`). A `from` equal to that
+  number or address (email ignoring case) is dropped (`own_address`) before anything is written (FD-15 review). An
+  inbound email's `provider_message_id` is its RFC `message_id`, so duplicates and replays match; its subject is kept; `media` is empty for both mock channels.
 - `emailThreadFor`: `in_reply_to` = the last inbound email's `provider_message_id` in the conversation, `references` =
   the last ≤10 of them oldest first, `subject` = "Re: " + the last inbound subject (never "Re: Re: "), or "Message from
-  {practice name}" when there is none.
+  {practice name}" when there is none. The topic has CR, LF and the other control characters (U+0000–U+001F,
+  U+007F–U+009F, U+2028, U+2029) replaced by spaces and runs of whitespace collapsed; the subject is at most 200
+  characters; only IDs matching `^<[^<>\s]{1,298}>$` enter `in_reply_to` and `references`. FD-13's `EmailSendRequest`
+  refuses CR or LF in `subject`, `in_reply_to` and `references`, so a send fails closed (FD-15 review).
 - Webhooks `POST /webhooks/sms/mock` and `POST /webhooks/email/mock`: public, rate-limited (`config.rateLimit`, 600 a
   minute per IP), in an encapsulated plugin whose JSON parser keeps the raw body (`parseAs: 'buffer'`; over 256 KB →
   413; another content type → 415). In order: no enabled channel for the path → 404 `not_configured`;
@@ -2187,7 +2195,9 @@ export function emailThreadFor(db: Db, conversationId: number): { subject: strin
   most 10,000, oldest dropped; inbound messages are also unique by provider id in the database, so a replay after a
   restart writes nothing either); then `*.inbound` → normalise → `handleInbound`; `*.status` → FD-14's
   `findOutboundByProviderId` → `setDelivery` (`sent`, `delivered`; SMS `failed` and email `bounced` → `failed`), an
-  unknown id → 200 `{ ok: true, unknown: true }`; a backward move (a late `sent` after `delivered`) changes nothing.
+  unknown id → 409 `{ error: 'unknown_message' }` while the event's `at` is within 30 s of real time, so the provider
+  retries and the event stays unseen, then 200 `{ ok: true, unknown: true }` (FD-15 review); a backward move (a late
+  `sent` after `delivered`) changes nothing.
   A dropped inbound answers 200 `{ ok: true, dropped: <reason> }` so the provider stops retrying. Logs: event id, type,
   integration id, conversation and message ids, outcome — never body, subject, address, signature or secret.
 - `handleInbound` records through `recordInbound`; for a new (not duplicate) message it queues the handlers on a queue
@@ -2338,7 +2348,8 @@ export interface SyncResult { kind: 'full' | 'incremental' | 'patient'; ok: bool
 // crm/sync.ts
 export function runFullSync(deps: AppDeps, signal?: AbortSignal): Promise<SyncResult>;
 export function runIncrementalSync(deps: AppDeps, signal?: AbortSignal): Promise<SyncResult>; // a full sync when never fully synced
-export function refreshPatient(deps: AppDeps, patientId: string, signal?: AbortSignal): Promise<SyncResult>;
+export function refreshPatient(deps: AppDeps, patientId: string, signal?: AbortSignal, opts?: { force?: boolean }): Promise<SyncResult>;
+//   `force` skips the once-a-minute throttle; only a caller that has just written to Dentrix passes it (FD-19, FD-29)
 // crm/scheduler.ts
 export function startCrmScheduler(deps: AppDeps): { stop(): Promise<void> }; // incremental every CRM_SYNC_INTERVAL_MS; full nightly at 02:00 practice time
 // crm/read.ts — for FD-19, FD-29 and FD-30
@@ -2347,7 +2358,16 @@ export function findCrmPatientsByAddress(db: Db, channel: 'sms' | 'whatsapp' | '
 export function listCrmAppointments(db: Db, patientId: string): CrmAppointmentRow[];             // newest first
 export function getSyncStatus(db: Db): SyncStatus;
 ```
-Routes (admin only; staff 403, signed out 401): `GET /api/crm/sync` → `SyncStatus`; `POST /api/crm/sync` `{ kind: 'full'
+Limits (FD-18 review):
+- a full sync walks at most 1,000 pages of each listing;
+- an incremental walks at most 10,000 pages of `list_changes`;
+- a run stops after 15 minutes.
+
+A run that hits a limit fails `runaway`, and one that shutdown aborts fails `aborted`. A failed full sync writes
+nothing. A failed incremental keeps the pages it committed.
+
+Routes (admin only; staff 403, signed out 401): `GET /api/crm/sync` → `SyncStatus` and `pms_connected` (read live from
+the registry); `POST /api/crm/sync` `{ kind: 'full'
 | 'incremental' }` → 202 and the run starts in the background (409 `sync_running` while one runs), audited
 `crm.sync_request` [kind].
 
@@ -2530,6 +2550,8 @@ assertion in `core.test.ts`, and each gets a plant in `plants/gate.plants.json`.
   then sets `last_outbound_at` to the latest `created_at` among the conversation's outbound messages that reached
   `sent`, `delivered` or `read` and did not fail, or null when there are none, in the same transaction. Test: "a reply
   that failed after it was sent does not make the next reply proactive".
+- **n5** (FD-15's review). The provider id is written straight after `send` returns, before any other await. A status
+  that arrives first is answered 409 `unknown_message` by FD-15's webhook for 30 s, and the provider retries.
 
 **Acceptance tests** (real database; FD-15's mock channels through FD-7's `startMocks` unless pure).
 - `window.test.ts` (pure) › "Mon–Fri 08:00–19:00 and Sat 09:00–13:00 in Phoenix" (07:59, 08:00, 18:59, 19:00, Saturday
@@ -2643,7 +2665,7 @@ export const PATIENTS_ROUTES = [/* the seven keys */] as const;
   [section `plans`], `/conversations` → [section `conversations`], target `patient:<id>`; `GET /api/patients` → `patient.list` [filter] — the query text never goes
   into audit, logs or error bodies.
 - Edits go to Dentrix through `forRole('pms')`: phone, email, preferred channel and language → `update_patient`;
-  contact preferences → `set_contact_preference`; then `refreshPatient` and the record comes back. Names and date of
+  contact preferences → `set_contact_preference`; then `refreshPatient(…, { force: true })` and the record comes back. Names and date of
   birth are changed in Dentrix only (400 `dentrix_only`). `POST` → `register_new_patient` (an exact match returns the
   existing patient, `created: false`). Each write sends an `idempotency_key` (the request's `Idempotency-Key` header,
   else a random one). Audited `patient.update` [fields] / `patient.create` []. Connector errors map to: no connector →
@@ -2882,8 +2904,11 @@ runner here is a no-op. The leads core stops receiving WhatsApp; FD-92 deletes i
   (`sendToNumber`, the existing queue, typing, limits and `sentIds` — `sendToLead` stays until FD-92);
   `server/src/integrations/providers.ts` (one line: `whatsapp_business` — kind `channel`, roles `['whatsapp']`, config
   `{}`, no secrets; linking stays the QR flow); FD-15's `channels/registry.ts` (WhatsApp offered only while that
-  integration is enabled and the business session is linked) and its seed (`SEED_CONNECTORS=mocks` also seeds an enabled
-  WhatsApp integration); FD-15's `channels/inbound.ts` (one line in `INBOUND_HANDLERS`, last: the assistant trigger);
+  integration is enabled and the business session is linked, checked on each `forChannel` call, since providers are
+  cached until `reload()`; widen `createChannelRegistry`'s `Pick` with what the provider needs, and let `build()` take
+  a provider with no base URL, sender or key — FD-15 review) and its seed (`SEED_CONNECTORS=mocks` also seeds an enabled
+  WhatsApp integration); FD-15's `channels/inbound.ts` (one line in `INBOUND_HANDLERS`, last: the assistant trigger, which hands
+  the handler's `signal` to the turn it starts);
   FD-16's send-scan test (no non-test file outside `channels/` and `wa/` calls `sendToNumber(`); FD-16's
   `routes/gate.ts` (`GET /api/gate/drops`); `deps.ts`, `services.ts`, `main.ts` (`deps.assistant`,
   `deps.assistantTrigger`, stopped on shutdown).
@@ -3344,7 +3369,9 @@ export function clockTime(iso: string): string;             // '8:41 AM' in the 
   - A note is an amber card headed "PRIVATE NOTE · who · time"; a draft a dashed card headed "DRAFT · who ·" plus
     "awaiting approval", "sent" or "discarded" (FD-26 adds its buttons); an event a centred small line with its `text`
     and time; an email message shows its subject in bold above the body; media as chips (kind and name), never fetched.
-  - Text renders as text with line breaks kept; nothing is linkified or read as HTML.
+  - Text renders as text with line breaks kept; nothing is linkified or read as HTML. Each message's text is isolated
+    (`dir="auto"`, `unicode-bidi: isolate`), so direction controls in it cannot reorder what is around it (FD-15
+    review m7).
 - Composer (only where `canReply`; voice and form threads say "This channel can't take a reply."; operations items get
   no composer here): a "Reply" tab (FD-26 adds "Private note"); a textarea with `replyPlaceholder` ("Reply to Lena by
   SMS" when a patient is linked, else "Reply by SMS"); a Subject field on email; a counter from 90% of `replyLimit`, and
@@ -3596,8 +3623,8 @@ Operations items get no actions. Every action works on the conversation's own pa
   (FD-10's recipient name holds 100 characters; FD-10's review, minor 4).
 - **reschedule / cancel / confirm** first check the appointment belongs to the linked patient (`get_appointments`);
   another patient's id or an unknown one → `not_found`, the same answer.
-- **After a write** (not in dry-run) the action calls FD-18's `refreshPatient` for the linked patient, so the mirror —
-  and FD-31's cancellation fill — sees it within seconds (its once-a-minute limit applies).
+- **After a write** (not in dry-run) the action calls FD-18's `refreshPatient(…, { force: true })` for the linked patient, so the
+  mirror — and FD-31's cancellation fill — sees it within seconds (`force` skips the once-a-minute limit after a write).
 - **Events** (not in dry-run; FD-14's `addEvent`, actor `opts.actor`): `hand_off` writes `handoff` `{ team, via }`;
   `create_records_request` writes `records_request` `{ request_id, what, to: 'patient' | 'office', via }` (never the
   address); a
@@ -9130,6 +9157,9 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   `workflow_run_steps`, and drop and recreate `treatment_reasons`' trigger as for the other append-only tables;
   `workflows` and `workflow_versions` stay. It also deletes M4b's state: `exception_checks` and `exception_runs`
   (FD-54), `report_runs` (FD-51) and `assistant_proposals` (FD-60).
+  After `mocksAdmin.reset()`, it waits with FD-18's `crmLock(db).idle()`, then runs `runFullSync`, retrying on `busy`.
+  An incremental removes nothing after a reset, so patients the reset removed would otherwise stay in the mirror
+  (FD-18 review).
 - FD-66 (recall call steps): FD-44's `call` step kind sends its `fallback` as SMS until then; FD-66 replaces that branch
   and FD-45's label.
 - FD-71 (review requests): the `visit_completed` audience (anchor `instant`, `hours`), a seed that is off with the

@@ -3,7 +3,7 @@ status: active
 phase: FD · M0 Foundation → M1 Data and connectors
 next: FD-15, FD-18, FD-28 in build
 tests: main · server 1096 passed | 3 todo · web 115/115 · smoke 2/2 (2026-11-10 14:19, full gate at 5220d85 after FD-12)
-updated: 2026-11-10 14:45 +04
+updated: 2026-11-10 15:07 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -27,16 +27,23 @@ reuse-map.md).
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
 - FD-15 · Channel abstraction and signed inbound webhooks (SEC) — implementer `a2e83cefb0457886b` done 14:41: 4 commits
   to `6465beb`, gate green (server 1129 passed | 3 todo, web 115/115, smoke 2/2); 16 plants, unrun; `http.ts`'s
-  password hold now skips `/webhooks/` routes (outside its list). SEC review (general-purpose opus high) id `ad0406ba9ba31fc2f`,
-  dispatched 14:45 → `review.md`.
+  password hold now skips `/webhooks/` routes (outside its list). SEC review `ad0406ba9ba31fc2f` 15:00: CHANGES REQUIRED (M1 a reply's
+  headers take the inbound subject and Message-ID unchecked; a plant broken, 15/16; minors), decision at the end of
+  `review.md`. Fix 1 of 2 (general-purpose opus high, same worktree)
+  id `ae2783bac88fa28c6`, dispatched 15:07 → `fix1-report.md`.
 - FD-18 · CRM sync from Dentrix (SEC) — implementer `ac70828587454539c` done 14:38: 3 commits to `d9be57a`, gate green
   (server 1123 passed | 3 todo, web 115/115, smoke 2/2); 17/17 contract tests red first; 10 plants, unrun. SEC review
-  (general-purpose opus high) id `a35202a4e15482ead`, dispatched 14:39 → `review.md`.
+  `a35202a4e15482ead` 14:54: CHANGES REQUIRED (M1 a runaway run reports success, and a full sync then deletes
+  most of the mirror; M2 removed owners untested; minors 3–8; plants 10/10, the reviewer's 1/2), decision at the end of
+  `review.md`. Fix 1 of 2 (general-purpose opus high, same worktree)
+  id `a41b4edb0bbdf0bf0`, dispatched 14:57 → `fix1-report.md`.
 - FD-28 · Scheduling rules and slot finder (std) — `implementer` `a7dcda9433a09f5e8` done 14:30: 2 commits to `ef1d87a`,
   gate green (server 1120 passed | 3 todo, web 120/120, smoke 2/2); the Shell's double highlight is in scope (note in
   `report.md`). Review `a60465145c0f6f450` 14:40: CHANGES REQUIRED (M1 the double
-  highlight; minors 1–7; plants 3/3), decision at the end of `review.md`. Fix 1 (`implementer`, same worktree)
-  id `a17f312715e3edcdc`, dispatched 14:45 → `fix1-report.md`.
+  highlight; minors 1–7; plants 3/3), decision at the end of `review.md`. Fix 1 `a17f312715e3edcdc` done 14:51: 5 commits to
+  `8f10411`, 7/7 items, gate green (server 1125 passed | 3 todo, web 128/128). Re-review `a3f60089050af787b` 14:58:
+  APPROVED (plants 2/2; minor 1, the emergency sentence holds per day only, is fixed on main after the merge; minor 2
+  recorded). Merging 15:07.
 - FD-15 and FD-18 both edit `env.ts`, `.env.example` and `main.ts`, and FD-15 also `deps.ts` and `services.ts`: the
   second to merge keeps both sides' lines.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
@@ -94,10 +101,10 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-12 | Connector registry, role contracts, contract check, URL safety | done | 2026-11-10 11:55 | 2026-11-10 14:17 |
 | FD-13 | Mock SMS and email providers | done | 2026-11-10 09:16 | 2026-11-10 09:54 |
 | FD-14 | Conversation core (patient and operations kinds), teams, labels | done | 2026-11-10 11:55 | 2026-11-10 12:38 |
-| FD-15 | Channel abstraction and signed inbound webhooks | review | 2026-11-10 14:17 | |
+| FD-15 | Channel abstraction and signed inbound webhooks | fix | 2026-11-10 14:17 | |
 | FD-16 | Send gate: kill switch, window, caps, opt-outs, demo allowlist | todo | | |
 | FD-17 | Patient simulator and Dentrix appointment book (mocks pages) | done | 2026-11-10 10:08 | 2026-11-10 10:51 |
-| FD-18 | CRM sync from Dentrix | review | 2026-11-10 14:17 | |
+| FD-18 | CRM sync from Dentrix | fix | 2026-11-10 14:17 | |
 | FD-19 | Patients API with view audit | todo | | |
 | FD-20 | Patients list, filters, record panel | todo | | |
 | FD-21 | Patient page (thin) | todo | | |
@@ -107,7 +114,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-25 | Inbox web: list and thread | todo | | |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | done | 2026-11-10 06:34 | 2026-11-10 09:56 |
-| FD-28 | Scheduling rules and slot finder | fix | 2026-11-10 14:17 | |
+| FD-28 | Scheduling rules and slot finder | review | 2026-11-10 14:17 | |
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | todo | | |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | todo | | |
 | FD-31 | Waitlist and cancellation fill | todo | | |
@@ -183,32 +190,18 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   not wait on it.
 
 ## Decisions
-- Earlier decisions (spec phase, plan, FD-5 and FD-53 rounds, the FD-31–FD-36, M3b and M4a contracts) are in
+- Earlier decisions (spec phase, plan, FD-5 and FD-53 rounds, the FD-31–FD-36, M3b, M4a and M4b contracts) are in
   `docs/handoff-archive.md`, newest move first.
 - 2026-11-10 08:25 · Vitest keeps compiled test files in `node_modules/.vitest-cache`, keyed by the file's own content:
   a template dynamic import over a folder is globbed at compile time, so a file added later is "unknown" until the
   test file changes. Folder-scanning tests import by file URL at run time (`75fea26`); new ones must too.
-- 2026-11-10 13:40 · M4b contracts (the consultant's calls D1–D13, accepted; `.agents/M4b-contracts/decisions.md`):
-  - Exceptions are one engine, with checks as data. They raise FD-14 operations items that carry FD-23 promises.
-  - Payer and referral writes are never retried by code.
-  - Demo 2's three items are deterministic.
-  - Reports are prepared once a day, by code.
-  - ⌘K's answers are code's facts in the model's words. ⌘K changes things only through single-use, HMAC-bound
-    proposals, which run through the existing guarded paths.
-  Amendments B1–B5 go to FD-44, FD-45, FD-46, FD-29, FD-31 and FD-48. Migrations: 024 for FD-54, 025 for FD-51, 026 for
-  FD-60. Its six open questions were taken as recommended:
-  - the boot day's backlog shows as "+N still open from before";
-  - FD-54 goes whole, and its web part splits off if its context passes about 150K;
-  - FD-60 keeps the `message` kind (send gate, cited conversations only, the maker's tap);
-  - demo time moves forward only;
-  - FD-51 keeps its FD-54 edge;
-  - admins see every team; staff see their teams and their own items.
-  The orchestrator also fixed FD-54's file map, and added M4b's tables to FD-87's note.
 - 2026-11-10 14:45 · FD-28 review (orchestrator): an open-time fill also answers an unfinished fill that overlaps it on the same
   date and provider, since a gap's start moves as the day passes (FD-31 amended, with a test). FD-28 exports
   `reserveReleased` for FD-51 (file map amended) and starts today's open time on the step grid.
 
 ## Follow-ups
+- Mocks, for the M5 contracts (FD-63's simulator work): cap a simulated SMS at 1,600 characters; the app's webhook
+  stores what it is sent (FD-15 review m7).
 - FD-23 re-review (`.agents/FD-23/rereview.md`): n1 the `delivery IS NULL` branch in the staff-reply query is dead
   (`conversations/promises.ts:216`; migration 010's CHECK makes outbound delivery NOT NULL); n2 no rollback test for
   `setDelivery`'s recompute (`conversations/core.ts:359`). `last_outbound_at` after `sent` → `failed` is FD-16's n4.
@@ -234,7 +227,8 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 - FD-90 review Q3: the Team page shows no password state (none, temporary, set, locked, void), and its key (PIN) and
   lock (password) buttons look alike. A later Team page task shows the state and labels the buttons.
 - Deploy (FD-90 review, unverified): production trusts one proxy hop, so the app port must be reachable only through
-  Traefik; check the host's port bindings at deploy.
+  Traefik; check the host's port bindings at deploy. Run one app process per database file: FD-18's sync lock is
+  in-process.
 - FD-6 review Q1: pushes addressed to "admin" reach only the owner's devices, not staff admins' (fails closed;
   only the leads core sends them, and it retires at FD-92). Any later admin push must address staff admins too.
 - FD-17 re-review minor 1 (`.agents/FD-17/rereview.md`): the simulator keeps the previous patient's email subject
