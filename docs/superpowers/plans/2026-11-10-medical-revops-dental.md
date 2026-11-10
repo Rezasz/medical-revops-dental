@@ -4294,6 +4294,8 @@ export function createAssistantEngine(deps: AppDeps, opts?: { turnTimeoutMs?: nu
   the approving staff member (`runAction` with `dryRun: false` and `approvedBy`; input, tier and ownership checked
   again); the reply goes out only when every one succeeds; a failure stops there, keeps the draft pending and shows the
   action's code in the thread; approving again skips the actions already `done`. Discarding marks them `dropped`.
+  `identify` runs on the conversation before the actions, because a household pick expires only when `identify` runs
+  (FD-29's re-review): › "a draft approved after its household pick lapsed runs no write for that patient".
 - **Approving a draft at once with another** (carry-over from FD-24's re-review, N2: `.agents/FD-24/rereview.md`).
   - FD-24 refuses a `client_ref` the gate has already seen: 400 `invalid: client_ref`, the draft left `pending`. That
     is race-free today only because no `await` sits between its check and the gate's synchronous reservation, and
