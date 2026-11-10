@@ -1048,6 +1048,77 @@ tools at `/mcp/dentrix` behind `ctx.token('dentrix')`, and seeds when the store 
 `server/src/integrations/contracts/pms.ts` and `server/src/mocks/dentrix/generate.ts` (read its header comment and
 exports, not the whole generator).
 
+### FD-10 · Mock Dentrix write tools and change log
+
+**Risk:** std · **Depends on:** FD-9 · **Migration:** none
+
+**Task.** The write half of the PMS contract and the mock Dentrix that serves it (spec §6.2): booking, moving,
+confirming and cancelling visits, the waitlist, new patients, contact details and preferences, patient notes and
+records requests. The mock enforces what Dentrix itself would — the time sits in one of the provider's blocks, nothing
+overlaps, the patient exists and is active, the time is not past — and nothing more: which appointment types may use
+which block, emergency holds and slot sizes are the app's rules (FD-28). Every write is idempotent by key and lands in
+the change log that `list_changes` reads.
+
+**Files.**
+- Modify: `server/src/integrations/contracts/pms.ts` (the write tools, `PatientNote`, `RecordsRequest`, and the read
+  tool `list_patient_notes`, one `PMS_TOOLS` entry per line).
+- Create: `server/src/mocks/dentrix/write.ts`, `server/src/mocks/dentrix/write.test.ts`.
+- Modify: `server/src/mocks/dentrix/module.ts` (mount the new tools), `server/src/integrations/contracts/pms.test.ts`
+  ("the mock serves exactly the contract's tools", read and write).
+
+**Interfaces produced** (added to `PMS_TOOLS`; every write input carries `idempotency_key: string` (8–128 chars)):
+- `book_appointment` `{ patient_id, provider_id, operatory_id, date, start, end, type: AppointmentType, procedures?:
+  string[], booked_by: 'staff' | 'assistant' | 'online', note?: string (≤ 500) }` → `{ appointment: Appointment }`.
+- `reschedule_appointment` `{ appointment_id, date, start, end, provider_id?, operatory_id? }` → `{ appointment }`
+  (status back to `scheduled`).
+- `confirm_appointment` `{ appointment_id }` → `{ appointment }` (status `confirmed`).
+- `cancel_appointment` `{ appointment_id, reason: 'patient' | 'practice', note? }` → `{ appointment }` (status
+  `cancelled`; cancelling a cancelled visit returns it unchanged).
+- `add_to_waitlist` `{ patient_id, appointment_type, provider_id?, preferred_days?, preferred_from?, preferred_to?,
+  emergency?: boolean, note? }` → `{ entry: WaitlistEntry }`; `remove_from_waitlist` `{ entry_id }` →
+  `{ removed: true }`.
+- `register_new_patient` `{ first_name, last_name, date_of_birth, phone?: E.164, email?, preferred_channel?,
+  preferred_language?, insurance?: Insurance | null }` → `{ patient: Patient, created: boolean }` — an exact
+  first name + last name + date of birth match (case- and accent-insensitive) returns the existing patient with
+  `created: false`.
+- `update_patient` `{ patient_id, changes: { phone?, email?, preferred_channel?, preferred_language? } }` →
+  `{ patient }`. Names and dates of birth are changed by staff in Dentrix only (any other key is `invalid_args`).
+- `set_contact_preference` `{ patient_id, channel: 'sms' | 'email' | 'phone', allowed: boolean }` → `{ patient }`.
+- `add_patient_note` `{ patient_id, text (1–2000), author: 'assistant' | 'staff', category: 'general' | 'callback' |
+  'billing' | 'clinical' }` → `{ note: PatientNote }`, `PatientNote = { id, patient_id, created_at, author, category,
+  text }`; read tool `list_patient_notes` `{ patient_id }` → `{ notes: PatientNote[] }` newest first.
+- `create_records_request` `{ patient_id, recipient: { name, kind: 'dentist' | 'specialist' | 'patient' | 'insurer' |
+  'other', email?, fax? }, document_ids: string[] | 'all', note? }` → `{ request: RecordsRequest }`, `RecordsRequest =
+  { id, patient_id, recipient, document_ids, status: 'pending', created_at }`.
+
+Rules: a booking or move must sit inside one block of that provider that is not lunch, overlap no non-cancelled
+appointment of the same provider or operatory, start after the mock's current practice time, and end after it starts
+→ else `conflict` (overlap, lunch, outside blocks) or `invalid_args` (past, malformed); an unknown or inactive
+patient → `not_found` / `conflict`. Idempotency: the same key with the same tool and arguments returns the first
+result and writes nothing; the same key with different arguments is `conflict`. `patient.updated_at` moves on every
+patient write.
+
+**Acceptance tests** (`mocks/dentrix/write.test.ts`, through `startMocks` and the SDK client, every result parsed with
+the contract's output schema):
+- › "book_appointment books inside a block, and the time leaves availability".
+- › "a booking is refused for an overlap (same provider, same operatory), lunch, outside blocks, the past, and an
+  unknown or inactive patient" — one case each, with the error code.
+- › "the same idempotency key books once; the same key with other arguments is a conflict" (two calls → one
+  appointment in `list_appointments`).
+- › "reschedule frees the old time and takes the new"; › "cancel frees the time, twice is harmless"; › "confirm marks
+  a visit confirmed".
+- › "register_new_patient creates a patient, and the same name and date of birth returns the existing one".
+- › "update_patient changes contact fields only".
+- › "set_contact_preference records an opt-out".
+- › "notes round-trip newest first; 2001 characters are refused".
+- › "waitlist add and remove"; › "create_records_request records a pending request".
+- › "every write appears in list_changes with the right kind and id".
+- `pms.test.ts` › "the mock serves exactly the contract's tools".
+- Gate green.
+
+**File map.** FD-9's `server/src/integrations/contracts/pms.ts`, `server/src/mocks/dentrix/` (`module.ts`, `read.ts`,
+`read.test.ts` for the test pattern); FD-7's `server/src/mocks/store.ts` and `mcp.ts`.
+
 ---
 
 ## Remaining contracts
@@ -1065,3 +1136,5 @@ Cross-task facts found while writing the contracts above; each goes into the nam
 - FD-12 retires `PropertyTools`, `MCP_SERVERS` and `server/test/fixtures/inventory/` (kept by FD-1 for the MCP tests).
 - FD-22 retires the leads core, including lead sources `bayut`/`propertyfinder`, `listing_ref`, `portal_agent_ref`
   and the lead `demo` flag (kept by FD-1).
+- FD-17 (Dentrix appointment book): signing an incomplete note is a mocks-only action on the book page ("sign"), not
+  a PMS tool — the app only ever asks staff to sign in Dentrix.
