@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation → M1 Data and connectors
-next: full gate after FD-90 · FD-12 SEC fix 1 · FD-23 re-review · M4b contracts drafting
-tests: main · server 1032 passed | 3 todo · web 115/115 · smoke 2/2 (2026-11-10 13:13, quick gate after FD-90; last full gate 11:51 after FD-6)
-updated: 2026-11-10 13:13 +04
+next: FD-12 SEC re-review · FD-23 re-review · M4b contracts drafting
+tests: main · server 1032 passed | 3 todo · web 115/115 · smoke 2/2 (2026-11-10 13:14, full gate at 2e8db19 after FD-90)
+updated: 2026-11-10 13:15 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -28,8 +28,9 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
 - FD-12 · Connector registry, role contracts, contract check, URL safety (SEC) — implementer `ae540efcca022fcd4` done
   12:27 (3 commits to `f145f65`). SEC review `a946739d5c42b2b5e` 12:55: CHANGES REQUIRED (B1 the pinned lookup calls
   back synchronously, so an unroutable address crashes the process; M2 a blank `SEED_CONNECTORS` refuses boot;
-  m1–m7; plants 52/52, reviewer's 0/2), decision at the end of `review.md`. Fix 1 (general-purpose opus high, same
-  worktree) id `af6d08773752ad70a`, dispatched 12:56 → `fix1-report.md`. README's MCP lines are mine at merge.
+  m1–m7; plants 52/52, reviewer's 0/2), decision at the end of `review.md`. Fix 1 `af6d08773752ad70a` done 13:15: 5 commits to
+  `9068df6`, 8/8 items red first, gate green (server 988 passed | 3 todo); blank `NODE_ENV` still refuses boot (accepted,
+  note in `fix1-report.md`). SEC re-review (general-purpose opus high) dispatching 13:15 → `rereview.md`. README's MCP lines are mine at merge.
 - FD-23 · Reply-time promises; teams and labels API (std) — implementer `a6727f559dce44d9b` done 12:54 (2 commits to
   `5b7d6c2`). Review `aefa8fbc474b90d49` 13:04: CHANGES REQUIRED (M1 a blocked or failed reply still clears the promise;
   m1 → FD-24's contract), decision in `review.md`. Fix 1 `a2244ab59a4f7eb14` done 13:09: 2 commits to
@@ -42,9 +43,7 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   `.agents/M4b-contracts/decisions.md`.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`). Last full gate:
-  `b2d8763` green 11:51 (`.agents/FD-6/full-gate.log`). Merges since then: FD-14 (quick gate green 12:36), FD-90
-  (quick gate green 13:13). Full gate at `2e8db19` running in `~/Developer/dental-gate` since 13:13 →
-  `.agents/FD-90/full-gate.log`.
+  `2e8db19` (after FD-90) green 13:14 (`.agents/FD-90/full-gate.log`). Merges since then: 0.
 Uncommitted: HANDOFF.md (this note).
 
 Next steps:
@@ -95,7 +94,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-9 | PMS tool contract and mock Dentrix read tools | done | 2026-11-10 09:04 | 2026-11-10 09:30 |
 | FD-10 | Mock Dentrix write tools and change log | done | 2026-11-10 09:30 | 2026-11-10 10:07 |
 | FD-11 | Encrypted integrations store | done | 2026-11-10 10:56 | 2026-11-10 11:47 |
-| FD-12 | Connector registry, role contracts, contract check, URL safety | fix | 2026-11-10 11:55 | |
+| FD-12 | Connector registry, role contracts, contract check, URL safety | review | 2026-11-10 11:55 | |
 | FD-13 | Mock SMS and email providers | done | 2026-11-10 09:16 | 2026-11-10 09:54 |
 | FD-14 | Conversation core (patient and operations kinds), teams, labels | done | 2026-11-10 11:55 | 2026-11-10 12:38 |
 | FD-15 | Channel abstraction and signed inbound webhooks | todo | | |
