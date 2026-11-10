@@ -3,7 +3,7 @@ status: active
 phase: FD · M0 Foundation → M1 Data and connectors
 next: FD-12, FD-90 (SEC) and FD-14 implementing · M4a contracts drafting
 tests: main · server 964 passed | 3 todo · web 113/113 · smoke 2/2 (2026-11-10 11:51, full gate after FD-6)
-updated: 2026-11-10 12:14 +04
+updated: 2026-11-10 12:18 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -29,7 +29,9 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   high, worktree) id `ae540efcca022fcd4`, dispatched 11:55 → `.agents/FD-12/report.md`; carries FD-11's re-review minors.
 - FD-14 · Conversation core (std) — `implementer` `a811629116ba89392` done 12:06: 1 commit `4450fe5`, gate green (server
   994 passed | 3 todo, web 113, smoke 2), report `.agents/FD-14/report.md` (171,866 tokens, 45 tool uses, 9.2 min). Review
-  (`reviewer`) id `a59ec7e68a184bddb`, dispatched 12:07 → `.agents/FD-14/review.md`.
+  `a59ec7e68a184bddb` 12:15: CHANGES REQUIRED (M1 no opener for a patient thread without an inbound message, M2
+  the actor type not in the barrel; m1–m7; plants 2/3), decision at the end of `review.md`. Fix 1 (`implementer`, same
+  worktree) id `a1f2e4348bdea5fd9`, dispatched 12:18 → `fix1-report.md`; plan amendments to FD-14/16/22/23/24 done on main.
 - FD-90 · Staff password sign-in and team management (SEC) — implementer `ac352bc085bf0b807` done 12:13: 3 commits to
   `f1d5789`, gate green (server 983 passed | 3 todo, web 113, smoke 2), report `.agents/FD-90/report.md` (239,072 tokens,
   91 tool uses, 15.8 min). SEC review (general-purpose opus high) id `a5e874ed990899aa8`, dispatched 12:14 → `review.md`.
@@ -39,7 +41,8 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   temporary password ADMIN_ONLY).
 - M4a contract drafts (FD-93, FD-44–FD-50, FD-61) — consultant (general-purpose opus xhigh) id `a3d879fc176c8d6b7`, dispatched 11:42; no git, no
   tracked files; drafts `.agents/FD-N/contract-draft.md`, calls `.agents/M4a-contracts/decisions.md`. M4b (FD-51, FD-52,
-  FD-54–FD-60, FD-62) follows once these are in the plan.
+  FD-54–FD-60, FD-62) follows once these are in the plan. When integrating, check that FD-44 says whether a workflow
+  resolves the thread it opened after its send (threads opened by outreach start `open`; FD-14 review decision).
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`). Last full gate:
   `b2d8763` green 11:51 (`.agents/FD-6/full-gate.log`; `816bf8d` green 11:48). Merges since then: 0.
@@ -96,7 +99,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-11 | Encrypted integrations store | done | 2026-11-10 10:56 | 2026-11-10 11:47 |
 | FD-12 | Connector registry, role contracts, contract check, URL safety | active | 2026-11-10 11:55 | |
 | FD-13 | Mock SMS and email providers | done | 2026-11-10 09:16 | 2026-11-10 09:54 |
-| FD-14 | Conversation core (patient and operations kinds), teams, labels | review | 2026-11-10 11:55 | |
+| FD-14 | Conversation core (patient and operations kinds), teams, labels | fix | 2026-11-10 11:55 | |
 | FD-15 | Channel abstraction and signed inbound webhooks | todo | | |
 | FD-16 | Send gate: kill switch, window, caps, opt-outs, demo allowlist | todo | | |
 | FD-17 | Patient simulator and Dentrix appointment book (mocks pages) | done | 2026-11-10 10:08 | 2026-11-10 10:51 |
