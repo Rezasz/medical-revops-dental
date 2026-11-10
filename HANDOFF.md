@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M1 Practice system and channels → M2 Patients
-next: FD-99 re-review, FD-25 implement and FD-98 review running; then FD-101, FD-30 (after FD-98), FD-26
+next: FD-99 re-review, FD-25 review and FD-98 review running; then FD-101, FD-30 (after FD-98), FD-26
 tests: main · server 1158 passed | 3 todo · web 109/109 · smoke 2/2 (2026-11-10 23:05, full gate 12 at 111724c)
-updated: 2026-11-10 23:26 +04
+updated: 2026-11-10 23:40 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -37,7 +37,12 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
 - FD-25 · Inbox web: list and thread (std) — worktree `agent-ac20f4fe2b0688c16`, base `cf9a81f`. Implement (std)
   `implementer` `ac20f4fe2b0688c16` dispatched 23:13 → hand-back saved to `report.md`; brief `brief.md` (filled 23:13: base,
   merged up to FD-92, context checked against main; the contract's dark desktop screenshot is `desktop-dark/02-inbox.png`),
-  `contract.md` equal to the plan's section. Then its review; FD-26 follows it.
+  `contract.md` equal to the plan's section. Implement `ac20f4fe2b0688c16` done 23:38: `1dfc14c` (2 commits, 17 web
+  files; 14 model tests red then green, plus render tests; visual check and a 16-check browser pass, 18 screens; gate
+  green, web 128/128, server 1158 passed | 3 todo) (`report.md`). Its `client_ref` departs from the contract (an edit
+  mints a new key). Review (std) `reviewer` `a45e3a69ef3e71d79` dispatched 23:40 → `review.md`, brief `review-brief.md`, plants
+  in `~/Developer/fd25-plants`. Follow-ups it names: README's Inbox section (at merge), the landing page is still
+  `/patients` (`session.tsx`), an operations card repeats its title. FD-26 follows it.
 - FD-98 · Gate scan: provider modules reach only the registry; FD-22 re-review minors (SEC) — worktree
   `agent-a88d48216720ad99a`, base `0a8370f`. Implement (SEC) general-purpose opus high `a88d48216720ad99a` dispatched 23:15 → hand-back
   saved to `report.md`; brief `brief.md` (filled 23:15, with what FD-92 and FD-100 changed in its files), `contract.md`
@@ -63,7 +68,7 @@ Next steps:
 3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
    first (FD-22 checked 17:34: the contract's `gate/send.ts` is `gate/gate.ts`; `auth/pins.ts` and `handover/index.ts`
-   already call `sendToNumber`, settled in its brief). In build: FD-99 (re-review), FD-25 (implement), FD-98 (review). Ready next, in order:
+   already call `sendToNumber`, settled in its brief). In build: FD-99 (re-review), FD-25 (review), FD-98 (review). Ready next, in order:
    - FD-101 (SEC, contract `6fda769`) after FD-99 merges. Brief drafted 22:36 in `.agents/FD-101/brief.md` (fill
      `BASE_SHA`, `MERGED_UP_TO`; `contract.md` extracted): general-purpose opus high with its own worktree.
    - FD-30 (SEC, Demo 1 path) after FD-101 and FD-98 merge (FD-29, FD-92 and FD-100 are in). Brief drafted 21:3x in `.agents/FD-30/brief.md`, with
