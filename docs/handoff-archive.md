@@ -6,6 +6,7 @@ Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Ne
 
 ### Follow-ups
 
+- Web `practiceToday()` uses the browser clock, so the demo offset doesn't reach the web — FD-58 (demo time controls).
 - FD-91 (`.agents/FD-91/fix1-report.md` Q2): history visits dated before their patient existed have
   `created_at` clamped to the patient's but `updated_at` at the visit day, so `updated_at` < `created_at` on 0–22
   first visits a dataset (accepted; nothing reads history stamps).

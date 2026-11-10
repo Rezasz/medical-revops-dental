@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation → M1 Data and connectors
-next: FD-12 SEC fix 1 · FD-90 SEC re-review · FD-23 review · M4b contracts drafting
+next: FD-12 SEC fix 1 · FD-90 SEC re-review · FD-23 fix 1 · M4b contracts drafting
 tests: main · server 1003 passed | 3 todo · web 113/113 · smoke 2/2 (2026-11-10 12:36, quick gate after FD-14; last full gate 11:51 after FD-6)
-updated: 2026-11-10 12:56 +04
+updated: 2026-11-10 13:05 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -32,7 +32,8 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   worktree) id `af6d08773752ad70a`, dispatched 12:56 → `fix1-report.md`. README's MCP lines are mine at merge.
 - FD-23 · Reply-time promises in business minutes; teams and labels API (std) — `implementer` `a6727f559dce44d9b` done
   12:54: 2 commits to `5b7d6c2` (base `6c7886c`), gate green (server 1032 passed | 3 todo, web 113, smoke 2). Q1 decided:
-  a blocked or failed reply is not a staff reply (note in `report.md`). Review (`reviewer`) id `aefa8fbc474b90d49`, dispatched 12:56 → `review.md` (FD-14 merged). Touches `core.ts`, `contracts/audit.ts`,
+  a blocked or failed reply is not a staff reply (note in `report.md`). Review `aefa8fbc474b90d49` 13:04: CHANGES REQUIRED (M1 the Q1 decision not built; m1–m6; plants 3/3), decision
+  at the end of `review.md`. Fix 1 (`implementer`, same worktree) dispatching 13:05 → `fix1-report.md` (FD-14 merged). Touches `core.ts`, `contracts/audit.ts`,
   `services.ts` and `main.ts`, which FD-12 and FD-90 also touch: resolve at merge.
 - FD-90 · Staff password sign-in and team management (SEC) — implementer `ac352bc085bf0b807` done 12:13: 3 commits to
   `f1d5789`, gate green (server 983 passed | 3 todo, web 113, smoke 2), report `.agents/FD-90/report.md` (239,072 tokens,
@@ -115,7 +116,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-20 | Patients list, filters, record panel | todo | | |
 | FD-21 | Patient page (thin) | todo | | |
 | FD-22 | Retire the leads core; WhatsApp into conversations; fictional-mode inbound drop | todo | | |
-| FD-23 | Reply-time promises in business minutes; teams and labels API | review | 2026-11-10 12:38 |  |
+| FD-23 | Reply-time promises in business minutes; teams and labels API | fix | 2026-11-10 12:38 |  |
 | FD-24 | Inbox API | todo | | |
 | FD-25 | Inbox web: list and thread | todo | | |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
@@ -224,9 +225,12 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   022 for FD-44, 023 for FD-49.
 
 ## Follow-ups
+- FD-23 review m6: `deleteTeam` lives in `routes/teams.ts`; move it to `conversations/teams.ts` when a task next owns
+  that file. Older routes echo zod issue messages, request keys included, in 400 bodies (`routes/integrations.ts`'s
+  names-only form is the pattern): FD-89 sweeps them.
 - FD-12 review m7c: the MCP SDK's GET event stream reopens every 20 s under the safe fetch's request limit; harmless
   against the mocks (405). Revisit when a real MCP server is connected.
-- Accepted follow-ups that need no action (FD-7, FD-91) moved to `docs/handoff-archive.md` (2026-11-10 12:43).
+- Accepted follow-ups that need no action (FD-7, FD-91), and the web clock note now in FD-58's plan note, moved to `docs/handoff-archive.md` (2026-11-10 12:43).
 - FD-90 review Q3: the Team page shows no password state (none, temporary, set, locked, void), and its key (PIN) and
   lock (password) buttons look alike. A later Team page task shows the state and labels the buttons.
 - Deploy (FD-90 review, unverified): production trusts one proxy hop, so the app port must be reachable only through
@@ -270,7 +274,6 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   (AED)), `wa/sender.test.ts`, `routes/agents.test.ts`, `routes/auth.test.ts`, `tests/smoke/flow.test.ts:33,57,96`,
   `env.test.ts:64`, `web/src/lib/api.test.ts:12`, `web/src/lib/format.test.ts:6` ("Dubai Hills"); `routes/leads.ts:139`
   strips a leading 0 when searching phones (UAE rule; leads retire in FD-22). FD-6 and FD-22 replace most; FD-89 sweeps.
-- Web `practiceToday()` uses the browser clock, so the demo offset doesn't reach the web — FD-58 (demo time controls).
 - FD-4: the drawer-close and theme-storage hooks (`web/src/app/Shell.tsx:56-58`, `web/src/app/theme.ts:57-69`) have no
   automated test (web tests run in node; deleting either effect leaves 102/102 green) — add a Playwright case where
   the e2e harness lands (FD-85/FD-86). The composer's `env(safe-area-inset-bottom)` term is unobserved on a device.

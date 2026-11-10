@@ -3151,7 +3151,7 @@ FD-25 and FD-26.
 - Create: `server/src/inbox/queries.ts` (+test), `server/src/inbox/actions.ts` (+test), `server/src/inbox/timeline.ts`
   (+test; `EVENT_TEXT`), `server/src/contracts/inbox.ts` (+ the barrel line), `server/src/routes/inbox.ts` (+test).
 - Modify: `routes/index.ts` (one line); `contracts/audit.ts` (one line each: `conversation.view` [],
-  `conversation.link_patient` []).
+  `conversation.link_patient` []); FD-23's `conversations/promises.ts` and its test (the carry-over below).
 
 **Interfaces produced.**
 ```ts
@@ -3224,6 +3224,13 @@ export const EVENT_TEXT: Record<string, (e: EventRow, names: NameLookup) => stri
   (`GET /api/inbox/:id` without `before`) writes `conversation.view` (target `conversation:<id>`), at most once per
   caller and conversation every 10 minutes; list polling is not audited. Logs and error bodies carry ids and codes only;
   a 404 does not echo the id's text.
+
+**Carry-over from FD-23's review** (`.agents/FD-23/review.md`, m1; red first on its own assertion). `promiseState`
+judges the 25% rule against the target the promise was made under:
+- the urgent or clinical first-reply target, from the conversation's `priority` and its team's key. Widen its input to
+  take both, and pass them from the inbox item.
+- a business-day target's exact length in open minutes, measured back from the due. A 1-business-day promise due Sat
+  11:00 is 480 minutes long, from Fri 11:00.
 
 **Acceptance tests** (real database; FD-16's gate with a fake channel provider; FD-3's clock frozen).
 - `inbox/queries.test.ts` › "the three views and their counts"; › "urgent first, then the soonest promise, then the
