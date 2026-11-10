@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation
-next: FD-6 and FD-11 (SEC) in review · M3b contracts drafting
+next: FD-6 and FD-11 (SEC) in fix round 1 · M3b contracts drafting
 tests: main · server 908 passed | 3 todo · web 109/109 · smoke 2/2 (2026-11-10 10:54, quick gate after FD-5)
-updated: 2026-11-10 11:26 +04
+updated: 2026-11-10 11:28 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -27,8 +27,10 @@ reuse-map.md).
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
 - FD-6 · Staff, roles, break-glass owner, Atlantic staff seed (SEC) — implementer `a21e4b3ecfc003040` done 11:15:
   2 commits to `57cf73a` (squash together: the first alone fails the web typecheck), gate green, report
-  `.agents/FD-6/report.md` (296,536 tokens, 94 tool uses, 18.5 min). SEC review (general-purpose opus high)
-  id `ab05379843e8e9004`, dispatched 11:17 → `.agents/FD-6/review.md`; plants (staff 11, audit 19) in the throwaway `~/Developer/fd6-plants`.
+  `.agents/FD-6/report.md` (296,536 tokens, 94 tool uses, 18.5 min). SEC review `ab05379843e8e9004` 11:28: CHANGES REQUIRED
+  (M1 the seed's number-conflict path untested; plants staff 11/11, audit 19/19, the reviewer's seed plant missed),
+  decision at the end of `.agents/FD-6/review.md`. Fix 1 of 2 (general-purpose opus high, same worktree) id `ad7ad5764860f1994`,
+  dispatched 11:28 → `fix1-report.md`.
 - FD-11 · Encrypted integrations store (SEC) — implementer `abc9ae320dd319e24` done 11:12: 3 commits to `b0c51d2`,
   gate green, report `.agents/FD-11/report.md` (222,573 tokens, 93 tool uses, 15.5 min). SEC review `af09230bd519ba6f5` 11:26: CHANGES
   REQUIRED (M1 a plant no test can catch, M2 tester output can carry a secret; plants 17/18), decision at the end of
@@ -37,7 +39,6 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   Trial merge of both on `ac785f9` (11:19, throwaway, removed): no conflicts, no `agents` line back; typecheck and
   tests green (server 946 passed | 3 todo, web 113/113, smoke 2/2). At the second merge, also add
   `...INTEGRATIONS_ROUTES` to `routes/staff.test.ts`'s `ADMIN_ONLY`, and a `SETTINGS_KEY` row to README's env table.
-  The FD-6 reviewer made a `~/Developer/fd6-attack` worktree: remove it if still there after its review (fd11's are gone).
 - M3b contract drafts FD-37–FD-43 — consultant (general-purpose opus xhigh) id `a02aa6b6192855e8a`, dispatched 11:10; no git, no tracked files;
   drafts `.agents/FD-N/contract-draft.md`, calls and amendments `.agents/M3b-contracts/decisions.md`, progress
   `.agents/M3b-contracts/progress.md`. I review each draft before it goes into the plan.
@@ -85,7 +86,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-3 | Clock, practice profile and local time, US phone region, fictional-data mode | done | 2026-11-10 07:42 | 2026-11-10 08:21 |
 | FD-4 | Theme (light/dark), brand and navigation shell | done | 2026-11-10 07:12 | 2026-11-10 07:58 |
 | FD-5 | Audit log | done | 2026-11-10 09:58 | 2026-11-10 10:54 |
-| FD-6 | Staff, roles, break-glass owner, Atlantic staff seed | review | 2026-11-10 10:56 | |
+| FD-6 | Staff, roles, break-glass owner, Atlantic staff seed | fix | 2026-11-10 10:56 | |
 | FD-90 | Staff password sign-in and team management | todo | | |
 | FD-91 | Mock Dentrix visit history before the window | done | 2026-11-10 08:46 | 2026-11-10 09:30 |
 | FD-7 | Mocks process skeleton and in-process harness | done | 2026-11-10 08:27 | 2026-11-10 09:03 |
@@ -213,6 +214,8 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   wiring in `main.ts`, `services.ts` or `env.ts` only, case by case. FD-92 now also drops the leads smoke case.
 
 ## Follow-ups
+- FD-6 review Q1: pushes addressed to "admin" reach only the owner's devices, not staff admins' (fails closed;
+  only the leads core sends them, and it retires at FD-92). Any later admin push must address staff admins too.
 - FD-17 re-review minor 1 (`.agents/FD-17/rereview.md`): the simulator keeps the previous patient's email subject
   after you pick another patient (`server/src/mocks/sim/page.ts` `choose()` never clears it); clear it on pick.
 - Each later task that adds a `recordAudit` call site: its review checks that no request value reaches a detail
