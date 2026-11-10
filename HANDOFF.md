@@ -51,10 +51,21 @@ to `<stage>-handback.md`; the implement stage drops the prefix.
       says so.
   - Base `5a9cae9`. Brief `review-brief.md`; hand-back → `review-handback.md`.
   - On approval: squash-merge, then a full gate (SEC).
-- **PM consult 2** (a fresh PM: general-purpose, opus, xhigh; agent `a2e1801b277e925d8`, dispatched 01:26).
-  - Hand-back → `.agents/PM/consult-2.md`.
-  - It writes FD-26's brief and review brief, FD-30's brief and `contract.md`, rules on the timing-bound tests
-    (`gate/optOut.test.ts:416` and their class), and updates `state.md`.
+- **FD-26 implement** (std): implementer, model opus, high, by PM consult 2's call; agent `a00c1b76098f12022`, dispatched 01:44.
+  - Worktree `fd-26` on `task/fd-26`, from `a70ac70`.
+  - Brief `brief.md`. It takes FD-25's P15 and P8b.
+  - Return it as text; the orchestrator saves `report.md`.
+  - On a clean hand-back: review (reviewer, opus, high; `review-brief.md`, with `{{HEAD}}`).
+- **PM consult 2** is done (`.agents/PM/consult-2.md`; 323K tokens, so the next consult is a fresh PM).
+  - Rulings 1–11 cover the timing-assertion class and its load exception: a timing failure counts as load only when
+    neither the test nor the measured source is in the diff, and the file passes alone. The orchestrator's gates use
+    it too.
+  - FD-30's first commit fixes the bounds.
+  - FD-30's brief, review brief and re-extracted `contract.md` are ready. It is dispatched once FD-98 and FD-101 merge
+    and the full gate after them is green:
+    - run `git diff --stat 26f00ef <BASE_SHA>`, which should list only FD-98's and FD-101's files;
+    - fill `{{BASE_SHA}}`, `{{MERGED_UP_TO}}`, and `{{PRE92_SHA}}` = `67c66e1`;
+    - general-purpose, opus, xhigh, for implement and review.
 - PM consult 1's decisions are in `.agents/PM/consult-1.md`: rulings 1–11. Its plan amendments are in `c451757`.
   Gate 13 is under Merged.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
@@ -251,7 +262,12 @@ Environment on the coding server (checked 2026-11-11 00:42):
   - P15: `web/src/features/inbox/Thread.tsx:51` calls `mergeEarlier` for "Load earlier";
   - P8b: `Composer.tsx:57` calls `refs.failed(err)`.
 
-  PM consult 2 decides whether FD-26 takes them.
+  FD-26 takes them (PM consult 2, ruling 5), through `withEarlier` and `sendOnce`.
+- 2026-11-11 · Two follow-ups from PM consult 2:
+  - FD-26 copies the WhatsApp-available rule from the channel registry's `whatsappReady`. Unify it in a public
+    registry method, updating FD-98's export tripwire on purpose (FD-83 or FD-89).
+  - The kind-B timing bounds are not yet measured on this server. The next task that edits one of those files
+    measures its bound, if it fails.
 - Older open follow-ups for FD-89 and later tasks are in `docs/handoff-archive.md` (see Decisions).
 
 ## Needs you
