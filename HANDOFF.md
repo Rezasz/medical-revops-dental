@@ -1,9 +1,9 @@
 ---
-status: paused
+status: active
 phase: FD · M1 Practice system and channels → M2 Patients
-next: on the coding server — FD-98 fix 1, FD-25 fix 1, FD-101; then FD-30, FD-26
+next: full gate 13 and PM consult 1 on the coding server; then the PM's table (FD-98 fix 1, FD-25 fix 1, FD-101)
 tests: main · server 1163 passed + 1 load timeout that passed alone | 3 todo · web 109/109 · smoke 2/2 (2026-11-10 23:43, quick gate at 0322cdd)
-updated: 2026-11-10 23:58 +04
+updated: 2026-11-11 00:42 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -30,7 +30,22 @@ reuse-map.md).
 coding server (/movetocs, project `medical-revops-dental`, `/home/coder/projects/medical-revops-dental`); the Mac copy
 stays as it was, and /movetomac brings work back.
 
-**Resume on the coding server**
+**2026-11-11 00:42 — resumed on the coding server** (`/home/coder/projects/medical-revops-dental`). Step 1 checked:
+`.agents/` and `brand-kit/` are here; this clone has only `origin` (no `prima` remote), left as is. A project manager
+now decides each dispatch (Decisions, 00:37; charter `.agents/PM/charter.md`). In flight:
+- install in main (done), then full gate 13 in `.claude/worktrees/gate` (detached) on `370b312` →
+  `.agents/full-gate-13.log`. The gate lives on the projects volume with the pnpm store: from `~/Developer`, another
+  volume, the offline install failed;
+- PM consult 1 (general-purpose, opus, xhigh; agent `a408d2ed124caa72e`, dispatched 00:45): hand-back →
+  `.agents/PM/consult-1.md`, progress `.agents/PM/progress.md`; it writes
+  `.agents/PM/state.md`, `decisions.md` and the briefs of the dispatches it orders.
+
+Next: once gate 13 is green and consult 1 is back, make each worktree (`.claude/worktrees/fd-<n>`, branch
+`task/fd-<n>`) and dispatch the PM's table. Consult the PM on every non-clean verdict, agent question, red gate, short
+queue, milestone gate and every 4 merges; resume it by SendMessage while under ~120K, else a fresh PM from the charter,
+`state.md` and `decisions.md`.
+
+**Resume on the coding server** (the Mac session's steps)
 1. Copied by hand, not through git: `.agents/` and `brand-kit/`. The design screenshots travel inside `.agents/`, at
    `.agents/design_handoff_medical_revops 2/`. Briefs, contracts and the plan name Mac paths. Read
    `/Users/rezasahebozamani/Projects/Dental LeadDeck` as the project folder, and
@@ -162,7 +177,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-96 | Opt-out words past the 256-character guard | done | 2026-11-10 18:20 | 2026-11-10 21:06 |
 | FD-97 | The brand kit in the web app: tokens, type, mark and icons | done | 2026-11-10 19:00 | 2026-11-10 21:13 |
 | FD-98 | Gate scan: provider modules reach only the registry; FD-22 re-review minors | active | 2026-11-10 23:15 | |
-| FD-99 | refreshPatient re-reads the visits the overview left out | fix | 2026-11-10 22:19 | |
+| FD-99 | refreshPatient re-reads the visits the overview left out | done | 2026-11-10 22:19 | 2026-11-10 23:43 |
 | FD-101 | The mirror stores each phone number in one form | todo | | |
 | FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | done | 2026-11-10 17:34 | 2026-11-10 18:31 |
 | FD-23 | Reply-time promises in business minutes; teams and labels API | done | 2026-11-10 12:38 | 2026-11-10 13:19 |
@@ -241,10 +256,6 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-89 | Final whole-branch security review | todo | | |
 
 ## Needs you
-- [x] 2026-11-10 · A new GitHub repository for this product, then point `origin` at it (recommended: a private
-  `Rezasz/medical-revops-dental`). Answered 23:48: yes, as recommended (Decisions, 23:48).
-- [x] 2026-11-10 · How `.agents/` (207 MB, gitignored) and the design screenshots reach the coding server. Answered 23:48:
-  scp both once the user names the server's ssh alias.
 - [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and
   mocks). Not needed until the first deploy.
 - [ ] 2026-11-10 · An LLM key for the live Demo 1 run (FD-36's manual step): DeepInfra, which the plan uses until FD-83
@@ -254,6 +265,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 
 ## Decisions
 - Moved to `docs/handoff-archive.md`, newest first ("Moved <time>"):
+  - 2026-11-11 00:42: the two answered Needs-you items and the 23:48 move to GitHub and the coding server (done).
   - 23:58: the 21:34 FD-25 access consultant's calls (in the plan, `852c16e`; its owner-writes-patients follow-up
     is open for FD-89).
   - 23:16: the 22:08 FD-100 review calls, the 22:19 FD-30 amendment, the 22:34 FD-92 and FD-100 calls, and
@@ -286,9 +298,12 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 - 2026-11-10 23:15 · FD-98 before FD-30 (orchestrator's call). FD-98 waited for FD-30 only because they must never run at once
   (shared `wa/inbound.ts`, `plants/gate.plants.json`) and FD-92 then held its other files. FD-92 has merged and FD-30
   now waits behind FD-99 and FD-101, so FD-98 takes the free build slot; FD-30 starts once FD-98 has merged.
-- 2026-11-10 23:48 · Moving to GitHub and the coding server (the user's answers, 23:48).
-  - A new private repository `Rezasz/medical-revops-dental` becomes `origin`. Prima's `Rezasz/prima-lead-desk` stays
-    as remote `prima`, with its push URL disabled: it is never pushed to (its `main` deploys Prima's live app).
-  - Pushed: `main`, and each unmerged task branch once the running reviews finish.
-  - `.agents/` and `/Users/rezasahebozamani/Downloads/design_handoff_medical_revops 2/` go to the coding server by scp
-    once the user names its ssh alias. Nothing extra enters the repository.
+- 2026-11-11 00:37 · A project manager agent (the user's call, 00:36: "have an opus xhigh agent as the project manager
+  and it can decide the effort level of all the other agents and keep the project on track and move toward goals").
+  - An Opus xhigh PM decides what runs next, each agent's model and effort, and the rulings on findings and questions.
+    It keeps the build on track against the spec's goals, and writes the briefs it orders.
+  - This session carries out its decisions: a subagent can't wait on agents it starts.
+  - Floors it can't lower: SEC work on opus at high or above, with up to 2 fix rounds; every task reviewed; gates never
+    relaxed; at most 3 build-running agents.
+  - Charter `.agents/PM/charter.md`. Its state and decision log are in `.agents/PM/`. The plan's Orchestration section
+    says so (amended 00:42).

@@ -2,6 +2,21 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 00:42
+
+The answered Needs-you items and the move decision (done: `origin` is the product's repository, and `.agents/` and
+`brand-kit/` reached the coding server):
+- [x] 2026-11-10 · A new GitHub repository for this product, then point `origin` at it (recommended: a private
+  `Rezasz/medical-revops-dental`). Answered 23:48: yes, as recommended (Decisions, 23:48).
+- [x] 2026-11-10 · How `.agents/` (207 MB, gitignored) and the design screenshots reach the coding server. Answered 23:48:
+  scp both once the user names the server's ssh alias.
+- 2026-11-10 23:48 · Moving to GitHub and the coding server (the user's answers, 23:48).
+  - A new private repository `Rezasz/medical-revops-dental` becomes `origin`. Prima's `Rezasz/prima-lead-desk` stays
+    as remote `prima`, with its push URL disabled: it is never pushed to (its `main` deploys Prima's live app).
+  - Pushed: `main`, and each unmerged task branch once the running reviews finish.
+  - `.agents/` and `/Users/rezasahebozamani/Downloads/design_handoff_medical_revops 2/` go to the coding server by scp
+    once the user names its ssh alias. Nothing extra enters the repository.
+
 ## Moved 2026-11-10 23:58
 
 The FD-25 access consultant's decision (in the plan since `852c16e`):

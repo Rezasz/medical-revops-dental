@@ -125,6 +125,11 @@ FD-27). Implementers write it but never run it; the reviewer runs it in a throwa
 
 ## Orchestration (for the orchestrating session)
 
+- Since 2026-11-11 a project manager agent (Opus, xhigh; charter `.agents/PM/charter.md`) picks each dispatch's
+  order, agent type, model and effort, rules on findings and questions, and writes the briefs it orders. The model
+  and effort below are its floors for SEC tasks, milestone gates and FD-89, and its defaults elsewhere. The
+  orchestrator makes each task's worktree, `.claude/worktrees/fd-<n>` on branch `task/fd-<n>`, and every stage of
+  the task works there.
 - Dispatch: standard tasks → `implementer` (worktree isolation, effort high); SEC tasks → `general-purpose`, model
   opus, effort high, worktree isolation. Prompt = Conventions + the task section verbatim + the base commit + the
   scratch folder. Save each hand-back to `.agents/FD-<n>/report.md` before acting on it.
