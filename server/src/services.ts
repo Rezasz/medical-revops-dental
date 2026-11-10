@@ -2,6 +2,7 @@ import { createAiEngine } from './ai/index.js';
 import { createAgentPins } from './auth/pins.js';
 import { createChannelRegistry } from './channels/registry.js';
 import { createConnectorRegistry } from './connectors/registry.js';
+import { startCrmScheduler } from './crm/scheduler.js';
 import { startPromiseSweeper } from './conversations/promises.js';
 import type { AppDeps } from './deps.js';
 import { createHandover } from './handover/index.js';
@@ -38,14 +39,17 @@ export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
 }
 
 /**
- * Starts the timers that keep derived data current (the promise sweeper, FD-23). main.ts calls it once after the
- * services are wired and stops it first on shutdown; tests do not call it.
+ * Starts the timers that keep derived data current (the promise sweeper, FD-23; the CRM sync, FD-18). main.ts calls it
+ * once after the migrations, the seeds and the services, and stops it first on shutdown; tests do not call it.
  */
-export function startBackgroundJobs(deps: AppDeps): { stop(): void } {
+export function startBackgroundJobs(deps: AppDeps): { stop(): Promise<void> } {
   const promises = startPromiseSweeper(deps);
+  const crm = startCrmScheduler(deps);
   return {
-    stop() {
+    async stop() {
       promises.stop();
+      // Waits for a running sync, so the database outlives it.
+      await crm.stop();
     },
   };
 }

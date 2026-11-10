@@ -1,0 +1,114 @@
+[
+  {
+    "id": "cursor-saved-before-page-writes",
+    "file": "server/src/crm/sync.ts",
+    "find": "      const page = await fetchPage(pms, answer.changes, balancesAfter, signal);\n",
+    "replace": "      advanceCursor(deps.db, cursor, next);\n      cursor = next;\n      const page = await fetchPage(pms, answer.changes, balancesAfter, signal);\n",
+    "test": "server/src/crm/sync.test.ts"
+  },
+  {
+    "id": "full-sync-keeps-unlisted-rows",
+    "file": "server/src/crm/store.ts",
+    "find": "    removed += removeUnlisted(db, snap);\n",
+    "replace": "",
+    "test": "server/src/crm/sync.test.ts"
+  },
+  {
+    "id": "one-patient-throttle-removed",
+    "file": "server/src/crm/sync.ts",
+    "find": "  if (last && fresh(last.at)) return last.result;\n",
+    "replace": "",
+    "test": "server/src/crm/sync.test.ts"
+  },
+  {
+    "id": "run-lock-removed",
+    "file": "server/src/crm/sync.ts",
+    "find": "  if (!(await lock.acquire(LOCK_WAIT_MS, signal))) return failed(kind, signal?.aborted ? 'aborted' : 'busy');\n",
+    "replace": "",
+    "test": "server/src/crm/sync.test.ts"
+  },
+  {
+    "id": "patient-name-in-sync-log",
+    "file": "server/src/crm/sync.ts",
+    "find": "        result = done('patient', counts, null);\n",
+    "replace": "        result = done('patient', counts, null);\n        deps.log.info({ patient: ov.patient.last_name }, 'crm patient refreshed');\n",
+    "test": "server/src/crm/sync.test.ts"
+  },
+  {
+    "id": "visit-notes-mirrored",
+    "file": "server/src/crm/store.ts",
+    "find": "JSON.stringify(a.procedures), a.status",
+    "replace": "JSON.stringify(a.note ? [...a.procedures, a.note] : a.procedures), a.status",
+    "test": "server/src/crm/sync.test.ts"
+  },
+  {
+    "id": "email-lookup-case-sensitive",
+    "file": "server/src/crm/read.ts",
+    "find": "WHERE lower(email) = ?",
+    "replace": "WHERE email = ?",
+    "test": "server/src/crm/read.test.ts"
+  },
+  {
+    "id": "phone-lookup-not-normalised",
+    "file": "server/src/crm/read.ts",
+    "find": "  const phone = normalisePhone(address);\n",
+    "replace": "  const phone = address.trim() || null;\n",
+    "test": "server/src/crm/read.test.ts"
+  },
+  {
+    "id": "sync-now-admin-guard-dropped",
+    "file": "server/src/routes/crm.ts",
+    "find": "{ onRequest: requireAdmin }",
+    "replace": "{}",
+    "test": "server/src/routes/crm.test.ts"
+  },
+  {
+    "id": "nightly-on-real-time",
+    "file": "server/src/crm/scheduler.ts",
+    "find": "    const at = nowMs();\n",
+    "replace": "    const at = Date.now();\n",
+    "test": "server/src/crm/scheduler.test.ts"
+  },
+  {
+    "id": "review-removed-owner-stops-run",
+    "file": "server/src/crm/sync.ts",
+    "find": "  if (result.code === 'not_found') return null;\n",
+    "replace": "",
+    "test": "server/src/crm/sync.test.ts"
+  },
+  {
+    "id": "runaway-patient-list-applied",
+    "file": "server/src/crm/sync.ts",
+    "find": "      if (pages++ >= scope.limits.listPages) throw new Runaway();\n",
+    "replace": "      if (pages++ >= scope.limits.listPages) break;\n",
+    "test": "server/src/crm/sync.test.ts"
+  },
+  {
+    "id": "refresh-takes-another-patients-plans",
+    "file": "server/src/crm/sync.ts",
+    "find": "    ov.open_plans.every((p) => p.patient_id === patientId) &&\n",
+    "replace": "",
+    "test": "server/src/crm/sync.test.ts"
+  },
+  {
+    "id": "rereview-refresh-takes-another-patients-upcoming-visit",
+    "file": "server/src/crm/sync.ts",
+    "find": "    [...ov.upcoming, ...ov.recent].every((a) => a.patient_id === patientId) &&\n",
+    "replace": "    ov.recent.every((a) => a.patient_id === patientId) &&\n",
+    "test": "server/src/crm/sync.test.ts"
+  },
+  {
+    "id": "rereview-sync-now-incremental-not-aborted-on-close",
+    "file": "server/src/routes/crm.ts",
+    "find": "runIncrementalSync(deps, shutdown.signal)",
+    "replace": "runIncrementalSync(deps)",
+    "test": "server/src/routes/crm.test.ts"
+  },
+  {
+    "id": "nightly-full-kept-due-while-it-runs",
+    "file": "server/src/crm/scheduler.ts",
+    "find": "    if (kind === 'full') fullDue = false;\n",
+    "replace": "",
+    "test": "server/src/crm/scheduler.test.ts"
+  }
+]

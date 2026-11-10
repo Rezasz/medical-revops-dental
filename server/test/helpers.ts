@@ -82,6 +82,7 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
     DATA_MODE: 'fictional',
     WEB_DIST: join(tmpdir(), 'lead-desk-no-web'),
     INSTALL_PROFILE: 'none',
+    CRM_SYNC_INTERVAL_MS: 300_000,
     ...overrides,
   };
 }

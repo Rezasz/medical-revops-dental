@@ -14,6 +14,7 @@ import { integrationRoutes } from './integrations.js';
 import { teamRoutes } from './teams.js';
 import { schedulingRoutes } from './scheduling.js';
 import { channelWebhookRoutes } from '../channels/webhooks.js';
+import { crmRoutes } from './crm.js';
 
 export type RouteModule = (app: FastifyInstance, deps: AppDeps) => Promise<void>;
 
@@ -33,4 +34,5 @@ export const ROUTE_MODULES: readonly RouteModule[] = [
   teamRoutes,
   schedulingRoutes,
   channelWebhookRoutes,
+  crmRoutes,
 ];

@@ -54,6 +54,7 @@ without printing any values. `.env` is never committed, and `.env.example` ships
 | `MOCKS_URL`, `MOCK_DENTRIX_TOKEN` | Required when `SEED_CONNECTORS=mocks`: where the app reaches the mocks process (e.g. `http://localhost:4100`), and the mock Dentrix server's bearer token, the same value the mocks process uses, which seeds the Dentrix (mock) connector |
 | `MOCK_SMS_API_KEY`, `MOCK_SMS_WEBHOOK_SECRET`, `MOCK_EMAIL_API_KEY`, `MOCK_EMAIL_WEBHOOK_SECRET` | Required when `SEED_CONNECTORS=mocks` (blank means unset), each at least 32 characters whenever set: the mock SMS and email providers' API keys and webhook secrets, the same values the mocks process uses. They seed the two mock channels |
 | `DATA_MODE` | Optional, default and only value `fictional`: the app holds fictional patients only. Leave it unset or `fictional`; a blank or any other value stops the server |
+| `CRM_SYNC_INTERVAL_MS` | Optional, default 300000 (five minutes, also when blank), at least 60000: how often the CRM reads Dentrix's change log |
 | `AI_PAUSE_HOURS` | Optional, default 12: how long the AI stays quiet after an admin message |
 | `INSTALL_PROFILE` | Optional, default `none`: `atlantic` adds Atlantic Dental's four staff on the install's first boot only (a member whose email or number is already taken is skipped and logged as `seed_skipped` by index and staff id; no PINs or passwords); `none` adds nothing |
 | `WEB_DIST` | Optional: the folder with the built web app (Docker sets `/app/web/dist`) |
@@ -198,6 +199,24 @@ Settings → Schedule (`/settings/schedule`) holds the rules the assistant and t
   Hygiene, Lunch), held reserves with their release time. It is kept in Dentrix; this page only shows it.
 - Chair time and the template come from Dentrix through the `pms` connector. Without one, the template and the slot
   search (`POST /api/scheduling/slots`, any signed-in user) answer 503 `no_pms`.
+
+## Patient records sync (admin)
+The CRM keeps a local copy of Dentrix's patients, their visits (history and upcoming), treatment plans, balances and
+providers, filled through the `pms` connector. Nothing is edited locally: an edit goes to Dentrix and comes back with
+the next sync. Visit notes, patient notes, documents and the waitlist are not copied.
+- **When it runs.** The first run after a `pms` connector exists is a full sync. After that, a full sync runs nightly at
+  02:00 practice time (the demo clock applies); if another run holds the lock then, it is tried again each minute until
+  it runs, once a night. An incremental sync reads Dentrix's change log every `CRM_SYNC_INTERVAL_MS`. One patient can
+  also be refreshed on their own, at most once a minute.
+- **Safety.** One run at a time: a run that finds another waits up to 10 seconds, then answers `busy`. A full sync
+  writes in one transaction and removes the rows Dentrix no longer lists, so readers never see half a sync and a failed
+  full writes nothing. An incremental commits page by page, each after its fetches succeed; a failure leaves the cursor
+  where it was, and the next run retries. Limits: 1,000 pages of each listing in a full sync, 10,000 pages of changes in
+  an incremental, 15 minutes a run. Logs carry run kinds, counts, ids and error classes only.
+- **Status and "sync now".** `GET /api/crm/sync` shows the last run, its counts and error class, and whether a `pms`
+  connector is set. `POST /api/crm/sync` with `{ "kind": "full" }` or `{ "kind": "incremental" }` starts a run and
+  answers 202, or 409 `sync_running` while one runs; each request is audited with its kind. Both are admin-only.
+  Closing the app aborts a running sync: a full writes nothing, and an incremental keeps only the pages it finished.
 
 ## Notifications and the icon badge
 

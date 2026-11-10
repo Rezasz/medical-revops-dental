@@ -30,6 +30,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'label.delete': 'Deleted a label',
   'promise_targets.update': 'Changed the reply-time targets',
   'connector.call': 'Called a connector tool',
+  'crm.sync_request': 'Asked for a CRM sync',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */

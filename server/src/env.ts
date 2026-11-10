@@ -82,6 +82,8 @@ export const envSchema = z
     /** Only fictional data is supported in this build (spec §11 MUST 5); a live mode is a deliberate later change. */
     DATA_MODE: blankIsUnset(z.enum(['fictional']).default('fictional')),
     AI_PAUSE_HOURS: blankIsUnset(z.coerce.number().positive().default(12)),
+    /** how often the CRM pulls Dentrix's changes (FD-18), in ms: default 300000 (five minutes), at least 60000 */
+    CRM_SYNC_INTERVAL_MS: blankIsUnset(z.coerce.number().int().min(60_000).default(300_000)),
     /** which install's seed runs at boot: `atlantic` adds Atlantic Dental's staff (FD-6); `none` seeds nothing */
     INSTALL_PROFILE: blankIsUnset(z.enum(['none', 'atlantic']).default('none')),
     /** built web files; defaults to ../web/dist relative to the server package */

@@ -41,7 +41,7 @@ await deps.waSessions.restoreAll().catch((err: unknown) => log.error({ err }, 'w
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, async () => {
     log.info({ signal }, 'shutting down');
-    jobs.stop();
+    await jobs.stop();
     await app.close();
     // Inbound handlers the webhooks queued finish before the database closes, or are aborted after a bounded wait.
     await drainInbound(log);
