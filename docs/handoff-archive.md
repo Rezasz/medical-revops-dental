@@ -2,6 +2,43 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 16:42: FD-16 and FD-19 implementer and review detail, the 16:24 FD-19 decision (now in its contract and
+review decision), and the 08:00 progress-article step
+
+- FD-16 · Send gate: kill switch, window, caps, opt-outs, demo allowlist (SEC) — implementer `a425e87f30ce30d15` (general-purpose
+  opus high), worktree `agent-a425e87f30ce30d15` (branch `worktree-agent-a425e87f30ce30d15`), dispatched 15:40 → `report.md`. Carries n1–n7 (n6, n7 from FD-15's re-review). Done 16:11: 2 commits
+  to `a427515`, gate green (server 1208 passed | 3 todo, web 128/128, smoke 2/2); 26 plants, unrun. It followed the
+  contract's `server/src/gate/` over Global Constraints' `outbound/` (plan amended 16:13). SEC review `a89f17fbb4d28d97c` 16:27: CHANGES REQUIRED (M1 missed
+  opt-out forms, M2 a reply to an opted-out number, M3 n3's plant missed, M4 the scan bypassable; m1–m7; plants 25/26
+  and 23/23, the reviewer's 0/3), decision with Q1–Q3 at the end of `review.md`. Fix 1 `abd483f5e56fe19de` (general-purpose opus
+  high, same worktree), dispatched 16:30 → `fix1-report.md`. Merge: FD-18 changed `services.ts`' `startBackgroundJobs`, `contracts/audit.ts`
+  and `labels.ts` since this branch's base: keep both sides.
+- FD-19 · Patients API with view audit (SEC) — implementer `a08e8fcbf00108d32` (general-purpose opus high),
+  worktree `agent-a08e8fcbf00108d32` (branch `worktree-agent-a08e8fcbf00108d32`), dispatched 15:58 → `report.md`. Done 16:19:
+  2 commits to `e7140de`, gate green (server 1245 passed | 3 todo, web 128/128, smoke 2/2); 11 plants, unrun. Decisions
+  16:24 (see Decisions): `dormant` and the last completed visit change in its fix round; clearing and `invalid_cursor`
+  accepted, FD-20 amended. SEC review `aa13ab63d0ffa4c3e` 16:38: CHANGES REQUIRED (M1 the dormant amendment not
+  built; M2 a POST that creates in Dentrix without an audit row when the refresh fails; m1–m4; plants 45/45, the
+  reviewer's 0/3), decision at the end of `review.md`. Fix 1 `ac26359b80799e4a0` (general-purpose opus high, same worktree), dispatched
+  16:41 → `fix1-report.md`.
+- 2026-11-10 16:24 · FD-19's build: the `dormant` rule (a patient never seen is new, never dormant; the last
+  completed visit is the later of `last_visit` and the mirror's newest) goes to its fix round, as its contract now says;
+  clearing (400 `dentrix_only`) and `invalid_cursor` are accepted, with FD-20 amended. Before a live Dentrix: PMS ids
+  with a run of 7+ digits are refused as audit targets (a 500 on every view); connector ids need their own check.
+6. Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — published 08:00 (snapshot 07:59, FD-4 merged).
+   Data script and page in `.agents/article/` (`python3 -I .agents/article/progress-data.py <out-dir> --print`; update
+   its BRANCHES / MERGED_CODE first). To refresh: upload the 8 JSON files as assets, `set` each `datasets/<id>` with the
+   new `/_blob/<id>` url and `if_version`, delete the old assets. Refresh only when the user asks. 2026-11-10 16:24: the user asked to update it; refreshing.
+
+## Moved 2026-11-10 16:25: an accepted no-action note (FD-12 m7c) and the applied dependency-scan decision
+
+- FD-12 review m7c: the MCP SDK's GET event stream reopens every 20 s under the safe fetch's request limit; harmless
+  against the mocks (405). Revisit when a real MCP server is connected.
+- 2026-11-10 15:58 · Dependency scan of all 67 contracts (each File map and test setup against its Depends-on, followed
+  through): FD-29's `text_number_on_file` sends through FD-16's gate and its tests use that gate, so FD-16 joins its
+  Depends-on and FD-29 waits for FD-16's merge; FD-34's "Play as" search calls FD-19's `GET /api/patients`, so FD-19
+  joins its. FD-46 names FD-38's contract only conditionally ("if it exposes them; otherwise the card id"): left.
+
 ## Moved 2026-11-10 15:58: FD-18's in-flight note (merged `aa26735`)
 
 - FD-18 · CRM sync from Dentrix (SEC) — implementer `ac70828587454539c` done 14:38: 3 commits to `d9be57a`, gate green
