@@ -2,6 +2,22 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 22:47
+
+Next steps 6 as it stood:
+6. Articles. Mockup (the user's 17:36 request): https://claude.ai/artifact/VGyLSmFnexcccrqCihRxmh, version 2 in
+   the brand kit (details in the archive, "Moved 2026-11-10 20:4x").
+   Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — refreshed 19:13 at the user's 19:00 request
+   (snapshot 19:09: 29 of 98 build tasks merged, 3 in flight; median finish 2026-11-11 19:27). It wears the brand look
+   (`dash/look`: our colors in both themes, a validated five-color chart order, Manrope and Plus Jakarta Sans where a
+   reader has them) with 700-weight titles. Data script, page copy and render harness in `.agents/article/`
+   (`python3 -I .agents/article/progress-data.py <out-dir> --print`; set BRANCHES to the open branches that have a gate
+   log first; merged tasks come from main's `Task:` trailers; a running consultant counts as its task's pending fix).
+   To refresh: upload the 8 JSON files as assets (one Artifact call each), then one ArtifactData batch `update` of the
+   eight `datasets/<id>` docs (new `/_blob/<id>`, `updated`, `edit`) and `files/index.html`, pinned with `if_version`;
+   render-check with `harness/build.py` first. The user declined deleting replaced assets (19:13): the 16:34 refresh's
+   8 files remain, unreferenced; leave old assets unless asked. Refresh only when the user asks.
+
 ## Moved 2026-11-10 22:34
 
 - FD-100 · Inbox access rules (SEC; new, from the FD-25 access consultant) — worktree `agent-ada6114a02da9bb15`, base

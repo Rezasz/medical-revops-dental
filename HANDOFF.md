@@ -3,7 +3,7 @@ status: active
 phase: FD · M1 Practice system and channels → M2 Patients
 next: FD-92 fix 1, FD-99 review running; M7 consultants; then FD-101, FD-30, FD-25, FD-26, FD-98
 tests: main · server 1382 passed | 3 todo · web 159/159 · smoke 2/2 (2026-11-10 22:31, full gate at 3aa28a1)
-updated: 2026-11-10 22:46 +04
+updated: 2026-11-10 22:47 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -84,18 +84,10 @@ Next steps:
      on main (`c0d1c04`) and in FD-92 (`264627c`), not yet seen caught. FD-92's review runs it.
    - Briefs: tell each agent to keep scratch files in `.agents/FD-N/`. FD-100's scratch script in the shared
      scratchpad was overwritten by another agent's.
-6. Articles. Mockup (the user's 17:36 request): https://claude.ai/artifact/VGyLSmFnexcccrqCihRxmh, version 2 in
-   the brand kit (details in the archive, "Moved 2026-11-10 20:4x").
-   Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — refreshed 19:13 at the user's 19:00 request
-   (snapshot 19:09: 29 of 98 build tasks merged, 3 in flight; median finish 2026-11-11 19:27). It wears the brand look
-   (`dash/look`: our colors in both themes, a validated five-color chart order, Manrope and Plus Jakarta Sans where a
-   reader has them) with 700-weight titles. Data script, page copy and render harness in `.agents/article/`
-   (`python3 -I .agents/article/progress-data.py <out-dir> --print`; set BRANCHES to the open branches that have a gate
-   log first; merged tasks come from main's `Task:` trailers; a running consultant counts as its task's pending fix).
-   To refresh: upload the 8 JSON files as assets (one Artifact call each), then one ArtifactData batch `update` of the
-   eight `datasets/<id>` docs (new `/_blob/<id>`, `updated`, `edit`) and `files/index.html`, pinned with `if_version`;
-   render-check with `harness/build.py` first. The user declined deleting replaced assets (19:13): the 16:34 refresh's
-   8 files remain, unreferenced; leave old assets unless asked. Refresh only when the user asks.
+6. Articles: the mockup https://claude.ai/artifact/VGyLSmFnexcccrqCihRxmh and the progress article
+   https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (refreshed 19:13). Refresh only when the user asks; leave old
+   assets unless asked. The refresh procedure (data script, assets, ArtifactData batch) is in the archive, "Moved
+   2026-11-10 22:47".
 
 After a restart every agent listed above is dead: check `git worktree list` and each `progress.md`; keep a finished
 report, otherwise judge the partial diff in its worktree and re-dispatch or finish it.
@@ -228,6 +220,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 
 ## Decisions
 - Moved to `docs/handoff-archive.md`, newest first ("Moved <time>"):
+  - 22:47: the article refresh procedure (Next steps 6).
   - 22:34: FD-100's in-flight history (merged `3aa28a1`).
   - 22:21: the M5 contracts decision (22:05; now in the plan, `7b5f2da`).
   - 22:19: FD-29's in-flight history (merged `9dfa57c`).
@@ -268,6 +261,11 @@ copies whose `.git` files point at Prima's repository: never run git inside them
     FD-89, and `isOnWhatsApp`, `last_assigned_at` and the `demo` comment to FD-89.
   - FD-100's N1 (two spellings of one number in FD-18's mirror) becomes FD-101, SEC, after FD-99; FD-30 depends on it.
   - FD-100 merged ahead of FD-92: both merge-trees were clean, and FD-92 now needs a fix round.
+- 2026-11-10 22:47 · M7b's eight questions (`.agents/M7b-contracts/decisions.md`), answered as recommended, in the
+  user's place: no per-kind push toggles in M7; FD-85 stays whole and carries spec §11's handoff push; the app boots
+  with no LLM key (a behaviour change: FD-83 seeds keys from env once into the encrypted store); the break-glass owner
+  manages integrations, audited; `SUPPORT_EMAIL` and `SIMULATOR_URL` are optional env; `voice_chat` is a ninth model
+  task; FD-85 (14.5 KB) and FD-88 (13.4 KB) are accepted. The FD-59 nav amendment lands with M7's integration.
 - 2026-11-10 21:34 · FD-25 access consultant (`.agents/FD-25/consultant.md`), in the user's place; plan `852c16e`.
   - Q1: any staff member links after an inline confirm. The link is `verified` only for an SMS or WhatsApp number on
     file for that patient, else `unverified`. The audit row names both patient ids and the tier. FD-30's
