@@ -2,6 +2,124 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 09:58: FD-27 and FD-13 in-flight notes, earlier merges, closed decisions
+
+### In flight, as last written
+
+- FD-27 · Guardrail detectors and plants runner (SEC) — worktree `agent-ac771065940d16022`. Review 06:59 CHANGES
+  REQUIRED (`.agents/FD-27/review.md`); fix 1 (`d00a992`, `da6ce98`; `.agents/FD-27/fix1-report.md`); re-review 07:39
+  CHANGES REQUIRED (`.agents/FD-27/rereview.md`: `$` plant missed 12/13, more emergency wordings, dates and times read
+  as amounts, M2–M6, m1–m7). Fix round 2 of 2 (the last) by a fresh general-purpose opus high id `a8f77b2e82c1a8380`,
+  dispatched 07:41 (progress `.agents/FD-27/fix2-progress.md`, red `fix2-red.log`, gate `fix2-gate.log`; save its
+  hand-back to `.agents/FD-27/fix2-report.md`). Handed back 08:06 (`a7f3225`, `76d48f5`; gate server
+  832 passed | 2 skipped, web 104/104, smoke 2/2; 18 plants, 5 new, not run). Re-review 2 by a fresh general-purpose
+  opus high id `a986b8ce6f7fb3e34`, dispatched 08:08 (progress `.agents/FD-27/rereview2-progress.md`, scratch
+  `.agents/FD-27/rereview2/`; report → `.agents/FD-27/rereview2.md`). No file overlap with main (merge-tree clean).
+  Re-review 2 08:23 CHANGES REQUIRED (`.agents/FD-27/rereview2.md`): round 2 narrowed rules — 58 of 135 adversarial
+  inputs round 1 got right are now wrong (missed emergencies when a message mentions brushing; price, diagnosis,
+  guarantee leaks); 18/18 plants caught; gate green; candidate fixes F1–F6 in `.agents/FD-27/rereview2/candidate-fix.mjs`
+  restore 51/58 (full gate not run on them). Fix rounds spent → stopped, under Needs you; per the user's delegation the
+  consultant (general-purpose opus xhigh id `a15168871573167bb`, dispatched 08:27) decides; its answer → `.agents/FD-27/consultant.md`.
+  Consultant 08:34: a third and last fix round, fixed scope and merge conditions (`.agents/FD-27/consultant.md`). Fix
+  round 3 by a fresh general-purpose opus high id `ab8444fc17f373044`, dispatched 08:36 (progress
+  `.agents/FD-27/fix3-progress.md`, red `fix3-red.log`, gate `fix3-gate.log`; hand-back → `.agents/FD-27/fix3-report.md`).
+  Handed back 08:54 (`44a934e`, `6b3a5e3`; `.agents/FD-27/fix3-report.md`): restored 51/58, still wrong only the 7
+  named, newly wrong 0, emergencies 18/18, corpus byte-identical, gate server 843 passed | 2 skipped | 3 todo; it
+  reports two new over-flags (F1b `like`, M2 introductions). Re-review 3 by a fresh general-purpose opus high id
+  `a551f4bcf9fde3f19`, dispatched 08:55 (progress `.agents/FD-27/rereview3-progress.md`, scratch `.agents/FD-27/rereview3/`;
+  report → `.agents/FD-27/rereview3.md`): held-out set first; the 135 and the held-out set against `da6ce98`, `76d48f5`
+  and round 3; merge conditions 1–9; for each failing outbound edit, the counts with that edit alone reverted.
+  Re-review 3 09:14 MERGE (`.agents/FD-27/rereview3.md`): conditions 1–9 pass; 51/58 restored; plants 27/27; gate
+  server 843 | 2 skipped | 3 todo. But a post-diff probe finds 16 outbound over-flags from 7 edits (fail-safe
+  handoffs); a literal reading of the Fallback reverts all 7 → 18/58 restored → STOP. The reviewer recommends merging.
+  Consultant 2 (general-purpose opus xhigh) id `ae43d6610d33be95e`, dispatched 09:16, decides: answer →
+  `.agents/FD-27/consultant2.md`. Then act on it (merge, fallback agent, or Needs you).
+  Consultant 2 09:26: NARROW — take only the dash delimiters out of F3a's `CONDITION_END` (+ comment, one test, one
+  plant), keep the other six edits. Narrow agent (general-purpose opus, SEC, in the task worktree) id `a906d0ab7698fd741`,
+  dispatched 09:30 (red → `.agents/FD-27/narrow-red.log`; report → `.agents/FD-27/narrow-report.md`). Then a fresh
+  general-purpose opus high re-review with consultant2.md's checks 1–5 (→ `.agents/FD-27/narrow-review.md`), then the
+  SEC landing. If any check fails: squash-merge `6b3a5e3` as re-review 3 passed it, dash split to FD-38. FD-5 waits.
+  Narrow handed back 09:33 (`663c47f`, `7380c14`; red F3 6/6 on its own assertion; gate server 844 | 2 skipped | 3
+  todo, web 104/104, smoke 2/2). Re-review (general-purpose opus high) id `a0e822339105420d1`, dispatched 09:35 (progress
+  `.agents/FD-27/narrow-review-progress.md`; report → `.agents/FD-27/narrow-review.md`).
+  Narrow re-review 09:44: check 1 fails only because `663c47f` also dropped one space from the B4 test title
+  (`detect.test.ts:826`); checks 2–5 pass, plants 28/28, gate server 844 | 2 skipped | 3 todo. Decision 09:52
+  (Decisions): restore that space in one test-only commit on the task branch, then squash-merge the tip, quick
+  gate, full gate in `~/Developer/dental-gate`, then dispatch FD-5.
+- FD-13 · Mock SMS and email providers — `implementer` id `a942eca89f114d981`, dispatched 09:16 from `eccfe02` (worktree
+  isolation; progress `.agents/FD-13/progress.md`, red `red.log`, gate `gate.log`; hand-back → `.agents/FD-13/report.md`).
+  Then a `reviewer`.
+  Handed back 09:26 (`eed7721`, `f3d6ac4`; gate server 726/726). Review by `reviewer` id `a11d29fe6c272c3e8`, dispatched
+  09:30 (progress `.agents/FD-13/review-progress.md`; report → `.agents/FD-13/review.md`).
+  Review 09:45 APPROVED (`.agents/FD-13/review.md`): its major is FD-15's clock (now in the plan, `3f2ece5`).
+  Squash-merging now; `.env.example` conflicts with FD-9's line (keep both). Then dispatch FD-53.
+- FD-10 · Mock Dentrix write tools and change log — `implementer` id `ab11989198c1c5e46`, dispatched 09:32 from `60842ad`
+  (worktree isolation; progress `.agents/FD-10/progress.md`, red `red.log`, gate `gate.log`; hand-back →
+  `.agents/FD-10/report.md`). Then a `reviewer` that re-runs FD-9's plants P1 and P2.
+  Handed back 09:47 (`f732931`; red 19 failed (41) + 2 stub runs, each on its own assertion; gate server 758/758,
+  web 104/104, smoke 2/2). Review by `reviewer` dispatched 09:52 (progress `.agents/FD-10/review-progress.md`;
+  report → `.agents/FD-10/review.md`); its id is added on dispatch.
+- Merged: FD-8 07:09, FD-1 07:11, FD-2 07:41 (quick gate on main 07:43 green: server 597/597, web 87/87, smoke 2/2,
+  `.agents/FD-2/merge-gate.log`), FD-4 07:58 (re-review APPROVED 07:56, `.agents/FD-4/rereview.md`; full gate in
+  `~/Developer/dental-gate` on the merge commit → `.agents/FD-4/merge-gate.log`), FD-3 08:21 (re-review APPROVED 08:20,
+  `.agents/FD-3/rereview.md`; quick gate red on a stale vitest transform cache →
+  `.agents/FD-3/merge-gate.log`; fixed by `75fea26`, quick gate green 08:25: server 666/666, web 104/104, smoke 2/2,
+  `.agents/FD-3/merge-gate2.log`), FD-7 09:03 (re-review APPROVED 09:01, `.agents/FD-7/rereview.md`; quick gate →
+  `.agents/FD-7/merge-gate.log`), FD-9 09:31 as `28f4eab` (review APPROVED 09:26, `.agents/FD-9/review.md`) and FD-91
+  09:31 as `60842ad` (re-review APPROVED 09:26, `.agents/FD-91/rereview.md`); one quick gate after both, green: server
+  740/740, web 104/104, smoke 2/2 (`.agents/FD-9/merge-gate.log`). Full gate on `60842ad` in `~/Developer/dental-gate`
+  (3 merges since the last) green 09:33: server 740/740, web 104/104, smoke 2/2 (`.agents/FD-91/full-gate.log`).
+  Both worktrees removed.
+
+### Needs you (answered)
+
+- [x] 2026-11-10 · FD-27: re-review 3 says MERGE (all 9 conditions pass) but 16 outbound over-flags from 7 edits
+  sit outside the named sets; the literal Fallback would revert them and stop the task (recommendation: merge,
+  carry the over-flags to FD-30/FD-38 — the consultant decides in your place, `.agents/FD-27/consultant2.md`).
+  Consultant 09:26: NARROW — remove only the dash split, re-check, merge; the rest carried to FD-30 and FD-38.
+- [x] 2026-11-10 · FD-27 (SEC) has spent its 2 fix rounds and re-review 2 found round-2 regressions (missed
+  emergencies, price/diagnosis/guarantee leaks): allow a third, tightly scoped fix round — the reviewer's F1–F6 plus
+  M1–M3, its inputs pinned as tests — then a fresh SEC re-review? (recommend yes; delegated to the consultant)
+  — answered 08:34 by the consultant: yes, amended (`.agents/FD-27/consultant.md`).
+
+### Decisions
+
+- 2026-11-10 07:00 · FD-27 guardrails (consultant): the emergency detector checks every supported language whatever
+  `langs` says; the other detectors stay gated by `langs`. A missed emergency is the one failure with physical harm; a
+  false one costs one handoff.
+- 2026-11-10 07:58 · FD-4's composer acceptance test is named "the lead composer sits flush with the bottom edge,
+  leaving no gap for the conversation to show through" instead of the contract's "…flush to the bottom of the viewport
+  on phones": the orchestrator asked for a name that states the guarantee the old tab-bar test carried.
+- 2026-11-10 08:34 · FD-27 (consultant, per the user's delegation; `.agents/FD-27/consultant.md`): a third and last fix
+  round limited to `detect.ts`, `detect.test.ts`, `plants/guardrails.plants.json` — F1–F6 as strict TypeScript, M2
+  sign-offs, M3 passive coverage, E1 (post-op words in the heavy-bleeding list; "hard for me to breathe") — with named
+  negatives and one plant per edit group. Merge only if no emergency round 1 caught is missed, nothing right at
+  `76d48f5` goes wrong, ≥51 of 58 regressions restored (7 named misses allowed), over-flag bounds hold, every plant
+  caught, full gate green. Fallback: an emergency rule that regresses goes back to round 1's text; an outbound edit
+  that regresses goes back to round 2's. Anything else stays unmerged for the user; no fourth round. FD-30
+  requirements carried to the plan's notes.
+- 2026-11-10 09:30 · FD-27 consultant decision 2 (`.agents/FD-27/consultant2.md`): the Fallback reverts an edit only for a
+  failed merge condition; all nine pass, so `6b3a5e3` stands except the dash split in `CONDITION_END` (post-op care
+  written with dashes read as a diagnosis), removed by a narrow change with its own checks. Over-flags and lexicon gaps
+  go to FD-30 (scripted replies, times with minutes or AM/PM, four inbound emergencies that block its merge) and FD-38.
+- 2026-11-10 09:30 · FD-9 merges as approved with no fix round: no runtime change was needed; the two test gaps (cross-room
+  availability, summary fields), the `read.ts` handler for `list_patient_notes`, the UTC note and the participation
+  answer (`in_network: null` + `plan_types` when the plan type decides it) go into FD-10; the removed-owner rule into
+  FD-18; the year-of-visits windows into FD-53. FD-13: an undeliverable SMS is `failed` straight from pending.
+- 2026-11-10 09:30 · FD-91 merges as approved; its minors 1, 2, 4 and 5 go to Follow-ups and minor 3 (up to five cleanings a
+  year) into FD-53. FD-92 keeps the polling hook as `web/src/lib/usePolling.ts` for the inbox.
+- 2026-11-10 09:52 · FD-27's narrow re-review fails check 1 only on one space dropped from a test title (checks 2–5 pass).
+  Consultant 2 reads its Fallback as a remedy applied only to the edit that caused a failure
+  (`.agents/FD-27/consultant2.md`), so the orchestrator reverts just that edit and merges the tip; no new consultant call.
+
+### Follow-ups (carried into the FD-30 contract)
+
+- FD-27 → FD-30: pass the first name staff sign with as `humanName` (a full "Erika Sales" misses "Best, Erika");
+  soften sign-off-only impersonation hits when the patient's first name equals `humanName`.
+- From Prima, still relevant to the reused engine: 2026-11-01 — the model did not call the completing tool
+  (mark_qualified) once every required field was in (gemini-3.1-flash-lite). The design moves completion checks into
+  code; the plan adds a regression test.
+
 ## Decisions, spec phase (moved 2026-11-10 08:09)
 
 - 2026-11-10 05:19 · PIVOT (user): this copy becomes a dental-clinic reception product, reusing the Lead Desk code.
