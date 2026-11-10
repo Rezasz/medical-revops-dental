@@ -1432,6 +1432,8 @@ audited.
   `password_change_required`), web `features/login/` (email + password first; "Sign in with WhatsApp PIN" and "Owner
   sign-in" as secondary options), a change-password screen shown whenever `must_change` is set, and the Team page's
   "Issue temporary password" (shown once, with copy).
+- Modify, for FD-6's carry-over (below): `server/src/seed/atlantic.ts`, `seed/atlantic.test.ts` and
+  `plants/staff.plants.json`.
 
 **Interfaces produced.**
 ```ts
@@ -1453,6 +1455,9 @@ password clears `must_change`, ends the member's other sessions, keeps this one.
 Audit actions (added to `AUDIT_ACTIONS`, one line each): `session.sign_in` gains `method: password`;
 `staff.password_issue: []` (target `staff:<id>`), `session.password_change: []`; `session.sign_in_failed` gains
 `reason: void`. The session `MeResponse` gains `must_change: boolean`.
+Carry-over from FD-6's re-review (n1, `.agents/FD-6/rereview.md`): `seedAtlanticStaff`'s transaction begins IMMEDIATE
+(`.immediate()`). A second process booting on the same file at the same moment then waits and reads the ledger,
+instead of failing on `SQLITE_BUSY`.
 
 **Acceptance tests.**
 - `passwords.test.ts` › "temporary passwords are 16 characters and differ"; › "new passwords: under 12 characters,
@@ -1464,6 +1469,13 @@ Audit actions (added to `AUDIT_ACTIONS`, one line each): `session.sign_in` gains
   › "an unknown email and a wrong password look the same"; › "a demo-time jump does not unlock an account" (demo
   offset +1 day while locked → still locked); › "re-issuing ends the member's sessions"; › "PIN and owner sign-in
   still work"; › "every sign-in, failure, issue and change is audited without the password".
+- `seed/atlantic.test.ts` › "a seed that meets another process's open seed waits, then adds nobody".
+  - A worker thread opens the same file through `better-sqlite3`, in plain JavaScript (no TypeScript in the worker),
+    starts `BEGIN IMMEDIATE`, writes the ledger key, signals, holds for 200 ms, and commits.
+  - Once the signal arrives, the main thread calls `seedInstallProfile(db, 'atlantic')`. It returns `{ created: 0,
+    skipped: [] }`, and no staff row is added.
+  - Red first: with the deferred transaction it throws `SQLITE_BUSY` or `SQLITE_BUSY_SNAPSHOT`.
+  - Its plant, `seed-transaction-deferred` (`.immediate()` dropped), goes in `plants/staff.plants.json`.
 - `plants/passwords.plants.json`, at least: lockout threshold off by one (6 instead of 5); `must_change` not
   enforced on other routes; the temporary password stored in the audit detail; lockout timed with `nowMs()` (demo
   time) instead of `realNowMs()`; unknown email answers `unknown_email`.
@@ -1490,14 +1502,18 @@ the AI engine offers only its local tools until FD-29 adds the action catalog.
   (each with a test); `server/src/contracts/connectors.ts` (+ the barrel line); `plants/connectors.plants.json`.
 - Modify: `integrations/providers.ts` (the `mcp` provider, one line: config `{ url }` checked by `checkConnectorUrl`,
   secrets `['auth_header']`, roles `Object.keys(CONNECTOR_ROLES)`); FD-11's routes call `deps.connectors.reload()` after
-  any change to a connector (create, config, secret, enable, disable); `INTEGRATION_TESTERS` (`mcp` → the contract
-  check); `env.ts` (remove `MCP_SERVERS` and `MCP_TOOLS`; add `CONNECTOR_HOST_ALLOWLIST` — comma list of `host:port`,
+  any change to a connector (create, config, secret, enable, disable); `integrations/testing.ts`'s
+  `INTEGRATION_TESTERS` (`mcp` → the contract check; a tester is `(view, secret, signal) =>
+  Promise<IntegrationTestResult>`); `env.ts` (remove `MCP_SERVERS` and `MCP_TOOLS`; add `CONNECTOR_HOST_ALLOWLIST` — comma list of `host:port`,
   default empty; `SEED_CONNECTORS` — `none` | `mocks`, default `none`; `MOCKS_URL` and `MOCK_DENTRIX_TOKEN` required
   when `SEED_CONNECTORS=mocks`); `.env.example`; `deps.ts`, `services.ts`, `app.ts`, `main.ts` (`deps.connectors:
   ConnectorRegistry` replaces `deps.tools`; seed after migrations; close on shutdown); `ai/engine.ts` (drop the
   connector tool branch); `contracts/tools.ts` (drop `PropertyTools`, `McpServerStatus`); `contracts/settings.ts` and
   `routes/settings.ts` (`mcp` → `connectors: ConnectorStatus[]`); `contracts/playground.ts`, `routes/playground.ts`,
-  `web/src/features/playground/` (below); `contracts/audit.ts` (`connector.call: ['role', 'tool']`, one line).
+  `web/src/features/playground/` (below); `contracts/audit.ts` (`connector.call: ['role', 'tool']`, one line) and its
+  label in `web/src/features/audit/labels.ts`.
+- Modify, for FD-11's carry-overs (Rules, last item): `integrations/store.ts`, `integrations/testing.ts`,
+  `routes/integrations.ts`, their tests, and `plants/integrations.plants.json`.
 - Delete: `server/src/mcp/` (with its test), `server/test/fixtures/inventory/`, the env tests of the two removed
   variables. Name every deleted or rewritten test in the report.
 
@@ -1576,6 +1592,23 @@ export interface ConnectorStatus { role: string; label: string; integration_id: 
   `POST /api/playground/tools/call` calls only those, through the registry, and audits `connector.call` with the role
   and tool, never arguments or results. Write tools are never callable from the playground (FD-29 runs writes, with
   dry-run). The web playground shows connector status by role instead of MCP servers.
+- **Carry-overs from FD-11's re-review** (`.agents/FD-11/rereview.md`, decision at its end). Run each red first, and
+  give each a plant.
+  - **m-a.** A test result is recorded only if the integration is unchanged since the run began.
+    - `integrations/store.ts` exports `integrationRevision(db, id): string`: a SHA-256 over the row's config and each
+      secret's sealed value. Every seal draws a fresh IV, so any change alters it.
+    - `recordTest(db, id, result, revision)` records only when the revision read inside its transaction equals the one
+      taken before the run. Otherwise it returns the view unchanged, still `untested`.
+    - No new column.
+  - **m-b.** Integration names refuse `/[\p{Cc}\p{Bidi_Control}\p{Cs}]/u`: C0, C1, DEL, every bidi control including
+    U+061C, and lone surrogates. Secret values refuse `\p{Cc}` anywhere.
+  - **m-c.** `runIntegrationTester` turns each of these into `{ ok: false, errorClass: 'Error' }`:
+    - a null or undefined result;
+    - a throwing `summary` getter;
+    - an error whose `name` getter throws.
+  - **Base64 at an offset.** The secret check also covers the value's base64 and base64url after 1 and 2 leading
+    bytes, with the characters that mix in the prefix or the padding trimmed. This catches `base64('x:' + secret)` in a
+    Basic auth header.
 
 **Acceptance tests.**
 - `safeFetch.test.ts` › "only http and https, and no credentials in the URL" (`file:`, `ftp:`, `data:`, `gopher:` and
@@ -1608,12 +1641,32 @@ export interface ConnectorStatus { role: string; label: string; integration_id: 
 - `routes/playground.test.ts` (rewritten) › "the playground lists and calls only the read tools of enabled connectors,
   and audits each call" (a write tool's name → 404; the audit row has role and tool and no argument value).
 - `env.test.ts` › "SEED_CONNECTORS=mocks needs MOCKS_URL and MOCK_DENTRIX_TOKEN"; › "MCP_SERVERS is no longer read".
+- Carry-overs, each red first:
+  - `integrations/store.test.ts` › "a result taken before a secret or config change is not recorded". Take a
+    revision, then `setSecret` or a config change. `recordTest` with the old revision leaves `untested` and no
+    `last_tested_at`; with a fresh revision it records `ok`.
+  - `routes/integrations.test.ts`:
+    - › "a test running while the secret changes leaves the status untested". A tester reads `api_key` and waits on a
+      promise; `PUT` the secret (204); release the tester. The test's response and a `GET` both show `untested`.
+    - › "names refuse C1 and every bidi control; secret values refuse any control character". These answer 400:
+      `Main\u0085model`, `Main\u009bmodel`, `Main\u061Cmodel`, a name with a lone `\ud800`, and a value with an inner
+      `\u0085` or `\u009b`.
+  - `integrations/testing.test.ts`:
+    - › "odd tester results become an Error result, never a throw". Undefined, null, a throwing `summary` getter, and an
+      error whose `name` getter throws.
+    - › "a secret base64-encoded after one or two leading bytes is caught". `base64('x' + secret)` and
+      `base64('x:' + secret)`, in both alphabets, have their summary dropped, and the existing harmless summaries
+      still pass.
+  - Their plants go in `plants/integrations.plants.json`: `test-recorded-without-revision-check`,
+    `name-c1-controls-accepted`, `tester-null-result-throws`, `tester-base64-offsets-unchecked`.
 - `plants/connectors.plants.json`, at least: `isBlockedAddress` forgets IPv4-mapped IPv6; the connect-time lookup check
   removed (only the syntactic check runs); redirects followed; the size cap removed; results passed through without the
   output schema; a tool outside the contract allowed; the auth header written into a logged connect error.
 
 **File map.** `server/src/mcp/index.ts` (the client pattern to keep — connect timeout, backoff, header scrubbing — then
-delete it); FD-11's `integrations/` (`store.ts`, `providers.ts`, `INTEGRATION_TESTERS`) and `routes/integrations.ts`;
+delete it); FD-11's `integrations/` (`store.ts`; `providers.ts`; `testing.ts` with `INTEGRATION_TESTERS`, `runIntegrationTester` and
+`TEST_TIMEOUT_MS`; `crypto.ts` with `parseSettingsKey`) and `routes/integrations.ts`, where the key is
+`parseSettingsKey(deps.env.SETTINGS_KEY)`; FD-6's `server/test/access.ts` (this task adds no route);
 FD-9's `integrations/contracts/pms.ts`; FD-7's `mocks/harness.ts` (`startMocks`, `token(name)`); `server/src/app.ts`
 `createLogger` (the stream parameter); `env.ts`; `deps.ts`, `services.ts`, `ai/engine.ts` (L109–133, the tool branch);
 `routes/playground.ts`, `routes/settings.ts`; the MCP SDK's `StreamableHTTPClientTransport` options (`fetch`).
