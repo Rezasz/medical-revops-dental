@@ -177,8 +177,9 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | M3a | SEC | — | — |
 | FD-28 | Scheduling rules and slot finder | M3a | std | FD-9, FD-3, FD-12 | — |
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | M3a | SEC | FD-12, FD-14, FD-16, FD-18, FD-28 | — |
+| FD-99 | refreshPatient re-reads the visits the overview left out | M3a | std | FD-18, FD-29 | — |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | M3a | SEC | FD-22, FD-27, FD-29, FD-92 | 014 |
-| FD-31 | Waitlist and cancellation fill | M3a | std | FD-29, FD-16, FD-30 | 016 |
+| FD-31 | Waitlist and cancellation fill | M3a | std | FD-29, FD-16, FD-30, FD-99 | 016 |
 | FD-32 | Staff callbacks | M3a | std | FD-29, FD-23, FD-30 | 017 |
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | M3a | std | FD-30, FD-32 | — |
 | FD-34 | Playground with step trace | M3a | std | FD-19, FD-30 | 018 |
@@ -3844,15 +3845,24 @@ Operations items get no actions. Every action works on the conversation's own pa
   channels the conversation is `unverified` and never linked automatically, even when the address is on file.
   `identify` changes the conversation only through FD-14's `updateConversation` (actor `assistant`) and keeps a link
   staff made.
+  - A household pick stands only while every gap from the thread's latest `identity_check` match, through each later
+    inbound message on the thread, to now is at most 30 minutes, and the pick and now fall on one practice day; past
+    that `identify` sets `{ patient_id: null, identity: 'unverified' }`, and its `identified` event ends the records
+    confirmation. Measure from the pick, never from the newest message (FD-29's review, major 2; consultant D1).
 - **verify_identity**: names compare whole, case- and accent-folded; the date of birth exactly. Every check writes one
   `identity_check` event (detail `{ result: 'match' | 'no_match', fields }` — field names, never values). Three
-  `no_match` in a practice day → `locked` for the rest of that day (the engine hands off). A failed answer never says
-  which field was wrong. With a linked patient, `last_name` + `date_of_birth` matching it records the confirmation
-  `create_records_request` needs.
+  `no_match` in a practice day for one number, counted across its SMS, WhatsApp and voice threads in one transaction,
+  → `locked` on all of them for the rest of that day (the engine hands off; consultant D2). On a household number the
+  claim is checked against every member: exactly one hit links that member, none is `no_match` (consultant D1). A
+  failed answer never says which field was wrong. With a linked patient, `last_name` + `date_of_birth` matching it
+  records the confirmation `create_records_request` needs.
 - **register_new_patient** writes through `forRole('pms').register_new_patient` with the conversation's phone; it links
   the patient and sets `verified` only when Dentrix created the record. An existing record (same name and date of birth)
   links nothing and answers `existing_record` with the hint to say a team member will follow up and hand off to the
-  front office — never "you are already a patient".
+  front office — never "you are already a patient". At most one call per number per practice day: after the tier
+  check and before Dentrix is asked, one transaction answers `not_allowed` when any SMS, WhatsApp or voice thread of
+  the number has a `registration_check` event that day, else writes one `registration_check` event `{}`; dry-run
+  checks and writes none (FD-29's review, minor 6; consultant D3).
 - **text_number_on_file**: when the number is on file for some patient and no such text went to it this practice day,
   sends `TEXT_ON_FILE` (texts.ts: "This is {practice}'s virtual assistant. You asked about your visit — reply to this
   text and we'll help.") through FD-16's gate to an SMS conversation for that number (`conversationFor`, kind
@@ -3864,8 +3874,10 @@ Operations items get no actions. Every action works on the conversation's own pa
   the conversation and the type. `exclude_slot_ids` that verify are passed on as FD-28's `exclude`.
 - **book_slot / reschedule_visit** verify the slot id (constant-time compare; any failure → `expired` with the hint to
   offer new times — tampered and foreign ids read the same), then re-read Dentrix's free intervals for that date and
-  provider and require `isSlotAllowed`; then write with `idempotency_key` = `slot:` + the first 32 hex of SHA-256(slot
-  id), so a retried turn books once. Dentrix's overlap refusal → `conflict` ("that time was just taken"). The answer is
+  provider and require `isSlotAllowed`; then write with `idempotency_key` = `slot:book:` (book) or
+  `slot:move:<appointment_id>:` (reschedule) + the first 32 hex of SHA-256(slot id), so a retried turn books once and
+  a move into a time a cancel freed is not refused as another call's key (FD-29's review, minor 5). Dentrix's overlap
+  refusal → `conflict` ("that time was just taken"). The answer is
   `{ booked: { appointment_id, label } }` — only after `get_appointments` shows that visit `scheduled` or `confirmed`:
   Dentrix answers a replayed key with its first answer whatever happened since, so a slot booked, cancelled and booked
   again under the same id would otherwise read as booked; any other status → `expired` (FD-10's review, minor 5).
@@ -3878,8 +3890,12 @@ Operations items get no actions. Every action works on the conversation's own pa
   (FD-10's recipient name holds 100 characters; FD-10's review, minor 4).
 - **reschedule / cancel / confirm** first check the appointment belongs to the linked patient (`get_appointments`);
   another patient's id or an unknown one → `not_found`, the same answer.
+- **confirm_visit** writes with `idempotency_key` = `confirm:<appointment_id>:<date>T<start>` from the visit as Dentrix
+  returns it, then re-reads it with `get_appointments` and answers `ok` only when it reads `confirmed`, else `expired`;
+  a key fixed for the visit's life replayed the first confirm after a reschedule (FD-29's review, major 1).
 - **After a write** (not in dry-run) the action calls FD-18's `refreshPatient(…, { force: true })` for the linked patient, so the
-  mirror — and FD-31's cancellation fill — sees it within seconds (`force` skips the once-a-minute limit after a write).
+  mirror — and FD-31's cancellation fill — sees it within seconds (`force` skips the once-a-minute limit after a write); a
+  cancel shows there once FD-99 lands, since Dentrix's overview leaves cancelled visits out.
 - **Events** (not in dry-run; FD-14's `addEvent`, actor `opts.actor`): `hand_off` writes `handoff` `{ team, via }`;
   `create_records_request` writes `records_request` `{ request_id, what, to: 'patient' | 'office', via }` (never the
   address); a
@@ -3899,7 +3915,9 @@ Operations items get no actions. Every action works on the conversation's own pa
   (texts.ts) telling the model what to do next. An unknown action name → `invalid`.
 - **Trace and logs**: `runAction` returns `ActionTrace` with `maskArgs` (date of birth → `••••-••-••`; phone → its last
   4; email → first letter + `…@domain`; names → first letter + `…`; free text → its length) and the result as the model
-  saw it. Logs carry the action name, outcome code and milliseconds only.
+  saw it. A key outside the action's schema keeps a fixed placeholder, and a value under a kept key stays only when it
+  parses under that field's schema, else its length (FD-29's review, minor 4). Logs carry the action name, outcome
+  code and milliseconds only.
 
 **Acceptance tests** (real database; FD-7's `startMocks` with the Dentrix module of FD-9, FD-10 and FD-91; FD-12's
 registry; FD-18's mirror synced; FD-16's gate with a fake provider; frozen clock; invented patients added to the store
@@ -3924,17 +3942,61 @@ where a case needs them).
   writes nothing" (Dentrix store, messages, events and the conversation unchanged); › "errors reach the model as fixed
   codes and hints, and logs carry no arguments"; › "trace arguments are masked"; › "hand_off and a confirmed booking each write one event of ids and keys, with
   via; dry-run writes none".
+- Added after review (fix 1): `actions/identity.test.ts` › "a household pick ends 30 minutes after the patient's last
+  message, or at the end of the practice day"; › "on a household number each member's own first name and date of birth
+  links that member, and a non-member's links nobody"; › "three wrong answers across SMS, WhatsApp and voice of one
+  number lock all three for the day, and another number is unaffected"; › "wrong answers at once on two channels of one
+  number are each counted"; `actions/run.test.ts` › "register_new_patient runs once per number per practice day: a
+  second call on any phone channel answers not_allowed before Dentrix, and two at once reach Dentrix once"; › "a
+  confirm after a reschedule confirms the new time"; › "a time freed by a cancel can take a moved visit"; › "trace
+  arguments mask keys outside the action's schema and kept values that do not parse".
 - `scheduling/slots.test.ts` (FD-28's) › "isSlotAllowed accepts what findSlots could offer and refuses the rest".
 - `plants/actions.plants.json` (≥ 8, each caught by one of the tests above): tier check skipped for `book_slot`; slot
   signature compare skipped; slot conversation binding ignored; slot expiry ignored; balance amount kept in the
   overview; `register_new_patient` links an existing record; `text_number_on_file` answers differently when the number
-  is unknown; dry-run writes the booking; appointment ownership check skipped; `verify_identity` lock never reached.
+  is unknown; dry-run writes the booking; appointment ownership check skipped; `verify_identity` lock never reached;
+  after review: a household pick that never expires; `verify_identity` checking only the linked member; the lock
+  counted per thread; `register_new_patient` unlimited per number; the confirm key fixed for the visit's life; a
+  replayed confirm trusted; unknown trace keys kept; book and move sharing one key.
 
 **File map.** FD-12's `server/src/connectors/` (`registry.ts`, `forRole`, `ConnectorResult`); FD-9/FD-10's
 `integrations/contracts/pms.ts` (`PMS_TOOLS`, `find_patient`, `get_patient_overview`, writes with `idempotency_key`);
 FD-28's `server/src/scheduling/`; FD-18's `crm/read.ts`; FD-14's `conversations/core.ts`; FD-16's `gate/`
 (`sendThroughGate`, `conversationFor`); FD-3's `lib/clock.ts` (`realNowMs`), `practice/profile.ts`; FD-27's
 `assistant/guardrails/` for the plants runner.
+
+### FD-99 · refreshPatient re-reads the visits the overview left out
+
+**Risk:** std · **Depends on:** FD-18, FD-29 · **Migration:** —
+
+**Task.** FD-29's review (`.agents/FD-29/review.md`, note 7) found that FD-18's `refreshPatient` never sees a cancel.
+Dentrix's overview lists upcoming visits that are not cancelled (at most 10) and past ones (at most 20), and
+`applyPatientOverview` upserts only what it lists, so a visit cancelled in Dentrix stays `scheduled` in the mirror
+until the next incremental sync. FD-31's cancellation fill expects to see FD-29's `cancel_visit` within seconds. The
+consultant put the fix in this task (`.agents/FD-29/consultant.md`, D4).
+- After `get_patient_overview` answers, re-read the patient's mirrored `scheduled` and `confirmed` visits that the
+  overview did not list (in `upcoming` or `recent`) with `get_appointments { ids }`, in batches of at most 100 (the
+  tool's limit), under the same lock and abort scope.
+- Upsert each visit as Dentrix returns it, with its status and `pms_updated_at`. FD-31 keys on `pms_updated_at`, so
+  never infer `cancelled` from a visit's absence. Remove the ids Dentrix lists in `missing`.
+- A failed re-read leaves those rows as they are and the result is `failed` with the call's code; the overview's own
+  rows still apply. The counts add the re-read visits to `appointments` and the removed ones to `removed`.
+
+**Files.** `server/src/crm/sync.ts`, `server/src/crm/store.ts` (one transaction that upserts the re-read visits and
+removes the missing ids), `server/src/crm/sync.test.ts`, `server/src/actions/run.test.ts`, `plants/crm.plants.json`.
+
+**Acceptance tests.**
+- `crm/sync.test.ts` › "a refresh after a cancel in Dentrix shows the visit cancelled, with Dentrix's updated time".
+- › "a refreshed visit Dentrix no longer has leaves the mirror".
+- › "more than 100 visits to re-read go in batches of 100".
+- › "a failed re-read keeps those rows and reports failed, and the overview's rows still apply" (the handler throws
+  `MockToolError('unavailable', …)`, as "a failed page writes nothing and keeps the cursor" does).
+- `actions/run.test.ts` › "a write refreshes the patient's mirror" gains a cancel case: after `cancel_visit` the
+  mirror reads the visit `cancelled`.
+
+**Plants** (`crm.plants.json`): the re-read removed; `missing` ids kept; a failed re-read that deletes the rows.
+
+**Review.** Also check that a refresh inside the once-a-minute limit still sends nothing, re-read included.
 
 ### FD-30 · Assistant engine: identify, scenarios, policies, completion check, guards, trace
 
@@ -4066,6 +4128,9 @@ export function createAssistantEngine(deps: AppDeps, opts?: { turnTimeoutMs?: nu
    scenario's `actionsIn(steps)` plus `BUILTIN_ACTIONS`. At most 5
    rounds and 60 s, then one final call with no tools for the reply. In a dry-run turn write actions run dry; under draft they
    run dry too and become the draft's proposed actions (step 8). An answer's `say` becomes the reply verbatim and ends the loop.
+   Read actions, `verify_identity` included, run with `dryRun: false` on a real turn and on a draft's approval under
+   every policy, so a check counts toward the lock and links; `dryRun: true` reaches a read action only from `runDry`,
+   whose result never reaches the sender (FD-29's review, probe P5: an uncounted check is a date-of-birth oracle).
 6. Completion in code, after each round: when the scenario `completes_with` an action that has not succeeded this turn,
    and the patient's latest message picks one of the options offered in this conversation in the last 30 minutes
    (`pickFromOptions` over the turn traces' `find_slots` answers), the engine runs that action itself and the reply
@@ -4133,9 +4198,12 @@ invented patients).
   of completion in English and Spanish".
 - `assistant/scenarios.test.ts` › "a scenario's actions come from its @mentions and must exist"; › "keys, policies and
   teams are validated".
+- `assistant/engine.test.ts` › "under the draft policy verify_identity runs for real: a wrong answer writes its
+  identity_check and counts toward the lock" (the consultant's dry-run rule, `.agents/FD-29/consultant.md`).
 - `plants/assistant.plants.json` (≥ 8, each caught): the classifier emergency path skipped; `classifyOutbound` ignored;
   `wrapData` dropped from patient text; the completion check removed; the false-confirmation block removed; draft
-  writes not dry; a staff message during the turn ignored; tools not limited to the scenario's actions.
+  writes not dry; a staff message during the turn ignored; tools not limited to the scenario's actions;
+  `verify_identity` run dry on a real turn.
 
 **File map.** FD-22's `server/src/assistant/trigger.ts` (`AssistantRunner`); FD-27's `assistant/guardrails/`
 (`detectInbound`, `detectOutbound`, `fixedMessage`, `GUARDRAIL_CARDS`); FD-29's `server/src/actions/`; FD-16's `gate/`;
@@ -4145,7 +4213,7 @@ FD-3's `practice/profile.ts`, `hours.ts`, `lib/clock.ts`.
 
 ### FD-31 · Waitlist and cancellation fill
 
-**Risk:** std · **Depends on:** FD-29, FD-16, FD-30 · **Migration:** `016_waitlist_fill.sql`
+**Risk:** std · **Depends on:** FD-29, FD-16, FD-30, FD-99 · **Migration:** `016_waitlist_fill.sql`
 
 **Task.** Cancellation fill (spec §6.7 "Waitlist", "Cancellation fill"; §11 Auto scenarios "Cancellation → fill the
 gap" and "Call me if earlier opens"): a visit cancelled in Dentrix — by the assistant, by staff, or seen by the CRM
