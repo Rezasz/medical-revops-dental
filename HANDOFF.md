@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M1 Practice system and channels → M2 Patients
-next: progress article refresh; FD-99 fix 1 running; full gate 12; FD-25 ready; then FD-101, FD-30, FD-26, FD-98
-tests: main · server 1382 passed | 3 todo · web 159/159 · smoke 2/2 (2026-11-10 22:31, full gate at 3aa28a1)
-updated: 2026-11-10 23:09 +04
+next: FD-99 re-review and FD-25 implement running; then FD-101, FD-30, FD-26, FD-98
+tests: main · server 1158 passed | 3 todo · web 109/109 · smoke 2/2 (2026-11-10 23:05, full gate 12 at 111724c)
+updated: 2026-11-10 23:13 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -34,6 +34,10 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   and abort tests, red with R2, R6, R1b and R5; 4 plants; gate green, server 1384 passed | 3 todo). Re-review (std)
   `reviewer` `a5dbc358fd7ac5748` dispatched 23:09 → `rereview.md`, brief `rereview-brief.md`, plants in
   `~/Developer/fd99-rr-plants`. FD-101 follows it in `crm/store.ts`.
+- FD-25 · Inbox web: list and thread (std) — worktree `agent-ac20f4fe2b0688c16`, base `cf9a81f`. Implement (std)
+  `implementer` `ac20f4fe2b0688c16` dispatched 23:13 → hand-back saved to `report.md`; brief `brief.md` (filled 23:13: base,
+  merged up to FD-92, context checked against main; the contract's dark desktop screenshot is `desktop-dark/02-inbox.png`),
+  `contract.md` equal to the plan's section. Then its review; FD-26 follows it.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1), FD-19 (`04e8725`), FD-16 (`57cfd9e`), FD-95 (`b226aa6`), FD-20 (`238bd2e`, then `472c47e` for its re-review's minor B), FD-22
   (`288adf2`), FD-21 (`f760be9`), FD-96 (`a15c708`; its quick gate's 12 load timeouts passed on re-run), FD-97 (`10faa5e`), FD-24 (`d0f972d`), FD-29 (`9dfa57c`), FD-100
@@ -52,17 +56,14 @@ Next steps:
 3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
    first (FD-22 checked 17:34: the contract's `gate/send.ts` is `gate/gate.ts`; `auth/pins.ts` and `handover/index.ts`
-   already call `sendToNumber`, settled in its brief). In build: FD-99 (re-review). Ready next, in order:
+   already call `sendToNumber`, settled in its brief). In build: FD-99 (re-review), FD-25 (implement). Ready next, in order:
    - FD-101 (SEC, contract `6fda769`) after FD-99 merges. Brief drafted 22:36 in `.agents/FD-101/brief.md` (fill
      `BASE_SHA`, `MERGED_UP_TO`; `contract.md` extracted): general-purpose opus high with its own worktree.
    - FD-30 (SEC, Demo 1 path) after FD-101 merges (FD-29, FD-92 and FD-100 are in). Brief drafted 21:3x in `.agents/FD-30/brief.md`, with
      `notes.md` (its three note entries). At dispatch: re-extract `contract.md` from the plan (it carries E1–E3, FD-24's
      approval race, `identify` before a draft's actions, and the shared-number staff link: `9ab486a`, `e830065`); fill `BASE_SHA`, `MERGED_UP_TO`, `PRE92_SHA` (the parent
      of FD-92's merge) and `CONTEXT_AT_DISPATCH` (its file map re-checked against main, as FD-92's brief did).
-   - FD-25 (std), ready now (FD-92 is in). Brief drafted 21:4x in `.agents/FD-25/brief.md`, carrying FD-24's m1 (append
-     pages de-duplicated by id; reload from the first page after an edit in the list). At dispatch: re-extract
-     `contract.md` from the plan (re-extracted 21:4x, with the access amendment), and fill `BASE_SHA`, `MERGED_UP_TO`
-     and `CONTEXT_AT_DISPATCH`. Then FD-26, after FD-25 and FD-100.
+   - FD-26 after FD-25 merges (FD-100 is in). FD-25 is in flight (23:13).
    - FD-98 (SEC; brief `.agents/FD-98/brief.md`) after FD-30 merges. It shares `gate/scan.test.ts`, `wa/sender*.ts` and
      `plants/whatsapp.plants.json` with FD-92, and `assistant/trigger.ts`, `wa/inbound.ts` and `plants/gate.plants.json`
      with FD-30: never at once with either.
@@ -131,7 +132,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-23 | Reply-time promises in business minutes; teams and labels API | done | 2026-11-10 12:38 | 2026-11-10 13:19 |
 | FD-24 | Inbox API | done | 2026-11-10 20:24 | 2026-11-10 21:26 |
 | FD-100 | Inbox access rules: staff link tiers, break-glass read only | done | 2026-11-10 21:42 | 2026-11-10 22:30 |
-| FD-25 | Inbox web: list and thread | todo | | |
+| FD-25 | Inbox web: list and thread | active | 2026-11-10 23:13 | |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | done | 2026-11-10 06:34 | 2026-11-10 09:56 |
 | FD-28 | Scheduling rules and slot finder | done | 2026-11-10 14:17 | 2026-11-10 15:09 |
