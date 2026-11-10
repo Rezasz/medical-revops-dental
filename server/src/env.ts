@@ -70,7 +70,7 @@ export const envSchema = z
     }),
     /** `mocks` creates a connector for each mock at boot (once per role), from MOCKS_URL and the mock tokens; `none` creates none. */
     SEED_CONNECTORS: blankIsUnset(z.enum(['none', 'mocks']).default('none')),
-    /** where the app reaches the mocks process, e.g. http://localhost:4100; required when SEED_CONNECTORS=mocks */
+    /** where the app reaches the mocks process, e.g. http://127.0.0.1:4100 (not localhost: see .env.example); required when SEED_CONNECTORS=mocks */
     MOCKS_URL: optional.pipe(httpUrl.optional()),
     /** the mock Dentrix MCP server's bearer token; required when SEED_CONNECTORS=mocks */
     MOCK_DENTRIX_TOKEN: optional,
