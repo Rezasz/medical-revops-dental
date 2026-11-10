@@ -2,6 +2,30 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 10:41: the FD-53 merge note; decisions now carried by written contracts
+
+### Merged
+
+- FD-53 10:40 as `4e98d4e`: review CHANGES REQUIRED (M1 D0330 counted in calendar blocks; minors 1–6), fix 1
+  `35eb834`, re-review APPROVED (plant 1/1 caught); union-merged `mocks/modules.ts` and `.env.example` checked by
+  eye; quick gate server 871 passed | 3 todo (874), web 104/104, smoke 2/2 (`.agents/FD-53/merge-gate.log`).
+
+### Decisions
+
+- 2026-11-10 10:11 · FD-31 contract (my calls): a YES or NO to a waitlist offer is read in code through a new FD-30 seam, reply
+  responders, never by the model; FD-16's opt-in keywords (YES among them) act only on an opted-out address, or every
+  "Reply YES" would be swallowed. No unsolicited "it's taken" text, since each candidate already had the day's one
+  proactive message; they hear it if they reply. Under the draft policy, the turn's writes are kept with the draft and
+  run when staff approve it (FD-30), so a records request is actually made; approval stands in for the 30-minute
+  identity window. Fills run only while the `cancellation_fill` scenario is auto. FD-31 now depends on FD-30 and takes
+  migration 016 (next free: 017).
+- 2026-11-10 10:22 · FD-32 contract (my calls): the money handoff offers the next two Billing callback times through a new
+  FD-30 seam (handoff offers) and reads the pick through a reply responder; while the assistant is paused, reply
+  responders still run (nothing else does), so a patient can answer an offer we made; FD-31 skips a candidate whose
+  conversation has the assistant off. Booking sets the callback promise on the item and on the patient's conversation
+  so the handoff's 15-minute promise does not breach while the call waits. Lead time 30 minutes; one call per
+  15-minute slot by default. FD-32 depends on FD-30 and takes migration 017 (next free: 018).
+
 ## Moved 2026-11-10 10:31: decisions now carried by written contracts
 
 - 2026-11-10 08:06 · FD-6 / FD-90 contracts (my calls): a session's lifetime is set at sign-in from the role then (owner

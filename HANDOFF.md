@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation
-next: FD-5 (SEC) and FD-53 fixes, FD-17 review · contracts FD-35 onward
-tests: main · server 846 passed | 3 todo · web 104/104 · smoke 2/2 (2026-11-10 10:07, quick gate after FD-10)
-updated: 2026-11-10 10:39 +04
+next: FD-5 (SEC) re-review, FD-17 fix · then FD-6 and FD-11 · contracts FD-35 onward
+tests: main · server 871 passed | 3 todo · web 104/104 · smoke 2/2 (2026-11-10 10:40, quick gate after FD-53)
+updated: 2026-11-10 10:41 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -33,13 +33,9 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   (`.agents/FD-5/review.md`: M1 REPLACE rewrites an entry; m1–m4; decision at its end). Fix round 1 of 2 (`ad6462adb096fca9b`)
   handed back 10:35: `4e53a6b`, `b787918`, gate green, 16 plants unrun (`.agents/FD-5/fix1-report.md`). SEC re-review
   (general-purpose opus high, all 16 plants in `~/Developer/fd5-plants2`) id `a08f523babcff7fb8`, dispatched 10:36 → `.agents/FD-5/rereview.md`.
-- FD-53 · Mock eligibility, payer portals and referral network — worktree `agent-a132d77b9a781c03c`, tip `13264a7`.
-  Review 10:25 CHANGES REQUIRED (`.agents/FD-53/review.md`: M1 D0330 window, minors 1–6; trial merge clean; decision
-  at its end). Fix round 1 of 1 (`a2d755f8eb94de4fd`) handed back 10:33: `35eb834`, gate green
-  (`.agents/FD-53/fix1-report.md`). Narrow re-review (`reviewer`) id `a47f182a54b7c4004`, dispatched 10:34 → `.agents/FD-53/rereview.md`.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
-  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`). Last full gate:
-  `585437d` green 09:57 (`.agents/FD-27/full-gate.log`). Merges since the last full gate: 1.
+  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`). Last full gate:
+  `585437d` green 09:57 (`.agents/FD-27/full-gate.log`). Merges since the last full gate: 2.
 Uncommitted: HANDOFF.md (this note).
 
 Next steps:
@@ -130,7 +126,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-50 | Balance reminders | todo | | |
 | FD-51 | Report engine and the morning huddle | todo | | |
 | FD-52 | Treatment list, AR aging and weekly summary | todo | | |
-| FD-53 | Mock eligibility, payer portals and referral network | review | 2026-11-10 09:58 | |
+| FD-53 | Mock eligibility, payer portals and referral network | done | 2026-11-10 09:58 | 2026-11-10 10:40 |
 | FD-54 | Exception engine and eligibility | todo | | |
 | FD-55 | Prior authorization: AHCCCS and VA | todo | | |
 | FD-56 | Referrals | todo | | |
@@ -192,14 +188,6 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   a template dynamic import over a folder is globbed at compile time, so a file added later is "unknown" until the
   test file changes. Folder-scanning tests import by file URL at run time (`75fea26`); new ones must too.
 
-- 2026-11-10 10:11 · FD-31 contract (my calls): a YES or NO to a waitlist offer is read in code through a new FD-30 seam, reply
-  responders, never by the model; FD-16's opt-in keywords (YES among them) act only on an opted-out address, or every
-  "Reply YES" would be swallowed. No unsolicited "it's taken" text, since each candidate already had the day's one
-  proactive message; they hear it if they reply. Under the draft policy, the turn's writes are kept with the draft and
-  run when staff approve it (FD-30), so a records request is actually made; approval stands in for the 30-minute
-  identity window. Fills run only while the `cancellation_fill` scenario is auto. FD-31 now depends on FD-30 and takes
-  migration 016 (next free: 017).
-
 - 2026-11-10 10:15 · FD-5's questions go to its SEC reviewer: phone-shaped all-digit values (7+ digits) in audit details,
   growth from unauthenticated failed sign-ins (10 a minute per IP), and the `+971` / `example.test` test helpers
   (Prima's, a later cleanup). FD-53 (my call): D0330 counts in a rolling 3-year window ending on the date of service,
@@ -207,12 +195,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   blocks it built (2026's pano eligible again 2028-01-01) would read wrong to an office manager. D0274 stays one per
   calendar year. Its duplicated `tool()` factory and hash helper wait for a later cleanup.
 
-- 2026-11-10 10:22 · FD-32 contract (my calls): the money handoff offers the next two Billing callback times through a new
-  FD-30 seam (handoff offers) and reads the pick through a reply responder; while the assistant is paused, reply
-  responders still run (nothing else does), so a patient can answer an offer we made; FD-31 skips a candidate whose
-  conversation has the assistant off. Booking sets the callback promise on the item and on the patient's conversation
-  so the handoff's 15-minute promise does not breach while the call waits. Lead time 30 minutes; one call per
-  15-minute slot by default. FD-32 depends on FD-30 and takes migration 017 (next free: 018).
+- 2026-11-10 10:41 · FD-31 and FD-32 contract decisions moved to `docs/handoff-archive.md` (their contracts carry them).
 
 - 2026-11-10 10:27 · FD-5 and FD-53 fix rounds (decisions at the end of each `review.md`): FD-5 takes M1, m1–m4 and a
   `/\d{7,}/` refusal for string audit values; FD-53 takes M1 and minors 1–6 (cheap now, and FD-54–FD-56 show them).
@@ -230,6 +213,9 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   and the classifier returns a one-line `reason` for the trace. FD-34 takes migration 018 (next free: 019).
 
 ## Follow-ups
+- FD-53 re-review minors (`.agents/FD-53/rereview.md`): (A) for a date of service on 29 February the D0330 window
+  starts a day late (`addYears` rolls to 1 March; clamp to the 28th); (B) no D0330 exists in the Dentrix seed, so the
+  25-patient comparison never exercises the rolling window, which only the hand-placed over-limit test pins.
 - Deploy and README: the mocks process refuses to boot unless every module secret is set (at least 32 characters):
   `MOCK_DENTRIX_TOKEN`, the messaging secrets, `MOCK_ELIGIBILITY_TOKEN`, `MOCK_PAYER_PORTAL_TOKEN`,
   `MOCK_REFERRAL_NETWORK_TOKEN`, `MOCKS_SIMULATOR_TOKEN` (FD-17 review). The README rewrite lists them.
