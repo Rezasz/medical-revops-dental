@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation → M1 Data and connectors
-next: FD-12 SEC fix 2 · M4b contracts drafting · then FD-15, FD-18, FD-28
+next: FD-12 SEC fix 2 · then FD-15, FD-18, FD-28
 tests: main · server 1066 passed | 3 todo · web 115/115 · smoke 2/2 (2026-11-10 13:19, quick gate after FD-23; last full gate 13:14 at 2e8db19)
-updated: 2026-11-10 13:33 +04
+updated: 2026-11-10 13:40 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -33,12 +33,8 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   note in `fix1-report.md`). SEC re-review `ac8f07d4d00b7c036` 13:32: CHANGES REQUIRED (major: a
   refusal drops the shared client, blaming calls in flight and cycling the session every 20 s against real servers;
   minor 1 endless tools/list paging; minor 2 attribution untested; plants 68/68, reviewer's 1/2). Fix 2 of 2
-  (general-purpose opus high, same worktree) dispatching 13:33 → `fix2-report.md`, decision at the end of `rereview.md`. README's MCP lines are mine at merge.
+  (general-purpose opus high, same worktree) id `a04ac8366665ced23`, dispatched 13:33 → `fix2-report.md`, decision at the end of `rereview.md`. README's MCP lines are mine at merge.
 - FD-12 adds a line to `contracts/audit.ts` and `web/src/features/audit/labels.ts`: keep every line at merge.
-- M4 contracts. M4a (FD-93, FD-44–FD-50, FD-61) is in the plan, with amendments to FD-16, FD-30 and FD-33
-  (decision above). M4b (FD-51, FD-52, FD-54–FD-60, FD-62) goes to the consultant (general-purpose opus xhigh,
-  no git, no tracked files) id `a502e93d214ff57b0`, dispatched 12:43. Its drafts go to `.agents/FD-N/contract-draft.md`, and its calls to
-  `.agents/M4b-contracts/decisions.md`.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`). Last full gate:
   `2e8db19` (after FD-90) green 13:14 (`.agents/FD-90/full-gate.log`). Merges since then: FD-23 (quick gate green 13:19).
@@ -54,9 +50,8 @@ Next steps:
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
    first (FD-15, FD-18 and FD-28 checked 13:08). Next: FD-15, FD-18 and FD-28 after FD-12; then FD-16, FD-19–FD-26,
    FD-92 and on, by their dependencies. FD-89 runs last.
-5. Contracts in the plan: FD-1–FD-50, FD-53, FD-61, FD-90–FD-94. M4b (FD-51, FD-52, FD-54–FD-60, FD-62) is with
-   the consultant; integrate its drafts as M4a was. M3b dispatch order (consultant): FD-37, FD-38, FD-41, FD-42 and
-   FD-93 together, then FD-39, FD-40, FD-43; FD-94 after FD-41; FD-42 may go as soon as FD-34 merges.
+5. Contracts in the plan: FD-1–FD-62, FD-90–FD-94 (M4b integrated 13:4x). Next to write: M5 onward (FD-63+),
+   before their dispatch. Dispatch orders for M3b, M4a and M4b are in the plan's notes.
 6. Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — published 08:00 (snapshot 07:59, FD-4 merged).
    Data script and page in `.agents/article/` (`python3 -I .agents/article/progress-data.py <out-dir> --print`; update
    its BRANCHES / MERGED_CODE first). To refresh: upload the 8 JSON files as assets, `set` each `datasets/<id>` with the
@@ -184,18 +179,11 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   not wait on it.
 
 ## Decisions
-- Earlier decisions (spec phase, plan, FD-5 and FD-53 rounds, the FD-31–FD-36 contracts) are in
+- Earlier decisions (spec phase, plan, FD-5 and FD-53 rounds, the FD-31–FD-36 and M3b contracts) are in
   `docs/handoff-archive.md`, newest move first.
 - 2026-11-10 08:25 · Vitest keeps compiled test files in `node_modules/.vitest-cache`, keyed by the file's own content:
   a template dynamic import over a folder is globbed at compile time, so a file added later is "unknown" until the
   test file changes. Folder-scanning tests import by file URL at run time (`75fea26`); new ones must too.
-- 2026-11-10 11:41 · M3b contracts (the consultant's calls, accepted; `.agents/M3b-contracts/decisions.md`): every
-  Assistant write is admin-only (scenario steps decide Dentrix writes); a suite run proves only the setup fingerprint it
-  ran on; a language switches on only when the code checks cover it and every suite tagged with it (≥ 5 cases, one
-  emergency, one money) passed on the current setup; knowledge on SQLite FTS5 (checked in the bundled build), no URL
-  fetching; routing is a read-only board (a rules engine is deferred); macros never send. FD-41 splits off FD-94
-  (macros, migration 021); new SEC task FD-93 takes the FD-27 lexicon carry-overs. Migrations 019 FD-42, 020 FD-39.
-  Amendments A1–A9 to FD-30, FD-34, FD-92 and the notes, A5 included: the after-hours greeting is sent while closed.
 - 2026-11-10 12:43 · M4a contracts (the consultant's calls, accepted; `.agents/M4a-contracts/decisions.md`). Its eight open
   questions were taken as recommended:
   - FD-44 stays one task, and is split into FD-95 (routes, preview, live counts) if its context passes about 150K.
@@ -210,6 +198,22 @@ copies whose `.git` files point at Prima's repository: never run git inside them
     orchestrator's tightening of C10.
   A3 was taken: FD-33 seeds `missed_visit` (nineteen scenarios), so FD-61 no longer touches `services.ts`. Migrations:
   022 for FD-44, 023 for FD-49.
+- 2026-11-10 13:40 · M4b contracts (the consultant's calls D1–D13, accepted; `.agents/M4b-contracts/decisions.md`):
+  - Exceptions are one engine, with checks as data. They raise FD-14 operations items that carry FD-23 promises.
+  - Payer and referral writes are never retried by code.
+  - Demo 2's three items are deterministic.
+  - Reports are prepared once a day, by code.
+  - ⌘K's answers are code's facts in the model's words. ⌘K changes things only through single-use, HMAC-bound
+    proposals, which run through the existing guarded paths.
+  Amendments B1–B5 go to FD-44, FD-45, FD-46, FD-29, FD-31 and FD-48. Migrations: 024 for FD-54, 025 for FD-51, 026 for
+  FD-60. Its six open questions were taken as recommended:
+  - the boot day's backlog shows as "+N still open from before";
+  - FD-54 goes whole, and its web part splits off if its context passes about 150K;
+  - FD-60 keeps the `message` kind (send gate, cited conversations only, the maker's tap);
+  - demo time moves forward only;
+  - FD-51 keeps its FD-54 edge;
+  - admins see every team; staff see their teams and their own items.
+  The orchestrator also fixed FD-54's file map, and added M4b's tables to FD-87's note.
 
 ## Follow-ups
 - FD-23 re-review (`.agents/FD-23/rereview.md`): n1 the `delivery IS NULL` branch in the staff-reply query is dead

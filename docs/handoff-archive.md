@@ -2,6 +2,16 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 13:40: the M3b contracts decision
+
+- 2026-11-10 11:41 · M3b contracts (the consultant's calls, accepted; `.agents/M3b-contracts/decisions.md`): every
+  Assistant write is admin-only (scenario steps decide Dentrix writes); a suite run proves only the setup fingerprint it
+  ran on; a language switches on only when the code checks cover it and every suite tagged with it (≥ 5 cases, one
+  emergency, one money) passed on the current setup; knowledge on SQLite FTS5 (checked in the bundled build), no URL
+  fetching; routing is a read-only board (a rules engine is deferred); macros never send. FD-41 splits off FD-94
+  (macros, migration 021); new SEC task FD-93 takes the FD-27 lexicon carry-overs. Migrations 019 FD-42, 020 FD-39.
+  Amendments A1–A9 to FD-30, FD-34, FD-92 and the notes, A5 included: the after-hours greeting is sent while closed.
+
 ## Moved 2026-11-10 12:43: accepted follow-ups that need no action
 
 ### Follow-ups
