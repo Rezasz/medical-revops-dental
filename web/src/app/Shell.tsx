@@ -11,6 +11,10 @@ import { navFor, type NavRole } from './nav';
 import { Link, navigate, usePathname } from './router';
 import { useTheme } from './theme';
 
+// The kit's wordmark: "Medical" in the text colour, "RevOps" in the accent. The space stays with the first word.
+const SPLIT = PRODUCT_NAME.indexOf(' ') + 1;
+const wordmark = { lead: PRODUCT_NAME.slice(0, SPLIT), accent: PRODUCT_NAME.slice(SPLIT) };
+
 const TopbarSlot = createContext<HTMLElement | null>(null);
 const InlineTopbar = createContext(false);
 
@@ -128,7 +132,10 @@ export function Shell({ title, back, actions, user, badges, children }: {
         <div className="sidebar__brand">
           <BrandMark size={34} />
           <span className="sidebar__names">
-            <span className="sidebar__product">{PRODUCT_NAME}</span>
+            <span className="sidebar__product">
+              {wordmark.lead}
+              <span className="sidebar__product-accent">{wordmark.accent}</span>
+            </span>
             <span className="sidebar__practice">{PRACTICE_NAME}</span>
           </span>
         </div>

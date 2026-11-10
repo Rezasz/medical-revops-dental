@@ -6,7 +6,7 @@
   padding: 10px;
   border: 2px solid var(--accent);
   border-radius: 20px;
-  background: #fff;
+  background: var(--qr-ground);
 }
 .wa-qr-box {
   position: relative;
@@ -25,7 +25,7 @@
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: #fff;
+  background: var(--qr-ground);
   border: 2px solid var(--accent);
   display: grid;
   place-items: center;

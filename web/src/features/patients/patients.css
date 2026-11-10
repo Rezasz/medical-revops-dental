@@ -521,6 +521,7 @@ body.sheet-open {
 
 /* Balance: a bar of the four aging buckets' shares, then the amounts. */
 .balance__total {
+  font-family: var(--font-display);
   margin: 0 0 10px;
   font-size: 1.6rem;
   font-weight: 700;

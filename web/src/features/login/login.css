@@ -15,6 +15,8 @@
   gap: 4px;
 }
 .login__product {
+  font-family: var(--font-display);
+  letter-spacing: -0.03em;
   margin: 8px 0 0;
   font-size: 1.4rem;
   font-weight: 700;

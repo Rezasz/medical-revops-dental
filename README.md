@@ -17,6 +17,10 @@ It is one Node service (Fastify) with one SQLite file and a React PWA, deployed 
   Bitrix, portals and reports. Migrations live in `server/migrations/`.
 - `web/` is React 19, Vite and the PWA plugin. Shared API types come from `server/src/contracts.ts` through the
   `@contracts` alias.
+- The staff app wears the Medical RevOps brand kit: colour tokens for light and dark in `web/src/styles.css`, the MR
+  mark, and Manrope, Plus Jakarta Sans and IBM Plex Mono served from `web/public/fonts/` with their OFL licences.
+  `web/src/brand.test.ts` holds every text colour to 4.5:1 on every ground. Patient-facing pages keep the practice's
+  own look.
 - `tests/` holds the smoke flow over the real services. It uses fakes only behind our own interfaces.
 
 ## Develop

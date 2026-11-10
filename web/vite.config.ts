@@ -13,13 +13,13 @@ export default defineConfig({
       registerType: 'autoUpdate',
       // Plugin-injected registerSW.js; avoids the workbox-window dependency of virtual:pwa-register.
       injectRegister: 'script',
-      includeAssets: ['icon.svg', 'favicon.png', 'apple-touch-icon.png'],
+      includeAssets: ['favicon.png', 'apple-touch-icon.png'],
       manifest: {
         name: 'Medical RevOps',
         short_name: 'RevOps',
         description: 'AI front desk and practice operations for Atlantic Dental',
-        theme_color: '#1769c4', // --accent
-        background_color: '#f7f8fc', // --bg
+        theme_color: '#1d5fd6', // --accent
+        background_color: '#f5f6fa', // --bg
         display: 'standalone',
         start_url: '/',
         icons: [

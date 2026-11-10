@@ -3048,7 +3048,7 @@ No screen's layout or behaviour changes.
 | `--accent-text` | `#164bb0` | `#6b9bff` |
 | `--accent-2-text` | `#086a80` | `#2fb8d6` |
 | `--accent-50` | `#eaf0fc` | `#16203a` |
-| `--accent-2-50` | `#e6f3f6` | `#0f2a30` |
+| `--accent-2-50` | `#e6f3f6` | `#0e272c` (review: `#0f2a30` put dark `--muted` at 4.48:1) |
 | `--danger` | `#c0392b` | `#ff7b6e` |
 | `--danger-50` | `#fbeceb` | `#2e1412` |
 | `--focus` | `#1d5fd6` | `#6b9bff` |
@@ -3080,8 +3080,10 @@ No screen's layout or behaviour changes.
 
 **Acceptance tests** (`web/src/brand.test.ts`, reading the files as text; pure).
 - › "every text token meets AA on every surface it sits on, in both themes": WCAG contrast at least 4.5 for:
-  - `--text` and `--muted` on `--bg`, `--surface`, `--surface-2`, `--sidebar-bg` and `--accent-50`;
-  - `--accent-text` on `--surface` and `--accent-50`;
+  - `--text` and `--muted` on `--bg`, `--surface`, `--surface-2`, `--sidebar-bg` and every tint: `--accent-50`,
+    `--accent-2-50`, `--danger-50`, `--warning-50` and `--success-50`;
+  - `--accent-text` on every surface and `--accent-50` (`.big-number`, `.price` and the gold stat tile's value take it:
+    no `color:` reads the fills `--accent` or `--accent-2`, › "fill tokens are never text colours");
   - `--accent-2-text` on `--surface` and `--accent-2-50`;
   - `--on-accent` on `--accent` and `--accent-2`;
   - `--danger` on `--surface` and `--danger-50`;

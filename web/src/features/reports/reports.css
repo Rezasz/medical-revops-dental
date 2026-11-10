@@ -42,6 +42,7 @@
   transform: scale(0.99);
 }
 .rep-tile__value {
+  font-family: var(--font-display);
   font-size: 1.6rem;
 }
 .rep-stat__label {
@@ -51,7 +52,7 @@
   letter-spacing: 0.03em;
 }
 .rep-stat__value {
-  font-family: var(--font-body);
+  font-family: var(--font-display);
   font-size: 1.35rem;
   font-weight: 600;
   color: var(--text);

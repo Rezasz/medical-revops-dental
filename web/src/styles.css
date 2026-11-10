@@ -1,88 +1,144 @@
 /* Medical RevOps — theme tokens and shared components. Mobile-first.
-   Light values on :root, dark values on :root[data-theme="dark"] and, until a choice is stored, on the system
-   preference. The two dark lists must stay identical; src/theme-css.test.ts checks it. */
+   Colours are the Medical RevOps brand kit's (its blue, teal, red and light and dark grounds), plus tints and
+   status colours of our own. Light values on :root, dark values on :root[data-theme="dark"] and,
+   until a choice is stored, on the system preference. The two dark lists must stay identical; src/theme-css.test.ts
+   and src/brand.test.ts check it, and brand.test.ts checks the text contrast and that no colour literal sits
+   outside these blocks. */
+
+/* Self-hosted, Latin subsets (public/fonts, SIL OFL texts beside them). The ranges are Google Fonts' own for the
+   Latin file; a character outside them falls through to the system stack. */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 500 800;
+  font-display: swap;
+  src: url(/fonts/plus-jakarta-sans-variable-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url(/fonts/manrope-variable-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/ibm-plex-mono-400-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(/fonts/ibm-plex-mono-500-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(/fonts/ibm-plex-mono-600-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
-  --bg: #f7f8fc;
+  --bg: #f5f6fa;
   --surface: #ffffff;
-  --surface-2: #f1f3f9;
-  --sidebar-bg: #f2f4f9;
-  --border: #e1e5ee;
-  --text: #0f172a;
-  --muted: #566079;
-  --accent: #1769c4;
-  --accent-2: #0e8a96;
-  --accent-50: #e7f0fb;
-  --accent-2-50: #e0f3f4;
-  --accent-text: #1458a8;
-  --accent-2-text: #0a6872;
+  --surface-2: #f9fafc;
+  --sidebar-bg: #ffffff;
+  --border: #dfe1e7;
+  --text: #0e1416;
+  --muted: #5f6366;
+  --accent: #1d5fd6;
+  --accent-2: #0b7f99;
+  --accent-50: #eaf0fc;
+  --accent-2-50: #e6f3f6;
+  --accent-text: #164bb0;
+  --accent-2-text: #086a80;
   --on-accent: #ffffff;
-  --danger: #b42318;
-  --danger-50: #fdecea;
+  --danger: #c0392b;
+  --danger-50: #fbeceb;
   --warning: #a24f06;
   --warning-50: #fdf1de;
   --success: #17784a;
   --success-50: #e3f2ea;
-  --focus: #2b7de9;
+  --focus: #1d5fd6;
   --overlay: rgba(15, 23, 42, 0.45);
+  /* A QR code needs a light quiet zone in both themes. */
+  --qr-ground: #ffffff;
+  --brand-gradient: linear-gradient(150deg, #1d5fd6, #0b7f99);
 
   --radius: 14px;
   --radius-sm: 10px;
   --shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 4px 16px rgba(15, 23, 42, 0.05);
-  --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --shadow-knob: 0 1px 3px rgba(0, 0, 0, 0.2);
+  --font-display: 'Plus Jakarta Sans', 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-body: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --topbar-h: 60px;
   color-scheme: light;
 }
 :root[data-theme="dark"] {
-  --bg: #0a0a0b;
-  --surface: #111113;
-  --surface-2: #19191c;
-  --sidebar-bg: #050506;
-  --border: #29292e;
-  --text: #f2f4f8;
-  --muted: #9ba2b3;
-  --accent: #2a74d9;
-  --accent-2: #1aa3b3;
-  --accent-50: #12233f;
-  --accent-2-50: #0e2b30;
-  --accent-text: #8bbcff;
-  --accent-2-text: #5fd0dc;
+  --bg: #050505;
+  --surface: #0d0d0d;
+  --surface-2: #0a0a0a;
+  --sidebar-bg: #000000;
+  --border: #262626;
+  --text: #ffffff;
+  --muted: #8c8c8c;
+  --accent: #1d5fd6;
+  --accent-2: #0b7f99;
+  --accent-50: #16203a;
+  --accent-2-50: #0e272c;
+  --accent-text: #6b9bff;
+  --accent-2-text: #2fb8d6;
   --on-accent: #ffffff;
-  --danger: #f0766b;
-  --danger-50: #2f1714;
+  --danger: #ff7b6e;
+  --danger-50: #2e1412;
   --warning: #e3a24d;
   --warning-50: #2c2111;
   --success: #4cc38a;
   --success-50: #11291d;
-  --focus: #5b9bff;
+  --focus: #6b9bff;
   --overlay: rgba(0, 0, 0, 0.6);
+  --qr-ground: #ffffff;
+  --brand-gradient: linear-gradient(150deg, #1d5fd6, #0b7f99);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0a0a0b;
-    --surface: #111113;
-    --surface-2: #19191c;
-    --sidebar-bg: #050506;
-    --border: #29292e;
-    --text: #f2f4f8;
-    --muted: #9ba2b3;
-    --accent: #2a74d9;
-    --accent-2: #1aa3b3;
-    --accent-50: #12233f;
-    --accent-2-50: #0e2b30;
-    --accent-text: #8bbcff;
-    --accent-2-text: #5fd0dc;
+    --bg: #050505;
+    --surface: #0d0d0d;
+    --surface-2: #0a0a0a;
+    --sidebar-bg: #000000;
+    --border: #262626;
+    --text: #ffffff;
+    --muted: #8c8c8c;
+    --accent: #1d5fd6;
+    --accent-2: #0b7f99;
+    --accent-50: #16203a;
+    --accent-2-50: #0e272c;
+    --accent-text: #6b9bff;
+    --accent-2-text: #2fb8d6;
     --on-accent: #ffffff;
-    --danger: #f0766b;
-    --danger-50: #2f1714;
+    --danger: #ff7b6e;
+    --danger-50: #2e1412;
     --warning: #e3a24d;
     --warning-50: #2c2111;
     --success: #4cc38a;
     --success-50: #11291d;
-    --focus: #5b9bff;
+    --focus: #6b9bff;
     --overlay: rgba(0, 0, 0, 0.6);
+    --qr-ground: #ffffff;
+    --brand-gradient: linear-gradient(150deg, #1d5fd6, #0b7f99);
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
     color-scheme: dark;
   }
@@ -110,6 +166,7 @@ body {
 h1,
 h2,
 h3 {
+  font-family: var(--font-display);
   font-weight: 650;
   letter-spacing: -0.01em;
   margin: 0;
@@ -152,8 +209,8 @@ textarea {
 }
 .price,
 .big-number {
-  font-family: var(--font-body);
-  color: var(--accent);
+  font-family: var(--font-display);
+  color: var(--accent-text);
   font-weight: 600;
 }
 .big-number {
@@ -214,6 +271,7 @@ textarea {
   line-height: 1.2;
 }
 .topbar__title {
+  font-family: var(--font-display);
   font-size: 1.15rem;
   font-weight: 650;
   white-space: nowrap;
@@ -251,7 +309,7 @@ textarea {
   gap: 12px;
 }
 
-/* The brand mark is an inline SVG (BrandMark.tsx); it only needs to keep its size inside flex rows. */
+/* The brand mark is the kit's PNG (BrandMark.tsx); it only needs to keep its size inside flex rows. */
 .brand-mark {
   flex: none;
   display: block;
@@ -308,9 +366,15 @@ textarea {
   min-width: 0;
   line-height: 1.2;
 }
+/* The kit's wordmark: "Medical" in the text colour, "RevOps" in the accent, display face 700, -0.03em. */
 .sidebar__product {
+  font-family: var(--font-display);
   font-weight: 700;
   font-size: 0.95rem;
+  letter-spacing: -0.03em;
+}
+.sidebar__product-accent {
+  color: var(--accent-text);
 }
 .sidebar__practice {
   font-size: 0.75rem;
@@ -516,7 +580,7 @@ body.drawer-open {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--accent);
+  background: var(--brand-gradient);
   color: var(--on-accent);
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -553,7 +617,7 @@ body.drawer-open {
   padding: 0 16px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--accent);
-  background: var(--accent);
+  background: var(--brand-gradient);
   color: var(--on-accent);
   font-weight: 700;
   cursor: pointer;
@@ -737,7 +801,7 @@ body.drawer-open {
   height: 20px;
   border-radius: 50%;
   background: var(--on-accent);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-knob);
   transition: transform 0.15s;
 }
 .toggle input {
@@ -889,7 +953,8 @@ body.drawer-open {
 }
 .bubble--ai .bubble__meta,
 .bubble--admin .bubble__meta {
-  color: rgba(255, 255, 255, 0.78);
+  /* 85%, not the old 78%: small text on the brand blue needs 4.5:1. */
+  color: color-mix(in srgb, var(--on-accent) 85%, transparent);
 }
 .bubble--ai .bubble__meta svg {
   color: var(--on-accent);
@@ -971,14 +1036,14 @@ body.drawer-open {
   gap: 2px;
 }
 .stat-tile__value {
-  font-family: var(--font-body);
+  font-family: var(--font-display);
   font-size: 1.6rem;
   font-weight: 600;
   line-height: 1.1;
   color: var(--accent-text);
 }
 .stat-tile--gold .stat-tile__value {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .stat-tile--orange .stat-tile__value {
   color: var(--warning);
