@@ -2,6 +2,18 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 15:38: FD-15's in-flight note (merged `3c96983`)
+
+- FD-15 · Channel abstraction and signed inbound webhooks (SEC) — implementer `a2e83cefb0457886b` done 14:41: 4 commits
+  to `6465beb`, gate green (server 1129 passed | 3 todo, web 115/115, smoke 2/2); 16 plants, unrun; `http.ts`'s
+  password hold now skips `/webhooks/` routes (outside its list). SEC review `ad0406ba9ba31fc2f` 15:00: CHANGES REQUIRED (M1 a reply's
+  headers take the inbound subject and Message-ID unchecked; a plant broken, 15/16; minors), decision at the end of
+  `review.md`. Fix 1 `ae2783bac88fa28c6` done 15:20: 7 commits to `a43fb53`,
+  6/6 items, gate green (server 1142 passed | 3 todo). Item 4's window keyed on the mock's demo-clock `at` never
+  applies under an offset: amendment (window from first sighting) sent 15:21, done 15:24 (`b1c5029`, gate green: server
+  1143 passed | 3 todo). SEC re-review `a1c96e25c00c79aa6` 15:35:
+  APPROVED (6/6, plants 21/21; minors m1, m2 → FD-16's n6, n7; m3 → FD-22, amended). Merging 15:36.
+
 ## Moved 2026-11-10 15:10: FD-28's in-flight note and review decision (merged `d040e57`)
 
 - FD-28 · Scheduling rules and slot finder (std) — `implementer` `a7dcda9433a09f5e8` done 14:30: 2 commits to `ef1d87a`,

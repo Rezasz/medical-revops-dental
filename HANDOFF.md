@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation → M1 Data and connectors
-next: FD-15 and FD-18 fix rounds; then FD-16, FD-19, FD-29
-tests: main · server 1125 passed | 3 todo · web 128/128 · smoke 2/2 (2026-11-10 15:09, quick gate at d040e57 after FD-28)
-updated: 2026-11-10 15:30 +04
+next: FD-16 in build, FD-18 re-review 2; then FD-19, FD-29
+tests: main · server 1172 passed | 3 todo · web 128/128 · smoke 2/2 (2026-11-10 15:39, full gate at 3c96983 after FD-15)
+updated: 2026-11-10 15:40 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -25,15 +25,8 @@ published at https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (Next steps 6). D
 reuse-map.md).
 
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
-- FD-15 · Channel abstraction and signed inbound webhooks (SEC) — implementer `a2e83cefb0457886b` done 14:41: 4 commits
-  to `6465beb`, gate green (server 1129 passed | 3 todo, web 115/115, smoke 2/2); 16 plants, unrun; `http.ts`'s
-  password hold now skips `/webhooks/` routes (outside its list). SEC review `ad0406ba9ba31fc2f` 15:00: CHANGES REQUIRED (M1 a reply's
-  headers take the inbound subject and Message-ID unchecked; a plant broken, 15/16; minors), decision at the end of
-  `review.md`. Fix 1 `ae2783bac88fa28c6` done 15:20: 7 commits to `a43fb53`,
-  6/6 items, gate green (server 1142 passed | 3 todo). Item 4's window keyed on the mock's demo-clock `at` never
-  applies under an offset: amendment (window from first sighting) sent 15:21, done 15:24 (`b1c5029`, gate green: server
-  1143 passed | 3 todo). SEC re-review (general-purpose opus high) id `a1c96e25c00c79aa6`,
-  dispatched 15:24 → `rereview.md`.
+- FD-16 · Send gate: kill switch, window, caps, opt-outs, demo allowlist (SEC) — implementer (general-purpose opus
+  high, own worktree) dispatching 15:40 → `report.md`. Carries n1–n7 (n6, n7 from FD-15's re-review).
 - FD-18 · CRM sync from Dentrix (SEC) — implementer `ac70828587454539c` done 14:38: 3 commits to `d9be57a`, gate green
   (server 1123 passed | 3 todo, web 115/115, smoke 2/2); 17/17 contract tests red first; 10 plants, unrun. SEC review
   `a35202a4e15482ead` 14:54: CHANGES REQUIRED (M1 a runaway run reports success, and a full sync then deletes
@@ -41,13 +34,14 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   `review.md`. Fix 1 `a41b4edb0bbdf0bf0` done 15:15: 3 commits to `2dac48b`,
   9/9 items, gate green (server 1137 passed | 3 todo, web 115/115, smoke 2/2). SEC re-review `a7fad3166499a85b3` 15:29:
   CHANGES REQUIRED (8/9; M1 a busy nightly full can run twice; 2 test gaps, the re-reviewer's plants 0/2, the
-  implementer's 13/13), decision at the end of `rereview.md`. Fix 2 of 2, the last (general-purpose opus high, same
-  worktree) id `aed98b44640f22e93`, dispatched 15:30 → `fix2-report.md`.
-- FD-15 and FD-18 both edit `env.ts`, `.env.example` and `main.ts`, and FD-15 also `deps.ts` and `services.ts`: the
-  second to merge keeps both sides' lines.
+  implementer's 13/13), decision at the end of `rereview.md`. Fix 2 `aed98b44640f22e93` done 15:37: 3 commits to `9c6efce`,
+  3/3, gate green (server 1140 passed | 3 todo). SEC re-review 2 (general-purpose opus high) id `aec354fda0d1dd5bf`,
+  dispatched 15:38 → `rereview2.md`; no fix round is left, so the orchestrator settles anything it finds.
+- FD-18 edits `env.ts`, `.env.example`, `main.ts`, `services.ts` and `test/helpers.ts`, which FD-15's merge changed:
+  keep both sides' lines.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
-  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1). Last full gate:
-  `5220d85` (after FD-12) green 14:19 (`.agents/FD-12/full-gate.log`). Merges since then: FD-28.
+  FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`). Last full gate:
+  `3c96983` (after FD-15) green 15:39 (`.agents/FD-15/full-gate.log`). Merges since then: none.
 Uncommitted: HANDOFF.md (this note).
 
 Next steps:
@@ -58,8 +52,8 @@ Next steps:
    the worktree and branch; quick gate `pnpm -r typecheck && pnpm -r test` → `.agents/FD-N/merge-gate.log`.
 3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
-   first (FD-15, FD-18 and FD-28 checked 13:08, their symbols again 14:17). In build: FD-15, FD-18 (fix rounds). Nothing else is ready
-   (15:10): FD-16 waits on FD-15, FD-19 and FD-29 on FD-18; then FD-20–FD-26, FD-92 and on, by their dependencies. FD-89 runs last.
+   first (FD-15, FD-18 and FD-28 checked 13:08, their symbols again 14:17). In build: FD-18 (re-review 2), FD-16 (next).
+   FD-19 and FD-29 wait on FD-18; then FD-20–FD-26, FD-92 and on, by their dependencies. FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-62, FD-90–FD-94 (M4b integrated 13:4x). Next to write: M5 onward (FD-63+),
    before their dispatch. Dispatch orders for M3b, M4a and M4b are in the plan's notes.
 6. Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — published 08:00 (snapshot 07:59, FD-4 merged).
@@ -100,10 +94,10 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-12 | Connector registry, role contracts, contract check, URL safety | done | 2026-11-10 11:55 | 2026-11-10 14:17 |
 | FD-13 | Mock SMS and email providers | done | 2026-11-10 09:16 | 2026-11-10 09:54 |
 | FD-14 | Conversation core (patient and operations kinds), teams, labels | done | 2026-11-10 11:55 | 2026-11-10 12:38 |
-| FD-15 | Channel abstraction and signed inbound webhooks | review | 2026-11-10 14:17 | |
-| FD-16 | Send gate: kill switch, window, caps, opt-outs, demo allowlist | todo | | |
+| FD-15 | Channel abstraction and signed inbound webhooks | done | 2026-11-10 14:17 | 2026-11-10 15:38 |
+| FD-16 | Send gate: kill switch, window, caps, opt-outs, demo allowlist | active | 2026-11-10 15:40 | |
 | FD-17 | Patient simulator and Dentrix appointment book (mocks pages) | done | 2026-11-10 10:08 | 2026-11-10 10:51 |
-| FD-18 | CRM sync from Dentrix | fix | 2026-11-10 14:17 | |
+| FD-18 | CRM sync from Dentrix | review | 2026-11-10 14:17 | |
 | FD-19 | Patients API with view audit | todo | | |
 | FD-20 | Patients list, filters, record panel | todo | | |
 | FD-21 | Patient page (thin) | todo | | |

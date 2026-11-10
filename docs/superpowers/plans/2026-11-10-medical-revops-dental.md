@@ -2553,6 +2553,14 @@ assertion in `core.test.ts`, and each gets a plant in `plants/gate.plants.json`.
   that failed after it was sent does not make the next reply proactive".
 - **n5** (FD-15's review). The provider id is written straight after `send` returns, before any other await. A status
   that arrives first is answered 409 `unknown_message` by FD-15's webhook for 30 s, and the provider retries.
+- **n6** (FD-15's re-review m2). `emailThreadFor`'s fallback subject, "Message from {practice name}", goes through the
+  same cleaning and 200-character cap as a reply's (the practice name has no length limit and may hold a line break),
+  so a proactive email never fails `invalid_request` on its subject. `channels/thread.ts` and its test are allowed.
+  Test: "a long practice name with a line break still gives a clean subject of at most 200 characters".
+- **n7** (FD-15's re-review m1). Tests for the webhook's sightings memory, in `channels/webhooks.test.ts`: a flood past
+  the 10,000 cap evicts the oldest, so its window restarts; a status resent 91 s after its first sighting is answered
+  409 again. Add the re-reviewer's plants `rereview-sightings-cap-removed` and `rereview-sightings-never-age-out`
+  (`.agents/FD-15/rereview/channels.plants.rereview.json`) to `plants/channels.plants.json`.
 
 **Acceptance tests** (real database; FD-15's mock channels through FD-7's `startMocks` unless pure).
 - `window.test.ts` (pure) › "Mon–Fri 08:00–19:00 and Sat 09:00–13:00 in Phoenix" (07:59, 08:00, 18:59, 19:00, Saturday
@@ -2908,8 +2916,9 @@ runner here is a no-op. The leads core stops receiving WhatsApp; FD-92 deletes i
   integration is enabled and the business session is linked, checked on each `forChannel` call, since providers are
   cached until `reload()`; widen `createChannelRegistry`'s `Pick` with what the provider needs, and let `build()` take
   a provider with no base URL, sender or key — FD-15 review) and its seed (`SEED_CONNECTORS=mocks` also seeds an enabled
-  WhatsApp integration); FD-15's `channels/inbound.ts` (one line in `INBOUND_HANDLERS`, last: the assistant trigger, which hands
-  the handler's `signal` to the turn it starts);
+  WhatsApp integration); FD-15's `channels/inbound.ts` (one line in `INBOUND_HANDLERS`, last: the assistant trigger. A turn
+  starts after the trigger's debounce, when the handler has returned, so it cannot use the handler's `signal`: the
+  trigger aborts its own turns on `trigger.stop()`, which `main.ts` calls before `drainInbound` — FD-15 re-review);
   FD-16's send-scan test (no non-test file outside `channels/` and `wa/` calls `sendToNumber(`); FD-16's
   `routes/gate.ts` (`GET /api/gate/drops`); `deps.ts`, `services.ts`, `main.ts` (`deps.assistant`,
   `deps.assistantTrigger`, stopped on shutdown).
