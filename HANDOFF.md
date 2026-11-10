@@ -3,7 +3,7 @@ status: active
 phase: FD · M1 Practice system and channels → M2 Patients
 next: FD-29 re-review 2, FD-92, FD-100, M5a/M5b contracts running; then FD-99, FD-30, FD-25, FD-26, FD-98
 tests: main · server 1324 passed | 3 todo · web 159/159 · smoke 2/2 (2026-11-10 21:20, quick gate at d0f972d; full gate 10faa5e)
-updated: 2026-11-10 21:42 +04
+updated: 2026-11-10 21:53 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -36,13 +36,16 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
 - M5 contracts · two consultants, general-purpose opus xhigh, dispatched 21:1x: M5a (FD-67, FD-68, FD-69, FD-72,
   FD-73; migrations 028–039) `a15c6f1759019c8f3` and M5b (FD-70, FD-71, FD-74–FD-77; migrations 040–051) `ae02ea12805cf760a` →
   `.agents/FD-N/contract-draft.md` and `.agents/M5{a,b}-contracts/decisions.md`; briefs `.agents/M5{a,b}-contracts/brief.md`.
-  Then integrate both into the plan, then M7 (FD-78–FD-88).
+  Both returned (M5b 21:48, M5a 21:50; hand-backs `handback.md` in each folder). Now: integrate both into the plan,
+  then M7 (FD-78–FD-88).
 - FD-92 · Retire the leads core (SEC) — implement general-purpose opus high `ada40babddd4ccf5e`, isolation worktree,
   dispatched 21:2x from `82ed73e` (brief `.agents/FD-92/brief.md`) → its report as text, `red.log`, `progress.md`.
   Never at once with FD-98.
-- FD-100 · Inbox access rules (SEC; new, from the FD-25 access consultant) — implement general-purpose opus high
-  `ada6114a02da9bb15`, isolation worktree, dispatched 21:4x from `4cb3dcf` (brief `.agents/FD-100/brief.md`) → its report as
-  text, `red.log`, `progress.md`. FD-92 merges first: both edit `gate/gate.test.ts` and `server/test/access.ts`.
+- FD-100 · Inbox access rules (SEC; new, from the FD-25 access consultant) — worktree `agent-ada6114a02da9bb15`, base
+  `4cb3dcf`. Implement done 21:52: `f670e20` (1 commit, 11 files), gate green (server 1328 passed | 3 todo, web
+  159/159) (`report.md`). Review (SEC) general-purpose opus high `a9ae6cbd61a49766f` dispatched 21:53 → `review.md`, brief
+  `review-brief.md`, plants in `~/Developer/fd100-plants`. FD-92 merges first: both edit `gate/gate.test.ts` and
+  `server/test/access.ts`.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1), FD-19 (`04e8725`), FD-16 (`57cfd9e`), FD-95 (`b226aa6`), FD-20 (`238bd2e`, then `472c47e` for its re-review's minor B), FD-22
   (`288adf2`), FD-21 (`f760be9`), FD-96 (`a15c708`; its quick gate's 12 load timeouts passed on re-run), FD-97 (`10faa5e`), FD-24 (`d0f972d`). Last full gate:
@@ -136,7 +139,7 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | done | 2026-11-10 17:34 | 2026-11-10 18:31 |
 | FD-23 | Reply-time promises in business minutes; teams and labels API | done | 2026-11-10 12:38 | 2026-11-10 13:19 |
 | FD-24 | Inbox API | done | 2026-11-10 20:24 | 2026-11-10 21:26 |
-| FD-100 | Inbox access rules: staff link tiers, break-glass read only | active | 2026-11-10 21:42 | |
+| FD-100 | Inbox access rules: staff link tiers, break-glass read only | review | 2026-11-10 21:42 | |
 | FD-25 | Inbox web: list and thread | todo | | |
 | FD-26 | Inbox web: record panel, notes, drafts, resolve | todo | | |
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | done | 2026-11-10 06:34 | 2026-11-10 09:56 |
