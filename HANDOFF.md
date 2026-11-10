@@ -3,7 +3,7 @@ status: active
 phase: FD · M0 Foundation → M1 Data and connectors
 next: FD-15 and FD-18 fix rounds; then FD-16, FD-19, FD-29
 tests: main · server 1125 passed | 3 todo · web 128/128 · smoke 2/2 (2026-11-10 15:09, quick gate at d040e57 after FD-28)
-updated: 2026-11-10 15:21 +04
+updated: 2026-11-10 15:30 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -31,15 +31,18 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   headers take the inbound subject and Message-ID unchecked; a plant broken, 15/16; minors), decision at the end of
   `review.md`. Fix 1 `ae2783bac88fa28c6` done 15:20: 7 commits to `a43fb53`,
   6/6 items, gate green (server 1142 passed | 3 todo). Item 4's window keyed on the mock's demo-clock `at` never
-  applies under an offset: amendment (window from first sighting) sent 15:21 to the same agent → `fix1-amend-report.md`;
-  then the SEC re-review.
+  applies under an offset: amendment (window from first sighting) sent 15:21, done 15:24 (`b1c5029`, gate green: server
+  1143 passed | 3 todo). SEC re-review (general-purpose opus high) id `a1c96e25c00c79aa6`,
+  dispatched 15:24 → `rereview.md`.
 - FD-18 · CRM sync from Dentrix (SEC) — implementer `ac70828587454539c` done 14:38: 3 commits to `d9be57a`, gate green
   (server 1123 passed | 3 todo, web 115/115, smoke 2/2); 17/17 contract tests red first; 10 plants, unrun. SEC review
   `a35202a4e15482ead` 14:54: CHANGES REQUIRED (M1 a runaway run reports success, and a full sync then deletes
   most of the mirror; M2 removed owners untested; minors 3–8; plants 10/10, the reviewer's 1/2), decision at the end of
   `review.md`. Fix 1 `a41b4edb0bbdf0bf0` done 15:15: 3 commits to `2dac48b`,
-  9/9 items, gate green (server 1137 passed | 3 todo, web 115/115, smoke 2/2). SEC re-review (general-purpose opus
-  high) id `a7fad3166499a85b3`, dispatched 15:15 → `rereview.md`.
+  9/9 items, gate green (server 1137 passed | 3 todo, web 115/115, smoke 2/2). SEC re-review `a7fad3166499a85b3` 15:29:
+  CHANGES REQUIRED (8/9; M1 a busy nightly full can run twice; 2 test gaps, the re-reviewer's plants 0/2, the
+  implementer's 13/13), decision at the end of `rereview.md`. Fix 2 of 2, the last (general-purpose opus high, same
+  worktree) id `aed98b44640f22e93`, dispatched 15:30 → `fix2-report.md`.
 - FD-15 and FD-18 both edit `env.ts`, `.env.example` and `main.ts`, and FD-15 also `deps.ts` and `services.ts`: the
   second to merge keeps both sides' lines.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
@@ -97,10 +100,10 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-12 | Connector registry, role contracts, contract check, URL safety | done | 2026-11-10 11:55 | 2026-11-10 14:17 |
 | FD-13 | Mock SMS and email providers | done | 2026-11-10 09:16 | 2026-11-10 09:54 |
 | FD-14 | Conversation core (patient and operations kinds), teams, labels | done | 2026-11-10 11:55 | 2026-11-10 12:38 |
-| FD-15 | Channel abstraction and signed inbound webhooks | fix | 2026-11-10 14:17 | |
+| FD-15 | Channel abstraction and signed inbound webhooks | review | 2026-11-10 14:17 | |
 | FD-16 | Send gate: kill switch, window, caps, opt-outs, demo allowlist | todo | | |
 | FD-17 | Patient simulator and Dentrix appointment book (mocks pages) | done | 2026-11-10 10:08 | 2026-11-10 10:51 |
-| FD-18 | CRM sync from Dentrix | review | 2026-11-10 14:17 | |
+| FD-18 | CRM sync from Dentrix | fix | 2026-11-10 14:17 | |
 | FD-19 | Patients API with view audit | todo | | |
 | FD-20 | Patients list, filters, record panel | todo | | |
 | FD-21 | Patient page (thin) | todo | | |
