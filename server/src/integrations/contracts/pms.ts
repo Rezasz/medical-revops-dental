@@ -8,7 +8,11 @@ import { z } from 'zod';
 export const LocalDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine((s) => new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s, 'not a calendar date');
+  // An impossible date (month 13) must fail the check, not throw out of it: toISOString throws on an invalid Date.
+  .refine((s) => {
+    const at = Date.parse(`${s}T00:00:00Z`);
+    return Number.isFinite(at) && new Date(at).toISOString().slice(0, 10) === s;
+  }, 'not a calendar date');
 export type LocalDate = z.infer<typeof LocalDate>;
 
 export const LocalTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -202,3 +206,184 @@ export const DentrixDataset = z.object({
   incomplete_notes: z.array(IncompleteNote),
 });
 export type DentrixDataset = z.infer<typeof DentrixDataset>;
+
+// ---------------------------------------------------------------------------------------------------- tools
+
+export interface PmsTool<I extends z.ZodObject, O extends z.ZodType> {
+  kind: 'read' | 'write';
+  input: I;
+  output: O;
+  description: string;
+}
+
+function pmsTool<K extends PmsTool<z.ZodObject, z.ZodType>['kind'], I extends z.ZodObject, O extends z.ZodType>(
+  kind: K,
+  description: string,
+  input: I,
+  output: O,
+): PmsTool<I, O> & { kind: K } {
+  return { kind, input, output, description };
+}
+
+// Inputs are strict: a misspelt optional filter must be refused, not silently dropped. Every output is an object
+// (the mocks' MCP frame returns `structuredContent` only for plain objects).
+const Id = z.string().min(1).max(64);
+const Text = z.string().trim().min(1).max(200);
+
+const DAY_MS = 86_400_000;
+/** `to` on or after `from`, at most `max` days later. */
+const spanWithin = (max: number) => (v: { from: string; to: string }): boolean => {
+  const days = (Date.parse(`${v.to}T00:00:00Z`) - Date.parse(`${v.from}T00:00:00Z`)) / DAY_MS;
+  return days >= 0 && days <= max;
+};
+
+export const PatientSummary = z.object({
+  id: z.string(),
+  first_name: z.string(),
+  last_name: z.string(),
+  date_of_birth: LocalDate,
+  phone: E164.nullable(),
+  email: z.string().nullable(),
+  household_id: z.string().nullable(),
+});
+export type PatientSummary = z.infer<typeof PatientSummary>;
+
+/** One maximal stretch of free time inside one schedule block. `hold_until` is the block's own (emergency reserve). */
+export const FreeInterval = z.object({
+  provider_id: z.string(),
+  operatory_id: z.string(),
+  block_id: z.string(),
+  block_kind: BlockKind,
+  hold_until: LocalTime.nullable(),
+  date: LocalDate,
+  start: LocalTime,
+  end: LocalTime,
+});
+export type FreeInterval = z.infer<typeof FreeInterval>;
+
+export const PMS_CHANGE_KINDS = ['patient', 'appointment', 'treatment_plan', 'balance', 'waitlist', 'document', 'incomplete_note'] as const;
+export const PmsChangeKind = z.enum(PMS_CHANGE_KINDS);
+export type PmsChangeKind = z.infer<typeof PmsChangeKind>;
+
+/** `patient_id` is the patient the changed record belongs to; null when that is no longer known (a removed record). */
+export const PmsChange = z.object({
+  seq: z.number().int().nonnegative(),
+  kind: PmsChangeKind,
+  id: z.string(),
+  op: z.enum(['create', 'update', 'delete']),
+  at: IsoTimestamp,
+  patient_id: z.string().nullable(),
+});
+export type PmsChange = z.infer<typeof PmsChange>;
+
+const AppointmentStatus = Appointment.shape.status;
+
+export const PMS_TOOLS = {
+  get_practice: pmsTool('read', 'The practice: name, time zone, phone, email and address.', z.strictObject({}), z.object({ practice: Practice })),
+  find_patient: pmsTool(
+    'read',
+    'Find patients by phone (E.164, exact), email, first name, last name or date of birth; at least one is required and every given field must match. Names and email ignore case and accents. A shared phone returns the whole household. At most 10 matches.',
+    z
+      .strictObject({ phone: E164.optional(), email: Text.optional(), first_name: Text.optional(), last_name: Text.optional(), date_of_birth: LocalDate.optional() })
+      .refine((v) => Object.values(v).some((x) => x !== undefined), 'at least one field is required'),
+    z.object({ matches: z.array(PatientSummary).max(10) }),
+  ),
+  get_patient: pmsTool('read', 'One patient record by id.', z.strictObject({ patient_id: Id }), z.object({ patient: Patient })),
+  get_patient_overview: pmsTool(
+    'read',
+    "One patient's chart at a glance: upcoming visits (not cancelled, from today, at most 10), recent visits (before today, newest first, at most 20), open treatment plans, balance, waitlist entries and the number of documents.",
+    z.strictObject({ patient_id: Id }),
+    z.object({
+      patient: Patient,
+      upcoming: z.array(Appointment).max(10),
+      recent: z.array(Appointment).max(20),
+      open_plans: z.array(TreatmentPlan),
+      balance: Balance.nullable(),
+      waitlist: z.array(WaitlistEntry),
+      documents_count: z.number().int().nonnegative(),
+    }),
+  ),
+  list_patients: pmsTool(
+    'read',
+    'Patients ordered by (updated_at, id), optionally only those updated at or after a time. Page with the opaque cursor from the previous answer; limit 1-200, default 100.',
+    z.strictObject({ updated_since: IsoTimestamp.optional(), cursor: z.string().min(1).max(500).optional(), limit: z.number().int().min(1).max(200).default(100) }),
+    z.object({ patients: z.array(Patient), next_cursor: z.string().nullable() }),
+  ),
+  list_appointments: pmsTool(
+    'read',
+    'Appointments from a date to a date (both inclusive, at most 62 days apart), ordered by date and start, optionally for one provider or patient or in some statuses.',
+    z
+      .strictObject({ from: LocalDate, to: LocalDate, provider_id: Id.optional(), patient_id: Id.optional(), statuses: z.array(AppointmentStatus).min(1).optional() })
+      .refine(spanWithin(62), 'to must be on or after from, at most 62 days later'),
+    z.object({ appointments: z.array(Appointment) }),
+  ),
+  list_schedule_blocks: pmsTool(
+    'read',
+    "The schedule's blocks from a date to a date (both inclusive, at most 31 days apart), optionally for one provider.",
+    z.strictObject({ from: LocalDate, to: LocalDate, provider_id: Id.optional() }).refine(spanWithin(31), 'to must be on or after from, at most 31 days later'),
+    z.object({ blocks: z.array(ScheduleBlock) }),
+  ),
+  get_availability: pmsTool(
+    'read',
+    "Free time inside schedule blocks from a date to a date (both inclusive, at most 14 days apart): maximal intervals that overlap no live appointment, lunch or time already past. Reports the block and its hold; which visit types may use a block is the caller's rule.",
+    z
+      .strictObject({
+        from: LocalDate,
+        to: LocalDate,
+        provider_id: Id.optional(),
+        block_kinds: z.array(BlockKind).min(1).optional(),
+        min_minutes: z.number().int().min(1).max(600).default(15),
+      })
+      .refine(spanWithin(14), 'to must be on or after from, at most 14 days later'),
+    z.object({ free: z.array(FreeInterval) }),
+  ),
+  list_treatment_plans: pmsTool(
+    'read',
+    'Treatment plans, optionally for one patient or in one status.',
+    z.strictObject({ patient_id: Id.optional(), status: TreatmentPlan.shape.status.optional() }),
+    z.object({ plans: z.array(TreatmentPlan) }),
+  ),
+  list_balances: pmsTool(
+    'read',
+    'Patient balances, optionally only those of at least a total in cents.',
+    z.strictObject({ min_total_cents: z.number().int().nonnegative().optional() }),
+    z.object({ balances: z.array(Balance) }),
+  ),
+  list_providers: pmsTool('read', 'The practice providers (dentists and hygienists).', z.strictObject({}), z.object({ providers: z.array(Provider) })),
+  list_operatories: pmsTool('read', 'The practice operatories (treatment rooms).', z.strictObject({}), z.object({ operatories: z.array(Operatory) })),
+  list_waitlist: pmsTool(
+    'read',
+    'Waitlist entries, optionally those naming one provider or wanting one appointment type.',
+    z.strictObject({ provider_id: Id.optional(), appointment_type: AppointmentType.optional() }),
+    z.object({ entries: z.array(WaitlistEntry) }),
+  ),
+  list_documents: pmsTool('read', "The documents on a patient's chart (titles and kinds, not bodies).", z.strictObject({ patient_id: Id }), z.object({ documents: z.array(PatientDocument) })),
+  get_document: pmsTool('read', 'One document and its text.', z.strictObject({ document_id: Id }), z.object({ document: PatientDocument, text: z.string() })),
+  list_incomplete_notes: pmsTool(
+    'read',
+    'Clinical notes still missing a signature or procedure note, optionally for one provider or dated before a day.',
+    z.strictObject({ provider_id: Id.optional(), before: LocalDate.optional() }),
+    z.object({ notes: z.array(IncompleteNote) }),
+  ),
+  check_insurance_participation: pmsTool(
+    'read',
+    'Whether the practice is in network with an insurance carrier (name matched ignoring case and accents; plan type narrows a carrier that is in network for some plans only).',
+    z.strictObject({ carrier: Text, plan_type: Insurance.shape.plan_type.optional() }),
+    z.object({ in_network: z.boolean(), carrier: z.string().nullable() }),
+  ),
+  list_changes: pmsTool(
+    'read',
+    'What changed in the practice system after a sequence number, oldest first (limit 1-500, default 200), with the head sequence at the time of the call. Page with since = the last returned seq until nothing comes back.',
+    z.strictObject({ since: z.number().int().nonnegative(), kinds: z.array(PmsChangeKind).min(1).optional(), limit: z.number().int().min(1).max(500).default(200) }),
+    z.object({ changes: z.array(PmsChange), last_seq: z.number().int().nonnegative() }),
+  ),
+  get_appointments: pmsTool(
+    'read',
+    'Appointments by id; ids that do not exist are listed in missing rather than failing the call.',
+    z.strictObject({ ids: z.array(Id).min(1).max(100) }),
+    z.object({ appointments: z.array(Appointment), missing: z.array(z.string()) }),
+  ),
+} as const;
+export type PmsToolName = keyof typeof PMS_TOOLS;
+export type PmsToolInput<N extends PmsToolName> = z.input<(typeof PMS_TOOLS)[N]['input']>;
+export type PmsToolOutput<N extends PmsToolName> = z.infer<(typeof PMS_TOOLS)[N]['output']>;

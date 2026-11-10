@@ -1,0 +1,77 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { afterEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { dentrixModule } from '../../mocks/dentrix/module.js';
+import { startMocks, type RunningMocks } from '../../mocks/harness.js';
+import { PMS_TOOLS } from './pms.js';
+
+// An independent copy of the tools FD-9's contract lists, so the registry cannot agree with itself.
+const READ_TOOLS = [
+  'get_practice',
+  'find_patient',
+  'get_patient',
+  'get_patient_overview',
+  'list_patients',
+  'list_appointments',
+  'list_schedule_blocks',
+  'get_availability',
+  'list_treatment_plans',
+  'list_balances',
+  'list_providers',
+  'list_operatories',
+  'list_waitlist',
+  'list_documents',
+  'get_document',
+  'list_incomplete_notes',
+  'check_insurance_participation',
+  'list_changes',
+  'get_appointments',
+];
+
+const entries = (): [string, (typeof PMS_TOOLS)[keyof typeof PMS_TOOLS]][] =>
+  Object.entries(PMS_TOOLS) as [string, (typeof PMS_TOOLS)[keyof typeof PMS_TOOLS]][];
+
+describe('the PMS tool contract', () => {
+  it('every read tool has an input and an output schema and a description', () => {
+    const read = entries().filter(([, t]) => t.kind === 'read');
+    expect(read.map(([name]) => name).sort()).toEqual([...READ_TOOLS].sort());
+    for (const [name, tool] of read) {
+      expect(tool.input, name).toBeInstanceOf(z.ZodObject);
+      expect(tool.output, name).toBeInstanceOf(z.ZodObject); // FD-7 returns structuredContent for plain objects only
+      expect(tool.description.trim().length, name).toBeGreaterThanOrEqual(20);
+      expect(z.toJSONSchema(tool.input, { io: 'input' }).type, name).toBe('object');
+      // the output schema is a real check: an empty object is not a valid answer
+      expect(tool.output.safeParse({}).success, name).toBe(false);
+    }
+  });
+});
+
+describe('the mock Dentrix against the contract', () => {
+  const running: RunningMocks[] = [];
+  afterEach(async () => {
+    for (const r of running.splice(0)) await r.close();
+  });
+
+  it("the mock serves exactly the contract's read tools", async () => {
+    const m = await startMocks({ modules: [dentrixModule] });
+    running.push(m);
+    const client = new Client({ name: 'test', version: '1.0.0' });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(`${m.url}/mcp/dentrix`), {
+        requestInit: { headers: { authorization: `Bearer ${m.token('dentrix')}` } },
+      }),
+    );
+    try {
+      const listed = (await client.listTools()).tools.map((t) => t.name).sort();
+      const contract = entries()
+        .filter(([, t]) => t.kind === 'read')
+        .map(([name]) => name)
+        .sort();
+      expect(listed).toEqual(contract);
+      expect(listed.length).toBeGreaterThan(0);
+    } finally {
+      await client.close();
+    }
+  });
+});
