@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M1 Practice system and channels → M2 Patients
-next: FD-97 building, FD-96 re-review, FD-29 consultant then fix; then FD-98, FD-23–FD-26 and FD-92
+next: FD-29 fix 1, FD-96 fix 2, FD-97 review; then FD-98, FD-23–FD-26 and FD-92
 tests: main · server 1286 passed | 3 todo · web 152/152 · smoke 2/2 (2026-11-10 18:59, quick gate at f760be9 after FD-21; full gate green at 288adf2)
-updated: 2026-11-10 19:02 +04
+updated: 2026-11-10 20:15 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -31,7 +31,8 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   general-purpose opus high `ab8daeea57a0d009c` 19:06: CHANGES REQUIRED — Major 1 `confirm_visit` replays a stale
   `confirm:<id>` answer after a reschedule; Major 2 a household pick never expires; minors 3–7; plants 16/16 shipped,
   20/27 extra (`review.md`). Consultant general-purpose opus xhigh `a3be679f49d70165c` dispatched 19:08 decides D1 pick
-  lifetime, D2 lock per number, D3 register disclosure, D4 refreshPatient gap → `consultant.md`; then fix 1.
+  lifetime, D2 lock per number, D3 register disclosure, D4 refreshPatient gap → `consultant.md` (19:12, see Decisions).
+  Fix 1 general-purpose opus high `ae8ac1f5f91f960be` dispatched 20:14 → `fix1-report.md`, brief `fix1-brief.md`.
 - FD-96 · Opt-out words past the 256-character guard (SEC) — worktree `agent-a7f32a925a517e40b` (branch
   `worktree-agent-a7f32a925a517e40b`), base `3dc9ba6`. Implement `a7f32a925a517e40b` done 18:36: 4 commits to `72fb583`,
   gate green (server 1313 passed | 3 todo); it removed FD-16's plant `fix2-a-keyword-length-unbounded` and times the
@@ -39,10 +40,14 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   (M1: four planted defects in the code-point walk uncaught; m1: `STOP ❤️` missed, from FD-16, put in this round; the
   code matches the old trim on every code point; 13.81 ms worst at 262,144 characters, bound 50). Fix 1 general-purpose
   opus high `aeecbe64995c368a3` done 19:06: `02ca504`, `efca475`, gate green (server 1314 passed | 3 todo). Re-review
-  general-purpose opus high `a6cdb654fcb012256` dispatched 19:08 → `rereview.md`, brief `rereview-brief.md`, plants in
-  `~/Developer/fd96-rr-plants`.
-- FD-97 · The brand kit in the web app (std) — `implementer` `a8a0bb9c22d8c5a22`, worktree `agent-a8a0bb9c22d8c5a22` (branch `worktree-agent-a8a0bb9c22d8c5a22`), base `f760be9`, dispatched 19:00 →
-  `report.md`; brief `.agents/FD-97/brief.md`.
+  general-purpose opus high `a6cdb654fcb012256` 20:07: CHANGES REQUIRED, tests only — M1 and m1 closed, 45/45 project
+  plants, but 8 of its 12 check-2 plants survive (N1 marks inside the word, N2 the selector ranges' far ends, N3 a
+  literal U+2028 in the test source); 15.39 ms worst, bound 50 (`rereview.md`; its plants in `rereview-plants/`).
+  Fix 2 (the last) general-purpose opus high `ae1194ac0443daf2d` dispatched 20:14 → `fix2-report.md`, brief `fix2-brief.md`.
+- FD-97 · The brand kit in the web app (std) — worktree `agent-a8a0bb9c22d8c5a22` (branch
+  `worktree-agent-a8a0bb9c22d8c5a22`), base `f760be9`. Implement `a8a0bb9c22d8c5a22` done 20:07: 3 commits to `97b1758`,
+  gate green (web 157/157); visual check had Patients only empty (mock CRM sync never imported in 80 s) (`report.md`).
+  Review `reviewer` `aceb054354195c5c1` dispatched 20:14 → `review.md`, brief `review-brief.md`, plants in `~/Developer/fd97-plants`.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1), FD-19 (`04e8725`), FD-16 (`57cfd9e`), FD-95 (`b226aa6`), FD-20 (`238bd2e`, then `472c47e` for its re-review's minor B), FD-22
   (`288adf2`), FD-21 (`f760be9`). Last full gate: `288adf2` (after FD-22) green 18:33 (`.agents/FD-22/full-gate.log`): server 1286
@@ -58,7 +63,7 @@ Next steps:
 3. Full gate in `~/Developer/dental-gate` after every SEC merge and every 3–4 merges (last: see Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
    first (FD-22 checked 17:34: the contract's `gate/send.ts` is `gate/gate.ts`; `auth/pins.ts` and `handover/index.ts`
-   already call `sendToNumber`, settled in its brief). In build: FD-97; FD-96 in re-review; FD-29 awaiting the consultant, then fix 1. Ready next, in order:
+   already call `sendToNumber`, settled in its brief). In build: FD-29 fix 1, FD-96 fix 2 (last); FD-97 in review. Ready next, in order:
    FD-98 (SEC): brief ready in `.agents/FD-98/brief.md`; replace `BASE_SHA` and `MERGED_UP_TO` at dispatch. Then FD-23–FD-26, FD-92 and on, by their dependencies. FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-62, FD-90–FD-95 (FD-95 added 16:44, `0da2f48`) (M4b integrated 13:4x). Next to write: M5 onward (FD-63+),
    before their dispatch. Dispatch orders for M3b, M4a and M4b are in the plan's notes.
@@ -66,13 +71,16 @@ Next steps:
    the finished app's screens through one practice day, fictional names. Version 2 (18:27) wears the brand kit and
    fixes a phone-width overflow; its parts are `p1`–`p9` in the session scratchpad's `finished/` folder. To change it from another session, read it
    by URL and publish to that `url`. Its "merged so far" list dates from FD-20's merge.
-   Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — refreshed 16:36 at the user's 16:23 request
-   (snapshot 16:33: 23 of 94 build tasks merged, FD-16 and FD-19 in fix; median finish 2026-11-11 20:47). Data script,
-   page copy and render harness in `.agents/article/` (`python3 -I .agents/article/progress-data.py <out-dir> --print`;
-   set BRANCHES to the open branches first; merged tasks come from main's `Task:` trailers). To refresh: upload the 8
-   JSON files as assets (one Artifact call each), one ArtifactData batch `update` of the eight `datasets/<id>` docs
-   (new `/_blob/<id>`, `updated`, `edit`) pinned with `if_version`, render-check with `harness/build.py`, then delete
-   the old assets. Refresh only when the user asks.
+   Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — refreshed 19:13 at the user's 19:00 request
+   (snapshot 19:09: 29 of 98 build tasks merged, 3 in flight; median finish 2026-11-11 19:27). It wears the brand look
+   (`dash/look`: our colors in both themes, a validated five-color chart order, Manrope and Plus Jakarta Sans where a
+   reader has them) with 700-weight titles. Data script, page copy and render harness in `.agents/article/`
+   (`python3 -I .agents/article/progress-data.py <out-dir> --print`; set BRANCHES to the open branches that have a gate
+   log first; merged tasks come from main's `Task:` trailers; a running consultant counts as its task's pending fix).
+   To refresh: upload the 8 JSON files as assets (one Artifact call each), then one ArtifactData batch `update` of the
+   eight `datasets/<id>` docs (new `/_blob/<id>`, `updated`, `edit`) and `files/index.html`, pinned with `if_version`;
+   render-check with `harness/build.py` first. The user declined deleting replaced assets (19:13): the 16:34 refresh's
+   8 files remain, unreferenced; leave old assets unless asked. Refresh only when the user asks.
 
 After a restart every agent listed above is dead: check `git worktree list` and each `progress.md`; keep a finished
 report, otherwise judge the partial diff in its worktree and re-dispatch or finish it.
@@ -115,9 +123,10 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-20 | Patients list, filters, record panel | done | 2026-11-10 17:20 | 2026-11-10 18:22 |
 | FD-21 | Patient page (thin) | done | 2026-11-10 18:33 | 2026-11-10 18:59 |
 | FD-95 | Mock Dentrix: lapsed patients for Dormant and Reactivation | done | 2026-11-10 17:20 | 2026-11-10 17:55 |
-| FD-96 | Opt-out words past the 256-character guard | review | 2026-11-10 18:20 | |
-| FD-97 | The brand kit in the web app: tokens, type, mark and icons | active | 2026-11-10 19:00 | |
+| FD-96 | Opt-out words past the 256-character guard | fix | 2026-11-10 18:20 | |
+| FD-97 | The brand kit in the web app: tokens, type, mark and icons | review | 2026-11-10 19:00 | |
 | FD-98 | Gate scan: provider modules reach only the registry; FD-22 re-review minors | todo | | |
+| FD-99 | refreshPatient re-reads the visits the overview left out | todo | | |
 | FD-22 | WhatsApp into conversations; the assistant trigger; fictional-mode inbound drop | done | 2026-11-10 17:34 | 2026-11-10 18:31 |
 | FD-23 | Reply-time promises in business minutes; teams and labels API | done | 2026-11-10 12:38 | 2026-11-10 13:19 |
 | FD-24 | Inbox API | todo | | |
@@ -200,6 +209,16 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   not wait on it.
 
 ## Decisions
+- 2026-11-10 19:12 · FD-29 policy, decided by the consultant in the user's place (`.agents/FD-29/consultant.md`):
+  - D1: a household pick stands while no gap between the pick, each later inbound message and now exceeds 30
+    minutes, within one practice day; `verify_identity` on a household number checks every member.
+  - D2: one verification lock per number per practice day, across its SMS, WhatsApp and voice threads.
+  - D3: `register_new_patient` once per number per practice day, counted before the Dentrix lookup.
+  - D4: a new task FD-99 (std; after FD-18 and FD-29; FD-31 waits on it) re-reads visits the overview left out.
+  - Dry-run: on a real turn read actions, `verify_identity` included, always run for real; only writes run dry, and
+    only under the draft policy. Goes into FD-30's contract.
+  - Orchestrator, for the fix: `confirm_visit` keys on the visit's current time and answers ok only when Dentrix reads
+    confirmed; `slot:book:` and `slot:move:<appointment_id>:` keys (FD-29 contract amended).
 - 2026-11-10 18:10 · The user: the brand kit in `brand-kit/` is for everything; 18:11 "adopt them for our own code u
   r not bound to the brand kit". Decided:
   - The kit's colors, gradient, type and MR mark become our tokens. We add what it lacks: status colors, dark tints,
