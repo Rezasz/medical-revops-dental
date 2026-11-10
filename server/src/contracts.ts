@@ -16,6 +16,7 @@ export * from './contracts/push.js';
 export * from './contracts/reports.js';
 export * from './contracts/practice.js';
 export * from './contracts/audit.js';
+export * from './contracts/integrations.js';
 
 import { COMMON_ROUTES, type CommonApi } from './contracts/common.js';
 import { AUTH_ROUTES, type AuthApi } from './contracts/auth.js';
@@ -28,6 +29,7 @@ import { PLAYGROUND_ROUTES, type PlaygroundApi } from './contracts/playground.js
 import { PUSH_ROUTES, type PushApi } from './contracts/push.js';
 import { REPORTS_ROUTES, type ReportsApi } from './contracts/reports.js';
 import { AUDIT_ROUTES, type AuditApi } from './contracts/audit.js';
+import { INTEGRATIONS_ROUTES, type IntegrationsApi } from './contracts/integrations.js';
 
 interface EmptyApi {}
 
@@ -47,6 +49,7 @@ export interface Api extends
   PushApi,
   ReportsApi,
   AuditApi,
+  IntegrationsApi,
   EmptyApi {}
 
 export type ApiRoute = keyof Api;
@@ -64,6 +67,7 @@ export const API_ROUTES = [
   ...PUSH_ROUTES,
   ...REPORTS_ROUTES,
   ...AUDIT_ROUTES,
+  ...INTEGRATIONS_ROUTES,
 ] as const satisfies readonly ApiRoute[];
 
 // Fails to compile if a route is in Api but missing from API_ROUTES.

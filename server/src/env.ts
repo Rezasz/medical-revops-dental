@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseSettingsKey } from './integrations/crypto.js';
 import { anyPhone, normalisePhone } from './lib/phone.js';
 
 const required = z.string().trim().min(1, 'is required');
@@ -10,6 +11,15 @@ const anyNumber = required.transform((v, ctx) => {
   ctx.addIssue({ code: 'custom', message: 'must be a phone number, e.g. +16025550123' });
   return z.NEVER;
 });
+// The message names the rule only; parseEnv prefixes the variable's name and never its value.
+const settingsKey = required.refine((v) => {
+  try {
+    parseSettingsKey(v);
+    return true;
+  } catch {
+    return false;
+  }
+}, 'must be base64 of exactly 32 bytes (openssl rand -base64 32)');
 const optional = z
   .string()
   .trim()
@@ -31,6 +41,8 @@ export const envSchema = z
     ADMIN_MOBILE: anyNumber,
     WA_BUSINESS_NUMBER: e164,
     SESSION_SECRET: required.refine((v) => v.length >= 32, 'must be at least 32 characters'),
+    /** seals the integrations store's secrets (AES-256-GCM); base64 of 32 bytes. Losing it loses every stored secret. */
+    SETTINGS_KEY: settingsKey,
     PUBLIC_URL: z.url(),
     DATA_DIR: required,
     OPENAI_API_KEY: optional,

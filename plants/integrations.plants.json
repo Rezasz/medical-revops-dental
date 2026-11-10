@@ -1,0 +1,205 @@
+[
+  {
+    "id": "seal-with-empty-aad",
+    "file": "server/src/integrations/crypto.ts",
+    "find": "  cipher.setAAD(aadBytes(aad));",
+    "replace": "  cipher.setAAD(aadBytes(''));",
+    "test": "server/src/integrations/crypto.test.ts"
+  },
+  {
+    "id": "aad-ignored-on-both-sides",
+    "file": "server/src/integrations/crypto.ts",
+    "find": "const aadBytes = (aad: string): Buffer => Buffer.from(aad, 'utf8');",
+    "replace": "const aadBytes = (_aad: string): Buffer => Buffer.alloc(0);",
+    "test": "server/src/integrations/crypto.test.ts"
+  },
+  {
+    "id": "fixed-iv",
+    "file": "server/src/integrations/crypto.ts",
+    "find": "  const iv = randomBytes(IV_BYTES);",
+    "replace": "  const iv = Buffer.alloc(IV_BYTES);",
+    "test": "server/src/integrations/crypto.test.ts"
+  },
+  {
+    "id": "settings-key-length-unchecked",
+    "file": "server/src/integrations/crypto.ts",
+    "find": "  if (key.length !== KEY_BYTES || key.toString('base64') !== b64) {",
+    "replace": "  if (key.toString('base64') !== b64) {",
+    "test": "server/src/integrations/crypto.test.ts"
+  },
+  {
+    "id": "settings-key-optional",
+    "file": "server/src/env.ts",
+    "find": "    SETTINGS_KEY: settingsKey,",
+    "replace": "    SETTINGS_KEY: optional,",
+    "test": "server/src/env.test.ts"
+  },
+  {
+    "id": "view-returns-sealed-value",
+    "file": "server/src/integrations/store.ts",
+    "find": "'SELECT name, updated_at FROM integration_secrets WHERE integration_id = ? ORDER BY name'",
+    "replace": "'SELECT name, sealed AS updated_at FROM integration_secrets WHERE integration_id = ? ORDER BY name'",
+    "test": "server/src/routes/integrations.test.ts"
+  },
+  {
+    "id": "secrets-put-admin-guard-dropped",
+    "file": "server/src/routes/integrations.ts",
+    "find": "scope.put('/api/integrations/:id/secrets/:name', admin,",
+    "replace": "scope.put('/api/integrations/:id/secrets/:name', {},",
+    "test": "server/src/routes/integrations.test.ts"
+  },
+  {
+    "id": "role-unique-index-dropped",
+    "file": "server/migrations/009_integrations.sql",
+    "find": "CREATE UNIQUE INDEX integrations_one_enabled_per_role ON integrations (kind, role)\nWHERE kind IN ('connector', 'channel') AND enabled = 1;\n",
+    "replace": "",
+    "test": "server/src/integrations/store.test.ts"
+  },
+  {
+    "id": "secrets-route-logs-body",
+    "file": "server/src/routes/integrations.ts",
+    "find": "      const body = secretBody.safeParse(req.body);",
+    "replace": "      req.log.debug({ body: req.body }, 'secret received');\n      const body = secretBody.safeParse(req.body);",
+    "test": "server/src/routes/integrations.test.ts"
+  },
+  {
+    "id": "secret-cascade-dropped",
+    "file": "server/migrations/009_integrations.sql",
+    "find": "REFERENCES integrations (id) ON DELETE CASCADE,",
+    "replace": "REFERENCES integrations (id),",
+    "test": "server/src/integrations/store.test.ts"
+  },
+  {
+    "id": "secret-name-unchecked",
+    "file": "server/src/integrations/store.ts",
+    "find": "  if (!specOf(row).secrets.includes(name)) throw new UnknownSecretError('this provider does not take that secret');",
+    "replace": "  specOf(row);",
+    "test": "server/src/integrations/store.test.ts"
+  },
+  {
+    "id": "config-not-validated",
+    "file": "server/src/integrations/store.ts",
+    "find": "  const parsed = spec.config.safeParse(config ?? {});",
+    "replace": "  const parsed = spec.config.partial().loose().safeParse(config ?? {});",
+    "test": "server/src/integrations/store.test.ts"
+  },
+  {
+    "id": "secret-set-not-audited",
+    "file": "server/src/routes/integrations.ts",
+    "find": "          recordAudit(db, { actor: auditActorOf(req.user), action: 'integration.secret_set', target: target(id), detail: { secret } });\n",
+    "replace": "",
+    "test": "server/src/routes/integrations.test.ts"
+  },
+  {
+    "id": "secret-audit-stores-value",
+    "file": "server/src/routes/integrations.ts",
+    "find": "action: 'integration.secret_set', target: target(id), detail: { secret } }",
+    "replace": "action: 'integration.secret_set', target: target(id), detail: { secret: body.data.value } }",
+    "test": "server/src/routes/integrations.test.ts"
+  },
+  {
+    "id": "tester-summary-keeps-secret",
+    "file": "server/src/integrations/testing.ts",
+    "find": "  const leaked = quotes(summary) || quotes(errorClass);",
+    "replace": "  const leaked = quotes(errorClass);",
+    "test": "server/src/routes/integrations.test.ts"
+  },
+  {
+    "id": "tester-limit-not-15s",
+    "file": "server/src/integrations/testing.ts",
+    "find": "export const TEST_TIMEOUT_MS = 15_000;",
+    "replace": "export const TEST_TIMEOUT_MS = 60_000;",
+    "test": "server/src/routes/integrations.test.ts"
+  },
+  {
+    "id": "tester-message-kept-as-class",
+    "file": "server/src/integrations/testing.ts",
+    "find": "  const name: unknown = err.name !== 'Error' ? err.name : err.constructor.name;",
+    "replace": "  const name: unknown = err.message;",
+    "test": "server/src/routes/integrations.test.ts"
+  },
+  {
+    "id": "review-admin-guard-as-prehandler",
+    "file": "server/src/routes/integrations.ts",
+    "find": "const admin = { onRequest: requireAdmin };",
+    "replace": "const admin = { preHandler: requireAdmin };",
+    "test": "server/src/routes/integrations.test.ts"
+  },
+  {
+    "id": "review-stamp-in-demo-time",
+    "file": "server/src/integrations/store.ts",
+    "find": "const stamp = (): string => new Date(realNowMs()).toISOString();",
+    "replace": "const stamp = (): string => new Date(realNowMs() + 86_400_000).toISOString();",
+    "test": "server/src/routes/integrations.test.ts"
+  },
+  {
+    "id": "tester-check-case-sensitive",
+    "file": "server/src/integrations/testing.ts",
+    "find": "pieces.some((p) => text.toLowerCase().includes(p));",
+    "replace": "pieces.some((p) => text.includes(p));",
+    "test": "server/src/integrations/testing.test.ts"
+  },
+  {
+    "id": "tester-base64-forms-unchecked",
+    "file": "server/src/integrations/testing.ts",
+    "find": "    for (const form of [value, bytes.toString('base64'), bytes.toString('base64url')]) {",
+    "replace": "    for (const form of [value]) {",
+    "test": "server/src/integrations/testing.test.ts"
+  },
+  {
+    "id": "tester-error-class-unchecked",
+    "file": "server/src/integrations/testing.ts",
+    "find": "errorClass: typeof errorClass === 'string' && !leaked ? errorClass : 'Error'",
+    "replace": "errorClass: typeof errorClass === 'string' ? errorClass : 'Error'",
+    "test": "server/src/routes/integrations.test.ts"
+  },
+  {
+    "id": "tester-non-string-summary-kept",
+    "file": "server/src/integrations/testing.ts",
+    "find": "  const kept = typeof summary === 'string' && !leaked ? { summary } : {};",
+    "replace": "  const kept = !leaked && summary !== undefined ? { summary: String(summary) } : {};",
+    "test": "server/src/integrations/testing.test.ts"
+  },
+  {
+    "id": "integration-id-reused",
+    "file": "server/migrations/009_integrations.sql",
+    "find": "  id                INTEGER PRIMARY KEY AUTOINCREMENT,",
+    "replace": "  id                INTEGER PRIMARY KEY,",
+    "test": "server/src/integrations/store.test.ts"
+  },
+  {
+    "id": "secret-lone-surrogate-accepted",
+    "file": "server/src/routes/integrations.ts",
+    "find": ".refine((v) => !LONE_SURROGATE.test(v) && !CONTROL.test(v) && v === v.trim());",
+    "replace": ".refine((v) => !CONTROL.test(v) && v === v.trim());",
+    "test": "server/src/routes/integrations.test.ts"
+  },
+  {
+    "id": "secret-edge-whitespace-accepted",
+    "file": "server/src/routes/integrations.ts",
+    "find": "!CONTROL.test(v) && v === v.trim());",
+    "replace": "!CONTROL.test(v));",
+    "test": "server/src/routes/integrations.test.ts"
+  },
+  {
+    "id": "name-bidi-controls-accepted",
+    "file": "server/src/routes/integrations.ts",
+    "find": "const NAME_FORBIDDEN = /[\\u0000-\\u001f\\u007f\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]/;",
+    "replace": "const NAME_FORBIDDEN = /[\\u0000-\\u001f\\u007f]/;",
+    "test": "server/src/routes/integrations.test.ts"
+  },
+  {
+    "id": "test-status-kept-after-secret-set",
+    "file": "server/src/integrations/store.ts",
+    "find": "  ).run(id, name, sealed, stamp());\n  markUntested(db, id);\n",
+    "replace": "  ).run(id, name, sealed, stamp());\n",
+    "test": "server/src/integrations/store.test.ts"
+  },
+  {
+    "id": "test-status-kept-after-config-change",
+    "file": "server/src/integrations/store.ts",
+    "find": "  if (config !== row.config) markUntested(db, id);\n",
+    "replace": "",
+    "test": "server/src/integrations/store.test.ts"
+  }
+]

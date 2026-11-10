@@ -11,6 +11,13 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'staff.deactivate': 'Deactivated a team member',
   'staff.activate': 'Reactivated a team member',
   'staff.pin_issue': 'Requested a new PIN',
+  'integration.create': 'Added an integration',
+  'integration.update': 'Edited an integration',
+  'integration.secret_set': 'Set a secret',
+  'integration.secret_clear': 'Cleared a secret',
+  'integration.enable': 'Turned on an integration',
+  'integration.disable': 'Turned off an integration',
+  'integration.test': 'Tested an integration',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */

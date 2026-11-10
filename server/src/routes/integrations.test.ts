@@ -1,0 +1,411 @@
+import type { InjectOptions, LightMyRequestResponse } from 'fastify';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { authCookie, buildTestApp, captureLogger, seedAgent, type TestApp } from '../../test/helpers.js';
+import { INTEGRATIONS_ROUTES, type IntegrationsResponse, type IntegrationView } from '../contracts.js';
+import { parseSettingsKey } from '../integrations/crypto.js';
+import { readSecret } from '../integrations/store.js';
+import { INTEGRATION_TESTERS } from '../integrations/testing.js';
+import { setDemoOffsetMs } from '../lib/clock.js';
+
+// A stand-in value, not a credential.
+const PLAIN = 'sk-test-PLAINTEXT-123456789';
+
+let t: TestApp | undefined;
+afterEach(async () => {
+  delete INTEGRATION_TESTERS.openai;
+  vi.useRealTimers();
+  setDemoOffsetMs(0);
+  await t?.cleanup();
+  t = undefined;
+});
+
+async function setup(overrides: Parameters<typeof buildTestApp>[0] = {}) {
+  t = await buildTestApp(overrides);
+  const admin = authCookie(t.app, t.db, { role: 'admin' });
+  const agent = seedAgent(t.db);
+  const staff = authCookie(t.app, t.db, { role: 'agent', agent_id: agent.id });
+  return { t, admin, staff };
+}
+
+type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+function call(app: TestApp, method: Method, url: string, cookie: string | null, payload?: unknown): Promise<LightMyRequestResponse> {
+  const opts: InjectOptions = { method, url, headers: cookie ? { cookie } : {} };
+  if (payload !== undefined) opts.payload = payload as InjectOptions['payload'];
+  return app.app.inject(opts);
+}
+
+async function createLlm(app: TestApp, admin: string, name = 'Main model'): Promise<IntegrationView> {
+  const res = await call(app, 'POST', '/api/integrations', admin, { kind: 'llm', provider: 'openai', name, config: {} });
+  expect(res.statusCode, res.body).toBe(200);
+  return res.json<IntegrationView>();
+}
+
+/** Every 8-character piece of the secret, so a partial echo is caught too. */
+const PIECES = Array.from({ length: PLAIN.length - 7 }, (_, i) => PLAIN.slice(i, i + 8));
+function leaks(text: string, sealed: string[] = []): string[] {
+  return [...PIECES.filter((p) => text.includes(p)), ...sealed.filter((s) => text.includes(s))];
+}
+const sealedValues = (app: TestApp) => app.db.prepare('SELECT sealed FROM integration_secrets').pluck().all() as string[];
+
+type AuditRow = { action: string; actor_kind: string; target_kind: string | null; target_id: string | null; detail: string };
+const auditRows = (app: TestApp) =>
+  app.db.prepare("SELECT action, actor_kind, target_kind, target_id, detail FROM audit_log WHERE action LIKE 'integration.%' ORDER BY id").all() as AuditRow[];
+
+describe('integrations routes', () => {
+  it('no response ever carries a secret', async () => {
+    const { t, admin } = await setup();
+    const view = await createLlm(t, admin);
+    const base = `/api/integrations/${view.id}`;
+    const responses: LightMyRequestResponse[] = [];
+    const put = await call(t, 'PUT', `${base}/secrets/api_key`, admin, { value: PLAIN });
+    expect(put.statusCode).toBe(204);
+    responses.push(put);
+    const sealed = sealedValues(t);
+    expect(sealed).toHaveLength(1);
+
+    const list = await call(t, 'GET', '/api/integrations', admin);
+    expect(list.statusCode).toBe(200);
+    expect(list.json<IntegrationsResponse>().integrations[0]?.secrets).toEqual([
+      { name: 'api_key', set: true, updated_at: expect.any(String) },
+    ]);
+    responses.push(list);
+    // Every write route, after the secret is set, and the refusals that carry the value back in.
+    responses.push(await call(t, 'PATCH', base, admin, { name: 'Renamed model' }));
+    responses.push(await call(t, 'POST', `${base}/enable`, admin));
+    responses.push(await call(t, 'POST', `${base}/disable`, admin));
+    responses.push(await call(t, 'POST', `${base}/test`, admin));
+    INTEGRATION_TESTERS.openai = async (_v, secret) => ({ ok: true, summary: `key ${secret('api_key')}` });
+    responses.push(await call(t, 'POST', `${base}/test`, admin));
+    responses.push(await call(t, 'POST', '/api/integrations', admin, { kind: 'llm', provider: 'deepinfra', name: 'Backup', config: {} }));
+    responses.push(await call(t, 'PUT', `${base}/secrets/password`, admin, { value: PLAIN }));
+    responses.push(await call(t, 'PUT', `${base}/secrets/api_key`, admin, { value: PLAIN.repeat(200) }));
+    responses.push(await call(t, 'PUT', `${base}/secrets/api_key`, admin, { value: PLAIN, extra: PLAIN }));
+    responses.push(await call(t, 'PATCH', base, admin, { config: { api_key: PLAIN } }));
+    responses.push(await call(t, 'POST', '/api/integrations', admin, { kind: 'llm', provider: 'openai', name: 'X', config: { api_key: PLAIN } }));
+    responses.push(await call(t, 'PUT', `/api/integrations/999/secrets/api_key`, admin, { value: PLAIN }));
+    // Malformed JSON: the parser's own message quotes the start of the body, so it must not reach the client.
+    for (const raw of [`{"value": ${PLAIN}}`, PLAIN, `{"value": "${PLAIN}`]) {
+      responses.push(
+        await t.app.inject({ method: 'PUT', url: `${base}/secrets/api_key`, headers: { cookie: admin, 'content-type': 'application/json' }, payload: raw }),
+      );
+    }
+    responses.push(await call(t, 'GET', '/api/integrations', admin));
+    responses.push(await call(t, 'DELETE', `${base}/secrets/api_key`, admin));
+
+    expect(responses.map((r) => r.statusCode)).toEqual([
+      204, 200, 200, 200, 200, 409, 200, 200, 400, 400, 400, 400, 400, 404, 400, 400, 400, 200, 204,
+    ]);
+    for (const res of responses) {
+      expect(leaks(res.body, sealed), `${res.statusCode} ${res.body.slice(0, 120)}`).toEqual([]);
+      expect(leaks(JSON.stringify(res.headers), sealed)).toEqual([]);
+    }
+    // The tester's summary held the key, so it was dropped rather than stored.
+    expect(t.db.prepare('SELECT last_test_summary FROM integrations WHERE id = ?').pluck().get(view.id)).toBeNull();
+  });
+
+  it('staff get 403 on every integrations route and the signed-out get 401', async () => {
+    const { t, admin, staff } = await setup();
+    const view = await createLlm(t, admin);
+    const auditBefore = auditRows(t).length;
+    const bodies: Partial<Record<string, unknown>> = {
+      'POST /api/integrations': { kind: 'llm', provider: 'deepinfra', name: 'Other', config: {} },
+      'PATCH /api/integrations/:id': { name: 'Changed' },
+      'PUT /api/integrations/:id/secrets/:name': { value: PLAIN },
+    };
+    expect(INTEGRATIONS_ROUTES.length).toBe(8);
+    for (const route of INTEGRATIONS_ROUTES) {
+      const [method, path] = route.split(' ') as [Method, string];
+      const url = path.replace(':id', String(view.id)).replace(':name', 'api_key');
+      const body = bodies[route];
+      expect((await call(t, method, url, null, body)).statusCode, `${route} signed out`).toBe(401);
+      const asStaff = await call(t, method, url, staff, body);
+      expect(asStaff.statusCode, `${route} staff`).toBe(403);
+      expect(leaks(asStaff.body)).toEqual([]);
+    }
+    // Nothing changed, and nothing was audited.
+    expect(sealedValues(t)).toEqual([]);
+    expect(auditRows(t)).toHaveLength(auditBefore);
+    const rows = await call(t, 'GET', '/api/integrations', admin);
+    expect(rows.json<IntegrationsResponse>().integrations.map((i) => [i.name, i.enabled])).toEqual([['Main model', false]]);
+    // The same walk as the admin reaches every handler (no 401, 403 or 404 from routing).
+    for (const route of INTEGRATIONS_ROUTES) {
+      const [method, path] = route.split(' ') as [Method, string];
+      const url = path.replace(':id', String(view.id)).replace(':name', 'api_key');
+      const res = await call(t, method, url, admin, bodies[route]);
+      expect([401, 403, 404], `${route} admin`).not.toContain(res.statusCode);
+    }
+  });
+
+  it('secret changes are audited by name only', async () => {
+    const { t, admin } = await setup();
+    const view = await createLlm(t, admin);
+    const base = `/api/integrations/${view.id}`;
+    expect((await call(t, 'PUT', `${base}/secrets/api_key`, admin, { value: PLAIN })).statusCode).toBe(204);
+    expect((await call(t, 'PUT', `${base}/secrets/api_key`, admin, { value: `${PLAIN}-rotated` })).statusCode).toBe(204);
+    expect((await call(t, 'DELETE', `${base}/secrets/api_key`, admin)).statusCode).toBe(204);
+    // A refused write leaves no entry.
+    expect((await call(t, 'PUT', `${base}/secrets/password`, admin, { value: PLAIN })).statusCode).toBe(400);
+    expect((await call(t, 'PATCH', base, admin, { name: 'Renamed', config: {} })).statusCode).toBe(200);
+    expect((await call(t, 'POST', `${base}/enable`, admin)).statusCode).toBe(200);
+    expect((await call(t, 'POST', `${base}/disable`, admin)).statusCode).toBe(200);
+    INTEGRATION_TESTERS.openai = async () => ({ ok: true });
+    expect((await call(t, 'POST', `${base}/test`, admin)).statusCode).toBe(200);
+
+    const target = { actor_kind: 'break_glass', target_kind: 'integration', target_id: String(view.id) };
+    expect(auditRows(t).map((r) => ({ ...r, detail: JSON.parse(r.detail) as unknown }))).toEqual([
+      { ...target, action: 'integration.create', detail: { kind: 'llm', provider: 'openai' } },
+      { ...target, action: 'integration.secret_set', detail: { secret: 'api_key' } },
+      { ...target, action: 'integration.secret_set', detail: { secret: 'api_key' } },
+      { ...target, action: 'integration.secret_clear', detail: { secret: 'api_key' } },
+      { ...target, action: 'integration.update', detail: { fields: 'name,config' } },
+      { ...target, action: 'integration.enable', detail: {} },
+      { ...target, action: 'integration.disable', detail: {} },
+      { ...target, action: 'integration.test', detail: { status: 'ok' } },
+    ]);
+    const everything = JSON.stringify(t.db.prepare('SELECT * FROM audit_log').all());
+    expect(leaks(everything)).toEqual([]);
+  });
+
+  it('nothing logged carries the secret', async () => {
+    const cap = captureLogger();
+    const { t, admin } = await setup({ log: cap.log });
+    expect(cap.log.isLevelEnabled('debug')).toBe(true);
+    const view = await createLlm(t, admin);
+    const base = `/api/integrations/${view.id}`;
+    expect((await call(t, 'PUT', `${base}/secrets/api_key`, admin, { value: PLAIN })).statusCode).toBe(204);
+    await call(t, 'PUT', `${base}/secrets/password`, admin, { value: PLAIN });
+    await call(t, 'PUT', `${base}/secrets/api_key`, admin, { value: PLAIN.repeat(200) });
+    await call(t, 'PUT', `${base}/secrets/api_key`, admin, '{"value": "' + PLAIN);
+    await call(t, 'PATCH', base, admin, { config: { api_key: PLAIN } });
+    // A tester that fails with the key in its message: only the class name is kept.
+    INTEGRATION_TESTERS.openai = async (_v, secret) => {
+      throw new TypeError(`refused ${secret('api_key') ?? ''}`);
+    };
+    const tested = await call(t, 'POST', `${base}/test`, admin);
+    expect(tested.json<IntegrationView>()).toMatchObject({ status: 'error', last_error_class: 'TypeError' });
+    const text = cap.text();
+    expect(text).toContain(`/api/integrations/${view.id}/secrets/api_key`);
+    expect(leaks(text, sealedValues(t))).toEqual([]);
+  });
+
+  it("test records ok, error class, or no_tester, and the tester's summary", async () => {
+    const { t, admin } = await setup();
+    const view = await createLlm(t, admin);
+    const url = `/api/integrations/${view.id}/test`;
+    await call(t, 'PUT', `/api/integrations/${view.id}/secrets/api_key`, admin, { value: PLAIN });
+
+    // No tester for the provider.
+    const none = await call(t, 'POST', url, admin);
+    expect(none.statusCode).toBe(409);
+    expect(none.json()).toMatchObject({ error: 'no_tester' });
+    expect(auditRows(t).filter((r) => r.action === 'integration.test')).toEqual([]);
+
+    // ok, with the tester reading the secret it needs.
+    let seen: { id: number; aborted: boolean } | null = null;
+    INTEGRATION_TESTERS.openai = async (v, secret, signal) => {
+      seen = { id: v.id, aborted: signal.aborted };
+      return secret('api_key') === PLAIN ? { ok: true, summary: '3 of 3 models available' } : { ok: false, errorClass: 'AuthError' };
+    };
+    const ok = await call(t, 'POST', url, admin);
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json<IntegrationView>()).toMatchObject({
+      status: 'ok',
+      last_error_class: null,
+      last_test_summary: '3 of 3 models available',
+      last_tested_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
+    });
+    expect(seen).toEqual({ id: view.id, aborted: false });
+
+    // A reported failure keeps its class and summary.
+    INTEGRATION_TESTERS.openai = async () => ({ ok: false, errorClass: 'AuthError', summary: '0 of 3 models available' });
+    expect((await call(t, 'POST', url, admin)).json<IntegrationView>()).toMatchObject({
+      status: 'error',
+      last_error_class: 'AuthError',
+      last_test_summary: '0 of 3 models available',
+    });
+
+    // A tester that throws: its class name, no summary.
+    INTEGRATION_TESTERS.openai = async () => {
+      throw new RangeError('out of range');
+    };
+    expect((await call(t, 'POST', url, admin)).json<IntegrationView>()).toMatchObject({
+      status: 'error',
+      last_error_class: 'RangeError',
+      last_test_summary: null,
+    });
+
+    // A summary is cut to 200 characters; an error class that is not a plain name is recorded as Error.
+    INTEGRATION_TESTERS.openai = async () => ({ ok: false, errorClass: 'not a class name!', summary: 'x'.repeat(500) });
+    const long = (await call(t, 'POST', url, admin)).json<IntegrationView>();
+    expect(long.last_error_class).toBe('Error');
+    expect(long.last_test_summary).toBe('x'.repeat(200));
+
+    // A tester that passes 15 s is stopped: its signal aborts and the result is a TimeoutError.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    let abortedBy: boolean | null = null;
+    INTEGRATION_TESTERS.openai = (_v, _s, signal) =>
+      new Promise((resolve) => {
+        signal.addEventListener('abort', () => {
+          abortedBy = true;
+          resolve({ ok: true, summary: 'too late' });
+        });
+      });
+    const pending = call(t, 'POST', url, admin);
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(abortedBy).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    // Checked before awaiting, so a missing limit fails here instead of hanging the test.
+    expect(abortedBy).toBe(true);
+    const slow = await pending;
+    vi.useRealTimers();
+    expect(slow.json<IntegrationView>()).toMatchObject({ status: 'error', last_error_class: 'TimeoutError', last_test_summary: null });
+
+    expect(auditRows(t).filter((r) => r.action === 'integration.test').map((r) => JSON.parse(r.detail) as unknown)).toEqual([
+      { status: 'ok' },
+      { status: 'error' },
+      { status: 'error' },
+      { status: 'error' },
+      { status: 'error' },
+    ]);
+    // A missing integration is 404, not no_tester.
+    expect((await call(t, 'POST', '/api/integrations/999/test', admin)).statusCode).toBe(404);
+  });
+
+  it('last_error_class never carries a secret the tester read', async () => {
+    // Alphanumeric, so it would pass the stored error-class pattern; built at run time, not a credential.
+    const value = ['Vt8', 'Standin', 'Qp31', 'Hz6'].join('');
+    const pieces = Array.from({ length: value.length - 7 }, (_, i) => value.slice(i, i + 8).toLowerCase());
+    const carries = (text: string) => pieces.some((p) => text.toLowerCase().includes(p));
+    const { t, admin } = await setup();
+    const view = await createLlm(t, admin);
+    expect((await call(t, 'PUT', `/api/integrations/${view.id}/secrets/api_key`, admin, { value })).statusCode).toBe(204);
+    const testers: Record<string, NonNullable<typeof INTEGRATION_TESTERS.openai>> = {
+      thrown: async (_v, secret) => {
+        const err = new Error('refused');
+        err.name = secret('api_key') ?? '';
+        throw err;
+      },
+      returned: async (_v, secret) => ({ ok: false, errorClass: secret('api_key') ?? '' }),
+    };
+    for (const [how, tester] of Object.entries(testers)) {
+      INTEGRATION_TESTERS.openai = tester;
+      const tested = await call(t, 'POST', `/api/integrations/${view.id}/test`, admin);
+      expect(tested.statusCode, how).toBe(200);
+      expect(tested.json<IntegrationView>().last_error_class, how).toBe('Error');
+      const list = await call(t, 'GET', '/api/integrations', admin);
+      expect(list.json<IntegrationsResponse>().integrations[0]?.last_error_class, how).toBe('Error');
+      expect(carries(tested.body), how).toBe(false);
+      expect(carries(list.body), how).toBe(false);
+    }
+  });
+
+  it('a staff body is refused before parsing, stamps are real time, and only real changes are audited', async () => {
+    const { t, admin, staff } = await setup();
+    // Decision 6: a demo-time jump moves no stamp.
+    setDemoOffsetMs(3 * 86_400_000);
+    const before = Date.now();
+    const view = await createLlm(t, admin);
+    const base = `/api/integrations/${view.id}`;
+
+    // Decision 4: the guard runs before the body parser, so a malformed body from staff is 403, not 400.
+    for (const route of INTEGRATIONS_ROUTES) {
+      const [method, path] = route.split(' ') as [Method, string];
+      const url = path.replace(':id', String(view.id)).replace(':name', 'api_key');
+      const res = await t.app.inject({
+        method,
+        url,
+        headers: { cookie: staff, 'content-type': 'application/json' },
+        payload: `{"value": "${PLAIN}`,
+      });
+      expect(res.statusCode, `${route} staff malformed`).toBe(403);
+    }
+
+    // Decision 11: only a real change is audited.
+    expect((await call(t, 'POST', `${base}/disable`, admin)).statusCode).toBe(200);
+    expect((await call(t, 'DELETE', `${base}/secrets/api_key`, admin)).statusCode).toBe(204);
+    expect((await call(t, 'POST', `${base}/enable`, admin)).statusCode).toBe(200);
+    expect((await call(t, 'POST', `${base}/enable`, admin)).statusCode).toBe(200);
+    expect((await call(t, 'PUT', `${base}/secrets/api_key`, admin, { value: PLAIN })).statusCode).toBe(204);
+    INTEGRATION_TESTERS.openai = async () => ({ ok: true });
+    expect((await call(t, 'POST', `${base}/test`, admin)).statusCode).toBe(200);
+    const after = Date.now();
+    expect(auditRows(t).map((r) => r.action)).toEqual(['integration.create', 'integration.enable', 'integration.secret_set', 'integration.test']);
+
+    const row = t.db.prepare('SELECT created_at, updated_at, last_tested_at FROM integrations WHERE id = ?').get(view.id) as Record<string, string>;
+    const secretStamps = t.db.prepare('SELECT updated_at FROM integration_secrets').pluck().all() as string[];
+    const auditStamps = t.db.prepare("SELECT at FROM audit_log WHERE action LIKE 'integration.%'").pluck().all() as string[];
+    const stamps = { ...row, ...Object.fromEntries(secretStamps.map((s, i) => [`secret ${i}`, s])), ...Object.fromEntries(auditStamps.map((s, i) => [`audit ${i}`, s])) };
+    expect(Object.keys(stamps)).toHaveLength(3 + 1 + 4);
+    for (const [what, stamp] of Object.entries(stamps)) {
+      const ms = Date.parse(stamp);
+      expect(ms >= before && ms <= after, `${what} ${stamp} outside real time`).toBe(true);
+    }
+  });
+
+  it('names with control or bidi-control characters are refused on create and rename', async () => {
+    const { t, admin } = await setup();
+    const view = await createLlm(t, admin);
+    const refused = [
+      'Main\u0000model',
+      'Main\nmodel',
+      'Main\tmodel',
+      'Main model\r',
+      'Main\u001fmodel',
+      'Main\u007fmodel',
+      '‮ledom niaM',
+      'Main‎model',
+      'Main‏model',
+      'Main‪model',
+      'Main‬model',
+      'Main⁦model',
+      'Main⁩model',
+    ];
+    for (const name of refused) {
+      const label = JSON.stringify(name);
+      const created = await call(t, 'POST', '/api/integrations', admin, { kind: 'llm', provider: 'deepinfra', name, config: {} });
+      expect(created.statusCode, `create ${label}`).toBe(400);
+      expect(created.json(), `create ${label}`).toEqual({ error: 'invalid_request', message: 'invalid: name' });
+      const renamed = await call(t, 'PATCH', `/api/integrations/${view.id}`, admin, { name });
+      expect(renamed.statusCode, `rename ${label}`).toBe(400);
+      expect(renamed.json(), `rename ${label}`).toEqual({ error: 'invalid_request', message: 'invalid: name' });
+    }
+    const list = await call(t, 'GET', '/api/integrations', admin);
+    expect(list.json<IntegrationsResponse>().integrations.map((i) => i.name)).toEqual(['Main model']);
+    // Ordinary names, accents and inner spaces included, still work.
+    expect((await call(t, 'PATCH', `/api/integrations/${view.id}`, admin, { name: 'Modèle principal 2' })).statusCode).toBe(200);
+    expect((await call(t, 'POST', '/api/integrations', admin, { kind: 'llm', provider: 'deepinfra', name: 'Backup model', config: {} })).statusCode).toBe(200);
+  });
+
+  it('secret values must be well-formed text with no control characters or edge whitespace', async () => {
+    const { t, admin } = await setup();
+    const view = await createLlm(t, admin);
+    const url = `/api/integrations/${view.id}/secrets/api_key`;
+    const refused: Record<string, string> = {
+      'lone high surrogate': `${PLAIN}\ud800`,
+      'lone low surrogate': `\udc00${PLAIN}`,
+      nul: `${PLAIN}\u0000x`,
+      'inner tab': `Bearer\t${PLAIN}`,
+      'trailing newline': `${PLAIN}\n`,
+      'unit separator': `${PLAIN}\u001f`,
+      delete: `${PLAIN}\u007f`,
+      'leading space': ` ${PLAIN}`,
+      'trailing space': `${PLAIN} `,
+      'leading no-break space': ` ${PLAIN}`,
+      'whitespace only': '   ',
+      empty: '',
+      'over 4096': 'a'.repeat(4097),
+    };
+    for (const [what, value] of Object.entries(refused)) {
+      const res = await call(t, 'PUT', url, admin, { value });
+      expect(res.statusCode, what).toBe(400);
+      expect(res.json(), what).toEqual({ error: 'invalid_request', message: 'invalid: value' });
+    }
+    expect(sealedValues(t)).toEqual([]);
+
+    const key = parseSettingsKey(t.deps.env.SETTINGS_KEY);
+    for (const value of [`Bearer ${PLAIN}`, 'a'.repeat(4096), `${PLAIN}\u{1f9b7}`]) {
+      expect((await call(t, 'PUT', url, admin, { value })).statusCode, value.slice(0, 12)).toBe(204);
+      expect(readSecret(t.db, key, view.id, 'api_key') === value, value.slice(0, 12)).toBe(true);
+    }
+  });
+});

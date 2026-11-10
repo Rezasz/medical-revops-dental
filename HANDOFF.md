@@ -3,7 +3,7 @@ status: active
 phase: FD · M0 Foundation
 next: FD-6 and FD-11 (SEC) in re-review · then FD-12, FD-14, FD-90
 tests: main · server 908 passed | 3 todo · web 109/109 · smoke 2/2 (2026-11-10 10:54, quick gate after FD-5)
-updated: 2026-11-10 11:42 +04
+updated: 2026-11-10 11:45 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -36,15 +36,17 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   gate green, report `.agents/FD-11/report.md` (222,573 tokens, 93 tool uses, 15.5 min). SEC review `af09230bd519ba6f5` 11:26: CHANGES
   REQUIRED (M1 a plant no test can catch, M2 tester output can carry a secret; plants 17/18), decision at the end of
   `.agents/FD-11/review.md`. Fix 1 `a25facfedecc6897a` done 11:36: 9 commits to `954c6e6`, gate green (server 939 passed | 3 todo,
-  web 109, smoke 2), plants 29 (`fix1-report.md`). SEC re-review (general-purpose opus high) id `ad0e7f2d16fabcc1a`, dispatched 11:36 →
-  `rereview.md`. FD-6 and FD-11 both add `AUDIT_ACTIONS` and labels
+  web 109, smoke 2), plants 29 (`fix1-report.md`). SEC re-review `ad0e7f2d16fabcc1a` 11:43: APPROVED (plants 31/31; minors m-a, m-b, m-c and a
+  base64-offset note go to FD-12's contract, decision at the end of `rereview.md`). Squash-merging 11:45, quick gate →
+  `merge-gate.log`. FD-6 and FD-11 both add `AUDIT_ACTIONS` and labels
   lines and edit `.env.example` (not on the union driver): resolve by keeping both at the second merge.
 - M4a contract drafts (FD-93, FD-44–FD-50, FD-61) — consultant (general-purpose opus xhigh) id `a3d879fc176c8d6b7`, dispatched 11:42; no git, no
   tracked files; drafts `.agents/FD-N/contract-draft.md`, calls `.agents/M4a-contracts/decisions.md`. M4b (FD-51, FD-52,
   FD-54–FD-60, FD-62) follows once these are in the plan.
   Trial merge of both on `ac785f9` (11:19, throwaway, removed): no conflicts, no `agents` line back; typecheck and
-  tests green (server 946 passed | 3 todo, web 113/113, smoke 2/2). At the second merge, also add
-  `...INTEGRATIONS_ROUTES` to `routes/staff.test.ts`'s `ADMIN_ONLY`, and a `SETTINGS_KEY` row to README's env table.
+  tests green (server 946 passed | 3 todo, web 113/113, smoke 2/2). FD-11 merges first. At FD-6's merge, add FD-11's
+  8 routes to `server/test/access.ts` ADMIN_ONLY, one per line; keep both sides in README's env table (FD-11's
+  `SETTINGS_KEY` row, FD-6's `INSTALL_PROFILE` row and recovery line), `AUDIT_ACTIONS`, labels and `.env.example`.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`). Last full gate:
   `b8f14f6` green 10:55 (`.agents/FD-5/full-gate.log`). Merges since the last full gate: 0.

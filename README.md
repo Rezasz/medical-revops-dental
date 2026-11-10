@@ -44,6 +44,7 @@ without printing any values. `.env` is never committed, and `.env.example` ships
 | `ADMIN_MOBILE` | The admin's own WhatsApp; it receives "Needs agent" alerts. Any number, written any way (`+971…`, `00971…`, `050…`); one the phone library does not know is kept as `+` and its digits |
 | `WA_BUSINESS_NUMBER` | The dedicated business WhatsApp in E.164, linked under Settings → My WhatsApp |
 | `SESSION_SECRET` | At least 32 random characters (`openssl rand -base64 48`); it signs session cookies |
+| `SETTINGS_KEY` | Required: base64 of exactly 32 random bytes (`openssl rand -base64 32`); it seals integration secrets (AES-256-GCM). Losing or changing it makes every stored secret unreadable |
 | `PUBLIC_URL` | `https://prima.qualibot.pro`, used in PIN and handover messages |
 | `DATA_DIR` | Holds `lead-desk.sqlite` and the WhatsApp auth folders (`/data` in Docker) |
 | `OPENAI_API_KEY`, `DEEPINFRA_API_KEY` | The key of the chosen provider is required; the other may be blank |

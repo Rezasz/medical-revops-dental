@@ -9,6 +9,7 @@ const valid = {
   ADMIN_MOBILE: '+16025550123',
   WA_BUSINESS_NUMBER: '+16025550124',
   SESSION_SECRET: 'x'.repeat(40),
+  SETTINGS_KEY: Buffer.alloc(32, 3).toString('base64'),
   PUBLIC_URL: 'https://prima.qualibot.pro',
   DATA_DIR: '/data',
   OPENAI_API_KEY: 'sk-1',
@@ -109,6 +110,34 @@ describe('parseEnv', () => {
     const blank = parseEnv({ ...valid, MCP_TOOLS: '' });
     expect(blank.ok && blank.env.MCP_TOOLS).toBeUndefined();
     expect(parseEnv({ ...valid, MCP_TOOLS: 'search_listings' }).ok).toBe(false);
+  });
+
+  it('SETTINGS_KEY is required and must decode to 32 bytes', () => {
+    const { SETTINGS_KEY: _k, ...rest } = valid;
+    const missing = parseEnv(rest);
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) expect(missing.problems).toContain('SETTINGS_KEY is missing');
+    const blank = parseEnv({ ...valid, SETTINGS_KEY: '' });
+    expect(!blank.ok && blank.problems).toContain('SETTINGS_KEY is missing');
+    for (const n of [31, 33, 16]) {
+      const value = Buffer.alloc(n, 9).toString('base64');
+      const r = parseEnv({ ...valid, SETTINGS_KEY: value });
+      expect(r.ok, `${n} bytes`).toBe(false);
+      if (r.ok) continue;
+      // The problem names the variable and never echoes it.
+      expect(r.problems.some((p) => p.startsWith('SETTINGS_KEY ')), `${n} bytes`).toBe(true);
+      expect(r.problems.join(' ')).not.toContain(value);
+    }
+    const junk = parseEnv({ ...valid, SETTINGS_KEY: 'not-base64-at-all-but-long-enough-to-pass-a-length-check' });
+    expect(junk.ok).toBe(false);
+    if (!junk.ok) expect(junk.problems.join(' ')).not.toContain('not-base64');
+    const ok = parseEnv(valid);
+    expect(ok.ok && ok.env.SETTINGS_KEY).toBe(valid.SETTINGS_KEY);
+    // .env.example lists it blank, with how to make one.
+    const example = readFileSync(fileURLToPath(new URL('../../.env.example', import.meta.url)), 'utf8').split('\n');
+    const at = example.indexOf('SETTINGS_KEY=');
+    expect(at, 'SETTINGS_KEY= is listed blank').toBeGreaterThan(0);
+    expect(example[at - 1]).toContain('openssl rand -base64 32');
   });
 
   it('rejects malformed MCP_SERVERS', () => {

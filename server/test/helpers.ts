@@ -51,6 +51,9 @@ import type { Env } from '../src/env.js';
 
 // ───────────── env, db, logger ─────────────
 
+/** A fixed SETTINGS_KEY for tests (base64 of 32 bytes): a test value, never a production key. */
+export const TEST_SETTINGS_KEY = Buffer.alloc(32, 0x5a).toString('base64');
+
 export function testEnv(overrides: Partial<Env> = {}): Env {
   return {
     NODE_ENV: 'test',
@@ -60,6 +63,7 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
     ADMIN_MOBILE: '+971500000001',
     WA_BUSINESS_NUMBER: '+971500000002',
     SESSION_SECRET: 'test-session-secret-that-is-long-enough-0123456789',
+    SETTINGS_KEY: TEST_SETTINGS_KEY,
     PUBLIC_URL: 'https://prima.example.test',
     DATA_DIR: join(tmpdir(), 'lead-desk-test-unused'),
     OPENAI_API_KEY: 'sk-test',

@@ -16,6 +16,13 @@ export const AUDIT_ACTIONS = {
   'staff.deactivate': [],
   'staff.activate': [],
   'staff.pin_issue': [],
+  'integration.create': ['kind', 'provider'],
+  'integration.update': ['fields'], // comma list of field names
+  'integration.secret_set': ['secret'], // the secret's name, never its value
+  'integration.secret_clear': ['secret'],
+  'integration.enable': [],
+  'integration.disable': [],
+  'integration.test': ['status'], // ok | error
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;
