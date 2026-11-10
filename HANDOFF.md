@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M0 Foundation
-next: FD-6 and FD-11 (SEC) in fix round 1 · M3b contracts drafting
+next: FD-6 and FD-11 (SEC) in re-review · then FD-12, FD-14, FD-90
 tests: main · server 908 passed | 3 todo · web 109/109 · smoke 2/2 (2026-11-10 10:54, quick gate after FD-5)
-updated: 2026-11-10 11:39 +04
+updated: 2026-11-10 11:41 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -31,7 +31,7 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   (M1 the seed's number-conflict path untested; plants staff 11/11, audit 19/19, the reviewer's seed plant missed),
   decision at the end of `.agents/FD-6/review.md`. Fix 1 `ad7ad5764860f1994` done 11:39: 6 commits to `30397b8`, gate green
   (server 933 passed | 3 todo, web 113, smoke 2), plants staff 14 + audit 19 (`fix1-report.md`). SEC re-review
-  (general-purpose opus high) dispatching 11:39 → `rereview.md`.
+  (general-purpose opus high) id `aeadf5df269ee70b6`, dispatched 11:39 → `rereview.md`.
 - FD-11 · Encrypted integrations store (SEC) — implementer `abc9ae320dd319e24` done 11:12: 3 commits to `b0c51d2`,
   gate green, report `.agents/FD-11/report.md` (222,573 tokens, 93 tool uses, 15.5 min). SEC review `af09230bd519ba6f5` 11:26: CHANGES
   REQUIRED (M1 a plant no test can catch, M2 tester output can carry a secret; plants 17/18), decision at the end of
@@ -42,9 +42,6 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   Trial merge of both on `ac785f9` (11:19, throwaway, removed): no conflicts, no `agents` line back; typecheck and
   tests green (server 946 passed | 3 todo, web 113/113, smoke 2/2). At the second merge, also add
   `...INTEGRATIONS_ROUTES` to `routes/staff.test.ts`'s `ADMIN_ONLY`, and a `SETTINGS_KEY` row to README's env table.
-- M3b contract drafts FD-37–FD-43 — consultant (general-purpose opus xhigh) id `a02aa6b6192855e8a`, dispatched 11:10; no git, no tracked files;
-  drafts `.agents/FD-N/contract-draft.md`, calls and amendments `.agents/M3b-contracts/decisions.md`, progress
-  `.agents/M3b-contracts/progress.md`. I review each draft before it goes into the plan.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`). Last full gate:
   `b8f14f6` green 10:55 (`.agents/FD-5/full-gate.log`). Merges since the last full gate: 0.
@@ -61,7 +58,9 @@ Next steps:
    first): FD-6 and FD-11 after FD-5; FD-90 and FD-14 after FD-6; FD-12 after FD-9 + FD-11; FD-17 after FD-10 +
    FD-13; FD-28 after FD-12; FD-15 after FD-11, FD-12, FD-13, FD-14; FD-18 after FD-10, FD-12, FD-91; then FD-16,
    FD-19–FD-26, FD-92 and on by their dependencies.
-5. Contracts in the plan: FD-1–FD-36, FD-53, FD-90, FD-91, FD-92. Next to write, in dispatch order: FD-37 onward (M3b).
+5. Contracts in the plan: FD-1–FD-43, FD-53, FD-90, FD-91, FD-92, FD-94. Next to write, in dispatch order: FD-93, then
+   M4 (FD-44 onward). M3b dispatch order (consultant): FD-37, FD-38, FD-41, FD-42 and FD-93 together, then FD-39, FD-40,
+   FD-43; FD-94 after FD-41; FD-42 may go as soon as FD-34 merges.
 6. Progress article https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW — published 08:00 (snapshot 07:59, FD-4 merged).
    Data script and page in `.agents/article/` (`python3 -I .agents/article/progress-data.py <out-dir> --print`; update
    its BRANCHES / MERGED_CODE first). To refresh: upload the 8 JSON files as assets, `set` each `datasets/<id>` with the
@@ -126,9 +125,11 @@ copies whose `.git` files point at Prima's repository: never run git inside them
 | FD-38 | Guardrails screen | todo | | |
 | FD-39 | Knowledge documents and retrieval | todo | | |
 | FD-40 | Assistant setup screen and setup score | todo | | |
-| FD-41 | Teams, labels, macros, routing rules and promise settings | todo | | |
+| FD-41 | Teams, labels, routing, reply-time promises and callback hours | todo | | |
 | FD-42 | Test cases and suites | todo | | |
 | FD-43 | Language switch gated by detector coverage and a passing suite | todo | | |
+| FD-93 | Guardrail lexicon pass (FD-27 carry-overs) | todo | | |
+| FD-94 | Macros | todo | | |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | todo | | |
 | FD-45 | Workflows pages with live diagrams | todo | | |
 | FD-46 | Cadence editor (blank or copy, code-defined audiences) and runs view | todo | | |
@@ -187,24 +188,18 @@ copies whose `.git` files point at Prima's repository: never run git inside them
   not wait on it.
 
 ## Decisions
-- 2026-11-10 05:19–06:12 · Spec-phase decisions (user and consultant): the pivot to a dental product, Atlantic
-  alone, the CRM synced from Dentrix, channels, build order and autonomous mode, the design-handoff scope, the
-  consultant's design verdict (binding MUST changes) and builder-check answers. They are in the spec (§9, §11,
-  §11.1); full text moved to `docs/handoff-archive.md` (2026-11-10 08:09).
-- 2026-11-10 06:32 · Plan (my calls): 89 tasks FD-1…FD-89 with a risk class each. The weekly block template lives in
-  mock Dentrix (PMS tool `list_schedule_blocks`; emergency blocks carry `hold_until`, seeded 13:00) — the app keeps
-  appointment-type rules (spec §6.7 updated). The practice is open Mon–Fri, matching the Mon–Fri huddle. FD-1 removes
-  only the real-estate integrations; lead sources and the leads core stay until FD-22 retires them. The
-  planted-defect runner is part of the server build (`node server/dist/devtools/run-plants.js`), so it is
-  type-checked.
-
+- Earlier decisions (spec phase, plan, FD-5 and FD-53 rounds, the FD-31–FD-36 contracts) are in
+  `docs/handoff-archive.md`, newest move first.
 - 2026-11-10 08:25 · Vitest keeps compiled test files in `node_modules/.vitest-cache`, keyed by the file's own content:
   a template dynamic import over a folder is globbed at compile time, so a file added later is "unknown" until the
   test file changes. Folder-scanning tests import by file URL at run time (`75fea26`); new ones must too.
-
-- 11:36 · The FD-35 and FD-36 contract decisions moved to the archive (both contracts are in the plan).
-- 11:11 · FD-5 and FD-53 notes (both merged) and the FD-34 contract decision moved to the archive.
-- 2026-11-10 10:41 · FD-31, FD-32 (and at 11:00 FD-33) contract decisions moved to `docs/handoff-archive.md` (their contracts carry them).
+- 2026-11-10 11:41 · M3b contracts (the consultant's calls, accepted; `.agents/M3b-contracts/decisions.md`): every
+  Assistant write is admin-only (scenario steps decide Dentrix writes); a suite run proves only the setup fingerprint it
+  ran on; a language switches on only when the code checks cover it and every suite tagged with it (≥ 5 cases, one
+  emergency, one money) passed on the current setup; knowledge on SQLite FTS5 (checked in the bundled build), no URL
+  fetching; routing is a read-only board (a rules engine is deferred); macros never send. FD-41 splits off FD-94
+  (macros, migration 021); new SEC task FD-93 takes the FD-27 lexicon carry-overs. Migrations 019 FD-42, 020 FD-39.
+  Amendments A1–A9 to FD-30, FD-34, FD-92 and the notes, A5 included: the after-hours greeting is sent while closed.
 
 ## Follow-ups
 - FD-6 review Q1: pushes addressed to "admin" reach only the owner's devices, not staff admins' (fails closed;

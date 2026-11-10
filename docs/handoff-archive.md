@@ -2,6 +2,24 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-10 11:41: the spec-phase and plan decisions (carried by the spec and the plan) and three pointer lines
+
+### Decisions
+
+- 2026-11-10 05:19–06:12 · Spec-phase decisions (user and consultant): the pivot to a dental product, Atlantic
+  alone, the CRM synced from Dentrix, channels, build order and autonomous mode, the design-handoff scope, the
+  consultant's design verdict (binding MUST changes) and builder-check answers. They are in the spec (§9, §11,
+  §11.1); full text moved to `docs/handoff-archive.md` (2026-11-10 08:09).
+- 2026-11-10 06:32 · Plan (my calls): 89 tasks FD-1…FD-89 with a risk class each. The weekly block template lives in
+  mock Dentrix (PMS tool `list_schedule_blocks`; emergency blocks carry `hold_until`, seeded 13:00) — the app keeps
+  appointment-type rules (spec §6.7 updated). The practice is open Mon–Fri, matching the Mon–Fri huddle. FD-1 removes
+  only the real-estate integrations; lead sources and the leads core stay until FD-22 retires them. The
+  planted-defect runner is part of the server build (`node server/dist/devtools/run-plants.js`), so it is
+  type-checked.
+- 11:36 · The FD-35 and FD-36 contract decisions moved to the archive (both contracts are in the plan).
+- 11:11 · FD-5 and FD-53 notes (both merged) and the FD-34 contract decision moved to the archive.
+- 2026-11-10 10:41 · FD-31, FD-32 (and at 11:00 FD-33) contract decisions moved to `docs/handoff-archive.md` (their contracts carry them).
+
 ## Moved 2026-11-10 11:36: the FD-35 and FD-36 decisions, now carried by their contracts
 
 ### Decisions
