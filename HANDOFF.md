@@ -3,7 +3,7 @@ status: active
 phase: FD · M1 Practice system and channels → M2 Patients
 next: FD-92 fix 1, FD-99 review running; M7 consultants; then FD-101, FD-30, FD-25, FD-26, FD-98
 tests: main · server 1382 passed | 3 todo · web 159/159 · smoke 2/2 (2026-11-10 22:31, full gate at 3aa28a1)
-updated: 2026-11-10 22:34 +04
+updated: 2026-11-10 22:46 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -26,7 +26,8 @@ reuse-map.md).
 
 In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
 - M7 contracts · two consultants, general-purpose opus xhigh, dispatched 22:11: M7a (FD-78, FD-79, FD-80, FD-84,
-  FD-87; migrations 052–057) `ac8990a8baf11e744` and M7b (FD-81, FD-82, FD-83, FD-85, FD-86, FD-88; migrations 058–063)
+  FD-87; migrations 052–057) `ac8990a8baf11e744` (still drafting; new ids FD-102–FD-105) and M7b, done 22:46 (6 drafts,
+  migration 058, 8 questions; `.agents/M7b-contracts/handback.md`), (FD-81, FD-82, FD-83, FD-85, FD-86, FD-88; migrations 058–063)
   `af89d903f4c4d8d5c` → `.agents/FD-N/contract-draft.md` and `.agents/M7{a,b}-contracts/decisions.md`; briefs
   `.agents/M7{a,b}-contracts/brief.md` (part + `.agents/M7-shared.md`). Then integrate both into the plan. M5 is in the
   plan (`7b5f2da`).
@@ -34,7 +35,10 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   commits, −9,706 lines). Review `aa56f5495fd8ea29b` 22:23 CHANGES REQUIRED (`review.md`): no data loss, no key into a
   dropped table, rollback sound, kept paths boot, shipped plants 57/57, its own 10/12. Major: the Patients page lost
   its search box and chips styles with `leads.css`; minors: the tool call's 400 unpinned, two stale Settings strings.
-  Fix 1 (SEC) general-purpose opus high `a54bb9398587db5f0` dispatched 22:34 in the worktree → `fix1-report.md`, brief
+  Fix 1 (SEC) general-purpose opus high `a54bb9398587db5f0` done 22:44: 6 commits to `52b0659` (styles restored in
+  `patients.css`, screens checked; four tests and seven plants; gate green, server 1100 passed | 3 todo, web 109/109).
+  Re-review (SEC) general-purpose opus high `PENDING-92rr` dispatched 22:46 → `rereview.md`, brief `rereview-brief.md`,
+  plants in `~/Developer/fd92-rr-plants`. Fix 1 was dispatched 22:34 in the worktree → `fix1-report.md`, brief
   `fix1-brief.md` (also R11, the runner's rollback test, and the last "Lead Desk" copy), screens in `screens/`. At
   merge, `plants/connectors.plants.json` conflicts with main's `c0d1c04` (`routes-forget-reload`): take FD-92's file.
   Never at once with FD-98.
@@ -58,8 +62,8 @@ Next steps:
 4. Dispatch as dependencies merge, at most 3 build-running agents. Re-read each contract's file map against main
    first (FD-22 checked 17:34: the contract's `gate/send.ts` is `gate/gate.ts`; `auth/pins.ts` and `handover/index.ts`
    already call `sendToNumber`, settled in its brief). In build: FD-92 (fix 1), FD-99 (review). Ready next, in order:
-   - FD-101 (SEC, contract in the plan `6fda769`) after FD-99 merges: one brief from FD-99's, `implementer` is not
-     enough for SEC, so general-purpose opus high; its review runs the new crm plants.
+   - FD-101 (SEC, contract `6fda769`) after FD-99 merges. Brief drafted 22:36 in `.agents/FD-101/brief.md` (fill
+     `BASE_SHA`, `MERGED_UP_TO`; `contract.md` extracted): general-purpose opus high with its own worktree.
    - FD-30 (SEC, Demo 1 path) after FD-92 and FD-101 merge (FD-29 and FD-100 are in). Brief drafted 21:3x in `.agents/FD-30/brief.md`, with
      `notes.md` (its three note entries). At dispatch: re-extract `contract.md` from the plan (it carries E1–E3, FD-24's
      approval race, `identify` before a draft's actions, and the shared-number staff link: `9ab486a`, `e830065`); fill `BASE_SHA`, `MERGED_UP_TO`, `PRE92_SHA` (the parent
