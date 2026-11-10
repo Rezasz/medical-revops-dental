@@ -34,13 +34,13 @@ In flight (worktree `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`
   commits, −9,706 lines). Review `aa56f5495fd8ea29b` 22:23 CHANGES REQUIRED (`review.md`): no data loss, no key into a
   dropped table, rollback sound, kept paths boot, shipped plants 57/57, its own 10/12. Major: the Patients page lost
   its search box and chips styles with `leads.css`; minors: the tool call's 400 unpinned, two stale Settings strings.
-  Fix 1 (SEC) general-purpose opus high `PENDING-92f1` dispatched 22:34 in the worktree → `fix1-report.md`, brief
+  Fix 1 (SEC) general-purpose opus high `a54bb9398587db5f0` dispatched 22:34 in the worktree → `fix1-report.md`, brief
   `fix1-brief.md` (also R11, the runner's rollback test, and the last "Lead Desk" copy), screens in `screens/`. At
   merge, `plants/connectors.plants.json` conflicts with main's `c0d1c04` (`routes-forget-reload`): take FD-92's file.
   Never at once with FD-98.
 - FD-99 · refreshPatient re-reads the visits the overview left out (std) — worktree `agent-acc6c2c439dc801e6`, base
   `fe601d7`. Implement `acc6c2c439dc801e6` done 22:25: `1c14bde` (1 commit, 4 tests and 4 plants; gate green, server
-  1382 passed | 3 todo) (`report.md`). Review (std) `reviewer` `PENDING-99r` dispatched 22:34 → `review.md`, brief
+  1382 passed | 3 todo) (`report.md`). Review (std) `reviewer` `ae7d92e7d23b12fc8` dispatched 22:34 → `review.md`, brief
   `review-brief.md`, plants in `~/Developer/fd99-plants`. FD-101 follows it in `crm/store.ts`.
 - Merged (merge notes: `docs/handoff-archive.md`, the merge commits and `.agents/FD-N/merge-gate.log`): FD-8, FD-1,
   FD-2, FD-4, FD-3, FD-7, FD-9, FD-91, FD-13 (`1227e0d`), FD-27 (`585437d`), FD-10 (`487c1dc`), FD-53 (`4e98d4e`), FD-17 (`009fe87`), FD-5 (`b8f14f6`), FD-11 (`816bf8d`), FD-6 (`b2d8763`), FD-14 (`5751261`), FD-90 (`2e8db19`), FD-23 (`2765ada`), FD-12 (`5220d85`), FD-28 (`d040e57`, then `33db86c` for its re-review's minor 1), FD-15 (`3c96983`), FD-18 (`aa26735`, then `1033d4b` for its re-review 2's minor 1), FD-19 (`04e8725`), FD-16 (`57cfd9e`), FD-95 (`b226aa6`), FD-20 (`238bd2e`, then `472c47e` for its re-review's minor B), FD-22
