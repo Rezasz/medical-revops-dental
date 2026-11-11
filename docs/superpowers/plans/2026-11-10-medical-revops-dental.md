@@ -15094,6 +15094,10 @@ export function categoryOf(v: IntegrationView): IntegrationCategory;
     timeout (20 s). In fictional mode it dials only allowlisted numbers.
   - A real ads platform implements FD-73's `ADS_TOOLS`, with its lead webhook mapped to `AdLead`.
   - Real SMS needs 10DLC registration.
+  - A real email provider needs, first, a guard so that a patient's reply that quotes the practice's own 911 message
+    (its "trouble breathing" is in `EN_EMERGENCY`), or keeps an earlier emergency's `Re:` subject, is not a new
+    emergency. In the mock each such reply re-routes Clinical urgent and re-sends the 911 at most once an hour
+    (FD-109 item 8c). (Consultant 3's note; PM consult 23.)
   - `SITE_HOST` needs DNS and TLS (FD-88).
 - **Limits** (as FD-11's routes):
   - secrets 1–4096 characters;
