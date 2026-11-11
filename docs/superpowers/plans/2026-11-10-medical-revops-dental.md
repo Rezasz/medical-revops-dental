@@ -5936,7 +5936,11 @@ Only the language model is replaced, by a script. This task's tests, its manual 
   - Without a key, say so. The orchestrator runs this step once the key is in.
 - **Milestone gate** (the orchestrator, after the merge). In `~/Developer/dental-gate`, on the merged commit:
   - run `pnpm -r typecheck && pnpm -r build && pnpm -r test`;
-  - run every `plants/*.plants.json` through FD-27's runner, and expect every plant caught;
+  - run every `plants/*.plants.json` through FD-27's runner, and expect every plant caught. The files may run in
+    two throwaway detached worktrees at once, split by the pre-run's measured minutes, and may start on main once
+    FD-31, FD-35, FD-110 and FD-111 have merged. That run counts for the merged commit when `git diff --quiet <its
+    commit> <the merged commit> -- server web plants package.json pnpm-lock.yaml pnpm-workspace.yaml` holds,
+    logged beside it; otherwise every file runs again on the merged commit (PM consult 17);
   - save the output to `.agents/FD-36/milestone-gate.log`.
   
   M3a is done when the gate and the manual run are both green. The milestone gate runs on main once FD-36, FD-31,
@@ -16679,7 +16683,8 @@ Cross-task facts found while writing the contracts above; each goes into the nam
     the floor and the cards' sends count only a person's or the assistant's message as an answer, not a workflow's.
     FD-31 holds its own offers off a message no turn has answered; FD-44 is the next sender, so FD-109 lands before it.
   - Files: `assistant/engine.ts` and its test; `gate/gate.ts`, `rules.ts` and their tests; `gate/scan.test.ts` if the
-    new send path is pinned. Never at the same time as FD-93 if either touches the other's files.
+    new send path is pinned; `conversations/promises.ts` and its test (PM consults 16-17). Never at the same time as
+    FD-93 if either touches the other's files.
   - (PM consult 14, FD-30's review 2b.) With FD-30's own plant 16 (a deferred START's resubscribe sent before the 911,
     on a Sunday), the 911 is not sent at all (`engine.test.ts:1258` catches it). FD-109 names the gate rule that holds
     it back, and its emergency send goes out whichever is sent first: › "a START and an emergency in one message on a
@@ -16688,6 +16693,23 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   - (PM consult 16.) An emergency hand-off pauses the assistant for `AI_PAUSE_HOURS`; if Clinical never replies, its
     `first_reply` promise drops when the pause runs out (FD-23's sweeper re-derives a lapsed pause). Decide whether
     an unanswered urgent hand-off keeps its promise after the pause ends.
+  - (PM consult 17, FD-35's fix 1, open question 1.) `readFacts` keeps the earliest unanswered hand-off, and any
+    `assistant` event after it sets `open_handoff_at` to null. So once one follows an unanswered hand-off (the pause
+    a hand-off writes, then its lapse; or staff switching the assistant back on, `inbox/actions.ts` L382, with no
+    reply), a later hand-off that leaves the assistant on owes no first reply (spec §11 "patient handoff — first
+    reply 15", §11.1). Fix it in `readFacts`:
+    - the open hand-off is the earliest `handoff` event after the last resolution, the latest staff reply, the
+      latest `promise_set` and the latest `assistant` event; `open_handoff_at` is it;
+    - `handed_off_at`'s min uses the open hand-off as it stood when the assistant last left `on` (captured at that
+      `assistant` event; cleared when the assistant is back on, by an `on` event or a pause found run out), so a
+      pausing hand-off keeps one clock and one `promise` event, and a hand-off settled by the assistant's return
+      never starts a later chain;
+    - the lapse decision above overrides this for an unanswered urgent hand-off if it keeps its promise.
+    Tests in `promises.test.ts`, red on main before FD-109: › "a hand-off after staff switch the assistant back on
+    opens its own clock" (a pausing hand-off; staff set it `on` with no reply: no promise; a money hand-off 5
+    minutes later: `first_reply` due 15 business minutes after it; then a pausing hand-off: still due from the
+    money hand-off); › "a hand-off after a pause has run out opens its own clock" (the same with the pause run out,
+    as the lapse decision rules).
 - **FD-110** (PM consult 11, from FD-34's hand-back, Q2). M3a, std, after FD-30 and FD-34, no migration; FD-36 does not
   wait for it.
   - On a subject with a negative id, FD-30's dry run reads rule 8's greeting (`assistantSpokeBefore`) and rule 6's last
