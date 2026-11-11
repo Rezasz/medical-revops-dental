@@ -259,7 +259,9 @@ Watch the phone's thread, the appointment book, and the staff app's **Today**.
 - **The assistant is paused.** When the assistant hands a conversation to a person, it pauses itself there for 12
   hours (`AI_PAUSE_HOURS`). It hands over when the patient asks for a person, writes in a language it doesn't answer
   in, or its reply is held back, and when the model call fails. Staff can also pause it from the conversation's menu.
-  The Inbox shows it. Turn it back on from the same menu (**Turn on**), or use a different patient.
+  The Inbox shows it. An emergency still gets the 911 message and goes to Clinical while it is paused. **Turn off**
+  sends nothing, but an emergency still goes to Clinical as urgent. The 911 message goes at most once an hour in a
+  conversation. Turn it back on from the same menu (**Turn on**), or use a different patient.
 - **The kill switch.** "Pause all outreach" stops only proactive messages: reminders and waitlist offers. Demo 1's
   answers are replies, so they still go out. There is no page for it yet. An admin reads and changes it through
   `GET /api/gate` and `POST /api/gate/outreach/resume`.
