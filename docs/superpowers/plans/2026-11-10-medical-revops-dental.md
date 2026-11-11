@@ -71,6 +71,10 @@ Each line names the task whose tests must pin it.
 the built app, by the implementer and by the reviewer, and its request line (method, path, status) is recorded. B1
 passed two live checks and every render test because nobody pressed the draft card's buttons.
 
+**Clock check** (PM consult 19, after B1): every review runs the test files its task added or changed once at
+`CLOCK_SHIFT_TO=2027-12-19T10:00:00.000Z` with `server/test/clock-shift.mjs` (Testing). A test that passes today and
+fails there depends on the real date, and is a finding.
+
 ## Conventions for every task
 
 These go first in every dispatch prompt, word for word.
@@ -107,6 +111,12 @@ These go first in every dispatch prompt, word for word.
   existing fakes (`fakeChatModel` scripted LLM, `fakeSocketFactory` for WhatsApp, the push recorder).
 - Write the acceptance tests first and watch them fail for the stated reason; paste that red tail in the report. A
   run that collects zero tests is a failure.
+- **Fixed times** (PM consult 19, after B1). A test that hands a fixed time to code that compares it with the practice
+  clock freezes that clock first: on the server, the file's own helper or `setClockForTests` with the `afterEach`
+  reset; on the web, `now` passed in, or `vi.useFakeTimers({ toFake: ['Date'] })` and `vi.setSystemTime`. The frozen
+  instant comes before every fixed time the test hands on, and no time is made relative to the real now.
+  `server/test/clock-shift.mjs` runs a suite at another date:
+  `CLOCK_SHIFT_TO=2027-12-19T10:00:00.000Z NODE_OPTIONS=--import=file://<repo>/server/test/clock-shift.mjs`.
 - Commands (from the worktree root): `pnpm install --frozen-lockfile --offline` once; targeted
   `pnpm --filter server exec vitest run <path>` / `pnpm --filter web exec vitest run <path>`; the gate is
   `pnpm -r typecheck && pnpm -r build && pnpm -r test`. Send long output to a file in your scratch folder and paste the
