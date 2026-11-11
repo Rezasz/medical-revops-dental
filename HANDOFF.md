@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (Today v1, the dry run, the waitlist fill)
-next: FD-35 ‖ FD-31 re-reviews ‖ plants pre-run → merges (full gate 19 at FD-35's merge-in) → FD-36 ‖ FD-111 → M3a gate (plants on two worktrees from FD-111's merge)
+next: full gate 19 (FD-31's merge-in) → FD-31 merge → FD-111 ‖ FD-36 ‖ plants pre-run → M3a gate (plants on two worktrees from FD-111's merge)
 tests: main · quick gate = FD-110's review gate at 282f980 (= 426a769's code) · server 1323 passed | 3 todo · web 156/156 · smoke 2/2 (2026-11-11 10:36); full gate 18 at 09:57
-updated: 2026-11-11 12:04 +04
+updated: 2026-11-11 12:23 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -35,21 +35,21 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   - An alone run for the load exception is one run under the lock, with `--reporter=verbose` and `uptime` before and
     after. Its result stands.
 - **In flight** (3 of 3 build agents):
-  - **FD-31** (waitlist fill): fix 1 DONE (11:48, `fix1-report.md`, checked): tip `dd5ad4c` (5 commits, 5 `waitlist/`
-    files), with the reversed-order and fill-state tests, no offer to a paused patient, and the race test at 3.3 s alone.
-    Main merged in: `ed00e30` (FD-110's 5 files). **Re-review 1** (11:50): its reviewer by SendMessage,
-    `aee5a4ac95c6632f5`, with `rereview1-brief.md` filled → `rereview1.md`; its gate at `ed00e30` is the task's.
-  - **FD-35** (Today v1): fix 1 DONE_WITH_CONCERNS (11:47, `fix1-report.md`, checked): tip `5210f2c` (3 commits, 7
-    files, gate green: server 1340 passed | 3 todo, web 161, smoke 2). Its open question 1 (a gap in the rule as ruled)
-    went to FD-109 and question 2 was accepted (PM consult 17). Main merged in: `c4b2533`. **Re-review 1** (11:50): its
-    reviewer by SendMessage, `accb5fe8bf586b57a`, with question 1 as probe (f) → `rereview1.md`.
-  - **M3a plants pre-run** (`bqy3c1164`, from 11:41 at `426a769`): `actions` 37 of 37 caught; pausing after
-    `assistant` (14 plants, ~3.5 min each; pause set 12:03). Then (PM consult 17), with the script stopped, its loop
-    runs the changed files first, `gate guardrails whatsapp inbox staff patients audit integrations migrations`, then
-    `channels connectors crm passwords mock`, and it stops when the gate's plants start. Rerun `bash
-    .agents/M3a/plants-pre.sh` to resume (it skips `done` files) → `.agents/M3a/plants-pre.log`.
-  - Watchdog `bennp7eev` (11:41, cap 15:41): FD-35 and FD-31, a 45-minute stall each. Restart it without a task
-    once that task merges.
+  - **FD-31** (waitlist fill): re-review 1 APPROVED (12:21, `rereview1.md`, checked; plants 19 of 19, gate green at
+    `ed00e30`, no new findings). Main merged in again after FD-35's merge: `c149caa` (FD-35's 29 files, registries
+    checked). **Full gate 19** (12:23, `b3dpd0fgp`) at `c149caa` in `.claude/worktrees/gate`, under the lock →
+    `.agents/full-gate-19.log`: it is FD-31's merge gate and the full gate after three merges. On exit 0: squash FD-31,
+    check its code tree equals `c149caa`, remove the worktree and branch, then dispatch FD-111.
+  - **FD-36** (Demo 1 end to end): implementer, opus, high (12:23, `a5c29a78e0b623ac8`), in `.claude/worktrees/fd-36` on
+    `task/fd-36` from main `41272d4`; `brief.md` filled. The LLM key is still missing: its item 6 applies. Its report →
+    `report.md`.
+  - **M3a plants pre-run** (`b7ffyj0em`, from 12:23 at `426a769`, as PM consult 17 ruled): `actions` 37 of 37 and
+    `assistant` 14 of 14 caught. The script now runs the changed files first (`gate guardrails whatsapp inbox staff
+    patients audit integrations migrations`), then `channels connectors crm passwords mock`, and it stops when the
+    gate's plants start. Resume: rerun `bash .agents/M3a/plants-pre.sh` in the background (it skips `done` files) →
+    `.agents/M3a/plants-pre.log`.
+  - Watchdog `bdvjed67e` (12:25, cap 17:25): the task numbers in `.agents/watch.list` (now 36), a 45-minute stall
+    each. Edit the list as tasks start and merge; restart it after a session restart.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
 - **Next** (PM consult 16, `consult-16.md`):
   - Each fix's hand-back: its re-review by SendMessage to the task's reviewer (each under ~400K), opus, high, with
@@ -81,8 +81,8 @@ A fresh PM rules on each of these, reading the charter, `state.md`, `decisions.m
 
 - **Merged.** The Tasks table marks each merged task done, and each merge commit's body has its report and gate.
   The list up to FD-99 is archived ("Moved 2026-11-11 01:46").
-  - 2026-11-11 (earlier ones in the archive): FD-110 `426a769` (11:40; its review gate at `282f980`, the same code
-    tree, is main's quick gate).
+  - 2026-11-11 (earlier ones in the archive): FD-110 `426a769` (11:40) and FD-35 `41272d4` (12:22): each one's
+    review gate ran on the same code tree as its merge, so it is main's quick gate.
   - Last full gate: 18, on `c6e6325` (the tree of `d9a6625`), green at 09:57 (`.agents/full-gate-18.log`): server
     1317 passed | 3 todo, web 156/156, smoke 2/2. Gate 17 (`4bad2ee`, 09:26) was green too. Merges since gate 18:
     none.
@@ -171,10 +171,10 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-32 | Staff callbacks | done | 2026-11-11 06:39 | 2026-11-11 09:27 |
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | done | 2026-11-11 08:27 | 2026-11-11 09:51 |
 | FD-34 | Playground with step trace | done | 2026-11-11 06:39 | 2026-11-11 09:59 |
-| FD-35 | Today v1 | review | 2026-11-11 09:59 | |
+| FD-35 | Today v1 | done | 2026-11-11 09:59 | 2026-11-11 12:22 |
 | FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | done | 2026-11-11 09:59 | 2026-11-11 11:40 |
 | FD-111 | Today: the waitlist fill on each open-time gap | todo | | |
-| FD-36 | Demo 1 flows end to end; milestone gate | todo | | |
+| FD-36 | Demo 1 flows end to end; milestone gate | active | 2026-11-11 12:23 | |
 | FD-37 | Scenario editor with the @action picker | todo | | |
 | FD-38 | Guardrails screen | todo | | |
 | FD-39 | Knowledge documents and retrieval | todo | | |
@@ -237,6 +237,10 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-89 | Final whole-branch security review | todo | | |
 
 ## Follow-ups
+- 2026-11-11 · FD-35's re-review N1 (minor; `.agents/FD-35/rereview1.md`): on the engine path the Needs row previews
+  the assistant's own offer or holding message, since FD-24's `previewOf` takes the newest message; the design shows
+  the patient's question. For the next PM consult (preview the latest inbound, or keep FD-24's rule and fix the
+  `seedDay` fixture), then FD-111 or FD-36.
 - Open, detail in the archive ("Moved 2026-11-11 12:05"): FD-106's re-review N2 for FD-64 (the next edit of
   `gate/scan.test.ts`); FD-110's review minors m1-m5 for the next edit of `assistant/engine.ts` or
   `playground/sessions.ts` (FD-37 or FD-42), m1 a PM decision.
@@ -291,9 +295,6 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   - It never pushes, deploys, handles credentials, accounts or money, or relaxes a gate or the PM's floors. Those still
     wait for the user.
   - Each ruling is logged with its cost and how to reverse it, for the user's review.
-- 2026-11-11 11:15 · PM consult 16 (`consult-16.md`, plan `1bd874f`): FD-35's F1 is fixed in FD-23's promise rule
-  (a hand-off that leaves the assistant on owes a 15-minute first reply, spec §11 and §11.1), and FD-31 stops offers
-  to paused patients. Full line in the archive, "Moved 2026-11-11 12:04".
 - 2026-11-11 12:01 · PM consult 17 (`consult-17.md`, plan `29c5fe2`): FD-35 finishes as built. Its open question 1
   (a hand-off after an unanswered one plus an `assistant` event, such as a lapsed pause or staff switching the
   assistant back on, owes no reply) is a narrow miss of spec §11.1 that no Demo 1 case reaches; it goes to FD-109 with

@@ -2,6 +2,12 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 12:24
+From HANDOFF's decisions log (FD-35 has merged as 41272d4 with this rule):
+- 2026-11-11 11:15 · PM consult 16 (`consult-16.md`, plan `1bd874f`): FD-35's F1 is fixed in FD-23's promise rule
+  (a hand-off that leaves the assistant on owes a 15-minute first reply, spec §11 and §11.1), and FD-31 stops offers
+  to paused patients. Full line in the archive, "Moved 2026-11-11 12:04".
+
 ## Moved 2026-11-11 12:05
 From HANDOFF's follow-ups (still open):
 - 2026-11-11 · FD-106's re-review N2 (nit). `gone` is judged on the merged members, so an unrelated `interface
