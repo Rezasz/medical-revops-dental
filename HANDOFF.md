@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (inbox web, the assistant engine)
-next: FD-30 review 2b ‖ FD-32 review ‖ FD-34 answers → review → FD-30 merge, gate 17 → FD-32/34 merges → consult 12 (FD-33/35/110) → FD-31 ‖ FD-33
+next: FD-30 review 2b ‖ FD-32 review ‖ FD-34 review → FD-30 merge, gate 17 → FD-32/34 merges → consult 12 (FD-33/35/110) → FD-31 ‖ FD-33
 tests: main · full gate 16 at cb973fc · server 1184 passed | 3 todo · web 146/146 · smoke 2/2 (2026-11-11 05:10)
-updated: 2026-11-11 07:30 +04
+updated: 2026-11-11 07:33 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -57,17 +57,19 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
     - the seams are factories;
     - the Playground's repeated greeting becomes FD-110 (M3a, std).
   - **In flight:**
-    - **FD-32 review:** reviewer, opus, high (AGENT32R), dispatched 07:30, at `0372953`.
+    - **FD-32 review:** reviewer, opus, high (`a3e1ec7d40ffa0cb6`), dispatched 07:30, at `0372953`.
       - `0372953` is my cherry-pick of `890987d`, with an equal blob.
       - Brief `review-brief.md` (TIP `0372953`, MERGE none). Its gate is FD-32's.
-    - **FD-34 answers:** the implementer by SendMessage at 07:30, from `answers-brief.md`.
-      - Two test renames, and `invalid_request` red first.
-      - Then its review (`review-brief.md`, with TIP = the answers' last commit).
+    - **FD-34 review:** reviewer, opus, high (AGENT34R), dispatched 07:33, at `93a97f7`.
+      - The answers round (07:30-07:32) added `f4be338` (`invalid_request`, red first) and `93a97f7` (two test
+        names). Brief `review-brief.md` (TIP `93a97f7`, MERGE none).
+      - Its routes cases take 5.5-7.0 s under load, against the 7.5 s bound. Its implementer is at 120K tokens, so
+        a fix round goes to a fresh agent.
   - At FD-32's verdict: PM consult 12 (the FD-33, FD-35 and FD-110 briefs). FD-31 follows FD-32's merge.
   - After FD-30's merge: merge main into each, and apply consult 10's diff-stat rule (§ 1).
 - PM consults 1–11: `.agents/PM/consult-{1..11}.md`. Each consult is a fresh PM.
   - Plan amendments: `c451757`, `fa505f6`, `7c2b133`, `5bc2919`, `5997e1e`, `48a1c50`, `a867712`, `cf1917b`,
-    `b477688` and `08bbb9c`.
+    `b477688`, `08bbb9c` and `ad73cf6`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
   The orchestrator's quick and full gates do too.
 
@@ -98,7 +100,7 @@ Next steps:
 3. Full gate in `.claude/worktrees/gate`, under the gate lock, after every SEC merge and every 3–4 merges (last: see
    Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents, in the order and on the agents the PM sets. Re-read
-   each contract's file map against main first. In build: FD-30 review 2b, FD-32 review, FD-34 answers (3 of 3).
+   each contract's file map against main first. In build: FD-30 review 2b, FD-32 review, FD-34 review (3 of 3).
    Ready next, in order:
    - On 2b APPROVED: FD-30's merge, then full gate 17.
    - FD-32's and FD-34's reviews as each hands back. Their merges come after FD-30's.
@@ -175,7 +177,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-31 | Waitlist and cancellation fill | todo | | |
 | FD-32 | Staff callbacks | review | 2026-11-11 06:39 | |
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | todo | | |
-| FD-34 | Playground with step trace | active | 2026-11-11 06:39 | |
+| FD-34 | Playground with step trace | review | 2026-11-11 06:39 | |
 | FD-35 | Today v1 | todo | | |
 | FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | todo | | |
 | FD-36 | Demo 1 flows end to end; milestone gate | todo | | |
