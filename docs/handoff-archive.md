@@ -2,6 +2,10 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 11:42
+From HANDOFF's Merged list, 2026-11-11 from 09:00:
+- FD-30 `4bad2ee` (SEC, 09:21; its `needs_dob` deviation is accepted), FD-32 `060185c` (09:27), FD-33 `321d308` (09:51; finished by the orchestrator, `e7b1922`) and FD-34 `d9a6625` (09:59).
+
 ## Moved 2026-11-11 11:20
 From HANDOFF's decisions log (superseded in part by PM consult 16):
 - 2026-11-11 10:35 · PM consult 15 (`consult-15.md`, plan `acfe6d4`): FD-31's `waitlist_fills.entries` stays in 016,

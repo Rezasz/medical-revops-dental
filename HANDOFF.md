@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (Today v1, the dry run, the waitlist fill)
-next: FD-35 fix ‖ FD-31 fix ‖ FD-110 review → re-reviews → merges (full gate 19) → FD-36 ‖ FD-111 → M3a gate
-tests: main · full gate 18 at c6e6325 (= d9a6625) · server 1317 passed | 3 todo · web 156/156 · smoke 2/2 (2026-11-11 09:57)
-updated: 2026-11-11 11:20 +04
+next: FD-35 fix ‖ FD-31 fix ‖ plants pre-run → merge-ins → re-reviews → merges (full gate 19) → FD-36 ‖ FD-111 → M3a gate
+tests: main · quick gate = FD-110's review gate at 282f980 (= 426a769's code) · server 1323 passed | 3 todo · web 156/156 · smoke 2/2 (2026-11-11 10:36); full gate 18 at 09:57
+updated: 2026-11-11 11:42 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -37,28 +37,30 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 - **In flight** (3 of 3 build agents):
   - **FD-31** (waitlist fill): review CHANGES REQUIRED (10:55; plant 5 survived). **Fix 1** (PM consult 16): its
     implementer by SendMessage (11:20, `af24abb704a6ea9c0`), at `2b3a35b`: the reversed-order and fill-state tests, the
-    race test trimmed and
-    timed alone under the lock, the `answer` log field dropped, and no offer to a patient the assistant is paused on
-    (a 911). `fix1-brief.md` → its hand-back to `fix1-report.md`; no gate (the re-review's is the task's).
+    race test trimmed and timed alone under the lock, the `answer` log field dropped, and no offer to a patient the
+    assistant is paused on (a 911). `fix1-brief.md` → its hand-back to `fix1-report.md`; no gate (the re-review's is the
+    task's).
   - **FD-35** (Today v1): review CHANGES REQUIRED (10:53; F1 blocker). **Fix 1** (PM consult 16): a fresh implementer,
     opus, high (11:20, `a4e27e380356995e4`), at `465e62a`. FD-23's promise rule owes a 15-minute first reply on every
-    patient
-    hand-off that leaves the assistant on (spec §11, §11.1), F2's hanging-call test and F3's 5 s race in `openTimeOf`;
-    fixtures follow the engine. `fix1-brief.md` → hand-back to `fix1-report.md`; full gate → `fix1-gate.log`.
-  - **M3a plants pre-run** (since 10:55, `bi8w7ag4h`): pausing at 11:18 after its first file (`actions`, 37 plants), as
-    the two fixes and FD-110's review fill the 3 slots. Resume on the first free slot no M3a stage needs: rerun
-    `bash .agents/M3a/plants-pre.sh` (it skips files with a `done` line) → `.agents/M3a/plants-pre.log`.
-  - **FD-110** (the dry run's two reads, plus FD-30's m1 test): tip `282f980` (3 commits, 5 files, gate green;
-    `report.md` checked; engine changes behind `unsaved(t)`). Its routes-test change is accepted subject to the
-    review's twin probe (PM consult 15). **Review (10:26)**, no merge-in: reviewer, opus, high, `a846012192cc67535`,
-    `review-brief.md` (the PM's) → `review.md`.
-  - Watchdogs: FD-31's, and one for FD-35 and FD-110 (45-minute stall each).
+    patient hand-off that leaves the assistant on (spec §11, §11.1), F2's hanging-call test and F3's 5 s race in
+    `openTimeOf`; fixtures follow the engine. `fix1-brief.md` → hand-back to `fix1-report.md`; full gate →
+    `fix1-gate.log`.
+  - **M3a plants pre-run** (`bqy3c1164`, resumed 11:41 on FD-110's slot): `actions` caught 37 of 37 (10:55-11:39); the
+    worktree moved to `426a769` and the rest run there, a file at a time (no lock) → `.agents/M3a/plants-pre.log`.
+    About 1.2 min a plant, so the other 337 need ~6.5 h: tell the next PM consult. To pause: `touch
+    .agents/M3a/plants-pre.pause` (stops before the next file; SIGTERM the runner to stop sooner, it restores its
+    file); rerun `bash .agents/M3a/plants-pre.sh` to resume (it skips files with a `done` line).
+  - Watchdog `bennp7eev` (11:41, cap 15:41): FD-35 and FD-31, a 45-minute stall each. Restart it without a task
+    once that task merges.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
 - **Next** (PM consult 16, `consult-16.md`):
   - Each fix's hand-back: its re-review by SendMessage to the task's reviewer (each under ~400K), opus, high, with
     `.agents/FD-N/rereview1-brief.md` and `{{FIX_TIP}}` ×6 filled → `rereview1.md`. Std: no further round; a
     CHANGES REQUIRED goes to a consultant.
-  - Merges in verdict order (FD-110 first if clean); the third merge-in gate is full gate 19.
+  - Main's code moved with FD-110 (`426a769`), so after each fix's hand-back the orchestrator merges main into the
+    task branch first; the re-review reviews the fix range and runs its gate at the merge (consult 10's rule). FD-31's
+    re-review brief's merge-tree against `task/fd-110` reads main now. Then merges in verdict order; the next
+    merge-in gate after FD-31's is full gate 19.
   - FD-36 (implementer, opus, high; `{{MAIN}}` ×4) after FD-35's and FD-110's merges; FD-111 (implementer, sonnet,
     high; `{{MAIN}}` ×4) after FD-31's and FD-35's. The M3a milestone gate once FD-36, FD-31, FD-110 and FD-111 have
     merged; FD-42 starts at FD-36's merge and merges only after that gate.
@@ -76,8 +78,8 @@ A fresh PM rules on each of these, reading the charter, `state.md`, `decisions.m
 
 - **Merged.** The Tasks table marks each merged task done, and each merge commit's body has its report and gate.
   The list up to FD-99 is archived ("Moved 2026-11-11 01:46").
-  - 2026-11-11 (earlier ones in the archive): FD-30 `4bad2ee` (SEC, 09:21; its `needs_dob` deviation is accepted), FD-32
-    `060185c` (09:27), FD-33 `321d308` (09:51; finished by the orchestrator, `e7b1922`) and FD-34 `d9a6625` (09:59).
+  - 2026-11-11 (earlier ones in the archive): FD-110 `426a769` (11:40; its review gate at `282f980`, the same code
+    tree, is main's quick gate).
   - Last full gate: 18, on `c6e6325` (the tree of `d9a6625`), green at 09:57 (`.agents/full-gate-18.log`): server
     1317 passed | 3 todo, web 156/156, smoke 2/2. Gate 17 (`4bad2ee`, 09:26) was green too. Merges since gate 18:
     none.
@@ -95,7 +97,7 @@ Next steps:
    Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents, in the order and on the agents the PM sets. Re-read
    each contract's file map against main first. In build: the FD-35 and FD-31 fixes and
-   the FD-110 review (3 of 3); the plants pre-run is paused.
+   the plants pre-run (3 of 3).
    Ready next: the PM's latest dispatch table (consult 16, else 15). FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-88 and FD-90–FD-107 (M7 added 22:58, `acaab2e`; M5 22:05, `7b5f2da`; M6 21:0x,
    `1145fce`); FD-89's is written at its dispatch. Dispatch orders for M3b, M4a, M4b, M5 and M6 are in the plan's
@@ -167,7 +169,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | done | 2026-11-11 08:27 | 2026-11-11 09:51 |
 | FD-34 | Playground with step trace | done | 2026-11-11 06:39 | 2026-11-11 09:59 |
 | FD-35 | Today v1 | fix | 2026-11-11 09:59 | |
-| FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | review | 2026-11-11 09:59 | |
+| FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | done | 2026-11-11 09:59 | 2026-11-11 11:40 |
 | FD-111 | Today: the waitlist fill on each open-time gap | todo | | |
 | FD-36 | Demo 1 flows end to end; milestone gate | todo | | |
 | FD-37 | Scenario editor with the @action picker | todo | | |
@@ -236,6 +238,12 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   ChannelRegistry` elsewhere could hide a deleted registry member.
   - It is for FD-64, the next task that edits `gate/scan.test.ts`.
   - N1 was accepted under m1 (PM consult 9), and its comment fix is in FD-64's contract (amendment D).
+- 2026-11-11 · FD-110's review minors (`.agents/FD-110/review.md`), for the next task that edits `assistant/engine.ts`
+  or `playground/sessions.ts` (FD-37 or FD-42):
+  - m1: a paused Playground session greets after 30 or more skipped messages, where its saved twin does not.
+    Possible fix (a PM decision): `subjectFor` carries "the assistant has spoken" from all the session's `out` rows.
+  - m2-m5: tests that would pin the 30-minute bound to the minute, the 20-turn bound (an offer 20th- versus
+    21st-newest), an unparseable `offered.at`, and `spokeIn`'s `author_kind === 'assistant'` filter.
 - Older open follow-ups: see Decisions, first bullet.
 
 ## Needs you
