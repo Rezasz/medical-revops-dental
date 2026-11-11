@@ -73,7 +73,9 @@ passed two live checks and every render test because nobody pressed the draft ca
 
 **Clock check** (PM consult 19, after B1): every review runs the test files its task added or changed once at
 `CLOCK_SHIFT_TO=2027-12-19T10:00:00.000Z` with `server/test/clock-shift.mjs` (Testing). A test that passes today and
-fails there depends on the real date, and is a finding.
+fails there on its own assertion depends on the real date, and is a finding. (PM consult 21.) The probe slows
+date-heavy tests about 1.6 times, so probe runs add `--testTimeout=120000`, and a timeout there is not a date
+dependence. The flag is for probe runs only, never for a gate.
 
 ## Conventions for every task
 
@@ -90,6 +92,11 @@ These go first in every dispatch prompt, word for word.
 - Route modules register in `server/src/routes/index.ts` (after FD-2): one import line and one list line per module.
 - The barrel, the route registry, `web/src/app/routes.tsx`, `web/src/app/nav.ts` and `server/test/access.ts` merge
   with git's union driver (`.gitattributes`): keep one entry per line, trailing commas, and never reformat those files.
+  (PM consult 21.) `.gitattributes` holds the full list. `web/src/app/nav.test.ts` joins it with the orchestrator's
+  reshape after FD-42's merge: `ADMIN_NAV` and `STAFF_NAV`, one `'<section> <path>'` string per line, in nav order. A
+  new function never goes in a union-merged file (FD-41's `activePath` lives in `app/activePath.ts`).
+  `contracts/audit.ts`' `AUDIT_ACTIONS` and `features/audit/labels.ts` are append-only: a task adds its lines just
+  before the list's close, and the orchestrator keeps both sides of an end-of-list conflict, main's lines first.
 - Every API route a task adds goes into `server/test/access.ts` (after FD-6) under exactly one access class —
   `PUBLIC`, `ADMIN_ONLY`, `STAFF_MEMBER_ONLY` or `ANY_USER` — one route per line. `routes/staff.test.ts` fails on a
   route listed in none or in two, and walks every class as each kind of caller.
@@ -117,6 +124,8 @@ These go first in every dispatch prompt, word for word.
   instant comes before every fixed time the test hands on, and no time is made relative to the real now.
   `server/test/clock-shift.mjs` runs a suite at another date:
   `CLOCK_SHIFT_TO=2027-12-19T10:00:00.000Z NODE_OPTIONS=--import=file://<repo>/server/test/clock-shift.mjs`.
+  Probe runs add `--testTimeout=120000` (PM consult 21; README's Develop): only an assertion that fails there is a
+  date dependence.
 - Commands (from the worktree root): `pnpm install --frozen-lockfile --offline` once; targeted
   `pnpm --filter server exec vitest run <path>` / `pnpm --filter web exec vitest run <path>`; the gate is
   `pnpm -r typecheck && pnpm -r build && pnpm -r test`. Send long output to a file in your scratch folder and paste the
@@ -268,6 +277,8 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-43 | Language switch gated by detector coverage and a passing suite | M3b | std | FD-40, FD-42 | — |
 | FD-93 | Guardrail lexicon pass (FD-27 carry-overs) | M3b | SEC | FD-36 | — |
 | FD-109 | Emergency path: the classifier behind a code card; the 911 past rule 3's conversion and the reply cap | M3b | SEC | FD-36 | — |
+| FD-113 | Dataset tests inside the timeout: one generation or boot per test; mock reads byte-identical | M3b | std | — | — |
+| FD-114 | Promises after a hand-off: a later hand-off's own clock; an unanswered emergency keeps its first reply | M3b | std | FD-23, FD-35 | — |
 | FD-94 | Macros | M3b | std | FD-41 | 021 |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | M4 | SEC | FD-36, FD-109 | 022 |
 | FD-45 | Workflows pages with live diagrams | M4 | std | FD-44 | — |
@@ -6532,7 +6543,8 @@ built here (`decisions.md`). No design screen beyond the setup step "Route and t
 - Modify: `routes/index.ts`, `contracts.ts` (one line per list); `app/nav.ts` (Inbox settings, `/settings/inbox`, section
   `practice`, admin only) and `routes.tsx` (one line in the admin list); `app/Shell.tsx` line 139: only the longest
   matching nav path is active (today `/settings` would light up beside `/settings/inbox`), through a pure
-  `activePath(items, path)` in `nav.ts` with a test.
+  `activePath(items, path)` in a new `app/activePath.ts` with its own `activePath.test.ts` (PM consult 21: no new
+  function in the union-merged `nav.ts`).
 
 **Interfaces produced.**
 ```ts
@@ -6687,7 +6699,7 @@ export function listCases(db: Db, o?: { suiteId?: number }): TestCase[];
 export function passedOnSetup(db: Db, suiteId: number, fingerprint: string): boolean;  // latest run passed with it
 export function markInterrupted(db: Db): number;
 // suites/runner.ts — limits in the rules; tests pass smaller ones
-export interface SuiteRunner { start(suiteId: number, actor: Actor, o?: { model?: ModelChoice /* FD-105, after FD-83 */ }): TestRunView; stop(runId: number, reason: 'staff' | 'shutdown'): TestRunView | null;
+export interface SuiteRunner { start(suiteId: number, actor: Actor /* FD-105 adds o?: { model?: ModelChoice } (PM consult 21) */): TestRunView; stop(runId: number, reason: 'staff' | 'shutdown'): TestRunView | null;
   stopAll(): void; idle(): Promise<void> }                       // tests wait on idle(), never on sleeps
 export function createSuiteRunner(deps: AppDeps, limits?: Partial<RunLimits>): SuiteRunner;
 ```
@@ -6708,7 +6720,7 @@ export function createSuiteRunner(deps: AppDeps, limits?: Partial<RunLimits>): S
   readers and `suggestExpectations` are pure functions in `contracts/suites.ts`, so the web's Save dialog uses them.
 - **A run.**
   - Start (admin): 404; 409 `empty_suite`; 409 `run_in_progress` (one run per install); 429 `too_many_runs` (20 starts
-    in a rolling hour). It records `<provider>:<model>` (`o.model`'s when given, else the env's `LLM_PROVIDER` and
+    in a rolling hour). It records `<provider>:<model>` (`o.model`'s when given, which FD-105 adds (PM consult 21); else the env's `LLM_PROVIDER` and
     `LLM_MODEL` until FD-83) and `setupFingerprint(db)`.
     (PM consult 20.) The chat model reads `getSettings(db)`'s `llm_provider` and `llm_model` on every call, so the run
     and the fingerprint's `model` part record those; the env's two are first-boot defaults only.
@@ -6720,7 +6732,9 @@ export function createSuiteRunner(deps: AppDeps, limits?: Partial<RunLimits>): S
     `find_slots` of the case's earlier turns, with that turn's time, as `lastPlaygroundOffer` reads a session, so a pick
     books in code on replay. The history holds only `playerMessage` rows, so every `out` row is the assistant's.
   - Bounds: 2 cases at a time; a case over 180 s → `error` `timeout`; a run over 15 min stops (`timeout`); after each
-    turn the run adds `tokens_in + tokens_out` (null counts 4 000; amendment A3) and at 1 500 000 stops (`budget`).
+    turn the run adds `tokens_in + tokens_out` and at 1 500 000 stops (`budget`). Null usage counts 4 000 when the turn
+    may have asked a model (a `classified` step, an error included, or outcome `failed`); a turn ended in code alone
+    counts 0 (amendment A3; PM consult 21).
     Stopping aborts running cases (`error`, the reason) and skips the rest. Stop by an admin is `staff`, app close
     `shutdown`; a run `running` at boot becomes `interrupted`.
   - A patient gone from FD-18's mirror → `error` `unknown_patient`; no address on that channel → `no_address`.
@@ -16762,6 +16776,14 @@ Cross-task facts found while writing the contracts above; each goes into the nam
     one 30 minutes and 1 s old does not; m4, an `offered.at` that does not parse holds no offer; m5, a staff `out` row
     in an unsaved subject's history does not count as spoken. Each is seen red by hand with the review's plant (rC, rE,
     rF in `.agents/FD-110/review.md`).
+  - (PM consult 21.) Decided:
+    - the classifier runs behind a code card for its emergency flag only;
+    - a gate-owned `sendEmergencyMessage` (fixed text, author assistant, kind reply) skips rule 3's conversion inside
+      the 24-hour window and rule 7's cap, and keeps rules 1, 2 and 4;
+    - the floor leaves out workflow messages, and rule 3 for the assistant's sends counts only a person's or the
+      assistant's message.
+    The two promise items (PM consults 16 and 17) and `conversations/promises.ts` move to FD-114. The contract is
+    `.agents/FD-109/brief.md`.
 - **FD-110** (PM consult 11, from FD-34's hand-back, Q2). M3a, std, after FD-30 and FD-34, no migration; FD-36 does not
   wait for it.
   - On a subject with a negative id, FD-30's dry run reads rule 8's greeting (`assistantSpokeBefore`) and rule 6's last
@@ -16809,3 +16831,19 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   - `server/test/clock-shift.mjs` runs a suite at another date (`CLOCK_SHIFT_TO`, loaded with `NODE_OPTIONS=--import`).
     Every package runs once at 2027-12-19T10:00Z, and each test that fails there and passes today freezes its clock
     by the Testing rule. README's Develop names it. Brief: `.agents/FD-112/brief.md`. No production file.
+- **FD-113** (PM consult 21, from FD-112's note A and its review's minor 1). M3b, std, test-only plus mock code, no
+  migration. Each of the eleven Dentrix-dataset tests FD-112 named takes under 5 s alone.
+  - First, one generation or boot per test.
+  - Then `mocks/dentrix/generate.ts` or `read.ts` is sped up only where a profile shows the cost. The output stays
+    byte-identical (hashes at the base and HEAD), with no cross-call cache.
+  - No timeout raised, no retry, no skip, no shared rig.
+  - README's probe line gains `--testTimeout=120000`.
+  - Brief: `.agents/FD-113/brief.md`.
+- **FD-114** (PM consult 21, split from FD-109). M3b, std, no migration. It changes `conversations/promises.ts` and its
+  test only.
+  - Rule A is FD-109's PM consult 17 item, exactly.
+  - Rule B decides PM consult 16's question. An unanswered urgent hand-off keeps its `first_reply` from the hand-off
+    after the assistant comes back on, by a lapse or a staff `on`. Urgent means a `via` of `card:emergency`, or the
+    conversation's priority `urgent`. Only a staff reply, a resolution or a `promise_set` settles it.
+  - A non-urgent pausing hand-off keeps today's lapse.
+  - Brief: `.agents/FD-114/brief.md`.
