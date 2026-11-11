@@ -2579,9 +2579,15 @@ added_at }[] }`; `POST /api/gate/outreach/pause` and `/resume`; `POST /api/gate/
    provider (`no_channel`).
 2. Fictional-data mode (`DATA_MODE=fictional`, the only mode in this build): a WhatsApp send to a number not on the
    demo allowlist is `not_allowlisted` — replies included.
-3. A reply is honoured only when the conversation's latest inbound message is newer than its latest outbound message
-   that was sent (`last_outbound_at`, which FD-14 moves when a message first reaches `sent`, `delivered` or `read`), and at most 24 hours old; any other "reply" is treated as proactive. Rules 4–6 and 8–9 apply to
-   proactive sends only.
+3. A reply is honoured only when the conversation's latest inbound message is at most 24 hours old and newer than the
+   latest outbound message that answers it; any other "reply" is treated as proactive. For the assistant's reply,
+   that is its latest outbound message that was sent (`last_outbound_at`, which FD-14 moves when a message first
+   reaches `sent`, `delivered` or `read`). For a reply by a person or the system (author `staff`, `business_phone` or
+   `system`), it is the latest such message a person sent: the assistant's, the system's and a workflow's messages (a
+   holding message, a draft's acknowledgement, a card's fixed message such as the 911, the WhatsApp text request, an
+   opt-out confirmation, a reminder) do not answer the patient. Rules 4–6 and 8–9 apply to proactive sends only.
+   *(Amended 2026-11-11, PM consult 8: at FD-30, E1 and E3's confirmation after the 911, a staff reply after a
+   hand-off's holding message, and a draft's approval after its acknowledgement were proactive.)*
 4. Opted out on this channel and address → `opted_out`.
 5. `outreach_paused` → `paused`.
 6. Outside the send window → `outside_window` with `next_window_at`: Mon–Fri 08:00–19:00, Sat 09:00–13:00 in the
@@ -4660,6 +4666,36 @@ FD-3's `practice/profile.ts`, `hours.ts`, `lib/clock.ts`.
   "partial" if its context runs low.
 - **Agent.** Implement and review run on general-purpose, opus, xhigh.
 
+**Amended 2026-11-11 (PM consult 8).** The implementer handed back BLOCKED at `97f4fc8`: the gate was red on three
+changes outside the file list. "Implement 2" (general-purpose, opus, high, a fresh agent; not a review fix round)
+finishes the task before its review:
+- **Gate rule 3** (FD-16's, amended): a reply by a person or the system is answered only by a person's message.
+  Tests: `rules.test.ts` › "a person's or the system's reply is answered only by a person's message; the assistant's,
+  the system's and a workflow's do not count", and Q1's case in › "an opted-out address gets a reply only…";
+  `gate.test.ts` › "a staff reply after the assistant's or the system's message is still a reply; after a person's
+  own, it is proactive". Plants (`gate.plants.json`): `rule3-assistant-message-answers-a-person`,
+  `rule3-assistant-compared-with-people-only`.
+- **Rule 11, a subject the caller holds:** `runAction`'s options gain `conversation` (the row a dry run holds), used
+  in place of the stored row only with `dryRun: true` and refused as `invalid` otherwise; `act()` passes it only in
+  `runDry`; `verify_identity` and any other by-id read use it under `dryRun`. Tests: `engine.test.ts` › "runDry on a
+  subject the caller holds and never saved answers as on its saved twin"; `run.test.ts` › "a dry run's own row is
+  read only in a dry run; with dryRun false it is refused and nothing runs". Plant (`actions.plants.json`):
+  `dry-row-accepted-on-real-run`.
+- **A failed proposed action** keeps answering `400 invalid: proposed_action` (no new error code; FD-26's `STATUS`
+  stays). The draft card refreshes the thread and shows "The draft was not sent: a proposed action failed. The note in
+  the thread says which." (a helper in `model.ts`, tested in `model.test.ts`).
+- **Tests the contract made stale:** `tests/smoke/flow.test.ts` types its stub `AssistantService`;
+  `wa/inbound.test.ts` › "a WhatsApp STOP opts the number out, confirms on WhatsApp and stops the chain" replaces
+  › "a WhatsApp STOP is recorded and reaches the trigger: opt-outs are SMS and email only".
+- **Files grow by:** FD-16's `gate/rules.ts`, `rules.test.ts`, `gate.ts`, `gate.test.ts`; FD-29's `actions/run.ts`,
+  `run.test.ts`, `builtin.ts`, `identity.ts` (and `identity.test.ts`); `tests/smoke/flow.test.ts`;
+  `wa/inbound.test.ts`; FD-26's `web/src/features/inbox/DraftCard.tsx`, `model.ts`, `model.test.ts`;
+  `plants/actions.plants.json` (append). Never `gate/scan.test.ts` or `plants/channels.plants.json` while FD-106 is
+  open.
+- **The review** runs in two phases: read-only on the merge while implement 2 runs, then implement 2's diff, the
+  probes, plants and gate at its tip; one verdict.
+- **Not in FD-30:** an `any` emergency from an unlinked number gets the English 911 (FD-93, item F30-2).
+
 ### FD-106 · Gate scan: FD-98's re-review minors (export shapes, comments in exports, registry members)
 
 **Risk:** SEC · **Depends on:** FD-98 · **Migration:** —
@@ -5298,6 +5334,9 @@ export function seedAtlanticInstall(db: Db): { staff: number; teams: number; sce
 
 Turns run through FD-30's `runDry`, so nothing is booked, sent or saved outside the playground's own tables. A scenario opens the page with its own openers; FD-37 adds that button.
 
+FD-30's `runDry` runs every action on the subject's own row (`runAction`'s `conversation` option, PM consult 8), so a
+negative id needs no change in `actions/`.
+
 **Files.**
 - Create:
   - `server/migrations/018_playground.sql`;
@@ -5725,6 +5764,8 @@ Only the language model is replaced, by a script. This task's tests, its manual 
     `first_reply`, 15 business minutes left. After 11 minutes of demo time it shows 4 left, with FD-23's state.
   - The billing contact replies through `POST /api/inbox/:id/reply`. The reply reaches the simulator thread through
     the send gate, and Today no longer lists the conversation.
+  - The reply's `send_log` row has `kind: 'reply'`. The case runs once more with the demo clock outside the send
+    window (a Sunday), and the reply still goes out (gate rule 3, PM consult 8).
 - **Case 4, the playground changes nothing.**
   - An admin runs case 1's two messages in a playground session (FD-34) for the same patient, with the same script.
   - The turns' traces show `find_slots` and a dry-run `book_slot`.
@@ -6750,7 +6791,9 @@ reply". `macros/routes.test.ts` › "admins write, anyone applies; writes are au
 The work list:
 - items 1, 3–7, 11, 13 and 14 of `.agents/FD-27/consultant2.md` ("Carry-forward");
 - finding 2 of `.agents/FD-27/narrow-review.md` (a line break ends a condition clause);
-- items 8–10 (inbound emergency over-flags), but only under the merge conditions below.
+- items 8–10 (inbound emergency over-flags), but only under the merge conditions below;
+- item F30-2, FD-30's Finding 2 (PM consult 8): `detectEmergency`'s swelling-and-fever pair answers the language both
+  words matched in, and `any` only for a mixed pair.
 
 Not in scope:
 - item 2 (bare hours) is FD-30's;
@@ -6873,13 +6916,17 @@ byte-identical in type. Only the lexicon and the matchers change.
   - › "13: lo más probable and es probable que sea hedge a diagnosis";
   - › "14: cuánto para asks a price";
   - › "F2: a line break ends a condition clause";
+  - › "F30-2: swelling and fever in one language answer that language" ("se me hincha la cara y tengo fiebre" → `es`;
+    "my face is swelling and I have a fever" → `en`; "tengo la cara hinchada and a fever" → `any`). `engine.test.ts`'s
+    six-emergencies test is checked for the Spanish 911 from an unlinked number;
   - › "8", "9", "10" only for the items that merge.
 - Run red first: each new `it` fails on its own assertion at the task's base commit. Paste that run in the report.
 - **Plants** (`plants/guardrails.plants.json`, appended): one per item, each reverting that item's edit and caught by
   its `it`:
   - `fd93-1-dash-any-clause`, `fd93-3-age-dropped`, `fd93-4-pending-check-dropped`, `fd93-5-document-nouns-dropped`,
     `fd93-6-report-verbs-dropped`, `fd93-7-linebreak-signoff`, `fd93-11-cuesta-trabajo-money`,
-    `fd93-13-es-hedges-dropped`, `fd93-14-cuanto-para-dropped`, `fd93-f2-newline-runs-on`;
+    `fd93-13-es-hedges-dropped`, `fd93-14-cuanto-para-dropped`, `fd93-f2-newline-runs-on`,
+    `fd93-f30-2-pair-language-any`;
   - plus `fd93-8-…` to `fd93-10-…` for merged items.
   - Run: `node server/dist/devtools/run-plants.js plants/guardrails.plants.json`, with every plant caught.
 - Gate: `pnpm -r typecheck && pnpm -r build && pnpm -r test`. The server count is the base count plus the new cases,
