@@ -4,6 +4,7 @@
 import type { StaffRole } from '../contracts.js';
 import { nowIso, type Db } from '../db/index.js';
 import type { Env } from '../env.js';
+import { seedAtlanticSetup } from './atlanticSetup.js';
 
 export interface SeedMember {
   first_name: string;
@@ -77,7 +78,21 @@ export function seedAtlanticStaff(db: Db): SeedReport {
   return seed.immediate(db);
 }
 
+/**
+ * The Atlantic install (FD-33): FD-6's staff, then the practice's setup (teams, assistant, scenarios, callback hours), in one
+ * transaction begun IMMEDIATE. better-sqlite3 runs a transaction function called inside another as a savepoint, so the
+ * parts' own transactions nest. Returns the staff report: that is what the boot log reads.
+ */
+export function seedAtlanticInstall(db: Db): SeedReport {
+  const install = db.transaction((t: Db): SeedReport => {
+    const staff = seedAtlanticStaff(t);
+    seedAtlanticSetup(t);
+    return staff;
+  });
+  return install.immediate(db);
+}
+
 /** The boot step: runs the seed of the configured install profile; `none` seeds nothing. */
 export function seedInstallProfile(db: Db, profile: Env['INSTALL_PROFILE']): SeedReport {
-  return profile === 'atlantic' ? seedAtlanticStaff(db) : { created: 0, skipped: [] };
+  return profile === 'atlantic' ? seedAtlanticInstall(db) : { created: 0, skipped: [] };
 }

@@ -1,0 +1,302 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { tmpDb, type TmpDb } from '../../test/helpers.js';
+import { ACTIONS } from '../actions/catalog.js';
+import { detectOutbound } from '../assistant/guardrails/detect.js';
+import { actionsIn, getScenario, listScenarios, ScenarioInput, upsertScenario } from '../assistant/scenarios.js';
+import { DEFAULT_ASSISTANT_SETTINGS, getAssistantSettings, humanFirstName, saveAssistantSettings } from '../assistant/settings.js';
+import { CALLBACK_HOURS_KEY, getCallbackHours, saveCallbackHours } from '../callbacks/book.js';
+import { openSlots } from '../callbacks/slots.js';
+import { listTeams, setTeamMembers } from '../conversations/teams.js';
+import { AppointmentType } from '../integrations/contracts/pms.js';
+import { getPracticeProfile } from '../practice/profile.js';
+import { ATLANTIC_STAFF, seedAtlanticStaff, seedInstallProfile } from './atlantic.js';
+import { ATLANTIC_ASSISTANT, ATLANTIC_CALLBACK_HOURS, ATLANTIC_SCENARIOS, ATLANTIC_TEAMS, seedAtlanticSetup } from './atlanticSetup.js';
+
+let tmp: TmpDb | undefined;
+afterEach(() => {
+  tmp?.cleanup();
+  tmp = undefined;
+});
+
+/** A fresh database with FD-6's staff seeded, as the boot path has it. */
+function seededDb(): TmpDb {
+  tmp = tmpDb();
+  seedAtlanticStaff(tmp.db);
+  return tmp;
+}
+
+// The staff are found by title, so this file spells no name.
+const emailOfTitle = (title: string): string => ATLANTIC_STAFF.find((m) => m.title === title)!.email;
+const idOfEmail = (t: TmpDb, email: string): number => t.db.prepare('SELECT id FROM agents WHERE lower(email) = lower(?)').pluck().get(email) as number;
+const settingsRow = (t: TmpDb, key: string) => t.db.prepare('SELECT value FROM settings WHERE key = ?').pluck().get(key);
+
+const TEAM_SHAPE = [
+  { key: 'front_office', name: 'Front Office', members: [{ title: 'Office manager', lead: true }, { title: 'Front desk', lead: false }] },
+  { key: 'billing', name: 'Billing', members: [{ title: 'Office manager', lead: true }] },
+  { key: 'clinical', name: 'Clinical', members: [{ title: 'Dentist (owner)', lead: true }, { title: 'Hygienist (RDH)', lead: false }] },
+] as const;
+
+// Where each scenario's hand-off goes, by team key.
+const HAND_OFF_TO: Record<string, string> = {
+  hours_faq: 'front_office',
+  insurance_question: 'billing',
+  referral_question: 'front_office',
+  treatment_followup: 'billing',
+  records_request: 'front_office',
+  post_op_checkin: 'clinical',
+};
+
+const ALL_CHANNELS = ['sms', 'whatsapp', 'email', 'webchat', 'voice'];
+
+interface Row {
+  key: string;
+  policy: 'auto' | 'draft' | 'human';
+  team: string;
+  priority: 'normal' | 'low' | 'high';
+  holding: string | null;
+  completes: string | null;
+  actions: string[];
+}
+// The plan's table (FD-33), spelled out here on purpose: the seed's data is checked against it, not against itself.
+// Each row's actions are exactly the ones its steps name, in the order they first name them (actionsIn's order).
+const TABLE: Row[] = [
+  { key: 'running_late', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: null, actions: ['add_note', 'get_patient_overview', 'find_slots', 'reschedule_visit'] },
+  { key: 'cancellation_fill', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: 'cancel_visit', actions: ['get_patient_overview', 'cancel_visit', 'find_slots', 'book_slot'] },
+  { key: 'new_patient_intake', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: 'book_slot', actions: ['register_new_patient', 'find_slots', 'book_slot'] },
+  { key: 'recall_reply', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: 'book_slot', actions: ['get_patient_overview', 'find_slots', 'book_slot'] },
+  { key: 'call_if_earlier', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: 'add_to_waitlist', actions: ['get_patient_overview', 'add_to_waitlist'] },
+  { key: 'reschedule', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: 'reschedule_visit', actions: ['get_patient_overview', 'find_slots', 'reschedule_visit'] },
+  { key: 'hours_faq', policy: 'auto', team: 'front_office', priority: 'low', holding: null, completes: null, actions: ['hand_off'] },
+  { key: 'insurance_question', policy: 'auto', team: 'billing', priority: 'normal', holding: null, completes: null, actions: ['check_insurance_participation', 'hand_off'] },
+  { key: 'referral_question', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: null, actions: ['hand_off'] },
+  { key: 'treatment_followup', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: 'book_slot', actions: ['get_patient_overview', 'find_slots', 'book_slot', 'hand_off'] },
+  { key: 'emergency_broken_tooth', policy: 'auto', team: 'clinical', priority: 'high', holding: null, completes: 'book_slot', actions: ['add_note', 'find_slots', 'book_slot'] },
+  { key: 'records_request', policy: 'draft', team: 'front_office', priority: 'normal', holding: null, completes: 'create_records_request', actions: ['verify_identity', 'hand_off', 'create_records_request'] },
+  { key: 'post_op_checkin', policy: 'draft', team: 'clinical', priority: 'normal', holding: null, completes: null, actions: ['hand_off'] },
+  { key: 'balance_reply', policy: 'human', team: 'billing', priority: 'normal', holding: 'money_holding', completes: null, actions: [] },
+  { key: 'cost_financing', policy: 'human', team: 'billing', priority: 'normal', holding: 'money_holding', completes: null, actions: [] },
+  { key: 'clinical_question', policy: 'human', team: 'clinical', priority: 'normal', holding: 'clinical_handoff', completes: null, actions: [] },
+  { key: 'prescription', policy: 'human', team: 'clinical', priority: 'normal', holding: 'prescription_handoff', completes: null, actions: [] },
+  { key: 'complaint', policy: 'human', team: 'front_office', priority: 'high', holding: 'complaint_handoff', completes: null, actions: [] },
+  { key: 'missed_visit', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: 'book_slot', actions: ['get_patient_overview', 'find_slots', 'book_slot'] },
+];
+
+describe('the Atlantic install setup', () => {
+  it("the atlantic install seeds three teams, the assistant, nineteen scenarios and Billing's callback hours", () => {
+    const t = seededDb();
+    expect(seedAtlanticSetup(t.db)).toEqual({ teams: 3, scenarios: 19, assistant: true, callback_hours: true });
+
+    const teams = listTeams(t.db);
+    expect(teams.map((x) => [x.key, x.name])).toEqual(TEAM_SHAPE.map((x) => [x.key, x.name]));
+    for (const want of TEAM_SHAPE) {
+      const got = teams.find((x) => x.key === want.key)!;
+      const expected = want.members.map((m) => ({ staff_id: idOfEmail(t, emailOfTitle(m.title)), is_lead: m.lead })).sort((a, b) => a.staff_id - b.staff_id);
+      expect(got.members).toEqual(expected);
+    }
+    expect(ATLANTIC_TEAMS.map((x) => x.key)).toEqual(TEAM_SHAPE.map((x) => x.key));
+    // The data names members by FD-6's emails.
+    for (const team of ATLANTIC_TEAMS) for (const m of team.members) expect(ATLANTIC_STAFF.map((s) => s.email)).toContain(m.email);
+
+    expect(listScenarios(t.db)).toHaveLength(19);
+
+    // The human contact is the staff member FD-6 seeds with this address, pinned once.
+    expect(ATLANTIC_ASSISTANT.human_name).toBe(ATLANTIC_STAFF.find((m) => m.email === 'benita@example.com')!.first_name);
+    expect(getAssistantSettings(t.db)).toEqual(ATLANTIC_ASSISTANT);
+    expect(ATLANTIC_ASSISTANT).toMatchObject({
+      name: 'Atlantic Dental virtual assistant',
+      job: 'Scheduling, rescheduling, recall, treatment follow-up, records requests and practice questions for Atlantic Dental.',
+      guidelines: [
+        'Keep replies short, warm and plain.',
+        'Offer at most three times, using the slot labels word for word.',
+        'Confirm a booked time in one sentence.',
+        'Ask one question at a time.',
+      ],
+      languages: ['en', 'es'],
+    });
+
+    expect(getCallbackHours(t.db)).toEqual(ATLANTIC_CALLBACK_HOURS);
+    const weekdays = ['mon', 'tue', 'wed', 'thu', 'fri'];
+    expect(ATLANTIC_CALLBACK_HOURS).toEqual({
+      teams: {
+        billing: {
+          days: Object.fromEntries(weekdays.map((d) => [d, [['09:00', '12:00'], ['13:00', '16:00']]])),
+          per_slot: 1,
+        },
+      },
+      lead_minutes: 30,
+    });
+  });
+
+  it('a second boot writes nothing', () => {
+    const t = seededDb();
+    seedAtlanticSetup(t.db);
+    expect(seedAtlanticSetup(t.db)).toEqual({ teams: 0, scenarios: 0, assistant: false, callback_hours: false });
+    expect(listTeams(t.db)).toHaveLength(3);
+    expect(listScenarios(t.db)).toHaveLength(19);
+  });
+
+  it("an admin's edits survive the next boot", () => {
+    const t = seededDb();
+    seedAtlanticSetup(t.db);
+
+    const scenario = getScenario(t.db, 'hours_faq');
+    expect(scenario).toMatchObject({ policy: 'auto', enabled: true });
+    upsertScenario(t.db, { ...scenario!, policy: 'human', enabled: false });
+    const edited = getScenario(t.db, 'hours_faq');
+
+    const settings = { ...getAssistantSettings(t.db), guidelines: ['Only ever one short sentence.'] };
+    saveAssistantSettings(t.db, settings);
+
+    const clinical = listTeams(t.db).find((x) => x.key === 'clinical')!;
+    setTeamMembers(t.db, clinical.id, [{ staff_id: clinical.members[0]!.staff_id, is_lead: true }]);
+    const members = listTeams(t.db).find((x) => x.key === 'clinical')!.members;
+    expect(members).toHaveLength(1);
+
+    const hours = { teams: { billing: { days: { tue: [['10:00', '11:00']] as [string, string][] }, per_slot: 2 } }, lead_minutes: 60 };
+    saveCallbackHours(t.db, hours);
+
+    expect(seedAtlanticSetup(t.db)).toEqual({ teams: 0, scenarios: 0, assistant: false, callback_hours: false });
+    expect(getScenario(t.db, 'hours_faq')).toEqual(edited);
+    expect(getAssistantSettings(t.db)).toEqual(settings);
+    expect(listTeams(t.db).find((x) => x.key === 'clinical')!.members).toEqual(members);
+    expect(getCallbackHours(t.db)).toEqual(hours);
+  });
+
+  it('a member an admin re-addressed is skipped, and the team is still made', () => {
+    tmp = tmpDb();
+    seedAtlanticStaff(tmp.db);
+    const gone = emailOfTitle('Hygienist (RDH)');
+    tmp.db.prepare('UPDATE agents SET email = ? WHERE lower(email) = lower(?)').run('moved.on@example.com', gone);
+
+    expect(seedAtlanticSetup(tmp.db)).toMatchObject({ teams: 3, scenarios: 19 });
+    const clinical = listTeams(tmp.db).find((x) => x.key === 'clinical')!;
+    expect(clinical.members).toEqual([{ staff_id: idOfEmail(tmp, emailOfTitle('Dentist (owner)')), is_lead: true }]);
+  });
+
+  it('policies, teams, priorities, holding messages and completing actions match the table', () => {
+    const t = seededDb();
+    seedAtlanticSetup(t.db);
+    const got = listScenarios(t.db);
+    expect(got.map((s) => s.key)).toEqual(TABLE.map((r) => r.key));
+    for (const row of TABLE) {
+      const s = got.find((x) => x.key === row.key)!;
+      expect({ policy: s.policy, team: s.team_key, priority: s.priority, holding: s.holding, completes: s.completes_with }, row.key).toEqual({
+        policy: row.policy,
+        team: row.team,
+        priority: row.priority,
+        holding: row.holding,
+        completes: row.completes,
+      });
+      expect(s.enabled, row.key).toBe(true);
+      expect(s.channels, row.key).toEqual(expect.arrayContaining(ALL_CHANNELS));
+      expect(s.channels, row.key).toHaveLength(ALL_CHANNELS.length);
+    }
+  });
+
+  it('every seeded scenario is valid and names its actions', () => {
+    expect(ATLANTIC_SCENARIOS.map((s) => s.key)).toEqual(TABLE.map((r) => r.key));
+    for (const s of ATLANTIC_SCENARIOS) {
+      const row = TABLE.find((r) => r.key === s.key)!;
+      expect(ScenarioInput.safeParse(s).success, s.key).toBe(true);
+      expect(s.steps.length, s.key).toBeLessThanOrEqual(1200);
+      const named = actionsIn(s.steps);
+      for (const name of named) expect(Object.keys(ACTIONS), `${s.key} @${name}`).toContain(name);
+      expect(named, s.key).toEqual(row.actions);
+
+      // A hand-off names its team by key, because hand_off takes a key; a slot search names a visit type of the PMS contract.
+      const handOffs = [...s.steps.matchAll(/@hand_off`? to `([a-z_]+)`/g)].map((m) => m[1]);
+      expect(handOffs, s.key).toEqual(named.includes('hand_off') ? [HAND_OFF_TO[s.key]] : []);
+      for (const m of s.steps.matchAll(/@find_slots[^.\n]*?type `([a-z_]+)`/g)) expect(AppointmentType.options, s.key).toContain(m[1]);
+      expect(s.when_applies, s.key).not.toMatch(/\n/);
+      expect(s.openers.length, s.key).toBeGreaterThanOrEqual(1);
+      expect(s.openers.length, s.key).toBeLessThanOrEqual(3);
+    }
+    const stepsOf = (key: string) => ATLANTIC_SCENARIOS.find((s) => s.key === key)!.steps;
+    expect(stepsOf('new_patient_intake')).toContain('type `new_patient_exam`');
+    expect(stepsOf('recall_reply')).toContain('type `prophy`');
+    expect(stepsOf('emergency_broken_tooth')).toContain('type `emergency`');
+    expect(stepsOf('missed_visit')).toContain('type `prophy`');
+    // Spanish openers are the ones the Playground tags es: they hold ¿, ¡, ñ or an accented vowel.
+    const spanish = (o: string) => /[¿¡ñÑáéíóúÁÉÍÓÚüÜ]/.test(o);
+    for (const key of ['insurance_question', 'emergency_broken_tooth', 'cost_financing', 'missed_visit']) {
+      expect(ATLANTIC_SCENARIOS.find((s) => s.key === key)!.openers.some(spanish), key).toBe(true);
+    }
+    expect(ATLANTIC_SCENARIOS.find((s) => s.key === 'missed_visit')!.openers).toEqual([
+      'Sorry I missed my appointment, can I rebook?',
+      'Perdón, no pude ir a mi cita. ¿Puedo cambiarla?',
+    ]);
+  });
+
+  it("no scenario's steps trip detectOutbound", () => {
+    const humanName = humanFirstName(ATLANTIC_ASSISTANT);
+    expect(humanName).not.toBe('');
+    expect(ATLANTIC_SCENARIOS).toHaveLength(19);
+    for (const s of ATLANTIC_SCENARIOS) expect(detectOutbound(s.steps, { humanName }), s.key).toEqual([]);
+  });
+
+  it('the greetings are word for word', () => {
+    const name = humanFirstName(ATLANTIC_ASSISTANT);
+    expect(ATLANTIC_ASSISTANT.greetings).toEqual({
+      text: `Hi, this is Atlantic Dental's virtual assistant. I can book or move a visit and answer questions. Reply ${name.toUpperCase()} any time to reach ${name}.`,
+      chat: "Hi! I'm Atlantic Dental's virtual assistant — I can book your visit in under a minute or answer a question.",
+      after_hours: `We're closed right now, but I can still book or move your visit. ${name} will follow up on anything else when we open.`,
+    });
+    const t = seededDb();
+    seedAtlanticSetup(t.db);
+    expect(getAssistantSettings(t.db).greetings).toEqual(ATLANTIC_ASSISTANT.greetings);
+  });
+
+  it('only the atlantic profile seeds', () => {
+    tmp = tmpDb();
+    expect(seedInstallProfile(tmp.db, 'none')).toEqual({ created: 0, skipped: [] });
+    expect(listTeams(tmp.db)).toEqual([]);
+    expect(listScenarios(tmp.db)).toEqual([]);
+    expect(getAssistantSettings(tmp.db)).toEqual(DEFAULT_ASSISTANT_SETTINGS);
+    expect(settingsRow(tmp, CALLBACK_HOURS_KEY)).toBeUndefined();
+
+    // The boot path: the atlantic profile runs the staff seed and then the setup, and returns the staff report.
+    expect(seedInstallProfile(tmp.db, 'atlantic')).toEqual({ created: 4, skipped: [] });
+    expect(listTeams(tmp.db).map((x) => x.key)).toEqual(['front_office', 'billing', 'clinical']);
+    expect(listScenarios(tmp.db)).toHaveLength(19);
+    expect(getAssistantSettings(tmp.db)).toEqual(ATLANTIC_ASSISTANT);
+    expect(seedInstallProfile(tmp.db, 'atlantic')).toEqual({ created: 0, skipped: [] });
+    expect(listScenarios(tmp.db)).toHaveLength(19);
+  });
+
+  it('the seed is what FD-31 and FD-32 read', () => {
+    const t = seededDb();
+    seedAtlanticSetup(t.db);
+    expect(getScenario(t.db, 'cancellation_fill')).toMatchObject({ policy: 'auto', enabled: true });
+
+    const hours = getCallbackHours(t.db);
+    const profile = getPracticeProfile(t.db);
+    // 08:00 Phoenix on Monday 2026-11-16; lead time 30 minutes puts the earliest start at 08:30.
+    const monday = new Date('2026-11-16T08:00:00-07:00');
+    expect(openSlots(hours, 'billing', monday, profile, new Map(), 2)).toEqual(['2026-11-16T09:00:00-07:00', '2026-11-16T09:15:00-07:00'].map((s) => new Date(s).toISOString()));
+    // 16:30: billing's last range ended at 16:00, so the next open day's first two slots.
+    const late = new Date('2026-11-16T16:30:00-07:00');
+    expect(openSlots(hours, 'billing', late, profile, new Map(), 2)).toEqual(['2026-11-17T09:00:00-07:00', '2026-11-17T09:15:00-07:00'].map((s) => new Date(s).toISOString()));
+  });
+
+  it('callback hours that name a team the seed did not write roll the whole install back', () => {
+    tmp = tmpDb();
+    const db = tmp.db;
+    const count = (table: string): unknown => db.prepare(`SELECT count(*) FROM ${table}`).pluck().get();
+    const before = { agents: count('agents'), settings: count('settings') };
+    // Decision 5 checks the hours against the teams just written, so only a constant naming a team the seed never
+    // writes reaches that check. The constant is restored whatever happens.
+    const teams = ATLANTIC_CALLBACK_HOURS.teams;
+    teams.biling = teams.billing!;
+    try {
+      expect(() => seedInstallProfile(db, 'atlantic')).toThrow(z.ZodError);
+    } finally {
+      delete teams.biling;
+    }
+    expect(Object.keys(ATLANTIC_CALLBACK_HOURS.teams)).toEqual(['billing']);
+    expect({ agents: count('agents'), settings: count('settings') }).toEqual(before);
+    expect(listTeams(db)).toEqual([]);
+    expect(listScenarios(db)).toEqual([]);
+    expect(settingsRow(tmp, CALLBACK_HOURS_KEY)).toBeUndefined();
+  });
+});
