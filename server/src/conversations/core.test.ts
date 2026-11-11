@@ -218,6 +218,7 @@ describe('operations items', () => {
 describe('events', () => {
   it('every change writes one event with its actor and no message text', () => {
     const t = fresh();
+    clockAt('2026-11-10T10:00:00.000Z');
     const staff = seedAgent(t.db);
     const team = createTeam(t.db, { key: 'front_desk', name: 'Front desk' });
     createLabel(t.db, { key: 'vip', name: 'VIP', color: '#aa0000' });

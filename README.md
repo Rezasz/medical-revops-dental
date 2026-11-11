@@ -36,6 +36,10 @@ pnpm -r test                    # server, web and smoke suites
 node --env-file=.env server/dist/main.js   # serves the API and web/dist on PORT
 ```
 
+To check that the tests hold on another date, run a suite with the clock moved, for example
+`CLOCK_SHIFT_TO=2027-12-19T10:00:00.000Z NODE_OPTIONS=--import=file://$PWD/server/test/clock-shift.mjs pnpm --filter server exec vitest run`.
+A test that passes today and fails there depends on the real date (`server/test/clock-shift.mjs`).
+
 For web work, run `pnpm --filter web dev`. It proxies `/api` and `/webhooks` to `localhost:3000`.
 
 ## Environment
