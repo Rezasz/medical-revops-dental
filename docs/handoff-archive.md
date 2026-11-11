@@ -2,6 +2,18 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 18:24
+From HANDOFF's Decisions, done (T1 in; FD-42's finish merged; FD-114's briefs used):
+- 2026-11-11 16:29 · PM consult 22 (`.agents/PM/consult-22.md`): briefs for FD-39 (implementer opus high), FD-41
+  (implementer sonnet high; A7 is already on main as FD-28's `activeNavPath`) and FD-93 (gp opus high, SEC, after
+  FD-109 merges); consultant 2's note becomes FD-114's rule C; T1, a test-only `engine.test.ts` commit, before
+  FD-109's dispatch, and FD-109's decision 12; slot priority FD-39 > FD-114 > FD-41 > FD-93; FD-37 never beside
+  FD-39; 10 plan amendments.
+- 2026-11-11 16:50 · PM consult 23 (`consult-23.md`): FD-42's missed p6 → the orchestrator finishes FD-42 with the
+  re-review's m1 test, one test-only commit before the merge-in (`FD-42/finish-brief.md`); not a fix round, no
+  reviewer confirmation; the merge gate re-runs. Consultant 3's note 2 (an off emergency's promise) folds into
+  FD-114's rule C; note 1 (a reply quoting the 911 re-triggers it) is a follow-up for FD-88 (plan `57267b2`).
+
 ## Moved 2026-11-11 17:26
 From HANDOFF's In flight, when FD-42 merged (`8fd795d`) and FD-114 started:
   - **FD-42** (assistant test suites, M3b): re-review 1 APPROVED with p6 missed → the orchestrator's finish
