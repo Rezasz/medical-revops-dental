@@ -1,0 +1,277 @@
+/* The Guardrails page (FD-38). Colours and type come from the tokens in styles.css and nothing else. Cards run three
+   columns from 1024px, two from 768px, one below; Try a phrase sits first, full width, at every size. */
+
+.gr {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ───────── header ───────── */
+
+.gr-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.gr-head__text {
+  min-width: 0;
+  max-width: 640px;
+}
+.gr-eyebrow {
+  margin: 0 0 6px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+.gr-heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.gr-heading__accent {
+  color: var(--accent-text);
+}
+.gr-lead {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+/* ───────── try a phrase ───────── */
+
+.gr-try {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.gr-try__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.gr-try__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.gr-try__head .segmented {
+  flex: 0 1 auto;
+}
+.gr-try__input {
+  width: 100%;
+  resize: vertical;
+}
+.gr-try__result {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.gr-try__echo {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  color: var(--text);
+}
+.gr-try__echo mark {
+  border-radius: 4px;
+  padding: 1px 2px;
+  font-weight: 700;
+}
+.gr-try__echo--in mark {
+  background: var(--warning-50);
+  color: var(--warning);
+  box-shadow: inset 0 -2px 0 var(--warning);
+}
+.gr-try__echo--out mark {
+  background: var(--danger-50);
+  color: var(--danger);
+  box-shadow: inset 0 -2px 0 var(--danger);
+}
+.gr-try__none {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.gr-try__hits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gr-hit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--warning);
+  background: var(--warning-50);
+}
+.gr-hit--out {
+  border-left-color: var(--danger);
+  background: var(--danger-50);
+}
+.gr-hit__label {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.gr-hit__outcome {
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+/* ───────── cards ───────── */
+
+.gr-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+@media (min-width: 768px) {
+  .gr-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .gr-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.gr-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.gr-card--off {
+  background: var(--surface-2);
+}
+.gr-card--off .gr-card__rule,
+.gr-card--off .gr-card__sends {
+  color: var(--muted);
+}
+.gr-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+}
+.gr-card__eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+.gr-card__state {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent-2-text);
+  white-space: nowrap;
+}
+.gr-card__rule {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text);
+}
+.gr-card__sends {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.gr-card__footer {
+  margin: auto 0 0;
+  padding-top: 6px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.gr-card__footer strong {
+  color: var(--text);
+}
+.gr-card__footer--missing {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* ───────── held and checked in code ───────── */
+
+.gr-held {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.gr-checks__title {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.gr-checks__lists {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+@media (min-width: 768px) {
+  .gr-checks__lists {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.gr-checks__list ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gr-checks__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+.gr-checks__langs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}

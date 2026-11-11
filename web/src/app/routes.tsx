@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { AuditLogPage } from '../features/audit';
+import { GuardrailsPage } from '../features/guardrails';
 import { InboxRoute } from '../features/inbox';
 import { PatientsRoute } from '../features/patients';
 import { PatientPage } from '../features/patients/PatientPage';
@@ -30,6 +31,7 @@ export const ADMIN_ROUTES: RouteDef[] = [
   { pattern: '/settings', title: 'Setup & settings', render: () => <SettingsPage /> },
   { pattern: '/settings/schedule', title: 'Schedule', render: () => <SchedulePage /> },
   { pattern: '/audit', title: 'Audit log', render: () => <AuditLogPage /> },
+  { pattern: '/assistant/guardrails', title: 'Guardrails', render: () => <GuardrailsPage /> },
   { pattern: '/playground', title: 'Playground', render: () => <PlaygroundPage /> },
   { pattern: '/assistant/tests', title: 'Tests', render: () => <TestsPage /> },
   { pattern: '/today', title: 'Today', render: () => <TodayPage /> },
@@ -41,6 +43,7 @@ export const STAFF_ROUTES: RouteDef[] = [
   { pattern: '/patients', title: 'Patients', render: () => <PatientsRoute /> },
   { pattern: '/patients/:id', title: 'Patient', back: '/patients', render: (p) => <PatientPage id={p.id ?? ''} /> },
   { pattern: '/settings', title: 'Setup & settings', render: () => <SettingsPage /> },
+  { pattern: '/assistant/guardrails', title: 'Guardrails', render: () => <GuardrailsPage /> },
   { pattern: '/playground', title: 'Playground', render: () => <PlaygroundPage /> },
   { pattern: '/assistant/tests', title: 'Tests', render: () => <TestsPage /> },
   { pattern: '/today', title: 'Today', render: () => <TodayPage /> },
