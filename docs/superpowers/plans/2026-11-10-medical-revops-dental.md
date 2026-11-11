@@ -94,7 +94,7 @@ These go first in every dispatch prompt, word for word.
   with git's union driver (`.gitattributes`): keep one entry per line, trailing commas, and never reformat those files.
   (PM consult 21.) `.gitattributes` holds the full list. `web/src/app/nav.test.ts` joins it with the orchestrator's
   reshape after FD-42's merge: `ADMIN_NAV` and `STAFF_NAV`, one `'<section> <path>'` string per line, in nav order. A
-  new function never goes in a union-merged file (FD-41's `activePath` lives in `app/activePath.ts`).
+  new function never goes in a union-merged file (the longest-match rule is FD-28's `activeNavPath`, `app/activeNav.ts`).
   `contracts/audit.ts`' `AUDIT_ACTIONS` and `features/audit/labels.ts` are append-only: a task adds its lines just
   before the list's close, and the orchestrator keeps both sides of an end-of-list conflict, main's lines first.
 - Every API route a task adds goes into `server/test/access.ts` (after FD-6) under exactly one access class —
@@ -6058,6 +6058,9 @@ FD-92's flow renderer. FD-92 moved the renderer as it was, so its labels still c
   — move the SVG body into an exported `FlowSvg({ flow, label, icons, hint })` that `FlowDiagram` calls, with no
   behaviour change (its tests stay green); `app/nav.ts` (Scenarios, `/assistant/scenarios`, section `assistant`, both
   roles, before Playground) and `routes.tsx` (`/assistant/scenarios` and `/assistant/scenarios/:key` in both lists).
+  (PM consult 22: when FD-39 has merged, Scenarios goes just before Knowledge, the design's order Scenarios,
+  Knowledge, Guardrails, Playground, and `nav.test.ts` gains its line there in both lists. FD-37 never runs beside
+  FD-39: both edit `assistant/scenarios.ts`.)
 
 **Interfaces produced.**
 ```ts
@@ -6306,6 +6309,10 @@ source arrive with the hosted site (FD-67), which adds a source and sets `proces
   `web/src/features/playground/trace.ts` (the action's one-line summary); `app/nav.ts` (Knowledge,
   `/assistant/knowledge`, section `assistant`, both roles, after Scenarios) and `routes.tsx` (`/assistant/knowledge`
   and `/assistant/knowledge/:id` in both lists).
+  (PM consult 22: until FD-37 merges, Knowledge sits just before Playground. Also modified: `catalog.test.ts`,
+  `load-order.test.ts`, `run.test.ts` and `scenarios.test.ts` (one line each for the new built-in),
+  `fingerprint.test.ts`, `atlanticSetup.test.ts`, `trace.test.ts`, `Trace.tsx`, `nav.test.ts` and
+  `server/test/access.ts`; never `engine.test.ts`, whose tool-list pins read `BUILTIN_ACTIONS` since T1.)
 
 **Schema** (020; times from the clock):
 - `knowledge_docs(id INTEGER PRIMARY KEY, title TEXT NOT NULL, source TEXT NOT NULL CHECK (source IN ('text','file','pdf','website')),
@@ -6344,7 +6351,7 @@ export function ftsQuery(q: string): string | null;  // folded words ≥ 2 chara
 // knowledge/store.ts
 export function searchKnowledge(db: Db, q: string, o?: { limit?: number /* 3 */ }): { doc_id: number; title: string;
   heading: string | null; body: string; marked: string }[];  // enabled documents only, best first (bm25 weights title 3, heading 2, body 1)
-export function knowledgePart(db: Db): unknown;      // FD-42's SETUP_PARTS line: [id, enabled, body_sha] per document
+export function knowledgePart(db: Db): unknown;      // FD-42's SETUP_PARTS line: [id, enabled, title, body_sha] per document
 // knowledge/action.ts
 export const knowledgeLookup: ActionDef;             // 'knowledge_lookup'; FD-29's catalog line
 ```
@@ -6374,7 +6381,7 @@ export const knowledgeLookup: ActionDef;             // 'knowledge_lookup'; FD-2
 - **Citation.** The turn's `action` step carries the result as the model saw it, so the trace names each document;
   FD-34's `trace.ts` summarises it as "knowledge_lookup → After-care: extractions, Location and parking" (or "no
   passages"), and its detail links to `/assistant/knowledge/<id>`.
-- **Seed** (`ATLANTIC_KNOWLEDGE`, under `INSTALL_PROFILE=atlantic`, written once when the table is empty and never
+- **Seed** (`ATLANTIC_KNOWLEDGE`, under `INSTALL_PROFILE=atlantic`, written once, marked by the settings key `seed.atlantic_knowledge` so a deleted document never returns, and never
   over edits): "Location and parking", "New patients — what to bring", "After-care: extractions", "Cancellation and
   late arrivals". Fictional content written by the implementer, ≤ 1 500 characters each, no amounts, no staff names,
   no promise of coverage, each passing `detectOutbound`.
@@ -6561,10 +6568,10 @@ built here (`decisions.md`). No design screen beyond the setup step "Route and t
   `web/src/features/inbox-settings/`: `index.tsx` (`InboxSettingsPage`), `Teams.tsx`, `WhoHandlesWhat.tsx`,
   `Promises.tsx`, `CallbackHours.tsx`, `Labels.tsx`, `api.ts`, `inbox-settings.css`, `model.ts` + `model.test.ts`.
 - Modify: `routes/index.ts`, `contracts.ts` (one line per list); `app/nav.ts` (Inbox settings, `/settings/inbox`, section
-  `practice`, admin only) and `routes.tsx` (one line in the admin list); `app/Shell.tsx` line 139: only the longest
-  matching nav path is active (today `/settings` would light up beside `/settings/inbox`), through a pure
-  `activePath(items, path)` in a new `app/activePath.ts` with its own `activePath.test.ts` (PM consult 21: no new
-  function in the union-merged `nav.ts`).
+  `practice`, admin only, just after Schedule), `routes.tsx` (one line in the admin list), `app/nav.test.ts` (one
+  line in `ADMIN_NAV`) and `server/test/access.ts` (`GET /api/routing` in `ANY_USER`). The longest-match active
+  state is FD-28's `activeNavPath` (`app/activeNav.ts`, used by `Shell.tsx`), whose test covers the new item: no
+  `activePath.ts` and no `Shell.tsx` edit (PM consult 22).
 
 **Interfaces produced.**
 ```ts
@@ -7037,7 +7044,10 @@ three catches. It never removes a catch.
     not: `detectOutbound` already builds `lines` (split on line breaks, each folded), which can be passed to the
     diagnosis matcher;
   - `server/src/assistant/guardrails/detect.test.ts`: a new `describe('lexicon pass (FD-93)')`;
-  - `plants/guardrails.plants.json`: append only.
+  - `plants/guardrails.plants.json`: appended; an existing plant whose find moves is re-anchored onto the new text
+    with the same defect, never dropped (PM consult 22);
+  - `server/src/assistant/engine.test.ts`: only the six-emergencies case's Spanish swelling-and-fever row (now `es`)
+    and its comment (F30-2). FD-93 starts after FD-109 merges, since the file is FD-109's.
 - Nothing else.
 - Never run this task at the same time as FD-38: both edit `detect.ts`.
 
@@ -15734,7 +15744,7 @@ export function handoffPushes(db: Db, now: Date, cursor: number): { cursor: numb
       the label "Assistant".
     - Every other item is a Lucide icon over a label of 11 px or more.
   - Both roles see the same five. FD-65 gives staff Calls.
-  - Active state: the longest matching path (FD-41's `activePath`). `aria-current="page"`.
+  - Active state: the longest matching path (FD-28's `activeNavPath`, `app/activeNav.ts`). `aria-current="page"`.
   - The bar is a `<nav aria-label="Main">` fixed at the bottom. Its height is 64 px plus `env(safe-area-inset-bottom)`.
   - The page gets `padding-bottom` to match, so nothing hides under the bar. FD-59's Assistant input sits above it, as
     its contract says.
@@ -15889,7 +15899,7 @@ export function handoffPushes(db: Db, now: Date, cursor: number): { cursor: numb
 
 **File map.**
 - FD-4: `Shell.tsx`, `nav.ts` (`navFor`, `NavItem`), `routes.tsx`, `useMediaQuery.ts`, the theme hook.
-- FD-41: `activePath`.
+- FD-28: `activeNavPath` (`app/activeNav.ts`).
 - FD-20: `ui/Sheet.tsx`.
 - FD-58: `features/today/quick.ts`, `QuickActions.tsx`, the phone Today.
 - FD-59: `/assistant`.
@@ -16866,4 +16876,8 @@ Cross-task facts found while writing the contracts above; each goes into the nam
     after the assistant comes back on, by a lapse or a staff `on`. Urgent means a `via` of `card:emergency`, or the
     conversation's priority `urgent`. Only a staff reply, a resolution or a `promise_set` settles it.
   - A non-urgent pausing hand-off keeps today's lapse.
+  - Rule C (PM consult 22, from consultant 2's note): while the assistant is not active, a hand-off later than the
+    latest staff reply, the last resolution and the latest `promise_set`, and still unanswered, owes its own
+    `first_reply` from that hand-off; an unanswered earlier hand-off keeps one clock, and a pause or an off written
+    while already not on neither moves nor captures it.
   - Brief: `.agents/FD-114/brief.md`.
