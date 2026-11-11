@@ -3,7 +3,7 @@ status: active
 phase: FD · M3b (the assistant); M3a done but its manual run (the LLM key)
 next: FD-39 review → merge → FD-37, FD-40 ‖ FD-94 implement ‖ FD-44, FD-93 implement (SEC)
 tests: main 5b5e219 green (full gate 23 on 4eb6e19, FD-109's fix 1, the same code tree) · server 1489 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 181
-updated: 2026-11-12 03:37 +04
+updated: 2026-11-12 03:39 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -32,22 +32,22 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 `<stage>-handback.md`; the implement stage drops the prefix.
 - **Main is green: full gate 23 passed at 03:34** on `4eb6e19`, FD-109's fix 1, whose code tree main `223c84c` has
   (server 1489 passed | 3 todo, tests 8, web 181). Full gate 22: 03:12 on `b1cf9b3`.
-- **In flight** (4 of 5 build slots: FD-39's review, FD-94, FD-44 and FD-93 implementing):
+- **In flight** (4 of 5 build slots: FD-39's and FD-94's reviews, FD-44 and FD-93 implementing):
   - **FD-44** (the workflow engine and scheduler: claims, audience preview, batch caps; SEC, M4): implement from
     03:37 (gp, opus, high; `ad9726578fc6f4d5d`) in `fd-44` from `5b5e219`; `brief.md` (original `.pm.md`) → `report.md`. It
     splits at ~150K context before step 8 (PM consult 26, ruling 3). Review: gp, opus, high, full, with plants.
   - **FD-93** (the guardrail lexicon pass, FD-27's carry-overs; SEC, M3b): implement from 03:37 (gp, opus, high;
     `ad13a69589ec9493d`) in `fd-93` from `5b5e219`; `brief.md` (consult 26 refreshed its neighbours; original `.pm.md`) →
     `report.md`. Review: gp, opus, high, full, with plants.
-  - **FD-39** (knowledge documents and retrieval, std, M3b; the critical path to FD-40 and FD-43): implement DONE
-    02:58 (`report.md`; `a46014a`, `fbdb948`, `6432707`, `6daf073` on `d661ecd`; migration 020; gate 1461 passed |
-    3 todo, tests 8, web 167). Merge-in `a6bd3eb` (main `fc094cb`: FD-115, FD-38; both audit lists conflicted,
-    both kept, FD-38's line first; typecheck and the nav and audit tests green, `mergein-check.log`). Review from
-    03:07 (reviewer, opus, high; `ae071a78eb8581f64`) → `review.md`.
-  - **FD-94** (macros, std, M3b): implement from 03:14 (implementer, sonnet, high; `a30ad8e2e9b563206`) in `fd-94` from
-    `ca052a2`; `brief.md` (original `.pm.md`) → `report.md`. Its dispatch adds FD-41's m1 and m2 (Follow-ups), and
-    its review checks them. Review: reviewer, sonnet, high. At its merge: consult 26's `readablePhone` follow-up
-    (`consult-26.md` § 3, item 5).
+  - **FD-39** (knowledge documents and retrieval, std, M3b; the critical path to FD-40 and FD-43): implement
+    DONE 02:58 (`report.md`; tip `6daf073` on `d661ecd`; migration 020; gate 1461 passed | 3 todo, web 167).
+    Merge-in `a6bd3eb` (FD-115, FD-38; both audit lists kept, FD-38's line first; `mergein-check.log`). Review
+    from 03:07 (reviewer, opus, high; `ae071a78eb8581f64`) → `review.md`.
+  - **FD-94** (macros, std, M3b): implement DONE 03:38 (`report.md`; tip `7ffbc29` on `ca052a2`; migration
+    021; FD-41's m1 and m2 in their own commits; gate 1497 passed | 3 todo, web 194). Merge-in `417e1ba`
+    (FD-109). Review from 03:39 (reviewer, sonnet, high; `a62cb27dcdf6330fc`; it plants m2, proved only live)
+    → `review.md`. At its merge, to Follow-ups: consult 26's `readablePhone` item (`consult-26.md` § 3) and
+    the report's note 8 (`macros` in `RESET_TABLES` or `KEEP_TABLES` with FD-85 and FD-87).
   - **Queue** (PM consult 26, `.agents/PM/consult-26.md`; 5 slots): FD-94 started at FD-41's merge, FD-44 and
     FD-93 at FD-109's. FD-39's merge → FD-37 and FD-40 (implementer, sonnet, high, each). Reviews: FD-94, FD-40,
     FD-37 reviewer, sonnet, high; FD-44, FD-93 gp, opus, high, full, with plants. Priority at a free slot: FD-44 >
@@ -175,7 +175,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-113 | Dataset tests inside the timeout: one generation or boot per test; mock reads byte-identical | done | 2026-11-11 17:18 | 2026-11-11 19:09 |
 | FD-114 | Promises after a hand-off: a later hand-off's own clock; an unanswered emergency keeps its first reply | done | 2026-11-11 17:26 | 2026-11-11 19:20 |
 | FD-115 | A later hand-off never moves an unanswered emergency off its team or below urgent | done | 2026-11-11 19:25 | 2026-11-11 19:39 |
-| FD-94 | Macros | active | 2026-11-12 03:14 | |
+| FD-94 | Macros | review | 2026-11-12 03:14 | |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | active | 2026-11-12 03:37 | |
 | FD-45 | Workflows pages with live diagrams | todo | | |
 | FD-46 | Cadence editor (blank or copy, code-defined audiences) and runs view | todo | | |
