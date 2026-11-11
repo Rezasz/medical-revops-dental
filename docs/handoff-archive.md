@@ -2,6 +2,53 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-12 03:11 (2)
+From HANDOFF's Resume here, condensed there (the old Next line, the PM triggers, the 2026-11-11 merges, next step 4):
+- **Next:** FD-38 merges, then FD-41 closes and merges; FD-39 goes to review at its merge-in. Consult 26's trigger
+  table then fills the free slots (FD-37, FD-94, FD-40, FD-44; FD-93 after FD-109).
+A fresh PM rules on each of these, reading the charter, `state.md`, `decisions.md` and the last consult file:
+- an agent's question, or a hand-back that is not clean;
+- a red gate;
+- a queue with fewer than 3 ready dispatches;
+- a milestone gate;
+- every 4 merges.
+  - 2026-11-11 (earlier ones and each gate's counts in the archive and the squash bodies): FD-113 `82c6b13`
+    (19:09), FD-114 `1e76553` (19:20; its merge-in gate is full gate 21), FD-115 `e9319af` (19:39), each on the
+    gate of its merge-in or tip, the same code tree.
+4. Dispatch as dependencies merge, at most 6 build-running agents from FD-113's merge (3 until then), in the order
+   and on the agents the PM sets. Re-read each contract's file map against main first. In build: see In flight
+   above. Ready next: the latest PM consult's §1 dispatch table (consult 25; consult 26 at FD-39's hand-back). FD-89 runs
+   last.
+
+## Moved 2026-11-12 03:10
+From HANDOFF's In flight and Decisions, finished or replaced (FD-38 before its merge, PM consult 26, consult 25's queue and decisions line):
+  - **FD-38** (the Guardrails screen, std, M3b): review APPROVED 03:00 (`review.md`; 19 of 19 plants caught;
+    minors to Follow-ups). Squash merge at 03:05 on the review's gate at `8261bd0` (server 1461 passed | 3 todo,
+    tests 8, web 167): main's code has not moved since that merge-in.
+  - **PM consult 26** (`ad8bc0a3a3c1bd8e6`, from 19:40, resumed 02:45): briefs for FD-44, FD-40, FD-94 and FD-37,
+    and a trigger table for the next merges within 5 slots → `consult-26.md`.
+  - **Queue** (PM consult 25): FD-93 (SEC; gp, opus, high) takes FD-109's slot once FD-109 merges and its full
+    gate is green; FD-44 may start then too (consult 26 briefs it with FD-40, FD-37 and FD-94). Priority: FD-39 >
+    FD-109 > FD-115 > FD-41 > FD-93 > FD-38. Std fix rounds: the implementer's model at high; a std task's missed
+    plants with ready tests: the orchestrator closes them. Nav order at merges: Knowledge, Guardrails, Playground,
+    Tests (`nav.ts` and both `nav.test.ts` lists; the second of FD-38 and FD-39 to merge may move one line).
+- 2026-11-11 19:25 · PM consult 25 (`consult-25.md`): efficiency and the 6-slot queue. Four dispatch from `d661ecd`:
+  FD-39 (opus high), FD-41 (sonnet high), FD-38 (opus high), FD-115 (sonnet high); FD-109's review holds the sixth
+  slot and the fifth stays empty (nothing else ready and disjoint). FD-93 follows FD-109, FD-44 may start once
+  FD-109 merges, and M7 does not start early. FD-38 and FD-93 may run together. FD-115 keys on FD-114's
+  `open_handoff_emergency`, not the priority. The test-rig task is dropped (revisit if `engine.test.ts` alone passes
+  75 s); no batch yet. Implementer briefs list plants (~20% held out); every review brief asks for ready tests.
+
+## Moved 2026-11-12 03:05
+From HANDOFF's In flight, finished or replaced (PM consult 25, the old watchdog, the old Next line):
+  - **PM consult 25** (`a654f685f473ba203`, from 18:58; efficiency and the 6-slot queue): the queue from FD-113's
+    merge, briefs for the new wave (FD-115 at least), the test-rig task, batching → `consult-25.md`.
+  - Watchdog `bes7ufz58` (15:33, cap 5 h): `bash .agents/watchdog.sh` wakes on a 45-minute stall of a task in
+    `.agents/watch.list` (`113`, `114`). Edit the list as tasks start and merge; restart it after a restart
+    or at its cap.
+- **Next:** FD-109, FD-113 and FD-114 go to review as they report (In flight); the next free slot takes FD-39 if
+  FD-113 has merged, else FD-41.
+
 ## Moved 2026-11-12 02:47
 From HANDOFF's In flight and Decisions, condensed there (the stop entry, the FD-109 and FD-39 entries before the resumption, the standing-roles line):
   - **Stopped 2026-11-11 ~19:43** on the account's weekly limit (every agent: 429, resets 2026-11-13 04:00 +04);

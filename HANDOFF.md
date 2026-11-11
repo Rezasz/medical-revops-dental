@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3b (the assistant); M3a done but its manual run (the LLM key)
-next: FD-39, FD-41, FD-38 implement ‖ FD-109 SEC review → FD-93, FD-44 · consult 26 briefs the next wave
-tests: main e9319af green (FD-115's review gate on 7a58b97, the same code tree) · server 1450 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 164/164 (2026-11-11 19:37) · last full gate 21 (19:18)
-updated: 2026-11-12 02:47 +04
+next: FD-41 close gate → merge → FD-94 ‖ FD-39 review → merge → FD-37, FD-40 ‖ FD-109 SEC review → FD-44, FD-93
+tests: main fc094cb green (FD-38's review gate on 8261bd0, the same code tree) · server 1461 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 167
+updated: 2026-11-12 03:10 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -32,55 +32,46 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 `<stage>-handback.md`; the implement stage drops the prefix.
 - **Main is green: full gate 21 passed at 19:18** on `416e948`, FD-114's merge-in, whose code tree main `1e76553`
   has (server 1439 passed | 3 todo in 119.16 s, tests 8, web 164). Full gate 20 (M3a): 15:29 on `3c9ee1a`.
-- **In flight** (4 of 5 build slots, back from 6 on the rate limit: FD-109's review, FD-39, FD-41's review, FD-38):
+- **In flight** (2 of 5 build slots: FD-109's review, FD-39's review; the orchestrator closes FD-41):
   - **FD-109** (the assistant's emergency path and the send gate, SEC, M3b): implement DONE 18:21 (`report.md`;
     tip `0b11d14` on `0a2c7d0`). Merge-in `5784dd4` (main `82c6b13`). SEC review from 19:10 (gp, opus, high;
     `a8dd17020375f9786`; resumed 02:45): the implementer's 97 plants all caught (runner done 21:24); r1-r10, the
     gate and `review.md` next; up to 2 fix rounds at opus high. At its merge: texts E then M into `docs/demo-1.md`
     (`.agents/consultant/consult-2.md`, `consult-3.md`).
-  - **PM consult 25** (`a654f685f473ba203`, from 18:58; efficiency and the 6-slot queue): the queue from FD-113's
-    merge, briefs for the new wave (FD-115 at least), the test-rig task, batching → `consult-25.md`.
-  - **FD-39** (knowledge documents and retrieval, std, M3b; the critical path to FD-40 and FD-43): implement from
-    19:25 (implementer, opus, high; `ab893e7599087bc91`; resumed 02:45 at step 4, 2 commits) in `fd-39` from
-    `d661ecd`; `brief.md` (20 of 25 plants) → `report.md`. Review: reviewer, opus, high. PM consult 26 at its
-    hand-back.
-  - **FD-41** (teams, labels, routing, reply-time promises and callback hours, std, M3b): implement DONE 19:41
-    (`report.md`; `fafa92d`, `27a9131`, `46a1169` on `d661ecd`; gate 1446 passed | 3 todo, tests 8, web 178; live
-    check done). Merge-in `d2a4782` (main `e9319af`, FD-115). Review from 19:43 (reviewer, sonnet, high;
-    `ae835e8705ff1d640`; `review-brief.md` filled) → `review.md`.
-  - **FD-38** (the Guardrails screen, std, M3b): implement DONE_WITH_CONCERNS 02:46 (`report.md`: an added
-    contract field `team_key`, a copied English message, two widened helpers; `ab7b32e`, `67fab03`; gate 1450
-    passed | 3 todo, web 167). Merge-in `8261bd0` (FD-115). Review from 02:46 (reviewer, sonnet, high;
-    `aecc55236255fa454`) → `review.md`.
-  - **PM consult 26** (`ad8bc0a3a3c1bd8e6`, from 19:40, resumed 02:45): briefs for FD-44, FD-40, FD-94 and FD-37,
-    and a trigger table for the next merges within 5 slots → `consult-26.md`.
-  - **Queue** (PM consult 25): FD-93 (SEC; gp, opus, high) takes FD-109's slot once FD-109 merges and its full
-    gate is green; FD-44 may start then too (consult 26 briefs it with FD-40, FD-37 and FD-94). Priority: FD-39 >
-    FD-109 > FD-115 > FD-41 > FD-93 > FD-38. Std fix rounds: the implementer's model at high; a std task's missed
-    plants with ready tests: the orchestrator closes them. Nav order at merges: Knowledge, Guardrails, Playground,
-    Tests (`nav.ts` and both `nav.test.ts` lists; the second of FD-38 and FD-39 to merge may move one line).
-  - Watchdog `bes7ufz58` (15:33, cap 5 h): `bash .agents/watchdog.sh` wakes on a 45-minute stall of a task in
-    `.agents/watch.list` (`113`, `114`). Edit the list as tasks start and merge; restart it after a restart
-    or at its cap.
+  - **FD-39** (knowledge documents and retrieval, std, M3b; the critical path to FD-40 and FD-43): implement DONE
+    02:58 (`report.md`; `a46014a`, `fbdb948`, `6432707`, `6daf073` on `d661ecd`; migration 020; gate 1461 passed |
+    3 todo, tests 8, web 167). Merge-in `a6bd3eb` (main `fc094cb`: FD-115, FD-38; both audit lists conflicted,
+    both kept, FD-38's line first; typecheck and the nav and audit tests green, `mergein-check.log`). Review from
+    03:07 (reviewer, opus, high; `ae071a78eb8581f64`) → `review.md`.
+  - **FD-41** (teams, labels, routing, reply-time promises and callback hours, std, M3b): review APPROVED 02:57
+    (`review.md`; 11 of 12 plants, the held-out plant 6 missed; minors to Follow-ups). Close: the ready test green
+    8 of 8 (`close-green.log`), red under plant 6 by hand on its own assertion (`close-red.log`), committed
+    `722d045`; merge-in `b1cf9b3` (main `fc094cb`, FD-38; no conflict); close gate from 03:08 (`close-gate.sh` →
+    `close-gate.log`, shell `barqaa7ke`), which stands as full gate 22. Then the squash merge, then FD-94.
+  - **Queue** (PM consult 26, `.agents/PM/consult-26.md`; 5 slots): FD-41's merge → FD-94 (implementer, sonnet,
+    high; its dispatch adds FD-41's m1 and m2); FD-39's merge → FD-37, and FD-40 once FD-41 has merged too
+    (implementer, sonnet, high, each); FD-109's merge and its green full gate → FD-44, then FD-93 (gp, opus, high,
+    each). Reviews: FD-94, FD-40, FD-37 reviewer, sonnet, high; FD-44, FD-93 gp, opus, high, full, with plants.
+    Priority at a free slot: FD-44 > FD-37 > FD-40 > FD-93 > FD-94. Never together: FD-37 with FD-39 or FD-45. Nav
+    order: Setup, Scenarios, Knowledge, Guardrails, Playground, Tests. If the weekly limit bites again, hold FD-93
+    and FD-94. Consult 27 at FD-40's or FD-44's implement hand-back, or at the fourth merge from FD-41 on.
+  - Watchdog `b4r1fztby` (02:45, cap 5 h): `bash .agents/watchdog.sh` wakes on a 45-minute stall of a task in
+    `.agents/watch.list` (`109`, `39`). Edit the list as tasks start and merge; restart it after a restart or at
+    its cap.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
-- **Next:** FD-109, FD-113 and FD-114 go to review as they report (In flight); the next free slot takes FD-39 if
-  FD-113 has merged, else FD-41.
+- **Next:** FD-41 merges when its close gate passes, and FD-94 starts; the rest by the Queue above.
 - PM consults 1–23: `.agents/PM/consult-N.md`. Plan amendments: `git log --oneline -- docs/superpowers/plans/`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
   The orchestrator's quick and full gates do too.
 
-A fresh PM rules on each of these, reading the charter, `state.md`, `decisions.md` and the last consult file:
-- an agent's question, or a hand-back that is not clean;
-- a red gate;
-- a queue with fewer than 3 ready dispatches;
-- a milestone gate;
-- every 4 merges.
+A fresh PM rules on each consult trigger in its charter (`.agents/PM/charter.md`, narrowed 2026-11-11 18:56),
+reading the charter, `state.md`, `decisions.md` and the last consult file.
 
 - **Merged.** Each merged task is done in Tasks, and its merge commit's body has its report and gate. Merges up to
   FD-99: archive, "Moved 2026-11-11 01:46".
-  - 2026-11-11 (earlier ones and each gate's counts in the archive and the squash bodies): FD-113 `82c6b13`
-    (19:09), FD-114 `1e76553` (19:20; its merge-in gate is full gate 21), FD-115 `e9319af` (19:39), each on the
-    gate of its merge-in or tip, the same code tree.
+  - 2026-11-11: FD-113 `82c6b13`, FD-114 `1e76553` (its merge-in gate is full gate 21), FD-115 `e9319af`; counts
+    in the squash bodies.
+  - 2026-11-12: FD-38 `fc094cb` (03:05), on its review gate at `8261bd0`, the same code tree.
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -90,10 +81,9 @@ Next steps:
    the worktree and branch; quick gate `pnpm -r typecheck && pnpm -r test` → `.agents/FD-N/merge-gate.log`.
 3. Full gate in `.claude/worktrees/gate`, under the gate lock, after every SEC merge and every 3–4 merges (last: see
    Merged above).
-4. Dispatch as dependencies merge, at most 6 build-running agents from FD-113's merge (3 until then), in the order
-   and on the agents the PM sets. Re-read each contract's file map against main first. In build: see In flight
-   above. Ready next: the latest PM consult's §1 dispatch table (consult 25; consult 26 at FD-39's hand-back). FD-89 runs
-   last.
+4. Dispatch as dependencies merge, at most 5 build-running agents (back from 6 on the weekly limit), in the order
+   and on the agents the PM sets. Re-read each contract's file map against main first. In build: In flight above.
+   Ready next: the Queue above. FD-89 runs last.
 5. Contracts: the plan, FD-1–FD-114 (FD-108 on in its notes); FD-89's is written at its dispatch. Dispatch orders are
    in the plan's notes (M7: its contract order, never FD-83, FD-85 and FD-87 at once). More notes: archive, "Moved
    2026-11-11 10:55".
@@ -169,8 +159,8 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-112 | Tests hold on any date: freeze the clock where a test hands a fixed time | done | 2026-11-11 14:08 | 2026-11-11 15:14 |
 | FD-36 | Demo 1 flows end to end; milestone gate | done | 2026-11-11 12:23 | 2026-11-11 17:16 |
 | FD-37 | Scenario editor with the @action picker | todo | | |
-| FD-38 | Guardrails screen | review | 2026-11-11 19:25 | |
-| FD-39 | Knowledge documents and retrieval | active | 2026-11-11 19:25 | |
+| FD-38 | Guardrails screen | done | 2026-11-11 19:25 | 2026-11-12 03:05 |
+| FD-39 | Knowledge documents and retrieval | review | 2026-11-11 19:25 | |
 | FD-40 | Assistant setup screen and setup score | todo | | |
 | FD-41 | Teams, labels, routing, reply-time promises and callback hours | review | 2026-11-11 19:25 | |
 | FD-42 | Test cases and suites | done | 2026-11-11 14:33 | 2026-11-11 17:25 |
@@ -247,6 +237,15 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   for an emergency FD-115 holds on Clinical after a money hand-off: FD-58 decides. FD-115's hold applies to every
   actor, so an approved ⌘K proposal cannot move or lower an unanswered emergency: FD-60 routes such changes through
   the inbox's actions, or says why not.
+- 2026-11-12 · FD-38's review minors (`.agents/FD-38/review.md`): M1 a sign-off's span can land on an earlier copy
+  of the name (the last occurrence would change decision 3: PM); M2 nothing pins the page's copy of the
+  blocked_reply text (ready test in `review-scratch/`, for the next task on guardrails or `messages.ts`); M3 "goes
+  to Front Office" holds only with no scenario (the plan's copy: PM).
+- 2026-11-12 · FD-41's review minors (`.agents/FD-41/review.md`): m1 the page allows 25 callback ranges a day, the
+  server 24; m2 Save members stays live while staff load or fail, and saves an empty team: both in FD-94's dispatch
+  (the next task on `features/inbox-settings/`), else FD-89. m3 the scenario chips link to
+  `/assistant/scenarios/<key>`: FD-37's `:key` route serves them (its dispatch says so). m4-m7: accepted (detail in
+  the review).
 
 ## Needs you
 - [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and
@@ -288,11 +287,12 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   if gates need the load re-run twice in an hour or agents hit rate limits, each slot on files no other running task
   edits. The charter's 18:56 amendment carries these and the efficiency rules (consult triggers, plants as
   acceptance criteria, ready tests, batching).
-- 2026-11-11 19:25 · PM consult 25 (`consult-25.md`): efficiency and the 6-slot queue. Four dispatch from `d661ecd`:
-  FD-39 (opus high), FD-41 (sonnet high), FD-38 (opus high), FD-115 (sonnet high); FD-109's review holds the sixth
-  slot and the fifth stays empty (nothing else ready and disjoint). FD-93 follows FD-109, FD-44 may start once
-  FD-109 merges, and M7 does not start early. FD-38 and FD-93 may run together. FD-115 keys on FD-114's
-  `open_handoff_emergency`, not the priority. The test-rig task is dropped (revisit if `engine.test.ts` alone passes
-  75 s); no batch yet. Implementer briefs list plants (~20% held out); every review brief asks for ready tests.
+- 2026-11-11 19:25 · PM consult 25 (`consult-25.md`): efficiency and the 6-slot queue; its queue is replaced by
+  consult 26's (full line: archive, "Moved 2026-11-12 03:10").
 - 2026-11-12 02:45 · Agents hit the account's weekly limit at 19:43, so build slots step back from 6 to 5 (the
   user's 18:56 rule). The user, 02:43: "move ahead": the stopped agents resume from their saved context.
+- 2026-11-12 03:01 · PM consult 26 (`.agents/PM/consult-26.md`; plan `5f02df9`): briefs for FD-94, FD-44 (SEC),
+  FD-40 and FD-37; triggers in In flight, Queue. 5 slots (the weekly limit); every std stage of the wave on sonnet
+  high, FD-40 and FD-37 ruled exceptions to the opus floor (tokens bind; their contracts list every interface and
+  test). FD-94's apply is staff-only through `inbox/actions.ts`; FD-40 depends on FD-41; FD-44 rebuilds an
+  unreadable caps map from its cadences (FD-16's re-review D), and its hint drops a deleted scenario.
