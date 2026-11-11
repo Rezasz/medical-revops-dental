@@ -3,6 +3,7 @@ import { AuditLogPage } from '../features/audit';
 import { InboxRoute } from '../features/inbox';
 import { PatientsRoute } from '../features/patients';
 import { PatientPage } from '../features/patients/PatientPage';
+import { PlaygroundPage } from '../features/playground';
 import { SchedulePage } from '../features/schedule';
 import { SettingsPage } from '../features/settings';
 import { StaffPage } from '../features/staff';
@@ -27,6 +28,7 @@ export const ADMIN_ROUTES: RouteDef[] = [
   { pattern: '/settings', title: 'Setup & settings', render: () => <SettingsPage /> },
   { pattern: '/settings/schedule', title: 'Schedule', render: () => <SchedulePage /> },
   { pattern: '/audit', title: 'Audit log', render: () => <AuditLogPage /> },
+  { pattern: '/playground', title: 'Playground', render: () => <PlaygroundPage /> },
 ];
 
 export const STAFF_ROUTES: RouteDef[] = [
@@ -35,4 +37,5 @@ export const STAFF_ROUTES: RouteDef[] = [
   { pattern: '/patients', title: 'Patients', render: () => <PatientsRoute /> },
   { pattern: '/patients/:id', title: 'Patient', back: '/patients', render: (p) => <PatientPage id={p.id ?? ''} /> },
   { pattern: '/settings', title: 'Setup & settings', render: () => <SettingsPage /> },
+  { pattern: '/playground', title: 'Playground', render: () => <PlaygroundPage /> },
 ];

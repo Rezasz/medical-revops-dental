@@ -100,6 +100,12 @@ export const ANY_USER: readonly ApiRoute[] = [
   'GET /api/inbox',
   'GET /api/inbox/:id',
   'GET /api/inbox/assignees',
+  'GET /api/playground/openers',
+  'GET /api/playground/sessions',
+  'POST /api/playground/sessions',
+  'GET /api/playground/sessions/:id',
+  'POST /api/playground/sessions/:id/messages',
+  'DELETE /api/playground/sessions/:id',
   'GET /api/callbacks/hours',
   'GET /api/callbacks',
 ];

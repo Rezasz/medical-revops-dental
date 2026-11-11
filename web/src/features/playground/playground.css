@@ -1,0 +1,639 @@
+/* The Playground (FD-34): a setup bar, the conversation styled by channel, and the trace. Colours and type come from
+   the tokens in styles.css and nothing else; the two-pane layout switches on `.pg--split`, which index.tsx sets from
+   TRACE_PANE_QUERY (768px), so CSS and code cannot disagree about the width. */
+
+.pg {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.pg__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.pg__lede {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+/* ───────── setup ───────── */
+
+.pg-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pg-setup__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+.pg-setup__label {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.pg-setup__play,
+.pg-setup__recent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+}
+.pg-setup__recent .select {
+  flex: 1;
+  min-width: 0;
+  max-width: 420px;
+}
+/* The channel buttons beside it are 0.85rem. Under 760px the field stays at 16px, or iOS zooms the page when it is focused. */
+@media (min-width: 760px) {
+  .pg-setup__recent .select {
+    font-size: 0.85rem;
+  }
+}
+.pg-channels {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  overflow-x: auto;
+  max-width: 100%;
+}
+.pg-channels button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pg-channels button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--accent-text);
+  box-shadow: var(--shadow);
+}
+.pg-player {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.pg-player__chosen {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+}
+.pg-player__search {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  width: min(360px, 100%);
+}
+.pg-search {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.pg-search svg {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.pg-search input {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px 0 34px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  outline: none;
+}
+.pg-search input:focus {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+.pg-player__results {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  max-height: 280px;
+  overflow-y: auto;
+}
+.pg-player__result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.pg-player__result:hover,
+.pg-player__result:focus-visible {
+  background: var(--accent-50);
+}
+
+/* ───────── the two panes ───────── */
+
+.pg__panes {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pg--split .pg__panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+.pg-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  min-height: 460px;
+}
+.pg--split .pg-trace-pane {
+  height: max(520px, calc(100dvh - var(--topbar-h) - 260px));
+}
+/* The chat card grows when its foot needs room, so the wrapped openers never push the composer out (N1, 25c5558). */
+.pg--split .pg-chat {
+  min-height: max(520px, calc(100dvh - var(--topbar-h) - 260px));
+}
+.pg-chat__head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.pg-chat__head p {
+  margin: 2px 0 0;
+}
+.pg-chat__title {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.pg-chat__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pg-chat__actions .icon-btn {
+  width: 36px;
+  height: 36px;
+  color: var(--danger);
+}
+.pg-chat__foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--border);
+}
+.pg-chat__foot .composer .btn {
+  min-height: 46px;
+}
+/* The openers wrap onto as many rows as they need, so all of them show. */
+.pg-openers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pg-opener {
+  flex: none;
+  white-space: nowrap;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.pg-opener:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.pg-opener:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* ───────── the thread, by channel ───────── */
+
+.pg-thread {
+  flex: 1;
+  min-height: 160px;
+  overflow-y: auto;
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+}
+/* A zero basis, not flex: 1's 0%: in a card with no fixed height 0% counts as content, and each message would grow the card. */
+.pg--split .pg-thread {
+  flex: 1 1 0px;
+}
+.pg-thread__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+}
+.pg-thread__empty {
+  margin: auto 0;
+  padding: 32px 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.pg-msg__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.pg-msg__time {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.pg-trace-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent-text);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pg-trace-btn[aria-pressed='true'] {
+  background: var(--accent-50);
+  border-color: var(--accent);
+}
+
+/* SMS and WhatsApp: phone bubbles; the player is the patient, on the right. */
+.pg-bubble {
+  max-width: 84%;
+  padding: 9px 13px 8px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+.pg-bubble__text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pg-bubble--in {
+  align-self: flex-end;
+  border-bottom-right-radius: 5px;
+  background: var(--accent-50);
+  border-color: var(--accent-50);
+}
+.pg-bubble--out {
+  align-self: flex-start;
+  border-bottom-left-radius: 5px;
+}
+.pg-thread--whatsapp .pg-bubble--in {
+  background: var(--success-50);
+  border-color: var(--success-50);
+}
+
+/* Website chat: the chat widget, with its own header bar. */
+.pg-widget__head {
+  flex: none;
+  position: sticky;
+  top: 0;
+  padding: 10px 16px;
+  background: var(--accent-2-50);
+  color: var(--accent-2-text);
+  font-weight: 700;
+  font-size: 0.85rem;
+  border-bottom: 1px solid var(--border);
+}
+.pg-thread--webchat .pg-bubble {
+  border-radius: 12px;
+  font-size: 0.92rem;
+}
+
+/* Email: message cards. */
+.pg-mail {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding: 10px 14px 12px;
+}
+.pg-mail--in {
+  border-left: 3px solid var(--accent);
+}
+.pg-mail__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+.pg-mail__body {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A call: a transcript with Caller and Assistant. */
+.pg-call__head {
+  flex: none;
+  padding: 10px 16px 0;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.pg-line {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 2px 10px;
+}
+.pg-line__who {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding-top: 2px;
+  color: var(--muted);
+}
+.pg-line--out .pg-line__who {
+  color: var(--accent-2-text);
+}
+.pg-line__text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pg-line .pg-msg__meta {
+  grid-column: 2;
+  margin-top: 0;
+}
+
+/* The assistant is answering. */
+.pg-typing {
+  align-self: flex-start;
+  display: inline-flex;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.pg-typing span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+  animation: pg-dot 1s infinite ease-in-out;
+}
+.pg-typing span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.pg-typing span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes pg-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.3;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+/* ───────── the trace ───────── */
+
+.pg-trace-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+.pg-trace-pane .section-label {
+  margin: 0;
+}
+.pg-trace__empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.pg-trace {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.pg-trace__head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.pg-trace__head p {
+  margin: 0;
+}
+.pg-trace__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pg-trace__reason {
+  font-size: 0.88rem;
+  color: var(--muted);
+  font-style: italic;
+}
+.pg-trace__facts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.pg-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pg-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  column-gap: 10px;
+  padding-bottom: 12px;
+  animation: pg-step-in 0.22s ease-out both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+/* The timeline's line, from each icon to the next. */
+.pg-step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 13px;
+  top: 28px;
+  bottom: 0;
+  width: 2px;
+  background: var(--border);
+}
+@keyframes pg-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pg-step {
+    animation: none;
+  }
+}
+.pg-step__icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent-50);
+  color: var(--accent-text);
+}
+.pg-step--guard_in .pg-step__icon,
+.pg-step--guard_out .pg-step__icon,
+.pg-step--handoff .pg-step__icon {
+  background: var(--warning-50);
+  color: var(--warning);
+}
+.pg-step--error .pg-step__icon {
+  background: var(--danger-50);
+  color: var(--danger);
+}
+.pg-step--gate .pg-step__icon,
+.pg-step--action .pg-step__icon {
+  background: var(--accent-2-50);
+  color: var(--accent-2-text);
+}
+.pg-step__body {
+  min-width: 0;
+}
+.pg-step__body summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-height: 28px;
+  padding-top: 4px;
+  cursor: pointer;
+  list-style: none;
+}
+.pg-step__body summary::-webkit-details-marker {
+  display: none;
+}
+.pg-step__label {
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.pg-step__line {
+  flex: 1 1 160px;
+  min-width: 0;
+  font-size: 0.85rem;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.pg-step__ms {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.pg-step__detail {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  max-height: 260px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pg-step__bar {
+  grid-column: 2;
+  position: relative;
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: var(--surface-2);
+}
+.pg-step__bar span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 2px;
+  border-radius: 2px;
+  background: var(--accent-2);
+}

@@ -22,6 +22,7 @@ export * from './contracts/gate.js';
 export * from './contracts/inbox.js';
 export * from './contracts/actions.js';
 export * from './contracts/assistant.js';
+export * from './contracts/playground.js';
 export * from './contracts/callbacks.js';
 
 import { COMMON_ROUTES, type CommonApi } from './contracts/common.js';
@@ -43,6 +44,7 @@ import { GATE_ROUTES, type GateApi } from './contracts/gate.js';
 import { INBOX_ROUTES, type InboxApi } from './contracts/inbox.js';
 import { ACTIONS_ROUTES, type ActionsApi } from './contracts/actions.js';
 import { ASSISTANT_ROUTES, type AssistantApi } from './contracts/assistant.js';
+import { PLAYGROUND_ROUTES, type PlaygroundApi } from './contracts/playground.js';
 import { CALLBACKS_ROUTES, type CallbacksApi } from './contracts/callbacks.js';
 
 interface EmptyApi {}
@@ -71,6 +73,7 @@ export interface Api extends
   InboxApi,
   ActionsApi,
   AssistantApi,
+  PlaygroundApi,
   CallbacksApi,
   EmptyApi {}
 
@@ -97,6 +100,7 @@ export const API_ROUTES = [
   ...INBOX_ROUTES,
   ...ACTIONS_ROUTES,
   ...ASSISTANT_ROUTES,
+  ...PLAYGROUND_ROUTES,
   ...CALLBACKS_ROUTES,
 ] as const satisfies readonly ApiRoute[];
 
