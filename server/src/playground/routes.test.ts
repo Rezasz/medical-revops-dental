@@ -417,7 +417,11 @@ describe('playground routes', () => {
     const person = await play(r, s.id, 'Can I talk to a person?');
     expect(detailOf(person.turn, 'handoff')).toMatchObject({ paused: true });
     expect(((await inject(r, 'GET', `/api/playground/sessions/${s.id}`)).json() as { session: PlaygroundSession }).session.assistant).toBe('paused');
-    expect(model.requests).toEqual([]);
+    // Two requests: the classifier behind each card, asked with no scenarios for its emergency flag (FD-109).
+    expect(model.requests.map((q) => [kindOf(q), (q.messages[0]?.content ?? '').includes('\nScenarios:\n- (none)\n')])).toEqual([
+      ['classify', true],
+      ['classify', true],
+    ]);
 
     // Paused: only the reply responder answers; anything else is skipped, with no model call.
     const yes = await play(r, s.id, 'YES');
@@ -430,7 +434,8 @@ describe('playground routes', () => {
     expect(other.turn.outcome).toBe('skipped');
     expect(other.messages).toHaveLength(1);
     expect(answered.map((a) => a.dryRun)).toEqual([true, true]);
-    expect(model.requests).toEqual([]);
+    // Still only the two behind the cards: the paused turns asked none.
+    expect(model.requests).toHaveLength(2);
     expect(r.sent).toEqual([]);
 
     // Start over is a fresh session with the same channel and player: the assistant is on again.

@@ -24,7 +24,9 @@ function passing(o: Partial<GateFacts> = {}, c: Partial<RuleConversation> = {}):
     optedOut: false,
     optedOutAt: null,
     confirmsOptOut: false,
+    emergency: false,
     lastPersonOutboundAt: null,
+    lastPersonOrAssistantOutboundAt: null,
     paused: false,
     assistantMessages: 0,
     patientToday: [],
@@ -142,7 +144,7 @@ describe('the gate rules', () => {
       reason: 'paused',
       next_window_at: null,
     });
-    const answered = passing({ optedOut: true }, { last_inbound_at: ago(2 * HOUR), last_outbound_at: ago(HOUR) });
+    const answered = passing({ optedOut: true, lastPersonOrAssistantOutboundAt: ago(HOUR) }, { last_inbound_at: ago(2 * HOUR), last_outbound_at: ago(HOUR) });
     expect(reason({ kind: 'reply', author: { kind: 'assistant' } }, answered)).toBe('opted_out');
   });
 
@@ -182,10 +184,13 @@ describe('the gate rules', () => {
     const phone: RuleRequest = { kind: 'reply', author: { kind: 'business_phone' } };
     const assistant: RuleRequest = { kind: 'reply', author: { kind: 'assistant' } };
     const before = (now: Date, ms: number): string => iso(new Date(now.getTime() - ms));
-    // The patient wrote 2 h ago; an automated message (the assistant's holding message, a card's, a reminder) reached
-    // them 1 h ago. No person has written since.
+    // The patient wrote 2 h ago; the assistant's automated message (its holding message, a card's) reached them 1 h ago.
+    // No person has written since.
     const automated = (now: Date, o: Partial<GateFacts> = {}): GateFacts =>
-      passing({ lastPersonOutboundAt: null, ...o }, { last_inbound_at: before(now, 2 * HOUR), last_outbound_at: before(now, HOUR) });
+      passing(
+        { lastPersonOutboundAt: null, lastPersonOrAssistantOutboundAt: before(now, HOUR), ...o },
+        { last_inbound_at: before(now, 2 * HOUR), last_outbound_at: before(now, HOUR) },
+      );
     expect(reason(staff, automated(NOW))).toBe('allowed:reply');
     expect(reason(system, automated(NOW))).toBe('allowed:reply');
     expect(reason(phone, automated(NOW))).toBe('allowed:reply');
@@ -200,6 +205,59 @@ describe('the gate rules', () => {
     expect(reason(staff, automated(NOW, { lastPersonOutboundAt: ago(3 * HOUR) }))).toBe('allowed:reply');
     // The 24 h reply window still holds.
     expect(reason(staff, passing({ lastPersonOutboundAt: null }, { last_inbound_at: ago(24 * HOUR + 1), last_outbound_at: null }))).toBe('allowed:proactive');
+  });
+
+  it("an assistant reply is answered only by a person's or the assistant's message", () => {
+    const assistant: RuleRequest = { kind: 'reply', author: { kind: 'assistant' } };
+    // The patient wrote 2 h ago, and a practice message reached them 1 h ago: who wrote it decides.
+    const after = (o: Partial<GateFacts>): GateFacts => passing(o, { last_inbound_at: ago(2 * HOUR), last_outbound_at: ago(HOUR) });
+    // A workflow's message (a waitlist offer) or the system's (an opt-in confirmation): no person and no assistant wrote
+    // since, so the assistant's answer is still a reply.
+    const automatic = after({ lastPersonOutboundAt: null, lastPersonOrAssistantOutboundAt: null });
+    expect(reason(assistant, automatic)).toBe('allowed:reply');
+    // As a reply it skips the window and the day the offer took.
+    expect(reason(assistant, { ...automatic, patientToday: ['waitlist_offer'], conversation: { ...automatic.conversation, last_inbound_at: iso(new Date(SUNDAY.getTime() - 2 * HOUR)), last_outbound_at: iso(new Date(SUNDAY.getTime() - HOUR)) } }, SUNDAY)).toBe(
+      'allowed:reply',
+    );
+    // A staff message after the patient's: the assistant's is proactive.
+    expect(reason(assistant, after({ lastPersonOutboundAt: ago(HOUR), lastPersonOrAssistantOutboundAt: ago(HOUR) }))).toBe('allowed:proactive');
+    // So is one after its own earlier answer.
+    expect(reason(assistant, after({ lastPersonOutboundAt: null, lastPersonOrAssistantOutboundAt: ago(HOUR) }))).toBe('allowed:proactive');
+    // An answer older than the patient's message does not answer it; the 24 h window still holds.
+    expect(reason(assistant, after({ lastPersonOutboundAt: null, lastPersonOrAssistantOutboundAt: ago(3 * HOUR) }))).toBe('allowed:reply');
+    expect(reason(assistant, passing({}, { last_inbound_at: ago(24 * HOUR + 1), last_outbound_at: null }))).toBe('allowed:proactive');
+
+    // People's and the system's sends keep their rule: only a person's message answers for them, not the assistant's.
+    const assistantAnswered = after({ lastPersonOutboundAt: null, lastPersonOrAssistantOutboundAt: ago(HOUR) });
+    expect(reason({ kind: 'reply', author: { kind: 'staff', id: 7 } }, assistantAnswered)).toBe('allowed:reply');
+    expect(reason({ kind: 'reply', author: { kind: 'system' } }, assistantAnswered)).toBe('allowed:reply');
+  });
+
+  it("the gate's emergency message is a reply whatever came after the patient's message, within 24 hours, and is never capped", () => {
+    const assistant: RuleRequest = { kind: 'reply', author: { kind: 'assistant' } };
+    // On a Sunday, a staff message and the assistant's 20 messages after the patient's message, an hour ago.
+    const crowded = (o: Partial<GateFacts> = {}, c: Partial<RuleConversation> = {}): GateFacts =>
+      passing(
+        { lastPersonOutboundAt: iso(new Date(SUNDAY.getTime() - 30 * 60_000)), lastPersonOrAssistantOutboundAt: iso(new Date(SUNDAY.getTime() - 30 * 60_000)), assistantMessages: AI_REPLY_LIMIT, ...o },
+        { last_inbound_at: iso(new Date(SUNDAY.getTime() - HOUR)), last_outbound_at: iso(new Date(SUNDAY.getTime() - 30 * 60_000)), ...c },
+      );
+    // An assistant reply there is proactive (a person answered), so the window holds it; the emergency message goes.
+    expect(reason(assistant, crowded(), SUNDAY)).toBe('outside_window');
+    expect(reason(assistant, crowded({ emergency: true }), SUNDAY)).toBe('allowed:reply');
+    // With nothing after the patient's message, the reply is capped; the emergency message is not.
+    const quiet = { lastPersonOutboundAt: null, lastPersonOrAssistantOutboundAt: null };
+    const answered = { last_outbound_at: iso(new Date(SUNDAY.getTime() - 2 * HOUR)) };
+    expect(reason(assistant, crowded(quiet, answered), SUNDAY)).toBe('reply_cap');
+    expect(reason(assistant, crowded({ ...quiet, emergency: true }, answered), SUNDAY)).toBe('allowed:reply');
+    // Older than 24 hours it is proactive, and the proactive rules apply as to any message.
+    const stale = { last_inbound_at: iso(new Date(SUNDAY.getTime() - 25 * HOUR)) };
+    expect(decide(assistant, crowded({ emergency: true }, stale), SUNDAY, PROFILE)).toEqual({ allowed: false, kind: 'proactive', reason: 'outside_window', next_window_at: phx('2026-11-16', '08:00') });
+    expect(reason(assistant, crowded({ emergency: true, paused: true }, stale), SUNDAY)).toBe('paused');
+    // Rules 1, 2 and 4 hold.
+    expect(reason(assistant, crowded({ emergency: true, addressValid: false }), SUNDAY)).toBe('invalid_address');
+    expect(reason(assistant, crowded({ emergency: true }, { channel: 'whatsapp' }), SUNDAY)).toBe('not_allowlisted');
+    expect(reason(assistant, crowded({ emergency: true, optedOut: true, optedOutAt: iso(new Date(SUNDAY.getTime() - 50 * 60_000)) }), SUNDAY)).toBe('opted_out');
+    expect(reason(assistant, crowded({ emergency: true, optedOut: true, optedOutAt: iso(new Date(SUNDAY.getTime() - 2 * HOUR)) }), SUNDAY)).toBe('allowed:reply');
   });
 
   it("a waitlist offer may take a lower priority's day, never a fourth message in a week", () => {

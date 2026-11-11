@@ -210,7 +210,8 @@ describe('callback offers', () => {
     const id = writes(r, p.phone!, MONEY);
     const t = await turn(r, id);
     expect(t.outcome).toBe('handed_off');
-    expect(model.requests).toEqual([]);
+    // One request: the classifier behind the money card, asked with no scenarios for its emergency flag (FD-109).
+    expect(model.requests.map((q) => (q.messages[0]?.content ?? '').startsWith('You sort the new messages') && (q.messages[0]?.content ?? '').includes('\nScenarios:\n- (none)\n'))).toEqual([true]);
     expect(OFFER_TODAY).toBe(
       `I can't give prices or payment details by text, but ${HUMAN} can call you to go over them. Reply 1 for today at 1:00 PM or 2 for today at 1:15 PM.`,
     );
@@ -281,7 +282,8 @@ describe('callback offers', () => {
     writes(r, p.phone!, '2');
     const t = await turn(r, id);
     expect(t.outcome).toBe('replied');
-    expect(model.requests).toEqual([]);
+    // The one request is the first turn's classifier behind the money card (FD-109): the pick asked none.
+    expect(model.requests.map((q) => (q.messages[0]?.content ?? '').startsWith('You sort the new messages') && (q.messages[0]?.content ?? '').includes('\nScenarios:\n- (none)\n'))).toEqual([true]);
     const booked = say('BOOKED', 'today at 1:15 PM');
     expect(booked).toBe(`Thanks — ${HUMAN} will call you today at 1:15 PM at this number.`);
     expect(sentTo(r, p.phone!)).toEqual([OFFER_TODAY, booked]);
@@ -306,7 +308,8 @@ describe('callback offers', () => {
     // A second "2" has no open offer to answer: the normal turn runs.
     writes(r, p.phone!, '2');
     await turn(r, id);
-    expect(classifyCalls(model)).toHaveLength(1);
+    // The money card's classifier (FD-109), then the normal turn's.
+    expect(classifyCalls(model)).toHaveLength(2);
     expect(callbacks(r)).toHaveLength(1);
   });
 
@@ -321,7 +324,8 @@ describe('callback offers', () => {
     writes(r, p.phone!, 'the first one');
     const t = await turn(r, id);
     expect(t.outcome).toBe('replied');
-    expect(model.requests).toEqual([]);
+    // The one request is the first turn's classifier behind the money card (FD-109): the paused pick asked none.
+    expect(model.requests.map((q) => (q.messages[0]?.content ?? '').startsWith('You sort the new messages') && (q.messages[0]?.content ?? '').includes('\nScenarios:\n- (none)\n'))).toEqual([true]);
     expect(sentTo(r, p.phone!)).toEqual([OFFER_TODAY, say('BOOKED', 'today at 1:00 PM')]);
     expect(callbacks(r).map((c) => [c.at, c.state])).toEqual([[phx(TODAY, '13:00'), 'booked']]);
     expect(row(r, id).assistant).toBe('paused');

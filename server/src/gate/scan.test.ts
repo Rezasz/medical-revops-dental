@@ -712,4 +712,13 @@ describe('the one send path', () => {
       .filter((f) => /\bsendOptOutConfirmation\b/.test(readFileSync(join(SRC, f), 'utf8')));
     expect(users.sort()).toEqual([join('gate', 'gate.ts'), join('gate', 'optOut.ts')]);
   });
+
+  it("only the engine sends the gate's emergency message", () => {
+    // sendEmergencyMessage lets the 911 past rule 3's conversion and the assistant's reply cap: only the engine's
+    // emergency card may call it.
+    const users = sources(SRC)
+      .map((f) => relative(SRC, f))
+      .filter((f) => /\bsendEmergencyMessage\b/.test(readFileSync(join(SRC, f), 'utf8')));
+    expect(users.sort()).toEqual([join('assistant', 'engine.ts'), join('gate', 'gate.ts')]);
+  });
 });

@@ -6,7 +6,8 @@ import { AI_REPLY_LIMIT } from './rules.js';
 import type { ChannelRegistry } from '../channels/registry.js';
 import type { ChannelProvider } from '../channels/types.js';
 import type { Channel, ConversationActor, GateDecision, GateRequest, MessageRow, OutreachPriority } from '../contracts.js';
-import { ConversationError, findOutboundByProviderId, getConversation, listMessages, recordInbound, updateConversation } from '../conversations/core.js';
+import { fixedMessage } from '../assistant/guardrails/messages.js';
+import { ConversationError, findOutboundByProviderId, getConversation, listMessages, recordInbound, recordOutbound, updateConversation } from '../conversations/core.js';
 import type { Db } from '../db/core.js';
 import type { Logger } from '../deps.js';
 import { parseSettingsKey } from '../integrations/crypto.js';
@@ -15,7 +16,7 @@ import { setClockForTests } from '../lib/clock.js';
 import { startMocks, type RunningMocks } from '../mocks/harness.js';
 import { createMessagingModule, listMockMessages } from '../mocks/messaging/module.js';
 import { addToDemoAllowlist } from './allowlist.js';
-import { batchCaps, conversationFor, outreachPaused, sendThroughGate, setOutreachPaused } from './gate.js';
+import { batchCaps, conversationFor, outreachPaused, sendEmergencyMessage, sendThroughGate, setOutreachPaused } from './gate.js';
 
 const key = parseSettingsKey(TEST_SETTINGS_KEY);
 const fastMessaging = createMessagingModule({ retryDelaysMs: [25, 25, 25, 25], pollMs: 10 });
@@ -290,6 +291,42 @@ describe('the send gate', () => {
     expect(smsOut(s.m).map((x) => x.to)).toEqual([PHONE, PHONE, PHONE_2, PHONE_2, PHONE_3]);
   });
 
+  it("an assistant reply after a workflow's or the system's message is still a reply; after a person's or the assistant's own, it is proactive", async () => {
+    const s = await setup();
+    // Tuesday 10:00, inside the window: a proactive send goes too, so the kind is read from send_log.
+    const kindOf = (d: GateDecision): string | undefined => sendLog(s.db).find((r) => r.message_id === d.message?.id)?.kind;
+    const say = async (conversationId: number, author: ConversationActor, body: string): Promise<GateDecision> => {
+      tick();
+      const d = await sendThroughGate(s.t.deps, { conversationId, content: { body }, author, kind: 'reply' });
+      expect(outcomeOf(d), body).toBe('sent');
+      return d;
+    };
+    const assistant: ConversationActor = { kind: 'assistant' };
+
+    // A waitlist offer reached the patient after their message: it does not answer them. The offer took the patient's
+    // one proactive message of the day, so a proactive answer would be held by the daily cap.
+    const offered = linked(s.db, 'sms', PHONE, 'pat_r3a');
+    patientWrites(s.db, 'sms', PHONE, 'How much is a crown?');
+    tick();
+    expect(outcomeOf(await sendThroughGate(s.t.deps, workflowSend(offered, 'waitlist', 'waitlist_offer', 'A cleaning opened Thursday at 9:00 AM. Reply YES to take it.')))).toBe('sent');
+    expect(kindOf(await say(offered, assistant, 'Billing will call you about the crown.'))).toBe('reply');
+
+    // Nor does the system's (an opt-in confirmation).
+    const confirmed = patientWrites(s.db, 'sms', PHONE_2, 'START');
+    await say(confirmed, { kind: 'system' }, "You're resubscribed to our texts. Reply STOP to unsubscribe.");
+    expect(kindOf(await say(confirmed, assistant, 'Welcome back.'))).toBe('reply');
+
+    // A person's message does: the assistant's next one is proactive.
+    const answered = patientWrites(s.db, 'sms', PHONE_3, 'Is my crown ready?');
+    await say(answered, s.staff, 'Yes, it is ready.');
+    expect(kindOf(await say(answered, assistant, 'Anything else?'))).toBe('proactive');
+
+    // So does the assistant's own earlier answer.
+    const twice = patientWrites(s.db, 'email', EMAIL, 'Is Friday open?', 'Cleaning question');
+    expect(kindOf(await say(twice, assistant, 'Friday at 9 is open.'))).toBe('reply');
+    expect(kindOf(await say(twice, assistant, 'And Friday at 10.'))).toBe('proactive');
+  });
+
   it('an unexpected kill-switch or batch-cap value fails closed', async () => {
     const s = await setup();
     const id = linked(s.db, 'sms', PHONE, 'pat_fc1');
@@ -487,6 +524,91 @@ describe('the send gate', () => {
     tick();
     expect(await assistantTurns(id, 1)).toEqual(['sent']);
   }, 60_000);
+
+  it("the gate's emergency message is a reply after a newer practice message, and past the reply cap", async () => {
+    const s = await setup();
+    const logOf = (d: GateDecision): SendLogRow | undefined => sendLog(s.db).find((r) => r.message_id === d.message?.id);
+    const assistantReply = (conversationId: number, body: string): Promise<GateDecision> =>
+      sendThroughGate(s.t.deps, { conversationId, content: { body }, author: { kind: 'assistant' }, kind: 'reply' });
+
+    // Sunday noon, outside the window. A staff member wrote after the patient's message, so an assistant reply is
+    // proactive and waits for Monday; the 911 still goes, as a reply, in the gate's own text.
+    clockAt('2026-11-15T12:00:00-07:00');
+    const id = patientWrites(s.db, 'sms', PHONE, 'My face is swelling and I have a fever');
+    expect(outcomeOf(await sendThroughGate(s.t.deps, { conversationId: id, content: { body: 'Calling you now.' }, author: s.staff, kind: 'reply' }))).toBe('sent');
+    tick();
+    expect(outcomeOf(await assistantReply(id, 'Please call 911.'))).toBe('blocked:outside_window');
+    const d = await sendEmergencyMessage(s.t.deps, id, 'en', 'assistant_7_1');
+    expect(outcomeOf(d)).toBe('sent');
+    expect(d.message).toMatchObject({ author_kind: 'assistant', direction: 'out', delivery: 'sent', body: fixedMessage('emergency_911', 'en', { humanName: '' }) });
+    expect(logOf(d)).toMatchObject({ client_ref: 'assistant_7_1', kind: 'reply', author_kind: 'assistant', outcome: 'sent' });
+    expect(smsOut(s.m).map((x) => x.body)).toEqual(['Calling you now.', fixedMessage('emergency_911', 'en', { humanName: '' })]);
+    // Its client_ref is an idempotency key as any other: a repeat sends nothing.
+    expect(await sendEmergencyMessage(s.t.deps, id, 'en', 'assistant_7_1')).toEqual(d);
+    expect(smsOut(s.m)).toHaveLength(2);
+
+    // Tuesday: a conversation whose assistant already sent its 20 messages. A reply is capped; the 911 is not, and in
+    // Spanish it is the Spanish text.
+    clockAt('2026-11-17T10:00:00-07:00');
+    const capped = patientWrites(s.db, 'sms', PHONE_2, 'Hola');
+    for (let i = 0; i < AI_REPLY_LIMIT; i += 1) recordOutbound(s.db, capped, { body: `Respuesta ${i + 1}.`, author: { kind: 'assistant' }, delivery: 'sent' });
+    patientWrites(s.db, 'sms', PHONE_2, 'me sangra mucho y no para');
+    expect(outcomeOf(await assistantReply(capped, 'Llame al 911.'))).toBe('blocked:reply_cap');
+    const es = await sendEmergencyMessage(s.t.deps, capped, 'es');
+    expect(outcomeOf(es)).toBe('sent');
+    expect(es.message?.body).toBe(fixedMessage('emergency_911', 'es', { humanName: '' }));
+    expect(logOf(es)).toMatchObject({ kind: 'reply', author_kind: 'assistant', outcome: 'sent' });
+    // It is the assistant's message: the replies after it are still capped.
+    patientWrites(s.db, 'sms', PHONE_2, 'Gracias');
+    expect(outcomeOf(await assistantReply(capped, 'De nada.'))).toBe('blocked:reply_cap');
+  });
+
+  it("the gate's emergency message still keeps rules 1, 2 and 4, and a stale one is proactive", async () => {
+    const s = await setup();
+    const logOf = (d: GateDecision): SendLogRow | undefined => sendLog(s.db).find((r) => r.message_id === d.message?.id);
+
+    // 1. An address that is not one: nothing to send to.
+    const bad = patientWrites(s.db, 'sms', PHONE, 'my face is swelling and I have a fever');
+    s.db.prepare("UPDATE conversations SET address = 'not-a-number' WHERE id = ?").run(bad);
+    expect(outcomeOf(await sendEmergencyMessage(s.t.deps, bad, 'en'))).toBe('blocked:invalid_address');
+    // 2. Fictional data never reaches a WhatsApp number off the demo allowlist.
+    const wa = patientWrites(s.db, 'whatsapp', PHONE_2, 'my face is swelling and I have a fever');
+    expect(outcomeOf(await sendEmergencyMessage(s.t.deps, wa, 'en'))).toBe('blocked:not_allowlisted');
+    expect(s.whatsapp).toEqual([]);
+    // 4. Opted out after the patient's message: nothing goes until they write again.
+    const out = patientWrites(s.db, 'sms', PHONE_3, 'my face is swelling and I have a fever');
+    s.db.prepare('INSERT INTO channel_opt_outs (channel, address, opted_out_at) VALUES (?, ?, ?)').run('sms', PHONE_3, new Date(clockMs).toISOString());
+    expect(outcomeOf(await sendEmergencyMessage(s.t.deps, out, 'en'))).toBe('blocked:opted_out');
+    tick();
+    patientWrites(s.db, 'sms', PHONE_3, 'please help');
+    expect(outcomeOf(await sendEmergencyMessage(s.t.deps, out, 'en'))).toBe('sent');
+
+    // The patient's message is 25 hours old on a Sunday: no longer a reply, so the window holds it.
+    clockAt('2026-11-14T11:00:00-07:00');
+    const stale = patientWrites(s.db, 'email', EMAIL, 'my face is swelling and I have a fever', 'Swelling');
+    clockAt('2026-11-15T12:00:00-07:00');
+    const d = await sendEmergencyMessage(s.t.deps, stale, 'en');
+    expect(d).toMatchObject({ outcome: 'blocked', reason: 'outside_window', next_window_at: new Date('2026-11-16T08:00:00-07:00').toISOString() });
+    expect(logOf(d)).toMatchObject({ kind: 'proactive', author_kind: 'assistant', outcome: 'blocked' });
+    expect(emailOut(s.m)).toEqual([]);
+    expect(smsOut(s.m).map((x) => x.to)).toEqual([PHONE_3]);
+  });
+
+  it('no request can ask for the emergency exception', async () => {
+    const s = await setup();
+    const id = patientWrites(s.db, 'sms', PHONE, 'Hello');
+    for (let i = 0; i < AI_REPLY_LIMIT; i += 1) recordOutbound(s.db, id, { body: `Earlier answer ${i + 1}.`, author: { kind: 'assistant' }, delivery: 'sent' });
+    patientWrites(s.db, 'sms', PHONE, 'my face is swelling and I have a fever');
+    // The 911's exact text, as the assistant's reply, with every field a caller might try: still capped.
+    const req = { conversationId: id, content: { body: fixedMessage('emergency_911', 'en', { humanName: '' }) }, author: { kind: 'assistant' }, kind: 'reply' } as const;
+    const tries: [string, GateRequest][] = [
+      ['plain', req],
+      ['an emergency field', { ...req, emergency: true } as GateRequest],
+      ['an exception field', { ...req, exception: 'emergency' } as GateRequest],
+    ];
+    for (const [name, r] of tries) expect(outcomeOf(await sendThroughGate(s.t.deps, r)), name).toBe('blocked:reply_cap');
+    expect(smsOut(s.m)).toEqual([]);
+  });
 
   it('in fictional mode a WhatsApp send to a number off the allowlist is blocked, replies too', async () => {
     const s = await setup();

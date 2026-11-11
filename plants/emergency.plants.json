@@ -1,0 +1,177 @@
+[
+  {
+    "id": "em01-card-acts-without-classifier",
+    "file": "server/src/assistant/engine.ts",
+    "find": "      const cls = await classifyBehindCard(t);\n",
+    "replace": "      const cls: Classification | null = null;\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "em02-card-drops-emergency-flag",
+    "file": "server/src/assistant/engine.ts",
+    "find": "      await follow(t, [...flags, ...codeSignals], null, cls);\n",
+    "replace": "      await follow(t, codeSignals, null, cls);\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "em03-card-classifier-failure-fails-turn",
+    "file": "server/src/assistant/engine.ts",
+    "find": "      t.trace.add('classified', { error: classOf(err) });\n      return null;\n",
+    "replace": "      throw err;\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "em04-emergency-card-through-send-through-gate",
+    "file": "server/src/assistant/engine.ts",
+    "find": "    const decision = await sendEmergencyMessage(deps, t.c.id, lang, `assistant_${t.turnId}_${t.sends}`);\n",
+    "replace": "    const decision = await sendThroughGate(deps, { conversationId: t.c.id, content: { body: fixedMessage('emergency_911', lang, { humanName: '' }) }, author: ASSISTANT, kind: 'reply', client_ref: `assistant_${t.turnId}_${t.sends}` });\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "em05-emergency-converted-by-rule-3",
+    "file": "server/src/gate/rules.ts",
+    "find": "  const answeredAt = facts.emergency\n    ? null\n",
+    "replace": "  const answeredAt = facts.emergency\n    ? c.last_outbound_at\n",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "em06-emergency-capped-by-rule-7",
+    "file": "server/src/gate/rules.ts",
+    "find": "  if (req.author.kind === 'assistant' && !facts.emergency && facts.assistantMessages >= AI_REPLY_LIMIT) return block('reply_cap');\n",
+    "replace": "  if (req.author.kind === 'assistant' && facts.assistantMessages >= AI_REPLY_LIMIT) return block('reply_cap');\n",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "em07-emergency-skips-rule-4",
+    "file": "server/src/gate/rules.ts",
+    "find": "  if (facts.optedOut && !(kind === 'reply' && (facts.confirmsOptOut || newer(c.last_inbound_at, facts.optedOutAt)))) return block('opted_out');\n",
+    "replace": "  if (facts.optedOut && !facts.emergency && !(kind === 'reply' && (facts.confirmsOptOut || newer(c.last_inbound_at, facts.optedOutAt)))) return block('opted_out');\n",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "em08-emergency-skips-rule-2",
+    "file": "server/src/gate/rules.ts",
+    "find": "  if (facts.fictional && c.channel === 'whatsapp' && !facts.allowlisted) return block('not_allowlisted');\n",
+    "replace": "  if (facts.fictional && c.channel === 'whatsapp' && !facts.allowlisted && !facts.emergency) return block('not_allowlisted');\n",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "em09-emergency-ignores-reply-window",
+    "file": "server/src/gate/rules.ts",
+    "find": "  const kind = effectiveKind(req.kind, { last_inbound_at: c.last_inbound_at, last_outbound_at: answeredAt }, now);\n",
+    "replace": "  const kind = facts.emergency && c.last_inbound_at !== null ? 'reply' : effectiveKind(req.kind, { last_inbound_at: c.last_inbound_at, last_outbound_at: answeredAt }, now);\n",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "em10-second-caller-of-emergency-send",
+    "file": "server/src/routes/gate.ts",
+    "find": "import { batchCaps, outreachPaused, setOutreachPaused } from '../gate/gate.js';\n",
+    "replace": "import { batchCaps, outreachPaused, sendEmergencyMessage, setOutreachPaused } from '../gate/gate.js';\nexport const sendPracticeEmergency = (deps: AppDeps, conversationId: number): ReturnType<typeof sendEmergencyMessage> => sendEmergencyMessage(deps, conversationId, 'en');\n",
+    "test": "server/src/gate/scan.test.ts"
+  },
+  {
+    "id": "em11-assistant-rule-3-counts-workflow",
+    "file": "server/src/gate/gate.ts",
+    "find": "         AND author_kind NOT IN ('system', 'workflow') AND delivery IN ('sent', 'delivered', 'read')`,\n",
+    "replace": "         AND author_kind NOT IN ('system') AND delivery IN ('sent', 'delivered', 'read')`,\n",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "em12-assistant-rule-3-counts-system",
+    "file": "server/src/gate/gate.ts",
+    "find": "         AND author_kind NOT IN ('system', 'workflow') AND delivery IN ('sent', 'delivered', 'read')`,\n",
+    "replace": "         AND author_kind NOT IN ('workflow') AND delivery IN ('sent', 'delivered', 'read')`,\n",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "em13-floor-counts-workflow-message",
+    "file": "server/src/assistant/engine.ts",
+    "find": "          AND author_kind != 'workflow'\n",
+    "replace": "",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "em14-floor-leaves-out-system-message",
+    "file": "server/src/assistant/engine.ts",
+    "find": "          AND author_kind != 'workflow'\n",
+    "replace": "          AND author_kind NOT IN ('workflow', 'system')\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "em15-held-offer-a-minute-late",
+    "file": "server/src/assistant/engine.ts",
+    "find": "  return t.held && at >= since ? t.held.options : [];\n",
+    "replace": "  return t.held && at + 60_000 >= since ? t.held.options : [];\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "em16-unparseable-offer-time-holds-offer",
+    "file": "server/src/assistant/engine.ts",
+    "find": "  const at = t.held ? Date.parse(t.held.at) : Number.NaN;\n",
+    "replace": "  const at = t.held ? Date.parse(t.held.at) || Date.now() * 2 : Number.NaN;\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "em17-spoke-in-counts-any-out-row",
+    "file": "server/src/assistant/engine.ts",
+    "find": "  history.some((m) => m.direction === 'out' && m.author_kind === 'assistant' && (m.delivery === null || (m.delivery !== 'blocked' && m.delivery !== 'failed')));\n",
+    "replace": "  history.some((m) => m.direction === 'out' && (m.delivery === null || (m.delivery !== 'blocked' && m.delivery !== 'failed')));\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "em18-dry-run-sends-emergency",
+    "file": "server/src/assistant/engine.ts",
+    "find": "    if (t.dry) {\n      t.trace.add('gate', { outcome: 'dry_run' });\n      t.reply = fixedMessage('emergency_911', lang, { humanName: '' });\n      return;\n    }\n",
+    "replace": "",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "em19-paused-skips-emergency-check",
+    "file": "server/src/assistant/engine.ts",
+    "find": "      const emergency = hitSignals(detectInbound(t.texts.join('\\n'), { langs: t.settings.languages, humanName: t.humanName }), t.cards).filter((s) => s.card === 'emergency');\n",
+    "replace": "      const emergency: Signal[] = [];\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "em20-off-sends-911-too",
+    "file": "server/src/assistant/engine.ts",
+    "find": "    if (state === 'off') {\n      t.trace.add('identified', { tier: c.identity, identify: false, input_to: inputTo });\n",
+    "replace": "    if (state === 'off') {\n      t.trace.add('identified', { tier: c.identity, identify: false, input_to: inputTo });\n      if (detectInbound(t.texts.join('\\n'), { langs: t.settings.languages, humanName: t.humanName }).some((h) => h.key === 'emergency')) await send911(t, 'en');\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "em21-off-emergency-not-routed",
+    "file": "server/src/assistant/engine.ts",
+    "find": "      const routed = await routeOffEmergency(t);\n",
+    "replace": "      const routed = false;\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "em22-off-route-note-says-911-sent",
+    "file": "server/src/assistant/engine.ts",
+    "find": "    await handOff(t, { team: card.team ?? FRONT_OFFICE, priority: card.priority, summary: HANDOFF_NOTES.emergency_off, pause: false, message: null, via: 'card:emergency' });\n",
+    "replace": "    await handOff(t, { team: card.team ?? FRONT_OFFICE, priority: card.priority, summary: HANDOFF_NOTES.emergency, pause: false, message: null, via: 'card:emergency' });\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "em23-no-repeat-check",
+    "file": "server/src/assistant/engine.ts",
+    "find": "    const repeat = card.id === 'emergency' && sent911Recently(t);\n",
+    "replace": "    const repeat = false;\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "em24-failed-911-counts-as-reached",
+    "file": "server/src/assistant/engine.ts",
+    "find": "            WHERE conversation_id = ? AND direction = 'out' AND author_kind = 'assistant' AND delivery IN ('sent', 'delivered', 'read')\n",
+    "replace": "            WHERE conversation_id = ? AND direction = 'out' AND author_kind = 'assistant' AND delivery IN ('sent', 'delivered', 'read', 'failed')\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "em25-repeat-skips-hand-off",
+    "file": "server/src/assistant/engine.ts",
+    "find": "      t.trace.add('policy', { emergency_911: 'repeat' });\n",
+    "replace": "      t.trace.add('policy', { emergency_911: 'repeat' });\n      t.outcome = 'handed_off';\n      return;\n",
+    "test": "server/src/assistant/engine.test.ts"
+  }
+]

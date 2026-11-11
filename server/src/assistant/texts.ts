@@ -39,8 +39,10 @@ const TEXTS: Record<TextKey, Record<Lang, string>> = {
  * The private note each hand-off leaves for staff, by card or by reason. Never the patient's words or a detector's
  * match: the classifier's summary, when there is one, follows the card's note.
  */
-export const HANDOFF_NOTES: Record<GuardrailId | 'language' | 'no_scenario' | 'blocked_reply' | 'reply_cap' | 'failed' | 'draft', string> = {
+export const HANDOFF_NOTES: Record<GuardrailId | 'emergency_off' | 'emergency_repeat' | 'language' | 'no_scenario' | 'blocked_reply' | 'reply_cap' | 'failed' | 'draft', string> = {
   emergency: 'Possible emergency: the patient was sent the 911 message. Please check on them now.',
+  emergency_off: 'Possible emergency: the assistant is off in this conversation, so no message was sent to the patient. Please contact them now.',
+  emergency_repeat: 'Possible emergency again: the 911 message went to the patient less than an hour ago, so it was not sent again. Please check on them now.',
   money: 'A money question: please follow up on prices or payment.',
   insurance: 'An insurance question.',
   clinical: 'A clinical question for the clinical team.',

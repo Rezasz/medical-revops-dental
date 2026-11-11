@@ -30,8 +30,8 @@
   {
     "id": "reservation-outside-transaction",
     "file": "server/src/gate/gate.ts",
-    "find": "  const step = write(db, () => reserveOnce(deps, req, confirmsOptOut));\n",
-    "replace": "  const step = reserveOnce(deps, req, confirmsOptOut);\n",
+    "find": "  const step = write(db, () => reserveOnce(deps, req, exception));\n",
+    "replace": "  const step = reserveOnce(deps, req, exception);\n",
     "test": "server/src/gate/gate.test.ts"
   },
   {
@@ -114,8 +114,8 @@
   {
     "id": "reply-cap-off-by-one",
     "file": "server/src/gate/rules.ts",
-    "find": "  if (req.author.kind === 'assistant' && facts.assistantMessages >= AI_REPLY_LIMIT) return block('reply_cap');\n",
-    "replace": "  if (req.author.kind === 'assistant' && facts.assistantMessages > AI_REPLY_LIMIT) return block('reply_cap');\n",
+    "find": "  if (req.author.kind === 'assistant' && !facts.emergency && facts.assistantMessages >= AI_REPLY_LIMIT) return block('reply_cap');\n",
+    "replace": "  if (req.author.kind === 'assistant' && !facts.emergency && facts.assistantMessages > AI_REPLY_LIMIT) return block('reply_cap');\n",
     "test": "server/src/gate/gate.test.ts"
   },
   {
@@ -219,8 +219,8 @@
   {
     "id": "fix1-m1-client-ref-lookup-outside-transaction",
     "file": "server/src/gate/gate.ts",
-    "find": "  const step = write(db, () => reserveOnce(deps, req, confirmsOptOut));\n",
-    "replace": "  const early = req.client_ref !== undefined ? priorDecision(deps, req.client_ref, req.conversationId) : null;\n  if (early) return early;\n  const step = write(db, () => decideAndReserve(deps, req, confirmsOptOut));\n",
+    "find": "  const step = write(db, () => reserveOnce(deps, req, exception));\n",
+    "replace": "  const early = req.client_ref !== undefined ? priorDecision(deps, req.client_ref, req.conversationId) : null;\n  if (early) return early;\n  const step = write(db, () => decideAndReserve(deps, req, exception));\n",
     "test": "server/src/gate/gate.test.ts"
   },
   {

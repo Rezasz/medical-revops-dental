@@ -32,7 +32,7 @@ import { getCrmPatient } from '../crm/read.js';
 import type { Db } from '../db/core.js';
 import type { AppDeps } from '../deps.js';
 import { isOptedOut, isOptOutWord, isSpanishWord, optOutWordOf, recordOptIn, recordOptOut } from '../gate/optOut.js';
-import { sendThroughGate } from '../gate/gate.js';
+import { sendEmergencyMessage, sendThroughGate } from '../gate/gate.js';
 import { now, nowIso, nowMs } from '../lib/clock.js';
 import { isOpenAt } from '../practice/hours.js';
 import { getPracticeProfile } from '../practice/profile.js';
@@ -57,6 +57,14 @@ export const HISTORY_LIMIT = 30;
 const REPLY_MAX_TOKENS = 1000;
 /** FD-29 signs an offered slot for 30 minutes: an older offer cannot be picked. */
 const OFFER_TTL_MS = 30 * 60_000;
+/**
+ * At most one 911 an hour in a conversation (consultant 3). A patient in trouble often writes again within minutes, and
+ * the practice's own 911, quoted back, trips the detector again: the same text each time tells them nothing new, while
+ * every emergency still hands off to Clinical.
+ */
+const EMERGENCY_REPEAT_MS = 60 * 60_000;
+/** The 911's text in each language it is sent in, as the gate's emergency send writes it. */
+const EMERGENCY_911_BODIES: readonly string[] = (['en', 'es'] as const).map((lang) => fixedMessage('emergency_911', lang, { humanName: '' }));
 const ASSISTANT: Actor = { kind: 'assistant' };
 const FRONT_OFFICE = 'front_office';
 const COMPLETING: ReadonlySet<string> = new Set(['book_slot', 'reschedule_visit', 'cancel_visit', 'confirm_visit', 'add_to_waitlist', 'create_records_request']);
@@ -106,14 +114,17 @@ function conversationMessages(db: Db, conversationId: number): MessageRow[] {
 }
 
 /**
- * Rule 1's floor: the newest of the last outbound message that reached or is reaching the patient (the WhatsApp text
- * request is not an answer: E2) and the last input an earlier turn took.
+ * Rule 1's floor: the newest of the last outbound message that reached or is reaching the patient and the last input an
+ * earlier turn took. Two outbound messages are not an answer: the WhatsApp text request (E2) and a workflow's message,
+ * such as a waitlist offer that reached the patient after their message (FD-109). A person's, the assistant's and the
+ * system's still are: the keyword handler's confirmation answers a plain STOP, which no turn may take again.
  */
 function inputFloor(db: Db, conversationId: number): number {
   const out = db
     .prepare(
       `SELECT max(id) FROM conversation_messages
         WHERE conversation_id = ? AND direction = 'out' AND (delivery IS NULL OR delivery NOT IN ('blocked', 'failed'))
+          AND author_kind != 'workflow'
           AND id NOT IN (SELECT message_id FROM send_log WHERE client_ref = ? AND message_id IS NOT NULL)`,
     )
     .pluck()
@@ -276,14 +287,63 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       kind: 'reply',
       client_ref: `assistant_${t.turnId}_${t.sends}`,
     });
+    traceGate(t, decision);
+    if (decision.outcome === 'sent') t.reply = text;
+    return decision;
+  }
+
+  /**
+   * A 911 that reached the patient (sent, delivered or read) less than EMERGENCY_REPEAT_MS ago, read as
+   * assistantSpokeBefore reads: an unsaved dry subject's own history, otherwise the store. Blocked, failed and pending
+   * ones do not count: the patient never had them.
+   */
+  function sent911Recently(t: Turn): boolean {
+    const since = new Date(nowMs() - EMERGENCY_REPEAT_MS).toISOString();
+    if (unsaved(t)) {
+      return t.history.some(
+        (m) =>
+          m.direction === 'out' &&
+          m.author_kind === 'assistant' &&
+          EMERGENCY_911_BODIES.includes(m.body) &&
+          (m.delivery === 'sent' || m.delivery === 'delivered' || m.delivery === 'read') &&
+          Date.parse(m.created_at) > Date.parse(since),
+      );
+    }
+    return (
+      deps.db
+        .prepare(
+          `SELECT 1 FROM conversation_messages
+            WHERE conversation_id = ? AND direction = 'out' AND author_kind = 'assistant' AND delivery IN ('sent', 'delivered', 'read')
+              AND body IN (${EMERGENCY_911_BODIES.map(() => '?').join(', ')}) AND created_at > ?`,
+        )
+        .get(t.c.id, ...EMERGENCY_911_BODIES, since) !== undefined
+    );
+  }
+
+  /**
+   * The emergency card's 911 through the gate's own emergency send (FD-109): the gate writes the text, and the message
+   * is a reply to the patient's whatever practice message came after it, past the reply cap. A card's message, so a
+   * staff message never drops it. Dry: recorded only, as deliver records it.
+   */
+  async function send911(t: Turn, lang: Lang): Promise<void> {
+    if (t.dry) {
+      t.trace.add('gate', { outcome: 'dry_run' });
+      t.reply = fixedMessage('emergency_911', lang, { humanName: '' });
+      return;
+    }
+    t.sends += 1;
+    const decision = await sendEmergencyMessage(deps, t.c.id, lang, `assistant_${t.turnId}_${t.sends}`);
+    traceGate(t, decision);
+    if (decision.outcome === 'sent') t.reply = decision.message.body;
+  }
+
+  function traceGate(t: Turn, decision: GateDecision): void {
     t.trace.add('gate', {
       outcome: decision.outcome,
       ...(decision.outcome === 'blocked' ? { reason: decision.reason } : {}),
       ...(decision.outcome === 'failed' ? { error: decision.error } : {}),
       message_id: decision.message?.id ?? null,
     });
-    if (decision.outcome === 'sent') t.reply = text;
-    return decision;
   }
 
   /**
@@ -403,20 +463,46 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     t.trace.add('gate', { outcome: done.decision?.outcome ?? 'error', message_id: done.decision?.message?.id ?? null, confirms: 'opt_in' });
   }
 
-  /** A card acts (rule 2): its fixed message (or a handoff offer's text) in the signal's language, then the hand-off. */
+  /**
+   * A card acts (rule 2): its fixed message (or a handoff offer's text) in the signal's language, then the hand-off. The
+   * emergency card's 911 goes through the gate's emergency send and never asks a hand-off offer (FD-109).
+   */
   async function actOnCard(t: Turn, s: Signal, cls: Classification | null): Promise<void> {
     const card = GUARDRAIL_CARDS.find((c) => c.id === s.card) as GuardrailCard;
     const lang = messageLang(s.lang, patientFacts(t.c).lang);
-    let body: string | null = card.message === null ? null : fixedMessage(card.message, lang, { humanName: t.humanName });
-    const offer = (deps.handoffOffers ?? []).find((o) => o.card === card.id);
-    if (offer) {
-      const text = await offer.offer(t.c, { lang, dryRun: t.dry, signal: t.signal });
-      if (text !== null) body = text;
+    // A second emergency within the hour of a 911 sends nothing (8c): the hand-off still runs, with its own note.
+    const repeat = card.id === 'emergency' && sent911Recently(t);
+    if (repeat) {
+      t.trace.add('policy', { emergency_911: 'repeat' });
+    } else if (card.id === 'emergency') {
+      await send911(t, lang);
+    } else {
+      let body: string | null = card.message === null ? null : fixedMessage(card.message, lang, { humanName: t.humanName });
+      const offer = (deps.handoffOffers ?? []).find((o) => o.card === card.id);
+      if (offer) {
+        const text = await offer.offer(t.c, { lang, dryRun: t.dry, signal: t.signal });
+        if (text !== null) body = text;
+      }
+      if (body !== null) await deliver(t, body, { reply: false });
     }
-    if (body !== null) await deliver(t, body, { reply: false });
-    const note = HANDOFF_NOTES[card.id] + (cls?.summary ? ` ${cls.summary}` : '');
-    await handOff(t, { team: card.team ?? FRONT_OFFICE, priority: card.priority, summary: note, pause: card.pauseAssistant, message: card.message, via: `card:${card.id}` });
+    const note = (repeat ? HANDOFF_NOTES.emergency_repeat : HANDOFF_NOTES[card.id]) + (cls?.summary ? ` ${cls.summary}` : '');
+    await handOff(t, { team: card.team ?? FRONT_OFFICE, priority: card.priority, summary: note, pause: card.pauseAssistant, message: repeat ? null : card.message, via: `card:${card.id}` });
     t.outcome = 'handed_off';
+  }
+
+  /**
+   * While off, a code emergency (consultant 3): Clinical, urgent, with a note that says nothing was sent. The assistant
+   * stays off and the patient gets no text, since staff switched it off; a person must still see a possible emergency.
+   * Code only, no model; no other card acts while off. Dry: traced only, as handOff does.
+   */
+  async function routeOffEmergency(t: Turn): Promise<boolean> {
+    const hits = hitSignals(detectInbound(t.texts.join('\n'), { langs: t.settings.languages, humanName: t.humanName }), t.cards).filter((s) => s.card === 'emergency');
+    if (hits.length === 0) return false;
+    traceHits(t, hits);
+    const card = GUARDRAIL_CARDS.find((x) => x.id === 'emergency') as GuardrailCard;
+    await handOff(t, { team: card.team ?? FRONT_OFFICE, priority: card.priority, summary: HANDOFF_NOTES.emergency_off, pause: false, message: null, via: 'card:emergency' });
+    t.outcome = 'handed_off';
+    return true;
   }
 
   /** E1's order once the signals are known: the card, then the opt-out; or the opt-out with a silent hand-off. */
@@ -435,6 +521,23 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       await handOff(t, { team: card.team ?? FRONT_OFFICE, priority: card.priority, summary: HANDOFF_NOTES[card.id], pause: false, message: null, via: `card:${card.id}` });
     }
     return true;
+  }
+
+  /**
+   * Behind a code card that is not the emergency (FD-109): the classifier, asked with no scenarios, for its emergency
+   * flag only. A failure (a model error, the turn's limit or the outer abort) is no flags, so the card still acts.
+   */
+  async function classifyBehindCard(t: Turn): Promise<Classification | null> {
+    try {
+      const cls = await classifyInbound(modelFor(t), { texts: t.texts, scenarios: [] }, t.signal);
+      t.trace.add('classified', { ...cls });
+      return cls;
+    } catch (err) {
+      // noqa: BLE001 — asked only for its emergency flag: whatever broke is no flags (rule 6), and the card the code found
+      // still acts, never lost to fail()'s fallback_ack.
+      t.trace.add('classified', { error: classOf(err) });
+      return null;
+    }
   }
 
   function traceHits(t: Turn, signals: readonly Signal[]): void {
@@ -595,25 +698,38 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     const inputTo = newestInputId(t);
     const state = c.assistant === 'off' ? 'off' : assistantActive(c, nowIso()) ? 'on' : 'paused';
 
-    // Rule 1 / E1: switched off, only the opt-out check runs; nothing is identified.
+    // Rule 1 / E1: switched off, a code emergency's silent route, then only the opt-out check runs; nothing is identified.
     if (state === 'off') {
       t.trace.add('identified', { tier: c.identity, identify: false, input_to: inputTo });
+      const routed = await routeOffEmergency(t);
       const ask = codeOptOut(t);
       if (!ask) {
         await optIn(t);
+        if (routed) return;
         return skip(t, 'off');
       }
       traceOptOut(t, ask);
       t.outcome = (await optOut(t, ask)) === 'recorded' ? 'opted_out' : 'handed_off';
+      if (routed) t.outcome = 'handed_off';
       return;
     }
 
     t.c = t.dry ? identifyDry(deps, c) : identify(deps, c.id);
     t.trace.add('identified', { tier: t.c.identity, input_to: inputTo });
 
-    // Paused: the opt-out check, then the reply responders; nothing else (rule 1, E1, E3).
+    // Paused: a code emergency, then the opt-out check, then the reply responders; nothing else (rule 1, E1, E3).
     if (state === 'paused') {
       const ask = codeOptOut(t);
+      // A code emergency acts while paused as it does when on (PM consult 21): the 911 and the hand-off, then the
+      // opt-out or the deferred opt-in (E1's order). Code only: no model, and no responder or other card after a 911.
+      const emergency = hitSignals(detectInbound(t.texts.join('\n'), { langs: t.settings.languages, humanName: t.humanName }), t.cards).filter((s) => s.card === 'emergency');
+      if (emergency.length > 0) {
+        traceHits(t, emergency);
+        if (ask) traceOptOut(t, ask);
+        await follow(t, emergency, ask, null);
+        if (ask === null) await optIn(t);
+        return;
+      }
       if (ask) {
         traceOptOut(t, ask);
         t.outcome = (await optOut(t, ask)) === 'recorded' ? 'opted_out' : 'handed_off';
@@ -659,7 +775,16 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       await follow(t, [...flags.filter((s) => s.card === 'emergency'), ...codeSignals, ...flags.filter((s) => s.card !== 'emergency')], ask, cls);
       return;
     }
-    if (await follow(t, codeSignals, null, null)) return;
+    if (codeSignals.length > 0) {
+      // A code card that is not the emergency: the classifier runs first, for its emergency flag only (FD-109). A flag
+      // acts with the full emergency path; otherwise the card acts, with the classifier's summary in its note. Every
+      // other flag, opt_out included, is in the classified step and acts on nothing.
+      const cls = await classifyBehindCard(t);
+      const flags = cls === null ? [] : flagSignals(cls, t.cards).filter((s) => s.card === 'emergency');
+      traceHits(t, flags);
+      await follow(t, [...flags, ...codeSignals], null, cls);
+      return;
+    }
     if (await responders(t)) return;
 
     // Rule 3: the classifier, its flags acting like code hits.

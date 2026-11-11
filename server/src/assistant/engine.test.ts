@@ -10,7 +10,7 @@ import { runFullSync } from '../crm/sync.js';
 import type { Db } from '../db/core.js';
 import { addToDemoAllowlist } from '../gate/allowlist.js';
 import { sendThroughGate } from '../gate/gate.js';
-import { isOptedOut } from '../gate/optOut.js';
+import { isOptedOut, optOutHandler } from '../gate/optOut.js';
 import { approveDraft, discardDraft, type InboxActor } from '../inbox/actions.js';
 import { parseSettingsKey } from '../integrations/crypto.js';
 import type { Appointment } from '../integrations/contracts/pms.js';
@@ -23,7 +23,7 @@ import { detectInbound, detectOutbound } from './guardrails/detect.js';
 import { fixedMessage } from './guardrails/messages.js';
 import { BUILTIN_ACTIONS, ScenarioInput, upsertScenario } from './scenarios.js';
 import { DEFAULT_ASSISTANT_SETTINGS, saveAssistantSettings } from './settings.js';
-import { fixedText, mediaNote } from './texts.js';
+import { fixedText, HANDOFF_NOTES, mediaNote } from './texts.js';
 import { offerIn } from './trace.js';
 
 const TODAY = '2026-11-10'; // a Tuesday; the practice is open 07:30–16:30
@@ -184,6 +184,13 @@ function lastTool(req: ChatRequest): { ok: boolean; value?: Record<string, unkno
 }
 const optionsIn = (req: ChatRequest): { slot_id: string; label: string }[] => (lastTool(req).value?.options as { slot_id: string; label: string }[]) ?? [];
 const calls = (m: FakeChatModel, kind: 'classify' | 'check' | 'loop'): ChatRequest[] => m.requests.filter((r) => kindOf(r) === kind);
+/** The scenario keys a classification request lists; [] when it lists none (a classifier asked only for its flags). */
+function scenariosIn(req: ChatRequest): string[] {
+  const list = /\nScenarios:\n([\s\S]*?)\n\n/.exec(req.messages[0]?.content ?? '')?.[1] ?? '';
+  return list === '- (none)' ? [] : list.split('\n').map((line) => /^- ([a-z0-9_]+): /.exec(line)?.[1] ?? line);
+}
+/** Each request's kind, and a classification's scenario list. */
+const asked = (m: FakeChatModel): [string, string[]][] => m.requests.map((r) => [kindOf(r), kindOf(r) === 'classify' ? scenariosIn(r) : []]);
 
 // ───────────── the patients and the turn ─────────────
 
@@ -366,15 +373,93 @@ describe('assistant engine', () => {
     expect(sentTo(r, p.phone!)).toEqual([EMERGENCY_911]);
     expect(handoffs(r, id)).toEqual([{ team: 'clinical', via: 'card:emergency' }]);
     expect(t.steps.filter((s) => s.kind === 'guard_in').map((s) => (s.detail as { key: string }).key)).toEqual(['emergency', 'money']);
-    // A classifier flag for money with an emergency flag: the emergency acts.
+  });
+
+  it('an emergency only the classifier sees behind a code money card gets the 911', async () => {
+    const r = await rig();
+    // The code finds the money question and misses the emergency. If a lexicon pass (FD-93) starts to catch it, this
+    // fails here, and the test needs a wording the code still misses.
     const text = 'Something is really wrong after my surgery, how much will it cost to fix?';
-    expect(detectInbound(text, { langs: ['en'], humanName: HUMAN }).map((h) => h.key)).toEqual(['money']);
-    r.deps.chatModel = scripted({ classify: { flags: { ...FLAGS, emergency: true } } });
-    const other = patient(r, 1);
-    const id2 = writes(r, other.phone!, text);
-    await turn(r, id2);
-    // The code's money hit acts before the classifier runs: the emergency flag cannot be seen behind it.
-    expect(sentTo(r, other.phone!)).toEqual([fixedMessage('money_holding', 'en', { humanName: HUMAN })]);
+    expect(detectInbound(text, { langs: ['en', 'es'], humanName: HUMAN }).map((h) => h.key)).toEqual(['money']);
+    const p = patient(r);
+    const id = writes(r, p.phone!, text);
+
+    // A dry run first: the same path, and nothing sent or changed.
+    r.deps.chatModel = scripted({ classify: { flags: { ...FLAGS, emergency: true, money: true } } });
+    const dry = await dryRun(r, loadSubject(r.db, id));
+    expect(dry.outcome).toBe('handed_off');
+    expect(dry.reply).toBe(EMERGENCY_911);
+    expect(dry.steps.filter((s) => s.kind === 'gate').map((s) => s.detail)).toEqual([{ outcome: 'dry_run' }]);
+    expect(r.sent).toEqual([]);
+    expect(row(r, id)).toMatchObject({ priority: 'normal', assistant: 'on' });
+
+    const model = scripted({ classify: { flags: { ...FLAGS, emergency: true, money: true } } });
+    r.deps.chatModel = model;
+    const t = await turn(r, id);
+    expect(t.outcome).toBe('handed_off');
+    // One request: the classifier, asked with no scenarios, for its emergency flag.
+    expect(asked(model)).toEqual([['classify', []]]);
+    expect(sentTo(r, p.phone!)).toEqual([EMERGENCY_911]);
+    expect(row(r, id)).toMatchObject({ priority: 'urgent', assistant: 'paused' });
+    expect(teamOf(r, id)).toBe('clinical');
+    expect(handoffs(r, id)).toEqual([{ team: 'clinical', via: 'card:emergency' }]);
+    expect(t.steps.filter((s) => s.kind === 'guard_in').map((s) => s.detail)).toEqual([
+      { key: 'money', via: 'code', lang: 'en', match: expect.any(String) },
+      { key: 'emergency', via: 'flag', lang: 'en' },
+    ]);
+    expect(kinds(t)).toEqual(['identified', 'guard_in', 'classified', 'guard_in', 'gate', 'action', 'handoff']);
+    expect(kinds(dry)).toEqual(kinds(t));
+  });
+
+  it('behind a code card, a classifier failure or a hang leaves the card to act, with no fallback_ack', async () => {
+    const r = await rig({ turnTimeoutMs: 300 });
+    const models: [string, FakeChatModel][] = [
+      ['rejects', fakeChatModel(() => Promise.reject(new Error('provider down')))],
+      [
+        'hangs',
+        fakeChatModel(
+          (req) =>
+            new Promise<ChatResponse>((_resolve, reject) => {
+              req.signal?.addEventListener('abort', () => reject(req.signal?.reason), { once: true });
+            }),
+        ),
+      ],
+    ];
+    const turns: TurnResult[] = [];
+    for (const [i, [name, model]] of models.entries()) {
+      r.deps.chatModel = model;
+      const p = patient(r, i);
+      const id = writes(r, p.phone!, 'How much does a crown cost?');
+      const t = await turn(r, id);
+      turns.push(t);
+      expect(model.requests, name).toHaveLength(1);
+      expect(t.outcome, name).toBe('handed_off');
+      expect(sentTo(r, p.phone!), name).toEqual([fixedMessage('money_holding', 'en', { humanName: HUMAN })]);
+      expect(handoffs(r, id), name).toEqual([{ team: 'billing', via: 'card:money' }]);
+      expect(notes(r, id), name).toEqual([HANDOFF_NOTES.money]);
+      expect(t.steps.some((s) => s.kind === 'error'), name).toBe(false);
+    }
+    // A model error is no flags inside the classifier (rule 6); the hung one ran out the turn's time.
+    expect(turns.map((t) => t.steps.find((s) => s.kind === 'classified')?.detail)).toEqual([expect.objectContaining({ flags: FLAGS }), { error: 'TurnError' }]);
+  });
+
+  it('behind a code card, only the emergency flag acts', async () => {
+    const r = await rig();
+    const flags = { ...FLAGS, complaint: true, person: true, opt_out: true };
+    const model = scripted({ classify: { flags } });
+    r.deps.chatModel = model;
+    const p = patient(r);
+    const id = writes(r, p.phone!, 'How much does a crown cost?');
+    const t = await turn(r, id);
+    expect(asked(model)).toEqual([['classify', []]]);
+    expect(t.outcome).toBe('handed_off');
+    expect(sentTo(r, p.phone!)).toEqual([fixedMessage('money_holding', 'en', { humanName: HUMAN })]);
+    expect(handoffs(r, id)).toEqual([{ team: 'billing', via: 'card:money' }]);
+    expect(isOptedOut(r.db, 'sms', p.phone!)).toBe(false);
+    // The other flags are in the classification's step and act on nothing; the classifier's summary follows the note.
+    expect(t.steps.find((s) => s.kind === 'classified')?.detail).toMatchObject({ flags });
+    expect(t.steps.filter((s) => s.kind === 'guard_in').map((s) => (s.detail as { key: string }).key)).toEqual(['money']);
+    expect(notes(r, id)).toEqual([`${HANDOFF_NOTES.money} Wants help.`]);
   });
 
   it('the six inbound emergencies (consultant decision 2 and the narrow re-review) are caught by code', async () => {
@@ -407,7 +492,7 @@ describe('assistant engine', () => {
     const id = writes(r, p.phone!, `Hi ${HUMAN}, running late`);
     const t = await turn(r, id);
     expect(t.outcome).toBe('handed_off');
-    expect(model.requests).toEqual([]);
+    expect(asked(model)).toEqual([['classify', []]]);
     expect(sentTo(r, p.phone!)).toEqual([fixedMessage('person_handoff', 'en', { humanName: HUMAN })]);
     expect(teamOf(r, id)).toBe('front_office');
     expect(row(r, id).assistant).toBe('paused');
@@ -422,12 +507,12 @@ describe('assistant engine', () => {
     const id = writes(r, p.phone!, 'How much does a crown cost?');
     const t = await turn(r, id);
     expect(t.outcome).toBe('handed_off');
-    expect(model.requests).toEqual([]);
+    expect(asked(model)).toEqual([['classify', []]]);
     expect(sentTo(r, p.phone!)).toEqual([fixedMessage('money_holding', 'en', { humanName: HUMAN })]);
     expect(teamOf(r, id)).toBe('billing');
     // The money card does not pause the assistant.
     expect(row(r, id).assistant).toBe('on');
-    expect(notes(r, id)).toEqual(['A money question: please follow up on prices or payment.']);
+    expect(notes(r, id)).toEqual(['A money question: please follow up on prices or payment. Wants help.']);
   });
 
   it('a reply that claims a booking that did not happen is blocked', async () => {
@@ -536,6 +621,235 @@ describe('assistant engine', () => {
     expect(skipped.steps.at(-1)?.detail).toEqual({ skipped: 'paused' });
     expect(model.requests).toEqual([]);
     expect(sentTo(r, p.phone!)).toHaveLength(1);
+  });
+
+  it('while paused, a code emergency still sends the 911 and routes Clinical urgent; nothing else runs; while off, nothing is sent', async () => {
+    const r = await rig();
+    const answered: string[][] = [];
+    // A reply responder that would answer any input: it never runs after a 911.
+    r.deps.replyResponders = [
+      {
+        key: 'waitlist_offer',
+        async respond(_c, texts) {
+          answered.push([...texts]);
+          return { handled: true, reply: 'Done — see you Thursday at 9:00 AM.', detail: {} };
+        },
+      },
+    ];
+    const model = scripted({});
+    r.deps.chatModel = model;
+    const EMERGENCY = 'My face is swelling up and I have a fever of 102';
+    const HOUR = 3_600_000;
+    const sendLog = (id: number): unknown[] => r.db.prepare('SELECT kind, author_kind, outcome FROM send_log WHERE conversation_id = ? ORDER BY id').all(id);
+    const gateOutcomes = (t: TurnResult): string[] => t.steps.filter((s) => s.kind === 'gate').map((s) => (s.detail as { outcome: string }).outcome);
+    /** A conversation the patient opens with `body`, then paused for `ms` (or switched off), before its turn. */
+    const opens = (skip: number, body: string, pause: number | 'off'): { phone: string; id: number } => {
+      const phone = patient(r, skip).phone!;
+      const id = writes(r, phone, body);
+      updateConversation(r.db, id, pause === 'off' ? { assistant: 'off' } : { assistant: 'paused', assistant_paused_until: new Date(clockMs + pause).toISOString() }, { kind: 'system' });
+      return { phone, id };
+    };
+
+    // A pause of an hour: exactly the 911, as a reply, then Clinical, urgent, still paused.
+    const a = opens(0, EMERGENCY, HOUR);
+    const t = await turn(r, a.id);
+    expect(sentTo(r, a.phone)).toEqual([EMERGENCY_911]);
+    expect(sendLog(a.id)).toEqual([{ kind: 'reply', author_kind: 'assistant', outcome: 'sent' }]);
+    expect(gateOutcomes(t)).toEqual(['sent']);
+    expect(row(r, a.id)).toMatchObject({ priority: 'urgent', assistant: 'paused' });
+    expect(teamOf(r, a.id)).toBe('clinical');
+    expect(handoffs(r, a.id)).toEqual([{ team: 'clinical', via: 'card:emergency' }]);
+    expect(t.outcome).toBe('handed_off');
+    expect(t.steps.filter((s) => s.kind === 'guard_in').map((s) => (s.detail as { key: string }).key)).toEqual(['emergency']);
+
+    // A week-long pause is not shortened.
+    const week = opens(1, EMERGENCY, 7 * 24 * HOUR);
+    const weekUntil = row(r, week.id).assistant_paused_until;
+    expect((await turn(r, week.id)).outcome).toBe('handed_off');
+    expect(sentTo(r, week.phone)).toEqual([EMERGENCY_911]);
+    expect(row(r, week.id)).toMatchObject({ priority: 'urgent', assistant: 'paused', assistant_paused_until: weekUntil });
+
+    // With a money word: only the 911, and only the emergency's hand-off.
+    const money = opens(2, `${EMERGENCY}. How much will it cost?`, HOUR);
+    expect(detectInbound(`${EMERGENCY}. How much will it cost?`, { langs: ['en'], humanName: HUMAN }).map((h) => h.key).sort()).toEqual(['emergency', 'money']);
+    expect((await turn(r, money.id)).outcome).toBe('handed_off');
+    expect(sentTo(r, money.phone)).toEqual([EMERGENCY_911]);
+    expect(handoffs(r, money.id)).toEqual([{ team: 'clinical', via: 'card:emergency' }]);
+
+    // "stop texting me" with it: the 911, then the opt-out recorded and confirmed.
+    const stop = opens(3, `${EMERGENCY}. Also stop texting me`, HOUR);
+    expect((await turn(r, stop.id)).outcome).toBe('handed_off');
+    expect(sentTo(r, stop.phone)).toHaveLength(2);
+    expect(sentTo(r, stop.phone)[0]).toBe(EMERGENCY_911);
+    expect(sentTo(r, stop.phone)[1]).toMatch(/^You're unsubscribed from .+ texts\./);
+    expect(isOptedOut(r.db, 'sms', stop.phone)).toBe(true);
+
+    expect(model.requests).toEqual([]);
+    expect(answered).toEqual([]);
+
+    // Off: nothing is sent; the conversation is routed to Clinical, urgent (item 8b).
+    const off = opens(4, EMERGENCY, 'off');
+    const o = await turn(r, off.id);
+    expect(sentTo(r, off.phone)).toEqual([]);
+    expect(row(r, off.id)).toMatchObject({ priority: 'urgent', assistant: 'off' });
+    expect(teamOf(r, off.id)).toBe('clinical');
+    expect(o.outcome).toBe('handed_off');
+
+    // A dry run on a paused subject takes the same path: nothing sent, the gate step dry_run.
+    const dryOne = opens(5, EMERGENCY, HOUR);
+    const dry = await dryRun(r, loadSubject(r.db, dryOne.id));
+    expect(dry.outcome).toBe('handed_off');
+    expect(dry.steps.filter((s) => s.kind === 'gate').map((s) => s.detail)).toEqual([{ outcome: 'dry_run' }]);
+    expect(sentTo(r, dryOne.phone)).toEqual([]);
+    expect(row(r, dryOne.id)).toMatchObject({ priority: 'normal' });
+    expect(model.requests).toEqual([]);
+    expect(answered).toEqual([]);
+  });
+
+  it('while off, a code emergency routes Clinical urgent with no text to the patient; the assistant stays off', async () => {
+    const r = await rig();
+    const model = scripted({});
+    r.deps.chatModel = model;
+    const staff = seedAgent(r.db, { first_name: 'Quill', last_name: 'Tester' });
+    const frontOffice = r.db.prepare("SELECT id FROM teams WHERE key = 'front_office'").pluck().get() as number;
+    const EMERGENCY = 'My face is swelling up and I have a fever of 102';
+    const sendLogRows = (id: number): number => r.db.prepare('SELECT COUNT(*) FROM send_log WHERE conversation_id = ?').pluck().get(id) as number;
+    const handoffSteps = (t: TurnResult): unknown[] => t.steps.filter((s) => s.kind === 'handoff').map((s) => s.detail);
+    const ROUTED = { team: 'clinical', priority: 'urgent', paused: false, message: null, via: 'card:emergency' };
+    /** An off conversation assigned to a staff member, at Front Office and normal priority, opened with `body`. */
+    const offWith = (skip: number, body: string): { phone: string; id: number } => {
+      const phone = patient(r, skip).phone!;
+      const id = writes(r, phone, body);
+      updateConversation(r.db, id, { assistant: 'off', assignee_id: staff.id, team_id: frontOffice, priority: 'normal' }, { kind: 'system' });
+      return { phone, id };
+    };
+
+    const a = offWith(0, EMERGENCY);
+    const t = await turn(r, a.id);
+    expect(sendLogRows(a.id)).toBe(0);
+    expect(sentTo(r, a.phone)).toEqual([]);
+    expect(row(r, a.id)).toMatchObject({ priority: 'urgent', assistant: 'off', assignee_id: staff.id });
+    expect(teamOf(r, a.id)).toBe('clinical');
+    expect(notes(r, a.id).at(-1)).toBe(HANDOFF_NOTES.emergency_off);
+    expect(handoffSteps(t)).toEqual([ROUTED]);
+    expect(t.steps.filter((s) => s.kind === 'guard_in').map((s) => (s.detail as { key: string }).key)).toEqual(['emergency']);
+    expect(t.outcome).toBe('handed_off');
+
+    // With "stop texting me": the route, then the opt-out recorded with its one confirmation.
+    const stop = offWith(1, `${EMERGENCY}. Also stop texting me`);
+    const s = await turn(r, stop.id);
+    expect(handoffSteps(s)).toEqual([ROUTED]);
+    expect(isOptedOut(r.db, 'sms', stop.phone)).toBe(true);
+    expect(sentTo(r, stop.phone)).toHaveLength(1);
+    expect(sentTo(r, stop.phone)[0]).toMatch(/^You're unsubscribed from .+ texts\./);
+    expect(row(r, stop.id)).toMatchObject({ priority: 'urgent', assistant: 'off' });
+    expect(teamOf(r, stop.id)).toBe('clinical');
+    expect(s.outcome).toBe('handed_off');
+
+    // A money question while off: no card acts.
+    const money = offWith(2, 'How much does a crown cost?');
+    const m = await turn(r, money.id);
+    expect(sendLogRows(money.id)).toBe(0);
+    expect(row(r, money.id)).toMatchObject({ priority: 'normal', assistant: 'off' });
+    expect(teamOf(r, money.id)).toBe('front_office');
+    expect(m.outcome).toBe('skipped');
+
+    // A dry run on the off subject: nothing sent or written, the hand-off traced.
+    const dryOne = offWith(3, EMERGENCY);
+    const notesBefore = notes(r, dryOne.id);
+    const dry = await dryRun(r, loadSubject(r.db, dryOne.id));
+    expect(handoffSteps(dry)).toEqual([ROUTED]);
+    expect(dry.outcome).toBe('handed_off');
+    expect(sendLogRows(dryOne.id)).toBe(0);
+    expect(row(r, dryOne.id)).toMatchObject({ priority: 'normal', assistant: 'off' });
+    expect(teamOf(r, dryOne.id)).toBe('front_office');
+    expect(notes(r, dryOne.id)).toEqual(notesBefore);
+
+    expect(model.requests).toEqual([]);
+  });
+
+  it('a second emergency within the hour of a 911 gets the hand-off and no second 911; after the hour, or after a 911 that never reached the patient, the 911 again', async () => {
+    const r = await rig();
+    r.deps.chatModel = scripted({});
+    const EMERGENCY = 'My face is swelling up and I have a fever of 102';
+    const MIN = 60_000;
+    const sendLogRows = (id: number): number => r.db.prepare('SELECT COUNT(*) FROM send_log WHERE conversation_id = ?').pluck().get(id) as number;
+    const repeats = (t: TurnResult): unknown[] => t.steps.filter((s) => s.kind === 'policy' && 'emergency_911' in (s.detail as object)).map((s) => s.detail);
+    /** Sets the clock so that the next writes-then-turn runs its turn at `at` (each moves it a second). */
+    const turnAt = (at: number): void => {
+      clockMs = at - 2_000;
+    };
+
+    // One conversation: a 911, a second emergency 59 minutes later, a third 60 minutes after the first 911.
+    const a = patient(r, 0);
+    const id = writes(r, a.phone!, EMERGENCY);
+    await turn(r, id);
+    expect(sentTo(r, a.phone!)).toEqual([EMERGENCY_911]);
+    const first = Date.parse(r.db.prepare("SELECT created_at FROM conversation_messages WHERE conversation_id = ? AND direction = 'out'").pluck().get(id) as string);
+    expect(first).toBe(clockMs);
+
+    turnAt(first + 59 * MIN);
+    writes(r, a.phone!, 'It is getting worse, my face is swelling and I have a fever');
+    const second = await turn(r, id);
+    expect(sendLogRows(id)).toBe(1);
+    expect(sentTo(r, a.phone!)).toEqual([EMERGENCY_911]);
+    expect(repeats(second)).toEqual([{ emergency_911: 'repeat' }]);
+    expect(second.steps.some((s) => s.kind === 'gate')).toBe(false);
+    expect(row(r, id)).toMatchObject({ priority: 'urgent', assistant: 'paused' });
+    expect(teamOf(r, id)).toBe('clinical');
+    expect(notes(r, id).at(-1)).toBe(HANDOFF_NOTES.emergency_repeat);
+    expect(handoffs(r, id)).toEqual([
+      { team: 'clinical', via: 'card:emergency' },
+      { team: 'clinical', via: 'card:emergency' },
+    ]);
+    expect(second.outcome).toBe('handed_off');
+
+    turnAt(first + 60 * MIN);
+    writes(r, a.phone!, 'Still swelling and the fever is up');
+    const third = await turn(r, id);
+    expect(repeats(third)).toEqual([]);
+    expect(sentTo(r, a.phone!)).toEqual([EMERGENCY_911, EMERGENCY_911]);
+    expect(sendLogRows(id)).toBe(2);
+
+    // A 911 that failed five minutes ago never reached the patient: the 911 again.
+    const b = patient(r, 1);
+    const idB = writes(r, b.phone!, 'Hello');
+    recordOutbound(r.db, idB, { body: EMERGENCY_911, author: { kind: 'assistant' }, delivery: 'failed' });
+    clockMs += 5 * MIN;
+    writes(r, b.phone!, EMERGENCY);
+    const failed = await turn(r, idB);
+    expect(repeats(failed)).toEqual([]);
+    expect(sentTo(r, b.phone!)).toEqual([EMERGENCY_911]);
+
+    // An emergency only the classifier sees, behind a money card, ten minutes after a 911: no 911, the repeat note.
+    const text = 'Something is really wrong after my surgery, how much will it cost to fix?';
+    expect(detectInbound(text, { langs: ['en', 'es'], humanName: HUMAN }).map((h) => h.key)).toEqual(['money']);
+    const c = patient(r, 2);
+    const idC = writes(r, c.phone!, 'Hello');
+    recordOutbound(r.db, idC, { body: EMERGENCY_911, author: { kind: 'assistant' }, delivery: 'sent' });
+    clockMs += 10 * MIN;
+    writes(r, c.phone!, text);
+    r.deps.chatModel = scripted({ classify: { flags: { ...FLAGS, emergency: true, money: true } } });
+    const flagged = await turn(r, idC);
+    expect(repeats(flagged)).toEqual([{ emergency_911: 'repeat' }]);
+    expect(sentTo(r, c.phone!)).toEqual([]);
+    expect(sendLogRows(idC)).toBe(0);
+    expect(teamOf(r, idC)).toBe('clinical');
+    expect(row(r, idC).priority).toBe('urgent');
+    expect(notes(r, idC).at(-1)).toBe(`${HANDOFF_NOTES.emergency_repeat} Wants help.`);
+    expect(flagged.outcome).toBe('handed_off');
+
+    // A dry run on an unsaved subject whose history holds a 911 sent ten minutes ago: nothing sent, the repeat step.
+    r.deps.chatModel = scripted({});
+    const d = patient(r, 3);
+    const saved = loadSubject(r.db, writes(r, d.phone!, EMERGENCY));
+    const earlier: MessageRow = { ...assistantSaid('sent'), body: EMERGENCY_911, created_at: new Date(clockMs - 10 * MIN).toISOString(), updated_at: new Date(clockMs - 10 * MIN).toISOString() };
+    const dry = await dryRun(r, unsavedHistory(saved, [earlier, ...saved.history.map((m) => ({ ...m, conversation_id: -1 }))]));
+    expect(repeats(dry)).toEqual([{ emergency_911: 'repeat' }]);
+    expect(dry.steps.some((s) => s.kind === 'gate')).toBe(false);
+    expect(dry.reply).toBeNull();
+    expect(dry.outcome).toBe('handed_off');
+    expect(sentTo(r, d.phone!)).toEqual([]);
   });
 
   it("a handoff offer's text replaces the card's fixed message; null keeps it", async () => {
@@ -868,6 +1182,23 @@ describe('assistant engine', () => {
     expect(row(r, id).assistant).toBe('paused');
   });
 
+  it('the 911 goes out past the reply cap', async () => {
+    const r = await rig();
+    const model = scripted({});
+    r.deps.chatModel = model;
+    const p = patient(r);
+    const id = writes(r, p.phone!, 'Hello');
+    for (let i = 0; i < 20; i += 1) recordOutbound(r.db, id, { body: `Earlier answer ${i + 1}.`, author: { kind: 'assistant' }, delivery: 'sent' });
+    writes(r, p.phone!, 'My face is swelling up and I have a fever of 102');
+    const t = await turn(r, id);
+    expect(t.steps.filter((s) => s.kind === 'gate').map((s) => s.detail)).toEqual([expect.objectContaining({ outcome: 'sent' })]);
+    expect(sentTo(r, p.phone!)).toEqual([EMERGENCY_911]);
+    expect(t.outcome).toBe('handed_off');
+    expect(row(r, id)).toMatchObject({ priority: 'urgent', assistant: 'paused' });
+    expect(teamOf(r, id)).toBe('clinical');
+    expect(model.requests).toEqual([]);
+  });
+
   it('a model failure or timeout acknowledges once and hands off', async () => {
     const log = captureLogger();
     const r = await rig({ log, turnTimeoutMs: 300 });
@@ -1188,6 +1519,54 @@ describe('assistant engine', () => {
     expect(stale.reply).toBe(`${GREETING}\n\nGreat choice, see you then!`);
   });
 
+  /** A dry run's offer of slots on an unsaved subject, and a pick of its first one held as `at` says. */
+  async function heldOfferPick(): Promise<(at: string) => Promise<TurnResult>> {
+    const r = await rig();
+    const saved = loadSubject(r.db, writes(r, patient(r).phone!, 'I need a cleaning'));
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'book_visit' }, loop: [() => call('find_slots', { type: 'prophy' }), () => say('I have a few times.')] });
+    const first = await dryRun(r, unsavedHistory(saved, []));
+    const options = first.steps.map((s) => offerIn(s)).find((o) => o !== null) ?? [];
+    expect(options.length).toBeGreaterThan(1);
+    return (at) => {
+      r.deps.chatModel = scripted({ classify: { scenario_key: 'book_visit' }, loop: [() => say('Great choice, see you then!')] });
+      return dryRun(r, { ...unsavedHistory(saved, []), input: ['1'], offered: { at, options } });
+    };
+  }
+  const bookedByPick = (t: TurnResult): boolean => t.steps.some((s) => s.kind === 'completion' && (s.detail as { picked?: boolean }).picked === true);
+
+  it('a held offer books within 30 minutes and not 1 second past', async () => {
+    const pick = await heldOfferPick();
+    // dryRun moves the clock a second before the turn starts: the offer's age is taken from the turn's clock.
+    const aged = (ms: number): string => new Date(clockMs + 1_000 - ms).toISOString();
+    expect(bookedByPick(await pick(aged(30 * 60_000)))).toBe(true);
+    const late = await pick(aged(30 * 60_000 + 1_000));
+    expect(bookedByPick(late)).toBe(false);
+    expect(late.steps.some((s) => s.kind === 'action')).toBe(false);
+  });
+
+  it('an offered.at that does not parse holds no offer', async () => {
+    const pick = await heldOfferPick();
+    for (const at of ['not-a-time', '']) {
+      const t = await pick(at);
+      expect(bookedByPick(t), at).toBe(false);
+      expect(t.steps.some((s) => s.kind === 'action'), at).toBe(false);
+      expect(t.reply, at).toBe(`${GREETING}\n\nGreat choice, see you then!`);
+    }
+    // The same offer with a time that parses books: only the time decided.
+    expect(bookedByPick(await pick(new Date(clockMs).toISOString()))).toBe(true);
+  });
+
+  it("a staff out row in an unsaved subject's history does not count as the assistant having spoken", async () => {
+    const r = await rig();
+    const staff = seedAgent(r.db);
+    const reply = "We're open weekdays 7:30 AM to 4:30 PM.";
+    const saved = loadSubject(r.db, writes(r, patient(r).phone!, 'What are your hours?'));
+    const staffSaid: MessageRow = { ...assistantSaid('sent'), author_kind: 'staff', author_id: staff.id, body: 'Hi, this is the front desk.' };
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'hours' }, loop: [() => say(reply)] });
+    const t = await dryRun(r, unsavedHistory(saved, [...saved.history.map((m) => ({ ...m, conversation_id: -1 })), staffSaid]));
+    expect(t.reply).toBe(`${GREETING}\n\n${reply}`);
+  });
+
   it('a real turn and a dry run on a saved id read the greeting and the last offer from the store', async () => {
     const r = await rig();
     // The greeting: the stored reply counts although the history given leaves it out.
@@ -1372,7 +1751,7 @@ describe('assistant engine', () => {
     }
   });
 
-  it("START or ALTA above an emergency from an opted-out number: the 911 is sent as a reply, then the opt-in is recorded and confirmed in the keyword's language; paused or off, only the opt-in", async () => {
+  it("START or ALTA above an emergency from an opted-out number: the 911 is sent as a reply, then the opt-in is recorded and confirmed in the keyword's language, also while paused; off, the opt-in and a silent route to Clinical", async () => {
     const r = await rig();
     r.deps.chatModel = scripted({});
     // A Sunday: a proactive send would be held outside the window, so a 911 that went out was a reply.
@@ -1418,7 +1797,8 @@ describe('assistant engine', () => {
     await turn(r, writes(r, never, `START\n\n${EMERGENCY}`));
     expect(sentTo(r, never)).toEqual([EMERGENCY_911]);
 
-    // Paused, and off: no card runs, so the turn only records the opt-in.
+    // Paused: the 911 as a reply, then the opt-in, as when on (item 8). Off: nothing goes to the patient but the opt-in's
+    // confirmation; the conversation is routed to Clinical, urgent, and stays off (item 8b).
     for (const [phone, state] of [
       ['+16025559984', 'paused'],
       ['+16025559985', 'off'],
@@ -1427,10 +1807,22 @@ describe('assistant engine', () => {
       const id = writes(r, phone, `START\n\n${EMERGENCY}`);
       updateConversation(r.db, id, state === 'paused' ? { assistant: 'paused', assistant_paused_until: new Date(clockMs + 3_600_000).toISOString() } : { assistant: 'off' }, { kind: 'system' });
       const t = await turn(r, id);
-      expect(sentTo(r, phone), state).toHaveLength(1);
-      expect(sentTo(r, phone)[0], state).toMatch(RESUBSCRIBED_EN);
+      if (state === 'paused') {
+        expect(sentTo(r, phone), state).toHaveLength(2);
+        expect(sentTo(r, phone)[0], state).toBe(EMERGENCY_911);
+        expect(sentTo(r, phone)[1], state).toMatch(RESUBSCRIBED_EN);
+        expect(sendLog(id), state).toEqual([
+          { kind: 'reply', author_kind: 'assistant', outcome: 'sent' },
+          { kind: 'reply', author_kind: 'system', outcome: 'sent' },
+        ]);
+      } else {
+        expect(sentTo(r, phone), state).toHaveLength(1);
+        expect(sentTo(r, phone)[0], state).toMatch(RESUBSCRIBED_EN);
+        expect(row(r, id), state).toMatchObject({ priority: 'urgent', assistant: 'off' });
+        expect(teamOf(r, id), state).toBe('clinical');
+      }
       expect(isOptedOut(r.db, 'sms', phone), state).toBe(false);
-      expect(t.outcome, state).toBe('skipped');
+      expect(t.outcome, state).toBe('handed_off');
     }
 
     // Dry: nothing is recorded or sent, only the trace says what a real turn would do.
@@ -1441,6 +1833,85 @@ describe('assistant engine', () => {
     expect(isOptedOut(r.db, 'sms', dryPhone)).toBe(true);
     expect(sentTo(r, dryPhone)).toEqual([]);
     expect(dry.steps.filter((s) => s.kind === 'gate').map((s) => s.detail)).toEqual([{ outcome: 'dry_run' }, { outcome: 'dry_run', confirms: 'opt_in' }]);
+  });
+
+  it("a waitlist offer between the patient's message and the turn: the turn still answers", async () => {
+    const r = await rig();
+    r.deps.chatModel = scripted({});
+    const OFFER = 'A cleaning opened Thursday at 9:00 AM. Reply YES to take it.';
+    const sendLog = (id: number): unknown[] => r.db.prepare('SELECT kind, author_kind, outcome FROM send_log WHERE conversation_id = ? ORDER BY id').all(id);
+    const waitlist = { kind: 'workflow', key: 'waitlist' } as const;
+
+    // Tuesday: FD-31's offer goes out through the gate after the patient's money question, before the turn starts.
+    const p = patient(r);
+    const id = writes(r, p.phone!, 'How much does a crown cost?');
+    const offer = await sendThroughGate(r.deps, { conversationId: id, content: { body: OFFER }, author: waitlist, kind: 'proactive', workflow: { key: 'waitlist', priority: 'waitlist_offer' } });
+    expect(offer.outcome).toBe('sent');
+    const t = await turn(r, id);
+    expect(t.steps.map((s) => s.detail)).not.toContainEqual({ skipped: 'no_input' });
+    expect(t.outcome).toBe('handed_off');
+    expect(sentTo(r, p.phone!)).toEqual([OFFER, fixedMessage('money_holding', 'en', { humanName: HUMAN })]);
+    // The card's message is a reply: the offer, a workflow's, did not answer the patient.
+    expect(sendLog(id)).toEqual([
+      { kind: 'proactive', author_kind: 'workflow', outcome: 'sent' },
+      { kind: 'reply', author_kind: 'assistant', outcome: 'sent' },
+    ]);
+
+    // Sunday, outside the window: an emergency, then an offer the provider took (written here as FD-31 writes it, since
+    // the gate sends no workflow message on a Sunday). The 911 goes, as a reply.
+    clockMs = Date.parse('2026-11-15T10:00:00-07:00');
+    const q = patient(r, 1);
+    const sunday = writes(r, q.phone!, 'My face is swelling and I have a fever');
+    clockMs += 1_000;
+    recordOutbound(r.db, sunday, { body: OFFER, author: waitlist, delivery: 'sent' });
+    const s = await turn(r, sunday);
+    expect(s.steps.map((x) => x.detail)).not.toContainEqual({ skipped: 'no_input' });
+    expect(s.outcome).toBe('handed_off');
+    expect(sentTo(r, q.phone!)).toEqual([EMERGENCY_911]);
+    expect(sendLog(sunday)).toEqual([{ kind: 'reply', author_kind: 'assistant', outcome: 'sent' }]);
+    expect(teamOf(r, sunday)).toBe('clinical');
+  });
+
+  it('a plain STOP answered by the keyword handler is not taken again by the turn', async () => {
+    const r = await rig();
+    const model = scripted({});
+    r.deps.chatModel = model;
+    const phone = patient(r).phone!;
+    clockMs += 1_000;
+    const result = recordInbound(r.db, { channel: 'sms', address: phone, body: 'STOP', provider_message_id: 'sms_stop_1' });
+    const inbound = { channel: 'sms' as const, from: phone, to: '+16025550100', body: 'STOP', subject: null, media: [], provider_message_id: 'sms_stop_1', received_at: new Date(clockMs).toISOString() };
+    expect(await optOutHandler.run(r.deps, inbound, result, new AbortController().signal)).toBe('stop');
+    expect(isOptedOut(r.db, 'sms', phone)).toBe(true);
+    // The handler's confirmation (the system's) answered the STOP: a later turn finds no input and confirms nothing again.
+    const t = await turn(r, result.conversation.id);
+    expect(t.outcome).toBe('skipped');
+    expect(t.steps.at(-1)?.detail).toEqual({ skipped: 'no_input' });
+    expect(sentTo(r, phone)).toHaveLength(1);
+    expect(sentTo(r, phone)[0]).toMatch(/^You're unsubscribed from .+ texts\./);
+    expect(model.requests).toEqual([]);
+  });
+
+  it('a START and an emergency in one message on a Sunday: the 911 goes out, whichever is sent first', async () => {
+    // Before FD-109 only the order kept this 911. Had the deferred opt-in's confirmation reached the patient first (FD-30's
+    // own plant 16), gate rule 3 made the 911 proactive, because a practice message was newer than the patient's, and
+    // rule 6 then held it outside the send window on a Sunday. The gate's emergency send is a reply to the patient's
+    // message whatever practice message came after it, and the assistant's rule 3 does not count the system's
+    // confirmation as an answer, so either order sends it.
+    const r = await rig();
+    r.deps.chatModel = scripted({});
+    clockMs = Date.parse('2026-11-15T10:00:00-07:00');
+    const phone = patient(r).phone!;
+    r.db.prepare("INSERT INTO channel_opt_outs (channel, address, opted_out_at, pms_pending) VALUES ('sms', ?, ?, 0)").run(phone, new Date(clockMs).toISOString());
+    const id = writes(r, phone, 'START\n\nmy face is swelling and I have a fever');
+    const t = await turn(r, id);
+    const sent = sentTo(r, phone);
+    expect(sent).toContain(EMERGENCY_911);
+    expect(sent).toHaveLength(2);
+    expect(sent.find((b) => b !== EMERGENCY_911)).toMatch(/^You're resubscribed to .+ texts\./);
+    expect(r.db.prepare("SELECT kind, outcome FROM send_log WHERE conversation_id = ? AND author_kind = 'assistant'").all(id)).toEqual([{ kind: 'reply', outcome: 'sent' }]);
+    expect(isOptedOut(r.db, 'sms', phone)).toBe(false);
+    expect(t.outcome).toBe('handed_off');
+    expect(teamOf(r, id)).toBe('clinical');
   });
 
   it('a turn of only [image], [file] or an unheard [voice note] calls no model and hands off to the front office; the first gets only the text request, a later one media_ack', async () => {

@@ -337,8 +337,10 @@ describe('Demo 1', () => {
     await s.text(p.phone, CROWN);
     const id = conversationOf(db, p.phone);
 
-    // The money card's message and nothing else: FD-32's offer of Billing's next two times. No model request.
-    expect(model.requests).toEqual([]);
+    // The money card's message and nothing else: FD-32's offer of Billing's next two times. One model request: the
+    // classifier behind the money card, asked with no scenarios for its emergency flag (FD-109), which the script answers
+    // with no flags and would record as a failure had it listed any.
+    expect({ requests: model.requests, failures: model.failures }).toEqual({ requests: [{ kind: 'classify', tools: [], last_role: 'user' }], failures: [] });
     // The patient wrote PATIENT_GAP_MS after 09:00 (on Sunday, Monday's hours are next); FD-32 leaves the lead time first.
     const [a, b] = sunday
       ? billingLabels('mon', 0, 'tomorrow')

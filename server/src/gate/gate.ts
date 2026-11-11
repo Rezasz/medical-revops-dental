@@ -23,6 +23,8 @@ import {
   type MessageRow,
   type OutreachPriority,
 } from '../contracts.js';
+import { fixedMessage } from '../assistant/guardrails/messages.js';
+import type { Lang } from '../assistant/guardrails/detect.js';
 import { addressOk, getConversation, getMessage, openPatientConversation, recordOutbound, setDelivery } from '../conversations/core.js';
 import { ConversationError, type Actor } from '../conversations/types.js';
 import { parseJson, type Db } from '../db/core.js';
@@ -37,6 +39,12 @@ import { nextWindowStart } from './window.js';
 
 /** What the gate needs of the app: a worker or a test may pass just these. */
 export type GateDeps = Pick<AppDeps, 'db' | 'log' | 'channels'> & { env: Pick<AppDeps['env'], 'DATA_MODE'> };
+
+/**
+ * The one exception a send may carry, which only the gate sets (sendOptOutConfirmation, sendEmergencyMessage): no field
+ * of a GateRequest can ask for one.
+ */
+type GateException = 'none' | 'opt_out_confirmation' | 'emergency';
 
 // ───────────── settings ─────────────
 
@@ -162,6 +170,22 @@ function lastPersonOutbound(db: Db, conversationId: number): IsoTime | null {
     .get(conversationId) as IsoTime | null;
 }
 
+/**
+ * When the latest message a person or the assistant wrote that reached the patient was written: rule 3's time for the
+ * assistant's reply (FD-109). The system's and a workflow's messages (an opt-out or opt-in confirmation, the WhatsApp
+ * text request, a waitlist offer, a reminder) do not answer the patient. The list names who does not answer, so an
+ * author kind added later counts as an answer: the stricter side.
+ */
+function lastPersonOrAssistantOutbound(db: Db, conversationId: number): IsoTime | null {
+  return db
+    .prepare(
+      `SELECT MAX(created_at) FROM conversation_messages WHERE conversation_id = ? AND direction = 'out'
+         AND author_kind NOT IN ('system', 'workflow') AND delivery IN ('sent', 'delivered', 'read')`,
+    )
+    .pluck()
+    .get(conversationId) as IsoTime | null;
+}
+
 function gather(
   deps: GateDeps,
   req: GateRequest,
@@ -169,7 +193,7 @@ function gather(
   provider: ChannelProvider | null,
   key: string,
   today: string,
-  confirmsOptOut: boolean,
+  exception: GateException,
 ): GateFacts {
   const { db } = deps;
   const channel = c.channel;
@@ -199,8 +223,10 @@ function gather(
     allowlisted: channel === 'whatsapp' && address !== null && isDemoAllowlisted(db, address),
     optedOut: channel !== null && address !== null && isOptedOut(db, channel, address),
     optedOutAt: channel !== null && address !== null ? optedOutSince(db, channel, address) : null,
-    confirmsOptOut,
+    confirmsOptOut: exception === 'opt_out_confirmation',
+    emergency: exception === 'emergency',
     lastPersonOutboundAt: lastPersonOutbound(db, c.id),
+    lastPersonOrAssistantOutboundAt: lastPersonOrAssistantOutbound(db, c.id),
     paused: outreachPaused(db),
     assistantMessages: assistantMessages(db, c.id),
     patientToday,
@@ -217,7 +243,7 @@ type Reserved =
   | { done: null; logId: number; message: MessageRow; provider: ChannelProvider; to: string; content: { body: string; subject: string | null }; opts: SendOptions };
 
 /** One transaction: the facts, the decision, the send_log row, and the message (pending, or blocked when a person wrote it). */
-function decideAndReserve(deps: GateDeps, req: GateRequest, confirmsOptOut: boolean): Reserved {
+function decideAndReserve(deps: GateDeps, req: GateRequest, exception: GateException): Reserved {
   const { db } = deps;
   const c = getConversation(db, req.conversationId);
   if (!c) throw new ConversationError('not_found');
@@ -228,7 +254,7 @@ function decideAndReserve(deps: GateDeps, req: GateRequest, confirmsOptOut: bool
   const channel: Channel | 'none' = c.channel ?? 'none';
   const key = addressKey(channel, c.address ?? '');
   const provider = c.kind === 'patient' && c.channel !== null ? deps.channels.forChannel(c.channel) : null;
-  const verdict = decide(req, gather(deps, req, c, provider, key, today, confirmsOptOut), now, profile);
+  const verdict = decide(req, gather(deps, req, c, provider, key, today, exception), now, profile);
 
   const logId = Number(
     db
@@ -336,7 +362,7 @@ function priorDecision(deps: GateDeps, clientRef: string, conversationId: number
 }
 
 export function sendThroughGate(deps: GateDeps, req: GateRequest): Promise<GateDecision> {
-  return send(deps, req, false);
+  return send(deps, req, 'none');
 }
 
 /**
@@ -346,25 +372,38 @@ export function sendThroughGate(deps: GateDeps, req: GateRequest): Promise<GateD
  */
 export function sendOptOutConfirmation(deps: GateDeps, conversationId: number, body: string, clientRef?: string): Promise<GateDecision> {
   const req: GateRequest = { conversationId, content: { body }, author: { kind: 'system' }, kind: 'reply', ...(clientRef !== undefined ? { client_ref: clientRef } : {}) };
-  return send(deps, req, true);
+  return send(deps, req, 'opt_out_confirmation');
+}
+
+/**
+ * The assistant's 911 message on an emergency (FD-109; the engine is its one caller: scan.test.ts). The request is built
+ * here (the fixed emergency_911 text, the assistant as author, a reply), so no field a GateRequest carries can ask for
+ * the exception, and no caller sets the text. While the patient's latest message is at most REPLY_WINDOW_MS old it is a
+ * reply, whatever practice message came after it, and the assistant's reply cap never holds it; rules 1, 2 and 4 hold.
+ * It counts as the assistant's message, in the inbox and toward the cap of the replies after it.
+ */
+export function sendEmergencyMessage(deps: GateDeps, conversationId: number, lang: Lang, clientRef?: string): Promise<GateDecision> {
+  const body = fixedMessage('emergency_911', lang, { humanName: '' });
+  const req: GateRequest = { conversationId, content: { body }, author: { kind: 'assistant' }, kind: 'reply', ...(clientRef !== undefined ? { client_ref: clientRef } : {}) };
+  return send(deps, req, 'emergency');
 }
 
 /** A client_ref's earlier decision, or this send decided and reserved. */
-function reserveOnce(deps: GateDeps, req: GateRequest, confirmsOptOut: boolean): { prior: GateDecision | Promise<GateDecision> } | Reserved {
+function reserveOnce(deps: GateDeps, req: GateRequest, exception: GateException): { prior: GateDecision | Promise<GateDecision> } | Reserved {
   if (req.client_ref !== undefined) {
     const prior = priorDecision(deps, req.client_ref, req.conversationId);
     if (prior) return { prior };
   }
-  return decideAndReserve(deps, req, confirmsOptOut);
+  return decideAndReserve(deps, req, exception);
 }
 
-async function send(deps: GateDeps, req: GateRequest, confirmsOptOut: boolean): Promise<GateDecision> {
+async function send(deps: GateDeps, req: GateRequest, exception: GateException): Promise<GateDecision> {
   checkRequest(req);
   const { db } = deps;
   // The client_ref lookup shares the reservation's transaction: a second connection with the same key waits for the
   // first's row and returns its decision, never a UNIQUE error. Everything up to the provider's send runs before the
   // first await, so a repeat of this client_ref in this process finds it in flight.
-  const step = write(db, () => reserveOnce(deps, req, confirmsOptOut));
+  const step = write(db, () => reserveOnce(deps, req, exception));
   if ('prior' in step) return step.prior;
   const reserved = step;
   if (reserved.done) {

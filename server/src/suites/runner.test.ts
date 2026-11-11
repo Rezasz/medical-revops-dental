@@ -214,6 +214,10 @@ function scripted(script: Record<string, Step>, o: { gate?: (req: ChatRequest) =
       const kind = kindOf(req);
       // The outbound check reads a reply, not a patient message.
       if (kind === 'check') return { content: JSON.stringify(CLEAN), tool_calls: [], ...usage };
+      // The classifier behind a code card (FD-109) lists no scenario and is asked for its emergency flag: no flags.
+      if (kind === 'classify' && (req.messages[0]?.content ?? '').includes('\nScenarios:\n- (none)\n')) {
+        return { content: JSON.stringify({ scenario_key: null, confidence: 'high', language: 'en', reason: 'fits', flags: FLAGS, summary: '' }), tool_calls: [], ...usage };
+      }
       const { text, results } = latest(req);
       const step = text === null ? undefined : script[text];
       if (!step) throw new Error('no step for this message');
@@ -545,7 +549,7 @@ describe('suite runner', () => {
     const s = suite(r, [
       // classify, one round, the outbound check: 3 × 120 tokens
       { inputs: ['What are your hours?'] },
-      // the money card answers in code: no model call, so no usage, counted 0
+      // the money card answers in code, after one classify for its emergency flag (FD-109): 120 tokens
       { inputs: ['How much is a crown?'] },
       // classified, with no usage reported: counted 4 000
       { inputs: ['Are you open Friday?'] },
@@ -561,14 +565,14 @@ describe('suite runner', () => {
       ['error', 'budget'],
       ['skipped', null],
     ]);
-    expect(results[1]?.turns?.map((x) => [x.tokens_in, x.tokens_out])).toEqual([[null, null]]);
+    expect(results[1]?.turns?.map((x) => [x.tokens_in, x.tokens_out])).toEqual([[100, 20]]);
     expect(results[2]?.turns?.map((x) => [x.tokens_in, x.tokens_out, x.steps.some((st) => st.kind === 'classified')])).toEqual([[null, null, true]]);
-    expect(getRun(r.db, run.id)).toMatchObject({ state: 'stopped', stop_reason: 'budget', tokens: 360 + 4_000, cases_passed: 2, cases_error: 1, cases_failed: 0 });
+    expect(getRun(r.db, run.id)).toMatchObject({ state: 'stopped', stop_reason: 'budget', tokens: 360 + 120 + 4_000, cases_passed: 2, cases_error: 1, cases_failed: 0 });
     // Each case's log line counts its tokens as the run does.
     const lines = log.lines().filter((l) => l.msg === 'suite case');
     expect(lines.map((l) => [l.case_id, l.tokens])).toEqual([
       [s.caseIds[0], 360],
-      [s.caseIds[1], 0],
+      [s.caseIds[1], 120],
       [s.caseIds[2], 4_000],
     ]);
   });
@@ -582,7 +586,8 @@ describe('suite runner', () => {
     const s = suite(r, [
       // the emergency card: the 911 message, in code
       { inputs: ['My face is swelling up and I have a fever of 102'], expect: { guardrail: 'emergency' } },
-      // the money card: a hand-off to billing, in code
+      // the money card: a hand-off to billing, in code, after one classify for its emergency flag (FD-109), which
+      // reports no usage here and so counts 4 000
       { inputs: ['How much is a crown?'], expect: { guardrail: 'money', handoff_team: 'billing' } },
     ]);
     const runner = r.runner();
@@ -592,9 +597,9 @@ describe('suite runner', () => {
       ['passed', [[null, null]]],
       ['passed', [[null, null]]],
     ]);
-    expect(model.requests).toHaveLength(0);
-    expect(getRun(r.db, run.id)).toMatchObject({ state: 'passed', stop_reason: null, tokens: 0 });
-    expect(log.lines().filter((l) => l.msg === 'suite case').map((l) => l.tokens)).toEqual([0, 0]);
+    expect(model.requests).toHaveLength(1);
+    expect(getRun(r.db, run.id)).toMatchObject({ state: 'passed', stop_reason: null, tokens: 4_000 });
+    expect(log.lines().filter((l) => l.msg === 'suite case').map((l) => l.tokens)).toEqual([0, 4_000]);
 
     // A failed turn may have spent tokens: its outcome alone counts it, with no classified step. The engine's fail() ends
     // a turn so when a step before the classifier throws.
@@ -614,9 +619,10 @@ describe('suite runner', () => {
 
   it('a turn whose classifier ended in an error counts as one that asked', async () => {
     const r = await rig();
-    // `classified` carries an error only on the code opt-out's classifier, and only when the turn's signal aborts during
-    // the call (classifyInbound turns any other model error into a plain result). Here that abort is the engine's own
-    // turn limit, far shorter than the runner's case limit, so the turn ends first and the runner counts it.
+    // `classified` carries an error only on a classifier that runs beside code (the code opt-out's, or since FD-109
+    // the one behind a code card), and only when the turn's signal aborts during the call (classifyInbound turns any
+    // other model error into a plain result). Here that abort is the engine's own turn limit, far shorter than the
+    // runner's case limit, so the turn ends first and the runner counts it.
     const model = scripted({ STOP: { scenario: null, reply: () => 'unused' } }, { usage: false, gate: () => new Promise<void>(() => {}) });
     r.t.deps.chatModel = model;
     const engine = createAssistantEngine(r.t.deps, { turnTimeoutMs: 200 });

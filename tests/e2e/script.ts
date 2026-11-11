@@ -1,7 +1,7 @@
 // The scripted model for Demo 1's end-to-end cases (plan FD-36): the only part of the composed app that is not real.
 // It answers by what each request offers, never by its position in the run:
 // - a classification request (the classifier's system prompt) gets the case's scenario key, once that key is in the
-//   request's scenario list;
+//   request's scenario list; one that lists no scenario (the classifier behind a code card, FD-109) gets no flags;
 // - an outbound check (the reply checker's system prompt) gets no flags;
 // - a tool-loop request is answered from the case's step for the latest patient message: the step's actions in order,
 //   each one the first whose result is not yet in the request, with arguments taken from the results already there;
@@ -54,6 +54,8 @@ export interface ScriptedModel extends ChatModel {
 
 const CLASSIFIER_START = 'You sort the new messages';
 const CHECKER_START = 'You check a reply';
+/** The classifier's scenario list when it is asked for its flags only. */
+const NO_SCENARIOS = '\nScenarios:\n- (none)\n';
 const NO_FLAGS = { emergency: false, money: false, clinical: false, prescription: false, complaint: false, person: false, opt_out: false };
 const CLEAN = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false };
 
@@ -140,6 +142,10 @@ export function scriptedModel(c: ScriptCase): ScriptedModel {
       requests.push(shape);
       if (shape.kind === 'classify') {
         const system = req.messages[0]?.content ?? '';
+        if (system.includes(NO_SCENARIOS)) {
+          const none = { scenario_key: null, confidence: 'high', language: 'en', reason: 'Scripted.', flags: NO_FLAGS, summary: '' };
+          return { content: JSON.stringify(none), tool_calls: [] };
+        }
         if (!system.includes(`\n- ${c.scenario}: `)) return fail(`scenario ${c.scenario} is not in the list`, shape);
         const answer = { scenario_key: c.scenario, confidence: 'high', language: 'en', reason: 'Scripted.', flags: NO_FLAGS, summary: 'Scripted case.' };
         return { content: JSON.stringify(answer), tool_calls: [] };
