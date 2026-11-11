@@ -3,8 +3,9 @@
 // goes through FD-14's conversation core as the caller's actor; dry-run checks the same things and writes nothing.
 
 import { z } from 'zod';
-import { PRACTICE_TIME_ZONE, PRIORITIES } from '../contracts.js';
-import { addEvent, addLabel, addNote, updateConversation } from '../conversations/core.js';
+import { PRACTICE_TIME_ZONE, PRIORITIES, type Priority } from '../contracts.js';
+import { addEvent, addLabel, addNote, getConversation, updateConversation } from '../conversations/core.js';
+import { hasOpenEmergency } from '../conversations/promises.js';
 import type { Actor } from '../conversations/types.js';
 import { findCrmPatientsByAddress } from '../crm/read.js';
 import { conversationFor, sendThroughGate } from '../gate/gate.js';
@@ -24,6 +25,8 @@ const Name = z.string().trim().min(1).max(100);
 
 const teamIdOf = (ctx: ActionContext, key: string): number | undefined =>
   ctx.deps.db.prepare('SELECT id FROM teams WHERE key = ?').pluck().get(key) as number | undefined;
+// The more urgent of two priorities, by their order in PRIORITIES (most urgent first).
+const moreUrgent = (a: Priority, b: Priority): Priority => (PRIORITIES.indexOf(a) <= PRIORITIES.indexOf(b) ? a : b);
 const labelExists = (ctx: ActionContext, key: string): boolean => ctx.deps.db.prepare('SELECT 1 FROM labels WHERE key = ?').get(key) !== undefined;
 
 export const ADD_NOTE = action({
@@ -61,8 +64,17 @@ export const SET_PRIORITY = action({
   allowed: ALLOW.any,
   async run(ctx, input) {
     if (ctx.dryRun) return { ok: true, value: { priority: input.priority, dry_run: true } };
-    updateConversation(ctx.deps.db, ctx.conversation.id, { priority: input.priority }, ctx.actor);
-    return { ok: true, value: { priority: input.priority } };
+    const { db } = ctx.deps;
+    // An unanswered emergency is never lowered (it would leave the urgent sort), whoever asks; raising is written.
+    const priority = db
+      .transaction((): Priority => {
+        const row = getConversation(db, ctx.conversation.id) ?? ctx.conversation;
+        const next = hasOpenEmergency(db, row, ctx.now) ? moreUrgent(row.priority, input.priority) : input.priority;
+        if (next !== row.priority) updateConversation(db, row.id, { priority: next }, ctx.actor);
+        return next;
+      })
+      .immediate();
+    return { ok: true, value: { priority } };
   },
 });
 
@@ -79,8 +91,13 @@ export const HAND_OFF = action({
     const { db } = ctx.deps;
     // One transaction: the team, the priority, the summary and the event land together or not at all.
     db.transaction(() => {
-      updateConversation(db, ctx.conversation.id, { team_id: teamId, ...(input.priority ? { priority: input.priority } : {}) }, ctx.actor);
-      addNote(db, ctx.conversation.id, input.summary, ctx.actor);
+      // An unanswered emergency stays on its team and at least as urgent; the summary then names the team it was meant for.
+      const row = getConversation(db, ctx.conversation.id) ?? ctx.conversation;
+      const held = hasOpenEmergency(db, row, ctx.now);
+      const priority = held ? (input.priority ? moreUrgent(row.priority, input.priority) : undefined) : input.priority;
+      updateConversation(db, ctx.conversation.id, { ...(held ? {} : { team_id: teamId }), ...(priority ? { priority } : {}) }, ctx.actor);
+      const teamName = db.prepare('SELECT name FROM teams WHERE id = ?').pluck().get(teamId) as string;
+      addNote(db, ctx.conversation.id, held && row.team_id !== teamId ? `For ${teamName}: ${input.summary}` : input.summary, ctx.actor);
       addEvent(db, ctx.conversation.id, 'handoff', { team: input.team, via: ctx.via }, ctx.actor);
     }).immediate();
     return { ok: true, value: { handed_off: { team: input.team } } };

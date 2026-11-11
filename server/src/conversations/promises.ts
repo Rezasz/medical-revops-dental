@@ -308,6 +308,11 @@ function readFacts(db: Db, c: ConversationRow, now: Date): PromiseFacts {
   };
 }
 
+/** Whether an emergency hand-off is still unanswered on this conversation: the one definition the hand-off and priority actions hold to. */
+export function hasOpenEmergency(db: Db, c: ConversationRow, now: Date): boolean {
+  return readFacts(db, c, now).open_handoff_emergency;
+}
+
 const SYSTEM: Actor = { kind: 'system' };
 
 /**
