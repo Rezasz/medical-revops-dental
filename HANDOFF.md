@@ -3,7 +3,7 @@ status: active
 phase: FD · M3a, the Demo 1 path (Today v1, the dry run, the waitlist fill)
 next: M3a plants ‖ FD-42 review → fix 1 ‖ consultant 2 and PM consult 22 → FD-109 and FD-113 at the plants' ends → FD-42 merge → FD-114 or FD-39
 tests: full gate 20 (M3a) green at 3c9ee1a (= 035fc9f's code) · server 1384 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 161/161 (2026-11-11 15:29)
-updated: 2026-11-11 16:26 +04
+updated: 2026-11-11 16:37 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -35,12 +35,12 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   6), web 161). - An alone run for the load exception is one run under the lock, with `--reporter=verbose` and
   `uptime` before and after. Its result stands.
 - **In flight** (3 of 3 build slots: FD-42, and the M3a gate's plants on two worktrees):
-  - **FD-42** (assistant test suites, M3b): review APPROVED at the merge-in `f0dd175` (16:07, `review.md`: plants 32
-    of 32, gate green). Fix 1 DONE at `c903175` (16:17, `fix1-report.md`; verified: `86b5bef` F-Q2 and `c903175`
-    F-4, trailers, only `runner.ts` and its test, reds in `fix1-red.log`). Its note: a plain STOP calls the
-    classifier, so it is not code-only (F-Q2's example was loose; A10 is right). Re-review 1 (16:18, its reviewer
-    resumed at 301K): `rereview1-brief.md` (merge `none`; plants p1-p6 plus the review's runner plants; gate 1411 |
-    3 todo expected) → `rereview1.md`. It merges after the M3a gate.
+  - **FD-42** (assistant test suites, M3b): review APPROVED at the merge-in `f0dd175` (`review.md`); fix 1 at
+    `c903175` (F-Q2 `86b5bef`, F-4). Re-review 1 APPROVED (16:35, `rereview1.md`): gate green (server 1411 | 3 todo,
+    tests 8, web 164), merge-tree clean, review plants 11 of 11, round plants p1-p5 caught but **p6 missed** (m1: no
+    test has a `classified` step with an error; the reviewer's test, green at `c903175` and red under p6, is
+    `rereview1-scratch/rr1-probe.test.ts.txt`) → PM consult 23. It merges after the M3a gate, with a merge-in and
+    gate (T1 moves main).
   - **The M3a gate's plants** (PM consults 17 and 19), from 15:31 on FD-111's merge `035fc9f`, the gate's commit, no
     lock: `bash .agents/M3a/plants-gate.sh <worktree> 035fc9f <files…>` per worktree (resumable; pause with `touch
     .agents/M3a/plants-gate.pause`) → `.agents/FD-36/milestone-gate.log`, per-file `.agents/M3a/gate-<file>.log`.
@@ -49,17 +49,20 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
     (105). Bound: every plant caught (374; consult 18's per-file exception stands). A miss on live code, or a
     `broken: baseline red` row, goes to a consult. Green: FD-36's row turns done, both worktrees are removed, M3a
     waits only on the manual run (the LLM key).
-  - **Queue** (PM consult 21 §1): FD-109 at the first plants worktree's end (general-purpose, opus, xhigh, SEC;
-    `FD-109/brief.md`, `{{MAIN}}` ×4, item 8 approved by consultant 2); FD-113 at the second (implementer, sonnet,
-    high; `{{MAIN}}` ×4); FD-42 fix → re-review → merge after the M3a gate → the nav.test.ts reshape (one
-    `test(web):` commit, seen red) → FD-114 (implementer, opus, high) or FD-39.
-  - **Consultant 2** DONE (16:12, `consult-2.md`): item 8 approved; texts A-D applied (plan `fdf6875`, FD-109's
-    briefs); text E goes into `docs/demo-1.md` at FD-109's merge (§E). Its FD-114 note went to PM consult 22.
+  - **Queue** (PM consult 22 §1, `consult-22.md`): at the first plants worktree's end, T1 (a test-only
+    `engine.test.ts` commit, §2.2, seen red) then FD-109 (gp, opus, xhigh, SEC; `FD-109/brief.md` plus decision
+    12, §2.3); FD-113 at the second (implementer, sonnet, high). FD-42 → consult 23 → merge → the nav.test.ts
+    reshape → FD-114 in its slot (rule C, briefs changed). Slot priority FD-39 > FD-114 > FD-41 > FD-93: FD-39
+    (implementer, opus, high) needs FD-42 merged, the reshape, FD-113 merged and T1; FD-41 (implementer, sonnet,
+    high) needs FD-42 and the reshape; FD-93 (gp, opus, high, SEC) after FD-109 merges. Never together: FD-37
+    and FD-39, FD-38 and FD-93, FD-39 and FD-113. Briefs keep `{{MAIN}}` etc.; originals to `*.pm.md` before
+    filling.
   - **Consultant 3** (16:26, `aa15d1ddff2a77406`; the user: "keep deciding"): its two questions left for the user,
     an emergency while the assistant is off and uncapped repeat 911s in a pause → `.agents/consultant/`. Texts that
     change FD-109's scope are applied before FD-109's dispatch.
-  - **PM consult 22** (16:01, `aac134fa0235fc276`; narrow, no slot): briefs for FD-39, FD-41 and FD-93 →
-    `.agents/PM/consult-22.md`.
+  - **PM consult 22** DONE (16:32, `consult-22.md`): briefs for FD-39, FD-41, FD-93; FD-114's briefs gain rule C; T1
+    and FD-109's decision 12 before FD-109's dispatch; 10 plan amendments (§3), not yet applied.
+  - **PM consult 23** (16:37, `a81fbc92107af133c`; narrow, no slot): FD-42's missed p6 → `.agents/PM/consult-23.md`.
   - Watchdog `bes7ufz58` (15:33, cap 5 h): `bash .agents/watchdog.sh` wakes on a 45-minute stall of a task in
     `.agents/watch.list` (`42`). Edit the list as tasks start and merge; restart it after a restart or at its cap.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
@@ -285,22 +288,18 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
     relaxed; at most 3 build-running agents.
   - Charter `.agents/PM/charter.md`. Its state and decision log are in `.agents/PM/`. The plan's Orchestration section
     says so (amended 00:42).
-- 2026-11-11 05:45 · The user is away: "continue i am going to bed have a opus xhigh as a consultant to make decisions
-  when i am far".
-  - Until their next message, a fresh Opus xhigh consultant decides what would otherwise wait for them.
-    - Charter: `.agents/consultant/charter.md`. Log: `.agents/consultant/decisions.md`.
-    - The PM's charter now routes its questions for the user there (amended 05:45).
-  - It never pushes, deploys, handles credentials, accounts or money, or relaxes a gate or the PM's floors. Those still
-    wait for the user.
-  - Each ruling is logged with its cost and how to reverse it, for the user's review.
-- 2026-11-11 15:55 · PM consult 21 (`consult-21.md`, plan `b40ba83`): FD-109 split (SEC engine and gate: the
-  classifier behind a card, a gate-owned 911 past rule 3 and the cap, workflow messages are not answers) and FD-114
-  (std, promises after a hand-off); FD-113 (std) owns FD-112's note A and minor 1; slots: plants → FD-109, FD-113,
-  FD-42's slot → FD-114 or FD-39; FD-42 Q1 deferred to FD-105, Q2 null usage only for model turns (fix round);
-  nav.test.ts union-merged after FD-42; audit lists append-only; consult 22 briefs FD-39, FD-41, FD-93. Consult 20's
-  line is in the archive.
+- 2026-11-11 05:45 · The user, going to bed: "have a opus xhigh as a consultant to make decisions when i am far". A
+  fresh Opus xhigh consultant decides what would otherwise wait for them (charter `.agents/consultant/charter.md`,
+  log `decisions.md`; the PM routes its questions for the user there), renewed at 16:25. It never pushes, deploys,
+  handles credentials, accounts or money, or relaxes a gate or the PM's floors; each ruling is logged with its cost
+  and how to reverse it.
 - 2026-11-11 16:12 · Consultant 2 (`consult-2.md`): while paused (not off), a code emergency sends the 911 and
   routes Clinical urgent, then the turn ends; FD-109's item 8, one revertible commit (plan `fdf6875`).
 - 2026-11-11 16:25 · The user, after a check-in at 16:24: "keep deciding". The consultant keeps deciding in their
   place until they say otherwise, whether or not they are away (its charter, renewed). Questions for the user go to
   it, except what its charter never decides (push, deploy, the LLM key, money, hard rules, gates).
+- 2026-11-11 16:29 · PM consult 22 (`.agents/PM/consult-22.md`): briefs for FD-39 (implementer opus high), FD-41
+  (implementer sonnet high; A7 is already on main as FD-28's `activeNavPath`) and FD-93 (gp opus high, SEC, after
+  FD-109 merges); consultant 2's note becomes FD-114's rule C; T1, a test-only `engine.test.ts` commit, before
+  FD-109's dispatch, and FD-109's decision 12; slot priority FD-39 > FD-114 > FD-41 > FD-93; FD-37 never beside
+  FD-39; 10 plan amendments.

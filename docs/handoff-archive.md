@@ -2,6 +2,38 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 16:37
+From HANDOFF's In flight, superseded entries:
+  - **FD-42** (assistant test suites, M3b): review APPROVED at the merge-in `f0dd175` (16:07, `review.md`: plants 32
+    of 32, gate green). Fix 1 DONE at `c903175` (16:17, `fix1-report.md`; verified: `86b5bef` F-Q2 and `c903175`
+    F-4, trailers, only `runner.ts` and its test, reds in `fix1-red.log`). Its note: a plain STOP calls the
+    classifier, so it is not code-only (F-Q2's example was loose; A10 is right). Re-review 1 (16:18, its reviewer
+    resumed at 301K): `rereview1-brief.md` (merge `none`; plants p1-p6 plus the review's runner plants; gate 1411 |
+    3 todo expected) → `rereview1.md`. It merges after the M3a gate.
+  - **Queue** (PM consult 21 §1): FD-109 at the first plants worktree's end (general-purpose, opus, xhigh, SEC;
+    `FD-109/brief.md`, `{{MAIN}}` ×4, item 8 approved by consultant 2); FD-113 at the second (implementer, sonnet,
+    high; `{{MAIN}}` ×4); FD-42 fix → re-review → merge after the M3a gate → the nav.test.ts reshape (one
+    `test(web):` commit, seen red) → FD-114 (implementer, opus, high) or FD-39.
+  - **Consultant 2** DONE (16:12, `consult-2.md`): item 8 approved; texts A-D applied (plan `fdf6875`, FD-109's
+    briefs); text E goes into `docs/demo-1.md` at FD-109's merge (§E). Its FD-114 note went to PM consult 22.
+  - **PM consult 22** (16:01, `aac134fa0235fc276`; narrow, no slot): briefs for FD-39, FD-41 and FD-93 →
+    `.agents/PM/consult-22.md`.
+From HANDOFF's Decisions (consult 21's line, superseded by consult 22's slot plan; the 05:45 line, condensed):
+- 2026-11-11 15:55 · PM consult 21 (`consult-21.md`, plan `b40ba83`): FD-109 split (SEC engine and gate: the
+  classifier behind a card, a gate-owned 911 past rule 3 and the cap, workflow messages are not answers) and FD-114
+  (std, promises after a hand-off); FD-113 (std) owns FD-112's note A and minor 1; slots: plants → FD-109, FD-113,
+  FD-42's slot → FD-114 or FD-39; FD-42 Q1 deferred to FD-105, Q2 null usage only for model turns (fix round);
+  nav.test.ts union-merged after FD-42; audit lists append-only; consult 22 briefs FD-39, FD-41, FD-93. Consult 20's
+  line is in the archive.
+- 2026-11-11 05:45 · The user is away: "continue i am going to bed have a opus xhigh as a consultant to make decisions
+  when i am far".
+  - Until their next message, a fresh Opus xhigh consultant decides what would otherwise wait for them.
+    - Charter: `.agents/consultant/charter.md`. Log: `.agents/consultant/decisions.md`.
+    - The PM's charter now routes its questions for the user there (amended 05:45).
+  - It never pushes, deploys, handles credentials, accounts or money, or relaxes a gate or the PM's floors. Those still
+    wait for the user.
+  - Each ruling is logged with its cost and how to reverse it, for the user's review.
+
 ## Moved 2026-11-11 16:14
 From HANDOFF's In flight (the queue at 16:01, condensed; consult-21.md §1 holds it):
   - **Queue** (PM consult 21, `consult-21.md` §1): the first plants worktree to end → FD-109 implement
