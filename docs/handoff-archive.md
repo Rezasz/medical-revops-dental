@@ -2,6 +2,31 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 12:05
+From HANDOFF's follow-ups (still open):
+- 2026-11-11 · FD-106's re-review N2 (nit). `gone` is judged on the merged members, so an unrelated `interface
+  ChannelRegistry` elsewhere could hide a deleted registry member.
+  - It is for FD-64, the next task that edits `gate/scan.test.ts`.
+  - N1 was accepted under m1 (PM consult 9), and its comment fix is in FD-64's contract (amendment D).
+- 2026-11-11 · FD-110's review minors (`.agents/FD-110/review.md`), for the next task that edits `assistant/engine.ts`
+  or `playground/sessions.ts` (FD-37 or FD-42):
+  - m1: a paused Playground session greets after 30 or more skipped messages, where its saved twin does not.
+    Possible fix (a PM decision): `subjectFor` carries "the assistant has spoken" from all the session's `out` rows.
+  - m2-m5: tests that would pin the 30-minute bound to the minute, the 20-turn bound (an offer 20th- versus
+    21st-newest), an unparseable `offered.at`, and `spokeIn`'s `author_kind === 'assistant'` filter.
+
+## Moved 2026-11-11 12:04
+From HANDOFF's decisions log (PM consult 16's full line):
+- 2026-11-11 11:15 · PM consult 16 (`consult-16.md`, plan `1bd874f`): FD-35's F1 is fixed in FD-23's promise rule
+  inside FD-35's one fix round (fresh implementer, opus, high, full gate). A hand-off that leaves the assistant on now
+  owes a 15-minute first reply until a staff reply, the callback pick or the resolution (spec §11, §11.1), so money,
+  media and discarded-draft hand-offs show under Needs a person. F2's test and F3's 5 s cut are in the same round, and
+  FD-12's connect signal goes to FD-83. FD-31's fix (same implementer by SendMessage) adds the reversed-order and
+  fill-state tests, trims the race test, drops a log field and stops offers to patients the assistant is paused on
+  (a 911); its "ok" rule and stale claims go to FD-60, and a lapsed emergency pause to FD-109. Re-reviews: opus
+  high, 25 and 19 plants. FD-36 now merges ~16:35 and the M3a milestone gate starts ~16:45 (unbounded estimates).
+  Consult 15's line is in the archive, "Moved 2026-11-11 11:20".
+
 ## Moved 2026-11-11 11:42
 From HANDOFF's Merged list, 2026-11-11 from 09:00:
 - FD-30 `4bad2ee` (SEC, 09:21; its `needs_dob` deviation is accepted), FD-32 `060185c` (09:27), FD-33 `321d308` (09:51; finished by the orchestrator, `e7b1922`) and FD-34 `d9a6625` (09:59).
