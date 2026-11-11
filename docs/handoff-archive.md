@@ -2,6 +2,18 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 19:10
+FD-113 merged as `82c6b13` at 19:09: its In flight entry, and the follow-up it closed (FD-112's note A and its review's minor 1):
+  - **FD-113** (the slow Dentrix-dataset tests, std, M3b): review CHANGES REQUIRED 18:58 (`review.md`: one major,
+    a test gap, 8 of 11 plants missed by the committed tests; minors 2 and 3 are observations). Closed by the
+    orchestrator under the charter's ready-test rule: `2924db2` adds the reviewer's pin test (red under plant M2:
+    6 failed on `expect(hash).toBe(pin)`; green 54 of 54; `close-red.log`, `close-green.log`). Next: the close
+    gate under the lock (`close-gate.log`), then the squash merge, which opens slots 4-6 and FD-109's merge-in and
+    review.
+- 2026-11-11 · FD-112's note A (11 Dentrix-dataset tests at 8-16 s against vitest's 15 s timeout under load) and its
+  review's minor 1 (README's probe line, `--testTimeout=120000`): FD-113 (PM consult 21). PM consults 16 and 17's
+  promise items (the lapsed pause, the open hand-off after an `assistant` event): FD-114, split from FD-109.
+
 ## Moved 2026-11-11 19:02
 From HANDOFF's Decisions and Next steps, condensed there (the standing PM and consultant roles, consultant 3's FD-109 ruling, now built, the user's 18:21 and 18:56 efficiency answers, and the article procedure's notes for this server):
 - 2026-11-11 00:37 · A project manager agent (the user, 00:36: "have an opus xhigh agent as the project manager and

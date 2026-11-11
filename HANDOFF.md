@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3b (the assistant); M3a done but its manual run (the LLM key)
-next: FD-113 close gate → merge → 6 slots (consult 25's queue) and FD-109's SEC review ‖ FD-114 fix → re-review
-tests: full gate 20 (M3a) green at 3c9ee1a (= 035fc9f's code) · server 1384 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 161/161 (2026-11-11 15:29) · M3a plants 374/374 (17:16)
-updated: 2026-11-11 19:02 +04
+next: PM consult 25 → fill slots 3-6 ‖ FD-109 SEC review ‖ FD-114 re-review 1
+tests: main 82c6b13 green (FD-113's close gate, the same code tree) · server 1424 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 164/164 (2026-11-11 19:08) · last full gate 20 (15:29) · M3a plants 374/374 (17:16)
+updated: 2026-11-11 19:10 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -33,24 +33,16 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 - **Main is green: full gate 20, the M3a full gate, passed at 15:29** on `3c9ee1a`, FD-111's merge-in, whose whole
   code tree main's `035fc9f` carries (`.agents/full-gate-20.log`: server 1384 passed | 3 todo, tests 8 (smoke 2, e2e
   6), web 161).
-- **In flight** (3 of 3 build slots until FD-113 merges, then 6: FD-109, FD-113, FD-114):
+- **In flight** (2 of 6 build slots since FD-113's merge at 19:09; PM consult 25 fills the rest):
   - **FD-109** (the assistant's emergency path and the send gate, SEC, M3b): implement DONE 18:21 (`report.md`; 6
-    commits on `0a2c7d0`, items 8, 8b, 8c each its own; 25 plants in `plants/emergency.plants.json`; gate green
-    there: server 1404 passed | 3 todo, tests 8, web 161). Its review (gp, opus, high, full, plants;
-    `review-brief.md`) waits for FD-113's merge, then one merge-in of main (FD-42, the reshape, FD-113), so its
-    plants and gate run on the fast generator (`engine.test.ts` takes 185 s on the old one). Up to 2 fix rounds,
-    at opus high (the user's cap). At its merge: consultant 2's text E, then consultant 3's text M, go into
-    `docs/demo-1.md` (`.agents/consultant/consult-2.md`, `consult-3.md`).
-  - **FD-113** (the slow Dentrix-dataset tests, std, M3b): review CHANGES REQUIRED 18:58 (`review.md`: one major,
-    a test gap, 8 of 11 plants missed by the committed tests; minors 2 and 3 are observations). Closed by the
-    orchestrator under the charter's ready-test rule: `2924db2` adds the reviewer's pin test (red under plant M2:
-    6 failed on `expect(hash).toBe(pin)`; green 54 of 54; `close-red.log`, `close-green.log`). Next: the close
-    gate under the lock (`close-gate.log`), then the squash merge, which opens slots 4-6 and FD-109's merge-in and
-    review.
-  - **FD-114** (promises after a hand-off, std, M3b): review CHANGES REQUIRED (F1 major, F2 minor, F3); PM consult
-    24 ruled (Decisions). Fix 1 from 18:58 (fresh implementer, opus, high; `a79d0487d7e7738b4`; `fix1-brief.md`,
-    expect server 1427 | 3 todo) → `fix1-report.md`; then the reviewer resumed (`abc43f43e35a8f2f3`, sonnet, high;
-    `rereview1-brief.md`: fill `{{TIP}}`, `{{MERGE}}`, keep `.pm.md`; 29 plants).
+    commits on `0a2c7d0`, tip `0b11d14`; 25 plants in `plants/emergency.plants.json`). Merge-in `5784dd4` (main
+    `82c6b13`: FD-42, the reshape, FD-113). SEC review from 19:10 (gp, opus, high, full, plants; `review-brief.md`
+    filled) → `review.md`; up to 2 fix rounds at opus high. At its merge: consultant 2's text E, then consultant
+    3's text M, go into `docs/demo-1.md` (`.agents/consultant/consult-2.md`, `consult-3.md`).
+  - **FD-114** (promises after a hand-off, std, M3b): fix 1 DONE 19:06 (`fix1-report.md`; `4a9c863`, `b808a5d`;
+    gate 1427 passed | 3 todo). Merge-in `416e948` (main `82c6b13`). Re-review 1 from 19:10: the reviewer resumed
+    (`abc43f43e35a8f2f3`, 161K context, sonnet, high; `rereview1-brief.md` filled, original `.pm.md`; 29 plants) →
+    `rereview1.md`.
   - **PM consult 25** (`a654f685f473ba203`, from 18:58; efficiency and the 6-slot queue): the queue from FD-113's
     merge, briefs for the new wave (FD-115 at least), the test-rig task, batching → `consult-25.md`.
   - **Queue** (PM consults 22 and 23): slot priority FD-39 > FD-114 > FD-41 > FD-93. FD-39 (implementer, opus,
@@ -80,7 +72,9 @@ A fresh PM rules on each of these, reading the charter, `state.md`, `decisions.m
     tree. FD-111 `035fc9f` (15:30): full gate 20 on its merge-in, the same code tree. Last full gate: 20 (above).
     M3a gate (FD-36's plants on `035fc9f`): 374 of 374 caught, none broken, 17:16; FD-36 done. FD-42 `8fd795d`
     (17:25): its merge-in gate (`15883b6`, the same code tree) green under the lock: server 1412 passed | 3 todo,
-    tests 8, web 164. Then the nav.test.ts reshape `6c19c13` (consult 21 ruling 7).
+    tests 8, web 164. Then the nav.test.ts reshape `6c19c13` (consult 21 ruling 7). FD-113 `82c6b13` (19:09): its
+    close gate on `2924db2`, the same code tree, green under the lock: server 1424 passed | 3 todo in 113.70 s
+    (gate 20: 334.80 s), tests 8, web 164.
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -177,8 +171,8 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-43 | Language switch gated by detector coverage and a passing suite | todo | | |
 | FD-93 | Guardrail lexicon pass (FD-27 carry-overs) | todo | | |
 | FD-109 | Emergency path: the classifier behind a code card; the 911 past rule 3's conversion and the reply cap | review | 2026-11-11 17:08 | |
-| FD-113 | Dataset tests inside the timeout: one generation or boot per test; mock reads byte-identical | fix | 2026-11-11 17:18 | |
-| FD-114 | Promises after a hand-off: a later hand-off's own clock; an unanswered emergency keeps its first reply | fix | 2026-11-11 17:26 | |
+| FD-113 | Dataset tests inside the timeout: one generation or boot per test; mock reads byte-identical | done | 2026-11-11 17:18 | 2026-11-11 19:09 |
+| FD-114 | Promises after a hand-off: a later hand-off's own clock; an unanswered emergency keeps its first reply | review | 2026-11-11 17:26 | |
 | FD-115 | A later hand-off never lowers an urgent conversation's priority or moves it off its team | todo | | |
 | FD-94 | Macros | todo | | |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | todo | | |
@@ -233,9 +227,8 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-89 | Final whole-branch security review | todo | | |
 
 ## Follow-ups
-- 2026-11-11 · FD-112's note A (11 Dentrix-dataset tests at 8-16 s against vitest's 15 s timeout under load) and its
-  review's minor 1 (README's probe line, `--testTimeout=120000`): FD-113 (PM consult 21). PM consults 16 and 17's
-  promise items (the lapsed pause, the open hand-off after an `assistant` event): FD-114, split from FD-109.
+- 2026-11-11 · PM consults 16 and 17's promise items (the lapsed pause, the open hand-off after an `assistant`
+  event): FD-114, split from FD-109.
 - Open, detail in the archive ("Moved 2026-11-11 12:05"): FD-106's re-review N2 for FD-64 (the next edit of
   `gate/scan.test.ts`); FD-110's review minors: m1 closed (PM consult 20, a dry-run limit); m2, m4 and m5 to FD-109
   (plan `463cd91`); m3 for the next edit of `playground/sessions.ts`, else FD-89.
