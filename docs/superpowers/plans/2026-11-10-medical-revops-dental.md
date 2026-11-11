@@ -279,6 +279,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-109 | Emergency path: the classifier behind a code card; the 911 past rule 3's conversion and the reply cap | M3b | SEC | FD-36 | — |
 | FD-113 | Dataset tests inside the timeout: one generation or boot per test; mock reads byte-identical | M3b | std | — | — |
 | FD-114 | Promises after a hand-off: a later hand-off's own clock; an unanswered emergency keeps its first reply | M3b | std | FD-23, FD-35 | — |
+| FD-115 | A later hand-off never lowers an urgent conversation's priority or moves it off its team | M3b | std | FD-36 | — |
 | FD-94 | Macros | M3b | std | FD-41 | 021 |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | M4 | SEC | FD-36, FD-109 | 022 |
 | FD-45 | Workflows pages with live diagrams | M4 | std | FD-44 | — |
@@ -16913,4 +16914,19 @@ Cross-task facts found while writing the contracts above; each goes into the nam
     latest staff reply, the last resolution and the latest `promise_set`, and still unanswered, owes its own
     `first_reply` from that hand-off; an unanswered earlier hand-off keeps one clock, and a pause or an off written
     while already not on neither moves nor captures it.
+  - (PM consult 24, review F1 and note 1.) An unanswered `card:emergency` hand-off anywhere in the open chain (the
+    captured hand-off, or one made before any later staff reply) keeps the chain urgent. The chain's earliest
+    unanswered hand-off keeps the clock, and every `first_reply` from it takes the urgent target, whatever the
+    priority and team now say (`PromiseFacts.open_handoff_emergency`; `derivePromise`'s three first-reply pushes).
+    The assistant's return keeps the chain's earliest hand-off. A later hand-off or a staff priority change neither
+    moves the due nor clears its breach stamp. Fix brief: `.agents/FD-114/fix1-brief.md`.
   - Brief: `.agents/FD-114/brief.md`.
+- **FD-115** (PM consult 24, from FD-114's decision 6 and its report's note 3). M3b, std, no migration.
+  `actions/builtin.ts`'s `HAND_OFF` (L81 at `6c19c13`) writes a later hand-off's priority and team over an urgent
+  conversation's. After an emergency (Clinical, urgent), a money card writes `normal` and Billing, so the unanswered
+  emergency leaves Clinical's queue and the urgent sort. FD-114 keeps its promise; the routing does not follow.
+  - The rule its brief starts from: a hand-off never lowers the priority (staff lower it in the inbox); while the
+    conversation is urgent, a later hand-off with a lower priority keeps the team and names its own team in its
+    note.
+  - Files: `server/src/actions/builtin.ts` and `server/src/actions/builtin.test.ts`.
+  - Brief and slot: a later PM consult.
