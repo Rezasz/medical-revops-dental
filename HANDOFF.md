@@ -3,7 +3,7 @@ status: active
 phase: FD · M3a, the Demo 1 path (Today v1, the dry run, the waitlist fill)
 next: M3a plants ‖ FD-42 review → fix 1 ‖ consultant 2 and PM consult 22 → FD-109 and FD-113 at the plants' ends → FD-42 merge → FD-114 or FD-39
 tests: full gate 20 (M3a) green at 3c9ee1a (= 035fc9f's code) · server 1384 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 161/161 (2026-11-11 15:29)
-updated: 2026-11-11 16:18 +04
+updated: 2026-11-11 16:26 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -30,10 +30,10 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
 `<stage>-handback.md`; the implement stage drops the prefix.
-- **Main is green: full gate 20, the M3a full gate, passed at 15:29** on `3c9ee1a`, FD-111's merge-in, whose whole code
-  tree main's `035fc9f` carries (`.agents/full-gate-20.log`: server 1384 passed | 3 todo, tests 8 (smoke 2, e2e 6), web
-  161; FD-111's two test files at 2027-12-19: 19 of 19). - An alone run for the load exception is one run under the
-  lock, with `--reporter=verbose` and `uptime` before and after. Its result stands.
+- **Main is green: full gate 20, the M3a full gate, passed at 15:29** on `3c9ee1a`, FD-111's merge-in, whose whole
+  code tree main's `035fc9f` carries (`.agents/full-gate-20.log`: server 1384 passed | 3 todo, tests 8 (smoke 2, e2e
+  6), web 161). - An alone run for the load exception is one run under the lock, with `--reporter=verbose` and
+  `uptime` before and after. Its result stands.
 - **In flight** (3 of 3 build slots: FD-42, and the M3a gate's plants on two worktrees):
   - **FD-42** (assistant test suites, M3b): review APPROVED at the merge-in `f0dd175` (16:07, `review.md`: plants 32
     of 32, gate green). Fix 1 DONE at `c903175` (16:17, `fix1-report.md`; verified: `86b5bef` F-Q2 and `c903175`
@@ -53,14 +53,15 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
     `FD-109/brief.md`, `{{MAIN}}` ×4, item 8 approved by consultant 2); FD-113 at the second (implementer, sonnet,
     high; `{{MAIN}}` ×4); FD-42 fix → re-review → merge after the M3a gate → the nav.test.ts reshape (one
     `test(web):` commit, seen red) → FD-114 (implementer, opus, high) or FD-39.
-  - **Consultant 2** DONE (16:12, `.agents/consultant/consult-2.md`): item 8 approved; texts A-D applied (plan
-    `fdf6875`, FD-109's briefs; originals `*.pm.md`); text E goes into `docs/demo-1.md` at FD-109's merge (§E). Its
-    FD-114 note went to PM consult 22.
+  - **Consultant 2** DONE (16:12, `consult-2.md`): item 8 approved; texts A-D applied (plan `fdf6875`, FD-109's
+    briefs); text E goes into `docs/demo-1.md` at FD-109's merge (§E). Its FD-114 note went to PM consult 22.
+  - **Consultant 3** (16:26, `aa15d1ddff2a77406`; the user: "keep deciding"): its two questions left for the user,
+    an emergency while the assistant is off and uncapped repeat 911s in a pause → `.agents/consultant/`. Texts that
+    change FD-109's scope are applied before FD-109's dispatch.
   - **PM consult 22** (16:01, `aac134fa0235fc276`; narrow, no slot): briefs for FD-39, FD-41 and FD-93 →
     `.agents/PM/consult-22.md`.
-  - Watchdog `bes7ufz58` (15:33, cap 5 h): `bash .agents/watchdog.sh`, in the background; it wakes on a 45-minute stall
-    of a task in `.agents/watch.list` (`42`). Edit the list as tasks start and merge; restart it after a session restart
-    or at its cap.
+  - Watchdog `bes7ufz58` (15:33, cap 5 h): `bash .agents/watchdog.sh` wakes on a 45-minute stall of a task in
+    `.agents/watch.list` (`42`). Edit the list as tasks start and merge; restart it after a restart or at its cap.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
 - **Next:** the queue and the M3a gate's plants (In flight). FD-36's row turns done when both halves are green, and
   FD-42 merges only after that.
@@ -259,10 +260,6 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
     the key, and the orchestrator runs it when the key arrives. It is M3a's last item.
   - FYI: Demo 1 shows best inside Phoenix opening hours, 18:30-03:30 here; outside them Today reads Closed. Demo-time
     controls come with FD-58 (M4).
-- [ ] 2026-11-11 · Two questions the consultant left for you (non-blocking; `consult-2.md`): (1) an emergency while
-  staff switched the assistant off only records, today and after FD-109; should it route Clinical urgent, with no text
-  to the patient (its recommendation)? (2) Repeat 911s during a pause are uncapped, so a later emergency in a long
-  pause is never hidden; keep that?
 
 ## Decisions
 - Moved to `docs/handoff-archive.md`, newest first, each under a "Moved <time>" heading (`grep -n '^## Moved'`), with
@@ -302,6 +299,8 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   FD-42's slot → FD-114 or FD-39; FD-42 Q1 deferred to FD-105, Q2 null usage only for model turns (fix round);
   nav.test.ts union-merged after FD-42; audit lists append-only; consult 22 briefs FD-39, FD-41, FD-93. Consult 20's
   line is in the archive.
-- 2026-11-11 16:12 · Consultant 2, in the user's place (`.agents/consultant/consult-2.md`): PM consult 21's question 2
-  approved. While paused (not off), a code emergency sends the 911 and routes Clinical urgent, in E1's order, and the
-  turn ends `handed_off`; FD-109's item 8, one revertible commit. Plan `fdf6875`.
+- 2026-11-11 16:12 · Consultant 2 (`consult-2.md`): while paused (not off), a code emergency sends the 911 and
+  routes Clinical urgent, then the turn ends; FD-109's item 8, one revertible commit (plan `fdf6875`).
+- 2026-11-11 16:25 · The user, after a check-in at 16:24: "keep deciding". The consultant keeps deciding in their
+  place until they say otherwise, whether or not they are away (its charter, renewed). Questions for the user go to
+  it, except what its charter never decides (push, deploy, the LLM key, money, hard rules, gates).
