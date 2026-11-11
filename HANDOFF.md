@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (inbox web, the assistant engine)
-next: full gate 17 ‖ PM consult 14 → FD-32 merge → FD-31 → FD-33 merge → FD-34 merge (gate re-run) → FD-110 → FD-35
+next: FD-31 implement ‖ PM consult 14 → FD-33 merge → FD-34 merge (gate re-run) → FD-110 → FD-31 review → FD-35
 tests: main · full gate 16 at cb973fc · server 1184 passed | 3 todo · web 146/146 · smoke 2/2 (2026-11-11 05:10)
-updated: 2026-11-11 09:24 +04
+updated: 2026-11-11 09:32 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -30,26 +30,28 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
 `<stage>-handback.md`; the implement stage drops the prefix.
-- **Main is green: full gate 16 passed at 05:10** on `cb973fc`, FD-106's merge (see Merged).
+- **Main is green: full gate 17 passed at 09:26** on `4bad2ee`, FD-30's merge (`.agents/full-gate-17.log`: server
+  1262 | 3 todo, smoke 2, web 147).
   - An alone run for the load exception is one run under the lock, with `--reporter=verbose` and `uptime` before and
     after. Its result stands.
 - **FD-30** (SEC, the Demo 1 path) is APPROVED: review 2b at 09:16 (`review.md`, `review-handback.md`). F1-F6 are
   closed, the plant streams are all caught, own plants 18 of 20, probes 19/19, and the gate is green at `d4b8104`.
   The `needs_dob` deviation is accepted, and m1-m3 are follow-ups. **Merged as `4bad2ee`** at 09:21; its worktree
-  and branch are removed. **Full gate 17** runs on it in `.claude/worktrees/gate` → `.agents/full-gate-17.log`.
+  and branch are removed. Full gate 17 passed on it at 09:26.
 - **FD-32** (std, staff callbacks) and **FD-34** (std, the Playground). Both branched from `task/fd-30` at `d4b8104`
   (PM consult 10); their history to 07:28 is in the archive, "Moved 2026-11-11 08:23".
   - **In flight:**
-    - **FD-32** is APPROVED at `47c9f10` (re-review 1, 08:26: plants 15 of 15, gate green). Main merged in at
-      09:22 (`5d6d9c5`), with an empty diff-stat, so its gate stands. It squash-merges after full gate 17. Its
-      review and fix are in `.agents/FD-32/`; F2 went into FD-33's seed, and F3 and F4 to FD-65.
+    - **FD-32** is **merged as `060185c`** at 09:27 (squash; worktree and branch removed). Its quick gate passed
+      at 09:31 (server 1291 | 3 todo, smoke 2, web 147). F2 went into FD-33's seed; F3 and F4 go to FD-65.
     - **FD-34** is APPROVED at `fb1c4d6` (re-review 2, 09:18, `rereview2.md`: no findings, gate green). Its N1
       went through consultant 1's extra round (fix 2, CSS only). It merges after FD-32; its gate re-runs then.
     - **FD-33** (seed, std) in `fd-33` is APPROVED at `a6b2774` (re-review 1, 09:23, `rereview1.md`: findings
       1-5 closed, plants 21 of 21, gate green). PM consult 13 set its fix round (`253ff6a`). Its branch adds only
       the seed files over `47c9f10`, so after FD-32's merge its gate should stand. Two wording minors: Follow-ups.
   - **Next:**
-    - FD-31 follows FD-32's merge;
+    - **FD-31** (implementer, opus, high, `af24abb704a6ea9c0`) dispatched 09:32 in `fd-31` on `task/fd-31` from
+      `060185c`, with
+      `.agents/FD-31/brief.md` (anchors re-checked 09:28). Its report → `.agents/FD-31/report.md`.
     - FD-35 follows FD-31's merge;
     - FD-110 follows FD-34's merge.
     - Their briefs are written (`.agents/FD-3{1,3,5}`, `.agents/FD-110`).
@@ -87,7 +89,7 @@ Next steps:
 3. Full gate in `.claude/worktrees/gate`, under the gate lock, after every SEC merge and every 3–4 merges (last: see
    Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents, in the order and on the agents the PM sets. Re-read
-   each contract's file map against main first. In build: none (0 of 3). Main: full gate 17 on FD-30's merge. PM
+   each contract's file map against main first. In build: FD-31 implement (1 of 3). PM
    consult 14 (`a733aeebf8af31b0e`) looks for ready work.
    Ready next, in order: on 2b APPROVED, FD-30's merge and full gate 17; then the FD-32, FD-34 and FD-33 merges;
    then FD-31, FD-35 and FD-110 (PM consult 12's rows). FD-89 runs last.
@@ -159,8 +161,8 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-28 | Scheduling rules and slot finder | done | 2026-11-10 14:17 | 2026-11-10 15:09 |
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | done | 2026-11-10 18:03 | 2026-11-10 22:15 |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | done | 2026-11-11 02:43 | 2026-11-11 09:21 |
-| FD-31 | Waitlist and cancellation fill | todo | | |
-| FD-32 | Staff callbacks | review | 2026-11-11 06:39 | |
+| FD-31 | Waitlist and cancellation fill | active | 2026-11-11 09:32 | |
+| FD-32 | Staff callbacks | done | 2026-11-11 06:39 | 2026-11-11 09:27 |
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | review | 2026-11-11 08:27 | |
 | FD-34 | Playground with step trace | review | 2026-11-11 06:39 | |
 | FD-35 | Today v1 | todo | | |
