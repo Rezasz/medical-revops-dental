@@ -80,28 +80,62 @@ const REGISTRY = path('channels', 'registry.ts');
 
 const isTest = (file: string): boolean => /\.test\.[a-z]+$/.test(file);
 
-// Whitespace or a comment, between the parts of an export.
-const GAP = String.raw`(?:\s|/\*[\s\S]*?\*/|//[^\n]*)`;
+// A whole comment: a line comment runs to the end of its line, and a block comment to its first `*/`. Matched whole, no
+// part of a comment can stand for code: a `from`, `{` or `}` in one is never read as the export's own.
+const COMMENT = String.raw`(?:/\*(?:(?!\*/)[\s\S])*\*/|//[^\n]*(?![^\n]))`;
+
+// Whitespace or a whole comment, between the parts of an export.
+const GAP = String.raw`(?:\s|${COMMENT})`;
+
+// The text of an export list, between its braces: comments are taken whole, so a brace in one does not end the list.
+const LIST_TEXT = String.raw`(?:[^}/]|${COMMENT}|/(?![/*]))*`;
 
 // An exported create…Provider function: declared, assigned, default-exported or named in an export list, with comments
-// allowed between the parts. A list re-exported from another module does not make a provider module: it is an import,
-// which the scan below judges.
+// allowed between the parts and in the list, and with or without a `;` after the list. A list re-exported from another
+// module does not make a provider module: it is an import, which the scan below judges.
+// providerModules has two rules. This pattern finds a factory by its name; the `default`/`?` rule finds what has no
+// name the scan can read. They overlap on default exports on purpose, and each is pinned alone: this one by "the
+// factory pattern finds each factory form by itself", the other by the anonymous and bracketed defaults in "provider
+// modules are found, not listed". The `?` rule fails closed and is noisy, so a later task may narrow it: a named
+// default factory must stay found if it does, which is why the third alternative stays though the `default` rule
+// overlaps it.
 const PROVIDER_FACTORY = new RegExp(
   [
     String.raw`\bexport${GAP}+(?:async${GAP}+)?function${GAP}*\*?${GAP}*create\w*Provider\b`,
     String.raw`\bexport${GAP}+(?:const|let|var)${GAP}+create\w*Provider\b`,
     String.raw`\bexport${GAP}+default${GAP}+(?:async${GAP}+)?(?:function${GAP}*\*?${GAP}*)?create\w*Provider\b`,
-    String.raw`\bexport${GAP}*\{[^}]*\bcreate\w*Provider\b[^}]*\}(?!${GAP}*from\b)`,
+    String.raw`\bexport${GAP}*\{${LIST_TEXT}\bcreate\w*Provider\b${LIST_TEXT}\}(?!${GAP}*from\b)`,
   ].join('|'),
 );
 
-/** The provider modules: non-test files under channels/ that export a create…Provider function. */
+/**
+ * The provider modules: non-test files under channels/ that export a create…Provider function (PROVIDER_FACTORY), a
+ * default (its name is the importer's to choose, so `export default (createFaxProvider)` and an anonymous default
+ * another module re-exports as createFaxProvider are both one), or a name the export collector cannot read (`?`: a
+ * second declarator, a destructuring, the word export in a comment or a string). Where it cannot be sure, it flags, but
+ * for the two shapes exportedNames names out of scope: a regular expression's literal, read as code, so a // or a
+ * slash-star in one can hide a second declarator (`export const SEP = /\/\//, createFaxProvider = …;`), and a template
+ * literal inside another's `${…}`. A module found this way that is no provider is reworded, not listed in
+ * PROVIDER_MODULES. Out of scope by design: a factory named otherwise where it is defined and renamed create…Provider
+ * only by the module that imports it.
+ */
 function providerModules(src: Sources): string[] {
   return [...src]
-    .filter(([f, text]) => f.startsWith(`channels${sep}`) && !isTest(f) && PROVIDER_FACTORY.test(text))
+    .filter(([f]) => f.startsWith(`channels${sep}`) && !isTest(f))
+    .filter(([, text]) => PROVIDER_FACTORY.test(text) || exportedNames(text).some((n) => n === 'default' || n === '?'))
     .map(([f]) => f)
     .sort();
 }
+
+// The repo's provider modules, each reviewed, and exactly what providerModules finds in it: a new one fails "the repo's
+// provider modules are listed" until a reviewer adds it here. A listed module is excused from the importer scan below
+// for its own imports, so a module goes on this list only if it is a provider. A module the fail-closed rule above
+// finds that is no provider is reworded, not listed.
+const PROVIDER_MODULES: readonly string[] = [
+  path('channels', 'mockEmail.ts'), // createMockEmailProvider; imports postToMockProvider from mockSms
+  path('channels', 'mockSms.ts'), // createMockSmsProvider, and postToMockProvider, the mock POST both mocks share
+  path('channels', 'whatsapp.ts'), // createWhatsAppProvider, over deps.waSender
+];
 
 /**
  * A relative specifier: a string literal ('…', "…", or `…`) that starts with ./ or ../, wherever it stands. No keyword
@@ -144,8 +178,10 @@ function providerImporters(src: Sources): string[] {
     .sort();
 }
 
-// The registry's exports, each reviewed: none hands out a provider, so forChannel stays the only way to one. A new
-// export fails "the channel registry's exports are listed" until a reviewer adds it here.
+// The registry's exports, each reviewed: none hands out a provider, so forChannel stays the only way to one. This list
+// pins the exports' names, and REGISTRY_MEMBERS below the names of ChannelRegistry's members: a new one fails its test
+// until a reviewer adds it. Neither pins what a listed value export hands out: a mockSmsTester redefined to build a
+// provider passes both, and is left to review.
 const REGISTRY_EXPORTS: readonly string[] = [
   'ChannelRegistry', // a type: forChannel (the gate's way to a provider), reload, webhookSecret (a secret, no provider)
   'ChannelRegistryDeps', // a type: what the registry reads from deps
@@ -157,7 +193,7 @@ const REGISTRY_EXPORTS: readonly string[] = [
 // The export forms, each tried where `export` stands: a default export, `export *`, an export list, a declaration.
 const EXPORT_DEFAULT = new RegExp(String.raw`export${GAP}+default\b`, 'y');
 const EXPORT_STAR = new RegExp(String.raw`export${GAP}*(?:type${GAP}*)?\*(?:${GAP}*as${GAP}+([\w$]+))?`, 'y');
-const EXPORT_LIST = new RegExp(String.raw`export${GAP}*(?:type${GAP}*)?\{([^}]*)\}`, 'y');
+const EXPORT_LIST = new RegExp(String.raw`export${GAP}*(?:type${GAP}*)?\{(${LIST_TEXT})\}`, 'y');
 const EXPORT_DECLARATION = new RegExp(
   String.raw`export${GAP}+(?:declare${GAP}+)?(?:abstract${GAP}+)?(?:async${GAP}+)?` +
     String.raw`(?:function${GAP}*\*?${GAP}*|(?:class|interface|type|enum|const${GAP}+enum|namespace|module)${GAP}+|(const|let|var)${GAP}+)([\w$]+)`,
@@ -165,14 +201,31 @@ const EXPORT_DECLARATION = new RegExp(
 );
 const EXPORT_LIST_ITEM = /^(?:type\s+)?([\w$]+)(?:\s+as\s+([\w$]+))?$/;
 
-/** Whether a const, let or var statement has a second declarator: a comma outside brackets and strings, before `;`. */
+/** The index of the quote that closes the string opening at `at`, past escaped quotes; -1 if it never closes. */
+function stringEnd(text: string, at: number): number {
+  const quote = text.charAt(at);
+  for (let i = at + 1; i < text.length; i++) {
+    const c = text.charAt(i);
+    if (c === '\\') i++;
+    else if (c === quote) return i;
+  }
+  return -1;
+}
+
+/**
+ * Whether a const, let or var statement has a second declarator: a comma outside brackets, strings and comments, before
+ * `;`. An unclosed string or comment, or no `;`, counts as one: it cannot be sure.
+ */
 function declaresMore(text: string, from: number): boolean {
   let depth = 0;
   for (let i = from; i < text.length; i++) {
     const c = text.charAt(i);
     if (c === "'" || c === '"' || c === '`') {
-      const end = text.indexOf(c, i + 1);
-      if (end < 0) return true;
+      i = stringEnd(text, i);
+      if (i < 0) return true;
+    } else if (text.startsWith('//', i) || text.startsWith('/*', i)) {
+      const end = text.startsWith('//', i) ? text.indexOf('\n', i) : text.indexOf('*/', i + 2) + 1;
+      if (end <= 0) return true;
       i = end;
     } else if ('([{'.includes(c)) depth++;
     else if (')]}'.includes(c)) depth--;
@@ -183,9 +236,13 @@ function declaresMore(text: string, from: number): boolean {
 }
 
 /**
- * Every name the text exports, in order: `default`, `*` for a bare `export *`, and `?` for an `export` it cannot name
- * (a destructuring, `export =`, a second declarator or a generic's comma it cannot place, the word in a comment), so it
- * fails closed.
+ * Every name the text exports, in order: `default`, `*` for a bare `export *`, and `?` for an `export` it cannot name,
+ * so it fails closed: a destructuring, `export =`, a second declarator or a generic's comma it cannot place, an unclosed
+ * string or comment after a declarator, the word export in a comment or a string. A comment between an export's parts,
+ * in its list or between declarators is read past whole (a line comment to its line's end, a block comment to its
+ * close), so it hides no name and makes none. Out of scope, as for the scans above, and named in providerModules' doc:
+ * a regular expression's literal, read as code (a // or a slash-star in one reads as a comment, which can hide a second
+ * declarator), and a template literal inside another's `${…}`.
  */
 function exportedNames(text: string): string[] {
   const at = (form: RegExp, index: number): RegExpExecArray | null => {
@@ -221,6 +278,76 @@ function registryExports(text: string): { added: string[]; gone: string[] } {
   return {
     added: names.filter((n) => !REGISTRY_EXPORTS.includes(n)),
     gone: REGISTRY_EXPORTS.filter((n) => !names.includes(n)),
+  };
+}
+
+// ChannelRegistry's members, each reviewed. deps.channels is a ChannelRegistry, so these are all a route can reach on
+// it. No file but the registry may widen ChannelRegistry: a declaration or a module augmentation (`declare module
+// './registry.js'`) in any other non-test source is read too, and its members must be listed. A new member fails "the
+// channel registry's members are listed" until a reviewer adds it here. The object
+// createChannelRegistry returns is not listed apart: while that function is declared to return ChannelRegistry and
+// returns the object literal itself, tsc refuses a member the interface lacks (TS2353, an excess property).
+const REGISTRY_MEMBERS: readonly string[] = [
+  'forChannel', // the gate's way to a provider; only the files in ALLOWED may name it
+  'reload', // drops the providers, returns nothing
+  'webhookSecret', // the enabled channel's webhook secret, a string; never a provider
+];
+
+/**
+ * The text with each comment's characters, line breaks aside, turned to spaces, so it keeps its length. Strings ('…',
+ * "…", `…`) are skipped whole, so a // or a slash-star in one opens no comment. A regular expression's literal is read
+ * as code, so this is used on type text alone, which has none.
+ */
+const blankComments = (text: string): string =>
+  text.replace(/'(?:\\[\s\S]|[^'\\\n])*'?|"(?:\\[\s\S]|[^"\\\n])*"?|`(?:\\[\s\S]|[^`\\])*`?|\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*/g, (m) =>
+    m.startsWith('/') ? m.replace(/[^\n]/g, ' ') : m,
+  );
+
+// A member's name at the start of its text: a method (`name(` or `name<`), optionally `?`, or a property (`name:`).
+const MEMBER_NAME = /^(?:readonly\s+)?([A-Za-z_$][\w$]*)\s*\??\s*[(:<]/;
+
+/**
+ * The members of every `interface <name>` in the text (a second declaration merges into the first), read with comments
+ * blanked. Members end at a `;`, `,` or line break outside brackets and strings. `?` for a member it cannot name, so it
+ * fails closed: an index or call signature, an accessor, a quoted or computed name, the rest of a member that runs on
+ * past a line break when that rest cannot be named; and for an interface that extends another or takes type
+ * parameters, whose members come from elsewhere, or whose body does not close. A rest that starts with a name gives
+ * that name instead (`all():` then `Map<…>` on the next line gives `all` and `Map`), and a construct signature
+ * `new (): X` gives `new`. Neither is listed, so both still fail the test.
+ */
+function interfaceMembers(text: string, name: string): string[] {
+  const code = blankComments(text);
+  return [...code.matchAll(new RegExp(String.raw`\binterface\s+${name}\b([^{]*)\{`, 'g'))].flatMap((m) => {
+    const parts: string[] = (m[1] ?? '').trim() === '' ? [] : ['?'];
+    let depth = 0;
+    let start = m.index + m[0].length;
+    for (let i = start; i < code.length; i++) {
+      const c = code.charAt(i);
+      const closes = ')]}'.includes(c) || (c === '>' && code.charAt(i - 1) !== '=');
+      if (c === "'" || c === '"' || c === '`') {
+        i = stringEnd(code, i);
+        if (i < 0) break;
+      } else if ('([{<'.includes(c)) depth++;
+      else if (closes && depth > 0) depth--;
+      else if (depth === 0 && (closes || ';,\n'.includes(c))) {
+        parts.push(code.slice(start, i));
+        if (closes) return parts.map((p) => p.trim()).filter((p) => p !== '').map((p) => MEMBER_NAME.exec(p)?.[1] ?? '?');
+        start = i + 1;
+      }
+    }
+    return ['?'];
+  });
+}
+
+/**
+ * ChannelRegistry's members that are not on the list, and the listed ones it no longer has, merged across the texts.
+ * Each text is read on its own, so an unclosed construct in one cannot swallow the next.
+ */
+function registryMembers(...texts: string[]): { added: string[]; gone: string[] } {
+  const members = texts.flatMap((text) => interfaceMembers(text, 'ChannelRegistry'));
+  return {
+    added: members.filter((n) => !REGISTRY_MEMBERS.includes(n)),
+    gone: REGISTRY_MEMBERS.filter((n) => !members.includes(n)),
   };
 }
 
@@ -315,10 +442,6 @@ describe('the one send path', () => {
   });
 
   it('provider modules are found, not listed', () => {
-    expect(providerModules(readSources())).toEqual(
-      expect.arrayContaining([path('channels', 'mockEmail.ts'), path('channels', 'mockSms.ts'), path('channels', 'whatsapp.ts')]),
-    );
-
     // An invented fax channel: its module is found the day it is added, with no list to update.
     const folder: Sources = new Map([
       [path('channels', 'fax.ts'), "export function createFaxProvider(o: FaxOptions): ChannelProvider {\n  return { channel: 'fax', integrationId: o.id, send: async () => ({ ok: true }) };\n}\n"],
@@ -343,6 +466,55 @@ describe('the one send path', () => {
     const route = path('routes', 'telex.ts');
     const telex = "import createTelexProvider from '../channels/telex.js';\ncreateTelexProvider(o).send(to, content);\n";
     expect(providerImporters(new Map([...folder, [route, telex]]))).toEqual([path('channels', 'index.ts'), route]);
+
+    // More export shapes (FD-98's re-review, n1), in a second folder so the one above keeps its lists.
+    const factory = 'function createKiteProvider(): ChannelProvider {\n  return kite;\n}\n';
+    const kites: Sources = new Map([
+      // An export list with no `;`, then a comment that holds `from`: on its line, or on the next. Then the control.
+      [path('channels', 'kite.ts'), `${factory}export { createKiteProvider } // split from mockSms\n`],
+      [path('channels', 'kiteNote.ts'), `${factory}export { createKiteProvider }\n// from the old fax module\n`],
+      [path('channels', 'kiteControl.ts'), `${factory}export { createKiteProvider }; // split from mockSms\n`],
+      // A comment in the list with a brace in it.
+      [path('channels', 'kiteList.ts'), `${factory}export {\n  kiteVersion, // {major}\n  createKiteProvider,\n};\n`],
+      // A second declarator, a destructuring, a default in brackets.
+      [path('channels', 'kitePair.ts'), 'export const a = 1, createKiteProvider = (): ChannelProvider => kite;\n'],
+      [path('channels', 'kiteSet.ts'), 'export const { createKiteProvider } = makeProviders();\n'],
+      [path('channels', 'kiteDefault.ts'), 'const createKiteProvider = (): ChannelProvider => kite;\nexport default (createKiteProvider);\n'],
+      // An anonymous default, named only where another module re-exports it.
+      [path('channels', 'faximpl.ts'), "export default function (o: FaxOptions): ChannelProvider {\n  return { channel: 'fax', integrationId: o.id, send: async () => ({ ok: true }) };\n}\n"],
+      [path('channels', 'fax.ts'), "export { default as createFaxProvider } from './faximpl.js';\n"],
+      // A re-export stays an import, whatever its comments hold.
+      [path('channels', 'index.ts'), "export {\n  createKiteProvider, // }\n} from './kite.js'; // from kite\n"],
+    ]);
+    expect
+      .soft(providerModules(kites))
+      .toEqual(['faximpl.ts', 'kite.ts', 'kiteControl.ts', 'kiteDefault.ts', 'kiteList.ts', 'kiteNote.ts', 'kitePair.ts', 'kiteSet.ts'].map((f) => path('channels', f)));
+    // A route that takes the anonymous default straight from its module is flagged, and so are the two re-exports.
+    const faxRoute = path('routes', 'fax.ts');
+    const fax = "import createFaxProvider from '../channels/faximpl.js';\ncreateFaxProvider(o).send(to, content);\n";
+    expect.soft(providerImporters(new Map([...kites, [faxRoute, fax]]))).toEqual([path('channels', 'fax.ts'), path('channels', 'index.ts'), faxRoute]);
+  });
+
+  it('the factory pattern finds each factory form by itself', () => {
+    // Without the `default`/`?` rule that overlaps it, so neither can go dead behind the other.
+    for (const form of [
+      'export function createFaxProvider(',
+      'export const createFaxProvider =',
+      'export default function createFaxProvider(',
+      'export default async function createFaxProvider(',
+      'export default createFaxProvider;',
+      'export { createFaxProvider };',
+    ]) {
+      expect.soft(PROVIDER_FACTORY.test(form), form).toBe(true);
+    }
+    // A re-export is an import, not a factory.
+    expect(PROVIDER_FACTORY.test("export { createFaxProvider } from './faximpl.js';")).toBe(false);
+  });
+
+  it("the repo's provider modules are listed, so a new one is reviewed", () => {
+    // Exact, not "contains": a module found besides the three would be excused from the importer scan for its own
+    // imports (PM consult 6).
+    expect(providerModules(readSources())).toEqual(PROVIDER_MODULES);
   });
 
   it('only the channel registry imports a provider module', () => {
@@ -437,7 +609,10 @@ describe('the one send path', () => {
       '',
     ].join('\n');
     expect(registryExports(registry)).toEqual({ added: [], gone: [] });
-    const cases: [string, string[]][] = [
+    // Copies where mockSmsTester is not exported, or not there at all, for the cases that write it themselves.
+    const smsUnexported = registry.replace('export const mockSmsTester', 'const mockSmsTester');
+    const smsGone = registry.replace("export const mockSmsTester = accountTester('/sms/v1/account');\n", '');
+    const cases: [string, string[], string?][] = [
       ['export const waFactory = createWhatsAppProvider;', ['waFactory']],
       ['export function sendWhatsApp(to: string) { return createWhatsAppProvider(deps, 0).send(to, c); }', ['sendWhatsApp']],
       ['export default createWhatsAppProvider;', ['default']],
@@ -458,12 +633,76 @@ describe('the one send path', () => {
       ['export const { send } = createWhatsAppProvider(deps, 0);', ['?']],
       ['export = createWhatsAppProvider;', ['?']],
       ['// export the factory', ['?']],
+      // A comment in an export list, between declarators or after `export` hides no name, and makes none (FD-98's
+      // re-review, n2). So does a string that holds an escaped quote.
+      ['const waFactory = createWhatsAppProvider;\nexport {\n  mockSmsTester, // returns {ok}\n  waFactory,\n};', ['waFactory'], smsUnexported],
+      ["export const mockSmsTester = accountTester('/sms/v1/account') // GET; sends nothing\n  , waFactory = createWhatsAppProvider;", ['?'], smsGone],
+      ["export const mockSmsTester = accountTester('/sms/v1/account') /* GET; sends nothing */, waFactory = createWhatsAppProvider;", ['?'], smsGone],
+      ['export // {mockSmsTester}\nconst waFactory = createWhatsAppProvider;', ['waFactory']],
+      ["export const note = 'it\\'s; fine', waFactory = createWhatsAppProvider;", ['note', '?']],
     ];
-    for (const [use, added] of cases) {
-      expect.soft(registryExports(`${registry}${use}\n`).added, use).toEqual(added);
+    for (const [use, added, base = registry] of cases) {
+      expect.soft(registryExports(`${base}${use}\n`).added, use).toEqual(added);
     }
     // A listed export that is gone fails too, so the list stays exact.
     expect(registryExports(registry.replace('export const mockEmailTester', 'const mockEmailTester'))).toEqual({ added: [], gone: ['mockEmailTester'] });
+  });
+
+  it("the channel registry's members are listed, so a new one is reviewed", () => {
+    // Every non-test source, not the registry alone: an augmentation elsewhere widens the interface too.
+    const repo = readSources();
+    expect(repo.has(REGISTRY)).toBe(true);
+    expect(registryMembers(...repo.values())).toEqual({ added: [], gone: [] });
+
+    // In memory: the interface as the registry writes it, then one more member of each kind.
+    const registry = [
+      'export interface ChannelRegistry {',
+      '  /** null: no enabled channel holds the role */',
+      '  forChannel(channel: Channel): ChannelProvider | null;',
+      '  /** drop the providers; the next ask reads the store */',
+      '  reload(): void;',
+      "  /** The enabled channel's webhook secret, read when asked. Server-internal: never in a response or a log. */",
+      "  webhookSecret(channel: 'sms' | 'email'): string | null;",
+      '}',
+      '',
+      'export function createChannelRegistry(deps: ChannelRegistryDeps): ChannelRegistry {',
+      '  return { forChannel: (c) => providers.get(c) ?? null, reload() {}, webhookSecret: () => null };',
+      '}',
+      '',
+    ].join('\n');
+    expect(registryMembers(registry)).toEqual({ added: [], gone: [] });
+    const withMember = (member: string): string => registry.replace('  reload(): void;\n', `  reload(): void;\n  ${member}\n`);
+    const cases: [string, string[]][] = [
+      ['all(): Map<Channel, ChannelProvider>;', ['all']],
+      ['all?(): Map<Channel, ChannelProvider>;', ['all']],
+      ['all: () => Map<Channel, ChannelProvider>;', ['all']],
+      ['readonly all: ReadonlyMap<Channel, ChannelProvider>;', ['all']],
+      ['all<C extends Channel>(channel: C): ChannelProvider[];', ['all']],
+      // Members split by a comma, or by a line break alone.
+      ['all(): Map<Channel, ChannelProvider>, each(): void;', ['all', 'each']],
+      ['all(): Map<Channel, ChannelProvider>', ['all']],
+      // A comment with a brace or a semicolon in it hides no member.
+      ['/** }; */ all(): Map<Channel, ChannelProvider>;', ['all']],
+      ['// }; {\n  all(): Map<Channel, ChannelProvider>;', ['all']],
+      // What the collector cannot name fails closed: an index or call signature, an accessor, a quoted or computed name.
+      ['[channel: string]: ChannelProvider;', ['?']],
+      ['(channel: Channel): ChannelProvider;', ['?']],
+      ['get all(): Map<Channel, ChannelProvider>;', ['?']],
+      ["'all'(): Map<Channel, ChannelProvider>;", ['?']],
+      ['[ALL](): Map<Channel, ChannelProvider>;', ['?']],
+    ];
+    for (const [member, added] of cases) {
+      expect.soft(registryMembers(withMember(member)).added, member).toEqual(added);
+    }
+    // Members from elsewhere: a second declaration merges into the first, and a base type brings its own.
+    const merged = `${registry}interface ChannelRegistry {\n  all(): Map<Channel, ChannelProvider>;\n}\n`;
+    expect.soft(registryMembers(merged).added).toEqual(['all']);
+    // An augmentation in another file widens it too, so every source is read (each on its own).
+    const augmentation = "declare module './registry.js' {\n  interface ChannelRegistry {\n    all?(): Map<Channel, ChannelProvider>;\n  }\n}\n";
+    expect.soft(registryMembers(registry, augmentation).added).toEqual(['all']);
+    expect.soft(registryMembers(registry.replace('ChannelRegistry {', 'ChannelRegistry extends ProviderSource {')).added).toEqual(['?']);
+    // A listed member that is gone fails too, so the list stays exact.
+    expect.soft(registryMembers(registry.replace('  reload(): void;\n', ''))).toEqual({ added: [], gone: ['reload'] });
   });
 
   it("the opt-out confirmation's exception is the opt-out handler's alone", () => {

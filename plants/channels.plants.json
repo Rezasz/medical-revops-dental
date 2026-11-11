@@ -159,5 +159,40 @@
     "find": "        if (now - at <= SIGHTING_FOR_MS) break;\n",
     "replace": "        if (now - at <= Number.MAX_SAFE_INTEGER) break;\n",
     "test": "server/src/channels/webhooks.test.ts"
+  },
+  {
+    "id": "registry-export-list-comment-brace",
+    "file": "server/src/channels/registry.ts",
+    "find": "export const mockSmsTester = accountTester('/sms/v1/account');\n",
+    "replace": "const mockSmsTester = accountTester('/sms/v1/account');\nconst waFactory = createWhatsAppProvider;\nexport {\n  mockSmsTester, // returns {ok}\n  waFactory,\n};\n",
+    "test": "server/src/gate/scan.test.ts"
+  },
+  {
+    "id": "registry-declarator-after-comment-semicolon",
+    "file": "server/src/channels/registry.ts",
+    "find": "export const mockSmsTester = accountTester('/sms/v1/account');\n",
+    "replace": "export const mockSmsTester = accountTester('/sms/v1/account') // GET; sends nothing\n  , waFactory = createWhatsAppProvider;\n",
+    "test": "server/src/gate/scan.test.ts"
+  },
+  {
+    "id": "registry-member-hands-out-providers",
+    "file": "server/src/channels/registry.ts",
+    "find": "  reload(): void;\n",
+    "replace": "  reload(): void;\n  /** every provider, for a status page */\n  all(): ReadonlyMap<Channel, ChannelProvider>;\n",
+    "test": "server/src/gate/scan.test.ts"
+  },
+  {
+    "id": "channel-module-export-list-comment-from",
+    "file": "server/src/channels/thread.ts",
+    "find": "export function emailThreadFor(",
+    "replace": "function createThreadProvider(): null {\n  return null;\n}\nexport { createThreadProvider } // split from mockSms\nexport function emailThreadFor(",
+    "test": "server/src/gate/scan.test.ts"
+  },
+  {
+    "id": "registry-member-added-by-augmentation",
+    "file": "server/src/channels/types.ts",
+    "find": "  provider_message_id: string;\n  received_at: IsoTime;\n}\n",
+    "replace": "  provider_message_id: string;\n  received_at: IsoTime;\n}\n\ndeclare module './registry.js' {\n  interface ChannelRegistry {\n    /** every provider, for a status page */\n    all?(): Map<Channel, ChannelProvider>;\n  }\n}\n",
+    "test": "server/src/gate/scan.test.ts"
   }
 ]
