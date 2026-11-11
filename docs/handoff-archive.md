@@ -3,6 +3,15 @@
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
 ## Moved 2026-11-11 16:02
+From HANDOFF's Decisions (FD-2's union-merge caveat, kept as a one-line pointer):
+- FD-2 union merge: two branches editing or deleting the same list line keep both sides silently. Duplicates
+  are caught for `API_ROUTES`, `ROUTE_MODULES` and the barrel's four lists; a doubled `import type { … }` barrel line
+  is not (`contracts.test.ts:55` matches only `import { `). Eyeball the barrel and registry diff at each merge.
+From HANDOFF's Needs you (the LLM key item, before FD-36's merge):
+  - All tests use a scripted model, so the build does not wait on it. FD-36's manual run may need it from about 15:00
+    (PM consult 17): the app does not boot without it. If it is missing then, FD-36 finishes everything else and
+    rehearses the runbook's model-free steps with a placeholder key in a scratch env; the orchestrator runs the rest
+    when the key arrives.
 From HANDOFF's Next (the M3a gate's merge steps, all done by 15:30):
 - **Next** (PM consults 17 and 18; the done part of consult 16's list is in the archive, "Moved 2026-11-11 13:01"):
   - The M3a gate (PM consults 17 and 19): merges FD-112 (done), FD-36, then FD-111. FD-111's merge-in is full gate 20,

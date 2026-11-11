@@ -3,7 +3,7 @@ status: active
 phase: FD · M3a, the Demo 1 path (Today v1, the dry run, the waitlist fill)
 next: M3a plants ‖ FD-42 review → fix 1 ‖ consultant 2 and PM consult 22 → FD-109 and FD-113 at the plants' ends → FD-42 merge → FD-114 or FD-39
 tests: full gate 20 (M3a) green at 3c9ee1a (= 035fc9f's code) · server 1384 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 161/161 (2026-11-11 15:29)
-updated: 2026-11-11 16:01 +04
+updated: 2026-11-11 16:08 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -35,14 +35,11 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   161; FD-111's two test files at 2027-12-19: 19 of 19). - An alone run for the load exception is one run under the
   lock, with `--reporter=verbose` and `uptime` before and after. Its result stands.
 - **In flight** (3 of 3 build slots: FD-42, and the M3a gate's plants on two worktrees):
-  - **FD-42** (assistant test suites, M3b; PM consult 20, plan `463cd91`): implement DONE_WITH_CONCERNS at `5b4e274`
-    (15:39, `report.md`; verified: trailers, files inside the contract's list, status clean, its 127.0.0.1 rig down).
-    Its gate's only real failure was B1; one load timeout passed alone. Two questions went to PM consult 21: `start`'s
-    `o.model` (needs FD-83's `ModelChoice`; a run records the settings model) and A3's 4,000 tokens for code-answered
-    turns that call no model. Main `5383941` merged in as `f0dd175` (clean; FD-42's files unchanged; typecheck green
-    with e2e). Review: reviewer, opus, high (15:41, `a2d6b976ca61c8cd7`), `review-brief.md` filled (`463cd91` ×3,
-    `5b4e274` ×7, `f0dd175` ×3) → `review.md`. It merges only after the M3a gate; the PM's rulings on the two
-    questions join the review's findings in its one fix round.
+  - **FD-42** (assistant test suites, M3b): review APPROVED at the merge-in `f0dd175` (16:07, `review.md`: plants 32
+    of 32, gate green (server 1410 | 3 todo), every check passes). Fix 1 (16:08, `a341ccd9220800dfb`; a fresh
+    implementer, opus, high, because the first is at 226K): F-Q2 (= N1, null usage counts only for model turns) and
+    F-4 (= m1, a halted case logs its time), `fix1-brief.md` → `fix1-report.md`. Then a scoped re-review by its
+    reviewer resumed (301K), with plants and the gate. It merges after the M3a gate. Minors m2-m5 are in Follow-ups.
   - **The M3a gate's plants** (PM consults 17 and 19), from 15:31 on FD-111's merge `035fc9f`, the gate's commit, no
     lock: `bash .agents/M3a/plants-gate.sh <worktree> 035fc9f <files…>` per worktree (resumable; pause with `touch
     .agents/M3a/plants-gate.pause`) → `.agents/FD-36/milestone-gate.log`, per-file `.agents/M3a/gate-<file>.log`.
@@ -83,9 +80,9 @@ A fresh PM rules on each of these, reading the charter, `state.md`, `decisions.m
 - a milestone gate;
 - every 4 merges.
 
-- **Merged.** The Tasks table marks each merged task done, and each merge commit's body has its report and gate.
-  The list up to FD-99 is archived ("Moved 2026-11-11 01:46").
-  2026-11-11 (earlier ones in the archive): FD-36 `8c085b6` (15:22): its merge-in quick gate, the same code tree.
+- **Merged.** Each merged task is done in Tasks, and its merge commit's body has its report and gate. Merges up to
+  FD-99: archive, "Moved 2026-11-11 01:46".
+  - 2026-11-11 (earlier ones in the archive): FD-36 `8c085b6` (15:22): its merge-in quick gate, the same code tree.
     FD-111 `035fc9f` (15:30): full gate 20 on its merge-in, the same code tree. Last full gate: 20 (above).
 
 Next steps:
@@ -181,7 +178,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-39 | Knowledge documents and retrieval | todo | | |
 | FD-40 | Assistant setup screen and setup score | todo | | |
 | FD-41 | Teams, labels, routing, reply-time promises and callback hours | todo | | |
-| FD-42 | Test cases and suites | review | 2026-11-11 14:33 | |
+| FD-42 | Test cases and suites | fix | 2026-11-11 14:33 | |
 | FD-43 | Language switch gated by detector coverage and a passing suite | todo | | |
 | FD-93 | Guardrail lexicon pass (FD-27 carry-overs) | todo | | |
 | FD-109 | Emergency path: the classifier behind a code card; the 911 past rule 3's conversion and the reply cap | todo | | |
@@ -246,6 +243,11 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 - Open, detail in the archive ("Moved 2026-11-11 12:05"): FD-106's re-review N2 for FD-64 (the next edit of
   `gate/scan.test.ts`); FD-110's review minors: m1 closed (PM consult 20, a dry-run limit); m2, m4 and m5 to FD-109
   (plan `463cd91`); m3 for the next edit of `playground/sessions.ts`, else FD-89.
+- 2026-11-11 · FD-42's review minors (`.agents/FD-42/review.md`), for FD-105 (the next task on `suites/`), else FD-89:
+  m2, deleting a suite whose run is on writes no `test_run.stop` audit row (`suites/routes.ts:219-220`); m3, the suite
+  view lists no cases outside edit mode (`SuiteDetail.tsx:349-354`); m4, "Handoff team" comes before the action
+  pickers (`CaseEditor.tsx:89`). m5 is an observation (a timed-out case frees its worker when `runDry` honours the
+  abort; the engine's 60 s bounds it), closed.
 - Older open follow-ups: see Decisions, first bullet.
 
 ## Needs you
@@ -257,10 +259,9 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
     `DEEPINFRA_API_KEY=…` to `/home/coder/projects/medical-revops-dental/.env` yourself, or you leave it in a file
     that I move into `.env` without printing it.
   - It never goes into a committed file.
-  - All tests use a scripted model, so the build does not wait on it. FD-36's manual run may need it from about 15:00
-    (PM consult 17): the app does not boot without it. If it is missing then, FD-36 finishes everything else and
-    rehearses the runbook's model-free steps with a placeholder key in a scratch env; the orchestrator runs the rest
-    when the key arrives.
+  - All tests use a scripted model, so the build does not wait on it. FD-36 is merged, and its runbook's model-free
+    steps were rehearsed with a placeholder key; the manual run (moments 1 and 2, and the Playground) waits only for
+    the key, and the orchestrator runs it when the key arrives. It is M3a's last item.
   - FYI: Demo 1 shows best inside Phoenix opening hours, 18:30-03:30 here; outside them Today reads Closed. Demo-time
     controls come with FD-58 (M4).
 
@@ -277,9 +278,8 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
     2026-11-10 20:4x.
 - Each later task that adds a `recordAudit` call site: its review checks that no request value reaches a detail
   value or target id (FD-5 re-review minor 3: phone numbers written with separators pass the digit-run refusal).
-- FD-2 union merge: two branches editing or deleting the same list line keep both sides silently. Duplicates
-  are caught for `API_ROUTES`, `ROUTE_MODULES` and the barrel's four lists; a doubled `import type { … }` barrel line
-  is not (`contracts.test.ts:55` matches only `import { `). Eyeball the barrel and registry diff at each merge.
+- FD-2's union merge keeps both sides of a list line silently: eyeball the barrel and registry diff at each merge
+  (detail in the archive, "Moved 2026-11-11 16:02"; the union list is in the plan's Conventions, A3).
 - 2026-11-11 00:37 · A project manager agent (the user's call, 00:36: "have an opus xhigh agent as the project manager
   and it can decide the effort level of all the other agents and keep the project on track and move toward goals").
   - An Opus xhigh PM decides what runs next, each agent's model and effort, and the rulings on findings and questions.
