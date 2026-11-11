@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (inbox web, the assistant engine)
-next: FD-30 review 2b ‖ FD-33 review ‖ consultant on FD-34's N1 → FD-30 merge, gate 17 → FD-32 merge → FD-34 → FD-33 merges → FD-31 → FD-35
+next: FD-30 review 2b ‖ consultant (FD-34 N1) ‖ PM consult 13 (FD-33 fix) → FD-30 merge, gate 17 → FD-32 merge → FD-34 → FD-33 merges → FD-31 → FD-35
 tests: main · full gate 16 at cb973fc · server 1184 passed | 3 todo · web 146/146 · smoke 2/2 (2026-11-11 05:10)
-updated: 2026-11-11 08:50 +04
+updated: 2026-11-11 08:53 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -62,14 +62,14 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
         - All six items closed; plants 22 of 22; gate green (server 1277 | 3 todo, web 156, smoke 2).
         - N1, major, new: the wrapped openers push the composer out of the chat card at 1280×768-840 when the
           session is paused. It regresses `25c5558`.
-      - That was the task's last fix round, so it goes to the **consultant** (AGENTC1), dispatched 08:50. The
+      - That was the task's last fix round, so it goes to the **consultant** (`a61a1d1ff5e765862`), dispatched 08:50. The
         options are one more round, re-scope N1, or park. The fix agent `a97a0f54c2a1c57b6` (102K) can be resumed.
   - **Next:**
-    - **FD-33** (seed, std) in `.claude/worktrees/fd-33` on `task/fd-33`, from `47c9f10`. It merges after FD-32.
-      - The implementer (sonnet, high) was DONE at 08:36: `994d3ab`, 10 tests red-first, gate green (server 1301 |
-        3 todo, web 147, smoke 2). See `report.md`.
-      - **Review:** reviewer, sonnet, high (`ae18296de19ac939a`), dispatched 08:37, at `994d3ab`. Brief
-        `review-brief.md`; its report goes to `review.md`.
+    - **FD-33** (seed, std) in `fd-33` on `task/fd-33`, from `47c9f10`; merges after FD-32.
+      - The implementer (132K) was DONE at 08:36 with `994d3ab` and a green gate.
+      - The review (`ae18296de19ac939a`, 147K) is CHANGES REQUIRED, at 08:52: the actions check is not exact (plant
+        9 survives), plus four minors on the steps (`review-handback.md`).
+      - **PM consult 13** (AGENT13), dispatched 08:53, for the fix round (one, std, a fresh agent).
     - FD-31 follows FD-32's merge;
     - FD-35 follows FD-31's merge;
     - FD-110 follows FD-34's merge.
@@ -108,8 +108,8 @@ Next steps:
 3. Full gate in `.claude/worktrees/gate`, under the gate lock, after every SEC merge and every 3–4 merges (last: see
    Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents, in the order and on the agents the PM sets. Re-read
-   each contract's file map against main first. In build: FD-30 review 2b, FD-33 review (2 of 3); FD-34 waits on
-   the consultant.
+   each contract's file map against main first. In build: FD-30 review 2b (1 of 3). FD-34 waits on the consultant,
+   and FD-33 on PM consult 13.
    Ready next, in order: on 2b APPROVED, FD-30's merge and full gate 17; then the FD-32, FD-34 and FD-33 merges;
    then FD-31, FD-35 and FD-110 (PM consult 12's rows). FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-88 and FD-90–FD-107 (M7 added 22:58, `acaab2e`; M5 22:05, `7b5f2da`; M6 21:0x,
@@ -182,7 +182,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | review | 2026-11-11 02:43 | |
 | FD-31 | Waitlist and cancellation fill | todo | | |
 | FD-32 | Staff callbacks | review | 2026-11-11 06:39 | |
-| FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | review | 2026-11-11 08:27 | |
+| FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | fix | 2026-11-11 08:27 | |
 | FD-34 | Playground with step trace | blocked | 2026-11-11 06:39 | |
 | FD-35 | Today v1 | todo | | |
 | FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | todo | | |
@@ -260,16 +260,12 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   - Deploy step: after deploying FD-101, run an admin full sync (`POST /api/crm/sync`, kind `full`).
   - Before a real Dentrix install, re-check existing `verified` staff links. The mock's phones are already
     canonical, so this install is unaffected.
-- 2026-11-11 · FD-108's review minors. They go to the next task that edits `server/src/mocks/eligibility/`, else FD-89:
-  - No test pins the seed term of the eligibility mock's `hash`. The review's plant 4 is missed at HEAD, and at the
-    base it only timed out. Plans also differ by seed through the dataset's insurance.
-  - The nested `beforeAll` takes every entry of `running` and `clients` (`splice(0)`). Both are empty there today.
 - 2026-11-11 · FD-106's re-review N2 (nit). `gone` is judged on the merged members, so an unrelated `interface
   ChannelRegistry` elsewhere could hide a deleted registry member.
   - It is for FD-64, the next task that edits `gate/scan.test.ts`.
   - N1 was accepted under m1 (PM consult 9), and its comment fix is in FD-64's contract (amendment D).
-- Older open follow-ups for FD-89 and later tasks are in `docs/handoff-archive.md` (see Decisions). FD-26's
-  questions and review minors (PM consults 4 and 5) are there under "Moved 2026-11-11 07:34".
+- Older open follow-ups for FD-89 and later tasks are in `docs/handoff-archive.md` (see Decisions): FD-26's
+  (PM consults 4 and 5) under "Moved 2026-11-11 07:34", and FD-108's under "Moved 2026-11-11 08:53".
 
 ## Needs you
 - [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and

@@ -2,6 +2,13 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 08:53
+From HANDOFF's Follow-ups, still open:
+- 2026-11-11 · FD-108's review minors. They go to the next task that edits `server/src/mocks/eligibility/`, else FD-89:
+  - No test pins the seed term of the eligibility mock's `hash`. The review's plant 4 is missed at HEAD, and at the
+    base it only timed out. Plans also differ by seed through the dataset's insurance.
+  - The nested `beforeAll` takes every entry of `running` and `clients` (`splice(0)`). Both are empty there today.
+
 ## Moved 2026-11-11 08:23
 From HANDOFF's FD-32/FD-34 block, closed:
 - **The implementers:** FD-32's (304K tokens) handed back BLOCKED at 07:13, and FD-34's (101K) DONE with six questions
