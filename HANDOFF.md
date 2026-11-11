@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (inbox web, the assistant engine)
-next: FD-30 per PM consult 9 (Q5's slots.ts line; phase 1's F1–F3) → review phase 2 (SEC); FD-31/32/34 briefs per consult 9
+next: FD-30 fix 1 (SEC round 1) ‖ review phase 2a → phase 2b + PM consult 10 (FD-31/32/34 briefs) → FD-30 merge, full gate 17
 tests: main · full gate 16 at cb973fc · server 1184 passed | 3 todo · web 146/146 · smoke 2/2 (2026-11-11 05:10)
-updated: 2026-11-11 05:10 +04
+updated: 2026-11-11 05:30 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -37,26 +37,37 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   - An alone run for the load exception is one run under the lock, with `--reporter=verbose` and `uptime` before and
     after. Its result stands.
 - **FD-30** (SEC, the Demo 1 path): worktree `fd-30` on `task/fd-30`; brief `brief.md`, checklist `tests.md`.
-  - Implement 1 (344K tokens) handed back BLOCKED at 04:09 (`report.md`), with 16 commits to `97f4fc8`.
-  - PM consult 8:
-    - gate rule 3 changes: a person's or the system's reply is compared only with messages a person sent;
+  - **Implement 1** (344K tokens) handed back BLOCKED at 04:09 (`report.md`), with 16 commits to `97f4fc8`. PM consult 8:
+    - gate rule 3 compares a person's or the system's reply only with people's messages;
     - Q2–Q5 go to implement 2;
     - main is merged in as `83bb15f`.
-  - Implement 2 (agent `a6047457ec9bb1a9d`, 243K tokens) handed back PARTIAL at 05:02 (`implement2-handback.md`).
-    - Five commits to `2c7e7ca`: rule 3, Q2, Q3, Q4's web half and two plants.
-    - Its gate: exit 0. Server 1250 passed | 3 todo; web 147/147; smoke 2/2.
-    - Q5 needs `actions/slots.ts:33`, outside its files: a signed slot's id must be positive. Its work is the
-      uncommitted `implement2-scratch/q5-dry-row.patch`.
-  - Review phase 1 (agent `ad554e98345bd32ff`, 147K tokens; read only) handed back at 05:00 (`review-phase1.md`).
-    - F1–F3 are major:
-      - START above an emergency gets no 911;
-      - an opt-out sentence is lost when the classifier is aborted;
-      - a staff link keeps a stale `verified` (checked in code).
-    - F4–F6 are minor. Q-a and Q-b go to the PM.
-  - PM consult 9 rules on both (agent `afb4033fa4649fc3a`, dispatched 05:05; hand-back → `.agents/PM/consult-9.md`).
-  - Main (with FD-106) is merged into the branch again at 05:10, before its next stage; `scan.test.ts` runs there.
-  - The reviewer resumes for phase 2 by SendMessage, as consult 9 rules.
-- PM consults 1–8: `.agents/PM/consult-{1..8}.md`. Each consult is a fresh PM.
+  - **Implement 2** (243K tokens) handed back PARTIAL at 05:02 (`implement2-handback.md`).
+    - Five commits to `2c7e7ca`. Its gate exits 0: server 1250 passed | 3 todo, web 147/147, smoke 2/2.
+    - Q5 needed `actions/slots.ts:33`. Its work is the patch `implement2-scratch/q5-dry-row.patch`.
+  - **Review phase 1** (agent `ad554e98345bd32ff`, read only) at 05:00 (`review-phase1.md`):
+    - majors: F1, START above an emergency gets no 911; F2, an opt-out sentence is lost when the classifier is
+      aborted; F3, a staff link keeps a stale `verified`;
+    - minors F4–F6, and questions Q-a and Q-b.
+  - **Main merged in** (with FD-106) as `45c3149` at 05:10.
+    - Typecheck green, `scan.test.ts` 12/12 (`merge2-scan.log`).
+    - Plants: 365 in 16 files, every `find` once, no duplicate id.
+  - **PM consult 9** (05:24, `.agents/PM/consult-9.md`):
+    - Q5: a slot may carry any non-zero id, and the patch lands.
+    - F1–F6 go into **fix 1, FD-30's SEC fix round 1**. One round is left after it.
+    - F1 amends E3: on an emergency the handler defers an opt-in too, and the turn records it after the 911.
+    - Q-a, and the 911 under the gate, go to a new SEC task, FD-109 (M3b).
+  - **In flight:**
+    - **Fix 1:** a fresh gp, opus, high, dispatched 05:30 from `fix1-brief.md` (MERGE `45c3149`, MAIN `cb973fc`).
+      - Agent: AGENT.
+      - Report → `fix1-report.md`, gate → `fix1-gate.log`, progress → `fix1-progress.md`.
+    - **Review phase 2a:** the reviewer, resumed by SendMessage at 05:30 with consult 9's message.
+      - It runs in `fd30-plants` at `45c3149`, not `2c7e7ca`, the orchestrator's change. That is the scan test that
+        ships, so the streams carry over to 2b.
+      - Hand-back → `review-phase2a.md`.
+  - **At fix 1's green hand-back:** PM consult 10 (the FD-31, FD-32 and FD-34 briefs), beside review phase 2b.
+    - Phase 2b: the reviewer by SendMessage, with `{{FIX_HEAD}}` filled. The message is in consult-9.md.
+    - 2b's verdict is also re-review 1.
+- PM consults 1–9: `.agents/PM/consult-{1..9}.md`. Each consult is a fresh PM.
   - Plan amendments: `c451757`, `fa505f6`, `7c2b133`, `5bc2919`, `5997e1e`, `48a1c50`, `a867712` and `cf1917b`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
   The orchestrator's quick and full gates do too.
@@ -89,9 +100,10 @@ Next steps:
 3. Full gate in `.claude/worktrees/gate`, under the gate lock, after every SEC merge and every 3–4 merges (last: see
    Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents, in the order and on the agents the PM sets. Re-read
-   each contract's file map against main first. In build: none. FD-30 waits on PM consult 9.
+   each contract's file map against main first. In build: FD-30 fix 1 and review phase 2a.
    Ready next, in order:
-   - FD-30's next stage, and its review's phase 2, as PM consult 9 rules.
+   - Write consult 9's plan amendments A–F (consult-9.md § 5), and commit them.
+   - At fix 1's green hand-back: PM consult 10 beside review phase 2b. On APPROVED: FD-30's merge, then full gate 17.
    - Then FD-31, FD-32 and FD-34 after FD-30. Then the rest by their dependencies. FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-88 and FD-90–FD-107 (M7 added 22:58, `acaab2e`; M5 22:05, `7b5f2da`; M6 21:0x,
    `1145fce`); FD-89's is written at its dispatch. Dispatch orders for M3b, M4a, M4b, M5 and M6 are in the plan's
@@ -175,6 +187,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-42 | Test cases and suites | todo | | |
 | FD-43 | Language switch gated by detector coverage and a passing suite | todo | | |
 | FD-93 | Guardrail lexicon pass (FD-27 carry-overs) | todo | | |
+| FD-109 | Emergency path: the classifier behind a code card; the 911 past rule 3's conversion and the reply cap | todo | | |
 | FD-94 | Macros | todo | | |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | todo | | |
 | FD-45 | Workflows pages with live diagrams | todo | | |
@@ -253,11 +266,10 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   - No test pins the seed term of the eligibility mock's `hash`. The review's plant 4 is missed at HEAD, and at the
     base it only timed out. Plans also differ by seed through the dataset's insurance.
   - The nested `beforeAll` takes every entry of `running` and `clients` (`splice(0)`). Both are empty there today.
-- 2026-11-11 · FD-106's re-review minors. They go to the next task that edits `gate/scan.test.ts` (FD-64, FD-67, FD-77),
-  else FD-89, unless PM consult 9 rules otherwise:
-  - N1: m1's regex-literal blind spot also reaches the all-sources member read. The comments at L284-286 and L297-299
-    overclaim.
-  - N2 (nit): `gone` is judged on the merged members.
+- 2026-11-11 · FD-106's re-review N2 (nit). `gone` is judged on the merged members, so an unrelated `interface
+  ChannelRegistry` elsewhere could hide a deleted registry member.
+  - It is for FD-64, the next task that edits `gate/scan.test.ts`.
+  - N1 was accepted under m1 (PM consult 9), and its comment fix is in FD-64's contract (amendment D).
 - Older open follow-ups for FD-89 and later tasks are in `docs/handoff-archive.md` (see Decisions).
 
 ## Needs you
