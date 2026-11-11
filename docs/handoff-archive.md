@@ -2,6 +2,40 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 16:57
+From HANDOFF's In flight and Decisions, superseded:
+  - **FD-42** (assistant test suites, M3b): review APPROVED at the merge-in `f0dd175` (`review.md`); fix 1 at
+    `c903175` (F-Q2 `86b5bef`, F-4). Re-review 1 APPROVED (16:35, `rereview1.md`): gate green (server 1411 | 3 todo,
+    tests 8, web 164), merge-tree clean, review plants 11 of 11, round plants p1-p5 caught but **p6 missed** (m1: no
+    test has a `classified` step with an error; the reviewer's test, green at `c903175` and red under p6, is
+    `rereview1-scratch/rr1-probe.test.ts.txt`) → PM consult 23. It merges after the M3a gate, with a merge-in and
+    gate (T1 moves main).
+  - **Queue** (PM consult 22 §1, `consult-22.md`): at the first plants worktree's end, T1 (a test-only
+    `engine.test.ts` commit, §2.2, seen red) then FD-109 (gp, opus, xhigh, SEC; `FD-109/brief.md` plus decision
+    12, §2.3); FD-113 at the second (implementer, sonnet, high). FD-42 → consult 23 → merge → the nav.test.ts
+    reshape → FD-114 in its slot (rule C, briefs changed). Slot priority FD-39 > FD-114 > FD-41 > FD-93: FD-39
+    (implementer, opus, high) needs FD-42 merged, the reshape, FD-113 merged and T1; FD-41 (implementer, sonnet,
+    high) needs FD-42 and the reshape; FD-93 (gp, opus, high, SEC) after FD-109 merges. Never together: FD-37
+    and FD-39, FD-38 and FD-93, FD-39 and FD-113. Briefs keep `{{MAIN}}` etc.; originals to `*.pm.md` before
+    filling.
+  - **Consultant 3** DONE (16:38, `consult-3.md`): item 8b (while off, a code emergency routes Clinical urgent, no
+    text) and 8c (at most one 911 an hour per conversation; calls exempt, FD-64); texts F-G in the plan
+    (`cdc0ed3`), H-L in FD-109's briefs; text M (`docs/demo-1.md`) at FD-109's merge, after text E. Its two PM
+    notes (the quoted 911 re-trips the detector; an off emergency's promise) went to PM consult 23.
+  - PM consult 22** DONE (16:32, `consult-22.md`): briefs for FD-39, FD-41, FD-93; FD-114's briefs gain rule C; T1
+    and FD-109's decision 12 before FD-109's dispatch; 10 plan amendments applied (`64ef0bd`); decision 12 in
+    FD-109's brief; T1 seen red at 16:49, in progress.
+  - **PM consult 23** (16:37, `a81fbc92107af133c`; narrow, no slot): FD-42's missed p6 → `.agents/PM/consult-23.md`.
+- 2026-11-11 00:37 · A project manager agent (the user's call, 00:36: "have an opus xhigh agent as the project manager
+  and it can decide the effort level of all the other agents and keep the project on track and move toward goals").
+  - An Opus xhigh PM decides what runs next, each agent's model and effort, and the rulings on findings and questions.
+    It keeps the build on track against the spec's goals, and writes the briefs it orders.
+  - This session carries out its decisions: a subagent can't wait on agents it starts.
+  - Floors it can't lower: SEC work on opus at high or above, with up to 2 fix rounds; every task reviewed; gates never
+    relaxed; at most 3 build-running agents.
+  - Charter `.agents/PM/charter.md`. Its state and decision log are in `.agents/PM/`. The plan's Orchestration section
+    says so (amended 00:42).
+
 ## Moved 2026-11-11 16:37
 From HANDOFF's In flight, superseded entries:
   - **FD-42** (assistant test suites, M3b): review APPROVED at the merge-in `f0dd175` (16:07, `review.md`: plants 32
@@ -33,6 +67,12 @@ From HANDOFF's Decisions (consult 21's line, superseded by consult 22's slot pla
   - It never pushes, deploys, handles credentials, accounts or money, or relaxes a gate or the PM's floors. Those still
     wait for the user.
   - Each ruling is logged with its cost and how to reverse it, for the user's review.
+From HANDOFF (16:49): consultant 3's dispatch entry and consultant 2's 16:12 decision line:
+  - **Consultant 3** (16:26, `aa15d1ddff2a77406`; the user: "keep deciding"): its two questions left for the user,
+    an emergency while the assistant is off and uncapped repeat 911s in a pause → `.agents/consultant/`. Texts that
+    change FD-109's scope are applied before FD-109's dispatch.
+- 2026-11-11 16:12 · Consultant 2 (`consult-2.md`): while paused (not off), a code emergency sends the 911 and
+  routes Clinical urgent, then the turn ends; FD-109's item 8, one revertible commit (plan `fdf6875`).
 
 ## Moved 2026-11-11 16:14
 From HANDOFF's In flight (the queue at 16:01, condensed; consult-21.md §1 holds it):
