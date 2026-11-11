@@ -15,6 +15,8 @@ import { parseSettingsKey } from './integrations/crypto.js';
 import { createChatModel } from './llm/index.js';
 import { createNotifier } from './push/index.js';
 import { createWhatsApp, type WhatsAppOpts } from './wa/index.js';
+import { startFillSweep } from './waitlist/fill.js';
+import { createOfferResponder } from './waitlist/offers.js';
 
 /** Test seams for the smoke test; production passes none. */
 export interface ServiceOpts {
@@ -41,16 +43,20 @@ export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
   // handlers.
   deps.assistant = createAssistantEngine(deps);
   deps.assistantTrigger = createAssistantTrigger(deps);
-  // FD-30's seams, one entry per line: the money card's callback offer, and the pick that answers it (FD-32).
+  // FD-30's seams, one entry per line: the money card's callback offer (FD-32); the replies to a waitlist offer (FD-31)
+  // and to a callback offer (FD-32), first match answers.
   deps.handoffOffers = [createCallbackOffer(deps)];
-  deps.replyResponders = [createCallbackResponder(deps)];
+  deps.replyResponders = [
+    createOfferResponder(deps),
+    createCallbackResponder(deps),
+  ];
   deps.pins = createAgentPins(deps);
   deps.notifier = createNotifier(deps);
 }
 
 /**
  * Starts the timers that keep derived data current (the promise sweeper, FD-23; the CRM sync, FD-18; the opt-out
- * retry, FD-16; the callback sweep, FD-32). main.ts calls it once after the migrations, the seeds and the services,
+ * retry, FD-16; the callback sweep, FD-32; the waitlist fill sweep, FD-31). main.ts calls it once after the migrations, the seeds and the services,
  * and stops it first on shutdown.
  * First, before any timer starts, it fails the sends the last process left reserved (FD-24).
  */
@@ -61,12 +67,15 @@ export function startBackgroundJobs(deps: AppDeps): { stop(): Promise<void> } {
   const crm = startCrmScheduler(deps);
   const optOuts = startOptOutRetry(deps);
   const callbacks = startCallbackSweep(deps);
+  const fills = startFillSweep(deps);
   return {
     async stop() {
       promises.stop();
       optOuts.stop();
       // Waits for a running round, so its note writes finish before the database closes.
       await callbacks.stop();
+      // Waits for a running fill round, so its offer writes finish before the database closes.
+      await fills.stop();
       // Waits for a running sync, so the database outlives it.
       await crm.stop();
     },
