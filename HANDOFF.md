@@ -3,7 +3,7 @@ status: active
 phase: FD · M3a, the Demo 1 path (Today v1, the dry run, the waitlist fill)
 next: M3a gate plants (two worktrees, from 15:31) ‖ PM consult 21 (milestone, M3b dispatches) ‖ FD-42 → FD-42 review → M3b
 tests: full gate 20 (M3a) green at 3c9ee1a (= 035fc9f's code) · server 1384 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 161/161 (2026-11-11 15:29)
-updated: 2026-11-11 15:31 +04
+updated: 2026-11-11 15:41 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -35,11 +35,15 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   161; FD-111's two test files at 2027-12-19: 19 of 19). - An alone run for the load exception is one run under the
   lock, with `--reporter=verbose` and `uptime` before and after. Its result stands.
 - **In flight** (3 of 3 build slots: FD-42, and the M3a gate's plants on two worktrees):
-  - **FD-42** (assistant test suites, M3b; PM consult 20, plan `463cd91`): implementer, opus, high (14:33,
-    `a0ed4e285136a0bd6`), in `.claude/worktrees/fd-42` on `task/fd-42` from main `463cd91` (`brief.md` filled) →
-    `report.md`. FD-112's implementer has consult 20's notice of FD-42's files. Then its merge-in and review (reviewer,
-    opus, high; `review-brief.md`: `{{MAIN}}` ×3 = `463cd91`, `{{TIP}}` ×7, `{{MERGE}}` ×3). It merges only after the
-    M3a gate.
+  - **FD-42** (assistant test suites, M3b; PM consult 20, plan `463cd91`): implement DONE_WITH_CONCERNS at `5b4e274`
+    (15:39, `report.md`; checked: 6 commits with trailers, 41 files inside the contract's list plus decision 1's, status
+    clean, nothing ignored; its rig on 127.0.0.1 down, lsof 0 and curl 7 on 3981/4981/4982, no env file left). Its
+    gate's only real failure was B1; one load timeout passed alone. Two questions went to PM consult 21: `start`'s
+    `o.model` (needs FD-83's `ModelChoice`; a run records the settings model) and A3's 4,000 tokens for code-answered
+    turns that call no model. Main `5383941` merged in as `f0dd175` (clean; FD-42's files unchanged; typecheck green
+    with e2e). Review: reviewer, opus, high (15:41, `a2d6b976ca61c8cd7`), `review-brief.md` filled (`463cd91` ×3,
+    `5b4e274` ×7, `f0dd175` ×3) → `review.md`. It merges only after the M3a gate; the PM's rulings on the two questions
+    join the review's findings in its one fix round.
   - **The M3a gate's plants** (PM consults 17 and 19), from 15:31 on FD-111's merge `035fc9f`, the gate's commit, no
     lock: `bash .agents/M3a/plants-gate.sh <worktree> 035fc9f <files…>` per worktree (re-points or adds it, installs,
     builds, resumes past `<worktree> done` lines; pause with `touch .agents/M3a/plants-gate.pause`) →
@@ -49,8 +53,13 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
     per-file exception stands). A miss on live code, or a `broken: baseline red` row, goes to a consult. Green: FD-36's
     row turns done, both worktrees are removed, M3a waits only on the manual run (the LLM key). The pre-run (14:33, 372
     of 374, staff's 2 re-anchored in `0b1a076`) is in `.agents/M3a/plants-pre.log`.
-  - Watchdog `bdvjed67e` (12:25, cap 17:25): the task numbers in `.agents/watch.list` (`42` since 15:17, FD-112 merged),
-    a 45-minute stall each. Edit the list as tasks start and merge; restart it after a session restart.
+  - **PM consult 21** (15:33, `a9e255dabff3af31b`; triggers: the M3a gate, a queue under 3, three merges since consult
+    20) → `.agents/PM/consult-21.md`: M3b's next dispatches and their briefs (FD-37, FD-38, FD-41, FD-93, FD-109 waited
+    on it), slot use while the plants run, FD-112's note A (the slow tests) and review minor 1. It writes only under
+    `.agents/`.
+  - Watchdog `bes7ufz58` (15:33, cap 5 h): `bash .agents/watchdog.sh`, in the background; it wakes on a 45-minute stall
+    of a task in `.agents/watch.list` (`42`). Edit the list as tasks start and merge; restart it after a session restart
+    or at its cap.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
 - **Next** (PM consults 17 and 18; the done part of consult 16's list is in the archive, "Moved 2026-11-11 13:01"):
   - The M3a gate (PM consults 17 and 19): merges FD-112 (done), FD-36, then FD-111. FD-111's merge-in is full gate 20,
@@ -171,7 +180,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-39 | Knowledge documents and retrieval | todo | | |
 | FD-40 | Assistant setup screen and setup score | todo | | |
 | FD-41 | Teams, labels, routing, reply-time promises and callback hours | todo | | |
-| FD-42 | Test cases and suites | active | 2026-11-11 14:33 | |
+| FD-42 | Test cases and suites | review | 2026-11-11 14:33 | |
 | FD-43 | Language switch gated by detector coverage and a passing suite | todo | | |
 | FD-93 | Guardrail lexicon pass (FD-27 carry-overs) | todo | | |
 | FD-109 | Emergency path: the classifier behind a code card; the 911 past rule 3's conversion and the reply cap | todo | | |
