@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (Today v1, the dry run, the waitlist fill)
-next: full gate 19 (FD-31's merge-in) → FD-31 merge → FD-111 ‖ FD-36 ‖ plants pre-run → M3a gate (plants on two worktrees from FD-111's merge)
-tests: main · quick gate = FD-110's review gate at 282f980 (= 426a769's code) · server 1323 passed | 3 todo · web 156/156 · smoke 2/2 (2026-11-11 10:36); full gate 18 at 09:57
-updated: 2026-11-11 12:23 +04
+next: FD-36 ‖ FD-111 ‖ plants pre-run → FD-111 review → its merge → M3a gate (plants on two worktrees) ‖ FD-36 review → merge → M3a full gate
+tests: main · full gate 19 at c149caa (= 5606bb0's code) · server 1380 passed | 3 todo · web 161/161 · smoke 2/2 (2026-11-11 12:29)
+updated: 2026-11-11 12:31 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -30,16 +30,14 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
 `<stage>-handback.md`; the implement stage drops the prefix.
-- **Main is green: full gate 18 passed at 09:57** on `c6e6325`, FD-34's merge-in, whose whole tree main's `d9a6625`
-  carries (`.agents/full-gate-18.log`: server 1317 | 3 todo, smoke 2, web 156).
+- **Main is green: full gate 19 passed at 12:29** on `c149caa`, FD-31's merge-in, whose whole code tree main's
+  `5606bb0` carries (`.agents/full-gate-19.log`: server 1380 passed | 3 todo, smoke 2, web 161).
   - An alone run for the load exception is one run under the lock, with `--reporter=verbose` and `uptime` before and
     after. Its result stands.
 - **In flight** (3 of 3 build agents):
-  - **FD-31** (waitlist fill): re-review 1 APPROVED (12:21, `rereview1.md`, checked; plants 19 of 19, gate green at
-    `ed00e30`, no new findings). Main merged in again after FD-35's merge: `c149caa` (FD-35's 29 files, registries
-    checked). **Full gate 19** (12:23, `b3dpd0fgp`) at `c149caa` in `.claude/worktrees/gate`, under the lock →
-    `.agents/full-gate-19.log`: it is FD-31's merge gate and the full gate after three merges. On exit 0: squash FD-31,
-    check its code tree equals `c149caa`, remove the worktree and branch, then dispatch FD-111.
+  - **FD-111** (Today: the waitlist fill on each open-time gap): implementer, sonnet, high (12:31, `a8b4d62293580af23`), in
+    `.claude/worktrees/fd-111` on `task/fd-111` from main `5606bb0`; `brief.md` filled, with main's current lines
+    added. Its report → `report.md`; then its review (reviewer, sonnet, high).
   - **FD-36** (Demo 1 end to end): implementer, opus, high (12:23, `a5c29a78e0b623ac8`), in `.claude/worktrees/fd-36` on
     `task/fd-36` from main `41272d4`; `brief.md` filled. The LLM key is still missing: its item 6 applies. Its report →
     `report.md`.
@@ -82,8 +80,8 @@ A fresh PM rules on each of these, reading the charter, `state.md`, `decisions.m
 - **Merged.** The Tasks table marks each merged task done, and each merge commit's body has its report and gate.
   The list up to FD-99 is archived ("Moved 2026-11-11 01:46").
   - 2026-11-11 (earlier ones in the archive): FD-110 `426a769` (11:40) and FD-35 `41272d4` (12:22): each one's
-    review gate ran on the same code tree as its merge, so it is main's quick gate.
-  - Last full gate: 18, on `c6e6325` (the tree of `d9a6625`), green at 09:57 (`.agents/full-gate-18.log`): server
+    review gate ran on the same code tree as its merge, so it is main's quick gate. FD-31 `5606bb0` (12:30): full gate
+    19 on its merge-in, the same code tree. Last full gate: 19 (above).
     1317 passed | 3 todo, web 156/156, smoke 2/2. Gate 17 (`4bad2ee`, 09:26) was green too. Merges since gate 18:
     none.
 
@@ -167,13 +165,13 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-28 | Scheduling rules and slot finder | done | 2026-11-10 14:17 | 2026-11-10 15:09 |
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | done | 2026-11-10 18:03 | 2026-11-10 22:15 |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | done | 2026-11-11 02:43 | 2026-11-11 09:21 |
-| FD-31 | Waitlist and cancellation fill | review | 2026-11-11 09:32 | |
+| FD-31 | Waitlist and cancellation fill | done | 2026-11-11 09:32 | 2026-11-11 12:30 |
 | FD-32 | Staff callbacks | done | 2026-11-11 06:39 | 2026-11-11 09:27 |
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | done | 2026-11-11 08:27 | 2026-11-11 09:51 |
 | FD-34 | Playground with step trace | done | 2026-11-11 06:39 | 2026-11-11 09:59 |
 | FD-35 | Today v1 | done | 2026-11-11 09:59 | 2026-11-11 12:22 |
 | FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | done | 2026-11-11 09:59 | 2026-11-11 11:40 |
-| FD-111 | Today: the waitlist fill on each open-time gap | todo | | |
+| FD-111 | Today: the waitlist fill on each open-time gap | active | 2026-11-11 12:31 | |
 | FD-36 | Demo 1 flows end to end; milestone gate | active | 2026-11-11 12:23 | |
 | FD-37 | Scenario editor with the @action picker | todo | | |
 | FD-38 | Guardrails screen | todo | | |
