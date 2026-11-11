@@ -2,6 +2,14 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 04:13
+These items came from HANDOFF's Follow-ups. Both are closed.
+- FD-25's re-review minors P15 and P8b were closed by FD-26 (`25ffd2c`), which moved both into tested model functions.
+  Three call sites stay single forward calls that no test pins; that was accepted, and FD-26's merge commit lists
+  them.
+- 2026-11-11 · FD-98's re-review 1 minors n1–n3 (PM consult 3) are FD-106. It was in review from 03:22, and in
+  fix 1 from 04:1x; the Tasks table tracks it.
+
 ## Moved 2026-11-11 03:24
 
 From HANDOFF's Decisions (still open, for FD-44's dispatch):
