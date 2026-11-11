@@ -30,6 +30,7 @@ export * from './contracts/suites.js';
 export * from './contracts/knowledge.js';
 export * from './contracts/routing.js';
 export * from './contracts/guardrails.js';
+export * from './contracts/macros.js';
 
 import { COMMON_ROUTES, type CommonApi } from './contracts/common.js';
 import { AUTH_ROUTES, type AuthApi } from './contracts/auth.js';
@@ -58,6 +59,7 @@ import { SUITES_ROUTES, type SuitesApi } from './contracts/suites.js';
 import { KNOWLEDGE_ROUTES, type KnowledgeApi } from './contracts/knowledge.js';
 import { ROUTING_ROUTES, type RoutingApi } from './contracts/routing.js';
 import { GUARDRAILS_ROUTES, type GuardrailsApi } from './contracts/guardrails.js';
+import { MACROS_ROUTES, type MacrosApi } from './contracts/macros.js';
 
 interface EmptyApi {}
 
@@ -93,6 +95,7 @@ export interface Api extends
   KnowledgeApi,
   RoutingApi,
   GuardrailsApi,
+  MacrosApi,
   EmptyApi {}
 
 export type ApiRoute = keyof Api;
@@ -126,6 +129,7 @@ export const API_ROUTES = [
   ...KNOWLEDGE_ROUTES,
   ...ROUTING_ROUTES,
   ...GUARDRAILS_ROUTES,
+  ...MACROS_ROUTES,
 ] as const satisfies readonly ApiRoute[];
 
 // Fails to compile if a route is in Api but missing from API_ROUTES.

@@ -58,6 +58,10 @@ export const AUDIT_ACTIONS = {
   'knowledge.update': ['fields'], // comma list of field names
   'knowledge.review': [],
   'knowledge.delete': [],
+  'macro.create': [], // target macro:<id>; never the title, reply or actions
+  'macro.update': ['fields'], // target macro:<id>; comma list of field names, only when one changed
+  'macro.delete': [], // target macro:<id>
+  'macro.reorder': [], // target macro:order
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

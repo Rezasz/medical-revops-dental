@@ -68,6 +68,10 @@ export const ADMIN_ONLY: readonly ApiRoute[] = [
   'POST /api/knowledge/:id/reviewed',
   'DELETE /api/knowledge/:id',
   'PUT /api/guardrails/:id',
+  'POST /api/macros',
+  'PUT /api/macros/order',
+  'PUT /api/macros/:id',
+  'DELETE /api/macros/:id',
 ];
 
 /** Routes that need a staff row (they were agent-only): staff of either role, never the owner. */
@@ -86,6 +90,7 @@ export const STAFF_MEMBER_ONLY: readonly ApiRoute[] = [
   'POST /api/inbox/:id/patient',
   'POST /api/inbox/start',
   'POST /api/callbacks/:id/outcome',
+  'POST /api/inbox/:id/macros/:macroId',
 ];
 
 /** Any signed-in user: the owner and staff of either role. */
@@ -100,6 +105,7 @@ export const ANY_USER: readonly ApiRoute[] = [
   'GET /api/labels',
   'GET /api/settings/promises',
   'GET /api/routing',
+  'GET /api/macros',
   'POST /api/scheduling/slots',
   'GET /api/patients',
   'GET /api/patients/:id',

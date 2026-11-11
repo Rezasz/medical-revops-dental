@@ -1,0 +1,82 @@
+/* Settings → Inbox settings → Macros. Tokens only (styles.css), so both themes work; one column on a phone. */
+.is-macros {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.is-macro {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.is-macro:last-child {
+  border-bottom: 0;
+}
+.is-macro .stack {
+  margin-top: 10px;
+}
+.is-macro__main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.is-macro__text {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.is-macro__text p {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+.is-macro__preview {
+  color: var(--text);
+}
+.is-macro__tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.is-macro-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.is-subhead {
+  margin: 0;
+  font-size: 0.9rem;
+}
+.is-actions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.is-action {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.is-action__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+.is-action__head .field {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.is-action__tools {
+  display: inline-flex;
+  gap: 4px;
+}
+/* The editor reads top to bottom (title, reply, placeholders, actions): one column at every width, unlike the add-team form. */
+.is-form.is-form--stack {
+  grid-template-columns: 1fr;
+}

@@ -53,3 +53,10 @@ export function phoneDigits(e164: string): string {
 export function waLink(e164: string): string {
   return `https://wa.me/${phoneDigits(e164)}`;
 }
+
+/** The practice's phone as a patient reads it: (602) 555-0100 at home, +44 20 … abroad; what does not parse comes back as it was. */
+export function readablePhone(e164: string): string {
+  const parsed = parsePhoneNumberFromString(e164);
+  if (!parsed) return e164;
+  return parsed.countryCallingCode === '1' ? parsed.formatNational() : parsed.formatInternational();
+}

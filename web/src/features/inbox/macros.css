@@ -1,0 +1,60 @@
+/* The composer's Macros button and its menu. Tokens only (styles.css), so both themes work. The menu is the shared
+   Sheet: a bottom sheet on a phone, a dialog from 1100px. */
+.ib-macro-btn {
+  margin-left: auto;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* With the "can't take a reply" hint before it, the hint already took the free space. */
+.ib-compose-hint ~ .ib-macro-btn {
+  margin-left: 8px;
+}
+.ib-macros {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.ib-macro-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+.ib-macro-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.ib-macro-item:hover:not(:disabled),
+.ib-macro-item:focus-visible {
+  background: var(--accent-50);
+}
+.ib-macro-item:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.ib-macro-item__title {
+  font-weight: 700;
+}
+.ib-macro-item__preview {
+  color: var(--muted);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}

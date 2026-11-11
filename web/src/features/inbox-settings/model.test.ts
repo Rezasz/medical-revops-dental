@@ -1,6 +1,6 @@
-import type { CallbackHours, PromiseTargets, TeamCallbackHours, Weekday } from '@contracts';
+import type { CallbackHours, MacroAction, MacroInput, PromiseTargets, TeamCallbackHours, Weekday } from '@contracts';
 import { describe, expect, it } from 'vitest';
-import { hoursPayload, keyFromName, leadMinutesError, quarterHours, rangeErrors, targetErrors, targetText } from './model';
+import { actionWords, bodyPreview, hoursPayload, insertAt, keyFromName, leadMinutesError, macroProblem, macroSaveError, moveId, quarterHours, rangeErrors, targetErrors, targetText } from './model';
 
 // Fixture values only: the page is handed these, the server's own limits are tested on the server.
 const TARGETS: PromiseTargets = {
@@ -93,6 +93,23 @@ describe('callback ranges must sit on quarter hours, run forward and not overlap
   });
 });
 
+describe('a day holds at most 24 callback ranges, as the server allows', () => {
+  // 15-minute ranges half an hour apart: never overlapping, so only the count can fail.
+  const ranges = (n: number): [string, string][] =>
+    Array.from({ length: n }, (_, i) => {
+      const start = i * 30;
+      const t = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+      return [t(start), t(start + 15)];
+    });
+
+  it('accepts 24 ranges in a day and names the limit at 25', () => {
+    expect(rangeErrors(days({ mon: ranges(24) }))).toEqual({});
+    expect(rangeErrors(days({ mon: ranges(25) }))).toEqual({ mon: 'A day holds at most 24 ranges.' });
+    // Only the day that is over the limit says so.
+    expect(rangeErrors(days({ mon: ranges(25), tue: ranges(24) }))).toEqual({ mon: 'A day holds at most 24 ranges.' });
+  });
+});
+
 describe('keys from names', () => {
   it('folds accents, lower-cases and joins words with an underscore', () => {
     expect(keyFromName('Front Office')).toBe('front_office');
@@ -165,5 +182,89 @@ describe('what the callback hours save sends', () => {
     expect(leadMinutesError(241)).not.toBeNull();
     expect(leadMinutesError(30.5)).not.toBeNull();
     expect(leadMinutesError(Number.NaN)).not.toBeNull();
+  });
+});
+
+describe('macro actions read in words', () => {
+  const names = { labels: { balance: 'Balance', recall: 'Recall' }, teams: { billing: 'Billing' } };
+
+  it('actions read in words, in order, joined with a dot', () => {
+    const actions: MacroAction[] = [{ type: 'add_label', label: 'balance' }, { type: 'assign_to_me' }, { type: 'resolve' }];
+    expect(actionWords(actions, names)).toBe('Add label Balance · Assign to me · Resolve');
+    expect(actionWords([{ type: 'remove_label', label: 'recall' }, { type: 'set_team', team: 'billing' }, { type: 'set_team', team: null }], names)).toBe(
+      'Remove label Recall · Move to team Billing · Take off its team',
+    );
+    expect(actionWords([{ type: 'set_priority', priority: 'urgent' }, { type: 'add_note', body: 'Private words stay out of the list' }], names)).toBe('Set priority urgent · Add a note');
+    expect(actionWords([], names)).toBe('');
+  });
+
+  it('says so when a label or team is gone, and never invents a name', () => {
+    expect(actionWords([{ type: 'add_label', label: 'old_one' }, { type: 'set_team', team: 'old_team' }], names)).toBe(
+      'Add label old_one (deleted) · Move to team old_team (deleted)',
+    );
+  });
+});
+
+describe('macro previews and the caret', () => {
+  it('previews the reply on one line, cut at the limit', () => {
+    expect(bodyPreview('Hi {first_name},\n\n  thanks   for waiting.')).toBe('Hi {first_name}, thanks for waiting.');
+    expect(bodyPreview('')).toBe('');
+    expect(bodyPreview('a'.repeat(100), 20)).toBe(`${'a'.repeat(19)}…`);
+    expect(bodyPreview('a'.repeat(20), 20)).toBe('a'.repeat(20));
+  });
+
+  it('inserts at the caret, over a selection, and says where the caret goes', () => {
+    expect(insertAt('Hi , thanks', 3, 3, '{first_name}')).toEqual({ text: 'Hi {first_name}, thanks', caret: 15 });
+    expect(insertAt('Hi NAME, thanks', 3, 7, '{first_name}')).toEqual({ text: 'Hi {first_name}, thanks', caret: 15 });
+    expect(insertAt('', 0, 0, '{human_name}')).toEqual({ text: '{human_name}', caret: 12 });
+    // A selection given backwards, and one past the end, still land inside the text.
+    expect(insertAt('abc', 3, 1, 'X')).toEqual({ text: 'aX', caret: 2 });
+    expect(insertAt('abc', 9, 9, 'X')).toEqual({ text: 'abcX', caret: 4 });
+  });
+
+  it('moves one macro up or down, and stays put at an end', () => {
+    expect(moveId([1, 2, 3], 2, -1)).toEqual([2, 1, 3]);
+    expect(moveId([1, 2, 3], 2, 1)).toEqual([1, 3, 2]);
+    expect(moveId([1, 2, 3], 1, -1)).toEqual([1, 2, 3]);
+    expect(moveId([1, 2, 3], 3, 1)).toEqual([1, 2, 3]);
+    expect(moveId([1, 2, 3], 9, 1)).toEqual([1, 2, 3]);
+  });
+});
+
+describe('what the server would refuse in a macro', () => {
+  const ok: MacroInput = { title: 'Balance', body: 'Hi {first_name}', actions: [{ type: 'add_label', label: 'balance' }] };
+
+  it('accepts a macro that is within every limit, at each edge', () => {
+    expect(macroProblem(ok)).toBeNull();
+    expect(macroProblem({ ...ok, title: 'a'.repeat(60), body: 'a'.repeat(1600) })).toBeNull();
+    expect(macroProblem({ title: 'x', body: '', actions: [{ type: 'add_note', body: 'n'.repeat(1000) }] })).toBeNull();
+    expect(macroProblem({ title: 'x', body: '', actions: [...Array.from({ length: 4 }, () => ({ type: 'assign_to_me' as const })), { type: 'resolve' }] })).toBeNull();
+    expect(macroProblem({ ...ok, body: 'Hi {first_name} at {practice_name}, call {practice_phone}: {human_name} or {my_first_name}' })).toBeNull();
+  });
+
+  it('names the first problem, in the order a person fixes them', () => {
+    expect(macroProblem({ ...ok, title: '  ' })).toBe('Give the macro a title of up to 60 characters.');
+    expect(macroProblem({ ...ok, title: 'a'.repeat(61) })).toBe('Give the macro a title of up to 60 characters.');
+    expect(macroProblem({ ...ok, body: 'a'.repeat(1601) })).toBe('The reply is too long: 1,600 characters at most.');
+    expect(macroProblem({ ...ok, body: 'Hi {patient}' })).toBe('The reply has a placeholder that does not exist. Add them with the buttons.');
+    expect(macroProblem({ ...ok, body: 'Hi {First_Name}' })).toBe('The reply has a placeholder that does not exist. Add them with the buttons.');
+    expect(macroProblem({ title: 'x', body: ' ', actions: [] })).toBe('Write a reply or add at least one action.');
+    expect(macroProblem({ title: 'x', body: '', actions: Array.from({ length: 6 }, () => ({ type: 'assign_to_me' as const })) })).toBe('A macro holds at most 5 actions.');
+    expect(macroProblem({ title: 'x', body: '', actions: [{ type: 'add_note', body: ' ' }] })).toBe('A note needs 1 to 1,000 characters.');
+    expect(macroProblem({ title: 'x', body: '', actions: [{ type: 'add_label', label: '' }] })).toBe('Pick a label for each label action.');
+    expect(macroProblem({ title: 'x', body: '', actions: [{ type: 'remove_label', label: '' }] })).toBe('Pick a label for each label action.');
+    expect(macroProblem({ title: 'x', body: '', actions: [{ type: 'add_note', body: 'n'.repeat(1001) }] })).toBe('A note needs 1 to 1,000 characters.');
+    // Resolve is last, and a macro that resolves writes no reply.
+    expect(macroProblem({ title: 'x', body: '', actions: [{ type: 'resolve' }, { type: 'assign_to_me' }] })).toBe('Resolve has to be the last action, and a macro that resolves has no reply.');
+    expect(macroProblem({ title: 'x', body: 'Done', actions: [{ type: 'resolve' }] })).toBe('Resolve has to be the last action, and a macro that resolves has no reply.');
+  });
+
+  it('puts the server\'s refusals in words', () => {
+    expect(macroSaveError('macro_exists')).toBe('Another macro already has that title.');
+    expect(macroSaveError('macros_full')).toBe('There are 50 macros, the most there can be. Delete one first.');
+    expect(macroSaveError('unknown_label')).toBe('A label in this macro no longer exists. Pick another.');
+    expect(macroSaveError('unknown_team')).toBe('A team in this macro no longer exists. Pick another.');
+    expect(macroSaveError('not_found')).toBe('That macro is already gone. The list has been refreshed.');
+    expect(macroSaveError('something_else')).toBeNull();
   });
 });

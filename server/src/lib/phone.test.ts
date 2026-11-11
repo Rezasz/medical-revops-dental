@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anyPhone, normalisePhone, waLink } from './phone.js';
+import { anyPhone, normalisePhone, readablePhone, waLink } from './phone.js';
 
 describe('normalisePhone', () => {
   it.each([
@@ -79,5 +79,23 @@ describe('normalisePhone', () => {
 
   it('builds wa.me links from digits', () => {
     expect(waLink('+16025550142')).toBe('https://wa.me/16025550142');
+  });
+});
+
+describe('readablePhone', () => {
+  it('writes a US number as a patient reads it', () => {
+    expect(readablePhone('+16025550100')).toBe('(602) 555-0100');
+    expect(readablePhone('+14805550142')).toBe('(480) 555-0142');
+  });
+
+  it('writes a number abroad in international format', () => {
+    expect(readablePhone('+442079460958')).toBe('+44 20 7946 0958');
+    expect(readablePhone('+971501234567')).toBe('+971 50 123 4567');
+  });
+
+  it('gives back what does not parse', () => {
+    expect(readablePhone('')).toBe('');
+    expect(readablePhone('front desk')).toBe('front desk');
+    expect(readablePhone('555-0100')).toBe('555-0100');
   });
 });

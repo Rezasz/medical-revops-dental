@@ -1,7 +1,7 @@
 // The Inbox settings page's pure logic: how a promise target reads, the limits the server enforces (so the page says no
 // before it asks), callback ranges, and a team's key from its name. No React and no clock here.
 
-import type { CallbackHours, PromiseTarget, PromiseTargets, TeamCallbackHours, Weekday } from '@contracts';
+import { MACRO_PLACEHOLDERS, type CallbackHours, type MacroAction, type MacroInput, type PromiseTarget, type PromiseTargets, type TeamCallbackHours, type Weekday } from '@contracts';
 
 /** "HH:MM", 24 hours: the type the callback contract uses for a range's ends. */
 export type LocalTime = NonNullable<TeamCallbackHours['days'][Weekday]>[number][0];
@@ -53,6 +53,9 @@ const SLOT_MINUTES = 15;
 const QUARTER_ERROR = 'Use times on the quarter hour: :00, :15, :30 or :45.';
 const FORWARD_ERROR = 'Each range must end after it starts.';
 const OVERLAP_ERROR = 'Ranges on one day must not overlap.';
+// The server's cap on one day's ranges (callbacks/slots.ts: `z.array(range).max(24)`).
+export const MAX_RANGES_PER_DAY = 24;
+const COUNT_ERROR = `A day holds at most ${MAX_RANGES_PER_DAY} ranges.`;
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const onQuarter = (t: string): boolean => TIME.test(t) && minutesOf(t) % SLOT_MINUTES === 0;
@@ -60,8 +63,8 @@ const minutesOf = (t: string): number => Number(t.slice(0, 2)) * 60 + Number(t.s
 const timeOf = (minutes: number): LocalTime => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 
 /**
- * What the server would refuse in a week of callback ranges, by day, one sentence per day, in the order the server
- * checks: each range's times (on the quarter hour), then that it ends after it starts, then that no two overlap.
+ * What the server would refuse in a week of callback ranges, by day, one sentence per day: too many ranges in the day,
+ * then each range's times (on the quarter hour), then that it ends after it starts, then that no two overlap.
  * Ranges that touch (one ends when the next starts) are fine.
  */
 export function rangeErrors(days: TeamCallbackHours['days']): Partial<Record<Weekday, string>> {
@@ -76,6 +79,7 @@ export function rangeErrors(days: TeamCallbackHours['days']): Partial<Record<Wee
 }
 
 function dayProblem(ranges: readonly (readonly [LocalTime, LocalTime])[]): string | null {
+  if (ranges.length > MAX_RANGES_PER_DAY) return COUNT_ERROR;
   for (const [from, to] of ranges) {
     if (!onQuarter(from) || !onQuarter(to)) return QUARTER_ERROR;
     if (minutesOf(from) >= minutesOf(to)) return FORWARD_ERROR;
@@ -136,4 +140,96 @@ export function hoursPayload(draft: CallbackHours, teamKeys: readonly string[]):
     teams[key] = { days, per_slot: team.per_slot };
   }
   return { teams, lead_minutes: draft.lead_minutes };
+}
+
+// ───────── macros ─────────
+
+/** The server's limits (macros/store.ts), so the page says no before it asks. */
+export const MACRO_LIMITS = { macros: 50, title: 60, body: 1600, actions: 5, note: 1000 } as const;
+
+/** The words of an action list, e.g. "Add label Balance · Assign to me · Resolve". A note's text never shows in the list. */
+export function actionWords(actions: readonly MacroAction[], names: { labels: Record<string, string>; teams: Record<string, string> }): string {
+  const label = (key: string): string => names.labels[key] ?? `${key} (deleted)`;
+  const team = (key: string): string => names.teams[key] ?? `${key} (deleted)`;
+  return actions
+    .map((a) => {
+      switch (a.type) {
+        case 'add_label':
+          return `Add label ${label(a.label)}`;
+        case 'remove_label':
+          return `Remove label ${label(a.label)}`;
+        case 'set_team':
+          return a.team === null ? 'Take off its team' : `Move to team ${team(a.team)}`;
+        case 'assign_to_me':
+          return 'Assign to me';
+        case 'set_priority':
+          return `Set priority ${a.priority}`;
+        case 'add_note':
+          return 'Add a note';
+        case 'resolve':
+          return 'Resolve';
+      }
+    })
+    .join(' · ');
+}
+
+/** A reply on one line: white space collapsed, cut with an ellipsis at `max` characters. */
+export function bodyPreview(body: string, max = 90): string {
+  const line = body.replace(/\s+/g, ' ').trim();
+  return line.length <= max ? line : `${line.slice(0, max - 1)}…`;
+}
+
+/** `insert` in place of the selection (given either way round, clamped to the text); the caret goes after it. */
+export function insertAt(text: string, selStart: number, selEnd: number, insert: string): { text: string; caret: number } {
+  const a = Math.min(Math.max(Math.min(selStart, selEnd), 0), text.length);
+  const b = Math.min(Math.max(Math.max(selStart, selEnd), 0), text.length);
+  return { text: text.slice(0, a) + insert + text.slice(b), caret: a + insert.length };
+}
+
+/** The ids with `id` one place earlier (-1) or later (1); the same order when it is at that end or not in the list. */
+export function moveId(ids: number[], id: number, by: -1 | 1): number[] {
+  const from = ids.indexOf(id);
+  const to = from + by;
+  if (from === -1 || to < 0 || to >= ids.length) return [...ids];
+  const next = [...ids];
+  next.splice(from, 1);
+  next.splice(to, 0, id);
+  return next;
+}
+
+const PLACEHOLDER_NAMES: readonly string[] = MACRO_PLACEHOLDERS;
+
+/** The first thing the server would refuse in a macro, in words and in the order a person fixes them; null when it is within every limit. */
+export function macroProblem(m: MacroInput): string | null {
+  const title = m.title.trim();
+  if (title === '' || title.length > MACRO_LIMITS.title) return `Give the macro a title of up to ${MACRO_LIMITS.title} characters.`;
+  if (m.body.length > MACRO_LIMITS.body) return 'The reply is too long: 1,600 characters at most.';
+  if ([...m.body.matchAll(/\{([^{}]*)\}/g)].some((x) => !PLACEHOLDER_NAMES.includes(x[1]!))) return 'The reply has a placeholder that does not exist. Add them with the buttons.';
+  if (m.actions.length > MACRO_LIMITS.actions) return `A macro holds at most ${MACRO_LIMITS.actions} actions.`;
+  if (m.body.trim() === '' && m.actions.length === 0) return 'Write a reply or add at least one action.';
+  for (const a of m.actions) {
+    if (a.type === 'add_note' && (a.body.trim() === '' || a.body.length > MACRO_LIMITS.note)) return 'A note needs 1 to 1,000 characters.';
+  }
+  if (m.actions.some((a) => (a.type === 'add_label' || a.type === 'remove_label') && a.label === '')) return 'Pick a label for each label action.';
+  const resolveAt = m.actions.findIndex((a) => a.type === 'resolve');
+  if (resolveAt !== -1 && (resolveAt !== m.actions.length - 1 || m.body.trim() !== '')) return 'Resolve has to be the last action, and a macro that resolves has no reply.';
+  return null;
+}
+
+/** The words for the codes the macro routes answer a save with; null for a code this page has no words for (the server's own text then shows). */
+export function macroSaveError(code: string): string | null {
+  switch (code) {
+    case 'macro_exists':
+      return 'Another macro already has that title.';
+    case 'macros_full':
+      return `There are ${MACRO_LIMITS.macros} macros, the most there can be. Delete one first.`;
+    case 'unknown_label':
+      return 'A label in this macro no longer exists. Pick another.';
+    case 'unknown_team':
+      return 'A team in this macro no longer exists. Pick another.';
+    case 'not_found':
+      return 'That macro is already gone. The list has been refreshed.';
+    default:
+      return null;
+  }
 }

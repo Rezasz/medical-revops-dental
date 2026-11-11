@@ -1,7 +1,9 @@
-import type { Channel, TimelineEntry } from '@contracts';
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import type { Channel, InboxItem, TimelineEntry } from '@contracts';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { api, errorMessage } from '../../lib/api';
 import { Button, Field, Notice } from '../../ui';
+import { MacroMenu } from './MacroMenu';
+import { withReply } from './macro-model';
 import { canReply, createRefKeeper, decisionNotice, replyLength, replyLimit, replyPlaceholder, sendOnce } from './model';
 
 /** The counter appears from this share of the limit. */
@@ -16,16 +18,18 @@ type Tab = 'reply' | 'note';
  * Where the thread's composer goes: nothing on an operations item for the owner, a read-only line for them on a patient
  * conversation, else the composer (Reply where the channel takes one, and Private note on both kinds).
  */
-export function ThreadComposer({ conversation: c, readOnly, onEntry, onSent }: {
+export function ThreadComposer({ conversation: c, readOnly, onEntry, onSent, onItem }: {
   conversation: { id: number; kind: 'patient' | 'operations'; title: string; channel: Channel | null; patient_id: string | null };
   readOnly: boolean;
   onEntry: (entry: TimelineEntry) => void;
   onSent: () => void;
+  /** the conversation as a macro left it: the header and the list card update from it. Optional so a caller that never applies one (the render test) need not pass it. */
+  onItem?: (item: InboxItem) => void;
 }) {
   if (readOnly) return c.kind === 'operations' ? null : <div className="ib-composer ib-composer--note">Read only. Sign in as a staff member to reply.</div>;
   const reply = canReply(c) && c.channel !== null ? { id: c.id, title: c.title, channel: c.channel, patient_id: c.patient_id } : null;
   return (
-    <Composer key={c.id} id={c.id} reply={reply} noReplyHint={c.kind === 'patient' && reply === null} onEntry={onEntry} onSent={onSent} />
+    <Composer key={c.id} id={c.id} reply={reply} noReplyHint={c.kind === 'patient' && reply === null} onEntry={onEntry} onSent={onSent} onItem={onItem} />
   );
 }
 
@@ -33,7 +37,7 @@ export function ThreadComposer({ conversation: c, readOnly, onEntry, onSent }: {
  * The composer: the Reply and Private note tabs. Both panels stay mounted while the other is shown, so words and a
  * send's reference survive a switch.
  */
-export function Composer({ id, reply, noReplyHint, onEntry, onSent }: {
+export function Composer({ id, reply, noReplyHint, onEntry, onSent, onItem }: {
   id: number;
   /** null: no Reply tab (an operations item, or a channel that cannot take a reply) */
   reply: { id: number; title: string; channel: Channel; patient_id: string | null } | null;
@@ -42,9 +46,14 @@ export function Composer({ id, reply, noReplyHint, onEntry, onSent }: {
   onEntry: (entry: TimelineEntry) => void;
   /** a send that went out: the list's order and preview changed */
   onSent: () => void;
+  /** a macro was applied: the conversation as it is now */
+  onItem?: (item: InboxItem) => void;
 }) {
   const tabs: Tab[] = reply ? ['reply', 'note'] : ['note'];
   const [tab, setTab] = useState<Tab>(tabs[0]!);
+  // The reply's words live here, so a macro can put its reply in whichever tab is showing; `focusTick` returns the caret to the box.
+  const [replyText, setReplyText] = useState('');
+  const [focusTick, setFocusTick] = useState(0);
   const base = useId();
   const tabId = (t: Tab) => `${base}-${t}-tab`;
   const panelId = (t: Tab) => `${base}-${t}-panel`;
@@ -74,10 +83,22 @@ export function Composer({ id, reply, noReplyHint, onEntry, onSent }: {
           </button>
         ))}
         {noReplyHint && <span className="ib-compose-hint small muted">This channel can&apos;t take a reply.</span>}
+        <MacroMenu
+          conversationId={id}
+          onApplied={({ item, reply: filled }) => {
+            onItem?.(item);
+            // A reply only comes back for a conversation that takes one, so the Reply tab is there to show.
+            if (filled !== null && reply) {
+              setReplyText((existing) => withReply(existing, filled));
+              setTab('reply');
+              setFocusTick((n) => n + 1);
+            }
+          }}
+        />
       </div>
       {reply && (
         <div id={panelId('reply')} role="tabpanel" aria-labelledby={tabId('reply')} className="ib-compose-panel" hidden={tab !== 'reply'}>
-          <ReplyPanel conversation={reply} onEntry={onEntry} onSent={onSent} />
+          <ReplyPanel conversation={reply} text={replyText} setText={setReplyText} focusTick={focusTick} onEntry={onEntry} onSent={onSent} />
         </div>
       )}
       <div id={panelId('note')} role="tabpanel" aria-labelledby={tabId('note')} className="ib-compose-panel" hidden={tab !== 'note'}>
@@ -145,17 +166,23 @@ function NotePanel({ id, onEntry }: { id: number; onEntry: (entry: TimelineEntry
 }
 
 /** The Reply tab: a textarea, a subject on email, and Send, which goes through the server's send gate. */
-function ReplyPanel({ conversation, onEntry, onSent }: {
+function ReplyPanel({ conversation, text, setText, focusTick, onEntry, onSent }: {
   conversation: { id: number; title: string; channel: Channel; patient_id: string | null };
+  text: string;
+  setText: (text: string) => void;
+  /** counts up when a macro filled the box: the caret goes back to it */
+  focusTick: number;
   onEntry: (entry: TimelineEntry) => void;
   onSent: () => void;
 }) {
   const { id, channel } = conversation;
-  const [text, setText] = useState('');
   const [subject, setSubject] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'warn' | 'error'; text: string } | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (focusTick > 0) field.current?.focus();
+  }, [focusTick]);
   // One reference per attempt: kept while a send got no answer, replaced by any answer.
   const refs = useMemo(() => createRefKeeper(), []);
 

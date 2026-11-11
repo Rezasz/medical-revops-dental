@@ -53,6 +53,10 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'knowledge.update': 'Edited a knowledge document',
   'knowledge.review': 'Marked a document reviewed',
   'knowledge.delete': 'Deleted a knowledge document',
+  'macro.create': 'Added a macro',
+  'macro.update': 'Edited a macro',
+  'macro.delete': 'Deleted a macro',
+  'macro.reorder': 'Reordered macros',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */

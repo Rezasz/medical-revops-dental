@@ -82,6 +82,7 @@ export const EVENT_TEXT: Record<string, (e: EventRow, names: NameLookup) => stri
   label_added: (e, names) => `Label added: ${names.label(str(e, 'label') ?? '') ?? 'a label'}`,
   label_removed: (e, names) => `Label removed: ${names.label(str(e, 'label') ?? '') ?? 'a label'}`,
   note: () => 'Note added',
+  macro: () => 'Applied a macro',
   draft: () => 'Draft created',
   draft_settled: (e) => (str(e, 'state') === 'sent' ? 'Draft sent' : 'Draft discarded'),
   promise: (e) => (str(e, 'kind') === null ? 'Promise cleared' : `Promise set: ${promiseWords(str(e, 'kind'))}`),

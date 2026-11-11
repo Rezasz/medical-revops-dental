@@ -73,7 +73,20 @@ function MemberList({ team }: { team: TeamView }) {
   );
 }
 
-function MembersEditor({ team, staff, onSaved, onCancel }: { team: TeamView; staff: StaffRow[]; onSaved: () => void; onCancel: () => void }) {
+function MembersEditor({
+  team,
+  staff,
+  staffReady,
+  onSaved,
+  onCancel,
+}: {
+  team: TeamView;
+  staff: StaffRow[];
+  /** The staff list has loaded without error. Until then Save is off: an empty list would save a team with no members. */
+  staffReady: boolean;
+  onSaved: () => void;
+  onCancel: () => void;
+}) {
   // staff id → is lead; a member that is not in the list of active staff cannot be kept (the server refuses it).
   const [picked, setPicked] = useState(() => new Map(team.members.map((m) => [m.staff_id, m.is_lead])));
   const active = staff.filter((s) => s.active);
@@ -123,7 +136,7 @@ function MembersEditor({ team, staff, onSaved, onCancel }: { team: TeamView; sta
       {gone.length > 0 && <p className="muted small">Staff who are no longer active come off the team when you save.</p>}
       {save.error && <Notice tone="error">{save.error}</Notice>}
       <div className="btn-row">
-        <Button small busy={save.busy} onClick={() => void save.run()}>
+        <Button small busy={save.busy} disabled={!staffReady} onClick={() => void save.run()}>
           Save members
         </Button>
         <Button small variant="ghost" onClick={onCancel}>
@@ -136,7 +149,7 @@ function MembersEditor({ team, staff, onSaved, onCancel }: { team: TeamView; sta
 
 type Mode = 'view' | 'rename' | 'members' | 'delete';
 
-function TeamCard({ team, staff, onChanged }: { team: TeamView; staff: StaffRow[]; onChanged: () => void }) {
+function TeamCard({ team, staff, staffReady, onChanged }: { team: TeamView; staff: StaffRow[]; staffReady: boolean; onChanged: () => void }) {
   const [mode, setMode] = useState<Mode>('view');
   const [name, setName] = useState(team.name);
   const rename = useAction(async () => {
@@ -213,7 +226,7 @@ function TeamCard({ team, staff, onChanged }: { team: TeamView; staff: StaffRow[
           </div>
         </div>
       )}
-      {mode === 'members' && <MembersEditor team={team} staff={staff} onSaved={done} onCancel={() => setMode('view')} />}
+      {mode === 'members' && <MembersEditor team={team} staff={staff} staffReady={staffReady} onSaved={done} onCancel={() => setMode('view')} />}
       {mode === 'delete' && (
         <div className="stack">
           <Notice tone="warn">Delete “{team.name}”? Resolved conversations keep their history but lose this team. Scenarios that hand to it will show as missing on the board.</Notice>
@@ -247,7 +260,7 @@ export function TeamsSection({ onChanged }: { onChanged: () => void }) {
       {!teams.data && !teams.error && <Spinner />}
       {teams.data && teams.data.length === 0 && <Empty>No teams yet. Add the first one below.</Empty>}
       <div className="is-teams">
-        {teams.data?.map((t) => <TeamCard key={`${t.id}:${t.name}:${t.members.map((m) => `${m.staff_id}${m.is_lead ? '*' : ''}`).join(',')}`} team={t} staff={staff.data ?? []} onChanged={changed} />)}
+        {teams.data?.map((t) => <TeamCard key={`${t.id}:${t.name}:${t.members.map((m) => `${m.staff_id}${m.is_lead ? '*' : ''}`).join(',')}`} team={t} staff={staff.data ?? []} staffReady={staff.data !== null && staff.error === null} onChanged={changed} />)}
       </div>
       <AddTeam onAdded={changed} />
     </div>

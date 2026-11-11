@@ -219,7 +219,17 @@ export function Thread({ id, backTo, split, readOnly, meId, now, onChanged, reco
           {...(readOnly ? {} : { draft: { conversationId: c.id, channel: c.channel, onEntry: addEntry, onRefresh: () => void thread.refresh(), onSent: onChanged } })}
         />
 
-        <ThreadComposer conversation={c} readOnly={readOnly} onEntry={addEntry} onSent={onChanged} />
+        <ThreadComposer
+          conversation={c}
+          readOnly={readOnly}
+          onEntry={addEntry}
+          onSent={onChanged}
+          onItem={(item) => {
+            thread.applyItem(item);
+            void thread.refresh();
+            onChanged();
+          }}
+        />
       </section>
       {record}
     </>
