@@ -3,7 +3,7 @@ status: active
 phase: FD · M3b (the assistant); M3a done but its manual run (the LLM key)
 next: FD-39, FD-41, FD-38, FD-115 implement ‖ FD-109 SEC review → FD-93 · consult 26 at FD-39's hand-back
 tests: full gate 21 green: main 1e76553's code tree (FD-114's re-review gate on 416e948) · server 1439 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 164/164 (2026-11-11 19:18) · M3a plants 374/374 (17:16)
-updated: 2026-11-11 19:25 +04
+updated: 2026-11-11 19:31 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -42,17 +42,20 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   - **PM consult 25** (`a654f685f473ba203`, from 18:58; efficiency and the 6-slot queue): the queue from FD-113's
     merge, briefs for the new wave (FD-115 at least), the test-rig task, batching → `consult-25.md`.
   - **FD-39** (knowledge documents and retrieval, std, M3b; the critical path to FD-40 and FD-43): implement from
-    19:25 (implementer, opus, high) in `fd-39` on `task/fd-39` from `d661ecd`; `brief.md` (original `.pm.md`; 20
-    of 25 plants listed) → `report.md`. Review: reviewer, opus, high. PM consult 26 at its hand-back.
+    19:25 (implementer, opus, high; `ab893e7599087bc91`) in `fd-39` from `d661ecd`; `brief.md` (original `.pm.md`;
+    20 of 25 plants listed) → `report.md`. Review: reviewer, opus, high. PM consult 26 at its hand-back.
   - **FD-41** (teams, labels, routing, reply-time promises and callback hours, std, M3b): implement from 19:25
-    (implementer, sonnet, high) in `fd-41` from `d661ecd`; `brief.md` (10 of 12 plants) → `report.md`. Review:
-    reviewer, sonnet, high.
-  - **FD-38** (the Guardrails screen, std, M3b): implement from 19:25 (implementer, opus, high) in `fd-38` from
-    `d661ecd`; `brief.md` (15 of 19 plants; the try limit on `@fastify/rate-limit`, 429 `rate_limited`) →
+    (implementer, sonnet, high; `a5318767ed2636b15`) in `fd-41` from `d661ecd`; `brief.md` (10 of 12 plants) →
     `report.md`. Review: reviewer, sonnet, high.
+  - **FD-38** (the Guardrails screen, std, M3b): implement from 19:25 (implementer, opus, high;
+    `a6d8d19fbf39e8aac`) in `fd-38` from `d661ecd`; `brief.md` (15 of 19 plants; the try limit on
+    `@fastify/rate-limit`, 429 `rate_limited`) → `report.md`. Review: reviewer, sonnet, high.
   - **FD-115** (a later hand-off never moves an unanswered emergency off its team or below urgent, std, M3b):
-    implement from 19:25 (implementer, sonnet, high) in `fd-115` from `d661ecd`; `brief.md` (8 of 10 plants) →
-    `report.md`. Review: reviewer, sonnet, high.
+    implement DONE 19:31 (`report.md`; `7a58b97` on `d661ecd`; gate 1450 passed | 3 todo, tests 8, web 164).
+    Review from 19:31 (reviewer, sonnet, high; `review-brief.md` filled; no merge-in, main's code unchanged) →
+    `review.md`.
+  - Load sampler `bqkng4876` (19:27, 2 h cap): the real 5-agent wave, 1 s samples →
+    `.agents/loadtest/wave-samples.csv` (summarise with `scratchpad/load/report.py`'s columns).
   - **Queue** (PM consult 25): FD-93 (SEC; gp, opus, high) takes FD-109's slot once FD-109 merges and its full
     gate is green; FD-44 may start then too (consult 26 briefs it with FD-40, FD-37 and FD-94). Priority: FD-39 >
     FD-109 > FD-115 > FD-41 > FD-93 > FD-38. Std fix rounds: the implementer's model at high; a std task's missed
@@ -179,7 +182,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-109 | Emergency path: the classifier behind a code card; the 911 past rule 3's conversion and the reply cap | review | 2026-11-11 17:08 | |
 | FD-113 | Dataset tests inside the timeout: one generation or boot per test; mock reads byte-identical | done | 2026-11-11 17:18 | 2026-11-11 19:09 |
 | FD-114 | Promises after a hand-off: a later hand-off's own clock; an unanswered emergency keeps its first reply | done | 2026-11-11 17:26 | 2026-11-11 19:20 |
-| FD-115 | A later hand-off never moves an unanswered emergency off its team or below urgent | active | 2026-11-11 19:25 | |
+| FD-115 | A later hand-off never moves an unanswered emergency off its team or below urgent | review | 2026-11-11 19:25 | |
 | FD-94 | Macros | todo | | |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | todo | | |
 | FD-45 | Workflows pages with live diagrams | todo | | |
@@ -236,11 +239,8 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 - Open, detail in the archive ("Moved 2026-11-11 12:05"): FD-106's re-review N2 for FD-64 (the next edit of
   `gate/scan.test.ts`); FD-110's review minors: m1 closed (PM consult 20, a dry-run limit); m2, m4 and m5 to FD-109
   (plan `463cd91`); m3 for the next edit of `playground/sessions.ts`, else FD-89.
-- 2026-11-11 · FD-42's review minors (`.agents/FD-42/review.md`), for FD-105 (the next task on `suites/`), else FD-89:
-  m2, deleting a suite whose run is on writes no `test_run.stop` audit row (`suites/routes.ts:219-220`); m3, the suite
-  view lists no cases outside edit mode (`SuiteDetail.tsx:349-354`); m4, "Handoff team" comes before the action
-  pickers (`CaseEditor.tsx:89`). m5 is an observation (a timed-out case frees its worker when `runDry` honours the
-  abort; the engine's 60 s bounds it), closed.
+- 2026-11-11 · FD-42's review minors m2-m4 (`.agents/FD-42/review.md`; detail in the archive, "Moved 2026-11-11
+  19:26"): FD-105, the next task on `suites/`, else FD-89.
 - Older open follow-ups: see Decisions, first bullet.
 - FD-88: before any real email provider, a guard so a reply quoting the practice's 911 (or an emergency's `Re:`
   subject) is not a new emergency (plan `57267b2`, PM consult 23).

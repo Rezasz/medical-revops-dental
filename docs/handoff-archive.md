@@ -2,6 +2,14 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 19:26
+From HANDOFF's Follow-ups, open (a pointer stays there):
+- 2026-11-11 · FD-42's review minors (`.agents/FD-42/review.md`), for FD-105 (the next task on `suites/`), else FD-89:
+  m2, deleting a suite whose run is on writes no `test_run.stop` audit row (`suites/routes.ts:219-220`); m3, the suite
+  view lists no cases outside edit mode (`SuiteDetail.tsx:349-354`); m4, "Handoff team" comes before the action
+  pickers (`CaseEditor.tsx:89`). m5 is an observation (a timed-out case frees its worker when `runDry` honours the
+  abort; the engine's 60 s bounds it), closed.
+
 ## Moved 2026-11-11 19:25
 At PM consult 25's dispatch: consult 24's decision line (FD-114 merged), the FD-115 follow-up (now a task), the queue from consults 22 and 23, and the merges before FD-113:
 - 2026-11-11 18:45 · PM consult 24 (`consult-24.md`): FD-114's note 1, yes: an unanswered emergency keeps the urgent
