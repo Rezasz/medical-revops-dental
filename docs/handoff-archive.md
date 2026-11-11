@@ -35,6 +35,11 @@ From HANDOFF's In flight and Decisions, superseded:
     relaxed; at most 3 build-running agents.
   - Charter `.agents/PM/charter.md`. Its state and decision log are in `.agents/PM/`. The plan's Orchestration section
     says so (amended 00:42).
+From HANDOFF's In flight (17:09; the Decisions lines for consults 22, 23 and consultant 3 cover it):
+  - **Consults done** (16:32-16:50): PM 22 (`consult-22.md`: amendments `64ef0bd`, T1 `f4a474d`, FD-109's decision
+    12); consultant 3 (`consult-3.md`: plan `cdc0ed3`, FD-109's briefs H-L; text M into `docs/demo-1.md` at
+    FD-109's merge, after text E); PM 23 (`consult-23.md`: FD-42's finish; FD-114's briefs gain an off thread,
+    plant 15, bound 15 of 15; plan `57267b2`).
 
 ## Moved 2026-11-11 16:37
 From HANDOFF's In flight, superseded entries:

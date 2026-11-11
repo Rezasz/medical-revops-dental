@@ -3,7 +3,7 @@ status: active
 phase: FD · M3a, the Demo 1 path (Today v1, the dry run, the waitlist fill)
 next: M3a plants ‖ FD-42 review → fix 1 ‖ consultant 2 and PM consult 22 → FD-109 and FD-113 at the plants' ends → FD-42 merge → FD-114 or FD-39
 tests: full gate 20 (M3a) green at 3c9ee1a (= 035fc9f's code) · server 1384 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 161/161 (2026-11-11 15:29)
-updated: 2026-11-11 16:57 +04
+updated: 2026-11-11 17:08 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -33,31 +33,29 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 - **Main is green: full gate 20, the M3a full gate, passed at 15:29** on `3c9ee1a`, FD-111's merge-in, whose whole
   code tree main's `035fc9f` carries (`.agents/full-gate-20.log`: server 1384 passed | 3 todo, tests 8 (smoke 2, e2e
   6), web 161).
-- **In flight** (3 of 3 build slots: FD-42, and the M3a gate's plants on two worktrees):
+- **In flight** (3 of 3 build slots: FD-109, the M3a plants' first half, FD-42's merge after it):
+  - **FD-109** (the assistant's emergency path and the send gate, SEC, M3b): implement from 17:08
+    (general-purpose, opus, xhigh; `aafdd81cec51cf50b`) in `.claude/worktrees/fd-109` on `task/fd-109` from main
+    `0a2c7d0` (T1 in): `FD-109/brief.md` (decision 12; items 8, 8b, 8c, each its own commit; plants 1-25) → report
+    as text → `report.md`; then its review (gp, opus, high, with plants; `review-brief.md`), up to 2 fix rounds.
   - **FD-42** (assistant test suites, M3b): re-review 1 APPROVED (16:35, `rereview1.md`, gate green) with p6
     missed → PM consult 23 → the orchestrator's finish `8f0e1a4` (the reviewer's test; red under p6 in
     `finish-red.log`; 3.3 s alone; FAR 12/12): p6 caught, 6 of 6. After both plants worktrees are green: merge
     main in (T1), gate under the lock (expect server 1412 | 3 todo, tests 8, web 164), squash (`finish-brief.md`,
     "Then the merge"); then the nav.test.ts reshape; then FD-114 in this slot.
-  - **The M3a gate's plants** (PM consults 17 and 19), from 15:31 on FD-111's merge `035fc9f`, the gate's commit, no
+  - The M3a gate's plants** (PM consults 17 and 19), from 15:31 on FD-111's merge `035fc9f`, the gate's commit, no
     lock: `bash .agents/M3a/plants-gate.sh <worktree> 035fc9f <files…>` per worktree (resumable; pause with `touch
     .agents/M3a/plants-gate.pause`) → `.agents/FD-36/milestone-gate.log`, per-file `.agents/M3a/gate-<file>.log`.
     Split by the pre-run's minutes (209.7 in all): `plants-pre` `actions gate patients connectors mock whatsapp
     guardrails migrations` (104), `plants-b` `crm assistant passwords channels integrations inbox staff audit`
-    (105). Bound: every plant caught (374; consult 18's per-file exception stands). A miss on live code, or a
-    `broken: baseline red` row, goes to a consult. Green: FD-36's row turns done, both worktrees are removed, M3a
-    waits only on the manual run (the LLM key).
-  - **Queue** (PM consult 22 §1): FD-109 at the first plants worktree's end (gp, opus, xhigh, SEC;
-    `FD-109/brief.md` with decision 12 and items 8, 8b, 8c; T1 `f4a474d` is on main); FD-113 at the second
-    (implementer, sonnet, high). Slot priority FD-39 > FD-114 > FD-41 > FD-93: FD-114 (rule C, briefs amended
-    twice) takes FD-42's slot; FD-39 (implementer, opus, high) needs FD-42 merged, the reshape and FD-113 merged;
-    FD-41 (implementer, sonnet, high) needs FD-42 and the reshape; FD-93 (gp, opus, high, SEC) after FD-109
-    merges. Never together: FD-37 and FD-39, FD-38 and FD-93, FD-39 and FD-113. Briefs keep `{{MAIN}}` etc.;
-    originals to `*.pm.md`.
-  - **Consults done** (16:32-16:50): PM 22 (`consult-22.md`: amendments `64ef0bd`, T1 `f4a474d`, FD-109's decision
-    12); consultant 3 (`consult-3.md`: plan `cdc0ed3`, FD-109's briefs H-L; text M into `docs/demo-1.md` at
-    FD-109's merge, after text E); PM 23 (`consult-23.md`: FD-42's finish; FD-114's briefs gain an off thread,
-    plant 15, bound 15 of 15; plan `57267b2`).
+    (105). Bound: every plant caught (374; consult 18's per-file exception stands). `plants-b` all done 17:08, 163
+    of 163 caught. A miss on live code, or a `broken: baseline red` row, goes to a consult. Green: FD-36's row
+    turns done, both worktrees are removed, M3a waits only on the manual run (the LLM key).
+  - Queue** (PM consult 22 §1): FD-113 at the first half's end (implementer, sonnet, high). Slot priority FD-39 >
+    FD-114 > FD-41 > FD-93: FD-114 (rule C, briefs amended twice) takes FD-42's slot; FD-39 (implementer, opus,
+    high) needs FD-42 merged, the reshape and FD-113 merged; FD-41 (implementer, sonnet, high) needs FD-42 and the
+    reshape; FD-93 (gp, opus, high, SEC) after FD-109 merges. Never together: FD-37 and FD-39, FD-38 and FD-93,
+    FD-39 and FD-113. Briefs keep `{{MAIN}}` etc.; originals to `*.pm.md`.
   - Watchdog `bes7ufz58` (15:33, cap 5 h): `bash .agents/watchdog.sh` wakes on a 45-minute stall of a task in
     `.agents/watch.list` (`42`). Edit the list as tasks start and merge; restart it after a restart or at its cap.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
@@ -173,7 +171,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-42 | Test cases and suites | review | 2026-11-11 14:33 | |
 | FD-43 | Language switch gated by detector coverage and a passing suite | todo | | |
 | FD-93 | Guardrail lexicon pass (FD-27 carry-overs) | todo | | |
-| FD-109 | Emergency path: the classifier behind a code card; the 911 past rule 3's conversion and the reply cap | todo | | |
+| FD-109 | Emergency path: the classifier behind a code card; the 911 past rule 3's conversion and the reply cap | active | 2026-11-11 17:08 | |
 | FD-113 | Dataset tests inside the timeout: one generation or boot per test; mock reads byte-identical | todo | | |
 | FD-114 | Promises after a hand-off: a later hand-off's own clock; an unanswered emergency keeps its first reply | todo | | |
 | FD-94 | Macros | todo | | |
