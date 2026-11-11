@@ -3,7 +3,7 @@ status: active
 phase: FD · M3b (the assistant); M3a done but its manual run (the LLM key)
 next: FD-39 review → merge → FD-37, FD-40 ‖ FD-94 implement ‖ FD-44, FD-93 implement (SEC)
 tests: main 5b5e219 green (full gate 23 on 4eb6e19, FD-109's fix 1, the same code tree) · server 1489 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 181
-updated: 2026-11-12 03:39 +04
+updated: 2026-11-12 03:50 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -40,10 +40,12 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   - **FD-93** (the guardrail lexicon pass, FD-27's carry-overs; SEC, M3b): implement from 03:37 (gp, opus,
     high; `ad13a69589ec9493d`) in `fd-93` from `5b5e219`; `brief.md` (consult 26 refreshed its neighbours;
     original `.pm.md`) → `report.md`. Review: gp, opus, high, full, with plants.
-  - **FD-39** (knowledge documents and retrieval, std, M3b; the critical path to FD-40 and FD-43): implement
-    DONE 02:58 (`report.md`; tip `6daf073` on `d661ecd`; migration 020; gate 1461 passed | 3 todo, web 167).
-    Merge-in `a6bd3eb` (FD-115, FD-38; both audit lists kept, FD-38's line first; `mergein-check.log`). Review
-    from 03:07 (reviewer, opus, high; `ae071a78eb8581f64`) → `review.md`.
+  - **FD-39** (knowledge documents and retrieval, std, M3b; the critical path to FD-40 and FD-43): review
+    APPROVED 03:48 (`review.md`; 24 of 25 plants, the held-out plant 8 missed; minors to Follow-ups). Close:
+    the ready test green 9 of 9 and red under plant 8 by hand (`close-{green,red}.log`), committed `f1d94f7`;
+    merge-in `4b646d8` (main `53b81a2`: FD-41, FD-109; no conflict); close gate from 03:50 (`close-gate.sh` →
+    `close-gate.log`, shell `b9596hor2`), which stands as full gate 24. Then the squash merge
+    (`squash-msg.txt`), then FD-37 and FD-40.
   - **FD-94** (macros, std, M3b): implement DONE 03:38 (`report.md`; tip `7ffbc29` on `ca052a2`; migration
     021; FD-41's m1 and m2 in their own commits; gate 1497 passed | 3 todo, web 194). Merge-in `417e1ba`
     (FD-109). Review from 03:39 (reviewer, sonnet, high; `a62cb27dcdf6330fc`; it plants m2, proved only live)
@@ -238,15 +240,16 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 - Open, detail in the archive ("Moved 2026-11-12 03:31"): FD-88's guard against a reply that quotes the 911 (before
   any real email provider); FD-113's minor 2 (two `actions/run.test.ts` tests at 3.5 s alone, the first suspects of
   a gate timeout); FD-115's two (Today's reason for a held emergency: FD-58; ⌘K proposals under the hold: FD-60).
-- 2026-11-12 · FD-38's review minors (`.agents/FD-38/review.md`): M1 a sign-off's span can land on an earlier copy
-  of the name (the last occurrence would change decision 3: PM); M2 nothing pins the page's copy of the
-  blocked_reply text (ready test in `review-scratch/`, for the next task on guardrails or `messages.ts`); M3 "goes
-  to Front Office" holds only with no scenario (the plan's copy: PM).
-- 2026-11-12 · FD-41's review minors (`.agents/FD-41/review.md`): m1 the page allows 25 callback ranges a day, the
-  server 24; m2 Save members stays live while staff load or fail, and saves an empty team: both in FD-94's dispatch
-  (the next task on `features/inbox-settings/`), else FD-89. m3 the scenario chips link to
-  `/assistant/scenarios/<key>`: FD-37's `:key` route serves them (its dispatch says so). m4-m7: accepted (detail in
-  the review).
+- 2026-11-12 · FD-38's review minors (`.agents/FD-38/review.md`): M1 (a sign-off's span on an earlier copy of
+  the name) and M3 ("goes to Front Office" only with no scenario) for PM consult 27; M2's ready test
+  (`review-scratch/`) with the next task on guardrails or `messages.ts`.
+- 2026-11-12 · FD-41's review minors (`.agents/FD-41/review.md`): m1 and m2 are fixed in FD-94 (`8c6f6f9`,
+  `bcd7250`), closed at its merge; m3 is in FD-37's dispatch; m4-m7 accepted.
+- 2026-11-12 · FD-39's review minors (`.agents/FD-39/review.md`): M1 a PUT with no change resets `reviewed_at`
+  with no audit row (record `knowledge.review`; `routes.test.ts:295`'s comment is wrong) and M2
+  `REVIEW_EVERY_DAYS` is unused: the next task on `server/src/knowledge/`, else FD-89. M3 one document's title
+  can fill all three passages (a cap per document changes the contract): PM consult 27. M4 the assistant tabs
+  highlight only an exact path: in FD-37's dispatch (its `/assistant/scenarios/:key` needs it too).
 
 ## Needs you
 - [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and
@@ -288,11 +291,9 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   consult 26's (full line: archive, "Moved 2026-11-12 03:10").
 - 2026-11-12 02:45 · Agents hit the account's weekly limit at 19:43, so build slots step back from 6 to 5 (the
   user's 18:56 rule). The user, 02:43: "move ahead": the stopped agents resume from their saved context.
-- 2026-11-12 03:01 · PM consult 26 (`.agents/PM/consult-26.md`; plan `5f02df9`): briefs for FD-94, FD-44 (SEC),
-  FD-40 and FD-37; triggers in In flight, Queue. 5 slots (the weekly limit); every std stage of the wave on sonnet
-  high, FD-40 and FD-37 ruled exceptions to the opus floor (tokens bind; their contracts list every interface and
-  test). FD-94's apply is staff-only through `inbox/actions.ts`; FD-40 depends on FD-41; FD-44 rebuilds an
-  unreadable caps map from its cadences (FD-16's re-review D), and its hint drops a deleted scenario.
+- 2026-11-12 03:01 · PM consult 26 (`.agents/PM/consult-26.md`; plan `5f02df9`): briefs for FD-94, FD-44, FD-40
+  and FD-37; its queue is In flight's; every std stage of the wave on sonnet high (full line: archive, "Moved
+  2026-11-12 03:50").
 - 2026-11-12 03:31 · Ruling (orchestrator): FD-109's B1 was brief decision 6's test-only touch-up of FD-42's suite
   tests, with the SEC reviewer's verified patch, so the orchestrator applied it with m1 as one test-only commit
   (`4eb6e19`) under the charter's ready-test rule, not by a fresh opus fixer (the implementer's context was 211K).

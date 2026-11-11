@@ -2,6 +2,23 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-12 03:50
+From HANDOFF's Follow-ups and Decisions, condensed there (FD-41's and FD-38's minors, PM consult 26's line):
+- 2026-11-12 · FD-41's review minors (`.agents/FD-41/review.md`): m1 the page allows 25 callback ranges a day, the
+  server 24; m2 Save members stays live while staff load or fail, and saves an empty team: both in FD-94's dispatch
+  (the next task on `features/inbox-settings/`), else FD-89. m3 the scenario chips link to
+  `/assistant/scenarios/<key>`: FD-37's `:key` route serves them (its dispatch says so). m4-m7: accepted (detail in
+  the review).
+- 2026-11-12 · FD-38's review minors (`.agents/FD-38/review.md`): M1 a sign-off's span can land on an earlier copy
+  of the name (the last occurrence would change decision 3: PM); M2 nothing pins the page's copy of the
+  blocked_reply text (ready test in `review-scratch/`, for the next task on guardrails or `messages.ts`); M3 "goes
+  to Front Office" holds only with no scenario (the plan's copy: PM).
+- 2026-11-12 03:01 · PM consult 26 (`.agents/PM/consult-26.md`; plan `5f02df9`): briefs for FD-94, FD-44 (SEC),
+  FD-40 and FD-37; triggers in In flight, Queue. 5 slots (the weekly limit); every std stage of the wave on sonnet
+  high, FD-40 and FD-37 ruled exceptions to the opus floor (tokens bind; their contracts list every interface and
+  test). FD-94's apply is staff-only through `inbox/actions.ts`; FD-40 depends on FD-41; FD-44 rebuilds an
+  unreadable caps map from its cadences (FD-16's re-review D), and its hint drops a deleted scenario.
+
 ## Moved 2026-11-12 03:37
 From HANDOFF's Resume here, finished or replaced (full gate 22's line, FD-109 before its merge, the old Next line):
 - **Main is green: full gate 22 passed at 03:12** on `b1cf9b3`, FD-41's close, whose code tree main `ca052a2` has
