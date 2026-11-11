@@ -273,7 +273,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-37 | Scenario editor with the @action picker | M3b | std | FD-36 | — |
 | FD-38 | Guardrails screen | M3b | std | FD-36 | — |
 | FD-39 | Knowledge documents and retrieval | M3b | std | FD-36, FD-42 | 020 |
-| FD-40 | Assistant setup screen and setup score | M3b | std | FD-36, FD-39, FD-42 | — |
+| FD-40 | Assistant setup screen and setup score | M3b | std | FD-36, FD-39, FD-41, FD-42 | — |
 | FD-41 | Teams, labels, routing, reply-time promises and callback hours | M3b | std | FD-36 | — |
 | FD-42 | Test cases and suites | M3b | std | FD-34 | 019 |
 | FD-43 | Language switch gated by detector coverage and a passing suite | M3b | std | FD-40, FD-42 | — |
@@ -7022,9 +7022,10 @@ export function applyMacro(deps: AppDeps, conversationId: number, macroId: numbe
   from `lib/template.ts`; else 400 `unknown_placeholder`); 0–5 actions, and a body or at least one action; a note
   1–1000; labels and teams must exist; `resolve` only last and only with an empty body (400 `resolve_with_reply`: send
   first, then resolve).
-- **Apply:** check everything first, then run nothing or all, in one transaction, through FD-14's core with the caller
-  as actor (one event per change; FD-23 keeps the promise): a deleted label or team → 409 `macro_stale`;
-  `assign_to_me` by the owner → 409 `not_staff`; `resolve` with a pending draft → 409 `pending_draft`. One `macro`
+- **Apply:** check everything first, then run nothing or all, in one transaction, through the inbox's own actions
+  (`inbox/actions.ts`) with the caller as actor (one event per change; FD-23 keeps the promise): a deleted label or
+  team → 409 `macro_stale`; `resolve` with a pending draft → 409 `pending_draft`. The route is
+  `requireStaffMember` like every inbox write (FD-100), so the owner cannot apply (PM consult 26). One `macro`
   event `{ macro_id }` ("{who} applied a macro"). `reply` is the body filled with `fillTemplate` — `first_name` from the
   linked patient (FD-18), the practice's name and phone (FD-3), `human_name` (FD-30), `my_first_name` from the staff row
   — or null when the body is empty or FD-25's `canReply` is false.
@@ -7511,7 +7512,10 @@ export const workflowHint: TurnHint;                     // FD-30's seam (decisi
     - none → 409 `preview_required`;
     - other settings or expired → 409 `preview_stale`;
     - `unavailable_fields` not empty → 409 `field_unavailable`.
-  - `PUT` writes a version and, in the same transaction, sets `outreach_batch_caps[key] = daily_cap`.
+  - `PUT` writes a version and, in the same transaction, sets `outreach_batch_caps[key] = daily_cap`; `seedWorkflows`
+    does the same for each cadence it writes. When the stored map cannot be read (the gate then holds every
+    workflow at 0), the write rebuilds it from every cadence's own `daily_cap`, never the gate's default (FD-16's
+    re-review D; PM consult 26).
   - Patterns 3 and 4 never contact a patient. For them `PUT` validates `settings` with the engine's schema (400
     `invalid_settings` with `issues`, `path` the param's name), writes a version, and needs no preview token whether on
     or off; `status: on` needs none; no batch cap is written; `POST …/preview` answers 409 `no_preview`. `GET …/:key`
@@ -7527,7 +7531,8 @@ export const workflowHint: TurnHint;                     // FD-30's seam (decisi
   - stop: → exited `stopped`.
   - A wrong state → 409 `run_state`.
 - **Hint.** `workflowHint` reads the latest `sent` step to the conversation within 14 days. It returns
-  `{ scenario_key: step.scenario_key ?? audience.reply_scenario, via: 'wf:<key>' }`, or null.
+  `{ scenario_key: step.scenario_key ?? audience.reply_scenario, via: 'wf:<key>' }`, or null, also when that
+  scenario no longer exists (FD-37 deletes unused scenarios; PM consult 26).
 - **Audit** (FD-5, target `workflow:<key>` or `run:<id>`):
 
   | Action | Detail keys | Label |
