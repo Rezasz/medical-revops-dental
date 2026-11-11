@@ -2,6 +2,20 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 09:20
+From HANDOFF's Follow-ups, still open:
+- 2026-11-11 · Two follow-ups from PM consult 2:
+  - FD-26 copies the WhatsApp-available rule from the channel registry's `whatsappReady`. Unify it in a public
+    registry method, updating FD-98's export tripwire and FD-106's member list on purpose (FD-83 or FD-89).
+  - The kind-B timing bounds are not yet measured on this server. The next task that edits one of those files
+    measures its bound, if it fails.
+- 2026-11-11 · FD-101 review minor, for the deploy (FD-88). On a database that has already finished a full sync,
+  rows stored before FD-101 keep their phone's old spelling until the next nightly full sync, or longer if that sync
+  fails. In that window a staff link set to `verified` stays verified.
+  - Deploy step: after deploying FD-101, run an admin full sync (`POST /api/crm/sync`, kind `full`).
+  - Before a real Dentrix install, re-check existing `verified` staff links. The mock's phones are already
+    canonical, so this install is unaffected.
+
 ## Moved 2026-11-11 08:53
 From HANDOFF's Follow-ups, still open:
 - 2026-11-11 · FD-108's review minors. They go to the next task that edits `server/src/mocks/eligibility/`, else FD-89:

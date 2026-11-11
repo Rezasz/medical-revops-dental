@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (inbox web, the assistant engine)
-next: FD-30 review 2b ‖ FD-34 re-review 2 ‖ FD-33 fix 1 → re-review 1 → FD-30 merge, gate 17 → FD-32 merge → FD-34 → FD-33 merges → FD-31 → FD-35
+next: full gate 17 ‖ FD-33 re-review 1 → FD-32 merge → FD-31 ‖ FD-34 merge → FD-110 → FD-33 merge → PM consult (4 merges) → FD-35
 tests: main · full gate 16 at cb973fc · server 1184 passed | 3 todo · web 146/146 · smoke 2/2 (2026-11-11 05:10)
-updated: 2026-11-11 09:12 +04
+updated: 2026-11-11 09:21 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -33,19 +33,12 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 - **Main is green: full gate 16 passed at 05:10** on `cb973fc`, FD-106's merge (see Merged).
   - An alone run for the load exception is one run under the lock, with `--reporter=verbose` and `uptime` before and
     after. Its result stands.
-- **FD-30** (SEC, the Demo 1 path): worktree `fd-30` on `task/fd-30`; brief `brief.md`, checklist `tests.md`.
-  - **History:** implement 1 and 2, review phases 1 and 2a, and consult 9 are in `docs/handoff-archive.md`, under
-    "Moved 2026-11-11 06:39".
-  - **Fix 1** DONE at 06:10 (`fix1-handback.md`): eight commits to `d4b8104`, gate green, 374 plants clean. One
-    deviation (`needs_dob`), which 2b judges.
-  - **In flight:**
-    - **Review phase 2b,** the reviewer by SendMessage at 06:12, at `d4b8104`.
-      - Its verdict is also re-review 1. Hand-back → `review.md`.
-      - CHANGES REQUIRED → fix 2, FD-30's last SEC round. A failed re-review 2 goes to the consultant (user away).
-  - **On 2b APPROVED:** squash-merge FD-30, run the quick gate, then full gate 17 (a SEC merge).
-- **FD-32** (std, staff callbacks) and **FD-34** (std, the Playground). Both are on branches made from `task/fd-30`
-  at `d4b8104` (PM consult 10), and neither merges before FD-30.
-  - Implementation and PM consult 11 (07:13-07:28): `docs/handoff-archive.md`, "Moved 2026-11-11 08:23".
+- **FD-30** (SEC, the Demo 1 path) is APPROVED: review 2b at 09:16 (`review.md`, `review-handback.md`). F1-F6 are
+  closed, the plant streams are all caught, own plants 18 of 20, probes 19/19, and the gate is green at `d4b8104`.
+  The `needs_dob` deviation is accepted, and m1-m3 are follow-ups. **Merged as `4bad2ee`** at 09:21; its worktree
+  and branch are removed. **Full gate 17** runs on it in `.claude/worktrees/gate` → `.agents/full-gate-17.log`.
+- **FD-32** (std, staff callbacks) and **FD-34** (std, the Playground). Both branched from `task/fd-30` at `d4b8104`
+  (PM consult 10); their history to 07:28 is in the archive, "Moved 2026-11-11 08:23".
   - **In flight:**
     - **FD-32** is APPROVED at `47c9f10` (re-review 1, 08:26: plants 15 of 15, gate green), and merges after
       FD-30. Its review and fix are in `.agents/FD-32/`; F2 went into FD-33's seed, and F3 and F4 to FD-65.
@@ -54,15 +47,16 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
       `.agents/consultant/consult-1.md`) granted one extra round, fix 2, for N1 only.
       - **Fix 2** DONE at 09:04: `fb1c4d6`, CSS only. It was red at `8686018` in five states and green in all six
         (`fix2-report.md`).
-      - **Re-review 2:** the reviewer (`aa2ddc8aece0887da`, 322K), resumed at 09:06 with `rereview2-brief.md`,
-        at `fb1c4d6`. Report → `rereview2.md`. CHANGES REQUIRED goes to a consultant; a third round is the
-        user's call.
+      - **Re-review 2 APPROVED** at 09:18 (`rereview2.md`), no findings: 8 states pass at `fb1c4d6` (7 fail at
+        `8686018`), and the gate is green (server 1277 | 3 todo, web 156, smoke 2). It merges after FD-32, by the
+        diff-stat rule.
     - **FD-33** (seed, std) in `fd-33` on `task/fd-33`, from `47c9f10`; merges after FD-32.
       - Implemented at 08:36 (`994d3ab`). The review was CHANGES REQUIRED at 08:52 (`review-handback.md`).
       - **PM consult 13** (09:08, `consult-13.md`) put all five findings into the one fix round (plan `253ff6a`).
-      - **Fix 1:** a fresh implementer (sonnet, high, `a8e9c8c56809fc09d`), dispatched 09:12 with `fix1-brief.md`. Its report
-        → `fix1-report.md`. Re-review 1 resumes the reviewer (`ae18296de19ac939a`) with `rereview1-brief.md`,
-        `{{FIX_TIP}}` = the fix's second commit.
+      - **Fix 1** DONE at 09:14 (fresh implementer, sonnet, high): `dc68b0f` (test) and `a6b2774`, red first;
+        seed files 18 of 18 in my own run (`fix1-report.md`).
+      - **Re-review 1:** the reviewer (`ae18296de19ac939a`, 147K), resumed at 09:15 with `rereview1-brief.md`, at
+        `a6b2774`. Report → `rereview1.md`. CHANGES REQUIRED goes to the consultant (its last round).
   - **Next:**
     - FD-31 follows FD-32's merge;
     - FD-35 follows FD-31's merge;
@@ -102,8 +96,8 @@ Next steps:
 3. Full gate in `.claude/worktrees/gate`, under the gate lock, after every SEC merge and every 3–4 merges (last: see
    Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents, in the order and on the agents the PM sets. Re-read
-   each contract's file map against main first. In build: FD-30 review 2b, FD-34 re-review 2, FD-33 fix 1
-   (3 of 3).
+   each contract's file map against main first. In build: FD-33 re-review 1 (1 of 3). Main: full gate 17 on FD-30's
+   merge.
    Ready next, in order: on 2b APPROVED, FD-30's merge and full gate 17; then the FD-32, FD-34 and FD-33 merges;
    then FD-31, FD-35 and FD-110 (PM consult 12's rows). FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-88 and FD-90–FD-107 (M7 added 22:58, `acaab2e`; M5 22:05, `7b5f2da`; M6 21:0x,
@@ -173,10 +167,10 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | done | 2026-11-10 06:34 | 2026-11-10 09:56 |
 | FD-28 | Scheduling rules and slot finder | done | 2026-11-10 14:17 | 2026-11-10 15:09 |
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | done | 2026-11-10 18:03 | 2026-11-10 22:15 |
-| FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | review | 2026-11-11 02:43 | |
+| FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | done | 2026-11-11 02:43 | 2026-11-11 09:21 |
 | FD-31 | Waitlist and cancellation fill | todo | | |
 | FD-32 | Staff callbacks | review | 2026-11-11 06:39 | |
-| FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | fix | 2026-11-11 08:27 | |
+| FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | review | 2026-11-11 08:27 | |
 | FD-34 | Playground with step trace | review | 2026-11-11 06:39 | |
 | FD-35 | Today v1 | todo | | |
 | FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | todo | | |
@@ -243,23 +237,23 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-89 | Final whole-branch security review | todo | | |
 
 ## Follow-ups
-- 2026-11-11 · Two follow-ups from PM consult 2:
-  - FD-26 copies the WhatsApp-available rule from the channel registry's `whatsappReady`. Unify it in a public
-    registry method, updating FD-98's export tripwire and FD-106's member list on purpose (FD-83 or FD-89).
-  - The kind-B timing bounds are not yet measured on this server. The next task that edits one of those files
-    measures its bound, if it fails.
-- 2026-11-11 · FD-101 review minor, for the deploy (FD-88). On a database that has already finished a full sync,
-  rows stored before FD-101 keep their phone's old spelling until the next nightly full sync, or longer if that sync
-  fails. In that window a staff link set to `verified` stays verified.
-  - Deploy step: after deploying FD-101, run an admin full sync (`POST /api/crm/sync`, kind `full`).
-  - Before a real Dentrix install, re-check existing `verified` staff links. The mock's phones are already
-    canonical, so this install is unaffected.
 - 2026-11-11 · FD-106's re-review N2 (nit). `gone` is judged on the merged members, so an unrelated `interface
   ChannelRegistry` elsewhere could hide a deleted registry member.
   - It is for FD-64, the next task that edits `gate/scan.test.ts`.
   - N1 was accepted under m1 (PM consult 9), and its comment fix is in FD-64's contract (amendment D).
-- Older open follow-ups for FD-89 and later tasks are in `docs/handoff-archive.md` (see Decisions): FD-26's
-  (PM consults 4 and 5) under "Moved 2026-11-11 07:34", and FD-108's under "Moved 2026-11-11 08:53".
+- 2026-11-11 · FD-30's review 2b minors. None needs a fix round; the next PM consult names their owners.
+  - m1: own plant 18 survives. A try/catch around the opt-out branch's `follow()` (`engine.ts:639`) breaks no test,
+    so nothing pins that an error there reaches `fail()` and its hand-off. The gap is a missing test.
+  - m2: own plant 9b survives, a near-equivalent: the approval's key released right after `runProposed`
+    (`inbox/actions.ts:261-262`). Nothing extra is sent (`review.md`).
+  - m3: a dry run trusts the patient its held row names (`run.ts:82`, `identity.ts:259`). FD-34 builds that row from
+    its stored session (`subjectFor`). Signed-in staff pick the patient when the session starts, audited as
+    `patient.view`, and a message body has no patient field (checked 09:19). The PM confirms.
+  - For FD-109: if the resubscribe is sent before the 911 on a Sunday (own plant 16), the 911 is not sent at all.
+    FD-30 sends the 911 first.
+- Older open follow-ups are in `docs/handoff-archive.md` (see Decisions): FD-101's deploy step (FD-88) and PM consult
+  2's two (the registry rule, the kind-B bounds) under "Moved 2026-11-11 09:20", FD-108's under "08:53", and FD-26's
+  (PM consults 4, 5) under "07:34".
 
 ## Needs you
 - [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and
@@ -277,14 +271,16 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   Still open there: FD-25's owner-writes-patients follow-up and FD-29's N2 and item 9, FD-24's m2 and m4 (FD-89);
   FD-97's N1 (the next task that edits `web/src/brand.test.ts`, else FD-89); FD-16's real-time send window (before
   any real mode); FD-16's re-review D (FD-44's dispatch).
-- Earlier decisions (spec phase, plan, FD-5 and FD-53 rounds, the FD-31–FD-36, M3b, M4a and M4b contracts, FD-28's review) are in
+- Earlier decisions (spec phase, plan, FD-5 and FD-53 rounds, the FD-31–FD-36, M3b, M4a and M4b contracts, FD-28's
+  review) are in
   `docs/handoff-archive.md`, newest move first; open follow-ups moved at 20:4x are there too (FD-89 and each file's next
   owner read them).
 - Open follow-ups for FD-89, deploy and later tasks (FD-5, FD-6, FD-12, FD-17, FD-23, FD-53 and FD-90 reviews; the
   mocks' secrets; audit budgets; PMS id checks): `docs/handoff-archive.md`, "Moved 2026-11-10 18:40" (still open;
   FD-89 reads them).
 - Open follow-ups from FD-1–FD-13 and FD-91 (UAE and Lead Desk leftovers, wall-clock scan gaps, dead code, the mock's
-  birth-date anchor): `docs/handoff-archive.md`, "Open follow-ups from M0–M1" (moved 2026-11-10 18:04, still open; FD-89 reads them).
+  birth-date anchor): `docs/handoff-archive.md`, "Open follow-ups from M0–M1" (moved 2026-11-10 18:04, still open;
+  FD-89 reads them).
 - Each later task that adds a `recordAudit` call site: its review checks that no request value reaches a detail
   value or target id (FD-5 re-review minor 3: phone numbers written with separators pass the digit-run refusal).
 - FD-2 union merge: two branches editing or deleting the same list line keep both sides silently. Duplicates
