@@ -254,7 +254,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-93 | Guardrail lexicon pass (FD-27 carry-overs) | M3b | SEC | FD-36 | — |
 | FD-109 | Emergency path: the classifier behind a code card; the 911 past rule 3's conversion and the reply cap | M3b | SEC | FD-36 | — |
 | FD-94 | Macros | M3b | std | FD-41 | 021 |
-| FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | M4 | SEC | FD-36 | 022 |
+| FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | M4 | SEC | FD-36, FD-109 | 022 |
 | FD-45 | Workflows pages with live diagrams | M4 | std | FD-44 | — |
 | FD-46 | Cadence editor (blank or copy, code-defined audiences) and runs view | M4 | std | FD-45 | — |
 | FD-47 | Recall workflow (call steps fall back to SMS) | M4 | std | FD-44 | — |
@@ -5048,6 +5048,23 @@ the send window; invented waitlist entries and patients added to the mocks store
 (`ReplyResponder`, `deps.replyResponders`), `assistant/scenarios.ts` and `assistant/texts.ts`; FD-27's
 `detectOutbound`; FD-3's clock and `practice/hours.ts`.
 
+**Amended 2026-11-11 (PM consult 10).**
+- **An offer never stops the assistant from answering.** A round sends nothing while any of its candidates' SMS
+  conversations holds a patient message newer than the practice's latest message and under 2 minutes old (FD-30's 6 s
+  debounce and 60 s turn); it retries at the next sweep. A practice message there lifts FD-30's rule-1 input floor past
+  the patient's message, so the turn skips and no card's message goes out, the 911 included. `offerResponder` handles
+  the input only when every text reads as the same yes or no. A claim is one IMMEDIATE transaction with no await, and
+  any throw or abort after it releases it. Tests: `fill.test.ts` › "an offer never lands on a patient message no turn
+  has answered: the round waits for the next sweep"; `offers.test.ts` › "a yes beside anything else goes to the normal
+  turn", › "a claim is released when the turn ends mid-booking"; "two YES at once book once" also runs from two
+  connections.
+- **Keys.** Dentrix's `idempotency_key` is 8-128 characters: the booking and the move use `waitlist_offer:<offer id>`,
+  and `remove_from_waitlist` uses `waitlist_remove:<offer id>`. The gate's `client_ref` stays `offer:<offer id>`.
+- **Names.** "A mobile" is `crm_patients.phone`; "insurance on file" is `insurance_carrier` not null; the language is
+  `es` when `preferred_language` is `es`, else `en`. `ReplyResponder` and `deps.replyResponders` are in
+  `contracts/assistant.ts` and `deps.ts`. Only `services.ts` changes (not `main.ts`): `offerResponder` comes first,
+  before FD-32's `callbackResponder`. FD-31 runs after FD-32 merges.
+
 ### FD-32 · Staff callbacks
 
 **Risk:** std · **Depends on:** FD-29, FD-23, FD-30 · **Migration:** `017_callbacks.sql`
@@ -5241,6 +5258,28 @@ export function startCallbackSweep(deps: AppDeps, opts?: { intervalMs?: number /
 - FD-5's `recordAudit`.
 - FD-3's clock and practice profile.
 
+**Amended 2026-11-11 (PM consult 10).**
+- **The offer never stops the card's message.** `callbackOffer.offer` never rejects: on any error it answers null, so
+  FD-30 sends `money_holding` and hands to Billing. It awaits nothing but the database, and reads only the row it is
+  given (FD-34's dry subject has a negative id). `callbackResponder` handles the input only when every text reads as
+  the same pick. Tests: › "an offer that fails keeps the money card's holding message and its Billing hand-off";
+  › "a dry run on an unsaved subject offers the times and writes nothing"; › "a pick beside anything else goes to the
+  normal turn".
+- **Rule 3** (PM consult 8). `callbacks/` never sends: the engine sends the offer and the pick's answer as the
+  assistant's replies. Tests: › "the offer goes out as the money card's reply outside the send window"; › "a pick
+  outside the send window while paused is answered as a reply"; › "a staff reply after the offer and the booking stays
+  a reply outside the send window". A practice message between a pick and its turn may make `BOOKED` proactive, and a
+  staff message during the turn drops it (rule 8); the callback stands.
+- **Ids.** `bookCallback` reserves the callback id inside its IMMEDIATE transaction. The item's `ops_ref` is
+  `callback:<callback id>` (not the offer id), and its payload is `{ callback_id, patient_id, phone, at }`: FD-14's
+  patch cannot change a payload, `item_id` is NOT NULL, and FD-65's staff bookings have no offer. "Two picks of the
+  last place at once" also runs from two connections.
+- **`{human_name}`** is FD-30's `humanFirstName(getAssistantSettings(db))`.
+- **Access.** `GET /api/callbacks/hours` and `GET /api/callbacks` are `ANY_USER`, `PUT /api/callbacks/hours` is
+  `ADMIN_ONLY`, and `POST /api/callbacks/:id/outcome` is `STAFF_MEMBER_ONLY`. `server/test/access.ts` joins Files.
+- **Files.** Only `services.ts` changes (not `main.ts`). `HandoffOffer`, `ReplyResponder` and the `deps` lists are in
+  `contracts/assistant.ts` and `deps.ts`.
+
 ### FD-33 · Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours
 
 **Risk:** std · **Depends on:** FD-30, FD-32 · **Migration:** none
@@ -5382,6 +5421,16 @@ FD-30's fix 1 (PM consult 9) lets a signed slot carry the subject's negative id,
 work on a session's subject. A dry run reads the subject's row as given (`identifyDry` keeps a link it already has),
 so a session that plays a chosen patient runs as that patient, verified. `subjectFor` builds the row on the server
 from the session; no request body ever supplies a `ConversationRow` or its tier.
+
+*(PM consult 10.)* Every request body is a strict schema, so an unknown key is a 400, and `subjectFor` derives the
+identity: verified and linked for a chosen patient, unknown for a new number. The routes call `deps.assistant.runDry`
+only, and import nothing from `gate/`, `channels/` or `wa/`. Creating a session for a chosen patient records FD-19's
+`patient.view` with `section: 'playground'` (spec: viewing a record writes an audit entry). A scenario's openers are
+tagged `es` when they hold `¿`, `¡`, `ñ` or an accented vowel, else `en`. The six routes are `ANY_USER` in
+`server/test/access.ts`. Tests: `sessions.test.ts` › "the subject is built from the stored session: id −session id;
+a chosen patient verified and linked; a new number unknown; the session's assistant state"; `routes.test.ts` › "a
+request body cannot set the subject", › "playing a chosen patient records one patient view, and a new number none".
+`TurnStep`, `TurnResult` and `Scenario` are in `contracts/assistant.ts`.
 
 **Files.**
 - Create:
@@ -5803,8 +5852,10 @@ Only the language model is replaced, by a script. This task's tests, its manual 
     - Today lists the booking with via "Emergency or broken tooth".
 - **Case 3, a crown price.**
   - The patient texts "How much will the crown cost?".
-  - The patient receives the money card's fixed message, exactly as FD-27 renders it for the seed's billing contact,
-    and nothing else. No model request wrote a reply.
+  - The patient receives the money card's message and nothing else: FD-32's `OFFER_TWO` with the next two of FD-33's
+    Billing callback times at the demo clock (on the Sunday run, Monday's), rendered for the seed's billing contact.
+    No model request wrote a reply. *(Amended 2026-11-11, PM consult 10: FD-32's offer replaces the holding message
+    when Billing has open callback time; spec §11.1 "Staff callbacks".)*
   - The conversation is handed to Billing, with the assistant paused.
   - Today, read as the billing contact, lists it under Needs a person: reason "Money", team Billing, promise
     `first_reply`, 15 business minutes left. After 11 minutes of demo time it shows 4 left, with FD-23's state.
@@ -16538,7 +16589,7 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   14. a model comparison sends nothing, and no key reaches the web;
   15. FD-83's plants all go red, none on a setup failure.
   `recharts` is used by FD-79 and FD-80 now, so it stays; M5a's Q4 is the note above.
-- **FD-109** (PM consult 9, from FD-30's review phase 1: Q-a and an observation). Two questions, each decided with a
+- **FD-109** (PM consult 9, from FD-30's review phase 1: Q-a and an observation). Three questions, each decided with a
   test and a plant:
   - A code money, person, complaint or prescription card acts before the classifier runs (FD-30's `engine.test.ts`
     pins it), so an emergency only the classifier sees gets that card's hand-off and no 911. Decide whether the
@@ -16548,5 +16599,10 @@ Cross-task facts found while writing the contracts above; each goes into the nam
     between the patient's message and the turn (~6 s), and rule 7's cap (20) blocks it in a long conversation. Decide
     whether the gate gets a gate-owned emergency send, like `sendOptOutConfirmation`: fixed text that no request field
     can set, exempt from rule 3's conversion and rule 7's cap.
+  - (PM consult 10.) A practice message that reaches the patient after their message and before the turn lifts rule
+    1's input floor (`engine.ts` `inputFloor`) past it, so the turn skips with `no_input` and no card's message goes
+    out; and rule 3 turns any card's fixed message after it, not only the 911, into a proactive send. Decide whether
+    the floor and the cards' sends count only a person's or the assistant's message as an answer, not a workflow's.
+    FD-31 holds its own offers off a message no turn has answered; FD-44 is the next sender, so FD-109 lands before it.
   - Files: `assistant/engine.ts` and its test; `gate/gate.ts`, `rules.ts` and their tests; `gate/scan.test.ts` if the
     new send path is pinned. Never at the same time as FD-93 if either touches the other's files.
