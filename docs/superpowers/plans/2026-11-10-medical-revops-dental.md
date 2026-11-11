@@ -4392,6 +4392,26 @@ its stricter provider-import scan and the plant anchor `      stopping.abort();\
   - **Paused and off.** FD-22's `trigger.ts` (add to Files) calls the runner on every new patient inbound in any state
     (rule 1's paused responders need this too). Rule 1 then runs only the opt-out code check while off, and that check
     then the reply responders while paused; no model call.
+    - *(Amended 2026-11-11, the user's consultant on PM consult 21: a code emergency while paused.)* While paused (not
+      off), the turn first runs step 2's `detectInbound` over the input (code only; no model). On an `emergency` hit
+      only that card acts, in E1's order as when on: `emergency_911` through the gate's `sendEmergencyMessage`
+      (FD-109's decision 2), then Clinical, urgent, `via: 'card:emergency'`, the pause kept or lengthened as `handOff`
+      does; then a code opt-out in the input is recorded, else a deferred opt-in, and the turn ends `handed_off`. No
+      reply responder, other card or classifier runs after it. With no emergency hit, the paused turn runs as above;
+      off is unchanged. Where E3 and F1 say the turn records "at once" or "only records" while "paused or off", that
+      now holds while off only: while paused, the record follows the 911. `runDry` takes the same path and sends
+      nothing. FD-109 builds it (its item 8).
+      - **Tests.** `engine.test.ts` › "while paused, a code emergency still sends the 911 and routes Clinical urgent;
+        nothing else runs; while off, nothing is sent". F1's test becomes › "START or ALTA above an emergency from an
+        opted-out number: the 911 is sent as a reply, then the opt-in is recorded and confirmed in the keyword's
+        language, also while paused; off, only the opt-in".
+      - **Plants** (`plants/emergency.plants.json`): the paused turn skips the emergency check (the first test catches
+        it: no 911); the check also runs while off (its off case catches it: a 911 is sent).
+      - **Why.** The emergency card is always on, and spec §6.6 sends the 911 on an emergency with no exception for a
+        pause. A pause (most hand-offs set one for `AI_PAUSE_HOURS`, as do a staff message from the business phone and
+        the inbox's pause) holds the assistant's conversation, not a fixed safety text that goes through the gate as a
+        reply. A missed emergency is the one failure with physical harm (FD-27's consultant, 2026-11-10 07:00); a
+        repeated or false 911 costs one text and an urgent hand-off.
   - **Tests.**
     - `optOutIntent.test.ts` › "finds opt-out sentences in English and Spanish and leaves ordinary ones alone" (hits:
       the brief's three; misses: "please don't stop sending me reminders", "Don't forget to text me the address", "No me
