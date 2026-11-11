@@ -2,6 +2,15 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 19:43
+From HANDOFF's Merged, condensed there:
+  - 2026-11-11 (earlier ones in the archive): FD-113 `82c6b13` (19:09): its close gate on `2924db2`, the same code
+    tree, green under the lock: server 1424 passed | 3 todo in 113.70 s (gate 20: 334.80 s), tests 8, web 164.
+    FD-114 `1e76553` (19:20): its re-review's gate on its merge-in `416e948`, the same code tree, green: server
+    1439 passed | 3 todo, tests 8, web 164; the third merge since gate 20, so it counts as full gate 21. FD-115
+    `e9319af` (19:39): its review's gate on `7a58b97`, the same code tree: server 1450 passed | 3 todo, tests 8,
+    web 164.
+
 ## Moved 2026-11-11 19:40
 FD-115 merged as `e9319af` at 19:39: its In flight entry:
   - **FD-115** (a later hand-off never moves an unanswered emergency off its team or below urgent, std, M3b):

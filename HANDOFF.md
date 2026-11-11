@@ -3,7 +3,7 @@ status: active
 phase: FD · M3b (the assistant); M3a done but its manual run (the LLM key)
 next: FD-39, FD-41, FD-38 implement ‖ FD-109 SEC review → FD-93, FD-44 · consult 26 briefs the next wave
 tests: main e9319af green (FD-115's review gate on 7a58b97, the same code tree) · server 1450 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 164/164 (2026-11-11 19:37) · last full gate 21 (19:18)
-updated: 2026-11-11 19:40 +04
+updated: 2026-11-11 19:43 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -44,15 +44,16 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   - **FD-39** (knowledge documents and retrieval, std, M3b; the critical path to FD-40 and FD-43): implement from
     19:25 (implementer, opus, high; `ab893e7599087bc91`) in `fd-39` from `d661ecd`; `brief.md` (original `.pm.md`;
     20 of 25 plants listed) → `report.md`. Review: reviewer, opus, high. PM consult 26 at its hand-back.
-  - **FD-41** (teams, labels, routing, reply-time promises and callback hours, std, M3b): implement from 19:25
-    (implementer, sonnet, high; `a5318767ed2636b15`) in `fd-41` from `d661ecd`; `brief.md` (10 of 12 plants) →
-    `report.md`. Review: reviewer, sonnet, high.
+  - **FD-41** (teams, labels, routing, reply-time promises and callback hours, std, M3b): implement DONE 19:41
+    (`report.md`; `fafa92d`, `27a9131`, `46a1169` on `d661ecd`; gate 1446 passed | 3 todo, tests 8, web 178; live
+    check done). Merge-in `d2a4782` (main `e9319af`, FD-115). Review from 19:43 (reviewer, sonnet, high;
+    `ae835e8705ff1d640`; `review-brief.md` filled) → `review.md`.
   - **FD-38** (the Guardrails screen, std, M3b): implement from 19:25 (implementer, opus, high;
     `a6d8d19fbf39e8aac`) in `fd-38` from `d661ecd`; `brief.md` (15 of 19 plants; the try limit on
     `@fastify/rate-limit`, 429 `rate_limited`) → `report.md`. Review: reviewer, sonnet, high.
-  - **PM consult 26** (from 19:40; consult 25's trigger, a slot freed while FD-93 is not ready): briefs for FD-44,
-    FD-40, FD-94 and FD-37, and a trigger table for FD-109's, FD-39's, FD-41's and FD-38's merges →
-    `consult-26.md`.
+  - **PM consult 26** (`ad8bc0a3a3c1bd8e6`, from 19:40; consult 25's trigger, a slot freed while FD-93 is not
+    ready): briefs for FD-44, FD-40, FD-94 and FD-37, and a trigger table for FD-109's, FD-39's, FD-41's and
+    FD-38's merges → `consult-26.md`.
   - Load sampler `bqkng4876` (19:27, 2 h cap): the real 5-agent wave, 1 s samples →
     `.agents/loadtest/wave-samples.csv` (summarise with `scratchpad/load/report.py`'s columns).
   - **Queue** (PM consult 25): FD-93 (SEC; gp, opus, high) takes FD-109's slot once FD-109 merges and its full
@@ -79,12 +80,9 @@ A fresh PM rules on each of these, reading the charter, `state.md`, `decisions.m
 
 - **Merged.** Each merged task is done in Tasks, and its merge commit's body has its report and gate. Merges up to
   FD-99: archive, "Moved 2026-11-11 01:46".
-  - 2026-11-11 (earlier ones in the archive): FD-113 `82c6b13` (19:09): its close gate on `2924db2`, the same code
-    tree, green under the lock: server 1424 passed | 3 todo in 113.70 s (gate 20: 334.80 s), tests 8, web 164.
-    FD-114 `1e76553` (19:20): its re-review's gate on its merge-in `416e948`, the same code tree, green: server
-    1439 passed | 3 todo, tests 8, web 164; the third merge since gate 20, so it counts as full gate 21. FD-115
-    `e9319af` (19:39): its review's gate on `7a58b97`, the same code tree: server 1450 passed | 3 todo, tests 8,
-    web 164.
+  - 2026-11-11 (earlier ones and each gate's counts in the archive and the squash bodies): FD-113 `82c6b13`
+    (19:09), FD-114 `1e76553` (19:20; its merge-in gate is full gate 21), FD-115 `e9319af` (19:39), each on the
+    gate of its merge-in or tip, the same code tree.
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -176,7 +174,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-38 | Guardrails screen | active | 2026-11-11 19:25 | |
 | FD-39 | Knowledge documents and retrieval | active | 2026-11-11 19:25 | |
 | FD-40 | Assistant setup screen and setup score | todo | | |
-| FD-41 | Teams, labels, routing, reply-time promises and callback hours | active | 2026-11-11 19:25 | |
+| FD-41 | Teams, labels, routing, reply-time promises and callback hours | review | 2026-11-11 19:25 | |
 | FD-42 | Test cases and suites | done | 2026-11-11 14:33 | 2026-11-11 17:25 |
 | FD-43 | Language switch gated by detector coverage and a passing suite | todo | | |
 | FD-93 | Guardrail lexicon pass (FD-27 carry-overs) | todo | | |
