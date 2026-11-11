@@ -2,6 +2,20 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-12 03:37
+From HANDOFF's Resume here, finished or replaced (full gate 22's line, FD-109 before its merge, the old Next line):
+- **Main is green: full gate 22 passed at 03:12** on `b1cf9b3`, FD-41's close, whose code tree main `ca052a2` has
+  (server 1469 passed | 3 todo in 129.43 s, tests 8, web 181). Full gate 21: 19:18 on `416e948`.
+  - **FD-109** (the emergency path and the send gate, SEC, M3b): implement DONE 18:21 (`report.md`; tip
+    `0b11d14`). SEC review CHANGES REQUIRED 03:24 (`review.md`; reviewer `a8dd17020375f9786`): every plant,
+    decision and probe holds; B1 FD-42's suite tests failed at the merged tip (decision 6's touch-up), m1 a stale
+    comment. Merge-in 2 `754bcba` (main `f56dbbf`; only B1 failed there, `mergein2-*.log`). Fix 1 `4eb6e19` by the
+    orchestrator (Decisions, 03:31). Gate 23 at `4eb6e19` from 03:31 (`fix1-gate.log`, shell `ba05y1rbf`).
+    Re-review APPROVED 03:35 (`re-review.md`); squash merge at 03:36 on gate 23. Re-review was (the reviewer, resumed) → `re-review.md`. At its merge: texts E then M into
+    `docs/demo-1.md` (`.agents/consultant/consult-2.md`, `consult-3.md`); then FD-44, then FD-93.
+- **Next:** FD-94 implements; FD-39 merges after its review, then FD-37 and FD-40 start; the rest by the Queue
+  above.
+
 ## Moved 2026-11-12 03:31
 From HANDOFF's Follow-ups and Decisions, still open or still in force, condensed there:
 - FD-88: before any real email provider, a guard so a reply quoting the practice's 911 (or an emergency's `Re:`
