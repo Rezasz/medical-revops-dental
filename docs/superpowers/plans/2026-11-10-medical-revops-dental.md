@@ -6616,6 +6616,11 @@ a run builds its subject from the stored case with FD-34's `playerConversation`,
   with the comment "0.0.0.0 by default; live-check rigs set 127.0.0.1". Tests: `env.test.ts` › "HOST defaults to
   0.0.0.0 and takes an address", and the same for `MOCKS_HOST` in `mocks/env.test.ts`. Its own commit; FD-88 keeps
   both lines.
+- Also (PM consult 20): `server/test/access.ts` (eight routes in `ANY_USER`, the five admin ones in `ADMIN_ONLY`);
+  `server/src/app.ts` (a `suiteRunner` stub) and `server/test/helpers.ts` (`makeDeps` sets the real runner, as it does
+  `channels`); `suites/store.test.ts`; `web/src/app/nav.test.ts` (its two path lists); `| tests` in `patient.view`'s
+  comment. `startBackgroundJobs` calls `markInterrupted` after `reconcileReservedSends`; `stopForShutdown` first calls
+  `stopAll()` and awaits `idle()`. Brief: `.agents/FD-42/brief.md`.
 
 **Schema** (019; columns as the views below, enums as CHECKs, times from the clock): `test_cases` (`patient_id` NULL =
 a new number; `inputs`, `expect` JSON; `created_by` → agents); `test_suites` (`name` UNIQUE, `lang` NULL or a
@@ -6686,14 +6691,24 @@ export function createSuiteRunner(deps: AppDeps, limits?: Partial<RunLimits>): S
 - **Checks** read FD-30's steps: the first `classified` step's `scenario_key`; `action` steps by `name`, dry or not;
   `handoff` steps' `via` (`card:<id>`) and `team` (amendment A2); every reply through `detectOutbound` with the
   settings' `human_name` for `amount` hits. A turn with outcome `failed` adds an `engine` failure. No failures = passed.
+  (PM consult 20; the spec says "scenario matched".) The scenario is the first non-null `scenario_key` of a `policy`
+  step across the case's turns, the placed scenario the Playground shows, not the `classified` step's pick. An
+  `action` step with `refused` was not called. A guardrail or a team passes when some `handoff` step names it; null
+  passes when none does. The human name is `humanFirstName(getAssistantSettings(db))`, as the engine's. The step
+  readers and `suggestExpectations` are pure functions in `contracts/suites.ts`, so the web's Save dialog uses them.
 - **A run.**
   - Start (admin): 404; 409 `empty_suite`; 409 `run_in_progress` (one run per install); 429 `too_many_runs` (20 starts
     in a rolling hour). It records `<provider>:<model>` (`o.model`'s when given, else the env's `LLM_PROVIDER` and
     `LLM_MODEL` until FD-83) and `setupFingerprint(db)`.
+    (PM consult 20.) The chat model reads `getSettings(db)`'s `llm_provider` and `llm_model` on every call, so the run
+    and the fingerprint's `model` part record those; the env's two are first-boot defaults only.
   - A case: a conversation row from FD-34's `playerConversation` (amendment A6) with id −(1 000 000 000 + case id),
     assistant on, empty history; per input, in order, `runDry({ conversation, history, input: [input] }, { signal })`,
     then the input and the reply join the history as `playerMessage` rows. A `handoff` step with `paused: true` pauses
     the row's assistant for the rest of the case, as FD-34 does.
+    (PM consult 20, after FD-110.) From the second input on, the subject carries `offered`: the newest successful
+    `find_slots` of the case's earlier turns, with that turn's time, as `lastPlaygroundOffer` reads a session, so a pick
+    books in code on replay. The history holds only `playerMessage` rows, so every `out` row is the assistant's.
   - Bounds: 2 cases at a time; a case over 180 s → `error` `timeout`; a run over 15 min stops (`timeout`); after each
     turn the run adds `tokens_in + tokens_out` (null counts 4 000; amendment A3) and at 1 500 000 stops (`budget`).
     Stopping aborts running cases (`error`, the reason) and skips the rest. Stop by an admin is `staff`, app close
@@ -16733,6 +16748,10 @@ Cross-task facts found while writing the contracts above; each goes into the nam
     minutes later: `first_reply` due 15 business minutes after it; then a pausing hand-off: still due from the
     money hand-off); › "a hand-off after a pause has run out opens its own clock" (the same with the pause run out,
     as the lapse decision rules).
+  - (PM consult 20, FD-110's review minors.) In `engine.test.ts`: m2, a held offer just inside 30 minutes books and
+    one 30 minutes and 1 s old does not; m4, an `offered.at` that does not parse holds no offer; m5, a staff `out` row
+    in an unsaved subject's history does not count as spoken. Each is seen red by hand with the review's plant (rC, rE,
+    rF in `.agents/FD-110/review.md`).
 - **FD-110** (PM consult 11, from FD-34's hand-back, Q2). M3a, std, after FD-30 and FD-34, no migration; FD-36 does not
   wait for it.
   - On a subject with a negative id, FD-30's dry run reads rule 8's greeting (`assistantSpokeBefore`) and rule 6's last
