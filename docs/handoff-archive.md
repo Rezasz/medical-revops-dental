@@ -2,6 +2,25 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 19:25
+At PM consult 25's dispatch: consult 24's decision line (FD-114 merged), the FD-115 follow-up (now a task), the queue from consults 22 and 23, and the merges before FD-113:
+- 2026-11-11 18:45 · PM consult 24 (`consult-24.md`): FD-114's note 1, yes: an unanswered emergency keeps the urgent
+  5-minute first reply after a later hand-off resets the priority (a new `PromiseFacts.open_handoff_emergency` read
+  by all three pushes; main's E4 change agreed). F1 and a second instance in `backOn` fixed; F2's ready tests as
+  they are; F3 no change; `builtin.ts` L81 → new FD-115 (M3b, std). Fix: fresh implementer, opus, high (expect
+  server 1427 | 3 todo) → the reviewer resumed, 29 plants.
+- FD-115 (new, M3b, std; PM consult 24, plan `d56af7b`): `actions/builtin.ts` L81 lets a later hand-off lower an
+  urgent conversation's priority and move its team.
+  - **Queue** (PM consults 22 and 23): slot priority FD-39 > FD-114 > FD-41 > FD-93. FD-39 (implementer, opus,
+    high) needs FD-113 merged; FD-41 (implementer, sonnet, high) is ready and takes the next free slot unless
+    FD-39 is ready; FD-93 (gp, opus, high, SEC) after FD-109 merges. Never together: FD-37 and FD-39, FD-38 and
+    FD-93, FD-39 and FD-113. Briefs keep `{{MAIN}}` etc.; originals to `*.pm.md`.
+  - 2026-11-11 (earlier ones in the archive): FD-36 `8c085b6` (15:22): its merge-in quick gate, the same code
+    tree. FD-111 `035fc9f` (15:30): full gate 20 on its merge-in, the same code tree. Last full gate: 20 (above).
+    M3a gate (FD-36's plants on `035fc9f`): 374 of 374 caught, none broken, 17:16; FD-36 done. FD-42 `8fd795d`
+    (17:25): its merge-in gate (`15883b6`, the same code tree) green under the lock: server 1412 passed | 3 todo,
+    tests 8, web 164. Then the nav.test.ts reshape `6c19c13` (consult 21 ruling 7).
+
 ## Moved 2026-11-11 19:20
 FD-114 merged as `1e76553` at 19:20: its In flight entry, the old green-main line (full gate 20) and the follow-up it closed (PM consults 16 and 17's promise items):
   - **FD-114** (promises after a hand-off, std, M3b): fix 1 DONE 19:06 (`fix1-report.md`; `4a9c863`, `b808a5d`;
