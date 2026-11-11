@@ -2,6 +2,28 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 16:02
+From HANDOFF's Next (the M3a gate's merge steps, all done by 15:30):
+- **Next** (PM consults 17 and 18; the done part of consult 16's list is in the archive, "Moved 2026-11-11 13:01"):
+  - The M3a gate (PM consults 17 and 19): merges FD-112 (done), FD-36, then FD-111. FD-111's merge-in is full gate 20,
+    the M3a full gate, under the lock. FD-111's merge is the gate's commit, and both plants worktrees run on it directly
+    with no lock (In flight, the pre-run's entry), so consult 17's tree-equality check is not needed (it is in the
+    archive, "Moved 2026-11-11 15:17"). The plants start after full gate 20 whenever a third slot is busy. A plant row
+    `broken: baseline red` is a clock suspect: to a consult, never a re-anchor. FD-42 merges only after the M3a gate.
+    The milestone gate is a PM consult.
+From HANDOFF's Merged list:
+- 2026-11-11: FD-31 `5606bb0` (12:30): full gate 19 on its merge-in, the same code tree. FD-112 `520c2ae` (15:14):
+  its review gate, the same code tree.
+
+## Moved 2026-11-11 16:01
+From HANDOFF's decisions log (consult 21's line replaced it):
+- 2026-11-11 14:27 · PM consult 20 (`consult-20.md`, plan `463cd91`): FD-42 (std, one task) runs on an opus high
+  implementer and an opus high reviewer (32 plants, live, visual and clock checks), from main in the pre-run's slot, and
+  merges after the M3a gate; FD-112 gets its file list and never edits it. `suiteRunner` is a required `AppDeps` field;
+  a replay carries `offered`; the scenario check reads the placed scenario; a run records the model from settings;
+  `HOST` and `MOCKS_HOST` take IP literals, and FD-42's rigs bind 127.0.0.1. Consult 19's line (B1 is FD-112; merge
+  order FD-112, FD-36, FD-111; full gate 20 at FD-111's merge-in) is in the archive and in Next above.
+
 ## Moved 2026-11-11 15:17
 From HANDOFF's Next (consult 17's M3a gate steps, superseded by consult 19, where FD-111's merge is the gate's commit;
 the pre-run finished at 14:33):

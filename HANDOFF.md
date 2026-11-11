@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (Today v1, the dry run, the waitlist fill)
-next: M3a gate plants (two worktrees, from 15:31) ‖ PM consult 21 (milestone, M3b dispatches) ‖ FD-42 → FD-42 review → M3b
+next: M3a plants ‖ FD-42 review → fix 1 ‖ consultant 2 and PM consult 22 → FD-109 and FD-113 at the plants' ends → FD-42 merge → FD-114 or FD-39
 tests: full gate 20 (M3a) green at 3c9ee1a (= 035fc9f's code) · server 1384 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 161/161 (2026-11-11 15:29)
-updated: 2026-11-11 15:41 +04
+updated: 2026-11-11 16:01 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -36,40 +36,43 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   lock, with `--reporter=verbose` and `uptime` before and after. Its result stands.
 - **In flight** (3 of 3 build slots: FD-42, and the M3a gate's plants on two worktrees):
   - **FD-42** (assistant test suites, M3b; PM consult 20, plan `463cd91`): implement DONE_WITH_CONCERNS at `5b4e274`
-    (15:39, `report.md`; checked: 6 commits with trailers, 41 files inside the contract's list plus decision 1's, status
-    clean, nothing ignored; its rig on 127.0.0.1 down, lsof 0 and curl 7 on 3981/4981/4982, no env file left). Its
-    gate's only real failure was B1; one load timeout passed alone. Two questions went to PM consult 21: `start`'s
+    (15:39, `report.md`; verified: trailers, files inside the contract's list, status clean, its 127.0.0.1 rig down).
+    Its gate's only real failure was B1; one load timeout passed alone. Two questions went to PM consult 21: `start`'s
     `o.model` (needs FD-83's `ModelChoice`; a run records the settings model) and A3's 4,000 tokens for code-answered
     turns that call no model. Main `5383941` merged in as `f0dd175` (clean; FD-42's files unchanged; typecheck green
     with e2e). Review: reviewer, opus, high (15:41, `a2d6b976ca61c8cd7`), `review-brief.md` filled (`463cd91` ×3,
-    `5b4e274` ×7, `f0dd175` ×3) → `review.md`. It merges only after the M3a gate; the PM's rulings on the two questions
-    join the review's findings in its one fix round.
+    `5b4e274` ×7, `f0dd175` ×3) → `review.md`. It merges only after the M3a gate; the PM's rulings on the two
+    questions join the review's findings in its one fix round.
   - **The M3a gate's plants** (PM consults 17 and 19), from 15:31 on FD-111's merge `035fc9f`, the gate's commit, no
-    lock: `bash .agents/M3a/plants-gate.sh <worktree> 035fc9f <files…>` per worktree (re-points or adds it, installs,
-    builds, resumes past `<worktree> done` lines; pause with `touch .agents/M3a/plants-gate.pause`) →
-    `.agents/FD-36/milestone-gate.log`, per-file `.agents/M3a/gate-<file>.log`. Split by the pre-run's minutes (209.7 in
-    all): `plants-pre` `actions gate patients connectors mock whatsapp guardrails migrations` (104), `plants-b` `crm
-    assistant passwords channels integrations inbox staff audit` (105). Bound: every plant caught (374; consult 18's
-    per-file exception stands). A miss on live code, or a `broken: baseline red` row, goes to a consult. Green: FD-36's
-    row turns done, both worktrees are removed, M3a waits only on the manual run (the LLM key). The pre-run (14:33, 372
-    of 374, staff's 2 re-anchored in `0b1a076`) is in `.agents/M3a/plants-pre.log`.
-  - **PM consult 21** (15:33, `a9e255dabff3af31b`; triggers: the M3a gate, a queue under 3, three merges since consult
-    20) → `.agents/PM/consult-21.md`: M3b's next dispatches and their briefs (FD-37, FD-38, FD-41, FD-93, FD-109 waited
-    on it), slot use while the plants run, FD-112's note A (the slow tests) and review minor 1. It writes only under
-    `.agents/`.
+    lock: `bash .agents/M3a/plants-gate.sh <worktree> 035fc9f <files…>` per worktree (resumable; pause with `touch
+    .agents/M3a/plants-gate.pause`) → `.agents/FD-36/milestone-gate.log`, per-file `.agents/M3a/gate-<file>.log`.
+    Split by the pre-run's minutes (209.7 in all): `plants-pre` `actions gate patients connectors mock whatsapp
+    guardrails migrations` (104), `plants-b` `crm assistant passwords channels integrations inbox staff audit` (105).
+    Bound: every plant caught (374; consult 18's per-file exception stands). A miss on live code, or a `broken:
+    baseline red` row, goes to a consult. Green: FD-36's row turns done, both worktrees are removed, M3a waits only on
+    the manual run (the LLM key). The pre-run (14:33, 372 of 374, staff's 2 re-anchored in `0b1a076`) is in
+    `.agents/M3a/plants-pre.log`.
+  - **Queue** (PM consult 21, `consult-21.md` §1): the first plants worktree to end → FD-109 implement
+    (general-purpose, opus, xhigh, SEC; `FD-109/brief.md`, `{{MAIN}}` ×4; item 8 only if the consultant approves); the
+    second → FD-113 implement (implementer, sonnet, high; `FD-113/brief.md`, `{{MAIN}}` ×4); FD-42's review → its fix
+    1 (its implementer by SendMessage, opus, high: the findings plus F-Q2 and F-4 from consult-21.md §1) → scoped
+    re-review → merge after the M3a gate → the nav.test.ts reshape and `.gitattributes` line (one `test(web):` commit,
+    seen red with a swapped line) → FD-114 implement (implementer, opus, high), or FD-39 if consult 22 has briefed it.
+    Reviews: FD-109 general-purpose opus high with plants, FD-113 and FD-114 reviewer sonnet high.
+  - **Consultant 2** (16:01, `a23631efb8341895a`): consult 21's question for the user, a code emergency while the
+    assistant is paused (send the gate's 911 and route Clinical urgent?; PM recommends yes) →
+    `.agents/consultant/decisions.md`. It decides FD-109's item 8 before FD-109's dispatch.
+  - **PM consult 22** (16:01, `aac134fa0235fc276`; narrow, no slot): briefs for FD-39, FD-41 and FD-93 →
+    `.agents/PM/consult-22.md`.
   - Watchdog `bes7ufz58` (15:33, cap 5 h): `bash .agents/watchdog.sh`, in the background; it wakes on a 45-minute stall
     of a task in `.agents/watch.list` (`42`). Edit the list as tasks start and merge; restart it after a session restart
     or at its cap.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
-- **Next** (PM consults 17 and 18; the done part of consult 16's list is in the archive, "Moved 2026-11-11 13:01"):
-  - The M3a gate (PM consults 17 and 19): merges FD-112 (done), FD-36, then FD-111. FD-111's merge-in is full gate 20,
-    the M3a full gate, under the lock. FD-111's merge is the gate's commit, and both plants worktrees run on it directly
-    with no lock (In flight, the pre-run's entry), so consult 17's tree-equality check is not needed (it is in the
-    archive, "Moved 2026-11-11 15:17"). The plants start after full gate 20 whenever a third slot is busy. A plant row
-    `broken: baseline red` is a clock suspect: to a consult, never a re-anchor. FD-42 merges only after the M3a gate.
-    The milestone gate is a PM consult.
-- PM consults 1–17: `.agents/PM/consult-{1..17}.md`. Each consult is a fresh PM.
-  - Plan amendments: `git log --oneline -- docs/superpowers/plans/` (latest `29c5fe2`, PM consult 17).
+- **Next** (PM consults 17, 19 and 21): the M3a gate's plants run (In flight). A plant row `broken: baseline red` is a
+  clock suspect: to a consult, never a re-anchor. FD-36's row turns done when both halves are green; FD-42 merges only
+  after that.
+- PM consults 1–22: `.agents/PM/consult-N.md`, each a fresh PM. Plan amendments: `git log --oneline --
+  docs/superpowers/plans/` (latest `b40ba83`, PM consult 21).
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
   The orchestrator's quick and full gates do too.
 
@@ -82,10 +85,8 @@ A fresh PM rules on each of these, reading the charter, `state.md`, `decisions.m
 
 - **Merged.** The Tasks table marks each merged task done, and each merge commit's body has its report and gate.
   The list up to FD-99 is archived ("Moved 2026-11-11 01:46").
-  - 2026-11-11 (earlier ones in the archive): FD-31 `5606bb0` (12:30): full gate 19 on its merge-in, the same code tree.
-    FD-112 `520c2ae` (15:14): its review gate, the same code tree. FD-36 `8c085b6` (15:22): its merge-in quick gate, the
-    same code tree. FD-111 `035fc9f` (15:30): full gate 20 on its merge-in, the same code tree. Last full gate: 20
-    (above).
+  2026-11-11 (earlier ones in the archive): FD-36 `8c085b6` (15:22): its merge-in quick gate, the same code tree.
+    FD-111 `035fc9f` (15:30): full gate 20 on its merge-in, the same code tree. Last full gate: 20 (above).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above.
@@ -100,7 +101,7 @@ Next steps:
    Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents, in the order and on the agents the PM sets. Re-read
    each contract's file map against main first. In build: see In flight above.
-   Ready next: the PM's latest dispatch table (consult 18, else 17, else 15). FD-89 runs last.
+   Ready next: the latest PM consult's §1 dispatch table (now consult 21). FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-88 and FD-90–FD-107 (M7 added 22:58, `acaab2e`; M5 22:05, `7b5f2da`; M6 21:0x,
    `1145fce`); FD-89's is written at its dispatch. Dispatch orders for M3b, M4a, M4b, M5 and M6 are in the plan's
    notes; M7's is its contract order, never FD-83, FD-85 and FD-87 at once. Notes for FD-78, the connectors
@@ -184,6 +185,8 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-43 | Language switch gated by detector coverage and a passing suite | todo | | |
 | FD-93 | Guardrail lexicon pass (FD-27 carry-overs) | todo | | |
 | FD-109 | Emergency path: the classifier behind a code card; the 911 past rule 3's conversion and the reply cap | todo | | |
+| FD-113 | Dataset tests inside the timeout: one generation or boot per test; mock reads byte-identical | todo | | |
+| FD-114 | Promises after a hand-off: a later hand-off's own clock; an unanswered emergency keeps its first reply | todo | | |
 | FD-94 | Macros | todo | | |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | todo | | |
 | FD-45 | Workflows pages with live diagrams | todo | | |
@@ -237,10 +240,9 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-89 | Final whole-branch security review | todo | | |
 
 ## Follow-ups
-- 2026-11-11 · FD-112's note A (for the next PM consult, at the M3a gate): 11 Dentrix-dataset tests (`actions/run`,
-  `crm/sync`, `mocks/dentrix/generate` and `read`, `mocks/eligibility`, `mocks/referral`) take 8-16 s against vitest's
-  15 s timeout under load, about 1.6 times slower at FAR; FD-112's probe runs used `--testTimeout=120000`, which the
-  README line does not show.
+- 2026-11-11 · FD-112's note A (11 Dentrix-dataset tests at 8-16 s against vitest's 15 s timeout under load) and its
+  review's minor 1 (README's probe line, `--testTimeout=120000`): FD-113 (PM consult 21). PM consults 16 and 17's
+  promise items (the lapsed pause, the open hand-off after an `assistant` event): FD-114, split from FD-109.
 - Open, detail in the archive ("Moved 2026-11-11 12:05"): FD-106's re-review N2 for FD-64 (the next edit of
   `gate/scan.test.ts`); FD-110's review minors: m1 closed (PM consult 20, a dry-run limit); m2, m4 and m5 to FD-109
   (plan `463cd91`); m3 for the next edit of `playground/sessions.ts`, else FD-89.
@@ -295,9 +297,9 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   - It never pushes, deploys, handles credentials, accounts or money, or relaxes a gate or the PM's floors. Those still
     wait for the user.
   - Each ruling is logged with its cost and how to reverse it, for the user's review.
-- 2026-11-11 14:27 · PM consult 20 (`consult-20.md`, plan `463cd91`): FD-42 (std, one task) runs on an opus high
-  implementer and an opus high reviewer (32 plants, live, visual and clock checks), from main in the pre-run's slot, and
-  merges after the M3a gate; FD-112 gets its file list and never edits it. `suiteRunner` is a required `AppDeps` field;
-  a replay carries `offered`; the scenario check reads the placed scenario; a run records the model from settings;
-  `HOST` and `MOCKS_HOST` take IP literals, and FD-42's rigs bind 127.0.0.1. Consult 19's line (B1 is FD-112; merge
-  order FD-112, FD-36, FD-111; full gate 20 at FD-111's merge-in) is in the archive and in Next above.
+- 2026-11-11 15:55 · PM consult 21 (`consult-21.md`, plan `b40ba83`): FD-109 split (SEC engine and gate: the
+  classifier behind a card, a gate-owned 911 past rule 3 and the cap, workflow messages are not answers) and FD-114
+  (std, promises after a hand-off); FD-113 (std) owns FD-112's note A and minor 1; slots: plants → FD-109, FD-113,
+  FD-42's slot → FD-114 or FD-39; FD-42 Q1 deferred to FD-105, Q2 null usage only for model turns (fix round);
+  nav.test.ts union-merged after FD-42; audit lists append-only; consult 22 briefs FD-39, FD-41, FD-93. Consult 20's
+  line is in the archive.
