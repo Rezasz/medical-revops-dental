@@ -2,6 +2,29 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 17:18
+From HANDOFF's In flight, superseded when the M3a gate went green (17:16):
+  - **FD-42** (assistant test suites, M3b): re-review 1 APPROVED (16:35, `rereview1.md`, gate green) with p6
+    missed → PM consult 23 → the orchestrator's finish `8f0e1a4` (the reviewer's test; red under p6 in
+    `finish-red.log`; 3.3 s alone; FAR 12/12): p6 caught, 6 of 6. After both plants worktrees are green: merge
+    main in (T1), gate under the lock (expect server 1412 | 3 todo, tests 8, web 164), squash (`finish-brief.md`,
+    "Then the merge"); then the nav.test.ts reshape; then FD-114 in this slot.
+  - The M3a gate's plants** (PM consults 17 and 19), from 15:31 on FD-111's merge `035fc9f`, the gate's commit, no
+    lock: `bash .agents/M3a/plants-gate.sh <worktree> 035fc9f <files…>` per worktree (resumable; pause with `touch
+    .agents/M3a/plants-gate.pause`) → `.agents/FD-36/milestone-gate.log`, per-file `.agents/M3a/gate-<file>.log`.
+    Split by the pre-run's minutes (209.7 in all): `plants-pre` `actions gate patients connectors mock whatsapp
+    guardrails migrations` (104), `plants-b` `crm assistant passwords channels integrations inbox staff audit`
+    (105). Bound: every plant caught (374; consult 18's per-file exception stands). `plants-b` all done 17:08, 163
+    of 163 caught. A miss on live code, or a `broken: baseline red` row, goes to a consult. Green: FD-36's row
+    turns done, both worktrees are removed, M3a waits only on the manual run (the LLM key).
+  - Queue** (PM consult 22 §1): FD-113 at the first half's end (implementer, sonnet, high). Slot priority FD-39 >
+    FD-114 > FD-41 > FD-93: FD-114 (rule C, briefs amended twice) takes FD-42's slot; FD-39 (implementer, opus,
+    high) needs FD-42 merged, the reshape and FD-113 merged; FD-41 (implementer, sonnet, high) needs FD-42 and the
+    reshape; FD-93 (gp, opus, high, SEC) after FD-109 merges. Never together: FD-37 and FD-39, FD-38 and FD-93,
+    FD-39 and FD-113. Briefs keep `{{MAIN}}` etc.; originals to `*.pm.md`.
+- **Next:** the queue and the M3a gate's plants (In flight). FD-36's row turns done when both halves are green, and
+  FD-42 merges only after that.
+
 ## Moved 2026-11-11 16:57
 From HANDOFF's In flight and Decisions, superseded:
   - **FD-42** (assistant test suites, M3b): review APPROVED at the merge-in `f0dd175` (`review.md`); fix 1 at
