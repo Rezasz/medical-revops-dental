@@ -116,6 +116,8 @@ These go first in every dispatch prompt, word for word.
   `flock -w 2700 /home/coder/projects/medical-revops-dental/.agents/gate.lock bash -c 'W=<worktree>; pnpm --dir $W -r typecheck && pnpm --dir $W -r build && pnpm --dir $W -r --workspace-concurrency=1 test'`.
   - Single-file runs and plant runs take no lock, except a load exception's alone run.
   - A test in the task's own files that takes over 7.5 s alone is a review finding.
+  - An end-to-end case in `tests/e2e/`, which starts the mocks and the app by contract, is bounded at 15 s alone instead
+    (PM consult 15).
 - **Timing assertions** (PM consult 2, rulings 1–4, 2026-11-11).
   - **Kind A: a CPU-cost bound.**
     - Measure the best of N runs, with N at least 3.
@@ -245,7 +247,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-35 | Today v1 | M3a | std | FD-24, FD-32, FD-34 | — |
 | FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | M3a | std | FD-30, FD-34 | — |
 | FD-111 | Today: the waitlist fill on each open-time gap | M3a | std | FD-31, FD-35 | — |
-| FD-36 | Demo 1 flows end to end; milestone gate | M3a | std | FD-17, FD-26, FD-33, FD-34, FD-35, FD-90, FD-92 | — |
+| FD-36 | Demo 1 flows end to end; milestone gate | M3a | std | FD-17, FD-26, FD-33, FD-34, FD-35, FD-90, FD-92, FD-110 | — |
 | FD-37 | Scenario editor with the @action picker | M3b | std | FD-36 | — |
 | FD-38 | Guardrails screen | M3b | std | FD-36 | — |
 | FD-39 | Knowledge documents and retrieval | M3b | std | FD-36, FD-42 | 020 |
@@ -4926,7 +4928,9 @@ responders, never by the model.
   appointment_id TEXT, patient_id TEXT, date TEXT NOT
   NULL, start TEXT NOT NULL, end TEXT NOT NULL, provider_id TEXT NOT NULL, type TEXT NOT NULL, state TEXT NOT NULL CHECK
   (state IN ('offering','filled','unfilled')), reason TEXT, round INTEGER NOT NULL DEFAULT 0, retry_at TEXT,
-  booked_appointment_id TEXT, entry_removed INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT
+  booked_appointment_id TEXT, entry_removed INTEGER NOT NULL DEFAULT 0, entries TEXT /* FD-60: a JSON array of the
+  approved entry ids that limit round one; null for every cancellation fill (PM consult 15) */, created_at TEXT NOT
+  NULL, updated_at TEXT NOT
   NULL)` — `patient_id` is the patient who cancelled (both it and `appointment_id` are null for open time); `reason`
   when `unfilled`: `no_match`, `too_late`,
   `taken_elsewhere`, `no_pms`.
@@ -5792,7 +5796,8 @@ export function todayFor(deps: AppDeps, user: SessionUser, signal?: AbortSignal)
 
 ### FD-36 · Demo 1 flows end to end; milestone gate
 
-**Risk:** std · **Depends on:** FD-17, FD-26, FD-33, FD-34, FD-35, FD-90, FD-92 · **Migration:** none
+**Risk:** std · **Depends on:** FD-17, FD-26, FD-33, FD-34, FD-35, FD-90, FD-92, FD-110 · **Migration:** none ·
+FD-110 for case 4's second Playground turn (PM consult 15)
 
 **Task.** Prove Demo 1 (spec §11 "Demo moments") on the composed app, and write the runbook a person follows to show
 it. The three moments, on a phone:
@@ -5901,7 +5906,9 @@ Only the language model is replaced, by a script. This task's tests, its manual 
   - starting the mocks and the app;
   - the first sign-in as the owner, and issuing staff passwords (FD-90);
   - signing in as a staff member for the moments, because the owner is read only in the inbox (FD-100);
-  - setting demo time to a weekday morning;
+  - when to show it: a weekday inside the practice's opening hours in Phoenix time; outside them the moments still
+    answer, Today reads Closed and its clocks stand still (the app has no demo-time control until FD-58, which adds
+    the step here; PM consult 15);
   - opening the simulator on a phone (its URL and token);
   - picking a patient for each moment, including how to find one due for a cleaning;
   - the three moments, with what to expect on the phone, in the Dentrix book and on Today;
@@ -9557,7 +9564,8 @@ FD-44: `workflowSummary`, `activeRunFor`; FD-35: `today/queries.ts` (`viaLabel`,
 
 ### FD-58 · Full Today, Pause all outreach, demo time controls
 
-**Risk:** std · **Depends on:** FD-48, FD-51, FD-57 · **Migration:** none
+**Risk:** std · **Depends on:** FD-48, FD-51, FD-57 · **Migration:** none · Also adds the demo-time step to
+`docs/demo-1.md` (PM consult 15)
 
 > About 16 KB, over the 12 KB guide: Today is this milestone's showcase and gathers eight sources; its layout is
 > written out so the screen is built once. It adds one small server-time header and no new store.
@@ -9932,8 +9940,13 @@ pause outreach".
     `contracts/ask.ts` (types, routes, the "Text the waitlist" suggestion), `routes/ask.ts` (+test), `Answer.tsx`;
   - union lines: `test/access.ts`, `exceptions/checks.ts`, `workflows/seeds.ts`;
   - `contracts/audit.ts` and `web/src/features/audit/labels.ts`: two actions.
-- Needs amendment B4 (FD-31's `startFill` for open time). If FD-31 is already built, this task adds `startFill` to
-  `waitlist/fill.ts` itself, with no change to the sweep's behaviour, and its test.
+- Amendment B4 is built: FD-31 ships `startFill` with `entries`, kept in `waitlist_fills.entries` (migration 016), so
+  this task adds no column (PM consult 15).
+- (PM consult 15) Decide before dispatch: FD-31 limits only round one to `entries`, so a proposal's fill whose round
+  one comes to nothing offers its time in round two to candidates the card never listed. PM recommendation: an
+  `entries` fill offers only its approved entries in every round (drop `fill.round === 1 &&` in `waitlist/fill.ts`,
+  L340 at FD-31's tip), with › "a fill started from a proposal never texts a patient the card did not list, in any
+  round".
 
 **Schema** (`026_assistant_proposals.sql`): `assistant_proposals(id INTEGER PRIMARY KEY, user_key TEXT NOT NULL /*
 'staff:<id>' | 'owner' */, kind TEXT NOT NULL, args TEXT NOT NULL /* canonical JSON */, args_hash TEXT NOT NULL, preview
@@ -16679,7 +16692,8 @@ Cross-task facts found while writing the contracts above; each goes into the nam
     for that provider whose `[start, end)` lies inside the gap, with `offers_out` counting its `sent` offers, else
     null. `contracts/today.ts`'s spelled-out fill state becomes FD-31's `FillState`.
   - Tests: `today/routes.test.ts` › "open chair time carries each gap's waitlist fill" (a real `startFill` on the
-    mock's freed time gives `offering` with its offers out; a YES gives `filled`); `today/queries.test.ts` › "a
+    mock's freed time gives `offering` with its offers out; after a YES no gap holds that time, since `listOpenFills`
+    answers only fills on offer (PM consult 15)); `today/queries.test.ts` › "a
     booking through FD-31's fill counts in from_waitlist" (FD-31's own booking path writes the `via` and actor
     FD-35 counts).
   - Manual: screenshots at 1280 and 390 px, light and dark, of Open chair time with a fill on offer, in
