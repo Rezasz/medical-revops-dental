@@ -51,8 +51,8 @@
   {
     "id": "seed-runs-for-every-profile",
     "file": "server/src/seed/atlantic.ts",
-    "find": "  return profile === 'atlantic' ? seedAtlanticStaff(db) : { created: 0, skipped: [] };",
-    "replace": "  return profile ? seedAtlanticStaff(db) : { created: 0, skipped: [] };",
+    "find": "  return profile === 'atlantic' ? seedAtlanticInstall(db) : { created: 0, skipped: [] };",
+    "replace": "  return profile ? seedAtlanticInstall(db) : { created: 0, skipped: [] };",
     "test": "server/src/seed/atlantic.test.ts"
   },
   {
@@ -86,8 +86,8 @@
   {
     "id": "seed-transaction-deferred",
     "file": "server/src/seed/atlantic.ts",
-    "find": "  return seed.immediate(db);",
-    "replace": "  return seed(db);",
+    "find": "  return install.immediate(db);",
+    "replace": "  return install(db);",
     "test": "server/src/seed/atlantic.test.ts"
   }
 ]
