@@ -8,3 +8,4 @@ web/src/features/patients/sections.tsx merge=union
 .gitattributes merge=union
 server/src/connectors/roles.ts merge=union
 server/src/connectors/seed.ts merge=union
+web/src/app/nav.test.ts merge=union

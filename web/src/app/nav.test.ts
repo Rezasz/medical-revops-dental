@@ -2,15 +2,37 @@ import { describe, expect, it } from 'vitest';
 import { NAV_ITEMS, NAV_SECTIONS, navFor, navRoleOf } from './nav';
 import { ADMIN_ROUTES, STAFF_ROUTES } from './routes';
 
+// One line per nav item, in nav order. This file is union-merged (.gitattributes): tasks that each add an item keep
+// both lines, and a merge that orders them unlike nav.ts fails here.
+const ADMIN_NAV = [
+  'workspace /today',
+  'workspace /inbox',
+  'workspace /patients',
+  'assistant /playground',
+  'assistant /assistant/tests',
+  'practice /staff',
+  'practice /settings',
+  'practice /settings/schedule',
+  'practice /audit',
+];
+const STAFF_NAV = [
+  'workspace /today',
+  'workspace /inbox',
+  'workspace /patients',
+  'assistant /playground',
+  'assistant /assistant/tests',
+  'practice /settings',
+];
+
 describe('navigation', () => {
   it('each role sees only its items, grouped in section order', () => {
     const admin = navFor('admin');
     // The Growth section has no items until later tasks add theirs, so it is left out.
     expect(admin.map((g) => g.section.id)).toEqual(['workspace', 'assistant', 'practice']);
-    expect(admin.map((g) => g.items.map((i) => i.path))).toEqual([['/today', '/inbox', '/patients'], ['/playground', '/assistant/tests'], ['/staff', '/settings', '/settings/schedule', '/audit']]);
+    expect(admin.flatMap((g) => g.items.map((i) => `${g.section.id} ${i.path}`))).toEqual(ADMIN_NAV);
     const staff = navFor('staff');
     expect(staff.map((g) => g.section.id)).toEqual(['workspace', 'assistant', 'practice']);
-    expect(staff.map((g) => g.items.map((i) => i.path))).toEqual([['/today', '/inbox', '/patients'], ['/playground', '/assistant/tests'], ['/settings']]);
+    expect(staff.flatMap((g) => g.items.map((i) => `${g.section.id} ${i.path}`))).toEqual(STAFF_NAV);
     for (const role of ['admin', 'staff'] as const) {
       for (const g of navFor(role)) for (const item of g.items) expect(item.roles).toContain(role);
     }
