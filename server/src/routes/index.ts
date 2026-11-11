@@ -14,6 +14,7 @@ import { crmRoutes } from './crm.js';
 import { patientRoutes } from './patients.js';
 import { gateRoutes } from './gate.js';
 import { inboxRoutes } from './inbox.js';
+import { callbackRoutes } from '../callbacks/routes.js';
 
 export type RouteModule = (app: FastifyInstance, deps: AppDeps) => Promise<void>;
 
@@ -33,4 +34,5 @@ export const ROUTE_MODULES: readonly RouteModule[] = [
   patientRoutes,
   gateRoutes,
   inboxRoutes,
+  callbackRoutes,
 ];

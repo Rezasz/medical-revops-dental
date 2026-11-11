@@ -57,6 +57,7 @@ export const ADMIN_ONLY: readonly ApiRoute[] = [
   'POST /api/gate/demo-allowlist',
   'DELETE /api/gate/demo-allowlist/:phone',
   'GET /api/gate/drops',
+  'PUT /api/callbacks/hours',
 ];
 
 /** Routes that need a staff row (they were agent-only): staff of either role, never the owner. */
@@ -74,6 +75,7 @@ export const STAFF_MEMBER_ONLY: readonly ApiRoute[] = [
   'POST /api/inbox/:id/assistant',
   'POST /api/inbox/:id/patient',
   'POST /api/inbox/start',
+  'POST /api/callbacks/:id/outcome',
 ];
 
 /** Any signed-in user: the owner and staff of either role. */
@@ -98,4 +100,6 @@ export const ANY_USER: readonly ApiRoute[] = [
   'GET /api/inbox',
   'GET /api/inbox/:id',
   'GET /api/inbox/assignees',
+  'GET /api/callbacks/hours',
+  'GET /api/callbacks',
 ];

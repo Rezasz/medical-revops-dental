@@ -1,6 +1,8 @@
 import { createAssistantEngine } from './assistant/engine.js';
 import { createAssistantTrigger } from './assistant/trigger.js';
 import { createAgentPins } from './auth/pins.js';
+import { startCallbackSweep } from './callbacks/book.js';
+import { createCallbackOffer, createCallbackResponder } from './callbacks/offers.js';
 import { drainInbound } from './channels/inbound.js';
 import { createChannelRegistry } from './channels/registry.js';
 import { createConnectorRegistry } from './connectors/registry.js';
@@ -39,14 +41,17 @@ export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
   // handlers.
   deps.assistant = createAssistantEngine(deps);
   deps.assistantTrigger = createAssistantTrigger(deps);
+  // FD-30's seams, one entry per line: the money card's callback offer, and the pick that answers it (FD-32).
+  deps.handoffOffers = [createCallbackOffer(deps)];
+  deps.replyResponders = [createCallbackResponder(deps)];
   deps.pins = createAgentPins(deps);
   deps.notifier = createNotifier(deps);
 }
 
 /**
  * Starts the timers that keep derived data current (the promise sweeper, FD-23; the CRM sync, FD-18; the opt-out
- * retry, FD-16). main.ts calls it once after the migrations, the seeds and the services, and stops it first on
- * shutdown.
+ * retry, FD-16; the callback sweep, FD-32). main.ts calls it once after the migrations, the seeds and the services,
+ * and stops it first on shutdown.
  * First, before any timer starts, it fails the sends the last process left reserved (FD-24).
  */
 export function startBackgroundJobs(deps: AppDeps): { stop(): Promise<void> } {
@@ -55,10 +60,13 @@ export function startBackgroundJobs(deps: AppDeps): { stop(): Promise<void> } {
   const promises = startPromiseSweeper(deps);
   const crm = startCrmScheduler(deps);
   const optOuts = startOptOutRetry(deps);
+  const callbacks = startCallbackSweep(deps);
   return {
     async stop() {
       promises.stop();
       optOuts.stop();
+      // Waits for a running round, so its note writes finish before the database closes.
+      await callbacks.stop();
       // Waits for a running sync, so the database outlives it.
       await crm.stop();
     },

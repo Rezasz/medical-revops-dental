@@ -235,7 +235,8 @@ describe('migration 015: the leads core goes', () => {
     expect(keptRows.push_subscriptions).toHaveLength(1);
     expect(keptRows.wa_sessions).toHaveLength(1);
 
-    expect(migrate(db, MIGRATIONS)).toContain('015_drop_leads.sql');
+    // Up to 015 only: a later migration's new tables are not 015's to keep.
+    expect(migrate(db, upTo('016'))).toContain('015_drop_leads.sql');
 
     const tablesAfter = names(db, 'table');
     for (const t of LEADS_CORE) expect(tablesAfter, t).not.toContain(t);
