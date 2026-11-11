@@ -2,6 +2,38 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 10:38
+From HANDOFF's decisions log (superseded in part by PM consult 15):
+- 2026-11-11 09:41 · PM consult 14 (`consult-14.md`): FD-35 is split from FD-31 and runs after FD-34's merge, with
+  each gap's fill null. A new task, FD-111 (M3a, std, after FD-31 and FD-35), joins the waitlist fills. The merges
+  run FD-33, then FD-34, and FD-34's merge gate is full gate 18. The orchestrator finishes FD-33's insurance steps
+  3-5 before its merge, from the PM's exact text (the charter's std floor). FD-30's m1 becomes FD-110's item 6, m2
+  is ruled equivalent, m3 is closed for FD-34 and carried to FD-42, and plant 16 goes to FD-109. FD-35 and FD-110
+  run on opus high after FD-34's merge. The M3a milestone gate waits for FD-31, FD-110 and FD-111. Consult 13's
+  line is in the archive, "Moved 2026-11-11 09:44".
+
+## Moved 2026-11-11 10:23
+From HANDOFF's decisions log (closed: FD-34 merged as `d9a6625` at 09:59):
+- 2026-11-11 08:56 · Consultant 1 (for the user): FD-34 gets one extra fix round, for N1 only. In a paused session,
+  the composer was cut off the chat card on 1280-wide screens 768-900 px tall. The round is CSS only, measured red
+  then green. The stale-openers note goes to FD-37 (`4fdfc5b`). Rulings: `.agents/consultant/decisions.md`.
+
+From HANDOFF's resume notes, the merges of 09:21-09:59 (now in its Merged list):
+- **Merged today**, each squashed with its review history in the body; worktrees and branches removed:
+  - FD-30 (SEC) as `4bad2ee` (09:21, full gate 17). Its `needs_dob` deviation is accepted; its minors are closed by
+    PM consult 14.
+  - FD-32 as `060185c` (09:27, quick gate 09:31). F3 and F4 go to FD-65.
+  - FD-33 as `321d308` (09:51). The orchestrator finished its insurance steps 3-5 (`e7b1922`, PM consult 14); its
+    gate at the merge-in `fdc76a9` is main's quick gate (equal code trees, consult 14, ruling 3).
+  - FD-34 as `d9a6625` (09:59), with full gate 18 on its merge-in `c6e6325`, the same tree.
+
+The Merged list before gate 18:
+  - 2026-11-11: FD-25 `a70ac70`, FD-98 `566bc91`, FD-101 `03b2a7d`, FD-107 `10e2008`, FD-26 `25ffd2c`, FD-108
+    `8df70a5` and FD-106 `cb973fc` (05:06).
+  - Last full gate: 16, on `cb973fc`, green at 05:10 (`.agents/full-gate-16.log`): server 1184 passed | 3 todo, web
+    146/146, smoke 2/2, with no timeout. Gate 15 (`03b2a7d`, 02:40) was green too.
+  - Merges since gate 16: none.
+
 ## Moved 2026-11-11 09:44
 Closed by PM consult 14 (09:41, `.agents/PM/consult-14.md`): FD-30's m1 is FD-110's item 6, m2 is ruled
 equivalent, m3 is closed for FD-34 and carried to FD-42, plant 16 goes to FD-109's note, and the orchestrator finishes

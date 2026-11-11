@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (Today v1, the dry run, the waitlist fill)
-next: FD-31 ‖ FD-35 ‖ FD-110 implement → their reviews → FD-35 merge → FD-36 ‖ FD-111 → M3a milestone gate
+next: FD-31 ‖ FD-110 ‖ FD-35 reviews → merges (full gate 19 at the third) → FD-36 ‖ FD-111 ‖ plants pre-run → M3a gate
 tests: main · full gate 18 at c6e6325 (= d9a6625) · server 1317 passed | 3 todo · web 156/156 · smoke 2/2 (2026-11-11 09:57)
-updated: 2026-11-11 09:59 +04
+updated: 2026-11-11 10:38 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -34,29 +34,33 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   carries (`.agents/full-gate-18.log`: server 1317 | 3 todo, smoke 2, web 156).
   - An alone run for the load exception is one run under the lock, with `--reporter=verbose` and `uptime` before and
     after. Its result stands.
-- **Merged today**, each squashed with its review history in the body; worktrees and branches removed:
-  - FD-30 (SEC) as `4bad2ee` (09:21, full gate 17). Its `needs_dob` deviation is accepted; its minors are closed by
-    PM consult 14.
-  - FD-32 as `060185c` (09:27, quick gate 09:31). F3 and F4 go to FD-65.
-  - FD-33 as `321d308` (09:51). The orchestrator finished its insurance steps 3-5 (`e7b1922`, PM consult 14); its
-    gate at the merge-in `fdc76a9` is main's quick gate (equal code trees, consult 14, ruling 3).
-  - FD-34 as `d9a6625` (09:59), with full gate 18 on its merge-in `c6e6325`, the same tree.
 - **In flight** (3 of 3 build agents):
-  - **FD-31** (waitlist fill; implementer, opus, high, `af24abb704a6ea9c0`) dispatched 09:32 in `fd-31` on
-    `task/fd-31` from `060185c`, with `.agents/FD-31/brief.md`. Report → `.agents/FD-31/report.md`. Its review brief
-    waits for its tip and merge commits.
-  - **FD-35** (Today v1; implementer, opus, high, AGENT35) dispatched 09:59 in `fd-35` on `task/fd-35` from `d9a6625`,
-    with `.agents/FD-35/brief.md`. Its report comes back as text → `.agents/FD-35/report.md`.
-  - **FD-110** (the dry run's two reads, plus FD-30's m1 test; implementer, opus, high, AGENT110) dispatched 09:59 in
-    `fd-110` on `task/fd-110` from `d9a6625`, with `.agents/FD-110/brief.md`. Report as text →
-    `.agents/FD-110/report.md`.
-  - Their file maps were re-checked at `c6e6325`: only the union files moved, and no brief cites them by line.
+  - **FD-31** (waitlist fill): tip `a3b433f` (4 commits, 13 files, gate green; `report.md` checked). Its extra
+    `waitlist_fills.entries` column stays (PM consult 15). **Review (10:16)** at the merge-in `2b3a35b`: reviewer, opus,
+    high, `aee5a4ac95c6632f5`, `review-brief.md` → `review.md`.
+  - **FD-35** (Today v1): tip `465e62a` (3 commits, 25 files, gate green, live check and 6 screenshots; `report.md`
+    checked). **Review (10:34)**, no merge-in: reviewer, opus, high, `accb5fe8bf586b57a`, `review-brief.md` (the PM's,
+    with the orchestrator's notes and plant 17) → `review.md`.
+  - **FD-110** (the dry run's two reads, plus FD-30's m1 test): tip `282f980` (3 commits, 5 files, gate green;
+    `report.md` checked; engine changes behind `unsaved(t)`). Its routes-test change is accepted subject to the
+    review's twin probe (PM consult 15). **Review (10:26)**, no merge-in: reviewer, opus, high, `a846012192cc67535`,
+    `review-brief.md` (the PM's) → `review.md`.
+  - Watchdogs: FD-31's, and one for FD-35 and FD-110 (45-minute stall each).
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
-- **Next** (PM consult 14): each task's review at its hand-back (reviewer, opus, high); FD-36 after FD-35's merge;
-  FD-111 after FD-31's and FD-35's; the M3a milestone gate once FD-36, FD-31, FD-110 and FD-111 have merged.
-- PM consults 1–14: `.agents/PM/consult-{1..14}.md`. Each consult is a fresh PM.
+- **Next** (PM consult 15, `consult-15.md`):
+  - Each verdict: a fix round (std: one; the implementer by SendMessage under ~120K, else fresh) or the merge, in
+    verdict order. The third merge-in gate is full gate 19.
+  - **M3a plants pre-run** on the first slot no M3a stage needs (it yields): detached worktree `plants-pre` from main,
+    install offline, build the server, then `bash -c 'cd <wt> && node server/dist/devtools/run-plants.js
+    plants/<f>'` per file (16 files, 374 plants; no lock) → `.agents/M3a/plants-pre.log`. Any `broken` or `missed` goes
+    to the PM.
+  - FD-36 (implementer, opus, high; `.agents/FD-36/brief.md`, `{{MAIN}}` ×4) after FD-35's and FD-110's merges.
+  - FD-111 (implementer, sonnet, high; `.agents/FD-111/brief.md`, `{{MAIN}}` ×4) after FD-31's and FD-35's merges.
+  - The M3a milestone gate once FD-36, FD-31, FD-110 and FD-111 have merged; FD-42 starts at FD-36's merge and merges
+    only after that gate.
+- PM consults 1–15: `.agents/PM/consult-{1..15}.md`. Each consult is a fresh PM.
   - Plan amendments: `c451757`, `fa505f6`, `7c2b133`, `5bc2919`, `5997e1e`, `48a1c50`, `a867712`, `cf1917b`,
-    `b477688`, `08bbb9c`, `ad73cf6`, `62d6626`, `253ff6a` and `0d7e98d`.
+    `b477688`, `08bbb9c`, `ad73cf6`, `62d6626`, `253ff6a`, `0d7e98d` and `acfe6d4`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
   The orchestrator's quick and full gates do too.
 
@@ -67,13 +71,14 @@ A fresh PM rules on each of these, reading the charter, `state.md`, `decisions.m
 - a milestone gate;
 - every 4 merges.
 
-- **Merged.** The Tasks table marks each merged task done, and each merge commit's body has its report and quick gate.
+- **Merged.** The Tasks table marks each merged task done, and each merge commit's body has its report and gate.
   The list up to FD-99 is archived ("Moved 2026-11-11 01:46").
   - 2026-11-11: FD-25 `a70ac70`, FD-98 `566bc91`, FD-101 `03b2a7d`, FD-107 `10e2008`, FD-26 `25ffd2c`, FD-108
-    `8df70a5` and FD-106 `cb973fc` (05:06).
-  - Last full gate: 16, on `cb973fc`, green at 05:10 (`.agents/full-gate-16.log`): server 1184 passed | 3 todo, web
-    146/146, smoke 2/2, with no timeout. Gate 15 (`03b2a7d`, 02:40) was green too.
-  - Merges since gate 16: none.
+    `8df70a5`, FD-106 `cb973fc` (05:06), FD-30 `4bad2ee` (SEC, 09:21; its `needs_dob` deviation is accepted), FD-32
+    `060185c` (09:27), FD-33 `321d308` (09:51; finished by the orchestrator, `e7b1922`) and FD-34 `d9a6625` (09:59).
+  - Last full gate: 18, on `c6e6325` (the tree of `d9a6625`), green at 09:57 (`.agents/full-gate-18.log`): server
+    1317 passed | 3 todo, web 156/156, smoke 2/2. Gate 17 (`4bad2ee`, 09:26) was green too. Merges since gate 18:
+    none.
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above.
@@ -87,10 +92,9 @@ Next steps:
 3. Full gate in `.claude/worktrees/gate`, under the gate lock, after every SEC merge and every 3–4 merges (last: see
    Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents, in the order and on the agents the PM sets. Re-read
-   each contract's file map against main first. In build: FD-31, FD-35 and FD-110
-   implement (3 of 3).
-   Ready next, in order: on 2b APPROVED, FD-30's merge and full gate 17; then the FD-32, FD-34 and FD-33 merges;
-   then FD-31, FD-35 and FD-110 (PM consult 12's rows). FD-89 runs last.
+   each contract's file map against main first. In build: the FD-31, FD-110 and FD-35
+   reviews (3 of 3).
+   Ready next: the PM's latest dispatch table (consult 15, else 14). FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-88 and FD-90–FD-107 (M7 added 22:58, `acaab2e`; M5 22:05, `7b5f2da`; M6 21:0x,
    `1145fce`); FD-89's is written at its dispatch. Dispatch orders for M3b, M4a, M4b, M5 and M6 are in the plan's
    notes; M7's is its contract order, never FD-83, FD-85 and FD-87 at once. Before FD-78: only `generate.test.ts`
@@ -159,12 +163,12 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-28 | Scheduling rules and slot finder | done | 2026-11-10 14:17 | 2026-11-10 15:09 |
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | done | 2026-11-10 18:03 | 2026-11-10 22:15 |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | done | 2026-11-11 02:43 | 2026-11-11 09:21 |
-| FD-31 | Waitlist and cancellation fill | active | 2026-11-11 09:32 | |
+| FD-31 | Waitlist and cancellation fill | review | 2026-11-11 09:32 | |
 | FD-32 | Staff callbacks | done | 2026-11-11 06:39 | 2026-11-11 09:27 |
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | done | 2026-11-11 08:27 | 2026-11-11 09:51 |
 | FD-34 | Playground with step trace | done | 2026-11-11 06:39 | 2026-11-11 09:59 |
-| FD-35 | Today v1 | active | 2026-11-11 09:59 | |
-| FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | active | 2026-11-11 09:59 | |
+| FD-35 | Today v1 | review | 2026-11-11 09:59 | |
+| FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | review | 2026-11-11 09:59 | |
 | FD-111 | Today: the waitlist fill on each open-time gap | todo | | |
 | FD-36 | Demo 1 flows end to end; milestone gate | todo | | |
 | FD-37 | Scenario editor with the @action picker | todo | | |
@@ -248,7 +252,12 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
     `DEEPINFRA_API_KEY=…` to `/home/coder/projects/medical-revops-dental/.env` yourself, or you leave it in a file
     that I move into `.env` without printing it.
   - It never goes into a committed file.
-  - All tests use a scripted model, so the build does not wait on it.
+  - All tests use a scripted model, so the build does not wait on it. FD-36's manual run may need it from about 13:30
+    (PM consult 15): the app does not boot without it. If it is missing then, FD-36 finishes everything else and
+    rehearses the runbook's model-free steps with a placeholder key in a scratch env; the orchestrator runs the rest
+    when the key arrives.
+  - FYI: Demo 1 shows best inside Phoenix opening hours, 18:30-03:30 here; outside them Today reads Closed. Demo-time
+    controls come with FD-58 (M4).
 
 ## Decisions
 - Moved to `docs/handoff-archive.md`, newest first, each under a "Moved <time>" heading (`grep -n '^## Moved'`).
@@ -287,13 +296,10 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   - It never pushes, deploys, handles credentials, accounts or money, or relaxes a gate or the PM's floors. Those still
     wait for the user.
   - Each ruling is logged with its cost and how to reverse it, for the user's review.
-- 2026-11-11 08:56 · Consultant 1 (for the user): FD-34 gets one extra fix round, for N1 only. In a paused session,
-  the composer was cut off the chat card on 1280-wide screens 768-900 px tall. The round is CSS only, measured red
-  then green. The stale-openers note goes to FD-37 (`4fdfc5b`). Rulings: `.agents/consultant/decisions.md`.
-- 2026-11-11 09:41 · PM consult 14 (`consult-14.md`): FD-35 is split from FD-31 and runs after FD-34's merge, with
-  each gap's fill null. A new task, FD-111 (M3a, std, after FD-31 and FD-35), joins the waitlist fills. The merges
-  run FD-33, then FD-34, and FD-34's merge gate is full gate 18. The orchestrator finishes FD-33's insurance steps
-  3-5 before its merge, from the PM's exact text (the charter's std floor). FD-30's m1 becomes FD-110's item 6, m2
-  is ruled equivalent, m3 is closed for FD-34 and carried to FD-42, and plant 16 goes to FD-109. FD-35 and FD-110
-  run on opus high after FD-34's merge. The M3a milestone gate waits for FD-31, FD-110 and FD-111. Consult 13's
-  line is in the archive, "Moved 2026-11-11 09:44".
+- 2026-11-11 10:35 · PM consult 15 (`consult-15.md`, plan `acfe6d4`): FD-31's `waitlist_fills.entries` stays in 016,
+  and the plan's schema gains it; FD-60 decides before dispatch whether a proposal's fill may text patients beyond
+  the approved entries in round two. FD-110's routes-test line is accepted subject to the review's twin probe, and
+  plant 1 is item 3's red. FD-36 waits for FD-110 as well as FD-35, runs on opus high with a 15 s bound per e2e case,
+  and rehearses its runbook without a model while the LLM key is missing. FD-111 shows only fills on offer. An M3a
+  plants pre-run takes the first idle slot; FD-42 starts at FD-36's merge. Consult 14's line is in the archive,
+  "Moved 2026-11-11 10:38".
