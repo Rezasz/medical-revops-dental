@@ -4706,10 +4706,17 @@ scans catch mistakes in our own code, not evasion: where a shape is ambiguous, f
   - An added member fails the test.
   - A member it cannot name fails closed (`?`).
   - A listed member that is gone fails.
+  - Its members are read in every non-test source under `server/src`, each file on its own, so an augmentation of
+    `ChannelRegistry` elsewhere is listed too (PM consult 7, m2).
+- › "the factory pattern finds each factory form by itself": `PROVIDER_FACTORY` alone matches one form per alternative
+  (a declared function, a `const`/`let`/`var`, three default forms, an export list) and not a list re-exported
+  `from`. Its default alternative overlaps the fail-closed `default` rule on purpose (PM consult 7, M1).
 - The comments say what is pinned and what is left to review:
   - `GAP` and `PROVIDER_FACTORY`;
   - `REGISTRY_EXPORTS`;
-  - `exportedNames`' doc.
+  - `exportedNames`' doc;
+  - `providerModules`' doc, with its out-of-scope shapes: a regular expression's literal and a template literal
+    inside another's `${…}` (PM consult 7, m1, accepted).
 
 **Plants.** In `plants/channels.plants.json`, each a real-file plant with `test` = `server/src/gate/scan.test.ts`.
 - On `channels/registry.ts`:
@@ -4718,11 +4725,16 @@ scans catch mistakes in our own code, not evasion: where a shape is ambiguous, f
   - `registry-member-hands-out-providers` (R3).
 - On `channels/thread.ts`: `channel-module-export-list-comment-from` (R4). A `create…Provider` is exported in R4's
   shape, so `gate/gate.ts`, which imports `thread.ts`, is flagged.
+- On a non-test `channels/` module other than the registry: `registry-member-added-by-augmentation` (m2).
 
 **Amended 2026-11-11 (PM consult 6).** The repo's provider modules are pinned exactly, in their own test. The
 fail-closed discovery (a `channels/` module whose exports read `default` or `?`) excuses a wrongly found module from
 the importer check for its own imports, so `arrayContaining` would hide one. A module that rule finds and that is
 not a provider is reworded, not listed.
+
+**Amended 2026-11-11 (PM consult 7).** M1: the shipped gate plant is caught by pinning the factory pattern alone, not
+by editing `plants/gate.plants.json`, which FD-30 edits. m2 and its plant are added. m1 (a regex literal hides a
+second declarator) is accepted as out of scope and documented.
 
 ### FD-107 · Messaging mock test: wait for the outbox rows, not the hit
 
@@ -4790,18 +4802,24 @@ FD-26's implement gate run 1 took 15033 and 15066 ms. Their costs:
   Every assertion stays, with the same values and samples: the six payers; more than 100 insured; exactly 25
   compared; each line's `used` and `next_eligible_on`; `withVisits > 5`; `multi > 0`; and the named-procedures check.
   The session helper `completed` (L69-81) may change; only this test uses it.
-- **The L283 test splits in two**, with the same assertions:
-  - › "the same patient and date give the same answer": boots `a` and `b` with the same seed. It asks about the four
-    picks, then again in reverse order, then through `b`;
-  - › "a different seed changes the outcome for somebody": boots `a` and `c` (seed + 1). It stops at the first
-    insured patient of `c` whose plan differs from `a`'s, among the same first 60, and asserts `differs > 0`.
+- **The L283 test splits in two**, with the same assertions, inside one nested `describe` whose `beforeAll` boots `a`
+  (the seed) once for both halves and whose `afterAll` closes it. A `beforeEach` there freezes the clock, so neither
+  half depends on the other's order. The hook takes no timeout argument. Each half boots only its own second process:
+  - › "the same patient and date give the same answer": boots `b` with the same seed. It asks `a` about the four
+    picks, then again in reverse order, then asks `b`;
+  - › "a different seed changes the outcome for somebody": boots `c` (seed + 1). It stops at the first insured
+    patient of `c` whose plan differs from `a`'s, among the same first 60, and asserts `differs > 0`.
+
+  *(Amended by PM consult 7: two boots per half have a ~5.2 s floor at load 2-4, and one locked run took 6002 ms.)*
 - **No relaxation.** No timeout is raised, no `retry` is added, and nothing is skipped. The file's other five tests are
   unchanged.
 - **Bound.** Measure in one hold of the shared lock: three verbose runs of the file, with `uptime` before and after
   each.
   - At the task's base, report L157's and L283's durations.
   - At HEAD, each of the three cases (L157's, and both halves of L283) must take under 6 s in each run. The plan's
-    line is 7.5 s alone; 6 s keeps 2.5× from vitest's 15 s timeout.
+    line is 7.5 s alone; 6 s keeps 2.5× from vitest's 15 s timeout. The shared `beforeAll` is one boot and must take
+    under 4 s, 2.5× from vitest's 10 s hook timeout; › "an unknown patient is not_found" (one boot and one call) in
+    the same run is its measure.
 
 ### FD-31 · Waitlist and cancellation fill
 
