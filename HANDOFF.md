@@ -3,7 +3,7 @@ status: active
 phase: FD · M3b (the assistant); M3a done but its manual run (the LLM key)
 next: FD-39, FD-41, FD-38 implement ‖ FD-109 SEC review → FD-93, FD-44 · consult 26 briefs the next wave
 tests: main e9319af green (FD-115's review gate on 7a58b97, the same code tree) · server 1450 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 164/164 (2026-11-11 19:37) · last full gate 21 (19:18)
-updated: 2026-11-11 19:43 +04
+updated: 2026-11-12 02:45 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -32,7 +32,10 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 `<stage>-handback.md`; the implement stage drops the prefix.
 - **Main is green: full gate 21 passed at 19:18** on `416e948`, FD-114's merge-in, whose code tree main `1e76553`
   has (server 1439 passed | 3 todo in 119.16 s, tests 8, web 164). Full gate 20 (M3a): 15:29 on `3c9ee1a`.
-- **In flight** (4 of 6 build slots: FD-109's review, FD-39, FD-41, FD-38; nothing else is ready):
+- **In flight** (4 of 5 build slots, back from 6 on the rate limit: FD-109's review, FD-39, FD-41's review, FD-38):
+  - **Stopped 2026-11-11 ~19:43** on the account's weekly limit (every agent: 429, resets 2026-11-13 04:00 +04);
+    resumed by SendMessage 2026-11-12 02:45 (the user: "move ahead"). While stopped, FD-38's gate finished (exit
+    0, 19:44) and FD-109's plant runner finished (97 of 97 caught, 21:24).
   - **FD-109** (the assistant's emergency path and the send gate, SEC, M3b): implement DONE 18:21 (`report.md`; 6
     commits on `0a2c7d0`, tip `0b11d14`; 25 plants in `plants/emergency.plants.json`). Merge-in `5784dd4` (main
     `82c6b13`: FD-42, the reshape, FD-113). SEC review from 19:10 (gp, opus, high, full, plants;
@@ -51,11 +54,8 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   - **FD-38** (the Guardrails screen, std, M3b): implement from 19:25 (implementer, opus, high;
     `a6d8d19fbf39e8aac`) in `fd-38` from `d661ecd`; `brief.md` (15 of 19 plants; the try limit on
     `@fastify/rate-limit`, 429 `rate_limited`) → `report.md`. Review: reviewer, sonnet, high.
-  - **PM consult 26** (`ad8bc0a3a3c1bd8e6`, from 19:40; consult 25's trigger, a slot freed while FD-93 is not
-    ready): briefs for FD-44, FD-40, FD-94 and FD-37, and a trigger table for FD-109's, FD-39's, FD-41's and
-    FD-38's merges → `consult-26.md`.
-  - Load sampler `bqkng4876` (19:27, 2 h cap): the real 5-agent wave, 1 s samples →
-    `.agents/loadtest/wave-samples.csv` (summarise with `scratchpad/load/report.py`'s columns).
+  - **PM consult 26** (`ad8bc0a3a3c1bd8e6`, from 19:40, resumed 02:45): briefs for FD-44, FD-40, FD-94 and FD-37,
+    and a trigger table for the next merges within 5 slots → `consult-26.md`.
   - **Queue** (PM consult 25): FD-93 (SEC; gp, opus, high) takes FD-109's slot once FD-109 merges and its full
     gate is green; FD-44 may start then too (consult 26 briefs it with FD-40, FD-37 and FD-94). Priority: FD-39 >
     FD-109 > FD-115 > FD-41 > FD-93 > FD-38. Std fix rounds: the implementer's model at high; a std task's missed
@@ -298,3 +298,5 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   FD-109 merges, and M7 does not start early. FD-38 and FD-93 may run together. FD-115 keys on FD-114's
   `open_handoff_emergency`, not the priority. The test-rig task is dropped (revisit if `engine.test.ts` alone passes
   75 s); no batch yet. Implementer briefs list plants (~20% held out); every review brief asks for ready tests.
+- 2026-11-12 02:45 · Agents hit the account's weekly limit at 19:43, so build slots step back from 6 to 5 (the
+  user's 18:56 rule). The user, 02:43: "move ahead": the stopped agents resume from their saved context.

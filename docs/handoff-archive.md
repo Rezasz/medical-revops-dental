@@ -2,6 +2,11 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-12 02:45
+From HANDOFF's In flight, finished (2 h cap): the wave's load sampler:
+  - Load sampler `bqkng4876` (19:27, 2 h cap): the real 5-agent wave, 1 s samples →
+    `.agents/loadtest/wave-samples.csv` (summarise with `scratchpad/load/report.py`'s columns).
+
 ## Moved 2026-11-11 19:43
 From HANDOFF's Merged, condensed there:
   - 2026-11-11 (earlier ones in the archive): FD-113 `82c6b13` (19:09): its close gate on `2924db2`, the same code
