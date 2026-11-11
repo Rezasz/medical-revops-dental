@@ -2,6 +2,18 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 19:20
+FD-114 merged as `1e76553` at 19:20: its In flight entry, the old green-main line (full gate 20) and the follow-up it closed (PM consults 16 and 17's promise items):
+  - **FD-114** (promises after a hand-off, std, M3b): fix 1 DONE 19:06 (`fix1-report.md`; `4a9c863`, `b808a5d`;
+    gate 1427 passed | 3 todo). Merge-in `416e948` (main `82c6b13`). Re-review 1 from 19:10: the reviewer resumed
+    (`abc43f43e35a8f2f3`, 161K context, sonnet, high; `rereview1-brief.md` filled, original `.pm.md`; 29 plants) →
+    `rereview1.md`.
+- **Main is green: full gate 20, the M3a full gate, passed at 15:29** on `3c9ee1a`, FD-111's merge-in, whose whole
+  code tree main's `035fc9f` carries (`.agents/full-gate-20.log`: server 1384 passed | 3 todo, tests 8 (smoke 2, e2e
+  6), web 161).
+- 2026-11-11 · PM consults 16 and 17's promise items (the lapsed pause, the open hand-off after an `assistant`
+  event): FD-114, split from FD-109.
+
 ## Moved 2026-11-11 19:10
 FD-113 merged as `82c6b13` at 19:09: its In flight entry, and the follow-up it closed (FD-112's note A and its review's minor 1):
   - **FD-113** (the slow Dentrix-dataset tests, std, M3b): review CHANGES REQUIRED 18:58 (`review.md`: one major,

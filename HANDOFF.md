@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3b (the assistant); M3a done but its manual run (the LLM key)
-next: PM consult 25 → fill slots 3-6 ‖ FD-109 SEC review ‖ FD-114 re-review 1
-tests: main 82c6b13 green (FD-113's close gate, the same code tree) · server 1424 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 164/164 (2026-11-11 19:08) · last full gate 20 (15:29) · M3a plants 374/374 (17:16)
-updated: 2026-11-11 19:10 +04
+next: PM consult 25 → fill slots 2-6 ‖ FD-109 SEC review
+tests: full gate 21 green: main 1e76553's code tree (FD-114's re-review gate on 416e948) · server 1439 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 164/164 (2026-11-11 19:18) · M3a plants 374/374 (17:16)
+updated: 2026-11-11 19:20 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -30,19 +30,15 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
 `<stage>-handback.md`; the implement stage drops the prefix.
-- **Main is green: full gate 20, the M3a full gate, passed at 15:29** on `3c9ee1a`, FD-111's merge-in, whose whole
-  code tree main's `035fc9f` carries (`.agents/full-gate-20.log`: server 1384 passed | 3 todo, tests 8 (smoke 2, e2e
-  6), web 161).
-- **In flight** (2 of 6 build slots since FD-113's merge at 19:09; PM consult 25 fills the rest):
+- **Main is green: full gate 21 passed at 19:18** on `416e948`, FD-114's merge-in, whose code tree main `1e76553`
+  has (server 1439 passed | 3 todo in 119.16 s, tests 8, web 164). Full gate 20 (M3a): 15:29 on `3c9ee1a`.
+- **In flight** (1 of 6 build slots: FD-109's review; PM consult 25 fills the rest):
   - **FD-109** (the assistant's emergency path and the send gate, SEC, M3b): implement DONE 18:21 (`report.md`; 6
     commits on `0a2c7d0`, tip `0b11d14`; 25 plants in `plants/emergency.plants.json`). Merge-in `5784dd4` (main
-    `82c6b13`: FD-42, the reshape, FD-113). SEC review from 19:10 (gp, opus, high, full, plants; `review-brief.md`
-    filled) → `review.md`; up to 2 fix rounds at opus high. At its merge: consultant 2's text E, then consultant
-    3's text M, go into `docs/demo-1.md` (`.agents/consultant/consult-2.md`, `consult-3.md`).
-  - **FD-114** (promises after a hand-off, std, M3b): fix 1 DONE 19:06 (`fix1-report.md`; `4a9c863`, `b808a5d`;
-    gate 1427 passed | 3 todo). Merge-in `416e948` (main `82c6b13`). Re-review 1 from 19:10: the reviewer resumed
-    (`abc43f43e35a8f2f3`, 161K context, sonnet, high; `rereview1-brief.md` filled, original `.pm.md`; 29 plants) →
-    `rereview1.md`.
+    `82c6b13`: FD-42, the reshape, FD-113). SEC review from 19:10 (gp, opus, high, full, plants;
+    `a8dd17020375f9786`; `review-brief.md` filled) → `review.md`; up to 2 fix rounds at opus high. At its merge:
+    consultant 2's text E, then consultant 3's text M, go into `docs/demo-1.md`
+    (`.agents/consultant/consult-2.md`, `consult-3.md`).
   - **PM consult 25** (`a654f685f473ba203`, from 18:58; efficiency and the 6-slot queue): the queue from FD-113's
     merge, briefs for the new wave (FD-115 at least), the test-rig task, batching → `consult-25.md`.
   - **Queue** (PM consults 22 and 23): slot priority FD-39 > FD-114 > FD-41 > FD-93. FD-39 (implementer, opus,
@@ -74,7 +70,9 @@ A fresh PM rules on each of these, reading the charter, `state.md`, `decisions.m
     (17:25): its merge-in gate (`15883b6`, the same code tree) green under the lock: server 1412 passed | 3 todo,
     tests 8, web 164. Then the nav.test.ts reshape `6c19c13` (consult 21 ruling 7). FD-113 `82c6b13` (19:09): its
     close gate on `2924db2`, the same code tree, green under the lock: server 1424 passed | 3 todo in 113.70 s
-    (gate 20: 334.80 s), tests 8, web 164.
+    (gate 20: 334.80 s), tests 8, web 164. FD-114 `1e76553` (19:20): its re-review's gate on its merge-in
+    `416e948`, the same code tree, green: server 1439 passed | 3 todo, tests 8, web 164; the third merge since
+    gate 20, so it counts as full gate 21.
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -172,7 +170,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-93 | Guardrail lexicon pass (FD-27 carry-overs) | todo | | |
 | FD-109 | Emergency path: the classifier behind a code card; the 911 past rule 3's conversion and the reply cap | review | 2026-11-11 17:08 | |
 | FD-113 | Dataset tests inside the timeout: one generation or boot per test; mock reads byte-identical | done | 2026-11-11 17:18 | 2026-11-11 19:09 |
-| FD-114 | Promises after a hand-off: a later hand-off's own clock; an unanswered emergency keeps its first reply | review | 2026-11-11 17:26 | |
+| FD-114 | Promises after a hand-off: a later hand-off's own clock; an unanswered emergency keeps its first reply | done | 2026-11-11 17:26 | 2026-11-11 19:20 |
 | FD-115 | A later hand-off never lowers an urgent conversation's priority or moves it off its team | todo | | |
 | FD-94 | Macros | todo | | |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | todo | | |
@@ -227,8 +225,6 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-89 | Final whole-branch security review | todo | | |
 
 ## Follow-ups
-- 2026-11-11 · PM consults 16 and 17's promise items (the lapsed pause, the open hand-off after an `assistant`
-  event): FD-114, split from FD-109.
 - Open, detail in the archive ("Moved 2026-11-11 12:05"): FD-106's re-review N2 for FD-64 (the next edit of
   `gate/scan.test.ts`); FD-110's review minors: m1 closed (PM consult 20, a dry-run limit); m2, m4 and m5 to FD-109
   (plan `463cd91`); m3 for the next edit of `playground/sessions.ts`, else FD-89.
