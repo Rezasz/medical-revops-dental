@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (inbox web, the assistant engine)
-next: FD-30 review 2b ‖ FD-34 re-review 1 ‖ FD-33 review → FD-30 merge, gate 17 → FD-32 merge → FD-34 merge → FD-33 merge → FD-31 → FD-35
+next: FD-30 review 2b ‖ FD-33 review ‖ consultant on FD-34's N1 → FD-30 merge, gate 17 → FD-32 merge → FD-34 → FD-33 merges → FD-31 → FD-35
 tests: main · full gate 16 at cb973fc · server 1184 passed | 3 todo · web 146/146 · smoke 2/2 (2026-11-11 05:10)
-updated: 2026-11-11 08:37 +04
+updated: 2026-11-11 08:50 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -36,17 +36,13 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 - **FD-30** (SEC, the Demo 1 path): worktree `fd-30` on `task/fd-30`; brief `brief.md`, checklist `tests.md`.
   - **History:** implement 1 and 2, review phases 1 and 2a, and consult 9 are in `docs/handoff-archive.md`, under
     "Moved 2026-11-11 06:39".
-  - **Fix 1** handed back DONE at 06:10 (`fix1-handback.md`): eight commits to `d4b8104`.
-    - Gate green: server 1262 passed | 3 todo, smoke 2/2, web 147/147. All 374 plants are clean.
-    - One deviation (`needs_dob`), which 2b judges.
+  - **Fix 1** DONE at 06:10 (`fix1-handback.md`): eight commits to `d4b8104`, gate green, 374 plants clean. One
+    deviation (`needs_dob`), which 2b judges.
   - **In flight:**
     - **Review phase 2b,** the reviewer by SendMessage at 06:12, at `d4b8104`.
       - Its verdict is also re-review 1. Hand-back → `review.md`.
       - CHANGES REQUIRED → fix 2, FD-30's last SEC round. A failed re-review 2 goes to the consultant (user away).
-    - **PM consult 10** (`ae846bd7e24063b11`), dispatched 06:12: the FD-31, FD-32 and FD-34 briefs, against
-      `d4b8104`. Hand-back → `.agents/PM/consult-10.md`.
-  - **On 2b APPROVED:** squash-merge FD-30, run the quick gate, then full gate 17 (a SEC merge). Then consult 10's
-    dispatches.
+  - **On 2b APPROVED:** squash-merge FD-30, run the quick gate, then full gate 17 (a SEC merge).
 - **FD-32** (std, staff callbacks) and **FD-34** (std, the Playground). Both are on branches made from `task/fd-30`
   at `d4b8104` (PM consult 10), and neither merges before FD-30.
   - Implementation and PM consult 11 (07:13-07:28): `docs/handoff-archive.md`, "Moved 2026-11-11 08:23".
@@ -62,14 +58,18 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
       - **Fix 1** (sonnet, high) DONE at 08:21: seven commits to `8686018` (`fix1-report.md`), covering M3 (018
         `AUTOINCREMENT`), M1, M4, M5, M6 and the fever opener. Each item was red first.
       - M2 goes to FD-37.
-      - **Re-review 1:** the reviewer `aa2ddc8aece0887da` (262K), resumed at 08:22 with `rereview1-brief.md`
-        (FIX_TIP `8686018`): a live check and 22 plants. I save its text as `rereview1.md`.
+      - **Re-review 1** (`aa2ddc8aece0887da`, now 322K): CHANGES REQUIRED at 08:49 (`rereview1.md`).
+        - All six items closed; plants 22 of 22; gate green (server 1277 | 3 todo, web 156, smoke 2).
+        - N1, major, new: the wrapped openers push the composer out of the chat card at 1280×768-840 when the
+          session is paused. It regresses `25c5558`.
+      - That was the task's last fix round, so it goes to the **consultant** (AGENTC1), dispatched 08:50. The
+        options are one more round, re-scope N1, or park. The fix agent `a97a0f54c2a1c57b6` (102K) can be resumed.
   - **Next:**
     - **FD-33** (seed, std) in `.claude/worktrees/fd-33` on `task/fd-33`, from `47c9f10`. It merges after FD-32.
       - The implementer (sonnet, high) was DONE at 08:36: `994d3ab`, 10 tests red-first, gate green (server 1301 |
         3 todo, web 147, smoke 2). See `report.md`.
-      - **Review:** reviewer, sonnet, high (AGENT33R), dispatched 08:37, at `994d3ab`. Brief `review-brief.md`; its
-        report goes to `review.md`.
+      - **Review:** reviewer, sonnet, high (`ae18296de19ac939a`), dispatched 08:37, at `994d3ab`. Brief
+        `review-brief.md`; its report goes to `review.md`.
     - FD-31 follows FD-32's merge;
     - FD-35 follows FD-31's merge;
     - FD-110 follows FD-34's merge.
@@ -108,12 +108,10 @@ Next steps:
 3. Full gate in `.claude/worktrees/gate`, under the gate lock, after every SEC merge and every 3–4 merges (last: see
    Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents, in the order and on the agents the PM sets. Re-read
-   each contract's file map against main first. In build: FD-30 review 2b, FD-34 re-review 1, FD-33 review (3 of 3).
-   Ready next, in order:
-   - On 2b APPROVED: FD-30's merge, then full gate 17.
-   - FD-32's and FD-34's reviews as each hands back. Their merges come after FD-30's.
-   - Then FD-31 (after FD-32) beside FD-33; PM consult 11 at FD-32's approval. Then the rest by their dependencies.
-     FD-89 runs last.
+   each contract's file map against main first. In build: FD-30 review 2b, FD-33 review (2 of 3); FD-34 waits on
+   the consultant.
+   Ready next, in order: on 2b APPROVED, FD-30's merge and full gate 17; then the FD-32, FD-34 and FD-33 merges;
+   then FD-31, FD-35 and FD-110 (PM consult 12's rows). FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-88 and FD-90–FD-107 (M7 added 22:58, `acaab2e`; M5 22:05, `7b5f2da`; M6 21:0x,
    `1145fce`); FD-89's is written at its dispatch. Dispatch orders for M3b, M4a, M4b, M5 and M6 are in the plan's
    notes; M7's is its contract order, never FD-83, FD-85 and FD-87 at once. Before FD-78: only `generate.test.ts`
@@ -185,7 +183,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-31 | Waitlist and cancellation fill | todo | | |
 | FD-32 | Staff callbacks | review | 2026-11-11 06:39 | |
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | review | 2026-11-11 08:27 | |
-| FD-34 | Playground with step trace | review | 2026-11-11 06:39 | |
+| FD-34 | Playground with step trace | blocked | 2026-11-11 06:39 | |
 | FD-35 | Today v1 | todo | | |
 | FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | todo | | |
 | FD-36 | Demo 1 flows end to end; milestone gate | todo | | |
