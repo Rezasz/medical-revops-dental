@@ -1,9 +1,9 @@
 ---
 status: active
-phase: FD · M3a, the Demo 1 path (inbox web, the assistant engine)
-next: FD-33 finish, gate, merge → FD-34 merge (full gate 18) → FD-35 ‖ FD-110 ‖ FD-31 implement → FD-31 review → FD-36
-tests: main · full gate 16 at cb973fc · server 1184 passed | 3 todo · web 146/146 · smoke 2/2 (2026-11-11 05:10)
-updated: 2026-11-11 09:44 +04
+phase: FD · M3a, the Demo 1 path (Today v1, the dry run, the waitlist fill)
+next: FD-31 ‖ FD-35 ‖ FD-110 implement → their reviews → FD-35 merge → FD-36 ‖ FD-111 → M3a milestone gate
+tests: main · full gate 18 at c6e6325 (= d9a6625) · server 1317 passed | 3 todo · web 156/156 · smoke 2/2 (2026-11-11 09:57)
+updated: 2026-11-11 09:59 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -30,35 +30,33 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
 `<stage>-handback.md`; the implement stage drops the prefix.
-- **Main is green: full gate 17 passed at 09:26** on `4bad2ee`, FD-30's merge (`.agents/full-gate-17.log`: server
-  1262 | 3 todo, smoke 2, web 147).
+- **Main is green: full gate 18 passed at 09:57** on `c6e6325`, FD-34's merge-in, whose whole tree main's `d9a6625`
+  carries (`.agents/full-gate-18.log`: server 1317 | 3 todo, smoke 2, web 156).
   - An alone run for the load exception is one run under the lock, with `--reporter=verbose` and `uptime` before and
     after. Its result stands.
-- **FD-30** (SEC, the Demo 1 path) is APPROVED: review 2b at 09:16 (`review.md`, `review-handback.md`). F1-F6 are
-  closed, the plant streams are all caught, own plants 18 of 20, probes 19/19, and the gate is green at `d4b8104`.
-  The `needs_dob` deviation is accepted, and m1-m3 are follow-ups. **Merged as `4bad2ee`** at 09:21; its worktree
-  and branch are removed. Full gate 17 passed on it at 09:26.
-- **FD-32** (std, staff callbacks) and **FD-34** (std, the Playground). Both branched from `task/fd-30` at `d4b8104`
-  (PM consult 10); their history to 07:28 is in the archive, "Moved 2026-11-11 08:23".
-  - **In flight:**
-    - **FD-32** is **merged as `060185c`** at 09:27 (squash; worktree and branch removed). Its quick gate passed
-      at 09:31 (server 1291 | 3 todo, smoke 2, web 147). F2 went into FD-33's seed; F3 and F4 go to FD-65.
-    - **FD-34** is APPROVED at `fb1c4d6` (re-review 2, 09:18, `rereview2.md`: no findings, gate green). Its N1
-      went through consultant 1's extra round (fix 2, CSS only). It merges after FD-32; its gate re-runs then.
-    - **FD-33** (seed, std) in `fd-33` is APPROVED at `a6b2774` (re-review 1, 09:23, `rereview1.md`: findings
-      1-5 closed, plants 21 of 21, gate green). PM consult 13 set its fix round (`253ff6a`).
-      - **Finishing (09:44, PM consult 14, `finish-brief.md`):** the orchestrator replaces insurance steps 3-5
-        with the PM's text, merges main in, re-runs the gate under the lock in `fd-33`, then squash-merges.
-  - **Next:**
-    - **FD-31** (implementer, opus, high, `af24abb704a6ea9c0`) dispatched 09:32 in `fd-31` on `task/fd-31` from
-      `060185c`, with `.agents/FD-31/brief.md` (anchors re-checked 09:28). Report → `.agents/FD-31/report.md`.
-    - FD-35 follows FD-31's merge;
-    - FD-110 follows FD-34's merge.
-    - Their briefs are written (`.agents/FD-3{1,3,5}`, `.agents/FD-110`).
-  - After FD-30's merge: merge main into each, and apply consult 10's diff-stat rule (§ 1).
-- PM consults 1–13: `.agents/PM/consult-{1..13}.md`. Each consult is a fresh PM.
+- **Merged today**, each squashed with its review history in the body; worktrees and branches removed:
+  - FD-30 (SEC) as `4bad2ee` (09:21, full gate 17). Its `needs_dob` deviation is accepted; its minors are closed by
+    PM consult 14.
+  - FD-32 as `060185c` (09:27, quick gate 09:31). F3 and F4 go to FD-65.
+  - FD-33 as `321d308` (09:51). The orchestrator finished its insurance steps 3-5 (`e7b1922`, PM consult 14); its
+    gate at the merge-in `fdc76a9` is main's quick gate (equal code trees, consult 14, ruling 3).
+  - FD-34 as `d9a6625` (09:59), with full gate 18 on its merge-in `c6e6325`, the same tree.
+- **In flight** (3 of 3 build agents):
+  - **FD-31** (waitlist fill; implementer, opus, high, `af24abb704a6ea9c0`) dispatched 09:32 in `fd-31` on
+    `task/fd-31` from `060185c`, with `.agents/FD-31/brief.md`. Report → `.agents/FD-31/report.md`. Its review brief
+    waits for its tip and merge commits.
+  - **FD-35** (Today v1; implementer, opus, high, AGENT35) dispatched 09:59 in `fd-35` on `task/fd-35` from `d9a6625`,
+    with `.agents/FD-35/brief.md`. Its report comes back as text → `.agents/FD-35/report.md`.
+  - **FD-110** (the dry run's two reads, plus FD-30's m1 test; implementer, opus, high, AGENT110) dispatched 09:59 in
+    `fd-110` on `task/fd-110` from `d9a6625`, with `.agents/FD-110/brief.md`. Report as text →
+    `.agents/FD-110/report.md`.
+  - Their file maps were re-checked at `c6e6325`: only the union files moved, and no brief cites them by line.
+  - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
+- **Next** (PM consult 14): each task's review at its hand-back (reviewer, opus, high); FD-36 after FD-35's merge;
+  FD-111 after FD-31's and FD-35's; the M3a milestone gate once FD-36, FD-31, FD-110 and FD-111 have merged.
+- PM consults 1–14: `.agents/PM/consult-{1..14}.md`. Each consult is a fresh PM.
   - Plan amendments: `c451757`, `fa505f6`, `7c2b133`, `5bc2919`, `5997e1e`, `48a1c50`, `a867712`, `cf1917b`,
-    `b477688`, `08bbb9c`, `ad73cf6`, `62d6626` and `253ff6a`.
+    `b477688`, `08bbb9c`, `ad73cf6`, `62d6626`, `253ff6a` and `0d7e98d`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
   The orchestrator's quick and full gates do too.
 
@@ -89,8 +87,8 @@ Next steps:
 3. Full gate in `.claude/worktrees/gate`, under the gate lock, after every SEC merge and every 3–4 merges (last: see
    Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents, in the order and on the agents the PM sets. Re-read
-   each contract's file map against main first. In build: FD-31 implement (1 of 3). Main: FD-33's finish and
-   merge, then FD-34's merge with full gate 18; then FD-35 and FD-110 (PM consult 14).
+   each contract's file map against main first. In build: FD-31, FD-35 and FD-110
+   implement (3 of 3).
    Ready next, in order: on 2b APPROVED, FD-30's merge and full gate 17; then the FD-32, FD-34 and FD-33 merges;
    then FD-31, FD-35 and FD-110 (PM consult 12's rows). FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-88 and FD-90–FD-107 (M7 added 22:58, `acaab2e`; M5 22:05, `7b5f2da`; M6 21:0x,
@@ -163,10 +161,10 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | done | 2026-11-11 02:43 | 2026-11-11 09:21 |
 | FD-31 | Waitlist and cancellation fill | active | 2026-11-11 09:32 | |
 | FD-32 | Staff callbacks | done | 2026-11-11 06:39 | 2026-11-11 09:27 |
-| FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | review | 2026-11-11 08:27 | |
-| FD-34 | Playground with step trace | review | 2026-11-11 06:39 | |
-| FD-35 | Today v1 | todo | | |
-| FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | todo | | |
+| FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | done | 2026-11-11 08:27 | 2026-11-11 09:51 |
+| FD-34 | Playground with step trace | done | 2026-11-11 06:39 | 2026-11-11 09:59 |
+| FD-35 | Today v1 | active | 2026-11-11 09:59 | |
+| FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | active | 2026-11-11 09:59 | |
 | FD-111 | Today: the waitlist fill on each open-time gap | todo | | |
 | FD-36 | Demo 1 flows end to end; milestone gate | todo | | |
 | FD-37 | Scenario editor with the @action picker | todo | | |
