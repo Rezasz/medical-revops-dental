@@ -2,13 +2,25 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 04:42
+From HANDOFF's Resume here, still current:
+Environment on the coding server (checked 2026-11-11 00:42):
+- Permissions are `defaultMode: auto`, with an hour's bash timeout.
+- A fresh worktree installs offline in about 4 s, and better-sqlite3 loads.
+- `/home/coder/projects` and `/home/coder` are separate volumes. Keep worktrees on the projects volume, where the pnpm
+  store is.
+- Full gates run in the detached `.claude/worktrees/gate`: `git -C <it> checkout --detach <commit>`, then install,
+  build and test under the gate lock.
+- The suite runs at about a third of the Mac's speed.
+- This clone has no `.claude/worktrees/agent-*` folders. The Mac copy's Oct 24 folders point at Prima's repository.
+
 ## Moved 2026-11-11 04:13
 These items came from HANDOFF's Follow-ups. Both are closed.
 - FD-25's re-review minors P15 and P8b were closed by FD-26 (`25ffd2c`), which moved both into tested model functions.
   Three call sites stay single forward calls that no test pins; that was accepted, and FD-26's merge commit lists
   them.
 - 2026-11-11 · FD-98's re-review 1 minors n1–n3 (PM consult 3) are FD-106. It was in review from 03:22, and in
-  fix 1 from 04:1x; the Tasks table tracks it.
+  fix 1 from 04:14; the Tasks table tracks it.
 
 ## Moved 2026-11-11 03:24
 
