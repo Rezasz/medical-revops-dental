@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (inbox web, the assistant engine)
-next: FD-30 fix 1 (SEC round 1) → review phase 2b ‖ PM consult 10 (FD-31/32/34 briefs) → FD-30 merge, full gate 17
+next: FD-30 review phase 2b (= re-review 1) ‖ PM consult 10 → FD-30 merge, full gate 17 → FD-31/32/34 per consult 10
 tests: main · full gate 16 at cb973fc · server 1184 passed | 3 todo · web 146/146 · smoke 2/2 (2026-11-11 05:10)
-updated: 2026-11-11 05:47 +04
+updated: 2026-11-11 06:12 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -51,14 +51,19 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
     - At `45c3149`: guardrails plants 28/28 and whatsapp plants 19/19 caught; probe 19 holds 27/27.
     - 2b's probes and its own-plant script are written.
     - The reviewer (`ad554e98345bd32ff`) is at 350K tokens, under the ~400K fallback line.
-  - **In flight: fix 1.** A fresh gp, opus, high (`ade1caa8393be8a61`), dispatched 05:30 from `fix1-brief.md` (MERGE
-    `45c3149`, MAIN `cb973fc`).
-    - Report → `fix1-report.md`; gate → `fix1-gate.log`; progress → `fix1-progress.md`.
-  - **At fix 1's green hand-back:** PM consult 10 (the FD-31, FD-32 and FD-34 briefs), beside review phase 2b.
-    - Phase 2b: the reviewer by SendMessage, with `{{FIX_HEAD}}` filled and consult-9.md's message.
-    - Past ~400K tokens, or if the resume fails: a fresh gp, opus, xhigh from `review-phase1.md` and
-      `review-phase2a.md`.
-    - 2b's verdict is also re-review 1.
+  - **Fix 1** (`ade1caa8393be8a61`, 255K tokens) handed back DONE at 06:10 (`fix1-handback.md`).
+    - Eight commits to `d4b8104`: Q5 landed, F1–F6 fixed, nine plants (374 plants, all clean).
+    - Gate exit 0: server 1262 passed | 3 todo, smoke 2/2, web 147/147.
+    - One deviation: a stale staff link's verified-only action answers `needs_dob`, the existing `refusal()` code,
+      not `not_allowed`. It still does not run.
+  - **In flight:**
+    - **Review phase 2b,** the reviewer by SendMessage at 06:12, at `d4b8104`.
+      - Its verdict is also re-review 1. Hand-back → `review.md`.
+      - CHANGES REQUIRED → fix 2, FD-30's last SEC round. A failed re-review 2 goes to the consultant (user away).
+    - **PM consult 10,** dispatched 06:12: the FD-31, FD-32 and FD-34 briefs, against `d4b8104`. Hand-back →
+      `.agents/PM/consult-10.md`.
+  - **On 2b APPROVED:** squash-merge FD-30, run the quick gate, then full gate 17 (a SEC merge). Then consult 10's
+    dispatches.
 - PM consults 1–9: `.agents/PM/consult-{1..9}.md`. Each consult is a fresh PM.
   - Plan amendments: `c451757`, `fa505f6`, `7c2b133`, `5bc2919`, `5997e1e`, `48a1c50`, `a867712`, `cf1917b` and
     `b477688`.
@@ -93,10 +98,10 @@ Next steps:
 3. Full gate in `.claude/worktrees/gate`, under the gate lock, after every SEC merge and every 3–4 merges (last: see
    Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents, in the order and on the agents the PM sets. Re-read
-   each contract's file map against main first. In build: FD-30 fix 1. Review phase 2a is done.
+   each contract's file map against main first. In build: FD-30 review phase 2b, with PM consult 10 beside it.
    Ready next, in order:
-   - At fix 1's green hand-back: PM consult 10 beside review phase 2b. On APPROVED: FD-30's merge, then full gate 17.
-   - Then FD-31, FD-32 and FD-34 after FD-30. Then the rest by their dependencies. FD-89 runs last.
+   - On 2b APPROVED: FD-30's merge, then full gate 17.
+   - Then FD-31, FD-32 and FD-34, as consult 10 rules. Then the rest by their dependencies. FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-88 and FD-90–FD-107 (M7 added 22:58, `acaab2e`; M5 22:05, `7b5f2da`; M6 21:0x,
    `1145fce`); FD-89's is written at its dispatch. Dispatch orders for M3b, M4a, M4b, M5 and M6 are in the plan's
    notes; M7's is its contract order, never FD-83, FD-85 and FD-87 at once. Before FD-78: only `generate.test.ts`
@@ -164,7 +169,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-27 | Guardrail detectors (English and Spanish), cards, fixed messages, plants runner | done | 2026-11-10 06:34 | 2026-11-10 09:56 |
 | FD-28 | Scheduling rules and slot finder | done | 2026-11-10 14:17 | 2026-11-10 15:09 |
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | done | 2026-11-10 18:03 | 2026-11-10 22:15 |
-| FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | active | 2026-11-11 02:43 | |
+| FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | review | 2026-11-11 02:43 | |
 | FD-31 | Waitlist and cancellation fill | todo | | |
 | FD-32 | Staff callbacks | todo | | |
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | todo | | |
