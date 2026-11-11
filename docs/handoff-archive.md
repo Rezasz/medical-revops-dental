@@ -2,6 +2,19 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 07:34
+From HANDOFF's Follow-ups, still open:
+- 2026-11-11 · FD-26's questions (PM consult 4):
+  - FD-89: link search results show no date of birth (contract L69); the confirm fetches it (Q2).
+  - FD-54: `ops_type` and a created time for operations items (Q3).
+- 2026-11-11 · FD-26's review minors and observations (PM consult 5):
+  - FD-89: m3, the start route's three writes are not one transaction; patient search terms in URLs (`?q=`).
+  - FD-88: the proxy's access log drops query strings.
+  - FD-54: m5, the "Created" format in OpsDetails.
+  - FD-58: the web's clock follows the demo clock (the snooze presets).
+  - Accepted: m2 (contract L63 amended) and m4.
+  - Watch: "a payer outage clears…" (5.2 s alone), "about 8%…" (4.6 s) and "a full sync drops…" (~6 s).
+
 ## Moved 2026-11-11 07:15
 From HANDOFF's Resume here, still current:
 On the coding server since 2026-11-11 00:42 (`/home/coder/projects/medical-revops-dental`):

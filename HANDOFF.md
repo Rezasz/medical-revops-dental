@@ -60,7 +60,7 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
     - **FD-32 review:** reviewer, opus, high (`a3e1ec7d40ffa0cb6`), dispatched 07:30, at `0372953`.
       - `0372953` is my cherry-pick of `890987d`, with an equal blob.
       - Brief `review-brief.md` (TIP `0372953`, MERGE none). Its gate is FD-32's.
-    - **FD-34 review:** reviewer, opus, high (AGENT34R), dispatched 07:33, at `93a97f7`.
+    - **FD-34 review:** reviewer, opus, high (`aa2ddc8aece0887da`), dispatched 07:33, at `93a97f7`.
       - The answers round (07:30-07:32) added `f4be338` (`invalid_request`, red first) and `93a97f7` (two test
         names). Brief `review-brief.md` (TIP `93a97f7`, MERGE none).
       - Its routes cases take 5.5-7.0 s under load, against the 7.5 s bound. Its implementer is at 120K tokens, so
@@ -254,16 +254,6 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   - Deploy step: after deploying FD-101, run an admin full sync (`POST /api/crm/sync`, kind `full`).
   - Before a real Dentrix install, re-check existing `verified` staff links. The mock's phones are already
     canonical, so this install is unaffected.
-- 2026-11-11 · FD-26's questions (PM consult 4):
-  - FD-89: link search results show no date of birth (contract L69); the confirm fetches it (Q2).
-  - FD-54: `ops_type` and a created time for operations items (Q3).
-- 2026-11-11 · FD-26's review minors and observations (PM consult 5):
-  - FD-89: m3, the start route's three writes are not one transaction; patient search terms in URLs (`?q=`).
-  - FD-88: the proxy's access log drops query strings.
-  - FD-54: m5, the "Created" format in OpsDetails.
-  - FD-58: the web's clock follows the demo clock (the snooze presets).
-  - Accepted: m2 (contract L63 amended) and m4.
-  - Watch: "a payer outage clears…" (5.2 s alone), "about 8%…" (4.6 s) and "a full sync drops…" (~6 s).
 - 2026-11-11 · FD-108's review minors. They go to the next task that edits `server/src/mocks/eligibility/`, else FD-89:
   - No test pins the seed term of the eligibility mock's `hash`. The review's plant 4 is missed at HEAD, and at the
     base it only timed out. Plans also differ by seed through the dataset's insurance.
@@ -272,7 +262,8 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   ChannelRegistry` elsewhere could hide a deleted registry member.
   - It is for FD-64, the next task that edits `gate/scan.test.ts`.
   - N1 was accepted under m1 (PM consult 9), and its comment fix is in FD-64's contract (amendment D).
-- Older open follow-ups for FD-89 and later tasks are in `docs/handoff-archive.md` (see Decisions).
+- Older open follow-ups for FD-89 and later tasks are in `docs/handoff-archive.md` (see Decisions). FD-26's
+  questions and review minors (PM consults 4 and 5) are there under "Moved 2026-11-11 07:34".
 
 ## Needs you
 - [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and
