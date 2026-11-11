@@ -18,12 +18,13 @@ import { setClockForTests } from '../lib/clock.js';
 import { dentrixModule } from '../mocks/dentrix/module.js';
 import { startMocks, type RunningMocks } from '../mocks/harness.js';
 import type { Classification, OutboundFlags } from './classify.js';
-import { createAssistantEngine, loadSubject, type AssistantEngine } from './engine.js';
+import { createAssistantEngine, loadSubject, type AssistantEngine, type TurnSubject } from './engine.js';
 import { detectInbound, detectOutbound } from './guardrails/detect.js';
 import { fixedMessage } from './guardrails/messages.js';
 import { ScenarioInput, upsertScenario } from './scenarios.js';
 import { DEFAULT_ASSISTANT_SETTINGS, saveAssistantSettings } from './settings.js';
 import { fixedText, mediaNote } from './texts.js';
+import { offerIn } from './trace.js';
 
 const TODAY = '2026-11-10'; // a Tuesday; the practice is open 07:30–16:30
 const TUESDAY_10 = Date.parse(`${TODAY}T10:00:00-07:00`);
@@ -224,6 +225,31 @@ const teamOf = (r: Rig, id: number): string | null => {
 const kinds = (t: TurnResult): string[] => t.steps.map((s) => s.kind);
 const sentTo = (r: Rig, to: string): string[] => r.sent.filter((s) => s.to === to).map((s) => s.body);
 const EMERGENCY_911 = fixedMessage('emergency_911', 'en', { humanName: HUMAN });
+
+/** A dry run, as FD-34's Playground starts one. */
+async function dryRun(r: Rig, subject: TurnSubject): Promise<TurnResult> {
+  clockMs += 1_000;
+  return r.engine.runDry(subject, { signal: new AbortController().signal });
+}
+/** A saved subject as FD-34 holds an unsaved one: conversation id −1 (a negative session id), with the history given. */
+const unsavedHistory = (s: TurnSubject, history: MessageRow[]): TurnSubject => ({ ...s, conversation: { ...s.conversation, id: -1 }, history });
+/** The assistant's would-be reply in an unsaved subject's history, as FD-34's playerMessage writes it. */
+const assistantSaid = (delivery: MessageRow['delivery']): MessageRow => ({
+  id: 2,
+  conversation_id: -1,
+  kind: 'message',
+  direction: 'out',
+  author_kind: 'assistant',
+  author_id: null,
+  body: 'Hi, how can we help?',
+  subject: null,
+  media: [],
+  provider_message_id: null,
+  delivery,
+  draft_state: null,
+  created_at: new Date(clockMs).toISOString(),
+  updated_at: new Date(clockMs).toISOString(),
+});
 
 describe('assistant engine', () => {
   it('an inbound emergency sends the 911 message, routes Clinical urgent and pauses the assistant without calling the model', async () => {
@@ -914,6 +940,29 @@ describe('assistant engine', () => {
     expect(r.db.prepare("SELECT pms_pending FROM channel_opt_outs WHERE channel = 'sms' AND address = ?").pluck().get(hung.phone)).toBe(1);
   });
 
+  it("an error inside the opt-out branch's follow ends the turn failed, with the front-office hand-off", async () => {
+    const log = captureLogger();
+    const r = await rig({ log });
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'hours' } });
+    const p = patient(r);
+    const id = writes(r, p.phone!, 'Please stop texting me');
+    // The opt-out's own record fails in the store: an error that is not a channel error, thrown by recordOptOut's
+    // insert after the classifier answered. fail()'s hand-off and fallback_ack never write this table.
+    r.db.exec("CREATE TRIGGER fail_opt_out BEFORE INSERT ON channel_opt_outs BEGIN SELECT RAISE(ABORT, 'opt-out store down'); END");
+    const t = await turn(r, id);
+    expect(t.steps.find((s) => s.kind === 'classified')?.detail).toEqual(expect.objectContaining({ flags: FLAGS }));
+    expect(t.outcome).toBe('failed');
+    expect(t.steps.find((s) => s.kind === 'error')?.detail).toEqual({ error: 'SqliteError' });
+    expect(handoffs(r, id)).toEqual([{ team: 'front_office', via: 'failed' }]);
+    expect(t.steps.filter((s) => s.kind === 'handoff').map((s) => s.detail)).toEqual([
+      { team: 'front_office', priority: 'normal', paused: true, message: 'fallback_ack', via: 'failed' },
+    ]);
+    expect(isOptedOut(r.db, 'sms', p.phone!)).toBe(false);
+    const text = log.text();
+    expect(text).not.toContain('assistant fallback failed');
+    for (const secret of ['stop texting', p.phone!, p.first_name, p.last_name]) expect(text).not.toContain(secret);
+  });
+
   // ───────────── what the model sees ─────────────
 
   it('patient text reaches the model only wrapped as data', async () => {
@@ -1091,6 +1140,99 @@ describe('assistant engine', () => {
     expect(answers[0]?.value).toEqual({ verified: true });
     expect((answers[1]?.value as { options: unknown[] }).options.length).toBeGreaterThan(0);
     expect(onTwin.reply).toBe(onSaved.reply);
+  });
+
+  it('a dry run on an unsaved subject greets only when its history holds no assistant reply', async () => {
+    const r = await rig();
+    const p = patient(r);
+    const reply = "We're open weekdays 7:30 AM to 4:30 PM.";
+    const saved = loadSubject(r.db, writes(r, p.phone!, 'What are your hours?'));
+    const before = unsavedHistory(saved, []);
+    const spoke = (delivery: MessageRow['delivery']): TurnSubject => unsavedHistory(saved, [...saved.history.map((m) => ({ ...m, conversation_id: -1 })), assistantSaid(delivery)]);
+    const play = async (subject: TurnSubject): Promise<TurnResult> => {
+      r.deps.chatModel = scripted({ classify: { scenario_key: 'hours' }, loop: [() => say(reply)] });
+      return dryRun(r, subject);
+    };
+
+    expect((await play(before)).reply).toBe(`${GREETING}\n\n${reply}`);
+    expect((await play(spoke('sent'))).reply).toBe(reply);
+    // A reply the gate blocked never reached the patient: the next one still greets, as the store's rule says.
+    expect((await play(spoke('blocked'))).reply).toBe(`${GREETING}\n\n${reply}`);
+  });
+
+  it('a dry run on an unsaved subject books a pick of the offer it holds, in code', async () => {
+    const r = await rig();
+    const p = patient(r);
+    const saved = loadSubject(r.db, writes(r, p.phone!, 'I need a cleaning'));
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'book_visit' }, loop: [() => call('find_slots', { type: 'prophy' }), () => say('I have a few times.')] });
+    const first = await dryRun(r, unsavedHistory(saved, []));
+    const options = first.steps.map((s) => offerIn(s)).find((o) => o !== null) ?? [];
+    expect(options.length).toBeGreaterThan(1);
+    const before = r.mocks.store.list<Appointment>('appointment').length;
+
+    const pick = async (at: number): Promise<TurnResult> => {
+      r.deps.chatModel = scripted({ classify: { scenario_key: 'book_visit' }, loop: [() => say('Great choice, see you then!')] });
+      return dryRun(r, { ...unsavedHistory(saved, []), input: ['1'], offered: { at: new Date(at).toISOString(), options } });
+    };
+    const booked = await pick(clockMs);
+    expect(booked.steps.find((s) => s.kind === 'completion')?.detail).toEqual({ action: 'book_slot', picked: true });
+    const book = booked.steps.filter((s) => s.kind === 'action').map((s) => s.detail as { name: string; dry_run: boolean; result: { ok: boolean } });
+    expect(book.map((a) => [a.name, a.dry_run, a.result.ok])).toEqual([['book_slot', true, true]]);
+    expect(booked.reply).toBe(`${GREETING}\n\nYou're booked for ${options[0]!.label}.`);
+    expect(r.mocks.store.list<Appointment>('appointment')).toHaveLength(before);
+
+    // Held past FD-30's 30 minutes, the offer is gone, as lastOffer's bound on a turn's start makes it.
+    const stale = await pick(clockMs - 31 * 60_000);
+    expect(stale.steps.some((s) => s.kind === 'completion')).toBe(false);
+    expect(stale.steps.some((s) => s.kind === 'action')).toBe(false);
+    expect(stale.reply).toBe(`${GREETING}\n\nGreat choice, see you then!`);
+  });
+
+  it('a real turn and a dry run on a saved id read the greeting and the last offer from the store', async () => {
+    const r = await rig();
+    // The greeting: the stored reply counts although the history given leaves it out.
+    const a = patient(r);
+    const reply = "We're open weekdays 7:30 AM to 4:30 PM.";
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'hours' }, loop: [() => say(reply)] });
+    const idA = writes(r, a.phone!, 'What are your hours?');
+    await turn(r, idA);
+    writes(r, a.phone!, 'And on Friday?');
+    const savedA = loadSubject(r.db, idA);
+    const patientOnly = { ...savedA, history: savedA.history.filter((m) => m.direction === 'in') };
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'hours' }, loop: [() => say(reply)] });
+    expect((await dryRun(r, patientOnly)).reply).toBe(reply);
+    // The same history under an unsaved id greets: the id alone decides which is read.
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'hours' }, loop: [() => say(reply)] });
+    expect((await dryRun(r, unsavedHistory(patientOnly, patientOnly.history.map((m) => ({ ...m, conversation_id: -1 }))))).reply).toBe(`${GREETING}\n\n${reply}`);
+
+    // The last offer: the stored one is picked; one the caller holds on a saved id is ignored.
+    const b = patient(r, 1);
+    let stored: { slot_id: string; label: string }[] = [];
+    r.deps.chatModel = scripted({
+      classify: { scenario_key: 'book_visit' },
+      loop: [
+        () => call('find_slots', { type: 'prophy' }),
+        (req) => {
+          stored = optionsIn(req);
+          return say('I have a few times.');
+        },
+      ],
+    });
+    const idB = writes(r, b.phone!, 'I need a cleaning');
+    await turn(r, idB);
+    expect(stored.length).toBeGreaterThan(1);
+    writes(r, b.phone!, '1');
+    const chats = (): FakeChatModel => scripted({ classify: { scenario_key: 'book_visit' }, loop: [() => say('Great choice, see you then!')] });
+    r.deps.chatModel = chats();
+    const held = await dryRun(r, { ...loadSubject(r.db, idB), offered: { at: new Date(clockMs).toISOString(), options: [stored[1]!] } });
+    expect(held.steps.find((s) => s.kind === 'completion')?.detail).toEqual({ action: 'book_slot', picked: true });
+    expect(held.reply).toBe(`You're booked for ${stored[0]!.label}.`);
+
+    r.deps.chatModel = chats();
+    const real = await turn(r, idB);
+    expect(real.steps.find((s) => s.kind === 'completion')?.detail).toEqual({ action: 'book_slot', picked: true });
+    expect(sentTo(r, b.phone!).at(-1)).toBe(`You're booked for ${stored[0]!.label}.`);
+    expect(r.mocks.store.list<Appointment>('appointment').filter((x) => x.patient_id === b.id && x.booked_by === 'assistant')).toHaveLength(1);
   });
 
   it('runDry honours a pause the caller keeps: only reply responders answer', async () => {

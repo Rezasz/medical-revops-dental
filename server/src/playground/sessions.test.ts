@@ -4,7 +4,8 @@ import { findCrmPatientsByAddress } from '../crm/read.js';
 import { applyFull } from '../crm/store.js';
 import type { Patient } from '../integrations/contracts/pms.js';
 import { setClockForTests } from '../lib/clock.js';
-import { addMessage, createSession, pauseSession, playerConversation, subjectFor } from './sessions.js';
+import type { TurnResult, TurnStep } from '../contracts.js';
+import { addMessage, addTurn, createSession, pauseSession, playerConversation, subjectFor } from './sessions.js';
 
 // Invented people only.
 function invented(id: string, over: Partial<Patient> = {}): Patient {
@@ -118,5 +119,50 @@ describe('playground sessions', () => {
     expect(createSession(t.db, { staffId: null, channel: 'whatsapp', patient_id: 'pat_b', scenario_key: null }, 0)).toEqual({ error: 'no_address' });
     // A refused session leaves no row behind.
     expect(t.db.prepare('SELECT count(*) FROM playground_sessions').pluck().get()).toBe(5);
+  });
+
+  it("the subject holds the latest turn's offer, if any", () => {
+    let ms = T0;
+    setClockForTests(() => ms);
+    const made = createSession(t.db, { staffId: null, channel: 'sms', patient_id: 'pat_a', scenario_key: null }, 0);
+    const other = createSession(t.db, { staffId: null, channel: 'sms', patient_id: 'pat_a', scenario_key: null }, 0);
+    if (!('session' in made) || !('session' in other)) throw new Error('expected a session');
+    const id = made.session.id;
+    const slots = (...labels: string[]) => labels.map((label, i) => ({ slot_id: `slot_${label}_${i}`, label }));
+    const find = (options: { slot_id: string; label: string }[], ok = true): TurnStep => ({
+      at_ms: 1,
+      kind: 'action',
+      detail: { name: 'find_slots', dry_run: true, args: { type: 'prophy' }, result: ok ? { ok: true, value: { options } } : { ok: false, error: 'unavailable' }, ms: 1 },
+    });
+    const reply: TurnStep = { at_ms: 2, kind: 'reply', detail: { text: 'Which works for you?', source: 'model' } };
+    const store = (sessionId: number, steps: TurnStep[]): string => {
+      ms += 60_000;
+      const r: TurnResult = { turn_id: 0, outcome: 'replied', reply: null, steps, tokens_in: null, tokens_out: null, latency_ms: 5 };
+      addTurn(t.db, sessionId, r);
+      return new Date(ms).toISOString();
+    };
+
+    // No turn yet, then a turn that offered nothing: no offer.
+    expect('offered' in subjectFor(t.db, id, ['1'])).toBe(false);
+    store(id, [reply]);
+    expect('offered' in subjectFor(t.db, id, ['1'])).toBe(false);
+
+    // An offer, then a turn without one: the offer stays the latest, with its own turn's time.
+    const firstAt = store(id, [find(slots('Mon 9:00 AM', 'Mon 10:00 AM')), reply]);
+    store(id, [reply]);
+    expect(subjectFor(t.db, id, ['1']).offered).toEqual({ at: firstAt, options: slots('Mon 9:00 AM', 'Mon 10:00 AM') });
+
+    // Two find_slots in one turn: the later one, read from the last step back. A failed one offers nothing.
+    const laterAt = store(id, [find(slots('Tue 8:00 AM')), find(slots('Wed 1:00 PM', 'Wed 2:00 PM')), reply]);
+    store(id, [find([], false), reply]);
+    expect(subjectFor(t.db, id, ['1']).offered).toEqual({ at: laterAt, options: slots('Wed 1:00 PM', 'Wed 2:00 PM') });
+
+    // Another session's offer is its own.
+    store(other.session.id, [find(slots('Thu 3:00 PM'))]);
+    expect(subjectFor(t.db, id, ['1']).offered?.options).toEqual(slots('Wed 1:00 PM', 'Wed 2:00 PM'));
+
+    // Only the last 20 turns are read, as lastOffer reads assistant_turns.
+    for (let i = 0; i < 20; i += 1) store(id, [reply]);
+    expect('offered' in subjectFor(t.db, id, ['1'])).toBe(false);
   });
 });

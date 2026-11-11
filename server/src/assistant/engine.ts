@@ -17,6 +17,7 @@ import {
   type ChatResponse,
   type ConversationRow,
   type GateDecision,
+  type IsoTime,
   type MessageRow,
   type Policy,
   type Priority,
@@ -66,6 +67,11 @@ export interface TurnSubject {
   /** oldest first, at most the last 30 */
   history: MessageRow[];
   input: string[];
+  /**
+   * The latest successful find_slots of an unsaved subject (negative id), with its turn's time: the store holds no turn
+   * for that id, so rule 6 reads this instead (FD-110). The engine counts it only within OFFER_TTL_MS.
+   */
+  offered?: { at: IsoTime; options: Offered[] };
 }
 
 /** One input message: its id when it is a saved message (a real turn), null in a dry run. */
@@ -81,6 +87,16 @@ class TurnError extends Error {
 }
 
 const classOf = (err: unknown): string => (err instanceof Error ? err.name : typeof err);
+
+/**
+ * A dry run on a subject the store holds nothing for (FD-34's negative session id): rules 6 and 8 read the subject, as
+ * on its saved twin (rule 11). A real turn, and a dry run on a saved id, read the store.
+ */
+const unsaved = (t: Turn): boolean => t.dry && t.c.id < 0;
+
+/** The store's rule for "the assistant has spoken", on a history: an assistant out message not blocked or failed. */
+const spokeIn = (history: readonly MessageRow[]): boolean =>
+  history.some((m) => m.direction === 'out' && m.author_kind === 'assistant' && (m.delivery === null || (m.delivery !== 'blocked' && m.delivery !== 'failed')));
 
 // ───────────── loading ─────────────
 
@@ -134,6 +150,8 @@ interface Turn {
   input: InputMessage[];
   texts: string[];
   history: MessageRow[];
+  /** a dry run's held offer (TurnSubject.offered); read only on an unsaved subject */
+  held?: TurnSubject['offered'];
   signal: AbortSignal;
   trace: Trace;
   turnId: number;
@@ -219,6 +237,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
 
   /** Whether the assistant has written to this patient before, in a message that reached them or is on its way. */
   function assistantSpokeBefore(t: Turn): boolean {
+    if (unsaved(t)) return spokeIn(t.history);
     return (
       deps.db
         .prepare(
@@ -476,7 +495,8 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       const tier = getConversation(deps.db, t.c.id)?.identity ?? t.c.identity;
       if (completionTriedAs === tier) return null;
       const latest = t.texts.at(-1) ?? '';
-      const options: Offered[] = lastOffer(deps.db, t.c.id, new Date(nowMs() - OFFER_TTL_MS).toISOString());
+      const since = nowMs() - OFFER_TTL_MS;
+      const options: Offered[] = unsaved(t) ? heldOffer(t, since) : lastOffer(deps.db, t.c.id, new Date(since).toISOString());
       const slot = pickFromOptions(latest, options);
       if (slot === null) return null;
       completionTriedAs = tier;
@@ -868,6 +888,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       subject.history,
       o.signal,
     );
+    if (subject.offered) t.held = subject.offered;
     await execute(t, o.signal);
     return result(t);
   }
@@ -882,6 +903,12 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
 }
 
 // ───────────── small helpers ─────────────
+
+/** An unsaved subject's held offer, when its turn was at or after `since` (ms), as lastOffer bounds a turn's start. */
+function heldOffer(t: Turn, since: number): Offered[] {
+  const at = t.held ? Date.parse(t.held.at) : Number.NaN;
+  return t.held && at >= since ? t.held.options : [];
+}
 
 /** A booking's label from its answer (book_slot, reschedule_visit), for the confirmation and the draft's note. */
 function labelOf(r: ActionResult): string | null {

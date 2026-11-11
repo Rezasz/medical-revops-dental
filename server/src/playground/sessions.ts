@@ -5,6 +5,7 @@
 // session id, so a write that slipped through the dry run would fail on its foreign key.
 
 import type { TurnSubject } from '../assistant/engine.js';
+import { offerIn } from '../assistant/trace.js';
 import type { ConversationRow, IsoTime, MessageRow, PlaygroundChannel, PlaygroundMessage, PlaygroundTurn, TurnResult, TurnStep } from '../contracts.js';
 import { findCrmPatientsByAddress, getCrmPatient } from '../crm/read.js';
 import { parseJson, tx, type Db } from '../db/core.js';
@@ -15,6 +16,8 @@ import { normalisePhone } from '../lib/phone.js';
 export const SESSION_CAP = 20;
 /** The messages a turn's history carries, as FD-30 reads a real conversation's. */
 export const PLAYGROUND_HISTORY = 30;
+/** The turns read for the last offer, as FD-30's lastOffer reads a real conversation's. */
+const OFFER_TURNS = 20;
 /** A new number: +1 602 555 and four digits, or new.<four digits>@example.com. */
 const NEW_NUMBER_PREFIX = '+1602555';
 const DRAWS = 10_000;
@@ -139,7 +142,28 @@ export function playerMessage(conversationId: number, id: number, m: { direction
   };
 }
 
-/** What runDry plays: the stored session as a conversation with id −session id, its last 30 messages, and the input. */
+/**
+ * The session's latest offer: the newest of its last 20 turns that holds a successful find_slots, read from the last
+ * step back, with that turn's time, exactly as FD-30's lastOffer reads assistant_turns. The engine applies the 30 minutes.
+ */
+function lastPlaygroundOffer(db: Db, sessionId: number): TurnSubject['offered'] {
+  const rows = db
+    .prepare('SELECT steps, created_at FROM playground_turns WHERE session_id = ? ORDER BY id DESC LIMIT ?')
+    .all(sessionId, OFFER_TURNS) as { steps: string; created_at: IsoTime }[];
+  for (const row of rows) {
+    const steps = parseJson<TurnStep[]>(row.steps, []);
+    for (let i = steps.length - 1; i >= 0; i -= 1) {
+      const options = offerIn(steps[i]);
+      if (options) return { at: row.created_at, options };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * What runDry plays: the stored session as a conversation with id −session id, its last 30 messages, the input, and
+ * the latest offer of its turns when there is one (FD-110: the store holds no assistant turn for that id).
+ */
 export function subjectFor(db: Db, sessionId: number, input: string[]): TurnSubject {
   const s = readSession(db, sessionId);
   if (!s) throw new Error('playground session not found');
@@ -147,10 +171,12 @@ export function subjectFor(db: Db, sessionId: number, input: string[]): TurnSubj
   const recent = db
     .prepare('SELECT id, direction, body, at FROM playground_messages WHERE session_id = ? ORDER BY id DESC LIMIT ?')
     .all(s.id, PLAYGROUND_HISTORY) as { id: number; direction: 'in' | 'out'; body: string; at: IsoTime }[];
+  const offered = lastPlaygroundOffer(db, s.id);
   return {
     conversation: conversationRow({ ...s, id }),
     history: recent.reverse().map((m) => playerMessage(id, m.id, m)),
     input,
+    ...(offered ? { offered } : {}),
   };
 }
 

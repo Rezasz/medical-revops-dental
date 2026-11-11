@@ -295,6 +295,38 @@ describe('playground routes', () => {
     ]);
   });
 
+  it("a session's second reply carries no greeting, and a pick of the first turn's offer books dry", async () => {
+    const r = await rig();
+    const p = patient(r);
+    const s = await start(r, { channel: 'sms', patient_id: p.id });
+    let offered: { slot_id: string; label: string }[] = [];
+    r.t.deps.chatModel = scripted({
+      classify: { scenario_key: 'book_visit' },
+      loop: [
+        () => call('find_slots', { type: 'prophy' }),
+        (req) => {
+          offered = optionsIn(req);
+          return say(`Options: ${offered.map((o, i) => `${i + 1}) ${o.label}`).join(' ')}`);
+        },
+      ],
+    });
+    const before = counts(r);
+    const first = await play(r, s.id, 'I need a cleaning');
+    expect(offered.length).toBeGreaterThan(1);
+    expect(first.messages.at(-1)?.body).toBe(`${GREETING}\n\nOptions: ${offered.map((o, i) => `${i + 1}) ${o.label}`).join(' ')}`);
+
+    // The model only chats: the pick books in code, from the offer the first turn holds.
+    r.t.deps.chatModel = scripted({ classify: { scenario_key: 'book_visit' }, loop: [() => say('Great choice, see you then!')] });
+    const second = await play(r, s.id, '1');
+    expect(detailOf(second.turn, 'completion')).toEqual({ action: 'book_slot', picked: true });
+    const book = actionsOf(second.turn);
+    expect(book.map((a) => [a.name, a.dry_run, (a.result as { ok: boolean }).ok])).toEqual([['book_slot', true, true]]);
+    expect(second.messages.at(-1)?.body).toBe(`You're booked for ${offered[0]!.label}.`);
+    expect(r.seen.at(-1)?.offered?.options).toEqual(offered.map((o) => ({ slot_id: o.slot_id, label: o.label })));
+    // Nothing outside the Playground's tables, and no appointment in the mock Dentrix.
+    expect(counts(r)).toEqual(before);
+  });
+
   it("a turn's steps come back in order — identified, classified with its reason, policy, actions with masked arguments, reply, gate — with latency and tokens", async () => {
     const r = await rig();
     const p = patient(r);
@@ -391,7 +423,8 @@ describe('playground routes', () => {
     const yes = await play(r, s.id, 'YES');
     expect(yes.turn.outcome).toBe('replied');
     expect(kinds(yes.turn)).toContain('responder');
-    expect(yes.messages.at(-1)?.body).toBe(`${GREETING}\n\nDone, see you Thursday at 9:00 AM.`);
+    // No greeting: the holding messages before it were the assistant's, as on the saved twin (FD-110).
+    expect(yes.messages.at(-1)?.body).toBe('Done, see you Thursday at 9:00 AM.');
     expect(r.seen.at(-1)?.conversation).toMatchObject({ assistant: 'paused', assistant_paused_until: null });
     const other = await play(r, s.id, 'What are your hours?');
     expect(other.turn.outcome).toBe('skipped');
