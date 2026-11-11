@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (inbox web, the assistant engine)
-next: FD-30 fix 1 (SEC round 1) ‖ review phase 2a → phase 2b + PM consult 10 (FD-31/32/34 briefs) → FD-30 merge, full gate 17
+next: FD-30 fix 1 (SEC round 1) → review phase 2b ‖ PM consult 10 (FD-31/32/34 briefs) → FD-30 merge, full gate 17
 tests: main · full gate 16 at cb973fc · server 1184 passed | 3 todo · web 146/146 · smoke 2/2 (2026-11-11 05:10)
-updated: 2026-11-11 05:30 +04
+updated: 2026-11-11 05:47 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -37,38 +37,31 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   - An alone run for the load exception is one run under the lock, with `--reporter=verbose` and `uptime` before and
     after. Its result stands.
 - **FD-30** (SEC, the Demo 1 path): worktree `fd-30` on `task/fd-30`; brief `brief.md`, checklist `tests.md`.
-  - **Implement 1** (344K tokens) handed back BLOCKED at 04:09 (`report.md`), with 16 commits to `97f4fc8`. PM consult 8:
-    - gate rule 3 compares a person's or the system's reply only with people's messages;
-    - Q2–Q5 go to implement 2;
-    - main is merged in as `83bb15f`.
-  - **Implement 2** (243K tokens) handed back PARTIAL at 05:02 (`implement2-handback.md`).
-    - Five commits to `2c7e7ca`. Its gate exits 0: server 1250 passed | 3 todo, web 147/147, smoke 2/2.
-    - Q5 needed `actions/slots.ts:33`. Its work is the patch `implement2-scratch/q5-dry-row.patch`.
-  - **Review phase 1** (agent `ad554e98345bd32ff`, read only) at 05:00 (`review-phase1.md`):
-    - majors: F1, START above an emergency gets no 911; F2, an opt-out sentence is lost when the classifier is
-      aborted; F3, a staff link keeps a stale `verified`;
-    - minors F4–F6, and questions Q-a and Q-b.
-  - **Main merged in** (with FD-106) as `45c3149` at 05:10.
-    - Typecheck green, `scan.test.ts` 12/12 (`merge2-scan.log`).
-    - Plants: 365 in 16 files, every `find` once, no duplicate id.
-  - **PM consult 9** (05:24, `.agents/PM/consult-9.md`):
-    - Q5: a slot may carry any non-zero id, and the patch lands.
-    - F1–F6 go into **fix 1, FD-30's SEC fix round 1**. One round is left after it.
-    - F1 amends E3: on an emergency the handler defers an opt-in too, and the turn records it after the 911.
-    - Q-a, and the 911 under the gate, go to a new SEC task, FD-109 (M3b).
-  - **In flight:**
-    - **Fix 1:** a fresh gp, opus, high, dispatched 05:30 from `fix1-brief.md` (MERGE `45c3149`, MAIN `cb973fc`).
-      - Agent: AGENT.
-      - Report → `fix1-report.md`, gate → `fix1-gate.log`, progress → `fix1-progress.md`.
-    - **Review phase 2a:** the reviewer, resumed by SendMessage at 05:30 with consult 9's message.
-      - It runs in `fd30-plants` at `45c3149`, not `2c7e7ca`, the orchestrator's change. That is the scan test that
-        ships, so the streams carry over to 2b.
-      - Hand-back → `review-phase2a.md`.
+  - **History.** The records are in `.agents/FD-30/` and `.agents/PM/`.
+    - Implement 1 handed back BLOCKED at 04:09 (`report.md`), with 16 commits to `97f4fc8`. PM consult 8 changed gate
+      rule 3.
+    - Implement 2 handed back PARTIAL at 05:02 (`implement2-handback.md`): five commits to `2c7e7ca`, gate green.
+    - Review phase 1 handed back at 05:00 (`review-phase1.md`): F1–F6, and questions Q-a and Q-b.
+    - Main was merged in as `45c3149` at 05:10 (`merge2-scan.log`): typecheck green, scan 12/12, 365 plants clean.
+    - PM consult 9 ruled at 05:24 (`consult-9.md`):
+      - F1–F6 and Q5 go into fix 1, FD-30's SEC fix round 1. One round is left after it.
+      - E3 is amended, and FD-109 is added to M3b.
+  - **Review phase 2a** finished at 05:44 (`review-phase2a-handback.md`).
+    - It found no defect in implement 2's diff.
+    - At `45c3149`: guardrails plants 28/28 and whatsapp plants 19/19 caught; probe 19 holds 27/27.
+    - 2b's probes and its own-plant script are written.
+    - The reviewer (`ad554e98345bd32ff`) is at 350K tokens, under the ~400K fallback line.
+  - **In flight: fix 1.** A fresh gp, opus, high (`ade1caa8393be8a61`), dispatched 05:30 from `fix1-brief.md` (MERGE
+    `45c3149`, MAIN `cb973fc`).
+    - Report → `fix1-report.md`; gate → `fix1-gate.log`; progress → `fix1-progress.md`.
   - **At fix 1's green hand-back:** PM consult 10 (the FD-31, FD-32 and FD-34 briefs), beside review phase 2b.
-    - Phase 2b: the reviewer by SendMessage, with `{{FIX_HEAD}}` filled. The message is in consult-9.md.
+    - Phase 2b: the reviewer by SendMessage, with `{{FIX_HEAD}}` filled and consult-9.md's message.
+    - Past ~400K tokens, or if the resume fails: a fresh gp, opus, xhigh from `review-phase1.md` and
+      `review-phase2a.md`.
     - 2b's verdict is also re-review 1.
 - PM consults 1–9: `.agents/PM/consult-{1..9}.md`. Each consult is a fresh PM.
-  - Plan amendments: `c451757`, `fa505f6`, `7c2b133`, `5bc2919`, `5997e1e`, `48a1c50`, `a867712` and `cf1917b`.
+  - Plan amendments: `c451757`, `fa505f6`, `7c2b133`, `5bc2919`, `5997e1e`, `48a1c50`, `a867712`, `cf1917b` and
+    `b477688`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
   The orchestrator's quick and full gates do too.
 
@@ -100,9 +93,8 @@ Next steps:
 3. Full gate in `.claude/worktrees/gate`, under the gate lock, after every SEC merge and every 3–4 merges (last: see
    Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents, in the order and on the agents the PM sets. Re-read
-   each contract's file map against main first. In build: FD-30 fix 1 and review phase 2a.
+   each contract's file map against main first. In build: FD-30 fix 1. Review phase 2a is done.
    Ready next, in order:
-   - Write consult 9's plan amendments A–F (consult-9.md § 5), and commit them.
    - At fix 1's green hand-back: PM consult 10 beside review phase 2b. On APPROVED: FD-30's merge, then full gate 17.
    - Then FD-31, FD-32 and FD-34 after FD-30. Then the rest by their dependencies. FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-88 and FD-90–FD-107 (M7 added 22:58, `acaab2e`; M5 22:05, `7b5f2da`; M6 21:0x,
@@ -313,3 +305,11 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
     relaxed; at most 3 build-running agents.
   - Charter `.agents/PM/charter.md`. Its state and decision log are in `.agents/PM/`. The plan's Orchestration section
     says so (amended 00:42).
+- 2026-11-11 05:45 · The user is away: "continue i am going to bed have a opus xhigh as a consultant to make decisions
+  when i am far".
+  - Until their next message, a fresh Opus xhigh consultant decides what would otherwise wait for them.
+    - Charter: `.agents/consultant/charter.md`. Log: `.agents/consultant/decisions.md`.
+    - The PM's charter now routes its questions for the user there (amended 05:45).
+  - It never pushes, deploys, handles credentials, accounts or money, or relaxes a gate or the PM's floors. Those still
+    wait for the user.
+  - Each ruling is logged with its cost and how to reverse it, for the user's review.
