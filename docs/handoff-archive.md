@@ -2,6 +2,13 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 19:40
+FD-115 merged as `e9319af` at 19:39: its In flight entry:
+  - **FD-115** (a later hand-off never moves an unanswered emergency off its team or below urgent, std, M3b):
+    implement DONE 19:31 (`report.md`; `7a58b97` on `d661ecd`; gate 1450 passed | 3 todo, tests 8, web 164).
+    Review from 19:31 (reviewer, sonnet, high; `aacc20de7d07102ed`; `review-brief.md` filled; no merge-in, main's
+    code unchanged) → `review.md`.
+
 ## Moved 2026-11-11 19:26
 From HANDOFF's Follow-ups, open (a pointer stays there):
 - 2026-11-11 · FD-42's review minors (`.agents/FD-42/review.md`), for FD-105 (the next task on `suites/`), else FD-89:

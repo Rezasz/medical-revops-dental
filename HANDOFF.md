@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3b (the assistant); M3a done but its manual run (the LLM key)
-next: FD-39, FD-41, FD-38, FD-115 implement ‖ FD-109 SEC review → FD-93 · consult 26 at FD-39's hand-back
-tests: full gate 21 green: main 1e76553's code tree (FD-114's re-review gate on 416e948) · server 1439 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 164/164 (2026-11-11 19:18) · M3a plants 374/374 (17:16)
-updated: 2026-11-11 19:31 +04
+next: FD-39, FD-41, FD-38 implement ‖ FD-109 SEC review → FD-93, FD-44 · consult 26 briefs the next wave
+tests: main e9319af green (FD-115's review gate on 7a58b97, the same code tree) · server 1450 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 164/164 (2026-11-11 19:37) · last full gate 21 (19:18)
+updated: 2026-11-11 19:40 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -32,7 +32,7 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 `<stage>-handback.md`; the implement stage drops the prefix.
 - **Main is green: full gate 21 passed at 19:18** on `416e948`, FD-114's merge-in, whose code tree main `1e76553`
   has (server 1439 passed | 3 todo in 119.16 s, tests 8, web 164). Full gate 20 (M3a): 15:29 on `3c9ee1a`.
-- **In flight** (5 of 6 build slots: FD-109's review, FD-39, FD-41, FD-38, FD-115; the sixth stays empty, PM consult 25):
+- **In flight** (4 of 6 build slots: FD-109's review, FD-39, FD-41, FD-38; nothing else is ready):
   - **FD-109** (the assistant's emergency path and the send gate, SEC, M3b): implement DONE 18:21 (`report.md`; 6
     commits on `0a2c7d0`, tip `0b11d14`; 25 plants in `plants/emergency.plants.json`). Merge-in `5784dd4` (main
     `82c6b13`: FD-42, the reshape, FD-113). SEC review from 19:10 (gp, opus, high, full, plants;
@@ -50,10 +50,9 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   - **FD-38** (the Guardrails screen, std, M3b): implement from 19:25 (implementer, opus, high;
     `a6d8d19fbf39e8aac`) in `fd-38` from `d661ecd`; `brief.md` (15 of 19 plants; the try limit on
     `@fastify/rate-limit`, 429 `rate_limited`) → `report.md`. Review: reviewer, sonnet, high.
-  - **FD-115** (a later hand-off never moves an unanswered emergency off its team or below urgent, std, M3b):
-    implement DONE 19:31 (`report.md`; `7a58b97` on `d661ecd`; gate 1450 passed | 3 todo, tests 8, web 164).
-    Review from 19:31 (reviewer, sonnet, high; `review-brief.md` filled; no merge-in, main's code unchanged) →
-    `review.md`.
+  - **PM consult 26** (from 19:40; consult 25's trigger, a slot freed while FD-93 is not ready): briefs for FD-44,
+    FD-40, FD-94 and FD-37, and a trigger table for FD-109's, FD-39's, FD-41's and FD-38's merges →
+    `consult-26.md`.
   - Load sampler `bqkng4876` (19:27, 2 h cap): the real 5-agent wave, 1 s samples →
     `.agents/loadtest/wave-samples.csv` (summarise with `scratchpad/load/report.py`'s columns).
   - **Queue** (PM consult 25): FD-93 (SEC; gp, opus, high) takes FD-109's slot once FD-109 merges and its full
@@ -83,7 +82,9 @@ A fresh PM rules on each of these, reading the charter, `state.md`, `decisions.m
   - 2026-11-11 (earlier ones in the archive): FD-113 `82c6b13` (19:09): its close gate on `2924db2`, the same code
     tree, green under the lock: server 1424 passed | 3 todo in 113.70 s (gate 20: 334.80 s), tests 8, web 164.
     FD-114 `1e76553` (19:20): its re-review's gate on its merge-in `416e948`, the same code tree, green: server
-    1439 passed | 3 todo, tests 8, web 164; the third merge since gate 20, so it counts as full gate 21.
+    1439 passed | 3 todo, tests 8, web 164; the third merge since gate 20, so it counts as full gate 21. FD-115
+    `e9319af` (19:39): its review's gate on `7a58b97`, the same code tree: server 1450 passed | 3 todo, tests 8,
+    web 164.
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -182,7 +183,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-109 | Emergency path: the classifier behind a code card; the 911 past rule 3's conversion and the reply cap | review | 2026-11-11 17:08 | |
 | FD-113 | Dataset tests inside the timeout: one generation or boot per test; mock reads byte-identical | done | 2026-11-11 17:18 | 2026-11-11 19:09 |
 | FD-114 | Promises after a hand-off: a later hand-off's own clock; an unanswered emergency keeps its first reply | done | 2026-11-11 17:26 | 2026-11-11 19:20 |
-| FD-115 | A later hand-off never moves an unanswered emergency off its team or below urgent | review | 2026-11-11 19:25 | |
+| FD-115 | A later hand-off never moves an unanswered emergency off its team or below urgent | done | 2026-11-11 19:25 | 2026-11-11 19:39 |
 | FD-94 | Macros | todo | | |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | todo | | |
 | FD-45 | Workflows pages with live diagrams | todo | | |
