@@ -105,13 +105,21 @@ const staffReply = (db: TmpDb['db'], id: number, author: Actor) =>
  * A hand-off as HAND_OFF.run writes it (actions/builtin.ts), in its one transaction and its order: the team (and the
  * priority), the note, then the `handoff` event, by the assistant. The assistant is left as it is, as for the money card.
  */
-function handOff(db: TmpDb['db'], id: number, teamId: number, team: string, priority?: 'urgent'): void {
+function handOff(db: TmpDb['db'], id: number, teamId: number, team: string, priority?: 'urgent' | 'normal', via = 'card:money'): void {
   db.transaction(() => {
     updateConversation(db, id, { team_id: teamId, ...(priority ? { priority } : {}) }, ASSISTANT);
     addNote(db, id, 'A question for the team.', ASSISTANT);
-    addEvent(db, id, 'handoff', { team, via: 'card:money' }, ASSISTANT);
+    addEvent(db, id, 'handoff', { team, via }, ASSISTANT);
   }).immediate();
 }
+/** The engine's pause after a pausing hand-off: a moment after it, for AI_PAUSE_HOURS (12). Answers the pause's end. */
+function enginePause(db: TmpDb['db'], id: number, handedAt: Date): string {
+  setClockForTests(() => handedAt.getTime() + 1);
+  const until = new Date(handedAt.getTime() + 1 + 12 * 3_600_000).toISOString();
+  updateConversation(db, id, { assistant: 'paused', assistant_paused_until: until }, ASSISTANT);
+  return until;
+}
+const promiseDetails = (db: TmpDb['db'], id: number) => listEvents(db, id).filter((e) => e.type === 'promise').map((e) => e.detail);
 
 describe('reply-time promises', () => {
   it('a handoff starts a 15-minute first-reply promise in business minutes', () => {
@@ -611,6 +619,381 @@ describe('reply-time promises', () => {
     expect(eventTypes(db, c.id)).not.toContain('promise_breached');
   });
 
+  // ── a later hand-off after the assistant's return (PM consult 17, rule A)
+
+  it('a hand-off after staff switch the assistant back on opens its own clock', () => {
+    const { db, STAFF } = fresh();
+    const billing = createTeam(db, { key: 'billing', name: 'Billing team' });
+    at('2026-11-10', '09:50');
+    const c = thread(db);
+    const handedAt = at('2026-11-10', '10:00');
+    handOff(db, c.id, billing.id, 'billing', undefined, 'card:person');
+    enginePause(db, c.id, handedAt);
+    expect(promiseOf(db, c.id)).toMatchObject({ kind: 'first_reply', due: iso('2026-11-10', '10:15') });
+
+    // staff switch the assistant back on without replying: the return settles the hand-off
+    at('2026-11-10', '10:05');
+    updateConversation(db, c.id, { assistant: 'on' }, STAFF);
+    expect(promiseOf(db, c.id)).toEqual({ kind: null, due: null, breached: null });
+
+    // a money hand-off five minutes later owes its own first reply
+    at('2026-11-10', '10:10');
+    handOff(db, c.id, billing.id, 'billing');
+    expect(promiseOf(db, c.id)).toEqual({ kind: 'first_reply', due: iso('2026-11-10', '10:25'), breached: null });
+
+    // a pausing hand-off after it keeps the money hand-off's clock, not the first one's
+    const pausingAt = at('2026-11-10', '10:20');
+    handOff(db, c.id, billing.id, 'billing', undefined, 'card:person');
+    enginePause(db, c.id, pausingAt);
+    expect(promiseOf(db, c.id)).toEqual({ kind: 'first_reply', due: iso('2026-11-10', '10:25'), breached: null });
+  });
+
+  it('a hand-off after a pause has run out opens its own clock', () => {
+    const { db } = fresh();
+    const billing = createTeam(db, { key: 'billing', name: 'Billing team' });
+    at('2026-11-10', '02:50');
+    const c = thread(db);
+    const handedAt = at('2026-11-10', '03:00'); // before opening: due 08:15
+    handOff(db, c.id, billing.id, 'billing', undefined, 'card:person');
+    enginePause(db, c.id, handedAt);
+    expect(promiseOf(db, c.id)).toMatchObject({ kind: 'first_reply', due: iso('2026-11-10', '08:15') });
+
+    // the pause runs out at 15:00: the sweeper drops the promise and marks nothing
+    at('2026-11-10', '15:01');
+    expect(sweepPromises(db, now())).toBe(0);
+    expect(promiseOf(db, c.id)).toEqual({ kind: null, due: null, breached: null });
+
+    at('2026-11-10', '15:06');
+    handOff(db, c.id, billing.id, 'billing');
+    expect(promiseOf(db, c.id)).toEqual({ kind: 'first_reply', due: iso('2026-11-10', '15:21'), breached: null });
+
+    const pausingAt = at('2026-11-10', '15:10');
+    handOff(db, c.id, billing.id, 'billing', undefined, 'card:person');
+    enginePause(db, c.id, pausingAt);
+    expect(promiseOf(db, c.id)).toEqual({ kind: 'first_reply', due: iso('2026-11-10', '15:21'), breached: null });
+  });
+
+  // ── an unanswered urgent hand-off survives the assistant's return (rule B)
+
+  it('an unanswered emergency hand-off keeps its first reply after its pause runs out', () => {
+    const { db } = fresh();
+    const clinical = createTeam(db, { key: 'clinical', name: 'Clinical team' });
+    at('2026-11-10', '09:50');
+    const c = thread(db);
+    const handedAt = at('2026-11-10', '10:00');
+    handOff(db, c.id, clinical.id, 'clinical', 'urgent', 'card:emergency');
+    enginePause(db, c.id, handedAt);
+    expect(promiseOf(db, c.id)).toEqual({ kind: 'first_reply', due: iso('2026-11-10', '10:05'), breached: null });
+
+    at('2026-11-10', '10:06');
+    expect(sweepPromises(db, now())).toBe(1);
+    const stamp = iso('2026-11-10', '10:06');
+    expect(promiseOf(db, c.id).breached).toBe(stamp);
+
+    // the pause runs out at 22:00: the same kind, due and breach stamp, and no new promise event
+    at('2026-11-10', '22:01');
+    expect(sweepPromises(db, now())).toBe(0);
+    expect(promiseOf(db, c.id)).toEqual({ kind: 'first_reply', due: iso('2026-11-10', '10:05'), breached: stamp });
+    expect(promiseDetails(db, c.id)).toEqual([{ kind: 'first_reply', due_at: iso('2026-11-10', '10:05') }]);
+  });
+
+  it('an unanswered emergency hand-off keeps its first reply after staff switch the assistant back on; a staff reply settles it', () => {
+    const { db, STAFF } = fresh();
+    const clinical = createTeam(db, { key: 'clinical', name: 'Clinical team' });
+    at('2026-11-10', '09:50');
+    const c = thread(db);
+    const d = thread(db, '+14805550143');
+    for (const t of [c, d]) {
+      const handedAt = at('2026-11-10', '10:00');
+      handOff(db, t.id, clinical.id, 'clinical', 'urgent', 'card:emergency');
+      enginePause(db, t.id, handedAt);
+    }
+
+    // switching the assistant on is not an answer
+    at('2026-11-10', '10:02');
+    for (const t of [c, d]) updateConversation(db, t.id, { assistant: 'on' }, STAFF);
+    for (const t of [c, d]) expect(promiseOf(db, t.id)).toEqual({ kind: 'first_reply', due: iso('2026-11-10', '10:05'), breached: null });
+    expect(promiseDetails(db, c.id)).toEqual([{ kind: 'first_reply', due_at: iso('2026-11-10', '10:05') }]);
+
+    // a staff reply is: nothing is owed after it while the assistant is on
+    at('2026-11-10', '10:03');
+    staffReply(db, c.id, STAFF);
+    expect(promiseOf(db, c.id)).toEqual({ kind: null, due: null, breached: null });
+
+    // a resolution is too, and a reopen does not bring it back
+    updateConversation(db, d.id, { status: 'resolved' }, STAFF);
+    expect(promiseOf(db, d.id)).toEqual({ kind: null, due: null, breached: null });
+    at('2026-11-10', '10:04');
+    updateConversation(db, d.id, { status: 'open' }, STAFF);
+    expect(promiseOf(db, d.id).kind).toBeNull();
+  });
+
+  it('a later money hand-off does not end an unanswered emergency\'s promise', () => {
+    const { db } = fresh();
+    const clinical = createTeam(db, { key: 'clinical', name: 'Clinical team' });
+    const billing = createTeam(db, { key: 'billing', name: 'Billing team' });
+    at('2026-11-10', '09:50');
+    const c = thread(db);
+    const handedAt = at('2026-11-10', '10:00');
+    handOff(db, c.id, clinical.id, 'clinical', 'urgent', 'card:emergency');
+    enginePause(db, c.id, handedAt);
+    at('2026-11-10', '22:01');
+    sweepPromises(db, now());
+    expect(promiseOf(db, c.id)).toMatchObject({ kind: 'first_reply', due: iso('2026-11-10', '10:05') });
+
+    // the money card sets the priority back to normal and the team to Billing: the promise still runs from the
+    // emergency hand-off under the urgent target, keeps its breach stamp and writes no event (PM consult 24)
+    at('2026-11-10', '22:06');
+    handOff(db, c.id, billing.id, 'billing', 'normal');
+    expect(getConversation(db, c.id)?.priority).toBe('normal');
+    expect(promiseOf(db, c.id)).toEqual({ kind: 'first_reply', due: iso('2026-11-10', '10:05'), breached: iso('2026-11-10', '22:01') });
+    expect(promiseDetails(db, c.id)).toEqual([{ kind: 'first_reply', due_at: iso('2026-11-10', '10:05') }]);
+  });
+
+  it('an emergency that came after an earlier open hand-off keeps its promise after a money hand-off resets the priority', () => {
+    const { db } = fresh();
+    const clinical = createTeam(db, { key: 'clinical', name: 'Clinical team' });
+    const billing = createTeam(db, { key: 'billing', name: 'Billing team' });
+    at('2026-11-10', '09:50');
+    const c = thread(db, '+16025550142');
+    at('2026-11-10', '10:00');
+    handOff(db, c.id, billing.id, 'billing', undefined, 'card:money'); // open, the assistant stays on
+    const emergencyAt = at('2026-11-10', '10:10');
+    handOff(db, c.id, clinical.id, 'clinical', 'urgent', 'card:emergency');
+    enginePause(db, c.id, emergencyAt);
+    at('2026-11-10', '10:20');
+    handOff(db, c.id, billing.id, 'billing', 'normal', 'card:money');
+    // the chain keeps its clock from 10:00, and the emergency in it keeps the urgent target (PM consult 24)
+    expect(promiseOf(db, c.id)).toEqual({ kind: 'first_reply', due: iso('2026-11-10', '10:05'), breached: null });
+    at('2026-11-10', '22:11'); // the pause runs out; nobody has replied
+    sweepPromises(db, now());
+    expect(promiseOf(db, c.id).kind).toBe('first_reply');
+    // the same due, stamped once, and no promise event after the emergency's (PM consult 24)
+    expect(promiseOf(db, c.id)).toEqual({ kind: 'first_reply', due: iso('2026-11-10', '10:05'), breached: iso('2026-11-10', '22:11') });
+    expect(promiseDetails(db, c.id)).toEqual([
+      { kind: 'first_reply', due_at: iso('2026-11-10', '10:15') },
+      { kind: 'first_reply', due_at: iso('2026-11-10', '10:05') },
+    ]);
+  });
+
+  it('a money hand-off while an emergency is still paused keeps its urgent due and its breach stamp', () => {
+    const { db } = fresh();
+    const clinical = createTeam(db, { key: 'clinical', name: 'Clinical team' });
+    const billing = createTeam(db, { key: 'billing', name: 'Billing team' });
+    at('2026-11-10', '09:50');
+    const c = thread(db);
+    const handedAt = at('2026-11-10', '10:00');
+    handOff(db, c.id, clinical.id, 'clinical', 'urgent', 'card:emergency');
+    enginePause(db, c.id, handedAt);
+    at('2026-11-10', '10:06');
+    expect(sweepPromises(db, now())).toBe(1);
+
+    // still paused, a hand-off sets the priority back to normal and the team to Billing: the due and the stamp stay
+    // (before PM consult 24 the due moved to 10:15 and the stamp was cleared)
+    at('2026-11-10', '10:12');
+    handOff(db, c.id, billing.id, 'billing', 'normal');
+    expect(getConversation(db, c.id)?.priority).toBe('normal');
+    expect(promiseOf(db, c.id)).toEqual({ kind: 'first_reply', due: iso('2026-11-10', '10:05'), breached: iso('2026-11-10', '10:06') });
+    expect(promiseDetails(db, c.id)).toEqual([{ kind: 'first_reply', due_at: iso('2026-11-10', '10:05') }]);
+  });
+
+  it('an emergency while paused behind an unanswered hand-off keeps the chain\'s clock and the urgent target when the pause runs out', () => {
+    const { db } = fresh();
+    const front = createTeam(db, { key: 'front_office', name: 'Front office' });
+    const clinical = createTeam(db, { key: 'clinical', name: 'Clinical team' });
+    const billing = createTeam(db, { key: 'billing', name: 'Billing team' });
+    at('2026-11-10', '09:50');
+    const c = thread(db);
+    const handedAt = at('2026-11-10', '10:00');
+    handOff(db, c.id, front.id, 'front_office', undefined, 'card:person');
+    enginePause(db, c.id, handedAt);
+    expect(promiseOf(db, c.id)).toMatchObject({ kind: 'first_reply', due: iso('2026-11-10', '10:15') });
+
+    // a code emergency while still paused, before any staff reply: one clock from 10:00, now urgent
+    at('2026-11-10', '10:20');
+    handOff(db, c.id, clinical.id, 'clinical', 'urgent', 'card:emergency');
+    expect(promiseOf(db, c.id)).toMatchObject({ kind: 'first_reply', due: iso('2026-11-10', '10:05') });
+    at('2026-11-10', '10:21');
+    expect(sweepPromises(db, now())).toBe(1);
+
+    // a money hand-off sets the priority back to normal: the same due and stamp
+    at('2026-11-10', '10:30');
+    handOff(db, c.id, billing.id, 'billing', 'normal');
+    expect(promiseOf(db, c.id)).toEqual({ kind: 'first_reply', due: iso('2026-11-10', '10:05'), breached: iso('2026-11-10', '10:21') });
+
+    // the pause runs out: the chain's first hand-off keeps the clock, and the emergency in it keeps the target
+    at('2026-11-10', '22:01');
+    expect(sweepPromises(db, now())).toBe(0);
+    expect(promiseOf(db, c.id)).toEqual({ kind: 'first_reply', due: iso('2026-11-10', '10:05'), breached: iso('2026-11-10', '10:21') });
+    expect(promiseDetails(db, c.id)).toEqual([
+      { kind: 'first_reply', due_at: iso('2026-11-10', '10:15') },
+      { kind: 'first_reply', due_at: iso('2026-11-10', '10:05') },
+    ]);
+  });
+
+  it('an urgent hand-off from a scenario keeps its promise after its pause too', () => {
+    const { db } = fresh();
+    const front = createTeam(db, { key: 'front_office', name: 'Front office' });
+    at('2026-11-10', '09:50');
+    const c = thread(db);
+    const handedAt = at('2026-11-10', '10:00');
+    handOff(db, c.id, front.id, 'front_office', 'urgent', 'scenario:toothache');
+    enginePause(db, c.id, handedAt);
+    expect(promiseOf(db, c.id)).toMatchObject({ kind: 'first_reply', due: iso('2026-11-10', '10:05') });
+
+    at('2026-11-10', '22:01');
+    sweepPromises(db, now());
+    expect(promiseOf(db, c.id)).toMatchObject({ kind: 'first_reply', due: iso('2026-11-10', '10:05') });
+    expect(promiseDetails(db, c.id)).toEqual([{ kind: 'first_reply', due_at: iso('2026-11-10', '10:05') }]);
+  });
+
+  // ── a hand-off while the assistant stays not active, after staff answered (rule C, PM consults 22 and 23)
+
+  it('a hand-off while the assistant stays paused after staff answered an earlier one owes its own first reply', () => {
+    const { db, STAFF } = fresh();
+    const front = createTeam(db, { key: 'front_office', name: 'Front office' });
+    const clinical = createTeam(db, { key: 'clinical', name: 'Clinical team' });
+    const addresses = ['+16025550142', '+14805550143', '+14805550144'];
+    at('2026-11-10', '09:50');
+    const [p1, p2, off] = addresses.map((a) => thread(db, a)) as [ConversationRow, ConversationRow, ConversationRow];
+
+    // two threads paused by a person hand-off, one switched off by staff
+    for (const t of [p1, p2]) {
+      const handedAt = at('2026-11-10', '10:00');
+      handOff(db, t.id, front.id, 'front_office', undefined, 'card:person');
+      enginePause(db, t.id, handedAt);
+    }
+    at('2026-11-10', '10:00');
+    updateConversation(db, off.id, { assistant: 'off' }, STAFF);
+
+    // staff answer while it stays not active: no first reply, as today
+    at('2026-11-10', '10:05');
+    for (const t of [p1, p2, off]) staffReply(db, t.id, STAFF);
+    for (const t of [p1, p2, off]) expect(promiseOf(db, t.id).kind).toBe('resolution');
+
+    // the patient writes: the message's next reply
+    at('2026-11-10', '10:10');
+    addresses.forEach((a, i) => recordInbound(db, { channel: 'sms', address: a, body: 'it hurts', provider_message_id: `p-in-${i}` }));
+    for (const t of [p1, p2, off]) expect(promiseOf(db, t.id)).toMatchObject({ kind: 'next_reply', due: iso('2026-11-10', '10:40') });
+    const before = [p1, p2, off].map((t) => promiseDetails(db, t.id).length);
+
+    // a code emergency while not active: Clinical, urgent; on p1 the engine writes a pause after it (FD-109 item 8),
+    // on p2 and on the switched-off thread nothing follows it (item 8b)
+    const emergencyAt = at('2026-11-10', '10:20');
+    for (const t of [p1, p2, off]) handOff(db, t.id, clinical.id, 'clinical', 'urgent', 'card:emergency');
+    enginePause(db, p1.id, emergencyAt);
+    expect(getConversation(db, off.id)?.assistant).toBe('off');
+    [p1, p2, off].forEach((t, i) => {
+      expect(promiseOf(db, t.id)).toEqual({ kind: 'first_reply', due: iso('2026-11-10', '10:25'), breached: null });
+      expect(promiseDetails(db, t.id).slice(before[i])).toEqual([{ kind: 'first_reply', due_at: iso('2026-11-10', '10:25') }]);
+    });
+
+    // a staff reply settles it, and the chain moves on as today: the resolution from the first hand-off
+    at('2026-11-10', '10:30');
+    for (const t of [p1, off]) staffReply(db, t.id, STAFF);
+    // p1's chain starts at its pause, a moment after the first hand-off: a business day later is Wednesday 10:00 and 1 ms
+    expect(promiseOf(db, p1.id)).toMatchObject({ kind: 'resolution', due: new Date(Date.parse(iso('2026-11-11', '10:00')) + 1).toISOString() });
+    expect(promiseOf(db, off.id)).toMatchObject({ kind: 'resolution', due: iso('2026-11-11', '10:00') });
+
+    // and the unanswered emergency on p2 keeps its first reply when the first pause runs out (rule B)
+    at('2026-11-10', '22:01');
+    sweepPromises(db, now());
+    expect(promiseOf(db, p2.id)).toMatchObject({ kind: 'first_reply', due: iso('2026-11-10', '10:25') });
+  });
+
+  it('a plain hand-off while paused after an answered one owes the plain first reply', () => {
+    const { db, STAFF } = fresh();
+    const front = createTeam(db, { key: 'front_office', name: 'Front office' });
+    const addresses = ['+16025550142', '+14805550143'];
+    at('2026-11-10', '09:50');
+    const [early, late] = addresses.map((a) => thread(db, a)) as [ConversationRow, ConversationRow];
+    for (const t of [early, late]) {
+      const handedAt = at('2026-11-10', '10:00');
+      handOff(db, t.id, front.id, 'front_office', undefined, 'card:person');
+      enginePause(db, t.id, handedAt);
+    }
+    at('2026-11-10', '10:05');
+    for (const t of [early, late]) staffReply(db, t.id, STAFF);
+    at('2026-11-10', '10:10');
+    addresses.forEach((a, i) => recordInbound(db, { channel: 'sms', address: a, body: 'one more thing', provider_message_id: `p-in-${i}` }));
+
+    // 10:20: its first reply (10:35) is due before the message's next reply (10:40)
+    at('2026-11-10', '10:20');
+    handOff(db, early.id, front.id, 'front_office', 'normal', 'language');
+    expect(promiseOf(db, early.id)).toEqual({ kind: 'first_reply', due: iso('2026-11-10', '10:35'), breached: null });
+    // 10:30: the message's next reply (10:40) is due before its first reply (10:45)
+    at('2026-11-10', '10:30');
+    handOff(db, late.id, front.id, 'front_office', 'normal', 'language');
+    expect(promiseOf(db, late.id)).toEqual({ kind: 'next_reply', due: iso('2026-11-10', '10:40'), breached: null });
+  });
+
+  it('a money hand-off after a code emergency while paused, after an answered hand-off, keeps the emergency\'s urgent first reply', () => {
+    const { db, STAFF } = fresh();
+    const front = createTeam(db, { key: 'front_office', name: 'Front office' });
+    const clinical = createTeam(db, { key: 'clinical', name: 'Clinical team' });
+    const billing = createTeam(db, { key: 'billing', name: 'Billing team' });
+    at('2026-11-10', '09:50');
+    const c = thread(db);
+    const handedAt = at('2026-11-10', '10:00');
+    handOff(db, c.id, front.id, 'front_office', undefined, 'card:person');
+    enginePause(db, c.id, handedAt);
+    at('2026-11-10', '10:05');
+    staffReply(db, c.id, STAFF);
+    at('2026-11-10', '10:10');
+    recordInbound(db, { channel: 'sms', address: PHONE, body: 'it hurts', provider_message_id: 'p-in-1' });
+    at('2026-11-10', '10:20');
+    handOff(db, c.id, clinical.id, 'clinical', 'urgent', 'card:emergency');
+    expect(promiseOf(db, c.id)).toEqual({ kind: 'first_reply', due: iso('2026-11-10', '10:25'), breached: null });
+    const before = promiseDetails(db, c.id).length;
+
+    // a money hand-off sets the priority back to normal: rule C's first reply keeps the urgent target, not Billing's
+    // 15 minutes (10:35)
+    at('2026-11-10', '10:22');
+    handOff(db, c.id, billing.id, 'billing', 'normal');
+    expect(getConversation(db, c.id)?.priority).toBe('normal');
+    expect(promiseOf(db, c.id)).toEqual({ kind: 'first_reply', due: iso('2026-11-10', '10:25'), breached: null });
+    expect(promiseDetails(db, c.id)).toHaveLength(before);
+  });
+
+  // ── what settles an emergency while the assistant is still paused (FD-114 review F2)
+
+  // plant 10b: a resolution must settle the emergency while it is still paused, not only once the assistant is back on
+  it('a resolution settles an emergency that is still paused: a reopen and the pause running out bring nothing back', () => {
+    const { db, STAFF } = fresh();
+    const clinical = createTeam(db, { key: 'clinical', name: 'Clinical team' });
+    at('2026-11-10', '09:50');
+    const c = thread(db, '+16025550142');
+    const handedAt = at('2026-11-10', '10:00');
+    handOff(db, c.id, clinical.id, 'clinical', 'urgent', 'card:emergency');
+    enginePause(db, c.id, handedAt);
+    at('2026-11-10', '10:10');
+    updateConversation(db, c.id, { status: 'resolved' }, STAFF);
+    at('2026-11-10', '10:20');
+    updateConversation(db, c.id, { status: 'open' }, STAFF);
+    expect(promiseOf(db, c.id).kind).toBe('first_reply'); // the reopened chain, while paused, as today
+    at('2026-11-10', '22:01'); // the pause runs out
+    sweepPromises(db, now());
+    expect(promiseOf(db, c.id)).toEqual({ kind: null, due: null, breached: null });
+  });
+
+  // plant 11b: a callback's pick and its outcome settle the emergency while it is still paused
+  it('a callback pick and its outcome settle an emergency that is still paused: the pause running out brings nothing back', () => {
+    const { db, STAFF } = fresh();
+    const clinical = createTeam(db, { key: 'clinical', name: 'Clinical team' });
+    at('2026-11-10', '09:50');
+    const c = thread(db, '+16025550142');
+    const handedAt = at('2026-11-10', '10:00');
+    handOff(db, c.id, clinical.id, 'clinical', 'urgent', 'card:emergency');
+    enginePause(db, c.id, handedAt);
+    at('2026-11-10', '10:03');
+    setExplicitPromise(db, c.id, { kind: 'callback', due_at: iso('2026-11-10', '14:00') }, STAFF);
+    at('2026-11-10', '14:05');
+    setExplicitPromise(db, c.id, null, STAFF);
+    at('2026-11-10', '22:01');
+    sweepPromises(db, now());
+    expect(promiseOf(db, c.id)).toEqual({ kind: null, due: null, breached: null });
+  });
+
   it('promise state turns at risk near the due', () => {
     const base = { promise_kind: 'first_reply' as const, promise_due_at: iso('2026-11-10', '10:15'), promise_breached_at: null, priority: 'normal' as const, team_key: null };
     const state = (time: string, row: Parameters<typeof promiseState>[0] = base) => promiseState(row, at('2026-11-10', time), profile);
@@ -725,6 +1108,7 @@ describe('derivePromise', () => {
     team_key: null,
     explicit: null,
     open_handoff_at: null,
+    open_handoff_emergency: false,
   };
 
   it('is pure: the same inputs give the same promise, and a resolved conversation has none', () => {
@@ -744,6 +1128,31 @@ describe('derivePromise', () => {
     // targets come from the settings, in minutes or business days
     const custom = { ...DEFAULT_PROMISE_TARGETS, first_reply: { business_days: 2 } };
     expect(derivePromise(row(), facts, custom, profile, now)?.due_at).toBe(iso('2026-11-12', '10:00'));
+  });
+
+  it('an emergency in the chain keeps the urgent first-reply target whatever the priority now (PM consult 24)', () => {
+    const now = at('2026-11-10', '10:21');
+    const emergency = { ...facts, team_key: 'billing', open_handoff_emergency: true };
+    // the assistant on: from the open hand-off
+    expect(derivePromise(row({ assistant: 'on' }), { ...emergency, open_handoff_at: iso('2026-11-10', '10:00') }, DEFAULT_PROMISE_TARGETS, profile, now)).toEqual({
+      kind: 'first_reply',
+      due_at: iso('2026-11-10', '10:05'),
+    });
+    // not active, the chain unanswered: from its start
+    expect(derivePromise(row(), emergency, DEFAULT_PROMISE_TARGETS, profile, now)).toEqual({ kind: 'first_reply', due_at: iso('2026-11-10', '10:05') });
+    // not active, the chain answered: rule C's first reply from the open hand-off, before the message's next reply
+    const answered = {
+      ...emergency,
+      last_staff_reply_at: iso('2026-11-10', '10:05'),
+      oldest_unanswered_inbound_at: iso('2026-11-10', '10:10'),
+      open_handoff_at: iso('2026-11-10', '10:20'),
+    };
+    expect(derivePromise(row(), answered, DEFAULT_PROMISE_TARGETS, profile, now)).toEqual({ kind: 'first_reply', due_at: iso('2026-11-10', '10:25') });
+    // without an emergency, the priority and the team decide, as before
+    expect(derivePromise(row(), { ...answered, open_handoff_emergency: false }, DEFAULT_PROMISE_TARGETS, profile, now)).toEqual({
+      kind: 'first_reply',
+      due_at: iso('2026-11-10', '10:35'),
+    });
   });
 
   it('an operations item with an explicit due ignores its default', () => {

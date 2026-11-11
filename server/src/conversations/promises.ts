@@ -85,7 +85,8 @@ export function setPromiseTargets(db: Db, t: PromiseTargets): void {
 export interface PromiseFacts {
   /**
    * The start of the chain while the assistant is not active: when it last left `on`, or the conversation was reopened,
-   * or the unanswered hand-off when that is earlier.
+   * or, when that is earlier, the open hand-off as it stood when the assistant last left `on` (a hand-off that then
+   * pauses the assistant keeps one clock).
    */
   handed_off_at: IsoTime | null;
   last_staff_reply_at: IsoTime | null;
@@ -94,10 +95,19 @@ export interface PromiseFacts {
   team_key: string | null;
   explicit: { kind: 'callback' | 'due'; due_at: IsoTime } | null;
   /**
-   * The unanswered hand-off (PM consult 16): the earliest `handoff` event after the last resolution, the latest staff
-   * reply and the latest `promise_set`. Null when there is none, or when an `assistant` event came after it.
+   * The open hand-off (PM consults 16, 17 and 22): the earliest `handoff` event after the last resolution, the latest
+   * staff reply, the latest `promise_set` and the latest change of whether the assistant is on. The assistant's return
+   * settles a hand-off, except an unanswered urgent chain (a `card:emergency` hand-off anywhere in it, or the conversation
+   * urgent), which stays open from the chain's earliest hand-off until a staff reply, a resolution or a `promise_set`
+   * (PM consult 24). While the assistant is not active it is a hand-off made since it left `on`, and owes its own first
+   * reply once staff have answered the chain (rule C).
    */
   open_handoff_at: IsoTime | null;
+  /**
+   * Whether the captured or the open hand-off carries an emergency (a `card:emergency` hand-off in the chain). While it
+   * is unanswered, every first reply it owes keeps the urgent target, whatever the priority is now (PM consult 24).
+   */
+  open_handoff_emergency: boolean;
 }
 
 export interface DerivedPromise {
@@ -147,20 +157,28 @@ export function derivePromise(
   if (facts.oldest_pending_draft_at) push('approval', facts.oldest_pending_draft_at, targets.approval);
 
   const active = assistantActive(c, now.toISOString());
+  // An unanswered emergency keeps the urgent target after a later hand-off sets the priority back (PM consult 24).
+  const priority: Priority = facts.open_handoff_emergency ? 'urgent' : c.priority;
   if (c.kind === 'patient' && active && facts.open_handoff_at !== null) {
     // A hand-off that left the assistant on (the money card, a media message, a draft): a person still owes the patient
     // a first reply (spec §11.1).
-    push('first_reply', facts.open_handoff_at, firstReplyTarget(c.priority, facts.team_key, targets));
+    push('first_reply', facts.open_handoff_at, firstReplyTarget(priority, facts.team_key, targets));
   }
   if (c.kind === 'patient' && !active) {
     const handed = facts.handed_off_at ?? c.created_at;
     const replied = facts.last_staff_reply_at !== null && facts.last_staff_reply_at >= handed;
     if (!replied) {
-      push('first_reply', handed, firstReplyTarget(c.priority, facts.team_key, targets));
-    } else if (facts.oldest_unanswered_inbound_at) {
-      push('next_reply', facts.oldest_unanswered_inbound_at, targets.next_reply);
+      // An open hand-off here is later than the start, under the same target: the chain keeps one clock, the earlier.
+      push('first_reply', handed, firstReplyTarget(priority, facts.team_key, targets));
     } else {
-      push('resolution', handed, targets.resolution);
+      // A hand-off since staff answered the chain (a code emergency while paused or off) owes its own first reply,
+      // beside what the chain owes; the earlier due wins (PM consults 22 and 23).
+      if (facts.open_handoff_at !== null) push('first_reply', facts.open_handoff_at, firstReplyTarget(priority, facts.team_key, targets));
+      if (facts.oldest_unanswered_inbound_at) {
+        push('next_reply', facts.oldest_unanswered_inbound_at, targets.next_reply);
+      } else {
+        push('resolution', handed, targets.resolution);
+      }
     }
   }
 
@@ -174,6 +192,8 @@ export function derivePromise(
 // A reply the gate blocked, or that failed to send, never reached the patient: it answers nothing (see the reply query).
 const STAFF_AUTHORS = "('staff', 'break_glass', 'business_phone')";
 
+type OpenHandoff = { at: IsoTime; emergency: boolean };
+
 /** Reads the facts derivePromise needs from the conversation's messages and events. */
 function readFacts(db: Db, c: ConversationRow, now: Date): PromiseFacts {
   const events = db
@@ -186,45 +206,60 @@ function readFacts(db: Db, c: ConversationRow, now: Date): PromiseFacts {
     .get(c.id) as { id: number; created_at: IsoTime } | undefined;
 
   // One pass over the events, in order.
-  let inactiveSince: IsoTime | null = null; // when the assistant last left `on`
+  let inactiveSince: IsoTime | null = null; // when the assistant last left `on`; null while it is on
   let pauseEnds: IsoTime | null = null; // the end of the pause that is running, when it has one
   let resolved = false;
   let reopenedAt: IsoTime | null = null;
   let explicit: PromiseFacts['explicit'] = null;
-  // The unanswered hand-off, and whether an `assistant` event came after it.
-  let handoffAt: IsoTime | null = null;
-  let assistantSinceHandoff = false;
+  // The open hand-off (rule A): the earliest unanswered `handoff` since the last resolution, staff reply, promise_set
+  // and change of whether the assistant is on. `emergency` says an emergency card is among the unanswered hand-offs,
+  // which keeps it urgent after a later hand-off sets the priority back to normal (PM consult 24).
+  let open: OpenHandoff | null = null;
+  // The open hand-off as it stood when the assistant last left `on`: the chain's start when that is earlier.
+  let captured: OpenHandoff | null = null;
+  // The assistant's return settles the hand-offs, except an unanswered urgent chain: staff switching the assistant on
+  // is not an answer to an emergency (rule B). The chain's earliest hand-off (the captured one, when set) keeps the
+  // clock, and an emergency anywhere in it keeps the chain urgent (PM consult 24).
+  const backOn = (): void => {
+    inactiveSince = null;
+    pauseEnds = null;
+    const first = captured ?? open;
+    const emergency = (captured?.emergency ?? false) || (open?.emergency ?? false);
+    open = first !== null && (emergency || c.priority === 'urgent') ? { at: first.at, emergency } : null;
+    captured = null;
+  };
   for (const e of events) {
     const d = parseJson<EventDetail>(e.detail, {});
+    // A pause that had ended by this event means the assistant was back on before it.
+    if (inactiveSince !== null && pauseEnds !== null && pauseEnds <= e.at) backOn();
     if (e.type === 'handoff') {
-      // A staff reply at or after a hand-off's time answers it, so only a later hand-off is still open.
-      if (handoffAt === null && (reply === undefined || e.at > reply.created_at)) {
-        handoffAt = e.at;
-        assistantSinceHandoff = false;
+      // A staff reply at or after a hand-off's time answers it, so only a later hand-off is still open. A later one joins
+      // the open hand-off: the clock stays on the earlier, and an emergency among them keeps it urgent (PM consult 24).
+      if (reply === undefined || e.at > reply.created_at) {
+        const emergency = d.via === 'card:emergency';
+        if (open === null) open = { at: e.at, emergency };
+        else if (emergency) open.emergency = true;
       }
     } else if (e.type === 'assistant') {
-      if (handoffAt !== null) assistantSinceHandoff = true;
-      // A pause that had ended by now means the assistant was back on: this change hands the conversation over afresh.
-      if (inactiveSince !== null && pauseEnds !== null && pauseEnds <= e.at) inactiveSince = null;
-      pauseEnds = null;
-      if (d.to === 'off') {
-        inactiveSince ??= e.at;
-      } else if (d.to === 'paused') {
-        const until = typeof d.until === 'string' ? d.until : null;
-        if (until !== null && until <= e.at) {
-          inactiveSince = null;
-        } else {
-          inactiveSince ??= e.at;
-          pauseEnds = until;
+      const until = d.to === 'paused' && typeof d.until === 'string' ? d.until : null;
+      if (d.to === 'off' || (d.to === 'paused' && (until === null || until > e.at))) {
+        // Only leaving `on` moves the open hand-off: a pause or an off while the assistant is already not on changes
+        // neither it nor the chain's start (PM consult 22).
+        if (inactiveSince === null) {
+          inactiveSince = e.at;
+          captured = open;
+          open = null;
         }
-      } else {
-        inactiveSince = null;
+        pauseEnds = until;
+      } else if (inactiveSince !== null) {
+        // `on`, or a pause whose end is already past: the assistant is back on.
+        backOn();
       }
     } else if (e.type === 'status') {
       if (d.to === 'resolved') {
         resolved = true;
         explicit = null; // an explicit promise ends with the conversation
-        handoffAt = null; // and so does a hand-off: a reopen does not bring it back
+        open = captured = null; // and so do the hand-offs: a reopen does not bring them back
       } else {
         if (resolved) reopenedAt = e.at;
         resolved = false;
@@ -234,8 +269,8 @@ function readFacts(db: Db, c: ConversationRow, now: Date): PromiseFacts {
       if (resolved) reopenedAt = e.at;
       resolved = false;
     } else if (e.type === 'promise_set') {
-      // A callback's pick sets one and its outcome clears one: either way the hand-off before it is settled.
-      handoffAt = null;
+      // A callback's pick sets one and its outcome clears one: either way the hand-offs before it are settled.
+      open = captured = null;
       if (d.kind === 'callback' || d.kind === 'due') {
         if (typeof d.due_at === 'string') explicit = { kind: d.kind, due_at: d.due_at };
       } else if (d.kind === null) {
@@ -246,10 +281,12 @@ function readFacts(db: Db, c: ConversationRow, now: Date): PromiseFacts {
 
   // The column decides whether the assistant is active; the events only say since when. No event (a conversation
   // that began without the assistant) counts from its creation.
-  let handed: IsoTime | null = inactiveSince ?? (assistantActive(c, now.toISOString()) ? null : c.created_at);
+  const active = assistantActive(c, now.toISOString());
+  if (active && inactiveSince !== null) backOn(); // a pause found run out at `now`
+  let handed: IsoTime | null = inactiveSince ?? (active ? null : c.created_at);
   if (reopenedAt !== null && (handed === null || reopenedAt > handed)) handed = reopenedAt;
   // A hand-off that then pauses the assistant keeps one clock, from the hand-off rather than the pause a moment later.
-  if (handed !== null && handoffAt !== null && handoffAt < handed) handed = handoffAt;
+  if (handed !== null && captured !== null && captured.at < handed) handed = captured.at;
   const inbound = db
     .prepare("SELECT created_at FROM conversation_messages WHERE conversation_id = ? AND direction = 'in' AND id > ? ORDER BY id LIMIT 1")
     .get(c.id, reply?.id ?? 0) as { created_at: IsoTime } | undefined;
@@ -266,7 +303,8 @@ function readFacts(db: Db, c: ConversationRow, now: Date): PromiseFacts {
     oldest_pending_draft_at: draft.at,
     team_key: team?.key ?? null,
     explicit,
-    open_handoff_at: assistantSinceHandoff ? null : handoffAt,
+    open_handoff_at: open?.at ?? null,
+    open_handoff_emergency: (captured?.emergency ?? false) || (open?.emergency ?? false),
   };
 }
 
