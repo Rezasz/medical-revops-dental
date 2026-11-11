@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (Today v1, the dry run, the waitlist fill)
-next: FD-36 merge-in + quick gate + e2e at FAR → FD-36 merge → FD-111 merge-in + full gate 20 → FD-111 merge → M3a gate plants ‖ FD-42
-tests: main green again · FD-112's review gate at 263eaf4 (= 520c2ae's code) · server 1380 passed | 3 todo · web 161/161 · smoke 2/2 (2026-11-11 15:05)
-updated: 2026-11-11 15:17 +04
+next: FD-111 merge-in + full gate 20 → FD-111 merge → M3a gate plants (two worktrees) + PM consult (milestone, M3b dispatches) ‖ FD-42
+tests: main green · FD-36's merge-in quick gate at abe4c96 (= 8c085b6's code) · server 1380 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 161/161 (2026-11-11 15:21)
+updated: 2026-11-11 15:22 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -34,16 +34,15 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   FD-31's merge-in, whose whole code tree main's `5606bb0` carries (`.agents/full-gate-19.log`: server 1380 passed | 3
   todo, smoke 2, web 161). - An alone run for the load exception is one run under the lock, with `--reporter=verbose`
   and `uptime` before and after. Its result stands.
-- **In flight** (2 of 3 build agents: FD-42, and the orchestrator's merge gates; FD-111 approved, merging third):
+- **In flight** (2 of 3 build agents: FD-42, and the orchestrator's full gate 20; the M3a plants take two slots after it):
   - **FD-111** (Today's waitlist fill): APPROVED at `346a44c` (re-review 1, 14:52, `rereview1.md`): plants 12 of 12 (7
-    missed, as expected); its gate's only real failure is B1, and three timeouts in untouched files passed alone under
-    the lock. It merges third, after FD-112 and FD-36; its merge-in is full gate 20, the M3a full gate.
-  - **FD-36** (Demo 1 end to end): APPROVED at `65f8e86` (13:46). Merging second (15:15): main `1d937cd` (FD-112's
-    `520c2ae` + plan) merged in as `abe4c96` (clean; FD-36's files unchanged), then (job `b3crur4k2`, script
-    `fd36-merge-gate.sh` in the scratchpad) a quick gate in W under the lock → `.agents/FD-36/merge-gate.log`, and
-    `tests/e2e/demo1.test.ts` once at 2027-12-19 with the probe → `.agents/FD-36/merge-far.log` (a failure on an
-    assertion is its fix round, opus high; a timeout follows the load rule). On green: squash, tree check against the
-    merge-in, remove its worktree and branch. Then FD-111's merge-in and full gate 20.
+    missed, as expected). Merging third, from 15:22: script `fd111-full-gate-20.sh` in the scratchpad merges main
+    `8c085b6` in (message `merge-fd111.msg`), runs full gate 20 in `.claude/worktrees/gate` at the merge-in under the
+    lock → `.agents/full-gate-20.log`, then FD-111's two test files at 2027-12-19 with the probe →
+    `.agents/FD-111/merge-far.log`. On green: squash, tree check against the merge-in, remove its worktree and branch,
+    then start the M3a plants on the squash (the pre-run's entry), and a PM consult for the milestone gate and M3b's
+    next dispatches. FD-36's row (merged `8c085b6`, its contract holds the milestone gate) turns done when the M3a gate
+    is green.
   - **FD-42** (assistant test suites, M3b; PM consult 20, plan `463cd91`): implementer, opus, high (14:33,
     `a0ed4e285136a0bd6`), in `.claude/worktrees/fd-42` on `task/fd-42` from main `463cd91` (`brief.md` filled) →
     `report.md`. FD-112's implementer has consult 20's notice of FD-42's files. Then its merge-in and review (reviewer,
@@ -82,7 +81,8 @@ A fresh PM rules on each of these, reading the charter, `state.md`, `decisions.m
 - **Merged.** The Tasks table marks each merged task done, and each merge commit's body has its report and gate.
   The list up to FD-99 is archived ("Moved 2026-11-11 01:46").
   - 2026-11-11 (earlier ones in the archive): FD-31 `5606bb0` (12:30): full gate 19 on its merge-in, the same code tree.
-    FD-112 `520c2ae` (15:14): its review gate, the same code tree. Last full gate: 19 (above).
+    FD-112 `520c2ae` (15:14): its review gate, the same code tree. FD-36 `8c085b6` (15:22): its merge-in quick gate, the
+    same code tree. Last full gate: 19 (above).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above.
@@ -171,7 +171,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | done | 2026-11-11 09:59 | 2026-11-11 11:40 |
 | FD-111 | Today: the waitlist fill on each open-time gap | review | 2026-11-11 12:31 | |
 | FD-112 | Tests hold on any date: freeze the clock where a test hands a fixed time | done | 2026-11-11 14:08 | 2026-11-11 15:14 |
-| FD-36 | Demo 1 flows end to end; milestone gate | review | 2026-11-11 12:23 | |
+| FD-36 | Demo 1 flows end to end; milestone gate | active | 2026-11-11 12:23 | |
 | FD-37 | Scenario editor with the @action picker | todo | | |
 | FD-38 | Guardrails screen | todo | | |
 | FD-39 | Knowledge documents and retrieval | todo | | |
