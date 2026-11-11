@@ -205,7 +205,9 @@ FD-27). Implementers write it but never run it; the reviewer runs it in a throwa
   4).
 - On a red full gate, only the fixes for its known defects merge. The full gate after the last of them decides
   (PM consult 4).
-- At most 3 agents that run builds or suites at once. Never two tasks that edit the same non-union file at once.
+- At most 6 agents that run builds or suites at once from FD-113's merge (the user, 2026-11-11 18:56; 3 before it),
+  back to 5 if gates need the load re-run twice in an hour or agents hit rate limits. Never two tasks that edit the
+  same non-union file at once.
   In M7 that means never FD-83, FD-85 and FD-87 together: all three edit `web/src/features/settings/index.tsx`,
   and each edits `server/src/main.ts`.
 
@@ -279,7 +281,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-109 | Emergency path: the classifier behind a code card; the 911 past rule 3's conversion and the reply cap | M3b | SEC | FD-36 | — |
 | FD-113 | Dataset tests inside the timeout: one generation or boot per test; mock reads byte-identical | M3b | std | — | — |
 | FD-114 | Promises after a hand-off: a later hand-off's own clock; an unanswered emergency keeps its first reply | M3b | std | FD-23, FD-35 | — |
-| FD-115 | A later hand-off never lowers an urgent conversation's priority or moves it off its team | M3b | std | FD-36 | — |
+| FD-115 | A later hand-off never moves an unanswered emergency off its team or below urgent | M3b | std | FD-36, FD-114 | — |
 | FD-94 | Macros | M3b | std | FD-41 | 021 |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | M4 | SEC | FD-36, FD-109 | 022 |
 | FD-45 | Workflows pages with live diagrams | M4 | std | FD-44 | — |
@@ -6263,7 +6265,8 @@ export function segments(text: string, spans: [number, number][]): { text: strin
   humanName: <first word of human_name> })`, `out` → `detectOutbound(text, { humanName })`. Each hit gets its `span` from
   `locateMatch` (the sign-off `match` trimmed of leading ". " and line breaks first) and, inbound, the card whose
   `detector` is its key. Nothing is stored, audited or logged beyond route, status and ms; the text and matches never
-  reach a log. At most 60 tries a minute per signed-in user (429 `too_many`), counted in memory.
+  reach a log. At most 60 tries a minute per signed-in user (429 `rate_limited`, the app's 429 code), through the
+  route's `config.rateLimit` (`@fastify/rate-limit`, as `routes/push.ts`) keyed by the signed-in user (PM consult 25).
 - **Web: the page** (`/assistant/guardrails`, FD-34's `AssistantTabs` per A7; FD-4's tokens; light and dark; no new
   dependency):
   - Eyebrow "AI ASSISTANT · GUARDRAILS"; heading "Rules it never breaks" ("breaks" in the accent); lead "These apply to
@@ -16697,8 +16700,9 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   connection, every one still passing `isBlockedAddress`, with a test on the `lookup` seam. The examples say
   127.0.0.1 meanwhile.
 - M4 dispatch pairs that edit one file that is not union-merged, never at once: FD-49 with any task editing FD-29's
-  `actions/catalog.ts` or FD-24's `inbox/timeline.ts`; FD-45 with FD-37 (`FlowDiagram.tsx`); FD-93 with FD-38
-  (`detect.ts`), and FD-93 never while FD-30 is open. After FD-44, FD-45 (web) and FD-47 (server) run together; after
+  `actions/catalog.ts` or FD-24's `inbox/timeline.ts`; FD-45 with FD-37 (`FlowDiagram.tsx`); and FD-93 never while
+  FD-30 is open. FD-38 and FD-93 may run together: FD-38 edits no detector (PM consult 25). After FD-44, FD-45 (web)
+  and FD-47 (server) run together; after
   FD-47, FD-50 and FD-61, and FD-49 once FD-45 is in.
 - M4b dispatch order (`.agents/M4b-contracts/decisions.md`): FD-54; then FD-51, FD-55, FD-56 and FD-57 together; then
   FD-52 and FD-58; then FD-59, FD-60 (FD-31 built with its amendment B4 first), FD-62. Never at once, for one file that
@@ -16925,8 +16929,11 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   `actions/builtin.ts`'s `HAND_OFF` (L81 at `6c19c13`) writes a later hand-off's priority and team over an urgent
   conversation's. After an emergency (Clinical, urgent), a money card writes `normal` and Billing, so the unanswered
   emergency leaves Clinical's queue and the urgent sort. FD-114 keeps its promise; the routing does not follow.
-  - The rule its brief starts from: a hand-off never lowers the priority (staff lower it in the inbox); while the
-    conversation is urgent, a later hand-off with a lower priority keeps the team and names its own team in its
-    note.
-  - Files: `server/src/actions/builtin.ts` and `server/src/actions/builtin.test.ts`.
-  - Brief and slot: a later PM consult.
+  - The rule (PM consult 25, narrowing consult 24's starting rule): while FD-114's `open_handoff_emergency` holds (an
+    unanswered `card:emergency` hand-off in the open chain), `HAND_OFF` keeps the team, writes the more urgent of the
+    conversation's and the asked priority, and starts its note `For <team name>: ` when its team differs;
+    `SET_PRIORITY` never lowers it. Otherwise both write as before. The `handoff` event and the engine's trace keep
+    the asked team. It keys on the flag, not on `priority`: resolving and reopening never reset the priority.
+  - Files: `server/src/actions/builtin.ts`, `server/src/actions/builtin.test.ts`, and one exported
+    `hasOpenEmergency(db, c, now)` in `server/src/conversations/promises.ts`. It starts after FD-114 merges.
+  - Brief: `.agents/FD-115/brief.md`.
