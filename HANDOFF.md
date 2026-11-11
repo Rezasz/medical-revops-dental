@@ -3,7 +3,7 @@ status: active
 phase: FD · M3a, the Demo 1 path (inbox web, the assistant engine)
 next: FD-30 review phase 2b ‖ FD-32, FD-34 implement (from d4b8104) → FD-30 merge, full gate 17 → FD-32/34 reviews, merges → FD-31 ‖ FD-33
 tests: main · full gate 16 at cb973fc · server 1184 passed | 3 todo · web 146/146 · smoke 2/2 (2026-11-11 05:10)
-updated: 2026-11-11 06:39 +04
+updated: 2026-11-11 07:15 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -55,10 +55,12 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 - **FD-32** (std, staff callbacks) and **FD-34** (std, the Playground).
   - PM consult 10 (06:36, `consult-10.md`) starts both now, beside 2b, on branches made from `task/fd-30` at `d4b8104`.
     Neither merges before FD-30.
-  - **FD-32:** implementer, opus, high (AGENT32), dispatched 06:39.
-    - Worktree `fd-32` on `task/fd-32`; brief `.agents/FD-32/brief.md`.
-    - Progress → `progress.md`; gate → `gate.log`. The report comes back as text → `report.md`.
-  - **FD-34:** implementer, opus, high (AGENT34), dispatched 06:39.
+  - **FD-32:** implementer (`a83afffa2f9415ec0`, 304K tokens) handed back BLOCKED at 07:13 (`handback.md`).
+    - Four commits to `537c3d0`. Its gate fails only on `db/migrations.test.ts`'s 015 test: L238 applies every later
+      migration, so 017's new tables break the comparison.
+    - Q1 proposes L238 → `migrate(db, upTo('016'))`. FD-34 committed exactly that as `890987d`, outside its list.
+    - PM consult 11 (dispatched 07:15) rules on it → `.agents/PM/consult-11.md`.
+  - **FD-34:** implementer, opus, high (`a6699a1328e6303d0`), dispatched 06:39.
     - Worktree `fd-34` on `task/fd-34`; brief `.agents/FD-34/brief.md`.
     - The same files under `.agents/FD-34/`, and screenshots in `screens/`.
   - Each implementer reads the plan from the main checkout. The briefs' line numbers are main's, and the branch
