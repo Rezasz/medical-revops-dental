@@ -16,6 +16,7 @@ export const BUILTIN_ACTIONS: readonly string[] = [
   'add_label',
   'set_priority',
   'hand_off',
+  'knowledge_lookup',
 ];
 
 const COMPLETING: readonly CompletingAction[] = ['book_slot', 'reschedule_visit', 'cancel_visit', 'confirm_visit', 'add_to_waitlist', 'create_records_request'];

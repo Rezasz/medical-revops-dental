@@ -223,6 +223,7 @@ describe('the action catalog', () => {
       confirm_visit: { input: { appointment_id: 'appt_1' }, may: ['verified_phone'] },
       add_to_waitlist: { input: { type: 'prophy' }, may: ['verified_phone'] },
       create_records_request: { input: { what: 'xrays' }, may: ['verified_phone'] },
+      knowledge_lookup: { input: { query: 'parking' }, may: PATIENT },
     };
     expect(Object.keys(ACTIONS).sort()).toEqual(Object.keys(table).sort());
 

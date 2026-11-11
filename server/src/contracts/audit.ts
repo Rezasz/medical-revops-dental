@@ -54,6 +54,10 @@ export const AUDIT_ACTIONS = {
   'test_run.start': ['suite'], // target test_run:<id>; the suite id
   'test_run.stop': ['reason'], // staff
   'guardrail.toggle': ['card', 'on'], // target guardrail:<id>; the card id and its new state
+  'knowledge.create': ['source'], // target knowledge:<id>; text | file | pdf
+  'knowledge.update': ['fields'], // comma list of field names
+  'knowledge.review': [],
+  'knowledge.delete': [],
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

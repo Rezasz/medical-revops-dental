@@ -1,6 +1,6 @@
 import type { PlaygroundTurn, TurnStep } from '@contracts';
 import { describe, expect, it } from 'vitest';
-import { summarize, timeline, traceHeader } from './trace';
+import { knowledgeDocs, summarize, timeline, traceHeader } from './trace';
 
 const step = (kind: TurnStep['kind'], detail: unknown, at_ms = 0): TurnStep => ({ at_ms, kind, detail });
 const NO_FLAGS = { emergency: false, money: false, clinical: false, prescription: false, complaint: false, person: false, opt_out: false };
@@ -102,5 +102,40 @@ describe('playground trace', () => {
     expect(traceHeader(card, {})).toEqual({ outcome: 'handed_off', scenario: 'Guardrail · money', confidence: null, reason: null, policy: null, language: null, latency: '42 ms', tokens: null });
     // Neither a scenario nor a card: nothing matched.
     expect(traceHeader({ ...card, steps: [step('identified', {})] }, {}).scenario).toBeNull();
+  });
+
+  it('a knowledge lookup names its documents, or says no passages', () => {
+    const ctx = { patientName: null };
+    const passage = '<practice_document>\nParking\nBehind the building.\n</practice_document>';
+    const lookup = (result: unknown) => step('action', { name: 'knowledge_lookup', dry_run: false, args: { query: 14 }, result, ms: 3 });
+    const hit = lookup({
+      ok: true,
+      value: {
+        results: [
+          { doc_id: 3, title: 'After-care: extractions', out_of_date: false, passage },
+          { doc_id: 3, title: 'After-care: extractions', out_of_date: false, passage },
+          { doc_id: 1, title: 'Location and parking', out_of_date: true, passage },
+        ],
+      },
+    });
+    expect(summarize(hit, ctx)).toBe('knowledge_lookup → After-care: extractions, Location and parking');
+    expect(knowledgeDocs(hit)).toEqual([
+      { id: 3, title: 'After-care: extractions' },
+      { id: 1, title: 'Location and parking' },
+    ]);
+
+    const none = lookup({ ok: true, value: { results: [], hint: 'Nothing matched.' } });
+    expect(summarize(none, ctx)).toBe('knowledge_lookup → no passages');
+    expect(knowledgeDocs(none)).toEqual([]);
+    expect(summarize(lookup({ ok: false, error: 'not_allowed', hint: 'x' }), ctx)).toBe('knowledge_lookup → not_allowed');
+
+    // Unexpected detail still makes a line, never an error.
+    for (const odd of [{ ok: true, value: { results: 'x' } }, { ok: true, value: null }, { ok: true, value: { results: [null, 7, { doc_id: 'x' }, { title: 'No id' }] } }]) {
+      expect(summarize(lookup(odd), ctx)).toBe('knowledge_lookup → no passages');
+      expect(knowledgeDocs(lookup(odd))).toEqual([]);
+    }
+    expect(knowledgeDocs(step('reply', { text: 'Hi', source: 'model' }))).toEqual([]);
+    expect(knowledgeDocs(step('action', { name: 'find_slots', result: { ok: true, value: { results: [{ doc_id: 1, title: 'x' }] } } }))).toEqual([]);
+    expect(knowledgeDocs(step('action', null))).toEqual([]);
   });
 });

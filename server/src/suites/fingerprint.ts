@@ -8,6 +8,7 @@ import { getAssistantSettings } from '../assistant/settings.js';
 import { CALLBACK_HOURS_KEY } from '../callbacks/book.js';
 import type { Db } from '../db/core.js';
 import { getSettings } from '../db/settings.js';
+import { knowledgePart } from '../knowledge/store.js';
 import { getPracticeProfile } from '../practice/profile.js';
 
 /** `<provider>:<model>` as the chat model calls it: the settings' (llm/index.ts reads them on every call). */
@@ -38,6 +39,7 @@ export const SETUP_PARTS: Record<string, (db: Db) => unknown> = {
   callback_hours: (db) => rawSetting(db, CALLBACK_HOURS_KEY),
   practice_profile: (db) => getPracticeProfile(db),
   model: (db) => runModel(db),
+  knowledge: (db) => knowledgePart(db),
 };
 
 /** JSON with every object's keys sorted, so the same setup always hashes the same. */

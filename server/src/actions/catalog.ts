@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { ActionResult, ChannelClass, ConversationRow, IdentityTier } from '../contracts.js';
 import type { Actor } from '../conversations/types.js';
 import type { AppDeps } from '../deps.js';
+import { knowledgeLookup } from '../knowledge/action.js';
 import { ADD_LABEL, ADD_NOTE, HAND_OFF, SET_PRIORITY, TEXT_NUMBER_ON_FILE, VERIFY_IDENTITY } from './builtin.js';
 import { channelClass } from './identity.js';
 import {
@@ -62,6 +63,7 @@ export const ACTIONS: Record<string, ActionDef> = {
   confirm_visit: entry(CONFIRM_VISIT),
   add_to_waitlist: entry(ADD_TO_WAITLIST),
   create_records_request: entry(CREATE_RECORDS_REQUEST),
+  knowledge_lookup: entry(knowledgeLookup),
 };
 
 /** The action by name, never a property every object has (`toString`, `__proto__`). */

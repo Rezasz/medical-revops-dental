@@ -1,9 +1,10 @@
 import type { PlaygroundTurn } from '@contracts';
 import { Clock } from 'lucide-react';
 import type { CSSProperties } from 'react';
+import { Link } from '../../app/router';
 import { Tag } from '../../ui';
 import { OUTCOME_LABELS, STEP_LABELS } from './labels';
-import { detailText, isDryAction, summarize, timeline, traceHeader } from './trace';
+import { detailText, isDryAction, knowledgeDocs, summarize, timeline, traceHeader } from './trace';
 
 export const TRACE_EMPTY = 'Send a message to see which scenario matched, which guardrail fired and which practice-system actions ran.';
 
@@ -41,6 +42,7 @@ export function Trace({ turn, patientName, titles = {} }: { turn: PlaygroundTurn
       <ol className="pg-steps">
         {timeline(turn).map((row) => {
           const { label, icon: Icon } = STEP_LABELS[row.step.kind];
+          const docs = knowledgeDocs(row.step);
           return (
             <li key={row.index} className={`pg-step pg-step--${row.step.kind}`} style={{ '--i': row.index } as CSSProperties}>
               <span className="pg-step__icon" aria-hidden>
@@ -56,6 +58,19 @@ export function Trace({ turn, patientName, titles = {} }: { turn: PlaygroundTurn
                   <span className="pg-step__ms">{row.from_ms} ms</span>
                 </summary>
                 <pre className="pg-step__detail">{detailText(row.step)}</pre>
+                {docs.length > 0 && (
+                  <p className="small muted">
+                    Read from:{' '}
+                    {docs.map((d, i) => (
+                      <span key={d.id}>
+                        {i > 0 && ', '}
+                        <Link to={`/assistant/knowledge/${d.id}`} dir="auto">
+                          {d.title}
+                        </Link>
+                      </span>
+                    ))}
+                  </p>
+                )}
               </details>
               <span className="pg-step__bar" aria-hidden>
                 <span style={{ left: `${row.start_pct}%`, width: `${row.width_pct}%` }} />

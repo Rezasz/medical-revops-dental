@@ -24,7 +24,7 @@ describe('scenarios', () => {
     // An email address mentions nothing; a mention starts a word.
     expect(actionsIn('Write to frontdesk@example.com, or call.')).toEqual([]);
     expect(actionsIn('No actions here.')).toEqual([]);
-    expect(BUILTIN_ACTIONS).toEqual(['add_note', 'add_label', 'set_priority', 'hand_off']);
+    expect(BUILTIN_ACTIONS).toEqual(['add_note', 'add_label', 'set_priority', 'hand_off', 'knowledge_lookup']);
 
     expect(ScenarioInput.safeParse(base).success).toBe(true);
     expect(ScenarioInput.safeParse({ ...base, steps: 'Call @launch_rockets first.' }).success).toBe(false);

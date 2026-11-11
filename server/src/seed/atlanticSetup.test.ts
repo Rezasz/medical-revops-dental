@@ -67,13 +67,13 @@ const TABLE: Row[] = [
   { key: 'recall_reply', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: 'book_slot', actions: ['get_patient_overview', 'find_slots', 'book_slot'] },
   { key: 'call_if_earlier', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: 'add_to_waitlist', actions: ['get_patient_overview', 'add_to_waitlist'] },
   { key: 'reschedule', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: 'reschedule_visit', actions: ['get_patient_overview', 'find_slots', 'reschedule_visit'] },
-  { key: 'hours_faq', policy: 'auto', team: 'front_office', priority: 'low', holding: null, completes: null, actions: ['hand_off'] },
+  { key: 'hours_faq', policy: 'auto', team: 'front_office', priority: 'low', holding: null, completes: null, actions: ['knowledge_lookup', 'hand_off'] },
   { key: 'insurance_question', policy: 'auto', team: 'billing', priority: 'normal', holding: null, completes: null, actions: ['check_insurance_participation', 'hand_off'] },
   { key: 'referral_question', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: null, actions: ['hand_off'] },
   { key: 'treatment_followup', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: 'book_slot', actions: ['get_patient_overview', 'find_slots', 'book_slot', 'hand_off'] },
   { key: 'emergency_broken_tooth', policy: 'auto', team: 'clinical', priority: 'high', holding: null, completes: 'book_slot', actions: ['add_note', 'find_slots', 'book_slot'] },
   { key: 'records_request', policy: 'draft', team: 'front_office', priority: 'normal', holding: null, completes: 'create_records_request', actions: ['verify_identity', 'hand_off', 'create_records_request'] },
-  { key: 'post_op_checkin', policy: 'draft', team: 'clinical', priority: 'normal', holding: null, completes: null, actions: ['hand_off'] },
+  { key: 'post_op_checkin', policy: 'draft', team: 'clinical', priority: 'normal', holding: null, completes: null, actions: ['knowledge_lookup', 'hand_off'] },
   { key: 'balance_reply', policy: 'human', team: 'billing', priority: 'normal', holding: 'money_holding', completes: null, actions: [] },
   { key: 'cost_financing', policy: 'human', team: 'billing', priority: 'normal', holding: 'money_holding', completes: null, actions: [] },
   { key: 'clinical_question', policy: 'human', team: 'clinical', priority: 'normal', holding: 'clinical_handoff', completes: null, actions: [] },
@@ -85,7 +85,7 @@ const TABLE: Row[] = [
 describe('the Atlantic install setup', () => {
   it("the atlantic install seeds three teams, the assistant, nineteen scenarios and Billing's callback hours", () => {
     const t = seededDb();
-    expect(seedAtlanticSetup(t.db)).toEqual({ teams: 3, scenarios: 19, assistant: true, callback_hours: true });
+    expect(seedAtlanticSetup(t.db)).toEqual({ teams: 3, scenarios: 19, assistant: true, callback_hours: true, knowledge: 4 });
 
     const teams = listTeams(t.db);
     expect(teams.map((x) => [x.key, x.name])).toEqual(TEAM_SHAPE.map((x) => [x.key, x.name]));
@@ -131,7 +131,7 @@ describe('the Atlantic install setup', () => {
   it('a second boot writes nothing', () => {
     const t = seededDb();
     seedAtlanticSetup(t.db);
-    expect(seedAtlanticSetup(t.db)).toEqual({ teams: 0, scenarios: 0, assistant: false, callback_hours: false });
+    expect(seedAtlanticSetup(t.db)).toEqual({ teams: 0, scenarios: 0, assistant: false, callback_hours: false, knowledge: 0 });
     expect(listTeams(t.db)).toHaveLength(3);
     expect(listScenarios(t.db)).toHaveLength(19);
   });
@@ -156,7 +156,7 @@ describe('the Atlantic install setup', () => {
     const hours = { teams: { billing: { days: { tue: [['10:00', '11:00']] as [string, string][] }, per_slot: 2 } }, lead_minutes: 60 };
     saveCallbackHours(t.db, hours);
 
-    expect(seedAtlanticSetup(t.db)).toEqual({ teams: 0, scenarios: 0, assistant: false, callback_hours: false });
+    expect(seedAtlanticSetup(t.db)).toEqual({ teams: 0, scenarios: 0, assistant: false, callback_hours: false, knowledge: 0 });
     expect(getScenario(t.db, 'hours_faq')).toEqual(edited);
     expect(getAssistantSettings(t.db)).toEqual(settings);
     expect(listTeams(t.db).find((x) => x.key === 'clinical')!.members).toEqual(members);

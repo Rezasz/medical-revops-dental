@@ -49,6 +49,10 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'test_run.start': 'Ran a test suite',
   'test_run.stop': 'Stopped a test run',
   'guardrail.toggle': 'Switched a guardrail',
+  'knowledge.create': 'Added a knowledge document',
+  'knowledge.update': 'Edited a knowledge document',
+  'knowledge.review': 'Marked a document reviewed',
+  'knowledge.delete': 'Deleted a knowledge document',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */

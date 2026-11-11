@@ -4,6 +4,7 @@ import { ScenarioInput, upsertScenario } from '../assistant/scenarios.js';
 import { getAssistantSettings, saveAssistantSettings, saveGuardrailToggles } from '../assistant/settings.js';
 import { saveCallbackHours } from '../callbacks/book.js';
 import { setSetting } from '../db/settings.js';
+import { createDoc, updateDoc } from '../knowledge/store.js';
 import { getPracticeProfile, savePracticeProfile } from '../practice/profile.js';
 import { runModel, SETUP_PARTS, setupFingerprint } from './fingerprint.js';
 
@@ -17,7 +18,7 @@ describe('setupFingerprint', () => {
   it('the fingerprint moves with scenarios, persona, guardrail toggles, practice profile, callback hours or model, and not with languages', () => {
     tmp = tmpDb();
     const { db } = tmp;
-    expect(Object.keys(SETUP_PARTS).sort()).toEqual(['assistant', 'callback_hours', 'guardrails', 'model', 'practice_profile', 'scenarios']);
+    expect(Object.keys(SETUP_PARTS).sort()).toEqual(['assistant', 'callback_hours', 'guardrails', 'knowledge', 'model', 'practice_profile', 'scenarios']);
     const first = setupFingerprint(db);
     expect(first).toMatch(/^[0-9a-f]{64}$/);
     expect(setupFingerprint(db)).toBe(first);
@@ -51,6 +52,12 @@ describe('setupFingerprint', () => {
 
     saveCallbackHours(db, { teams: {}, lead_minutes: 45 });
     moved('callback hours');
+
+    const doc = { title: 'Hours', source: 'text' as const, source_name: null, body: 'We open early.', enabled: true, review_every_days: 180 as const };
+    const made = createDoc(db, doc, null);
+    moved('a document added');
+    updateDoc(db, made === 'full' ? 0 : made.id, { ...doc, body: 'We open early on weekdays.' });
+    moved('a document edited');
 
     // The model the chat model calls: the settings', not the env's first-boot default.
     expect(runModel(db)).toBe('openai:gpt-test');

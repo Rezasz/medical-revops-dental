@@ -20,12 +20,38 @@ export const teamName = (key: string): string => {
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
+const KNOWLEDGE_LOOKUP = 'knowledge_lookup';
+
+/** The documents a knowledge lookup's answer came from, each once, in the order the model read them (FD-39). */
+function docsIn(d: Detail): { id: number; title: string }[] {
+  if (d.name !== KNOWLEDGE_LOOKUP) return [];
+  const result = typeof d.result === 'object' && d.result !== null ? (d.result as Detail) : {};
+  const value = result.ok === true && typeof result.value === 'object' && result.value !== null ? (result.value as Detail) : {};
+  const docs: { id: number; title: string }[] = [];
+  for (const r of Array.isArray(value.results) ? value.results : []) {
+    if (typeof r !== 'object' || r === null) continue;
+    const { doc_id: id, title } = r as Detail;
+    if (typeof id !== 'number' || !Number.isSafeInteger(id) || typeof title !== 'string' || docs.some((x) => x.id === id)) continue;
+    docs.push({ id, title });
+  }
+  return docs;
+}
+
+/** The documents a knowledge_lookup step read, each once; none for any other step. */
+export function knowledgeDocs(s: TurnStep): { id: number; title: string }[] {
+  return s.kind === 'action' ? docsIn(detailOf(s)) : [];
+}
+
 function actionLine(d: Detail): string {
   const name = str(d.name) ?? 'action';
   const refused = str(d.refused);
   if (refused) return `${name} · refused (${refused})`;
   const result = typeof d.result === 'object' && d.result !== null ? (d.result as Detail) : {};
   if (result.ok !== true) return `${name} → ${str(result.error) ?? 'failed'}`;
+  if (name === KNOWLEDGE_LOOKUP) {
+    const docs = docsIn(d);
+    return `${name} → ${docs.length > 0 ? docs.map((x) => x.title).join(', ') : 'no passages'}`;
+  }
   const value = typeof result.value === 'object' && result.value !== null ? (result.value as Detail) : {};
   if (Array.isArray(value.options)) return `${name} → ${value.options.length} ${value.options.length === 1 ? 'option' : 'options'}`;
   const booked = (value.booked ?? value.moved) as Detail | undefined;

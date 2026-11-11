@@ -1,7 +1,7 @@
 // The Atlantic Dental install's practice setup (FD-33, spec §6.6 "Setup", "Seeds", "Scenarios" and §11): three teams with
-// their members, the assistant's persona and greetings, the nineteen scenarios with their policies, and Billing's callback
-// hours. Written once under INSTALL_PROFILE=atlantic, each part only when it is absent, so an admin's edits are never
-// overwritten. With Dr. Ashtiani, Erika Sales and Benita it is the only place real staff names appear (besides FD-6's
+// their members, the assistant's persona and greetings, the nineteen scenarios with their policies, Billing's callback
+// hours and four knowledge documents (FD-39). Written once under INSTALL_PROFILE=atlantic, each part only when it is
+// absent, so an admin's edits are never overwritten. With Dr. Ashtiani, Erika Sales and Benita it is the only place real staff names appear (besides FD-6's
 // staff list and FD-8's mock practice). Everything else here is a fictional practice's configuration.
 
 import type { z } from 'zod';
@@ -12,6 +12,8 @@ import { callbackHoursFor } from '../callbacks/slots.js';
 import type { AssistantSettings, CallbackHours } from '../contracts.js';
 import { createTeam, listTeams, setTeamMembers } from '../conversations/teams.js';
 import type { Db } from '../db/index.js';
+import { createDoc } from '../knowledge/store.js';
+import { nowIso } from '../lib/clock.js';
 
 type ScenarioSeed = z.infer<typeof ScenarioInput>;
 
@@ -169,7 +171,7 @@ export const ATLANTIC_SCENARIOS: readonly ScenarioSeed[] = [
     title: 'Hours, location and FAQ',
     when_applies: "The patient asks about the practice's hours, address, parking or other general questions.",
     steps: [
-      '1. Answer from the practice facts in the instructions, in one or two short sentences.',
+      '1. Answer from the practice facts in the instructions, or look it up with @knowledge_lookup, in one or two short sentences.',
       '2. If the facts do not cover the question, say so and use @hand_off to `front_office` with a one-line summary of what they asked.',
       '3. Ask whether there is anything else, once.',
     ].join('\n'),
@@ -260,7 +262,7 @@ export const ATLANTIC_SCENARIOS: readonly ScenarioSeed[] = [
     when_applies: 'The patient answers a check-in after a procedure, or asks how to look after themselves afterwards.',
     steps: [
       '1. Ask how they are feeling.',
-      '2. For general after-care questions, answer from the after-care instructions in the knowledge, in plain words.',
+      '2. For general after-care questions, use @knowledge_lookup and answer from the after-care passages, in plain words.',
       '3. If they mention worse pain, swelling, fever or bleeding, use @hand_off to `clinical` with a one-line summary, and tell them the clinical team will reply.',
       '4. Ask whether there is anything else, once.',
     ].join('\n'),
@@ -346,6 +348,87 @@ export const ATLANTIC_CALLBACK_HOURS: CallbackHours = {
   lead_minutes: 30,
 };
 
+/**
+ * The practice's knowledge documents (FD-39): fictional, with no amounts, no digits, no staff names and no promise of
+ * what a plan covers. Each passes detectOutbound (atlanticSetup.test.ts and knowledge/routes.test.ts check it).
+ */
+export const ATLANTIC_KNOWLEDGE: readonly { title: string; body: string }[] = [
+  {
+    title: 'Location and parking',
+    body: [
+      '# Where we are',
+      'Atlantic Dental is in a single-storey building on a quiet street in central Phoenix, beside a small pharmacy. The front door faces the street, and our sign is lit in the evening.',
+      '',
+      '# Parking',
+      'Visitor parking is in the lot behind the building. The spaces closest to the back door are kept for patients who would like step-free access. Street parking nearby is limited during the day.',
+      '',
+      '# Getting here',
+      'A bus stop is a short walk away on the main road. With a ride service, ask to be dropped at the front door.',
+      '',
+      '# Access',
+      'The entrance has no steps, and every treatment room is on the ground floor. Tell the front desk if you would like a hand getting from the car to the chair.',
+    ].join('\n'),
+  },
+  {
+    title: 'New patients — what to bring',
+    body: [
+      '# Before your first visit',
+      'Please arrive a little early, so there is time to check in without rushing.',
+      '',
+      '# What to bring',
+      '- A photo ID.',
+      '- Your dental insurance card, if there is one.',
+      '- A list of the medicines you take.',
+      '- Recent x-rays from another dentist, or their contact details so we can ask for a copy.',
+      '- For a child, a parent or guardian who can sign the forms.',
+      '',
+      '# Forms',
+      'The new patient forms take a few minutes. You can fill them in at the front desk on a tablet.',
+      '',
+      '# Insurance questions',
+      'The front desk can check whether the practice works with your plan. Questions about what a plan pays go to our billing team.',
+    ].join('\n'),
+  },
+  {
+    title: 'After-care: extractions',
+    body: [
+      '# The first day',
+      'Bite gently on the gauze pad for a while after the visit, and change it when it soaks through. Rest, and keep your head raised when lying down.',
+      '',
+      '# Eating and drinking',
+      'Choose soft, cool foods such as yogurt, mashed potatoes or soup that is not hot. Drink plenty of water. Skip straws, and wait for the numbness to wear off before a hot drink.',
+      '',
+      '# Keeping it clean',
+      'Do not rinse hard or spit on the first day. From the next day, rinse gently with warm salt water after meals. Brush the other teeth as usual and keep the brush away from the healing area.',
+      '',
+      '# Things to avoid',
+      'Do not smoke or vape while the area heals. Avoid hard, crunchy or spicy food for a few days.',
+      '',
+      '# When to contact us',
+      'Call or message the practice when bleeding does not slow down, when swelling keeps growing after the first few days, with a fever, or when the soreness gets worse instead of better. The clinical team will reply.',
+    ].join('\n'),
+  },
+  {
+    title: 'Cancellation and late arrivals',
+    body: [
+      '# Changing or cancelling a visit',
+      'Please tell us at least a day ahead when a visit no longer works for you. Reply to your reminder text, or ask here, and we will help you pick a new time.',
+      '',
+      '# Running late',
+      'Running late? Let us know as soon as you can. We will do our best to see you, but a late start may mean a shorter visit or a new time on another day.',
+      '',
+      '# Missed visits',
+      'A visit missed without word holds a time another patient could have used. After a missed visit we will reach out to book a new time.',
+      '',
+      '# Same-day changes',
+      'Same-day changes are sometimes possible. Ask the front desk and they will look at the schedule.',
+    ].join('\n'),
+  },
+];
+
+/** Set in the seed's transaction, whether it wrote the documents or not: a deleted seed document never returns. */
+export const ATLANTIC_KNOWLEDGE_KEY = 'seed.atlantic_knowledge';
+
 // FD-30's settings key for the assistant (assistant/settings.ts, not exported). The seed reads the store, never
 // getAssistantSettings or getCallbackHours: those answer the default when the key is unset, so they cannot tell an
 // unset key from a saved one.
@@ -354,12 +437,13 @@ const isSet = (db: Db, key: string): boolean => db.prepare('SELECT 1 FROM settin
 
 /**
  * Writes what is absent: each team by key (members only to a team made here), each scenario by key, the assistant and
- * the callback hours when their settings keys are unset. Returns what this call created; a second call returns zeros.
+ * the callback hours when their settings keys are unset, and the knowledge documents once (their ledger key). Returns
+ * what this call created; a second call returns zeros.
  * One transaction, so a failure leaves nothing half-written, and it nests as a savepoint inside the install's.
  */
-export function seedAtlanticSetup(db: Db): { teams: number; scenarios: number; assistant: boolean; callback_hours: boolean } {
+export function seedAtlanticSetup(db: Db): { teams: number; scenarios: number; assistant: boolean; callback_hours: boolean; knowledge: number } {
   const seed = db.transaction((t: Db) => {
-    const report = { teams: 0, scenarios: 0, assistant: false, callback_hours: false };
+    const report = { teams: 0, scenarios: 0, assistant: false, callback_hours: false, knowledge: 0 };
 
     const have = new Set(listTeams(t).map((x) => x.key));
     const byEmail = t.prepare('SELECT id FROM agents WHERE lower(email) = lower(?)').pluck();
@@ -391,6 +475,19 @@ export function seedAtlanticSetup(db: Db): { teams: number; scenarios: number; a
       // misspelt key throws and rolls the whole install back.
       saveCallbackHours(t, callbackHoursFor(listTeams(t).map((x) => x.key)).parse(ATLANTIC_CALLBACK_HOURS));
       report.callback_hours = true;
+    }
+
+    // Once, by its ledger key: the install seed runs on every boot, so "when the table is empty" alone would bring back
+    // documents an admin deleted. Nor over an admin's own documents, when the key is unset but the table is not empty.
+    if (!isSet(t, ATLANTIC_KNOWLEDGE_KEY)) {
+      if (t.prepare('SELECT 1 FROM knowledge_docs LIMIT 1').get() === undefined) {
+        for (const d of ATLANTIC_KNOWLEDGE) {
+          const made = createDoc(t, { ...d, source: 'text', source_name: null, enabled: true, review_every_days: 180 }, null);
+          if (made === 'full') throw new Error('knowledge seed over the limits');
+          report.knowledge += 1;
+        }
+      }
+      t.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').run(ATLANTIC_KNOWLEDGE_KEY, JSON.stringify(nowIso()));
     }
     return report;
   });

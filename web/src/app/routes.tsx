@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { AuditLogPage } from '../features/audit';
 import { GuardrailsPage } from '../features/guardrails';
 import { InboxRoute } from '../features/inbox';
+import { KnowledgeDocPage, KnowledgePage } from '../features/knowledge';
 import { InboxSettingsPage } from '../features/inbox-settings';
 import { PatientsRoute } from '../features/patients';
 import { PatientPage } from '../features/patients/PatientPage';
@@ -37,6 +38,8 @@ export const ADMIN_ROUTES: RouteDef[] = [
   { pattern: '/playground', title: 'Playground', render: () => <PlaygroundPage /> },
   { pattern: '/assistant/tests', title: 'Tests', render: () => <TestsPage /> },
   { pattern: '/today', title: 'Today', render: () => <TodayPage /> },
+  { pattern: '/assistant/knowledge', title: 'Knowledge', render: () => <KnowledgePage /> },
+  { pattern: '/assistant/knowledge/:id', title: 'Knowledge', back: '/assistant/knowledge', render: (p) => <KnowledgeDocPage id={p.id ?? ''} /> },
 ];
 
 export const STAFF_ROUTES: RouteDef[] = [
@@ -49,4 +52,6 @@ export const STAFF_ROUTES: RouteDef[] = [
   { pattern: '/playground', title: 'Playground', render: () => <PlaygroundPage /> },
   { pattern: '/assistant/tests', title: 'Tests', render: () => <TestsPage /> },
   { pattern: '/today', title: 'Today', render: () => <TodayPage /> },
+  { pattern: '/assistant/knowledge', title: 'Knowledge', render: () => <KnowledgePage /> },
+  { pattern: '/assistant/knowledge/:id', title: 'Knowledge', back: '/assistant/knowledge', render: (p) => <KnowledgeDocPage id={p.id ?? ''} /> },
 ];
