@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { AuditLogPage } from '../features/audit';
 import { GuardrailsPage } from '../features/guardrails';
 import { InboxRoute } from '../features/inbox';
+import { InboxSettingsPage } from '../features/inbox-settings';
 import { PatientsRoute } from '../features/patients';
 import { PatientPage } from '../features/patients/PatientPage';
 import { PlaygroundPage } from '../features/playground';
@@ -30,6 +31,7 @@ export const ADMIN_ROUTES: RouteDef[] = [
   { pattern: '/staff', title: 'Team', render: () => <StaffPage /> },
   { pattern: '/settings', title: 'Setup & settings', render: () => <SettingsPage /> },
   { pattern: '/settings/schedule', title: 'Schedule', render: () => <SchedulePage /> },
+  { pattern: '/settings/inbox', title: 'Inbox settings', render: () => <InboxSettingsPage /> },
   { pattern: '/audit', title: 'Audit log', render: () => <AuditLogPage /> },
   { pattern: '/assistant/guardrails', title: 'Guardrails', render: () => <GuardrailsPage /> },
   { pattern: '/playground', title: 'Playground', render: () => <PlaygroundPage /> },

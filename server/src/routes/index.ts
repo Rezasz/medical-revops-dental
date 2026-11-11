@@ -18,6 +18,7 @@ import { playgroundRoutes } from '../playground/routes.js';
 import { callbackRoutes } from '../callbacks/routes.js';
 import { todayRoutes } from '../today/routes.js';
 import { suiteRoutes } from '../suites/routes.js';
+import { routingRoutes } from '../routing/routes.js';
 import { guardrailRoutes } from '../assistant/guardrails/routes.js';
 
 export type RouteModule = (app: FastifyInstance, deps: AppDeps) => Promise<void>;
@@ -42,5 +43,6 @@ export const ROUTE_MODULES: readonly RouteModule[] = [
   callbackRoutes,
   todayRoutes,
   suiteRoutes,
+  routingRoutes,
   guardrailRoutes,
 ];

@@ -95,6 +95,7 @@ export const ANY_USER: readonly ApiRoute[] = [
   'GET /api/teams',
   'GET /api/labels',
   'GET /api/settings/promises',
+  'GET /api/routing',
   'POST /api/scheduling/slots',
   'GET /api/patients',
   'GET /api/patients/:id',

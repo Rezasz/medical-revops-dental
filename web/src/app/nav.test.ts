@@ -14,6 +14,7 @@ const ADMIN_NAV = [
   'practice /staff',
   'practice /settings',
   'practice /settings/schedule',
+  'practice /settings/inbox',
   'practice /audit',
 ];
 const STAFF_NAV = [

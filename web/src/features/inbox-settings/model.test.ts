@@ -1,0 +1,169 @@
+import type { CallbackHours, PromiseTargets, TeamCallbackHours, Weekday } from '@contracts';
+import { describe, expect, it } from 'vitest';
+import { hoursPayload, keyFromName, leadMinutesError, quarterHours, rangeErrors, targetErrors, targetText } from './model';
+
+// Fixture values only: the page is handed these, the server's own limits are tested on the server.
+const TARGETS: PromiseTargets = {
+  first_reply: { minutes: 15 },
+  urgent_first_reply: { minutes: 5 },
+  clinical_first_reply: { minutes: 30 },
+  next_reply: { minutes: 30 },
+  resolution: { business_days: 1 },
+  approval: { minutes: 15 },
+  exception: { business_days: 1 },
+};
+const days = (d: Partial<Record<Weekday, [string, string][]>>): TeamCallbackHours['days'] => d;
+
+describe('target text and limits', () => {
+  it('writes minutes, hours and business days', () => {
+    expect(targetText({ minutes: 15 })).toBe('15 min');
+    expect(targetText({ minutes: 1 })).toBe('1 min');
+    expect(targetText({ minutes: 59 })).toBe('59 min');
+    expect(targetText({ minutes: 60 })).toBe('1 h');
+    expect(targetText({ minutes: 90 })).toBe('1 h 30 min');
+    expect(targetText({ minutes: 120 })).toBe('2 h');
+    expect(targetText({ minutes: 10_080 })).toBe('168 h');
+    expect(targetText({ business_days: 1 })).toBe('1 business day');
+    expect(targetText({ business_days: 2 })).toBe('2 business days');
+    expect(targetText({ business_days: 10 })).toBe('10 business days');
+  });
+
+  it('bounds minutes to 1-10 080 and business days to 1-10, as the server does', () => {
+    expect(targetErrors(TARGETS)).toEqual({});
+    expect(targetErrors({ ...TARGETS, first_reply: { minutes: 1 }, next_reply: { minutes: 10_080 } })).toEqual({});
+    expect(targetErrors({ ...TARGETS, resolution: { business_days: 1 }, exception: { business_days: 10 } })).toEqual({});
+
+    expect(Object.keys(targetErrors({ ...TARGETS, first_reply: { minutes: 10_081 } }))).toEqual(['first_reply']);
+    expect(Object.keys(targetErrors({ ...TARGETS, first_reply: { minutes: 0 } }))).toEqual(['first_reply']);
+    expect(Object.keys(targetErrors({ ...TARGETS, approval: { minutes: -5 } }))).toEqual(['approval']);
+    expect(Object.keys(targetErrors({ ...TARGETS, resolution: { business_days: 11 } }))).toEqual(['resolution']);
+    expect(Object.keys(targetErrors({ ...TARGETS, exception: { business_days: 0 } }))).toEqual(['exception']);
+    // Whole numbers only, and an empty field (NaN) is not a number.
+    expect(Object.keys(targetErrors({ ...TARGETS, next_reply: { minutes: 7.5 } }))).toEqual(['next_reply']);
+    expect(Object.keys(targetErrors({ ...TARGETS, urgent_first_reply: { minutes: Number.NaN } }))).toEqual(['urgent_first_reply']);
+    // Each field is named once, with a sentence to show beside it.
+    const both = targetErrors({ ...TARGETS, first_reply: { minutes: 10_081 }, resolution: { business_days: 11 } });
+    expect(Object.keys(both).sort()).toEqual(['first_reply', 'resolution']);
+    expect(both.first_reply).toBe('Minutes: a whole number from 1 to 10,080.');
+    expect(both.resolution).toBe('Business days: a whole number from 1 to 10.');
+  });
+});
+
+describe('callback ranges must sit on quarter hours, run forward and not overlap', () => {
+  it('accepts ranges that are on the quarter hour, run forward and may touch', () => {
+    expect(rangeErrors(days({}))).toEqual({});
+    expect(rangeErrors(days({ mon: [['09:00', '12:00']], tue: [] }))).toEqual({});
+    // One ends when the next starts: that is not an overlap.
+    expect(rangeErrors(days({ mon: [['09:00', '12:00'], ['12:00', '17:15']] }))).toEqual({});
+    // Given out of order, still fine.
+    expect(rangeErrors(days({ wed: [['13:00', '15:00'], ['09:00', '13:00']] }))).toEqual({});
+  });
+
+  it('names a time that is off the quarter hour', () => {
+    expect(rangeErrors(days({ mon: [['09:10', '12:00']] }))).toEqual({ mon: 'Use times on the quarter hour: :00, :15, :30 or :45.' });
+    expect(rangeErrors(days({ fri: [['09:00', '12:05']] }))).toEqual({ fri: 'Use times on the quarter hour: :00, :15, :30 or :45.' });
+    expect(Object.keys(rangeErrors(days({ sun: [['9:00', '12:00']] })))).toEqual(['sun']);
+  });
+
+  it('names a range that does not end after it starts', () => {
+    expect(rangeErrors(days({ tue: [['12:00', '09:00']] }))).toEqual({ tue: 'Each range must end after it starts.' });
+    expect(rangeErrors(days({ tue: [['09:00', '09:00']] }))).toEqual({ tue: 'Each range must end after it starts.' });
+  });
+
+  it('names ranges that overlap, wherever they sit in the list', () => {
+    const overlap = 'Ranges on one day must not overlap.';
+    expect(rangeErrors(days({ mon: [['09:00', '12:00'], ['11:45', '14:00']] }))).toEqual({ mon: overlap });
+    // One range inside another.
+    expect(rangeErrors(days({ mon: [['09:00', '17:00'], ['10:00', '11:00']] }))).toEqual({ mon: overlap });
+    // The overlapping pair given the later one first.
+    expect(rangeErrors(days({ thu: [['13:00', '15:00'], ['09:00', '14:00']] }))).toEqual({ thu: overlap });
+    // The overlap is with a range that is not the next one by position.
+    expect(rangeErrors(days({ sat: [['09:00', '10:00'], ['13:00', '14:00'], ['09:30', '09:45']] }))).toEqual({ sat: overlap });
+    // Another day's ranges never count.
+    expect(rangeErrors(days({ mon: [['09:00', '12:00']], tue: [['11:00', '13:00']] }))).toEqual({});
+  });
+
+  it('reports each day once, and a bad time before a bad order before an overlap, as the server checks them', () => {
+    const bad = rangeErrors(days({ mon: [['09:07', '12:00']], tue: [['12:00', '09:00']], wed: [['09:00', '12:00'], ['11:00', '13:00']], thu: [['09:00', '10:00']] }));
+    expect(Object.keys(bad)).toEqual(['mon', 'tue', 'wed']);
+    // A day with a bad time and an overlap says the time first.
+    expect(rangeErrors(days({ fri: [['09:00', '12:00'], ['11:00', '13:10']] }))).toEqual({ fri: 'Use times on the quarter hour: :00, :15, :30 or :45.' });
+    // A day with a backwards range and an overlap says the order first.
+    expect(rangeErrors(days({ fri: [['09:00', '12:00'], ['11:00', '10:00']] }))).toEqual({ fri: 'Each range must end after it starts.' });
+  });
+});
+
+describe('keys from names', () => {
+  it('folds accents, lower-cases and joins words with an underscore', () => {
+    expect(keyFromName('Front Office')).toBe('front_office');
+    expect(keyFromName('  Billing   ')).toBe('billing');
+    expect(keyFromName('Café Équipe')).toBe('cafe_equipe');
+    expect(keyFromName('Hygiene-Desk')).toBe('hygiene_desk');
+    expect(keyFromName('Team 2 Desk')).toBe('team_2_desk');
+  });
+
+  it('drops other characters and starts with a letter', () => {
+    expect(keyFromName("Dr. Smith's team!")).toBe('dr_smiths_team');
+    expect(keyFromName('Billing & Insurance')).toBe('billing_insurance');
+    expect(keyFromName('123 Billing')).toBe('billing');
+    expect(keyFromName('7up')).toBe('up');
+    expect(keyFromName('_Hidden')).toBe('hidden');
+    expect(keyFromName('***')).toBe('');
+    expect(keyFromName('')).toBe('');
+  });
+
+  it('keeps at most 32 characters, never ending on an underscore', () => {
+    const long = keyFromName('Patient accounts and insurance claims follow up desk');
+    expect(long).toBe('patient_accounts_and_insurance_c');
+    expect(long).toHaveLength(32);
+    // The 32nd character would be the separator.
+    expect(keyFromName('abcdefghijklmnopqrstuvwxyzabcde fgh')).toBe('abcdefghijklmnopqrstuvwxyzabcde');
+  });
+});
+
+describe('quarter-hour choices', () => {
+  it('lists every quarter hour from one time to the other, both included', () => {
+    expect(quarterHours('09:00', '10:00')).toEqual(['09:00', '09:15', '09:30', '09:45', '10:00']);
+    expect(quarterHours('09:00', '09:00')).toEqual(['09:00']);
+    const all = quarterHours('06:00', '20:00');
+    expect(all).toHaveLength(57);
+    expect(all[0]).toBe('06:00');
+    expect(all[1]).toBe('06:15');
+    expect(all.at(-1)).toBe('20:00');
+    expect(all.every((t) => /^\d\d:(00|15|30|45)$/.test(t))).toBe(true);
+  });
+
+  it('is empty when the end comes before the start', () => {
+    expect(quarterHours('10:00', '09:00')).toEqual([]);
+  });
+});
+
+describe('what the callback hours save sends', () => {
+  const hours: CallbackHours = {
+    teams: {
+      front_office: { days: { mon: [['09:00', '12:00']], tue: [], wed: [['13:00', '15:00']] }, per_slot: 2 },
+      billing: { days: {}, per_slot: 1 },
+      old_team: { days: { mon: [['09:00', '10:00']] }, per_slot: 1 },
+    },
+    lead_minutes: 45,
+  };
+
+  it('keeps only teams that exist, and only the days that have ranges', () => {
+    expect(hoursPayload(hours, ['front_office', 'billing', 'clinical'])).toEqual({
+      teams: {
+        front_office: { days: { mon: [['09:00', '12:00']], wed: [['13:00', '15:00']] }, per_slot: 2 },
+        billing: { days: {}, per_slot: 1 },
+      },
+      lead_minutes: 45,
+    });
+  });
+
+  it('bounds the earliest callback to 15-240 whole minutes', () => {
+    expect(leadMinutesError(15)).toBeNull();
+    expect(leadMinutesError(240)).toBeNull();
+    expect(leadMinutesError(14)).toBe('Earliest callback: a whole number of minutes from 15 to 240.');
+    expect(leadMinutesError(241)).not.toBeNull();
+    expect(leadMinutesError(30.5)).not.toBeNull();
+    expect(leadMinutesError(Number.NaN)).not.toBeNull();
+  });
+});

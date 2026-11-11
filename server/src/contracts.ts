@@ -27,6 +27,7 @@ export * from './contracts/callbacks.js';
 export * from './contracts/waitlist.js';
 export * from './contracts/today.js';
 export * from './contracts/suites.js';
+export * from './contracts/routing.js';
 export * from './contracts/guardrails.js';
 
 import { COMMON_ROUTES, type CommonApi } from './contracts/common.js';
@@ -53,6 +54,7 @@ import { CALLBACKS_ROUTES, type CallbacksApi } from './contracts/callbacks.js';
 import { WAITLIST_ROUTES, type WaitlistApi } from './contracts/waitlist.js';
 import { TODAY_ROUTES, type TodayApi } from './contracts/today.js';
 import { SUITES_ROUTES, type SuitesApi } from './contracts/suites.js';
+import { ROUTING_ROUTES, type RoutingApi } from './contracts/routing.js';
 import { GUARDRAILS_ROUTES, type GuardrailsApi } from './contracts/guardrails.js';
 
 interface EmptyApi {}
@@ -86,6 +88,7 @@ export interface Api extends
   WaitlistApi,
   TodayApi,
   SuitesApi,
+  RoutingApi,
   GuardrailsApi,
   EmptyApi {}
 
@@ -117,6 +120,7 @@ export const API_ROUTES = [
   ...WAITLIST_ROUTES,
   ...TODAY_ROUTES,
   ...SUITES_ROUTES,
+  ...ROUTING_ROUTES,
   ...GUARDRAILS_ROUTES,
 ] as const satisfies readonly ApiRoute[];
 

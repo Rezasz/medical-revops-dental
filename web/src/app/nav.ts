@@ -1,4 +1,5 @@
 import { BarChart3, BookOpen, Contact, FlaskConical, Inbox, ListChecks, Settings, Users, type LucideIcon } from 'lucide-react';
+import { Route as RouteIcon } from 'lucide-react';
 import { ScrollText } from 'lucide-react';
 import { CalendarDays } from 'lucide-react';
 import { Sun } from 'lucide-react';
@@ -42,6 +43,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/staff', label: 'Team', icon: Users, section: 'practice', roles: ['admin'] },
   { path: '/settings', label: 'Setup & settings', icon: Settings, section: 'practice', roles: ['admin', 'staff'] },
   { path: '/settings/schedule', label: 'Schedule', icon: CalendarDays, section: 'practice', roles: ['admin'] },
+  { path: '/settings/inbox', label: 'Inbox settings', icon: RouteIcon, section: 'practice', roles: ['admin'] },
   { path: '/audit', label: 'Audit log', icon: ScrollText, section: 'practice', roles: ['admin'] },
 ];
 

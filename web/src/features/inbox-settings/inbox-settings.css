@@ -1,0 +1,457 @@
+/* Settings → Inbox settings. Colours and type come from the tokens in styles.css and nothing else, so both themes work.
+   One column on a phone; from 768px the board, the promise rows and the callback weeks spread out; from 1024px a section
+   index sits on the left (below that, a Select above the content does its job). */
+.inbox-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.is-head h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+.is-head p {
+  margin: 6px 0 0;
+}
+
+.is-index {
+  display: none;
+}
+.is-index ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 2px solid var(--border);
+}
+.is-index a {
+  display: block;
+  padding: 8px 14px;
+  margin-left: -2px;
+  border-left: 2px solid transparent;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+.is-index a:hover {
+  color: var(--text);
+}
+.is-index a[aria-current='location'] {
+  border-left-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.is-content {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  min-width: 0;
+}
+.is-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  scroll-margin-top: calc(var(--topbar-h) + 16px);
+}
+.is-section__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+}
+.is-section h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.is-key {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.is-form {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.is-icon {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--muted);
+  cursor: pointer;
+}
+.is-icon:hover {
+  color: var(--text);
+}
+
+/* ───────── teams ───────── */
+
+.is-teams {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+.is-team .btn-row,
+.is-team .stack {
+  margin-top: 10px;
+}
+.is-team__head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.is-members {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.is-member {
+  position: relative;
+  display: inline-flex;
+}
+.is-member__star {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  color: var(--warning);
+}
+.is-pick {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.is-pick__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--border);
+}
+.is-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.is-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+/* ───────── who handles what ───────── */
+
+.is-board {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  align-items: start;
+}
+.is-col h3 {
+  font-size: 1rem;
+}
+.is-col__facts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 8px;
+}
+.is-col__label {
+  margin: 12px 0 6px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.is-col p {
+  margin: 0;
+}
+.is-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.is-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+a.is-chip:hover {
+  border-color: var(--accent);
+}
+.is-chip--off {
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+}
+.is-chip--static {
+  font-weight: 600;
+}
+
+/* ───────── reply-time promises ───────── */
+
+.is-promises {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.is-promise {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 6px 8px;
+  align-items: center;
+}
+.is-promise__label {
+  grid-column: 1 / -1;
+  font-weight: 600;
+}
+.is-promise__text,
+.is-promise__error {
+  grid-column: 1 / -1;
+}
+/* `.select` and `.input` are full width in styles.css; these win by being one class deeper. */
+.inbox-settings .is-time {
+  width: auto;
+}
+.inbox-settings .is-promise__num,
+.inbox-settings .is-promise__unit {
+  width: 100%;
+}
+
+/* ───────── callback hours ───────── */
+
+.is-weeks {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.is-per-slot,
+.is-lead {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.is-per-slot .is-time {
+  align-self: flex-start;
+}
+.is-lead__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.inbox-settings .is-lead__row .input {
+  width: 110px;
+}
+.is-days {
+  display: flex;
+  flex-direction: column;
+}
+.is-day {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.is-day__name {
+  padding-top: 10px;
+  font-weight: 700;
+}
+.is-day__ranges {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.is-day__closed {
+  padding-top: 10px;
+}
+.is-range {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.is-time {
+  min-width: 92px;
+  min-height: 40px;
+  padding: 6px 10px;
+}
+.is-icon--add {
+  color: var(--accent-text);
+}
+
+/* ───────── labels ───────── */
+
+.is-labels {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.is-label {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.is-label:last-child {
+  border-bottom: 0;
+}
+.is-label .stack {
+  margin-top: 10px;
+}
+.is-label__main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+.is-label__actions {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.is-dot {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.is-dot--blue {
+  background: var(--accent);
+}
+.is-dot--teal {
+  background: var(--accent-2);
+}
+.is-dot--green {
+  background: var(--success);
+}
+.is-dot--amber {
+  background: var(--warning);
+}
+.is-dot--red {
+  background: var(--danger);
+}
+.is-dot--purple {
+  background: color-mix(in srgb, var(--accent) 60%, var(--danger));
+}
+.is-dot--gray {
+  background: var(--muted);
+}
+.is-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.is-swatch {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  cursor: pointer;
+}
+.is-swatch[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.is-swatch .is-dot {
+  width: 18px;
+  height: 18px;
+}
+
+/* ───────── from 768px ───────── */
+
+@media (min-width: 768px) {
+  .is-form {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+  .is-form > .is-colors {
+    grid-column: 1 / -1;
+  }
+  .is-promise {
+    grid-template-columns: minmax(180px, 1fr) 110px 170px minmax(90px, auto);
+  }
+  .is-promise__label {
+    grid-column: auto;
+  }
+  .is-promise__text {
+    grid-column: auto;
+  }
+}
+
+/* ───────── from 1024px ───────── */
+
+@media (min-width: 1024px) {
+  .inbox-settings {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    column-gap: 32px;
+    row-gap: 16px;
+    align-items: start;
+  }
+  .is-head {
+    grid-column: 1 / -1;
+  }
+  .is-index {
+    display: block;
+    grid-column: 1;
+    position: sticky;
+    top: calc(var(--topbar-h) + 16px);
+  }
+  .is-jump {
+    display: none;
+  }
+  .is-content {
+    grid-column: 2;
+  }
+  .is-weeks {
+    grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  }
+}
+
+/* Below 768px the board's columns stack. */
+@media (max-width: 767px) {
+  .is-board,
+  .is-teams {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
