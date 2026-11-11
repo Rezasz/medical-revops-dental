@@ -2,6 +2,17 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 17:26
+From HANDOFF's In flight, when FD-42 merged (`8fd795d`) and FD-114 started:
+  - **FD-42** (assistant test suites, M3b): re-review 1 APPROVED with p6 missed → the orchestrator's finish
+    `8f0e1a4` (PM consult 23; red under p6, 6 of 6). Merge-in `15883b6` (main `d56060f`, with T1); gate
+    (`bsoqxw3xf`) under the lock from 17:18 → `.agents/FD-42/merge-in-gate.log` (expect server 1412 passed | 3
+    todo, tests 8, web 164). Then squash with `.agents/FD-42/squash-msg.txt` (fill `@MI@`, `@MAIN@`, `@COUNTS@`)
+    and remove the worktree and branch; then the nav.test.ts reshape (consult 21 ruling 7: one `test(web):`
+    commit, seen red by swapping two `nav.ts` items); then FD-114 in this slot.
+- **Next:** FD-42's merge gate, its squash, the reshape, then FD-114 (In flight); FD-109 and FD-113 go to review
+  as they report.
+
 ## Moved 2026-11-11 17:18
 From HANDOFF's In flight, superseded when the M3a gate went green (17:16):
   - **FD-42** (assistant test suites, M3b): re-review 1 APPROVED (16:35, `rereview1.md`, gate green) with p6
