@@ -21,7 +21,7 @@ import type { Classification, OutboundFlags } from './classify.js';
 import { createAssistantEngine, loadSubject, type AssistantEngine, type TurnSubject } from './engine.js';
 import { detectInbound, detectOutbound } from './guardrails/detect.js';
 import { fixedMessage } from './guardrails/messages.js';
-import { ScenarioInput, upsertScenario } from './scenarios.js';
+import { BUILTIN_ACTIONS, ScenarioInput, upsertScenario } from './scenarios.js';
 import { DEFAULT_ASSISTANT_SETTINGS, saveAssistantSettings } from './settings.js';
 import { fixedText, mediaNote } from './texts.js';
 import { offerIn } from './trace.js';
@@ -580,7 +580,7 @@ describe('assistant engine', () => {
     expect(listMessages(r.db, id).filter((m) => m.kind === 'draft').map((m) => m.body)).toEqual(["We're open weekdays 7:30 AM to 4:30 PM."]);
     expect(teamOf(r, id)).toBe('front_office');
     // With no scenario, only the built-ins are offered.
-    expect(calls(model, 'loop')[0]?.tools?.map((x) => x.name).sort()).toEqual(['add_label', 'add_note', 'hand_off', 'set_priority']);
+    expect(calls(model, 'loop')[0]?.tools?.map((x) => x.name).sort()).toEqual([...BUILTIN_ACTIONS].sort());
   });
 
   it("a reply the classifier cannot place runs the scenario a turn hint names, and its actions carry the hint's via; with no hint it is a front office draft", async () => {
@@ -994,7 +994,7 @@ describe('assistant engine', () => {
     const p = patient(r);
     const id = writes(r, p.phone!, 'Book a cleaning');
     const t = await turn(r, id);
-    expect(calls(model, 'loop')[0]?.tools?.map((x) => x.name).sort()).toEqual(['add_label', 'add_note', 'book_slot', 'find_slots', 'hand_off', 'set_priority']);
+    expect(calls(model, 'loop')[0]?.tools?.map((x) => x.name).sort()).toEqual([...BUILTIN_ACTIONS, 'book_slot', 'find_slots'].sort());
     expect(t.steps.filter((s) => s.kind === 'action').map((s) => s.detail)).toEqual([{ name: 'cancel_visit', refused: 'not_offered' }]);
     expect(t.outcome).toBe('replied');
   });
