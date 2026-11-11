@@ -5696,7 +5696,9 @@ export function todayFor(deps: AppDeps, user: SessionUser, signal?: AbortSignal)
   - Order: soonest due first, then priority (urgent first), then id.
   - `items` is the first 20, and `total` counts them all.
   - `at_risk` counts those that FD-23's `promiseState` reads as `at_risk` or `breached`.
-  - `title`, `channel`, `team`, `priority` and `preview` are as in FD-24's inbox item.
+  - `title`, `channel`, `team` and `priority` are as in FD-24's inbox item. `preview` is the patient's newest message
+    (`direction = 'in'`, `message` or `call_turn`), collapsed as FD-24's preview; with none, or one with no text, the
+    inbox item's preview (PM consult 18, FD-111's amendment 1).
   - `reason` is the label of the latest `handoff` event since the conversation was created or last reopened. With no such event and a pending draft, it is "Draft to approve"; otherwise null.
 - **Booked by your assistant.** The `visit_booked` events (FD-29, FD-31) at or after `since` whose actor is the assistant or a workflow, newest first.
   - `items` is the first 20, and `total` counts them all.
@@ -5835,7 +5837,8 @@ Only the language model is replaced, by a script. This task's tests, its manual 
   - `tests/e2e/demo1.test.ts`.
   - `docs/demo-1.md`: the runbook.
 - Modify:
-  - `tests/vitest.config.ts`: include `e2e/**/*.test.ts`;
+  - `tests/vitest.config.ts`: include `e2e/**/*.test.ts`; `tests/tsconfig.json`: include `e2e/**/*.ts`, so the
+    gate's typecheck covers them (PM consult 18);
   - `README.md`: one line under the title pointing to `docs/demo-1.md`;
   - a wiring fix in `server/src/main.ts`, `server/src/services.ts` or `server/src/env.ts`, only when a case here
     finds the gap. Each fix is listed in the report with the case that found it. Any other change the cases call for
@@ -5852,6 +5855,8 @@ Only the language model is replaced, by a script. This task's tests, its manual 
     delivery, never with sleeps.
   - The clock is frozen inside opening hours, on Tuesday 2026-11-10 at 09:00 practice time; demo time moves it where
     a case says so. The harness shares the clock with the app.
+    Demo time also moves 30 s before each patient message (the gate takes a reply only to a message newer than the
+    last answer) and 1 minute before Today's `handled` is read (its window ends at now) (PM consult 18).
   - Patients are the mock practice's generated patients. The test picks them through `/sim/api/patients` and the
     mirror, by what the case needs: a phone, due for a cleaning with no future visit, no balance.
   - The test file names no staff member and no patient. Providers are found by their kind (hygienist, dentist), and
@@ -5869,7 +5874,9 @@ Only the language model is replaced, by a script. This task's tests, its manual 
   - The patient texts "Hi, I need a cleaning".
   - The script classifies `recall_reply`, calls `get_patient_overview` and then `find_slots { type: 'prophy' }`, and
     offers the first two slots.
-  - The patient answers "The first one works". The script calls `book_slot` with the first slot and confirms.
+  - The patient answers "The first one works". The engine books the first slot in code (FD-30's rule 6) after the
+    turn's classification and first loop request, which the script answers empty; the case asserts the `completion`
+    step (PM consults 15, 18).
   - Assert:
     - every slot `find_slots` returned is in a hygienist's column;
     - the book (`/sim/api/book`) shows the visit in that column at that time, type prophy, by the assistant;
@@ -5885,7 +5892,7 @@ Only the language model is replaced, by a script. This task's tests, its manual 
   - Assert:
     - the first emergency slot is the start of today's `emergency_reserve` block for a dentist;
     - the book shows the visit there, type emergency;
-    - the note is in the mock Dentrix change log for that patient;
+    - the note is on the conversation's timeline as the assistant's private note (FD-29's `add_note`; PM consult 18);
     - each assistant message asks one question;
     - Today lists the booking with via "Emergency or broken tooth".
 - **Case 3, a crown price.**
@@ -5940,7 +5947,9 @@ Only the language model is replaced, by a script. This task's tests, its manual 
     two throwaway detached worktrees at once, split by the pre-run's measured minutes, and may start on main once
     FD-31, FD-35, FD-110 and FD-111 have merged. That run counts for the merged commit when `git diff --quiet <its
     commit> <the merged commit> -- server web plants package.json pnpm-lock.yaml pnpm-workspace.yaml` holds,
-    logged beside it; otherwise every file runs again on the merged commit (PM consult 17);
+    logged beside it; otherwise every file runs again on the merged commit (PM consult 17). A plants file
+    re-anchored after that run began runs again on the merged commit, and only that file is left out of the check
+    (`':!plants/<file>'`, PM consult 18);
   - save the output to `.agents/FD-36/milestone-gate.log`.
   
   M3a is done when the gate and the manual run are both green. The milestone gate runs on main once FD-36, FD-31,
@@ -6601,6 +6610,11 @@ a run builds its subject from the stored case with FD-34's `playerConversation`,
   (five actions); `deps.ts` (`suiteRunner`), `services.ts` / `main.ts` (create it; `markInterrupted` at boot; `stopAll`
   on close); FD-34's `features/playground/index.tsx` ("Save as test case" in the setup bar, enabled once there is a
   turn); `app/nav.ts` (Tests, `/assistant/tests`, section `assistant`, both roles, after Playground) and `routes.tsx`.
+- Also (PM consult 18, the bind address): `env.ts` gains `HOST` and `mocks/env.ts` gains `MOCKS_HOST`, each
+  default `0.0.0.0` (blank is unset); `main.ts` and `mocks/main.ts` listen on them; `.env.example` lists both blank,
+  with the comment "0.0.0.0 by default; live-check rigs set 127.0.0.1". Tests: `env.test.ts` › "HOST defaults to
+  0.0.0.0 and takes an address", and the same for `MOCKS_HOST` in `mocks/env.test.ts`. Its own commit; FD-88 keeps
+  both lines.
 
 **Schema** (019; columns as the views below, enums as CHECKs, times from the clock): `test_cases` (`patient_id` NULL =
 a new number; `inputs`, `expect` JSON; `created_by` → agents); `test_suites` (`name` UNIQUE, `lang` NULL or a
@@ -9580,6 +9594,8 @@ FD-44: `workflowSummary`, `activeRunFor`; FD-35: `today/queries.ts` (`viaLabel`,
 
 **Risk:** std · **Depends on:** FD-48, FD-51, FD-57 · **Migration:** none · Also adds the demo-time step to
 `docs/demo-1.md` (PM consult 15)
+Also FD-35's Needs a person heading: while the office is not open it reads "The assistant handed these off.
+Reply-time clocks start when the office opens." (PM consult 18, from FD-36's rehearsal.)
 
 > About 16 KB, over the 12 KB guide: Today is this milestone's showcase and gathers eight sources; its layout is
 > written out so the screen is built once. It adds one small server-time header and no new store.
@@ -16745,3 +16761,6 @@ Cross-task facts found while writing the contracts above; each goes into the nam
     `.agents/FD-111/screens/`; the live check presses `GET /api/today` with a fill on offer.
   - Files: FD-35's open-time code in `server/src/today/` and its tests, and `server/src/contracts/today.ts`. Never
     `waitlist/*`.
+  - Amendment 1 (PM consult 18, before its review): Needs a person previews the patient's newest message (FD-35's
+    re-review N1; FD-35's contract amended), reusing FD-24's `collapse`, exported from `inbox/queries.ts` (its one
+    added file); and › "open chair time carries each gap's waitlist fill" gains a NO that leaves `offers_out` at 2.
