@@ -1,0 +1,268 @@
+# Demo 1: the AI front desk
+
+This runbook shows Demo 1 on your own computer: an AI front desk for Atlantic Dental (Phoenix) that answers patients'
+texts. All patients are fictional, and Dentrix and the SMS provider are played by a second process, the mocks. You need
+the repository and nothing else. The language model is the only outside service.
+
+It shows three moments, each from a phone:
+
+1. **"I need a cleaning"**: the assistant offers only a hygienist's times and books one into the hygiene column.
+2. **"I broke a tooth"**: the assistant screens without diagnosing, one question at a time, and books the doctor's
+   emergency reserve.
+3. **"How much will the crown cost?"**: the patient gets the money message and Billing's callback times. Billing sees it
+   on Today under Needs a person, with a 15-minute clock, and a staff reply closes it.
+
+Then the Playground runs the cleaning again, without touching Dentrix, the phone or Today.
+
+`tests/e2e/demo1.test.ts` runs the same moments with a scripted model, from the same variables. If it passes, the build
+works; this runbook adds the real model and a person's eyes.
+
+## 1. Prerequisites, install and build
+
+- Node 22.18 or later, pnpm 10 (`corepack enable` gives you the pinned one), and `openssl`.
+- A computer and a phone on the same Wi-Fi. The phone opens the simulator, a fake phone in the browser, and Today.
+- A DeepInfra API key for the language model.
+
+From the repository's root:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm -r build
+```
+
+The build writes `server/dist/` (the app and the mocks) and `web/dist/` (the staff app, which the app serves).
+
+## 2. The `.env` for both processes
+
+Both processes read one `.env` file in the repository's root. Each process reads only its own lines. Copy this block
+into `.env`:
+
+```dotenv
+# ── The app (node server/dist/main.js) ──
+# development: plain-HTTP sign-in works on the phone (production needs HTTPS for its cookies)
+NODE_ENV=development
+PORT=3000
+# the owner's break-glass sign-in: pick both
+ADMIN_USERNAME=owner
+ADMIN_PASSWORD=
+# Demo 1 links no WhatsApp; any E.164 number in the fictional range
+WA_BUSINESS_NUMBER=+16025550190
+SESSION_SECRET=
+# base64 of exactly 32 bytes: openssl rand -base64 32
+SETTINGS_KEY=
+PUBLIC_URL=http://localhost:3000
+DATA_DIR=data/app
+# paste your DeepInfra key here; never commit it
+DEEPINFRA_API_KEY=
+LLM_PROVIDER=deepinfra
+LLM_MODEL=google/gemini-3.1-flash-lite
+# connect the app to the mocks at boot
+SEED_CONNECTORS=mocks
+# 127.0.0.1, not localhost
+MOCKS_URL=http://127.0.0.1:4100
+INSTALL_PROFILE=atlantic
+
+# ── Shared by both processes: the same value on each side ──
+MOCK_DENTRIX_TOKEN=
+MOCK_SMS_API_KEY=
+MOCK_SMS_WEBHOOK_SECRET=
+MOCK_EMAIL_API_KEY=
+MOCK_EMAIL_WEBHOOK_SECRET=
+
+# ── The mocks (node server/dist/mocks/main.js) ──
+MOCKS_PORT=4100
+MOCKS_DATA_DIR=data/mocks
+MOCKS_ADMIN_TOKEN=
+MOCKS_SEED=20261110
+MOCKS_TIME_ZONE=America/Phoenix
+# where the mocks deliver inbound texts and delivery statuses to the app
+MOCKS_APP_WEBHOOK_BASE=http://127.0.0.1:3000/webhooks
+# typed once into the simulator and the appointment book pages
+MOCKS_SIMULATOR_TOKEN=
+MOCK_ELIGIBILITY_TOKEN=
+MOCK_PAYER_PORTAL_TOKEN=
+MOCK_REFERRAL_NETWORK_TOKEN=
+```
+
+Then fill the blanks:
+
+- `ADMIN_PASSWORD`: a password of your own for the owner.
+- `SETTINGS_KEY`: the output of `openssl rand -base64 32`.
+- Every other blank `…_TOKEN`, `…_SECRET` and `…_KEY` except `DEEPINFRA_API_KEY`: the output of `openssl rand -hex 24`,
+  a different one for each. This loop fills those blanks for you:
+
+  ```sh
+  mv .env .env.blank
+  while IFS= read -r line; do
+    case "$line" in
+      SETTINGS_KEY=) echo "SETTINGS_KEY=$(openssl rand -base64 32)" ;;
+      DEEPINFRA_API_KEY=) echo "$line" ;;
+      *_TOKEN=|*_SECRET=|*_KEY=) echo "$line$(openssl rand -hex 24)" ;;
+      *) echo "$line" ;;
+    esac
+  done < .env.blank > .env && rm .env.blank
+  ```
+
+- `DEEPINFRA_API_KEY`: paste your key in by hand. `.env` is in `.gitignore`. Never commit it, and never paste it into a
+  chat or an issue.
+
+Ports 3000 and 4100 must be free. If you change `PORT`, change `PUBLIC_URL` and `MOCKS_APP_WEBHOOK_BASE` with it. If you
+change `MOCKS_PORT`, change `MOCKS_URL` with it.
+
+## 3. Start both processes
+
+Use two terminals, both in the repository's root. Start the mocks first:
+
+```sh
+node --env-file=.env server/dist/mocks/main.js
+```
+
+Wait until it logs `mocks listening`, then start the app. Right after it boots, the app reads the practice's patients
+from the mock Dentrix, so the mocks must be up first:
+
+```sh
+node --env-file=.env server/dist/main.js
+```
+
+On its first boot the app makes `data/app/`. It seeds Atlantic Dental's staff, teams, scenarios and callback hours, and
+connects to the mock Dentrix and the mock SMS provider. It logs `connectors_seeded` and `channels_seeded`. A few
+seconds later it logs `crm sync` with `"ok":true`: the practice's patients are in, and the Patients page has them. If
+it stops with `Invalid environment`, it names each variable that is missing or wrong.
+
+Find your computer's address on the Wi-Fi, for example `192.168.1.20`:
+
+- macOS: `ipconfig getifaddr en0`;
+- Linux: `hostname -I`.
+
+The phone uses it below in place of `<computer>`.
+
+## 4. Sign in
+
+### The owner's first sign-in, and staff passwords
+
+1. On the computer, open `http://localhost:3000`, choose **Owner sign-in**, and sign in with `ADMIN_USERNAME` and
+   `ADMIN_PASSWORD`.
+2. Open **Team**. For each member you will sign in as, press **Issue temporary password** and note the password. It is
+   shown once. For Demo 1 you need at least the **Office manager**: she leads Billing and the Front Office.
+
+### Sign in as a staff member for the moments
+
+The owner can read the Inbox and Today but never writes to a patient, and moment 3 ends with a staff reply. So the
+moments are shown signed in as a staff member:
+
+1. On the phone, open `http://<computer>:3000`. Sign in with the Office manager's email from the Team page and her
+   temporary password.
+2. Choose a new password of at least 12 characters when asked.
+
+## 5. When to show it
+
+Show it on a weekday inside the practice's opening hours: Monday to Friday, 7:30 AM to 4:30 PM, Phoenix time. Phoenix
+is UTC−7 all year, with no daylight saving.
+
+Outside those hours, the moments still answer, but the demo reads differently:
+
+- Today's heading reads **Office opens 7:30** before opening, and **Closed** after closing and at weekends.
+- Its reply clocks stand still until the office opens.
+- The assistant's first answer says the office is closed.
+
+The app has no demo-time control yet (FD-58 adds it, and this step with it).
+
+## 6. Open the simulator on the phone
+
+1. In a second tab on the phone, open `http://<computer>:4100/sim`. This is the patient's phone.
+2. The first time it asks, type the `MOCKS_SIMULATOR_TOKEN` value.
+3. The Dentrix appointment book is at `http://<computer>:4100/sim/book`. It is best on the computer, beside the phone.
+
+## 7. Pick a patient for each moment
+
+In the simulator, **Who is writing?** searches the mock practice's patients by name, phone or email. Use a different
+patient for each moment, and pick each one in the staff app's **Patients** page first:
+
+- **Moment 1 (cleaning)**: press the **Recall due** chip. Pick a patient with all of these:
+  - no next visit;
+  - no balance label;
+  - a phone of their own, so no other patient lists the same number. With a shared number, the assistant asks who is
+    writing first.
+- **Moments 2 and 3**: any patient with a phone of their own and no balance.
+
+Then search for each patient by phone in the simulator and choose them. The simulator sends **SMS** by default.
+
+## 8. The three moments
+
+Watch the phone's thread, the appointment book, and the staff app's **Today**.
+
+### Moment 1: "I need a cleaning"
+
+1. As the first patient, send `Hi, I need a cleaning`.
+   - **Phone**: the greeting, then up to three times, each with a hygienist's name.
+2. Send `The first one works`.
+   - **Phone**: `You're booked for …` with that time.
+   - **Book**: open the visit's day. It is in the hygienist's column at that time, as a prophy booked by the assistant.
+   - **Today**: under **Booked by your assistant**, the visit, via *Recall reply*, on SMS.
+
+### Moment 2: "I broke a tooth"
+
+1. As the second patient, send `I broke a tooth`.
+   - **Phone**: the assistant is sorry to hear it and asks what happened. It never says what is wrong.
+2. Answer each question as it comes. It asks one at a time: what happened, then pain, then swelling, then bleeding.
+   - Words such as "bleeding that won't stop", "swelling and a fever" or "I can't breathe" are an emergency. They get
+     the 911 message instead, and the conversation goes to Clinical.
+3. After the last answer, it books the doctor's emergency reserve and confirms the time.
+   - **Book**: in the mock practice, the doctor's emergency reserve starts at 11:00 AM. Shown in the morning, the first
+     emergency time is 11:00 AM, so the visit goes there, in the dentist's column, as an emergency.
+   - **Today**: the booking, via *Emergency or broken tooth*.
+   - **Inbox**: the conversation has the assistant's private note of what the patient reported.
+
+### Moment 3: "How much will the crown cost?"
+
+1. As the third patient, send `How much will the crown cost?`.
+   - **Phone**: one message and nothing else. The assistant can't give prices by text, but the Office manager can call;
+     reply 1 or 2 for one of Billing's next two callback times.
+   - Billing's callback times are Monday to Friday, 9:00 AM to 12:00 PM and 1:00 PM to 4:00 PM, at least 30 minutes
+     ahead. The language model is not asked.
+2. **Today**, signed in as the Office manager:
+   - the conversation is under **Needs a person**, reason *Money*, team *Billing*, with a 15-minute reply clock;
+   - the clock counts down in business minutes.
+3. Reply from the conversation in the **Inbox**. The reply reaches the phone, and the conversation leaves Needs a
+   person.
+
+## 9. Show the Playground
+
+1. In the staff app, open **Playground** and start a session.
+   - Channel: **SMS**.
+   - Patient: moment 1's patient, or another one due for a cleaning.
+2. Send `Hi, I need a cleaning`, then `The first one works`.
+3. Open each turn's trace. It shows the scenario, `find_slots` with the times it found, and a **dry-run** `book_slot`.
+4. Nothing changed: the book, the patient's phone in the simulator, and Today are as they were.
+
+## 10. Start over
+
+1. Stop both processes with Ctrl-C.
+2. Delete both data folders: `rm -rf data/app data/mocks`.
+3. Start both again (step 3). The app seeds Atlantic Dental again. Issue the staff passwords again (step 4).
+
+## 11. Troubleshooting
+
+- **No reply on the phone.**
+  - Both processes must be running.
+  - `MOCKS_APP_WEBHOOK_BASE` must point at the app's `PORT`.
+  - `MOCK_SMS_WEBHOOK_SECRET` must be the same for both.
+- **"Thanks for your message — a team member will reply shortly." instead of an answer.** The model call failed. The
+  conversation goes to the Front Office with the assistant paused. The app logs `assistant turn` with
+  `"outcome":"failed"`. Check `DEEPINFRA_API_KEY`, restart the app, and use a different patient.
+- **Today says "Dentrix didn't answer", or the Patients page is empty.** The mocks process is down, or the app can't
+  reach it, or the app started before the mocks:
+  - `MOCKS_URL` must use `127.0.0.1` and `MOCKS_PORT`;
+  - `MOCK_DENTRIX_TOKEN` must be the same for both.
+
+  Start the mocks, then restart the app.
+- **The assistant is paused.** When the assistant hands a conversation to a person, it pauses itself there for 12
+  hours (`AI_PAUSE_HOURS`). It hands over when the patient asks for a person, writes in a language it doesn't answer
+  in, or its reply is held back, and when the model call fails. Staff can also pause it from the conversation's menu.
+  The Inbox shows it. Turn it back on from the same menu (**Turn on**), or use a different patient.
+- **The kill switch.** "Pause all outreach" stops only proactive messages: reminders and waitlist offers. Demo 1's
+  answers are replies, so they still go out. There is no page for it yet. An admin reads and changes it through
+  `GET /api/gate` and `POST /api/gate/outreach/resume`.
+- **A WhatsApp number is not on the demo allowlist.** With fictional data, the app sends WhatsApp only to numbers on
+  the demo allowlist. It drops WhatsApp messages from any other number and only counts them. Demo 1 uses SMS, which has
+  no allowlist. For WhatsApp, an admin adds the phone with `POST /api/gate/demo-allowlist`.

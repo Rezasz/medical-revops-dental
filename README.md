@@ -1,5 +1,7 @@
 # Medical RevOps (dental)
 
+To show Demo 1 (the AI front desk's three moments and the Playground) on your own computer, follow `docs/demo-1.md`.
+
 An AI front desk and practice-operations app for dental practices, being rebuilt from Lead Desk (Prima, real estate).
 The first install is Atlantic Dental (Phoenix), on fictional patients, with Dentrix and every other external system
 mocked by a second process (`server/src/mocks/`). FD-92 retired Lead Desk's leads core: leads, playbooks, its AI
