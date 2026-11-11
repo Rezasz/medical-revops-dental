@@ -2,6 +2,55 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 19:02
+From HANDOFF's Decisions and Next steps, condensed there (the standing PM and consultant roles, consultant 3's FD-109 ruling, now built, the user's 18:21 and 18:56 efficiency answers, and the article procedure's notes for this server):
+- 2026-11-11 00:37 · A project manager agent (the user, 00:36: "have an opus xhigh agent as the project manager and
+  it can decide the effort level of all the other agents and keep the project on track"). A fresh Opus xhigh PM per
+  consult decides what runs next, each agent's model and effort, and the rulings, and writes the briefs; this
+  session carries them out. Floors it can't lower: SEC on opus, high or above, up to 2 fix rounds; every task
+  reviewed; gates never relaxed; at most 3 build-running agents. Charter `.agents/PM/charter.md`.
+- 2026-11-11 05:45 · The user, going to bed: "have a opus xhigh as a consultant to make decisions when i am far". A
+  fresh Opus xhigh consultant decides what would otherwise wait for them (charter `.agents/consultant/charter.md`,
+  log `decisions.md`; the PM routes its questions for the user there), renewed at 16:25. It never pushes, deploys,
+  handles credentials, accounts or money, or relaxes a gate or the PM's floors; each ruling is logged with its cost
+  and how to reverse it.
+- 2026-11-11 16:25 · The user, after a check-in at 16:24: "keep deciding". The consultant keeps deciding in their
+  place until they say otherwise, whether or not they are away (its charter, renewed). Questions for the user go to
+  it, except what its charter never decides (push, deploy, the LLM key, money, hard rules, gates).
+- 2026-11-11 16:38 · Consultant 3 (`consult-3.md`), deciding for the user: FD-109 gains item 8b (while off, a code
+  emergency routes Clinical urgent with no text; the assistant stays off) and 8c (no second 911 within 60 minutes of
+  one that reached the patient; the hand-off still runs; calls exempt via FD-64), each its own revertible commit
+  (plan `cdc0ed3`). Consultant 2's 16:12 ruling (item 8, the 911 while paused) is in the archive.
+- 2026-11-11 18:21 · The user, on the efficiency review (`.agents/PM/efficiency-2026-11-11.md`): build slots go from
+  3 to 4 once FD-113 and the test-rig task have merged, with the gate lock unchanged; build agents (implement,
+  review, fix, re-review) are capped at high effort, with xhigh only for the PM and the consultant (FD-89 max), and
+  FD-109's current run finishing as dispatched (its fix rounds at opus high). At 18:19 the user asked to measure
+  memory and load for 6 agents.
+- 2026-11-11 18:56 · The user, after the load measurement (`.agents/loadtest/`; efficiency file, update 18:30): 6
+  build slots once FD-113 merges, stepping back to 5 if gates need the load re-run twice in an hour or agents hit
+  rate limits; slots hold only tasks that touch different files. This replaces the 18:21 answer's 4.
+6. Articles: the mockup https://claude.ai/artifact/VGyLSmFnexcccrqCihRxmh and the progress article
+   https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (data at 2026-11-11 16:40, the user's 16:25 request). Refresh
+   only when the user asks; leave old assets unless asked. Procedure: archive, "Moved 2026-11-10 22:47"; on this
+   server the script reads this session's transcript, `.agents/article/history/` for the first machine's runs, and
+   merge messages for gates with no merge log; render-check with headless Chromium (`~/.cache/ms-playwright`).
+
+## Moved 2026-11-11 18:57
+From HANDOFF's In flight, superseded (the load experiment's result is in `.agents/PM/efficiency-2026-11-11.md`):
+  - **FD-113** (the slow Dentrix-dataset tests, std, M3b): implement DONE 18:19 (`report.md`: the generator's
+    `openDaysNear` walked the whole history window; fixed with byte-identical output, the server suite went 334.8
+    s → 119.6 s and a mock boot 2.8 s → 0.26 s; the eleven tests are under 4 s). Merge-in `c107d07` (main
+    `bac0375`). Review (reviewer, sonnet, high; `review-brief.md` filled) starts when the load experiment ends; 1
+    fix round.
+  - **FD-114** (promises after a hand-off, std, M3b): implement `3d15164`; review CHANGES REQUIRED at 18:15
+    (`review.md`: F1 major, an emergency behind an earlier open hand-off loses its carry; F2 minor, two ready
+    tests; F3 an observation; plants 15 of 15). PM consult 24 (`a2e54e8010304e6c2`) rules on note 1 (the urgent
+    target after a money hand-off) and writes `fix1-brief.md` and `rereview1-brief.md` → a fresh fix (implementer,
+    opus, high) → the reviewer resumed.
+  - **Load experiment** (`bwz06hwq6`, from 18:23 under the gate lock; the user's 18:19 question, Decisions):
+    `engine.test.ts` 1, 3 and 6 at a time, then a full server suite beside 5, on FD-113's code in the throwaway
+    `.claude/worktrees/loadtest` (remove it after) → `.agents/loadtest/` (`samples.csv`, `phases.log`, `p*.log`).
+
 ## Moved 2026-11-11 18:24
 From HANDOFF's Decisions, done (T1 in; FD-42's finish merged; FD-114's briefs used):
 - 2026-11-11 16:29 · PM consult 22 (`.agents/PM/consult-22.md`): briefs for FD-39 (implementer opus high), FD-41
