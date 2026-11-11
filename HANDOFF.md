@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (inbox web, the assistant engine)
-next: FD-30 review 2b ‖ consultant (FD-34 N1) ‖ PM consult 13 (FD-33 fix) → FD-30 merge, gate 17 → FD-32 merge → FD-34 → FD-33 merges → FD-31 → FD-35
+next: FD-30 review 2b ‖ FD-34 re-review 2 ‖ FD-33 fix 1 → re-review 1 → FD-30 merge, gate 17 → FD-32 merge → FD-34 → FD-33 merges → FD-31 → FD-35
 tests: main · full gate 16 at cb973fc · server 1184 passed | 3 todo · web 146/146 · smoke 2/2 (2026-11-11 05:10)
-updated: 2026-11-11 08:53 +04
+updated: 2026-11-11 09:12 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -47,37 +47,31 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   at `d4b8104` (PM consult 10), and neither merges before FD-30.
   - Implementation and PM consult 11 (07:13-07:28): `docs/handoff-archive.md`, "Moved 2026-11-11 08:23".
   - **In flight:**
-    - **PM consult 12** (08:14, `consult-12.md`): both tasks get one fix round.
-    - **FD-32** (CHANGES REQUIRED at 07:48: F1, a test gap, plus three minors).
-      - **Fix 1** (sonnet, medium) DONE at 08:17: `47c9f10`, test-only, two cases pin decision 3, red against
-        both broken readers (`fix1-report.md`).
-      - F2 goes into FD-33's seed; F3 and F4 go to FD-65.
-      - **Re-review 1 APPROVED** at 08:26 (`rereview1.md`): F1 closed, plants 15 of 15, and the gate green at
-        `47c9f10` (server 1291 | 3 todo, web 147, smoke 2). It merges after FD-30.
-    - **FD-34** (APPROVED at 08:00, with M1-M6).
-      - **Fix 1** (sonnet, high) DONE at 08:21: seven commits to `8686018` (`fix1-report.md`), covering M3 (018
-        `AUTOINCREMENT`), M1, M4, M5, M6 and the fever opener. Each item was red first.
-      - M2 goes to FD-37.
-      - **Re-review 1** (`aa2ddc8aece0887da`, now 322K): CHANGES REQUIRED at 08:49 (`rereview1.md`).
-        - All six items closed; plants 22 of 22; gate green (server 1277 | 3 todo, web 156, smoke 2).
-        - N1, major, new: the wrapped openers push the composer out of the chat card at 1280×768-840 when the
-          session is paused. It regresses `25c5558`.
-      - That was the task's last fix round, so it goes to the **consultant** (`a61a1d1ff5e765862`), dispatched 08:50. The
-        options are one more round, re-scope N1, or park. The fix agent `a97a0f54c2a1c57b6` (102K) can be resumed.
-  - **Next:**
+    - **FD-32** is APPROVED at `47c9f10` (re-review 1, 08:26: plants 15 of 15, gate green), and merges after
+      FD-30. Its review and fix are in `.agents/FD-32/`; F2 went into FD-33's seed, and F3 and F4 to FD-65.
+    - **FD-34** (APPROVED at 08:00 with M1-M6). Fix 1 went to `8686018`. Re-review 1 was CHANGES REQUIRED at
+      08:49 on N1: the composer was cut off the chat card when the openers wrap. Consultant 1 (08:56,
+      `.agents/consultant/consult-1.md`) granted one extra round, fix 2, for N1 only.
+      - **Fix 2** DONE at 09:04: `fb1c4d6`, CSS only. It was red at `8686018` in five states and green in all six
+        (`fix2-report.md`).
+      - **Re-review 2:** the reviewer (`aa2ddc8aece0887da`, 322K), resumed at 09:06 with `rereview2-brief.md`,
+        at `fb1c4d6`. Report → `rereview2.md`. CHANGES REQUIRED goes to a consultant; a third round is the
+        user's call.
     - **FD-33** (seed, std) in `fd-33` on `task/fd-33`, from `47c9f10`; merges after FD-32.
-      - The implementer (132K) was DONE at 08:36 with `994d3ab` and a green gate.
-      - The review (`ae18296de19ac939a`, 147K) is CHANGES REQUIRED, at 08:52: the actions check is not exact (plant
-        9 survives), plus four minors on the steps (`review-handback.md`).
-      - **PM consult 13** (AGENT13), dispatched 08:53, for the fix round (one, std, a fresh agent).
+      - Implemented at 08:36 (`994d3ab`). The review was CHANGES REQUIRED at 08:52 (`review-handback.md`).
+      - **PM consult 13** (09:08, `consult-13.md`) put all five findings into the one fix round (plan `253ff6a`).
+      - **Fix 1:** a fresh implementer (sonnet, high, `a8e9c8c56809fc09d`), dispatched 09:12 with `fix1-brief.md`. Its report
+        → `fix1-report.md`. Re-review 1 resumes the reviewer (`ae18296de19ac939a`) with `rereview1-brief.md`,
+        `{{FIX_TIP}}` = the fix's second commit.
+  - **Next:**
     - FD-31 follows FD-32's merge;
     - FD-35 follows FD-31's merge;
     - FD-110 follows FD-34's merge.
     - Their briefs are written (`.agents/FD-3{1,3,5}`, `.agents/FD-110`).
   - After FD-30's merge: merge main into each, and apply consult 10's diff-stat rule (§ 1).
-- PM consults 1–12: `.agents/PM/consult-{1..12}.md`. Each consult is a fresh PM.
+- PM consults 1–13: `.agents/PM/consult-{1..13}.md`. Each consult is a fresh PM.
   - Plan amendments: `c451757`, `fa505f6`, `7c2b133`, `5bc2919`, `5997e1e`, `48a1c50`, `a867712`, `cf1917b`,
-    `b477688`, `08bbb9c`, `ad73cf6` and `62d6626`.
+    `b477688`, `08bbb9c`, `ad73cf6`, `62d6626` and `253ff6a`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
   The orchestrator's quick and full gates do too.
 
@@ -108,8 +102,8 @@ Next steps:
 3. Full gate in `.claude/worktrees/gate`, under the gate lock, after every SEC merge and every 3–4 merges (last: see
    Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents, in the order and on the agents the PM sets. Re-read
-   each contract's file map against main first. In build: FD-30 review 2b (1 of 3). FD-34 waits on the consultant,
-   and FD-33 on PM consult 13.
+   each contract's file map against main first. In build: FD-30 review 2b, FD-34 re-review 2, FD-33 fix 1
+   (3 of 3).
    Ready next, in order: on 2b APPROVED, FD-30's merge and full gate 17; then the FD-32, FD-34 and FD-33 merges;
    then FD-31, FD-35 and FD-110 (PM consult 12's rows). FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-88 and FD-90–FD-107 (M7 added 22:58, `acaab2e`; M5 22:05, `7b5f2da`; M6 21:0x,
@@ -183,7 +177,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-31 | Waitlist and cancellation fill | todo | | |
 | FD-32 | Staff callbacks | review | 2026-11-11 06:39 | |
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | fix | 2026-11-11 08:27 | |
-| FD-34 | Playground with step trace | blocked | 2026-11-11 06:39 | |
+| FD-34 | Playground with step trace | review | 2026-11-11 06:39 | |
 | FD-35 | Today v1 | todo | | |
 | FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | todo | | |
 | FD-36 | Demo 1 flows end to end; milestone gate | todo | | |
@@ -280,12 +274,9 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 
 ## Decisions
 - Moved to `docs/handoff-archive.md`, newest first, each under a "Moved <time>" heading (`grep -n '^## Moved'`).
-  These items there are still open:
-  - the FD-25 access consultant's owner-writes-patients follow-up (23:58), for FD-89;
-  - FD-97's re-review N1 (22:08): the next task that edits `web/src/brand.test.ts`, else FD-89;
-  - FD-29's N2 and item 9 (22:05), and FD-24's m2 and m4 (21:4x): FD-89 reads them;
-  - FD-16's send window still uses real time before any real mode (21:06);
-  - FD-16's re-review D, for FD-44's dispatch (moved 2026-11-11 03:24).
+  Still open there: FD-25's owner-writes-patients follow-up and FD-29's N2 and item 9, FD-24's m2 and m4 (FD-89);
+  FD-97's N1 (the next task that edits `web/src/brand.test.ts`, else FD-89); FD-16's real-time send window (before
+  any real mode); FD-16's re-review D (FD-44's dispatch).
 - Earlier decisions (spec phase, plan, FD-5 and FD-53 rounds, the FD-31–FD-36, M3b, M4a and M4b contracts, FD-28's review) are in
   `docs/handoff-archive.md`, newest move first; open follow-ups moved at 20:4x are there too (FD-89 and each file's next
   owner read them).
@@ -316,3 +307,11 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   - It never pushes, deploys, handles credentials, accounts or money, or relaxes a gate or the PM's floors. Those still
     wait for the user.
   - Each ruling is logged with its cost and how to reverse it, for the user's review.
+- 2026-11-11 08:56 · Consultant 1 (for the user): FD-34 gets one extra fix round, for N1 only. In a paused session,
+  the composer was cut off the chat card on 1280-wide screens 768-900 px tall. The round is CSS only, measured red
+  then green. The stale-openers note goes to FD-37 (`4fdfc5b`). Rulings: `.agents/consultant/decisions.md`.
+- 2026-11-11 09:08 · PM consult 13: FD-33's one fix round (a fresh implementer, sonnet high) takes all five findings.
+  The actions check becomes exact and ordered. The human steps name no action. The emergency note comes before the
+  booking. Records hands off when the patient is not verified. Insurance asks once more before answering. Decision 5
+  gets a test. Plan `253ff6a`. The orchestrator changed insurance step 3 to "If it says we are not in network",
+  because the action never shows the model a carrier.
