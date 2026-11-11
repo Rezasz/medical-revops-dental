@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (inbox web, the assistant engine)
-next: full gate 16; FD-30 per PM consult 9 (Q5's slots.ts line; phase 1's F1–F3) → review phase 2 (SEC); FD-31/32/34 briefs per consult 9
-tests: main · full gate 15 at 03b2a7d · server 1176 passed | 3 todo · web 133/133 · smoke 2/2 (2026-11-11 02:40); since then, quick gates: FD-107, and FD-26 at 25ffd2c (web 146/146, 4 server files 48/48); FD-108 at 8df70a5 (typecheck, eligibility 8/8); FD-106 at cb973fc (typecheck, scan 12/12)
-updated: 2026-11-11 05:06 +04
+next: FD-30 per PM consult 9 (Q5's slots.ts line; phase 1's F1–F3) → review phase 2 (SEC); FD-31/32/34 briefs per consult 9
+tests: main · full gate 16 at cb973fc · server 1184 passed | 3 todo · web 146/146 · smoke 2/2 (2026-11-11 05:10)
+updated: 2026-11-11 05:10 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -33,7 +33,7 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
 `<stage>-handback.md`; the implement stage drops the prefix.
-- **Main is green: full gate 15 passed at 02:40** on `03b2a7d`, FD-101's merge (see Merged).
+- **Main is green: full gate 16 passed at 05:10** on `cb973fc`, FD-106's merge (see Merged).
   - An alone run for the load exception is one run under the lock, with `--reporter=verbose` and `uptime` before and
     after. Its result stands.
 - **FD-30** (SEC, the Demo 1 path): worktree `fd-30` on `task/fd-30`; brief `brief.md`, checklist `tests.md`.
@@ -54,10 +54,8 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
       - a staff link keeps a stale `verified` (checked in code).
     - F4–F6 are minor. Q-a and Q-b go to the PM.
   - PM consult 9 rules on both (agent `afb4033fa4649fc3a`, dispatched 05:05; hand-back → `.agents/PM/consult-9.md`).
-  - Before FD-30's next stage, main (with FD-106) is merged into the branch again.
+  - Main (with FD-106) is merged into the branch again at 05:10, before its next stage; `scan.test.ts` runs there.
   - The reviewer resumes for phase 2 by SendMessage, as consult 9 rules.
-- **Full gate 16** on `cb973fc` (FD-106's merge, a SEC merge), started 05:06 in `.claude/worktrees/gate` under the lock →
-  `.agents/full-gate-16.log`. On red, only fixes merge.
 - PM consults 1–8: `.agents/PM/consult-{1..8}.md`. Each consult is a fresh PM.
   - Plan amendments: `c451757`, `fa505f6`, `7c2b133`, `5bc2919`, `5997e1e`, `48a1c50`, `a867712` and `cf1917b`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
@@ -75,10 +73,9 @@ A fresh PM rules on each of these, reading the charter, `state.md`, `decisions.m
   - 2026-11-11: FD-25 `a70ac70` (01:29), FD-98 `566bc91` (02:03), FD-101 `03b2a7d` (02:37, a fix while main was red),
     FD-107 `10e2008` (02:57), FD-26 `25ffd2c` (03:44), FD-108 `8df70a5` (04:41) and FD-106 `cb973fc` (05:06).
   - Since FD-108's merge, its two eligibility tests no longer take the load exception.
-  - Last full gate: 15, on `03b2a7d`, green at 02:40 (`.agents/full-gate-15.log`): server 1176 passed | 3 todo, web
-    133/133, smoke 2/2, with no timeout. Before it, gate 14 (`566bc91`) was red, and gate 13 was green by the load
-    rule.
-  - Merges since gate 15: FD-107, FD-26, FD-108 and FD-106. Full gate 16 is running (In flight).
+  - Last full gate: 16, on `cb973fc`, green at 05:10 (`.agents/full-gate-16.log`): server 1184 passed | 3 todo, web
+    146/146, smoke 2/2, with no timeout. Gate 15 (`03b2a7d`, 02:40) was green too.
+  - Merges since gate 16: none.
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above.
@@ -92,7 +89,7 @@ Next steps:
 3. Full gate in `.claude/worktrees/gate`, under the gate lock, after every SEC merge and every 3–4 merges (last: see
    Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents, in the order and on the agents the PM sets. Re-read
-   each contract's file map against main first. In build: none. Full gate 16 runs, and FD-30 waits on PM consult 9.
+   each contract's file map against main first. In build: none. FD-30 waits on PM consult 9.
    Ready next, in order:
    - FD-30's next stage, and its review's phase 2, as PM consult 9 rules.
    - Then FD-31, FD-32 and FD-34 after FD-30. Then the rest by their dependencies. FD-89 runs last.
