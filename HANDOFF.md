@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (inbox web, the assistant engine)
-next: FD-30 review phase 2b ‖ FD-32, FD-34 implement (from d4b8104) → FD-30 merge, full gate 17 → FD-32/34 reviews, merges → FD-31 ‖ FD-33
+next: FD-30 review 2b ‖ FD-32 review ‖ FD-34 answers → review → FD-30 merge, gate 17 → FD-32/34 merges → consult 12 (FD-33/35/110) → FD-31 ‖ FD-33
 tests: main · full gate 16 at cb973fc · server 1184 passed | 3 todo · web 146/146 · smoke 2/2 (2026-11-11 05:10)
-updated: 2026-11-11 07:19 +04
+updated: 2026-11-11 07:30 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -47,25 +47,25 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
       `d4b8104`. Hand-back → `.agents/PM/consult-10.md`.
   - **On 2b APPROVED:** squash-merge FD-30, run the quick gate, then full gate 17 (a SEC merge). Then consult 10's
     dispatches.
-- **FD-32** (std, staff callbacks) and **FD-34** (std, the Playground).
-  - PM consult 10 (06:36, `consult-10.md`) starts both now, beside 2b, on branches made from `task/fd-30` at `d4b8104`.
-    Neither merges before FD-30.
-  - **FD-32:** implementer (`a83afffa2f9415ec0`, 304K tokens) handed back BLOCKED at 07:13 (`handback.md`).
-    - Four commits to `537c3d0`. Its gate fails only on `db/migrations.test.ts`'s 015 test: L238 applies every later
-      migration, so 017's new tables break the comparison.
-    - Q1 proposes L238 → `migrate(db, upTo('016'))`. FD-34 committed exactly that as `890987d`, outside its list.
-    - PM consult 11 (`a48b873664a0f9556`, dispatched 07:15) rules on it → `.agents/PM/consult-11.md`.
-  - **FD-34:** implementer (`a6699a1328e6303d0`, 101K tokens) handed back DONE with six questions at 07:18
-    (`handback.md`).
-    - Six commits to `890987d`, including the 015 test fix. Gate exit 0: server 1276 | 3 todo, web 155, smoke 2.
-    - Its questions were forwarded to PM consult 11 at 07:19. The first: the money card does not pause (FD-27), against
-      FD-32's brief, FD-34's contract and FD-36 case 3.
-  - **Then:** each review (reviewer, opus, high; `review-brief.md`) may run before FD-30's merge. After that merge,
-    merge main in, and apply consult 10's diff-stat rule (§ 1).
-  - FD-31 follows FD-32's merge (both edit `services.ts`), with FD-33 beside it. PM consult 11 at FD-32's approval.
-  - Consult 10 also: FD-36 case 3 expects FD-32's callback offer (§11.1); FD-44 waits on FD-109; a fix 2 for FD-30
-    leaves its seams and `services.ts` alone.
-- PM consults 1–10: `.agents/PM/consult-{1..10}.md`. Each consult is a fresh PM.
+- **FD-32** (std, staff callbacks) and **FD-34** (std, the Playground). Both are on branches made from `task/fd-30`
+  at `d4b8104` (PM consult 10), and neither merges before FD-30.
+  - **The implementers:** FD-32's (304K tokens) handed back BLOCKED at 07:13, and FD-34's (101K) DONE with six questions
+    at 07:18 (`handback.md` in each). Both gates failed only on the 015 migration test, which applied later migrations.
+  - **PM consult 11** (07:28, `consult-11.md`):
+    - the fix (`890987d`, `upTo('016')`) is right, and lands in both branches;
+    - the money card never pauses (FD-27), so both tests stand, and three plan passages are amended;
+    - the seams are factories;
+    - the Playground's repeated greeting becomes FD-110 (M3a, std).
+  - **In flight:**
+    - **FD-32 review:** reviewer, opus, high (AGENT32R), dispatched 07:30, at `0372953`.
+      - `0372953` is my cherry-pick of `890987d`, with an equal blob.
+      - Brief `review-brief.md` (TIP `0372953`, MERGE none). Its gate is FD-32's.
+    - **FD-34 answers:** the implementer by SendMessage at 07:30, from `answers-brief.md`.
+      - Two test renames, and `invalid_request` red first.
+      - Then its review (`review-brief.md`, with TIP = the answers' last commit).
+  - At FD-32's verdict: PM consult 12 (the FD-33, FD-35 and FD-110 briefs). FD-31 follows FD-32's merge.
+  - After FD-30's merge: merge main into each, and apply consult 10's diff-stat rule (§ 1).
+- PM consults 1–11: `.agents/PM/consult-{1..11}.md`. Each consult is a fresh PM.
   - Plan amendments: `c451757`, `fa505f6`, `7c2b133`, `5bc2919`, `5997e1e`, `48a1c50`, `a867712`, `cf1917b`,
     `b477688` and `08bbb9c`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
@@ -98,7 +98,7 @@ Next steps:
 3. Full gate in `.claude/worktrees/gate`, under the gate lock, after every SEC merge and every 3–4 merges (last: see
    Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents, in the order and on the agents the PM sets. Re-read
-   each contract's file map against main first. In build: FD-30 review phase 2b, FD-32 and FD-34 (3 of 3 slots).
+   each contract's file map against main first. In build: FD-30 review 2b, FD-32 review, FD-34 answers (3 of 3).
    Ready next, in order:
    - On 2b APPROVED: FD-30's merge, then full gate 17.
    - FD-32's and FD-34's reviews as each hands back. Their merges come after FD-30's.
@@ -173,10 +173,11 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | done | 2026-11-10 18:03 | 2026-11-10 22:15 |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | review | 2026-11-11 02:43 | |
 | FD-31 | Waitlist and cancellation fill | todo | | |
-| FD-32 | Staff callbacks | active | 2026-11-11 06:39 | |
+| FD-32 | Staff callbacks | review | 2026-11-11 06:39 | |
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | todo | | |
 | FD-34 | Playground with step trace | active | 2026-11-11 06:39 | |
 | FD-35 | Today v1 | todo | | |
+| FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | todo | | |
 | FD-36 | Demo 1 flows end to end; milestone gate | todo | | |
 | FD-37 | Scenario editor with the @action picker | todo | | |
 | FD-38 | Guardrails screen | todo | | |
