@@ -2,6 +2,17 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-12 03:14
+From HANDOFF's Resume here, finished or replaced (full gate 21's line, FD-41 before its merge, the old Next line):
+- **Main is green: full gate 21 passed at 19:18** on `416e948`, FD-114's merge-in, whose code tree main `1e76553`
+  has (server 1439 passed | 3 todo in 119.16 s, tests 8, web 164). Full gate 20 (M3a): 15:29 on `3c9ee1a`.
+  - **FD-41** (teams, labels, routing, reply-time promises and callback hours, std, M3b): review APPROVED 02:57
+    (`review.md`; 11 of 12 plants, the held-out plant 6 missed; minors to Follow-ups). Close: the ready test green
+    8 of 8 (`close-green.log`), red under plant 6 by hand on its own assertion (`close-red.log`), committed
+    `722d045`; merge-in `b1cf9b3` (main `fc094cb`, FD-38; no conflict); close gate from 03:08 (`close-gate.sh` →
+    `close-gate.log`, shell `barqaa7ke`), which stands as full gate 22. Then the squash merge, then FD-94.
+- **Next:** FD-41 merges when its close gate passes, and FD-94 starts; the rest by the Queue above.
+
 ## Moved 2026-11-12 03:11 (2)
 From HANDOFF's Resume here, condensed there (the old Next line, the PM triggers, the 2026-11-11 merges, next step 4):
 - **Next:** FD-38 merges, then FD-41 closes and merges; FD-39 goes to review at its merge-in. Consult 26's trigger
