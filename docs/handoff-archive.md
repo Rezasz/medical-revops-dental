@@ -2,6 +2,27 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-12 02:47
+From HANDOFF's In flight and Decisions, condensed there (the stop entry, the FD-109 and FD-39 entries before the resumption, the standing-roles line):
+  - **Stopped 2026-11-11 ~19:43** on the account's weekly limit (every agent: 429, resets 2026-11-13 04:00 +04);
+    resumed by SendMessage 2026-11-12 02:45 (the user: "move ahead"). While stopped, FD-38's gate finished (exit
+    0, 19:44) and FD-109's plant runner finished (97 of 97 caught, 21:24).
+  - **FD-109** (the assistant's emergency path and the send gate, SEC, M3b): implement DONE 18:21 (`report.md`; 6
+    commits on `0a2c7d0`, tip `0b11d14`; 25 plants in `plants/emergency.plants.json`). Merge-in `5784dd4` (main
+    `82c6b13`: FD-42, the reshape, FD-113). SEC review from 19:10 (gp, opus, high, full, plants;
+    `a8dd17020375f9786`; `review-brief.md` filled) → `review.md`; up to 2 fix rounds at opus high. At its merge:
+    consultant 2's text E, then consultant 3's text M, go into `docs/demo-1.md`
+    (`.agents/consultant/consult-2.md`, `consult-3.md`).
+  - **FD-39** (knowledge documents and retrieval, std, M3b; the critical path to FD-40 and FD-43): implement from
+    19:25 (implementer, opus, high; `ab893e7599087bc91`) in `fd-39` from `d661ecd`; `brief.md` (original `.pm.md`;
+    20 of 25 plants listed) → `report.md`. Review: reviewer, opus, high. PM consult 26 at its hand-back.
+- 2026-11-11 00:37–16:25 · Standing roles (full lines: archive, "Moved 2026-11-11 19:02"). A fresh Opus xhigh PM per
+  consult decides what runs next, each agent's model and effort, and the rulings, and writes the briefs
+  (`.agents/PM/charter.md`, with its floors; the user, 00:36). A fresh Opus xhigh consultant decides what would
+  otherwise wait for the user (`.agents/consultant/charter.md`, log `decisions.md`; 05:45), renewed at 16:25 ("keep
+  deciding") until they say otherwise. Neither pushes, deploys, handles credentials, accounts or money, or relaxes a
+  hard rule, a gate or a floor.
+
 ## Moved 2026-11-12 02:45
 From HANDOFF's In flight, finished (2 h cap): the wave's load sampler:
   - Load sampler `bqkng4876` (19:27, 2 h cap): the real 5-agent wave, 1 s samples →

@@ -3,7 +3,7 @@ status: active
 phase: FD · M3b (the assistant); M3a done but its manual run (the LLM key)
 next: FD-39, FD-41, FD-38 implement ‖ FD-109 SEC review → FD-93, FD-44 · consult 26 briefs the next wave
 tests: main e9319af green (FD-115's review gate on 7a58b97, the same code tree) · server 1450 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 164/164 (2026-11-11 19:37) · last full gate 21 (19:18)
-updated: 2026-11-12 02:45 +04
+updated: 2026-11-12 02:47 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -33,27 +33,25 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 - **Main is green: full gate 21 passed at 19:18** on `416e948`, FD-114's merge-in, whose code tree main `1e76553`
   has (server 1439 passed | 3 todo in 119.16 s, tests 8, web 164). Full gate 20 (M3a): 15:29 on `3c9ee1a`.
 - **In flight** (4 of 5 build slots, back from 6 on the rate limit: FD-109's review, FD-39, FD-41's review, FD-38):
-  - **Stopped 2026-11-11 ~19:43** on the account's weekly limit (every agent: 429, resets 2026-11-13 04:00 +04);
-    resumed by SendMessage 2026-11-12 02:45 (the user: "move ahead"). While stopped, FD-38's gate finished (exit
-    0, 19:44) and FD-109's plant runner finished (97 of 97 caught, 21:24).
-  - **FD-109** (the assistant's emergency path and the send gate, SEC, M3b): implement DONE 18:21 (`report.md`; 6
-    commits on `0a2c7d0`, tip `0b11d14`; 25 plants in `plants/emergency.plants.json`). Merge-in `5784dd4` (main
-    `82c6b13`: FD-42, the reshape, FD-113). SEC review from 19:10 (gp, opus, high, full, plants;
-    `a8dd17020375f9786`; `review-brief.md` filled) → `review.md`; up to 2 fix rounds at opus high. At its merge:
-    consultant 2's text E, then consultant 3's text M, go into `docs/demo-1.md`
+  - **FD-109** (the assistant's emergency path and the send gate, SEC, M3b): implement DONE 18:21 (`report.md`;
+    tip `0b11d14` on `0a2c7d0`). Merge-in `5784dd4` (main `82c6b13`). SEC review from 19:10 (gp, opus, high;
+    `a8dd17020375f9786`; resumed 02:45): the implementer's 97 plants all caught (runner done 21:24); r1-r10, the
+    gate and `review.md` next; up to 2 fix rounds at opus high. At its merge: texts E then M into `docs/demo-1.md`
     (`.agents/consultant/consult-2.md`, `consult-3.md`).
   - **PM consult 25** (`a654f685f473ba203`, from 18:58; efficiency and the 6-slot queue): the queue from FD-113's
     merge, briefs for the new wave (FD-115 at least), the test-rig task, batching → `consult-25.md`.
   - **FD-39** (knowledge documents and retrieval, std, M3b; the critical path to FD-40 and FD-43): implement from
-    19:25 (implementer, opus, high; `ab893e7599087bc91`) in `fd-39` from `d661ecd`; `brief.md` (original `.pm.md`;
-    20 of 25 plants listed) → `report.md`. Review: reviewer, opus, high. PM consult 26 at its hand-back.
+    19:25 (implementer, opus, high; `ab893e7599087bc91`; resumed 02:45 at step 4, 2 commits) in `fd-39` from
+    `d661ecd`; `brief.md` (20 of 25 plants) → `report.md`. Review: reviewer, opus, high. PM consult 26 at its
+    hand-back.
   - **FD-41** (teams, labels, routing, reply-time promises and callback hours, std, M3b): implement DONE 19:41
     (`report.md`; `fafa92d`, `27a9131`, `46a1169` on `d661ecd`; gate 1446 passed | 3 todo, tests 8, web 178; live
     check done). Merge-in `d2a4782` (main `e9319af`, FD-115). Review from 19:43 (reviewer, sonnet, high;
     `ae835e8705ff1d640`; `review-brief.md` filled) → `review.md`.
-  - **FD-38** (the Guardrails screen, std, M3b): implement from 19:25 (implementer, opus, high;
-    `a6d8d19fbf39e8aac`) in `fd-38` from `d661ecd`; `brief.md` (15 of 19 plants; the try limit on
-    `@fastify/rate-limit`, 429 `rate_limited`) → `report.md`. Review: reviewer, sonnet, high.
+  - **FD-38** (the Guardrails screen, std, M3b): implement DONE_WITH_CONCERNS 02:46 (`report.md`: an added
+    contract field `team_key`, a copied English message, two widened helpers; `ab7b32e`, `67fab03`; gate 1450
+    passed | 3 todo, web 167). Merge-in `8261bd0` (FD-115). Review from 02:46 (reviewer, sonnet, high;
+    `aecc55236255fa454`) → `review.md`.
   - **PM consult 26** (`ad8bc0a3a3c1bd8e6`, from 19:40, resumed 02:45): briefs for FD-44, FD-40, FD-94 and FD-37,
     and a trigger table for the next merges within 5 slots → `consult-26.md`.
   - **Queue** (PM consult 25): FD-93 (SEC; gp, opus, high) takes FD-109's slot once FD-109 merges and its full
@@ -171,7 +169,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-112 | Tests hold on any date: freeze the clock where a test hands a fixed time | done | 2026-11-11 14:08 | 2026-11-11 15:14 |
 | FD-36 | Demo 1 flows end to end; milestone gate | done | 2026-11-11 12:23 | 2026-11-11 17:16 |
 | FD-37 | Scenario editor with the @action picker | todo | | |
-| FD-38 | Guardrails screen | active | 2026-11-11 19:25 | |
+| FD-38 | Guardrails screen | review | 2026-11-11 19:25 | |
 | FD-39 | Knowledge documents and retrieval | active | 2026-11-11 19:25 | |
 | FD-40 | Assistant setup screen and setup score | todo | | |
 | FD-41 | Teams, labels, routing, reply-time promises and callback hours | review | 2026-11-11 19:25 | |
@@ -280,12 +278,10 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   value or target id (FD-5 re-review minor 3: phone numbers written with separators pass the digit-run refusal).
 - FD-2's union merge keeps both sides of a list line silently: eyeball the barrel and registry diff at each merge
   (detail in the archive, "Moved 2026-11-11 16:02"; the union list is in the plan's Conventions, A3).
-- 2026-11-11 00:37–16:25 · Standing roles (full lines: archive, "Moved 2026-11-11 19:02"). A fresh Opus xhigh PM per
-  consult decides what runs next, each agent's model and effort, and the rulings, and writes the briefs
-  (`.agents/PM/charter.md`, with its floors; the user, 00:36). A fresh Opus xhigh consultant decides what would
-  otherwise wait for the user (`.agents/consultant/charter.md`, log `decisions.md`; 05:45), renewed at 16:25 ("keep
-  deciding") until they say otherwise. Neither pushes, deploys, handles credentials, accounts or money, or relaxes a
-  hard rule, a gate or a floor.
+- 2026-11-11 00:37–16:25 · Standing roles (full lines: archive, "Moved 2026-11-11 19:02"): a fresh Opus xhigh PM per
+  consult (`.agents/PM/charter.md`, with its floors; the user, 00:36), and a fresh Opus xhigh consultant who decides
+  in the user's place (`.agents/consultant/charter.md`; 05:45, renewed 16:25: "keep deciding"). Neither pushes,
+  deploys, handles credentials, accounts or money, or relaxes a hard rule, a gate or a floor.
 - 2026-11-11 18:21, 18:56 · The user, on the efficiency review (`.agents/PM/efficiency-2026-11-11.md`) and then the
   load measurement (its 18:30 update): build agents (implement, review, fix, re-review) run at high at most, with
   xhigh only for the PM and the consultant (FD-89 max); 6 build slots from FD-113's merge (3 until then), back to 5
