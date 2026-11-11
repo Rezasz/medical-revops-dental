@@ -2,6 +2,23 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 06:39
+From HANDOFF's FD-30 block, history:
+- **History.** The records are in `.agents/FD-30/` and `.agents/PM/`.
+- Implement 1 handed back BLOCKED at 04:09 (`report.md`), with 16 commits to `97f4fc8`. PM consult 8 changed gate
+  rule 3.
+- Implement 2 handed back PARTIAL at 05:02 (`implement2-handback.md`): five commits to `2c7e7ca`, gate green.
+- Review phase 1 handed back at 05:00 (`review-phase1.md`): F1–F6, and questions Q-a and Q-b.
+- Main was merged in as `45c3149` at 05:10 (`merge2-scan.log`): typecheck green, scan 12/12, 365 plants clean.
+- PM consult 9 ruled at 05:24 (`consult-9.md`):
+  - F1–F6 and Q5 go into fix 1, FD-30's SEC fix round 1. One round is left after it.
+  - E3 is amended, and FD-109 is added to M3b.
+- **Review phase 2a** finished at 05:44 (`review-phase2a-handback.md`).
+- It found no defect in implement 2's diff.
+- At `45c3149`: guardrails plants 28/28 and whatsapp plants 19/19 caught; probe 19 holds 27/27.
+- 2b's probes and its own-plant script are written.
+- The reviewer (`ad554e98345bd32ff`) is at 350K tokens, under the ~400K fallback line.
+
 ## Moved 2026-11-11 04:42
 From HANDOFF's Resume here, still current:
 Environment on the coding server (checked 2026-11-11 00:42):

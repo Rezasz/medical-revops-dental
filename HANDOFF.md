@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (inbox web, the assistant engine)
-next: FD-30 review phase 2b (= re-review 1) ‖ PM consult 10 → FD-30 merge, full gate 17 → FD-31/32/34 per consult 10
+next: FD-30 review phase 2b ‖ FD-32, FD-34 implement (from d4b8104) → FD-30 merge, full gate 17 → FD-32/34 reviews, merges → FD-31 ‖ FD-33
 tests: main · full gate 16 at cb973fc · server 1184 passed | 3 todo · web 146/146 · smoke 2/2 (2026-11-11 05:10)
-updated: 2026-11-11 06:12 +04
+updated: 2026-11-11 06:39 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -37,20 +37,8 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   - An alone run for the load exception is one run under the lock, with `--reporter=verbose` and `uptime` before and
     after. Its result stands.
 - **FD-30** (SEC, the Demo 1 path): worktree `fd-30` on `task/fd-30`; brief `brief.md`, checklist `tests.md`.
-  - **History.** The records are in `.agents/FD-30/` and `.agents/PM/`.
-    - Implement 1 handed back BLOCKED at 04:09 (`report.md`), with 16 commits to `97f4fc8`. PM consult 8 changed gate
-      rule 3.
-    - Implement 2 handed back PARTIAL at 05:02 (`implement2-handback.md`): five commits to `2c7e7ca`, gate green.
-    - Review phase 1 handed back at 05:00 (`review-phase1.md`): F1–F6, and questions Q-a and Q-b.
-    - Main was merged in as `45c3149` at 05:10 (`merge2-scan.log`): typecheck green, scan 12/12, 365 plants clean.
-    - PM consult 9 ruled at 05:24 (`consult-9.md`):
-      - F1–F6 and Q5 go into fix 1, FD-30's SEC fix round 1. One round is left after it.
-      - E3 is amended, and FD-109 is added to M3b.
-  - **Review phase 2a** finished at 05:44 (`review-phase2a-handback.md`).
-    - It found no defect in implement 2's diff.
-    - At `45c3149`: guardrails plants 28/28 and whatsapp plants 19/19 caught; probe 19 holds 27/27.
-    - 2b's probes and its own-plant script are written.
-    - The reviewer (`ad554e98345bd32ff`) is at 350K tokens, under the ~400K fallback line.
+  - **History:** implement 1 and 2, review phases 1 and 2a, and consult 9 are in `docs/handoff-archive.md`, under
+    "Moved 2026-11-11 06:39".
   - **Fix 1** (`ade1caa8393be8a61`, 255K tokens) handed back DONE at 06:10 (`fix1-handback.md`).
     - Eight commits to `d4b8104`: Q5 landed, F1–F6 fixed, nine plants (374 plants, all clean).
     - Gate exit 0: server 1262 passed | 3 todo, smoke 2/2, web 147/147.
@@ -60,13 +48,29 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
     - **Review phase 2b,** the reviewer by SendMessage at 06:12, at `d4b8104`.
       - Its verdict is also re-review 1. Hand-back → `review.md`.
       - CHANGES REQUIRED → fix 2, FD-30's last SEC round. A failed re-review 2 goes to the consultant (user away).
-    - **PM consult 10,** dispatched 06:12: the FD-31, FD-32 and FD-34 briefs, against `d4b8104`. Hand-back →
-      `.agents/PM/consult-10.md`.
+    - **PM consult 10** (`ae846bd7e24063b11`), dispatched 06:12: the FD-31, FD-32 and FD-34 briefs, against
+      `d4b8104`. Hand-back → `.agents/PM/consult-10.md`.
   - **On 2b APPROVED:** squash-merge FD-30, run the quick gate, then full gate 17 (a SEC merge). Then consult 10's
     dispatches.
-- PM consults 1–9: `.agents/PM/consult-{1..9}.md`. Each consult is a fresh PM.
-  - Plan amendments: `c451757`, `fa505f6`, `7c2b133`, `5bc2919`, `5997e1e`, `48a1c50`, `a867712`, `cf1917b` and
-    `b477688`.
+- **FD-32** (std, staff callbacks) and **FD-34** (std, the Playground).
+  - PM consult 10 (06:36, `consult-10.md`) starts both now, beside 2b, on branches made from `task/fd-30` at `d4b8104`.
+    Neither merges before FD-30.
+  - **FD-32:** implementer, opus, high (AGENT32), dispatched 06:39.
+    - Worktree `fd-32` on `task/fd-32`; brief `.agents/FD-32/brief.md`.
+    - Progress → `progress.md`; gate → `gate.log`. The report comes back as text → `report.md`.
+  - **FD-34:** implementer, opus, high (AGENT34), dispatched 06:39.
+    - Worktree `fd-34` on `task/fd-34`; brief `.agents/FD-34/brief.md`.
+    - The same files under `.agents/FD-34/`, and screenshots in `screens/`.
+  - Each implementer reads the plan from the main checkout. The briefs' line numbers are main's, and the branch
+    predates consults 9 and 10.
+  - **Then:** each review (reviewer, opus, high; `review-brief.md`) may run before FD-30's merge. After that merge,
+    merge main in, and apply consult 10's diff-stat rule (§ 1).
+  - FD-31 follows FD-32's merge (both edit `services.ts`), with FD-33 beside it. PM consult 11 at FD-32's approval.
+  - Consult 10 also: FD-36 case 3 expects FD-32's callback offer (§11.1); FD-44 waits on FD-109; a fix 2 for FD-30
+    leaves its seams and `services.ts` alone.
+- PM consults 1–10: `.agents/PM/consult-{1..10}.md`. Each consult is a fresh PM.
+  - Plan amendments: `c451757`, `fa505f6`, `7c2b133`, `5bc2919`, `5997e1e`, `48a1c50`, `a867712`, `cf1917b`,
+    `b477688` and `08bbb9c`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
   The orchestrator's quick and full gates do too.
 
@@ -79,9 +83,8 @@ A fresh PM rules on each of these, reading the charter, `state.md`, `decisions.m
 
 - **Merged.** The Tasks table marks each merged task done, and each merge commit's body has its report and quick gate.
   The list up to FD-99 is archived ("Moved 2026-11-11 01:46").
-  - 2026-11-11: FD-25 `a70ac70` (01:29), FD-98 `566bc91` (02:03), FD-101 `03b2a7d` (02:37, a fix while main was red),
-    FD-107 `10e2008` (02:57), FD-26 `25ffd2c` (03:44), FD-108 `8df70a5` (04:41) and FD-106 `cb973fc` (05:06).
-  - Since FD-108's merge, its two eligibility tests no longer take the load exception.
+  - 2026-11-11: FD-25 `a70ac70`, FD-98 `566bc91`, FD-101 `03b2a7d`, FD-107 `10e2008`, FD-26 `25ffd2c`, FD-108
+    `8df70a5` and FD-106 `cb973fc` (05:06).
   - Last full gate: 16, on `cb973fc`, green at 05:10 (`.agents/full-gate-16.log`): server 1184 passed | 3 todo, web
     146/146, smoke 2/2, with no timeout. Gate 15 (`03b2a7d`, 02:40) was green too.
   - Merges since gate 16: none.
@@ -98,10 +101,12 @@ Next steps:
 3. Full gate in `.claude/worktrees/gate`, under the gate lock, after every SEC merge and every 3–4 merges (last: see
    Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents, in the order and on the agents the PM sets. Re-read
-   each contract's file map against main first. In build: FD-30 review phase 2b, with PM consult 10 beside it.
+   each contract's file map against main first. In build: FD-30 review phase 2b, FD-32 and FD-34 (3 of 3 slots).
    Ready next, in order:
    - On 2b APPROVED: FD-30's merge, then full gate 17.
-   - Then FD-31, FD-32 and FD-34, as consult 10 rules. Then the rest by their dependencies. FD-89 runs last.
+   - FD-32's and FD-34's reviews as each hands back. Their merges come after FD-30's.
+   - Then FD-31 (after FD-32) beside FD-33; PM consult 11 at FD-32's approval. Then the rest by their dependencies.
+     FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-88 and FD-90–FD-107 (M7 added 22:58, `acaab2e`; M5 22:05, `7b5f2da`; M6 21:0x,
    `1145fce`); FD-89's is written at its dispatch. Dispatch orders for M3b, M4a, M4b, M5 and M6 are in the plan's
    notes; M7's is its contract order, never FD-83, FD-85 and FD-87 at once. Before FD-78: only `generate.test.ts`
@@ -171,9 +176,9 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | done | 2026-11-10 18:03 | 2026-11-10 22:15 |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | review | 2026-11-11 02:43 | |
 | FD-31 | Waitlist and cancellation fill | todo | | |
-| FD-32 | Staff callbacks | todo | | |
+| FD-32 | Staff callbacks | active | 2026-11-11 06:39 | |
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | todo | | |
-| FD-34 | Playground with step trace | todo | | |
+| FD-34 | Playground with step trace | active | 2026-11-11 06:39 | |
 | FD-35 | Today v1 | todo | | |
 | FD-36 | Demo 1 flows end to end; milestone gate | todo | | |
 | FD-37 | Scenario editor with the @action picker | todo | | |
