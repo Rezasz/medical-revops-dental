@@ -4412,6 +4412,32 @@ its stricter provider-import scan and the plant anchor `      stopping.abort();\
         the inbox's pause) holds the assistant's conversation, not a fixed safety text that goes through the gate as a
         reply. A missed emergency is the one failure with physical harm (FD-27's consultant, 2026-11-10 07:00); a
         repeated or false 911 costs one text and an urgent hand-off.
+    - *(Amended 2026-11-11, the user's consultant, consult 3: a code emergency while off, and repeated 911s.)* Two
+      changes, FD-109's items 8b and 8c, each its own commit after item 8's.
+      - **Off (8b).** While off, the turn also runs `detectInbound` over the input (code only; no model; nothing
+        identified). On an `emergency` hit it hands off with no message: Clinical, urgent, `via: 'card:emergency'`,
+        the note `HANDOFF_NOTES.emergency_off` (no message was sent), the assistant left off. Then the off branch runs
+        as above (a code opt-out recorded and confirmed, else the deferred opt-in), and the turn ends `handed_off`. No
+        other card acts while off. For the emergency only, this replaces rule 1's skip while off, E1's "only the
+        opt-out code check while off", and the "off is unchanged" above. `runDry` takes the same path and writes
+        nothing.
+      - **Repeats (8c).** In every state that sends the 911, the emergency card sends no second `emergency_911` while
+        the conversation holds one (either language, by the assistant) that reached the patient (delivery `sent`,
+        `delivered` or `read`) less than 60 minutes ago. The hand-off still runs (Clinical, urgent, the pause as
+        `handOff` does), with the note `HANDOFF_NOTES.emergency_repeat`, and the rest of E1's order is unchanged. A
+        blocked, failed or pending 911 does not count. A call is exempt (FD-64's amendment).
+      - **Tests.** `engine.test.ts` › "while off, a code emergency routes Clinical urgent with no text to the patient;
+        the assistant stays off" and › "a second emergency within the hour of a 911 gets the hand-off and no second
+        911; after the hour, or after a 911 that never reached the patient, the 911 again". F1's test: off, the
+        opt-in and a silent route to Clinical, outcome `handed_off`.
+      - **Plants** (`plants/emergency.plants.json`): the off branch does not route; the off route's note says the 911
+        was sent; the repeat check is removed; a failed 911 counts; a repeat skips the hand-off.
+      - **Why.** Off is staff's standing choice that the assistant does not write here (cadences skip it too), so
+        nothing is sent; but an emergency must reach a clinician, and an internal route breaks no promise to the
+        patient. The 911 is exempt from rule 7's cap (FD-109's decision 2), and its own text trips the detector
+        ("trouble breathing"): an email reply that quotes it, or keeps an emergency `Re:` subject, would trigger it
+        on every reply in a pause, and an auto-responder could return it with no bound. One an hour leaves the patient
+        a 911 message under an hour old after every emergency message, and every one still reaches Clinical.
   - **Tests.**
     - `optOutIntent.test.ts` › "finds opt-out sentences in English and Spanish and leaves ordinary ones alone" (hits:
       the brief's three; misses: "please don't stop sending me reminders", "Don't forget to text me the address", "No me
@@ -10726,6 +10752,9 @@ provider; FD-18's mirror; FD-30's engine with a scripted model; a frozen clock; 
   for a person transfers while open"; › "a money question offers callback times in voice wording and a spoken pick
   books it"; › "a prescription question ends with the goodbye after the hand-off"; › "a draft scenario hands off on
   voice and stores no draft"; › "the 21st assistant turn in a call is blocked and the call ends".
+- *(Amended 2026-11-11, the user's consultant, consult 3.)* FD-109's item 8c holds back a second `emergency_911` sent
+  within 60 minutes of one that reached the patient. A call is live, so a spoken one is never held back: FD-64 exempts
+  channel `voice` from that check. Test: `runner.test.ts` › "a second call within the hour of a 911 still speaks it".
 - `identity.test.ts` (FD-29's, F1): › "a caller ID on file links but does not verify"; › "last name and date of
   birth verify the call; the next call starts unverified"; › "a spoofed caller ID cannot read the patient's visits".
 - `finish.test.ts`: › "each outcome comes from the call's events and turns" (one case per outcome); › "an ended
