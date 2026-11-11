@@ -3423,7 +3423,8 @@ targets. The inbox (FD-24, FD-25), Today (FD-35), callbacks (FD-32) and exceptio
   `server/src/routes/teams.ts` (+test).
 - Modify: `server/src/practice/hours.ts` (+ test: business-time functions); `server/src/conversations/core.ts` (after
   each change that can move a promise — `recordInbound`, `recordOutbound`, `addDraft`, `settleDraft`,
-  `updateConversation`, `openOperationsItem` — call `recomputePromise` in the same transaction); `routes/index.ts`
+  `updateConversation`, `openOperationsItem`, and `addEvent` after a `handoff` event (PM consult 16) — call
+  `recomputePromise` in the same transaction); `routes/index.ts`
   (one line); `contracts/audit.ts` (one line each: `team.create` ['key'], `team.update` ['fields'], `team.members` [],
   `team.delete` [], `label.create` ['key'], `label.update` ['fields'], `label.delete` [], `promise_targets.update`
   ['fields']); `services.ts` and `main.ts` (start and stop the sweeper).
@@ -3443,7 +3444,8 @@ export function getPromiseTargets(db: Db): PromiseTargets;          // settings 
 export function setPromiseTargets(db: Db, t: PromiseTargets): void;
 export interface PromiseFacts { handed_off_at: IsoTime | null; last_staff_reply_at: IsoTime | null;
   oldest_unanswered_inbound_at: IsoTime | null; oldest_pending_draft_at: IsoTime | null; team_key: string | null;
-  explicit: { kind: 'callback' | 'due'; due_at: IsoTime } | null }   // recomputePromise reads these from messages and events
+  explicit: { kind: 'callback' | 'due'; due_at: IsoTime } | null; open_handoff_at: IsoTime | null }
+  // recomputePromise reads these from messages and events; open_handoff_at: PM consult 16
 export interface DerivedPromise { kind: PromiseKind; due_at: IsoTime }
 export function derivePromise(c: ConversationRow, facts: PromiseFacts, targets: PromiseTargets, p: PracticeProfile): DerivedPromise | null; // pure
 export function recomputePromise(db: Db, conversationId: number, now: Date): ConversationRow; // reads facts, writes the promise columns, one event when they change
@@ -3482,6 +3484,12 @@ export type LabelColor = (typeof LABEL_COLORS)[number];
     `urgent_first_reply` when the priority is `urgent`, `clinical_first_reply` when its team's key is `clinical`, else
     `first_reply`; after a staff reply, an inbound newer than the latest staff reply → `next_reply` from the oldest
     such inbound; otherwise → `resolution` from `handed_off_at`;
+  - (PM consult 16; spec §11.1 "the holding message and the 15-minute promise") the *unanswered hand-off* is the
+    earliest `handoff` event after the conversation's last resolution, its latest staff reply (one at or after the
+    hand-off answers it) and its latest `promise_set` event. A `patient` conversation whose assistant is active, with
+    an unanswered hand-off and no `assistant` event after it → `first_reply` from that hand-off, with the same three
+    targets (`open_handoff_at`). While the assistant is not active, `handed_off_at` is the earlier of the value above
+    and the unanswered hand-off, so a hand-off that pauses the assistant keeps one clock;
   - an `operations` item → kind `due`, at its creation plus the `exception` target;
   - an explicit promise (`setExplicitPromise`: a callback time, an item's due) replaces all of the above until it is
     replaced, cleared or the conversation is resolved. It is kept as a `promise_set` event (detail `{ kind, due_at }`, or
@@ -4983,7 +4991,9 @@ export function createOfferResponder(deps: AppDeps): ReplyResponder;      // FD-
   an unfiltered call). An entry qualifies when: its provider is null or the freed visit's; a slot of its type (FD-28's
   minutes) starting at the freed start fits inside the freed time and `isSlotAllowed` (FD-29) accepts it against fresh
   `get_availability` for that date and provider; its patient is not the one who cancelled, has a mobile on file, and has
-  no visit of that type on or before the freed date, and no SMS conversation at that mobile has the assistant `off`; its preferences don't rule the slot out (non-empty
+  no visit of that type on or before the freed date, and no SMS conversation at that mobile has the assistant not
+  active (`off`, or `paused` until a time not yet come: FD-14's `assistantActive` at the sweep's clock, checked each
+  time a round's candidates are ranked; PM consult 16); its preferences don't rule the slot out (non-empty
   `preferred_days` without that weekday, or a `preferred_from`–`preferred_to` window the slot is not inside); and no
   better-ranked candidate has the same mobile. Ranked (§6.7's order): emergency first → preferences that name the
   slot's day or time before none → the cancelled visit's type → needs this provider before "any" → insurance on file →
@@ -9947,6 +9957,14 @@ pause outreach".
   `entries` fill offers only its approved entries in every round (drop `fill.round === 1 &&` in `waitlist/fill.ts`,
   L340 at FD-31's tip), with › "a fill started from a proposal never texts a patient the card did not list, in any
   round".
+- (PM consult 16) Also decide before dispatch, both in `waitlist/` (FD-31's review, findings 4 and 6):
+  - An open offer answers any yes word even after an unrelated exchange, so a bare "ok" to the practice's answer
+    books (or, with `moves`, moves) the offered time. PM recommendation: once the practice has sent anything after
+    the offer, only an explicit yes (yes, yes please, take it, I'll take it, sí, sí por favor) answers it, and
+    "Is it with Marisol?" → answer → "yes" still books.
+  - A crash between a YES's claim and its settlement leaves the offer `accepted` and the fill `offering` for good.
+    PM recommendation: the sweep releases a claim older than the turn's limit plus a margin; the key
+    `waitlist_offer:<id>`, `ownAt` and Dentrix's `conflict` keep a re-YES from booking twice.
 
 **Schema** (`026_assistant_proposals.sql`): `assistant_proposals(id INTEGER PRIMARY KEY, user_key TEXT NOT NULL /*
 'staff:<id>' | 'owner' */, kind TEXT NOT NULL, args TEXT NOT NULL /* canonical JSON */, args_hash TEXT NOT NULL, preview
@@ -14714,7 +14732,9 @@ export function lifecycle(db: Db, now: Date): LifecycleStageView[];
   - `integrations/providers.ts`: the `mcp` line's `secrets`, if FD-70 has not already made it
     `['auth_header','webhook_secret']`.
   - `integrations/testing.ts`: the `openai` and `deepinfra` lines.
-  - `connectors/client.ts`, `connectors/registry.ts`: the allowed tools.
+  - `connectors/client.ts`, `connectors/registry.ts`: the allowed tools; and each caller's wait for the shared connect
+    honours that caller's own signal (PM consult 16: a Dentrix that accepts and never answers held Today's open time
+    for the 10 s `connectMs`; FD-35 races its own call meanwhile).
   - `connectors/safeFetch.ts`: the address fix.
   - `env.ts`: the four LLM variables become optional, and the superRefine goes.
   - `main.ts` and `services.ts`: `seedLlmFromEnv` before the first model call.
@@ -16665,6 +16685,9 @@ Cross-task facts found while writing the contracts above; each goes into the nam
     it back, and its emergency send goes out whichever is sent first: › "a START and an emergency in one message on a
     Sunday: the 911 goes out, whichever is sent first", red with plant 16
     (`.agents/FD-30/review-scratch/own-plants-2b.json`).
+  - (PM consult 16.) An emergency hand-off pauses the assistant for `AI_PAUSE_HOURS`; if Clinical never replies, its
+    `first_reply` promise drops when the pause runs out (FD-23's sweeper re-derives a lapsed pause). Decide whether
+    an unanswered urgent hand-off keeps its promise after the pause ends.
 - **FD-110** (PM consult 11, from FD-34's hand-back, Q2). M3a, std, after FD-30 and FD-34, no migration; FD-36 does not
   wait for it.
   - On a subject with a negative id, FD-30's dry run reads rule 8's greeting (`assistantSpokeBefore`) and rule 6's last
