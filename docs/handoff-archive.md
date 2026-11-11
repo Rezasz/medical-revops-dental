@@ -2,6 +2,17 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 14:08
+From HANDOFF's decisions log (its rulings are in the plan, `3a99255`, and `consult-18.md`):
+- 2026-11-11 13:10 · PM consult 18 (`consult-18.md`, plan `3a99255`): FD-111 and FD-36 each get a pre-review amendment,
+  then their reviews (FD-111 sonnet high, FD-36 opus high). N1 rule (b): Today's Needs row previews the patient's newest
+  message, in FD-111's amendment (which also pins `offers_out` with a NO); FD-36 drops its preview assertion, so the two
+  merge in either order. FD-36's Q2 (the e2e typecheck) is its amendment; Q1, Q3 and Q4 are accepted with contract
+  wording; Q5 goes to FD-58. `HOST` goes to FD-42; until then rigs stay up at most 25-30 minutes, with run-time secrets
+  and teardown proven with `lsof` and `curl` exit 7. Stale plants: the orchestrator re-anchors a broken or inert plant
+  with a red run and a `test(plants)` commit, while a plant missed on live code comes to a consult. The M3a gate's
+  commit is the later of the two merges.
+
 ## Moved 2026-11-11 13:16
 From HANDOFF's follow-ups (ruled by PM consult 18, rule b; FD-111's amendment 1 owns it):
 - 2026-11-11 · FD-35's re-review N1 (minor; `.agents/FD-35/rereview1.md`): on the engine path the Needs row previews

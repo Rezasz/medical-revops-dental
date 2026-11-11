@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (Today v1, the dry run, the waitlist fill)
-next: FD-111 review ‖ FD-36 review ‖ plants pre-run → merges in verdict order (the later one's merge-in gate is the full gate) → M3a gate plants from FD-111's merge
-tests: main · full gate 19 at c149caa (= 5606bb0's code) · server 1380 passed | 3 todo · web 161/161 · smoke 2/2 (2026-11-11 12:29)
-updated: 2026-11-11 13:21 +04
+next: FD-112 ‖ FD-111 fix 1 ‖ pre-run ‖ PM consult 20 → FD-112 review → merges FD-112, FD-36, FD-111 (full gate 20, the M3a full gate) → M3a gate plants
+tests: main RED since 13:00 (B1: core.test.ts 1 failed | 37 passed) · last full gate 19 at c149caa green (2026-11-11 12:29)
+updated: 2026-11-11 14:08 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -34,25 +34,33 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   `5606bb0` carries (`.agents/full-gate-19.log`: server 1380 passed | 3 todo, smoke 2, web 161).
   - An alone run for the load exception is one run under the lock, with `--reporter=verbose` and `uptime` before and
     after. Its result stands.
-- **In flight** (3 of 3 build agents: both reviews and the pre-run):
-  - **FD-111** (Today: the waitlist fill on each open-time gap): implement DONE at `f0c6a3b` (`report.md`); amendment 1
-    DONE at `c8aad1e` (13:20, `amend1-report.md`, checked: 2 commits, 5 files, `collapse` exported from
-    `inbox/queries.ts`; the Needs row previews the patient's newest message, and a NO leaves `offers_out` at 2). Main's
-    code has not moved (only `plants/staff.plants.json`, which moves no suite: ruling 7), so no merge-in. Review:
-    reviewer, sonnet, high (13:21, `ace26b3cddbdb5ff1`), `review-brief.md` filled (`c8aad1e` ×11, merge `none`) →
-    `review.md`.
-  - **FD-36** (Demo 1 end to end): implement DONE_WITH_CONCERNS at `a7dbbe6` (`report.md`), main merged in at `78b186a`;
-    amendment 1 DONE at `65f8e86` (13:18, `amend1-report.md`, checked: 2 commits, `tests/tsconfig.json` includes
-    `e2e/**/*.ts`, the type probe red then green, the orchestrator's `tests` typecheck exit 0; case 3 drops its preview
-    assertion). Review: reviewer, opus, high (13:19, `aa765f997fb89229e`), `review-brief.md` filled (`65f8e86` ×7) →
-    `review.md`; its gate runs in W at `65f8e86` under the lock, its 8 plants in `.claude/worktrees/fd36-plants`.
+- **In flight** (3 of 3 build agents: FD-112, FD-111's fix 1 and the pre-run; PM consult 20):
+  - **FD-112** (tests hold on any date; B1's fix and the clock sweep, PM consult 19): implementer, sonnet, high (14:08,
+    `a724c36c2636170ad`), in `.claude/worktrees/fd-112` on `task/fd-112` from main `9aa9dab` →
+    `.agents/FD-112/report.md`. B1: main has been red since 13:00 (`core.test.ts:232` pauses until the fixed
+    `2026-11-11T09:00:00.000Z` on the real clock; `.agents/M3a/b1-confirm.log`). It freezes that test's clock, commits
+    the probe `server/test/clock-shift.mjs` (`CLOCK_SHIFT_TO`, `NODE_OPTIONS=--import`), runs every package at
+    2027-12-19 with canaries, and freezes each test that fails there (cap 15 tests or 8 files). Never FD-111's two Today
+    test files; tell it FD-42's files if FD-42 starts. Then its review (reviewer, sonnet, high; `review-brief.md`,
+    `{{TIP}}` ×7, `{{MERGE}}` ×2).
+  - **FD-111** (Today's waitlist fill): review APPROVED at `c8aad1e` (13:48, `review.md`). Fix 1 (PM consult 19: its
+    plants 4 and 6, one routes test) by SendMessage to its amendment implementer (14:08, `ad35dd952208a5a05`,
+    `fix1-brief.md`) → `fix1-report.md`; then re-review 1 by SendMessage to its reviewer (`ace26b3cddbdb5ff1`,
+    `rereview1-brief.md`, `{{FIX_TIP}}` ×7, `{{MERGE}}` ×2).
+  - **FD-36** (Demo 1 end to end): review APPROVED at `65f8e86` (13:46, `review.md`); M1 accepted (8 of 8 plants that
+    change behaviour), M2 to FD-62. Waits for FD-112's merge. Its merge-in: a quick gate under the lock, plus
+    `tests/e2e/demo1.test.ts` once at 2027-12-19 with the probe; a failure there is its fix round (opus, high).
+  - **PM consult 20** (14:08, `a83601812fde42840`): FD-42's brief, with `HOST` (consult 18) and FD-110's minors m1-m5 if
+    it touches `assistant/engine.ts` or `playground/sessions.ts`. FD-42 starts in the pre-run's slot when the pre-run
+    ends, and merges only after the M3a gate.
   - **M3a plants pre-run** (at `426a769`, PM consult 17): 10 files done, 248 of 250 caught; `staff`'s 2 stale plants
     were re-anchored in main's `0b1a076` (PM consult 18, ruling 9: runner 13 of 13 caught; each alone failed on its own
     assertion; logs `.agents/M3a/plants-fix*.log`; the throwaway worktree removed). Resumed at 13:20 as `bj0i37qeq`
     (skips `done` files) → `.agents/M3a/plants-pre.log`. Left: migrations, channels, connectors, crm, passwords, mock.
     Pause: `touch .agents/M3a/plants-pre.pause`; resume: rerun `bash .agents/M3a/plants-pre.sh` in the background.
-  - Watchdog `bdvjed67e` (12:25, cap 17:25): the task numbers in `.agents/watch.list` (now 36 and 111), a 45-minute stall
-    each. Edit the list as tasks start and merge; restart it after a session restart.
+  - Watchdog `bdvjed67e` (12:25, cap 17:25): the task numbers in `.agents/watch.list` (empty at 13:49: both tasks wait
+    on PM consult 19), a 45-minute stall each. Edit the list as tasks start and merge; restart it after a session
+    restart.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
 - **Next** (PM consults 17 and 18; the done part of consult 16's list is in the archive, "Moved 2026-11-11 13:01"):
   - The M3a gate (PM consult 17, plan `29c5fe2`): at FD-111's merge, stop the pre-run, re-point `plants-pre` and add
@@ -60,8 +68,11 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
     and run both, a file at a time each, no lock → `.agents/FD-36/milestone-gate.log`. At FD-36's merge: the full
     gate under the lock, and log `git diff --quiet <plants commit> <merged> -- server web plants package.json
     pnpm-lock.yaml pnpm-workspace.yaml`; if it fails, every plants file runs again on the merged commit.
-  - The M3a milestone gate runs once FD-36 and FD-111 have merged; FD-42 starts at FD-36's merge and merges only
-    after that gate.
+  - Merge order (PM consult 19): FD-112, then FD-36, then FD-111. FD-112's review gate is main's quick gate if main's
+    code has not moved. FD-111's merge-in is full gate 20, the M3a full gate, and FD-111's merge is the gate's commit:
+    the M3a plants run on it directly (`plants-pre` re-pointed, plus `plants-b`), so the tree-equality check is not
+    needed. A plant row `broken: baseline red` is a clock suspect: to FD-112's report or a consult, never a re-anchor.
+    FD-42 merges only after the M3a gate.
 - PM consults 1–17: `.agents/PM/consult-{1..17}.md`. Each consult is a fresh PM.
   - Plan amendments: `git log --oneline -- docs/superpowers/plans/` (latest `29c5fe2`, PM consult 17).
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
@@ -165,7 +176,8 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-34 | Playground with step trace | done | 2026-11-11 06:39 | 2026-11-11 09:59 |
 | FD-35 | Today v1 | done | 2026-11-11 09:59 | 2026-11-11 12:22 |
 | FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | done | 2026-11-11 09:59 | 2026-11-11 11:40 |
-| FD-111 | Today: the waitlist fill on each open-time gap | review | 2026-11-11 12:31 | |
+| FD-111 | Today: the waitlist fill on each open-time gap | fix | 2026-11-11 12:31 | |
+| FD-112 | Tests hold on any date: freeze the clock where a test hands a fixed time | active | 2026-11-11 14:08 | |
 | FD-36 | Demo 1 flows end to end; milestone gate | review | 2026-11-11 12:23 | |
 | FD-37 | Scenario editor with the @action picker | todo | | |
 | FD-38 | Guardrails screen | todo | | |
@@ -283,11 +295,10 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   - It never pushes, deploys, handles credentials, accounts or money, or relaxes a gate or the PM's floors. Those still
     wait for the user.
   - Each ruling is logged with its cost and how to reverse it, for the user's review.
-- 2026-11-11 13:10 · PM consult 18 (`consult-18.md`, plan `3a99255`): FD-111 and FD-36 each get a pre-review amendment,
-  then their reviews (FD-111 sonnet high, FD-36 opus high). N1 rule (b): Today's Needs row previews the patient's newest
-  message, in FD-111's amendment (which also pins `offers_out` with a NO); FD-36 drops its preview assertion, so the two
-  merge in either order. FD-36's Q2 (the e2e typecheck) is its amendment; Q1, Q3 and Q4 are accepted with contract
-  wording; Q5 goes to FD-58. `HOST` goes to FD-42; until then rigs stay up at most 25-30 minutes, with run-time secrets
-  and teardown proven with `lsof` and `curl` exit 7. Stale plants: the orchestrator re-anchors a broken or inert plant
-  with a red run and a `test(plants)` commit, while a plant missed on live code comes to a consult. The M3a gate's
-  commit is the later of the two merges.
+- 2026-11-11 14:03 · PM consult 19 (`consult-19.md`, plan `2d77b63`): B1 is FD-112 (std, test-only): `core.test.ts`'s
+  event-log test freezes its clock at 2026-11-10T10:00Z; a committed probe (`server/test/clock-shift.mjs`) runs every
+  package at 2027-12-19 with a canary each, and each test failing there freezes its clock by its file's own idiom (cap
+  15 tests or 8 files, then a consult). Merge order FD-112 → FD-36 → FD-111; FD-111's merge-in is full gate 20 and the
+  M3a full gate. FD-36's M1 is accepted, M2 goes to FD-62; FD-111's plants 4 and 6 go into its fix round now. The
+  first-sweep gap goes to FD-60. FD-42 may start in the pre-run's slot (brief by consult 20). Every review gains a clock
+  check (plan A3 and A4 land with FD-112's merge).
