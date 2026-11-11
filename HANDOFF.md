@@ -3,7 +3,7 @@ status: active
 phase: FD · M3a, the Demo 1 path (Today v1, the dry run, the waitlist fill)
 next: M3a plants ‖ FD-42 review → fix 1 ‖ consultant 2 and PM consult 22 → FD-109 and FD-113 at the plants' ends → FD-42 merge → FD-114 or FD-39
 tests: full gate 20 (M3a) green at 3c9ee1a (= 035fc9f's code) · server 1384 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 161/161 (2026-11-11 15:29)
-updated: 2026-11-11 16:14 +04
+updated: 2026-11-11 16:18 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -36,10 +36,11 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   lock, with `--reporter=verbose` and `uptime` before and after. Its result stands.
 - **In flight** (3 of 3 build slots: FD-42, and the M3a gate's plants on two worktrees):
   - **FD-42** (assistant test suites, M3b): review APPROVED at the merge-in `f0dd175` (16:07, `review.md`: plants 32
-    of 32, gate green (server 1410 | 3 todo), every check passes). Fix 1 (16:08, `a341ccd9220800dfb`; a fresh
-    implementer, opus, high, because the first is at 226K): F-Q2 (= N1, null usage counts only for model turns) and
-    F-4 (= m1, a halted case logs its time), `fix1-brief.md` → `fix1-report.md`. Then a scoped re-review by its
-    reviewer resumed (301K), with plants and the gate. It merges after the M3a gate. Minors m2-m5 are in Follow-ups.
+    of 32, gate green). Fix 1 DONE at `c903175` (16:17, `fix1-report.md`; verified: `86b5bef` F-Q2 and `c903175`
+    F-4, trailers, only `runner.ts` and its test, reds in `fix1-red.log`). Its note: a plain STOP calls the
+    classifier, so it is not code-only (F-Q2's example was loose; A10 is right). Re-review 1 (16:18, its reviewer
+    resumed at 301K): `rereview1-brief.md` (merge `none`; plants p1-p6 plus the review's runner plants; gate 1411 |
+    3 todo expected) → `rereview1.md`. It merges after the M3a gate.
   - **The M3a gate's plants** (PM consults 17 and 19), from 15:31 on FD-111's merge `035fc9f`, the gate's commit, no
     lock: `bash .agents/M3a/plants-gate.sh <worktree> 035fc9f <files…>` per worktree (resumable; pause with `touch
     .agents/M3a/plants-gate.pause`) → `.agents/FD-36/milestone-gate.log`, per-file `.agents/M3a/gate-<file>.log`.
@@ -172,7 +173,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-39 | Knowledge documents and retrieval | todo | | |
 | FD-40 | Assistant setup screen and setup score | todo | | |
 | FD-41 | Teams, labels, routing, reply-time promises and callback hours | todo | | |
-| FD-42 | Test cases and suites | fix | 2026-11-11 14:33 | |
+| FD-42 | Test cases and suites | review | 2026-11-11 14:33 | |
 | FD-43 | Language switch gated by detector coverage and a passing suite | todo | | |
 | FD-93 | Guardrail lexicon pass (FD-27 carry-overs) | todo | | |
 | FD-109 | Emergency path: the classifier behind a code card; the 911 past rule 3's conversion and the reply cap | todo | | |
