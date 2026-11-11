@@ -108,4 +108,5 @@ export const ANY_USER: readonly ApiRoute[] = [
   'DELETE /api/playground/sessions/:id',
   'GET /api/callbacks/hours',
   'GET /api/callbacks',
+  'GET /api/today',
 ];

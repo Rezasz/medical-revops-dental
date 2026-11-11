@@ -7,6 +7,7 @@ import { PlaygroundPage } from '../features/playground';
 import { SchedulePage } from '../features/schedule';
 import { SettingsPage } from '../features/settings';
 import { StaffPage } from '../features/staff';
+import { TodayPage } from '../features/today';
 
 export interface RouteDef {
   pattern: string;
@@ -29,6 +30,7 @@ export const ADMIN_ROUTES: RouteDef[] = [
   { pattern: '/settings/schedule', title: 'Schedule', render: () => <SchedulePage /> },
   { pattern: '/audit', title: 'Audit log', render: () => <AuditLogPage /> },
   { pattern: '/playground', title: 'Playground', render: () => <PlaygroundPage /> },
+  { pattern: '/today', title: 'Today', render: () => <TodayPage /> },
 ];
 
 export const STAFF_ROUTES: RouteDef[] = [
@@ -38,4 +40,5 @@ export const STAFF_ROUTES: RouteDef[] = [
   { pattern: '/patients/:id', title: 'Patient', back: '/patients', render: (p) => <PatientPage id={p.id ?? ''} /> },
   { pattern: '/settings', title: 'Setup & settings', render: () => <SettingsPage /> },
   { pattern: '/playground', title: 'Playground', render: () => <PlaygroundPage /> },
+  { pattern: '/today', title: 'Today', render: () => <TodayPage /> },
 ];

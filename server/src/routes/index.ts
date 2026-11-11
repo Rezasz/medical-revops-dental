@@ -16,6 +16,7 @@ import { gateRoutes } from './gate.js';
 import { inboxRoutes } from './inbox.js';
 import { playgroundRoutes } from '../playground/routes.js';
 import { callbackRoutes } from '../callbacks/routes.js';
+import { todayRoutes } from '../today/routes.js';
 
 export type RouteModule = (app: FastifyInstance, deps: AppDeps) => Promise<void>;
 
@@ -37,4 +38,5 @@ export const ROUTE_MODULES: readonly RouteModule[] = [
   inboxRoutes,
   playgroundRoutes,
   callbackRoutes,
+  todayRoutes,
 ];

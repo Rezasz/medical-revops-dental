@@ -26,8 +26,8 @@ export interface SessionView {
 /** How the app shows a signed-in user. Rights are the server's to enforce; this only picks pages and labels. */
 export function sessionView(me: MeResponse): SessionView {
   const role = navRoleOf(me.user);
-  // Both roles land on Patients until the inbox screen arrives.
-  const home = '/patients';
+  // Every role lands on Today (FD-35).
+  const home = '/today';
   if (me.user.kind === 'owner') return { role, home, name: me.name ?? 'Owner', roleLabel: 'Owner (break-glass)' };
   return { role, home, name: me.name ?? '', roleLabel: role === 'admin' ? 'Admin' : 'Staff' };
 }

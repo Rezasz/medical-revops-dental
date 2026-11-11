@@ -1,0 +1,156 @@
+import type { TodayBooking, TodayGap, TodayNeed, TodayOpenTime } from '@contracts';
+import { describe, expect, it } from 'vitest';
+import {
+  bookedTile,
+  bookingLine,
+  callbackTime,
+  countdown,
+  eyebrow,
+  gapLine,
+  greeting,
+  handledTile,
+  hm,
+  openTimeTile,
+  sinceLabel,
+  summaryLine,
+  waitingTile,
+} from './model';
+
+// Phoenix is UTC−7 all year.
+const phx = (date: string, time: string): string => new Date(`${date}T${time}:00-07:00`).toISOString();
+const MIN = 60_000;
+const TUE_9 = phx('2026-11-10', '09:00');
+const MON_CLOSE = phx('2026-11-09', '16:30');
+
+const promise = (state: TodayNeed['promise']['state'], left: number, dueInMinutes = left): TodayNeed['promise'] => ({
+  kind: 'first_reply',
+  due_at: new Date(Date.parse(TUE_9) + dueInMinutes * MIN).toISOString(),
+  state,
+  business_minutes_left: left,
+});
+const clock = (elapsedMinutes: number, open = true) => ({ serverNow: Date.parse(TUE_9), elapsedMs: elapsedMinutes * MIN, open });
+
+const gap = (start: string, end: string, minutes: number, fill: TodayGap['fill'] = null, block_kind: TodayGap['block_kind'] = 'hygiene'): TodayGap => ({
+  start,
+  end,
+  minutes,
+  block_kind,
+  fill,
+});
+const openTime = (providers: TodayGap[][]): { ok: true; value: TodayOpenTime } => ({
+  ok: true,
+  value: {
+    minutes: providers.flat().reduce((n, g) => n + g.minutes, 0),
+    providers: providers.map((gaps, i) => ({ provider_id: `prov_${i}`, name: `Provider ${i}`, minutes: gaps.reduce((n, g) => n + g.minutes, 0), gaps })),
+  },
+});
+
+describe('today model', () => {
+  it('countdown text: minutes left, at risk, overdue', () => {
+    expect(countdown(promise('on_track', 12), clock(0))).toEqual({ text: '12m left', tone: 'ok' });
+    // It counts down while the office is open, a minute at a time (half a minute still reads the whole one).
+    expect(countdown(promise('on_track', 12), clock(0.5))).toEqual({ text: '12m left', tone: 'ok' });
+    expect(countdown(promise('on_track', 12), clock(3))).toEqual({ text: '9m left', tone: 'ok' });
+    // Business minutes stop while the office is closed.
+    expect(countdown(promise('on_track', 12), clock(3, false))).toEqual({ text: '12m left', tone: 'ok' });
+    // At risk is amber: as the server said, or once five minutes or fewer are left.
+    expect(countdown(promise('at_risk', 4), clock(0))).toEqual({ text: '4m left', tone: 'warn' });
+    expect(countdown(promise('on_track', 7), clock(2))).toEqual({ text: '5m left', tone: 'warn' });
+    // Overdue is red and counts the minutes past the due time.
+    expect(countdown(promise('breached', 0, -4), clock(0))).toEqual({ text: 'Overdue 4m', tone: 'danger' });
+    expect(countdown(promise('breached', 0, -70), clock(0))).toEqual({ text: 'Overdue 1h 10m', tone: 'danger' });
+    expect(countdown(promise('at_risk', 2), clock(5))).toEqual({ text: 'Overdue 3m', tone: 'danger' });
+    expect(countdown(promise('on_track', 130), clock(0))).toEqual({ text: '2h 10m left', tone: 'ok' });
+  });
+
+  it('tile lines leave out zero parts', () => {
+    const at = { since: MON_CLOSE, now: TUE_9 };
+    expect(handledTile({ ...at, handled: { conversations: 48, by_assistant: 41 } })).toEqual({ value: '85%', line: 'of 48 conversations since 4:30 PM yesterday' });
+    expect(handledTile({ ...at, handled: { conversations: 1, by_assistant: 1 } })).toEqual({ value: '100%', line: 'of 1 conversation since 4:30 PM yesterday' });
+    expect(handledTile({ ...at, handled: { conversations: 0, by_assistant: 0 } })).toEqual({ value: '—', line: 'No conversations since 4:30 PM yesterday' });
+
+    const booked = (total: number, from_waitlist: number, moved: number) => bookedTile({ ...at, booked: { items: [], total, from_waitlist, moved } });
+    expect(booked(5, 2, 1)).toEqual({ value: '5', line: '2 from the waitlist · 1 moved' });
+    expect(booked(5, 0, 1)).toEqual({ value: '5', line: '1 moved' });
+    expect(booked(5, 2, 0)).toEqual({ value: '5', line: '2 from the waitlist' });
+    expect(booked(3, 0, 0)).toEqual({ value: '3', line: 'since 4:30 PM yesterday' });
+
+    expect(waitingTile({ needs: { items: [], total: 4, at_risk: 2 } })).toEqual({ value: '4', line: '2 reply promises at risk', tone: 'danger' });
+    expect(waitingTile({ needs: { items: [], total: 4, at_risk: 1 } })).toEqual({ value: '4', line: '1 reply promise at risk', tone: 'danger' });
+    expect(waitingTile({ needs: { items: [], total: 4, at_risk: 0 } })).toEqual({ value: '4', line: 'All on track' });
+
+    const offering = { id: 1, state: 'offering' as const, offers_out: 6 };
+    const filled = { id: 2, state: 'filled' as const, offers_out: 0 };
+    expect(openTimeTile({ open_time: openTime([[gap('10:40', '11:40', 60, offering), gap('13:00', '13:40', 40, filled)], [gap('15:00', '15:30', 30)]]) })).toEqual({
+      value: '2h 10m',
+      line: '3 gaps · 6 waitlist offers out',
+    });
+    expect(openTimeTile({ open_time: openTime([[gap('10:40', '11:40', 60)], [gap('15:00', '15:30', 30)]]) })).toEqual({ value: '1h 30m', line: '2 gaps' });
+    expect(openTimeTile({ open_time: openTime([[gap('10:40', '11:40', 60)]]) })).toEqual({ value: '1h', line: '1 gap' });
+    expect(openTimeTile({ open_time: openTime([]) })).toEqual({ value: '0m', line: 'No open time left today' });
+    expect(openTimeTile({ open_time: { ok: false, code: 'no_pms' } })).toEqual({ value: '—', line: "Dentrix isn't connected" });
+    expect(openTimeTile({ open_time: { ok: false, code: 'timeout' } })).toEqual({ value: '—', line: "Dentrix didn't answer" });
+
+    const summary = (by_assistant: number, total: number) => summaryLine({ ...at, handled: { conversations: 50, by_assistant }, needs: { items: [], total, at_risk: 0 } });
+    expect(summary(41, 2)).toBe('Your assistant handled 41 conversations since 4:30 PM yesterday. 2 need a person.');
+    expect(summary(1, 1)).toBe('Your assistant handled 1 conversation since 4:30 PM yesterday. 1 needs a person.');
+    expect(summary(0, 0)).toBe('Your assistant handled 0 conversations since 4:30 PM yesterday. Nothing needs a person.');
+  });
+
+  it('greeting and since label by the practice clock (yesterday, a weekday, today)', () => {
+    expect(greeting(phx('2026-11-10', '06:00'), 'Wren')).toEqual({ salutation: 'Good morning', name: 'Wren' });
+    expect(greeting(phx('2026-11-10', '11:59'), 'Wren')).toEqual({ salutation: 'Good morning', name: 'Wren' });
+    expect(greeting(phx('2026-11-10', '12:00'), 'Wren')).toEqual({ salutation: 'Good afternoon', name: 'Wren' });
+    expect(greeting(phx('2026-11-10', '16:59'), null)).toEqual({ salutation: 'Good afternoon', name: null });
+    expect(greeting(phx('2026-11-10', '17:00'), null)).toEqual({ salutation: 'Good evening', name: null });
+    // 23:30 in Phoenix is already the next day in UTC: still the evening.
+    expect(greeting(phx('2026-11-10', '23:30'), null)).toEqual({ salutation: 'Good evening', name: null });
+
+    expect(sinceLabel(MON_CLOSE, TUE_9)).toBe('4:30 PM yesterday');
+    expect(sinceLabel(phx('2026-11-13', '16:30'), phx('2026-11-16', '08:00'))).toBe('4:30 PM Friday');
+    expect(sinceLabel(phx('2026-11-10', '16:30'), phx('2026-11-10', '20:00'))).toBe('4:30 PM');
+    // A long closure reads its date.
+    expect(sinceLabel(phx('2026-11-02', '16:30'), TUE_9)).toBe('4:30 PM, Nov 2');
+
+    expect(eyebrow(phx('2026-11-10', '06:45'), { state: 'before_open', opens_at: phx('2026-11-10', '07:30'), closes_at: null })).toBe(
+      'Tuesday, Nov 10 · Office opens 7:30',
+    );
+    expect(eyebrow(TUE_9, { state: 'open', opens_at: null, closes_at: phx('2026-11-10', '16:30') })).toBe('Tuesday, Nov 10 · Open until 4:30');
+    expect(eyebrow(phx('2026-11-14', '10:00'), { state: 'closed', opens_at: phx('2026-11-16', '07:30'), closes_at: null })).toBe(
+      'Saturday, Nov 14 · Closed · opens Mon 7:30',
+    );
+  });
+
+  it('2h 10m from minutes', () => {
+    expect(hm(130)).toBe('2h 10m');
+    expect(hm(61)).toBe('1h 1m');
+    expect(hm(60)).toBe('1h');
+    expect(hm(600)).toBe('10h');
+    expect(hm(59)).toBe('59m');
+    expect(hm(0)).toBe('0m');
+  });
+
+  it('rows read the gap with its fill, the booking and the callback time', () => {
+    expect(gapLine(gap('10:40', '11:40', 60, { id: 1, state: 'offering', offers_out: 3 }))).toEqual({
+      when: '10:40–11:40 · 60 min',
+      kind: 'Hygiene',
+      fill: 'Offered to 3 on the waitlist',
+    });
+    expect(gapLine(gap('13:20', '13:50', 30, { id: 2, state: 'filled', offers_out: 0 }, 'emergency_reserve'))).toEqual({
+      when: '1:20–1:50 · 30 min',
+      kind: 'Emergency block',
+      fill: 'Filled',
+    });
+    expect(gapLine(gap('15:00', '16:00', 60, { id: 3, state: 'unfilled', offers_out: 0 }, 'restorative')).fill).toBe('Unfilled');
+    expect(gapLine(gap('15:00', '16:00', 60, null, 'major_production'))).toEqual({ when: '3:00–4:00 · 60 min', kind: 'Major production', fill: null });
+
+    const visit = { appointment_id: 'apt_t1', label: 'Tue, Nov 17 at 9:00 AM with Dr. Quill Vantor', type_label: 'Cleaning' };
+    const booking: TodayBooking = { conversation_id: 7, at: TUE_9, patient_name: 'Nadia Orvel', channel: 'sms', visit, rescheduled: false, via: 'Recall' };
+    expect(bookingLine(booking)).toEqual({ who: 'Nadia Orvel', what: 'Cleaning, Tue, Nov 17 at 9:00 AM with Dr. Quill Vantor', meta: 'SMS · Recall' });
+    expect(bookingLine({ ...booking, rescheduled: true })).toEqual({ who: 'Nadia Orvel', what: 'Moved to Tue, Nov 17 at 9:00 AM with Dr. Quill Vantor', meta: 'SMS · Recall' });
+    expect(bookingLine({ ...booking, patient_name: null, visit: null, via: null })).toEqual({ who: 'A patient', what: 'Visit booked', meta: 'SMS' });
+    expect(bookingLine({ ...booking, visit: null, rescheduled: true, channel: null })).toEqual({ who: 'Nadia Orvel', what: 'Visit moved', meta: 'Recall' });
+
+    expect(callbackTime({ at: phx('2026-11-10', '14:00') })).toBe('2:00 PM');
+  });
+});

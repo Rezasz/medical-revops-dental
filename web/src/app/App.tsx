@@ -15,7 +15,7 @@ function Routes() {
   const path = usePathname();
   const split = useMediaQuery(DESK_SPLIT_QUERY);
   const view = me ? sessionView(me) : null;
-  const home = view?.home ?? '/patients';
+  const home = view?.home ?? '/today';
   const routes = view?.role === 'staff' ? STAFF_ROUTES : ADMIN_ROUTES;
   const match = routes
     .map((r) => ({ r, params: matchPath(r.pattern, path) }))

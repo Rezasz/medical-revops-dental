@@ -83,13 +83,21 @@ export function setPromiseTargets(db: Db, t: PromiseTargets): void {
 // ───────────── deriving the promise ─────────────
 
 export interface PromiseFacts {
-  /** when the conversation was last handed to people: the assistant left `on`, or the conversation was reopened */
+  /**
+   * The start of the chain while the assistant is not active: when it last left `on`, or the conversation was reopened,
+   * or the unanswered hand-off when that is earlier.
+   */
   handed_off_at: IsoTime | null;
   last_staff_reply_at: IsoTime | null;
   oldest_unanswered_inbound_at: IsoTime | null;
   oldest_pending_draft_at: IsoTime | null;
   team_key: string | null;
   explicit: { kind: 'callback' | 'due'; due_at: IsoTime } | null;
+  /**
+   * The unanswered hand-off (PM consult 16): the earliest `handoff` event after the last resolution, the latest staff
+   * reply and the latest `promise_set`. Null when there is none, or when an `assistant` event came after it.
+   */
+  open_handoff_at: IsoTime | null;
 }
 
 export interface DerivedPromise {
@@ -138,7 +146,13 @@ export function derivePromise(
 
   if (facts.oldest_pending_draft_at) push('approval', facts.oldest_pending_draft_at, targets.approval);
 
-  if (c.kind === 'patient' && !assistantActive(c, now.toISOString())) {
+  const active = assistantActive(c, now.toISOString());
+  if (c.kind === 'patient' && active && facts.open_handoff_at !== null) {
+    // A hand-off that left the assistant on (the money card, a media message, a draft): a person still owes the patient
+    // a first reply (spec §11.1).
+    push('first_reply', facts.open_handoff_at, firstReplyTarget(c.priority, facts.team_key, targets));
+  }
+  if (c.kind === 'patient' && !active) {
     const handed = facts.handed_off_at ?? c.created_at;
     const replied = facts.last_staff_reply_at !== null && facts.last_staff_reply_at >= handed;
     if (!replied) {
@@ -163,8 +177,13 @@ const STAFF_AUTHORS = "('staff', 'break_glass', 'business_phone')";
 /** Reads the facts derivePromise needs from the conversation's messages and events. */
 function readFacts(db: Db, c: ConversationRow, now: Date): PromiseFacts {
   const events = db
-    .prepare("SELECT id, at, type, detail FROM conversation_events WHERE conversation_id = ? AND type IN ('assistant', 'status', 'reopened', 'promise_set') ORDER BY id")
+    .prepare(
+      "SELECT id, at, type, detail FROM conversation_events WHERE conversation_id = ? AND type IN ('assistant', 'status', 'reopened', 'promise_set', 'handoff') ORDER BY id",
+    )
     .all(c.id) as { id: number; at: IsoTime; type: string; detail: string }[];
+  const reply = db
+    .prepare(`SELECT id, created_at FROM conversation_messages WHERE conversation_id = ? AND direction = 'out' AND author_kind IN ${STAFF_AUTHORS} AND (delivery IS NULL OR delivery NOT IN ('blocked', 'failed')) ORDER BY id DESC LIMIT 1`)
+    .get(c.id) as { id: number; created_at: IsoTime } | undefined;
 
   // One pass over the events, in order.
   let inactiveSince: IsoTime | null = null; // when the assistant last left `on`
@@ -172,9 +191,19 @@ function readFacts(db: Db, c: ConversationRow, now: Date): PromiseFacts {
   let resolved = false;
   let reopenedAt: IsoTime | null = null;
   let explicit: PromiseFacts['explicit'] = null;
+  // The unanswered hand-off, and whether an `assistant` event came after it.
+  let handoffAt: IsoTime | null = null;
+  let assistantSinceHandoff = false;
   for (const e of events) {
     const d = parseJson<EventDetail>(e.detail, {});
-    if (e.type === 'assistant') {
+    if (e.type === 'handoff') {
+      // A staff reply at or after a hand-off's time answers it, so only a later hand-off is still open.
+      if (handoffAt === null && (reply === undefined || e.at > reply.created_at)) {
+        handoffAt = e.at;
+        assistantSinceHandoff = false;
+      }
+    } else if (e.type === 'assistant') {
+      if (handoffAt !== null) assistantSinceHandoff = true;
       // A pause that had ended by now means the assistant was back on: this change hands the conversation over afresh.
       if (inactiveSince !== null && pauseEnds !== null && pauseEnds <= e.at) inactiveSince = null;
       pauseEnds = null;
@@ -195,6 +224,7 @@ function readFacts(db: Db, c: ConversationRow, now: Date): PromiseFacts {
       if (d.to === 'resolved') {
         resolved = true;
         explicit = null; // an explicit promise ends with the conversation
+        handoffAt = null; // and so does a hand-off: a reopen does not bring it back
       } else {
         if (resolved) reopenedAt = e.at;
         resolved = false;
@@ -204,6 +234,8 @@ function readFacts(db: Db, c: ConversationRow, now: Date): PromiseFacts {
       if (resolved) reopenedAt = e.at;
       resolved = false;
     } else if (e.type === 'promise_set') {
+      // A callback's pick sets one and its outcome clears one: either way the hand-off before it is settled.
+      handoffAt = null;
       if (d.kind === 'callback' || d.kind === 'due') {
         if (typeof d.due_at === 'string') explicit = { kind: d.kind, due_at: d.due_at };
       } else if (d.kind === null) {
@@ -216,10 +248,8 @@ function readFacts(db: Db, c: ConversationRow, now: Date): PromiseFacts {
   // that began without the assistant) counts from its creation.
   let handed: IsoTime | null = inactiveSince ?? (assistantActive(c, now.toISOString()) ? null : c.created_at);
   if (reopenedAt !== null && (handed === null || reopenedAt > handed)) handed = reopenedAt;
-
-  const reply = db
-    .prepare(`SELECT id, created_at FROM conversation_messages WHERE conversation_id = ? AND direction = 'out' AND author_kind IN ${STAFF_AUTHORS} AND (delivery IS NULL OR delivery NOT IN ('blocked', 'failed')) ORDER BY id DESC LIMIT 1`)
-    .get(c.id) as { id: number; created_at: IsoTime } | undefined;
+  // A hand-off that then pauses the assistant keeps one clock, from the hand-off rather than the pause a moment later.
+  if (handed !== null && handoffAt !== null && handoffAt < handed) handed = handoffAt;
   const inbound = db
     .prepare("SELECT created_at FROM conversation_messages WHERE conversation_id = ? AND direction = 'in' AND id > ? ORDER BY id LIMIT 1")
     .get(c.id, reply?.id ?? 0) as { created_at: IsoTime } | undefined;
@@ -236,6 +266,7 @@ function readFacts(db: Db, c: ConversationRow, now: Date): PromiseFacts {
     oldest_pending_draft_at: draft.at,
     team_key: team?.key ?? null,
     explicit,
+    open_handoff_at: assistantSinceHandoff ? null : handoffAt,
   };
 }
 

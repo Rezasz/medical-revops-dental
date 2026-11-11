@@ -7,15 +7,16 @@ describe('navigation', () => {
     const admin = navFor('admin');
     // The Growth section has no items until later tasks add theirs, so it is left out.
     expect(admin.map((g) => g.section.id)).toEqual(['workspace', 'assistant', 'practice']);
-    expect(admin.map((g) => g.items.map((i) => i.path))).toEqual([['/inbox', '/patients'], ['/playground'], ['/staff', '/settings', '/settings/schedule', '/audit']]);
+    expect(admin.map((g) => g.items.map((i) => i.path))).toEqual([['/today', '/inbox', '/patients'], ['/playground'], ['/staff', '/settings', '/settings/schedule', '/audit']]);
     const staff = navFor('staff');
     expect(staff.map((g) => g.section.id)).toEqual(['workspace', 'assistant', 'practice']);
-    expect(staff.map((g) => g.items.map((i) => i.path))).toEqual([['/inbox', '/patients'], ['/playground'], ['/settings']]);
+    expect(staff.map((g) => g.items.map((i) => i.path))).toEqual([['/today', '/inbox', '/patients'], ['/playground'], ['/settings']]);
     for (const role of ['admin', 'staff'] as const) {
       for (const g of navFor(role)) for (const item of g.items) expect(item.roles).toContain(role);
     }
     expect(NAV_SECTIONS.map((s) => s.id)).toEqual(['workspace', 'growth', 'assistant', 'practice']);
-    // The Inbox leads its section and is the one item that carries the waiting count.
+    // Today leads Workspace for both roles; the Inbox is the one item that carries the waiting count.
+    for (const role of ['admin', 'staff'] as const) expect(navFor(role)[0]?.items[0]?.path, role).toBe('/today');
     expect(NAV_ITEMS.filter((i) => i.badge).map((i) => i.path)).toEqual(['/inbox']);
     for (const gone of ['/leads', '/my-leads', '/reports', '/playbooks']) {
       expect(NAV_ITEMS.map((i) => i.path), gone).not.toContain(gone);

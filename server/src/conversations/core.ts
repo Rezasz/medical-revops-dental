@@ -116,8 +116,18 @@ function writeEvent(db: Db, conversationId: number, type: string, detail: EventD
 
 /** Appends an event of a later task's own type. Runs in the caller's transaction; the detail is checked, never stored if it holds text. */
 export function addEvent(db: Db, conversationId: number, type: string, detail: EventDetail, actor: Actor, at: IsoTime = nowIso()): EventRow {
-  needConversation(db, conversationId);
-  return writeEvent(db, conversationId, type, detail, actor, at);
+  if (type !== 'handoff') {
+    needConversation(db, conversationId);
+    return writeEvent(db, conversationId, type, detail, actor, at);
+  }
+  // A hand-off owes the patient a first reply even when the assistant stays on (PM consult 16), so the promise is
+  // recomputed with the event, in the same transaction.
+  return write(db, () => {
+    needConversation(db, conversationId);
+    const event = writeEvent(db, conversationId, type, detail, actor, at);
+    recomputePromise(db, conversationId, new Date(at));
+    return event;
+  });
 }
 
 export function listEvents(db: Db, conversationId: number): EventRow[] {

@@ -221,7 +221,8 @@ describe('event text', () => {
     updateConversation(db, c.id, { team_id: team.id }, { kind: 'assistant' });
     addEvent(db, c.id, 'handoff', { team: 'front_desk', via: 'card:money' }, { kind: 'assistant' });
     const texts = listTimeline(db, c.id, { limit: 50 }).timeline.filter((e) => e.type === 'event').map((e) => e.text);
-    expect(texts).toEqual(['Conversation started', 'Moved to Front desk']);
+    // The hand-off with the assistant on owes a first reply (PM consult 16): its promise event reads; the hand-off does not.
+    expect(texts).toEqual(['Conversation started', 'Moved to Front desk', 'Promise set: first reply']);
   });
 
   it('reads names from the rows', () => {
