@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (inbox web, the assistant engine)
-next: FD-30 review 2b ‖ FD-34 re-review 1 ‖ FD-33 implement → FD-30 merge, gate 17 → FD-32 merge → FD-34 merge → FD-31 ‖ FD-33 review → FD-35
+next: FD-30 review 2b ‖ FD-34 re-review 1 ‖ FD-33 review → FD-30 merge, gate 17 → FD-32 merge → FD-34 merge → FD-33 merge → FD-31 → FD-35
 tests: main · full gate 16 at cb973fc · server 1184 passed | 3 todo · web 146/146 · smoke 2/2 (2026-11-11 05:10)
-updated: 2026-11-11 08:27 +04
+updated: 2026-11-11 08:37 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -65,8 +65,11 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
       - **Re-review 1:** the reviewer `aa2ddc8aece0887da` (262K), resumed at 08:22 with `rereview1-brief.md`
         (FIX_TIP `8686018`): a live check and 22 plants. I save its text as `rereview1.md`.
   - **Next:**
-    - **FD-33** (seed, std): implementer, sonnet, high (AGENT33), dispatched 08:27 in `.claude/worktrees/fd-33` on
-      `task/fd-33`, from `47c9f10` (`brief.md`). It merges after FD-32. Then its review (sonnet, high).
+    - **FD-33** (seed, std) in `.claude/worktrees/fd-33` on `task/fd-33`, from `47c9f10`. It merges after FD-32.
+      - The implementer (sonnet, high) was DONE at 08:36: `994d3ab`, 10 tests red-first, gate green (server 1301 |
+        3 todo, web 147, smoke 2). See `report.md`.
+      - **Review:** reviewer, sonnet, high (AGENT33R), dispatched 08:37, at `994d3ab`. Brief `review-brief.md`; its
+        report goes to `review.md`.
     - FD-31 follows FD-32's merge;
     - FD-35 follows FD-31's merge;
     - FD-110 follows FD-34's merge.
@@ -105,7 +108,7 @@ Next steps:
 3. Full gate in `.claude/worktrees/gate`, under the gate lock, after every SEC merge and every 3–4 merges (last: see
    Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents, in the order and on the agents the PM sets. Re-read
-   each contract's file map against main first. In build: FD-30 review 2b, FD-34 re-review 1, FD-33 implement (3 of 3).
+   each contract's file map against main first. In build: FD-30 review 2b, FD-34 re-review 1, FD-33 review (3 of 3).
    Ready next, in order:
    - On 2b APPROVED: FD-30's merge, then full gate 17.
    - FD-32's and FD-34's reviews as each hands back. Their merges come after FD-30's.
@@ -181,7 +184,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | review | 2026-11-11 02:43 | |
 | FD-31 | Waitlist and cancellation fill | todo | | |
 | FD-32 | Staff callbacks | review | 2026-11-11 06:39 | |
-| FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | active | 2026-11-11 08:27 | |
+| FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | review | 2026-11-11 08:27 | |
 | FD-34 | Playground with step trace | review | 2026-11-11 06:39 | |
 | FD-35 | Today v1 | todo | | |
 | FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | todo | | |
