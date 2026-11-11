@@ -49,9 +49,13 @@ const looksLapsed = (data: DentrixDataset, today: string): DentrixDataset['patie
 const ds: DentrixDataset = generateDentrixDataset({ seed: SEED, today: TODAY });
 
 describe('generateDentrixDataset', () => {
+  // FD-113: one generation per test, so each stays well inside the timeout on a loaded machine
   it('is deterministic for a seed and a date', () => {
     const again = generateDentrixDataset({ seed: SEED, today: TODAY });
     expect(again).toEqual(ds);
+  });
+
+  it('is not the same dataset for another seed', () => {
     const other = generateDentrixDataset({ seed: SEED + 1, today: TODAY });
     expect(other).not.toEqual(ds);
     expect(other.patients.map((p) => p.last_name)).not.toEqual(ds.patients.map((p) => p.last_name));
@@ -404,14 +408,12 @@ describe('generateDentrixDataset', () => {
     expect(new Set(ds.incomplete_notes.map((n) => n.appointment_id)).size).toBe(ds.incomplete_notes.length);
   });
 
-  it('holds up on a weekend anchor and another seed', () => {
-    for (const today of ['2026-11-14', '2026-11-15', '2027-01-01']) {
-      const d = generateDentrixDataset({ seed: 3, today });
-      expect(() => DentrixDatasetSchema.parse(d)).not.toThrow();
-      expect(d.patients.filter((p) => p.recall_due !== null && p.recall_due < today)).toHaveLength(200);
-      expect(d.incomplete_notes.length).toBeGreaterThanOrEqual(3);
-      expect(d.treatment_plans.filter((t) => t.status === 'open').length).toBeGreaterThanOrEqual(40);
-    }
+  it.each(['2026-11-14', '2026-11-15', '2027-01-01'])('holds up on a weekend anchor and another seed: %s', (today) => {
+    const d = generateDentrixDataset({ seed: 3, today });
+    expect(() => DentrixDatasetSchema.parse(d)).not.toThrow();
+    expect(d.patients.filter((p) => p.recall_due !== null && p.recall_due < today)).toHaveLength(200);
+    expect(d.incomplete_notes.length).toBeGreaterThanOrEqual(3);
+    expect(d.treatment_plans.filter((t) => t.status === 'open').length).toBeGreaterThanOrEqual(40);
   });
 });
 
@@ -794,6 +796,10 @@ describe('visit history before the window (FD-91)', () => {
     const again = generateDentrixDataset({ seed: SEED, today: TODAY });
     expect(HISTORY.length).toBeGreaterThan(0);
     expect(again.appointments.filter(isHistory)).toEqual(HISTORY);
+  });
+
+  it('another seed gives another history', () => {
+    expect(HISTORY.length).toBeGreaterThan(0);
     const other = generateDentrixDataset({ seed: SEED + 1, today: TODAY });
     expect(other.appointments.filter(isHistory)).not.toEqual(HISTORY);
   });
@@ -876,26 +882,27 @@ describe('lapsed patients (FD-95)', () => {
     }
   });
 
-  it('the same seed picks the same lapsed patients on another date', () => {
-    // The draw order and each patient's day offset depend on the seed alone; whether a patient is eligible depends on
-    // the window, so another date keeps most of the picks, not every one.
-    const first = new Set(lapsed.map((p) => p.id));
-    const created = (id: string): string => (ds.patients.find((p) => p.id === id) as { created_at: string }).created_at.slice(0, 10);
-    for (const today of ['2026-11-17', '2026-12-01']) {
-      const later = generateDentrixDataset({ seed: SEED, today });
-      const picked = looksLapsed(later, today);
-      expect(picked, today).toHaveLength(30);
-      const shared = picked.filter((p) => first.has(p.id));
-      expect(shared.length, `${today} shares the first date's picks`).toBeGreaterThanOrEqual(10);
-      // a patient created long enough ago keeps the same day offset
-      const settled = shared.filter((p) => gap(created(p.id), TODAY) >= 1030);
-      expect(settled.length).toBeGreaterThan(0);
-      for (const p of settled) {
-        const before = lapsed.find((q) => q.id === p.id) as { last_visit: string | null };
-        expect(gap(p.last_visit as string, today), `${p.id} offset`).toBe(gap(before.last_visit as string, TODAY));
-      }
+  // The draw order and each patient's day offset depend on the seed alone; whether a patient is eligible depends on
+  // the window, so another date keeps most of the picks, not every one.
+  const first = new Set(lapsed.map((p) => p.id));
+  const created = (id: string): string => (ds.patients.find((p) => p.id === id) as { created_at: string }).created_at.slice(0, 10);
+
+  it.each(['2026-11-17', '2026-12-01'])('the same seed picks the same lapsed patients on another date: %s', (today) => {
+    const later = generateDentrixDataset({ seed: SEED, today });
+    const picked = looksLapsed(later, today);
+    expect(picked, today).toHaveLength(30);
+    const shared = picked.filter((p) => first.has(p.id));
+    expect(shared.length, `${today} shares the first date's picks`).toBeGreaterThanOrEqual(10);
+    // a patient created long enough ago keeps the same day offset
+    const settled = shared.filter((p) => gap(created(p.id), TODAY) >= 1030);
+    expect(settled.length).toBeGreaterThan(0);
+    for (const p of settled) {
+      const before = lapsed.find((q) => q.id === p.id) as { last_visit: string | null };
+      expect(gap(p.last_visit as string, today), `${p.id} offset`).toBe(gap(before.last_visit as string, TODAY));
     }
-    // a different seed picks other people
+  });
+
+  it('a different seed picks other people', () => {
     const other = generateDentrixDataset({ seed: SEED + 1, today: TODAY });
     expect(looksLapsed(other, TODAY).filter((p) => first.has(p.id)).length).toBeLessThan(10);
   });
@@ -910,5 +917,20 @@ describe('invented names', () => {
       expect(n).toMatch(/^[A-Z][a-z]+$/);
       expect(reserved).not.toContain(n.toLowerCase());
     }
+  });
+});
+
+describe('the whole generated dataset is pinned (FD-113)', () => {
+  const PINS: ReadonlyArray<readonly [number, string, string]> = [
+    [20261110, '2026-11-10', 'c17e08571aea99bf77bf177033d32e1bdc925b570da8e59b2772f9aaae7d6882'],
+    [20261110, '2026-11-14', '5c37eaf11acefe55b3018b5473f0525fd1a4a65987d5fa612f43625fe5c12330'],
+    [20261110, '2026-11-15', '9cde64274fe26606e5d0449448212bb6484cb66aff8a37d95ab8444dddb73a76'],
+    [20261110, '2026-12-01', 'e61b5282fd6933f6b529594a21d40c542054cc7a0359a4c910c34118a319026d'],
+    [20261110, '2027-01-01', 'a08af198ff21e0d880070def439ae6e6edea1f1467b5b18605dc57266265f4da'],
+    [3, '2026-11-14', 'e38a78a4db16c90822240311e71c6954eb0875ef7637a8844c2b1ac2d4a06f00'],
+  ];
+  it.each(PINS)('seed %i on %s hashes to its pin', (seed, today, pin) => {
+    const hash = createHash('sha256').update(JSON.stringify(generateDentrixDataset({ seed, today }))).digest('hex');
+    expect(hash).toBe(pin);
   });
 });

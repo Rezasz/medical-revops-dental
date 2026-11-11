@@ -800,7 +800,11 @@ function buildHistory(
   /** Open days of [lo, hi] nearest the target first, the target's own (or next open) day before any other. */
   const openDaysNear = (target: string, lo: string, hi: string, drift: number): string[] => {
     const days: string[] = [];
-    for (let d = lo; d <= hi; d = addDays(d, 1)) if (isOpenDay(d) && Math.abs(daysBetween(target, d)) <= drift) days.push(d);
+    // Only the days within `drift` of the target can pass the test below, so the walk starts and ends there
+    // (it used to walk all of [lo, hi], which is most of the generator's time). ISO dates compare as text.
+    const from = addDays(target, -drift);
+    const to = addDays(target, drift);
+    for (let d = lo > from ? lo : from; d <= hi && d <= to; d = addDays(d, 1)) if (isOpenDay(d)) days.push(d);
     const first = days.find((d) => d >= target);
     const distance = (d: string): number => Math.abs(daysBetween(target, d));
     return days.sort((a, b) => (a === first ? -1 : b === first ? 1 : 0) || distance(a) - distance(b) || a.localeCompare(b));
