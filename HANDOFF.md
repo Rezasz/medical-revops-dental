@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3b (the assistant); M3a done but its manual run (the LLM key)
-next: FD-39 review → merge → FD-37, FD-40 ‖ FD-94 implement ‖ FD-44, FD-93 implement (SEC)
-tests: main 5b5e219 green (full gate 23 on 4eb6e19, FD-109's fix 1, the same code tree) · server 1489 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 181
-updated: 2026-11-12 03:50 +04
+next: FD-94's close (merge main in, gate, squash) → PM consult 27 ‖ FD-37, FD-40 implement ‖ FD-44, FD-93 implement (SEC)
+tests: main acadd40 green (full gate 24 on 4b646d8, FD-39's close, the same code tree) · server 1512 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 184
+updated: 2026-11-12 03:53 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -30,9 +30,9 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
 `<stage>-handback.md`; the implement stage drops the prefix.
-- **Main is green: full gate 23 passed at 03:34** on `4eb6e19`, FD-109's fix 1, whose code tree main `223c84c` has
-  (server 1489 passed | 3 todo, tests 8, web 181). Full gate 22: 03:12 on `b1cf9b3`.
-- **In flight** (4 of 5 build slots: FD-39's and FD-94's reviews, FD-44 and FD-93 implementing):
+- **Main is green: full gate 24 passed at 03:52** on `4b646d8`, FD-39's close, whose code tree main `acadd40`
+  has (server 1512 passed | 3 todo, tests 8, web 184). Full gate 23: 03:34 on `4eb6e19`.
+- **In flight** (4 of 5 build slots: FD-44, FD-93, FD-37 and FD-40 implementing; FD-94's close is the orchestrator's):
   - **FD-44** (the workflow engine and scheduler: claims, audience preview, batch caps; SEC, M4): implement
     from 03:37 (gp, opus, high; `ad9726578fc6f4d5d`) in `fd-44` from `5b5e219`; `brief.md` (original `.pm.md`)
     → `report.md`. It splits at ~150K context before step 8 (PM consult 26, ruling 3). Review: gp, opus, high,
@@ -40,29 +40,29 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   - **FD-93** (the guardrail lexicon pass, FD-27's carry-overs; SEC, M3b): implement from 03:37 (gp, opus,
     high; `ad13a69589ec9493d`) in `fd-93` from `5b5e219`; `brief.md` (consult 26 refreshed its neighbours;
     original `.pm.md`) → `report.md`. Review: gp, opus, high, full, with plants.
-  - **FD-39** (knowledge documents and retrieval, std, M3b; the critical path to FD-40 and FD-43): review
-    APPROVED 03:48 (`review.md`; 24 of 25 plants, the held-out plant 8 missed; minors to Follow-ups). Close:
-    the ready test green 9 of 9 and red under plant 8 by hand (`close-{green,red}.log`), committed `f1d94f7`;
-    merge-in `4b646d8` (main `53b81a2`: FD-41, FD-109; no conflict); close gate from 03:50 (`close-gate.sh` →
-    `close-gate.log`, shell `b9596hor2`), which stands as full gate 24. Then the squash merge
-    (`squash-msg.txt`), then FD-37 and FD-40.
-  - **FD-94** (macros, std, M3b): implement DONE 03:38 (`report.md`; tip `7ffbc29` on `ca052a2`; migration
-    021; FD-41's m1 and m2 in their own commits; gate 1497 passed | 3 todo, web 194). Merge-in `417e1ba`
-    (FD-109). Review from 03:39 (reviewer, sonnet, high; `a62cb27dcdf6330fc`; it plants m2, proved only live)
-    → `review.md`. At its merge, to Follow-ups: consult 26's `readablePhone` item (`consult-26.md` § 3) and
-    the report's note 8 (`macros` in `RESET_TABLES` or `KEEP_TABLES` with FD-85 and FD-87).
-  - **Queue** (PM consult 26, `.agents/PM/consult-26.md`; 5 slots): FD-94 started at FD-41's merge, FD-44 and
-    FD-93 at FD-109's. FD-39's merge → FD-37 and FD-40 (implementer, sonnet, high, each). Reviews: FD-94, FD-40,
-    FD-37 reviewer, sonnet, high; FD-44, FD-93 gp, opus, high, full, with plants. Priority at a free slot: FD-44 >
-    FD-37 > FD-40 > FD-93 > FD-94. Never together: FD-37 with FD-39 or FD-45. Nav order: Setup, Scenarios,
-    Knowledge, Guardrails, Playground, Tests. If the weekly limit bites again, hold FD-93 and FD-94. Consult 27 at
-    FD-40's or FD-44's implement hand-back, or at the fourth merge from FD-41 on.
+  - **FD-94** (macros, std, M3b): review APPROVED 03:52 (`review.md`; 15 of 16 plants, p1 inert; m2's live
+    pair fails under its plant; minors f1-f3). Close: merge main (`acadd40`, FD-39) in, gate there, squash.
+    Its merge is the fourth from FD-41 on: PM consult 27. To Follow-ups then: f1-f3, consult 26's
+    `readablePhone` item (`consult-26.md` § 3) and the report's note 8 (`macros` in `RESET_TABLES` or
+    `KEEP_TABLES` with FD-85 and FD-87).
+  - **FD-37** (the Scenarios screen, std, M3b): implement from 03:53 (implementer, sonnet, high; `aaaf5501a0d9b1911`) in
+    `fd-37` from `acadd40`; `brief.md` (original `.pm.md`) → `report.md`. The dispatch adds FD-39's review M4
+    (a tab is current on its path and below) and FD-41's m3 (the Who-handles-what chips open its
+    `/assistant/scenarios/:key`). Review: reviewer, sonnet, high.
+  - **FD-40** (the assistant's setup screen and setup score, std, M3b): implement from 03:53 (implementer,
+    sonnet, high; `a21b27357190f9e8d`) in `fd-40` from `acadd40`; `brief.md` (original `.pm.md`) → `report.md`. Review:
+    reviewer, sonnet, high.
+  - **Queue** (PM consult 26, `.agents/PM/consult-26.md`; 5 slots): its wave is all started. Reviews: FD-40,
+    FD-37 reviewer, sonnet, high; FD-44, FD-93 gp, opus, high, full, with plants. Never together: FD-37 with
+    FD-45. Nav order: Setup, Scenarios, Knowledge, Guardrails, Playground, Tests. If the weekly limit bites
+    again, hold FD-93. PM consult 27 at FD-94's merge (the fourth from FD-41 on): the next wave and the fifth
+    slot.
   - Watchdog `b4r1fztby` (02:45, cap 5 h): `bash .agents/watchdog.sh` wakes on a 45-minute stall of a task in
-    `.agents/watch.list` (`39`, `94`, `44`, `93`). Edit the list as tasks start and merge; restart it after a
+    `.agents/watch.list` (`94`, `44`, `93`, `37`, `40`). Edit the list as tasks start and merge; restart it after a
     restart or at its cap.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
-- **Next:** FD-39 merges after its review, then FD-37 and FD-40 start; FD-94, FD-44 and FD-93 implement. The rest by
-  the Queue above.
+- **Next:** FD-94's close (merge main in, gate, squash), then PM consult 27 (the next wave, the fifth slot, the
+  minors it holds); FD-37, FD-40, FD-44 and FD-93 implement. The rest by the Queue above.
 - PM consults 1–23: `.agents/PM/consult-N.md`. Plan amendments: `git log --oneline -- docs/superpowers/plans/`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
   The orchestrator's quick and full gates do too.
@@ -77,7 +77,7 @@ reading the charter, `state.md`, `decisions.md` and the last consult file.
   - 2026-11-12: FD-38 `fc094cb` (03:05) on its review gate at `8261bd0`; FD-41 `ca052a2` (03:13) on its close gate
     at `b1cf9b3`, full gate 22.
   - 2026-11-12: FD-109 `223c84c` (03:36) on gate 23 at `4eb6e19`, the same code tree; then texts E and M in
-    `docs/demo-1.md` (`5b5e219`).
+    `docs/demo-1.md` (`5b5e219`). FD-39 `acadd40` (03:52) on its close gate at `4b646d8`, full gate 24.
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -166,10 +166,10 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-111 | Today: the waitlist fill on each open-time gap | done | 2026-11-11 12:31 | 2026-11-11 15:30 |
 | FD-112 | Tests hold on any date: freeze the clock where a test hands a fixed time | done | 2026-11-11 14:08 | 2026-11-11 15:14 |
 | FD-36 | Demo 1 flows end to end; milestone gate | done | 2026-11-11 12:23 | 2026-11-11 17:16 |
-| FD-37 | Scenario editor with the @action picker | todo | | |
+| FD-37 | Scenario editor with the @action picker | active | 2026-11-12 03:53 | |
 | FD-38 | Guardrails screen | done | 2026-11-11 19:25 | 2026-11-12 03:05 |
-| FD-39 | Knowledge documents and retrieval | review | 2026-11-11 19:25 | |
-| FD-40 | Assistant setup screen and setup score | todo | | |
+| FD-39 | Knowledge documents and retrieval | done | 2026-11-11 19:25 | 2026-11-12 03:52 |
+| FD-40 | Assistant setup screen and setup score | active | 2026-11-12 03:53 | |
 | FD-41 | Teams, labels, routing, reply-time promises and callback hours | done | 2026-11-11 19:25 | 2026-11-12 03:13 |
 | FD-42 | Test cases and suites | done | 2026-11-11 14:33 | 2026-11-11 17:25 |
 | FD-43 | Language switch gated by detector coverage and a passing suite | todo | | |
@@ -287,14 +287,10 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   deploys, handles credentials, accounts or money, or relaxes a hard rule, a gate or a floor.
 - 2026-11-11 18:21, 18:56 · The user, on the efficiency review: the charter's "Amended 2026-11-11 18:56" section
   holds it (`.agents/PM/charter.md`; full line: archive, "Moved 2026-11-12 03:31").
-- 2026-11-11 19:25 · PM consult 25 (`consult-25.md`): efficiency and the 6-slot queue; its queue is replaced by
-  consult 26's (full line: archive, "Moved 2026-11-12 03:10").
 - 2026-11-12 02:45 · Agents hit the account's weekly limit at 19:43, so build slots step back from 6 to 5 (the
   user's 18:56 rule). The user, 02:43: "move ahead": the stopped agents resume from their saved context.
 - 2026-11-12 03:01 · PM consult 26 (`.agents/PM/consult-26.md`; plan `5f02df9`): briefs for FD-94, FD-44, FD-40
   and FD-37; its queue is In flight's; every std stage of the wave on sonnet high (full line: archive, "Moved
   2026-11-12 03:50").
-- 2026-11-12 03:31 · Ruling (orchestrator): FD-109's B1 was brief decision 6's test-only touch-up of FD-42's suite
-  tests, with the SEC reviewer's verified patch, so the orchestrator applied it with m1 as one test-only commit
-  (`4eb6e19`) under the charter's ready-test rule, not by a fresh opus fixer (the implementer's context was 211K).
-  The SEC re-review stays. If wrong: the re-review asks for more, and a fix round follows.
+- 2026-11-11 19:25, 2026-11-12 03:31 · PM consult 25 (replaced by 26) and the ruling on FD-109's B1 (applied as
+  a test-only commit, `4eb6e19`; FD-109 merged): archive, "Moved 2026-11-12 03:53".

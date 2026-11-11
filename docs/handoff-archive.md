@@ -2,6 +2,15 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-12 03:53
+From HANDOFF's Decisions (FD-109 merged at 03:36; consult 26 replaced consult 25):
+- 2026-11-11 19:25 · PM consult 25 (`consult-25.md`): efficiency and the 6-slot queue; its queue is replaced by
+  consult 26's (full line: archive, "Moved 2026-11-12 03:10").
+- 2026-11-12 03:31 · Ruling (orchestrator): FD-109's B1 was brief decision 6's test-only touch-up of FD-42's suite
+  tests, with the SEC reviewer's verified patch, so the orchestrator applied it with m1 as one test-only commit
+  (`4eb6e19`) under the charter's ready-test rule, not by a fresh opus fixer (the implementer's context was 211K).
+  The SEC re-review stays. If wrong: the re-review asks for more, and a fix round follows.
+
 ## Moved 2026-11-12 03:50
 From HANDOFF's Follow-ups and Decisions, condensed there (FD-41's and FD-38's minors, PM consult 26's line):
 - 2026-11-12 · FD-41's review minors (`.agents/FD-41/review.md`): m1 the page allows 25 callback ranges a day, the
