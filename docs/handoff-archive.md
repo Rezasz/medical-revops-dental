@@ -2,6 +2,36 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 13:16
+From HANDOFF's follow-ups (ruled by PM consult 18, rule b; FD-111's amendment 1 owns it):
+- 2026-11-11 · FD-35's re-review N1 (minor; `.agents/FD-35/rereview1.md`): on the engine path the Needs row previews
+  the assistant's own offer or holding message, since FD-24's `previewOf` takes the newest message; the design shows
+  the patient's question. For the next PM consult (preview the latest inbound, or keep FD-24's rule and fix the
+  `seedDay` fixture), then FD-111 or FD-36.
+From HANDOFF's decisions log (consult 17's M3a gate procedure stays in HANDOFF's Next):
+- 2026-11-11 12:01 · PM consult 17 (`consult-17.md`, plan `29c5fe2`): FD-35 finishes as built. Its open question 1
+  (a hand-off after an unanswered one plus an `assistant` event, such as a lapsed pause or staff switching the
+  assistant back on, owes no reply) is a narrow miss of spec §11.1 that no Demo 1 case reaches; it goes to FD-109 with
+  an exact `readFacts` rule and two tests, beside the lapsed-pause question. Question 2 (`seedDay` leaves out the
+  card's message) is accepted. The M3a gate's 374 plants take 7.5 h or more on one worktree, so they run on two from
+  FD-111's merge, and count for FD-36's merged commit when server, web, plants and the lockfile are identical. The
+  pre-run takes the changed files first and stops when the gate's plants start. Estimates (unbounded): FD-31 merges
+  ~13:00, FD-35 ~13:30 (full gate 19), FD-111 ~15:20, FD-36 ~16:20; the gate's plants end ~19:00-20:30.
+
+## Moved 2026-11-11 13:01
+From HANDOFF's Resume here, done by 12:58 (FD-110, FD-35 and FD-31 merged; FD-36 and FD-111 handed back):
+- **Next** (PM consult 16, `consult-16.md`):
+  - Each fix's hand-back: its re-review by SendMessage to the task's reviewer (each under ~400K), opus, high, with
+    `.agents/FD-N/rereview1-brief.md` and `{{FIX_TIP}}` ×6 filled → `rereview1.md`. Std: no further round; a
+    CHANGES REQUIRED goes to a consultant.
+  - Main's code moved with FD-110 (`426a769`), so after each fix's hand-back the orchestrator merges main into the
+    task branch first; the re-review reviews the fix range and runs its gate at the merge (consult 10's rule). FD-31's
+    re-review brief's merge-tree against `task/fd-110` reads main now. Then merges in verdict order; the next
+    merge-in gate after FD-31's is full gate 19.
+  - FD-36 (implementer, opus, high; `{{MAIN}}` ×4) after FD-35's and FD-110's merges; FD-111 (implementer, sonnet,
+    high; `{{MAIN}}` ×4) after FD-31's and FD-35's. The M3a milestone gate once FD-36, FD-31, FD-110 and FD-111 have
+    merged; FD-42 starts at FD-36's merge and merges only after that gate.
+
 ## Moved 2026-11-11 12:24
 From HANDOFF's decisions log (FD-35 has merged as 41272d4 with this rule):
 - 2026-11-11 11:15 · PM consult 16 (`consult-16.md`, plan `1bd874f`): FD-35's F1 is fixed in FD-23's promise rule
