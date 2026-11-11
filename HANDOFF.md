@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (inbox web, the assistant engine)
-next: FD-30 review 2b ‖ FD-32 fix 1 → re-review ‖ FD-34 fix 1 → re-review → FD-33 (from FD-32's fix tip) → FD-30 merge, gate 17 → FD-32/34 merges → FD-31 → FD-35
+next: FD-30 review 2b ‖ FD-32 re-review 1 ‖ FD-34 fix 1 → re-review → FD-33 (from 47c9f10) → FD-30 merge, gate 17 → FD-32/34 merges → FD-31 → FD-35
 tests: main · full gate 16 at cb973fc · server 1184 passed | 3 todo · web 146/146 · smoke 2/2 (2026-11-11 05:10)
-updated: 2026-11-11 08:15 +04
+updated: 2026-11-11 08:18 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -59,17 +59,18 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   - **In flight:**
     - **PM consult 12** (08:14, `consult-12.md`): both tasks get one fix round.
     - **FD-32** (CHANGES REQUIRED at 07:48: F1, a test gap, plus three minors).
-      - **Fix 1:** a fresh implementer, sonnet, medium (AGENTF32), dispatched 08:15. It is test-only: two cases pin
-        decision 3. Brief `fix1-brief.md`.
+      - **Fix 1** (sonnet, medium) DONE at 08:17: `47c9f10`, test-only, two cases pin decision 3, red against
+        both broken readers (`fix1-report.md`).
       - F2 goes into FD-33's seed; F3 and F4 go to FD-65.
-      - Then re-review 1: the reviewer `a3e1ec7d40ffa0cb6` (207K), resumed with `rereview1-brief.md` (`{{FIX_TIP}}`).
+      - **Re-review 1:** the reviewer `a3e1ec7d40ffa0cb6` (207K), resumed at 08:18 with `rereview1-brief.md`
+        (FIX_TIP `47c9f10`). Its report goes to `rereview1.md`.
     - **FD-34** (APPROVED at 08:00, with M1-M6).
-      - **Fix 1:** a fresh implementer, sonnet, high (AGENTF34), dispatched 08:15. It covers M3 (018 `AUTOINCREMENT`,
-        before the merge), M1, M4, M5, M6 and the fever opener. Brief `fix1-brief.md`.
+      - **Fix 1:** a fresh implementer, sonnet, high (`a97a0f54c2a1c57b6`), dispatched 08:15. It covers M3 (018
+        `AUTOINCREMENT`, before the merge), M1, M4, M5, M6 and the fever opener. Brief `fix1-brief.md`.
       - M2 goes to FD-37.
       - Then re-review 1: the reviewer `aa2ddc8aece0887da` (262K), resumed with `rereview1-brief.md`.
   - **Next:**
-    - FD-33 (sonnet, high) starts from FD-32's fix tip in the first free slot;
+    - FD-33 (sonnet, high) starts from `47c9f10` in the first free slot (its briefs' BASE is filled);
     - FD-31 follows FD-32's merge;
     - FD-35 follows FD-31's merge;
     - FD-110 follows FD-34's merge.
@@ -77,7 +78,7 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   - After FD-30's merge: merge main into each, and apply consult 10's diff-stat rule (§ 1).
 - PM consults 1–12: `.agents/PM/consult-{1..12}.md`. Each consult is a fresh PM.
   - Plan amendments: `c451757`, `fa505f6`, `7c2b133`, `5bc2919`, `5997e1e`, `48a1c50`, `a867712`, `cf1917b`,
-    `b477688`, `08bbb9c` and `ad73cf6`.
+    `b477688`, `08bbb9c`, `ad73cf6` and `62d6626`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
   The orchestrator's quick and full gates do too.
 
@@ -108,7 +109,7 @@ Next steps:
 3. Full gate in `.claude/worktrees/gate`, under the gate lock, after every SEC merge and every 3–4 merges (last: see
    Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents, in the order and on the agents the PM sets. Re-read
-   each contract's file map against main first. In build: FD-30 review 2b, FD-32 fix 1, FD-34 fix 1 (3 of 3).
+   each contract's file map against main first. In build: FD-30 review 2b, FD-32 re-review 1, FD-34 fix 1 (3 of 3).
    Ready next, in order:
    - On 2b APPROVED: FD-30's merge, then full gate 17.
    - FD-32's and FD-34's reviews as each hands back. Their merges come after FD-30's.
@@ -183,7 +184,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | done | 2026-11-10 18:03 | 2026-11-10 22:15 |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | review | 2026-11-11 02:43 | |
 | FD-31 | Waitlist and cancellation fill | todo | | |
-| FD-32 | Staff callbacks | fix | 2026-11-11 06:39 | |
+| FD-32 | Staff callbacks | review | 2026-11-11 06:39 | |
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | todo | | |
 | FD-34 | Playground with step trace | fix | 2026-11-11 06:39 | |
 | FD-35 | Today v1 | todo | | |
