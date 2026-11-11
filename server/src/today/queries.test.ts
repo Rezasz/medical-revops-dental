@@ -3,7 +3,8 @@ import { makeDeps, seedAgent, testEnv, type TestDeps, type TmpDb } from '../../t
 import { GUARDRAIL_CARDS } from '../assistant/guardrails/cards.js';
 import { ScenarioInput, upsertScenario } from '../assistant/scenarios.js';
 import { bookCallback } from '../callbacks/book.js';
-import { PRACTICE_TIME_ZONE, type ConversationActor, type ConversationRow, type Priority, type TodayNeed } from '../contracts.js';
+import { seedConnectorsFromEnv } from '../connectors/seed.js';
+import { PRACTICE_TIME_ZONE, type ConversationActor, type ConversationRow, type CrmPatientRow, type Priority, type TodayNeed } from '../contracts.js';
 import {
   addDraft,
   addEvent,
@@ -16,10 +17,17 @@ import {
 } from '../conversations/core.js';
 import { DEFAULT_PROMISE_TARGETS, setPromiseTargets } from '../conversations/promises.js';
 import { createTeam } from '../conversations/teams.js';
+import { runFullSync } from '../crm/sync.js';
 import { applyFull } from '../crm/store.js';
-import type { Appointment, Patient, Provider } from '../integrations/contracts/pms.js';
+import { parseSettingsKey } from '../integrations/crypto.js';
+import type { Appointment, Patient, Provider, WaitlistEntry } from '../integrations/contracts/pms.js';
 import { now as clockNow, setClockForTests } from '../lib/clock.js';
 import { zonedInstant } from '../lib/time.js';
+import { dentrixModule } from '../mocks/dentrix/module.js';
+import { startMocks, type RunningMocks } from '../mocks/harness.js';
+import type { ChannelProvider } from '../channels/types.js';
+import { startFill } from '../waitlist/fill.js';
+import { createOfferResponder } from '../waitlist/offers.js';
 import { handledBetween, todayFor, viaLabel } from './queries.js';
 
 // The default profile: Mon–Fri 07:30–16:30. The day is Tuesday 2026-11-10, so the window opens at Monday's closing.
@@ -40,7 +48,10 @@ const ASSISTANT: ConversationActor = { kind: 'assistant' };
 const WAITLIST: ConversationActor = { kind: 'workflow', key: 'waitlist_offer' };
 
 let made: { deps: TestDeps; tmp: TmpDb } | undefined;
+let mocksUp: RunningMocks | undefined;
 afterEach(async () => {
+  await mocksUp?.close();
+  mocksUp = undefined;
   if (made) {
     await made.deps.connectors.close();
     made.tmp.cleanup();
@@ -298,6 +309,32 @@ describe('today queries', () => {
     expect(many.needs).toMatchObject({ total: 23, at_risk: 3 });
   });
 
+  it("a Needs row previews the patient's newest message, else the inbox preview", async () => {
+    const { deps, db, billing } = fresh();
+    at(TUE, '08:40');
+    // The patient's newest words, not the assistant's answer that came after them.
+    const asked = inbound(db, 'Is the crown covered?');
+    inbound(db, 'How much will the crown cost?', asked.address ?? undefined);
+    recordOutbound(db, asked.id, { body: 'I will pass this to Billing.', author: ASSISTANT, delivery: 'sent' });
+    handOff(db, asked.id, billing.id, 'card:money');
+    // A photo with no text has nothing to show: the row falls back to the inbox's preview, the assistant's answer.
+    at(TUE, '08:50');
+    const photo = recordInbound(db, {
+      channel: 'sms',
+      address: phone(),
+      body: '',
+      media: [{ kind: 'image', mime: 'image/jpeg', ref: 'media-t1' }],
+      provider_message_id: `t-${(seq += 1)}`,
+    }).conversation;
+    recordOutbound(db, photo.id, { body: 'Got your photo, thank you.', author: ASSISTANT, delivery: 'sent' });
+    handOff(db, photo.id, billing.id, 'card:money');
+
+    const today = await todayFor(deps, OWNER);
+    const previews = new Map(today.needs.items.map((n) => [n.conversation_id, n.preview]));
+    expect(previews.get(asked.id)).toBe('How much will the crown cost?');
+    expect(previews.get(photo.id)).toBe('Got your photo, thank you.');
+  });
+
   it('an operations item, a callback promise or a resolved conversation is not listed', async () => {
     const { deps, db, billing } = fresh();
     at(TUE, '09:00');
@@ -397,6 +434,71 @@ describe('today queries', () => {
     expect(many.booked.items).toHaveLength(20);
     expect(many.booked).toMatchObject({ total: 22, from_waitlist: 19, moved: 19 });
   });
+
+  it("a booking through FD-31's fill counts in from_waitlist", async () => {
+    at(TUE, '10:00');
+    mocksUp = await startMocks({ modules: [dentrixModule] });
+    const mocks = mocksUp;
+    for (const w of mocks.store.list<WaitlistEntry>('waitlist')) mocks.store.remove('waitlist', w.id);
+    const env = testEnv({ SEED_CONNECTORS: 'mocks', MOCKS_URL: mocks.url, MOCK_DENTRIX_TOKEN: mocks.token('dentrix') });
+    made = makeDeps({ env });
+    const { deps } = made;
+    const { db } = deps;
+    seedConnectorsFromEnv(db, env, parseSettingsKey(env.SETTINGS_KEY));
+    expect((await runFullSync(deps)).ok).toBe(true);
+    const sms: ChannelProvider = { channel: 'sms', integrationId: 0, from: '+16025550100', async send() { return { provider_message_id: 'sms_t1' }; } };
+    const inner = deps.channels;
+    deps.channels = { forChannel: (c) => (c === 'sms' ? sms : inner.forChannel(c)), reload: () => inner.reload(), webhookSecret: (c) => inner.webhookSecret(c) };
+    createTeam(db, { key: 'front_office', name: 'Front office' });
+
+    // One invented patient on the waitlist: a person on file for a number of their own, with no visit to come.
+    const patient = db
+      .prepare(
+        `SELECT * FROM crm_patients p WHERE status = 'active' AND preferred_language = 'en' AND phone IS NOT NULL
+           AND phone IN (SELECT phone FROM crm_patients WHERE phone IS NOT NULL GROUP BY phone HAVING COUNT(*) = 1)
+           AND NOT EXISTS (SELECT 1 FROM crm_appointments a WHERE a.patient_id = p.id AND a.date >= ? AND a.status != 'cancelled')
+         ORDER BY id LIMIT 1`,
+      )
+      .get(TUE) as CrmPatientRow;
+    mocks.store.put<WaitlistEntry>('waitlist', 'wl_q1', {
+      id: 'wl_q1',
+      patient_id: patient.id,
+      appointment_type: 'prophy',
+      provider_id: null,
+      preferred_days: [],
+      preferred_from: null,
+      preferred_to: null,
+      emergency: false,
+      created_at: '2026-09-01T16:00:00.000Z',
+      note: null,
+    });
+
+    // The first open hygiene hour tomorrow, as Dentrix reports it: a person's OK starts a fill on it (FD-60's path).
+    const hygienist = db.prepare("SELECT provider_id FROM crm_appointments WHERE type = 'prophy' ORDER BY id LIMIT 1").pluck().get() as string;
+    const pms = deps.connectors.forRole('pms');
+    if (!pms) throw new Error('no pms connector');
+    const free = await pms.call('get_availability', { from: '2026-11-11', to: '2026-11-11', provider_id: hygienist, block_kinds: ['hygiene'], min_minutes: 60 });
+    if (!free.ok || !free.value.free[0]) throw new Error('no open hygiene time tomorrow');
+    const gap = free.value.free[0];
+    const end = `${String(Number(gap.start.slice(0, 2)) + 1).padStart(2, '0')}:${gap.start.slice(3, 5)}`;
+    const fill = await startFill(
+      deps,
+      { date: gap.date, start: gap.start, end, provider_id: hygienist, type: 'prophy', patient_id: null },
+      { ref: `gap:${gap.date}:${hygienist}:${gap.start}`, actor: SYSTEM },
+    );
+    expect(fill.offers).toEqual([{ patient_id: patient.id, rank: 1, state: 'sent' }]);
+    expect((await todayFor(deps, OWNER)).booked.from_waitlist).toBe(0);
+
+    // The patient's YES, through FD-31's own responder: it books the time and writes the event.
+    const c = recordInbound(db, { channel: 'sms', address: patient.phone ?? '', body: 'YES' }).conversation;
+    const answer = await createOfferResponder(deps).respond(c, ['YES'], { dryRun: false, signal: new AbortController().signal });
+    expect(answer.handled).toBe(true);
+    expect(db.prepare('SELECT state FROM waitlist_fills WHERE id = ?').pluck().get(fill.id)).toBe('filled');
+
+    const today = await todayFor(deps, OWNER);
+    expect(today.booked.from_waitlist).toBe(1);
+    expect(today.booked.items).toEqual([expect.objectContaining({ conversation_id: c.id, rescheduled: false, via: null })]);
+  }, 30_000);
 
   it("via reads as the scenario's title, the card's title or the fixed reason", () => {
     const { db } = fresh();

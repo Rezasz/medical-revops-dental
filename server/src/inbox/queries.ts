@@ -80,7 +80,7 @@ function previewOf(db: Db, c: ConversationRow): string {
 }
 
 /** One line, at most 140 characters (counted as characters, so an emoji is never cut in two). */
-function collapse(text: string): string {
+export function collapse(text: string): string {
   const line = text.replace(/\s+/g, ' ').trim();
   const chars = Array.from(line);
   return chars.length <= PREVIEW_CHARS ? line : `${chars.slice(0, PREVIEW_CHARS - 1).join('')}…`;

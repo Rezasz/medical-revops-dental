@@ -19,19 +19,22 @@ import {
   type CallbackHours,
   type Channel,
   type ConversationActor,
+  type CrmAppointmentRow,
   type CrmPatientRow,
   type TodayResponse,
 } from '../contracts.js';
 import { addEvent, addNote, getConversation, recordInbound, recordOutbound, updateConversation } from '../conversations/core.js';
 import { createTeam } from '../conversations/teams.js';
-import { runFullSync } from '../crm/sync.js';
-import type { FreeInterval } from '../integrations/contracts/pms.js';
+import { runFullSync, runIncrementalSync } from '../crm/sync.js';
+import type { FreeInterval, WaitlistEntry } from '../integrations/contracts/pms.js';
 import { parseSettingsKey } from '../integrations/crypto.js';
 import { setClockForTests } from '../lib/clock.js';
 import { zonedInstant } from '../lib/time.js';
 import { dentrixModule } from '../mocks/dentrix/module.js';
 import { startMocks, type RunningMocks } from '../mocks/harness.js';
 import { saveDemoOffset } from '../practice/demoTime.js';
+import { runFillSweep, startFill } from '../waitlist/fill.js';
+import { createOfferResponder } from '../waitlist/offers.js';
 
 const MON = '2026-11-09';
 const TODAY = '2026-11-10'; // a Tuesday; the default profile opens 07:30–16:30, Mon–Fri
@@ -76,10 +79,12 @@ interface Setup {
 }
 
 /** `down`: a Dentrix connector whose server is not there (a loopback port nothing listens on). */
-async function setup(o: { dentrix?: boolean; down?: boolean; log?: CapturedLog; time?: string } = {}): Promise<Setup> {
+/** `mocks`: a Dentrix process of the test's own, for one that writes to Dentrix (the file's shared one is read-only). */
+async function setup(o: { dentrix?: boolean; down?: boolean; log?: CapturedLog; time?: string; mocks?: RunningMocks } = {}): Promise<Setup> {
   at(TODAY, o.time ?? '10:00');
   let env = testEnv();
-  if (o.dentrix && shared) env = testEnv({ SEED_CONNECTORS: 'mocks', MOCKS_URL: shared.url, MOCK_DENTRIX_TOKEN: shared.token('dentrix') });
+  const mocks = o.mocks ?? shared;
+  if (o.dentrix && mocks) env = testEnv({ SEED_CONNECTORS: 'mocks', MOCKS_URL: mocks.url, MOCK_DENTRIX_TOKEN: mocks.token('dentrix') });
   if (o.down) env = testEnv({ SEED_CONNECTORS: 'mocks', MOCKS_URL: 'http://127.0.0.1:9', MOCK_DENTRIX_TOKEN: 'not-a-token' });
   const t = await buildTestApp({ env, ...(o.log ? { log: o.log.log } : {}) });
   cleanups.push(() => t.cleanup());
@@ -158,6 +163,12 @@ async function seedDay(s: Setup): Promise<Seeded> {
   at(TODAY, '09:55');
   const money = recordInbound(t.db, { channel: 'sms', address: patient.phone, body: 'How much will the crown cost?' }).conversation;
   updateConversation(t.db, money.id, { patient_id: patient.id }, SYSTEM);
+  // The card's holding message, as the engine sends it: the patient's question is no longer the newest message.
+  recordOutbound(t.db, money.id, {
+    body: fixedMessage('money_holding', 'en', { humanName: DEFAULT_ASSISTANT_SETTINGS.human_name }),
+    author: ASSISTANT,
+    delivery: 'sent',
+  });
   moneyHandOff(t, money.id, s.billingId);
 
   const other = recordInbound(t.db, { channel: 'sms', address: '+16025550172', body: 'Please call me about my bill' }).conversation;
@@ -278,6 +289,54 @@ function engineOn(s: Setup, hours: CallbackHours) {
   };
 }
 
+/**
+ * A Dentrix process of the test's own, with only three invented patients on the waitlist for a prophy (each with a number
+ * of their own and no visit to come), and FD-31's fake providers on the app.
+ */
+async function fillDay() {
+  // The dataset is made for the clock's day, which the previous test's cleanup has put back to the real one.
+  at(TODAY, '10:00');
+  const mocks = await startMocks({ modules: [dentrixModule] });
+  cleanups.push(() => mocks.close());
+  // Only this test's invented entries are on the waitlist.
+  for (const w of mocks.store.list<WaitlistEntry>('waitlist')) mocks.store.remove('waitlist', w.id);
+  const s = await setup({ dentrix: true, mocks });
+  const { t } = s;
+  // FD-31's engine, as its offers test runs it: the offer responder reads the YES in code, so the model is never asked.
+  const sent: { to: string; body: string }[] = [];
+  t.deps.channels = withFakes(t.deps.channels, sent);
+  createTeam(t.db, { key: 'clinical', name: 'Clinical' });
+  upsertScenario(
+    t.db,
+    ScenarioInput.parse({ key: 'cancellation_fill', title: 'Cancellation fill', when_applies: 'A visit was cancelled.', steps: '1. Offer the time.', policy: 'auto', team_key: 'front_office' }),
+  );
+  // Three invented patients on the waitlist, each with a number of their own and no visit to come.
+  const free = t.db
+    .prepare(
+      `SELECT * FROM crm_patients p WHERE status = 'active' AND preferred_language = 'en' AND phone IS NOT NULL
+         AND phone IN (SELECT phone FROM crm_patients WHERE phone IS NOT NULL GROUP BY phone HAVING COUNT(*) = 1)
+         AND NOT EXISTS (SELECT 1 FROM crm_appointments a WHERE a.patient_id = p.id AND a.date >= ? AND a.status != 'cancelled')
+       ORDER BY id LIMIT 3`,
+    )
+    .all(TODAY) as CrmPatientRow[];
+  expect(free).toHaveLength(3);
+  free.forEach((p, i) =>
+    mocks.store.put<WaitlistEntry>('waitlist', `wl_f${i}`, {
+      id: `wl_f${i}`,
+      patient_id: p.id,
+      appointment_type: 'prophy',
+      provider_id: null,
+      preferred_days: [],
+      preferred_from: null,
+      preferred_to: null,
+      emergency: false,
+      created_at: new Date(phx('2026-09-01', '09:00').getTime() + i * 60_000).toISOString(),
+      note: null,
+    }),
+  );
+  return { s, t, mocks, sent, free };
+}
+
 describe('GET /api/today', () => {
   it('GET /api/today answers every section for a seeded day', async () => {
     const s = await setup({ dentrix: true });
@@ -391,6 +450,81 @@ describe('GET /api/today', () => {
     expect(starts.every((st) => st >= '11:15')).toBe(true);
   });
 
+  it("open chair time carries each gap's waitlist fill", async () => {
+    const { s, t, mocks, sent, free } = await fillDay();
+    const engine = createAssistantEngine(t.deps);
+    t.deps.assistant = engine;
+    t.deps.replyResponders = [createOfferResponder(t.deps)];
+    t.deps.chatModel = scripted();
+    let clockMs = phx(TODAY, '10:00').getTime();
+    setClockForTests(() => clockMs);
+    const pms = t.deps.connectors.forRole('pms');
+    if (!pms) throw new Error('no pms connector');
+
+    // The latest prophy visit of the day, at least an hour on: its time is what gets offered.
+    const visit = t.db
+      .prepare("SELECT * FROM crm_appointments WHERE date = ? AND type = 'prophy' AND status IN ('scheduled', 'confirmed') AND start >= '12:00' ORDER BY start DESC, id LIMIT 1")
+      .get(TODAY) as CrmAppointmentRow | undefined;
+    if (!visit) throw new Error('no prophy visit later today in the dataset');
+    // Nothing is on offer yet: the first sweep only sets when fills began, and no gap has a fill.
+    await runFillSweep(t.deps);
+    const none = (await get(t, s.memberCookie)).json<TodayResponse>();
+    if (!none.open_time.ok) throw new Error('open time failed');
+    for (const p of none.open_time.value.providers) for (const g of p.gaps) expect(g.fill).toBeNull();
+
+    // The visit is cancelled in Dentrix after that, and the next sweep offers its time to the three.
+    clockMs += 1_000;
+    const cancelled = await pms.call('cancel_appointment', { appointment_id: visit.id, reason: 'patient', idempotency_key: `test_cancel:${visit.id}` });
+    expect(cancelled.ok).toBe(true);
+    expect((await runIncrementalSync(t.deps)).ok).toBe(true);
+    await runFillSweep(t.deps);
+    const fill = t.db.prepare("SELECT id FROM waitlist_fills WHERE state = 'offering'").pluck().all() as number[];
+    expect(fill).toHaveLength(1);
+
+    const gapsOf = (b: TodayResponse) => {
+      if (!b.open_time.ok) throw new Error('open time failed');
+      return b.open_time.value.providers.flatMap((p) => p.gaps.map((g) => ({ provider_id: p.provider_id, ...g })));
+    };
+    const holds = (g: { provider_id: string; start: string; end: string }): boolean => g.provider_id === visit.provider_id && g.start <= visit.start && g.end >= visit.end;
+    const offered = gapsOf((await get(t, s.memberCookie)).json<TodayResponse>());
+    const holder = offered.filter(holds);
+    expect(holder).toHaveLength(1);
+    expect(holder[0]?.fill).toEqual({ id: fill[0], state: 'offering', offers_out: 3 });
+    expect(offered.filter((g) => !holds(g)).length).toBeGreaterThan(0);
+    for (const g of offered.filter((x) => !holds(x))) expect(g.fill).toBeNull();
+
+    // The second offer's patient answers NO: that offer is declined, and the fill has two still out.
+    const second = t.db.prepare('SELECT id, patient_id FROM waitlist_offers WHERE fill_id = ? AND rank = 2').get(fill[0]) as { id: number; patient_id: string };
+    const secondPhone = free.find((p) => p.id === second.patient_id)?.phone;
+    if (!secondPhone) throw new Error('the second offer has no patient with a number');
+    clockMs += 1_000;
+    const noId = recordInbound(t.db, { channel: 'sms', address: secondPhone, body: 'NO' }).conversation.id;
+    clockMs += 1_000;
+    expect((await engine.runTurn(noId, { signal: new AbortController().signal })).outcome).toBe('replied');
+    expect(t.db.prepare('SELECT state FROM waitlist_offers WHERE id = ?').pluck().get(second.id)).toBe('declined');
+    const declined = gapsOf((await get(t, s.memberCookie)).json<TodayResponse>()).filter(holds);
+    expect(declined).toHaveLength(1);
+    expect(declined[0]?.fill).toEqual({ id: fill[0], state: 'offering', offers_out: 2 });
+
+    // The first offer's patient answers YES through the engine's turn: Dentrix books the time, so no gap holds it now.
+    const first = t.db.prepare('SELECT patient_id FROM waitlist_offers WHERE fill_id = ? ORDER BY rank LIMIT 1').pluck().get(fill[0]) as string;
+    const phone = free.find((p) => p.id === first)?.phone;
+    if (!phone) throw new Error('the first offer has no patient with a number');
+    clockMs += 1_000;
+    const id = recordInbound(t.db, { channel: 'sms', address: phone, body: 'YES' }).conversation.id;
+    clockMs += 1_000;
+    const turn = await engine.runTurn(id, { signal: new AbortController().signal });
+    expect(turn.outcome).toBe('replied');
+    expect(t.db.prepare('SELECT state FROM waitlist_fills WHERE id = ?').pluck().get(fill[0])).toBe('filled');
+
+    const after = (await get(t, s.memberCookie)).json<TodayResponse>();
+    for (const g of gapsOf(after)) {
+      expect(g.provider_id === visit.provider_id && g.start <= visit.start && g.end > visit.start).toBe(false);
+      expect(g.fill).toBeNull();
+    }
+    expect(after.booked.from_waitlist).toBe(1);
+  }, 30_000);
+
   it('without a pms connector open time is no_pms and the rest still answers', async () => {
     const s = await setup();
     at(TODAY, '09:58');
@@ -479,6 +613,36 @@ describe('GET /api/today', () => {
     expect(own[0]).toMatchObject({ route: 'GET /api/today', status: 200, ms: expect.any(Number) });
   });
 
+  it("a fill that takes a whole gap shows on that gap, and not on its provider's later gap", async () => {
+    const { s, t } = await fillDay();
+    const gapsOf = (b: TodayResponse) => {
+      if (!b.open_time.ok) throw new Error('open time failed');
+      return b.open_time.value.providers.flatMap((p) => p.gaps.map((g) => ({ provider_id: p.provider_id, ...g })));
+    };
+    const before = gapsOf((await get(t, s.memberCookie)).json<TodayResponse>());
+    // A hygiene gap long enough for a prophy (an hour), with another gap of the same provider after it today.
+    const gap = before.find((g) => g.block_kind === 'hygiene' && g.minutes >= 60 && before.some((x) => x.provider_id === g.provider_id && x.start >= g.end));
+    if (!gap) throw new Error('no hygiene gap with a later gap of its provider in the dataset');
+    const later = before.find((x) => x.provider_id === gap.provider_id && x.start >= gap.end);
+    expect(later).toBeDefined();
+
+    // FD-60's path, as the open-time test of the queries makes it: the fill is exactly this gap, and no cancellation.
+    const fill = await startFill(
+      t.deps,
+      { date: TODAY, start: gap.start, end: gap.end, provider_id: gap.provider_id, type: 'prophy', patient_id: null },
+      { ref: `gap:${TODAY}:${gap.provider_id}:${gap.start}`, actor: SYSTEM },
+    );
+    expect(fill).toMatchObject({ state: 'offering', start: gap.start, end: gap.end, provider_id: gap.provider_id });
+    const out = fill.offers.filter((o) => o.state === 'sent').length;
+    expect(out).toBeGreaterThan(0);
+
+    const after = gapsOf((await get(t, s.memberCookie)).json<TodayResponse>());
+    const on = (g: { provider_id: string; start: string }) => after.find((x) => x.provider_id === g.provider_id && x.start === g.start);
+    expect(on(gap)?.fill).toEqual({ id: fill.id, state: 'offering', offers_out: out });
+    expect(on(later as { provider_id: string; start: string })?.fill).toBeNull();
+    for (const g of after.filter((x) => !(x.provider_id === gap.provider_id && x.start === gap.start))) expect(g.fill).toBeNull();
+  }, 30_000);
+
   it('a money hand-off made by the engine is under Needs a person with its 15-minute clock until a staff reply', async () => {
     const s = await setup({ dentrix: true });
     const e = engineOn(s, BILLING_HOURS);
@@ -497,6 +661,8 @@ describe('GET /api/today', () => {
     expect(need(first, id)).toMatchObject({
       reason: 'Money',
       team: { key: 'billing', name: 'Billing' },
+      // The patient's own words, though the card has since offered a callback.
+      preview: 'How much will the crown cost?',
       promise: { kind: 'first_reply', due_at: due, state: 'on_track', business_minutes_left: 15 },
     });
 
@@ -525,6 +691,8 @@ describe('GET /api/today', () => {
     expect(need(second, id2)).toMatchObject({
       reason: 'Money',
       team: { key: 'billing', name: 'Billing' },
+      // The holding message went out after it; the row still shows what the patient asked.
+      preview: 'What does a crown cost?',
       promise: { kind: 'first_reply', due_at: due2, state: 'on_track', business_minutes_left: 15 },
     });
   });

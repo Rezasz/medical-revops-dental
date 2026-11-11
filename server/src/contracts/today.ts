@@ -8,6 +8,7 @@ import type { LocalDate, LocalTime } from '../lib/time.js';
 import type { CallbackView } from './callbacks.js';
 import type { IsoTime } from './common.js';
 import type { Channel, Priority } from './conversations.js';
+import type { FillState } from './waitlist.js';
 
 export interface TodayNeed {
   conversation_id: number;
@@ -17,6 +18,7 @@ export interface TodayNeed {
   priority: Priority;
   /** the latest hand-off's label since the conversation was created or reopened, else "Draft to approve", else null */
   reason: string | null;
+  /** the patient's newest message, one line of at most 140 characters; the inbox's preview when it has no text */
   preview: string;
   promise: {
     kind: 'first_reply' | 'next_reply' | 'approval';
@@ -49,10 +51,12 @@ export interface TodayGap {
   minutes: number;
   block_kind: BlockKind;
   /**
-   * The waitlist fill on offer for this gap. Its state is FD-31's FillState, spelled out here so nothing in FD-35
-   * imports FD-31; FD-111 names it so and sets the fill from FD-31's listOpenFills. Always null until then.
+   * The waitlist fill on offer for this gap (FD-111), null when none is. `state` is FD-31's FillState. The server sends
+   * only `offering` in v1: listOpenFills answers the fills still offering, a filled time is booked so no gap holds it,
+   * and an unfilled time is free again. The page still draws all three. `offers_out` counts the offers sent and not yet
+   * answered.
    */
-  fill: { id: number; state: 'offering' | 'filled' | 'unfilled'; offers_out: number } | null;
+  fill: { id: number; state: FillState; offers_out: number } | null;
 }
 
 export interface TodayOpenTime {

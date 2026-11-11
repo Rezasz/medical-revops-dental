@@ -22,12 +22,13 @@ import { staffIdOf } from '../auth/roles.js';
 import { getPromiseTargets, promiseState } from '../conversations/promises.js';
 import { parseJson, type Db } from '../db/core.js';
 import type { AppDeps } from '../deps.js';
-import { getInboxItem } from '../inbox/queries.js';
+import { collapse, getInboxItem } from '../inbox/queries.js';
 import { now as clockNow } from '../lib/clock.js';
 import { localParts } from '../lib/time.js';
 import { getPracticeProfile } from '../practice/profile.js';
 import { openChairTime } from '../scheduling/openTime.js';
 import { getSchedulingRules } from '../scheduling/rules.js';
+import { listOpenFills } from '../waitlist/fill.js';
 import { lastClosing, officeState } from './window.js';
 
 /** Needs a person and Booked by your assistant each list this many; their totals count every one. */
@@ -123,6 +124,15 @@ function reasonOf(db: Db, id: number): string | null {
   return draft ? DRAFT_REASON : null;
 }
 
+/** The patient's newest message, collapsed as the inbox's preview: '' when there is none or it has no text (a photo). */
+function patientPreview(db: Db, id: number): string {
+  const body = db
+    .prepare("SELECT body FROM conversation_messages WHERE conversation_id = ? AND direction = 'in' AND kind IN ('message', 'call_turn') ORDER BY id DESC LIMIT 1")
+    .pluck()
+    .get(id) as string | undefined;
+  return collapse(body ?? '');
+}
+
 /**
  * Open patient conversations waiting on staff (a snoozed one is put away until it wakes; a callback promise shows under
  * Callbacks): soonest due first, then urgent before high before normal before low, then id.
@@ -156,7 +166,7 @@ function needsOf(db: Db, now: Date, profile: PracticeProfile): TodayResponse['ne
       team: item.team,
       priority: item.priority,
       reason: reasonOf(db, item.id),
-      preview: item.preview,
+      preview: patientPreview(db, item.id) || item.preview,
       promise: { ...item.promise, kind: item.promise.kind },
     });
   }
@@ -234,8 +244,9 @@ function bookedOf(db: Db, since: Date): TodayResponse['booked'] {
 // ───────────── open chair time ─────────────
 
 /**
- * Today's free time from Dentrix, by provider and gap. Each gap's `fill` is null here: FD-111 sets it from FD-31's
- * listOpenFills. No pms connector is `no_pms`; a failed call (a timeout included) is its code.
+ * Today's free time from Dentrix, by provider and gap. A gap's `fill` is the first fill still on offer (FD-31's
+ * listOpenFills, earliest first) of the gap's provider whose time lies inside the gap, else null; it is read once the
+ * open time is ok. No pms connector is `no_pms`; a failed call (a timeout included) is its code.
  */
 async function openTimeOf(deps: AppDeps, date: string, now: Date, profile: PracticeProfile, signal?: AbortSignal): Promise<TodayResponse['open_time']> {
   const pms = deps.connectors.forRole('pms');
@@ -258,17 +269,22 @@ async function openTimeOf(deps: AppDeps, date: string, now: Date, profile: Pract
   if (!r.ok) return { ok: false, code: r.code };
   const open = openChairTime(r.value.free, date, { rules: getSchedulingRules(deps.db, deps.log), profile, now });
   const providerName = deps.db.prepare('SELECT name FROM crm_providers WHERE id = ?').pluck();
+  const onOffer = listOpenFills(deps.db, date);
   const providers = open.map((o) => ({
     provider_id: o.provider_id,
     name: (providerName.get(o.provider_id) as string | undefined) ?? o.provider_id,
     minutes: o.minutes,
-    gaps: o.intervals.map((g) => ({
-      start: g.start,
-      end: g.end,
-      minutes: minutesOf(g.end) - minutesOf(g.start),
-      block_kind: g.block_kind,
-      fill: null,
-    })),
+    gaps: o.intervals.map((g) => {
+      // HH:MM strings order as times do.
+      const f = onOffer.find((x) => x.provider_id === o.provider_id && x.start >= g.start && x.end <= g.end);
+      return {
+        start: g.start,
+        end: g.end,
+        minutes: minutesOf(g.end) - minutesOf(g.start),
+        block_kind: g.block_kind,
+        fill: f ? { id: f.id, state: f.state, offers_out: f.offers.filter((x) => x.state === 'sent').length } : null,
+      };
+    }),
   }));
   return { ok: true, value: { minutes: providers.reduce((sum, p) => sum + p.minutes, 0), providers } };
 }
