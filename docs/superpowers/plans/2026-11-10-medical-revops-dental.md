@@ -243,6 +243,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | M3a | std | FD-30, FD-32 | — |
 | FD-34 | Playground with step trace | M3a | std | FD-19, FD-30 | 018 |
 | FD-35 | Today v1 | M3a | std | FD-24, FD-31, FD-32 | — |
+| FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | M3a | std | FD-30, FD-34 | — |
 | FD-36 | Demo 1 flows end to end; milestone gate | M3a | std | FD-17, FD-26, FD-33, FD-34, FD-35, FD-90, FD-92 | — |
 | FD-37 | Scenario editor with the @action picker | M3b | std | FD-36 | — |
 | FD-38 | Guardrails screen | M3b | std | FD-36 | — |
@@ -4493,6 +4494,9 @@ export interface ReplyResponder { key: string; respond(c: ConversationRow, texts
   Promise<{ handled: false } | { handled: true; reply: string | null; detail: unknown }> }  // deps.replyResponders: FD-31's, FD-32's, later FD-69's
 export interface HandoffOffer { card: GuardrailId; offer(c: ConversationRow, o: { lang: 'en' | 'es'; dryRun: boolean; signal: AbortSignal }):
   Promise<string | null> }  // deps.handoffOffers: FD-32's callback offer for the money card
+// (PM consult 11) The seams pass no deps: an implementation that reads the database is a factory, create<Name>(deps),
+// and services.ts registers what it returns (FD-31's createOfferResponder, FD-32's createCallbackOffer and
+// createCallbackResponder; FD-64, FD-69 and FD-84 likewise).
 export interface TurnHint { key: string; hint(db: Db, c: ConversationRow, now: Date): { scenario_key: string; via: string } | null }  // deps.turnHints: FD-44's workflowHint
 // assistant/scenarios.ts
 export const ScenarioInput: z.ZodObject;                       // key ^[a-z][a-z0-9_]{1,47}$; steps 1–4000; @mentions must be ACTIONS names; openers ≤ 5, each 1–160
@@ -4960,7 +4964,7 @@ export function startFill(deps: AppDeps, freed: FreedTime, o: { ref: string; ent
 //   and provider whose time overlaps, checked in the insert's immediate transaction (a gap's start moves as the day
 //   passes; FD-28 review). The sweep never starts an open-time fill itself.
 // waitlist/offers.ts
-export const offerResponder: ReplyResponder;                                // FD-30's seam, key 'waitlist_offer'
+export function createOfferResponder(deps: AppDeps): ReplyResponder;      // FD-30's seam, key 'waitlist_offer' (a factory: PM consult 11)
 ```
 
 **Rules.**
@@ -5062,8 +5066,8 @@ the send window; invented waitlist entries and patients added to the mocks store
   and `remove_from_waitlist` uses `waitlist_remove:<offer id>`. The gate's `client_ref` stays `offer:<offer id>`.
 - **Names.** "A mobile" is `crm_patients.phone`; "insurance on file" is `insurance_carrier` not null; the language is
   `es` when `preferred_language` is `es`, else `en`. `ReplyResponder` and `deps.replyResponders` are in
-  `contracts/assistant.ts` and `deps.ts`. Only `services.ts` changes (not `main.ts`): `offerResponder` comes first,
-  before FD-32's `callbackResponder`. FD-31 runs after FD-32 merges.
+  `contracts/assistant.ts` and `deps.ts`. Only `services.ts` changes (not `main.ts`): `createOfferResponder(deps)`
+  comes first, before FD-32's `createCallbackResponder(deps)` (PM consult 11). FD-31 runs after FD-32 merges.
 
 ### FD-32 · Staff callbacks
 
@@ -5134,8 +5138,8 @@ export function callbackLabel(at: IsoTime, now: Date, p: PracticeProfile, lang: 
   // 'today at 2:15 PM' / 'hoy a las 2:15 p. m.', 'tomorrow at 9:00 AM' / 'mañana a las 9:00 a. m.', else FD-29's whenLabel
 export function readPick(text: string, slots: readonly IsoTime[], p: PracticeProfile): number | null; // an index into slots
 // callbacks/offers.ts
-export const callbackOffer: HandoffOffer;           // FD-30's seam: card 'money', team 'billing'
-export const callbackResponder: ReplyResponder;     // FD-30's seam: key 'callback_pick'
+export function createCallbackOffer(deps: AppDeps): HandoffOffer;         // FD-30's seam: card 'money', team 'billing' (a factory: PM consult 11)
+export function createCallbackResponder(deps: AppDeps): ReplyResponder;   // FD-30's seam: key 'callback_pick'
 // callbacks/book.ts
 export function listCallbacks(db: Db, date: LocalDate, p: PracticeProfile): CallbackView[];  // time order; FD-35's Today
 export function recordOutcome(deps: AppDeps, id: number, outcome: CallbackOutcome, actor: Actor, signal?: AbortSignal): Promise<CallbackView>;
@@ -5422,7 +5426,8 @@ work on a session's subject. A dry run reads the subject's row as given (`identi
 so a session that plays a chosen patient runs as that patient, verified. `subjectFor` builds the row on the server
 from the session; no request body ever supplies a `ConversationRow` or its tier.
 
-*(PM consult 10.)* Every request body is a strict schema, so an unknown key is a 400, and `subjectFor` derives the
+*(PM consult 10.)* Every request body is a strict schema, so an unknown key is a 400
+`invalid_request` (the routes' code; PM consult 11), and `subjectFor` derives the
 identity: verified and linked for a chosen patient, unknown for a new number. The routes call `deps.assistant.runDry`
 only, and import nothing from `gate/`, `channels/` or `wa/`. Creating a session for a chosen patient records FD-19's
 `patient.view` with `section: 'playground'` (spec: viewing a record writes an audit entry). A scenario's openers are
@@ -5558,11 +5563,11 @@ export const GENERAL_OPENERS: readonly { text: string; lang: 'en' | 'es' }[];
 
 **Acceptance tests.**
 - `playground/routes.test.ts` runs on a real database, with FD-30's engine over a scripted model, FD-7's mocks with the Dentrix module, FD-18's mirror synced and invented patients:
-  - › "a chosen patient plays verified and linked on every channel; a new number is unknown and on file nowhere"
+  - › "a chosen patient plays verified and linked on every channel; a new number plays unknown, a new email or chat address unverified, and neither is on file" *(PM consult 11: FD-29's tierOf gives every email or chat sender unverified.)*
   - › "a booking conversation runs dry: the reply confirms the time, and no appointment, message, event, draft, conversation or assistant turn is written outside the playground". It counts rows, including the mocks' appointments and sent messages, before and after.
   - › "a turn's steps come back in order — identified, classified with its reason, policy, actions with masked arguments, reply, gate — with latency and tokens"
   - › "history carries across turns, and a new session starts empty"
-  - › "a money opener hands off and pauses the session; the next message is answered only by a reply responder". It uses a stub responder.
+  - › "a money opener hands off to Billing without a pause; a person request pauses the session, and the next message is answered only by a reply responder". It uses a stub responder. *(PM consult 11: FD-27's money card does not pause.)*
   - › "sessions are private to their creator and capped at 20"
   - › "a second message while a turn runs is refused"
   - › "openers: a scenario's own first, then the general ones"
@@ -5856,7 +5861,8 @@ Only the language model is replaced, by a script. This task's tests, its manual 
     Billing callback times at the demo clock (on the Sunday run, Monday's), rendered for the seed's billing contact.
     No model request wrote a reply. *(Amended 2026-11-11, PM consult 10: FD-32's offer replaces the holding message
     when Billing has open callback time; spec §11.1 "Staff callbacks".)*
-  - The conversation is handed to Billing, with the assistant paused.
+  - The conversation is handed to Billing, and the assistant stays on (FD-27's money card does not pause), so FD-32's
+    responder reads the patient's pick. *(Amended 2026-11-11, PM consult 11.)*
   - Today, read as the billing contact, lists it under Needs a person: reason "Money", team Billing, promise
     `first_reply`, 15 business minutes left. After 11 minutes of demo time it shows 4 left, with FD-23's state.
   - The billing contact replies through `POST /api/inbox/:id/reply`. The reply reaches the simulator thread through
@@ -15882,6 +15888,9 @@ export function gateIdle(timeoutMs: number): Promise<boolean>;  // true once no 
     - the `crm_*` tables, which the full sync rewrites, and the migrations table.
   - **`RESET_SETTINGS`:** `demo_night`, `demo_history`, `ads_leads_cursor`, `survey_cursor`.
   - A task that adds a table after this one adds its line. The test below fails until it does.
+  - *(PM consult 11.)* `callbacks` and `callback_offers` go with `conversations`, in the same transaction: a callback
+    id restarts after a reset, so an open `callback:<n>` operations item left behind would be returned by
+    `openOperationsItem` for a new callback.
 - **Restart.** At boot `markResetInterrupted` turns a `running` reset into `interrupted`. Maintenance lives in memory,
   so the app starts normally, and a new reset can run.
 - **Audit:** `'demo.reset': ['history']` (`on` or `off`), target `demo:reset`, label "Reset the demo". The audit log is
@@ -16606,3 +16615,18 @@ Cross-task facts found while writing the contracts above; each goes into the nam
     FD-31 holds its own offers off a message no turn has answered; FD-44 is the next sender, so FD-109 lands before it.
   - Files: `assistant/engine.ts` and its test; `gate/gate.ts`, `rules.ts` and their tests; `gate/scan.test.ts` if the
     new send path is pinned. Never at the same time as FD-93 if either touches the other's files.
+- **FD-110** (PM consult 11, from FD-34's hand-back, Q2). M3a, std, after FD-30 and FD-34, no migration; FD-36 does not
+  wait for it.
+  - On a subject with a negative id, FD-30's dry run reads rule 8's greeting (`assistantSpokeBefore`) and rule 6's last
+    offer (`lastOffer`) from the store by that id, where nothing is written. So every Playground reply greets, and a
+    pick never books in code across Playground turns. Rule 11 says a dry run answers as on its saved twin.
+  - `TurnSubject` gains `offered?: Offered[]`: the options of the latest successful `find_slots` the caller holds,
+    within FD-30's 30-minute `OFFER_TTL_MS`. FD-34's routes fill it from the session's `playground_turns` with
+    trace.ts's `offerIn`.
+  - Only in a dry run on a negative id: the assistant has spoken when `subject.history` holds an `out` message, and
+    rule 6 reads `subject.offered ?? []`. A real turn, and a dry run on a saved id, read the store as now.
+  - Tests: `engine.test.ts` › "a dry run on an unsaved subject greets only when its history holds no assistant reply",
+    › "a dry run on an unsaved subject books a pick of the offer it holds, in code"; `playground/routes.test.ts` ›
+    "a session's second reply carries no greeting, and a pick of the first turn's offer books dry".
+  - Files: `assistant/engine.ts` (where `TurnSubject` lives) and its test, `playground/routes.ts` or `sessions.ts` and
+    their tests. Never at the same time as FD-109 or FD-93 if either touches `engine.ts`.
