@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (Today v1, the dry run, the waitlist fill)
-next: FD-112 ‖ FD-111 fix 1 ‖ pre-run ‖ PM consult 20 → FD-112 review → merges FD-112, FD-36, FD-111 (full gate 20, the M3a full gate) → M3a gate plants
+next: FD-112 ‖ FD-111 re-review 1 ‖ FD-42 → FD-112 review → merges FD-112, FD-36, FD-111 (full gate 20) → M3a gate plants → FD-42 review
 tests: main RED since 13:00 (B1: core.test.ts 1 failed | 37 passed) · last full gate 19 at c149caa green (2026-11-11 12:29)
-updated: 2026-11-11 14:08 +04
+updated: 2026-11-11 14:33 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -34,7 +34,7 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   `5606bb0` carries (`.agents/full-gate-19.log`: server 1380 passed | 3 todo, smoke 2, web 161).
   - An alone run for the load exception is one run under the lock, with `--reporter=verbose` and `uptime` before and
     after. Its result stands.
-- **In flight** (3 of 3 build agents: FD-112, FD-111's fix 1 and the pre-run; PM consult 20):
+- **In flight** (3 of 3 build agents: FD-112, FD-111's re-review 1 and FD-42):
   - **FD-112** (tests hold on any date; B1's fix and the clock sweep, PM consult 19): implementer, sonnet, high (14:08,
     `a724c36c2636170ad`), in `.claude/worktrees/fd-112` on `task/fd-112` from main `9aa9dab` →
     `.agents/FD-112/report.md`. B1: main has been red since 13:00 (`core.test.ts:232` pauses until the fixed
@@ -43,21 +43,21 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
     2027-12-19 with canaries, and freezes each test that fails there (cap 15 tests or 8 files). Never FD-111's two Today
     test files; tell it FD-42's files if FD-42 starts. Then its review (reviewer, sonnet, high; `review-brief.md`,
     `{{TIP}}` ×7, `{{MERGE}}` ×2).
-  - **FD-111** (Today's waitlist fill): review APPROVED at `c8aad1e` (13:48, `review.md`). Fix 1 (PM consult 19: its
-    plants 4 and 6, one routes test) by SendMessage to its amendment implementer (14:08, `ad35dd952208a5a05`,
-    `fix1-brief.md`) → `fix1-report.md`; then re-review 1 by SendMessage to its reviewer (`ace26b3cddbdb5ff1`,
-    `rereview1-brief.md`, `{{FIX_TIP}}` ×7, `{{MERGE}}` ×2).
+  - **FD-111** (Today's waitlist fill): review APPROVED at `c8aad1e` (13:48, `review.md`). Fix 1 DONE at `346a44c`
+    (14:13, `fix1-report.md`, checked: one test-only commit in `routes.test.ts`, +80 -42, a `fillDay()` helper shared
+    with the old test). Re-review 1 by SendMessage to its reviewer (14:14, `ace26b3cddbdb5ff1`, `rereview1-brief.md`
+    filled: `346a44c` ×7, merge `none`) → `rereview1.md`; all 13 plants again, bound 12 of 12.
   - **FD-36** (Demo 1 end to end): review APPROVED at `65f8e86` (13:46, `review.md`); M1 accepted (8 of 8 plants that
     change behaviour), M2 to FD-62. Waits for FD-112's merge. Its merge-in: a quick gate under the lock, plus
     `tests/e2e/demo1.test.ts` once at 2027-12-19 with the probe; a failure there is its fix round (opus, high).
-  - **PM consult 20** (14:08, `a83601812fde42840`): FD-42's brief, with `HOST` (consult 18) and FD-110's minors m1-m5 if
-    it touches `assistant/engine.ts` or `playground/sessions.ts`. FD-42 starts in the pre-run's slot when the pre-run
-    ends, and merges only after the M3a gate.
-  - **M3a plants pre-run** (at `426a769`, PM consult 17): 10 files done, 248 of 250 caught; `staff`'s 2 stale plants
-    were re-anchored in main's `0b1a076` (PM consult 18, ruling 9: runner 13 of 13 caught; each alone failed on its own
-    assertion; logs `.agents/M3a/plants-fix*.log`; the throwaway worktree removed). Resumed at 13:20 as `bj0i37qeq`
-    (skips `done` files) → `.agents/M3a/plants-pre.log`. Left: migrations, channels, connectors, crm, passwords, mock.
-    Pause: `touch .agents/M3a/plants-pre.pause`; resume: rerun `bash .agents/M3a/plants-pre.sh` in the background.
+  - **FD-42** (assistant test suites, M3b; PM consult 20, plan `463cd91`): implementer, opus, high (14:33,
+    `a0ed4e285136a0bd6`), in `.claude/worktrees/fd-42` on `task/fd-42` from main `463cd91` (`brief.md` filled) →
+    `report.md`. FD-112's implementer has consult 20's notice of FD-42's files. Then its merge-in and review (reviewer,
+    opus, high; `review-brief.md`: `{{MAIN}}` ×3 = `463cd91`, `{{TIP}}` ×7, `{{MERGE}}` ×3). It merges only after the
+    M3a gate.
+  - **M3a plants pre-run** DONE at 14:33 (at `426a769`, PM consult 17): 16 files, 372 of 374 caught; the 2 are `staff`'s
+    stale plants, re-anchored in main's `0b1a076` (13 of 13 caught there). `.agents/M3a/plants-pre.log` has each file's
+    minutes for the M3a gate's split. `plants-pre` stays, clean, to be re-pointed at FD-111's merge.
   - Watchdog `bdvjed67e` (12:25, cap 17:25): the task numbers in `.agents/watch.list` (empty at 13:49: both tasks wait
     on PM consult 19), a 45-minute stall each. Edit the list as tasks start and merge; restart it after a session
     restart.
@@ -176,7 +176,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-34 | Playground with step trace | done | 2026-11-11 06:39 | 2026-11-11 09:59 |
 | FD-35 | Today v1 | done | 2026-11-11 09:59 | 2026-11-11 12:22 |
 | FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | done | 2026-11-11 09:59 | 2026-11-11 11:40 |
-| FD-111 | Today: the waitlist fill on each open-time gap | fix | 2026-11-11 12:31 | |
+| FD-111 | Today: the waitlist fill on each open-time gap | review | 2026-11-11 12:31 | |
 | FD-112 | Tests hold on any date: freeze the clock where a test hands a fixed time | active | 2026-11-11 14:08 | |
 | FD-36 | Demo 1 flows end to end; milestone gate | review | 2026-11-11 12:23 | |
 | FD-37 | Scenario editor with the @action picker | todo | | |
@@ -184,7 +184,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-39 | Knowledge documents and retrieval | todo | | |
 | FD-40 | Assistant setup screen and setup score | todo | | |
 | FD-41 | Teams, labels, routing, reply-time promises and callback hours | todo | | |
-| FD-42 | Test cases and suites | todo | | |
+| FD-42 | Test cases and suites | active | 2026-11-11 14:33 | |
 | FD-43 | Language switch gated by detector coverage and a passing suite | todo | | |
 | FD-93 | Guardrail lexicon pass (FD-27 carry-overs) | todo | | |
 | FD-109 | Emergency path: the classifier behind a code card; the 911 past rule 3's conversion and the reply cap | todo | | |
@@ -242,8 +242,8 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 
 ## Follow-ups
 - Open, detail in the archive ("Moved 2026-11-11 12:05"): FD-106's re-review N2 for FD-64 (the next edit of
-  `gate/scan.test.ts`); FD-110's review minors m1-m5 for the next edit of `assistant/engine.ts` or
-  `playground/sessions.ts` (FD-37 or FD-42), m1 a PM decision.
+  `gate/scan.test.ts`); FD-110's review minors: m1 closed (PM consult 20, a dry-run limit); m2, m4 and m5 to FD-109
+  (plan `463cd91`); m3 for the next edit of `playground/sessions.ts`, else FD-89.
 - Older open follow-ups: see Decisions, first bullet.
 
 ## Needs you
@@ -295,10 +295,9 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   - It never pushes, deploys, handles credentials, accounts or money, or relaxes a gate or the PM's floors. Those still
     wait for the user.
   - Each ruling is logged with its cost and how to reverse it, for the user's review.
-- 2026-11-11 14:03 · PM consult 19 (`consult-19.md`, plan `2d77b63`): B1 is FD-112 (std, test-only): `core.test.ts`'s
-  event-log test freezes its clock at 2026-11-10T10:00Z; a committed probe (`server/test/clock-shift.mjs`) runs every
-  package at 2027-12-19 with a canary each, and each test failing there freezes its clock by its file's own idiom (cap
-  15 tests or 8 files, then a consult). Merge order FD-112 → FD-36 → FD-111; FD-111's merge-in is full gate 20 and the
-  M3a full gate. FD-36's M1 is accepted, M2 goes to FD-62; FD-111's plants 4 and 6 go into its fix round now. The
-  first-sweep gap goes to FD-60. FD-42 may start in the pre-run's slot (brief by consult 20). Every review gains a clock
-  check (plan A3 and A4 land with FD-112's merge).
+- 2026-11-11 14:27 · PM consult 20 (`consult-20.md`, plan `463cd91`): FD-42 (std, one task) runs on an opus high
+  implementer and an opus high reviewer (32 plants, live, visual and clock checks), from main in the pre-run's slot, and
+  merges after the M3a gate; FD-112 gets its file list and never edits it. `suiteRunner` is a required `AppDeps` field;
+  a replay carries `offered`; the scenario check reads the placed scenario; a run records the model from settings;
+  `HOST` and `MOCKS_HOST` take IP literals, and FD-42's rigs bind 127.0.0.1. Consult 19's line (B1 is FD-112; merge
+  order FD-112, FD-36, FD-111; full gate 20 at FD-111's merge-in) is in the archive and in Next above.

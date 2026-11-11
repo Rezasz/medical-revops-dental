@@ -2,6 +2,16 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 14:31
+From HANDOFF's decisions log (its merge order stays in HANDOFF's Next):
+- 2026-11-11 14:03 · PM consult 19 (`consult-19.md`, plan `2d77b63`): B1 is FD-112 (std, test-only): `core.test.ts`'s
+  event-log test freezes its clock at 2026-11-10T10:00Z; a committed probe (`server/test/clock-shift.mjs`) runs every
+  package at 2027-12-19 with a canary each, and each test failing there freezes its clock by its file's own idiom (cap
+  15 tests or 8 files, then a consult). Merge order FD-112 → FD-36 → FD-111; FD-111's merge-in is full gate 20 and the
+  M3a full gate. FD-36's M1 is accepted, M2 goes to FD-62; FD-111's plants 4 and 6 go into its fix round now. The
+  first-sweep gap goes to FD-60. FD-42 may start in the pre-run's slot (brief by consult 20). Every review gains a clock
+  check (plan A3 and A4 land with FD-112's merge).
+
 ## Moved 2026-11-11 14:08
 From HANDOFF's decisions log (its rulings are in the plan, `3a99255`, and `consult-18.md`):
 - 2026-11-11 13:10 · PM consult 18 (`consult-18.md`, plan `3a99255`): FD-111 and FD-36 each get a pre-review amendment,
