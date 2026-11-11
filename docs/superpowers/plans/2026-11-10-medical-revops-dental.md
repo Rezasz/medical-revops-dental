@@ -5956,6 +5956,9 @@ and an editor for title, when it applies, numbered steps with `@action` mentions
 (derived), channels, policy, team, priority, holding message, completing action and openers, plus "Test in Playground".
 It also passes the scenario titles to FD-34's `<Trace titles>` (`features/playground/index.tsx`), so the trace header
 shows a title, not a key (FD-34's M2, PM consult 12).
+It also drops a stale openers response in the Playground. The openers effect in `features/playground/index.tsx`
+(keyed on `openersScenario`) ignores a response that arrives after its key has changed. Then a reopened scenario
+session never shows the general openers in place of its own (FD-34's re-review 1 note, consultant consult 1).
 Each scenario is also drawn as a live diagram of what happens to a patient's message, redrawn from unsaved edits, with
 FD-92's flow renderer. FD-92 moved the renderer as it was, so its labels still carry Lead Desk's real-estate wording
 (FD-92's review): FD-37 rewords every label the renderer shows into the scenario's terms.
