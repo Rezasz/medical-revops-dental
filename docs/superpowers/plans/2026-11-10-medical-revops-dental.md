@@ -252,6 +252,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-42 | Test cases and suites | M3b | std | FD-34 | 019 |
 | FD-43 | Language switch gated by detector coverage and a passing suite | M3b | std | FD-40, FD-42 | — |
 | FD-93 | Guardrail lexicon pass (FD-27 carry-overs) | M3b | SEC | FD-36 | — |
+| FD-109 | Emergency path: the classifier behind a code card; the 911 past rule 3's conversion and the reply cap | M3b | SEC | FD-36 | — |
 | FD-94 | Macros | M3b | std | FD-41 | 021 |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | M4 | SEC | FD-36 | 022 |
 | FD-45 | Workflows pages with live diagrams | M4 | std | FD-44 | — |
@@ -4406,8 +4407,11 @@ its stricter provider-import scan and the plant anchor `      stopping.abort();\
     handler.
   - **`gate/optOut.ts`, `optOutHandler.run`, after `wordOf` finds a word and before the row is written.** Run
     `detectInbound` over the whole body plus an email's subject (langs `['en', 'es']`, humanName `''`). On an
-    `emergency` hit, an opt-out word writes no row and sends no confirmation, and an opt-in word is recorded as today.
-    Either way the handler returns without `'stop'`, so the trigger runs a turn, and it logs `outcome:
+    `emergency` hit, neither an opt-out word nor an opt-in word changes the row, sends a confirmation or writes Dentrix;
+    the turn records either one after the 911 (an opt-in through `recordOptIn`), or at once while the assistant is
+    paused or off. *(Amended 2026-11-11, PM consult 9: an opt-in recorded here sent its confirmation before the turn,
+    which lifted the turn's input floor past the message, so no 911 went out.)* Either way the handler returns without
+    `'stop'`, so the trigger runs a turn, and it logs `outcome:
     'deferred_emergency'` with ids. Export today's `wordOf` as `optOutWordOf(inbound)`.
   - **`assistant/engine.ts`, step 2.** An opt-out word from `optOutWordOf` counts as a code opt-out hit (`via:
     'keyword'`; `es` for BAJA, else `en`). E1's order applies: the card sends `emergency_911` in the hit's language
@@ -4695,6 +4699,43 @@ finishes the task before its review:
 - **The review** runs in two phases: read-only on the merge while implement 2 runs, then implement 2's diff, the
   probes, plants and gate at its tip; one verdict.
 - **Not in FD-30:** an `any` emergency from an unlinked number gets the English 911 (FD-93, item F30-2).
+
+**Amended 2026-11-11 (PM consult 9).** Implement 2 handed back PARTIAL at `2c7e7ca`, with its gate green: Q5 needed
+`actions/slots.ts`. The review's read-only phase 1 found F1-F6. Fix 1 (general-purpose, opus, high, a fresh agent) is
+FD-30's first SEC fix round. It lands Q5 and fixes F1-F6 before the review's phase 2, whose verdict is also fix 1's
+re-review:
+- **Q5:** implement 2's patch, and `signedSlotSchema`'s `conversation_id` accepts any non-zero integer (an unsaved
+  dry-run subject signs with its negative id; `verifySlot` still binds the slot to the caller's id). A dry run on a
+  saved subject reads the dry-identified row, as a real turn does. Tests: `slots.test.ts` › "a slot signed for an
+  unsaved subject's negative id verifies for that id only, and id 0 is refused", and implement 2's two. Plants
+  (`actions.plants.json`): `dry-row-accepted-on-real-run`, `slot-negative-id-refused`.
+- **F1, E3 amended:** on an emergency the opt-out handler defers an opt-in word as it defers an opt-out word (no row
+  change, no send, no Dentrix write, no `'stop'`). The turn records it with `recordOptIn` (`gate/optOut.ts`, today's
+  opt-in path extracted): after the 911 when on, at once when paused or off. Tests: `optOut.test.ts`'s E3 test (an
+  opt-in above an emergency also writes nothing and passes on); `engine.test.ts` › "START or ALTA above an emergency
+  from an opted-out number: the 911 is sent as a reply, then the opt-in is recorded and confirmed in the keyword's
+  language; paused or off, only the opt-in". Plants: `optin-recorded-above-emergency` (`gate`),
+  `turn-deferred-optin-dropped` (`assistant`).
+- **F2:** in the code opt-out branch, a classifier that throws (a model error, the turn's limit, an abort) means no
+  flags, and the opt-out is recorded; no `fallback_ack`. Test: `engine.test.ts` › "a code opt-out is recorded when
+  the classifier fails or hangs past the turn's limit, and no fallback_ack is sent". Plant:
+  `optout-lost-on-classifier-throw` (`assistant`).
+- **F3, F4:** `staffTier` reads the mirror on `sms` and `whatsapp` only, as FD-100's `staffLinkTier`; there a number
+  that no longer holds the linked patient reads `unverified`, with the link kept. Test: `identity.test.ts` › "a staff
+  link reads unverified once its number no longer holds the patient; on voice the number alone never verifies it".
+  Plants (`actions`): `staff-link-stale-tier-kept`, `staff-link-voice-verified-by-number`.
+- **F5:** the first name on file reaches the system prompt inside `wrapData(PATIENT_TAG, …)`. Test: `prompt.test.ts`
+  › "a first name on file reaches the model only inside a data block". Plant: `prompt-first-name-unwrapped`.
+- **F6:** `sendReply` refuses a `client_ref` that an approval in flight holds (`invalid_input`, `client_ref`). Test:
+  `inbox/actions.test.ts` › "a staff reply with the key an approval in flight holds is refused, and the approval
+  sends its own words". Plant (`inbox`): `reply-takes-held-key`.
+- **Expired pause:** `engine.test.ts` › "a pause whose time has passed acts as on".
+- **Files grow by:** FD-29's `actions/slots.ts` and `slots.test.ts`; FD-16's `gate/optOut.ts` and `optOut.test.ts`;
+  `assistant/prompt.ts` and `prompt.test.ts`; `inbox/actions.ts` and `actions.test.ts`;
+  `plants/assistant.plants.json`, `gate.plants.json` and `inbox.plants.json` (append).
+- **Not in FD-30:** Q-a (a code non-emergency card hides an emergency only the classifier sees) and the 911's
+  exposure to rule 3's conversion and rule 7's cap go to FD-109; `tierOf`'s voice branch goes to FD-64. Q-b (the
+  60 s turn limit) and `staffSpoke` counting a blocked staff message are by design.
 
 ### FD-106 · Gate scan: FD-98's re-review minors (export shapes, comments in exports, registry members)
 
@@ -5336,6 +5377,11 @@ Turns run through FD-30's `runDry`, so nothing is booked, sent or saved outside 
 
 FD-30's `runDry` runs every action on the subject's own row (`runAction`'s `conversation` option, PM consult 8), so a
 negative id needs no change in `actions/`.
+
+FD-30's fix 1 (PM consult 9) lets a signed slot carry the subject's negative id, so `find_slots` and a dry `book_slot`
+work on a session's subject. A dry run reads the subject's row as given (`identifyDry` keeps a link it already has),
+so a session that plays a chosen patient runs as that patient, verified. `subjectFor` builds the row on the server
+from the session; no request body ever supplies a `ConversationRow` or its tier.
 
 **Files.**
 - Create:
@@ -10500,6 +10546,17 @@ seed); FD-16: `gate/` (gate, rules, optOut, scan); FD-22: `assistant/trigger.ts`
 `gate/scan.test.ts`. A new provider module joins that file's `PROVIDER_MODULES` (FD-106) with its reason, and the
 review checks that the channel registry is its only importer. A module that the scan's fail-closed rule finds
 (exports that read `default` or `?`) and that is not a provider is reworded, never listed.
+
+**Amended 2026-11-11 (PM consult 9).**
+- **Voice tiers.** Before a voice inbound reaches a turn, `actions/identity.ts`'s `tierOf` must not verify a voice
+  conversation by its number alone (FD-25 Q1: voice links stay `unverified`; §11.1 wants last name and date of birth).
+  FD-30's fix 1 made `staffTier` read the mirror on `sms` and `whatsapp` only; `tierOf`'s phone branch (FD-29) still
+  treats voice as a number channel. Test: › "a voice conversation on a number only one patient holds stays
+  unverified"; plant `voice-verified-by-number`.
+- **`gate/scan.test.ts` comments (FD-106's re-review N1).** The comments on the registry-member read and on
+  `providerModules` claim a completeness the hand lexer does not have: a regular-expression literal holding `//` or
+  `/*` in a declarator run, or before an interface member, hides what follows (FD-106's m1, accepted in PM consult 7).
+  Correct both to name that limit, with no behaviour change, when this task adds its module to `PROVIDER_MODULES`.
 
 ### FD-65 · Calls page and mobile call sheet
 
@@ -16481,3 +16538,15 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   14. a model comparison sends nothing, and no key reaches the web;
   15. FD-83's plants all go red, none on a setup failure.
   `recharts` is used by FD-79 and FD-80 now, so it stays; M5a's Q4 is the note above.
+- **FD-109** (PM consult 9, from FD-30's review phase 1: Q-a and an observation). Two questions, each decided with a
+  test and a plant:
+  - A code money, person, complaint or prescription card acts before the classifier runs (FD-30's `engine.test.ts`
+    pins it), so an emergency only the classifier sees gets that card's hand-off and no 911. Decide whether the
+    classifier runs for its emergency flag behind every code card, as E1 runs it behind a code opt-out (a classifier
+    failure: no flags, the card acts).
+  - The 911 goes through the gate as the assistant's reply, so rule 3 makes it proactive when a practice message lands
+    between the patient's message and the turn (~6 s), and rule 7's cap (20) blocks it in a long conversation. Decide
+    whether the gate gets a gate-owned emergency send, like `sendOptOutConfirmation`: fixed text that no request field
+    can set, exempt from rule 3's conversion and rule 7's cap.
+  - Files: `assistant/engine.ts` and its test; `gate/gate.ts`, `rules.ts` and their tests; `gate/scan.test.ts` if the
+    new send path is pinned. Never at the same time as FD-93 if either touches the other's files.
