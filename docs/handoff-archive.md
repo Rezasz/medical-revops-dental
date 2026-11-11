@@ -2,6 +2,21 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 16:14
+From HANDOFF's In flight (the queue at 16:01, condensed; consult-21.md §1 holds it):
+  - **Queue** (PM consult 21, `consult-21.md` §1): the first plants worktree to end → FD-109 implement
+    (general-purpose, opus, xhigh, SEC; `FD-109/brief.md`, `{{MAIN}}` ×4; item 8 only if the consultant approves); the
+    second → FD-113 implement (implementer, sonnet, high; `FD-113/brief.md`, `{{MAIN}}` ×4); FD-42's review → its fix
+    1 (its implementer by SendMessage, opus, high: the findings plus F-Q2 and F-4 from consult-21.md §1) → scoped
+    re-review → merge after the M3a gate → the nav.test.ts reshape and `.gitattributes` line (one `test(web):` commit,
+    seen red with a swapped line) → FD-114 implement (implementer, opus, high), or FD-39 if consult 22 has briefed it.
+    Reviews: FD-109 general-purpose opus high with plants, FD-113 and FD-114 reviewer sonnet high.
+From HANDOFF's Next steps (item 5, condensed):
+5. Contracts in the plan: FD-1–FD-88 and FD-90–FD-107 (M7 added 22:58, `acaab2e`; M5 22:05, `7b5f2da`; M6 21:0x,
+   `1145fce`); FD-89's is written at its dispatch. Dispatch orders for M3b, M4a, M4b, M5 and M6 are in the plan's
+   notes; M7's is its contract order, never FD-83, FD-85 and FD-87 at once. Notes for FD-78, the connectors
+   plants and agents' scratch files: archive, "Moved 2026-11-11 10:55".
+
 ## Moved 2026-11-11 16:02
 From HANDOFF's Decisions (FD-2's union-merge caveat, kept as a one-line pointer):
 - FD-2 union merge: two branches editing or deleting the same list line keep both sides silently. Duplicates
