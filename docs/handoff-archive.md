@@ -2,6 +2,23 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-12 03:31
+From HANDOFF's Follow-ups and Decisions, still open or still in force, condensed there:
+- FD-88: before any real email provider, a guard so a reply quoting the practice's 911 (or an emergency's `Re:`
+  subject) is not a new emergency (plan `57267b2`, PM consult 23).
+- FD-113's review, minor 2: `actions/run.test.ts:377` and `:496` take 3.5-3.6 s alone (bound 5 s; timeout 15 s).
+  They are the first suspects if a gate times out under 6-slot load.
+- 2026-11-11 · FD-115 (PM consult 25): Today's "Needs a person" reason (`today/queries.ts` `reasonOf`) shows "Money"
+  for an emergency FD-115 holds on Clinical after a money hand-off: FD-58 decides. FD-115's hold applies to every
+  actor, so an approved ⌘K proposal cannot move or lower an unanswered emergency: FD-60 routes such changes through
+  the inbox's actions, or says why not.
+- 2026-11-11 18:21, 18:56 · The user, on the efficiency review (`.agents/PM/efficiency-2026-11-11.md`) and then the
+  load measurement (its 18:30 update): build agents (implement, review, fix, re-review) run at high at most, with
+  xhigh only for the PM and the consultant (FD-89 max); 6 build slots from FD-113's merge (3 until then), back to 5
+  if gates need the load re-run twice in an hour or agents hit rate limits, each slot on files no other running task
+  edits. The charter's 18:56 amendment carries these and the efficiency rules (consult triggers, plants as
+  acceptance criteria, ready tests, batching).
+
 ## Moved 2026-11-12 03:14
 From HANDOFF's Resume here, finished or replaced (full gate 21's line, FD-41 before its merge, the old Next line):
 - **Main is green: full gate 21 passed at 19:18** on `416e948`, FD-114's merge-in, whose code tree main `1e76553`

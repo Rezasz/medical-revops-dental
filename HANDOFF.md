@@ -3,7 +3,7 @@ status: active
 phase: FD · M3b (the assistant); M3a done but its manual run (the LLM key)
 next: FD-94 implement ‖ FD-39 review → merge → FD-37, FD-40 ‖ FD-109 SEC review → merge, full gate → FD-44, FD-93
 tests: main ca052a2 green (full gate 22 on b1cf9b3, FD-41's close, the same code tree) · server 1469 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 181
-updated: 2026-11-12 03:14 +04
+updated: 2026-11-12 03:31 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -33,11 +33,13 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 - **Main is green: full gate 22 passed at 03:12** on `b1cf9b3`, FD-41's close, whose code tree main `ca052a2` has
   (server 1469 passed | 3 todo in 129.43 s, tests 8, web 181). Full gate 21: 19:18 on `416e948`.
 - **In flight** (3 of 5 build slots: FD-109's review, FD-39's review, FD-94's implement):
-  - **FD-109** (the assistant's emergency path and the send gate, SEC, M3b): implement DONE 18:21 (`report.md`;
-    tip `0b11d14` on `0a2c7d0`). Merge-in `5784dd4` (main `82c6b13`). SEC review from 19:10 (gp, opus, high;
-    `a8dd17020375f9786`; resumed 02:45): the implementer's 97 plants all caught (runner done 21:24); r1-r10, the
-    gate and `review.md` next; up to 2 fix rounds at opus high. At its merge: texts E then M into `docs/demo-1.md`
-    (`.agents/consultant/consult-2.md`, `consult-3.md`).
+  - **FD-109** (the emergency path and the send gate, SEC, M3b): implement DONE 18:21 (`report.md`; tip
+    `0b11d14`). SEC review CHANGES REQUIRED 03:24 (`review.md`; reviewer `a8dd17020375f9786`): every plant,
+    decision and probe holds; B1 FD-42's suite tests failed at the merged tip (decision 6's touch-up), m1 a stale
+    comment. Merge-in 2 `754bcba` (main `f56dbbf`; only B1 failed there, `mergein2-*.log`). Fix 1 `4eb6e19` by the
+    orchestrator (Decisions, 03:31). Gate 23 at `4eb6e19` from 03:31 (`fix1-gate.log`, shell `ba05y1rbf`).
+    Re-review from 03:31 (the reviewer, resumed) → `re-review.md`. At its merge: texts E then M into
+    `docs/demo-1.md` (`.agents/consultant/consult-2.md`, `consult-3.md`); then FD-44, then FD-93.
   - **FD-39** (knowledge documents and retrieval, std, M3b; the critical path to FD-40 and FD-43): implement DONE
     02:58 (`report.md`; `a46014a`, `fbdb948`, `6432707`, `6daf073` on `d661ecd`; migration 020; gate 1461 passed |
     3 todo, tests 8, web 167). Merge-in `a6bd3eb` (main `fc094cb`: FD-115, FD-38; both audit lists conflicted,
@@ -91,7 +93,9 @@ Next steps:
 6. Articles: the mockup https://claude.ai/artifact/VGyLSmFnexcccrqCihRxmh and the progress article
    https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (data at 2026-11-11 16:40). Refresh only when the user asks;
    leave old assets unless asked. Procedure: archive, "Moved 2026-11-10 22:47"; this server's notes: "Moved
-   2026-11-11 19:02".
+   2026-11-11 19:02". Prospect storyboard (2026-11-12 03:30, the user's request for the prospect meeting): a Design
+   canvas https://claude.ai/artifact/XL41tNhaRLLRsFTLcCfQCS, 35 artboards (cover, lifecycle map, 9 chapters of one
+   practice day with story card, desktop and phone screens, guardrails close), fictional names; private until shared.
 
 After a restart every agent listed above is dead: check `git worktree list` and each `progress.md`; keep a finished
 report, otherwise judge the partial diff in its worktree and re-dispatch or finish it.
@@ -230,14 +234,9 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 - 2026-11-11 · FD-42's review minors m2-m4 (`.agents/FD-42/review.md`; detail in the archive, "Moved 2026-11-11
   19:26"): FD-105, the next task on `suites/`, else FD-89.
 - Older open follow-ups: see Decisions, first bullet.
-- FD-88: before any real email provider, a guard so a reply quoting the practice's 911 (or an emergency's `Re:`
-  subject) is not a new emergency (plan `57267b2`, PM consult 23).
-- FD-113's review, minor 2: `actions/run.test.ts:377` and `:496` take 3.5-3.6 s alone (bound 5 s; timeout 15 s).
-  They are the first suspects if a gate times out under 6-slot load.
-- 2026-11-11 · FD-115 (PM consult 25): Today's "Needs a person" reason (`today/queries.ts` `reasonOf`) shows "Money"
-  for an emergency FD-115 holds on Clinical after a money hand-off: FD-58 decides. FD-115's hold applies to every
-  actor, so an approved ⌘K proposal cannot move or lower an unanswered emergency: FD-60 routes such changes through
-  the inbox's actions, or says why not.
+- Open, detail in the archive ("Moved 2026-11-12 03:31"): FD-88's guard against a reply that quotes the 911 (before
+  any real email provider); FD-113's minor 2 (two `actions/run.test.ts` tests at 3.5 s alone, the first suspects of
+  a gate timeout); FD-115's two (Today's reason for a held emergency: FD-58; ⌘K proposals under the hold: FD-60).
 - 2026-11-12 · FD-38's review minors (`.agents/FD-38/review.md`): M1 a sign-off's span can land on an earlier copy
   of the name (the last occurrence would change decision 3: PM); M2 nothing pins the page's copy of the
   blocked_reply text (ready test in `review-scratch/`, for the next task on guardrails or `messages.ts`); M3 "goes
@@ -282,12 +281,8 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   consult (`.agents/PM/charter.md`, with its floors; the user, 00:36), and a fresh Opus xhigh consultant who decides
   in the user's place (`.agents/consultant/charter.md`; 05:45, renewed 16:25: "keep deciding"). Neither pushes,
   deploys, handles credentials, accounts or money, or relaxes a hard rule, a gate or a floor.
-- 2026-11-11 18:21, 18:56 · The user, on the efficiency review (`.agents/PM/efficiency-2026-11-11.md`) and then the
-  load measurement (its 18:30 update): build agents (implement, review, fix, re-review) run at high at most, with
-  xhigh only for the PM and the consultant (FD-89 max); 6 build slots from FD-113's merge (3 until then), back to 5
-  if gates need the load re-run twice in an hour or agents hit rate limits, each slot on files no other running task
-  edits. The charter's 18:56 amendment carries these and the efficiency rules (consult triggers, plants as
-  acceptance criteria, ready tests, batching).
+- 2026-11-11 18:21, 18:56 · The user, on the efficiency review: the charter's "Amended 2026-11-11 18:56" section
+  holds it (`.agents/PM/charter.md`; full line: archive, "Moved 2026-11-12 03:31").
 - 2026-11-11 19:25 · PM consult 25 (`consult-25.md`): efficiency and the 6-slot queue; its queue is replaced by
   consult 26's (full line: archive, "Moved 2026-11-12 03:10").
 - 2026-11-12 02:45 · Agents hit the account's weekly limit at 19:43, so build slots step back from 6 to 5 (the
@@ -297,3 +292,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   high, FD-40 and FD-37 ruled exceptions to the opus floor (tokens bind; their contracts list every interface and
   test). FD-94's apply is staff-only through `inbox/actions.ts`; FD-40 depends on FD-41; FD-44 rebuilds an
   unreadable caps map from its cadences (FD-16's re-review D), and its hint drops a deleted scenario.
+- 2026-11-12 03:31 · Ruling (orchestrator): FD-109's B1 was brief decision 6's test-only touch-up of FD-42's suite
+  tests, with the SEC reviewer's verified patch, so the orchestrator applied it with m1 as one test-only commit
+  (`4eb6e19`) under the charter's ready-test rule, not by a fresh opus fixer (the implementer's context was 211K).
+  The SEC re-review stays. If wrong: the re-review asks for more, and a fix round follows.
