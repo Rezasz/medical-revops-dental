@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (Today v1, the dry run, the waitlist fill)
-next: FD-112 ‖ FD-111 re-review 1 ‖ FD-42 → FD-112 review → merges FD-112, FD-36, FD-111 (full gate 20) → M3a gate plants → FD-42 review
-tests: main RED since 13:00 (B1: core.test.ts 1 failed | 37 passed) · last full gate 19 at c149caa green (2026-11-11 12:29)
-updated: 2026-11-11 14:33 +04
+next: FD-36 merge-in + quick gate + e2e at FAR → FD-36 merge → FD-111 merge-in + full gate 20 → FD-111 merge → M3a gate plants ‖ FD-42
+tests: main green again · FD-112's review gate at 263eaf4 (= 520c2ae's code) · server 1380 passed | 3 todo · web 161/161 · smoke 2/2 (2026-11-11 15:05)
+updated: 2026-11-11 15:15 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -30,26 +30,20 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
 `<stage>-handback.md`; the implement stage drops the prefix.
-- **Main is green: full gate 19 passed at 12:29** on `c149caa`, FD-31's merge-in, whose whole code tree main's
-  `5606bb0` carries (`.agents/full-gate-19.log`: server 1380 passed | 3 todo, smoke 2, web 161).
-  - An alone run for the load exception is one run under the lock, with `--reporter=verbose` and `uptime` before and
-    after. Its result stands.
-- **In flight** (3 of 3 build agents: FD-112, FD-111's re-review 1 and FD-42):
-  - **FD-112** (tests hold on any date; B1's fix and the clock sweep, PM consult 19): implementer, sonnet, high (14:08,
-    `a724c36c2636170ad`), in `.claude/worktrees/fd-112` on `task/fd-112` from main `9aa9dab` →
-    `.agents/FD-112/report.md`. B1: main has been red since 13:00 (`core.test.ts:232` pauses until the fixed
-    `2026-11-11T09:00:00.000Z` on the real clock; `.agents/M3a/b1-confirm.log`). It freezes that test's clock, commits
-    the probe `server/test/clock-shift.mjs` (`CLOCK_SHIFT_TO`, `NODE_OPTIONS=--import`), runs every package at
-    2027-12-19 with canaries, and freezes each test that fails there (cap 15 tests or 8 files). Never FD-111's two Today
-    test files; tell it FD-42's files if FD-42 starts. Then its review (reviewer, sonnet, high; `review-brief.md`,
-    `{{TIP}}` ×7, `{{MERGE}}` ×2).
-  - **FD-111** (Today's waitlist fill): review APPROVED at `c8aad1e` (13:48, `review.md`). Fix 1 DONE at `346a44c`
-    (14:13, `fix1-report.md`, checked: one test-only commit in `routes.test.ts`, +80 -42, a `fillDay()` helper shared
-    with the old test). Re-review 1 by SendMessage to its reviewer (14:14, `ace26b3cddbdb5ff1`, `rereview1-brief.md`
-    filled: `346a44c` ×7, merge `none`) → `rereview1.md`; all 13 plants again, bound 12 of 12.
-  - **FD-36** (Demo 1 end to end): review APPROVED at `65f8e86` (13:46, `review.md`); M1 accepted (8 of 8 plants that
-    change behaviour), M2 to FD-62. Waits for FD-112's merge. Its merge-in: a quick gate under the lock, plus
-    `tests/e2e/demo1.test.ts` once at 2027-12-19 with the probe; a failure there is its fix round (opus, high).
+- **Main is green again since FD-112's merge `520c2ae` (15:14; B1 fixed); full gate 19 passed at 12:29** on `c149caa`,
+  FD-31's merge-in, whose whole code tree main's `5606bb0` carries (`.agents/full-gate-19.log`: server 1380 passed | 3
+  todo, smoke 2, web 161). - An alone run for the load exception is one run under the lock, with `--reporter=verbose`
+  and `uptime` before and after. Its result stands.
+- **In flight** (2 of 3 build agents: FD-42, and the orchestrator's merge gates; FD-111 approved, merging third):
+  - **FD-111** (Today's waitlist fill): APPROVED at `346a44c` (re-review 1, 14:52, `rereview1.md`): plants 12 of 12 (7
+    missed, as expected); its gate's only real failure is B1, and three timeouts in untouched files passed alone under
+    the lock. It merges third, after FD-112 and FD-36; its merge-in is full gate 20, the M3a full gate.
+  - **FD-36** (Demo 1 end to end): APPROVED at `65f8e86` (13:46). Merging second (15:15): main `1d937cd` (FD-112's
+    `520c2ae` + plan) merged in as `abe4c96` (clean; FD-36's files unchanged), then (job `b3crur4k2`, script
+    `fd36-merge-gate.sh` in the scratchpad) a quick gate in W under the lock → `.agents/FD-36/merge-gate.log`, and
+    `tests/e2e/demo1.test.ts` once at 2027-12-19 with the probe → `.agents/FD-36/merge-far.log` (a failure on an
+    assertion is its fix round, opus high; a timeout follows the load rule). On green: squash, tree check against the
+    merge-in, remove its worktree and branch. Then FD-111's merge-in and full gate 20.
   - **FD-42** (assistant test suites, M3b; PM consult 20, plan `463cd91`): implementer, opus, high (14:33,
     `a0ed4e285136a0bd6`), in `.claude/worktrees/fd-42` on `task/fd-42` from main `463cd91` (`brief.md` filled) →
     `report.md`. FD-112's implementer has consult 20's notice of FD-42's files. Then its merge-in and review (reviewer,
@@ -89,7 +83,8 @@ A fresh PM rules on each of these, reading the charter, `state.md`, `decisions.m
   The list up to FD-99 is archived ("Moved 2026-11-11 01:46").
   - 2026-11-11 (earlier ones in the archive): FD-110 `426a769` (11:40) and FD-35 `41272d4` (12:22): each one's
     review gate ran on the same code tree as its merge, so it is main's quick gate. FD-31 `5606bb0` (12:30): full gate
-    19 on its merge-in, the same code tree. Last full gate: 19 (above).
+    19 on its merge-in, the same code tree. FD-112 `520c2ae` (15:14): its review gate, the same code tree. Last full
+    gate: 19 (above).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above.
@@ -177,7 +172,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-35 | Today v1 | done | 2026-11-11 09:59 | 2026-11-11 12:22 |
 | FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | done | 2026-11-11 09:59 | 2026-11-11 11:40 |
 | FD-111 | Today: the waitlist fill on each open-time gap | review | 2026-11-11 12:31 | |
-| FD-112 | Tests hold on any date: freeze the clock where a test hands a fixed time | active | 2026-11-11 14:08 | |
+| FD-112 | Tests hold on any date: freeze the clock where a test hands a fixed time | done | 2026-11-11 14:08 | 2026-11-11 15:14 |
 | FD-36 | Demo 1 flows end to end; milestone gate | review | 2026-11-11 12:23 | |
 | FD-37 | Scenario editor with the @action picker | todo | | |
 | FD-38 | Guardrails screen | todo | | |
@@ -241,6 +236,10 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-89 | Final whole-branch security review | todo | | |
 
 ## Follow-ups
+- 2026-11-11 · FD-112's note A (for the next PM consult, at the M3a gate): 11 Dentrix-dataset tests (`actions/run`,
+  `crm/sync`, `mocks/dentrix/generate` and `read`, `mocks/eligibility`, `mocks/referral`) take 8-16 s against vitest's
+  15 s timeout under load, about 1.6 times slower at FAR; FD-112's probe runs used `--testTimeout=120000`, which the
+  README line does not show.
 - Open, detail in the archive ("Moved 2026-11-11 12:05"): FD-106's re-review N2 for FD-64 (the next edit of
   `gate/scan.test.ts`); FD-110's review minors: m1 closed (PM consult 20, a dry-run limit); m2, m4 and m5 to FD-109
   (plan `463cd91`); m3 for the next edit of `playground/sessions.ts`, else FD-89.
