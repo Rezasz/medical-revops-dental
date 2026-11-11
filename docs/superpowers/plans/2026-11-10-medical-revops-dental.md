@@ -247,6 +247,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-35 | Today v1 | M3a | std | FD-24, FD-32, FD-34 | — |
 | FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | M3a | std | FD-30, FD-34 | — |
 | FD-111 | Today: the waitlist fill on each open-time gap | M3a | std | FD-31, FD-35 | — |
+| FD-112 | Tests hold on any date: freeze the clock where a test hands a fixed time to code that reads it | M3a | std | — | — |
 | FD-36 | Demo 1 flows end to end; milestone gate | M3a | std | FD-17, FD-26, FD-33, FD-34, FD-35, FD-90, FD-92, FD-110 | — |
 | FD-37 | Scenario editor with the @action picker | M3b | std | FD-36 | — |
 | FD-38 | Guardrails screen | M3b | std | FD-36 | — |
@@ -9985,6 +9986,10 @@ pause outreach".
   - A crash between a YES's claim and its settlement leaves the offer `accepted` and the fill `offering` for good.
     PM recommendation: the sweep releases a claim older than the turn's limit plus a margin; the key
     `waitlist_offer:<id>`, `ownAt` and Dentrix's `conflict` keep a re-YES from booking twice.
+- (PM consult 19, from FD-111's review) FD-31's `fillsSince` (`waitlist/fill.ts` L124-129) is set by the first sweep
+  ever, so a cancellation before it (about the first 30 s of a fresh install) is never offered. Decide before dispatch.
+  PM recommendation: mark `waitlist_fill_since` when the install is seeded or the sweep job starts. Until then a live
+  rig or runbook that cancels a visit waits for the first sweep.
 
 **Schema** (`026_assistant_proposals.sql`): `assistant_proposals(id INTEGER PRIMARY KEY, user_key TEXT NOT NULL /*
 'staff:<id>' | 'owner' */, kind TEXT NOT NULL, args TEXT NOT NULL /* canonical JSON */, args_hash TEXT NOT NULL, preview
@@ -10130,6 +10135,8 @@ close M4.
   - FD-36's `tests/e2e/stack.ts`: the eligibility, payer-portal, referral and night mock modules; the app env gains
     `MOCK_ELIGIBILITY_TOKEN`, `MOCK_PAYER_PORTAL_TOKEN`, `MOCK_REFERRAL_NETWORK_TOKEN` and `MOCKS_ADMIN_TOKEN` (the names
     `docs/demo-2.md` lists); helpers to tick the scheduler and read the mock outbox;
+    and (PM consult 19, FD-36's review M2) push `() => jobs.stop()` right after `startBackgroundJobs` (FD-36's L249),
+    so a `buildApp` that rejects stops the sweeps before the database closes, as `main.ts` L41 does;
   - FD-36's `tests/e2e/script.ts`: the night's and ⌘K's patterns (below), still answering by what each request offers,
     never by call index;
   - `README.md`: one line under Demo 1's pointing to `docs/demo-2.md`;
@@ -16764,3 +16771,12 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   - Amendment 1 (PM consult 18, before its review): Needs a person previews the patient's newest message (FD-35's
     re-review N1; FD-35's contract amended), reusing FD-24's `collapse`, exported from `inbox/queries.ts` (its one
     added file); and › "open chair time carries each gap's waitlist fill" gains a NO that leaves `offers_out` at 2.
+  - Fix 1 (PM consult 19, the review's findings 2 and 3): one routes test where `startFill` takes a whole gap of a
+    provider that has a later gap; that gap carries the fill and the later gap none (plants 4 and 6).
+- **FD-112** (PM consult 19, from B1: main red at 09:00 UTC on 2026-11-11). M3a, std, test-only, no migration; it
+  merges before FD-36 and FD-111.
+  - `core.test.ts` › "every change writes one event…" freezes the clock (`clockAt('2026-11-10T10:00:00.000Z')`), so its
+    pause end stays ahead of now.
+  - `server/test/clock-shift.mjs` runs a suite at another date (`CLOCK_SHIFT_TO`, loaded with `NODE_OPTIONS=--import`).
+    Every package runs once at 2027-12-19T10:00Z, and each test that fails there and passes today freezes its clock
+    by the Testing rule. README's Develop names it. Brief: `.agents/FD-112/brief.md`. No production file.
