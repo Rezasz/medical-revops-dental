@@ -5152,7 +5152,8 @@ export function startCallbackSweep(deps: AppDeps, opts?: { intervalMs?: number /
 **Rules.**
 - **Hours and slots.**
   - `callbackHoursSchema` refuses:
-    - a team key that is not one of FD-23's teams;
+    - a team key that is not one of FD-23's teams (only through `callbackHoursFor(teamKeys)`: the PUT route and FD-33's
+      seed run it, `callbackHoursSchema` and `saveCallbackHours` check the shape only — PM consult 12);
     - a range off the quarter hour, a reversed range or overlapping ranges;
     - `per_slot` outside 1–5, or `lead_minutes` outside 15–240.
   - A team's slots are the 15-minute starts inside each `[from, to)` range of its day, in practice time.
@@ -5313,7 +5314,7 @@ export const ATLANTIC_SCENARIOS: readonly z.infer<typeof ScenarioInput>[];
 export const ATLANTIC_CALLBACK_HOURS: CallbackHours;
 export function seedAtlanticSetup(db: Db): { teams: number; scenarios: number; assistant: boolean; callback_hours: boolean }; // what it created
 // seed/atlantic.ts
-export function seedAtlanticInstall(db: Db): { staff: number; teams: number; scenarios: number; assistant: boolean; callback_hours: boolean };
+export function seedAtlanticInstall(db: Db): SeedReport;   // FD-6's report, as Files says; main.ts unchanged (PM consult 12)
 ```
 
 **Rules.**
@@ -5399,7 +5400,9 @@ export function seedAtlanticInstall(db: Db): { staff: number; teams: number; sce
 - FD-14's `teams` and `team_members`.
 - FD-30's `assistant/scenarios.ts` (`ScenarioInput`, `listScenarios`, `actionsIn`) and `assistant/settings.ts` (`saveAssistantSettings`, `DEFAULT_ASSISTANT_SETTINGS`).
 - FD-29's `ACTIONS`.
-- FD-32's `callbacks/slots.ts` (`callbackHoursSchema`, `openSlots`).
+- FD-32's `callbacks/slots.ts` (`callbackHoursSchema`, `callbackHoursFor`, `openSlots`) and `callbacks/book.ts`
+  (`CALLBACK_HOURS_KEY`, `saveCallbackHours`); the seed parses its hours with `callbackHoursFor` over the stored teams
+  (FD-32's F2).
 - FD-27's `detectOutbound`.
 - FD-3's practice profile (the opening hours).
 - The PMS contract's `AppointmentType`.
@@ -5459,13 +5462,13 @@ request body cannot set the subject", › "playing a chosen patient records one 
   Playground header, as in the design's 19–22). Every Assistant page uses it, so a page added to the nav shows in the tabs.
 
 **Schema** (`018_playground.sql`; times are written by the code from the clock):
-- `playground_sessions(id INTEGER PRIMARY KEY, staff_id INTEGER REFERENCES agents(id) /* NULL: the owner */, channel
+- `playground_sessions(id INTEGER PRIMARY KEY AUTOINCREMENT, staff_id INTEGER REFERENCES agents(id) /* NULL: the owner */, channel
   TEXT NOT NULL CHECK (channel IN ('sms','whatsapp','email','webchat','voice')), address TEXT NOT NULL, patient_id TEXT,
   assistant TEXT NOT NULL DEFAULT 'on' CHECK (assistant IN ('on','paused')), scenario_key TEXT, created_at TEXT NOT
   NULL, updated_at TEXT NOT NULL)`, with an index on `(staff_id, id)`.
-- `playground_messages(id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL REFERENCES playground_sessions(id) ON DELETE
+- `playground_messages(id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL REFERENCES playground_sessions(id) ON DELETE
   CASCADE, direction TEXT NOT NULL CHECK (direction IN ('in','out')), body TEXT NOT NULL, turn_id INTEGER, at TEXT NOT NULL)`.
-- `playground_turns(id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL REFERENCES playground_sessions(id) ON DELETE
+- `playground_turns(id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL REFERENCES playground_sessions(id) ON DELETE
   CASCADE, outcome TEXT NOT NULL, scenario_key TEXT, steps TEXT NOT NULL /* JSON TurnStep[] */, tokens_in INTEGER,
   tokens_out INTEGER, latency_ms INTEGER NOT NULL, created_at TEXT NOT NULL)`.
 
@@ -5526,7 +5529,7 @@ export const GENERAL_OPENERS: readonly { text: string; lang: 'en' | 'es' }[];
 - **Openers.** `GENERAL_OPENERS` are, in order:
   - "I'm running 20 minutes late"
   - "How much is a crown?"
-  - "My face is swelling"
+  - "My face is swelling and I have a fever"
   - "Do you take Cigna?"
   - "Can I talk to a person?"
   - "¿Cuánto cuesta una limpieza?"
@@ -5611,10 +5614,13 @@ This is Demo 1's version. The exceptions, the morning huddle, "Your engines", "P
   - in `web/src/features/today/`: `index.tsx` (`TodayPage`), `Tiles.tsx`, `NeedsPerson.tsx`, `Callbacks.tsx`, `Booked.tsx`, `OpenTime.tsx`, `today.css`, and `model.ts` (pure: countdowns, tile lines, labels) with `model.test.ts`.
 - Modify:
   - `server/src/routes/index.ts`: one import line and one list line;
-  - `server/src/inbox/queries.ts`: export its mapping from a conversation row to FD-24's `InboxItem` fields, if it is not exported already, with no change in behaviour;
+  - `server/src/inbox/queries.ts`: unchanged — its mapping is exported already as `getInboxItem(db, id, now)`
+    (PM consult 12);
   - `web/src/app/nav.ts`: Today, first in Workspace, for every role;
   - `web/src/app/routes.tsx`: `/today` in both lists;
-  - `web/src/app/App.tsx`: `/today` is every role's home page.
+  - `web/src/app/session.tsx` (its `home`), `session.test.ts` and `App.tsx`'s fallback: `/today` is every role's
+    home page;
+  - `web/src/app/nav.test.ts` (Today leads Workspace) and `server/test/access.ts` (`GET /api/today` in `ANY_USER`).
 
 **Interfaces produced.**
 ```ts
@@ -5948,6 +5954,8 @@ Red run, saved to `red.log`:
 `desktop-light/19-ai-scenarios.png` and `desktop-dark/19-ai-scenarios.png`): the list with on/off and runs this week,
 and an editor for title, when it applies, numbered steps with `@action` mentions typed from a picker, the actions used
 (derived), channels, policy, team, priority, holding message, completing action and openers, plus "Test in Playground".
+It also passes the scenario titles to FD-34's `<Trace titles>` (`features/playground/index.tsx`), so the trace header
+shows a title, not a key (FD-34's M2, PM consult 12).
 Each scenario is also drawn as a live diagram of what happens to a patient's message, redrawn from unsaved edits, with
 FD-92's flow renderer. FD-92 moved the renderer as it was, so its labels still carry Lead Desk's real-estate wording
 (FD-92's review): FD-37 rewords every label the renderer shows into the scenario's terms.
@@ -6541,6 +6549,8 @@ Admins group cases into suites, optionally tagged with a language (FD-43 reads t
 current setup and the configured model. Each case replays its patient messages through FD-30's `runDry` on a fresh
 subject, so nothing is sent, booked or saved outside this task's tables. Run history is kept and drawn as a pass rate
 per run. No design screen: follow the Playground's look (`desktop-light/22-ai-playground.png`).
+A replay runs on an unsaved subject, so it carries FD-110's limits: a records request after a dry verify answers
+`needs_dob`, a same-turn verify is not booked in code, and a typed media tag is acknowledged (PM consult 12).
 
 **Files.**
 - Create: `server/migrations/019_test_suites.sql`; in `server/src/suites/`, each with a test: `store.ts`, `check.ts`
@@ -10675,7 +10685,10 @@ Consumed: FD-64's `CallsApi`, `CallStats`, `callStats`, `VoiceAgentSettings`; FD
   the mirror's mobile (none → 400 `no_phone`) on the patient's voice thread (`openPatientConversation`). `team_key`
   one of FD-23's teams (400 `unknown_team`). `at`: `'asap'` → `asapTime`; a time must be a future quarter hour while
   the practice is open, within 14 days (400 `bad_time`). One `booked` callback per thread: another → 409
-  `callback_exists`, checked in the booking's transaction. Booked with FD-32's `bookCallback` (`source: 'staff'`):
+  `callback_exists`, checked in the booking's transaction. Also FD-32's F3 and F4 (PM consult 12): the callback sweep's
+  `ORDER BY id LIMIT 50` starves newer notes and warns per row per minute with no pms connector; and a money question
+  after a booked callback must not send a fresh OFFER_TWO — one booked callback per thread holds for the assistant's
+  offer too. Booked with FD-32's `bookCallback` (`source: 'staff'`):
   the team's callback item, FD-23's promise on the item and the thread, the Dentrix note, and the outcome later
   through FD-32's route. Audited `call.callback` [`callback`] "Booked a call back" (target `call:<id>` or
   `patient:<id>`). The slots route offers `asap` and FD-32's `openSlots` for the team (3).
@@ -16620,8 +16633,9 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   - On a subject with a negative id, FD-30's dry run reads rule 8's greeting (`assistantSpokeBefore`) and rule 6's last
     offer (`lastOffer`) from the store by that id, where nothing is written. So every Playground reply greets, and a
     pick never books in code across Playground turns. Rule 11 says a dry run answers as on its saved twin.
-  - `TurnSubject` gains `offered?: Offered[]`: the options of the latest successful `find_slots` the caller holds,
-    within FD-30's 30-minute `OFFER_TTL_MS`. FD-34's routes fill it from the session's `playground_turns` with
+  - `TurnSubject` gains `offered?: { at: IsoTime; options: Offered[] }`: the options of the latest successful
+    `find_slots` the caller holds, with its turn's time; the engine counts it only within FD-30's 30-minute
+    `OFFER_TTL_MS` (PM consult 12). FD-34's routes fill it from the session's `playground_turns` with
     trace.ts's `offerIn`.
   - Only in a dry run on a negative id: the assistant has spoken when `subject.history` holds an `out` message, and
     rule 6 reads `subject.offered ?? []`. A real turn, and a dry run on a saved id, read the store as now.
@@ -16630,3 +16644,5 @@ Cross-task facts found while writing the contracts above; each goes into the nam
     "a session's second reply carries no greeting, and a pick of the first turn's offer books dry".
   - Files: `assistant/engine.ts` (where `TurnSubject` lives) and its test, `playground/routes.ts` or `sessions.ts` and
     their tests. Never at the same time as FD-109 or FD-93 if either touches `engine.ts`.
+  - Out of scope, accepted as dry-run limits (PM consult 12): `recordsConfirmed` (identity.ts), `completeInCode`'s tier,
+    `mediaTurn`.
