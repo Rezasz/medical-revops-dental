@@ -31,7 +31,7 @@ wireServices(deps);
 const jobs = startBackgroundJobs(deps);
 
 const app = await buildApp(deps);
-await app.listen({ host: '0.0.0.0', port: env.PORT });
+await app.listen({ host: env.HOST, port: env.PORT });
 
 await deps.waSessions.restoreAll().catch((err: unknown) => log.error({ err }, 'whatsapp restore failed'));
 

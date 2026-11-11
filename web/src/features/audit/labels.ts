@@ -43,6 +43,11 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'conversation.link_patient': 'Linked a conversation to a patient',
   'conversation.list': 'Opened the inbox',
   'conversation.start': 'Started a conversation with a patient',
+  'test_suite.create': 'Created a test suite',
+  'test_suite.update': 'Edited a test suite',
+  'test_suite.delete': 'Deleted a test suite',
+  'test_run.start': 'Ran a test suite',
+  'test_run.stop': 'Stopped a test run',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */

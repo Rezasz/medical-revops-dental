@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { z } from 'zod';
 
 // The mocks process has its own env, separate from the app's: it never reads the app's variables.
@@ -20,6 +21,8 @@ function validZone(zone: string): boolean {
 export const mocksEnvSchema = z
   .object({
     MOCKS_PORT: optional(z.coerce.number().int().min(0).max(65535).default(4100)),
+    /** The address to listen on: an IPv4 or IPv6 literal, 0.0.0.0 by default; a name such as localhost is refused. */
+    MOCKS_HOST: optional(z.string().trim().refine((v) => isIP(v) !== 0, 'must be an IPv4 or IPv6 address').default('0.0.0.0')),
     MOCKS_DATA_DIR: required,
     MOCKS_ADMIN_TOKEN: required.refine((v) => v.length >= 32, 'must be at least 32 characters'),
     MOCKS_SEED: optional(z.coerce.number().int().default(20261110)),

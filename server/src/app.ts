@@ -22,6 +22,7 @@ import type {
 import type { AppDeps, Logger } from './deps.js';
 import type { Env } from './env.js';
 import { isApiRoute, sendError } from './http.js';
+import type { SuiteRunner } from './suites/runner.js';
 import { ROUTE_MODULES } from './routes/index.js';
 
 const SERVER_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -161,5 +162,14 @@ export function createStubServices(): Omit<AppDeps, 'env' | 'db' | 'log'> {
   const assistantTrigger: AssistantTrigger = { onInbound: () => {}, stop: () => {}, idle: async () => {} };
   const pins: AgentPins = { issuePin: async () => ({ ok: false, error: 'whatsapp_not_linked' }) };
   const notifier: Notifier = { notify: async () => 0 };
-  return { waSessions, waSender, chatModel, connectors, channels, assistant: noopAssistant, assistantTrigger, pins, notifier };
+  // Runs nothing: wireServices replaces it with the real runner.
+  const suiteRunner: SuiteRunner = {
+    start: () => {
+      throw new Error('suite runner not wired');
+    },
+    stop: () => null,
+    stopAll: () => {},
+    idle: async () => {},
+  };
+  return { waSessions, waSender, chatModel, connectors, channels, assistant: noopAssistant, assistantTrigger, pins, notifier, suiteRunner };
 }

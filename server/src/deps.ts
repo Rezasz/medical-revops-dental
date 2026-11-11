@@ -14,6 +14,7 @@ import type { ChannelRegistry } from './channels/registry.js';
 import type { ConnectorRegistry } from './connectors/registry.js';
 import type { Db } from './db/core.js';
 import type { Env } from './env.js';
+import type { SuiteRunner } from './suites/runner.js';
 
 /** Fastify's pino logger; tests pass a pino instance writing to a capture stream. */
 export type Logger = PinoLogger;
@@ -46,4 +47,6 @@ export interface AppDeps {
   handoffOffers?: readonly HandoffOffer[];
   /** FD-30 rule 3: name a scenario the classifier could not place (FD-44). None when unset. */
   turnHints?: readonly TurnHint[];
+  /** replays test suites through the dry run, one run per install (FD-42) */
+  suiteRunner: SuiteRunner;
 }

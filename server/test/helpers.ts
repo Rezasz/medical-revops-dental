@@ -6,12 +6,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
-import { buildApp, createLogger } from '../src/app.js';
+import { buildApp, createLogger, createStubServices } from '../src/app.js';
 import { noopAssistant, type AssistantTrigger } from '../src/assistant/trigger.js';
 import { createChannelRegistry } from '../src/channels/registry.js';
 import type { InboundResult } from '../src/conversations/types.js';
 import { createConnectorRegistry } from '../src/connectors/registry.js';
 import { parseSettingsKey } from '../src/integrations/crypto.js';
+import { createSuiteRunner } from '../src/suites/runner.js';
 import type {
   Agent,
   AgentPins,
@@ -45,6 +46,7 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
   return {
     NODE_ENV: 'test',
     PORT: 0,
+    HOST: '127.0.0.1',
     ADMIN_USERNAME: 'admin',
     ADMIN_PASSWORD: 'correct horse battery staple',
     WA_BUSINESS_NUMBER: '+971500000002',
@@ -332,10 +334,14 @@ export function makeDeps(overrides: Partial<AppDeps> = {}, db: TmpDb = tmpDb()):
     assistantTrigger: fakeAssistantTrigger(),
     pins: fakePins(),
     notifier: fakeNotifier(),
+    // Replaced below by the real runner over these deps.
+    suiteRunner: createStubServices().suiteRunner,
   };
   const deps = { ...base, ...overrides } as TestDeps;
   // The real registry too: no channel until a test creates one.
   deps.channels = overrides.channels ?? createChannelRegistry(deps);
+  // The real suite runner (FD-42): building it starts nothing.
+  deps.suiteRunner = overrides.suiteRunner ?? createSuiteRunner(deps);
   return { deps, tmp: db };
 }
 

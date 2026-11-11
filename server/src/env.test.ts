@@ -218,6 +218,25 @@ describe('parseEnv', () => {
     });
   });
 
+  it('HOST defaults to 0.0.0.0 and takes an address', () => {
+    for (const unset of [undefined, '', '  ']) {
+      const r = parseEnv({ ...valid, HOST: unset });
+      expect(r.ok ? r.env.HOST : r.problems.join('; '), `HOST=${JSON.stringify(unset)}`).toBe('0.0.0.0');
+    }
+    for (const address of ['127.0.0.1', '::1']) {
+      const r = parseEnv({ ...valid, HOST: address });
+      expect(r.ok ? r.env.HOST : r.problems.join('; '), address).toBe(address);
+    }
+    // A name is refused, so a rig that wants loopback writes 127.0.0.1; the problem names HOST, never the value.
+    for (const refused of ['localhost', 'not an address']) {
+      const r = parseEnv({ ...valid, HOST: refused });
+      expect(r.ok, refused).toBe(false);
+      if (r.ok) continue;
+      expect(r.problems, refused).toEqual(['HOST must be an IPv4 or IPv6 address']);
+      expect(r.problems.join(' '), refused).not.toContain(refused);
+    }
+  });
+
   it('MCP_SERVERS is no longer read', () => {
     const r = parseEnv({ ...valid, MCP_SERVERS: 'not json', MCP_TOOLS: 'search_listings' });
     expect(r.ok).toBe(true);

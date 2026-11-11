@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { z } from 'zod';
 import { parseSettingsKey } from './integrations/crypto.js';
 import { normalisePhone } from './lib/phone.js';
@@ -26,6 +27,9 @@ const optional = z
 const HOST_PORT = /^(\[[0-9a-f:.]+\]|[a-z0-9.-]+):\d{1,5}$/;
 // A shared secret with the mocks: blank is unset; set, it must be long enough not to be guessed.
 const mockSecret = blankIsUnset(z.string().min(32, 'must be at least 32 characters').optional());
+// The address to listen on: an IPv4 or IPv6 literal; blank is 0.0.0.0. A name such as localhost is refused, since it
+// can resolve to either family.
+const bindHost = blankIsUnset(z.string().trim().refine((v) => isIP(v) !== 0, 'must be an IPv4 or IPv6 address').default('0.0.0.0'));
 const httpUrl = z.url().refine((v) => /^https?:$/.test(new URL(v).protocol), 'must be an http or https URL');
 
 /** The env values the mock channels are seeded from (channels/seed.ts). */
@@ -36,6 +40,8 @@ export const envSchema = z
     // Not blankIsUnset: a blank NODE_ENV would turn off secure cookies and the proxy setting, so it stops the boot.
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
     PORT: blankIsUnset(z.coerce.number().int().positive().default(3000)),
+    /** the address to listen on; 0.0.0.0 by default, live-check rigs set 127.0.0.1 */
+    HOST: bindHost,
     ADMIN_USERNAME: required,
     ADMIN_PASSWORD: required,
     WA_BUSINESS_NUMBER: e164,

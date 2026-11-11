@@ -2,6 +2,7 @@ import { BarChart3, BookOpen, Contact, FlaskConical, Inbox, ListChecks, Settings
 import { ScrollText } from 'lucide-react';
 import { CalendarDays } from 'lucide-react';
 import { Sun } from 'lucide-react';
+import { ClipboardCheck } from 'lucide-react';
 import type { SessionUser } from '@contracts';
 
 export type NavRole = 'admin' | 'staff';
@@ -35,6 +36,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/inbox', label: 'Inbox', icon: Inbox, section: 'workspace', roles: ['admin', 'staff'], badge: 'inbox' },
   { path: '/patients', label: 'Patients', icon: Contact, section: 'workspace', roles: ['admin', 'staff'] },
   { path: '/playground', label: 'Playground', icon: FlaskConical, section: 'assistant', roles: ['admin', 'staff'] },
+  { path: '/assistant/tests', label: 'Tests', icon: ClipboardCheck, section: 'assistant', roles: ['admin', 'staff'] },
   { path: '/staff', label: 'Team', icon: Users, section: 'practice', roles: ['admin'] },
   { path: '/settings', label: 'Setup & settings', icon: Settings, section: 'practice', roles: ['admin', 'staff'] },
   { path: '/settings/schedule', label: 'Schedule', icon: CalendarDays, section: 'practice', roles: ['admin'] },

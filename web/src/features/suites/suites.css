@@ -1,0 +1,534 @@
+/* The Tests page (FD-42) and the Playground's Save as test case dialog. Colours and type come from the tokens in
+   styles.css and nothing else. From 768px the suites list sits beside the suite; below it, one column. */
+
+.ts {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ───────── header ───────── */
+
+.ts-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.ts-head__text {
+  min-width: 0;
+  max-width: 640px;
+}
+.ts-eyebrow {
+  margin: 0 0 6px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+.ts-heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.ts-heading__accent {
+  color: var(--accent-text);
+}
+.ts-lead {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+/* ───────── layout ───────── */
+
+.ts-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (min-width: 768px) {
+  .ts-layout {
+    grid-template-columns: 360px minmax(0, 1fr);
+  }
+}
+.ts-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.ts-side__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ts-side__head .section-label {
+  margin: 0 4px;
+}
+.ts-side__cases {
+  margin-top: 14px;
+}
+.ts-main {
+  min-width: 0;
+}
+
+/* ───────── suite cards ───────── */
+
+.ts-suites,
+.ts-cases,
+.ts-order,
+.ts-turns,
+.ts-failures {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ts-suites {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ts-suite-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.ts-suite-card[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.ts-suite-card__name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.ts-suite-card__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ts-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.6;
+  border: 1px solid transparent;
+}
+.ts-chip--success {
+  background: var(--success-50);
+  color: var(--success);
+}
+.ts-chip--danger {
+  background: var(--danger-50);
+  color: var(--danger);
+}
+.ts-chip--warning {
+  background: var(--warning-50);
+  color: var(--warning);
+}
+.ts-chip--accent {
+  background: var(--accent-50);
+  color: var(--accent-text);
+}
+.ts-chip--muted {
+  background: var(--bg);
+  color: var(--muted);
+  border-color: var(--border);
+}
+
+/* ───────── all cases ───────── */
+
+.ts-cases {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.ts-cases:empty {
+  display: none;
+}
+.ts-case {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 14px;
+  border-top: 1px solid var(--border);
+}
+.ts-case:first-child {
+  border-top: 0;
+}
+.ts-case__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ts-case__title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* ───────── the suite ───────── */
+
+.ts-suite {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.ts-suite__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ts-suite__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+}
+.ts-suite__title h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.ts-suite__tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ts-suite__reason {
+  margin: 0;
+}
+
+/* The chart is 20 bars wide whatever the count, so a new suite's first bars stand on the left. */
+.ts-chart {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  height: auto;
+}
+.ts-chart__base {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.ts-bar {
+  cursor: pointer;
+  outline: none;
+}
+.ts-bar__hit {
+  fill: transparent;
+}
+.ts-bar__fill {
+  fill: var(--muted);
+}
+.ts-bar--success .ts-bar__fill {
+  fill: var(--success);
+}
+.ts-bar--danger .ts-bar__fill {
+  fill: var(--danger);
+}
+.ts-bar--accent .ts-bar__fill {
+  fill: var(--accent);
+}
+.ts-bar--on .ts-bar__hit,
+.ts-bar:focus-visible .ts-bar__hit {
+  fill: var(--accent-50);
+}
+
+/* ───────── a run ───────── */
+
+.ts-results {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.ts-results__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.ts-results__head .section-label {
+  margin: 0;
+}
+.ts-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.ts-table th {
+  text-align: start;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.ts-table td {
+  padding: 8px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+.ts-row--open td {
+  border-bottom: 0;
+}
+.ts-row__toggle {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+.ts-row__toggle svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.ts-row__detail td {
+  background: var(--surface-2);
+}
+.ts-failures li + li {
+  margin-top: 2px;
+}
+
+.ts-turns {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ts-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ts-turn__in {
+  align-self: flex-end;
+  max-width: 85%;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--on-accent);
+  overflow-wrap: anywhere;
+}
+.ts-turn__out {
+  align-self: flex-start;
+  max-width: 85%;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.ts-turn__out p {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+.ts-turn__who {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ts-turn__steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ts-turn__icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ts-step-icon .pg-step__icon {
+  width: 24px;
+  height: 24px;
+}
+
+/* Below 768px a result row stacks, each cell under its column's name. */
+@media (max-width: 767.98px) {
+  .ts-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+  .ts-table tr,
+  .ts-table td {
+    display: block;
+  }
+  .ts-row td {
+    border-bottom: 0;
+    padding: 4px 0;
+  }
+  .ts-row {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .ts-row td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .ts-row td[data-label='Case']::before {
+    display: none;
+  }
+  .ts-row__detail td {
+    padding: 10px;
+    border-radius: var(--radius-sm);
+  }
+  .ts-turn__in,
+  .ts-turn__out {
+    max-width: 100%;
+  }
+}
+
+/* ───────── editing ───────── */
+
+.ts-suite-edit,
+.ts-sheet,
+.ts-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ts-suite-edit__row,
+.ts-editor__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+.ts-suite-edit .section-label {
+  margin: 4px 0 0;
+}
+.ts-order {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.ts-order:empty {
+  display: none;
+}
+.ts-order__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
+  border-top: 1px solid var(--border);
+}
+.ts-order__item:first-child {
+  border-top: 0;
+}
+.ts-order__item > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ts-order__tools {
+  display: flex;
+  gap: 4px;
+}
+.ts-order__tools .icon-btn {
+  width: 36px;
+  height: 36px;
+}
+.ts-actions {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.ts-actions__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.ts-action {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.ts-action[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.ts-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ts-inputs {
+  margin: 0;
+  padding: 10px 12px 10px 30px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+.ts-inputs li + li {
+  margin-top: 4px;
+}
+
+/* The Playground's setup bar: Save as test case sits at the row's end. */
+.ts-save-open {
+  margin-inline-start: auto;
+}

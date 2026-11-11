@@ -14,6 +14,8 @@ import { reconcileReservedSends } from './gate/reconcile.js';
 import { parseSettingsKey } from './integrations/crypto.js';
 import { createChatModel } from './llm/index.js';
 import { createNotifier } from './push/index.js';
+import { createSuiteRunner } from './suites/runner.js';
+import { markInterrupted } from './suites/store.js';
 import { createWhatsApp, type WhatsAppOpts } from './wa/index.js';
 import { startFillSweep } from './waitlist/fill.js';
 import { createOfferResponder } from './waitlist/offers.js';
@@ -52,6 +54,8 @@ export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
   ];
   deps.pins = createAgentPins(deps);
   deps.notifier = createNotifier(deps);
+  // FD-42: replays test suites; it starts nothing until a run is started.
+  deps.suiteRunner = createSuiteRunner(deps);
 }
 
 /**
@@ -63,6 +67,8 @@ export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
 export function startBackgroundJobs(deps: AppDeps): { stop(): Promise<void> } {
   // First: nothing is in flight yet, so every send still reserved was lost with the last process (FD-24).
   deps.log.info({ count: reconcileReservedSends(deps.db) }, 'reconciled reserved sends');
+  // For the same reason, every suite run still marked running was lost with it (FD-42).
+  deps.log.info({ count: markInterrupted(deps.db) }, 'interrupted suite runs');
   const promises = startPromiseSweeper(deps);
   const crm = startCrmScheduler(deps);
   const optOuts = startOptOutRetry(deps);
@@ -87,6 +93,10 @@ export function startBackgroundJobs(deps: AppDeps): { stop(): Promise<void> } {
  * True when the inbound handlers finished in time.
  */
 export async function stopForShutdown(deps: AppDeps): Promise<boolean> {
+  // First: app.close() has refused new starts; the running suite run stops as shutdown and its last writes land
+  // before the database closes (FD-42).
+  deps.suiteRunner.stopAll();
+  await deps.suiteRunner.idle();
   // The assistant's turns run outside the handlers' signals: their timers are cancelled and running turns aborted
   // first, so none starts while the handlers drain.
   deps.assistantTrigger.stop();

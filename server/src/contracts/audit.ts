@@ -36,7 +36,7 @@ export const AUDIT_ACTIONS = {
   'promise_targets.update': ['fields'], // comma list of target names
   'connector.call': ['role', 'tool'], // the role key and the contract's tool name, never arguments or results
   'crm.sync_request': ['kind'], // full | incremental
-  'patient.view': ['section'], // record | visits | plans | conversations | playground
+  'patient.view': ['section'], // record | visits | plans | conversations | playground | tests
   'patient.list': ['filter'], // the filter chip, never the search text
   'patient.update': ['fields'], // comma list of field names
   'patient.create': [],
@@ -48,6 +48,11 @@ export const AUDIT_ACTIONS = {
   'conversation.link_patient': ['patient_id', 'previous_patient_id', 'identity'], // mirror ids or null; identity: verified | unverified | unknown
   'conversation.list': [], // the owner's (break-glass) list reads, at most once per ten minutes
   'conversation.start': ['channel'], // target patient:<mirror id>; the channel, never the address
+  'test_suite.create': [], // target test_suite:<id>
+  'test_suite.update': ['fields'], // comma list of field names
+  'test_suite.delete': [],
+  'test_run.start': ['suite'], // target test_run:<id>; the suite id
+  'test_run.stop': ['reason'], // staff
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

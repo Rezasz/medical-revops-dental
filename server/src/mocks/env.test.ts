@@ -28,6 +28,7 @@ describe('mocks env', () => {
     if (!ok.ok) return;
     expect(ok.env).toEqual({
       MOCKS_PORT: 4100,
+      MOCKS_HOST: '0.0.0.0',
       MOCKS_DATA_DIR: '/tmp/mocks-data',
       MOCKS_ADMIN_TOKEN: ADMIN,
       MOCKS_SEED: 20261110,
@@ -55,6 +56,24 @@ describe('mocks env', () => {
   it('treats a blank optional variable as unset (the .env.example ships them blank)', () => {
     const r = parseMocksEnv({ ...base, MOCKS_PORT: '', MOCKS_SEED: '', MOCKS_TIME_ZONE: '', MOCKS_PUBLIC_URL: '' });
     expect(r).toMatchObject({ ok: true, env: { MOCKS_PORT: 4100, MOCKS_SEED: 20261110, MOCKS_TIME_ZONE: 'America/Phoenix' } });
+  });
+
+  it('MOCKS_HOST defaults to 0.0.0.0 and takes an address', () => {
+    for (const unset of [undefined, '', '  ']) {
+      const r = parseMocksEnv({ ...base, MOCKS_HOST: unset });
+      expect(r.ok ? r.env.MOCKS_HOST : r.problems.join('; '), `MOCKS_HOST=${JSON.stringify(unset)}`).toBe('0.0.0.0');
+    }
+    for (const address of ['127.0.0.1', '::1']) {
+      const r = parseMocksEnv({ ...base, MOCKS_HOST: address });
+      expect(r.ok ? r.env.MOCKS_HOST : r.problems.join('; '), address).toBe(address);
+    }
+    for (const refused of ['localhost', 'not an address']) {
+      const r = parseMocksEnv({ ...base, MOCKS_HOST: refused });
+      expect(r.ok, refused).toBe(false);
+      if (r.ok) continue;
+      expect(r.problems, refused).toEqual(['MOCKS_HOST must be an IPv4 or IPv6 address']);
+      expect(r.problems.join(' '), refused).not.toContain(refused);
+    }
   });
 
   it('rejects a bad port, seed, time zone or URL, naming the variable', () => {

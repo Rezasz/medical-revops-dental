@@ -12,6 +12,7 @@ import { Button, Notice } from '../../ui';
 import { AssistantTabs } from '../assistant/AssistantTabs';
 import { createSession, deleteSession, fetchOpeners, fetchSession, fetchSessions, searchPatients, sendMessage } from './api';
 import { Conversation } from './Conversation';
+import { SaveCase } from './SaveCase';
 import { CHANNEL_OPTIONS } from './labels';
 import { composerOf, initialPage, needsNewSession, openersScenario, reduce, shownTurn, startOverOf, type Setup } from './session';
 import { Trace } from './Trace';
@@ -136,6 +137,7 @@ export function PlaygroundPage() {
   const scenarioKey = useSearch().get('scenario');
   const wide = useMediaQuery(TRACE_PANE_QUERY);
   const [state, dispatch] = useReducer(reduce, initialPage);
+  const [saving, setSaving] = useState(false);
   const [setup, setSetup] = useState<Setup>({ channel: 'sms', patient: null });
   const [openers, setOpeners] = useState<PlaygroundOpener[]>([]);
   const [recent, setRecent] = useState<PlaygroundSession[]>([]);
@@ -289,6 +291,11 @@ export function PlaygroundPage() {
             <span className="pg-setup__label">Play as</span>
             <PlayAs value={setup.patient} onChange={(patient) => changeSetup({ ...setup, patient })} />
           </div>
+          <div className="ts-save-open">
+            <Button small variant="secondary" disabled={!state.session || state.turns.length === 0 || state.running} onClick={() => setSaving(true)}>
+              Save as test case
+            </Button>
+          </div>
         </div>
         {recent.length > 0 && (
           <label className="pg-setup__recent">
@@ -377,6 +384,9 @@ export function PlaygroundPage() {
         <Sheet open={sheetOpen && turn !== null} title="What it did, step by step" onClose={() => setSheetOpen(false)}>
           <Trace key={turn?.id ?? 0} turn={turn} patientName={patientName} />
         </Sheet>
+      )}
+      {saving && state.session && (
+        <SaveCase session={state.session} messages={state.messages} turns={state.turns} admin={role === 'admin'} onClose={() => setSaving(false)} />
       )}
     </div>
   );
