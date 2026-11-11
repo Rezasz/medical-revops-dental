@@ -2,6 +2,14 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 07:15
+From HANDOFF's Resume here, still current:
+On the coding server since 2026-11-11 00:42 (`/home/coder/projects/medical-revops-dental`):
+- The Mac copy stays as it was; /movetomac brings work back.
+- `.agents/` and `brand-kit/` arrived by hand.
+- This clone has only `origin`, no `prima` remote.
+- Briefs written before 00:42 name Mac paths; the PM's charter maps them.
+
 ## Moved 2026-11-11 06:39
 From HANDOFF's FD-30 block, history:
 - **History.** The records are in `.agents/FD-30/` and `.agents/PM/`.

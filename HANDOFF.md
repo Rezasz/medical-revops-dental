@@ -3,7 +3,7 @@ status: active
 phase: FD · M3a, the Demo 1 path (inbox web, the assistant engine)
 next: FD-30 review phase 2b ‖ FD-32, FD-34 implement (from d4b8104) → FD-30 merge, full gate 17 → FD-32/34 reviews, merges → FD-31 ‖ FD-33
 tests: main · full gate 16 at cb973fc · server 1184 passed | 3 todo · web 146/146 · smoke 2/2 (2026-11-11 05:10)
-updated: 2026-11-11 07:15 +04
+updated: 2026-11-11 07:19 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -24,11 +24,8 @@ The run is autonomous and multi-agent. The user delegated decisions on 2026-11-1
 a PM agent decides each dispatch (Decisions). The progress article is in Next steps 6. Spec-phase reports are in
 `.agents/FD-spec/`.
 
-**On the coding server since 2026-11-11 00:42** (`/home/coder/projects/medical-revops-dental`).
-- The Mac copy stays as it was; /movetomac brings work back.
-- `.agents/` and `brand-kit/` arrived by hand.
-- This clone has only `origin`, no `prima` remote.
-- Briefs written before 00:42 name Mac paths; the PM's charter maps them.
+**On the coding server since 2026-11-11 00:42** (`/home/coder/projects/medical-revops-dental`): the notes are in
+`docs/handoff-archive.md`, under "Moved 2026-11-11 07:15".
 
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
@@ -39,11 +36,9 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 - **FD-30** (SEC, the Demo 1 path): worktree `fd-30` on `task/fd-30`; brief `brief.md`, checklist `tests.md`.
   - **History:** implement 1 and 2, review phases 1 and 2a, and consult 9 are in `docs/handoff-archive.md`, under
     "Moved 2026-11-11 06:39".
-  - **Fix 1** (`ade1caa8393be8a61`, 255K tokens) handed back DONE at 06:10 (`fix1-handback.md`).
-    - Eight commits to `d4b8104`: Q5 landed, F1–F6 fixed, nine plants (374 plants, all clean).
-    - Gate exit 0: server 1262 passed | 3 todo, smoke 2/2, web 147/147.
-    - One deviation: a stale staff link's verified-only action answers `needs_dob`, the existing `refusal()` code,
-      not `not_allowed`. It still does not run.
+  - **Fix 1** handed back DONE at 06:10 (`fix1-handback.md`): eight commits to `d4b8104`.
+    - Gate green: server 1262 passed | 3 todo, smoke 2/2, web 147/147. All 374 plants are clean.
+    - One deviation (`needs_dob`), which 2b judges.
   - **In flight:**
     - **Review phase 2b,** the reviewer by SendMessage at 06:12, at `d4b8104`.
       - Its verdict is also re-review 1. Hand-back → `review.md`.
@@ -59,12 +54,12 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
     - Four commits to `537c3d0`. Its gate fails only on `db/migrations.test.ts`'s 015 test: L238 applies every later
       migration, so 017's new tables break the comparison.
     - Q1 proposes L238 → `migrate(db, upTo('016'))`. FD-34 committed exactly that as `890987d`, outside its list.
-    - PM consult 11 (dispatched 07:15) rules on it → `.agents/PM/consult-11.md`.
-  - **FD-34:** implementer, opus, high (`a6699a1328e6303d0`), dispatched 06:39.
-    - Worktree `fd-34` on `task/fd-34`; brief `.agents/FD-34/brief.md`.
-    - The same files under `.agents/FD-34/`, and screenshots in `screens/`.
-  - Each implementer reads the plan from the main checkout. The briefs' line numbers are main's, and the branch
-    predates consults 9 and 10.
+    - PM consult 11 (`a48b873664a0f9556`, dispatched 07:15) rules on it → `.agents/PM/consult-11.md`.
+  - **FD-34:** implementer (`a6699a1328e6303d0`, 101K tokens) handed back DONE with six questions at 07:18
+    (`handback.md`).
+    - Six commits to `890987d`, including the 015 test fix. Gate exit 0: server 1276 | 3 todo, web 155, smoke 2.
+    - Its questions were forwarded to PM consult 11 at 07:19. The first: the money card does not pause (FD-27), against
+      FD-32's brief, FD-34's contract and FD-36 case 3.
   - **Then:** each review (reviewer, opus, high; `review-brief.md`) may run before FD-30's merge. After that merge,
     merge main in, and apply consult 10's diff-stat rule (§ 1).
   - FD-31 follows FD-32's merge (both edit `services.ts`), with FD-33 beside it. PM consult 11 at FD-32's approval.
