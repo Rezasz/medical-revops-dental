@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (Today v1, the dry run, the waitlist fill)
-next: FD-111 merge-in + full gate 20 → FD-111 merge → M3a gate plants (two worktrees) + PM consult (milestone, M3b dispatches) ‖ FD-42
-tests: main green · FD-36's merge-in quick gate at abe4c96 (= 8c085b6's code) · server 1380 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 161/161 (2026-11-11 15:21)
-updated: 2026-11-11 15:22 +04
+next: M3a gate plants (two worktrees, from 15:31) ‖ PM consult 21 (milestone, M3b dispatches) ‖ FD-42 → FD-42 review → M3b
+tests: full gate 20 (M3a) green at 3c9ee1a (= 035fc9f's code) · server 1384 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 161/161 (2026-11-11 15:29)
+updated: 2026-11-11 15:31 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -30,32 +30,25 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
 `<stage>-handback.md`; the implement stage drops the prefix.
-- **Main is green again since FD-112's merge `520c2ae` (15:14; B1 fixed); full gate 19 passed at 12:29** on `c149caa`,
-  FD-31's merge-in, whose whole code tree main's `5606bb0` carries (`.agents/full-gate-19.log`: server 1380 passed | 3
-  todo, smoke 2, web 161). - An alone run for the load exception is one run under the lock, with `--reporter=verbose`
-  and `uptime` before and after. Its result stands.
-- **In flight** (2 of 3 build agents: FD-42, and the orchestrator's full gate 20; the M3a plants take two slots after it):
-  - **FD-111** (Today's waitlist fill): APPROVED at `346a44c` (re-review 1, 14:52, `rereview1.md`): plants 12 of 12 (7
-    missed, as expected). Merging third, from 15:22: script `fd111-full-gate-20.sh` in the scratchpad merges main
-    `8c085b6` in (message `merge-fd111.msg`), runs full gate 20 in `.claude/worktrees/gate` at the merge-in under the
-    lock → `.agents/full-gate-20.log`, then FD-111's two test files at 2027-12-19 with the probe →
-    `.agents/FD-111/merge-far.log`. On green: squash, tree check against the merge-in, remove its worktree and branch,
-    then start the M3a plants on the squash (the pre-run's entry), and a PM consult for the milestone gate and M3b's
-    next dispatches. FD-36's row (merged `8c085b6`, its contract holds the milestone gate) turns done when the M3a gate
-    is green.
+- **Main is green: full gate 20, the M3a full gate, passed at 15:29** on `3c9ee1a`, FD-111's merge-in, whose whole code
+  tree main's `035fc9f` carries (`.agents/full-gate-20.log`: server 1384 passed | 3 todo, tests 8 (smoke 2, e2e 6), web
+  161; FD-111's two test files at 2027-12-19: 19 of 19). - An alone run for the load exception is one run under the
+  lock, with `--reporter=verbose` and `uptime` before and after. Its result stands.
+- **In flight** (3 of 3 build slots: FD-42, and the M3a gate's plants on two worktrees):
   - **FD-42** (assistant test suites, M3b; PM consult 20, plan `463cd91`): implementer, opus, high (14:33,
     `a0ed4e285136a0bd6`), in `.claude/worktrees/fd-42` on `task/fd-42` from main `463cd91` (`brief.md` filled) →
     `report.md`. FD-112's implementer has consult 20's notice of FD-42's files. Then its merge-in and review (reviewer,
     opus, high; `review-brief.md`: `{{MAIN}}` ×3 = `463cd91`, `{{TIP}}` ×7, `{{MERGE}}` ×3). It merges only after the
     M3a gate.
-  - **M3a plants pre-run** DONE at 14:33 (at `426a769`, PM consult 17): 16 files, 372 of 374 caught; the 2 are `staff`'s
-    stale plants, re-anchored in main's `0b1a076` (13 of 13 caught there). `.agents/M3a/plants-pre.log` has each file's
-    minutes for the M3a gate's split. `plants-pre` stays, clean, to be re-pointed at FD-111's merge. The gate's runs:
-    `bash .agents/M3a/plants-gate.sh <worktree> <commit> <files…>`, one per worktree (re-points or adds it, installs,
-    builds, resumes past `<worktree> done` lines) → `.agents/FD-36/milestone-gate.log`, per-file
-    `.agents/M3a/gate-<file>.log`; pause with `touch .agents/M3a/plants-gate.pause`. Split by the pre-run's minutes
-    (209.7 in all): `plants-pre` `actions gate patients connectors mock whatsapp guardrails migrations` (104),
-    `plants-b` `crm assistant passwords channels integrations inbox staff audit` (105).
+  - **The M3a gate's plants** (PM consults 17 and 19), from 15:31 on FD-111's merge `035fc9f`, the gate's commit, no
+    lock: `bash .agents/M3a/plants-gate.sh <worktree> 035fc9f <files…>` per worktree (re-points or adds it, installs,
+    builds, resumes past `<worktree> done` lines; pause with `touch .agents/M3a/plants-gate.pause`) →
+    `.agents/FD-36/milestone-gate.log`, per-file `.agents/M3a/gate-<file>.log`. Split by the pre-run's minutes (209.7 in
+    all): `plants-pre` `actions gate patients connectors mock whatsapp guardrails migrations` (104), `plants-b` `crm
+    assistant passwords channels integrations inbox staff audit` (105). Bound: every plant caught (374; consult 18's
+    per-file exception stands). A miss on live code, or a `broken: baseline red` row, goes to a consult. Green: FD-36's
+    row turns done, both worktrees are removed, M3a waits only on the manual run (the LLM key). The pre-run (14:33, 372
+    of 374, staff's 2 re-anchored in `0b1a076`) is in `.agents/M3a/plants-pre.log`.
   - Watchdog `bdvjed67e` (12:25, cap 17:25): the task numbers in `.agents/watch.list` (`42` since 15:17, FD-112 merged),
     a 45-minute stall each. Edit the list as tasks start and merge; restart it after a session restart.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
@@ -82,7 +75,8 @@ A fresh PM rules on each of these, reading the charter, `state.md`, `decisions.m
   The list up to FD-99 is archived ("Moved 2026-11-11 01:46").
   - 2026-11-11 (earlier ones in the archive): FD-31 `5606bb0` (12:30): full gate 19 on its merge-in, the same code tree.
     FD-112 `520c2ae` (15:14): its review gate, the same code tree. FD-36 `8c085b6` (15:22): its merge-in quick gate, the
-    same code tree. Last full gate: 19 (above).
+    same code tree. FD-111 `035fc9f` (15:30): full gate 20 on its merge-in, the same code tree. Last full gate: 20
+    (above).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above.
@@ -169,7 +163,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-34 | Playground with step trace | done | 2026-11-11 06:39 | 2026-11-11 09:59 |
 | FD-35 | Today v1 | done | 2026-11-11 09:59 | 2026-11-11 12:22 |
 | FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | done | 2026-11-11 09:59 | 2026-11-11 11:40 |
-| FD-111 | Today: the waitlist fill on each open-time gap | review | 2026-11-11 12:31 | |
+| FD-111 | Today: the waitlist fill on each open-time gap | done | 2026-11-11 12:31 | 2026-11-11 15:30 |
 | FD-112 | Tests hold on any date: freeze the clock where a test hands a fixed time | done | 2026-11-11 14:08 | 2026-11-11 15:14 |
 | FD-36 | Demo 1 flows end to end; milestone gate | active | 2026-11-11 12:23 | |
 | FD-37 | Scenario editor with the @action picker | todo | | |
