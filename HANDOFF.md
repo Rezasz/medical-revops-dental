@@ -33,12 +33,13 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 - **Main is green: full gate 23 passed at 03:34** on `4eb6e19`, FD-109's fix 1, whose code tree main `223c84c` has
   (server 1489 passed | 3 todo, tests 8, web 181). Full gate 22: 03:12 on `b1cf9b3`.
 - **In flight** (4 of 5 build slots: FD-39's and FD-94's reviews, FD-44 and FD-93 implementing):
-  - **FD-44** (the workflow engine and scheduler: claims, audience preview, batch caps; SEC, M4): implement from
-    03:37 (gp, opus, high; `ad9726578fc6f4d5d`) in `fd-44` from `5b5e219`; `brief.md` (original `.pm.md`) → `report.md`. It
-    splits at ~150K context before step 8 (PM consult 26, ruling 3). Review: gp, opus, high, full, with plants.
-  - **FD-93** (the guardrail lexicon pass, FD-27's carry-overs; SEC, M3b): implement from 03:37 (gp, opus, high;
-    `ad13a69589ec9493d`) in `fd-93` from `5b5e219`; `brief.md` (consult 26 refreshed its neighbours; original `.pm.md`) →
-    `report.md`. Review: gp, opus, high, full, with plants.
+  - **FD-44** (the workflow engine and scheduler: claims, audience preview, batch caps; SEC, M4): implement
+    from 03:37 (gp, opus, high; `ad9726578fc6f4d5d`) in `fd-44` from `5b5e219`; `brief.md` (original `.pm.md`)
+    → `report.md`. It splits at ~150K context before step 8 (PM consult 26, ruling 3). Review: gp, opus, high,
+    full, with plants.
+  - **FD-93** (the guardrail lexicon pass, FD-27's carry-overs; SEC, M3b): implement from 03:37 (gp, opus,
+    high; `ad13a69589ec9493d`) in `fd-93` from `5b5e219`; `brief.md` (consult 26 refreshed its neighbours;
+    original `.pm.md`) → `report.md`. Review: gp, opus, high, full, with plants.
   - **FD-39** (knowledge documents and retrieval, std, M3b; the critical path to FD-40 and FD-43): implement
     DONE 02:58 (`report.md`; tip `6daf073` on `d661ecd`; migration 020; gate 1461 passed | 3 todo, web 167).
     Merge-in `a6bd3eb` (FD-115, FD-38; both audit lists kept, FD-38's line first; `mergein-check.log`). Review
