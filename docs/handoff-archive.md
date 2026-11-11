@@ -2,6 +2,53 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 11:20
+From HANDOFF's decisions log (superseded in part by PM consult 16):
+- 2026-11-11 10:35 · PM consult 15 (`consult-15.md`, plan `acfe6d4`): FD-31's `waitlist_fills.entries` stays in 016,
+  and the plan's schema gains it; FD-60 decides before dispatch whether a proposal's fill may text patients beyond
+  the approved entries in round two. FD-110's routes-test line is accepted subject to the review's twin probe, and
+  plant 1 is item 3's red. FD-36 waits for FD-110 as well as FD-35, runs on opus high with a 15 s bound per e2e case,
+  and rehearses its runbook without a model while the LLM key is missing. FD-111 shows only fills on offer. An M3a
+  plants pre-run takes the first idle slot; FD-42 starts at FD-36's merge. Consult 14's line is in the archive,
+  "Moved 2026-11-11 10:38".
+
+## Moved 2026-11-11 10:57
+From HANDOFF's resume-here, the plan amendments by commit:
+- Plan amendments: `c451757`, `fa505f6`, `7c2b133`, `5bc2919`, `5997e1e`, `48a1c50`, `a867712`, `cf1917b`,
+    `b477688`, `08bbb9c`, `ad73cf6`, `62d6626`, `253ff6a`, `0d7e98d` and `acfe6d4`.
+
+From HANDOFF's follow-ups:
+- FD-30's m1-m3, FD-109's 911 note and FD-33's insurance minors were closed by PM consult 14 ("Moved
+  2026-11-11 09:44").
+
+From HANDOFF's decisions, the archive pointers as they stood:
+- Moved to `docs/handoff-archive.md`, newest first, each under a "Moved <time>" heading (`grep -n '^## Moved'`).
+  Still open there: FD-25's owner-writes-patients follow-up and FD-29's N2 and item 9, FD-24's m2 and m4 (FD-89);
+  FD-97's N1 (the next task that edits `web/src/brand.test.ts`, else FD-89); FD-16's real-time send window (before
+  any real mode); FD-16's re-review D (FD-44's dispatch).
+- Earlier decisions (spec phase, plan, FD-5 and FD-53 rounds, the FD-31–FD-36, M3b, M4a and M4b contracts, FD-28's
+  review) are in
+  `docs/handoff-archive.md`, newest move first; open follow-ups moved at 20:4x are there too (FD-89 and each file's next
+  owner read them).
+- Open follow-ups for FD-89, deploy and later tasks (FD-5, FD-6, FD-12, FD-17, FD-23, FD-53 and FD-90 reviews; the
+  mocks' secrets; audit budgets; PMS id checks): `docs/handoff-archive.md`, "Moved 2026-11-10 18:40" (still open;
+  FD-89 reads them).
+- Open follow-ups from FD-1–FD-13 and FD-91 (UAE and Lead Desk leftovers, wall-clock scan gaps, dead code, the mock's
+  birth-date anchor): `docs/handoff-archive.md`, "Open follow-ups from M0–M1" (moved 2026-11-10 18:04, still open;
+  FD-89 reads them).
+
+## Moved 2026-11-11 10:55
+From HANDOFF's next step 5 (standing notes):
+- Before FD-78: only `generate.test.ts` L284 and L607 pin a generated `booked_by: 'staff'` (checked 2026-11-10
+  22:58; other tests set it as input).
+- The next SEC review brief that runs `plants/connectors.plants.json` runs `routes-forget-reload` too: retargeted on
+  main (`c0d1c04`) and in FD-92 (`264627c`), not yet seen caught. FD-92's review runs it. (The M3a plants pre-run
+  of 2026-11-11 runs `connectors.plants.json` too.)
+- Briefs tell each agent to keep scratch files in `.agents/FD-N/`, never the shared scratchpad.
+From HANDOFF's Merged list, the 2026-11-11 merges before 09:00:
+  - 2026-11-11: FD-25 `a70ac70`, FD-98 `566bc91`, FD-101 `03b2a7d`, FD-107 `10e2008`, FD-26 `25ffd2c`, FD-108
+    `8df70a5`, FD-106 `cb973fc` (05:06)
+
 ## Moved 2026-11-11 10:38
 From HANDOFF's decisions log (superseded in part by PM consult 15):
 - 2026-11-11 09:41 · PM consult 14 (`consult-14.md`): FD-35 is split from FD-31 and runs after FD-34's merge, with

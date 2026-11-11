@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (Today v1, the dry run, the waitlist fill)
-next: FD-31 ‖ FD-110 ‖ FD-35 reviews → merges (full gate 19 at the third) → FD-36 ‖ FD-111 ‖ plants pre-run → M3a gate
+next: FD-35 fix ‖ FD-31 fix ‖ FD-110 review → re-reviews → merges (full gate 19) → FD-36 ‖ FD-111 → M3a gate
 tests: main · full gate 18 at c6e6325 (= d9a6625) · server 1317 passed | 3 todo · web 156/156 · smoke 2/2 (2026-11-11 09:57)
-updated: 2026-11-11 10:38 +04
+updated: 2026-11-11 11:20 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -35,32 +35,35 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   - An alone run for the load exception is one run under the lock, with `--reporter=verbose` and `uptime` before and
     after. Its result stands.
 - **In flight** (3 of 3 build agents):
-  - **FD-31** (waitlist fill): tip `a3b433f` (4 commits, 13 files, gate green; `report.md` checked). Its extra
-    `waitlist_fills.entries` column stays (PM consult 15). **Review (10:16)** at the merge-in `2b3a35b`: reviewer, opus,
-    high, `aee5a4ac95c6632f5`, `review-brief.md` → `review.md`.
-  - **FD-35** (Today v1): tip `465e62a` (3 commits, 25 files, gate green, live check and 6 screenshots; `report.md`
-    checked). **Review (10:34)**, no merge-in: reviewer, opus, high, `accb5fe8bf586b57a`, `review-brief.md` (the PM's,
-    with the orchestrator's notes and plant 17) → `review.md`.
+  - **FD-31** (waitlist fill): review CHANGES REQUIRED (10:55; plant 5 survived). **Fix 1** (PM consult 16): its
+    implementer by SendMessage (11:20, `af24abb704a6ea9c0`), at `2b3a35b`: the reversed-order and fill-state tests, the
+    race test trimmed and
+    timed alone under the lock, the `answer` log field dropped, and no offer to a patient the assistant is paused on
+    (a 911). `fix1-brief.md` → its hand-back to `fix1-report.md`; no gate (the re-review's is the task's).
+  - **FD-35** (Today v1): review CHANGES REQUIRED (10:53; F1 blocker). **Fix 1** (PM consult 16): a fresh implementer,
+    opus, high (11:20, `a4e27e380356995e4`), at `465e62a`. FD-23's promise rule owes a 15-minute first reply on every
+    patient
+    hand-off that leaves the assistant on (spec §11, §11.1), F2's hanging-call test and F3's 5 s race in `openTimeOf`;
+    fixtures follow the engine. `fix1-brief.md` → hand-back to `fix1-report.md`; full gate → `fix1-gate.log`.
+  - **M3a plants pre-run** (since 10:55, `bi8w7ag4h`): pausing at 11:18 after its first file (`actions`, 37 plants), as
+    the two fixes and FD-110's review fill the 3 slots. Resume on the first free slot no M3a stage needs: rerun
+    `bash .agents/M3a/plants-pre.sh` (it skips files with a `done` line) → `.agents/M3a/plants-pre.log`.
   - **FD-110** (the dry run's two reads, plus FD-30's m1 test): tip `282f980` (3 commits, 5 files, gate green;
     `report.md` checked; engine changes behind `unsaved(t)`). Its routes-test change is accepted subject to the
     review's twin probe (PM consult 15). **Review (10:26)**, no merge-in: reviewer, opus, high, `a846012192cc67535`,
     `review-brief.md` (the PM's) → `review.md`.
   - Watchdogs: FD-31's, and one for FD-35 and FD-110 (45-minute stall each).
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
-- **Next** (PM consult 15, `consult-15.md`):
-  - Each verdict: a fix round (std: one; the implementer by SendMessage under ~120K, else fresh) or the merge, in
-    verdict order. The third merge-in gate is full gate 19.
-  - **M3a plants pre-run** on the first slot no M3a stage needs (it yields): detached worktree `plants-pre` from main,
-    install offline, build the server, then `bash -c 'cd <wt> && node server/dist/devtools/run-plants.js
-    plants/<f>'` per file (16 files, 374 plants; no lock) → `.agents/M3a/plants-pre.log`. Any `broken` or `missed` goes
-    to the PM.
-  - FD-36 (implementer, opus, high; `.agents/FD-36/brief.md`, `{{MAIN}}` ×4) after FD-35's and FD-110's merges.
-  - FD-111 (implementer, sonnet, high; `.agents/FD-111/brief.md`, `{{MAIN}}` ×4) after FD-31's and FD-35's merges.
-  - The M3a milestone gate once FD-36, FD-31, FD-110 and FD-111 have merged; FD-42 starts at FD-36's merge and merges
-    only after that gate.
-- PM consults 1–15: `.agents/PM/consult-{1..15}.md`. Each consult is a fresh PM.
-  - Plan amendments: `c451757`, `fa505f6`, `7c2b133`, `5bc2919`, `5997e1e`, `48a1c50`, `a867712`, `cf1917b`,
-    `b477688`, `08bbb9c`, `ad73cf6`, `62d6626`, `253ff6a`, `0d7e98d` and `acfe6d4`.
+- **Next** (PM consult 16, `consult-16.md`):
+  - Each fix's hand-back: its re-review by SendMessage to the task's reviewer (each under ~400K), opus, high, with
+    `.agents/FD-N/rereview1-brief.md` and `{{FIX_TIP}}` ×6 filled → `rereview1.md`. Std: no further round; a
+    CHANGES REQUIRED goes to a consultant.
+  - Merges in verdict order (FD-110 first if clean); the third merge-in gate is full gate 19.
+  - FD-36 (implementer, opus, high; `{{MAIN}}` ×4) after FD-35's and FD-110's merges; FD-111 (implementer, sonnet,
+    high; `{{MAIN}}` ×4) after FD-31's and FD-35's. The M3a milestone gate once FD-36, FD-31, FD-110 and FD-111 have
+    merged; FD-42 starts at FD-36's merge and merges only after that gate.
+- PM consults 1–16: `.agents/PM/consult-{1..16}.md`. Each consult is a fresh PM.
+  - Plan amendments: `git log --oneline -- docs/superpowers/plans/` (latest `1bd874f`, PM consult 16).
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
   The orchestrator's quick and full gates do too.
 
@@ -73,8 +76,7 @@ A fresh PM rules on each of these, reading the charter, `state.md`, `decisions.m
 
 - **Merged.** The Tasks table marks each merged task done, and each merge commit's body has its report and gate.
   The list up to FD-99 is archived ("Moved 2026-11-11 01:46").
-  - 2026-11-11: FD-25 `a70ac70`, FD-98 `566bc91`, FD-101 `03b2a7d`, FD-107 `10e2008`, FD-26 `25ffd2c`, FD-108
-    `8df70a5`, FD-106 `cb973fc` (05:06), FD-30 `4bad2ee` (SEC, 09:21; its `needs_dob` deviation is accepted), FD-32
+  - 2026-11-11 (earlier ones in the archive): FD-30 `4bad2ee` (SEC, 09:21; its `needs_dob` deviation is accepted), FD-32
     `060185c` (09:27), FD-33 `321d308` (09:51; finished by the orchestrator, `e7b1922`) and FD-34 `d9a6625` (09:59).
   - Last full gate: 18, on `c6e6325` (the tree of `d9a6625`), green at 09:57 (`.agents/full-gate-18.log`): server
     1317 passed | 3 todo, web 156/156, smoke 2/2. Gate 17 (`4bad2ee`, 09:26) was green too. Merges since gate 18:
@@ -92,16 +94,13 @@ Next steps:
 3. Full gate in `.claude/worktrees/gate`, under the gate lock, after every SEC merge and every 3–4 merges (last: see
    Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents, in the order and on the agents the PM sets. Re-read
-   each contract's file map against main first. In build: the FD-31, FD-110 and FD-35
-   reviews (3 of 3).
-   Ready next: the PM's latest dispatch table (consult 15, else 14). FD-89 runs last.
+   each contract's file map against main first. In build: the FD-35 and FD-31 fixes and
+   the FD-110 review (3 of 3); the plants pre-run is paused.
+   Ready next: the PM's latest dispatch table (consult 16, else 15). FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-88 and FD-90–FD-107 (M7 added 22:58, `acaab2e`; M5 22:05, `7b5f2da`; M6 21:0x,
    `1145fce`); FD-89's is written at its dispatch. Dispatch orders for M3b, M4a, M4b, M5 and M6 are in the plan's
-   notes; M7's is its contract order, never FD-83, FD-85 and FD-87 at once. Before FD-78: only `generate.test.ts`
-   L284 and L607 pin a generated `booked_by: 'staff'` (checked 22:58; other tests set it as input).
-   - The next SEC review brief that runs `plants/connectors.plants.json` runs `routes-forget-reload` too: retargeted
-     on main (`c0d1c04`) and in FD-92 (`264627c`), not yet seen caught. FD-92's review runs it.
-   - Briefs tell each agent to keep scratch files in `.agents/FD-N/`, never the shared scratchpad.
+   notes; M7's is its contract order, never FD-83, FD-85 and FD-87 at once. Notes for FD-78, the connectors
+   plants and agents' scratch files: archive, "Moved 2026-11-11 10:55".
 6. Articles: the mockup https://claude.ai/artifact/VGyLSmFnexcccrqCihRxmh and the progress article
    https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (data at 2026-11-10 23:04). Refresh only when the user asks;
    leave old assets unless asked. The refresh procedure is in the archive, "Moved 2026-11-10 22:47".
@@ -163,11 +162,11 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-28 | Scheduling rules and slot finder | done | 2026-11-10 14:17 | 2026-11-10 15:09 |
 | FD-29 | Action catalog: PMS actions, redaction, dry-run, signed slots, identity tiers | done | 2026-11-10 18:03 | 2026-11-10 22:15 |
 | FD-30 | Assistant engine: identify, scenarios, policies, completion check, guards, trace | done | 2026-11-11 02:43 | 2026-11-11 09:21 |
-| FD-31 | Waitlist and cancellation fill | review | 2026-11-11 09:32 | |
+| FD-31 | Waitlist and cancellation fill | fix | 2026-11-11 09:32 | |
 | FD-32 | Staff callbacks | done | 2026-11-11 06:39 | 2026-11-11 09:27 |
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | done | 2026-11-11 08:27 | 2026-11-11 09:51 |
 | FD-34 | Playground with step trace | done | 2026-11-11 06:39 | 2026-11-11 09:59 |
-| FD-35 | Today v1 | review | 2026-11-11 09:59 | |
+| FD-35 | Today v1 | fix | 2026-11-11 09:59 | |
 | FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | review | 2026-11-11 09:59 | |
 | FD-111 | Today: the waitlist fill on each open-time gap | todo | | |
 | FD-36 | Demo 1 flows end to end; milestone gate | todo | | |
@@ -237,11 +236,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   ChannelRegistry` elsewhere could hide a deleted registry member.
   - It is for FD-64, the next task that edits `gate/scan.test.ts`.
   - N1 was accepted under m1 (PM consult 9), and its comment fix is in FD-64's contract (amendment D).
-- FD-30's m1-m3, FD-109's 911 note and FD-33's insurance minors were closed by PM consult 14 (archive, "Moved
-  2026-11-11 09:44").
-- Older open follow-ups are in `docs/handoff-archive.md` (see Decisions): FD-101's deploy step (FD-88) and PM consult
-  2's two (the registry rule, the kind-B bounds) under "Moved 2026-11-11 09:20", FD-108's under "08:53", and FD-26's
-  (PM consults 4, 5) under "07:34".
+- Older open follow-ups: see Decisions, first bullet.
 
 ## Needs you
 - [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and
@@ -252,28 +247,24 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
     `DEEPINFRA_API_KEY=…` to `/home/coder/projects/medical-revops-dental/.env` yourself, or you leave it in a file
     that I move into `.env` without printing it.
   - It never goes into a committed file.
-  - All tests use a scripted model, so the build does not wait on it. FD-36's manual run may need it from about 13:30
-    (PM consult 15): the app does not boot without it. If it is missing then, FD-36 finishes everything else and
+  - All tests use a scripted model, so the build does not wait on it. FD-36's manual run may need it from about 15:15
+    (PM consult 16): the app does not boot without it. If it is missing then, FD-36 finishes everything else and
     rehearses the runbook's model-free steps with a placeholder key in a scratch env; the orchestrator runs the rest
     when the key arrives.
   - FYI: Demo 1 shows best inside Phoenix opening hours, 18:30-03:30 here; outside them Today reads Closed. Demo-time
     controls come with FD-58 (M4).
 
 ## Decisions
-- Moved to `docs/handoff-archive.md`, newest first, each under a "Moved <time>" heading (`grep -n '^## Moved'`).
-  Still open there: FD-25's owner-writes-patients follow-up and FD-29's N2 and item 9, FD-24's m2 and m4 (FD-89);
-  FD-97's N1 (the next task that edits `web/src/brand.test.ts`, else FD-89); FD-16's real-time send window (before
-  any real mode); FD-16's re-review D (FD-44's dispatch).
-- Earlier decisions (spec phase, plan, FD-5 and FD-53 rounds, the FD-31–FD-36, M3b, M4a and M4b contracts, FD-28's
-  review) are in
-  `docs/handoff-archive.md`, newest move first; open follow-ups moved at 20:4x are there too (FD-89 and each file's next
-  owner read them).
-- Open follow-ups for FD-89, deploy and later tasks (FD-5, FD-6, FD-12, FD-17, FD-23, FD-53 and FD-90 reviews; the
-  mocks' secrets; audit budgets; PMS id checks): `docs/handoff-archive.md`, "Moved 2026-11-10 18:40" (still open;
-  FD-89 reads them).
-- Open follow-ups from FD-1–FD-13 and FD-91 (UAE and Lead Desk leftovers, wall-clock scan gaps, dead code, the mock's
-  birth-date anchor): `docs/handoff-archive.md`, "Open follow-ups from M0–M1" (moved 2026-11-10 18:04, still open;
-  FD-89 reads them).
+- Moved to `docs/handoff-archive.md`, newest first, each under a "Moved <time>" heading (`grep -n '^## Moved'`), with
+  the spec-phase, plan and contract decisions. Still open there, read by FD-89 and each file's next owner:
+  - FD-25's owner-writes-patients follow-up; FD-29's N2 and item 9; FD-24's m2 and m4 (FD-89); FD-97's N1 (the next
+    edit of `web/src/brand.test.ts`, else FD-89); FD-16's real-time send window (before any real mode) and re-review
+    D (FD-44's dispatch).
+  - FD-101's deploy step (FD-88) and PM consult 2's registry rule and kind-B bounds ("09:20"), FD-108's ("08:53"),
+    FD-26's (PM consults 4, 5; "07:34").
+  - Reviews of FD-5, FD-6, FD-12, FD-17, FD-23, FD-53 and FD-90, the mocks' secrets, audit budgets, PMS id checks
+    ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
+    2026-11-10 20:4x.
 - Each later task that adds a `recordAudit` call site: its review checks that no request value reaches a detail
   value or target id (FD-5 re-review minor 3: phone numbers written with separators pass the digit-run refusal).
 - FD-2 union merge: two branches editing or deleting the same list line keep both sides silently. Duplicates
@@ -296,10 +287,12 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   - It never pushes, deploys, handles credentials, accounts or money, or relaxes a gate or the PM's floors. Those still
     wait for the user.
   - Each ruling is logged with its cost and how to reverse it, for the user's review.
-- 2026-11-11 10:35 · PM consult 15 (`consult-15.md`, plan `acfe6d4`): FD-31's `waitlist_fills.entries` stays in 016,
-  and the plan's schema gains it; FD-60 decides before dispatch whether a proposal's fill may text patients beyond
-  the approved entries in round two. FD-110's routes-test line is accepted subject to the review's twin probe, and
-  plant 1 is item 3's red. FD-36 waits for FD-110 as well as FD-35, runs on opus high with a 15 s bound per e2e case,
-  and rehearses its runbook without a model while the LLM key is missing. FD-111 shows only fills on offer. An M3a
-  plants pre-run takes the first idle slot; FD-42 starts at FD-36's merge. Consult 14's line is in the archive,
-  "Moved 2026-11-11 10:38".
+- 2026-11-11 11:15 · PM consult 16 (`consult-16.md`, plan `1bd874f`): FD-35's F1 is fixed in FD-23's promise rule
+  inside FD-35's one fix round (fresh implementer, opus, high, full gate). A hand-off that leaves the assistant on now
+  owes a 15-minute first reply until a staff reply, the callback pick or the resolution (spec §11, §11.1), so money,
+  media and discarded-draft hand-offs show under Needs a person. F2's test and F3's 5 s cut are in the same round, and
+  FD-12's connect signal goes to FD-83. FD-31's fix (same implementer by SendMessage) adds the reversed-order and
+  fill-state tests, trims the race test, drops a log field and stops offers to patients the assistant is paused on
+  (a 911); its "ok" rule and stale claims go to FD-60, and a lapsed emergency pause to FD-109. Re-reviews: opus
+  high, 25 and 19 plants. FD-36 now merges ~16:35 and the M3a milestone gate starts ~16:45 (unbounded estimates).
+  Consult 15's line is in the archive, "Moved 2026-11-11 11:20".
