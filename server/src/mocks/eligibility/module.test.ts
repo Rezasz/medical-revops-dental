@@ -1,6 +1,6 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { ELIGIBILITY_TOOLS, type EligibilityResult } from '../../integrations/contracts/eligibility.js';
 import { PMS_TOOLS, type Appointment, type Patient } from '../../integrations/contracts/pms.js';
@@ -24,8 +24,8 @@ interface Session {
   check(args: In<'check_eligibility'>): Promise<EligibilityResult>;
   call<N extends keyof typeof ELIGIBILITY_TOOLS>(name: N, args: In<N>): Promise<Out<N>>;
   fail(name: string, args: unknown): Promise<{ code: string; message: string }>;
-  /** Completed appointments of a patient between two dates, read through the Dentrix mock, at most 62 days a call. */
-  completed(patientId: string, from: string, to: string): Promise<Appointment[]>;
+  /** Every patient's completed appointments between two dates, read through the Dentrix mock, at most 62 days a call. */
+  completedBook(from: string, to: string): Promise<Appointment[]>;
   /** Moves the mocks' demo clock forward by this much. */
   advance(ms: number): Promise<void>;
 }
@@ -66,13 +66,13 @@ async function boot(seed = SEED): Promise<Session> {
       expect(result.isError, `${name} should be a tool error`).toBe(true);
       return result.structuredContent as { code: string; message: string };
     },
-    async completed(patientId, from, to) {
+    async completedBook(from, to) {
       const found: Appointment[] = [];
       for (let start = from; start <= to; start = addDays(start, 63)) {
         const end = addDays(start, 62) < to ? addDays(start, 62) : to;
         const result = await dentrix.callTool({
           name: 'list_appointments',
-          arguments: { from: start, to: end, patient_id: patientId, statuses: ['completed'] },
+          arguments: { from: start, to: end, statuses: ['completed'] },
         });
         expect(result.isError).toBeFalsy();
         found.push(...PMS_TOOLS.list_appointments.output.parse(result.structuredContent).appointments);
@@ -162,6 +162,10 @@ describe('check_eligibility', () => {
     // Patients whose chart holds at least one completed D1110 this calendar year, by the Dentrix mock's own answer.
     const insured = patientsOf(s).filter((p) => p.insurance !== null);
     expect(insured.length).toBeGreaterThan(100);
+    // The completed visit book is read once (2023-11-11 covers the rolling 3 years), then grouped by patient in memory.
+    const book = new Map<string, Appointment[]>();
+    for (const a of await s.completedBook('2023-11-11', '2026-12-31')) book.set(a.patient_id, [...(book.get(a.patient_id) ?? []), a]);
+    const within = (visits: Appointment[], from: string, to: string) => visits.filter((a) => a.date >= from && a.date <= to);
     let compared = 0;
     const comparedIds: string[] = [];
     let withVisits = 0;
@@ -174,10 +178,11 @@ describe('check_eligibility', () => {
       expect(result.plan, 'an active patient has benefits').not.toBeNull();
       expect(result.coverage.map((c) => c.category)).toEqual(['preventive', 'basic', 'major']);
       expect(result.frequencies.map((f) => [f.code, f.per, f.allowed])).toEqual(FREQUENCIES.map((f) => [f.code, f.per, f.allowed]));
-      const year = await s.completed(p.id, '2026-01-01', '2026-12-31');
+      const visits = book.get(p.id) ?? [];
+      const year = within(visits, '2026-01-01', '2026-12-31');
       for (const f of result.frequencies) {
         const period = PERIOD[f.per];
-        const inPeriod = f.per === 'calendar_year' ? year : await s.completed(p.id, period.from, period.to);
+        const inPeriod = f.per === 'calendar_year' ? year : within(visits, period.from, period.to);
         const expected = inPeriod.filter((a) => a.procedures.includes(f.code)).length;
         expect(f.used, `${p.id} ${f.code}`).toBe(expected);
         // a calendar-year line reopens on 1 January; a rolling 3-year line when the (used - allowed + 1)-th oldest service ages out
@@ -280,28 +285,46 @@ describe('check_eligibility', () => {
     expect((await at('2028-03-04')).find((x) => x.code === 'D0330')).toMatchObject({ used: 1, next_eligible_on: '2029-06-01' });
   });
 
-  it('the same patient and date give the same answer', async () => {
-    const a = await boot();
-    const insured = patientsOf(a).filter((p) => p.insurance !== null);
-    const picks = [0, 17, 59, 101].map((i) => insured[i]?.id ?? '');
-    const first = [];
-    for (const id of picks) first.push(await a.check({ patient_id: id, date_of_service: TODAY }));
-    // asked again, in a different order
-    for (const id of [...picks].reverse()) {
-      expect(await a.check({ patient_id: id, date_of_service: TODAY }), id).toEqual(first[picks.indexOf(id)]);
-    }
-    // and by a second, freshly seeded mocks process with the same seed
-    const b = await boot();
-    for (const id of picks) expect(await b.check({ patient_id: id, date_of_service: TODAY }), id).toEqual(first[picks.indexOf(id)]);
-    // a different seed changes the outcome for somebody
-    const c = await boot(SEED + 1);
-    let differs = 0;
-    for (const p of patientsOf(c).filter((x) => x.insurance !== null).slice(0, 60)) {
-      const other = await c.check({ patient_id: p.id, date_of_service: TODAY });
-      const same = await a.check({ patient_id: p.id, date_of_service: TODAY }).catch(() => null);
-      if (JSON.stringify(other.plan) !== JSON.stringify(same?.plan)) differs += 1;
-    }
-    expect(differs).toBeGreaterThan(0);
+  describe('the seed decides the answer', () => {
+    // One mocks process `a` (SEED) serves both tests. It is moved out of the per-test cleanup lists and closed after them.
+    let a: Session;
+    let held: { running: RunningMocks[]; clients: Client[] } = { running: [], clients: [] };
+    beforeAll(async () => {
+      a = await boot();
+      held = { running: running.splice(0), clients: clients.splice(0) };
+    });
+    afterAll(async () => {
+      for (const c of held.clients) await c.close();
+      for (const r of held.running) await r.close();
+    });
+    // the outer afterEach unfreezes the clock; `a`'s answers read it
+    beforeEach(() => setClockForTests(() => phoenix(TODAY, '10:00')));
+
+    it('the same patient and date give the same answer', async () => {
+      const insured = patientsOf(a).filter((p) => p.insurance !== null);
+      const picks = [0, 17, 59, 101].map((i) => insured[i]?.id ?? '');
+      const first = [];
+      for (const id of picks) first.push(await a.check({ patient_id: id, date_of_service: TODAY }));
+      // asked again, in a different order
+      for (const id of [...picks].reverse()) {
+        expect(await a.check({ patient_id: id, date_of_service: TODAY }), id).toEqual(first[picks.indexOf(id)]);
+      }
+      // and by a second, freshly seeded mocks process with the same seed
+      const b = await boot();
+      for (const id of picks) expect(await b.check({ patient_id: id, date_of_service: TODAY }), id).toEqual(first[picks.indexOf(id)]);
+    });
+
+    it('a different seed changes the outcome for somebody', async () => {
+      const c = await boot(SEED + 1);
+      let differs = 0;
+      for (const p of patientsOf(c).filter((x) => x.insurance !== null).slice(0, 60)) {
+        const other = await c.check({ patient_id: p.id, date_of_service: TODAY });
+        const same = await a.check({ patient_id: p.id, date_of_service: TODAY }).catch(() => null);
+        if (JSON.stringify(other.plan) !== JSON.stringify(same?.plan)) differs += 1;
+        if (differs > 0) break;
+      }
+      expect(differs).toBeGreaterThan(0);
+    });
   });
 
   it('a payer outage clears after ten minutes of mock time', async () => {
