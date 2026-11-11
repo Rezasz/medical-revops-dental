@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (inbox web, the assistant engine)
-next: FD-31 implement ‖ PM consult 14 → FD-33 merge → FD-34 merge (gate re-run) → FD-110 → FD-31 review → FD-35
+next: FD-33 finish, gate, merge → FD-34 merge (full gate 18) → FD-35 ‖ FD-110 ‖ FD-31 implement → FD-31 review → FD-36
 tests: main · full gate 16 at cb973fc · server 1184 passed | 3 todo · web 146/146 · smoke 2/2 (2026-11-11 05:10)
-updated: 2026-11-11 09:32 +04
+updated: 2026-11-11 09:44 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -46,12 +46,12 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
     - **FD-34** is APPROVED at `fb1c4d6` (re-review 2, 09:18, `rereview2.md`: no findings, gate green). Its N1
       went through consultant 1's extra round (fix 2, CSS only). It merges after FD-32; its gate re-runs then.
     - **FD-33** (seed, std) in `fd-33` is APPROVED at `a6b2774` (re-review 1, 09:23, `rereview1.md`: findings
-      1-5 closed, plants 21 of 21, gate green). PM consult 13 set its fix round (`253ff6a`). Its branch adds only
-      the seed files over `47c9f10`, so after FD-32's merge its gate should stand. Two wording minors: Follow-ups.
+      1-5 closed, plants 21 of 21, gate green). PM consult 13 set its fix round (`253ff6a`).
+      - **Finishing (09:44, PM consult 14, `finish-brief.md`):** the orchestrator replaces insurance steps 3-5
+        with the PM's text, merges main in, re-runs the gate under the lock in `fd-33`, then squash-merges.
   - **Next:**
     - **FD-31** (implementer, opus, high, `af24abb704a6ea9c0`) dispatched 09:32 in `fd-31` on `task/fd-31` from
-      `060185c`, with
-      `.agents/FD-31/brief.md` (anchors re-checked 09:28). Its report → `.agents/FD-31/report.md`.
+      `060185c`, with `.agents/FD-31/brief.md` (anchors re-checked 09:28). Report → `.agents/FD-31/report.md`.
     - FD-35 follows FD-31's merge;
     - FD-110 follows FD-34's merge.
     - Their briefs are written (`.agents/FD-3{1,3,5}`, `.agents/FD-110`).
@@ -89,8 +89,8 @@ Next steps:
 3. Full gate in `.claude/worktrees/gate`, under the gate lock, after every SEC merge and every 3–4 merges (last: see
    Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents, in the order and on the agents the PM sets. Re-read
-   each contract's file map against main first. In build: FD-31 implement (1 of 3). PM
-   consult 14 (`a733aeebf8af31b0e`) looks for ready work.
+   each contract's file map against main first. In build: FD-31 implement (1 of 3). Main: FD-33's finish and
+   merge, then FD-34's merge with full gate 18; then FD-35 and FD-110 (PM consult 14).
    Ready next, in order: on 2b APPROVED, FD-30's merge and full gate 17; then the FD-32, FD-34 and FD-33 merges;
    then FD-31, FD-35 and FD-110 (PM consult 12's rows). FD-89 runs last.
 5. Contracts in the plan: FD-1–FD-88 and FD-90–FD-107 (M7 added 22:58, `acaab2e`; M5 22:05, `7b5f2da`; M6 21:0x,
@@ -167,6 +167,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-34 | Playground with step trace | review | 2026-11-11 06:39 | |
 | FD-35 | Today v1 | todo | | |
 | FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | todo | | |
+| FD-111 | Today: the waitlist fill on each open-time gap | todo | | |
 | FD-36 | Demo 1 flows end to end; milestone gate | todo | | |
 | FD-37 | Scenario editor with the @action picker | todo | | |
 | FD-38 | Guardrails screen | todo | | |
@@ -234,23 +235,8 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   ChannelRegistry` elsewhere could hide a deleted registry member.
   - It is for FD-64, the next task that edits `gate/scan.test.ts`.
   - N1 was accepted under m1 (PM consult 9), and its comment fix is in FD-64's contract (amendment D).
-- 2026-11-11 · FD-30's review 2b minors. None needs a fix round; the next PM consult names their owners.
-  - m1: own plant 18 survives. A try/catch around the opt-out branch's `follow()` (`engine.ts:639`) breaks no test,
-    so nothing pins that an error there reaches `fail()` and its hand-off. The gap is a missing test.
-  - m2: own plant 9b survives, a near-equivalent: the approval's key released right after `runProposed`
-    (`inbox/actions.ts:261-262`). Nothing extra is sent (`review.md`).
-  - m3: a dry run trusts the patient its held row names (`run.ts:82`, `identity.ts:259`). FD-34 builds that row from
-    its stored session (`subjectFor`). Signed-in staff pick the patient when the session starts, audited as
-    `patient.view`, and a message body has no patient field (checked 09:19). The PM confirms.
-  - For FD-109: if the resubscribe is sent before the 911 on a Sunday (own plant 16), the 911 is not sent at all.
-    FD-30 sends the 911 first.
-- 2026-11-11 · FD-33's re-review minors on insurance_question (`atlanticSetup.ts` L188-190). Demo 1's assistant
-  follows these steps, so they are wanted before FD-36's manual run; PM consult 14 names the owner.
-  - 1: step 3's "If it says we are not in network" (the orchestrator's 09:11 change) also matches a plan-specific
-    no (`{ false, ['ppo'] }`), so the model may re-ask for the card name. The reviewer's rewrite: "…not in network
-    and lists no plan types, ask once…".
-  - 2: after a second false, step 4 says "not in network" while step 5 sends an unclear answer to Billing. The
-    rewrite hands off when the check fails or still says no after the second check (`rereview1.md`).
+- FD-30's m1-m3, FD-109's 911 note and FD-33's insurance minors were closed by PM consult 14 (archive, "Moved
+  2026-11-11 09:44").
 - Older open follow-ups are in `docs/handoff-archive.md` (see Decisions): FD-101's deploy step (FD-88) and PM consult
   2's two (the registry rule, the kind-B bounds) under "Moved 2026-11-11 09:20", FD-108's under "08:53", and FD-26's
   (PM consults 4, 5) under "07:34".
@@ -306,8 +292,10 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 - 2026-11-11 08:56 · Consultant 1 (for the user): FD-34 gets one extra fix round, for N1 only. In a paused session,
   the composer was cut off the chat card on 1280-wide screens 768-900 px tall. The round is CSS only, measured red
   then green. The stale-openers note goes to FD-37 (`4fdfc5b`). Rulings: `.agents/consultant/decisions.md`.
-- 2026-11-11 09:08 · PM consult 13: FD-33's one fix round (a fresh implementer, sonnet high) takes all five findings.
-  The actions check becomes exact and ordered. The human steps name no action. The emergency note comes before the
-  booking. Records hands off when the patient is not verified. Insurance asks once more before answering. Decision 5
-  gets a test. Plan `253ff6a`. The orchestrator changed insurance step 3 to "If it says we are not in network",
-  because the action never shows the model a carrier.
+- 2026-11-11 09:41 · PM consult 14 (`consult-14.md`): FD-35 is split from FD-31 and runs after FD-34's merge, with
+  each gap's fill null. A new task, FD-111 (M3a, std, after FD-31 and FD-35), joins the waitlist fills. The merges
+  run FD-33, then FD-34, and FD-34's merge gate is full gate 18. The orchestrator finishes FD-33's insurance steps
+  3-5 before its merge, from the PM's exact text (the charter's std floor). FD-30's m1 becomes FD-110's item 6, m2
+  is ruled equivalent, m3 is closed for FD-34 and carried to FD-42, and plant 16 goes to FD-109. FD-35 and FD-110
+  run on opus high after FD-34's merge. The M3a milestone gate waits for FD-31, FD-110 and FD-111. Consult 13's
+  line is in the archive, "Moved 2026-11-11 09:44".

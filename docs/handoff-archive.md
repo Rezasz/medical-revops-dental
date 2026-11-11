@@ -2,6 +2,35 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 09:44
+Closed by PM consult 14 (09:41, `.agents/PM/consult-14.md`): FD-30's m1 is FD-110's item 6, m2 is ruled
+equivalent, m3 is closed for FD-34 and carried to FD-42, plant 16 goes to FD-109's note, and the orchestrator finishes
+FD-33's insurance steps before its merge.
+- 2026-11-11 · FD-30's review 2b minors. None needs a fix round; the next PM consult names their owners.
+  - m1: own plant 18 survives. A try/catch around the opt-out branch's `follow()` (`engine.ts:639`) breaks no test,
+    so nothing pins that an error there reaches `fail()` and its hand-off. The gap is a missing test.
+  - m2: own plant 9b survives, a near-equivalent: the approval's key released right after `runProposed`
+    (`inbox/actions.ts:261-262`). Nothing extra is sent (`review.md`).
+  - m3: a dry run trusts the patient its held row names (`run.ts:82`, `identity.ts:259`). FD-34 builds that row from
+    its stored session (`subjectFor`). Signed-in staff pick the patient when the session starts, audited as
+    `patient.view`, and a message body has no patient field (checked 09:19). The PM confirms.
+  - For FD-109: if the resubscribe is sent before the 911 on a Sunday (own plant 16), the 911 is not sent at all.
+    FD-30 sends the 911 first.
+- 2026-11-11 · FD-33's re-review minors on insurance_question (`atlanticSetup.ts` L188-190). Demo 1's assistant
+  follows these steps, so they are wanted before FD-36's manual run; PM consult 14 names the owner.
+  - 1: step 3's "If it says we are not in network" (the orchestrator's 09:11 change) also matches a plan-specific
+    no (`{ false, ['ppo'] }`), so the model may re-ask for the card name. The reviewer's rewrite: "…not in network
+    and lists no plan types, ask once…".
+  - 2: after a second false, step 4 says "not in network" while step 5 sends an unclear answer to Billing. The
+    rewrite hands off when the check fails or still says no after the second check (`rereview1.md`).
+
+From HANDOFF's decisions log:
+- 2026-11-11 09:08 · PM consult 13: FD-33's one fix round (a fresh implementer, sonnet high) takes all five findings.
+  The actions check becomes exact and ordered. The human steps name no action. The emergency note comes before the
+  booking. Records hands off when the patient is not verified. Insurance asks once more before answering. Decision 5
+  gets a test. Plan `253ff6a`. The orchestrator changed insurance step 3 to "If it says we are not in network",
+  because the action never shows the model a carrier.
+
 ## Moved 2026-11-11 09:20
 From HANDOFF's Follow-ups, still open:
 - 2026-11-11 · Two follow-ups from PM consult 2:
