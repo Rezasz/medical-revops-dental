@@ -2,6 +2,16 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 08:23
+From HANDOFF's FD-32/FD-34 block, closed:
+- **The implementers:** FD-32's (304K tokens) handed back BLOCKED at 07:13, and FD-34's (101K) DONE with six questions
+  at 07:18 (`handback.md` in each). Both gates failed only on the 015 migration test, which applied later migrations.
+- **PM consult 11** (07:28, `consult-11.md`):
+  - the fix (`890987d`, `upTo('016')`) is right, and lands in both branches;
+  - the money card never pauses (FD-27), so both tests stand, and three plan passages are amended;
+  - the seams are factories;
+  - the Playground's repeated greeting becomes FD-110 (M3a, std).
+
 ## Moved 2026-11-11 07:34
 From HANDOFF's Follow-ups, still open:
 - 2026-11-11 · FD-26's questions (PM consult 4):

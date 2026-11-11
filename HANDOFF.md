@@ -49,13 +49,7 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
     dispatches.
 - **FD-32** (std, staff callbacks) and **FD-34** (std, the Playground). Both are on branches made from `task/fd-30`
   at `d4b8104` (PM consult 10), and neither merges before FD-30.
-  - **The implementers:** FD-32's (304K tokens) handed back BLOCKED at 07:13, and FD-34's (101K) DONE with six questions
-    at 07:18 (`handback.md` in each). Both gates failed only on the 015 migration test, which applied later migrations.
-  - **PM consult 11** (07:28, `consult-11.md`):
-    - the fix (`890987d`, `upTo('016')`) is right, and lands in both branches;
-    - the money card never pauses (FD-27), so both tests stand, and three plan passages are amended;
-    - the seams are factories;
-    - the Playground's repeated greeting becomes FD-110 (M3a, std).
+  - Implementation and PM consult 11 (07:13-07:28): `docs/handoff-archive.md`, "Moved 2026-11-11 08:23".
   - **In flight:**
     - **PM consult 12** (08:14, `consult-12.md`): both tasks get one fix round.
     - **FD-32** (CHANGES REQUIRED at 07:48: F1, a test gap, plus three minors).
