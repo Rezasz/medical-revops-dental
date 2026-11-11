@@ -3,7 +3,7 @@ status: active
 phase: FD · M3a, the Demo 1 path (Today v1, the dry run, the waitlist fill)
 next: FD-36 merge-in + quick gate + e2e at FAR → FD-36 merge → FD-111 merge-in + full gate 20 → FD-111 merge → M3a gate plants ‖ FD-42
 tests: main green again · FD-112's review gate at 263eaf4 (= 520c2ae's code) · server 1380 passed | 3 todo · web 161/161 · smoke 2/2 (2026-11-11 15:05)
-updated: 2026-11-11 15:15 +04
+updated: 2026-11-11 15:17 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -51,22 +51,22 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
     M3a gate.
   - **M3a plants pre-run** DONE at 14:33 (at `426a769`, PM consult 17): 16 files, 372 of 374 caught; the 2 are `staff`'s
     stale plants, re-anchored in main's `0b1a076` (13 of 13 caught there). `.agents/M3a/plants-pre.log` has each file's
-    minutes for the M3a gate's split. `plants-pre` stays, clean, to be re-pointed at FD-111's merge.
-  - Watchdog `bdvjed67e` (12:25, cap 17:25): the task numbers in `.agents/watch.list` (empty at 13:49: both tasks wait
-    on PM consult 19), a 45-minute stall each. Edit the list as tasks start and merge; restart it after a session
-    restart.
+    minutes for the M3a gate's split. `plants-pre` stays, clean, to be re-pointed at FD-111's merge. The gate's runs:
+    `bash .agents/M3a/plants-gate.sh <worktree> <commit> <files…>`, one per worktree (re-points or adds it, installs,
+    builds, resumes past `<worktree> done` lines) → `.agents/FD-36/milestone-gate.log`, per-file
+    `.agents/M3a/gate-<file>.log`; pause with `touch .agents/M3a/plants-gate.pause`. Split by the pre-run's minutes
+    (209.7 in all): `plants-pre` `actions gate patients connectors mock whatsapp guardrails migrations` (104),
+    `plants-b` `crm assistant passwords channels integrations inbox staff audit` (105).
+  - Watchdog `bdvjed67e` (12:25, cap 17:25): the task numbers in `.agents/watch.list` (`42` since 15:17, FD-112 merged),
+    a 45-minute stall each. Edit the list as tasks start and merge; restart it after a session restart.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
 - **Next** (PM consults 17 and 18; the done part of consult 16's list is in the archive, "Moved 2026-11-11 13:01"):
-  - The M3a gate (PM consult 17, plan `29c5fe2`): at FD-111's merge, stop the pre-run, re-point `plants-pre` and add
-    `plants-b` (both detached there, installed offline, server built), split the 16 files by the pre-run's minutes,
-    and run both, a file at a time each, no lock → `.agents/FD-36/milestone-gate.log`. At FD-36's merge: the full
-    gate under the lock, and log `git diff --quiet <plants commit> <merged> -- server web plants package.json
-    pnpm-lock.yaml pnpm-workspace.yaml`; if it fails, every plants file runs again on the merged commit.
-  - Merge order (PM consult 19): FD-112, then FD-36, then FD-111. FD-112's review gate is main's quick gate if main's
-    code has not moved. FD-111's merge-in is full gate 20, the M3a full gate, and FD-111's merge is the gate's commit:
-    the M3a plants run on it directly (`plants-pre` re-pointed, plus `plants-b`), so the tree-equality check is not
-    needed. A plant row `broken: baseline red` is a clock suspect: to FD-112's report or a consult, never a re-anchor.
-    FD-42 merges only after the M3a gate.
+  - The M3a gate (PM consults 17 and 19): merges FD-112 (done), FD-36, then FD-111. FD-111's merge-in is full gate 20,
+    the M3a full gate, under the lock. FD-111's merge is the gate's commit, and both plants worktrees run on it directly
+    with no lock (In flight, the pre-run's entry), so consult 17's tree-equality check is not needed (it is in the
+    archive, "Moved 2026-11-11 15:17"). The plants start after full gate 20 whenever a third slot is busy. A plant row
+    `broken: baseline red` is a clock suspect: to a consult, never a re-anchor. FD-42 merges only after the M3a gate.
+    The milestone gate is a PM consult.
 - PM consults 1–17: `.agents/PM/consult-{1..17}.md`. Each consult is a fresh PM.
   - Plan amendments: `git log --oneline -- docs/superpowers/plans/` (latest `29c5fe2`, PM consult 17).
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
@@ -81,10 +81,8 @@ A fresh PM rules on each of these, reading the charter, `state.md`, `decisions.m
 
 - **Merged.** The Tasks table marks each merged task done, and each merge commit's body has its report and gate.
   The list up to FD-99 is archived ("Moved 2026-11-11 01:46").
-  - 2026-11-11 (earlier ones in the archive): FD-110 `426a769` (11:40) and FD-35 `41272d4` (12:22): each one's
-    review gate ran on the same code tree as its merge, so it is main's quick gate. FD-31 `5606bb0` (12:30): full gate
-    19 on its merge-in, the same code tree. FD-112 `520c2ae` (15:14): its review gate, the same code tree. Last full
-    gate: 19 (above).
+  - 2026-11-11 (earlier ones in the archive): FD-31 `5606bb0` (12:30): full gate 19 on its merge-in, the same code tree.
+    FD-112 `520c2ae` (15:14): its review gate, the same code tree. Last full gate: 19 (above).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above.

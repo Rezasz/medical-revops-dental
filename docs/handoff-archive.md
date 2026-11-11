@@ -2,6 +2,23 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-11 15:17
+From HANDOFF's Next (consult 17's M3a gate steps, superseded by consult 19, where FD-111's merge is the gate's commit;
+the pre-run finished at 14:33):
+  - The M3a gate (PM consult 17, plan `29c5fe2`): at FD-111's merge, stop the pre-run, re-point `plants-pre` and add
+    `plants-b` (both detached there, installed offline, server built), split the 16 files by the pre-run's minutes,
+    and run both, a file at a time each, no lock → `.agents/FD-36/milestone-gate.log`. At FD-36's merge: the full
+    gate under the lock, and log `git diff --quiet <plants commit> <merged> -- server web plants package.json
+    pnpm-lock.yaml pnpm-workspace.yaml`; if it fails, every plants file runs again on the merged commit.
+  - Merge order (PM consult 19): FD-112, then FD-36, then FD-111. FD-112's review gate is main's quick gate if main's
+    code has not moved. FD-111's merge-in is full gate 20, the M3a full gate, and FD-111's merge is the gate's commit:
+    the M3a plants run on it directly (`plants-pre` re-pointed, plus `plants-b`), so the tree-equality check is not
+    needed. A plant row `broken: baseline red` is a clock suspect: to FD-112's report or a consult, never a re-anchor.
+    FD-42 merges only after the M3a gate.
+From HANDOFF's Merged list:
+- 2026-11-11: FD-110 `426a769` (11:40) and FD-35 `41272d4` (12:22): each one's review gate ran on the same code tree as
+  its merge, so it is main's quick gate.
+
 ## Moved 2026-11-11 14:31
 From HANDOFF's decisions log (its merge order stays in HANDOFF's Next):
 - 2026-11-11 14:03 · PM consult 19 (`consult-19.md`, plan `2d77b63`): B1 is FD-112 (std, test-only): `core.test.ts`'s
