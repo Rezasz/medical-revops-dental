@@ -863,6 +863,53 @@ describe('the action catalog', () => {
     expect(row(r.db, house.id)).toMatchObject({ patient_id: null, identity: 'unverified' });
   });
 
+  it("a dry run's own row is read only in a dry run; with dryRun false it is refused and nothing runs", async () => {
+    const cap = captureLogger();
+    const r = await rig({ log: cap });
+    const { p, id } = verified(r);
+    const held = row(r.db, id);
+    const snapshot = async () => ({
+      head: await head(r),
+      conversations: r.db.prepare('SELECT * FROM conversations ORDER BY id').all(),
+      messages: r.db.prepare('SELECT * FROM conversation_messages ORDER BY id').all(),
+      events: r.db.prepare('SELECT * FROM conversation_events ORDER BY id').all(),
+      labels: r.db.prepare('SELECT * FROM conversation_labels').all(),
+      sendLog: r.db.prepare('SELECT COUNT(*) FROM send_log').pluck().get(),
+      sms: r.sms.length,
+    });
+    const before = await snapshot();
+    const callsBefore = r.calls.length;
+    const linesBefore = cap.lines().length;
+
+    // A real run acts on the stored row only: a row from the caller is refused before the tier, the input or Dentrix.
+    const real = (name: string, input: unknown) => run(r, id, name, input, { dryRun: false, conversation: held });
+    expect(codeOf(await real('find_slots', { type: 'prophy' }))).toBe('invalid');
+    expect(codeOf(await real('add_note', { body: 'Prefers mornings' }))).toBe('invalid');
+    expect(r.calls.slice(callsBefore)).toEqual([]);
+    expect(cap.lines().slice(linesBefore).map((l) => [l.msg, l.action, l.outcome])).toEqual([
+      ['action', 'find_slots', 'invalid'],
+      ['action', 'add_note', 'invalid'],
+    ]);
+    expect(await snapshot()).toEqual(before);
+
+    // A dry run on a row nobody saved (FD-34's Playground: the negative session id) answers as on the saved row.
+    const twin: ConversationRow = { ...held, id: -1 };
+    const dry = (conversation: ConversationRow | null, name: string, input: unknown) =>
+      run(r, conversation?.id ?? id, name, input, { dryRun: true, ...(conversation ? { conversation } : {}) });
+    const savedOffers = valueOf<{ options: Offer[] }>(await dry(null, 'find_slots', { type: 'prophy' })).options;
+    const twinOffers = valueOf<{ options: Offer[] }>(await dry(twin, 'find_slots', { type: 'prophy' })).options;
+    expect(savedOffers.length).toBeGreaterThan(0);
+    expect(twinOffers.map((o) => o.label)).toEqual(savedOffers.map((o) => o.label));
+    const savedBook = answer(await dry(null, 'book_slot', { slot_id: savedOffers[0]!.slot_id }));
+    expect(codeOf(savedBook)).toBe('ok');
+    expect(answer(await dry(twin, 'book_slot', { slot_id: twinOffers[0]!.slot_id }))).toEqual(savedBook);
+    const claim = { first_name: p.first_name, date_of_birth: p.date_of_birth };
+    const savedCheck = answer(await dry(null, 'verify_identity', claim));
+    expect(savedCheck).toEqual({ ok: true, value: { verified: true } });
+    expect(answer(await dry(twin, 'verify_identity', claim))).toEqual(savedCheck);
+    expect(await snapshot()).toEqual(before);
+  });
+
   it('errors reach the model as fixed codes and hints, and logs carry no arguments', async () => {
     const log = captureLogger();
     const r = await rig({ log });

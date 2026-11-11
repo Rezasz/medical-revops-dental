@@ -257,6 +257,39 @@ describe('the send gate', () => {
     expect(outcomeOf(await sendThroughGate(s.t.deps, workflowSend(quiet, 'recall', 'recall')))).toBe('sent');
   });
 
+  it("a staff reply after the assistant's or the system's message is still a reply; after a person's own, it is proactive", async () => {
+    const s = await setup();
+    clockAt('2026-11-15T12:00:00-07:00'); // Sunday noon: outside the window, so only a reply goes
+    const say = (conversationId: number, author: ConversationActor, kind: 'reply' | 'proactive', body: string): Promise<GateDecision> => {
+      tick();
+      return sendThroughGate(s.t.deps, { conversationId, content: { body }, author, kind });
+    };
+    const logOf = (d: GateDecision): SendLogRow | undefined => sendLog(s.db).find((r) => r.message_id === d.message?.id);
+
+    // The assistant's holding message does not answer the patient for the staff member who follows it.
+    const held = patientWrites(s.db, 'sms', PHONE, 'Why is my bill so high?');
+    expect(outcomeOf(await say(held, { kind: 'assistant' }, 'reply', 'A person from Billing will answer you here.'))).toBe('sent');
+    const answer = await say(held, s.staff, 'reply', 'The insurance part is still pending.');
+    expect(outcomeOf(answer)).toBe('sent');
+    expect(logOf(answer)).toMatchObject({ kind: 'reply', author_kind: 'staff', outcome: 'sent' });
+    // The staff member's own answer does: a second message is proactive, and waits for the window.
+    const again = await say(held, s.staff, 'reply', 'Anything else?');
+    expect(outcomeOf(again)).toBe('blocked:outside_window');
+    expect(logOf(again)).toMatchObject({ kind: 'proactive', outcome: 'blocked', reason: 'outside_window' });
+
+    // Nor does the system's.
+    const sys = patientWrites(s.db, 'sms', PHONE_2, 'Can I text you on WhatsApp?');
+    expect(outcomeOf(await say(sys, { kind: 'system' }, 'reply', 'Please send us a text message instead.'))).toBe('sent');
+    expect(outcomeOf(await say(sys, s.staff, 'reply', 'We will set it up on Monday.'))).toBe('sent');
+
+    // A person's message that never reached the patient does not answer them.
+    const blocked = patientWrites(s.db, 'sms', PHONE_3, 'Is my crown ready?');
+    expect(outcomeOf(await say(blocked, s.staff, 'proactive', 'Your crown is ready.'))).toBe('blocked:outside_window');
+    expect(outbound(s.db, blocked).map((x) => [x.author_kind, x.delivery])).toEqual([['staff', 'blocked']]);
+    expect(outcomeOf(await say(blocked, s.staff, 'reply', 'Yes, it is ready.'))).toBe('sent');
+    expect(smsOut(s.m).map((x) => x.to)).toEqual([PHONE, PHONE, PHONE_2, PHONE_2, PHONE_3]);
+  });
+
   it('an unexpected kill-switch or batch-cap value fails closed', async () => {
     const s = await setup();
     const id = linked(s.db, 'sms', PHONE, 'pat_fc1');

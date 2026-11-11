@@ -43,6 +43,12 @@ export interface WaAudio {
 /** Stored text of a voice note: the tag alone, or the tag, a space and the transcript. */
 export const VOICE_NOTE_TAG = '[voice note]';
 
+/**
+ * What a message's media is stored as (FD-30 E2): a photo, any other file (video, document, sticker), and a voice note.
+ * A message is media-only when its trimmed body is exactly one tag; the assistant opens none of them.
+ */
+export const MEDIA_TAGS = { image: '[image]', file: '[file]', voice: VOICE_NOTE_TAG } as const;
+
 /** One Baileys session per owner (spec §6). */
 export interface WaSessions {
   /** Start (or restart) linking: creates the socket; status becomes waiting_qr until scanned. */

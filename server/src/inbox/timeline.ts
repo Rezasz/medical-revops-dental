@@ -39,6 +39,17 @@ const PROMISE_WORDS: Record<string, string> = {
 };
 const promiseWords = (kind: string | null): string => (kind !== null && Object.hasOwn(PROMISE_WORDS, kind) ? (PROMISE_WORDS[kind] as string) : 'reply');
 
+// FD-30's assistant_turn outcomes.
+const TURN_WORDS: Record<string, string> = {
+  replied: 'Assistant replied',
+  drafted: 'Assistant drafted a reply',
+  handed_off: 'Assistant handed off',
+  blocked: 'Assistant reply held back',
+  skipped: 'Assistant did not reply',
+  failed: 'Assistant could not answer',
+  opted_out: 'Assistant recorded an opt-out',
+};
+
 /**
  * The words an event reads as, by its type: one entry per line, because later tasks add their own. A type with no
  * entry reads "Updated" (eventText). No entry carries message text, a patient's name or a number: the only specifics
@@ -76,6 +87,12 @@ export const EVENT_TEXT: Record<string, (e: EventRow, names: NameLookup) => stri
   promise: (e) => (str(e, 'kind') === null ? 'Promise cleared' : `Promise set: ${promiseWords(str(e, 'kind'))}`),
   promise_set: (e) => (str(e, 'kind') === null ? 'Promise cleared by staff' : `Promise set by staff: ${promiseWords(str(e, 'kind'))}`),
   promise_breached: (e) => `Promise missed: ${promiseWords(str(e, 'kind'))}`,
+  identity_check: (e) => (str(e, 'result') === 'match' ? 'Identity check passed' : 'Identity check failed'),
+  visit_booked: (e) => (e.detail.rescheduled === true ? 'Visit moved' : 'Visit booked'),
+  assistant_turn: (e) => {
+    const outcome = str(e, 'outcome');
+    return outcome !== null && Object.hasOwn(TURN_WORDS, outcome) ? (TURN_WORDS[outcome] as string) : 'Assistant turn';
+  },
 };
 
 export function eventText(e: EventRow, names: NameLookup): string {
@@ -134,8 +151,9 @@ export const TIMELINE_LIMIT = { min: 1, max: 100, default: 50 } as const;
 // other events (a message and the promise it moved are written together, the message first).
 const MESSAGE_RANK = 1;
 const EVENT_RANK = "(CASE WHEN type IN ('created', 'reopened') THEN 0 ELSE 2 END)";
-// Their messages are shown as messages, so their events are not.
-const HIDDEN_EVENTS = "('note', 'draft')";
+// Their messages are shown as messages, so their events are not. A hand-off (FD-29) reads through the team and
+// assistant events it writes, so it is not shown twice.
+const HIDDEN_EVENTS = "('note', 'draft', 'handoff')";
 
 interface Position {
   at: string;

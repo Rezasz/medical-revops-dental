@@ -1,8 +1,10 @@
 import { BLOCK_REASONS, type BlockReason, type GateDecision, type InboxItem, type MessageRow, type TimelineEntry } from '@contracts';
 import { describe, expect, it } from 'vitest';
-import { ApiError } from '../../lib/api';
+import { ApiError, errorMessage } from '../../lib/api';
 import {
+  APPROVE_ACTION_FAILED,
   BLOCK_REASON_TEXT,
+  approveFailure,
   DEFAULT_INBOX_QUERY,
   DELIVERY_TEXT,
   INBOX_PAGE,
@@ -511,6 +513,22 @@ describe('the reply', () => {
     expect(isAnswer(new ApiError(404, 'not_found'))).toBe(true);
     expect(isAnswer(new ApiError(502, 'bad_gateway'))).toBe(false);
     expect(isAnswer('boom')).toBe(false);
+  });
+
+  it("a failed approval: a settled draft or a decided key reads the thread again; a failed proposed action also says so plainly; anything else shows the error", () => {
+    expect(approveFailure(new ApiError(409, 'draft_settled'))).toEqual({ refresh: true, notice: null });
+    expect(approveFailure(new ApiError(400, 'invalid_request', 'invalid: client_ref'))).toEqual({ refresh: true, notice: null });
+    // The server's note in the thread names the action and its answer; the card says only that one failed.
+    expect(approveFailure(new ApiError(400, 'invalid_request', 'invalid: proposed_action'))).toEqual({ refresh: true, notice: APPROVE_ACTION_FAILED });
+    expect(APPROVE_ACTION_FAILED).toBe('The draft was not sent: a proposed action failed. The note in the thread says which.');
+    for (const err of [
+      new ApiError(400, 'invalid_request', 'invalid: body'),
+      new ApiError(409, 'pending_draft'),
+      new ApiError(500, 'error'),
+      new TypeError('Failed to fetch'),
+    ]) {
+      expect(approveFailure(err)).toEqual({ refresh: false, notice: errorMessage(err) });
+    }
   });
 
   it('a card leaves out a preview that repeats its title', () => {

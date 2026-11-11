@@ -87,6 +87,20 @@ describe('signed slots', () => {
     expect(verifySlot(key, id, CONVERSATION, s.expires_ms - 1)).toEqual(s);
   });
 
+  it("a slot signed for an unsaved subject's negative id verifies for that id only, and id 0 is refused", () => {
+    const key = slotKey(SETTINGS_KEY);
+    // FD-34's Playground: a dry subject nobody saved carries the negative session id.
+    const twin = slot({ conversation_id: -1 });
+    const id = signSlot(key, twin);
+    expect(verifySlot(key, id, -1, NOW)).toEqual(twin);
+    expect(verifySlot(key, id, 1, NOW)).toBeNull();
+    expect(verifySlot(key, id, CONVERSATION, NOW)).toBeNull();
+
+    // Signed properly, but for no conversation at all.
+    const resigned = (body: string): string => `${b64(body)}.${createHmac('sha256', key).update(body).digest('base64url')}`;
+    expect(verifySlot(key, resigned(JSON.stringify(slot({ conversation_id: 0 }))), 0, NOW)).toBeNull();
+  });
+
   it('slot labels in English and Spanish', () => {
     // 2026-11-17 is a Tuesday, 2026-11-21 a Saturday, 2027-01-03 a Sunday.
     expect(slotLabel({ date: '2026-11-17', start: '09:00' }, 'Dr. Vale')).toBe('Tue, Nov 17 at 9:00 AM with Dr. Vale');

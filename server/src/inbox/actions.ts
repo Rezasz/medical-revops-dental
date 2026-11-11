@@ -3,6 +3,8 @@
 // through FD-14's core with the caller as actor (one event per change; FD-23 keeps the promise current); a reply goes
 // through FD-16's gate and nothing else sends. Errors are InboxError codes: never the id, the text or the name.
 
+import { identify } from '../actions/identity.js';
+import { runAction } from '../actions/run.js';
 import { recordAudit, type AuditInput } from '../audit/index.js';
 import type { Channel, ConversationActor, ConversationRow, ConversationStatus, GateDecision, InboxItem, MessageRow, Priority, TimelineEntry } from '../contracts.js';
 import {
@@ -17,6 +19,7 @@ import {
 } from '../conversations/core.js';
 import { findCrmPatientsByAddress, getCrmPatient } from '../crm/read.js';
 import type { Db } from '../db/core.js';
+import type { AppDeps } from '../deps.js';
 import { sendThroughGate, type GateDeps } from '../gate/gate.js';
 import { now as clockNow, realNowMs } from '../lib/clock.js';
 import { getInboxItem } from './queries.js';
@@ -113,6 +116,8 @@ function entryOf(db: Db, decision: GateDecision): TimelineEntry | null {
 /**
  * A staff reply, through the send gate as a `reply` with the caller as author and `client_ref` as its idempotency key:
  * a repeat returns the first decision. A block is an answer, not an error: the decision says why and nothing was sent.
+ * A `client_ref` an approval in flight holds is refused (`invalid_input`, field `client_ref`) and nothing is sent: the
+ * reply would take the key, and the approval would then settle its draft on the reply's decision.
  */
 export async function sendReply(
   deps: GateDeps,
@@ -122,6 +127,8 @@ export async function sendReply(
 ): Promise<{ decision: GateDecision; entry: TimelineEntry | null }> {
   const c = need(deps.db, id);
   const subject = checkReply(c, input.body, input.subject);
+  // Checked in the same synchronous step as the gate's reservation, before the first await.
+  if (heldKeysOf(deps.db).has(input.client_ref)) throw new InboxError('invalid_input', 'client_ref');
   const decision = await guardAsync(
     () =>
       sendThroughGate(deps, {
@@ -152,12 +159,21 @@ export function addStaffNote(db: Db, id: number, actor: InboxActor, body: string
   return messageEntry(note, nameLookup(db));
 }
 
-// The drafts whose approval is with the gate right now, per database: a second approval, or a discard, meanwhile is a
+// The drafts whose approval is in flight right now, per database: a second approval, or a discard, meanwhile is a
 // second settle. A draft settles once, and its words go once.
 const settling = new WeakMap<Db, Set<number>>();
 const settlingOf = (db: Db): Set<number> => {
   let set = settling.get(db);
   if (!set) settling.set(db, (set = new Set()));
+  return set;
+};
+
+// The client_refs of the approvals in flight, per database (FD-30, FD-24's N2): a draft's proposed actions sit between
+// the key check and the gate's reservation, so the key is held here from the check until the approval settles.
+const holding = new WeakMap<Db, Set<string>>();
+const heldKeysOf = (db: Db): Set<string> => {
+  let set = holding.get(db);
+  if (!set) holding.set(db, (set = new Set()));
   return set;
 };
 
@@ -167,14 +183,61 @@ function needDraft(db: Db, id: number, messageId: number): MessageRow {
   return m;
 }
 
+interface ProposedAction {
+  id: number;
+  seq: number;
+  name: string;
+  input: string;
+}
+
+/** The draft's proposed actions still to run, in order: an earlier approval's `done` ones are skipped. */
+function actionsToRun(db: Db, messageId: number): ProposedAction[] {
+  return db
+    .prepare("SELECT id, seq, name, input FROM draft_actions WHERE message_id = ? AND state IN ('proposed', 'failed') ORDER BY seq")
+    .all(messageId) as ProposedAction[];
+}
+
+function settleAction(db: Db, actionId: number, state: 'done' | 'failed', code: string): void {
+  db.prepare('UPDATE draft_actions SET state = ?, result_code = ?, updated_at = ? WHERE id = ?').run(state, code, clockNow().toISOString(), actionId);
+}
+
 /**
- * Sends the draft's words, or the edited ones, through the gate as the approving staff member, and settles the draft
- * `sent` only when this call's own send went out. A block or a failed send leaves it pending: approve again with a new
- * `client_ref`, or discard. A draft settles once: a second settle is `draft_settled`. A `client_ref` any send already
- * used is refused (`invalid_input`, field `client_ref`) and nothing is sent.
+ * Runs the draft's proposed actions (FD-30) for real, in order, as the approving staff member: input, tier and
+ * ownership are checked again by FD-29's runAction. `identify` runs first, so a household pick that lapsed since the
+ * draft was written no longer counts. A failure stops there and is shown in the thread by the action's code; the
+ * draft stays pending, and approving again skips the actions already done.
+ */
+async function runProposed(deps: AppDeps, id: number, messageId: number, actor: InboxActor): Promise<boolean> {
+  const proposed = actionsToRun(deps.db, messageId);
+  if (proposed.length === 0) return true;
+  identify(deps, id);
+  for (const a of proposed) {
+    const r = await runAction(deps, id, a.name, JSON.parse(a.input) as unknown, {
+      actor,
+      dryRun: false,
+      ...(actor.kind === 'staff' ? { approvedBy: actor.id } : {}),
+      via: 'draft',
+    });
+    if (!r.ok) {
+      settleAction(deps.db, a.id, 'failed', r.error);
+      addNote(deps.db, id, `The draft was not sent: its proposed ${a.name} answered ${r.error}.`, { kind: 'system' });
+      return false;
+    }
+    settleAction(deps.db, a.id, 'done', 'ok');
+  }
+  return true;
+}
+
+/**
+ * Runs the draft's proposed actions (FD-30), then sends the draft's words, or the edited ones, through the gate as the
+ * approving staff member, and settles the draft `sent` only when this call's own send went out. A failed action sends
+ * nothing and leaves the draft pending (`invalid_input`, field `proposed_action`); so does a block or a failed send:
+ * approve again with a new `client_ref`, or discard. A draft settles once: a second settle is `draft_settled`. A
+ * `client_ref` any send already used, or an approval in flight holds, is refused (`invalid_input`, field
+ * `client_ref`) and nothing runs.
  */
 export async function approveDraft(
-  deps: GateDeps,
+  deps: AppDeps,
   id: number,
   messageId: number,
   actor: InboxActor,
@@ -184,15 +247,20 @@ export async function approveDraft(
   const c = need(db, id);
   const draft = needDraft(db, id, messageId);
   const flights = settlingOf(db);
+  const held = heldKeysOf(db);
   if (draft.draft_state !== 'pending' || flights.has(messageId)) throw new InboxError('draft_settled');
   const body = input.body ?? draft.body;
   const subject = checkReply(c, body, input.body === undefined ? draft.subject : undefined);
   // The gate answers a key it knows with that key's earlier decision, a send that is not this draft's. A key names one
-  // send, so a used one is refused, and the draft stays pending. No await from here to the gate's reservation: a
-  // second approval with the same key finds the row.
-  if (db.prepare('SELECT 1 FROM send_log WHERE client_ref = ?').get(input.client_ref) !== undefined) throw new InboxError('invalid_input', 'client_ref');
+  // send, so a used one, or one an approval in flight holds, is refused and the draft stays pending. The checks and
+  // both holds are one synchronous step, before the first await.
+  if (held.has(input.client_ref) || db.prepare('SELECT 1 FROM send_log WHERE client_ref = ?').get(input.client_ref) !== undefined) {
+    throw new InboxError('invalid_input', 'client_ref');
+  }
   flights.add(messageId);
+  held.add(input.client_ref);
   try {
+    if (!(await runProposed(deps, id, messageId, actor))) throw new InboxError('invalid_input', 'proposed_action');
     const decision = await guardAsync(
       () =>
         sendThroughGate(deps, {
@@ -215,14 +283,20 @@ export async function approveDraft(
     return { decision, entry: entryOf(db, decision) };
   } finally {
     flights.delete(messageId);
+    held.delete(input.client_ref);
   }
 }
 
+/** Settles the draft `discarded`; its proposed actions that have not run are dropped (FD-30). */
 export function discardDraft(db: Db, id: number, messageId: number, actor: InboxActor): void {
   need(db, id);
   needDraft(db, id, messageId);
   if (settlingOf(db).has(messageId)) throw new InboxError('draft_settled');
   guard(() => settleDraft(db, messageId, 'discarded', actor));
+  db.prepare("UPDATE draft_actions SET state = 'dropped', updated_at = ? WHERE message_id = ? AND state IN ('proposed', 'failed')").run(
+    clockNow().toISOString(),
+    messageId,
+  );
 }
 
 // ───────────── changes ─────────────

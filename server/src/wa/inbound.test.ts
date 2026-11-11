@@ -154,15 +154,21 @@ describe('WhatsApp into conversations', () => {
     expect(x.deps.assistantTrigger.heard.map((r) => [r.conversation.id, r.duplicate])).toEqual([[id, false]]);
   });
 
-  it('a WhatsApp STOP is recorded and reaches the trigger: opt-outs are SMS and email only', async () => {
+  it('a WhatsApp STOP opts the number out, confirms on WhatsApp and stops the chain', async () => {
     const x = await setup();
+    whatsappChannel(x);
     allow(x, PATIENT);
     await x.inbound.handle(msg({ text: 'STOP' }));
     await inboundIdle();
-    expect(bodies(x, PATIENT)).toEqual([['in', 'patient', 'STOP']]);
-    expect(count(x, 'channel_opt_outs')).toBe(0);
-    expect(x.deps.assistantTrigger.heard).toHaveLength(1);
-    expect(x.socket().sent).toEqual([]);
+    // E1: the handler takes STOP/START on WhatsApp too, so "Reply START" works there.
+    const thread = bodies(x, PATIENT);
+    expect(thread).toEqual([
+      ['in', 'patient', 'STOP'],
+      ['out', 'system', expect.stringContaining('WhatsApp messages')],
+    ]);
+    expect(x.deps.db.prepare('SELECT channel, address, pms_pending FROM channel_opt_outs').all()).toEqual([{ channel: 'whatsapp', address: PATIENT, pms_pending: 0 }]);
+    expect(x.deps.assistantTrigger.heard).toHaveLength(0);
+    expect(x.socket().sent.map((m) => [m.phone, m.text])).toEqual([[PATIENT, thread[1]?.[2]]]);
   });
 
   it('in fictional mode a number off the allowlist is dropped: nothing stored, sent, downloaded or transcribed, and one drop counted', async () => {

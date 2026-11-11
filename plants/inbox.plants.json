@@ -2,8 +2,8 @@
   {
     "id": "approve-reused-key-settles",
     "file": "server/src/inbox/actions.ts",
-    "find": "  if (db.prepare('SELECT 1 FROM send_log WHERE client_ref = ?').get(input.client_ref) !== undefined) throw new InboxError('invalid_input', 'client_ref');\n",
-    "replace": "",
+    "find": "  if (held.has(input.client_ref) || db.prepare('SELECT 1 FROM send_log WHERE client_ref = ?').get(input.client_ref) !== undefined) {\n",
+    "replace": "  if (held.has(input.client_ref)) {\n",
     "test": "server/src/routes/inbox.test.ts"
   },
   {
@@ -40,5 +40,19 @@
     "find": "    recordListRead(db, actorOf(req.user));\n",
     "replace": "",
     "test": "server/src/routes/inbox.test.ts"
+  },
+  {
+    "id": "inbox-approval-key-hold-removed",
+    "file": "server/src/inbox/actions.ts",
+    "find": "  held.add(input.client_ref);\n",
+    "replace": "",
+    "test": "server/src/inbox/actions.test.ts"
+  },
+  {
+    "id": "reply-takes-held-key",
+    "file": "server/src/inbox/actions.ts",
+    "find": "  if (heldKeysOf(deps.db).has(input.client_ref)) throw new InboxError('invalid_input', 'client_ref');\n",
+    "replace": "",
+    "test": "server/src/inbox/actions.test.ts"
   }
 ]

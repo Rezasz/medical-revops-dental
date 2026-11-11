@@ -1,12 +1,15 @@
 import type {
   AgentPins,
   ChatModel,
+  HandoffOffer,
   Notifier,
+  ReplyResponder,
+  TurnHint,
   WaSender,
   WaSessions,
 } from './contracts.js';
 import type { Logger as PinoLogger } from 'pino';
-import type { AssistantRunner, AssistantTrigger } from './assistant/trigger.js';
+import type { AssistantService, AssistantTrigger } from './assistant/trigger.js';
 import type { ChannelRegistry } from './channels/registry.js';
 import type { ConnectorRegistry } from './connectors/registry.js';
 import type { Db } from './db/core.js';
@@ -31,10 +34,16 @@ export interface AppDeps {
   chatModel: ChatModel;
   connectors: ConnectorRegistry;
   channels: ChannelRegistry;
-  /** the assistant's turn over a conversation (FD-30; a no-op until then) */
-  assistant: AssistantRunner;
+  /** the assistant's turn over a conversation, and its dry run (FD-30) */
+  assistant: AssistantService;
   /** runs the assistant after an inbound message, one turn per conversation at a time (FD-22) */
   assistantTrigger: AssistantTrigger;
   pins: AgentPins;
   notifier: Notifier;
+  /** FD-30 rule 2: answer a reply to an offer the practice made (FD-31, FD-32, FD-69). None when unset. */
+  replyResponders?: readonly ReplyResponder[];
+  /** FD-30 rule 2: replace a card's fixed message (FD-32's callback offer). None when unset. */
+  handoffOffers?: readonly HandoffOffer[];
+  /** FD-30 rule 3: name a scenario the classifier could not place (FD-44). None when unset. */
+  turnHints?: readonly TurnHint[];
 }

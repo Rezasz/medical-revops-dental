@@ -1,23 +1,33 @@
 // The assistant trigger (spec §6.3, Review Focus 1), shared by every channel: the last inbound handler hands it each
 // new message, and it runs one assistant turn per conversation once the patient has been quiet for a moment, so two or
 // three messages in a row get one answer. One turn per conversation at a time; a message during a turn makes exactly
-// one more turn after it; conversations run in parallel. The assistant itself is FD-30: until then the runner is a
-// no-op. Logs carry the conversation id and an error class only.
+// one more turn after it; conversations run in parallel. The runner is FD-30's engine, called in every assistant state
+// (its E1): switched off it only records an opt-out, paused it also lets a reply responder answer. Logs carry the
+// conversation id and an error class only.
 
 import type { InboundHandler } from '../channels/inbound.js';
-import { assistantActive, getConversation } from '../conversations/core.js';
+import type { TurnResult } from '../contracts.js';
+import { getConversation } from '../conversations/core.js';
 import type { InboundResult } from '../conversations/types.js';
 import type { AppDeps } from '../deps.js';
-import { nowIso } from '../lib/clock.js';
+import type { TurnSubject } from './engine.js';
 
 export interface AssistantRunner {
   /** One turn over the conversation's thread. The signal aborts on trigger.stop(). FD-30 implements it. */
   onConversation(conversationId: number, signal: AbortSignal): Promise<void>;
 }
 
-/** Until FD-30: a turn that does nothing. */
-export const noopAssistant: AssistantRunner = {
+/** deps.assistant: the turn, and FD-30's dry run on a subject the caller holds (FD-34's Playground, FD-42's suites). */
+export interface AssistantService extends AssistantRunner {
+  runDry(subject: TurnSubject, o: { signal: AbortSignal }): Promise<TurnResult>;
+}
+
+/** A turn that does nothing (tests, and the stub app): its dry run answers `skipped` with no steps. */
+export const noopAssistant: AssistantService = {
   async onConversation() {},
+  async runDry() {
+    return { turn_id: 0, outcome: 'skipped', reply: null, steps: [], tokens_in: null, tokens_out: null, latency_ms: 0 };
+  },
 };
 
 export interface AssistantTrigger {
@@ -53,10 +63,10 @@ export function createAssistantTrigger(deps: AppDeps, opts: { debounceMs?: numbe
     if (slots.size === 0) for (const wake of waiters.splice(0)) wake();
   }
 
-  /** The conversation may still be answered: a staff member or the business phone may have paused it meanwhile. */
-  function stillActive(id: number): boolean {
+  /** Still a patient conversation. Paused or off, it still gets its turn: the engine decides what runs (FD-30 E1). */
+  function stillPatient(id: number): boolean {
     const c = getConversation(deps.db, id);
-    return c !== null && c.kind === 'patient' && assistantActive(c, nowIso());
+    return c !== null && c.kind === 'patient';
   }
 
   async function run(id: number, slot: Slot): Promise<void> {
@@ -64,7 +74,7 @@ export function createAssistantTrigger(deps: AppDeps, opts: { debounceMs?: numbe
     slot.running = turn;
     try {
       // Read at call time: FD-30 sets its runner on deps.
-      if (stillActive(id)) await deps.assistant.onConversation(id, turn.signal);
+      if (stillPatient(id)) await deps.assistant.onConversation(id, turn.signal);
     } catch (err) {
       // The id and the class only: an error from a turn may quote the patient.
       deps.log.error({ conversation_id: id, err_class: classOf(err) }, 'assistant turn failed');
@@ -94,7 +104,7 @@ export function createAssistantTrigger(deps: AppDeps, opts: { debounceMs?: numbe
     onInbound(result) {
       if (stopped || result.duplicate || result.message === null) return;
       const c = result.conversation;
-      if (c.kind !== 'patient' || !assistantActive(c, nowIso())) return;
+      if (c.kind !== 'patient') return;
       let slot = slots.get(c.id);
       if (!slot) slots.set(c.id, (slot = { timer: null, running: null, again: false }));
       // The quiet period starts again with every message.

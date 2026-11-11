@@ -118,6 +118,15 @@ describe('createChatModel', () => {
     expect(t.seen).toHaveLength(0);
   });
 
+  // FD-30: the turn sums usage into its trace. The body's usage field is the SDK's CompletionUsage shape (typed by
+  // the SDK, not captured traffic: see the note at the top).
+  it('maps the usage a provider reports, and leaves it out when none is reported', async () => {
+    const t = setup(() => ({ body: { ...completion({ content: 'hi' }), usage: { prompt_tokens: 812, completion_tokens: 64, total_tokens: 876 } } }));
+    expect(await t.model.complete({ messages: [{ role: 'user', content: 'a' }] })).toEqual({ content: 'hi', tool_calls: [], usage: { input_tokens: 812, output_tokens: 64 } });
+    const none = setup(() => ({ body: completion({ content: 'hi' }) }));
+    expect(await none.model.complete({ messages: [{ role: 'user', content: 'a' }] })).toEqual({ content: 'hi', tool_calls: [] });
+  });
+
   it('complete throws on provider errors', async () => {
     const t = setup(() => ({ status: 400, body: { error: { message: 'bad model' } } }));
     await expect(t.model.complete({ messages: [{ role: 'user', content: 'a' }] })).rejects.toThrow(/bad model/);

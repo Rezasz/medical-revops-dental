@@ -1,0 +1,100 @@
+[
+  {
+    "id": "assistant-classifier-emergency-flag-skipped",
+    "file": "server/src/assistant/engine.ts",
+    "find": "    const flags = flagSignals(cls, t.cards);\n    traceHits(t, flags);\n    const flagAsk",
+    "replace": "    const flags = flagSignals(cls, t.cards).filter((s) => s.card !== 'emergency');\n    traceHits(t, flags);\n    const flagAsk",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "assistant-classify-outbound-ignored",
+    "file": "server/src/assistant/engine.ts",
+    "find": "      flags = await classifyOutbound(modelFor(t), text, t.signal);\n",
+    "replace": "      await classifyOutbound(modelFor(t), text, t.signal);\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "assistant-patient-text-unwrapped",
+    "file": "server/src/assistant/prompt.ts",
+    "find": "      out.push({ role: 'user', content: wrapData(PATIENT_TAG, messageText(m)) });\n",
+    "replace": "      out.push({ role: 'user', content: messageText(m) });\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "assistant-completion-check-removed",
+    "file": "server/src/assistant/engine.ts",
+    "find": "      if (scenario?.completes_with !== 'book_slot' || succeeded.has('book_slot')) return null;\n",
+    "replace": "      return null;\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "assistant-false-confirmation-allowed",
+    "file": "server/src/assistant/engine.ts",
+    "find": "    const claim = !completed && claimsCompletion(text);\n",
+    "replace": "    const claim = false;\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "assistant-draft-writes-not-dry",
+    "file": "server/src/assistant/engine.ts",
+    "find": "          const r = await act(t, call.name, args, { via: at.via, dryRun: policy === 'draft' && write });\n",
+    "replace": "          const r = await act(t, call.name, args, { via: at.via, dryRun: false });\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "assistant-staff-message-ignored",
+    "file": "server/src/assistant/engine.ts",
+    "find": "    if (t.dry) return false;\n    return (\n",
+    "replace": "    if (t.dry || t.c.id > 0) return false;\n    return (\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "assistant-tools-not-limited",
+    "file": "server/src/assistant/engine.ts",
+    "find": "      .filter((a) => offered.has(a.name))\n",
+    "replace": "",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "assistant-verify-identity-dry",
+    "file": "server/src/assistant/engine.ts",
+    "find": "          const write = def?.kind === 'write';\n",
+    "replace": "          const write = def?.kind === 'write' || call.name === 'verify_identity';\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "assistant-opt-out-before-emergency",
+    "file": "server/src/assistant/engine.ts",
+    "find": "      await actOnCard(t, plan.signal, cls);\n      if (plan.thenOptOut && ask) await optOut(t, ask);\n",
+    "replace": "      if (plan.thenOptOut && ask) await optOut(t, ask);\n      await actOnCard(t, plan.signal, cls);\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "assistant-media-only-check-removed",
+    "file": "server/src/assistant/engine.ts",
+    "find": "    if (t.input.every((m) => mediaOnly(m.body))) return mediaTurn(t);\n",
+    "replace": "",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "turn-deferred-optin-dropped",
+    "file": "server/src/assistant/engine.ts",
+    "find": "      if (!ask) await optIn(t);\n      return;\n",
+    "replace": "      return;\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "optout-lost-on-classifier-throw",
+    "file": "server/src/assistant/engine.ts",
+    "find": "        t.trace.add('classified', { error: classOf(err) });\n",
+    "replace": "        throw err;\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "prompt-first-name-unwrapped",
+    "file": "server/src/assistant/prompt.ts",
+    "find": "` First name on file:\\n${wrapData(PATIENT_TAG, p.firstName)}`",
+    "replace": "` First name on file: ${p.firstName}.`",
+    "test": "server/src/assistant/prompt.test.ts"
+  }
+]

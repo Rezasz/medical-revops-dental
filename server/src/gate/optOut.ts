@@ -1,16 +1,20 @@
-// Opt-outs (spec §6.3): the first inbound handler. An SMS or email whose first paragraph (or, for an email, its subject)
-// is an opt-out word opts that channel and address out; an opt-in word opts it back in, but only an address that is
+// Opt-outs (spec §6.3): the first inbound handler. An SMS, email or WhatsApp message whose first paragraph (or, for an
+// email, its subject) is an opt-out word opts that channel and address out; an opt-in word opts it back in, but only an address that is
 // opted out (otherwise "YES" answers a waitlist offer or a held booking, and passes on). A word is read after folding
 // away case, width, invisible characters, the punctuation and symbols around it and the spaces inside it, so "Stop.",
 // "STOP ALL" and "STOP" above "Sent from my iPhone" all count; a word inside a sentence does not. Each sends one
 // confirmation through the gate and stops the chain, so the assistant never answers it. Every Dentrix patient on the phone or email gets the
 // preference; with no pms connector, or a call that fails, the opt-out keeps pms_pending = 1 and is retried every
-// 10 minutes. Logs carry ids, the channel and outcomes: never the address or the text.
+// 10 minutes; Dentrix has no WhatsApp preference, so a WhatsApp opt-out is never pending. A word above an emergency
+// (FD-30 E3, amended by PM consult 9) is left to the assistant's turn, which sends the 911 message before it records the
+// opt-out or the opt-in: the handler then writes, deletes and sends nothing, and does not stop the chain. Logs carry
+// ids, the channel and outcomes: never the address or the text.
 
 import { createHash } from 'node:crypto';
 import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
+import { detectInbound } from '../assistant/guardrails/detect.js';
 import type { InboundHandler } from '../channels/inbound.js';
-import type { Channel } from '../contracts.js';
+import type { Channel, GateDecision } from '../contracts.js';
 import type { Db } from '../db/core.js';
 import type { AppDeps } from '../deps.js';
 import { nowIso } from '../lib/clock.js';
@@ -26,6 +30,8 @@ const SPANISH_WORDS: ReadonlySet<string> = new Set(['baja', 'alta']);
 export const OPT_OUT_RETRY_MS = 10 * 60_000;
 
 type OptChannel = 'sms' | 'email';
+/** The channels whose keywords the handler reads and whose opt-outs it records. */
+export type KeywordChannel = OptChannel | 'whatsapp';
 
 /** Width and compatibility forms folded (NFKC), and format characters (zero-width spaces, joiners, BOM) dropped. */
 const fold = (text: string): string => text.normalize('NFKC').replace(/\p{Cf}/gu, '');
@@ -81,11 +87,16 @@ function firstParagraph(body: string): string {
 const bareSubject = (subject: string): string => fold(subject).replace(/^(\s*(re|fwd?)\s*:)+/i, '');
 
 /** The opt-out or opt-in word the message is, if it is one: an opt-out word wins over an opt-in word. */
-function wordOf(inbound: { channel: string; body: string; subject?: string | null }): string | null {
+export function optOutWordOf(inbound: { channel: string; body: string; subject?: string | null }): string | null {
   const read = [keywordOf(firstParagraph(inbound.body))];
   if (inbound.channel === 'email' && inbound.subject) read.push(keywordOf(bareSubject(inbound.subject)));
   return read.find((w) => OPT_OUT_WORDS.has(w)) ?? read.find((w) => OPT_IN_WORDS.has(w)) ?? null;
 }
+
+/** Whether a word optOutWordOf found opts out (otherwise it opts back in). */
+export const isOptOutWord = (word: string): boolean => OPT_OUT_WORDS.has(word);
+/** Whether a word optOutWordOf found is Spanish (BAJA, ALTA): its confirmation is then Spanish too. */
+export const isSpanishWord = (word: string): boolean => SPANISH_WORDS.has(word);
 
 /** The practice's phone as a patient reads it: (602) 555-0100 at home, +44 20 … abroad. */
 function readablePhone(e164: string): string {
@@ -98,15 +109,15 @@ function readablePhone(e164: string): string {
  * The fixed confirmations, by channel and language: what the patient asked for, and how to undo it. An opt-out also
  * sends a patient who meant a visit ("Cancel" to a reminder) to the office.
  */
-function confirmation(channel: OptChannel, optedOut: boolean, spanish: boolean, practice: { name: string; phone: string }): string {
+function confirmation(channel: KeywordChannel, optedOut: boolean, spanish: boolean, practice: { name: string; phone: string }): string {
   const phone = readablePhone(practice.phone);
   if (spanish) {
-    const what = channel === 'sms' ? 'los mensajes de texto' : 'los correos';
+    const what = channel === 'sms' ? 'los mensajes de texto' : channel === 'whatsapp' ? 'los mensajes de WhatsApp' : 'los correos';
     return optedOut
       ? `Has cancelado ${what} de ${practice.name}. Responde ALTA para volver a recibirlos. Para cambiar una cita, llama al ${phone}.`
       : `Volverás a recibir ${what} de ${practice.name}. Responde BAJA para cancelarlos.`;
   }
-  const what = channel === 'sms' ? 'texts' : 'emails';
+  const what = channel === 'sms' ? 'texts' : channel === 'whatsapp' ? 'WhatsApp messages' : 'emails';
   return optedOut
     ? `You're unsubscribed from ${practice.name} ${what}. Reply START to resubscribe. To change a visit, call ${phone}.`
     : `You're resubscribed to ${practice.name} ${what}. Reply STOP to unsubscribe.`;
@@ -161,47 +172,103 @@ function clearPending(db: Db, channel: OptChannel, address: string, stamp: strin
 
 const classOf = (err: unknown): string => (err instanceof Error ? err.constructor.name : typeof err);
 
+export interface OptOutRecord {
+  conversationId: number;
+  /** the message that asked: its id keys the confirmation, so a repeat sends none */
+  messageId: number | null;
+  channel: KeywordChannel;
+  address: string;
+  lang: 'en' | 'es';
+}
+
+/**
+ * Records an opt-out exactly as the keyword does (FD-30 E1 calls it for a sentence or a classifier flag): the row, then
+ * the confirmation through the gate keyed by the message, then Dentrix with its retry. A WhatsApp opt-out has no Dentrix
+ * write. Answers the confirmation's decision, or null when sending it threw.
+ */
+export async function recordOptOut(deps: AppDeps, o: OptOutRecord, signal?: AbortSignal): Promise<GateDecision | null> {
+  const { db } = deps;
+  const stamp = nowIso();
+  db.prepare(
+    `INSERT INTO channel_opt_outs (channel, address, opted_out_at, pms_pending) VALUES (?, ?, ?, ?)
+     ON CONFLICT (channel, address) DO UPDATE SET opted_out_at = excluded.opted_out_at, pms_pending = excluded.pms_pending`,
+  ).run(o.channel, o.address, stamp, o.channel === 'whatsapp' ? 0 : 1);
+  const ids = { conversation_id: o.conversationId, message_id: o.messageId, channel: o.channel };
+  deps.log.info({ ...ids, outcome: 'opted_out' }, 'opt_out');
+
+  // The confirmation answers this message, through the gate like every other send; its key keeps it to one. It is the
+  // one message the gate lets through to the address it has just opted out.
+  const body = confirmation(o.channel, true, o.lang === 'es', getPracticeProfile(db, deps.log));
+  const clientRef = o.messageId !== null ? `optout_${o.messageId}` : undefined;
+  let decision: GateDecision | null = null;
+  try {
+    decision = await sendOptOutConfirmation(deps, o.conversationId, body, clientRef);
+    if (decision.outcome !== 'sent') deps.log.warn({ ...ids, outcome: decision.outcome }, 'opt_out confirmation not sent');
+  } catch (err) {
+    deps.log.error({ ...ids, err_class: classOf(err) }, 'opt_out confirmation failed');
+  }
+
+  // Dentrix, for every patient on the address.
+  if (o.channel !== 'whatsapp' && (await writePreference(deps, o.channel, o.address, false, stamp, signal))) clearPending(db, o.channel, o.address, stamp);
+  return decision;
+}
+
+/** What recordOptIn did: nothing when the address was not opted out, else the confirmation's decision (null: it threw). */
+export type OptInResult = { opted_in: false } | { opted_in: true; decision: GateDecision | null };
+
+/**
+ * Records an opt-in exactly as the keyword does (FD-30's turn calls it for an opt-in word it deferred above an
+ * emergency): the row deleted; with no row, nothing more, since the word answers something else ("YES" to a waitlist
+ * offer); otherwise the confirmation through the gate as the system's reply keyed by the message, then Dentrix, once
+ * (an opt-in has no row left to retry from).
+ */
+export async function recordOptIn(deps: AppDeps, o: OptOutRecord, signal?: AbortSignal): Promise<OptInResult> {
+  const { db } = deps;
+  const stamp = nowIso();
+  if (db.prepare('DELETE FROM channel_opt_outs WHERE channel = ? AND address = ?').run(o.channel, o.address).changes === 0) return { opted_in: false };
+  const ids = { conversation_id: o.conversationId, message_id: o.messageId, channel: o.channel };
+  deps.log.info({ ...ids, outcome: 'opted_in' }, 'opt_out');
+  const body = confirmation(o.channel, false, o.lang === 'es', getPracticeProfile(db, deps.log));
+  const clientRef = o.messageId !== null ? `optout_${o.messageId}` : undefined;
+  let decision: GateDecision | null = null;
+  try {
+    decision = await sendThroughGate(deps, { conversationId: o.conversationId, content: { body }, author: { kind: 'system' }, kind: 'reply', ...(clientRef ? { client_ref: clientRef } : {}) });
+    if (decision.outcome !== 'sent') deps.log.warn({ ...ids, outcome: decision.outcome }, 'opt_out confirmation not sent');
+  } catch (err) {
+    deps.log.error({ ...ids, err_class: classOf(err) }, 'opt_out confirmation failed');
+  }
+
+  // Dentrix, for every patient on the address.
+  if (o.channel !== 'whatsapp') await writePreference(deps, o.channel, o.address, true, stamp, signal);
+  return { opted_in: true, decision };
+}
+
 export const optOutHandler: InboundHandler = {
   name: 'opt_out',
   async run(deps, inbound, result, signal) {
-    if (inbound.channel !== 'sms' && inbound.channel !== 'email') return;
-    const channel: OptChannel = inbound.channel;
-    const word = wordOf(inbound);
+    if (inbound.channel !== 'sms' && inbound.channel !== 'email' && inbound.channel !== 'whatsapp') return;
+    const channel: KeywordChannel = inbound.channel;
+    const word = optOutWordOf(inbound);
     if (word === null) return;
     const optOut = OPT_OUT_WORDS.has(word);
-    const { db } = deps;
-    const address = inbound.from;
-    const stamp = nowIso();
-    if (optOut) {
-      db.prepare(
-        `INSERT INTO channel_opt_outs (channel, address, opted_out_at, pms_pending) VALUES (?, ?, ?, 1)
-         ON CONFLICT (channel, address) DO UPDATE SET opted_out_at = excluded.opted_out_at, pms_pending = 1`,
-      ).run(channel, address, stamp);
-    } else if (db.prepare('DELETE FROM channel_opt_outs WHERE channel = ? AND address = ?').run(channel, address).changes === 0) {
-      // Not opted out: the word is an answer to something else.
+    const ids = { conversation_id: result.conversation.id, message_id: result.message?.id ?? null, channel };
+    // E3: an emergency anywhere in the message (quoted text and an email's subject included) is the assistant's first;
+    // its turn sends the 911 message, then records the opt-out or the opt-in. Either word acting first would answer the
+    // patient before the turn: the confirmation lifts the turn's input floor past the message, and the 911 would then
+    // follow a newer practice message. Code only: the handler never waits on a model.
+    const text = channel === 'email' && inbound.subject ? `${inbound.subject}\n${inbound.body}` : inbound.body;
+    const emergency = detectInbound(text, { langs: ['en', 'es'], humanName: '' }).some((h) => h.key === 'emergency');
+    if (emergency) {
+      deps.log.info({ ...ids, outcome: 'deferred_emergency' }, 'opt_out');
       return;
     }
-    const ids = { conversation_id: result.conversation.id, message_id: result.message?.id ?? null, channel };
-    deps.log.info({ ...ids, outcome: optOut ? 'opted_out' : 'opted_in' }, 'opt_out');
-
-    // The confirmation answers this message, through the gate like every other send; its key keeps it to one. An
-    // opt-out's is the one message the gate lets through to the address it has just opted out.
-    const body = confirmation(channel, optOut, SPANISH_WORDS.has(word), getPracticeProfile(db, deps.log));
-    const clientRef = result.message ? `optout_${result.message.id}` : undefined;
-    try {
-      const conversationId = result.conversation.id;
-      const decision = optOut
-        ? await sendOptOutConfirmation(deps, conversationId, body, clientRef)
-        : await sendThroughGate(deps, { conversationId, content: { body }, author: { kind: 'system' }, kind: 'reply', ...(clientRef ? { client_ref: clientRef } : {}) });
-      if (decision.outcome !== 'sent') deps.log.warn({ ...ids, outcome: decision.outcome }, 'opt_out confirmation not sent');
-    } catch (err) {
-      deps.log.error({ ...ids, err_class: classOf(err) }, 'opt_out confirmation failed');
+    const record: OptOutRecord = { conversationId: result.conversation.id, messageId: result.message?.id ?? null, channel, address: inbound.from, lang: SPANISH_WORDS.has(word) ? 'es' : 'en' };
+    if (optOut) {
+      await recordOptOut(deps, record, signal);
+      return 'stop';
     }
-
-    // Dentrix, for every patient on the address. An opt-in has no row left to retry from: it is written once.
-    const written = await writePreference(deps, channel, address, !optOut, stamp, signal);
-    if (optOut && written) clearPending(db, channel, address, stamp);
-    return 'stop';
+    // Not opted out: the word is an answer to something else, and passes on.
+    return (await recordOptIn(deps, record, signal)).opted_in ? 'stop' : undefined;
   },
 };
 

@@ -24,6 +24,7 @@ function passing(o: Partial<GateFacts> = {}, c: Partial<RuleConversation> = {}):
     optedOut: false,
     optedOutAt: null,
     confirmsOptOut: false,
+    lastPersonOutboundAt: null,
     paused: false,
     assistantMessages: 0,
     patientToday: [],
@@ -163,6 +164,42 @@ describe('the gate rules', () => {
     expect(reason({ kind: 'reply', author: { kind: 'system' } }, out(ago(HOUR), { confirmsOptOut: true }), new Date(NOW.getTime() + 24 * HOUR))).toBe('opted_out');
     // Not opted out: nothing changes.
     expect(reason(reply, passing({ optedOutAt: null }))).toBe('allowed:reply');
+    // The STOP that also named an emergency: the assistant's 911 goes first, then the opt-out is recorded, then the
+    // gate's confirmation. The 911 does not answer the STOP for the system, so the confirmation is still its reply.
+    const stop = ago(HOUR);
+    const after = (ms: number): string => iso(new Date(Date.parse(stop) + ms));
+    const afterEmergency = (o: Partial<GateFacts> = {}): GateFacts =>
+      passing({ optedOut: true, optedOutAt: after(3), lastPersonOutboundAt: null, ...o }, { last_inbound_at: stop, last_outbound_at: after(2) });
+    const system: RuleRequest = { kind: 'reply', author: { kind: 'system' } };
+    expect(reason(system, afterEmergency({ confirmsOptOut: true }))).toBe('allowed:reply');
+    expect(reason(system, afterEmergency({ confirmsOptOut: false }))).toBe('opted_out');
+    expect(reason(system, afterEmergency({ confirmsOptOut: true }), new Date(NOW.getTime() + 24 * HOUR))).toBe('opted_out');
+  });
+
+  it("a person's or the system's reply is answered only by a person's message; the assistant's, the system's and a workflow's do not count", () => {
+    const staff: RuleRequest = { kind: 'reply', author: { kind: 'staff', id: 7 } };
+    const system: RuleRequest = { kind: 'reply', author: { kind: 'system' } };
+    const phone: RuleRequest = { kind: 'reply', author: { kind: 'business_phone' } };
+    const assistant: RuleRequest = { kind: 'reply', author: { kind: 'assistant' } };
+    const before = (now: Date, ms: number): string => iso(new Date(now.getTime() - ms));
+    // The patient wrote 2 h ago; an automated message (the assistant's holding message, a card's, a reminder) reached
+    // them 1 h ago. No person has written since.
+    const automated = (now: Date, o: Partial<GateFacts> = {}): GateFacts =>
+      passing({ lastPersonOutboundAt: null, ...o }, { last_inbound_at: before(now, 2 * HOUR), last_outbound_at: before(now, HOUR) });
+    expect(reason(staff, automated(NOW))).toBe('allowed:reply');
+    expect(reason(system, automated(NOW))).toBe('allowed:reply');
+    expect(reason(phone, automated(NOW))).toBe('allowed:reply');
+    expect(reason(assistant, automated(NOW))).toBe('allowed:proactive');
+    // As a reply, the staff answer skips the pause, the window and the day the reminder took; the assistant's does not.
+    const held = automated(SUNDAY, { paused: true, patientToday: ['recall'] });
+    expect(reason(staff, held, SUNDAY)).toBe('allowed:reply');
+    expect(reason(assistant, held, SUNDAY)).toBe('paused');
+    // A person already answered after the patient wrote: a second staff message is proactive.
+    expect(reason(staff, automated(NOW, { lastPersonOutboundAt: ago(HOUR) }))).toBe('allowed:proactive');
+    // A person's message older than the patient's does not answer it.
+    expect(reason(staff, automated(NOW, { lastPersonOutboundAt: ago(3 * HOUR) }))).toBe('allowed:reply');
+    // The 24 h reply window still holds.
+    expect(reason(staff, passing({ lastPersonOutboundAt: null }, { last_inbound_at: ago(24 * HOUR + 1), last_outbound_at: null }))).toBe('allowed:proactive');
   });
 
   it("a waitlist offer may take a lower priority's day, never a fourth message in a week", () => {

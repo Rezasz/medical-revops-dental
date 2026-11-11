@@ -1,4 +1,5 @@
-import { createAssistantTrigger, noopAssistant } from './assistant/trigger.js';
+import { createAssistantEngine } from './assistant/engine.js';
+import { createAssistantTrigger } from './assistant/trigger.js';
 import { createAgentPins } from './auth/pins.js';
 import { drainInbound } from './channels/inbound.js';
 import { createChannelRegistry } from './channels/registry.js';
@@ -34,9 +35,9 @@ export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
     deps.connectors = createConnectorRegistry({ db: deps.db, env: deps.env, settingsKey: parseSettingsKey(deps.env.SETTINGS_KEY), log: deps.log });
   }
   deps.channels = createChannelRegistry(deps);
-  // The assistant is FD-30's; until then its turn is a no-op. The trigger is not a background job: main.ts stops it
-  // before it drains the inbound handlers.
-  deps.assistant = noopAssistant;
+  // The assistant's turn (FD-30). The trigger is not a background job: main.ts stops it before it drains the inbound
+  // handlers.
+  deps.assistant = createAssistantEngine(deps);
   deps.assistantTrigger = createAssistantTrigger(deps);
   deps.pins = createAgentPins(deps);
   deps.notifier = createNotifier(deps);

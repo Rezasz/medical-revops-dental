@@ -16,7 +16,7 @@ import {
   type SessionUser,
   type TimelineEntry,
 } from '@contracts';
-import { ApiError } from '../../lib/api';
+import { ApiError, errorMessage } from '../../lib/api';
 import { CHANNEL_LABELS, clockTime, initials, practiceToday, shortDate } from '../../lib/format';
 
 const TZ = PRACTICE_TIME_ZONE;
@@ -383,6 +383,21 @@ export function decisionNotice(d: GateDecision): { tone: 'warning' | 'danger'; t
   if (d.outcome === 'failed') return { tone: 'danger', text: `Not delivered — ${SEND_ERROR_TEXT[d.error]}` };
   const window = d.next_window_at ? ` Next window ${weekdayClock(d.next_window_at)}.` : '';
   return { tone: 'warning', text: `Not sent — ${BLOCK_REASON_TEXT[d.reason]}${window}` };
+}
+
+/** The card's words when an approval's proposed action failed: the system note in the thread names the action. */
+export const APPROVE_ACTION_FAILED = 'The draft was not sent: a proposed action failed. The note in the thread says which.';
+
+/**
+ * What the draft card does with a failed approval. A draft settled elsewhere (409 draft_settled), or a key already
+ * decided (400 on client_ref), reads the thread again. A proposed action that failed (400 on proposed_action) does too,
+ * so the server's note shows, with a plain notice. Anything else keeps the thread and shows the error.
+ */
+export function approveFailure(err: unknown): { refresh: boolean; notice: string | null } {
+  if (err instanceof ApiError && err.status === 409 && err.code === 'draft_settled') return { refresh: true, notice: null };
+  if (err instanceof ApiError && err.status === 400 && err.message === 'invalid: client_ref') return { refresh: true, notice: null };
+  if (err instanceof ApiError && err.status === 400 && err.message === 'invalid: proposed_action') return { refresh: true, notice: APPROVE_ACTION_FAILED };
+  return { refresh: false, notice: errorMessage(err) };
 }
 
 export const REPLY_CHANNELS: readonly Channel[] = ['sms', 'whatsapp', 'email', 'webchat', 'social'];

@@ -1,7 +1,8 @@
 // The send gate's decisions (spec §6.3), pure: the gate gathers the facts in its transaction and asks here. The rules
-// are checked in order and the first that fails is the reason. A reply to the patient's own new message skips the
-// proactive rules (5–6 and 8–9); the address, the allowlist and the assistant's cap apply to every send. An opt-out
-// (rule 4) holds back replies too, unless the patient wrote after opting out.
+// are checked in order and the first that fails is the reason. A reply to the patient's own new message (newer than the
+// practice's latest message that reached them, or for a person's or the system's reply, than a person's latest one)
+// skips the proactive rules (5–6 and 8–9); the address, the allowlist and the assistant's cap apply to every send. An
+// opt-out (rule 4) holds back replies too, unless the patient wrote after opting out.
 
 import {
   OUTREACH_PRIORITIES,
@@ -50,6 +51,8 @@ export interface GateFacts {
   optedOutAt: IsoTime | null;
   /** the send is the gate's own confirmation of an opt-out, which only the gate sets: no field of a request can set it */
   confirmsOptOut: boolean;
+  /** when the latest message a person wrote (not the assistant, the system or a workflow) that reached the patient was written */
+  lastPersonOutboundAt: IsoTime | null;
   /** "Pause all outreach" */
   paused: boolean;
   /** assistant messages since the conversation last opened or last had a staff or business-phone message */
@@ -73,6 +76,12 @@ export interface RuleRequest {
 export type Verdict =
   | { allowed: true; kind: 'reply' | 'proactive' }
   | { allowed: false; kind: 'reply' | 'proactive'; reason: BlockReason; next_window_at: Date | null };
+
+/**
+ * Rule 3's authors whose reply is compared only with a person's latest message (`lastPersonOutboundAt`). Any other
+ * author, a new kind included, is compared with every practice message that reached the patient: the strict rule.
+ */
+const ANSWERED_BY_PEOPLE_ONLY: ReadonlySet<string> = new Set<ConversationActor['kind']>(['staff', 'business_phone', 'system']);
 
 const rank = (p: OutreachPriority): number => OUTREACH_PRIORITIES.indexOf(p);
 const newer = (a: IsoTime | null, b: IsoTime | null): boolean => a !== null && b !== null && Date.parse(a) > Date.parse(b);
@@ -98,7 +107,13 @@ function dayTaken(req: RuleRequest, today: readonly (OutreachPriority | null)[])
 
 export function decide(req: RuleRequest, facts: GateFacts, now: Date, profile: PracticeProfile): Verdict {
   const c = facts.conversation;
-  const kind = effectiveKind(req.kind, c, now);
+  // 3. Is this a reply to the patient's own new message? The assistant's reply is compared with every practice message
+  // that reached the patient. A person's or the system's is compared only with a person's: the assistant's, the
+  // system's and a workflow's messages do not answer the patient for them. Those are a holding message, a draft's
+  // acknowledgement, a card's fixed message such as the 911, the WhatsApp text request, an opt-out confirmation and a
+  // reminder; the spec's human and draft policies put one before every staff answer, and a confirmation follows the 911.
+  const answeredAt = ANSWERED_BY_PEOPLE_ONLY.has(req.author.kind) ? facts.lastPersonOutboundAt : c.last_outbound_at;
+  const kind = effectiveKind(req.kind, { last_inbound_at: c.last_inbound_at, last_outbound_at: answeredAt }, now);
   const block = (reason: BlockReason, next: Date | null = null): Verdict => ({ allowed: false, kind, reason, next_window_at: next });
   const proactive = kind === 'proactive';
 
@@ -107,7 +122,7 @@ export function decide(req: RuleRequest, facts: GateFacts, now: Date, profile: P
   if (!facts.hasProvider) return block('no_channel');
   // 2. Fictional data never reaches a real WhatsApp number: replies included.
   if (facts.fictional && c.channel === 'whatsapp' && !facts.allowlisted) return block('not_allowlisted');
-  // 3. is `kind`.
+  // 3. is `kind`, above.
   // 4. Opted out: nothing proactive, and a reply only to a message the patient wrote after opting out. The one
   // exception is the gate's own confirmation, which answers the STOP itself.
   if (facts.optedOut && !(kind === 'reply' && (facts.confirmsOptOut || newer(c.last_inbound_at, facts.optedOutAt)))) return block('opted_out');

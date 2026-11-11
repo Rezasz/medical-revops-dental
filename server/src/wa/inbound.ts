@@ -5,7 +5,7 @@
 // anything is stored, downloaded, transcribed or answered: a count is the only trace. Messages of one chat are handled
 // one at a time, in arrival order; different chats in parallel. Logs carry ids and error classes only.
 
-import { PRACTICE_TIME_ZONE, VOICE_NOTE_TAG, type ConversationRow, type WaAudio, type WaInbound } from '../contracts.js';
+import { MEDIA_TAGS, PRACTICE_TIME_ZONE, VOICE_NOTE_TAG, type ConversationRow, type WaAudio, type WaInbound } from '../contracts.js';
 import { countDrop } from '../channels/drops.js';
 import { handleInbound, INBOUND_SHUTDOWN_WAIT_MS } from '../channels/inbound.js';
 import { assistantActive, getConversation, recordOutbound, updateConversation } from '../conversations/core.js';
@@ -27,12 +27,12 @@ export const VOICE_MAX_BYTES = 5 * 1024 * 1024;
 const TRANSCRIBE_TIMEOUT_MS = 60_000;
 
 const PLACEHOLDERS: Record<NonNullable<WaInbound['media_kind']>, string> = {
-  audio: VOICE_NOTE_TAG,
-  image: '[image]',
-  video: '[file]',
-  document: '[file]',
-  sticker: '[file]',
-  other: '[file]',
+  audio: MEDIA_TAGS.voice,
+  image: MEDIA_TAGS.image,
+  video: MEDIA_TAGS.file,
+  document: MEDIA_TAGS.file,
+  sticker: MEDIA_TAGS.file,
+  other: MEDIA_TAGS.file,
 };
 
 const BUSINESS_PHONE: Actor = { kind: 'business_phone' };

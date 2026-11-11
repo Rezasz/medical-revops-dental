@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../../server/src/app.js';
-import type { AssistantRunner } from '../../server/src/assistant/trigger.js';
+import { noopAssistant, type AssistantService } from '../../server/src/assistant/trigger.js';
 import { PRACTICE_TIME_ZONE, type InboundDropDay } from '../../server/src/contracts.js';
 import { addToDemoAllowlist } from '../../server/src/gate/allowlist.js';
 import { sendThroughGate } from '../../server/src/gate/gate.js';
@@ -46,11 +46,12 @@ describe('smoke', () => {
     wireServices(deps, { whatsapp: { socketFactory: fake.factory, typingMs: [0, 0], minChatGapMs: 0 }, keep: ['chatModel'] });
     // FD-30's assistant, played by a runner that answers through the gate as it will.
     const turns: number[] = [];
-    const assistant: AssistantRunner = {
+    const assistant: AssistantService = {
       async onConversation(id) {
         turns.push(id);
         await sendThroughGate(deps, { conversationId: id, content: { body: 'Hi! Friday at 9 is open.' }, author: { kind: 'assistant' }, kind: 'reply' });
       },
+      runDry: noopAssistant.runDry,
     };
     deps.assistant = assistant;
     const app = await buildApp(deps);

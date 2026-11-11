@@ -2,7 +2,7 @@ import type { Channel, TimelineEntry } from '@contracts';
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { ApiError, api, errorMessage } from '../../lib/api';
 import { Button, Notice } from '../../ui';
-import { createRefKeeper, decisionNotice, replyLength, replyLimit, sendOnce } from './model';
+import { approveFailure, createRefKeeper, decisionNotice, replyLength, replyLimit, sendOnce } from './model';
 
 /** What a draft row can do: absent for a reader who only reads (the owner), and in a static render. */
 export interface DraftContext {
@@ -77,8 +77,9 @@ export function DraftCard({ entry, who, time, context, media }: {
       context.onRefresh();
       context.onSent();
     } catch (err) {
-      if (stale(err)) context.onRefresh();
-      else setNotice({ tone: 'error', text: errorMessage(err) });
+      const failure = approveFailure(err);
+      if (failure.refresh) context.onRefresh();
+      if (failure.notice !== null) setNotice({ tone: 'error', text: failure.notice });
     } finally {
       setBusy(null);
     }

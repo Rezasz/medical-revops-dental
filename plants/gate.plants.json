@@ -149,8 +149,8 @@
   {
     "id": "opt-out-pending-cleared-on-failure",
     "file": "server/src/gate/optOut.ts",
-    "find": "    if (optOut && written) clearPending(db, channel, address, stamp);\n",
-    "replace": "    if (optOut) clearPending(db, channel, address, stamp);\n",
+    "find": "  if (o.channel !== 'whatsapp' && (await writePreference(deps, o.channel, o.address, false, stamp, signal))) clearPending(db, o.channel, o.address, stamp);\n",
+    "replace": "  if (o.channel !== 'whatsapp') {\n    await writePreference(deps, o.channel, o.address, false, stamp, signal);\n    clearPending(db, o.channel, o.address, stamp);\n  }\n",
     "test": "server/src/gate/optOut.test.ts"
   },
   {
@@ -247,8 +247,8 @@
   {
     "id": "rr-second-stop-keeps-old-time",
     "file": "server/src/gate/optOut.ts",
-    "find": "DO UPDATE SET opted_out_at = excluded.opted_out_at, pms_pending = 1",
-    "replace": "DO UPDATE SET pms_pending = 1",
+    "find": "DO UPDATE SET opted_out_at = excluded.opted_out_at, pms_pending = excluded.pms_pending",
+    "replace": "DO UPDATE SET pms_pending = excluded.pms_pending",
     "test": "server/src/gate/optOut.test.ts"
   },
   {
@@ -376,5 +376,33 @@
     "find": "    added: names.filter((n) => !REGISTRY_EXPORTS.includes(n)),\n",
     "replace": "    added: names.filter(() => false),\n",
     "test": "server/src/gate/scan.test.ts"
+  },
+  {
+    "id": "gate-optout-keyword-emergency-check-removed",
+    "file": "server/src/gate/optOut.ts",
+    "find": "    const emergency = detectInbound(text, { langs: ['en', 'es'], humanName: '' }).some((h) => h.key === 'emergency');\n",
+    "replace": "    const emergency = false;\n",
+    "test": "server/src/gate/optOut.test.ts"
+  },
+  {
+    "id": "rule3-assistant-message-answers-a-person",
+    "file": "server/src/gate/gate.ts",
+    "find": "    lastPersonOutboundAt: lastPersonOutbound(db, c.id),\n",
+    "replace": "    lastPersonOutboundAt: c.last_outbound_at,\n",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "rule3-assistant-compared-with-people-only",
+    "file": "server/src/gate/rules.ts",
+    "find": "new Set<ConversationActor['kind']>(['staff', 'business_phone', 'system'])",
+    "replace": "new Set<ConversationActor['kind']>(['staff', 'business_phone', 'system', 'assistant'])",
+    "test": "server/src/gate/rules.test.ts"
+  },
+  {
+    "id": "optin-recorded-above-emergency",
+    "file": "server/src/gate/optOut.ts",
+    "find": "    if (emergency) {\n",
+    "replace": "    if (emergency && optOut) {\n",
+    "test": "server/src/gate/optOut.test.ts"
   }
 ]

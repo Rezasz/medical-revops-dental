@@ -64,12 +64,15 @@ const EN_BREATH_TARGETS = ['breathe', 'breathing', 'swallow', 'swallowing'];
 const EN_EMERGENCY_PATTERNS = [
   String.raw`bleeding (?:for|since) (?:(?:about|over|almost|nearly|like|more than) )?(?:\d+|an?|one|two|three|four|five|six|several|many|a few|few) (?:hours?|hrs?)`,
   String.raw`(?:hard|difficult|tough) for (?:me|him|her|them|us|my [\p{L}']+) to (?:breathe|breath|swallow)`,
+  // FD-30: bleeding, then within four words in the same sentence, that it will not stop: "the bleeding from the
+  // extraction will not stop", "gushing blood and it won't stop" (the phrases above need the words side by side).
+  String.raw`(?:bleeding|bleeds?|blood)(?:[^\p{L}\p{N}'.!?;]+[\p{L}\p{N}']+){0,4}[^\p{L}\p{N}'.!?;]+(?:won'?t stop|will not stop|(?:isn'?t|is not|not) stopping|(?:doesn'?t|does not) stop|(?:hasn'?t|has not) stopped)`,
 ];
 // Bleeding that goes on is an emergency, except the routine kind: gums that bleed when brushing or
 // flossing, with no word for heavy bleeding or surgery in the message. The brushing word counts only
 // right after when/while/after/cuando/al ("bleeds when I brush"): "still bleeding, can I brush?" and
 // "I brushed and it keeps bleeding" are bleeding that goes on.
-const EN_ONGOING_BLEEDING = ['keeps bleeding', 'still bleeding'];
+const EN_ONGOING_BLEEDING = ['keeps bleeding', 'still bleeding', 'keep bleeding'];
 const ROUTINE_BLEEDING = [
   'brush', 'brushes', 'brushing', 'brushed', 'floss', 'flosses', 'flossing', 'flossed', 'cepillo', 'cepilla',
   'cepillar', 'cepillarme', 'cepillarse', 'cepillando', 'cepille', 'cepillo de dientes', 'hilo dental',
@@ -158,6 +161,8 @@ const ES_EMERGENCY = [
   'lengua hinchada', 'lengua inflamada', 'se me hincha la lengua', 'se me esta hinchando la lengua',
   'lengua se me esta hinchando', 'sangrando desde hace horas', 'llevo horas sangrando',
   'no respira bien', 'respira mal',
+  // FD-30: "empezó a sangrar mucho donde me sacaron la muela".
+  'sangrar mucho',
 ];
 // "dificultad al tragar", "problemas para respirar", "me cuesta mucho respirar".
 const ES_BREATH_LEADS = ['dificultad', 'dificultades', 'problemas', 'problema', 'cuesta', 'costando'];
@@ -165,11 +170,15 @@ const ES_BREATH_TARGETS = ['respirar', 'tragar'];
 const ES_EMERGENCY_PATTERNS = [
   String.raw`sangrando (?:desde hace|por) (?:\d+|unas|varias|dos|tres|cuatro|cinco) horas`,
   String.raw`(?:llevo|lleva) (?:\d+|unas|varias|dos|tres|cuatro|cinco) horas sangrando`,
+  // FD-30: the English rule above in Spanish, "empezó a sangrar otra vez y no se detiene".
+  String.raw`(?:sangrar|sangrando|sangra|sangre|sangrado)(?:[^\p{L}\p{N}'.!?;]+[\p{L}\p{N}']+){0,4}[^\p{L}\p{N}'.!?;]+(?:no se detiene|no se ha detenido|no ha parado|no para)`,
 ];
 const ES_ONGOING_BLEEDING = ['sigue sangrando'];
 const ES_SWELLING = [
   'hinchada', 'hinchado', 'hinchadas', 'hinchados', 'hinchazon', 'se me hincho', 'inflamada', 'inflamado',
   'inflamacion',
+  // FD-30: the present tense, "se me hincha la cara y tengo fiebre".
+  'se me hincha', 'se le hincha', 'se me esta hinchando', 'se le esta hinchando',
 ];
 const ES_FEVER = ['fiebre', 'calentura', 'temperatura', 'escalofrios'];
 const ES_PERSON_REQUEST = [

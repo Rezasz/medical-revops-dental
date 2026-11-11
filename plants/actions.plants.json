@@ -229,5 +229,33 @@
     "find": "idempotency_key: `confirm:${v.id}:${v.date}T${v.start}`",
     "replace": "idempotency_key: `confirm:${v.id}:${v.date}`",
     "test": "server/src/actions/run.test.ts"
+  },
+  {
+    "id": "dry-row-accepted-on-real-run",
+    "file": "server/src/actions/run.ts",
+    "find": "  if (opts.conversation !== undefined && (!opts.dryRun || opts.conversation.id !== conversationId)) return fail('invalid');\n",
+    "replace": "",
+    "test": "server/src/actions/run.test.ts"
+  },
+  {
+    "id": "slot-negative-id-refused",
+    "file": "server/src/actions/slots.ts",
+    "find": "  conversation_id: z.number().int().refine((n) => n !== 0),\n",
+    "replace": "  conversation_id: z.number().int().positive(),\n",
+    "test": "server/src/actions/slots.test.ts"
+  },
+  {
+    "id": "staff-link-stale-tier-kept",
+    "file": "server/src/actions/identity.ts",
+    "find": "  if (!members.some((m) => m.id === c.patient_id)) return 'unverified';\n",
+    "replace": "  if (!members.some((m) => m.id === c.patient_id)) return c.identity;\n",
+    "test": "server/src/actions/identity.test.ts"
+  },
+  {
+    "id": "staff-link-voice-verified-by-number",
+    "file": "server/src/actions/identity.ts",
+    "find": "  if (c.channel !== 'sms' && c.channel !== 'whatsapp') return c.identity;\n",
+    "replace": "  if (c.channel !== 'sms' && c.channel !== 'whatsapp' && c.channel !== 'voice') return c.identity;\n",
+    "test": "server/src/actions/identity.test.ts"
   }
 ]

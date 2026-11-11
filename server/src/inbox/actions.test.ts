@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { captureLogger, makeDeps, seedAgent, tmpDb, type TmpDb } from '../../test/helpers.js';
+import { captureLogger, makeDeps, seedAgent, testEnv, tmpDb, type TestDeps, type TmpDb } from '../../test/helpers.js';
+import { identify } from '../actions/identity.js';
+import { runAction } from '../actions/run.js';
 import { ChannelError, type ChannelProvider } from '../channels/types.js';
-import { PRACTICE_TIME_ZONE, type Channel, type GateDecision, type PracticeProfile } from '../contracts.js';
+import { seedConnectorsFromEnv } from '../connectors/seed.js';
+import { PRACTICE_TIME_ZONE, type ActionResult, type Channel, type CrmPatientRow, type GateDecision, type PracticeProfile } from '../contracts.js';
 import {
   addDraft,
   getConversation,
@@ -15,9 +18,13 @@ import {
 } from '../conversations/core.js';
 import { createLabel, createTeam } from '../conversations/teams.js';
 import { applyFull } from '../crm/store.js';
-import type { Patient } from '../integrations/contracts/pms.js';
+import { runFullSync } from '../crm/sync.js';
+import { parseSettingsKey } from '../integrations/crypto.js';
+import type { Appointment, Patient } from '../integrations/contracts/pms.js';
 import { setClockForTests } from '../lib/clock.js';
 import { zonedInstant } from '../lib/time.js';
+import { dentrixModule } from '../mocks/dentrix/module.js';
+import { startMocks, type RunningMocks } from '../mocks/harness.js';
 import { DEFAULT_PRACTICE_PROFILE, savePracticeProfile } from '../practice/profile.js';
 import {
   addStaffNote,
@@ -611,3 +618,165 @@ function mirror(db: TmpDb['db'], patients: Patient[]): void {
   applyFull(db, { head: 1, providers: [], patients, appointments: [], plans: [], balances: [], range: { from: '2020-01-01', to: '2030-01-01' } });
 }
 
+
+// ───────────── FD-30: a draft's proposed actions ─────────────
+
+let closers: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  for (const c of closers.reverse()) await c();
+  closers = [];
+});
+
+/** A proposed action on a draft, as FD-30's engine stores it. */
+function propose(db: TmpDb['db'], messageId: number, seq: number, name: string, input: unknown): void {
+  const t = new Date().toISOString();
+  db.prepare("INSERT INTO draft_actions (message_id, seq, name, input, state, result_code, created_at, updated_at) VALUES (?, ?, ?, ?, 'proposed', NULL, ?, ?)").run(
+    messageId,
+    seq,
+    name,
+    JSON.stringify(input),
+    t,
+    t,
+  );
+}
+const actionStates = (db: TmpDb['db'], messageId: number) =>
+  db.prepare('SELECT seq, name, state, result_code FROM draft_actions WHERE message_id = ? ORDER BY seq').all(messageId) as { state: string; result_code: string | null }[];
+const notesOf = (db: TmpDb['db'], id: number) => listMessages(db, id).filter((m) => m.kind === 'note').map((m) => m.body);
+
+interface MockRig {
+  mocks: RunningMocks;
+  deps: TestDeps;
+  db: TmpDb['db'];
+  sent: Sent[];
+  QUILL: InboxActor;
+}
+
+/** Dentrix behind FD-7's mock server, the mirror synced, a fake SMS provider and one staff member. */
+async function mockRig(): Promise<MockRig> {
+  at('10:00');
+  const mocks = await startMocks({ modules: [dentrixModule] });
+  closers.push(() => mocks.close());
+  const env = testEnv({ SEED_CONNECTORS: 'mocks', MOCKS_URL: mocks.url, MOCK_DENTRIX_TOKEN: mocks.token('dentrix') });
+  const made = makeDeps({ env, log: captureLogger().log });
+  tmp = made.tmp;
+  const real = made.deps.connectors;
+  closers.push(() => real.close());
+  seedConnectorsFromEnv(made.tmp.db, env, parseSettingsKey(env.SETTINGS_KEY));
+  expect((await runFullSync(made.deps)).ok).toBe(true);
+  const sent: Sent[] = [];
+  made.deps.channels = { forChannel: (c) => (c === 'sms' ? fakeProvider(c, sent) : null), reload: () => {}, webhookSecret: () => null };
+  const quill = seedAgent(made.tmp.db, { first_name: 'Quill', last_name: 'Tester' });
+  return { mocks, deps: made.deps, db: made.tmp.db, sent, QUILL: { kind: 'staff', id: quill.id } };
+}
+
+const valueOf = <T>(r: ActionResult): T => {
+  if (!r.ok) throw new Error(`action failed: ${r.error}`);
+  return r.value as T;
+};
+const byAssistant = { actor: { kind: 'assistant' } as const, dryRun: false };
+
+describe("approving a draft runs its proposed actions first (FD-30)", () => {
+  it('two drafts with proposed actions approved at once with one new client_ref: one runs its actions and sends, the other is refused, runs no action and stays pending', async () => {
+    const { deps, db, sent, QUILL } = setup();
+    const c = patientWrites(db);
+    const first = addDraft(db, c.id, 'First draft.', { kind: 'assistant' });
+    propose(db, first.id, 1, 'add_note', { body: 'Proposed by the first draft' });
+    const second = addDraft(db, c.id, 'Second draft.', { kind: 'assistant' });
+    propose(db, second.id, 1, 'add_note', { body: 'Proposed by the second draft' });
+    at('09:05');
+
+    const results = await Promise.allSettled([
+      approveDraft(deps, c.id, first.id, QUILL, { client_ref: 'one-new-key' }),
+      approveDraft(deps, c.id, second.id, QUILL, { client_ref: 'one-new-key' }),
+    ]);
+    expect(results.map((x) => x.status)).toEqual(['fulfilled', 'rejected']);
+    expect((results[1] as PromiseRejectedResult).reason).toMatchObject({ code: 'invalid_input', field: 'client_ref' });
+    expect(sent.map((x) => x.body)).toEqual(['First draft.']);
+    expect(notesOf(db, c.id)).toEqual(['Proposed by the first draft']);
+    expect(actionStates(db, first.id)).toEqual([{ seq: 1, name: 'add_note', state: 'done', result_code: 'ok' }]);
+    expect(actionStates(db, second.id)).toEqual([{ seq: 1, name: 'add_note', state: 'proposed', result_code: null }]);
+    expect(getMessage(db, first.id)?.draft_state).toBe('sent');
+    expect(getMessage(db, second.id)?.draft_state).toBe('pending');
+  });
+
+  it('a staff reply with the key an approval in flight holds is refused, and the approval sends its own words', async () => {
+    const { deps, db, sent, QUILL } = setup();
+    const c = patientWrites(db);
+    const draft = addDraft(db, c.id, 'Draft words.', { kind: 'assistant' });
+    propose(db, draft.id, 1, 'add_note', { body: 'Proposed by the draft' });
+    at('09:05');
+
+    // The approval holds the key while its proposed action runs; the reply asks with the same key meanwhile.
+    const results = await Promise.allSettled([
+      approveDraft(deps, c.id, draft.id, QUILL, { client_ref: 'held-key' }),
+      sendReply(deps, c.id, QUILL, { body: 'Staff words.', client_ref: 'held-key' }),
+    ]);
+    expect(results.map((x) => x.status)).toEqual(['fulfilled', 'rejected']);
+    expect((results[1] as PromiseRejectedResult).reason).toMatchObject({ code: 'invalid_input', field: 'client_ref' });
+    const approved = (results[0] as PromiseFulfilledResult<{ decision: GateDecision }>).value.decision;
+    expect(approved.outcome).toBe('sent');
+    expect(approved.message?.body).toBe('Draft words.');
+    expect(sent.map((x) => x.body)).toEqual(['Draft words.']);
+    expect(getMessage(db, draft.id)?.draft_state).toBe('sent');
+    expect(actionStates(db, draft.id)).toEqual([{ seq: 1, name: 'add_note', state: 'done', result_code: 'ok' }]);
+  });
+
+  it('one draft with a proposed booking approved twice at once books once and sends once', async () => {
+    const r = await mockRig();
+    const p = r.db
+      .prepare(
+        `SELECT * FROM crm_patients WHERE status = 'active' AND phone IN (SELECT phone FROM crm_patients WHERE phone IS NOT NULL GROUP BY phone HAVING COUNT(*) = 1) ORDER BY id LIMIT 1`,
+      )
+      .get() as CrmPatientRow;
+    const id = recordInbound(r.db, { channel: 'sms', address: p.phone!, body: 'Can I book a cleaning?' }).conversation.id;
+    expect(identify(r.deps, id)).toMatchObject({ patient_id: p.id, identity: 'verified' });
+    const offer = valueOf<{ options: { slot_id: string }[] }>(await runAction(r.deps, id, 'find_slots', { type: 'prophy' }, byAssistant)).options[0]!;
+    const draft = addDraft(r.db, id, "You're booked.", { kind: 'assistant' });
+    propose(r.db, draft.id, 1, 'book_slot', { slot_id: offer.slot_id });
+    const before = r.mocks.store.list<Appointment>('appointment').filter((a) => a.patient_id === p.id).length;
+
+    const results = await Promise.allSettled([
+      approveDraft(r.deps, id, draft.id, r.QUILL, { client_ref: 'book-a' }),
+      approveDraft(r.deps, id, draft.id, r.QUILL, { client_ref: 'book-b' }),
+    ]);
+    expect(results.map((x) => x.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(r.mocks.store.list<Appointment>('appointment').filter((a) => a.patient_id === p.id)).toHaveLength(before + 1);
+    expect(r.sent.map((x) => x.body)).toEqual(["You're booked."]);
+    expect(actionStates(r.db, draft.id)).toEqual([{ seq: 1, name: 'book_slot', state: 'done', result_code: 'ok' }]);
+    expect(getMessage(r.db, draft.id)?.draft_state).toBe('sent');
+  });
+
+  it('a draft approved after its household pick lapsed runs no write for that patient', async () => {
+    const r = await mockRig();
+    const scheduled = (patientId: string) =>
+      r.mocks.store.list<Appointment>('appointment').filter((a) => a.patient_id === patientId && a.status === 'scheduled' && a.date > '2026-11-11');
+    const phones = r.db.prepare('SELECT phone FROM crm_patients WHERE phone IS NOT NULL GROUP BY phone HAVING COUNT(*) >= 2 ORDER BY phone').pluck().all() as string[];
+    let found: { phone: string; m: CrmPatientRow; visit: Appointment } | null = null;
+    for (const phone of phones) {
+      for (const m of r.db.prepare('SELECT * FROM crm_patients WHERE phone = ? ORDER BY id').all(phone) as CrmPatientRow[]) {
+        const visit = scheduled(m.id)[0];
+        if (visit && !found) found = { phone, m, visit };
+      }
+    }
+    if (!found) throw new Error('no household member with a visit ahead in the dataset');
+    const { phone, m, visit } = found;
+    const id = recordInbound(r.db, { channel: 'sms', address: phone, body: 'I need to cancel my visit' }).conversation.id;
+    expect(identify(r.deps, id).identity).toBe('unverified');
+    expect((await runAction(r.deps, id, 'verify_identity', { first_name: m.first_name, date_of_birth: m.date_of_birth }, byAssistant)).ok).toBe(true);
+    expect(getConversation(r.db, id)).toMatchObject({ patient_id: m.id, identity: 'verified' });
+    const draft = addDraft(r.db, id, 'Your visit is cancelled.', { kind: 'assistant' });
+    propose(r.db, draft.id, 1, 'cancel_visit', { appointment_id: visit.id, reason: 'Out of town' });
+
+    // Forty minutes with no word from the shared phone: the pick lapses (FD-29's D1).
+    at('10:40');
+    await expect(approveDraft(r.deps, id, draft.id, r.QUILL, { client_ref: 'lapsed-1' })).rejects.toMatchObject({ code: 'invalid_input', field: 'proposed_action' });
+    expect(r.mocks.store.list<Appointment>('appointment').find((a) => a.id === visit.id)?.status).toBe('scheduled');
+    expect(getConversation(r.db, id)).toMatchObject({ patient_id: null, identity: 'unverified' });
+    const [state] = actionStates(r.db, draft.id);
+    expect(state?.state).toBe('failed');
+    expect(state?.result_code).not.toBe('ok');
+    expect(notesOf(r.db, id)).toEqual([`The draft was not sent: its proposed cancel_visit answered ${state?.result_code}.`]);
+    expect(r.sent).toEqual([]);
+    expect(getMessage(r.db, draft.id)?.draft_state).toBe('pending');
+  });
+});

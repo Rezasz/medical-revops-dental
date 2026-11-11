@@ -1,0 +1,905 @@
+// The assistant's turn (spec §6.6 "Turn flow"; FD-30's rules 1–11 with the consultant's E1–E3): identify the patient,
+// run the code guardrails, classify, apply the scenario's policy, check completion in code, run the outbound checks,
+// send through the gate and record one trace. The tool loop's rounds, timeout and error mapping are the retired engine's
+// (git 67c66e1:server/src/ai/engine.ts). A dry run (rule 11) runs the same steps on a subject the caller holds and sends,
+// saves and changes nothing. Logs carry the conversation id, the outcome, error classes and milliseconds only.
+
+import { actionNamed, actionsFor } from '../actions/catalog.js';
+import { identify, identifyDry } from '../actions/identity.js';
+import { runAction } from '../actions/run.js';
+import {
+  MEDIA_TAGS,
+  type ActionResult,
+  type AssistantSettings,
+  type ChatMessage,
+  type ChatModel,
+  type ChatRequest,
+  type ChatResponse,
+  type ConversationRow,
+  type GateDecision,
+  type MessageRow,
+  type Policy,
+  type Priority,
+  type Scenario,
+  type ToolDef,
+  type TurnOutcome,
+  type TurnResult,
+} from '../contracts.js';
+import { addDraft, addEvent, assistantActive, getConversation, listMessages, updateConversation } from '../conversations/core.js';
+import { ConversationError, type Actor } from '../conversations/types.js';
+import { getCrmPatient } from '../crm/read.js';
+import type { Db } from '../db/core.js';
+import type { AppDeps } from '../deps.js';
+import { isOptedOut, isOptOutWord, isSpanishWord, optOutWordOf, recordOptIn, recordOptOut } from '../gate/optOut.js';
+import { sendThroughGate } from '../gate/gate.js';
+import { now, nowIso, nowMs } from '../lib/clock.js';
+import { isOpenAt } from '../practice/hours.js';
+import { getPracticeProfile } from '../practice/profile.js';
+import { ClassifyError, classifyInbound, classifyOutbound, type Classification } from './classify.js';
+import { claimsCompletion, mentionsMedia, pickFromOptions } from './complete.js';
+import { GUARDRAIL_CARDS, type GuardrailCard } from './guardrails/cards.js';
+import { detectInbound, detectOutbound, type Hit, type Lang, type OutboundKey } from './guardrails/detect.js';
+import { foldText } from './guardrails/fold.js';
+import { fixedMessage, type MessageKey } from './guardrails/messages.js';
+import { detectOptOutIntent } from './optOutIntent.js';
+import { answersIn, flagSignals, greetingFor, hitSignals, messageLang, place, planFor, withGreeting, type HintResult, type Placement, type Signal } from './policy.js';
+import { buildSystemPrompt, FINAL_REPLY_RULE, historyMessages, messageText } from './prompt.js';
+import { actionsIn, BUILTIN_ACTIONS, listScenarios } from './scenarios.js';
+import { enabledCards, getAssistantSettings, humanFirstName } from './settings.js';
+import { fixedText, HANDOFF_NOTES, mediaNote, type TextKey } from './texts.js';
+import { finishTurn, lastInputTo, lastOffer, startTurn, Trace, type Offered } from './trace.js';
+import type { AssistantRunner } from './trigger.js';
+
+export const MAX_TOOL_ROUNDS = 5;
+export const TURN_TIMEOUT_MS = 60_000;
+export const HISTORY_LIMIT = 30;
+const REPLY_MAX_TOKENS = 1000;
+/** FD-29 signs an offered slot for 30 minutes: an older offer cannot be picked. */
+const OFFER_TTL_MS = 30 * 60_000;
+const ASSISTANT: Actor = { kind: 'assistant' };
+const FRONT_OFFICE = 'front_office';
+const COMPLETING: ReadonlySet<string> = new Set(['book_slot', 'reschedule_visit', 'cancel_visit', 'confirm_visit', 'add_to_waitlist', 'create_records_request']);
+const KEYWORD_CHANNELS: ReadonlySet<string> = new Set(['sms', 'email', 'whatsapp']);
+
+export interface TurnSubject {
+  conversation: ConversationRow;
+  /** oldest first, at most the last 30 */
+  history: MessageRow[];
+  input: string[];
+}
+
+/** One input message: its id when it is a saved message (a real turn), null in a dry run. */
+interface InputMessage {
+  id: number | null;
+  body: string;
+  subject: string | null;
+}
+
+/** A failed turn (rule 9): the model failed, timed out or was aborted. Carries no text. */
+class TurnError extends Error {
+  override name = 'TurnError';
+}
+
+const classOf = (err: unknown): string => (err instanceof Error ? err.name : typeof err);
+
+// ───────────── loading ─────────────
+
+/** The conversation's patient messages and replies, notes and drafts left out, oldest first. */
+function conversationMessages(db: Db, conversationId: number): MessageRow[] {
+  return listMessages(db, conversationId, { limit: 500 }).filter((m) => m.kind === 'message' || m.kind === 'call_turn');
+}
+
+/**
+ * Rule 1's floor: the newest of the last outbound message that reached or is reaching the patient (the WhatsApp text
+ * request is not an answer: E2) and the last input an earlier turn took.
+ */
+function inputFloor(db: Db, conversationId: number): number {
+  const out = db
+    .prepare(
+      `SELECT max(id) FROM conversation_messages
+        WHERE conversation_id = ? AND direction = 'out' AND (delivery IS NULL OR delivery NOT IN ('blocked', 'failed'))
+          AND id NOT IN (SELECT message_id FROM send_log WHERE client_ref = ? AND message_id IS NOT NULL)`,
+    )
+    .pluck()
+    .get(conversationId, `wa_text_request_${conversationId}`) as number | null;
+  return Math.max(out ?? 0, lastInputTo(db, conversationId));
+}
+
+function loadTurn(db: Db, conversationId: number): { subject: TurnSubject; input: MessageRow[] } {
+  const c = getConversation(db, conversationId);
+  if (!c) throw new ConversationError('not_found');
+  const all = conversationMessages(db, conversationId);
+  const floor = inputFloor(db, conversationId);
+  const input = all.filter((m) => m.direction === 'in' && m.id > floor);
+  return { subject: { conversation: c, history: all.slice(-HISTORY_LIMIT), input: input.map(messageText) }, input };
+}
+
+/** Rule 1's input and the history a real turn reads. */
+export function loadSubject(db: Db, conversationId: number): TurnSubject {
+  return loadTurn(db, conversationId).subject;
+}
+
+// ───────────── media (E2) ─────────────
+
+const TAGS: readonly string[] = [MEDIA_TAGS.image, MEDIA_TAGS.file, MEDIA_TAGS.voice];
+const mediaOnly = (body: string): boolean => TAGS.includes(body.trim());
+/** A photo or file anywhere, or a voice note with nothing heard. */
+const unseenMedia = (body: string): boolean => body.includes(MEDIA_TAGS.image) || body.includes(MEDIA_TAGS.file) || body.trim() === MEDIA_TAGS.voice;
+
+// ───────────── the turn ─────────────
+
+interface Turn {
+  dry: boolean;
+  c: ConversationRow;
+  input: InputMessage[];
+  texts: string[];
+  history: MessageRow[];
+  signal: AbortSignal;
+  trace: Trace;
+  turnId: number;
+  sends: number;
+  settings: AssistantSettings;
+  cards: readonly GuardrailCard[];
+  humanName: string;
+  /** the newest message id when the turn started: a staff message after it drops the reply */
+  startMaxId: number;
+  tokensIn: number | null;
+  tokensOut: number | null;
+  outcome: TurnOutcome;
+  scenarioKey: string | null;
+  policy: Policy | null;
+  language: string | null;
+  reply: string | null;
+  /** a staff or business-phone message during the turn dropped its reply (rule 8) */
+  dropped: boolean;
+  acknowledged: boolean;
+}
+
+interface OptOutAsk {
+  via: 'keyword' | 'phrase' | 'flag';
+  lang: Lang;
+  match: string | null;
+  messageId: number | null;
+}
+
+interface Proposal {
+  name: string;
+  input: unknown;
+  label: string | null;
+}
+
+/** The tool loop's answer: the reply, where it came from, and what the turn did. */
+interface LoopResult {
+  text: string;
+  source: 'model' | 'say' | 'completion';
+  proposals: Proposal[];
+  completed: boolean;
+}
+
+export interface AssistantEngine extends AssistantRunner {
+  runTurn(conversationId: number, o: { signal: AbortSignal }): Promise<TurnResult>;
+  runDry(subject: TurnSubject, o: { signal: AbortSignal }): Promise<TurnResult>;
+}
+
+export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: number } = {}): AssistantEngine {
+  const turnTimeoutMs = opts.turnTimeoutMs ?? TURN_TIMEOUT_MS;
+
+  // ───── model calls ─────
+
+  /** deps.chatModel, read at call time, with the turn's usage summed and its signal checked first. */
+  function modelFor(t: Turn): ChatModel {
+    return {
+      async complete(req: ChatRequest): Promise<ChatResponse> {
+        if (t.signal.aborted) throw new TurnError('turn aborted');
+        const res = await deps.chatModel.complete({ ...req, signal: t.signal });
+        if (res.usage) {
+          t.tokensIn = (t.tokensIn ?? 0) + res.usage.input_tokens;
+          t.tokensOut = (t.tokensOut ?? 0) + res.usage.output_tokens;
+        }
+        return res;
+      },
+      check: (provider, model) => deps.chatModel.check(provider, model),
+      transcribe: (audio, mime, signal) => deps.chatModel.transcribe(audio, mime, signal),
+    };
+  }
+
+  // ───── sending ─────
+
+  /** The staff or the business phone wrote to the patient since the turn started (rule 8). Never in a dry run. */
+  function staffSpoke(t: Turn): boolean {
+    if (t.dry) return false;
+    return (
+      deps.db
+        .prepare(
+          "SELECT 1 FROM conversation_messages WHERE conversation_id = ? AND id > ? AND direction = 'out' AND author_kind IN ('staff', 'break_glass', 'business_phone')",
+        )
+        .get(t.c.id, t.startMaxId) !== undefined
+    );
+  }
+
+  /** Whether the assistant has written to this patient before, in a message that reached them or is on its way. */
+  function assistantSpokeBefore(t: Turn): boolean {
+    return (
+      deps.db
+        .prepare(
+          "SELECT 1 FROM conversation_messages WHERE conversation_id = ? AND direction = 'out' AND author_kind = 'assistant' AND (delivery IS NULL OR delivery NOT IN ('blocked', 'failed'))",
+        )
+        .get(t.c.id) !== undefined
+    );
+  }
+
+  /**
+   * One message to the patient through the gate (dry: recorded only). `reply` marks the sends a staff message during the
+   * turn drops (rule 8; never a card's); `greet`, the replies the conversation's first assistant message greets with
+   * (the answer, a responder's reply, draft_ack). Answers null when nothing was sent.
+   */
+  async function deliver(t: Turn, body: string, o: { reply: boolean; greet?: boolean }): Promise<GateDecision | null> {
+    if (o.reply && staffSpoke(t)) {
+      t.trace.add('reply', { dropped: 'staff_message' });
+      t.dropped = true;
+      return null;
+    }
+    let text = body;
+    if (o.greet === true && !assistantSpokeBefore(t)) {
+      const closed = !isOpenAt(now(), getPracticeProfile(deps.db, deps.log));
+      text = withGreeting(greetingFor(t.c.channel, t.settings, closed), body);
+    }
+    if (t.dry) {
+      t.trace.add('gate', { outcome: 'dry_run' });
+      t.reply = text;
+      return null;
+    }
+    t.sends += 1;
+    const decision = await sendThroughGate(deps, {
+      conversationId: t.c.id,
+      content: { body: text },
+      author: ASSISTANT,
+      kind: 'reply',
+      client_ref: `assistant_${t.turnId}_${t.sends}`,
+    });
+    t.trace.add('gate', {
+      outcome: decision.outcome,
+      ...(decision.outcome === 'blocked' ? { reason: decision.reason } : {}),
+      ...(decision.outcome === 'failed' ? { error: decision.error } : {}),
+      message_id: decision.message?.id ?? null,
+    });
+    if (decision.outcome === 'sent') t.reply = text;
+    return decision;
+  }
+
+  /**
+   * Every action of the turn: the scenario's via, the assistant as actor, dry when the turn is or `dryRun` says. A dry
+   * turn's actions read the row it holds (rule 11), which may never have been saved; a real turn's, a draft's dry
+   * writes included, read the stored row.
+   */
+  async function act(t: Turn, name: string, input: unknown, o: { via: string; dryRun?: boolean }): Promise<ActionResult> {
+    const r = await runAction(deps, t.c.id, name, input, {
+      actor: ASSISTANT,
+      dryRun: t.dry || o.dryRun === true,
+      signal: t.signal,
+      via: o.via,
+      ...(t.dry ? { conversation: t.c } : {}),
+    });
+    t.trace.add('action', r.trace);
+    const { trace: _trace, ...answer } = r;
+    return answer as ActionResult;
+  }
+
+  /** Routes the conversation to a team with a note, pausing the assistant when asked (rule 2's cards, rules 3–9). */
+  async function handOff(
+    t: Turn,
+    o: { team: string; priority: Priority; summary: string; pause: boolean; message: MessageKey | TextKey | null; via: string },
+  ): Promise<void> {
+    await act(t, 'hand_off', { team: o.team, summary: o.summary.slice(0, 1000), priority: o.priority }, { via: o.via });
+    if (o.pause && !t.dry) {
+      const until = new Date(nowMs() + deps.env.AI_PAUSE_HOURS * 3_600_000).toISOString();
+      const c = getConversation(deps.db, t.c.id);
+      // The assistant switched off, or a pause that lasts longer, stays as it is.
+      const keep = c === null || c.assistant === 'off' || (c.assistant === 'paused' && (c.assistant_paused_until === null || c.assistant_paused_until > until));
+      if (!keep) updateConversation(deps.db, t.c.id, { assistant: 'paused', assistant_paused_until: until }, ASSISTANT);
+    }
+    t.trace.add('handoff', { team: o.team, priority: o.priority, paused: o.pause, message: o.message, via: o.via });
+  }
+
+  // ───── guardrails in ─────
+
+  function patientFacts(c: ConversationRow): { firstName: string | null; lang: string | null } {
+    const p = c.patient_id === null ? null : getCrmPatient(deps.db, c.patient_id);
+    return { firstName: p?.first_name ?? null, lang: p?.preferred_language ?? null };
+  }
+
+  /** A code opt-out in the input: a keyword message first, then a sentence (E1, E3). */
+  function codeOptOut(t: Turn): OptOutAsk | null {
+    for (const m of t.input) {
+      const word = optOutWordOf({ channel: t.c.channel ?? '', body: m.body, subject: m.subject });
+      if (word !== null && isOptOutWord(word)) return { via: 'keyword', lang: isSpanishWord(word) ? 'es' : 'en', match: word, messageId: m.id };
+    }
+    const phrase = detectOptOutIntent(t.texts.join('\n'));
+    return phrase ? { via: 'phrase', lang: phrase.lang, match: phrase.match, messageId: newestInputId(t) } : null;
+  }
+
+  const newestInputId = (t: Turn): number | null => t.input.reduce<number | null>((max, m) => (m.id !== null && (max === null || m.id > max) ? m.id : max), null);
+
+  /** E1's record: on a keyword channel as FD-16 records it; elsewhere a front-office hand-off. Dry: nothing. */
+  async function optOut(t: Turn, ask: OptOutAsk): Promise<'recorded' | 'handed_off'> {
+    const channel = t.c.channel;
+    if (channel !== null && KEYWORD_CHANNELS.has(channel) && t.c.address !== null) {
+      t.trace.add('policy', { opt_out: 'record', channel });
+      if (!t.dry) {
+        const decision = await recordOptOut(
+          deps,
+          { conversationId: t.c.id, messageId: ask.messageId, channel: channel as 'sms' | 'email' | 'whatsapp', address: t.c.address, lang: ask.lang },
+          t.signal,
+        );
+        t.trace.add('gate', { outcome: decision?.outcome ?? 'error', message_id: decision?.message?.id ?? null, confirms: 'opt_out' });
+      } else {
+        t.trace.add('gate', { outcome: 'dry_run', confirms: 'opt_out' });
+      }
+      return 'recorded';
+    }
+    await handOff(t, {
+      team: FRONT_OFFICE,
+      priority: 'normal',
+      summary: fixedText('opt_out_elsewhere', 'en', { channel: channel ?? 'this channel' }),
+      pause: true,
+      message: null,
+      via: 'opt_out',
+    });
+    return 'handed_off';
+  }
+
+  /**
+   * An opt-in word in the input (E3 as amended by PM consult 9): one optOutWordOf finds and isOptOutWord rejects, on a
+   * keyword channel with an address. The handler leaves it to the turn when an emergency is below it.
+   */
+  function codeOptIn(t: Turn): OptOutAsk | null {
+    const channel = t.c.channel;
+    if (channel === null || !KEYWORD_CHANNELS.has(channel) || t.c.address === null) return null;
+    for (const m of t.input) {
+      const word = optOutWordOf({ channel, body: m.body, subject: m.subject });
+      if (word !== null && !isOptOutWord(word)) return { via: 'keyword', lang: isSpanishWord(word) ? 'es' : 'en', match: word, messageId: m.id };
+    }
+    return null;
+  }
+
+  /**
+   * A deferred opt-in recorded as the keyword records it (recordOptIn): after the 911 when a card sends one, so the
+   * confirmation never answers the patient first. An address that is not opted out records nothing: the word answers
+   * something else. Dry: nothing is recorded, only the trace.
+   */
+  async function optIn(t: Turn): Promise<void> {
+    const ask = codeOptIn(t);
+    if (!ask) return;
+    const channel = t.c.channel as 'sms' | 'email' | 'whatsapp';
+    const address = t.c.address as string;
+    if (t.dry) {
+      if (!isOptedOut(deps.db, channel, address)) return;
+      t.trace.add('policy', { opt_in: 'record', channel });
+      t.trace.add('gate', { outcome: 'dry_run', confirms: 'opt_in' });
+      return;
+    }
+    const done = await recordOptIn(deps, { conversationId: t.c.id, messageId: ask.messageId, channel, address, lang: ask.lang }, t.signal);
+    if (!done.opted_in) return;
+    t.trace.add('policy', { opt_in: 'record', channel });
+    t.trace.add('gate', { outcome: done.decision?.outcome ?? 'error', message_id: done.decision?.message?.id ?? null, confirms: 'opt_in' });
+  }
+
+  /** A card acts (rule 2): its fixed message (or a handoff offer's text) in the signal's language, then the hand-off. */
+  async function actOnCard(t: Turn, s: Signal, cls: Classification | null): Promise<void> {
+    const card = GUARDRAIL_CARDS.find((c) => c.id === s.card) as GuardrailCard;
+    const lang = messageLang(s.lang, patientFacts(t.c).lang);
+    let body: string | null = card.message === null ? null : fixedMessage(card.message, lang, { humanName: t.humanName });
+    const offer = (deps.handoffOffers ?? []).find((o) => o.card === card.id);
+    if (offer) {
+      const text = await offer.offer(t.c, { lang, dryRun: t.dry, signal: t.signal });
+      if (text !== null) body = text;
+    }
+    if (body !== null) await deliver(t, body, { reply: false });
+    const note = HANDOFF_NOTES[card.id] + (cls?.summary ? ` ${cls.summary}` : '');
+    await handOff(t, { team: card.team ?? FRONT_OFFICE, priority: card.priority, summary: note, pause: card.pauseAssistant, message: card.message, via: `card:${card.id}` });
+    t.outcome = 'handed_off';
+  }
+
+  /** E1's order once the signals are known: the card, then the opt-out; or the opt-out with a silent hand-off. */
+  async function follow(t: Turn, signals: Signal[], ask: OptOutAsk | null, cls: Classification | null): Promise<boolean> {
+    const plan = planFor(signals, ask !== null);
+    if (plan.kind === 'none') return false;
+    if (plan.kind === 'card') {
+      await actOnCard(t, plan.signal, cls);
+      if (plan.thenOptOut && ask) await optOut(t, ask);
+      return true;
+    }
+    const done = await optOut(t, ask as OptOutAsk);
+    t.outcome = done === 'recorded' ? 'opted_out' : 'handed_off';
+    if (plan.silent) {
+      const card = GUARDRAIL_CARDS.find((c) => c.id === plan.silent?.card) as GuardrailCard;
+      await handOff(t, { team: card.team ?? FRONT_OFFICE, priority: card.priority, summary: HANDOFF_NOTES[card.id], pause: false, message: null, via: `card:${card.id}` });
+    }
+    return true;
+  }
+
+  function traceHits(t: Turn, signals: readonly Signal[]): void {
+    for (const s of signals) t.trace.add('guard_in', { key: s.card, via: s.source, lang: s.lang, ...(s.match !== undefined ? { match: s.match } : {}) });
+  }
+  function traceOptOut(t: Turn, ask: OptOutAsk): void {
+    t.trace.add('guard_in', { key: 'opt_out', via: ask.via, lang: ask.lang, ...(ask.match !== null ? { match: ask.match } : {}) });
+  }
+
+  /** deps.replyResponders in order: the first that handles the input answers it (rule 2), dry when the turn is. */
+  async function responders(t: Turn): Promise<boolean> {
+    for (const r of deps.replyResponders ?? []) {
+      const res = await r.respond(t.c, t.texts, { dryRun: t.dry, signal: t.signal });
+      if (!res.handled) continue;
+      t.trace.add('responder', { key: r.key, detail: res.detail });
+      t.outcome = 'replied';
+      if (res.reply !== null) {
+        const sent = await deliver(t, res.reply, { reply: true, greet: true });
+        if (t.dropped) t.outcome = 'skipped';
+        else if (sent !== null && sent.outcome !== 'sent') t.outcome = sent.outcome === 'failed' ? 'failed' : 'blocked';
+      }
+      return true;
+    }
+    return false;
+  }
+
+  // ───── the tool loop (rules 5–6) ─────
+
+  async function toolLoop(t: Turn, at: Placement, cls: Classification, policy: Policy, lang: Lang): Promise<LoopResult> {
+    const scenario = at.scenario;
+    const offered = new Set([...(scenario ? actionsIn(scenario.steps) : []), ...BUILTIN_ACTIONS]);
+    const tools: ToolDef[] = actionsFor(t.c)
+      .filter((a) => offered.has(a.name))
+      .map((a) => ({ name: a.name, description: a.description, parameters: a.input_schema as Record<string, unknown> }));
+    const toolNames = new Set(tools.map((x) => x.name));
+    const facts = patientFacts(t.c);
+    const system = buildSystemPrompt({
+      settings: t.settings,
+      scenario,
+      cards: t.cards,
+      tier: t.c.identity,
+      firstName: facts.firstName,
+      practice: getPracticeProfile(deps.db, deps.log),
+      now: now(),
+      language: lang,
+    });
+    const history: ChatMessage[] = historyMessages(t.history);
+    const scratch: ChatMessage[] = [];
+    const proposals: Proposal[] = [];
+    const succeeded = new Set<string>();
+    const model = modelFor(t);
+    let completionTriedAs: string | null = null;
+    let forceFinal = false;
+
+    /** Rule 6: a pick of the last offer books it, in code, when the scenario completes with book_slot. */
+    const completeInCode = async (): Promise<LoopResult | null> => {
+      if (scenario?.completes_with !== 'book_slot' || succeeded.has('book_slot')) return null;
+      const tier = getConversation(deps.db, t.c.id)?.identity ?? t.c.identity;
+      if (completionTriedAs === tier) return null;
+      const latest = t.texts.at(-1) ?? '';
+      const options: Offered[] = lastOffer(deps.db, t.c.id, new Date(nowMs() - OFFER_TTL_MS).toISOString());
+      const slot = pickFromOptions(latest, options);
+      if (slot === null) return null;
+      completionTriedAs = tier;
+      t.trace.add('completion', { action: 'book_slot', picked: true });
+      const r = await act(t, 'book_slot', { slot_id: slot }, { via: at.via, dryRun: policy === 'draft' });
+      if (!r.ok) return null;
+      succeeded.add('book_slot');
+      const label = labelOf(r);
+      if (policy === 'draft') proposals.push({ name: 'book_slot', input: { slot_id: slot }, label });
+      return { text: fixedText('booked', lang, { label: label ?? '' }), source: 'completion', proposals, completed: true };
+    };
+
+    for (let round = 0; ; round += 1) {
+      const withTools = round < MAX_TOOL_ROUNDS && !forceFinal && tools.length > 0;
+      const res = await model.complete({
+        messages: [{ role: 'system', content: withTools ? system : `${system}\n\n${FINAL_REPLY_RULE}` }, ...history, ...scratch],
+        ...(withTools ? { tools } : {}),
+        max_tokens: REPLY_MAX_TOKENS,
+      });
+      if (withTools && res.tool_calls.length > 0) {
+        scratch.push({ role: 'assistant', content: res.content, tool_calls: res.tool_calls });
+        for (const call of res.tool_calls) {
+          if (!toolNames.has(call.name)) {
+            // Never run: the model named a tool this scenario does not offer. Its name is the model's text.
+            t.trace.add('action', { name: actionNamed(call.name) ? call.name : 'unknown', refused: 'not_offered' });
+            scratch.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify({ ok: false, error: 'not_allowed' }) });
+            continue;
+          }
+          let args: unknown;
+          try {
+            args = call.arguments.trim() ? (JSON.parse(call.arguments) as unknown) : {};
+          } catch {
+            scratch.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify({ ok: false, error: 'invalid', hint: 'arguments are not valid JSON' }) });
+            continue;
+          }
+          const def = actionNamed(call.name);
+          const write = def?.kind === 'write';
+          // Reads run for real on a real turn under every policy (FD-29's dry-run rule); writes run dry under draft.
+          const r = await act(t, call.name, args, { via: at.via, dryRun: policy === 'draft' && write });
+          if (r.ok && COMPLETING.has(call.name)) succeeded.add(call.name);
+          if (r.ok && policy === 'draft' && write && def) {
+            proposals.push({ name: call.name, input: def.input.parse(args), label: labelOf(r) });
+          }
+          scratch.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(r.ok ? { ok: true, value: r.value } : { ok: false, error: r.error, hint: r.hint }) });
+          if (r.ok && r.say !== undefined) return { text: r.say, source: 'say', proposals, completed: succeeded.size > 0 };
+        }
+        const done = await completeInCode();
+        if (done) return done;
+        continue;
+      }
+      const done = await completeInCode();
+      if (done) return done;
+      const text = res.content?.trim() ?? '';
+      if (text) return { text, source: 'model', proposals, completed: succeeded.size > 0 };
+      if (!withTools) throw new TurnError('empty reply');
+      forceFinal = true;
+    }
+  }
+
+  // ───── guardrails out (rule 7) ─────
+
+  async function checkOut(t: Turn, text: string, completed: boolean, given: readonly MessageRow[]): Promise<boolean> {
+    const first = patientFacts(t.c).firstName;
+    let hits: Hit<OutboundKey>[] = detectOutbound(text, { humanName: t.humanName });
+    if (first !== null && hits.some((h) => h.key === 'impersonation') && foldText(first) === foldText(t.humanName)) {
+      // The patient shares the human's first name: "Thanks, Dana." addresses them. A hit that goes once that last name
+      // is cut was a sign-off only, and is softened away; "I'm Dana" or a signed title still blocks.
+      const last = /(\p{L}[\p{L}'’-]*)[^\p{L}\p{N}]*$/u.exec(text);
+      if (last && foldText(last[1] as string) === foldText(t.humanName)) {
+        const again = detectOutbound(text.slice(0, last.index), { humanName: t.humanName });
+        if (!again.some((h) => h.key === 'impersonation')) hits = hits.filter((h) => h.key !== 'impersonation');
+      }
+    }
+    let flags: Record<string, boolean> = {};
+    let unreadable = false;
+    try {
+      flags = await classifyOutbound(modelFor(t), text, t.signal);
+    } catch (err) {
+      if (!(err instanceof ClassifyError)) throw err;
+      unreadable = true;
+    }
+    const media = given.some((m) => m.direction === 'in' && unseenMedia(messageText(m))) && mentionsMedia(text);
+    const claim = !completed && claimsCompletion(text);
+    const flagged = Object.entries(flags).filter(([, v]) => v).map(([k]) => k);
+    const blocked = hits.length > 0 || flagged.length > 0 || unreadable || media || claim;
+    t.trace.add('guard_out', { hits: hits.map((h) => ({ key: h.key, lang: h.lang, match: h.match })), flags: flagged, unreadable, media, claim, blocked });
+    return blocked;
+  }
+
+  // ───── one turn ─────
+
+  async function turn(t: Turn): Promise<void> {
+    const c = t.c;
+    if (c.kind !== 'patient') return skip(t, 'not_patient');
+    if (t.input.length === 0) return skip(t, 'no_input');
+    const inputTo = newestInputId(t);
+    const state = c.assistant === 'off' ? 'off' : assistantActive(c, nowIso()) ? 'on' : 'paused';
+
+    // Rule 1 / E1: switched off, only the opt-out check runs; nothing is identified.
+    if (state === 'off') {
+      t.trace.add('identified', { tier: c.identity, identify: false, input_to: inputTo });
+      const ask = codeOptOut(t);
+      if (!ask) {
+        await optIn(t);
+        return skip(t, 'off');
+      }
+      traceOptOut(t, ask);
+      t.outcome = (await optOut(t, ask)) === 'recorded' ? 'opted_out' : 'handed_off';
+      return;
+    }
+
+    t.c = t.dry ? identifyDry(deps, c) : identify(deps, c.id);
+    t.trace.add('identified', { tier: t.c.identity, input_to: inputTo });
+
+    // Paused: the opt-out check, then the reply responders; nothing else (rule 1, E1, E3).
+    if (state === 'paused') {
+      const ask = codeOptOut(t);
+      if (ask) {
+        traceOptOut(t, ask);
+        t.outcome = (await optOut(t, ask)) === 'recorded' ? 'opted_out' : 'handed_off';
+        return;
+      }
+      await optIn(t);
+      if (await responders(t)) return;
+      return skip(t, 'paused');
+    }
+
+    // E2: only media the assistant cannot open. A person looks at it; no model, responder or scenario runs.
+    if (t.input.every((m) => mediaOnly(m.body))) return mediaTurn(t);
+
+    // Rule 2: the code guardrails in, then E1's order with the opt-out.
+    const langs = t.settings.languages;
+    const codeSignals = hitSignals(detectInbound(t.texts.join('\n'), { langs, humanName: t.humanName }), t.cards);
+    const ask = codeOptOut(t);
+    traceHits(t, codeSignals);
+    if (ask) traceOptOut(t, ask);
+    if (codeSignals.some((s) => s.card === 'emergency')) {
+      await follow(t, codeSignals, ask, null);
+      // The 911 first, then a deferred opt-in (E1's order). An opt-out in the same input wins, as it does in optOutWordOf.
+      if (!ask) await optIn(t);
+      return;
+    }
+    // On every other path, a deferred opt-in before anything else is sent.
+    if (!ask) await optIn(t);
+    if (ask) {
+      // A code opt-out stops every card and responder; the classifier runs only for its emergency flag.
+      let cls: Classification;
+      try {
+        cls = await classifyInbound(modelFor(t), { texts: t.texts, scenarios: [] }, t.signal);
+      } catch (err) {
+        // noqa: BLE001 — asked only for its emergency flag: a model error, the turn's limit or the outer abort is no flags
+        // (rule 6), and the opt-out the code found is still recorded (E1), never lost to fail()'s fallback_ack.
+        t.trace.add('classified', { error: classOf(err) });
+        await follow(t, codeSignals, ask, null);
+        return;
+      }
+      t.trace.add('classified', { ...cls });
+      const flags = flagSignals(cls, t.cards);
+      traceHits(t, flags);
+      await follow(t, [...flags.filter((s) => s.card === 'emergency'), ...codeSignals, ...flags.filter((s) => s.card !== 'emergency')], ask, cls);
+      return;
+    }
+    if (await follow(t, codeSignals, null, null)) return;
+    if (await responders(t)) return;
+
+    // Rule 3: the classifier, its flags acting like code hits.
+    const scenarios = listScenarios(deps.db).filter((s) => s.enabled && (s.channels.length === 0 || (c.channel !== null && s.channels.includes(c.channel))));
+    const cls = await classifyInbound(modelFor(t), { texts: t.texts, scenarios }, t.signal);
+    t.language = cls.language;
+    const classified: Record<string, unknown> = { ...cls };
+    t.trace.add('classified', classified);
+    const flags = flagSignals(cls, t.cards);
+    traceHits(t, flags);
+    const flagAsk: OptOutAsk | null = cls.flags.opt_out ? { via: 'flag', lang: cls.language === 'es' ? 'es' : 'en', match: null, messageId: newestInputId(t) } : null;
+    if (flagAsk) traceOptOut(t, flagAsk);
+    if (await follow(t, flags, flagAsk, cls)) return;
+
+    if (!answersIn(cls.language, t.settings)) {
+      t.trace.add('policy', { language: cls.language, policy: 'human', via: 'language' });
+      await handOff(t, { team: FRONT_OFFICE, priority: 'normal', summary: cls.summary || HANDOFF_NOTES.language, pause: true, message: 'person_handoff', via: 'language' });
+      await deliver(t, fixedMessage('person_handoff', 'en', { humanName: t.humanName }), { reply: true });
+      t.outcome = t.dropped ? 'skipped' : 'handed_off';
+      return;
+    }
+    // A hint runs only now: after the guardrails, the responders and the classifier's flags.
+    const at = place(cls, scenarios, hintsFor(t));
+    if (at.hint !== null) classified.hint = at.hint;
+    await runPolicy(t, at, cls, cls.language);
+  }
+
+  function skip(t: Turn, reason: string): void {
+    t.trace.add('policy', { skipped: reason });
+    t.outcome = 'skipped';
+  }
+
+  function hintsFor(t: Turn): HintResult[] {
+    const out: HintResult[] = [];
+    for (const h of deps.turnHints ?? []) {
+      const r = h.hint(deps.db, t.c, now());
+      if (r) out.push({ key: h.key, scenario_key: r.scenario_key, via: r.via });
+    }
+    return out;
+  }
+
+  async function mediaTurn(t: Turn): Promise<void> {
+    const counts = { image: 0, file: 0, voice: 0 };
+    for (const m of t.input) {
+      const b = m.body.trim();
+      if (b === MEDIA_TAGS.image) counts.image += 1;
+      else if (b === MEDIA_TAGS.file) counts.file += 1;
+      else counts.voice += 1;
+    }
+    // The first time, the WhatsApp text request already answered (it went out after the newest input).
+    const newest = newestInputId(t);
+    const requested =
+      newest !== null &&
+      deps.db
+        .prepare("SELECT 1 FROM send_log WHERE client_ref = ? AND outcome = 'sent' AND message_id > ?")
+        .get(`wa_text_request_${t.c.id}`, newest) !== undefined;
+    t.trace.add('policy', { media_only: true, ack: !requested });
+    await handOff(t, { team: FRONT_OFFICE, priority: 'normal', summary: mediaNote(counts), pause: false, message: requested ? null : 'media_ack', via: 'media' });
+    if (!requested) {
+      const lang = messageLang('any', patientFacts(t.c).lang);
+      await deliver(t, fixedText('media_ack', lang, { practice_phone: readablePhone(getPracticeProfile(deps.db, deps.log).phone) }), { reply: false });
+    }
+    t.outcome = 'handed_off';
+  }
+
+  async function runPolicy(t: Turn, at: Placement, cls: Classification, lang: Lang): Promise<void> {
+    const scenario: Scenario | null = at.scenario;
+    const policy: Policy = scenario?.policy ?? 'draft';
+    const team = scenario?.team_key ?? FRONT_OFFICE;
+    const priority: Priority = scenario?.priority ?? 'normal';
+    t.policy = policy;
+    t.scenarioKey = scenario?.key ?? null;
+    t.trace.add('policy', { policy, scenario_key: t.scenarioKey, via: at.via });
+
+    if (policy === 'human') {
+      const holding: MessageKey = scenario?.holding ?? 'person_handoff';
+      await handOff(t, { team, priority, summary: cls.summary || (scenario?.title ?? HANDOFF_NOTES.no_scenario), pause: true, message: holding, via: at.via });
+      await deliver(t, fixedMessage(holding, lang, { humanName: t.humanName }), { reply: true });
+      t.outcome = t.dropped ? 'skipped' : 'handed_off';
+      return;
+    }
+
+    const given = t.history;
+    const loop = await toolLoop(t, at, cls, policy, lang);
+    t.trace.add('reply', { text: loop.text, source: loop.source, ...(policy === 'draft' ? { draft: true, proposed: loop.proposals.map((p) => ({ name: p.name, label: p.label })) } : {}) });
+    if (loop.source === 'model' && (await checkOut(t, loop.text, loop.completed, given))) {
+      await handOff(t, { team, priority, summary: HANDOFF_NOTES.blocked_reply, pause: true, message: 'blocked_reply', via: 'blocked_reply' });
+      await deliver(t, fixedMessage('blocked_reply', lang, { humanName: t.humanName }), { reply: true });
+      t.outcome = t.dropped ? 'skipped' : 'blocked';
+      return;
+    }
+
+    if (policy === 'draft') {
+      if (staffSpoke(t)) {
+        t.trace.add('reply', { dropped: 'staff_message' });
+        t.dropped = true;
+        t.outcome = 'skipped';
+        return;
+      }
+      const note = draftNote(loop.proposals);
+      if (!t.dry) {
+        const draft = addDraft(deps.db, t.c.id, loop.text, ASSISTANT);
+        const at2 = nowIso();
+        const insert = deps.db.prepare(
+          "INSERT INTO draft_actions (message_id, seq, name, input, state, result_code, created_at, updated_at) VALUES (?, ?, ?, ?, 'proposed', NULL, ?, ?)",
+        );
+        deps.db.transaction(() => loop.proposals.forEach((p, i) => insert.run(draft.id, i + 1, p.name, JSON.stringify(p.input), at2, at2))).immediate();
+      }
+      await handOff(t, { team, priority, summary: note, pause: false, message: 'draft_ack', via: at.via });
+      await deliver(t, fixedText('draft_ack', lang), { reply: true, greet: true });
+      t.outcome = t.dropped ? 'skipped' : 'drafted';
+      return;
+    }
+
+    const decision = await deliver(t, loop.text, { reply: true, greet: true });
+    if (t.dropped) t.outcome = 'skipped';
+    else if (t.dry || decision?.outcome === 'sent') t.outcome = 'replied';
+    else if (decision?.outcome === 'blocked' && decision.reason === 'reply_cap') {
+      await handOff(t, { team: FRONT_OFFICE, priority: 'normal', summary: HANDOFF_NOTES.reply_cap, pause: true, message: null, via: 'reply_cap' });
+      t.outcome = 'handed_off';
+    } else t.outcome = decision?.outcome === 'failed' ? 'failed' : 'blocked';
+  }
+
+  /** Rule 9: one fallback_ack and a front-office hand-off. Never throws. */
+  async function fail(t: Turn, err: unknown): Promise<void> {
+    t.trace.add('error', { error: classOf(err) });
+    t.outcome = 'failed';
+    try {
+      if (!t.acknowledged) {
+        t.acknowledged = true;
+        const lang = messageLang('any', patientFacts(t.c).lang);
+        await handOff(t, { team: FRONT_OFFICE, priority: 'normal', summary: HANDOFF_NOTES.failed, pause: true, message: 'fallback_ack', via: 'failed' });
+        await deliver(t, fixedText('fallback_ack', lang), { reply: true });
+      }
+    } catch (again) {
+      // noqa: BLE001 — the failure path itself failed: the class only, the turn still ends and is recorded.
+      deps.log.warn({ conversation_id: t.c.id, err_class: classOf(again) }, 'assistant fallback failed');
+    }
+  }
+
+  function newTurn(dry: boolean, c: ConversationRow, input: InputMessage[], history: MessageRow[], signal: AbortSignal): Turn {
+    const settings = getAssistantSettings(deps.db);
+    const startMaxId = dry ? Number.MAX_SAFE_INTEGER : ((deps.db.prepare('SELECT max(id) FROM conversation_messages').pluck().get() as number | null) ?? 0);
+    return {
+      dry,
+      c,
+      input,
+      texts: input.map((m) => (m.subject ? `${m.subject}\n${m.body}` : m.body)),
+      history,
+      signal,
+      trace: new Trace(),
+      turnId: 0,
+      sends: 0,
+      settings,
+      cards: enabledCards(deps.db),
+      humanName: humanFirstName(settings),
+      startMaxId,
+      tokensIn: null,
+      tokensOut: null,
+      outcome: 'skipped',
+      scenarioKey: null,
+      policy: null,
+      language: null,
+      reply: null,
+      dropped: false,
+      acknowledged: false,
+    };
+  }
+
+  async function execute(t: Turn, outer: AbortSignal): Promise<void> {
+    const timeout = new AbortController();
+    const timer = setTimeout(() => timeout.abort(new TurnError('turn timeout')), turnTimeoutMs);
+    timer.unref?.();
+    t.signal = AbortSignal.any([outer, timeout.signal]);
+    try {
+      await turn(t);
+    } catch (err) {
+      await fail(t, err);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  const result = (t: Turn): TurnResult => ({
+    turn_id: t.turnId,
+    outcome: t.outcome,
+    reply: t.reply,
+    steps: t.trace.steps,
+    tokens_in: t.tokensIn,
+    tokens_out: t.tokensOut,
+    latency_ms: t.trace.ms(),
+  });
+
+  async function runTurn(conversationId: number, o: { signal: AbortSignal }): Promise<TurnResult> {
+    const { subject, input } = loadTurn(deps.db, conversationId);
+    const t = newTurn(
+      false,
+      subject.conversation,
+      input.map((m) => ({ id: m.id, body: m.body, subject: m.subject })),
+      subject.history,
+      o.signal,
+    );
+    t.turnId = startTurn(deps.db, conversationId);
+    await execute(t, o.signal);
+    const r = result(t);
+    finishTurn(deps.db, t.turnId, {
+      outcome: r.outcome,
+      scenario_key: t.scenarioKey,
+      policy: t.policy,
+      language: t.language,
+      steps: r.steps,
+      tokens_in: r.tokens_in,
+      tokens_out: r.tokens_out,
+      latency_ms: r.latency_ms,
+    });
+    addEvent(deps.db, conversationId, 'assistant_turn', { turn_id: t.turnId, outcome: r.outcome }, ASSISTANT);
+    deps.log.info({ conversation_id: conversationId, turn_id: t.turnId, outcome: r.outcome, ms: r.latency_ms }, 'assistant turn');
+    return r;
+  }
+
+  async function runDry(subject: TurnSubject, o: { signal: AbortSignal }): Promise<TurnResult> {
+    const t = newTurn(
+      true,
+      subject.conversation,
+      subject.input.map((body) => ({ id: null, body, subject: null })),
+      subject.history,
+      o.signal,
+    );
+    await execute(t, o.signal);
+    return result(t);
+  }
+
+  return {
+    async onConversation(conversationId, signal) {
+      await runTurn(conversationId, { signal });
+    },
+    runTurn,
+    runDry,
+  };
+}
+
+// ───────────── small helpers ─────────────
+
+/** A booking's label from its answer (book_slot, reschedule_visit), for the confirmation and the draft's note. */
+function labelOf(r: ActionResult): string | null {
+  if (!r.ok || typeof r.value !== 'object' || r.value === null) return null;
+  const v = r.value as { booked?: { label?: unknown }; moved?: { label?: unknown } };
+  const label = v.booked?.label ?? v.moved?.label;
+  return typeof label === 'string' ? label : null;
+}
+
+function draftNote(proposals: readonly Proposal[]): string {
+  if (proposals.length === 0) return HANDOFF_NOTES.draft;
+  const lines = proposals.map((p, i) => `${i + 1}. ${p.name}${p.label ? ` — ${p.label}` : ''}`);
+  return `${HANDOFF_NOTES.draft} On approval it will run:\n${lines.join('\n')}`;
+}
+
+/** The practice's phone as a patient reads it in the US: (602) 555-0100. */
+function readablePhone(e164: string): string {
+  const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(e164);
+  return m ? `(${m[1]}) ${m[2]}-${m[3]}` : e164;
+}
+

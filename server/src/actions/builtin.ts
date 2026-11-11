@@ -96,7 +96,7 @@ export const VERIFY_IDENTITY = action({
   allowed: ALLOW.phoneKnown,
   async run(ctx, input) {
     if (input.first_name === undefined && input.last_name === undefined) return invalid(['first_name', 'last_name']);
-    const checked = verifyIdentity(ctx.deps, ctx.conversation.id, input, { dryRun: ctx.dryRun });
+    const checked = verifyIdentity(ctx.deps, ctx.conversation.id, input, { dryRun: ctx.dryRun, conversation: ctx.conversation });
     if (checked.ok) return { ok: true, value: { verified: true } };
     // A wrong answer is not an error: the model may ask again. It never says which field was wrong.
     if (checked.error === 'no_match') return { ok: true, value: { verified: false } };

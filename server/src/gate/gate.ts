@@ -19,6 +19,7 @@ import {
   type ConversationRow,
   type GateDecision,
   type GateRequest,
+  type IsoTime,
   type MessageRow,
   type OutreachPriority,
 } from '../contracts.js';
@@ -146,6 +147,21 @@ function assistantMessages(db: Db, conversationId: number): number {
     .get(conversationId, lastHuman ?? 0, openedAt ?? '') as number;
 }
 
+/**
+ * When the latest message a person wrote that reached the patient was written: rule 3's time for a person's or the
+ * system's reply, counted as FD-14 counts last_outbound_at. The list names who does not answer the patient (the
+ * assistant, the system, a workflow), so an author kind added later counts as an answer: the stricter side.
+ */
+function lastPersonOutbound(db: Db, conversationId: number): IsoTime | null {
+  return db
+    .prepare(
+      `SELECT MAX(created_at) FROM conversation_messages WHERE conversation_id = ? AND direction = 'out'
+         AND author_kind NOT IN ('assistant', 'system', 'workflow') AND delivery IN ('sent', 'delivered', 'read')`,
+    )
+    .pluck()
+    .get(conversationId) as IsoTime | null;
+}
+
 function gather(
   deps: GateDeps,
   req: GateRequest,
@@ -184,6 +200,7 @@ function gather(
     optedOut: channel !== null && address !== null && isOptedOut(db, channel, address),
     optedOutAt: channel !== null && address !== null ? optedOutSince(db, channel, address) : null,
     confirmsOptOut,
+    lastPersonOutboundAt: lastPersonOutbound(db, c.id),
     paused: outreachPaused(db),
     assistantMessages: assistantMessages(db, c.id),
     patientToday,

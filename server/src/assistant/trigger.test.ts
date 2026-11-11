@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { captureLogger, makeDeps, type TestDeps, type TmpDb } from '../../test/helpers.js';
 import { openOperationsItem, recordInbound, updateConversation } from '../conversations/core.js';
 import type { InboundResult } from '../conversations/types.js';
-import { createAssistantTrigger, type AssistantRunner, type AssistantTrigger } from './trigger.js';
+import { createAssistantTrigger, noopAssistant, type AssistantService, type AssistantTrigger } from './trigger.js';
 
 // Invented numbers; the thread holds fictional messages only.
 const PHONE_A = '+16025550142';
@@ -17,7 +17,7 @@ function deferred(): { promise: Promise<void>; resolve: () => void } {
 }
 
 /** A runner that records each turn's start and end, and waits on `gate` when one is set for the conversation. */
-interface Recorder extends AssistantRunner {
+interface Recorder extends AssistantService {
   starts: number[];
   ends: number[];
   signals: AbortSignal[];
@@ -44,6 +44,7 @@ function recorder(): Recorder {
         r.ends.push(id);
       }
     },
+    runDry: noopAssistant.runDry,
   };
   return r;
 }
@@ -147,7 +148,9 @@ describe('the assistant trigger', () => {
     expect(s.runner.ends).toEqual([b.conversation.id, a.conversation.id]);
   });
 
-  it('a paused or off assistant, an operations item or a duplicate makes no turn', async () => {
+  // FD-30 E1: the runner is called in every assistant state. While off it only checks for an opt-out; while paused it
+  // checks for one and lets the reply responders answer (the engine's rule 1).
+  it('a paused or off assistant still gets its turn; an operations item or a duplicate makes none', async () => {
     const s = setup();
     const staff = { kind: 'system' } as const;
 
@@ -170,24 +173,17 @@ describe('the assistant trigger', () => {
 
     await vi.advanceTimersByTimeAsync(QUIET * 2);
     await s.trigger.idle();
-    expect(s.runner.starts).toEqual([]);
+    expect(s.runner.starts.sort((a, b) => a - b)).toEqual([off.conversation.id, paused.conversation.id]);
 
-    // Paused until a time now past is active again (FD-14's assistantActive).
-    vi.setSystemTime(Date.parse(until) + 1);
-    const later = writes(s.deps, PHONE_B);
-    s.trigger.onInbound(later);
-    await vi.advanceTimersByTimeAsync(QUIET);
-    await s.trigger.idle();
-    expect(s.runner.starts).toEqual([paused.conversation.id]);
-
-    // Paused during the quiet period (the business phone took over): the turn does not start.
+    // Paused during the quiet period (the business phone took over): the turn still starts, and the engine decides.
     s.trigger.onInbound(writes(s.deps, '+16235550144', 'One more thing'));
     await vi.advanceTimersByTimeAsync(QUIET / 2);
-    const later2 = new Date(Date.now() + 3_600_000).toISOString();
-    updateConversation(s.deps.db, fresh.conversation.id, { assistant: 'paused', assistant_paused_until: later2 }, { kind: 'business_phone' });
+    const later = new Date(Date.now() + 3_600_000).toISOString();
+    updateConversation(s.deps.db, fresh.conversation.id, { assistant: 'paused', assistant_paused_until: later }, { kind: 'business_phone' });
     await vi.advanceTimersByTimeAsync(QUIET);
     await s.trigger.idle();
-    expect(s.runner.starts).toEqual([paused.conversation.id]);
+    expect(s.runner.starts.at(-1)).toBe(fresh.conversation.id);
+    expect(s.runner.starts).toHaveLength(3);
   });
 
   it('a failing turn is logged by id and the next message still runs', async () => {

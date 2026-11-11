@@ -49,17 +49,30 @@ export const ALLOW = {
 
 // ───────────── identify ─────────────
 
-/** Who made the conversation's current link: the actor of its last `identified` event. */
-function lastLinker(db: Db, conversationId: number): string | undefined {
-  return db
-    .prepare("SELECT actor_kind FROM conversation_events WHERE conversation_id = ? AND type = 'identified' ORDER BY id DESC LIMIT 1")
-    .pluck()
-    .get(conversationId) as string | undefined;
+/**
+ * The event that made the conversation's current link: the oldest of the newest `identified` events naming its
+ * patient. A later change of tier alone (identify, a household pick) keeps the one who linked (FD-30).
+ */
+function linkOf(db: Db, c: Pick<ConversationRow, 'id' | 'patient_id'>): { by: string; eventId: number } | null {
+  if (c.patient_id === null) return null;
+  const rows = db
+    .prepare(
+      "SELECT id, actor_kind, json_extract(detail, '$.patient_id') AS patient_id FROM conversation_events WHERE conversation_id = ? AND type = 'identified' ORDER BY id DESC",
+    )
+    .all(c.id) as { id: number; actor_kind: string; patient_id: string | null }[];
+  let link: { by: string; eventId: number } | null = null;
+  for (const r of rows) {
+    if (r.patient_id !== c.patient_id) break;
+    link = { by: r.actor_kind, eventId: r.id };
+  }
+  return link;
 }
 
+/** Who made the conversation's current link. */
+const lastLinker = (db: Db, c: Pick<ConversationRow, 'id' | 'patient_id'>): string | undefined => linkOf(db, c)?.by;
+
 function staffLinked(db: Db, c: ConversationRow): boolean {
-  if (c.patient_id === null) return false;
-  const by = lastLinker(db, c.id);
+  const by = lastLinker(db, c);
   return by === 'staff' || by === 'break_glass';
 }
 
@@ -92,7 +105,7 @@ function pickStands(db: Db, conversationId: number, at: Date): boolean {
 function tierOf(db: Db, c: ConversationRow & { channel: Channel; address: string }): Tier {
   if (channelClass(c.channel) === 'other') {
     // Never linked or verified here. A patient a workflow or the system opened the thread for stays named, unverified.
-    const keep = c.patient_id !== null && lastLinker(db, c.id) !== 'assistant' ? c.patient_id : null;
+    const keep = c.patient_id !== null && lastLinker(db, c) !== 'assistant' ? c.patient_id : null;
     return { patient_id: keep, identity: 'unverified' };
   }
   const matches = findCrmPatientsByAddress(db, c.channel as 'sms' | 'whatsapp' | 'voice', c.address);
@@ -106,10 +119,31 @@ function tierOf(db: Db, c: ConversationRow & { channel: Channel; address: string
   }
   // On file for nobody. A record register_new_patient just created on this thread may not be mirrored yet: its link
   // stays until the mirror has the record (then the number decides as above).
-  if (c.identity === 'verified' && c.patient_id !== null && lastLinker(db, c.id) === 'assistant' && getCrmPatient(db, c.patient_id) === null) {
+  if (c.identity === 'verified' && c.patient_id !== null && lastLinker(db, c) === 'assistant' && getCrmPatient(db, c.patient_id) === null) {
     return { patient_id: c.patient_id, identity: 'verified' };
   }
   return { patient_id: null, identity: 'unknown' };
+}
+
+/**
+ * A staff link's tier (FD-30's access amendment), read from the mirror at each message on SMS and WhatsApp, the
+ * channels FD-100's staffLinkTier verifies by number: verified on a number that holds only the linked patient; on a
+ * number several patients share, verified only while the linked patient's own first name and date of birth, given
+ * since the link, stand as a household pick does (D1); on a number that no longer holds the linked patient,
+ * unverified. The link is kept either way. On voice (§11.1 also asks last name and date of birth there) and every other
+ * channel, it stays as staff set it.
+ */
+function staffTier(db: Db, c: ConversationRow & { channel: Channel; address: string }): IdentityTier {
+  if (c.channel !== 'sms' && c.channel !== 'whatsapp') return c.identity;
+  const members = findCrmPatientsByAddress(db, c.channel, c.address);
+  if (!members.some((m) => m.id === c.patient_id)) return 'unverified';
+  if (members.length === 1) return 'verified';
+  const link = linkOf(db, c);
+  const lastMatch = db
+    .prepare("SELECT max(id) FROM conversation_events WHERE conversation_id = ? AND type = 'identity_check' AND json_extract(detail, '$.result') = 'match'")
+    .pluck()
+    .get(c.id) as number | null;
+  return link !== null && lastMatch !== null && lastMatch > link.eventId && pickStands(db, c.id, now()) ? 'verified' : 'unverified';
 }
 
 /** The conversation with its tier brought up to date from the mirror (FD-30 calls it at the start of every turn). */
@@ -120,12 +154,24 @@ export function identify(deps: Pick<AppDeps, 'db'>, conversationId: number): Con
       const c = getConversation(db, conversationId);
       if (!c) throw new ConversationError('not_found');
       if (c.kind !== 'patient' || c.channel === null || c.address === null) return c;
-      if (staffLinked(db, c)) return c;
+      if (staffLinked(db, c)) {
+        const tier = staffTier(db, { ...c, channel: c.channel, address: c.address });
+        return tier === c.identity ? c : updateConversation(db, c.id, { identity: tier }, ASSISTANT);
+      }
       const want = tierOf(db, { ...c, channel: c.channel, address: c.address });
       if (want.patient_id === c.patient_id && want.identity === c.identity) return c;
       return updateConversation(db, c.id, want, ASSISTANT);
     })
     .immediate();
+}
+
+/**
+ * identify for a dry run (FD-30 rule 11): the tier the mirror gives the subject's row, with nothing saved. A link
+ * already on the subject is kept.
+ */
+export function identifyDry(deps: Pick<AppDeps, 'db'>, c: ConversationRow): ConversationRow {
+  if (c.kind !== 'patient' || c.channel === null || c.address === null || c.patient_id !== null) return c;
+  return { ...c, ...tierOf(deps.db, { ...c, channel: c.channel, address: c.address }) };
 }
 
 // ───────────── verify_identity ─────────────
@@ -204,20 +250,23 @@ export function verifyIdentity(
   deps: Pick<AppDeps, 'db'>,
   conversationId: number,
   claim: { first_name?: string; last_name?: string; date_of_birth: LocalDate },
-  opts: { dryRun?: boolean } = {},
+  /** conversation: the row a dry run holds (FD-30 rule 11), read in place of the stored one only when dryRun is set */
+  opts: { dryRun?: boolean; conversation?: ConversationRow } = {},
 ): { ok: true; patient_id: string } | { ok: false; error: 'no_match' | 'locked' | 'not_allowed' } {
   const { db } = deps;
   return db
     .transaction((): { ok: true; patient_id: string } | { ok: false; error: 'no_match' | 'locked' | 'not_allowed' } => {
-      const c = getConversation(db, conversationId);
+      const c = opts.dryRun === true && opts.conversation !== undefined ? opts.conversation : getConversation(db, conversationId);
       if (!c || c.kind !== 'patient' || c.address === null || channelClass(c.channel) !== 'phone' || c.identity === 'unknown') {
         return { ok: false, error: 'not_allowed' };
       }
+      const members = findCrmPatientsByAddress(db, c.channel as 'sms' | 'whatsapp' | 'voice', c.address);
+      // FD-30's access amendment: a number that does not hold the patient staff linked can never verify that link.
+      if (staffLinked(db, c) && !members.some((m) => m.id === c.patient_id)) return { ok: false, error: 'not_allowed' };
       const day = practiceDay(now());
       const failures = failuresOn(db, c.address, day);
       if (failures >= LOCK_AFTER) return { ok: false, error: 'locked' };
 
-      const members = findCrmPatientsByAddress(db, c.channel as 'sms' | 'whatsapp' | 'voice', c.address);
       // On a shared number whoever holds the phone may be any member, linked or not, so every member is a candidate. A
       // number with one patient, and a link staff made, check only the linked patient.
       const household = members.length > 1 && !staffLinked(db, c);

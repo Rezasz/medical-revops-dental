@@ -2,7 +2,7 @@
 // a connector; the answer as the model sees it, a trace with masked arguments, and one log line of name, outcome and
 // milliseconds. Nothing the model or the patient wrote reaches a log line or an error hint.
 
-import type { ActionErrorCode, ActionResult, ActionTrace } from '../contracts.js';
+import type { ActionErrorCode, ActionResult, ActionTrace, ConversationRow } from '../contracts.js';
 import { getConversation } from '../conversations/core.js';
 import { ConversationError, type Actor } from '../conversations/types.js';
 import type { AppDeps } from '../deps.js';
@@ -39,12 +39,25 @@ function faultyFields(def: ActionDef, issues: readonly { path: readonly Property
 
 const codeOf = (r: ActionResult): string => (r.ok ? 'ok' : r.error);
 
+export interface RunOptions {
+  actor: Actor;
+  dryRun: boolean;
+  signal?: AbortSignal;
+  approvedBy?: number;
+  via?: string;
+  /**
+   * The row a dry run holds (FD-30 rule 11: a dry run is on a subject the caller holds, which may never have been
+   * saved), read in place of the stored one. Only with dryRun: a real run given a row is refused before anything runs.
+   */
+  conversation?: ConversationRow;
+}
+
 export async function runAction(
   deps: AppDeps,
   conversationId: number,
   name: string,
   rawInput: unknown,
-  opts: { actor: Actor; dryRun: boolean; signal?: AbortSignal; approvedBy?: number; via?: string },
+  opts: RunOptions,
 ): Promise<ActionResult & { trace: ActionTrace }> {
   const started = performance.now();
   const def = actionNamed(name);
@@ -61,10 +74,12 @@ async function answerOf(
   conversationId: number,
   def: ActionDef | undefined,
   rawInput: unknown,
-  opts: { actor: Actor; dryRun: boolean; signal?: AbortSignal; approvedBy?: number; via?: string },
+  opts: RunOptions,
 ): Promise<ActionResult> {
   if (!def) return invalid([]);
-  const conversation = getConversation(deps.db, conversationId);
+  // Real conversations never run on a row from the caller: only the stored one is what the tier checks may trust.
+  if (opts.conversation !== undefined && (!opts.dryRun || opts.conversation.id !== conversationId)) return fail('invalid');
+  const conversation = opts.dryRun && opts.conversation !== undefined ? opts.conversation : getConversation(deps.db, conversationId);
   if (!conversation) return fail('not_found');
   // Tier and channel before the input, both before any connector call.
   const refused = refusal(def, allowContext(conversation));

@@ -30,7 +30,8 @@ const B64URL = /^[A-Za-z0-9_-]+$/;
 
 const signedSlotSchema = z.strictObject({
   v: z.literal(1),
-  conversation_id: z.number().int().positive(),
+  // An unsaved dry-run subject signs with its negative id (FD-34's −session id); verifySlot binds a slot to the caller's id, and no stored conversation's id is negative.
+  conversation_id: z.number().int().refine((n) => n !== 0),
   type: AppointmentType,
   date: LocalDate,
   start: LocalTime,

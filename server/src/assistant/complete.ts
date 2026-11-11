@@ -1,0 +1,151 @@
+// Completion and false-confirmation checks, in code (spec §6.6 "Turn flow": the 2026-11-01 issue, the model not
+// calling the completing tool once everything is known, is designed out). Pure: the engine gives them the patient's
+// latest message, the options offered, and the reply it is about to send.
+
+import { foldText } from './guardrails/fold.js';
+
+const MAX_PICK_LENGTH = 120;
+
+const WEEKDAYS: Record<string, number> = {
+  sunday: 0, sun: 0, domingo: 0,
+  monday: 1, mon: 1, lunes: 1,
+  tuesday: 2, tue: 2, tues: 2, martes: 2,
+  wednesday: 3, wed: 3, miercoles: 3,
+  thursday: 4, thu: 4, thur: 4, thurs: 4, jueves: 4,
+  friday: 5, fri: 5, viernes: 5,
+  saturday: 6, sat: 6, sabado: 6,
+};
+// The label's own weekday, as FD-29's slotLabel writes it ('Tue, …' / 'mar 17 nov …').
+const LABEL_DAYS: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6, dom: 0, lun: 1, mar: 2, mie: 3, jue: 4, vie: 5, sab: 6 };
+
+const ORDINALS: Record<string, number> = {
+  first: 1, '1st': 1, primero: 1, primera: 1, primer: 1,
+  second: 2, '2nd': 2, segundo: 2, segunda: 2,
+  third: 3, '3rd': 3, tercero: 3, tercera: 3, tercer: 3,
+};
+const LAST = new Set(['last', 'ultimo', 'ultima']);
+// A pick said with a no is not a pick: "not Tuesday", "none of those", "ninguno".
+const NEGATION = /\b(?:not|no|don'?t|can'?t|cannot|won'?t|none|neither|nor|ninguno|ninguna|ningun|ni|tampoco|nunca)\b/u;
+
+interface Clock {
+  hour: number; // 0–23 when the half of the day is known, else 1–12
+  minute: number | null;
+  half: 'am' | 'pm' | null;
+}
+
+function labelParts(label: string): { day: number | null; hour24: number; minute: number } | null {
+  const folded = foldText(label);
+  const time = /(\d{1,2}):(\d{2})\s*(am|pm|a\. ?m\.|p\. ?m\.)/u.exec(folded);
+  if (!time) return null;
+  const h12 = Number(time[1]);
+  const pm = (time[3] as string).startsWith('p');
+  const hour24 = (h12 % 12) + (pm ? 12 : 0);
+  const dayWord = /^([a-z]{3})/u.exec(folded)?.[1];
+  return { day: dayWord !== undefined && dayWord in LABEL_DAYS ? (LABEL_DAYS[dayWord] as number) : null, hour24, minute: Number(time[2]) };
+}
+
+function clockMatches(c: Clock, hour24: number, minute: number): boolean {
+  if (c.minute !== null && c.minute !== minute) return false;
+  if (c.half === null) return c.hour % 12 === hour24 % 12;
+  return (c.hour % 12) + (c.half === 'pm' ? 12 : 0) === hour24;
+}
+
+/**
+ * The slot the patient's message picks from the options offered: by number ("2", "option 2"), ordinal ("the first
+ * one", "la segunda"), weekday or time ("Tuesday at 9", "9:30"), or several of these when they agree. Null when nothing
+ * is picked, when the pick fits more than one option or none, when two ways of picking disagree, or when the message
+ * says no.
+ */
+export function pickFromOptions(text: string, options: { slot_id: string; label: string }[]): string | null {
+  if (options.length === 0) return null;
+  const t = foldText(text);
+  if (t.length === 0 || t.length > MAX_PICK_LENGTH || NEGATION.test(t)) return null;
+
+  const picks = new Set<number>(); // option indexes, 0-based
+  const constraints: ((i: number) => boolean)[] = [];
+  const parts = options.map((o) => labelParts(o.label));
+
+  // Times: "9:30", "9 am", "9:30 p. m.", and a bare hour after "at" / "a las" / "@".
+  const clocks: Clock[] = [];
+  let rest = t.replace(
+    /(?:\b(?:at|a las|a la)\s+|@\s*)?\b(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\. ?m\.?|p\. ?m\.?)?(?![\w:])/gu,
+    (whole, h: string, m: string | undefined, half: string | undefined) => {
+      const at = /^(?:at|a las|a la|@)/u.test(whole);
+      if (m === undefined && half === undefined && !at) return whole;
+      const hour = Number(h);
+      const minute = m === undefined ? null : Number(m);
+      if (hour > 23 || (minute !== null && minute > 59)) return whole;
+      clocks.push({ hour, minute, half: half === undefined ? null : half.startsWith('p') ? 'pm' : 'am' });
+      return ' ';
+    },
+  );
+  for (const c of clocks) {
+    constraints.push((i) => {
+      const p = parts[i];
+      return p !== null && p !== undefined && clockMatches(c, p.hour24, p.minute);
+    });
+  }
+
+  // Weekdays.
+  const days = new Set<number>();
+  for (const w of rest.match(/\p{L}+/gu) ?? []) {
+    if (w in WEEKDAYS) days.add(WEEKDAYS[w] as number);
+  }
+  if (days.size > 1) return null;
+  for (const d of days) constraints.push((i) => parts[i]?.day === d);
+  rest = rest.replace(/\p{L}+/gu, (w) => (w in WEEKDAYS ? ' ' : w));
+
+  // Numbers and ordinals.
+  for (const w of rest.match(/[\p{L}\d]+/gu) ?? []) {
+    if (w in ORDINALS) picks.add((ORDINALS[w] as number) - 1);
+    else if (LAST.has(w)) picks.add(options.length - 1);
+    else if (/^\d{1,2}$/u.test(w)) {
+      const n = Number(w);
+      if (n >= 1 && n <= options.length) picks.add(n - 1);
+      else return null; // a number that is neither an option nor a time we read
+    }
+  }
+  if (picks.size > 1) return null;
+
+  if (picks.size === 0 && constraints.length === 0) return null;
+  const candidates = options
+    .map((_, i) => i)
+    .filter((i) => (picks.size === 0 || picks.has(i)) && constraints.every((ok) => ok(i)));
+  if (candidates.length !== 1) return null;
+  return (options[candidates[0] as number] as { slot_id: string }).slot_id;
+}
+
+const CLAIMS: readonly RegExp[] = [
+  // English
+  /\byou(?:'re| are) (?:all )?(?:booked|scheduled|confirmed|rescheduled|set for|on the wait ?list)\b/u,
+  /\byou(?:'re| are) all set\b/u,
+  /\b(?:i'?ve|i have|we'?ve|we have) (?:booked|scheduled|confirmed|moved|rescheduled|cancell?ed|added you|put you)\b/u,
+  /\b(?:i|we) (?:booked|scheduled|confirmed|moved|rescheduled|cancell?ed|added you|put you)\b/u,
+  /\b(?:was|has been|have been) (?:now )?(?:booked|scheduled|confirmed|moved|rescheduled|cancell?ed|requested|submitted)\b/u,
+  // "is scheduled" is how a reply states a visit already on the books, so the present tense is the done words only.
+  /\bis (?:now )?(?:booked|confirmed|rescheduled|cancell?ed)\b/u,
+  /\b(?:booked|scheduled|confirmed|moved|rescheduled|cancell?ed) (?:you|it|your (?:visit|appointment|cleaning))\b/u,
+  /\badded (?:you )?to the wait ?list\b/u,
+  // Spanish
+  /\b(?:esta|quedo|queda|ha sido|fue) (?:ya )?(?:confirmad|agendad|programad|reservad|reprogramad|cancelad)[ao]s?\b/u,
+  /\bsu cita (?:quedo|queda|esta)\b/u,
+  // Folding drops the accent of "reservé" (done), which then reads like "que le reserve" (an offer): not after "que".
+  /(?<!\bque )\b(?:le|lo|la) (?:agende|programe|reserve|reprograme|confirme|anote|apunte|agregue|puse)\b/u,
+  /(?<!\bque )\b(?:agende|programe|reserve|reprograme|cancele|confirme) su cita\b/u,
+  /\b(?:ya|listo,?) (?:esta|quedo) (?:agendad|programad|reservad|confirmad)[ao]\b/u,
+  /\b(?:en|a) la lista de espera\b.*\b(?:agregue|anote|puse|quedo|esta)\b|\b(?:agregue|anote|puse)\b.*\blista de espera\b/u,
+];
+
+/** The reply says something was done — booked, moved, cancelled, confirmed, wait-listed, requested. */
+export function claimsCompletion(reply: string): boolean {
+  const t = foldText(reply);
+  return CLAIMS.some((re) => re.test(t));
+}
+
+const MEDIA_WORDS =
+  /\b(?:photos?|pictures?|pics?|images?|videos?|files?|attachments?|attached|documents?|screenshots?|voice ?notes?|recordings?|audios?|fotos?|imagen(?:es)?|archivos?|documentos?|adjuntos?|adjunta|capturas?|notas? de voz)\b/u;
+
+/** The reply names an attachment of some kind: blocked when the patient sent media the assistant cannot open. */
+export function mentionsMedia(reply: string): boolean {
+  return MEDIA_WORDS.test(foldText(reply));
+}

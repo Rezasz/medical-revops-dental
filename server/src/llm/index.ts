@@ -125,7 +125,8 @@ export function createChatModel(deps: AppDeps, opts: ChatModelOptions = {}): Cha
     const tool_calls = (message.tool_calls ?? []).flatMap((c) =>
       c.type === 'function' ? [{ id: c.id, name: c.function.name, arguments: c.function.arguments }] : [],
     );
-    return { content: message.content ?? null, tool_calls };
+    const usage = completion.usage;
+    return { content: message.content ?? null, tool_calls, ...(usage ? { usage: { input_tokens: usage.prompt_tokens, output_tokens: usage.completion_tokens } } : {}) };
   }
 
   return {

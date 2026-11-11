@@ -36,6 +36,8 @@ export interface ChatRequest {
 export interface ChatResponse {
   content: string | null;
   tool_calls: ToolCall[];
+  /** the call's tokens, when the provider's API reports them */
+  usage?: { input_tokens: number; output_tokens: number };
 }
 
 export type CheckResult = { ok: true; latency_ms: number } | { ok: false; error: string };

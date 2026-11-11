@@ -452,10 +452,11 @@ describe('identity tiers', () => {
     const p = single(r.db);
     const staff = { kind: 'staff' as const, id: seedAgent(r.db, { first_name: 'Ilse', last_name: 'Marrow', email: 'ilse.marrow@example.com' }).id };
 
-    // A household number staff linked to one member stays linked, without the first name and date of birth.
+    // A household number staff linked to one member stays linked; without the first name and date of birth it is
+    // unverified (FD-30's access amendment).
     const shared = inbound(r.db, 'sms', a.phone!);
     updateConversation(r.db, shared, { patient_id: b.id, identity: 'verified' }, staff);
-    expect(identify(r.deps, shared)).toMatchObject({ patient_id: b.id, identity: 'verified' });
+    expect(identify(r.deps, shared)).toMatchObject({ patient_id: b.id, identity: 'unverified' });
     // A number on file for one patient that staff linked to someone else stays as staff left it.
     const own = inbound(r.db, 'sms', p.phone!);
     updateConversation(r.db, own, { patient_id: a.id, identity: 'unverified' }, staff);
@@ -464,9 +465,14 @@ describe('identity tiers', () => {
     const mail = inbound(r.db, 'email', 'family.inbox@example.com');
     updateConversation(r.db, mail, { patient_id: p.id, identity: 'verified' }, staff);
     expect(identify(r.deps, mail)).toMatchObject({ patient_id: p.id, identity: 'verified' });
-    for (const id of [shared, own, mail]) {
+    for (const id of [own, mail]) {
       expect(listEvents(r.db, id).filter((e) => e.type === 'identified').map((e) => e.actor_kind)).toEqual(['staff']);
     }
+    // The tier changed; the link is still staff's.
+    expect(listEvents(r.db, shared).filter((e) => e.type === 'identified').map((e) => [e.actor_kind, e.detail.patient_id])).toEqual([
+      ['staff', b.id],
+      ['assistant', b.id],
+    ]);
   });
 
   it("on a household number staff linked to one member, another member's own first name and date of birth answer no_match and leave the link", async () => {
@@ -479,8 +485,112 @@ describe('identity tiers', () => {
     // A staff link checks only the linked member: B's own details do not move it to B.
     expect(verifyIdentity(r.deps, id, { first_name: b.first_name, date_of_birth: b.date_of_birth })).toEqual({ ok: false, error: 'no_match' });
     expect(row(r.db, id)).toMatchObject({ patient_id: a.id, identity: 'verified' });
-    expect(identify(r.deps, id)).toMatchObject({ patient_id: a.id, identity: 'verified' });
+    // With no first name and date of birth of A's own, the shared number is unverified, and still linked to A.
+    expect(identify(r.deps, id)).toMatchObject({ patient_id: a.id, identity: 'unverified' });
     expect(checks(r.db, id).map((e) => e.detail.result)).toEqual(['no_match']);
-    expect(listEvents(r.db, id).filter((e) => e.type === 'identified').map((e) => e.actor_kind)).toEqual(['staff']);
+    expect(listEvents(r.db, id).filter((e) => e.type === 'identified').map((e) => [e.actor_kind, e.detail.patient_id])).toEqual([
+      ['staff', a.id],
+      ['assistant', a.id],
+    ]);
+  });
+
+  // FD-30's access amendment (.agents/FD-25/consultant.md Q1; FD-100 review M1).
+  it('a name and date of birth never verify a staff link to an off-file number', async () => {
+    const r = await rig();
+    const [a] = household(r.db) as [CrmPatientRow];
+    const p = single(r.db);
+    const staff = { kind: 'staff' as const, id: seedAgent(r.db, { first_name: 'Ilse', last_name: 'Marrow', email: 'ilse.marrow@example.com' }).id };
+    const id = inbound(r.db, 'sms', p.phone!);
+    updateConversation(r.db, id, { patient_id: a.id, identity: 'unverified' }, staff);
+
+    expect(verifyIdentity(r.deps, id, { first_name: a.first_name, date_of_birth: a.date_of_birth })).toEqual({ ok: false, error: 'not_allowed' });
+    const viaAction = await runAction(r.deps, id, 'verify_identity', { first_name: a.first_name, date_of_birth: a.date_of_birth }, { actor: { kind: 'assistant' }, dryRun: false });
+    expect(viaAction.ok ? 'ok' : viaAction.error).toBe('not_allowed');
+    expect(checks(r.db, id)).toEqual([]);
+    expect(row(r.db, id)).toMatchObject({ patient_id: a.id, identity: 'unverified' });
+    expect(identify(r.deps, id)).toMatchObject({ patient_id: a.id, identity: 'unverified' });
+  });
+
+  it('a staff link on a shared number is verified only by a first name and date of birth, and lapses like a household pick', async () => {
+    const r = await rig();
+    const [a, b] = household(r.db) as [CrmPatientRow, CrmPatientRow];
+    const staff = { kind: 'staff' as const, id: seedAgent(r.db, { first_name: 'Ilse', last_name: 'Marrow', email: 'ilse.marrow@example.com' }).id };
+    const id = inbound(r.db, 'sms', a.phone!);
+    updateConversation(r.db, id, { patient_id: b.id, identity: 'unverified' }, staff);
+    expect(identify(r.deps, id)).toMatchObject({ patient_id: b.id, identity: 'unverified' });
+
+    clockMs += 2 * MINUTE;
+    expect(verifyIdentity(r.deps, id, { first_name: b.first_name, date_of_birth: b.date_of_birth })).toEqual({ ok: true, patient_id: b.id });
+    expect(identify(r.deps, id)).toMatchObject({ patient_id: b.id, identity: 'verified' });
+    // The patient keeps writing: the pick stands.
+    clockMs += 20 * MINUTE;
+    inbound(r.db, 'sms', a.phone!);
+    expect(identify(r.deps, id)).toMatchObject({ patient_id: b.id, identity: 'verified' });
+    // Thirty-one quiet minutes: unverified again, the link kept.
+    clockMs += 31 * MINUTE;
+    inbound(r.db, 'sms', a.phone!);
+    expect(identify(r.deps, id)).toMatchObject({ patient_id: b.id, identity: 'unverified' });
+    // Another member's details never move a staff link.
+    expect(verifyIdentity(r.deps, id, { first_name: a.first_name, date_of_birth: a.date_of_birth })).toEqual({ ok: false, error: 'no_match' });
+    expect(row(r.db, id)).toMatchObject({ patient_id: b.id, identity: 'unverified' });
+  });
+
+  it('a verified staff link whose number gains a second patient drops to unverified at the next message', async () => {
+    const r = await rig();
+    const p = single(r.db);
+    const staff = { kind: 'staff' as const, id: seedAgent(r.db, { first_name: 'Ilse', last_name: 'Marrow', email: 'ilse.marrow@example.com' }).id };
+    const id = inbound(r.db, 'sms', p.phone!);
+    updateConversation(r.db, id, { patient_id: p.id, identity: 'verified' }, staff);
+    expect(identify(r.deps, id)).toMatchObject({ patient_id: p.id, identity: 'verified' });
+
+    // A sync brings a household member on the same number.
+    const like = r.mocks.store.list<Patient>('patient').find((x) => x.id === p.id)!;
+    r.mocks.store.put('patient', 'pat_t950', { ...like, id: 'pat_t950', first_name: 'Corvin', date_of_birth: '2012-06-07' });
+    expect((await runFullSync(r.deps)).ok).toBe(true);
+    expect(r.db.prepare('SELECT COUNT(*) FROM crm_patients WHERE phone = ?').pluck().get(p.phone)).toBe(2);
+
+    clockMs += MINUTE;
+    inbound(r.db, 'sms', p.phone!);
+    expect(identify(r.deps, id)).toMatchObject({ patient_id: p.id, identity: 'unverified' });
+    // Then it follows the shared-number rule: the linked patient's own details verify it.
+    expect(verifyIdentity(r.deps, id, { first_name: p.first_name, date_of_birth: p.date_of_birth })).toEqual({ ok: true, patient_id: p.id });
+    expect(identify(r.deps, id)).toMatchObject({ patient_id: p.id, identity: 'verified' });
+  });
+
+  it('a staff link reads unverified once its number no longer holds the patient; on voice the number alone never verifies it', async () => {
+    const r = await rig();
+    const p = single(r.db);
+    const q = single(r.db, 1);
+    const staff = { kind: 'staff' as const, id: seedAgent(r.db, { first_name: 'Ilse', last_name: 'Marrow', email: 'ilse.marrow@example.com' }).id };
+
+    // SMS: P alone holds the number, so the staff link is verified.
+    const id = inbound(r.db, 'sms', p.phone!);
+    updateConversation(r.db, id, { patient_id: p.id, identity: 'verified' }, staff);
+    expect(identify(r.deps, id)).toMatchObject({ patient_id: p.id, identity: 'verified' });
+
+    // A sync moves P's mobile elsewhere: whoever writes from the old number is no longer known to be P.
+    const moved = '+16025550187';
+    expect(r.db.prepare('SELECT COUNT(*) FROM crm_patients WHERE phone = ?').pluck().get(moved)).toBe(0);
+    const like = r.mocks.store.list<Patient>('patient').find((x) => x.id === p.id)!;
+    r.mocks.store.put('patient', p.id, { ...like, phone: moved });
+    expect((await runFullSync(r.deps)).ok).toBe(true);
+    expect(r.db.prepare('SELECT phone FROM crm_patients WHERE id = ?').pluck().get(p.id)).toBe(moved);
+
+    clockMs += MINUTE;
+    inbound(r.db, 'sms', p.phone!);
+    expect(identify(r.deps, id)).toMatchObject({ patient_id: p.id, identity: 'unverified' });
+    // A verified-only action is refused (needs_dob: the tier is unverified on a phone), and P's own details cannot
+    // verify it again, since the number does not hold P.
+    const overview = await runAction(r.deps, id, 'get_patient_overview', {}, { actor: { kind: 'assistant' }, dryRun: false });
+    expect(overview.ok ? 'ok' : overview.error).toBe('needs_dob');
+    const again = await runAction(r.deps, id, 'verify_identity', { first_name: p.first_name, date_of_birth: p.date_of_birth }, { actor: { kind: 'assistant' }, dryRun: false });
+    expect(again.ok ? 'ok' : again.error).toBe('not_allowed');
+    expect(row(r.db, id)).toMatchObject({ patient_id: p.id, identity: 'unverified' });
+
+    // Voice: a number only Q holds, linked by staff unverified, stays unverified (§11.1 asks more on a call).
+    const call = inbound(r.db, 'voice', q.phone!);
+    updateConversation(r.db, call, { patient_id: q.id, identity: 'unverified' }, staff);
+    expect(identify(r.deps, call)).toMatchObject({ patient_id: q.id, identity: 'unverified' });
+    expect(row(r.db, call)).toMatchObject({ patient_id: q.id, identity: 'unverified' });
   });
 });

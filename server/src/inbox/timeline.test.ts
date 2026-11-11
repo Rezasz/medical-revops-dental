@@ -3,6 +3,7 @@ import { seedAgent, tmpDb, type TmpDb } from '../../test/helpers.js';
 import { CONVERSATION_EVENT_TYPES, type EventRow, type TimelineEntry } from '../contracts.js';
 import {
   addDraft,
+  addEvent,
   addNote,
   openOperationsItem,
   recordInbound,
@@ -182,12 +183,45 @@ describe('event text', () => {
     expect(eventText(event('label_added', DETAILS.label_added), names)).toBe('Label added: New patient');
     expect(eventText(event('status', { from: 'open', to: 'snoozed', until: '2026-11-11T16:00:00.000Z' }), names)).toBe('Snoozed');
 
-    // a type no task has given a text, and the ones FD-29 will write, read Updated; so does a name that is not a type
-    for (const type of ['identity_check', 'registration_check', 'handoff', 'records_request', 'visit_booked', 'zz_future', 'toString', '__proto__']) {
+    // a type no task has given a text reads Updated; so does a name that is not a type
+    for (const type of ['registration_check', 'handoff', 'records_request', 'zz_future', 'toString', '__proto__']) {
       expect(eventText(event(type, { x: 'y' }), names), type).toBe('Updated');
     }
     // a detail that is missing or odd never throws
     for (const type of Object.keys(DETAILS)) expect(() => eventText(event(type, {}), names), type).not.toThrow();
+  });
+
+  // FD-30: the assistant's turn and FD-29's identity checks and bookings read; their ids never do.
+  it("the assistant's turns, identity checks and bookings read as words", () => {
+    const names: NameLookup = { staff: () => null, team: () => null, label: () => null };
+    const read = (type: string, detail: EventRow['detail']) => eventText({ id: 1, conversation_id: 1, at: '2026-11-10T16:00:00.000Z', actor_kind: 'assistant', actor_id: null, type, detail }, names);
+    expect(read('identity_check', { result: 'match', fields: 'first_name,date_of_birth' })).toBe('Identity check passed');
+    expect(read('identity_check', { result: 'no_match', fields: 'first_name,date_of_birth' })).toBe('Identity check failed');
+    expect(read('visit_booked', { appointment_id: 'appt_12', rescheduled: false, via: 'book_visit' })).toBe('Visit booked');
+    expect(read('visit_booked', { appointment_id: 'appt_12', rescheduled: true, via: 'book_visit' })).toBe('Visit moved');
+    const turns = (['replied', 'drafted', 'handed_off', 'blocked', 'skipped', 'failed', 'opted_out', 'zz_future'] as const).map((outcome) => read('assistant_turn', { turn_id: 42, outcome }));
+    expect(turns).toEqual([
+      'Assistant replied',
+      'Assistant drafted a reply',
+      'Assistant handed off',
+      'Assistant reply held back',
+      'Assistant did not reply',
+      'Assistant could not answer',
+      'Assistant recorded an opt-out',
+      'Assistant turn',
+    ]);
+    for (const text of turns) expect(text).not.toMatch(/\d/);
+  });
+
+  it('a hand-off is not shown: its team and assistant events read instead', () => {
+    const { db } = fresh();
+    const team = createTeam(db, { key: 'front_desk', name: 'Front desk' });
+    const c = inbound(db, 'Can I move my cleaning?').conversation;
+    tick();
+    updateConversation(db, c.id, { team_id: team.id }, { kind: 'assistant' });
+    addEvent(db, c.id, 'handoff', { team: 'front_desk', via: 'card:money' }, { kind: 'assistant' });
+    const texts = listTimeline(db, c.id, { limit: 50 }).timeline.filter((e) => e.type === 'event').map((e) => e.text);
+    expect(texts).toEqual(['Conversation started', 'Moved to Front desk']);
   });
 
   it('reads names from the rows', () => {
