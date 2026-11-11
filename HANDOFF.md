@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3a, the Demo 1 path (inbox web, the assistant engine)
-next: FD-30 review 2b ‖ FD-32 review ‖ FD-34 review → FD-30 merge, gate 17 → FD-32/34 merges → consult 12 (FD-33/35/110) → FD-31 ‖ FD-33
+next: FD-30 review 2b ‖ FD-34 review ‖ PM consult 12 → FD-32 fix 1 → re-review → FD-30 merge, gate 17 → FD-32/34 merges → FD-31 ‖ FD-33
 tests: main · full gate 16 at cb973fc · server 1184 passed | 3 todo · web 146/146 · smoke 2/2 (2026-11-11 05:10)
-updated: 2026-11-11 07:33 +04
+updated: 2026-11-11 07:48 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -57,9 +57,11 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
     - the seams are factories;
     - the Playground's repeated greeting becomes FD-110 (M3a, std).
   - **In flight:**
-    - **FD-32 review:** reviewer, opus, high (`a3e1ec7d40ffa0cb6`), dispatched 07:30, at `0372953`.
-      - `0372953` is my cherry-pick of `890987d`, with an equal blob.
-      - Brief `review-brief.md` (TIP `0372953`, MERGE none). Its gate is FD-32's.
+    - **FD-32 review** (`a3e1ec7d40ffa0cb6`, 207K) at `0372953`: CHANGES REQUIRED at 07:48 (`review.md`,
+      `review-handback.md`).
+      - F1, major: no test pins decision 3 (plant 4, which reads only the last text, survived). F2-F4 are minor.
+      - The gate is green, and the plants caught 13 of 14.
+      - **PM consult 12** (AGENT12), dispatched 07:48: the fix round (one, std) and the FD-33, FD-35 and FD-110 briefs.
     - **FD-34 review:** reviewer, opus, high (`aa2ddc8aece0887da`), dispatched 07:33, at `93a97f7`.
       - The answers round (07:30-07:32) added `f4be338` (`invalid_request`, red first) and `93a97f7` (two test
         names). Brief `review-brief.md` (TIP `93a97f7`, MERGE none).
@@ -100,7 +102,8 @@ Next steps:
 3. Full gate in `.claude/worktrees/gate`, under the gate lock, after every SEC merge and every 3–4 merges (last: see
    Merged above).
 4. Dispatch as dependencies merge, at most 3 build-running agents, in the order and on the agents the PM sets. Re-read
-   each contract's file map against main first. In build: FD-30 review 2b, FD-32 review, FD-34 review (3 of 3).
+   each contract's file map against main first. In build: FD-30 review 2b, FD-34 review (2 of 3); FD-32's fix round
+   waits on consult 12.
    Ready next, in order:
    - On 2b APPROVED: FD-30's merge, then full gate 17.
    - FD-32's and FD-34's reviews as each hands back. Their merges come after FD-30's.
