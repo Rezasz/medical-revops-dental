@@ -242,8 +242,9 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-32 | Staff callbacks | M3a | std | FD-29, FD-23, FD-30 | 017 |
 | FD-33 | Atlantic install seed: assistant, scenarios and policies, guardrails, teams, promises, callback hours | M3a | std | FD-30, FD-32 | — |
 | FD-34 | Playground with step trace | M3a | std | FD-19, FD-30 | 018 |
-| FD-35 | Today v1 | M3a | std | FD-24, FD-31, FD-32 | — |
+| FD-35 | Today v1 | M3a | std | FD-24, FD-32, FD-34 | — |
 | FD-110 | Dry run on an unsaved subject: the greeting and rule 6's last offer come from the subject | M3a | std | FD-30, FD-34 | — |
+| FD-111 | Today: the waitlist fill on each open-time gap | M3a | std | FD-31, FD-35 | — |
 | FD-36 | Demo 1 flows end to end; milestone gate | M3a | std | FD-17, FD-26, FD-33, FD-34, FD-35, FD-90, FD-92 | — |
 | FD-37 | Scenario editor with the @action picker | M3b | std | FD-36 | — |
 | FD-38 | Guardrails screen | M3b | std | FD-36 | — |
@@ -5361,7 +5362,7 @@ export function seedAtlanticInstall(db: Db): SeedReport;   // FD-6's report, as 
 | call_if_earlier | "Call me if earlier opens" | auto | front_office | normal | — | add_to_waitlist | `@get_patient_overview`; `@add_to_waitlist` with the visit's type and the days or times they prefer |
 | reschedule | Reschedule | auto | front_office | normal | — | reschedule_visit | `@get_patient_overview`; `@find_slots` for the same type; `@reschedule_visit` |
 | hours_faq | Hours, location and FAQ | auto | front_office | low | — | — | answer from the practice facts in the instructions; anything else → `@hand_off` to front_office |
-| insurance_question | Insurance question | auto | billing | normal | — | — | `@check_insurance_participation` (not in network: ask once for the name on the card; plan types but no yes or no: ask PPO or HMO; check again); say only whether we are in network; still unclear, or anything else → `@hand_off` to billing |
+| insurance_question | Insurance question | auto | billing | normal | — | — | `@check_insurance_participation` (not in network with no plan types listed: ask once for the name on the card; plan types but no yes or no: ask PPO or HMO; check again); a yes or a plan-specific no: say only whether we are in network; the check fails, the name is still not recognised, still unclear, or anything else → `@hand_off` to billing (PM consult 14) |
 | referral_question | Referral question | auto | front_office | normal | — | — | how referrals work, from the instructions; a referral's status → `@hand_off` to front_office |
 | treatment_followup | Treatment follow-up | auto | front_office | normal | — | book_slot | `@get_patient_overview`; offer to schedule the pending treatment (`@find_slots`, `@book_slot`); cost or insurance as the reason → `@hand_off` to billing |
 | emergency_broken_tooth | Emergency or broken tooth | auto | clinical | high | — | book_slot | never diagnose; ask what happened, then about pain, swelling and bleeding, one at a time; `@add_note` with what they reported; `@find_slots` type `emergency`; `@book_slot` |
@@ -5601,7 +5602,8 @@ export const GENERAL_OPENERS: readonly { text: string; lang: 'en' | 'es' }[];
 
 ### FD-35 · Today v1
 
-**Risk:** std · **Depends on:** FD-24, FD-31, FD-32 · **Migration:** none
+**Risk:** std · **Depends on:** FD-24, FD-32, FD-34 · **Migration:** none · FD-31's fills are joined by FD-111
+(PM consult 14)
 
 **Task.** Today, the page every staff member lands on (spec §6.11 "Today", G9; the design's `desktop-light/01-today.png`).
 It shows:
@@ -5639,7 +5641,8 @@ export interface TodayBooking { conversation_id: number; at: IsoTime; patient_na
   visit: { appointment_id: string; label: string; type_label: string } | null; rescheduled: boolean; via: string | null /* its label */ }
 export interface TodayCallback extends CallbackView { patient_name: string | null; team_name: string }
 export interface TodayGap { start: LocalTime; end: LocalTime; minutes: number; block_kind: BlockKind;
-  fill: { id: number; state: FillState; offers_out: number } | null }
+  fill: { id: number; state: 'offering' | 'filled' | 'unfilled' /* FD-31's FillState; FD-111 names it */;
+          offers_out: number } | null }
 export interface TodayOpenTime { minutes: number; providers: { provider_id: string; name: string; minutes: number; gaps: TodayGap[] }[] }
 export interface TodayResponse {
   now: IsoTime; date: LocalDate; since: IsoTime;                     // the window runs from the last closing to now
@@ -5698,7 +5701,8 @@ export function todayFor(deps: AppDeps, user: SessionUser, signal?: AbortSignal)
   - Call `forRole('pms')` → `get_availability { from: date, to: date }`, with a 5-second timeout tied to the request.
   - Then compute FD-28's `openChairTime(free, date, { rules: getSchedulingRules(db), profile, now })`.
   - Providers are named from FD-18's `crm_providers`. `minutes` is the sum.
-  - A gap's `fill` is the fill from FD-31's `listOpenFills(db, date)` for that provider whose time lies inside the gap; `offers_out` counts its `sent` offers.
+  - A gap's `fill` is null in FD-35. FD-111 sets it from FD-31's `listOpenFills(db, date)`: the fill for that provider
+    whose time lies inside the gap, with `offers_out` counting its `sent` offers (PM consult 14).
   - No pms connector → `{ ok: false, code: 'no_pms' }`. A connector error → its code. Either way, every other section still answers, with status 200.
 - **Callbacks.** FD-32's `listCallbacks(db, date, profile)`, with the patient's name from the mirror and the team's name.
 - **Logs** carry the route, the status and milliseconds only.
@@ -5755,7 +5759,8 @@ export function todayFor(deps: AppDeps, user: SessionUser, signal?: AbortSignal)
   - › "via reads as the scenario's title, the card's title or the fixed reason"
 - `today/routes.test.ts` runs the real app, with FD-7's harness and the Dentrix module, and FD-18's mirror synced:
   - › "GET /api/today answers every section for a seeded day"
-  - › "open chair time is Dentrix's free time today with each gap's fill"
+  - › "open chair time is Dentrix's free time today, by provider and gap" (each gap's fill null; FD-111 adds the fill,
+    PM consult 14)
   - › "without a pms connector open time is no_pms and the rest still answers"
   - › "any signed-in user can read it and the signed-out get 401"
   - › "demo time moves the date and the window"
@@ -5765,7 +5770,7 @@ export function todayFor(deps: AppDeps, user: SessionUser, signal?: AbortSignal)
   - › "tile lines leave out zero parts"
   - › "greeting and since label by the practice clock (yesterday, a weekday, today)"
   - › "2h 10m from minutes"
-- **Manual:** screenshots at 1280 and 390 px, light and dark, of a seeded day with a money handoff, an assistant booking, a fill on offer and a booked callback. Save them in `.agents/FD-35/screens/`.
+- **Manual:** screenshots at 1280 and 390 px, light and dark, of a seeded day with a money handoff, an assistant booking and a booked callback; the fill on offer is FD-111's (PM consult 14). Save them in `.agents/FD-35/screens/`.
 
 **File map.**
 - FD-24: `inbox/queries.ts` (the item mapping) and `contracts/inbox.ts`.
@@ -5775,7 +5780,8 @@ export function todayFor(deps: AppDeps, user: SessionUser, signal?: AbortSignal)
 - FD-30: scenarios.
 - FD-27: `assistant/guardrails/cards.ts`.
 - FD-28: `scheduling/openTime.ts` and the rules.
-- FD-31: `waitlist/fill.ts` (`listOpenFills`).
+- FD-31: none in FD-35. Its `visit_booked` events are counted by `via` alone, and FD-111 reads `listOpenFills` (PM
+  consult 14).
 - FD-32: `callbacks/book.ts` and its route.
 - FD-18: `crm/read.ts` and `crm_providers`.
 - FD-12: `forRole`.
@@ -5916,7 +5922,8 @@ Only the language model is replaced, by a script. This task's tests, its manual 
   - run every `plants/*.plants.json` through FD-27's runner, and expect every plant caught;
   - save the output to `.agents/FD-36/milestone-gate.log`.
   
-  M3a is done when the gate and the manual run are both green.
+  M3a is done when the gate and the manual run are both green. The milestone gate runs on main once FD-36, FD-31,
+  FD-110 and FD-111 have all merged (PM consult 14).
 
 **Acceptance tests.** In `tests/e2e/demo1.test.ts`:
 - › "a cleaning request is booked into a hygienist's column"
@@ -6560,6 +6567,9 @@ subject, so nothing is sent, booked or saved outside this task's tables. Run his
 per run. No design screen: follow the Playground's look (`desktop-light/22-ai-playground.png`).
 A replay runs on an unsaved subject, so it carries FD-110's limits: a records request after a dry verify answers
 `needs_dob`, a same-turn verify is not booked in code, and a typed media tag is acknowledged (PM consult 12).
+A case's patient is set where the case is saved, by a signed-in user, audited as `patient.view` as FD-34's session is;
+a run builds its subject from the stored case with FD-34's `playerConversation`, never from request input (PM consult
+14, FD-30's m3).
 
 **Files.**
 - Create: `server/migrations/019_test_suites.sql`; in `server/src/suites/`, each with a test: `store.ts`, `check.ts`
@@ -16637,6 +16647,11 @@ Cross-task facts found while writing the contracts above; each goes into the nam
     FD-31 holds its own offers off a message no turn has answered; FD-44 is the next sender, so FD-109 lands before it.
   - Files: `assistant/engine.ts` and its test; `gate/gate.ts`, `rules.ts` and their tests; `gate/scan.test.ts` if the
     new send path is pinned. Never at the same time as FD-93 if either touches the other's files.
+  - (PM consult 14, FD-30's review 2b.) With FD-30's own plant 16 (a deferred START's resubscribe sent before the 911,
+    on a Sunday), the 911 is not sent at all (`engine.test.ts:1258` catches it). FD-109 names the gate rule that holds
+    it back, and its emergency send goes out whichever is sent first: › "a START and an emergency in one message on a
+    Sunday: the 911 goes out, whichever is sent first", red with plant 16
+    (`.agents/FD-30/review-scratch/own-plants-2b.json`).
 - **FD-110** (PM consult 11, from FD-34's hand-back, Q2). M3a, std, after FD-30 and FD-34, no migration; FD-36 does not
   wait for it.
   - On a subject with a negative id, FD-30's dry run reads rule 8's greeting (`assistantSpokeBefore`) and rule 6's last
@@ -16655,3 +16670,19 @@ Cross-task facts found while writing the contracts above; each goes into the nam
     their tests. Never at the same time as FD-109 or FD-93 if either touches `engine.ts`.
   - Out of scope, accepted as dry-run limits (PM consult 12): `recordsConfirmed` (identity.ts), `completeInCode`'s tier,
     `mediaTurn`.
+  - (PM consult 14) Also FD-30's review 2b m1, test only: `engine.test.ts` › "an error inside the opt-out branch's
+    follow ends the turn failed, with the front-office hand-off" (`engine.ts` L639 → `fail()`), red with FD-30's own
+    plant 18.
+- **FD-111** (PM consult 14, split from FD-35 so that Today does not wait for FD-31). M3a, std, after FD-31 and FD-35,
+  no migration. FD-36 does not wait for it; the M3a milestone gate does.
+  - FD-35 ships each open-time gap with `fill: null`. FD-111 sets it from FD-31's `listOpenFills(db, date)`: the fill
+    for that provider whose `[start, end)` lies inside the gap, with `offers_out` counting its `sent` offers, else
+    null. `contracts/today.ts`'s spelled-out fill state becomes FD-31's `FillState`.
+  - Tests: `today/routes.test.ts` › "open chair time carries each gap's waitlist fill" (a real `startFill` on the
+    mock's freed time gives `offering` with its offers out; a YES gives `filled`); `today/queries.test.ts` › "a
+    booking through FD-31's fill counts in from_waitlist" (FD-31's own booking path writes the `via` and actor
+    FD-35 counts).
+  - Manual: screenshots at 1280 and 390 px, light and dark, of Open chair time with a fill on offer, in
+    `.agents/FD-111/screens/`; the live check presses `GET /api/today` with a fill on offer.
+  - Files: FD-35's open-time code in `server/src/today/` and its tests, and `server/src/contracts/today.ts`. Never
+    `waitlist/*`.
