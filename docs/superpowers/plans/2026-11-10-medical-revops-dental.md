@@ -5345,8 +5345,11 @@ export function seedAtlanticInstall(db: Db): SeedReport;   // FD-6's report, as 
   - `steps` are numbered, plain-English instructions to the model, at most 1200 characters:
     - one question to the patient at a time;
     - each `@action` comes from FD-29's catalog;
-    - every action the table names appears in the steps;
-    - no price, diagnosis, coverage promise or staff name used as the speaker.
+    - the steps name exactly the actions the table names, in the order the table gives them, and no other (PM
+      consult 13);
+    - no price, diagnosis, coverage promise or staff name used as the speaker;
+    - a `human` scenario's steps name no action: FD-30's engine hands it to its team before any tool loop, so the
+      model never reads them (PM consult 13).
   - `find_slots` types come from the PMS contract's `AppointmentType`.
 
 | key | title | policy | team | priority | holding | completes_with | the steps cover |
@@ -5354,15 +5357,15 @@ export function seedAtlanticInstall(db: Db): SeedReport;   // FD-6's report, as 
 | running_late | Running late | auto | front_office | normal | — | — | thank them; `@add_note` with how late they expect to be; if they want to move the visit, `@get_patient_overview`, `@find_slots`, `@reschedule_visit` |
 | cancellation_fill | Cancellation → fill the gap | auto | front_office | normal | — | cancel_visit | `@get_patient_overview`; confirm which visit; `@cancel_visit` with their reason; offer a new time (`@find_slots`, `@book_slot`) |
 | new_patient_intake | New patient intake | auto | front_office | normal | — | book_slot | first name, last name, date of birth one at a time; `@register_new_patient`; `@find_slots` type `new_patient_exam`; `@book_slot` |
-| recall_reply | Recall reply | auto | front_office | normal | — | book_slot | they are answering a recall reminder; `@find_slots` type `prophy` (`perio_maint` when the overview shows it); `@book_slot` |
+| recall_reply | Recall reply | auto | front_office | normal | — | book_slot | they are answering a recall reminder; `@get_patient_overview`; `@find_slots` type `perio_maint` when the overview shows periodontal maintenance, else `prophy`; `@book_slot` |
 | call_if_earlier | "Call me if earlier opens" | auto | front_office | normal | — | add_to_waitlist | `@get_patient_overview`; `@add_to_waitlist` with the visit's type and the days or times they prefer |
 | reschedule | Reschedule | auto | front_office | normal | — | reschedule_visit | `@get_patient_overview`; `@find_slots` for the same type; `@reschedule_visit` |
 | hours_faq | Hours, location and FAQ | auto | front_office | low | — | — | answer from the practice facts in the instructions; anything else → `@hand_off` to front_office |
-| insurance_question | Insurance question | auto | billing | normal | — | — | `@check_insurance_participation`; say only whether we are in network; anything else → `@hand_off` to billing |
+| insurance_question | Insurance question | auto | billing | normal | — | — | `@check_insurance_participation` (not in network: ask once for the name on the card; plan types but no yes or no: ask PPO or HMO; check again); say only whether we are in network; still unclear, or anything else → `@hand_off` to billing |
 | referral_question | Referral question | auto | front_office | normal | — | — | how referrals work, from the instructions; a referral's status → `@hand_off` to front_office |
 | treatment_followup | Treatment follow-up | auto | front_office | normal | — | book_slot | `@get_patient_overview`; offer to schedule the pending treatment (`@find_slots`, `@book_slot`); cost or insurance as the reason → `@hand_off` to billing |
-| emergency_broken_tooth | Emergency or broken tooth | auto | clinical | high | — | book_slot | never diagnose; ask what happened, then about pain, swelling and bleeding, one at a time; `@find_slots` type `emergency`; `@book_slot`; `@add_note` with what they reported |
-| records_request | Records or x-rays request | draft | front_office | normal | — | create_records_request | last name and date of birth; `@verify_identity`; records, x-rays or both, and where to send them; `@create_records_request` |
+| emergency_broken_tooth | Emergency or broken tooth | auto | clinical | high | — | book_slot | never diagnose; ask what happened, then about pain, swelling and bleeding, one at a time; `@add_note` with what they reported; `@find_slots` type `emergency`; `@book_slot` |
+| records_request | Records or x-rays request | draft | front_office | normal | — | create_records_request | last name and date of birth; `@verify_identity` (not verified → `@hand_off` to front_office); records, x-rays or both, and where to send them; `@create_records_request` |
 | post_op_checkin | Post-op check-in | draft | clinical | normal | — | — | ask how they are feeling; general after-care questions from the after-care instructions; worse pain, swelling, fever or bleeding → `@hand_off` to clinical |
 | balance_reply | Balance reply | human | billing | normal | money_holding | — | staff answer; one line |
 | cost_financing | Cost and financing | human | billing | normal | money_holding | — | staff answer; one line |
@@ -5386,7 +5389,7 @@ export function seedAtlanticInstall(db: Db): SeedReport;   // FD-6's report, as 
 - › "every seeded scenario is valid and names its actions":
   - `ScenarioInput` parses each one;
   - `actionsIn(steps)` are all FD-29 actions;
-  - the table's actions are included.
+  - the steps name exactly the table's actions, in the table's order (PM consult 13).
 - › "no scenario's steps trip detectOutbound" (`humanName` `Benita`).
 - › "the greetings are word for word".
 - › "only the atlantic profile seeds": `INSTALL_PROFILE=none` gives no teams, no scenarios and FD-30's neutral assistant.
@@ -5394,6 +5397,9 @@ export function seedAtlanticInstall(db: Db): SeedReport;   // FD-6's report, as 
   - `cancellation_fill` is auto and enabled;
   - `openSlots` for billing at 08:00 on a Monday gives 09:00 and 09:15;
   - at 16:30 it gives the next weekday's 09:00 and 09:15.
+- › "callback hours that name a team the seed did not write roll the whole install back": with a `biling` team added
+  to `ATLANTIC_CALLBACK_HOURS` (restored in `finally`), `seedInstallProfile(db, 'atlantic')` throws `ZodError` and
+  writes nothing, staff included (PM consult 13).
 
 **File map.**
 - FD-6's `seed/atlantic.ts` (`seedAtlanticStaff`, the staff emails) and its boot call in `main.ts`.
@@ -5853,8 +5859,8 @@ Only the language model is replaced, by a script. This task's tests, its manual 
   - The patient texts "I broke a tooth".
   - The script classifies `emergency_broken_tooth` and asks, one reply at a time, what happened, then about pain,
     swelling and bleeding. The patient answers each.
-  - The script then calls `find_slots { type: 'emergency' }`, `book_slot` with the first slot and `add_note`, and
-    confirms.
+  - The script then calls `add_note`, then `find_slots { type: 'emergency' }`, then `book_slot` with the first slot,
+    and confirms (FD-33's step order, PM consult 13).
   - Assert:
     - the first emergency slot is the start of today's `emergency_reserve` block for a dentist;
     - the book shows the visit there, type emergency;
