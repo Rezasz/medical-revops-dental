@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M4 (workflows) under way; M3b done; M3a's manual run waits on the LLM key
-next: FD-58, FD-123, FD-124 implement ‖ FD-51, FD-56 review ‖ close: FD-55 (gate 46), then FD-125 ‖ plan amendments (consult 34)
-tests: main 02bbac3 green (full gate 45 on b4b9837, FD-49's close, the same code tree) · server 1938 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 537
-updated: 2026-11-13 00:22 +04
+next: FD-58, FD-123, FD-124 implement ‖ FD-51, FD-56 review ‖ FD-125 at the next free slot
+tests: main a15ee15 green (full gate 46 on 6691500, FD-55's close, the same code tree) · server 1960 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 537
+updated: 2026-11-13 00:31 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -27,8 +27,8 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
 `<stage>-handback.md`; the implement stage drops the prefix.
-- **Main is green: full gate 45 passed at 00:21** on `b4b9837`, FD-49's close, whose code tree main `02bbac3` has
-  (server 1938 passed | 3 todo, tests 8, web 537).
+- **Main is green: full gate 46 passed at 00:30** on `6691500`, FD-55's close, whose code tree main `a15ee15` has
+  (server 1960 passed | 3 todo, tests 8, web 537).
 - **In flight** (5 slots: FD-58, FD-123, FD-124 implementing; FD-51's and FD-56's reviews):
   - **FD-58** (full Today without the huddle, Pause all outreach, demo time controls): implementer, sonnet, high,
     from `3feb688` at 00:08 (`abe301cb6b861b985`) → `report.md`.
@@ -40,9 +40,9 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
     waits on it.
   - **FD-124** (load-proof the slow tests; PM consult 34): implementer, sonnet, high, from `01a79f0` at 00:16
     (`a8a51d3de49f0fd50`) → `report.md`. Its review: reviewer, sonnet, medium, scoped.
-  - **FD-55** (prior authorization: AHCCCS and VA): CHANGES REQUIRED 00:01 (21/21 plants); F2 → consult 34. Fix 1
-    done 00:11 (2 commits to `b90136d`; F1's ready tests red first; gate server 1854 | 3 todo, tests 8, web 328).
-    Merge-only (std): main merged in at `6691500` (00:22, clean); close gate 46 from 00:22 → `close-gate.log`.
+  - **FD-125** (exception patient labels; PM consult 34): ready since FD-55's merge (00:30); implementer, sonnet,
+    high, from main at the next free slot that no running stage's next stage takes. Its review: reviewer, sonnet,
+    high, with plants.
   - **FD-56** (referrals, and Preview's null branch): DONE 23:52 (5 commits to `fc72122`; gate server 1854 | 3 todo,
     tests 8, web 423); open items 1-3 (Sheet at 768-1100 px, a test never red, `live.ts` counts) → the review, then
     the PM. Review from 23:54: reviewer, sonnet, high (`a5614bdeb62041e35`) → `review.md`.
@@ -65,7 +65,7 @@ reading the charter, `state.md`, `decisions.md` and the last consult file.
   archive, the "Moved" sections of 2026-11-11 01:46 and 2026-11-12 04:23, 05:55, 06:34, 22:30, 23:17 and 23:55.
   - 2026-11-12, each on its close gate, which stands as that full gate: FD-46 `618636a` (23:37; 42).
   - 2026-11-13, the same: FD-48 `3feb688` (00:07; 43; runs 1 and 2 lost to load), FD-121 `01a79f0` (00:15; 44),
-    FD-49 `02bbac3` (00:21; 45).
+    FD-49 `02bbac3` (00:21; 45), FD-55 `a15ee15` (00:30; 46).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -187,7 +187,7 @@ speed, suite speed).
 | FD-52 | Treatment list, AR aging and weekly summary | todo | | |
 | FD-53 | Mock eligibility, payer portals and referral network | done | 2026-11-10 09:58 | 2026-11-10 10:40 |
 | FD-54 | Exception engine and eligibility | done | 2026-11-12 06:00 | 2026-11-12 07:27 |
-| FD-55 | Prior authorization: AHCCCS and VA | review | 2026-11-12 22:50 | |
+| FD-55 | Prior authorization: AHCCCS and VA | done | 2026-11-12 22:50 | 2026-11-13 00:30 |
 | FD-56 | Referrals | active | 2026-11-12 23:17 | |
 | FD-57 | Records requests, unsigned notes, approval queues | done | 2026-11-12 07:28 | 2026-11-12 22:16 |
 | FD-58 | Full Today, Pause all outreach, demo time controls | active | 2026-11-13 00:08 | |
