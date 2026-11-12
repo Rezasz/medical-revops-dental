@@ -13,6 +13,11 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-12 06:13
+From HANDOFF's Decisions (superseded by PM consult 28: 6 slots from FD-44's merge):
+- 2026-11-12 02:45 · Agents hit the account's weekly limit at 19:43, so build slots step back from 6 to 5 (the
+  user's 18:56 rule). The user, 02:43: "move ahead": the stopped agents resume from their saved context.
+
 ## Moved 2026-11-12 05:55
 From HANDOFF's Merged list at FD-43's merge:
 - **Merged.** Each merged task is done in Tasks, and its merge commit's body has its report and gate. Merges up to
