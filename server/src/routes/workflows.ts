@@ -11,6 +11,7 @@ import {
   RUN_STATES,
   TEMPLATE_FIELDS,
   type AudienceInfo,
+  type CadenceKind,
   type CadenceSettings,
   type ConversationActor,
   type PatternSettings,
@@ -30,7 +31,7 @@ import { PATTERN_ENGINES } from '../workflows/engines.js';
 import { cadenceLive, resultsSince, runRow, workflowCounts } from '../workflows/live.js';
 import { checkPreviewToken, previewCadence, unavailableFields } from '../workflows/preview.js';
 import { getRun, pauseRun, resumeRun, stopRun, type RunRaw } from '../workflows/runs.js';
-import { archiveWorkflow, checkSettings, getWorkflow, insertWorkflow, keyFor, listWorkflows, saveSettings, setStatus } from '../workflows/store.js';
+import { archiveWorkflow, checkName, checkSettings, getWorkflow, insertWorkflow, keyFor, listWorkflows, saveSettings, setStatus } from '../workflows/store.js';
 import { checkCadenceSettings, SettingsError } from '../workflows/templates.js';
 import { audienceInfo, cadenceSettingsSchema, WorkflowError, type AudienceDef, type WorkflowRecord } from '../workflows/types.js';
 
@@ -212,10 +213,13 @@ export async function workflowRoutes(app: FastifyInstance, deps: AppDeps): Promi
     if (!body.success) return invalid(reply, body.error);
     const { from } = body.data;
     // `from` is audited as the source's stored key, never as the request's string.
-    let shape: { pattern: WorkflowRecord['pattern']; kind: WorkflowRecord['kind']; description: string; settings: unknown; from: string };
+    let shape: { pattern: 'cadence'; kind: CadenceKind; description: string; settings: unknown; from: string };
     if (from !== null) {
       const source = live(from);
       if (!source) return sendError(reply, 404, 'not_found');
+      // Only a cadence is copied: an exception or report workflow is one code-defined check keyed by its own key, so a
+      // copy would run nothing, and it has no kind for the new key (PM consult 28).
+      if (source.pattern !== 'cadence' || source.kind === null) return sendError(reply, 400, 'invalid_request', 'invalid: from');
       const description = (db.prepare('SELECT description FROM workflows WHERE id = ?').pluck().get(source.id) as string) ?? '';
       shape = { pattern: source.pattern, kind: source.kind, description, settings: source.settings, from: source.key };
     } else {
@@ -234,9 +238,11 @@ export async function workflowRoutes(app: FastifyInstance, deps: AppDeps): Promi
       const wf = write(db, () => {
         // A copy is checked as a blank is: what is saved is always valid settings.
         const settings = checkSettings(db, shape.pattern, shape.settings, { audiences: audiences() });
+        checkName(body.data.name);
+        // The key is the kind's next number, never the name: the name is a display field only.
         const created = insertWorkflow(
           db,
-          { key: keyFor(db, body.data.name), name: body.data.name, description: shape.description, pattern: shape.pattern, kind: shape.kind, status: 'off', seeded: false, banner: null },
+          { key: keyFor(db, shape.kind), name: body.data.name, description: shape.description, pattern: shape.pattern, kind: shape.kind, status: 'off', seeded: false, banner: null },
           settings,
           actorOf(req.user),
           deps.log,
@@ -259,6 +265,8 @@ export async function workflowRoutes(app: FastifyInstance, deps: AppDeps): Promi
       const result = write(db, (): WorkflowRecord | string => {
         const wf = live(req.params.key);
         if (!wf) throw new WorkflowError('not_found');
+        // A rename takes create's rule, or create-then-rename would get round it.
+        if (newName !== undefined) checkName(newName);
         if (wf.pattern === 'cadence') {
           const { settings, audience } = checkCadenceSettings(db, raw, audiences());
           if (wf.status === 'on') {

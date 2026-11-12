@@ -112,7 +112,7 @@ export interface PreviewMember {
   step_id: string;
   channel: 'sms' | 'email' | 'task';
   message: string | null;
-  /** 'opted_out' when the gate will refuse `channel` and the engine skip the step (then `message` is null) */
+  /** 'opted_out' only when every contact is opted out (then `message` is null); enrolment leaves such a member out, so in practice null. An opted-out channel falls to the other, and `channel` is that one */
   skipped: 'opted_out' | null;
   due_at: IsoTime;
 }

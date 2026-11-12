@@ -184,15 +184,8 @@
   {
     "id": "name-digit-run-reaches-the-audit-answers-500",
     "file": "server/src/workflows/store.ts",
-    "find": "  if (DIGIT_RUN.test(base)) throw new SettingsError([{ path: 'name', code: 'digit_run' }]);",
-    "replace": "  if (DIGIT_RUN.test(base) && base.length < 0) throw new SettingsError([{ path: 'name', code: 'digit_run' }]);",
-    "test": "server/src/routes/workflows.test.ts"
-  },
-  {
-    "id": "blank-not-reserved-a-workflow-keyed-blank-audits-as-a-blank-create",
-    "file": "server/src/workflows/store.ts",
-    "find": "const RESERVED_KEYS: readonly string[] = ['audiences', 'runs', 'blank'];",
-    "replace": "const RESERVED_KEYS: readonly string[] = ['audiences', 'runs'];",
+    "find": "  if (DIGIT_RUN.test(name)) throw new SettingsError([{ path: 'name', code: 'digit_run' }]);",
+    "replace": "  if (DIGIT_RUN.test(name) && name.length < 0) throw new SettingsError([{ path: 'name', code: 'digit_run' }]);",
     "test": "server/src/routes/workflows.test.ts"
   },
   {
@@ -210,10 +203,87 @@
     "test": "server/src/routes/workflows.test.ts"
   },
   {
-    "id": "preview-shows-the-first-open-channel-not-the-engines",
+    "id": "fd119-1-key-from-name",
+    "file": "server/src/routes/workflows.ts",
+    "find": "          { key: keyFor(db, shape.kind), name: body.data.name,",
+    "replace": "          { key: keyFor(db, body.data.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') as CadenceKind), name: body.data.name,",
+    "test": "server/src/routes/workflows.test.ts"
+  },
+  {
+    "id": "fd119-2-from-any-pattern",
+    "file": "server/src/routes/workflows.ts",
+    "find": "      if (source.pattern !== 'cadence' || source.kind === null) return sendError(reply, 400, 'invalid_request', 'invalid: from');\n",
+    "replace": "",
+    "test": "server/src/routes/workflows.test.ts"
+  },
+  {
+    "id": "fd119-3-key-reused",
+    "file": "server/src/workflows/store.ts",
+    "find": "RESERVED_KEYS.includes(k) || db.prepare('SELECT 1 FROM workflows WHERE key = ?').get(k) !== undefined;",
+    "replace": "RESERVED_KEYS.includes(k) || db.prepare(\"SELECT 1 FROM workflows WHERE key = ? AND status != 'archived'\").get(k) !== undefined;",
+    "test": "server/src/routes/workflows.test.ts"
+  },
+  {
+    "id": "fd119-4-send-ignores-optout",
+    "file": "server/src/workflows/cadence.ts",
+    "find": "  const { contacts, listed, language, first_name, blocked } = resolveContacts(db, run, channelOf(step));\n",
+    "replace": "  const { listed: contacts, listed, language, first_name, blocked } = resolveContacts(db, run, channelOf(step));\n",
+    "test": "server/src/workflows/cadence.test.ts"
+  },
+  {
+    "id": "fd119-5-preview-own-resolver",
     "file": "server/src/workflows/preview.ts",
-    "find": "    const first = contacts[0];",
-    "replace": "    const first = contacts.find((c) => !isOptedOut(db, c.channel, c.address));",
+    "find": "    const { contacts, language, blocked } = resolveContacts(db, run, channelOf(step));\n",
+    "replace": "    const { listed: contacts, language, blocked } = resolveContacts(db, run, channelOf(step));\n",
     "test": "server/src/workflows/preview.test.ts"
+  },
+  {
+    "id": "fd119-6-all-opted-out-no-address",
+    "file": "server/src/workflows/runs.ts",
+    "find": "  const blocked = contacts.length > 0 ? null : found.contacts.length > 0 ? 'opted_out' : 'no_address';\n",
+    "replace": "  const blocked = contacts.length > 0 ? null : 'no_address';\n",
+    "test": "server/src/workflows/cadence.test.ts"
+  },
+  {
+    "id": "fd119-7-resumed-skip-says-no-channel",
+    "file": "server/src/workflows/cadence.ts",
+    "find": "    c.settle(resume, 'skipped', { reason: 'no_address' });\n",
+    "replace": "    c.settle(resume, 'skipped', { reason: 'no_channel' });\n",
+    "test": "server/src/workflows/cadence.test.ts"
+  },
+  {
+    "id": "fd119-8-rename-skips-digit-run",
+    "file": "server/src/routes/workflows.ts",
+    "find": "        if (newName !== undefined) checkName(newName);\n",
+    "replace": "        if (newName === undefined) checkName('');\n",
+    "test": "server/src/routes/workflows.test.ts"
+  },
+  {
+    "id": "fd119-9-conversation-ignores-linked-flag",
+    "file": "server/src/workflows/runs.ts",
+    "find": "    const linked = ok && c.patient_id !== null ? getCrmPatient(db, c.patient_id) : null;\n",
+    "replace": "    const linked = ok && c.patient_id !== null && false ? getCrmPatient(db, c.patient_id) : null;\n",
+    "test": "server/src/workflows/cadence.test.ts"
+  },
+  {
+    "id": "fd119-10-seed-keyed-recall-2",
+    "file": "server/src/workflows/seeds.ts",
+    "find": "export const WORKFLOW_SEEDS: readonly WorkflowSeed[] = [",
+    "replace": "export const WORKFLOW_SEEDS: readonly WorkflowSeed[] = [\n  { key: 'recall_2', name: 'Recall', description: '', pattern: 'cadence', kind: 'recall', settings: {}, on_in_atlantic: false, banner: null } as WorkflowSeed,",
+    "test": "server/src/routes/workflows.test.ts"
+  },
+  {
+    "id": "fd119-11-linked-flag-reads-sms-for-every-thread",
+    "file": "server/src/workflows/runs.ts",
+    "find": "    const flagOff = linked !== null && !(c?.channel === 'sms' ? linked.contact_sms : linked.contact_email);\n",
+    "replace": "    const flagOff = linked !== null && !linked.contact_sms;\n",
+    "test": "server/src/workflows/cadence.test.ts"
+  },
+  {
+    "id": "fd119-12-resumed-skip-never-advances",
+    "file": "server/src/workflows/cadence.ts",
+    "find": "    c.settle(resume, 'skipped', { reason: 'no_address' });\n    c.advance(false);\n",
+    "replace": "    c.settle(resume, 'skipped', { reason: 'no_address' });\n",
+    "test": "server/src/workflows/cadence.test.ts"
   }
 ]

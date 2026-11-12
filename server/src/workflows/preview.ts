@@ -6,12 +6,11 @@
 import { createHash, createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
 import type { CadenceSettings, PreviewMember, WorkflowPreview } from '../contracts.js';
 import type { AppDeps } from '../deps.js';
-import { isOptedOut } from '../gate/optOut.js';
 import { parseSettingsKey } from '../integrations/crypto.js';
 import { realNowMs } from '../lib/clock.js';
 import { channelOf, enrolment } from './cadence.js';
 import { patientName } from './live.js';
-import { contactsFor } from './runs.js';
+import { resolveContacts } from './runs.js';
 import { practiceValues, stepBody } from './templates.js';
 import { cadenceSettingsSchema, type AudienceDef, type WorkflowRecord } from './types.js';
 
@@ -78,10 +77,11 @@ export function previewCadence(deps: AppDeps, wf: WorkflowRecord, settings: Cade
     const name = member.patient_id !== null ? patientName(db, member.patient_id) : null;
     if (!step || step.kind === 'task') return { patient_id: member.patient_id, name, step_id: start.step_id, channel: 'task', message: null, skipped: null, due_at };
     const run = { subject_kind: audience.subject, patient_id: member.patient_id, conversation_id: member.conversation_id };
-    const { contacts, language } = contactsFor(db, run, channelOf(step));
-    // As the engine: the first contact is sent on; the gate refuses it when opted out, and the engine skips the step.
+    // The engine's own resolver: the step goes on its first contact, an opted-out channel having fallen to the other.
+    const { contacts, language, blocked } = resolveContacts(db, run, channelOf(step));
     const first = contacts[0];
-    const skipped = first !== undefined && isOptedOut(db, first.channel, first.address) ? 'opted_out' : null;
+    // Only when every contact is opted out, which enrolment already leaves out.
+    const skipped = blocked === 'opted_out' ? 'opted_out' : null;
     const message = skipped ? null : stepBody(step, language ?? member.language, { ...values, first_name: member.first_name ?? '' });
     return { patient_id: member.patient_id, name, step_id: start.step_id, channel: first?.channel ?? 'sms', message, skipped, due_at };
   });

@@ -28,13 +28,13 @@ import {
   checkAttribution,
   checkRunExits,
   claimDue,
-  contactsFor,
   doneSteps,
   exitRun,
   getRun,
   lastInboundFor,
   practiceDay,
   releaseRun,
+  resolveContacts,
   startRun,
   type Contact,
   type RunRaw,
@@ -84,11 +84,10 @@ export function enrolment(db: Db, wf: Cadence, audience: AudienceDef, now: Date)
       }
       if (sendStep) {
         const run = { subject_kind: audience.subject, patient_id: m.patient_id, conversation_id: m.conversation_id };
-        const { contacts } = contactsFor(db, run, channelOf(sendStep));
-        if (contacts.length === 0) return 'no_address';
-        const open = contacts.filter((c) => !isOptedOut(db, c.channel, c.address));
-        if (open.length === 0) return 'opted_out';
-        const first = open[0] as Contact;
+        // The resolver's first contact is the one the engine sends on, so the assistant_off check reads that thread.
+        const { contacts, blocked } = resolveContacts(db, run, channelOf(sendStep));
+        if (blocked) return blocked;
+        const first = contacts[0] as Contact;
         if ((thread.get(first.channel, first.address) as { assistant: string } | undefined)?.assistant === 'off') return 'assistant_off';
       }
       if (m.patient_id !== null) {
@@ -304,17 +303,27 @@ async function runStep(deps: AppDeps, wf: Cadence, audience: AudienceDef, runId:
     releaseRun(db, run.id);
     return 'released';
   }
-  const { contacts, language, first_name } = contactsFor(db, run, channelOf(step));
-  // A resumed row keeps its channel first; the other follows.
-  const ordered = resume ? [...contacts.filter((x) => x.channel === resume.channel), ...contacts.filter((x) => x.channel !== resume.channel)] : contacts;
+  const { contacts, listed, language, first_name, blocked } = resolveContacts(db, run, channelOf(step));
+  // A resumed row keeps its channel first, even one opted out since: its client_ref gets the gate's first decision, or
+  // the gate's opted_out answer. The resolver's others follow.
+  const again = resume ? listed.find((x) => x.channel === resume.channel) : undefined;
+  const ordered = again ? [again, ...contacts.filter((x) => x.channel !== again.channel)] : contacts;
   if (ordered.length === 0) {
-    c.exit('no_address');
+    c.exit(blocked ?? 'no_address');
+    return 'ok';
+  }
+  if (resume && !again) {
+    // The mirror no longer offers the resumed row's channel (its flag off, or its address gone). Its client_ref cannot
+    // be replayed on another channel, and the first attempt may already have gone out, so the step is skipped before
+    // the tick counts a send. no_address is enrolment's and the exit's word for that state; opted_out is the gate's list.
+    c.settle(resume, 'skipped', { reason: 'no_address' });
+    c.advance(false);
     return 'ok';
   }
   budget.sends -= 1;
   for (let i = 0; i < ordered.length; i += 1) {
     const contact = ordered[i] as Contact;
-    const row = i === 0 && resume && resume.channel === contact.channel ? resume : c.insertRow(attempt, contact.channel);
+    const row = i === 0 && resume && again ? resume : c.insertRow(attempt, contact.channel);
     attempt = row.attempt + 1;
     const decision = await sendOn(c, contact, row, language, first_name, signal);
     if (decision === 'field_error' || (typeof decision === 'object' && decision.outcome === 'failed')) {

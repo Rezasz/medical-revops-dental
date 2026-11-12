@@ -119,26 +119,32 @@ describe('the audience preview', () => {
     expect(checkPreviewToken(key, 'wf_a', settings, token)).toBe('stale');
   });
 
-  it('a step goes on the channel the engine takes, and shows as skipped when the gate will refuse it as opted out', () => {
+  it('a step shows the channel the engine will use: an opted-out channel falls to the other', () => {
     setClockForTests(() => NOW.getTime());
     made = makeDeps();
     const { deps } = made;
     const db = deps.db;
-    // SMS opted out, email allowed: the engine tries SMS first (brief decision 8), the gate answers opted_out and the
-    // step is skipped. Preferring email puts email first. Nothing opted out: SMS.
+    // On the gate's opt-out list while the mirror still allows the channel (no sync yet): the engine sends on the other
+    // channel (PM consult 28, ruling 4), so the preview shows that one, never a skip.
     addCrmPatient(db, { id: 'p_m1_sms_out', phone: '+16025550161', email: 'p.m1@example.com', recall_due: TODAY });
     addCrmPatient(db, { id: 'p_m2_prefers_email', phone: '+16025550162', email: 'p.m2@example.com', preferred_channel: 'email', recall_due: TODAY });
     addCrmPatient(db, { id: 'p_m3_open', phone: '+16025550163', email: 'p.m3@example.com', recall_due: TODAY });
-    for (const phone of ['+16025550161', '+16025550162']) {
-      db.prepare("INSERT INTO channel_opt_outs (channel, address, opted_out_at) VALUES ('sms', ?, '2026-11-01T00:00:00.000Z')").run(phone);
-    }
+    addCrmPatient(db, { id: 'p_m4_email_out', phone: '+16025550164', email: 'p.m4@example.com', recall_due: TODAY });
+    const out = db.prepare("INSERT INTO channel_opt_outs (channel, address, opted_out_at) VALUES (?, ?, '2026-11-01T00:00:00.000Z')");
+    out.run('sms', '+16025550161');
+    out.run('sms', '+16025550162');
+    out.run('email', 'p.m4@example.com');
     const wf = insertWorkflow(db, { key: 'wf_ch', name: 'Channels', description: '', pattern: 'cadence', kind: 'recall', status: 'off', seeded: false, banner: null }, testCadence(), { kind: 'system' });
-    const shown = (channel: 'preferred' | 'sms') =>
-      previewCadence(deps, wf, testCadence({ steps: [{ ...step(), channel }] }), testAudience(), NOW).first_batch.map((m) => [m.patient_id, m.channel, m.skipped, m.message !== null]);
-    const SKIPPED_SMS = ['p_m1_sms_out', 'sms', 'opted_out', false];
-    const OPEN_SMS = ['p_m3_open', 'sms', null, true];
-    expect(shown('preferred')).toEqual([SKIPPED_SMS, ['p_m2_prefers_email', 'email', null, true], OPEN_SMS]);
-    expect(shown('sms')).toEqual([SKIPPED_SMS, ['p_m2_prefers_email', 'sms', 'opted_out', false], OPEN_SMS]);
+    const shown = (channel: 'preferred' | 'sms' | 'email') => {
+      const p = previewCadence(deps, wf, testCadence({ steps: [{ ...step(), channel }] }), testAudience(), NOW);
+      expect(p.excluded, channel).toMatchObject({ opted_out: 0, no_address: 0 });
+      return p.first_batch.map((m) => [m.patient_id, m.channel, m.skipped, m.message !== null]);
+    };
+    const M1 = ['p_m1_sms_out', 'email', null, true];
+    const M2 = ['p_m2_prefers_email', 'email', null, true];
+    expect(shown('preferred')).toEqual([M1, M2, ['p_m3_open', 'sms', null, true], ['p_m4_email_out', 'sms', null, true]]);
+    expect(shown('sms')).toEqual([M1, M2, ['p_m3_open', 'sms', null, true], ['p_m4_email_out', 'sms', null, true]]);
+    expect(shown('email')).toEqual([M1, M2, ['p_m3_open', 'email', null, true], ['p_m4_email_out', 'sms', null, true]]);
   });
 
   it('a token with the spare bits of its last character changed is refused, as any altered token is', () => {

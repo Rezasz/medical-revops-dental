@@ -13,9 +13,10 @@ import { setClockForTests } from '../lib/clock.js';
 import { zonedInstant } from '../lib/time.js';
 import { startMocks, type RunningMocks } from '../mocks/harness.js';
 import { listMockMessages, messagingModule } from '../mocks/messaging/module.js';
+import { enrolment } from './cadence.js';
 import { pauseRun, resumeRun } from './runs.js';
 import { createScheduler } from './scheduler.js';
-import { insertWorkflow, saveSettings } from './store.js';
+import { getWorkflow, insertWorkflow, saveSettings } from './store.js';
 import type { AudienceDef } from './types.js';
 
 const phx = (date: string, time: string): number => zonedInstant(date, time, PRACTICE_TIME_ZONE).getTime();
@@ -78,6 +79,10 @@ function workflow(r: Rig, key: string, settings: CadenceSettings, kind: 'recall'
 }
 
 const sms = (r: Rig): { to: string; body: string }[] => listMockMessages(r.mocks.ctx, { channel: 'sms' }).filter((m) => m.direction === 'outbound');
+const emails = (r: Rig): { to: string; body: string }[] => listMockMessages(r.mocks.ctx, { channel: 'email' }).filter((m) => m.direction === 'outbound');
+const optOut = (r: Rig, channel: 'sms' | 'email', address: string): void => {
+  r.db.prepare("INSERT INTO channel_opt_outs (channel, address, opted_out_at) VALUES (?, ?, '2026-11-01T00:00:00.000Z')").run(channel, address);
+};
 const runOf = (r: Rig, subject: string) =>
   r.db.prepare('SELECT * FROM workflow_runs WHERE subject_id = ? ORDER BY id DESC LIMIT 1').get(subject) as Record<string, unknown>;
 const stepsOf = (r: Rig, subject: string) =>
@@ -123,6 +128,21 @@ describe('the cadence engine', () => {
     expect(sms(r)).toHaveLength(1);
     expect(stepsOf(r, 'p_crash')).toEqual([{ step_id: 's1', attempt: 1, outcome: 'sent', reason: null, channel: 'sms' }]);
     expect(r.db.prepare('SELECT COUNT(*) FROM send_log WHERE client_ref = ?').pluck().get(`wf:${run.id}:s1:1`)).toBe(1);
+  });
+
+  it('a crash after the gate sent, then an SMS opt-out: the resumed row replays its own client_ref and email is never sent', async () => {
+    const r = await rig();
+    const phone = patient(r, 'p_crash_out', { email: 'p.crash.out@example.com', contact_email: true });
+    workflow(r, 'wf_crash', two());
+    await r.deps.scheduler.tick();
+    r.db.prepare("UPDATE workflow_run_steps SET outcome = 'claimed', message_id = NULL").run();
+    r.db.prepare("UPDATE workflow_runs SET next_step_id = 's1', last_step_id = NULL, last_offset = NULL, next_due_at = ?, last_sent_at = NULL").run(new Date(clockMs).toISOString());
+    // The patient texts STOP before the engine comes back: the step already went out, so nothing falls to email.
+    optOut(r, 'sms', phone);
+    await r.deps.scheduler.tick();
+    expect([sms(r).length, emails(r).length]).toEqual([1, 0]);
+    expect(stepsOf(r, 'p_crash_out')).toEqual([{ step_id: 's1', attempt: 1, outcome: 'sent', reason: null, channel: 'sms' }]);
+    expect(runOf(r, 'p_crash_out').next_step_id).toBe('s2');
   });
 
   it('outside the window or while paused nothing sends and nothing is skipped; tasks still open', async () => {
@@ -209,14 +229,21 @@ describe('the cadence engine', () => {
     expect([runOf(r, 'p_smsonly').state, runOf(r, 'p_smsonly').exit_reason]).toEqual(['exited', 'no_address']);
     db.prepare("UPDATE workflow_runs SET state = 'exited' WHERE state = 'active'").run();
 
-    // opted_out on one channel with another left: the step is skipped.
-    const r2 = await rig();
+    // opted_out from the gate, for an opt-out written between resolving the channel and sending (the backstop): the
+    // row is blocked and the step skipped with another channel left, or the run exits opted_out with none.
+    const between = new Map<string, () => void>();
+    const r2 = await rig({ audience: { fieldValues: async (_d, run) => (between.get(run.patient_id ?? '')?.(), between.delete(run.patient_id ?? ''), {}) } });
     const optPhone = patient(r2, 'p_opt', { email: 'p.opt@example.com', contact_email: true });
-    r2.db.prepare("INSERT INTO channel_opt_outs (channel, address, opted_out_at) VALUES ('sms', ?, '2026-11-01T00:00:00.000Z')").run(optPhone);
+    const allPhone = patient(r2, 'p_opt_all', { email: 'p.opt.all@example.com', contact_email: true });
+    between.set('p_opt', () => optOut(r2, 'sms', optPhone));
+    between.set('p_opt_all', () => (optOut(r2, 'sms', allPhone), optOut(r2, 'email', 'p.opt.all@example.com')));
     workflow(r2, 'wf_o', two());
     await r2.deps.scheduler.tick();
     expect(stepsOf(r2, 'p_opt')).toEqual([{ step_id: 's1', attempt: 1, outcome: 'blocked', reason: 'opted_out', channel: 'sms' }]);
     expect(runOf(r2, 'p_opt').next_step_id).toBe('s2');
+    expect(stepsOf(r2, 'p_opt_all')).toEqual([{ step_id: 's1', attempt: 1, outcome: 'blocked', reason: 'opted_out', channel: 'sms' }]);
+    expect([runOf(r2, 'p_opt_all').state, runOf(r2, 'p_opt_all').exit_reason]).toEqual(['exited', 'opted_out']);
+    expect([sms(r2), emails(r2)]).toEqual([[], []]);
 
     // paused and outside_window at the gate: defer to next_window_at (attempt + 1 next time).
     const r3 = await rig({ audience: { fieldValues: async () => (onField?.(), {}) } });
@@ -369,6 +396,49 @@ describe('the cadence engine', () => {
     expect(sms(r).map((m) => m.to)).toEqual([off]);
   });
 
+  it('an SMS opt-out the mirror has not caught up with falls to email: a preferred and an sms step each send one email', async () => {
+    for (const channel of ['preferred', 'sms'] as const) {
+      const r = await rig();
+      // On the gate's SMS list; the mirror still says contact_sms (no sync yet) and allows email.
+      const phone = patient(r, `p_sms_out_${channel}`, { email: `p.sms.out.${channel}@example.com`, contact_email: true, contact_sms: true });
+      optOut(r, 'sms', phone);
+      workflow(r, 'wf_fall', testCadence({ steps: [msg('s1', 0, { channel })] }));
+      await r.deps.scheduler.tick();
+      expect([sms(r).length, emails(r).map((m) => m.to)], channel).toEqual([0, [`p.sms.out.${channel}@example.com`]]);
+      expect(stepsOf(r, `p_sms_out_${channel}`), channel).toEqual([{ step_id: 's1', attempt: 1, outcome: 'sent', reason: null, channel: 'email' }]);
+    }
+  });
+
+  it('an email opt-out falls to SMS: an email step sends one SMS', async () => {
+    const r = await rig();
+    const phone = patient(r, 'p_email_out', { email: 'p.email.out@example.com', contact_email: true });
+    optOut(r, 'email', 'p.email.out@example.com');
+    workflow(r, 'wf_fall', testCadence({ steps: [msg('s1', 0, { channel: 'email', subject: 'Your cleaning' })] }));
+    await r.deps.scheduler.tick();
+    expect([sms(r).map((m) => m.to), emails(r).length]).toEqual([[phone], 0]);
+    expect(stepsOf(r, 'p_email_out')).toEqual([{ step_id: 's1', attempt: 1, outcome: 'sent', reason: null, channel: 'sms' }]);
+  });
+
+  it('every channel opted out: enrolment leaves the patient out, and a run already active exits opted_out with nothing sent', async () => {
+    const r = await rig({ at: phx(TODAY, '06:00') }); // the window is closed: enrolment runs, nothing sends
+    const activePhone = patient(r, 'p_all_active', { email: 'p.all.active@example.com', contact_email: true });
+    const newPhone = patient(r, 'p_all_new', { email: 'p.all.new@example.com', contact_email: true });
+    optOut(r, 'sms', newPhone);
+    optOut(r, 'email', 'p.all.new@example.com');
+    workflow(r, 'wf_all', testCadence({ steps: [msg('s1', 0, { channel: 'preferred' })] }));
+    await r.deps.scheduler.tick();
+    expect([runOf(r, 'p_all_active').state, runOf(r, 'p_all_new')]).toEqual(['active', undefined]);
+    // Both of the active patient's channels opt out before the step is due.
+    optOut(r, 'sms', activePhone);
+    optOut(r, 'email', 'p.all.active@example.com');
+    const wf = getWorkflow(r.db, 'wf_all') as Parameters<typeof enrolment>[1];
+    expect(enrolment(r.db, wf, r.aud, new Date(clockMs)).excluded).toMatchObject({ opted_out: 1, no_address: 0 });
+    clockMs = phx(TODAY, '10:00');
+    await r.deps.scheduler.tick();
+    expect([runOf(r, 'p_all_active').state, runOf(r, 'p_all_active').exit_reason]).toEqual(['exited', 'opted_out']);
+    expect([sms(r), emails(r), stepsOf(r, 'p_all_active')]).toEqual([[], [], []]);
+  });
+
   it('a step still unsent 14 days after it first fell due is skipped as stale, never sent', async () => {
     const r = await rig();
     patient(r, 'p_stale');
@@ -449,5 +519,127 @@ describe('the cadence engine', () => {
     r.aud.state.goals.set('p_attr', { ref: 'appt_attr', at: new Date(clockMs).toISOString() });
     await r.deps.scheduler.tick();
     expect([run().goal, run().goal_ref, run().exit_reason]).toEqual(['booked', 'appt_attr', 'replied']);
+  });
+
+  it('the assistant_off check reads the contact the engine sends on: an SMS opt-out moves it to the email thread', async () => {
+    const r = await rig();
+    const phone = patient(r, 'p_off_email', { email: 'p.off.email@example.com', contact_email: true });
+    optOut(r, 'sms', phone);
+    // Staff turned the assistant off on the patient's email thread, the one the step now falls to.
+    const { conversation } = openPatientConversation(r.db, { channel: 'email', address: 'p.off.email@example.com', patient_id: 'p_off_email' }, { kind: 'system' });
+    r.db.prepare("UPDATE conversations SET assistant = 'off' WHERE id = ?").run(conversation.id);
+    workflow(r, 'wf_off', testCadence({ steps: [msg('s1', 0, { channel: 'preferred' })] }));
+    const wf = getWorkflow(r.db, 'wf_off') as Parameters<typeof enrolment>[1];
+    expect(enrolment(r.db, wf, r.aud, new Date(clockMs)).excluded).toMatchObject({ assistant_off: 1, opted_out: 0 });
+    await r.deps.scheduler.tick();
+    expect([runOf(r, 'p_off_email'), sms(r), emails(r)]).toEqual([undefined, [], []]);
+  });
+
+  it('a crash after the gate sent, then the mirror drops that channel: the resumed row is settled once, never re-inserted', async () => {
+    for (const drop of ['contact flag off', 'address removed'] as const) {
+      const r = await rig();
+      const id = drop === 'contact flag off' ? 'p_crash_flag' : 'p_crash_addr';
+      patient(r, id, { email: `${id.replace(/_/g, '.')}@example.com`, contact_email: true });
+      workflow(r, 'wf_crash', two());
+      await r.deps.scheduler.tick();
+      r.db.prepare("UPDATE workflow_run_steps SET outcome = 'claimed', message_id = NULL").run();
+      r.db.prepare("UPDATE workflow_runs SET next_step_id = 's1', last_step_id = NULL, last_offset = NULL, next_due_at = ?, last_sent_at = NULL").run(new Date(clockMs).toISOString());
+      // A sync before the engine comes back: the patient's SMS is no longer allowed by the mirror.
+      r.db.prepare(drop === 'contact flag off' ? 'UPDATE crm_patients SET contact_sms = 0 WHERE id = ?' : 'UPDATE crm_patients SET phone = NULL WHERE id = ?').run(id);
+      // The skip spends none of the tick's sends.
+      expect((await r.deps.scheduler.tick()).sends, drop).toBe(0);
+      await r.deps.scheduler.tick();
+      expect(r.log.text().split('\n').filter((l) => l.includes('workflow step failed')), drop).toEqual([]);
+      const rows = stepsOf(r, id) as { step_id: string; attempt: number; outcome: string; reason: string | null }[];
+      expect(rows.filter((x) => x.outcome === 'claimed'), drop).toEqual([]);
+      expect(new Set(rows.map((x) => `${x.step_id}:${x.attempt}`)).size, drop).toBe(rows.length);
+      // Nothing more on the channel the mirror no longer allows.
+      expect(sms(r).length, drop).toBe(1);
+      // Settled once, as skipped, with enrolment's word for a channel the mirror no longer offers; never moved to email.
+      expect(rows.map((x) => [x.step_id, x.attempt, x.outcome, x.reason]), drop).toEqual([['s1', 1, 'skipped', 'no_address']]);
+      expect(emails(r), drop).toEqual([]);
+    }
+  });
+
+  it('a conversation subject linked to a patient whose mirror has its channel off is never sent on; the run exits as a patient subject with no channel does', async () => {
+    const r = await rig();
+    const convs = new Set<number>();
+    const cAud: AudienceDef = {
+      ...testAudience({ key: 'conv_aud', kind: 'speed_to_lead', subject: 'conversation', goal: null }),
+      members: (db) =>
+        (db.prepare("SELECT id, patient_id FROM conversations WHERE kind = 'patient' ORDER BY id").all() as { id: number; patient_id: string | null }[])
+          .filter((c) => convs.has(c.id))
+          .map((c) => ({ subject_id: `c_${c.id}`, patient_id: c.patient_id, conversation_id: c.id, audience_ref: 'lead', anchor: TODAY, rank: 0, first_name: null, language: 'en' })),
+      stillMatches: () => true,
+      goalMet: () => null,
+    };
+    r.deps.scheduler = createScheduler(r.deps, { audiences: [cAud] });
+    const thread = (address: string, patientId: string | null): string => {
+      const { conversation } = openPatientConversation(r.db, { channel: 'sms', address, patient_id: patientId }, { kind: 'system' });
+      convs.add(conversation.id);
+      return `c_${conversation.id}`;
+    };
+    addCrmPatient(r.db, { id: 'q_off', phone: '+14805550161', email: 'q.off@example.com', contact_sms: false, contact_email: true, recall_due: null });
+    addCrmPatient(r.db, { id: 'q_on', phone: '+14805550162', contact_sms: true, contact_email: false, recall_due: null });
+    addCrmPatient(r.db, { id: 'q_late', phone: '+14805550163', email: 'q.late@example.com', contact_sms: false, contact_email: true, recall_due: null });
+    const linkedOff = thread('+14805550161', 'q_off');
+    const linkedOn = thread('+14805550162', 'q_on');
+    const unlinked = thread('+14805550164', null);
+    const late = thread('+14805550163', null);
+    const settings = testCadence({ steps: [msg('s1', 0, { template: 'It is time for your cleaning at {practice_name}. Reply to book, or STOP to opt out.' })], exit_on: [], audience: { key: 'conv_aud', params: { days: 30 } } });
+    insertWorkflow(r.db, { key: 'wf_conv', name: 'wf_conv', description: '', pattern: 'cadence', kind: 'speed_to_lead', status: 'on', seeded: false, banner: null }, settings, { kind: 'system' });
+    const wf = getWorkflow(r.db, 'wf_conv') as Parameters<typeof enrolment>[1];
+    // Linked from the start: enrolment leaves it out, as it leaves out a patient with no usable channel.
+    expect(enrolment(r.db, wf, cAud, new Date(clockMs)).excluded).toMatchObject({ no_address: 1, opted_out: 0 });
+    setOutreachPaused(r.db, true);
+    await r.deps.scheduler.tick(); // enrols the others; nothing is sent while paused
+    // The late thread is linked after enrolment to a patient whose mirror has SMS off (a STOP written in Dentrix).
+    r.db.prepare('UPDATE conversations SET patient_id = ? WHERE id = ?').run('q_late', Number(late.slice(2)));
+    setOutreachPaused(r.db, false);
+    await r.deps.scheduler.tick();
+    expect(sms(r).map((m) => m.to).sort()).toEqual(['+14805550162', '+14805550164']);
+    expect(emails(r)).toEqual([]);
+    expect(runOf(r, linkedOff)).toBeUndefined();
+    expect([runOf(r, late).state, runOf(r, late).exit_reason, stepsOf(r, late)]).toEqual(['exited', 'no_address', []]);
+    expect([runOf(r, linkedOn).state, runOf(r, unlinked).state]).toEqual(['completed', 'completed']);
+  });
+
+  it('an email conversation linked to a patient whose mirror has email off is never sent on, whatever the SMS flag says', async () => {
+    const r = await rig();
+    const convs = new Set<number>();
+    const cAud: AudienceDef = {
+      ...testAudience({ key: 'conv_aud', kind: 'speed_to_lead', subject: 'conversation', goal: null }),
+      members: (db) =>
+        (db.prepare("SELECT id, patient_id FROM conversations WHERE kind = 'patient' ORDER BY id").all() as { id: number; patient_id: string | null }[])
+          .filter((c) => convs.has(c.id))
+          .map((c) => ({ subject_id: `c_${c.id}`, patient_id: c.patient_id, conversation_id: c.id, audience_ref: 'lead', anchor: TODAY, rank: 0, first_name: null, language: 'en' })),
+      stillMatches: () => true,
+      goalMet: () => null,
+    };
+    r.deps.scheduler = createScheduler(r.deps, { audiences: [cAud] });
+    // SMS allowed, email off: the email thread must not be written to.
+    addCrmPatient(r.db, { id: 'q_mail_off', phone: '+14805550171', email: 'q.mail.off@example.com', contact_sms: true, contact_email: false, recall_due: null });
+    const { conversation } = openPatientConversation(r.db, { channel: 'email', address: 'q.mail.off@example.com', patient_id: 'q_mail_off' }, { kind: 'system' });
+    convs.add(conversation.id);
+    const settings = testCadence({ steps: [msg('s1', 0, { channel: 'email', subject: 'Your first visit', template: 'It is time to book at {practice_name}. Reply to book, or STOP to opt out.' })], exit_on: [], audience: { key: 'conv_aud', params: { days: 30 } } });
+    insertWorkflow(r.db, { key: 'wf_conv_mail', name: 'wf_conv_mail', description: '', pattern: 'cadence', kind: 'speed_to_lead', status: 'on', seeded: false, banner: null }, settings, { kind: 'system' });
+    const wf = getWorkflow(r.db, 'wf_conv_mail') as Parameters<typeof enrolment>[1];
+    expect(enrolment(r.db, wf, cAud, new Date(clockMs)).excluded).toMatchObject({ no_address: 1, opted_out: 0 });
+    await r.deps.scheduler.tick();
+    expect([emails(r), sms(r), runOf(r, `c_${conversation.id}`)]).toEqual([[], [], undefined]);
+  });
+
+  it('a resumed step skipped because the mirror dropped its channel moves the run on to the next step', async () => {
+    const r = await rig();
+    patient(r, 'p_crash_next', { email: 'p.crash.next@example.com', contact_email: true });
+    workflow(r, 'wf_crash', two());
+    await r.deps.scheduler.tick();
+    r.db.prepare("UPDATE workflow_run_steps SET outcome = 'claimed', message_id = NULL").run();
+    r.db.prepare("UPDATE workflow_runs SET next_step_id = 's1', last_step_id = NULL, last_offset = NULL, next_due_at = ?, last_sent_at = NULL").run(new Date(clockMs).toISOString());
+    r.db.prepare("UPDATE crm_patients SET contact_sms = 0 WHERE id = 'p_crash_next'").run();
+    await r.deps.scheduler.tick();
+    const run = runOf(r, 'p_crash_next');
+    expect([run.state, run.last_step_id, run.next_step_id, run.claimed_by]).toEqual(['active', 's1', 's2', null]);
+    expect(Date.parse(run.next_due_at as string)).toBeGreaterThan(clockMs);
   });
 });

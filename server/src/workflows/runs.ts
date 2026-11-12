@@ -48,9 +48,10 @@ export interface Contact {
 }
 
 /**
- * The channels a run may use, in order: the step's channel first (`preferred` is email when the mirror says email, else
- * sms), then the other. A channel whose contact flag is off or that has no address is left out; never WhatsApp. A
- * conversation subject uses its own conversation's channel and address. `language` is the mirror's.
+ * The channels the mirror allows, in order: the step's channel first (`preferred` is email when the mirror says email,
+ * else sms), then the other. A channel whose contact flag is off or that has no address is left out; never WhatsApp. A
+ * conversation subject uses its own conversation's channel and address. `language` is the mirror's. The opt-out list
+ * is applied by resolveContacts, which is what enrolment, the send and the preview call.
  */
 export function contactsFor(
   db: Db,
@@ -60,9 +61,16 @@ export function contactsFor(
   const patient = run.patient_id !== null ? getCrmPatient(db, run.patient_id) : null;
   const named = { language: patient?.preferred_language ?? null, first_name: patient?.first_name ?? null };
   if (run.subject_kind === 'conversation') {
-    const c = db.prepare('SELECT channel, address FROM conversations WHERE id = ?').get(run.conversation_id) as { channel: string | null; address: string | null } | undefined;
+    const c = db.prepare('SELECT channel, address, patient_id FROM conversations WHERE id = ?').get(run.conversation_id) as
+      | { channel: string | null; address: string | null; patient_id: string | null }
+      | undefined;
     const ok = c !== undefined && c.address !== null && (c.channel === 'sms' || c.channel === 'email');
-    return { contacts: ok ? [{ channel: c.channel as SendChannel, address: c.address as string }] : [], ...named };
+    // A thread linked to a patient (read now: it may have been linked since enrolment) honours that patient's flag for
+    // its own channel, as a patient subject does; it never moves to the other channel.
+    const linked = ok && c.patient_id !== null ? getCrmPatient(db, c.patient_id) : null;
+    const flagOff = linked !== null && !(c?.channel === 'sms' ? linked.contact_sms : linked.contact_email);
+    const contacts: Contact[] = ok && !flagOff ? [{ channel: c.channel as SendChannel, address: c.address as string }] : [];
+    return { contacts, ...named };
   }
   if (!patient) return { contacts: [], ...named };
   const first: SendChannel = stepChannel === 'preferred' ? (patient.preferred_channel === 'email' ? 'email' : 'sms') : stepChannel;
@@ -84,10 +92,32 @@ export function lastInboundFor(db: Db, run: Pick<RunRecord, 'subject_kind' | 'pa
   return (db.prepare("SELECT MAX(last_inbound_at) FROM conversations WHERE kind = 'patient' AND patient_id = ?").pluck().get(run.patient_id) as IsoTime | null) ?? null;
 }
 
+export interface Resolved {
+  /** The contacts a step may use, in order: `contactsFor`'s, less every address on its channel's opt-out list. */
+  contacts: Contact[];
+  /** `contactsFor`'s list before the opt-out list: only a resumed row's own channel is taken from it. */
+  listed: Contact[];
+  language: string | null;
+  first_name: string | null;
+  /** Why no contact is left: `opted_out` when the patient had some and every one is opted out, else `no_address`. */
+  blocked: 'no_address' | 'opted_out' | null;
+}
+
+/**
+ * The one channel resolver (PM consult 28, ruling 4): enrolment, the send and the preview all call it, so the three
+ * cannot disagree. An address on FD-16's opt-out list falls to the other channel, as a contact flag that is off does.
+ * The gate stays the backstop for an opt-out written between this and the send.
+ */
+export function resolveContacts(db: Db, run: Pick<RunRecord, 'subject_kind' | 'patient_id' | 'conversation_id'>, stepChannel: 'sms' | 'email' | 'preferred'): Resolved {
+  const found = contactsFor(db, run, stepChannel);
+  const contacts = found.contacts.filter((c) => !isOptedOut(db, c.channel, c.address));
+  const blocked = contacts.length > 0 ? null : found.contacts.length > 0 ? 'opted_out' : 'no_address';
+  return { contacts, listed: found.contacts, language: found.language, first_name: found.first_name, blocked };
+}
+
 /** Every usable channel opted out (FD-16's isOptedOut); false when there is none to opt out of. */
 export function optedOutEverywhere(db: Db, run: Pick<RunRecord, 'subject_kind' | 'patient_id' | 'conversation_id'>): boolean {
-  const { contacts } = contactsFor(db, run, 'preferred');
-  return contacts.length > 0 && contacts.every((c) => isOptedOut(db, c.channel, c.address));
+  return resolveContacts(db, run, 'preferred').blocked === 'opted_out';
 }
 
 // ───────────── enrolment and the claim ─────────────

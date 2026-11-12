@@ -6,6 +6,7 @@ import { setOutreachPaused } from '../gate/gate.js';
 import { setClockForTests } from '../lib/clock.js';
 import { zonedInstant } from '../lib/time.js';
 import { createScheduler } from '../workflows/scheduler.js';
+import { WORKFLOW_SEEDS } from '../workflows/seeds.js';
 import { insertWorkflow, seedWorkflows } from '../workflows/store.js';
 
 const TODAY = '2026-11-10'; // a Tuesday
@@ -195,27 +196,27 @@ describe('the workflows API', () => {
     const blank = await r.call('POST', '/api/workflows', r.admin, { name: 'Spring recall', from: null, audience_key: 'test_recall' });
     expect(blank.status).toBe(200);
     const made = blank.body.workflow as WorkflowDetail & { settings: CadenceSettings };
-    expect([made.key, made.status, made.pattern, made.kind, made.version, made.seeded]).toEqual(['spring_recall', 'off', 'cadence', 'recall', 1, false]);
+    expect([made.key, made.name, made.status, made.pattern, made.kind, made.version, made.seeded]).toEqual(['recall_2', 'Spring recall', 'off', 'cadence', 'recall', 1, false]);
     expect(made.settings.steps).toEqual([{ id: 's1', timing: { day: 0 }, kind: 'message', channel: 'sms', template: expect.stringContaining('STOP') }]);
     expect(made.settings.audience).toEqual({ key: 'test_recall', params: { days: 30 } });
     expect(made.updated_by).toBe('Oriel Quast');
-    // A copy keeps its source's settings and cap; a clashing name takes _2.
+    // A copy keeps its source's settings and cap; the same name is no clash, since the key is the kind's next number.
     workflow(r, 'wf_source', testCadence({ daily_cap: 7 }));
     const copy = await r.call('POST', '/api/workflows', r.owner, { name: 'Spring recall', from: 'wf_source' });
     expect(copy.status).toBe(200);
     const copied = copy.body.workflow as WorkflowDetail & { settings: CadenceSettings };
-    expect([copied.key, copied.status, copied.settings.daily_cap, copied.updated_by]).toEqual(['spring_recall_2', 'off', 7, 'Owner']);
-    expect(caps(r)).toEqual({ spring_recall: 50, wf_source: 7, spring_recall_2: 7 });
+    expect([copied.key, copied.name, copied.status, copied.settings.daily_cap, copied.updated_by]).toEqual(['recall_3', 'Spring recall', 'off', 7, 'Owner']);
+    expect(caps(r)).toEqual({ recall_2: 50, wf_source: 7, recall_3: 7 });
     expect((await r.call('POST', '/api/workflows', r.admin, { name: 'Nope', from: null, audience_key: 'no_such' })).body).toEqual({ error: 'invalid_request', message: 'invalid: audience_key' });
     expect((await r.call('POST', '/api/workflows', r.admin, { name: 'Nope', from: 'no_such' })).status).toBe(404);
 
     // Archive: its runs stop, and it reads as gone.
-    const src = r.t.db.prepare("SELECT id FROM workflows WHERE key = 'spring_recall_2'").pluck().get() as number;
+    const src = r.t.db.prepare("SELECT id FROM workflows WHERE key = 'recall_3'").pluck().get() as number;
     const run = runFor(r, src, 'p_arch');
-    expect((await r.call('POST', '/api/workflows/spring_recall_2/archive', r.admin)).body).toEqual({ ok: true });
+    expect((await r.call('POST', '/api/workflows/recall_3/archive', r.admin)).body).toEqual({ ok: true });
     expect(r.t.db.prepare('SELECT state, exit_reason FROM workflow_runs WHERE id = ?').get(run)).toEqual({ state: 'exited', exit_reason: 'stopped' });
-    expect((await r.call('GET', '/api/workflows/spring_recall_2', r.admin)).status).toBe(404);
-    expect(((await r.call('GET', '/api/workflows', r.member)).body.workflows as { key: string }[]).map((w) => w.key)).toEqual(['spring_recall', 'wf_source']);
+    expect((await r.call('GET', '/api/workflows/recall_3', r.admin)).status).toBe(404);
+    expect(((await r.call('GET', '/api/workflows', r.member)).body.workflows as { key: string }[]).map((w) => w.key)).toEqual(['recall_2', 'wf_source']);
 
     // A seeded workflow can be switched off but not archived.
     seedWorkflows(r.t.db, 'atlantic', [{ key: 'seed_recall', name: 'Seeded recall', description: 'A seed.', pattern: 'cadence', kind: 'recall', settings: testCadence(), on_in_atlantic: true, banner: 'Seeded' }], {
@@ -226,7 +227,7 @@ describe('the workflows API', () => {
     expect((await r.call('POST', '/api/workflows/seed_recall/archive', r.admin)).body).toEqual({ error: 'seeded' });
   });
 
-  it('create refuses a name whose key would hold seven digits in a row, and writes nothing', async () => {
+  it('create refuses a name holding seven digits in a row, and writes nothing', async () => {
     const r = await rig();
     workflow(r, 'wf_src');
     const written = (): number[] =>
@@ -243,23 +244,115 @@ describe('the workflows API', () => {
     expect(written()).toEqual(before);
     // Six digits are an ordinary name.
     const six = await r.call('POST', '/api/workflows', r.admin, { name: 'Recall 602555', from: null, audience_key: 'test_recall' });
-    expect([six.status, (six.body.workflow as WorkflowDetail).key]).toEqual([200, 'recall_602555']);
+    expect([six.status, (six.body.workflow as WorkflowDetail).key]).toEqual([200, 'recall_2']);
+  });
+
+  it('a rename refuses a name holding seven digits in a row, as create does, and writes nothing', async () => {
+    const r = await rig();
+    workflow(r, 'wf_ren');
+    const stored = (): unknown => r.t.db.prepare("SELECT name, version, updated_at FROM workflows WHERE key = 'wf_ren'").get();
+    const written = (): number[] =>
+      ['workflows', 'workflow_versions', "audit_log WHERE action LIKE 'workflow.%'"].map((t) => r.t.db.prepare(`SELECT COUNT(*) FROM ${t}`).pluck().get() as number);
+    const before = [stored(), written()];
+    const res = await r.call('PUT', '/api/workflows/wf_ren', r.admin, { name: 'Recall 6025550123', settings: testCadence() });
+    expect([res.status, res.body]).toEqual([400, { error: 'invalid_settings', issues: [{ path: 'name', code: 'digit_run' }] }]);
+    expect([stored(), written()]).toEqual(before);
+    // A plain name is an ordinary rename.
+    const ok = await r.call('PUT', '/api/workflows/wf_ren', r.admin, { name: 'Recall reminders', settings: testCadence() });
+    expect([ok.status, (ok.body.workflow as WorkflowDetail).name]).toEqual([200, 'Recall reminders']);
+    expect(r.t.db.prepare("SELECT name FROM workflows WHERE key = 'wf_ren'").pluck().get()).toBe('Recall reminders');
   });
 
   it('create audits a copy as its source’s stored key and a blank as blank; no workflow is keyed blank', async () => {
     const r = await rig();
     workflow(r, 'wf_src');
     const named = await r.call('POST', '/api/workflows', r.admin, { name: 'Blank', from: null, audience_key: 'test_recall' });
-    expect([named.status, (named.body.workflow as WorkflowDetail).key]).toEqual([200, 'blank_2']);
-    await r.call('POST', '/api/workflows', r.admin, { name: 'Copy of blank', from: 'blank_2' });
+    expect([named.status, (named.body.workflow as WorkflowDetail).key]).toEqual([200, 'recall_2']);
+    await r.call('POST', '/api/workflows', r.admin, { name: 'Copy of blank', from: 'recall_2' });
     await r.call('POST', '/api/workflows', r.admin, { name: 'Copy of source', from: 'wf_src' });
     expect(r.t.db.prepare("SELECT COUNT(*) FROM workflows WHERE key = 'blank'").pluck().get()).toBe(0);
     const details = (r.t.db.prepare("SELECT detail FROM audit_log WHERE action = 'workflow.create' ORDER BY id").pluck().all() as string[]).map((d) => JSON.parse(d) as unknown);
     expect(details).toEqual([
-      { key: 'blank_2', from: 'blank' },
-      { key: 'copy_of_blank', from: 'blank_2' },
-      { key: 'copy_of_source', from: 'wf_src' },
+      { key: 'recall_2', from: 'blank' },
+      { key: 'recall_3', from: 'recall_2' },
+      { key: 'recall_4', from: 'wf_src' },
     ]);
+  });
+
+  it('no seed takes a created workflow’s key shape: every seed key fails /_\\d+$/', () => {
+    // seedWorkflows skips a seed whose key a create already took, so a seed keyed <kind>_<digits> could be lost. The list
+    // is read now, so later seeds are checked too. A seed that fails is renamed by its own task; never loosen this.
+    for (const seed of WORKFLOW_SEEDS) expect(seed.key, seed.key).not.toMatch(/_\d+$/);
+  });
+
+  it('a created workflow is keyed <kind>_<n>, from 2 up, never reusing a key any row has held', async () => {
+    const r = await rig();
+    workflow(r, 'wf_src');
+    const create = async (payload: Record<string, unknown>): Promise<unknown> => {
+      const res = await r.call('POST', '/api/workflows', r.admin, payload);
+      return [res.status, (res.body.workflow as WorkflowDetail | undefined)?.key, (res.body.workflow as WorkflowDetail | undefined)?.name];
+    };
+    // Two blank creates from one audience; the name stays a display field.
+    expect(await create({ name: 'Spring recall', from: null, audience_key: 'test_recall' })).toEqual([200, 'recall_2', 'Spring recall']);
+    expect(await create({ name: 'Spring recall', from: null, audience_key: 'test_recall' })).toEqual([200, 'recall_3', 'Spring recall']);
+    // An archived key is never handed out again.
+    expect((await r.call('POST', '/api/workflows/recall_2/archive', r.admin)).body).toEqual({ ok: true });
+    expect(await create({ name: 'Autumn recall', from: null, audience_key: 'test_recall' })).toEqual([200, 'recall_4', 'Autumn recall']);
+    // A copy keeps its source's kind in the key; another audience's kind counts on its own.
+    expect(await create({ name: 'Copy', from: 'wf_src' })).toEqual([200, 'recall_5', 'Copy']);
+    expect(await create({ name: 'Balances', from: null, audience_key: 'test_pay' })).toEqual([200, 'balance_2', 'Balances']);
+    expect(await create({ name: 'Balances again', from: 'balance_2' })).toEqual([200, 'balance_3', 'Balances again']);
+    expect(r.t.db.prepare('SELECT key, kind, status FROM workflows ORDER BY id').all()).toEqual([
+      { key: 'wf_src', kind: 'recall', status: 'off' },
+      { key: 'recall_2', kind: 'recall', status: 'archived' },
+      { key: 'recall_3', kind: 'recall', status: 'off' },
+      { key: 'recall_4', kind: 'recall', status: 'off' },
+      { key: 'recall_5', kind: 'recall', status: 'off' },
+      { key: 'balance_2', kind: 'balance', status: 'off' },
+      { key: 'balance_3', kind: 'balance', status: 'off' },
+    ]);
+  });
+
+  it('a created workflow’s name reaches no audit row and no log line, in any form', async () => {
+    const log = captureLogger();
+    const r = await rig(log);
+    const a = await r.call('POST', '/api/workflows', r.admin, { name: 'Follow up Zephyrine Testperson', from: null, audience_key: 'test_recall' });
+    const b = await r.call('POST', '/api/workflows', r.owner, { name: 'Recall 602 555 0123', from: 'recall_2' });
+    const keyOf = (res: { body: Record<string, unknown> }): string | undefined => (res.body.workflow as WorkflowDetail | undefined)?.key;
+    expect([a.status, keyOf(a), b.status, keyOf(b)]).toEqual([200, 'recall_2', 200, 'recall_3']);
+    // Shown as given, to the people who read workflows.
+    expect(((await r.call('GET', '/api/workflows/recall_2', r.member)).body.workflow as WorkflowDetail).name).toBe('Follow up Zephyrine Testperson');
+    const settings = (a.body.workflow as WorkflowDetail & { settings: CadenceSettings }).settings;
+    await r.call('PUT', '/api/workflows/recall_3', r.admin, { settings: { ...settings, daily_cap: 9 } });
+    await r.call('POST', '/api/workflows/recall_3/archive', r.admin);
+
+    const rows = r.t.db.prepare("SELECT action, target_kind, target_id, detail FROM audit_log WHERE action LIKE 'workflow.%' ORDER BY id").all() as { action: string; target_kind: string; target_id: string; detail: string }[];
+    expect(rows.map((x) => [x.action, `${x.target_kind}:${x.target_id}`])).toEqual([
+      ['workflow.create', 'workflow:recall_2'],
+      ['workflow.create', 'workflow:recall_3'],
+      ['workflow.update', 'workflow:recall_3'],
+      ['workflow.archive', 'workflow:recall_3'],
+    ]);
+    const every = (r.t.db.prepare('SELECT target_kind, target_id, detail FROM audit_log').all() as Record<string, string>[]).map((x) => Object.values(x).join(' ')).join(' ');
+    for (const word of ['zephyrine', 'testperson']) expect(every.toLowerCase(), word).not.toContain(word);
+    expect(every.replace(/\D+/g, ''), 'digits').not.toContain('6025550123');
+    const text = log.text();
+    for (const word of ['zephyrine', 'testperson']) expect(text.toLowerCase(), word).not.toContain(word);
+    expect(text.replace(/\D+/g, ''), 'digits in the log').not.toContain('6025550123');
+  });
+
+  it('create copies only a cadence: from naming an exception or report workflow is 400, and nothing is written', async () => {
+    const r = await rig();
+    insertWorkflow(r.t.db, { key: 'wf_exc', name: 'An exception', description: '', pattern: 'exception', kind: null, status: 'off', seeded: false, banner: null }, {}, { kind: 'system' });
+    insertWorkflow(r.t.db, { key: 'wf_rep', name: 'A report', description: '', pattern: 'report', kind: null, status: 'off', seeded: false, banner: null }, {}, { kind: 'system' });
+    const written = (): number[] =>
+      ['workflows', 'workflow_versions', "audit_log WHERE action LIKE 'workflow.%'"].map((t) => r.t.db.prepare(`SELECT COUNT(*) FROM ${t}`).pluck().get() as number);
+    const before = written();
+    for (const from of ['wf_exc', 'wf_rep']) {
+      const res = await r.call('POST', '/api/workflows', r.admin, { name: 'A copy', from });
+      expect([res.status, res.body], from).toEqual([400, { error: 'invalid_request', message: 'invalid: from' }]);
+    }
+    expect(written()).toEqual(before);
   });
 
   it('an edit cannot move a cadence to an audience of another kind, and the stored workflow is unchanged', async () => {
@@ -280,28 +373,28 @@ describe('the workflows API', () => {
     addCrmPatient(r.t.db, { id: 'p_audit', first_name: 'Velmira', phone: '+16025550194', recall_due: TODAY, contact_email: false });
     const created = await r.call('POST', '/api/workflows', r.admin, { name: 'Audit recall', from: null, audience_key: 'test_recall' });
     const settings = (created.body.workflow as WorkflowDetail & { settings: CadenceSettings }).settings;
-    await r.call('POST', '/api/workflows', r.owner, { name: 'Audit copy', from: 'audit_recall' });
+    await r.call('POST', '/api/workflows', r.owner, { name: 'Audit copy', from: 'recall_2' });
     const edited = { ...settings, daily_cap: 12 };
-    await r.call('PUT', '/api/workflows/audit_recall', r.admin, { settings: edited });
-    const p = await preview(r, 'audit_recall');
-    await r.call('POST', '/api/workflows/audit_recall/status', r.admin, { status: 'on', preview_token: p.token });
-    const wf = r.t.db.prepare("SELECT id FROM workflows WHERE key = 'audit_recall'").pluck().get() as number;
+    await r.call('PUT', '/api/workflows/recall_2', r.admin, { settings: edited });
+    const p = await preview(r, 'recall_2');
+    await r.call('POST', '/api/workflows/recall_2/status', r.admin, { status: 'on', preview_token: p.token });
+    const wf = r.t.db.prepare("SELECT id FROM workflows WHERE key = 'recall_2'").pluck().get() as number;
     const run = runFor(r, wf, 'p_audit');
     await r.call('POST', `/api/workflows/runs/${run}/pause`, r.member);
     await r.call('POST', `/api/workflows/runs/${run}/resume`, r.admin);
     await r.call('POST', `/api/workflows/runs/${run}/stop`, r.member);
-    await r.call('POST', '/api/workflows/audit_recall/archive', r.owner);
+    await r.call('POST', '/api/workflows/recall_2/archive', r.owner);
 
     const rows = r.t.db.prepare("SELECT actor_kind, action, target_kind, target_id, detail FROM audit_log WHERE action LIKE 'workflow.%' ORDER BY id").all() as { actor_kind: string; action: string; target_kind: string; target_id: string; detail: string }[];
     expect(rows.map((x) => ({ ...x, detail: JSON.parse(x.detail) as unknown }))).toEqual([
-      { actor_kind: 'staff', action: 'workflow.create', target_kind: 'workflow', target_id: 'audit_recall', detail: { key: 'audit_recall', from: 'blank' } },
-      { actor_kind: 'break_glass', action: 'workflow.create', target_kind: 'workflow', target_id: 'audit_copy', detail: { key: 'audit_copy', from: 'audit_recall' } },
-      { actor_kind: 'staff', action: 'workflow.update', target_kind: 'workflow', target_id: 'audit_recall', detail: { key: 'audit_recall', version: 2 } },
-      { actor_kind: 'staff', action: 'workflow.status', target_kind: 'workflow', target_id: 'audit_recall', detail: { key: 'audit_recall', to: 'on', count: 1 } },
-      { actor_kind: 'staff', action: 'workflow.run_pause', target_kind: 'run', target_id: String(run), detail: { key: 'audit_recall', run } },
-      { actor_kind: 'staff', action: 'workflow.run_resume', target_kind: 'run', target_id: String(run), detail: { key: 'audit_recall', run } },
-      { actor_kind: 'staff', action: 'workflow.run_stop', target_kind: 'run', target_id: String(run), detail: { key: 'audit_recall', run } },
-      { actor_kind: 'break_glass', action: 'workflow.archive', target_kind: 'workflow', target_id: 'audit_recall', detail: { key: 'audit_recall' } },
+      { actor_kind: 'staff', action: 'workflow.create', target_kind: 'workflow', target_id: 'recall_2', detail: { key: 'recall_2', from: 'blank' } },
+      { actor_kind: 'break_glass', action: 'workflow.create', target_kind: 'workflow', target_id: 'recall_3', detail: { key: 'recall_3', from: 'recall_2' } },
+      { actor_kind: 'staff', action: 'workflow.update', target_kind: 'workflow', target_id: 'recall_2', detail: { key: 'recall_2', version: 2 } },
+      { actor_kind: 'staff', action: 'workflow.status', target_kind: 'workflow', target_id: 'recall_2', detail: { key: 'recall_2', to: 'on', count: 1 } },
+      { actor_kind: 'staff', action: 'workflow.run_pause', target_kind: 'run', target_id: String(run), detail: { key: 'recall_2', run } },
+      { actor_kind: 'staff', action: 'workflow.run_resume', target_kind: 'run', target_id: String(run), detail: { key: 'recall_2', run } },
+      { actor_kind: 'staff', action: 'workflow.run_stop', target_kind: 'run', target_id: String(run), detail: { key: 'recall_2', run } },
+      { actor_kind: 'break_glass', action: 'workflow.archive', target_kind: 'workflow', target_id: 'recall_2', detail: { key: 'recall_2' } },
     ]);
     const all = JSON.stringify(rows);
     for (const secret of [p.token, 'Velmira', '+16025550194', 'cleaning']) expect(all).not.toContain(secret);

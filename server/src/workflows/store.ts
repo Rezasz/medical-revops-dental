@@ -176,29 +176,27 @@ export function insertWorkflow(
   });
 }
 
-/** Seven or more digits in a row read as a phone number to the audit log (audit/index.ts), which refuses them. */
+/**
+ * Seven or more digits in a row read as a phone number (the audit log refuses them, audit/index.ts). The key no longer
+ * comes from the name, but a name is still a stored display field, and one holding a phone number is a patient's
+ * detail in it: refused (SettingsError on `name`).
+ */
 const DIGIT_RUN = /\d{7,}/;
 const RESERVED_KEYS: readonly string[] = ['audiences', 'runs', 'blank'];
 
+export function checkName(name: string): void {
+  if (DIGIT_RUN.test(name)) throw new SettingsError([{ path: 'name', code: 'digit_run' }]);
+}
+
 /**
- * A key from a name: lower-case words joined by _, `_2`, `_3`… on a clash; never `audiences`, `runs` (route segments) or
- * `blank` (what `workflow.create` audits as `from` for a blank create). A name whose key would hold a digit run is
- * refused (SettingsError on `name`), since the key is audited.
+ * A created workflow's key: `<kind>_<n>`, `n` the lowest integer from 2 up that no workflow row holds, archived rows
+ * included, so a key is never handed out twice. It carries no free text: keys reach audit targets and details, request
+ * lines and the reply hint's `via` (PM consult 28). Never `audiences`, `runs` (route segments) or `blank` (what
+ * `workflow.create` audits as `from` for a blank create). Seeds keep their own keys and never come here.
  */
-export function keyFor(db: Db, name: string): string {
-  let base = name
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '')
-    .slice(0, 44)
-    .replace(/_+$/, '');
-  if (!/^[a-z]/.test(base)) base = `wf_${base}`.replace(/_+$/, '');
-  if (base.length < 2) base = 'workflow';
-  if (DIGIT_RUN.test(base)) throw new SettingsError([{ path: 'name', code: 'digit_run' }]);
+export function keyFor(db: Db, kind: CadenceKind): string {
   const taken = (k: string): boolean => RESERVED_KEYS.includes(k) || db.prepare('SELECT 1 FROM workflows WHERE key = ?').get(k) !== undefined;
-  if (!taken(base)) return base;
-  for (let n = 2; ; n += 1) if (!taken(`${base}_${n}`)) return `${base}_${n}`;
+  for (let n = 2; ; n += 1) if (!taken(`${kind}_${n}`)) return `${kind}_${n}`;
 }
 
 export function setStatus(db: Db, key: string, status: 'on' | 'off'): WorkflowRecord {
