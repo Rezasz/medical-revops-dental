@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M4 (workflows) under way; M3b done; M3a's manual run waits on the LLM key
-next: FD-49, FD-121 implement ‖ FD-46, FD-48, FD-118 review
+next: FD-118's close gate ‖ FD-49, FD-55 implement ‖ FD-46, FD-48, FD-121 review
 tests: main 85c2c98 green (full gate 40 on 59412f5, FD-120's close, the same code tree) · server 1832 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 328
-updated: 2026-11-12 22:45 +04
+updated: 2026-11-12 22:50 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -29,20 +29,22 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 `<stage>-handback.md`; the implement stage drops the prefix.
 - **Main is green: full gate 40 passed at 22:35** on `59412f5`, FD-120's close, whose code tree main `85c2c98` has
   (server 1832 passed | 3 todo, tests 8, web 328).
-- **In flight** (5 slots: FD-49 and FD-121 implementing; FD-46's, FD-48's and FD-118's reviews):
+- **In flight** (5 slots: FD-49 and FD-55 implementing; FD-46's, FD-48's and FD-121's reviews; FD-118 closing):
   - **FD-48** (Play the night): DONE 22:20 at `27785dc` (`report.md`; gate green before its last two edits; tests
     after code in steps 3-5); review from 22:21 (reviewer, opus, high; `acaa689eb33a4bf5d`) at the tip, no merge.
-  - **FD-118** (exception card, form, diagram): DONE 22:21 at `90620b7` (`report.md`; consult 31's rulings in; gate
-    green on its 2nd run); review from 22:21 (reviewer, sonnet, high; `a276be7e779c929c0`) at the tip, no merge.
+  - **FD-118** (exception card, form, diagram): APPROVED 22:46 (14/15 plants; ready tests for p12 and p16 at
+    `8f238a4`); main merged in at `f53bd0a`; close gate from 22:49 → full gate 41.
   - **FD-46** (cadence editor, runs view): DONE 22:26 at `0c45f4b` (`report.md`; gate green; its question → consult
     32); review from 22:30 (reviewer, sonnet, high; `a53fb7f2bbab49c63`) at the tip, no merge.
   - **FD-49** (treatment follow-up with reasons): implementer, sonnet, high, from `0ad9b7e` at 22:15;
     `aa8f10df84085674e` → `report.md`.
-  - **FD-121** (waitlist: entries every round, explicit answers, crashed claims, the first sweep): implementer,
-    sonnet, high, from `3b74739` at 22:26 (`a77709b85e437c70e`) → `report.md`.
+  - **FD-121** (waitlist fixes): DONE 22:47 at `81d0877` (`report.md`; gate green; an unasked try/catch at the
+    sweep's start); review from 22:50 (reviewer, sonnet, high; `ac7c562b668281838`) at the tip, no merge.
+  - **FD-55** (prior authorization: AHCCCS and VA): implementer, sonnet, high, from `a3461d5` at 22:50
+    (`afbc4b27b55c34e9c`) → `report.md`.
   - **Queue** (consult 31; briefs in `.agents/FD-<n>/`): a running stage's next first; then the critical path when
     ready: FD-51 (after FD-46, FD-118) > FD-58 (after FD-48, FD-51) > FD-59 (after FD-58) > FD-60 (SEC; after FD-59,
-    FD-121) > FD-62 (after all of M4); then FD-55 > FD-52 (after FD-51, FD-49) > FD-56.
+    FD-121) > FD-62 (after all of M4); then FD-52 (after FD-51, FD-49) > FD-56.
   - Watchdog `b6vms9nyc` (21:28, cap 5 h: restart at 02:28): `bash .agents/watchdog.sh` wakes on a 45-minute
     stall of a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
@@ -164,7 +166,7 @@ speed, suite speed).
 | FD-118 | Exception card, action form and workflow diagram (FD-54's web half) | review | 2026-11-12 07:28 | |
 | FD-119 | Workflow keys with no free text; an opted-out channel falls to the other | done | 2026-11-12 06:00 | 2026-11-12 21:45 |
 | FD-120 | Enrolment admits one run per patient per workflow in a tick; FD-93's two test titles | done | 2026-11-12 21:49 | 2026-11-12 22:35 |
-| FD-121 | Waitlist: approved entries every round, explicit answers after the practice spoke, crashed claims, the first sweep | active | 2026-11-12 22:26 | |
+| FD-121 | Waitlist: approved entries every round, explicit answers after the practice spoke, crashed claims, the first sweep | review | 2026-11-12 22:26 | |
 | FD-94 | Macros | done | 2026-11-12 03:14 | 2026-11-12 03:57 |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | done | 2026-11-12 03:37 | 2026-11-12 05:59 |
 | FD-45 | Workflows pages with live diagrams | done | 2026-11-12 06:00 | 2026-11-12 07:10 |
@@ -177,7 +179,7 @@ speed, suite speed).
 | FD-52 | Treatment list, AR aging and weekly summary | todo | | |
 | FD-53 | Mock eligibility, payer portals and referral network | done | 2026-11-10 09:58 | 2026-11-10 10:40 |
 | FD-54 | Exception engine and eligibility | done | 2026-11-12 06:00 | 2026-11-12 07:27 |
-| FD-55 | Prior authorization: AHCCCS and VA | todo | | |
+| FD-55 | Prior authorization: AHCCCS and VA | active | 2026-11-12 22:50 | |
 | FD-56 | Referrals | todo | | |
 | FD-57 | Records requests, unsigned notes, approval queues | done | 2026-11-12 07:28 | 2026-11-12 22:16 |
 | FD-58 | Full Today, Pause all outreach, demo time controls | todo | | |
@@ -219,25 +221,23 @@ speed, suite speed).
 
 ## Follow-ups
 - Older open items, detail in the archive ("Moved 2026-11-11 12:05", "Moved 2026-11-12 03:31", "06:34", "06:41",
-  "07:14", "21:51" and "22:15", and its "Open in this archive" list): FD-106's N2 (FD-64), FD-110's m3, FD-88's
-  quoted-911 guard, FD-113's minor 2, FD-115's two (FD-58, FD-60), consult 27's paused outreach for a non-Atlantic
-  install (FD-88, FD-89) and its `channels/status.ts` (FD-81), FD-94's `readablePhone` copies, consult 28's route
-  patterns in request lines (a minors batch, else FD-89) and its SEC gate task before any real channel provider
-  (FD-44's m7; FD-89 checks it), FD-117's minor 1, FD-43's review 1, 3 and 4, consult 29's recall labels and FD-62's
-  runbook notes, FD-54's m1-m4, the per-line exceptions filter (FD-89, PM consult 31) and FD-118's diagram box
-  (FD-89), FD-93's m1 titles (FD-120), consult 30's seed on without a pms connector (FD-88, else FD-89), texts worded
-  for the other channel (FD-89).
-- 2026-11-12 · PM consult 31: FD-57's approve button reads "Approve" with the kind's `approve_label` as a fact;
-  `ExceptionActionDef.label` should be row-aware so the button reads `approve_label` (FD-70, the first approval
-  kind). A proposals list on the Assistant proposals workflow page (`GET /api/ask/proposals` ships with FD-60):
-  FD-89. FD-31's three carried notes (entries every round, the "ok" rule, stale claims) and the first-sweep gap
-  are FD-121's now, not FD-60's.
-- 2026-11-12 · FD-120's review m1: no committed test for two conversations of one patient, nor for `in_other_run` in
-  the preview and the live view beside the tick (a minors batch, else FD-89).
+  "07:14", "21:51", "22:15" and "22:50", and its "Open in this archive" list): FD-106's N2 (FD-64), FD-110's m3,
+  FD-88's quoted-911 guard, FD-113's minor 2, FD-115's two (FD-58, FD-60), consult 27's paused outreach for a
+  non-Atlantic install (FD-88, FD-89) and its `channels/status.ts` (FD-81), FD-94's `readablePhone` copies, consult
+  28's route patterns in request lines (a minors batch, else FD-89) and its SEC gate task before any real channel
+  provider (FD-44's m7; FD-89 checks it), FD-117's minor 1, FD-43's review 1, 3 and 4, consult 29's recall labels and
+  FD-62's runbook notes, FD-54's m1-m4, the per-line exceptions filter (FD-89, PM consult 31) and FD-118's diagram
+  box (FD-89), FD-93's m1 titles (FD-120), consult 30's seed on without a pms connector (FD-88, else FD-89), texts
+  worded for the other channel (FD-89), consult 31's row-aware approve label (FD-70) and proposals list (FD-89),
+  FD-120's m1 (a minors batch, else FD-89).
 - 2026-11-12 · PM consult 32: AudienceInfo.reply_scenario is optional on FD-46's branch → required, in FD-46's fix
   round if it has one, else FD-51 (start check). Param's enum ignores `disabled` (ui Select has no prop) → same
   owner. A header Menu primitive → FD-68 (the first page with two header actions). FD-58's brief re-checked against
   FD-46's lib/api.ts and FD-48 at consult 33.
+- 2026-11-12 · FD-118's review: m3, a form refusal of `busy` or `state` closes the form before its message is read (a
+  minors batch, else FD-89); O1, a dry run answering no preview runs the real action (FD-55's note: answer every dry
+  run with a preview; consult 33 may tighten decision 5); O3, a check with its own `live` must list its actions
+  (FD-60's brief).
 
 ## Needs you
 - [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and

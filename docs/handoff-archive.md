@@ -15,6 +15,16 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-12 22:50
+From HANDOFF's Follow-ups (still open; HANDOFF's "Older open items" names each):
+- 2026-11-12 · PM consult 31: FD-57's approve button reads "Approve" with the kind's `approve_label` as a fact;
+  `ExceptionActionDef.label` should be row-aware so the button reads `approve_label` (FD-70, the first approval
+  kind). A proposals list on the Assistant proposals workflow page (`GET /api/ask/proposals` ships with FD-60):
+  FD-89. FD-31's three carried notes (entries every round, the "ok" rule, stale claims) and the first-sweep gap
+  are FD-121's now, not FD-60's.
+- 2026-11-12 · FD-120's review m1: no committed test for two conversations of one patient, nor for `in_other_run` in
+  the preview and the live view beside the tick (a minors batch, else FD-89).
+
 ## Moved 2026-11-12 22:45
 From HANDOFF's Decisions (settled; consult 32's pointer line stays there):
 - 2026-11-12 21:25 · The user: "continue", after the weekly usage limit stopped every agent at 07:32. Each stopped
