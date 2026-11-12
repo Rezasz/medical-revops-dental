@@ -85,6 +85,8 @@ export const ADMIN_ONLY: readonly ApiRoute[] = [
   'PUT /api/macros/:id',
   'DELETE /api/macros/:id',
   'POST /api/exceptions/checks/:key/run',
+  'GET /api/demo/night',
+  'POST /api/demo/night',
 ];
 
 /** Routes that need a staff row (they were agent-only): staff of either role, never the owner. */

@@ -36,6 +36,7 @@ export * from './contracts/scenarios.js';
 export * from './contracts/macros.js';
 export * from './contracts/languages.js';
 export * from './contracts/exceptions.js';
+export * from './contracts/demo.js';
 
 import { COMMON_ROUTES, type CommonApi } from './contracts/common.js';
 import { AUTH_ROUTES, type AuthApi } from './contracts/auth.js';
@@ -70,6 +71,7 @@ import { SCENARIOS_ROUTES, type ScenariosApi } from './contracts/scenarios.js';
 import { MACROS_ROUTES, type MacrosApi } from './contracts/macros.js';
 import { LANGUAGES_ROUTES, type LanguagesApi } from './contracts/languages.js';
 import { EXCEPTIONS_ROUTES, type ExceptionsApi } from './contracts/exceptions.js';
+import { DEMO_ROUTES, type DemoApi } from './contracts/demo.js';
 
 interface EmptyApi {}
 
@@ -111,6 +113,7 @@ export interface Api extends
   MacrosApi,
   LanguagesApi,
   ExceptionsApi,
+  DemoApi,
   EmptyApi {}
 
 export type ApiRoute = keyof Api;
@@ -150,6 +153,7 @@ export const API_ROUTES = [
   ...MACROS_ROUTES,
   ...LANGUAGES_ROUTES,
   ...EXCEPTIONS_ROUTES,
+  ...DEMO_ROUTES,
 ] as const satisfies readonly ApiRoute[];
 
 // Fails to compile if a route is in Api but missing from API_ROUTES.

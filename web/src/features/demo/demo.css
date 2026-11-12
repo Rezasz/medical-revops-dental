@@ -1,0 +1,163 @@
+/* Play the night (FD-48). Colours come from the tokens in styles.css and nothing else. The band is the accent through
+   accent-2 to warning-50, veiled by the surface colour: a dark band in dark mode and a light one in light mode. The
+   marker glides, and under prefers-reduced-motion it jumps. Below 768px the strip fills the width and the counters wrap. */
+
+.night {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.night__lede {
+  margin: 0;
+  font-size: 0.9rem;
+}
+.night__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.night__reason {
+  margin: 0;
+  font-size: 0.85rem;
+  min-width: 0;
+}
+.night__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.night__confirm p {
+  margin: 0;
+}
+.night__end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.night__end .btn {
+  text-decoration: none;
+}
+.night__end-line {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+.night-strip {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.night-strip__plot {
+  position: relative;
+  height: 132px;
+  /* room above the band for the marker's clock */
+  margin: 26px 28px 0;
+}
+.night-strip__band {
+  position: absolute;
+  inset: 0 -28px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--warning-50));
+  overflow: hidden;
+}
+.night-strip__band::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--surface);
+  opacity: 0.55;
+}
+.night-pip {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.night-pip--accent {
+  background: var(--accent);
+}
+.night-pip--accent-2 {
+  background: var(--accent-2);
+}
+.night-pip--success {
+  background: var(--success);
+}
+.night-pip--warning {
+  background: var(--warning);
+}
+.night-pip--danger {
+  background: var(--danger);
+}
+.night-pip--muted {
+  background: var(--muted);
+}
+.night-strip__marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text);
+  transition: left 0.9s ease;
+}
+.night-strip__clock {
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  transform: translate(-50%, -100%);
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--bg);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.night-strip__ends {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.night-strip__counts {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 0;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+  .night-strip__plot {
+    margin: 26px 20px 0;
+  }
+  .night-strip__band {
+    inset: 0 -20px;
+  }
+  .night__actions .btn {
+    flex: 1 1 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .night-strip__marker {
+    transition: none;
+  }
+}

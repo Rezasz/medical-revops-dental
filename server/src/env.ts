@@ -81,6 +81,8 @@ export const envSchema = z
     MOCK_SMS_WEBHOOK_SECRET: mockSecret,
     MOCK_EMAIL_API_KEY: mockSecret,
     MOCK_EMAIL_WEBHOOK_SECRET: mockSecret,
+    /** the mocks process's admin bearer token, the same value the mocks use; Play the night (FD-48) needs it to move the mocks' clock and script. Blank is unset. */
+    MOCKS_ADMIN_TOKEN: mockSecret,
     /** Only fictional data is supported in this build (spec §11 MUST 5); a live mode is a deliberate later change. */
     DATA_MODE: blankIsUnset(z.enum(['fictional']).default('fictional')),
     AI_PAUSE_HOURS: blankIsUnset(z.coerce.number().positive().default(12)),

@@ -180,6 +180,25 @@ describe('parseEnv', () => {
     expect(none.ok && [none.env.MOCK_SMS_API_KEY, none.env.MOCK_EMAIL_WEBHOOK_SECRET]).toEqual([undefined, undefined]);
   });
 
+  it('MOCKS_ADMIN_TOKEN is optional and at least 32 characters', () => {
+    const token = randomBytes(24).toString('hex'); // a stand-in made at run time, 48 characters
+    // Unset, blank or blanks: Play the night is blocked as no_mocks, and the app boots.
+    for (const unset of [undefined, '', '   ']) {
+      const r = parseEnv({ ...valid, MOCKS_ADMIN_TOKEN: unset });
+      expect(r.ok ? r.env.MOCKS_ADMIN_TOKEN : r.problems, `MOCKS_ADMIN_TOKEN=${JSON.stringify(unset)}`).toBeUndefined();
+    }
+    const set = parseEnv({ ...valid, MOCKS_ADMIN_TOKEN: token });
+    expect(set.ok && set.env.MOCKS_ADMIN_TOKEN).toBe(token);
+    const edge = parseEnv({ ...valid, MOCKS_ADMIN_TOKEN: 'a'.repeat(32) });
+    expect(edge.ok ? 'boots' : edge.problems).toBe('boots');
+    // Too short is named, and the value is not.
+    const short = parseEnv({ ...valid, MOCKS_ADMIN_TOKEN: 's'.repeat(31) });
+    expect(short.ok ? 'boots' : short.problems).toEqual(['MOCKS_ADMIN_TOKEN must be at least 32 characters']);
+    // It is the mocks' own token: setting it never makes SEED_CONNECTORS=mocks need it.
+    const seeded = parseEnv({ ...valid, SEED_CONNECTORS: 'mocks', MOCKS_URL: 'http://127.0.0.1:4100', MOCK_DENTRIX_TOKEN: 'd'.repeat(40), ...channelSecrets() });
+    expect(seeded.ok ? 'boots' : seeded.problems).toBe('boots');
+  });
+
   it('a blank value takes the default, and the values .env.example ships boot', () => {
     // KEY= copied from the template reaches the app as an empty string (compose's env_file, Dokploy).
     const defaults = { PORT: 3000, SEED_CONNECTORS: 'none', DATA_MODE: 'fictional', AI_PAUSE_HOURS: 12, INSTALL_PROFILE: 'none' } as const;

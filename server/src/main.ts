@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { buildApp, createLogger, createStubServices } from './app.js';
 import { seedChannelsFromEnv } from './channels/seed.js';
 import { seedConnectorsFromEnv } from './connectors/seed.js';
+import { markInterrupted } from './demo/night.js';
 import { initSettings, openDb } from './db/index.js';
 import type { AppDeps } from './deps.js';
 import { loadEnvOrExit } from './env.js';
@@ -17,6 +18,8 @@ const log = createLogger(env);
 const db = openDb(join(env.DATA_DIR, 'lead-desk.sqlite'));
 loadDemoOffset(db);
 initSettings(db, { llm_provider: env.LLM_PROVIDER, llm_model: env.LLM_MODEL });
+// A night that was playing when the last process ended did not finish (FD-48).
+markInterrupted(db);
 const seeded = seedInstallProfile(db, env.INSTALL_PROFILE);
 // Indexes into the seed list and staff ids only: never a name or a number in the log.
 if (seeded.skipped.length > 0) log.warn({ skipped: seeded.skipped }, 'seed_skipped');

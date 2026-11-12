@@ -4,7 +4,7 @@ import { setDemoOffsetMs } from '../lib/clock.js';
 // The demo offset moves practice time (never security timers) so a demo can show tomorrow's reminders
 // today. It is stored in the settings table, outside AppSettings and the settings API.
 const KEY = 'demo_offset_ms';
-const MAX_OFFSET_MS = 30 * 86_400_000;
+export const MAX_OFFSET_MS = 30 * 86_400_000;
 
 /** Applies the stored offset at boot; zero when none is stored (or the stored value is unusable). */
 export function loadDemoOffset(db: Db): void {

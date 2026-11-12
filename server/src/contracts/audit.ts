@@ -75,6 +75,7 @@ export const AUDIT_ACTIONS = {
   'workflow.run_stop': ['key', 'run'],
   'exception.action': ['check', 'action', 'outcome'], // target exception:<conversation id>
   'workflow.run_now': ['key'], // target workflow:<key>; "Check now" and "Prepare now"
+  'demo.play_night': ['from', 'to'], // target night:<id>; the night's window, as ISO times
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

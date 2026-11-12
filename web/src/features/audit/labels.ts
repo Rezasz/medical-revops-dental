@@ -70,6 +70,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'workflow.run_stop': "Stopped a patient's workflow",
   'exception.action': 'Worked an exception',
   'workflow.run_now': 'Ran a workflow now',
+  'demo.play_night': 'Played the night (demo)',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */
