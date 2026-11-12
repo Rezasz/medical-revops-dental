@@ -81,10 +81,14 @@ function fieldsOf(error: z.ZodError): string {
   return [...new Set(error.issues.map((i) => i.path.join('.') || 'body'))].join(', ');
 }
 
-/** Every `{...}` in a reply must be one of the five placeholders, spelled exactly: a near miss would reach the patient as raw text. */
+/**
+ * A reply may hold braces only as the five placeholders, each spelled exactly: any brace left once those are taken out
+ * (`{{first_name}}`, `{ first_name }`, `{first_name`, a lone `{`) would reach the patient as raw text.
+ */
 function unknownPlaceholder(body: string): boolean {
-  const known: readonly string[] = MACRO_PLACEHOLDERS;
-  return [...body.matchAll(/\{([^{}]*)\}/g)].some((m) => !known.includes(m[1]!));
+  let rest = body;
+  for (const name of MACRO_PLACEHOLDERS) rest = rest.split(`{${name}}`).join('');
+  return /[{}]/.test(rest);
 }
 
 /** Everything a macro must satisfy before it is saved; refuses with the first problem, in the order a person fixes them. */

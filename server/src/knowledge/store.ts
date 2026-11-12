@@ -22,6 +22,8 @@ import { chunkText, cleanText, ftsQuery } from './chunk.js';
 const DAY_MS = 86_400_000;
 /** Passages a search answers unless asked for fewer. */
 const SEARCH_LIMIT = 3;
+/** Passages one document gives a search while another document also matches. */
+const PER_DOC_MAX = 2;
 
 /** A request body for a document: the text as stored (cleanText), names of fields only on failure. */
 export const knowledgeInput = z.strictObject({
@@ -147,7 +149,8 @@ const FIELDS = ['title', 'source', 'source_name', 'body', 'enabled', 'review_eve
 
 /**
  * Saves a document. A title or body change re-chunks it and re-reads it (read_at); a change to the switch or the review
- * interval alone keeps its chunks. Every save is a review: synced, reviewed now. `fields` names what changed.
+ * interval alone keeps its chunks. A save that changes something is a review: synced, reviewed now; one that changes
+ * nothing writes nothing. `fields` names what changed.
  */
 export function updateDoc(db: Db, id: number, input: DocWrite): { doc: KnowledgeDoc; fields: string[] } | 'not_found' | 'full' {
   const d = stored(input);
@@ -159,6 +162,8 @@ export function updateDoc(db: Db, id: number, input: DocWrite): { doc: Knowledge
       if (!old) return 'not_found';
       const was = { ...old, enabled: old.enabled === 1 };
       const fields = FIELDS.filter((f) => was[f] !== d[f]);
+      // Nothing changed: nothing is written, and the review date stays where it was. Mark reviewed is the way to review.
+      if (fields.length === 0) return { doc: view(docRow(db, id)!, now()), fields };
       if (d.body !== was.body && totals(db).chars - was.body.length + d.body.length > KNOWLEDGE_CHARS_MAX) return 'full';
       const reread = d.title !== was.title || d.body !== was.body;
       const at = nowIso();
@@ -198,26 +203,58 @@ export interface SearchHit {
 }
 
 /**
- * The best passages for a question, from enabled documents only, best first (bm25: title 3, heading 2, body 1). A
- * question with no usable word answers none. An out-of-date document still answers, flagged.
+ * The best passages for a question, from enabled documents only, best first (bm25: title 3, heading 2, body 1). At most
+ * two passages come from one document while others match; when that leaves slots free, the best skipped passages fill
+ * them, so a base with one matching document still answers a full limit. A question with no usable word answers none.
+ * An out-of-date document still answers, flagged.
  */
 export function searchKnowledge(db: Db, q: string, o: { limit?: number } = {}): SearchHit[] {
   const match = ftsQuery(q);
   if (match === null) return [];
-  const rows = db
+  const limit = o.limit ?? SEARCH_LIMIT;
+  // Every match, ranked and without its text: the pick needs only ids, and highlight() runs for the picked ones.
+  const ranked = db
     .prepare(
-      `SELECT c.doc_id, d.title, c.heading, c.body, highlight(knowledge_fts, 2, char(2), char(3)) AS marked,
-              d.reviewed_at, d.review_every_days
+      `SELECT c.id, c.doc_id
          FROM knowledge_fts
          JOIN knowledge_chunks c ON c.id = knowledge_fts.rowid
          JOIN knowledge_docs d ON d.id = c.doc_id
         WHERE knowledge_fts MATCH ? AND d.enabled = 1
-        ORDER BY bm25(knowledge_fts, 3.0, 2.0, 1.0), c.id
-        LIMIT ?`,
+        ORDER BY bm25(knowledge_fts, 3.0, 2.0, 1.0), c.id`,
     )
-    .all(match, o.limit ?? SEARCH_LIMIT) as (Omit<SearchHit, 'out_of_date'> & { reviewed_at: string; review_every_days: number })[];
+    .all(match) as { id: number; doc_id: number }[];
+  const taken = new Map<number, number>();
+  const picked = new Set<number>();
+  for (const r of ranked) {
+    if (picked.size === limit) break;
+    const n = taken.get(r.doc_id) ?? 0;
+    if (n >= PER_DOC_MAX) continue;
+    taken.set(r.doc_id, n + 1);
+    picked.add(r.id);
+  }
+  for (const r of ranked) {
+    if (picked.size === limit) break;
+    picked.add(r.id);
+  }
+  // The picked ids go in as JSON: better-sqlite3 binds a JS number as a float, which FTS5's rowid test does not match.
+  const rows = db
+    .prepare(
+      `SELECT c.id, c.doc_id, d.title, c.heading, c.body, highlight(knowledge_fts, 2, char(2), char(3)) AS marked,
+              d.reviewed_at, d.review_every_days
+         FROM knowledge_fts
+         JOIN knowledge_chunks c ON c.id = knowledge_fts.rowid
+         JOIN knowledge_docs d ON d.id = c.doc_id
+        WHERE knowledge_fts MATCH ? AND c.id IN (SELECT value FROM json_each(?))`,
+    )
+    .all(match, JSON.stringify([...picked])) as (Omit<SearchHit, 'out_of_date'> & { id: number; reviewed_at: string; review_every_days: number })[];
+  const byId = new Map(rows.map((r) => [r.id, r]));
   const at = now();
-  return rows.map(({ reviewed_at, review_every_days, ...hit }) => ({ ...hit, out_of_date: isOutOfDate(reviewed_at, review_every_days, at) }));
+  return ranked
+    .filter((r) => picked.has(r.id))
+    .map((r) => {
+      const { id: _id, reviewed_at, review_every_days, ...hit } = byId.get(r.id)!;
+      return { ...hit, out_of_date: isOutOfDate(reviewed_at, review_every_days, at) };
+    });
 }
 
 /** FD-42's SETUP_PARTS line: what reaches the model from each document. The review date stays out: it moves with the clock. */

@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { INBOX_SPLIT_QUERY } from '../../lib/useMediaQuery';
-import { ThreadComposer } from './Composer';
+import { Composer, ThreadComposer } from './Composer';
 import { ConversationCard } from './ConversationCard';
 import { DraftCard, type DraftContext } from './DraftCard';
 import { LinkedRecord, RecordPanel, recordActions } from './RecordPanel';
@@ -191,6 +191,24 @@ describe('the thread actions, drafts and record', () => {
     expect(draft).toContain('awaiting approval');
     expect(draft).toContain('Friday at 9 works for a cleaning.');
     expect(draft).not.toContain('<button');
+  });
+
+  it('the composer\'s tablist holds its tabs and nothing else: the hint and the Macros button sit beside it', () => {
+    const sms = { id: 7, title: 'Test Person', channel: 'sms' as const, patient_id: null };
+    const tablist = (html: string): string => /<div[^>]*role="tablist"[^>]*>(.*?)<\/div>/s.exec(html)?.[1] ?? '';
+    // Two tabs: Reply and Private note.
+    const both = renderToStaticMarkup(<Composer id={7} reply={sms} onEntry={noop} onSent={noop} />);
+    expect(both).toContain('Macros</button>');
+    expect(tablist(both).match(/role="tab"/g)).toHaveLength(2);
+    expect(tablist(both).match(/<button/g)).toHaveLength(2);
+    expect(tablist(both)).not.toContain('Macros');
+    // A channel that cannot take a reply: one tab, and the hint and the button still show, outside the tablist.
+    const note = renderToStaticMarkup(<Composer id={7} reply={null} noReplyHint onEntry={noop} onSent={noop} />);
+    expect(note).toContain('can&#x27;t take a reply');
+    expect(note).toContain('Macros</button>');
+    expect(tablist(note).match(/<button/g)).toHaveLength(1);
+    expect(tablist(note)).not.toContain('take a reply');
+    expect(tablist(note)).not.toContain('Macros');
   });
 
   it('a pending draft offers Approve and send, Edit and Discard; a settled one only its state', () => {

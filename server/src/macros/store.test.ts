@@ -79,8 +79,12 @@ describe('macro store', () => {
     expect(refusal(() => createMacro(db, input({ title: 'x2', body: 'Hi {First_Name}' })))).toBe('unknown_placeholder:body');
     expect(refusal(() => createMacro(db, input({ title: 'x3', body: 'Hi { first_name }' })))).toBe('unknown_placeholder:body');
     expect(refusal(() => createMacro(db, input({ title: 'x4', body: 'Hi {first_name} and {nope}' })))).toBe('unknown_placeholder:body');
-    // Text with a lone brace is not a placeholder.
-    expect(refusal(() => createMacro(db, input({ title: 'x5', body: 'Use { for a set' })))).toBeUndefined();
+    // A brace left once the five are taken out is a near miss that would reach the patient as raw text.
+    ['{{first_name}}', '{ first_name }', '{first_name', 'first_name}', 'Use { for a set', 'Use } alone', 'Hi {first_name}}'].forEach((body, i) =>
+      expect(refusal(() => createMacro(db, input({ title: `brace${i}`, body }))), body).toBe('unknown_placeholder:body'),
+    );
+    expect(refusal(() => createMacro(db, input({ title: 'x6', body: '{first_name} {practice_name}' })))).toBeUndefined();
+    expect(refusal(() => createMacro(db, input({ title: 'x7', body: 'Hi {first_name}{first_name}, call {practice_phone}.' })))).toBeUndefined();
 
     // A body or at least one action.
     expect(refusal(() => createMacro(db, input({ title: 'e1', body: '', actions: [] })))).toBe('empty_macro');

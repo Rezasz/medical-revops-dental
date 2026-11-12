@@ -215,10 +215,13 @@ export async function suiteRoutes(app: FastifyInstance, deps: AppDeps): Promise<
   app.delete<IdParams>('/api/tests/suites/:id', admin, async (req, reply) => {
     const id = intParam(req.params.id);
     if (id === null || !getSuite(db, id)) return sendError(reply, 404, 'not_found');
-    // Its run stops first, so the runner writes nothing after the suite is gone.
-    const running = runningRun(db);
-    if (running?.suite_id === id) deps.suiteRunner.stop(running.id, 'staff');
     tx(db, () => {
+      // Its run stops first, so the runner writes nothing after the suite is gone; the stop is audited as the stop route does.
+      const running = runningRun(db);
+      if (running?.suite_id === id) {
+        deps.suiteRunner.stop(running.id, 'staff');
+        recordAudit(db, { actor: auditActorOf(req.user), action: 'test_run.stop', target: { kind: 'test_run', id: running.id }, detail: { reason: 'staff' } });
+      }
       deleteSuite(db, id);
       recordAudit(db, { actor: auditActorOf(req.user), action: 'test_suite.delete', target: { kind: 'test_suite', id } });
     });

@@ -248,6 +248,11 @@ describe('what the server would refuse in a macro', () => {
     expect(macroProblem({ ...ok, body: 'a'.repeat(1601) })).toBe('The reply is too long: 1,600 characters at most.');
     expect(macroProblem({ ...ok, body: 'Hi {patient}' })).toBe('The reply has a placeholder that does not exist. Add them with the buttons.');
     expect(macroProblem({ ...ok, body: 'Hi {First_Name}' })).toBe('The reply has a placeholder that does not exist. Add them with the buttons.');
+    // A brace left once the five are taken out is refused with the same words.
+    for (const body of ['{{first_name}}', '{ first_name }', '{first_name', 'first_name}', 'Use { for a set', 'Hi {first_name}}']) {
+      expect(macroProblem({ ...ok, body }), body).toBe('The reply has a placeholder that does not exist. Add them with the buttons.');
+    }
+    expect(macroProblem({ ...ok, body: '{first_name} {practice_name}' })).toBeNull();
     expect(macroProblem({ title: 'x', body: ' ', actions: [] })).toBe('Write a reply or add at least one action.');
     expect(macroProblem({ title: 'x', body: '', actions: Array.from({ length: 6 }, () => ({ type: 'assign_to_me' as const })) })).toBe('A macro holds at most 5 actions.');
     expect(macroProblem({ title: 'x', body: '', actions: [{ type: 'add_note', body: ' ' }] })).toBe('A note needs 1 to 1,000 characters.');

@@ -197,14 +197,19 @@ export function moveId(ids: number[], id: number, by: -1 | 1): number[] {
   return next;
 }
 
-const PLACEHOLDER_NAMES: readonly string[] = MACRO_PLACEHOLDERS;
+/** The server's rule: a brace left once the five placeholders, spelled exactly, are taken out is a near miss that would reach the patient as text. */
+function hasStrayBrace(body: string): boolean {
+  let rest = body;
+  for (const name of MACRO_PLACEHOLDERS) rest = rest.split(`{${name}}`).join('');
+  return /[{}]/.test(rest);
+}
 
 /** The first thing the server would refuse in a macro, in words and in the order a person fixes them; null when it is within every limit. */
 export function macroProblem(m: MacroInput): string | null {
   const title = m.title.trim();
   if (title === '' || title.length > MACRO_LIMITS.title) return `Give the macro a title of up to ${MACRO_LIMITS.title} characters.`;
   if (m.body.length > MACRO_LIMITS.body) return 'The reply is too long: 1,600 characters at most.';
-  if ([...m.body.matchAll(/\{([^{}]*)\}/g)].some((x) => !PLACEHOLDER_NAMES.includes(x[1]!))) return 'The reply has a placeholder that does not exist. Add them with the buttons.';
+  if (hasStrayBrace(m.body)) return 'The reply has a placeholder that does not exist. Add them with the buttons.';
   if (m.actions.length > MACRO_LIMITS.actions) return `A macro holds at most ${MACRO_LIMITS.actions} actions.`;
   if (m.body.trim() === '' && m.actions.length === 0) return 'Write a reply or add at least one action.';
   for (const a of m.actions) {

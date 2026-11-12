@@ -9,8 +9,6 @@ export type KnowledgeSource = 'text' | 'file' | 'pdf' | 'website'; // 'website':
 export type KnowledgeStatus = 'synced' | 'processing' | 'out_of_date';
 export type ReviewEveryDays = 90 | 180 | 365;
 
-export const REVIEW_EVERY_DAYS = [90, 180, 365] as const satisfies readonly ReviewEveryDays[];
-
 export interface KnowledgeDoc {
   id: number;
   title: string;

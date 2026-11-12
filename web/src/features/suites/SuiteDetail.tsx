@@ -347,6 +347,18 @@ export function SuiteDetail({ suite, suites, cases, options, admin, onChanged }:
         />
       ) : (
         <>
+          <h3 className="section-label">Cases</h3>
+          {suite.case_ids.length === 0 ? (
+            <p className="small muted">No cases in this suite yet.</p>
+          ) : (
+            <ol className="ts-order" aria-label="Cases in this suite">
+              {suite.case_ids.map((id) => (
+                <li key={id} className="ts-order__item">
+                  <span dir="auto">{cases.find((c) => c.id === id)?.title ?? `Case ${id}`}</span>
+                </li>
+              ))}
+            </ol>
+          )}
           <h3 className="section-label">Pass rate per run</h3>
           {runs.error && <Notice tone="error">{runs.error}</Notice>}
           <PassRate runs={runs.data?.runs ?? []} selected={shownId} onSelect={setSelected} />

@@ -65,23 +65,26 @@ export function Composer({ id, reply, noReplyHint, onEntry, onSent, onItem }: {
   };
   return (
     <div className={`ib-composer ${tab === 'note' ? 'ib-composer--private' : ''}`}>
-      <div className="ib-compose-tabs" role="tablist" aria-label="Compose">
-        {tabs.map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            id={tabId(t)}
-            aria-selected={tab === t}
-            aria-controls={panelId(t)}
-            tabIndex={tab === t ? 0 : -1}
-            className={`ib-compose-tab ${t === 'note' ? 'ib-compose-tab--note' : ''}`}
-            onClick={() => setTab(t)}
-            onKeyDown={onKey}
-          >
-            {t === 'reply' ? 'Reply' : 'Private note'}
-          </button>
-        ))}
+      {/* The tablist holds the tabs alone (a tablist's children are tabs); the hint and the Macros button sit beside it. */}
+      <div className="ib-compose-head">
+        <div className="ib-compose-tabs" role="tablist" aria-label="Compose">
+          {tabs.map((t) => (
+            <button
+              key={t}
+              type="button"
+              role="tab"
+              id={tabId(t)}
+              aria-selected={tab === t}
+              aria-controls={panelId(t)}
+              tabIndex={tab === t ? 0 : -1}
+              className={`ib-compose-tab ${t === 'note' ? 'ib-compose-tab--note' : ''}`}
+              onClick={() => setTab(t)}
+              onKeyDown={onKey}
+            >
+              {t === 'reply' ? 'Reply' : 'Private note'}
+            </button>
+          ))}
+        </div>
         {noReplyHint && <span className="ib-compose-hint small muted">This channel can&apos;t take a reply.</span>}
         <MacroMenu
           conversationId={id}

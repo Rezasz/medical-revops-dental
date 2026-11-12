@@ -141,9 +141,15 @@ describe('knowledge routes', () => {
     const put = await call(r, 'PUT', `/api/knowledge/${doc.id}`, r.admin, input({ title: 'Visitor parking', source: 'pdf', source_name: 'parking-map.pdf' }));
     expect(put.statusCode).toBe(200);
     expect(put.json<{ doc: KnowledgeDoc }>().doc).toMatchObject({ id: doc.id, title: 'Visitor parking', reviewed_at: day1 });
-    // Saving the same thing again changes nothing: no audit entry.
-    expect((await call(r, 'PUT', `/api/knowledge/${doc.id}`, r.admin, input({ title: 'Visitor parking', source: 'pdf', source_name: 'parking-map.pdf' }))).statusCode).toBe(200);
+    // Saving the same thing again, a day later, changes nothing: no audit entry, and neither date moves.
+    const stamps = () => r.t.db.prepare('SELECT reviewed_at, updated_at, read_at, status FROM knowledge_docs WHERE id = ?').get(doc.id);
+    const before = stamps();
     const day2 = at(2);
+    const again = await call(r, 'PUT', `/api/knowledge/${doc.id}`, r.admin, input({ title: 'Visitor parking', source: 'pdf', source_name: 'parking-map.pdf' }));
+    expect(again.statusCode).toBe(200);
+    expect(again.json<{ doc: KnowledgeDoc }>().doc).toMatchObject({ id: doc.id, reviewed_at: day1 });
+    expect(stamps()).toEqual(before);
+    expect(before).toMatchObject({ reviewed_at: day1, updated_at: day1 });
     const reviewed = await call(r, 'POST', `/api/knowledge/${doc.id}/reviewed`, r.owner);
     expect(reviewed.json<{ doc: KnowledgeDoc }>().doc.reviewed_at).toBe(day2);
 

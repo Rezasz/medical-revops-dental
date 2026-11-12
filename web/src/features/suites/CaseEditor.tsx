@@ -86,10 +86,10 @@ export function CaseEditor({ title, expect, options, onChange, afterTitle }: {
           options={cards}
           onChange={(v) => set(withField(expect, 'guardrail', fromValue(v) as CaseExpectations['guardrail']))}
         />
-        <Choice label="Handoff team" none="No handoff" value={toValue(expect.handoff_team)} options={teams} onChange={(v) => set(withField(expect, 'handoff_team', fromValue(v)))} />
       </div>
       <ActionPicks label="Actions that must run" picked={expect.actions_called ?? []} actions={actions} onChange={(names) => set(withField(expect, 'actions_called', names))} />
       <ActionPicks label="Actions that must not run" picked={expect.actions_not_called ?? []} actions={actions} onChange={(names) => set(withField(expect, 'actions_not_called', names))} />
+      <Choice label="Handoff team" none="No handoff" value={toValue(expect.handoff_team)} options={teams} onChange={(v) => set(withField(expect, 'handoff_team', fromValue(v)))} />
       <Toggle label="No amount in any reply" checked={expect.no_amount ?? true} onChange={(on) => set({ ...expect, no_amount: on })} />
     </div>
   );

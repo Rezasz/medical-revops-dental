@@ -33,13 +33,14 @@ function splitsPair(text: string, i: number): boolean {
 const isWordChar = (ch: string): boolean => ch !== '' && WORD_CHAR.test(ch);
 
 /**
- * Where `match` (a detector's folded match) sits in `text`: the first slice `[i, j)` that folds to it, on whole words
- * (the characters just outside are not letters or digits) and tight (it starts and ends on a character that folds to
- * something). The comparison calls foldText itself, so the span stays right whatever folding does; a match that no
- * slice folds to is null, never a guess.
+ * Where `match` (a detector's folded match) sits in `text`: the first slice `[i, j)` that folds to it (the last, with
+ * `from = 'last'`), on whole words (the characters just outside are not letters or digits) and tight (it starts and ends
+ * on a character that folds to something). The comparison calls foldText itself, so the span stays right whatever
+ * folding does; a match that no slice folds to is null, never a guess.
  */
-export function locateMatch(text: string, match: string): [number, number] | null {
+export function locateMatch(text: string, match: string, from: 'first' | 'last' = 'first'): [number, number] | null {
   if (match === '' || text === '') return null;
+  let last: [number, number] | null = null;
   for (let i = 0; i < text.length; i++) {
     if (splitsPair(text, i) || isWordChar(charBefore(text, i))) continue;
     const first = foldText(charAt(text, i));
@@ -52,10 +53,12 @@ export function locateMatch(text: string, match: string): [number, number] | nul
       if (folded !== match) continue;
       if (foldText(charBefore(text, j)) === '') continue; // ends on a character that folds to nothing or a space
       if (isWordChar(j < text.length ? charAt(text, j) : '')) continue;
-      return [i, j];
+      if (from === 'first') return [i, j];
+      last = [i, j];
+      break; // a longer slice from this start cannot fold to the match again
     }
   }
-  return null;
+  return last;
 }
 
 /** The match the page shows and places: a sign-off's leading mark, line breaks and ". " are not part of what was said. */
@@ -77,6 +80,7 @@ export function tryHits(text: string, direction: 'in' | 'out', opts: { langs: re
   }
   return detectOutbound(text, { humanName: opts.humanName }).map((h) => {
     const match = shownMatch(h.key, h.match);
-    return { direction, key: h.key, lang: h.lang, match, span: locateMatch(text, match), card: null };
+    // A sign-off is at the end of the reply: the name earlier in the text is the sentence about the person, not the hit.
+    return { direction, key: h.key, lang: h.lang, match, span: locateMatch(text, match, h.key === 'impersonation' ? 'last' : 'first'), card: null };
   });
 }

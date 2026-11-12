@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { authCookie, buildTestApp, captureLogger, freezeClock, seedAgent, type CapturedLog, type TestApp } from '../../../test/helpers.js';
 import type { ConversationActor, GuardrailsResponse, GuardrailCardView, TryHit } from '../../contracts.js';
@@ -279,5 +280,12 @@ describe('POST /api/guardrails/try', () => {
     expect(over.json()).toMatchObject({ error: 'rate_limited' });
     // Counted per signed-in user, not per address: another member on the same IP still gets an answer.
     expect((await tryIt(s, s.other, payload)).statusCode).toBe(200);
+  });
+});
+
+describe('the page copies one string of server copy', () => {
+  it("the web page's blocked_reply text is the server's fixed message", () => {
+    const page = readFileSync(new URL('../../../../web/src/features/guardrails/model.ts', import.meta.url), 'utf8');
+    expect(page).toContain(`'${fixedMessage('blocked_reply', 'en', { humanName: 'Dana' })}'`);
   });
 });

@@ -291,6 +291,43 @@ describe('suite routes', () => {
     ]);
   });
 
+  it("deleting a suite audits the stop of its own run, in the delete's transaction, and no other", async () => {
+    const r = await rig();
+    r.t.deps.chatModel = hoursModel({ hold: true });
+    const one = storedCase(r);
+    const mine = await newSuite(r, 'Mine', [one]);
+    const other = await newSuite(r, 'Other', [one]);
+    const idle = await newSuite(r, 'Idle', [one]);
+    const admin = { actor_kind: 'staff', actor_id: r.adminId };
+    const runState = (id: number) => r.db.prepare('SELECT state FROM test_runs WHERE id = ?').pluck().get(id);
+
+    // Another suite's run is on: deleting a suite that has none stops nothing and writes no stop row.
+    const run = ((await inject(r, 'POST', `/api/tests/suites/${other.id}/runs`, r.admin)).json() as { run: TestRunView }).run;
+    expect((await inject(r, 'DELETE', `/api/tests/suites/${idle.id}`, r.admin)).json()).toEqual({ ok: true });
+    expect(runState(run.id)).toBe('running');
+    expect(audits(r, 'test_run.stop')).toEqual([]);
+    expect(audits(r, 'test_suite.delete').map((a) => a.target_id)).toEqual([String(idle.id)]);
+
+    // Its own run is on: it is stopped by staff, and the stop and the delete are written one after the other.
+    expect((await inject(r, 'DELETE', `/api/tests/suites/${other.id}`, r.admin)).json()).toEqual({ ok: true });
+    expect(audits(r, 'test_run.stop')).toEqual([
+      { ...admin, action: 'test_run.stop', target_kind: 'test_run', target_id: String(run.id), detail: JSON.stringify({ reason: 'staff' }) },
+    ]);
+    const rows = r.db.prepare("SELECT id, action, target_id FROM audit_log WHERE action IN ('test_run.stop', 'test_suite.delete') ORDER BY id").all() as { id: number; action: string; target_id: string }[];
+    expect(rows.map((x) => [x.action, x.target_id])).toEqual([
+      ['test_suite.delete', String(idle.id)],
+      ['test_run.stop', String(run.id)],
+      ['test_suite.delete', String(other.id)],
+    ]);
+    expect(rows[2]!.id).toBe(rows[1]!.id + 1);
+    await r.t.deps.suiteRunner.idle();
+
+    // No run at all: only the delete row.
+    expect((await inject(r, 'DELETE', `/api/tests/suites/${mine.id}`, r.admin)).json()).toEqual({ ok: true });
+    expect(audits(r, 'test_run.stop')).toHaveLength(1);
+    expect(audits(r, 'test_suite.delete')).toHaveLength(3);
+  });
+
   it('cases hold at most 8 messages and suites 50 cases', async () => {
     const r = await rig();
     // Sessions made in the store: eight and nine patient messages, each with a reply between.

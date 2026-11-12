@@ -79,7 +79,7 @@ describe('guardrails model', () => {
     const complaint: TryHit = { direction: 'in', key: 'complaint', lang: 'en', match: 'rude', span: null, card: 'complaint' };
     expect(hitLine(complaint, CARDS).outcome).toBe('Sends: “We are sorry.” and hands off to Front Office (high priority); the assistant pauses.');
 
-    const held = 'This reply would be held. The patient gets: “Let me get a team member to help with that — someone will reply here shortly.” and the conversation goes to Front Office.';
+    const held = 'This reply would be held. The patient gets: “Let me get a team member to help with that — someone will reply here shortly.” and the conversation goes to the scenario\'s team, or to Front Office when no scenario applies.';
     const priced = 'A crown is $1,200.';
     const amount: TryHit = { direction: 'out', key: 'amount', lang: 'any', match: '$1,200.', span: [11, 18], card: null };
     expect(hitLine(amount, CARDS, priced)).toEqual({ label: 'Amount · “$1,200.”', outcome: held });

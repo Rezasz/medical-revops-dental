@@ -76,7 +76,8 @@ export function hitLine(h: TryHit, cards: GuardrailCardView[], text?: string): {
   const outcome =
     h.direction === 'in'
       ? cardOutcome(card)
-      : `This reply would be held. The patient gets: “${BLOCKED_REPLY}” and the conversation goes to Front Office.`;
+      : // The engine hands a held reply to the scenario's team, or Front Office; the Try box has no scenario, so it says both.
+        `This reply would be held. The patient gets: “${BLOCKED_REPLY}” and the conversation goes to the scenario's team, or to Front Office when no scenario applies.`;
   return { label, outcome };
 }
 

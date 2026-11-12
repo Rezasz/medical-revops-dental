@@ -177,6 +177,34 @@ describe('knowledge store', () => {
     expect(searchKnowledge(t.db, 'floss', { limit: 1 })).toHaveLength(1);
   });
 
+  it('a question touching two documents gets passages from both', () => {
+    const t = setup();
+    // Whitening ranks first in each of its three equal chunks (the title carries the word); the payment document holds
+    // the second topic once, in a long chunk, so it ranks below all three. Three passages from the first document alone
+    // would hide the second.
+    const filler = 'The front desk can walk you through every option we offer for paying a bill over time. '.repeat(5);
+    add(t, { title: 'Whitening trays', body: '## Fitting\n\nWhitening is step one.\n\n## Wear\n\nWhitening is step two.\n\n## Care\n\nWhitening is step six.' });
+    add(t, { title: 'Payment plans', body: `${filler}Ask about financing today. ${filler}` });
+    // Many rows without either word, so each word is rare enough to score (bm25 gives a word in most rows no weight).
+    for (const n of ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']) add(t, { title: `Notes ${n}`, body: `Nothing about the topic here, ${n}.` });
+    const hits = searchKnowledge(t.db, 'whitening financing');
+    expect(hits.map((p) => [p.title, p.heading])).toEqual([
+      ['Whitening trays', 'Fitting'],
+      ['Whitening trays', 'Wear'],
+      ['Payment plans', null],
+    ]);
+    expect(hits[2]?.marked).toContain('\u0002financing\u0003');
+  });
+
+  it('one matching document still answers three, in rank order', () => {
+    const t = setup();
+    add(t, { title: 'Whitening trays', body: '## Fitting\n\nWhitening is step one.\n\n## Wear\n\nWhitening is step two.\n\n## Care\n\nWhitening is step six.\n\n## Last\n\nWhitening is step ten.' });
+    for (const n of ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']) add(t, { title: `Notes ${n}`, body: `Nothing about the topic here, ${n}.` });
+    expect(searchKnowledge(t.db, 'whitening').map((p) => p.heading)).toEqual(['Fitting', 'Wear', 'Care']);
+    expect(searchKnowledge(t.db, 'whitening', { limit: 2 })).toHaveLength(2);
+    expect(searchKnowledge(t.db, 'whitening', { limit: 4 })).toHaveLength(4);
+  });
+
   it('limits on size and count are enforced', () => {
     const t = setup();
     const ok = input();
@@ -229,5 +257,22 @@ describe('knowledge store', () => {
     for (const n of ['one', 'two', 'three', 'four']) add(t, { title: `Filler ${n}`, body: `Nothing about the topic here at all, ${n}.` });
     expect(titles(t, 'sealants')).toEqual(['Sealants', 'Office']);
     expect(titles(t, 'mouthguards')).toEqual(['Front desk', 'Clinic']);
+  });
+
+  it('a document gives two passages while two others match once each: the second passage of the first beats the third document', () => {
+    const t = setup();
+    // Whitening ranks first in each of its three chunks (the title carries the word). Payment plans and Insurance hold the
+    // second topic once each, in the same long chunk, so they rank below all three and Payment plans first (chunk id).
+    const filler = 'The front desk can walk you through every option we offer for paying a bill over time. '.repeat(5);
+    add(t, { title: 'Whitening trays', body: '## Fitting\n\nWhitening is step one.\n\n## Wear\n\nWhitening is step two.\n\n## Care\n\nWhitening is step six.' });
+    add(t, { title: 'Payment plans', body: `${filler}Ask about financing today. ${filler}` });
+    add(t, { title: 'Insurance forms', body: `${filler}Ask about financing today. ${filler}` });
+    for (const n of ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']) add(t, { title: `Notes ${n}`, body: `Nothing about the topic here, ${n}.` });
+    // Two from the first document and one from the second; a cap of one per document would answer one each from three.
+    expect(searchKnowledge(t.db, 'whitening financing').map((p) => [p.title, p.heading])).toEqual([
+      ['Whitening trays', 'Fitting'],
+      ['Whitening trays', 'Wear'],
+      ['Payment plans', null],
+    ]);
   });
 });
