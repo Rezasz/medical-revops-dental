@@ -159,6 +159,10 @@ export const Balance = z.object({
 });
 export type Balance = z.infer<typeof Balance>;
 
+/** A link the patient opens to see and pay their own balance. The scheme is the caller's check: the url is any URL here. */
+export const PaymentLink = z.object({ url: z.url().max(200), expires_at: IsoTimestamp });
+export type PaymentLink = z.infer<typeof PaymentLink>;
+
 export const WaitlistEntry = z.object({
   id: z.string(),
   patient_id: z.string(),
@@ -524,6 +528,12 @@ export const PMS_TOOLS = {
       note: NoteText.optional(),
     }),
     z.object({ request: RecordsRequest }),
+  ),
+  create_payment_link: pmsTool(
+    'write',
+    'A secure link where the patient can see and pay their balance (14 days).',
+    writeInput({ patient_id: Id }),
+    z.object({ link: PaymentLink }),
   ),
 } as const;
 export type PmsToolName = keyof typeof PMS_TOOLS;

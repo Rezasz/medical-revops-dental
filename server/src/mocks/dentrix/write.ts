@@ -16,6 +16,7 @@ import { nowIso } from '../../lib/clock.js';
 import type { MockContext } from '../app.js';
 import { MockToolError, type MockTool } from '../mcp.js';
 import { fold } from './insurance.js';
+import { createPaymentLink } from './pay.js';
 import { minutes, practiceNow, requirePatient, requireProvider, tombstoneId } from './read.js';
 
 // The write half of the PMS contract. The mock enforces what Dentrix itself would (the time sits inside one of the
@@ -293,6 +294,9 @@ const handlers: { [N in WriteToolName]: Handler<N> } = {
     ctx.store.put('records_request', request.id, request);
     return { request };
   },
+
+  // Dentrix Pay (demo): a link to the pay page. The idempotency key gives a retry of the same step its link back.
+  create_payment_link: (args, ctx) => ({ link: createPaymentLink(ctx, args.patient_id) }),
 };
 
 // ------------------------------------------------------------------------------------------------ idempotency

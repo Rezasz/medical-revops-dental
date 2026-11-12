@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { dentrixModule } from '../../mocks/dentrix/module.js';
 import { startMocks, type RunningMocks } from '../../mocks/harness.js';
-import { PMS_TOOLS } from './pms.js';
+import { PaymentLink, PMS_TOOLS } from './pms.js';
 
 // An independent copy of the tools FD-9's contract lists, so the registry cannot agree with itself.
 const READ_TOOLS = [
@@ -42,6 +42,7 @@ const WRITE_TOOLS = [
   'set_contact_preference',
   'add_patient_note',
   'create_records_request',
+  'create_payment_link',
 ];
 
 const entries = (): [string, (typeof PMS_TOOLS)[keyof typeof PMS_TOOLS]][] =>
@@ -64,6 +65,28 @@ describe('the PMS tool contract', () => {
         expect(props.idempotency_key, name).toMatchObject({ minLength: 8, maxLength: 128 });
       }
     }
+  });
+});
+
+describe('create_payment_link', () => {
+  const link = { url: 'https://pay.example.com/dentrix/pay/abc', expires_at: '2026-11-24T17:00:00.000Z' };
+
+  it('is a write that takes a patient and a key, and answers one link with a url of at most 200 characters and an expiry', () => {
+    const tool = PMS_TOOLS.create_payment_link;
+    expect(tool.kind).toBe('write');
+    expect(tool.input.safeParse({ patient_id: 'p_1', idempotency_key: 'paylink:1:start' }).success).toBe(true);
+    // A patient and a key, nothing else: no amount goes in, and an unkeyed write is refused.
+    expect(tool.input.safeParse({ patient_id: 'p_1' }).success).toBe(false);
+    expect(tool.input.safeParse({ patient_id: 'p_1', idempotency_key: 'paylink:1:start', amount_cents: 100 }).success).toBe(false);
+    expect(tool.input.safeParse({ idempotency_key: 'paylink:1:start' }).success).toBe(false);
+
+    expect(tool.output.safeParse({ link }).success).toBe(true);
+    expect(PaymentLink.safeParse(link).success).toBe(true);
+    expect(PaymentLink.safeParse({ ...link, url: `https://pay.example.com/${'a'.repeat(200 - 'https://pay.example.com/'.length)}` }).success).toBe(true);
+    expect(PaymentLink.safeParse({ ...link, url: `https://pay.example.com/${'a'.repeat(201 - 'https://pay.example.com/'.length)}` }).success).toBe(false);
+    expect(PaymentLink.safeParse({ ...link, url: 'not a url' }).success).toBe(false);
+    expect(PaymentLink.safeParse({ url: link.url }).success).toBe(false);
+    expect(PaymentLink.safeParse({ ...link, expires_at: 'tomorrow' }).success).toBe(false);
   });
 });
 
