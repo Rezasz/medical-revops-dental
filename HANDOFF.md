@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M4 (workflows) under way; M3b done; M3a's manual run waits on the LLM key
-next: consult 36 ‖ FD-59, FD-52, FD-122, FD-126 implement ‖ FD-125 review
-tests: main 4b55822 green (full gate 51 on e7bad1c, FD-124's close, the same code tree) · server 2063 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 599
-updated: 2026-11-13 01:49 +04
+next: consult 36 (and its early ruling on FD-122's question) ‖ FD-59, FD-52 implement ‖ FD-126, FD-122 review
+tests: main cac8704 green (full gate 52 on d19b56f, FD-125's close, the same code tree) · server 2067 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 600
+updated: 2026-11-13 01:59 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -27,20 +27,21 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
 `<stage>-handback.md`; the implement stage drops the prefix.
-- **Main is green: full gate 51 passed at 01:49** on `e7bad1c`, FD-124's close, whose code tree main `4b55822` has
-  (server 2063 passed | 3 todo, tests 8, web 599). Consult 34's load rule ended with FD-124's merge.
-- **In flight** (5 slots: FD-59, FD-52, FD-122 and FD-126 implementing; FD-125's review; PM consult 36):
+- **Main is green: full gate 52 passed at 01:58** on `d19b56f`, FD-125's close, whose code tree main `cac8704` has
+  (server 2067 passed | 3 todo, tests 8, web 600).
+- **In flight** (5 slots: FD-59 and FD-52 implementing; FD-126's and FD-122's reviews; PM consult 36; one idle, as
+  nothing else is ready):
   - **FD-59** (⌘K assistant: search and answers; critical path): implementer, sonnet, high, from `a465a0b` at 01:43
     (`a0811b404d64a1c5d`) → `report.md`.
   - **FD-52** (treatment list, AR aging and weekly summary): implementer, sonnet, high, from `a465a0b` at 01:43
     (`ae6eb8f88857b1eb7`) → `report.md`.
-  - **FD-122** (Today's huddle and reports): implementer, sonnet, high, from `a465a0b` at 01:43 (`a178beeba1e8d02a4`)
-    → `report.md`. Its review presses Prepare now in the built app.
-  - **FD-126** (demo-time seams; new, PM consult 35): implementer, sonnet, high, from `a465a0b` at 01:43
-    (`aebaf5a5a797840e2`) → `report.md`.
-  - **FD-125** (exception patient labels; PM consult 34): DONE 01:09 (2 commits to `808bb8e`; gate server 1963 | 3
-    todo, tests 8, web 538; screens at 1280 and 390 px). Review: reviewer, sonnet, high, with plants, from 01:10
-    (`a85487a3ef199659b`) → `review-handback.md`.
+  - **FD-122** (Today's huddle and reports): DONE 01:57 (4 commits to `8c305a8`; scoped checks green but one:
+    `today/queries.test.ts` L556-562 pins `todayFor`'s keys, outside its files, so its question went to PM consult
+    36, with its deviations). Review: reviewer, sonnet, high, from 01:59 (`aec72e1d7d15100cf`), that test marked
+    known → `review-handback.md`.
+  - **FD-126** (demo-time seams; PM consult 35): DONE 01:55 (2 commits to `63b0328`, 47 files; scoped checks green:
+    server 141, web 576 plus 18; 2 screens after a 2-day jump). Review: reviewer, sonnet, high, from 01:57
+    (`a7393f64400dc5828`) → `review-handback.md`.
   - **Queue** (consult 35; briefs in `.agents/FD-<n>/`): a running stage's next first; then FD-60 (SEC; after FD-59;
     re-briefed at consult 36) > FD-62 (after all of M4, FD-126 included). Whichever of FD-59 and FD-122 closes
     second: after its merge of main, card 03 reads Exceptions, Morning huddle, Ask AI (ruling 7.1).
@@ -63,7 +64,7 @@ reading the charter, `state.md`, `decisions.md` and the last consult file.
   2026-11-13 00:40.
   - 2026-11-13, each on its close gate, which stands as that full gate: FD-49 `02bbac3` (00:21; 45), FD-55 `a15ee15`
     (00:30; 46), FD-56 `b8df498` (01:02; 47), FD-123 `ea86918` (01:17; 48), FD-51 `4789d76` (01:36; 49), FD-58
-    `385124b` (01:41; 50), FD-124 `4b55822` (01:49; 51).
+    `385124b` (01:41; 50), FD-124 `4b55822` (01:49; 51), FD-125 `cac8704` (01:58; 52).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -165,11 +166,11 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-119 | Workflow keys with no free text; an opted-out channel falls to the other | done | 2026-11-12 06:00 | 2026-11-12 21:45 |
 | FD-120 | Enrolment admits one run per patient per workflow in a tick; FD-93's two test titles | done | 2026-11-12 21:49 | 2026-11-12 22:35 |
 | FD-121 | Waitlist: approved entries every round, explicit answers after the practice spoke, crashed claims, the first sweep | done | 2026-11-12 22:26 | 2026-11-13 00:15 |
-| FD-122 | Today's huddle and reports (split from FD-58, PM consult 33) | active | 2026-11-13 01:43 | |
+| FD-122 | Today's huddle and reports (split from FD-58, PM consult 33) | review | 2026-11-13 01:43 | |
 | FD-123 | Held deferrals: a deferred step sends on the patient's date (FD-49's F1), and the treatment row's reducer (F3) | done | 2026-11-13 00:22 | 2026-11-13 01:17 |
 | FD-124 | Load-proof the slow tests: one Dentrix sync per file, waits with room | done | 2026-11-13 00:16 | 2026-11-13 01:49 |
-| FD-125 | Exception patient labels: eligibility, AHCCCS and VA (FD-55's chips, spec §6.8; PM consult 34) | review | 2026-11-13 00:53 | |
-| FD-126 | Demo-time seams: the web reads the server's clock; request checks count what they opened (PM consult 35) | active | 2026-11-13 01:43 | |
+| FD-125 | Exception patient labels: eligibility, AHCCCS and VA (FD-55's chips, spec §6.8; PM consult 34) | done | 2026-11-13 00:53 | 2026-11-13 01:58 |
+| FD-126 | Demo-time seams: the web reads the server's clock; request checks count what they opened (PM consult 35) | review | 2026-11-13 01:43 | |
 | FD-94 | Macros | done | 2026-11-12 03:14 | 2026-11-12 03:57 |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | done | 2026-11-12 03:37 | 2026-11-12 05:59 |
 | FD-45 | Workflows pages with live diagrams | done | 2026-11-12 06:00 | 2026-11-12 07:10 |
