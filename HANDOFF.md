@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M4 (workflows) under way; M3b done; M3a's manual run waits on the LLM key
-next: consult 35 ‖ FD-51 fix 1 ‖ FD-58, FD-124, FD-125 review
-tests: main ea86918 green (full gate 48 on 7de1a45, FD-123's close, the same code tree) · server 1992 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 546
-updated: 2026-11-13 01:18 +04
+next: FD-59, FD-52, FD-122, FD-126 implement ‖ FD-125 review ‖ close: FD-124 (gate 51; consult 36 at its merge)
+tests: main 385124b green (full gate 50 on fe37f9e, FD-58's close, the same code tree) · server 2059 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 599
+updated: 2026-11-13 01:43 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -27,31 +27,32 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
 `<stage>-handback.md`; the implement stage drops the prefix.
-- **Main is green: full gate 48 passed at 01:17** on `7de1a45`, FD-123's close, whose code tree main `ea86918` has
-  (server 1992 passed | 3 todo, tests 8, web 546).
-- **In flight** (5 slots: FD-51's fix 1; FD-58's, FD-124's and FD-125's reviews; one idle until FD-51 merges):
-  - **FD-58** (full Today without the huddle, Pause all outreach, demo time controls): DONE 00:58 (9 commits to
-    `1434889`; gate server 1902 | 3 todo, tests 8, web 546). Review: reviewer, sonnet, high, from 00:59
-    (`ad4dc11204d9e87ce`) → `review-handback.md`.
-  - **FD-51** (report engine and the morning huddle; critical path): CHANGES REQUIRED 01:00 (all 25 plants, 4/4 held
-    out; shipped file 40/41, its broken plant FD-46's): F1 (a new import cycle; a ready test) and F4 (a failed push
-    releases a prepared day) → fix 1 by a fresh implementer (the first one's context is ~274K), sonnet, high, from
-    01:03 (`a905ceae20289b9dd`) → `fix1-report.md`. F2, F3, F5, F7 → consult 35; F6 needs no change.
-  - **FD-124** (load-proof the slow tests; PM consult 34): DONE 01:06 (4 commits to `1c0cbde`; gate server 1892 | 3
-    todo, tests 8, web 526; alone, `patients.test.ts` 73 s → 20 s and `run.test.ts` 90 s → 38 s; one helper test file
-    outside its list). Review: reviewer, sonnet, medium, scoped, from 01:08 (`a19632b3e4425ceea`) →
-    `review-handback.md`.
+- **Main is green: full gate 50 passed at 01:41** on `fe37f9e`, FD-58's close, whose code tree main `385124b` has
+  (server 2059 passed | 3 todo, tests 8, web 599).
+- **In flight** (5 slots: FD-59, FD-52, FD-122 and FD-126 implementing; FD-125's review; FD-124's close on the
+  orchestrator):
+  - **FD-59** (⌘K assistant: search and answers; critical path): implementer, sonnet, high, from `a465a0b` at 01:43
+    (`a0811b404d64a1c5d`) → `report.md`.
+  - **FD-52** (treatment list, AR aging and weekly summary): implementer, sonnet, high, from `a465a0b` at 01:43
+    (`ae6eb8f88857b1eb7`) → `report.md`.
+  - **FD-122** (Today's huddle and reports): implementer, sonnet, high, from `a465a0b` at 01:43 (`a178beeba1e8d02a4`)
+    → `report.md`. Its review presses Prepare now in the built app.
+  - **FD-126** (demo-time seams; new, PM consult 35): implementer, sonnet, high, from `a465a0b` at 01:43
+    (`aebaf5a5a797840e2`) → `report.md`.
+  - **FD-124** (load-proof the slow tests): APPROVED 01:33 (6/6 plants and x1; no ready tests). Its finding 1, an
+    uncleaned template copy, fixed at `31f5fe1` (a leftover folder per run before, none after). Close: main merged
+    in, close gate 51.
   - **FD-125** (exception patient labels; PM consult 34): DONE 01:09 (2 commits to `808bb8e`; gate server 1963 | 3
     todo, tests 8, web 538; screens at 1280 and 390 px). Review: reviewer, sonnet, high, with plants, from 01:10
     (`a85487a3ef199659b`) → `review-handback.md`.
-  - **Queue** (consult 34; briefs in `.agents/FD-<n>/`): a running stage's next first; then FD-59 (after FD-58,
-    FD-51) > FD-60 (SEC; after FD-59) > FD-62 (after all of M4); then FD-122 (after FD-58, FD-51, and consult 35's
-    re-check) > FD-52 (after FD-51). Nothing else is ready before FD-51 merges.
+  - **Queue** (consult 35; briefs in `.agents/FD-<n>/`): a running stage's next first; then FD-60 (SEC; after FD-59;
+    re-briefed at consult 36) > FD-62 (after all of M4, FD-126 included). Whichever of FD-59 and FD-122 closes
+    second: after its merge of main, card 03 reads Exceptions, Morning huddle, Ask AI (ruling 7.1).
   - Watchdog `b6vms9nyc` (21:28, cap 5 h: restart at 02:28): `bash .agents/watchdog.sh` wakes on a 45-minute
     stall of a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
 - **Next:** each hand-back → its review, fix round or close.
-- PM consults 1–34: `.agents/PM/consult-N.md`. Plan amendments: `git log --oneline -- docs/superpowers/plans/`.
+- PM consults 1–35: `.agents/PM/consult-N.md`. Plan amendments: `git log --oneline -- docs/superpowers/plans/`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
   The orchestrator's quick and full gates do too.
 
@@ -62,7 +63,8 @@ reading the charter, `state.md`, `decisions.md` and the last consult file.
   archive, the "Moved" sections of 2026-11-11 01:46, 2026-11-12 04:23, 05:55, 06:34, 22:30, 23:17 and 23:55, and
   2026-11-13 00:40.
   - 2026-11-13, each on its close gate, which stands as that full gate: FD-49 `02bbac3` (00:21; 45), FD-55 `a15ee15`
-    (00:30; 46), FD-56 `b8df498` (01:02; 47), FD-123 `ea86918` (01:17; 48).
+    (00:30; 46), FD-56 `b8df498` (01:02; 47), FD-123 `ea86918` (01:17; 48), FD-51 `4789d76` (01:36; 49), FD-58
+    `385124b` (01:41; 50).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -86,11 +88,7 @@ Next steps:
 After a restart every agent listed above is dead: check `git worktree list` and each `progress.md`; keep a finished
 report, otherwise judge the partial diff in its worktree and re-dispatch or finish it.
 
-Environment on the coding server (`/home/coder/projects/medical-revops-dental`, since 2026-11-11 00:42): the
-archive's "Moved 2026-11-11 04:42" and "Moved 2026-11-11 07:15" hold its notes (permissions, volumes, install
-speed, suite speed).
-- Full gates run in the detached `.claude/worktrees/gate`: `git -C <it> checkout --detach <commit>`, then install,
-  build and test under the gate lock.
+Environment notes (the coding server, the full-gate worktree): archive, "Moved 2026-11-13 01:43".
 
 ## Tasks
 
@@ -168,10 +166,11 @@ speed, suite speed).
 | FD-119 | Workflow keys with no free text; an opted-out channel falls to the other | done | 2026-11-12 06:00 | 2026-11-12 21:45 |
 | FD-120 | Enrolment admits one run per patient per workflow in a tick; FD-93's two test titles | done | 2026-11-12 21:49 | 2026-11-12 22:35 |
 | FD-121 | Waitlist: approved entries every round, explicit answers after the practice spoke, crashed claims, the first sweep | done | 2026-11-12 22:26 | 2026-11-13 00:15 |
-| FD-122 | Today's huddle and reports (split from FD-58, PM consult 33) | todo | | |
+| FD-122 | Today's huddle and reports (split from FD-58, PM consult 33) | active | 2026-11-13 01:43 | |
 | FD-123 | Held deferrals: a deferred step sends on the patient's date (FD-49's F1), and the treatment row's reducer (F3) | done | 2026-11-13 00:22 | 2026-11-13 01:17 |
 | FD-124 | Load-proof the slow tests: one Dentrix sync per file, waits with room | review | 2026-11-13 00:16 | |
 | FD-125 | Exception patient labels: eligibility, AHCCCS and VA (FD-55's chips, spec §6.8; PM consult 34) | review | 2026-11-13 00:53 | |
+| FD-126 | Demo-time seams: the web reads the server's clock; request checks count what they opened (PM consult 35) | active | 2026-11-13 01:43 | |
 | FD-94 | Macros | done | 2026-11-12 03:14 | 2026-11-12 03:57 |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | done | 2026-11-12 03:37 | 2026-11-12 05:59 |
 | FD-45 | Workflows pages with live diagrams | done | 2026-11-12 06:00 | 2026-11-12 07:10 |
@@ -180,15 +179,15 @@ speed, suite speed).
 | FD-48 | Play the night | done | 2026-11-12 07:28 | 2026-11-13 00:07 |
 | FD-49 | Treatment follow-up with reasons | done | 2026-11-12 22:14 | 2026-11-13 00:21 |
 | FD-50 | Balance reminders | done | 2026-11-12 06:53 | 2026-11-12 21:56 |
-| FD-51 | Report engine and the morning huddle | fix | 2026-11-12 23:38 | |
-| FD-52 | Treatment list, AR aging and weekly summary | todo | | |
+| FD-51 | Report engine and the morning huddle | done | 2026-11-12 23:38 | 2026-11-13 01:36 |
+| FD-52 | Treatment list, AR aging and weekly summary | active | 2026-11-13 01:43 | |
 | FD-53 | Mock eligibility, payer portals and referral network | done | 2026-11-10 09:58 | 2026-11-10 10:40 |
 | FD-54 | Exception engine and eligibility | done | 2026-11-12 06:00 | 2026-11-12 07:27 |
 | FD-55 | Prior authorization: AHCCCS and VA | done | 2026-11-12 22:50 | 2026-11-13 00:30 |
 | FD-56 | Referrals | done | 2026-11-12 23:17 | 2026-11-13 01:02 |
 | FD-57 | Records requests, unsigned notes, approval queues | done | 2026-11-12 07:28 | 2026-11-12 22:16 |
-| FD-58 | Full Today, Pause all outreach, demo time controls | review | 2026-11-13 00:08 | |
-| FD-59 | ⌘K assistant: search and answers | todo | | |
+| FD-58 | Full Today, Pause all outreach, demo time controls | done | 2026-11-13 00:08 | 2026-11-13 01:41 |
+| FD-59 | ⌘K assistant: search and answers | active | 2026-11-13 01:43 | |
 | FD-60 | ⌘K proposals that run only after OK | todo | | |
 | FD-61 | Reactivation, no-show and speed-to-lead workflows | done | 2026-11-12 06:53 | 2026-11-12 22:07 |
 | FD-62 | Demo 2 flows end to end; milestone gate | todo | | |
@@ -227,14 +226,15 @@ speed, suite speed).
 ## Follow-ups
 - Older open items, PM consult 33's four routes among them: the archive's "Open in this archive" list (FD-89 and
   each file's next owner read it).
-- 2026-11-13 · PM consult 34:
+- 2026-11-13 · PM consults 34 and 35:
   - FD-49 F5 (the open list's `LIMIT 50` comes before the "no reason yet" filter): FD-88, else FD-89.
   - FD-56's refer dialog (a bottom sheet from 768 to 1100 px, not a modal): FD-85, if ruling 6.1 stands.
-  - FD-55's chips: FD-125 (in review).
-  - FD-66: test its call-step deferral through `deferRun` (FD-123's review).
-  - PM consult 35 from 01:03 (`a00c861a368f1be7e`; `.agents/PM/consult-35-brief.md`): FD-51's F2, F3, F5 and F7;
-    FD-56's F6, its failed count and the refused Confirm; FD-123's Sunday hold; FD-58's deviations; FD-122's
-    re-check.
+  - FD-56's F6 (`invalid: body` for an unknown query key) and its refused Confirm, which tells the person nothing:
+    FD-89; FD-62 notes the Confirm if Demo 2 shows it.
+  - Today's "View all" exceptions-only view: FD-88, else FD-89.
+  - FD-66's call-step deferral through `deferRun` (FD-123's review): FD-66's brief.
+  - FD-58's F10 (press the one-click action, Resume, +1 day, `not_synced` and `night_running` in a browser): FD-62's
+    brief, at consult 36.
 
 ## Needs you
 - [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and
@@ -274,11 +274,6 @@ speed, suite speed).
 - 2026-11-12 07:18 · Consultant consult 4 (`.agents/consultant/consult-4.md`): until the user rules (Needs you),
   every fix dispatch on a SEC task counts as a round, a ruling on the fixer's own open point included; one extra
   round after an unclean re-review 1; a third dispatch goes to the consultant first.
-- 2026-11-13 00:24 · PM consult 34 (`.agents/PM/consult-34.md`; early rulings 00:12; full line: archive): a deferral
-  holds its step (spec §6.6) → FD-123; the load flakes → FD-124, and the load exception covers only a failure inside
-  a time-bounded wait or a timeout; FD-55's chips → FD-125, and no FD-55 change for Demo 2's VA scan; slots 5;
-  consult 35 at FD-58 and FD-51 merged, FD-59's hand-back, the 4th merge from FD-49's, or a red gate the load rule
-  does not cover; plan amendments 1-7.
 - 2026-11-13 01:13 · The user, in another session (relayed at 01:15, checked against the user's own message;
   `.agents/PM/decisions.md`, 01:15): max effort only for the PM, the consultant, design and rulings; every build role
   (implement, fix, review, re-review, gates) at high exactly, SEC included. Reviews: the close gate is a task's one
@@ -287,3 +282,10 @@ speed, suite speed).
   checks only the findings and the fix commits; the app runs only for screen tasks. The charters and
   `~/.claude/rules/pipeline.md` hold it; reviews dispatched before 01:15 finish as briefed, and PM consult 35 applies
   it.
+- 2026-11-13 01:35 · PM consult 35 (`.agents/PM/consult-35.md`; full line: archive, "Moved 2026-11-13 01:43"):
+  FD-51's F2 plant re-aimed (`a465a0b`), F3 accepted, F5 recorded, F7 waived; FD-58's minors ruled (F1: FD-59 appends
+  Ask AI); the new std FD-126; FD-123's Sunday hold accepted; the user's 01:13 ruling applied (scoped checks replace
+  the implement and std fix gates; the close gate is a task's one full suite). Slots 5. Consult 36 at FD-59's
+  hand-back, the 4th merge from FD-56's (FD-123, FD-51, FD-58 so far), a finding off the contract or an agent's
+  question, a red gate the load rule does not cover or two task-caused red close gates in a row, or fewer than 2
+  ready dispatches.

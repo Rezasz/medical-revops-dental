@@ -33,6 +33,31 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-13 01:43
+From HANDOFF (superseded decisions, reference notes and closed follow-ups):
+Environment on the coding server (`/home/coder/projects/medical-revops-dental`, since 2026-11-11 00:42): the
+archive's "Moved 2026-11-11 04:42" and "Moved 2026-11-11 07:15" hold its notes (permissions, volumes, install
+speed, suite speed).
+- Full gates run in the detached `.claude/worktrees/gate`: `git -C <it> checkout --detach <commit>`, then install,
+  build and test under the gate lock.
+From HANDOFF's Follow-ups, closed: FD-55's chips (FD-125, in review); PM consult 35's brief items (ruled at 01:35).
+- 2026-11-13 00:24 · PM consult 34 (`.agents/PM/consult-34.md`; early rulings 00:12; full line: archive): a deferral
+  holds its step (spec §6.6) → FD-123; the load flakes → FD-124, and the load exception covers only a failure inside
+  a time-bounded wait or a timeout; FD-55's chips → FD-125, and no FD-55 change for Demo 2's VA scan; slots 5;
+  consult 35 at FD-58 and FD-51 merged, FD-59's hand-back, the 4th merge from FD-49's, or a red gate the load rule
+  does not cover; plan amendments 1-7.
+- 2026-11-13 01:35 · PM consult 35 (`.agents/PM/consult-35.md`): FD-51's F2 plant re-aimed by the orchestrator now
+  (find = onRefusal's object return; one-plant proof); F3 accepted (waitlist needs the book), F5 recorded in the plan,
+  F7 waived, and the live press moves to FD-122's review. FD-56: F6 and the refused Confirm → FD-89; a request check
+  counts "opened this week", not "failed" → new std FD-126, batched with FD-58's deviation 6 (the web reads the
+  server's clock). FD-123's 89-day Sunday accepted (the gate's window; FD-44's line amended). FD-58's deviations
+  and its APPROVED review ruled: F1 → FD-59 appends Ask AI (FD-58's L167 test pins only the first two lines before its
+  close); F2 code stands (contract amended); F3, F9 → FD-122; F8 → FD-126; F10 → FD-62. FD-122's brief re-checked
+  against FD-58 as built (extras only, union-safe engines line).
+  The user's 01:13 ruling applied: build roles at high; the implement full gate is replaced by scoped checks, and the
+  close gate is the one full suite; FD-52, FD-59, FD-122 and FD-126 briefed to the caps; FD-60 and FD-62 at consult 36.
+  Queue FD-58-bound: FD-59 > FD-52 > FD-122 > FD-126 at FD-58's merge. Slots 5. Amendments 1-8.
+
 ## Moved 2026-11-13 01:12
 From HANDOFF's Decisions (superseded by PM consult 34's queue and triggers):
 - 2026-11-12 23:12 · PM consult 33 (`.agents/PM/consult-33.md`; early rulings 23:01; full line: archive): its routes
