@@ -3,7 +3,7 @@ status: active
 phase: FD · M4 (workflows) under way; M3b closing (FD-93, FD-117); M3a's manual run waits on the LLM key
 next: FD-93 re-review → close ‖ FD-117 review → close ‖ FD-45, FD-47, FD-54, FD-119 implement ‖ consult 29 at FD-47's merge
 tests: main 35ed146 green (full gate 30 on d61e901, FD-44's close, the same code tree) · server 1650 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 235
-updated: 2026-11-12 06:12 +04
+updated: 2026-11-12 06:15 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -37,10 +37,10 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
     DONE 05:42 (`fix2-report.md`, `670ceba`: an age after "up to" is 1-21); gate 1562 passed | 3 todo. Main
     (FD-37, FD-40, FD-116) merged in at `6a892ac`. Re-review from 05:46 (the reviewer resumed,
     `a55dd06c752f57637`) → `rereview-1.md`.
-  - **FD-117** (M3b review minors 2; std): review APPROVED 06:10 (`review.md`; 10 of 10 plants; gate at the
-    merge-in `bcf6f41` 1650 passed | 3 todo, web 242). Fix 1 from 06:12 (the implementer resumed,
-    `a8a560fad68c3a142`): `fix1-brief.md`, the review's minor 2 → `fix1-report.md`. Then a scoped re-review
-    (resume `af2e659b0e39db1de`), close gate, squash.
+  - **FD-117** (M3b review minors 2; std): review APPROVED 06:10 (`review.md`; 10 of 10 plants). Fix 1 DONE
+    06:15 (`fix1-report.md`, `7d384bf`: the staff names the review found, read from the seed; the grep is
+    empty). From 06:15: a scoped re-review (the reviewer resumed, `af2e659b0e39db1de`) → `rereview-1.md`,
+    beside the close gate at `7d384bf` (full gate 31; main moved by docs only); then squash.
   - **FD-45, FD-47, FD-54, FD-119** (M4; from `35ed146` at 06:00, each in `fd-<n>` → `report.md`; briefs end
     with the orchestrator's notes from FD-44's re-review): FD-45 the workflow pages (implementer, sonnet,
     high; `af0080872ac218532`); FD-47 Recall (implementer, sonnet, high; `a712d8eecfd6831b2`); FD-54 the
@@ -167,7 +167,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-114 | Promises after a hand-off: a later hand-off's own clock; an unanswered emergency keeps its first reply | done | 2026-11-11 17:26 | 2026-11-11 19:20 |
 | FD-115 | A later hand-off never moves an unanswered emergency off its team or below urgent | done | 2026-11-11 19:25 | 2026-11-11 19:39 |
 | FD-116 | M3b review minors (FD-38, FD-39, FD-42, FD-94) | done | 2026-11-12 04:30 | 2026-11-12 05:21 |
-| FD-117 | M3b review minors 2 (FD-40's refusal, invented names in tests) | fix | 2026-11-12 05:46 | |
+| FD-117 | M3b review minors 2 (FD-40's refusal, invented names in tests) | review | 2026-11-12 05:46 | |
 | FD-118 | Exception card, action form and workflow diagram (FD-54's web half) | todo | | |
 | FD-119 | Workflow keys with no free text; an opted-out channel falls to the other | active | 2026-11-12 06:00 | |
 | FD-94 | Macros | done | 2026-11-12 03:14 | 2026-11-12 03:57 |
