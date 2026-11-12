@@ -170,6 +170,8 @@ export const ANY_USER: readonly ApiRoute[] = [
   'GET /api/exceptions',
   'GET /api/exceptions/:id',
   'POST /api/exceptions/:id/actions/:name',
+  'GET /api/referrals',
+  'POST /api/referrals',
   'GET /api/treatment/funnel',
   'GET /api/treatment/open',
   'POST /api/treatment/reasons',

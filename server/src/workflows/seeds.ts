@@ -4,6 +4,7 @@
 import { AHCCCS_SEED } from '../exceptions/ahcccs.js';
 import { CONTENT_APPROVAL_SEED, REVIEW_REPLY_APPROVAL_SEED } from '../exceptions/approvals.js';
 import { RECORDS_SEED } from '../exceptions/records.js';
+import { REFERRALS_SEED } from '../exceptions/referrals.js';
 import { LEAD_FOLLOWUP_SEED, NO_SHOW_SEED, REACTIVATION_SEED } from './seeds/growth.js';
 import { BALANCE_SEED } from './seeds/balance.js';
 import { ELIGIBILITY_SEED } from '../exceptions/seed.js';
@@ -25,6 +26,7 @@ export const WORKFLOW_SEEDS: readonly WorkflowSeed[] = [
   UNSIGNED_NOTES_SEED,
   CONTENT_APPROVAL_SEED,
   REVIEW_REPLY_APPROVAL_SEED,
+  REFERRALS_SEED,
   AHCCCS_SEED,
   VA_SEED,
 ];

@@ -36,6 +36,7 @@ export * from './contracts/scenarios.js';
 export * from './contracts/macros.js';
 export * from './contracts/languages.js';
 export * from './contracts/exceptions.js';
+export * from './contracts/referrals.js';
 export * from './contracts/treatment.js';
 export * from './contracts/demo.js';
 
@@ -72,6 +73,7 @@ import { SCENARIOS_ROUTES, type ScenariosApi } from './contracts/scenarios.js';
 import { MACROS_ROUTES, type MacrosApi } from './contracts/macros.js';
 import { LANGUAGES_ROUTES, type LanguagesApi } from './contracts/languages.js';
 import { EXCEPTIONS_ROUTES, type ExceptionsApi } from './contracts/exceptions.js';
+import { REFERRALS_ROUTES, type ReferralsApi } from './contracts/referrals.js';
 import { TREATMENT_ROUTES, type TreatmentApi } from './contracts/treatment.js';
 import { DEMO_ROUTES, type DemoApi } from './contracts/demo.js';
 
@@ -115,6 +117,7 @@ export interface Api extends
   MacrosApi,
   LanguagesApi,
   ExceptionsApi,
+  ReferralsApi,
   TreatmentApi,
   DemoApi,
   EmptyApi {}
@@ -156,6 +159,7 @@ export const API_ROUTES = [
   ...MACROS_ROUTES,
   ...LANGUAGES_ROUTES,
   ...EXCEPTIONS_ROUTES,
+  ...REFERRALS_ROUTES,
   ...TREATMENT_ROUTES,
   ...DEMO_ROUTES,
 ] as const satisfies readonly ApiRoute[];

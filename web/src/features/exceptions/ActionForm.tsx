@@ -86,9 +86,9 @@ export function createFormDriver(o: {
         return;
       }
       if (!answer.ok) return refused(answer.code, answer.message);
-      // An action with nothing to preview confirms straight away.
-      if (answer.result.preview === null) return run();
-      store.set({ preview: answer.result.preview, busy: null });
+      // A dry run with nothing to list is an empty preview, never a reason to run the action: Preview does not write, and
+      // Confirm waits for the person.
+      store.set({ preview: answer.result.preview ?? [], busy: null });
     },
     async confirm() {
       if (state().busy !== null || !canConfirm(state())) return;
@@ -195,14 +195,18 @@ export function ActionFormView({ action, ui, driver }: { action: ExceptionAction
       {ui.preview && (
         <section className="ex-preview" aria-label="Preview">
           <h4 className="section-label">What will happen</h4>
-          <dl className="panel-list">
-            {ui.preview.map((r, i) => (
-              <div key={i} className="panel-row">
-                <dt dir="auto">{r.label}</dt>
-                <dd dir="auto">{r.value}</dd>
-              </div>
-            ))}
-          </dl>
+          {ui.preview.length === 0 ? (
+            <p className="muted small">Nothing to preview.</p>
+          ) : (
+            <dl className="panel-list">
+              {ui.preview.map((r, i) => (
+                <div key={i} className="panel-row">
+                  <dt dir="auto">{r.label}</dt>
+                  <dd dir="auto">{r.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
         </section>
       )}
       <div className="ex-form__buttons">

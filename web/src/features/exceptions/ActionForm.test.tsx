@@ -5,6 +5,7 @@ import { ApiError } from '../../lib/api';
 import { ActionFormView, createFormDriver, type FormUi } from './ActionForm';
 import type { ExceptionCalls } from './api';
 import { ANNOTATE, ANNOTATE_FIELDS, FROB_RESOLVED, fakeCalls } from './fixtures';
+import { canConfirm } from './model';
 
 const PREVIEW = [{ label: 'The item', value: 'Closes as annotated' }];
 const done = (over: Partial<Extract<ExceptionActionResult, { ok: true }>> = {}): ExceptionActionResult => ({ ok: true, outcome: 'annotated', dry_run: false, preview: null, fill: null, view: FROB_RESOLVED, ...over });
@@ -78,10 +79,16 @@ describe('the action form: Preview before Confirm', () => {
     expect(r.ui().busy).toBeNull();
   });
 
-  it('an action with no preview from its dry run confirms straight away', async () => {
+  it('a dry run with no preview shows nothing to preview and waits for Confirm', async () => {
     const r = rig(async (_i, _n, body) => done({ dry_run: body.dry_run === true, preview: null }));
     type(r.driver);
     await r.driver.preview();
+    // Preview never writes: one request, and it was a dry run. Nothing was handed back.
+    expect(r.seen.run.map((c) => c.body.dry_run === true)).toEqual([true]);
+    expect(r.views).toEqual([]);
+    expect(canConfirm(r.ui())).toBe(true);
+    expect(renderToStaticMarkup(<ActionFormView action={ANNOTATE} ui={r.ui()} driver={r.driver} />)).toContain('Nothing to preview.');
+    await r.driver.confirm();
     expect(r.seen.run.map((c) => c.body.dry_run === true)).toEqual([true, false]);
     expect(r.views).toEqual([FROB_RESOLVED]);
   });
