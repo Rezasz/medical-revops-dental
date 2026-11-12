@@ -31,11 +31,11 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   (server 1829 passed | 3 todo, tests 8, web 328).
 - **The weekly usage limit stopped every agent at 07:32** (each one's work kept in its worktree and transcript). The
   user said "continue" at 21:25; each resumed by SendMessage from where it stopped (Decisions 21:25).
-- **In flight** (5 slots, PM consult 30: FD-48, FD-118, FD-46, FD-49 and FD-120's review):
-  - **FD-48** (Play the night; `ac3ca91582a62c9e6`): implementer, sonnet, high, from `73c5618` → `report.md`.
-  - **FD-118** (exception card, form, diagram; `acc4ff1d018b951bc`): manual step done 21:53 (`manual-handback.md`, 27
-    screens); Q1-Q2 ruled 21:58 (consult 31 early): finishing with `ops_type`, `live.actions` and the tabs pin, one
-    gate → `report.md`.
+- **In flight** (5 slots: FD-46 and FD-49 implementing; FD-48's, FD-118's and FD-120's reviews):
+  - **FD-48** (Play the night): DONE 22:20 at `27785dc` (`report.md`; gate green before its last two edits; tests
+    after code in steps 3-5); review from 22:21 (reviewer, opus, high; `acaa689eb33a4bf5d`) at the tip, no merge.
+  - **FD-118** (exception card, form, diagram): DONE 22:21 at `90620b7` (`report.md`; consult 31's rulings in; gate
+    green on its 2nd run); review from 22:21 (reviewer, sonnet, high; `a276be7e779c929c0`) at the tip, no merge.
   - **FD-46** (cadence editor, runs view; `a048c1f0d707853d6`) and **FD-120** (one run per patient per tick):
     implementer, sonnet, high, from `a96025d` at 21:49 → `report.md`. FD-120 DONE 21:59 (`a5a1018`, gate green);
     review from 22:01 (reviewer, sonnet, high; `ad0cf9757b6691a96`) at the tip, no merge.
@@ -165,7 +165,7 @@ speed, suite speed).
 | FD-115 | A later hand-off never moves an unanswered emergency off its team or below urgent | done | 2026-11-11 19:25 | 2026-11-11 19:39 |
 | FD-116 | M3b review minors (FD-38, FD-39, FD-42, FD-94) | done | 2026-11-12 04:30 | 2026-11-12 05:21 |
 | FD-117 | M3b review minors 2 (FD-40's refusal, invented names in tests) | done | 2026-11-12 05:46 | 2026-11-12 06:25 |
-| FD-118 | Exception card, action form and workflow diagram (FD-54's web half) | active | 2026-11-12 07:28 | |
+| FD-118 | Exception card, action form and workflow diagram (FD-54's web half) | review | 2026-11-12 07:28 | |
 | FD-119 | Workflow keys with no free text; an opted-out channel falls to the other | done | 2026-11-12 06:00 | 2026-11-12 21:45 |
 | FD-120 | Enrolment admits one run per patient per workflow in a tick; FD-93's two test titles | review | 2026-11-12 21:49 | |
 | FD-121 | Waitlist: approved entries every round, explicit answers after the practice spoke, crashed claims, the first sweep | todo | | |
@@ -174,7 +174,7 @@ speed, suite speed).
 | FD-45 | Workflows pages with live diagrams | done | 2026-11-12 06:00 | 2026-11-12 07:10 |
 | FD-46 | Cadence editor (blank or copy, code-defined audiences) and runs view | active | 2026-11-12 21:49 | |
 | FD-47 | Recall workflow (call steps fall back to SMS) | done | 2026-11-12 06:00 | 2026-11-12 06:52 |
-| FD-48 | Play the night | active | 2026-11-12 07:28 | |
+| FD-48 | Play the night | review | 2026-11-12 07:28 | |
 | FD-49 | Treatment follow-up with reasons | active | 2026-11-12 22:14 | |
 | FD-50 | Balance reminders | done | 2026-11-12 06:53 | 2026-11-12 21:56 |
 | FD-51 | Report engine and the morning huddle | todo | | |
