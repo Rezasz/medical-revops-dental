@@ -1,7 +1,7 @@
 ---
 status: active
 phase: FD · M4 (workflows) under way; M3b done; M3a's manual run waits on the LLM key
-next: consult 34 (rest) ‖ FD-51, FD-58, FD-123, FD-124 implement ‖ FD-56 review ‖ close: FD-55 (gate 46)
+next: FD-58, FD-123, FD-124 implement ‖ FD-51, FD-56 review ‖ close: FD-55 (gate 46), then FD-125 ‖ plan amendments (consult 34)
 tests: main 02bbac3 green (full gate 45 on b4b9837, FD-49's close, the same code tree) · server 1938 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 537
 updated: 2026-11-13 00:22 +04
 ---
@@ -29,11 +29,12 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 `<stage>-handback.md`; the implement stage drops the prefix.
 - **Main is green: full gate 45 passed at 00:21** on `b4b9837`, FD-49's close, whose code tree main `02bbac3` has
   (server 1938 passed | 3 todo, tests 8, web 537).
-- **In flight** (5 slots: FD-51, FD-58, FD-123, FD-124 implementing; FD-56's review):
+- **In flight** (5 slots: FD-58, FD-123, FD-124 implementing; FD-51's and FD-56's reviews):
   - **FD-58** (full Today without the huddle, Pause all outreach, demo time controls): implementer, sonnet, high,
     from `3feb688` at 00:08 (`abe301cb6b861b985`) → `report.md`.
-  - **FD-51** (report engine and the morning huddle; critical path): implementer, sonnet, high, from `618636a` at
-    23:38 (`af71597b160c4158a`) → `report.md`.
+  - **FD-51** (report engine and the morning huddle; critical path): DONE 00:26 (5 commits to `04dc347`; gate server
+    1881 | 3 todo, tests 8, web 547; edits outside its file list, for the review to judge). Review: reviewer, sonnet,
+    high, from 00:28 (`a3d82d773677586b4`) → `review-handback.md`.
   - **FD-123** (held deferrals, and the treatment row's reducer; PM consult 34): implementer, sonnet, high, from
     `02bbac3` at 00:22 (`a969c9fd3f8ca0eda`) → `report.md`. Its review: reviewer, sonnet, high, with plants. FD-62
     waits on it.
@@ -173,6 +174,7 @@ speed, suite speed).
 | FD-122 | Today's huddle and reports (split from FD-58, PM consult 33) | todo | | |
 | FD-123 | Held deferrals: a deferred step sends on the patient's date (FD-49's F1), and the treatment row's reducer (F3) | active | 2026-11-13 00:22 | |
 | FD-124 | Load-proof the slow tests: one Dentrix sync per file, waits with room | active | 2026-11-13 00:16 | |
+| FD-125 | Exception patient labels: eligibility, AHCCCS and VA (FD-55's chips, spec §6.8; PM consult 34) | todo | | |
 | FD-94 | Macros | done | 2026-11-12 03:14 | 2026-11-12 03:57 |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | done | 2026-11-12 03:37 | 2026-11-12 05:59 |
 | FD-45 | Workflows pages with live diagrams | done | 2026-11-12 06:00 | 2026-11-12 07:10 |
@@ -181,7 +183,7 @@ speed, suite speed).
 | FD-48 | Play the night | done | 2026-11-12 07:28 | 2026-11-13 00:07 |
 | FD-49 | Treatment follow-up with reasons | done | 2026-11-12 22:14 | 2026-11-13 00:21 |
 | FD-50 | Balance reminders | done | 2026-11-12 06:53 | 2026-11-12 21:56 |
-| FD-51 | Report engine and the morning huddle | active | 2026-11-12 23:38 | |
+| FD-51 | Report engine and the morning huddle | review | 2026-11-12 23:38 | |
 | FD-52 | Treatment list, AR aging and weekly summary | todo | | |
 | FD-53 | Mock eligibility, payer portals and referral network | done | 2026-11-10 09:58 | 2026-11-10 10:40 |
 | FD-54 | Exception engine and eligibility | done | 2026-11-12 06:00 | 2026-11-12 07:27 |
@@ -235,9 +237,10 @@ speed, suite speed).
     the slot): FD-89.
   - FD-118 O1 (Preview could write): FD-56.
   - FD-58 split: Today's huddle and reports → FD-122.
-- 2026-11-13 · PM consult 34 from 00:07 (`.agents/PM/consult-34-brief.md`; early rulings → `consult-34-early.md`):
-  FD-55's F2 and chips, FD-49's F1-F4, three tests that fail only under load, FD-46's F4 reading, FD-56's open items,
-  the next briefs.
+- 2026-11-13 · PM consult 34:
+  - FD-49 F5 (the open list's `LIMIT 50` comes before the "no reason yet" filter): FD-88, else FD-89.
+  - FD-56's refer dialog (a bottom sheet from 768 to 1100 px, not a modal): FD-85, if ruling 6.1 stands.
+  - FD-49 F1 and F3: FD-123 (running); FD-55's chips: FD-125.
 
 
 ## Needs you
@@ -280,8 +283,8 @@ speed, suite speed).
 - 2026-11-12 23:12 · PM consult 33 (`.agents/PM/consult-33.md`; early rulings 23:01; full line: archive): its routes
   are in Follow-ups; FD-58 runs beside FD-51, and the new FD-122 (huddle and reports) after both; slots 5; consult 34
   at the 4th merge from 23:10, or FD-58 and FD-51 merged, or FD-59's hand-back; plan amendments 1-9.
-- 2026-11-13 00:12 · PM consult 34, early (`.agents/PM/consult-34-early.md`): FD-49 closes with F1 open; F1 is option
-  (i), a deferral holds its step (spec §6.6), in the new FD-123 after FD-49's merge, which FD-62 waits on. The new
-  FD-124 load-proofs the slow tests, now. The load exception covers an assertion that fails inside a time-bounded
-  wait or a test timeout, when the locked alone run passes; until FD-124 merges, a close gate that fails only in its
-  three files takes it at once, with no full re-run. Slots 5.
+- 2026-11-13 00:24 · PM consult 34 (`.agents/PM/consult-34.md`; early rulings 00:12; full line: archive): a deferral
+  holds its step (spec §6.6) → FD-123; the load flakes → FD-124, and the load exception covers only a failure inside
+  a time-bounded wait or a timeout; FD-55's chips → FD-125, and no FD-55 change for Demo 2's VA scan; slots 5;
+  consult 35 at FD-58 and FD-51 merged, FD-59's hand-back, the 4th merge from FD-49's, or a red gate the load rule
+  does not cover; plan amendments 1-7.

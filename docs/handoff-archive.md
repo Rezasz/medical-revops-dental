@@ -28,6 +28,17 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-13 00:28
+From HANDOFF's Decisions, the full line:
+- 2026-11-13 00:24 · PM consult 34 (`.agents/PM/consult-34.md`; early rulings 00:12 in `consult-34-early.md`): FD-49
+  closes with F1 open; F1 → held deferrals (a deferred step goes out on the patient's date at 10:00; spec §6.6), new
+  std FD-123 after FD-49's merge, batched with FD-49's F3 (the row reducer); FD-62 depends on it. Load flakes → new
+  test-only FD-124 (one sync per file; QR waits 5 s), dispatched 00:16; the load exception covers an own-assertion
+  failure only inside a time-bounded wait or a timeout. FD-55's F2: the 15:00 day tick is the pre-night scan, so no
+  FD-55 change; FD-62's "one open" amended. FD-55's chips are spec §6.8 patient labels → new std FD-125 after FD-55's
+  merge. FD-46's F4 reading accepted. FD-49's F2 accepted, F5 → FD-88/89. FD-56's open items pre-ruled (Sheet →
+  FD-85; live.ts counts fixed in FD-56's own files). Slots 5; merges counted from FD-49's. Amendments 1-7.
+
 ## Moved 2026-11-12 23:55
 From HANDOFF's Merged list (each on its close gate, which stands as that full gate):
 - 2026-11-12: consult 31's plan amendments (`0ad9b7e`), FD-57 `4d3c57a` (22:16; 39), FD-120 `85c2c98` (22:35; 40),
