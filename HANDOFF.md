@@ -3,7 +3,7 @@ status: active
 phase: FD · M3b (the assistant); M3a done but its manual run (the LLM key)
 next: PM consult 27 → the next wave ‖ FD-37, FD-40 implement ‖ FD-44, FD-93 implement (SEC)
 tests: main 912c392 green (full gate 25 on 2f596fd, FD-94's close, the same code tree) · server 1540 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 197
-updated: 2026-11-12 04:24 +04
+updated: 2026-11-12 04:28 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -32,7 +32,7 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 `<stage>-handback.md`; the implement stage drops the prefix.
 - **Main is green: full gate 25 passed at 03:57** on `2f596fd`, FD-94's close, whose code tree main `912c392`
   has (server 1540 passed | 3 todo, tests 8, web 197).
-- **In flight** (4 of 5 build slots: FD-44 implementing, FD-40's fix, FD-93's and FD-37's reviews; consult 27 sets the fifth):
+- **In flight** (4 of 5 slots: FD-44 implementing; FD-93's, FD-37's and FD-40's reviews; consult 27 sets the fifth):
   - **FD-44** (the workflow engine and scheduler; SEC, M4): part 1 (gp, opus, high, from 03:37) split at step
     5 at 03:59 (decision 2; `handback-1.md`): steps 1-5 in, tip `f4ab9f3` on `5b5e219`. Part 2 from 04:01 (gp,
     opus, high; `ac79b22db412ca05a`) on the same branch: steps 6-12, the gate → `report.md`. Its two surprises (a fresh
@@ -49,10 +49,10 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
     `6d983d1`, with FD-39's M4 and FD-41's m3; gate 1525 passed | 3 todo, web 199). Merge-in `1c0c972` (FD-94;
     audit lists main's first). Review from 04:24 (reviewer, sonnet, high; `aa469268e52e2c047`) → `review.md`;
     it also runs the seed's scenarios through FD-93's lexicon.
-  - **FD-40** (the assistant's setup screen and score, std, M3b): implement DONE 04:20 with a red gate
-    (`report.md`; 4 commits on `acadd40`, tip `f15650a`): its channels check names `forChannel`, which
-    `gate/scan.test.ts` allows only the gate. Fix 1 from 04:23 (implementer, sonnet, high, fresh: context
-    321K; `a35033397e7087a66`) per the 04:23 ruling → `fix1-report.md`. Then review: reviewer, sonnet, high.
+  - **FD-40** (the assistant's setup screen and score, std, M3b): implement 04:20 (tip `f15650a` on `acadd40`;
+    the scan test red); fix 1 DONE 04:27 (`fix1-report.md`; `594f973`, the channels check reads the store per
+    the 04:23 ruling; gate 1531 passed | 3 todo, web 197). Merge-in `905bf3d` (FD-94). Review from 04:28
+    (reviewer, sonnet, high; `a5a21fd15d2a72983`) → `review.md`.
   - **Queue** (PM consult 26, `.agents/PM/consult-26.md`; 5 slots): its wave is all started; consult 27 sets
     the next. Reviews: FD-40, FD-37 reviewer, sonnet, high; FD-44, FD-93 gp, opus, high, full, with plants.
     Never together: FD-37 with FD-45. Nav order: Setup, Scenarios, Knowledge, Guardrails, Playground, Tests.
@@ -165,7 +165,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-37 | Scenario editor with the @action picker | review | 2026-11-12 03:53 | |
 | FD-38 | Guardrails screen | done | 2026-11-11 19:25 | 2026-11-12 03:05 |
 | FD-39 | Knowledge documents and retrieval | done | 2026-11-11 19:25 | 2026-11-12 03:52 |
-| FD-40 | Assistant setup screen and setup score | fix | 2026-11-12 03:53 | |
+| FD-40 | Assistant setup screen and setup score | review | 2026-11-12 03:53 | |
 | FD-41 | Teams, labels, routing, reply-time promises and callback hours | done | 2026-11-11 19:25 | 2026-11-12 03:13 |
 | FD-42 | Test cases and suites | done | 2026-11-11 14:33 | 2026-11-11 17:25 |
 | FD-43 | Language switch gated by detector coverage and a passing suite | todo | | |
