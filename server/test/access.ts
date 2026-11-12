@@ -181,4 +181,6 @@ export const ANY_USER: readonly ApiRoute[] = [
   'GET /api/treatment/funnel',
   'GET /api/treatment/open',
   'POST /api/treatment/reasons',
+  'GET /api/ask/search',
+  'POST /api/ask',
 ];

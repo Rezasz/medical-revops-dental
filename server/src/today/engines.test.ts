@@ -159,10 +159,10 @@ describe('your engines', () => {
     const { cards, live_total } = enginesFor(deps, NOW);
     expect(lineOf(cards, 'exceptions')).toMatchObject({ label: 'Exceptions', state: 'live', detail: '2 of 3 checks on · 2 open' });
     expect(lineOf(cards, 'front_desk').state).toBe('live');
-    // Live: recall, treatment, the front desk, exceptions. Not live: texts (no channel), balance (off), the rest.
+    // Live: recall, treatment, the front desk, exceptions, Ask AI. Not live: texts (no channel), balance (off), the rest.
     const live = cards.flatMap((c) => c.lines).filter((l) => l.state === 'live');
-    expect(live.map((l) => l.key).sort()).toEqual(['exceptions', 'front_desk', 'recall', 'treatment']);
-    expect(live_total).toBe(4);
+    expect(live.map((l) => l.key).sort()).toEqual(['ask_ai', 'exceptions', 'front_desk', 'recall', 'treatment']);
+    expect(live_total).toBe(5);
     // 03 AI Automation starts with these two; FD-122 and FD-59 append theirs, each pinned in its own test file.
     expect(cards.find((c) => c.key === 'automation')?.lines.map((l) => l.key).slice(0, 2)).toEqual(['front_desk', 'exceptions']);
   });

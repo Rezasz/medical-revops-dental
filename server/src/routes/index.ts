@@ -31,6 +31,7 @@ import { dailyReportRoutes } from './dailyReports.js';
 import { referralRoutes } from './referrals.js';
 import { treatmentRoutes } from './treatment.js';
 import { demoRoutes } from './demo.js';
+import { askRoutes } from './ask.js';
 
 export type RouteModule = (app: FastifyInstance, deps: AppDeps) => Promise<void>;
 
@@ -67,4 +68,5 @@ export const ROUTE_MODULES: readonly RouteModule[] = [
   referralRoutes,
   treatmentRoutes,
   demoRoutes,
+  askRoutes,
 ];

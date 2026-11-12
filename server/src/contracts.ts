@@ -40,6 +40,7 @@ export * from './contracts/dailyReports.js';
 export * from './contracts/referrals.js';
 export * from './contracts/treatment.js';
 export * from './contracts/demo.js';
+export * from './contracts/ask.js';
 
 import { COMMON_ROUTES, type CommonApi } from './contracts/common.js';
 import { AUTH_ROUTES, type AuthApi } from './contracts/auth.js';
@@ -78,6 +79,7 @@ import { DAILY_REPORTS_ROUTES, type DailyReportsApi } from './contracts/dailyRep
 import { REFERRALS_ROUTES, type ReferralsApi } from './contracts/referrals.js';
 import { TREATMENT_ROUTES, type TreatmentApi } from './contracts/treatment.js';
 import { DEMO_ROUTES, type DemoApi } from './contracts/demo.js';
+import { ASK_ROUTES, type AskApi } from './contracts/ask.js';
 
 interface EmptyApi {}
 
@@ -123,6 +125,7 @@ export interface Api extends
   ReferralsApi,
   TreatmentApi,
   DemoApi,
+  AskApi,
   EmptyApi {}
 
 export type ApiRoute = keyof Api;
@@ -166,6 +169,7 @@ export const API_ROUTES = [
   ...REFERRALS_ROUTES,
   ...TREATMENT_ROUTES,
   ...DEMO_ROUTES,
+  ...ASK_ROUTES,
 ] as const satisfies readonly ApiRoute[];
 
 // Fails to compile if a route is in Api but missing from API_ROUTES.

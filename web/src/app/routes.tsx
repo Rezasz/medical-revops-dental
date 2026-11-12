@@ -1,4 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react';
+import { AssistantPage } from '../features/ask/AssistantPage';
 import { AssistantSetupPage } from '../features/assistant-setup';
 import { AuditLogPage } from '../features/audit';
 import { GuardrailsPage } from '../features/guardrails';
@@ -33,6 +34,7 @@ export const ADMIN_ROUTES: RouteDef[] = [
   { pattern: '/inbox/:id', title: 'Inbox', render: (p) => <InboxRoute id={p.id ?? ''} /> },
   { pattern: '/patients', title: 'Patients', render: () => <PatientsRoute /> },
   { pattern: '/patients/:id', title: 'Patient', back: '/patients', render: (p) => <PatientPage id={p.id ?? ''} /> },
+  { pattern: '/assistant', title: 'Ask AI', render: () => <AssistantPage /> },
   { pattern: '/staff', title: 'Team', render: () => <StaffPage /> },
   { pattern: '/settings', title: 'Setup & settings', render: () => <SettingsPage /> },
   { pattern: '/settings/schedule', title: 'Schedule', render: () => <SchedulePage /> },
@@ -56,6 +58,7 @@ export const STAFF_ROUTES: RouteDef[] = [
   { pattern: '/inbox/:id', title: 'Inbox', render: (p) => <InboxRoute id={p.id ?? ''} /> },
   { pattern: '/patients', title: 'Patients', render: () => <PatientsRoute /> },
   { pattern: '/patients/:id', title: 'Patient', back: '/patients', render: (p) => <PatientPage id={p.id ?? ''} /> },
+  { pattern: '/assistant', title: 'Ask AI', render: () => <AssistantPage /> },
   { pattern: '/settings', title: 'Setup & settings', render: () => <SettingsPage /> },
   { pattern: '/assistant/setup', title: 'Setup', render: () => <AssistantSetupPage /> },
   { pattern: '/assistant/guardrails', title: 'Guardrails', render: () => <GuardrailsPage /> },

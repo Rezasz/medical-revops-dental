@@ -280,6 +280,7 @@ describe('today model, FD-58', () => {
     expect(approve).toMatchObject({ label: 'Approve content', to: '/workflows/content_approval', disabled: null });
     const reviews = QUICK_ACTIONS.find((a) => a.key === 'reply_reviews');
     expect(reviews).toMatchObject({ label: 'Reply to reviews', to: null, disabled: 'Arrives with Reputation' });
+    expect(QUICK_ACTIONS.find((a) => a.key === 'ask_assistant')).toEqual({ key: 'ask_assistant', label: 'Ask the assistant', to: '/assistant', disabled: null });
   });
 });
 

@@ -1,6 +1,7 @@
-import { ChevronLeft, Menu } from 'lucide-react';
+import { ChevronLeft, Menu, Search } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { AskPalette, openAskPalette } from '../features/ask/AskPalette';
 import { initials } from '../lib/format';
 import { SIDEBAR_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { activeNavPath } from './activeNav';
@@ -139,6 +140,11 @@ export function Shell({ title, back, actions, user, badges, children }: {
             <span className="sidebar__practice">{PRACTICE_NAME}</span>
           </span>
         </div>
+        <button type="button" className="ask-field" onClick={openAskPalette}>
+          <Search size={16} aria-hidden />
+          <span className="ask-field__label">Ask AI or search…</span>
+          <kbd className="ask-kbd">⌘K</kbd>
+        </button>
         <nav aria-label="Main">
           {groups.map(({ section, items }) => (
             <div key={section.id}>
@@ -175,6 +181,7 @@ export function Shell({ title, back, actions, user, badges, children }: {
           </button>
         </div>
       </aside>
+      <AskPalette role={user.role} />
     </div>
   );
 }

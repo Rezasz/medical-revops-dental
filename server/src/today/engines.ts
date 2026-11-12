@@ -93,6 +93,7 @@ export const ENGINE_CAPABILITIES: readonly EngineCapability[] = [
     }),
   },
   { key: 'morning_huddle', engine: 'automation', label: 'Morning huddle and reports', href: '/workflows', state: (c) => huddleLine(c.huddle) },
+  { key: 'ask_ai', engine: 'automation', label: 'Ask AI ⌘K', href: '/assistant', state: (c) => ({ state: c.llmKey ? 'live' : 'available', detail: null }) },
 ];
 
 const CARDS: readonly Pick<TodayEngine, 'key' | 'number' | 'name'>[] = [
