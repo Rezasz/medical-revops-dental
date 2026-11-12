@@ -15,6 +15,15 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-12 22:55
+From HANDOFF's Decisions (settled; consult 32's line stays there):
+- 2026-11-12 22:12 · PM consult 31 (`.agents/PM/consult-31.md`; early rulings 21:57 in `consult-31-early.md`; full
+  line: archive): FD-118 adds the thread's `ops_type` and `ExceptionLive.actions` (A11, A12) and drops the card's
+  description; one exact `tabs.test.ts` shape pin (FD-118, FD-48, FD-49 alike); FD-57's union order and open choices
+  accepted, and FD-51 makes `settingsOf` return its input; outcome words → FD-49; new std task FD-121 (FD-31's three
+  waitlist notes), FD-60 after it; briefs FD-59, FD-60, FD-62, FD-121; amendments 1-4 at `0ad9b7e`; consult 32 at the
+  4th merge from 22:12 or FD-59's hand-back.
+
 ## Moved 2026-11-12 22:50
 From HANDOFF's Follow-ups (still open; HANDOFF's "Older open items" names each):
 - 2026-11-12 · PM consult 31: FD-57's approve button reads "Approve" with the kind's `approve_label` as a fact;

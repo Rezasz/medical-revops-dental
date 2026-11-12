@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M4 (workflows) under way; M3b done; M3a's manual run waits on the LLM key
-next: FD-49, FD-55 implement ‖ FD-46, FD-121 review ‖ FD-48 fix 1 after PM consult 33
+next: FD-49, FD-55 implement ‖ FD-46, FD-121 review ‖ PM consult 33 → FD-48 fix 1
 tests: main fabc897 green (full gate 41 on f53bd0a, FD-118's close, the same code tree) · server 1834 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 421
-updated: 2026-11-12 22:53 +04
+updated: 2026-11-12 22:55 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -29,9 +29,12 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 `<stage>-handback.md`; the implement stage drops the prefix.
 - **Main is green: full gate 41 passed at 22:52** on `f53bd0a`, FD-118's close, whose code tree main `fabc897` has
   (server 1834 passed | 3 todo, tests 8, web 421).
-- **In flight** (5 slots: FD-49 and FD-55 implementing; FD-46's, FD-48's and FD-121's reviews):
-  - **FD-48** (Play the night): DONE 22:20 at `27785dc` (`report.md`; gate green before its last two edits; tests
-    after code in steps 3-5); review from 22:21 (reviewer, opus, high; `acaa689eb33a4bf5d`) at the tip, no merge.
+- **In flight** (5 slots: FD-49 and FD-55 implementing; FD-46's and FD-121's reviews; one held for FD-48's fix 1):
+  - **FD-48** (Play the night): CHANGES REQUIRED 22:52 (20/21 plants; F1 = consult 32's item 2; F3, F4 → consult 33;
+    F5, F6 follow-ups); p19's ready test at `62ceea8`. Fix 1: a fresh implementer (sonnet, high; context 182K) after
+    consult 33's early rulings.
+  - **PM consult 33** from 22:55 (gp, opus, xhigh; `aff3bbbd28d1d4b3e`; triggers: FD-48's F3 and F4, and fewer than 2
+    ready dispatches): early rulings → `consult-33-early.md`, then `consult-33.md`.
   - **FD-46** (cadence editor, runs view): DONE 22:26 at `0c45f4b` (`report.md`; gate green; its question → consult
     32); review from 22:30 (reviewer, sonnet, high; `a53fb7f2bbab49c63`) at the tip, no merge.
   - **FD-49** (treatment follow-up with reasons): implementer, sonnet, high, from `0ad9b7e` at 22:15;
@@ -170,7 +173,7 @@ speed, suite speed).
 | FD-45 | Workflows pages with live diagrams | done | 2026-11-12 06:00 | 2026-11-12 07:10 |
 | FD-46 | Cadence editor (blank or copy, code-defined audiences) and runs view | review | 2026-11-12 21:49 | |
 | FD-47 | Recall workflow (call steps fall back to SMS) | done | 2026-11-12 06:00 | 2026-11-12 06:52 |
-| FD-48 | Play the night | review | 2026-11-12 07:28 | |
+| FD-48 | Play the night | fix | 2026-11-12 07:28 | |
 | FD-49 | Treatment follow-up with reasons | active | 2026-11-12 22:14 | |
 | FD-50 | Balance reminders | done | 2026-11-12 06:53 | 2026-11-12 21:56 |
 | FD-51 | Report engine and the morning huddle | todo | | |
@@ -274,12 +277,6 @@ speed, suite speed).
 - 2026-11-12 07:18 · Consultant consult 4 (`.agents/consultant/consult-4.md`): until the user rules (Needs you),
   every fix dispatch on a SEC task counts as a round, a ruling on the fixer's own open point included; one extra
   round after an unclean re-review 1; a third dispatch goes to the consultant first.
-- 2026-11-12 22:12 · PM consult 31 (`.agents/PM/consult-31.md`; early rulings 21:57 in `consult-31-early.md`; full
-  line: archive): FD-118 adds the thread's `ops_type` and `ExceptionLive.actions` (A11, A12) and drops the card's
-  description; one exact `tabs.test.ts` shape pin (FD-118, FD-48, FD-49 alike); FD-57's union order and open choices
-  accepted, and FD-51 makes `settingsOf` return its input; outcome words → FD-49; new std task FD-121 (FD-31's three
-  waitlist notes), FD-60 after it; briefs FD-59, FD-60, FD-62, FD-121; amendments 1-4 at `0ad9b7e`; consult 32 at the
-  4th merge from 22:12 or FD-59's hand-back.
 - 2026-11-12 22:44 · PM consult 32 (`.agents/PM/consult-32.md`; early rulings 22:35 in `consult-32-early.md`; full
   line: archive): FD-46's open points and the Menu primitive as in Follow-ups; FD-48's empty heading for staff is a
   contract finding, fixed in its round (`adminOnly`, `visiblePanels`, `DiagramTab` by role); FD-51's brief amended
