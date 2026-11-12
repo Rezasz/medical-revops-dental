@@ -2,6 +2,19 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-12 03:59
+From HANDOFF's Follow-ups (FD-94 merged at 03:57):
+- 2026-11-12 · FD-41's review minors (`.agents/FD-41/review.md`): m1 and m2 are fixed in FD-94 (`8c6f6f9`,
+  `bcd7250`), closed at its merge; m3 is in FD-37's dispatch; m4-m7 accepted.
+- 2026-11-12 · FD-94's follow-ups. Review minors (`.agents/FD-94/review.md`): f1 the Macros button sits inside the
+  composer's `role="tablist"` (`web/src/features/inbox/Composer.tsx:68-100`; put it beside the tablist); f2
+  `macros/store.ts:91-110` reads labels and teams before the write transaction, so a macro can name a key deleted a
+  moment earlier (apply then answers 409 `macro_stale` and writes nothing); f3 a reply typed `{{first_name}}` passes
+  the placeholder scan and fills as `{Odalys}` in the composer. PM consult 26, § 3 item 5: `lib/phone.ts` has
+  `readablePhone`; the private copies in `gate/optOut.ts` L101-105 and `assistant/engine.ts` L928 (and FD-44's, if
+  it kept one) move to it at each file's next edit, else FD-89. FD-94's report, note 8: add `macros` to
+  `RESET_TABLES` or `KEEP_TABLES` when FD-85 and FD-87 land.
+
 ## Moved 2026-11-12 03:53
 From HANDOFF's Decisions (FD-109 merged at 03:36; consult 26 replaced consult 25):
 - 2026-11-11 19:25 · PM consult 25 (`consult-25.md`): efficiency and the 6-slot queue; its queue is replaced by
