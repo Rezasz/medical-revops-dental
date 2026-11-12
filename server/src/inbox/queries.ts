@@ -269,10 +269,10 @@ export function getInboxDetail(
   db: Db,
   id: number,
   now: Date = clockNow(),
-): (InboxItem & { patient_id: string | null; identity: Identity; address: string | null; payload: unknown }) | null {
+): (InboxItem & { patient_id: string | null; ops_type: string | null; identity: Identity; address: string | null; payload: unknown }) | null {
   const c = getConversation(db, id);
   if (!c) return null;
-  return { ...itemOf(db, c, mirrorName(db, c.patient_id), contextFor(db, now)), patient_id: c.patient_id, identity: c.identity, address: c.address, payload: c.payload };
+  return { ...itemOf(db, c, mirrorName(db, c.patient_id), contextFor(db, now)), patient_id: c.patient_id, ops_type: c.ops_type, identity: c.identity, address: c.address, payload: c.payload };
 }
 
 // ───────────── the list ─────────────

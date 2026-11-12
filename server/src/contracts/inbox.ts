@@ -66,7 +66,7 @@ export interface InboxApi {
     params: { id: string };
     query: { before?: string; limit?: number };
     res: {
-      conversation: InboxItem & { patient_id: string | null; identity: Identity; address: string | null; payload: unknown };
+      conversation: InboxItem & { patient_id: string | null; ops_type: string | null; identity: Identity; address: string | null; payload: unknown };
       timeline: TimelineEntry[];
       next_before: string | null;
     };

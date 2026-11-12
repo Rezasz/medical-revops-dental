@@ -195,6 +195,15 @@ describe('the inbox routes', () => {
     expect((await call('GET', `/api/inbox/${a.id}?limit=0`, cookie)).statusCode).toBe(400);
   });
 
+  it("a thread's conversation carries ops_type: the item's type for an operations item, null for a patient's thread", async () => {
+    const { db, call, cookie } = await setup();
+    const patient = patientWrites(db, PHONE, 'sms', 'Can I move my cleaning?');
+    const ops = openOperationsItem(db, { ops_type: 'exc_frobnicate', title: 'Gizmo is crooked', payload: { check: 'frobnicate' } }, { kind: 'system' }).conversation;
+    type Thread = { conversation: { ops_type: string | null } };
+    expect(((await call('GET', `/api/inbox/${ops.id}`, cookie)).json() as Thread).conversation.ops_type).toBe('exc_frobnicate');
+    expect(((await call('GET', `/api/inbox/${patient.id}`, cookie)).json() as Thread).conversation.ops_type).toBeNull();
+  });
+
   it('opening a thread is audited once per ten minutes, with no message text', async () => {
     const { db, call, cookie, owner, quill, log } = await setup();
     const c = patientWrites(db);

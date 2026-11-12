@@ -97,6 +97,16 @@ describe('exception live', () => {
     expect(exceptionLive(tmp.db, WF, friday).next_run_at).toBe(new Date('2026-11-16T14:30:00.000Z').toISOString());
   });
 
+  it("the live view lists the check's own actions by name and label, and an unknown check lists none", () => {
+    // Written out, not read from EXCEPTION_ACTIONS: the order is the registry's, and no other check's action is among them.
+    expect(exceptionLive(tmp.db, WF, NOW).actions).toEqual([
+      { name: 'mark_verified', label: 'Mark verified' },
+      { name: 'recheck', label: 'Check again' },
+      { name: 'self_pay', label: 'Patient will pay themselves' },
+    ]);
+    expect(exceptionLive(tmp.db, { ...WF, key: 'no_such_check' }, NOW).actions).toEqual([]);
+  });
+
   it("the engine's live, params and figures read the same counts", () => {
     fail('appt:i1', 'inactive', 'active', 1);
     fail('appt:i2', 'inactive', 'active', 0);

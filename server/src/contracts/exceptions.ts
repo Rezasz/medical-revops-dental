@@ -83,6 +83,8 @@ export interface ExceptionLive {
   by_reason: Record<string, number>;
   by_outcome: Record<string, number>;
   lines: { id: string; label: string; how: string; failing_open: number }[];
+  /** the check's actions, in `EXCEPTION_ACTIONS` order */
+  actions: { name: string; label: string }[];
 }
 export interface ExceptionsApi {
   'GET /api/exceptions': {

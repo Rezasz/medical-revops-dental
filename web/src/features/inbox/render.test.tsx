@@ -118,7 +118,7 @@ describe('the layout', () => {
 // ───────────── FD-26: the thread's actions, drafts and record ─────────────
 
 type Detail = InboxApi['GET /api/inbox/:id']['res']['conversation'];
-const detail: Detail = { ...item, assignee: null, priority: 'normal', labels: [], promise: null, patient_id: null, identity: 'unknown', address: '+16025550142', payload: {} };
+const detail: Detail = { ...item, assignee: null, priority: 'normal', labels: [], promise: null, patient_id: null, ops_type: null, identity: 'unknown', address: '+16025550142', payload: {} };
 const async200 = async () => true;
 const fakeActions: ConversationActions = {
   busy: null,

@@ -1,5 +1,7 @@
 import type { WorkflowDetail, WorkflowSummary, PatternLive } from '@contracts';
 import type { ComponentType } from 'react';
+import { ExceptionDiagram } from '../exceptions/ExceptionDiagram';
+import { ExceptionWorkflowCard } from '../exceptions/ExceptionWorkflowCard';
 import { LiveDiagram } from './LiveDiagram';
 import { WorkflowCard } from './WorkflowCard';
 
@@ -14,4 +16,5 @@ export interface PatternView {
 // One entry per line, trailing commas: this list merges with git's union driver. FD-54 adds `exception`, FD-51 `report`.
 export const PATTERN_VIEWS: PatternView[] = [
   { pattern: 'cadence', Card: WorkflowCard, Diagram: LiveDiagram },
+  { pattern: 'exception', Card: ExceptionWorkflowCard, Diagram: ExceptionDiagram },
 ];

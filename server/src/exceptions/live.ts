@@ -9,6 +9,7 @@ import { addDays, localParts, zonedInstant } from '../lib/time.js';
 import { nextOpenAt } from '../practice/hours.js';
 import { getPracticeProfile } from '../practice/profile.js';
 import type { WorkflowRecord } from '../workflows/types.js';
+import { EXCEPTION_ACTIONS } from './actions.js';
 import { EXCEPTION_CHECKS } from './checks.js';
 import { scheduleWords } from './labels.js';
 import { getRunState } from './store.js';
@@ -109,5 +110,6 @@ export function exceptionLive(db: Db, wf: WorkflowRecord<unknown>, now: Date, ch
     by_reason,
     by_outcome,
     lines: (check?.lines ?? []).map((l) => ({ id: l.id, label: l.label, how: l.how, failing_open: failing[l.id] ?? 0 })),
+    actions: EXCEPTION_ACTIONS.filter((a) => a.checks.includes(key)).map((a) => ({ name: a.name, label: a.label })),
   };
 }

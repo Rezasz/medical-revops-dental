@@ -18,10 +18,14 @@ describe('workflow tabs', () => {
     expect(visibleTabs(tabs, false, 'report').map((t) => t.id)).toEqual(['diagram']);
   });
 
-  it('the page ships the Diagram tab, no panel yet, and the cadence view', () => {
+  it('the page ships the Diagram tab, and each registry holds distinct entries with the cadence view', () => {
     expect(WORKFLOW_TABS.map((t) => t.id)).toContain('diagram');
     expect(WORKFLOW_TABS[0]).toMatchObject({ id: 'diagram', label: 'Diagram', adminOnly: false });
-    expect(WORKFLOW_PANELS).toEqual([]);
-    expect(PATTERN_VIEWS.map((v) => v.pattern)).toEqual(['cadence']);
+    // Union-merged lists that later tasks each add a line to: pin their shape, never their length.
+    const panels = WORKFLOW_PANELS.map((p) => `${p.kind}:${p.title}`);
+    const patterns = PATTERN_VIEWS.map((v) => v.pattern);
+    expect(new Set(panels).size).toBe(panels.length);
+    expect(new Set(patterns).size).toBe(patterns.length);
+    expect(patterns).toContain('cadence');
   });
 });
