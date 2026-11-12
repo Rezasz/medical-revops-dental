@@ -4,9 +4,16 @@ Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Ne
 
 ## Open in this archive
 Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decisions, 2026-11-12 05:12):
+- From HANDOFF's Follow-ups (moved here 2026-11-13 02:36), PM consults 34-36's routes: FD-49 F5 (the open list's
+  `LIMIT 50` comes before the "no reason yet" filter): FD-88, else FD-89; FD-56's refer dialog (a bottom sheet from
+  768 to 1100 px, not a modal): FD-85, if ruling 6.1 stands; FD-56's F6 (`invalid: body` for an unknown query key)
+  and its refused Confirm, which tells the person nothing: FD-89; FD-62 notes the Confirm if Demo 2 shows it; Today's
+  "View all" exceptions-only view: FD-88, else FD-89; FD-66's call-step deferral through `deferRun` (FD-123's
+  review): FD-66's brief; FD-58's F10, FD-56's refused Confirm (FD-89 still fixes it) and FD-48's F5 and F6: routed
+  into FD-62's brief (decisions 16, 17, 12 and 11; PM consult 36).
 - From HANDOFF's Follow-ups (moved here 2026-11-13 01:12), PM consult 33's routes: FD-48 F5 (a hung scheduler tick
   keeps the night running): FD-62 reports a tick over 20 s, else FD-89; FD-48 F6 (no test boots main.ts): FD-62's
-  tests/smoke/boot.test.ts, plant A14; FD-46 F5 (390 px diagram chips 7.0 px, sub lines 7.8 px): FD-85, at least 9 px
+  tests/smoke/boot.test.ts, plant A14 (both routed into FD-62's brief, decisions 12 and 11; PM consult 36); FD-46 F5 (390 px diagram chips 7.0 px, sub lines 7.8 px): FD-85, at least 9 px
   on phones; FD-121 finding 4 (a crash release lets another YES close the fill taken_elsewhere while the claimant
   holds the slot): FD-89.
 - From HANDOFF's Follow-ups (moved here 2026-11-13 00:04), each with its detail in the archive's "Moved" sections
@@ -32,6 +39,29 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
 - Reviews of FD-5, FD-6, FD-12, FD-17, FD-23, FD-53 and FD-90, the mocks' secrets, audit budgets, PMS id checks
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
+
+## Moved 2026-11-13 02:34
+From HANDOFF (a superseded decision, merged entries, and PM consult 36's full line):
+- 2026-11-13 01:35 · PM consult 35 (`.agents/PM/consult-35.md`; full line: archive, "Moved 2026-11-13 01:43"):
+  FD-51's F2 plant re-aimed (`a465a0b`), F3 accepted, F5 recorded, F7 waived; FD-58's minors ruled (F1: FD-59 appends
+  Ask AI); the new std FD-126; FD-123's Sunday hold accepted; the user's 01:13 ruling applied (scoped checks replace
+  the implement and std fix gates; the close gate is a task's one full suite). Slots 5. Consult 36 at FD-59's
+  hand-back, the 4th merge from FD-56's (FD-123, FD-51, FD-58 so far), a finding off the contract or an agent's
+  question, a red gate the load rule does not cover or two task-caused red close gates in a row, or fewer than 2
+  ready dispatches.
+- Merged 2026-11-13, each on its close gate, which stands as that full gate: FD-49 `02bbac3` (00:21; 45), FD-55 `a15ee15` (00:30; 46), FD-56 `b8df498` (01:02; 47), FD-123 `ea86918` (01:17; 48), FD-51 `4789d76` (01:36; 49), FD-58 `385124b` (01:41; 50).
+- 2026-11-13 02:30 · PM consult 36 (`.agents/PM/consult-36.md`): FD-60 and FD-62 re-capped to the user's 01:13 ruling
+  (briefs and review briefs written; consult 31's kept as *.consult31.md). FD-60 (SEC, gp opus high, at FD-59's
+  merge): the switch-on moves unchanged into workflows/status.ts (refactor commit; route test unchanged; its plant
+  follows), the attack test lives under src/, "Text the waitlist" works with no key (chip, intent, READS line, Today
+  quick action), FD-60 adds the per-role tool list FD-59 lacks, the check sets requests: true and stays a leaf; review
+  5 plants (A9, A3, A2, A8, held-out cited check). FD-62 (opus high, after all of M4): scoped to the tests package;
+  gains FD-58's F10 presses, FD-56's refused Confirm, FD-48's F5/F6, FD-122/FD-125/FD-60 assertions; review 3 plants,
+  no app run. Load rule: consult 34's shortcut ended with FD-124; a failure in its three files is never load now.
+  Early rulings: FD-122's key line by the orchestrator, deviations accepted; FD-52's decision 13 with SettingsTab's
+  show line, landed b248f2f. FD-125, FD-126 (browser-clock guard stands), FD-122 closed; follow-ups routed (FD-122 F3,
+  FD-125 F2, the 390 px list, the no-key boot → FD-88). Queue serial: FD-52, FD-59 reviews → FD-60 → FD-62. Slots 5.
+  Consult 37 at the 4th merge from FD-124's (briefs FD-63/FD-64). Amendments 1-6.
 
 ## Moved 2026-11-13 01:43
 From HANDOFF (superseded decisions, reference notes and closed follow-ups):
