@@ -283,6 +283,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-114 | Promises after a hand-off: a later hand-off's own clock; an unanswered emergency keeps its first reply | M3b | std | FD-23, FD-35 | — |
 | FD-115 | A later hand-off never moves an unanswered emergency off its team or below urgent | M3b | std | FD-36, FD-114 | — |
 | FD-116 | M3b review minors: knowledge, macros, composer, guardrails page, tests screens | M3b | std | FD-38, FD-39, FD-42, FD-94 | — |
+| FD-117 | M3b review minors 2: a refusal naming another section's fields; invented names in tests | M3b | std | FD-40 | — |
 | FD-94 | Macros | M3b | std | FD-41 | 021 |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | M4 | SEC | FD-36, FD-109 | 022 |
 | FD-45 | Workflows pages with live diagrams | M4 | std | FD-44 | — |
@@ -294,7 +295,8 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-51 | Report engine and the morning huddle | M4 | std | FD-46, FD-54 | 025 |
 | FD-52 | Treatment list, AR aging and weekly summary | M4 | std | FD-51 | — |
 | FD-53 | Mock eligibility, payer portals and referral network | M4 | std | FD-7, FD-9 | — |
-| FD-54 | Exception engine and eligibility | M4 | std | FD-45, FD-53 | 024 |
+| FD-54 | Exception engine and eligibility (server; its web half is FD-118) | M4 | std | FD-44, FD-53 | 024 |
+| FD-118 | Exception card, action form and workflow diagram (FD-54's web half) | M4 | std | FD-45, FD-54 | — |
 | FD-55 | Prior authorization: AHCCCS and VA | M4 | std | FD-54 | — |
 | FD-56 | Referrals | M4 | std | FD-54 | — |
 | FD-57 | Records requests, unsigned notes, approval queues | M4 | std | FD-54 | — |
@@ -7467,7 +7469,8 @@ export const workflowHint: TurnHint;                     // FD-30's seam (decisi
     crash, a row still `claimed` is retried with the same `client_ref`, and FD-16 returns its first decision.
   - The channel:
     - `preferred` → email when the mirror says email, else sms;
-    - a missing address or a disallowed channel → the other one;
+    - a missing address, a contact flag that is off, or an address on FD-16's opt-out list → the other one; the
+      send, enrolment and the preview resolve it with one function (PM consult 28);
     - never proactive WhatsApp.
   - The send: `conversationFor` (a `conversation` subject sends on its own conversation), then `sendThroughGate` with
     `kind: 'proactive'`, author `{ kind: 'workflow', key }`, `workflow: { key, priority: kind }` and the
@@ -7530,7 +7533,9 @@ export const workflowHint: TurnHint;                     // FD-30's seam (decisi
   - Seeds: `on` only under `INSTALL_PROFILE=atlantic` with `on_in_atlantic`. Seeded workflows can be switched off but
     not archived (409 `seeded`).
   - Create: `from` copies a workflow's settings; `from: null` with `audience_key` starts blank, with one SMS step. The
-    key is the name slugged (`_2` on a clash), and the workflow starts `off`.
+    key is `<kind>_<n>` (the audience's kind; `n` the lowest integer from 2 that no workflow row has held), never
+    the name; a name with seven or more digits in a row is 400 `invalid_settings` (PM consult 28). The workflow
+    starts `off`.
 - **Runs.**
   - pause: active → paused.
   - resume: paused → active, re-planned so that nothing older than 7 days is sent.
@@ -8890,7 +8895,8 @@ export const LEAD_FOLLOWUP_SEED: WorkflowSeed;    // key 'speed_to_lead_followup
 
 ### FD-54 · Exception engine and eligibility
 
-**Risk:** std · **Depends on:** FD-45, FD-53 · **Migration:** `024_exception_checks.sql`
+**Risk:** std · **Depends on:** FD-44, FD-53 · **Migration:** `024_exception_checks.sql` · **Split** (PM consult
+28): every `web/` file below except `features/audit/labels.ts` is FD-118's, after FD-45 and FD-54.
 
 > About 20 KB, over the 12 KB guide. It writes out, once, the shapes FD-51, FD-55, FD-56, FD-57, FD-58 and FD-60
 > consume, and its web parts are generic (forms come from `ActionField`), so FD-55 to FD-57 need no web code. If the
