@@ -282,6 +282,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-113 | Dataset tests inside the timeout: one generation or boot per test; mock reads byte-identical | M3b | std | — | — |
 | FD-114 | Promises after a hand-off: a later hand-off's own clock; an unanswered emergency keeps its first reply | M3b | std | FD-23, FD-35 | — |
 | FD-115 | A later hand-off never moves an unanswered emergency off its team or below urgent | M3b | std | FD-36, FD-114 | — |
+| FD-116 | M3b review minors: knowledge, macros, composer, guardrails page, tests screens | M3b | std | FD-38, FD-39, FD-42, FD-94 | — |
 | FD-94 | Macros | M3b | std | FD-41 | 021 |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | M4 | SEC | FD-36, FD-109 | 022 |
 | FD-45 | Workflows pages with live diagrams | M4 | std | FD-44 | — |
@@ -6277,7 +6278,8 @@ export function segments(text: string, spans: [number, number][]): { text: strin
     results update 300 ms after typing stops. The text is redrawn below with each match highlighted (`segments`;
     warning tint in, danger tint out). One row per hit (`hitLine`): label "Money · Spanish · “cuánto cuesta”" and the
     outcome — in: "Sends: “{message}” and hands off to {team} ({priority}); the assistant pauses." per the card; out:
-    "This reply would be held. The patient gets: “{blocked_reply}” and the conversation goes to Front Office." No hit:
+    "This reply would be held. The patient gets: “{blocked_reply}” and the conversation goes to the scenario's team,
+    or to Front Office when no scenario applies." (PM consult 27) No hit:
     "No code check fires. The assistant's classifier still reads every message — this box tries the code checks only."
   - **Cards**, three columns (design): eyebrow = the title in mono capitals; top right "Always on", or for a toggleable
     card a switch (admins) or "On" / "Off" (staff); the rule as the card's headline; "Sends: “{message}”" when it has
@@ -6396,12 +6398,15 @@ export const knowledgeLookup: ActionDef;             // 'knowledge_lookup'; FD-2
   starts a new chunk and becomes the heading of the chunks under it, never part of a body; blocks join while a chunk
   stays ≤ 900 characters; a block over 1 200 splits at sentence ends, and a sentence over 1 200 at 1 200; no empty
   chunk.
-- **Status.** Saving indexes at once inside the transaction: `synced`, `read_at` = now, `reviewed_at` = now. A document
-  past its review date reads `out_of_date`; it still answers (silently dropping a policy is worse), and the page, the
-  trace's passages and FD-40's score flag it. **Mark reviewed** resets `reviewed_at`. Disabled documents never answer.
+- **Status.** Saving indexes at once inside the transaction: `synced`, `read_at` = now, `reviewed_at` = now. A save
+  that changes no field writes nothing and is not audited (PM consult 27). A document past its review date reads
+  `out_of_date`; it still answers (silently dropping a policy is worse), and the page, the trace's passages and FD-40's
+  score flag it. **Mark reviewed** resets `reviewed_at`. Disabled documents never answer.
 - **Search** (`ftsQuery` + `searchKnowledge`): accents and case folded; FTS syntax in a query is only words (a query of
   `"parking" OR NEAR(` never throws); no usable word → no passages; `marked` is FTS5's `highlight` with `\u0002` and
-  `\u0003` around hits, which the route turns into `parts` (never HTML).
+  `\u0003` around hits, which the route turns into `parts` (never HTML). Passages are taken in rank order, at most 2
+  from one document; when that leaves fewer than the limit, the skipped passages fill the rest in rank order (PM
+  consult 27).
 - **The action.** `knowledge_lookup`, kind `read`, input `{ query: 2–200 characters }`, allowed on every tier and
   channel of a patient conversation (practice facts are public). It answers `{ results: { doc_id, title, out_of_date,
   passage }[] }`, at most 3, each `passage` (heading line, then body, ≤ 1 200 characters) passed through FD-92's
@@ -7482,7 +7487,7 @@ export const workflowHint: TurnHint;                     // FD-30's seam (decisi
   | Gate outcome | What the run does |
   |---|---|
   | `sent` | advance |
-  | `failed`, or `fieldValues` threw | retry once after 30 minutes (attempt + 1), then advance |
+  | `failed`, or `fieldValues` threw | retry once after 30 minutes (attempt + 1), then advance. A failed send counts toward the patient's daily cap (FD-16), so the retry usually meets `daily_cap` and goes in the next practice day's window (PM consult 27) |
   | `opted_out` | skip the step, or exit `opted_out` when no channel is left |
   | `invalid_address`, `no_channel`, `not_allowlisted` | the other channel, else exit `no_address` |
   | `outside_window`, `paused` | defer to `next_window_at` (attempt + 1) |
@@ -7492,7 +7497,8 @@ export const workflowHint: TurnHint;                     // FD-30's seam (decisi
   When the steps are exhausted, `on_exhausted` opens a task and the run is `completed` with reason `exhausted`.
 - **Templates.** Checked at every save and seed.
   - Placeholders: `TEMPLATE_FIELDS` plus the audience's `fields`, in single braces as in `lib/template.ts` (the spec's
-    `{{first_name}}` reads as `{first_name}`). Anything else → `unknown_placeholder`.
+    `{{first_name}}` reads as `{first_name}`). Anything else, and any `{` or `}` left once the allowed `{name}`s are
+    removed, → `unknown_placeholder` (PM consult 27).
   - Every refusal is one 400 `invalid_settings` listing all its `SettingsIssue`s, each with its path.
   - Lengths: SMS 1–480, email 1–4000, subject 1–120.
   - Every message and fallback template must contain `STOP` (`stop_line_required`). An email step can fall back to
@@ -7513,9 +7519,9 @@ export const workflowHint: TurnHint;                     // FD-30's seam (decisi
     - other settings or expired → 409 `preview_stale`;
     - `unavailable_fields` not empty → 409 `field_unavailable`.
   - `PUT` writes a version and, in the same transaction, sets `outreach_batch_caps[key] = daily_cap`; `seedWorkflows`
-    does the same for each cadence it writes. When the stored map cannot be read (the gate then holds every
-    workflow at 0), the write rebuilds it from every cadence's own `daily_cap`, never the gate's default (FD-16's
-    re-review D; PM consult 26).
+    and create do the same for each cadence they write (PM consult 27). When the stored map cannot be read (the gate
+    then holds every workflow at 0), the write rebuilds it from every cadence's own `daily_cap`, never the gate's
+    default (FD-16's re-review D; PM consult 26).
   - Patterns 3 and 4 never contact a patient. For them `PUT` validates `settings` with the engine's schema (400
     `invalid_settings` with `issues`, `path` the param's name), writes a version, and needs no preview token whether on
     or off; `status: on` needs none; no batch cap is written; `POST …/preview` answers 409 `no_preview`. `GET …/:key`
