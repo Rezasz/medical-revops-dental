@@ -4,6 +4,8 @@ Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Ne
 
 ## Open in this archive
 Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decisions, 2026-11-12 05:12):
+- From HANDOFF's Follow-ups ("Moved 2026-11-12 23:17"): consult 32's header Menu primitive (FD-68); FD-118's m3
+  (a minors batch, else FD-89) and O3 (FD-60's brief).
 - From HANDOFF's Follow-ups ("Moved 2026-11-12 21:51"): FD-43's review 1, 3 and 4; consult 29's recall labels and
   FD-62's runbook notes; FD-54's review m1-m4.
 - FD-25's owner-writes-patients follow-up; FD-29's N2 and item 9; FD-24's m2 and m4 (FD-89); FD-97's N1 (the next
@@ -14,6 +16,35 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
 - Reviews of FD-5, FD-6, FD-12, FD-17, FD-23, FD-53 and FD-90, the mocks' secrets, audit budgets, PMS id checks
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
+
+## Moved 2026-11-12 23:17
+From HANDOFF's Decisions:
+- 2026-11-12 22:44 · PM consult 32 (`.agents/PM/consult-32.md`; early rulings 22:35 in `consult-32-early.md`; full
+  line: archive): FD-46's open points and the Menu primitive as in Follow-ups; FD-48's empty heading for staff is a
+  contract finding, fixed in its round (`adminOnly`, `visiblePanels`, `DiagramTab` by role); FD-51's brief amended
+  against FD-46 and FD-118 as built; the harness's Co-Authored-By line stands; amendments 1-3 at `037abfe`; consult
+  33 at the 4th merge from 22:12 (2 so far) or FD-59's hand-back.
+- 2026-11-12 23:12 · PM consult 33 (`.agents/PM/consult-33.md`; early rulings 23:01 in `consult-33-early.md`):
+  FD-48's F3: the night completes the visit it leaves the unsigned note on (notes.ts), because FD-57's card says
+  "Completed …". F4: "N handed to staff" accepted. F5 and F6 are follow-ups: F6 is FD-62's boot case, spawning the
+  built main.js, plant A14. FD-118's O1: Preview never writes; FD-56 owns ActionForm's null branch and render, plant
+  A12. FD-58 split: FD-58 drops FD-51 and runs beside it; new FD-122 (Today's huddle and reports) runs after FD-58 and
+  FD-51. FD-58's brief amended against FD-48 and FD-46 as built. FD-46's F5 accepted (phone chip text → FD-85).
+  FD-121's fix agreed; finding 4 → FD-89. Slots 5; consult 34 at the 4th merge from 23:10, or FD-58 + FD-51 merged
+  (FD-122's re-check), or FD-59's hand-back. Amendments 1-10.
+From HANDOFF's Follow-ups (still open: consult 32's Menu primitive, FD-118's m3 and O3; fixed in FD-46's fix round:
+`reply_scenario` required and Param's `disabled`; FD-118's O1 is FD-56's, PM consult 33):
+- 2026-11-12 · PM consult 32: AudienceInfo.reply_scenario is optional on FD-46's branch → required, in FD-46's fix
+  round if it has one, else FD-51 (start check). Param's enum ignores `disabled` (ui Select has no prop) → same
+  owner. A header Menu primitive → FD-68 (the first page with two header actions). FD-58's brief re-checked against
+  FD-46's lib/api.ts and FD-48 at consult 33.
+- 2026-11-12 · FD-118's review: m3, a form refusal of `busy` or `state` closes the form before its message is read (a
+  minors batch, else FD-89); O1, a dry run answering no preview runs the real action (FD-55's note: answer every dry
+  run with a preview; consult 33 may tighten decision 5); O3, a check with its own `live` must list its actions
+  (FD-60's brief).
+
+From HANDOFF's Merged list (2026-11-12, each on its close gate, which stands as that full gate): consult 30's plan
+amendments (`a96025d`), FD-50 `2650251` (21:56; 37), FD-61 `256ecec` (22:07; 38).
 
 ## Moved 2026-11-12 22:55
 From HANDOFF's Decisions (settled; consult 32's line stays there):
