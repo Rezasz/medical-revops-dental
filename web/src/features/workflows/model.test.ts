@@ -4,6 +4,7 @@ import { member, NAMES, NOW, PREVIEW, PRACTICE, RECALL_AUDIENCE, RECALL_DETAIL, 
 import {
   confirmOffText,
   drawerInfo,
+  fieldsOf,
   firstMessage,
   lastUpdatedLine,
   listTabs,
@@ -75,7 +76,8 @@ describe('percent and result stats', () => {
     expect(percent(81, 212)).toBe('38%');
     expect(percent(212, 212)).toBe('100%');
 
-    const r = { sent: 212, replied: 81, booked: 61 };
+    // The third number is the summary's `goals` (every goal reached), under the goal's word; `booked` is not read.
+    const r = { sent: 212, replied: 81, booked: 0, goals: 61 };
     expect(resultStats(r, 'booked')).toEqual([
       { value: '212', label: 'sent', accent: false },
       { value: '38%', label: 'replied', accent: false },
@@ -91,7 +93,7 @@ describe('percent and result stats', () => {
     expect(third(null)).toBe('booked');
     expect(third('replied')).toBe('booked');
     // Nothing sent: dashes for the rate, zeros for the counts.
-    expect(resultStats({ sent: 0, replied: 0, booked: 0 }, 'paid')).toEqual([
+    expect(resultStats({ sent: 0, replied: 0, booked: 0, goals: 0 }, 'paid')).toEqual([
       { value: '0', label: 'sent', accent: false },
       { value: '—', label: 'replied', accent: false },
       { value: '0', label: 'paid', accent: true },
@@ -255,6 +257,14 @@ describe('the first message of a card', () => {
   });
 });
 
+describe('the card\'s third result reads goals', () => {
+  it('a paid audience\'s 3 payments show as 3 paid although none is a booking', () => {
+    const third = resultStats({ sent: 40, replied: 10, booked: 0, goals: 3 }, 'paid')[2];
+    expect(third).toEqual({ value: '3', label: 'paid', accent: true });
+    expect(resultStats({ sent: 40, replied: 10, booked: 5, goals: 0 }, 'paid')[2]?.value).toBe('0');
+  });
+});
+
 describe('the results strip', () => {
   it('Sent to Replied to Booked over 30 days, each with its conversion from the one before and a bar to scale', () => {
     const strip = resultsStrip(RECALL_LIVE, 'booked');
@@ -272,12 +282,27 @@ describe('the results strip', () => {
     const strip = resultsStrip(none, 'paid');
     expect(strip.cells.map((c) => [c.label, c.value, c.conversion, c.bar])).toEqual([
       ['Sent', '—', null, 0],
-      ['Replied', '—', '—', 0],
-      ['Paid', '—', '—', 0],
+      ['Replied', '—', null, 0],
+      ['Paid', '—', null, 0],
     ]);
     expect(JSON.stringify(strip)).not.toContain('NaN');
     expect(resultsStrip(none, 'treatment_scheduled').cells[2]?.label).toBe('Scheduled');
     expect(resultsStrip(none, 'review_left').cells[2]?.label).toBe('Reviews');
+  });
+});
+
+describe('a zero in the strip', () => {
+  it('reads "—" for the value with no conversion line under it, whatever the cell before it', () => {
+    const quiet: CadenceLive = { ...RECALL_LIVE, steps: RECALL_LIVE.steps.map((s, i) => ({ ...s, sent_30d: i === 0 ? 10 : 0, replied_30d: 0 })), goals_30d: 0 };
+    const cells = resultsStrip(quiet, 'booked').cells;
+    expect(cells.map((c) => [c.label, c.value, c.conversion])).toEqual([
+      ['Sent', '10', null],
+      ['Replied', '—', null],
+      ['Booked', '—', null],
+    ]);
+    // A value over a zero has nothing to divide by: no "— of the step before" either.
+    const odd: CadenceLive = { ...RECALL_LIVE, steps: RECALL_LIVE.steps.map((s) => ({ ...s, sent_30d: 0, replied_30d: 0 })), goals_30d: 4 };
+    expect(resultsStrip(odd, 'booked').cells.map((c) => c.conversion)).toEqual([null, null, null]);
   });
 });
 
@@ -288,11 +313,26 @@ describe('words for switching', () => {
 
   it('a stale preview is run again once; a missing field and any other refusal read as they are', () => {
     expect(refusalOutcome('preview_stale', 0, [])).toEqual({ action: 'repreview' });
-    expect(refusalOutcome('preview_stale', 1, [])).toEqual({ action: 'show', text: 'preview_stale' });
+    // m7: a second stale preview in one dialog never shows the raw code; it says so and offers Review again.
+    expect(refusalOutcome('preview_stale', 1, [])).toEqual({ action: 'show', text: 'The numbers changed again. Review them before you save.', again: true });
     expect(refusalOutcome('field_unavailable', 0, ['pay_link'])).toEqual({ action: 'show', text: "This workflow uses pay link, which isn't connected." });
     expect(refusalOutcome('field_unavailable', 0, [])).toEqual({ action: 'show', text: "This workflow uses a field that isn't connected." });
     expect(refusalOutcome('preview_required', 0, [])).toEqual({ action: 'show', text: 'preview_required' });
     expect(refusalOutcome('forbidden', 0, [])).toEqual({ action: 'show', text: 'forbidden' });
+  });
+});
+
+describe('the fields a 409 names', () => {
+  it('the body\'s field names come first, then the last preview\'s; names only', () => {
+    expect(fieldsOf({ error: 'field_unavailable', fields: ['pay_link'] })).toEqual(['pay_link']);
+    expect(fieldsOf({ error: 'field_unavailable', fields: ['pay_link', 'portal_link'] })).toEqual(['pay_link', 'portal_link']);
+    // Anything else in the body, a body that is not one, and a list of other things name no field.
+    for (const body of [null, undefined, 'x', 7, [], {}, { fields: 'pay_link' }, { fields: [1, 2] }, { fields: [] }]) expect(fieldsOf(body), JSON.stringify(body)).toEqual([]);
+    expect(fieldsOf({ fields: ['pay_link', 3, { x: 1 }, 'a b'] })).toEqual(['pay_link']);
+    // The outcome uses the body's names; with none it falls back to the preview's.
+    expect(refusalOutcome('field_unavailable', 0, ['old_field'], ['pay_link'])).toEqual({ action: 'show', text: "This workflow uses pay link, which isn't connected." });
+    expect(refusalOutcome('field_unavailable', 0, ['old_field'], [])).toEqual({ action: 'show', text: "This workflow uses old field, which isn't connected." });
+    expect(refusalOutcome('field_unavailable', 0, [], [])).toEqual({ action: 'show', text: "This workflow uses a field that isn't connected." });
   });
 });
 
@@ -321,6 +361,7 @@ describe('a run in the drawer', () => {
     goal: null,
     goal_at: null,
     started_at: '2026-11-01T17:00:00.000Z',
+    ended_at: null,
     ...over,
   });
 

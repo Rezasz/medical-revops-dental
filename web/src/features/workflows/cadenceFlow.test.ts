@@ -1,11 +1,11 @@
 import type { CadenceSettings } from '@contracts';
 import { RUN_EXIT_REASONS } from '@contracts';
 import { describe, expect, it } from 'vitest';
-import type { Flow, FlowNode } from './diagram/flow';
+import { FONT, type Flow, type FlowNode } from './diagram/flow';
 
 /** The nodes a workflow diagram draws with words: events and boxes. */
 type Drawn = Extract<FlowNode, { kind: 'start' | 'end' | 'task' | 'send' }>;
-import { buildCadenceFlow, CADENCE_WIDTH, diagramLabel, nodeQuery } from './cadenceFlow';
+import { buildCadenceFlow, CADENCE_WIDTH, diagramLabel, MIN_DIAGRAM_WIDTH, nodeQuery } from './cadenceFlow';
 import { NAMES, RECALL_AUDIENCE, RECALL_LIVE, RECALL_SETTINGS } from './fixtures';
 import { stepKindWords } from './model';
 
@@ -181,12 +181,43 @@ describe('buildCadenceFlow', () => {
 
   it('the assistant names the scenario that answers a reply, or says the assistant does', () => {
     const noAssistant: CadenceSettings = { ...RECALL_SETTINGS, steps: RECALL_SETTINGS.steps.filter((s) => s.kind !== 'assistant') };
-    expect(words(node(build(noAssistant), 'assistant'))).toBe('Patient replies → your assistant');
+    // (An audience with no reply scenario of its own: with one, that scenario answers: see the test below.)
+    expect(words(node(buildCadenceFlow(noAssistant, { ...RECALL_AUDIENCE, reply_scenario: null }, RECALL_LIVE, NAMES), 'assistant'))).toBe('Patient replies → your assistant');
     // A scenario with no title in the list reads by its key.
     expect(words(node(buildCadenceFlow(RECALL_SETTINGS, RECALL_AUDIENCE, null, { ...NAMES, scenarios: {} }), 'assistant'))).toBe('Patient replies → recall_reply');
     // The goal follows the audience.
     expect(words(node(buildCadenceFlow(RECALL_SETTINGS, { ...RECALL_AUDIENCE, goal: 'paid' }, null, NAMES), 'goal'))).toBe('Paid');
     expect(words(node(buildCadenceFlow(RECALL_SETTINGS, { ...RECALL_AUDIENCE, goal: null }, null, NAMES), 'goal'))).toBe('Goal reached');
+  });
+});
+
+describe('the assistant box names the audience\'s reply scenario first', () => {
+  const box = (a: Partial<typeof RECALL_AUDIENCE>, s: CadenceSettings = RECALL_SETTINGS, names = NAMES): string =>
+    words(node(buildCadenceFlow(s, { ...RECALL_AUDIENCE, ...a }, null, names), 'assistant'));
+  const other: CadenceSettings = { ...RECALL_SETTINGS, steps: RECALL_SETTINGS.steps.map((x) => (x.kind === 'assistant' ? { ...x, scenario_key: 'balance_reply' } : x)) };
+
+  it('reply_scenario first, then the last assistant step\'s scenario, then "your assistant"', () => {
+    // The audience's own scenario wins over a step's.
+    expect(box({ reply_scenario: 'recall_reply' }, other)).toBe('Patient replies → Recall reply');
+    expect(box({ reply_scenario: 'balance_reply' }, RECALL_SETTINGS)).toBe('Patient replies → Balance reply');
+    // None on the audience: the last assistant step's.
+    expect(box({ reply_scenario: null }, other)).toBe('Patient replies → Balance reply');
+    // Neither: the assistant, in words.
+    const noAssistant: CadenceSettings = { ...RECALL_SETTINGS, steps: RECALL_SETTINGS.steps.filter((s) => s.kind !== 'assistant') };
+    expect(box({ reply_scenario: null }, noAssistant)).toBe('Patient replies → your assistant');
+    // A reply scenario the list does not title reads by its key.
+    expect(box({ reply_scenario: 'gone_reply' }, RECALL_SETTINGS)).toBe('Patient replies → gone_reply');
+  });
+});
+
+describe('the diagram never draws below a readable scale (m3)', () => {
+  it('its minimum width keeps a label at 9 px or more, which is about 0.82 of the flow', () => {
+    expect(MIN_DIAGRAM_WIDTH).toBe(459);
+    expect(MIN_DIAGRAM_WIDTH / CADENCE_WIDTH).toBeGreaterThan(0.81);
+    expect(MIN_DIAGRAM_WIDTH / CADENCE_WIDTH).toBeLessThan(0.83);
+    expect(FONT.label * (MIN_DIAGRAM_WIDTH / CADENCE_WIDTH)).toBeGreaterThanOrEqual(9);
+    // One pixel narrower would be under 9 px.
+    expect(FONT.label * ((MIN_DIAGRAM_WIDTH - 1) / CADENCE_WIDTH)).toBeLessThan(9);
   });
 });
 

@@ -6,7 +6,7 @@ import { ExceptionDiagram } from './ExceptionDiagram';
 import { ExceptionWorkflowCard } from './ExceptionWorkflowCard';
 import { FROB_SUMMARY } from './fixtures';
 
-const ctx = (over: Partial<WorkflowsCtx> = {}): WorkflowsCtx => ({ admin: false, narrow: false, practice: 'Atlantic Dental', details: {}, busyKey: null, onSwitch: () => undefined, ...over });
+const ctx = (over: Partial<WorkflowsCtx> = {}): WorkflowsCtx => ({ admin: false, narrow: false, practice: 'Atlantic Dental', busyKey: null, onSwitch: () => undefined, ...over });
 const draw = (over: Partial<WorkflowsCtx> = {}, w = FROB_SUMMARY): string =>
   renderToStaticMarkup(
     <WorkflowsContext.Provider value={ctx(over)}>

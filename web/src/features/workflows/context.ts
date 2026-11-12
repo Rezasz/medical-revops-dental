@@ -1,14 +1,12 @@
-import type { CadenceLive, PatternLive, WorkflowDetail, WorkflowSummary } from '@contracts';
+import type { CadenceLive, PatternLive, WorkflowSummary } from '@contracts';
 import { createContext, useContext } from 'react';
 
-/** What the list's cards need beyond their own workflow: who is looking, how wide, the practice and each cadence's detail. */
+/** What the list's cards need beyond their own workflow: who is looking, how wide and the practice. The summary carries the rest. */
 export interface WorkflowsCtx {
   admin: boolean;
   /** below 768 px: cards collapse to a row */
   narrow: boolean;
   practice: string;
-  /** each cadence's settings by key: the summary has no templates, no schedule and no goal */
-  details: Record<string, WorkflowDetail | undefined>;
   busyKey: string | null;
   onSwitch: (workflow: WorkflowSummary, to: 'on' | 'off') => void;
 }
@@ -17,7 +15,6 @@ export const WorkflowsContext = createContext<WorkflowsCtx>({
   admin: false,
   narrow: false,
   practice: 'the practice',
-  details: {},
   busyKey: null,
   onSwitch: () => undefined,
 });
@@ -39,3 +36,10 @@ export const useLive = (): LiveCtx => useContext(LiveContext);
 
 /** The cadence part of a live answer, or null. */
 export const cadenceLive = (live: PatternLive | null): CadenceLive | null => (live?.pattern === 'cadence' ? live.cadence : null);
+
+/** The page's leave guard: the Settings tab tells the page when it holds unsaved changes, so a tab switch can ask first. */
+export interface GuardCtx {
+  setDirty: (dirty: boolean) => void;
+}
+export const GuardContext = createContext<GuardCtx>({ setDirty: () => undefined });
+export const useGuard = (): GuardCtx => useContext(GuardContext);

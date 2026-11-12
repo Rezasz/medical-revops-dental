@@ -134,6 +134,7 @@ export const audienceInfo = (a: AudienceDef): AudienceInfo => ({
   subject: a.subject,
   anchor: a.anchor,
   goal: a.goal,
+  reply_scenario: a.reply_scenario,
   params: [...a.params],
   fields: [...(a.fields ?? [])],
 });

@@ -535,12 +535,30 @@
   text-transform: uppercase;
   color: var(--muted);
 }
-.wf-switch__actions {
+.wf-switch__scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+/* A sheet that holds this layout has no bottom padding of its own: the footer carries it, and a sticky box keeps to its
+   container, so the footer meets the sheet's bottom edge only this way (a negative margin pulls it over the text). */
+.sheet__body:has(> .wf-switch) {
+  padding-bottom: 0;
+}
+/* The buttons stay at the bottom of the sheet's scrolling body however long the first batch is (FD-45 m1). The negative
+   side margins and the padding carry the sheet's own gutters, so the footer meets its edges. */
+.wf-switch__footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 6px;
+  margin: 0 -20px;
+  padding: 10px 20px calc(14px + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-top: 1px solid var(--border);
 }
 .wf-rows {
   display: flex;
@@ -579,6 +597,349 @@
 .wf-row--skipped .wf-row__text {
   color: var(--warning);
   font-style: italic;
+}
+
+/* ───────── the Runs tab (FD-46) ───────── */
+
+.wf-runs-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.wf-runs-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+}
+.wf-runs-filters .field {
+  min-width: 160px;
+}
+.wf-runtable-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.wf-runtable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+.wf-runtable th {
+  padding: 8px 12px;
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+.wf-runtable td {
+  padding: 8px 12px;
+  vertical-align: middle;
+  border-top: 1px solid var(--border);
+}
+.wf-runtable tbody tr:first-child td {
+  border-top: 0;
+}
+.wf-runtable__outcome {
+  font-weight: 600;
+}
+/* Only a goal reads as a success; "Opted out" and "Ran out of steps" are not. */
+.wf-runtable__outcome--goal {
+  color: var(--success);
+}
+.wf-runtable__outcome .muted {
+  color: var(--muted);
+}
+.wf-runtable__ended {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 400;
+}
+.wf-runrow__who {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.wf-runrow__who .wf-runrow__thread {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+}
+.wf-runrow__actions {
+  display: inline-flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.wf-runcards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wf-runcard {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.wf-runcard__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wf-runcard__line {
+  margin: 0;
+  font-size: 0.84rem;
+}
+.wf-runcard__outcome {
+  font-weight: 600;
+}
+/* Only a goal reads as a success; "Opted out" and "Ran out of steps" are not. */
+.wf-runcard__outcome--goal {
+  color: var(--success);
+}
+.wf-runcard .wf-runrow__actions {
+  justify-content: flex-start;
+  margin-top: 4px;
+}
+
+/* ───────── New workflow, Archive (FD-46) ───────── */
+
+.wf-head__menu {
+  margin-inline-start: auto;
+}
+
+/* ───────── the Settings tab (FD-46) ───────── */
+
+.wf-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.wf-settings__form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.wf-settings__diagram {
+  position: sticky;
+  top: 12px;
+  min-width: 0;
+}
+@media (max-width: 1099px) {
+  .wf-settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wf-settings__diagram {
+    position: static;
+    order: -1;
+  }
+}
+.wf-form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  min-width: 0;
+}
+.wf-form-card:focus-visible,
+.wf-step:focus-visible {
+  outline: 2px solid var(--focus, var(--accent));
+  outline-offset: 2px;
+}
+.wf-form-card__title {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.wf-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wf-step {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+.wf-step--bad {
+  border-color: var(--danger);
+}
+.wf-step__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wf-step__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+.wf-step__buttons {
+  display: inline-flex;
+  gap: 2px;
+}
+.wf-step__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+}
+.wf-step__warn {
+  color: var(--warning);
+}
+.wf-missing {
+  color: var(--danger);
+  font-weight: 600;
+}
+.wf-text {
+  gap: 6px;
+}
+.wf-text__chips,
+.wf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wf-text__meta {
+  display: flex;
+  justify-content: flex-end;
+}
+.wf-text__preview {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2, var(--bg));
+  font-size: 0.84rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.wf-es > summary {
+  cursor: pointer;
+  font-size: 0.84rem;
+  color: var(--muted);
+  padding: 4px 0;
+}
+.wf-audience-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.wf-audience-fields__chip,
+.wf-audience-fields__text,
+.wf-summary__audience {
+  margin: 0;
+}
+.wf-exits {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.wf-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 0.88rem;
+}
+.wf-addstep {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.wf-settings__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  position: sticky;
+  bottom: 0;
+  padding: 10px 0;
+  background: var(--bg);
+}
+.wf-settings__version {
+  margin: 0;
+}
+.wf-settings__actions {
+  display: flex;
+  gap: 8px;
+}
+.wf-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wf-summary__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.88rem;
+}
+.wf-summary__step {
+  display: flex;
+  gap: 10px;
+}
+.wf-summary__mark {
+  flex: none;
+  min-width: 44px;
+  font-family: var(--font-mono);
+  color: var(--muted);
+}
+.wf-readonly {
+  margin: 0;
+}
+.wf-readonly__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 0;
+}
+.wf-readonly__row dt {
+  color: var(--muted);
+}
+.wf-readonly__row dd {
+  margin: 0;
+  text-align: right;
 }
 
 @media (prefers-reduced-motion: reduce) {

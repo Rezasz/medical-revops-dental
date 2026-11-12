@@ -60,8 +60,8 @@ export function percent(part: number, whole: number): string {
   return `${Math.round((part / whole) * 100)}%`;
 }
 
-/** The third result's label by the audience's goal. The server counts goal `booked` runs, so a goal that is not one of
- *  the four words (a reply, or none) keeps "booked". */
+/** The third result's label by the audience's goal. The number is the summary's `goals` (every goal reached in the 7
+ *  days), so a goal that is not one of the four words (a reply, or none) keeps "booked". */
 const GOAL_RESULT_WORD: Record<ExitCondition, string> = {
   booked: 'booked',
   treatment_scheduled: 'scheduled',
@@ -72,11 +72,11 @@ const GOAL_RESULT_WORD: Record<ExitCondition, string> = {
 export const goalResultWord = (goal: ExitCondition | null): string => (goal ? GOAL_RESULT_WORD[goal] : 'booked');
 
 /** [212 sent] [38% replied] [61 booked]: the third in the accent colour. */
-export function resultStats(r: { sent: number; replied: number; booked: number }, goal: ExitCondition | null): { value: string; label: string; accent: boolean }[] {
+export function resultStats(r: WorkflowSummary['results_7d'], goal: ExitCondition | null): { value: string; label: string; accent: boolean }[] {
   return [
     { value: String(r.sent), label: 'sent', accent: false },
     { value: percent(r.replied, r.sent), label: 'replied', accent: false },
-    { value: String(r.booked), label: goalResultWord(goal), accent: true },
+    { value: String(r.goals), label: goalResultWord(goal), accent: true },
   ];
 }
 
@@ -264,7 +264,10 @@ export const WORDS = {
   problem: "Couldn't refresh · retrying",
   waiting: (n: number): string => `${n} waiting on a person`,
   stale: 'The patients changed while you were looking. These are the new numbers.',
+  staleAgain: 'The numbers changed again. Review them before you save.',
+  reviewAgain: 'Review again',
   diagramHint: 'Click a box to see who is there.',
+  diagramEditHint: 'Click a box to edit it.',
 } as const;
 
 // ───────── the list ─────────
@@ -323,11 +326,13 @@ export function resultsStrip(live: CadenceLive | null, goal: ExitCondition | nul
   const word = goalResultWord(goal);
   const num = (n: number): string => (n > 0 ? String(n) : '—');
   const bar = (n: number): number => (sent > 0 ? Math.min(1, n / sent) : 0);
+  // A zero reads "—" and has no conversion line; neither does a value over a zero, which has nothing to divide by.
+  const conversion = (part: number, whole: number): string | null => (part > 0 && whole > 0 ? percent(part, whole) : null);
   return {
     cells: [
       { label: 'Sent', value: num(sent), conversion: null, bar: bar(sent) },
-      { label: 'Replied', value: num(replied), conversion: percent(replied, sent), bar: bar(replied) },
-      { label: word.charAt(0).toUpperCase() + word.slice(1), value: num(done), conversion: percent(done, replied), bar: bar(done) },
+      { label: 'Replied', value: num(replied), conversion: conversion(replied, sent), bar: bar(replied) },
+      { label: word.charAt(0).toUpperCase() + word.slice(1), value: num(done), conversion: conversion(done, replied), bar: bar(done) },
     ],
     by: live ? `${live.by_assistant_30d} booked by your assistant · ${live.staff_open} waiting on a person` : '',
   };
@@ -345,10 +350,25 @@ export function refreshLine(fetchedAt: number | null, failed: boolean, now: Date
 
 export const confirmOffText = (name: string): string => `Switch off ${name}? Patients stay where they are and nothing is sent until you switch it on.`;
 
-/** What a refused switch does: a stale preview is taken again once; any other refusal is shown, by its code unless it has words. */
-export function refusalOutcome(code: string, attempt: number, unavailable: string[]): { action: 'repreview' } | { action: 'show'; text: string } {
-  if (code === 'preview_stale' && attempt === 0) return { action: 'repreview' };
-  if (code === 'field_unavailable') return { action: 'show', text: unavailableLine(unavailable) ?? "This workflow uses a field that isn't connected." };
+/** The field names a 409 `field_unavailable` body lists: strings that read as field names, and nothing else. */
+export function fieldsOf(body: unknown): string[] {
+  const fields = typeof body === 'object' && body !== null && 'fields' in body ? (body as { fields: unknown }).fields : null;
+  return Array.isArray(fields) ? fields.filter((f): f is string => typeof f === 'string' && /^[a-z][a-z0-9_]{0,47}$/.test(f)) : [];
+}
+
+/**
+ * What a refused switch or save does: a stale preview is taken again once; a second one says the numbers changed again
+ * and offers Review again (never the raw code); a missing field is named from the 409's own body, else from the last
+ * preview; any other refusal is shown by its code.
+ */
+export function refusalOutcome(
+  code: string,
+  attempt: number,
+  unavailable: string[],
+  bodyFields: string[] = [],
+): { action: 'repreview' } | { action: 'show'; text: string; again?: true } {
+  if (code === 'preview_stale') return attempt === 0 ? { action: 'repreview' } : { action: 'show', text: WORDS.staleAgain, again: true };
+  if (code === 'field_unavailable') return { action: 'show', text: unavailableLine(bodyFields.length > 0 ? bodyFields : unavailable) ?? "This workflow uses a field that isn't connected." };
   return { action: 'show', text: code };
 }
 

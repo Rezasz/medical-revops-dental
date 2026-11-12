@@ -28,4 +28,12 @@ describe('workflow tabs', () => {
     expect(new Set(patterns).size).toBe(patterns.length);
     expect(patterns).toContain('cadence');
   });
+
+  it('Runs is a cadence tab for everyone, and sits after Diagram', () => {
+    const runs = WORKFLOW_TABS.find((t) => t.id === 'runs');
+    expect(runs).toMatchObject({ id: 'runs', label: 'Runs', adminOnly: false, patterns: ['cadence'] });
+    expect(WORKFLOW_TABS.findIndex((t) => t.id === 'runs')).toBeGreaterThan(WORKFLOW_TABS.findIndex((t) => t.id === 'diagram'));
+    expect(visibleTabs(WORKFLOW_TABS, false, 'cadence').map((t) => t.id)).toContain('runs');
+    expect(visibleTabs(WORKFLOW_TABS, true, 'exception').map((t) => t.id)).not.toContain('runs');
+  });
 });

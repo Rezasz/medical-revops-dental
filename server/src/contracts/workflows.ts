@@ -74,6 +74,8 @@ export interface AudienceInfo {
   subject: 'patient' | 'conversation';
   anchor: 'date' | 'instant';
   goal: ExitCondition | null;
+  /** The scenario that answers a patient's reply, from the audience's definition; null when it has none. */
+  reply_scenario: string | null;
   params: ParamField[];
   fields: string[];
 }
@@ -89,7 +91,12 @@ export interface WorkflowSummary {
   version: number;
   audience_label: string | null;
   steps: number;
-  results_7d: { sent: number; replied: number; booked: number };
+  /** `booked` counts goal `booked` only; `goals` counts every goal reached in the 7 days, whatever the goal */
+  results_7d: { sent: number; replied: number; booked: number; goals: number };
+  /** the audience's goal; null for patterns 3-4 and for an audience no longer in the code */
+  goal: ExitCondition | null;
+  /** the cadence's settings as stored; null for patterns 3-4 */
+  cadence: CadenceSettings | null;
   waiting_on_person: number;
   active_runs: number;
   updated_at: IsoTime;
@@ -159,6 +166,12 @@ export interface RunRow {
   goal: ExitCondition | null;
   goal_at: IsoTime | null;
   started_at: IsoTime;
+  ended_at: IsoTime | null;
+}
+/** The 409 body of a switch or a save that uses a field the practice cannot fill: the field names only. */
+export interface FieldUnavailableBody {
+  error: 'field_unavailable';
+  fields: string[];
 }
 type K = { key: string };
 type R = { id: string };

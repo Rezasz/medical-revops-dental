@@ -28,12 +28,15 @@ import { parseSettingsKey } from '../integrations/crypto.js';
 import { now as clockNow } from '../lib/clock.js';
 import { enrolment } from '../workflows/cadence.js';
 import { PATTERN_ENGINES } from '../workflows/engines.js';
-import { cadenceLive, resultsSince, runRow, workflowCounts } from '../workflows/live.js';
+import { cadenceLive, goalsSince, resultsSince, runRow, workflowCounts } from '../workflows/live.js';
 import { checkPreviewToken, previewCadence, unavailableFields } from '../workflows/preview.js';
 import { getRun, pauseRun, resumeRun, stopRun, type RunRaw } from '../workflows/runs.js';
 import { archiveWorkflow, checkName, checkSettings, getWorkflow, insertWorkflow, keyFor, listWorkflows, saveSettings, setStatus } from '../workflows/store.js';
 import { checkCadenceSettings, SettingsError } from '../workflows/templates.js';
 import { audienceInfo, cadenceSettingsSchema, WorkflowError, type AudienceDef, type WorkflowRecord } from '../workflows/types.js';
+
+/** Why a switch or a save is refused: the 409's code, and for a field the practice cannot fill, the field names. */
+type Refusal = { refused: string; fields?: string[] };
 
 const RUNS_PAGE = 50;
 const DAY_MS = 86_400_000;
@@ -97,12 +100,15 @@ export async function workflowRoutes(app: FastifyInstance, deps: AppDeps): Promi
    * Why switching on (or editing while on) is refused, or null: a token for exactly these settings in the last 15 real
    * minutes, and no field a template uses that the practice cannot fill.
    */
-  function onRefusal(wf: WorkflowRecord, settings: CadenceSettings, audience: AudienceDef | undefined, given: string | undefined): string | null {
-    if (given === undefined) return 'preview_required';
-    if (checkPreviewToken(settingsKey, wf.key, settings, given) !== 'ok') return 'preview_stale';
-    if (audience && unavailableFields(deps, settings, audience).length > 0) return 'field_unavailable';
+  function onRefusal(wf: WorkflowRecord, settings: CadenceSettings, audience: AudienceDef | undefined, given: string | undefined): Refusal | null {
+    if (given === undefined) return { refused: 'preview_required' };
+    if (checkPreviewToken(settingsKey, wf.key, settings, given) !== 'ok') return { refused: 'preview_stale' };
+    const fields = audience ? unavailableFields(deps, settings, audience) : [];
+    // Names only: the same list the preview shows, never a template or a token.
+    if (fields.length > 0) return { refused: 'field_unavailable', fields };
     return null;
   }
+  const refusal = (reply: FastifyReply, why: Refusal): FastifyReply => reply.code(409).send(why.fields ? { error: why.refused, fields: why.fields } : { error: why.refused });
 
   function updatedBy(wf: WorkflowRecord): string | null {
     const v = db.prepare('SELECT created_by_kind, created_by_id FROM workflow_versions WHERE workflow_id = ? AND version = ?').get(wf.id, wf.version) as
@@ -122,7 +128,8 @@ export async function workflowRoutes(app: FastifyInstance, deps: AppDeps): Promi
       updated_at: string;
     };
     const cadence = wf.pattern === 'cadence' ? (wf.settings as CadenceSettings) : null;
-    const { sent, replied, booked } = resultsSince(db, wf.id, new Date(at.getTime() - 7 * DAY_MS));
+    const since = new Date(at.getTime() - 7 * DAY_MS);
+    const { sent, replied, booked } = resultsSince(db, wf.id, since);
     const engine = engineOf(wf.pattern);
     return {
       key: wf.key,
@@ -136,7 +143,9 @@ export async function workflowRoutes(app: FastifyInstance, deps: AppDeps): Promi
       version: wf.version,
       audience_label: cadence ? (audienceOf(cadence)?.label ?? null) : null,
       steps: cadence?.steps.length ?? 0,
-      results_7d: { sent, replied, booked },
+      results_7d: { sent, replied, booked, goals: goalsSince(db, wf.id, since) },
+      goal: cadence ? (audienceOf(cadence)?.goal ?? null) : null,
+      cadence,
       ...workflowCounts(db, wf),
       updated_at: row.updated_at,
       updated_by: updatedBy(wf),
@@ -153,7 +162,7 @@ export async function workflowRoutes(app: FastifyInstance, deps: AppDeps): Promi
       // An audience no longer in the code still shows its key, so the workflow can be read and switched off.
       const audience: AudienceInfo = found
         ? audienceInfo(found)
-        : { key: settings.audience.key, kind: wf.kind ?? 'recall', label: settings.audience.key, description: '', subject: 'patient', anchor: 'date', goal: null, params: [], fields: [] };
+        : { key: settings.audience.key, kind: wf.kind ?? 'recall', label: settings.audience.key, description: '', subject: 'patient', anchor: 'date', goal: null, reply_scenario: null, params: [], fields: [] };
       return { ...summaryOf(wf, at), teams, fields: [...TEMPLATE_FIELDS, ...audience.fields], pattern: 'cadence', settings, audience };
     }
     const engine = engineOf(wf.pattern);
@@ -262,7 +271,7 @@ export async function workflowRoutes(app: FastifyInstance, deps: AppDeps): Promi
     if (!body.success) return invalid(reply, body.error);
     const { settings: raw, preview_token, name: newName, description } = body.data;
     try {
-      const result = write(db, (): WorkflowRecord | string => {
+      const result = write(db, (): WorkflowRecord | Refusal => {
         const wf = live(req.params.key);
         if (!wf) throw new WorkflowError('not_found');
         // A rename takes create's rule, or create-then-rename would get round it.
@@ -283,7 +292,7 @@ export async function workflowRoutes(app: FastifyInstance, deps: AppDeps): Promi
         audit(req.user, 'workflow.update', { kind: 'workflow', id: saved.key }, { key: saved.key, version: saved.version });
         return saved;
       });
-      if (typeof result === 'string') return sendError(reply, 409, result);
+      if ('refused' in result) return refusal(reply, result);
       req.log.info({ workflow: result.key, action: 'update', version: result.version }, 'workflow');
       return { workflow: detailOf(result) };
     } catch (err) {
@@ -312,7 +321,7 @@ export async function workflowRoutes(app: FastifyInstance, deps: AppDeps): Promi
     if (!body.success) return invalid(reply, body.error);
     const to = body.data.status;
     try {
-      const result = write(db, (): WorkflowRecord | string => {
+      const result = write(db, (): WorkflowRecord | Refusal => {
         const wf = live(req.params.key);
         if (!wf) throw new WorkflowError('not_found');
         let count: number | null = null;
@@ -329,7 +338,7 @@ export async function workflowRoutes(app: FastifyInstance, deps: AppDeps): Promi
         audit(req.user, 'workflow.status', { kind: 'workflow', id: wf.key }, { key: wf.key, to, count });
         return changed;
       });
-      if (typeof result === 'string') return sendError(reply, 409, result);
+      if ('refused' in result) return refusal(reply, result);
       req.log.info({ workflow: result.key, action: 'status', to }, 'workflow');
       return { workflow: detailOf(result) };
     } catch (err) {

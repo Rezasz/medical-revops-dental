@@ -14,6 +14,7 @@ export const RECALL_AUDIENCE: AudienceInfo = {
   subject: 'patient',
   anchor: 'date',
   goal: 'booked',
+  reply_scenario: 'recall_reply',
   params: [
     { name: 'before_due_days', label: 'Start before the due date', type: 'int', min: 0, max: 60, unit: 'days', default: 30 },
     { name: 'overdue_max_days', label: 'Stop after overdue by', type: 'int', min: 0, max: 730, unit: 'days', default: 365 },
@@ -80,7 +81,9 @@ export const RECALL_SUMMARY: WorkflowSummary = {
   version: 3,
   audience_label: 'Recall due',
   steps: 7,
-  results_7d: { sent: 212, replied: 81, booked: 61 },
+  results_7d: { sent: 212, replied: 81, booked: 61, goals: 61 },
+  goal: 'booked',
+  cadence: RECALL_SETTINGS,
   waiting_on_person: 3,
   active_runs: 80,
   updated_at: '2026-11-12T13:00:00.000Z',

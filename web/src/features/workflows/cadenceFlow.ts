@@ -26,6 +26,9 @@ import {
 import { EXIT_WORDS, GOAL_WORDS, offsetMark, paramWords, samplePreview, stepKindWords, trafficTier } from './model';
 
 export const CADENCE_WIDTH = 560;
+/** The diagram is never drawn narrower than this: the width at which an 11 px label is 9 px (about 0.82 of the flow).
+ *  Narrower boxes scroll sideways (LiveDiagram's DiagramBox). */
+export const MIN_DIAGRAM_WIDTH = Math.ceil((CADENCE_WIDTH * 9) / FONT.label);
 
 const LANE_GAP = 14;
 const STEP_GAP = 28;
@@ -52,8 +55,9 @@ function stepText(step: CadenceStep): string {
   return step.kind === 'call' ? step.fallback.template : step.template;
 }
 
-/** The scenario that answers a reply: the last assistant step's. The audience's own reply scenario is not in the API. */
-function replyTitle(s: CadenceSettings, names: Names): string {
+/** The scenario that answers a reply: the audience's own, else the last assistant step's, else "your assistant". */
+function replyTitle(s: CadenceSettings, a: AudienceInfo, names: Names): string {
+  if (a.reply_scenario) return names.scenarios[a.reply_scenario] ?? a.reply_scenario;
   const last = [...s.steps].reverse().find((x) => x.kind === 'assistant');
   return last && last.kind === 'assistant' ? (names.scenarios[last.scenario_key] ?? last.scenario_key) : 'your assistant';
 }
@@ -174,7 +178,7 @@ export function buildCadenceFlow(s: CadenceSettings, a: AudienceInfo, live: Cade
   // Lane 4, Assistant: a reply from any step goes to the assistant, and its end is the audience's goal.
   const assistantY = top + LANE_GAP;
   const assistantChips = live ? [chip(`${live.in_conversation} talking`, live.in_conversation > 0 ? 'accent' : 'muted')] : [];
-  const assistantH = box('assistant', SPINE_X, assistantY, ASSISTANT_W, 'shared', wrap(`Patient replies → ${replyTitle(s, names)}`, ASSISTANT_W - 34, FONT.label, 2), [], {
+  const assistantH = box('assistant', SPINE_X, assistantY, ASSISTANT_W, 'shared', wrap(`Patient replies → ${replyTitle(s, a, names)}`, ASSISTANT_W - 34, FONT.label, 2), [], {
     chips: assistantChips,
     selectable: true,
   });

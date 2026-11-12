@@ -132,11 +132,12 @@ export function Field({ label, hint, error, value, onChange, type = 'text', mult
   );
 }
 
-export function Select<T extends string>({ label, value, onChange, options }: {
+export function Select<T extends string>({ label, value, onChange, options, disabled }: {
   label: string;
   value: T;
   onChange: (v: T) => void;
   options: { value: T; label: string }[];
+  disabled?: boolean;
 }) {
   const id = useId();
   return (
@@ -144,7 +145,7 @@ export function Select<T extends string>({ label, value, onChange, options }: {
       <label className="field__label" htmlFor={id}>
         {label}
       </label>
-      <select id={id} className="select" value={value} onChange={(e) => onChange(e.target.value as T)}>
+      <select id={id} className="select" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value as T)}>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
@@ -190,9 +191,9 @@ export function SectionLabel({ children }: { children: ReactNode }) {
 }
 
 /** Pill button for filters; the selected one is navy. Keeps aria-pressed so it reads as a toggle. */
-export function Chip({ selected, icon: Icon, children, onClick }: { selected: boolean; icon?: LucideIcon; children: ReactNode; onClick: () => void }) {
+export function Chip({ selected, icon: Icon, children, onClick, disabled }: { selected: boolean; icon?: LucideIcon; children: ReactNode; onClick: () => void; disabled?: boolean }) {
   return (
-    <button type="button" className="chip" aria-pressed={selected} onClick={onClick}>
+    <button type="button" className="chip" aria-pressed={selected} disabled={disabled} onClick={onClick}>
       {Icon && <Icon size={14} aria-hidden />}
       {children}
     </button>

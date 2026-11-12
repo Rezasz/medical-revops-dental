@@ -11,6 +11,8 @@ export class ApiError extends Error {
     public readonly status: number,
     public readonly code: string,
     message?: string,
+    /** the parsed JSON body of the refusal, or null when it had none (a 409 field_unavailable lists its `fields`) */
+    public readonly body: unknown = null,
   ) {
     super(message ?? code);
   }
@@ -61,7 +63,7 @@ export async function api<R extends ApiRoute>(route: R, ...args: Args<R>): Promi
   if (!res.ok) {
     const err = (data ?? {}) as { error?: string; message?: string };
     if (res.status === 401 && route !== 'GET /api/auth/me') unauthorizedListeners.forEach((fn) => fn());
-    throw new ApiError(res.status, err.error ?? 'error', err.message);
+    throw new ApiError(res.status, err.error ?? 'error', err.message, data);
   }
   return data as ApiResponse<R>;
 }

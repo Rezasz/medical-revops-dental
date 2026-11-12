@@ -1,8 +1,8 @@
 import type { AudienceInfo, CadenceSettings, PatternLive, WorkflowDetail } from '@contracts';
 import { Bot, ClipboardList, Mail, MessageSquare, Phone, ShieldCheck, User, Users, type LucideIcon } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useMediaQuery } from '../../lib/useMediaQuery';
-import { buildCadenceFlow, diagramLabel } from './cadenceFlow';
+import { buildCadenceFlow, diagramLabel, MIN_DIAGRAM_WIDTH } from './cadenceFlow';
 import { cadenceLive, useLive } from './context';
 import { FlowSvg } from './diagram/FlowDiagram';
 import { drawerInfo, nodeStamp, WORDS } from './model';
@@ -24,6 +24,25 @@ const stepIcon = (step: CadenceSettings['steps'][number]): LucideIcon => {
       return ClipboardList;
   }
 };
+
+/**
+ * The box a cadence diagram is drawn in (FD-45 review m3, ruled by the PM): the SVG never draws below the scale where
+ * its label text is 9 px. A box narrower than that scrolls sideways inside itself, so the page never does; it takes
+ * focus so the keyboard can scroll it.
+ */
+export function DiagramBox({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return (
+    <div
+      className={`flow-scroll ${className}`.trim()}
+      role="region"
+      aria-label="Diagram, scroll sideways"
+      tabIndex={0}
+      style={{ '--flow-min': `${MIN_DIAGRAM_WIDTH}px` } as React.CSSProperties}
+    >
+      {children}
+    </div>
+  );
+}
 
 function CadenceDiagram({ workflow, settings, audience, live }: { workflow: WorkflowDetail; settings: CadenceSettings; audience: AudienceInfo; live: PatternLive | null }) {
   const { admin } = useLive();
@@ -52,9 +71,9 @@ function CadenceDiagram({ workflow, settings, audience, live }: { workflow: Work
 
   return (
     <div className={`wf-diagram${open && wide ? ' wf-diagram--open' : ''}`}>
-      <div className="wf-diagram__svg">
+      <DiagramBox className="wf-diagram__svg">
         <FlowSvg flow={flow} label={diagramLabel(settings, audience)} icons={icons} hint={WORDS.diagramHint} selected={selected} onSelect={(id) => setPicked((cur) => (cur === id ? null : id))} />
-      </div>
+      </DiagramBox>
       {open && (
         <NodeDrawer
           key={selected}
@@ -76,3 +95,4 @@ export function LiveDiagram({ workflow, live }: { workflow: WorkflowDetail; live
   if (workflow.pattern !== 'cadence') return null;
   return <CadenceDiagram workflow={workflow} settings={workflow.settings} audience={workflow.audience} live={live} />;
 }
+

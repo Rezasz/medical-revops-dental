@@ -5,7 +5,7 @@ import { addEvent, openOperationsItem, openPatientConversation, updateConversati
 import { createTeam } from '../conversations/teams.js';
 import { setClockForTests } from '../lib/clock.js';
 import { zonedInstant } from '../lib/time.js';
-import { cadenceLive, openWorkflowTasks, workflowSummary } from './live.js';
+import { cadenceLive, goalsSince, openWorkflowTasks, resultsSince, runRow, workflowSummary } from './live.js';
 import { archiveWorkflow, insertWorkflow } from './store.js';
 import type { WorkflowRecord } from './types.js';
 
@@ -109,5 +109,40 @@ describe('live counts', () => {
       { key: 'wf_live', name: 'Live recall', kind: 'recall', sent: 0, replied: 0, booked: 0, by_assistant: 0 },
     ]);
     expect(openWorkflowTasks(db)).toEqual([{ team_key: 'front_office', count: 2 }]);
+  });
+});
+
+describe('goals reached', () => {
+  it('goalsSince counts every goal reached in the window, whatever the goal; resultsSince.booked stays the booked ones', () => {
+    setClockForTests(() => NOW.getTime());
+    tmp = tmpDb();
+    const db = tmp.db;
+    const wf = insertWorkflow(db, { key: 'wf_goals', name: 'Goals', description: '', pattern: 'cadence', kind: 'recall', status: 'off', seeded: false, banner: null }, testCadence(), { kind: 'system' });
+    const other = insertWorkflow(db, { key: 'wf_else', name: 'Else', description: '', pattern: 'cadence', kind: 'review', status: 'off', seeded: false, banner: null }, testCadence(), { kind: 'system' });
+    run(db, wf.id, 'p_1', { state: 'exited', exit_reason: 'booked', goal: 'booked', goal_ref: 'a1', goal_at: ago(1), ended_at: ago(1) });
+    run(db, wf.id, 'p_2', { state: 'exited', exit_reason: 'paid', goal: 'paid', goal_ref: 'a2', goal_at: ago(3), ended_at: ago(3) });
+    run(db, wf.id, 'p_3', { state: 'exited', exit_reason: 'review_left', goal: 'review_left', goal_ref: 'a3', goal_at: ago(6.9), ended_at: ago(6.9) });
+    run(db, wf.id, 'p_4', { state: 'exited', exit_reason: 'booked', goal: 'booked', goal_ref: 'a4', goal_at: ago(8), ended_at: ago(8) });
+    run(db, wf.id, 'p_5', { state: 'active', next_step_id: 's1', next_due_at: ahead(1) });
+    run(db, other.id, 'p_6', { state: 'exited', exit_reason: 'paid', goal: 'paid', goal_ref: 'a6', goal_at: ago(1), ended_at: ago(1) });
+    const since = new Date(NOW.getTime() - 7 * 86_400_000);
+    expect(goalsSince(db, wf.id, since)).toBe(3);
+    expect(goalsSince(db, other.id, since)).toBe(1);
+    const r = resultsSince(db, wf.id, since);
+    expect([r.booked, 'goals' in r]).toEqual([1, false]);
+  });
+});
+
+describe('a run row', () => {
+  it('carries ended_at from the run, null while it has not ended', () => {
+    setClockForTests(() => NOW.getTime());
+    tmp = tmpDb();
+    const db = tmp.db;
+    const wf = insertWorkflow(db, { key: 'wf_row', name: 'Row', description: '', pattern: 'cadence', kind: 'recall', status: 'off', seeded: false, banner: null }, testCadence(), { kind: 'system' });
+    const active = run(db, wf.id, 'p_r1', { state: 'active', next_step_id: 's1', next_due_at: ahead(1) });
+    const done = run(db, wf.id, 'p_r2', { state: 'exited', exit_reason: 'opted_out', last_step_id: 's1', ended_at: ago(2) });
+    const raw = (id: number) => db.prepare('SELECT r.*, w.key AS workflow_key FROM workflow_runs r JOIN workflows w ON w.id = r.workflow_id WHERE r.id = ?').get(id) as Parameters<typeof runRow>[1];
+    expect(runRow(db, raw(active), testCadence()).ended_at).toBeNull();
+    expect(runRow(db, raw(done), testCadence()).ended_at).toBe(ago(2));
   });
 });

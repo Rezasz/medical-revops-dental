@@ -1,6 +1,6 @@
 import { API_ROUTES, type ApiRoute } from '@contracts';
-import { describe, expect, it } from 'vitest';
-import { buildUrl } from './api';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { api, ApiError, buildUrl } from './api';
 import { duration, initials, shortTime } from './format';
 
 describe('buildUrl', () => {
@@ -39,6 +39,40 @@ describe('buildUrl', () => {
     }
     expect(wrong).toEqual([]);
     expect(mostParams).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('ApiError carries the parsed body', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const answer = (status: number, text: string): void => {
+    vi.stubGlobal('fetch', async () => new Response(text, { status }));
+  };
+  const caught = async (): Promise<ApiError> => {
+    try {
+      await api('POST /api/workflows/:key/status', { params: { key: 'recall' }, body: { status: 'on', preview_token: 't' } });
+    } catch (err) {
+      if (err instanceof ApiError) return err;
+    }
+    throw new Error('expected an ApiError');
+  };
+
+  it('a refusal keeps its JSON body beside the status and the code', async () => {
+    answer(409, JSON.stringify({ error: 'field_unavailable', fields: ['pay_link'] }));
+    const err = await caught();
+    expect([err.status, err.code, err.message]).toEqual([409, 'field_unavailable', 'field_unavailable']);
+    expect(err.body).toEqual({ error: 'field_unavailable', fields: ['pay_link'] });
+  });
+
+  it('an answer with no body leaves the body null', async () => {
+    answer(500, '');
+    const err = await caught();
+    expect([err.status, err.code, err.body]).toEqual([500, 'error', null]);
+  });
+
+  it('the constructor keeps its arguments in order: status, code, message, then the body', () => {
+    const err = new ApiError(422, 'invalid_settings', 'a message', { issues: [] });
+    expect([err.status, err.code, err.message, err.body]).toEqual([422, 'invalid_settings', 'a message', { issues: [] }]);
+    expect(new ApiError(404, 'not_found').body).toBeNull();
   });
 });
 

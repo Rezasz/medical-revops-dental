@@ -314,3 +314,18 @@
     animation: none;
   }
 }
+
+/* A diagram that never draws below a readable scale (FD-45 m3): the box scrolls sideways when it is narrower than the
+   SVG's minimum width (--flow-min, set by the box), so the page never does. */
+.flow-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.flow-scroll .flow__svg {
+  min-width: var(--flow-min);
+}
+.flow-scroll:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}

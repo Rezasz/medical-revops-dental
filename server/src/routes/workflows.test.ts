@@ -152,7 +152,7 @@ describe('the workflows API', () => {
     insertWorkflow(r.t.db, { key: 'wf_pay', name: 'Pay', description: '', pattern: 'cadence', kind: 'balance', status: 'off', seeded: false, banner: null }, pay, { kind: 'system' });
     const p = await preview(r, 'wf_pay');
     expect(p.unavailable_fields).toEqual(['pay_link']);
-    expect((await r.call('POST', '/api/workflows/wf_pay/status', r.admin, { status: 'on', preview_token: p.token })).body).toEqual({ error: 'field_unavailable' });
+    expect((await r.call('POST', '/api/workflows/wf_pay/status', r.admin, { status: 'on', preview_token: p.token })).body).toEqual({ error: 'field_unavailable', fields: ['pay_link'] });
 
     // Patterns 3 and 4 have no preview.
     insertWorkflow(r.t.db, { key: 'wf_report', name: 'Report', description: '', pattern: 'report', kind: null, status: 'off', seeded: false, banner: null }, {}, { kind: 'system' });
@@ -425,5 +425,97 @@ describe('the workflows API', () => {
     for (const detail of ['Zephyrine', 'Testperson', '+16025550195', '6025550195', 'zephyrine@example.com', 'cleaning', '1,200', p.token, p.token.split('.')[1] as string]) {
       expect(text, detail).not.toContain(detail);
     }
+  });
+});
+
+describe('the read fields the workflow pages need (FD-46)', () => {
+  /** A scheduler whose audiences carry the fields under test. */
+  function withAudiences(r: Rig, ...audiences: ReturnType<typeof testAudience>[]): void {
+    r.t.deps.scheduler = createScheduler(r.t.deps, { audiences });
+  }
+  const setGoal = (r: Rig, runId: number, goal: string | null, goalAt: string | null, endedAt: string | null = null): void => {
+    r.t.db.prepare('UPDATE workflow_runs SET goal = ?, goal_at = ?, ended_at = ? WHERE id = ?').run(goal, goalAt, endedAt, runId);
+  };
+  type Summary = { key: string; goal: string | null; cadence: CadenceSettings | null; results_7d: { sent: number; replied: number; booked: number; goals: number } };
+  const summaries = async (r: Rig): Promise<Summary[]> => (await r.call('GET', '/api/workflows', r.member)).body.workflows as Summary[];
+
+  it('each audience carries its reply scenario, or null', async () => {
+    const r = await rig();
+    withAudiences(r, testAudience({ reply_scenario: 'recall_reply' }), testAudience({ key: 'test_pay', label: 'Test balance', kind: 'balance', reply_scenario: null }));
+    const list = (await r.call('GET', '/api/workflows/audiences', r.member)).body.audiences as { key: string; reply_scenario: string | null }[];
+    expect(list.map((a) => [a.key, a.reply_scenario])).toEqual([['test_recall', 'recall_reply'], ['test_pay', null]]);
+    // The workflow's own audience carries it too, and a workflow whose audience left the code has none.
+    workflow(r, 'wf_reply');
+    expect(((await r.call('GET', '/api/workflows/wf_reply', r.member)).body.workflow as WorkflowDetail & { audience: { reply_scenario: string | null } }).audience.reply_scenario).toBe('recall_reply');
+    withAudiences(r);
+    expect(((await r.call('GET', '/api/workflows/wf_reply', r.member)).body.workflow as WorkflowDetail & { audience: { reply_scenario: string | null } }).audience.reply_scenario).toBeNull();
+  });
+
+  it('a cadence summary carries its audience goal and its settings; patterns 3-4 carry null of both', async () => {
+    const r = await rig();
+    withAudiences(r, testAudience({ goal: 'treatment_scheduled' }), testAudience({ key: 'test_pay', label: 'Test balance', kind: 'balance', goal: null }));
+    const mine = testCadence({ daily_cap: 33, exit_on: ['treatment_scheduled'] });
+    workflow(r, 'wf_goal', mine);
+    insertWorkflow(r.t.db, { key: 'wf_nogoal', name: 'No goal', description: '', pattern: 'cadence', kind: 'balance', status: 'off', seeded: false, banner: null }, testCadence({ audience: { key: 'test_pay', params: { days: 30 } } }), { kind: 'system' });
+    insertWorkflow(r.t.db, { key: 'wf_rep', name: 'A report', description: '', pattern: 'report', kind: null, status: 'off', seeded: false, banner: null }, {}, { kind: 'system' });
+    const by = Object.fromEntries((await summaries(r)).map((w) => [w.key, w])) as Record<string, Summary>;
+    expect(by.wf_goal?.goal).toBe('treatment_scheduled');
+    expect(by.wf_goal?.cadence).toEqual(mine);
+    expect(by.wf_nogoal?.goal).toBeNull();
+    expect(by.wf_nogoal?.cadence?.audience.key).toBe('test_pay');
+    expect([by.wf_rep?.goal, by.wf_rep?.cadence]).toEqual([null, null]);
+    // The detail carries both too, since a detail is a summary and more.
+    const detail = (await r.call('GET', '/api/workflows/wf_goal', r.member)).body.workflow as Record<string, unknown>;
+    expect([detail.goal, detail.cadence]).toEqual(['treatment_scheduled', mine]);
+  });
+
+  it('results_7d.goals counts every goal reached in 7 days; booked stays the booked ones', async () => {
+    const r = await rig();
+    withAudiences(r, testAudience());
+    const wf = workflow(r, 'wf_goals');
+    const other = workflow(r, 'wf_other');
+    const day = 86_400_000;
+    const at = (daysAgo: number): string => new Date(START - daysAgo * day).toISOString();
+    const ids = ['p_g1', 'p_g2', 'p_g3', 'p_g4', 'p_g5'].map((p, i) => runFor(r, i === 4 ? other : wf, p, 'exited'));
+    setGoal(r, ids[0] as number, 'booked', at(1));
+    setGoal(r, ids[1] as number, 'paid', at(2));
+    setGoal(r, ids[2] as number, 'treatment_scheduled', at(6));
+    setGoal(r, ids[3] as number, 'booked', at(9)); // outside the 7 days
+    setGoal(r, ids[4] as number, 'paid', at(1)); // another workflow's
+    const by = Object.fromEntries((await summaries(r)).map((w) => [w.key, w.results_7d])) as Record<string, Summary['results_7d']>;
+    expect(by.wf_goals).toEqual({ sent: 0, replied: 0, booked: 1, goals: 3 });
+    expect(by.wf_other).toEqual({ sent: 0, replied: 0, booked: 0, goals: 1 });
+  });
+
+  it('a run row carries when it ended, null while it has not', async () => {
+    const r = await rig();
+    withAudiences(r, testAudience());
+    const wf = workflow(r, 'wf_ended');
+    const live = runFor(r, wf, 'p_e1', 'active');
+    const done = runFor(r, wf, 'p_e2', 'exited');
+    const ended = new Date(START - 3_600_000).toISOString();
+    setGoal(r, done, null, null, ended);
+    const rows = (await r.call('GET', '/api/workflows/wf_ended/runs', r.member)).body.runs as { id: number; ended_at: string | null }[];
+    expect(rows.map((x) => [x.id, x.ended_at])).toEqual([[done, ended], [live, null]]);
+    // An action's answer is a row too: stopping ends it now.
+    const stopped = (await r.call('POST', `/api/workflows/runs/${live}/stop`, r.member)).body.run as { ended_at: string | null };
+    expect(stopped.ended_at).toBe(new Date(clockMs).toISOString());
+  });
+
+  it('the 409 field_unavailable body names the fields and nothing else, on a switch and on a save', async () => {
+    const r = await rig();
+    const pay = testCadence({ audience: { key: 'test_pay', params: { days: 30 } }, steps: [{ id: 's1', timing: { day: 0 }, kind: 'message', channel: 'sms', template: `${TEXT} {pay_link}` }] });
+    insertWorkflow(r.t.db, { key: 'wf_pay', name: 'Pay', description: '', pattern: 'cadence', kind: 'balance', status: 'off', seeded: false, banner: null }, pay, { kind: 'system' });
+    const p = await preview(r, 'wf_pay');
+    const sw = await r.call('POST', '/api/workflows/wf_pay/status', r.admin, { status: 'on', preview_token: p.token });
+    expect([sw.status, sw.body]).toEqual([409, { error: 'field_unavailable', fields: ['pay_link'] }]);
+    // A save of an on workflow meets the same refusal.
+    r.t.db.prepare("UPDATE workflows SET status = 'on' WHERE key = 'wf_pay'").run();
+    const put = await r.call('PUT', '/api/workflows/wf_pay', r.admin, { settings: pay, preview_token: (await preview(r, 'wf_pay', pay)).token });
+    expect([put.status, put.body]).toEqual([409, { error: 'field_unavailable', fields: ['pay_link'] }]);
+    // Names only: no template text, no token, no patient.
+    for (const raw of [sw.raw, put.raw]) for (const secret of [p.token, 'cleaning', 'Reply to book']) expect(raw).not.toContain(secret);
+    // The other 409s keep their one-key body.
+    expect((await r.call('POST', '/api/workflows/wf_pay/status', r.admin, { status: 'on' })).body).toEqual({ error: 'preview_required' });
   });
 });

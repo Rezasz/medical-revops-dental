@@ -395,7 +395,7 @@ describe('the pay_link field and the pms connector', () => {
     const p = preview.body.preview as WorkflowPreview;
     expect(p.unavailable_fields).toEqual(['pay_link']);
     const on = await call('POST', '/api/workflows/wf_balance/status', { status: 'on', preview_token: p.token });
-    expect(on.body).toEqual({ error: 'field_unavailable' });
+    expect(on.body).toEqual({ error: 'field_unavailable', fields: ['pay_link'] });
     expect(db.prepare("SELECT status FROM workflows WHERE key = 'wf_balance'").pluck().get()).toBe('off');
   });
 });

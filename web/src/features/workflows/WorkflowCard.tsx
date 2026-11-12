@@ -13,14 +13,13 @@ export function StatusChip({ status }: { status: 'on' | 'off' }) {
 /**
  * A cadence's card (design 05, Campaigns): its name, audience and schedule; a sample of its first message; the week's
  * three results and what waits on a person; and its switch, which only an admin has. The card opens the workflow.
- * The summary has no schedule, template or goal, so those come from the cadence's detail once the page has it.
+ * The summary carries the settings and the goal, so the card is whole at its first paint.
  */
 export function WorkflowCard({ workflow: w }: { workflow: WorkflowSummary }) {
-  const { admin, narrow, practice, details, busyKey, onSwitch } = useWorkflows();
-  const detail = details[w.key];
-  const cadence = detail?.pattern === 'cadence' ? detail : null;
-  const stats = resultStats(w.results_7d, cadence?.audience.goal ?? null);
-  const message = cadence ? firstMessage(cadence.settings, practice) : null;
+  const { admin, narrow, practice, busyKey, onSwitch } = useWorkflows();
+  const cadence = w.cadence;
+  const stats = resultStats(w.results_7d, w.goal);
+  const message = cadence ? firstMessage(cadence, practice) : null;
   const on = w.status === 'on';
 
   const sw = admin ? (
@@ -60,7 +59,7 @@ export function WorkflowCard({ workflow: w }: { workflow: WorkflowSummary }) {
                 {w.audience_label}
               </span>
             )}
-            <span className="wf-card__schedule">{cadence ? scheduleLine(cadence.settings) : `${w.steps} ${w.steps === 1 ? 'step' : 'steps'}`}</span>
+            <span className="wf-card__schedule">{cadence ? scheduleLine(cadence) : `${w.steps} ${w.steps === 1 ? 'step' : 'steps'}`}</span>
           </span>
           {w.banner && <span className="wf-card__banner" dir="auto">{w.banner}</span>}
         </span>

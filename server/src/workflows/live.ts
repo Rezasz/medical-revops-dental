@@ -108,6 +108,11 @@ export function resultsSince(db: Db, workflowId: number, since: Date): { sent: n
     .get({ wf: workflowId, at }) as { sent: number; replied: number; booked: number; by_assistant: number };
 }
 
+/** Goals reached in the window, whatever the goal (the card's third number; `booked` above counts only goal `booked`). */
+export function goalsSince(db: Db, workflowId: number, since: Date): number {
+  return db.prepare('SELECT COUNT(*) FROM workflow_runs WHERE workflow_id = ? AND goal_at >= ?').pluck().get(workflowId, since.toISOString()) as number;
+}
+
 /** A workflow card's counts: active runs and open task items. */
 export function workflowCounts(db: Db, wf: { id: number; key: string }): { active_runs: number; waiting_on_person: number } {
   return {
@@ -167,5 +172,6 @@ export function runRow(db: Db, run: RunRaw, settings: CadenceSettings | null): R
     goal: run.goal,
     goal_at: run.goal_at,
     started_at: run.created_at,
+    ended_at: run.ended_at,
   };
 }
