@@ -2,7 +2,7 @@
    follow the theme. Below 768px the page is one column, in this order: the paused bar, the header (its buttons under
    the greeting), Since you left, the quick actions, the tiles two by two, Needs a person, Exceptions, Booked,
    Callbacks, Open chair time, Workflow tasks, Your engines and the demo strip last (the `order` rules at the end).
-   FD-122's huddle and reports take order 7. */
+   The huddle and this morning's reports take order 7. */
 
 .today {
   display: flex;
@@ -115,6 +115,14 @@
 }
 .today-grid__main,
 .today-grid__side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* The huddle card and this morning's reports: one block at the top of the right column, and one slot on phones. */
+.today-huddle {
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -271,6 +279,27 @@
 }
 .today-booking__text {
   min-width: 0;
+}
+
+/* Reports this morning: the name over its counts-only line, the time right-aligned. No motion here. */
+.today-report {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  color: inherit;
+  text-decoration: none;
+}
+.today-report:hover {
+  background: var(--surface-2);
+}
+.today-report__text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
 }
 
 /* Open chair time: per provider, each gap with its block kind and its fill. */
@@ -685,7 +714,9 @@ a.today-engine__label:hover {
   .today-exceptions {
     order: 6;
   }
-  /* 7: FD-122's huddle and reports */
+  .today-huddle {
+    order: 7;
+  }
   .today-booked {
     order: 8;
   }

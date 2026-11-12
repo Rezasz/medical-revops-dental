@@ -8,6 +8,7 @@ import type { LocalDate, LocalTime } from '../lib/time.js';
 import type { CallbackView } from './callbacks.js';
 import type { IsoTime } from './common.js';
 import type { Channel, Priority } from './conversations.js';
+import type { DailyReport, HuddleBody } from './dailyReports.js';
 import type { ExceptionSummary } from './exceptions.js';
 import type { FillState } from './waitlist.js';
 
@@ -82,6 +83,8 @@ export interface TodayGreeting {
   /** oldest first, the first 6 */
   new_items: TodayItemRef[];
   new_total: number;
+  /** every new hand-off's conversation id, oldest first: `new_items` stops at 6, and a seventh new need still has its dot */
+  new_need_ids: number[];
   /** the viewer's open items that began before the last closing */
   older_open: number;
   /** "Good morning, Benita — 3 items need you"; "Good morning, Benita." when nothing is new */
@@ -110,7 +113,7 @@ export interface TodayEngine {
   lines: EngineLine[];
 }
 
-/** FD-58's parts of the page. FD-122 adds `huddle` and `reports` here (the morning huddle and the other reports). */
+/** FD-58's parts of the page, and FD-122's: the morning huddle and the other reports prepared this morning. */
 export interface TodayExtras {
   greeting: TodayGreeting;
   /** open items of the practice-system checks, soonest promise first, the first 8 */
@@ -120,6 +123,12 @@ export interface TodayExtras {
   engines: { cards: TodayEngine[]; live_total: number };
   outreach: { paused: boolean; can_change: boolean };
   demo: { fictional: boolean; offset_ms: number; can_control: boolean; night_running: boolean };
+  /** the morning huddle prepared on today's practice date, else null (yesterday's is not this morning's) */
+  huddle: DailyReport<HuddleBody> | null;
+  /** the huddle's scheduled time ("07:00") while its workflow is on and the viewer may read it; null: no card */
+  huddle_at: LocalTime | null;
+  /** today's prepared reports of the other `on` report workflows the viewer may read, by `prepared_at`, then key */
+  reports: { key: string; name: string; prepared_at: IsoTime; line: string }[];
 }
 
 export interface TodayResponse extends TodayExtras {

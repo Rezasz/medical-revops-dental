@@ -15,6 +15,7 @@ import { getSettings } from '../db/settings.js';
 import type { AppDeps } from '../deps.js';
 import { localParts, zonedInstant } from '../lib/time.js';
 import { workflowSummary } from '../workflows/live.js';
+import { huddleFacts, huddleLine, type HuddleFacts } from './reports.js';
 
 /** What a line reads its state from. Loaded once per page. */
 export interface EngineFacts {
@@ -28,6 +29,7 @@ export interface EngineFacts {
   cadence: Readonly<Record<CadenceKind, CadenceFacts>>;
   /** the exception pattern's workflows, and the open exception items */
   exceptions: { checks: number; on: number; open: number };
+  huddle: HuddleFacts;
 }
 export interface CadenceFacts {
   state: 'on' | 'off' | 'none';
@@ -90,6 +92,7 @@ export const ENGINE_CAPABILITIES: readonly EngineCapability[] = [
       detail: `${c.exceptions.on} of ${c.exceptions.checks} checks on · ${c.exceptions.open} open`,
     }),
   },
+  { key: 'morning_huddle', engine: 'automation', label: 'Morning huddle and reports', href: '/workflows', state: (c) => huddleLine(c.huddle) },
 ];
 
 const CARDS: readonly Pick<TodayEngine, 'key' | 'number' | 'name'>[] = [
@@ -143,6 +146,7 @@ export function engineFacts(deps: AppDeps, now: Date): EngineFacts {
       on: exc.on_count,
       open: db.prepare("SELECT COUNT(*) FROM conversations WHERE kind = 'operations' AND ops_type LIKE 'exc!_%' ESCAPE '!' AND status != 'resolved'").pluck().get() as number,
     },
+    huddle: huddleFacts(db, now),
   };
 }
 

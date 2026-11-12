@@ -319,6 +319,23 @@ describe('the report engine', () => {
     expect(getRun(r.deps.db, 'rep_a', '2026-11-10')).toMatchObject({ body: { n: 2 } });
     await expect(prepareReport(r.deps, 'no_such', new Date(phxUtc('2026-11-10', '07:00')), new AbortController().signal, [kind])).rejects.toThrow();
   });
+
+  it('a report prepared while a night is played carries the night flag, and one prepared after it does not', async () => {
+    move('2026-11-10', '07:00');
+    const kind = fake('rep_a');
+    const r = rig([kind], [{ key: 'rep_a', settings: SETTINGS }]);
+    const at = new Date(phxUtc('2026-11-10', '07:00'));
+    // The row Play the night writes into the settings while it runs.
+    const night = { id: 'night_abcdefgh', state: 'running', from: '2026-11-10T00:00:00.000Z', to: '2026-11-10T14:00:00.000Z', at: '2026-11-10T13:45:00.000Z', started_at: '2026-11-10T12:00:00.000Z', finished_at: null, error: null, counts: { sent: 0, reply: 0, booked: 0, handoff: 0, opt_out: 0, job: 0 }, pips: [] };
+    r.deps.db.prepare("INSERT INTO settings (key, value) VALUES ('demo_night', ?)").run(JSON.stringify(night));
+    const during = await prepareReport(r.deps, 'rep_a', at, new AbortController().signal, [kind]);
+    expect(during.demo_night).toBe(true);
+    expect(getRun(r.deps.db, 'rep_a', '2026-11-10')).toMatchObject({ demo_night: true });
+    // The night is over: preparing again replaces the row, and it is no longer flagged.
+    r.deps.db.prepare("UPDATE settings SET value = ? WHERE key = 'demo_night'").run(JSON.stringify({ ...night, state: 'done', finished_at: '2026-11-10T14:00:00.000Z' }));
+    const after = await prepareReport(r.deps, 'rep_a', at, new AbortController().signal, [kind]);
+    expect(after.demo_night).toBe(false);
+  });
 });
 
 describe("a report workflow's settings, by its kind", () => {

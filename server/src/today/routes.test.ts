@@ -13,6 +13,10 @@ import { createCallbackOffer, createCallbackResponder } from '../callbacks/offer
 import type { ChannelRegistry } from '../channels/registry.js';
 import type { ChannelProvider } from '../channels/types.js';
 import { CLIENT_LIMITS } from '../connectors/client.js';
+import { REPORT_KINDS } from '../dailyReports/kinds.js';
+import { saveRun } from '../dailyReports/store.js';
+import type { ReportKind } from '../dailyReports/types.js';
+import { insertWorkflow } from '../workflows/store.js';
 import { seedConnectorsFromEnv } from '../connectors/seed.js';
 import {
   PRACTICE_TIME_ZONE,
@@ -393,6 +397,62 @@ describe('GET /api/today', () => {
         team_name: 'Billing',
       }),
     ]);
+  });
+
+  it("GET /api/today carries the huddle and this morning's reports", async () => {
+    const s = await setup({ time: '07:05' });
+    const settings = { team_key: 'front_office', at: '07:00', days: ['mon', 'tue', 'wed', 'thu', 'fri'], push: 'on' };
+    for (const [key, name] of [['morning_huddle', 'Morning huddle'], ['rep_front', 'Front list'], ['rep_admins', 'Admin list']] as const) {
+      insertWorkflow(s.t.db, { key, name, description: '', pattern: 'report', kind: null, status: 'on', seeded: false, banner: null }, settings as never, { kind: 'system' });
+    }
+    const body = { n: 4 };
+    const scripted = (key: string, audience: ReportKind['audience']): ReportKind => ({
+      key,
+      label: key,
+      audience,
+      async build() {
+        throw new Error('not used');
+      },
+      named: (_db, b) => b,
+      pushLine: (b) => `${(b as typeof body).n} patients waiting`,
+    });
+    // The two extra kinds stand in for FD-52's, which this build may not have: they join the kinds the page reads, for this test.
+    const kinds = REPORT_KINDS as ReportKind[];
+    const added = [scripted('rep_front', 'team'), scripted('rep_admins', 'admins')];
+    kinds.push(...added);
+    try {
+      const prepared = (key: string, b: unknown) =>
+        saveRun(s.t.db, { key, day: TODAY, prepared_at: iso(TODAY, '07:00'), ms: 30, body: b, sources: [{ id: 'mirror', label: 'Mirror', ok: true }], demo_night: false });
+      prepared('rep_front', body);
+      prepared('rep_admins', body);
+      // The huddle's body is read through its kind, so it is stored as the huddle writes it: counts and ids only.
+      prepared('morning_huddle', {
+        date: TODAY, patients_today: 9, by_provider: [], unconfirmed: [], insurance_unverified: [], high_value: [], balances: 0, medical_alerts: 0,
+        open_doctor_minutes: 75, hygiene_openings: [], emergency_block: { state: 'none', until: null }, waitlist_matches: 0, unscheduled_treatment: [],
+        prior_auth_outstanding: 0, referrals_outstanding: 0, incomplete_notes: { yesterday: 0, total: 0 }, fill_the_open_time: [],
+        totals: { unconfirmed: 0, insurance_unverified: 0, high_value: 0, unscheduled_treatment: 0 },
+      });
+
+      const staff = (await get(s.t, s.memberCookie)).json<TodayResponse>();
+      expect(staff.huddle).toMatchObject({ key: 'morning_huddle', day: TODAY, prepared_at: iso(TODAY, '07:00') });
+      expect(staff.huddle_at).toBe('07:00');
+      // The huddle is never listed again, and staff do not get the admins' report.
+      expect(staff.reports).toEqual([{ key: 'rep_front', name: 'Front list', prepared_at: iso(TODAY, '07:00'), line: '4 patients waiting' }]);
+
+      const admin = (await get(s.t, s.adminCookie)).json<TodayResponse>();
+      expect(admin.reports.map((r) => r.key)).toEqual(['rep_admins', 'rep_front']);
+      expect(admin.huddle?.key).toBe('morning_huddle');
+
+      // The next morning there is no huddle yet, and no report: yesterday's is not this morning's.
+      saveDemoOffset(s.t.db, 86_400_000);
+      const next = (await get(s.t, s.memberCookie)).json<TodayResponse>();
+      expect(next.date).toBe('2026-11-11');
+      expect(next.huddle).toBeNull();
+      expect(next.huddle_at).toBe('07:00');
+      expect(next.reports).toEqual([]);
+    } finally {
+      for (const k of added) kinds.splice(kinds.indexOf(k), 1);
+    }
   });
 
   it("open chair time is Dentrix's free time today, by provider and gap", async () => {

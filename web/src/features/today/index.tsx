@@ -1,5 +1,5 @@
 import type { TodayResponse } from '@contracts';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../lib/api';
 import { serverNowMs } from '../../lib/clock';
 import { usePolling } from '../../lib/usePolling';
@@ -10,6 +10,8 @@ import { DemoTime } from './DemoTime';
 import { Engines } from './Engines';
 import { Exceptions } from './Exceptions';
 import { Greeting } from './Greeting';
+import { HuddleCard } from '../daily-reports/HuddleCard';
+import { MorningReports } from './MorningReports';
 import { needsClock } from './model';
 import { NeedsPerson } from './NeedsPerson';
 import { OpenTime } from './OpenTime';
@@ -41,9 +43,6 @@ export function TodayPage() {
   const load = useCallback(async (): Promise<TodayResponse> => api('GET /api/today'), []);
   const { data: t, error, refresh } = usePolling(load, [], REFRESH_MS);
   const now = useServerNow(REFRESH_MS);
-  // After an action, a pause or a jump: read again now, not at the next tick.
-  const changed = useCallback(() => refresh(), [refresh]);
-  const newIds = useMemo(() => new Set((t?.greeting.new_items ?? []).map((i) => i.conversation_id)), [t]);
 
   useEffect(() => {
     const onFocus = () => void refresh();
@@ -54,6 +53,15 @@ export function TodayPage() {
   if (!t) {
     return <div className="today">{error ? <Notice tone="error">Today could not load: {error}</Notice> : <Spinner />}</div>;
   }
+  return <TodayView t={t} now={now} error={error} refresh={refresh} />;
+}
+
+/** The page's sections for one answer. `now` is the server's time now (lib/clock.ts). */
+export function TodayView({ t, now, error, refresh }: { t: TodayResponse; now: number; error: string | null; refresh: () => Promise<void> }) {
+  // After an action, a pause or a jump: read again now, not at the next tick.
+  const changed = (): Promise<void> => refresh();
+  // Every new hand-off, not the six the strip lists.
+  const newIds = new Set(t.greeting.new_need_ids);
   const clock = needsClock(t, now);
   return (
     <div className="today">
@@ -71,7 +79,13 @@ export function TodayPage() {
           <WorkflowTasks tasks={t.workflow_tasks} />
         </div>
         <div className="today-grid__side">
-          {/* FD-122: the morning huddle and this morning's reports go here, first in the right column and on phones. */}
+          {/* One block, so the phone's order moves the huddle and the reports together. The card shows while the workflow is on. */}
+          {(t.huddle_at !== null || t.reports.length > 0) && (
+            <div className="today-huddle">
+              {t.huddle_at !== null && <HuddleCard report={t.huddle} at={t.huddle_at} />}
+              <MorningReports reports={t.reports} />
+            </div>
+          )}
           <Booked today={t} />
           <Callbacks callbacks={t.callbacks} onChanged={refresh} />
           <OpenTime today={t} />

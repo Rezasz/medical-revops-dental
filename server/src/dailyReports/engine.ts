@@ -14,6 +14,7 @@ import {
 } from '../contracts.js';
 import { listTeams } from '../conversations/teams.js';
 import type { Db } from '../db/core.js';
+import { readNight } from '../demo/night.js';
 import type { AppDeps } from '../deps.js';
 import { realNowMs } from '../lib/clock.js';
 import { localParts, type LocalDate } from '../lib/time.js';
@@ -120,8 +121,7 @@ async function prepare(deps: AppDeps, key: string, now: Date, signal: AbortSigna
       ms,
       body: built.body,
       sources: built.sources,
-      // FD-58 wires demo_night (FD-48 not merged at FD-51's base)
-      demo_night: false,
+      demo_night: readNight(deps.db)?.state === 'running',
     });
     deps.log.info({ workflow: key, day, ms, sources: built.sources.map((s) => ({ id: s.id, ok: s.ok })) }, 'daily report');
     const run = getRun(deps.db, key, day);

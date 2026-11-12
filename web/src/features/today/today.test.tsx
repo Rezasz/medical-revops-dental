@@ -1,9 +1,12 @@
-import type { TodayException, TodayGreeting, TodayResponse } from '@contracts';
+import type { DailyReport, HuddleBody, TodayException, TodayGreeting, TodayResponse } from '@contracts';
+import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DemoTime } from './DemoTime';
 import { Engines } from './Engines';
 import { Exceptions } from './Exceptions';
+import { TodayView } from './index';
+import { MorningReports } from './MorningReports';
 import { NeedsPerson } from './NeedsPerson';
 import { PausedBar, PauseButton } from './OutreachSwitch';
 import { QuickActions } from './QuickActions';
@@ -100,7 +103,7 @@ describe('the demo strip', () => {
 
 describe('the other parts', () => {
   it('since you left: nothing when nothing is new; numbered chips in order and the older line otherwise', () => {
-    const g = (over: Partial<TodayGreeting>): TodayGreeting => ({ new_items: [], new_total: 0, older_open: 0, headline: '', subline: '', ...over });
+    const g = (over: Partial<TodayGreeting>): TodayGreeting => ({ new_items: [], new_total: 0, new_need_ids: [], older_open: 0, headline: '', subline: '', ...over });
     expect(renderToStaticMarkup(<SinceYouLeft greeting={g({ older_open: 4 })} />)).toBe('');
     const html = renderToStaticMarkup(
       <SinceYouLeft
@@ -191,5 +194,143 @@ describe('the other parts', () => {
     expect(rows[1]).not.toContain('today-dot');
     const open = renderToStaticMarkup(<NeedsPerson today={{ ...base, office: { state: 'open', opens_at: null, closes_at: phx('2026-11-11', '16:30') } }} nowMs={Date.parse(NOW)} newIds={new Set()} />);
     expect(open).toContain('Reply-time clocks are running.');
+  });
+});
+
+// ───────────── FD-122: the huddle, this morning's reports, and a dot for every new need ─────────────
+
+const huddleBody = (): HuddleBody => ({
+  date: '2026-11-11',
+  patients_today: 12,
+  by_provider: [],
+  unconfirmed: [],
+  insurance_unverified: [],
+  high_value: [],
+  balances: 0,
+  medical_alerts: 0,
+  open_doctor_minutes: 130,
+  hygiene_openings: [],
+  emergency_block: { state: 'none', until: null },
+  waitlist_matches: 0,
+  unscheduled_treatment: [],
+  prior_auth_outstanding: 0,
+  referrals_outstanding: 0,
+  incomplete_notes: { yesterday: 0, total: 0 },
+  fill_the_open_time: [],
+  totals: { unconfirmed: 3, insurance_unverified: 2, high_value: 0, unscheduled_treatment: 0 },
+});
+const huddleReport = (): DailyReport<HuddleBody> => ({
+  key: 'morning_huddle',
+  name: 'Morning huddle',
+  day: '2026-11-11',
+  prepared_at: phx('2026-11-11', '07:00'),
+  ms: 40,
+  team: { key: 'front_office', name: 'Front Office' },
+  sources: [{ id: 'mirror', label: 'Mirror', ok: true }],
+  demo_night: false,
+  body: huddleBody(),
+});
+const need = (id: number): TodayResponse['needs']['items'][number] => ({
+  conversation_id: id,
+  title: `Patient ${id}`,
+  channel: 'sms',
+  team: null,
+  priority: 'normal',
+  reason: null,
+  preview: 'Hello',
+  promise: { kind: 'first_reply', due_at: phx('2026-11-11', '08:00'), state: 'on_track', business_minutes_left: 30 },
+});
+
+/** A whole answer for 07:05 with nothing in it but what a test sets. */
+function today(over: Partial<TodayResponse> = {}): TodayResponse {
+  return {
+    now: NOW,
+    date: '2026-11-11',
+    since: phx('2026-11-10', '16:30'),
+    viewer_first_name: 'Pell',
+    office: { state: 'before_open', opens_at: phx('2026-11-11', '07:30'), closes_at: null },
+    handled: { conversations: 0, by_assistant: 0 },
+    needs: { items: [], total: 0, at_risk: 0 },
+    booked: { items: [], total: 0, from_waitlist: 0, from_recall: 0, moved: 0 },
+    open_time: { ok: true, value: { minutes: 0, providers: [] } },
+    callbacks: [],
+    greeting: { new_items: [], new_total: 0, new_need_ids: [], older_open: 0, headline: 'Good morning, Pell.', subline: 'Nothing is waiting on a person.' },
+    exceptions: { items: [], total: 0, new_total: 0 },
+    workflow_tasks: [],
+    engines: { cards: [], live_total: 0 },
+    outreach: { paused: false, can_change: false },
+    demo: { fictional: true, offset_ms: 0, can_control: false, night_running: false },
+    huddle: null,
+    huddle_at: null,
+    reports: [],
+    ...over,
+  };
+}
+const drawPage = (t: TodayResponse): string => renderToStaticMarkup(<TodayView t={t} now={Date.parse(NOW)} error={null} refresh={nothing} />);
+
+describe('the huddle and this morning\'s reports on Today', () => {
+  const reports = [
+    { key: 'rep_b', name: 'Treatment list', prepared_at: phx('2026-11-11', '07:02'), line: '3 patients waiting' },
+    { key: 'rep_c', name: 'Aging report', prepared_at: phx('2026-11-11', '07:10'), line: '$4,120 over 60 days' },
+  ];
+
+  it('reports this morning: one row each with its name, its line and its time, opening that workflow; nothing when none', () => {
+    const html = renderToStaticMarkup(<MorningReports reports={reports} />);
+    expect(html).toContain('Reports this morning');
+    const rows = html.split('<li>').slice(1);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toContain('Treatment list');
+    expect(rows[0]).toContain('3 patients waiting');
+    expect(rows[0]).toContain('7:02 AM');
+    expect(rows[0]).toContain('href="/workflows/rep_b"');
+    expect(rows[1]).toContain('$4,120 over 60 days');
+    expect(rows[1]).toContain('7:10 AM');
+    expect(renderToStaticMarkup(<MorningReports reports={[]} />)).toBe('');
+  });
+
+  it('the right column opens with the huddle, then the reports, then Booked; the card waits for its time before it is prepared', () => {
+    const prepared = drawPage(today({ huddle: huddleReport(), huddle_at: '07:00', reports }));
+    const at = (text: string): number => prepared.indexOf(text);
+    expect(at('aria-label="Morning huddle"')).toBeGreaterThan(at('today-grid__side'));
+    expect(at('aria-label="Morning huddle"')).toBeLessThan(at('Reports this morning'));
+    expect(at('Reports this morning')).toBeLessThan(at('Booked by your assistant'));
+    // The card and the reports sit in one block, which is what takes the huddle's place in the phone's order.
+    expect(prepared).toMatch(/class="today-huddle"[^]*aria-label="Morning huddle"[^]*Reports this morning[^]*Booked by your assistant/);
+
+    // The workflow is on and nothing is prepared yet: the card says when it will be, at the schedule's time.
+    const waiting = drawPage(today({ huddle: null, huddle_at: '07:30' }));
+    expect(waiting).toContain('The huddle is prepared at 07:30 on open days.');
+    expect(waiting).not.toContain('Reports this morning');
+  });
+
+  it('no card when the huddle workflow is off or the viewer may not read it, and reports still list', () => {
+    const off = drawPage(today({ huddle: null, huddle_at: null, reports }));
+    expect(off).not.toContain('Morning huddle');
+    expect(off).toContain('Reports this morning');
+    expect(drawPage(today())).not.toContain('today-huddle');
+  });
+
+  it('phones: the huddle takes the slot after Exceptions and before Booked', () => {
+    const css = readFileSync(new URL('./today.css', import.meta.url), 'utf8');
+    const order = (cls: string): number => Number(new RegExp(`\\.${cls} \\{\\s*order: (\\d+);`).exec(css)?.[1] ?? NaN);
+    expect(order('today-exceptions')).toBe(6);
+    expect(order('today-huddle')).toBe(7);
+    expect(order('today-booked')).toBe(8);
+  });
+
+  it('a seventh new need has its dot', () => {
+    const ids = [11, 12, 13, 14, 15, 16, 17];
+    const items = ids.map((id) => ({ conversation_id: id, kind: 'needs_person' as const, title: `Patient ${id}`, label: 'Billing', at: NOW }));
+    const html = drawPage(
+      today({
+        needs: { items: ids.map(need), total: 7, at_risk: 0 },
+        // The strip lists six; the greeting counts and carries all seven.
+        greeting: { new_items: items.slice(0, 6), new_total: 7, new_need_ids: ids, older_open: 0, headline: 'Good morning, Pell — 7 items need you', subline: '7 need a person.' },
+      }),
+    );
+    const rows = html.split('class="today-need"').slice(1);
+    expect(rows).toHaveLength(7);
+    for (const row of rows) expect(row, 'a new need without its dot').toContain('today-dot');
+    expect(rows[6]).toContain('Patient 17');
   });
 });

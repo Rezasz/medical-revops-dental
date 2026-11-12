@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { addCrmPatient, makeDeps, seedAgent, testEnv, type TestDeps, type TmpDb } from '../../test/helpers.js';
-import { PRACTICE_TIME_ZONE, type ConversationActor, type ConversationRow, type SessionUser } from '../contracts.js';
+import { PRACTICE_TIME_ZONE, type ConversationActor, type ConversationRow, type HuddleBody, type SessionUser } from '../contracts.js';
 import { addDraft, addEvent, openOperationsItem, recordInbound, recordOutbound, updateConversation } from '../conversations/core.js';
 import { createTeam, setTeamMembers } from '../conversations/teams.js';
 import { bookCallback } from '../callbacks/book.js';
+import { huddleReport } from '../dailyReports/huddle.js';
+import { saveRun } from '../dailyReports/store.js';
+import type { ReportKind } from '../dailyReports/types.js';
 import { eligibilityCheck } from '../exceptions/eligibility.js';
 import { recordsCheck } from '../exceptions/records.js';
 import { clearException, raiseException, upsertCheck } from '../exceptions/store.js';
@@ -11,6 +14,9 @@ import { outreachPaused, setOutreachPaused } from '../gate/gate.js';
 import { setClockForTests } from '../lib/clock.js';
 import { zonedInstant } from '../lib/time.js';
 import { saveDemoOffset } from '../practice/demoTime.js';
+import { insertWorkflow } from '../workflows/store.js';
+import { extrasFor } from './extras.js';
+import type { NeedFact } from './greeting.js';
 import { todayFor } from './queries.js';
 
 // The contract's time: Wednesday 2026-11-11, 07:05 practice time. The last closing was Tuesday 16:30. The default
@@ -281,5 +287,153 @@ describe('today extras', () => {
     const { engines } = await todayFor(s.deps, s.admin.user);
     expect(engines.cards.map((c) => c.key)).toEqual(['gtm', 'growth', 'automation']);
     expect(engines.live_total).toBe(engines.cards.flatMap((c) => c.lines).filter((l) => l.state === 'live').length);
+  });
+});
+
+// ───────────── FD-122: the greeting counts the viewer's own scope, every new need is carried, the huddle and the reports ─────────────
+
+describe('the greeting for a viewer', () => {
+  it("a staff member's subline counts their own scope", async () => {
+    const s = await scenario();
+    // The office has 6 hand-offs and 2 exceptions waiting; Billing's are the 15:00, 20:00 and 06:50 hand-offs and the 23:00 exception.
+    const billing = await todayFor(s.deps, s.billingStaff.user);
+    expect(billing.greeting.subline).toBe('Your assistant handled 0 conversations overnight. 3 need a person and 1 exception is waiting.');
+    // Clinical: their team's hand-off and the one assigned to them; no exception is theirs.
+    const clinical = await todayFor(s.deps, s.clinicalStaff.user);
+    expect(clinical.greeting.subline).toBe('Your assistant handled 0 conversations overnight. 2 need a person.');
+    // An admin's scope is the office's.
+    const admin = await todayFor(s.deps, s.admin.user);
+    expect(admin.greeting.subline).toBe('Your assistant handled 0 conversations overnight. 6 need a person and 2 exceptions are waiting.');
+  });
+
+  it('a seventh new need is carried with the others, past the six the strip lists', () => {
+    at(WED, '07:05');
+    made = makeDeps({ env: testEnv() });
+    const needs: NeedFact[] = Array.from({ length: 8 }, (_, i) => ({
+      conversation_id: 100 + i,
+      open: true,
+      team_id: null,
+      assignee_id: null,
+      // One older than the closing, then seven after it, an hour apart.
+      began_at: i === 0 ? iso(TUE, '10:00') : iso(TUE, `${String(16 + i).padStart(2, '0')}:30`),
+      title: 'Needs a person',
+      label: 'Billing',
+    }));
+    const extras = extrasFor(made.deps, OWNER, { now: NOW, since: phx(TUE, '16:30'), needs, needsTotal: needs.length, handled: 0, firstName: null });
+    expect(extras.greeting.new_total).toBe(7);
+    expect(extras.greeting.new_items).toHaveLength(6);
+    expect(extras.greeting.new_need_ids).toEqual([101, 102, 103, 104, 105, 106, 107]);
+  });
+});
+
+describe('the huddle and this morning\'s reports', () => {
+  const TEAM = { team_key: 'front_office', at: '07:00', days: ['mon', 'tue', 'wed', 'thu', 'fri'], push: 'on' };
+  const STAFF = (id: number): SessionUser => ({ kind: 'staff', staff_id: id, role: 'staff' });
+  const ADMIN = (id: number): SessionUser => ({ kind: 'staff', staff_id: id, role: 'admin' });
+
+  interface Counts {
+    n: number;
+  }
+  // A kind whose push line differs from its workflow's name, so a line that is the name shows.
+  const kind = (key: string, audience: 'team' | 'admins' = 'team'): ReportKind => ({
+    key,
+    label: `Label of ${key}`,
+    audience,
+    async build() {
+      throw new Error('not used');
+    },
+    named: (_db, b) => b,
+    pushLine: (b) => `${(b as Counts).n} patients waiting`,
+  });
+  const huddleBody = (date: string): HuddleBody => ({
+    date,
+    patients_today: 12,
+    by_provider: [],
+    unconfirmed: [],
+    insurance_unverified: [],
+    high_value: [],
+    balances: 0,
+    medical_alerts: 0,
+    open_doctor_minutes: 130,
+    hygiene_openings: [],
+    emergency_block: { state: 'none', until: null },
+    waitlist_matches: 0,
+    unscheduled_treatment: [],
+    prior_auth_outstanding: 0,
+    referrals_outstanding: 0,
+    incomplete_notes: { yesterday: 0, total: 0 },
+    fill_the_open_time: [],
+    totals: { unconfirmed: 0, insurance_unverified: 0, high_value: 0, unscheduled_treatment: 0 },
+  });
+  const save = (db: TestDeps['db'], key: string, day: string, prepared: string, body: unknown): void =>
+    saveRun(db, { key, day, prepared_at: iso(day, prepared), ms: 40, body, sources: [{ id: 'mirror', label: 'Mirror', ok: true }], demo_night: false });
+
+  function rig() {
+    at(WED, '07:05');
+    made = makeDeps({ env: testEnv() });
+    const { deps } = made;
+    createTeam(deps.db, { key: 'front_office', name: 'Front Office' });
+    const wf = (key: string, name: string, status: 'on' | 'off'): void => {
+      insertWorkflow(deps.db, { key, name, description: '', pattern: 'report', kind: null, status, seeded: false, banner: null }, TEAM as never, { kind: 'system' });
+    };
+    wf('morning_huddle', 'Morning huddle', 'on');
+    wf('rep_b', 'Treatment list', 'on');
+    wf('rep_a', 'A report', 'on');
+    wf('rep_off', 'Switched off', 'off');
+    wf('rep_admin', 'Admin report', 'on');
+    const staff = seedAgent(deps.db, { first_name: 'Pell', last_name: 'Ruddock', role: 'staff' });
+    const admin = seedAgent(deps.db, { first_name: 'Odile', last_name: 'Marsh', role: 'admin' });
+    const input = { now: NOW, since: phx(TUE, '16:30'), needs: [], needsTotal: 0, handled: 0, firstName: null };
+    return { deps, staff: STAFF(staff.id), admin: ADMIN(admin.id), input };
+  }
+
+  it('the huddle only when prepared today; staff never get admin reports', () => {
+    const { deps, staff, admin, input } = rig();
+    const kinds = [huddleReport as ReportKind, kind('rep_admin', 'admins')];
+    // Only yesterday's is stored: a report of another day is not this morning's.
+    save(deps.db, 'morning_huddle', TUE, '07:00', huddleBody(TUE));
+    const before = extrasFor(deps, admin, input, kinds);
+    expect(before.huddle).toBeNull();
+    // The workflow is on, so the page still shows the card, waiting for 07:00.
+    expect(before.huddle_at).toBe('07:00');
+
+    save(deps.db, 'morning_huddle', WED, '07:00', huddleBody(WED));
+    save(deps.db, 'rep_admin', WED, '07:00', { n: 4 });
+    const asStaff = extrasFor(deps, staff, input, kinds);
+    expect(asStaff.huddle).toMatchObject({ key: 'morning_huddle', day: WED, prepared_at: iso(WED, '07:00'), name: 'Morning huddle' });
+    expect(asStaff.huddle_at).toBe('07:00');
+    expect(asStaff.reports).toEqual([]);
+    const asAdmin = extrasFor(deps, admin, input, kinds);
+    expect(asAdmin.reports.map((r) => r.key)).toEqual(['rep_admin']);
+    expect(extrasFor(deps, OWNER, input, kinds).reports.map((r) => r.key)).toEqual(['rep_admin']);
+
+    // Should the huddle's own kind be an admins kind, staff do not read it either, and the card does not show for them.
+    const adminsHuddle = [{ ...huddleReport, audience: 'admins' } as ReportKind];
+    const hidden = extrasFor(deps, staff, input, adminsHuddle);
+    expect(hidden.huddle).toBeNull();
+    expect(hidden.huddle_at).toBeNull();
+    expect(extrasFor(deps, admin, input, adminsHuddle).huddle?.key).toBe('morning_huddle');
+  });
+
+  it("reports are today's others, on workflows only, each with its push line", () => {
+    const { deps, staff, input } = rig();
+    const kinds = [huddleReport as ReportKind, kind('rep_b'), kind('rep_a'), kind('rep_off'), kind('rep_missing')];
+    save(deps.db, 'morning_huddle', WED, '07:00', huddleBody(WED));
+    // Prepared the same minute: ordered by key. The later one comes last whatever its key.
+    save(deps.db, 'rep_b', WED, '07:02', { n: 3 });
+    save(deps.db, 'rep_a', WED, '07:02', { n: 5 });
+    save(deps.db, 'rep_off', WED, '07:01', { n: 9 });
+    save(deps.db, 'rep_missing', WED, '07:01', { n: 9 });
+    // Yesterday's other report is not this morning's.
+    save(deps.db, 'rep_a', TUE, '07:00', { n: 1 });
+    const { reports, huddle } = extrasFor(deps, staff, input, kinds);
+    expect(huddle?.key).toBe('morning_huddle');
+    expect(reports).toEqual([
+      { key: 'rep_a', name: 'A report', prepared_at: iso(WED, '07:02'), line: '5 patients waiting' },
+      { key: 'rep_b', name: 'Treatment list', prepared_at: iso(WED, '07:02'), line: '3 patients waiting' },
+    ]);
+    // An earlier one goes first.
+    save(deps.db, 'rep_b', WED, '07:01', { n: 3 });
+    expect(extrasFor(deps, staff, input, kinds).reports.map((r) => r.key)).toEqual(['rep_b', 'rep_a']);
   });
 });

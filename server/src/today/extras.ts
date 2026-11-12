@@ -1,6 +1,6 @@
 // What Today adds to FD-35's reads (plan FD-58): the greeting's count of what is new, the exceptions, the workflow tasks
-// by team, the engines, the pause switch and the demo clock's state. Reads only. FD-122 adds the morning huddle and the
-// other reports here, in `extrasFor`'s result and `TodayExtras`.
+// by team, the engines, the pause switch and the demo clock's state, and (FD-122) the morning huddle and the other
+// reports prepared this morning. Reads only.
 
 import { PRACTICE_TIME_ZONE, type ExceptionSummary, type SessionUser, type TodayException, type TodayExtras } from '../contracts.js';
 import { isAdmin, staffIdOf } from '../auth/roles.js';
@@ -10,12 +10,15 @@ import { readNight } from '../demo/night.js';
 import type { AppDeps } from '../deps.js';
 import { EXCEPTION_CHECKS } from '../exceptions/checks.js';
 import { listExceptions } from '../exceptions/view.js';
+import { REPORT_KINDS } from '../dailyReports/kinds.js';
 import { outreachPaused } from '../gate/gate.js';
 import { demoOffsetMs } from '../lib/clock.js';
 import { localParts } from '../lib/time.js';
 import { openWorkflowTasks } from '../workflows/live.js';
+import type { ReportKind } from '../dailyReports/types.js';
 import { enginesFor } from './engines.js';
-import { headline, isNew, newItems, subline, type GreetingScope, type ItemFact, type NeedFact } from './greeting.js';
+import { headline, inScope, isNew, newItems, subline, type GreetingScope, type ItemFact, type NeedFact } from './greeting.js';
+import { morningReports } from './reports.js';
 
 /** The page lists this many exceptions; its total counts every open one. */
 export const TODAY_EXCEPTIONS_LIMIT = 8;
@@ -78,7 +81,8 @@ function workflowTasksOf(db: Db): TodayExtras['workflow_tasks'] {
   return openWorkflowTasks(db).map((t) => ({ team_key: t.team_key, team_name: names.get(t.team_key) ?? t.team_key, count: t.count }));
 }
 
-export function extrasFor(deps: AppDeps, user: SessionUser, input: ExtrasInput): TodayExtras {
+/** `kinds` is the report kinds the page reads; tests hand in their own. */
+export function extrasFor(deps: AppDeps, user: SessionUser, input: ExtrasInput, kinds: readonly ReportKind[] = REPORT_KINDS): TodayExtras {
   const { db, env } = deps;
   const { now, since } = input;
   const scope = scopeOf(db, user);
@@ -89,18 +93,27 @@ export function extrasFor(deps: AppDeps, user: SessionUser, input: ExtrasInput):
   const exceptions: TodayException[] = open.items.slice(0, TODAY_EXCEPTIONS_LIMIT).map((e) => ({ ...e, is_new: newIds.has(e.conversation_id) }));
 
   const fresh = newItems(input.needs, facts, since, scope);
+  // The same needs as the page's: the subline counts the viewer's own, as the headline does (an admin's are the office's).
+  const needsOpen = 'all' in scope ? input.needsTotal : input.needs.filter((n) => n.open && inScope(n, scope)).length;
+  const exceptionsOpen = 'all' in scope ? open.total : facts.filter((f) => f.open && inScope(f, scope)).length;
+  const newNeeds = input.needs
+    .filter((n) => isNew(n, since, scope))
+    .sort((a, b) => Date.parse(a.began_at) - Date.parse(b.began_at) || a.conversation_id - b.conversation_id)
+    .map((n) => n.conversation_id);
   const hour = Number(localParts(now, PRACTICE_TIME_ZONE).time.slice(0, 2));
   const fictional = env.DATA_MODE === 'fictional';
   return {
     greeting: {
       ...fresh,
+      new_need_ids: newNeeds,
       headline: headline(input.firstName, hour, fresh.new_total),
-      subline: subline({ handled: input.handled, since, now, needs: input.needsTotal, exceptions: open.total }),
+      subline: subline({ handled: input.handled, since, now, needs: needsOpen, exceptions: exceptionsOpen }),
     },
     exceptions: { items: exceptions, total: open.total, new_total: newIds.size },
     workflow_tasks: workflowTasksOf(db),
     engines: enginesFor(deps, now),
     outreach: { paused: outreachPaused(db), can_change: isAdmin(user) },
     demo: { fictional, offset_ms: demoOffsetMs(), can_control: fictional && isAdmin(user), night_running: readNight(db)?.state === 'running' },
+    ...morningReports(db, user, now, kinds),
   };
 }
