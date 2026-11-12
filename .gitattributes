@@ -17,3 +17,4 @@ server/src/exceptions/actions.ts merge=union
 web/src/features/workflows/patterns.ts merge=union
 web/src/features/workflows/tabs.ts merge=union
 web/src/features/workflows/panels.ts merge=union
+server/src/exceptions/approvals.ts merge=union
