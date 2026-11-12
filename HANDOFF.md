@@ -3,7 +3,7 @@ status: active
 phase: FD · M3b (the assistant); M3a done but its manual run (the LLM key)
 next: PM consult 28 ‖ FD-44 re-review → merge → FD-47, FD-45 ‖ FD-93 fix 1 → re-review ‖ FD-43 review
 tests: main 912c392 green (full gate 25 on 2f596fd, FD-94's close, the same code tree) · server 1540 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 197
-updated: 2026-11-12 05:30 +04
+updated: 2026-11-12 05:34 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -38,11 +38,10 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
     gate 1592 passed | 3 todo). Main (FD-37, FD-40, FD-116) merged in at `16178f0`. Re-review from 05:30 (the
     reviewer resumed, `a209d5a1bf9a08c38`) → `rereview-1.md`. m4's key question, m6's fallback and m7 wait on
     PM consult 28.
-  - **FD-93** (the guardrail lexicon pass; SEC, M3b): implement DONE 04:17 (`report.md`; tip `4975ab1`,
-    merge-in `1720b94`). Review CHANGES REQUIRED 04:54 (`review.md`): B1-B5 and M1 lose 21 catches the base
-    had, two of them emergencies; M2, held-out plant o8 missed. Fix 1 from 04:59 (gp, opus, high, fresh;
-    `aec9596fbd21ffdf0`): `fix1-brief.md` (the 04:58 ruling) → `fix1-report.md`. Re-review: resume the reviewer
-    (`a55dd06c752f57637`, 256K).
+  - **FD-93** (the guardrail lexicon pass; SEC, M3b): review CHANGES REQUIRED 04:54 (`review.md`). Fix 1 DONE
+    05:32 (`fix1-report.md`; 7 commits to `c1cbe92`; all 24 lost catches back, baselines no worse; gate 1562
+    passed | 3 todo). Fix 2 from 05:34 (gp, opus, high, fresh; `a3609a6d511e5c033`): `fix2-brief.md`, the age bound →
+    `fix2-report.md`. Then the re-review: resume `a55dd06c752f57637` (256K).
   - **FD-43** (the language switch, gated by detector coverage and a passing suite; std, M3b's last):
     implement DONE 05:27 (`report.md`; 3 commits to `3fe0e94`; gate 1589 passed | 3 todo, web 230). Main
     (FD-116) merged in at `76db680`, clean. Review from 05:30 (reviewer, sonnet, high; `af14cefa7747bbe5c`) →
@@ -294,3 +293,6 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 - 2026-11-12 05:11 · Ruling (orchestrator) on FD-44's review: the eight ready tests and m2, m3 (a 400), m4's
   `from` and reserved `blank`, m5 and m6 (the preview shows what the engine does) go to fix 1; m4's slug-key
   question, m6's email fallback and m7 (a gate fix) go to PM consult 28, without blocking the fix round.
+- 2026-11-12 05:34 · Rulings (orchestrator) on FD-93's fix 1: M1 stays as written (only a plain space marks a
+  reporting line; "Dana (front desk) will call you" now flags, which fails safe); B4's age after "up to" is
+  1-21, so 22 and up read as an amount as at the base (fix 2).
