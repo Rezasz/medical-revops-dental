@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M4 (workflows) under way; M3b done; M3a's manual run waits on the LLM key
-next: FD-49, FD-55 implement ‖ FD-46 fix 1 ‖ FD-121 review ‖ PM consult 33 → FD-48 fix 1
+next: FD-49, FD-55 implement ‖ FD-46, FD-48 fix 1 ‖ FD-121 review ‖ PM consult 33
 tests: main fabc897 green (full gate 41 on f53bd0a, FD-118's close, the same code tree) · server 1834 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 421
-updated: 2026-11-12 23:03 +04
+updated: 2026-11-12 23:04 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -29,12 +29,13 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 `<stage>-handback.md`; the implement stage drops the prefix.
 - **Main is green: full gate 41 passed at 22:52** on `f53bd0a`, FD-118's close, whose code tree main `fabc897` has
   (server 1834 passed | 3 todo, tests 8, web 421).
-- **In flight** (5 slots: FD-49 and FD-55 implementing; FD-46's fix 1; FD-121's review; one held for FD-48's fix 1):
-  - **FD-48** (Play the night): CHANGES REQUIRED 22:52 (20/21 plants; F1 = consult 32's item 2; F3, F4 → consult 33;
-    F5, F6 follow-ups); p19's ready test at `62ceea8`. Fix 1: a fresh implementer (sonnet, high; context 182K) after
-    consult 33's early rulings.
-  - **PM consult 33** from 22:55 (gp, opus, xhigh; `aff3bbbd28d1d4b3e`; triggers: FD-48's F3 and F4, and fewer than 2
-    ready dispatches): early rulings → `consult-33-early.md`, then `consult-33.md`.
+- **In flight** (5 slots: FD-49 and FD-55 implementing; FD-46's and FD-48's fix 1; FD-121's review):
+  - **FD-48** (Play the night): CHANGES REQUIRED 22:52 (20/21 plants); p19's ready test at `62ceea8`. Fix 1 from
+    23:04: a fresh implementer (sonnet, high; context 182K; `a49ad6cf419cf63a3`) for F1 (consult 32's item 2) and F3
+    (consult 33: the night completes the visit) → `fix1-report.md`.
+  - **PM consult 33** from 22:55 (gp, opus, xhigh; `aff3bbbd28d1d4b3e`): early rulings at 23:01 in
+    `consult-33-early.md` (F3: the night completes the visit; F4 accepted; F5, F6 → FD-62; FD-118's O1 → FD-56's
+    brief); FD-46's F5 sent as item 8; the rest → `consult-33.md`.
   - **FD-46** (cadence editor, runs view): CHANGES REQUIRED 23:01 (17/18 plants; F1-F4 minor, in contract; F5 →
     consult 33); p18's ready test at `c7aa5f4`. Fix 1 from 23:03: a fresh implementer (sonnet, high; context 191K;
     `aa1cb8a0d6f4ce3c0`), with consult 32's item 1 → `fix1-report.md`.
