@@ -104,7 +104,7 @@ export function OtherSettings({ workflow }: { workflow: Exclude<WorkflowDetail, 
   const view = PATTERN_VIEWS.find((v) => v.pattern === workflow.pattern);
   if (view?.Settings) return <view.Settings workflow={workflow} />;
   const label = (name: string): string => workflow.params.find((p) => p.name === name)?.label ?? name.replace(/_/g, ' ');
-  const show = (v: number | string | string[]): string => (Array.isArray(v) ? v.join(', ') : String(v));
+  const show = (v: number | string | string[] | null): string => (v === null ? '—' : Array.isArray(v) ? v.join(', ') : String(v));
   return (
     <section className="wf-summary" aria-label="Settings">
       <Notice>{OTHER_NOTICE}</Notice>

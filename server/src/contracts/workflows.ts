@@ -105,7 +105,7 @@ export interface WorkflowSummary {
   /** patterns 3–4: the engine's card figures; [] for cadences */
   figures: { value: string; label: string }[];
 }
-export type PatternSettings = Record<string, number | string | string[]>; // ParamField values
+export type PatternSettings = Record<string, number | string | string[] | null>; // ParamField values
 export type WorkflowDetail = WorkflowSummary & { teams: { key: string; name: string }[]; fields: string[] } & (
     | { pattern: 'cadence'; settings: CadenceSettings; audience: AudienceInfo }
     | { pattern: 'exception' | 'report'; settings: PatternSettings; params: ParamField[] }

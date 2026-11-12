@@ -1,0 +1,256 @@
+/* The treatment list, AR aging and weekly summary views (FD-52). Colours and type come from the tokens in styles.css and
+   nothing else, so light and dark follow the theme. A table becomes one card per row, and everything one column, below
+   768px. Motion: none. */
+
+/* ───────── change arrows and chips ───────── */
+
+.kv-tone {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.kv-tone--danger {
+  color: var(--danger);
+}
+.kv-tone--success {
+  color: var(--success);
+}
+.kv-tone--muted {
+  color: var(--muted);
+}
+.kv-vs {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.kv-chip {
+  display: inline-block;
+  padding: 1px 8px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+.kv-chip--A {
+  color: var(--danger);
+  background: var(--danger-50);
+}
+.kv-chip--B {
+  color: var(--warning);
+  background: var(--warning-50);
+}
+.kv-chip--C {
+  color: var(--accent-2-text);
+  background: var(--accent-2-50);
+}
+.kv-chip--info {
+  color: var(--accent-text);
+  background: var(--accent-50);
+}
+.kv-tiles--one {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* ───────── the funnel, the stacked bar and the bar list ───────── */
+
+.kv-funnel {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kv-funnel__cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.kv-funnel__count {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.kv-funnel__label {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+.kv-funnel__bar,
+.kv-bar__track {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+.kv-funnel__bar > span,
+.kv-bar__track > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.kv-stack {
+  display: flex;
+  height: 22px;
+  overflow: hidden;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.kv-stack__seg {
+  display: block;
+  height: 100%;
+}
+.kv-seg--d0_30 {
+  background: var(--accent-2);
+}
+.kv-seg--d31_60 {
+  background: var(--accent);
+}
+.kv-seg--d61_90 {
+  background: var(--warning);
+}
+.kv-seg--d90_plus {
+  background: var(--danger);
+}
+.kv-buckets {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.kv-bucket {
+  display: grid;
+  grid-template-columns: 12px minmax(5.5em, 1fr) 5em 7em 6em;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9rem;
+}
+.kv-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.kv-bucket__money {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  text-align: end;
+}
+.kv-bucket__accounts {
+  color: var(--muted);
+}
+.kv-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kv-bar {
+  display: grid;
+  grid-template-columns: minmax(8em, 14em) minmax(0, 1fr) 3em;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9rem;
+}
+.kv-bar__count {
+  font-family: var(--font-mono);
+  text-align: end;
+}
+
+/* ───────── the tables ───────── */
+
+.kv-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.kv-table th {
+  padding: 6px 8px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-align: start;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+.kv-table td {
+  padding: 8px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+.kv-table__who {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+  .kv-funnel {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .kv-bucket {
+    grid-template-columns: 12px minmax(0, 1fr) auto;
+    row-gap: 2px;
+  }
+  .kv-bucket__accounts,
+  .kv-bucket .kv-tone {
+    grid-column: 2 / -1;
+  }
+  .kv-bucket__money {
+    text-align: end;
+  }
+  .kv-bar {
+    grid-template-columns: minmax(0, 1fr) 3em;
+  }
+  .kv-bar__track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  /* A row becomes a card: each cell says what it is. */
+  .kv-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .kv-table,
+  .kv-table tbody,
+  .kv-table tr,
+  .kv-table td {
+    display: block;
+  }
+  .kv-table tr {
+    margin-bottom: 10px;
+    padding: 6px 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .kv-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 5px 0;
+    border-bottom: 0;
+  }
+  .kv-table td::before {
+    flex: none;
+    content: attr(data-label);
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .kv-table__who {
+    font-weight: 600;
+  }
+}

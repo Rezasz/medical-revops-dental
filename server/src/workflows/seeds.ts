@@ -2,6 +2,7 @@
 // key is absent, and never over an edit (store.ts seedWorkflows). No seed ships with FD-44.
 
 import { HUDDLE_SEED } from '../dailyReports/seed.js';
+import { AR_AGING_SEED, TREATMENT_LIST_SEED, WEEKLY_SUMMARY_SEED } from '../dailyReports/reportSeeds.js';
 import { AHCCCS_SEED } from '../exceptions/ahcccs.js';
 import { CONTENT_APPROVAL_SEED, REVIEW_REPLY_APPROVAL_SEED } from '../exceptions/approvals.js';
 import { RECORDS_SEED } from '../exceptions/records.js';
@@ -31,4 +32,7 @@ export const WORKFLOW_SEEDS: readonly WorkflowSeed[] = [
   REFERRALS_SEED,
   AHCCCS_SEED,
   VA_SEED,
+  TREATMENT_LIST_SEED,
+  AR_AGING_SEED,
+  WEEKLY_SUMMARY_SEED,
 ];
