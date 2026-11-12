@@ -1,9 +1,9 @@
 ---
 status: active
-phase: FD · M3b (the assistant); M3a done but its manual run (the LLM key)
-next: FD-44 close → FD-47, FD-45, FD-54, FD-119 ‖ FD-93 re-review → close ‖ FD-117 implement → review
-tests: main e2af120 green (full gate 29 on 2de49b8, FD-43's close, the same code tree) · server 1598 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 235
-updated: 2026-11-12 05:55 +04
+phase: FD · M4 (workflows) under way; M3b closing (FD-93, FD-117); M3a's manual run waits on the LLM key
+next: FD-93 re-review → close ‖ FD-117 review → close ‖ FD-45, FD-47, FD-54, FD-119 implement ‖ consult 29 at FD-47's merge
+tests: main 35ed146 green (full gate 30 on d61e901, FD-44's close, the same code tree) · server 1650 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 235
+updated: 2026-11-12 06:00 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -30,34 +30,30 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
 `<stage>-handback.md`; the implement stage drops the prefix.
-- **Main is green: full gate 29 passed at 05:52** on `2de49b8`, FD-43's close, whose code tree main `e2af120`
-  has (server 1598 passed | 3 todo, tests 8, web 235).
-- **In flight** (2 of 5 slots: FD-117 implementing; FD-93's re-review; FD-44 closing):
-  - **FD-44** (the workflow engine and scheduler; SEC, M4): re-review 1 APPROVED 05:51 (`rereview-1.md`: every
-    finding closed; plants 31/31 and 58/58, held out 25/26 with x16 broken as bound; the preview matched the
-    engine on 96 probe rows; gate 1633 passed | 3 todo). Close from 05:55: main (FD-43) merged in, close gate
-    (full gate 30, the SEC merge's), squash. Carry: FD-45 renders `PreviewMember.skipped` (the preview
-    predicts only the opt-out refusal); FD-119's resolver also serves enrolment's `assistant_off` check
-    (`open[0]`).
+- **Main is green: full gate 30 passed at 05:58** on `d61e901`, FD-44's close (the SEC merge's), whose code tree
+  main `35ed146` has (server 1650 passed | 3 todo, tests 8, web 235).
+- **In flight** (6 of 6 slots: FD-45, FD-47, FD-54, FD-119 implementing; FD-117's review; FD-93's re-review):
   - **FD-93** (the guardrail lexicon pass; SEC, M3b): fix 1 DONE 05:32 (`fix1-report.md`, `c1cbe92`); fix 2
     DONE 05:42 (`fix2-report.md`, `670ceba`: an age after "up to" is 1-21); gate 1562 passed | 3 todo. Main
     (FD-37, FD-40, FD-116) merged in at `6a892ac`. Re-review from 05:46 (the reviewer resumed,
     `a55dd06c752f57637`) → `rereview-1.md`.
-  - **FD-117** (M3b review minors 2: FD-40's silent refusal, invented names in 5 tests; std, M3b): implement
-    from 05:46 (implementer, sonnet, high; `a8a560fad68c3a142`) in `fd-117` from `bc43305` → `report.md`. Review:
-    reviewer, sonnet, high.
-  - **Queue** (PM consult 28, `.agents/PM/consult-28.md`; 6 slots from FD-44's merge): at FD-44's merge and
-    its close gate, FD-47, FD-45 and FD-54's server half (sonnet high; FD-54's review opus high), then FD-119
-    (SEC, gp opus high; m4 keys, m6 fallback: re-review 1 was clean). At FD-47's merge, FD-50 and FD-61.
-    Consult 29 at FD-47's merge, the fourth merge from 05:50 (FD-43 was the first) or an FD-93 re-review not
-    clean; nothing else can start before one of the four merges (task index), so an earlier consult would
-    brief nothing sooner.
+  - **FD-117** (M3b review minors 2; std): implement DONE 05:56 (`report.md`; `963de9a`, `9d29dfd`; gate 1581
+    passed | 3 todo, web 237). Main (FD-43, FD-44) merged in at `bcf6f41`. Review from 06:00 (reviewer,
+    sonnet, high; `af2e659b0e39db1de`) → `review.md`.
+  - **FD-45, FD-47, FD-54, FD-119** (M4; from `35ed146` at 06:00, each in `fd-<n>` → `report.md`; briefs end
+    with the orchestrator's notes from FD-44's re-review): FD-45 the workflow pages (implementer, sonnet,
+    high; `af0080872ac218532`); FD-47 Recall (implementer, sonnet, high; `a712d8eecfd6831b2`); FD-54 the
+    exceptions' server half (implementer, sonnet, high; `a3240be81336f9d75`; its review opus); FD-119 keys and
+    the channel fallback (SEC; gp, opus, high; `abd16b1914fd5a4a2`).
+  - **Queue** (PM consult 28; 6 slots): at FD-47's merge, FD-50 and FD-61. Consult 29 at FD-47's merge, the
+    fourth merge from 05:50 (FD-43 and FD-44 so far) or an FD-93 re-review not clean: FD-46, FD-48, FD-49,
+    FD-118.
   - Watchdog `b4r1fztby` (02:45, cap 5 h): `bash .agents/watchdog.sh` wakes on a 45-minute stall of a task in
-    `.agents/watch.list` (`44`, `93`, `117`). Edit the list as tasks start and merge; restart it after a
-    restart or at its cap.
+    `.agents/watch.list` (`93`, `117`, `45`, `47`, `54`, `119`). Edit the list as tasks start and merge;
+    restart it after a restart or at its cap.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
-- **Next:** FD-44's close → full gate 30 → FD-47, FD-45, FD-54, FD-119 (6 slots); FD-93's re-review → close;
-  FD-117 → its review.
+- **Next:** FD-93's re-review → close; FD-117's review → close; FD-45, FD-47, FD-54, FD-119 → their reviews; at
+  FD-47's merge, FD-50, FD-61 and consult 29.
 - PM consults 1–23: `.agents/PM/consult-N.md`. Plan amendments: `git log --oneline -- docs/superpowers/plans/`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
   The orchestrator's quick and full gates do too.
@@ -68,7 +64,8 @@ reading the charter, `state.md`, `decisions.md` and the last consult file.
 - **Merged.** Each merged task is done in Tasks, and its merge commit's body has its report and gate. Earlier
   merges: archive ("Moved 2026-11-11 01:46", "Moved 2026-11-12 04:23", "Moved 2026-11-12 05:55").
   - 2026-11-12, each on its close gate, which stands as that full gate: FD-37 `ab27ea1` (04:56; 26), FD-40
-    `bdf03b6` (05:05; 27), FD-116 `6ed45ad` (05:21; 28), FD-43 `e2af120` (05:53; 29).
+    `bdf03b6` (05:05; 27), FD-116 `6ed45ad` (05:21; 28), FD-43 `e2af120` (05:53; 29), FD-44 `35ed146` (05:59;
+    30, SEC).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -79,8 +76,8 @@ Next steps:
    and branch.
 3. Full gate in `.claude/worktrees/gate`, under the gate lock, after every SEC merge and every 3–4 merges (last: see
    Merged above).
-4. Dispatch as dependencies merge, at most 5 build agents (back from 6 on the weekly limit), in the PM's order
-   and on its agents; re-read each file map against main first. FD-89 runs last.
+4. Dispatch as dependencies merge, at most 6 build agents from FD-44's merge (PM consult 28; 5 before, on the
+   weekly limit), in the PM's order and on its agents; re-read each file map against main first. FD-89 runs last.
 5. Contracts: the plan (FD-1–FD-115; FD-89's at its dispatch). Dispatch orders: the plan's notes (M7: never
    FD-83, FD-85 and FD-87 at once); more: archive, "Moved 2026-11-11 10:55".
 6. Articles: the mockup https://claude.ai/artifact/VGyLSmFnexcccrqCihRxmh and the progress article
@@ -169,20 +166,21 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-114 | Promises after a hand-off: a later hand-off's own clock; an unanswered emergency keeps its first reply | done | 2026-11-11 17:26 | 2026-11-11 19:20 |
 | FD-115 | A later hand-off never moves an unanswered emergency off its team or below urgent | done | 2026-11-11 19:25 | 2026-11-11 19:39 |
 | FD-116 | M3b review minors (FD-38, FD-39, FD-42, FD-94) | done | 2026-11-12 04:30 | 2026-11-12 05:21 |
-| FD-117 | M3b review minors 2 (FD-40's refusal, invented names in tests) | active | 2026-11-12 05:46 | |
+| FD-117 | M3b review minors 2 (FD-40's refusal, invented names in tests) | review | 2026-11-12 05:46 | |
 | FD-118 | Exception card, action form and workflow diagram (FD-54's web half) | todo | | |
+| FD-119 | Workflow keys with no free text; an opted-out channel falls to the other | active | 2026-11-12 06:00 | |
 | FD-94 | Macros | done | 2026-11-12 03:14 | 2026-11-12 03:57 |
-| FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | review | 2026-11-12 03:37 | |
-| FD-45 | Workflows pages with live diagrams | todo | | |
+| FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | done | 2026-11-12 03:37 | 2026-11-12 05:59 |
+| FD-45 | Workflows pages with live diagrams | active | 2026-11-12 06:00 | |
 | FD-46 | Cadence editor (blank or copy, code-defined audiences) and runs view | todo | | |
-| FD-47 | Recall workflow (call steps fall back to SMS) | todo | | |
+| FD-47 | Recall workflow (call steps fall back to SMS) | active | 2026-11-12 06:00 | |
 | FD-48 | Play the night | todo | | |
 | FD-49 | Treatment follow-up with reasons | todo | | |
 | FD-50 | Balance reminders | todo | | |
 | FD-51 | Report engine and the morning huddle | todo | | |
 | FD-52 | Treatment list, AR aging and weekly summary | todo | | |
 | FD-53 | Mock eligibility, payer portals and referral network | done | 2026-11-10 09:58 | 2026-11-10 10:40 |
-| FD-54 | Exception engine and eligibility | todo | | |
+| FD-54 | Exception engine and eligibility | active | 2026-11-12 06:00 | |
 | FD-55 | Prior authorization: AHCCCS and VA | todo | | |
 | FD-56 | Referrals | todo | | |
 | FD-57 | Records requests, unsigned notes, approval queues | todo | | |
