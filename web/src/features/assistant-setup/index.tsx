@@ -25,7 +25,7 @@ const goTo = (id: string): void => {
 
 /**
  * The assistant's setup (spec §6.6, plan FD-40, design 23): the setup score and what is missing, who the assistant is,
- * what it says first, its languages (read-only until FD-43) and the practice's details. Admins edit; staff read.
+ * what it says first, its languages (admins switch them, gated by FD-43) and the practice's details. Admins edit; staff read.
  * `now` is the clock the holidays are greyed against.
  */
 export function AssistantSetupPage({ now = new Date() }: { now?: Date }) {
@@ -102,7 +102,7 @@ export function AssistantSetupPage({ now = new Date() }: { now?: Date }) {
         <>
           <PersonaForm saved={settings} admin={admin} onSaved={(s) => { setSettings(s); saved(); }} />
           <GreetingsForm saved={settings} admin={admin} onSaved={(s) => { setSettings(s); saved(); }} />
-          <Languages settings={settings} />
+          <Languages admin={admin} now={now} onChanged={saved} />
           <PracticeForm saved={profile} admin={admin} now={now} onSaved={(p) => { setProfile(p); saved(); }} />
         </>
       )}

@@ -65,6 +65,7 @@ export const AUDIT_ACTIONS = {
   'scenario.create': ['key'], // target scenario:<key>
   'scenario.update': ['key', 'field', 'from', 'to'], // one entry per changed field; from and to only for policy, enabled, priority and team_key
   'scenario.delete': ['key'],
+  'assistant.language': ['code', 'on'], // target language:<code>; the code and its new state
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

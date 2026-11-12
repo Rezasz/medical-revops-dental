@@ -60,6 +60,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'scenario.create': 'Created a scenario',
   'scenario.update': 'Edited a scenario',
   'scenario.delete': 'Deleted a scenario',
+  'assistant.language': 'Switched a language',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */
