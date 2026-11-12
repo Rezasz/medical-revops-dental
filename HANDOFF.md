@@ -3,7 +3,7 @@ status: active
 phase: FD · M4 (workflows) under way; M3b closing (FD-93, FD-117); M3a's manual run waits on the LLM key
 next: FD-93 re-review → close ‖ FD-117 review → close ‖ FD-45, FD-47, FD-54, FD-119 implement ‖ consult 29 at FD-47's merge
 tests: main 35ed146 green (full gate 30 on d61e901, FD-44's close, the same code tree) · server 1650 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 235
-updated: 2026-11-12 06:15 +04
+updated: 2026-11-12 06:18 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -24,15 +24,12 @@ The run is autonomous and multi-agent. The user delegated decisions on 2026-11-1
 a PM agent decides each dispatch (Decisions). The progress article is in Next steps 6. Spec-phase reports are in
 `.agents/FD-spec/`.
 
-**On the coding server since 2026-11-11 00:42** (`/home/coder/projects/medical-revops-dental`): the notes are in
-`docs/handoff-archive.md`, under "Moved 2026-11-11 07:15".
-
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
 `<stage>-handback.md`; the implement stage drops the prefix.
 - **Main is green: full gate 30 passed at 05:58** on `d61e901`, FD-44's close (the SEC merge's), whose code tree
   main `35ed146` has (server 1650 passed | 3 todo, tests 8, web 235).
-- **In flight** (6 of 6 slots: FD-45, FD-47, FD-54, FD-119 implementing; FD-117's review; FD-93's re-review):
+- **In flight** (6 of 6 slots: FD-45, FD-47, FD-54 implementing; FD-119's review; FD-117 closing; FD-93's re-review):
   - **FD-93** (the guardrail lexicon pass; SEC, M3b): fix 1 DONE 05:32 (`fix1-report.md`, `c1cbe92`); fix 2
     DONE 05:42 (`fix2-report.md`, `670ceba`: an age after "up to" is 1-21); gate 1562 passed | 3 todo. Main
     (FD-37, FD-40, FD-116) merged in at `6a892ac`. Re-review from 05:46 (the reviewer resumed,
@@ -41,11 +38,13 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
     06:15 (`fix1-report.md`, `7d384bf`: the staff names the review found, read from the seed; the grep is
     empty). From 06:15: a scoped re-review (the reviewer resumed, `af2e659b0e39db1de`) → `rereview-1.md`,
     beside the close gate at `7d384bf` (full gate 31; main moved by docs only); then squash.
-  - **FD-45, FD-47, FD-54, FD-119** (M4; from `35ed146` at 06:00, each in `fd-<n>` → `report.md`; briefs end
-    with the orchestrator's notes from FD-44's re-review): FD-45 the workflow pages (implementer, sonnet,
-    high; `af0080872ac218532`); FD-47 Recall (implementer, sonnet, high; `a712d8eecfd6831b2`); FD-54 the
-    exceptions' server half (implementer, sonnet, high; `a3240be81336f9d75`; its review opus); FD-119 keys and
-    the channel fallback (SEC; gp, opus, high; `abd16b1914fd5a4a2`).
+  - **FD-45, FD-47, FD-54** (M4; from `35ed146` at 06:00, each in `fd-<n>` → `report.md`; briefs end with the
+    orchestrator's notes from FD-44's re-review): FD-45 the workflow pages (implementer, sonnet, high;
+    `af0080872ac218532`); FD-47 Recall (implementer, sonnet, high; `a712d8eecfd6831b2`); FD-54 the exceptions'
+    server half (implementer, sonnet, high; `a3240be81336f9d75`; its review opus).
+  - **FD-119** (keys with no free text, the channel fallback; SEC, M4): implement DONE 06:16 (`report.md`; 3
+    commits to `12a5b09`, and `edb6e23` retiring two plants; gate 1657 passed | 3 todo). Review from 06:18
+    (gp, opus, high; `a522e66c99d1dbe5c`) at `edb6e23` → `review.md`.
   - **Queue** (PM consult 28; 6 slots): at FD-47's merge, FD-50 and FD-61. Consult 29 at FD-47's merge, the
     fourth merge from 05:50 (FD-43 and FD-44 so far) or an FD-93 re-review not clean: FD-46, FD-48, FD-49,
     FD-118.
@@ -91,8 +90,9 @@ Next steps:
 After a restart every agent listed above is dead: check `git worktree list` and each `progress.md`; keep a finished
 report, otherwise judge the partial diff in its worktree and re-dispatch or finish it.
 
-Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds the notes checked 2026-11-11
-00:42 (permissions, volumes, install speed, suite speed).
+Environment on the coding server (`/home/coder/projects/medical-revops-dental`, since 2026-11-11 00:42): the
+archive's "Moved 2026-11-11 04:42" and "Moved 2026-11-11 07:15" hold its notes (permissions, volumes, install
+speed, suite speed).
 - Full gates run in the detached `.claude/worktrees/gate`: `git -C <it> checkout --detach <commit>`, then install,
   build and test under the gate lock.
 
@@ -169,7 +169,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-116 | M3b review minors (FD-38, FD-39, FD-42, FD-94) | done | 2026-11-12 04:30 | 2026-11-12 05:21 |
 | FD-117 | M3b review minors 2 (FD-40's refusal, invented names in tests) | review | 2026-11-12 05:46 | |
 | FD-118 | Exception card, action form and workflow diagram (FD-54's web half) | todo | | |
-| FD-119 | Workflow keys with no free text; an opted-out channel falls to the other | active | 2026-11-12 06:00 | |
+| FD-119 | Workflow keys with no free text; an opted-out channel falls to the other | review | 2026-11-12 06:00 | |
 | FD-94 | Macros | done | 2026-11-12 03:14 | 2026-11-12 03:57 |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | done | 2026-11-12 03:37 | 2026-11-12 05:59 |
 | FD-45 | Workflows pages with live diagrams | active | 2026-11-12 06:00 | |
@@ -282,17 +282,16 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   deploys, handles credentials, accounts or money, or relaxes a hard rule, a gate or a floor.
 - 2026-11-11 18:21, 18:56 · The user, on the efficiency review: the charter's "Amended 2026-11-11 18:56" section
   holds it (`.agents/PM/charter.md`; full line: archive, "Moved 2026-11-12 03:31").
-- 2026-11-12 05:50 · PM consult 28 (`.agents/PM/consult-28.md`): the 04:58 and 05:34 FD-93 rulings confirmed
-  (M1: only spaces and words between the name and the verb, as fix 1 has it; B4's age 1-21). FD-44: m4 keys are
-  `<kind>_<n>`, never the name (the digit-run rule stays on the name; `from` names cadences only), and m6 an
-  opted-out channel falls to the other through one resolver: in fix 2 if re-review 1 is not clean, else FD-119
-  (SEC, new) after the merge, before FD-46; m7 to the real-mode list. FD-37's minor 4: no live breach (query
-  dropped, ids only); route-pattern request lines in the first minors batch after FD-44's merge. FD-117 (FD-40's
-  minor 1, invented names in tests) takes a free slot; the other waits for FD-44's merge. FD-54's server half
-  starts at FD-44's merge beside FD-45 and FD-47 (web half FD-118), its review on opus; FD-50 and FD-61 at
-  FD-47's merge. Slots 6 from FD-44's merge. Plan amendments 1-5. Consult 29 at FD-47's merge: FD-46, FD-48,
-  FD-49, FD-118.
+- 2026-11-12 05:50 · PM consult 28 (`.agents/PM/consult-28.md`; full line: archive, "Moved 2026-11-12 06:18"):
+  the FD-93 rulings confirmed; FD-44's m4 and m6 became FD-119 (SEC) after its clean re-review, m7 the real-mode
+  list; FD-37's minor 4 no live breach; FD-117 took the free slot; FD-54 split (web half FD-118); 6 slots from
+  FD-44's merge; consult 29 at FD-47's merge: FD-46, FD-48, FD-49, FD-118.
 - 2026-11-12 06:12 · Ruling (orchestrator) on FD-117's review minor 2: real staff names still typed in tests
   (lowercase in `generate.test.ts`, an address in `atlanticSetup.test.ts`, identifiers in `write.test.ts` and
   `book.test.ts`) go to a fix round now, not a follow-up: the hard rule covers them and they are this task's
   purpose; tests only, one short round.
+- 2026-11-12 06:18 · Rulings (orchestrator) on FD-119's report: its points 1-2, two FD-44 plants retire
+  (`edb6e23`: ruling 4 makes the first's defect the contract, `fd119-5` supersedes it; no `<kind>_<n>` key is
+  `blank`); point 3, the send path's own `opted_out` exit is out of reach, so the review judges it dead code or
+  backstop; points 4 (a resumed claim whose channel vanished errors every tick, at base too) and 5 (the
+  digit-run rule at create only) go to the review to rate; point 6 is ruling 4's.

@@ -13,6 +13,19 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-12 06:18
+From HANDOFF's Decisions (condensed there; applied in the plan at bc43305 and 735d6ed):
+- 2026-11-12 05:50 · PM consult 28 (`.agents/PM/consult-28.md`): the 04:58 and 05:34 FD-93 rulings confirmed
+  (M1: only spaces and words between the name and the verb, as fix 1 has it; B4's age 1-21). FD-44: m4 keys are
+  `<kind>_<n>`, never the name (the digit-run rule stays on the name; `from` names cadences only), and m6 an
+  opted-out channel falls to the other through one resolver: in fix 2 if re-review 1 is not clean, else FD-119
+  (SEC, new) after the merge, before FD-46; m7 to the real-mode list. FD-37's minor 4: no live breach (query
+  dropped, ids only); route-pattern request lines in the first minors batch after FD-44's merge. FD-117 (FD-40's
+  minor 1, invented names in tests) takes a free slot; the other waits for FD-44's merge. FD-54's server half
+  starts at FD-44's merge beside FD-45 and FD-47 (web half FD-118), its review on opus; FD-50 and FD-61 at
+  FD-47's merge. Slots 6 from FD-44's merge. Plan amendments 1-5. Consult 29 at FD-47's merge: FD-46, FD-48,
+  FD-49, FD-118.
+
 ## Moved 2026-11-12 06:13
 From HANDOFF's Decisions (superseded by PM consult 28: 6 slots from FD-44's merge):
 - 2026-11-12 02:45 · Agents hit the account's weekly limit at 19:43, so build slots step back from 6 to 5 (the
