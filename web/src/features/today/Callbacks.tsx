@@ -41,7 +41,7 @@ export function Callbacks({ callbacks, onChanged }: { callbacks: TodayCallback[]
   };
 
   return (
-    <Card className="today-card" title={<h2>Callbacks today</h2>}>
+    <Card className="today-card today-callbacks" title={<h2>Callbacks today</h2>}>
       {error && <Notice tone="error">{error}</Notice>}
       {callbacks.length === 0 ? (
         <Empty>No callbacks booked today.</Empty>

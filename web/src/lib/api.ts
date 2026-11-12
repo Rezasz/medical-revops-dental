@@ -1,4 +1,5 @@
 import type { Api, ApiRoute } from '@contracts';
+import { noteServerTime } from './clock';
 
 /** Request parts of a route (everything except the response type). */
 export type ApiRequest<R extends ApiRoute> = Omit<Api[R], 'res'>;
@@ -58,6 +59,8 @@ export async function api<R extends ApiRoute>(route: R, ...args: Args<R>): Promi
     headers: hasBody ? { 'content-type': 'application/json' } : {},
     body: hasBody ? JSON.stringify(req?.body) : undefined,
   });
+  // Before the status is looked at: a refusal carries the clock too.
+  noteServerTime(res.headers.get('x-server-time'));
   const text = await res.text();
   const data: unknown = text ? JSON.parse(text) : null;
   if (!res.ok) {

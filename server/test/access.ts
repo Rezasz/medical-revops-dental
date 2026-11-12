@@ -88,6 +88,8 @@ export const ADMIN_ONLY: readonly ApiRoute[] = [
   'POST /api/daily-reports/:key/run',
   'GET /api/demo/night',
   'POST /api/demo/night',
+  'GET /api/demo/time',
+  'POST /api/demo/time',
 ];
 
 /** Routes that need a staff row (they were agent-only): staff of either role, never the owner. */

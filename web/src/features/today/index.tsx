@@ -1,41 +1,49 @@
 import type { TodayResponse } from '@contracts';
-import { useCallback, useEffect, useState } from 'react';
-import { Link } from '../../app/router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../../lib/api';
+import { serverNowMs } from '../../lib/clock';
 import { usePolling } from '../../lib/usePolling';
 import { Notice, Spinner } from '../../ui';
 import { Booked } from './Booked';
 import { Callbacks } from './Callbacks';
-import { eyebrow, greeting, summaryLine } from './model';
+import { DemoTime } from './DemoTime';
+import { Engines } from './Engines';
+import { Exceptions } from './Exceptions';
+import { Greeting } from './Greeting';
+import { needsClock } from './model';
 import { NeedsPerson } from './NeedsPerson';
 import { OpenTime } from './OpenTime';
+import { PausedBar, PauseButton } from './OutreachSwitch';
+import { QuickActions } from './QuickActions';
+import { SinceYouLeft } from './SinceYouLeft';
 import { Tiles } from './Tiles';
+import { WorkflowTasks } from './WorkflowTasks';
 import './today.css';
 
 /** Today is read on load, every 30 s while the tab is visible, and on focus; the reply clocks tick as often. */
 const REFRESH_MS = 30_000;
 
-interface Loaded {
-  today: TodayResponse;
-  /** the browser's clock when the answer arrived: the countdowns run from it */
-  at: number;
-}
-
-/** Re-renders every `ms`, so the countdown chips move between refreshes. */
-function useNow(ms: number): number {
-  const [now, setNow] = useState(() => Date.now());
+/** Re-renders every `ms`; the server's time now (lib/clock.ts), so the countdown chips move between refreshes and follow a demo jump. */
+function useServerNow(ms: number): number {
+  const [now, setNow] = useState(() => serverNowMs());
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), ms);
+    const timer = setInterval(() => setNow(serverNowMs()), ms);
     return () => clearInterval(timer);
   }, [ms]);
   return now;
 }
 
-/** The page every staff member lands on (plan FD-35, spec §6.11). An error keeps the last answer and says so. */
+/**
+ * The page every staff member lands on (plan FD-35, FD-58, spec §6.11). An error keeps the last answer and says so.
+ * Phones read the sections in the order of `.today-*` in today.css (one column); desktop has two.
+ */
 export function TodayPage() {
-  const load = useCallback(async (): Promise<Loaded> => ({ today: await api('GET /api/today'), at: Date.now() }), []);
-  const { data, error, refresh } = usePolling(load, [], REFRESH_MS);
-  const now = useNow(REFRESH_MS);
+  const load = useCallback(async (): Promise<TodayResponse> => api('GET /api/today'), []);
+  const { data: t, error, refresh } = usePolling(load, [], REFRESH_MS);
+  const now = useServerNow(REFRESH_MS);
+  // After an action, a pause or a jump: read again now, not at the next tick.
+  const changed = useCallback(() => refresh(), [refresh]);
+  const newIds = useMemo(() => new Set((t?.greeting.new_items ?? []).map((i) => i.conversation_id)), [t]);
 
   useEffect(() => {
     const onFocus = () => void refresh();
@@ -43,48 +51,33 @@ export function TodayPage() {
     return () => window.removeEventListener('focus', onFocus);
   }, [refresh]);
 
-  if (!data) {
+  if (!t) {
     return <div className="today">{error ? <Notice tone="error">Today could not load: {error}</Notice> : <Spinner />}</div>;
   }
-  const t = data.today;
-  const hello = greeting(t.now, t.viewer_first_name);
+  const clock = needsClock(t, now);
   return (
     <div className="today">
+      <PausedBar outreach={t.outreach} onChanged={changed} />
+      <DemoTime demo={t.demo} now={t.now} onChanged={changed} />
       {error && <Notice tone="warn">Today could not refresh ({error}). Showing the last answer.</Notice>}
-      <header className="today-head">
-        <div className="today-head__text">
-          <p className="today-eyebrow">{eyebrow(t.now, t.office)}</p>
-          <h1 className="today-greeting">
-            {hello.salutation}
-            {hello.name && (
-              <>
-                , <span className="today-greeting__name">{hello.name}</span>
-              </>
-            )}
-            .
-          </h1>
-          <p className="today-summary">{summaryLine(t)}</p>
-        </div>
-        <div className="today-head__actions">
-          <Link to="/playground" className="btn btn--secondary">
-            Test the assistant
-          </Link>
-          <Link to="/inbox" className="btn">
-            Open inbox
-          </Link>
-        </div>
-      </header>
+      <Greeting today={t} extra={<PauseButton outreach={t.outreach} onChanged={changed} />} />
+      <SinceYouLeft greeting={t.greeting} />
+      <QuickActions />
       <Tiles today={t} />
       <div className="today-grid">
         <div className="today-grid__main">
-          <NeedsPerson today={t} elapsedMs={Math.max(0, now - data.at)} />
+          <NeedsPerson today={t} nowMs={now} newIds={newIds} />
+          <Exceptions exceptions={t.exceptions} clock={clock} onChanged={changed} />
+          <WorkflowTasks tasks={t.workflow_tasks} />
         </div>
         <div className="today-grid__side">
-          <Callbacks callbacks={t.callbacks} onChanged={refresh} />
+          {/* FD-122: the morning huddle and this morning's reports go here, first in the right column and on phones. */}
           <Booked today={t} />
+          <Callbacks callbacks={t.callbacks} onChanged={refresh} />
           <OpenTime today={t} />
         </div>
       </div>
+      <Engines engines={t.engines} />
     </div>
   );
 }

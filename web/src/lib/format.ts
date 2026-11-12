@@ -1,7 +1,7 @@
 import { PRACTICE_TIME_ZONE, VOICE_NOTE_TAG, type Channel } from '@contracts';
+import { serverNowMs } from './clock';
 
 const TZ = PRACTICE_TIME_ZONE;
-
 
 export type Tone = 'navy' | 'gold' | 'teal' | 'green' | 'orange' | 'red' | 'plum' | 'muted';
 
@@ -66,7 +66,7 @@ export function percent(ratio: number | null | undefined): string {
 }
 
 /** Today's date in the practice's time zone as YYYY-MM-DD. */
-export function practiceToday(now: Date = new Date()): string {
+export function practiceToday(now: Date = new Date(serverNowMs())): string {
   return now.toLocaleDateString('en-CA', { timeZone: TZ });
 }
 

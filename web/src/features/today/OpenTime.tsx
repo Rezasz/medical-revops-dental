@@ -7,7 +7,7 @@ export function OpenTime({ today }: { today: TodayResponse }) {
   const o = today.open_time;
   const providers = o.ok ? o.value.providers.filter((p) => p.gaps.length > 0) : [];
   return (
-    <Card className="today-card" title={<h2>Open chair time</h2>}>
+    <Card className="today-card today-opentime" title={<h2>Open chair time</h2>}>
       {!o.ok ? (
         <Empty>{openTimeTile(today).line}.</Empty>
       ) : providers.length === 0 ? (

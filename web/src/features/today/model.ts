@@ -1,4 +1,5 @@
-import { PRACTICE_TIME_ZONE, type TodayBooking, type TodayCallback, type TodayGap, type TodayNeed, type TodayResponse } from '@contracts';
+import { PRACTICE_TIME_ZONE, type EngineState, type TodayBooking, type TodayCallback, type TodayException, type TodayGap, type TodayItemRef, type TodayNeed, type TodayResponse } from '@contracts';
+import { ApiError, errorMessage } from '../../lib/api';
 import { CHANNEL_LABELS } from '../../lib/format';
 
 // Today's words and numbers (plan FD-35), pure: countdowns, the header and tile lines, and each row's text. Every
@@ -35,7 +36,7 @@ export function hm(minutes: number): string {
  * (business minutes stop while it is closed); past the due time it reads how long ago that was.
  * `serverNow` is the answer's `now`; `elapsedMs` the time since the answer arrived.
  */
-export function countdown(p: TodayNeed['promise'], clock: { serverNow: number; elapsedMs: number; open: boolean }): Countdown {
+export function countdown(p: Pick<TodayNeed['promise'], 'due_at' | 'state' | 'business_minutes_left'>, clock: { serverNow: number; elapsedMs: number; open: boolean }): Countdown {
   const ran = clock.open ? clock.elapsedMs / MIN : 0;
   const now = clock.serverNow + clock.elapsedMs;
   const fromServer = p.business_minutes_left ?? (Date.parse(p.due_at) - clock.serverNow) / MIN;
@@ -69,13 +70,6 @@ export function sinceLabel(since: string, now: string): string {
   return `${time}, ${new Date(since).toLocaleDateString('en-US', { timeZone: TZ, month: 'short', day: 'numeric' })}`;
 }
 
-/** Morning before 12:00, afternoon before 17:00, evening after that; the owner has no name. */
-export function greeting(now: string, name: string | null): { salutation: string; name: string | null } {
-  const hour = hourOf(now);
-  const part = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
-  return { salutation: `Good ${part}`, name: name && name.trim() !== '' ? name : null };
-}
-
 /** "Tuesday, Nov 10 · Office opens 7:30" (the page shows it in small capitals). */
 export function eyebrow(now: string, office: TodayResponse['office']): string {
   const day = new Date(now).toLocaleDateString('en-US', { timeZone: TZ, weekday: 'long', month: 'short', day: 'numeric' });
@@ -88,14 +82,7 @@ export function eyebrow(now: string, office: TodayResponse['office']): string {
   return `${day} · Closed`;
 }
 
-// ───────────── the header and the tiles ─────────────
-
-export function summaryLine(t: Pick<TodayResponse, 'handled' | 'needs' | 'since' | 'now'>): string {
-  const handled = `Your assistant handled ${plural(t.handled.by_assistant, 'conversation', 'conversations')} since ${sinceLabel(t.since, t.now)}.`;
-  const total = t.needs.total;
-  const needs = total === 0 ? 'Nothing needs a person.' : `${total} ${total === 1 ? 'needs' : 'need'} a person.`;
-  return `${handled} ${needs}`;
-}
+// ───────────── the tiles ─────────────
 
 export function handledTile(t: Pick<TodayResponse, 'handled' | 'since' | 'now'>): TileLine {
   const since = sinceLabel(t.since, t.now);
@@ -105,7 +92,8 @@ export function handledTile(t: Pick<TodayResponse, 'handled' | 'since' | 'now'>)
 }
 
 export function bookedTile(t: Pick<TodayResponse, 'booked' | 'since' | 'now'>): TileLine {
-  const parts = [t.booked.from_waitlist > 0 ? `${t.booked.from_waitlist} from the waitlist` : null, t.booked.moved > 0 ? `${t.booked.moved} moved` : null].filter(
+  const { from_recall, from_waitlist, moved } = t.booked;
+  const parts = [from_recall > 0 ? `${from_recall} from recall texts` : null, from_waitlist > 0 ? `${from_waitlist} from the waitlist` : null, moved > 0 ? `${moved} moved` : null].filter(
     (p): p is string => p !== null,
   );
   return { value: String(t.booked.total), line: parts.length > 0 ? parts.join(' · ') : `since ${sinceLabel(t.since, t.now)}` };
@@ -160,4 +148,118 @@ export function bookingLine(b: TodayBooking): { who: string; what: string; meta:
 /** "2:00 PM" */
 export function callbackTime(c: Pick<TodayCallback, 'at'>): string {
   return clock12(c.at);
+}
+
+
+// ───────────── FD-58: the greeting, exceptions, engines, pause and the demo strip ─────────────
+
+/**
+ * The reply clocks' inputs: the answer's own `now`, and how long the server's clock has run since it. Both are the
+ * server's time (lib/clock.ts), so a demo jump moves the chips with it; business minutes run only while the office is open.
+ */
+export function needsClock(t: Pick<TodayResponse, 'now' | 'office'>, serverNowMs: number): { serverNow: number; elapsedMs: number; open: boolean } {
+  const serverNow = Date.parse(t.now);
+  return { serverNow, elapsedMs: Math.max(0, serverNowMs - serverNow), open: t.office.state === 'open' };
+}
+
+/** Under the Needs a person title (PM consult 18): the clocks wait for the office. */
+export function needsHeading(office: TodayResponse['office']['state']): string {
+  return `The assistant handed these off. Reply-time clocks ${office === 'open' ? 'are running' : 'start when the office opens'}.`;
+}
+
+/** "Good morning, Benita — 3 items need you" → the count is picked out, to be coloured and counted up. */
+export function headlineParts(headline: string): { lead: string; count: number | null; tail: string } {
+  const m = /^(.*— )(\d+)( .*)$/.exec(headline);
+  return m ? { lead: m[1]!, count: Number(m[2]), tail: m[3]! } : { lead: headline, count: null, tail: '' };
+}
+
+/** "1 · Billing · Crown payment question" */
+export function chipLine(item: Pick<TodayItemRef, 'label' | 'title'>, index: number): string {
+  return `${index + 1} · ${item.label} · ${item.title}`;
+}
+
+export function olderLine(n: number): string | null {
+  return n > 0 ? `+ ${n} still open from before` : null;
+}
+
+export interface ExceptionRowModel {
+  who: string;
+  chip: string;
+  line: string;
+  promise: Countdown | null;
+  /** the one click is FD-54's `primary`, which the server sends only for an action that takes no input; any other row opens its item */
+  action: { kind: 'one_click'; name: string; label: string; confirm: string | null } | { kind: 'open' };
+  new: boolean;
+}
+
+export function exceptionRow(e: TodayException, clock: { serverNow: number; elapsedMs: number; open: boolean }): ExceptionRowModel {
+  return {
+    who: e.patient_name ?? 'A patient',
+    chip: e.check_label,
+    line: e.visit_label ? `${e.reason} · visit ${e.visit_label}` : e.reason,
+    promise: e.promise ? countdown(e.promise, clock) : null,
+    action: e.primary ? { kind: 'one_click', name: e.primary.name, label: e.primary.label, confirm: e.primary.confirm } : { kind: 'open' },
+    new: e.is_new,
+  };
+}
+
+const CHECK_TONES = ['accent', 'accent-2', 'warning', 'danger'] as const;
+/** A check's chip colour: its key picks one of four, the same every draw. */
+export function checkTone(check: string): (typeof CHECK_TONES)[number] {
+  let h = 0;
+  for (const ch of check) h = (h * 31 + ch.charCodeAt(0)) % 997;
+  return CHECK_TONES[h % CHECK_TONES.length]!;
+}
+
+export function exceptionsMore(ex: { items: readonly unknown[]; total: number }): string | null {
+  return ex.total > ex.items.length ? `View all ${ex.total}` : null;
+}
+
+/** Live is green and pulses, Setting up is amber, Available is a muted outline. */
+export function pillOf(state: EngineState): { label: string; tone: 'success' | 'warning' | 'muted'; pulse: boolean } {
+  if (state === 'live') return { label: 'Live', tone: 'success', pulse: true };
+  if (state === 'setting_up') return { label: 'Setting up', tone: 'warning', pulse: false };
+  return { label: 'Available', tone: 'muted', pulse: false };
+}
+
+export function liveTotalLine(n: number): string {
+  return `${n} ${n === 1 ? 'engine' : 'engines'} live across your practice`;
+}
+
+/** "DEMO TIME · TUE NOV 10 · 9:41 PM" */
+export function demoStrip(now: string): string {
+  const day = new Date(now).toLocaleDateString('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '');
+  return `DEMO TIME · ${day.toUpperCase()} · ${clock12(now)}`;
+}
+
+export const OUTREACH_WORDS = {
+  confirm: 'Pause all outreach? No workflow or waitlist offer is sent until you resume. Replies in open conversations still go out.',
+  bar: 'All outreach is paused. Workflows wait where they are.',
+} as const;
+
+/** The inbox's operations items of one team, whoever they are assigned to. */
+export function taskPath(teamKey: string): string {
+  return `/inbox?${new URLSearchParams({ view: 'all', kind: 'operations', team: teamKey }).toString()}`;
+}
+
+export function taskLine(count: number, team: string): string {
+  return `${team} · ${plural(count, 'task', 'tasks')}`;
+}
+
+/** Every exception item is an operations conversation: this is the inbox filtered to them. */
+export const EXCEPTIONS_PATH = '/inbox?view=all&kind=operations';
+
+/** After a jump went through: what did not follow it. Null when nothing needs saying. */
+export function jumpNotice(mocks: 'synced' | 'not_synced' | 'none'): string | null {
+  return mocks === 'not_synced' ? "The mocks didn't follow the clock. Restart them, then try again." : null;
+}
+
+/** A refused jump in words; anything else as the app says errors. */
+export function jumpError(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.code === 'night_running') return 'A night is playing. Try again when it has finished.';
+    if (err.code === 'too_far') return 'Demo time can run only 30 days ahead of real time.';
+    if (err.code === 'not_fictional') return 'Demo time moves only on fictional data.';
+  }
+  return errorMessage(err);
 }

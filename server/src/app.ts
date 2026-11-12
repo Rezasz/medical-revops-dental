@@ -22,6 +22,7 @@ import type {
 import type { AppDeps, Logger } from './deps.js';
 import type { Env } from './env.js';
 import { isApiRoute, sendError } from './http.js';
+import { nowIso } from './lib/clock.js';
 import type { SuiteRunner } from './suites/runner.js';
 import { ROUTE_MODULES } from './routes/index.js';
 import { AUDIENCES } from './workflows/audiences.js';
@@ -100,6 +101,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       ok = site === 'same-origin' || site === 'none';
     }
     if (!ok) return sendError(reply, 403, 'bad_origin');
+  });
+
+  // The web's clock (FD-58): every /api/ response, an error included, carries the practice time, the demo offset in it,
+  // so a jump reaches the web on its next request. The route decides where it matched; an unmatched /api/ path (404) is
+  // told by its URL.
+  app.addHook('onSend', async (req, reply, payload) => {
+    if (isApiRoute(req) || req.url.startsWith('/api/')) reply.header('x-server-time', nowIso());
+    return payload;
   });
 
   await registerAuth(app, deps);

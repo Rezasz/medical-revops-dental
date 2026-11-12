@@ -6,7 +6,7 @@ import { bookingLine, sinceLabel } from './model';
 /** What the assistant and the workflows booked since the last closing, newest first; a row opens its conversation. */
 export function Booked({ today }: { today: TodayResponse }) {
   return (
-    <Card className="today-card" title={<h2>Booked by your assistant</h2>}>
+    <Card className="today-card today-booked" title={<h2>Booked by your assistant</h2>}>
       {today.booked.items.length === 0 ? (
         <Empty>Nothing booked since {sinceLabel(today.since, today.now)}.</Empty>
       ) : (

@@ -170,7 +170,22 @@ Outside those hours, the moments still answer, but the demo reads differently:
 - Its reply clocks stand still until the office opens.
 - The assistant's first answer says the office is closed.
 
-The app has no demo-time control yet (FD-58 adds it, and this step with it).
+### Demo time: show it at any hour
+
+On fictional data the owner and admins have a demo clock on **Today**: a thin bar above the heading that reads, for
+example, `DEMO TIME · TUE NOV 10 · 9:41 PM`. It has three controls:
+
+- **Jump to 7:00** moves the whole system to 7:00 AM on the next open day. Before 7:00 on an open day it means that
+  morning. From Friday evening it reaches Monday.
+- **+1 day** moves it a day ahead.
+- **Play the night →** opens Recall's page, where the scripted night is played.
+
+A jump moves the app's clock and the mocks' clock together, then runs the scheduler once, so the morning's checks and
+reports run at once. Today and its reply clocks read the new time on their next refresh, which the jump triggers. While
+it works, the bar reads **Moving time…**. If the mocks did not follow, it says so: restart the mocks, then jump again.
+
+Time only moves forward, never more than 30 days ahead of the real clock, and never while a night is playing. Only an
+admin sees the bar. To start over, stop both processes and delete `data/app` and `data/mocks`.
 
 ## 6. Open the simulator on the phone
 

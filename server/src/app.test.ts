@@ -1,8 +1,11 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
+import type { InjectOptions } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { authCookie, buildTestApp, captureLogger, seedAgent, testEnv, type TestApp } from '../test/helpers.js';
+import { authCookie, buildTestApp, captureLogger, freezeClock, seedAgent, testEnv, type TestApp } from '../test/helpers.js';
+import { setClockForTests } from './lib/clock.js';
+import { saveDemoOffset } from './practice/demoTime.js';
 import { API_ROUTES } from './contracts.js';
 
 let t: TestApp;
@@ -64,6 +67,42 @@ describe('app shell', () => {
   it('accepts JSON bodies only', async () => {
     const res = await t.app.inject({ method: 'POST', url: '/api/auth/logout', headers: { 'content-type': 'text/plain' }, payload: 'x' });
     expect(res.statusCode).toBe(415);
+  });
+});
+
+describe('server time', () => {
+  it('every /api response carries x-server-time with the demo offset, errors included; nothing else does', async () => {
+    t = await buildTestApp();
+    freezeClock('2026-11-11T14:05:00.000Z');
+    try {
+      // The practice clock is real time plus the demo offset: 90 minutes on.
+      saveDemoOffset(t.db, 90 * 60_000);
+      const SERVER_TIME = '2026-11-11T15:35:00.000Z';
+      const staff = authCookie(t.app, t.db, { kind: 'owner' });
+      const calls: [string, InjectOptions][] = [
+        ['200 health', { url: '/api/health' }],
+        ['200 signed in', { url: '/api/today', headers: { cookie: staff } }],
+        ['401 signed out', { url: '/api/today' }],
+        ['404 unknown api path', { url: '/api/nope' }],
+        ['415 text body', { method: 'POST', url: '/api/auth/logout', headers: { 'content-type': 'text/plain' }, payload: 'x' }],
+        ['403 other origin', { method: 'POST', url: '/api/auth/logout', headers: { origin: 'https://evil.example.test', host: 'prima.example.test' } }],
+      ];
+      const expected = [200, 200, 401, 404, 415, 403];
+      for (const [i, [label, req]] of calls.entries()) {
+        const res = await t.app.inject(req);
+        expect(res.statusCode, label).toBe(expected[i]);
+        expect(res.headers['x-server-time'], label).toBe(SERVER_TIME);
+      }
+      // The header is the practice clock: it moves with the next jump and not with anything else.
+      saveDemoOffset(t.db, 24 * 3_600_000);
+      expect((await t.app.inject({ url: '/api/health' })).headers['x-server-time']).toBe('2026-11-12T14:05:00.000Z');
+      // Not an API response: no header.
+      const page = await t.app.inject({ url: '/inbox' });
+      expect(page.headers['x-server-time']).toBeUndefined();
+      expect((await t.app.inject({ method: 'POST', url: '/webhooks/nowhere' })).headers['x-server-time']).toBeUndefined();
+    } finally {
+      setClockForTests(null);
+    }
   });
 });
 

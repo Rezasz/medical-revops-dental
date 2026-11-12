@@ -27,13 +27,38 @@ export interface NightView {
   pips: { at: IsoTime; kind: NightPipKind; n: number }[];
 }
 
+/** FD-58: a jump of demo time, forward only. */
+export type DemoJump = { to: 'next_0700' } | { days: number /* 1 to 7 */ };
+
+/** Why a jump is refused, in the order they are checked. */
+export type DemoTimeRefusal = 'not_fictional' | 'night_running' | 'too_far' | 'invalid_request';
+
+export interface DemoTimeView {
+  /** practice time */
+  now: IsoTime;
+  /** demo time minus real time */
+  offset_ms: number;
+  fictional: boolean;
+  night_running: boolean;
+  /** where "Jump to 7:00" would land: 07:00 on the next open day */
+  next_0700: IsoTime;
+}
+
 export interface DemoApi {
   'GET /api/demo/night': { res: { night: NightView | null; available: { ok: true; from: IsoTime; to: IsoTime } | { ok: false; reason: NightBlock } } };
   /** 202; 409 { error: NightBlock } */
   'POST /api/demo/night': { res: { night: NightView } };
+  'GET /api/demo/time': { res: DemoTimeView };
+  /**
+   * Admin, fictional data only. 403 { error: 'not_fictional' }; 409 { error: 'night_running' | 'too_far' } (the new
+   * offset would pass 30 days); 400 { error: 'invalid_request' }. `mocks` says whether the mocks' clock followed.
+   */
+  'POST /api/demo/time': { body: DemoJump; res: DemoTimeView & { mocks: 'synced' | 'not_synced' | 'none'; ticked: boolean } };
 }
 
 export const DEMO_ROUTES = [
   'GET /api/demo/night',
   'POST /api/demo/night',
+  'GET /api/demo/time',
+  'POST /api/demo/time',
 ] as const satisfies readonly (keyof DemoApi)[];

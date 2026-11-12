@@ -1,12 +1,14 @@
 import type { WorkflowSummary } from '@contracts';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Link } from '../../app/router';
+import { api } from '../../lib/api';
 import { navRoleOf } from '../../app/nav';
 import { useSession } from '../../app/session';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { usePolling } from '../../lib/usePolling';
 import { Button, Empty, Notice, Segmented, Spinner } from '../../ui';
 import { fetchScenarios } from '../scenarios/api';
-import { fetchWorkflows } from './api';
+import { fetchWorkflows, workflowPath } from './api';
 import { WorkflowsContext } from './context';
 import { listTabs, WORDS } from './model';
 import { PATTERN_VIEWS } from './patterns';
@@ -36,7 +38,7 @@ function PlainCard({ workflow: w }: { workflow: WorkflowSummary }) {
 }
 
 /** The Workflows list, drawn from what it is given: the heading, the paused notice, the tabs and the cards. */
-export function WorkflowsView({ workflows, outreachPaused, scenarios, narrow, view, onView, refresh, onNew }: {
+export function WorkflowsView({ workflows, outreachPaused, scenarios, narrow, view, onView, refresh, onNew, playNight }: {
   workflows: WorkflowSummary[];
   outreachPaused: boolean;
   scenarios: TriageScenario[] | null;
@@ -46,6 +48,8 @@ export function WorkflowsView({ workflows, outreachPaused, scenarios, narrow, vi
   refresh?: ReactNode;
   /** the New workflow button: given to an admin on a wide screen, so otherwise absent */
   onNew?: () => void;
+  /** the "Play the night →" link to Recall's page, where FD-48's panel is: given to an admin on fictional data */
+  playNight?: boolean;
 }) {
   const tabs = listTabs(workflows, (scenarios ?? []).filter((s) => s.enabled).length);
   const shown = view === 'triage' ? [] : workflows.filter((w) => w.pattern === PATTERN_OF[view]);
@@ -61,6 +65,11 @@ export function WorkflowsView({ workflows, outreachPaused, scenarios, narrow, vi
           <p className="wf-lead">{WORDS.sub}</p>
         </div>
         {refresh}
+        {playNight && (
+          <Link to={workflowPath('recall')} className="btn btn--secondary">
+            Play the night →
+          </Link>
+        )}
         {onNew && !narrow && <Button onClick={onNew}>New workflow</Button>}
       </header>
 
@@ -86,6 +95,23 @@ export function WorkflowsView({ workflows, outreachPaused, scenarios, narrow, vi
   );
 }
 
+/** Whether demo time is on offer: an admin on fictional data (the demo-time view answers admins only). */
+function useFictionalAdmin(admin: boolean): boolean {
+  const [fictional, setFictional] = useState(false);
+  useEffect(() => {
+    if (!admin) return;
+    let alive = true;
+    api('GET /api/demo/time').then(
+      (v) => alive && setFictional(v.fictional),
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, [admin]);
+  return admin && fictional;
+}
+
 /**
  * Workflows (FD-45, design 05): the list grouped by pattern. Every signed-in user sees it; an admin switches a cadence
  * on (through FD-44's preview) or off. It refreshes every 30 s while the tab is visible, and when the tab becomes visible again, with one request for the whole list.
@@ -106,6 +132,7 @@ export function WorkflowsPage() {
   );
   const scenarios = usePolling(fetchScenarios, [], 30_000);
   const practice = usePracticeName();
+  const playNight = useFictionalAdmin(admin);
   const [view, setView] = useState<View>('outreach');
   const [creating, setCreating] = useState(false);
   const [switching, setSwitching] = useState<{ workflow: WorkflowSummary; to: 'on' | 'off' } | null>(null);
@@ -127,6 +154,7 @@ export function WorkflowsPage() {
         onView={setView}
         refresh={<RefreshLine fetchedAt={fetchedAt} failed={list.error !== null} />}
         {...(admin ? { onNew: () => setCreating(true) } : {})}
+        playNight={playNight}
       />
       {creating && <NewWorkflowDialog workflows={list.data.workflows} onClose={() => setCreating(false)} />}
       {switching && (

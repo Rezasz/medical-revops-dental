@@ -558,10 +558,16 @@ describe('GET /api/today', () => {
     expect(owner.json<TodayResponse>().viewer_first_name).toBeNull();
     expect(admin.json<TodayResponse>().viewer_first_name).toBe('Oriel');
     expect(member.json<TodayResponse>().viewer_first_name).toBe('Pell');
-    // Apart from the name, everyone gets the same answer.
-    const rest = (r: typeof owner) => ({ ...r.json<TodayResponse>(), viewer_first_name: null });
+    // Apart from the name (and the headline that carries it) and what the viewer may change, everyone gets the same answer.
+    // Nothing is new for anyone here, so the greeting's scope shows no difference.
+    const rest = (r: typeof owner) => {
+      const t = r.json<TodayResponse>();
+      return { ...t, viewer_first_name: null, greeting: { ...t.greeting, headline: '' }, outreach: { ...t.outreach, can_change: false }, demo: { ...t.demo, can_control: false } };
+    };
     expect(rest(admin)).toEqual(rest(owner));
     expect(rest(member)).toEqual(rest(owner));
+    expect([owner, admin, member].map((r) => r.json<TodayResponse>().outreach.can_change)).toEqual([true, true, false]);
+    expect([owner, admin, member].map((r) => r.json<TodayResponse>().demo.can_control)).toEqual([true, true, false]);
   });
 
   it('demo time moves the date and the window', async () => {

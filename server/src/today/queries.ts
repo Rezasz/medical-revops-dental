@@ -19,7 +19,8 @@ import {
   type TodayResponse,
 } from '../contracts.js';
 import { staffIdOf } from '../auth/roles.js';
-import { getPromiseTargets, promiseState } from '../conversations/promises.js';
+import { getConversation } from '../conversations/core.js';
+import { getPromiseTargets, hasOpenEmergency, promiseState } from '../conversations/promises.js';
 import { parseJson, type Db } from '../db/core.js';
 import type { AppDeps } from '../deps.js';
 import { collapse, getInboxItem } from '../inbox/queries.js';
@@ -30,6 +31,8 @@ import { openChairTime } from '../scheduling/openTime.js';
 import { getSchedulingRules } from '../scheduling/rules.js';
 import { getWorkflow } from '../workflows/store.js';
 import { listOpenFills } from '../waitlist/fill.js';
+import { extrasFor } from './extras.js';
+import type { NeedFact } from './greeting.js';
 import { lastClosing, officeState } from './window.js';
 
 /** Needs a person and Booked by your assistant each list this many; their totals count every one. */
@@ -103,6 +106,11 @@ export function handledBetween(db: Db, from: Date, to: Date): { conversations: n
 
 // ───────────── needs a person ─────────────
 
+// The conversations waiting on staff: the list and the greeting's facts read the same rows.
+const NEED_FROM = `FROM conversations c LEFT JOIN teams t ON t.id = c.team_id
+  WHERE c.kind = 'patient' AND c.status = 'open' AND c.promise_kind IN ('first_reply', 'next_reply', 'approval')
+    AND c.promise_due_at IS NOT NULL`;
+
 type NeedKind = TodayNeed['promise']['kind'];
 const NEED_KINDS: readonly NeedKind[] = ['first_reply', 'next_reply', 'approval'];
 const isNeedKind = (k: PromiseKind): k is NeedKind => (NEED_KINDS as readonly PromiseKind[]).includes(k);
@@ -111,12 +119,31 @@ interface NeedRow extends Pick<ConversationRow, 'id' | 'promise_kind' | 'promise
   team_key: string | null;
 }
 
-/** The latest hand-off's label since the conversation was created or last reopened; else a pending draft's; else null. */
-function reasonOf(db: Db, id: number): string | null {
+const CHAIN_START = "COALESCE((SELECT MAX(id) FROM conversation_events WHERE conversation_id = @id AND type IN ('created', 'reopened')), 0)";
+// A reply the gate blocked, or that failed to send, answers nothing (as FD-23's facts read it).
+const LAST_STAFF_REPLY = `SELECT id, created_at FROM conversation_messages WHERE conversation_id = ? AND direction = 'out'
+  AND author_kind IN ${STAFF_AUTHORS} AND (delivery IS NULL OR delivery NOT IN ('blocked', 'failed')) ORDER BY id DESC LIMIT 1`;
+
+/**
+ * The reason a conversation waits on a person. While an emergency hand-off is unanswered (FD-115's hasOpenEmergency)
+ * it is that hand-off's label, whatever hand-off came after it; else the latest hand-off's label since the
+ * conversation was created or last reopened; else a pending draft's; else null.
+ */
+function reasonOf(db: Db, id: number, now: Date): string | null {
+  const c = getConversation(db, id);
+  if (c !== null && hasOpenEmergency(db, c, now)) {
+    const reply = db.prepare(LAST_STAFF_REPLY).get(id) as { created_at: string } | undefined;
+    const unanswered = db
+      .prepare(
+        `SELECT 1 FROM conversation_events WHERE conversation_id = @id AND type = 'handoff' AND id > ${CHAIN_START}
+           AND json_extract(detail, '$.via') = 'card:emergency' AND at > @after LIMIT 1`,
+      )
+      .get({ id, after: reply?.created_at ?? '' });
+    if (unanswered) return viaLabel(db, 'card:emergency');
+  }
   const handoff = db
     .prepare(
-      `SELECT detail FROM conversation_events WHERE conversation_id = @id AND type = 'handoff'
-         AND id > COALESCE((SELECT MAX(id) FROM conversation_events WHERE conversation_id = @id AND type IN ('created', 'reopened')), 0)
+      `SELECT detail FROM conversation_events WHERE conversation_id = @id AND type = 'handoff' AND id > ${CHAIN_START}
        ORDER BY id DESC LIMIT 1`,
     )
     .get({ id }) as { detail: string } | undefined;
@@ -145,9 +172,7 @@ function needsOf(db: Db, now: Date, profile: PracticeProfile): TodayResponse['ne
   const rows = db
     .prepare(
       `SELECT c.id, c.promise_kind, c.promise_due_at, c.promise_breached_at, c.priority, t.key AS team_key
-       FROM conversations c LEFT JOIN teams t ON t.id = c.team_id
-       WHERE c.kind = 'patient' AND c.status = 'open' AND c.promise_kind IN ('first_reply', 'next_reply', 'approval')
-         AND c.promise_due_at IS NOT NULL
+       ${NEED_FROM}
        ORDER BY c.promise_due_at,
          CASE c.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,
          c.id`,
@@ -169,12 +194,51 @@ function needsOf(db: Db, now: Date, profile: PracticeProfile): TodayResponse['ne
       channel: item.channel,
       team: item.team,
       priority: item.priority,
-      reason: reasonOf(db, item.id),
+      reason: reasonOf(db, item.id, now),
       preview: patientPreview(db, item.id) || item.preview,
       promise: { ...item.promise, kind: item.promise.kind },
     });
   }
   return { items, total: rows.length, at_risk: atRisk };
+}
+
+/**
+ * When the need began, by what it is waiting on: a first reply from the earliest hand-off no staff reply has answered, a
+ * next reply from the first message no staff reply has answered, an approval from the oldest pending draft. A source the
+ * conversation lacks falls to the next; the last resort is its creation.
+ */
+function beganOf(db: Db, id: number, kind: NeedKind, createdAt: string): string {
+  const reply = db.prepare(LAST_STAFF_REPLY).get(id) as { id: number; created_at: string } | undefined;
+  const handoff = db
+    .prepare(`SELECT MIN(at) FROM conversation_events WHERE conversation_id = @id AND type = 'handoff' AND id > ${CHAIN_START} AND at > @after`)
+    .pluck()
+    .get({ id, after: reply?.created_at ?? '' }) as string | null;
+  const message = db
+    .prepare("SELECT created_at FROM conversation_messages WHERE conversation_id = ? AND direction = 'in' AND id > ? ORDER BY id LIMIT 1")
+    .pluck()
+    .get(id, reply?.id ?? 0) as string | undefined;
+  const draft = db
+    .prepare("SELECT MIN(created_at) FROM conversation_messages WHERE conversation_id = ? AND kind = 'draft' AND draft_state = 'pending'")
+    .pluck()
+    .get(id) as string | null;
+  const chain = kind === 'approval' ? [draft, handoff, message] : kind === 'first_reply' ? [handoff, message, draft] : [message, handoff, draft];
+  return chain.find((at): at is string => typeof at === 'string') ?? createdAt;
+}
+
+/** Every conversation waiting on staff, not only the twenty the list shows, as the greeting counts them. */
+export function needFacts(db: Db, now: Date): NeedFact[] {
+  const rows = db
+    .prepare(`SELECT c.id, c.promise_kind AS kind, c.team_id, c.assignee_id, c.created_at, t.name AS team_name ${NEED_FROM} ORDER BY c.id`)
+    .all() as { id: number; kind: NeedKind; team_id: number | null; assignee_id: number | null; created_at: string; team_name: string | null }[];
+  return rows.map((r) => ({
+    conversation_id: r.id,
+    open: true,
+    team_id: r.team_id,
+    assignee_id: r.assignee_id,
+    began_at: beganOf(db, r.id, r.kind, r.created_at),
+    title: reasonOf(db, r.id, now) ?? 'Needs a person',
+    label: r.team_name ?? 'Needs a person',
+  }));
 }
 
 // ───────────── booked by your assistant ─────────────
@@ -241,6 +305,7 @@ function bookedOf(db: Db, since: Date): TodayResponse['booked'] {
     total: rows.length,
     // FD-31's cancellation fill writes `visit_booked` with via `cancellation_fill` (its contract, "filled").
     from_waitlist: parsed.filter((p) => p.detail.via === 'cancellation_fill').length,
+    from_recall: parsed.filter((p) => p.detail.via === 'wf:recall').length,
     moved: parsed.filter((p) => p.detail.rescheduled === true).length,
   };
 }
@@ -323,16 +388,19 @@ export async function todayFor(deps: AppDeps, user: SessionUser, signal?: AbortS
   const openTime = await openTimeOf(deps, date, now, profile, signal);
   const staffId = staffIdOf(user);
   const first = staffId === null ? undefined : (db.prepare('SELECT first_name FROM agents WHERE id = ?').pluck().get(staffId) as string | undefined);
+  const handled = handledBetween(db, since, now);
+  const needs = needsOf(db, now, profile);
   return {
     now: now.toISOString(),
     date,
     since: since.toISOString(),
     viewer_first_name: first ?? null,
     office: officeState(now, profile),
-    handled: handledBetween(db, since, now),
-    needs: needsOf(db, now, profile),
+    handled,
+    needs,
     booked: bookedOf(db, since),
     open_time: openTime,
     callbacks: callbacksOf(db, date, profile),
+    ...extrasFor(deps, user, { now, since, needs: needFacts(db, now), needsTotal: needs.total, handled: handled.by_assistant, firstName: first ?? null }),
   };
 }

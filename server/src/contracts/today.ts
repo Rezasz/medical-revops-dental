@@ -8,6 +8,7 @@ import type { LocalDate, LocalTime } from '../lib/time.js';
 import type { CallbackView } from './callbacks.js';
 import type { IsoTime } from './common.js';
 import type { Channel, Priority } from './conversations.js';
+import type { ExceptionSummary } from './exceptions.js';
 import type { FillState } from './waitlist.js';
 
 export interface TodayNeed {
@@ -64,7 +65,64 @@ export interface TodayOpenTime {
   providers: { provider_id: string; name: string; minutes: number; gaps: TodayGap[] }[];
 }
 
-export interface TodayResponse {
+// ───────────── FD-58: what is new since the office closed, exceptions, tasks, engines, pause and demo time ─────────────
+
+/** One item the viewer has to handle that began after the last closing: a hand-off waiting on staff, or an exception. */
+export interface TodayItemRef {
+  conversation_id: number;
+  kind: 'needs_person' | 'exception';
+  /** what it is, without a patient's name: the hand-off's reason, or the exception's title */
+  title: string;
+  /** where it sits: the team's name for a hand-off, the check's name for an exception */
+  label: string;
+  at: IsoTime;
+}
+
+export interface TodayGreeting {
+  /** oldest first, the first 6 */
+  new_items: TodayItemRef[];
+  new_total: number;
+  /** the viewer's open items that began before the last closing */
+  older_open: number;
+  /** "Good morning, Benita — 3 items need you"; "Good morning, Benita." when nothing is new */
+  headline: string;
+  /** "Your assistant handled 41 conversations overnight. 2 need a person and 3 exceptions are waiting." */
+  subline: string;
+}
+
+export interface TodayException extends ExceptionSummary {
+  /** open, began after the last closing and the viewer's to handle (the greeting's rule) */
+  is_new: boolean;
+}
+
+export type EngineState = 'live' | 'setting_up' | 'available';
+export interface EngineLine {
+  key: string;
+  label: string;
+  state: EngineState;
+  detail: string | null;
+  href: string | null;
+}
+export interface TodayEngine {
+  key: 'gtm' | 'growth' | 'automation';
+  number: '01' | '02' | '03';
+  name: string;
+  lines: EngineLine[];
+}
+
+/** FD-58's parts of the page. FD-122 adds `huddle` and `reports` here (the morning huddle and the other reports). */
+export interface TodayExtras {
+  greeting: TodayGreeting;
+  /** open items of the practice-system checks, soonest promise first, the first 8 */
+  exceptions: { items: TodayException[]; total: number; new_total: number };
+  /** open workflow task items by team */
+  workflow_tasks: { team_key: string; team_name: string; count: number }[];
+  engines: { cards: TodayEngine[]; live_total: number };
+  outreach: { paused: boolean; can_change: boolean };
+  demo: { fictional: boolean; offset_ms: number; can_control: boolean; night_running: boolean };
+}
+
+export interface TodayResponse extends TodayExtras {
   now: IsoTime;
   date: LocalDate;
   /** the window runs from the last closing to now */
@@ -74,7 +132,8 @@ export interface TodayResponse {
   office: { state: 'before_open' | 'open' | 'closed'; opens_at: IsoTime | null; closes_at: IsoTime | null };
   handled: { conversations: number; by_assistant: number };
   needs: { items: TodayNeed[]; total: number; at_risk: number };
-  booked: { items: TodayBooking[]; total: number; from_waitlist: number; moved: number };
+  /** `from_recall` counts the bookings made through the recall workflow (via `wf:recall`) */
+  booked: { items: TodayBooking[]; total: number; from_waitlist: number; from_recall: number; moved: number };
   open_time: { ok: true; value: TodayOpenTime } | { ok: false; code: 'no_pms' | ConnectorErrorCode };
   callbacks: TodayCallback[];
 }

@@ -426,6 +426,7 @@ describe('today queries', () => {
       ],
       total: 4,
       from_waitlist: 1,
+      from_recall: 0,
       moved: 1,
     });
 
@@ -500,6 +501,66 @@ describe('today queries', () => {
     expect(today.booked.from_waitlist).toBe(1);
     expect(today.booked.items).toEqual([expect.objectContaining({ conversation_id: c.id, rescheduled: false, via: null })]);
   }, 30_000);
+
+  it('from_recall counts visit_booked via wf:recall, not every booking', async () => {
+    const { deps, db } = fresh();
+    at(MON, '18:00');
+    const nadia = inbound(db, 'Yes, Tuesday works', NADIA.phone ?? undefined);
+    updateConversation(db, nadia.id, { patient_id: NADIA.id }, SYSTEM);
+    const bram = inbound(db, 'Book me in', BRAM.phone ?? undefined);
+    updateConversation(db, bram.id, { patient_id: BRAM.id }, SYSTEM);
+    const recall: ConversationActor = { kind: 'workflow', key: 'recall' };
+    addEvent(db, nadia.id, 'visit_booked', { appointment_id: 'apt_t1', rescheduled: false, via: 'wf:recall' }, recall);
+    addEvent(db, bram.id, 'visit_booked', { appointment_id: 'apt_t2', rescheduled: false, via: 'wf:recall' }, recall);
+    // Not from recall: another workflow's, a scenario's, the waitlist's fill and a booking with no source.
+    addEvent(db, nadia.id, 'visit_booked', { appointment_id: 'apt_t1', rescheduled: true, via: 'wf:balance_reminders' }, { kind: 'workflow', key: 'balance_reminders' });
+    addEvent(db, bram.id, 'visit_booked', { appointment_id: 'apt_t2', rescheduled: true, via: 'hours' }, ASSISTANT);
+    addEvent(db, bram.id, 'visit_booked', { appointment_id: 'apt_t2', rescheduled: false, via: 'cancellation_fill' }, WAITLIST);
+    at(TUE, '09:00');
+
+    const { booked } = await todayFor(deps, OWNER);
+    expect(booked).toMatchObject({ total: 5, from_recall: 2, from_waitlist: 1, moved: 2 });
+  });
+
+  it("a held emergency keeps its reason through a later hand-off; once it is answered the latest hand-off's label returns", async () => {
+    const { deps, db, billing } = fresh();
+    const clinical = createTeam(db, { key: 'clinical', name: 'Clinical' });
+    const emergency = GUARDRAIL_CARDS.find((c) => c.id === 'emergency')?.title;
+    const money = GUARDRAIL_CARDS.find((c) => c.id === 'money')?.title;
+    expect([emergency, money]).toEqual(['Emergencies', 'Money']);
+    const reasonOf = async (id: number): Promise<string | null | undefined> => (await todayFor(deps, OWNER)).needs.items.find((n) => n.conversation_id === id)?.reason;
+
+    at(TUE, '09:00');
+    const held = inbound(db, 'My face is swelling and I have a fever');
+    handOff(db, held.id, clinical.id, 'card:emergency', 'clinical', 'urgent');
+    expect(await reasonOf(held.id)).toBe(emergency);
+    // A money question while the emergency waits: the hand-off sets the team and priority back, the reason stays.
+    at(TUE, '09:05');
+    handOff(db, held.id, billing.id, 'card:money');
+    expect(await reasonOf(held.id)).toBe(emergency);
+    // A conversation with no emergency still reads its latest hand-off.
+    const plain = inbound(db, 'What does a crown cost?');
+    handOff(db, plain.id, billing.id, 'card:insurance');
+    at(TUE, '09:06');
+    handOff(db, plain.id, billing.id, 'card:money');
+    expect(await reasonOf(plain.id)).toBe(money);
+
+    // Staff answer the emergency. A money hand-off after that is the reason again.
+    at(TUE, '09:10');
+    reply(db, held.id, { kind: 'staff', id: seedAgent(db, { first_name: 'Ilka', last_name: 'Fenmore' }).id });
+    at(TUE, '09:15');
+    handOff(db, held.id, billing.id, 'card:insurance');
+    expect(await reasonOf(held.id)).toBe(GUARDRAIL_CARDS.find((c) => c.id === 'insurance')?.title);
+  });
+
+  it('todayFor carries the greeting, exceptions, tasks, engines, pause and demo state beside the rest', async () => {
+    const { deps } = fresh();
+    at(TUE, '09:00');
+    const today = await todayFor(deps, OWNER);
+    expect(Object.keys(today).sort()).toEqual(
+      ['booked', 'callbacks', 'date', 'demo', 'engines', 'exceptions', 'greeting', 'handled', 'needs', 'now', 'office', 'open_time', 'outreach', 'since', 'viewer_first_name', 'workflow_tasks'],
+    );
+  });
 
   it("via reads as the scenario's title, the card's title or the fixed reason", () => {
     const { db } = fresh();

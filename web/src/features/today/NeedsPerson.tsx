@@ -1,7 +1,7 @@
 import type { TodayResponse } from '@contracts';
 import { Link } from '../../app/router';
 import { Avatar, Card, Empty } from '../../ui';
-import { countdown } from './model';
+import { countdown, needsClock, needsHeading } from './model';
 
 /** A title with no letters (a number shown as the title) reads '#', as in the inbox (titleInitials), not '(6'. */
 const avatarName = (title: string): string => (/\p{L}/u.test(title) ? title : '#');
@@ -10,17 +10,20 @@ const avatarName = (title: string): string => (/\p{L}/u.test(title) ? title : '#
 const routeLine = (reason: string | null, team: string | null): string | null =>
   reason && team ? `${reason} → ${team}` : (reason ?? team);
 
-/** The hand-offs waiting on staff, each with its reply-time clock. `elapsedMs` is the time since the answer arrived. */
-export function NeedsPerson({ today, elapsedMs }: { today: TodayResponse; elapsedMs: number }) {
-  const clock = { serverNow: Date.parse(today.now), elapsedMs, open: today.office.state === 'open' };
+/**
+ * The hand-offs waiting on staff, each with its reply-time clock. `nowMs` is the server's time now (lib/clock.ts); a row
+ * the greeting counted as new (`newIds`) carries a dot.
+ */
+export function NeedsPerson({ today, nowMs, newIds }: { today: TodayResponse; nowMs: number; newIds: ReadonlySet<number> }) {
+  const clock = needsClock(today, nowMs);
   const more = today.needs.total - today.needs.items.length;
   return (
     <Card
-      className="today-card"
+      className="today-card today-needs"
       title={
         <div className="today-card__head">
           <h2>Needs a person</h2>
-          <p className="muted small">The assistant handed these off. Reply-time clocks are running.</p>
+          <p className="muted small">{needsHeading(today.office.state)}</p>
         </div>
       }
       action={
@@ -42,6 +45,7 @@ export function NeedsPerson({ today, elapsedMs }: { today: TodayResponse; elapse
                   <Avatar name={avatarName(n.title)} size={34} />
                   <span className="today-need__text">
                     <span className="today-need__top">
+                      {newIds.has(n.conversation_id) && <span className="today-dot" role="img" aria-label="New since the office closed" />}
                       <strong dir="auto">{n.title}</strong>
                       {route && <span className="muted small">{route}</span>}
                     </span>

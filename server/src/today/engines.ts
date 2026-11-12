@@ -1,0 +1,158 @@
+// "Your engines" (plan FD-58, spec §6.11): the lines of Today's three cards, each Live, Setting up or Available, derived
+// from the install's configuration. One entry per line, trailing commas: this file merges with git's union driver, and
+// later tasks (FD-59, FD-65, FD-70, FD-74, FD-77, FD-122) add or replace a line.
+
+import { listScenarios } from '../assistant/scenarios.js';
+import {
+  PRACTICE_TIME_ZONE,
+  type CadenceKind,
+  type EngineLine,
+  type EngineState,
+  type TodayEngine,
+  type TodayExtras,
+} from '../contracts.js';
+import { getSettings } from '../db/settings.js';
+import type { AppDeps } from '../deps.js';
+import { localParts, zonedInstant } from '../lib/time.js';
+import { workflowSummary } from '../workflows/live.js';
+
+/** What a line reads its state from. Loaded once per page. */
+export interface EngineFacts {
+  /** an enabled SMS channel */
+  smsChannel: boolean;
+  /** the configured provider has a key */
+  llmKey: boolean;
+  /** enabled scenarios whose policy is `auto` */
+  autoScenarios: number;
+  /** a cadence kind's workflows: today's numbers over the `on` ones, and the first off one's banner */
+  cadence: Readonly<Record<CadenceKind, CadenceFacts>>;
+  /** the exception pattern's workflows, and the open exception items */
+  exceptions: { checks: number; on: number; open: number };
+}
+export interface CadenceFacts {
+  state: 'on' | 'off' | 'none';
+  /** the key of the workflow the line links to: the first that is on, else the first */
+  key: string | null;
+  sent: number;
+  replied: number;
+  booked: number;
+  banner: string | null;
+}
+
+export interface EngineCapability {
+  key: string;
+  engine: TodayEngine['key'];
+  label: string;
+  href: string | null;
+  state(c: EngineFacts): { state: EngineState; detail: string | null; href?: string };
+}
+
+/** A cadence kind's line: Live with today's numbers when a workflow of the kind is on, Setting up when they are all off. */
+function cadenceLine(key: string, kind: CadenceKind, label: string): EngineCapability {
+  return {
+    key,
+    engine: kind === 'speed_to_lead' ? 'gtm' : 'growth',
+    label,
+    href: '/workflows',
+    state(c) {
+      const k = c.cadence[kind];
+      const href = k.key === null ? undefined : `/workflows/${k.key}`;
+      if (k.state === 'on') return { state: 'live', detail: `${k.sent} sent · ${k.replied} replied · ${k.booked} booked today`, ...(href ? { href } : {}) };
+      if (k.state === 'off') return { state: 'setting_up', detail: k.banner, ...(href ? { href } : {}) };
+      return { state: 'available', detail: null };
+    },
+  };
+}
+
+/** Both of two things are Live; one is Setting up; neither is Available. */
+const both = (a: boolean, b: boolean): { state: EngineState; detail: null } => ({ state: a && b ? 'live' : a || b ? 'setting_up' : 'available', detail: null });
+
+// One entry per line, trailing commas.
+export const ENGINE_CAPABILITIES: readonly EngineCapability[] = [
+  { key: 'texts_chat', engine: 'gtm', label: 'Texts and web chat answered', href: '/assistant/setup', state: (c) => both(c.smsChannel, c.llmKey) },
+  cadenceLine('speed_to_lead', 'speed_to_lead', 'Speed-to-lead follow-up'),
+  { key: 'website', engine: 'gtm', label: 'Website and booking', href: null, state: () => ({ state: 'available', detail: null }) },
+  { key: 'reputation', engine: 'gtm', label: 'Reviews and reputation', href: null, state: () => ({ state: 'available', detail: null }) },
+  cadenceLine('recall', 'recall', 'Recall'),
+  cadenceLine('treatment', 'treatment', 'Treatment follow-up'),
+  cadenceLine('balance', 'balance', 'Balance reminders'),
+  cadenceLine('reactivation', 'reactivation', 'Reactivation'),
+  cadenceLine('no_show', 'no_show', 'No-show follow-up'),
+  cadenceLine('review', 'review', 'Review requests'),
+  { key: 'front_desk', engine: 'automation', label: 'AI front desk', href: '/assistant/scenarios', state: (c) => both(c.llmKey, c.autoScenarios > 0) },
+  {
+    key: 'exceptions',
+    engine: 'automation',
+    label: 'Exceptions',
+    href: '/workflows',
+    state: (c) => ({
+      state: c.exceptions.on > 0 ? 'live' : c.exceptions.checks > 0 ? 'setting_up' : 'available',
+      detail: `${c.exceptions.on} of ${c.exceptions.checks} checks on · ${c.exceptions.open} open`,
+    }),
+  },
+];
+
+const CARDS: readonly Pick<TodayEngine, 'key' | 'number' | 'name'>[] = [
+  { key: 'gtm', number: '01', name: 'GTM Foundation' },
+  { key: 'growth', number: '02', name: 'Growth & Scale' },
+  { key: 'automation', number: '03', name: 'AI Automation' },
+];
+
+const KINDS: readonly CadenceKind[] = ['speed_to_lead', 'treatment', 'recall', 'no_show', 'balance', 'reactivation', 'review'];
+
+/** "An LLM key is set": the configured provider's key. FD-83 replaces this (the keys move into the store), as FD-48's and FD-55's. */
+export const llmKeySet = (deps: AppDeps): boolean => Boolean(getSettings(deps.db).llm_provider === 'openai' ? deps.env.OPENAI_API_KEY : deps.env.DEEPINFRA_API_KEY);
+
+export function engineFacts(deps: AppDeps, now: Date): EngineFacts {
+  const { db } = deps;
+  const today = localParts(now, PRACTICE_TIME_ZONE).date;
+  const results = new Map(workflowSummary(db, zonedInstant(today, '00:00', PRACTICE_TIME_ZONE)).map((r) => [r.key, r]));
+  const rows = db.prepare("SELECT key, kind, status, banner FROM workflows WHERE pattern = 'cadence' AND status != 'archived' ORDER BY id").all() as {
+    key: string;
+    kind: CadenceKind;
+    status: 'on' | 'off';
+    banner: string | null;
+  }[];
+  const cadence = Object.fromEntries(
+    KINDS.map((kind) => {
+      const own = rows.filter((r) => r.kind === kind);
+      const on = own.filter((r) => r.status === 'on');
+      const sum = (f: 'sent' | 'replied' | 'booked'): number => on.reduce((n, r) => n + (results.get(r.key)?.[f] ?? 0), 0);
+      const facts: CadenceFacts = {
+        state: on.length > 0 ? 'on' : own.length > 0 ? 'off' : 'none',
+        key: (on[0] ?? own[0])?.key ?? null,
+        sent: sum('sent'),
+        replied: sum('replied'),
+        booked: sum('booked'),
+        banner: own.find((r) => r.banner !== null)?.banner ?? null,
+      };
+      return [kind, facts];
+    }),
+  ) as Record<CadenceKind, CadenceFacts>;
+  const exc = db.prepare("SELECT COUNT(*) AS checks, COALESCE(SUM(status = 'on'), 0) AS on_count FROM workflows WHERE pattern = 'exception' AND status != 'archived'").get() as {
+    checks: number;
+    on_count: number;
+  };
+  return {
+    smsChannel: db.prepare("SELECT 1 FROM integrations WHERE kind = 'channel' AND role = 'sms' AND enabled = 1 LIMIT 1").get() !== undefined,
+    llmKey: llmKeySet(deps),
+    autoScenarios: listScenarios(db).filter((s) => s.enabled && s.policy === 'auto').length,
+    cadence,
+    exceptions: {
+      checks: exc.checks,
+      on: exc.on_count,
+      open: db.prepare("SELECT COUNT(*) FROM conversations WHERE kind = 'operations' AND ops_type LIKE 'exc!_%' ESCAPE '!' AND status != 'resolved'").pluck().get() as number,
+    },
+  };
+}
+
+/** The three cards and how many lines are Live: "{n} engines live across your practice". */
+export function enginesFor(deps: AppDeps, now: Date): TodayExtras['engines'] {
+  const facts = engineFacts(deps, now);
+  const lines = ENGINE_CAPABILITIES.map((cap): EngineLine & { engine: TodayEngine['key'] } => {
+    const { state, detail, href } = cap.state(facts);
+    return { engine: cap.engine, key: cap.key, label: cap.label, state, detail, href: href ?? cap.href };
+  });
+  const cards = CARDS.map((card): TodayEngine => ({ ...card, lines: lines.filter((l) => l.engine === card.key).map(({ engine: _engine, ...line }) => line) }));
+  return { cards, live_total: lines.filter((l) => l.state === 'live').length };
+}
