@@ -1701,7 +1701,8 @@ Next steps 6 as it stood:
 - FD-6 review Q1: pushes addressed to "admin" reach only the owner's devices, not staff admins' (fails closed;
   only the leads core sends them, and it retires at FD-92). Any later admin push must address staff admins too.
 - FD-17 re-review minor 1 (`.agents/FD-17/rereview.md`): the simulator keeps the previous patient's email subject
-  after you pick another patient (`server/src/mocks/sim/page.ts` `choose()` never clears it); clear it on pick.
+  after you pick another patient (`server/src/mocks/sim/page.ts` `choose()` never clears it); clear it on pick. Routed to
+  FD-128 (PM consult 37).
 - FD-53 re-review minors (`.agents/FD-53/rereview.md`): (A) for a date of service on 29 February the D0330 window
   starts a day late (`addYears` rolls to 1 March; clamp to the 28th); (B) no D0330 exists in the Dentrix seed, so the
   25-patient comparison never exercises the rolling window, which only the hand-placed over-limit test pins.
