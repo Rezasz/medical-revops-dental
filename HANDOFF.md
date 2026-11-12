@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3b (the assistant); M3a done but its manual run (the LLM key)
-next: FD-40 squash → FD-43 ‖ FD-93 fix 1 → re-review ‖ FD-44, FD-116 reviews → merges → FD-47, FD-45
+next: PM consult 28 ‖ FD-93 fix 1 → re-review ‖ FD-44, FD-116 reviews → merges → FD-47, FD-45 ‖ FD-43 implement
 tests: main 912c392 green (full gate 25 on 2f596fd, FD-94's close, the same code tree) · server 1540 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 197
-updated: 2026-11-12 04:59 +04
+updated: 2026-11-12 05:07 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -32,7 +32,7 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 `<stage>-handback.md`; the implement stage drops the prefix.
 - **Main is green: full gate 25 passed at 03:57** on `2f596fd`, FD-94's close, whose code tree main `912c392`
   has (server 1540 passed | 3 todo, tests 8, web 197).
-- **In flight** (3 of 5 slots: FD-93 fix 1; FD-44's and FD-116's reviews; FD-43 at FD-40's merge):
+- **In flight** (4 of 5 slots: FD-43 implementing; FD-93 fix 1; FD-44's and FD-116's reviews):
   - **FD-44** (the workflow engine and scheduler; SEC, M4): implement DONE 04:40 (`report.md`,
     `handback-1.md`; parts 1 and 2, 11 commits on `5b5e219`, tip `9ac642f`, with consult 27's brace rule; 25
     plants; gate 1528 passed | 3 todo, web 181). Merge-in `ac7e3fa` (FD-39, FD-94; audit lists main's first).
@@ -45,20 +45,21 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   - FD-116** (M3b review minors: FD-38, FD-39, FD-42, FD-94; std, M3b): implement DONE 04:52 (`report.md`; 10
     commits on `f7ee6ab`, tip `2006b56`; gate 1547 passed | 3 todo, web 202). Review from 04:59 (reviewer,
     sonnet, high; `ad65d1f931cf2d4fa`) at the tip; FD-37 and FD-40 come in at its close → `review.md`.
-  - **FD-40** (the assistant's setup screen and score, std, M3b): review APPROVED 04:53 (`review.md`; 21 of 21
-    plants; minor 1 to Follow-ups; minor 2, a test comment, fixed in `440ba85`). Main (FD-37) merged in at
-    `2ac4e99`; the union keeps Setup ahead of Scenarios. Close gate from 04:59 (`close-gate.sh`, shell
-    `bc3qw8lte`), full gate 27; then the squash (`squash-msg.txt`) → FD-43.
-  - **Queue** (PM consult 27; 5 slots; all std on sonnet high): FD-43 at FD-40's merge; FD-47 and FD-45 at
+  - **FD-43** (the language switch, gated by detector coverage and a passing suite; std, M3b's last):
+    implement from 05:06 (implementer, sonnet, high; `ac46988348f9fdaca`) in `fd-43` from `bdf03b6`; `brief.md` (consult
+    27; original `.pm.md`) → `report.md`. Review: reviewer, sonnet, high.
+  - **PM consult 28** (gp, opus, xhigh; `a83bf7d44e030ea80`) from 05:07 → `.agents/PM/consult-28.md`: the 04:58 FD-93
+    ruling, the free slot, new minors, the M4 briefs.
+  - **Queue** (PM consult 27; 5 slots; all std on sonnet high): FD-47 and FD-45 at
     FD-44's merge and green full gate (FD-45's review after FD-47's merge). Priority FD-45 = FD-47 > FD-43 >
     FD-116. Consult 28 at FD-44's merge, the fourth merge from 04:30, or fewer than 2 briefed dispatches
     ready.
   - Watchdog `b4r1fztby` (02:45, cap 5 h): `bash .agents/watchdog.sh` wakes on a 45-minute stall of a task in
-    `.agents/watch.list` (`44`, `93`, `116`). Edit the list as tasks start and merge; restart it after a
+    `.agents/watch.list` (`44`, `93`, `116`, `43`). Edit the list as tasks start and merge; restart it after a
     restart or at its cap.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
-- **Next:** FD-40's close gate → its squash → FD-43; FD-93 fix 1 → its re-review → merge and a full gate;
-  FD-44's and FD-116's reviews → their closes; FD-44's merge → FD-47, FD-45 and PM consult 28.
+- **Next:** FD-93 fix 1 → its re-review → merge and a full gate; FD-44's and FD-116's reviews → their closes;
+  FD-44's merge → FD-47, FD-45; FD-43 → its review. PM consult 28 now (no briefed dispatch is ready).
 - PM consults 1–23: `.agents/PM/consult-N.md`. Plan amendments: `git log --oneline -- docs/superpowers/plans/`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
   The orchestrator's quick and full gates do too.
@@ -71,7 +72,7 @@ reading the charter, `state.md`, `decisions.md` and the last consult file.
   - 2026-11-12: FD-109 `223c84c` (03:36) on gate 23 at `4eb6e19`, the same code tree; then texts E and M in
     `docs/demo-1.md` (`5b5e219`). FD-39 `acadd40` (03:52) on its close gate at `4b646d8`, full gate 24.
     FD-94 `912c392` (03:57) on its close gate at `2f596fd`, full gate 25. FD-37 `ab27ea1` (04:56) on its close
-    gate at `1924918`, full gate 26.
+    gate at `1924918`, full gate 26. FD-40 `bdf03b6` (05:05) on its close gate at `440ba85`, full gate 27.
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -162,10 +163,10 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-37 | Scenario editor with the @action picker | done | 2026-11-12 03:53 | 2026-11-12 04:56 |
 | FD-38 | Guardrails screen | done | 2026-11-11 19:25 | 2026-11-12 03:05 |
 | FD-39 | Knowledge documents and retrieval | done | 2026-11-11 19:25 | 2026-11-12 03:52 |
-| FD-40 | Assistant setup screen and setup score | review | 2026-11-12 03:53 | |
+| FD-40 | Assistant setup screen and setup score | done | 2026-11-12 03:53 | 2026-11-12 05:05 |
 | FD-41 | Teams, labels, routing, reply-time promises and callback hours | done | 2026-11-11 19:25 | 2026-11-12 03:13 |
 | FD-42 | Test cases and suites | done | 2026-11-11 14:33 | 2026-11-11 17:25 |
-| FD-43 | Language switch gated by detector coverage and a passing suite | todo | | |
+| FD-43 | Language switch gated by detector coverage and a passing suite | active | 2026-11-12 05:06 | |
 | FD-93 | Guardrail lexicon pass (FD-27 carry-overs) | fix | 2026-11-12 03:37 | |
 | FD-109 | Emergency path: the classifier behind a code card; the 911 past rule 3's conversion and the reply cap | done | 2026-11-11 17:08 | 2026-11-12 03:36 |
 | FD-113 | Dataset tests inside the timeout: one generation or boot per test; mock reads byte-identical | done | 2026-11-11 17:18 | 2026-11-11 19:09 |
