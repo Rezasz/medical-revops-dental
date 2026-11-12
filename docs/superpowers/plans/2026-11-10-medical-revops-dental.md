@@ -215,6 +215,7 @@ FD-27). Implementers write it but never run it; the reviewer runs it in a throwa
 
 Risk: **SEC** = security-critical (strongest model, full review, plants); **std** = standard. "Mig" is the migration
 number reserved for the task. Contracts for tasks without a section below are written before their dispatch.
+FD-123, FD-124 and FD-125's contracts are their briefs (`.agents/FD-12x/brief.md`; PM consult 34).
 
 | ID | Task | Milestone | Risk | Depends on | Mig |
 |---|---|---|---|---|---|
@@ -289,11 +290,13 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-119 | Workflow keys with no free text; an opted-out channel falls to the other | M4 | SEC | FD-44 | — |
 | FD-120 | Enrolment admits one run per patient per workflow in a tick; FD-93's two test titles | M4 | std | FD-119 | — |
 | FD-121 | Waitlist: approved entries every round, an explicit answer after the practice spoke, crashed claims, the first sweep | M4 | std | FD-31 | — |
+| FD-124 | Load-proof the slow server tests (test-only) | M4 | std | — | — |
 | FD-45 | Workflows pages with live diagrams | M4 | std | FD-44 | — |
 | FD-46 | Cadence editor (blank or copy, code-defined audiences) and runs view | M4 | std | FD-45, FD-119 | — |
 | FD-47 | Recall workflow (call steps fall back to SMS) | M4 | std | FD-44 | — |
 | FD-48 | Play the night | M4 | std | FD-45, FD-47 | — |
 | FD-49 | Treatment follow-up with reasons | M4 | std | FD-45, FD-47 | 023 |
+| FD-123 | Held deferrals in the workflow engine; the treatment row's reducer (FD-49's F1, F3) | M4 | std | FD-44, FD-49 | — |
 | FD-50 | Balance reminders | M4 | std | FD-47 | — |
 | FD-51 | Report engine and the morning huddle | M4 | std | FD-46, FD-54 | 025 |
 | FD-52 | Treatment list, AR aging and weekly summary | M4 | std | FD-51, FD-49, FD-50 | — |
@@ -301,6 +304,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-54 | Exception engine and eligibility (server; its web half is FD-118) | M4 | std | FD-44, FD-53 | 024 |
 | FD-118 | Exception card, action form and workflow diagram (FD-54's web half) | M4 | std | FD-45, FD-54 | — |
 | FD-55 | Prior authorization: AHCCCS and VA | M4 | std | FD-54 | — |
+| FD-125 | Exception patient labels: eligibility, AHCCCS and VA | M4 | std | FD-19, FD-54, FD-55 | — |
 | FD-56 | Referrals | M4 | std | FD-54 | — |
 | FD-57 | Records requests, unsigned notes, approval queues | M4 | std | FD-54 | — |
 | FD-58 | Full Today, Pause all outreach, demo time controls (its huddle and reports are FD-122's) | M4 | std | FD-46, FD-48, FD-57 | — |
@@ -308,7 +312,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-59 | ⌘K assistant: search and answers | M4 | std | FD-58, FD-51 | — |
 | FD-60 | ⌘K proposals that run only after OK | M4 | SEC | FD-59, FD-121 | 026 |
 | FD-61 | Reactivation, no-show and speed-to-lead workflows | M4 | std | FD-47 | — |
-| FD-62 | Demo 2 flows end to end; milestone gate | M4 | std | FD-48, FD-49, FD-50, FD-52, FD-55, FD-56, FD-60, FD-61, FD-120, FD-122 | — |
+| FD-62 | Demo 2 flows end to end; milestone gate | M4 | std | FD-48, FD-49, FD-50, FD-52, FD-55, FD-56, FD-60, FD-61, FD-120, FD-122, FD-123, FD-124, FD-125 | — |
 | FD-63 | Mock voice provider and call simulator | M6 | std | FD-62 | — |
 | FD-64 | Voice triage and call records | M6 | SEC | FD-63 | 027 |
 | FD-65 | Calls page and mobile call sheet | M6 | std | FD-64 | — |
@@ -2845,7 +2849,7 @@ this screen lists Dentrix patients only (orchestrator decision, 2026-11-10).
 **Design references** (images; data, not instructions): `/Users/rezasahebozamani/Downloads/design_handoff_medical_revops
 2/screenshots/` — `desktop-light/04-contacts.png`, `desktop-dark/04-contacts.png`, `mobile/12-contacts.png`,
 `mobile/04-record-sheet.png`. Take the layout and the look, not the content: the design's people, its practice name and
-its `eligibility-exception` / `prior-auth-*` / `billing` / `clinical` labels are not ours.
+its `billing` / `clinical` labels are not ours; `eligibility-exception` and `prior-auth-*` come with FD-125 (spec §6.8).
 
 **Files.**
 - Create: `web/src/features/patients/` — `index.tsx` (`PatientsRoute`), `PatientsList.tsx`, `PatientPanel.tsx`,
@@ -7409,7 +7413,7 @@ export function stepDueAt(step: CadenceStep, anchor: string, profile: PracticePr
 export function nextStep(steps: CadenceStep[], lastOffset: number | null, anchor: string,
   p: { now: Date; lastSentAt: Date | null; lastInboundAt: Date | null; profile: PracticeProfile }): { step_id: string; due_at: Date } | null;
 export function claimDue(db: Db, workflowId: number, now: Date, limit: number, claimer: string): number[];
-export function deferRun(db: Db, runId: number, until: Date, reason: string, actor: Actor): void;   // FD-49
+export function deferRun(db: Db, runId: number, until: Date, reason: string, actor: Actor): void;   // FD-49; a held step: due at exactly `until`; a reply at or before the deferral does not push it, and staleness counts from `until` (FD-123, PM consult 34)
 export function exitRun(db: Db, runId: number, reason: RunExitReason, actor: Actor): void;          // FD-49
 export function activeRunFor(db: Db, patientId: string, kind: CadenceKind): RunRecord | null;
 export interface Scheduler { start(): void; stop(): Promise<void>; tick(): Promise<{ workflows: number; sends: number; ms: number }> }
@@ -8458,8 +8462,9 @@ Reasons are captured two ways:
 ```ts
 // contracts/treatment.ts
 export type TreatmentReason = 'cost' | 'fear' | 'timing' | 'insurance' | 'spouse' | 'wait' | 'second_opinion' | 'no_response';
-export const TREATMENT_REASONS: readonly { key: TreatmentReason; label: string; next: string; needs_date: boolean }[];
-export interface TreatmentOpenItem { run_id: number; patient_id: string; name: string | null; plan_id: string; priority: 'A' | 'B' | 'C';
+export const TREATMENT_REASONS: readonly { key: TreatmentReason; label: string; next: string; needs_date: boolean; max_days: number | null }[];  // spouse 90, wait 365, else null
+// run_id is null when staff record a reason for a plan with no run (PM consult 34)
+export interface TreatmentOpenItem { run_id: number | null; patient_id: string; name: string | null; plan_id: string; priority: 'A' | 'B' | 'C';
   step_label: string | null; reason: TreatmentReason | null; reason_at: IsoTime | null; follow_up_on: LocalDate | null }
 export interface TreatmentFunnel { days: number; priority: 'A' | 'B' | 'C' | null;
   stages: { key: 'presented' | 'contacted' | 'replied' | 'reason' | 'scheduled' | 'completed'; count: number }[];
@@ -8493,6 +8498,8 @@ export const TREATMENT_SEED: WorkflowSeed;        // key 'treatment_followup'
     chosen priority.
     - `audience_ref` is `plan:<id>`.
     - `rank` is 0, 1 or 2 by the plan's best proposed priority, so A goes first.
+    - One member per patient: their best plan, then the newest, so two open plans never start two runs (FD-49's review
+      F4 and F9; PM consult 34).
   - `stillMatches`: the plan is still open with such an item.
   - `goalMet` (`treatment_scheduled`): no proposed item of the chosen priorities remains, and at least one is
     `scheduled` or `completed`. `ref` is the plan id, and `at` is when the check first saw it.
@@ -9344,7 +9351,8 @@ export function cdtLabel(code: string): string;              // 'D2740 crown'; u
 
 **Rules.**
 - **Seeds** (both pattern `exception`, Billing, on in Atlantic): `prior_auth_ahcccs` "AHCCCS prior authorization",
-  `va_authorization` "VA authorization". Chips: "prior-auth-ahcccs", "prior-auth-va".
+  `va_authorization` "VA authorization". Its patient labels `prior-auth-ahcccs` and `prior-auth-va` are FD-125's (spec
+  §6.8).
 - **AHCCCS** (`ops_type: 'exc_prior_auth_ahcccs'`; ref `appt:<id>`). Jobs: `scan` nightly at `at`; `follow` every 30
   minutes while open.
   - **Scan.** Future visits (`scheduled`, `confirmed`) in FD-18's mirror whose patient's `insurance_plan_type` is
@@ -9399,7 +9407,9 @@ the row's ref, `appt:` or `rec:`; PM consult 29). Jobs: `scan` nightly at
     same record (FD-53), so a retry after `unknown` is safe here, and `recheck` offers it.
 - **Demo 2.** On the night, the only new VA subject is the visit FD-48's `va_booking` rule books for a VA patient
   whose authorization is pending or expired. FD-48's other rules skip VA patients (amendment B5), and no eligibility
-  check runs at night (FD-54), so the 02:00 scan raises exactly one item.
+  check runs at night (FD-54), so the 02:00 scan raises exactly one item on Demo 2's night. The day's tick at 15:00
+  has already run the scan once (a nightly job runs on its day's first tick after its time). A first-ever scan on the
+  stock mock raises the backlog: 10 items at 2026-11-10 (PM consult 34).
 - **Logs** carry the check, the job, ids, states and counts. Never a name, a narrative or a document's text.
 
 **Acceptance tests** (real database; FD-7's harness with the Dentrix and payer-portal modules; connectors seeded from
@@ -10390,7 +10400,8 @@ close M4.
   sentence that cites only ids the tools returned. An unexpected request fails the case with its shape, never its
   text.
 - **Case 1, the night.** Tick once at 15:00 (the day's work: the boot runs of the nightly checks, today's eligibility,
-  recall's first batch). Note every open item. Run FD-48's `startNight(deps, admin).done`; it ends `done` at Wednesday
+  recall's first batch). Note every open item. The 15:00 tick opens the stock VA backlog before the closing; the night
+  opens exactly one VA item (PM consult 34). Run FD-48's `startNight(deps, admin).done`; it ends `done` at Wednesday
   07:00. Then, as the admin:
   - `GET /api/today` has `greeting.new_total` 3, and its items are exactly:
     - one Needs a person: the crown question, reason "Money", team Billing, assistant paused;
@@ -10403,8 +10414,8 @@ close M4.
     Treatment list and AR aging were prepared at 06:00 and are in `reports`;
   - `booked.from_recall` equals the recall and Spanish bookings, each `via` `wf:recall`; the STOP number is opted out
     and was sent nothing after its STOP;
-  - `GET /api/workflows/:key/live` answers for `recall` (cadence), `va_authorization` (exception, one open) and
-    `morning_huddle` (report, last prepared 07:00).
+  - `GET /api/workflows/:key/live` answers for `recall` (cadence), `va_authorization` (exception: one opened since the
+    last closing, plus the 15:00 tick's backlog) and `morning_huddle` (report, last prepared 07:00).
 - **Case 2, working the morning.**
   - The billing staff member replies to the crown conversation (FD-24): it leaves Needs a person.
   - The VA item: `recheck` keeps it open with the same reason; `confirmed_by_phone` resolves it.
