@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M4 (workflows) under way; M3b done; M3a's manual run waits on the LLM key
-next: FD-58, FD-123, FD-124 implement ‖ FD-51, FD-56 review ‖ FD-125 at the next free slot
+next: FD-58, FD-123, FD-124 implement ‖ FD-56 fix 1 ‖ FD-51 review ‖ FD-125 at the next free slot
 tests: main a15ee15 green (full gate 46 on 6691500, FD-55's close, the same code tree) · server 1960 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 537
-updated: 2026-11-13 00:31 +04
+updated: 2026-11-13 00:35 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -29,7 +29,7 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 `<stage>-handback.md`; the implement stage drops the prefix.
 - **Main is green: full gate 46 passed at 00:30** on `6691500`, FD-55's close, whose code tree main `a15ee15` has
   (server 1960 passed | 3 todo, tests 8, web 537).
-- **In flight** (5 slots: FD-58, FD-123, FD-124 implementing; FD-51's and FD-56's reviews):
+- **In flight** (5 slots: FD-58, FD-123, FD-124 implementing; FD-56's fix 1; FD-51's review):
   - **FD-58** (full Today without the huddle, Pause all outreach, demo time controls): implementer, sonnet, high,
     from `3feb688` at 00:08 (`abe301cb6b861b985`) → `report.md`.
   - **FD-51** (report engine and the morning huddle; critical path): DONE 00:26 (5 commits to `04dc347`; gate server
@@ -43,9 +43,10 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   - **FD-125** (exception patient labels; PM consult 34): ready since FD-55's merge (00:30); implementer, sonnet,
     high, from main at the next free slot that no running stage's next stage takes. Its review: reviewer, sonnet,
     high, with plants.
-  - **FD-56** (referrals, and Preview's null branch): DONE 23:52 (5 commits to `fc72122`; gate server 1854 | 3 todo,
-    tests 8, web 423); open items 1-3 (Sheet at 768-1100 px, a test never red, `live.ts` counts) → the review, then
-    the PM. Review from 23:54: reviewer, sonnet, high (`a5614bdeb62041e35`) → `review.md`.
+  - **FD-56** (referrals, and Preview's null branch): DONE 23:52 (5 commits to `fc72122`). CHANGES REQUIRED 00:31
+    (15/15 plants): F1 (four dry runs answer no preview), F2 (progress counted as clearings; consult 34 ruling 6.3)
+    and F4 (two chips untested) → fix 1 by a fresh implementer (the first one's context is ~154K), sonnet, high, from
+    00:35 (`acd20c953c5041bd2`) → `fix1-report.md`. F3 accepted (ruling 6.1); F5 needs no action.
   - **Queue** (consult 33; briefs in `.agents/FD-<n>/`): a running stage's next first; then FD-51 (at FD-46's merge)
     > FD-58 (after FD-46 and FD-48) > FD-59 (after FD-58, FD-51) > FD-60 (SEC; after FD-59, FD-121) > FD-62 (after
     all of M4, FD-122 included); then FD-122 (after FD-58, FD-51 and consult 34's re-check) > FD-52 (after FD-51,
@@ -188,7 +189,7 @@ speed, suite speed).
 | FD-53 | Mock eligibility, payer portals and referral network | done | 2026-11-10 09:58 | 2026-11-10 10:40 |
 | FD-54 | Exception engine and eligibility | done | 2026-11-12 06:00 | 2026-11-12 07:27 |
 | FD-55 | Prior authorization: AHCCCS and VA | done | 2026-11-12 22:50 | 2026-11-13 00:30 |
-| FD-56 | Referrals | active | 2026-11-12 23:17 | |
+| FD-56 | Referrals | fix | 2026-11-12 23:17 | |
 | FD-57 | Records requests, unsigned notes, approval queues | done | 2026-11-12 07:28 | 2026-11-12 22:16 |
 | FD-58 | Full Today, Pause all outreach, demo time controls | active | 2026-11-13 00:08 | |
 | FD-59 | ⌘K assistant: search and answers | todo | | |
@@ -241,6 +242,8 @@ speed, suite speed).
   - FD-49 F5 (the open list's `LIMIT 50` comes before the "no reason yet" filter): FD-88, else FD-89.
   - FD-56's refer dialog (a bottom sheet from 768 to 1100 px, not a modal): FD-85, if ruling 6.1 stands.
   - FD-49 F1 and F3: FD-123 (running); FD-55's chips: FD-125.
+  - For consult 35: FD-56's F6 (an unknown query key answers `invalid: body`), and whether a referral's start
+    counts as failed in its live counts.
 
 
 ## Needs you
