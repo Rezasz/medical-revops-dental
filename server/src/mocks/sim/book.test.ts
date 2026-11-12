@@ -27,17 +27,19 @@ const must = <T>(v: T | null | undefined): T => {
 };
 const day = (date: string, at: Date = phoenix(TODAY, '10:00'), d: DentrixDataset = ds) => bookDay(docsOf(d), date, at, TZ);
 
-const ASHTIANI = 'prov_ashtiani';
-const SALES = 'prov_sales';
+const DENTIST = 'prov_ashtiani';
+const HYGIENIST = 'prov_sales';
 
 describe('bookDay', () => {
   it("a day lists each provider's blocks and appointments in time order", () => {
     const view = day(MONDAY);
     expect(view.date).toBe(MONDAY);
     expect(view.now_local).toBeNull(); // not today
+    // The names are the dataset's own (the mock's providers), not typed here.
+    const named = (id: string): string => must(ds.providers.find((p) => p.id === id)).name;
     expect(view.providers.map((p) => [p.id, p.name, p.kind])).toEqual([
-      [ASHTIANI, 'Dr. Ashtiani', 'dentist'],
-      [SALES, 'Erika Sales', 'hygienist'],
+      [DENTIST, named(DENTIST), 'dentist'],
+      [HYGIENIST, named(HYGIENIST), 'hygienist'],
     ]);
 
     // FD-8's template: the dentist's six blocks and the hygienist's three.
@@ -104,7 +106,7 @@ describe('bookDay', () => {
   });
 
   it('assistant and online bookings are tagged', () => {
-    const mondays = ds.appointments.filter((a) => a.date === MONDAY && a.provider_id === ASHTIANI);
+    const mondays = ds.appointments.filter((a) => a.date === MONDAY && a.provider_id === DENTIST);
     const [a, b, c] = [must(mondays[0]), must(mondays[1]), must(mondays[2])];
     const tag = (x: Appointment, booked_by: Appointment['booked_by']): Appointment => ({ ...x, booked_by });
     expect(day(MONDAY).providers).toHaveLength(2);
@@ -147,7 +149,7 @@ describe('bookDay', () => {
     const closed = day(weekend);
     expect(closed.providers.flatMap((p) => p.blocks)).toEqual([]);
     expect(closed.providers.flatMap((p) => p.appointments).length).toBe(ds.appointments.filter((a) => a.date === weekend).length);
-    expect(closed.providers.map((p) => p.id)).toEqual([ASHTIANI, SALES]); // the columns stay
+    expect(closed.providers.map((p) => p.id)).toEqual([DENTIST, HYGIENIST]); // the columns stay
 
     // A weekend inside the window is closed as well.
     const saturday = addDays(TODAY, 4);

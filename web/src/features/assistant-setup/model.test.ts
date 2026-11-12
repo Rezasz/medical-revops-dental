@@ -1,6 +1,8 @@
 import type { PersonaInput, PracticeProfile, SetupCheckView, Weekday } from '@contracts';
 import { describe, expect, it } from 'vitest';
-import { fixLink, hoursErrors, isPastDate, moveItem, personaErrors, QUARTER_HOURS, scoreTone, serverFieldErrors, toE164 } from './model';
+import { ApiError } from '../../lib/api';
+import { fieldLabel, fixLink, hoursErrors, isPastDate, moveItem, personaErrors, QUARTER_HOURS, refusalFor, scoreTone, SECTION_TITLES, serverFieldErrors, toE164 } from './model';
+import { refusal } from './PersonaForm';
 
 // Fixture values only: the server's own limits are tested on the server, these are the page's copy of them.
 const view = (over: Partial<SetupCheckView> = {}): SetupCheckView => ({
@@ -179,5 +181,62 @@ describe('the page\'s helpers', () => {
     expect(isPastDate('2026-11-09', '2026-11-10')).toBe(true);
     expect(isPastDate('2026-11-10', '2026-11-10')).toBe(false);
     expect(isPastDate('2026-12-25', '2026-11-10')).toBe(false);
+  });
+});
+
+// The persona route validates all of its sections at once, so a Save in one section can be refused over another's fields.
+describe('a refusal that names another section', () => {
+  const isWho = (p: string): boolean => /^(name|job|human_name|guidelines)(\.|$)/.test(p);
+  const isGreetings = (p: string): boolean => p.startsWith('greetings.');
+  const held = 'Held by the outbound checks: speaking as a person.';
+
+  it('says what each field is called and which section holds it', () => {
+    expect(SECTION_TITLES).toEqual({ who: 'Who it is', greetings: 'What it says first' });
+    expect(fieldLabel('name')).toEqual({ label: 'Name', section: 'who' });
+    expect(fieldLabel('job')).toEqual({ label: 'Job', section: 'who' });
+    expect(fieldLabel('human_name')).toEqual({ label: 'Human contact', section: 'who' });
+    expect(fieldLabel('guidelines.0')).toEqual({ label: 'Guideline 1', section: 'who' });
+    expect(fieldLabel('guidelines.2')).toEqual({ label: 'Guideline 3', section: 'who' });
+    expect(fieldLabel('greetings.text')).toEqual({ label: 'Text greeting', section: 'greetings' });
+    expect(fieldLabel('greetings.chat')).toEqual({ label: 'Chat greeting', section: 'greetings' });
+    expect(fieldLabel('greetings.after_hours')).toEqual({ label: 'After hours', section: 'greetings' });
+    expect(fieldLabel('languages')).toEqual({ label: 'languages', section: null });
+  });
+
+  it('tells Who that the greetings would no longer pass, and keeps no field of its own', () => {
+    const r = refusalFor({ 'greetings.text': held, 'greetings.chat': held }, isWho);
+    expect(r.fields).toEqual({});
+    expect(r.message).toBe(`Not saved. Text greeting and Chat greeting in \u201CWhat it says first\u201D would no longer pass: ${held}`);
+  });
+
+  it('keeps Greetings\' own fields beside them and says nothing more', () => {
+    const fields = { 'greetings.text': held, 'greetings.chat': 'Say that it is a virtual assistant.' };
+    expect(refusalFor(fields, isGreetings)).toEqual({ fields, message: null });
+  });
+
+  it('keeps the own field of a mixed refusal and gives the message for the other', () => {
+    const r = refusalFor({ human_name: 'Not accepted.', 'greetings.chat': held }, isWho);
+    expect(r.fields).toEqual({ human_name: 'Not accepted.' });
+    expect(r.message).toBe(`Not saved. Chat greeting in \u201CWhat it says first\u201D would no longer pass: ${held}`);
+  });
+
+  it('names the other fields without a section when they are not in one section', () => {
+    expect(refusalFor({ languages: 'Not accepted.' }, isWho)).toEqual({ fields: {}, message: 'Not saved. languages would no longer pass: Not accepted.' });
+    const r = refusalFor({ 'greetings.chat': held, languages: 'Not accepted.' }, isWho);
+    expect(r.message).toBe(`Not saved. Chat greeting and languages would no longer pass: ${held}`);
+  });
+
+  it('joins three labels with commas and a last "and", in the server\'s order', () => {
+    const r = refusalFor({ 'greetings.after_hours': held, 'greetings.text': 'x', 'greetings.chat': 'y' }, isWho);
+    expect(r.message).toBe(`Not saved. After hours, Text greeting and Chat greeting in \u201CWhat it says first\u201D would no longer pass: ${held}`);
+  });
+
+  it('is what the forms show: the live trigger reads in Who, a plain refusal stays plain', () => {
+    const live = new ApiError(422, 'greeting_unsafe', 'greetings.text: impersonation; greetings.chat: impersonation');
+    const r = refusal(live, isWho);
+    expect(r.fields).toEqual({});
+    expect(r.message).toBe(`Not saved. Text greeting and Chat greeting in \u201CWhat it says first\u201D would no longer pass: ${held}`);
+    expect(refusal(live, isGreetings).message).toBeNull();
+    expect(refusal(new ApiError(403, 'forbidden', 'Not allowed.'), isWho)).toEqual({ fields: {}, message: 'Not allowed.' });
   });
 });

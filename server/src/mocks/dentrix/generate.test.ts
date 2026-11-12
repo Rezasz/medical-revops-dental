@@ -8,6 +8,7 @@ import {
   type DentrixDataset,
   type ScheduleBlock,
 } from '../../integrations/contracts/pms.js';
+import { ATLANTIC_STAFF } from '../../seed/atlantic.js';
 import { FIRST_NAMES, LAST_NAMES } from './names.js';
 import { generateDentrixDataset } from './generate.js';
 
@@ -912,7 +913,10 @@ describe('invented names', () => {
   it('lists at least 120 distinct first and last names, none of them the staff', () => {
     expect(new Set(FIRST_NAMES).size).toBeGreaterThanOrEqual(120);
     expect(new Set(LAST_NAMES).size).toBeGreaterThanOrEqual(120);
-    const reserved = ['ashtiani', 'sales', 'benita', 'erika', 'jordan', 'lee', 'dana', 'marisol', 'atlantic'];
+    // The staff's words come from the install seed, so none is typed here to prove the generator leaves it out.
+    const staffWords = [...new Set(ATLANTIC_STAFF.flatMap((m) => [m.first_name, m.last_name]).filter((w) => w !== '' && w !== 'Dr.').map((w) => w.toLowerCase()))];
+    expect(staffWords.length).toBeGreaterThanOrEqual(6);
+    const reserved = [...staffWords, 'dana', 'marisol', 'atlantic'];
     for (const n of [...FIRST_NAMES, ...LAST_NAMES]) {
       expect(n).toMatch(/^[A-Z][a-z]+$/);
       expect(reserved).not.toContain(n.toLowerCase());

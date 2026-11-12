@@ -190,7 +190,7 @@ describe('readReply', () => {
       expect(readReply(yes), yes).toBe('yes');
     }
     for (const no of ['no thanks', 'No', 'nope', 'No gracias', 'no, thanks.', 'NO 🙁']) expect(readReply(no), no).toBe('no');
-    for (const other of ['yes but later?', 'is it with Erika?', '', '👍', 'yes no', 'not yes', 'ok what time', 'STOP', 'si, pero mañana']) {
+    for (const other of ['yes but later?', 'is it with Robin?', '', '👍', 'yes no', 'not yes', 'ok what time', 'STOP', 'si, pero mañana']) {
       expect(readReply(other), other).toBeNull();
     }
   });

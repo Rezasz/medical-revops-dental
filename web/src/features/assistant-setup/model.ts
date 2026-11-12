@@ -94,6 +94,42 @@ export function serverFieldErrors(code: string, message: string): Record<string,
   return out;
 }
 
+export const SECTION_TITLES: Record<'who' | 'greetings', string> = { who: 'Who it is', greetings: 'What it says first' };
+
+const WHO_LABELS: Record<string, string> = { name: 'Name', job: 'Job', human_name: 'Human contact' };
+const GREETING_LABELS: Record<string, string> = { 'greetings.text': 'Text greeting', 'greetings.chat': 'Chat greeting', 'greetings.after_hours': 'After hours' };
+
+/** What the page calls a field the server named by path, and the section that holds it; an unknown path is its own label. */
+export function fieldLabel(path: string): { label: string; section: 'who' | 'greetings' | null } {
+  const who = WHO_LABELS[path];
+  if (who) return { label: who, section: 'who' };
+  const greeting = GREETING_LABELS[path];
+  if (greeting) return { label: greeting, section: 'greetings' };
+  const guideline = /^guidelines\.(\d+)$/.exec(path);
+  if (guideline) return { label: `Guideline ${Number(guideline[1]) + 1}`, section: 'who' };
+  return { label: path, section: null };
+}
+
+const joinLabels = (labels: string[]): string => (labels.length < 2 ? (labels[0] ?? '') : `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`);
+
+/**
+ * A refusal's fields split for one section: the fields `own` accepts stay beside their inputs; the rest belong to a
+ * section on the page that is not showing them (the route checks every section at once), so one message says so.
+ */
+export function refusalFor(fields: Record<string, string>, own: (path: string) => boolean): { fields: Record<string, string>; message: string | null } {
+  const mine: Record<string, string> = {};
+  const others = Object.keys(fields).filter((path) => {
+    if (own(path)) mine[path] = fields[path] as string;
+    return !own(path);
+  });
+  if (others.length === 0) return { fields: mine, message: null };
+  const labelled = others.map(fieldLabel);
+  const sections = new Set(labelled.map((l) => l.section));
+  const section = sections.size === 1 ? [...sections][0] : null;
+  const where = section ? ` in \u201C${SECTION_TITLES[section]}\u201D` : '';
+  return { fields: mine, message: `Not saved. ${joinLabels(labelled.map((l) => l.label))}${where} would no longer pass: ${fields[others[0] as string]}` };
+}
+
 /** `list` with the item at `from` moved one place up (-1) or down (1); unchanged at either end. */
 export function moveItem<T>(list: T[], from: number, direction: -1 | 1): T[] {
   const to = from + direction;

@@ -129,7 +129,7 @@ function prepare(s: Session): void {
 }
 
 type Book = In<'book_appointment'>;
-/** Dr. Ashtiani's operatory 1, tomorrow 09:00-09:30, unless said otherwise. */
+/** the dentist's operatory 1, tomorrow 09:00-09:30, unless said otherwise. */
 const booking = (over: Partial<Book> = {}): Book => ({
   idempotency_key: key(),
   patient_id: 'pat_w001',
@@ -383,22 +383,22 @@ describe('reschedule, cancel and confirm', () => {
   it('a visit in another provider\'s room takes that room\'s time out of availability', async () => {
     const s = await boot();
     prepare(s);
-    const ashtianiRoom = (free: readonly Free[]): Free[] => freeIn(free.filter((f) => f.provider_id === 'prov_ashtiani' && f.operatory_id === 'op_1'), { provider_id: 'nobody', operatory_id: 'op_1' }, '09:50', '11:10');
+    const dentistRoom = (free: readonly Free[]): Free[] => freeIn(free.filter((f) => f.provider_id === 'prov_ashtiani' && f.operatory_id === 'op_1'), { provider_id: 'nobody', operatory_id: 'op_1' }, '09:50', '11:10');
     const before = (await s.call('get_availability', { from: TOMORROW, to: TOMORROW, provider_id: 'prov_ashtiani' })).free;
-    expect(ashtianiRoom(before).length).toBeGreaterThan(0); // the test has teeth: op_1 is free in that window first
+    expect(dentistRoom(before).length).toBeGreaterThan(0); // the test has teeth: op_1 is free in that window first
 
     const { appointment } = await s.call('book_appointment', booking({ provider_id: 'prov_sales', operatory_id: 'op_1', start: '09:50', end: '11:10', patient_id: 'pat_w002' }));
     expect(appointment).toMatchObject({ provider_id: 'prov_sales', operatory_id: 'op_1' });
 
     const after = (await s.call('get_availability', { from: TOMORROW, to: TOMORROW, provider_id: 'prov_ashtiani' })).free;
-    expect(ashtianiRoom(after)).toEqual([]);
+    expect(dentistRoom(after)).toEqual([]);
     // the room is free right up to the visit and right after it
     expect(after.some((f) => f.operatory_id === 'op_1' && f.start === '08:00' && f.end === '09:50')).toBe(true);
     expect(after.some((f) => f.operatory_id === 'op_1' && f.start === '11:10')).toBe(true);
-    // Dr. Ashtiani himself is not booked, but his room is: the same visit moved to the hygiene room frees it
+    // The dentist himself is not booked, but the room is: the same visit moved to the hygiene room frees it
     await s.call('reschedule_appointment', { idempotency_key: key(), appointment_id: appointment.id, date: TOMORROW, start: '09:50', end: '11:10', operatory_id: 'op_hyg' });
     const freed = (await s.call('get_availability', { from: TOMORROW, to: TOMORROW, provider_id: 'prov_ashtiani' })).free;
-    expect(ashtianiRoom(freed).length).toBeGreaterThan(0);
+    expect(dentistRoom(freed).length).toBeGreaterThan(0);
   });
 });
 

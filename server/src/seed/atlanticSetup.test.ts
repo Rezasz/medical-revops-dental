@@ -100,8 +100,8 @@ describe('the Atlantic install setup', () => {
 
     expect(listScenarios(t.db)).toHaveLength(19);
 
-    // The human contact is the staff member FD-6 seeds with this address, pinned once.
-    expect(ATLANTIC_ASSISTANT.human_name).toBe(ATLANTIC_STAFF.find((m) => m.email === 'benita@example.com')!.first_name);
+    // The human contact is the first name of exactly one staff member FD-6 seeds, pinned once.
+    expect(ATLANTIC_STAFF.filter((m) => m.first_name === ATLANTIC_ASSISTANT.human_name)).toHaveLength(1);
     expect(getAssistantSettings(t.db)).toEqual(ATLANTIC_ASSISTANT);
     expect(ATLANTIC_ASSISTANT).toMatchObject({
       name: 'Atlantic Dental virtual assistant',

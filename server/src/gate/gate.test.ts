@@ -515,7 +515,7 @@ describe('the send gate', () => {
     expect(outbound(s.db, id).at(-1)).toMatchObject({ author_kind: 'assistant', delivery: 'blocked', body: 'answer 0' });
 
     // A staff message resets the count.
-    expect(outcomeOf(await sendThroughGate(s.t.deps, { conversationId: id, content: { body: 'Benita here.' }, author: s.staff, kind: 'reply' }))).toBe('sent');
+    expect(outcomeOf(await sendThroughGate(s.t.deps, { conversationId: id, content: { body: 'Robin here.' }, author: s.staff, kind: 'reply' }))).toBe('sent');
     expect(await assistantTurns(id, AI_REPLY_LIMIT)).toEqual(Array(AI_REPLY_LIMIT).fill('sent'));
     expect(await assistantTurns(id, 1)).toEqual(['blocked:reply_cap']);
 

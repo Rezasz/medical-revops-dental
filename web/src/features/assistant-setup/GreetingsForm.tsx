@@ -55,7 +55,7 @@ export function GreetingsForm({ saved, admin, onSaved }: { saved: AssistantSetti
       setServer({});
       onSaved(settings);
     } catch (err) {
-      const r = refusal(err);
+      const r = refusal(err, (p) => p.startsWith('greetings.'));
       setServer(r.fields);
       setFailure(r.message);
     } finally {

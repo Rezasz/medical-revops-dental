@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { tmpDb, type TmpDb } from '../../test/helpers.js';
+import { ATLANTIC_STAFF } from '../seed/atlantic.js';
+import { ATLANTIC_ASSISTANT } from '../seed/atlanticSetup.js';
 import { GUARDRAIL_CARDS } from './guardrails/cards.js';
 import {
   DEFAULT_ASSISTANT_SETTINGS,
@@ -23,7 +25,11 @@ describe('assistant settings', () => {
     const { db } = tmp;
     expect(DEFAULT_ASSISTANT_SETTINGS.human_name).toBe('Dana');
     expect(DEFAULT_ASSISTANT_SETTINGS.languages).toEqual(['en']);
-    expect(JSON.stringify(DEFAULT_ASSISTANT_SETTINGS)).not.toMatch(/Atlantic|Benita|Ashtiani|Erika/);
+    // The install's words come from its seed, so no name is typed here to prove the default leaves it out.
+    const installWords = [...new Set([...ATLANTIC_STAFF.flatMap((m) => [m.first_name, m.last_name]).filter((w) => w !== '' && w !== 'Dr.'), ATLANTIC_ASSISTANT.human_name, 'Atlantic'])];
+    expect(installWords.length).toBeGreaterThanOrEqual(4);
+    const defaults = JSON.stringify(DEFAULT_ASSISTANT_SETTINGS);
+    for (const word of installWords) expect(defaults).not.toContain(word);
     expect(getAssistantSettings(db)).toEqual(DEFAULT_ASSISTANT_SETTINGS);
 
     const mine = { ...DEFAULT_ASSISTANT_SETTINGS, human_name: 'Rosa Vint', languages: ['en', 'es'] as ('en' | 'es')[] };

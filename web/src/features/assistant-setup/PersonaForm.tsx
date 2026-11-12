@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { ApiError, errorMessage } from '../../lib/api';
 import { Button, Field, Notice } from '../../ui';
 import { savePersona } from './api';
-import { moveItem, personaErrors, serverFieldErrors } from './model';
+import { moveItem, personaErrors, refusalFor, serverFieldErrors } from './model';
 
 /** One step card of the page (design 23): the step number and what it is for on the left, its fields on the right. */
 export function SetupSection({ id, step, title, sub, children }: { id: string; step: string; title: string; sub: string; children: ReactNode }) {
@@ -47,11 +47,14 @@ export function useDraft<T>(saved: T): { draft: T; setDraft: (next: T) => void; 
   return { draft, setDraft, dirty: JSON.stringify(draft) !== key, reset: setDraft };
 }
 
-/** The refusal's text beside its fields: field messages when the server named some, the plain message when not. */
-export function refusal(err: unknown): { fields: Record<string, string>; message: string | null } {
+/**
+ * The refusal's text beside its fields: the fields of this section's own, a message for fields of another section (the
+ * route checks every section at once), and the plain message when the server named no field.
+ */
+export function refusal(err: unknown, own: (path: string) => boolean): { fields: Record<string, string>; message: string | null } {
   if (err instanceof ApiError) {
     const fields = serverFieldErrors(err.code, err.message);
-    if (Object.keys(fields).length > 0) return { fields, message: null };
+    if (Object.keys(fields).length > 0) return refusalFor(fields, own);
   }
   return { fields: {}, message: errorMessage(err) };
 }
@@ -89,7 +92,7 @@ export function PersonaForm({ saved, admin, onSaved }: { saved: AssistantSetting
       setServer({});
       onSaved(settings);
     } catch (err) {
-      const r = refusal(err);
+      const r = refusal(err, (p) => WHO_FIELDS.test(p));
       setServer(r.fields);
       setFailure(r.message);
     } finally {
