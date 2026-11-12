@@ -287,6 +287,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-94 | Macros | M3b | std | FD-41 | 021 |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | M4 | SEC | FD-36, FD-109 | 022 |
 | FD-119 | Workflow keys with no free text; an opted-out channel falls to the other | M4 | SEC | FD-44 | — |
+| FD-120 | Enrolment admits one run per patient per workflow in a tick; FD-93's two test titles | M4 | std | FD-119 | — |
 | FD-45 | Workflows pages with live diagrams | M4 | std | FD-44 | — |
 | FD-46 | Cadence editor (blank or copy, code-defined audiences) and runs view | M4 | std | FD-45, FD-119 | — |
 | FD-47 | Recall workflow (call steps fall back to SMS) | M4 | std | FD-44 | — |
@@ -294,7 +295,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-49 | Treatment follow-up with reasons | M4 | std | FD-45, FD-47 | 023 |
 | FD-50 | Balance reminders | M4 | std | FD-47 | — |
 | FD-51 | Report engine and the morning huddle | M4 | std | FD-46, FD-54 | 025 |
-| FD-52 | Treatment list, AR aging and weekly summary | M4 | std | FD-51 | — |
+| FD-52 | Treatment list, AR aging and weekly summary | M4 | std | FD-51, FD-49, FD-50 | — |
 | FD-53 | Mock eligibility, payer portals and referral network | M4 | std | FD-7, FD-9 | — |
 | FD-54 | Exception engine and eligibility (server; its web half is FD-118) | M4 | std | FD-44, FD-53 | 024 |
 | FD-118 | Exception card, action form and workflow diagram (FD-54's web half) | M4 | std | FD-45, FD-54 | — |
@@ -305,7 +306,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-59 | ⌘K assistant: search and answers | M4 | std | FD-58 | — |
 | FD-60 | ⌘K proposals that run only after OK | M4 | SEC | FD-59 | 026 |
 | FD-61 | Reactivation, no-show and speed-to-lead workflows | M4 | std | FD-47 | — |
-| FD-62 | Demo 2 flows end to end; milestone gate | M4 | std | FD-48, FD-49, FD-50, FD-52, FD-55, FD-56, FD-60, FD-61 | — |
+| FD-62 | Demo 2 flows end to end; milestone gate | M4 | std | FD-48, FD-49, FD-50, FD-52, FD-55, FD-56, FD-60, FD-61, FD-120 | — |
 | FD-63 | Mock voice provider and call simulator | M6 | std | FD-62 | — |
 | FD-64 | Voice triage and call records | M6 | SEC | FD-63 | 027 |
 | FD-65 | Calls page and mobile call sheet | M6 | std | FD-64 | — |
@@ -9120,13 +9121,35 @@ FD-26: `OpsDetails.tsx`; FD-45: `patterns.ts`, `LiveDiagram.tsx`, `NodeDrawer.ts
 where the thread reads "3:47 PM" (FD-26's review, m5). FD-54 decides that format, with `ops_type` and the created
 time (PM consult 4, Q3).
 
+### FD-120 · Enrolment admits one run per patient per workflow in a tick; FD-93's two test titles
+
+**Risk:** std · **Depends on:** FD-119 · **Migration:** none · (PM consult 30, from FD-61's report)
+
+**Task.** FD-44's enrolment rule "no active run of the same kind" is checked against stored runs before the tick
+inserts any, so two members of one patient (two missed visits, two open treatment plans) both start in one tick.
+After `enrolment()` sorts `eligible` by rank then subject, the first member per non-null `patient_id` keeps the
+run; each later one leaves `eligible` and counts under `in_other_run`. Members with a null `patient_id` are never
+folded. The tick, the preview and the live counts share `enrolment()`. Nothing else in the engine changes. Also
+retitle two tests in `assistant/guardrails/detect.test.ts` (FD-93 re-review 2, m1), strings only.
+
+**Files.** Modify `server/src/workflows/cadence.ts` (`enrolment()` only) and `cadence.test.ts`;
+`server/src/assistant/guardrails/detect.test.ts` (two `it` titles).
+
+**Acceptance tests** (`cadence.test.ts`, real database, frozen clock):
+- › "two members of one patient in one tick start one run, the better ranked; the other counts in_other_run";
+- › "the other member stays out while that run is active";
+- › "members with no patient are never folded; two patients both start".
+The review runs `plants/workflows.plants.json` too.
+
 ### FD-51 · Report engine and the morning huddle
 
 **Risk:** std · **Depends on:** FD-46, FD-54 · **Migration:** `025_report_runs.sql` · **Also** (PM consult 29):
 FD-44's `checkSettings` becomes key-aware and db-aware (`PatternEngine.settingsFor?(key, db)`, used before
 `settings`; the exception engine's returns its check's own schema, with `team_key` an existing team; FD-54's
 review m5), and `claimDaily` is reached without a static import cycle (a dynamic import as FD-54's engine does,
-or its own module; consult 30 picks).
+or its own module; consult 30 picked its own module, `workflows/daily.ts` with `releaseDaily`, re-exported by
+`scheduler.ts`). `checkSettings` takes the workflow key (`opts.key`), so a pattern-3 or -4 copy, whose new key no
+check or kind has, is refused `invalid_settings` (PM consult 30).
 
 **Task.** The pattern-4 engine (spec §6.5 "Daily report": a schedule, a read-only report kind in code, ranking and
 flags, delivery to a Today card and push, an audience; no way to contact a patient) and its first report, the 07:00
@@ -9162,7 +9185,7 @@ UNIQUE (workflow_key, day))`; index `(workflow_key, day DESC)`.
 ```ts
 // contracts/dailyReports.ts
 export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat';
-export interface ReportSettings { team_key: string; at: LocalTime /* quarter hours 05:00–09:00 */; days: Weekday[]; push: 'on' | 'off' }
+export interface ReportSettings { team_key: string | null /* null exactly for an admins kind; PM consult 30 */; at: LocalTime /* quarter hours 05:00–09:00, and 19:00–23:45 for an evening kind */; days: Weekday[]; push: 'on' | 'off' }
 export interface VisitRef { appointment_id: string; start: LocalTime; patient_id: string; patient_name: string | null;
   type_label: string; provider_name: string | null }
 export interface HuddleGap { provider_id: string; provider_name: string | null; block_kind: BlockKind; start: LocalTime; end: LocalTime;
@@ -9185,7 +9208,7 @@ export interface DailyReportsApi {
 export const DAILY_REPORTS_ROUTES: readonly (keyof DailyReportsApi)[];
 // contracts/workflows.ts: PatternLive gains | { pattern: 'report'; report: ReportLive }
 // dailyReports/types.ts
-export interface ReportKind<B = unknown> { key: string /* = the workflow key */; label: string; audience: 'team' | 'admins';
+export interface ReportKind<B = unknown> { key: string /* = the workflow key */; label: string; audience: 'team' | 'admins'; evening?: true /* PM consult 30 */;
   build(deps: AppDeps, now: Date, signal: AbortSignal): Promise<{ body: B; sources: { id: string; label: string; ok: boolean }[] }>;
   named(db: Db, body: B): B;                       // fills names from the mirror at read time
   pushLine(body: B): string }                      // counts only: "6 unconfirmed · 3 insurance unverified · 2h 10m open"
@@ -9198,7 +9221,8 @@ export function reportLive(db: Db, wf: WorkflowRecord<ReportSettings>, now: Date
 
 **Rules.**
 - **Who.** Any signed-in user reads a report whose kind's audience is `team`; an `admins` report (FD-52's weekly
-  summary) is admin only (403). "Prepare now" is admin only and audited `workflow.run_now` [`key`] (FD-54's action).
+  summary) is admin only (403). "Prepare now" is admin only and audited `workflow.run_now` [`key`] (FD-54's action);
+  an `off` workflow answers 409 `state`, as FD-54's "Check now" (PM consult 30).
   Settings and on/off are FD-44's admin routes; the params here are `team_key` (the teams), `at` (quarter hours
   05:00–09:00, and 19:00–23:45 for the nightly kinds FD-52 adds), `days` and `push`.
 - **Engine.** For each `on` report workflow, on a day in `days` that the practice opens (FD-3's hours; holidays skip):
@@ -9619,7 +9643,7 @@ FD-23: `addBusinessDays`; FD-14: `conversation_events`.
 
 ### FD-52 · Treatment list, AR aging and weekly summary
 
-**Risk:** std · **Depends on:** FD-51 · **Migration:** none
+**Risk:** std · **Depends on:** FD-51, FD-49, FD-50 (`treatmentFunnel`, `treatment_reasons`, `BUCKETS`; PM consult 30) · **Migration:** none
 
 **Task.** Three more report kinds on FD-51's engine (spec §6.5 pattern-4 seeds): the **Treatment list** (nightly, by
 priority, Front Office), **AR aging** (nightly, Billing) and the **Weekly executive summary** (Monday 07:30, admins, a
@@ -9762,6 +9786,11 @@ assistant, callbacks and open chair time. This task adds:
   - `web/src/lib/api.ts` (read the header into `clock.ts`) and `web/src/lib/format.ts` (`practiceToday()` defaults to
     the server's time; HANDOFF follow-up "Web practiceToday() uses the browser clock").
   - `test/access.ts`: two lines.
+  - (PM consult 30) FD-45's `web/src/features/workflows/index.tsx`: the list header's "Play the night →" link
+    (admins, fictional data) to Recall's page; `.gitattributes` lines for `today/engines.ts` and
+    `features/today/quick.ts`; `today/queries.ts` `reasonOf`: while FD-115's `hasOpenEmergency` holds, the reason
+    is the unanswered emergency hand-off's label, never a later hand-off's; FD-51's `demo_night` if FD-51 left it
+    unwired.
 
 **Interfaces produced.**
 ```ts
@@ -10251,7 +10280,7 @@ FD-27's plant runner.
 
 ### FD-62 · Demo 2 flows end to end; milestone gate
 
-**Risk:** std · **Depends on:** FD-48, FD-49, FD-50, FD-52, FD-55, FD-56, FD-60, FD-61 · **Migration:** none
+**Risk:** std · **Depends on:** FD-48, FD-49, FD-50, FD-52, FD-55, FD-56, FD-60, FD-61, FD-120 · **Migration:** none
 
 **Task.** Prove Demo 2 (spec §11 "Demo moments": after "Play the night", Today opens "Good morning, Benita — 3 items
 need you" — a crown financing question, a VA authorization, an unsigned note) on the composed app, prove the rest of M4
