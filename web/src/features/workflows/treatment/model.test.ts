@@ -1,6 +1,6 @@
 import { TREATMENT_REASONS, type TreatmentFunnel, type TreatmentOpenItem } from '@contracts';
 import { describe, expect, it } from 'vitest';
-import { acceptanceLine, dateBounds, dateProblem, DAYS_OPTIONS, funnelBars, needsDate, practiceDay, PRIORITY_OPTIONS, reasonChips, REASON_OPTIONS, saveBody, waitingRows } from './model';
+import { acceptanceLine, attemptSave, dateBounds, dateProblem, DAYS_OPTIONS, funnelBars, needsDate, NEW_ROW, practiceDay, PRIORITY_OPTIONS, reasonChips, REASON_OPTIONS, rowReducer, rowView, saveBody, waitingRows, type RowAction, type RowState } from './model';
 
 const funnel = (counts: number[], reasons: TreatmentFunnel['reasons'] = {}): TreatmentFunnel => ({
   days: 90,
@@ -113,5 +113,74 @@ describe('recording a reason', () => {
     const rows = [item({ patient_id: 'a' }), item({ patient_id: 'b', reason: 'cost', reason_at: '2026-11-10T17:00:00.000Z' }), item({ patient_id: 'c' }), item({ patient_id: 'd', run_id: null })];
     expect(waitingRows(rows).map((r) => r.patient_id)).toEqual(['a', 'c', 'd']);
     expect(waitingRows([])).toEqual([]);
+  });
+});
+
+// FD-123: the row's state is a pure reducer, so what the panel shows and posts is tested without a browser.
+describe('a waiting row', () => {
+  const run = (...actions: RowAction[]): RowState => actions.reduce(rowReducer, NEW_ROW);
+  const choose = (reason: string): RowAction => ({ type: 'reason', reason });
+  const type = (date: string): RowAction => ({ type: 'date', date });
+
+  it('starts with nothing chosen: no date field, Save off', () => {
+    expect(NEW_ROW).toEqual({ reason: '', date: '', problem: null });
+    expect(rowView(NEW_ROW, LATE)).toEqual({ showDate: false, hint: undefined, problem: null, canSave: false });
+  });
+
+  it('shows the date field for family and wait only, with the dates the server accepts as its hint', () => {
+    for (const reason of ['cost', 'fear', 'timing', 'insurance', 'second_opinion']) {
+      expect(rowView(run(choose(reason)), LATE), reason).toEqual({ showDate: false, hint: undefined, problem: null, canSave: true });
+    }
+    expect(rowView(run(choose('spouse')), LATE)).toEqual({ showDate: true, hint: '2026-11-11 to 2027-02-08', problem: null, canSave: true });
+    expect(rowView(run(choose('wait')), LATE)).toEqual({ showDate: true, hint: '2026-11-11 to 2027-11-10', problem: null, canSave: true });
+  });
+
+  it('a bad date shows its problem and posts nothing', () => {
+    const bad: [string, string, string][] = [
+      ['spouse', '', 'Pick the date to follow up on.'],
+      ['spouse', 'next week', 'Pick the date to follow up on.'],
+      ['spouse', '2026-11-10', 'Pick a date after today.'],
+      ['spouse', '2027-02-09', 'Pick a date up to 90 days ahead.'],
+      ['wait', '2027-11-11', 'Pick a date up to 365 days ahead.'],
+      ['wait', '', 'Pick the date to follow up on.'],
+    ];
+    for (const [reason, date, problem] of bad) {
+      expect(attemptSave(run(choose(reason), type(date)), item(), LATE), `${reason} ${date}`).toEqual({ body: null, problem });
+    }
+    // The problem is then part of the row, and typing another reason takes it away.
+    const shown = rowReducer(run(choose('spouse'), type('2027-02-09')), { type: 'problem', problem: 'Pick a date up to 90 days ahead.' });
+    expect(rowView(shown, LATE).problem).toBe('Pick a date up to 90 days ahead.');
+    expect(rowView(rowReducer(shown, choose('wait')), LATE).problem).toBeNull();
+  });
+
+  it('a good date posts, for family at 90 days and for wait at 365, and for tomorrow', () => {
+    expect(attemptSave(run(choose('spouse'), type('2027-02-08')), item(), LATE)).toEqual({ body: { patient_id: 'pat_1', plan_id: 'plan_1', reason: 'spouse', follow_up_on: '2027-02-08' }, problem: null });
+    expect(attemptSave(run(choose('wait'), type('2027-11-10')), item(), LATE)).toEqual({ body: { patient_id: 'pat_1', plan_id: 'plan_1', reason: 'wait', follow_up_on: '2027-11-10' }, problem: null });
+    expect(attemptSave(run(choose('spouse'), type('2026-11-11')), item(), LATE).body).toMatchObject({ reason: 'spouse', follow_up_on: '2026-11-11' });
+    // The same date is a problem for family one day past its limit, and fine for wait.
+    expect(attemptSave(run(choose('spouse'), type('2027-02-09')), item(), LATE).body).toBeNull();
+    expect(attemptSave(run(choose('wait'), type('2027-02-09')), item(), LATE).body).toMatchObject({ follow_up_on: '2027-02-09' });
+  });
+
+  it('a reason with no date posts the reason alone; no reason posts nothing and says nothing', () => {
+    for (const reason of ['cost', 'fear', 'timing', 'insurance', 'second_opinion']) {
+      expect(attemptSave(run(choose(reason)), item(), LATE), reason).toEqual({ body: { patient_id: 'pat_1', plan_id: 'plan_1', reason }, problem: null });
+    }
+    expect(attemptSave(NEW_ROW, item(), LATE)).toEqual({ body: null, problem: null });
+  });
+
+  it('choosing another reason clears a date that no longer applies, and keeps one that does', () => {
+    const typed = run(choose('wait'), type('2027-06-01'));
+    expect(typed.date).toBe('2027-06-01');
+    const cost = rowReducer(typed, choose('cost'));
+    expect(cost).toEqual({ reason: 'cost', date: '', problem: null });
+    // Nothing of the old date is posted, and choosing wait again does not bring it back.
+    expect(attemptSave(cost, item(), LATE).body).toEqual({ patient_id: 'pat_1', plan_id: 'plan_1', reason: 'cost' });
+    expect(rowReducer(cost, choose('wait')).date).toBe('');
+    // Family to wait: still a date reason, so the date stays (the limit differs and is checked on save).
+    expect(rowReducer(typed, choose('spouse')).date).toBe('2027-06-01');
+    expect(attemptSave(rowReducer(typed, choose('spouse')), item(), LATE)).toEqual({ body: null, problem: 'Pick a date up to 90 days ahead.' });
+    // Back to the empty choice: the date goes too.
+    expect(rowReducer(typed, choose('')).date).toBe('');
   });
 });

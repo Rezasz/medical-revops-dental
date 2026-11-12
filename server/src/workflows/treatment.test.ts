@@ -253,15 +253,15 @@ describe('the Treatment follow-up workflow on the mocks', () => {
     expect(sentRanks[0]).toBe(0);
   });
 
-  /** The first tick sends s2; the patient answers that her husband should be asked, and the assistant records family with a date `days` on. */
-  async function spouseReplies(days: number) {
+  /** The first tick sends s2; the patient says `text`, and the assistant records `reason` with a date `days` on. */
+  async function patientHolds(reason: 'spouse' | 'wait', days: number, text: string) {
     const r = await rig();
     const p = onlyMember(r.db);
     const date = addDays(TODAY, days);
     let seen: Record<string, unknown> | undefined;
     r.deps.chatModel = scripted({
       loop: [
-        () => call('record_treatment_reason', { reason: 'spouse', follow_up_on: date }),
+        () => call('record_treatment_reason', { reason, follow_up_on: date }),
         (req) => {
           seen = lastTool(req).value;
           return say('Of course. We will check in with you then.');
@@ -273,17 +273,17 @@ describe('the Treatment follow-up workflow on the mocks', () => {
     expect(sentTo(r, p.phone)).toEqual([textFor('s2', p.first_name)]);
     expect(runOf(r, p.id)).toMatchObject({ state: 'active', last_step_id: 's2', next_step_id: 's3', audience_ref: `plan:${p.plan_id}` });
 
-    const { conversation, turn } = await patientReplies(r, p, 'My husband wants to talk it over, can you text me later?');
+    const { conversation, turn } = await patientReplies(r, p, text);
     expect(turn.outcome).toBe('replied');
     expect(turn.steps.find((s) => s.kind === 'classified')?.detail).toMatchObject({ scenario_key: null, hint: 'workflow' });
     expect(turn.steps.find((s) => s.kind === 'policy')?.detail).toEqual({ policy: 'auto', scenario_key: 'treatment_followup', via: 'wf:treatment_followup' });
 
     // The reason is one row, the assistant's, on the run's plan; the action's answer says what happens next.
     const run = runOf(r, p.id) as { id: number };
-    expect(reasonsOf(r, p.id)).toEqual([{ reason: 'spouse', follow_up_on: date, source: 'assistant', actor_kind: 'assistant', plan_id: p.plan_id, run_id: run.id }]);
-    expect(seen).toMatchObject({ reason: 'spouse', next: 'defer' });
-    expect(listEvents(r.db, conversation).filter((e) => e.type === 'treatment_reason').map((e) => [e.actor_kind, e.detail])).toEqual([['assistant', { reason: 'spouse' }]]);
-    // No task: family is the patient's to answer, not a team's.
+    expect(reasonsOf(r, p.id)).toEqual([{ reason, follow_up_on: date, source: 'assistant', actor_kind: 'assistant', plan_id: p.plan_id, run_id: run.id }]);
+    expect(seen).toMatchObject({ reason, next: 'defer' });
+    expect(listEvents(r.db, conversation).filter((e) => e.type === 'treatment_reason').map((e) => [e.actor_kind, e.detail])).toEqual([['assistant', { reason }]]);
+    // No task: a held date is the patient's to answer, not a team's.
     expect(r.db.prepare("SELECT COUNT(*) FROM conversations WHERE ops_type = 'treatment_reason'").pluck().get()).toBe(0);
     // The run waits for the date at 10:00 practice time (17:00 UTC; Phoenix has no daylight saving).
     expect(runOf(r, p.id)).toMatchObject({ state: 'active', next_due_at: `${date}T17:00:00.000Z` });
@@ -292,21 +292,22 @@ describe('the Treatment follow-up workflow on the mocks', () => {
     return { r, p, date, before: sentTo(r, p.phone).length };
   }
 
-  it('a reply that the husband wants to talk it over records family through the assistant, and the next step waits for Friday', async () => {
+  const FRIDAY = 'My husband wants to talk it over, can you text me Friday?';
+
+  // FD-123: a deferral is the patient's own date; the quiet gap and the stale rule do not move it (spec §6.6).
+  it('a reply "My husband wants to talk it over, can you text me Friday?" records spouse through the assistant and the next step waits until Friday 10:00', async () => {
     // Friday 2026-11-13 is 3 days on; the day 14 step is not overdue then, so it goes out on the date, once.
-    const { r, p, before } = await spouseReplies(3);
+    const { r, p, before } = await patientHolds('spouse', 3, FRIDAY);
+    // The reply came at 11:00 Tuesday; the quiet gap (reply + 3 days = 11:00 Friday) does not push the held step.
+    expect(runOf(r, p.id)).toMatchObject({ next_step_id: 's3', next_due_at: '2026-11-13T17:00:00.000Z' });
     for (const d of [1, 2]) {
       moveTo(r.db, d * DAY);
       await tick(r);
     }
-    expect(sentTo(r, p.phone)).toHaveLength(before);
-    // The engine's quiet period after a reply (3 days from the reply, which came at 11:00) outlasts the deferral's 10:00 by
-    // an hour, so Friday's step goes out at 11:00, not 10:00 (the report's finding): never before either.
-    moveTo(r.db, 3 * DAY);
+    moveTo(r.db, 3 * DAY - 60 * 60_000); // Friday 09:00
     await tick(r);
     expect(sentTo(r, p.phone)).toHaveLength(before);
-    expect(runOf(r, p.id)).toMatchObject({ next_step_id: 's3', next_due_at: '2026-11-13T18:00:00.000Z' });
-    moveTo(r.db, 3 * DAY + 60 * 60_000);
+    moveTo(r.db, 3 * DAY); // Friday 10:00
     await tick(r);
     expect(sentTo(r, p.phone).slice(before)).toEqual([textFor('s3', p.first_name)]);
     expect(stepRows(r, p.id).map((x) => [x.step_id, x.outcome])).toEqual([['s2', 'sent'], ['s3', 'sent']]);
@@ -314,23 +315,84 @@ describe('the Treatment follow-up workflow on the mocks', () => {
     expect(sentTo(r, p.phone)).toHaveLength(before + 1);
   });
 
-  it('a long deferral waits for its date too: the overdue step is skipped as stale and the next one is sent once', async () => {
-    const { r, p, before } = await spouseReplies(21);
+  it('a family date one day ahead sends on that date at 10:00', async () => {
+    const { r, p, before } = await patientHolds('spouse', 1, 'My husband wants to talk it over, can you text me tomorrow?');
+    // Not pushed to reply + 3 days.
+    expect(runOf(r, p.id)).toMatchObject({ next_step_id: 's3', next_due_at: '2026-11-11T17:00:00.000Z' });
+    moveTo(r.db, DAY - 60 * 60_000); // Wednesday 09:00
+    await tick(r);
+    expect(sentTo(r, p.phone)).toHaveLength(before);
+    moveTo(r.db, DAY);
+    await tick(r);
+    expect(sentTo(r, p.phone).slice(before)).toEqual([textFor('s3', p.first_name)]);
+    await tick(r);
+    expect(sentTo(r, p.phone)).toHaveLength(before + 1);
+  });
+
+  it('a 21-day deferral sends the held step on its date, then the next by the usual gap', async () => {
+    const { r, p, before } = await patientHolds('spouse', 21, 'My husband wants to talk it over, can you text me in three weeks?');
     for (const d of [7, 14, 20]) {
       moveTo(r.db, d * DAY);
       await tick(r);
     }
     expect(sentTo(r, p.phone)).toHaveLength(before);
-    moveTo(r.db, 21 * DAY);
+    moveTo(r.db, 21 * DAY); // Tuesday 2026-12-01 10:00
     await tick(r);
-    // The day 14 step is long overdue by now, so the engine skips it as stale; the next tick sends the day 30 reminder, once.
-    expect(sentTo(r, p.phone)).toHaveLength(before);
+    // The held step goes out on its date: it is not skipped as stale for having waited, and the day 30 reminder is not sent in its place.
+    expect(sentTo(r, p.phone).slice(before)).toEqual([textFor('s3', p.first_name)]);
+    expect(stepRows(r, p.id).map((x) => [x.step_id, x.outcome])).toEqual([['s2', 'sent'], ['s3', 'sent']]);
+    // Then the engine's usual rule (no new spacing): s4's own day was 2026-11-30, so it is due the last send + 3 days.
+    expect(runOf(r, p.id)).toMatchObject({ next_step_id: 's4', next_due_at: '2026-12-04T17:00:00.000Z' });
     await tick(r);
-    expect(sentTo(r, p.phone).slice(before)).toEqual([textFor('s4', p.first_name)]);
-    expect(stepRows(r, p.id).map((x) => [x.step_id, x.outcome])).toEqual([['s2', 'sent'], ['s3', 'skipped'], ['s4', 'sent']]);
+    moveTo(r.db, 24 * DAY - 60 * 60_000);
     await tick(r);
     expect(sentTo(r, p.phone)).toHaveLength(before + 1);
+    moveTo(r.db, 24 * DAY); // Friday 2026-12-04 10:00
+    await tick(r);
+    expect(sentTo(r, p.phone).slice(before)).toEqual([textFor('s3', p.first_name), textFor('s4', p.first_name)]);
+    expect(stepRows(r, p.id).map((x) => [x.step_id, x.outcome])).toEqual([['s2', 'sent'], ['s3', 'sent'], ['s4', 'sent']]);
+    await tick(r);
+    expect(sentTo(r, p.phone)).toHaveLength(before + 2);
   });
+
+  it.each([
+    ['wait', 120, 'on 2027-03-10', 'Can you text me in March, I want to wait?'],
+    ['wait', 365, 'on 2027-11-10', 'I want to wait a year, can you text me then?'],
+    ['spouse', 89, 'on Sunday 2027-02-07, at the send window that opens next', 'My husband wants to talk it over, can you text me in three months?'],
+  ] as const)(
+    'a wait of 120 or 365 days, or a family date 89 days ahead, sends the held step on its date; the run is not exhausted and no Front Office task opens before then (%s, %i days %s)',
+    async (reason, days, _when, text) => {
+      const { r, p, date, before } = await patientHolds(reason, days, text);
+      const held = `${date}T17:00:00.000Z`;
+      expect(runOf(r, p.id)).toMatchObject({ state: 'active', next_step_id: 's3', next_due_at: held });
+      const exhaustedTasks = (): unknown =>
+        r.db.prepare("SELECT COUNT(*) FROM conversations WHERE kind = 'operations' AND ops_ref = ?").pluck().get(`wf:${(runOf(r, p.id) as { id: number }).id}:exhausted`);
+      // Ordinary ticks all the way to the day before: nothing is skipped, nothing is sent, nothing is opened.
+      for (const d of [30, 60, days - 1]) {
+        moveTo(r.db, d * DAY);
+        await tick(r);
+      }
+      expect(sentTo(r, p.phone)).toHaveLength(before);
+      expect(stepRows(r, p.id).map((x) => [x.step_id, x.outcome])).toEqual([['s2', 'sent']]);
+      expect(runOf(r, p.id)).toMatchObject({ state: 'active', exit_reason: null, next_step_id: 's3', next_due_at: held });
+      expect(exhaustedTasks()).toBe(0);
+      // The held date: s3 goes out, once, and the run is still going.
+      moveTo(r.db, days * DAY);
+      await tick(r);
+      if (localParts(now(), PRACTICE_TIME_ZONE).weekday === 'sun') {
+        // Sundays are outside the send window (spec §6.3): the held step waits for Monday 08:00, and is still not stale.
+        expect(sentTo(r, p.phone)).toHaveLength(before);
+        moveTo(r.db, days * DAY + 22 * 60 * 60_000); // Monday 08:00
+        await tick(r);
+      }
+      expect(sentTo(r, p.phone).slice(before)).toEqual([textFor('s3', p.first_name)]);
+      expect(stepRows(r, p.id).map((x) => [x.step_id, x.outcome])).toEqual([['s2', 'sent'], ['s3', 'sent']]);
+      expect(runOf(r, p.id)).toMatchObject({ state: 'active', exit_reason: null, next_step_id: 's4' });
+      expect(exhaustedTasks()).toBe(0);
+      await tick(r);
+      expect(sentTo(r, p.phone)).toHaveLength(before + 1);
+    },
+  );
 
   it('"it is not in my budget" hands the patient to Billing with one task and ends the run handed_off; no step goes out after', async () => {
     const r = await rig();

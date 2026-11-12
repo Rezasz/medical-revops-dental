@@ -4,7 +4,7 @@ import type { CadenceSettings } from '../contracts.js';
 import { openPatientConversation, recordInbound } from '../conversations/core.js';
 import { openDb, type Db } from '../db/index.js';
 import { setClockForTests } from '../lib/clock.js';
-import { checkRunExits, claimDue, getRun, startRun } from './runs.js';
+import { checkRunExits, claimDue, deferRun, getRun, pauseRun, startRun } from './runs.js';
 import { insertWorkflow } from './store.js';
 import type { AudienceMember, WorkflowRecord } from './types.js';
 
@@ -109,6 +109,80 @@ describe('workflow runs', () => {
     expect(rows[5]?.replied_at).toBeNull();
   });
 
+  // FD-123: a deferral is the patient's own date, so a reply before it does not push it (spec §6.6).
+  it('a deferred step is due at exactly its date: an earlier reply does not push it, a later reply does', () => {
+    setClockForTests(() => clockMs);
+    clockMs = T0;
+    t = tmpDb();
+    const db = t.db;
+    const aud = testAudience();
+    const ids = ['p_fri', 'p_tom', 'p_late'];
+    ids.forEach((id, i) => addCrmPatient(db, { id, phone: `+160255502${String(10 + i)}` }));
+    const wf = cadence(db, 'wf_hold', testCadence({ exit_on: ['booked'] }));
+    const run = Object.fromEntries(ids.map((id) => [id, enrol(db, wf, id)]));
+    db.prepare('UPDATE workflow_runs SET last_sent_at = ?').run(new Date(T0).toISOString());
+    tick(3_600_000); // Tuesday 11:00: each patient replies
+    for (const id of ids) {
+      const phone = db.prepare('SELECT phone FROM crm_patients WHERE id = ?').pluck().get(id) as string;
+      openPatientConversation(db, { channel: 'sms', address: phone, patient_id: id }, { kind: 'system' });
+      recordInbound(db, { channel: 'sms', address: phone, body: 'Text me later' });
+    }
+    const replyAt = new Date(clockMs).toISOString();
+    const friday = new Date('2026-11-13T17:00:00.000Z');
+    const wednesday = new Date('2026-11-11T17:00:00.000Z');
+    deferRun(db, run.p_fri as number, friday, 'family', { kind: 'system' });
+    deferRun(db, run.p_tom as number, wednesday, 'family', { kind: 'system' });
+    deferRun(db, run.p_late as number, friday, 'family', { kind: 'system' });
+    tick(60_000);
+    // The reply came before the deferral: Friday goes at 10:00, not at reply + 3 days; a date 1 day away is not pushed to day 3.
+    expect(checkRunExits(db, wf, aud, run.p_fri as number, new Date(clockMs))).toBe('active');
+    expect(checkRunExits(db, wf, aud, run.p_tom as number, new Date(clockMs))).toBe('active');
+    expect(getRun(db, run.p_fri as number)?.next_due_at).toBe(friday.toISOString());
+    expect(getRun(db, run.p_tom as number)?.next_due_at).toBe(wednesday.toISOString());
+    // The deferral marks that reply as already counted.
+    expect(getRun(db, run.p_fri as number)?.replied_at).toBe(replyAt);
+    // A repeat check changes nothing.
+    checkRunExits(db, wf, aud, run.p_fri as number, new Date(clockMs));
+    expect(getRun(db, run.p_fri as number)?.next_due_at).toBe(friday.toISOString());
+
+    // A reply after the deferral starts the quiet gap, as any reply does.
+    tick(86_400_000); // Wednesday 11:00
+    const phone = db.prepare('SELECT phone FROM crm_patients WHERE id = ?').pluck().get('p_late') as string;
+    recordInbound(db, { channel: 'sms', address: phone, body: 'Actually, Saturday' });
+    const laterReply = new Date(clockMs).toISOString();
+    checkRunExits(db, wf, aud, run.p_late as number, new Date(clockMs));
+    const late = getRun(db, run.p_late as number);
+    expect(late?.replied_at).toBe(laterReply);
+    expect(late?.next_due_at).toBe(new Date(Date.parse(laterReply) + 3 * 86_400_000).toISOString());
+    // The deferred run that heard nothing more stays on its date.
+    checkRunExits(db, wf, aud, run.p_fri as number, new Date(clockMs));
+    expect(getRun(db, run.p_fri as number)?.next_due_at).toBe(friday.toISOString());
+  });
+
+  it('a deferral by staff with no reply leaves the run not replied', () => {
+    setClockForTests(() => clockMs);
+    clockMs = T0;
+    t = tmpDb();
+    const db = t.db;
+    addCrmPatient(db, { id: 'p_staff', phone: '+16025550241' });
+    addCrmPatient(db, { id: 'p_old', phone: '+16025550242' });
+    const wf = cadence(db, 'wf_staff', testCadence());
+    const staff = enrol(db, wf, 'p_staff');
+    const old = enrol(db, wf, 'p_old');
+    // p_old wrote before the run's last send: that is not a reply to it.
+    openPatientConversation(db, { channel: 'sms', address: '+16025550242', patient_id: 'p_old' }, { kind: 'system' });
+    recordInbound(db, { channel: 'sms', address: '+16025550242', body: 'Hello' });
+    tick(3_600_000);
+    db.prepare('UPDATE workflow_runs SET last_sent_at = ?').run(new Date(clockMs).toISOString());
+    const friday = new Date('2026-11-13T17:00:00.000Z');
+    deferRun(db, staff, friday, 'family', { kind: 'staff', id: 1 });
+    deferRun(db, old, friday, 'family', { kind: 'staff', id: 1 });
+    for (const id of [staff, old]) {
+      const row = getRun(db, id);
+      expect([row?.replied_at, row?.next_due_at, row?.first_due_at]).toEqual([null, friday.toISOString(), friday.toISOString()]);
+    }
+  });
+
   it('a goal-ended run frees its audience_ref for a later episode', () => {
     setClockForTests(() => clockMs);
     clockMs = T0;
@@ -124,5 +198,24 @@ describe('workflow runs', () => {
     expect(getRun(t.db, first)?.audience_ref).toBe(`due:2026-11-10#${first}`);
     const second = enrol(t.db, wf, 'p_again');
     expect(second).toBeGreaterThan(first);
+  });
+
+  // FD-123 (decision 7): a deferral leaves a paused run unchanged, so staff's pause is not undone by a date the patient gave.
+  it('a deferral leaves a paused run unchanged', () => {
+    setClockForTests(() => clockMs);
+    clockMs = T0;
+    t = tmpDb();
+    const db = t.db;
+    addCrmPatient(db, { id: 'p_paused', phone: '+16025550161' });
+    const wf = cadence(db, 'wf_paused', testCadence());
+    const id = enrol(db, wf, 'p_paused');
+    pauseRun(db, id);
+    const before = getRun(db, id);
+    expect(before?.state).toBe('paused');
+    tick(60_000);
+    deferRun(db, id, new Date('2026-11-13T17:00:00.000Z'), 'family', { kind: 'staff', id: 1 });
+    const after = getRun(db, id);
+    expect([after?.state, after?.next_due_at, after?.first_due_at, after?.replied_at]).toEqual(['paused', before?.next_due_at, before?.first_due_at, before?.replied_at]);
+    expect(after).toEqual(before);
   });
 });

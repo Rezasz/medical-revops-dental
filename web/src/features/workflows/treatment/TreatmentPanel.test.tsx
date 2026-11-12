@@ -76,4 +76,17 @@ describe('the Acceptance panel', () => {
     expect(failed).toContain('role="alert"');
     expect(failed).toContain('no_plan');
   });
+  // FD-123: the row's reason, date and problem are model.ts's reducer; here a row is rendered part way through.
+  it('a row shows the date field, with its hint, for family and wait only; a problem shows under it', () => {
+    const row = (reason: string, date = '', problem: string | null = null): string => renderToStaticMarkup(<WaitingRow item={item} now={NOW} onSave={noop} busy={false} error={null} initial={{ reason, date, problem }} />);
+    expect(row('spouse')).toContain('Follow up on');
+    expect(row('spouse')).toContain('2026-11-11 to 2027-02-08');
+    expect(row('wait')).toContain('Follow up on');
+    expect(row('wait')).toContain('2026-11-11 to 2027-11-10');
+    for (const reason of ['cost', 'fear', 'timing', 'insurance', 'second_opinion', '']) expect(row(reason), reason).not.toContain('Follow up on');
+    expect(row('spouse', '2027-02-09', 'Pick a date up to 90 days ahead.')).toContain('Pick a date up to 90 days ahead.');
+    expect(row('spouse', '2026-12-01')).toContain('value="2026-12-01"');
+    // A chosen reason turns Save on.
+    expect(row('cost')).not.toMatch(/<button[^>]*disabled/);
+  });
 });

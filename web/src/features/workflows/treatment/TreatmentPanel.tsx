@@ -1,23 +1,25 @@
 import type { TreatmentFunnel, TreatmentOpenItem, WorkflowDetail } from '@contracts';
-import { useState } from 'react';
+import { useReducer, useState } from 'react';
 import { Link } from '../../../app/router';
 import { api, errorMessage } from '../../../lib/api';
 import { usePolling } from '../../../lib/usePolling';
 import { Button, Empty, Field, Notice, Segmented, Select, Spinner, Tag, useAction } from '../../../ui';
 import {
   acceptanceLine,
-  dateBounds,
-  dateProblem,
+  attemptSave,
   DAYS_OPTIONS,
   funnelBars,
-  needsDate,
+  NEW_ROW,
   PRIORITY_OPTIONS,
   reasonChips,
   REASON_OPTIONS,
-  saveBody,
+  rowReducer,
+  rowView,
   waitingRows,
   type DaysFilter,
   type PriorityFilter,
+  type RowState,
+  type SaveBody,
 } from './model';
 import './treatment.css';
 
@@ -64,17 +66,17 @@ export function ReasonChips({ funnel }: { funnel: TreatmentFunnel }) {
   );
 }
 
-/** One patient waiting on a reason: name (a link), priority, the run's step, a reason to pick, a date for family and wait. */
-export function WaitingRow({ item, now, onSave, busy, error }: { item: TreatmentOpenItem; now: Date; onSave: (body: NonNullable<ReturnType<typeof saveBody>>) => void; busy: boolean; error: string | null }) {
-  const [reason, setReason] = useState<string>(CHOOSE);
-  const [date, setDate] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
-  const bounds = dateBounds(reason, now);
+/**
+ * One patient waiting on a reason: name (a link), priority, the run's step, a reason to pick, a date for family and wait.
+ * The row's state is model.ts's reducer; `initial` is for a test to render a row part way through.
+ */
+export function WaitingRow({ item, now, onSave, busy, error, initial = NEW_ROW }: { item: TreatmentOpenItem; now: Date; onSave: (body: SaveBody) => void; busy: boolean; error: string | null; initial?: RowState }) {
+  const [row, dispatch] = useReducer(rowReducer, initial);
+  const view = rowView(row, now);
   const submit = (): void => {
-    const body = saveBody(item, reason, date);
-    const bad = dateProblem(reason, date, now);
-    setProblem(bad);
-    if (body && !bad) onSave(body);
+    const attempt = attemptSave(row, item, now);
+    dispatch({ type: 'problem', problem: attempt.problem });
+    if (attempt.body) onSave(attempt.body);
   };
   return (
     <li className="tp-row">
@@ -86,19 +88,16 @@ export function WaitingRow({ item, now, onSave, busy, error }: { item: Treatment
       <div className="tp-row__pick">
         <Select
           label="Reason"
-          value={reason}
-          onChange={(v) => {
-            setReason(v);
-            setProblem(null);
-          }}
+          value={row.reason}
+          onChange={(reason) => dispatch({ type: 'reason', reason })}
           options={[{ value: CHOOSE, label: 'Choose a reason' }, ...REASON_OPTIONS]}
         />
-        {needsDate(reason) ? (
-          <Field label="Follow up on" type="date" value={date} onChange={setDate} hint={bounds ? `${bounds.min} to ${bounds.max}` : undefined} error={problem} />
+        {view.showDate ? (
+          <Field label="Follow up on" type="date" value={row.date} onChange={(date) => dispatch({ type: 'date', date })} hint={view.hint} error={view.problem} />
         ) : null}
       </div>
       <div className="tp-row__save">
-        <Button small busy={busy} disabled={reason === CHOOSE} onClick={submit}>
+        <Button small busy={busy} disabled={!view.canSave} onClick={submit}>
           Save
         </Button>
       </div>
@@ -119,7 +118,7 @@ export function TreatmentPanel(_props: { workflow: WorkflowDetail }) {
   const open = usePolling(() => api('GET /api/treatment/open'), [], REFRESH_MS);
   const [saving, setSaving] = useState<string | null>(null);
   const [failed, setFailed] = useState<{ plan: string; message: string } | null>(null);
-  const save = useAction(async (body: NonNullable<ReturnType<typeof saveBody>>) => {
+  const save = useAction(async (body: SaveBody) => {
     setSaving(body.plan_id);
     setFailed(null);
     try {

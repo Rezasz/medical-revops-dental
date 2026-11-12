@@ -163,10 +163,21 @@ export function releaseRun(db: Db, runId: number): void {
   db.prepare('UPDATE workflow_runs SET claimed_by = NULL, claim_until = NULL WHERE id = ?').run(runId);
 }
 
-/** Moves the run's next step to `until` and lets it go (FD-49). The reason is the caller's to log. */
+/**
+ * Holds the run's next step for `until` and lets it go (FD-49). The reason is the caller's to log. The date is the
+ * patient's or staff's own, so the engine sends the step on it: `first_due_at` moves to it, so the stale rule counts
+ * from the held date, and a reply already in is marked as counted (`replied_at`), so the quiet gap in checkRunExits
+ * does not push the date. Only a reply after the last send is marked: a deferral by staff never makes a run "replied".
+ */
 export function deferRun(db: Db, runId: number, until: Date, _reason: string, _actor: Actor): void {
-  db.prepare("UPDATE workflow_runs SET next_due_at = ?, claimed_by = NULL, claim_until = NULL, updated_at = ? WHERE id = ? AND state = 'active'").run(
+  const run = getRun(db, runId);
+  if (!run || run.state !== 'active') return;
+  const inbound = lastInboundFor(db, run);
+  const counted = run.last_sent_at !== null && inbound !== null && inbound > run.last_sent_at ? inbound : run.replied_at;
+  db.prepare("UPDATE workflow_runs SET next_due_at = ?, first_due_at = ?, replied_at = ?, claimed_by = NULL, claim_until = NULL, updated_at = ? WHERE id = ? AND state = 'active'").run(
     until.toISOString(),
+    until.toISOString(),
+    counted,
     nowIso(),
     runId,
   );
@@ -237,9 +248,12 @@ export function checkRunExits(db: Db, wf: WorkflowRecord<CadenceSettings>, audie
       exitRun(db, runId, 'replied', system);
       return 'exited';
     }
-    // The quiet gap: the next step waits after the reply.
-    const quiet = new Date(Date.parse(inbound) + gapMs(run.anchor)).toISOString();
-    db.prepare('UPDATE workflow_runs SET replied_at = ?, next_due_at = max(coalesce(next_due_at, ?), ?) WHERE id = ?').run(inbound, quiet, quiet, runId);
+    // The quiet gap: the next step waits after the reply. A reply already counted (replied_at, which deferRun also
+    // writes) is not applied again, so a step held for a date the patient gave is not pushed by an earlier reply.
+    if (run.replied_at === null || inbound > run.replied_at) {
+      const quiet = new Date(Date.parse(inbound) + gapMs(run.anchor)).toISOString();
+      db.prepare('UPDATE workflow_runs SET replied_at = ?, next_due_at = max(coalesce(next_due_at, ?), ?) WHERE id = ?').run(inbound, quiet, quiet, runId);
+    }
   }
   return 'active';
 }

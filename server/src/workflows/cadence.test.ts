@@ -14,7 +14,7 @@ import { zonedInstant } from '../lib/time.js';
 import { startMocks, type RunningMocks } from '../mocks/harness.js';
 import { listMockMessages, messagingModule } from '../mocks/messaging/module.js';
 import { enrolment } from './cadence.js';
-import { pauseRun, resumeRun } from './runs.js';
+import { deferRun, pauseRun, resumeRun } from './runs.js';
 import { createScheduler } from './scheduler.js';
 import { getWorkflow, insertWorkflow, saveSettings } from './store.js';
 import type { AudienceDef } from './types.js';
@@ -451,6 +451,33 @@ describe('the cadence engine', () => {
     expect(sms(r)).toEqual([]);
     expect(stepsOf(r, 'p_stale')).toEqual([{ step_id: 's1', attempt: 1, outcome: 'skipped', reason: 'stale', channel: null }]);
     expect(runOf(r, 'p_stale').next_step_id).toBe('s2');
+  });
+
+  // FD-123: staleness counts from the held date, so a step the patient asked to wait for is not skipped for waiting.
+  it.each([
+    ['21', 21, '2026-12-01'],
+    ['120', 120, '2027-03-10'],
+  ])('a step held past 14 days is sent on its date, never skipped as stale (%s days)', async (_label, days, date) => {
+    const r = await rig();
+    patient(r, `p_held_${days}`);
+    workflow(r, `wf_held_${days}`, testCadence({ steps: [msg('s1', 0), msg('s2', 3), msg('s3', 30)] }));
+    await r.deps.scheduler.tick(); // s1 sent
+    const run = runOf(r, `p_held_${days}`);
+    expect([run.next_step_id, sms(r).length]).toEqual(['s2', 1]);
+    deferRun(r.db, run.id as number, new Date(phx(date, '10:00')), 'family', { kind: 'system' });
+    clockMs = phx(date, '09:00') - 86_400_000; // the day before: nothing is due
+    await r.deps.scheduler.tick();
+    expect([sms(r).length, (stepsOf(r, `p_held_${days}`) as { step_id: string }[]).map((s) => s.step_id)]).toEqual([1, ['s1']]);
+    clockMs = phx(date, '10:00');
+    await r.deps.scheduler.tick();
+    expect(stepsOf(r, `p_held_${days}`)).toEqual([
+      { step_id: 's1', attempt: 1, outcome: 'sent', reason: null, channel: 'sms' },
+      { step_id: 's2', attempt: 1, outcome: 'sent', reason: null, channel: 'sms' },
+    ]);
+    expect(sms(r).length).toBe(2);
+    const after = runOf(r, `p_held_${days}`);
+    // Then the engine's usual rule: the next step is due by max(its day, last send + 3 days).
+    expect([after.state, after.next_step_id, after.next_due_at]).toEqual(['active', 's3', new Date(Math.max(phx('2026-12-10', '10:00'), phx(date, '10:00') + 3 * 86_400_000)).toISOString()]);
   });
 
   it('an edit re-plans the active runs by their last offset', async () => {

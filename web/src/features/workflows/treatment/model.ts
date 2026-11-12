@@ -118,5 +118,44 @@ export function saveBody(item: TreatmentOpenItem, reason: string, date: string):
   return { patient_id: item.patient_id, plan_id: item.plan_id, reason: option.value, ...(needsDate(reason) ? { follow_up_on: date } : {}) };
 }
 
+// ───────────── one waiting row's state ─────────────
+
+export type SaveBody = NonNullable<ReturnType<typeof saveBody>>;
+
+/** What a waiting row holds between renders: the reason chosen, the date typed, and the problem a save attempt found. */
+export interface RowState {
+  reason: string;
+  date: string;
+  problem: string | null;
+}
+export const NEW_ROW: RowState = { reason: '', date: '', problem: null };
+
+export type RowAction = { type: 'reason'; reason: string } | { type: 'date'; date: string } | { type: 'problem'; problem: string | null };
+
+export function rowReducer(state: RowState, action: RowAction): RowState {
+  switch (action.type) {
+    // A date that the new reason does not take goes with the old reason; a problem was about the old choice.
+    case 'reason':
+      return { reason: action.reason, date: needsDate(action.reason) ? state.date : '', problem: null };
+    case 'date':
+      return { ...state, date: action.date };
+    case 'problem':
+      return { ...state, problem: action.problem };
+  }
+}
+
+/** A save attempt: the body to post, or the problem to show (null while no reason is chosen). Never both. */
+export function attemptSave(state: RowState, item: TreatmentOpenItem, now: Date): { body: SaveBody | null; problem: string | null } {
+  const problem = dateProblem(state.reason, state.date, now);
+  const body = saveBody(item, state.reason, state.date);
+  return problem === null && body !== null ? { body, problem: null } : { body: null, problem };
+}
+
+/** What the row shows for its state: the date field and its hint for a reason that takes a date, and whether Save is on. */
+export function rowView(state: RowState, now: Date): { showDate: boolean; hint: string | undefined; problem: string | null; canSave: boolean } {
+  const bounds = dateBounds(state.reason, now);
+  return { showDate: needsDate(state.reason), hint: bounds ? `${bounds.min} to ${bounds.max}` : undefined, problem: state.problem, canSave: state.reason !== '' };
+}
+
 /** "Waiting on a reason": the rows nobody has given a reason for yet. */
 export const waitingRows = (items: TreatmentOpenItem[]): TreatmentOpenItem[] => items.filter((i) => i.reason === null);
