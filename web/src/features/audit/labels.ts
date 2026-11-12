@@ -61,6 +61,13 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'scenario.update': 'Edited a scenario',
   'scenario.delete': 'Deleted a scenario',
   'assistant.language': 'Switched a language',
+  'workflow.create': 'Created a workflow',
+  'workflow.update': 'Edited a workflow',
+  'workflow.status': 'Switched a workflow on or off',
+  'workflow.archive': 'Archived a workflow',
+  'workflow.run_pause': "Paused a patient's workflow",
+  'workflow.run_resume': "Resumed a patient's workflow",
+  'workflow.run_stop': "Stopped a patient's workflow",
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */

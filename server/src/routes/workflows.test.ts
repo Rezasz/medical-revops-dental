@@ -1,0 +1,336 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { addCrmPatient, authCookie, buildTestApp, captureLogger, seedAgent, testAudience, testCadence, type CapturedLog, type TestApp } from '../../test/helpers.js';
+import { PRACTICE_TIME_ZONE, type CadenceSettings, type WorkflowDetail, type WorkflowPreview } from '../contracts.js';
+import { createTeam } from '../conversations/teams.js';
+import { setOutreachPaused } from '../gate/gate.js';
+import { setClockForTests } from '../lib/clock.js';
+import { zonedInstant } from '../lib/time.js';
+import { createScheduler } from '../workflows/scheduler.js';
+import { insertWorkflow, seedWorkflows } from '../workflows/store.js';
+
+const TODAY = '2026-11-10'; // a Tuesday
+const START = zonedInstant(TODAY, '10:00', PRACTICE_TIME_ZONE).getTime();
+const TEXT = 'Hi {first_name}, it is time for your cleaning at {practice_name}. Reply to book, or STOP to opt out.';
+
+let t: TestApp | undefined;
+let clockMs = START;
+afterEach(async () => {
+  await t?.cleanup();
+  t = undefined;
+  setClockForTests(null);
+});
+
+let ipSeq = 0;
+// A fresh client address per request keeps the per-IP limits out of these tests.
+const freshIp = (): string => `10.44.${Math.floor(++ipSeq / 250)}.${(ipSeq % 250) + 1}`;
+
+interface Rig {
+  t: TestApp;
+  owner: string;
+  admin: string;
+  member: string;
+  call(method: 'GET' | 'POST' | 'PUT', url: string, cookie?: string, payload?: unknown): Promise<{ status: number; body: Record<string, unknown>; raw: string }>;
+}
+
+async function rig(log?: CapturedLog): Promise<Rig> {
+  clockMs = START;
+  setClockForTests(() => clockMs);
+  t = await buildTestApp(log ? { log: log.log } : {});
+  const app = t;
+  createTeam(app.db, { key: 'front_office', name: 'Front office' });
+  setOutreachPaused(app.db, false);
+  app.deps.scheduler = createScheduler(app.deps, {
+    audiences: [testAudience(), testAudience({ key: 'test_pay', label: 'Test balance', kind: 'balance', fields: ['pay_link'], unavailableFields: () => ['pay_link'] })],
+  });
+  const admin = seedAgent(app.db, { first_name: 'Oriel', last_name: 'Quast', role: 'admin' });
+  const member = seedAgent(app.db, { first_name: 'Pell', last_name: 'Ruddock', role: 'staff' });
+  return {
+    t: app,
+    owner: authCookie(app.app, app.db, { kind: 'owner' }),
+    admin: authCookie(app.app, app.db, { kind: 'staff', staff_id: admin.id, role: 'admin' }),
+    member: authCookie(app.app, app.db, { kind: 'staff', staff_id: member.id, role: 'staff' }),
+    async call(method, url, cookie, payload) {
+      const res = await app.app.inject({ method, url, headers: cookie ? { cookie } : {}, ...(payload !== undefined ? { payload: payload as object } : {}), remoteAddress: freshIp() });
+      return { status: res.statusCode, body: res.body ? (JSON.parse(res.body) as Record<string, unknown>) : {}, raw: res.body };
+    },
+  };
+}
+
+function workflow(r: Rig, key: string, settings: CadenceSettings = testCadence(), status: 'on' | 'off' = 'off'): number {
+  return insertWorkflow(r.t.db, { key, name: `Workflow ${key}`, description: '', pattern: 'cadence', kind: 'recall', status, seeded: false, banner: null }, settings, { kind: 'system' }).id;
+}
+
+function runFor(r: Rig, wf: number, patient: string, state = 'active'): number {
+  return Number(
+    r.t.db
+      .prepare(
+        `INSERT INTO workflow_runs (workflow_id, subject_kind, subject_id, patient_id, audience_ref, anchor, state, next_step_id, next_due_at, created_at, updated_at)
+         VALUES (?, 'patient', ?, ?, 'due:${TODAY}', '${TODAY}', ?, 's1', ?, ?, ?)`,
+      )
+      .run(wf, patient, patient, state, new Date(START).toISOString(), new Date(START).toISOString(), new Date(START).toISOString()).lastInsertRowid,
+  );
+}
+
+const caps = (r: Rig): Record<string, number> => JSON.parse(r.t.db.prepare("SELECT value FROM settings WHERE key = 'outreach_batch_caps'").pluck().get() as string) as Record<string, number>;
+const versions = (r: Rig, key: string): number =>
+  r.t.db.prepare('SELECT COUNT(*) FROM workflow_versions v JOIN workflows w ON w.id = v.workflow_id WHERE w.key = ?').pluck().get(key) as number;
+
+async function preview(r: Rig, key: string, settings?: CadenceSettings): Promise<WorkflowPreview> {
+  const res = await r.call('POST', `/api/workflows/${key}/preview`, r.admin, settings ? { settings } : {});
+  expect(res.status).toBe(200);
+  return res.body.preview as WorkflowPreview;
+}
+
+const READS = ['GET /api/workflows', 'GET /api/workflows/audiences', 'GET /api/workflows/:key', 'GET /api/workflows/:key/live', 'GET /api/workflows/:key/runs'];
+const ANYONE_WRITES = ['POST /api/workflows/runs/:id/pause', 'POST /api/workflows/runs/:id/stop'];
+const ADMIN_WRITES = ['POST /api/workflows', 'PUT /api/workflows/:key', 'POST /api/workflows/:key/preview', 'POST /api/workflows/:key/status', 'POST /api/workflows/:key/archive', 'POST /api/workflows/runs/:id/resume'];
+
+describe('the workflows API', () => {
+  it("every route's access", async () => {
+    const r = await rig();
+    addCrmPatient(r.t.db, { id: 'p_access', phone: '+16025550191', recall_due: TODAY, contact_email: false });
+    const wf = workflow(r, 'wf_access');
+    const call = async (route: string, cookie?: string): Promise<number> => {
+      const [method, path] = route.split(' ') as ['GET' | 'POST' | 'PUT', string];
+      // A fresh run per call, so pause, resume and stop each meet a state they can act on.
+      const run = runFor(r, wf, `p_access_${ipSeq}`, route.endsWith('resume') ? 'paused' : 'active');
+      const url = path.replace(':key', 'wf_access').replace(':id', String(run));
+      const payload = method === 'GET' ? undefined : route === 'POST /api/workflows' ? { name: 'Access copy', from: 'wf_access' } : route === 'PUT /api/workflows/:key' ? { settings: testCadence() } : route.endsWith('status') ? { status: 'off' } : {};
+      return (await r.call(method, url, cookie, payload)).status;
+    };
+    for (const route of [...READS, ...ANYONE_WRITES]) {
+      expect(await call(route), `signed out ${route}`).toBe(401);
+      for (const [who, cookie] of [['staff', r.member], ['admin', r.admin], ['owner', r.owner]] as const) expect(await call(route, cookie), `${who} ${route}`).toBe(200);
+    }
+    for (const route of ADMIN_WRITES) {
+      expect(await call(route), `signed out ${route}`).toBe(401);
+      expect(await call(route, r.member), `staff ${route}`).toBe(403);
+      expect(await call(route, r.admin), `admin ${route}`).toBe(200);
+      // The archive above took wf_access away; the owner's calls meet a fresh one.
+      if (route.endsWith('archive')) {
+        r.t.db.prepare("UPDATE workflows SET status = 'off' WHERE key = 'wf_access'").run();
+      }
+      expect(await call(route, r.owner), `owner ${route}`).toBe(200);
+      if (route.endsWith('archive')) r.t.db.prepare("UPDATE workflows SET status = 'off' WHERE key = 'wf_access'").run();
+    }
+  });
+
+  it('switching on needs a fresh preview token', async () => {
+    const r = await rig();
+    addCrmPatient(r.t.db, { id: 'p_on', phone: '+16025550192', recall_due: TODAY, contact_email: false });
+    workflow(r, 'wf_on');
+    const on = (token?: string) => r.call('POST', '/api/workflows/wf_on/status', r.admin, { status: 'on', ...(token !== undefined ? { preview_token: token } : {}) });
+    const status = () => r.t.db.prepare("SELECT status FROM workflows WHERE key = 'wf_on'").pluck().get();
+
+    expect((await on()).body).toEqual({ error: 'preview_required' });
+    expect((await on('1.abc')).body).toEqual({ error: 'preview_stale' });
+    // A token for another workflow's same settings is stale here.
+    workflow(r, 'wf_twin');
+    expect((await on((await preview(r, 'wf_twin')).token)).body).toEqual({ error: 'preview_stale' });
+    // A token older than 15 minutes is stale.
+    const old = await preview(r, 'wf_on');
+    clockMs = START + 15 * 60_000 + 1_000;
+    expect((await on(old.token)).body).toEqual({ error: 'preview_stale' });
+    // A token for settings since edited is stale.
+    const before = await preview(r, 'wf_on');
+    expect((await r.call('PUT', '/api/workflows/wf_on', r.admin, { settings: testCadence({ daily_cap: 9 }) })).status).toBe(200);
+    expect((await on(before.token)).body).toEqual({ error: 'preview_stale' });
+    expect(status()).toBe('off');
+
+    const fresh = await preview(r, 'wf_on');
+    expect(fresh.count).toBe(1);
+    const res = await on(fresh.token);
+    expect(res.status).toBe(200);
+    expect((res.body.workflow as WorkflowDetail).status).toBe('on');
+    expect(status()).toBe('on');
+    // Off needs no token.
+    expect((await r.call('POST', '/api/workflows/wf_on/status', r.admin, { status: 'off' })).status).toBe(200);
+
+    // A field a template uses that the practice cannot fill keeps it off, whatever the token.
+    const pay = testCadence({ audience: { key: 'test_pay', params: { days: 30 } }, steps: [{ id: 's1', timing: { day: 0 }, kind: 'message', channel: 'sms', template: `${TEXT} {pay_link}` }] });
+    insertWorkflow(r.t.db, { key: 'wf_pay', name: 'Pay', description: '', pattern: 'cadence', kind: 'balance', status: 'off', seeded: false, banner: null }, pay, { kind: 'system' });
+    const p = await preview(r, 'wf_pay');
+    expect(p.unavailable_fields).toEqual(['pay_link']);
+    expect((await r.call('POST', '/api/workflows/wf_pay/status', r.admin, { status: 'on', preview_token: p.token })).body).toEqual({ error: 'field_unavailable' });
+
+    // Patterns 3 and 4 have no preview.
+    insertWorkflow(r.t.db, { key: 'wf_report', name: 'Report', description: '', pattern: 'report', kind: null, status: 'off', seeded: false, banner: null }, {}, { kind: 'system' });
+    expect((await r.call('POST', '/api/workflows/wf_report/preview', r.admin, {})).body).toEqual({ error: 'no_preview' });
+  });
+
+  it('editing an on workflow needs a token and writes a version and the batch cap', async () => {
+    const r = await rig();
+    addCrmPatient(r.t.db, { id: 'p_edit', phone: '+16025550193', recall_due: TODAY, contact_email: false });
+    workflow(r, 'wf_edit', testCadence({ daily_cap: 20 }), 'on');
+    const next = testCadence({ daily_cap: 7 });
+    const put = (token?: string, settings: unknown = next) => r.call('PUT', '/api/workflows/wf_edit', r.admin, { settings, ...(token !== undefined ? { preview_token: token } : {}) });
+    expect(caps(r)).toEqual({ wf_edit: 20 });
+
+    expect((await put()).body).toEqual({ error: 'preview_required' });
+    // A preview of the settings as they are does not cover new ones.
+    expect((await put((await preview(r, 'wf_edit')).token)).body).toEqual({ error: 'preview_stale' });
+    expect([versions(r, 'wf_edit'), caps(r)]).toEqual([1, { wf_edit: 20 }]);
+
+    // Settings refused name every issue by path and code, never a value.
+    const bad = await put((await preview(r, 'wf_edit', next)).token, testCadence({ steps: [{ id: 's1', timing: { day: 0 }, kind: 'message', channel: 'sms', template: 'A crown is $1,200. Reply STOP to opt out.' }] }));
+    expect(bad.status).toBe(400);
+    expect(bad.body).toEqual({ error: 'invalid_settings', issues: [{ path: 'steps.0.template', code: 'template_flagged', card: 'money' }] });
+    expect(bad.raw).not.toContain('1,200');
+
+    const ok = await put((await preview(r, 'wf_edit', next)).token);
+    expect(ok.status).toBe(200);
+    expect((ok.body.workflow as WorkflowDetail).version).toBe(2);
+    expect((ok.body.workflow as WorkflowDetail & { settings: CadenceSettings }).settings.daily_cap).toBe(7);
+    expect([versions(r, 'wf_edit'), caps(r)]).toEqual([2, { wf_edit: 7 }]);
+
+    // While off, an edit needs no token, and still writes its cap.
+    expect((await r.call('POST', '/api/workflows/wf_edit/status', r.admin, { status: 'off' })).status).toBe(200);
+    expect((await put(undefined, testCadence({ daily_cap: 4 }))).status).toBe(200);
+    expect([versions(r, 'wf_edit'), caps(r)]).toEqual([3, { wf_edit: 4 }]);
+  });
+
+  it('create blank or from a copy; seeded workflows cannot be archived', async () => {
+    const r = await rig();
+    // Blank: one SMS step over the audience, its own cap written (PM consult 26's extra: create writes the cap).
+    const blank = await r.call('POST', '/api/workflows', r.admin, { name: 'Spring recall', from: null, audience_key: 'test_recall' });
+    expect(blank.status).toBe(200);
+    const made = blank.body.workflow as WorkflowDetail & { settings: CadenceSettings };
+    expect([made.key, made.status, made.pattern, made.kind, made.version, made.seeded]).toEqual(['spring_recall', 'off', 'cadence', 'recall', 1, false]);
+    expect(made.settings.steps).toEqual([{ id: 's1', timing: { day: 0 }, kind: 'message', channel: 'sms', template: expect.stringContaining('STOP') }]);
+    expect(made.settings.audience).toEqual({ key: 'test_recall', params: { days: 30 } });
+    expect(made.updated_by).toBe('Oriel Quast');
+    // A copy keeps its source's settings and cap; a clashing name takes _2.
+    workflow(r, 'wf_source', testCadence({ daily_cap: 7 }));
+    const copy = await r.call('POST', '/api/workflows', r.owner, { name: 'Spring recall', from: 'wf_source' });
+    expect(copy.status).toBe(200);
+    const copied = copy.body.workflow as WorkflowDetail & { settings: CadenceSettings };
+    expect([copied.key, copied.status, copied.settings.daily_cap, copied.updated_by]).toEqual(['spring_recall_2', 'off', 7, 'Owner']);
+    expect(caps(r)).toEqual({ spring_recall: 50, wf_source: 7, spring_recall_2: 7 });
+    expect((await r.call('POST', '/api/workflows', r.admin, { name: 'Nope', from: null, audience_key: 'no_such' })).body).toEqual({ error: 'invalid_request', message: 'invalid: audience_key' });
+    expect((await r.call('POST', '/api/workflows', r.admin, { name: 'Nope', from: 'no_such' })).status).toBe(404);
+
+    // Archive: its runs stop, and it reads as gone.
+    const src = r.t.db.prepare("SELECT id FROM workflows WHERE key = 'spring_recall_2'").pluck().get() as number;
+    const run = runFor(r, src, 'p_arch');
+    expect((await r.call('POST', '/api/workflows/spring_recall_2/archive', r.admin)).body).toEqual({ ok: true });
+    expect(r.t.db.prepare('SELECT state, exit_reason FROM workflow_runs WHERE id = ?').get(run)).toEqual({ state: 'exited', exit_reason: 'stopped' });
+    expect((await r.call('GET', '/api/workflows/spring_recall_2', r.admin)).status).toBe(404);
+    expect(((await r.call('GET', '/api/workflows', r.member)).body.workflows as { key: string }[]).map((w) => w.key)).toEqual(['spring_recall', 'wf_source']);
+
+    // A seeded workflow can be switched off but not archived.
+    seedWorkflows(r.t.db, 'atlantic', [{ key: 'seed_recall', name: 'Seeded recall', description: 'A seed.', pattern: 'cadence', kind: 'recall', settings: testCadence(), on_in_atlantic: true, banner: 'Seeded' }], {
+      audiences: r.t.deps.scheduler.audiences,
+    });
+    expect((await r.call('POST', '/api/workflows/seed_recall/archive', r.admin)).body).toEqual({ error: 'seeded' });
+    expect((await r.call('POST', '/api/workflows/seed_recall/status', r.admin, { status: 'off' })).status).toBe(200);
+    expect((await r.call('POST', '/api/workflows/seed_recall/archive', r.admin)).body).toEqual({ error: 'seeded' });
+  });
+
+  it('create refuses a name whose key would hold seven digits in a row, and writes nothing', async () => {
+    const r = await rig();
+    workflow(r, 'wf_src');
+    const written = (): number[] =>
+      ['workflows', 'workflow_versions', "audit_log WHERE action LIKE 'workflow.%'"].map((t) => r.t.db.prepare(`SELECT COUNT(*) FROM ${t}`).pluck().get() as number);
+    const before = written();
+    for (const payload of [
+      { name: 'Recall 6025550123', from: null, audience_key: 'test_recall' },
+      { name: 'Recall 6025550123', from: 'wf_src' },
+      { name: '1234567 recall', from: null, audience_key: 'test_recall' },
+    ]) {
+      const res = await r.call('POST', '/api/workflows', r.admin, payload);
+      expect([res.status, res.body], payload.name).toEqual([400, { error: 'invalid_settings', issues: [{ path: 'name', code: 'digit_run' }] }]);
+    }
+    expect(written()).toEqual(before);
+    // Six digits are an ordinary name.
+    const six = await r.call('POST', '/api/workflows', r.admin, { name: 'Recall 602555', from: null, audience_key: 'test_recall' });
+    expect([six.status, (six.body.workflow as WorkflowDetail).key]).toEqual([200, 'recall_602555']);
+  });
+
+  it('create audits a copy as its source’s stored key and a blank as blank; no workflow is keyed blank', async () => {
+    const r = await rig();
+    workflow(r, 'wf_src');
+    const named = await r.call('POST', '/api/workflows', r.admin, { name: 'Blank', from: null, audience_key: 'test_recall' });
+    expect([named.status, (named.body.workflow as WorkflowDetail).key]).toEqual([200, 'blank_2']);
+    await r.call('POST', '/api/workflows', r.admin, { name: 'Copy of blank', from: 'blank_2' });
+    await r.call('POST', '/api/workflows', r.admin, { name: 'Copy of source', from: 'wf_src' });
+    expect(r.t.db.prepare("SELECT COUNT(*) FROM workflows WHERE key = 'blank'").pluck().get()).toBe(0);
+    const details = (r.t.db.prepare("SELECT detail FROM audit_log WHERE action = 'workflow.create' ORDER BY id").pluck().all() as string[]).map((d) => JSON.parse(d) as unknown);
+    expect(details).toEqual([
+      { key: 'blank_2', from: 'blank' },
+      { key: 'copy_of_blank', from: 'blank_2' },
+      { key: 'copy_of_source', from: 'wf_src' },
+    ]);
+  });
+
+  it('an edit cannot move a cadence to an audience of another kind, and the stored workflow is unchanged', async () => {
+    const r = await rig();
+    workflow(r, 'wf_kind', testCadence({ daily_cap: 9 }));
+    const stored = (): unknown => r.t.db.prepare("SELECT w.kind, w.version, v.settings FROM workflows w JOIN workflow_versions v ON v.workflow_id = w.id AND v.version = w.version WHERE w.key = 'wf_kind'").get();
+    const before = stored();
+    const res = await r.call('PUT', '/api/workflows/wf_kind', r.admin, { settings: testCadence({ daily_cap: 9, audience: { key: 'test_pay', params: { days: 30 } } }) });
+    expect([res.status, res.body]).toEqual([400, { error: 'invalid_settings', issues: [{ path: 'audience.key', code: 'invalid' }] }]);
+    expect(stored()).toEqual(before);
+    expect([versions(r, 'wf_kind'), caps(r)]).toEqual([1, { wf_kind: 9 }]);
+    // The same kind is an ordinary edit.
+    expect((await r.call('PUT', '/api/workflows/wf_kind', r.admin, { settings: testCadence({ daily_cap: 9, audience: { key: 'test_recall', params: { days: 31 } } }) })).status).toBe(200);
+  });
+
+  it('each action is audited with ids only', async () => {
+    const r = await rig();
+    addCrmPatient(r.t.db, { id: 'p_audit', first_name: 'Velmira', phone: '+16025550194', recall_due: TODAY, contact_email: false });
+    const created = await r.call('POST', '/api/workflows', r.admin, { name: 'Audit recall', from: null, audience_key: 'test_recall' });
+    const settings = (created.body.workflow as WorkflowDetail & { settings: CadenceSettings }).settings;
+    await r.call('POST', '/api/workflows', r.owner, { name: 'Audit copy', from: 'audit_recall' });
+    const edited = { ...settings, daily_cap: 12 };
+    await r.call('PUT', '/api/workflows/audit_recall', r.admin, { settings: edited });
+    const p = await preview(r, 'audit_recall');
+    await r.call('POST', '/api/workflows/audit_recall/status', r.admin, { status: 'on', preview_token: p.token });
+    const wf = r.t.db.prepare("SELECT id FROM workflows WHERE key = 'audit_recall'").pluck().get() as number;
+    const run = runFor(r, wf, 'p_audit');
+    await r.call('POST', `/api/workflows/runs/${run}/pause`, r.member);
+    await r.call('POST', `/api/workflows/runs/${run}/resume`, r.admin);
+    await r.call('POST', `/api/workflows/runs/${run}/stop`, r.member);
+    await r.call('POST', '/api/workflows/audit_recall/archive', r.owner);
+
+    const rows = r.t.db.prepare("SELECT actor_kind, action, target_kind, target_id, detail FROM audit_log WHERE action LIKE 'workflow.%' ORDER BY id").all() as { actor_kind: string; action: string; target_kind: string; target_id: string; detail: string }[];
+    expect(rows.map((x) => ({ ...x, detail: JSON.parse(x.detail) as unknown }))).toEqual([
+      { actor_kind: 'staff', action: 'workflow.create', target_kind: 'workflow', target_id: 'audit_recall', detail: { key: 'audit_recall', from: 'blank' } },
+      { actor_kind: 'break_glass', action: 'workflow.create', target_kind: 'workflow', target_id: 'audit_copy', detail: { key: 'audit_copy', from: 'audit_recall' } },
+      { actor_kind: 'staff', action: 'workflow.update', target_kind: 'workflow', target_id: 'audit_recall', detail: { key: 'audit_recall', version: 2 } },
+      { actor_kind: 'staff', action: 'workflow.status', target_kind: 'workflow', target_id: 'audit_recall', detail: { key: 'audit_recall', to: 'on', count: 1 } },
+      { actor_kind: 'staff', action: 'workflow.run_pause', target_kind: 'run', target_id: String(run), detail: { key: 'audit_recall', run } },
+      { actor_kind: 'staff', action: 'workflow.run_resume', target_kind: 'run', target_id: String(run), detail: { key: 'audit_recall', run } },
+      { actor_kind: 'staff', action: 'workflow.run_stop', target_kind: 'run', target_id: String(run), detail: { key: 'audit_recall', run } },
+      { actor_kind: 'break_glass', action: 'workflow.archive', target_kind: 'workflow', target_id: 'audit_recall', detail: { key: 'audit_recall' } },
+    ]);
+    const all = JSON.stringify(rows);
+    for (const secret of [p.token, 'Velmira', '+16025550194', 'cleaning']) expect(all).not.toContain(secret);
+    // A wrong state is refused and writes nothing.
+    expect((await r.call('POST', `/api/workflows/runs/${run}/resume`, r.admin)).body).toEqual({ error: 'run_state' });
+    expect(r.t.db.prepare("SELECT COUNT(*) FROM audit_log WHERE action LIKE 'workflow.%'").pluck().get()).toBe(8);
+  });
+
+  it('no patient detail reaches the logs', async () => {
+    const log = captureLogger();
+    const r = await rig(log);
+    addCrmPatient(r.t.db, { id: 'p_log', first_name: 'Zephyrine', phone: '+16025550195', email: 'zephyrine@example.com', recall_due: TODAY });
+    workflow(r, 'wf_log');
+    const p = await preview(r, 'wf_log');
+    // The admin's preview shows the patient; the log never does.
+    expect(p.first_batch[0]?.name).toBe('Zephyrine Testperson');
+    expect((await r.call('POST', '/api/workflows/wf_log/status', r.admin, { status: 'on', preview_token: p.token })).status).toBe(200);
+    await r.t.deps.scheduler.tick();
+    const runs = await r.call('GET', '/api/workflows/wf_log/runs', r.member);
+    expect((runs.body.runs as { name: string }[]).map((x) => x.name)).toEqual(['Zephyrine Testperson']);
+    const run = (runs.body.runs as { id: number }[])[0]?.id as number;
+    await r.call('POST', `/api/workflows/runs/${run}/pause`, r.member);
+    await r.call('GET', '/api/workflows/wf_log/live', r.member);
+    await r.call('PUT', '/api/workflows/wf_log', r.admin, { settings: testCadence({ steps: [{ id: 's1', timing: { day: 0 }, kind: 'message', channel: 'sms', template: 'Zephyrine, a crown is $1,200. STOP' }] }) });
+
+    const text = log.text();
+    expect(text).toContain('"workflow":"wf_log"');
+    for (const detail of ['Zephyrine', 'Testperson', '+16025550195', '6025550195', 'zephyrine@example.com', 'cleaning', '1,200', p.token, p.token.split('.')[1] as string]) {
+      expect(text, detail).not.toContain(detail);
+    }
+  });
+});

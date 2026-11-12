@@ -18,6 +18,8 @@ import { createSuiteRunner } from './suites/runner.js';
 import { markInterrupted } from './suites/store.js';
 import { createWhatsApp, type WhatsAppOpts } from './wa/index.js';
 import { startFillSweep } from './waitlist/fill.js';
+import { workflowHint } from './workflows/hint.js';
+import { createScheduler } from './workflows/scheduler.js';
 import { createOfferResponder } from './waitlist/offers.js';
 
 /** Test seams for the smoke test; production passes none. */
@@ -52,15 +54,21 @@ export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
     createOfferResponder(deps),
     createCallbackResponder(deps),
   ];
+  // FD-30's turn-hint seam, one entry per line: the latest workflow message names its scenario (FD-44).
+  deps.turnHints = [
+    workflowHint,
+  ];
   deps.pins = createAgentPins(deps);
   deps.notifier = createNotifier(deps);
   // FD-42: replays test suites; it starts nothing until a run is started.
   deps.suiteRunner = createSuiteRunner(deps);
+  // FD-44: the workflow scheduler; startBackgroundJobs starts it.
+  deps.scheduler = createScheduler(deps);
 }
 
 /**
  * Starts the timers that keep derived data current (the promise sweeper, FD-23; the CRM sync, FD-18; the opt-out
- * retry, FD-16; the callback sweep, FD-32; the waitlist fill sweep, FD-31). main.ts calls it once after the migrations, the seeds and the services,
+ * retry, FD-16; the callback sweep, FD-32; the waitlist fill sweep, FD-31; the workflow scheduler, FD-44). main.ts calls it once after the migrations, the seeds and the services,
  * and stops it first on shutdown.
  * First, before any timer starts, it fails the sends the last process left reserved (FD-24).
  */
@@ -74,8 +82,11 @@ export function startBackgroundJobs(deps: AppDeps): { stop(): Promise<void> } {
   const optOuts = startOptOutRetry(deps);
   const callbacks = startCallbackSweep(deps);
   const fills = startFillSweep(deps);
+  deps.scheduler.start();
   return {
     async stop() {
+      // First: a running tick finishes its sends and their step rows before anything else stops (FD-44).
+      await deps.scheduler.stop();
       promises.stop();
       optOuts.stop();
       // Waits for a running round, so its note writes finish before the database closes.

@@ -13,6 +13,7 @@ import type { InboundResult } from '../src/conversations/types.js';
 import { createConnectorRegistry } from '../src/connectors/registry.js';
 import { parseSettingsKey } from '../src/integrations/crypto.js';
 import { createSuiteRunner } from '../src/suites/runner.js';
+import { createScheduler } from '../src/workflows/scheduler.js';
 import type {
   Agent,
   AgentPins,
@@ -36,6 +37,9 @@ import { getAgent, initSettings, nowIso, openDb, type Db } from '../src/db/index
 import type { AppDeps, Logger } from '../src/deps.js';
 import { realNowMs, setClockForTests } from '../src/lib/clock.js';
 import type { Env } from '../src/env.js';
+import { z } from 'zod';
+import type { CadenceKind, CadenceSettings } from '../src/contracts.js';
+import type { AudienceDef } from '../src/workflows/types.js';
 
 // ───────────── env, db, logger ─────────────
 
@@ -336,12 +340,16 @@ export function makeDeps(overrides: Partial<AppDeps> = {}, db: TmpDb = tmpDb()):
     notifier: fakeNotifier(),
     // Replaced below by the real runner over these deps.
     suiteRunner: createStubServices().suiteRunner,
+    // Replaced below by the real scheduler over these deps.
+    scheduler: createStubServices().scheduler,
   };
   const deps = { ...base, ...overrides } as TestDeps;
   // The real registry too: no channel until a test creates one.
   deps.channels = overrides.channels ?? createChannelRegistry(deps);
   // The real suite runner (FD-42): building it starts nothing.
   deps.suiteRunner = overrides.suiteRunner ?? createSuiteRunner(deps);
+  // The real workflow scheduler (FD-44): created, never started; a test ticks it.
+  deps.scheduler = overrides.scheduler ?? createScheduler(deps);
   return { deps, tmp: db };
 }
 
@@ -393,4 +401,117 @@ export function authCookie(app: FastifyInstance, db: Db, user: SessionUser | Leg
     new Date(realNowMs() + ttlMs).toISOString(), // real time, as production writes sessions
   );
   return `${SESSION_COOKIE}=${app.signCookie(id)}`;
+}
+
+// ───────────── workflows (FD-44) ─────────────
+
+/** An invented patient in the CRM mirror: numbers +1 602 55501xx, emails @example.com. */
+export function addCrmPatient(
+  db: Db,
+  p: {
+    id: string;
+    first_name?: string;
+    phone?: string | null;
+    email?: string | null;
+    preferred_channel?: 'sms' | 'email' | 'phone' | 'whatsapp';
+    preferred_language?: 'en' | 'es' | 'fa';
+    contact_sms?: boolean;
+    contact_email?: boolean;
+    status?: 'active' | 'inactive';
+    recall_due?: string | null;
+  },
+): void {
+  const at = '2026-01-01T00:00:00.000Z';
+  db.prepare(
+    `INSERT INTO crm_patients (id, first_name, last_name, date_of_birth, phone, email, household_id, preferred_channel, preferred_language,
+       contact_sms, contact_email, contact_phone, insurance_carrier, insurance_plan_type, insurance_member_last4, recall_type, recall_due,
+       last_visit, medical_alert, status, pms_created_at, pms_updated_at, open_treatment_count, open_treatment_cents, search, synced_at)
+     VALUES (?, ?, 'Testperson', '1980-01-01', ?, ?, NULL, ?, ?, ?, ?, 1, NULL, NULL, NULL, 'prophy', ?, NULL, 0, ?, ?, ?, 0, 0, '', ?)`,
+  ).run(
+    p.id,
+    p.first_name ?? 'Quill',
+    p.phone === undefined ? null : p.phone,
+    p.email === undefined ? null : p.email,
+    p.preferred_channel ?? 'sms',
+    p.preferred_language ?? 'en',
+    p.contact_sms === false ? 0 : 1,
+    p.contact_email === false ? 0 : 1,
+    p.recall_due ?? null,
+    p.status ?? 'active',
+    at,
+    at,
+    at,
+  );
+}
+
+/** What a test audience's hooks answer: subjects that stop matching, and goals met by subject. */
+export interface TestAudienceState {
+  notMatching: Set<string>;
+  goals: Map<string, { ref: string; at: string }>;
+}
+
+/**
+ * A test audience over the CRM mirror: every patient with a recall_due is a member, anchored on it (a date, or 16:00Z
+ * that day for an instant anchor), with audience_ref `due:<date>`. Tests pass it through the engine's audiences
+ * parameter, never by pushing into AUDIENCES.
+ */
+export function testAudience(
+  o: Partial<Omit<AudienceDef, 'members' | 'stillMatches' | 'goalMet' | 'parse'>> & { state?: TestAudienceState } = {},
+): AudienceDef & { state: TestAudienceState } {
+  const state = o.state ?? { notMatching: new Set<string>(), goals: new Map() };
+  const params = z.strictObject({ days: z.number().int().min(1).max(60).default(30) });
+  const anchor = o.anchor ?? 'date';
+  const { state: _s, ...rest } = o;
+  return {
+    key: 'test_recall',
+    kind: 'recall' as CadenceKind,
+    label: 'Test recall',
+    description: 'Patients with a recall date.',
+    subject: 'patient',
+    goal: 'booked',
+    reply_scenario: null,
+    params: [{ name: 'days', label: 'Days', type: 'int', min: 1, max: 60, unit: 'days', default: 30 }],
+    ...rest,
+    anchor,
+    state,
+    parse: (raw) => params.parse(raw),
+    members: (db) =>
+      (db.prepare('SELECT id, first_name, preferred_language, recall_due FROM crm_patients WHERE recall_due IS NOT NULL ORDER BY id').all() as {
+        id: string;
+        first_name: string;
+        preferred_language: string;
+        recall_due: string;
+      }[]).map((r) => ({
+        subject_id: r.id,
+        patient_id: r.id,
+        conversation_id: null,
+        audience_ref: `due:${r.recall_due}`,
+        anchor: anchor === 'date' ? r.recall_due : `${r.recall_due}T16:00:00.000Z`,
+        rank: 0,
+        first_name: r.first_name,
+        language: r.preferred_language,
+      })),
+    stillMatches: (_db, _params, run) => !state.notMatching.has(run.subject_id),
+    goalMet: (_db, run) => state.goals.get(run.subject_id) ?? null,
+  };
+}
+
+/** A cadence's settings over the test audience: one bland SMS step on the due day, unless overridden. */
+export function testCadence(over: Partial<CadenceSettings> = {}): CadenceSettings {
+  return {
+    audience: { key: 'test_recall', params: { days: 30 } },
+    steps: [
+      {
+        id: 's1',
+        timing: { day: 0 },
+        kind: 'message',
+        channel: 'sms',
+        template: 'Hi {first_name}, it is time for your cleaning at {practice_name}. Reply to book, or STOP to opt out.',
+      },
+    ],
+    exit_on: ['booked', 'replied'],
+    on_exhausted: null,
+    daily_cap: 20,
+    ...over,
+  };
 }

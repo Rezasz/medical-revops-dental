@@ -15,6 +15,7 @@ import type { ConnectorRegistry } from './connectors/registry.js';
 import type { Db } from './db/core.js';
 import type { Env } from './env.js';
 import type { SuiteRunner } from './suites/runner.js';
+import type { Scheduler } from './workflows/types.js';
 
 /** Fastify's pino logger; tests pass a pino instance writing to a capture stream. */
 export type Logger = PinoLogger;
@@ -49,4 +50,6 @@ export interface AppDeps {
   turnHints?: readonly TurnHint[];
   /** replays test suites through the dry run, one run per install (FD-42) */
   suiteRunner: SuiteRunner;
+  /** the workflow scheduler: ticks the `on` workflows every 30 s once started (FD-44) */
+  scheduler: Scheduler;
 }

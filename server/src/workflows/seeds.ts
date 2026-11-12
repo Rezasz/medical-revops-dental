@@ -1,0 +1,7 @@
+// The seeded workflows (spec §6.5): one entry per line, merged with git's union driver. Each is written once, when its
+// key is absent, and never over an edit (store.ts seedWorkflows). No seed ships with FD-44.
+
+import type { WorkflowSeed } from './types.js';
+
+export const WORKFLOW_SEEDS: readonly WorkflowSeed[] = [
+];

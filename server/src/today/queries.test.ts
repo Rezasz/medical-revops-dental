@@ -28,6 +28,7 @@ import { startMocks, type RunningMocks } from '../mocks/harness.js';
 import type { ChannelProvider } from '../channels/types.js';
 import { startFill } from '../waitlist/fill.js';
 import { createOfferResponder } from '../waitlist/offers.js';
+import { insertWorkflow } from '../workflows/store.js';
 import { handledBetween, todayFor, viaLabel } from './queries.js';
 
 // The default profile: Mon–Fri 07:30–16:30. The day is Tuesday 2026-11-10, so the window opens at Monday's closing.
@@ -515,5 +516,17 @@ describe('today queries', () => {
     expect(viaLabel(db, 'no_such_scenario')).toBeNull();
     expect(viaLabel(db, 'cancellation_fill')).toBeNull();
     expect(viaLabel(db, null)).toBeNull();
+  });
+
+  it("via wf:<key> reads as the workflow's name", () => {
+    at(TUE, '10:00');
+    const { db } = fresh();
+    const settings = { audience: { key: 'test_recall', params: {} }, steps: [], exit_on: [], on_exhausted: null, daily_cap: 5 };
+    insertWorkflow(db, { key: 'recall_six', name: 'Six-month recall', description: '', pattern: 'cadence', kind: 'recall', status: 'on', seeded: false, banner: null }, settings, SYSTEM);
+    expect(viaLabel(db, 'wf:recall_six')).toBe('Six-month recall');
+    // A workflow that is not there reads as nothing, and a scenario's key is still a scenario's.
+    expect(viaLabel(db, 'wf:no_such_workflow')).toBeNull();
+    expect(viaLabel(db, 'wf:')).toBeNull();
+    expect(viaLabel(db, 'hours')).toBe('Hours, location and FAQ');
   });
 });

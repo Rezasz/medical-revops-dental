@@ -1,0 +1,219 @@
+[
+  {
+    "id": "claim-lease-condition-removed",
+    "file": "server/src/workflows/runs.ts",
+    "find": "const CLAIMABLE = \"state = 'active' AND next_due_at <= @now AND (claim_until IS NULL OR claim_until < @real)\";",
+    "replace": "const CLAIMABLE = \"state = 'active' AND next_due_at <= @now AND (claim_until IS NULL OR claim_until < @real OR @real > 0)\";",
+    "test": "server/src/workflows/runs.test.ts"
+  },
+  {
+    "id": "client-ref-random-suffix-sends-twice-after-a-crash",
+    "file": "server/src/workflows/cadence.ts",
+    "find": "    const ref = `wf:${this.run.id}:${step.id}:${attempt}`;\n",
+    "replace": "    const ref = `wf:${this.run.id}:${step.id}:${attempt}:${randomUUID()}`;\n",
+    "test": "server/src/workflows/cadence.test.ts"
+  },
+  {
+    "id": "switching-on-without-a-token-accepted",
+    "file": "server/src/routes/workflows.ts",
+    "find": "    if (given === undefined) return 'preview_required';\n",
+    "replace": "    if (given === undefined) return null;\n",
+    "test": "server/src/routes/workflows.test.ts"
+  },
+  {
+    "id": "token-settings-hash-dropped-other-settings-accepted",
+    "file": "server/src/workflows/preview.ts",
+    "find": "  createHmac('sha256', key).update(`${workflowKey}|${hash}|${expires}`).digest();\n",
+    "replace": "  createHmac('sha256', key).update(`${workflowKey}|${hash.slice(0, 0)}|${expires}`).digest();\n",
+    "test": "server/src/workflows/preview.test.ts"
+  },
+  {
+    "id": "put-behind-require-user-staff-can-edit",
+    "file": "server/src/routes/workflows.ts",
+    "find": "  app.put<{ Params: { key: string } }>('/api/workflows/:key', admin, async (req, reply) => {\n",
+    "replace": "  app.put<{ Params: { key: string } }>('/api/workflows/:key', reader, async (req, reply) => {\n",
+    "test": "server/src/routes/workflows.test.ts"
+  },
+  {
+    "id": "resume-open-to-staff",
+    "file": "server/src/routes/workflows.ts",
+    "find": "  app.post<{ Params: { id: string } }>('/api/workflows/runs/:id/resume', admin, runAction('resume'));\n",
+    "replace": "  app.post<{ Params: { id: string } }>('/api/workflows/runs/:id/resume', reader, runAction('resume'));\n",
+    "test": "server/src/routes/workflows.test.ts"
+  },
+  {
+    "id": "opted-out-exit-removed",
+    "file": "server/src/workflows/runs.ts",
+    "find": "  if (optedOutEverywhere(db, run)) {\n    exitRun(db, runId, 'opted_out', system);\n    return 'exited';\n  }\n",
+    "replace": "",
+    "test": "server/src/workflows/runs.test.ts"
+  },
+  {
+    "id": "gate-paused-treated-as-sent-run-advances",
+    "file": "server/src/workflows/cadence.ts",
+    "find": "      case 'outside_window':\n      case 'paused':\n",
+    "replace": "      case 'paused':\n        c.settle(row, 'sent', ids);\n        c.advance(true);\n        return 'ok';\n      case 'outside_window':\n",
+    "test": "server/src/workflows/cadence.test.ts"
+  },
+  {
+    "id": "cadence-priority-reversed-lower-priority-takes-the-day",
+    "file": "server/src/contracts/workflows.ts",
+    "find": "export const CADENCE_PRIORITY: readonly CadenceKind[] = ['speed_to_lead', 'treatment', 'recall', 'no_show', 'balance', 'reactivation', 'review'];\n",
+    "replace": "export const CADENCE_PRIORITY: readonly CadenceKind[] = ['review', 'reactivation', 'balance', 'no_show', 'recall', 'treatment', 'speed_to_lead'];\n",
+    "test": "server/src/workflows/cadence.test.ts"
+  },
+  {
+    "id": "per-workflow-tick-cap-removed",
+    "file": "server/src/workflows/cadence.ts",
+    "find": "  const limit = Math.min(budget.perWorkflow, open ? budget.sends : TASKS_PER_DAY);\n",
+    "replace": "  const limit = open ? budget.sends : TASKS_PER_DAY;\n",
+    "test": "server/src/workflows/cadence.test.ts"
+  },
+  {
+    "id": "off-workflows-ticked",
+    "file": "server/src/workflows/scheduler.ts",
+    "find": "      .filter((w) => w.status === 'on')\n",
+    "replace": "      .filter((w) => w.status !== 'archived')\n",
+    "test": "server/src/workflows/cadence.test.ts"
+  },
+  {
+    "id": "catch-up-from-step-0-sends-steps-older-than-7-days",
+    "file": "server/src/workflows/plan.ts",
+    "find": "  const floor = p.now.getTime() - CATCH_UP_MS;\n",
+    "replace": "  const floor = Number.NEGATIVE_INFINITY;\n",
+    "test": "server/src/workflows/plan.test.ts"
+  },
+  {
+    "id": "patient-name-in-a-log-line",
+    "file": "server/src/routes/workflows.ts",
+    "find": "      req.log.info({ workflow: wf.key, action: 'preview', count: preview.count,",
+    "replace": "      req.log.info({ workflow: wf.key, name: preview.first_batch[0]?.name, action: 'preview', count: preview.count,",
+    "test": "server/src/routes/workflows.test.ts"
+  },
+  {
+    "id": "token-expiry-check-removed-old-token-accepted",
+    "file": "server/src/workflows/preview.ts",
+    "find": "  if (realNowMs() > expires) return 'stale';\n",
+    "replace": "",
+    "test": "server/src/workflows/preview.test.ts"
+  },
+  {
+    "id": "preview-writes-a-run",
+    "file": "server/src/workflows/cadence.ts",
+    "find": "    else eligible.push({ member: m, start });\n",
+    "replace": "    else {\n      eligible.push({ member: m, start });\n      startRun(db, wf.id, audience.subject, m, start, now);\n    }\n",
+    "test": "server/src/workflows/preview.test.ts"
+  },
+  {
+    "id": "created-thread-resolved-even-after-the-patient-wrote",
+    "file": "server/src/workflows/cadence.ts",
+    "find": "    if (thread && thread.last_inbound_at === null && thread.status !== 'resolved') updateConversation(",
+    "replace": "    if (thread && thread.status !== 'resolved') updateConversation(",
+    "test": "server/src/workflows/cadence.test.ts"
+  },
+  {
+    "id": "unreadable-caps-map-rewritten-with-only-this-key",
+    "file": "server/src/workflows/store.ts",
+    "find": "    caps = cadenceCaps(db);\n",
+    "replace": "    caps = {};\n",
+    "test": "server/src/workflows/store.test.ts"
+  },
+  {
+    "id": "template-flagged-check-removed-an-amount-saves",
+    "file": "server/src/workflows/templates.ts",
+    "find": "  if (hit) issues.push({ path, code: 'template_flagged', card: CARD_OF[hit.key] });\n",
+    "replace": "",
+    "test": "server/src/workflows/templates.test.ts"
+  },
+  {
+    "id": "reply-before-the-first-send-exits-replied",
+    "file": "server/src/workflows/runs.ts",
+    "find": "  if (run.last_sent_at !== null && inbound !== null && inbound > run.last_sent_at) {\n",
+    "replace": "  if (inbound !== null && (run.last_sent_at === null || inbound > run.last_sent_at)) {\n",
+    "test": "server/src/workflows/runs.test.ts"
+  },
+  {
+    "id": "new-runs-per-tick-cap-removed",
+    "file": "server/src/workflows/cadence.ts",
+    "find": "    if (added >= NEW_RUNS_PER_TICK) break;\n",
+    "replace": "",
+    "test": "server/src/workflows/cadence.test.ts"
+  },
+  {
+    "id": "seed-writes-over-an-edited-workflow",
+    "file": "server/src/workflows/store.ts",
+    "find": "    if (db.prepare('SELECT 1 FROM workflows WHERE key = ?').get(seed.key)) continue;\n",
+    "replace": "    if (db.prepare('SELECT 1 FROM workflows WHERE key = ?').get(seed.key)) {\n      saveSettings(db, seed.key, seed.settings, system, opts);\n      continue;\n    }\n",
+    "test": "server/src/workflows/store.test.ts"
+  },
+  {
+    "id": "hint-names-a-deleted-scenario",
+    "file": "server/src/workflows/hint.ts",
+    "find": "      if (scenario === null || getScenario(db, scenario) === null) return null;\n",
+    "replace": "      if (scenario === null) return null;\n",
+    "test": "server/src/workflows/hint.test.ts"
+  },
+  {
+    "id": "hint-reads-the-current-version-not-the-sent-one",
+    "file": "server/src/workflows/hint.ts",
+    "find": "JOIN workflow_versions v ON v.workflow_id = w.id AND v.version = s.version\n",
+    "replace": "JOIN workflow_versions v ON v.workflow_id = w.id AND v.version = w.version\n",
+    "test": "server/src/workflows/hint.test.ts"
+  },
+  {
+    "id": "create-skips-the-batch-cap-copy-held-at-default",
+    "file": "server/src/workflows/store.ts",
+    "find": "    if (w.pattern === 'cadence' && typeof settings.daily_cap === 'number') writeBatchCap(db, w.key, settings.daily_cap, log);\n",
+    "replace": "",
+    "test": "server/src/routes/workflows.test.ts"
+  },
+  {
+    "id": "stray-brace-check-removed-raw-placeholder-reaches-a-patient",
+    "file": "server/src/workflows/templates.ts",
+    "find": "    issues.push({ path, code: 'unknown_placeholder' });\n    return;\n",
+    "replace": "",
+    "test": "server/src/workflows/templates.test.ts"
+  },
+  {
+    "id": "token-spare-bits-of-the-last-character-accepted",
+    "file": "server/src/workflows/preview.ts",
+    "find": "  const given = Buffer.from(m[2] as string);",
+    "replace": "  const given = Buffer.from(Buffer.from(m[2] as string, 'base64url').toString('base64url'));",
+    "test": "server/src/workflows/preview.test.ts"
+  },
+  {
+    "id": "name-digit-run-reaches-the-audit-answers-500",
+    "file": "server/src/workflows/store.ts",
+    "find": "  if (DIGIT_RUN.test(base)) throw new SettingsError([{ path: 'name', code: 'digit_run' }]);",
+    "replace": "  if (DIGIT_RUN.test(base) && base.length < 0) throw new SettingsError([{ path: 'name', code: 'digit_run' }]);",
+    "test": "server/src/routes/workflows.test.ts"
+  },
+  {
+    "id": "blank-not-reserved-a-workflow-keyed-blank-audits-as-a-blank-create",
+    "file": "server/src/workflows/store.ts",
+    "find": "const RESERVED_KEYS: readonly string[] = ['audiences', 'runs', 'blank'];",
+    "replace": "const RESERVED_KEYS: readonly string[] = ['audiences', 'runs'];",
+    "test": "server/src/routes/workflows.test.ts"
+  },
+  {
+    "id": "create-from-not-the-source-key-a-copy-audits-as-blank",
+    "file": "server/src/routes/workflows.ts",
+    "find": "      shape = { pattern: source.pattern, kind: source.kind, description, settings: source.settings, from: source.key };",
+    "replace": "      shape = { pattern: source.pattern, kind: source.kind, description, settings: source.settings, from: 'blank' };",
+    "test": "server/src/routes/workflows.test.ts"
+  },
+  {
+    "id": "edit-moves-a-cadence-to-an-audience-of-another-kind",
+    "file": "server/src/workflows/store.ts",
+    "find": "  if (checked && checked.audience.kind !== found.kind) throw new SettingsError([{ path: 'audience.key', code: 'invalid' }]);",
+    "replace": "  if (checked && checked.audience.kind !== checked.audience.kind) throw new SettingsError([{ path: 'audience.key', code: 'invalid' }]);",
+    "test": "server/src/routes/workflows.test.ts"
+  },
+  {
+    "id": "preview-shows-the-first-open-channel-not-the-engines",
+    "file": "server/src/workflows/preview.ts",
+    "find": "    const first = contacts[0];",
+    "replace": "    const first = contacts.find((c) => !isOptedOut(db, c.channel, c.address));",
+    "test": "server/src/workflows/preview.test.ts"
+  }
+]

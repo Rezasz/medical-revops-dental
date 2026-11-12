@@ -1,0 +1,202 @@
+// Workflows (spec §6.5, §11.1): a pattern plus its settings. Pattern 1, the outreach cadence, is FD-44's; patterns 3
+// and 4 (exception, report) add their engines later. Every route but reads and a run's pause and stop is admin-only.
+
+import type { GuardrailId } from '../assistant/guardrails/cards.js';
+import type { IsoTime } from './common.js';
+
+export type WorkflowPattern = 'cadence' | 'triage' | 'exception' | 'report';
+export type CadenceKind = 'speed_to_lead' | 'treatment' | 'recall' | 'no_show' | 'balance' | 'reactivation' | 'review';
+/** Highest first: FD-16's OUTREACH_PRIORITIES without waitlist_offer (store.test.ts pins it). */
+export const CADENCE_PRIORITY: readonly CadenceKind[] = ['speed_to_lead', 'treatment', 'recall', 'no_show', 'balance', 'reactivation', 'review'];
+/** The placeholders every template may use; an audience adds its own `fields`. */
+export const TEMPLATE_FIELDS: readonly string[] = ['first_name', 'practice_name', 'practice_phone', 'human_name'];
+export type LocalTimeText = string; // HH:MM
+export type StepChannel = 'sms' | 'email' | 'preferred';
+/** Date anchors: day -365..365 at `at` (default 10:00) practice time; instant anchors: hours 0..720. */
+export type StepTiming = { day: number; at?: LocalTimeText } | { hours: number };
+type StepBase = { id: string /* ^s[0-9]{1,3}$, stable */; timing: StepTiming; label?: string };
+type Texts = { template: string; template_es?: string; subject?: string /* email */ };
+export type CadenceStep =
+  | (StepBase & Texts & { kind: 'message'; channel: StepChannel })
+  | (StepBase & Texts & { kind: 'assistant'; channel: StepChannel; scenario_key: string })
+  | (StepBase & { kind: 'call'; fallback: Omit<Texts, 'subject'> })
+  | (StepBase & { kind: 'task'; team_key: string; title: string; priority?: 'normal' | 'high' });
+export const EXIT_CONDITIONS = ['booked', 'paid', 'replied', 'treatment_scheduled', 'review_left'] as const;
+export type ExitCondition = (typeof EXIT_CONDITIONS)[number];
+export interface CadenceSettings {
+  audience: { key: string; params: Record<string, number | string | string[]> };
+  /** 1–12, offsets strictly increasing */
+  steps: CadenceStep[];
+  exit_on: ExitCondition[];
+  on_exhausted: { team_key: string; title: string } | null;
+  /** 1–500 */
+  daily_cap: number;
+}
+export const RUN_STATES = ['active', 'paused', 'exited', 'completed'] as const;
+export type RunState = (typeof RUN_STATES)[number];
+export const RUN_EXIT_REASONS = [...EXIT_CONDITIONS, 'opted_out', 'handed_off', 'exhausted', 'stopped', 'not_eligible', 'no_address'] as const;
+export type RunExitReason = (typeof RUN_EXIT_REASONS)[number];
+export const EXCLUSION_REASONS = ['opted_out', 'no_address', 'assistant_off', 'inactive', 'in_other_run'] as const;
+export type ExclusionReason = (typeof EXCLUSION_REASONS)[number];
+export interface SettingsIssue {
+  /** e.g. 'steps.2.template_es' */
+  path: string;
+  code:
+    | 'unknown_placeholder'
+    | 'stop_line_required'
+    | 'too_long'
+    | 'template_flagged'
+    | 'unknown_scenario'
+    | 'unknown_team'
+    | 'offsets_order'
+    | 'out_of_range'
+    | 'digit_run'
+    | 'invalid';
+  card?: GuardrailId;
+  field?: string;
+}
+export interface ParamField {
+  name: string;
+  label: string;
+  type: 'int' | 'enum' | 'multi';
+  min?: number;
+  max?: number;
+  unit?: 'days' | 'months' | 'hours';
+  options?: { value: string; label: string }[];
+  default: number | string | string[];
+}
+export interface AudienceInfo {
+  key: string;
+  kind: CadenceKind;
+  label: string;
+  description: string;
+  subject: 'patient' | 'conversation';
+  anchor: 'date' | 'instant';
+  goal: ExitCondition | null;
+  params: ParamField[];
+  fields: string[];
+}
+export interface WorkflowSummary {
+  key: string;
+  name: string;
+  description: string;
+  pattern: 'cadence' | 'exception' | 'report';
+  kind: CadenceKind | null;
+  status: 'on' | 'off';
+  seeded: boolean;
+  banner: string | null;
+  version: number;
+  audience_label: string | null;
+  steps: number;
+  results_7d: { sent: number; replied: number; booked: number };
+  waiting_on_person: number;
+  active_runs: number;
+  updated_at: IsoTime;
+  updated_by: string | null;
+  /** patterns 3–4: the engine's card figures; [] for cadences */
+  figures: { value: string; label: string }[];
+}
+export type PatternSettings = Record<string, number | string | string[]>; // ParamField values
+export type WorkflowDetail = WorkflowSummary & { teams: { key: string; name: string }[]; fields: string[] } & (
+    | { pattern: 'cadence'; settings: CadenceSettings; audience: AudienceInfo }
+    | { pattern: 'exception' | 'report'; settings: PatternSettings; params: ParamField[] }
+  );
+// One member per line; FD-54 and FD-51 add theirs.
+export type PatternLive =
+  | { pattern: 'cadence'; cadence: CadenceLive };
+export interface PreviewMember {
+  patient_id: string | null;
+  name: string | null;
+  step_id: string;
+  channel: 'sms' | 'email' | 'task';
+  message: string | null;
+  /** 'opted_out' when the gate will refuse `channel` and the engine skip the step (then `message` is null) */
+  skipped: 'opted_out' | null;
+  due_at: IsoTime;
+}
+export interface WorkflowPreview {
+  count: number;
+  batch: number;
+  first_batch: PreviewMember[];
+  excluded: Record<ExclusionReason, number>;
+  daily_cap: number;
+  unavailable_fields: string[];
+  token: string;
+  expires_at: IsoTime;
+}
+export interface StepLive {
+  step_id: string;
+  waiting: number;
+  due_today: number;
+  sent_30d: number;
+  replied_30d: number;
+  deferred: number;
+}
+export interface CadenceLive {
+  at: IsoTime;
+  audience: { eligible: number; excluded: Record<ExclusionReason, number> };
+  steps: StepLive[];
+  in_conversation: number;
+  staff_open: number;
+  goals_30d: number;
+  by_assistant_30d: number;
+  exits_30d: Partial<Record<RunExitReason, number>>;
+  completed_30d: number;
+}
+export interface RunRow {
+  id: number;
+  patient_id: string | null;
+  conversation_id: number | null;
+  name: string | null;
+  step_id: string | null;
+  step_label: string | null;
+  state: RunState;
+  next_due_at: IsoTime | null;
+  next_action: string;
+  exit_reason: RunExitReason | null;
+  goal: ExitCondition | null;
+  goal_at: IsoTime | null;
+  started_at: IsoTime;
+}
+type K = { key: string };
+type R = { id: string };
+export interface WorkflowsApi {
+  'GET /api/workflows': { res: { workflows: WorkflowSummary[]; outreach_paused: boolean } };
+  'GET /api/workflows/audiences': { res: { audiences: AudienceInfo[] } };
+  'GET /api/workflows/:key': { params: K; res: { workflow: WorkflowDetail } };
+  'GET /api/workflows/:key/live': { params: K; res: { live: PatternLive } };
+  /** 50 a page, newest first */
+  'GET /api/workflows/:key/runs': {
+    params: K;
+    query: { step?: string; state?: RunState; exit?: RunExitReason; before?: string };
+    res: { runs: RunRow[]; next: string | null };
+  };
+  'POST /api/workflows': { body: { name: string; from: string | null; audience_key?: string }; res: { workflow: WorkflowDetail } };
+  'PUT /api/workflows/:key': {
+    params: K;
+    body: { name?: string; description?: string; settings: CadenceSettings | PatternSettings; preview_token?: string };
+    res: { workflow: WorkflowDetail };
+  };
+  'POST /api/workflows/:key/preview': { params: K; body: { settings?: CadenceSettings }; res: { preview: WorkflowPreview } };
+  'POST /api/workflows/:key/status': { params: K; body: { status: 'on' | 'off'; preview_token?: string }; res: { workflow: WorkflowDetail } };
+  'POST /api/workflows/:key/archive': { params: K; res: { ok: true } };
+  'POST /api/workflows/runs/:id/pause': { params: R; res: { run: RunRow } };
+  'POST /api/workflows/runs/:id/resume': { params: R; res: { run: RunRow } };
+  'POST /api/workflows/runs/:id/stop': { params: R; res: { run: RunRow } };
+}
+
+export const WORKFLOWS_ROUTES = [
+  'GET /api/workflows',
+  'GET /api/workflows/audiences',
+  'GET /api/workflows/:key',
+  'GET /api/workflows/:key/live',
+  'GET /api/workflows/:key/runs',
+  'POST /api/workflows',
+  'PUT /api/workflows/:key',
+  'POST /api/workflows/:key/preview',
+  'POST /api/workflows/:key/status',
+  'POST /api/workflows/:key/archive',
+  'POST /api/workflows/runs/:id/pause',
+  'POST /api/workflows/runs/:id/resume',
+  'POST /api/workflows/runs/:id/stop',
+] as const satisfies readonly (keyof WorkflowsApi)[];

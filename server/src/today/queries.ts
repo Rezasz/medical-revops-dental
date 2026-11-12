@@ -28,6 +28,7 @@ import { localParts } from '../lib/time.js';
 import { getPracticeProfile } from '../practice/profile.js';
 import { openChairTime } from '../scheduling/openTime.js';
 import { getSchedulingRules } from '../scheduling/rules.js';
+import { getWorkflow } from '../workflows/store.js';
 import { listOpenFills } from '../waitlist/fill.js';
 import { lastClosing, officeState } from './window.js';
 
@@ -47,10 +48,12 @@ const FIXED_VIA: Readonly<Record<string, string>> = {
   failed: 'Assistant error',
 };
 const CARD_PREFIX = 'card:';
+const WORKFLOW_PREFIX = 'wf:';
 
 /**
- * A hand-off's or a booking's `via` in words: a guardrail card's title for `card:<id>`, a fixed reason, or a
- * scenario's title for its key. Anything else (a waitlist fill, a key that names nothing, no via) is null.
+ * A hand-off's or a booking's `via` in words: a guardrail card's title for `card:<id>`, a workflow's name for
+ * `wf:<key>` (FD-44's hint), a fixed reason, or a scenario's title for its key. Anything else (a waitlist fill, a key
+ * that names nothing, no via) is null.
  */
 export function viaLabel(db: Db, via: string | null): string | null {
   if (via === null || via === '') return null;
@@ -58,6 +61,7 @@ export function viaLabel(db: Db, via: string | null): string | null {
     const id = via.slice(CARD_PREFIX.length);
     return GUARDRAIL_CARDS.find((c) => c.id === id)?.title ?? null;
   }
+  if (via.startsWith(WORKFLOW_PREFIX)) return getWorkflow(db, via.slice(WORKFLOW_PREFIX.length))?.name ?? null;
   if (Object.hasOwn(FIXED_VIA, via)) return FIXED_VIA[via] ?? null;
   return getScenario(db, via)?.title ?? null;
 }

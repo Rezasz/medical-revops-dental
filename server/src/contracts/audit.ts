@@ -66,6 +66,13 @@ export const AUDIT_ACTIONS = {
   'scenario.update': ['key', 'field', 'from', 'to'], // one entry per changed field; from and to only for policy, enabled, priority and team_key
   'scenario.delete': ['key'],
   'assistant.language': ['code', 'on'], // target language:<code>; the code and its new state
+  'workflow.create': ['key', 'from'], // target workflow:<key>; from: blank or the copied workflow's key
+  'workflow.update': ['key', 'version'],
+  'workflow.status': ['key', 'to', 'count'], // to: on | off; count: the preview's count when switched on, else null
+  'workflow.archive': ['key'],
+  'workflow.run_pause': ['key', 'run'], // target run:<id>
+  'workflow.run_resume': ['key', 'run'],
+  'workflow.run_stop': ['key', 'run'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

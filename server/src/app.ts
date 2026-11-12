@@ -24,6 +24,8 @@ import type { Env } from './env.js';
 import { isApiRoute, sendError } from './http.js';
 import type { SuiteRunner } from './suites/runner.js';
 import { ROUTE_MODULES } from './routes/index.js';
+import { AUDIENCES } from './workflows/audiences.js';
+import type { Scheduler } from './workflows/types.js';
 
 const SERVER_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -171,5 +173,7 @@ export function createStubServices(): Omit<AppDeps, 'env' | 'db' | 'log'> {
     stopAll: () => {},
     idle: async () => {},
   };
-  return { waSessions, waSender, chatModel, connectors, channels, assistant: noopAssistant, assistantTrigger, pins, notifier, suiteRunner };
+  // Ticks nothing: wireServices replaces it with the real scheduler (FD-44).
+  const scheduler: Scheduler = { audiences: AUDIENCES, start: () => {}, stop: async () => {}, tick: async () => ({ workflows: 0, sends: 0, ms: 0 }) };
+  return { waSessions, waSender, chatModel, connectors, channels, assistant: noopAssistant, assistantTrigger, pins, notifier, suiteRunner, scheduler };
 }
