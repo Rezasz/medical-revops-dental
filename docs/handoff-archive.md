@@ -15,6 +15,36 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-12 22:15
+From HANDOFF's Decisions (settled; consult 31's pointer line stays there):
+- 2026-11-12 21:45 · Ruling (orchestrator): FD-119's tip gate at `093a117` stands as its close gate, full gate 36
+  (main's code unchanged since its merge-in; equal trees). Agents' questions go to the PM (consult 30, ruling 11):
+  FD-118's and FD-57's → consult 31; FD-118 runs its manual step meanwhile.
+- 2026-11-12 21:58 · PM consult 31's early rulings (`.agents/PM/consult-31-early.md`), forwarded: FD-118 adds the
+  inbox detail's `ops_type` and `ExceptionLive.actions` (file list widened; plants A11, A12) and drops the card's
+  description; `tabs.test.ts`'s second `it` takes one exact shape pin, by FD-118 and FD-48 alike (FD-49 at its
+  dispatch); FD-57's union order and open choices accepted; FD-55 and FD-56 append at the list's end; FD-51 makes
+  `settingsOf` order-proof.
+- 2026-11-12 22:12 · PM consult 31 (`.agents/PM/consult-31.md`; early rulings 21:57 in `consult-31-early.md`): FD-118
+  adds the thread's ops_type and ExceptionLive.actions itself (A11, A12), drops the card's description, keeps Sheet;
+  tabs.test.ts gets one exact shape pin (FD-118, FD-48, FD-49 identical). FD-57's union order and four open choices
+  accepted; FD-51 makes settingsOf return its input (the tick still parses the union); FD-55/56/60 append, seeds in
+  full. Outcome words → FD-49; row-aware approve label → FD-70. FD-31's three carried notes ruled and split into new
+  std task FD-121 (entries every round; explicit yes/no after the practice spoke; crashed claims released at the
+  sweep's start; the first sweep's mark); FD-60 depends on it. Per-line filter and proposals list → FD-89. Briefs:
+  FD-59 (sonnet), FD-60 (SEC, gp opus), FD-62 (opus), FD-121 (sonnet), with reviews. Slots 5; priority critical path
+  FD-51 > FD-58 > FD-59 > FD-60 > FD-62, then FD-49 > FD-121 > FD-55 > FD-52 > FD-56. Amendments 1-5. Consult 32 at
+  the 4th merge from now or FD-59's hand-back.
+From HANDOFF's Follow-ups (still open; HANDOFF's "Older open items" names each):
+- 2026-11-12 · FD-93's re-review 2 m1: two `detect.test.ts` titles still name the dropped habit route. FD-120 renames
+  them (PM consult 30).
+- 2026-11-12 · PM consult 30 (FD-50's report): `seedWorkflows` writes an Atlantic seed `on` with no pms connector;
+  every send then fails `field_values` (fail-safe). `seedWorkflows` should apply the route's `field_unavailable`
+  check and seed `off` with a banner. FD-88, else FD-89.
+- 2026-11-12 · FD-50's and FD-61's reviews: a text worded for one channel goes out on the other (Balance s1's "Reply
+  to this email" by SMS when there is no email; Speed-to-lead s2's "by text" by email). Both are the contracts'
+  words; a text per channel is FD-89's.
+
 ## Moved 2026-11-12 21:51
 From HANDOFF's Follow-ups (still open; HANDOFF's "Older open items" names each):
 - 2026-11-12 · FD-43's review (`.agents/FD-43/review.md`): the Tests page reads `?suite=` (finding 1);
