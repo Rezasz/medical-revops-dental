@@ -61,6 +61,11 @@ From HANDOFF's Needs you: two items the user answered at 03:24.
   consult 4, 07:18; PM consult 30 recommends yes). It holds until you rule.
   - Answered by the user 2026-11-13 03:24: yes.
 
+From HANDOFF's decisions log: consultant consult 4's line, which the user's answer at 03:24 settles.
+- 2026-11-12 07:18 · Consultant consult 4 (`.agents/consultant/consult-4.md`): until the user rules (Needs you),
+  every fix dispatch on a SEC task counts as a round, a ruling on the fixer's own open point included; one extra
+  round after an unclean re-review 1; a third dispatch goes to the consultant first.
+
 ## Moved 2026-11-13 03:17
 From HANDOFF: PM consult 36's short line (its full line is under "Moved 2026-11-13 02:34") and PM consult 37's full
 line.
