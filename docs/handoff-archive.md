@@ -13,6 +13,21 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-12 06:41
+From HANDOFF's Decisions (settled: FD-119's review agreed; FD-93's fix 3 amended by consult 29) and Follow-ups (still open):
+- 2026-11-12 06:18 · Rulings (orchestrator) on FD-119's report: its points 1-2, two FD-44 plants retire
+  (`edb6e23`: ruling 4 makes the first's defect the contract, `fd119-5` supersedes it; no `<kind>_<n>` key is
+  `blank`); point 3, the send path's own `opted_out` exit is out of reach, so the review judges it dead code or
+  backstop; points 4 (a resumed claim whose channel vanished errors every tick, at base too) and 5 (the
+  digit-run rule at create only) go to the review to rate; point 6 is ruling 4's.
+- 2026-11-12 06:29 · Rulings (orchestrator): FD-47's question 1, FD-44's store test pinned the union registries
+  empty; it now pins their shape (`2065b8b`, red under a duplicate key; the same edit sent to FD-54). FD-93's N1
+  is a lost catch under the first rule: fix 3, narrowest first (clear only when every bleeding phrase is mild; a
+  fall, hit, faint or dizzy word keeps the base's reading), with the three ready tests. Consult 29 starts on its
+  trigger.
+- 2026-11-12 · PM consult 28: request lines log the matched route pattern, never the raw path (FD-37's minor 4:
+  no live breach; the query string is already dropped). The first minors batch after FD-44's merge, else FD-89.
+
 ## Moved 2026-11-12 06:34
 From HANDOFF's Resume here (finished work):
   - 2026-11-12, each on its close gate, which stands as that full gate: FD-37 `ab27ea1` (04:56; 26), FD-40
