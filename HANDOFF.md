@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M4 (workflows) under way; M3b done; M3a's manual run waits on the LLM key
-next: consult 34 ‖ FD-51, FD-58 implement ‖ FD-55 fix 1 ‖ FD-56 review ‖ closes: FD-121 (gate 44) → FD-49 (45)
-tests: main 3feb688 green (full gate 43 on 36591f8, FD-48's close, the same code tree) · server 1877 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 526
-updated: 2026-11-13 00:09 +04
+next: consult 34 (rest) ‖ FD-51, FD-58, FD-124 implement ‖ FD-56 review ‖ closes: FD-49 (gate 45), then FD-55 (46)
+tests: main 01a79f0 green (full gate 44 on 435198e, FD-121's close, the same code tree) · server 1888 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 526
+updated: 2026-11-13 00:16 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -27,22 +27,22 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
 `<stage>-handback.md`; the implement stage drops the prefix.
-- **Main is green: full gate 43 passed at 00:07** on `36591f8`, FD-48's close, whose code tree main `3feb688` has
-  (server 1877 passed | 3 todo, tests 8, web 526).
-- **In flight** (5 slots: FD-51, FD-58 implementing; FD-55's fix 1; FD-56's review; one idle until consult 34's briefs):
+- **Main is green: full gate 44 passed at 00:14** on `435198e`, FD-121's close, whose code tree main `01a79f0` has
+  (server 1888 passed | 3 todo, tests 8, web 526).
+- **In flight** (5 slots: FD-51, FD-58, FD-124 implementing; FD-56's review; one idle):
   - **FD-58** (full Today without the huddle, Pause all outreach, demo time controls): implementer, sonnet, high,
     from `3feb688` at 00:08 (`abe301cb6b861b985`) → `report.md`.
   - **FD-51** (report engine and the morning huddle; critical path): implementer, sonnet, high, from `618636a` at
     23:38 (`af71597b160c4158a`) → `report.md`.
   - **FD-49** (treatment follow-up with reasons): DONE 23:17 (10 commits to `8440e72`). APPROVED 00:06 (18/18 plants;
     merge-tree clean against main and FD-48); its F1 (FD-44's engine skips long deferrals) and F2-F4 → consult 34.
-    Closes after FD-121 (close gate 45), unless consult 34 says F1 is fixed on its branch first.
-  - **FD-121** (waitlist fixes): CHANGES REQUIRED 23:07 (a blocker from the brief's premise). Fix 1 done 23:20 (2
-    commits to `bfd2b8e`, each red first; gate server 1840 | 3 todo, tests 8, web 328). Main merged in at `435198e`
-    (00:09, clean); close gate 44 from 00:09 → `close-gate.log`; then FD-49's close.
-  - **FD-55** (prior authorization: AHCCCS and VA): DONE 23:24 (5 commits to `6d61a83`). CHANGES REQUIRED 00:01
-    (21/21 plants; F1, a recheck with no preview, and the minor F3 → fix 1; F2 → consult 34). Fix 1 from 00:04: the
-    implementer by SendMessage (`afbc4b27b55c34e9c`, 98K) → `fix1-report.md`.
+    Closes now with F1 open (consult 34: F1 → FD-123 after FD-49's merge); main merged in at `b4b9837` (00:16;
+    `tabs.test.ts` took main's side); close gate 45 from 00:16 → `close-gate.log`.
+  - **FD-124** (load-proof the slow tests; PM consult 34): implementer, sonnet, high, from `01a79f0` at 00:16
+    (`a8a51d3de49f0fd50`) → `report.md`. Its review: reviewer, sonnet, medium, scoped.
+  - **FD-55** (prior authorization: AHCCCS and VA): CHANGES REQUIRED 00:01 (21/21 plants); F2 → consult 34. Fix 1
+    done 00:11 (2 commits to `b90136d`; F1's ready tests red first; gate server 1854 | 3 todo, tests 8, web 328).
+    Merge-only (std): closes after FD-121, in turn with FD-49; messages drafted.
   - **FD-56** (referrals, and Preview's null branch): DONE 23:52 (5 commits to `fc72122`; gate server 1854 | 3 todo,
     tests 8, web 423); open items 1-3 (Sheet at 768-1100 px, a test never red, `live.ts` counts) → the review, then
     the PM. Review from 23:54: reviewer, sonnet, high (`a5614bdeb62041e35`) → `review.md`.
@@ -64,7 +64,7 @@ reading the charter, `state.md`, `decisions.md` and the last consult file.
 - **Merged.** Each merged task is done in Tasks, and its merge commit's body has its report and gate. Earlier merges:
   archive, the "Moved" sections of 2026-11-11 01:46 and 2026-11-12 04:23, 05:55, 06:34, 22:30, 23:17 and 23:55.
   - 2026-11-12, each on its close gate, which stands as that full gate: FD-46 `618636a` (23:37; 42).
-  - 2026-11-13, the same: FD-48 `3feb688` (00:07; 43; runs 1 and 2 lost to load).
+  - 2026-11-13, the same: FD-48 `3feb688` (00:07; 43; runs 1 and 2 lost to load), FD-121 `01a79f0` (00:15; 44).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -169,8 +169,10 @@ speed, suite speed).
 | FD-118 | Exception card, action form and workflow diagram (FD-54's web half) | done | 2026-11-12 07:28 | 2026-11-12 22:53 |
 | FD-119 | Workflow keys with no free text; an opted-out channel falls to the other | done | 2026-11-12 06:00 | 2026-11-12 21:45 |
 | FD-120 | Enrolment admits one run per patient per workflow in a tick; FD-93's two test titles | done | 2026-11-12 21:49 | 2026-11-12 22:35 |
-| FD-121 | Waitlist: approved entries every round, explicit answers after the practice spoke, crashed claims, the first sweep | fix | 2026-11-12 22:26 | |
+| FD-121 | Waitlist: approved entries every round, explicit answers after the practice spoke, crashed claims, the first sweep | done | 2026-11-12 22:26 | 2026-11-13 00:15 |
 | FD-122 | Today's huddle and reports (split from FD-58, PM consult 33) | todo | | |
+| FD-123 | Held deferrals: a deferred step sends on the patient's date (FD-49's F1), and the treatment row's reducer (F3) | todo | | |
+| FD-124 | Load-proof the slow tests: one Dentrix sync per file, waits with room | active | 2026-11-13 00:16 | |
 | FD-94 | Macros | done | 2026-11-12 03:14 | 2026-11-12 03:57 |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | done | 2026-11-12 03:37 | 2026-11-12 05:59 |
 | FD-45 | Workflows pages with live diagrams | done | 2026-11-12 06:00 | 2026-11-12 07:10 |
@@ -183,7 +185,7 @@ speed, suite speed).
 | FD-52 | Treatment list, AR aging and weekly summary | todo | | |
 | FD-53 | Mock eligibility, payer portals and referral network | done | 2026-11-10 09:58 | 2026-11-10 10:40 |
 | FD-54 | Exception engine and eligibility | done | 2026-11-12 06:00 | 2026-11-12 07:27 |
-| FD-55 | Prior authorization: AHCCCS and VA | fix | 2026-11-12 22:50 | |
+| FD-55 | Prior authorization: AHCCCS and VA | review | 2026-11-12 22:50 | |
 | FD-56 | Referrals | active | 2026-11-12 23:17 | |
 | FD-57 | Records requests, unsigned notes, approval queues | done | 2026-11-12 07:28 | 2026-11-12 22:16 |
 | FD-58 | Full Today, Pause all outreach, demo time controls | active | 2026-11-13 00:08 | |
@@ -233,6 +235,8 @@ speed, suite speed).
     the slot): FD-89.
   - FD-118 O1 (Preview could write): FD-56.
   - FD-58 split: Today's huddle and reports → FD-122.
+- 2026-11-13 · FD-49 F1 (the engine skips or delays a deferred step) and F3 (the treatment row's state untested) →
+  FD-123, after FD-49's merge (consult 34).
 - 2026-11-13 · PM consult 34 from 00:07 (`.agents/PM/consult-34-brief.md`; early rulings → `consult-34-early.md`):
   FD-55's F2 and chips, FD-49's F1-F4, three tests that fail only under load, FD-46's F4 reading, FD-56's open items,
   the next briefs.
@@ -278,3 +282,8 @@ speed, suite speed).
 - 2026-11-12 23:12 · PM consult 33 (`.agents/PM/consult-33.md`; early rulings 23:01; full line: archive): its routes
   are in Follow-ups; FD-58 runs beside FD-51, and the new FD-122 (huddle and reports) after both; slots 5; consult 34
   at the 4th merge from 23:10, or FD-58 and FD-51 merged, or FD-59's hand-back; plan amendments 1-9.
+- 2026-11-13 00:12 · PM consult 34, early (`.agents/PM/consult-34-early.md`): FD-49 closes with F1 open; F1 is option
+  (i), a deferral holds its step (spec §6.6), in the new FD-123 after FD-49's merge, which FD-62 waits on. The new
+  FD-124 load-proofs the slow tests, now. The load exception covers an assertion that fails inside a time-bounded
+  wait or a test timeout, when the locked alone run passes; until FD-124 merges, a close gate that fails only in its
+  three files takes it at once, with no full re-run. Slots 5.
