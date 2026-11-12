@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M4 (workflows) under way; M3b done; M3a's manual run waits on the LLM key
-next: FD-49, FD-55 implement ‖ FD-46, FD-48 fix 1 ‖ FD-121 review ‖ PM consult 33
+next: FD-49, FD-55 implement ‖ FD-46, FD-48, FD-121 fix 1 ‖ PM consult 33
 tests: main fabc897 green (full gate 41 on f53bd0a, FD-118's close, the same code tree) · server 1834 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 421
-updated: 2026-11-12 23:04 +04
+updated: 2026-11-12 23:09 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -29,7 +29,7 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 `<stage>-handback.md`; the implement stage drops the prefix.
 - **Main is green: full gate 41 passed at 22:52** on `f53bd0a`, FD-118's close, whose code tree main `fabc897` has
   (server 1834 passed | 3 todo, tests 8, web 421).
-- **In flight** (5 slots: FD-49 and FD-55 implementing; FD-46's and FD-48's fix 1; FD-121's review):
+- **In flight** (5 slots: FD-49 and FD-55 implementing; FD-46's, FD-48's and FD-121's fix 1):
   - **FD-48** (Play the night): CHANGES REQUIRED 22:52 (20/21 plants); p19's ready test at `62ceea8`. Fix 1 from
     23:04: a fresh implementer (sonnet, high; context 182K; `a49ad6cf419cf63a3`) for F1 (consult 32's item 2) and F3
     (consult 33: the night completes the visit) → `fix1-report.md`.
@@ -41,8 +41,9 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
     `aa1cb8a0d6f4ce3c0`), with consult 32's item 1 → `fix1-report.md`.
   - **FD-49** (treatment follow-up with reasons): implementer, sonnet, high, from `0ad9b7e` at 22:15;
     `aa8f10df84085674e` → `report.md`.
-  - **FD-121** (waitlist fixes): DONE 22:47 at `81d0877` (`report.md`; gate green; an unasked try/catch at the
-    sweep's start); review from 22:50 (reviewer, sonnet, high; `ac7c562b668281838`) at the tip, no merge.
+  - **FD-121** (waitlist fixes): CHANGES REQUIRED 23:07 (9/9 plants; a blocker: the start's release reopens every
+    booked winner, from the brief's false premise; its ready test is red at the tip). Fix 1 from 23:09: a fresh
+    implementer (sonnet, high; context 160K; `afe4a5517f48fb3ac`) → `fix1-report.md`.
   - **FD-55** (prior authorization: AHCCCS and VA): implementer, sonnet, high, from `a3461d5` at 22:50
     (`afbc4b27b55c34e9c`) → `report.md`.
   - **Queue** (consult 31; briefs in `.agents/FD-<n>/`): a running stage's next first; then the critical path when
@@ -169,7 +170,7 @@ speed, suite speed).
 | FD-118 | Exception card, action form and workflow diagram (FD-54's web half) | done | 2026-11-12 07:28 | 2026-11-12 22:53 |
 | FD-119 | Workflow keys with no free text; an opted-out channel falls to the other | done | 2026-11-12 06:00 | 2026-11-12 21:45 |
 | FD-120 | Enrolment admits one run per patient per workflow in a tick; FD-93's two test titles | done | 2026-11-12 21:49 | 2026-11-12 22:35 |
-| FD-121 | Waitlist: approved entries every round, explicit answers after the practice spoke, crashed claims, the first sweep | review | 2026-11-12 22:26 | |
+| FD-121 | Waitlist: approved entries every round, explicit answers after the practice spoke, crashed claims, the first sweep | fix | 2026-11-12 22:26 | |
 | FD-94 | Macros | done | 2026-11-12 03:14 | 2026-11-12 03:57 |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | done | 2026-11-12 03:37 | 2026-11-12 05:59 |
 | FD-45 | Workflows pages with live diagrams | done | 2026-11-12 06:00 | 2026-11-12 07:10 |
