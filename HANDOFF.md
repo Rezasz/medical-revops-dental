@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M4 (workflows) under way; M3b done; M3a's manual run waits on the LLM key
-next: FD-51 implement ‖ FD-49, FD-55, FD-56 review ‖ FD-48 close (gate 43) → FD-58 ‖ FD-121 close (44)
+next: FD-51 implement ‖ FD-55 fix 1 ‖ FD-49, FD-56 review ‖ FD-48 close (gate 43) → FD-58 ‖ FD-121 close (44) ‖ consult 34
 tests: main 618636a green (full gate 42 on ecd2eaa, FD-46's close, the same code tree) · server 1841 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 514
-updated: 2026-11-12 23:57 +04
+updated: 2026-11-13 00:06 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -29,7 +29,7 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 `<stage>-handback.md`; the implement stage drops the prefix.
 - **Main is green: full gate 42 passed at 23:37** on `ecd2eaa`, FD-46's close, whose code tree main `618636a` has
   (server 1841 passed | 3 todo, tests 8, web 514).
-- **In flight** (5 slots: FD-51 implementing; FD-49's, FD-55's and FD-56's reviews; FD-58's at FD-48's merge):
+- **In flight** (5 slots: FD-51 implementing; FD-55's fix 1; FD-49's and FD-56's reviews; FD-58's at FD-48's merge):
   - **FD-48** (Play the night): CHANGES REQUIRED 22:52 (20/21 plants); Fix 1 done 23:12 (2 commits to `b9c6d76`, each
     red first). All five close plants caught (`close-plants.txt`). Main merged in at `36591f8` (23:40; `tabs.test.ts`
     took main's side, which adds FD-46's Runs test); close gate 43: runs 1 and 2 failed (23:46, 23:56), each on load
@@ -42,8 +42,9 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   - **FD-121** (waitlist fixes): CHANGES REQUIRED 23:07 (a blocker from the brief's premise). Fix 1 done 23:20 (2
     commits to `bfd2b8e`, each red first; gate server 1840 | 3 todo, tests 8, web 328). Closes after FD-48: main
     merged in, close gate 44.
-  - **FD-55** (prior authorization: AHCCCS and VA): DONE 23:24 (5 commits to `6d61a83`; gate server 1852 | 3 todo,
-    tests 8, web 328). Review from 23:25: reviewer, sonnet, high (`a8de841077cb12a51`) → `review.md`.
+  - **FD-55** (prior authorization: AHCCCS and VA): DONE 23:24 (5 commits to `6d61a83`). CHANGES REQUIRED 00:01
+    (21/21 plants; F1, a recheck with no preview, and the minor F3 → fix 1; F2 → consult 34). Fix 1 from 00:04: the
+    implementer by SendMessage (`afbc4b27b55c34e9c`, 98K) → `fix1-report.md`.
   - **FD-56** (referrals, and Preview's null branch): DONE 23:52 (5 commits to `fc72122`; gate server 1854 | 3 todo,
     tests 8, web 423); open items 1-3 (Sheet at 768-1100 px, a test never red, `live.ts` counts) → the review, then
     the PM. Review from 23:54: reviewer, sonnet, high (`a5614bdeb62041e35`) → `review.md`.
@@ -183,7 +184,7 @@ speed, suite speed).
 | FD-52 | Treatment list, AR aging and weekly summary | todo | | |
 | FD-53 | Mock eligibility, payer portals and referral network | done | 2026-11-10 09:58 | 2026-11-10 10:40 |
 | FD-54 | Exception engine and eligibility | done | 2026-11-12 06:00 | 2026-11-12 07:27 |
-| FD-55 | Prior authorization: AHCCCS and VA | review | 2026-11-12 22:50 | |
+| FD-55 | Prior authorization: AHCCCS and VA | fix | 2026-11-12 22:50 | |
 | FD-56 | Referrals | active | 2026-11-12 23:17 | |
 | FD-57 | Records requests, unsigned notes, approval queues | done | 2026-11-12 07:28 | 2026-11-12 22:16 |
 | FD-58 | Full Today, Pause all outreach, demo time controls | todo | | |
@@ -224,17 +225,7 @@ speed, suite speed).
 | FD-89 | Final whole-branch security review | todo | | |
 
 ## Follow-ups
-- Older open items, detail in the archive ("Moved 2026-11-11 12:05", "Moved 2026-11-12 03:31", "06:34", "06:41",
-  "07:14", "21:51", "22:15", "22:50" and "23:17", and its "Open in this archive" list): FD-106's N2 (FD-64), FD-110's
-  m3, FD-88's quoted-911 guard, FD-113's minor 2, FD-115's two (FD-58, FD-60), consult 27's paused outreach for a
-  non-Atlantic install (FD-88, FD-89) and its `channels/status.ts` (FD-81), FD-94's `readablePhone` copies, consult
-  28's route patterns in request lines (a minors batch, else FD-89) and its SEC gate task before any real channel
-  provider (FD-44's m7; FD-89 checks it), FD-117's minor 1, FD-43's review 1, 3 and 4, consult 29's recall labels and
-  FD-62's runbook notes, FD-54's m1-m4, the per-line exceptions filter (FD-89, PM consult 31) and FD-118's diagram
-  box (FD-89), FD-93's m1 titles (FD-120), consult 30's seed on without a pms connector (FD-88, else FD-89), texts
-  worded for the other channel (FD-89), consult 31's row-aware approve label (FD-70) and proposals list (FD-89),
-  FD-120's m1 (a minors batch, else FD-89), consult 32's header Menu primitive (FD-68), FD-118's m3 (a minors batch,
-  else FD-89) and O3 (FD-60's brief).
+- Older open items: the archive's "Open in this archive" list (FD-89 and each file's next owner read it).
 - 2026-11-12 · PM consult 33:
   - FD-48 F5 (a hung scheduler tick keeps the night running): FD-62 reports a tick over 20 s, else FD-89.
   - FD-48 F6 (no test boots main.ts): FD-62's tests/smoke/boot.test.ts, plant A14.
@@ -243,10 +234,10 @@ speed, suite speed).
     the slot): FD-89.
   - FD-118 O1 (Preview could write): FD-56.
   - FD-58 split: Today's huddle and reports → FD-122.
-- 2026-11-12 · For consult 34: two tests fail only under load (8 cores at load 17-18), in files FD-48 does not touch.
-  `routes/patients.test.ts` runs a full Dentrix sync in each `setup()` (L94-96): 6-11 s per test on main at load 16,
-  against a 15 s timeout. `wa/sessions.test.ts:69` gives a QR render `vi.waitFor`'s 1 s default (337 ms alone). They
-  failed FD-48's close gate runs 1 and 2.
+- 2026-11-13 · PM consult 34 is due (FD-55's F2 left its contract, 00:01). Its brief,
+  `.agents/PM/consult-34-brief.md`, goes out at FD-49's review hand-back or FD-58's dispatch, whichever comes first:
+  FD-55's F2 and chips, two tests that fail only under load (`routes/patients.test.ts`, `wa/sessions.test.ts`),
+  FD-46's F4 reading, FD-49's questions and FD-56's open items.
 
 
 ## Needs you

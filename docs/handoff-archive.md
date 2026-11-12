@@ -4,6 +4,17 @@ Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Ne
 
 ## Open in this archive
 Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decisions, 2026-11-12 05:12):
+- From HANDOFF's Follow-ups (moved here 2026-11-13 00:04), each with its detail in the archive's "Moved" sections
+  ("Moved 2026-11-11 12:05", "Moved 2026-11-12 03:31", "06:34", "06:41", "07:14", "21:51", "22:15", "22:50" and
+  "23:17", and its "Open in this archive" list): FD-106's N2 (FD-64), FD-110's m3, FD-88's quoted-911 guard, FD-113's
+  minor 2, FD-115's two (FD-58, FD-60), consult 27's paused outreach for a non-Atlantic install (FD-88, FD-89) and
+  its `channels/status.ts` (FD-81), FD-94's `readablePhone` copies, consult 28's route patterns in request lines (a
+  minors batch, else FD-89) and its SEC gate task before any real channel provider (FD-44's m7; FD-89 checks it),
+  FD-117's minor 1, FD-43's review 1, 3 and 4, consult 29's recall labels and FD-62's runbook notes, FD-54's m1-m4,
+  the per-line exceptions filter (FD-89, PM consult 31) and FD-118's diagram box (FD-89), FD-93's m1 titles (FD-120),
+  consult 30's seed on without a pms connector (FD-88, else FD-89), texts worded for the other channel (FD-89),
+  consult 31's row-aware approve label (FD-70) and proposals list (FD-89), FD-120's m1 (a minors batch, else FD-89),
+  consult 32's header Menu primitive (FD-68), FD-118's m3 (a minors batch, else FD-89) and O3 (FD-60's brief).
 - From HANDOFF's Follow-ups ("Moved 2026-11-12 23:17"): consult 32's header Menu primitive (FD-68); FD-118's m3
   (a minors batch, else FD-89) and O3 (FD-60's brief).
 - From HANDOFF's Follow-ups ("Moved 2026-11-12 21:51"): FD-43's review 1, 3 and 4; consult 29's recall labels and
