@@ -13,6 +13,15 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-12 07:24
+From HANDOFF's Follow-ups (scheduled: FD-46's brief carries them; FD-51's will) and Decisions (FD-119's rulings,
+in its fix 1 brief):
+- 2026-11-12 · Owned (PM consult 29): FD-46 takes FD-45's five API gaps (its report), its review m1-m5, m7 and
+  m8, and FD-44's gap 3; FD-51 takes FD-54's review m5 and the `claimDaily` import cycle.
+- 2026-11-12 06:41, 06:58 · Rulings (orchestrator) on FD-119's review: M1, m1, m2 fixed (m2: a rename takes
+  create's digit-run rule; m1: a channel the mirror withdrew is `no_address`, never `opted_out`, the gate's
+  list); o-b stands; o-a and o-c in fix 1 (consult 29). Detail: `.agents/FD-119/fix1-brief.md`.
+
 ## Moved 2026-11-12 07:14
 From HANDOFF's Decisions (settled, or superseded by PM consult 29), with consult 29's full decisions line:
 - 2026-11-12 07:05 · PM consult 29 (`.agents/PM/consult-29.md`): FD-93's item 9 dropped by the contract's own clause
