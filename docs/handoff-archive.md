@@ -13,6 +13,56 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-12 07:14
+From HANDOFF's Decisions (settled, or superseded by PM consult 29), with consult 29's full decisions line:
+- 2026-11-12 07:05 · PM consult 29 (`.agents/PM/consult-29.md`): FD-93's item 9 dropped by the contract's own clause
+  (not patched: a harm-word list still loses "…and I take blood thinners"); fix 3 is its last round, the consultant
+  asked to ratify it as the extra one, then park if re-review 2 is unclean. FD-47 a, b confirmed; c keep `active`;
+  d the two recall counts stay apart (label = Dentrix state, audience = who Recall texts; inactive label rows a
+  follow-up); e the 30-day cap stays; f STOP with email left exits `replied`. FD-119 o-a (a linked patient's flag off
+  stops a conversation subject) and o-c (no seed key `_<digits>`) in its fix 1. FD-45's five API gaps and ApiError's
+  body to FD-46; key-aware checkSettings to FD-51; one ops_type per check (VA one, approvals two); FD-57's timeline
+  line to FD-49; FD-48 mounts via WORKFLOW_PANELS, blocks `outreach_paused`, keeps notes in mocks/night; tabs.ts and
+  panels.ts union after FD-45's merge. Refusals that keep an item go through outcome + checklist (run.ts untouched);
+  FD-118's line boxes list the check's open items. FD-45 review m1-m5, m7, m8 and FD-44's gap 3 to FD-46 (m3: the
+  narrow diagram keeps 9 px labels in its own sideways-scrolling box); FD-54 review m5 and the cycle to FD-51, m1-m4
+  to follow-ups; `roles` named in FD-55-57's briefs.
+  Briefs FD-46, FD-48, FD-49, FD-55, FD-56, FD-57, FD-118 and FD-93 re-review 2; FD-48's review opus. Slots 6.
+  Amendments 1-8. Consult 30 at FD-46's hand-back: FD-51, FD-52, FD-58.
+- 2026-11-12 05:50 · PM consult 28 (`.agents/PM/consult-28.md`; full line: archive, "Moved 2026-11-12 06:18"):
+  the FD-93 rulings confirmed; FD-44's m4 and m6 became FD-119 (SEC) after its clean re-review, m7 the real-mode
+  list; FD-37's minor 4 no live breach; FD-117 took the free slot; FD-54 split (web half FD-118); 6 slots from
+  FD-44's merge; consult 29 at FD-47's merge: FD-46, FD-48, FD-49, FD-118.
+- 2026-11-12 06:32 · Ruling (orchestrator) on FD-54's questions 1-2: tests that expected exactly one connector
+  row filter to the pms row they test (FD-54's two, the orchestrator's three at `5e8a179`); its cast in
+  `connectors/registry.ts` goes to the review under the type-error rule; question 3 is consult 28's (FD-55 makes
+  `checkSettings` key-aware).
+- 2026-11-12 06:36 · PM consult 29, early: FD-93 drops item 9, since its first rule failed at B2 and N1, and the
+  contract lets an item's commit drop alone. A brushing habit never clears ongoing bleeding. Fix 3 is FD-93's
+  last round: if re-review 2 is not clean, it stops for the consultant.
+- 2026-11-12 06:41 · Rulings (orchestrator) on FD-119's review: M1, m1 and m2 fixed (m2: a rename takes create's
+  digit-run rule); o-b stands; consult 29 put o-a and o-c into fix 1 (06:43, `fix1-brief.md`'s addendum).
+- 2026-11-12 06:58 · Ruling (orchestrator), replacing FD-119's ruling 2's two words: a channel the mirror
+  withdrew (flag off or address gone) is `no_address`, as in enrolment and the run's exit; `opted_out` is the
+  gate's list. 07:00 · FD-54's review minors m1-m6, its m5 and the claimDaily cycle go to consult 29 for FD-55,
+  FD-51 and FD-118's briefs.
+And from HANDOFF's Follow-ups (still open; HANDOFF's older-items line names them):
+- 2026-11-12 · PM consult 27: FD-81 lands `channels/status.ts` (one store read of a channel's readiness) and
+  moves `routes/inbox.ts`'s `whatsappOffered` and FD-40's channels check to it; FD-62's `tests/e2e/stack.ts`
+  mirrors `main.ts`'s `seedWorkflows`; FD-46 shows a scenario a workflow names that FD-37 deleted; Lead Desk's
+  unused `FlowDiagram` and `buildFlow` go at FD-89.
+- 2026-11-12 · Still open from FD-94: `readablePhone`'s private copies (FD-47 replaces FD-44's; the rest at each
+  file's next edit, else FD-89) and the `macros` table in `RESET_TABLES` or `KEEP_TABLES` with FD-85 and FD-87.
+- 2026-11-12 · PM consult 28: before any real channel provider, a SEC gate task: an orphaned reservation
+  (provider accepted, process killed before the gate recorded it) reads `unknown`, never `failed`; the engine
+  records it as sent and does not retry; staff surfaces say "We couldn't confirm it went through"; the assistant
+  hands off (FD-44's review m7). Beside FD-16's real-time send window and FD-88's quoted-911 guard; FD-89 checks
+  it.
+- 2026-11-12 · FD-117's review minor 1: no test runs the forms' own predicates (`PersonaForm.tsx`
+  `WHO_FIELDS.test`, `GreetingsForm.tsx` `startsWith('greetings.')`); a render test or exported predicates. The
+  next task on `assistant-setup/`, else FD-89.
+
+
 ## Moved 2026-11-12 06:41
 From HANDOFF's Decisions (settled: FD-119's review agreed; FD-93's fix 3 amended by consult 29) and Follow-ups (still open):
 - 2026-11-12 06:18 · Rulings (orchestrator) on FD-119's report: its points 1-2, two FD-44 plants retire
