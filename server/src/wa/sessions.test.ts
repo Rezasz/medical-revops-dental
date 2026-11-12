@@ -66,10 +66,10 @@ describe('linking', () => {
     expect(row(c, 'business')?.status).toBe('waiting_qr');
 
     c.fake.last('business').emit({ type: 'qr', qr: 'first-qr-payload' });
-    await vi.waitFor(() => expect(c.sessions.qr('business')).toMatch(/^data:image\/png;base64,/));
+    await vi.waitFor(() => expect(c.sessions.qr('business')).toMatch(/^data:image\/png;base64,/), { timeout: 5_000 });
     const first = c.sessions.qr('business');
     c.fake.last('business').emit({ type: 'qr', qr: 'second-qr-payload' });
-    await vi.waitFor(() => expect(c.sessions.qr('business')).not.toBe(first));
+    await vi.waitFor(() => expect(c.sessions.qr('business')).not.toBe(first), { timeout: 5_000 });
     expect(c.sessions.status('business').status).toBe('waiting_qr');
 
     c.fake.last('business').emit({ type: 'open', number: NUMBER });

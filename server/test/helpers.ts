@@ -1,7 +1,7 @@
 // Shared test helpers (orchestrator-owned). A real temp SQLite file for anything touching the
 // database; fakes only behind our own service interfaces from contracts.ts.
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
@@ -11,7 +11,9 @@ import { noopAssistant, type AssistantTrigger } from '../src/assistant/trigger.j
 import { createChannelRegistry } from '../src/channels/registry.js';
 import type { InboundResult } from '../src/conversations/types.js';
 import { createConnectorRegistry } from '../src/connectors/registry.js';
+import { MOCK_CONNECTOR_SEEDS } from '../src/connectors/seed.js';
 import { parseSettingsKey } from '../src/integrations/crypto.js';
+import { setSecret, updateIntegration } from '../src/integrations/store.js';
 import { createSuiteRunner } from '../src/suites/runner.js';
 import { createScheduler } from '../src/workflows/scheduler.js';
 import type {
@@ -108,6 +110,46 @@ export function tmpDb(): TmpDb {
       rmSync(dir, { recursive: true, force: true });
     },
   };
+}
+
+/**
+ * A copy of `template`'s database, with everything it holds, in a fresh temp dir of its own: writes to the copy never
+ * reach the template or another copy. For a test file that builds an expensive state once (a full sync) and gives each
+ * test its own copy. Call cleanup() on the copy in afterEach; the template's is the file's to call.
+ */
+export function tmpDbFrom(template: TmpDb): TmpDb {
+  const dir = mkdtempSync(join(tmpdir(), 'lead-desk-'));
+  const file = join(dir, 'lead-desk.sqlite');
+  // serialize() reads the database as the connection sees it, WAL included, so the copy needs no checkpoint first.
+  writeFileSync(file, template.db.serialize());
+  const db = openDb(file);
+  return {
+    db,
+    dir,
+    file,
+    cleanup() {
+      db.close();
+      rmSync(dir, { recursive: true, force: true });
+    },
+  };
+}
+
+/**
+ * Points each connector seedConnectorsFromEnv made (the roles `env` names a token for) at the mocks `env` describes:
+ * its URL and its sealed auth header. A database synced against one mocks server then talks to another. A role the
+ * database holds no connector for is left alone.
+ */
+export function repointMockConnectors(db: Db, env: Env): void {
+  if (env.SEED_CONNECTORS !== 'mocks' || !env.MOCKS_URL) return;
+  const key = parseSettingsKey(env.SETTINGS_KEY);
+  for (const seed of MOCK_CONNECTOR_SEEDS) {
+    const token = (env as Record<string, unknown>)[seed.tokenEnv];
+    if (typeof token !== 'string' || token === '') continue;
+    const id = db.prepare("SELECT id FROM integrations WHERE kind = 'connector' AND role = ? LIMIT 1").pluck().get(seed.role) as number | undefined;
+    if (id === undefined) continue;
+    updateIntegration(db, id, { config: { url: new URL(seed.path, env.MOCKS_URL).href } });
+    setSecret(db, key, id, 'auth_header', `Bearer ${token}`);
+  }
 }
 
 export interface CapturedLog {
@@ -360,9 +402,9 @@ export interface TestApp {
   cleanup(): Promise<void>;
 }
 
-/** The real buildApp over makeDeps(). Use app.inject(); call cleanup() in afterEach. */
-export async function buildTestApp(overrides: Partial<AppDeps> = {}): Promise<TestApp> {
-  const { deps, tmp } = makeDeps(overrides);
+/** The real buildApp over makeDeps(), on `db` when given (e.g. tmpDbFrom). Use app.inject(); call cleanup() in afterEach. */
+export async function buildTestApp(overrides: Partial<AppDeps> = {}, db?: TmpDb): Promise<TestApp> {
+  const { deps, tmp } = makeDeps(overrides, db);
   const app = await buildApp(deps);
   await app.ready();
   return {

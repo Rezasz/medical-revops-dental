@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { authCookie, buildTestApp, captureLogger, seedAgent, testEnv, type CapturedLog, type TestApp } from '../../test/helpers.js';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { authCookie, buildTestApp, captureLogger, makeDeps, repointMockConnectors, seedAgent, testEnv, tmpDb, tmpDbFrom, type CapturedLog, type TestApp, type TmpDb } from '../../test/helpers.js';
 import type { CrmPlanRow, PatientListItem, PatientRecord, VisitItem } from '../contracts.js';
 import { seedConnectorsFromEnv } from '../connectors/seed.js';
 import { openOperationsItem, openPatientConversation, recordInbound, recordOutbound } from '../conversations/core.js';
@@ -8,7 +8,7 @@ import { applyFull } from '../crm/store.js';
 import { runFullSync } from '../crm/sync.js';
 import { parseSettingsKey } from '../integrations/crypto.js';
 import type { Appointment, Balance, Patient, TreatmentPlan } from '../integrations/contracts/pms.js';
-import { demoOffsetMs, setDemoOffsetMs } from '../lib/clock.js';
+import { demoOffsetMs, nowMs, realNowMs, setDemoOffsetMs } from '../lib/clock.js';
 import type { MockModule } from '../mocks/app.js';
 import { READ_TOOLS } from '../mocks/dentrix/read.js';
 import { dentrixModule } from '../mocks/dentrix/module.js';
@@ -76,24 +76,64 @@ interface Setup {
   admin: string;
 }
 
-/** The app over mock Dentrix, with the pms connector set and one full sync done. */
+/**
+ * The database after one full sync of the Atlantic dataset, built once per file (the sync is the slow part of a test:
+ * 400 patients) and copied for every test, so no test sees another's writes. The mock Dentrix it synced from is closed
+ * once built: each test runs its own, seeded the same, and its connector row is pointed at it (repointMockConnectors).
+ */
+interface Synced {
+  db: TmpDb;
+  /** the practice clock when the sync ended: each test's clock starts there, so the mirror is "moments old" as it was */
+  at: number;
+  /** what the sync logged, so a test's "logs hold no patient details" checks still cover it */
+  logs: CapturedLog;
+}
+let synced: Promise<Synced> | null = null;
+async function syncedOnce(): Promise<Synced> {
+  synced ??= (async () => {
+    const mocks = await startMocks({ modules: [watchedDentrix().module] });
+    const env = testEnv({ SEED_CONNECTORS: 'mocks', MOCKS_URL: mocks.url, MOCK_DENTRIX_TOKEN: mocks.token('dentrix') });
+    const logs = captureLogger();
+    const { deps, tmp } = makeDeps({ env, log: logs.log });
+    try {
+      seedConnectorsFromEnv(tmp.db, env, parseSettingsKey(env.SETTINGS_KEY));
+      const full = await runFullSync(deps);
+      expect(full).toMatchObject({ ok: true, kind: 'full' });
+    } finally {
+      await deps.connectors.close();
+      await mocks.close();
+    }
+    return { db: tmp, at: nowMs(), logs };
+  })();
+  return synced;
+}
+// Not a beforeAll: a hook's 10 s default is tighter than a test's 15 s, and the first test to ask pays for the sync.
+afterAll(async () => {
+  if (synced) (await synced).db.cleanup();
+});
+
+/** The app over mock Dentrix, with the pms connector set and the one full sync's result copied in. */
 async function setup(opts: { connector?: boolean } = {}): Promise<Setup> {
+  const connector = opts.connector !== false;
+  const base = connector ? await syncedOnce() : null;
   const watched = watchedDentrix();
+  const offset = demoOffsetMs();
+  cleanups.push(() => setDemoOffsetMs(offset));
+  // The mirror was written at base.at; start the clock there, before the mock is seeded from its day.
+  if (base) setDemoOffsetMs(base.at - realNowMs());
   const mocks = await startMocks({ modules: [watched.module] });
   cleanups.push(() => mocks.close());
   // A held call is let go before the app's own cleanup, whatever the outcome.
   cleanups.push(() => watched.release());
-  const offset = demoOffsetMs();
-  cleanups.push(() => setDemoOffsetMs(offset));
   const env = testEnv({ SEED_CONNECTORS: 'mocks', MOCKS_URL: mocks.url, MOCK_DENTRIX_TOKEN: mocks.token('dentrix') });
-  const logs = captureLogger();
-  const t = await buildTestApp({ env, log: logs.log });
+  const own = captureLogger();
+  const logs: CapturedLog = base
+    ? { log: own.log, lines: () => [...base.logs.lines(), ...own.lines()], text: () => base.logs.text() + own.text() }
+    : own;
+  const copy = base ? tmpDbFrom(base.db) : undefined;
+  const t = await buildTestApp({ env, log: own.log }, copy);
   cleanups.push(() => t.cleanup());
-  if (opts.connector !== false) {
-    seedConnectorsFromEnv(t.db, env, parseSettingsKey(env.SETTINGS_KEY));
-    const full = await runFullSync(t.deps);
-    expect(full).toMatchObject({ ok: true, kind: 'full' });
-  }
+  if (copy) repointMockConnectors(t.db, env);
   const memberRow = seedAgent(t.db, { first_name: 'Wren', last_name: 'Ostby', role: 'staff' });
   const adminRow = seedAgent(t.db, { first_name: 'Ives', last_name: 'Marrow', role: 'admin' });
   return {
@@ -138,8 +178,11 @@ function detailsOf(p: Patient): string[] {
 function richPatient(s: Setup): Patient {
   const day = today(s);
   const plans = s.mocks.store.list<TreatmentPlan>('treatment_plan');
+  // Read once and grouped: mockVisits per patient parses every visit of the practice 400 times over.
+  const visitsOf = new Map<string, Appointment[]>();
+  for (const a of s.mocks.store.list<Appointment>('appointment')) visitsOf.set(a.patient_id, [...(visitsOf.get(a.patient_id) ?? []), a]);
   const found = mockPatients(s).find((p) => {
-    const visits = mockVisits(s, p.id);
+    const visits = visitsOf.get(p.id) ?? [];
     return (
       p.status === 'active' &&
       p.phone !== null &&

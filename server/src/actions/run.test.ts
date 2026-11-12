@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { captureLogger, makeDeps, seedAgent, testEnv, type CapturedLog, type TestDeps } from '../../test/helpers.js';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { captureLogger, makeDeps, repointMockConnectors, seedAgent, testEnv, tmpDbFrom, type CapturedLog, type TestDeps, type TmpDb } from '../../test/helpers.js';
 import type { ChannelRegistry } from '../channels/registry.js';
 import type { ChannelProvider } from '../channels/types.js';
 import type { ConnectorErrorCode, ConnectorResult, RoleClient } from '../connectors/client.js';
@@ -86,20 +86,54 @@ function withSms(inner: ChannelRegistry, sent: { to: string; body: string }[]): 
   return { forChannel: (c) => (c === 'sms' ? sms : inner.forChannel(c)), reload: () => inner.reload(), webhookSecret: (c) => inner.webhookSecret(c) };
 }
 
+/**
+ * The database after one full sync of the Atlantic dataset at the rig's frozen clock, built once per file (the sync is
+ * the slow part of a rig: 400 patients) and copied for every rig, so no test sees another's writes. The mock Dentrix it
+ * synced from is closed once built: each rig runs its own, seeded the same, and its connector row is pointed at it.
+ */
+let synced: Promise<{ db: TmpDb; lines: Record<string, unknown>[] }> | null = null;
+async function syncedOnce(): Promise<{ db: TmpDb; lines: Record<string, unknown>[] }> {
+  synced ??= (async () => {
+    const mocks = await startMocks({ modules: [dentrixModule] });
+    const env = testEnv({ SEED_CONNECTORS: 'mocks', MOCKS_URL: mocks.url, MOCK_DENTRIX_TOKEN: mocks.token('dentrix') });
+    const logs = captureLogger();
+    const { deps, tmp } = makeDeps({ env, log: logs.log });
+    try {
+      seedConnectorsFromEnv(tmp.db, env, parseSettingsKey(env.SETTINGS_KEY));
+      expect((await runFullSync(deps)).ok).toBe(true);
+    } finally {
+      await deps.connectors.close();
+      await mocks.close();
+    }
+    return { db: tmp, lines: logs.lines() };
+  })();
+  return synced;
+}
+// Not a beforeAll: a hook's 10 s default is tighter than a test's 15 s, and the first rig to ask pays for the sync.
+afterAll(async () => {
+  if (synced) (await synced).db.cleanup();
+});
+
+const LEVELS: Record<number, 'info' | 'warn' | 'error'> = { 30: 'info', 40: 'warn', 50: 'error' };
+
 async function rig(o: { log?: CapturedLog } = {}): Promise<Rig> {
   clockMs = TUESDAY_10;
   setClockForTests(() => clockMs);
+  const base = await syncedOnce();
   const mocks = await startMocks({ modules: [dentrixModule] });
   cleanups.push(() => mocks.close());
   const env = testEnv({ SEED_CONNECTORS: 'mocks', MOCKS_URL: mocks.url, MOCK_DENTRIX_TOKEN: mocks.token('dentrix') });
-  const { deps, tmp } = makeDeps({ env, ...(o.log ? { log: o.log.log } : {}) });
+  const { deps, tmp } = makeDeps({ env, ...(o.log ? { log: o.log.log } : {}) }, tmpDbFrom(base.db));
   const real = deps.connectors;
   cleanups.push(async () => {
     await real.close();
     tmp.cleanup();
   });
-  seedConnectorsFromEnv(tmp.db, env, parseSettingsKey(env.SETTINGS_KEY));
-  expect((await runFullSync(deps)).ok).toBe(true);
+  repointMockConnectors(tmp.db, env);
+  // What the sync logged still reaches a test's captured log, so its "no patient details in the log" checks cover it.
+  if (o.log) {
+    for (const { level, time: _t, pid: _p, hostname: _h, msg, ...rest } of base.lines) o.log.log[LEVELS[level as number] ?? 'info'](rest, String(msg));
+  }
   const calls: string[] = [];
   deps.connectors = recording(real, calls);
   const sms: { to: string; body: string }[] = [];
@@ -143,18 +177,20 @@ function singles(db: Db): CrmPatientRow[] {
 }
 
 const appointmentsOf = (r: Rig, patientId: string): Appointment[] => r.mocks.store.list<Appointment>('appointment').filter((a) => a.patient_id === patientId);
-const upcoming = (r: Rig, patientId: string): Appointment[] =>
-  appointmentsOf(r, patientId).filter((a) => a.status === 'scheduled' && a.date > addDays(TODAY, 1) && a.date <= addDays(TODAY, 20));
+const isUpcoming = (a: Appointment): boolean => a.status === 'scheduled' && a.date > addDays(TODAY, 1) && a.date <= addDays(TODAY, 20);
 
 /** A patient with a number of their own (verified by it) and, when asked, a visit ahead; the thread is identified. */
 /** A patient on file for one number; withVisit: with an upcoming cleaning, the type `offers` finds by default. */
 function verified(r: Rig, o: { withVisit?: boolean; skip?: number; where?: (p: CrmPatientRow) => boolean } = {}): { p: CrmPatientRow; id: number; visit: Appointment | null } {
-  const found = singles(r.db).filter((p) => (o.where ? o.where(p) : true) && (!o.withVisit || upcoming(r, p.id).some((a) => a.type === 'prophy')));
+  // The visits are read once and grouped: reading them per candidate parses every visit of the practice 400 times over.
+  const ahead = new Map<string, Appointment[]>();
+  if (o.withVisit) for (const a of r.mocks.store.list<Appointment>('appointment')) if (isUpcoming(a)) ahead.set(a.patient_id, [...(ahead.get(a.patient_id) ?? []), a]);
+  const found = singles(r.db).filter((p) => (o.where ? o.where(p) : true) && (!o.withVisit || (ahead.get(p.id) ?? []).some((a) => a.type === 'prophy')));
   const p = found[o.skip ?? 0];
   if (!p) throw new Error('no such patient in the dataset');
   const id = inbound(r.db, 'sms', p.phone!);
   expect(identify(r.deps, id)).toMatchObject({ patient_id: p.id, identity: 'verified' });
-  const visit = o.withVisit ? upcoming(r, p.id).find((a) => a.type === 'prophy')! : null;
+  const visit = o.withVisit ? (ahead.get(p.id) ?? []).find((a) => a.type === 'prophy')! : null;
   return { p, id, visit };
 }
 
