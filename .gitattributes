@@ -13,3 +13,5 @@ server/src/workflows/audiences.ts merge=union
 server/src/workflows/seeds.ts merge=union
 server/src/workflows/engines.ts merge=union
 web/src/features/workflows/patterns.ts merge=union
+web/src/features/workflows/tabs.ts merge=union
+web/src/features/workflows/panels.ts merge=union
