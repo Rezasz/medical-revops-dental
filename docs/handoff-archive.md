@@ -40,6 +40,14 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-13 03:50
+From HANDOFF's Next steps: the articles item, whole.
+6. Articles (refresh only when the user asks; procedure: archive, "Moved 2026-11-10 22:47" and "Moved 2026-11-11
+   19:02"): the mockup https://claude.ai/artifact/VGyLSmFnexcccrqCihRxmh, the progress article
+   https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (data at 2026-11-12 23:41), and the prospect storyboard
+   https://claude.ai/artifact/XL41tNhaRLLRsFTLcCfQCS (2026-11-12 03:30; 35 artboards, fictional names, private
+   until shared).
+
 ## Moved 2026-11-13 03:29
 From HANDOFF's Needs you: two items the user answered at 03:24.
 - [x] 2026-11-10 · An LLM key for the live Demo 1 run (FD-36's manual step): DeepInfra, which the plan uses until FD-83
