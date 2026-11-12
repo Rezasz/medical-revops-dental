@@ -215,7 +215,8 @@ FD-27). Implementers write it but never run it; the reviewer runs it in a throwa
 
 Risk: **SEC** = security-critical (strongest model, full review, plants); **std** = standard. "Mig" is the migration
 number reserved for the task. Contracts for tasks without a section below are written before their dispatch.
-FD-123, FD-124 and FD-125's contracts are their briefs (`.agents/FD-12x/brief.md`; PM consult 34).
+FD-123, FD-124 and FD-125's contracts are their briefs (`.agents/FD-12x/brief.md`; PM consult 34), and so is FD-126's
+(PM consult 35).
 
 | ID | Task | Milestone | Risk | Depends on | Mig |
 |---|---|---|---|---|---|
@@ -299,7 +300,7 @@ FD-123, FD-124 and FD-125's contracts are their briefs (`.agents/FD-12x/brief.md
 | FD-123 | Held deferrals in the workflow engine; the treatment row's reducer (FD-49's F1, F3) | M4 | std | FD-44, FD-49 | — |
 | FD-50 | Balance reminders | M4 | std | FD-47 | — |
 | FD-51 | Report engine and the morning huddle | M4 | std | FD-46, FD-54 | 025 |
-| FD-52 | Treatment list, AR aging and weekly summary | M4 | std | FD-51, FD-49, FD-50 | — |
+| FD-52 | Treatment list, AR aging and weekly summary | M4 | std | FD-51, FD-49, FD-50, FD-58 | — |
 | FD-53 | Mock eligibility, payer portals and referral network | M4 | std | FD-7, FD-9 | — |
 | FD-54 | Exception engine and eligibility (server; its web half is FD-118) | M4 | std | FD-44, FD-53 | 024 |
 | FD-118 | Exception card, action form and workflow diagram (FD-54's web half) | M4 | std | FD-45, FD-54 | — |
@@ -309,10 +310,11 @@ FD-123, FD-124 and FD-125's contracts are their briefs (`.agents/FD-12x/brief.md
 | FD-57 | Records requests, unsigned notes, approval queues | M4 | std | FD-54 | — |
 | FD-58 | Full Today, Pause all outreach, demo time controls (its huddle and reports are FD-122's) | M4 | std | FD-46, FD-48, FD-57 | — |
 | FD-122 | Today's huddle and reports (split from FD-58, PM consult 33) | M4 | std | FD-58, FD-51 | — |
+| FD-126 | Demo-time seams: the web reads the server's clock; request checks count what they opened | M4 | std | FD-58, FD-51 | — |
 | FD-59 | ⌘K assistant: search and answers | M4 | std | FD-58, FD-51 | — |
 | FD-60 | ⌘K proposals that run only after OK | M4 | SEC | FD-59, FD-121 | 026 |
 | FD-61 | Reactivation, no-show and speed-to-lead workflows | M4 | std | FD-47 | — |
-| FD-62 | Demo 2 flows end to end; milestone gate | M4 | std | FD-48, FD-49, FD-50, FD-52, FD-55, FD-56, FD-60, FD-61, FD-120, FD-122, FD-123, FD-124, FD-125 | — |
+| FD-62 | Demo 2 flows end to end; milestone gate | M4 | std | FD-48, FD-49, FD-50, FD-52, FD-55, FD-56, FD-60, FD-61, FD-120, FD-122, FD-123, FD-124, FD-125, FD-126 | — |
 | FD-63 | Mock voice provider and call simulator | M6 | std | FD-62 | — |
 | FD-64 | Voice triage and call records | M6 | SEC | FD-63 | 027 |
 | FD-65 | Calls page and mobile call sheet | M6 | std | FD-64 | — |
@@ -6122,6 +6124,7 @@ export const RESERVED_SCENARIO_KEYS: readonly string[];   // ['cancellation_fill
 export function deleteScenario(db: Db, key: string): boolean;
 // web/src/features/workflows/diagram/FlowDiagram.tsx
 export function FlowSvg(p: { flow: Flow; label: string; icons?: Record<string, LucideIcon>; hint?: string }): JSX.Element;
+// FlowNode (diagram/flow.ts) gains `dim?: boolean`, which dims a box (FD-51; PM consult 35).
 // web/src/features/scenarios/model.ts — pure
 export function mentionAt(text: string, caret: number): { start: number; query: string } | null; // an @word being typed
 export function pickerOptions(actions: ActionInfo[], query: string): ActionInfo[];   // prefix first, then substring; built-ins first
@@ -7413,7 +7416,7 @@ export function stepDueAt(step: CadenceStep, anchor: string, profile: PracticePr
 export function nextStep(steps: CadenceStep[], lastOffset: number | null, anchor: string,
   p: { now: Date; lastSentAt: Date | null; lastInboundAt: Date | null; profile: PracticeProfile }): { step_id: string; due_at: Date } | null;
 export function claimDue(db: Db, workflowId: number, now: Date, limit: number, claimer: string): number[];
-export function deferRun(db: Db, runId: number, until: Date, reason: string, actor: Actor): void;   // FD-49; a held step: due at exactly `until`; a reply at or before the deferral does not push it, and staleness counts from `until` (FD-123, PM consult 34)
+export function deferRun(db: Db, runId: number, until: Date, reason: string, actor: Actor): void;   // FD-49; a held step: due at exactly `until`; a reply at or before the deferral does not push it, and staleness counts from `until` (FD-123, PM consult 34); a held date outside the send window (a Sunday, a holiday) is sent at the window's next opening, by the gate (spec §6.3; FD-123, PM consult 35)
 export function exitRun(db: Db, runId: number, reason: RunExitReason, actor: Actor): void;          // FD-49
 export function activeRunFor(db: Db, patientId: string, kind: CadenceKind): RunRecord | null;
 export interface Scheduler { start(): void; stop(): Promise<void>; tick(): Promise<{ workflows: number; sends: number; ms: number }> }
@@ -9092,14 +9095,16 @@ export function exceptionLive(db: Db, wf: WorkflowRecord, now: Date): ExceptionL
   (fields generated from `ActionField`; `draft_action` shows "Draft with AI" beside a text field; **Preview** runs
   `dry_run` and shows the preview list before **Confirm**; a dry run with no preview shows "Nothing to preview." and still waits for **Confirm**, so Preview never writes, PM consult 33). Errors show their message in a `Notice`; the console holds
   codes only.
-- **Web: the workflow page** (via `PATTERN_VIEWS`). The list card: the name, status, "{open} open · {cleared_7d} cleared
-  this week · {failed_7d} of {checked_7d} failed". The diagram (`buildExceptionFlow` on FD-37's `FlowSvg`, FD-45's
-  looks): Trigger (setting: "72 h before each visit · every 15 min while open") → Gather (shared: the connector, with
-  a "Connected" or "Not connected" chip) → one shared box per checklist line with its `how` and "{failing_open}
-  failing" → a fork: "All clear → recorded" (won tone, `cleared_7d`) or "Failure → {team} queue" (person look, `open`,
-  `at_risk` pulsing when above zero) → the actions as small setting boxes. Edges carry FD-45's `traffic` from
-  `checked_7d`. Clicking the queue box lists the open items (`GET /api/exceptions?check=`); a line box lists the items
-  failing it. Reduced motion stops all motion. Below 768 px the diagram scales to the width.
+- **Web: the workflow page** (via `PATTERN_VIEWS`). The list card: the name, status, "{open} open · {cleared_7d}
+  cleared this week · {failed_7d} of {checked_7d} failed"; a check whose items are requests someone made (`requests:
+  true`: records, approvals, referrals) shows "{n} opened this week" instead of the failed count (FD-126, PM consult
+  35). The diagram (`buildExceptionFlow` on FD-37's `FlowSvg`, FD-45's looks): Trigger (setting: "72 h before each
+  visit · every 15 min while open") → Gather (shared: the connector, with a "Connected" or "Not connected" chip) →
+  one shared box per checklist line with its `how` and "{failing_open} failing" → a fork: "All clear → recorded" (won
+  tone, `cleared_7d`) or "Failure → {team} queue" (person look, `open`, `at_risk` pulsing when above zero) → the
+  actions as small setting boxes. Edges carry FD-45's `traffic` from `checked_7d`. Clicking the queue box lists the
+  open items (`GET /api/exceptions?check=`); a line box lists the items failing it. Reduced motion stops all motion.
+  Below 768 px the diagram scales to the width.
 
 **Acceptance tests** (real database; FD-7's harness with the Dentrix and eligibility modules; FD-12's connectors
 seeded from env; FD-18's mirror synced; frozen clock on Tuesday 2026-11-10 10:00; invented names).
@@ -9154,6 +9159,18 @@ retitle two tests in `assistant/guardrails/detect.test.ts` (FD-93 re-review 2, m
 The review runs `plants/workflows.plants.json` too.
 
 ### FD-51 · Report engine and the morning huddle
+
+**Amended 2026-11-13 (PM consult 35): as built.**
+- **Sources.** A source whose lines are computed from another's (the waitlist's matches come from the book's open
+  gaps) is marked failed with it (FD-51's review F3).
+- **Routes.** `POST /api/daily-reports/:key/run` (Prepare now) prepares and stores. It never pushes: the push belongs
+  to the scheduled run.
+- **Interfaces, as built:** `HuddleBody.totals`; `ReportKind.figures?`; `label` on stored sources; `ReportWeekday`
+  (renamed from `Weekday`, a name collision); `pushes` kept on replace; `dailyReports/seed.ts`; the tolerant
+  `readableSettings`; `opensOn` in the leaf `dailyReports/days.ts`. The files include `workflows/draftContext.ts`.
+- **The import rule.** `store.ts` imports every kind (`REPORT_KINDS`), so a kind imports only `types.ts` and
+  `days.ts` from `dailyReports/`. It reads `report_runs` by SQL, never through the store or the engine
+  (`importCycle.test.ts`; FD-51's review F1).
 
 **Risk:** std · **Depends on:** FD-46, FD-54 · **Migration:** `025_report_runs.sql` · **Also** (PM consult 29):
 FD-44's `checkSettings` becomes key-aware and db-aware (`PatternEngine.settingsFor?(key, db)`, used before
@@ -9658,7 +9675,12 @@ FD-23: `addBusinessDays`; FD-14: `conversation_events`.
 
 ### FD-52 · Treatment list, AR aging and weekly summary
 
-**Risk:** std · **Depends on:** FD-51, FD-49, FD-50 (`treatmentFunnel`, `treatment_reasons`, `BUCKETS`; PM consult 30) · **Migration:** none
+**Amended 2026-11-13 (PM consult 35).** FD-52 also waits for FD-58. Its files gain `today/handled.ts`
+(`handledBetween` and `viaLabel` move out of `today/queries.ts`, which re-exports both), `contracts/workflows.ts`
+(`PatternSettings` admits `null`) and `dailyReports/kindsImport.test.ts`. FD-51's import rule holds: a kind imports
+only `types.ts` and `days.ts` from `dailyReports/`, and reads `report_runs` by SQL.
+
+**Risk:** std · **Depends on:** FD-51, FD-49, FD-50 (`treatmentFunnel`, `treatment_reasons`, `BUCKETS`; PM consult 30), FD-58 (PM consult 35) · **Migration:** none
 
 **Task.** Three more report kinds on FD-51's engine (spec §6.5 pattern-4 seeds): the **Treatment list** (nightly, by
 priority, Front Office), **AR aging** (nightly, Billing) and the **Weekly executive summary** (Monday 07:30, admins, a
@@ -9817,7 +9839,7 @@ assistant, callbacks and open chair time. This task adds:
 ```ts
 // contracts/today.ts — TodayResponse gains these; FD-35's fields are unchanged except booked.from_recall
 export interface TodayItemRef { conversation_id: number; kind: 'needs_person' | 'exception'; title: string; label: string; at: IsoTime }
-export interface TodayGreeting { new_items: TodayItemRef[] /* oldest first, first 6 */; new_total: number; older_open: number }
+export interface TodayGreeting { new_items: TodayItemRef[] /* oldest first, first 6 */; new_total: number; older_open: number; headline: string; subline: string /* worded by the server; PM consult 35 */ }
 export interface TodayException extends ExceptionSummary { is_new: boolean }         // FD-54's summary
 export type EngineState = 'live' | 'setting_up' | 'available';
 export interface EngineLine { key: string; label: string; state: EngineState; detail: string | null; href: string | null }
@@ -9855,11 +9877,12 @@ export function serverNowMs(): number;                       // browser now + th
 ```
 
 **Rules.**
-- **Who.** `GET /api/today` stays any signed-in user. The demo-time routes are admin only (staff 403, signed out 401)
-  and refused when `DATA_MODE` is not `fictional` (403 `not_fictional`). Pause and resume are FD-16's admin routes.
+- **Who.** `GET /api/today` stays any signed-in user. The demo-time routes are admin only (staff 403, signed out
+  401). `POST` is refused when `DATA_MODE` is not `fictional` (403 `not_fictional`); there `GET /api/demo/time`
+  answers `fictional: false` (PM consult 35). Pause and resume are FD-16's admin routes.
 - **Greeting** (`newItems`). An item is **new** when it is open and began at or after `since` (FD-35's last closing):
-  - a Needs-a-person conversation (FD-35's list), began = its latest `handoff` event, pending draft or first
-    unanswered inbound;
+  - a Needs-a-person conversation (FD-35's list), began = its earliest unanswered hand-off, first unanswered inbound,
+    or oldest pending draft (PM consult 35);
   - an exception item (FD-54, `ops_type` `exc_…`), began = its creation.
   - Workflow tasks, callbacks, resolved items and anything else never count.
   - Scope: the owner and admins see every team; a staff member sees items of the teams they belong to (FD-14) or
@@ -9889,24 +9912,26 @@ export function serverNowMs(): number;                       // browser now + th
     {booked} booked today" from FD-44's `workflowSummary(db, start of the practice day)`; `off` → Setting up (its
     banner as detail when seeded off); none → Available.
   - **03 AI Automation:** AI front desk (Live with an LLM key and at least one `auto` scenario); Exceptions ("{on} of
-    {n} checks on · {open} open"); Morning huddle and reports ("Prepared 7:00 AM" or "Next 7:00 AM"); Ask AI ⌘K
-    (Available until FD-59 adds its line).
+    {n} checks on · {open} open"). FD-58 ships these two. FD-122 appends Morning huddle and reports ("Prepared 7:00
+    AM" or "Next 7:00 AM"), and FD-59 appends Ask AI ⌘K, each pinned in its own test file (PM consult 35).
   - Each line links to its page. `live_total` counts Live lines: "{n} engines live across your practice".
 - **Pause all outreach.** Admins see **Pause all outreach** (a ghost danger button in the header). Confirm: "Pause all
   outreach? No workflow or waitlist offer is sent until you resume. Replies in open conversations still go out." →
   FD-16's `POST /api/gate/outreach/pause`. While paused, every user sees a warning bar: "All outreach is paused.
   Workflows wait where they are." with **Resume** for admins.
 - **Demo time** (`planJump`, `jumpDemoTime`).
-  - `next_0700` → 07:00 practice time on the next open day (today when it is before 07:00 and open); `days` → now +
-    N × 24 h. The new offset must stay within 30 days (409 `too_far`), and never runs while FD-48's night is
-    `running` (409 `night_running`). Time only moves forward.
+  - `next_0700` → 07:00 practice time on the next open day (today when it is before 07:00 and open); `days` → now + N
+    × 24 h. The new offset must stay within 30 days (409 `too_far`), and never runs while FD-48's night is `running`
+    (409 `night_running`). Time only moves forward. Refusals come in this order: `not_fictional`, `night_running`,
+    `invalid_request`, `too_far` (PM consult 35).
   - In one `tx`: FD-3's `saveDemoOffset` and `settings.change` `{ key: 'demo_offset' }` (FD-5); if the audit throws,
     the previous offset is restored. Then `createMocksAdmin(env)?.setClock(offset)` (FD-48; failure → `not_synced`,
     null → `none`), then `deps.scheduler.tick()` awaited up to 20 s, so the 07:00 huddle and nightly checks run at
     once (`ticked`).
 - **Server time to the web.** Every `/api/` response carries `x-server-time` (FD-3's `nowIso()`, demo time included).
   `lib/api.ts` passes it to `noteServerTime`; `serverNowMs()` is the browser's time plus the last skew. Countdowns,
-  relative times and `practiceToday()` use it, so a demo jump reaches the web on the next request.
+  relative times and `practiceToday()` use it, so a demo jump reaches the web on the next request. FD-58 moves
+  `practiceToday()`; FD-126 moves the other relative times, countdowns and day tests (PM consult 35).
 - **Logs** carry the route, status and milliseconds; demo jumps log the offset and outcome. Never a name.
 - **Web: layout** (desktop, the design's `desktop-light/01-today.png` and `desktop-dark/01-today.png`; layout and
   look, not content):
@@ -9920,10 +9945,12 @@ export function serverNowMs(): number;                       // browser now + th
     Dr. … · Tue". Each opens its item. They slide in one after another (120 ms apart). `older_open` > 0 adds "+ 12
     still open from before" linking to the inbox.
   - **Tiles:** FD-35's four, with "from recall texts" on the bookings tile.
-  - **Left column:** Needs a person (FD-35; new rows carry an accent dot), then in the same card "Exceptions from the
-    practice system" with "Insurance is checked 72 hours before each visit. Only failures land here." and rows: the
-    patient's name, the check's chip (mono, small, coloured by check), "{reason} · visit {Thu 8:00}", the countdown
-    chip, and the one-click button or **Open**; "View all {total}" when more. Then Workflow tasks by team.
+  - **Left column:** Needs a person (FD-35; new rows carry an accent dot), then, in its own card below it (PM consult
+    35), "Exceptions from the practice system" with "Insurance is checked 72 hours before each visit. Only failures
+    land here." and rows: the patient's name, the check's chip (mono, small, coloured by check), "{reason} · visit
+    {Thu 8:00}", the countdown chip, and the one-click button or **Open**; "View all {total}" when more (→
+    `/inbox?view=all&kind=operations`). Then Workflow tasks by team (rows → `…&team=<key>`; Approve content →
+    `/workflows/content_approval`).
   - **Right column:** FD-51's `HuddleCard`; "Reports this morning" (each as a row: name, line, time); Booked by your
     assistant; Callbacks today; Open chair time.
   - **Your engines** (full width, the design's three cards): a mono number ("01"), the engine name, each line with a
