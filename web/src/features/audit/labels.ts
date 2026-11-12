@@ -57,6 +57,9 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'macro.update': 'Edited a macro',
   'macro.delete': 'Deleted a macro',
   'macro.reorder': 'Reordered macros',
+  'scenario.create': 'Created a scenario',
+  'scenario.update': 'Edited a scenario',
+  'scenario.delete': 'Deleted a scenario',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */

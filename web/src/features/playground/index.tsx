@@ -10,6 +10,7 @@ import { useMediaQuery } from '../../lib/useMediaQuery';
 import { Sheet } from '../../ui/Sheet';
 import { Button, Notice } from '../../ui';
 import { AssistantTabs } from '../assistant/AssistantTabs';
+import { fetchScenarios } from '../scenarios/api';
 import { createSession, deleteSession, fetchOpeners, fetchSession, fetchSessions, searchPatients, sendMessage } from './api';
 import { Conversation } from './Conversation';
 import { SaveCase } from './SaveCase';
@@ -152,11 +153,29 @@ export function PlaygroundPage() {
   // A reopened session shows its own scenario's openers, not the address's.
   const openersKey = openersScenario(state.session, scenarioKey);
   useEffect(() => {
+    // A response that arrives after the key changed is dropped: the general openers must not replace a scenario's own.
+    let current = true;
     fetchOpeners(openersKey).then(
-      (res) => setOpeners(res.openers),
-      (err: unknown) => setNotice(errorMessage(err)),
+      (res) => current && setOpeners(res.openers),
+      (err: unknown) => current && setNotice(errorMessage(err)),
     );
+    return () => {
+      current = false;
+    };
   }, [openersKey]);
+
+  // Scenario titles, once: the trace header names a scenario by its title, not its key. Until they load, it shows the key.
+  const [titles, setTitles] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let current = true;
+    fetchScenarios().then(
+      (res) => current && setTitles(Object.fromEntries(res.scenarios.map((s) => [s.key, s.title]))),
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, []);
 
   const refreshRecent = () =>
     fetchSessions().then(
@@ -375,14 +394,14 @@ export function PlaygroundPage() {
         {wide && (
           <section className="card pg-trace-pane" aria-label="Trace">
             <h2 className="section-label">What it did, step by step</h2>
-            <Trace key={turn?.id ?? 0} turn={turn} patientName={patientName} />
+            <Trace key={turn?.id ?? 0} turn={turn} patientName={patientName} titles={titles} />
           </section>
         )}
       </div>
 
       {!wide && (
         <Sheet open={sheetOpen && turn !== null} title="What it did, step by step" onClose={() => setSheetOpen(false)}>
-          <Trace key={turn?.id ?? 0} turn={turn} patientName={patientName} />
+          <Trace key={turn?.id ?? 0} turn={turn} patientName={patientName} titles={titles} />
         </Sheet>
       )}
       {saving && state.session && (

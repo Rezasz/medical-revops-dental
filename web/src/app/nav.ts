@@ -5,6 +5,7 @@ import { CalendarDays } from 'lucide-react';
 import { Sun } from 'lucide-react';
 import { ClipboardCheck } from 'lucide-react';
 import { ShieldCheck } from 'lucide-react';
+import { Workflow } from 'lucide-react';
 import type { SessionUser } from '@contracts';
 
 export type NavRole = 'admin' | 'staff';
@@ -37,6 +38,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/today', label: 'Today', icon: Sun, section: 'workspace', roles: ['admin', 'staff'] },
   { path: '/inbox', label: 'Inbox', icon: Inbox, section: 'workspace', roles: ['admin', 'staff'], badge: 'inbox' },
   { path: '/patients', label: 'Patients', icon: Contact, section: 'workspace', roles: ['admin', 'staff'] },
+  { path: '/assistant/scenarios', label: 'Scenarios', icon: Workflow, section: 'assistant', roles: ['admin', 'staff'] },
   { path: '/assistant/knowledge', label: 'Knowledge', icon: BookOpen, section: 'assistant', roles: ['admin', 'staff'] },
   { path: '/assistant/guardrails', label: 'Guardrails', icon: ShieldCheck, section: 'assistant', roles: ['admin', 'staff'] },
   { path: '/playground', label: 'Playground', icon: FlaskConical, section: 'assistant', roles: ['admin', 'staff'] },

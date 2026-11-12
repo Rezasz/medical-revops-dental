@@ -1,10 +1,10 @@
 import { ArrowUp, Ban, Mail, Pause, RotateCw, Sparkles, User, type LucideIcon } from 'lucide-react';
 import { useMemo, useState, type KeyboardEvent } from 'react';
-import { buildFlow, EVENT_RADIUS, FONT, GATEWAY_RADIUS, LANE_LABEL_W, ROW_HEIGHT, SUBPROCESS_HEAD, type FlowInput, type FlowNode } from './flow';
+import { buildFlow, EVENT_RADIUS, FONT, GATEWAY_RADIUS, LANE_LABEL_W, ROW_HEIGHT, SUBPROCESS_HEAD, type Flow, type FlowInput, type FlowNode } from './flow';
 import './diagram.css';
 
-/** BPMN task markers: who does the step. */
-const TASK_ICONS: Record<string, LucideIcon> = {
+/** The retired lead-type diagram's markers, kept for FlowDiagram until the workflow pages (FD-45) reword it: who does the step, the boundary events, the loop. */
+const LEAD_ICONS: Record<string, LucideIcon> = {
   opening: Mail,
   classify: Sparkles,
   qualify: Sparkles,
@@ -13,22 +13,53 @@ const TASK_ICONS: Record<string, LucideIcon> = {
   handover: Mail,
   contacted: User,
   viewing: User,
+  'b-0': Pause,
+  'b-1': ArrowUp,
+  'b-2': Ban,
+  loop: RotateCw,
 };
-const BOUNDARY_ICONS: LucideIcon[] = [Pause, ArrowUp, Ban];
+const LEAD_HINT = 'Tap a step with an envelope to read its message. The AI asks the fields in the order the chat allows.';
+const LEAD_WORDS: FlowWords = {
+  rowOn: 'required',
+  rowOff: 'optional',
+  empty: 'No fields: add some in the editor.',
+  noTip: 'No message set.',
+  openLabel: (label) => `${label}: show the message`,
+};
+
+/** The renderer's own words come from its caller: the pills on a step row, an empty step list, an empty tip, a button's name. */
+export interface FlowWords {
+  /** the pill on a step row marked `required`, and on one that is not; no text, no pill */
+  rowOn?: string;
+  rowOff?: string;
+  /** shown inside a step list that has no rows */
+  empty?: string;
+  /** the tip box when a step's tip is blank */
+  noTip?: string;
+  /** the accessible name of a step that opens a tip */
+  openLabel?: (label: string) => string;
+}
+
+/** Icons by node id. A boundary event looks its icon up by its id; `loop` is the marker on a step list that repeats. */
+type FlowIcons = Record<string, LucideIcon>;
 
 export function FlowDiagram({ input }: { input: FlowInput }) {
   const flow = useMemo(() => buildFlow(input), [input]);
+  const summary = `Flow for ${input.label}: a lead arrives from a portal or WhatsApp, the AI asks ${input.fields.length} questions `
+    + `(${flow.requiredCount} required), marks it qualified, Medical RevOps hands it to an agent or asks the admin for one, `
+    + 'and the agent takes it to contacted, viewing, won or lost.';
+  return <FlowSvg flow={flow} label={summary} icons={LEAD_ICONS} hint={LEAD_HINT} words={LEAD_WORDS} />;
+}
+
+/** The SVG body, with the tip box and hint under it. It carries no words of its own: `label`, `hint`, `words` and `icons` are the caller's. */
+export function FlowSvg({ flow, label, icons = {}, hint, words = {} }: { flow: Flow; label: string; icons?: FlowIcons; hint?: string; words?: FlowWords }) {
   const [open, setOpen] = useState<string | null>(null);
   const opened = flow.nodes.find((n) => n.id === open);
   const tip = opened && opened.kind === 'send' ? opened.tip : undefined;
 
-  const summary = `Flow for ${input.label}: a lead arrives from a portal or WhatsApp, the AI asks ${input.fields.length} questions `
-    + `(${flow.requiredCount} required), marks it qualified, Medical RevOps hands it to an agent or asks the admin for one, `
-    + 'and the agent takes it to contacted, viewing, won or lost.';
-
   return (
     <div className="flow">
-      <svg viewBox={`0 0 ${flow.width} ${flow.height}`} role="img" aria-label={summary} className="flow__svg">
+      <svg viewBox={`0 0 ${flow.width} ${flow.height}`} role="img" aria-label={label} className="flow__svg">
         <defs>
           <marker id="flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
             <path d="M0 0 L10 5 L0 10 z" className="flow__arrowhead" />
@@ -67,22 +98,22 @@ export function FlowDiagram({ input }: { input: FlowInput }) {
           );
         })}
 
-        {flow.nodes.map((n) => <Node key={n.id} node={n} open={open === n.id} onOpen={(id) => setOpen((cur) => (cur === id ? null : id))} />)}
+        {flow.nodes.map((n) => <Node key={n.id} node={n} icons={icons} words={words} open={open === n.id} onOpen={(id) => setOpen((cur) => (cur === id ? null : id))} />)}
       </svg>
 
       {tip !== undefined && opened?.kind === 'send' ? (
         <div className="flow__tip">
           <strong>{opened.label.join(' ')}</strong>
-          <p dir="auto">{tip.trim() || 'No message set.'}</p>
+          <p dir="auto">{tip.trim() || words.noTip}</p>
         </div>
       ) : (
-        <p className="muted small flow__hint">Tap a step with an envelope to read its message. The AI asks the fields in the order the chat allows.</p>
+        hint !== undefined && <p className="muted small flow__hint">{hint}</p>
       )}
     </div>
   );
 }
 
-function Node({ node: n, open, onOpen }: { node: FlowNode; open: boolean; onOpen: (id: string) => void }) {
+function Node({ node: n, icons, words, open, onOpen }: { node: FlowNode; icons: FlowIcons; words: FlowWords; open: boolean; onOpen: (id: string) => void }) {
   switch (n.kind) {
     case 'start':
     case 'end': {
@@ -105,7 +136,7 @@ function Node({ node: n, open, onOpen }: { node: FlowNode; open: boolean; onOpen
     }
     case 'task':
     case 'send': {
-      const Icon = TASK_ICONS[n.id];
+      const Icon = icons[n.id];
       const clickable = n.kind === 'send' && n.tip !== undefined;
       const lines = n.label.length + n.sub.length;
       const firstY = n.y + n.h / 2 - ((lines - 1) * 11) / 2 + 1;
@@ -117,7 +148,7 @@ function Node({ node: n, open, onOpen }: { node: FlowNode; open: boolean; onOpen
                 role: 'button',
                 tabIndex: 0,
                 'aria-pressed': open,
-                'aria-label': `${n.label.join(' ')}: show the message`,
+                'aria-label': words.openLabel ? words.openLabel(n.label.join(' ')) : n.label.join(' '),
                 onClick: () => onOpen(n.id),
                 onKeyDown: (e: KeyboardEvent) => {
                   if (e.key === 'Enter' || e.key === ' ') {
@@ -167,13 +198,13 @@ function Node({ node: n, open, onOpen }: { node: FlowNode; open: boolean; onOpen
       );
     }
     case 'boundary': {
-      const Icon = BOUNDARY_ICONS[Number(n.id.slice(2))] ?? Pause;
+      const Icon = icons[n.id];
       const r = 10;
       return (
         <g>
           <circle cx={n.x} cy={n.y} r={r} className="flow__boundary" />
           <circle cx={n.x} cy={n.y} r={r - 3} className="flow__boundary flow__boundary--inner" />
-          <Icon x={n.x - 4.5} y={n.y - 4.5} width={9} height={9} className="flow__icon flow__icon--boundary" aria-hidden />
+          {Icon && <Icon x={n.x - 4.5} y={n.y - 4.5} width={9} height={9} className="flow__icon flow__icon--boundary" aria-hidden />}
           {n.label.map((line, i) => (
             <text key={i} x={n.x + r + 5} y={n.y - 5 + i * 11} dominantBaseline="central" className={i === 0 ? 'flow__boundary-label' : 'flow__sub'}>
               {line}
@@ -188,7 +219,7 @@ function Node({ node: n, open, onOpen }: { node: FlowNode; open: boolean; onOpen
           <rect x={n.x} y={n.y} width={n.w} height={n.h} rx={11} className="flow__box flow__box--sub" />
           <text x={n.x + 12} y={n.y + 20} className="flow__label">{n.title}</text>
           {n.rows.length === 0 && (
-            <text x={n.x + 12} y={n.y + SUBPROCESS_HEAD + 10} className="flow__sub">No fields: add some in the editor.</text>
+            <text x={n.x + 12} y={n.y + SUBPROCESS_HEAD + 10} className="flow__sub">{words.empty}</text>
           )}
           {n.rows.map((r, i) => {
             const y = n.y + SUBPROCESS_HEAD + i * ROW_HEIGHT;
@@ -199,15 +230,19 @@ function Node({ node: n, open, onOpen }: { node: FlowNode; open: boolean; onOpen
                 <text x={n.x + 26} y={y + 8} dominantBaseline="central" className="flow__row" style={{ fontSize: FONT.row }}>
                   {r.label}
                 </text>
-                <rect x={n.x + n.w - 72} y={y} width={52} height={16} rx={8} className={r.required ? 'flow__pill flow__pill--req' : 'flow__pill'} />
-                <text x={n.x + n.w - 46} y={y + 8} textAnchor="middle" dominantBaseline="central" className="flow__pill-text">
-                  {r.required ? 'required' : 'optional'}
-                </text>
+                {(r.required ? words.rowOn : words.rowOff) && (
+                  <>
+                    <rect x={n.x + n.w - 72} y={y} width={52} height={16} rx={8} className={r.required ? 'flow__pill flow__pill--req' : 'flow__pill'} />
+                    <text x={n.x + n.w - 46} y={y + 8} textAnchor="middle" dominantBaseline="central" className="flow__pill-text">
+                      {r.required ? words.rowOn : words.rowOff}
+                    </text>
+                  </>
+                )}
               </g>
             );
           })}
           {/* BPMN loop marker: the step repeats until the gateway lets the lead through. */}
-          <RotateCw x={n.x + n.w / 2 - 6} y={n.y + n.h - 16} width={12} height={12} className="flow__icon" aria-hidden />
+          {icons.loop && <icons.loop x={n.x + n.w / 2 - 6} y={n.y + n.h - 16} width={12} height={12} className="flow__icon" aria-hidden />}
         </g>
       );
   }

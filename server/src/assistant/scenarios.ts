@@ -4,7 +4,7 @@
 
 import { z } from 'zod';
 import { actionNamed } from '../actions/catalog.js';
-import { CHANNELS, PRIORITIES, type Channel, type CompletingAction, type Policy, type Priority, type Scenario } from '../contracts.js';
+import { CHANNELS, PRIORITIES, RESERVED_SCENARIO_KEYS, type Channel, type CompletingAction, type Policy, type Priority, type Scenario } from '../contracts.js';
 import { ConversationError } from '../conversations/types.js';
 import { parseJson, type Db } from '../db/core.js';
 import { nowIso } from '../lib/clock.js';
@@ -132,6 +132,31 @@ export function upsertScenario(db: Db, input: z.infer<typeof ScenarioInput>): Sc
         at,
       );
       return getScenario(db, s.key) as Scenario;
+    })
+    .immediate();
+}
+
+/** Why a scenario cannot be deleted: code reads it by key (`scenario_reserved`), or a turn named it (`scenario_in_use`). */
+export class ScenarioDeleteError extends Error {
+  override name = 'ScenarioDeleteError';
+  readonly code: 'scenario_reserved' | 'scenario_in_use';
+  constructor(code: ScenarioDeleteError['code']) {
+    super(code);
+    this.code = code;
+  }
+}
+
+/**
+ * Deletes the scenario by key; false when there is none. Throws ScenarioDeleteError for a reserved key or one any
+ * assistant turn used (its trace and the Inbox would name a scenario that is gone): both checked in the delete's own
+ * transaction, so a turn written between the check and the delete cannot slip through.
+ */
+export function deleteScenario(db: Db, key: string): boolean {
+  return db
+    .transaction(() => {
+      if (RESERVED_SCENARIO_KEYS.includes(key)) throw new ScenarioDeleteError('scenario_reserved');
+      if (db.prepare('SELECT 1 FROM assistant_turns WHERE scenario_key = ? LIMIT 1').get(key) !== undefined) throw new ScenarioDeleteError('scenario_in_use');
+      return db.prepare('DELETE FROM scenarios WHERE key = ?').run(key).changes > 0;
     })
     .immediate();
 }

@@ -62,6 +62,9 @@ export const AUDIT_ACTIONS = {
   'macro.update': ['fields'], // target macro:<id>; comma list of field names, only when one changed
   'macro.delete': [], // target macro:<id>
   'macro.reorder': [], // target macro:order
+  'scenario.create': ['key'], // target scenario:<key>
+  'scenario.update': ['key', 'field', 'from', 'to'], // one entry per changed field; from and to only for policy, enabled, priority and team_key
+  'scenario.delete': ['key'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

@@ -7,6 +7,7 @@ import { InboxSettingsPage } from '../features/inbox-settings';
 import { PatientsRoute } from '../features/patients';
 import { PatientPage } from '../features/patients/PatientPage';
 import { PlaygroundPage } from '../features/playground';
+import { ScenariosPage } from '../features/scenarios';
 import { SchedulePage } from '../features/schedule';
 import { SettingsPage } from '../features/settings';
 import { StaffPage } from '../features/staff';
@@ -40,6 +41,8 @@ export const ADMIN_ROUTES: RouteDef[] = [
   { pattern: '/today', title: 'Today', render: () => <TodayPage /> },
   { pattern: '/assistant/knowledge', title: 'Knowledge', render: () => <KnowledgePage /> },
   { pattern: '/assistant/knowledge/:id', title: 'Knowledge', back: '/assistant/knowledge', render: (p) => <KnowledgeDocPage id={p.id ?? ''} /> },
+  { pattern: '/assistant/scenarios', title: 'Scenarios', render: () => <ScenariosPage /> },
+  { pattern: '/assistant/scenarios/:key', title: 'Scenarios', back: '/assistant/scenarios', render: (p) => <ScenariosPage scenarioKey={p.key ?? ''} /> },
 ];
 
 export const STAFF_ROUTES: RouteDef[] = [
@@ -54,4 +57,6 @@ export const STAFF_ROUTES: RouteDef[] = [
   { pattern: '/today', title: 'Today', render: () => <TodayPage /> },
   { pattern: '/assistant/knowledge', title: 'Knowledge', render: () => <KnowledgePage /> },
   { pattern: '/assistant/knowledge/:id', title: 'Knowledge', back: '/assistant/knowledge', render: (p) => <KnowledgeDocPage id={p.id ?? ''} /> },
+  { pattern: '/assistant/scenarios', title: 'Scenarios', render: () => <ScenariosPage /> },
+  { pattern: '/assistant/scenarios/:key', title: 'Scenarios', back: '/assistant/scenarios', render: (p) => <ScenariosPage scenarioKey={p.key ?? ''} /> },
 ];

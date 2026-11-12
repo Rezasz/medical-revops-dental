@@ -21,6 +21,7 @@ import { suiteRoutes } from '../suites/routes.js';
 import { knowledgeRoutes } from '../knowledge/routes.js';
 import { routingRoutes } from '../routing/routes.js';
 import { guardrailRoutes } from '../assistant/guardrails/routes.js';
+import { scenarioRoutes } from '../assistant/scenarioRoutes.js';
 import { macroRoutes } from '../macros/routes.js';
 
 export type RouteModule = (app: FastifyInstance, deps: AppDeps) => Promise<void>;
@@ -48,5 +49,6 @@ export const ROUTE_MODULES: readonly RouteModule[] = [
   knowledgeRoutes,
   routingRoutes,
   guardrailRoutes,
+  scenarioRoutes,
   macroRoutes,
 ];
