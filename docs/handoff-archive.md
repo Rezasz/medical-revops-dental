@@ -2,6 +2,25 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-12 04:23
+From HANDOFF (Merged's 2026-11-11 line, FD-41's and FD-39's follow-ups as they stood, two older decision lines):
+  - 2026-11-11: FD-113 `82c6b13`, FD-114 `1e76553` (its merge-in gate is full gate 21), FD-115 `e9319af`; counts
+    in the squash bodies.
+  - 2026-11-12: FD-38 `fc094cb` (03:05) on its review gate at `8261bd0`; FD-41 `ca052a2` (03:13) on its close gate
+    at `b1cf9b3`, full gate 22.
+- 2026-11-12 · FD-41's review minors (`.agents/FD-41/review.md`): m3 is in FD-37's dispatch; m1 and m2 were
+  fixed in FD-94 (merged); m4-m7 accepted.
+- 2026-11-12 · FD-39's review minors (`.agents/FD-39/review.md`): M1 a PUT with no change resets `reviewed_at`
+  with no audit row (record `knowledge.review`; `routes.test.ts:295`'s comment is wrong) and M2
+  `REVIEW_EVERY_DAYS` is unused: the next task on `server/src/knowledge/`, else FD-89. M3 one document's title
+  can fill all three passages (a cap per document changes the contract): PM consult 27. M4 the assistant tabs
+  highlight only an exact path: in FD-37's dispatch (its `/assistant/scenarios/:key` needs it too).
+- 2026-11-11 19:25, 2026-11-12 03:31 · PM consult 25 (replaced by 26) and the ruling on FD-109's B1 (applied as
+  a test-only commit, `4eb6e19`; FD-109 merged): archive, "Moved 2026-11-12 03:53".
+- 2026-11-12 03:01 · PM consult 26 (`.agents/PM/consult-26.md`; plan `5f02df9`): briefs for FD-94, FD-44, FD-40
+  and FD-37; its queue is In flight's; every std stage of the wave on sonnet high (full line: archive, "Moved
+  2026-11-12 03:50").
+
 ## Moved 2026-11-12 03:59
 From HANDOFF's Follow-ups (FD-94 merged at 03:57):
 - 2026-11-12 · FD-41's review minors (`.agents/FD-41/review.md`): m1 and m2 are fixed in FD-94 (`8c6f6f9`,

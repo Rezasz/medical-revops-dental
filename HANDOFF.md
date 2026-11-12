@@ -3,7 +3,7 @@ status: active
 phase: FD · M3b (the assistant); M3a done but its manual run (the LLM key)
 next: PM consult 27 → the next wave ‖ FD-37, FD-40 implement ‖ FD-44, FD-93 implement (SEC)
 tests: main 912c392 green (full gate 25 on 2f596fd, FD-94's close, the same code tree) · server 1540 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 197
-updated: 2026-11-12 04:18 +04
+updated: 2026-11-12 04:24 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -32,7 +32,7 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 `<stage>-handback.md`; the implement stage drops the prefix.
 - **Main is green: full gate 25 passed at 03:57** on `2f596fd`, FD-94's close, whose code tree main `912c392`
   has (server 1540 passed | 3 todo, tests 8, web 197).
-- **In flight** (4 of 5 build slots: FD-44, FD-37 and FD-40 implementing, FD-93's review; PM consult 27 sets the fifth):
+- **In flight** (4 of 5 build slots: FD-44 implementing, FD-40's fix, FD-93's and FD-37's reviews; consult 27 sets the fifth):
   - **FD-44** (the workflow engine and scheduler; SEC, M4): part 1 (gp, opus, high, from 03:37) split at step
     5 at 03:59 (decision 2; `handback-1.md`): steps 1-5 in, tip `f4ab9f3` on `5b5e219`. Part 2 from 04:01 (gp,
     opus, high; `ac79b22db412ca05a`) on the same branch: steps 6-12, the gate → `report.md`. Its two surprises (a fresh
@@ -45,11 +45,14 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   - **PM consult 27** (four merges; an empty queue): from 04:01 (gp, opus, xhigh; `a49744641b9da4b31`) →
     `.agents/PM/consult-27.md`: the next wave, FD-38's M1 and M3, FD-39's M3, FD-94's f1-f3, FD-44's two
     surprises; it may override the 03:59 ruling on FD-93.
-  - **FD-37** (the Scenarios screen, std, M3b): implement from 03:53 (implementer, sonnet, high;
-    `aaaf5501a0d9b1911`) in `fd-37` from `acadd40` → `report.md`. Its dispatch adds FD-39's review M4 and
-    FD-41's m3. Review: reviewer, sonnet, high.
-  - **FD-40** (the assistant's setup screen and score, std, M3b): implement from 03:53 (implementer, sonnet,
-    high; `a21b27357190f9e8d`) in `fd-40` from `acadd40` → `report.md`. Review: reviewer, sonnet, high.
+  - **FD-37** (the Scenarios screen, std, M3b): implement DONE 04:23 (`report.md`; 9 commits on `acadd40`, tip
+    `6d983d1`, with FD-39's M4 and FD-41's m3; gate 1525 passed | 3 todo, web 199). Merge-in `1c0c972` (FD-94;
+    audit lists main's first). Review from 04:24 (reviewer, sonnet, high; `aa469268e52e2c047`) → `review.md`;
+    it also runs the seed's scenarios through FD-93's lexicon.
+  - **FD-40** (the assistant's setup screen and score, std, M3b): implement DONE 04:20 with a red gate
+    (`report.md`; 4 commits on `acadd40`, tip `f15650a`): its channels check names `forChannel`, which
+    `gate/scan.test.ts` allows only the gate. Fix 1 from 04:23 (implementer, sonnet, high, fresh: context
+    321K; `a35033397e7087a66`) per the 04:23 ruling → `fix1-report.md`. Then review: reviewer, sonnet, high.
   - **Queue** (PM consult 26, `.agents/PM/consult-26.md`; 5 slots): its wave is all started; consult 27 sets
     the next. Reviews: FD-40, FD-37 reviewer, sonnet, high; FD-44, FD-93 gp, opus, high, full, with plants.
     Never together: FD-37 with FD-45. Nav order: Setup, Scenarios, Knowledge, Guardrails, Playground, Tests.
@@ -68,11 +71,7 @@ A fresh PM rules on each consult trigger in its charter (`.agents/PM/charter.md`
 reading the charter, `state.md`, `decisions.md` and the last consult file.
 
 - **Merged.** Each merged task is done in Tasks, and its merge commit's body has its report and gate. Merges up to
-  FD-99: archive, "Moved 2026-11-11 01:46".
-  - 2026-11-11: FD-113 `82c6b13`, FD-114 `1e76553` (its merge-in gate is full gate 21), FD-115 `e9319af`; counts
-    in the squash bodies.
-  - 2026-11-12: FD-38 `fc094cb` (03:05) on its review gate at `8261bd0`; FD-41 `ca052a2` (03:13) on its close gate
-    at `b1cf9b3`, full gate 22.
+  FD-41: archive ("Moved 2026-11-11 01:46", "Moved 2026-11-12 04:23").
   - 2026-11-12: FD-109 `223c84c` (03:36) on gate 23 at `4eb6e19`, the same code tree; then texts E and M in
     `docs/demo-1.md` (`5b5e219`). FD-39 `acadd40` (03:52) on its close gate at `4b646d8`, full gate 24.
     FD-94 `912c392` (03:57) on its close gate at `2f596fd`, full gate 25.
@@ -163,10 +162,10 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-111 | Today: the waitlist fill on each open-time gap | done | 2026-11-11 12:31 | 2026-11-11 15:30 |
 | FD-112 | Tests hold on any date: freeze the clock where a test hands a fixed time | done | 2026-11-11 14:08 | 2026-11-11 15:14 |
 | FD-36 | Demo 1 flows end to end; milestone gate | done | 2026-11-11 12:23 | 2026-11-11 17:16 |
-| FD-37 | Scenario editor with the @action picker | active | 2026-11-12 03:53 | |
+| FD-37 | Scenario editor with the @action picker | review | 2026-11-12 03:53 | |
 | FD-38 | Guardrails screen | done | 2026-11-11 19:25 | 2026-11-12 03:05 |
 | FD-39 | Knowledge documents and retrieval | done | 2026-11-11 19:25 | 2026-11-12 03:52 |
-| FD-40 | Assistant setup screen and setup score | active | 2026-11-12 03:53 | |
+| FD-40 | Assistant setup screen and setup score | fix | 2026-11-12 03:53 | |
 | FD-41 | Teams, labels, routing, reply-time promises and callback hours | done | 2026-11-11 19:25 | 2026-11-12 03:13 |
 | FD-42 | Test cases and suites | done | 2026-11-11 14:33 | 2026-11-11 17:25 |
 | FD-43 | Language switch gated by detector coverage and a passing suite | todo | | |
@@ -240,16 +239,12 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 - 2026-11-12 · FD-38's review minors (`.agents/FD-38/review.md`): M1 (a sign-off's span on an earlier copy of
   the name) and M3 ("goes to Front Office" only with no scenario) for PM consult 27; M2's ready test
   (`review-scratch/`) with the next task on guardrails or `messages.ts`.
-- 2026-11-12 · FD-41's review minors (`.agents/FD-41/review.md`): m3 is in FD-37's dispatch; m1 and m2 were
-  fixed in FD-94 (merged); m4-m7 accepted.
 - 2026-11-12 · FD-94's follow-ups (detail: archive, "Moved 2026-11-12 03:59"): review minors f1-f3 for PM
   consult 27; `readablePhone`'s private copies move to `lib/phone.ts` at each file's next edit, else FD-89; the
   `macros` table goes into `RESET_TABLES` or `KEEP_TABLES` with FD-85 and FD-87.
 - 2026-11-12 · FD-39's review minors (`.agents/FD-39/review.md`): M1 a PUT with no change resets `reviewed_at`
-  with no audit row (record `knowledge.review`; `routes.test.ts:295`'s comment is wrong) and M2
-  `REVIEW_EVERY_DAYS` is unused: the next task on `server/src/knowledge/`, else FD-89. M3 one document's title
-  can fill all three passages (a cap per document changes the contract): PM consult 27. M4 the assistant tabs
-  highlight only an exact path: in FD-37's dispatch (its `/assistant/scenarios/:key` needs it too).
+  with no audit row, and M2 `REVIEW_EVERY_DAYS` is unused: the next task on `server/src/knowledge/`, else FD-89.
+  M3 (one title fills all three passages): PM consult 27. FD-39's M4 and FD-41's m3 ride in FD-37's dispatch.
 
 ## Needs you
 - [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and
@@ -289,13 +284,15 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   holds it (`.agents/PM/charter.md`; full line: archive, "Moved 2026-11-12 03:31").
 - 2026-11-12 02:45 · Agents hit the account's weekly limit at 19:43, so build slots step back from 6 to 5 (the
   user's 18:56 rule). The user, 02:43: "move ahead": the stopped agents resume from their saved context.
-- 2026-11-12 03:01 · PM consult 26 (`.agents/PM/consult-26.md`; plan `5f02df9`): briefs for FD-94, FD-44, FD-40
-  and FD-37; its queue is In flight's; every std stage of the wave on sonnet high (full line: archive, "Moved
-  2026-11-12 03:50").
-- 2026-11-11 19:25, 2026-11-12 03:31 · PM consult 25 (replaced by 26) and the ruling on FD-109's B1 (applied as
-  a test-only commit, `4eb6e19`; FD-109 merged): archive, "Moved 2026-11-12 03:53".
+- 2026-11-12 03:01 · PM consult 26 (`consult-26.md`; plan `5f02df9`): the wave In flight holds, its std stages
+  on sonnet high (full line: archive, "Moved 2026-11-12 03:50").
 - 2026-11-12 03:59 · Ruling (orchestrator) on FD-93's question (`.agents/FD-93/question-1.md`): the five replies
   code now flags (items 1, 13, F2) leave FD-30's classifier-backstop list in `engine.test.ts`, in a test-only
   commit, each kept as a flagged input in FD-93's tests. Item 6's edge: a word starting the line after the name
   is a signature line, so "Best,\nDana\nSent from my iPhone" stays a sign-off (guard test). If wrong: the SEC
   review or consult 27 reverts it in one commit.
+- 2026-11-12 04:23 · Ruling (orchestrator) on FD-40's red gate: its setup score's channels check reads the store
+  as `routes/inbox.ts`'s `whatsappOffered` does (an enabled channel integration of that role; WhatsApp only with
+  the business session linked), not the registry, since `gate/scan.test.ts` lets only the gate ask for a
+  provider. Not taken: allow-listing `setupScore.ts` in the scan (weakens it) or a registry member (ten fakes,
+  FD-44's files). If wrong: consult 27 reverses it.
