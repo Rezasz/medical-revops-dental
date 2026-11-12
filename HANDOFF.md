@@ -3,7 +3,7 @@ status: active
 phase: FD · M3b (the assistant); M3a done but its manual run (the LLM key)
 next: PM consult 27 → the next wave ‖ FD-37, FD-40 implement ‖ FD-44, FD-93 implement (SEC)
 tests: main 912c392 green (full gate 25 on 2f596fd, FD-94's close, the same code tree) · server 1540 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 197
-updated: 2026-11-12 04:01 +04
+updated: 2026-11-12 04:18 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -32,17 +32,17 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 `<stage>-handback.md`; the implement stage drops the prefix.
 - **Main is green: full gate 25 passed at 03:57** on `2f596fd`, FD-94's close, whose code tree main `912c392`
   has (server 1540 passed | 3 todo, tests 8, web 197).
-- **In flight** (4 of 5 build slots: FD-44, FD-93, FD-37 and FD-40 implementing; PM consult 27 sets the fifth):
+- **In flight** (4 of 5 build slots: FD-44, FD-37 and FD-40 implementing, FD-93's review; PM consult 27 sets the fifth):
   - **FD-44** (the workflow engine and scheduler; SEC, M4): part 1 (gp, opus, high, from 03:37) split at step
     5 at 03:59 (decision 2; `handback-1.md`): steps 1-5 in, tip `f4ab9f3` on `5b5e219`. Part 2 from 04:01 (gp,
     opus, high; `ac79b22db412ca05a`) on the same branch: steps 6-12, the gate → `report.md`. Its two surprises (a fresh
     install is not paused; a failed retry meets the daily cap) go to consult 27. Review: gp, opus, high, full,
     with plants.
-  - **FD-93** (the guardrail lexicon pass; SEC, M3b): implement from 03:37 (gp, opus, high;
-    `ad13a69589ec9493d`) in `fd-93` from `5b5e219` → `report.md`. Stopped 03:56 on decision 1 with 11 items in
-    (`question-1.md`); resumed 04:01 by SendMessage (context 247K) with the 03:59 ruling. Review: gp, opus,
-    high, full, with plants.
-  - **PM consult 27** (four merges since 26; an empty queue): from 04:01 (gp, opus, xhigh; `a49744641b9da4b31`) →
+  - **FD-93** (the guardrail lexicon pass; SEC, M3b): implement DONE 04:17 (`report.md`; 17 commits on
+    `5b5e219`, tip `4975ab1`, with the 03:59 ruling's two; items 8-10 met their merge conditions; gate 1504
+    passed | 3 todo, web 181). Merge-in `1720b94` (FD-39's seed still passes `detectOutbound`). Review from
+    04:18 (gp, opus, high, full, with plants; `a55dd06c752f57637`) → `review.md`.
+  - **PM consult 27** (four merges; an empty queue): from 04:01 (gp, opus, xhigh; `a49744641b9da4b31`) →
     `.agents/PM/consult-27.md`: the next wave, FD-38's M1 and M3, FD-39's M3, FD-94's f1-f3, FD-44's two
     surprises; it may override the 03:59 ruling on FD-93.
   - **FD-37** (the Scenarios screen, std, M3b): implement from 03:53 (implementer, sonnet, high;
@@ -88,9 +88,8 @@ Next steps:
 4. Dispatch as dependencies merge, at most 5 build-running agents (back from 6 on the weekly limit), in the order
    and on the agents the PM sets. Re-read each contract's file map against main first. In build: In flight above.
    Ready next: the Queue above. FD-89 runs last.
-5. Contracts: the plan, FD-1–FD-114 (FD-108 on in its notes); FD-89's is written at its dispatch. Dispatch orders are
-   in the plan's notes (M7: its contract order, never FD-83, FD-85 and FD-87 at once). More notes: archive, "Moved
-   2026-11-11 10:55".
+5. Contracts: the plan (FD-1–FD-115; FD-89's at its dispatch). Dispatch orders: the plan's notes (M7: never
+   FD-83, FD-85 and FD-87 at once); more: archive, "Moved 2026-11-11 10:55".
 6. Articles: the mockup https://claude.ai/artifact/VGyLSmFnexcccrqCihRxmh and the progress article
    https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (data at 2026-11-11 16:40). Refresh only when the user asks;
    leave old assets unless asked. Procedure: archive, "Moved 2026-11-10 22:47"; this server's notes: "Moved
@@ -171,7 +170,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-41 | Teams, labels, routing, reply-time promises and callback hours | done | 2026-11-11 19:25 | 2026-11-12 03:13 |
 | FD-42 | Test cases and suites | done | 2026-11-11 14:33 | 2026-11-11 17:25 |
 | FD-43 | Language switch gated by detector coverage and a passing suite | todo | | |
-| FD-93 | Guardrail lexicon pass (FD-27 carry-overs) | active | 2026-11-12 03:37 | |
+| FD-93 | Guardrail lexicon pass (FD-27 carry-overs) | review | 2026-11-12 03:37 | |
 | FD-109 | Emergency path: the classifier behind a code card; the 911 past rule 3's conversion and the reply cap | done | 2026-11-11 17:08 | 2026-11-12 03:36 |
 | FD-113 | Dataset tests inside the timeout: one generation or boot per test; mock reads byte-identical | done | 2026-11-11 17:18 | 2026-11-11 19:09 |
 | FD-114 | Promises after a hand-off: a later hand-off's own clock; an unanswered emergency keeps its first reply | done | 2026-11-11 17:26 | 2026-11-11 19:20 |
