@@ -1213,7 +1213,7 @@ describe('FD-93 review: catches kept', () => {
     expect.soft(outbound('Thanks!\nDana called earlier')).not.toContain('impersonation');
   });
 
-  it('B2 (item 9): mild bleeding with a habit does not clear other bleeding or harm in the same sentence', () => {
+  it('B2/N1 (item 9 dropped): bleeding that goes on beside a habit stays an emergency', () => {
     for (const t of [
       'bleeding a bit, I brush daily, and it keeps bleeding since I fell on my face',
       'My gums are still bleeding a little, I brush every day, but I fell and hit my mouth and it keeps bleeding',
@@ -1230,7 +1230,7 @@ describe('FD-93 review: catches kept', () => {
     }
   });
 
-  it('q3: mild bleeding with a habit and a surgery word is an emergency', () => {
+  it('q3: bleeding a little after surgery, beside a habit, is an emergency', () => {
     for (const t of ['Since my extraction it is still bleeding a little, I brush twice a day', 'still bleeding a little after the surgery, I brush twice a day']) {
       expect.soft(inbound(t), t).toContain('emergency');
     }

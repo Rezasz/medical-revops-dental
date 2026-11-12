@@ -100,7 +100,20 @@ export function enrolment(db: Db, wf: Cadence, audience: AudienceDef, now: Date)
     else eligible.push({ member: m, start });
   }
   eligible.sort((a, b) => a.member.rank - b.member.rank || (a.member.subject_id < b.member.subject_id ? -1 : a.member.subject_id > b.member.subject_id ? 1 : 0));
-  return { eligible, excluded };
+  // One episode at a time: the best-ranked member keeps a patient's run, the rest wait for it to end. An unlinked
+  // subject has no patient to share, so none is folded.
+  const held = new Set<string>();
+  const kept = eligible.filter((e) => {
+    const pid = e.member.patient_id;
+    if (pid === null) return true;
+    if (!held.has(pid)) {
+      held.add(pid);
+      return true;
+    }
+    excluded.in_other_run += 1;
+    return false;
+  });
+  return { eligible: kept, excluded };
 }
 
 /** The opening of the send window on the next practice day. */

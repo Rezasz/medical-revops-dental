@@ -642,4 +642,77 @@ describe('the cadence engine', () => {
     expect([run.state, run.last_step_id, run.next_step_id, run.claimed_by]).toEqual(['active', 's1', 's2', null]);
     expect(Date.parse(run.next_due_at as string)).toBeGreaterThan(clockMs);
   });
+
+  describe('one run per patient per workflow in a tick', () => {
+    type Mem = { subject_id: string; patient_id: string | null; conversation_id: number | null; rank: number };
+    /** A test audience whose members the test lists, so one patient can hold two of them (as two missed visits do). */
+    const memberAud = (subject: 'patient' | 'conversation', list: Mem[]): AudienceDef => ({
+      ...testAudience({ key: 'multi_aud', kind: 'recall', subject, goal: null }),
+      members: () => list.map((m) => ({ ...m, audience_ref: 'ref', anchor: TODAY, first_name: null, language: 'en' })),
+      stillMatches: () => true,
+      goalMet: () => null,
+    });
+    const enrol = (r: Rig, aud: AudienceDef, key: string): Parameters<typeof enrolment>[1] => {
+      r.deps.scheduler = createScheduler(r.deps, { audiences: [aud] });
+      const settings = testCadence({ steps: [msg('s1', 0), msg('s2', 7)], exit_on: [], audience: { key: 'multi_aud', params: { days: 30 } } });
+      insertWorkflow(r.db, { key, name: key, description: '', pattern: 'cadence', kind: 'recall', status: 'on', seeded: false, banner: null }, settings, { kind: 'system' });
+      return getWorkflow(r.db, key) as Parameters<typeof enrolment>[1];
+    };
+    const runCount = (r: Rig, subject: string): number => (r.db.prepare('SELECT COUNT(*) AS n FROM workflow_runs WHERE subject_id = ?').get(subject) as { n: number }).n;
+
+    it('two members of one patient in one tick start one run, the better ranked; the other counts in_other_run', async () => {
+      const r = await rig();
+      patient(r, 'p_twice');
+      // The worse-ranked member sorts first by subject, so only the ranking can pick the survivor.
+      const aud = memberAud('patient', [
+        { subject_id: 'twice_a', patient_id: 'p_twice', conversation_id: null, rank: 1 },
+        { subject_id: 'twice_b', patient_id: 'p_twice', conversation_id: null, rank: 0 },
+      ]);
+      const wf = enrol(r, aud, 'wf_twice');
+      const plan = enrolment(r.db, wf, aud, new Date(clockMs));
+      expect(plan.eligible.map((e) => e.member.subject_id)).toEqual(['twice_b']);
+      expect(plan.excluded.in_other_run).toBe(1);
+      await r.deps.scheduler.tick();
+      expect([runCount(r, 'twice_b'), runCount(r, 'twice_a')]).toEqual([1, 0]);
+    });
+
+    it('the other member stays out while that run is active', async () => {
+      const r = await rig();
+      patient(r, 'p_stays');
+      const aud = memberAud('patient', [
+        { subject_id: 'stays_a', patient_id: 'p_stays', conversation_id: null, rank: 1 },
+        { subject_id: 'stays_b', patient_id: 'p_stays', conversation_id: null, rank: 0 },
+      ]);
+      const wf = enrol(r, aud, 'wf_stays');
+      await r.deps.scheduler.tick();
+      expect(runOf(r, 'stays_b').state).toBe('active');
+      clockMs += 60_000;
+      expect(enrolment(r.db, wf, aud, new Date(clockMs)).eligible).toEqual([]);
+      await r.deps.scheduler.tick();
+      expect([runCount(r, 'stays_b'), runCount(r, 'stays_a')]).toEqual([1, 0]);
+    });
+
+    it('members with no patient are never folded; two patients both start', async () => {
+      const r = await rig();
+      const open = (address: string): number => openPatientConversation(r.db, { channel: 'sms', address, patient_id: null }, { kind: 'system' }).conversation.id;
+      const c1 = open('+14805550181');
+      const c2 = open('+14805550182');
+      const convAud = memberAud('conversation', [
+        { subject_id: `c_${c1}`, patient_id: null, conversation_id: c1, rank: 0 },
+        { subject_id: `c_${c2}`, patient_id: null, conversation_id: c2, rank: 0 },
+      ]);
+      const convWf = enrol(r, convAud, 'wf_unlinked');
+      const plan = enrolment(r.db, convWf, convAud, new Date(clockMs));
+      expect([plan.eligible.length, plan.excluded.in_other_run]).toEqual([2, 0]);
+      patient(r, 'p_one');
+      patient(r, 'p_two');
+      const patAud = memberAud('patient', [
+        { subject_id: 'one_a', patient_id: 'p_one', conversation_id: null, rank: 0 },
+        { subject_id: 'two_a', patient_id: 'p_two', conversation_id: null, rank: 0 },
+      ]);
+      const patWf = enrol(r, patAud, 'wf_two_patients');
+      const plan2 = enrolment(r.db, patWf, patAud, new Date(clockMs));
+      expect([plan2.eligible.length, plan2.excluded.in_other_run]).toEqual([2, 0]);
+    });
+  });
 });
