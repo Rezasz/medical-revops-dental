@@ -286,8 +286,9 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-117 | M3b review minors 2: a refusal naming another section's fields; invented names in tests | M3b | std | FD-40 | — |
 | FD-94 | Macros | M3b | std | FD-41 | 021 |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | M4 | SEC | FD-36, FD-109 | 022 |
+| FD-119 | Workflow keys with no free text; an opted-out channel falls to the other | M4 | SEC | FD-44 | — |
 | FD-45 | Workflows pages with live diagrams | M4 | std | FD-44 | — |
-| FD-46 | Cadence editor (blank or copy, code-defined audiences) and runs view | M4 | std | FD-45 | — |
+| FD-46 | Cadence editor (blank or copy, code-defined audiences) and runs view | M4 | std | FD-45, FD-119 | — |
 | FD-47 | Recall workflow (call steps fall back to SMS) | M4 | std | FD-44 | — |
 | FD-48 | Play the night | M4 | std | FD-45, FD-47 | — |
 | FD-49 | Treatment follow-up with reasons | M4 | std | FD-45, FD-47 | 023 |
