@@ -20,6 +20,7 @@ import {
   REGISTER_NEW_PATIENT,
   RESCHEDULE_VISIT,
 } from './pms.js';
+import { RECORD_TREATMENT_REASON } from './treatmentReason.js';
 
 export interface ActionContext {
   deps: AppDeps;
@@ -64,6 +65,7 @@ export const ACTIONS: Record<string, ActionDef> = {
   add_to_waitlist: entry(ADD_TO_WAITLIST),
   create_records_request: entry(CREATE_RECORDS_REQUEST),
   knowledge_lookup: entry(knowledgeLookup),
+  record_treatment_reason: entry(RECORD_TREATMENT_REASON),
 };
 
 /** The action by name, never a property every object has (`toString`, `__proto__`). */

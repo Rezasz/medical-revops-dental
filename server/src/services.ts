@@ -17,6 +17,7 @@ import { createNotifier } from './push/index.js';
 import { createSuiteRunner } from './suites/runner.js';
 import { markInterrupted } from './suites/store.js';
 import { createWhatsApp, type WhatsAppOpts } from './wa/index.js';
+import { upgradeTreatmentScenario } from './treatment/reasons.js';
 import { startFillSweep } from './waitlist/fill.js';
 import { workflowHint } from './workflows/hint.js';
 import { createScheduler } from './workflows/scheduler.js';
@@ -64,6 +65,9 @@ export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
   deps.suiteRunner = createSuiteRunner(deps);
   // FD-44: the workflow scheduler; startBackgroundJobs starts it.
   deps.scheduler = createScheduler(deps);
+  // FD-49: the seeded Treatment follow-up scenario learns `record_treatment_reason`. One conditional UPDATE, so an
+  // edited scenario is never touched; only the Atlantic install has that scenario.
+  if (deps.env.INSTALL_PROFILE === 'atlantic') upgradeTreatmentScenario(deps.db);
 }
 
 /**

@@ -26,6 +26,25 @@ describe('exception labels', () => {
     expect(checkWord('ahcccs_prior_auth')).toBe('Ahcccs prior auth');
   });
 
+  it("FD-57's outcomes have their own words, never the sentence fallback", () => {
+    const words: Record<string, string> = {
+      signed_in_dentrix: 'Signed in Dentrix',
+      still_listed: 'Still unsigned in Dentrix',
+      sent_email: 'Sent by email',
+      sent_fax: 'Sent by fax',
+      sent_portal: 'Sent through the portal',
+      sent_in_person: 'Handed over in person',
+      approve_failed: 'Approval failed',
+    };
+    for (const [code, text] of Object.entries(words)) {
+      expect(outcomeWords(code), code).toBe(text);
+      // The fallback would have said this instead.
+      expect(outcomeWords(code), code).not.toBe(code.charAt(0).toUpperCase() + code.slice(1).replace(/_/g, ' '));
+    }
+    // An outcome this build does not know still reads as words.
+    expect(outcomeWords('sent_pigeon')).toBe('Sent pigeon');
+  });
+
   it('a schedule in words', () => {
     expect(scheduleWords([{ kind: 'open_hours', every_minutes: 15 }])).toBe('Every 15 minutes while the office is open');
     expect(scheduleWords([{ kind: 'nightly', at: '19:00' }, { kind: 'every', every_minutes: 60 }])).toBe('Nightly at 19:00 · Every 60 minutes');

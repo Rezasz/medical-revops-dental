@@ -50,6 +50,7 @@ const KINDS: Record<string, 'read' | 'write'> = {
   add_to_waitlist: 'write',
   create_records_request: 'write',
   knowledge_lookup: 'read',
+  record_treatment_reason: 'write',
 };
 
 /** Every property name anywhere in a JSON schema. */

@@ -1,0 +1,157 @@
+/* The Acceptance panel (FD-49). Colours come from FD-4's tokens, so light and dark follow the theme. */
+
+.tp {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.tp__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.tp__filters .segmented {
+  min-width: 0;
+}
+
+/* The funnel: one bar per stage, a conversion line between two bars. */
+.tp-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tp-bar__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+.tp-bar__value {
+  font-family: var(--font-mono);
+  color: var(--text);
+  white-space: nowrap;
+}
+.tp-bar__track {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.tp-bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--accent);
+  min-width: 0;
+}
+.tp-bar--accent .tp-bar__label,
+.tp-bar--accent .tp-bar__value {
+  color: var(--accent-2-text);
+  font-weight: 700;
+}
+.tp-bar--accent .tp-bar__fill {
+  background: var(--accent-2);
+}
+.tp-bar__conv {
+  margin: 6px 0 2px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+.tp-accept {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--accent-2-text);
+}
+
+.tp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tp-chip {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--text);
+}
+
+.tp__sub {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Waiting on a reason: a row on a wide screen, a card on a narrow one. */
+.tp-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tp-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) auto minmax(0, 0.8fr) minmax(0, 1.4fr) auto;
+  align-items: end;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.tp-row__name {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.tp-row__step {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.tp-row__pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.tp-row__pick .field {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.tp-row__error {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--danger);
+}
+
+@media (max-width: 767px) {
+  .tp-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .tp-row__step,
+  .tp-row__pick,
+  .tp-row__save {
+    grid-column: 1 / -1;
+  }
+  .tp-row__save .btn {
+    width: 100%;
+  }
+}

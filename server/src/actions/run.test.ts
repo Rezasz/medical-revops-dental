@@ -224,6 +224,7 @@ describe('the action catalog', () => {
       add_to_waitlist: { input: { type: 'prophy' }, may: ['verified_phone'] },
       create_records_request: { input: { what: 'xrays' }, may: ['verified_phone'] },
       knowledge_lookup: { input: { query: 'parking' }, may: PATIENT },
+      record_treatment_reason: { input: { reason: 'cost' }, may: ['verified_phone'] },
     };
     expect(Object.keys(ACTIONS).sort()).toEqual(Object.keys(table).sort());
 

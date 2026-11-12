@@ -47,6 +47,14 @@ const OUTCOMES: Record<string, string> = {
   self_pay: 'Self-pay',
   visit_cancelled: 'Visit cancelled',
   visit_passed: 'Visit passed',
+  // FD-57's records-request outcomes (PM consult 31): they would read as "Signed in dentrix" through the fallback.
+  signed_in_dentrix: 'Signed in Dentrix',
+  still_listed: 'Still unsigned in Dentrix',
+  sent_email: 'Sent by email',
+  sent_fax: 'Sent by fax',
+  sent_portal: 'Sent through the portal',
+  sent_in_person: 'Handed over in person',
+  approve_failed: 'Approval failed',
 };
 
 export const actionWords = (action: string): string => (Object.hasOwn(ACTIONS, action) ? (ACTIONS[action] as string) : sentence(action));

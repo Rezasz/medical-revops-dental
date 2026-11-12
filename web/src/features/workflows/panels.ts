@@ -1,5 +1,6 @@
 import type { CadenceKind, WorkflowDetail } from '@contracts';
 import type { ComponentType } from 'react';
+import { TreatmentPanel } from './treatment/TreatmentPanel';
 import { NightPanel } from '../demo/NightPanel';
 
 /** A panel under a cadence's diagram, for the workflows of one kind (FD-49 adds the first). */
@@ -13,6 +14,7 @@ export interface WorkflowPanel {
 
 // One entry per line, trailing commas.
 export const WORKFLOW_PANELS: WorkflowPanel[] = [
+  { kind: 'treatment', title: 'Acceptance', Panel: TreatmentPanel },
   { kind: 'recall', title: 'Play the night', adminOnly: true, Panel: NightPanel },
 ];
 

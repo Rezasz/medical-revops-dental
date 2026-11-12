@@ -8,6 +8,7 @@ import { BALANCE_SEED } from './seeds/balance.js';
 import { ELIGIBILITY_SEED } from '../exceptions/seed.js';
 import { UNSIGNED_NOTES_SEED } from '../exceptions/unsignedNotes.js';
 import { RECALL_SEED } from './seeds/recall.js';
+import { TREATMENT_SEED } from './seeds/treatment.js';
 import type { WorkflowSeed } from './types.js';
 
 export const WORKFLOW_SEEDS: readonly WorkflowSeed[] = [
@@ -17,6 +18,7 @@ export const WORKFLOW_SEEDS: readonly WorkflowSeed[] = [
   LEAD_FOLLOWUP_SEED,
   BALANCE_SEED,
   ELIGIBILITY_SEED,
+  TREATMENT_SEED,
   RECORDS_SEED,
   UNSIGNED_NOTES_SEED,
   CONTENT_APPROVAL_SEED,

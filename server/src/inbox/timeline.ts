@@ -2,7 +2,7 @@
 // first within a page, pages going back with `before`. An event reads through EVENT_TEXT: plain words, with the names
 // of the staff member, team or label it concerns and nothing else (never message text, a patient's name or number).
 
-import type { AuthorKind, EventRow, MediaRef, MessageRow, TimelineEntry } from '../contracts.js';
+import { TREATMENT_REASONS, type AuthorKind, type EventRow, type MediaRef, type MessageRow, type TimelineEntry } from '../contracts.js';
 import { parseJson, type Db } from '../db/core.js';
 import { actionWords, checkWord, outcomeWords, reasonLabel } from '../exceptions/labels.js';
 
@@ -100,6 +100,13 @@ export const EVENT_TEXT: Record<string, (e: EventRow, names: NameLookup) => stri
     const what = action ? actionWords(action) : outcome === 'raised' && reason ? `Failed: ${reasonLabel(reason)}` : outcome ? outcomeWords(outcome) : 'Updated';
     return `${checkWord(str(e, 'check') ?? 'exception')} · ${what}${action && staff ? ` by ${staff}` : ''}`;
   },
+  // FD-49: the label of the reason a patient gave for not scheduling; a code this build does not know reads without it.
+  treatment_reason: (e) => {
+    const label = TREATMENT_REASONS.find((r) => r.key === str(e, 'reason'))?.label;
+    return label ? `Treatment reason: ${label}` : 'Treatment reason';
+  },
+  // FD-57 writes the event (actions/pms.ts); FD-49 owns this file.
+  records_request: () => 'Records request created in Dentrix',
   assistant_turn: (e) => {
     const outcome = str(e, 'outcome');
     return outcome !== null && Object.hasOwn(TURN_WORDS, outcome) ? (TURN_WORDS[outcome] as string) : 'Assistant turn';

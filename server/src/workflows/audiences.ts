@@ -6,6 +6,7 @@ import { leadNotBooked } from './audiences/leadNotBooked.js';
 import { noShow } from './audiences/noShow.js';
 import { balanceAging } from './audiences/balanceAging.js';
 import { recallDue } from './audiences/recallDue.js';
+import { treatmentUnscheduled } from './audiences/treatmentUnscheduled.js';
 import type { AudienceDef } from './types.js';
 
 export const AUDIENCES: readonly AudienceDef[] = [
@@ -14,4 +15,5 @@ export const AUDIENCES: readonly AudienceDef[] = [
   noShow,
   leadNotBooked,
   balanceAging,
+  treatmentUnscheduled,
 ];

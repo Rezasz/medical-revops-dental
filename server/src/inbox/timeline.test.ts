@@ -184,7 +184,7 @@ describe('event text', () => {
     expect(eventText(event('status', { from: 'open', to: 'snoozed', until: '2026-11-11T16:00:00.000Z' }), names)).toBe('Snoozed');
 
     // a type no task has given a text reads Updated; so does a name that is not a type
-    for (const type of ['registration_check', 'handoff', 'records_request', 'zz_future', 'toString', '__proto__']) {
+    for (const type of ['registration_check', 'handoff', 'zz_future', 'toString', '__proto__']) {
       expect(eventText(event(type, { x: 'y' }), names), type).toBe('Updated');
     }
     // a detail that is missing or odd never throws
