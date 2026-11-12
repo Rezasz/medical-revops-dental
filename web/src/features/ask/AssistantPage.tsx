@@ -1,6 +1,6 @@
 import { useSession } from '../../app/session';
-import { Conversation } from './Conversation';
-import { ASK_EYEBROW, greetingText } from './model';
+import { AssistantHead, Conversation } from './Conversation';
+import { greetingText } from './model';
 import { useAsk } from './useAsk';
 import './ask.css';
 
@@ -11,12 +11,7 @@ export function AssistantPage() {
   const name = me?.name ?? '';
   return (
     <div className="ask-page">
-      <header className="ask-page__head">
-        <p className="ask-eyebrow">{ASK_EYEBROW}</p>
-        <h1 className="ask-page__title">
-          AI Assis<span className="ask-page__accent">tant</span>
-        </h1>
-      </header>
+      <AssistantHead />
       <Conversation ask={ask} greeting={greetingText(name)} />
     </div>
   );

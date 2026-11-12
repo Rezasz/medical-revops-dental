@@ -1,10 +1,28 @@
 import { ASK_QUESTION_MAX, ASK_SUGGESTIONS } from '@contracts';
-import { ArrowUp } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ArrowUp, X } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent, type Ref } from 'react';
 import { Notice } from '../../ui';
 import { Answer } from './Answer';
-import { scrollTarget } from './model';
+import { ASK_EYEBROW, scrollTarget } from './model';
 import type { AskState } from './useAsk';
+
+/** The eyebrow and "AI Assistant" over a conversation: the Assistant page's head and the docked panel's (with a close button). */
+export function AssistantHead({ level = 1, onClose }: { level?: 1 | 2; onClose?: () => void }) {
+  const Heading = level === 1 ? 'h1' : 'h2';
+  return (
+    <header className={onClose ? 'ask-page__head ask-head--closable' : 'ask-page__head'}>
+      <p className="ask-eyebrow">{ASK_EYEBROW}</p>
+      <Heading className="ask-page__title">
+        AI Assis<span className="ask-page__accent">tant</span>
+      </Heading>
+      {onClose && (
+        <button type="button" className="ask-head__close" aria-label="Close" onClick={onClose}>
+          <X size={18} aria-hidden />
+        </button>
+      )}
+    </header>
+  );
+}
 
 /** The messages, the shimmer while an ask is out, and an error. Shared by the Assistant page and the palette. */
 export function Thread({ ask, greeting, onNavigate }: { ask: AskState; greeting?: string; onNavigate?: () => void }) {
@@ -42,8 +60,8 @@ export function Thread({ ask, greeting, onNavigate }: { ask: AskState; greeting?
   );
 }
 
-/** The Assistant page's thread with its chips and input. */
-export function Conversation({ ask, greeting, onNavigate }: { ask: AskState; greeting?: string; onNavigate?: () => void }) {
+/** A thread with its chips and input: the Assistant page's body and the docked panel's. */
+export function Conversation({ ask, greeting, onNavigate, inputRef }: { ask: AskState; greeting?: string; onNavigate?: () => void; inputRef?: Ref<HTMLInputElement> }) {
   const [draft, setDraft] = useState('');
   const busy = ask.reading !== null;
 
@@ -67,6 +85,7 @@ export function Conversation({ ask, greeting, onNavigate }: { ask: AskState; gre
       </div>
       <form className="ask-input" onSubmit={submit}>
         <input
+          ref={inputRef}
           className="ask-input__field"
           value={draft}
           maxLength={ASK_QUESTION_MAX}
