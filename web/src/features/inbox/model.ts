@@ -17,6 +17,7 @@ import {
   type TimelineEntry,
 } from '@contracts';
 import { ApiError, errorMessage } from '../../lib/api';
+import { serverNow } from '../../lib/clock';
 import { CHANNEL_LABELS, clockTime, initials, practiceToday, shortDate } from '../../lib/format';
 
 const TZ = PRACTICE_TIME_ZONE;
@@ -164,7 +165,7 @@ function dueText(iso: IsoTime, now: Date): string {
 }
 
 /** The promise on a card or a thread header; red when overdue or at risk. `now` is only read for a due time. */
-export function promiseChip(p: InboxItem['promise'], now: Date = new Date()): { text: string; tone: 'danger' | 'muted' } | null {
+export function promiseChip(p: InboxItem['promise'], now: Date = serverNow()): { text: string; tone: 'danger' | 'muted' } | null {
   if (!p) return null;
   if (p.state === 'breached') return { text: 'Overdue', tone: 'danger' };
   const left = p.business_minutes_left;

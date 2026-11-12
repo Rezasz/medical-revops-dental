@@ -1,6 +1,19 @@
 import type { GateBlock, GateReason, LanguageStatus, LanguageSuite, TestRunView } from '@contracts';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { noteServerTime, resetServerTime } from '../../lib/clock';
 import { gateText, refusalText, runLink, suiteChip } from './languages';
+
+// A demo jump: the browser says Mon Nov 9, 10:00 in Phoenix; the server is on Wed Nov 11, 10:00.
+const serverTwoDaysAhead = (): void => {
+  const browser = Date.parse('2026-11-09T17:00:00.000Z');
+  vi.useFakeTimers();
+  vi.setSystemTime(browser);
+  noteServerTime('2026-11-11T17:00:00.000Z', browser);
+};
+afterEach(() => {
+  vi.useRealTimers();
+  resetServerTime();
+});
 
 // The clock the chips are read against is passed in, and every run's time is written from it.
 const NOW = new Date('2026-11-12T17:00:00.000Z');
@@ -103,5 +116,12 @@ describe('the language gate text', () => {
     // The gate cleared between the refusal and the read, or the read found nothing: no reason to give, so none is made up.
     expect(refusalText(status())).toBe("Spanish couldn't be switched on just now. Try again.");
     expect(refusalText(undefined)).toBe("That language couldn't be switched on just now. Try again.");
+  });
+});
+
+describe('the server clock in the language chips', () => {
+  it("a suite's run age reads from the server's now", () => {
+    serverTwoDaysAhead();
+    expect(suiteChip(suiteOf({ latest: run({ finished_at: '2026-11-11T15:00:00.000Z' }) }))).toEqual({ text: 'Passed 6/6 · 2h ago', tone: 'green' });
   });
 });

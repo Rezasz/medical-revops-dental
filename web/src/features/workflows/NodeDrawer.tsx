@@ -2,6 +2,7 @@ import type { RunRow } from '@contracts';
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from '../../app/router';
+import { serverNow } from '../../lib/clock';
 import { errorMessage } from '../../lib/api';
 import { Button, Notice, Sheet, Spinner } from '../../ui';
 import { fetchRuns, workflowPath } from './api';
@@ -96,7 +97,7 @@ export function NodeDrawer({ workflowKey, nodeId, info, stamp, admin, narrow, on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workflowKey, nodeId, stamp]);
 
-  const now = new Date();
+  const now = serverNow();
   const step = nodeId.startsWith('step:') ? nodeId.slice('step:'.length) : null;
   const editHref = admin && step ? `${workflowPath(workflowKey)}?tab=settings&step=${encodeURIComponent(step)}` : null;
   const body = (

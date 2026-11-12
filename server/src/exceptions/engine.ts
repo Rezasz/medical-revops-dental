@@ -129,10 +129,12 @@ export function createExceptionEngine(checks: readonly ExceptionCheck[] = EXCEPT
 
     figures(db, wf, now) {
       const live = exceptionLive(db, wf, now, checks);
+      // A request check's items are requests someone made, not scan failures: "failed" would read 1 of 1 for one referral.
+      const third = find(wf.key)?.requests ? { value: String(live.failed_7d), label: 'opened this week' } : { value: `${live.failed_7d} of ${live.checked_7d}`, label: 'failed' };
       return [
         { value: String(live.open), label: 'open' },
         { value: String(live.cleared_7d), label: 'cleared this week' },
-        { value: `${live.failed_7d} of ${live.checked_7d}`, label: 'failed' },
+        third,
       ];
     },
   };

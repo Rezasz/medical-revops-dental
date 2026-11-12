@@ -124,6 +124,7 @@ export function AgentCard({
   const [temporary, setTemporary] = useState<string | null>(null);
   const name = `${agent.first_name} ${agent.last_name}`.trim();
   const params = { id: String(agent.id) };
+  // The browser's clock on purpose: the server stamps a PIN lock by the real clock, which a demo jump does not move.
   const locked = agent.pin_locked_until && new Date(agent.pin_locked_until) > new Date() ? agent.pin_locked_until : null;
 
   const sendPin = useAction(async () => {

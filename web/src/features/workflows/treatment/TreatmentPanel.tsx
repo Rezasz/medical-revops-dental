@@ -2,6 +2,7 @@ import type { TreatmentFunnel, TreatmentOpenItem, WorkflowDetail } from '@contra
 import { useReducer, useState } from 'react';
 import { Link } from '../../../app/router';
 import { api, errorMessage } from '../../../lib/api';
+import { serverNow } from '../../../lib/clock';
 import { usePolling } from '../../../lib/usePolling';
 import { Button, Empty, Field, Notice, Segmented, Select, Spinner, Tag, useAction } from '../../../ui';
 import {
@@ -130,7 +131,7 @@ export function TreatmentPanel(_props: { workflow: WorkflowDetail }) {
       setSaving(null);
     }
   });
-  const now = new Date();
+  const now = serverNow();
   const waiting = waitingRows(open.data?.items ?? []);
 
   return (

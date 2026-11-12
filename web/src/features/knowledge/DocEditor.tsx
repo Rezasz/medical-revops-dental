@@ -1,6 +1,7 @@
 import { KNOWLEDGE_BODY_MAX, KNOWLEDGE_SOURCE_NAME_MAX, KNOWLEDGE_TITLE_MAX, type KnowledgeDoc, type KnowledgeInput, type ReviewEveryDays } from '@contracts';
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { navigate } from '../../app/router';
+import { serverNow } from '../../lib/clock';
 import { errorMessage } from '../../lib/api';
 import { Button, Field, Notice, Segmented, Spinner, Toggle } from '../../ui';
 import { createDoc, deleteDoc, fetchDoc, markReviewed, updateDoc } from './api';
@@ -41,7 +42,7 @@ export function DocEditor({ id, admin }: { id: string; admin: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const now = new Date();
+  const now = serverNow();
 
   const load = async (n: number) => {
     const res = await fetchDoc(n);

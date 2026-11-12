@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { noteServerTime, resetServerTime } from '../../lib/clock';
 import {
   PAUSE_PRESETS,
   RESOLVE_BLOCKED,
@@ -174,5 +175,31 @@ describe('starting a conversation', () => {
     expect(startErrorText('unknown_patient', 'sms', 'unknown patient')).toBe('unknown patient');
     expect(startErrorText('error', 'sms', 'Failed to fetch')).toBe('Failed to fetch');
     expect(startErrorText('unknown_patient')).toBe('unknown patient');
+  });
+});
+
+describe('the snooze picker and the server clock', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    resetServerTime();
+  });
+
+  it("the snooze picker reads the server's now", () => {
+    // The browser says Mon Nov 9, 10:00 in Phoenix; a demo jump put the server on Wed Nov 11, 15:00 (22:00 UTC).
+    const browser = Date.parse('2026-11-09T17:00:00.000Z');
+    vi.useFakeTimers();
+    vi.setSystemTime(browser);
+    noteServerTime('2026-11-11T22:00:00.000Z', browser);
+    // Ahead of the browser but behind the server: the server would refuse it, so the picker does.
+    expect(snoozeFromPicker('2026-11-10', '09:30')).toBeNull();
+    expect(snoozeFromPicker('2026-11-11', '14:59')).toBeNull();
+    // Ahead of the server's now, though only by a minute.
+    expect(snoozeFromPicker('2026-11-11', '15:01')).toBe('2026-11-11T22:01:00.000Z');
+    // The presets count from the server's now too.
+    expect(snoozePresets()).toEqual([
+      { label: 'In 1 hour', until: '2026-11-11T23:00:00.000Z' },
+      { label: 'Tomorrow 8:00 AM', until: '2026-11-12T15:00:00.000Z' },
+      { label: 'Next Monday 8:00 AM', until: '2026-11-16T15:00:00.000Z' },
+    ]);
   });
 });

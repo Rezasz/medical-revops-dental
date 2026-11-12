@@ -4,6 +4,7 @@ import { useEffect, useReducer, useRef, useState, type KeyboardEvent } from 'rea
 import { navRoleOf } from '../../app/nav';
 import { useSearch } from '../../app/router';
 import { useSession } from '../../app/session';
+import { serverNow } from '../../lib/clock';
 import { errorMessage } from '../../lib/api';
 import { clockTime, formatPhone } from '../../lib/format';
 import { useMediaQuery } from '../../lib/useMediaQuery';
@@ -235,7 +236,7 @@ export function PlaygroundPage() {
         if (!session) return;
       }
       setDraft('');
-      dispatch({ type: 'sending', body, at: new Date().toISOString() });
+      dispatch({ type: 'sending', body, at: serverNow().toISOString() });
       try {
         const res = await sendMessage((session as PlaygroundSession).id, body);
         dispatch({ type: 'turn', ...res });

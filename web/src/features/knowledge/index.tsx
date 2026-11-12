@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { navRoleOf, type NavRole } from '../../app/nav';
 import { Link, navigate } from '../../app/router';
 import { useSession } from '../../app/session';
+import { serverNow } from '../../lib/clock';
 import { usePolling } from '../../lib/usePolling';
 import { Button, Empty, Notice, Spinner } from '../../ui';
 import { AssistantTabs } from '../assistant/AssistantTabs';
@@ -43,7 +44,7 @@ export function KnowledgePage() {
   const role = useRole();
   const docs = usePolling(fetchDocs, [], 30_000);
   const list = docs.data?.docs ?? [];
-  const now = new Date();
+  const now = serverNow();
 
   return (
     <div className="kn">

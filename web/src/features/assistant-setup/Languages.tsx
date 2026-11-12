@@ -1,6 +1,7 @@
 import type { LanguageCode, LanguageStatus } from '@contracts';
 import { useEffect, useState } from 'react';
 import { Link } from '../../app/router';
+import { serverNow } from '../../lib/clock';
 import { api, ApiError, errorMessage } from '../../lib/api';
 import { Notice, Spinner, Tag, Toggle } from '../../ui';
 import { gateText, refusalText, runLink, suiteChip } from './languages';
@@ -65,7 +66,7 @@ function Row({ s, admin, only, busy, now, onSwitch }: { s: LanguageStatus; admin
  * The languages the assistant answers in (spec §6.6 "Setup", plan FD-43): admins switch one on when the server's gate
  * clears it, and off while one stays on; staff read. A refused switch springs back and says why.
  */
-export function Languages({ admin, now = new Date(), onChanged }: { admin: boolean; now?: Date; onChanged: () => void }) {
+export function Languages({ admin, now = serverNow(), onChanged }: { admin: boolean; now?: Date; onChanged: () => void }) {
   const [languages, setLanguages] = useState<LanguageStatus[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

@@ -3,6 +3,7 @@ import { Pencil, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { navRoleOf } from '../../app/nav';
 import { useSession } from '../../app/session';
+import { serverNow } from '../../lib/clock';
 import { errorMessage } from '../../lib/api';
 import { CHANNEL_LABELS } from '../../lib/format';
 import { usePolling } from '../../lib/usePolling';
@@ -143,7 +144,7 @@ export function TestsPage() {
   useEffect(() => setAnyRunning(running), [running]);
   const shown = list.find((s) => s.id === selected) ?? list[0] ?? null;
   const allCases = cases.data?.cases ?? [];
-  const now = new Date();
+  const now = serverNow();
 
   const changed = () => {
     void suites.refresh();

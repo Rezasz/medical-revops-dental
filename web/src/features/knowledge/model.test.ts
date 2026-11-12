@@ -1,6 +1,19 @@
 import type { KnowledgeDoc } from '@contracts';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { noteServerTime, resetServerTime } from '../../lib/clock';
 import { checkFile, FILE_TOO_BIG, FILE_WRONG_TYPE, lastReadLabel, SOURCE_LABELS, sourceLine, statusOf } from './model';
+
+// A demo jump: the browser says Mon Nov 9, 10:00 in Phoenix; the server is on Wed Nov 11, 10:00.
+const serverTwoDaysAhead = (): void => {
+  const browser = Date.parse('2026-11-09T17:00:00.000Z');
+  vi.useFakeTimers();
+  vi.setSystemTime(browser);
+  noteServerTime('2026-11-11T17:00:00.000Z', browser);
+};
+afterEach(() => {
+  vi.useRealTimers();
+  resetServerTime();
+});
 
 const doc = (over: Partial<KnowledgeDoc> = {}): KnowledgeDoc => ({
   id: 1,
@@ -51,5 +64,13 @@ describe('knowledge page words', () => {
     expect(checkFile({ name: 'txt', size: 10 })).toBe(FILE_WRONG_TYPE);
     expect(checkFile({ name: 'policies.txt.exe', size: 10 })).toBe(FILE_WRONG_TYPE);
     expect(FILE_TOO_BIG).toContain('200 KB');
+  });
+});
+
+describe('the server clock in the knowledge list', () => {
+  it("'Today' is the server's today", () => {
+    serverTwoDaysAhead();
+    expect(lastReadLabel('2026-11-11T16:00:00.000Z')).toBe('Today, 09:00');
+    expect(lastReadLabel('2026-11-09T16:00:00.000Z')).toBe('Nov 9');
   });
 });

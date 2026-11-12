@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { navigate, useSearch } from '../../app/router';
 import { useSession } from '../../app/session';
+import { serverNow } from '../../lib/clock';
 import { INBOX_SPLIT_QUERY, useMediaQuery } from '../../lib/useMediaQuery';
 import { Empty, Notice } from '../../ui';
 import { InboxList, useInboxList } from './InboxList';
@@ -33,9 +34,9 @@ function useRecordPane(): [boolean, (open: boolean) => void] {
 
 /** The time the screen reads "9m" and "Today" against, moved on every half minute. */
 function useNow(ms: number): Date {
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState(() => serverNow());
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), ms);
+    const t = setInterval(() => setNow(serverNow()), ms);
     return () => clearInterval(t);
   }, [ms]);
   return now;

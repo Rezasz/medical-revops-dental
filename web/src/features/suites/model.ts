@@ -2,6 +2,7 @@
 // read against a `now` the caller passes and shown in the practice's zone, so nothing here reads the clock or the
 // machine's zone.
 
+import { serverNow } from '../../lib/clock';
 import { PRACTICE_TIME_ZONE, type CheckFailure, type TestErrorCode, type TestRunView, type TestSuiteView } from '@contracts';
 import { clockTime } from '../../lib/format';
 
@@ -25,7 +26,7 @@ export function ago(iso: string, now: Date): string {
 }
 
 /** The suite card's chip: its latest run, or a pass that the setup has moved on from. */
-export function runChip(suite: TestSuiteView, fingerprint: string, now: Date): { text: string; tone: ChipTone } {
+export function runChip(suite: TestSuiteView, fingerprint: string, now: Date = serverNow()): { text: string; tone: ChipTone } {
   const r = suite.latest_run;
   if (!r) return { text: 'Not run', tone: 'muted' };
   const done = r.cases_passed + r.cases_failed + r.cases_error;

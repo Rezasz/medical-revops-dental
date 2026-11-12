@@ -2,6 +2,7 @@
 // tagged suite's chip. Languages.tsx only lays these out. The reason comes from the server's gate, so this never
 // decides anything: it says it.
 
+import { serverNow } from '../../lib/clock';
 import type { LanguageStatus, LanguageSuite, TestSuiteView } from '@contracts';
 import { GATE_MIN_CASES } from '@contracts';
 import type { Tone } from '../../lib/format';
@@ -56,7 +57,7 @@ export function runLink(s: LanguageStatus): { label: string; path: string } | nu
 const TAG_TONE: Record<ChipTone, Tone> = { success: 'green', danger: 'red', warning: 'orange', muted: 'muted', accent: 'navy' };
 
 /** A tagged suite's chip (FD-42's words): its latest run, or a pass that the setup has moved on from. */
-export function suiteChip(s: LanguageSuite, now: Date): { text: string; tone: Tone } {
+export function suiteChip(s: LanguageSuite, now: Date = serverNow()): { text: string; tone: Tone } {
   const view: TestSuiteView = { id: s.id, name: s.name, lang: null, case_ids: [], latest_run: s.latest };
   // A fingerprint is 64 hex characters, so '' never equals a run's: not current reads as a changed setup.
   const chip = runChip(view, s.current && s.latest ? s.latest.setup_fingerprint : '', now);

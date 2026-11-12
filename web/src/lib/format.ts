@@ -1,5 +1,5 @@
 import { PRACTICE_TIME_ZONE, VOICE_NOTE_TAG, type Channel } from '@contracts';
-import { serverNowMs } from './clock';
+import { serverNow } from './clock';
 
 const TZ = PRACTICE_TIME_ZONE;
 
@@ -25,7 +25,7 @@ export function initials(name: string | null | undefined): string {
 }
 
 /** "14:05" today, "Mon 14:05" this week, else "12 Oct" — in practice time. */
-export function shortTime(iso: string | null | undefined, now: Date = new Date()): string {
+export function shortTime(iso: string | null | undefined, now: Date = serverNow()): string {
   if (!iso) return '';
   const d = new Date(iso);
   const day = (x: Date) => x.toLocaleDateString('en-CA', { timeZone: TZ });
@@ -66,7 +66,7 @@ export function percent(ratio: number | null | undefined): string {
 }
 
 /** Today's date in the practice's time zone as YYYY-MM-DD. */
-export function practiceToday(now: Date = new Date(serverNowMs())): string {
+export function practiceToday(now: Date = serverNow()): string {
   return now.toLocaleDateString('en-CA', { timeZone: TZ });
 }
 

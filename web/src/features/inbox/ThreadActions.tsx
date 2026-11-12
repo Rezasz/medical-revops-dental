@@ -2,6 +2,7 @@ import type { InboxApi, InboxItem, Priority } from '@contracts';
 import { ChevronLeft, MoreHorizontal, PanelRight } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { ApiError, api, errorMessage } from '../../lib/api';
+import { serverNow } from '../../lib/clock';
 import { Button, Notice, Spinner } from '../../ui';
 import { PAUSE_PRESETS, RESOLVE_BLOCKED, labelChange, snoozeFromPicker, snoozePresets, threadMenu, type MenuItem, type MenuItemId } from './actions-model';
 
@@ -347,7 +348,7 @@ function Choices({ list, onPick }: { list: { key: string; label: string; current
 
 /** The presets, and "Pick a time…": a practice-time date and time that must be in the future. */
 function SnoozePage({ onSnooze }: { onSnooze: (until: string) => void }) {
-  const [now] = useState(() => new Date());
+  const [now] = useState(() => serverNow());
   const [picking, setPicking] = useState(false);
   const [date, setDate] = useState('');
   const [time, setTime] = useState('08:00');
@@ -375,7 +376,7 @@ function SnoozePage({ onSnooze }: { onSnooze: (until: string) => void }) {
           className="ib-menu__pick"
           onSubmit={(e) => {
             e.preventDefault();
-            const until = snoozeFromPicker(date, time, new Date());
+            const until = snoozeFromPicker(date, time);
             if (!until) return setProblem('Pick a time in the future.');
             setProblem(null);
             onSnooze(until);

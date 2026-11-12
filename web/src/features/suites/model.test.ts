@@ -1,6 +1,19 @@
 import type { CheckFailure, TestRunView, TestSuiteView } from '@contracts';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { noteServerTime, resetServerTime } from '../../lib/clock';
 import { errorText, failureText, passBars, runChip, type Names } from './model';
+
+// A demo jump: the browser says Mon Nov 9, 10:00 in Phoenix; the server is on Wed Nov 11, 10:00.
+const serverTwoDaysAhead = (): void => {
+  const browser = Date.parse('2026-11-09T17:00:00.000Z');
+  vi.useFakeTimers();
+  vi.setSystemTime(browser);
+  noteServerTime('2026-11-11T17:00:00.000Z', browser);
+};
+afterEach(() => {
+  vi.useRealTimers();
+  resetServerTime();
+});
 
 // Every time here is fixed and comes after none of them: `now` is passed in, and times are shown in the practice's zone
 // (America/Phoenix, UTC−7), so no test reads the machine's clock or zone.
@@ -99,5 +112,12 @@ describe('suites model', () => {
     // A run of no cases draws no bar height.
     expect(passBars([run({ cases_total: 0, cases_passed: 0 })])[0]?.ratio).toBe(0);
     expect(passBars([])).toEqual([]);
+  });
+});
+
+describe('the server clock in the suite chips', () => {
+  it("a run's age reads from the server's now", () => {
+    serverTwoDaysAhead();
+    expect(runChip(suite(run({ started_at: '2026-11-11T14:58:00.000Z', finished_at: '2026-11-11T15:00:00.000Z' })), FP)).toEqual({ text: 'Passed 20/20 · 2h ago', tone: 'success' });
   });
 });

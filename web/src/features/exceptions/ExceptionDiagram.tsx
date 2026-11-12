@@ -1,6 +1,7 @@
 import type { ExceptionLive, ExceptionSummary, PatternLive, WorkflowDetail } from '@contracts';
 import { X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { serverNow } from '../../lib/clock';
 import { errorMessage } from '../../lib/api';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { Sheet } from '../../ui';
@@ -72,7 +73,7 @@ function ExceptionDrawer({ query, info, stamp, narrow, onClose, calls }: {
     return () => driver.dispose();
     // A new stamp reloads the first page; the node's query is fixed for this drawer's life.
   }, [driver, stamp]);
-  const now = new Date();
+  const now = serverNow();
   const body = (
     <DrawerBody
       info={info}

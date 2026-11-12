@@ -376,7 +376,7 @@ function CadenceEditor({ workflow, admin }: { workflow: WorkflowDetail & { patte
         </section>
 
         <div className="wf-settings__foot">
-          <p className="muted small wf-settings__version">{versionLine(base.version, base.updated_at, base.updated_by, new Date())}</p>
+          <p className="muted small wf-settings__version">{versionLine(base.version, base.updated_at, base.updated_by)}</p>
           {!readOnly && (
             <div className="wf-settings__actions">
               <Button variant="secondary" disabled={!dirty || busy} onClick={() => { dispatch({ type: 'reset', to: saved }); setIssues([]); setError(null); }}>Discard changes</Button>

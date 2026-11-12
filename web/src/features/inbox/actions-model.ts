@@ -3,6 +3,7 @@
 // reading takes `now`.
 
 import { PRACTICE_TIME_ZONE, type Channel, type ConversationStatus, type Identity, type IsoTime } from '@contracts';
+import { serverNow } from '../../lib/clock';
 import { practiceToday, shortDate } from '../../lib/format';
 
 const TZ = PRACTICE_TIME_ZONE;
@@ -126,7 +127,7 @@ const iso = (ms: number): IsoTime => new Date(ms).toISOString();
  * "In 1 hour"; "Tomorrow 8:00 AM" practice time, or "Monday 8:00 AM" when tomorrow is a Saturday or Sunday; and "Next
  * Monday 8:00 AM" (the first Monday after today), left out when it is the same time as the second.
  */
-export function snoozePresets(now: Date): { label: string; until: IsoTime }[] {
+export function snoozePresets(now: Date = serverNow()): { label: string; until: IsoTime }[] {
   const today = practiceToday(now);
   const tomorrow = addDays(today, 1);
   const tomorrowDay = weekday(tomorrow);
@@ -143,7 +144,7 @@ export function snoozePresets(now: Date): { label: string; until: IsoTime }[] {
 }
 
 /** "Pick a time…": a practice date and time (the inputs' values) that must be in the future; null otherwise. */
-export function snoozeFromPicker(date: string, time: string, now: Date): IsoTime | null {
+export function snoozeFromPicker(date: string, time: string, now: Date = serverNow()): IsoTime | null {
   const at = practiceInstant(date, time);
   return at !== null && at > now.getTime() ? iso(at) : null;
 }

@@ -1,12 +1,17 @@
 import { z } from 'zod';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { captureLogger, makeDeps, tmpDb, type CapturedLog, type TestDeps, type TmpDb } from '../../test/helpers.js';
+import { addCrmPatient, captureLogger, makeDeps, tmpDb, type CapturedLog, type TestDeps, type TmpDb } from '../../test/helpers.js';
 import { PRACTICE_TIME_ZONE } from '../contracts.js';
 import { createTeam } from '../conversations/teams.js';
 import { realNowMs, setClockForTests } from '../lib/clock.js';
 import { zonedInstant } from '../lib/time.js';
 import type { TickBudget, WorkflowRecord } from '../workflows/types.js';
+import { contentApprovalCheck, reviewReplyApprovalCheck } from './approvals.js';
+import { EXCEPTION_CHECKS } from './checks.js';
 import { createExceptionEngine, runCheckNow, settingsOf } from './engine.js';
+import { recordsCheck } from './records.js';
+import { referralCheck } from './referrals.js';
+import { raiseException, upsertCheck } from './store.js';
 import type { CheckSchedule, ExceptionCheck, RunCounts } from './types.js';
 
 const at = (date: string, time: string): Date => zonedInstant(date, time, PRACTICE_TIME_ZONE);
@@ -215,5 +220,23 @@ describe('the exception engine', () => {
     expect(check.calls.map((c) => c.job)).toEqual(['scan', 'poll']);
     expect(await runCheckNow(made.deps, wf('mixed_fake', { status: 'off' }), new Date(realNowMs()), new AbortController().signal, engineChecks)).toEqual({ ran: 0 });
     expect(check.calls).toHaveLength(2);
+  });
+
+  it("a request check's figure reads opened this week; a scan check's reads failed", () => {
+    addCrmPatient(tmp.db, { id: 'p_x1' });
+    const now = move('2026-11-10', '10:00');
+    const engine = createExceptionEngine(EXCEPTION_CHECKS);
+    // Every check has one item raised today.
+    for (const check of EXCEPTION_CHECKS) {
+      const row = upsertCheck(tmp.db, { check_key: check.key, ref: 'ref:1', patient_id: 'p_x1', state: 'failed', reason: 'unreachable', checked_at: now.toISOString() });
+      raiseException(tmp.db, check, row, { title: 'Item', team_key: 'billing', visitStart: new Date(now.getTime() + 2 * 86_400_000) }, { kind: 'workflow', key: check.key }, now);
+    }
+    const third = (key: string) => engine.figures?.(tmp.db, wf(key), now)?.[2];
+    // The items of these are requests someone made, so each counts as opened, never as failed.
+    const requests = [recordsCheck.key, referralCheck.key, contentApprovalCheck.key, reviewReplyApprovalCheck.key];
+    for (const key of requests) expect(third(key), key).toEqual({ value: '1', label: 'opened this week' });
+    // The rest are scans: the figure is the failures out of what was checked.
+    for (const check of EXCEPTION_CHECKS.filter((c) => !requests.includes(c.key))) expect(third(check.key), check.key).toEqual({ value: '1 of 1', label: 'failed' });
+    expect(EXCEPTION_CHECKS.length - requests.length).toBeGreaterThan(0);
   });
 });

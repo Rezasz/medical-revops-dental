@@ -1,5 +1,6 @@
 import { TEMPLATE_FIELDS, type CadenceLive, type CadenceSettings, type PreviewMember, type RunRow, type WorkflowPreview } from '@contracts';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { noteServerTime, resetServerTime } from '../../lib/clock';
 import { member, NAMES, NOW, PREVIEW, PRACTICE, RECALL_AUDIENCE, RECALL_DETAIL, RECALL_LIVE, RECALL_SETTINGS, RECALL_SUMMARY } from './fixtures';
 import {
   confirmOffText,
@@ -30,6 +31,18 @@ import {
   updatedLine,
   WORDS,
 } from './model';
+
+// A demo jump: the browser says Mon Nov 9, 10:00 in Phoenix; the server is on Wed Nov 11, 10:00.
+const serverTwoDaysAhead = (): void => {
+  const browser = Date.parse('2026-11-09T17:00:00.000Z');
+  vi.useFakeTimers();
+  vi.setSystemTime(browser);
+  noteServerTime('2026-11-11T17:00:00.000Z', browser);
+};
+afterEach(() => {
+  vi.useRealTimers();
+  resetServerTime();
+});
 
 const hourly = (hours: number[]): CadenceSettings => ({
   ...RECALL_SETTINGS,
@@ -432,5 +445,14 @@ describe('the fixed words', () => {
     expect(WORDS.narrowFootnote).toBe('Create and edit workflows on a computer.');
     expect(WORDS.triageLead).toBe('Texts, chat, email and lead forms run through your scenarios');
     expect(WORDS.waiting(3)).toBe('3 waiting on a person');
+  });
+});
+
+describe('the server clock in the workflow lines', () => {
+  it("how long ago a save was reads from the server's now", () => {
+    serverTwoDaysAhead();
+    // Saved at 08:00 by the server's clock, two hours back; the browser's earlier clock would call it "just now".
+    expect(relativeTime('2026-11-11T15:00:00.000Z')).toBe('2 h ago');
+    expect(lastUpdatedLine('Sam Rivera', '2026-11-11T15:00:00.000Z')).toBe('Last updated by Sam Rivera, 2 h ago');
   });
 });

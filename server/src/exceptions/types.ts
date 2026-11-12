@@ -64,6 +64,8 @@ export interface ExceptionCheck<S extends { team_key: string } = { team_key: str
   key: string;
   ops_type: `exc_${string}`;
   label: string;
+  /** items are requests someone made (a referral, an approval, a records request), not failures a scan found: the list card counts what was opened */
+  requests?: true;
   /** the connector roles the check reads through; the live view says "not connected" when one has none */
   roles: readonly ConnectorRole[];
   settings: z.ZodType<S>;

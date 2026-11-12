@@ -1,6 +1,7 @@
 // The cadence editor's logic (spec §11 "Workflow editing", FD-46), pure: the draft's reducer, the SMS counter, the
 // caret insert, the server's issues as plain sentences, and what a save sends. No component, no clock, no fetch.
 
+import { serverNow } from '../../lib/clock';
 import { relativeTime } from './model';
 import { EXIT_CONDITIONS, type CadenceLive, type CadenceSettings, type CadenceStep, type ExitCondition, type ParamField, type SettingsIssue, type StepTiming } from '@contracts';
 
@@ -455,7 +456,7 @@ export function confirmLeave(dirty: boolean, ask: (message: string) => boolean):
 export const LEAVE_PROMPT = 'Discard your changes?';
 
 /** "Version 3 · saved 2 h ago by Sam Rivera": under the form. */
-export function versionLine(version: number, savedAt: string, by: string | null, now: Date): string {
+export function versionLine(version: number, savedAt: string, by: string | null, now: Date = serverNow()): string {
   return `Version ${version} · saved ${relativeTime(savedAt, now)}${by ? ` by ${by}` : ''}`;
 }
 

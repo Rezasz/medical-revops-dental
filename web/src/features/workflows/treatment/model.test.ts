@@ -1,6 +1,19 @@
 import { TREATMENT_REASONS, type TreatmentFunnel, type TreatmentOpenItem } from '@contracts';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { noteServerTime, resetServerTime } from '../../../lib/clock';
 import { acceptanceLine, attemptSave, dateBounds, dateProblem, DAYS_OPTIONS, funnelBars, needsDate, NEW_ROW, practiceDay, PRIORITY_OPTIONS, reasonChips, REASON_OPTIONS, rowReducer, rowView, saveBody, waitingRows, type RowAction, type RowState } from './model';
+
+// A demo jump: the browser says Mon Nov 9, 10:00 in Phoenix; the server is on Wed Nov 11, 10:00.
+const serverTwoDaysAhead = (): void => {
+  const browser = Date.parse('2026-11-09T17:00:00.000Z');
+  vi.useFakeTimers();
+  vi.setSystemTime(browser);
+  noteServerTime('2026-11-11T17:00:00.000Z', browser);
+};
+afterEach(() => {
+  vi.useRealTimers();
+  resetServerTime();
+});
 
 const funnel = (counts: number[], reasons: TreatmentFunnel['reasons'] = {}): TreatmentFunnel => ({
   days: 90,
@@ -182,5 +195,15 @@ describe('a waiting row', () => {
     expect(attemptSave(rowReducer(typed, choose('spouse')), item(), LATE)).toEqual({ body: null, problem: 'Pick a date up to 90 days ahead.' });
     // Back to the empty choice: the date goes too.
     expect(rowReducer(typed, choose('')).date).toBe('');
+  });
+});
+
+describe('the server clock in the follow-up date', () => {
+  it("the date bounds and the refusal count from the server's today", () => {
+    serverTwoDaysAhead();
+    // Today by the server is Nov 11, so Nov 11 is not after today; by the browser's Nov 9 it would be accepted.
+    expect(dateBounds('spouse')?.min).toBe('2026-11-12');
+    expect(dateProblem('spouse', '2026-11-11')).toBe('Pick a date after today.');
+    expect(dateProblem('spouse', '2026-11-12')).toBeNull();
   });
 });

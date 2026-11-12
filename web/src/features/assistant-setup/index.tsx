@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { navRoleOf } from '../../app/nav';
 import { ADMIN_ROUTES, STAFF_ROUTES } from '../../app/routes';
 import { useSession } from '../../app/session';
+import { serverNow } from '../../lib/clock';
 import { errorMessage } from '../../lib/api';
 import { Notice, Spinner, Toast } from '../../ui';
 import { AssistantTabs } from '../assistant/AssistantTabs';
@@ -28,7 +29,7 @@ const goTo = (id: string): void => {
  * what it says first, its languages (admins switch them, gated by FD-43) and the practice's details. Admins edit; staff read.
  * `now` is the clock the holidays are greyed against.
  */
-export function AssistantSetupPage({ now = new Date() }: { now?: Date }) {
+export function AssistantSetupPage({ now = serverNow() }: { now?: Date }) {
   const { me } = useSession();
   const role = me ? navRoleOf(me.user) : 'staff';
   const admin = role === 'admin';

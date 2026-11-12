@@ -2,6 +2,7 @@ import type { ExceptionActionInfo, ExceptionView } from '@contracts';
 import { Check, Clock, Minus, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from '../../app/router';
+import { serverNow } from '../../lib/clock';
 import { ApiError } from '../../lib/api';
 import { Button, Notice, Spinner, Tag } from '../../ui';
 import { ActionDialog, useStore } from './ActionForm';
@@ -194,6 +195,6 @@ export function ExceptionCard({ id, calls }: { id: number; calls?: ExceptionCall
   useEffect(() => {
     void driver.load();
   }, [driver]);
-  return <ExceptionCardView ui={ui} driver={driver} now={new Date()} {...(calls ? { calls } : {})} />;
+  return <ExceptionCardView ui={ui} driver={driver} now={serverNow()} {...(calls ? { calls } : {})} />;
 }
 

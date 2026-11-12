@@ -1,6 +1,7 @@
 // The Knowledge page's words, pure (FD-39): a document's status dot, its source line, when it was last read, and the
 // file check before an upload. Times are read against a `now` the caller passes and shown in the practice's zone.
 
+import { serverNow } from '../../lib/clock';
 import { KNOWLEDGE_FILE_MAX_BYTES, PRACTICE_TIME_ZONE, type KnowledgeDoc, type KnowledgeSource, type KnowledgeStatus } from '@contracts';
 import { practiceToday, shortDate } from '../../lib/format';
 
@@ -32,7 +33,7 @@ export function sourceLine(doc: Pick<KnowledgeDoc, 'source' | 'source_name'>): s
 const HM = new Intl.DateTimeFormat('en-GB', { timeZone: PRACTICE_TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 /** "Today, 06:00", "Oct 21", "Aug 3, 2025"; "Reading…" while processing; "Never" before the first read. */
-export function lastReadLabel(iso: string | null, now: Date, status?: KnowledgeStatus): string {
+export function lastReadLabel(iso: string | null, now: Date = serverNow(), status?: KnowledgeStatus): string {
   if (status === 'processing') return 'Reading…';
   if (iso === null) return 'Never';
   const at = new Date(iso);

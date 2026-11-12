@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiError } from './api';
-import { noteServerTime, resetServerTime, serverNowMs } from './clock';
-import { practiceToday } from './format';
+import { noteServerTime, resetServerTime, serverNow, serverNowMs } from './clock';
+import { practiceToday, shortTime } from './format';
 
 const CLIENT = Date.parse('2026-11-10T04:41:00.000Z'); // Mon 9:41 PM in Phoenix, by this browser's clock
 
@@ -56,5 +56,20 @@ describe('the server clock', () => {
     answer(200, '{"ok":true}', null);
     await api('GET /api/demo/time');
     expect(practiceToday()).toBe('2026-11-12');
+  });
+});
+
+describe('relative times', () => {
+  it("shortTime and serverNow follow the server's time", () => {
+    // The browser says Mon Nov 9, 21:41 in Phoenix; the server was jumped two days ahead to Wed Nov 11, 21:41.
+    noteServerTime(new Date(CLIENT + 2 * 86_400_000).toISOString(), CLIENT);
+    expect(serverNow().getTime()).toBe(CLIENT + 2 * 86_400_000);
+    expect(serverNow(CLIENT + 60_000).getTime()).toBe(CLIENT + 2 * 86_400_000 + 60_000);
+    // A time from the server's today is a bare clock, not the weekday the browser's earlier "now" would give it.
+    expect(shortTime('2026-11-12T03:00:00.000Z')).toBe('20:00');
+    // Seven and a half days back by the server's clock is a date; the browser's clock would still call it this week.
+    expect(shortTime('2026-11-04T17:00:00.000Z')).toBe('4 Nov');
+    // An explicit now is still taken as given.
+    expect(shortTime('2026-11-12T03:00:00.000Z', new Date(CLIENT))).toBe('Wed 20:00');
   });
 });

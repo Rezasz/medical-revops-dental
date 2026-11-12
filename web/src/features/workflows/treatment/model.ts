@@ -1,6 +1,7 @@
 // The Acceptance panel's numbers and words (FD-49), pure: the funnel bars with their shares and conversions, the reason
 // chips, and what recording a reason needs. Dates are the practice's (PRACTICE_TIME_ZONE), never the browser's.
 
+import { serverNow } from '../../../lib/clock';
 import { PRACTICE_TIME_ZONE, TREATMENT_REASONS, type RecordedTreatmentReason, type TreatmentFunnel, type TreatmentOpenItem } from '@contracts';
 import { percent } from '../model';
 
@@ -93,7 +94,7 @@ const definition = (reason: string) => TREATMENT_REASONS.find((r) => r.key === r
 export const needsDate = (reason: string): boolean => definition(reason)?.needs_date === true;
 
 /** The dates the server accepts for a reason: tomorrow to 90 or 365 days ahead; null for a reason that takes none. */
-export function dateBounds(reason: string, now: Date): { min: string; max: string } | null {
+export function dateBounds(reason: string, now: Date = serverNow()): { min: string; max: string } | null {
   const def = definition(reason);
   if (!def?.needs_date || def.max_days === null) return null;
   const today = practiceDay(now);
@@ -101,7 +102,7 @@ export function dateBounds(reason: string, now: Date): { min: string; max: strin
 }
 
 /** What is wrong with the date for this reason, in words; null when it is fine or the reason takes none. */
-export function dateProblem(reason: string, date: string, now: Date): string | null {
+export function dateProblem(reason: string, date: string, now: Date = serverNow()): string | null {
   const def = definition(reason);
   const bounds = dateBounds(reason, now);
   if (!def || !bounds) return null;
@@ -145,14 +146,14 @@ export function rowReducer(state: RowState, action: RowAction): RowState {
 }
 
 /** A save attempt: the body to post, or the problem to show (null while no reason is chosen). Never both. */
-export function attemptSave(state: RowState, item: TreatmentOpenItem, now: Date): { body: SaveBody | null; problem: string | null } {
+export function attemptSave(state: RowState, item: TreatmentOpenItem, now: Date = serverNow()): { body: SaveBody | null; problem: string | null } {
   const problem = dateProblem(state.reason, state.date, now);
   const body = saveBody(item, state.reason, state.date);
   return problem === null && body !== null ? { body, problem: null } : { body: null, problem };
 }
 
 /** What the row shows for its state: the date field and its hint for a reason that takes a date, and whether Save is on. */
-export function rowView(state: RowState, now: Date): { showDate: boolean; hint: string | undefined; problem: string | null; canSave: boolean } {
+export function rowView(state: RowState, now: Date = serverNow()): { showDate: boolean; hint: string | undefined; problem: string | null; canSave: boolean } {
   const bounds = dateBounds(state.reason, now);
   return { showDate: needsDate(state.reason), hint: bounds ? `${bounds.min} to ${bounds.max}` : undefined, problem: state.problem, canSave: state.reason !== '' };
 }

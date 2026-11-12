@@ -2,6 +2,7 @@
 // check key, operations type, line id, action name or field name is written here, so a check added later needs no
 // web code. Every value it returns is text for React to escape; nothing here is HTML.
 
+import { serverNow } from '../../lib/clock';
 import type { ActionField, ChecklistLine, ExceptionActionInfo, ExceptionSummary, ExceptionView, ItemPromise, LineState } from '@contracts';
 import { promiseChip } from '../inbox/model';
 import type { RunLine } from '../workflows/model';
@@ -160,12 +161,12 @@ export const doneLine = (v: Pick<ExceptionView, 'resolved' | 'state_label'>): st
 export const visitLine = (v: Pick<ExceptionView, 'visit'>): string | null => (v.visit ? `Visit ${v.visit.label}` : null);
 
 /** The promise chip, as the thread header reads it. `promiseChip` ignores a promise's kind; an item's is its explicit due time. */
-export function promiseOf(p: ItemPromise | null, now: Date): { text: string; tone: 'danger' | 'muted' } | null {
+export function promiseOf(p: ItemPromise | null, now: Date = serverNow()): { text: string; tone: 'danger' | 'muted' } | null {
   return promiseChip(p ? { ...p, kind: 'due' } : null, now);
 }
 
 /** An open item as the diagram's drawer lists it (FD-45's `RunLine`): who, why and when the visit is, and how long is left. It opens in the inbox, where its card is. */
-export function exceptionRow(s: ExceptionSummary, now: Date): RunLine {
+export function exceptionRow(s: ExceptionSummary, now: Date = serverNow()): RunLine {
   const text = [s.patient_name ? s.reason : null, s.visit_label ? `visit ${s.visit_label}` : null].filter(Boolean).join(' · ');
   return { name: s.patient_name ?? s.reason, href: `/inbox/${s.conversation_id}`, text, when: promiseOf(s.promise, now)?.text ?? '' };
 }

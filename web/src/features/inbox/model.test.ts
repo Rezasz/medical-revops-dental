@@ -1,6 +1,7 @@
 import { BLOCK_REASONS, type BlockReason, type GateDecision, type InboxItem, type MessageRow, type TimelineEntry } from '@contracts';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, errorMessage } from '../../lib/api';
+import { noteServerTime, resetServerTime } from '../../lib/clock';
 import {
   APPROVE_ACTION_FAILED,
   BLOCK_REASON_TEXT,
@@ -244,6 +245,30 @@ describe('the list', () => {
 function entry(over: Partial<TimelineEntry> & { id: string; at: string }): TimelineEntry {
   return { type: 'message', direction: 'in', author: { kind: 'patient' }, body: 'hi', ...over };
 }
+
+describe('the server clock in the list', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    resetServerTime();
+  });
+
+  it("promise chips and due text read the server's day", () => {
+    // The browser says Mon Nov 9; a demo jump put the server on Wed Nov 11, 07:00 in Phoenix.
+    const browser = Date.parse('2026-11-09T17:00:00.000Z');
+    vi.useFakeTimers();
+    vi.setSystemTime(browser);
+    noteServerTime('2026-11-11T14:00:00.000Z', browser);
+    const due = (at: string): InboxItem['promise'] => ({ kind: 'first_reply', due_at: at, state: 'on_track', business_minutes_left: null });
+    // No `now` given: today by the server's day is a bare clock, tomorrow reads "Tomorrow", not a weekday of the browser's week.
+    expect(promiseChip(due('2026-11-11T22:00:00.000Z'))).toEqual({ text: 'Due 3:00 PM', tone: 'muted' });
+    expect(promiseChip(due('2026-11-12T15:00:00.000Z'))).toEqual({ text: 'Due Tomorrow 8:00 AM', tone: 'muted' });
+    expect(promiseChip(due('2026-11-13T16:30:00.000Z'))).toEqual({ text: 'Due Fri 9:30 AM', tone: 'muted' });
+    // Seven days on by the server's clock is a date; by the browser's it would still be a weekday.
+    expect(promiseChip(due('2026-11-18T16:00:00.000Z'))).toEqual({ text: 'Due Nov 18 9:00 AM', tone: 'muted' });
+    // An explicit now is still taken as given.
+    expect(promiseChip(due('2026-11-11T22:00:00.000Z'), new Date('2026-11-10T22:00:00.000Z'))).toEqual({ text: 'Due Tomorrow 3:00 PM', tone: 'muted' });
+  });
+});
 
 describe('the thread', () => {
   it('timeline rows put the patient left and everyone else right, with names, avatars and day separators', () => {

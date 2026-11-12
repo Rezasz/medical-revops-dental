@@ -711,6 +711,7 @@ export const referralCheck: ExceptionCheck<ReferralSettings> = {
   key: KEY,
   ops_type: 'exc_referral',
   label: 'Referrals',
+  requests: true,
   // The chart's documents come from the practice-management system, the specialists and the referral itself from the network.
   roles: ['pms', 'referral_network'],
   settings: referralSettings,

@@ -1,5 +1,6 @@
 // What the referrals section and its dialog decide, pure (FD-56). Every value returned is text for React to escape.
 
+import { serverNow } from '../../lib/clock';
 import type { ReferralState, ReferralUrgency, ReferralView, Specialty } from '@contracts';
 import { SPECIALTY_LABELS } from '@contracts';
 import { shortDate, shortTime, type Tone } from '../../lib/format';
@@ -53,7 +54,7 @@ export interface ReferralRow {
 }
 
 /** One row of the section: the specialty, who has it, when it was sent, and the item to work it in. */
-export function referralRow(r: ReferralView, today: string, now: Date): ReferralRow {
+export function referralRow(r: ReferralView, today: string, now: Date = serverNow()): ReferralRow {
   const who = r.specialist ? `${r.specialist.name}, ${r.specialist.practice}` : r.state === 'draft' ? 'No specialist chosen yet' : 'No specialist';
   const sent = r.sent_at ? ` · sent ${shortTime(r.sent_at, now)}` : '';
   return {

@@ -1,10 +1,23 @@
 import type { ActionField, ChecklistLine, LineState } from '@contracts';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { noteServerTime, resetServerTime } from '../../lib/clock';
 import { ANNOTATE, ANNOTATE_FIELDS, FROB_RESOLVED, FROB_VIEW, NOW, POLISH, SIGN, TWIDDLE } from './fixtures';
 import {
   canConfirm, createStore, doneLine, editField, exceptionRow, fieldError, fillField, formErrors, initialInput, isExceptionItem, lineIcon, orderedActions, orderedChecklist,
   pressPlan, promiseOf, reloads, requestBody, visitLine, widgetOf, type FormState,
 } from './model';
+
+// A demo jump: the browser says Mon Nov 9, 10:00 in Phoenix; the server is on Wed Nov 11, 10:00.
+const serverTwoDaysAhead = (): void => {
+  const browser = Date.parse('2026-11-09T17:00:00.000Z');
+  vi.useFakeTimers();
+  vi.setSystemTime(browser);
+  noteServerTime('2026-11-11T17:00:00.000Z', browser);
+};
+afterEach(() => {
+  vi.useRealTimers();
+  resetServerTime();
+});
 
 const line = (id: string, state: LineState): ChecklistLine => ({ id, label: id, state, detail: null });
 const field = (name: string): ActionField => ANNOTATE_FIELDS.find((f) => f.name === name) as ActionField;
@@ -151,5 +164,16 @@ describe('an open item as a drawer row', () => {
 
   it('an item with no patient is named by its reason, and one with no promise has no time', () => {
     expect(exceptionRow({ ...item, patient_name: null, visit_label: null, promise: null }, NOW)).toEqual({ name: 'Doohickey is crooked', href: '/inbox/12', text: '', when: '' });
+  });
+});
+
+describe('the server clock in an exception card', () => {
+  it("the card's due chip and the drawer rows read the server's day", () => {
+    serverTwoDaysAhead();
+    // Due at 3:00 PM on the server's today: a bare clock, where the browser's Monday would say a weekday.
+    const promise = { due_at: '2026-11-11T22:00:00.000Z', state: 'on_track' as const, business_minutes_left: null };
+    expect(promiseOf(promise)).toEqual({ text: 'Due 3:00 PM', tone: 'muted' });
+    const row = { conversation_id: 12, check: 'frobnicate', check_label: 'Frobnicate', reason: 'Doohickey is crooked', patient_name: 'Zephyra Quill', visit_label: null, promise, created_at: '2026-11-11T10:00:00.000Z', primary: null };
+    expect(exceptionRow(row).when).toBe('Due 3:00 PM');
   });
 });

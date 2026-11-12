@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { CadenceSettings, CadenceStep, SettingsIssue } from '@contracts';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { noteServerTime, resetServerTime } from '../../lib/clock';
 import {
   canAddStep,
   confirmBody,
@@ -30,6 +31,18 @@ import {
   type Draft,
 } from './editor';
 import { RECALL_LIVE, RECALL_SETTINGS } from './fixtures';
+
+// A demo jump: the browser says Mon Nov 9, 10:00 in Phoenix; the server is on Wed Nov 11, 10:00.
+const serverTwoDaysAhead = (): void => {
+  const browser = Date.parse('2026-11-09T17:00:00.000Z');
+  vi.useFakeTimers();
+  vi.setSystemTime(browser);
+  noteServerTime('2026-11-11T17:00:00.000Z', browser);
+};
+afterEach(() => {
+  vi.useRealTimers();
+  resetServerTime();
+});
 
 const draft = (over: Partial<CadenceSettings> = {}): Draft => ({ name: 'Recall', description: 'Patients due for a cleaning', settings: { ...RECALL_SETTINGS, ...over } });
 const steps = (d: Draft): CadenceStep[] => d.settings.steps;
@@ -487,5 +500,12 @@ describe('reduceDraft: params.set', () => {
     const next = reduceDraft(d, { type: 'params.set', name: 'before_due_days', value: 45 });
     expect(next.settings.audience.key).toBe('recall_due');
     expect(next.settings.audience).toEqual({ key: 'recall_due', params: { before_due_days: 45, overdue_max_days: 365 } });
+  });
+});
+
+describe('the server clock in the settings footer', () => {
+  it("the version line reads from the server's now", () => {
+    serverTwoDaysAhead();
+    expect(versionLine(3, '2026-11-11T15:00:00.000Z', 'Sam Rivera')).toBe('Version 3 · saved 2 h ago by Sam Rivera');
   });
 });

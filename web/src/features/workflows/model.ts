@@ -1,6 +1,7 @@
 // The Workflows pages' words and numbers (spec §6.5, FD-45), pure: every label, line and mark the components lay out is
 // made here or in cadenceFlow.ts. Nothing reads the clock: a relative time takes the `now` it is given.
 
+import { serverNow } from '../../lib/clock';
 import {
   EXCLUSION_REASONS,
   RUN_EXIT_REASONS,
@@ -227,7 +228,7 @@ export function previewRow(m: PreviewMember, step: string): PreviewRow {
 // ───────── time, from a `now` that is passed in ─────────
 
 /** "just now", "12 s ago", "5 min ago", "2 h ago", "3 d ago". A time ahead of `now` (clocks differ) reads "just now". */
-export function relativeTime(iso: string, now: Date): string {
+export function relativeTime(iso: string, now: Date = serverNow()): string {
   const s = Math.floor((now.getTime() - new Date(iso).getTime()) / 1000);
   if (s < 5) return 'just now';
   if (s < 60) return `${s} s ago`;
@@ -242,7 +243,7 @@ export function updatedLine(fetchedAt: number, now: Date): string {
 }
 
 /** "Last updated by Sam Rivera, 2 h ago". */
-export function lastUpdatedLine(by: string | null, iso: string, now: Date): string {
+export function lastUpdatedLine(by: string | null, iso: string, now: Date = serverNow()): string {
   return by ? `Last updated by ${by}, ${relativeTime(iso, now)}` : `Last updated ${relativeTime(iso, now)}`;
 }
 

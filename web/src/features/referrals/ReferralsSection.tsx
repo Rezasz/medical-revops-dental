@@ -1,6 +1,7 @@
 import type { ReferralView } from '@contracts';
 import { useState } from 'react';
 import { Link } from '../../app/router';
+import { serverNow } from '../../lib/clock';
 import { api } from '../../lib/api';
 import { practiceToday } from '../../lib/format';
 import { Button, Tag } from '../../ui';
@@ -41,7 +42,7 @@ function Row({ r, today, now }: { r: ReferralView; today: string; now: Date }) {
 export function ReferralsSection({ patientId }: { patientId: string }) {
   const { state, reload } = useSection(patientId, loadReferrals);
   const [open, setOpen] = useState(false);
-  const now = new Date();
+  const now = serverNow();
   const today = practiceToday(now);
   return (
     <>

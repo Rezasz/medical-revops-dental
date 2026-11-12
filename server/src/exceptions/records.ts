@@ -200,6 +200,7 @@ export const recordsCheck: ExceptionCheck<RecordsSettings> = {
   key: KEY,
   ops_type: 'exc_records',
   label: 'Records requests',
+  requests: true,
   roles: [],
   settings: recordsSettings,
   params(db): readonly ParamField[] {

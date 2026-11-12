@@ -15,6 +15,11 @@ export function serverNowMs(clientNowMs: number = Date.now()): number {
   return clientNowMs + offsetMs;
 }
 
+/** The server's now as a Date: the default "now" of every helper that compares a time the server wrote. */
+export function serverNow(clientNowMs: number = Date.now()): Date {
+  return new Date(serverNowMs(clientNowMs));
+}
+
 /** Forgets the gap (sign-out, tests). */
 export function resetServerTime(): void {
   offsetMs = 0;

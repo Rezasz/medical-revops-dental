@@ -1,6 +1,19 @@
 import type { ReferralState, ReferralView } from '@contracts';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { noteServerTime, resetServerTime } from '../../lib/clock';
 import { SPECIALTY_OPTIONS, referralRow, reasonProblem, specialtyName, startBody, startHint, stateChip } from './model';
+
+// A demo jump: the browser says Mon Nov 9, 10:00 in Phoenix; the server is on Wed Nov 11, 10:00.
+const serverTwoDaysAhead = (): void => {
+  const browser = Date.parse('2026-11-09T17:00:00.000Z');
+  vi.useFakeTimers();
+  vi.setSystemTime(browser);
+  noteServerTime('2026-11-11T17:00:00.000Z', browser);
+};
+afterEach(() => {
+  vi.useRealTimers();
+  resetServerTime();
+});
 
 const TODAY = '2026-11-10';
 const NOW = new Date('2026-11-10T17:00:00.000Z');
@@ -47,5 +60,14 @@ describe('the referrals model', () => {
     expect(reasonProblem('x'.repeat(1001))).toMatch(/1000/);
     expect(startBody('p1', 'periodontics', 'urgent', '  ')).toEqual({ patient_id: 'p1', specialty: 'periodontics', urgency: 'urgent' });
     expect(startBody('p1', 'periodontics', 'routine', ' gums bleed on probing ')).toEqual({ patient_id: 'p1', specialty: 'periodontics', urgency: 'routine', reason: 'gums bleed on probing' });
+  });
+});
+
+describe('the server clock in the referral rows', () => {
+  it("a sent time reads from the server's day", () => {
+    serverTwoDaysAhead();
+    // Sent at 09:30 on the server's today: a bare clock, where the browser's Monday would say "Wed 09:30".
+    const sent = view({ state: 'sent', sent_at: '2026-11-11T16:30:00.000Z' });
+    expect(referralRow(sent, '2026-11-11').line).toBe('No specialist · sent 09:30');
   });
 });

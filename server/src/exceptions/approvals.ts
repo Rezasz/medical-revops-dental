@@ -142,6 +142,7 @@ export const approvalCheck = (workflowKey: string): ExceptionCheck<ApprovalSetti
   key: workflowKey,
   ops_type: `exc_${workflowKey}`,
   label: Object.hasOwn(NAMES, workflowKey) ? (NAMES[workflowKey] as string) : workflowKey.replace(/_/g, ' '),
+  requests: true,
   // Approve calls whatever the kind's code calls; the queue itself reads no connector.
   roles: [],
   settings: approvalSettings,
