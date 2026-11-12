@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M4 (workflows) under way; M3b done; M3a's manual run waits on the LLM key
-next: FD-60 implement (SEC) → review → close ‖ PM consult 37 → FD-127 (std, beside FD-60) → FD-62 after both
+next: FD-60 (SEC), FD-127 and FD-63 implementing → reviews; FD-62 after FD-60 and FD-127 merge; FD-63 closes after FD-62
 tests: main 2a72b2b green (full gate 56 on 769b39c, FD-59's close, the same code tree) · server 2137 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 650
-updated: 2026-11-13 02:58 +04
+updated: 2026-11-13 03:17 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -30,20 +30,25 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 - **Main is green: full gate 56 passed at 02:57** on `769b39c`, FD-59's close, whose code tree main `2a72b2b` has
   (server 2137 passed | 3 todo, tests 8, web 650). From FD-126 on, `web/src/lib/browser-clock.test.ts` holds
   browser-clock reads in the web to a reasoned list.
-- **In flight** (5 slots: FD-60 implementing; PM consult 37; three idle, as FD-127's brief comes with consult 37):
+- **In flight** (5 slots, at most 3 building agents, this server's cap: FD-60, FD-127 and FD-63 implementing; a
+  review queues behind the first hand-back):
   - **FD-60** (⌘K proposals that run only after OK; SEC): implementing from 02:58 on `2a72b2b` (general-purpose,
-    opus, high; `.agents/FD-60/brief.md`, decisions 1-20; rig ports 3961, 4961, 4962) → `report.md`.
-  - **PM consult 37** from 02:36 (the 4th merge from FD-124's; general-purpose, opus, max; `ab19754eb0ce001e0`;
-    `.agents/PM/consult-37-brief.md`): on track, FD-63's and FD-64's briefs, the idle slots, FD-52's minors, consult
-    38's trigger.
-  - **Queue** (PM consult 36; briefs in `.agents/FD-<n>/`): a running stage's next first; then FD-127 (std, beside
-    FD-60; its brief at consult 37's hand-back) > FD-62 (implementer, opus, high; after every M4 task, FD-60 and
-    FD-127 last) > M4's milestone gate.
+    opus, high; `a5d0fd1abdfb1843d`; `.agents/FD-60/brief.md`, decisions 1-20; rig ports 3961, 4961, 4962) →
+    `report.md`.
+  - **FD-127** (the assistant docks at the right; std, new at consult 37): implementing from 03:17 on `87203ce`
+    (implementer, sonnet, high; rig ports 3963, 4963, 4964) → `report.md`.
+  - **FD-63** (mock voice provider; std; the simulator's Calls page split off as FD-128): implementing from 03:17 on
+    `87203ce` (implementer, sonnet, high; no app) → `report.md`. It merges only after FD-62 (ruling 3): its close
+    adds the voice secrets to `docs/demo-2.md`'s `dotenv` block and the README row as one `docs(demo)` commit, and
+    closes the archive's FD-15 m7 note.
+  - **Queue** (PM consult 37; briefs in `.agents/FD-<n>/`): a running stage's next first. FD-62 (implementer, opus,
+    high) after FD-60 and FD-127 merge, then M4's milestone gate; FD-63's close after FD-62's merge; FD-64 (SEC) and
+    FD-128 briefed at consult 38, which comes at FD-63's review hand-back, or FD-62's merge if first.
   - Watchdog `bgk60dm18` (02:28, cap 5 h: restart at 07:28): `bash .agents/watchdog.sh` wakes on a 45-minute stall of
     a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
 - **Next:** each hand-back → its review, fix round or close.
-- PM consults 1–36: `.agents/PM/consult-N.md`. Plan amendments: `git log --oneline -- docs/superpowers/plans/`.
+- PM consults 1–37: `.agents/PM/consult-N.md`. Plan amendments: `git log --oneline -- docs/superpowers/plans/`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
   The orchestrator's quick and full gates do too.
 
@@ -181,8 +186,10 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-59 | ⌘K assistant: search and answers | done | 2026-11-13 01:43 | 2026-11-13 02:58 |
 | FD-60 | ⌘K proposals that run only after OK | active | 2026-11-13 02:58 |  |
 | FD-61 | Reactivation, no-show and speed-to-lead workflows | done | 2026-11-12 06:53 | 2026-11-12 22:07 |
+| FD-127 | The assistant docks at the right | active | 2026-11-13 03:17 |  |
 | FD-62 | Demo 2 flows end to end; milestone gate | todo | | |
-| FD-63 | Mock voice provider and call simulator | todo | | |
+| FD-63 | Mock voice provider and call simulator | active | 2026-11-13 03:17 |  |
+| FD-128 | The call simulator's Calls page | todo | | |
 | FD-64 | Voice triage and call records | todo | | |
 | FD-65 | Calls page and mobile call sheet | todo | | |
 | FD-66 | Recall call steps through the voice provider | todo | | |
@@ -223,13 +230,14 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   - FD-122's F3 (a `pushLine` that throws is not logged): the next task that edits `today/reports.ts`, else FD-89.
   - FD-52's treatment list at 390 px (45 cards, 28,562 px): a phone cap or "show more", FD-89.
   - FD-52's M1 (a `promise_breached` stamped more than a day after its due time counts as kept: a demo jump or a
-    server down that long) and M2 (`last_contact_at` counts a pending send): the next task that edits
-    `dailyReports/weekly.ts` or `treatmentList.ts`, else FD-89.
+    server down that long) and M2 (`last_contact_at` counts a pending send): FD-89 (PM consult 37: no later task
+    edits those files).
   - The server needs an LLM provider key to boot (`env.ts` L96-98), so the no-key states are reached only by
     switching the stored provider: FD-88 decides it with you, else FD-89; FD-62 reports how its runbook gets there.
   - FD-59's M1 (a malformed cite stays as literal text in the prose): the next task that edits `ask/cite.ts`, else
     FD-89. M2 (`ask()` trusts the model to honour the abort signal): FD-89. M3 and M5 accepted as built (PM consult
     37).
+  - FD-17's re-review minor 1: FD-128 (PM consult 37).
 
 ## Needs you
 - [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and
@@ -275,9 +283,8 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   checks only the findings and the fix commits; the app runs only for screen tasks. The charters and
   `~/.claude/rules/pipeline.md` hold it; reviews dispatched before 01:15 finish as briefed, and PM consult 35 applies
   it.
-- 2026-11-13 02:30 · PM consult 36 (`.agents/PM/consult-36.md`; full line: archive, "Moved 2026-11-13 02:34"): FD-60
-  (SEC) and FD-62 re-briefed to the user's 01:13 ruling. FD-60 adds the per-role tool list FD-59 lacks, moves the
-  switch-on into `workflows/status.ts` and plants 5; FD-62 plants 3, with no app run. A failure in FD-124's three
-  files is never load now. FD-125, FD-126 (its browser-clock guard stands) and FD-122 closed; follow-ups routed; plan
-  amendments in `756bf50`. Queue serial: FD-52 and FD-59 → FD-60 → FD-62. Slots 5. Consult 37 at the 4th merge from
-  FD-124's (FD-52's).
+- 2026-11-13 03:20 · PM consult 37 (`.agents/PM/consult-37.md`; full line: archive, "Moved 2026-11-13 03:17"):
+  FD-59's one round took F1, F2 and four of F3's plan items; F3's docked panel became the new std FD-127 (beside
+  FD-60; FD-62 waits for it) and its greeting FD-60's. FD-63 (std) starts early and merges after FD-62, so M4's
+  milestone gate covers M4 alone; its Calls page became FD-128 (M6). FD-64's brief moves to consult 38, which comes
+  at FD-63's review hand-back or FD-62's merge. Amendments 1-7.

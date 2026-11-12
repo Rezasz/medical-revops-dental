@@ -40,6 +40,27 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-13 03:17
+From HANDOFF: PM consult 36's short line (its full line is under "Moved 2026-11-13 02:34") and PM consult 37's full
+line.
+- 2026-11-13 02:30 · PM consult 36 (`.agents/PM/consult-36.md`; full line: archive, "Moved 2026-11-13 02:34"): FD-60
+  (SEC) and FD-62 re-briefed to the user's 01:13 ruling. FD-60 adds the per-role tool list FD-59 lacks, moves the
+  switch-on into `workflows/status.ts` and plants 5; FD-62 plants 3, with no app run. A failure in FD-124's three
+  files is never load now. FD-125, FD-126 (its browser-clock guard stands) and FD-122 closed; follow-ups routed; plan
+  amendments in `756bf50`. Queue serial: FD-52 and FD-59 → FD-60 → FD-62. Slots 5. Consult 37 at the 4th merge from
+  FD-124's (FD-52's).
+- 2026-11-13 03:20 · PM consult 37 (`.agents/PM/consult-37.md`): early ruling at 02:44 (FD-59's one std round took F1,
+  F2 and F3's plan constants; F3(a) → new std FD-127; F3(f) → FD-60's decisions 17-20; M1/M2 routed, M3/M5 accepted,
+  M4 committed). FD-127 (M4, std, sonnet high, now, beside FD-60): from 1024 px the answer docks as a 440 px right-side
+  panel, not modal, inside #root under sheets; Escape from inside; ⌘K focuses it; a cite opens beside it; rules in
+  panel-model.ts; 3 plants; FD-62 waits for it (its brief's start check gains 127). FD-63 split: the mock voice
+  provider (std, sonnet high) starts now and merges after FD-62, so M4's milestone gate covers M4 alone; its brief
+  keeps every outbox caller unchanged, runs deadlines on real time, picks new-caller numbers from the free pool, and
+  guards every runbook's module secrets (the orchestrator adds demo-2's lines, the README row and the mocks-note
+  closure at its close); the simulator's Calls page becomes FD-128 (M6, std, after FD-63). FD-64's brief moves to
+  consult 38, against FD-63's tip (facts checked now are listed). FD-52's M1/M2 → FD-89 (no later task edits those
+  files). Consult 38 at FD-63's review hand-back, or FD-62's merge if first. Amendments 1-7.
+
 ## Moved 2026-11-13 02:34
 From HANDOFF (a superseded decision, merged entries, and PM consult 36's full line):
 - 2026-11-13 01:35 · PM consult 35 (`.agents/PM/consult-35.md`; full line: archive, "Moved 2026-11-13 01:43"):
