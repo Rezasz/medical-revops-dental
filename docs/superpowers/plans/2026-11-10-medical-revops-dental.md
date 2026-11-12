@@ -7868,7 +7868,9 @@ export const WORKFLOW_PANELS: { kind: CadenceKind; title: string; Panel: Compone
 - §11 "Workflow editing": structured forms with "click a box to edit it", no canvas;
 - §11.1 "Creating workflows": blank or a copy, with the audience picked from a fixed list written in code.
 
-There is no free condition language and no drag-and-drop. This task is web only and uses FD-44's routes as they are.
+There is no free condition language and no drag-and-drop. It also adds five read fields to FD-44's API (PM consult
+29, from FD-45's report): `AudienceInfo.reply_scenario`; `WorkflowSummary.goal` and `.cadence`; `results_7d.goals`;
+`RunRow.ended_at`; `fields` on the 409 `field_unavailable` body; and `ApiError` carries the parsed body.
 
 **Files.**
 - Create, in `web/src/features/workflows/`:
@@ -8149,7 +8151,8 @@ export const RECALL_SEED: WorkflowSeed;                   // key 'recall', patte
   - › "a 'Yes please' to the due-date SMS runs recall_reply through the hint, books the first offered hygiene slot
     via wf:recall, and the run exits replied with goal booked once the mirror refreshes";
   - › "a Spanish patient gets the Spanish text and a Spanish reply books the same way";
-  - › "STOP exits the run opted_out and nothing more is sent to that number";
+  - › "STOP exits the run opted_out when no usable channel is left (else replied: an opt-out is per channel, PM
+    consult 28 ruling 4) and nothing more is sent to that number";
   - › "with no reply, demo time moved to +90 days walks the run through every step (the calls as SMS), then opens one
     Front Office task and completes the run";
   - › "a patient with a future hygiene visit is never enrolled".
@@ -8202,19 +8205,21 @@ morning.
   - in `web/src/features/demo/`: `NightPanel.tsx`, `night.ts` (pure) with `night.test.ts`, and `demo.css`.
 - Modify:
   - `server/src/mocks/modules.ts`: one line;
-  - `server/src/mocks/dentrix/write.ts`: `addIncompleteNote(ctx, appointmentId)`, mocks-only, for `day_close`;
+  - (create) `server/src/mocks/night/notes.ts`: `addIncompleteNote(ctx, appointmentId)`, mocks-only, for
+    `day_close`, on the store FD-17's `signIncompleteNote` uses (PM consult 29: FD-50 owns `write.ts`);
   - `server/src/mocks/messaging/module.ts`: export the delivery kick for the night module, if it is not reachable —
     one line;
   - `server/src/env.ts`, `.env.example` and `env.test.ts`: `MOCKS_ADMIN_TOKEN`;
   - `routes/index.ts`, `contracts.ts`, `test/access.ts`;
   - `contracts/audit.ts` and `web/src/features/audit/labels.ts`;
   - `server/src/main.ts`: at boot, a `running` night becomes `interrupted`;
-  - FD-45's `web/src/features/workflows/index.tsx` and `WorkflowPage.tsx`: `NightPanel` in the header, for admins.
+  - FD-45's `web/src/features/workflows/panels.ts`: one `WORKFLOW_PANELS` line, kind `recall` → `NightPanel`
+    (admins only); the Workflows list header's button is FD-58's (PM consult 29).
 
 **Interfaces produced.**
 ```ts
 // contracts/demo.ts
-export type NightBlock = 'no_llm' | 'no_mocks' | 'running' | 'demo_time_limit';
+export type NightBlock = 'no_llm' | 'no_mocks' | 'running' | 'demo_time_limit' | 'outreach_paused'; // PM consult 29
 export type NightPipKind = 'sent' | 'reply' | 'booked' | 'handoff' | 'opt_out' | 'job';
 export interface NightView { id: string; state: 'running' | 'done' | 'failed' | 'interrupted'; from: IsoTime; to: IsoTime;
   at: IsoTime /* demo time reached */; started_at: IsoTime; finished_at: IsoTime | null; error: string | null /* an error class */;
@@ -8314,7 +8319,8 @@ export function dueReplies(ctx: NightContext, fired: ReadonlySet<string>): Night
     patient does not pick a time, so it waits on Today under Needs a person.
   - Running late, the cancellation fill, the emergency, the ad lead and the records request (spec §6.2) are left out:
     each would add a fourth item to the morning or needs M5 (decisions.md, open question 5).
-- **Web** (`NightPanel`, admins, in the Workflows header and on Recall's page).
+- **Web** (`NightPanel`, admins, under Recall's diagram via `WORKFLOW_PANELS`; `outreach_paused`: "Outreach is
+  paused. Resume it before playing the night.").
   - **Play the night**, disabled with the reason as a sentence:
     - `no_llm`: "Play the night needs a language model key. It never runs on a scripted model.";
     - `no_mocks`: "Play the night needs the demo systems to be connected.";
@@ -8426,7 +8432,8 @@ Reasons are captured two ways:
   - FD-29's `actions/catalog.ts`;
   - FD-44's `workflows/audiences.ts` and `seeds.ts` (an import line and a list line each);
   - FD-45's `web/src/features/workflows/panels.ts`;
-  - FD-24's `inbox/timeline.ts`: an `EVENT_TEXT` line;
+  - FD-24's `inbox/timeline.ts`: two `EVENT_TEXT` lines, `treatment_reason` and FD-57's `records_request` ("Records
+    request created in Dentrix"; PM consult 29);
   - `routes/index.ts`, `contracts.ts` and `test/access.ts`;
   - `server/src/services.ts`: `upgradeTreatmentScenario` at boot.
 
@@ -9115,7 +9122,11 @@ time (PM consult 4, Q3).
 
 ### FD-51 · Report engine and the morning huddle
 
-**Risk:** std · **Depends on:** FD-46, FD-54 · **Migration:** `025_report_runs.sql`
+**Risk:** std · **Depends on:** FD-46, FD-54 · **Migration:** `025_report_runs.sql` · **Also** (PM consult 29):
+FD-44's `checkSettings` becomes key-aware and db-aware (`PatternEngine.settingsFor?(key, db)`, used before
+`settings`; the exception engine's returns its check's own schema, with `team_key` an existing team; FD-54's
+review m5), and `claimDaily` is reached without a static import cycle (a dynamic import as FD-54's engine does,
+or its own module; consult 30 picks).
 
 **Task.** The pattern-4 engine (spec §6.5 "Daily report": a schedule, a read-only report kind in code, ranking and
 flags, delivery to a Today card and push, an audience; no way to contact a patient) and its first report, the 07:00
@@ -9338,7 +9349,8 @@ export function cdtLabel(code: string): string;              // 'D2740 crown'; u
     FD-30's `wrapData('plan_items', …)` (they are Dentrix text), and the document kinds. No name, date of birth, member
     id or note text is sent. The answer is trimmed to 2000 characters; an empty or failing answer → null. The staff
     member edits it before submitting.
-- **VA** (`ops_type: 'exc_va_authorization'` for stage 1, `'exc_va_record'` for stage 2). Jobs: `scan` nightly at
+- **VA** (`ops_type: 'exc_va_authorization'` for both stages, since FD-54 finds a check by its one `ops_type`; the stage is
+the row's ref, `appt:` or `rec:`; PM consult 29). Jobs: `scan` nightly at
   `at`; `follow` every 60 minutes while open (stage 1 re-evaluation only).
   - **Stage 1, before the visit** (ref `appt:<id>`). Future visits of patients with `insurance_plan_type` `va`: one
     `get_va_authorization { patient_id }` per patient, then `evaluateVaVisit` per visit, visits in date order:
@@ -9510,9 +9522,10 @@ Demo 2's "unsigned note" is this check's 05:00 run, finding the note FD-48's `da
 - Modify:
   - `.gitattributes`: `server/src/exceptions/approvals.ts` as `merge=union`;
   - union lines: `exceptions/checks.ts` (four), `exceptions/actions.ts`, `workflows/seeds.ts` (four);
-  - FD-24's `inbox/timeline.ts`: `records_request` in `EVENT_TEXT` ("Records request created in Dentrix").
+  - (moved to FD-49, PM consult 29) FD-24's `inbox/timeline.ts`: `records_request` in `EVENT_TEXT`.
 - Needs amendment B3 (FD-29 writes a `records_request` event). If FD-29 is already built, this task adds that one
-  event line to `actions/pms.ts` and its test case itself.
+  event line to `actions/pms.ts` and its test case itself. (FD-29 writes it at `actions/pms.ts` L584: nothing to
+  add; PM consult 29.)
 
 **Interfaces produced.**
 ```ts
@@ -9538,8 +9551,8 @@ export const approvalCheck: (workflowKey: string) => ExceptionCheck<{ team_key: 
   |---|---|---|---|---|
   | `records_requests` | Records requests | front_office | `exc_records` | records |
   | `unsigned_notes` | Unsigned clinical notes | clinical | `exc_unsigned_note` | unsigned-note |
-  | `content_approval` | Content approval | front_office | `exc_approval` | approval |
-  | `review_reply_approval` | Review-reply approval | front_office | `exc_approval` | approval |
+  | `content_approval` | Content approval | front_office | `exc_content_approval` | approval |
+  | `review_reply_approval` | Review-reply approval | front_office | `exc_review_reply_approval` | approval |
 
   The two approval seeds carry banners: "Posts arrive here once Content is set up." and "Review replies arrive here
   once Reputation is set up."
@@ -9568,7 +9581,8 @@ export const approvalCheck: (workflowKey: string) => ExceptionCheck<{ team_key: 
     now; the note gone → resolves `signed`; still listed → `still_listed`, "Dentrix still lists this note as unsigned.
     Sign it in Dentrix, then try again." No connector write.
   - No `pms` connector → nothing scanned; open items stay.
-- **Approval queues** (`exc_approval`; ref `<kind>:<ref>`; no jobs).
+- **Approval queues** (`exc_content_approval`, `exc_review_reply_approval`: one `ops_type` per check, PM consult
+  29; ref `<kind>:<ref>`; no jobs).
   - `requestApproval` opens an item for the kind's workflow's team (its settings), title as given (never a patient
     name), the preview as the item's facts, promise from the kind's `due` (FD-23: business days, or real hours).
     An unknown kind throws.
