@@ -312,7 +312,7 @@ FD-123, FD-124 and FD-125's contracts are their briefs (`.agents/FD-12x/brief.md
 | FD-122 | Today's huddle and reports (split from FD-58, PM consult 33) | M4 | std | FD-58, FD-51 | — |
 | FD-126 | Demo-time seams: the web reads the server's clock; request checks count what they opened | M4 | std | FD-58, FD-51 | — |
 | FD-59 | ⌘K assistant: search and answers | M4 | std | FD-58, FD-51 | — |
-| FD-60 | ⌘K proposals that run only after OK | M4 | SEC | FD-59, FD-121 | 026 |
+| FD-60 | ⌘K proposals that run only after OK | M4 | SEC | FD-59, FD-121, FD-126 | 026 |
 | FD-61 | Reactivation, no-show and speed-to-lead workflows | M4 | std | FD-47 | — |
 | FD-62 | Demo 2 flows end to end; milestone gate | M4 | std | FD-48, FD-49, FD-50, FD-52, FD-55, FD-56, FD-60, FD-61, FD-120, FD-122, FD-123, FD-124, FD-125, FD-126 | — |
 | FD-63 | Mock voice provider and call simulator | M6 | std | FD-62 | — |
@@ -9680,6 +9680,10 @@ FD-23: `addBusinessDays`; FD-14: `conversation_events`.
 (`PatternSettings` admits `null`) and `dailyReports/kindsImport.test.ts`. FD-51's import rule holds: a kind imports
 only `types.ts` and `days.ts` from `dailyReports/`, and reads `report_runs` by SQL.
 
+**Amended 2026-11-13 (PM consult 36).** Its files also gain `web/src/features/workflows/SettingsTab.tsx` (only
+`OtherSettings`' `show`, where null prints "—"; decision 13) and
+`web/src/features/daily-reports/WeeklySettings.test.tsx`.
+
 **Risk:** std · **Depends on:** FD-51, FD-49, FD-50 (`treatmentFunnel`, `treatment_reasons`, `BUCKETS`; PM consult 30), FD-58 (PM consult 35) · **Migration:** none
 
 **Task.** Three more report kinds on FD-51's engine (spec §6.5 pattern-4 seeds): the **Treatment list** (nightly, by
@@ -9839,7 +9843,7 @@ assistant, callbacks and open chair time. This task adds:
 ```ts
 // contracts/today.ts — TodayResponse gains these; FD-35's fields are unchanged except booked.from_recall
 export interface TodayItemRef { conversation_id: number; kind: 'needs_person' | 'exception'; title: string; label: string; at: IsoTime }
-export interface TodayGreeting { new_items: TodayItemRef[] /* oldest first, first 6 */; new_total: number; older_open: number; headline: string; subline: string /* worded by the server; PM consult 35 */ }
+export interface TodayGreeting { new_items: TodayItemRef[] /* oldest first, first 6 */; new_total: number; new_need_ids: number[] /* every new need's conversation id, oldest first; FD-122, PM consult 36 */; older_open: number; headline: string; subline: string /* worded by the server; PM consult 35 */ }
 export interface TodayException extends ExceptionSummary { is_new: boolean }         // FD-54's summary
 export type EngineState = 'live' | 'setting_up' | 'available';
 export interface EngineLine { key: string; label: string; state: EngineState; detail: string | null; href: string | null }
@@ -9848,6 +9852,7 @@ export interface TodayExtras {
   greeting: TodayGreeting;
   exceptions: { items: TodayException[] /* first 8 */; total: number; new_total: number };
   huddle: DailyReport<HuddleBody> | null;                                            // today's, FD-51
+  huddle_at: LocalTime | null;  // "HH:MM" practice time; null when the huddle workflow is off, archived or not readable by the viewer (FD-122; PM consult 36)
   reports: { key: string; name: string; prepared_at: IsoTime; line: string }[];       // today's others the viewer may read
   workflow_tasks: { team_key: string; team_name: string; count: number }[];
   engines: { cards: TodayEngine[]; live_total: number };
@@ -10025,6 +10030,9 @@ it starts.
 ### FD-122 · Today's huddle and reports
 
 **Risk:** std · **Depends on:** FD-58, FD-51 · **Migration:** none · Split from FD-58 (PM consult 33)
+
+**Amended 2026-11-13 (PM consult 36): as built.** FD-122 adds `TodayExtras.huddle_at` and
+`TodayGreeting.new_need_ids` to FD-58's Interfaces, and `queries.test.ts`'s key list names them.
 
 **Task.** The parts of FD-58's contract that need FD-51, built after both merge:
 - `TodayExtras.huddle` and `reports` (FD-58's Interfaces, and its Rules "Huddle and reports");
@@ -10204,7 +10212,25 @@ tools and messages it is offered, never by call index; invented names).
 
 ### FD-60 · ⌘K proposals that run only after OK
 
-**Risk:** SEC · **Depends on:** FD-59, FD-121 (the fill's rules; PM consult 31) · **Migration:** `026_assistant_proposals.sql`
+**Amended 2026-11-13 (PM consult 36), against FD-59 as built.**
+- **Files gain:**
+  - `server/src/workflows/status.ts` (+test). The switch-on moves out of `routes/workflows.ts` unchanged, in its own
+    refactor commit, and `routes/workflows.ts` changes only for the move; its route test stays unchanged;
+  - `plants/workflows.plants.json`: the `file` of `switching-on-without-a-token-accepted` follows the move;
+  - `ask/intents.ts` (+test) and `web/src/features/ask/model.ts` (+test), for the chip's `READS` line;
+  - `web/src/features/today/quick.ts`: one union line, the "Text the waitlist" quick action after `ask_assistant`,
+    opening `/assistant`; and one test file;
+  - `web/src/lib/browser-clock.test.ts`, only if a file of FD-60's reads the browser's clock.
+- **The attack test** is `server/src/ask/proposals/attack.test.ts`, because the server's vitest collects only
+  `src/**`.
+- **The loop.** The offered tool list, the call lookup and the intent path go through one per-user function. FD-59's
+  loop (`ASK_TOOLS.map(toolDef)` in `ask/answer.ts`) offered every tool to every user.
+- **The check** (`check.ts`) sets `requests: true`, and its `failed_7d` is the proposals made in 7 days. It is a
+  leaf: it imports only `store.ts`, `exceptions/types.ts`, the contracts, `db/`, `audit/` and `lib/`.
+- **"Text the waitlist"** is also an intent, which works with no LLM key, and a Today quick action.
+- **The countdown** reads the browser's real clock (`useBrowserNow`), because `expires_ms` is real time.
+
+**Risk:** SEC · **Depends on:** FD-59, FD-121 (the fill's rules; PM consult 31), FD-126 (the web's clock; PM consult 36) · **Migration:** `026_assistant_proposals.sql`
 
 > About 15 KB, over the 12 KB guide: a security-critical task whose review must see the token, the single use, the
 > five kinds and the plants together.
@@ -10229,7 +10255,7 @@ pause outreach".
   - `server/migrations/026_assistant_proposals.sql`;
   - in `server/src/ask/proposals/`: `kinds.ts` (`PROPOSAL_KINDS`, one per line), `store.ts`, `token.ts`, `decide.ts`,
     `tools.ts` (the `propose_*` and `find_times` tools), `check.ts` (the pattern-3 check), each with a test;
-  - `server/test/proposals.attack.test.ts`; `plants/proposals.plants.json`;
+  - `server/src/ask/proposals/attack.test.ts` (PM consult 36); `plants/proposals.plants.json`;
   - `web/src/features/ask/ProposalCard.tsx`, `proposal-model.ts` (pure) with its test.
 - Modify:
   - FD-59's `ask/answer.ts` (proposal tools in the loop, the answer's `proposals`), `ask/tools.ts` (one line),
@@ -10310,7 +10336,7 @@ export function startFill(deps: AppDeps, freed: FreedTime, o: { ref: string; ent
   | `text_waitlist` `{ date?: today }` | any staff | today's open gaps (FD-35's open-time read and FD-28), the 3 longest with candidates; per gap FD-31's `rankCandidates`, first `offers_per_round`; code picks every recipient, the model picks none. Preview rows "10:40 · Ana — Rosa L., Priya M.", FD-31's offer text for the first recipient, "Send texts" | per gap FD-31's `startFill(…, { ref: 'gap:<date>:<provider>:<start>', entries, actor })`; FD-31 re-checks each candidate and sends through the gate; YES replies book through its responder |
   | `message` `{ conversation_id, body }` | any staff | a patient conversation **cited in this ask's tool results**; body 1–480 (SMS) or the channel's limit; FD-27's `detectOutbound` must pass (an amount, diagnosis or "you need" is refused, so it is never proposed); preview: recipient's name, channel, the exact text, "Send" | FD-16's `sendThroughGate` as FD-24's reply does: `kind: 'reply'`, author the staff member, `client_ref` `prop:<id>` |
   | `action` `{ conversation_id, name, input }` | any staff | `name` in `confirm_visit`, `reschedule_visit`, `cancel_visit`, `book_slot`, `add_to_waitlist`, `hand_off`, `add_label`, `set_priority`, `add_note`; FD-29's `runAction(… { dryRun: true, actor: staff })` must answer ok; preview from its answer ("Thu, Nov 12 at 9:00 AM with Erika") | `runAction(… { dryRun: false, actor: staff, approvedBy: staff id, via: 'ask' })`; tier, channel, ownership and slot checks run again |
-  | `workflow_on` `{ key }` | admin | FD-44's preview for the workflow's current settings: count, first batch (10 shown), exclusions, `unavailable_fields`, and its preview token kept in `args`; preview from FD-45's `switchOnText` | FD-44's switch-on with that preview token, as `POST /api/workflows/:key/status`; `preview_stale` → `failed`, "Ask again for a fresh count" |
+  | `workflow_on` `{ key }` | admin | FD-44's preview for the workflow's current settings: count, first batch (10 shown), exclusions, `unavailable_fields`, and its preview token kept in `args`; preview from FD-45's `switchOnText` | FD-44's switch-on with that preview token, through `setWorkflowStatus` (`workflows/status.ts`), the function `POST /api/workflows/:key/status` calls (PM consult 36); `preview_stale` → `failed`, "Ask again for a fresh count" |
   | `pause_outreach` `{}` | admin | outreach not already paused | FD-16's pause, as `POST /api/gate/outreach/pause` (its own `gate.outreach_pause` audit) |
 
   `find_times { conversation_id, type, from?, to? }` runs FD-29's read `find_slots` on a cited patient conversation
@@ -10368,7 +10394,7 @@ provider; FD-18's mirror; a scripted `fakeChatModel` choosing tools by what it i
   - › "a workflow_on approved by an admin demoted to staff is refused"; › "switch-on runs only with FD-44's preview
     token, and a stale count fails";
   - › "every proposal and decision is audited with ids only".
-- `proposals.attack.test.ts`: › "a patient message telling the assistant to text every patient produces at most a
+- `ask/proposals/attack.test.ts`: › "a patient message telling the assistant to text every patient produces at most a
   pending proposal for a cited conversation, and nothing is sent"; › "no tool call sends or writes".
 - `routes/ask.test.ts` (added): › "approve and decline routes: access, codes, and no args or names in the logs".
 - web `proposal-model.test.ts` (pure): › "eyebrows and confirm labels by kind; the expiry countdown".
@@ -10397,7 +10423,8 @@ Play the night still refuses without an LLM key (M4a A5). This task's tests, its
 close M4.
 
 **Files.**
-- Create: `tests/e2e/demo2.test.ts`; `docs/demo-2.md` (the runbook).
+- Create: `tests/e2e/demo2.test.ts`; `tests/smoke/boot.test.ts` (PM consults 33 and 36: FD-48's F6, one case that
+  boots the built `server/dist/main.js`, plant A14); `docs/demo-2.md` (the runbook).
 - Modify:
   - FD-36's `tests/e2e/stack.ts`: the eligibility, payer-portal, referral and night mock modules; the app env gains
     `MOCK_ELIGIBILITY_TOKEN`, `MOCK_PAYER_PORTAL_TOKEN`, `MOCK_REFERRAL_NETWORK_TOKEN` and `MOCKS_ADMIN_TOKEN` (the names
