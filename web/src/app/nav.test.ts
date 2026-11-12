@@ -7,6 +7,7 @@ import { ADMIN_ROUTES, STAFF_ROUTES } from './routes';
 const ADMIN_NAV = [
   'workspace /today',
   'workspace /inbox',
+  'workspace /workflows',
   'workspace /patients',
   'assistant /assistant/setup',
   'assistant /assistant/scenarios',
@@ -23,6 +24,7 @@ const ADMIN_NAV = [
 const STAFF_NAV = [
   'workspace /today',
   'workspace /inbox',
+  'workspace /workflows',
   'workspace /patients',
   'assistant /assistant/setup',
   'assistant /assistant/scenarios',

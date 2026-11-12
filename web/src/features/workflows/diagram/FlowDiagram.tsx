@@ -1,6 +1,29 @@
 import { ArrowUp, Ban, Mail, Pause, RotateCw, Sparkles, User, type LucideIcon } from 'lucide-react';
 import { useMemo, useState, type KeyboardEvent } from 'react';
-import { buildFlow, EVENT_RADIUS, FONT, GATEWAY_RADIUS, LANE_LABEL_W, ROW_HEIGHT, SUBPROCESS_HEAD, type Flow, type FlowInput, type FlowNode } from './flow';
+import { CountText } from '../useTween';
+import {
+  buildFlow,
+  CHIP_GAP,
+  CHIP_H,
+  chipArea,
+  chipLayout,
+  END_CHIPS_W,
+  EVENT_CHIPS_W,
+  EVENT_RADIUS,
+  eventBox,
+  eventChipsTop,
+  FONT,
+  GATEWAY_RADIUS,
+  LANE_LABEL_W,
+  MARK_X,
+  nodeAriaLabel,
+  ROW_HEIGHT,
+  SUBPROCESS_HEAD,
+  type Flow,
+  type FlowChip,
+  type FlowInput,
+  type FlowNode,
+} from './flow';
 import './diagram.css';
 
 /** The retired lead-type diagram's markers, kept for FlowDiagram until the workflow pages (FD-45) reword it: who does the step, the boundary events, the loop. */
@@ -51,15 +74,23 @@ export function FlowDiagram({ input }: { input: FlowInput }) {
   return <FlowSvg flow={flow} label={summary} icons={LEAD_ICONS} hint={LEAD_HINT} words={LEAD_WORDS} />;
 }
 
-/** The SVG body, with the tip box and hint under it. It carries no words of its own: `label`, `hint`, `words` and `icons` are the caller's. */
-export function FlowSvg({ flow, label, icons = {}, hint, words = {} }: { flow: Flow; label: string; icons?: FlowIcons; hint?: string; words?: FlowWords }) {
+/** True for the keys that press a focused button-like node. */
+export const isActivationKey = (key: string): boolean => key === 'Enter' || key === ' ';
+
+/**
+ * The SVG body, with the tip box and hint under it. It carries no words of its own: `label`, `hint`, `words` and `icons`
+ * are the caller's. `selected` and `onSelect` make the nodes marked `selectable` focusable buttons (the workflow diagrams);
+ * a diagram that sets neither draws exactly as it always has.
+ */
+export function FlowSvg({ flow, label, icons = {}, hint, words = {}, selected = null, onSelect }: { flow: Flow; label: string; icons?: FlowIcons; hint?: string; words?: FlowWords; selected?: string | null; onSelect?: (nodeId: string) => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const opened = flow.nodes.find((n) => n.id === open);
   const tip = opened && opened.kind === 'send' ? opened.tip : undefined;
 
   return (
     <div className="flow">
-      <svg viewBox={`0 0 ${flow.width} ${flow.height}`} role="img" aria-label={label} className="flow__svg">
+      {/* An img hides what is inside it from a screen reader: a diagram with buttons in it is a group. */}
+      <svg viewBox={`0 0 ${flow.width} ${flow.height}`} role={onSelect ? 'group' : 'img'} aria-label={label} className="flow__svg">
         <defs>
           <marker id="flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
             <path d="M0 0 L10 5 L0 10 z" className="flow__arrowhead" />
@@ -83,12 +114,16 @@ export function FlowSvg({ flow, label, icons = {}, hint, words = {} }: { flow: F
           </g>
         ))}
 
+        {flow.marks?.map((m, i) => (
+          <text key={i} x={MARK_X} y={m.y} textAnchor="end" dominantBaseline="central" className="flow__mark">{m.text}</text>
+        ))}
+
         {flow.edges.map((e) => {
           const [lx, ly] = e.points[0] ?? [0, 0];
           const horizontal = e.points.length > 1 && e.points[1]?.[1] === ly;
           return (
             <g key={e.id}>
-              <polyline points={e.points.map((p) => p.join(',')).join(' ')} className="flow__edge" markerEnd="url(#flow-arrow)" />
+              <polyline points={e.points.map((p) => p.join(',')).join(' ')} className={`flow__edge${e.traffic ? ` flow__edge--traffic flow__edge--t${e.traffic}` : ''}`} markerEnd="url(#flow-arrow)" />
               {e.label && (
                 <text x={horizontal ? lx + (lx > (e.points[1]?.[0] ?? lx) ? -6 : 6) : lx + 6} y={horizontal ? ly - 5 : ly + 13} className="flow__edge-label" textAnchor={horizontal && lx > (e.points[1]?.[0] ?? lx) ? 'end' : 'start'}>
                   {e.label}
@@ -98,7 +133,7 @@ export function FlowSvg({ flow, label, icons = {}, hint, words = {} }: { flow: F
           );
         })}
 
-        {flow.nodes.map((n) => <Node key={n.id} node={n} icons={icons} words={words} open={open === n.id} onOpen={(id) => setOpen((cur) => (cur === id ? null : id))} />)}
+        {flow.nodes.map((n) => <Node key={n.id} node={n} icons={icons} words={words} open={open === n.id} onOpen={(id) => setOpen((cur) => (cur === id ? null : id))} selected={selected === n.id} {...(onSelect ? { onSelect } : {})} />)}
       </svg>
 
       {tip !== undefined && opened?.kind === 'send' ? (
@@ -113,17 +148,59 @@ export function FlowSvg({ flow, label, icons = {}, hint, words = {} }: { flow: F
   );
 }
 
-function Node({ node: n, icons, words, open, onOpen }: { node: FlowNode; icons: FlowIcons; words: FlowWords; open: boolean; onOpen: (id: string) => void }) {
+/** A row of chips, wrapped to `width`, with its top-left at (x, y). */
+function Chips({ chips, x, y, width }: { chips: FlowChip[]; x: number; y: number; width: number }) {
+  // A box with no counts draws nothing here, so a diagram without live data is exactly the box it was.
+  if (chips.length === 0) return null;
+  return (
+    <g className="flow__chips" transform={`translate(${x} ${y})`}>
+      {chipLayout(chips, width).map(({ chip, x: cx, row, w }, i) => {
+        const cy = row * (CHIP_H + CHIP_GAP);
+        return (
+          <g key={i}>
+            <rect x={cx} y={cy} width={w} height={CHIP_H} rx={CHIP_H / 2} className={`flow__chip flow__chip--${chip.tone}`} />
+            <text x={cx + w / 2} y={cy + CHIP_H / 2 + 0.5} textAnchor="middle" dominantBaseline="central" className={`flow__chip-text flow__chip-text--${chip.tone}`}>
+              <CountText text={chip.text} />
+            </text>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/** The props that make a node a focusable button: the same for a box and for a start event. */
+function buttonProps(n: FlowNode, pressed: boolean, onSelect: (id: string) => void) {
+  return {
+    role: 'button',
+    tabIndex: 0,
+    'aria-pressed': pressed,
+    'aria-label': nodeAriaLabel(n as { label: string[]; chips?: FlowChip[] }),
+    onClick: () => onSelect(n.id),
+    onKeyDown: (e: KeyboardEvent) => {
+      if (isActivationKey(e.key)) {
+        e.preventDefault();
+        onSelect(n.id);
+      }
+    },
+  };
+}
+
+function Node({ node: n, icons, words, open, onOpen, selected, onSelect }: { node: FlowNode; icons: FlowIcons; words: FlowWords; open: boolean; onOpen: (id: string) => void; selected: boolean; onSelect?: (id: string) => void }) {
   switch (n.kind) {
     case 'start':
     case 'end': {
       const tone = n.kind === 'start' ? 'start' : n.tone ?? 'muted';
+      const pick = n.kind === 'start' && n.selectable === true && onSelect !== undefined;
+      const chips = n.chips ?? [];
+      const lines = n.label.length;
       return (
-        <g>
-          <circle cx={n.x} cy={n.y} r={EVENT_RADIUS} className={`flow__event flow__event--${n.kind} flow__event--${tone}`} />
+        <g className={pick ? `flow__task flow__task--selectable${selected ? ' flow__task--selected' : ''}` : undefined} {...(pick ? buttonProps(n, selected, onSelect) : {})}>
+          {pick && <rect {...eventBox(n)} rx={9} className="flow__hit" />}
+          <circle cx={n.x} cy={n.y} r={EVENT_RADIUS} className={`flow__event flow__event--${n.kind} flow__event--${tone}${n.look ? ` flow__event--${n.look}` : ''}`} />
           {/* A start event's arrow leaves from its bottom, so its name sits beside it. */}
           {n.label.map((line, i) => n.kind === 'start' ? (
-            <text key={i} x={n.x + EVENT_RADIUS + 6} y={n.y + i * 11} dominantBaseline="central" className="flow__sub">
+            <text key={i} x={n.x + EVENT_RADIUS + 6} y={n.y + i * 11} dominantBaseline="central" className={n.look && i === 0 ? 'flow__label' : 'flow__sub'}>
               {line}
             </text>
           ) : (
@@ -131,6 +208,12 @@ function Node({ node: n, icons, words, open, onOpen }: { node: FlowNode; icons: 
               {line}
             </text>
           ))}
+          {n.kind === 'start' ? (
+            <Chips chips={chips} x={n.x + EVENT_RADIUS + 6} y={eventChipsTop(n.y, lines)} width={EVENT_CHIPS_W} />
+          ) : (
+            <Chips chips={chips} x={n.x - Math.max(0, ...chipLayout(chips, END_CHIPS_W).map((c) => c.x + c.w)) / 2} y={n.y + EVENT_RADIUS + 12 + (lines - 1) * 11 + 9} width={END_CHIPS_W} />
+          )}
+          {pick && selected && <rect {...eventBox(n)} rx={9} className="flow__ring" />}
         </g>
       );
     }
@@ -138,28 +221,34 @@ function Node({ node: n, icons, words, open, onOpen }: { node: FlowNode; icons: 
     case 'send': {
       const Icon = icons[n.id];
       const clickable = n.kind === 'send' && n.tip !== undefined;
+      const pick = n.selectable === true && onSelect !== undefined;
+      const area = chipArea(n.chips, n.w);
       const lines = n.label.length + n.sub.length;
-      const firstY = n.y + n.h / 2 - ((lines - 1) * 11) / 2 + 1;
+      const firstY = n.y + (n.h - area) / 2 - ((lines - 1) * 11) / 2 + 1;
+      const cls = `flow__task${clickable ? ' flow__task--clickable' : ''}${open ? ' flow__task--open' : ''}${pick ? ` flow__task--selectable${selected ? ' flow__task--selected' : ''}` : ''}`;
       return (
         <g
-          className={`flow__task${clickable ? ' flow__task--clickable' : ''}${open ? ' flow__task--open' : ''}`}
-          {...(clickable
-            ? {
-                role: 'button',
-                tabIndex: 0,
-                'aria-pressed': open,
-                'aria-label': words.openLabel ? words.openLabel(n.label.join(' ')) : n.label.join(' '),
-                onClick: () => onOpen(n.id),
-                onKeyDown: (e: KeyboardEvent) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onOpen(n.id);
-                  }
-                },
-              }
-            : {})}
+          className={cls}
+          {...(pick
+            ? buttonProps(n, selected, onSelect)
+            : clickable
+              ? {
+                  role: 'button',
+                  tabIndex: 0,
+                  'aria-pressed': open,
+                  'aria-label': words.openLabel ? words.openLabel(n.label.join(' ')) : n.label.join(' '),
+                  onClick: () => onOpen(n.id),
+                  onKeyDown: (e: KeyboardEvent) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onOpen(n.id);
+                    }
+                  },
+                }
+              : {})}
         >
-          <rect x={n.x} y={n.y} width={n.w} height={n.h} rx={9} className="flow__box" />
+          {n.pulse && <rect x={n.x} y={n.y} width={n.w} height={n.h} rx={9} className="flow__pulse" />}
+          <rect x={n.x} y={n.y} width={n.w} height={n.h} rx={9} className={`flow__box${n.look ? ` flow__box--${n.look}` : ''}`} />
           {Icon && <Icon x={n.x + 6} y={n.y + 6} width={12} height={12} className={`flow__icon${n.kind === 'send' ? ' flow__icon--send' : ''}`} aria-hidden />}
           {n.label.map((line, i) => (
             <text key={`l${i}`} x={n.x + n.w / 2 + 6} y={firstY + i * 12} textAnchor="middle" dominantBaseline="central" className="flow__label">
@@ -171,6 +260,8 @@ function Node({ node: n, icons, words, open, onOpen }: { node: FlowNode; icons: 
               {line}
             </text>
           ))}
+          <Chips chips={n.chips ?? []} x={n.x + 8} y={n.y + n.h - area} width={n.w - 16} />
+          {pick && selected && <rect x={n.x - 3} y={n.y - 3} width={n.w + 6} height={n.h + 6} rx={11} className="flow__ring" />}
         </g>
       );
     }

@@ -157,3 +157,160 @@
   overflow-wrap: anywhere;
   font-size: 14px;
 }
+
+/* ───────── Workflow diagrams (FD-45) ─────────
+   Everything below applies only to a node, an edge or a flow that sets one of the new fields, so the diagrams above
+   draw as they always did. Colours are theme tokens only; every animation stops under prefers-reduced-motion. */
+
+/* The three looks: this workflow's settings (light), code that is the same everywhere (dark), a person (amber). */
+.flow__box--setting {
+  fill: var(--surface);
+  stroke: var(--border);
+  stroke-width: 1.4;
+}
+.flow__box--shared {
+  fill: var(--surface-2);
+  stroke: var(--text);
+  stroke-width: 1.8;
+}
+.flow__box--person {
+  fill: var(--warning-50);
+  stroke: var(--warning);
+  stroke-width: 1.6;
+}
+.flow__event--setting {
+  fill: var(--accent-2-50);
+  stroke: var(--accent-2);
+}
+.flow__event--shared {
+  fill: var(--surface-2);
+}
+
+/* A node that can be selected: a button with a pointer, and a ring when it has focus or is the one selected. */
+.flow__task--selectable {
+  cursor: pointer;
+  outline: none;
+}
+.flow__task--selectable:hover .flow__box {
+  stroke: var(--accent);
+  stroke-width: 2.2;
+}
+.flow__task--selectable:focus-visible .flow__box {
+  stroke: var(--focus);
+  stroke-width: 3;
+}
+.flow__task--selectable:focus-visible .flow__hit {
+  stroke: var(--focus);
+  stroke-width: 2;
+}
+.flow__hit {
+  fill: transparent;
+  stroke: transparent;
+  pointer-events: all;
+}
+.flow__task--selectable:hover .flow__hit {
+  stroke: var(--accent);
+}
+.flow__ring {
+  fill: none;
+  stroke: var(--focus);
+  stroke-width: 2.5;
+  pointer-events: none;
+}
+
+/* The day ruler. */
+.flow__mark {
+  fill: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+/* Live counts. */
+.flow__chip {
+  fill: var(--surface-2);
+  stroke: var(--border);
+}
+.flow__chip-text {
+  fill: var(--muted);
+  font-size: 8.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.flow__chip--accent {
+  fill: var(--accent-50);
+  stroke: var(--accent);
+}
+.flow__chip-text--accent {
+  fill: var(--accent-text);
+}
+.flow__chip--warning {
+  fill: var(--warning-50);
+  stroke: var(--warning);
+}
+.flow__chip-text--warning {
+  fill: var(--warning);
+}
+.flow__chip--success {
+  fill: var(--success-50);
+  stroke: var(--success);
+}
+.flow__chip-text--success {
+  fill: var(--success);
+}
+.flow__chip--danger {
+  fill: var(--danger-50);
+  stroke: var(--danger);
+}
+.flow__chip-text--danger {
+  fill: var(--danger);
+}
+
+/* Motion: a soft ring every 2.4 s on a box with something due, and dashes marching along a busy edge (3, 2 or 1 s a
+   cycle for tiers 1, 2 and 3). */
+.flow__pulse {
+  fill: none;
+  stroke: var(--accent);
+  stroke-opacity: 0;
+  pointer-events: none;
+  animation: flow-pulse 2.4s ease-out infinite;
+}
+@keyframes flow-pulse {
+  0% {
+    stroke-opacity: 0.55;
+    stroke-width: 1;
+  }
+  70%,
+  100% {
+    stroke-opacity: 0;
+    stroke-width: 10;
+  }
+}
+.flow__edge--traffic {
+  stroke: var(--accent);
+  stroke-dasharray: 6 4;
+  animation: flow-march 3s linear infinite;
+}
+.flow__edge--t2 {
+  animation-duration: 2s;
+}
+.flow__edge--t3 {
+  animation-duration: 1s;
+}
+@keyframes flow-march {
+  to {
+    stroke-dashoffset: -10;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Nothing moves; a box with something due keeps a still ring, and a busy edge stays dashed. */
+  .flow__pulse {
+    animation: none;
+    stroke-opacity: 0.5;
+    stroke-width: 2.5;
+  }
+  .flow__edge--traffic {
+    animation: none;
+  }
+}

@@ -12,3 +12,4 @@ web/src/app/nav.test.ts merge=union
 server/src/workflows/audiences.ts merge=union
 server/src/workflows/seeds.ts merge=union
 server/src/workflows/engines.ts merge=union
+web/src/features/workflows/patterns.ts merge=union

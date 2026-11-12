@@ -13,9 +13,28 @@ export interface FlowInput {
   agent_message_template: string;
 }
 
+/** Which box a workflow node is drawn as: light (this workflow's settings), dark (code that is the same everywhere) or amber (a person). */
+export type NodeLook = 'setting' | 'shared' | 'person';
+
+/** A live count beside a box, in a tone the renderer maps to a token. */
+export interface FlowChip {
+  text: string;
+  tone: 'muted' | 'accent' | 'warning' | 'success' | 'danger';
+}
+
+/** What the workflow diagrams add to a node; every field is optional, and a diagram that sets none draws as it always did. */
+export interface NodeExtras {
+  look?: NodeLook;
+  chips?: FlowChip[];
+  /** a soft ring around the box: something is due */
+  pulse?: boolean;
+  /** the node can be selected, to see who is there */
+  selectable?: boolean;
+}
+
 export type FlowNode =
-  | { kind: 'start' | 'end'; id: string; x: number; y: number; label: string[]; tone?: 'won' | 'lost' }
-  | { kind: 'task' | 'send'; id: string; x: number; y: number; w: number; h: number; label: string[]; sub: string[]; tip?: string }
+  | ({ kind: 'start' | 'end'; id: string; x: number; y: number; label: string[]; tone?: 'won' | 'lost' } & NodeExtras)
+  | ({ kind: 'task' | 'send'; id: string; x: number; y: number; w: number; h: number; label: string[]; sub: string[]; tip?: string } & NodeExtras)
   | { kind: 'gateway'; id: string; x: number; y: number; label: string[]; labelSide: 'left' | 'right' }
   | { kind: 'boundary'; id: string; x: number; y: number; label: string[] }
   | { kind: 'subprocess'; id: string; x: number; y: number; w: number; h: number; title: string; rows: FlowRow[] };
@@ -31,6 +50,8 @@ export interface FlowEdge {
   id: string;
   points: [number, number][];
   label?: string;
+  /** the marching-dash speed, busiest 3; 0 or absent draws the edge still */
+  traffic?: 0 | 1 | 2 | 3;
 }
 
 export interface FlowLane {
@@ -48,10 +69,14 @@ export interface Flow {
   nodes: FlowNode[];
   edges: FlowEdge[];
   requiredCount: number;
+  /** the day ruler, in the gutter beside the lane labels: one mark at a y */
+  marks?: { y: number; text: string }[];
 }
 
 export const FLOW_WIDTH = 380;
 export const LANE_LABEL_W = 26;
+/** The day ruler's marks are right-aligned at this x, just inside the lane label gutter. */
+export const MARK_X = LANE_LABEL_W + 46;
 const TASK_H = 46;
 const MAIN_X = 150;
 const MAIN_W = 176;
@@ -86,6 +111,51 @@ export function wrap(text: string, maxWidth: number, fontSize: number, maxLines 
   kept[maxLines - 1] = `${last.slice(0, Math.max(0, perLine - 1))}…`;
   return kept;
 }
+
+// Chips are laid out left to right and wrap; the builder sizes a box from the same numbers the renderer draws with.
+export const CHIP_H = 15;
+export const CHIP_GAP = 4;
+export const CHIP_FONT = 8.5;
+
+export function chipWidth(text: string): number {
+  return Math.ceil(text.length * CHIP_FONT * 0.56) + 12;
+}
+
+/** Each chip's x (from the row's left edge), row and width, wrapping when the next one would pass `maxWidth`. */
+export function chipLayout(chips: FlowChip[], maxWidth: number): { chip: FlowChip; x: number; row: number; w: number }[] {
+  let x = 0;
+  let row = 0;
+  return chips.map((chip) => {
+    const w = chipWidth(chip.text);
+    if (x > 0 && x + w > maxWidth) {
+      x = 0;
+      row += 1;
+    }
+    const placed = { chip, x, row, w };
+    x += w + CHIP_GAP;
+    return placed;
+  });
+}
+
+/** The height the chips need in `maxWidth`: 0 for none. */
+export function chipsHeight(chips: FlowChip[] | undefined, maxWidth: number): number {
+  if (!chips || chips.length === 0) return 0;
+  const rows = Math.max(...chipLayout(chips, maxWidth).map((c) => c.row)) + 1;
+  return rows * CHIP_H + (rows - 1) * CHIP_GAP;
+}
+
+/** The strip a box gives its chips: the chips' rows and the padding under them; 0 when it has none. */
+export function chipArea(chips: FlowChip[] | undefined, boxWidth: number): number {
+  return chips && chips.length > 0 ? chipsHeight(chips, boxWidth - 16) + 8 : 0;
+}
+
+/** A box's height for `lines` lines of text and its chips: at least `min`, the height every plain box has. */
+export function boxHeight(lines: number, chips: FlowChip[] | undefined, boxWidth: number, min = 46): number {
+  return Math.max(min, lines * 12 + 14) + chipArea(chips, boxWidth);
+}
+
+/** Where a start event's chips begin: under its last line of text, which sits at the circle's centre and runs down. */
+export const eventChipsTop = (y: number, lines: number): number => y + (Math.max(lines, 1) - 1) * 11 + 11;
 
 export function truncate(text: string, max: number): string {
   const t = text.trim();
@@ -205,3 +275,25 @@ export const EVENT_RADIUS = EVENT_R;
 export const GATEWAY_RADIUS = GATE_R;
 export const SUBPROCESS_HEAD = SUB_HEAD;
 export const ROW_HEIGHT = ROW_H;
+
+/** The widths the chips of a start and of an end event wrap in, for the builder and the renderer alike. */
+export const EVENT_CHIPS_W = 300;
+export const END_CHIPS_W = 120;
+
+/** A start event's clickable extent: its circle, its lines of text and its chips, with a little around them. */
+export function eventBox(n: { x: number; y: number; label: string[]; chips?: FlowChip[] }): { x: number; y: number; w: number; h: number } {
+  const left = n.x - EVENT_R - 4;
+  const top = n.y - EVENT_R - 4;
+  const textLeft = n.x + EVENT_R + 6;
+  const chips = n.chips && n.chips.length > 0 ? chipLayout(n.chips, EVENT_CHIPS_W) : [];
+  const right = Math.max(textLeft + Math.max(0, ...n.label.map((l) => l.length)) * FONT.sub * 0.56, textLeft + Math.max(0, ...chips.map((c) => c.x + c.w))) + 4;
+  const textBottom = n.y + (Math.max(n.label.length, 1) - 1) * 11 + 8;
+  const bottom = Math.max(n.y + EVENT_R, textBottom, chips.length > 0 ? eventChipsTop(n.y, n.label.length) + chipsHeight(n.chips, EVENT_CHIPS_W) : 0) + 4;
+  return { x: left, y: top, w: right - left, h: bottom - top };
+}
+
+/** What a selectable node says to a screen reader: its words, then its counts. */
+export function nodeAriaLabel(n: { label: string[]; chips?: FlowChip[] }): string {
+  const words = n.label.join(' ');
+  return n.chips && n.chips.length > 0 ? `${words}. ${n.chips.map((c) => c.text).join(', ')}` : words;
+}

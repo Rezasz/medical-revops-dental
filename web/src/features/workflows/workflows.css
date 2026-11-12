@@ -1,0 +1,591 @@
+/* The Workflows pages (FD-45, design 05 Campaigns). Colours and type come from the tokens in styles.css and nothing
+   else. From 768px a cadence card has three columns and the diagram sits beside its drawer; below it a card is one
+   row and the drawer is a sheet. Every animation stops under prefers-reduced-motion. */
+
+.wf {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ───────── header ───────── */
+
+.wf-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.wf-head--list {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.wf-head__text {
+  min-width: 0;
+  max-width: 640px;
+}
+.wf-eyebrow {
+  margin: 0 0 6px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+.wf-heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.wf-accent {
+  color: var(--accent-text);
+}
+.wf-lead {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.wf-head__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.wf-head__updated {
+  margin: 0;
+}
+@media (max-width: 767px) {
+  .wf-heading {
+    font-size: 1.6rem;
+  }
+}
+
+/* "● Live" pulses in the success colour while the workflow is on; "Off" is muted. */
+.wf-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  background: var(--bg);
+}
+.wf-pill--live {
+  color: var(--success);
+  background: var(--success-50);
+  border-color: var(--success);
+}
+.wf-pill__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--success);
+  animation: wf-live 2.4s ease-out infinite;
+}
+@keyframes wf-live {
+  0% {
+    box-shadow: 0 0 0 0 var(--success);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+
+/* ───────── the list ───────── */
+
+.wf-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wf-card {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.wf-card--off .wf-card__name,
+.wf-card--off .wf-stat__value,
+.wf-card--off .wf-card__preview {
+  color: var(--muted);
+}
+.wf-card__main {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(170px, 1fr) minmax(0, 1.4fr) auto;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.wf-card__main:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+  border-radius: var(--radius-sm);
+}
+.wf-card__id {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.wf-card__name {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.wf-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.wf-audience {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--muted);
+  background: var(--surface);
+}
+.wf-audience__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-2);
+}
+.wf-card__schedule {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--muted);
+}
+.wf-card__banner {
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.wf-card__preview {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.wf-card__preview-empty {
+  color: var(--muted);
+}
+.wf-card__results {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.wf-stats {
+  display: flex;
+  gap: 18px;
+}
+.wf-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 44px;
+}
+.wf-stat__value {
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.wf-stat__label {
+  font-size: 0.68rem;
+  color: var(--muted);
+}
+.wf-stat--accent .wf-stat__value {
+  color: var(--accent-2-text);
+}
+.wf-waiting {
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--warning);
+  background: var(--warning-50);
+  color: var(--warning);
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.wf-card__switch {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-width: 44px;
+  justify-content: flex-end;
+}
+.wf-status {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.wf-status--on {
+  color: var(--success);
+}
+
+/* Below 768px: the name, the status and the three results in one row. */
+.wf-card--narrow {
+  align-items: center;
+}
+.wf-card--narrow .wf-card__main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.wf-card__line {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.wf-card__line-accent {
+  color: var(--accent-2-text);
+  font-weight: 600;
+}
+.wf-card--plain {
+  flex-direction: column;
+  gap: 4px;
+}
+.wf-footnote {
+  margin: 0;
+}
+
+.wf-triage {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.wf-triage__lead {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+}
+.wf-triage__line {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* ───────── a workflow's page ───────── */
+
+.wf-strip {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.wf-strip__cells {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 28px;
+}
+.wf-strip__cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.wf-strip__label {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.wf-strip__value {
+  font-family: var(--font-mono);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.wf-strip__conv {
+  min-height: 1.2em;
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+.wf-strip__bar {
+  display: block;
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 2px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.wf-strip__fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: width 400ms ease;
+}
+.wf-strip__cell:last-child .wf-strip__fill {
+  background: var(--accent-2);
+}
+.wf-strip__by {
+  margin: 12px 0 0;
+  font-size: 0.82rem;
+}
+.wf-refresh {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+}
+.wf-refresh__problem {
+  color: var(--warning);
+  font-weight: 600;
+}
+@media (max-width: 767px) {
+  /* The strip's numbers two by two. */
+  .wf-strip__cells {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wf-strip__value {
+    font-size: 1.6rem;
+  }
+}
+
+.wf-panel {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.wf-panel__title {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-size: 1rem;
+}
+
+/* ───────── the diagram and its drawer ───────── */
+
+.wf-diagram {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.wf-diagram--open {
+  grid-template-columns: minmax(0, 1fr) 360px;
+}
+.wf-diagram__svg {
+  min-width: 0;
+}
+.wf-drawer {
+  position: sticky;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.wf-drawer__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wf-drawer__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+.wf-drawer__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+.wf-drawer__line {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+.wf-drawer__left {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 0.82rem;
+}
+.wf-drawer__heading {
+  margin: 4px 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.wf-runs {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wf-run {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.wf-run:first-child {
+  border-top: 0;
+}
+.wf-run__name {
+  grid-column: 1 / -1;
+  font-weight: 700;
+  color: var(--accent-text);
+  overflow-wrap: anywhere;
+}
+.wf-run__text {
+  font-size: 0.82rem;
+  color: var(--text);
+}
+.wf-run__when {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+@media (max-width: 767px) {
+  .wf-diagram--open {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ───────── the switch dialog ───────── */
+
+.wf-switch {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.wf-switch__line {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.wf-switch__heading {
+  margin: 6px 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.wf-switch__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+.wf-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.wf-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  font-size: 0.82rem;
+}
+.wf-row:first-child {
+  border-top: 0;
+}
+.wf-row__who {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.wf-row__step,
+.wf-row__channel {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+.wf-row__text {
+  grid-column: 1 / -1;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.wf-row--skipped .wf-row__text {
+  color: var(--warning);
+  font-style: italic;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wf-pill__dot {
+    animation: none;
+  }
+  .wf-strip__fill {
+    transition: none;
+  }
+}
