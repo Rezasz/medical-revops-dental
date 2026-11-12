@@ -68,6 +68,8 @@ export const ADMIN_ONLY: readonly ApiRoute[] = [
   'POST /api/knowledge/:id/reviewed',
   'DELETE /api/knowledge/:id',
   'PUT /api/guardrails/:id',
+  'PUT /api/assistant/settings',
+  'PUT /api/practice/profile',
   'POST /api/scenarios',
   'PUT /api/scenarios/:key',
   'DELETE /api/scenarios/:key',
@@ -142,6 +144,9 @@ export const ANY_USER: readonly ApiRoute[] = [
   'POST /api/knowledge/search',
   'GET /api/guardrails',
   'POST /api/guardrails/try',
+  'GET /api/assistant/settings',
+  'GET /api/practice/profile',
+  'GET /api/assistant/setup-score',
   'GET /api/scenarios',
   'GET /api/scenarios/actions',
 ];

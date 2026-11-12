@@ -1,0 +1,503 @@
+/* The Setup page (FD-40, design 23). Colours and type come from the tokens in styles.css and nothing else. From 768px a
+   section is a step card: its number and purpose on the left, its fields on the right; below it, one column with the
+   score card first. */
+
+.su {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ───────── header ───────── */
+
+.su-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.su-head__text {
+  min-width: 0;
+  max-width: 640px;
+}
+.su-eyebrow {
+  margin: 0 0 6px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+.su-heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.su-heading__accent {
+  color: var(--accent-text);
+}
+.su-lead {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+/* ───────── the score card ───────── */
+
+.su-score {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.su-score__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+}
+.su-score__number {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  font-family: var(--font-display);
+}
+.su-score__value {
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.su-score__max {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.su-tone--success {
+  color: var(--success);
+}
+.su-tone--warning {
+  color: var(--warning);
+}
+.su-tone--danger {
+  color: var(--danger);
+}
+.su-bar {
+  flex: 1 1 200px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.su-bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+.su-bar__fill--success {
+  background: var(--success);
+}
+.su-bar__fill--warning {
+  background: var(--warning);
+}
+.su-bar__fill--danger {
+  background: var(--danger);
+}
+.su-score__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.su-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.su-check {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.su-check:first-child {
+  border-top: 0;
+}
+.su-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border: 1.5px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+}
+.su-box--done {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.su-check__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.su-check__label {
+  font-weight: 700;
+  color: var(--text);
+}
+.su-check__detail {
+  font-size: 0.82rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.su-fix {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+  padding-top: 3px;
+}
+.su-fix:hover {
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+.su-fix:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.su-done summary {
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 6px 0;
+}
+.su-done[open] summary {
+  margin-bottom: 4px;
+}
+.su-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+/* ───────── a step card ───────── */
+
+.su-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px 28px;
+  scroll-margin-top: 76px;
+}
+@media (min-width: 768px) {
+  .su-section {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+}
+.su-section__lead {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.su-step {
+  display: inline-flex;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--accent-50);
+  color: var(--accent-text);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.su-section__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.su-section__sub {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+.su-section__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.su-section fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.su-section legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+.su-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.su-save .notice {
+  flex: 1 1 240px;
+}
+.su-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+@media (min-width: 600px) {
+  .su-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .su-grid--3 {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+/* ───────── guidelines ───────── */
+
+.su-guidelines__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.su-guideline {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+}
+.su-guideline__n {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--muted);
+  text-align: right;
+}
+.su-guideline__tools {
+  display: inline-flex;
+  gap: 4px;
+}
+.su-guideline__error {
+  grid-column: 2 / -1;
+}
+.su-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+.su-icon:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.su-icon:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.su-icon:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ───────── greetings and their previews ───────── */
+
+.su-greeting {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.su-counter {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+.su-preview {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.su-bubble {
+  margin: 0;
+  max-width: 85%;
+  padding: 8px 12px;
+  border-radius: 16px 16px 16px 4px;
+  background: var(--accent-50);
+  color: var(--text);
+  font-size: 0.9rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.su-widget {
+  padding: 0;
+  overflow: hidden;
+}
+.su-widget__bar {
+  padding: 8px 12px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.su-widget__msg {
+  margin: 10px 12px;
+  max-width: 85%;
+  padding: 8px 12px;
+  border-radius: 14px 14px 14px 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 0.9rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* ───────── languages ───────── */
+
+.su-langs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ───────── hours and holidays ───────── */
+
+.su-day {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+.su-day:first-of-type {
+  border-top: 0;
+}
+.su-day__name {
+  flex: 0 0 96px;
+  font-weight: 700;
+  color: var(--text);
+}
+.su-day__times {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.su-day__error {
+  flex: 1 0 100%;
+}
+.su-time {
+  width: auto;
+  min-width: 104px;
+  min-height: 40px;
+  padding: 6px 10px;
+}
+.su-holidays__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.su-holiday {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--text);
+}
+.su-holiday--past {
+  color: var(--muted);
+  background: var(--surface-2);
+  opacity: 0.7;
+}
+.su-holiday .su-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+}
+.su-holidays__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.su-date {
+  width: auto;
+  min-width: 170px;
+}
+
+/* ───────── narrow phones ───────── */
+
+.su-guidelines > .btn {
+  align-self: flex-start;
+}
+@media (max-width: 519px) {
+  /* The three tools drop under the guideline, so its text keeps the row; a fix link drops under its check. */
+  .su-guideline {
+    grid-template-columns: 22px minmax(0, 1fr);
+  }
+  .su-guideline__tools {
+    grid-column: 2;
+    justify-self: end;
+  }
+  .su-check {
+    grid-template-columns: 20px minmax(0, 1fr);
+  }
+  .su-fix {
+    grid-column: 2;
+    white-space: normal;
+    padding-top: 0;
+  }
+}

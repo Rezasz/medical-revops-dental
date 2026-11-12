@@ -30,6 +30,7 @@ export * from './contracts/suites.js';
 export * from './contracts/knowledge.js';
 export * from './contracts/routing.js';
 export * from './contracts/guardrails.js';
+export * from './contracts/setup.js';
 export * from './contracts/scenarios.js';
 export * from './contracts/macros.js';
 
@@ -60,6 +61,7 @@ import { SUITES_ROUTES, type SuitesApi } from './contracts/suites.js';
 import { KNOWLEDGE_ROUTES, type KnowledgeApi } from './contracts/knowledge.js';
 import { ROUTING_ROUTES, type RoutingApi } from './contracts/routing.js';
 import { GUARDRAILS_ROUTES, type GuardrailsApi } from './contracts/guardrails.js';
+import { SETUP_ROUTES, type SetupApi } from './contracts/setup.js';
 import { SCENARIOS_ROUTES, type ScenariosApi } from './contracts/scenarios.js';
 import { MACROS_ROUTES, type MacrosApi } from './contracts/macros.js';
 
@@ -97,6 +99,7 @@ export interface Api extends
   KnowledgeApi,
   RoutingApi,
   GuardrailsApi,
+  SetupApi,
   ScenariosApi,
   MacrosApi,
   EmptyApi {}
@@ -132,6 +135,7 @@ export const API_ROUTES = [
   ...KNOWLEDGE_ROUTES,
   ...ROUTING_ROUTES,
   ...GUARDRAILS_ROUTES,
+  ...SETUP_ROUTES,
   ...SCENARIOS_ROUTES,
   ...MACROS_ROUTES,
 ] as const satisfies readonly ApiRoute[];
