@@ -2,6 +2,32 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-12 04:30
+From HANDOFF at PM consult 27 (its decisions and follow-ups replace these):
+- 2026-11-12 03:01 · PM consult 26 (`consult-26.md`; plan `5f02df9`): the wave In flight holds, its std stages
+  on sonnet high (full line: archive, "Moved 2026-11-12 03:50").
+- 2026-11-12 03:59 · Ruling (orchestrator) on FD-93's question (`.agents/FD-93/question-1.md`): the five replies
+  code now flags (items 1, 13, F2) leave FD-30's classifier-backstop list in `engine.test.ts`, in a test-only
+  commit, each kept as a flagged input in FD-93's tests. Item 6's edge: a word starting the line after the name
+  is a signature line, so "Best,\nDana\nSent from my iPhone" stays a sign-off (guard test). If wrong: the SEC
+  review or consult 27 reverts it in one commit.
+- 2026-11-12 04:23 · Ruling (orchestrator) on FD-40's red gate: its setup score's channels check reads the store
+  as `routes/inbox.ts`'s `whatsappOffered` does (an enabled channel integration of that role; WhatsApp only with
+  the business session linked), not the registry, since `gate/scan.test.ts` lets only the gate ask for a
+  provider. Not taken: allow-listing `setupScore.ts` in the scan (weakens it) or a registry member (ten fakes,
+  FD-44's files). If wrong: consult 27 reverses it.
+- 2026-11-11 · FD-42's review minors m2-m4 (`.agents/FD-42/review.md`; detail in the archive, "Moved 2026-11-11
+  19:26"): FD-105, the next task on `suites/`, else FD-89.
+- 2026-11-12 · FD-38's review minors (`.agents/FD-38/review.md`): M1 (a sign-off's span on an earlier copy of
+  the name) and M3 ("goes to Front Office" only with no scenario) for PM consult 27; M2's ready test
+  (`review-scratch/`) with the next task on guardrails or `messages.ts`.
+- 2026-11-12 · FD-94's follow-ups (detail: archive, "Moved 2026-11-12 03:59"): review minors f1-f3 for PM
+  consult 27; `readablePhone`'s private copies move to `lib/phone.ts` at each file's next edit, else FD-89; the
+  `macros` table goes into `RESET_TABLES` or `KEEP_TABLES` with FD-85 and FD-87.
+- 2026-11-12 · FD-39's review minors (`.agents/FD-39/review.md`): M1 a PUT with no change resets `reviewed_at`
+  with no audit row, and M2 `REVIEW_EVERY_DAYS` is unused: the next task on `server/src/knowledge/`, else FD-89.
+  M3 (one title fills all three passages): PM consult 27. FD-39's M4 and FD-41's m3 ride in FD-37's dispatch.
+
 ## Moved 2026-11-12 04:23
 From HANDOFF (Merged's 2026-11-11 line, FD-41's and FD-39's follow-ups as they stood, two older decision lines):
   - 2026-11-11: FD-113 `82c6b13`, FD-114 `1e76553` (its merge-in gate is full gate 21), FD-115 `e9319af`; counts
