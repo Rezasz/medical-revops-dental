@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M4 (workflows) under way; M3b done; M3a's manual run waits on the LLM key
-next: FD-46, FD-48, FD-49, FD-118 implement ‖ FD-120 review
+next: FD-120's close gate ‖ FD-49, FD-121 implement ‖ FD-46, FD-48, FD-118 review ‖ PM consult 32
 tests: main 4d3c57a green (full gate 39 on 6ba7ccd, FD-57's close, the same code tree) · server 1829 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 328
-updated: 2026-11-12 22:16 +04
+updated: 2026-11-12 22:30 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -29,25 +29,29 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 `<stage>-handback.md`; the implement stage drops the prefix.
 - **Main is green: full gate 39 passed at 22:16** on `6ba7ccd`, FD-57's close, whose code tree main `4d3c57a` has
   (server 1829 passed | 3 todo, tests 8, web 328).
-- **The weekly usage limit stopped every agent at 07:32** (each one's work kept in its worktree and transcript). The
-  user said "continue" at 21:25; each resumed by SendMessage from where it stopped (Decisions 21:25).
-- **In flight** (5 slots: FD-46 and FD-49 implementing; FD-48's, FD-118's and FD-120's reviews):
+- **In flight** (5 slots: FD-49 and FD-121 implementing; FD-46's, FD-48's and FD-118's reviews; FD-120 closing):
   - **FD-48** (Play the night): DONE 22:20 at `27785dc` (`report.md`; gate green before its last two edits; tests
     after code in steps 3-5); review from 22:21 (reviewer, opus, high; `acaa689eb33a4bf5d`) at the tip, no merge.
   - **FD-118** (exception card, form, diagram): DONE 22:21 at `90620b7` (`report.md`; consult 31's rulings in; gate
     green on its 2nd run); review from 22:21 (reviewer, sonnet, high; `a276be7e779c929c0`) at the tip, no merge.
-  - **FD-46** (cadence editor, runs view; `a048c1f0d707853d6`) and **FD-120** (one run per patient per tick):
-    implementer, sonnet, high, from `a96025d` at 21:49 → `report.md`. FD-120 DONE 21:59 (`a5a1018`, gate green);
-    review from 22:01 (reviewer, sonnet, high; `ad0cf9757b6691a96`) at the tip, no merge.
+  **FD-46** (cadence editor, runs view): DONE 22:26 at `0c45f4b` (`report.md`; gate green; its question → consult
+    32); review from 22:30 (reviewer, sonnet, high; `a53fb7f2bbab49c63`) at the tip, no merge.
+  - **FD-120** (one run per patient per tick): review APPROVED 22:23 at `a5a1018` (5/5 plants; m1 a follow-up); main
+    merged in at `59412f5`; close gate from 22:26 → full gate 40.
   - **FD-49** (treatment follow-up with reasons): implementer, sonnet, high, from `0ad9b7e` at 22:15;
     `aa8f10df84085674e` → `report.md`.
+  **FD-121** (waitlist: entries every round, explicit answers, crashed claims, the first sweep): implementer, sonnet,
+    high, from `3b74739` at 22:26 (`a77709b85e437c70e`) → `report.md`.
+  **PM consult 32** from 22:30 (gp, opus, xhigh; `abfed01908863390f`; trigger: FD-46's question, consult 31's ruling
+    12): early rulings → `consult-32-early.md` (FD-46's `reply_scenario`, FD-48's note 2), then `consult-32.md`.
   - **Queue** (consult 31; briefs in `.agents/FD-<n>/`): a running stage's next first; then the critical path when
-    ready: FD-51 (after FD-46, FD-118) > FD-58 (after FD-48, FD-51, FD-57) > FD-59 (after FD-58) > FD-60 (SEC; after
-    FD-59, FD-121) > FD-62 (after all of M4); then FD-121 > FD-55 > FD-52 (after FD-51, FD-49) > FD-56.
+    ready: FD-51 (after FD-46, FD-118) > FD-58 (after FD-48, FD-51) > FD-59 (after FD-58) > FD-60 (SEC; after FD-59,
+    FD-121) > FD-62 (after all of M4); then FD-55 > FD-52 (after FD-51, FD-49) > FD-56.
   - Watchdog `b6vms9nyc` (21:28, cap 5 h: restart at 02:28): `bash .agents/watchdog.sh` wakes on a 45-minute
-    stall of a task in `.agents/watch.list` (`50`, `61`, `48`, `57`, `118`, `46`, `120`); edit it as tasks move.
+    stall of a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
-- **Next:** each hand-back → its review (FD-48's on opus) or its close; consult 31's final → FD-59, FD-60, FD-62.
+- **Next:** FD-120's close → squash (merge 2 of consult 31's 4); each hand-back → its review or its close; consult
+  32's early rulings → FD-46 and FD-48.
 - PM consults 1–31: `.agents/PM/consult-N.md`. Plan amendments: `git log --oneline -- docs/superpowers/plans/`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
   The orchestrator's quick and full gates do too.
@@ -55,15 +59,11 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 A fresh PM rules on each consult trigger in its charter (`.agents/PM/charter.md`, narrowed 2026-11-11 18:56),
 reading the charter, `state.md`, `decisions.md` and the last consult file.
 
-- **Merged.** Each merged task is done in Tasks, and its merge commit's body has its report and gate. Earlier
-  merges: archive, the "Moved" sections of 2026-11-11 01:46 and 2026-11-12 04:23, 05:55 and 06:34.
-  - 2026-11-12, each on its close gate, which stands as that full gate: FD-43 `e2af120` (05:53; 29), FD-44
-    `35ed146` (05:59; 30, SEC), FD-117 `be69e5d` (06:25; 31), FD-47 `1af0c72` (06:52; 32), FD-45 `c59c67c`
-    (07:10; 33), the union and `.gitignore` chores and consult 29's plan amendments (`cb56174`), FD-54 `73c5618`
-    (07:27; 34), FD-93 `dd55831` (21:27; 35, SEC), FD-119 `c4a3df5`
-    (21:45; 36, SEC), consult 30's plan amendments (`a96025d`), FD-50 `2650251` (21:56; 37), FD-61
-    `256ecec` (22:07; 38), consult 31's plan amendments (`0ad9b7e`),
-    FD-57 `4d3c57a` (22:16; 39).
+- **Merged.** Each merged task is done in Tasks, and its merge commit's body has its report and gate. Earlier merges:
+  archive, the "Moved" sections of 2026-11-11 01:46 and 2026-11-12 04:23, 05:55, 06:34 and 22:30.
+  - 2026-11-12, each on its close gate, which stands as that full gate: consult 30's plan amendments (`a96025d`),
+    FD-50 `2650251` (21:56; 37), FD-61 `256ecec` (22:07; 38), consult 31's plan amendments (`0ad9b7e`), FD-57
+    `4d3c57a` (22:16; 39).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -168,11 +168,11 @@ speed, suite speed).
 | FD-118 | Exception card, action form and workflow diagram (FD-54's web half) | review | 2026-11-12 07:28 | |
 | FD-119 | Workflow keys with no free text; an opted-out channel falls to the other | done | 2026-11-12 06:00 | 2026-11-12 21:45 |
 | FD-120 | Enrolment admits one run per patient per workflow in a tick; FD-93's two test titles | review | 2026-11-12 21:49 | |
-| FD-121 | Waitlist: approved entries every round, explicit answers after the practice spoke, crashed claims, the first sweep | todo | | |
+| FD-121 | Waitlist: approved entries every round, explicit answers after the practice spoke, crashed claims, the first sweep | active | 2026-11-12 22:26 | |
 | FD-94 | Macros | done | 2026-11-12 03:14 | 2026-11-12 03:57 |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | done | 2026-11-12 03:37 | 2026-11-12 05:59 |
 | FD-45 | Workflows pages with live diagrams | done | 2026-11-12 06:00 | 2026-11-12 07:10 |
-| FD-46 | Cadence editor (blank or copy, code-defined audiences) and runs view | active | 2026-11-12 21:49 | |
+| FD-46 | Cadence editor (blank or copy, code-defined audiences) and runs view | review | 2026-11-12 21:49 | |
 | FD-47 | Recall workflow (call steps fall back to SMS) | done | 2026-11-12 06:00 | 2026-11-12 06:52 |
 | FD-48 | Play the night | review | 2026-11-12 07:28 | |
 | FD-49 | Treatment follow-up with reasons | active | 2026-11-12 22:14 | |
@@ -236,6 +236,8 @@ speed, suite speed).
   kind). A proposals list on the Assistant proposals workflow page (`GET /api/ask/proposals` ships with FD-60):
   FD-89. FD-31's three carried notes (entries every round, the "ok" rule, stale claims) and the first-sweep gap
   are FD-121's now, not FD-60's.
+- 2026-11-12 · FD-120's review m1: no committed test for two conversations of one patient, nor for `in_other_run` in
+  the preview and the live view beside the tick (a minors batch, else FD-89).
 
 ## Needs you
 - [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and

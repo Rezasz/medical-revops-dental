@@ -15,6 +15,15 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-12 22:30
+From HANDOFF's Resume here (finished work):
+- **The weekly usage limit stopped every agent at 07:32** (each one's work kept in its worktree and transcript). The
+  user said "continue" at 21:25; each resumed by SendMessage from where it stopped (Decisions 21:25).
+- Merged on 2026-11-12, each on its close gate, which stands as that full gate: FD-43 `e2af120` (05:53; 29), FD-44
+  `35ed146` (05:59; 30, SEC), FD-117 `be69e5d` (06:25; 31), FD-47 `1af0c72` (06:52; 32), FD-45 `c59c67c` (07:10; 33),
+  the union and `.gitignore` chores and consult 29's plan amendments (`cb56174`), FD-54 `73c5618` (07:27; 34), FD-93
+  `dd55831` (21:27; 35, SEC), FD-119 `c4a3df5` (21:45; 36, SEC).
+
 ## Moved 2026-11-12 22:15
 From HANDOFF's Decisions (settled; consult 31's pointer line stays there):
 - 2026-11-12 21:45 · Ruling (orchestrator): FD-119's tip gate at `093a117` stands as its close gate, full gate 36
