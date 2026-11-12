@@ -129,6 +129,11 @@ connects to the mock Dentrix and the mock SMS provider. It logs `connectors_seed
 seconds later it logs `crm sync` with `"ok":true`: the practice's patients are in, and the Patients page has them. If
 it stops with `Invalid environment`, it names each variable that is missing or wrong.
 
+Recall is on in an Atlantic install and outreach is not paused at first boot, so inside the send window the scheduler
+(a tick every 30 s, `TICK_INTERVAL_MS` in `workflows/scheduler.ts`) texts recall-due patients. Right after you sign in
+(§4), pause outreach: `POST /api/gate/outreach/pause` as an admin. The three moments are replies, so they still go out.
+Pick moment 1's patient (§7) from those whose simulator thread holds no recall text.
+
 Find your computer's address on the Wi-Fi, for example `192.168.1.20`:
 
 - macOS: `ipconfig getifaddr en0`;
@@ -264,7 +269,8 @@ Watch the phone's thread, the appointment book, and the staff app's **Today**.
   conversation. Turn it back on from the same menu (**Turn on**), or use a different patient.
 - **The kill switch.** "Pause all outreach" stops only proactive messages: reminders and waitlist offers. Demo 1's
   answers are replies, so they still go out. There is no page for it yet. An admin reads and changes it through
-  `GET /api/gate` and `POST /api/gate/outreach/resume`.
+  `GET /api/gate`, `POST /api/gate/outreach/pause` and `POST /api/gate/outreach/resume`. Pause it right after signing
+  in: Recall is on and a fresh install is not paused.
 - **A WhatsApp number is not on the demo allowlist.** With fictional data, the app sends WhatsApp only to numbers on
   the demo allowlist. It drops WhatsApp messages from any other number and only counts them. Demo 1 uses SMS, which has
   no allowlist. For WhatsApp, an admin adds the phone with `POST /api/gate/demo-allowlist`.

@@ -40,9 +40,10 @@ const capsRaw = (db: TmpDb['db']): string | undefined =>
 describe('workflow store', () => {
   it('the registries are lists, CADENCE_PRIORITY is the gate order without waitlist_offer', () => {
     expect(CADENCE_PRIORITY).toEqual(OUTREACH_PRIORITIES.filter((p) => p !== 'waitlist_offer'));
-    expect(AUDIENCES).toEqual([]);
-    expect(WORKFLOW_SEEDS).toEqual([]);
-    expect(PATTERN_ENGINES.map((e) => e.pattern)).toEqual(['cadence']);
+    // Union-merged lists that later tasks each add a line to: pin their shape, never their length.
+    const lists = [AUDIENCES.map((a) => a.key), WORKFLOW_SEEDS.map((s) => s.key), PATTERN_ENGINES.map((e) => e.pattern)];
+    for (const keys of lists) expect(new Set(keys).size).toBe(keys.length);
+    expect(PATTERN_ENGINES.map((e) => e.pattern)).toContain('cadence');
   });
 
   it('seeds each absent key once, on only under atlantic, never over an edit; an invalid seed is skipped by key and codes', () => {

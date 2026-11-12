@@ -4,7 +4,6 @@
 // outbound guardrails, so no amount, diagnosis or "I'm {human_name}" can be saved. Every issue is listed with its path,
 // so one 400 names them all. Issues carry paths, codes and field names, never a value.
 
-import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 import type { z } from 'zod';
 import type { GuardrailId } from '../assistant/guardrails/cards.js';
 import { detectOutbound, type OutboundKey } from '../assistant/guardrails/detect.js';
@@ -12,6 +11,7 @@ import { getScenario } from '../assistant/scenarios.js';
 import { getAssistantSettings, humanFirstName } from '../assistant/settings.js';
 import { TEMPLATE_FIELDS, type CadenceSettings, type CadenceStep, type SettingsIssue } from '../contracts.js';
 import type { Db } from '../db/core.js';
+import { readablePhone } from '../lib/phone.js';
 import { fillTemplate } from '../lib/template.js';
 import { getPracticeProfile } from '../practice/profile.js';
 import { offsetOf } from './plan.js';
@@ -33,16 +33,6 @@ export function zodIssues(error: z.ZodError, prefix: readonly PropertyKey[] = []
     path: pathOf([...prefix, ...i.path]) || 'settings',
     code: i.code === 'too_small' || i.code === 'too_big' ? 'out_of_range' : 'invalid',
   }));
-}
-
-/**
- * The practice's phone as a patient reads it: (602) 555-0100 at home, +44 20 … abroad. A private copy of
- * gate/optOut.ts's; its home is lib/phone.ts's readablePhone (FD-94), where a follow-up moves it.
- */
-function readablePhone(e164: string): string {
-  const parsed = parsePhoneNumberFromString(e164);
-  if (!parsed) return e164;
-  return parsed.countryCallingCode === '1' ? parsed.formatNational() : parsed.formatInternational();
 }
 
 /** The shared fields' values for a send or a sample: the practice's name and phone, and the human contact's first name. */
