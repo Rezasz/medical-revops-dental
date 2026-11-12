@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M4 (workflows) under way; M3b done; M3a's manual run waits on the LLM key
-next: FD-46 close (gate 42) → FD-51 ‖ FD-48 close (43) → FD-58 ‖ FD-121 close (44) ‖ FD-56 implement ‖ FD-49, FD-55 review
-tests: main fabc897 green (full gate 41 on f53bd0a, FD-118's close, the same code tree) · server 1834 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 421
-updated: 2026-11-12 23:25 +04
+next: FD-51, FD-56 implement ‖ FD-49, FD-55 review ‖ FD-48 close (gate 43) → FD-58 ‖ FD-121 close (44)
+tests: main 618636a green (full gate 42 on ecd2eaa, FD-46's close, the same code tree) · server 1841 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 514
+updated: 2026-11-12 23:45 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -27,16 +27,14 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
 `<stage>-handback.md`; the implement stage drops the prefix.
-- **Main is green: full gate 41 passed at 22:52** on `f53bd0a`, FD-118's close, whose code tree main `fabc897` has
-  (server 1834 passed | 3 todo, tests 8, web 421).
-- **In flight** (5 slots: FD-56 implementing; FD-49's and FD-55's reviews; FD-51's at FD-46's merge, FD-58's at FD-48's):
+- **Main is green: full gate 42 passed at 23:37** on `ecd2eaa`, FD-46's close, whose code tree main `618636a` has
+  (server 1841 passed | 3 todo, tests 8, web 514).
+- **In flight** (5 slots: FD-51, FD-56 implementing; FD-49's and FD-55's reviews; FD-58's at FD-48's merge):
   - **FD-48** (Play the night): CHANGES REQUIRED 22:52 (20/21 plants); Fix 1 done 23:12 (2 commits to `b9c6d76`, each
-    red first; gate server 1744 | 3 todo, tests 8, web 340; the night's counts unchanged). Closing after FD-46: all
-    five close plants caught (`close-plants.txt`); then main merged in and the close gate (full gate 43).
-  - **FD-46** (cadence editor, runs view): CHANGES REQUIRED 23:01; fix 1 done 23:10 (4 commits to `ccb5173`, red
-    first, gate green); consult 32's reply_scenario plant caught; F4 read as the whole goal line → consult 34.
-    Closing: main merged in at `930af98`; close gate run 1 failed on web typecheck (FD-118's fixture and card test
-    built the old summary and context), fixed at `1250eda`; run 2 (full gate 42) from 23:22.
+    red first). All five close plants caught (`close-plants.txt`). Main merged in at `36591f8` (23:40; `tabs.test.ts`
+    took main's side, which adds FD-46's Runs test); close gate 43 from 23:41 → `close-gate.log`; then FD-58.
+  - **FD-51** (report engine and the morning huddle; critical path): implementer, sonnet, high, from `618636a` at
+    23:38 → `report.md`.
   - **FD-49** (treatment follow-up with reasons): DONE 23:17 (10 commits to `8440e72`; gate server 1857 | 3 todo,
     tests 8, web 339). Its engine questions (a reply's quiet period outlasts a short deferral) → the review, then the
     PM. Review from 23:20: reviewer, sonnet, high (`a0ff9ddce7d9fe184`) → `review.md`.
@@ -66,7 +64,8 @@ reading the charter, `state.md`, `decisions.md` and the last consult file.
 - **Merged.** Each merged task is done in Tasks, and its merge commit's body has its report and gate. Earlier merges:
   archive, the "Moved" sections of 2026-11-11 01:46 and 2026-11-12 04:23, 05:55, 06:34, 22:30 and 23:17.
   - 2026-11-12, each on its close gate, which stands as that full gate: consult 31's plan amendments (`0ad9b7e`),
-    FD-57 `4d3c57a` (22:16; 39), FD-120 `85c2c98` (22:35; 40), FD-118 `fabc897` (22:53; 41).
+    FD-57 `4d3c57a` (22:16; 39), FD-120 `85c2c98` (22:35; 40), FD-118 `fabc897` (22:53; 41), FD-46 `618636a` (23:37;
+    42: its merge broke two of main's tests that pinned FD-46's old shapes, fixed test-only).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -83,7 +82,7 @@ Next steps:
    FD-83, FD-85 and FD-87 at once); more: archive, "Moved 2026-11-11 10:55".
 6. Articles (refresh only when the user asks; procedure: archive, "Moved 2026-11-10 22:47" and "Moved 2026-11-11
    19:02"): the mockup https://claude.ai/artifact/VGyLSmFnexcccrqCihRxmh, the progress article
-   https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (data at 2026-11-11 16:40), and the prospect storyboard
+   https://claude.ai/artifact/2CWwpzXf7LdZhBaTHt4bzW (data at 2026-11-12 23:41), and the prospect storyboard
    https://claude.ai/artifact/XL41tNhaRLLRsFTLcCfQCS (2026-11-12 03:30; 35 artboards, fictional names, private
    until shared).
 
@@ -176,12 +175,12 @@ speed, suite speed).
 | FD-94 | Macros | done | 2026-11-12 03:14 | 2026-11-12 03:57 |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | done | 2026-11-12 03:37 | 2026-11-12 05:59 |
 | FD-45 | Workflows pages with live diagrams | done | 2026-11-12 06:00 | 2026-11-12 07:10 |
-| FD-46 | Cadence editor (blank or copy, code-defined audiences) and runs view | fix | 2026-11-12 21:49 | |
+| FD-46 | Cadence editor (blank or copy, code-defined audiences) and runs view | done | 2026-11-12 21:49 | 2026-11-12 23:37 |
 | FD-47 | Recall workflow (call steps fall back to SMS) | done | 2026-11-12 06:00 | 2026-11-12 06:52 |
 | FD-48 | Play the night | fix | 2026-11-12 07:28 | |
 | FD-49 | Treatment follow-up with reasons | review | 2026-11-12 22:14 | |
 | FD-50 | Balance reminders | done | 2026-11-12 06:53 | 2026-11-12 21:56 |
-| FD-51 | Report engine and the morning huddle | todo | | |
+| FD-51 | Report engine and the morning huddle | active | 2026-11-12 23:38 | |
 | FD-52 | Treatment list, AR aging and weekly summary | todo | | |
 | FD-53 | Mock eligibility, payer portals and referral network | done | 2026-11-10 09:58 | 2026-11-10 10:40 |
 | FD-54 | Exception engine and eligibility | done | 2026-11-12 06:00 | 2026-11-12 07:27 |
