@@ -13,6 +13,23 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-12 06:34
+From HANDOFF's Resume here (finished work):
+  - 2026-11-12, each on its close gate, which stands as that full gate: FD-37 `ab27ea1` (04:56; 26), FD-40
+    `bdf03b6` (05:05; 27), FD-116 `6ed45ad` (05:21; 28), FD-43 `e2af120` (05:53; 29), FD-44 `35ed146` (05:59;
+    30, SEC), FD-117 `be69e5d` (06:25; 31).
+From HANDOFF's Follow-ups (still open; FD-88, FD-89):
+- 2026-11-12 · PM consult 27: before any real install (FD-88's deploy files, checked by FD-89), a fresh install
+  outside the fictional Atlantic profile starts with outreach paused (`011_send_gate.sql` seeds `false`; a fresh
+  Atlantic install sends, as FD-48 needs).
+
+## Moved 2026-11-12 06:32
+From HANDOFF's Decisions (FD-117 merged at be69e5d):
+- 2026-11-12 06:12 · Ruling (orchestrator) on FD-117's review minor 2: real staff names still typed in tests
+  (lowercase in `generate.test.ts`, an address in `atlanticSetup.test.ts`, identifiers in `write.test.ts` and
+  `book.test.ts`) go to a fix round now, not a follow-up: the hard rule covers them and they are this task's
+  purpose; tests only, one short round.
+
 ## Moved 2026-11-12 06:29
 From HANDOFF's Follow-ups (folded into one pointer there):
 - Open, detail in the archive ("Moved 2026-11-11 12:05"): FD-106's re-review N2 for FD-64 (the next edit of
