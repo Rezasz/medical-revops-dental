@@ -3,7 +3,7 @@ status: active
 phase: FD · M3b (the assistant); M3a done but its manual run (the LLM key)
 next: PM consult 28 ‖ FD-93 fix 1 → re-review ‖ FD-44, FD-116 reviews → merges → FD-47, FD-45 ‖ FD-43 implement
 tests: main 912c392 green (full gate 25 on 2f596fd, FD-94's close, the same code tree) · server 1540 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 197
-updated: 2026-11-12 05:07 +04
+updated: 2026-11-12 05:11 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -32,11 +32,12 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 `<stage>-handback.md`; the implement stage drops the prefix.
 - **Main is green: full gate 25 passed at 03:57** on `2f596fd`, FD-94's close, whose code tree main `912c392`
   has (server 1540 passed | 3 todo, tests 8, web 197).
-- **In flight** (4 of 5 slots: FD-43 implementing; FD-93 fix 1; FD-44's and FD-116's reviews):
-  - **FD-44** (the workflow engine and scheduler; SEC, M4): implement DONE 04:40 (`report.md`,
-    `handback-1.md`; parts 1 and 2, 11 commits on `5b5e219`, tip `9ac642f`, with consult 27's brace rule; 25
-    plants; gate 1528 passed | 3 todo, web 181). Merge-in `ac7e3fa` (FD-39, FD-94; audit lists main's first).
-    Review from 04:41 (gp, opus, high, full, with plants; `a209d5a1bf9a08c38`) → `review.md`.
+- **In flight** (4 of 5 slots: FD-43 implementing; FD-93's and FD-44's fix 1; FD-116's review):
+  - **FD-44** (the workflow engine and scheduler; SEC, M4): implement DONE 04:40 (`report.md`; tip `9ac642f`,
+    merge-in `ac7e3fa`). Review CHANGES REQUIRED 05:09 (`review.md`; code sound, held-out r1 and r3 missed,
+    six rules untested, minors m2-m7). Fix 1 from 05:11 (gp, opus, high, fresh; `a8bb6218b96ed821a`): `fix1-brief.md` →
+    `fix1-report.md`. m4's key question, m6's fallback and m7 (gate) to PM consult 28. Re-review: resume
+    `a209d5a1bf9a08c38` (342K).
   - **FD-93** (the guardrail lexicon pass; SEC, M3b): implement DONE 04:17 (`report.md`; tip `4975ab1`,
     merge-in `1720b94`). Review CHANGES REQUIRED 04:54 (`review.md`): B1-B5 and M1 lose 21 catches the base
     had, two of them emergencies; M2, held-out plant o8 missed. Fix 1 from 04:59 (gp, opus, high, fresh;
@@ -174,7 +175,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-115 | A later hand-off never moves an unanswered emergency off its team or below urgent | done | 2026-11-11 19:25 | 2026-11-11 19:39 |
 | FD-116 | M3b review minors (FD-38, FD-39, FD-42, FD-94) | review | 2026-11-12 04:30 | |
 | FD-94 | Macros | done | 2026-11-12 03:14 | 2026-11-12 03:57 |
-| FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | review | 2026-11-12 03:37 | |
+| FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | fix | 2026-11-12 03:37 | |
 | FD-45 | Workflows pages with live diagrams | todo | | |
 | FD-46 | Cadence editor (blank or copy, code-defined audiences) and runs view | todo | | |
 | FD-47 | Recall workflow (call steps fall back to SMS) | todo | | |
@@ -266,16 +267,9 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
     controls come with FD-58 (M4).
 
 ## Decisions
-- Moved to `docs/handoff-archive.md`, newest first, each under a "Moved <time>" heading (`grep -n '^## Moved'`), with
-  the spec-phase, plan and contract decisions. Still open there, read by FD-89 and each file's next owner:
-  - FD-25's owner-writes-patients follow-up; FD-29's N2 and item 9; FD-24's m2 and m4 (FD-89); FD-97's N1 (the next
-    edit of `web/src/brand.test.ts`, else FD-89); FD-16's real-time send window (before any real mode) and re-review
-    D (FD-44's dispatch).
-  - FD-101's deploy step (FD-88) and PM consult 2's registry rule and kind-B bounds ("09:20"), FD-108's ("08:53"),
-    FD-26's (PM consults 4, 5; "07:34").
-  - Reviews of FD-5, FD-6, FD-12, FD-17, FD-23, FD-53 and FD-90, the mocks' secrets, audit budgets, PMS id checks
-    ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
-    2026-11-10 20:4x.
+- Moved to `docs/handoff-archive.md`, newest first, each under a "Moved <time>" heading (`grep -n '^## Moved'`),
+  with the spec-phase, plan and contract decisions. Its "## Open in this archive" list, at the top, names what
+  is still open there; FD-89 and each file's next owner read it.
 - Each later task that adds a `recordAudit` call site: its review checks that no request value reaches a detail
   value or target id (FD-5 re-review minor 3: phone numbers written with separators pass the digit-run refusal).
 - FD-2's union merge keeps both sides of a list line silently: eyeball the barrel and registry diff at each merge
@@ -298,3 +292,6 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
   narrower wordings, so every B1-B5 and M1 input is caught again; M1: a verb on the name's line marks reporting
   only after a plain space. Fix 1: fresh gp, opus, high (`.agents/FD-93/fix1-brief.md`). PM consult 28 to
   confirm.
+- 2026-11-12 05:11 · Ruling (orchestrator) on FD-44's review: the eight ready tests and m2, m3 (a 400), m4's
+  `from` and reserved `blank`, m5 and m6 (the preview shows what the engine does) go to fix 1; m4's slug-key
+  question, m6's email fallback and m7 (a gate fix) go to PM consult 28, without blocking the fix round.

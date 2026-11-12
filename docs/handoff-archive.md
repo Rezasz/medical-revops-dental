@@ -2,6 +2,17 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Open in this archive
+Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decisions, 2026-11-12 05:12):
+- FD-25's owner-writes-patients follow-up; FD-29's N2 and item 9; FD-24's m2 and m4 (FD-89); FD-97's N1 (the next
+  edit of `web/src/brand.test.ts`, else FD-89); FD-16's real-time send window (before any real mode) and re-review
+  D (FD-44's dispatch).
+- FD-101's deploy step (FD-88) and PM consult 2's registry rule and kind-B bounds ("09:20"), FD-108's ("08:53"),
+  FD-26's (PM consults 4, 5; "07:34").
+- Reviews of FD-5, FD-6, FD-12, FD-17, FD-23, FD-53 and FD-90, the mocks' secrets, audit budgets, PMS id checks
+  ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
+  2026-11-10 20:4x.
+
 ## Moved 2026-11-12 04:52
 From HANDOFF's Decisions (PM consult 27's line records both confirmations):
 - 2026-11-12 03:59, 04:23 · Orchestrator rulings, both confirmed by PM consult 27: FD-93's five replies leave
