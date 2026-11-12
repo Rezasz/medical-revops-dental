@@ -19,7 +19,7 @@ import { getPracticeProfile } from '../practice/profile.js';
 import { getSchedulingRules } from '../scheduling/rules.js';
 import { isSlotAllowed } from '../scheduling/slots.js';
 import { closeFillIn, fillById, isClaimed, offerById, providerNameIn, removeEntry, slotOf, WORKFLOW_ACTOR, type FillRow, type OfferedSlot, type OfferRow } from './fill.js';
-import { readReply } from './match.js';
+import { readExplicitReply, readReply } from './match.js';
 import { fillText, type FillTextKey } from './texts.js';
 
 const KEY = 'waitlist_offer';
@@ -56,12 +56,21 @@ function offerFor(db: Db, c: ConversationRow): OfferRow | null {
     .prepare("SELECT * FROM waitlist_offers WHERE conversation_id = ? AND state IN ('taken', 'expired') ORDER BY id DESC LIMIT 1")
     .get(c.id) as OfferRow | undefined;
   if (!closed) return null;
-  const messageId = db.prepare("SELECT message_id FROM send_log WHERE client_ref = ? AND outcome = 'sent'").pluck().get(`offer:${closed.id}`) as number | null | undefined;
+  return practiceSpokeAfter(db, c, closed.id) === true ? null : closed;
+}
+
+/**
+ * Whether the practice has sent anything after the offer's own message (its send_log row, `offer:<id>`, sent) that was
+ * not blocked or failed; null when the offer's message cannot be found.
+ */
+function practiceSpokeAfter(db: Db, c: ConversationRow, offerId: number): boolean | null {
+  const messageId = db.prepare("SELECT message_id FROM send_log WHERE client_ref = ? AND outcome = 'sent'").pluck().get(`offer:${offerId}`) as number | null | undefined;
   if (messageId === undefined || messageId === null) return null;
-  const answered = db
-    .prepare("SELECT 1 FROM conversation_messages WHERE conversation_id = ? AND direction = 'out' AND id > ? AND (delivery IS NULL OR delivery NOT IN ('blocked', 'failed'))")
-    .get(c.id, messageId);
-  return answered ? null : closed;
+  return (
+    db
+      .prepare("SELECT 1 FROM conversation_messages WHERE conversation_id = ? AND direction = 'out' AND id > ? AND (delivery IS NULL OR delivery NOT IN ('blocked', 'failed'))")
+      .get(c.id, messageId) !== undefined
+  );
 }
 
 /** The patient's own live visit at the slot: what a YES retried after a booking it never heard back from finds. */
@@ -115,7 +124,8 @@ function visitBookedIn(db: Db, conversationId: number, appointmentId: string, re
 /**
  * FD-30's reply responder for a waitlist offer. It handles the input only when the conversation has an offer to
  * answer (offerFor) and every text in it reads, with readReply, as the same yes or the same no; anything else is left
- * to the normal turn, so the classifier still sees whatever else the patient wrote.
+ * to the normal turn, so the classifier still sees whatever else the patient wrote. After the practice has sent
+ * anything since an open offer, readExplicitReply reads instead.
  */
 export function createOfferResponder(deps: AppDeps): ReplyResponder {
   /** The time is gone: the offer taken, the fill unfilled taken_elsewhere, and TAKEN. */
@@ -248,7 +258,10 @@ export function createOfferResponder(deps: AppDeps): ReplyResponder {
       const { db } = deps;
       const offer = offerFor(db, c);
       if (!offer) return { handled: false };
-      const reads = texts.map(readReply);
+      // Once the practice has spoken since the offer, a bare "ok" or "no" may be about what it said: only the explicit
+      // yes and no answer. An offer whose message cannot be found is read as before.
+      const read = offer.state === 'sent' && practiceSpokeAfter(db, c, offer.id) === true ? readExplicitReply : readReply;
+      const reads = texts.map((t) => read(t));
       const answer = reads[0];
       if (answer === undefined || answer === null || reads.some((x) => x !== answer)) return { handled: false };
       const lang = langOf(offer.lang);

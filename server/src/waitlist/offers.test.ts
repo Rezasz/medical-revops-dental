@@ -14,7 +14,7 @@ import type { ConnectorRegistry } from '../connectors/registry.js';
 import type { ConnectorRole } from '../connectors/roles.js';
 import { seedConnectorsFromEnv } from '../connectors/seed.js';
 import { PRACTICE_TIME_ZONE, type Channel, type CrmAppointmentRow, type CrmPatientRow, type TurnResult } from '../contracts.js';
-import { getConversation, listEvents, listMessages, recordInbound } from '../conversations/core.js';
+import { getConversation, listEvents, listMessages, recordInbound, recordOutbound } from '../conversations/core.js';
 import { createTeam } from '../conversations/teams.js';
 import { runFullSync, runIncrementalSync } from '../crm/sync.js';
 import type { Db } from '../db/core.js';
@@ -24,7 +24,7 @@ import { setClockForTests } from '../lib/clock.js';
 import { zonedInstant } from '../lib/time.js';
 import { dentrixModule } from '../mocks/dentrix/module.js';
 import { startMocks, type RunningMocks } from '../mocks/harness.js';
-import { runFillSweep } from './fill.js';
+import { runFillSweep, startFillSweep } from './fill.js';
 import { createOfferResponder } from './offers.js';
 import { fillText, type FillTextKey } from './texts.js';
 
@@ -470,6 +470,125 @@ describe('waitlist offer replies', () => {
     expect(visitsAt(r, v)).toHaveLength(1);
   });
 
+  it('after the practice has spoken, only an explicit yes books: a bare ok goes to the normal turn', async () => {
+    const r = await rig();
+    const ps = freePatients(r, 3);
+    const v = await offering(r, ps);
+    const id = writes(r, ps[0]!.phone!, 'Is it with Marisol?');
+    await turn(r, id);
+    expect(sentTo(r, ps[0]!.phone!).at(-1)).toBe(greeted(MODEL_REPLY));
+    let asked = classifyCalls(r.model).length;
+    expect(asked).toBe(1);
+
+    // The practice has spoken since the offer: each of these is a yes to the old rule, and none now answers the offer.
+    for (const bare of ['ok', 'OK!', 'okay', 'sure', 'yeah', 'y', 'claro']) {
+      writes(r, ps[0]!.phone!, bare);
+      const t = await turn(r, id);
+      asked += 1;
+      expect(t.steps.some((s) => s.kind === 'responder'), bare).toBe(false);
+      expect(classifyCalls(r.model), bare).toHaveLength(asked);
+      expect(offerStates(r), bare).toEqual(['sent', 'sent', 'sent']);
+      expect(visitsAt(r, v), bare).toEqual([]);
+    }
+
+    // The dry run follows the same rule: the explicit yes reads as a booking, the bare one is left to the turn.
+    const dry = (text: string) => r.engine.runDry({ ...loadSubject(r.db, id), input: [text] }, { signal: new AbortController().signal });
+    for (const yes of ['yes', 'Yes please', 'take it', "I'll take it", 'Sí', 'si por favor']) {
+      const d = await dry(yes);
+      expect(d.steps.find((s) => s.kind === 'responder')?.detail, yes).toMatchObject({ key: 'waitlist_offer', detail: { result: 'booked', dry_run: true } });
+    }
+    for (const bare of ['ok', 'sure', 'claro']) expect((await dry(bare)).steps.some((s) => s.kind === 'responder'), bare).toBe(false);
+    expect(offerStates(r)).toEqual(['sent', 'sent', 'sent']);
+
+    // The explicit yes books.
+    writes(r, ps[0]!.phone!, 'yes please');
+    const t = await turn(r, id);
+    expect(t.steps.find((s) => s.kind === 'responder')?.detail).toMatchObject({ key: 'waitlist_offer' });
+    expect(sentTo(r, ps[0]!.phone!).at(-1)).toBe(say(r, 'BOOKED', v));
+    expect(visitsAt(r, v).map((a) => a.patient_id)).toEqual([ps[0]!.id]);
+  });
+
+  it("'Is it with …?' → the practice's answer → 'yes' still books", async () => {
+    const r = await rig();
+    const ps = freePatients(r, 3);
+    const v = await offering(r, ps);
+    const id = writes(r, ps[0]!.phone!, 'Is it with Marisol?');
+    await turn(r, id);
+    // The assistant answered, and a person at the front desk wrote too: both come after the offer's own message.
+    recordOutbound(r.db, id, { body: 'Hi, it is with our hygienist. Staff here.', author: { kind: 'assistant' }, delivery: 'sent' });
+    expect(offerStates(r)).toEqual(['sent', 'sent', 'sent']);
+    writes(r, ps[0]!.phone!, 'Yes');
+    const t = await turn(r, id);
+    expect(t.steps.find((s) => s.kind === 'responder')?.detail).toMatchObject({ key: 'waitlist_offer' });
+    expect(classifyCalls(r.model)).toHaveLength(1);
+    expect(sentTo(r, ps[0]!.phone!).at(-1)).toBe(say(r, 'BOOKED', v));
+    expect(visitsAt(r, v).map((a) => a.patient_id)).toEqual([ps[0]!.id]);
+    expect(offerStates(r)).toEqual(['accepted', 'taken', 'taken']);
+    expect(fills(r)).toEqual([expect.objectContaining({ state: 'filled' })]);
+  });
+
+  it('after the practice has spoken, a bare no leaves the offer open and no thanks declines it', async () => {
+    const r = await rig();
+    const [a] = freePatients(r, 1, 'es') as [CrmPatientRow];
+    const [c] = freePatients(r, 1) as [CrmPatientRow];
+    const v = await offering(r, [a, c]);
+    const first = writes(r, c.phone!, 'Is it with Marisol?');
+    await turn(r, first);
+    // Which offer is whose follows the ranking, not the order they were listed in.
+    const states = () => Object.fromEntries(offers(r).map((o) => [o.patient_id, o.state]));
+    let asked = classifyCalls(r.model).length;
+    for (const bare of ['no', 'No.', 'nope']) {
+      writes(r, c.phone!, bare);
+      const t = await turn(r, first);
+      asked += 1;
+      expect(t.steps.some((s) => s.kind === 'responder'), bare).toBe(false);
+      expect(classifyCalls(r.model), bare).toHaveLength(asked);
+      expect(states(), bare).toEqual({ [a.id]: 'sent', [c.id]: 'sent' });
+    }
+    // The dry run leaves the bare no to the turn, and reads no thanks as a decline.
+    const dry = (text: string) => r.engine.runDry({ ...loadSubject(r.db, first), input: [text] }, { signal: new AbortController().signal });
+    expect((await dry('no')).steps.some((s) => s.kind === 'responder')).toBe(false);
+    expect((await dry('No thanks')).steps.find((s) => s.kind === 'responder')?.detail).toMatchObject({ detail: { result: 'declined', dry_run: true } });
+    expect(states()).toEqual({ [a.id]: 'sent', [c.id]: 'sent' });
+
+    writes(r, c.phone!, 'No thanks');
+    await turn(r, first);
+    expect(sentTo(r, c.phone!).at(-1)).toBe(say(r, 'DECLINED', v));
+    expect(states()).toEqual({ [a.id]: 'sent', [c.id]: 'declined' });
+
+    // The same in Spanish, after the practice has spoken to that patient too.
+    const second = writes(r, a.phone!, '¿Es con Marisol?');
+    await turn(r, second);
+    writes(r, a.phone!, 'no');
+    await turn(r, second);
+    expect(states()).toEqual({ [a.id]: 'sent', [c.id]: 'declined' });
+    writes(r, a.phone!, 'No gracias');
+    await turn(r, second);
+    expect(sentTo(r, a.phone!).at(-1)).toBe(say(r, 'DECLINED', v, 'es'));
+    expect(states()).toEqual({ [a.id]: 'declined', [c.id]: 'declined' });
+  });
+
+  it('before the practice has spoken, ok still books; a message that was blocked or failed is not the practice speaking', async () => {
+    const r = await rig();
+    const ps = freePatients(r, 3);
+    const v = await offering(r, ps);
+    // Nothing after the offer's own message but a blocked and a failed one: bare yeses still answer.
+    const second = offers(r)[1]!.conversation_id;
+    recordOutbound(r.db, second, { body: 'A message the gate stopped.', author: { kind: 'assistant' }, delivery: 'blocked' });
+    recordOutbound(r.db, second, { body: 'A message the provider refused.', author: { kind: 'assistant' }, delivery: 'failed' });
+    writes(r, ps[1]!.phone!, 'sure');
+    const t = await turn(r, second);
+    expect(t.steps.find((s) => s.kind === 'responder')?.detail).toMatchObject({ key: 'waitlist_offer' });
+    expect(r.model.requests).toEqual([]);
+    expect(sentTo(r, ps[1]!.phone!).at(-1)).toBe(greeted(say(r, 'BOOKED', v)));
+    expect(visitsAt(r, v).map((a) => a.patient_id)).toEqual([ps[1]!.id]);
+
+    // The first match's offer was last to speak: the closed offer hears that it was taken, as before.
+    writes(r, ps[0]!.phone!, 'ok');
+    await turn(r, offers(r)[0]!.conversation_id);
+    expect(sentTo(r, ps[0]!.phone!).at(-1)).toBe(greeted(say(r, 'TAKEN', v)));
+  });
+
   it('a yes beside anything else goes to the normal turn', async () => {
     const r = await rig();
     const ps = freePatients(r, 3);
@@ -560,6 +679,129 @@ describe('waitlist offer replies', () => {
     expect(fills(r)).toEqual([expect.objectContaining({ state: 'offering' })]);
     expect(r.calls).not.toContain('book_appointment');
     expect(visitsAt(r, v)).toEqual([]);
+  });
+
+  it('an offer left accepted by a crash is released when the sweep starts: open again before its expiry, expired after it; a re-YES books once', async () => {
+    const releases = (r: Rig) => r.log.lines().filter((l) => l.msg === 'waitlist claim released');
+    // Before its expiry: the booking reached Dentrix, and the process died before it wrote anything of its own.
+    const r = await rig();
+    const ps = freePatients(r, 3);
+    const v = await offering(r, ps);
+    const first = offers(r)[0]!;
+    const slot = JSON.parse(first.slot) as { provider_id: string; operatory_id: string; date: string; start: string; end: string; type: string };
+    const wrote = await r.pms.call('book_appointment', {
+      patient_id: first.patient_id,
+      provider_id: slot.provider_id,
+      operatory_id: slot.operatory_id,
+      date: slot.date,
+      start: slot.start,
+      end: slot.end,
+      type: slot.type as 'prophy',
+      booked_by: 'assistant',
+      idempotency_key: `waitlist_offer:${first.id}`,
+    });
+    expect(wrote.ok).toBe(true);
+    r.db.prepare("UPDATE waitlist_offers SET state = 'accepted' WHERE id = ?").run(first.id);
+    expect(offerStates(r)).toEqual(['accepted', 'sent', 'sent']);
+    // A YES now finds the fill held, as the patient's second YES would have.
+    const held = writes(r, ps[1]!.phone!, 'yes');
+    await turn(r, held);
+    expect(sentTo(r, ps[1]!.phone!).at(-1)).toBe(greeted(say(r, 'TAKEN', v)));
+
+    // The sweep starts (on the process's restart): the claim is released at once, before its first interval.
+    const sweep = startFillSweep(r.deps, { intervalMs: 3_600_000 });
+    expect(offerStates(r)).toEqual(['sent', 'sent', 'sent']);
+    expect(releases(r).map((l) => [l.offer_id, l.fill_id, l.state])).toEqual([[first.id, 1, 'sent']]);
+    // Ids and states only.
+    expect(Object.keys(releases(r)[0]!).filter((k) => !['level', 'time', 'pid', 'hostname', 'msg'].includes(k)).sort()).toEqual(['fill_id', 'offer_id', 'state']);
+    await sweep.stop();
+
+    // The patient's YES, retried, finds its own visit and books once.
+    const id = writes(r, ps[0]!.phone!, 'yes');
+    await turn(r, id);
+    expect(sentTo(r, ps[0]!.phone!).at(-1)).toBe(greeted(say(r, 'BOOKED', v)));
+    expect(visitsAt(r, v).map((a) => a.patient_id)).toEqual([ps[0]!.id]);
+    expect(fills(r)).toEqual([expect.objectContaining({ state: 'filled' })]);
+
+    // After its expiry: a claim left past the offer's time is expired, never reopened.
+    const late = await rig();
+    const qs = freePatients(late, 3);
+    const gap = await offering(late, qs);
+    late.db.prepare("UPDATE waitlist_offers SET state = 'accepted' WHERE id = 1").run();
+    clockMs += 61 * MINUTE;
+    const again = startFillSweep(late.deps, { intervalMs: 3_600_000 });
+    expect(offerStates(late)).toEqual(['expired', 'sent', 'sent']);
+    expect(releases(late).map((l) => [l.offer_id, l.fill_id, l.state])).toEqual([[1, 1, 'expired']]);
+    await again.stop();
+    const gone = writes(late, qs[0]!.phone!, 'yes');
+    await turn(late, gone);
+    expect(sentTo(late, qs[0]!.phone!).at(-1)).toBe(greeted(say(late, 'EXPIRED', gap)));
+    expect(visitsAt(late, gap)).toEqual([]);
+  });
+
+  it("a failing mark does not stop the release: the sweep's start steps run apart, and the log carries the error class only", async () => {
+    const r = await rig();
+    const ps = freePatients(r, 3);
+    await offering(r, ps);
+    r.db.prepare("UPDATE waitlist_offers SET state = 'accepted' WHERE id = 1").run();
+    // The mark's write fails in this database. The offering round has already set the mark, so it is cleared first.
+    r.db.prepare("DELETE FROM settings WHERE key = 'waitlist_fill_since'").run();
+    r.db.exec("CREATE TRIGGER fail_mark BEFORE INSERT ON settings WHEN NEW.key = 'waitlist_fill_since' BEGIN SELECT RAISE(ABORT, 'mark refused'); END");
+
+    const sweep = startFillSweep(r.deps, { intervalMs: 3_600_000 });
+    cleanups.push(() => sweep.stop());
+    expect(offerStates(r)).toEqual(['sent', 'sent', 'sent']);
+    expect(r.log.lines().filter((l) => l.msg === 'waitlist claim released').map((l) => [l.offer_id, l.fill_id, l.state])).toEqual([[1, 1, 'sent']]);
+    const failed = r.log.lines().filter((l) => l.msg === 'waitlist sweep start failed');
+    expect(failed).toHaveLength(1);
+    expect(Object.keys(failed[0]!).filter((k) => !['level', 'time', 'pid', 'hostname', 'msg'].includes(k))).toEqual(['err_class']);
+    expect(JSON.stringify(failed[0])).not.toContain('mark refused');
+  });
+
+  it('a claim made while the sweep runs is never released by a later interval', async () => {
+    const r = await rig();
+    const ps = freePatients(r, 3);
+    await offering(r, ps);
+    const sweep = startFillSweep(r.deps, { intervalMs: 20 });
+    cleanups.push(() => sweep.stop());
+    // A booking is in flight: its claim was made after the sweep started. The offers are due; the interval that expires
+    // the two open ones is the proof that intervals ran.
+    r.db.prepare("UPDATE waitlist_offers SET state = 'accepted' WHERE id = 1").run();
+    clockMs += 61 * MINUTE;
+    const deadline = Date.now() + 10_000;
+    while (offerStates(r).join() !== 'accepted,expired,expired' && Date.now() < deadline) await new Promise((res) => setTimeout(res, 20));
+    expect(offerStates(r)).toEqual(['accepted', 'expired', 'expired']);
+    // More intervals pass: the claim stays.
+    await new Promise((res) => setTimeout(res, 200));
+    expect(offerStates(r)).toEqual(['accepted', 'expired', 'expired']);
+    expect(fills(r)).toEqual([expect.objectContaining({ state: 'offering' })]);
+    expect(r.log.lines().filter((l) => l.msg === 'waitlist claim released')).toEqual([]);
+  });
+
+  it('a restart leaves the offer that booked accepted: the removal is retried and a stray yes is not told TAKEN', async () => {
+    const r = await rig();
+    const ps = freePatients(r, 3);
+    const v = await offering(r, ps);
+    const id = writes(r, ps[0]!.phone!, 'YES');
+    await turn(r, id);
+    expect(visitsAt(r, v).map((a) => a.patient_id)).toEqual([ps[0]!.id]);
+    expect(offerStates(r)).toEqual(['accepted', 'taken', 'taken']);
+    // The process died after the booking was written and before the entry came off the waitlist.
+    r.db.prepare('UPDATE waitlist_fills SET entry_removed = 0 WHERE id = 1').run();
+
+    const sweep = startFillSweep(r.deps, { intervalMs: 3_600_000 });
+    cleanups.push(() => sweep.stop());
+    // The winner's claim is settled (its fill is filled), so nothing is released.
+    expect(offerStates(r)).toEqual(['accepted', 'taken', 'taken']);
+    expect(r.log.lines().filter((l) => l.msg === 'waitlist claim released')).toEqual([]);
+    // The sweep still retries the removal, which needs the accepted offer.
+    await runFillSweep(r.deps);
+    expect(fills(r)).toEqual([expect.objectContaining({ state: 'filled', entry_removed: 1 })]);
+    // The patient's own later yes is a new message for the normal turn, as before the restart.
+    writes(r, ps[0]!.phone!, 'yes');
+    const t = await turn(r, id);
+    expect(t.steps.some((s) => s.kind === 'responder')).toBe(false);
+    expect(visitsAt(r, v)).toHaveLength(1);
   });
 
   it("offers and replies follow the patient's language and pass detectOutbound", async () => {

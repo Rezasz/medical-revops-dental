@@ -131,13 +131,12 @@ export function rankCandidates(
 // Folded: lower case, no accents. "sí" and "si" fold to the same word.
 const YES: ReadonlySet<string> = new Set(['yes', 'y', 'yeah', 'yep', 'yes please', 'ok', 'okay', 'sure', 'take it', "i'll take it", 'si', 'claro', 'si por favor']);
 const NO: ReadonlySet<string> = new Set(['no', 'nope', 'no thanks', 'no gracias']);
+// What answers an offer once the practice has said anything after it: a bare "ok" or "no" may be about that message.
+const EXPLICIT_YES: ReadonlySet<string> = new Set(['yes', 'yes please', 'take it', "i'll take it", 'si', 'si por favor']);
+const EXPLICIT_NO: ReadonlySet<string> = new Set(['no thanks', 'no gracias']);
 
-/**
- * The whole message as a yes or a no, or null. It is folded (case and accents), and punctuation and emoji count as
- * spaces; anything else in it ("yes but later?") makes it neither.
- */
-export function readReply(text: string): 'yes' | 'no' | null {
-  const folded = text
+const fold = (text: string): string =>
+  text
     .normalize('NFKD')
     .replace(/\p{M}+/gu, '')
     .toLowerCase()
@@ -146,7 +145,25 @@ export function readReply(text: string): 'yes' | 'no' | null {
     .replace(/(^|\s)'+|'+(\s|$)/g, '$1$2')
     .replace(/\s+/g, ' ')
     .trim();
+
+/**
+ * The whole message as a yes or a no, or null. It is folded (case and accents), and punctuation and emoji count as
+ * spaces; anything else in it ("yes but later?") makes it neither.
+ */
+export function readReply(text: string): 'yes' | 'no' | null {
+  const folded = fold(text);
   if (YES.has(folded)) return 'yes';
   if (NO.has(folded)) return 'no';
+  return null;
+}
+
+/**
+ * readReply with the narrower sets, for a conversation the practice has spoken in since the offer. A sibling export, not
+ * an option of readReply, so `texts.map(readReply)` can never pass an array index as one.
+ */
+export function readExplicitReply(text: string): 'yes' | 'no' | null {
+  const folded = fold(text);
+  if (EXPLICIT_YES.has(folded)) return 'yes';
+  if (EXPLICIT_NO.has(folded)) return 'no';
   return null;
 }

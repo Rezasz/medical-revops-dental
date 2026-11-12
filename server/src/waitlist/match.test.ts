@@ -4,7 +4,7 @@ import type { AppointmentType, FreeInterval, Provider, WaitlistEntry } from '../
 import { DEFAULT_PRACTICE_PROFILE } from '../practice/profile.js';
 import { DEFAULT_SCHEDULING_RULES } from '../scheduling/rules.js';
 import type { SlotContext } from '../scheduling/slots.js';
-import { rankCandidates, readReply, type FreedTime, type PatientFacts } from './match.js';
+import { rankCandidates, readExplicitReply, readReply, type FreedTime, type PatientFacts } from './match.js';
 
 // Invented providers, patients and entries: the matcher reads ids, kinds and dates, never names.
 const DENTIST = 'prov_d1';
@@ -192,6 +192,21 @@ describe('readReply', () => {
     for (const no of ['no thanks', 'No', 'nope', 'No gracias', 'no, thanks.', 'NO 🙁']) expect(readReply(no), no).toBe('no');
     for (const other of ['yes but later?', 'is it with Robin?', '', '👍', 'yes no', 'not yes', 'ok what time', 'STOP', 'si, pero mañana']) {
       expect(readReply(other), other).toBeNull();
+    }
+  });
+
+  it('readExplicitReply reads only the explicit yes and the explicit no, folded as readReply folds', () => {
+    for (const yes of ['yes', 'YES!', 'Yes please', 'yes, please', 'Take it', "I'll take it", 'I’ll take it!', 'si', 'Sí 👍', 'si por favor', 'Sí por favor', '  yes  ']) {
+      expect(readExplicitReply(yes), yes).toBe('yes');
+    }
+    for (const no of ['no thanks', 'No thanks.', 'no, thanks', 'No gracias', 'NO GRACIAS 🙁']) expect(readExplicitReply(no), no).toBe('no');
+    // Each is a yes or a no to readReply, and neither is explicit.
+    for (const bare of ['ok', 'Okay.', 'sure', 'yeah', 'yep', 'y', 'claro', 'no', 'nope', 'NO 🙁']) {
+      expect(readReply(bare), bare).not.toBeNull();
+      expect(readExplicitReply(bare), bare).toBeNull();
+    }
+    for (const other of ['yes but later?', 'is it with Robin?', '', '👍', 'yes no', 'not yes', 'si, pero mañana', 'no thanks, later']) {
+      expect(readExplicitReply(other), other).toBeNull();
     }
   });
 });

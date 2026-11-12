@@ -18,7 +18,7 @@ import { setClockForTests } from '../lib/clock.js';
 import { addDays, zonedInstant } from '../lib/time.js';
 import { dentrixModule } from '../mocks/dentrix/module.js';
 import { startMocks, type RunningMocks } from '../mocks/harness.js';
-import { DEFAULT_FILL_SETTINGS, getFillSettings, listOpenFills, runFillSweep, saveFillSettings, startFill } from './fill.js';
+import { DEFAULT_FILL_SETTINGS, getFillSettings, listOpenFills, runFillSweep, saveFillSettings, startFill, startFillSweep } from './fill.js';
 import { fillText } from './texts.js';
 
 const TODAY = '2026-11-10'; // a Tuesday; the send window is 08:00–19:00
@@ -359,6 +359,29 @@ describe('cancellation fill', () => {
     expect(fills(r).map((f) => [f.state, f.round, f.retry_at])).toEqual([['offering', 1, null]]);
   });
 
+  it("a cancellation before the first sweep's interval is offered: the mark is written when the job starts", async () => {
+    const r = await rig();
+    const v = visitToCancel(r);
+    const ps = freePatients(r, 3);
+    for (const p of ps) onList(r, p);
+    const since = () => r.db.prepare("SELECT value FROM settings WHERE key = 'waitlist_fill_since'").pluck().get() as string | undefined;
+    expect(since()).toBeUndefined();
+
+    // The job starts; its first interval is an hour away.
+    const startedAt = new Date(clockMs).toISOString();
+    const job = startFillSweep(r.deps, { intervalMs: 3_600_000 });
+    cleanups.push(() => job.stop());
+    expect(since()).toBe(JSON.stringify(startedAt));
+
+    // A visit is cancelled in the meantime. The first interval, when it comes, offers it.
+    clockMs += 1_000;
+    await cancel(r, v.id);
+    clockMs += 29_000;
+    expect(await runFillSweep(r.deps)).toEqual({ started: 1, offered: 3, closed: 0 });
+    expect(r.sent.map((s) => s.to)).toEqual(phones(ps));
+    expect(since()).toBe(JSON.stringify(startedAt));
+  });
+
   it('a blocked candidate is replaced by the next one', async () => {
     const r = await rig();
     const v = visitToCancel(r);
@@ -408,6 +431,35 @@ describe('cancellation fill', () => {
     clockMs += 30_000;
     expect(await runFillSweep(r.deps)).toEqual({ started: 0, offered: 0, closed: 0 });
     expect(listOpenFills(r.db, TOMORROW)).toEqual([]);
+  });
+
+  it('a fill started with entries never texts a patient the card did not list, in any round', async () => {
+    const r = await rig();
+    const v = visitToCancel(r);
+    const ps = freePatients(r, 5);
+    const listed = [onList(r, ps[0]!), onList(r, ps[1]!)];
+    // Not on the card, and ranked first (an emergency): only the unlimited pool would reach them.
+    onList(r, ps[2]!, { emergency: true });
+    onList(r, ps[3]!);
+    onList(r, ps[4]!);
+    await cancel(r, v.id);
+    const freed = { date: v.date, start: v.start, end: v.end, provider_id: v.provider_id, type: 'prophy' as const, patient_id: v.patient_id };
+    const view = await startFill(r.deps, freed, { ref: `appt:${v.id}`, entries: listed.map((e) => e.id), actor: { kind: 'system' } });
+
+    // Round one comes to nothing: both listed patients were offered the time and let it expire.
+    expect(view.offers.map((o) => [o.patient_id, o.state])).toEqual([[ps[0]!.id, 'sent'], [ps[1]!.id, 'sent']]);
+    expect(phones(ps.slice(0, 2))).toEqual(r.sent.map((s) => s.to));
+    clockMs += 61 * MINUTE;
+
+    // Round two holds only approved entries not yet offered: none, so no one is texted and the fill closes.
+    expect(await runFillSweep(r.deps)).toEqual({ started: 0, offered: 0, closed: 1 });
+    expect(offers(r).map((o) => [o.patient_id, o.round, o.state])).toEqual([
+      [ps[0]!.id, 1, 'expired'],
+      [ps[1]!.id, 1, 'expired'],
+    ]);
+    expect(fills(r).map((f) => [f.state, f.reason, f.round])).toEqual([['unfilled', 'no_match', 2]]);
+    // The mock outbox shows only the listed patients.
+    expect(r.sent.map((s) => s.to)).toEqual(phones(ps.slice(0, 2)));
   });
 
   it('an offer expires at the earlier of its time and the lead before the slot', async () => {
@@ -479,7 +531,7 @@ describe('cancellation fill', () => {
     expect(fills(r)).toHaveLength(1);
     expect(r.sent).toHaveLength(3);
 
-    // Two started at once for a later day: one fill, round one limited to the entries a person approved.
+    // Two started at once for a later day: one fill, every round limited to the entries a person approved.
     const next = await open(addDays(TOMORROW, 1));
     const nextFreed = { date: next.date, start: next.start, end: next.end, provider_id: next.provider_id, type: next.type, patient_id: null };
     const approved = [`wl_t${String(entrySeq - 1).padStart(3, '0')}`];

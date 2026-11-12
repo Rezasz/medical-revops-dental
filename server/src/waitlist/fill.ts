@@ -26,7 +26,7 @@ import { rankCandidates, type Candidate, type FreedTime, type PatientFacts } fro
 import { fillText } from './texts.js';
 
 const SETTINGS_KEY = 'waitlist_fill';
-/** When fills began: a visit cancelled before it is never offered. The first sweep sets it. */
+/** When fills began: a visit cancelled before it is never offered. startFillSweep sets it when the job starts. */
 const SINCE_KEY = 'waitlist_fill_since';
 const SCENARIO_KEY = 'cancellation_fill';
 export const WORKFLOW_KEY = 'waitlist_offer';
@@ -341,7 +341,7 @@ async function sendRound(deps: AppDeps, fillId: number, s: FillSettings, actor: 
     .prepare(`SELECT COUNT(*) FROM waitlist_offers WHERE fill_id = ? AND round = ? AND state IN (${REACHED.map(() => '?').join(', ')})`)
     .pluck()
     .get(fillId, fill.round, ...REACHED) as number;
-  const approved = fill.round === 1 && fill.entries !== null ? new Set(JSON.parse(fill.entries) as string[]) : null;
+  const approved = fill.entries !== null ? new Set(JSON.parse(fill.entries) as string[]) : null;
   const pool = ranked.map((c, i) => ({ c, rank: i + 1 })).filter(({ c }) => !offered.has(c.entry.id) && (approved === null || approved.has(c.entry.id)));
   const quota = s.offers_per_round - reached;
   const mobileOf = (c: Candidate): string => patients.get(c.entry.patient_id)?.mobile as string;
@@ -565,8 +565,8 @@ export async function removeEntry(deps: Pick<AppDeps, 'db' | 'log' | 'connectors
 
 /**
  * One sweep: start a fill for each new cancellation (only while the cancellation_fill scenario is enabled with policy
- * auto), then advance the fills already in progress, then retry taking booked patients off the waitlist. The first
- * sweep marks when fills began. Never starts an open-time fill.
+ * auto), then advance the fills already in progress, then retry taking booked patients off the waitlist. It marks when
+ * fills began if startFillSweep has not. Never starts an open-time fill.
  */
 export async function runFillSweep(deps: AppDeps, signal?: AbortSignal): Promise<{ started: number; offered: number; closed: number }> {
   const { db } = deps;
@@ -606,8 +606,44 @@ export async function runFillSweep(deps: AppDeps, signal?: AbortSignal): Promise
   return out;
 }
 
+/**
+ * Gives back every claim a crash left. A booking runs inside one turn, and the responder releases its claim on any
+ * throw or abort, so an `accepted` offer on a fill that is still `offering`, with no turn in flight, can only be left
+ * by a process that died. The fill's state is the test: a booked winner stays `accepted` for good on its `filled` fill
+ * (the sweep's entry removal reads it, and its later yes must not be told TAKEN), so only a claim on an `offering`
+ * fill is a leftover. The offer is open again (`sent`) before its `expires_at`, else `expired`. Run once, when the
+ * sweep job starts, and never from a tick, where a booking may be in flight; no age decides it, since demo time jumps
+ * would release live claims.
+ */
+function releaseCrashedClaims(deps: AppDeps): void {
+  const { db, log } = deps;
+  const nowMs = clockNow().getTime();
+  const at = new Date(nowMs).toISOString();
+  const held = db.prepare("SELECT id, fill_id, expires_at FROM waitlist_offers WHERE state = 'accepted' AND fill_id IN (SELECT id FROM waitlist_fills WHERE state = 'offering') ORDER BY id").all() as Pick<OfferRow, 'id' | 'fill_id' | 'expires_at'>[];
+  for (const o of held) {
+    const state = o.expires_at !== null && Date.parse(o.expires_at) <= nowMs ? 'expired' : 'sent';
+    const changed = db.prepare("UPDATE waitlist_offers SET state = ?, updated_at = ? WHERE id = ? AND state = 'accepted'").run(state, at, o.id).changes;
+    if (changed > 0) log.info({ offer_id: o.id, fill_id: o.fill_id, state }, 'waitlist claim released');
+  }
+}
+
 /** The sweep every `intervalMs` (services.ts starts it with the other background jobs). Never keeps the process alive. */
 export function startFillSweep(deps: AppDeps, opts: { intervalMs?: number } = {}): { stop(): Promise<void> } {
+  // Two steps, each in its own try: a failure of one must not stop the other, nor the job starting.
+  try {
+    // Fills begin when the job starts, not at its first interval: a visit cancelled in between is still offered. The
+    // sweep's own call is then a no-op.
+    fillsSince(deps.db, clockNow().toISOString());
+  } catch (err) {
+    // noqa: BLE001 — a failure here must not stop the job starting; the mark is set by the first sweep. Class only.
+    deps.log.error({ err_class: classOf(err) }, 'waitlist sweep start failed');
+  }
+  try {
+    releaseCrashedClaims(deps);
+  } catch (err) {
+    // noqa: BLE001 — a failure here must not stop the job starting; a held claim stays until the next start. Class only.
+    deps.log.error({ err_class: classOf(err) }, 'waitlist claim release failed');
+  }
   const abort = new AbortController();
   let running: Promise<void> | null = null;
   const timer = setInterval(() => {
@@ -655,9 +691,10 @@ export function listOpenFills(db: Db, date: LocalDate): FillView[] {
 
 /**
  * FD-60: open time after a person's OK, with the same rounds, offers, expiry and YES booking as a cancellation's fill.
- * `entries` (in rank order) limit round one to them, each re-ranked now and skipped if no longer a candidate. An
- * existing `ref` answers its fill and sends nothing; for open time, so does an unfinished fill on the same date and
- * provider whose time overlaps, checked in the insert's immediate transaction.
+ * `entries` (in rank order) limit every round to them, each re-ranked now and skipped if no longer a candidate, so a
+ * later round holds only approved entries not yet offered. An existing `ref` answers its fill and sends nothing; for
+ * open time, so does an unfinished fill on the same date and provider whose time overlaps, checked in the insert's
+ * immediate transaction.
  */
 export async function startFill(deps: AppDeps, freed: FreedTime, o: { ref: string; entries?: readonly string[]; actor: Actor }): Promise<FillView> {
   const { db } = deps;
