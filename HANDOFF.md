@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M4 (workflows) under way; M3b done; M3a's manual run waits on the LLM key
-next: FD-50's close gate → FD-61's close ‖ FD-46, FD-120, FD-48, FD-118 implement ‖ FD-57 review ‖ PM consult 31
-tests: main a96025d green (full gate 36 on 093a117, FD-119's tip gate, SEC, the same code tree) · server 1748 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 328
-updated: 2026-11-12 21:51 +04
+next: FD-46, FD-48, FD-118 implement ‖ FD-57, FD-120 reviews ‖ PM consult 31 (FD-59, FD-60, FD-62)
+tests: main 256ecec green (full gate 38 on 9018df2, FD-61's close, the same code tree) · server 1807 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 328
+updated: 2026-11-12 22:07 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -27,21 +27,20 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
 `<stage>-handback.md`; the implement stage drops the prefix.
-- **Main is green: full gate 36 passed at 21:35** on `093a117`, FD-119's tip gate (SEC), whose code tree main
-  `a96025d` has (server 1748 passed | 3 todo, tests 8, web 328).
+- **Main is green: full gate 38 passed at 22:06** on `9018df2`, FD-61's close, whose code tree main `256ecec` has
+  (server 1807 passed | 3 todo, tests 8, web 328).
 - **The weekly usage limit stopped every agent at 07:32** (each one's work kept in its worktree and transcript). The
   user said "continue" at 21:25; each resumed by SendMessage from where it stopped (Decisions 21:25).
-- **In flight** (5 slots, PM consult 30: FD-48, FD-118, FD-46, FD-120 and FD-57's review):
+- **In flight** (5 slots, PM consult 30: FD-48, FD-118, FD-46, and FD-57's and FD-120's reviews):
   - **FD-48** (Play the night; `ac3ca91582a62c9e6`): implementer, sonnet, high, from `73c5618` → `report.md`.
-  - **FD-118** (exception card, form, diagram; `acc4ff1d018b951bc`): stopped 21:41 with Q1 (the inbox detail has no
-    `ops_type`) and Q2 (FD-45's `tabs.test.ts` L24-25 pin the registries) → consult 31; its manual step meanwhile,
-    no gate until the rulings (`report.md`).
-  - **FD-46** (cadence editor, runs view; `a048c1f0d707853d6`) and **FD-120** (one run per patient per tick;
-    `a15f209b902859c5d`): implementer, sonnet, high, from `a96025d` at 21:49 → `report.md`.
+  - **FD-118** (exception card, form, diagram; `acc4ff1d018b951bc`): manual step done 21:53 (`manual-handback.md`, 27
+    screens); Q1-Q2 ruled 21:58 (consult 31 early): finishing with `ops_type`, `live.actions` and the tabs pin, one
+    gate → `report.md`.
+  - **FD-46** (cadence editor, runs view; `a048c1f0d707853d6`) and **FD-120** (one run per patient per tick):
+    implementer, sonnet, high, from `a96025d` at 21:49 → `report.md`. FD-120 DONE 21:59 (`a5a1018`, gate green);
+    review from 22:01 (reviewer, sonnet, high; `ad0cf9757b6691a96`) at the tip, no merge.
   - **FD-57** (records, unsigned notes, approval queues): DONE 21:43 (`report.md`, gate green; its settings-union
     question → consult 31); review from 21:49 (reviewer, sonnet, high; `aded865d75440cdc8`) at `9aef150`, no merge.
-  - **FD-50** and **FD-61**: APPROVED 21:40 and 21:39 (`review.md`), no fix round; closing in that order. FD-50's
-    close gate from 21:52 at `cfc94fc` (`close-gate.log`); FD-61's close commits the reviewer's ready test for p7.
   - **PM consult 31** from 21:49 (gp, opus, xhigh; `a3d2bf4869e2866b3`; `consult-31-brief.md`): the agents'
     questions first → `consult-31-early.md`, then `consult-31.md` with FD-59, FD-60 and FD-62's briefs.
   - **Queue** (consult 30; briefs in `.agents/FD-<n>/`): a running task's next stage first, then FD-51 (after FD-46's
@@ -50,8 +49,7 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   - Watchdog `b6vms9nyc` (21:28, cap 5 h: restart at 02:28): `bash .agents/watchdog.sh` wakes on a 45-minute
     stall of a task in `.agents/watch.list` (`50`, `61`, `48`, `57`, `118`, `46`, `120`); edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
-- **Next:** FD-50's close gate → squash → FD-61's close (main in, the p7 test, its gate); consult 31's early
-  rulings → FD-118 and FD-57's review; each hand-back → its review (FD-48's on opus).
+- **Next:** each hand-back → its review (FD-48's on opus) or its close; consult 31's final → FD-59, FD-60, FD-62.
 - PM consults 1–30: `.agents/PM/consult-N.md`. Plan amendments: `git log --oneline -- docs/superpowers/plans/`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
   The orchestrator's quick and full gates do too.
@@ -65,7 +63,8 @@ reading the charter, `state.md`, `decisions.md` and the last consult file.
     `35ed146` (05:59; 30, SEC), FD-117 `be69e5d` (06:25; 31), FD-47 `1af0c72` (06:52; 32), FD-45 `c59c67c`
     (07:10; 33), the union and `.gitignore` chores and consult 29's plan amendments (`cb56174`), FD-54 `73c5618`
     (07:27; 34), FD-93 `dd55831` (21:27; 35, SEC), FD-119 `c4a3df5`
-    (21:45; 36, SEC) and consult 30's plan amendments (`a96025d`).
+    (21:45; 36, SEC), consult 30's plan amendments (`a96025d`), FD-50 `2650251` (21:56; 37), FD-61
+    `256ecec` (22:07; 38).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -169,7 +168,7 @@ speed, suite speed).
 | FD-117 | M3b review minors 2 (FD-40's refusal, invented names in tests) | done | 2026-11-12 05:46 | 2026-11-12 06:25 |
 | FD-118 | Exception card, action form and workflow diagram (FD-54's web half) | active | 2026-11-12 07:28 | |
 | FD-119 | Workflow keys with no free text; an opted-out channel falls to the other | done | 2026-11-12 06:00 | 2026-11-12 21:45 |
-| FD-120 | Enrolment admits one run per patient per workflow in a tick; FD-93's two test titles | active | 2026-11-12 21:49 | |
+| FD-120 | Enrolment admits one run per patient per workflow in a tick; FD-93's two test titles | review | 2026-11-12 21:49 | |
 | FD-94 | Macros | done | 2026-11-12 03:14 | 2026-11-12 03:57 |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | done | 2026-11-12 03:37 | 2026-11-12 05:59 |
 | FD-45 | Workflows pages with live diagrams | done | 2026-11-12 06:00 | 2026-11-12 07:10 |
@@ -177,7 +176,7 @@ speed, suite speed).
 | FD-47 | Recall workflow (call steps fall back to SMS) | done | 2026-11-12 06:00 | 2026-11-12 06:52 |
 | FD-48 | Play the night | active | 2026-11-12 07:28 | |
 | FD-49 | Treatment follow-up with reasons | todo | | |
-| FD-50 | Balance reminders | review | 2026-11-12 06:53 | |
+| FD-50 | Balance reminders | done | 2026-11-12 06:53 | 2026-11-12 21:56 |
 | FD-51 | Report engine and the morning huddle | todo | | |
 | FD-52 | Treatment list, AR aging and weekly summary | todo | | |
 | FD-53 | Mock eligibility, payer portals and referral network | done | 2026-11-10 09:58 | 2026-11-10 10:40 |
@@ -188,7 +187,7 @@ speed, suite speed).
 | FD-58 | Full Today, Pause all outreach, demo time controls | todo | | |
 | FD-59 | ⌘K assistant: search and answers | todo | | |
 | FD-60 | ⌘K proposals that run only after OK | todo | | |
-| FD-61 | Reactivation, no-show and speed-to-lead workflows | review | 2026-11-12 06:53 | |
+| FD-61 | Reactivation, no-show and speed-to-lead workflows | done | 2026-11-12 06:53 | 2026-11-12 22:07 |
 | FD-62 | Demo 2 flows end to end; milestone gate | todo | | |
 | FD-63 | Mock voice provider and call simulator | todo | | |
 | FD-64 | Voice triage and call records | todo | | |
@@ -283,3 +282,8 @@ speed, suite speed).
 - 2026-11-12 21:50 · PM consult 30 (`.agents/PM/consult-30.md` §2; full line: archive): FD-119's round test-only;
   FD-61's Q3 → new std task FD-120; FD-51, FD-52 and FD-58 rulings and briefs; slots 5; priority FD-46 > FD-51 >
   FD-58 > FD-120 > FD-49 > FD-55 > FD-52 > FD-56; amendments 1-4 at `a96025d`; consult 31's triggers.
+- 2026-11-12 21:58 · PM consult 31's early rulings (`.agents/PM/consult-31-early.md`), forwarded: FD-118 adds the
+  inbox detail's `ops_type` and `ExceptionLive.actions` (file list widened; plants A11, A12) and drops the card's
+  description; `tabs.test.ts`'s second `it` takes one exact shape pin, by FD-118 and FD-48 alike (FD-49 at its
+  dispatch); FD-57's union order and open choices accepted; FD-55 and FD-56 append at the list's end; FD-51 makes
+  `settingsOf` order-proof.
