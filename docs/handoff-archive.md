@@ -40,6 +40,27 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-13 03:29
+From HANDOFF's Needs you: two items the user answered at 03:24.
+- [x] 2026-11-10 · An LLM key for the live Demo 1 run (FD-36's manual step): DeepInfra, which the plan uses until FD-83
+  (`LLM_PROVIDER=deepinfra`, `LLM_MODEL=google/gemini-3.1-flash-lite`).
+  - This Linux server has no clipboard (`pbpaste`), so the PM recommends one of two routes (consult 1). Either you add
+    `DEEPINFRA_API_KEY=…` to `/home/coder/projects/medical-revops-dental/.env` yourself, or you leave it in a file
+    that I move into `.env` without printing it.
+  - It never goes into a committed file.
+  - All tests use a scripted model, so the build does not wait on it. FD-36 is merged, and its runbook's model-free
+    steps were rehearsed with a placeholder key; the manual run (moments 1 and 2, and the Playground) waits only for
+    the key, and the orchestrator runs it when the key arrives. It is M3a's last item.
+  - M4 cannot close without it (PM consult 31): FD-62's manual run, FD-48's real night and Demo 1's run wait on it.
+    Best added before FD-62's dispatch, several merges away.
+  - FYI: Demo 1 shows best inside Phoenix opening hours, 18:30-03:30 here; outside them Today reads Closed. Demo-time
+    controls come with FD-58 (M4).
+  - Answered by the user 2026-11-13 03:24: the key is in `/home/coder/projects/medical-revops-dental/.env`
+    (git-ignored, mode 600), never printed or committed.
+- [x] 2026-11-12 · Ratify that every fix dispatch on a security-critical task counts as a review round (consultant
+  consult 4, 07:18; PM consult 30 recommends yes). It holds until you rule.
+  - Answered by the user 2026-11-13 03:24: yes.
+
 ## Moved 2026-11-13 03:17
 From HANDOFF: PM consult 36's short line (its full line is under "Moved 2026-11-13 02:34") and PM consult 37's full
 line.
