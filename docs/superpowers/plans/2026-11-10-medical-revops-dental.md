@@ -7888,7 +7888,8 @@ There is no free condition language and no drag-and-drop. It also adds five read
 - Modify (all FD-45's files):
   - `tabs.ts`: two lines, Settings (every pattern) and Runs (`patterns: ['cadence']`);
   - `index.tsx`: **New workflow** for admins;
-  - `WorkflowPage.tsx`: **Archive** in the header menu;
+  - `WorkflowPage.tsx`: **Archive**, a secondary button in the header's action slot (PM consult 32: one action
+    needs no menu);
   - `SwitchDialog.tsx`: reused by `SaveDialog`, with no behaviour change;
   - `workflows.css`.
 
@@ -8216,7 +8217,9 @@ morning.
   - `contracts/audit.ts` and `web/src/features/audit/labels.ts`;
   - `server/src/main.ts`: at boot, a `running` night becomes `interrupted`;
   - FD-45's `web/src/features/workflows/panels.ts`: one `WORKFLOW_PANELS` line, kind `recall` → `NightPanel`
-    (admins only); the Workflows list header's button is FD-58's (PM consult 29).
+    (admins only), with `adminOnly: true`: FD-48 adds `WorkflowPanel.adminOnly?` and `visiblePanels` to `panels.ts`,
+    and `DiagramTab.tsx` filters by role, so staff see no empty heading (PM consult 32); the Workflows list
+    header's button is FD-58's (PM consult 29).
 
 **Interfaces produced.**
 ```ts
@@ -11877,7 +11880,7 @@ that must pass FD-27's outbound detectors and FD-30's outbound classifier.
   `SeoFields.tsx`, `RewriteButton.tsx`, `VersionsSheet.tsx`, `NewPageDialog.tsx`, `ThemeDialog.tsx`, `editor.ts` (pure)
   + `editor.test.ts`, `api.ts`.
 - Modify: FD-67's `features/website/PagesPanel.tsx` (the editor column between the list and the preview; **+ New
-  page**; **Site look** in the header menu) and `Preview.tsx` (reloads the draft preview after each save);
+  page**; **Site look** in the header menu, a primitive the app lacks: the first page with two header actions builds `Menu` in `web/src/ui` or uses buttons, PM consult 32) and `Preview.tsx` (reloads the draft preview after each save);
   `contracts/audit.ts` and `features/audit/labels.ts` (five actions); one line each in `contracts.ts`,
   `routes/index.ts`, `server/test/access.ts`.
 
