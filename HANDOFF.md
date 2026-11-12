@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M4 (workflows) under way; M3b done; M3a's manual run waits on the LLM key
-next: FD-58, FD-123, FD-124 implement ‖ FD-56 fix 1 ‖ FD-51 review ‖ FD-125 at the next free slot
+next: FD-58, FD-124 implement ‖ FD-56 fix 1 ‖ FD-51, FD-123 review ‖ FD-125 at the next free slot
 tests: main a15ee15 green (full gate 46 on 6691500, FD-55's close, the same code tree) · server 1960 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 537
-updated: 2026-11-13 00:35 +04
+updated: 2026-11-13 00:39 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -29,15 +29,15 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 `<stage>-handback.md`; the implement stage drops the prefix.
 - **Main is green: full gate 46 passed at 00:30** on `6691500`, FD-55's close, whose code tree main `a15ee15` has
   (server 1960 passed | 3 todo, tests 8, web 537).
-- **In flight** (5 slots: FD-58, FD-123, FD-124 implementing; FD-56's fix 1; FD-51's review):
+- **In flight** (5 slots: FD-58, FD-124 implementing; FD-56's fix 1; FD-51's and FD-123's reviews):
   - **FD-58** (full Today without the huddle, Pause all outreach, demo time controls): implementer, sonnet, high,
     from `3feb688` at 00:08 (`abe301cb6b861b985`) → `report.md`.
   - **FD-51** (report engine and the morning huddle; critical path): DONE 00:26 (5 commits to `04dc347`; gate server
     1881 | 3 todo, tests 8, web 547; edits outside its file list, for the review to judge). Review: reviewer, sonnet,
     high, from 00:28 (`a3d82d773677586b4`) → `review-handback.md`.
-  - **FD-123** (held deferrals, and the treatment row's reducer; PM consult 34): implementer, sonnet, high, from
-    `02bbac3` at 00:22 (`a969c9fd3f8ca0eda`) → `report.md`. Its review: reviewer, sonnet, high, with plants. FD-62
-    waits on it.
+  - **FD-123** (held deferrals, and the treatment row's reducer; PM consult 34): DONE 00:39 (4 commits to `4a64f31`;
+    gate server 1946 | 3 todo, tests 8, web 544; a Sunday hold goes Monday 08:00 by the send window, for the PM).
+    Review: reviewer, sonnet, high, from 00:39 (`a77446964fde933cd`) → `review-handback.md`.
   - **FD-124** (load-proof the slow tests; PM consult 34): implementer, sonnet, high, from `01a79f0` at 00:16
     (`a8a51d3de49f0fd50`) → `report.md`. Its review: reviewer, sonnet, medium, scoped.
   - **FD-125** (exception patient labels; PM consult 34): ready since FD-55's merge (00:30); implementer, sonnet,
@@ -63,10 +63,10 @@ A fresh PM rules on each consult trigger in its charter (`.agents/PM/charter.md`
 reading the charter, `state.md`, `decisions.md` and the last consult file.
 
 - **Merged.** Each merged task is done in Tasks, and its merge commit's body has its report and gate. Earlier merges:
-  archive, the "Moved" sections of 2026-11-11 01:46 and 2026-11-12 04:23, 05:55, 06:34, 22:30, 23:17 and 23:55.
-  - 2026-11-12, each on its close gate, which stands as that full gate: FD-46 `618636a` (23:37; 42).
-  - 2026-11-13, the same: FD-48 `3feb688` (00:07; 43; runs 1 and 2 lost to load), FD-121 `01a79f0` (00:15; 44),
-    FD-49 `02bbac3` (00:21; 45), FD-55 `a15ee15` (00:30; 46).
+  archive, the "Moved" sections of 2026-11-11 01:46, 2026-11-12 04:23, 05:55, 06:34, 22:30, 23:17 and 23:55, and
+  2026-11-13 00:40.
+  - 2026-11-13, each on its close gate, which stands as that full gate: FD-49 `02bbac3` (00:21; 45), FD-55 `a15ee15`
+    (00:30; 46).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -173,7 +173,7 @@ speed, suite speed).
 | FD-120 | Enrolment admits one run per patient per workflow in a tick; FD-93's two test titles | done | 2026-11-12 21:49 | 2026-11-12 22:35 |
 | FD-121 | Waitlist: approved entries every round, explicit answers after the practice spoke, crashed claims, the first sweep | done | 2026-11-12 22:26 | 2026-11-13 00:15 |
 | FD-122 | Today's huddle and reports (split from FD-58, PM consult 33) | todo | | |
-| FD-123 | Held deferrals: a deferred step sends on the patient's date (FD-49's F1), and the treatment row's reducer (F3) | active | 2026-11-13 00:22 | |
+| FD-123 | Held deferrals: a deferred step sends on the patient's date (FD-49's F1), and the treatment row's reducer (F3) | review | 2026-11-13 00:22 | |
 | FD-124 | Load-proof the slow tests: one Dentrix sync per file, waits with room | active | 2026-11-13 00:16 | |
 | FD-125 | Exception patient labels: eligibility, AHCCCS and VA (FD-55's chips, spec §6.8; PM consult 34) | todo | | |
 | FD-94 | Macros | done | 2026-11-12 03:14 | 2026-11-12 03:57 |
