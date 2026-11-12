@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M4 (workflows) under way; M3b done; M3a's manual run waits on the LLM key
-next: FD-57's close gate ‖ FD-46, FD-48, FD-49, FD-118 implement ‖ FD-120 review
-tests: main 256ecec green (full gate 38 on 9018df2, FD-61's close, the same code tree) · server 1807 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 328
-updated: 2026-11-12 22:15 +04
+next: FD-46, FD-48, FD-49, FD-118 implement ‖ FD-120 review
+tests: main 4d3c57a green (full gate 39 on 6ba7ccd, FD-57's close, the same code tree) · server 1829 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 328
+updated: 2026-11-12 22:16 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -27,11 +27,11 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
 `<stage>-handback.md`; the implement stage drops the prefix.
-- **Main is green: full gate 38 passed at 22:06** on `9018df2`, FD-61's close, whose code tree main `256ecec` has
-  (server 1807 passed | 3 todo, tests 8, web 328).
+- **Main is green: full gate 39 passed at 22:16** on `6ba7ccd`, FD-57's close, whose code tree main `4d3c57a` has
+  (server 1829 passed | 3 todo, tests 8, web 328).
 - **The weekly usage limit stopped every agent at 07:32** (each one's work kept in its worktree and transcript). The
   user said "continue" at 21:25; each resumed by SendMessage from where it stopped (Decisions 21:25).
-- **In flight** (5 slots, PM consult 30: FD-48, FD-118, FD-46, and FD-57's and FD-120's reviews):
+- **In flight** (5 slots, PM consult 30: FD-48, FD-118, FD-46, FD-49 and FD-120's review):
   - **FD-48** (Play the night; `ac3ca91582a62c9e6`): implementer, sonnet, high, from `73c5618` → `report.md`.
   - **FD-118** (exception card, form, diagram; `acc4ff1d018b951bc`): manual step done 21:53 (`manual-handback.md`, 27
     screens); Q1-Q2 ruled 21:58 (consult 31 early): finishing with `ops_type`, `live.actions` and the tabs pin, one
@@ -39,8 +39,6 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   - **FD-46** (cadence editor, runs view; `a048c1f0d707853d6`) and **FD-120** (one run per patient per tick):
     implementer, sonnet, high, from `a96025d` at 21:49 → `report.md`. FD-120 DONE 21:59 (`a5a1018`, gate green);
     review from 22:01 (reviewer, sonnet, high; `ad0cf9757b6691a96`) at the tip, no merge.
-  - **FD-57** (records, unsigned notes, approval queues): DONE 21:43 (`report.md`, gate green; its settings-union
-    question → consult 31); review from 21:49 (reviewer, sonnet, high; `aded865d75440cdc8`) at `9aef150`, no merge.
   - **FD-49** (treatment follow-up with reasons): implementer, sonnet, high, from `0ad9b7e` at 22:15;
     `aa8f10df84085674e` → `report.md`.
   - **Queue** (consult 31; briefs in `.agents/FD-<n>/`): a running stage's next first; then the critical path when
@@ -64,7 +62,8 @@ reading the charter, `state.md`, `decisions.md` and the last consult file.
     (07:10; 33), the union and `.gitignore` chores and consult 29's plan amendments (`cb56174`), FD-54 `73c5618`
     (07:27; 34), FD-93 `dd55831` (21:27; 35, SEC), FD-119 `c4a3df5`
     (21:45; 36, SEC), consult 30's plan amendments (`a96025d`), FD-50 `2650251` (21:56; 37), FD-61
-    `256ecec` (22:07; 38), consult 31's plan amendments (`0ad9b7e`).
+    `256ecec` (22:07; 38), consult 31's plan amendments (`0ad9b7e`),
+    FD-57 `4d3c57a` (22:16; 39).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -184,7 +183,7 @@ speed, suite speed).
 | FD-54 | Exception engine and eligibility | done | 2026-11-12 06:00 | 2026-11-12 07:27 |
 | FD-55 | Prior authorization: AHCCCS and VA | todo | | |
 | FD-56 | Referrals | todo | | |
-| FD-57 | Records requests, unsigned notes, approval queues | review | 2026-11-12 07:28 | |
+| FD-57 | Records requests, unsigned notes, approval queues | done | 2026-11-12 07:28 | 2026-11-12 22:16 |
 | FD-58 | Full Today, Pause all outreach, demo time controls | todo | | |
 | FD-59 | ⌘K assistant: search and answers | todo | | |
 | FD-60 | ⌘K proposals that run only after OK | todo | | |
