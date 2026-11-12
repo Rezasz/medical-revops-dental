@@ -4,6 +4,11 @@ Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Ne
 
 ## Open in this archive
 Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decisions, 2026-11-12 05:12):
+- From HANDOFF's Follow-ups (moved here 2026-11-13 01:12), PM consult 33's routes: FD-48 F5 (a hung scheduler tick
+  keeps the night running): FD-62 reports a tick over 20 s, else FD-89; FD-48 F6 (no test boots main.ts): FD-62's
+  tests/smoke/boot.test.ts, plant A14; FD-46 F5 (390 px diagram chips 7.0 px, sub lines 7.8 px): FD-85, at least 9 px
+  on phones; FD-121 finding 4 (a crash release lets another YES close the fill taken_elsewhere while the claimant
+  holds the slot): FD-89.
 - From HANDOFF's Follow-ups (moved here 2026-11-13 00:04), each with its detail in the archive's "Moved" sections
   ("Moved 2026-11-11 12:05", "Moved 2026-11-12 03:31", "06:34", "06:41", "07:14", "21:51", "22:15", "22:50" and
   "23:17", and its "Open in this archive" list): FD-106's N2 (FD-64), FD-110's m3, FD-88's quoted-911 guard, FD-113's
@@ -27,6 +32,12 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
 - Reviews of FD-5, FD-6, FD-12, FD-17, FD-23, FD-53 and FD-90, the mocks' secrets, audit budgets, PMS id checks
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
+
+## Moved 2026-11-13 01:12
+From HANDOFF's Decisions (superseded by PM consult 34's queue and triggers):
+- 2026-11-12 23:12 · PM consult 33 (`.agents/PM/consult-33.md`; early rulings 23:01; full line: archive): its routes
+  are in Follow-ups; FD-58 runs beside FD-51, and the new FD-122 (huddle and reports) after both; slots 5; consult 34
+  at the 4th merge from 23:10, or FD-58 and FD-51 merged, or FD-59's hand-back; plan amendments 1-9.
 
 ## Moved 2026-11-13 00:40
 From HANDOFF's Merged list, each on its close gate, which stands as that full gate:
