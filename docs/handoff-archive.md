@@ -15,6 +15,22 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-12 22:45
+From HANDOFF's Decisions (settled; consult 32's pointer line stays there):
+- 2026-11-12 21:25 · The user: "continue", after the weekly usage limit stopped every agent at 07:32. Each stopped
+  agent resumes by SendMessage from its saved work, not as a fresh agent; FD-93 merged on close gate 35 (07:35).
+- 2026-11-12 21:50 · PM consult 30 (`.agents/PM/consult-30.md` §2; full line: archive): FD-119's round test-only;
+  FD-61's Q3 → new std task FD-120; FD-51, FD-52 and FD-58 rulings and briefs; slots 5; priority FD-46 > FD-51 >
+  FD-58 > FD-120 > FD-49 > FD-55 > FD-52 > FD-56; amendments 1-4 at `a96025d`; consult 31's triggers.
+- 2026-11-12 22:44 · PM consult 32 (`.agents/PM/consult-32.md`; early rulings 22:35 in `consult-32-early.md`):
+  FD-46's optional AudienceInfo.reply_scenario becomes required (FD-46's fix round if any, else FD-51); Param's enum
+  ignores `disabled` (same owner). FD-48's empty "Play the night" heading for staff is a contract finding: its fix
+  round adds WorkflowPanel.adminOnly? + visiblePanels, and DiagramTab filters by role. FD-46's Archive button
+  accepted; a Menu primitive → FD-68. FD-51's brief amended against FD-46/FD-118 as built: the create-route key
+  change is dropped (already guarded), the Settings form owns its staff and phone modes, Param exported, plants 26-28.
+  The harness's Co-Authored-By line stands. Slots 5; consult 33 at the 4th merge from 22:12 (2 so far) or FD-59's
+  hand-back. Amendments 1-4.
+
 ## Moved 2026-11-12 22:30
 From HANDOFF's Resume here (finished work):
 - **The weekly usage limit stopped every agent at 07:32** (each one's work kept in its worktree and transcript). The

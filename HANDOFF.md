@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M4 (workflows) under way; M3b done; M3a's manual run waits on the LLM key
-next: FD-49, FD-121 implement ‖ FD-46, FD-48, FD-118 review ‖ PM consult 32
+next: FD-49, FD-121 implement ‖ FD-46, FD-48, FD-118 review
 tests: main 85c2c98 green (full gate 40 on 59412f5, FD-120's close, the same code tree) · server 1832 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 328
-updated: 2026-11-12 22:35 +04
+updated: 2026-11-12 22:45 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -34,22 +34,21 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
     after code in steps 3-5); review from 22:21 (reviewer, opus, high; `acaa689eb33a4bf5d`) at the tip, no merge.
   - **FD-118** (exception card, form, diagram): DONE 22:21 at `90620b7` (`report.md`; consult 31's rulings in; gate
     green on its 2nd run); review from 22:21 (reviewer, sonnet, high; `a276be7e779c929c0`) at the tip, no merge.
-  **FD-46** (cadence editor, runs view): DONE 22:26 at `0c45f4b` (`report.md`; gate green; its question → consult
+  - **FD-46** (cadence editor, runs view): DONE 22:26 at `0c45f4b` (`report.md`; gate green; its question → consult
     32); review from 22:30 (reviewer, sonnet, high; `a53fb7f2bbab49c63`) at the tip, no merge.
   - **FD-49** (treatment follow-up with reasons): implementer, sonnet, high, from `0ad9b7e` at 22:15;
     `aa8f10df84085674e` → `report.md`.
-  **FD-121** (waitlist: entries every round, explicit answers, crashed claims, the first sweep): implementer, sonnet,
-    high, from `3b74739` at 22:26 (`a77709b85e437c70e`) → `report.md`.
-  **PM consult 32** from 22:30 (gp, opus, xhigh; `abfed01908863390f`; trigger: FD-46's question, consult 31's ruling
-    12): early rulings → `consult-32-early.md` (FD-46's `reply_scenario`, FD-48's note 2), then `consult-32.md`.
+  - **FD-121** (waitlist: entries every round, explicit answers, crashed claims, the first sweep): implementer,
+    sonnet, high, from `3b74739` at 22:26 (`a77709b85e437c70e`) → `report.md`.
   - **Queue** (consult 31; briefs in `.agents/FD-<n>/`): a running stage's next first; then the critical path when
     ready: FD-51 (after FD-46, FD-118) > FD-58 (after FD-48, FD-51) > FD-59 (after FD-58) > FD-60 (SEC; after FD-59,
     FD-121) > FD-62 (after all of M4); then FD-55 > FD-52 (after FD-51, FD-49) > FD-56.
   - Watchdog `b6vms9nyc` (21:28, cap 5 h: restart at 02:28): `bash .agents/watchdog.sh` wakes on a 45-minute
     stall of a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
-- **Next:** each hand-back → its review or its close; consult 32's early rulings → FD-46 and FD-48.
-- PM consults 1–31: `.agents/PM/consult-N.md`. Plan amendments: `git log --oneline -- docs/superpowers/plans/`.
+- **Next:** each hand-back → its review, fix round or close (consult 32: FD-48 fix 1 for item 2; FD-46 a fix round
+  only on review findings, else FD-51 carries item 1 and the addendum; FD-118 closes on the ready-test rule).
+- PM consults 1–32: `.agents/PM/consult-N.md`. Plan amendments: `git log --oneline -- docs/superpowers/plans/`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
   The orchestrator's quick and full gates do too.
 
@@ -235,6 +234,10 @@ speed, suite speed).
   are FD-121's now, not FD-60's.
 - 2026-11-12 · FD-120's review m1: no committed test for two conversations of one patient, nor for `in_other_run` in
   the preview and the live view beside the tick (a minors batch, else FD-89).
+- 2026-11-12 · PM consult 32: AudienceInfo.reply_scenario is optional on FD-46's branch → required, in FD-46's fix
+  round if it has one, else FD-51 (start check). Param's enum ignores `disabled` (ui Select has no prop) → same
+  owner. A header Menu primitive → FD-68 (the first page with two header actions). FD-58's brief re-checked against
+  FD-46's lib/api.ts and FD-48 at consult 33.
 
 ## Needs you
 - [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and
@@ -273,14 +276,14 @@ speed, suite speed).
 - 2026-11-12 07:18 · Consultant consult 4 (`.agents/consultant/consult-4.md`): until the user rules (Needs you),
   every fix dispatch on a SEC task counts as a round, a ruling on the fixer's own open point included; one extra
   round after an unclean re-review 1; a third dispatch goes to the consultant first.
-- 2026-11-12 21:25 · The user: "continue", after the weekly usage limit stopped every agent at 07:32. Each stopped
-  agent resumes by SendMessage from its saved work, not as a fresh agent; FD-93 merged on close gate 35 (07:35).
-- 2026-11-12 21:50 · PM consult 30 (`.agents/PM/consult-30.md` §2; full line: archive): FD-119's round test-only;
-  FD-61's Q3 → new std task FD-120; FD-51, FD-52 and FD-58 rulings and briefs; slots 5; priority FD-46 > FD-51 >
-  FD-58 > FD-120 > FD-49 > FD-55 > FD-52 > FD-56; amendments 1-4 at `a96025d`; consult 31's triggers.
 - 2026-11-12 22:12 · PM consult 31 (`.agents/PM/consult-31.md`; early rulings 21:57 in `consult-31-early.md`; full
   line: archive): FD-118 adds the thread's `ops_type` and `ExceptionLive.actions` (A11, A12) and drops the card's
   description; one exact `tabs.test.ts` shape pin (FD-118, FD-48, FD-49 alike); FD-57's union order and open choices
   accepted, and FD-51 makes `settingsOf` return its input; outcome words → FD-49; new std task FD-121 (FD-31's three
   waitlist notes), FD-60 after it; briefs FD-59, FD-60, FD-62, FD-121; amendments 1-4 at `0ad9b7e`; consult 32 at the
   4th merge from 22:12 or FD-59's hand-back.
+- 2026-11-12 22:44 · PM consult 32 (`.agents/PM/consult-32.md`; early rulings 22:35 in `consult-32-early.md`; full
+  line: archive): FD-46's open points and the Menu primitive as in Follow-ups; FD-48's empty heading for staff is a
+  contract finding, fixed in its round (`adminOnly`, `visiblePanels`, `DiagramTab` by role); FD-51's brief amended
+  against FD-46 and FD-118 as built; the harness's Co-Authored-By line stands; amendments 1-3 at `037abfe`; consult
+  33 at the 4th merge from 22:12 (2 so far) or FD-59's hand-back.
