@@ -13,6 +13,16 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-12 05:55
+From HANDOFF's Merged list at FD-43's merge:
+- **Merged.** Each merged task is done in Tasks, and its merge commit's body has its report and gate. Merges up to
+  FD-41: archive ("Moved 2026-11-11 01:46", "Moved 2026-11-12 04:23").
+  - 2026-11-12: FD-109 `223c84c` (03:36) on gate 23 at `4eb6e19`, the same code tree; then texts E and M in
+    `docs/demo-1.md` (`5b5e219`). FD-39 `acadd40` (03:52) on its close gate at `4b646d8`, full gate 24. FD-94
+    `912c392` (03:57) on its close gate at `2f596fd`, full gate 25. FD-37 `ab27ea1` (04:56) on its close gate
+    at `1924918`, full gate 26. FD-40 `bdf03b6` (05:05) on its close gate at `440ba85`, full gate 27. FD-116
+    `6ed45ad` (05:21) on its close gate at `d0b12b2`, full gate 28.
+
 ## Moved 2026-11-12 05:46
 From HANDOFF at PM consult 28 (its line confirms or replaces these):
 - 2026-11-12 04:30 · PM consult 27 (`.agents/PM/consult-27.md`, its full line there; plan `f7ee6ab`): FD-116 in

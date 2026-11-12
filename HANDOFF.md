@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3b (the assistant); M3a done but its manual run (the LLM key)
-next: FD-44 re-review → merge → FD-47, FD-45, FD-54 ‖ FD-93 re-review → merge ‖ FD-43 close ‖ FD-117 implement
-tests: main 912c392 green (full gate 25 on 2f596fd, FD-94's close, the same code tree) · server 1540 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 197
-updated: 2026-11-12 05:46 +04
+next: FD-44 close → FD-47, FD-45, FD-54, FD-119 ‖ FD-93 re-review → close ‖ FD-117 implement → review
+tests: main e2af120 green (full gate 29 on 2de49b8, FD-43's close, the same code tree) · server 1598 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 235
+updated: 2026-11-12 05:55 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -30,36 +30,34 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
 `<stage>-handback.md`; the implement stage drops the prefix.
-- **Main is green: full gate 25 passed at 03:57** on `2f596fd`, FD-94's close, whose code tree main `912c392`
-  has (server 1540 passed | 3 todo, tests 8, web 197).
-- **In flight** (3 of 5 slots: FD-117 implementing; FD-44's and FD-93's re-reviews; FD-43 closing):
-  - **FD-44** (the workflow engine and scheduler; SEC, M4): review CHANGES REQUIRED 05:09 (`review.md`). Fix 1
-    DONE 05:28 (`fix1-report.md`; 6 commits to `ae6b229`: the 8 ready tests, m2, m3, m4's two points, m5, m6;
-    gate 1592 passed | 3 todo). Main (FD-37, FD-40, FD-116) merged in at `16178f0`. Re-review from 05:30 (the
-    reviewer resumed, `a209d5a1bf9a08c38`) → `rereview-1.md`. m4's key question, m6's fallback and m7 wait on
-    PM consult 28.
+- **Main is green: full gate 29 passed at 05:52** on `2de49b8`, FD-43's close, whose code tree main `e2af120`
+  has (server 1598 passed | 3 todo, tests 8, web 235).
+- **In flight** (2 of 5 slots: FD-117 implementing; FD-93's re-review; FD-44 closing):
+  - **FD-44** (the workflow engine and scheduler; SEC, M4): re-review 1 APPROVED 05:51 (`rereview-1.md`: every
+    finding closed; plants 31/31 and 58/58, held out 25/26 with x16 broken as bound; the preview matched the
+    engine on 96 probe rows; gate 1633 passed | 3 todo). Close from 05:55: main (FD-43) merged in, close gate
+    (full gate 30, the SEC merge's), squash. Carry: FD-45 renders `PreviewMember.skipped` (the preview
+    predicts only the opt-out refusal); FD-119's resolver also serves enrolment's `assistant_off` check
+    (`open[0]`).
   - **FD-93** (the guardrail lexicon pass; SEC, M3b): fix 1 DONE 05:32 (`fix1-report.md`, `c1cbe92`); fix 2
     DONE 05:42 (`fix2-report.md`, `670ceba`: an age after "up to" is 1-21); gate 1562 passed | 3 todo. Main
     (FD-37, FD-40, FD-116) merged in at `6a892ac`. Re-review from 05:46 (the reviewer resumed,
     `a55dd06c752f57637`) → `rereview-1.md`.
-  - **FD-43** (the language switch; std, M3b's last): review APPROVED 05:45 (`review.md`; 19 of 20 plants;
-    p18, sort by id, missed: ready test). Close: the ready test red by hand, close gate at the merge-in
-    `76db680`'s successor (full gate 29), squash.
   - **FD-117** (M3b review minors 2: FD-40's silent refusal, invented names in 5 tests; std, M3b): implement
     from 05:46 (implementer, sonnet, high; `a8a560fad68c3a142`) in `fd-117` from `bc43305` → `report.md`. Review:
     reviewer, sonnet, high.
-  - **Queue** (PM consult 28, `.agents/PM/consult-28.md`; 5 slots, 6 from FD-44's merge): at FD-44's merge and
-    green full gate, FD-47, FD-45 and FD-54's server half (sonnet high; FD-54's review opus high); FD-119
-    (SEC, gp opus high; m4 keys, m6 fallback) if FD-44's re-review is clean, else those go to its fix 2; at
-    FD-47's merge, FD-50 and FD-61. Priority FD-45 = FD-47 = FD-54 > FD-119 > FD-50 = FD-61 > FD-117. Consult
-    29 at FD-47's merge, the fourth merge from 05:50, fewer than 2 briefed dispatches ready, or an FD-44 or
-    FD-93 re-review not clean.
+  - **Queue** (PM consult 28, `.agents/PM/consult-28.md`; 6 slots from FD-44's merge): at FD-44's merge and
+    its close gate, FD-47, FD-45 and FD-54's server half (sonnet high; FD-54's review opus high), then FD-119
+    (SEC, gp opus high; m4 keys, m6 fallback: re-review 1 was clean). At FD-47's merge, FD-50 and FD-61.
+    Consult 29 at FD-47's merge, the fourth merge from 05:50 (FD-43 was the first) or an FD-93 re-review not
+    clean; nothing else can start before one of the four merges (task index), so an earlier consult would
+    brief nothing sooner.
   - Watchdog `b4r1fztby` (02:45, cap 5 h): `bash .agents/watchdog.sh` wakes on a 45-minute stall of a task in
     `.agents/watch.list` (`44`, `93`, `117`). Edit the list as tasks start and merge; restart it after a
     restart or at its cap.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
-- **Next:** FD-44's re-review → its merge (or fix 2 with m4 and m6) → full gate → FD-47, FD-45, FD-54; FD-93's
-  re-review → merge → full gate; FD-43's close → squash; FD-117 → its review.
+- **Next:** FD-44's close → full gate 30 → FD-47, FD-45, FD-54, FD-119 (6 slots); FD-93's re-review → close;
+  FD-117 → its review.
 - PM consults 1–23: `.agents/PM/consult-N.md`. Plan amendments: `git log --oneline -- docs/superpowers/plans/`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
   The orchestrator's quick and full gates do too.
@@ -67,13 +65,10 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 A fresh PM rules on each consult trigger in its charter (`.agents/PM/charter.md`, narrowed 2026-11-11 18:56),
 reading the charter, `state.md`, `decisions.md` and the last consult file.
 
-- **Merged.** Each merged task is done in Tasks, and its merge commit's body has its report and gate. Merges up to
-  FD-41: archive ("Moved 2026-11-11 01:46", "Moved 2026-11-12 04:23").
-  - 2026-11-12: FD-109 `223c84c` (03:36) on gate 23 at `4eb6e19`, the same code tree; then texts E and M in
-    `docs/demo-1.md` (`5b5e219`). FD-39 `acadd40` (03:52) on its close gate at `4b646d8`, full gate 24. FD-94
-    `912c392` (03:57) on its close gate at `2f596fd`, full gate 25. FD-37 `ab27ea1` (04:56) on its close gate
-    at `1924918`, full gate 26. FD-40 `bdf03b6` (05:05) on its close gate at `440ba85`, full gate 27. FD-116
-    `6ed45ad` (05:21) on its close gate at `d0b12b2`, full gate 28.
+- **Merged.** Each merged task is done in Tasks, and its merge commit's body has its report and gate. Earlier
+  merges: archive ("Moved 2026-11-11 01:46", "Moved 2026-11-12 04:23", "Moved 2026-11-12 05:55").
+  - 2026-11-12, each on its close gate, which stands as that full gate: FD-37 `ab27ea1` (04:56; 26), FD-40
+    `bdf03b6` (05:05; 27), FD-116 `6ed45ad` (05:21; 28), FD-43 `e2af120` (05:53; 29).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -167,7 +162,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-40 | Assistant setup screen and setup score | done | 2026-11-12 03:53 | 2026-11-12 05:05 |
 | FD-41 | Teams, labels, routing, reply-time promises and callback hours | done | 2026-11-11 19:25 | 2026-11-12 03:13 |
 | FD-42 | Test cases and suites | done | 2026-11-11 14:33 | 2026-11-11 17:25 |
-| FD-43 | Language switch gated by detector coverage and a passing suite | review | 2026-11-12 05:06 | |
+| FD-43 | Language switch gated by detector coverage and a passing suite | done | 2026-11-12 05:06 | 2026-11-12 05:53 |
 | FD-93 | Guardrail lexicon pass (FD-27 carry-overs) | review | 2026-11-12 03:37 | |
 | FD-109 | Emergency path: the classifier behind a code card; the 911 past rule 3's conversion and the reply cap | done | 2026-11-11 17:08 | 2026-11-12 03:36 |
 | FD-113 | Dataset tests inside the timeout: one generation or boot per test; mock reads byte-identical | done | 2026-11-11 17:18 | 2026-11-11 19:09 |
