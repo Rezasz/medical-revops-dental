@@ -4,6 +4,8 @@ Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Ne
 
 ## Open in this archive
 Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decisions, 2026-11-12 05:12):
+- From HANDOFF's Follow-ups ("Moved 2026-11-12 21:51"): FD-43's review 1, 3 and 4; consult 29's recall labels and
+  FD-62's runbook notes; FD-54's review m1-m4.
 - FD-25's owner-writes-patients follow-up; FD-29's N2 and item 9; FD-24's m2 and m4 (FD-89); FD-97's N1 (the next
   edit of `web/src/brand.test.ts`, else FD-89); FD-16's real-time send window (before any real mode) and re-review
   D (FD-44's dispatch).
@@ -12,6 +14,41 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
 - Reviews of FD-5, FD-6, FD-12, FD-17, FD-23, FD-53 and FD-90, the mocks' secrets, audit budgets, PMS id checks
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
+
+## Moved 2026-11-12 21:51
+From HANDOFF's Follow-ups (still open; HANDOFF's "Older open items" names each):
+- 2026-11-12 · FD-43's review (`.agents/FD-43/review.md`): the Tests page reads `?suite=` (finding 1);
+  `ApiError` carries the response body (3; FD-46 owns it, PM consult 29); a render test for `Languages.tsx` (4).
+  The next task on `suites/` or `lib/api.ts`, else FD-89.
+- 2026-11-12 · PM consult 29: the Patients page's recall labels (`crm/labels.ts` RECALL_DUE and its TS twin) count
+  inactive patients (7 at the Recall test's time); a call list should hold active ones, as `dormant` does. The
+  next task on `crm/labels.ts`, else FD-89.
+- 2026-11-12 · PM consult 29: FD-62's runbook explains the two recall counts (Patients "Recall due" includes the
+  long-overdue; Recall texts up to `overdue_max_days`, 365) and plays the real night with the LLM key when it
+  arrives (FD-48's manual run joins FD-36's).
+- 2026-11-12 · FD-54 review m1, m2 (`exceptions/run.ts` lease edges): the first task to edit `run.ts`, else
+  FD-89. m3 (`connectors/registry.ts:124` cast) and m4 (`seedRoles.test.ts`, one assertion per role): FD-89.
+From HANDOFF's Decisions (consult 30's line holds the current state):
+- 2026-11-12 07:05 · PM consult 29 (`.agents/PM/consult-29.md`; full line: archive, "Moved 2026-11-12 07:14"):
+  FD-93's item 9 dropped; FD-47's questions answered (STOP with email left exits `replied`); one ops_type per
+  exception check; FD-48 via `WORKFLOW_PANELS`; FD-46 takes FD-45's API gaps, FD-51 key-aware `checkSettings`;
+  plan amendments 1-7 at `cb56174`.
+Also (re-owned by PM consult 30, and full decision lines kept here):
+- 2026-11-12 · PM consult 29: `GET /api/exceptions` has no per-line filter, so FD-118's line boxes list the
+  check's open items. FD-60 adds a per-line list, else FD-89 (PM consult 30).
+- 2026-11-12 · PM consult 29: FD-118's exception diagram adopts FD-46's sideways-scrolling diagram box (FD-45
+  review m3) once both have merged: FD-89 (PM consult 30).
+- 2026-11-12 07:18 · Consultant consult 4 (`.agents/consultant/consult-4.md`): fix 3 stands as FD-93's one extra
+  round (counted by dispatch; granted after the fact, as it would have been at 06:25). If re-review 2 is not clean,
+  FD-93 parks for the user: no fix 4, no ready-test commit, no re-scope. Until the user rules, every fix dispatch on
+  a SEC task counts, a ruling on the fixer's own open point included, and the third goes to the consultant first;
+  FD-119's `565e9a7` is its second, so a fix round after an unclean re-review 1 is its extra round, granted now.
+- 2026-11-12 21:50 · PM consult 30 (`.agents/PM/consult-30.md`): FD-119's round test-only, unclean → the user. FD-61
+  Q1-Q2 and FD-50's `active` kept; Q3 is FD-44's engine → new std task FD-120 (also FD-93 m1's titles). FD-51:
+  `workflows/daily.ts` with `releaseDaily`, key-aware `checkSettings`, `team_key` null for admins kinds, evening
+  kinds, Prepare now 409 when off. FD-52 also after FD-49 and FD-50; FD-58 takes the list's Play-the-night link and a
+  held emergency's reason. Slots 5 (the limit); priority FD-46 > FD-51 > FD-58 > FD-120 > FD-49 > FD-55 > FD-52 >
+  FD-56. Amendments 1-4 at `a96025d`. Consult 31 at the 4th merge from it, FD-51's hand-back or an agent's question.
 
 ## Moved 2026-11-12 21:28
 From HANDOFF's Decisions (done: FD-48, FD-57 and FD-118 branched from FD-54's merge at 07:27; FD-93 merged 21:27):
