@@ -2,6 +2,13 @@
 
 Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Newest move first.
 
+## Moved 2026-11-12 04:52
+From HANDOFF's Decisions (PM consult 27's line records both confirmations):
+- 2026-11-12 03:59, 04:23 · Orchestrator rulings, both confirmed by PM consult 27: FD-93's five replies leave
+  FD-30's classifier-backstop list, and a verb starting the line after a name is a signature line; FD-40's
+  channels check reads the store as `routes/inbox.ts`'s `whatsappOffered` does. Full lines: archive, "Moved
+  2026-11-12 04:30".
+
 ## Moved 2026-11-12 04:30
 From HANDOFF at PM consult 27 (its decisions and follow-ups replace these):
 - 2026-11-12 03:01 · PM consult 26 (`consult-26.md`; plan `5f02df9`): the wave In flight holds, its std stages
