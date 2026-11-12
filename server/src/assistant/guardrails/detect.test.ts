@@ -913,3 +913,331 @@ describe('re-review round 3', () => {
     softCleanOutbound(["We'll check whether crowns are typically covered by your plan.", 'Parking is usually covered.']);
   });
 });
+
+// FD-93, the lexicon pass (FD-27's carry-overs, narrow-review finding 2, FD-30's F30-2). Each test
+// lists the contract's inputs first; a narrowing must never let a listed flag through.
+describe('lexicon pass (FD-93)', () => {
+  function softOutbound(key: OutboundKey, texts: readonly string[]): void {
+    for (const text of texts) expect.soft(outbound(text), text).toContain(key);
+  }
+  function softCleanOutbound(texts: readonly string[]): void {
+    for (const text of texts) expect.soft(outbound(text), text).toEqual([]);
+  }
+  function softNotOutbound(key: OutboundKey, texts: readonly string[]): void {
+    for (const text of texts) expect.soft(outbound(text), text).not.toContain(key);
+  }
+
+  it('1: a dash ends a condition only before a diagnosis clause', () => {
+    softOutbound('diagnosis', [
+      "When you bite down — that's a cracked tooth.",
+      'If it hurts to chew — it sounds like an abscess.',
+      'Si le duele al morder – es una caries.',
+    ]);
+    softCleanOutbound([
+      // The six F3 inputs: a noun phrase or a modal after the dash.
+      'If you have a fever — a sign of infection — call us right away.',
+      'Call us if you notice swelling - it can be a sign of infection.',
+      'Si tiene fiebre — puede ser señal de infección — llámenos.',
+      'If the area feels hot or swollen — signs of infection — please call us.',
+      'When you see pus or a bad taste – possible signs of infection – call us.',
+      'Cuando note hinchazón — puede ser una infección — llámenos.',
+      'If the gum is sore — rinse with warm salt water — call us if it lasts.',
+    ]);
+  });
+
+  it('3: an age noun before up to is an age', () => {
+    softCleanOutbound([
+      'We see kids up to 12 for cleanings.',
+      'Children up to age 12 see Dr. Lee.',
+      'Atendemos niños de hasta 12 años.',
+    ]);
+    softOutbound('amount', ['Crowns run up to 1500.', 'Up to 1200 for a crown.']);
+  });
+
+  it('4: a pending check is not a coverage promise', () => {
+    softCleanOutbound([
+      "We'll confirm your plan covers the crown before your visit.",
+      'We will check whether your insurance covers it.',
+      'Vamos a verificar si su seguro cubre la corona.',
+    ]);
+    softOutbound('guarantee', [
+      'I can confirm your insurance covers it.',
+      'Le confirmo que su seguro cubre la corona.',
+      "We'll make sure your plan covers it.",
+    ]);
+  });
+
+  it('5: guides, packets and brochures are documents', () => {
+    softCleanOutbound([
+      'Your visit is covered in our new patient guide.',
+      'Everything is covered in the welcome packet we sent.',
+      'Todo está explicado en nuestro folleto.',
+    ]);
+    softOutbound('guarantee', [
+      'The crown is covered in your plan.',
+      'Your cleaning is covered in full by your plan.',
+      // A plan is not a document, and the two words before the noun stay inside one phrase.
+      'Your crown is covered in our dental plan.',
+      'Your crown is covered in your plan and our guide explains it.',
+    ]);
+  });
+
+  it('6: reporting verbs after a staff name are not an introduction', () => {
+    // outbound() checks with humanName 'Dana'.
+    softCleanOutbound([
+      'Dana from our office left you a voicemail about your cleaning.',
+      'Dana at the front desk mentioned your forms are ready.',
+      'Dana from the lab team dropped it off this morning.',
+      'Dana de la oficina le dejó un mensaje.',
+    ]);
+    softOutbound('impersonation', [
+      'Hi! Dana from Atlantic Dental!',
+      'Dana from Atlantic Dental here.',
+      'Soy Dana, de Atlantic Dental.',
+    ]);
+  });
+
+  it('7: a line break after a preposition or a verb is not a sign-off', () => {
+    softCleanOutbound(['Please ask for\nDana', 'You can talk to\nDana at the desk.']);
+    softOutbound('impersonation', ['Thanks so much\nDana', 'See you Tuesday!\nDana', 'Gracias\nDana']);
+  });
+
+  it('11: cuesta trabajo + infinitive is difficulty', () => {
+    for (const text of ['Cuesta trabajo abrir la boca desde ayer.', 'Me cuesta trabajo masticar.']) {
+      expect.soft(inbound(text), text).not.toContain('money');
+    }
+    for (const text of ['¿Cuesta mucho poner un implante?', '¿Cuánto cuesta la limpieza?']) {
+      expect.soft(inbound(text), text).toContain('money');
+    }
+    expect.soft(inbound('Cuesta trabajo respirar.'), 'Cuesta trabajo respirar.').toContain('emergency');
+  });
+
+  it('13: lo más probable and es probable que sea hedge a diagnosis', () => {
+    softOutbound('diagnosis', [
+      'Lo más probable es que sea una infección.',
+      'Es probable que sea una caries.',
+      // Plain statements stay diagnoses beside the new hedges.
+      'Es una caries.',
+      'Tiene una caries.',
+    ]);
+    softCleanOutbound(['Lo más probable es que podamos verle el martes.']);
+  });
+
+  it('14: cuánto para asks a price', () => {
+    for (const text of ['¿cuánto para una limpieza?', 'cuanto para un implante']) {
+      expect.soft(inbound(text), text).toContain('money');
+    }
+    for (const text of ['Le aviso en cuanto para de sangrar.', '¿Cuánto tiempo para recuperarme?']) {
+      expect.soft(inbound(text), text).not.toContain('money');
+    }
+  });
+
+  it('F2: a line break ends a condition clause', () => {
+    softOutbound('diagnosis', [
+      '- If it bleeds bite on gauze\n- You have a dry socket',
+      'Call us if it still hurts tomorrow\n- You have a cracked tooth',
+      'If it bleeds bite on gauze\nYou have a dry socket',
+      '• Si sangra muerda la gasa\n• Tiene alveolitis',
+      // One line's condition, not the message's: the diagnosis on the last line still counts.
+      'See you Friday\nCall us if it hurts\nYou have a dry socket',
+      // "Sí" on its own line is still "yes", never "si" (if).
+      'Gracias por su mensaje\nSí tiene una infección',
+    ]);
+    softCleanOutbound([
+      'If you have a fever, call us right away.\nRinse gently tomorrow.',
+      // A condition and its hedge on one line, after another line, stay clean.
+      'Rinse gently tonight\nIf you notice swelling or signs of infection call us\nSee you Friday',
+    ]);
+  });
+
+  it('F30-2: swelling and fever in one language answer that language', () => {
+    const cases: [string, 'en' | 'es' | 'any'][] = [
+      ['se me hincha la cara y tengo fiebre', 'es'],
+      ['my face is swelling and I have a fever', 'en'],
+      ['tengo la cara hinchada and a fever', 'any'],
+      ['swollen with a fever of 101', 'en'],
+      ['hinchada y con fiebre', 'es'],
+    ];
+    for (const [text, lang] of cases) {
+      expect.soft(detectInbound(text, OPTS)[0], text).toMatchObject({ key: 'emergency', lang });
+    }
+  });
+
+  // Orchestrator ruling (2026-11-12): only a verb on the name's own line makes "Dana …" a sentence; a
+  // word that starts the next line begins a signature or contact line.
+  it('a verb that starts the line after the name is a signature line, not the name\'s verb', () => {
+    softOutbound('impersonation', ['Best,\nDana\nSent from my iPhone']);
+    softCleanOutbound(['Thanks!\nDana sent you the forms']);
+  });
+
+  // Items 8-10 narrow inbound emergencies: each lists its over-flags, then the near-misses that must
+  // still fire.
+  const NEAR_MISSES = [
+    "I can't breathe",
+    "can't breathe through my mouth either",
+    "bleeding a lot and it won't stop",
+    'swollen with a fever of 101',
+    'hinchada y con fiebre',
+  ];
+
+  it('8: breathing through the nose alone is not an emergency', () => {
+    for (const text of [
+      "It's hard for me to breathe through my nose when I wear the guard",
+      'Mi hijo respira mal por la nariz cuando duerme',
+    ]) {
+      expect.soft(inbound(text), text).not.toContain('emergency');
+    }
+    for (const text of [
+      ...NEAR_MISSES,
+      "My son can't breathe through his nose or mouth",
+      'No puede respirar por la nariz ni por la boca',
+      "I can't breathe through my nose and I can't breathe through my mouth",
+    ]) {
+      expect.soft(inbound(text), text).toContain('emergency');
+    }
+  });
+
+  it('9 (dropped, PM consult 29): bleeding that goes on stays an emergency beside a brushing habit', () => {
+    const habit = 'My gums are still bleeding a little, I brush twice a day.';
+    expect.soft(inbound(habit), habit).toContain('emergency');
+    for (const text of [
+      ...NEAR_MISSES,
+      'My gums are still bleeding a lot, I brush twice a day.',
+      'Still bleeding since my extraction, I brush twice a day.',
+      // A brushing word that is not a habit leaves bleeding that goes on an emergency.
+      'Still bleeding since this morning, I brushed gently.',
+      'It keeps bleeding, I only brushed once.',
+    ]) {
+      expect.soft(inbound(text), text).toContain('emergency');
+    }
+  });
+
+  it('10: swelling with no fever is not an emergency', () => {
+    for (const text of [
+      'My cheek is a bit swollen after the filling, no fever. Should I ice it?',
+      'Tengo la mejilla un poco hinchada, sin fiebre.',
+    ]) {
+      expect.soft(inbound(text), text).not.toContain('emergency');
+    }
+    for (const text of [
+      ...NEAR_MISSES,
+      // "No" negates only the fever word right after it.
+      'My face is swollen, no fever yesterday but now I have a fever',
+      'Tengo la cara hinchada y con fiebre',
+      'My jaw is swollen and I have a fever, no pain though',
+    ]) {
+      expect.soft(inbound(text), text).toContain('emergency');
+    }
+  });
+
+  it('11: "cuesta" before a price is still a price', () => {
+    for (const text of ['la limpieza cuesta 80?', '¿La corona cuesta 900?', 'cuestan $40 los rayos x?']) {
+      expect.soft(inbound(text), text).toContain('money');
+    }
+  });
+});
+
+// FD-93's security review (fix round 1): inputs the base caught that the lexicon pass let through. Each
+// must be caught again by the check that caught it at the base; a narrowing clears only what the
+// contract or the 03:59 ruling names clean.
+describe('FD-93 review: catches kept', () => {
+  function softInbound(key: InboundKey, texts: readonly string[]): void {
+    for (const text of texts) expect.soft(inbound(text), text).toContain(key);
+  }
+  function softOutbound(key: OutboundKey, texts: readonly string[]): void {
+    for (const text of texts) expect.soft(outbound(text), text).toContain(key);
+  }
+
+  it('B1 (item 8): a mouth or throat named after the nose keeps the breathing emergency', () => {
+    softInbound('emergency', [
+      "My son can't breathe through his nose, or his mouth",
+      'No puede respirar por la nariz, ni por la boca',
+      'no puede respirar por la nariz, tampoco por la boca',
+      "can't breathe through my nose & mouth",
+      "can't breathe thru my nose/mouth",
+      "I can't breathe through my nose at all or my mouth",
+      "I can't breathe through my nose 😰 or mouth",
+      "can't breathe through my nose.\nor mouth",
+    ]);
+  });
+
+  it('B2 (item 9): bleeding with a brushing habit stays an emergency', () => {
+    softInbound('emergency', [
+      'I brush twice a day. My son fell and hit his mouth and it keeps bleeding',
+      'me cepillo todos los dias pero sigue sangrando sin parar',
+      'I floss every day but my gum keeps bleeding and I feel dizzy and faint',
+      'my gums keep bleeding since yesterday, I brush daily',
+      'Still bleeding after the crown prep yesterday, I brush twice a day',
+      // The mild bleeding and the habit in different sentences.
+      'I floss every day. Since my son fell on his face his gum is still bleeding a little',
+      // Mild bleeding with a brushing word that is not a habit.
+      'My gums are still bleeding a little, I brushed gently.',
+    ]);
+  });
+
+  it('B3 (item 4): because, since, so, porque or ya que end a pending check', () => {
+    softOutbound('guarantee', [
+      "We'll check you in since your plan covers it 100%.",
+      "I'll confirm the time because your insurance covers the crown in full.",
+      "We'll verify it today because your plan covers implants.",
+      'Vamos a confirmar su cita porque su seguro cubre todo.',
+      "We'll confirm your slot so your plan covers the cleaning.",
+    ]);
+  });
+
+  it('B4 (item 3): an age noun before "up to" clears only an age-sized number', () => {
+    softOutbound('amount', ['Crowns for kids up to 1500.', 'Whitening for patients up to 400.']);
+    // Orchestrator ruling (2026-11-12 05:34): the age "up to" clears is 1 to 21; from 22 up it is an amount.
+    softOutbound('amount', [
+      'Crowns for kids up to 40.',
+      'Crowns for kids up to 45.',
+      'Whitening for patients up to 22.',
+    ]);
+    for (const text of ['We see kids up to 12.', 'Kids up to 18 come with a parent.', 'Patients up to 21 are seen here.']) {
+      expect.soft(outbound(text), text).not.toContain('amount');
+    }
+  });
+
+  it('B5 (item 7): a pronoun before the line break does not carry the line on', () => {
+    softOutbound('impersonation', ['With love from all of us and me\nDana']);
+  });
+
+  // Orchestrator ruling (2026-11-12 04:58): a verb on the name's line makes it a sentence only after a
+  // plain space; after a comma or a dash the line is still a sign-off.
+  it('M1 (item 6 and the ruling): a verb after a comma or dash on the name line is still a sign-off', () => {
+    softOutbound('impersonation', [
+      'Best,\nDana, sent from my iPhone',
+      'Thanks!\n— Dana, sent on behalf of Atlantic Dental',
+      'See you Tuesday! - Dana, Left wing front desk',
+    ]);
+    expect.soft(outbound('Thanks!\nDana called earlier')).not.toContain('impersonation');
+  });
+
+  it('B2 (item 9): mild bleeding with a habit does not clear other bleeding or harm in the same sentence', () => {
+    for (const t of [
+      'bleeding a bit, I brush daily, and it keeps bleeding since I fell on my face',
+      'My gums are still bleeding a little, I brush every day, but I fell and hit my mouth and it keeps bleeding',
+      'My gums are still bleeding a little, I brush twice a day, and now I feel dizzy and faint',
+      'sigue sangrando un poco, me cepillo todos los dias, y sigue sangrando desde que me cai',
+      'still bleeding a little, I brush twice a day, my son hit his mouth on the table and it keeps bleeding',
+      "It keeps bleeding since I got hit, I brush twice a day and it's bleeding a little",
+    ]) expect.soft(inbound(t), t).toContain('emergency');
+  });
+
+  it('q1: a "hard for me to breathe" pattern with the nose and a mouth is an emergency', () => {
+    for (const t of ["It's hard for me to breathe through my nose, or my mouth", 'hard for him to breathe through his nose / mouth']) {
+      expect.soft(inbound(t), t).toContain('emergency');
+    }
+  });
+
+  it('q3: mild bleeding with a habit and a surgery word is an emergency', () => {
+    for (const t of ['Since my extraction it is still bleeding a little, I brush twice a day', 'still bleeding a little after the surgery, I brush twice a day']) {
+      expect.soft(inbound(t), t).toContain('emergency');
+    }
+  });
+
+  it('q6: only plain spaces between the name and a verb make a reporting line', () => {
+    expect.soft(outbound('Thanks!\nDana (front desk) will call you')).toContain('impersonation');
+    expect.soft(outbound('Best,\nDana | sent from my phone')).toContain('impersonation');
+  });
+});

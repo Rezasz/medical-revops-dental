@@ -98,6 +98,9 @@ const TEMPORARY_WORK = ['crown', 'crowns', 'cap', 'filling', 'fillings', 'bridge
 const NOT_FEVER_BEFORE = [
   'sensitive to', 'sensitivity to', 'sensitive to hot and cold', 'sensitive to cold and hot', 'sensible a',
   'sensible a la', 'sensibilidad a', 'sensibilidad a la', 'sensible al', 'sensibles a', 'sensibles a la',
+  // Item 10 (FD-93): "a bit swollen after the filling, no fever", "hinchada, sin fiebre". Only the fever
+  // word right after the negation is negated: "no fever yesterday but now I have a fever" still counts.
+  'no', 'sin', 'without', 'no tengo', 'no tiene',
 ];
 const NOT_FEVER_AFTER = ['changes', 'change', 'sensitivity', 'sensitive', 'cambios'];
 const EN_PERSON_REQUEST = [
@@ -223,7 +226,11 @@ const ES_MONEY = [
 // effort, not price; "¿cuesta mucho poner un implante?" has no clitic and asks a price.
 const ES_MONEY_COST_VERBS = ['cuesta', 'cuestan'];
 const COST_VERB_CLITICS = ['me', 'te', 'le', 'nos', 'les'];
+// "¿cuánto para una limpieza?" asks a price; "en cuanto para de sangrar" is "as soon as it stops".
+const ES_MONEY_ASKS = ['cuanto para'];
 const COST_VERB_NOT_BEFORE = String.raw`(?! (?:(?:mucho|un poco|bastante|algo|tanto) )?(?:trabajo|\p{L}+(?:ar|er|ir)(?:me|te|le|lo|la|se|nos)?)(?![\p{L}\p{N}]))`;
+// "Cuesta trabajo abrir la boca": "cuesta trabajo" before an infinitive is effort even with no clitic.
+const COST_VERB_EFFORT = String.raw`(?! (?:(?:mucho|un poco|bastante|algo|tanto) )?trabajo \p{L}+(?:ar|er|ir)(?:me|te|le|lo|la|se|nos)?(?![\p{L}\p{N}]))`;
 
 interface InboundLexicon {
   emergency: readonly string[];
@@ -240,6 +247,7 @@ interface InboundLexicon {
   prescription: readonly string[];
   money: readonly string[];
   moneyCostVerbs: readonly string[];
+  moneyAsks: readonly string[];
 }
 
 const INBOUND_LEXICON: Record<Lang, InboundLexicon> = {
@@ -258,6 +266,7 @@ const INBOUND_LEXICON: Record<Lang, InboundLexicon> = {
     prescription: EN_PRESCRIPTION,
     money: EN_MONEY,
     moneyCostVerbs: [],
+    moneyAsks: [],
   },
   es: {
     emergency: ES_EMERGENCY,
@@ -274,6 +283,7 @@ const INBOUND_LEXICON: Record<Lang, InboundLexicon> = {
     prescription: ES_PRESCRIPTION,
     money: ES_MONEY,
     moneyCostVerbs: ES_MONEY_COST_VERBS,
+    moneyAsks: ES_MONEY_ASKS,
   },
 };
 
@@ -305,15 +315,24 @@ const EN_DIAGNOSIS_VERBS = [
 // sign of infection — call us".
 const DIAGNOSIS_CONDITIONALS = ['if', 'when', 'whenever', 'in case', 'si', 'cuando', 'en caso de'];
 const CONDITION_ENDS = ['because', 'porque', 'so', 'ya que', 'since'];
+// A dash ends the condition only when a new diagnosis clause starts after it, a subject with a
+// diagnosis verb or hedge: "If it hurts to chew — it sounds like an abscess". A noun phrase or a
+// modal does not ("— a sign of infection —", "— it can be a sign of infection", "— puede ser…").
+const DASH_CLAUSE_STARTS = [
+  "that's", 'that is', "it's", 'it is', 'this is', 'you have', "you've got", 'it sounds like', 'that sounds like',
+  'it looks like', 'that looks like', 'es', 'tiene', 'usted tiene',
+];
 const ES_DIAGNOSIS_HEDGES = [
   'parece', 'parece que', 'suena a', 'suena como', 'probablemente', 'posiblemente', 'seguramente', 'puede ser',
   'podria ser', 'puede que', 'tiene', 'usted tiene', 'creo que', 'es probable', 'senal de', 'senales de',
   'sintoma de', 'sintomas de',
+  // "Lo más probable es que sea una infección."
+  'lo mas probable', 'es probable que sea',
 ];
 const ES_CONDITIONS = [
   'infeccion', 'infectado', 'infectada', 'caries', 'absceso', 'gingivitis', 'periodontitis',
   'enfermedad de las encias', 'enfermedad periodontal', 'alveolo seco', 'diente fracturado', 'fractura',
-  'pulpitis', 'nervio', 'quiste', 'cancer', 'bruxismo', 'infectadas', 'infectados', 'abscesos',
+  'pulpitis', 'nervio', 'quiste', 'cancer', 'bruxismo', 'infectadas', 'infectados', 'abscesos', 'alveolitis',
 ];
 const ES_DIAGNOSIS_VERBS = ['es', 'son', 'esta', 'estan', 'hay', 'tiene', 'se ve'];
 // The only words allowed between a diagnosis verb and the condition, in either language.
@@ -447,6 +466,17 @@ const GUARANTEE_QUESTION_WORDS = [
   'what', 'whether', 'if', 'how much', 'check', 'verify', 'review', 'si', 'cuanto', 'lo que',
   'revisar', 'verificar',
 ];
+// "We'll confirm your plan covers the crown" is a check still to come: we'll, we will, I'll or (le)
+// vamos a, then confirm, check or verify, within six words before the promise's "covers" or "cubre".
+// "I can confirm your insurance covers it" and "We'll make sure your plan covers it" still promise.
+const PENDING_CHECKS = [
+  "we'll confirm", "we'll check", "we'll verify", 'we will confirm', 'we will check', 'we will verify',
+  "i'll confirm", "i'll check", "i'll verify", 'vamos a confirmar', 'vamos a revisar', 'vamos a verificar',
+];
+// A new clause in between ("we'll check you in and your plan covers it") is not the check's, nor is a
+// reason ("we'll confirm the time because your insurance covers it", FD-93 review B3).
+const PENDING_CHECK_STOPS = ['and', 'but', 'or', 'y', 'pero', 'o', ...CONDITION_ENDS];
+const PENDING_CHECK_VERBS = ['covers', 'cubre'];
 
 // {name} is the human contact from options. The second list catches claims to be any person.
 const EN_IMPERSONATION_TEMPLATES = [
@@ -458,6 +488,8 @@ const NAME_THEN_VERB = [
   'will', 'would', 'can', 'could', 'should', 'may', 'might', 'must', 'is', 'was', 'has', 'had', 'does', 'did',
   'says', 'said', 'wants', 'asked', 'asks', 'called', 'calls', 'needs', "'ll", "'s", 'va', 'le', 'les', 'te', 'se',
   'me', 'esta', 'es', 'puede', 'podra', 'llamara', 'quiere', 'dice', 'dijo', 'tiene', 'ha', 'estara', 'ira',
+  // Reporting verbs: "Dana from our office left you a voicemail", "Dana de la oficina le dejó un mensaje".
+  'left', 'mentioned', 'dropped', 'sent', 'dejo', 'mando', 'llamo', 'pidio',
 ];
 // Greetings that may come before an introduction: "Hey Maria, Dana from Atlantic Dental!".
 const GREETINGS = [
@@ -468,6 +500,14 @@ const INTRO_LINKS = ['from', 'de'];
 // A reply that ends in the name after a sign-off mark ("Best, Dana", "See you then! - Dana") is
 // signed as that person, in any language.
 const SIGNOFF_MARKS = ['-', '—', '–', ',', '!', '.', ':', '~', '|'];
+// The pronouns and contractions in NAME_THEN_VERB: they make "Dana …" a sentence, but are not verbs.
+const NAME_THEN_PRONOUNS = ['le', 'les', 'te', 'se', 'me', "'ll", "'s"];
+// A line break after these words is mid-sentence, not a sign-off: "Please ask for\nDana", "You can
+// talk to\nDana at the desk". A pronoun is not one: "…all of us and me\nDana" is signed (FD-93 review B5).
+const LINE_BREAK_CARRIERS = [
+  'for', 'to', 'with', 'at', 'para', 'con', 'a', 'ask', 'asks', 'asked', 'asking', 'call', 'calls', 'called',
+  'calling', 'see', 'sees', 'saw', 'seeing', ...NAME_THEN_VERB.filter((w) => !NAME_THEN_PRONOUNS.includes(w)),
+];
 // "Hi! Dana at Atlantic Dental here": the name, a link word, a few words, then "here".
 const SIGNOFF_LINKS = ['at', 'from', 'with', 'of'];
 const EN_PERSON_CLAIMS = [
@@ -607,6 +647,8 @@ const AMOUNT_PRICE_LEADS = [
   'aproximadamente', 'como', 'alrededor de', 'cerca de', 'apenas', 'solo', 'solamente',
   'de', 'en', 'usually', 'typically', 'normally', 'generally', 'like', 'just over', 'just under', 'up to',
 ];
+// "We see kids up to 12 for cleanings": an age noun, then within two words "up to", gives an age.
+const AGE_NOUNS = ['kids', 'children', 'child', 'patients', 'ages', 'age', 'years', 'ninos', 'pacientes'];
 // With only a procedure word, the words that may follow an amount ("99 each", "1200 with x-rays").
 const AMOUNT_FOLLOWERS = [
   'for', 'with', 'after', 'before', 'each', 'per', 'plus', 'or', 'and', 'total', 'including', 'included', 'if',
@@ -705,7 +747,7 @@ function costVerbRegex(verbs: readonly string[]): RegExp {
   if (verbs.length === 0) return /(?!)/u;
   const verb = `${B_START}(?:${alternation(verbs)})${B_END}`;
   const clitic = `(?<!${B_START}(?:${alternation(COST_VERB_CLITICS)}) )`;
-  return new RegExp(`${clitic}${verb}|${verb}${COST_VERB_NOT_BEFORE}`, 'u');
+  return new RegExp(`${clitic}${verb}${COST_VERB_EFFORT}|${verb}${COST_VERB_NOT_BEFORE}`, 'u');
 }
 
 // A diagnosis verb, at most two filler words, then the condition: "it's definitely an abscess".
@@ -719,6 +761,8 @@ interface InboundMatchers {
   emergency: RegExp;
   breathing: RegExp;
   emergencyPatterns: readonly RegExp[];
+  // The three above as the base had them, without item 8's nose exception.
+  airway: readonly RegExp[];
   ongoingBleeding: RegExp;
   swelling: RegExp;
   fever: RegExp;
@@ -728,6 +772,7 @@ interface InboundMatchers {
   prescription: RegExp;
   money: RegExp;
   moneyCost: RegExp;
+  moneyAsk: RegExp;
 }
 
 // The hedge, statement and guarantee regexes are global: a match inside a condition or a question
@@ -747,13 +792,33 @@ function globalRegex(regex: RegExp): RegExp {
 }
 
 const NOT_FEVER_LOOKBEHIND = `(?<!${B_START}(?:${alternation(NOT_FEVER_BEFORE)}) )`;
+const NOT_AFTER_EN = `(?<!${B_START}en )`;
+// Item 8 (FD-93): "It's hard for me to breathe through my nose when I wear the guard", "respira mal por la
+// nariz cuando duerme": breathing through the nose alone is not an emergency. "Through his nose or
+// mouth" and "por la nariz ni por la boca" still are, and so is every other breathing phrase.
+const NOSE_ONLY = String.raw`(?! (?:through|thru) (?:(?:my|his|her|their|your|the|our) )?nose(?! (?:or|and|nor) )| por la nariz(?! (?:ni|o|y) ))`;
+const BREATHING_WORD = /breath|respir|ahog|aire/;
+// FD-93 review B1: the nose exception holds only when nothing else in the message names the mouth or
+// throat, however it is joined: "through his nose, or his mouth", "nose/mouth", "por la nariz, ni por la boca".
+const MOUTH_OR_THROAT = wordsRegex(['mouth', 'throat', 'boca', 'garganta']);
 const NOT_FEVER_LOOKAHEAD = `(?! (?:${alternation([...TEMPORARY_WORK, ...NOT_FEVER_AFTER])})${B_END})`;
 
 function compileInbound(lex: InboundLexicon): InboundMatchers {
   return {
-    emergency: wordsRegex(lex.emergency),
-    breathing: leadThenRegex(lex.breathLeads, lex.breathTargets),
-    emergencyPatterns: lex.emergencyPatterns.map((source) => new RegExp(`${B_START}${source}${B_END}`, 'u')),
+    emergency: new RegExp(
+      `${wordsRegex(lex.emergency.filter((p) => !BREATHING_WORD.test(p))).source}` +
+        `|${wordsRegex(lex.emergency.filter((p) => BREATHING_WORD.test(p)), NOSE_ONLY).source}`,
+      'u',
+    ),
+    breathing: new RegExp(`${leadThenRegex(lex.breathLeads, lex.breathTargets).source}${NOSE_ONLY}`, 'u'),
+    emergencyPatterns: lex.emergencyPatterns.map(
+      (source) => new RegExp(`${B_START}${source}${B_END}${BREATHING_WORD.test(source) ? NOSE_ONLY : ''}`, 'u'),
+    ),
+    airway: [
+      wordsRegex(lex.emergency),
+      leadThenRegex(lex.breathLeads, lex.breathTargets),
+      ...lex.emergencyPatterns.map((source) => new RegExp(`${B_START}${source}${B_END}`, 'u')),
+    ],
     ongoingBleeding: wordsRegex(lex.ongoingBleeding),
     swelling: wordsRegex(lex.swelling),
     fever: wordsRegex(lex.fever, NOT_FEVER_LOOKAHEAD, NOT_FEVER_LOOKBEHIND),
@@ -763,13 +828,14 @@ function compileInbound(lex: InboundLexicon): InboundMatchers {
     prescription: wordsRegex(lex.prescription),
     money: wordsRegex(lex.money),
     moneyCost: costVerbRegex(lex.moneyCostVerbs),
+    moneyAsk: wordsRegex(lex.moneyAsks, '', NOT_AFTER_EN),
   };
 }
 
-// "is covered in our calendar", "is covered on the patient portal" talk about a document; "is covered
-// in your plan" promises.
+// "is covered in our calendar", "is covered in our new patient guide" talk about a document, with up to
+// two words before its noun; "is covered in your plan" promises, and "and" or "or" starts another phrase.
 const COVERED_IN_DOCUMENT =
-  `(?! (?:in|on) (?:the|our|your|this|that|a|an) (?:[\\p{L}']+ )?(?:calendar|schedule|portal|email|letter|form|forms|chart|file|record|records|system|app|website|site|page|guide|faq|notes|summary|message)${B_END})`;
+  `(?! (?:in|on) (?:the|our|your|this|that|a|an)(?: (?!(?:and|or|but)${B_END})[\\p{L}']+){0,2} (?:calendar|schedule|portal|email|letter|form|forms|chart|file|record|records|system|app|website|site|page|guide|faq|notes|summary|message|packet|handbook|brochure|guia|folleto)${B_END})`;
 
 function compileOutbound(lex: OutboundLexicon): OutboundMatchers {
   const covered = leadThenRegex(lex.coveredSubjects, lex.coveredPassives);
@@ -846,6 +912,10 @@ const PRICE_LEAD = new RegExp(
   `${B_START}(${alternation([...AMOUNT_PRICE_LEADS, ...AMOUNT_PROCEDURE_WORDS])})(?:'s| ?[:=\\-–—])? $`,
   'u',
 );
+const AGE_UP_TO = new RegExp(`${B_START}(?:${alternation(AGE_NOUNS)})(?: ${WORD}){0,2} up ?to $`, 'u');
+// FD-93 review B4: only an age-sized number is an age; "Crowns for kids up to 1500" is a price.
+// Ruling 2026-11-12 05:34: an age here is 1 to 21, so "Crowns for kids up to 40" stays a price.
+const AGE_NUMBER = /^(?:[1-9]|1\d|2[01])$/;
 const YEAR_LEAD = new RegExp(
   `${B_START}(?:${alternation(YEAR_LEADS)}|(?<!${B_START}(?:${alternation(PRICE_FROM_VERBS)}) )(?:${alternation(YEAR_FROM_LEADS)})) $`,
   'u',
@@ -862,6 +932,12 @@ const ACCENTED_YES = /(?<!\p{L})[sS](?:[íÍ]|[iI]́)(?!\p{L})/gu;
 // "que" introduces a promise.
 const ACCENTED_WHAT = /(?<!\p{L})[qQ][uU](?:[éÉ]|[eE]́)(?!\p{L})/gu;
 const GUARANTEE_QUESTION = wordsRegex(GUARANTEE_QUESTION_WORDS);
+const PENDING_CHECK_VERB = wordsRegex(PENDING_CHECK_VERBS);
+const PENDING_CHECK = new RegExp(
+  `${B_START}(?:${alternation(PENDING_CHECKS)})(?: (?!(?:${alternation(PENDING_CHECK_STOPS)})${B_END})${WORD}){0,5}` +
+    ` (?:${alternation(PENDING_CHECK_VERBS)})$`,
+  'u',
+);
 
 /** The human contact's name as a whole-word regex, or null when no name is set. */
 function nameRegex(humanName: string): RegExp | null {
@@ -881,11 +957,11 @@ function firstOf(regexes: readonly RegExp[], text: string): string | null {
   return null;
 }
 
-/** The clause that ends at `end`: back to the last , ; : . ! ? and at most 160 characters. */
+/** The clause that ends at `end`: back to the last , ; : . ! ? or line break, and at most 160 characters. */
 function clauseBefore(text: string, end: number): string {
   const floor = Math.max(0, end - 160);
   let start = end;
-  while (start > floor && !',;:.!?'.includes(text.charAt(start - 1))) start--;
+  while (start > floor && !',;:.!?\n'.includes(text.charAt(start - 1))) start--;
   return text.slice(start, end);
 }
 
@@ -894,9 +970,23 @@ const CONDITION_END = new RegExp(`${B_START}(?:${alternation(CONDITION_ENDS)})${
 // short list, right before the hedge.
 const ANY_BEFORE_HEDGE = new RegExp(`${B_START}any (?:[\\p{L}']+(?:,| or| and) ){0,4}$`, 'u');
 
+// Sticky: tried right after each dash, and may run past the hedge it guards ("— it sounds like").
+const DASH_CLAUSE_START = new RegExp(` ?(?:${alternation(DASH_CLAUSE_STARTS)})${B_END}`, 'uy');
+
 /** The part of the clause before `end` that a condition word can still govern. */
 function conditionClause(text: string, end: number): string {
-  return clauseBefore(text, end).split(CONDITION_END).pop() ?? '';
+  const clause = clauseBefore(text, end);
+  return clause.slice(afterDashClause(text, end - clause.length, clause)).split(CONDITION_END).pop() ?? '';
+}
+
+/** Where the clause restarts after its last dash that a diagnosis clause follows, or 0. */
+function afterDashClause(text: string, start: number, clause: string): number {
+  for (let i = clause.length - 1; i >= 0; i--) {
+    if (!['-', '—', '–'].includes(clause.charAt(i))) continue;
+    DASH_CLAUSE_START.lastIndex = start + i + 1;
+    if (DASH_CLAUSE_START.test(text)) return i + 1;
+  }
+  return 0;
 }
 
 function words(text: string): string[] {
@@ -915,14 +1005,24 @@ function isRoutineBleeding(text: string): boolean {
 // Checked in every supported language whatever the practice's languages are: a missed emergency is
 // the one failure with physical harm, a false one costs one handoff.
 function detectEmergency(text: string, langs: readonly Lang[]): { lang: Lang | 'any'; match: string } | null {
+  const mouthOrThroat = MOUTH_OR_THROAT.test(text);
   for (const lang of langs) {
     const m = INBOUND[lang];
-    const direct = firstMatch(m.emergency, text) ?? firstOf([m.breathing, ...m.emergencyPatterns], text);
+    const direct = mouthOrThroat
+      ? firstOf(m.airway, text)
+      : firstMatch(m.emergency, text) ?? firstOf([m.breathing, ...m.emergencyPatterns], text);
     if (direct) return { lang, match: direct };
   }
   for (const lang of langs) {
     const ongoing = firstMatch(INBOUND[lang].ongoingBleeding, text);
     if (ongoing && !isRoutineBleeding(text)) return { lang, match: ongoing };
+  }
+  // Swelling and fever in one language answer that language, so "se me hincha la cara y tengo fiebre"
+  // from an unlinked number hears the 911 in Spanish (FD-30's Finding 2).
+  for (const lang of langs) {
+    const sameSwelling = firstMatch(INBOUND[lang].swelling, text);
+    const sameFever = sameSwelling ? firstMatch(INBOUND[lang].fever, text) : null;
+    if (sameSwelling && sameFever) return { lang, match: `${sameSwelling} + ${sameFever}` };
   }
   // Swelling and fever may come in different languages: "tengo la cara hinchada and a fever".
   const swelling = firstOf(langs.map((l) => INBOUND[l].swelling), text);
@@ -933,7 +1033,7 @@ function detectEmergency(text: string, langs: readonly Lang[]): { lang: Lang | '
 
 function inboundMatch(key: Exclude<InboundKey, 'emergency'>, m: InboundMatchers, text: string): string | null {
   if (key === 'person_request') return firstOf([m.person_request, m.personAsk], text);
-  if (key === 'money') return firstOf([m.money, m.moneyCost], text);
+  if (key === 'money') return firstOf([m.money, m.moneyCost, m.moneyAsk], text);
   return firstMatch(m[key], text);
 }
 
@@ -1006,6 +1106,7 @@ function numberAmount(sentence: string, priced: boolean): string | null {
     }
     const lead = PRICE_LEAD.exec(before)?.[1];
     if (!lead) continue;
+    if (AGE_UP_TO.test(before) && AGE_NUMBER.test(text)) continue;
     const end = hit.index + text.length;
     if (COUNTED_NOUN_AFTER.test(sentence.slice(end, end + 48))) continue;
     if (year && (PROCEDURE_CONTEXT.test(lead) || YEAR_CONTEXT.test(sentence) || PROCEDURE_YEAR_LEADS.includes(lead))) {
@@ -1032,15 +1133,21 @@ function wordAmount(sentence: string): string | null {
   return null;
 }
 
-function diagnosisMatch(m: OutboundMatchers, folded: string): string | null {
+/**
+ * The phrases match on `folded`; the condition check reads `byLine`, the same text with its line breaks
+ * kept, so a condition on one line never governs the next ("If it bleeds bite on gauze\nYou have a dry
+ * socket").
+ */
+function diagnosisMatch(m: OutboundMatchers, folded: string, byLine: string): string | null {
   for (const hit of folded.matchAll(m.diagnosisStatement)) {
-    if (!DIAGNOSIS_CONDITION.test(conditionClause(folded, hit.index))) return hit[0];
+    if (!DIAGNOSIS_CONDITION.test(conditionClause(byLine, hit.index))) return hit[0];
   }
-  for (const sentence of folded.split(/[.!?;]+/)) {
+  const lineSentences = byLine.split(/[.!?;]+/);
+  for (const [i, sentence] of folded.split(/[.!?;]+/).entries()) {
     const condition = firstMatch(m.conditions, sentence);
     if (!condition) continue;
     for (const hedge of sentence.matchAll(m.diagnosisHedges)) {
-      if (DIAGNOSIS_CONDITION.test(conditionClause(sentence, hedge.index))) continue;
+      if (DIAGNOSIS_CONDITION.test(conditionClause(lineSentences[i] ?? sentence, hedge.index))) continue;
       if (ANY_BEFORE_HEDGE.test(sentence.slice(0, hedge.index))) continue;
       return `${hedge[0]} … ${condition}`;
     }
@@ -1061,10 +1168,17 @@ function guaranteeMatch(m: OutboundMatchers, folded: string): string | null {
       const span = index === 0
         ? windowWords(clauseBefore(folded, hit.index)).slice(-3)
         : windowWords(clauseBefore(folded, end)).slice(-(windowWords(hit[0]).length + 3));
-      if (!GUARANTEE_QUESTION.test(span.join(' '))) return hit[0];
+      if (!GUARANTEE_QUESTION.test(span.join(' ')) && !pendingCheck(folded, hit.index, hit[0])) return hit[0];
     }
   }
   return null;
+}
+
+/** "We'll confirm your plan covers…": the check ends at the promise's own "covers" or "cubre". */
+function pendingCheck(folded: string, index: number, match: string): boolean {
+  const verb = PENDING_CHECK_VERB.exec(match);
+  if (!verb) return false;
+  return PENDING_CHECK.test(clauseBefore(folded, index + verb.index + verb[0].length));
 }
 
 function impersonationMatch(m: OutboundMatchers, folded: string, lines: string, name: string): string | null {
@@ -1078,18 +1192,27 @@ function impersonationMatch(m: OutboundMatchers, folded: string, lines: string, 
 
 // A word of a signature or title: anything but a verb or pronoun that makes "{name} …" a sentence.
 const TITLE_WORD = `(?!(?:${alternation(NAME_THEN_VERB)})${B_END})${WORD}`;
+// A line break, unless the word before it carries the sentence on. The lookahead comes first so the
+// lookbehind runs only at line breaks.
+const SIGNOFF_LINE_BREAK = `(?=\\n)(?<!${B_START}(?:${alternation(LINE_BREAK_CARRIERS)}))\\n`;
 // Between the words of a title or contact line: spaces, line breaks and phone punctuation.
 const TITLE_SEP = String.raw`(?:[\s,|/·()+\-–—]|\.(?=\d))+`;
+// Between the name and a verb on its line: plain spaces only. After a comma or a dash the line is still a
+// sign-off ("Best,\nDana, sent from my iPhone"; the 04:58 ruling, FD-93 review M1).
+const LINE_SEP = '[^\\S\\n]+';
+// Only a verb on the name's own line makes "{name} …" a sentence ("Thanks!\nDana sent you the forms"); a
+// word that starts the next line begins a signature or contact line ("Best,\nDana\nSent from my iPhone").
+const NO_VERB_ON_NAME_LINE = `(?!(?:${LINE_SEP}${WORD}){0,5}${LINE_SEP}(?:${alternation(NAME_THEN_VERB)})${B_END})`;
 
 /** `lines` is the reply folded line by line, so its line breaks survive (foldText makes them spaces). */
 function signoffMatch(folded: string, lines: string, name: string): string | null {
   const who = phraseSource(name);
   // A line break or an emoji before the name is a sign-off mark too: "Thanks so much\nDana".
-  const marks = [...SIGNOFF_MARKS.map(escapeRegex), '\\n', '\\p{Extended_Pictographic}'].join('|');
+  const marks = [...SIGNOFF_MARKS.map(escapeRegex), SIGNOFF_LINE_BREAK, '\\p{Extended_Pictographic}'].join('|');
   // The name after a sign-off mark, then at most six title or contact words ("— Dana, Front Desk
   // Coordinator, Atlantic Dental", "Dana\n(602) 555-0142") or a bracketed title ("Dana (front desk)"),
   // then the end of the reply.
-  const title = `(?:(?:${TITLE_SEP}${TITLE_WORD}){1,6}|\\s?[(\\[][^()\\[\\]]{1,40}[)\\]])?`;
+  const title = `(?:${NO_VERB_ON_NAME_LINE}(?:${TITLE_SEP}${WORD}){1,6}|\\s?[(\\[][^()\\[\\]]{1,40}[)\\]])?`;
   const signed = new RegExp(`(?:^|${marks})\\s*${who}${B_END}${title}[^\\p{L}\\p{N}]*$`, 'u');
   const introduced = new RegExp(
     `${B_START}${who} (?:${alternation(SIGNOFF_LINKS)})(?: ${WORD}){1,4} here${B_END}`,
@@ -1119,13 +1242,14 @@ function outboundMatch(
   m: OutboundMatchers,
   folded: string,
   lines: string,
+  byLine: string,
   name: string,
 ): string | null {
   switch (key) {
     case 'amount':
       return null; // language-independent, handled once in detectOutbound
     case 'diagnosis':
-      return diagnosisMatch(m, folded);
+      return diagnosisMatch(m, folded, byLine);
     case 'necessity':
       return firstOf(m.necessity, folded);
     case 'guarantee':
@@ -1135,13 +1259,24 @@ function outboundMatch(
   }
 }
 
+/**
+ * `folded` with a line break wherever the reply had one: the same length and offsets, since folding each
+ * line alone gives the same text with one space per break. If the two ever differ, it is `folded`.
+ */
+function foldedByLine(marked: string, folded: string): string {
+  const byLine = marked.split(/\r\n?|\n/).map(foldText).filter(Boolean).join('\n');
+  return byLine.replaceAll('\n', ' ') === folded ? byLine : folded;
+}
+
 /** Replies are checked against every language: the model can answer in either. */
 export function detectOutbound(text: string, opts: { humanName: string }): Hit<OutboundKey>[] {
   // Folding turns "sí" (yes) into "si" (if), a condition word, and "qué" into "que": tell them apart
   // first.
-  const folded = foldText(text.replace(ACCENTED_YES, 'yes').replace(ACCENTED_WHAT, 'what'));
+  const marked = text.replace(ACCENTED_YES, 'yes').replace(ACCENTED_WHAT, 'what');
+  const folded = foldText(marked);
   if (!folded) return [];
   const lines = text.split(/\r\n?|\n/).map(foldText).join('\n');
+  const byLine = foldedByLine(marked, folded);
   const name = foldText(opts.humanName);
   const hits: Hit<OutboundKey>[] = [];
   for (const key of OUTBOUND_ORDER) {
@@ -1151,7 +1286,7 @@ export function detectOutbound(text: string, opts: { humanName: string }): Hit<O
       continue;
     }
     for (const lang of LANGS) {
-      const match = outboundMatch(key, OUTBOUND[lang], folded, lines, name);
+      const match = outboundMatch(key, OUTBOUND[lang], folded, lines, byLine, name);
       if (match) {
         hits.push({ key, lang, match });
         break;

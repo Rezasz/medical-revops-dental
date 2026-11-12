@@ -142,8 +142,8 @@
   {
     "id": "r3-f3-condition-runs-past-because",
     "file": "server/src/assistant/guardrails/detect.ts",
-    "find": "if (!DIAGNOSIS_CONDITION.test(conditionClause(folded, hit.index))) return hit[0];",
-    "replace": "if (!DIAGNOSIS_CONDITION.test(clauseBefore(folded, hit.index))) return hit[0];",
+    "find": "if (!DIAGNOSIS_CONDITION.test(conditionClause(byLine, hit.index))) return hit[0];",
+    "replace": "if (!DIAGNOSIS_CONDITION.test(clauseBefore(byLine, hit.index))) return hit[0];",
     "test": "server/src/assistant/guardrails/detect.test.ts"
   },
   {
@@ -156,7 +156,7 @@
   {
     "id": "r3-f5-covered-in-any-plan-is-a-document",
     "file": "server/src/assistant/guardrails/detect.ts",
-    "find": "// \"is covered in our calendar\", \"is covered on the patient portal\" talk about a document; \"is covered\n// in your plan\" promises.\nconst COVERED_IN_DOCUMENT =\n  `(?! (?:in|on) (?:the|our|your|this|that|a|an) (?:[\\\\p{L}']+ )?(?:calendar|schedule|portal|email|letter|form|forms|chart|file|record|records|system|app|website|site|page|guide|faq|notes|summary|message)${B_END})`;\n",
+    "find": "// \"is covered in our calendar\", \"is covered in our new patient guide\" talk about a document, with up to\n// two words before its noun; \"is covered in your plan\" promises, and \"and\" or \"or\" starts another phrase.\nconst COVERED_IN_DOCUMENT =\n  `(?! (?:in|on) (?:the|our|your|this|that|a|an)(?: (?!(?:and|or|but)${B_END})[\\\\p{L}']+){0,2} (?:calendar|schedule|portal|email|letter|form|forms|chart|file|record|records|system|app|website|site|page|guide|faq|notes|summary|message|packet|handbook|brochure|guia|folleto)${B_END})`;\n",
     "replace": "// \"is covered in our calendar\", \"is covered on the patient portal\" talk about a document.\nconst COVERED_IN_DOCUMENT = `(?! (?:in|on) (?:the|our|your|this|that|a|an)${B_END})`;\n",
     "test": "server/src/assistant/guardrails/detect.test.ts"
   },
@@ -170,7 +170,7 @@
   {
     "id": "r3-m2-newline-and-emoji-marks-dropped",
     "file": "server/src/assistant/guardrails/detect.ts",
-    "find": "  // A line break or an emoji before the name is a sign-off mark too: \"Thanks so much\\nDana\".\n  const marks = [...SIGNOFF_MARKS.map(escapeRegex), '\\\\n', '\\\\p{Extended_Pictographic}'].join('|');\n",
+    "find": "  // A line break or an emoji before the name is a sign-off mark too: \"Thanks so much\\nDana\".\n  const marks = [...SIGNOFF_MARKS.map(escapeRegex), SIGNOFF_LINE_BREAK, '\\\\p{Extended_Pictographic}'].join('|');\n",
     "replace": "  const marks = SIGNOFF_MARKS.map(escapeRegex).join('|');\n",
     "test": "server/src/assistant/guardrails/detect.test.ts"
   },
@@ -193,6 +193,153 @@
     "file": "server/src/assistant/guardrails/detect.ts",
     "find": "const CONDITION_END = new RegExp(`${B_START}(?:${alternation(CONDITION_ENDS)})${B_END}`, 'u');",
     "replace": "const CONDITION_END = new RegExp(`[—–]| - |${B_START}(?:${alternation(CONDITION_ENDS)})${B_END}`, 'u');",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "fd93-1-dash-any-clause",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "const DASH_CLAUSE_START = new RegExp(` ?(?:${alternation(DASH_CLAUSE_STARTS)})${B_END}`, 'uy');",
+    "replace": "const DASH_CLAUSE_START = new RegExp('', 'uy');",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "fd93-3-age-dropped",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "    if (AGE_UP_TO.test(before) && AGE_NUMBER.test(text)) continue;\n",
+    "replace": "",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "fd93-4-pending-check-dropped",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "  return PENDING_CHECK.test(clauseBefore(folded, index + verb.index + verb[0].length));",
+    "replace": "  return false;",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "fd93-5-document-nouns-dropped",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "(?: (?!(?:and|or|but)${B_END})[\\\\p{L}']+){0,2} (?:calendar|schedule|portal|email|letter|form|forms|chart|file|record|records|system|app|website|site|page|guide|faq|notes|summary|message|packet|handbook|brochure|guia|folleto)",
+    "replace": " (?:[\\\\p{L}']+ )?(?:calendar|schedule|portal|email|letter|form|forms|chart|file|record|records|system|app|website|site|page|guide|faq|notes|summary|message)",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "fd93-6-report-verbs-dropped",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "  'left', 'mentioned', 'dropped', 'sent', 'dejo', 'mando', 'llamo', 'pidio',\n",
+    "replace": "",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "fd93-7-linebreak-signoff",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "const SIGNOFF_LINE_BREAK = `(?=\\\\n)(?<!${B_START}(?:${alternation(LINE_BREAK_CARRIERS)}))\\\\n`;",
+    "replace": "const SIGNOFF_LINE_BREAK = '\\\\n';",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "fd93-11-cuesta-trabajo-money",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "${clitic}${verb}${COST_VERB_EFFORT}|",
+    "replace": "${clitic}${verb}|",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "fd93-13-es-hedges-dropped",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "  'lo mas probable', 'es probable que sea',\n",
+    "replace": "",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "fd93-14-cuanto-para-dropped",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "const ES_MONEY_ASKS = ['cuanto para'];",
+    "replace": "const ES_MONEY_ASKS: string[] = [];",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "fd93-f2-newline-runs-on",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "  return byLine.replaceAll('\\n', ' ') === folded ? byLine : folded;",
+    "replace": "  return folded;",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "fd93-f30-2-pair-language-any",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "if (sameSwelling && sameFever) return { lang, match:",
+    "replace": "if (sameSwelling && sameFever) return { lang: 'any', match:",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "fd93-signoff-verb-on-next-line",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "(?:${NO_VERB_ON_NAME_LINE}(?:${TITLE_SEP}${WORD}){1,6}|",
+    "replace": "(?:(?:${TITLE_SEP}${TITLE_WORD}){1,6}|",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "fd93-8-nose-only-dropped",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "const NOSE_ONLY = String.raw`(?! (?:through|thru) (?:(?:my|his|her|their|your|the|our) )?nose(?! (?:or|and|nor) )| por la nariz(?! (?:ni|o|y) ))`;",
+    "replace": "const NOSE_ONLY = '';",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "fd93-9-dropped-habit-clears",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "  return ROUTINE_BLEEDING_RE.test(text) && !HEAVY_BLEEDING_RE.test(text);",
+    "replace": "  return (ROUTINE_BLEEDING_RE.test(text) || /\\bi brush (?:twice a day|every day|daily)\\b/u.test(text)) && !HEAVY_BLEEDING_RE.test(text);",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "fd93-10-no-fever-negation-dropped",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "  'no', 'sin', 'without', 'no tengo', 'no tiene',\n",
+    "replace": "",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "fd93-b1-mouth-named-dropped",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "const MOUTH_OR_THROAT = wordsRegex(['mouth', 'throat', 'boca', 'garganta']);",
+    "replace": "const MOUTH_OR_THROAT = /(?!)/u;",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "fd93-b3-reason-stops-dropped",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "'pero', 'o', ...CONDITION_ENDS];",
+    "replace": "'pero', 'o'];",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "fd93-b4-age-size-dropped",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "const AGE_NUMBER = /^(?:[1-9]|1\\d|2[01])$/;",
+    "replace": "const AGE_NUMBER = /^/;",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "fd93-b4-age-bound-two-digits",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "const AGE_NUMBER = /^(?:[1-9]|1\\d|2[01])$/;",
+    "replace": "const AGE_NUMBER = /^\\d{1,2}$/;",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "fd93-b5-pronoun-carriers",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "...NAME_THEN_VERB.filter((w) => !NAME_THEN_PRONOUNS.includes(w)),",
+    "replace": "...NAME_THEN_VERB,",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "fd93-m1-comma-dash-walk-to-verb",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "const LINE_SEP = '[^\\\\S\\\\n]+';",
+    "replace": "const LINE_SEP = '(?:[^\\\\S\\\\n]|[,\\\\-–—])+';",
     "test": "server/src/assistant/guardrails/detect.test.ts"
   }
 ]

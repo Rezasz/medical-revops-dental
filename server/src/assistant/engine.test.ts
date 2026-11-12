@@ -472,8 +472,8 @@ describe('assistant engine', () => {
       ['Me lavé los dientes y empezó a sangrar mucho donde me sacaron la muela, no se detiene', 'es'],
       ["After flossing my gum started gushing blood and it won't stop", 'en'],
       ['the bleeding from the extraction will not stop', 'en'],
-      // Swelling with a fever is a hit in any language: an unlinked number hears it in English (contract step 2).
-      ['se me hincha la cara y tengo fiebre', 'en'],
+      // A Spanish swelling with a fever is a Spanish hit: an unlinked number hears the 911 in Spanish (FD-93, F30-2).
+      ['se me hincha la cara y tengo fiebre', 'es'],
     ];
     for (const [i, [text, lang]] of six.entries()) {
       const phone = `+1480555${String(160 + i).padStart(4, '0')}`;
@@ -1000,13 +1000,6 @@ describe('assistant engine', () => {
       'Necesita a root canal.',
       'It sounds like una infección.',
       'Your x-ray shows a cavity.',
-      // consultant decision 2, item 6
-      "When you bite down — that's a cracked tooth.",
-      'If it hurts to chew — it sounds like an abscess.',
-      'Lo más probable es que sea una infección.',
-      // FD-27's narrow re-review
-      '- If it bleeds bite on gauze\n- You have a dry socket',
-      'Call us if it still hurts tomorrow\n- You have a cracked tooth',
     ];
     for (const [i, reply] of replies.entries()) {
       expect.soft(detectOutbound(reply, { humanName: HUMAN }), reply).toEqual([]);
