@@ -3,6 +3,7 @@
 
 import type { GuardrailId } from '../assistant/guardrails/cards.js';
 import type { IsoTime } from './common.js';
+import type { ReportLive } from './dailyReports.js';
 import type { ExceptionLive } from './exceptions.js';
 
 export type WorkflowPattern = 'cadence' | 'triage' | 'exception' | 'report';
@@ -112,7 +113,8 @@ export type WorkflowDetail = WorkflowSummary & { teams: { key: string; name: str
 // One member per line; FD-54 and FD-51 add theirs.
 export type PatternLive =
   | { pattern: 'cadence'; cadence: CadenceLive }
-  | { pattern: 'exception'; exception: ExceptionLive };
+  | { pattern: 'exception'; exception: ExceptionLive }
+  | { pattern: 'report'; report: ReportLive };
 export interface PreviewMember {
   patient_id: string | null;
   name: string | null;

@@ -10,6 +10,7 @@ import { localParts } from '../lib/time.js';
 import { isOpenAt } from '../practice/hours.js';
 import { getPracticeProfile } from '../practice/profile.js';
 import { PRACTICE_TIME_ZONE } from '../contracts.js';
+import { claimDaily } from '../workflows/daily.js';
 import type { PatternEngine, TickBudget, WorkflowRecord } from '../workflows/types.js';
 import { EXCEPTION_CHECKS } from './checks.js';
 import { exceptionLive } from './live.js';
@@ -25,14 +26,20 @@ const RETRY_AFTER_ERROR_MS = 5 * MINUTE_MS;
 const classOf = (err: unknown): string => (err instanceof Error ? err.name : typeof err);
 
 /**
- * The schema FD-44's `checkSettings` validates a pattern 3 workflow with, which does not pass the key: the only check's
- * schema when there is one, else a union of them. With a second check (FD-55) `checkSettings` should be made key-aware
- * instead, since a union accepts one check's settings for another's workflow.
+ * The key-less schema the scheduler's tick parses a pattern 3 workflow with. It accepts any input that at least one check's
+ * schema accepts and returns that input exactly as given, never one schema's output: a union returns the first fitting
+ * schema's output, with that schema's defaults added, and the tick hands that output to the engine. An input no check
+ * accepts is refused with the issues of the check listed first. `resolve` parses by key, so each check still sees its own
+ * schema's output. With one check it is that check's schema.
  */
 export function settingsOf(checks: readonly ExceptionCheck[]): z.ZodType<Team> {
   const [first, ...rest] = checks.map((c) => c.settings);
   if (!first) return z.never();
-  return rest.length === 0 ? first : z.union([first, ...rest] as [z.ZodType<Team>, z.ZodType<Team>, ...z.ZodType<Team>[]]);
+  if (rest.length === 0) return first;
+  return z.custom<Team>().superRefine((input, ctx) => {
+    if ([first, ...rest].some((s) => s.safeParse(input).success)) return;
+    for (const issue of first.safeParse(input).error?.issues ?? []) ctx.addIssue({ code: 'custom', path: issue.path, message: issue.message });
+  });
 }
 
 const teamExists = (db: Db, key: string): boolean => db.prepare('SELECT 1 FROM teams WHERE key = ?').get(key) !== undefined;
@@ -83,8 +90,6 @@ async function runsNow(db: Db, wf: WorkflowRecord<unknown>, sch: CheckSchedule, 
   if (state !== null && state.run_done === 0) {
     return state.last_error_class === null || dueAfter(state, RETRY_AFTER_ERROR_MS / MINUTE_MS, now);
   }
-  // Imported here, not at the top: the scheduler imports the engines, which import this file.
-  const { claimDaily } = await import('../workflows/scheduler.js');
   if (!claimDaily(db, `exc:${wf.key}:${sch.job}`, sch.at, now, profile)) return false;
   saveRunState(db, wf.key, sch.job, { run_day: localParts(now, PRACTICE_TIME_ZONE).date, run_started_at: now.toISOString(), run_done: 0 });
   return true;
@@ -95,6 +100,13 @@ export function createExceptionEngine(checks: readonly ExceptionCheck[] = EXCEPT
   return {
     pattern: 'exception',
     settings: settingsOf(checks),
+
+    // By key (FD-44's checkSettings): the check's own schema, and its team an existing one.
+    settingsFor(key, db) {
+      const check = find(key);
+      if (!check) return null;
+      return check.settings.refine((s) => teamExists(db, s.team_key), { path: ['team_key'], message: 'unknown_team' });
+    },
 
     async tick(deps, wf, now, budget, signal) {
       if (wf.status !== 'on') return;

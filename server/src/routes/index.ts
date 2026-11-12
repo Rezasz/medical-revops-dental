@@ -27,6 +27,7 @@ import { scenarioRoutes } from '../assistant/scenarioRoutes.js';
 import { macroRoutes } from '../macros/routes.js';
 import { languageRoutes } from '../assistant/languageRoutes.js';
 import { exceptionRoutes } from './exceptions.js';
+import { dailyReportRoutes } from './dailyReports.js';
 import { referralRoutes } from './referrals.js';
 import { treatmentRoutes } from './treatment.js';
 import { demoRoutes } from './demo.js';
@@ -62,6 +63,7 @@ export const ROUTE_MODULES: readonly RouteModule[] = [
   macroRoutes,
   languageRoutes,
   exceptionRoutes,
+  dailyReportRoutes,
   referralRoutes,
   treatmentRoutes,
   demoRoutes,

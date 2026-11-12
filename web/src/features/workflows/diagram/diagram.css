@@ -186,6 +186,11 @@
   fill: var(--surface-2);
 }
 
+/* A step that is set up but switched off (the report's push, FD-51). */
+.flow__task--dim {
+  opacity: 0.45;
+}
+
 /* A node that can be selected: a button with a pointer, and a ring when it has focus or is the one selected. */
 .flow__task--selectable {
   cursor: pointer;

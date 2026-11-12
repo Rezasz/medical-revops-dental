@@ -30,6 +30,8 @@ export interface NodeExtras {
   pulse?: boolean;
   /** the node can be selected, to see who is there */
   selectable?: boolean;
+  /** drawn faded: the step is set up but switched off */
+  dim?: boolean;
 }
 
 export type FlowNode =

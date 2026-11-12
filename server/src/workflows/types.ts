@@ -90,6 +90,12 @@ export interface WorkflowRecord<S = unknown> {
 export interface PatternEngine<S = unknown> {
   pattern: WorkflowRecord['pattern'];
   settings: z.ZodType<S>;
+  /**
+   * The schema one workflow key's settings are checked with (FD-44's checkSettings, when it is given the key), or null when
+   * the engine has nothing for that key. Patterns 3 and 4 have one schema per check or report kind, and a check that
+   * `team_key` names an existing team needs the db. `settings` stays the key-less shape the scheduler's tick parses with.
+   */
+  settingsFor?(key: string, db: Db): z.ZodType<S> | null;
   tick(deps: AppDeps, wf: WorkflowRecord<S>, now: Date, budget: TickBudget, signal: AbortSignal): Promise<void>;
   /** the cadence engine's wraps cadenceLive */
   live(db: Db, wf: WorkflowRecord<S>, now: Date): PatternLive;

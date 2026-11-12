@@ -1,0 +1,236 @@
+/* The daily reports (FD-51): the huddle card and view, and the report workflow page. Colours and type come from the tokens
+   in styles.css and nothing else, so light and dark follow the theme. One column below 768px; motion stops under reduced
+   motion. */
+
+.rep-card,
+.rep-view {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.rep-view {
+  box-shadow: none;
+}
+.rep-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.rep-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.rep-tag {
+  padding: 2px 8px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--accent-text);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+.rep-sub {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.rep-eyebrow {
+  margin: 0 0 8px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+
+/* ───────── the tiles ───────── */
+
+.rep-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.rep-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.rep-tile__value {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--text);
+}
+.rep-tile__label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.rep-tile--failed .rep-tile__value {
+  color: var(--muted);
+}
+
+/* ───────── fill the open time, and the lines ───────── */
+
+.rep-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rep-row,
+.rep-fill__row {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+.rep-row__time {
+  flex: none;
+  min-width: 4.8em;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.rep-fill__what {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rep-fill__note {
+  font-size: 0.82rem;
+  color: var(--warning);
+}
+.rep-fill__minutes {
+  flex: none;
+  margin-inline-start: auto;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--text);
+}
+.rep-link {
+  color: var(--accent-text);
+  text-decoration: none;
+}
+.rep-link:hover {
+  text-decoration: underline;
+}
+.rep-lines {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+.rep-line {
+  display: grid;
+  grid-template-columns: minmax(0, 11em) minmax(0, 1fr);
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+.rep-line dt {
+  font-weight: 600;
+  color: var(--muted);
+}
+.rep-line dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rep-failed {
+  font-style: italic;
+  color: var(--danger);
+}
+.rep-none {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.rep-more {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.rep-toggle {
+  align-self: flex-start;
+  padding: 4px 0;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--accent-text);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.rep-toggle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.rep-footer {
+  margin: 0;
+  padding-top: 10px;
+  font-size: 0.82rem;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+}
+
+/* ───────── the workflow page ───────── */
+
+.rep-diagram {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+.rep-days {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.rep-days__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 14px;
+}
+.rep-days__title {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+@media (max-width: 767px) {
+  .rep-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rep-line {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}

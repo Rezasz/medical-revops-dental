@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { WorkflowsContext, type WorkflowsCtx } from '../workflows/context';
 import { PATTERN_VIEWS } from '../workflows/patterns';
+import { PatternSettingsForm } from '../workflows/PatternSettingsForm';
 import { ExceptionDiagram } from './ExceptionDiagram';
 import { ExceptionWorkflowCard } from './ExceptionWorkflowCard';
 import { FROB_SUMMARY } from './fixtures';
@@ -57,6 +58,6 @@ describe('the exception workflow card', () => {
     const view = PATTERN_VIEWS.find((v) => v.pattern === 'exception');
     expect(view?.Card).toBe(ExceptionWorkflowCard);
     expect(view?.Diagram).toBe(ExceptionDiagram);
-    expect(view?.Settings).toBeUndefined();
+    expect(view?.Settings).toBe(PatternSettingsForm);
   });
 });

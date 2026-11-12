@@ -18,3 +18,5 @@ web/src/features/workflows/patterns.ts merge=union
 web/src/features/workflows/tabs.ts merge=union
 web/src/features/workflows/panels.ts merge=union
 server/src/exceptions/approvals.ts merge=union
+server/src/dailyReports/kinds.ts merge=union
+web/src/features/daily-reports/views.ts merge=union

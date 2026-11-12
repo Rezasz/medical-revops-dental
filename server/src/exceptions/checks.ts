@@ -10,8 +10,7 @@ import { vaCheck } from './va.js';
 import type { ExceptionCheck } from './types.js';
 
 export const EXCEPTION_CHECKS: readonly ExceptionCheck[] = [
-  // The approval queues come first: their settings are a bare { team_key }, which eligibility's schema would also take
-  // (adding horizon_hours) in the engine's union until FD-51 makes the settings check key-aware.
+  // Order does not matter: the engine's settingsOf returns its input unchanged (FD-51).
   contentApprovalCheck,
   reviewReplyApprovalCheck,
   eligibilityCheck,

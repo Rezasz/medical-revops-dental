@@ -34,7 +34,7 @@ export function NumberField({ label, value, onCommit, hint, error, disabled }: {
 /** The sentence a number's label and unit make: "Start before the due date (days)". */
 const paramLabel = (p: ParamField): string => (p.unit ? `${p.label} (${p.unit})` : p.label);
 
-function Param({ p, value, onChange, disabled }: { p: ParamField; value: number | string | string[]; onChange: (v: number | string | string[]) => void; disabled: boolean }) {
+export function Param({ p, value, onChange, disabled }: { p: ParamField; value: number | string | string[]; onChange: (v: number | string | string[]) => void; disabled: boolean }) {
   if (p.type === 'int') {
     const range = p.min !== undefined && p.max !== undefined ? `Between ${p.min} and ${p.max}.` : undefined;
     return <NumberField label={paramLabel(p)} value={typeof value === 'number' ? value : Number(p.default)} onCommit={onChange} disabled={disabled} {...(range ? { hint: range } : {})} />;

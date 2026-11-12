@@ -2,7 +2,7 @@
 // also sets its batch cap in the gate's `outreach_batch_caps` in the same transaction, so the cap a view shows is the
 // one the gate enforces (FD-16's re-review D; PM consult 26). Logs carry keys and ids only.
 
-import type { CadenceKind, CadenceSettings, PatternSettings } from '../contracts.js';
+import type { CadenceKind, CadenceSettings, PatternSettings, SettingsIssue } from '../contracts.js';
 import type { Actor } from '../conversations/types.js';
 import { parseJson, type Db } from '../db/core.js';
 import type { Logger } from '../deps.js';
@@ -58,13 +58,36 @@ export function listWorkflows(db: Db): WorkflowRecord[] {
 const engineFor = (engines: readonly PatternEngine[], pattern: WorkflowRecord['pattern']): PatternEngine | null =>
   engines.find((e) => e.pattern === pattern) ?? null;
 
-/** A workflow's settings checked for its pattern: a cadence's whole check, else its engine's schema (path = the param). */
-export function checkSettings(db: Db, pattern: WorkflowRecord['pattern'], raw: unknown, opts: StoreOpts = {}): CadenceSettings | PatternSettings {
+/** The codes a pattern engine's own refinement may name (an issue's message), kept as they are: zod calls them `custom`. */
+const ENGINE_CODES = ['unknown_team'] as const satisfies readonly SettingsIssue['code'][];
+const engineCode = (message: string): (typeof ENGINE_CODES)[number] | null => ENGINE_CODES.find((c) => c === message) ?? null;
+
+/**
+ * A workflow's settings checked for its pattern: a cadence's whole check, else its engine's schema (path = the param).
+ * With `opts.key` and an engine that has `settingsFor`, the settings are parsed with that key's schema, and a key the
+ * engine has none for is refused (a copy, whose new key no check or kind has, never gets in this way). Without either,
+ * the engine's key-less `settings`.
+ */
+export function checkSettings(db: Db, pattern: WorkflowRecord['pattern'], raw: unknown, opts: StoreOpts & { key?: string } = {}): CadenceSettings | PatternSettings {
   if (pattern === 'cadence') return checkCadenceSettings(db, raw, opts.audiences ?? AUDIENCES).settings;
   const engine = engineFor(opts.engines ?? PATTERN_ENGINES, pattern);
   if (!engine) throw new SettingsError([{ path: 'settings', code: 'invalid' }]);
-  const parsed = engine.settings.safeParse(raw);
-  if (!parsed.success) throw new SettingsError(zodIssues(parsed.error));
+  let schema = engine.settings;
+  if (opts.key !== undefined && engine.settingsFor) {
+    const keyed = engine.settingsFor(opts.key, db);
+    if (keyed === null) throw new SettingsError([{ path: 'settings', code: 'invalid' }]);
+    schema = keyed;
+  }
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) {
+    const base = zodIssues(parsed.error);
+    throw new SettingsError(
+      parsed.error.issues.map((i, n): SettingsIssue => {
+        const code = i.code === 'custom' ? engineCode(i.message) : null;
+        return code !== null ? { path: base[n]?.path ?? 'settings', code } : (base[n] ?? { path: 'settings', code: 'invalid' });
+      }),
+    );
+  }
   return parsed.data as PatternSettings;
 }
 
@@ -131,7 +154,7 @@ export function saveSettings(
   // A cadence keeps the kind it was created with: the gate's priority and the in_other_run filter read the stored kind.
   if (checked && checked.audience.kind !== found.kind) throw new SettingsError([{ path: 'audience.key', code: 'invalid' }]);
   const cadence = checked?.settings ?? null;
-  const parsed = cadence ?? checkSettings(db, found.pattern, settings, opts);
+  const parsed = cadence ?? checkSettings(db, found.pattern, settings, { ...opts, key: found.key });
   return write(db, () => {
     const cur = getWorkflow(db, key);
     if (!cur || cur.status === 'archived') throw new WorkflowError('not_found');
@@ -242,7 +265,7 @@ export function seedWorkflows(db: Db, profile: 'none' | 'atlantic', seeds: reado
     if (db.prepare('SELECT 1 FROM workflows WHERE key = ?').get(seed.key)) continue;
     let settings: CadenceSettings | PatternSettings;
     try {
-      settings = checkSettings(db, seed.pattern, seed.settings, opts);
+      settings = checkSettings(db, seed.pattern, seed.settings, { ...opts, key: seed.key });
     } catch (err) {
       if (!(err instanceof SettingsError)) throw err;
       const codes = [...new Set(err.issues.map((i) => i.code))];

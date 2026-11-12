@@ -128,9 +128,10 @@ describe('the phone summary', () => {
   });
 });
 
-describe('patterns 3 and 4 until their form lands', () => {
+describe('a pattern with no settings form yet', () => {
   it('shows the settings as read-only rows and says who edits them', () => {
-    const w: WorkflowDetail = { ...RECALL_DETAIL, pattern: 'exception', settings: { threshold_days: 7, notify: ['front_office'] }, params: [{ name: 'threshold_days', label: 'Days before it counts', type: 'int', default: 7 }] } as WorkflowDetail;
+    // FD-51 gave patterns 3 and 4 their form, so the fallback is for a pattern no view knows.
+    const w: WorkflowDetail = { ...RECALL_DETAIL, pattern: 'future' as never, settings: { threshold_days: 7, notify: ['front_office'] }, params: [{ name: 'threshold_days', label: 'Days before it counts', type: 'int', default: 7 }] } as WorkflowDetail;
     if (w.pattern === 'cadence') throw new Error('fixture');
     const html = renderToStaticMarkup(<OtherSettings workflow={w} />);
     expect(html).toContain(OTHER_NOTICE);

@@ -225,7 +225,7 @@ function Node({ node: n, icons, words, open, onOpen, selected, onSelect }: { nod
       const area = chipArea(n.chips, n.w);
       const lines = n.label.length + n.sub.length;
       const firstY = n.y + (n.h - area) / 2 - ((lines - 1) * 11) / 2 + 1;
-      const cls = `flow__task${clickable ? ' flow__task--clickable' : ''}${open ? ' flow__task--open' : ''}${pick ? ` flow__task--selectable${selected ? ' flow__task--selected' : ''}` : ''}`;
+      const cls = `flow__task${n.dim ? ' flow__task--dim' : ''}${clickable ? ' flow__task--clickable' : ''}${open ? ' flow__task--open' : ''}${pick ? ` flow__task--selectable${selected ? ' flow__task--selected' : ''}` : ''}`;
       return (
         <g
           className={cls}

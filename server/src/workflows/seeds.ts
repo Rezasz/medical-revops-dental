@@ -1,6 +1,7 @@
 // The seeded workflows (spec §6.5): one entry per line, merged with git's union driver. Each is written once, when its
 // key is absent, and never over an edit (store.ts seedWorkflows). No seed ships with FD-44.
 
+import { HUDDLE_SEED } from '../dailyReports/seed.js';
 import { AHCCCS_SEED } from '../exceptions/ahcccs.js';
 import { CONTENT_APPROVAL_SEED, REVIEW_REPLY_APPROVAL_SEED } from '../exceptions/approvals.js';
 import { RECORDS_SEED } from '../exceptions/records.js';
@@ -26,6 +27,7 @@ export const WORKFLOW_SEEDS: readonly WorkflowSeed[] = [
   UNSIGNED_NOTES_SEED,
   CONTENT_APPROVAL_SEED,
   REVIEW_REPLY_APPROVAL_SEED,
+  HUDDLE_SEED,
   REFERRALS_SEED,
   AHCCCS_SEED,
   VA_SEED,

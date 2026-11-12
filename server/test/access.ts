@@ -85,6 +85,7 @@ export const ADMIN_ONLY: readonly ApiRoute[] = [
   'PUT /api/macros/:id',
   'DELETE /api/macros/:id',
   'POST /api/exceptions/checks/:key/run',
+  'POST /api/daily-reports/:key/run',
   'GET /api/demo/night',
   'POST /api/demo/night',
 ];
@@ -170,6 +171,9 @@ export const ANY_USER: readonly ApiRoute[] = [
   'GET /api/exceptions',
   'GET /api/exceptions/:id',
   'POST /api/exceptions/:id/actions/:name',
+  'GET /api/daily-reports/:key/latest',
+  'GET /api/daily-reports/:key',
+  'GET /api/daily-reports/:key/days',
   'GET /api/referrals',
   'POST /api/referrals',
   'GET /api/treatment/funnel',

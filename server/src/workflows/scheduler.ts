@@ -4,11 +4,10 @@
 // logged (id and error class) without stopping the others. A tick() during a tick waits for it, then runs once more;
 // stop() waits for the running tick.
 
-import { CADENCE_PRIORITY, PRACTICE_TIME_ZONE, type PracticeProfile } from '../contracts.js';
+import { CADENCE_PRIORITY } from '../contracts.js';
 import type { Db } from '../db/core.js';
 import type { AppDeps } from '../deps.js';
-import { now as clockNow, nowIso, realNowMs } from '../lib/clock.js';
-import { localParts, type LocalTime } from '../lib/time.js';
+import { now as clockNow, realNowMs } from '../lib/clock.js';
 import { AUDIENCES } from './audiences.js';
 import { PATTERN_ENGINES } from './engines.js';
 import { listWorkflows } from './store.js';
@@ -96,15 +95,5 @@ export function createScheduler(
   return scheduler;
 }
 
-/**
- * A daily job's slot (FD-51, FD-54): true once per practice day once its time has come, and once after a jump of
- * several days. One conditional upsert, so two processes never both take a day.
- */
-export function claimDaily(db: Db, key: string, at: LocalTime, now: Date, _profile: PracticeProfile): boolean {
-  const local = localParts(now, PRACTICE_TIME_ZONE);
-  if (local.time < at) return false;
-  const info = db
-    .prepare('INSERT INTO workflow_daily (key, day, at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET day = excluded.day, at = excluded.at WHERE workflow_daily.day < excluded.day')
-    .run(key, local.date, nowIso());
-  return info.changes === 1;
-}
+// Moved to its own module (FD-51) so the engines need not import the scheduler; every existing import still holds.
+export { claimDaily } from './daily.js';
