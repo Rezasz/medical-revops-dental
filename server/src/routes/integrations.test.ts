@@ -501,7 +501,7 @@ describe('the connector test (contract check)', () => {
       last_error_class: null,
       last_test_summary: `${N} of ${N} actions available`,
     });
-    expect(t.deps.connectors.status()).toEqual([expect.objectContaining({ role: 'pms', integration_id: id, state: 'ok' })]);
+    expect(t.deps.connectors.status().filter((s) => s.role === 'pms')).toEqual([expect.objectContaining({ role: 'pms', integration_id: id, state: 'ok' })]);
     expect(res.body).not.toContain(mocks!.token('dentrix'));
   });
 

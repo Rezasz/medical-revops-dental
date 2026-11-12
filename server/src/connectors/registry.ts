@@ -120,7 +120,8 @@ export function createConnectorRegistry(
       const cached = clients[role];
       if (cached) return cached;
       const built = build(role);
-      if (built) clients[role] = built;
+      // One key per role, each holding that role's client: the compiler cannot follow the correlation once there are several roles.
+      if (built) (clients as Record<ConnectorRole, ClosableRoleClient<ConnectorRole> | undefined>)[role] = built;
       return built;
     },
 

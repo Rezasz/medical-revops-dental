@@ -26,6 +26,7 @@ import { setupRoutes } from '../assistant/setupRoutes.js';
 import { scenarioRoutes } from '../assistant/scenarioRoutes.js';
 import { macroRoutes } from '../macros/routes.js';
 import { languageRoutes } from '../assistant/languageRoutes.js';
+import { exceptionRoutes } from './exceptions.js';
 
 export type RouteModule = (app: FastifyInstance, deps: AppDeps) => Promise<void>;
 
@@ -57,4 +58,5 @@ export const ROUTE_MODULES: readonly RouteModule[] = [
   scenarioRoutes,
   macroRoutes,
   languageRoutes,
+  exceptionRoutes,
 ];

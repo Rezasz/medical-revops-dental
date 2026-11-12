@@ -4,6 +4,7 @@
 
 import type { AuthorKind, EventRow, MediaRef, MessageRow, TimelineEntry } from '../contracts.js';
 import { parseJson, type Db } from '../db/core.js';
+import { actionWords, checkWord, outcomeWords, reasonLabel } from '../exceptions/labels.js';
 
 export interface NameLookup {
   staff(id: number): string | null;
@@ -90,6 +91,15 @@ export const EVENT_TEXT: Record<string, (e: EventRow, names: NameLookup) => stri
   promise_breached: (e) => `Promise missed: ${promiseWords(str(e, 'kind'))}`,
   identity_check: (e) => (str(e, 'result') === 'match' ? 'Identity check passed' : 'Identity check failed'),
   visit_booked: (e) => (e.detail.rescheduled === true ? 'Visit moved' : 'Visit booked'),
+  // FD-54: "Eligibility · Marked verified by Ana"; the reason is a code, never a name.
+  exception: (e, names) => {
+    const action = str(e, 'action');
+    const outcome = str(e, 'outcome');
+    const reason = str(e, 'reason');
+    const staff = e.actor_kind === 'staff' && typeof e.actor_id === 'number' ? names.staff(e.actor_id) : null;
+    const what = action ? actionWords(action) : outcome === 'raised' && reason ? `Failed: ${reasonLabel(reason)}` : outcome ? outcomeWords(outcome) : 'Updated';
+    return `${checkWord(str(e, 'check') ?? 'exception')} · ${what}${action && staff ? ` by ${staff}` : ''}`;
+  },
   assistant_turn: (e) => {
     const outcome = str(e, 'outcome');
     return outcome !== null && Object.hasOwn(TURN_WORDS, outcome) ? (TURN_WORDS[outcome] as string) : 'Assistant turn';

@@ -42,7 +42,8 @@ describe('GET /api/settings', () => {
     const res = await t.app.inject({ method: 'GET', url: '/api/settings', headers: { cookie } });
     expect(res.statusCode).toBe(200);
     const body = res.json<SettingsResponse>();
-    expect(body).toEqual({
+    // FD-54's roles get rows of their own; this test is about the pms row.
+    expect({ ...body, connectors: body.connectors.filter((c) => c.role === 'pms') }).toEqual({
       llm_provider: 'openai',
       llm_model: 'gpt-test',
       ignore_numbers: [],

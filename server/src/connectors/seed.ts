@@ -11,6 +11,9 @@ import type { ConnectorRole } from './roles.js';
 // One line per mock; later tasks add theirs.
 export const MOCK_CONNECTOR_SEEDS: readonly { role: ConnectorRole; name: string; path: string; tokenEnv: string }[] = [
   { role: 'pms', name: 'Dentrix (mock)', path: '/mcp/dentrix', tokenEnv: 'MOCK_DENTRIX_TOKEN' },
+  { role: 'eligibility', name: 'Eligibility clearinghouse (mock)', path: '/mcp/eligibility', tokenEnv: 'MOCK_ELIGIBILITY_TOKEN' },
+  { role: 'payer_portal', name: 'Payer portals (mock)', path: '/mcp/payer-portal', tokenEnv: 'MOCK_PAYER_PORTAL_TOKEN' },
+  { role: 'referral_network', name: 'Referral network (mock)', path: '/mcp/referral-network', tokenEnv: 'MOCK_REFERRAL_NETWORK_TOKEN' },
 ];
 
 /** The value of an env variable a seed names; undefined when it is not a variable this env holds or it is blank. */

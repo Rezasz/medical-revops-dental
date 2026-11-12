@@ -2,7 +2,10 @@
 // connector holds the role, with their input and output schemas. Only these tools are ever called.
 
 import type { z } from 'zod';
+import { ELIGIBILITY_TOOLS } from '../integrations/contracts/eligibility.js';
+import { PAYER_PORTAL_TOOLS } from '../integrations/contracts/payerPortal.js';
 import { PMS_TOOLS } from '../integrations/contracts/pms.js';
+import { REFERRAL_TOOLS } from '../integrations/contracts/referral.js';
 
 export interface RoleTool {
   kind: 'read' | 'write';
@@ -19,6 +22,9 @@ export interface RoleContract {
 // One entry per line; later tasks add their roles.
 export const CONNECTOR_ROLES = {
   pms: { label: 'Practice management', tools: PMS_TOOLS },
+  eligibility: { label: 'Insurance eligibility', tools: ELIGIBILITY_TOOLS },
+  payer_portal: { label: 'Payer portals', tools: PAYER_PORTAL_TOOLS },
+  referral_network: { label: 'Referral network', tools: REFERRAL_TOOLS },
 } as const satisfies Record<string, RoleContract>;
 
 export type ConnectorRole = keyof typeof CONNECTOR_ROLES;

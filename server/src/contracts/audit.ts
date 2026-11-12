@@ -73,6 +73,8 @@ export const AUDIT_ACTIONS = {
   'workflow.run_pause': ['key', 'run'], // target run:<id>
   'workflow.run_resume': ['key', 'run'],
   'workflow.run_stop': ['key', 'run'],
+  'exception.action': ['check', 'action', 'outcome'], // target exception:<conversation id>
+  'workflow.run_now': ['key'], // target workflow:<key>; "Check now" and "Prepare now"
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

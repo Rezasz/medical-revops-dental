@@ -80,7 +80,7 @@ describe('connector read tools', () => {
     expect(listed.statusCode).toBe(200);
     const body = listed.json<IntegrationToolsResponse>();
     expect(body).toMatchObject({ llm_provider: 'openai', llm_model: 'gpt-test' });
-    expect(body.connectors).toEqual([expect.objectContaining({ role: 'pms', name: 'Dentrix (mock)', state: 'untested' })]);
+    expect(body.connectors.filter((c) => c.role === 'pms')).toEqual([expect.objectContaining({ role: 'pms', name: 'Dentrix (mock)', state: 'untested' })]);
     const reads = Object.entries(PMS_TOOLS).filter(([, tool]) => tool.kind === 'read').map(([name]) => `pms__${name}`);
     expect(body.tools.map((tool) => tool.name).sort()).toEqual([...reads].sort());
     const getPatient = body.tools.find((tool) => tool.name === 'pms__get_patient');
@@ -123,7 +123,7 @@ describe('connector read tools', () => {
     const { t, cookie } = await admin();
     const listed = (await t.app.inject({ method: 'GET', url: '/api/integrations/tools', headers: { cookie } })).json<IntegrationToolsResponse>();
     expect(listed.tools).toEqual([]);
-    expect(listed.connectors).toEqual([expect.objectContaining({ role: 'pms', state: 'missing', integration_id: null })]);
+    expect(listed.connectors.filter((c) => c.role === 'pms')).toEqual([expect.objectContaining({ role: 'pms', state: 'missing', integration_id: null })]);
     expect((await callTool(t, cookie, 'pms__get_practice')).statusCode).toBe(404);
   });
 

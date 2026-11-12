@@ -53,7 +53,7 @@ describe('the connector registry', () => {
     const registry = t.deps.connectors;
     // Nothing yet.
     expect(registry.forRole('pms')).toBeNull();
-    expect(registry.status()).toEqual([
+    expect(registry.status().filter((s) => s.role === 'pms')).toEqual([
       { role: 'pms', label: 'Practice management', integration_id: null, name: null, state: 'missing', last_tested_at: null, last_error_class: null, last_test_summary: null },
     ]);
 

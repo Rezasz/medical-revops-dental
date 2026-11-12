@@ -72,6 +72,10 @@ export const envSchema = z
     MOCKS_URL: optional.pipe(httpUrl.optional()),
     /** the mock Dentrix MCP server's bearer token; required when SEED_CONNECTORS=mocks */
     MOCK_DENTRIX_TOKEN: optional,
+    /** the mock eligibility clearinghouse's, payer portals' and referral network's bearer tokens; a missing one seeds no connector for its role */
+    MOCK_ELIGIBILITY_TOKEN: blankIsUnset(z.string().trim().optional()),
+    MOCK_PAYER_PORTAL_TOKEN: blankIsUnset(z.string().trim().optional()),
+    MOCK_REFERRAL_NETWORK_TOKEN: blankIsUnset(z.string().trim().optional()),
     /** the mock SMS and email providers' API keys and webhook secrets (FD-15's seeded channels); required when SEED_CONNECTORS=mocks */
     MOCK_SMS_API_KEY: mockSecret,
     MOCK_SMS_WEBHOOK_SECRET: mockSecret,
