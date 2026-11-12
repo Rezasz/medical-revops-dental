@@ -3,7 +3,7 @@ status: active
 phase: FD · M4 (workflows) under way; M3b closing (FD-93, FD-117); M3a's manual run waits on the LLM key
 next: FD-93 fix 3 → re-review 2 ‖ FD-119 fix 1 → re-review 1 ‖ FD-45, FD-47, FD-54 reviews → close ‖ PM consult 29
 tests: main be69e5d green (full gate 31 on 7d384bf, FD-117's close, the same code tree) · server 1650 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 242
-updated: 2026-11-12 06:41 +04
+updated: 2026-11-12 06:43 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -291,5 +291,5 @@ speed, suite speed).
   last round: if re-review 2 is not clean, it stops for the consultant.
 - 2026-11-12 06:41 · Rulings (orchestrator) on FD-119's review: M1 and m1 are fixed as the review suggests, with
   m1's skip naming the mirror's reason, never `no_channel`. m2: a rename takes create's digit-run rule
-  (`checkName`'s own reason). o-b, a resumed step skipped rather than moved to email, stands. o-a and o-c go to
-  consult 29.
+  (`checkName`'s own reason). o-b, a resumed step skipped rather than moved to email, stands. o-a and o-c:
+  consult 29 put both into fix 1 (06:43; `fix1-brief.md`'s addendum).
