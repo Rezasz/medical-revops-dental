@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M4 (workflows) under way; M3b done; M3a's manual run waits on the LLM key
-next: FD-59 review → close (gate 56) → FD-60 implement (SEC) ‖ PM consult 37 (on track, FD-63 and FD-64 briefs)
+next: FD-59 fix 1 → close (gate 56, with ready-p1) → FD-60 (SEC) and FD-127 (std) ‖ PM consult 37
 tests: main 027f3dd green (full gate 55 on 4a2e993, FD-52's close, the same code tree) · server 2094 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 631
-updated: 2026-11-13 02:36 +04
+updated: 2026-11-13 02:46 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -30,17 +30,20 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 - **Main is green: full gate 55 passed at 02:34** on `4a2e993`, FD-52's close, whose code tree main `027f3dd` has
   (server 2094 passed | 3 todo, tests 8, web 631). From FD-126 on, `web/src/lib/browser-clock.test.ts` holds
   browser-clock reads in the web to a reasoned list.
-- **In flight** (5 slots: FD-59's review; PM consult 37; three idle, as FD-60 waits on FD-59's merge):
-  - **FD-59** (⌘K assistant: search and answers): DONE 02:19 (5 commits to `30ed4ae`). Main merged in at `2fb8e11`
-    before its review; ruling 7.1's swap is in that merge, so card 03 reads Exceptions, Morning huddle, Ask AI.
-    Review: reviewer, sonnet, high, from 02:23 (`a9a6b04bf49aec584`) → `review-handback.md`.
-  - **PM consult 37** from 02:36 (the 4th merge from FD-124's; general-purpose, opus, max;
-    `.agents/PM/consult-37-brief.md`): on track, FD-63's and FD-64's briefs, whether a later task can use the idle
-    slots before FD-62 merges, FD-52's minors, and consult 38's trigger.
+- **In flight** (5 slots: FD-59's fix 1; PM consult 37; three idle, as FD-60 and FD-127 wait on FD-59's merge):
+  - **FD-59** (⌘K assistant: search and answers): CHANGES REQUIRED 02:37: F1, a keystroke patient search writes no
+    `patient.list`; F2, an email title reaches the model. PM consult 37's early ruling (02:44): F3's (b)-(e) join the
+    round (680 px, 120 ms, cards first, the guarded wording); (a), the docked 440 px panel, is the new std task
+    FD-127; (f), the greeting, is FD-60's. Main merged in again at `a57c78a`. Fix 1 from 02:46: a fresh implementer
+    (sonnet, high; the first one's context was ~245K) → `fix1-handback.md`; the close adds the review's
+    `ready-p1.test.ts` (red: `close-m4-red.log`).
+  - **PM consult 37** from 02:36 (the 4th merge from FD-124's; general-purpose, opus, max; `ab19754eb0ce001e0`;
+    `.agents/PM/consult-37-brief.md`): on track, FD-63's and FD-64's briefs, the idle slots, FD-52's minors, consult
+    38's trigger.
   - **Queue** (PM consult 36; briefs in `.agents/FD-<n>/`): a running stage's next first; then FD-60 (SEC;
-    general-purpose, opus, high; at FD-59's merge) > FD-62 (implementer, opus, high; after every M4 task, FD-60 last)
-    > M4's milestone gate. Consult 37 at the 4th merge from FD-124's, which is FD-52's: on track, and FD-63's and
-    FD-64's briefs.
+    general-purpose, opus, high; at FD-59's merge, once PM consult 37 adds its block to FD-60's brief) and FD-127
+    (std, beside FD-60; its brief at consult 37's hand-back) > FD-62 (implementer, opus, high; after every M4 task,
+    FD-60 and FD-127 last) > M4's milestone gate.
   - Watchdog `bgk60dm18` (02:28, cap 5 h: restart at 07:28): `bash .agents/watchdog.sh` wakes on a 45-minute stall of
     a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
@@ -55,9 +58,9 @@ reading the charter, `state.md`, `decisions.md` and the last consult file.
 - **Merged.** Each merged task is done in Tasks, and its merge commit's body has its report and gate. Earlier merges:
   archive, the "Moved" sections of 2026-11-11 01:46, 2026-11-12 04:23, 05:55, 06:34, 22:30, 23:17 and 23:55, and
   2026-11-13 00:40.
-  2026-11-13, each on its close gate, which stands as that full gate (earlier: archive, "Moved 2026-11-13 02:34"):
-    FD-124 `4b55822` (01:49; 51), FD-125 `cac8704` (01:58; 52), FD-126 `3ffbc50` (02:11; 53), FD-122 `5c76028`
-    (02:17; 54), FD-52 `027f3dd` (02:35; 55).
+  - 2026-11-13, each on its close gate, which stands as that full gate (earlier: archive, "Moved 2026-11-13 02:34"):
+    FD-125 `cac8704` (01:58; 52), FD-126 `3ffbc50` (02:11; 53), FD-122 `5c76028` (02:17; 54), FD-52 `027f3dd` (02:35;
+    55).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -180,7 +183,7 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-56 | Referrals | done | 2026-11-12 23:17 | 2026-11-13 01:02 |
 | FD-57 | Records requests, unsigned notes, approval queues | done | 2026-11-12 07:28 | 2026-11-12 22:16 |
 | FD-58 | Full Today, Pause all outreach, demo time controls | done | 2026-11-13 00:08 | 2026-11-13 01:41 |
-| FD-59 | ⌘K assistant: search and answers | review | 2026-11-13 01:43 | |
+| FD-59 | ⌘K assistant: search and answers | fix | 2026-11-13 01:43 | |
 | FD-60 | ⌘K proposals that run only after OK | todo | | |
 | FD-61 | Reactivation, no-show and speed-to-lead workflows | done | 2026-11-12 06:53 | 2026-11-12 22:07 |
 | FD-62 | Demo 2 flows end to end; milestone gate | todo | | |
@@ -229,6 +232,9 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
     `dailyReports/weekly.ts` or `treatmentList.ts`, else FD-89.
   - The server needs an LLM provider key to boot (`env.ts` L96-98), so the no-key states are reached only by
     switching the stored provider: FD-88 decides it with you, else FD-89; FD-62 reports how its runbook gets there.
+  - FD-59's M1 (a malformed cite stays as literal text in the prose): the next task that edits `ask/cite.ts`, else
+    FD-89. M2 (`ask()` trusts the model to honour the abort signal): FD-89. M3 and M5 accepted as built (PM consult
+    37).
 
 ## Needs you
 - [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and

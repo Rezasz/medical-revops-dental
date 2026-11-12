@@ -49,7 +49,7 @@ From HANDOFF (a superseded decision, merged entries, and PM consult 36's full li
   hand-back, the 4th merge from FD-56's (FD-123, FD-51, FD-58 so far), a finding off the contract or an agent's
   question, a red gate the load rule does not cover or two task-caused red close gates in a row, or fewer than 2
   ready dispatches.
-- Merged 2026-11-13, each on its close gate, which stands as that full gate: FD-49 `02bbac3` (00:21; 45), FD-55 `a15ee15` (00:30; 46), FD-56 `b8df498` (01:02; 47), FD-123 `ea86918` (01:17; 48), FD-51 `4789d76` (01:36; 49), FD-58 `385124b` (01:41; 50).
+- Merged 2026-11-13, each on its close gate, which stands as that full gate: FD-49 `02bbac3` (00:21; 45), FD-55 `a15ee15` (00:30; 46), FD-56 `b8df498` (01:02; 47), FD-123 `ea86918` (01:17; 48), FD-51 `4789d76` (01:36; 49), FD-58 `385124b` (01:41; 50), FD-124 `4b55822` (01:49; 51).
 - 2026-11-13 02:30 · PM consult 36 (`.agents/PM/consult-36.md`): FD-60 and FD-62 re-capped to the user's 01:13 ruling
   (briefs and review briefs written; consult 31's kept as *.consult31.md). FD-60 (SEC, gp opus high, at FD-59's
   merge): the switch-on moves unchanged into workflows/status.ts (refactor commit; route test unchanged; its plant
