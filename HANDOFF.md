@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M4 (workflows) under way; M3b done; M3a's manual run waits on the LLM key
-next: FD-120's close gate ‖ FD-49, FD-121 implement ‖ FD-46, FD-48, FD-118 review ‖ PM consult 32
-tests: main 4d3c57a green (full gate 39 on 6ba7ccd, FD-57's close, the same code tree) · server 1829 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 328
-updated: 2026-11-12 22:30 +04
+next: FD-49, FD-121 implement ‖ FD-46, FD-48, FD-118 review ‖ PM consult 32
+tests: main 85c2c98 green (full gate 40 on 59412f5, FD-120's close, the same code tree) · server 1832 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 328
+updated: 2026-11-12 22:35 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -27,17 +27,15 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
 `<stage>-handback.md`; the implement stage drops the prefix.
-- **Main is green: full gate 39 passed at 22:16** on `6ba7ccd`, FD-57's close, whose code tree main `4d3c57a` has
-  (server 1829 passed | 3 todo, tests 8, web 328).
-- **In flight** (5 slots: FD-49 and FD-121 implementing; FD-46's, FD-48's and FD-118's reviews; FD-120 closing):
+- **Main is green: full gate 40 passed at 22:35** on `59412f5`, FD-120's close, whose code tree main `85c2c98` has
+  (server 1832 passed | 3 todo, tests 8, web 328).
+- **In flight** (5 slots: FD-49 and FD-121 implementing; FD-46's, FD-48's and FD-118's reviews):
   - **FD-48** (Play the night): DONE 22:20 at `27785dc` (`report.md`; gate green before its last two edits; tests
     after code in steps 3-5); review from 22:21 (reviewer, opus, high; `acaa689eb33a4bf5d`) at the tip, no merge.
   - **FD-118** (exception card, form, diagram): DONE 22:21 at `90620b7` (`report.md`; consult 31's rulings in; gate
     green on its 2nd run); review from 22:21 (reviewer, sonnet, high; `a276be7e779c929c0`) at the tip, no merge.
   **FD-46** (cadence editor, runs view): DONE 22:26 at `0c45f4b` (`report.md`; gate green; its question → consult
     32); review from 22:30 (reviewer, sonnet, high; `a53fb7f2bbab49c63`) at the tip, no merge.
-  - **FD-120** (one run per patient per tick): review APPROVED 22:23 at `a5a1018` (5/5 plants; m1 a follow-up); main
-    merged in at `59412f5`; close gate from 22:26 → full gate 40.
   - **FD-49** (treatment follow-up with reasons): implementer, sonnet, high, from `0ad9b7e` at 22:15;
     `aa8f10df84085674e` → `report.md`.
   **FD-121** (waitlist: entries every round, explicit answers, crashed claims, the first sweep): implementer, sonnet,
@@ -50,8 +48,7 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   - Watchdog `b6vms9nyc` (21:28, cap 5 h: restart at 02:28): `bash .agents/watchdog.sh` wakes on a 45-minute
     stall of a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
-- **Next:** FD-120's close → squash (merge 2 of consult 31's 4); each hand-back → its review or its close; consult
-  32's early rulings → FD-46 and FD-48.
+- **Next:** each hand-back → its review or its close; consult 32's early rulings → FD-46 and FD-48.
 - PM consults 1–31: `.agents/PM/consult-N.md`. Plan amendments: `git log --oneline -- docs/superpowers/plans/`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
   The orchestrator's quick and full gates do too.
@@ -61,9 +58,9 @@ reading the charter, `state.md`, `decisions.md` and the last consult file.
 
 - **Merged.** Each merged task is done in Tasks, and its merge commit's body has its report and gate. Earlier merges:
   archive, the "Moved" sections of 2026-11-11 01:46 and 2026-11-12 04:23, 05:55, 06:34 and 22:30.
-  - 2026-11-12, each on its close gate, which stands as that full gate: consult 30's plan amendments (`a96025d`),
-    FD-50 `2650251` (21:56; 37), FD-61 `256ecec` (22:07; 38), consult 31's plan amendments (`0ad9b7e`), FD-57
-    `4d3c57a` (22:16; 39).
+  2026-11-12, each on its close gate, which stands as that full gate: consult 30's plan amendments (`a96025d`), FD-50
+    `2650251` (21:56; 37), FD-61 `256ecec` (22:07; 38), consult 31's plan amendments (`0ad9b7e`), FD-57 `4d3c57a`
+    (22:16; 39), FD-120 `85c2c98` (22:35; 40).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -167,7 +164,7 @@ speed, suite speed).
 | FD-117 | M3b review minors 2 (FD-40's refusal, invented names in tests) | done | 2026-11-12 05:46 | 2026-11-12 06:25 |
 | FD-118 | Exception card, action form and workflow diagram (FD-54's web half) | review | 2026-11-12 07:28 | |
 | FD-119 | Workflow keys with no free text; an opted-out channel falls to the other | done | 2026-11-12 06:00 | 2026-11-12 21:45 |
-| FD-120 | Enrolment admits one run per patient per workflow in a tick; FD-93's two test titles | review | 2026-11-12 21:49 | |
+| FD-120 | Enrolment admits one run per patient per workflow in a tick; FD-93's two test titles | done | 2026-11-12 21:49 | 2026-11-12 22:35 |
 | FD-121 | Waitlist: approved entries every round, explicit answers after the practice spoke, crashed claims, the first sweep | active | 2026-11-12 22:26 | |
 | FD-94 | Macros | done | 2026-11-12 03:14 | 2026-11-12 03:57 |
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | done | 2026-11-12 03:37 | 2026-11-12 05:59 |
