@@ -13,6 +13,16 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-12 06:29
+From HANDOFF's Follow-ups (folded into one pointer there):
+- Open, detail in the archive ("Moved 2026-11-11 12:05"): FD-106's re-review N2 for FD-64 (the next edit of
+  `gate/scan.test.ts`); FD-110's m3 for the next edit of `playground/sessions.ts`, else FD-89 (m2, m4 and m5
+  went to FD-109, merged).
+- Older open follow-ups: see Decisions, first bullet.
+- Open, detail in the archive ("Moved 2026-11-12 03:31"): FD-88's guard against a reply that quotes the 911 (before
+  any real email provider); FD-113's minor 2 (two `actions/run.test.ts` tests at 3.5 s alone, the first suspects of
+  a gate timeout); FD-115's two (Today's reason for a held emergency: FD-58; ⌘K proposals under the hold: FD-60).
+
 ## Moved 2026-11-12 06:18
 From HANDOFF's Decisions (condensed there; applied in the plan at bc43305 and 735d6ed):
 - 2026-11-12 05:50 · PM consult 28 (`.agents/PM/consult-28.md`): the 04:58 and 05:34 FD-93 rulings confirmed
