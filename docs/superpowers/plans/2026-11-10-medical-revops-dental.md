@@ -303,11 +303,12 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-55 | Prior authorization: AHCCCS and VA | M4 | std | FD-54 | — |
 | FD-56 | Referrals | M4 | std | FD-54 | — |
 | FD-57 | Records requests, unsigned notes, approval queues | M4 | std | FD-54 | — |
-| FD-58 | Full Today, Pause all outreach, demo time controls | M4 | std | FD-48, FD-51, FD-57 | — |
-| FD-59 | ⌘K assistant: search and answers | M4 | std | FD-58 | — |
+| FD-58 | Full Today, Pause all outreach, demo time controls (its huddle and reports are FD-122's) | M4 | std | FD-46, FD-48, FD-57 | — |
+| FD-122 | Today's huddle and reports (split from FD-58, PM consult 33) | M4 | std | FD-58, FD-51 | — |
+| FD-59 | ⌘K assistant: search and answers | M4 | std | FD-58, FD-51 | — |
 | FD-60 | ⌘K proposals that run only after OK | M4 | SEC | FD-59, FD-121 | 026 |
 | FD-61 | Reactivation, no-show and speed-to-lead workflows | M4 | std | FD-47 | — |
-| FD-62 | Demo 2 flows end to end; milestone gate | M4 | std | FD-48, FD-49, FD-50, FD-52, FD-55, FD-56, FD-60, FD-61, FD-120 | — |
+| FD-62 | Demo 2 flows end to end; milestone gate | M4 | std | FD-48, FD-49, FD-50, FD-52, FD-55, FD-56, FD-60, FD-61, FD-120, FD-122 | — |
 | FD-63 | Mock voice provider and call simulator | M6 | std | FD-62 | — |
 | FD-64 | Voice triage and call records | M6 | SEC | FD-63 | 027 |
 | FD-65 | Calls page and mobile call sheet | M6 | std | FD-64 | — |
@@ -8312,7 +8313,7 @@ export function dueReplies(ctx: NightContext, fired: ReadonlySet<string>): Night
   | `recall_es` | the first such Spanish-speaking recipient | 20 min after their first message | "Sí, quisiera hacer una cita para la limpieza, por favor." | "La primera está bien, gracias." |
   | `stop` | the fifth recall recipient, not used above | 30 min after their message | "STOP" | — |
   | `va_booking` | the first VA patient (plan type `va`) with a mobile phone, no future visit, and a community-care authorization the payer mock holds as pending or expired | 19:30, unprompted | "Hi, can I book a cleaning next week?" | "The first one works for me, thanks!" |
-  | `day_close` | the last completed visit with the dentist on the night's first day that has no incomplete note | at start | — (an effect: an incomplete note missing its signature) | — |
+  | `day_close` | the dentist's last visit on the night's first day that has no incomplete note: the last completed one, or, when none is completed (the day's visits are still held in Dentrix at closing), the last scheduled or confirmed one, which the effect marks completed before it leaves the note (PM consult 33) | at start | — (an effect: an incomplete note missing its signature) | — |
   | `crown_question` | the first messaged patient with a proposed crown item in a plan; if none by 20:00 practice time, the first such patient with a mobile phone, unprompted | 25 min after their message, or 20:15 | "Is there any way to do a payment plan for the crown?" | — |
 
   - Fallbacks keep the night working when the day's batch cap was already spent before it started:
@@ -8339,7 +8340,7 @@ export function dueReplies(ctx: NightContext, fired: ReadonlySet<string>): Night
     - a marker at `at` with the demo clock in mono;
     - the pips as dots coloured by kind (sent accent, reply `accent-2`, booked success, handoff warning, opt-out
       danger, job muted), with tooltips ("11:15 PM · 2 replies");
-    - a counter line under it: "42 texts sent · 7 replies · 4 booked · 1 handed to Billing · 1 opted out", zero parts
+    - a counter line under it: "42 texts sent · 7 replies · 4 booked · 2 handed to staff · 1 opted out" (the night hands off to more than one team; PM consult 33), zero parts
       left out.
   - It polls `GET /api/demo/night` every 2 s while running.
   - Done: "Good morning. The night is over." and **Open Today** (→ `/today`, primary).
@@ -8358,7 +8359,7 @@ export function dueReplies(ctx: NightContext, fired: ReadonlySet<string>): Night
   - › "rules pick recipients by patient data in send order and fire once";
   - › "va_booking picks a VA patient whose authorization is pending or expired, and the other rules skip VA
     patients";
-  - › "day_close leaves one incomplete note on the day's last completed visit, once";
+  - › "day_close leaves one incomplete note on the day's last completed visit, or the last held one when none is completed, once";
   - › "a follow-up waits for the practice's next message";
   - › "the crown question falls back to an unprompted text at 20:15, and the recall rules to unprompted texts at
     18:45 when no message reached enough patients".
@@ -9082,7 +9083,7 @@ export function exceptionLive(db: Db, wf: WorkflowRecord, now: Date): ExceptionL
   as Today's. The checklist: one row per line with a state icon (green check, red cross, amber clock, grey dash) and its
   detail; failing lines first. Facts as label–value rows. Actions as buttons; one with fields opens `ActionForm`
   (fields generated from `ActionField`; `draft_action` shows "Draft with AI" beside a text field; **Preview** runs
-  `dry_run` and shows the preview list before **Confirm**). Errors show their message in a `Notice`; the console holds
+  `dry_run` and shows the preview list before **Confirm**; a dry run with no preview shows "Nothing to preview." and still waits for **Confirm**, so Preview never writes, PM consult 33). Errors show their message in a `Notice`; the console holds
   codes only.
 - **Web: the workflow page** (via `PATTERN_VIEWS`). The list card: the name, status, "{open} open · {cleared_7d} cleared
   this week · {failed_7d} of {checked_7d} failed". The diagram (`buildExceptionFlow` on FD-37's `FlowSvg`, FD-45's
@@ -9752,7 +9753,13 @@ FD-44: `workflowSummary`, `activeRunFor`; FD-35: `today/queries.ts` (`viaLabel`,
 
 ### FD-58 · Full Today, Pause all outreach, demo time controls
 
-**Risk:** std · **Depends on:** FD-48, FD-51, FD-57 · **Migration:** none · Also adds the demo-time step to
+**Amended 2026-11-12 (PM consult 33): split.** The huddle, this morning's reports, the engines' "Morning huddle and
+reports" line, `MorningReports.tsx`, FD-51's `HuddleCard` on Today and the night's flag on reports are FD-122's.
+FD-58 leaves `TodayExtras` without `huddle` and `reports`, and its right column opens with Booked by your
+assistant. Its case "the huddle only when prepared today; staff never get admin reports" moves to FD-122. It no
+longer depends on FD-51, and depends on FD-46 (`web/src/lib/api.ts`, `features/workflows/index.tsx`).
+
+**Risk:** std · **Depends on:** FD-46, FD-48, FD-57 · **Migration:** none · Also adds the demo-time step to
 `docs/demo-1.md` (PM consult 15)
 Also FD-35's Needs a person heading: while the office is not open it reads "The assistant handed these off.
 Reply-time clocks start when the office opens." (PM consult 18, from FD-36's rehearsal.)
@@ -9977,6 +9984,39 @@ it starts.
   the offer open and no thanks declines it"; › "an offer left accepted by a crash is released when the sweep starts:
   open again before its expiry, expired after it; a re-YES books once"; › "a claim made while the sweep runs is
   never released by a later interval".
+
+### FD-122 · Today's huddle and reports
+
+**Risk:** std · **Depends on:** FD-58, FD-51 · **Migration:** none · Split from FD-58 (PM consult 33)
+
+**Task.** The parts of FD-58's contract that need FD-51, built after both merge:
+- `TodayExtras.huddle` and `reports` (FD-58's Interfaces, and its Rules "Huddle and reports");
+- the engines' "Morning huddle and reports" line (FD-58's "Your engines", 03 AI Automation);
+- FD-51's `HuddleCard` at the top of Today's right column and in the phone order;
+- "Reports this morning" (`MorningReports.tsx`);
+- the night's flag on reports, when FD-51 left it to wire.
+
+FD-58's text for those parts is this task's, unchanged, plus:
+- `reports` never holds the huddle. It lists only the reports of `on` workflows prepared today, ordered by
+  `prepared_at`, then key.
+- An `admins` kind is read by the owner and admins only, the huddle included.
+- The card shows when the `morning_huddle` workflow is on and the viewer may read it. A null `huddle` gives the
+  card's own "before it is prepared" state.
+
+**Files.**
+- Modify: `contracts/today.ts`, `today/extras.ts` (+test), `today/queries.ts` (+test), `today/engines.ts` (one
+  union line, +test), `web/src/features/today/index.tsx`, `today.css`, and `model.ts` (+test) if needed.
+- Create: `web/src/features/today/MorningReports.tsx`.
+- `dailyReports/` only for the night's flag.
+
+**Acceptance tests.**
+- `extras.test.ts`:
+  - › "the huddle only when prepared today; staff never get admin reports";
+  - › "reports are today's others, on workflows only, each with its push line".
+- `queries.test.ts`: › "todayFor carries the huddle and this morning's reports".
+- `engines.test.ts`: › "the huddle line: Live with Prepared or Next, Setting up when off, Available when none".
+- **Manual:** Today at 07:05 with the huddle and one other report, at 1280 and 390 px, light and dark, as an admin
+  and as staff.
 
 ### FD-59 · ⌘K assistant: search and answers
 
