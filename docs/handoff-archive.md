@@ -17,6 +17,11 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-12 23:55
+From HANDOFF's Merged list (each on its close gate, which stands as that full gate):
+- 2026-11-12: consult 31's plan amendments (`0ad9b7e`), FD-57 `4d3c57a` (22:16; 39), FD-120 `85c2c98` (22:35; 40),
+  FD-118 `fabc897` (22:53; 41).
+
 ## Moved 2026-11-12 23:17
 From HANDOFF's Decisions:
 - 2026-11-12 22:44 · PM consult 32 (`.agents/PM/consult-32.md`; early rulings 22:35 in `consult-32-early.md`; full
