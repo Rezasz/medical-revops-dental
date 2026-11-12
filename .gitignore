@@ -12,6 +12,7 @@ coverage/
 .DS_Store
 *.log
 web/dev-dist/
+web/.vitest/
 .claude/worktrees/
 
 # The brand kit (23 MB of source art) stays local; the app copies only the files it serves (FD-97).
