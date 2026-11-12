@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3b (the assistant); M3a done but its manual run (the LLM key)
-next: PM consult 28 ‖ FD-93, FD-44 fix 1 → re-reviews → merges → FD-47, FD-45 ‖ FD-43 implement
+next: PM consult 28 ‖ FD-44 re-review → merge → FD-47, FD-45 ‖ FD-93 fix 1 → re-review ‖ FD-43 review
 tests: main 912c392 green (full gate 25 on 2f596fd, FD-94's close, the same code tree) · server 1540 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 197
-updated: 2026-11-12 05:21 +04
+updated: 2026-11-12 05:30 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -32,20 +32,21 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 `<stage>-handback.md`; the implement stage drops the prefix.
 - **Main is green: full gate 25 passed at 03:57** on `2f596fd`, FD-94's close, whose code tree main `912c392`
   has (server 1540 passed | 3 todo, tests 8, web 197).
-- **In flight** (3 of 5 slots: FD-43 implementing; FD-93's and FD-44's fix 1):
-  - **FD-44** (the workflow engine and scheduler; SEC, M4): implement DONE 04:40 (`report.md`; tip `9ac642f`,
-    merge-in `ac7e3fa`). Review CHANGES REQUIRED 05:09 (`review.md`; code sound, held-out r1 and r3 missed,
-    six rules untested, minors m2-m7). Fix 1 from 05:11 (gp, opus, high, fresh; `a8bb6218b96ed821a`): `fix1-brief.md` →
-    `fix1-report.md`. m4's key question, m6's fallback and m7 (gate) to PM consult 28. Re-review: resume
-    `a209d5a1bf9a08c38` (342K).
+- **In flight** (3 of 5 slots: FD-93's fix 1; FD-43's review; FD-44's re-review):
+  - **FD-44** (the workflow engine and scheduler; SEC, M4): review CHANGES REQUIRED 05:09 (`review.md`). Fix 1
+    DONE 05:28 (`fix1-report.md`; 6 commits to `ae6b229`: the 8 ready tests, m2, m3, m4's two points, m5, m6;
+    gate 1592 passed | 3 todo). Main (FD-37, FD-40, FD-116) merged in at `16178f0`. Re-review from 05:30 (the
+    reviewer resumed, `a209d5a1bf9a08c38`) → `rereview-1.md`. m4's key question, m6's fallback and m7 wait on
+    PM consult 28.
   - **FD-93** (the guardrail lexicon pass; SEC, M3b): implement DONE 04:17 (`report.md`; tip `4975ab1`,
     merge-in `1720b94`). Review CHANGES REQUIRED 04:54 (`review.md`): B1-B5 and M1 lose 21 catches the base
     had, two of them emergencies; M2, held-out plant o8 missed. Fix 1 from 04:59 (gp, opus, high, fresh;
     `aec9596fbd21ffdf0`): `fix1-brief.md` (the 04:58 ruling) → `fix1-report.md`. Re-review: resume the reviewer
     (`a55dd06c752f57637`, 256K).
   - **FD-43** (the language switch, gated by detector coverage and a passing suite; std, M3b's last):
-    implement from 05:06 (implementer, sonnet, high; `ac46988348f9fdaca`) in `fd-43` from `bdf03b6`; `brief.md` (consult
-    27; original `.pm.md`) → `report.md`. Review: reviewer, sonnet, high.
+    implement DONE 05:27 (`report.md`; 3 commits to `3fe0e94`; gate 1589 passed | 3 todo, web 230). Main
+    (FD-116) merged in at `76db680`, clean. Review from 05:30 (reviewer, sonnet, high; `af14cefa7747bbe5c`) →
+    `review.md`.
   - **PM consult 28** (gp, opus, xhigh; `a83bf7d44e030ea80`) from 05:07 → `.agents/PM/consult-28.md`: the 04:58 FD-93
     ruling, the free slot, new minors, the M4 briefs.
   - **Queue** (PM consult 27; 5 slots; all std on sonnet high): FD-47 and FD-45 at
@@ -165,7 +166,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-40 | Assistant setup screen and setup score | done | 2026-11-12 03:53 | 2026-11-12 05:05 |
 | FD-41 | Teams, labels, routing, reply-time promises and callback hours | done | 2026-11-11 19:25 | 2026-11-12 03:13 |
 | FD-42 | Test cases and suites | done | 2026-11-11 14:33 | 2026-11-11 17:25 |
-| FD-43 | Language switch gated by detector coverage and a passing suite | active | 2026-11-12 05:06 | |
+| FD-43 | Language switch gated by detector coverage and a passing suite | review | 2026-11-12 05:06 | |
 | FD-93 | Guardrail lexicon pass (FD-27 carry-overs) | fix | 2026-11-12 03:37 | |
 | FD-109 | Emergency path: the classifier behind a code card; the 911 past rule 3's conversion and the reply cap | done | 2026-11-11 17:08 | 2026-11-12 03:36 |
 | FD-113 | Dataset tests inside the timeout: one generation or boot per test; mock reads byte-identical | done | 2026-11-11 17:18 | 2026-11-11 19:09 |
@@ -173,7 +174,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-115 | A later hand-off never moves an unanswered emergency off its team or below urgent | done | 2026-11-11 19:25 | 2026-11-11 19:39 |
 | FD-116 | M3b review minors (FD-38, FD-39, FD-42, FD-94) | done | 2026-11-12 04:30 | 2026-11-12 05:21 |
 | FD-94 | Macros | done | 2026-11-12 03:14 | 2026-11-12 03:57 |
-| FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | fix | 2026-11-12 03:37 | |
+| FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | review | 2026-11-12 03:37 | |
 | FD-45 | Workflows pages with live diagrams | todo | | |
 | FD-46 | Cadence editor (blank or copy, code-defined audiences) and runs view | todo | | |
 | FD-47 | Recall workflow (call steps fall back to SMS) | todo | | |
