@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M4 (workflows) under way; M3b done; M3a's manual run waits on the LLM key
-next: consult 36 (early ruling on FD-52's decision 13) → FD-52 review ‖ FD-59 implement
+next: FD-52, FD-59 review → closes (gates 55, 56) ‖ consult 36 → FD-60 after FD-59 merges
 tests: main 5c76028 green (full gate 54 on a56b78c, FD-122's close, the same code tree) · server 2075 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 618
-updated: 2026-11-13 02:17 +04
+updated: 2026-11-13 02:22 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -30,16 +30,17 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 - **Main is green: full gate 54 passed at 02:17** on `a56b78c`, FD-122's close, whose code tree main `5c76028` has
   (server 2075 passed | 3 todo, tests 8, web 618). From FD-126 on, `web/src/lib/browser-clock.test.ts` holds
   browser-clock reads in the web to a reasoned list.
-- **In flight** (5 slots: FD-59 implementing; FD-52 waiting on the PM's ruling; PM consult 36; two idle, as nothing
-  else is ready):
-  - **FD-59** (⌘K assistant: search and answers; critical path): implementer, sonnet, high, from `a465a0b` at 01:43
-    (`a0811b404d64a1c5d`) → `report.md`.
-  - **FD-52** (treatment list, AR aging and weekly summary): DONE 02:15 (7 commits to `617d011`; scoped checks green;
-    12 screens). Decision 13 (`PatternSettings` admits null) breaks `SettingsTab.tsx:115`, outside its files, so its
-    verified patch and test wait in `scratch/` on PM consult 36's early ruling. Review after that ruling.
+- **In flight** (5 slots: FD-52's and FD-59's reviews; PM consult 36; two idle, as nothing else is ready):
+  - **FD-59** (⌘K assistant: search and answers): DONE 02:19 (5 commits to `30ed4ae`). Main merged in at `2fb8e11`
+    before its review; ruling 7.1's swap is in that merge, so card 03 reads Exceptions, Morning huddle, Ask AI.
+    Review: reviewer, sonnet, high, from 02:23 (`a9a6b04bf49aec584`) → `review-handback.md`.
+  - **FD-52** (treatment list, AR aging and weekly summary): DONE 02:15 (7 commits to `617d011`). PM consult 36's
+    early ruling (02:20): decision 13 lands with `SettingsTab.tsx`'s `show` line, committed by the orchestrator at
+    `b248f2f` (the typecheck red, then clean); its other notes accepted. Review: reviewer, sonnet, high, from 02:21
+    (`aa42c5765cc4645ce`) → `review-handback.md`.
   - **Queue** (consult 35; briefs in `.agents/FD-<n>/`): a running stage's next first; then FD-60 (SEC; after FD-59;
-    re-briefed at consult 36) > FD-62 (after all of M4, FD-126 included). At FD-59's close (FD-122 merged first):
-    after its merge of main, card 03 reads Exceptions, Morning huddle, Ask AI (ruling 7.1).
+    re-briefed at consult 36) > FD-62 (after all of M4, FD-126 included). Ruling 7.1 is applied in FD-59's merge of
+    main (`2fb8e11`).
   - **PM consult 36** from 01:49 (the 4th merge from FD-56's; general-purpose, opus, max; `a35a30c57e450d972`;
     `.agents/PM/consult-36-brief.md`): FD-60's and FD-62's briefs under the user's 01:13 ruling, FD-62's routes, and
     FD-125 if its review is in.
@@ -176,14 +177,14 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-49 | Treatment follow-up with reasons | done | 2026-11-12 22:14 | 2026-11-13 00:21 |
 | FD-50 | Balance reminders | done | 2026-11-12 06:53 | 2026-11-12 21:56 |
 | FD-51 | Report engine and the morning huddle | done | 2026-11-12 23:38 | 2026-11-13 01:36 |
-| FD-52 | Treatment list, AR aging and weekly summary | active | 2026-11-13 01:43 | |
+| FD-52 | Treatment list, AR aging and weekly summary | review | 2026-11-13 01:43 | |
 | FD-53 | Mock eligibility, payer portals and referral network | done | 2026-11-10 09:58 | 2026-11-10 10:40 |
 | FD-54 | Exception engine and eligibility | done | 2026-11-12 06:00 | 2026-11-12 07:27 |
 | FD-55 | Prior authorization: AHCCCS and VA | done | 2026-11-12 22:50 | 2026-11-13 00:30 |
 | FD-56 | Referrals | done | 2026-11-12 23:17 | 2026-11-13 01:02 |
 | FD-57 | Records requests, unsigned notes, approval queues | done | 2026-11-12 07:28 | 2026-11-12 22:16 |
 | FD-58 | Full Today, Pause all outreach, demo time controls | done | 2026-11-13 00:08 | 2026-11-13 01:41 |
-| FD-59 | ⌘K assistant: search and answers | active | 2026-11-13 01:43 | |
+| FD-59 | ⌘K assistant: search and answers | review | 2026-11-13 01:43 | |
 | FD-60 | ⌘K proposals that run only after OK | todo | | |
 | FD-61 | Reactivation, no-show and speed-to-lead workflows | done | 2026-11-12 06:53 | 2026-11-12 22:07 |
 | FD-62 | Demo 2 flows end to end; milestone gate | todo | | |
