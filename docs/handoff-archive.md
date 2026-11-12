@@ -13,6 +13,34 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-12 05:46
+From HANDOFF at PM consult 28 (its line confirms or replaces these):
+- 2026-11-12 04:30 · PM consult 27 (`.agents/PM/consult-27.md`, its full line there; plan `f7ee6ab`): FD-116 in
+  the free slot, then In flight's Queue. FD-44: a fresh install is not paused (stands; real installs →
+  FD-88/FD-89), a failed retry meets the daily cap (accepted), create writes the batch cap (confirmed), stray
+  template braces refused (sent to part 2). The 03:59 FD-93 and 04:23 FD-40 rulings confirmed; FD-81 lands
+  `channels/status.ts`. FD-94's f2 accepted. Plan amendments 1-6 (FD-116 row; FD-44 x3; FD-39; FD-38). Consult
+  28 at FD-44's merge: FD-46, FD-48-50, FD-54 (server half early?), FD-61.
+- 2026-11-12 04:58 · Ruling (orchestrator) on FD-93's review: its first rule (never remove a catch) governs its
+  narrower wordings, so every B1-B5 and M1 input is caught again; M1: a verb on the name's line marks reporting
+  only after a plain space. Fix 1: fresh gp, opus, high (`.agents/FD-93/fix1-brief.md`). PM consult 28 to
+  confirm.
+- 2026-11-12 05:11 · Ruling (orchestrator) on FD-44's review: the eight ready tests and m2, m3 (a 400), m4's
+  `from` and reserved `blank`, m5 and m6 (the preview shows what the engine does) go to fix 1; m4's slug-key
+  question, m6's email fallback and m7 (a gate fix) go to PM consult 28, without blocking the fix round.
+- 2026-11-12 05:34 · Rulings (orchestrator) on FD-93's fix 1: M1 stays as written (only a plain space marks a
+  reporting line; "Dana (front desk) will call you" now flags, which fails safe); B4's age after "up to" is
+  1-21, so 22 and up read as an amount as at the base (fix 2).
+- 2026-11-12 · FD-40's review minor 1 (`.agents/FD-40/review.md`): a refusal naming another section's field
+  (Who's Save making a greeting unsafe) shows nowhere; lift field errors to the page. FD-81, else PM consult 28.
+- 2026-11-12 · FD-37's review minors (`.agents/FD-37/review.md`): `settings.test.ts` and `gate.test.ts` still
+  type a staff name (read the seed's constants: their next edit, else FD-89); Fastify's request line logs the
+  URL, app-wide (PM consult 28).
+- 2026-11-12 · To FD-116 (PM consult 27): FD-38's M1-M3, FD-39's M1-M3, FD-94's f1 and f3, FD-42's m2-m4;
+  FD-94's f2 accepted. Still open from FD-94: `readablePhone`'s private copies (FD-47 replaces FD-44's; the rest
+  at each file's next edit, else FD-89) and the `macros` table in `RESET_TABLES` or `KEEP_TABLES` with FD-85 and
+  FD-87.
+
 ## Moved 2026-11-12 04:52
 From HANDOFF's Decisions (PM consult 27's line records both confirmations):
 - 2026-11-12 03:59, 04:23 · Orchestrator rulings, both confirmed by PM consult 27: FD-93's five replies leave
