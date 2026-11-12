@@ -1,9 +1,9 @@
 ---
 status: active
-phase: FD · M4 (workflows) under way; M3b closing (FD-93); M3a's manual run waits on the LLM key
-next: FD-93 close gate 35 ‖ FD-119 extra round (consult 30) ‖ FD-50, FD-61 reviews ‖ FD-48, FD-57, FD-118 implement ‖ PM consult 30
-tests: main 73c5618 green (full gate 34 on 4fc015d, FD-54's close, the same code tree) · server 1708 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 328
-updated: 2026-11-12 07:28 +04
+phase: FD · M4 (workflows) under way; M3b done (FD-93 merged 21:27); M3a's manual run waits on the LLM key
+next: FD-119 fix 2 → re-review 2 → FD-46 ‖ FD-50, FD-61 reviews ‖ FD-48, FD-57, FD-118 implement ‖ PM consult 30 (all resumed 21:3x)
+tests: main dd55831 green (full gate 35 on df3a1d0, FD-93's close, SEC, the same code tree) · server 1734 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 328
+updated: 2026-11-12 21:28 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -27,20 +27,18 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
 `<stage>-handback.md`; the implement stage drops the prefix.
-- **Main is green: full gate 34 passed at 07:26** on `4fc015d`, FD-54's close, whose code tree main `73c5618`
-  has (server 1708 passed | 3 todo, tests 8, web 328).
+- **Main is green: full gate 35 passed at 07:35** on `df3a1d0`, FD-93's close (SEC), whose code tree main
+  `dd55831` has (server 1734 passed | 3 todo, tests 8, web 328).
+- **The weekly usage limit stopped every agent at 07:32** (each one's work kept in its worktree and transcript). The
+  user said "continue" at 21:25; each resumed by SendMessage from where it stopped (Decisions 21:25).
 - **In flight** (6 slots: FD-50's and FD-61's reviews; FD-119's extra round, from consult 30; FD-48, FD-57 and
   FD-118):
-  - **FD-93** (guardrail lexicon; SEC, M3b): re-review 2 APPROVED 07:25 (`rereview-2.md`: 49/49 file plants and
-    5/5 own caught, baselines unchanged; m1, two test titles, a follow-up). Close: main merged in at `df3a1d0`,
-    close gate 35 (a full gate, SEC) from 07:29, then the squash.
-  - **FD-119** (keys, channel fallback; SEC, M4): re-review 1 CHANGES REQUIRED 07:18 (`rereview-1.md`): held-out
-    h13 and h15 missed, both test-only, each with a ready test in `review-scratch/`; tip gate green 07:14 at
-    `408fb9b`. Its extra round (granted by consult 4) waits on consult 30's
-    `fix2-brief.md`; re-review 2 resumes the reviewer (`a522e66c99d1dbe5c`, 306K context).
-  - **PM consult 30** from 07:26 (gp, opus, xhigh; `a0bd674fe7281838c`; trigger: FD-119's unclean re-review):
-    `consult-30-brief.md` → FD-119's round first (`consult-30-early.md` marks it; a background waiter wakes the
-    orchestrator), then `consult-30.md` with FD-51, FD-52 and FD-58's briefs.
+  - **FD-119** (keys, channel fallback; SEC, M4): re-review 1 CHANGES REQUIRED 07:18 (`rereview-1.md`: h13 and h15
+    missed, test-only, ready tests in `review-scratch/`; tip gate green at `408fb9b`). Fix 2, its extra round
+    (consult 4; consult 30's `fix2-brief.md`, test-only), from 07:31 (gp, opus, high; `a3447ffe74f299c25`) →
+    `fix2-report.md`; then re-review 2 resumes the reviewer (`a522e66c99d1dbe5c`).
+  - **PM consult 30** from 07:26 (gp, opus, xhigh; `a0bd674fe7281838c`): FD-119's round ruled 07:30
+    (`fix2-brief.md`, `rereview2-brief.md`); next `consult-30.md`, with FD-51, FD-52 and FD-58's briefs.
   - **FD-48** (Play the night; `ac3ca91582a62c9e6`), **FD-57** (records requests, unsigned notes, approval queues;
     `ae0b3925ff8d000ee`) and **FD-118** (the exception card, form and diagram; `acc4ff1d018b951bc`): implementer, sonnet,
     high, from `73c5618` at 07:28, each in `fd-<n>` → `report.md`.
@@ -50,11 +48,11 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
   - **Queue** (PM consult 29; briefs in `.agents/FD-<n>/`; implement: implementer, sonnet, high; review: reviewer,
     sonnet, high, FD-48's on opus): FD-46 (after FD-119's merge) > FD-55 > FD-56 > FD-49 as
     slots free. Consult 31's trigger: consult 30 sets it.
-  - Watchdog `b4r1fztby` (02:45, cap 5 h: restart at 07:45): `bash .agents/watchdog.sh` wakes on a 45-minute stall
-    of a task in `.agents/watch.list` (`93`, `119`, `50`, `61`, `48`, `57`, `118`); edit it as tasks start and merge.
+  - Watchdog `b6vms9nyc` (21:28, cap 5 h: restart at 02:28): `bash .agents/watchdog.sh` wakes on a 45-minute
+    stall of a task in `.agents/watch.list` (`119`, `50`, `61`, `48`, `57`, `118`); edit it as tasks start and merge.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
-- **Next:** FD-93's close gate 35 → the squash; consult 30's early file → FD-119's extra round → re-review 2 →
-  close → FD-46; FD-50's and FD-61's reviews; FD-48, FD-57, FD-118 → reviews.
+- **Next:** each resumed agent's hand-back; FD-119's fix 2 → re-review 2 → close → FD-46; FD-50's and FD-61's
+  reviews → closes; FD-48, FD-57, FD-118 → reviews; consult 30 → FD-51, FD-52, FD-58.
 - PM consults 1–29: `.agents/PM/consult-N.md`. Plan amendments: `git log --oneline -- docs/superpowers/plans/`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
   The orchestrator's quick and full gates do too.
@@ -67,7 +65,7 @@ reading the charter, `state.md`, `decisions.md` and the last consult file.
   - 2026-11-12, each on its close gate, which stands as that full gate: FD-43 `e2af120` (05:53; 29), FD-44
     `35ed146` (05:59; 30, SEC), FD-117 `be69e5d` (06:25; 31), FD-47 `1af0c72` (06:52; 32), FD-45 `c59c67c`
     (07:10; 33), the union and `.gitignore` chores and consult 29's plan amendments (`cb56174`), FD-54 `73c5618`
-    (07:27; 34).
+    (07:27; 34), FD-93 `dd55831` (21:27; 35, SEC).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -162,7 +160,7 @@ speed, suite speed).
 | FD-41 | Teams, labels, routing, reply-time promises and callback hours | done | 2026-11-11 19:25 | 2026-11-12 03:13 |
 | FD-42 | Test cases and suites | done | 2026-11-11 14:33 | 2026-11-11 17:25 |
 | FD-43 | Language switch gated by detector coverage and a passing suite | done | 2026-11-12 05:06 | 2026-11-12 05:53 |
-| FD-93 | Guardrail lexicon pass (FD-27 carry-overs) | review | 2026-11-12 03:37 | |
+| FD-93 | Guardrail lexicon pass (FD-27 carry-overs) | done | 2026-11-12 03:37 | 2026-11-12 21:27 |
 | FD-109 | Emergency path: the classifier behind a code card; the 911 past rule 3's conversion and the reply cap | done | 2026-11-11 17:08 | 2026-11-12 03:36 |
 | FD-113 | Dataset tests inside the timeout: one generation or boot per test; mock reads byte-identical | done | 2026-11-11 17:18 | 2026-11-11 19:09 |
 | FD-114 | Promises after a hand-off: a later hand-off's own clock; an unanswered emergency keeps its first reply | done | 2026-11-11 17:26 | 2026-11-11 19:20 |
@@ -245,6 +243,8 @@ speed, suite speed).
   FD-89. m3 (`connectors/registry.ts:124` cast) and m4 (`seedRoles.test.ts`, one assertion per role): FD-89.
 - 2026-11-12 · PM consult 29: FD-118's exception diagram adopts FD-46's sideways-scrolling diagram box (FD-45
   review m3) once both have merged. FD-58, or FD-89.
+- 2026-11-12 · FD-93's re-review 2 m1: two `detect.test.ts` titles still name the dropped habit route. The next
+  task on that file, else FD-89.
 
 ## Needs you
 - [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and
@@ -286,9 +286,5 @@ speed, suite speed).
   FD-93 parks for the user: no fix 4, no ready-test commit, no re-scope. Until the user rules, every fix dispatch on
   a SEC task counts, a ruling on the fixer's own open point included, and the third goes to the consultant first;
   FD-119's `565e9a7` is its second, so a fix round after an unclean re-review 1 is its extra round, granted now.
-- 2026-11-12 07:25 · FD-93's re-review 2 frees a slot: FD-118 takes it at FD-54's merge (consult 29's order: FD-46
-  waits on FD-119). FD-93's m1 (two `detect.test.ts` titles name the dropped habit route): the next task on it, else
-  FD-89.
-- 2026-11-12 07:12 · Ruling (orchestrator): FD-48 and FD-57 branch from main after FD-54's merge (FD-48 and
-  FD-54 both edit `env.ts`, `.env.example` and README); slots 5 and 6 wait for them (consult 29's next two).
- 
+- 2026-11-12 21:25 · The user: "continue", after the weekly usage limit stopped every agent at 07:32. Each stopped
+  agent resumes by SendMessage from its saved work, not as a fresh agent; FD-93 merged on close gate 35 (07:35).

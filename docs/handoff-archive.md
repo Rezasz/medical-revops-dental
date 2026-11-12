@@ -13,6 +13,15 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-12 21:28
+From HANDOFF's Decisions (done: FD-48, FD-57 and FD-118 branched from FD-54's merge at 07:27; FD-93 merged 21:27):
+- 2026-11-12 07:25 · FD-93's re-review 2 frees a slot: FD-118 takes it at FD-54's merge (consult 29's order: FD-46
+  waits on FD-119). FD-93's m1 (two `detect.test.ts` titles name the dropped habit route): the next task on it, else
+  FD-89.
+- 2026-11-12 07:12 · Ruling (orchestrator): FD-48 and FD-57 branch from main after FD-54's merge (FD-48 and
+  FD-54 both edit `env.ts`, `.env.example` and README); slots 5 and 6 wait for them (consult 29's next two).
+ 
+
 ## Moved 2026-11-12 07:24
 From HANDOFF's Follow-ups (scheduled: FD-46's brief carries them; FD-51's will) and Decisions (FD-119's rulings,
 in its fix 1 brief):
