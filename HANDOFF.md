@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M3b (the assistant); M3a done but its manual run (the LLM key)
-next: FD-93, FD-37, FD-40 reviews → merges → FD-43 ‖ FD-44 part 2 → SEC review ‖ FD-116 implement
+next: FD-44, FD-93, FD-37, FD-40 reviews → merges → FD-43, FD-47, FD-45 ‖ FD-116 implement
 tests: main 912c392 green (full gate 25 on 2f596fd, FD-94's close, the same code tree) · server 1540 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 197
-updated: 2026-11-12 04:30 +04
+updated: 2026-11-12 04:41 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -32,12 +32,11 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 `<stage>-handback.md`; the implement stage drops the prefix.
 - **Main is green: full gate 25 passed at 03:57** on `2f596fd`, FD-94's close, whose code tree main `912c392`
   has (server 1540 passed | 3 todo, tests 8, web 197).
-- **In flight** (5 of 5 slots: FD-44 and FD-116 implementing; FD-93's, FD-37's and FD-40's reviews):
-  - **FD-44** (the workflow engine and scheduler; SEC, M4): part 1 (gp, opus, high, from 03:37) split at step
-    5 at 03:59 (decision 2; `handback-1.md`): steps 1-5 in, tip `f4ab9f3` on `5b5e219`. Part 2 from 04:01 (gp,
-    opus, high; `ac79b22db412ca05a`) on the same branch: steps 6-12, the gate → `report.md`. Its two surprises (a fresh
-    install is not paused; a failed retry meets the daily cap) go to consult 27. Review: gp, opus, high, full,
-    with plants.
+- **In flight** (5 of 5 slots: FD-116 implementing; FD-44's, FD-93's, FD-37's and FD-40's reviews):
+  - **FD-44** (the workflow engine and scheduler; SEC, M4): implement DONE 04:40 (`report.md`,
+    `handback-1.md`; parts 1 and 2, 11 commits on `5b5e219`, tip `9ac642f`, with consult 27's brace rule; 25
+    plants; gate 1528 passed | 3 todo, web 181). Merge-in `ac7e3fa` (FD-39, FD-94; audit lists main's first).
+    Review from 04:41 (gp, opus, high, full, with plants; `a209d5a1bf9a08c38`) → `review.md`.
   - **FD-93** (the guardrail lexicon pass; SEC, M3b): implement DONE 04:17 (`report.md`; 17 commits on
     `5b5e219`, tip `4975ab1`, with the 03:59 ruling's two; items 8-10 met their merge conditions; gate 1504
     passed | 3 todo, web 181). Merge-in `1720b94` (FD-39's seed still passes `detectOutbound`). Review from
@@ -175,7 +174,7 @@ Environment on the coding server: the archive's "Moved 2026-11-11 04:42" holds t
 | FD-115 | A later hand-off never moves an unanswered emergency off its team or below urgent | done | 2026-11-11 19:25 | 2026-11-11 19:39 |
 | FD-116 | M3b review minors (FD-38, FD-39, FD-42, FD-94) | active | 2026-11-12 04:30 | |
 | FD-94 | Macros | done | 2026-11-12 03:14 | 2026-11-12 03:57 |
-| FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | active | 2026-11-12 03:37 | |
+| FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | review | 2026-11-12 03:37 | |
 | FD-45 | Workflows pages with live diagrams | todo | | |
 | FD-46 | Cadence editor (blank or copy, code-defined audiences) and runs view | todo | | |
 | FD-47 | Recall workflow (call steps fall back to SMS) | todo | | |
