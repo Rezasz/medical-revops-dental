@@ -40,6 +40,8 @@ archive's "Moved 2026-11-11 04:42" and "Moved 2026-11-11 07:15" hold its notes (
 speed, suite speed).
 - Full gates run in the detached `.claude/worktrees/gate`: `git -C <it> checkout --detach <commit>`, then install,
   build and test under the gate lock.
+- `ss` is not installed (found 2026-11-13 02:15): a port check is `lsof -nP -iTCP:<port> -sTCP:LISTEN` (no line
+  means free) and `curl` exiting 7.
 From HANDOFF's Follow-ups, closed: FD-55's chips (FD-125, in review); PM consult 35's brief items (ruled at 01:35).
 - 2026-11-13 00:24 · PM consult 34 (`.agents/PM/consult-34.md`; early rulings 00:12; full line: archive): a deferral
   holds its step (spec §6.6) → FD-123; the load flakes → FD-124, and the load exception covers only a failure inside
