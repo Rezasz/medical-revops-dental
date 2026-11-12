@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M4 (workflows) under way; M3b closing (FD-93, FD-117); M3a's manual run waits on the LLM key
-next: FD-93 fix 3 → re-review 2 ‖ FD-119 fix 1 → re-review 1 ‖ FD-45, FD-47, FD-54 reviews → close ‖ PM consult 29
-tests: main be69e5d green (full gate 31 on 7d384bf, FD-117's close, the same code tree) · server 1650 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 242
-updated: 2026-11-12 06:43 +04
+next: FD-93 fix 3 ‖ FD-119 fix 1 ‖ FD-45, FD-54 reviews → close ‖ FD-50, FD-61 implement ‖ PM consult 29
+tests: main 1af0c72 green (full gate 32 on 772fe39, FD-47's close, the same code tree) · server 1665 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 242
+updated: 2026-11-12 06:53 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -27,9 +27,9 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
 `<stage>-handback.md`; the implement stage drops the prefix.
-- **Main is green: full gate 31 passed at 06:21** on `7d384bf`, FD-117's close, whose code tree main `be69e5d`
-  has (server 1650 passed | 3 todo, tests 8, web 242).
-- **In flight** (5 of 6 slots: FD-45's, FD-47's and FD-54's reviews; FD-93's fix 3; FD-119's fix 1):
+- **Main is green: full gate 32 passed at 06:52** on `772fe39`, FD-47's close, whose code tree main `1af0c72`
+  has (server 1665 passed | 3 todo, tests 8, web 242).
+- **In flight** (6 of 6 slots: FD-50, FD-61 implementing; FD-45's and FD-54's reviews; FD-93's fix 3; FD-119's fix 1):
   - **FD-93** (the guardrail lexicon; SEC, M3b): re-review 1 CHANGES REQUIRED 06:25 (`rereview-1.md`: N1, B2's
     fix clears a whole sentence; N2-N4, three missed plants with ready tests). Fix 3 from 06:29
     (`a3609a6d511e5c033`), amended 06:36 by consult 29 to drop item 9 (`fix3-amend-brief.md`) →
@@ -47,19 +47,18 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
     pms row by the orchestrator at `5e8a179`). The orchestrator's tip gate green 06:38 (server 1691 | 3 todo,
     tests 8, web 235; `tip-gate.log`). Review from 06:32 (reviewer, opus, high; `a3f92b436434e04aa`) at
     `5e8a179` → `review.md`.
-  - **FD-47** (Recall; std, M4): implement DONE 06:24 (`report.md`; 6 commits to `259c7c2`; its gate red only
-    on FD-44's store test, fixed by the orchestrator at `2065b8b`, seen red under a duplicate key). Review
-    from 06:29 (reviewer, sonnet, high; `ae3e1cc32cd550a6d`) at `2065b8b` → `review.md`; its other questions
-    go to consult 29.
+  - **FD-50, FD-61** (M4; from `1af0c72` at 06:53, each in `fd-<n>` → `report.md`): FD-50 the Balance
+    reminders (implementer, sonnet, high; `abcf63a4fc1b0bd41`); FD-61 the Reactivation, No-show and
+    Speed-to-lead cadences (implementer, sonnet, high; `aae760f55aa00104b`).
   - **PM consult 29** from 06:29 (gp, opus, xhigh; `aaa60ea750f89f7f7`; trigger: FD-93's re-review not clean):
     `.agents/PM/consult-29-brief.md` → `consult-29.md`, with briefs for FD-46, FD-48, FD-49, FD-118.
-  - **Queue** (6 slots): at FD-47's merge, FD-50 and FD-61; the rest from consult 29.
+  - **Queue** (6 slots): from consult 29 (FD-46, FD-48, FD-49, FD-118 and more).
   - Watchdog `b4r1fztby` (02:45, cap 5 h): `bash .agents/watchdog.sh` wakes on a 45-minute stall of a task in
-    `.agents/watch.list` (`93`, `45`, `47`, `54`, `119`). Edit the list as tasks start and merge;
+    `.agents/watch.list` (`93`, `45`, `54`, `119`, `50`, `61`). Edit the list as tasks start and merge;
     restart it after a restart or at its cap.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
-- **Next:** FD-93's fix 3 → re-review 2; FD-119's fix 1 → re-review 1; the reviews of FD-45, FD-47 and FD-54 →
-  close; consult 29 → its dispatches; at FD-47's merge, FD-50 and FD-61.
+- **Next:** FD-93's fix 3 → re-review 2; FD-119's fix 1 → re-review 1; FD-45's and FD-54's reviews → close;
+  FD-50, FD-61 → reviews; consult 29 → its dispatches.
 - PM consults 1–23: `.agents/PM/consult-N.md`. Plan amendments: `git log --oneline -- docs/superpowers/plans/`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling 10).
   The orchestrator's quick and full gates do too.
@@ -70,7 +69,7 @@ reading the charter, `state.md`, `decisions.md` and the last consult file.
 - **Merged.** Each merged task is done in Tasks, and its merge commit's body has its report and gate. Earlier
   merges: archive, the "Moved" sections of 2026-11-11 01:46 and 2026-11-12 04:23, 05:55 and 06:34.
   - 2026-11-12, each on its close gate, which stands as that full gate: FD-43 `e2af120` (05:53; 29), FD-44
-    `35ed146` (05:59; 30, SEC), FD-117 `be69e5d` (06:25; 31).
+    `35ed146` (05:59; 30, SEC), FD-117 `be69e5d` (06:25; 31), FD-47 `1af0c72` (06:52; 32).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -178,10 +177,10 @@ speed, suite speed).
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | done | 2026-11-12 03:37 | 2026-11-12 05:59 |
 | FD-45 | Workflows pages with live diagrams | review | 2026-11-12 06:00 | |
 | FD-46 | Cadence editor (blank or copy, code-defined audiences) and runs view | todo | | |
-| FD-47 | Recall workflow (call steps fall back to SMS) | review | 2026-11-12 06:00 | |
+| FD-47 | Recall workflow (call steps fall back to SMS) | done | 2026-11-12 06:00 | 2026-11-12 06:52 |
 | FD-48 | Play the night | todo | | |
 | FD-49 | Treatment follow-up with reasons | todo | | |
-| FD-50 | Balance reminders | todo | | |
+| FD-50 | Balance reminders | active | 2026-11-12 06:53 | |
 | FD-51 | Report engine and the morning huddle | todo | | |
 | FD-52 | Treatment list, AR aging and weekly summary | todo | | |
 | FD-53 | Mock eligibility, payer portals and referral network | done | 2026-11-10 09:58 | 2026-11-10 10:40 |
@@ -192,7 +191,7 @@ speed, suite speed).
 | FD-58 | Full Today, Pause all outreach, demo time controls | todo | | |
 | FD-59 | ⌘K assistant: search and answers | todo | | |
 | FD-60 | ⌘K proposals that run only after OK | todo | | |
-| FD-61 | Reactivation, no-show and speed-to-lead workflows | todo | | |
+| FD-61 | Reactivation, no-show and speed-to-lead workflows | active | 2026-11-12 06:53 | |
 | FD-62 | Demo 2 flows end to end; milestone gate | todo | | |
 | FD-63 | Mock voice provider and call simulator | todo | | |
 | FD-64 | Voice triage and call records | todo | | |
