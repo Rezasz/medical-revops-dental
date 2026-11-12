@@ -16,7 +16,7 @@
   {
     "id": "switching-on-without-a-token-accepted",
     "file": "server/src/routes/workflows.ts",
-    "find": "    if (given === undefined) return 'preview_required';\n",
+    "find": "    if (given === undefined) return { refused: 'preview_required' };\n",
     "replace": "    if (given === undefined) return null;\n",
     "test": "server/src/routes/workflows.test.ts"
   },
