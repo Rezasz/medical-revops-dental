@@ -288,6 +288,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-44 | Workflow engine and scheduler (claims, audience preview, batch caps) | M4 | SEC | FD-36, FD-109 | 022 |
 | FD-119 | Workflow keys with no free text; an opted-out channel falls to the other | M4 | SEC | FD-44 | — |
 | FD-120 | Enrolment admits one run per patient per workflow in a tick; FD-93's two test titles | M4 | std | FD-119 | — |
+| FD-121 | Waitlist: approved entries every round, an explicit answer after the practice spoke, crashed claims, the first sweep | M4 | std | FD-31 | — |
 | FD-45 | Workflows pages with live diagrams | M4 | std | FD-44 | — |
 | FD-46 | Cadence editor (blank or copy, code-defined audiences) and runs view | M4 | std | FD-45, FD-119 | — |
 | FD-47 | Recall workflow (call steps fall back to SMS) | M4 | std | FD-44 | — |
@@ -304,7 +305,7 @@ number reserved for the task. Contracts for tasks without a section below are wr
 | FD-57 | Records requests, unsigned notes, approval queues | M4 | std | FD-54 | — |
 | FD-58 | Full Today, Pause all outreach, demo time controls | M4 | std | FD-48, FD-51, FD-57 | — |
 | FD-59 | ⌘K assistant: search and answers | M4 | std | FD-58 | — |
-| FD-60 | ⌘K proposals that run only after OK | M4 | SEC | FD-59 | 026 |
+| FD-60 | ⌘K proposals that run only after OK | M4 | SEC | FD-59, FD-121 | 026 |
 | FD-61 | Reactivation, no-show and speed-to-lead workflows | M4 | std | FD-47 | — |
 | FD-62 | Demo 2 flows end to end; milestone gate | M4 | std | FD-48, FD-49, FD-50, FD-52, FD-55, FD-56, FD-60, FD-61, FD-120 | — |
 | FD-63 | Mock voice provider and call simulator | M6 | std | FD-62 | — |
@@ -9950,6 +9951,30 @@ FD-23: `promiseState`; FD-30: scenarios (policies) and the LLM key check FD-48 u
 ("In 1 hour", "Tomorrow 8:00 AM") read the browser's clock, while the server checks snooze times against the demo
 clock (FD-26's review).
 
+### FD-121 · Waitlist: approved entries every round, an explicit answer after the practice spoke, crashed claims, the first sweep
+
+**Risk:** std · **Depends on:** FD-31 · **Migration:** none · (PM consult 31, from FD-60's three "Decide before
+dispatch" notes: PM consults 15, 16 and 19)
+
+**Task.** Four fixes to FD-31's waitlist. (1) A fill started with `entries` offers only those entries in every round
+(`fill.ts`: drop `fill.round === 1 &&`). (2) Once the conversation holds an outbound message after the offer's own
+(not `blocked` or `failed`), only an explicit yes (yes, yes please, take it, I'll take it, sí, sí por favor) or an
+explicit no (no thanks, no gracias) answers the offer; anything else goes to the normal turn. Before that,
+`readReply` is unchanged. (3) `startFillSweep` first releases every `accepted` offer, once, at boot: `sent` before
+its expiry, else `expired`; never on a later tick, never by age. (4) `startFillSweep` marks `waitlist_fill_since` when
+it starts.
+
+**Files.** Modify `server/src/waitlist/fill.ts`, `offers.ts`, `match.ts` and their tests.
+
+**Acceptance tests** (real database, FD-31's harness, frozen clock):
+- `fill.test.ts` › "a fill started with entries never texts a patient the card did not list, in any round";
+  › "a cancellation before the first sweep's interval is offered: the mark is written when the job starts".
+- `offers.test.ts` › "after the practice has spoken, only an explicit yes books: a bare ok goes to the normal turn";
+  › "'Is it with …?' → the practice's answer → 'yes' still books"; › "after the practice has spoken, a bare no leaves
+  the offer open and no thanks declines it"; › "an offer left accepted by a crash is released when the sweep starts:
+  open again before its expiry, expired after it; a re-YES books once"; › "a claim made while the sweep runs is
+  never released by a later interval".
+
 ### FD-59 · ⌘K assistant: search and answers
 
 **Risk:** std · **Depends on:** FD-58 · **Migration:** none
@@ -10094,12 +10119,12 @@ tools and messages it is offered, never by call index; invented names).
 **File map.** FD-58: `today/queries.ts` (`todayFor`), `today/engines.ts`, `quick.ts`; FD-51: `latestReport`; FD-44:
 `listWorkflows`, `workflowSummary`, `GET /api/workflows/:key/live`; FD-54: `GET /api/exceptions`; FD-24:
 `inbox/queries.ts` (the `q` rule and item mapping); FD-19 and FD-18: `crm/read.ts`, `crm_patients.search`; FD-29:
-`actions/redact.ts` (`overviewForModel`); FD-30: `wrapData`, `deps.chatModel`; FD-37: `GET /api/scenarios`; FD-4:
+`actions/overview.ts` (`overviewForModel`; PM consult 31); FD-30: `wrapData`, `deps.chatModel`; FD-37: `GET /api/scenarios`; FD-4:
 `web/src/app/Shell.tsx`, `nav.ts`; `server/src/contracts/llm.ts`; `server/test/helpers.ts` (`fakeChatModel`).
 
 ### FD-60 · ⌘K proposals that run only after OK
 
-**Risk:** SEC · **Depends on:** FD-59 · **Migration:** `026_assistant_proposals.sql`
+**Risk:** SEC · **Depends on:** FD-59, FD-121 (the fill's rules; PM consult 31) · **Migration:** `026_assistant_proposals.sql`
 
 > About 15 KB, over the 12 KB guide: a security-critical task whose review must see the token, the single use, the
 > five kinds and the plants together.
@@ -10133,6 +10158,8 @@ pause outreach".
   - `contracts/audit.ts` and `web/src/features/audit/labels.ts`: two actions.
 - Amendment B4 is built: FD-31 ships `startFill` with `entries`, kept in `waitlist_fills.entries` (migration 016), so
   this task adds no column (PM consult 15).
+- (PM consult 31) The three notes below are decided and built by FD-121, which FD-60 depends on; FD-60 edits no file
+  in `waitlist/`. The per-line exceptions filter and a proposals list on the workflow page are FD-89's.
 - (PM consult 15) Decide before dispatch: FD-31 limits only round one to `entries`, so a proposal's fill whose round
   one comes to nothing offers its time in round two to candidates the card never listed. PM recommendation: an
   `entries` fill offers only its approved entries in every round (drop `fill.round === 1 &&` in `waitlist/fill.ts`,
