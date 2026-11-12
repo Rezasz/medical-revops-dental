@@ -19,6 +19,7 @@ import { PATIENT_FILTERS } from '../contracts.js';
 import { parseJson, type Db } from '../db/core.js';
 import type { AppointmentType } from '../integrations/contracts/pms.js';
 import type { LocalDate } from '../lib/time.js';
+import { openCheckKeys } from './exceptionLabels.js';
 import { daysBetween, LABEL_SQL, patientLabels, type PatientFacts } from './labels.js';
 import { getCrmPatient } from './read.js';
 
@@ -181,7 +182,14 @@ export function patientView(db: Db, patient: CrmPatientRow, today: LocalDate): P
     .get(patient.id, today) as string | null;
   const lastCompletedDate = db.prepare("SELECT MAX(date) FROM crm_appointments WHERE patient_id = ? AND status = 'completed'").pluck().get(patient.id) as string | null;
   return {
-    facts: { patient, balance: balanceOf(db, patient.id), nextHygieneDate, nextVisitDate: nextVisit?.date ?? null, lastCompletedDate },
+    facts: {
+      patient,
+      balance: balanceOf(db, patient.id),
+      nextHygieneDate,
+      nextVisitDate: nextVisit?.date ?? null,
+      lastCompletedDate,
+      openChecks: openCheckKeys(db, patient.id),
+    },
     nextVisit,
   };
 }

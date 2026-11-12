@@ -9,6 +9,7 @@ import {
   editPatch,
   openTreatmentText,
   formFromRecord,
+  LABEL_TEXT,
   labelTone,
   nextVisitText,
   queryFromSearch,
@@ -108,6 +109,25 @@ describe('labels', () => {
       ['dormant', 'muted'],
     ];
     for (const [label, tone] of tones) expect(labelTone(label), label).toBe(tone);
+  });
+
+  it('exception labels read as words, in the danger tone', () => {
+    const words: [PatientLabel, string][] = [
+      ['eligibility-exception', 'Eligibility issue'],
+      ['prior-auth-ahcccs', 'AHCCCS prior auth'],
+      ['prior-auth-va', 'VA authorization'],
+    ];
+    for (const [label, text] of words) {
+      expect(LABEL_TEXT[label], label).toBe(text);
+      expect(labelTone(label), label).toBe('danger');
+    }
+    // They are shown as they come: no recall rule folds them away.
+    expect(visibleLabels(['recall-90', 'eligibility-exception', 'prior-auth-ahcccs', 'prior-auth-va'])).toEqual([
+      'recall-90',
+      'eligibility-exception',
+      'prior-auth-ahcccs',
+      'prior-auth-va',
+    ]);
   });
 });
 

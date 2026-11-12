@@ -27,11 +27,19 @@ interface Fixture {
   appointments: Appointment[];
   plans: TreatmentPlan[];
   balances: Balance[];
+  items: Item[];
+}
+
+/** One exception_checks row and its conversation: null is no conversation at all, a resolved one is closed. */
+interface Item {
+  patient_id: string | null;
+  check_key: string;
+  conversation: 'open' | 'snoozed' | 'resolved' | null;
 }
 
 function fixture(): Fixture {
   const r = rng(19);
-  const f: Fixture = { patients: [], appointments: [], plans: [], balances: [] };
+  const f: Fixture = { patients: [], appointments: [], plans: [], balances: [], items: [] };
   let visitSeq = 0;
   const visit = (patientId: string, date: string, type: Appointment['type'], status: Appointment['status']) => {
     visitSeq += 1;
@@ -121,7 +129,32 @@ function fixture(): Fixture {
       });
     }
   }
+  // Items come from a generator of their own, so the mix above stays what it was. A patient has, per check, none, one
+  // open or snoozed item, a resolved or unlinked one, or a resolved one beside an open one; some rows belong to nobody.
+  const ri = rng(125);
+  const checks = ['eligibility', 'prior_auth_ahcccs', 'va_authorization', 'unsigned_notes'] as const;
+  const mixes: Item['conversation'][][] = [[], [], ['open'], ['snoozed'], ['resolved'], [null], ['resolved', 'open'], [null, 'resolved']];
+  for (const p of f.patients) {
+    for (const key of checks) for (const c of ri.pick(mixes)) f.items.push({ patient_id: p.id, check_key: key, conversation: c });
+  }
+  for (const key of checks) f.items.push({ patient_id: null, check_key: key, conversation: 'open' });
   return f;
+}
+
+/** Writes the items as the exception engine leaves them: an operations conversation, linked from the check's row. */
+function insertItems(t: TmpDb, items: Item[]): void {
+  const at = '2026-11-01T17:00:00.000Z';
+  const convo = t.db.prepare(
+    "INSERT INTO conversations (kind, ops_type, ops_ref, title, status, last_activity_at, created_at, updated_at) VALUES ('operations', 'exception', ?, 'An item', ?, ?, ?, ?)",
+  );
+  const row = t.db.prepare(
+    "INSERT INTO exception_checks (check_key, ref, patient_id, conversation_id, state, created_at, updated_at) VALUES (?, ?, ?, ?, 'failed', ?, ?)",
+  );
+  items.forEach((i, n) => {
+    const ref = `item:${n}`;
+    const id = i.conversation === null ? null : Number(convo.run(`${i.check_key}:${ref}`, i.conversation, at, at, at).lastInsertRowid);
+    row.run(i.check_key, ref, i.patient_id, id, at, at);
+  });
 }
 
 /** The facts the pure rule reads, worked out from the fixture for one day. */
@@ -141,6 +174,7 @@ function expected(t: TmpDb, f: Fixture, today: string, label: PatientLabel): str
           nextHygieneDate: min(mine.filter((a) => live(a) && (a.type === 'prophy' || a.type === 'perio_maint')).map((a) => a.date)),
           nextVisitDate: min(mine.filter(live).map((a) => a.date)),
           lastCompletedDate: max(mine.filter((a) => a.status === 'completed').map((a) => a.date)),
+          openChecks: f.items.filter((i) => i.patient_id === p.id && (i.conversation === 'open' || i.conversation === 'snoozed')).map((i) => i.check_key),
         },
         today,
       ).includes(label);
@@ -158,7 +192,9 @@ afterEach(() => t.cleanup());
 describe('the label rules in SQL', () => {
   it('LABEL_SQL selects exactly the patients patientLabels labels', () => {
     const f = fixture();
-    applyFull(t.db, { head: 1, providers: [], ...f, range: { from: '2020-01-01', to: '2030-01-01' } });
+    const { items, ...mirrored } = f;
+    applyFull(t.db, { head: 1, providers: [], ...mirrored, range: { from: '2020-01-01', to: '2030-01-01' } });
+    insertItems(t, items);
     expect(t.db.prepare('SELECT COUNT(*) FROM crm_patients').pluck().get()).toBe(f.patients.length);
     // The dormant rule's edges are in the mix on the base day: active patients with nothing booked who were never seen,
     // and some whom only Dentrix's last visit has seen.

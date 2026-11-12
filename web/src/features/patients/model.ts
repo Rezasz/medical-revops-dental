@@ -118,6 +118,9 @@ export function labelTone(label: PatientLabel): StatusTone {
     case 'ar-30':
     case 'ar-60':
     case 'ar-90':
+    case 'eligibility-exception':
+    case 'prior-auth-ahcccs':
+    case 'prior-auth-va':
       return 'danger';
     case 'recall-due':
     case 'treatment-open':
@@ -137,6 +140,9 @@ export const LABEL_TEXT: Record<PatientLabel, string> = {
   'ar-60': 'Balance 61–90',
   'ar-90': 'Balance 90+',
   'treatment-open': 'Open treatment',
+  'eligibility-exception': 'Eligibility issue',
+  'prior-auth-ahcccs': 'AHCCCS prior auth',
+  'prior-auth-va': 'VA authorization',
   'new-patient': 'New patient',
   dormant: 'Dormant',
 };

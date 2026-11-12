@@ -8,7 +8,19 @@ import type { IsoTime } from './common.js';
 import type { Channel } from './conversations.js';
 import type { CrmPatientRow, CrmPlanRow } from './crm.js';
 
-export type PatientLabel = 'recall-due' | 'recall-30' | 'recall-90' | 'ar-30' | 'ar-60' | 'ar-90' | 'treatment-open' | 'new-patient' | 'dormant';
+export type PatientLabel =
+  | 'recall-due'
+  | 'recall-30'
+  | 'recall-90'
+  | 'ar-30'
+  | 'ar-60'
+  | 'ar-90'
+  | 'treatment-open'
+  | 'eligibility-exception'
+  | 'prior-auth-ahcccs'
+  | 'prior-auth-va'
+  | 'new-patient'
+  | 'dormant';
 
 export const PATIENT_FILTERS = [
   'all',

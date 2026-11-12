@@ -162,4 +162,22 @@ describe('patient labels', () => {
     });
     expect(labels(all)).toEqual(['recall-due', 'recall-90', 'ar-30', 'ar-60', 'ar-90', 'treatment-open', 'new-patient', 'dormant']);
   });
+  // The store rules (resolved, unlinked or another patient's items) are held by labels-sql.test.ts and
+  // exceptionLabels.test.ts; the pure rule reads the check keys of the patient's open items.
+  it('open exception items label the patient: eligibility, AHCCCS prior auth and VA; a missing field is none', () => {
+    expect(labels(facts({ openChecks: ['eligibility'] }))).toEqual(['eligibility-exception']);
+    expect(labels(facts({ openChecks: ['prior_auth_ahcccs'] }))).toEqual(['prior-auth-ahcccs']);
+    expect(labels(facts({ openChecks: ['va_authorization'] }))).toEqual(['prior-auth-va']);
+    expect(labels(facts({ openChecks: ['va_authorization', 'eligibility', 'prior_auth_ahcccs'] }))).toEqual([
+      'eligibility-exception',
+      'prior-auth-ahcccs',
+      'prior-auth-va',
+    ]);
+    // Another check's item is no label, and the field is optional.
+    expect(labels(facts({ openChecks: ['unsigned_notes'] }))).toEqual([]);
+    expect(labels(facts({ openChecks: [] }))).toEqual([]);
+    expect(labels(facts())).toEqual([]);
+    const withTreatment = labels(facts({ patient: { open_treatment_count: 1 }, openChecks: ['eligibility'] }));
+    expect(withTreatment).toEqual(['treatment-open', 'eligibility-exception']);
+  });
 });
