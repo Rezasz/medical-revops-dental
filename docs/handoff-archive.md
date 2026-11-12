@@ -57,6 +57,8 @@ From HANDOFF's Follow-ups, closed: FD-55's chips (FD-125, in review); PM consult
   The user's 01:13 ruling applied: build roles at high; the implement full gate is replaced by scoped checks, and the
   close gate is the one full suite; FD-52, FD-59, FD-122 and FD-126 briefed to the caps; FD-60 and FD-62 at consult 36.
   Queue FD-58-bound: FD-59 > FD-52 > FD-122 > FD-126 at FD-58's merge. Slots 5. Amendments 1-8.
+- 2026-11-11 18:21, 18:56 · The user, on the efficiency review: the charter's "Amended 2026-11-11 18:56" section
+  holds it (`.agents/PM/charter.md`; full line: archive, "Moved 2026-11-12 03:31").
 
 ## Moved 2026-11-13 01:12
 From HANDOFF's Decisions (superseded by PM consult 34's queue and triggers):

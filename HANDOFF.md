@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M4 (workflows) under way; M3b done; M3a's manual run waits on the LLM key
-next: FD-59, FD-52, FD-122, FD-126 implement ‖ FD-125 review ‖ close: FD-124 (gate 51; consult 36 at its merge)
-tests: main 385124b green (full gate 50 on fe37f9e, FD-58's close, the same code tree) · server 2059 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 599
-updated: 2026-11-13 01:43 +04
+next: consult 36 ‖ FD-59, FD-52, FD-122, FD-126 implement ‖ FD-125 review
+tests: main 4b55822 green (full gate 51 on e7bad1c, FD-124's close, the same code tree) · server 2063 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 599
+updated: 2026-11-13 01:49 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -27,10 +27,9 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
 `<stage>-handback.md`; the implement stage drops the prefix.
-- **Main is green: full gate 50 passed at 01:41** on `fe37f9e`, FD-58's close, whose code tree main `385124b` has
-  (server 2059 passed | 3 todo, tests 8, web 599).
-- **In flight** (5 slots: FD-59, FD-52, FD-122 and FD-126 implementing; FD-125's review; FD-124's close on the
-  orchestrator):
+- **Main is green: full gate 51 passed at 01:49** on `e7bad1c`, FD-124's close, whose code tree main `4b55822` has
+  (server 2063 passed | 3 todo, tests 8, web 599). Consult 34's load rule ended with FD-124's merge.
+- **In flight** (5 slots: FD-59, FD-52, FD-122 and FD-126 implementing; FD-125's review; PM consult 36):
   - **FD-59** (⌘K assistant: search and answers; critical path): implementer, sonnet, high, from `a465a0b` at 01:43
     (`a0811b404d64a1c5d`) → `report.md`.
   - **FD-52** (treatment list, AR aging and weekly summary): implementer, sonnet, high, from `a465a0b` at 01:43
@@ -39,15 +38,15 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
     → `report.md`. Its review presses Prepare now in the built app.
   - **FD-126** (demo-time seams; new, PM consult 35): implementer, sonnet, high, from `a465a0b` at 01:43
     (`aebaf5a5a797840e2`) → `report.md`.
-  - **FD-124** (load-proof the slow tests): APPROVED 01:33 (6/6 plants and x1; no ready tests). Its finding 1, an
-    uncleaned template copy, fixed at `31f5fe1` (a leftover folder per run before, none after). Close: main merged
-    in, close gate 51.
   - **FD-125** (exception patient labels; PM consult 34): DONE 01:09 (2 commits to `808bb8e`; gate server 1963 | 3
     todo, tests 8, web 538; screens at 1280 and 390 px). Review: reviewer, sonnet, high, with plants, from 01:10
     (`a85487a3ef199659b`) → `review-handback.md`.
   - **Queue** (consult 35; briefs in `.agents/FD-<n>/`): a running stage's next first; then FD-60 (SEC; after FD-59;
     re-briefed at consult 36) > FD-62 (after all of M4, FD-126 included). Whichever of FD-59 and FD-122 closes
     second: after its merge of main, card 03 reads Exceptions, Morning huddle, Ask AI (ruling 7.1).
+  - **PM consult 36** from 01:49 (the 4th merge from FD-56's; general-purpose, opus, max; `a35a30c57e450d972`;
+    `.agents/PM/consult-36-brief.md`): FD-60's and FD-62's briefs under the user's 01:13 ruling, FD-62's routes, and
+    FD-125 if its review is in.
   - Watchdog `b6vms9nyc` (21:28, cap 5 h: restart at 02:28): `bash .agents/watchdog.sh` wakes on a 45-minute
     stall of a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
@@ -64,7 +63,7 @@ reading the charter, `state.md`, `decisions.md` and the last consult file.
   2026-11-13 00:40.
   - 2026-11-13, each on its close gate, which stands as that full gate: FD-49 `02bbac3` (00:21; 45), FD-55 `a15ee15`
     (00:30; 46), FD-56 `b8df498` (01:02; 47), FD-123 `ea86918` (01:17; 48), FD-51 `4789d76` (01:36; 49), FD-58
-    `385124b` (01:41; 50).
+    `385124b` (01:41; 50), FD-124 `4b55822` (01:49; 51).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -168,7 +167,7 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-121 | Waitlist: approved entries every round, explicit answers after the practice spoke, crashed claims, the first sweep | done | 2026-11-12 22:26 | 2026-11-13 00:15 |
 | FD-122 | Today's huddle and reports (split from FD-58, PM consult 33) | active | 2026-11-13 01:43 | |
 | FD-123 | Held deferrals: a deferred step sends on the patient's date (FD-49's F1), and the treatment row's reducer (F3) | done | 2026-11-13 00:22 | 2026-11-13 01:17 |
-| FD-124 | Load-proof the slow tests: one Dentrix sync per file, waits with room | review | 2026-11-13 00:16 | |
+| FD-124 | Load-proof the slow tests: one Dentrix sync per file, waits with room | done | 2026-11-13 00:16 | 2026-11-13 01:49 |
 | FD-125 | Exception patient labels: eligibility, AHCCCS and VA (FD-55's chips, spec §6.8; PM consult 34) | review | 2026-11-13 00:53 | |
 | FD-126 | Demo-time seams: the web reads the server's clock; request checks count what they opened (PM consult 35) | active | 2026-11-13 01:43 | |
 | FD-94 | Macros | done | 2026-11-12 03:14 | 2026-11-12 03:57 |
@@ -269,8 +268,6 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   00:36), and a fresh Opus consultant (max likewise) who decides in the user's place
   (`.agents/consultant/charter.md`; 05:45, renewed 16:25: "keep deciding"). Neither pushes, deploys, handles
   credentials, accounts or money, or relaxes a hard rule, a gate or a floor.
-- 2026-11-11 18:21, 18:56 · The user, on the efficiency review: the charter's "Amended 2026-11-11 18:56" section
-  holds it (`.agents/PM/charter.md`; full line: archive, "Moved 2026-11-12 03:31").
 - 2026-11-12 07:18 · Consultant consult 4 (`.agents/consultant/consult-4.md`): until the user rules (Needs you),
   every fix dispatch on a SEC task counts as a round, a ruling on the fixer's own open point included; one extra
   round after an unclean re-review 1; a third dispatch goes to the consultant first.
