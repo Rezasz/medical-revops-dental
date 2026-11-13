@@ -98,9 +98,9 @@ export const REVIEW_TOOLS = {
 /**
  * What the platforms post to `/webhooks/connectors/reviews/mock`: ids only, never a name or text. `id` is the review's
  * id; `event_id` is the event's own, which the webhook remembers to answer a repeat as a duplicate. The handler only
- * nudges the sync, which reads the review itself.
+ * nudges the sync, which reads the review itself. Strict: a key it does not name is refused (FD-146).
  */
-export const ReviewsWebhookEvent = z.object({
+export const ReviewsWebhookEvent = z.strictObject({
   event_id: z.string().min(1).max(128),
   id: Id,
   type: z.enum(['review.created', 'review.updated']),

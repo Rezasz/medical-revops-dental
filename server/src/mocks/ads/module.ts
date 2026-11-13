@@ -22,6 +22,11 @@ const KEY_KIND = 'ads.key';
 const META_KIND = 'ads.meta';
 const COUNTER = 'counter';
 const POLL_MS = 1000;
+/**
+ * A lead still queued this long after the platform took it is never posted (FD-146): the app would text it as a
+ * webhook lead, at any hour, however late. The reconcile finds it late instead, and opens its request for staff.
+ */
+const AD_LEAD_EXPIRE_MS = 10 * 60_000;
 
 /** Writes the seven campaigns in one transaction; runs on first boot and after every reset. */
 function seedAds(ctx: MockContext): void {
@@ -232,6 +237,7 @@ export function createAdsModule(opts: { retryDelaysMs?: readonly number[]; pollM
         pollMs: opts.pollMs ?? POLL_MS,
         webhookSecret: () => ctx.secret('MOCK_ADS_WEBHOOK_SECRET'),
         path: (channel) => `connectors/${channel}/mock`,
+        expireAfterMs: AD_LEAD_EXPIRE_MS,
       });
       app.addHook('onClose', async () => {
         await delivery.stop();

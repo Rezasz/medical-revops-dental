@@ -9,6 +9,8 @@ import {
   SmsSendResponse,
   verifyMockWebhook,
 } from '../../integrations/contracts/mockProvider.js';
+import { setClockForTests } from '../../lib/clock.js';
+import { createAdsModule, storeAdLead } from '../ads/module.js';
 import type { MockContext, MockModule } from '../app.js';
 import { startMocks, type RunningMocks } from '../harness.js';
 import {
@@ -19,6 +21,7 @@ import {
   simulateInboundEmail,
   simulateInboundSms,
 } from './module.js';
+import { listAdsOutbox } from './outbox.js';
 
 // A small node:http server stands in for the app: it records every delivery and answers with a scripted status.
 interface Hit {
@@ -84,6 +87,8 @@ afterEach(async () => {
   for (const m of open.mocks.splice(0)) await m.close();
   for (const r of open.receivers.splice(0)) await r.close();
   probeCtx = undefined;
+  vi.restoreAllMocks();
+  setClockForTests(null);
 });
 
 async function setup(
@@ -485,6 +490,59 @@ describe('mock SMS and email providers', () => {
     await new Promise((r) => setTimeout(r, 150));
     expect(app.hits).toHaveLength(0);
     expect(m.store.list<{ state: string }>('messaging.outbox').map((r) => r.state)).toEqual(['pending']);
+  });
+
+  it('an ad lead queued more than 10 minutes ago is expired, never posted, and the next one goes', async () => {
+    // Real time that the test moves on: the outbox stamps an entry, and expires it, on real time.
+    let shiftMs = 0;
+    setClockForTests(() => Date.now() + shiftMs);
+    const app = await startReceiver();
+    open.receivers.push(app);
+    // No webhook base yet: the leads wait in the outbox, as they do while the mocks cannot reach the app.
+    const m = await startMocks({ modules: [createAdsModule({ retryDelaysMs: [25], pollMs: 10 })] });
+    open.mocks.push(m);
+    const warn = vi.spyOn(m.ctx.log, 'warn');
+    const form = { campaign_id: 'ad_0004', first_name: 'Ondine', locale: 'en' } as const;
+    const stale = storeAdLead(m.ctx, { ...form, phone: '+16025550163' });
+    // An entry queued before FD-146 carries no stamp: it is expired too, however recent.
+    const legacy = storeAdLead(m.ctx, { ...form, phone: '+16025550164' });
+    const unstamped: Record<string, unknown> = { ...listAdsOutbox(m.ctx).find((e) => e.event.lead.id === legacy.id) };
+    delete unstamped.queued_at_ms;
+    m.store.put('messaging.outbox', unstamped.id as string, unstamped);
+    // Ten minutes and a second of real time on, a fresh lead, and the app is reachable again.
+    shiftMs += 10 * 60_000 + 1_000;
+    const fresh = storeAdLead(m.ctx, { ...form, phone: '+16025550165' });
+    m.env.MOCKS_APP_WEBHOOK_BASE = app.base;
+
+    await waitUntil(() => expect(listAdsOutbox(m.ctx).filter((e) => e.state === 'pending')).toEqual([]));
+    expect(app.hits.map((h) => (JSON.parse(h.raw) as { lead: { id: string } }).lead.id)).toEqual([fresh.id]);
+    const rows = listAdsOutbox(m.ctx);
+    expect(rows.map((e) => [e.event.lead.id, e.state, e.attempts, e.last_status])).toEqual([
+      [stale.id, 'dead', 0, null],
+      [legacy.id, 'dead', 0, null],
+      [fresh.id, 'delivered', 1, 200],
+    ]);
+    // Each expiry is one line with the outbox id only.
+    expect(warn.mock.calls.filter((c) => c[1] === 'webhook expired')).toEqual([
+      [{ outbox: rows[0]!.id }, 'webhook expired'],
+      [{ outbox: rows[1]!.id }, 'webhook expired'],
+    ]);
+  });
+
+  it('an sms event queued more than 10 minutes ago is still delivered', async () => {
+    let shiftMs = 0;
+    setClockForTests(() => Date.now() + shiftMs);
+    const app = await startReceiver();
+    open.receivers.push(app);
+    const m = await startMocks({ modules: [fast, probe] });
+    open.mocks.push(m);
+    const { id } = simulateInboundSms(await ctxOf(), { from: SMS_TO, to: SMS_FROM, body: 'Still open on Saturday?' });
+    shiftMs += 10 * 60_000 + 1_000;
+    m.env.MOCKS_APP_WEBHOOK_BASE = app.base;
+
+    await waitUntil(() => expect(m.store.list<{ state: string }>('messaging.outbox').map((r) => r.state)).not.toEqual(['pending']));
+    expect(m.store.list<{ state: string; attempts: number }>('messaging.outbox').map((r) => [r.state, r.attempts])).toEqual([['delivered', 1]]);
+    expect(accepted(app).map(eventOf)).toEqual([expect.objectContaining({ type: 'sms.inbound', id })]);
   });
 });
 

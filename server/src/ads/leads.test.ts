@@ -23,6 +23,7 @@ const TUESDAY_10 = Date.parse('2026-11-10T10:00:00-07:00'); // open
 const SUNDAY_22 = Date.parse('2026-11-15T22:00:00-07:00'); // closed: only a web request may text now
 const SECOND = 1_000;
 const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
 const KEY = parseSettingsKey(TEST_SETTINGS_KEY);
 const WREN_TEXT =
   "Hi Wren, this is Atlantic Dental's virtual assistant — thanks for reaching out! Would you like to book a visit? Reply with a day that suits you. Reply STOP to opt out.";
@@ -53,6 +54,8 @@ interface Rig {
   throwNext: number;
   /** every provider send fails with ChannelError (the gate decides `failed`) */
   providerDown: boolean;
+  /** while set, every provider send waits for it: a text still in flight */
+  hold: Promise<void> | null;
   post(raw: string, headers?: Record<string, string>): Promise<LightMyRequestResponse>;
   signed(raw: string, key?: string, ts?: number): Record<string, string>;
   rows(): Record<string, unknown>[];
@@ -72,12 +75,13 @@ async function rig(at = TUESDAY_10): Promise<Rig> {
   createTeam(t.db, { key: 'front_office', name: 'Front Office' });
   const connectorId = t.db.prepare("SELECT id FROM integrations WHERE role = 'ads'").pluck().get() as number;
 
-  const r = { t, mocks, connectorId, secret, sent: [] as Sent[], log, throwNext: 0, providerDown: false } as Rig;
+  const r = { t, mocks, connectorId, secret, sent: [] as Sent[], log, throwNext: 0, providerDown: false, hold: null } as Rig;
   const provider = (channel: 'sms' | 'email', from: string): ChannelProvider => ({
     channel,
     integrationId: 0,
     from,
     async send(to: string, content: SendContent) {
+      if (r.hold) await r.hold;
       if (r.providerDown) throw new ChannelError('unavailable');
       r.sent.push({ channel, to, body: content.body, subject: content.subject ?? null });
       return { provider_message_id: `${channel}_${r.sent.length}` };
@@ -411,7 +415,7 @@ describe('ad leads', () => {
     await expect(job.stop()).resolves.toBeUndefined();
   });
 
-  it('a restart before the text still greets by name, in the lead\'s language', async () => {
+  it("a restart before the text still greets by name, in the lead's language", async () => {
     const r = await rig(SUNDAY_22);
     // Stored, and the process ends before its text goes: nothing is sent on this handle.
     const { id } = receiveAdLead(r.t.deps, r.connectorId, lead({ phone: '+16025550144', first_name: 'Inés', last_name: 'Ravel', locale: 'es' }));
@@ -479,5 +483,74 @@ describe('ad leads', () => {
     expect((await deliver(r, raw)).statusCode).toBe(200);
     expect(r.rows().at(-1)).toMatchObject({ state: 'texted' });
     expect(r.sent.map((s) => s.to)).toEqual(['+16025550148', '+16025550149']);
+  });
+
+  it('one number gets one speed-to-lead text in 24 hours: a second lead inside them is blocked, one after them is texted', async () => {
+    const r = await rig();
+    const phone = '+16025550160';
+    expect((await deliver(r, event(lead({ phone })))).statusCode).toBe(200);
+    expect(r.sent.map((s) => s.to)).toEqual([phone]);
+
+    // The same number on another campaign, a second short of 24 hours later on the practice clock.
+    clockMs += 24 * HOUR - SECOND;
+    expect((await deliver(r, event(lead({ phone, campaign_id: 'ad_0001', platform: 'google', first_name: 'Odile' })))).statusCode).toBe(200);
+    const [first, second] = r.rows();
+    expect([first!.state, second!.state, second!.texted_at, second!.attempts]).toEqual(['texted', 'blocked', null, 0]);
+    expect(r.sent).toHaveLength(1);
+    // Nothing reached the gate for it, and staff still see it: its note, its event and its open request.
+    expect(r.t.db.prepare('SELECT COUNT(*) FROM send_log').pluck().get()).toBe(1);
+    expect(second!.conversation_id).toBe(first!.conversation_id);
+    expect(notes(r, second!.conversation_id as number)).toHaveLength(2);
+    expect(leadEvents(r, second!.conversation_id as number)).toEqual([
+      { source: 'ad', lead: first!.id },
+      { source: 'ad', lead: second!.id },
+    ]);
+    expect(r.t.db.prepare('SELECT id, state FROM web_requests ORDER BY id').all()).toEqual([
+      { id: first!.web_request_id, state: 'answered' },
+      { id: second!.web_request_id, state: 'open' },
+    ]);
+    // Its own line: the id, the state and the reason only.
+    expect(r.log.lines().filter((l) => l.msg === 'ad lead' && l.ad_lead_id === second!.id)).toEqual([
+      expect.objectContaining({ ad_lead_id: second!.id, state: 'blocked', reason: 'recent_lead_text' }),
+    ]);
+    // The sweep and a direct ask leave a blocked lead alone.
+    clockMs += 15 * SECOND;
+    expect(await sweepAdLeads(r.t.deps, new Date(clockMs))).toEqual({ retried: 0, failed: 0 });
+    expect(await sendSpeedToLead(r.t.deps, second!.id as number)).toBe('blocked');
+
+    // Another number inside the 24 hours is texted.
+    expect((await deliver(r, event(lead({ phone: '+16025550161' })))).statusCode).toBe(200);
+    // Past 24 hours from the one text (a blocked lead does not restart them), the same number is texted again.
+    clockMs = Date.parse(first!.texted_at as string) + 24 * HOUR + SECOND;
+    expect((await deliver(r, event(lead({ phone })))).statusCode).toBe(200);
+    expect(r.rows().map((x) => x.state)).toEqual(['texted', 'blocked', 'texted', 'texted']);
+    expect(r.sent.map((s) => s.to)).toEqual([phone, '+16025550161', phone]);
+    expect(r.log.text()).not.toMatch(/Wren|Odile|Ashby|5550160|5550161|Saturdays/);
+  });
+
+  it('two leads from one number at once send one text', async () => {
+    const r = await rig();
+    const phone = '+16025550162';
+    // The first text is still at the provider when the second lead arrives.
+    let release!: () => void;
+    r.hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const [a, b] = [event(lead({ phone })), event(lead({ phone, campaign_id: 'ad_0006', platform: 'tiktok' }))];
+    const both = await Promise.all([r.post(a, r.signed(a)), r.post(b, r.signed(b))]);
+    expect(both.map((x) => x.statusCode)).toEqual([200, 200]);
+    // Each asks again at once too, as the sweep would.
+    const ids = r.rows().map((x) => x.id as number);
+    const asked = Promise.all(ids.map((id) => sendSpeedToLead(r.t.deps, id)));
+    release();
+    r.hold = null;
+    expect((await asked).sort()).toEqual(['blocked', 'texted']);
+    await settleAdLeadSends(r.t.deps);
+
+    expect(r.sent.map((s) => s.to)).toEqual([phone]);
+    expect(r.rows().map((x) => x.state).sort()).toEqual(['blocked', 'texted']);
+    expect(convs(r)).toHaveLength(1);
+    expect(r.t.db.prepare("SELECT COUNT(*) FROM send_log WHERE outcome = 'sent'").pluck().get()).toBe(1);
+    expect(r.t.db.prepare('SELECT state FROM web_requests ORDER BY id').pluck().all().sort()).toEqual(['answered', 'open']);
   });
 });

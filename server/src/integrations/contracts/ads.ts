@@ -139,10 +139,12 @@ export const ADS_TOOLS = {
 /**
  * What a platform posts to `/webhooks/connectors/ads/mock` when a lead form is sent. Unlike the review platforms' nudge
  * it carries the lead itself. `event_id` is the event's own, which the webhook remembers to answer a repeat as a duplicate.
+ * Strict, its lead included: a key it does not name is refused, as at every other input of the webhook (FD-146). `AdLead`
+ * itself stays open, since `list_leads` returns it and a platform's new field must not refuse a reconcile page.
  */
-export const AdLeadEvent = z.object({
+export const AdLeadEvent = z.strictObject({
   type: z.literal('ad.lead'),
   event_id: z.string().min(1).max(128),
-  lead: AdLead,
+  lead: z.strictObject(AdLead.shape),
 });
 export type AdLeadEvent = z.infer<typeof AdLeadEvent>;

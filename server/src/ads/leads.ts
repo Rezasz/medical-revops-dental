@@ -9,7 +9,9 @@
 // 15-second sweep retries a lead whose send threw before the gate decided, until 4 tries or its request is 10 minutes
 // old (`failed`). The gate's own decision is final: blocked (an opt-out included) and failed are never sent again. A
 // lead the reconcile finds more than 10 minutes after the platform took it is `late`: it opens everything else, so staff
-// answer it in working hours, and gets no automatic text (PM consult 53).
+// answer it in working hours, and gets no automatic text (PM consult 53). One conversation gets at most one
+// speed-to-lead text in 24 hours of the practice clock, however many leads its number sends: a later lead inside them
+// is `blocked` with nothing sent, and its request stays open for staff (FD-146).
 //
 // The row holds ids, states and the greeting (030): greetingName's reading of the first name and the language, so a
 // retry after a restart greets as the first try would. Logs carry ids, states and codes: never a name, a number, an
@@ -38,6 +40,8 @@ const MAX_ATTEMPTS = 4;
 const LATE_MS = RETRY_MS;
 /** The reconcile reads from its cursor less this, so a lead the platform listed late is still read. */
 const OVERLAP_MS = 10 * 60_000;
+/** A conversation gets at most one speed-to-lead text in this long of the practice clock. */
+export const SPEED_TO_LEAD_ONCE_PER_MS = 24 * 60 * 60_000;
 const PAGE = 200;
 const SWEEP_BATCH = 100;
 const CURSOR_KEY = 'ads_leads_cursor';
@@ -116,6 +120,9 @@ export function receiveAdLead(deps: Pick<AppDeps, 'db'>, connectorId: number, le
 
 // The sends running, per database and lead: a second ask meanwhile waits for the first.
 const inFlight = new WeakMap<Db, Map<number, Promise<SpeedOutcome>>>();
+// The last send queued, per database and conversation: a lead waits for the one ahead on its number, then reads its
+// `texted`, so two leads at once send one text.
+const lines = new WeakMap<Db, Map<number, Promise<unknown>>>();
 
 interface PendingRow {
   state: string;
@@ -138,9 +145,39 @@ export function sendSpeedToLead(deps: AppDeps, adLeadId: number): Promise<SpeedO
   const running = flying.get(adLeadId);
   if (running) return running;
   const map = flying;
-  const p = sendOnce(deps, adLeadId).finally(() => map.delete(adLeadId));
+  const p = inLine(deps, adLeadId).finally(() => map.delete(adLeadId));
   map.set(adLeadId, p);
   return p;
+}
+
+/** Runs the lead's send after any send queued on its conversation. Never rejects: sendOnce never does. */
+function inLine(deps: AppDeps, id: number): Promise<SpeedOutcome> {
+  let conversationId: number | null = null;
+  try {
+    conversationId = (deps.db.prepare('SELECT conversation_id FROM ad_leads WHERE id = ?').pluck().get(id) as number | null | undefined) ?? null;
+  } catch {
+    // noqa: BLE001 — sendOnce reads the row again and reports the failure by class; there is no line to wait on.
+  }
+  if (conversationId === null) return sendOnce(deps, id);
+  let queued = lines.get(deps.db);
+  if (!queued) lines.set(deps.db, (queued = new Map()));
+  const map = queued;
+  const key = conversationId;
+  const p = (map.get(key) ?? Promise.resolve()).then(() => sendOnce(deps, id));
+  map.set(key, p);
+  void p.finally(() => {
+    if (map.get(key) === p) map.delete(key);
+  });
+  return p;
+}
+
+/** Another lead on the conversation was texted in the last SPEED_TO_LEAD_ONCE_PER_MS of the practice clock. */
+function textedRecently(db: Db, conversationId: number, id: number): boolean {
+  const since = new Date(clockNow().getTime() - SPEED_TO_LEAD_ONCE_PER_MS).toISOString();
+  return (
+    db.prepare("SELECT 1 FROM ad_leads WHERE conversation_id = ? AND id <> ? AND state = 'texted' AND texted_at > ? LIMIT 1").get(conversationId, id, since) !==
+    undefined
+  );
 }
 
 async function sendOnce(deps: AppDeps, id: number): Promise<SpeedOutcome> {
@@ -152,6 +189,12 @@ async function sendOnce(deps: AppDeps, id: number): Promise<SpeedOutcome> {
     if (!row) return 'failed';
     if (row.state !== 'received') return row.state === 'texted' ? 'texted' : row.state === 'blocked' ? 'blocked' : 'failed';
     if (row.conversation_id === null || row.web_request_id === null) return 'failed';
+    if (textedRecently(db, row.conversation_id, id)) {
+      // Nothing is sent and nothing reaches the gate; the request stays open, so staff answer it.
+      const blocked = db.prepare("UPDATE ad_leads SET state = 'blocked' WHERE id = ? AND state = 'received'").run(id).changes > 0;
+      if (blocked) log.info({ ad_lead_id: id, state: 'blocked', reason: 'recent_lead_text' }, 'ad lead');
+      return 'blocked';
+    }
     db.prepare("UPDATE ad_leads SET attempts = attempts + 1 WHERE id = ? AND state = 'received'").run(id);
     const practice = getPracticeProfile(db, log).name;
     const body = speedToLeadText(row.locale, row.greeting_name ?? '', practice);

@@ -3,8 +3,10 @@
 // order: a handler for the role and an enabled connector holding it with a webhook secret (404, one body for every
 // reason); the signature over the bytes as received, against real time (401, one body for every reason); the body as
 // the handler's event (400, field paths only); an event id seen in the last 10 minutes (200 duplicate); then the
-// handler (`ok` 200, `retry` 409, a throw 500 logged by error class). 256 KB (413) and 600 a minute per role (429).
-// Logs carry the role, the event id and outcomes: never the body, a signature or a secret.
+// handler (`ok` 200, `retry` 409, a throw 500 logged by error class). 256 KB (413). Two limits, each 429 `rate_limited`:
+// 600 a minute per address, on every request, before anything else; and 600 signed requests a minute of real time per
+// role, counted once the signature verifies and before the body is read, so unsigned requests never spend a platform's
+// budget (FD-146). Logs carry the role, the event id and outcomes: never the body, a signature or a secret.
 
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -23,6 +25,8 @@ export const SEEN_FOR_MS = 10 * 60_000;
 const SEEN_MAX = 10_000;
 const HANDLER_TIMEOUT_MS = 10_000;
 const Envelope = z.object({ event_id: z.string().min(1).max(128) });
+/** A role's signed requests per window of real time. */
+const ROLE_LIMIT = { max: 600, windowMs: 60_000 };
 
 /** Event ids already handled, per role, on real time: kept for 10 minutes, at most SEEN_MAX, the oldest dropped first. */
 function seenEvents(): { has(key: string): boolean; add(key: string): void } {
@@ -41,10 +45,29 @@ function seenEvents(): { has(key: string): boolean; add(key: string): void } {
   };
 }
 
+/** Signed requests per role in fixed windows of real time. Keyed by registry roles only, so it stays this small. */
+function roleBudget(): { take(role: ConnectorRole): boolean } {
+  const windows = new Map<ConnectorRole, { start: number; count: number }>();
+  return {
+    take(role) {
+      const now = realNowMs();
+      const w = windows.get(role);
+      if (!w || now - w.start >= ROLE_LIMIT.windowMs || now < w.start) {
+        windows.set(role, { start: now, count: 1 });
+        return true;
+      }
+      if (w.count >= ROLE_LIMIT.max) return false;
+      w.count += 1;
+      return true;
+    },
+  };
+}
+
 const isRole = (role: string): role is ConnectorRole => Object.hasOwn(CONNECTOR_ROLES, role);
 
 export async function connectorWebhookRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
   const seen = seenEvents();
+  const budget = roleBudget();
   const settingsKey = parseSettingsKey(deps.env.SETTINGS_KEY);
 
   /** The enabled connector's webhook secret for a role, or null: no handler, no connector, disabled, or no secret. */
@@ -76,6 +99,11 @@ export async function connectorWebhookRoutes(app: FastifyInstance, deps: AppDeps
     if (!verdict.ok) {
       req.log.warn({ ...base, outcome: 'invalid_signature', reason: verdict.reason }, 'connector webhook refused');
       return sendError(reply, 401, 'invalid_signature');
+    }
+    // Only a request that verifies spends the role's budget: anyone can send an unsigned one.
+    if (!budget.take(found.handler.role)) {
+      req.log.warn({ ...base, outcome: 'rate_limited' }, 'connector webhook refused');
+      return sendError(reply, 429, 'rate_limited');
     }
 
     let json: unknown;
@@ -129,8 +157,9 @@ export async function connectorWebhookRoutes(app: FastifyInstance, deps: AppDeps
       '/webhooks/connectors/:role/mock',
       {
         bodyLimit: WEBHOOK_BODY_LIMIT,
-        // Per role, not per address: the platforms send from wherever they run. An unknown role shares one bucket.
-        config: { rateLimit: { ...RATE_LIMIT, keyGenerator: (req: FastifyRequest) => { const r = (req.params as { role?: string }).role ?? ''; return isRole(r) ? `connector:${r}` : 'connector:unknown'; } } },
+        // Per address, as FD-15's webhooks: it bounds a flood from one sender. The per-role limit is in handle(), on
+        // signed requests only, so a flood from many addresses still never holds back a platform's own events.
+        config: { rateLimit: RATE_LIMIT },
       },
       async (req, reply) => handle(req, reply),
     );

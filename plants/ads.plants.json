@@ -47,5 +47,12 @@
     "find": "app.post('/api/ads/campaigns', { preHandler: requireAdmin }",
     "replace": "app.post('/api/ads/campaigns', { preHandler: requireUser }",
     "test": "server/src/ads/routes.test.ts"
+  },
+  {
+    "id": "ads-second-lead-texted",
+    "file": "server/src/ads/leads.ts",
+    "find": "    if (textedRecently(db, row.conversation_id, id)) {\n",
+    "replace": "    if (textedRecently(db, row.conversation_id, id) && id < 0) {\n",
+    "test": "server/src/ads/leads.test.ts"
   }
 ]

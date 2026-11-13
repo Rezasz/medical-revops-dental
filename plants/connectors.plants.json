@@ -292,5 +292,12 @@
     "find": "      const body = callBody.safeParse(req.body);\n      if (!body.success) return invalid(reply, body.error);\n",
     "replace": "      const body = callBody.safeParse(req.body);\n      if (!body.success) return sendError(reply, 400, 'invalid_request', JSON.stringify(req.body));\n",
     "test": "server/src/routes/integrations-tools.test.ts"
+  },
+  {
+    "id": "webhook-role-counts-unsigned",
+    "file": "server/src/connectors/webhooks.ts",
+    "find": "    const verdict = verifyMockWebhook(found.secret, headers, raw, realNowMs(), SIGNATURE_TOLERANCE_MS);\n    if (!verdict.ok) {\n      req.log.warn({ ...base, outcome: 'invalid_signature', reason: verdict.reason }, 'connector webhook refused');\n      return sendError(reply, 401, 'invalid_signature');\n    }\n    // Only a request that verifies spends the role's budget: anyone can send an unsigned one.\n    if (!budget.take(found.handler.role)) {\n      req.log.warn({ ...base, outcome: 'rate_limited' }, 'connector webhook refused');\n      return sendError(reply, 429, 'rate_limited');\n    }\n",
+    "replace": "    if (!budget.take(found.handler.role)) {\n      req.log.warn({ ...base, outcome: 'rate_limited' }, 'connector webhook refused');\n      return sendError(reply, 429, 'rate_limited');\n    }\n    const verdict = verifyMockWebhook(found.secret, headers, raw, realNowMs(), SIGNATURE_TOLERANCE_MS);\n    if (!verdict.ok) {\n      req.log.warn({ ...base, outcome: 'invalid_signature', reason: verdict.reason }, 'connector webhook refused');\n      return sendError(reply, 401, 'invalid_signature');\n    }\n",
+    "test": "server/src/connectors/webhooks.test.ts"
   }
 ]

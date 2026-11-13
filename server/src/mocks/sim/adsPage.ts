@@ -67,7 +67,7 @@ var DELIVERY = {
   delivered: { text: 'Delivered to the app', cls: 'ok' },
   dead: { text: 'Not delivered', cls: 'dead' },
 };
-var FIELD_NAMES = { campaign_id: 'campaign', first_name: 'first name', last_name: 'last name', phone: 'mobile (+1 and 10 digits)', email: 'email', message: 'message', locale: 'language' };
+var FIELD_NAMES = { campaign_id: 'campaign', first_name: 'first name', last_name: 'last name', phone: 'mobile, with its country code (+1 602 555 0123)', email: 'email', message: 'message', locale: 'language' };
 function when(iso) { return new Date(iso).toLocaleString(); }
 function renderCampaigns(campaigns) {
   var select = $('al-campaign');

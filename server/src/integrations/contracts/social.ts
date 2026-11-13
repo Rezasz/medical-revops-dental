@@ -128,9 +128,10 @@ export const SOCIAL_TOOLS = {
 /**
  * What the networks post to `/webhooks/connectors/social/mock`: ids only, never a name or text. `id` is the comment's,
  * message's or post's id; `event_id` is the event's own, which the webhook remembers to answer a repeat as a duplicate.
- * The handler only nudges the account's sync, which reads the comment or message itself.
+ * The handler only nudges the account's sync, which reads the comment or message itself. Strict: a key it does not name
+ * is refused (FD-146).
  */
-export const SocialWebhookEvent = z.object({
+export const SocialWebhookEvent = z.strictObject({
   event_id: z.string().min(1).max(128),
   id: SocialId,
   type: z.enum(['comment.created', 'message.created', 'post.published']),

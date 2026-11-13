@@ -58,6 +58,8 @@ export interface OutboxEntry {
   attempts: number;
   /** Real milliseconds (not the demo clock) before which the next attempt waits. */
   next_at_ms: number;
+  /** Real milliseconds when it was queued (FD-146). An entry queued before that change has none. */
+  queued_at_ms?: number;
   /** The HTTP status of the last attempt; 0 when it never got an answer. */
   last_status: number | null;
 }
@@ -116,7 +118,7 @@ export function enqueueEvent(ctx: MockContext, channel: OutboxChannel, input: Ev
   const seq = nextSeq(ctx);
   const id = `${channel}:${String(seq).padStart(10, '0')}`;
   const event = { ...input, event_id: newId('evt') };
-  ctx.store.put<StoredEntry>(OUTBOX_KIND, id, { id, channel, event, state: 'pending', attempts: 0, next_at_ms: 0, last_status: null } as StoredEntry);
+  ctx.store.put<StoredEntry>(OUTBOX_KIND, id, { id, channel, event, state: 'pending', attempts: 0, next_at_ms: 0, last_status: null, queued_at_ms: realNowMs() } as StoredEntry);
 }
 
 /** Both directions, newest first. `party` matches either end of the message (an email address ignores case). */
@@ -180,7 +182,10 @@ const ATTEMPT_TIMEOUT_MS = 5000;
  * runs its own loop: messaging drains sms and email, the voice module drains voice). One attempt at a time per channel, in
  * queue order: an event that is being retried holds back the ones behind it on its channel (not the other channel).
  * An event the app never accepts is marked dead after the last retry and stops holding the line up. Reads the
- * webhook base from env on every poll, so a harness can set it after the port is known.
+ * webhook base from env on every poll, so a harness can set it after the port is known. With `expireAfterMs`, an event
+ * queued longer ago than that in real time (or with no stamp: queued before FD-146) is marked dead before any further
+ * attempt, and the line moves on: the outbox lives on disk, so without it an event left pending when the process stops
+ * goes out, freshly signed, whenever it starts again.
  */
 export function startDelivery<C extends OutboxChannel>(
   ctx: MockContext,
@@ -191,6 +196,8 @@ export function startDelivery<C extends OutboxChannel>(
     webhookSecret(channel: C): string;
     /** the path under the webhook base; default `<channel>/mock` */
     path?(channel: C): string;
+    /** real milliseconds after its queueing past which an event is never sent; default never */
+    expireAfterMs?: number;
   },
 ): Delivery {
   const stopper = new AbortController();
@@ -200,7 +207,13 @@ export function startDelivery<C extends OutboxChannel>(
 
   async function attemptHead(channel: C, base: string): Promise<boolean> {
     const head = listChannel(ctx, channel).find((e) => e.state === 'pending');
-    if (!head || realNowMs() < head.next_at_ms) return false;
+    if (!head) return false;
+    if (opts.expireAfterMs !== undefined && (head.queued_at_ms === undefined || realNowMs() - head.queued_at_ms > opts.expireAfterMs)) {
+      ctx.store.put<StoredEntry>(OUTBOX_KIND, head.id, { ...head, state: 'dead' });
+      ctx.log.warn({ outbox: head.id }, 'webhook expired');
+      return true;
+    }
+    if (realNowMs() < head.next_at_ms) return false;
 
     const rawBody = JSON.stringify(head.event);
     const stamp = realNowMs();

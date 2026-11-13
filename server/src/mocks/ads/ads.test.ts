@@ -24,8 +24,8 @@ const PERSON_WORDS = ['first_name', 'last_name', 'phone', 'email', 'date_of_birt
 const FILE_WORDS = ['file', 'csv', 'upload', 'data'];
 /** The one key called `name` the contract allows: the campaign's own name on create_campaign. */
 const ALLOWED_NAME = 'create_campaign.name';
-/** Schema kinds that hold many values, a file, or anything at all. */
-const NOT_SCALAR = new Set(['array', 'record', 'tuple', 'set', 'map', 'file', 'any', 'unknown', 'custom', 'function', 'promise']);
+/** Schema kinds that hold many values, a file, or anything at all: a transform (a preprocess's input too) takes any value. */
+const NOT_SCALAR = new Set(['array', 'record', 'tuple', 'set', 'map', 'file', 'any', 'unknown', 'custom', 'function', 'promise', 'transform']);
 
 /** Every way the schema at `path` could carry a person, a list or a file, by walking each wrapper and each key. */
 function problemsOf(schema: z.core.$ZodType, path: string): string[] {
@@ -95,6 +95,16 @@ describe('the ad platforms contract', () => {
       ['anything at all', z.strictObject({ campaign_id: z.unknown() })],
     ];
     for (const [what, schema] of planted) expect(problemsOf(schema, 'set_campaign_status'), what).not.toEqual([]);
+  });
+
+  it('the walk names a preprocess or a transform that could carry a list', () => {
+    const numbers = ['+16025550166', '+16025550167'];
+    const preprocess = z.strictObject({ campaign_id: z.preprocess((v) => JSON.stringify(v), z.string()) });
+    const transform = z.strictObject({ campaign_id: z.transform((v: unknown) => String(v)) });
+    // Each takes a list of numbers as it stands.
+    expect([preprocess.safeParse({ campaign_id: numbers }).success, transform.safeParse({ campaign_id: numbers }).success]).toEqual([true, true]);
+    expect(problemsOf(preprocess, 'set_campaign_status')).toEqual(['set_campaign_status.campaign_id: transform']);
+    expect(problemsOf(transform, 'set_campaign_status')).toEqual(['set_campaign_status.campaign_id: transform']);
   });
 });
 
