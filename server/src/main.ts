@@ -11,6 +11,7 @@ import { APP_JOBS } from './jobs.js';
 import { loadDemoOffset } from './practice/demoTime.js';
 import { seedInstallProfile } from './seed/atlantic.js';
 import { startBackgroundJobs, stopForShutdown, wireServices } from './services.js';
+import { stopAppJobs } from './shutdown.js';
 import { seedSite } from './site/seed.js';
 import { seedWorkflows } from './workflows/store.js';
 import { WORKFLOW_SEEDS } from './workflows/seeds.js';
@@ -52,7 +53,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     log.info({ signal }, 'shutting down');
     await jobs.stop();
     // Last started, first stopped; each waits for a round in flight, so the database outlives it.
-    for (const job of [...appJobs].reverse()) await job.stop();
+    await stopAppJobs(appJobs, log);
     await app.close();
     await stopForShutdown(deps);
     await deps.connectors.close().catch(() => {});
