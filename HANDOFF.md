@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M6 building: FD-129 (Part 3's question → PM consult 44), PM consult 44 (FD-67, FD-70); FD-132 new (SEC); M3a and M4 close on FD-129 · manual
-next: FD-129 Part 4 (night test) → SEC review (fill TIP); PM consult 44 → FD-67's and FD-70's dispatches
+next: FD-129 Part 4 (fresh, from the edit) → SEC review (fill TIP); PM consult 44 → FD-67's and FD-70's dispatches
 tests: main 0728ecd green (full gate 65, FD-64's close, SEC) · server 2332 passed | 3 todo · tests 20 (smoke 3, e2e 17) · web 668
-updated: 2026-11-13 09:39 +04
+updated: 2026-11-13 09:48 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -39,9 +39,14 @@ its review.
     `.agents/PM/consult-44-early.md`): the VA booking is the design, so Part 4 (a fresh gp · opus · high,
     `part4-brief.md`) changes `demo/night.test.ts` only; main `6bca4d8` was merged in at 09:38 as `5975cc9` (ruling
     2: nine mechanical resolutions, `endHandlers.ts`'s union doubling included; its three checks pass: 30 files,
-    identical to `e66408b`'s, and a clean merge-tree onto main). Part 4 from 09:39 (gp · opus · high,
-    `ad2ef5fae731dcfb0`) → `report-part4.md`. The SEC review (`review-brief.md`, amended in place; `{{MAIN}}` and
-    `{{MERGE}}` filled) starts at Part 4's hand-back: fill `{{TIP}}`.
+    identical to `e66408b`'s, and a clean merge-tree onto main). Part 4 (09:39, gp · opus · high,
+    `ad2ef5fae731dcfb0`) stopped at 09:45 with a question (`report-part4-q.md`): the brief's "exactly one VA item"
+    and headline cannot hold, because the night harness opens the seeded backlog at its 16:30 tick; its
+    `night.test.ts` edit is uncommitted in the worktree (`scratch/p4-wip.diff`); it ended at 130K. PM consult 44's
+    ruling 4 (09:47): option (A), the harness stays (`part4-brief.md` amended in place). A fresh gp · opus · high
+    (`a54db9a7a5339ceab`) finishes Part 4 from the edit, from 09:48 → `report-part4.md`. The SEC review
+    (`review-brief.md`, amended in place; `{{MAIN}}` and `{{MERGE}}` filled) starts at Part 4's hand-back: fill
+    `{{TIP}}`.
   - **Queue** (PM consults 41-43): FD-129's SEC review after the PM's ruling on Part 3's question, then its close
     (merge main, full gate, `docs(demo)` lines from consult 43 §4 without the "as built" variant, by consult 7);
     FD-132 (SEC, new) after FD-129's merge (FD-66's is in). FD-129 · manual's and FD-132's briefs are due at FD-129's
