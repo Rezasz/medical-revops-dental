@@ -113,6 +113,15 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-13 11:02
+- 2026-11-13 10:58 · PM consult 45 (`.agents/PM/consult-45.md`, `consult-45-early.md`): FD-129 B1 → fix 1 (round 1 of
+  2; fresh gp·opus·high from c85f0dd, no merge) builds consultant consult 8's (b) from its exact texts; re-review 1,
+  the same reviewer, applies both plants. m1 → FD-132 item 2 (a comma-joined emergency read; hits only add); m2
+  accepted; FD-133's minors closed; other flags on the unclear answer stay the user's information. 16th merge: on
+  track. Consult 46 now writes FD-129 · manual's brief (with consult 8's 2-request session) and FD-132's.
+- Merged 2026-11-13, each on its close gate, which stands as that full gate (earlier: "Moved 2026-11-13 09:00"):
+  FD-64 `0728ecd` (07:37; 65, SEC), FD-65 `4ec02c9` (08:57; 66).
+
 ## Moved 2026-11-13 10:47
 - 2026-11-13 10:44 · Consultant consult 8 (`.agents/consultant/consult-8.md`): FD-129 B1 → (b). On item 1a(c)'s first
   unclear answer to the red-flag question, the classifier reads the turn's texts for its emergency flag only

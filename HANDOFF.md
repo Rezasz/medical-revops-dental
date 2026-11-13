@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M6: FD-129 fix 1 (on consultant consult 8); M5: FD-67, FD-70 Part 1 (SEC); FD-132 after FD-129; M3a and M4 close on FD-129 · manual
-next: FD-129 fix 1 → re-review 1 → close; PM consult 45's write-up → consult 46 (FD-129 · manual's and FD-132's briefs); FD-67 and FD-70 Part 1 → Part 2
+next: FD-129 re-review 1 → close (full gate 69); consult 46 → FD-129 · manual and FD-132 at FD-129's merge; FD-67 and FD-70 Part 1 → Part 2
 tests: server 2377/2380 (3 todo) · e2e 20/20 · web 688/688 (2026-11-13, full gate 68)
-updated: 2026-11-13 10:50 +04
+updated: 2026-11-13 11:01 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -28,39 +28,35 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 its review.
 - **Main is green: full gate 68 passed at 10:27** on `4c85133`, FD-133's close, whose code tree main `9ae6aa2` has
   (server 2377 passed | 3 todo, tests 20, web 688; 4 min 36 s). It holds consult 44's seam `117ef3e`.
-- **In flight** (7 slots, at most 5 building agents, with a load gate: FD-67 and FD-70 Part 1, FD-129 fix 1, PM
-  consult 45):
+- **In flight** (7 slots, at most 5 building agents, with a load gate: FD-67 and FD-70 Part 1, FD-129's re-review 1,
+  PM consult 46):
   - **FD-129** (SEC): Parts 1-4 built (tip `c85f0dd`). SEC review CHANGES REQUIRED at 10:21 (`review.md`): B1
     blocking; m1 → FD-132's item 2, m2 closed (PM consult 45). Consultant consult 8 ruled (b) at 10:44 (Needs you).
-    Fix 1 (round 1 of 2) from 10:50: fresh gp · opus · high `a03e49d244bac772a`, `fix-1-brief.md`, on `c85f0dd` with
-    no merge → `fix-1-report.md`. Then re-review 1 by the reviewer `a4be55bcf7e67a381` by message
-    (`rereview-1-brief.md`, fill `{{FIX_TIP}}`). A failed re-review 2 goes to the consultant. Close: merge main, full
-    gate, consult 43 §4's `docs(demo)` lines without the "as built" variant and with consult 45's ruling 6 bullet.
+    Fix 1 `237c6b4` (11:00, `fix-1-report.md`; red first, scoped run green). Re-review 1 from 11:00: the reviewer
+    `a4be55bcf7e67a381` by message, `rereview-1-brief.md` → `rereview-1.md`. A failed re-review 2 goes to the
+    consultant. Close: merge main, full gate 69, consult 43 §4's `docs(demo)` lines without the "as built" variant
+    and with consult 45 §4's bullet.
   - **FD-67** and **FD-70** (M5, SEC, two parts each; gp · opus · high): Part 1 from 10:19 (FD-67
     `a4917edbc0ebe7dc6`, FD-70 `a003786bb3a3a54b7`), worktrees `fd-67` and `fd-70` from the seam `117ef3e`
     (`brief.md` → `report-part1.md`). Then Part 2, the SEC review, fixes (≤2) and the close, by consult 44's table.
     Rigs: FD-67 on 3967, 4967, 5967 (free at 10:18); FD-70's Part 2 on 3970, 4970, 5970. At FD-70's close, if FD-67
     merged first, swap the Growth lines in `nav.test.ts` (ruling 9).
-  - **PM consult 45** (`a8d075718626346eb`): early hand-back 10:49 (`consult-45-early.md`: fix 1's table), at 362K
-    context. Resumed by message at 10:50 to write up its rulings already logged in `decisions.md` (`consult-45.md`,
-    plan texts, a decisions-log line, consult 47's triggers). Then consult 46 starts, writing FD-129 · manual's and
-    FD-132's briefs (m1 as FD-132's item 2) beside fix 1. At a usage-limit message, hold FD-67's and FD-70's next
-    stages first, then consult 46, and FD-129 last.
+  - **PM consult 46** from 11:01 (gp · opus · max, `a8722eca67e824f85`; trigger: consult 45, ruling 11;
+    `.agents/PM/consult-46-brief.md`) → FD-129 · manual's brief (with consult 8's 2-request session) and FD-132's (m1
+    as its item 2), both dispatched at FD-129's merge. Consult 47 at consult 45 §7's triggers. At a usage-limit
+    message, hold FD-67's and FD-70's next stages first, then consult 46, and FD-129 last.
   - Watchdog `bcfmh5aah` (07:28, cap 5 h: restart at 12:28): `bash .agents/watchdog.sh` wakes on a 45-minute stall of
     a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
-- PM consults 1–44: `.agents/PM/consult-N.md`. Plan amendments: `git log --oneline -- docs/superpowers/plans/`.
+- PM consults 1–45 (each fresh, on its charter `.agents/PM/charter.md`): `.agents/PM/consult-N.md`. Plan amendments:
+  `git log --oneline -- docs/superpowers/plans/`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling
   10), the orchestrator's gates included.
 
-A fresh PM rules on each consult trigger in its charter (`.agents/PM/charter.md`, narrowed 2026-11-11 18:56),
-reading the charter, `state.md`, `decisions.md` and the last consult file.
-
 - **Merged.** Each merged task is done in Tasks, and its merge commit's body has its report and gate. Earlier merges:
   the archive's "Moved" sections.
-  - 2026-11-13, each on its close gate, which stands as that full gate (earlier: archive, "Moved 2026-11-13 09:00"):
-    FD-64 `0728ecd` (07:37; 65, SEC), FD-65 `4ec02c9` (08:57; 66), FD-66 `39e7a2a` (09:14; 67), FD-133 `9ae6aa2`
-    (10:29; 68).
+  - 2026-11-13, each on its close gate, which stands as that full gate (earlier: archive, "Moved 2026-11-13 11:02"):
+    FD-66 `39e7a2a` (09:14; 67), FD-133 `9ae6aa2` (10:29; 68).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
