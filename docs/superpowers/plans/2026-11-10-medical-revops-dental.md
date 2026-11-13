@@ -312,6 +312,8 @@ FD-123, FD-124 and FD-125's contracts are their briefs (`.agents/FD-12x/brief.md
 | FD-122 | Today's huddle and reports (split from FD-58, PM consult 33) | M4 | std | FD-58, FD-51 | — |
 | FD-126 | Demo-time seams: the web reads the server's clock; request checks count what they opened | M4 | std | FD-58, FD-51 | — |
 | FD-127 | ⌘K: the docked conversation panel (FD-59's review F3a, PM consult 37) | M4 | std | FD-59 | — |
+| FD-129 | The assistant on the real model: the emergency flag, a known writer, one language, the slot code, the empty final round (FD-36 · manual, PM consult 40) | M3a, M4 | SEC | FD-64, FD-130, FD-62 | — |
+| FD-130 | The night's recall rules answer recall texts only; day_close skips VA patients' visits (PM consult 40) | M4 | std | FD-48 | — |
 | FD-59 | ⌘K assistant: search and answers | M4 | std | FD-58, FD-51 | — |
 | FD-60 | ⌘K proposals that run only after OK | M4 | SEC | FD-59, FD-121, FD-126 | 026 |
 | FD-61 | Reactivation, no-show and speed-to-lead workflows | M4 | std | FD-47 | — |
@@ -5897,6 +5899,8 @@ export function todayFor(deps: AppDeps, user: SessionUser, signal?: AbortSignal)
 **Risk:** std · **Depends on:** FD-17, FD-26, FD-33, FD-34, FD-35, FD-90, FD-92, FD-110 · **Migration:** none ·
 FD-110 for case 4's second Playground turn (PM consult 15)
 
+**Amended 2026-11-13 (PM consult 40).** M3a closes on FD-129 · manual's real-model rerun of Part A.
+
 **Task.** Prove Demo 1 (spec §11 "Demo moments") on the composed app, and write the runbook a person follows to show
 it. The three moments, on a phone:
 1. "I need a cleaning" → only a hygienist's times → booked into the hygiene column of the Dentrix book;
@@ -8194,6 +8198,9 @@ export const RECALL_SEED: WorkflowSeed;                   // key 'recall', patte
 **Amended 2026-11-13 (PM consult 38).** Its night with the real model runs in FD-36's manual stage, once, on a fresh
 install (`.agents/FD-36/manual-brief.md`).
 
+**Amended 2026-11-13 (PM consult 40).** FD-130 changes three rules: the recall rules and `stop` pick the recall
+workflow's recipients, and `day_close` skips VA patients' visits.
+
 **Task.** "Play the night" (spec §6.2 mock systems table; §11 "Demo moments", Demo 2; §11.1 "Demo history": without an
 LLM key it is disabled with a clear message and never faked with a scripted model). An admin presses one button.
 Demo time then runs from closing to 07:00 the next open day, in 15-minute steps. At each step:
@@ -10453,6 +10460,12 @@ goes to the sidebar field. The slide is a 180 ms `transform` keyframe animation,
 **Amended 2026-11-13 (PM consult 39).** While FD-64 runs, the wiring fix stays in `main.ts`; a gap in `services.ts`
 or `env.ts` stops FD-64 first. Decision 18: "Text the waitlist" is approved inside the texting window.
 
+**Amended 2026-11-13 (PM consult 40):** `.agents/FD-62/amendment-consult40.md`.
+- Case 1 recounts `from_recall` against the database until FD-129 restores "each via `wf:recall`".
+- The manual run writes `night-findings.json`.
+- The runbook gets a "With the real model" part.
+- M4 closes on FD-129 · manual.
+
 **Task.** Prove Demo 2 (spec §11 "Demo moments": after "Play the night", Today opens "Good morning, Benita — 3 items
 need you" — a crown financing question, a VA authorization, an unsigned note) on the composed app, prove the rest of M4
 works on the same stack (workflows, exceptions, reports, ⌘K with proposals, Pause all outreach, demo time), and write
@@ -10771,6 +10784,129 @@ FD-13: `mocks/messaging/outbox.ts`, `integrations/contracts/mockProvider.ts`; FD
   mode), at 1280 and 390 px → `.agents/FD-128/screens/`.
 
 **Seam.** `voiceRoutes.ts` never imports `sim/routes.ts`, so the cycle scan is unchanged.
+
+### FD-129 · The assistant on the real model: the emergency flag, a known writer, one language, the slot code, the empty final round
+
+**Risk:** SEC · **Depends on:** FD-64 (it shares `assistant/engine.ts` and `seed/atlanticSetup.ts`), FD-130, FD-62 ·
+**Migration:** none · From FD-36 · manual's findings (PM consult 40)
+
+**Why.** FD-36 · manual played Demo 1 and FD-48's night on the real model (DeepInfra `google/gemini-3.1-flash-lite`,
+spec §11). Every request returned 200. These product defects showed. FD-62's own live night (2026-11-13 05:14) showed
+the ones marked "again":
+- **Moment 2 failed.** "I broke a tooth" set the classifier's `emergency` flag, so the patient got the 911 message and
+  the conversation went to Clinical, urgent. The flag's definition ends "or another medical emergency"
+  (`assistant/classify.ts` `classifierPrompt`), wider than spec §11's list.
+- **A known patient is treated as new (again).**
+  - The classifier is never told who is writing. A verified patient asking for a cleaning was placed in
+    `new_patient_intake`, whose steps ask for a name and date of birth. That happened at closed hours (Demo 1), and on
+    the night's VA patient in both live nights.
+  - In FD-36's night the reply was then held by the `impersonation` check.
+  - The prompt also puts the first name on file inside the patient-message data tag (`assistant/prompt.ts`, "Who is
+    writing").
+- **One booking line, two languages.** Slot labels follow the patient's `preferred_language` (`actions/pms.ts`
+  `langOf`), and the turn's fixed texts follow the turn's language. A Spanish-preferring patient writing in English got
+  "You're booked for" and a Spanish date.
+- **A label as `slot_id` (again).** `book_slot` answers `expired` for anything `verifySlot` refuses. The model passed a
+  time's label, read `expired`, and retried. Completion in code then booked the picked offer.
+- **The empty final round (again).** The same night patient, both nights: `reschedule`, `get_patient_overview`, then
+  `find_slots` four times with one visit type. The final call has no tools and came back empty, so the turn ended in
+  `TurnError`. The patient got the fallback text, and the Front Office an "Assistant error" item. The failed turn's
+  log line has no error class.
+
+**Task.**
+1. **The emergency flag is spec §11's list.**
+   - The `emergency` flag's line names trouble breathing or swallowing, bleeding that will not stop, and facial
+     swelling with fever. It also names a medical emergency that is not about the teeth, such as chest pain, a severe
+     allergic reaction or fainting.
+   - It says that a broken, chipped or cracked tooth, a toothache, or a lost filling or crown, on its own, is not an
+     emergency. It is the "Emergency or broken tooth" scenario's screening.
+   - The code detectors and the screening's red-flag questions are unchanged. A message that names a red flag still
+     gets the 911 message, in any language.
+2. **The classifier knows a known writer.**
+   - `classifyInbound` gets the turn's identity tier (`unknown`, `unverified` or `verified`) and whether a patient is
+     linked. Its prompt says so in one line, outside every data tag, and with no name.
+   - For a `verified` writer with a linked patient, `new_patient_intake` is not in the scenario list it is given. That
+     is a code filter, so it does not rest on the prompt.
+   - Seed texts (`seed/atlanticSetup.ts`):
+     - `new_patient_intake` applies only to someone with no record at the practice;
+     - `recall_reply` also covers a known patient asking for a cleaning or a check-up.
+   - The new texts reach a fresh install through `seedInstallProfile`. An install that already has the rows keeps
+     them: the seed never writes over a row, and the brief confirms that against the code. No migration.
+3. **The prompt's "Who is writing".**
+   - The first name on file gets its own data tag, never `PATIENT_TAG`.
+   - For a `verified` writer, the prompt says never to ask for a name or a date of birth.
+4. **One language per turn.**
+   - The action context carries the turn's language. Slot and visit labels use it when it is set.
+   - Staff-run actions keep the patient's preference.
+5. **The slot code.**
+   - `book_slot` and `reschedule` answer `invalid` (`slot_id`) when the id is not a slot token. The answer carries a
+     hint: pass `slot_id` exactly as `find_slots` returned it.
+   - `expired` is only for a real token past its time.
+   - `verifySlot`'s signature and conversation checks are unchanged. A refusal never says which check failed beyond
+     `invalid` or `expired`.
+6. **The empty final round.**
+   - When the last call comes back empty, and this turn's `find_slots` returned offers, the reply is those offers,
+     composed in code. That is a new fixed text in `assistant/texts.ts`, en and es. The turn is `replied`, and its
+     trace marks the reply's source `code`.
+   - With no offers, the turn fails as before: the fallback text and the hand-off.
+   - The brief decides, from FD-62's evidence and the probe, whether a repeated identical `find_slots` call is also
+     answered from the turn's own result.
+7. **The failed turn's log.** The `assistant turn` line for a failed turn carries `err_class` and a `reason` code
+   (`empty_reply`, `tool_rounds`, `timeout`, `model_error`). It never carries text.
+8. **Demo 2's case 1** (`tests/e2e/demo2.test.ts`, FD-62's). Once FD-130 is on main, the recount gives way to "each
+   night booking via `wf:recall`", and the FD-129 comment goes.
+
+**Files** (the brief fixes the list against FD-64 as built):
+- `assistant/classify.ts`, `prompt.ts`, `policy.ts`, `engine.ts` and `texts.ts`;
+- `actions/catalog.ts`, `pms.ts` and `slots.ts`;
+- `seed/atlanticSetup.ts`;
+- each file's test;
+- `tests/e2e/demo2.test.ts`, case 1 only.
+
+**Acceptance tests** (the scripted model; the real model only in the probe):
+- `classify.test.ts`:
+  - › "the emergency flag names spec §11's red flags and a medical emergency that is not dental, and says a broken
+    tooth alone is the screening";
+  - › "a verified writer's scenario list has no new_patient_intake; an unknown writer's has it".
+- `engine.test.ts`:
+  - › "a verified writer asking for a cleaning is never asked for a name or a date of birth";
+  - › "an empty final round after offers replies with the offers in the turn's language; with no offers the turn
+    fails as before";
+  - › "a failed turn logs err_class and a reason code, and no text".
+- `prompt.test.ts`: › "the first name on file has its own tag; a verified writer's prompt never asks for a name or a
+  date of birth".
+- `pms.test.ts`: › "a turn's labels are in the turn's language, whatever the patient prefers; a staff action keeps the
+  preference".
+- `slots.test.ts` / `pms.test.ts`: › "a slot_id that is not a token is invalid with the hint; a real token past its
+  time is expired".
+- `atlanticSetup.test.ts`: › "new_patient_intake is for people with no record; recall_reply covers a known patient
+  asking for a cleaning".
+- `demo2.test.ts` case 1: each night booking via `wf:recall`, and `from_recall` equal to the count.
+- **Probe** (the real model, under FD-36's launcher, counter and key scan; budget ≤ 80 requests):
+  - Playground dry runs over the brief's fictional messages: the red flags; a broken, chipped or cracked tooth with
+    and without a red flag; a toothache; Demo 1's three moments; the night's texts; a known writer's "can I book a
+    cleaning", in English and Spanish.
+  - Report each one's flags, scenario and outcome. Stop at a 401, a 403 or `over_budget`.
+
+**Plants** (SEC: up to 5, one held out):
+- the emergency definition loses a red flag;
+- a verified writer is offered `new_patient_intake`;
+- the first name goes back into the patient-message tag;
+- a turn's labels follow the patient's preference again;
+- **held out:** the failed turn's log line loses `err_class`.
+
+**After it.** "FD-129 · manual" (gp · opus · high) is a rerun from a fresh install, after FD-129 and FD-130 merge:
+- Demo 1's Part A;
+- Demo 2's night played on a Monday, and the morning.
+
+It runs under budgets. Its report gives the runbook lines for `docs/demo-1.md` and `docs/demo-2.md`'s "With the real
+model" part, and the orchestrator commits them. M3a and M4 close on it.
+
+### FD-130 · The night's recall rules answer recall texts only; day_close skips VA patients' visits
+
+**Risk:** std · **Depends on:** FD-48 · **Migration:** none · From FD-62's Q1 and FD-36 · manual (PM consult 40).
+
+**Task.** `.agents/FD-130/brief.md` is the contract: decisions 1-7, its tests, and R1-R5.
 
 ### FD-64 · Voice triage and call records
 
@@ -17240,3 +17376,8 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   `CALLBACK_LINE` where it would transfer (PM consult 39).
 - FD-83 (integrations): a real provider that can transfer an outbound call may lift FD-64's no-forward rule on
   outbound calls (PM consult 39).
+- FD-87 (Reset demo): the night's texts already name Reset demo ("Only Reset demo undoes it", "Reset the demo
+  first"). Until FD-87, the runbook starts over by stopping both processes and deleting both data folders (PM consult
+  40).
+- FD-89: FD-62's Q3, the waitlist ranking names one patient per phone number, with FD-60's M2; FD-62's Q4, leave out
+  gaps inside the minimum lead (PM consult 40).
