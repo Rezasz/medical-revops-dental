@@ -15822,9 +15822,11 @@ FD-78's rules: the window, determinism, flags, the once-only run, nothing sent, 
 
 **Files.**
 - Create in `server/src/demo/history/`, each with a test: `website.ts`, `ads.ts`, `reputation.ts`, `content.ts`,
-  `social.ts`, plus `growthParity.test.ts`.
+  `social.ts`, plus `growthParity.test.ts`. Also `growth.ts` with `growth.test.ts`: `replay` (which `run.ts`'
+  `planPart` is), `pickWeighted`, the invented-number ledger and `personOf`. And `fake-growth.ts`, test support kept
+  out of the build like every `fake-*.ts` (PM consult 59).
 - Modify:
-  - `parts.ts` (five lines);
+  - `parts.ts` (five lines), with `planners.test.ts`' title and list (PM consult 59);
   - `context.ts` (the campaigns, the review list and the social accounts);
   - `types.ts` (the tables, the context's growth fields, four new actions), `execute.ts` (their cases), `run.ts`
     (`planPart`, and the visibility call) and `boot.ts` (FD-78's review m6), with `growthWriter.test.ts`,
@@ -15858,7 +15860,11 @@ history writes no review row (PM consult 58).
     (PM consult 58). The other campaigns bring website visitors (Website, above).
   - Each lead gets an `ad_leads` row through FD-73's `receiveAdLead`, run by the writer, and a conversation. It is
     texted 5–40 s after it arrived, and its request is answered. A lead that does not book replies the same day, and
-    its `speed_to_lead_followup` run ends `exited`, `replied`, so the live follow-up never texts a history lead.
+    its thread is resolved that day. `lead_not_booked` leaves resolved threads out, so the live follow-up never
+    enrols or texts a history lead. History writes no `speed_to_lead_followup` run: the engine exits a run `replied`
+    only after it has sent (PM consult 59).
+  - A number that comes back after 14 days is the same invented person: `growth.ts`' `personOf` names every lead and
+    form on it (PM consult 59).
   - 30 % of leads book. A booked lead rides an FD-78 assistant booking that `routesOf` sends to `episodes` on the
     patient's own SMS thread, its appointment standing in the mirror: the lead's intake runs on that thread the same
     day, at least 15 minutes before the booking. History writes no booking of its own, and `routesOf` is unchanged
@@ -15905,6 +15911,13 @@ history writes no review row (PM consult 58).
   written", and the titles `.agents/FD-102/brief.md` names. Among them, `ads.test.ts` pins the booked leads:
   › "every booked lead is an FD-78 assistant booking on the patient's SMS thread, counted by bookedByCampaign, its
   lead the same day and at least 15 minutes before".
+- `planners.test.ts` › "the planners are FD-78's four parts in the plan order, then FD-102's five": `episodes`,
+  `calls`, `workflows`, `fills`, `website`, `ads`, `reputation`, `content` and `social`. It replaces FD-78's "the
+  planners are the four parts, in the plan order" (PM consult 59).
+- `growth.test.ts` › "a number is one invented person: every lead and form on it carries the same name", over at
+  least 10 numbers that carry two or more (PM consult 59).
+- FD-78's `run.test.ts` runs on `openHistoryRig({ growth: true })`: each of the nine tables is flagged and above 0,
+  `social_threads` is above 0, and the visibility sync's tables are allowed by name (PM consult 59).
 - **Manual:** Website, Paid ads, Reputation and Content after a run, at 1280 and 390 px, light and dark, to
   `.agents/FD-102/screens/`.
 
@@ -15948,7 +15961,8 @@ in `web/package.json`; it is not a new dependency.
   - `reports/range.ts` (FD-92 kept it; + `parseReportRange`) and its test;
   - `auth/index.ts`: one line in the `onRequest` hook, `touchPresence` for staff sessions;
   - `web/src/app/nav.ts`: Reports, `/reports`, section `workspace`, both roles, after Patients;
-  - `routes.tsx`;
+  - `routes.tsx`: the reports page loads on demand (`lazy`, with `Suspense` and `Spinner`), so `recharts` stays out
+    of the entry chunk (PM consult 59; Prima's LD-10 did the same);
   - `web/src/styles.css`: `--series-1` … `--series-6` in each of the three token blocks;
   - `.gitattributes`: `web/src/features/reports/tabs.ts merge=union`.
 
@@ -15998,7 +16012,8 @@ export function parseReportRange(q: { range?: string; from?: string; to?: string
 export const SERIES: readonly string[];                 // 'var(--series-1)' … 'var(--series-6)', validated order
 export function ChartFrame(p: { title: string; sub?: string; legend?: { label: string; color: string }[];
   table: { columns: string[]; rows: (string | number)[][] }; children: ReactNode }): JSX.Element;
-export function ChartTooltip(p: TooltipContentProps<number, string>): JSX.Element | null;  // recharts content
+export function ChartTooltip(p: TooltipContentProps & { swatches?: Record<string, string>;
+  format?: (value: number, name: string) => string }): JSX.Element | null;  // recharts content (PM consult 59)
 export function Sparkline(p: { values: readonly number[]; label: string }): JSX.Element;    // inline SVG
 ```
 
@@ -16063,7 +16078,9 @@ export function Sparkline(p: { values: readonly number[]; label: string }): JSX.
   - a legend for 2 or more series;
   - `ChartTooltip` on hover;
   - a Chart | Table toggle (FD-4's `Segmented`) in every `ChartFrame`;
-  - dark mode chosen through its own token values, not flipped.
+  - dark mode chosen through its own token values, not flipped;
+  - `recharts` loads with the page that draws the chart, never in the entry chunk: a page that imports it is routed
+    with `lazy` (PM consult 59).
   - `--series-1` starts from `--accent` and `--series-2` from `--accent-2`. The rest are picked under the palette test.
   - Every colour sits inside the three token blocks (`brand.test.ts`).
 - **Web** (FD-4 and FD-97's tokens, Manrope and Plus Jakarta Sans; the layout and look of `desktop-light/18-reports.png`
@@ -16142,7 +16159,9 @@ card says how it counts, over what window, and from what source.
 Each figure comes from the function that already counts it. FD-80 counts something itself only where no function
 exists, in `server/src/reports/kpis/`.
 
-The charts use FD-79's kit (`recharts`, already a dependency).
+The charts use FD-79's kit (`recharts`, already a dependency). FD-80 is `Sparkline`'s first consumer, and adds its
+test `web/src/ui/charts/Sparkline.dom.test.tsx`: no values draw no line, one value a dot, a flat series sits at mid
+height, and `label` is the accessible name (PM consult 59, from FD-79's Part 2).
 
 **Files.**
 - Create:
@@ -16341,7 +16360,8 @@ column then shows the average per handler.
     FD-31's, FD-32's and FD-69's;
   - FD-79's `reports/routes.ts` passes `satisfactionBy` to `handledBy` (one line);
   - FD-79's `HandledTable.tsx`: the column shows values, and for admins with the survey off, "Turn on the survey";
-  - `demo/history/parts.ts` (one line);
+  - `demo/history/parts.ts` (one line), and `planners.test.ts`: the title gains ", then FD-84's survey" and its list
+    `'survey'` last (PM consult 59);
   - `contracts/audit.ts` and `features/audit/labels.ts` (one action);
   - the Settings page (one line for the card).
 
@@ -16711,8 +16731,9 @@ reserved key are the brief's rulings 3-7.
 
 **Schema** (`058_integration_tools.sql`).
 - `integration_tools(integration_id INTEGER NOT NULL REFERENCES integrations(id), tool TEXT NOT NULL, in_contract
-  INTEGER NOT NULL, schema_ok INTEGER NOT NULL, allowed INTEGER NOT NULL, synced_at TEXT NOT NULL, PRIMARY KEY
-  (integration_id, tool))`.
+  INTEGER NOT NULL, schema_ok INTEGER NOT NULL, allowed INTEGER NOT NULL, listed INTEGER NOT NULL DEFAULT 1,
+  synced_at TEXT NOT NULL, PRIMARY KEY (integration_id, tool))`. `listed` is 0 for a contract tool that the last
+  Sync's listing left out (PM consult 59).
 - A connector with no rows has never been synced. Every tool in its role contract is then allowed, so the mock
   connectors seeded at boot keep working.
 
@@ -16736,7 +16757,7 @@ export interface IntegrationCatalog { categories: { key: IntegrationCategory; la
   providers: CatalogProvider[]; rows: number[] /* integration ids, in order */ }[];
   roles: (ConnectorStatus & { category: IntegrationCategory })[]; data_mode: string /* env DATA_MODE */ }
 export interface ToolRow { tool: string; in_contract: boolean; schema_ok: boolean; allowed: boolean;
-  required: boolean /* the role contract names it */; synced_at: IsoTime }
+  required: boolean /* the role contract names it */; listed: boolean /* PM consult 59 */; synced_at: IsoTime }
 export interface ToolsView { rows: ToolRow[]; check: { available: number; total: number; missing: string[];
   mismatched: string[]; blocked: string[] /* contract tools allowed=false */ }; summary: string }
 export interface ModelsView { choices: ModelChoices; ready: Record<ModelTask, boolean>;
@@ -16803,12 +16824,17 @@ export function categoryOf(v: IntegrationView): IntegrationCategory;
     |---|---|
     | `unauthorized` | "The provider refused the key." |
     | `model_not_found` | "That model isn't available on this key." |
-    | `rate_limited` | |
-    | `timeout` | |
-    | `unavailable` | |
+    | `bad_request` | "The provider refused the request. Check the model name." |
+    | `rate_limited` | "The provider is limiting requests. Try again in a minute." |
+    | `timeout` | "The provider didn't answer in time. Try again." |
+    | `unavailable` | "Couldn't reach the provider. Try again later." |
+    | `NoModelKeyError` | "No key is set for this provider. Add one above." |
     | `contract_incomplete` | the summary |
     | `blocked` | "That address isn't allowed." |
     | `SecretOpenError` | "Can't read the saved key — set it again." |
+    | anything else | "The test failed." |
+
+    The model Check's failure shows the same words (PM consult 59).
 
   - The summary holds names and counts only, as FD-11's.
 - **WhatsApp badge.**
@@ -16841,7 +16867,10 @@ export function categoryOf(v: IntegrationView): IntegrationCategory;
     - SDK clients are cached by provider and key `revision`.
     - With no key it throws `NoModelKeyError`, whose message is the class name only.
   - `transcribe` uses the `transcription` task.
-  - `check(provider, model)` is unchanged, with the stored key.
+  - `check(provider, model)` keeps the stored key. Its failure is an error class only, never the provider's message
+    (the hard rule on error bodies; PM consult 59, FD-83 Part 2's gap 7): `CheckResult` becomes
+    `{ ok: true; latency_ms: number } | { ok: false; error: LlmErrorClass }`, and `llmErrorClass(err)` in
+    `llm/index.ts` is shared with the key tester.
   - `scrub(err)` redacts the stored key it used, and the env keys too.
   - `ready(task)` reads the store only, with no network. It replaces every "is there an LLM key" check built before
     this task. Each such reader becomes `deps.chatModel.ready(<its task>)`, with the same refusal code and copy.
@@ -16899,6 +16928,9 @@ export function categoryOf(v: IntegrationView): IntegrationCategory;
     - `client.listServerTools` (15 s, FD-12's limits) → `syncTools`, which replaces the integration's rows in one
       transaction;
     - a tool in the role contract keeps its earlier `allowed`, or `true` when new;
+    - a stored contract tool that the listing leaves out keeps its row and its `allowed`, with `listed = 0`. It counts
+      as missing, never as available, and is shown greyed with "Not listed by the server". A listing of no tools
+      keeps every block (PM consult 59, FD-83 Part 2's edge);
     - a tool outside the contract is stored `allowed = 0` and cannot be turned on (409 `not_in_contract`): the app has
       no code that calls it, and it is shown greyed with "Not used by Medical RevOps";
     - `schema_ok` comes from `checkContract`'s mismatches.
@@ -17000,6 +17032,10 @@ the LLM; invented names):
   connect" (PM consults 16 and 56).
 - `gate/rules.test.ts` › "in fictional mode, a reply into a live call to a number off the allowlist is refused
   not_allowlisted, and one on it is allowed" (FD-64's review minor 3; PM consults 41 and 56).
+- `llm/index.test.ts` › "check answers an error class only, never the provider's message", and
+  `routes/integrationsScreen.test.ts` › "the models check's failure body is a class only" (PM consult 59).
+- `integrations/tools.test.ts` › "a contract tool a listing leaves out keeps its row and its block, and comes back
+  blocked" and › "a listing of no tools keeps every block" (PM consult 59).
 - `connectors/safeFetch.test.ts`, on the `lookup` seam:
   - › "tries the next checked address when the first refuses": `127.0.0.2` closed, then `127.0.0.1` listening,
     allowlisted;
@@ -17051,7 +17087,9 @@ Each plant must fail its own assertion.
 - `server/test/helpers.ts` (`authCookie`, `buildTestApp`, `fakeChatModel`).
 
 **Note (PM consult 41, FD-64's review minor 3).** Before a real voice provider, `decideVoice` applies `not_allowlisted`
-to replies into a live call in fictional mode, as FD-16's rule 2 says ("replies included"), with a test.
+to replies into a live call in fictional mode, as FD-16's rule 2 says ("replies included"), with a test. As built
+(PM consult 59): `mock_voice` is exempt, as it is for a dial (the voice rule's rule 2). Any other provider, or none,
+is refused off the allowlist.
 
 **Note (PM consult 42).** The `llmKeySet` copies in `demo/night.ts` and `workflows/call.ts` give way to
 `llm/index.ts`'s.
@@ -18015,12 +18053,14 @@ FD-105 · **Migration:** —
   checked against the checklist below, with bounds.
 - What fails is fixed here when it is CSS, a token or a class name. Anything else is filed against the task that owns
   it.
-- It also closes four follow-ups:
+- It also closes five follow-ups:
   - FD-97's N1: `brand.test.ts` skips a whole rule whose selector ends in `svg`;
   - FD-92's review: `styles.css` still holds the leads core's CSS, and `.topbar-inline` is unused and unstyled;
   - the FD-4 drawer and theme hooks have no automated check;
   - FD-78's review m3: in `web/src/features/today/model.ts`, `todayNotice` sits between `demoStrip`'s doc comment
-    and `demoStrip` (PM consult 58).
+    and `demoStrip` (PM consult 58);
+  - FD-79's Part 2: a guard against global class collisions. The reports page's first `rep-` classes collided with
+    `daily-reports.css`, and it now uses `rpt-` (PM consult 59).
 
 **Files.**
 - Create:
@@ -18846,3 +18886,6 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   first run: `captureLogger().text()` returns pino's raw lines, so a "never logs" check over it can match pino's own
   `time` or `pid`. `text()` leaves out pino's `time`, `pid` and `hostname`, and never an app field; `lines()` stays.
   FD-147 narrowed the three checks that forbade 5 digits or fewer.
+- FD-89 (PM consult 59), from FD-79's Part 2: the inbox has no filter for "waiting on a person" or "pending
+  approval", so the reports page's Open, Unattended and Pending approval tiles open the patient inbox, whose count
+  can differ from the tile's. A filter for each, and the tiles' links to them.
