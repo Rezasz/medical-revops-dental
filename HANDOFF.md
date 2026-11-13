@@ -3,7 +3,7 @@ status: active
 phase: FD · M5 merged; FD-146 merged (7332a0d, gate 97); FD-147 builds; FD-78 in review; the plants run; PM consult 57
 next: FD-78's verdict and close (then FD-83 Part 1); FD-147's hand-back and review; PM consult 57's rest (FD-79 and FD-102, as-built rows, FD-146's minors); the plants run's top-up; the user's go to push and deploy
 tests: server 2942 | 3 todo · tests 20 · web 798 (full gate 97, 2026-11-13 23:33)
-updated: 2026-11-13 23:33 +04
+updated: 2026-11-13 23:44 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -38,9 +38,9 @@ its review.
   151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
   decide.
 - **In flight** (6 slots from 16:49, after the second load-forced gate re-run within the hour, FD-104's at 15:50 and
-  FD-74's at 16:49; at most 5 building agents, with a load gate): FD-147 (1 building), FD-78's review, PM consult 57,
-  and the M5 and M6 plants run: 4 of 6. Every agent's heavy runs take the gate lock. The orchestrator runs no local
-  tests while a gate holds the lock.
+  FD-74's at 16:49; at most 5 building agents, with a load gate): the reviews of FD-78 and FD-147, PM consults 57
+  (finishing) and 58, and the M5 and M6 plants run: 5 of 6. Every agent's heavy runs take the gate lock. The
+  orchestrator runs no local tests while a gate holds the lock.
   - **FD-78** (M7, std; `task/fd-78` in `fd-78`; `.agents/FD-78/brief.md`, five parts, each a fresh implementer ·
     sonnet · high): the demo history generator. Parts 1-4 done: `04d3b00`, `51ac039`, `df8366d` and `c5763e9`, each
     with its `report-partN.md`; their history, the bounds run's figures and PM consult 56's rulings on them are in
@@ -59,10 +59,19 @@ its review.
     on an approved one) and m3 (a test for the content reaper's refused draft), and gate 96's log-check flake at
     three checks (`routes/exceptions.test.ts:208`'s `4821` bounded by non-digits; `dailyReports/engine.test.ts:204`
     and `:232`'s bare `'555'` as the number in any written form). Five files, none on a running branch; never
-    `server/test/helpers.ts`. **Implementer from 23:25** (implementer · sonnet · high; offline install done) →
-    `report.md`; then one review (reviewer · sonnet · high, fresh; 3 plants, p3 held out; `review-brief.md`), at most
-    one fix round. It closes before FD-102 is cut.
+    `server/test/helpers.ts`. Built at `bfb5045` (3 commits, its 5 files, +61/-6; `report.md`): the failed line names
+    the schedule on a scheduled item and Publish now on an approved one (red at the base on its own assertion); the
+    refused orphan draft's test (it passes at the base by design, and seeds the approval workflow so the clean draft
+    logs no second warning); the three checks bounded, with a strings table, wrong 0; calls 1-3 and the clock check
+    green. **Review from 23:37** (reviewer · sonnet · high, fresh; `review-brief.md` with `<BASE>` = `2e5adeb`,
+    `<TIP>` = `bfb5045`; no review merge, main has touched none of its files; 3 plants, p3 held out) → `review.md`;
+    at most one fix round. It closes before FD-102 is cut.
   - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
+  - **FD-79 at FD-78's squash** (std; `.agents/FD-79/brief.md`, PM consult 57, 23:40): two parts, Part 1 the server
+    and Part 2 the web and chart kit, each an implementer · sonnet · high; cut `.claude/worktrees/fd-79` from main at
+    FD-78's squash and fill `<BASE>`; merge main in before Part 2. Rig ports 3979, 4979 and 5979. It runs beside
+    FD-83 Part 1 and FD-102; their shared files (`nav.ts`, `routes.tsx`, `routes/index.ts`, `contracts.ts`,
+    `access.ts`, `.gitattributes`) merge with the union driver. Its review is briefed at Part 2's hand-back.
   - **FD-83 at FD-78's close** (SEC; `.agents/FD-83/brief.md`, PM consult 56, 21:41): four parts on one branch, each
     a fresh gp · opus · high: 1 keys and models (every call site and key reader; the old settings LLM surface
     removed; plants 1-4); 2 the screen's server (058, catalog, tools and allow lists, routes, audit, access; plants
@@ -80,13 +89,16 @@ its review.
     that lands after its hand-back, resume it by SendMessage with that commit. A missed plant's ready test, or a
     stale plant's new entry, is landed by the orchestrator's test-only commit. The watchdog does not watch it (its
     folders are not FD-N).
-    - **PM consult 57** (gp · opus · max) from 23:06: `.agents/PM/consult-57-brief.md` → `consult-57.md`, plan rows, a
-    decisions-log line. Trigger: FD-143's re-review APPROVED (23:03). Sent since: gate 96's flake (23:13), FD-143's
-    squash `aa0fb07` (23:20), FD-78 Part 5's hand-back (23:25), FD-146's verdict and minors (23:27), FD-146's squash
-    `7332a0d` (23:34). Written so far: FD-147's brief (23:22, dispatched 23:25) and FD-78's review brief (23:32,
-    dispatched 23:33). It writes FD-143's and FD-145's as-built rows, routes FD-145's minors, and briefs what it can
-    before FD-78 Part 5's hand-back (FD-79 and FD-102; FD-78's review brief). PM consult 56 (21:03-22:02) closed:
-    `consult-56.md`; plan rows 1-16 as `bd75dae`.
+    - **PM consult 57** (23:07-23:42) closed: `.agents/PM/consult-57.md`; plan rows 1-8 as `e2d5d51`. It briefed FD-147
+    (dispatched 23:25), FD-78's review (23:33) and FD-79 (two parts, at FD-78's squash), routed FD-145's and FD-146's
+    minors and gate 96's flake, and sent FD-102's brief to consult 58. **Next: PM consult 59** at the first of:
+    FD-78's or FD-147's verdict needing a ruling; FD-79 Part 2's hand-back (its review brief); a part's question; a
+    plants-run miss.
+  - **PM consult 58** (gp · opus · max) from 23:42: `.agents/PM/consult-58-brief.md` → `consult-58.md`. FD-102's
+    brief, which consult 57 sent to its own consult: two seams the plan states and the code does not fit (past review
+    replies through `postReviewReply`, which is staff-only, stamps `replied_at` at run time and writes an audit row
+    per reply; and 30 % of ad leads booking through FD-78's `routesOf`). It writes PM state files only after consult
+    57's `consult-57.md` exists. FD-102 cuts after FD-147's squash and FD-78's close.
   - Watchdog (restarted 19:27 after its 5-hour cap; cap again at about 00:27): `bash .agents/watchdog.sh` wakes on a
     45-minute stall of a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1). Since FD-139's squash
@@ -255,7 +267,7 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-144 | Campaign tabs' staff tests: every failing view, trigger cards, the admin's fetches, paid ads (consult 55) | done | 2026-11-13 21:18 | 2026-11-13 21:39 |
 | FD-145 | The crash reapers: a dead process's `posting` post retried, an unsubmitted automation draft submitted, an idle tick reads no consent (consult 56) | done | 2026-11-13 21:29 | 2026-11-13 22:56 |
 | FD-146 | FD-73's follow-ups: strict ad-lead webhook events, a webhook bucket that unsigned requests cannot fill, the mocks' stale `ad.lead`, FD-70's m8 (consult 56) | done | 2026-11-13 21:48 | 2026-11-13 23:33 |
-| FD-147 | Reaper and log-check follow-ups: a failed post says who tries it again, the reaper's refused draft tested, three never-logs checks bounded (consult 57) | active | 2026-11-13 23:25 | |
+| FD-147 | Reaper and log-check follow-ups: a failed post says who tries it again, the reaper's refused draft tested, three never-logs checks bounded (consult 57) | review | 2026-11-13 23:25 | |
 | FD-78 | Demo history generator: conversations, calls, workflows | review | 2026-11-13 18:46 | |
 | FD-102 | Demo history for Growth: website, ads, reputation, content | todo | | |
 | FD-79 | Reports: live operations | todo | | |
@@ -290,21 +302,9 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   mocks' token rule) are FD-143 (SEC, after FD-73's close); until it merges, the first deploy's checklist sets
   `PUBLIC_URL` by hand to `https://` plus the `PUBLIC_HOST` value. m1 needs no fix. The crash reapers and the M5 and
   M6 plants run also wait for FD-73's close (ruling 16).
-- Crash-reaper minors (FD-145's review), routed by PM consult 57: m1 and m3 to FD-147; m2 accepted as built
-  (`consent.ts`' recheck, at the 05:30 round or Check again, moves the item into review once consent reads `on_file`,
-  and nothing posts meanwhile); m2's side note to FD-89's list: `requestConsent` trusts a stored `consent_state` that
-  an `unknown` read writes as `needed`, so staff could text a patient whose consent is on file.
-- Log-check flake (gate 96's run 1), routed by PM consult 57: FD-147 bounds the three exposed checks. **Open:** the
-  wide fix, `captureLogger().text()` (`server/test/helpers.ts:164`) without pino's own `time`, `pid` and `hostname`,
-  goes to the first task that edits `helpers.ts` after FD-83's close (FD-78 and then FD-83 hold it). The re-run
-  counts as forced by a flake, not by load.
-- Ad-lead webhook minors (FD-146's review, for PM consult 57 to route): m1, the route's limit is one bucket per
-  address across every role, so a burst of one role's signed events from the mocks' address (a backlog `drain` after
-  an outage) can 429 another role's, and an ad lead held back past its retries is never texted (probe 5: 600 signed
-  `reviews` events, then an `ads` lead, 429); it conflicts with consult 56's "a platform's events keep their own
-  budget": key the limit by address and role, or accept and note. m2, a replayed signed request spends its role's
-  budget before the duplicate check (`webhooks.ts:104`, within the 5-minute signature window; not a regression; for
-  FD-89's list).
+- Log-check flake (gate 96's run 1): FD-147 bounds the three exposed checks (PM consult 57). **Open:** the wide fix,
+  `captureLogger().text()` (`server/test/helpers.ts:164`) without pino's own `time`, `pid` and `hostname`, goes to
+  the first task that edits `helpers.ts` after FD-83's close (FD-78 and then FD-83 hold it), else FD-89 (plan row 8).
 
 ## Needs you
 - [ ] 2026-11-13 · The model, decided by consultant consult 5: keep `google/gemini-3.1-flash-lite` on DeepInfra.
@@ -382,3 +382,8 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   plants run in chunked lock holds, topped up at M5's last merge; FD-83 in four parts at FD-78's close; FD-146 new
   (SEC): signed-only webhook role limit, strict events, one lead text a day; FD-78: recall sends follow supply, 400
   ms bound stands, Today's history_notice accepted, boot resumes an interrupted history; plan rows 1-16 (`bd75dae`).
+- 2026-11-13 23:42 · PM consult 57 (`.agents/PM/consult-57.md`): FD-143, FD-145, FD-146 as built (plan rows 1-3);
+  FD-147 (std, now) takes FD-145's m1, m3 and gate 96's log-check flake (3 checks narrowed; the helper's fix after
+  FD-83); gate 96's re-run flake-forced, not load; FD-145's m2 and FD-146's m1 (mocks only) accepted, FD-146's m2 to
+  FD-89; FD-78's review briefed, no review merge; FD-79 briefed in 2 parts; FD-102's brief to consult 58 (past reply
+  times, ads routing); plan rows 1-8 as `e2d5d51`.
