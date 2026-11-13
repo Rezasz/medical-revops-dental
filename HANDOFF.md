@@ -1,9 +1,11 @@
 ---
 status: active
-phase: FD · M7: FD-79 Part 1, FD-83 Part 2 and FD-102 Part 2 build; the M5 and M6 plants run
-next: FD-79 Part 1's hand-back; FD-83 Part 2's and FD-102 Part 2's; PM consult 59 (FD-102's Q1 and Q2) before FD-102 Part 3; the plants run's top-up; the user's go
+phase: FD · M7: FD-79, FD-83 and FD-102 Part 2s build; deployed to Dokploy2 (temporary hosts); the M5 and M6 plants run
+next: the three Part 2 hand-backs (FD-79's starts PM consult 59, its review brief); the plants run's top-up; a real domain when the user wants one
 tests: server 2996 | 3 todo · tests 20 · web 810 (full gate 99, 2026-11-14 00:09)
-updated: 2026-11-14 01:46 +04
+hosting: dokploy:medical-revops/medical-revops-hrltqo
+live: https://revops-app-27f2e4-91-107-180-92.traefik.me
+updated: 2026-11-14 01:53 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -30,24 +32,41 @@ its review.
   `50119b7` (server 2996 passed | 3 todo in 386 files, tests 20, web 810 in 105; 6 min 27 s). FD-78, the demo history
   generator, is merged. **Every M5 task is merged:** FD-143's squash `aa0fb07` is M5's last merge. M5's and M6's
   plants gate is the plants run (from 21:34 at `36c3874`), whose step 5 tops up at main's commit, `aa0fb07` or later,
-  when its run ends. **The deploy files are on main** (FD-140): the push and the deploy wait for the user (Needs
-  you); FD-140's review m2 (correct `.agents/FD-140/report.md`'s deploy notes after the keys step) and m3 (four
-  checks on the server after the deploy: the egress probe, the mocks' networks and port, Docker 28 or later, the
-  tunnel port) go with the deploy.
+  when its run ends. **The deploy files are on main** (FD-140) and deployed (next bullet).
+- **Deployed** (the user's go at 01:41; first deploy 01:48-01:49 of main `8b1b2d2`, pushed to `origin` with 393
+  commits): the staff app https://revops-app-27f2e4-91-107-180-92.traefik.me and the hosted site
+  https://revops-site-27f2e4-91-107-180-92.traefik.me (temporary traefik.me hosts; the user's real domain comes
+  later). Sign-in: owner `owner`, the password in Dokploy's Environment tab and in the git-ignored `.env.prod` (mode
+  600, also the copy of `SETTINGS_KEY`). Dokploy2 project `medical-revops` (`S_dZR0xhVjA8UZqx938sr`), compose
+  `D_Qt0RgmOOZFXeO5Vs66f` (`medical-revops-hrltqo`), GitHub source `main`, auto-deploy off: each later push and
+  deploy waits for the user's go. **Tested 01:49-01:56:** both containers healthy, 0 restarts, user `node`; http 301
+  to https; health 200; sign-in (wrong 401, owner 200, cookie Secure and HttpOnly); Today 200; the hosted site 200;
+  ports 14100, 3000 and 4100 closed from outside; inspect: the app on `dokploy-network` and `revops-internal` with no
+  host port, the mocks on `revops-internal` and `revops-tunnel` with 127.0.0.1:14100 only; one playground turn on the
+  real model (replied, `new_patient_intake`, 2977/167 tokens, 3.8 s; nothing sent); the demo history done at first
+  boot (91 days: 1192 conversations, 988 calls, 1431 workflow runs); browser shots of the sign-in, Today (desktop,
+  phone) and the site. **Open:** both hosts serve Traefik's self-signed certificate (traefik.me is not on the Public
+  Suffix List), so a desktop browser clicks through once, and the service worker, the installable app and push need a
+  real domain; FD-140's m3: the mocks' networks and loopback port verified by inspect, the egress probe and the
+  Docker version need the host (no SSH alias here); FD-140's m2 done (its deploy notes corrected); FD-88: the
+  README's Deploy section still describes Prima's project. IndexNow: not applicable (no real domain).
 - **Real-model budgets** (FD-36; the user ratified 120 for Part A and 250 for Part B): Part A has 51 left and Part B
   151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
   decide.
 - **In flight** (6 slots from 16:49, after two load-forced gate re-runs in an hour; at most 5 building agents, with a
-  load gate): FD-79 Part 1, FD-83 Part 2 and FD-102 Part 2 (3 building), and the M5 and M6 plants run: 4 of 6. Every
+  load gate): FD-79 Part 2, FD-83 Part 2 and FD-102 Part 2 (3 building), and the M5 and M6 plants run: 4 of 6. Every
   agent's heavy runs take the gate lock. The orchestrator runs no local tests while a gate holds the lock.
   - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
   - **FD-79** (M7, std; `task/fd-79` in `fd-79` from `50119b7`; `.agents/FD-79/brief.md`, PM consult 57): Reports,
-    live operations, in two parts, each an implementer · sonnet · high. **Part 1 from 00:11** (the server: migration
-    054, `contracts/reports.ts`, `reports/`, `touchPresence`, the access lines, the 90-day bound run; offline install
-    done) → `report-part1.md`. Part 2 (the chart kit, the `/reports` page, nav and route, shots on rig ports 3979,
-    4979 and 5979) at Part 1's hand-back, after main is merged in. It runs beside FD-83 and FD-102; shared files
-    (`nav.ts`, `routes.tsx`, `routes/index.ts`, `contracts.ts`, `access.ts`, `.gitattributes`) merge with the union
-    driver. Its review is briefed at Part 2's hand-back.
+    live operations, in two parts, each an implementer · sonnet · high. **Part 1 done 01:47** (`2189ed6`, 2 commits,
+    17 files +1570/-3; `report-part1.md`): typecheck, build, 270 tests in 27 files, the clock shift 36 in 6, cycles
+    as at base; the 90-day bound p95 137.4 ms against 400 ms (2136 episodes, 25 runs). Ten gaps it filled are for the
+    review (its report's "Gaps I filled"; the first, a `reopened` inside an open episode starting none, is the one it
+    flags). Main merged as `e022737` (docs only: no re-run). **Part 2 from 01:49** (the web) → `report-part2.md`.
+    Part 2 (the chart kit, the `/reports` page, nav and route, shots on rig ports 3979, 4979 and 5979) at Part 1's
+    hand-back, after main is merged in. It runs beside FD-83 and FD-102; shared files (`nav.ts`, `routes.tsx`,
+    `routes/index.ts`, `contracts.ts`, `access.ts`, `.gitattributes`) merge with the union driver. Its review is
+    briefed at Part 2's hand-back.
   - **FD-83** (M7, SEC; `task/fd-83` in `fd-83` from `50119b7`; `.agents/FD-83/brief.md`, PM consult 56): the
     integrations screen, and every LLM key in FD-11's encrypted store, in four parts on one branch, each a fresh gp ·
     opus · high: 1 keys and models (every call site and key reader; the old settings LLM surface removed; plants
@@ -80,18 +99,6 @@ its review.
     shots on rig ports 3902, 4902 and 5902. Its one shared file is the union `demo/history/parts.ts`. Never beside
     FD-85 or FD-87. Then one review (reviewer · sonnet · high, brief from a PM consult at Part 4's hand-back), at
     most one round.
-  - **The first deploy** (the user's go at 01:41; the orchestrator, in-session, from 01:46): push main to `origin`,
-    then Dokploy2 (v0.30.10, this host only, 9 other projects untouched): project `medical-revops`, one Compose
-    service from `Rezasz/medical-revops-dental` `main` (`./docker-compose.prod.yml`, GitHub provider SecondDokploy,
-    auto-deploy off, isolated deployments off, no Domains-tab entries). Hosts: `PUBLIC_HOST`
-    `revops-app-27f2e4-91-107-180-92.traefik.me`, `SITE_HOST` `revops-site-27f2e4-91-107-180-92.traefik.me`
-    (traefik.me is not on the Public Suffix List, so Let's Encrypt may refuse and Traefik serve its own certificate:
-    a browser warning, accepted by the user). Env per FD-140's notes, generated into the git-ignored `.env.prod`
-    (mode 600; the copy of `SETTINGS_KEY` and the owner's password) and sent to Dokploy's Environment tab; never
-    printed. Next: 1 push; 2 project and compose; 3 env; 4 `compose.deploy`, waiting on `deployment.allByCompose`; 5
-    tests (http to https, both certificates, health, the owner's sign-in and Today, the hosted site, the mocks' port
-    closed from outside, a browser shot); 6 FD-140's m3 host checks (egress probe, the mocks' networks, Docker 28+,
-    the tunnel) need SSH, which this machine has no alias for. IDs go here as they are made.
   - **The M5 and M6 plants run** (reviewer · sonnet · high, fresh; `.agents/M5/plants-run-brief.md`, PM consult 56)
     from 21:34 at `36c3874`: every committed plant (574 in 27 files) run on main in its own worktree `m5-plants`, in
     chunks of at most 8 under the lock with 20 s between holds; about 3 to 4 h → `.agents/M5/plants-report.md`.
