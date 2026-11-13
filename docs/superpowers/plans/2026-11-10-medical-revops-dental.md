@@ -337,6 +337,7 @@ FD-123, FD-124 and FD-125's contracts are their briefs (`.agents/FD-12x/brief.md
 | FD-75 | Content library, generation and approval | M5 | SEC | FD-66, FD-70 | 041 |
 | FD-76 | Content calendar and automations | M5 | std | FD-75 | 043 |
 | FD-77 | Mock social; connected accounts; comments and DMs to the inbox | M5 | SEC | FD-75 | 044 |
+| FD-134 | A crown candidate on every demo date (PM consult 48) | M5 | std | — | — |
 | FD-78 | Demo history generator: conversations, calls, workflows | M7 | std | FD-77 | 052 |
 | FD-102 | Demo history for Growth: website, ads, reputation, content | M7 | std | FD-78 | 053 |
 | FD-79 | Reports: live operations | M7 | std | FD-78 | 054 |
@@ -11040,6 +11041,11 @@ real model" part, and the orchestrator commits them. M3a and M4 close on it. At 
 - **Its report** gives the lines for a new "With the real model" part in `docs/demo-1.md` §8, and a rewrite of
   `docs/demo-2.md`'s. The orchestrator commits them after consult 47.
 
+**Added by PM consult 48** (`.agents/PM/consult-48.md`, rulings 3-8): the manual met 5 of 7 (A1, A2, A4, B2, B3).
+M3a closes on a rerun of moment 1 on the real model (`.agents/FD-129/rerun-m1-brief.md`; budget 24 of Part A's 61
+left) with an active patient. M4 closes on FD-134's merge and a night rerun judged on B1 (within Part B's 203 left).
+M6's milestone gate adds every plants file, run at the first lull or with M5's run.
+
 ### FD-130 · The night's recall rules answer recall texts only; day_close skips VA patients' visits
 
 **Risk:** std · **Depends on:** FD-48 · **Migration:** none · From FD-62's Q1 and FD-36 · manual (PM consult 40).
@@ -12699,8 +12705,12 @@ FD-4/FD-97 (`web/src/ui/`, tokens); FD-46's `editor.ts` for the reducer pattern.
   - its `max` is the field's cap from FD-67's schema, looked up by the server. An unknown field is 400 `bad_field`;
   - the 200 a practice day are counted in memory, so a restart resets them. Over the cap it is 429 `rewrite_limit`;
   - "a guarantee" in its tests is an FD-27 coverage promise.
-- **The theme** saves through `saveSiteTheme`, beside FD-67's `seedSiteTheme`. A pair below the readable
-  threshold is 400 `low_contrast`.
+- **The theme** saves through `saveSiteTheme`, beside FD-67's `seedSiteTheme`. Every `#rrggbb` pair saves: FD-67's
+  `themeCss` gives each colour black or white text of at least 4.5:1, so "a pair it cannot make readable" never
+  occurs, and there is no `low_contrast` code (PM consult 48). The dialog previews the result live.
+- **Versions** share one counter: a publish sets both numbers to `draft_version + 1`, so they can skip. The Versions
+  sheet labels each by its publish time and author.
+- **The pages list** reads `draft_changes` only when the draft differs from the published content (`pageSummaries`).
 - **The race test:** "two publishes at once" runs in two worker threads on one database file.
 
 ### FD-69 · Online booking (10-minute hold, reply YES), forms, embed, live-chat triggers
@@ -12881,8 +12891,10 @@ export function submitForm(deps: AppDeps, key: string, input: unknown, ctx: { ip
     {address}. Reply here if you need to change it.").
   - `needs_team` → FD-29's `hand_off` to front office with the summary "Online booking for {when} needs a check
     before it is booked." and reply `CHECKING` ("Thanks — a team member will confirm your visit by text shortly.").
-  - Time no longer allowed or Dentrix `conflict` → `taken`, reply `TAKEN` ("Sorry — that time was just taken. Reply
-    here and we'll find you another."). `unavailable` or `timeout` → `failed`, hand-off, reply `CHECKING`.
+  - Time no longer allowed → `taken`, reply `TAKEN` ("Sorry — that time was just taken. Reply here and we'll find
+    you another."). A Dentrix `conflict` is re-read with this hold excluded: still allowed → `needs_team`, as above;
+    no longer allowed → `taken` (PM consult 48, item 3a). `unavailable` or `timeout` → `failed`, hand-off, reply
+    `CHECKING`.
   - NO → `declined`, reply `RELEASED` ("No problem — we've released that time."). YES on a hold past `expires_at` →
     reply `EXPIRED` ("That hold has ended. Reply here and we'll find you a time, or book again on our website.").
   - Every text is fixed, en and es, passes `detectOutbound`, and goes as the responder's reply through FD-30.
@@ -13012,6 +13024,17 @@ FD-14 (`addEvent`, `addNote`, `updateConversation`); FD-16 (`gate/rules.ts`, `ga
   - its 30 minutes and 3 seconds read real time, while the hold's times read practice time.
 - **FD-67's minors:** m2 (the 404 page's beacon) and m4 (the directions link) go to the second part.
 
+**Added by PM consult 48** (`.agents/PM/consult-48-early.md`, `.agents/FD-69/part2-brief.md`).
+- **A refused write (3a, Part 1).** book_slot and reschedule_visit re-read a slot Dentrix refused with `conflict`:
+  taken now → today's `conflict`; still free → `not_allowed` with `NOT_BOOKABLE` ("The practice system would not
+  book this for this patient. Do not offer or book other times, do not say why, and never say a time was taken. Say
+  a team member will help them book, and hand off to the front office."). No new error code.
+- **D2 (Part 2).** find_slots answers `not_allowed` with `NOT_BOOKABLE` for a verified patient the mirror holds
+  `inactive`; other tiers are unchanged.
+- **FD-67's widget edge** (consult 47, ruling 1) stays an accepted edge, on FD-89's list: WIDGET_JS has no test
+  harness.
+- **The seed lines** wait for FD-71's squash in the branch; otherwise they move to Part 3.
+
 ### FD-71 · Review requests (no gating) and platforms
 
 **Risk:** std · **Depends on:** FD-70 · **Migration:** none (FD-44's workflow tables and the `settings` table)
@@ -13113,7 +13136,7 @@ export function setPlatformConnected(deps: AppDeps, key: ReviewPlatform, on: boo
   - Saving checks that each platform is connected with a `review_url` (400 `platform_unavailable`).
 - **The seed** (`review_requests`).
   - Name "Review requests", pattern `cadence`, kind `review`, `on_in_atlantic: false`.
-  - Banner: "Off: Doctible already sends review requests for this practice. Turn this on only after Doctible's are
+  - Banner: "Doctible already sends review requests for this practice. Turn this on only after Doctible's are
     switched off, so no patient gets two."
   - `audience` `{ key: 'visit_completed', params: { lookback_hours: 48, every_days: 180 } }`.
   - `exit_on` `['replied', 'review_left']`, `on_exhausted: null`, `daily_cap` 60.
@@ -14637,6 +14660,24 @@ export function platformChips(o: AdsOverview): { key: AdPlatform | 'all'; label:
 (`crm_appointments`); FD-61 (`leadNotBooked`); FD-66 (`CALL_OPENINGS`); FD-74 (`tabs.ts`); FD-17 (sim pages); FD-5
 (audit); FD-97 (`web/src/ui/`).
 
+### FD-134 · A crown candidate on every demo date (PM consult 48)
+
+**Risk:** std · **Depends on:** nothing running · **Migration:** none
+
+**Task.** The manual run's night had no crown question: the mock Dentrix draws treatment plans from a stream mixed
+with the date, and on 2026-11-13 (seed 20261110) no English patient had a proposed crown. `ensureCrownCandidate`
+(`server/src/mocks/dentrix/crown.ts`, pure) adds one proposed D2740 to one patient the night's crown rule can text
+(active, `en`, not VA, a deliverable number of their own, SMS allowed, not a recall member) when the generated data
+has none, and changes nothing otherwise. `seedDentrix` (`mocks/dentrix/module.ts`) stores its result. The
+generator and its tests stay as they are.
+
+**Acceptance tests** (`crown.test.ts`, the generator's real output, seed 20261110): › "every demo date has a patient
+the crown rule can text" (60 dates from 2026-11-01 and 2027-12-19, through the night's `dueReplies` at 20:15);
+› "2026-11-13 gets its crown from the guarantee"; › "a date that already has a candidate is left as generated";
+› "the guarantee is pure and the same on every call".
+
+**Brief:** `.agents/FD-134/brief.md`.
+
 ### FD-78 · Demo history generator: conversations, calls, workflows
 
 **Risk:** std · **Depends on:** FD-77 · **Migration:** `052_demo_history.sql`
@@ -15518,8 +15559,10 @@ export function logManualCall(deps: AppDeps, input: ManualCallInput, actor: { ki
     call, and two requests at once make one row.
 - **The write** is one transaction.
   - The thread is FD-16's `conversationFor` on `voice` with the patient's phone.
-  - The `calls` row has `source: 'manual'`, `handled_by: 'staff'`, the actor as `answered_by`, `ended_at = started_at
-    + duration`, and no transcript.
+  - The `calls` row has `source: 'manual'`, `handled_by: 'staff'`, `answered_by` from the direction and the outcome
+    (`desk` inbound or `person` outbound when answered, booked or rescheduled; `voicemail`; null for no answer:
+    `027_calls.sql`'s CHECK holds no staff id), the actor in `facts` as `logged_by`, `ended_at = started_at +
+    duration`, and no transcript. The call's end may not be after now (400 `invalid_time`) (PM consult 48).
   - Then `call_started` and `call_ended` events, with explicit `at`s at those times.
   - The note is an internal note by the staff member (FD-14's `addNote`).
   - It writes no `call_turn` messages, no summary by a model, and no `visit_booked`. Dentrix holds the booking.
@@ -15541,7 +15584,7 @@ export function logManualCall(deps: AppDeps, input: ManualCallInput, actor: { ki
   - › "owner 403; time, duration and patient checks";
   - › "audit and logs carry ids only".
 - web `logCall-model.test.ts` › "default times and validation messages".
-- **Manual:** the dialog and the Staff list, at 1280 and 390 px, light and dark, to `.agents/FD-84/screens/`.
+- **Manual:** the dialog and the Staff list, at 1280 and 390 px, light and dark, to `.agents/FD-103/screens/`.
 
 **File map.**
 - FD-64: `contracts/calls.ts`, `calls/routes.ts`, `calls/read.ts`, the `calls` schema.
@@ -15624,7 +15667,7 @@ export function lifecycle(db: Db, now: Date): LifecycleStageView[];
   - › "each seeded workflow maps to one stage; a stage with none on is not covered";
   - › "every seeded workflow key has a stage".
 - `lifecycleFlow.test.ts` (pure) › "nine nodes, the recall loop, chips and gaps, traffic from sends".
-- **Manual:** at 1280 and 390 px, light and dark, on history, to `.agents/FD-84/screens/`.
+- **Manual:** at 1280 and 390 px, light and dark, on history, to `.agents/FD-104/screens/`.
 
 **File map.**
 - FD-44: `contracts/workflows.ts`, `listWorkflows`, `cadenceLive`, `workflowSummary`, `AudienceDef`.
@@ -16113,7 +16156,7 @@ export function startComparison(deps: AppDeps, suiteId: number, a: ModelChoice, 
   - › "the two runs share the hourly limit and run one at a time";
   - › "a stopped first run leaves the second unstarted".
 - web `compare-model.test.ts` › "header figures and the better side; rows pair by case".
-- **Manual:** a comparison with one differing case, at 1280 and 390 px, light and dark, to `.agents/FD-84/screens/`.
+- **Manual:** a comparison with one differing case, at 1280 and 390 px, light and dark, to `.agents/FD-105/screens/`.
 
 **File map.**
 - FD-42: `suites/` (`runner.ts`, `store.ts`, `routes.ts`), `contracts/suites.ts`, `features/suites/`.
