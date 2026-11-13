@@ -16161,7 +16161,10 @@ exists, in `server/src/reports/kpis/`.
 
 The charts use FD-79's kit (`recharts`, already a dependency). FD-80 is `Sparkline`'s first consumer, and adds its
 test `web/src/ui/charts/Sparkline.dom.test.tsx`: no values draw no line, one value a dot, a flat series sits at mid
-height, and `label` is the accessible name (PM consult 59, from FD-79's Part 2).
+height, and `label` is the accessible name (PM consult 59, from FD-79's Part 2). It also brings `TrafficChart`'s
+after-hours bars (`--series-2` at 0.35 opacity, nearly invisible in dark mode) to at least 3:1 against `--surface`
+in light and dark, blended over it, checked in `palette.test.ts`, and still distinct from the office bars (FD-79's
+review m3; PM consult 59).
 
 **Files.**
 - Create:
@@ -18053,14 +18056,16 @@ FD-105 · **Migration:** —
   checked against the checklist below, with bounds.
 - What fails is fixed here when it is CSS, a token or a class name. Anything else is filed against the task that owns
   it.
-- It also closes five follow-ups:
+- It also closes six follow-ups:
   - FD-97's N1: `brand.test.ts` skips a whole rule whose selector ends in `svg`;
   - FD-92's review: `styles.css` still holds the leads core's CSS, and `.topbar-inline` is unused and unstyled;
   - the FD-4 drawer and theme hooks have no automated check;
   - FD-78's review m3: in `web/src/features/today/model.ts`, `todayNotice` sits between `demoStrip`'s doc comment
     and `demoStrip` (PM consult 58);
   - FD-79's Part 2: a guard against global class collisions. The reports page's first `rep-` classes collided with
-    `daily-reports.css`, and it now uses `rpt-` (PM consult 59).
+    `daily-reports.css`, and it now uses `rpt-` (PM consult 59);
+  - FD-79's review m4: the reports page's empty state, "No conversations in this range.", sits at the top of a tall
+    card (PM consult 59).
 
 **Files.**
 - Create:
@@ -18889,3 +18894,5 @@ Cross-task facts found while writing the contracts above; each goes into the nam
 - FD-89 (PM consult 59), from FD-79's Part 2: the inbox has no filter for "waiting on a person" or "pending
   approval", so the reports page's Open, Unattended and Pending approval tiles open the patient inbox, whose count
   can differ from the tile's. A filter for each, and the tiles' links to them.
+- FD-89 (PM consult 59), from FD-79's review: `web/src/lib/usePolling.ts` has no test. Its interval and its
+  hidden-tab pause serve 17 files on main, and the reports page's 15 s and 60 s refreshes.
