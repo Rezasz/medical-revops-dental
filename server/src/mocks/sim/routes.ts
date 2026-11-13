@@ -11,6 +11,7 @@ import { listMockMessages, simulateInboundEmail, simulateInboundSms } from '../m
 import { bookDay } from './book.js';
 import { BOOK_PAGE } from './bookPage.js';
 import { SIM_PAGE } from './page.js';
+import { registerSimVoice } from './voiceRoutes.js';
 
 // The two pages the demo is driven from (spec 6.2): the patient simulator and the Dentrix appointment book. The pages
 // carry no secret; every call they make to /sim/api needs the simulator token, which the person types once.
@@ -72,6 +73,7 @@ export const simModule: MockModule = {
   register(app, ctx) {
     app.get('/sim', async (_req, reply) => sendPage(reply, SIM_PAGE));
     app.get('/sim/book', async (_req, reply) => sendPage(reply, BOOK_PAGE));
+    registerSimVoice(app, ctx);
 
     // The token check is an onRequest hook of this scope, so it covers /sim/api only and runs before a body is parsed.
     void app.register(

@@ -248,7 +248,7 @@ function time12(hhmm) {
 
 export interface PageParts {
   title: string;
-  active: 'sim' | 'book';
+  active: 'sim' | 'book' | 'call';
   css: string;
   body: string;
   script: string;
@@ -271,7 +271,7 @@ export function shell(parts: PageParts): string {
 <body>
 <header class="top">
   <div class="brand">Medical RevOps<small>Atlantic Dental demo</small></div>
-  <nav class="nav" aria-label="Demo pages">${link('/sim', 'sim', 'Patient simulator')}${link('/sim/book', 'book', 'Dentrix appointment book')}</nav>
+  <nav class="nav" aria-label="Demo pages">${link('/sim', 'sim', 'Patient simulator')}${link('/sim/book', 'book', 'Dentrix appointment book')}${link('/sim/call', 'call', 'Calls')}</nav>
   <div class="demo">Fictional patients only</div>
 </header>
 ${parts.body}
@@ -467,6 +467,7 @@ function choose(patient) {
   state.custom = false;
   state.channel = patient.phone ? 'sms' : 'email';
   state.fillSubject = state.channel === 'email';
+  $('subject').value = ''; /* the last patient's subject is not this one's */
   highlight();
   resetThread();
 }
