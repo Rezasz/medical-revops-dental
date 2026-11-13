@@ -175,6 +175,10 @@ FD-27). Implementers write it but never run it; the reviewer runs it in a throwa
 - Return the final report as text: branch and worktree path, commits (`git log --oneline <base>..HEAD`), files
   changed, tests added (names) with red-then-green evidence, gate summary lines with counts, decisions you made,
   anything left undone, and anything that surprised you.
+- **The deploy files** (PM consult 54, once FD-140 is on the task's base). An env key the task adds goes into
+  `.env.example`, blank, with a comment naming its reader and its demo value. A mock module's token or secret also goes
+  into the mocks' `environment` in both compose files, as `${NAME:?NAME is required}` when the mocks refuse to boot
+  without it. `server/src/deploy.test.ts` enforces both.
 
 ## Orchestration (for the orchestrating session)
 
@@ -15063,7 +15067,9 @@ export function plainReply(text: string): string;
 - **What changes.**
   - A line that starts, after any spaces or tabs, with `*` and then spaces or tabs starts with `- ` instead, its
     indentation dropped.
-  - `**` + text + `**` on one line, with no space just inside either mark, becomes the text.
+  - `**` + text + `**` on one line, with no space just inside either mark, becomes the text. Pairs are taken from the
+    left, shortest first, and a mark with a space before it cannot close one: `***a***` becomes `*a*`, and
+    `**a **b** c**` becomes `a **b c**` (PM consult 54, as built).
 - **Nothing else changes:** no word, order or line break. Not a numbered list, a `- ` line, a single `*` or `_`, `__`,
   `#`, a link, a URL, an email address, a phone number or an emoji. Not the slot labels. No fixed text (say,
   completion, code, the cards, the 911, the greeting, the screening's questions, `draft_ack`, `fallback_ack`). No
@@ -15213,23 +15219,43 @@ go. Brief: `.agents/FD-140/brief.md`.
   Every other key comes from `.env`.
 - The mocks get no `env_file`, so no app secret reaches their container. Their `environment` lists their own keys
   only.
-- The image creates `/data` and `/mocks-data`, owned by `node`. Both services run as `node`.
+- The image creates `/data` and `/mocks-data`, owned by `node`, and has no `VOLUME` line: compose mounts a named
+  volume on each, and a `VOLUME` would give the mocks a stray anonymous one (FD-140's deviation 2). Both services run
+  as `node`.
+- The mocks join `revops-internal` (`internal: true`) and `revops-tunnel`, a bridge with IP masquerade off that holds
+  the mocks alone. Docker publishes no port for a container on internal networks only, and the loopback tunnel port
+  needs one (FD-140's deviation 1; PM consult 54 accepts it if the SEC review's egress probe shows the mocks reach no
+  outside host).
 - `.env.example`: every value blank, each comment with its demo value and its reader, and the compose-only keys
-  `PUBLIC_HOST`, `CERT_RESOLVER` and `MOCKS_TUNNEL_PORT`, blank.
+  `PUBLIC_HOST`, `CERT_RESOLVER` and `MOCKS_TUNNEL_PORT`, blank. Two values stay as main ships them,
+  `DATA_MODE=fictional` and `INSTALL_PROFILE=atlantic`: they are not secrets, and `env.test.ts` pins them so a copy of
+  the example boots this install (PM consult 54).
 - The local compose publishes only `127.0.0.1:3000` and `127.0.0.1:4100`.
 - No README change: FD-88 rewrites it.
+- **Keys from main** (PM consult 54). A key added on main after FD-140's base goes into these files on FD-140's
+  branch before its review: FD-77's `MOCK_SOCIAL_TOKEN` and `MOCK_SOCIAL_WEBHOOK_SECRET` join both compose files'
+  mocks `environment`. After FD-140's merge, each task adds its own keys (Conventions, "The deploy files"): FD-73's
+  ads keys and FD-78's `DEMO_HISTORY` keys are the two known.
 
 **Acceptance tests.**
-- `deploy.test.ts`, red first: › "every app env key is in .env.example"; › "every mocks key is in .env.example and in
-  the mocks service's environment"; › "every .env.example key is read by the app or the mocks, apart from the three
-  compose keys"; › "every value in .env.example is blank"; › "the mocks service's environment names no app-only key,
-  and the mocks have no env_file"; › "compose: the mocks have no labels and no non-loopback port; the app publishes no
-  port"; › "compose: both host routers require their host, and the topology is pinned".
+- `deploy.test.ts`, red first:
+  - › "every app env key is in .env.example";
+  - › "every mocks key is in .env.example and in the mocks service's environment";
+  - › "every .env.example key is read by the app or the mocks, apart from the three compose keys";
+  - › "every value in .env.example is blank, apart from DATA_MODE and INSTALL_PROFILE" (PM consult 54);
+  - › "the mocks service's environment names no app-only key, and the mocks have no env_file";
+  - › "compose: the mocks have no labels and no non-loopback port; the app publishes no port";
+  - › "compose: both host routers require their host, and the topology is pinned";
+  - › "the image runs as node on the tested Node, and its build context leaves out secrets and workspace state" (PM
+    consult 54). On exact lines: the Dockerfile's two `FROM` lines, the runtime `chown` before the last `USER`, which
+    is `node`, no `VOLUME`, and `.dockerignore`'s `**/.env*`, `!.env.example`, `.git`, `.agents`, `.claude`,
+    `**/data` and `**/*.sqlite*`.
 - `docker compose config` passes for both files, and fails without either host.
 - A local image build and smoke run: both services healthy, the app reaches the mocks by name, the first CRM sync
   reaches mock Dentrix, the data volume survives a `down` and `up`, and both services run as `node`. Then a full
   teardown.
-- **Plants:** the SEC review's, at most 5, about 1 in 5 held out.
+- **Plants:** the SEC review's, at most 5, about 1 in 5 held out. Its first, an app secret in the mocks'
+  `environment`, is committed as `plants/deploy.plants.json` at the close (PM consult 54).
 
 ### FD-141 · Campaign tabs' tests: a stale chat read, and the staff rule in the actions and compact views
 
@@ -15291,7 +15317,12 @@ FD-102.
   - `.env.example`: the two keys, blank, each with its demo value in a comment, in the same commit (PM consult 53:
     FD-140's `deploy.test.ts` requires every env key there);
   - `server/test/access.ts`;
-  - `.gitattributes`: `server/src/demo/history/parts.ts merge=union`.
+  - `.gitattributes`: `server/src/demo/history/parts.ts merge=union`;
+  - `server/test/helpers.ts`: `testEnv`'s two keys (PM consult 54);
+  - `server/src/demo/history/schema.test.ts` (new), for 052 (PM consult 54);
+  - `assistant/engine.test.ts`: the `assistantBookings` helper only, after FD-137's squash. It counts only the bookings
+    a test made, since stream 78 marks some mirror bookings as the assistant's (PM consult 54);
+  - `README.md`'s env table: `DEMO_HISTORY` and `DEMO_HISTORY_SEED`, in Part 4 (PM consult 54).
 
 **Schema** (052).
 - Add `demo INTEGER NOT NULL DEFAULT 0 CHECK (demo IN (0, 1))` to `conversations`, `calls`, `workflow_runs`,
@@ -15319,7 +15350,8 @@ export function deriveSeed(...parts: (number | string)[]): number;
 export interface HistoryBooking { appointment_id: string; patient_id: string; booked_by: 'assistant' | 'online';
   created_at: IsoTime; date: LocalDate; start: LocalTime; type: AppointmentType }
 export interface HistoryContext { seed: number; anchor: Date; from: LocalDate; to: LocalDate; profile: PracticeProfile;
-  patients: { id: string; first_name: string; phone: string | null; email: string | null; lang: 'en' | 'es' }[];
+  patients: { id: string; first_name: string; phone: string | null; email: string | null; lang: 'en' | 'es';
+    contact: { sms: boolean; email: boolean } }[];   // PM consult 54: false on a channel the live app could not use
   bookings: HistoryBooking[]; freeNumbers: string[]; takenAddresses: ReadonlySet<string>;
   teams: { key: string; staff_ids: number[] }[]; scenarios: { key: string; policy: Policy; team_key: string | null }[];
   workflows: { id: number; key: string; kind: CadenceKind | null; version: number }[] }
@@ -15382,6 +15414,14 @@ export function DemoDataNote(p: { notice: DemoNotice | null }): JSX.Element | nu
     - Every run ends `completed` or `exited`, with `audience_ref` `demo:<n>`, so it never meets a live enrolment.
   - **Fills and callbacks.** Two fills a week, 60 % filled through offers. Billing handoffs get a callback, done on the
     next open day.
+  - **Opt-outs** (PM consult 54). No planned text or email reaches a patient on a channel the live app could not use.
+    - `contact.sms` is true only when the CRM's `contact_sms` is on, the phone is valid, and `channel_opt_outs` holds
+      no `sms` row for it. `contact.email` is the same, with `contact_email` and `email`.
+    - That covers a workflow send and both sides of an episode. Such a patient's episode takes another channel, or
+      another patient is picked, and a `wf:recall` booking needs its recall send on an allowed channel.
+    - `freeNumbers` leaves out every opted-out address.
+    - The live rules are the gate's refusal of an opted-out address (`gate/gate.ts`) and the workflows' use of a
+      channel only with its flag on (`workflows/runs.ts`).
 - **How it writes.**
   - Each day's actions are sorted by time. Each runs in `atPracticeTime(action.at, …)` through FD-14's core
     (`openPatientConversation`, `recordInbound`, `recordOutbound` delivered, `addDraft`/`settleDraft`,
@@ -15433,7 +15473,10 @@ export function DemoDataNote(p: { notice: DemoNotice | null }): JSX.Element | nu
 - `lib/random.test.ts` › "the moved generator draws as before".
 - `generate.test.ts` › "stream 78: about 35 % assistant and 5 % online among the last 91 days' bookings, at believable
   times, deterministic".
+- `context.test.ts` › "a channel is off for a patient whose contact flag is off or whose address opted out" (PM
+  consult 54).
 - Planners (pure):
+  - › "no planned message goes out on a channel that is off for its patient" (PM consult 54);
   - › "volumes and shares inside their bounds";
   - › "everything resolved except up to 12 recent assistant threads with no promise";
   - › "one episode per thread, two days apart";
