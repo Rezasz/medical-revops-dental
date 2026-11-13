@@ -4,6 +4,19 @@ Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Ne
 
 ## Open in this archive
 Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decisions, 2026-11-12 05:12):
+- From HANDOFF's Follow-ups (moved here 2026-11-13 05:33), PM consults 36-39's routes: The server needs an LLM
+  provider key to boot (`env.ts` L96-98), so the no-key states are reached only by switching the stored provider:
+  FD-88 decides it with you, else FD-89; FD-62 reports how its runbook gets there. FD-63's m1 and m4: the next task
+  that edits `mocks/voice/scripts.test.ts` or `calls.test.ts`, else FD-89; m2 is information; m3 is FD-64's decision
+  4 (PM consult 39). FD-60's M1 (its `hand_off` half in scope), M2 (a structured `waiting` count with a neutral tone,
+  with the unprobed "0 offers sent"), M4 and M5: FD-89; M3 is accepted as built; FD-89 probes that a failed card
+  shows the gate's reason. FD-62's runbook carries M2 as its decision 18 (PM consult 39). FD-128's review m1-m4
+  (`.agents/FD-128/review.md`): m1, a 409 window before a ringing outbound call can be answered: the next task that
+  edits `mocks/voice/calls.ts`, else FD-89; m2-m4, the page's wording and an empty script choice: FD-89. FD-17's
+  re-review minor 1 is done in FD-128 (decision 6) and lands with its merge.
+- From HANDOFF's Follow-ups (moved here 2026-11-13 05:05): FD-127's review M1-M2 (a pure width update in
+  `panel-model.ts`, with a node test): the next task that edits `AskPalette.tsx` or `panel-model.ts`, else FD-89; M3
+  (a chip under the panel's edge): FD-86, else FD-89 (PM consult 38).
 - From HANDOFF's Follow-ups (moved here 2026-11-13 04:50), PM consults 36-37's routes: FD-125's F2 (one label query
   per patient): the next task that edits `crm/exceptionLabels.ts` or `crm/queries.ts`, else FD-89. FD-122's F3 (a
   `pushLine` that throws is not logged): the next task that edits `today/reports.ts`, else FD-89. FD-52's treatment
@@ -47,6 +60,15 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
 - Reviews of FD-5, FD-6, FD-12, FD-17, FD-23, FD-53 and FD-90, the mocks' secrets, audit budgets, PMS id checks
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
+
+## Moved 2026-11-13 05:33
+
+- 2026-11-13 04:45 · PM consult 39 (`.agents/PM/consult-39.md`; full line: archive, "Moved 2026-11-13 04:50"): M6
+  starts early. FD-64 (SEC) and FD-128 start from FD-63's approved tip `86ac998` with main merged in, beside FD-62,
+  and close after FD-63's squash. While FD-64 runs it owns `services.ts` and `env.ts`, and FD-62's wiring fix stays
+  in `main.ts`. FD-62's decision 18 carries FD-60's M2 into its runbook. Consult 40 runs on FD-36's live-run
+  findings.
+- 2026-11-13 05:30 · PM consult 40 (`.agents/PM/consult-40.md`): FD-36's real-model findings. M3a and M4 stay open until FD-129 · manual, a real-model rerun after FD-129 and FD-130. FD-129 (SEC; draft `.agents/FD-129/contract-draft.md`; brief at consult 41; starts at FD-64's approval): emergency flag per spec §11, a known writer, one language, slot code, empty final round. FD-130 (std, now): night recall rules answer recall texts; day_close skips VA visits. FD-62's run goes on under its amendment; its review starts at hand-back. Consultant: keep the model, ratify the emergency flag.
 
 ## Moved 2026-11-13 04:50
 
