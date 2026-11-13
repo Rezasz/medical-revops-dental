@@ -278,4 +278,6 @@ export const ANY_USER: readonly ApiRoute[] = [
   'GET /api/ads/overview',
   'GET /api/demo/history',
   'GET /api/demo/notice',
+  'GET /api/reports/live/now',
+  'GET /api/reports/live',
 ];

@@ -22,6 +22,8 @@ import { WorkflowPage } from '../features/workflows/WorkflowPage';
 import { WebsitePage } from '../features/website';
 import { ContentPage } from '../features/content';
 import { CampaignsPage } from '../features/campaigns';
+import { Spinner } from '../ui';
+const ReportsPage = lazy(() => import('../features/reports').then((m) => ({ default: m.ReportsPage })));
 
 export interface RouteDef {
   pattern: string;
@@ -64,6 +66,7 @@ export const ADMIN_ROUTES: RouteDef[] = [
   { pattern: '/content/:tab', title: 'Content', render: (p) => <ContentPage tab={p.tab ?? ''} /> },
   { pattern: '/campaigns', title: 'Campaigns', render: () => <CampaignsPage /> },
   { pattern: '/campaigns/:tab', title: 'Campaigns', render: (p) => <CampaignsPage tab={p.tab ?? ''} /> },
+  { pattern: '/reports', title: 'Reports', render: () => <Suspense fallback={<Spinner />}><ReportsPage /></Suspense> },
 ];
 
 export const STAFF_ROUTES: RouteDef[] = [
@@ -92,4 +95,5 @@ export const STAFF_ROUTES: RouteDef[] = [
   { pattern: '/content/:tab', title: 'Content', render: (p) => <ContentPage tab={p.tab ?? ''} /> },
   { pattern: '/campaigns', title: 'Campaigns', render: () => <CampaignsPage /> },
   { pattern: '/campaigns/:tab', title: 'Campaigns', render: (p) => <CampaignsPage tab={p.tab ?? ''} /> },
+  { pattern: '/reports', title: 'Reports', render: () => <Suspense fallback={<Spinner />}><ReportsPage /></Suspense> },
 ];

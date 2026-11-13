@@ -10,6 +10,7 @@ const ADMIN_NAV = [
   'workspace /calls',
   'workspace /workflows',
   'workspace /patients',
+  'workspace /reports',
   'workspace /assistant',
   'growth /website',
   'growth /reputation',
@@ -33,6 +34,7 @@ const STAFF_NAV = [
   'workspace /calls',
   'workspace /workflows',
   'workspace /patients',
+  'workspace /reports',
   'workspace /assistant',
   'growth /website',
   'growth /reputation',
@@ -62,7 +64,7 @@ describe('navigation', () => {
     // Today leads Workspace for both roles; the Inbox is the one item that carries the waiting count.
     for (const role of ['admin', 'staff'] as const) expect(navFor(role)[0]?.items[0]?.path, role).toBe('/today');
     expect(NAV_ITEMS.filter((i) => i.badge).map((i) => i.path)).toEqual(['/inbox']);
-    for (const gone of ['/leads', '/my-leads', '/reports', '/playbooks']) {
+    for (const gone of ['/leads', '/my-leads', '/playbooks']) {
       expect(NAV_ITEMS.map((i) => i.path), gone).not.toContain(gone);
     }
   });

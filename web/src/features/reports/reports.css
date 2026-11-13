@@ -1,0 +1,499 @@
+/* The Reports page (plan FD-79). Colours and type come from the tokens in styles.css and nothing else, so light and dark follow
+   the theme. Phones (below 768px) get the tiles two by two, the chart at full width, the online list under it and the
+   Handled by table as cards; from 768px the chart takes two thirds and who is online one third. Under prefers-reduced-motion
+   the live dot holds still. */
+
+.reports {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ───────── the header ───────── */
+
+.rpt-head {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rpt-head__text {
+  min-width: 0;
+}
+.rpt-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+.rpt-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.rpt-title__accent {
+  color: var(--accent-text);
+}
+.rpt-tabs {
+  max-width: 420px;
+}
+
+/* ───────── the live dot ───────── */
+
+.rpt-livedot {
+  position: relative;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--success);
+}
+.rpt-livedot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--success);
+  animation: rpt-pulse 1.8s ease-out infinite;
+}
+@keyframes rpt-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  to {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rpt-livedot::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+.rpt-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+/* ───────── the range ───────── */
+
+.rpt-range {
+  position: relative;
+  max-width: 100%;
+}
+.rpt-range__pop {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(280px, 100%);
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.rpt-range__problem {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--danger);
+}
+.rpt-range__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ───────── the live area ───────── */
+
+.rpt-live {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.rpt-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.rpt-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  text-decoration: none;
+}
+.rpt-tile:hover {
+  border-color: var(--accent-text);
+}
+.rpt-tile:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.rpt-tile__label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.rpt-tile__value {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.rpt-tile__chip {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--danger-50);
+  color: var(--danger);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+.rpt-tile--hero {
+  background: var(--brand-gradient);
+  border-color: transparent;
+  color: var(--on-accent);
+}
+.rpt-tile--hero .rpt-tile__label {
+  color: var(--on-accent);
+  opacity: 0.9;
+}
+.rpt-tile--hero:hover {
+  border-color: transparent;
+  filter: brightness(1.06);
+}
+
+.rpt-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+/* ───────── the cards ───────── */
+
+.rpt-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.rpt-card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rpt-card__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.rpt-card__meta,
+.rpt-muted {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+/* ───────── traffic by hour ───────── */
+
+.rpt-chart {
+  min-width: 0;
+}
+.rpt-peak {
+  align-self: flex-start;
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-50);
+  color: var(--accent-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.rpt-callout {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-2-50);
+  color: var(--accent-2-text);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+/* ───────── who is online ───────── */
+
+.rpt-people {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 340px;
+  overflow-y: auto;
+}
+@media (min-width: 768px) {
+  /* Beside the chart the list takes the card's height, whatever the chart's, and scrolls inside it. */
+  .rpt-people {
+    flex: 1 1 0;
+    min-height: 180px;
+    max-height: none;
+  }
+}
+.rpt-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.rpt-person:last-child {
+  border-bottom: 0;
+}
+.rpt-ring {
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  border-radius: 50%;
+  border: 2px solid var(--muted);
+}
+.rpt-ring--online {
+  border-color: var(--success);
+}
+.rpt-ring--away {
+  border-color: var(--warning);
+}
+.rpt-person__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.rpt-person__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rpt-person__sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.rpt-state {
+  flex: none;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.rpt-state--online {
+  color: var(--success);
+}
+.rpt-state--away {
+  color: var(--warning);
+}
+
+/* ───────── handled by ───────── */
+
+.rpt-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.rpt-table th,
+.rpt-table td {
+  padding: 12px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  vertical-align: middle;
+}
+.rpt-table tbody tr:last-child th,
+.rpt-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.rpt-table thead th {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.rpt-table__who {
+  font-weight: 700;
+}
+.rpt-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rpt-mark {
+  flex: none;
+}
+.rpt-mark--assistant {
+  color: var(--accent-text);
+}
+.rpt-dotmark {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.rpt-conv {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.rpt-conv__n {
+  min-width: 3ch;
+  font-variant-numeric: tabular-nums;
+}
+.rpt-bar {
+  flex: 1;
+  min-width: 40px;
+  max-width: 120px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.rpt-bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+}
+.rpt-kept {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent-2-text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.rpt-kept__track {
+  stroke: var(--border);
+}
+.rpt-kept__arc {
+  stroke: var(--accent-2);
+}
+
+@media (min-width: 768px) {
+  .rpt-head {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+  .rpt-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .rpt-grid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+/* The table as cards: each row a card, each cell its label and value. */
+@media (max-width: 767.98px) {
+  .rpt-title {
+    font-size: 1.6rem;
+  }
+  .rpt-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .rpt-table,
+  .rpt-table tbody,
+  .rpt-table tr,
+  .rpt-table td,
+  .rpt-table th {
+    display: block;
+  }
+  .rpt-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .rpt-table tr {
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+  }
+  .rpt-table th,
+  .rpt-table td {
+    padding: 6px 0;
+    border-bottom: 0;
+  }
+  .rpt-table__who {
+    font-size: 1rem;
+  }
+  .rpt-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .rpt-table td::before {
+    content: attr(data-label);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .rpt-conv {
+    flex: 1;
+    justify-content: flex-end;
+  }
+  .rpt-bar {
+    max-width: none;
+  }
+  /* Five options fit a 390px screen. */
+  .rpt-range .segmented button {
+    min-height: 36px;
+    padding: 6px 4px;
+    font-size: 0.82rem;
+  }
+}

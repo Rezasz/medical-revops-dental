@@ -13,6 +13,7 @@ import { Phone } from 'lucide-react';
 import { Globe } from 'lucide-react';
 import { Star } from 'lucide-react';
 import { Megaphone } from 'lucide-react';
+import { Activity } from 'lucide-react';
 import type { SessionUser } from '@contracts';
 
 export type NavRole = 'admin' | 'staff';
@@ -47,6 +48,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/calls', label: 'Calls', icon: Phone, section: 'workspace', roles: ['admin', 'staff'] },
   { path: '/workflows', label: 'Workflows', icon: Waypoints, section: 'workspace', roles: ['admin', 'staff'] },
   { path: '/patients', label: 'Patients', icon: Contact, section: 'workspace', roles: ['admin', 'staff'] },
+  { path: '/reports', label: 'Reports', icon: Activity, section: 'workspace', roles: ['admin', 'staff'] },
   { path: '/assistant', label: 'Ask AI', icon: Sparkles, section: 'workspace', roles: ['admin', 'staff'] },
   { path: '/website', label: 'Website', icon: Globe, section: 'growth', roles: ['admin', 'staff'] },
   { path: '/assistant/setup', label: 'Setup', icon: SlidersHorizontal, section: 'assistant', roles: ['admin', 'staff'] },

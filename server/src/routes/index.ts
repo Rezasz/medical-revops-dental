@@ -50,6 +50,7 @@ import { visibilityRoutes } from '../visibility/routes.js';
 import { siteEditorRoutes } from '../site/editorRoutes.js';
 import { adsRoutes } from '../ads/routes.js';
 import { socialRoutes } from '../social/routes.js';
+import { reportsRoutes } from '../reports/routes.js';
 
 export type RouteModule = (app: FastifyInstance, deps: AppDeps) => Promise<void>;
 
@@ -105,4 +106,5 @@ export const ROUTE_MODULES: readonly RouteModule[] = [
   contentAutomationRoutes,
   visibilityRoutes,
   adsRoutes,
+  reportsRoutes,
 ];

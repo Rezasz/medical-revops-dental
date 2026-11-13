@@ -3,6 +3,7 @@ import type { SessionUser } from '../contracts.js';
 import { realNowMs } from '../lib/clock.js';
 import type { AppDeps } from '../deps.js';
 import { holdForPasswordChange } from '../http.js';
+import { touchPresence } from '../reports/presence.js';
 import { ADMIN_SESSION_MS, sessionIdFrom } from './sessions.js';
 
 /** A sessions row as a user: `admin` rows are the owner; `agent` rows are a staff member with their current role. */
@@ -59,6 +60,8 @@ export async function registerAuth(app: FastifyInstance, deps: AppDeps): Promise
     }
     req.user = sessionUserOf(row);
     req.passwordMustChange = req.user?.kind === 'staff' && row.must_change === 1;
+    // Who is online (FD-79): a staff member's request, in real time. Never the owner, who has no staff row.
+    if (req.user?.kind === 'staff') touchPresence(req.user.staff_id, now);
   });
   app.addHook('onRequest', holdForPasswordChange);
 }

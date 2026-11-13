@@ -69,6 +69,13 @@
   --warning-50: #fdf1de;
   --success: #17784a;
   --success-50: #e3f2ea;
+  /* Chart series (ui/charts/palette.ts); 1 and 2 start from --accent and --accent-2. */
+  --series-1: #1d5fd6;
+  --series-2: #0b7f99;
+  --series-3: #b45309;
+  --series-4: #7c3aed;
+  --series-5: #2f855a;
+  --series-6: #c2255c;
   --focus: #1d5fd6;
   --overlay: rgba(15, 23, 42, 0.45);
   /* A QR code needs a light quiet zone in both themes. */
@@ -106,6 +113,13 @@
   --warning-50: #2c2111;
   --success: #4cc38a;
   --success-50: #11291d;
+  /* Chart series, lighter where the dark surface needs it (not a flip of the light list). */
+  --series-1: #1d5fd6;
+  --series-2: #0b7f99;
+  --series-3: #e3a24d;
+  --series-4: #a78bfa;
+  --series-5: #4cc38a;
+  --series-6: #f06292;
   --focus: #6b9bff;
   --overlay: rgba(0, 0, 0, 0.6);
   --qr-ground: #ffffff;
@@ -135,6 +149,13 @@
     --warning-50: #2c2111;
     --success: #4cc38a;
     --success-50: #11291d;
+    /* Chart series: the same values as the dark block above. */
+    --series-1: #1d5fd6;
+    --series-2: #0b7f99;
+    --series-3: #e3a24d;
+    --series-4: #a78bfa;
+    --series-5: #4cc38a;
+    --series-6: #f06292;
     --focus: #6b9bff;
     --overlay: rgba(0, 0, 0, 0.6);
     --qr-ground: #ffffff;
