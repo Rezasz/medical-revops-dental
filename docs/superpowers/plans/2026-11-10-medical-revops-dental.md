@@ -316,6 +316,7 @@ FD-123, FD-124 and FD-125's contracts are their briefs (`.agents/FD-12x/brief.md
 | FD-130 | The night's recall rules answer recall texts only; day_close skips VA patients' visits (PM consult 40) | M4 | std | FD-48 | — |
 | FD-131 | A pause that runs out never settles an unanswered hand-off (PM consult 41) | M4 | std | FD-114 | — |
 | FD-132 | A caller verifies on a call in every scenario (FD-64's gap; PM consult 43) | M6 | SEC | FD-129, FD-66 (it starts after both merge) | — |
+| FD-133 | The Runs tab names a call step's call (FD-66's review minors 1 and 4; PM consult 44) | M6 | std | FD-66 | — |
 | FD-59 | ⌘K assistant: search and answers | M4 | std | FD-58, FD-51 | — |
 | FD-60 | ⌘K proposals that run only after OK | M4 | SEC | FD-59, FD-121, FD-126 | 026 |
 | FD-61 | Reactivation, no-show and speed-to-lead workflows | M4 | std | FD-47 | — |
@@ -10983,6 +10984,17 @@ real model" part, and the orchestrator commits them. M3a and M4 close on it. At 
   - `redFlagQuestion` has no window (1a's design; follow-up to FD-89);
   - the probe's row bounds (the 80 held).
 
+**Added by PM consult 44** (`.agents/PM/consult-44-early.md`).
+- **The pick hint** books the night's VA patient. This is the design: `script.ts`, and `demo-2.md` §6-7.
+- **Part 4** makes the scripted night count it:
+  - booked 5;
+  - the VA item at 02:00, and the note item, as the items created after the night starts;
+  - the crown as the headline's new need.
+- **Before the review,** the orchestrator merged main in (`5975cc9`):
+  - the eight files FD-129 never changed take main's version;
+  - `engine.test.ts` takes the branch's;
+  - `calls/endHandlers.ts`'s union doubling is undone.
+
 ### FD-130 · The night's recall rules answer recall texts only; day_close skips VA patients' visits
 
 **Risk:** std · **Depends on:** FD-48 · **Migration:** none · From FD-62's Q1 and FD-36 · manual (PM consult 40).
@@ -11697,6 +11709,17 @@ Added by PM consult 43, from FD-65 Part 2's report.
   - a wrong date of birth never books;
   - a text turn's tools are unchanged.
 - SEC (identity). Its brief is PM consult 44's.
+- While FD-67 runs, FD-132 leaves `assistant/policy.ts` and `assistant/trigger.ts` alone (PM consult 44). Its brief
+  comes at FD-129's approval (PM consult 44, ruling 14).
+
+### FD-133 · The Runs tab names a call step's call (PM consult 44)
+**Risk:** std · **Depends on:** FD-66 · **Milestone:** M6 · **Migration:** none
+- `workflows/live.ts`: `NEXT_ACTION.call` becomes `'Call (a text if no answer)'`. FD-66 dials call steps, and the
+  old label said SMS.
+- `workflows/live.test.ts`: › "an active run whose next step is a call reads 'Call (a text if no answer)'",
+  which also covers a paused run.
+- `workflows/cadence.ts`: remove the doubled blank line after `sendLoop`.
+- FD-66's review minors 1 and 4. Brief: `.agents/FD-133/brief.md`.
 
 ### FD-67 · Hosted website: pages, sections, public rendering, chat bubble
 
@@ -11965,6 +11988,25 @@ precedent).
 `gate/scan.test.ts`. A new provider module joins that file's `PROVIDER_MODULES` (FD-106) with its reason, and the
 review checks that the channel registry is its only importer. A module that the scan's fail-closed rule finds
 (exports that read `default` or `?`) and that is not a provider is reworded, never listed.
+
+**Added by PM consult 44** (`.agents/FD-67/brief.md`, `part2-brief.md`, `review-brief.md`).
+- **Base:** main with consult 44's seam. The seam holds the `webchat` provider line, `SITE_HOST=` in `.env.example`,
+  and its README row. `integrations/providers.ts` is FD-70's.
+- **F1 is built in `assistant/policy.ts`:** `greetingFor('webchat', …)` is null, open or closed. `engine.ts` is
+  untouched while FD-129 runs.
+- **`main.ts`:** only `seedSite`. **`gate/scan.test.ts`:** the provider line, and FD-66's stray blank line.
+- **The host rule:**
+  - only the raw `Host` header, lowercased and with its port removed, is compared with `siteHostOf(env)`;
+  - never `req.hostname`, `X-Forwarded-Host` or `Forwarded`;
+  - it is tested under `NODE_ENV=production`, and with and without a web build, for `@fastify/static`'s `GET /`.
+- **`SITE_HOST`:** a host name only, which must differ from `PUBLIC_URL`'s host. Blank is `site.` + that host.
+- **The chat token's key** is HKDF-SHA256 over `SETTINGS_KEY`, with info `webchat-token`.
+- **Tested:**
+  - the daily salt rotation and the deletion of old marks;
+  - 30 new conversations per IP and 500 per practice per day;
+  - the preview's CSP word for word;
+  - a log capture with no text, token, IP or user agent.
+- **Two parts:** the server and public site, then the staff Website page. Website's nav line follows Ask AI.
 
 ### FD-70 · Mock review platforms; reputation feed with drafted replies
 
@@ -12382,6 +12424,31 @@ harness, the connectors are seeded, and FD-18's mirror is synced. A scripted `Ch
 - FD-58: `today/engines.ts`, `quick.ts`.
 - FD-63: `mocks/messaging/outbox.ts`.
 - FD-4 and FD-97: `web/src/ui`, `styles.css`.
+
+**Added by PM consult 44** (`.agents/FD-70/brief.md`, `part2-brief.md`, `review-brief.md`).
+- **Base:** main with consult 44's seam, which holds `MOCK_REVIEWS_TOKEN` and `MOCK_REVIEWS_WEBHOOK_SECRET` in
+  `env.ts`, `.env.example` and README. FD-70 does not edit `env.ts`, `app.ts` or `main.ts` (FD-67's).
+- **Wiring:**
+  - `connectorWebhookRoutes` is one `ROUTE_MODULES` line;
+  - `startReviewSync` runs in `services.ts`'s `startBackgroundJobs`, and its `stop()` returns a promise that waits
+    for a running sync;
+  - the webhook's nudge is `nudgeReviewSync()` in `reputation/sync.ts`, with no `AppDeps` field.
+- **Tests and labels:**
+  - the two variables are tested in `connectors/seed.test.ts`, and `connectors/roles.test.ts` pins the `mcp`
+    provider's two secrets;
+  - the "Webhook signing secret" label is FD-83's integrations screen.
+- **Today:** `EngineFacts` gains `reviews`, and the line is replaced in place.
+- **The runbooks** (`docs/demo-1.md`, `docs/demo-2.md`) gain both variables in their dotenv blocks. The module
+  takes `ctx.token('reviews')` and declares `MOCK_REVIEWS_WEBHOOK_SECRET`.
+- **Rules made precise:**
+  - nothing `reputation/approval.ts` imports may reach `exceptions/checks.ts`;
+  - the `post_reply` scan excludes tests, `mocks/` and `integrations/contracts/reviews.ts`;
+  - the webhook's check 1 needs an enabled connector;
+  - a two-connection test sits beside the in-process sync join;
+  - suggestions are ordered by nearest visit, then patient id;
+  - `REPLY_RULES` in `contracts/reputation.ts` holds the three rules' words.
+- **Two parts:** the server, the mock and the runbooks; then the web, the rig and the shots. Reputation's nav line
+  follows Tests.
 
 ### FD-68 · Website editor with AI rewrite
 
@@ -17565,3 +17632,5 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   40).
 - FD-89: FD-62's Q3, the waitlist ranking names one patient per phone number, with FD-60's M2; FD-62's Q4, leave out
   gaps inside the minimum lead (PM consult 40).
+- FD-89: FD-66's decision-8 scan matches `kind: 'workflow'` in single quotes only, and an author constant only when
+  exported (FD-66 review, minor 3; PM consult 44).
