@@ -11022,6 +11022,24 @@ real model" part, and the orchestrator commits them. M3a and M4 close on it. At 
 - **At the close,** the `docs(demo)` commit's moment 2 bullet for such an answer says it is first read for any
   other emergency (PM consult 45 §4).
 
+**Added by PM consult 46** (`.agents/PM/consult-46.md`): FD-129 · manual.
+- **Brief:** `.agents/FD-129/manual-brief.md` (gp · opus · high), dispatched at FD-129's merge, beside FD-132. It
+  runs from a detached worktree of main at `9704e00` or later (`.claude/worktrees/fd129-manual`), on ports 3929
+  and 4929, and changes no file.
+- **Budgets:** FD-36's, 120 requests for Part A and 250 for Part B, with its launcher, counter and key scan. A
+  message goes out only while 10 or more requests remain, a turn's worst case. The app never runs on the real
+  model without the counter.
+- **Part A:** `docs/demo-1.md` §3-§9, with the closed-hours check. Then, as Playground sessions, consultant
+  consult 8's session and PM consult 43's row 8 session.
+- **Part B:** `docs/demo-2.md` §2-§8, and ⌘K's "Summarize today" once.
+  - It is a fresh install, with the night played from a Monday.
+  - `night-findings.json` is written before any item is worked, then every new item is worked to done.
+- **Judged by** PM consult 40, ruling 2's criteria, with FD-62's known findings less `from_recall` 0.
+  - It has no code review: PM consult 47 judges the report and its evidence.
+  - M3a and M4 close on that ruling.
+- **Its report** gives the lines for a new "With the real model" part in `docs/demo-1.md` §8, and a rewrite of
+  `docs/demo-2.md`'s. The orchestrator commits them after consult 47.
+
 ### FD-130 · The night's recall rules answer recall texts only; day_close skips VA patients' visits
 
 **Risk:** std · **Depends on:** FD-48 · **Migration:** none · From FD-62's Q1 and FD-36 · manual (PM consult 40).
@@ -11751,6 +11769,26 @@ Added by PM consult 43, from FD-65 Part 2's report.
   - **Plant:** the comma join dropped.
 - **Its brief is PM consult 46's,** written beside FD-129's fix round 1 rather than at FD-129's approval (PM
   consult 45, ruling 11). FD-132 is dispatched at FD-129's merge.
+
+**Added by PM consult 46** (`.agents/PM/consult-46.md`; `.agents/FD-132/brief.md`, `review-brief.md`).
+- **Item 1:** `toolLoop` adds `verify_identity` to a turn's offered set when the channel is `voice` and the
+  thread is not verified.
+  - The catalog's allow rule (`ALLOW.phoneKnown`) still keeps it from a number on file for nobody.
+  - The tools are still computed once per turn, so a caller verified in one turn gets the verified tools on the
+    next.
+  - No prompt line is added: `verify_identity`'s description carries it.
+- **Item 2:** `moreEmergency` adds `emergencyHits(t, joinAnswers(t.texts))` for a turn of more than one text.
+  - The new hits come after the existing ones, at all three sites.
+  - The lines that em26, em27 and em28 find stay byte-identical.
+- **Files:**
+  - `assistant/engine.ts` and `engine.test.ts`;
+  - one new test in `workflows/call.test.ts`: FD-66's person-answers case on the seed's `recall_reply`;
+  - plants appended to `plants/emergency.plants.json` (em30) and `plants/calls.plants.json` (two).
+  - Not `policy.ts`, `trigger.ts`, `guardrails/*`, `screening.ts`, `prompt.ts`, `actions/*` or the seed.
+- **Plants:**
+  - committed: `em30-turn-texts-not-comma-joined`, `voice-verify-not-offered` and `verify-offered-off-voice`;
+  - the review's four, one held out.
+- **Dispatched at FD-129's merge** (`9704e00`), beside FD-129 · manual. SEC review, at most 2 rounds.
 
 ### FD-133 · The Runs tab names a call step's call (PM consult 44)
 **Risk:** std · **Depends on:** FD-66 · **Milestone:** M6 · **Migration:** none
