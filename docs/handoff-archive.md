@@ -121,6 +121,39 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-13 15:40 (from HANDOFF: older merges and decision lines)
+- Merged 2026-11-13, each on its close gate, which stands as that full gate: FD-129 `9704e00` (11:24; 69), FD-70
+  `1b791bb` (12:31; 70), FD-67 `0b76694` (12:38; 71), FD-132 `29429ff` (12:45; 72), FD-71 `9c9903f` (14:36; 73),
+  FD-103 `f417246` (14:54; 74), FD-134 `1851220` (15:01; 75).
+- 2026-11-13 14:46 · Consultant consult 9 (`.agents/consultant/consult-9.md`): a refused emergency booking hands off
+  in code to the Front Office at the scenario's priority (FD-69 Part 2 item 11, amended from Clinical). The manual's
+  model behaviours: yes to both hardenings, std tasks after FD-69 (a reschedule pick with no visit to move gives way
+  to a booking hint; an ordinal follows the order shown). The model item stands.
+- 2026-11-13 15:03 · PM consult 49 (`.agents/PM/consult-49.md`): demo1's clean-log check skips texts under 8
+  characters (a test-only fix, reviewed). Every check and review runs the root scans (m5-common §6). Briefs: FD-75's
+  SEC review, FD-104 (FD-78 adds the demo label later; the map opens Workflows), FD-69 Part 3, and the night rerun
+  (B1; 100 of 203). Consult 9's 2a and 2b become FD-135. FD-136 handles an emergency with no time left and a refused
+  completion. FD-103's m1 is kept.
+
+## Moved 2026-11-13 15:31 (from HANDOFF: FD-75's close, and the night rerun's notes)
+- **FD-75** (M5, SEC; `task/fd-75` in `fd-75` from `0b76694`): Part 1 `71e6803`, Part 2 `5d587e3`. SEC review
+  CHANGES REQUIRED at 15:07 (B1: no test pinned the review excerpt's `wrapData`); fix round 1 `2551f1a`, `3ca42ec`
+  (15:12); re-review 1 APPROVED at 15:17 (`rereview-1.md`; plants 2 of 2; n1 minor: the race test's cleanup does
+  not await the released send; m3, m4 and n2 to FD-89). Close: main merged in again at `21d999d` (main's audit
+  lines first; checks a and b clean). Close gate from 15:19 as full gate 77, then the squash and plan amendment 6
+  (consult 49 §3) as `docs(plan)`.
+- **FD-129 · manual** (M3a, M4; its worktree, holding only installs and builds, removed at 14:59): 5 of 7 met
+  (consult 48, rulings 3-8); A3 (moment 1) and B1 (the crown question) were the product's. M3a closes on a moment-1
+  rerun on the real model (`rerun-m1-brief.md`; gp · opus · high; budget 24 of Part A's 61 left), dispatched at 15:17
+  (`aee472fdeae5f07f7`), early: a building slot had sat free since 15:02 with nothing else ready, so the brief's demo
+  jump and wait apply (Phoenix 4:17 AM). Detached `fd129-rerun` at `8786e05`, ports 3929/4929; report
+  `rerun-m1-report.md`, saved by the orchestrator. The night rerun met B1 at 15:11 (`a6aea5766ccc75c28`;
+  `rerun-night-report.md`): Today at 7:00 showed the crown question (pat_0014, FD-134's candidate), the VA
+  authorization and the unsigned note, plus a held reply. 52 model calls, all 200 (3 at boot from the reputation
+  sync, 49 in the night), against its budget of 100: Part B has 151 of 250 left. **M4 is closed** (consult 48:
+  FD-134's merge and B1). Its runbook block is `8786e05`; worktree `fd129-night` removed at 15:14, its rig torn down
+  and checked.
+
 ## Moved 2026-11-13 15:09 (from HANDOFF: closed in-flight notes)
 - **FD-68** (M5; `task/fd-68` in `fd-68`): review APPROVED at 13:35. Its first close gate, at `27868c5`, was red on
   the web's brand scan: five Part 2b colour literals (`close-gate-1.log`). Fix 1 `fc4b801` (14:47, `fix-1-report.md`)
