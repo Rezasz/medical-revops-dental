@@ -1,9 +1,9 @@
 ---
 status: active
-phase: FD · M7: FD-79, FD-83 and FD-102 Part 1s build; the M5 and M6 plants run; PM consult 58 closed (FD-102 in four parts)
-next: FD-79's, FD-83's and FD-102's Part 1 hand-backs; the plants run's top-up; PM consult 59 at its triggers; the user's go to push and deploy
+phase: FD · M7: FD-79 Part 1, FD-83 Part 2 and FD-102 Part 2 build; the M5 and M6 plants run
+next: FD-79 Part 1's hand-back; FD-83 Part 2's and FD-102 Part 2's; PM consult 59 (FD-102's Q1 and Q2) before FD-102 Part 3; the plants run's top-up; the user's go
 tests: server 2996 | 3 todo · tests 20 · web 810 (full gate 99, 2026-11-14 00:09)
-updated: 2026-11-14 00:29 +04
+updated: 2026-11-14 01:46 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -38,7 +38,7 @@ its review.
   151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
   decide.
 - **In flight** (6 slots from 16:49, after two load-forced gate re-runs in an hour; at most 5 building agents, with a
-  load gate): FD-79 Part 1, FD-83 Part 1 and FD-102 Part 1 (3 building), and the M5 and M6 plants run: 4 of 6. Every
+  load gate): FD-79 Part 1, FD-83 Part 2 and FD-102 Part 2 (3 building), and the M5 and M6 plants run: 4 of 6. Every
   agent's heavy runs take the gate lock. The orchestrator runs no local tests while a gate holds the lock.
   - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
   - **FD-79** (M7, std; `task/fd-79` in `fd-79` from `50119b7`; `.agents/FD-79/brief.md`, PM consult 57): Reports,
@@ -53,19 +53,45 @@ its review.
     opus · high: 1 keys and models (every call site and key reader; the old settings LLM surface removed; plants
     1-4); 2 the screen's server (058, catalog, tools and allow lists, routes, audit, access; plants 5, 6, 9, 10); 3
     the network edges (`safeFetch`'s addresses, each caller's own signal on the shared connect, FD-64's minor 3 in
-    `gate/rules.ts`; plants 7, 8); 4 the web, with shots on rig ports 3983, 4983 and 5983. **Part 1 from 00:11**
-    (offline install done) → `report-part1.md`. Parts 2-4: merge main in and name the base in the dispatch. Never
-    beside FD-85 or FD-87. It shares with FD-78 Part 4 `services.ts`, `demo/night.ts`, `contracts/audit.ts`, the
-    web's audit labels, `env.ts` and `.env.example`. Then its SEC review (brief from a PM consult at Part 4's
-    hand-back), at most 2 rounds.
+    `gate/rules.ts`; plants 7, 8); 4 the web, with shots on rig ports 3983, 4983 and 5983. **Part 1 done 01:29**
+    (`8900f25`, 1 commit, 72 files +1175/-486; `report-part1.md`): server 3008 in 390 files, web 41, the clock shift
+    222 in 31, typecheck and build, cycles as at base; plants 1-4 committed, unrun. Main merged as `5f5dce7` (docs
+    only: the code tree is `8900f25`'s, so no re-run). **Part 2 from 01:31** → `report-part2.md`. For its SEC
+    review's brief: the tester's and index tests' provider responses are typed from the SDK's parse shapes, not
+    captured (no FD-30 LLM fixture; agents never call the real provider); `routes/integrations.test.ts` unregisters
+    the real LLM testers; `demo/history/cli.ts:67` changed one line (`initSettings(db)`) inside FD-102's folder, so
+    check it at both merges. Parts 2-4: merge main in and name the base in the dispatch. Never beside FD-85 or FD-87.
+    It shares with FD-78 Part 4 `services.ts`, `demo/night.ts`, `contracts/audit.ts`, the web's audit labels,
+    `env.ts` and `.env.example`. Then its SEC review (brief from a PM consult at Part 4's hand-back), at most 2
+    rounds.
   - **FD-102** (M7, std; `task/fd-102` in `fd-102` from `1bffce6`; `.agents/FD-102/brief.md`, PM consult 58): the
     demo history for Growth (website, ads, reputation, content, social), in four parts, each an implementer · sonnet
-    · high. **Part 1 from 00:27** (the frame: migration 053, types, writer, context, the visibility call, the rig's
-    growth option, FD-78's m5 and m6; no planner; offline install done) → `report-part1.md`. Parts 2-4 at each
-    hand-back, after main is merged in (typecheck under the lock): 2 website and ads; 3 reputation, content, social
-    and the bound run; 4 the web notes, FD-78's m4 and the shots on rig ports 3902, 4902 and 5902. Its one shared
-    file is the union `demo/history/parts.ts`. Never beside FD-85 or FD-87. Then one review (reviewer · sonnet ·
-    high, brief from a PM consult at Part 4's hand-back), at most one round.
+    · high. **Part 1 done 01:33** (`a558cc4`, 6 commits, 13 files +1127/-27; `report-part1.md`): typecheck, build,
+    148 tests in 28 files (`demo/history` whole, the scans, the root tests), the clock shift 20 in 6, cycles as at
+    base; FD-78's tests all green; m5 and m6 built. Main merged as `cade698` (docs only: the code tree is
+    `a558cc4`'s, so no re-run). **Part 2 from 01:36** (website and ads) → `report-part2.md`. **For PM consult 59,
+    ruled before Part 3's dispatch** (non-blocking; Part 2 runs on the as-built defaults): Q1, who puts
+    `run.test.ts`'s fixture A on the growth rig and raises the nine tables' floors to > 0 (the part recommends Part
+    3; until then the title does not catch p2, which Part 2's website title does); Q2, whether `growth` stays
+    optional on the context or `fake-context.ts` (FD-78's, on no list) gains it. For the review:
+    `growthRun.test.ts`'s `beforeAll` runs three 28-day histories (15 s, a 180 s hook timeout); a resumed run whose
+    ads read fails plans with `ads: null`. Parts 2-4 at each hand-back, after main is merged in (typecheck under the
+    lock): 2 website and ads; 3 reputation, content, social and the bound run; 4 the web notes, FD-78's m4 and the
+    shots on rig ports 3902, 4902 and 5902. Its one shared file is the union `demo/history/parts.ts`. Never beside
+    FD-85 or FD-87. Then one review (reviewer · sonnet · high, brief from a PM consult at Part 4's hand-back), at
+    most one round.
+  - **The first deploy** (the user's go at 01:41; the orchestrator, in-session, from 01:46): push main to `origin`,
+    then Dokploy2 (v0.30.10, this host only, 9 other projects untouched): project `medical-revops`, one Compose
+    service from `Rezasz/medical-revops-dental` `main` (`./docker-compose.prod.yml`, GitHub provider SecondDokploy,
+    auto-deploy off, isolated deployments off, no Domains-tab entries). Hosts: `PUBLIC_HOST`
+    `revops-app-27f2e4-91-107-180-92.traefik.me`, `SITE_HOST` `revops-site-27f2e4-91-107-180-92.traefik.me`
+    (traefik.me is not on the Public Suffix List, so Let's Encrypt may refuse and Traefik serve its own certificate:
+    a browser warning, accepted by the user). Env per FD-140's notes, generated into the git-ignored `.env.prod`
+    (mode 600; the copy of `SETTINGS_KEY` and the owner's password) and sent to Dokploy's Environment tab; never
+    printed. Next: 1 push; 2 project and compose; 3 env; 4 `compose.deploy`, waiting on `deployment.allByCompose`; 5
+    tests (http to https, both certificates, health, the owner's sign-in and Today, the hosted site, the mocks' port
+    closed from outside, a browser shot); 6 FD-140's m3 host checks (egress probe, the mocks' networks, Docker 28+,
+    the tunnel) need SSH, which this machine has no alias for. IDs go here as they are made.
   - **The M5 and M6 plants run** (reviewer · sonnet · high, fresh; `.agents/M5/plants-run-brief.md`, PM consult 56)
     from 21:34 at `36c3874`: every committed plant (574 in 27 files) run on main in its own worktree `m5-plants`, in
     chunks of at most 8 under the lock with 20 s between holds; about 3 to 4 h → `.agents/M5/plants-report.md`.
@@ -76,8 +102,9 @@ its review.
     dispatched 00:27); plan rows 1-12 as `74dc785`; the decisions log has its line. Two demo figures move (its §6,
     for information): Reputation's replied within 24 h reads about 79 %, not the plan's 60 %; Paid ads' cost per
     booked patient may read about $500, not the implied $200 (an estimate, measured in Part 2). **Next: PM consult
-    59** at the first of: FD-79 Part 2's hand-back (its review brief); FD-102 Part 4's hand-back (its review brief);
-    a part's question; a plants-run miss.
+    59**, which also rules FD-102 Part 1's Q1 and Q2 before FD-102 Part 3's dispatch (so FD-102 Part 2's hand-back
+    starts it if nothing earlier does), at the first of: FD-79 Part 2's hand-back (its review brief); FD-102 Part 4's
+    hand-back (its review brief); a part's question; a plants-run miss.
   - Watchdog (restarted 00:27 after its 5-hour cap; cap again at about 05:27): `bash .agents/watchdog.sh` wakes on a
     45-minute stall of a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1). If main's lockfile
@@ -314,16 +341,18 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   every channel, before the outbound checks (FD-137; no prompt change); FD-136's no-time texts forbid offering other
   times and say "contact", not "call"; a narrow "we guarantee" list joins the guardrails after M5. Yours to reverse
   (`.agents/consultant/consult-10.md`).
-- [ ] 2026-11-13 · The first deploy's host names (PM consult 53; put to the user at 18:41): the session cookie is
+- [x] 2026-11-13 · The first deploy's host names (PM consult 53; put to the user at 18:41): the session cookie is
   Secure in production (`server/src/auth/sessions.ts:22`), so sign-in needs HTTPS, and the installable app and push
   need a trusted certificate. A Dokploy-generated `traefik.me` host may get no Let's Encrypt certificate.
   Recommendation: two names under a domain you control, one for the app and one for the hosted website (for example
   under vyxlo.com, which already serves your Dokploy), pointed at the server before the deploy. Or say "generated
-  host" to accept a browser warning for a first look.
-- [ ] 2026-11-13 · Go-ahead to push main to `origin` and deploy to Dokploy2 once the deploy files pass review. They
+  host" to accept a browser warning for a first look. **Answered 2026-11-14 01:42:** a temporary, Dokploy-generated
+  host for now (the user's words in the decisions log).
+- [x] 2026-11-13 · Go-ahead to push main to `origin` and deploy to Dokploy2 once the deploy files pass review. They
   passed (FD-140's SEC review, plants 5 of 5, egress verified) and are on main since 20:29 (`50acb2b`, gate 91). The
   hosted demo then calls the real model with the DeepInfra key whenever someone uses the assistant, outside FD-36's
-  test budgets (recommendation: yes; the domain later, a Dokploy-generated host until then).
+  test budgets (recommendation: yes; the domain later, a Dokploy-generated host until then). **Answered 2026-11-14
+  01:42:** yes: push, deploy and test.
 
 ## Decisions
 - Moved to `docs/handoff-archive.md`, newest first, each under a "Moved <time>" heading (`grep -n '^## Moved'`),
@@ -362,3 +391,8 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   the 24 h share) and writes no booking: booked ad leads ride FD-78's assistant SMS bookings, `routesOf` unchanged.
   Ad leads come from lead-form spend, 30 % book, and leads follow the supply. Leads that do not book get a follow-up
   run exited `replied`. Plan rows 1-12 committed as `74dc785`.
+- 2026-11-14 01:42 · The user answered the last two Needs-you items: "use a temp url for it , also ok for push and
+  deply and test". So the first deploy uses a Dokploy-generated host (no custom domain yet; a browser warning is
+  accepted if the host gets no trusted certificate), main is pushed to `origin`, deployed to Dokploy2 and tested
+  there. The orchestrator does it in-session (agents never read `.env` or `.env.deploy`), touching only this
+  project's Dokploy project and containers.
