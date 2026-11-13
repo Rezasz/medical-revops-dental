@@ -4,6 +4,13 @@ Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Ne
 
 ## Open in this archive
 Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decisions, 2026-11-12 05:12):
+- FD-64's review minors (2026-11-13 06:33, `.agents/FD-64/review.md`): (1) `calls.attack.test.ts` L190-206's inbound
+  leg runs with the desk free, so its agent branch never runs; set the desk busy (or `CLOSED_AT`) and drop the `if`.
+  (4) Accepted as built, to record: a spoken opt-out on a call that is not the agent's is still recorded; a turn
+  after its call ended is still stored. (7) The spoken opt-out phrases over-match ("no me llame la atención", "Why
+  did you stop calling me back?"); the error is on the safe side, recorded. (8) The attack test named for the SMS
+  secret signs with `MOCK_VOICE_API_KEY`; rename it or switch the key. (9) `gate/optOut.ts`: `retryPendingOptOuts`'s
+  JSDoc now sits above `recordSpokenOptOut`. Each goes to FD-89 or the file's next owner.
 - From HANDOFF's Follow-ups (moved here 2026-11-13 05:52), PM consult 40's and FD-62's review's routes: FD-62's Q3
   and Q4: FD-89; Q6 (the night's texts name Reset demo before it exists): FD-87; FD-36's B6 and B7 accepted as built;
   FD-129's probe results go to its brief (PM consult 40). FD-62's review minors (`.agents/FD-62/review.md`): M1, case
@@ -65,6 +72,11 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
 - Reviews of FD-5, FD-6, FD-12, FD-17, FD-23, FD-53 and FD-90, the mocks' secrets, audit budgets, PMS id checks
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
+
+## Moved 2026-11-13 06:53 (from HANDOFF's Decisions)
+- 2026-11-13 05:30 · PM consult 40 (`.agents/PM/consult-40.md`; full line: archive, "Moved 2026-11-13 05:33"): M3a
+  and M4 close on FD-129 · manual, a real-model rerun after FD-129 (SEC, the assistant's real-model defects; at
+  FD-64's approval) and FD-130 (std, the night's recall rules).
 
 ## Moved 2026-11-13 05:52
 
