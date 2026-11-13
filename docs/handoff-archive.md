@@ -119,6 +119,13 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   clinical flag or pick hands off to Clinical with no pause and no message, and the screening goes on. Item 1a
   unchanged; no consult 43. In Needs you.
 
+## Moved 2026-11-13 09:22 (from HANDOFF's Decisions; PM consult 44 supersedes it)
+- 2026-11-13 08:48 · PM consult 43 (`.agents/PM/consult-43.md`): FD-129 Q1 (post_op_checkin derail) → consultant
+  consult 7 (rec: it gives way like clinical_question). FD-129 Part 3 before its SEC review: a pick hint (moment 1 is
+  not Playground-only) and recall_reply's step 1; Q2, Q5 and the probe (80/80) accepted. FD-66: cherry-pick 3b5a354;
+  dialReady reads voiceReadiness. FD-65: Part 1 agreed; no component test (no DOM library: Needs you). New SEC
+  FD-132: offer verify_identity on calls, or no caller can book (M6).
+
 ## Moved 2026-11-13 09:04 (from HANDOFF's Decisions; consult 7's ruling stays in HANDOFF's Needs you)
 - 2026-11-13 09:00 · Consultant consult 7 (`.agents/consultant/consult-7.md`): (b). Inside an open screening, a
   confident post_op_checkin pick gives way as clinical_question's does (C1b): the screening's hint places the turn,

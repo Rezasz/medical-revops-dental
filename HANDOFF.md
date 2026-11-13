@@ -3,7 +3,7 @@ status: active
 phase: FD · M6 building: FD-129 (Part 3's question → PM consult 44), PM consult 44 (FD-67, FD-70); FD-132 new (SEC); M3a and M4 close on FD-129 · manual
 next: FD-129: the full gate on e66408b → the question to PM consult 44 → its SEC review; PM consult 44 → its dispatches
 tests: main 0728ecd green (full gate 65, FD-64's close, SEC) · server 2332 passed | 3 todo · tests 20 (smoke 3, e2e 17) · web 668
-updated: 2026-11-13 09:15 +04
+updated: 2026-11-13 09:21 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -37,12 +37,15 @@ its review.
     item 12; ended at 237K, so any more building goes to a fresh gp · opus · high). Its question: item 10's pick hint
     books the night demo's VA patient (`va_booking`: "The first one works" after `recall_reply`'s offer), so
     `demo/night.test.ts` L272 and L318 expect 4 bookings and get 5; the script's comment says that booking "raises
-    the VA item at 02:00". The full gate on `e66408b` runs from 09:15 (`.agents/FD-129/part3-gate.sh` →
-    `part3-gate.log`), then the question goes to PM consult 44 (ruling 13: a question on FD-129 Part 3). The SEC
-    review (`review-brief.md`: fill `{{TIP}}`, `{{MERGE}}` = none) waits for the ruling.
+    the VA item at 02:00". The full gate on `e66408b` (09:15-09:19, `part3-gate.log`): server 3 failed | 2328 passed
+    | 3 todo; the 2 night tests, and `mocks/runbooks.test.ts` (`demo-2.md` lacks the voice secrets: the branch's base
+    `5133efa` predates FD-63's `ebfc03c`; the close's main merge fixes it). The question went to PM consult 44 at
+    09:21 by message (ruling 13: a question on FD-129 Part 3), with an addendum at 09:24: the close's main merge
+    conflicts in 8 files (`.agents/FD-129/close-merge-dryrun.md`), so merge before the review or at the close? The
+    SEC review (`review-brief.md`: fill `{{TIP}}`, `{{MERGE}}` = none) waits for the ruling.
   - **Queue** (PM consults 41-43): FD-129's SEC review after the PM's ruling on Part 3's question, then its close
     (merge main, full gate, `docs(demo)` lines from consult 43 §4 without the "as built" variant, by consult 7);
-    FD-132 (SEC, new) after FD-129's and FD-66's merges. FD-129 · manual's and FD-132's briefs are due at FD-129's
+    FD-132 (SEC, new) after FD-129's merge (FD-66's is in). FD-129 · manual's and FD-132's briefs are due at FD-129's
     approval (consult 43, ruling 13).
   - Watchdog `bcfmh5aah` (07:28, cap 5 h: restart at 12:28): `bash .agents/watchdog.sh` wakes on a 45-minute stall of
     a task in `.agents/watch.list`; edit it as tasks move.
@@ -271,11 +274,6 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 - 2026-11-13 01:13 · The user's effort and review rules (relayed at 01:15): max only for the PM, the consultant,
   design and rulings; every build role at high, SEC included; scoped reviews, with the close gate as a task's one
   full suite. In the charters and `~/.claude/rules/pipeline.md`; full line: archive, "Moved 2026-11-13 04:21".
-- 2026-11-13 08:48 · PM consult 43 (`.agents/PM/consult-43.md`): FD-129 Q1 (post_op_checkin derail) → consultant
-  consult 7 (rec: it gives way like clinical_question). FD-129 Part 3 before its SEC review: a pick hint (moment 1 is
-  not Playground-only) and recall_reply's step 1; Q2, Q5 and the probe (80/80) accepted. FD-66: cherry-pick 3b5a354;
-  dialReady reads voiceReadiness. FD-65: Part 1 agreed; no component test (no DOM library: Needs you). New SEC
-  FD-132: offer verify_identity on calls, or no caller can book (M6).
 - 2026-11-13 03:24 and 04:01 · The user: the LLM key (in `.env`: git-ignored, mode 600, never printed); yes to
   counting every SEC fix dispatch as a round; the domain later; at 04:01, more agents in parallel, "decide based on
   the system capabilities and load". Orchestrator ruling (8 threads, 62 GB): 7 slots, at most 5 building agents; no
