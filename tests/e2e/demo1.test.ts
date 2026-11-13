@@ -200,7 +200,10 @@ function expectCleanLog(s: Stack, p: PickedPatient, texts: readonly string[]): v
   expect(details.filter((d) => log.includes(d)).length, 'a patient detail is in the log').toBe(0);
   const word = (w: string): RegExp => new RegExp(`(?<![\\p{L}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'u');
   expect([p.first, p.last].filter((w) => word(w).test(log)).length, "a patient's name is in the log").toBe(0);
-  expect(texts.filter((t) => log.includes(t)).length, 'message text is in the log').toBe(0);
+  // Texts under 8 characters ("No", "Yes") are left out: a plain substring test finds them inside random ids in the
+  // log (PM consult 49). demo2's helper does the same.
+  const long = texts.map((t) => t.trim()).filter((t) => t.length >= 8);
+  expect(long.filter((t) => log.includes(t)).length, 'message text is in the log').toBe(0);
 }
 
 const expectScriptClean = (m: ScriptedModel): void => expect(m.failures).toEqual([]);
