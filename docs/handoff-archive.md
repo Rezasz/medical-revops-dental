@@ -4,6 +4,14 @@ Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Ne
 
 ## Open in this archive
 Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decisions, 2026-11-12 05:12):
+- PM consult 47's routes to FD-89 and later owners (2026-11-13 12:42, `.agents/PM/consult-47.md` §2): for the
+  consultant, FD-70's m3 (look-alike letters) and m4 (outcome promises), with re-review 2's 8 forms outside its bound
+  (`.agents/FD-70/rereview-2.md`, "For FD-89 (consultant)"; the likeliest in a drafted reply is a word between a
+  possessive and its noun, "your recent visit"); for the consultant as patient safety, FD-132's n1 (the joined read
+  over-reads across messages, on the safe side) and n2 (two older negation gaps in `detect.ts`); FD-67's m7 to the
+  next task that edits `channels/seed.ts`, else FD-89; FD-67 m1's widget edge to FD-69 Part 2 if it edits
+  `site/client.ts`, else FD-89; FD-75's 05:30 consent job to `services.ts` after FD-69's close, else FD-89; FD-70's
+  m8 noted for FD-83.
 - FD-66's review minors (2026-11-13 09:06, `.agents/FD-66/review.md`; routed by PM consult 44, ruling 10: 1 and 4's
   `cadence.ts` line → FD-133, done in `9ae6aa2`; 4's `scan.test.ts` line → FD-67; 3 → FD-89; 2, 5 and 6 closed): (1)
   the Runs tab's `NEXT_ACTION.call` label is still "Call (SMS until Calls is set up)" (`workflows/live.ts:151`, shown
@@ -112,6 +120,17 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
 - Reviews of FD-5, FD-6, FD-12, FD-17, FD-23, FD-53 and FD-90, the mocks' secrets, audit budgets, PMS id checks
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
+
+## Moved 2026-11-13 12:49
+- Follow-ups, closed: For PM consult 47 to route: FD-70 review 1's minors m1-m10 (`.agents/FD-70/review.md`; m2
+  conflicts with FD-58's pin in `engines.test.ts`, m3 and m4 are FD-27's); FD-67 review 1's m2 and m4-m10
+  (`.agents/FD-67/review.md`); FD-132's n1, n2 and m1 (`.agents/FD-132/review.md`). PM consult 47 routed them all
+  (`.agents/PM/consult-47.md` §2, rulings 5-7); its FD-89 routes are in the open list above.
+- From the decisions log: 2026-11-13 12:42 · PM consult 47 (`.agents/PM/consult-47.md`): FD-67 m1 bound to 24h, m3
+  capped; FD-70's round 2 bounded; FD-67's red gate fixed as round 2 (performance.now). Minors routed; FD-70 m3/m4
+  and FD-132 n1/n2 to FD-89 for the consultant. Dispatched at 0b76694: FD-69 P1 and FD-75 (SEC), FD-71 and FD-68
+  (std); shared rules in `.agents/PM/m5-common.md`; FD-75's 05:30 job in main.ts. Consult 48: the manual, M6 and the
+  next briefs.
 
 ## Moved 2026-11-13 11:47
 
