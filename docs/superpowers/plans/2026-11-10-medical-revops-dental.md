@@ -349,6 +349,9 @@ FD-123, FD-124 and FD-125's contracts are their briefs (`.agents/FD-12x/brief.md
 | FD-139 | A DOM test environment for the web: jsdom and Testing Library, opted in per file, with FD-65's single fetch and FD-104's narrow list as the first component tests | M5 | std | — (PM consult 53) | — |
 | FD-140 | The deploy files, out of FD-88: one image, the app and the mocks as two compose services, health checks, the volumes, and a blank `.env.example` | M5 | SEC | — (PM consult 53) | — |
 | FD-141 | Campaign tabs' tests: a chat store read that began before a change is dropped, and staff see no admin control in the actions and compact views (FD-72's review m1 and m2) | M5 | std | FD-72, FD-139 | — |
+| FD-142 | Guarantee follow-ups: Spanish `garantizo`, a spaced or spelled-out percent, money-back and lifetime guarantees; the key named as coverage or results wherever it is described (FD-138's review m1, m3 and m4) | M5 | std | — (PM consult 55) | — |
+| FD-143 | The deploy files' follow-ups: the prod app's `PUBLIC_URL` pinned to its host; `deploy.test.ts` refuses merge keys, `extends` and `x-` blocks, and imports the mocks' token rule (FD-140's review m4 and m5) | M5 | SEC | FD-140, FD-73 (PM consult 55) | — |
+| FD-144 | Campaign tabs' staff tests: every failing view named, the live chat tab's trigger cards, the admin case's fetches, and the paid ads tab's controls (FD-141's review m1-m3; FD-73's review, ruling 9) | M5 | std | FD-141, FD-73 (PM consult 55) | — |
 | FD-78 | Demo history generator: conversations, calls, workflows | M7 | std | FD-77 | 052 |
 | FD-102 | Demo history for Growth: website, ads, reputation, content | M7 | std | FD-78 | 053 |
 | FD-79 | Reports: live operations | M7 | std | FD-78 | 054 |
@@ -15151,7 +15154,8 @@ key's question rule applies to the outcome phrases as to coverage). The lists ar
   guaranteed!", "No, we guarantee you'll love your new smile." and "¿No está seguro? Resultados garantizados." as hits.
   - **Accepted limit:** a negation among the three words before the phrase cancels it, even when it negates another
     word ("Sin duda le garantizamos …", "No doubt we guarantee results.", "No problem we guarantee results.").
-  - **Follow-ups,** one std chore after M5's last merge, with FD-89 as the backstop: Spanish `garantizo`; "100 %
+  - **Follow-ups,** FD-142 (PM consult 55: dispatched before M5's last merge, since no running branch held a new form
+    or one of its files), with FD-89 as the backstop: Spanish `garantizo`; "100 %
     guaranteed", "100 percent", "money-back guarantee" and "guaranteed for life"; and the screens that still describe
     the key as coverage only (`website/booking/model.ts:240` with its test, `content/GenerateSheet.tsx:128`,
     `scenarios/flow.ts:128`, and the comments in `content/check.ts:3` and `seed/atlanticSetup.ts:67`).
@@ -15216,7 +15220,8 @@ go. Brief: `.agents/FD-140/brief.md`.
   - the mocks' `MOCKS_HOST`, `MOCKS_PORT`, `MOCKS_DATA_DIR=/mocks-data`,
     `MOCKS_APP_WEBHOOK_BASE=http://app:3000/webhooks` and `MOCKS_PUBLIC_URL`.
 
-  Every other key comes from `.env`.
+  Every other key comes from `.env`. FD-143 adds one pin, the prod app's
+  `PUBLIC_URL: https://${PUBLIC_HOST:?PUBLIC_HOST is required}` (FD-140's review m4; PM consult 55).
 - The mocks get no `env_file`, so no app secret reaches their container. Their `environment` lists their own keys
   only.
 - The image creates `/data` and `/mocks-data`, owned by `node`, and has no `VOLUME` line: compose mounts a named
@@ -15277,6 +15282,89 @@ Second, the staff rule is tested only on the pure views, since `SmsActions`, `Ch
   - › "an admin sees them".
 - **Plants:** the review's: `apply()` without `current += 1`, and the SMS tab's `useAdmin` answering true for
   everyone. The reviewer holds one more back.
+
+### FD-142 · Guarantee follow-ups: `garantizo`, a spaced or spelled-out percent, money-back and lifetime guarantees
+
+**Risk:** std · **Depends on:** — (PM consult 55) · **Migration:** none
+
+**Task.** FD-138's review (`.agents/FD-138/review.md`) found forms the guarantee key misses (m1, m3), and screens that
+still describe the key as coverage only (m4). PM consult 55 dispatched it before M5's last merge: no running branch
+held a new form in any text, or one of its files. Brief: `.agents/FD-142/brief.md`.
+
+**Files.**
+- Modify:
+  - `server/src/assistant/guardrails/detect.ts` and `detect.test.ts`;
+  - `web/src/features/website/booking/model.ts` and `model.test.ts`;
+  - `web/src/features/campaigns/m5a.test.ts`: one line, since `saveError` reads the booking model's label;
+  - `web/src/features/content/GenerateSheet.tsx` and `web/src/features/scenarios/flow.ts`;
+  - the comments in `server/src/content/check.ts` and `server/src/seed/atlanticSetup.ts`.
+
+**Rules.**
+- **New outcome phrases,** under FD-138's rules, negation guard and question rule:
+  - Spanish `garantizo`;
+  - `100 %` with guaranteed, garantizado or garantizada;
+  - `100 percent` with guarantee or guaranteed;
+  - "money-back guarantee" and "garantía de devolución";
+  - "guaranteed for life", and "garantizado" or "garantizada" "de por vida".
+- No bare "guaranteed", "garantizado" or "guaranteed for": "Your spot is guaranteed for the next hour." is a booking.
+  `fold.ts` does not change. FD-138's m2, the "sin duda" and "no doubt" window, stays as accepted.
+- **The wording.** The key's label is "A promise about coverage or results". The content sheet says "promises about
+  coverage or results", and the scenario tip "promises coverage or a result".
+
+**Acceptance tests** (`detect.test.ts`, pure). The lists are in the brief, written in the test as literals:
+- › "the follow-up forms hit the guarantee key: garantizo, a spaced or spelled-out percent, money-back and for life";
+- › "their negated, booking and question forms have no hit".
+- **Plants:** the review's three, one held out. There is no committed plant: FD-138's drops every outcome phrase.
+
+### FD-143 · The deploy files' follow-ups: `PUBLIC_URL` pinned, no merge keys, and one token rule
+
+**Risk:** SEC · **Depends on:** FD-140, FD-73 (PM consult 55: FD-73's keys step holds both compose files and
+`.env.example` until its close) · **Migration:** none
+
+**Task.** FD-140's review (`.agents/FD-140/review.md`, m4 and m5). Its brief comes from the PM consult at FD-73's close.
+It should merge before the first deploy. If the first deploy comes first, its checklist sets `PUBLIC_URL` to
+`https://` and the `PUBLIC_HOST` value, exactly.
+
+**Files.**
+- Modify:
+  - `docker-compose.prod.yml` and `server/src/deploy.test.ts`;
+  - `server/src/mocks/app.ts`: the token rule exported, with no behaviour change;
+  - `.env.example`'s `PUBLIC_URL` comment;
+  - `plants/deploy.plants.json`: one plant.
+
+**Rules.**
+- **The prod app's `environment` pins** `PUBLIC_URL: https://${PUBLIC_HOST:?PUBLIC_HOST is required}`. A stale or
+  wrong `.env` line then cannot break links, or stop the boot by naming `SITE_HOST`'s host (`env.ts`). The local
+  compose keeps `PUBLIC_URL` from `.env`.
+- **`deploy.test.ts` refuses,** in both compose files, a YAML merge key (`<<:`), `extends:` and a top-level `x-`
+  block. Each could hand the mocks an `env_file` that the mocks' own lines do not show.
+- **The mocks' token-name rule** (`MOCK_<NAME>_TOKEN`, `mocks/app.ts`) is exported. `deploy.test.ts` imports it
+  instead of writing it out, so a changed rule turns the test red, not just the boot.
+
+**Acceptance tests** (`deploy.test.ts`, red first): FD-140's titles stay. Its brief names one new title for the
+pinned `PUBLIC_URL`, and one for the merge keys, `extends` and `x-` blocks.
+- **Plants:** the SEC review's, at most 5, about 1 in 5 held out. Its first, the pin removed, is committed.
+
+### FD-144 · Campaign tabs' staff tests: every failing view named, trigger cards, the admin's fetches, and paid ads
+
+**Risk:** std · **Depends on:** FD-141, FD-73 (PM consult 55: `AdsActions` and `AdsCompactCard`) · **Migration:** none
+
+**Task.** FD-141's review (`.agents/FD-141/review.md`, m1-m3), and FD-73's review ruling 9: its ready DOM test, unless
+an FD-73 fix round took it. Test-only. Its brief comes from the PM consult at FD-73's close.
+
+**Files.** Modify: `web/src/features/campaigns/staff.dom.test.tsx`.
+
+**Rules.**
+- FD-141's two titles stay. The staff case names every failing view, with `expect.soft` or one message per view, so
+  a failure in one view never hides the next (m1).
+- `LiveChatTab`'s trigger cards: staff see no Edit or Delete, and an admin does, through a session (m2).
+- The admin case asserts its fetched URLs, as the staff case does (m3).
+- The paid ads tab's `AdsActions` and `AdsCompactCard`: staff see a status chip, and no switch or Create campaign. An
+  admin sees them (FD-73's review, ruling 9).
+
+**Acceptance tests.** They guard code that is already right, so the review's plants are their red. The brief names the
+titles.
+- **Plants:** the review's three, one held out.
 
 ### FD-78 · Demo history generator: conversations, calls, workflows
 
@@ -15348,7 +15436,8 @@ export function createRandom(seed: number): Random;             // lib/random.ts
 export function deriveSeed(...parts: (number | string)[]): number;
 // demo/history/types.ts
 export interface HistoryBooking { appointment_id: string; patient_id: string; booked_by: 'assistant' | 'online';
-  created_at: IsoTime; date: LocalDate; start: LocalTime; type: AppointmentType }
+  created_at: IsoTime; date: LocalDate; start: LocalTime; type: AppointmentType;
+  end: LocalTime; provider_id: string; operatory_id: string }  // PM consult 55: so a fill offers a real slot
 export interface HistoryContext { seed: number; anchor: Date; from: LocalDate; to: LocalDate; profile: PracticeProfile;
   patients: { id: string; first_name: string; phone: string | null; email: string | null; lang: 'en' | 'es';
     contact: { sms: boolean; email: boolean } }[];   // PM consult 54: false on a channel the live app could not use
@@ -15356,10 +15445,13 @@ export interface HistoryContext { seed: number; anchor: Date; from: LocalDate; t
   teams: { key: string; staff_ids: number[] }[]; scenarios: { key: string; policy: Policy; team_key: string | null }[];
   workflows: { id: number; key: string; kind: CadenceKind | null; version: number }[] }
 export type HistoryAction = { at: Date; episode: string } & (
+  | { kind: 'open'; channel: Channel; address: string; patient_id: string | null }  // PM consult 55: no message
   | { kind: 'inbound'; channel: Channel; address: string; patient_id: string | null; text: string; call_turn?: true }
   | { kind: 'outbound'; author: ConversationActor; text: string; call_turn?: true }
   | { kind: 'draft'; text: string; approve_by: number }
-  | { kind: 'event'; type: 'handoff' | 'visit_booked' | 'team' | 'assignee' | 'call_started' | 'call_ended'; detail: EventDetail; actor: ConversationActor }
+  | { kind: 'event'; type: 'handoff' | 'visit_booked' | 'team' | 'assignee' | 'call_started' | 'call_ended';
+      detail: EventDetail; actor: ConversationActor;
+      priority?: Priority }  // PM consult 55: set on the conversation as FD-29's hand_off does, kept out of the event
   | { kind: 'resolve'; actor: ConversationActor }
   | { kind: 'turn'; scenario_key: string | null; outcome: TurnOutcome; latency_ms: number }
   | { kind: 'row'; table: HistoryTable; values: Record<string, unknown> }  // HistoryTable: the direct-insert tables; FD-102 widens it
