@@ -48,6 +48,19 @@ describe('classifyVitestJson', () => {
     });
   });
 
+  it('counts a rejects check whose promise resolved as caught, and a failed resolves check as broken', () => {
+    // vitest 5 writes the first as a plain `Error`, though the code did not refuse: a test caught the plant.
+    expect(classifyVitestJson(fixture('vitest-rejects-failure'))).toEqual({
+      outcome: 'caught',
+      failing: ['refuses a forged token'],
+    });
+    // The second's promise may have rejected with a thrown error, which says the plant broke the code.
+    expect(classifyVitestJson(fixture('vitest-resolves-failure'))).toEqual({
+      outcome: 'broken',
+      failing: ['approves a valid token'],
+    });
+  });
+
   it('treats a missing or malformed report as broken', () => {
     expect(classifyVitestJson(undefined).outcome).toBe('broken');
     expect(classifyVitestJson({ testResults: 'nope' }).outcome).toBe('broken');

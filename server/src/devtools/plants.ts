@@ -56,8 +56,12 @@ const reportSchema = z.object({
   ),
 });
 
+// vitest 5 writes a failed `rejects` check as a plain `Error`, though it is an assertion: the code did not refuse. A
+// failed `resolves` check stays out, because its promise may have rejected with a thrown error.
+const REJECTS_RESOLVED = /^Error: promise resolved .* instead of rejecting/;
+
 function isAssertionFailure(messages: readonly string[] | undefined): boolean {
-  return (messages ?? []).some((m) => m.startsWith('AssertionError'));
+  return (messages ?? []).some((m) => m.startsWith('AssertionError') || REJECTS_RESOLVED.test(m));
 }
 
 /**
