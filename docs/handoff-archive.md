@@ -113,6 +113,15 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-13 11:47
+
+From HANDOFF's Decisions. Its content is in HANDOFF's in-flight bullets for FD-129 · manual, FD-132 and consult 47.
+- 2026-11-13 11:46 · PM consult 46 (`.agents/PM/consult-46.md`): at FD-129's merge, FD-129 · manual (gp·opus·high,
+  `.agents/FD-129/manual-brief.md`; detached fd129-manual, ports 3929/4929; FD-36's 120/250, a 10-request turn
+  reserve, consult 8's and row 8's sessions inside Part A) and FD-132 (SEC, `.agents/FD-132/brief.md`:
+  verify_identity on unverified calls, m1's comma read; 3 committed plants, 4 review) run side by side. The manual
+  gets no code review: consult 47 judges its report on its hand-back.
+
 ## Moved 2026-11-13 11:02
 - 2026-11-13 10:58 · PM consult 45 (`.agents/PM/consult-45.md`, `consult-45-early.md`): FD-129 B1 → fix 1 (round 1 of
   2; fresh gp·opus·high from c85f0dd, no merge) builds consultant consult 8's (b) from its exact texts; re-review 1,

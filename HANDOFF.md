@@ -1,9 +1,9 @@
 ---
 status: active
-phase: FD · M6: FD-132 and FD-129 · manual next, on consult 46's briefs; M5: FD-67, FD-70 Part 2 (SEC); M3a and M4 close on FD-129 · manual
-next: consult 46 → dispatch FD-129 · manual and FD-132; FD-67's and FD-70's SEC reviews → fixes (≤2) → closes
+phase: FD · M6: FD-132 (SEC); M3a and M4: FD-129 · manual on the real model; M5: FD-67's and FD-70's SEC reviews
+next: FD-129 · manual → consult 47 → M3a, M4 close; FD-132 → SEC review → close → M6 gate; FD-67 and FD-70 reviews → fixes (≤2) → closes
 tests: server 2423/2426 (3 todo) · e2e 20/20 · web 688/688 (2026-11-13, full gate 69)
-updated: 2026-11-13 11:36 +04
+updated: 2026-11-13 11:46 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -28,26 +28,31 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 its review.
 - **Main is green: full gate 69 passed at 11:23** on `83d4f87`, FD-129's close, whose code tree main `9704e00` has
   (server 2423 passed | 3 todo, tests 20, web 688; 5 min 54 s). It holds consult 44's seam `117ef3e`.
-- **In flight** (7 slots, at most 5 building agents, with a load gate: FD-67's and FD-70's SEC reviews, PM consult
-  46):
-  - **FD-67** and **FD-70** (M5, SEC, two parts each; gp · opus · high; worktrees `fd-67` and `fd-70` from the seam
-    `117ef3e`). FD-67: Part 1 `2612bfc` (11:22, 11 commits, `report-part1.md`; targeted server 643/643; 373K tokens,
-    63 min). Part 2 `a9ec9c8` (11:35, 2 commits; web 22 passed in 6 files; 239K tokens, 12 min; `report.md`). No
-    merge: main has not moved under FD-67's files. SEC review from 11:36 by `a1791fb24f74321c5` (`review-brief.md` →
-    `review.md`). FD-70: Part 1 `43a92ba` (11:07, 12 commits, `report-part1.md`; server 1316 passed | 3 todo; 362K
-    context). Part 2 `e066254` (11:29, 2 commits; web 54 passed in 9 files; 329K tokens, 21 min; `report.md`). Main
-    merged in at `b6366d6` (11:30; main had moved under `docs/demo-1.md`). SEC review from 11:30 by
-    `a5d81327b862e12b8` (`review-brief.md` → `review.md`). Then each: the SEC review (5 plants, 1 held out, no app),
-    fixes (≤2) and the close, by consult 44's table. At FD-70's close, if FD-67 merged first, swap the Growth lines
-    in `nav.test.ts` (ruling 9).
-  - **PM consult 46** from 11:01 (gp · opus · max, `a8722eca67e824f85`; trigger: consult 45, ruling 11;
-    `.agents/PM/consult-46-brief.md`) → FD-129 · manual's brief (with consult 8's 2-request session) and FD-132's (m1
-    as its item 2), both dispatched at FD-129's merge. Consult 47 at consult 45 §7's triggers. At a usage-limit
-    message, hold FD-67's and FD-70's next stages first, then consult 46, and FD-129 last.
+- **In flight** (7 slots, at most 5 building agents, with a load gate: FD-67's and FD-70's SEC reviews, FD-129 ·
+  manual, FD-132):
+  - **FD-67** and **FD-70** (M5, SEC; gp · opus · high; worktrees `fd-67` and `fd-70` from the seam `117ef3e`;
+    reports `report-part1.md` and `report.md`). FD-67: Parts 1 and 2 `2612bfc` (11:22) and `a9ec9c8` (11:35); no
+    merge, as main has not moved under its files; SEC review from 11:36 by `a1791fb24f74321c5` → `review.md`. FD-70:
+    Parts 1 and 2 `43a92ba` (11:07) and `e066254` (11:29); main merged in at `b6366d6` (11:30; `docs/demo-1.md`); SEC
+    review from 11:30 by `a5d81327b862e12b8` → `review.md`. Then each: fixes (≤2) and the close, by consult 44's
+    table. At FD-70's close, if FD-67 merged first, swap the Growth lines in `nav.test.ts` (ruling 9).
+  - **FD-129 · manual** (M3a, M4; gp · opus · high; detached `fd129-manual` at `4c0198e`, which holds `9704e00`;
+    ports 3929 and 4929, free at 11:46): from 11:46 by `ad943d8a6a1d71ba2` (`manual-brief.md` → `manual-report.md`,
+    which the orchestrator saves). Real model within FD-36's ratified budgets, 120 (Part A) and 250 (Part B), through
+    its launcher, counter and key scan. No code review: consult 47 judges it, and M3a and M4 close on that.
+  - **FD-132** (M6, SEC; gp · opus · high; `task/fd-132` in `fd-132` from `4c0198e`): from 11:46 by
+    `a0f973ef19afc3707` (`brief.md` → `report.md`, saved by the orchestrator). Then the SEC review
+    (`review-brief.md`: 4 plants, 1 held out, no app), fixes (≤2), the close (merge main, full gate, squash), then
+    M6's milestone gate.
+  - **Consult 47** (gp · opus · max): always at the manual's hand-back; earlier at the first of consult 46's ruling
+    12 triggers (`.agents/PM/consult-46.md` §2: a question, out-of-brief verdict or round 2; FD-132's re-review 2 not
+    APPROVED, which goes to the consultant first; the 20th merge, FD-129 being the 17th; a usage-limit message; an
+    unexplained red gate; the queue short). At a usage-limit message, hold the M5 next stages, then FD-132's, and the
+    manual and consult 47 last.
   - Watchdog `bcfmh5aah` (07:28, cap 5 h: restart at 12:28): `bash .agents/watchdog.sh` wakes on a 45-minute stall of
     a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
-- PM consults 1–45 (each fresh, on its charter `.agents/PM/charter.md`): `.agents/PM/consult-N.md`. Plan amendments:
+- PM consults 1–46 (each fresh, on its charter `.agents/PM/charter.md`): `.agents/PM/consult-N.md`. Plan amendments:
   `git log --oneline -- docs/superpowers/plans/`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling
   10), the orchestrator's gates included.
@@ -180,10 +185,10 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-63 | Mock voice provider and call simulator | done | 2026-11-13 03:17 | 2026-11-13 07:13 |
 | FD-128 | The call simulator's Calls page | done | 2026-11-13 04:50 | 2026-11-13 07:25 |
 | FD-129 | The assistant on the real model: the emergency flag and the screening's red flags, a known writer, one language, the slot code, the empty final round | done | 2026-11-13 06:57 | 2026-11-13 11:24 |
-| FD-129 · manual | The real-model rerun: Demo 1 Part A, Demo 2's Monday night (M3a, M4) | todo | | |
+| FD-129 · manual | The real-model rerun: Demo 1 Part A, Demo 2's Monday night (M3a, M4) | active | 2026-11-13 11:46 | |
 | FD-130 | The night's recall rules answer recall texts only; day_close skips VA patients' visits | done | 2026-11-13 05:33 | 2026-11-13 07:30 |
 | FD-131 | A pause that runs out never settles an unanswered hand-off | done | 2026-11-13 06:57 | 2026-11-13 07:19 |
-| FD-132 | A caller verifies on a call, in every scenario (FD-64's gap; PM consult 43) | todo | | |
+| FD-132 | A caller verifies on a call, in every scenario (FD-64's gap; PM consult 43) | active | 2026-11-13 11:46 | |
 | FD-133 | The Runs tab's call label and `cadence.ts`'s blank line (FD-66's minors 1 and 4; PM consult 44) | done | 2026-11-13 10:16 | 2026-11-13 10:29 |
 | FD-64 | Voice triage and call records | done | 2026-11-13 04:50 | 2026-11-13 07:37 |
 | FD-65 | Calls page and mobile call sheet | done | 2026-11-13 07:51 | 2026-11-13 08:57 |
