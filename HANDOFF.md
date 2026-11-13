@@ -1,11 +1,11 @@
 ---
 status: active
-phase: FD · M7: FD-79, FD-83 and FD-102 Part 2s build; deployed to Dokploy2 (temporary hosts); the M5 and M6 plants run
-next: the three Part 2 hand-backs (FD-79's starts PM consult 59, its review brief); the plants run's top-up; a real domain when the user wants one
+phase: FD · M7: FD-102 Part 3 and FD-83 Part 4 build; FD-79's review; PM consult 59; deployed to Dokploy2 (temporary hosts); the plants run
+next: FD-79's review verdict, then its fix round (B0); FD-102 Part 3's and FD-83 Part 4's hand-backs; the plants run's hand-back with the seven stale plants and the widened plants test; a real domain when the user wants one
 tests: server 2996 | 3 todo · tests 20 · web 810 (full gate 99, 2026-11-14 00:09)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://revops-app-27f2e4-91-107-180-92.traefik.me
-updated: 2026-11-14 01:53 +04
+updated: 2026-11-14 02:38 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -39,79 +39,89 @@ its review.
   later). Sign-in: owner `owner`, the password in Dokploy's Environment tab and in the git-ignored `.env.prod` (mode
   600, also the copy of `SETTINGS_KEY`). Dokploy2 project `medical-revops` (`S_dZR0xhVjA8UZqx938sr`), compose
   `D_Qt0RgmOOZFXeO5Vs66f` (`medical-revops-hrltqo`), GitHub source `main`, auto-deploy off: each later push and
-  deploy waits for the user's go. **Tested 01:49-01:56:** both containers healthy, 0 restarts, user `node`; http 301
-  to https; health 200; sign-in (wrong 401, owner 200, cookie Secure and HttpOnly); Today 200; the hosted site 200;
-  ports 14100, 3000 and 4100 closed from outside; inspect: the app on `dokploy-network` and `revops-internal` with no
-  host port, the mocks on `revops-internal` and `revops-tunnel` with 127.0.0.1:14100 only; one playground turn on the
-  real model (replied, `new_patient_intake`, 2977/167 tokens, 3.8 s; nothing sent); the demo history done at first
-  boot (91 days: 1192 conversations, 988 calls, 1431 workflow runs); browser shots of the sign-in, Today (desktop,
-  phone) and the site. **Open:** both hosts serve Traefik's self-signed certificate (traefik.me is not on the Public
-  Suffix List), so a desktop browser clicks through once, and the service worker, the installable app and push need a
-  real domain; FD-140's m3: the mocks' networks and loopback port verified by inspect, the egress probe and the
-  Docker version need the host (no SSH alias here); FD-140's m2 done (its deploy notes corrected); FD-88: the
-  README's Deploy section still describes Prima's project. IndexNow: not applicable (no real domain).
+  deploy waits for the user's go. **Tested 01:49-01:56, all passing** (the list: archive, "Moved 2026-11-14 02:38",
+  and commit `60902f8`). **Open:** both hosts serve Traefik's self-signed certificate (traefik.me is not on the
+  Public Suffix List), so a desktop browser clicks through once, and the service worker, the installable app and push
+  need a real domain; FD-140's m3, the egress probe and the Docker version, need the host (no SSH alias here); FD-88:
+  the README's Deploy section still describes Prima's project. IndexNow: not applicable (no real domain).
 - **Real-model budgets** (FD-36; the user ratified 120 for Part A and 250 for Part B): Part A has 51 left and Part B
   151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
   decide.
 - **In flight** (6 slots from 16:49, after two load-forced gate re-runs in an hour; at most 5 building agents, with a
-  load gate): FD-79 Part 2, FD-83 Part 2 and FD-102 Part 2 (3 building), and the M5 and M6 plants run: 4 of 6. Every
-  agent's heavy runs take the gate lock. The orchestrator runs no local tests while a gate holds the lock.
+  load gate): FD-102 Part 3 and FD-83 Part 4 (building), FD-79's review and the M5 and M6 plants run (reviewing), and
+  PM consult 59: 5 of 6. Every agent's heavy runs take the gate lock. The orchestrator runs no local tests while a
+  gate holds the lock.
   - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
   - **FD-79** (M7, std; `task/fd-79` in `fd-79` from `50119b7`; `.agents/FD-79/brief.md`, PM consult 57): Reports,
-    live operations, in two parts, each an implementer · sonnet · high. **Part 1 done 01:47** (`2189ed6`, 2 commits,
-    17 files +1570/-3; `report-part1.md`): typecheck, build, 270 tests in 27 files, the clock shift 36 in 6, cycles
-    as at base; the 90-day bound p95 137.4 ms against 400 ms (2136 episodes, 25 runs). Ten gaps it filled are for the
-    review (its report's "Gaps I filled"; the first, a `reopened` inside an open episode starting none, is the one it
-    flags). Main merged as `e022737` (docs only: no re-run). **Part 2 from 01:49** (the web) → `report-part2.md`.
-    Part 2 (the chart kit, the `/reports` page, nav and route, shots on rig ports 3979, 4979 and 5979) at Part 1's
-    hand-back, after main is merged in. It runs beside FD-83 and FD-102; shared files (`nav.ts`, `routes.tsx`,
-    `routes/index.ts`, `contracts.ts`, `access.ts`, `.gitattributes`) merge with the union driver. Its review is
-    briefed at Part 2's hand-back.
+    live operations, in two parts, each an implementer · sonnet · high. **Part 1 done 01:47** (`2189ed6`;
+    `report-part1.md`) and **Part 2 done 02:23** (`80fc960`; `report-part2.md`): the branch is 39 files +3498/-4, and
+    each part's checks passed as its report gives them (the parts' lines: archive, "Moved 2026-11-14 02:38").
+    **Review from 02:34** (reviewer · sonnet · high, fresh; `review-brief.md`, PM consult 59 at 02:32; no review
+    merge, main gained only HANDOFF) → `review.md`. **B0 ruled blocking, so one fix round is certain:** the reports
+    route loads on demand (FD-79's import line in `routes.tsx` becomes a `lazy()` line, its two route lines wrap the
+    page in `Suspense`; the entry chunk within 10 KB of 983,055 bytes, recharts only in the reports chunk). Accepted
+    as built: the callout, `ChartTooltip`'s type (a plan row), the tile links (inbox filters to FD-89's list), the
+    `rpt-` prefix (a collision guard to FD-86's list), Sparkline untested (FD-80 tests it). Plants p1, p2 and p3
+    (held out). Shared files (`nav.ts`, `routes.tsx`, `routes/index.ts`, `contracts.ts`, `access.ts`,
+    `.gitattributes`) merge with the union driver.
   - **FD-83** (M7, SEC; `task/fd-83` in `fd-83` from `50119b7`; `.agents/FD-83/brief.md`, PM consult 56): the
     integrations screen, and every LLM key in FD-11's encrypted store, in four parts on one branch, each a fresh gp ·
-    opus · high: 1 keys and models (every call site and key reader; the old settings LLM surface removed; plants
-    1-4); 2 the screen's server (058, catalog, tools and allow lists, routes, audit, access; plants 5, 6, 9, 10); 3
-    the network edges (`safeFetch`'s addresses, each caller's own signal on the shared connect, FD-64's minor 3 in
-    `gate/rules.ts`; plants 7, 8); 4 the web, with shots on rig ports 3983, 4983 and 5983. **Part 1 done 01:29**
-    (`8900f25`, 1 commit, 72 files +1175/-486; `report-part1.md`): server 3008 in 390 files, web 41, the clock shift
-    222 in 31, typecheck and build, cycles as at base; plants 1-4 committed, unrun. Main merged as `5f5dce7` (docs
-    only: the code tree is `8900f25`'s, so no re-run). **Part 2 from 01:31** → `report-part2.md`. For its SEC
-    review's brief: the tester's and index tests' provider responses are typed from the SDK's parse shapes, not
-    captured (no FD-30 LLM fixture; agents never call the real provider); `routes/integrations.test.ts` unregisters
-    the real LLM testers; `demo/history/cli.ts:67` changed one line (`initSettings(db)`) inside FD-102's folder, so
-    check it at both merges. Parts 2-4: merge main in and name the base in the dispatch. Never beside FD-85 or FD-87.
-    It shares with FD-78 Part 4 `services.ts`, `demo/night.ts`, `contracts/audit.ts`, the web's audit labels,
-    `env.ts` and `.env.example`. Then its SEC review (brief from a PM consult at Part 4's hand-back), at most 2
-    rounds.
+    opus · high: 1 keys and models; 2 the screen's server; 3 the network edges; 4 the web, with shots on rig ports
+    3983, 4983 and 5983. **Parts 1-3 done** (`8900f25` 01:29, `91c7bf9` 02:05, `bf7cc88` 02:30; `report-part1.md` to
+    `report-part3.md`), each part's checks passing as its report gives them (the parts' lines: archive, "Moved
+    2026-11-14 02:38"); plants 1-10 committed, unrun. Main merged as `7fc1867` before Part 3 (docs only; main has not
+    moved since). **PM consult 59's Part 4 notes** (02:36, `part4-notes.md`, which win over the brief): decision A
+    accepted, `mock_voice` exempt from the live-call refusal as from the dial (plan L11248, consult 41's 9.3; a plan
+    row records it). Items first, each red first: 1 the model Check answers an error class only (Part 2's gap 7, the
+    hard rule: `llmErrorClass` in `llm/index.ts`, `CheckResult` narrowed, the screen's words per class in
+    `errorLabel`); 2 a contract tool a listing leaves out keeps its row and its block (Part 2's edge); 3 the two
+    plants Part 2 broke (`connectors.plants.json` `tester-deadline-removed` and `contract-check-ignores-missing`, 0
+    matches in `registry.ts` since `91c7bf9`) re-anchored; then the brief's web. **Part 4 from 02:38** (gp · opus ·
+    high, fresh, at `bf7cc88`) → `report-part4.md`. **For the SEC review's brief** (PM consult 59 records them in
+    `review-notes.md`): Part 2 wrote its code before its tests (each red is one line of its own code switched off,
+    `F/scratch/part2-red.py`); the `integration.models` audit splits its task list over several entries (the
+    64-character cap); Part 3 put six existing voice tests' fictional callers on the allowlist, and its "before any
+    connect" title spies on `net.Socket.prototype.connect`; the four tries' shared `timeoutMs` is untested; the
+    tester's and index tests' provider responses are typed from the SDK's parse shapes, not captured;
+    `routes/integrations.test.ts` unregisters the real LLM testers; `demo/history/cli.ts:67` changed one line
+    (`initSettings(db)`) inside FD-102's folder, so check it at both merges. Never beside FD-85 or FD-87. Then its
+    SEC review (brief from a PM consult at Part 4's hand-back), at most 2 rounds.
   - **FD-102** (M7, std; `task/fd-102` in `fd-102` from `1bffce6`; `.agents/FD-102/brief.md`, PM consult 58): the
     demo history for Growth (website, ads, reputation, content, social), in four parts, each an implementer · sonnet
-    · high. **Part 1 done 01:33** (`a558cc4`, 6 commits, 13 files +1127/-27; `report-part1.md`): typecheck, build,
-    148 tests in 28 files (`demo/history` whole, the scans, the root tests), the clock shift 20 in 6, cycles as at
-    base; FD-78's tests all green; m5 and m6 built. Main merged as `cade698` (docs only: the code tree is
-    `a558cc4`'s, so no re-run). **Part 2 from 01:36** (website and ads) → `report-part2.md`. **For PM consult 59,
-    ruled before Part 3's dispatch** (non-blocking; Part 2 runs on the as-built defaults): Q1, who puts
-    `run.test.ts`'s fixture A on the growth rig and raises the nine tables' floors to > 0 (the part recommends Part
-    3; until then the title does not catch p2, which Part 2's website title does); Q2, whether `growth` stays
-    optional on the context or `fake-context.ts` (FD-78's, on no list) gains it. For the review:
-    `growthRun.test.ts`'s `beforeAll` runs three 28-day histories (15 s, a 180 s hook timeout); a resumed run whose
-    ads read fails plans with `ads: null`. Parts 2-4 at each hand-back, after main is merged in (typecheck under the
-    lock): 2 website and ads; 3 reputation, content, social and the bound run; 4 the web notes, FD-78's m4 and the
-    shots on rig ports 3902, 4902 and 5902. Its one shared file is the union `demo/history/parts.ts`. Never beside
-    FD-85 or FD-87. Then one review (reviewer · sonnet · high, brief from a PM consult at Part 4's hand-back), at
-    most one round.
+    · high. **Parts 1 and 2 done** (`a558cc4` 01:33, `407cce5` 02:14; `report-part1.md`, `report-part2.md`), each
+    part's checks passing as its report gives them (the parts' lines: archive, "Moved 2026-11-14 02:38"). One red
+    title at Part 2's tip, FD-78's `planners.test.ts` › "the planners are the four parts, in the plan order", which
+    Part 3 replaces. Ads over 91 days: L 105, B 32; cost per booked patient $1,074 (Sep), $275 (Oct), $232 (Nov),
+    which Part 3's report explains by month. **PM consult 59's notes** (02:28, `part3-notes.md`, which win over the
+    brief): Part 3 moves FD-78's run test onto the growth rig with floors over 0 (Q1); `growth` stays optional (Q2);
+    no speed-to-lead run rows, ruling 13 amended (Q-A); the planners title becomes nine keys in the commit adding
+    Part 3's three lines (Q-B); one invented person per number (`personOf`, a new `growth.test.ts` title); `run.ts`'
+    `planPart` is `growth.ts`' `replay`; both long `beforeAll`s stand. Main merged as `bee026e` (docs only). **Part 3
+    from 02:30** (implementer · sonnet · high) → `report-part3.md`. For the review: `growthRun.test.ts`'s `beforeAll`
+    runs three 28-day histories (15 s, a 180 s hook timeout); a resumed run whose ads read fails plans with `ads:
+    null`. Part 4 at Part 3's hand-back, after main is merged in: the web notes, FD-78's m4 and the shots on rig
+    ports 3902, 4902 and 5902. Its one shared file is the union `demo/history/parts.ts`. Never beside FD-85 or FD-87.
+    Then one review (reviewer · sonnet · high, brief from a PM consult at Part 4's hand-back), at most one round.
   - **The M5 and M6 plants run** (reviewer · sonnet · high, fresh; `.agents/M5/plants-run-brief.md`, PM consult 56)
     from 21:34 at `36c3874`: every committed plant (574 in 27 files) run on main in its own worktree `m5-plants`, in
     chunks of at most 8 under the lock with 20 s between holds; about 3 to 4 h → `.agents/M5/plants-report.md`.
     `touch .agents/M5/plants-run.pause` stops it before its next chunk; it resumes from `plants-run.log`. It tops up
     at main's commit when it ends. A missed plant's ready test, or a stale plant's new entry, is landed by the
-    orchestrator's test-only commit. The watchdog does not watch it (its folders are not FD-N).
-  - **PM consult 58** (23:42-00:27) closed: `.agents/PM/consult-58.md`; FD-102 briefed in four parts (Part 1
-    dispatched 00:27); plan rows 1-12 as `74dc785`; the decisions log has its line. Two demo figures move (its §6,
-    for information): Reputation's replied within 24 h reads about 79 %, not the plan's 60 %; Paid ads' cost per
-    booked patient may read about $500, not the implied $200 (an estimate, measured in Part 2). **Next: PM consult
-    59**, which also rules FD-102 Part 1's Q1 and Q2 before FD-102 Part 3's dispatch (so FD-102 Part 2's hand-back
-    starts it if nothing earlier does), at the first of: FD-79 Part 2's hand-back (its review brief); FD-102 Part 4's
-    hand-back (its review brief); a part's question; a plants-run miss.
+    orchestrator's test-only commit. The watchdog does not watch it (its folders are not FD-N). **Seven committed
+    plants are stale on main** (the orchestrator's count over all 580 at 02:31, after FD-83 Part 3's report): their
+    `find` occurs 0 times (`booking` `not-bookable-handoff-removed`, `channels`
+    `registry-member-added-by-augmentation`, `content` `content-excerpt-keeps-hit-sentences`, `emergency`
+    `em09-emergency-ignores-reply-window`, `social` `social-imports-while-routing-off`, `whatsapp`
+    `trigger-without-debounce`) or twice (`gate` `rr-second-stop-keeps-old-time`). `devtools/plants.test.ts` checks
+    only some plants files. They go with this run's hand-back, with `devtools/plants.test.ts` widened so every plants
+    file's `find` occurs exactly once (red first on these seven), as one test-only change (PM consult 59).
+  - **PM consult 59** (gp · opus · max) from 02:17: `.agents/PM/consult-59-brief.md` → `consult-59.md` (PM consult
+    58's closed bullet: archive, "Moved 2026-11-14 02:38"). Written: FD-102 Part 3's notes (02:28), FD-79's review
+    brief (02:32) and FD-83 Part 4's notes (02:36). To come: FD-83's SEC-review notes
+    (`.agents/FD-83/review-notes.md`), the ads figures, plan rows (decision A's among them), and its decisions-log
+    line. Ruled for the orchestrator: the seven stale plants and a widened `devtools/plants.test.ts` (every plants
+    file's `find` occurs exactly once, red first on main's seven) land as one test-only change at the plants run's
+    hand-back.
   - Watchdog (restarted 00:27 after its 5-hour cap; cap again at about 05:27): `bash .agents/watchdog.sh` wakes on a
     45-minute stall of a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1). If main's lockfile
@@ -308,12 +318,10 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   `captureLogger().text()` (`server/test/helpers.ts:164`) without pino's own `time`, `pid` and `hostname`, goes to
   the first task that edits `helpers.ts` after FD-83's close (FD-78 and then FD-83 hold it), else FD-89 (plan row 8).
   FD-147's review m2: the narrowed `555` check passes a re-spaced number (`555 0142`); the wide fix covers it too.
-- FD-78's review minors (PM consult 58, 23:56): m1 and m2 landed as tests in `1feb069`, in FD-78's squash `50119b7`.
-  Open: m3 to FD-86's follow-ups (`todayNotice` sits between `demoStrip`'s doc comment and `demoStrip`,
-  `today/model.ts:232-236`); m4 to FD-102 Part 4 (consult 58's close moved it from Part 3; untested: `useDemoNotice`
-  swallowing a failed fetch, and `SmsTab` showing the note); m5 and m6 to FD-102 Part 1 (`HistoryAction`'s `team` and
-  `assignee` events are never planned, and the writer throws `unsupported_action` on them, `execute.ts:299`;
-  `boot.ts:45` logs a fresh `interrupted` run, `done_through` null, as resumed).
+- FD-78's review minors (PM consult 58, 23:56), open: m3 to FD-86's follow-ups (`todayNotice` sits between
+  `demoStrip`'s doc comment and `demoStrip`, `today/model.ts:232-236`); m4 to FD-102 Part 4 (untested:
+  `useDemoNotice` swallowing a failed fetch, and `SmsTab` showing the note). Closed: m1 and m2 in FD-78's squash
+  `50119b7`, m5 and m6 in FD-102 Part 1 (archive, "Moved 2026-11-14 02:38").
 
 ## Needs you
 - [ ] 2026-11-13 · The model, decided by consultant consult 5: keep `google/gemini-3.1-flash-lite` on DeepInfra.
@@ -348,18 +356,6 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   every channel, before the outbound checks (FD-137; no prompt change); FD-136's no-time texts forbid offering other
   times and say "contact", not "call"; a narrow "we guarantee" list joins the guardrails after M5. Yours to reverse
   (`.agents/consultant/consult-10.md`).
-- [x] 2026-11-13 · The first deploy's host names (PM consult 53; put to the user at 18:41): the session cookie is
-  Secure in production (`server/src/auth/sessions.ts:22`), so sign-in needs HTTPS, and the installable app and push
-  need a trusted certificate. A Dokploy-generated `traefik.me` host may get no Let's Encrypt certificate.
-  Recommendation: two names under a domain you control, one for the app and one for the hosted website (for example
-  under vyxlo.com, which already serves your Dokploy), pointed at the server before the deploy. Or say "generated
-  host" to accept a browser warning for a first look. **Answered 2026-11-14 01:42:** a temporary, Dokploy-generated
-  host for now (the user's words in the decisions log).
-- [x] 2026-11-13 · Go-ahead to push main to `origin` and deploy to Dokploy2 once the deploy files pass review. They
-  passed (FD-140's SEC review, plants 5 of 5, egress verified) and are on main since 20:29 (`50acb2b`, gate 91). The
-  hosted demo then calls the real model with the DeepInfra key whenever someone uses the assistant, outside FD-36's
-  test budgets (recommendation: yes; the domain later, a Dokploy-generated host until then). **Answered 2026-11-14
-  01:42:** yes: push, deploy and test.
 
 ## Decisions
 - Moved to `docs/handoff-archive.md`, newest first, each under a "Moved <time>" heading (`grep -n '^## Moved'`),
@@ -382,17 +378,6 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   and plant scripts under the gate lock (`flock -w 2700 MAIN/.agents/gate.lock -c '…'`, never nested), so none
   overlaps a full gate; FD-76's gate 82 is the first so covered. The running FD-77 and FD-135 reviewers were told by
   message; FD-72's dispatch carries it, and so does every brief after.
-- 2026-11-13 18:09-18:10 · The user answered three Needs-you items: hosting ("hosting: server: 91.107.180.92,
-  dokploy2 api key: …, do the most logical way"); the DOM test environment ("test browser ok"); and a refused routine
-  booking ("also for dentrix not having a booking slot, do the most logical way"). Rulings in Needs you. The deploy
-  plan: PM consult 53 briefs the deploy files (two services, app and mocks, from one image; SEC, deploy/infra); the
-  orchestrator checks the Dokploy API read-only, and pushes and deploys only on the user's go. PM consults 53 and 54
-  (FD-137, FD-139 to FD-141 and FD-73's rulings, all merged): archive, "Moved 2026-11-13 21:30".
-- 2026-11-13 23:42 · PM consult 57 (`.agents/PM/consult-57.md`): FD-143, FD-145, FD-146 as built (plan rows 1-3);
-  FD-147 (std, now) takes FD-145's m1, m3 and gate 96's log-check flake (3 checks narrowed; the helper's fix after
-  FD-83); gate 96's re-run flake-forced, not load; FD-145's m2 and FD-146's m1 (mocks only) accepted, FD-146's m2 to
-  FD-89; FD-78's review briefed, no review merge; FD-79 briefed in 2 parts; FD-102's brief to consult 58 (past reply
-  times, ads routing); plan rows 1-8 as `e2d5d51`.
 - 2026-11-14 00:27 · PM consult 58 (`.agents/PM/consult-58.md`): FD-102 (std) in 4 parts (`.agents/FD-102/brief.md`;
   Part 1 at `1bffce6` beside FD-79 and FD-83 Part 1). History posts no review reply (the mock's seeded replies give
   the 24 h share) and writes no booking: booked ad leads ride FD-78's assistant SMS bookings, `routesOf` unchanged.
