@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M6: FD-129 fix 1 (on consultant consult 8); M5: FD-67, FD-70 Part 1 (SEC); FD-132 after FD-129; M3a and M4 close on FD-129 · manual
-next: consult 8 → PM consult 45's fix-1 brief → FD-129 fix 1; FD-67 and FD-70 Part 1 → Part 2 → SEC reviews
+next: FD-129 fix 1 → re-review 1 → close; PM consult 45's write-up → consult 46 (FD-129 · manual's and FD-132's briefs); FD-67 and FD-70 Part 1 → Part 2
 tests: server 2377/2380 (3 todo) · e2e 20/20 · web 688/688 (2026-11-13, full gate 68)
-updated: 2026-11-13 10:47 +04
+updated: 2026-11-13 10:50 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -28,23 +28,24 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 its review.
 - **Main is green: full gate 68 passed at 10:27** on `4c85133`, FD-133's close, whose code tree main `9ae6aa2` has
   (server 2377 passed | 3 todo, tests 20, web 688; 4 min 36 s). It holds consult 44's seam `117ef3e`.
-- **In flight** (7 slots, at most 5 building agents, with a load gate: FD-67 and FD-70 Part 1, consultant consult 8,
-  PM consult 45):
-  - **FD-129** (SEC): Parts 1-4 built (tip `c85f0dd`; main merged in as `5975cc9`). SEC review CHANGES REQUIRED at
-    10:21 (`review.md`; plants 5/5): B1 blocking (an unclear answer to the red-flag question skipped the classifier,
-    so a red flag only it reads got no 911), m1 and m2 minor. Consultant consult 8 ruled (b) at 10:44
-    (`.agents/consultant/consult-8.md`; Needs you), relayed to PM consult 45 at 10:47 as its section "Exact texts for
-    fix round 1". Next: fix 1 by consult 45's table (`FD-129/fix-1-brief.md`; round 1 of 2) → re-review → close.
+- **In flight** (7 slots, at most 5 building agents, with a load gate: FD-67 and FD-70 Part 1, FD-129 fix 1, PM
+  consult 45):
+  - **FD-129** (SEC): Parts 1-4 built (tip `c85f0dd`). SEC review CHANGES REQUIRED at 10:21 (`review.md`): B1
+    blocking; m1 → FD-132's item 2, m2 closed (PM consult 45). Consultant consult 8 ruled (b) at 10:44 (Needs you).
+    Fix 1 (round 1 of 2) from 10:50: fresh gp · opus · high `a03e49d244bac772a`, `fix-1-brief.md`, on `c85f0dd` with
+    no merge → `fix-1-report.md`. Then re-review 1 by the reviewer `a4be55bcf7e67a381` by message
+    (`rereview-1-brief.md`, fill `{{FIX_TIP}}`). A failed re-review 2 goes to the consultant. Close: merge main, full
+    gate, consult 43 §4's `docs(demo)` lines without the "as built" variant and with consult 45's ruling 6 bullet.
   - **FD-67** and **FD-70** (M5, SEC, two parts each; gp · opus · high): Part 1 from 10:19 (FD-67
     `a4917edbc0ebe7dc6`, FD-70 `a003786bb3a3a54b7`), worktrees `fd-67` and `fd-70` from the seam `117ef3e`
     (`brief.md` → `report-part1.md`). Then Part 2, the SEC review, fixes (≤2) and the close, by consult 44's table.
     Rigs: FD-67 on 3967, 4967, 5967 (free at 10:18); FD-70's Part 2 on 3970, 4970, 5970. At FD-70's close, if FD-67
     merged first, swap the Growth lines in `nav.test.ts` (ruling 9).
-  - **PM consult 45** from 10:27 (gp · opus · max, `a8d075718626346eb`; triggers: FD-129's verdict outside a brief,
-    and the 16th merge; `.agents/PM/consult-45-brief.md`): `consult-45-early.md` first (FD-129's fix-1 brief, on
-    consult 8's ruling), then `consult-45.md` (m1 and m2, the on-track check, the queue, consult 46's trigger).
-    Queue: FD-132 (SEC) and FD-129 · manual after FD-129's merge; FD-132 off `policy.ts` and `trigger.ts` while FD-67
-    runs. At a usage-limit message, hold FD-67 and FD-70 first, then FD-129.
+  - **PM consult 45** (`a8d075718626346eb`): early hand-back 10:49 (`consult-45-early.md`: fix 1's table), at 362K
+    context. Resumed by message at 10:50 to write up its rulings already logged in `decisions.md` (`consult-45.md`,
+    plan texts, a decisions-log line, consult 47's triggers). Then consult 46 starts, writing FD-129 · manual's and
+    FD-132's briefs (m1 as FD-132's item 2) beside fix 1. At a usage-limit message, hold FD-67's and FD-70's next
+    stages first, then consult 46, and FD-129 last.
   - Watchdog `bcfmh5aah` (07:28, cap 5 h: restart at 12:28): `bash .agents/watchdog.sh` wakes on a 45-minute stall of
     a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
