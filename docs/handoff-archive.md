@@ -4,6 +4,18 @@ Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Ne
 
 ## Open in this archive
 Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decisions, 2026-11-12 05:12):
+- The moment-1 rerun's follow-ups (PM consult 50, 2026-11-13 16:00): the consultant's next consult takes the Markdown
+  `*` marks in SMS replies (PM's recommendation: a code-side plain-text pass on SMS and WhatsApp replies, std FD-137
+  after FD-136, since `engine.ts` is held FD-69 → FD-135 → FD-136; or a prompt rule). Today's `booked.from_recall`
+  (bookings placed `via wf:recall`) against the Recall card's "1 booked today" (runs that reached `booked`) is by
+  definition; if the user finds the two confusing in a demo, it is a label change and the user's call. FD-135's
+  contract updates demo 1's moment-2 ordinal sentence.
+- PM consult 50's routes (2026-11-13 15:48, by message; `.agents/PM/consult-50.md`): to the follow-ups, for FD-89:
+  FD-104's m2 (`membersOf`, `workflows/lifecycle.ts` L39, skips archived workflows' stored parameters, unpinned), m3
+  (at 390 px FD-45's Segmented tab row scrolls in place) and m5 (`trafficTier`'s `sent30d` name for 7-day sends,
+  FD-45's), and FD-69's embed holds stored as source 'site' (minor); to FD-89: FD-75's m3 and m4, n1 (the race test's
+  cleanup does not await the released send) and n2 (a reconciled reserved row stops counting after a crash); to
+  FD-86's re-shoots: FD-104's m1 (no shot of the lifecycle map's gap opened).
 - PM consult 47's routes to FD-89 and later owners (2026-11-13 12:42, `.agents/PM/consult-47.md` §2): for the
   consultant, FD-70's m3 (look-alike letters) and m4 (outcome promises), with re-review 2's 8 forms outside its bound
   (`.agents/FD-70/rereview-2.md`, "For FD-89 (consultant)"; the likeliest in a drafted reply is a word between a
@@ -120,6 +132,35 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
 - Reviews of FD-5, FD-6, FD-12, FD-17, FD-23, FD-53 and FD-90, the mocks' secrets, audit budgets, PMS id checks
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
+
+## Moved 2026-11-13 16:06 (from HANDOFF: FD-104's close and the reviews-outbox fix)
+- **FD-104** (std; `task/fd-104` in `fd-104` from `f417246`): implement `3801eb8` (`report.md`); main merged in at
+  `6f0efee`. Review APPROVED at 15:45 (`ac53e0af3d00ce421`; `review.md`): plants 3 of 3 (one held out); minors
+  m1-m5 for the PM's routes. Close gate 1 (15:45-15:50) red on one test outside FD-104,
+  `mocks/reviews/module.test.ts` › "a new review queues a signed webhook…": `pending` for `delivered`, a race (the
+  test reads the outbox before the mock has processed its 200), with the load 15 at the end (`close-gate-1.log`).
+  Load-forced re-run 1 this hour, from 15:51 at a 5-minute load of 9 or less, as full gate 79; the race goes to the
+  PM (consult 50).
+- **The reviews-outbox wait fix** (in-session, test-only, `Task: FD-70`; PM consult 50): `9c700e6` on
+  `test/reviews-outbox-wait` in `reviews-wait`, from `de79ce7`. One loop waits for the hit and the `delivered`
+  state within the same 200 × 10 ms bound, and no assertion changed. The file is green alone, at the tip and
+  clock-shifted. Its one review (reviewer · sonnet · high, `a4db284788a53561d`): APPROVED at 15:59
+  (`.agents/reviews-wait/review.md`), no findings; the plant (delivery never writes `delivered`, the row parked)
+  failed the test on its own last assertion after the bound. It lands on main by cherry-pick after FD-104's squash.
+
+## Moved 2026-11-13 15:56 (from HANDOFF: the moment-1 rerun's close)
+- **FD-129 · manual** (M3a; M4 closed at 15:11, archive "Moved 2026-11-13 15:31"): M3a closes on a moment-1 rerun
+  on the real model (`rerun-m1-brief.md`; gp · opus · high; budget 24 of Part A's 61 left), dispatched at 15:17
+  (`aee472fdeae5f07f7`), early: a building slot had sat free since 15:02 with nothing else ready, so the brief's
+  demo jump and wait apply (Phoenix 4:17 AM). Detached `fd129-rerun` at `8786e05`, ports 3929/4929 (up at 15:25);
+  report `rerun-m1-report.md`, saved by the orchestrator. Part B has 151 of 250 left.
+- M3a closed at 15:53: the moment-1 rerun met (`.agents/FD-129/rerun-m1-report.md`). The phone read "You're booked
+  for Fri, Nov 13 at 2:30 PM with Erika Sales.", in English, for pat_0016 (35 days overdue, active). The book and
+  Today showed the booking. There were 10 model calls of 24, all 200 (3 from the boot's review sync); log greps,
+  console and key scans were clean. Worktree removed and ports closed at 15:55. Its differences, sent to the PM: the
+  boot's review sync spends 3 calls before §7; the first reply lists times as Markdown `*` bullets, literal on the
+  phone; Today's `booked.from_recall` is 0 for a Recall-reply booking; demo-1.md has no "### With the real model"
+  part yet (the report drafts the moment-1 bullet).
 
 ## Moved 2026-11-13 15:40 (from HANDOFF: older merges and decision lines)
 - Merged 2026-11-13, each on its close gate, which stands as that full gate: FD-129 `9704e00` (11:24; 69), FD-70

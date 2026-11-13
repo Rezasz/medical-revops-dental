@@ -1,9 +1,9 @@
 ---
 status: active
-phase: FD · M5: FD-69 Part 3, FD-77 Part 1 and FD-74 Part 1 build, FD-104 waits for its review; FD-75 and the seam merged; M4 closed (15:11); M3a: the moment-1 rerun runs; M6's plants pending
-next: FD-104's review (consult 50's brief, about 15:55); consult 50's runbooks patch; FD-76 (brief about 16:20); FD-69 Part 3's, FD-77's and FD-74's Part 1 hand-backs; the moment-1 rerun's report
-tests: server 2639/2642 (3 todo) · e2e 20/20 · web 733/733 (2026-11-13, full gate 78)
-updated: 2026-11-13 15:38 +04
+phase: FD · M5: FD-77 Part 1, FD-74 Part 2 and FD-76 Part 1 build, FD-69 in SEC review; FD-75, FD-104 and the seam merged; M3a closed (15:53), M4 closed (15:11); M6's plants pending
+next: FD-69's verdict and close; FD-77's Part 1, FD-74's Part 2 and FD-76's Part 1 hand-backs; consult 50's FD-135 and FD-136 contracts; M6's plants at a lull
+tests: server 2647/2650 (3 todo) · e2e 20/20 · web 734/734 (2026-11-13, full gate 79)
+updated: 2026-11-13 16:06 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -26,37 +26,36 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`: `report.md` and `progress.md` for the implement stage, `review.md` and `review-progress.md` for
 its review.
-- **Main is green: full gate 78 passed at 15:37** on `cc0b04d`, the seam (PM consult 50), which main is (server 2639
-  passed | 3 todo, tests 20, web 733; 5 min 38 s). Gate 77 (15:26) was FD-75's close, `bb2b8a9`. M6's milestone gate
-  is full gate 72 plus every plants file, which waits for a lull (consult 48).
-- **In flight** (7 slots, at most 5 building agents, with a load gate): FD-69 Part 3, the moment-1 rerun, FD-77 Part
-  1 and FD-74 Part 1 (4 building), and PM consult 50. FD-104 waits for its review brief (about 15:55).
-  - **FD-129 · manual** (M3a; M4 closed at 15:11, archive "Moved 2026-11-13 15:31"): M3a closes on a moment-1 rerun
-    on the real model (`rerun-m1-brief.md`; gp · opus · high; budget 24 of Part A's 61 left), dispatched at 15:17
-    (`aee472fdeae5f07f7`), early: a building slot had sat free since 15:02 with nothing else ready, so the brief's
-    demo jump and wait apply (Phoenix 4:17 AM). Detached `fd129-rerun` at `8786e05`, ports 3929/4929 (up at 15:25);
-    report `rerun-m1-report.md`, saved by the orchestrator. Part B has 151 of 250 left.
-  - **FD-69** (M5, SEC; `task/fd-69` in `fd-69` from `0b76694`): Part 1 `ec642cd` (`report-part1.md`). Part 2 handed
-    back at 15:20 (`af0609affc246b5b4`, 302K; `report-part2.md`): `89747a5`, 11 commits, 37 files (+3127/-44), items
-    1-8, 10 and 11 red then green, 4 plants appended; item 9 (the seed lines) held for FD-71's squash. Main merged in
-    again at `863cdfd` (main's audit lines first; checks a and b clean). Part 3 from 15:22: a fresh gp · opus · high,
-    `a60d00ba7fb860a1b` (Part 2 is past the resume bound) on consult 49's `part3-brief.md` → `report-part3.md`: the
-    web tab, the trace line and item 9. Then one SEC review over all three parts (5 plants; consult 50 or later
-    writes its brief).
-  - **FD-104** (std; `task/fd-104` in `fd-104` from `f417246`): implement handed back at 15:26 (`ae61a47b03ca95759`,
-    about 150K; `report.md`): `3801eb8`, 2 commits, 17 files (+948/-11), red then green except two guard tests
-    (ruling 6's key test cannot be red, since a name never reaches a key after FD-44; "every seeded key has a stage"
-    came after `stages.ts`). Its checks are green: server 814 in 104 files, web 256 in 29, the clock shift 12. Main
-    merged in at `6f0efee` (no conflict; checks a and b clean); its review waits for consult 50's brief (about
-    15:55). Review: reviewer · sonnet · high; a fix round goes to a fresh agent (past ~120K).
+- **Main is green: full gate 79 passed at 16:05** on `6f0efee`, FD-104's close, whose code tree main `49790ae` has
+  (server 2647 passed | 3 todo, tests 20, web 734; 6 min 44 s, a load-forced re-run). On top: FD-70's test fix
+  `43a20bd` (reviewed; its file green on main), which the next close gate covers. M6's milestone gate is full gate 72
+  plus every plants file, which waits for a lull (consult 48).
+- **Real-model budgets** (FD-36; the user ratified 120 for Part A and 250 for Part B): Part A has 51 left and Part B
+  151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
+  decide.
+- **In flight** (7 slots, at most 5 building agents, with a load gate): FD-69's SEC review, FD-77 Part 1, FD-74 Part
+  2 and FD-76 Part 1 (4 building), and PM consult 50. Load-forced gate re-runs in the last hour: 1 (FD-104 at 15:50;
+  a slot goes at the second).
+  - **FD-69** (M5, SEC; `task/fd-69` in `fd-69` from `0b76694`): Part 1 `ec642cd`, Part 2 `89747a5`
+    (`report-part1.md`, `report-part2.md`). Part 3 handed back at 15:41 (`a60d00ba7fb860a1b`; `report-part3.md`):
+    `d9a2d77`, 3 commits, 15 files (+1382/-4): the Booking & forms tab, the `hold_slot` trace line and item 9's seed
+    lines, red then green; checks green (server 360 in 35 files, web 86 in 16, e2e 20). Main merged in for the review
+    at `b133184` (FD-75's squash and the seam; main's audit lines first; checks a and b clean; typecheck green). SEC
+    review from 15:48 on a fresh gp · opus · high, `ad2bbbd484bb50b5e` (consult 50's `review-brief.md`: Parts 1-3 at
+    `b133184`, 5 plant runs, p5 held out; at most 2 fix rounds, each to a fresh agent) → `review.md`.
   - **FD-77** (M5, SEC; `task/fd-77` in `fd-77` from the seam `cc0b04d`): Part 1, the server, from 15:38 on gp · opus
     · high, `a989e23d57a9f64f8` (PM consult 50's `brief.md` → `report-part1.md`). Part 2, the web and the shots, goes
     to a fresh gp · opus · high at Part 1's hand-back. Then one SEC review (at most 5 plant runs) and at most two fix
     rounds.
-  - **FD-74** (M5, std; `task/fd-74` in `fd-74` from `cc0b04d`): Part 1, the server and the mock, from 15:38 on
-    implementer · sonnet · high, `a95c744b7aa4461ca` (consult 50's `brief.md` → `report-part1.md`). Part 2 goes to a
-    fresh implementer · sonnet · high. Then one review (reviewer · sonnet · high, 3 plant runs; it also reviews the
-    seam) and at most one fix round.
+  - **FD-74** (M5, std; `task/fd-74` in `fd-74` from `cc0b04d`): Part 1 handed back at 15:58 (`a95c744b7aa4461ca`;
+    `report-part1.md`): `66cf482`, 5 commits, 24 files (+1629/-1), the server and the mock, with
+    `startVisibilitySync` in `jobs.ts`; red then green except seven guard tests it names; checks green (server 847 in
+    96 files, web 42, e2e 20, the clock shift 31). Part 2, the web and the shots, from 15:59 on a fresh implementer ·
+    sonnet · high, `a1b9ca2ce31799939` (the brief's Part 2 → `report-part2.md`). Then one review (reviewer · sonnet ·
+    high, 3 plant runs; it also reviews the seam) and at most one fix round.
+  - **FD-76** (M5, std; `task/fd-76` in `fd-76` from `de79ce7`): Part 1, the server with FD-75's m1 and m7, from
+    15:57 on implementer · sonnet · high, `ade16e9601adaa138` (consult 50's `brief.md` → `report-part1.md`). Part 2
+    goes to a fresh implementer. Then one review (reviewer · sonnet · high, 3 runs) and at most one fix round.
   - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
   - **PM consult 50** from 15:09 (gp · opus · max; `.agents/PM/consult-50-brief.md`), running. It ruled m3 and m4
     into FD-75's round 1 after the fixer had handed back, so with re-review 1 approved they go to FD-89. Done: the
@@ -76,8 +75,10 @@ its review.
   the archive's "Moved" sections.
   - 2026-11-13, each on its close gate, which stands as that full gate (earlier: archive, "Moved 2026-11-13 15:40"
     and "Moved 2026-11-13 11:47"): FD-68 `6b89f89` (15:09; 76), FD-75 `bb2b8a9` (15:27; 77; plan amendment 6
-    `991a17d`); the seam `cc0b04d` (15:37; 78; no task; PM consult 50; its review is an item of FD-74's); the e2e
-    clean-log fix `cdeb8fd` (15:02; no task; PM consult 49, ruling 1; its review `.agents/e2e-clean-log/review.md`).
+    `991a17d`); the seam `cc0b04d` (15:37; 78; no task; PM consult 50; its review is an item of FD-74's); FD-104
+    `49790ae` (16:06; 79, its re-run; close gate 1 red on FD-70's racy test); FD-70's reviews-outbox test fix
+    `43a20bd` (16:06; PM consult 50; its review `.agents/reviews-wait/review.md`); the e2e clean-log fix `cdeb8fd`
+    (15:02; no task; PM consult 49, ruling 1; its review `.agents/e2e-clean-log/review.md`).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -212,14 +213,14 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-66 | Recall call steps through the voice provider | done | 2026-11-13 07:51 | 2026-11-13 09:14 |
 | FD-67 | Hosted website: pages, sections, public rendering, chat bubble | done | 2026-11-13 10:19 | 2026-11-13 12:38 |
 | FD-68 | Website editor with AI rewrite | done | 2026-11-13 12:38 | 2026-11-13 15:09 |
-| FD-69 | Online booking (10-minute hold, reply YES), forms, embed, live-chat triggers | active | 2026-11-13 12:38 | |
+| FD-69 | Online booking (10-minute hold, reply YES), forms, embed, live-chat triggers | review | 2026-11-13 12:38 | |
 | FD-70 | Mock review platforms; reputation feed with drafted replies | done | 2026-11-13 10:19 | 2026-11-13 12:31 |
 | FD-71 | Review requests (no gating) and platforms | done | 2026-11-13 12:38 | 2026-11-13 14:36 |
 | FD-72 | Campaigns: SMS view and live chat | todo | | |
 | FD-73 | Mock ads; paid ads, speed-to-lead and attribution | todo | | |
 | FD-74 | Mock visibility; SEO·GEO·AEO·AIO | active | 2026-11-13 15:38 | |
 | FD-75 | Content library, generation and approval | done | 2026-11-13 12:38 | 2026-11-13 15:27 |
-| FD-76 | Content calendar and automations | todo | | |
+| FD-76 | Content calendar and automations | active | 2026-11-13 15:57 | |
 | FD-77 | Mock social; connected accounts; comments and DMs to the inbox | active | 2026-11-13 15:38 | |
 | FD-134 | A crown candidate on every demo date (PM consult 48) | done | 2026-11-13 13:41 | 2026-11-13 15:01 |
 | FD-135 | Picks: reschedule with no visit gives way; ordinals follow the order shown | todo | | |
@@ -233,7 +234,7 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-83 | Integrations screen; LLM keys in the store | todo | | |
 | FD-84 | Satisfaction survey after resolution | todo | | |
 | FD-103 | Hand-logged staff calls | done | 2026-11-13 13:19 | 2026-11-13 14:54 |
-| FD-104 | Patient lifecycle map | review | 2026-11-13 14:57 | |
+| FD-104 | Patient lifecycle map | done | 2026-11-13 14:57 | 2026-11-13 16:06 |
 | FD-105 | Model comparison over a test suite | todo | | |
 | FD-85 | Mobile polish: bottom bar, sheets, More, quick actions | todo | | |
 | FD-86 | Dark-mode audit and visual QA | todo | | |
@@ -263,7 +264,8 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   Yours to reverse: "C1 as the PM wrote it", "C1a only", "C1b only" or "neither" (`.agents/consultant/consult-6.md`).
 - [ ] 2026-11-13 · Add a dev-only DOM test environment to `web` (jsdom or happy-dom, with @testing-library/react;
   fetched once from the registry, since installs run offline), so that a component's fetches can be unit-tested?
-  (recommendation: yes, after M6, in its own chore task; FD-65's single fetch is its first test)
+  (recommendation: yes, after M6, in its own chore task; FD-65's single fetch is its first test; FD-104's narrow
+  lifecycle list, m4, joins it)
 - [ ] 2026-11-13 · The post-op pick inside the broken-tooth screening, decided by consultant consult 7 (patient
   safety): an answer read as a post-op check-in ("No swelling") inside an open screening stays in the screening, and
   Clinical gets the conversation as a hand-off with no pause. The trade: a real post-op message that day gets the
@@ -305,3 +307,11 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   union-merged `APP_JOBS`, FD-75's consent check moved in unchanged, three optional mock env lines): it lands as
   consult 44's `117ef3e` did, after a full gate, here on its own branch that main fast-forwards to when green (gate
   78). Its one review is an item of FD-74's review, as the PM proposed. Commit subject shortened.
+- 2026-11-13 15:56 · PM consult 50 (by message): FD-70's racy review-mock test (FD-104's close gate 1) gets an
+  in-session test-only fix with one review (reviewer · sonnet · high), landing after FD-104's squash, not at FD-89.
+  Its red before the fix is that gate; its plant is the reviewer's, since only reviewers run plants. The moment-1
+  rerun met at 15:53, so M3a is closed.
+- 2026-11-13 16:00 · PM consult 50 on the moment-1 rerun's differences: every real-model run brief counts the boot's
+  drafting calls (3 on the Atlantic seed) from the app's boot; the Markdown `*` in SMS replies goes to the
+  consultant's next consult (PM: a code-side plain-text pass, std FD-137 after FD-136, or a prompt rule); Today's
+  `from_recall` 0 is by definition; demo 1's real-model part is `4677a94`.
