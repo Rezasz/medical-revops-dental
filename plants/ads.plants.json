@@ -1,0 +1,51 @@
+[
+  {
+    "id": "ads-webhook-signature-skipped",
+    "file": "server/src/connectors/webhooks.ts",
+    "find": "    if (!verdict.ok) {\n",
+    "replace": "    if (!verdict.ok && role !== 'ads') {\n",
+    "test": "server/src/ads/leads.test.ts"
+  },
+  {
+    "id": "ads-duplicate-guard-removed",
+    "file": "server/src/ads/leads.ts",
+    "find": "      if (inserted.changes === 0) {\n",
+    "replace": "      if (inserted.changes < 0) {\n",
+    "test": "server/src/ads/leads.test.ts"
+  },
+  {
+    "id": "ads-text-without-web-ref",
+    "file": "server/src/ads/leads.ts",
+    "find": "      client_ref: webClientRef(row.web_request_id),\n",
+    "replace": "      client_ref: `ad:${row.web_request_id}`,\n",
+    "test": "server/src/ads/leads.test.ts"
+  },
+  {
+    "id": "ads-tool-takes-a-list",
+    "file": "server/src/integrations/contracts/ads.ts",
+    "find": "      final_url: FinalUrl,\n      idempotency_key: IdempotencyKey,\n",
+    "replace": "      final_url: FinalUrl,\n      idempotency_key: IdempotencyKey,\n      audience_phones: z.array(E164).max(500).optional(),\n",
+    "test": "server/src/mocks/ads/ads.test.ts"
+  },
+  {
+    "id": "ads-create-ignores-its-key",
+    "file": "server/src/mocks/ads/module.ts",
+    "find": "    if (seen) {\n      if (seen.input !== input)",
+    "replace": "    if (seen && args.idempotency_key === '') {\n      if (seen.input !== input)",
+    "test": "server/src/mocks/ads/ads.test.ts"
+  },
+  {
+    "id": "ads-cancelled-appointment-counts",
+    "file": "server/src/ads/attribution.ts",
+    "find": "ap.status IN ('scheduled', 'confirmed', 'completed')",
+    "replace": "ap.status IS NOT NULL",
+    "test": "server/src/ads/attribution.test.ts"
+  },
+  {
+    "id": "ads-create-open-to-staff",
+    "file": "server/src/ads/routes.ts",
+    "find": "app.post('/api/ads/campaigns', { preHandler: requireAdmin }",
+    "replace": "app.post('/api/ads/campaigns', { preHandler: requireUser }",
+    "test": "server/src/ads/routes.test.ts"
+  }
+]

@@ -46,6 +46,10 @@ export const CALL_OPENINGS: { default: { en: string; es: string } } & Partial<Re
     en: "Hi, this is the virtual assistant at {practice_name}, calling for {first_name}. It's time to plan your next visit — would you like me to find a time? If you'd rather not get these calls, just say stop calling.",
     es: 'Hola, le habla el asistente virtual de {practice_name}, llamando a {first_name}. Es momento de planear su próxima visita — ¿quiere que le busque un horario? Si prefiere no recibir estas llamadas, diga no me llamen.',
   },
+  speed_to_lead: {
+    en: "Hi {first_name}, this is {practice_name}'s virtual assistant, following up on your request for a visit. If you'd rather not get these calls, just say stop calling.",
+    es: 'Hola {first_name}, le habla el asistente virtual de {practice_name}, para dar seguimiento a su solicitud de una visita. Si prefiere no recibir estas llamadas, diga no me llamen.',
+  },
   default: {
     en: "Hi, this is the virtual assistant at {practice_name}, calling for {first_name}. Do you have a minute? If you'd rather not get these calls, just say stop calling.",
     es: 'Hola, le habla el asistente virtual de {practice_name}, llamando a {first_name}. ¿Tiene un minuto? Si prefiere no recibir estas llamadas, diga no me llamen.',

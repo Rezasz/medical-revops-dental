@@ -40,13 +40,14 @@ describe('the automations API', () => {
     for (const who of [r.staff, r.admin, r.owner]) {
       const res = await who<{ automations: AutomationView[] }>('GET', '/api/content/automations');
       expect(res.status).toBe(200);
-      expect(res.body.automations.map((a) => a.key)).toEqual(['review_to_post', 'blog_to_series', 'weekly_tip', 'closure_notice', 'consent_reel']);
+      expect(res.body.automations.map((a) => a.key)).toEqual(['review_to_post', 'blog_to_series', 'weekly_tip', 'closure_notice', 'consent_reel', 'top_ads']);
       expect(res.body.automations.map((a) => a.trigger)).toEqual([
         'When a 5★ review arrives → social post',
         'When a blog article is approved → 3-post social series',
         'Every Monday at 8:00 AM → oral-health tip',
         '7 days before a holiday or closure → notice',
         'When a patient signs photo consent → before-and-after reel',
+        'Every Monday → turn your best ad into a post',
       ]);
       expect(res.body.automations[0]).toEqual({ key: 'review_to_post', label: '5★ review to post', trigger: expect.any(String), enabled: false, on_since: null, last_run_at: null, made_total: 0, made_30d: 0, last_error: null });
     }
@@ -141,7 +142,7 @@ describe('the automations API', () => {
 
   it('an unknown key is 404', async () => {
     const r = await rig();
-    for (const [method, url, payload] of [['PUT', '/api/content/automations/nope', { enabled: true }], ['POST', '/api/content/automations/nope/run', undefined], ['PUT', '/api/content/automations/top_ads', { enabled: true }]] as const) {
+    for (const [method, url, payload] of [['PUT', '/api/content/automations/nope', { enabled: true }], ['POST', '/api/content/automations/nope/run', undefined], ['PUT', '/api/content/automations/fax_blast', { enabled: true }]] as const) {
       const res = await r.admin(method, url, payload);
       expect([res.status, res.body], url).toEqual([404, { error: 'not_found' }]);
     }

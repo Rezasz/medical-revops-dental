@@ -1,7 +1,8 @@
 // The lead_not_booked audience (spec §6.5 "Seeded workflows", FD-61): a new person who wrote in by text or email and has
 // not booked. Its subject is the conversation, not a patient: the person is not in the mirror yet, so the follow-up goes
 // on the thread itself. "Wrote in" is a real instant (the patient's message in the last `within_days` × 24 h), not a
-// practice date. FD-73 later widens this audience to lead-form and ad conversations.
+// practice date. FD-73 widens it to lead-form and ad conversations: a `lead_received` event in the window counts as
+// writing in, and the anchor is the earlier of the first such event and the first inbound.
 
 import { z } from 'zod';
 import type { Db } from '../../db/core.js';
@@ -21,7 +22,14 @@ const paramsSchema = z.strictObject({
 
 interface MemberRow {
   id: number;
-  first_inbound: string;
+  first_inbound: string | null;
+  first_lead: string | null;
+}
+
+/** The earlier of the first inbound and the first lead_received, as an instant; one of them is there (the query). */
+function anchorOf(r: MemberRow): string {
+  const times = [r.first_inbound, r.first_lead].filter((x): x is string => x !== null);
+  return times.reduce((a, b) => (Date.parse(b) < Date.parse(a) ? b : a));
 }
 
 export const leadNotBooked: AudienceDef = {
@@ -43,14 +51,19 @@ export const leadNotBooked: AudienceDef = {
       .prepare(
         `SELECT c.id,
                 (SELECT MIN(m.created_at) FROM conversation_messages m
-                  WHERE m.conversation_id = c.id AND m.direction = 'in' AND m.author_kind = 'patient') AS first_inbound
+                  WHERE m.conversation_id = c.id AND m.direction = 'in' AND m.author_kind = 'patient') AS first_inbound,
+                (SELECT MIN(${at('e.at')}) FROM conversation_events e
+                  WHERE e.conversation_id = c.id AND e.type = 'lead_received') AS first_lead
            FROM conversations c
           WHERE c.kind = 'patient' AND c.channel IN ('sms', 'email')
             AND c.patient_id IS NULL AND c.identity = 'unknown' AND c.status != 'resolved'
-            AND EXISTS (
-              SELECT 1 FROM conversation_messages m
-               WHERE m.conversation_id = c.id AND m.direction = 'in' AND m.author_kind = 'patient'
-                 AND ${at('m.created_at')} >= ${at(':since')})
+            AND (EXISTS (
+                   SELECT 1 FROM conversation_messages m
+                    WHERE m.conversation_id = c.id AND m.direction = 'in' AND m.author_kind = 'patient'
+                      AND ${at('m.created_at')} >= ${at(':since')})
+                 OR EXISTS (
+                   SELECT 1 FROM conversation_events e
+                    WHERE e.conversation_id = c.id AND e.type = 'lead_received' AND ${at('e.at')} >= ${at(':since')}))
             AND NOT EXISTS (SELECT 1 FROM conversation_events e WHERE e.conversation_id = c.id AND e.type = 'visit_booked')
           ORDER BY c.id LIMIT :limit`,
       )
@@ -60,7 +73,7 @@ export const leadNotBooked: AudienceDef = {
       patient_id: null,
       conversation_id: r.id,
       audience_ref: `${REF}${r.id}`,
-      anchor: r.first_inbound,
+      anchor: anchorOf(r),
       rank: 0,
       // Nobody is named yet: "Hi {first_name}," fills as "Hi," (lib/template.ts).
       first_name: null,

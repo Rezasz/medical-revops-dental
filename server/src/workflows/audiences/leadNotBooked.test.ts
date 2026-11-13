@@ -240,4 +240,51 @@ describe('the lead_not_booked audience', () => {
     expect(db.prepare('SELECT identity FROM conversations WHERE id = ?').pluck().get(linked)).toBe('unknown');
     expect(idsOf(db)).toEqual([stranger]);
   });
+
+  it('an ad or form lead with no reply is a member from its lead_received time', () => {
+    const db = open();
+    const lead = (address: string, channel: Channel = 'sms'): number => openPatientConversation(db, { channel, address }, SYSTEM).conversation.id;
+    const received = (id: number, at: string, detail: Record<string, string | number> = { source: 'ad', lead: 1 }): void => void addEvent(db, id, 'lead_received', detail, SYSTEM, at);
+    // An ad lead that never answered: a member, anchored at its lead_received time.
+    const ad = lead('+16025550161');
+    received(ad, ago(2 * HOUR));
+    // An email form lead that answered a day later: the earlier of the two, the lead_received time.
+    const form = lead('lead.form@example.com', 'email');
+    received(form, ago(3 * DAY), { source: 'form', form: 'contact' });
+    setClockForTests(() => NOW_MS - DAY);
+    recordInbound(db, { channel: 'email', address: 'lead.form@example.com', body: 'Hello', subject: null, media: [], provider_message_id: 'm_form' });
+    setClockForTests(() => NOW_MS);
+    // A person who wrote first and sent a form later: still the first inbound.
+    const wroteFirst = inbound(db, { address: '+16025550162', at: ago(5 * DAY) });
+    received(wroteFirst, ago(4 * DAY), { source: 'form', form: 'contact' });
+
+    // Left out: a lead older than the window, one that booked, one linked to a patient, a resolved one, a WhatsApp one.
+    received(lead('+16025550163'), ago(14 * DAY + 1));
+    const done = lead('+16025550164');
+    received(done, ago(HOUR));
+    booked(db, done, ago(30 * 60_000));
+    const linked = lead('+16025550165');
+    received(linked, ago(HOUR));
+    updateConversation(db, linked, { patient_id: 'p_lead', identity: 'unverified' }, SYSTEM);
+    const closed = lead('+16025550166');
+    received(closed, ago(HOUR));
+    updateConversation(db, closed, { status: 'resolved' }, SYSTEM);
+    received(lead('+16025550167', 'whatsapp'), ago(HOUR));
+
+    expect(idsOf(db)).toEqual([ad, form, wroteFirst]);
+    const anchor = (id: number): string | undefined => members(db).find((m) => m.subject_id === String(id))?.anchor;
+    expect([anchor(ad), anchor(form), anchor(wroteFirst)]).toEqual([ago(2 * HOUR), ago(3 * DAY), ago(5 * DAY)]);
+    expect(members(db).find((m) => m.subject_id === String(ad))).toEqual({
+      subject_id: String(ad),
+      patient_id: null,
+      conversation_id: ad,
+      audience_ref: `conv:${ad}`,
+      anchor: ago(2 * HOUR),
+      rank: 0,
+      first_name: null,
+      language: null,
+    });
+    // The window reaches back to the lead_received time too.
+    expect(idsOf(db, { within_days: 1 })).toEqual([ad, form]);
+  });
 });

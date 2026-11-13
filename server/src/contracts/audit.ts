@@ -126,6 +126,8 @@ export const AUDIT_ACTIONS = {
   'social.settings': ['account', 'auto_publish', 'route_inbox'], // target social_account:<id> (FD-77)
   'social.publish': ['item', 'account', 'outcome'], // target content:<id>; outcome: published | failed (FD-77)
   'social.comment_hide': ['conversation'], // target conversation:<id> (FD-77)
+  'ads.campaign_create': ['platform'], // target ad_campaign:<id>; never the campaign's name (FD-73)
+  'ads.campaign_status': ['status'], // target ad_campaign:<id>; on | off (FD-73)
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

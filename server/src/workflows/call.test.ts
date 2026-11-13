@@ -238,7 +238,7 @@ describe('the pure part', () => {
   });
 
   it('the openings pass detectOutbound in English and Spanish, say virtual assistant, and their stop phrase is a spoken opt-out', () => {
-    expect(Object.keys(CALL_OPENINGS).sort()).toEqual(['default', 'recall']);
+    expect(Object.keys(CALL_OPENINGS).sort()).toEqual(['default', 'recall', 'speed_to_lead']);
     for (const [kind, line] of Object.entries(CALL_OPENINGS)) {
       for (const lang of ['en', 'es'] as const) {
         const text = (line as { en: string; es: string })[lang].replaceAll('{practice_name}', 'Juniper Family Dental').replaceAll('{first_name}', 'Wren');
@@ -261,6 +261,10 @@ describe('the pure part', () => {
     expect(CALL_OPENINGS.default.es).toBe(
       'Hola, le habla el asistente virtual de {practice_name}, llamando a {first_name}. ¿Tiene un minuto? Si prefiere no recibir estas llamadas, diga no me llamen.',
     );
+    expect(CALL_OPENINGS.speed_to_lead).toEqual({
+      en: "Hi {first_name}, this is {practice_name}'s virtual assistant, following up on your request for a visit. If you'd rather not get these calls, just say stop calling.",
+      es: 'Hola {first_name}, le habla el asistente virtual de {practice_name}, para dar seguimiento a su solicitud de una visita. Si prefiere no recibir estas llamadas, diga no me llamen.',
+    });
     expect(CALL_RESULT_WAIT_MS).toBe(30 * MIN);
   });
 });

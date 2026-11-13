@@ -9,6 +9,7 @@ import { REFERRAL_TOOLS } from '../integrations/contracts/referral.js';
 import { REVIEW_TOOLS } from '../integrations/contracts/reviews.js';
 import { SOCIAL_TOOLS } from '../integrations/contracts/social.js';
 import { VISIBILITY_TOOLS } from '../integrations/contracts/visibility.js';
+import { ADS_TOOLS } from '../integrations/contracts/ads.js';
 
 export interface RoleTool {
   kind: 'read' | 'write';
@@ -31,6 +32,7 @@ export const CONNECTOR_ROLES = {
   reviews: { label: 'Review platforms', tools: REVIEW_TOOLS },
   social: { label: 'Social accounts', tools: SOCIAL_TOOLS },
   visibility: { label: 'Search visibility', tools: VISIBILITY_TOOLS },
+  ads: { label: 'Paid ads', tools: ADS_TOOLS },
 } as const satisfies Record<string, RoleContract>;
 
 export type ConnectorRole = keyof typeof CONNECTOR_ROLES;

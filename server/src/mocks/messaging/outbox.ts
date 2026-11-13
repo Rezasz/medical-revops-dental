@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { FastifyReply } from 'fastify';
 import type { z } from 'zod';
 import { MOCK_SIGNATURE_HEADER, MOCK_TIMESTAMP_HEADER, signMockWebhook, type MockWebhookEvent } from '../../integrations/contracts/mockProvider.js';
+import type { AdLeadEvent } from '../../integrations/contracts/ads.js';
 import type { MockVoiceEvent } from '../../integrations/contracts/mockVoice.js';
 import type { ReviewsWebhookEvent } from '../../integrations/contracts/reviews.js';
 import type { SocialWebhookEvent } from '../../integrations/contracts/social.js';
@@ -9,8 +10,8 @@ import { realNowMs } from '../../lib/clock.js';
 import type { MockContext } from '../app.js';
 
 export type MessagingChannel = 'sms' | 'email';
-/** The channels the outbox carries: the messaging ones, the voice provider's call events, the review platforms' (FD-70) and the social networks' (FD-77). */
-export type OutboxChannel = MessagingChannel | 'voice' | 'reviews' | 'social';
+/** The channels the outbox carries: the messaging ones, the voice provider's call events, the review platforms' (FD-70), the social networks' (FD-77) and the ad platforms' leads (FD-73). */
+export type OutboxChannel = MessagingChannel | 'voice' | 'reviews' | 'social' | 'ads';
 
 export const MESSAGE_KIND = 'messaging.message';
 export const OUTBOX_KIND = 'messaging.outbox';
@@ -46,6 +47,8 @@ export type ReviewsEventInput = Omit<ReviewsWebhookEvent, 'event_id'>;
 
 export type SocialEventInput = Omit<SocialWebhookEvent, 'event_id'>;
 
+export type AdsEventInput = Omit<AdLeadEvent, 'event_id'>;
+
 /** An event waiting for, or past, its delivery to the app. Messaging entries only: see `VoiceOutboxEntry`. */
 export interface OutboxEntry {
   id: string;
@@ -77,7 +80,13 @@ export interface SocialOutboxEntry extends Omit<OutboxEntry, 'channel' | 'event'
   event: SocialWebhookEvent;
 }
 
-type StoredEntry = OutboxEntry | VoiceOutboxEntry | ReviewsOutboxEntry | SocialOutboxEntry;
+/** An ad platform's lead (FD-73): its own channel, drained by the ads module with its own secret and path. */
+export interface AdsOutboxEntry extends Omit<OutboxEntry, 'channel' | 'event'> {
+  channel: 'ads';
+  event: AdLeadEvent;
+}
+
+type StoredEntry = OutboxEntry | VoiceOutboxEntry | ReviewsOutboxEntry | SocialOutboxEntry | AdsOutboxEntry;
 
 /** The pause before each retry; after the last one fails the event is marked dead. */
 export const MESSAGING_RETRY_DELAYS_MS: readonly number[] = [1000, 5000, 30_000, 120_000];
@@ -102,7 +111,8 @@ export function enqueueEvent(ctx: MockContext, channel: MessagingChannel, input:
 export function enqueueEvent(ctx: MockContext, channel: 'voice', input: VoiceEventInput): void;
 export function enqueueEvent(ctx: MockContext, channel: 'reviews', input: ReviewsEventInput): void;
 export function enqueueEvent(ctx: MockContext, channel: 'social', input: SocialEventInput): void;
-export function enqueueEvent(ctx: MockContext, channel: OutboxChannel, input: EventInput | VoiceEventInput | ReviewsEventInput | SocialEventInput): void {
+export function enqueueEvent(ctx: MockContext, channel: 'ads', input: AdsEventInput): void;
+export function enqueueEvent(ctx: MockContext, channel: OutboxChannel, input: EventInput | VoiceEventInput | ReviewsEventInput | SocialEventInput | AdsEventInput): void {
   const seq = nextSeq(ctx);
   const id = `${channel}:${String(seq).padStart(10, '0')}`;
   const event = { ...input, event_id: newId('evt') };
@@ -134,6 +144,11 @@ export function listReviewsOutbox(ctx: MockContext): ReviewsOutboxEntry[] {
 /** The social networks' events, in the order they were queued. */
 export function listSocialOutbox(ctx: MockContext): SocialOutboxEntry[] {
   return ctx.store.list<StoredEntry>(OUTBOX_KIND).filter((e): e is SocialOutboxEntry => e.channel === 'social');
+}
+
+/** The ad platforms' lead events, in the order they were queued. */
+export function listAdsOutbox(ctx: MockContext): AdsOutboxEntry[] {
+  return ctx.store.list<StoredEntry>(OUTBOX_KIND).filter((e): e is AdsOutboxEntry => e.channel === 'ads');
 }
 
 /** The voice provider's events, in the order they were queued. */

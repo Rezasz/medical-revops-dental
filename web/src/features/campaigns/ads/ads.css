@@ -1,0 +1,249 @@
+/* The Paid ads tab (plan FD-73): tokens only, so light and dark both follow the theme. */
+
+.ads {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ───────── the tiles ───────── */
+
+.ads-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (min-width: 768px) {
+  .ads-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+.ads-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.ads-tile--featured {
+  border-color: transparent;
+  background: var(--brand-gradient);
+}
+.ads-tile__label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.ads-tile__value {
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.ads-tile__value--accent {
+  color: var(--accent-text);
+}
+.ads-tile--featured .ads-tile__label,
+.ads-tile--featured .ads-tile__value {
+  color: var(--on-accent);
+}
+
+/* ───────── the chips and the speed note ───────── */
+
+.ads-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+.ads-chips .chip {
+  flex: none;
+}
+.ads-chips__count {
+  font-weight: 700;
+  opacity: 0.75;
+}
+
+.ads-speed {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--accent-50);
+  color: var(--accent-text);
+}
+.ads-speed svg {
+  flex: none;
+  margin-top: 2px;
+}
+.ads-speed p {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  min-width: 0;
+}
+.ads-speed strong {
+  color: var(--text);
+}
+.ads-speed span {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+/* ───────── the table (from 768px) ───────── */
+
+.ads-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.ads-table th {
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+.ads-table td {
+  padding: 10px 12px;
+  vertical-align: middle;
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.ads-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.ads-table td.ads-table__booked {
+  font-weight: 700;
+  color: var(--accent-text);
+}
+.ads-table__switch {
+  width: 1%;
+  white-space: nowrap;
+}
+.ads-camp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.ads-camp__sub {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.ads-camp__name {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* ───────── the phone rows (below 768px) ───────── */
+
+.ads-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ads-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.ads-row__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ads-row__head {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.ads-row__name {
+  overflow-wrap: anywhere;
+}
+.ads-row__line {
+  font-size: 0.88rem;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ───────── the phone card ───────── */
+
+.ads-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ads-card__figures {
+  display: flex;
+  gap: 18px;
+  margin: 0;
+}
+.ads-card__figures dt {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.ads-card__figures dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.ads-card p {
+  margin: 0;
+}
+
+.ads-foot {
+  margin: 0;
+}
+
+/* ───────── the create dialog ───────── */
+
+.ads-create {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ads-create p {
+  margin: 0;
+}
+.ads-create__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

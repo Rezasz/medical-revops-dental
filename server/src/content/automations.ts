@@ -24,6 +24,7 @@ import { reviewToPost } from './auto/reviewToPost.js';
 import { weeklyTip } from './auto/weeklyTip.js';
 import { auditActor, ContentError } from './core.js';
 import { submitItem } from './store.js';
+import { topAdsAutomation } from '../ads/contentAutomation.js';
 
 const SYSTEM: Actor = { kind: 'system' };
 const DEADLINE_MS = 60_000;
@@ -73,6 +74,7 @@ export const CONTENT_AUTOMATIONS: readonly ContentAutomation[] = [
   weeklyTip,
   closureNotice,
   consentReel,
+  topAdsAutomation,
 ];
 
 // ───────────── the state ─────────────

@@ -129,6 +129,8 @@ export const ADMIN_ONLY: readonly ApiRoute[] = [
   'POST /api/visibility/refresh',
   'POST /api/visibility/questions',
   'DELETE /api/visibility/questions/:id',
+  'POST /api/ads/campaigns',
+  'POST /api/ads/campaigns/:id/status',
 ];
 
 /** Routes that need a staff row (they were agent-only): staff of either role, never the owner. */
@@ -272,4 +274,5 @@ export const ANY_USER: readonly ApiRoute[] = [
   'GET /api/content/automations',
   'GET /api/visibility',
   'GET /api/workflows/lifecycle',
+  'GET /api/ads/overview',
 ];

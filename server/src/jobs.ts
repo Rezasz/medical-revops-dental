@@ -9,6 +9,7 @@ import { startSocialSync } from './social/inbox.js';
 import { startPublishTick } from './social/publish.js';
 import { startContentAutomations } from './content/automations.js';
 import { startVisibilitySync } from './visibility/sync.js';
+import { startAdLeads } from './ads/leads.js';
 
 /** A started job. `stop()` clears its timer and waits for a round in flight. */
 export interface AppJob {
@@ -21,4 +22,5 @@ export const APP_JOBS: readonly ((deps: AppDeps) => AppJob)[] = [
   startPublishTick,
   startContentAutomations,
   startVisibilitySync,
+  startAdLeads,
 ];

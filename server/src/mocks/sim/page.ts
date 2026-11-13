@@ -110,7 +110,8 @@ h2 { font-size: 15px; }
 }
 .brand { font-weight: 700; font-size: 16px; }
 .brand small { color: var(--muted); font-weight: 500; font-size: 13px; margin-left: 6px; }
-.nav { display: flex; gap: 4px; }
+/* Six pages: on a phone the links wrap to a second line rather than push the page sideways. */
+.nav { display: flex; flex-wrap: wrap; gap: 4px; }
 .nav a {
   display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 999px;
   color: var(--muted); text-decoration: none; font-weight: 600;
@@ -248,7 +249,7 @@ function time12(hhmm) {
 
 export interface PageParts {
   title: string;
-  active: 'sim' | 'book' | 'call' | 'reviews' | 'social';
+  active: 'sim' | 'book' | 'call' | 'reviews' | 'social' | 'ads';
   css: string;
   body: string;
   script: string;
@@ -271,7 +272,7 @@ export function shell(parts: PageParts): string {
 <body>
 <header class="top">
   <div class="brand">Medical RevOps<small>Atlantic Dental demo</small></div>
-  <nav class="nav" aria-label="Demo pages">${link('/sim', 'sim', 'Patient simulator')}${link('/sim/book', 'book', 'Dentrix appointment book')}${link('/sim/call', 'call', 'Calls')}${link('/sim/reviews', 'reviews', 'Reviews')}${link('/sim/social', 'social', 'Social')}</nav>
+  <nav class="nav" aria-label="Demo pages">${link('/sim', 'sim', 'Patient simulator')}${link('/sim/book', 'book', 'Dentrix appointment book')}${link('/sim/call', 'call', 'Calls')}${link('/sim/reviews', 'reviews', 'Reviews')}${link('/sim/social', 'social', 'Social')}${link('/sim/ads', 'ads', 'Ad lead')}</nav>
   <div class="demo">Fictional patients only</div>
 </header>
 ${parts.body}

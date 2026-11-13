@@ -10,6 +10,7 @@ import { voiceModule } from './voice/module.js';
 import { reviewsModule } from './reviews/module.js';
 import { socialModule } from './social/module.js';
 import { visibilityModule } from './visibility/module.js';
+import { adsModule } from './ads/module.js';
 
 // One module per line, trailing comma; this file merges with git's union driver (.gitattributes), so never reformat it.
 export const MOCK_MODULES: readonly MockModule[] = [
@@ -24,4 +25,5 @@ export const MOCK_MODULES: readonly MockModule[] = [
   reviewsModule,
   socialModule,
   visibilityModule,
+  adsModule,
 ];

@@ -8,6 +8,7 @@ import { SocialWebhookEvent } from '../integrations/contracts/social.js';
 import { nudgeReviewSync } from '../reputation/sync.js';
 import { nudgeSocialSync } from '../social/inbox.js';
 import type { ConnectorRole } from './roles.js';
+import { adsWebhook } from '../ads/leads.js';
 
 export interface ConnectorWebhookHandler<E = unknown> {
   role: ConnectorRole;
@@ -41,5 +42,6 @@ export const socialWebhook: ConnectorWebhookHandler<SocialWebhookEvent> = {
 
 export const CONNECTOR_WEBHOOK_HANDLERS: readonly ConnectorWebhookHandler[] = [
   reviewsWebhook as ConnectorWebhookHandler,
+  adsWebhook as ConnectorWebhookHandler,
   socialWebhook as ConnectorWebhookHandler,
 ];

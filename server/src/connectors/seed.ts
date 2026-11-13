@@ -19,6 +19,7 @@ export const MOCK_CONNECTOR_SEEDS: readonly { role: ConnectorRole; name: string;
   { role: 'reviews', name: 'Review platforms (mock)', path: '/mcp/reviews', tokenEnv: 'MOCK_REVIEWS_TOKEN', webhookSecretEnv: 'MOCK_REVIEWS_WEBHOOK_SECRET' },
   { role: 'social', name: 'Social networks (mock)', path: '/mcp/social', tokenEnv: 'MOCK_SOCIAL_TOKEN', webhookSecretEnv: 'MOCK_SOCIAL_WEBHOOK_SECRET' },
   { role: 'visibility', name: 'Search visibility (mock)', path: '/mcp/visibility', tokenEnv: 'MOCK_VISIBILITY_TOKEN' },
+  { role: 'ads', name: 'Ads (mock)', path: '/mcp/ads', tokenEnv: 'MOCK_ADS_TOKEN', webhookSecretEnv: 'MOCK_ADS_WEBHOOK_SECRET' },
 ];
 
 /** The value of an env variable a seed names; undefined when it is not a variable this env holds or it is blank. */

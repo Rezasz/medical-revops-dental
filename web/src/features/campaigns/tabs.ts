@@ -1,6 +1,8 @@
 import type { ComponentType } from 'react';
 import type { NavRole } from '../../app/nav';
 import { SeoActions, SeoCompact, SeoTab } from '../visibility/SeoTab';
+import { AdsActions, AdsTab } from './ads/AdsTab';
+import { AdsCompactCard } from './ads/AdsCompact';
 import { ChatActions, LiveChatTab } from './chat/LiveChatTab';
 import { ChatCompact } from './chat/ChatCompact';
 import { SmsCompact } from './sms/SmsCompact';
@@ -29,4 +31,5 @@ export const CAMPAIGN_TABS: readonly CampaignTab[] = [
   { key: 'sms', label: 'SMS', order: 1, Panel: SmsTab, Actions: SmsActions, Compact: SmsCompact },
   { key: 'live_chat', label: 'Live chat', order: 2, Panel: LiveChatTab, Actions: ChatActions, Compact: ChatCompact },
   { key: 'seo', label: 'SEO·GEO·AEO·AIO', order: 4, Panel: SeoTab, Actions: SeoActions, Compact: SeoCompact },
+  { key: 'paid_ads', label: 'Paid ads', order: 3, Panel: AdsTab, Actions: AdsActions, Compact: AdsCompactCard },
 ];

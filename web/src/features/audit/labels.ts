@@ -121,6 +121,8 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'social.settings': "Changed a social account's settings",
   'social.publish': 'Published content to social',
   'social.comment_hide': 'Hid a public comment',
+  'ads.campaign_create': 'Created an ad campaign',
+  'ads.campaign_status': 'Switched an ad campaign',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */

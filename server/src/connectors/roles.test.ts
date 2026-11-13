@@ -30,7 +30,7 @@ describe('the connector role registry', () => {
 
   it('names outside the registry are not roles or tools', () => {
     expect(isConnectorRole('pms')).toBe(true);
-    for (const name of ['ads', 'toString', '__proto__', 'constructor', '', 5]) expect(isConnectorRole(name), String(name)).toBe(false);
+    for (const name of ['fax', 'toString', '__proto__', 'constructor', '', 5]) expect(isConnectorRole(name), String(name)).toBe(false);
     expect(roleTool('pms', 'get_practice')).toBe(PMS_TOOLS.get_practice);
     for (const name of ['start_crawl', 'toString', '__proto__', 'constructor']) expect(roleTool('pms', name), name).toBeUndefined();
   });

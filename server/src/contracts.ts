@@ -50,6 +50,7 @@ export * from './contracts/siteEditor.js';
 export * from './contracts/social.js';
 export * from './contracts/contentAutomations.js';
 export * from './contracts/visibility.js';
+export * from './contracts/ads.js';
 
 import { COMMON_ROUTES, type CommonApi } from './contracts/common.js';
 import { AUTH_ROUTES, type AuthApi } from './contracts/auth.js';
@@ -99,6 +100,7 @@ import { REVIEW_REQUESTS_ROUTES, type ReviewRequestsApi } from './contracts/repu
 import { SOCIAL_ROUTES, type SocialApi } from './contracts/social.js';
 import { CONTENT_CALENDAR_ROUTES, type ContentCalendarApi } from './contracts/contentAutomations.js';
 import { VISIBILITY_ROUTES, type VisibilityApi } from './contracts/visibility.js';
+import { ADS_ROUTES, type AdsApi } from './contracts/ads.js';
 
 interface EmptyApi {}
 
@@ -155,6 +157,7 @@ export interface Api extends
   SocialApi,
   ContentCalendarApi,
   VisibilityApi,
+  AdsApi,
   EmptyApi {}
 
 export type ApiRoute = keyof Api;
@@ -209,6 +212,7 @@ export const API_ROUTES = [
   ...SOCIAL_ROUTES,
   ...CONTENT_CALENDAR_ROUTES,
   ...VISIBILITY_ROUTES,
+  ...ADS_ROUTES,
 ] as const satisfies readonly ApiRoute[];
 
 // Fails to compile if a route is in Api but missing from API_ROUTES.
