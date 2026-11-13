@@ -360,6 +360,7 @@ FD-123, FD-124 and FD-125's contracts are their briefs (`.agents/FD-12x/brief.md
 | FD-144 | Campaign tabs' staff tests: every failing view named, the live chat tab's trigger cards, the admin case's fetches, and the paid ads tab's controls (FD-141's review m1-m3; FD-73's review, ruling 9) | M5 | std | FD-141, FD-73 (PM consult 55) | — |
 | FD-145 | The crash reapers: a post a dead process left `posting` is retried with its first key, an automation's unsubmitted draft is submitted, and a tick with nothing to post reads no consent (FD-77's gap 12 and review m1; FD-76's crash window and review m2) | M5 | SEC | FD-76, FD-77, FD-73 (PM consult 56) | — |
 | FD-146 | Webhook and ad-lead hardening: a role's webhook limit counts signed requests only, strict webhook events, one speed-to-lead text per number in 24 hours, and no stale lead from the mocks (FD-73's review m1, m2 and m5-m7; FD-70's review m8) | M7 | SEC | FD-73, FD-70 (PM consult 56) | — |
+| FD-147 | Content follow-ups and three log checks: a failed post says who tries it again, a refused orphan draft stays for staff, and three "never logs" checks read only the app's words (FD-145's review m1 and m3; gate 96's first run) | M7 | std | FD-145 (PM consult 57) | — |
 | FD-78 | Demo history generator: conversations, calls, workflows | M7 | std | FD-77 | 052 |
 | FD-102 | Demo history for Growth: website, ads, reputation, content | M7 | std | FD-78 | 053 |
 | FD-79 | Reports: live operations | M7 | std | FD-78 | 054 |
@@ -15365,9 +15366,26 @@ It should merge before the first deploy. If the first deploy comes first, its ch
 - **The mocks' token-name rule** (`MOCK_<NAME>_TOKEN`, `mocks/app.ts`) is exported. `deploy.test.ts` imports it
   instead of writing it out, so a changed rule turns the test red, not just the boot.
 
-**Acceptance tests** (`deploy.test.ts`, red first): FD-140's titles stay. Its brief names one new title for the
-pinned `PUBLIC_URL`, and one for the merge keys, `extends` and `x-` blocks.
-- **Plants:** the SEC review's, at most 5, about 1 in 5 held out. Its first, the pin removed, is committed.
+**Acceptance tests** (`deploy.test.ts`, red first): FD-140's eight titles stay, word for word. As built (PM consults
+56 and 57; `.agents/FD-143/review.md`, then `review-fix-1.md`, APPROVED; squash `aa0fb07`), three new titles:
+- › "compose: the production app's PUBLIC_URL is pinned to https:// and its required PUBLIC_HOST". The local app has
+  no `PUBLIC_URL`, and both apps hold the line `env_file: .env`.
+- › "compose: no merge key, extends: or x- block, and no service but app and mocks". Two allowlists: the top-level
+  keys `networks`, `services` and `volumes`, and the services `app` and `mocks`, each once. `<<` and `extends` are
+  refused anywhere on a content line.
+- › "compose: every line is spelled as the titles read it: service keys as bare names, and no anchor, backslash or
+  bare $NAME" (the review's B1 and m1-m3). A spaced or quoted `env_file` key in the mocks had handed them every app
+  secret while the other titles stayed green.
+- Every refusal that can name a line names `file:line: text`.
+- **The token rule:** `mockTokenKey(name)` in `mocks/app.ts` returns `MOCK_<NAME>_TOKEN`, and `deploy.test.ts`
+  imports it.
+- **Plants** (`plants/deploy.plants.json`): FD-140's `deploy-mocks-get-app-secret`, and FD-143's
+  `deploy-public-url-not-pinned` and `deploy-mocks-env-file-spaced`. The re-review caught 6 of 6.
+- **Judged and accepted:** any backslash refused, in place of the `\x`, `\u` and `\U` refusal; `<<` and `extends`
+  refused anywhere on a line; the exact `env_file: .env` line in both apps; a sequence at its parent key's indent
+  refused.
+- **Noted, not a finding** (PM consult 57): a mocks value written as a folded scalar (`>-`), with `${SESSION_SECRET}`
+  on its next line, is caught by FD-140's title 5. That title is frozen, and its message names the text but no line.
 
 ### FD-144 · Campaign tabs' staff tests: every failing view named, trigger cards, the admin's fetches, and paid ads
 
@@ -15421,10 +15439,27 @@ test. Append one entry to each of `plants/social.plants.json` and `plants/conten
   share one predicate. Publish now is unchanged.
 - **Logs:** counts and ids only.
 
-**Acceptance tests.** The brief's eight titles: three in `social/publish.test.ts`' "a post a dead process left
-(FD-145)", two in its "a tick with nothing to post (FD-145)", and three in `content/reapDrafts.test.ts`.
+**Acceptance tests.** As built (PM consult 57; `.agents/FD-145/review.md`, APPROVED with no round; squash
+`c2b9460`):
+- `social/publish.test.ts` › "a post a dead process left (FD-145)":
+  - › "a post left posting by a dead process is failed as interrupted at start, then posted by the next tick";
+  - › "a post the network took before the crash is not posted twice: the retry carries the first key";
+  - › "a post left posting on its last attempt stays failed".
+- `social/publish.test.ts` › "a tick with nothing to post (FD-145)":
+  - › "a tick with nothing left to claim reads no consent and writes no audit row";
+  - › "a tick with nothing left to claim still finishes an item whose every post is published".
+- `content/reapDrafts.test.ts` › "the content reaper (FD-145)":
+  - › "an automation's draft a dead process left unsubmitted goes to review at the first round";
+  - › "a reaped draft with a featured patient whose consent is not on file goes to needs consent";
+  - › "the reaper never submits a draft a person made or edited, or one made after the start".
 - **Plants:** `social-interrupted-post-not-reaped` and `content-orphan-draft-skips-consent` (committed), and the
-  review's five, one held out.
+  review's five, one held out: 5 of 5.
+- **The review's minors** (PM consult 57):
+  - m1, the web's retry promise on an approved item, and m3, the reaper's `ContentError` branch untested, are
+    FD-147's.
+  - m2 is accepted: `stop()` during the reap can abort a draft's consent read, and the draft goes to `needs_consent`.
+    Consent's recheck, at 05:30 or by Check again, moves it into review once consent reads on file, and nothing is
+    posted meanwhile. Its side note is on FD-89's list.
 
 ### FD-146 · Webhook and ad-lead hardening: a signed-only role limit, strict events, one lead text a day
 
@@ -15454,10 +15489,58 @@ their tests: `connectors/webhooks.test.ts`, `ads/leads.test.ts`, `mocks/messagin
 - **Smaller:** the ads contract walk names `transform`; `ads/leads.test.ts`' restart title is written in double
   quotes; and the simulator's phone field reads "mobile, with its country code (+1 602 555 0123)".
 
-**Acceptance tests.** The brief's titles: three new ones in `connectors/webhooks.test.ts`, whose "413 and 429" case is
-rewritten; two in `ads/leads.test.ts`; two in `mocks/messaging/messaging.test.ts`; and one in `mocks/ads/ads.test.ts`.
+**Acceptance tests.** As built (PM consult 57; `.agents/FD-146/review.md`, APPROVED with no round; squash
+`7332a0d`):
+- `connectors/webhooks.test.ts`, whose "413 and 429" case is rewritten per address:
+  - › "unsigned requests that fill one address's limit never hold back another address's signed events";
+  - › "a role takes 600 signed requests a minute, from any address, and the next is 429";
+  - › "a signed ads, reviews or social event with a key its schema does not name is 400, and nothing is stored".
+- `ads/leads.test.ts`:
+  - › "one number gets one speed-to-lead text in 24 hours: a second lead inside them is blocked, one after them is
+    texted";
+  - › "two leads from one number at once send one text".
+- `mocks/messaging/messaging.test.ts`:
+  - › "an ad lead queued more than 10 minutes ago is expired, never posted, and the next one goes";
+  - › "an sms event queued more than 10 minutes ago is still delivered".
+- `mocks/ads/ads.test.ts` › "the walk names a preprocess or a transform that could carry a list".
 - **Plants:** `webhook-role-counts-unsigned` and `ads-second-lead-texted` (committed), and the review's five, one held
-  out.
+  out: 5 of 5.
+- **The review's minors** (PM consult 57):
+  - m1 is accepted for the mocks. The route's limit is per address, so the mocks, which post every role from one
+    address, share one 600-a-minute bucket. Their connector events come from the simulator and scenarios, never in
+    bulk. Consult 56's "a platform's events keep their own budget" holds against unsigned floods and other senders. A
+    real provider's route keys its limit by address and role (FD-83's note; FD-89's list).
+  - m2, a replayed signed request spending its role's budget before the duplicate check, is on FD-89's list.
+
+### FD-147 · Content follow-ups and three log checks: who retries a failed post, a refused draft, pino's own fields
+
+**Risk:** std · **Depends on:** FD-145 (PM consult 57) · **Migration:** none
+
+**Task.** FD-145's review m1 and m3, and gate 96's first run, where a "never logs" check matched pino's own timestamp
+(decisions log, 23:23; PM consult 57). Its brief is `.agents/FD-147/brief.md`.
+
+**Files.** Modify `web/src/features/content/model.ts` (`postResults`) and its test, `content/reapDrafts.test.ts`,
+`routes/exceptions.test.ts` (one pattern) and `dailyReports/engine.test.ts` (two checks).
+
+**Rules.**
+- **A failed post says who tries it again,** by the item's status:
+  - scheduled: "The schedule tries it again, up to 3 attempts in all.";
+  - approved: "Publish now tries it again, up to 3 attempts in all.";
+  - any other status: the failure alone.
+
+  A known limit: a scheduled item's failed post on an account with auto-publish off came from Publish now, and the tick
+  never retries it. The view carries neither the account's auto-publish nor the attempts.
+- **An orphan draft the content check refuses** stays `drafting` at version 1 for staff, with one warning by code and
+  id, and the round goes on.
+- **The three checks** forbid `4821` with no digit beside it, and the thrown number in any written form, so pino's own
+  `time` or `pid` cannot fail them. The shared helper's fix is a follow-up.
+
+**Acceptance tests.**
+- `web/src/features/content/model.test.ts` › "a failed post says who tries it again: the schedule on a scheduled item,
+  Publish now on an approved one, nobody on any other status" (red first).
+- `content/reapDrafts.test.ts` › "an orphan draft the content check refuses stays drafting at version 1 with one
+  warning, and the round goes on". It passes at its base by design: the review's plants are its red.
+- **Plants:** the review's three, one held out.
 
 ### FD-78 · Demo history generator: conversations, calls, workflows
 
@@ -16820,7 +16903,9 @@ export function categoryOf(v: IntegrationView): IntegrationCategory;
     goodbye first (decisions log, 04:41; PM consult 56).
   - In fictional mode, a real SMS or email provider sends only to allowlisted addresses, as voice dials only
     allowlisted numbers. Today the gate texts any valid E.164 (FD-73's review, "Not FD-73's"; PM consult 56).
-  - The connectors' webhook counts a role's limit on signed requests only (FD-146).
+  - The connectors' webhook counts a role's limit on signed requests only (FD-146). Its route's limit is per address,
+    so senders that share one address share its 600 a minute: accepted for the mocks (PM consult 57). A real
+    provider's route keys its limit by address and role, or has a route of its own (FD-146's review m1).
 - **Limits** (as FD-11's routes):
   - secrets 1–4096 characters;
   - Test and Sync at most 10 a minute per user each (429);
@@ -18708,6 +18793,20 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   - **n1.** `consent.test.ts`'s race cleanup does not await the held send. Fix: `async () => { release(); await
     firstRequest.catch(() => {}); }`.
   - **n2.** After a crash, the boot reconcile makes a `reserved` request stop counting toward the 30 days.
+  - **FD-145's review m2, its side note** (PM consult 57). `requestConsent` refuses only a stored `on_file`. It never
+    reads Dentrix again, and an unknown read is stored as `needed`. So staff could text a patient whose consent is on
+    file. Fix: read the consent before asking, as `recheck` does.
 - FD-89 (PM consult 50), from FD-69: holds made through the embed are stored as `source 'site'`, because `HoldRequest`
   has no field for it. `/book?embed=1` should send one. Only the stored label is affected: both paths carry the
   forwarded UTM.
+- FD-89 (PM consult 57), from FD-146's SEC review:
+  - **m1.** The connectors' webhook route limits each address to 600 requests a minute across every role. Accepted for
+    the mocks, which post every role from one address, by hand. Check that each real provider's route keys its limit
+    by address and role, or has a route of its own (FD-83's note).
+  - **m2.** A replayed signed request spends its role's budget before the duplicate check: up to 600 replays of one
+    captured request within the 5-minute signature window. It needs a position between the sender and the app.
+    Before FD-146 every request counted. Fix: count a request after the seen-event check.
+- The first task that edits `server/test/helpers.ts` after FD-83's close, else FD-89 (PM consult 57), from gate 96's
+  first run: `captureLogger().text()` returns pino's raw lines, so a "never logs" check over it can match pino's own
+  `time` or `pid`. `text()` leaves out pino's `time`, `pid` and `hostname`, and never an app field; `lines()` stays.
+  FD-147 narrowed the three checks that forbade 5 digits or fewer.
