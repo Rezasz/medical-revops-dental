@@ -29,22 +29,22 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 `<stage>-handback.md`; the implement stage drops the prefix.
 - **Main is green: full gate 57 passed at 03:42** on `e667a26`, FD-127's close, whose code tree main `49293c4` has
   (server 2137 passed | 3 todo, tests 8, web 666).
-- **In flight** (5 slots, at most 3 building agents, this server's cap: FD-60's review and FD-36 · manual; PM consult
+- **In flight** (7 slots, at most 5 building agents, with a load gate: FD-60's review and FD-36 · manual; PM consult
   39 only reads):
   - **FD-60** (⌘K proposals that run only after OK; SEC): implement handed back at 03:55 (13 commits to `c28350b`;
     `report.md`; server 445, web 72; its manual run found and fixed a waitlist outcome). Main merged in, then the
-    review from 03:58 (general-purpose, opus, high; `review-brief.md`; rig ports 3961, 4961, 4962) → `review.md`.
-    Rounds: fix k / re-review k, k ≤ 2.
+    review from 03:58 (general-purpose, opus, high; `a295846dec3f79eae`; `review-brief.md`; rig ports 3961, 4961,
+    4962) → `review.md`. Rounds: fix k / re-review k, k ≤ 2.
   - **FD-63** (mock voice provider; std): review CHANGES REQUIRED at 03:48 (`review.md`; plants 3 of 3): B1, a race
     at `mocks/voice/calls.test.ts:711`, and minors m1-m4. Fix round: the orchestrator applied the reviewer's one-line
     fix as `86ac998` (green on every repeat and at the far date). It closes after FD-62's merge; its close adds
     demo-2's voice secrets and the README row (`docs(demo)`), and closes the FD-15 m7 note (ruling 3).
   - **FD-36 · manual** (Demo 1 with the real model, and FD-48's night: M3a's last item; PM consult 38): from 03:58
-    (general-purpose, opus, high; `.agents/FD-36/manual-brief.md`; detached worktree `.claude/worktrees/demo1-run` at
-    `9b43416`; ports 3963, 4963; the key read at run time, counted, never printed) → `manual-report.md`. Clean: M3a
-    and FD-48's manual step are done.
+    (general-purpose, opus, high; `a0438e40ae783e103`; `.agents/FD-36/manual-brief.md`; detached worktree
+    `.claude/worktrees/demo1-run` at `9b43416`; ports 3963, 4963; the key read at run time, counted, never printed) →
+    `manual-report.md`. Clean: M3a and FD-48's manual step are done.
   - **PM consult 39** (FD-64's and FD-128's briefs, M6's order, FD-63's minors): from 03:58 (general-purpose, opus,
-    max; `.agents/PM/consult-39-brief.md`) → `consult-39.md`.
+    max; `a74699227da8684c6`; `.agents/PM/consult-39-brief.md`) → `consult-39.md`.
   - **Queue** (PM consult 38; briefs in `.agents/FD-<n>/`): a running stage's next first. FD-62 (implementer, then
     reviewer; opus, high; its brief amended for the key) after FD-60 merges, then M4's milestone gate, then FD-63's
     close; FD-64 and FD-128 as consult 39 rules. Consult 40 at FD-62's merge, FD-60 reaching round 2, or a product
@@ -75,8 +75,9 @@ Next steps:
    and branch.
 3. Full gate in `.claude/worktrees/gate`, under the gate lock, after every SEC merge and every 3–4 merges (last: see
    Merged above).
-4. Dispatch as dependencies merge, at most 5 build agents (PM consult 30, on the weekly limit; 6 from FD-44's
-   merge until then), in the PM's order and on its agents; re-read each file map against main first. FD-89 runs last.
+4. Dispatch as dependencies merge, at most 7 agents, 5 of them building (the user and the orchestrator, 2026-11-13
+   04:01; the load gate in the decisions log), in the PM's order and on its agents; re-read each file map against
+   main first. FD-89 runs last.
 5. Contracts: the plan (FD-1–FD-115; FD-89's at its dispatch). Dispatch orders: the plan's notes (M7: never
    FD-83, FD-85 and FD-87 at once); more: archive, "Moved 2026-11-11 10:55".
 6. Articles (refresh only when the user asks): archive, "Moved 2026-11-13 03:50".
@@ -272,13 +273,15 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   checks only the findings and the fix commits; the app runs only for screen tasks. The charters and
   `~/.claude/rules/pipeline.md` hold it; reviews dispatched before 01:15 finish as briefed, and PM consult 35 applies
   it.
-- 2026-11-13 03:24 · The user: the LLM key (now in `.env`: git-ignored, mode 600, never printed or committed); yes to
-  counting every fix dispatch on a SEC task as a review round (consultant consult 4, PM consult 30); the domain
-  later. At 03:25 the user went to bed: an Opus max consultant takes what would wait for them
-  (`.agents/consultant/charter.md`). Demo 1's manual run (FD-36), FD-48's real night and FD-62's run with the key are
-  unblocked.
 - 2026-11-13 03:56 · PM consult 38 (`.agents/PM/consult-38.md`; full line: archive, "Moved 2026-11-13 03:58"): Demo
   1's manual run and FD-48's real night go to an agent now (FD-36 · manual). The key is read at run time by a
   launcher, counted against a budget, scanned for at the end, and never printed. FD-62's brief is amended for the
   key. The orchestrator's two FD-60 rulings are confirmed, neither a round; the SEC round count is in the charter;
   FD-127's extension is accepted. Consult 39 next; consult 40 at FD-62's merge.
+- 2026-11-13 03:24 and 04:01 · The user: the LLM key (in `.env`: git-ignored, mode 600, never printed); yes to
+  counting every SEC fix dispatch as a round; the domain later. At 04:01: "if we can run more agents in parallel i
+  think our server is ok, decide based on the system capabilities and load". Orchestrator ruling, from a measurement
+  at 04:02 (8 threads, 62 GB with 52 free, load 1.2/1.7/2.8, CPU pressure under 2%; peaks of 8-12 with 3 building
+  agents and a gate): building agents 3 → 5 and slots 5 → 7. No building dispatch while the 5-minute load is above
+  12; one slot fewer if load forces a gate re-run twice in an hour; back to 5 slots at the first usage-limit message
+  (consult 29, ruling 14).
