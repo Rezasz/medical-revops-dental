@@ -72,6 +72,10 @@ MOCK_PAYER_PORTAL_TOKEN=
 MOCK_REFERRAL_NETWORK_TOKEN=
 MOCK_REVIEWS_TOKEN=
 MOCK_REVIEWS_WEBHOOK_SECRET=
+# the mock search-visibility and social providers (FD-74, FD-77): the mocks need them once those land
+MOCK_VISIBILITY_TOKEN=
+MOCK_SOCIAL_TOKEN=
+MOCK_SOCIAL_WEBHOOK_SECRET=
 # Demo 2: the app moves the mocks' clock with demo time and plays their night with it
 MOCKS_ADMIN_TOKEN=
 
