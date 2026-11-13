@@ -214,6 +214,8 @@ patient for each moment, and pick each one in the staff app's **Patients** page 
     writing first;
   - English as their language, so the moment reads as written here. The patient's **Edit** form shows it under
     **Language**.
+  - fewer than 365 days overdue in the **Recall** column. The mock practice marks a patient 365 or more days
+    overdue as inactive, and Dentrix books no inactive record.
 - **Moments 2 and 3**: any patient with a phone of their own, no balance, and English as their language.
 
 Then search for each patient by phone in the simulator and choose them. The simulator sends **SMS** by default.
@@ -247,10 +249,11 @@ Watch the phone's thread, the appointment book, and the staff app's **Today**.
    - Clinical may get the conversation as a non-urgent item while the screening goes on. An answer that reads as a
      symptom or a clinical question reaches Clinical silently, with no pause and nothing sent to the phone ("A symptom
      or clinical question during the broken-tooth screening …"). The patient still gets a time.
-4. It offers up to three times from the doctor's emergency reserve. Send `The first one works`: it books that time
+4. It offers up to three dentist times, the emergency reserve's first. Send `The first one works`: it books that time
    and confirms it.
    - **Book**: in the mock practice, the doctor's emergency reserve starts at 11:00 AM. Shown in the morning, the first
-     emergency time is 11:00 AM, so the visit goes there, in the dentist's column, as an emergency.
+     emergency time is 11:00 AM. With the scripted model the visit goes there, in the dentist's column, as an
+     emergency. The real model may list the times in another order: the booking line names the time it booked.
    - **Today**: the booking, via *Emergency or broken tooth*. If an answer reached Clinical (step 3),
      **Needs a person** also lists the conversation for Clinical.
    - **Inbox**: the conversation has the assistant's private note of what the patient reported.

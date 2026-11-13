@@ -110,8 +110,8 @@ Demo 1 paused outreach right after signing in. **Resume it for Demo 2** (Today's
 The Patients page's **Recall due** chip and Recall's own count are not the same number, on purpose:
 
 - **Recall due** on Patients lists every patient past their recall date, the long-overdue included.
-- **Recall** texts only patients overdue up to its `overdue_max_days` setting, 365 days. The rest are its
-  *excluded* count on Recall's page, and Reactivation is the workflow for them.
+- **Recall** texts only patients overdue up to its `overdue_max_days` setting, 365 days. Recall's page does not
+  count the rest, and Reactivation is the workflow for them.
 
 ## 5. Set demo time to a weekday
 
@@ -147,7 +147,7 @@ authorizations that have expired or are still pending). These are the practice's
    - **job** (muted): a nightly check or report ran.
 
    The counter line under it adds them up, for example `86 texts sent · 12 replies · 5 booked · 1 handed to staff ·
-   1 opted out`.
+   1 opted out`. A kind with none is left out of the line.
 4. When the strip reaches 7:00 AM the night is done. It takes well under a minute with the scripted model; with the
    real model each reply waits for the model, so allow a few minutes.
 
@@ -214,15 +214,16 @@ Billing has only Benita as its lead in the Atlantic install. To show a Billing t
 1. **The crown question.** Open it from Today and reply from the conversation (for example, that payment plans are
    available and someone will call this morning). The reply reaches the patient's phone in the simulator, and the
    conversation leaves Needs a person.
-2. **The VA authorization.** Open the item.
+2. **The VA authorization.** Open the item. On a wide screen, its actions sit under **Show record**.
    - **Check again** asks the VA again. It still has no authorization, so the item stays, with the same reason.
    - **VA confirmed coverage by phone** (after its confirm) closes it: the front desk called the VA. The patient's
      `prior-auth-va` label goes once no other VA item of theirs is open. On the stock data the night's VA patient may
      also have an older item from the backlog; the label stays until that one is worked too.
-3. **The unsigned note.** Open the item.
+3. **The unsigned note.** Open the item. On a wide screen, its actions sit under **Show record**.
    - **Mark signed in Dentrix** first: Dentrix still lists the note, so the item stays and says so.
    - On the computer, open the mock appointment book (`http://<computer>:4100/sim/book`) on the visit's day. Under
-     **Incomplete notes**, press **Sign** on the note.
+     **Incomplete notes**, press **Sign** on the note the item names (its doctor and day). Older backlog notes may be
+     listed too; leave those.
    - **Mark signed in Dentrix** again: the item closes.
 
 Refresh **Today**: the headline reads **Good morning, Benita.** with no items, and the two exceptions are off the list.
