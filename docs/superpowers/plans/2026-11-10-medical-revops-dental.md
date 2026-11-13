@@ -315,6 +315,7 @@ FD-123, FD-124 and FD-125's contracts are their briefs (`.agents/FD-12x/brief.md
 | FD-129 | The assistant on the real model: the emergency flag and the screening's red flags, a known writer, one language, the slot code, the empty final round (PM consults 40-41) | M3a, M4 | SEC | FD-64, FD-62 | — |
 | FD-130 | The night's recall rules answer recall texts only; day_close skips VA patients' visits (PM consult 40) | M4 | std | FD-48 | — |
 | FD-131 | A pause that runs out never settles an unanswered hand-off (PM consult 41) | M4 | std | FD-114 | — |
+| FD-132 | A caller verifies on a call in every scenario (FD-64's gap; PM consult 43) | M6 | SEC | FD-129, FD-66 (it starts after both merge) | — |
 | FD-59 | ⌘K assistant: search and answers | M4 | std | FD-58, FD-51 | — |
 | FD-60 | ⌘K proposals that run only after OK | M4 | SEC | FD-59, FD-121, FD-126 | 026 |
 | FD-61 | Reactivation, no-show and speed-to-lead workflows | M4 | std | FD-47 | — |
@@ -10969,6 +10970,19 @@ real model" part, and the orchestrator commits them. M3a and M4 close on it. At 
 - C1 is as consultant consult 6 amended it.
 - The review is SEC, with five plants, one of them held out (`.agents/FD-129/review-brief.md`).
 
+**Added by PM consult 43** (Part 3, before the review; `.agents/FD-129/part3-brief.md`).
+- **The pick hint.** A pick the classifier cannot place goes to the scenario that made the open offer, with that
+  turn's via, so rule 6 books it in code.
+  - It applies only when the turn picks one of the offer's options, within 30 minutes.
+  - It is never the screening's scenario. It comes after the screening's hint and before the workflow hints.
+  - A confident pick still wins.
+  - Files: `assistant/trace.ts` and `playground/sessions.ts`, with their tests.
+- `recall_reply`'s first step thanks the patient only when they answer a reminder.
+- Consultant consult 7 rules on a confident `post_op_checkin` pick inside the open screening.
+- **Accepted as built:**
+  - `redFlagQuestion` has no window (1a's design; follow-up to FD-89);
+  - the probe's row bounds (the 80 held).
+
 ### FD-130 · The night's recall rules answer recall texts only; day_close skips VA patients' visits
 
 **Risk:** std · **Depends on:** FD-48 · **Migration:** none · From FD-62's Q1 and FD-36 · manual (PM consult 40).
@@ -11504,6 +11518,9 @@ differ from this section.
   - `callbacks/book.ts`, `offers.ts` and `texts.ts`, with their tests;
   - web `today/Tiles.tsx`.
 
+**Note (the brief's decision 3).** `web` has no DOM test environment. So the single fetch is held by `useSection`'s
+structure and proved live on the rig, not by a component test (PM consult 43).
+
 ### FD-66 · Recall call steps through the voice provider
 
 **Risk:** std · **Depends on:** FD-64 · **Migration:** none
@@ -11647,13 +11664,15 @@ FD-64: `calls/finish.ts`, `endHandlers.ts`, `channels/voice.ts`, `gate/rules.ts`
   - unanswered sends the fallback.
 
   A `failed` row sends the fallback. A sent fallback text advances. The fallback runs once per step.
-- Ready to dial is a voice channel and an LLM key; coverage does not apply to outbound calls. The dial goes to the
-  mirror's phone only with `contact_phone` on, else the fallback goes out at once.
+- Ready to dial is FD-64's `voiceReadiness` (`calls/coverage.ts`): a voice channel and an LLM key. Coverage does
+  not apply to outbound calls. The dial goes to the mirror's phone only with `contact_phone` on, else the fallback
+  goes out at once.
 - `runCallStep` runs after the window and budget check, takes one send, and returns `'ok' | 'batch_cap'`.
 - `advanceRun` in `runs.ts` is `StepContext.advance`'s update. It advances only a run still active on the step
   its caller read.
-- `workflows/call.ts` value-imports none of `cadence.ts`, `live.ts`, `today/engines.ts`, `calls/coverage.ts` or
-  `calls/finish.ts`.
+- `workflows/call.ts` value-imports none of `cadence.ts`, `live.ts`, `today/engines.ts` or `calls/finish.ts`.
+  From `calls/coverage.ts` it imports only `voiceReadiness`. FD-65's `3b5a354` is cherry-picked, so that
+  `coverage.ts` takes `llmKeySet` from `llm/index.ts` (PM consult 43). Only `calls/` names `voiceControl`.
 - The gate's outcomes:
   - opted out blocks the dial and skips the step;
   - no channel, an invalid address or not allowlisted blocks it and sends the fallback;
@@ -11662,6 +11681,22 @@ FD-64: `calls/finish.ts`, `endHandlers.ts`, `channels/voice.ts`, `gate/rules.ts`
   `waitlist/fill.ts`. Only `workflows/` names `'voice'`.
 - FD-64's `gate/`, `calls/` (but one line of `endHandlers.ts`) and `channels/` are not FD-66's. A defect there is
   a new SEC fix task.
+
+### FD-132 · A caller verifies on a call, in every scenario
+Added by PM consult 43, from FD-65 Part 2's report.
+- **The gap.**
+  - On `voice`, caller ID never verifies (FD-64's F1); only `verify_identity` does.
+  - A turn's tools are its scenario's `@` mentions plus the built-ins.
+  - No booking scenario in the Atlantic seed mentions `verify_identity`. So no caller can book: not inbound,
+    and not on FD-66's recall call.
+- **The change.** On a `voice` turn whose thread is not verified, the engine offers `verify_identity` with
+  every scenario. Every other channel's tools are unchanged.
+- **Tests:**
+  - FD-66's person-answers case on the seed's `recall_reply`;
+  - an inbound caller in the seed's `reschedule`;
+  - a wrong date of birth never books;
+  - a text turn's tools are unchanged.
+- SEC (identity). Its brief is PM consult 44's.
 
 ### FD-67 · Hosted website: pages, sections, public rendering, chat bubble
 
