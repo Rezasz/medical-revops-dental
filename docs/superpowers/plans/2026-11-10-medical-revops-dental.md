@@ -10847,7 +10847,9 @@ the ones marked "again":
      - the next message's yes is read in code (`assistant/screening.ts`), in every assistant state;
      - while the screening is open (24 hours, no staff message since), the code detectors also read the patient's
        answers joined;
-     - an answer that is neither yes nor no gets the question once more, and a second one is a yes;
+     - an answer that is neither yes nor no is first read by the classifier for its emergency flag only, as behind a
+       code card, and a flag sends the 911 (consultant consult 8); otherwise it gets the question once more, and a
+       second such answer is a yes;
      - a turn the classifier cannot place stays in the screening, by a hint.
    - The seed's new first step reaches a fresh install through `seedInstallProfile`. An install that has the row
      keeps it, as in item 2.
@@ -10910,6 +10912,13 @@ the ones marked "again":
   - › "no to every red-flag question goes on to the emergency reserve, as Demo 1's moment 2 does";
   - the question is asked once, in code; an unclear answer gets it once more; a yes while paused or off; a yes to
     another question is no emergency (Part 2's list);
+  - › "an answer to the red-flag question that is neither yes nor no, but names a red flag only the classifier reads,
+    sends the 911" (en and es; consultant consult 8);
+  - › "on an answer to the red-flag question that is neither yes nor no, only the classifier's emergency flag acts:
+    with every other flag raised, the question goes out again, and nothing hands off, pauses or records an opt-out"
+    (consultant consult 8);
+  - › "on an answer to the red-flag question that is neither yes nor no, a classifier that fails or hangs still sends
+    the question again, with no fallback_ack" (consultant consult 8);
   - › "a verified writer asking for a cleaning is never asked for a name or a date of birth";
   - › "on a call, an unverified caller's first name never reaches the model; a verified caller's does";
   - › "an empty final round after offers replies with the offers in the turn's language; with no offers the turn
