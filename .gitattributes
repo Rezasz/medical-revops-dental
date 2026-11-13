@@ -22,3 +22,4 @@ server/src/today/engines.ts merge=union
 web/src/features/today/quick.ts merge=union
 server/src/dailyReports/kinds.ts merge=union
 web/src/features/daily-reports/views.ts merge=union
+server/src/ask/proposals/kinds.ts merge=union

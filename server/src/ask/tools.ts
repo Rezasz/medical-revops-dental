@@ -43,6 +43,7 @@ import { goalsSince, resultsSince, workflowCounts } from '../workflows/live.js';
 import { listWorkflows, getWorkflow } from '../workflows/store.js';
 import type { WorkflowRecord } from '../workflows/types.js';
 import { citeKey } from './cite.js';
+import { PROPOSAL_TOOLS } from './proposals/tools.js';
 import { searchAll, searchPatients } from './search.js';
 
 export interface ToolResult {
@@ -516,6 +517,7 @@ export const ASK_TOOLS: readonly AskTool[] = [
   conversationTool,
   workflowTool,
   searchTool,
+  ...PROPOSAL_TOOLS,
 ];
 
 export const toolNamed = (name: string): AskTool | undefined => ASK_TOOLS.find((t) => t.name === name);

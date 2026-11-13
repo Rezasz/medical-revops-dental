@@ -76,6 +76,8 @@ export const AUDIT_ACTIONS = {
   'exception.action': ['check', 'action', 'outcome'], // target exception:<conversation id>
   'workflow.run_now': ['key'], // target workflow:<key>; "Check now" and "Prepare now"
   'demo.play_night': ['from', 'to'], // target night:<id>; the night's window, as ISO times
+  'assistant.propose': ['kind', 'proposal'], // target proposal:<id>; never its args, a body, a name or a token
+  'assistant.decide': ['kind', 'proposal', 'decision', 'outcome'], // decision: approve | decline | expire; outcome: done, a code, declined or expired
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

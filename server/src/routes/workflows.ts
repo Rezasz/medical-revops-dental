@@ -24,19 +24,15 @@ import type { Db } from '../db/core.js';
 import type { AppDeps } from '../deps.js';
 import { outreachPaused } from '../gate/gate.js';
 import { intParam, requireAdmin, requireUser, sendError } from '../http.js';
-import { parseSettingsKey } from '../integrations/crypto.js';
 import { now as clockNow } from '../lib/clock.js';
-import { enrolment } from '../workflows/cadence.js';
 import { PATTERN_ENGINES } from '../workflows/engines.js';
 import { cadenceLive, goalsSince, resultsSince, runRow, workflowCounts } from '../workflows/live.js';
-import { checkPreviewToken, previewCadence, unavailableFields } from '../workflows/preview.js';
+import { previewCadence } from '../workflows/preview.js';
 import { getRun, pauseRun, resumeRun, stopRun, type RunRaw } from '../workflows/runs.js';
-import { archiveWorkflow, checkName, checkSettings, getWorkflow, insertWorkflow, keyFor, listWorkflows, saveSettings, setStatus } from '../workflows/store.js';
+import { archiveWorkflow, checkName, checkSettings, getWorkflow, insertWorkflow, keyFor, listWorkflows, saveSettings } from '../workflows/store.js';
+import { setWorkflowStatus, switchRefusal, type Refusal } from '../workflows/status.js';
 import { checkCadenceSettings, SettingsError } from '../workflows/templates.js';
 import { audienceInfo, cadenceSettingsSchema, WorkflowError, type AudienceDef, type WorkflowRecord } from '../workflows/types.js';
-
-/** Why a switch or a save is refused: the 409's code, and for a field the practice cannot fill, the field names. */
-type Refusal = { refused: string; fields?: string[] };
 
 const RUNS_PAGE = 50;
 const DAY_MS = 86_400_000;
@@ -84,7 +80,6 @@ export async function workflowRoutes(app: FastifyInstance, deps: AppDeps): Promi
   const { db } = deps;
   const reader = { preHandler: requireUser };
   const admin = { preHandler: requireAdmin };
-  const settingsKey = parseSettingsKey(deps.env.SETTINGS_KEY);
   // Read at call time: deps.scheduler is set after the routes are registered.
   const audiences = (): readonly AudienceDef[] => deps.scheduler.audiences;
   const audienceOf = (settings: CadenceSettings): AudienceDef | undefined => audiences().find((a) => a.key === settings.audience.key);
@@ -96,18 +91,6 @@ export async function workflowRoutes(app: FastifyInstance, deps: AppDeps): Promi
   /** A cadence's stored settings, parsed into the schema's order (the token hashes them). */
   const cadenceOf = (wf: WorkflowRecord): CadenceSettings => cadenceSettingsSchema.parse(wf.settings);
 
-  /**
-   * Why switching on (or editing while on) is refused, or null: a token for exactly these settings in the last 15 real
-   * minutes, and no field a template uses that the practice cannot fill.
-   */
-  function onRefusal(wf: WorkflowRecord, settings: CadenceSettings, audience: AudienceDef | undefined, given: string | undefined): Refusal | null {
-    if (given === undefined) return { refused: 'preview_required' };
-    if (checkPreviewToken(settingsKey, wf.key, settings, given) !== 'ok') return { refused: 'preview_stale' };
-    const fields = audience ? unavailableFields(deps, settings, audience) : [];
-    // Names only: the same list the preview shows, never a template or a token.
-    if (fields.length > 0) return { refused: 'field_unavailable', fields };
-    return null;
-  }
   const refusal = (reply: FastifyReply, why: Refusal): FastifyReply => reply.code(409).send(why.fields ? { error: why.refused, fields: why.fields } : { error: why.refused });
 
   function updatedBy(wf: WorkflowRecord): string | null {
@@ -279,7 +262,7 @@ export async function workflowRoutes(app: FastifyInstance, deps: AppDeps): Promi
         if (wf.pattern === 'cadence') {
           const { settings, audience } = checkCadenceSettings(db, raw, audiences());
           if (wf.status === 'on') {
-            const why = onRefusal(wf, settings, audience, preview_token);
+            const why = switchRefusal(deps, wf, settings, audience, preview_token);
             if (why) return why;
           }
         }
@@ -321,23 +304,8 @@ export async function workflowRoutes(app: FastifyInstance, deps: AppDeps): Promi
     if (!body.success) return invalid(reply, body.error);
     const to = body.data.status;
     try {
-      const result = write(db, (): WorkflowRecord | Refusal => {
-        const wf = live(req.params.key);
-        if (!wf) throw new WorkflowError('not_found');
-        let count: number | null = null;
-        if (to === 'on' && wf.pattern === 'cadence') {
-          const settings = cadenceOf(wf);
-          const audience = audienceOf(settings);
-          const why = onRefusal(wf, settings, audience, body.data.preview_token);
-          if (why) return why;
-          // The preview's count, as of now: who would enter at the first tick.
-          count = audience ? enrolment(db, { ...wf, settings }, audience, clockNow()).eligible.length : 0;
-        }
-        if (wf.status === to) return wf;
-        const changed = setStatus(db, wf.key, to);
-        audit(req.user, 'workflow.status', { kind: 'workflow', id: wf.key }, { key: wf.key, to, count });
-        return changed;
-      });
+      // The switch and its audit are workflows/status.ts's, which an approved assistant proposal also calls (FD-60).
+      const result = setWorkflowStatus(deps, req.params.key, to, body.data.preview_token, req.user);
       if ('refused' in result) return refusal(reply, result);
       req.log.info({ workflow: result.key, action: 'status', to }, 'workflow');
       return { workflow: detailOf(result) };

@@ -235,8 +235,8 @@ describe('the exception engine', () => {
     // The items of these are requests someone made, so each counts as opened, never as failed.
     const requests = [recordsCheck.key, referralCheck.key, contentApprovalCheck.key, reviewReplyApprovalCheck.key];
     for (const key of requests) expect(third(key), key).toEqual({ value: '1', label: 'opened this week' });
-    // The rest are scans: the figure is the failures out of what was checked.
-    for (const check of EXCEPTION_CHECKS.filter((c) => !requests.includes(c.key))) expect(third(check.key), check.key).toEqual({ value: '1 of 1', label: 'failed' });
+    // The rest are scans: the figure is the failures out of what was checked. A check that counts its own table (`live`) is left out.
+    for (const check of EXCEPTION_CHECKS.filter((c) => !requests.includes(c.key) && !c.live)) expect(third(check.key), check.key).toEqual({ value: '1 of 1', label: 'failed' });
     expect(EXCEPTION_CHECKS.length - requests.length).toBeGreaterThan(0);
   });
 });

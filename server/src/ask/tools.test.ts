@@ -54,8 +54,8 @@ const saveHuddle = (): void =>
   saveRun(w.db, { key: 'morning_huddle', day: TUE, prepared_at: '2026-11-10T14:00:00.000Z', ms: 120, body: HUDDLE_BODY, sources: [{ id: 'mirror', label: 'Patient schedule', ok: true }], demo_night: false });
 
 describe('the read tools', () => {
-  it('are the read-only set: one name each, a label, and an object schema the model is offered', () => {
-    expect(ASK_TOOLS.map((t) => t.name)).toEqual(['today_summary', 'who_is_waiting', 'huddle', 'find_patients', 'patient_brief', 'conversation_brief', 'workflow_status', 'search']);
+  it('are the read tools and the propose tools, which store a pending proposal and change nothing until its maker approves it: one name each, a label, and an object schema the model is offered', () => {
+    expect(ASK_TOOLS.map((t) => t.name)).toEqual(['today_summary', 'who_is_waiting', 'huddle', 'find_patients', 'patient_brief', 'conversation_brief', 'workflow_status', 'search', 'propose_text_waitlist', 'propose_message', 'propose_action', 'propose_workflow_on', 'propose_pause_outreach', 'find_times']);
     expect(new Set(ASK_TOOLS.map((t) => t.name)).size).toBe(ASK_TOOLS.length);
     for (const t of ASK_TOOLS) {
       expect(t.label.length, t.name).toBeGreaterThan(3);

@@ -5,15 +5,19 @@
 // survives only if a tool of this ask returned its id (its label and link are ours), and a count that is not in the data
 // drops the prose. The log line carries tool names, counts, rounds, milliseconds and the outcome, never the question,
 // the answer or a name.
+// FD-60: the offered list, the call lookup and the intent path go through `offeredTo`, so each person's model sees only
+// the tools they may use, and a call to any other gets `not_allowed`. A propose tool stores a pending proposal (at most
+// three an ask) and the answer carries them; it runs with the conversations this ask's tools returned (`cited`).
 
-import type { AnswerSegment, AskAnswer, AskApi, ChatMessage, FactCard, SessionUser } from '../contracts.js';
-import { ASK_HISTORY_MAX, ASK_TURN_MAX } from '../contracts.js';
+import type { AnswerSegment, AskAnswer, AskApi, ChatMessage, FactCard, ProposalView, SessionUser } from '../contracts.js';
+import { ASK_HISTORY_MAX, ASK_TURN_MAX, PROPOSALS_PER_ASK } from '../contracts.js';
 import type { AppDeps } from '../deps.js';
 import { realNowMs } from '../lib/clock.js';
 import { llmKeySet } from '../today/engines.js';
 import { numberGuard, toSegments } from './cite.js';
 import { matchIntent } from './intents.js';
 import { ASK_FINAL_NOTE, ASK_INTENT_NOTE, ASK_SYSTEM_PROMPT } from './prompt.js';
+import { isContextTool, offeredTo, refusalText } from './proposals/tools.js';
 import { allowedCites, ASK_TOOLS, toolDef, toolNamed, type AskTool, type ToolResult } from './tools.js';
 
 export interface AskLimits {
@@ -34,7 +38,7 @@ const classOf = (err: unknown): string => (err instanceof Error ? err.name : typ
 type Outcome = AskAnswer['model'] | 'guarded';
 
 /** What a tool call comes to: its result, or the code the model is told. */
-type Ran = { ok: true; result: ToolResult } | { ok: false; error: 'unknown_tool' | 'invalid_input' | 'unavailable' };
+type Ran = { ok: true; result: ToolResult; refused: string | null } | { ok: false; error: 'unknown_tool' | 'not_allowed' | 'proposal_limit' | 'invalid_input' | 'unavailable' };
 
 export async function ask(
   deps: AppDeps,
@@ -50,19 +54,33 @@ export async function ask(
   const question = req.question.trim();
   const results: ToolResult[] = [];
   const ran: AskTool[] = [];
+  const proposals: ProposalView[] = [];
+  const tools = ASK_TOOLS.filter((t) => offeredTo(user, t));
   let rounds = 0;
   let calls = 0;
 
   async function runTool(name: string, rawInput: unknown): Promise<Ran> {
     const tool = toolNamed(name);
     if (!tool) return { ok: false, error: 'unknown_tool' };
+    if (!tools.includes(tool)) return { ok: false, error: 'not_allowed' };
+    if (isContextTool(tool) && tool.proposes && proposals.length >= PROPOSALS_PER_ASK) return { ok: false, error: 'proposal_limit' };
     const input = tool.input.safeParse(rawInput);
     if (!input.success) return { ok: false, error: 'invalid_input' };
     try {
-      const result = await tool.run(deps, user, input.data, joined);
+      let result: ToolResult;
+      let refused: string | null = null;
+      if (isContextTool(tool)) {
+        // The conversations this ask's tools returned, as the cites allow them.
+        const cited = new Set([...allowedCites(results).values()].filter((c) => c.kind === 'conversation').map((c) => c.id));
+        const one = await tool.runWith(deps, user, input.data, { cited }, joined);
+        if (one.proposal) proposals.push(one.proposal);
+        ({ result, refused } = one);
+      } else {
+        result = await tool.run(deps, user, input.data, joined);
+      }
       results.push(result);
       if (!ran.includes(tool)) ran.push(tool);
-      return { ok: true, result };
+      return { ok: true, result, refused };
     } catch (err) {
       deps.log.warn({ tool: tool.name, err_class: classOf(err) }, 'ask tool failed');
       return { ok: false, error: 'unavailable' };
@@ -83,7 +101,7 @@ export async function ask(
   };
 
   function finish(answer: Omit<AskAnswer, 'cards' | 'tools'>, outcome: Outcome): AskAnswer {
-    const done: AskAnswer = { ...answer, cards: cards(), tools: ran.map((t) => t.label) };
+    const done: AskAnswer = { ...answer, cards: cards(), tools: ran.map((t) => t.label), proposals };
     deps.log.info({ tools: ran.map((t) => t.name), cards: done.cards.length, rounds, tool_calls: calls, ms: realNowMs() - started, outcome }, 'ask');
     return done;
   }
@@ -106,7 +124,7 @@ export async function ask(
   async function complete(messages: ChatMessage[], withTools: boolean): Promise<{ content: string | null; tool_calls: { id: string; name: string; arguments: string }[] } | null> {
     rounds += 1;
     try {
-      return await deps.chatModel.complete({ messages: [...messages], ...(withTools ? { tools: ASK_TOOLS.map(toolDef) } : {}), signal: joined });
+      return await deps.chatModel.complete({ messages: [...messages], ...(withTools ? { tools: tools.map(toolDef) } : {}), signal: joined });
     } catch (err) {
       deps.log.warn({ err_class: classOf(err), round: rounds }, 'ask model call failed');
       return null;
@@ -117,6 +135,10 @@ export async function ask(
   const intent = matchIntent(question);
   if (intent !== null) {
     const one = await runTool(intent.tool, intent.input);
+    const kind = intent.tool === 'propose_text_waitlist' ? 'text_waitlist' : null;
+    // A proposal the person may not make, or one refused at its dry run, is said in words: no model phrases a refusal.
+    const refused = !one.ok && one.error === 'not_allowed' ? 'not_allowed' : one.ok ? one.refused : null;
+    if (kind !== null && refused !== null) return finish({ segments: [{ text: refusalText(kind, refused) }], model: keyed ? 'not_needed' : 'no_key', guarded: false }, keyed ? 'not_needed' : 'no_key');
     if (!one.ok) return finish({ segments: [{ text: UNAVAILABLE }], model: keyed ? 'failed' : 'no_key', guarded: false }, keyed ? 'failed' : 'no_key');
     if (!keyed) return finish({ segments: [], model: 'no_key', guarded: false }, 'no_key');
     const reply = await complete(

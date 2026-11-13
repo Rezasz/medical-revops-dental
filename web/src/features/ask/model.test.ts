@@ -76,7 +76,7 @@ describe('the palette rows', () => {
   it('with nothing typed it offers the chips, then the role\'s pages', () => {
     const { sections, flat } = buildRows('', [], 'staff');
     expect(sections.map((s) => s.key)).toEqual(['ask', 'page']);
-    expect(sections[0]?.rows.map((r) => r.title)).toEqual(['Summarize today', 'Who is waiting?', "What's in the huddle?", 'Find a patient']);
+    expect(sections[0]?.rows.map((r) => r.title)).toEqual(['Summarize today', 'Who is waiting?', "What's in the huddle?", 'Find a patient', 'Text the waitlist']);
     expect(sections[0]?.rows.every((r) => r.kind === 'ask' && r.question !== null && r.href === null)).toBe(true);
     expect(flat.at(-1)?.href).toBe(navFor('staff').flatMap((g) => g.items).at(-1)?.path);
   });
@@ -171,6 +171,7 @@ describe('the chat', () => {
     expect(readingFor('  who is waiting?  ')).toBe('Read who is waiting');
     expect(readingFor("What's in the huddle?")).toBe('Read the huddle');
     expect(readingFor('Find a patient')).toBe('Find patients');
+    expect(readingFor('Text the waitlist')).toBe('Read open time and the waitlist');
     expect(readingFor('How is Recall doing?')).toBe('Reading your data…');
   });
 
@@ -212,8 +213,8 @@ describe('the chat', () => {
     expect(askErrorText(new ApiError(400, 'invalid_request', 'invalid: question'))).toBe('That question could not be sent. Try shorter wording.');
     expect(askErrorText(new ApiError(500, 'boom', 'Maribel Quenby crashed it'))).toBe('Ask AI could not answer just now. Search still works.');
     expect(askErrorText(new Error('network down with a name'))).toBe('Ask AI could not answer just now. Search still works.');
-    expect(greetingText('Maya')).toMatch(/^Hi Maya/);
-    expect(greetingText('')).toMatch(/^Hi,/);
+    expect(greetingText('Maya Okafor')).toBe("Hi Maya — ask me anything, or tell me what to do. I'll always show you before anything is sent.");
+    expect(greetingText('')).toBe("Hi — ask me anything, or tell me what to do. I'll always show you before anything is sent.");
   });
 });
 

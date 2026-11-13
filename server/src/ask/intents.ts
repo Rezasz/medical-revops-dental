@@ -1,4 +1,4 @@
-// Intents (plan FD-59, pure): the suggestion chips and a few plain phrasings run a read tool with no model choosing it.
+// Intents (plan FD-59, pure): the suggestion chips and a few plain phrasings run a tool with no model choosing it.
 // Anything else is a free question, and routing a free question is the model's job (or, with no key, a search). The
 // patterns are strict on purpose: a question that merely starts like a chip ("find out why …", "who is waiting longest
 // and why") is not one.
@@ -17,6 +17,8 @@ const TODAY = [
 const WAITING = [/^who(?:'s| is) waiting(?: for (?:a|an) (?:reply|answer|response|person))?$/, /^who needs (?:a |an )?(?:reply|answer|response|person|me|us|help|attention)$/];
 const HUDDLE = [/^(?:what(?:'s| is) in |show (?:me )?|open |read )?the (?:morning )?huddle$/, /^morning huddle$/];
 const WORKFLOWS = [/^how are (?:my|the|our) workflows doing$/, /^workflows? status$/];
+// FD-60: makes the waitlist proposal (nothing runs before the OK). It takes no input: code picks every recipient.
+const TEXT_WAITLIST = /^text (?:the )?waitlist(?: patients)?$/;
 // "find Maribel Quenby", "find patient 555-0142", "look up Odile", and the chip's bare "Find a patient".
 const FIND = /^(?:find|look up|lookup|search for)(?: (?:a|the))?(?: patients?)?(?: (?:named|called))?(?: (.+))?$/i;
 
@@ -52,6 +54,7 @@ export function matchIntent(q: string): Intent | null {
   if (WAITING.some((r) => r.test(lower))) return { tool: 'who_is_waiting', input: {} };
   if (HUDDLE.some((r) => r.test(lower))) return { tool: 'huddle', input: {} };
   if (WORKFLOWS.some((r) => r.test(lower))) return { tool: 'workflow_status', input: {} };
+  if (TEXT_WAITLIST.test(lower)) return { tool: 'propose_text_waitlist', input: {} };
   const find = FIND.exec(text);
   if (find) {
     const query = lookupOf(find[1]);

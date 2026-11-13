@@ -183,4 +183,7 @@ export const ANY_USER: readonly ApiRoute[] = [
   'POST /api/treatment/reasons',
   'GET /api/ask/search',
   'POST /api/ask',
+  'POST /api/ask/proposals/:id/approve',
+  'POST /api/ask/proposals/:id/decline',
+  'GET /api/ask/proposals',
 ];

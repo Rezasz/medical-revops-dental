@@ -13,4 +13,5 @@ export const QUICK_ACTIONS: readonly QuickAction[] = [
   { key: 'approve_content', label: 'Approve content', to: '/workflows/content_approval', disabled: null },
   { key: 'reply_reviews', label: 'Reply to reviews', to: null, disabled: 'Arrives with Reputation' },
   { key: 'ask_assistant', label: 'Ask the assistant', to: '/assistant', disabled: null },
+  { key: 'text_waitlist', label: 'Text the waitlist', to: '/assistant', disabled: null },
 ];

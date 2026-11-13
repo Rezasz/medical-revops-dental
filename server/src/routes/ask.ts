@@ -1,10 +1,15 @@
 // The ⌘K assistant's API (plan FD-59): search as you type, and asking. Any signed-in user; every read goes through its
 // page's own path for the asker. Asking is limited to 30 a person in 10 minutes (search is not). Nothing here is logged
 // but the tool names, counts and the outcome (ask/answer.ts): never a question, an answer or a name.
+// FD-60: a proposal's maker approves or declines it here. Approve's body is the token alone (strict), so a request can
+// change nothing about what runs; the maker check, the kind's role and the single use are decide.ts's.
 
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { ask } from '../ask/answer.js';
+import { approveProposal, declineProposal, ProposalError } from '../ask/proposals/decide.js';
+import { listProposals } from '../ask/proposals/store.js';
+import { isAdmin } from '../auth/roles.js';
 import { searchAll } from '../ask/search.js';
 import { ASK_HISTORY_MAX, ASK_LIMIT, ASK_QUESTION_MAX, ASK_TURN_MAX, SEARCH_QUERY_MAX, type SessionUser } from '../contracts.js';
 import type { AppDeps } from '../deps.js';
@@ -12,6 +17,9 @@ import { requireUser, sendError } from '../http.js';
 import { realNowMs } from '../lib/clock.js';
 
 const searchQuery = z.object({ q: z.string().trim().min(1).max(SEARCH_QUERY_MAX) });
+const proposalParams = z.object({ id: z.string().regex(/^[1-9]\d{0,15}$/) });
+const approveBody = z.strictObject({ token: z.string().min(1).max(200) });
+const proposalsQuery = z.strictObject({ before: z.string().regex(/^[1-9]\d{0,15}$/).optional() });
 const askBody = z.strictObject({
   question: z.string().trim().min(1).max(ASK_QUESTION_MAX),
   history: z.array(z.strictObject({ role: z.enum(['user', 'assistant']), text: z.string().max(ASK_TURN_MAX) })).max(ASK_HISTORY_MAX).optional(),
@@ -78,5 +86,45 @@ export async function askRoutes(app: FastifyInstance, deps: AppDeps): Promise<vo
     } finally {
       reply.raw.off('close', onClose);
     }
+  });
+
+  /** A refusal answers its own status and code only. */
+  const refused = (reply: FastifyReply, err: unknown): FastifyReply => {
+    if (err instanceof ProposalError) return sendError(reply, err.status, err.code);
+    throw err;
+  };
+
+  app.post('/api/ask/proposals/:id/approve', guarded, async (req, reply) => {
+    const params = proposalParams.safeParse(req.params);
+    if (!params.success) return invalid(reply, params.error);
+    const body = approveBody.safeParse(req.body);
+    if (!body.success) return invalid(reply, body.error);
+    const user = req.user;
+    if (!user) return sendError(reply, 401, 'unauthorized');
+    try {
+      return { proposal: await approveProposal(deps, user, Number(params.data.id), body.data.token, shutdown.signal) };
+    } catch (err) {
+      return refused(reply, err);
+    }
+  });
+
+  app.post('/api/ask/proposals/:id/decline', guarded, async (req, reply) => {
+    const params = proposalParams.safeParse(req.params);
+    if (!params.success) return invalid(reply, params.error);
+    const user = req.user;
+    if (!user) return sendError(reply, 401, 'unauthorized');
+    try {
+      return { proposal: declineProposal(deps, user, Number(params.data.id)) };
+    } catch (err) {
+      return refused(reply, err);
+    }
+  });
+
+  app.get('/api/ask/proposals', guarded, async (req, reply) => {
+    const query = proposalsQuery.safeParse(req.query);
+    if (!query.success) return invalid(reply, query.error);
+    const user = req.user;
+    if (!user) return sendError(reply, 401, 'unauthorized');
+    return listProposals(deps.db, user, isAdmin(user), query.data.before === undefined ? null : Number(query.data.before));
   });
 }

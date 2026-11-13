@@ -158,6 +158,7 @@ const READS: Record<string, string> = {
   'Who is waiting?': 'Read who is waiting',
   "What's in the huddle?": 'Read the huddle',
   'Find a patient': 'Find patients',
+  'Text the waitlist': 'Read open time and the waitlist',
 };
 const READING_UNKNOWN = 'Reading your data…';
 
@@ -196,7 +197,7 @@ export function askErrorText(err: unknown): string {
 
 export function greetingText(name: string): string {
   const first = name.trim().split(/\s+/)[0] ?? '';
-  return `Hi${first ? ` ${first}` : ''}, ask me anything about today, a patient or a workflow. I only read your data: I never send or change anything.`;
+  return `Hi${first ? ` ${first}` : ''} — ask me anything, or tell me what to do. I'll always show you before anything is sent.`;
 }
 
 // ───────────── the huddle card ─────────────

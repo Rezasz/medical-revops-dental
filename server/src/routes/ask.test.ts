@@ -5,6 +5,9 @@ import { buildApp } from '../app.js';
 import { at, buildWorld, closeWorld, TUE, type World } from '../ask/fake-world.js';
 import type { AskAnswer, SearchGroup, SessionUser } from '../contracts.js';
 import { ASK_LIMIT } from '../contracts.js';
+import type { ProposalView } from '../contracts.js';
+import { propose } from '../ask/proposals/decide.js';
+import { outreachPaused, setOutreachPaused } from '../gate/gate.js';
 
 let w: World | undefined;
 let app: FastifyInstance | undefined;
@@ -145,5 +148,69 @@ describe('the ask routes', () => {
     for (const line of lines.filter((l) => l.msg === 'ask')) {
       expect(Object.keys(line).filter((k) => !['level', 'time', 'pid', 'hostname', 'msg', 'req', 'res', 'reqId', 'responseTime'].includes(k)).sort()).toEqual(['cards', 'ms', 'outcome', 'rounds', 'tool_calls', 'tools']);
     }
+  });
+
+  it('approve and decline routes: access, codes, and no args or names in the logs', async () => {
+    const r = await rig();
+    const { world } = r;
+    setOutreachPaused(world.db, false);
+    const BODY = 'Thursday at nine works, see you then.';
+    const made = await propose(world.deps, world.staff, 'message', { conversation_id: world.maribel.id, body: BODY }, { cited: new Set([String(world.maribel.id)]) }, new AbortController().signal);
+    if (!made.ok) throw new Error(made.code);
+    const p = made.proposal as ProposalView & { token: string };
+    const staff = r.cookie(world.staff);
+    const admin = r.cookie(world.admin);
+    const owner = r.cookie(world.owner);
+    const send = (cookie: string | null, method: 'GET' | 'POST', url: string, payload?: object) =>
+      r.app().inject({ method, url, ...(cookie ? { headers: { cookie } } : {}), ...(payload ? { payload } : {}) });
+    const approve = (cookie: string | null, id: number | string, payload: object) => send(cookie, 'POST', `/api/ask/proposals/${id}/approve`, payload);
+    const decline = (cookie: string | null, id: number | string) => send(cookie, 'POST', `/api/ask/proposals/${id}/decline`);
+    const code = (res: LightMyRequestResponse): unknown => (res.json() as { error?: unknown }).error;
+
+    // Signed out: 401 on all three.
+    expect((await approve(null, p.id, { token: p.token })).statusCode).toBe(401);
+    expect((await decline(null, p.id)).statusCode).toBe(401);
+    expect((await send(null, 'GET', '/api/ask/proposals')).statusCode).toBe(401);
+    // Someone else's: 403 not_yours, the same for an admin and the owner.
+    for (const cookie of [admin, owner]) {
+      const a = await approve(cookie, p.id, { token: p.token });
+      expect([a.statusCode, code(a)]).toEqual([403, 'not_yours']);
+      const d = await decline(cookie, p.id);
+      expect([d.statusCode, code(d)]).toEqual([403, 'not_yours']);
+    }
+    // The body is the token and nothing else: args, a kind or a different conversation are a 400, and nothing runs.
+    for (const body of [{ token: p.token, args: { conversation_id: 1, body: 'Other text' } }, { token: p.token, kind: 'pause_outreach' }, {}, { token: 7 }]) {
+      const res = await approve(staff, p.id, body);
+      expect([res.statusCode, code(res)], JSON.stringify(Object.keys(body))).toEqual([400, 'invalid_request']);
+    }
+    expect([(await approve(staff, 'abc', { token: p.token })).statusCode, (await approve(staff, 999_999, { token: p.token })).statusCode]).toEqual([400, 404]);
+    const forged = await approve(staff, p.id, { token: `${p.token.slice(0, -1)}${p.token.endsWith('A') ? 'B' : 'A'}` });
+    expect([forged.statusCode, code(forged)]).toEqual([409, 'invalid_token']);
+    // The list: the maker's own, newest first, never a token; an admin's is everyone's.
+    const mine = await send(staff, 'GET', '/api/ask/proposals');
+    expect(mine.statusCode).toBe(200);
+    expect((mine.json() as { proposals: ProposalView[]; next: string | null }).proposals).toEqual([expect.objectContaining({ id: p.id, state: 'pending', token: null })]);
+    expect((await send(owner, 'GET', '/api/ask/proposals')).json()).toMatchObject({ proposals: [{ id: p.id }], next: null });
+    expect((await send(staff, 'GET', '/api/ask/proposals?before=abc')).statusCode).toBe(400);
+    // The maker approves once: it runs (the fake world has no channel, so the gate fails it) and a second tap is used.
+    const ran = await approve(staff, p.id, { token: p.token });
+    expect(ran.statusCode).toBe(200);
+    expect((ran.json() as { proposal: ProposalView }).proposal).toMatchObject({ id: p.id, token: null });
+    expect(['done', 'failed']).toContain((ran.json() as { proposal: ProposalView }).proposal.state);
+    const again = await approve(staff, p.id, { token: p.token });
+    expect([again.statusCode, code(again)]).toEqual([409, 'used']);
+    // An admin's pause, approved by its maker, pauses; a decline by its maker declines.
+    const pause = await propose(world.deps, world.admin, 'pause_outreach', {}, { cited: new Set() }, new AbortController().signal);
+    const other = await propose(world.deps, world.admin, 'pause_outreach', {}, { cited: new Set() }, new AbortController().signal);
+    if (!pause.ok || !other.ok) throw new Error('not proposed');
+    const paused = await approve(admin, pause.proposal.id, { token: pause.proposal.token });
+    expect([paused.statusCode, (paused.json() as { proposal: ProposalView }).proposal.state]).toEqual([200, 'done']);
+    expect(outreachPaused(world.db)).toBe(true);
+    const declined = await decline(admin, other.proposal.id);
+    expect([declined.statusCode, (declined.json() as { proposal: ProposalView }).proposal.state]).toEqual([200, 'declined']);
+    expect([(await decline(admin, other.proposal.id)).statusCode]).toEqual([409]);
+    // No name, no text, no args and no token in a log line or an error body.
+    const text = r.log.text();
+    for (const secret of ['Maribel', 'Quenby', BODY, 'Other text', p.token, pause.proposal.token as string, '"args"', 'Pell', 'Ruddock', 'Oriel', 'Quast']) expect(text, secret).not.toContain(secret);
   });
 });

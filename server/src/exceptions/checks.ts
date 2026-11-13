@@ -8,6 +8,7 @@ import { referralCheck } from './referrals.js';
 import { unsignedNotesCheck } from './unsignedNotes.js';
 import { vaCheck } from './va.js';
 import type { ExceptionCheck } from './types.js';
+import { proposalsCheck } from '../ask/proposals/check.js';
 
 export const EXCEPTION_CHECKS: readonly ExceptionCheck[] = [
   // Order does not matter: the engine's settingsOf returns its input unchanged (FD-51).
@@ -19,4 +20,5 @@ export const EXCEPTION_CHECKS: readonly ExceptionCheck[] = [
   referralCheck,
   vaCheck,
   ahcccsCheck,
+  proposalsCheck,
 ];
