@@ -180,8 +180,8 @@ describe('the Campaigns shell', () => {
     expect(campaignView(all, 'staff', 'nope', true)).toEqual({ kind: 'redirect', to: '/campaigns/sms' });
     expect(campaignView(all, 'staff', 'ads', true)).toEqual({ kind: 'redirect', to: '/campaigns/sms' });
     expect(campaignView(all, 'admin', 'ads', true)).toMatchObject({ kind: 'tab', tab: { key: 'ads' } });
-    // With only this task's tab, /campaigns opens it.
-    expect(campaignView(CAMPAIGN_TABS, 'staff', '', true)).toEqual({ kind: 'redirect', to: '/campaigns/seo' });
+    // With the tabs registered so far, /campaigns opens the first.
+    expect(campaignView(CAMPAIGN_TABS, 'staff', '', true)).toEqual({ kind: 'redirect', to: '/campaigns/sms' });
 
     // Below 768px: /campaigns stacks every visible tab, in order; a tab's own path shows its Panel; an unknown one goes back to the stack.
     const stack = campaignView(all, 'staff', undefined, false);

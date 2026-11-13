@@ -1,0 +1,225 @@
+/* Campaigns · Live chat (plan FD-72). Colours come from the tokens in styles.css, so light and dark follow the theme; the
+   teaser bubble alone takes the practice's own colours, as custom properties set on it (--chat-primary, --chat-accent).
+   One column on a phone, two from 768px, three from 1024px. The cards lift a little on hover; reduced motion turns it off. */
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.chat-foot {
+  margin: 0;
+}
+
+.chat-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 768px) {
+  .chat-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .chat-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.chat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+@media (hover: hover) {
+  .chat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow);
+  }
+}
+.chat-card--off .chat-card__name,
+.chat-card--off .chat-card__line {
+  color: var(--muted);
+}
+.chat-card--off .chat-teaser {
+  opacity: 0.6;
+}
+
+/* the visitor's view of the message */
+.chat-teaser {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px dashed var(--border);
+}
+.chat-teaser__mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--chat-accent, var(--accent-2));
+  color: var(--on-accent);
+}
+.chat-teaser__bubble {
+  margin: 0;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--chat-primary, var(--accent));
+  border-radius: 14px 14px 14px 4px;
+  background: color-mix(in srgb, var(--chat-primary, var(--accent)) 12%, var(--surface));
+  color: var(--text);
+  font-size: 0.88rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.chat-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.chat-card__name {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.chat-card__path,
+.chat-card__line,
+.chat-card__month {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.chat-card__mono {
+  font-family: var(--font-mono);
+  color: var(--text);
+}
+.chat-card__gone {
+  color: var(--warning);
+}
+.chat-card__booked {
+  font-weight: 700;
+  background: var(--brand-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.chat-card__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+/* the phone rows */
+.chat-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.chat-row__main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.chat-row__name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.chat-row--off .chat-row__name {
+  color: var(--muted);
+}
+.chat-row__line {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+/* the dialog */
+.chat-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.chat-dialog__line {
+  margin: 0;
+}
+.chat-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.chat-count {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.chat-count--over {
+  color: var(--danger);
+}
+.chat-dialog [aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.chat-hits {
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-50);
+  color: var(--danger);
+  font-size: 0.88rem;
+}
+.chat-hits p {
+  margin: 0 0 4px;
+  font-weight: 700;
+}
+.chat-hits ul,
+.chat-issues {
+  margin: 0;
+  padding-left: 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-card {
+    transition: none;
+  }
+  .chat-card:hover {
+    transform: none;
+  }
+}

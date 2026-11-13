@@ -1,6 +1,10 @@
 import type { ComponentType } from 'react';
 import type { NavRole } from '../../app/nav';
 import { SeoActions, SeoCompact, SeoTab } from '../visibility/SeoTab';
+import { ChatActions, LiveChatTab } from './chat/LiveChatTab';
+import { ChatCompact } from './chat/ChatCompact';
+import { SmsCompact } from './sms/SmsCompact';
+import { SmsActions, SmsTab } from './sms/SmsTab';
 
 /**
  * A tab of the Campaigns page (`/campaigns/:tab`). The page shows them sorted by `order` for the viewer's role: SMS 1 and
@@ -22,5 +26,7 @@ export interface CampaignTab {
 // One tab per line, trailing commas: this list merges with git's union driver. FD-72 adds SMS (1) and Live chat (2),
 // FD-73 Paid ads (3).
 export const CAMPAIGN_TABS: readonly CampaignTab[] = [
+  { key: 'sms', label: 'SMS', order: 1, Panel: SmsTab, Actions: SmsActions, Compact: SmsCompact },
+  { key: 'live_chat', label: 'Live chat', order: 2, Panel: LiveChatTab, Actions: ChatActions, Compact: ChatCompact },
   { key: 'seo', label: 'SEO·GEO·AEO·AIO', order: 4, Panel: SeoTab, Actions: SeoActions, Compact: SeoCompact },
 ];

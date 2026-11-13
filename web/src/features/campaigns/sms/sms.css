@@ -1,0 +1,50 @@
+/* Campaigns · SMS (plan FD-72). The cards are FD-45's own (workflows.css); this adds the week's strip above them and the
+   footnote below. Colours come from the tokens in styles.css, so light and dark follow the theme. */
+
+.sms {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.sms-strip {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.sms-strip__accent {
+  font-weight: 700;
+  background: var(--brand-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.sms-foot {
+  margin: 0;
+}
+
+/* The cards lift a little under the pointer; a person who asks for less motion gets none. */
+.sms .wf-card {
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+@media (hover: hover) {
+  .sms .wf-card:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--shadow);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sms .wf-card {
+    transition: none;
+  }
+  .sms .wf-card:hover {
+    transform: none;
+  }
+}
