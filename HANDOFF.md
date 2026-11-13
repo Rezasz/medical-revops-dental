@@ -3,7 +3,7 @@ status: active
 phase: FD · M5/M7: FD-137, FD-141 and FD-140 merged (gates 89-91); FD-73's ads keys step and FD-78 Part 3 build
 next: FD-73's keys step, then its SEC review (PM consult 55's brief); FD-78 Part 3's hand-back; the user's go to push and deploy
 tests: server 2884 | 3 todo · tests 20 · web 793 (full gate 91, 2026-11-13 20:29)
-updated: 2026-11-13 20:34 +04
+updated: 2026-11-13 20:57 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -36,8 +36,8 @@ its review.
   151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
   decide.
 - **In flight** (6 slots from 16:49, after the second load-forced gate re-run within the hour, FD-104's at 15:50 and
-  FD-74's at 16:49; at most 5 building agents, with a load gate): FD-78 Part 3 and FD-73's ads keys step (2
-  building), and PM consult 55: 3 of 6. Every agent's heavy runs take the gate lock. The orchestrator runs no local
+  FD-74's at 16:49; at most 5 building agents, with a load gate): FD-78 Part 3 and FD-142 (2 building), FD-73's SEC
+  review, and PM consult 55: 4 of 6. Every agent's heavy runs take the gate lock. The orchestrator runs no local
   tests while a gate holds the lock.
   - **FD-78** (M7, std; `task/fd-78` in `fd-78`; `.agents/FD-78/brief.md`, five parts, each a fresh implementer ·
     sonnet · high): the demo history generator. Part 1 done (`04d3b00`, `report-part1.md`); main merged as `cbaf998`.
@@ -52,20 +52,32 @@ its review.
     comes in with the merge before Part 3, so Part 3 fixes its helper (PM consult 54's 2a); Part 4 takes README's two
     env rows and FD-139's m3. Its `.env.example` keys at its second close. Review brief from a PM consult after Part
     5. History: archive, "Moved 2026-11-13 19:55".
+  - **FD-142** (std chore; `task/fd-142` in `fd-142` from `cc71f87`; `.agents/FD-142/brief.md`, PM consult 55): the
+    guarantee key's follow-ups, FD-138's review m1 (the Spanish `garantizo`), m3 ("100 % guaranteed", "money-back
+    guarantee", "guaranteed for life") and m4 (the screens and comments that still call the key coverage only). Moved
+    before M5's last merge by consult 55: neither FD-73 nor FD-78 holds a new form or one of its files. **Implementer
+    from 20:50** (implementer · sonnet · high) → `report.md`. Then its review (`review-brief.md`: reviewer · sonnet ·
+    high, fresh; 3 plants, p3 held out; fill `<BASE>` = `cc71f87` and `<TIP>`), at most one round.
   - **FD-73** (M5, SEC; `task/fd-73` in `fd-73`; `.agents/FD-73/brief.md`, each part a fresh gp · opus · high): paid
     ads. Parts 1-4 done (`report-part1.md` to `report-part4.md`). Part 4 at `601c03d` (3 commits, 8 files, +474/-26):
     the mock's signed, retried lead delivery and the simulator's Ad lead tab; its rig run green, but its `app.log`'s
     2 `error|fatal` lines were deleted unread; outside its items, `601c03d` wraps the simulator's nav on a phone.
     Review merge `0bed642` (main at `50acb2b`, FD-140's squash; no shared file; offline install and typecheck green,
-    `review-merge-typecheck.log`). **Ads keys step from 20:35** (gp · opus · high, PM consult 55's `keys-brief.md`:
-    `MOCK_ADS_*` into both compose files' mocks environment, `.env.example`'s ads comment) → `report-keys.md`. Then
-    the SEC review at its commit, its brief (`review-brief.md`) from PM consult 55. For the review: the
+    `review-merge-typecheck.log`). Ads keys step done at `3736d3b` (`report-keys.md`: `MOCK_ADS_*` in both compose
+    files' mocks environment; `deploy.test.ts` red on exactly those two, then 8/8; calls 1-2, the clock check and
+    `docker compose config` green). **SEC review from 20:37** at `3736d3b` against `50acb2b` (gp · opus · high,
+    fresh; PM consult 55's `review-brief.md`; 5 plant runs, p5 held out; at most 2 rounds; one rig run on
+    3973/4973/5973 that reads `app.log` and `mocks.log` before the teardown; consult 55's rulings 2 (the clock skew),
+    8 (one number on several leads) and 9 (the ads tab's staff test)) → `review.md`. For the review: the
     `autoRoutes.test.ts` edits (L43, L145) and the ads mock's `created_at` clock against the app's. History: archive,
     "Moved 2026-11-13 19:55".
   - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
-  - **PM consult 54** (19:29-20:00, gp · opus · max) closed: `.agents/PM/consult-54.md`. **PM consult 55 from 20:18**
-    (gp · opus · max; `.agents/PM/consult-55-brief.md`), on FD-73 Part 4's hand-back: FD-73's SEC review brief first,
-    then which M7 task can start before FD-78's close, the follow-ups (Follow-ups section), and the next trigger.
+  - **PM consult 55** (20:18-20:55, gp · opus · max) closed: `.agents/PM/consult-55.md`; plan rows 1-7 as `d8d3eb0`.
+    **Next, PM consult 56** (gp · opus · max) at the first of: FD-73's SEC verdict (a round's fix brief, or on
+    approval the briefs of FD-143, FD-144, the crash reapers, the M5 and M6 plants run and FD-83, with FD-73's
+    as-built rows and its minors); FD-142's verdict, if it has something to rule; an FD-78 part with a question, Part
+    3's bounds outside the plan's among them; FD-78's review brief after Part 5. Fewer than 2 briefed dispatches is
+    not a trigger now: every remaining task waits on FD-73's or FD-78's close.
   - Watchdog (restarted 19:27 after its 5-hour cap; cap again at about 00:27): `bash .agents/watchdog.sh` wakes on a
     45-minute stall of a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1). Since FD-139's squash
@@ -216,7 +228,7 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-70 | Mock review platforms; reputation feed with drafted replies | done | 2026-11-13 10:19 | 2026-11-13 12:31 |
 | FD-71 | Review requests (no gating) and platforms | done | 2026-11-13 12:38 | 2026-11-13 14:36 |
 | FD-72 | Campaigns: SMS view and live chat | done | 2026-11-13 17:14 | 2026-11-13 19:18 |
-| FD-73 | Mock ads; paid ads, speed-to-lead and attribution | active | 2026-11-13 17:03 | |
+| FD-73 | Mock ads; paid ads, speed-to-lead and attribution | review | 2026-11-13 17:03 | |
 | FD-74 | Mock visibility; SEO·GEO·AEO·AIO | done | 2026-11-13 15:38 | 2026-11-13 17:00 |
 | FD-75 | Content library, generation and approval | done | 2026-11-13 12:38 | 2026-11-13 15:27 |
 | FD-76 | Content calendar and automations | done | 2026-11-13 15:57 | 2026-11-13 17:24 |
@@ -229,6 +241,9 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-139 | DOM test environment for the web: jsdom and Testing Library (the user's 18:09 answer) | done | 2026-11-13 18:36 | 2026-11-13 19:42 |
 | FD-140 | Deploy files for the app and the mocks (moved out of FD-88; the user's 18:09 hosting answer) | done | 2026-11-13 18:40 | 2026-11-13 20:29 |
 | FD-141 | Campaign tabs' tests: FD-72's review m1 and m2, test-only (consult 53) | done | 2026-11-13 19:44 | 2026-11-13 20:14 |
+| FD-142 | Guarantee follow-ups: FD-138's review m1, m3 and m4 (consult 55) | active | 2026-11-13 20:50 | |
+| FD-143 | Deploy files' follow-ups: `PUBLIC_URL` pinned, no merge keys, one token rule (consult 55) | todo | | |
+| FD-144 | Campaign tabs' staff tests: every failing view, trigger cards, the admin's fetches, paid ads (consult 55) | todo | | |
 | FD-78 | Demo history generator: conversations, calls, workflows | active | 2026-11-13 18:46 | |
 | FD-102 | Demo history for Growth: website, ads, reputation, content | todo | | |
 | FD-79 | Reports: live operations | todo | | |
@@ -249,17 +264,20 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 ## Follow-ups
 - Older open items, PM consults 33-36's and 47's routes among them: the archive's "Open in this archive" list (FD-89
   and each file's next owner read it).
-- Guarantee follow-ups (proposed std chore after M5's last merge, FD-89 the backstop; consult 53): FD-138's review m1
-  (the Spanish `garantizo`), m3 ("100 % guaranteed", "money-back guarantee", "guaranteed for life"), m4 (the wording
-  at `website/booking/model.ts:240` and its test, `content/GenerateSheet.tsx:128`, `scenarios/flow.ts:128`, and the
+- Guarantee follow-ups (now FD-142, building from 20:50; PM consult 55; FD-89 the backstop): FD-138's review m1 (the
+  Spanish `garantizo`), m3 ("100 % guaranteed", "money-back guarantee", "guaranteed for life"), m4 (the wording at
+  `website/booking/model.ts:240` and its test, `content/GenerateSheet.tsx:128`, `scenarios/flow.ts:128`, and the
   comments at `content/check.ts:3` and `seed/atlanticSetup.ts:67`). Known limit beside it, unchanged (consult 53's
   18:47 correction): m2, the "sin duda" / "no doubt" window and "No problem we guarantee results." with no comma
   pass, as the review brief's decision 6 accepted.
-- Engine and campaign-tab minors, for PM consult 55 to route (each in its `review.md`): FD-137's m1 (a draft turn
-  that hits the refusal writes two front-office notes), m2 (a blocked reply plus the refusal: two hand-offs, the
-  pause kept) and m3 (two of the `*` list test's assertions not caught one by one); FD-141's m1 (the staff loop stops
-  at its first failing view), m2 (a trigger's edit and delete in `LiveChatTab` untested through a session) and m3
-  (the admin case does not assert the fetched URLs).
+- Engine and campaign-tab minors (PM consult 55): FD-137's m1-m3 closed (m1 accepted as built, m2 recorded, m3 not
+  decoration); FD-141's m1-m3 go to FD-144 (std, test-only, after FD-73's close), with FD-73's review's ads-tab staff
+  test (ruling 9).
+- Deploy files' follow-ups (PM consult 55): FD-140's review m4 (the prod app's `PUBLIC_URL` pinned to
+  `https://${PUBLIC_HOST}`) and m5 (`deploy.test.ts` refuses `<<:`, `extends:` and `x-` blocks, and imports the
+  mocks' token rule) are FD-143 (SEC, after FD-73's close); until it merges, the first deploy's checklist sets
+  `PUBLIC_URL` by hand to `https://` plus the `PUBLIC_HOST` value. m1 needs no fix. The crash reapers and the M5 and
+  M6 plants run also wait for FD-73's close (ruling 16).
 
 ## Needs you
 - [ ] 2026-11-13 · The model, decided by consultant consult 5: keep `google/gemini-3.1-flash-lite` on DeepInfra.
@@ -341,3 +359,8 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   social mock, and its SEC review (an egress probe, else the first deploy's checklist); the second of FD-140 and
   FD-73 to close hands the mocks the ads keys; FD-141's review; the demo history respects opt-outs; FD-139's six
   young jsdom packages accepted; plan rows 1-11.
+- 2026-11-13 20:55 · PM consult 55 (`.agents/PM/consult-55.md`): FD-73's ads keys step (`3736d3b`) and SEC review
+  (the app's clock ahead of the mocks' is a minor, the mocks ahead is blocking; several texts to one number under
+  rule 7 is a minor; its ads staff test to a round or FD-144); FD-142, the guarantee follow-ups, now; no M7 task
+  before FD-78's close; FD-137's minors closed; FD-143 (PUBLIC_URL pinned, compose hardening) and FD-144 after
+  FD-73's close; FD-78's widened types; plan rows 1-7.
