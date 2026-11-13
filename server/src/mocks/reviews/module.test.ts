@@ -142,7 +142,10 @@ describe('the mock review platforms', () => {
 
     expect(() => simulateReview(m.ctx, { platform: 'zocdoc', author: 'Pell T.', rating: 2, body: 'Long wait.' })).toThrow(NotConnectedError);
     const review = simulateReview(m.ctx, { platform: 'google', author: 'Pell T.', rating: 2, body: 'Wobblesnatch waited an hour.' });
-    for (let i = 0; i < 200 && got.length === 0; i++) await new Promise((r) => setTimeout(r, 10));
+    // The receiver records a hit before its 200 reaches the mock, and only that 200 makes the outbox read delivered,
+    // so wait for both inside the one bound.
+    const delivered = () => listReviewsOutbox(m.ctx).map((e) => e.state).join() === 'delivered';
+    for (let i = 0; i < 200 && (got.length === 0 || !delivered()); i++) await new Promise((r) => setTimeout(r, 10));
     expect(got).toHaveLength(1);
     const hit = got[0]!;
     expect(hit.path).toBe('/webhooks/connectors/reviews/mock');
