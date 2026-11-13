@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M6 building: FD-129 (Part 3's question → PM consult 44), PM consult 44 (FD-67, FD-70); FD-132 new (SEC); M3a and M4 close on FD-129 · manual
-next: FD-129 Part 4 (fresh, from the edit) → SEC review (fill TIP); PM consult 44 → FD-67's and FD-70's dispatches
+next: FD-129's SEC review → fix (≤2) → close (merge main, full gate, docs(demo) lines); PM consult 44 → FD-67's and FD-70's dispatches
 tests: main 0728ecd green (full gate 65, FD-64's close, SEC) · server 2332 passed | 3 todo · tests 20 (smoke 3, e2e 17) · web 668
-updated: 2026-11-13 09:48 +04
+updated: 2026-11-13 09:55 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -29,24 +29,17 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 its review.
 - **Main is green: full gate 67 passed at 09:13** on `bffc3b7`, FD-66's close, whose tree main `39e7a2a` has (server
   2376 passed | 3 todo, tests 20, web 688; 4 min 55 s).
-- **In flight** (7 slots, at most 5 building agents, with a load gate: PM consult 44, FD-129 Part 4):
+- **In flight** (7 slots, at most 5 building agents, with a load gate: PM consult 44, FD-129's SEC review):
   - **PM consult 44** (gp · opus · max, `a0247a725679f7c38`, from 09:08; trigger: FD-66's approval): FD-67's and
     FD-70's briefs (M5, SEC), FD-66's minors, any other ready task, consult 45's trigger
     (`.agents/PM/consult-44-brief.md`) → `.agents/PM/consult-44.md`.
-  - **FD-129** (SEC): Part 3 at `e66408b` (09:14, `report-part3.md`; items 10-12; it ended at 237K, so more building
-    goes to a fresh agent). Its gate (`part3-gate.log`): 3 red, the night test's 2 (the pick hint books the night's
-    VA patient) and the runbook test (the branch predates FD-63's `ebfc03c`). PM consult 44's early rulings (09:36,
-    `.agents/PM/consult-44-early.md`): the VA booking is the design, so Part 4 (a fresh gp · opus · high,
-    `part4-brief.md`) changes `demo/night.test.ts` only; main `6bca4d8` was merged in at 09:38 as `5975cc9` (ruling
-    2: nine mechanical resolutions, `endHandlers.ts`'s union doubling included; its three checks pass: 30 files,
-    identical to `e66408b`'s, and a clean merge-tree onto main). Part 4 (09:39, gp · opus · high,
-    `ad2ef5fae731dcfb0`) stopped at 09:45 with a question (`report-part4-q.md`): the brief's "exactly one VA item"
-    and headline cannot hold, because the night harness opens the seeded backlog at its 16:30 tick; its
-    `night.test.ts` edit is uncommitted in the worktree (`scratch/p4-wip.diff`); it ended at 130K. PM consult 44's
-    ruling 4 (09:47): option (A), the harness stays (`part4-brief.md` amended in place). A fresh gp · opus · high
-    (`a54db9a7a5339ceab`) finishes Part 4 from the edit, from 09:48 → `report-part4.md`. The SEC review
-    (`review-brief.md`, amended in place; `{{MAIN}}` and `{{MERGE}}` filled) starts at Part 4's hand-back: fill
-    `{{TIP}}`.
+  - **FD-129** (SEC): built in four parts. Part 3 `e66408b` (09:14; items 10-12, consult 7's (b) as item 12). PM
+    consult 44's early rulings (`.agents/PM/consult-44-early.md`): the night's VA booking is the design (ruling 1);
+    main `6bca4d8` merged in by the orchestrator as `5975cc9`, its three checks green (ruling 2); Part 4's question
+    ruled (A) (ruling 4). Part 4 `c85f0dd` (09:55, `report-part4.md`; the night test only; red with the hint off,
+    green with it on; scoped server 988 passed | 3 todo, e2e 17/17, runbook test green). SEC review from 09:55 (gp ·
+    opus · high, `a4be55bcf7e67a381`; `review-brief.md`, all placeholders filled; covers `6bca4d8..c85f0dd`) →
+    `review.md`.
   - **Queue** (PM consults 41-43): FD-129's SEC review after the PM's ruling on Part 3's question, then its close
     (merge main, full gate, `docs(demo)` lines from consult 43 §4 without the "as built" variant, by consult 7);
     FD-132 (SEC, new) after FD-129's merge (FD-66's is in). FD-129 · manual's and FD-132's briefs are due at FD-129's
