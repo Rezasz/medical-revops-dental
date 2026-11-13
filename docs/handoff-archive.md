@@ -40,6 +40,17 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-13 04:21
+
+- 2026-11-13 01:13 · The user, in another session (relayed at 01:15, checked against the user's own message;
+  `.agents/PM/decisions.md`, 01:15): max effort only for the PM, the consultant, design and rulings; every build role
+  (implement, fix, review, re-review, gates) at high exactly, SEC included. Reviews: the close gate is a task's one
+  full suite, so a review runs type checks and the tests of touched modules, their importers and touched screens'
+  e2e; at most 3 plants (5 on SEC); only blocking findings open a fix round, minors go to Follow-ups; a SEC re-review
+  checks only the findings and the fix commits; the app runs only for screen tasks. The charters and
+  `~/.claude/rules/pipeline.md` hold it; reviews dispatched before 01:15 finish as briefed, and PM consult 35 applies
+  it.
+
 ## Moved 2026-11-13 03:58
 From HANDOFF's decisions log: PM consult 37's short line, PM consult 38's full line, and the orchestrator's rulings
 on FD-60's questions (consult 38 confirmed both) and on FD-63's fix round.
