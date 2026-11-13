@@ -586,10 +586,12 @@
   .repu-hero__line {
     font-size: 1.05rem;
   }
+  /* The chips wrap inside the card (FD-70 m9): a row that scrolled sideways clipped the last platform at 390px. */
   .repu-hero__chips {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
+    gap: 6px;
+  }
+  .repu-hero__chip {
+    max-width: 100%;
   }
   .repu-tiles {
     display: none;
@@ -602,6 +604,148 @@
   }
   .repu-reply__buttons .btn {
     flex: 1 1 auto;
+  }
+}
+
+/* ───────── Requests and Platforms (FD-71) ───────── */
+.repu-hero__sub {
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+  opacity: 0.9;
+}
+.repu-req {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.repu-req__col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.repu-req__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+}
+.repu-req__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.repu-req__note {
+  margin: 8px 0 0;
+}
+.repu-req__low {
+  margin: 0;
+}
+.repu-req__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.repu-req__same {
+  background: var(--surface-2);
+}
+.repu-req__same-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent-text);
+}
+.repu-req__same p {
+  margin: 8px 0 0;
+}
+.repu-req__tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.repu-bubble {
+  max-width: 100%;
+  padding: 12px 14px;
+  border-radius: 18px 18px 18px 6px;
+  background: var(--accent-50);
+  color: var(--text);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.repu-bubble__link {
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+
+.repu-pgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.repu-pcard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.repu-pcard--off {
+  background: var(--surface-2);
+}
+.repu-pcard__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.repu-pcard__name {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.repu-pcard__stats {
+  margin: 4px 0 0;
+  font-weight: 600;
+}
+.repu-pcard__synced {
+  margin: 0;
+}
+.repu-pcard__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+.repu-plat--ratemds,
+.repu-plat--vitals,
+.repu-plat--trustpilot,
+.repu-plat--nextdoor {
+  background: var(--muted);
+}
+
+@media (min-width: 768px) {
+  .repu-pgrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1100px) {
+  .repu-pgrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .repu-req {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   }
 }
 

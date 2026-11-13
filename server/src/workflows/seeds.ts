@@ -16,6 +16,7 @@ import { RECALL_SEED } from './seeds/recall.js';
 import { TREATMENT_SEED } from './seeds/treatment.js';
 import type { WorkflowSeed } from './types.js';
 import { PROPOSALS_SEED } from '../ask/proposals/check.js';
+import { REVIEW_REQUESTS_SEED } from '../reputation/requests.js';
 
 export const WORKFLOW_SEEDS: readonly WorkflowSeed[] = [
   RECALL_SEED,
@@ -36,5 +37,6 @@ export const WORKFLOW_SEEDS: readonly WorkflowSeed[] = [
   TREATMENT_LIST_SEED,
   AR_AGING_SEED,
   WEEKLY_SUMMARY_SEED,
+  REVIEW_REQUESTS_SEED,
   PROPOSALS_SEED,
 ];

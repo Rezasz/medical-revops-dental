@@ -65,7 +65,9 @@ export type ReviewErrorCode =
   | 'no_connector'
   | 'regenerate_limit'
   | 'rate_limited'
-  | 'unknown_patient';
+  | 'unknown_patient'
+  | 'platform_unavailable'
+  | 'platform_in_use';
 
 type Id = { params: { id: string } };
 export interface ReputationApi {
@@ -91,3 +93,48 @@ export const REPUTATION_ROUTES = [
   'POST /api/reviews/:id/follow-up',
   'POST /api/reviews/sync',
 ] as const satisfies readonly (keyof ReputationApi)[];
+
+// ───────────── review requests and platforms (FD-71, spec §6.9) ─────────────
+
+/** Which platforms the review request links to. `platforms`: 1–3, distinct, each connected with a `review_url`. */
+export interface ReviewLinkSettings {
+  platforms: ReviewPlatform[];
+  /** send order only: `platforms[runId % platforms.length]`, never by patient or rating */
+  rotate: boolean;
+}
+export interface PlatformView {
+  key: ReviewPlatform;
+  name: string;
+  connected: boolean;
+  rating: number | null;
+  count: number;
+  synced_at: IsoTime | null;
+  public_url: string | null;
+  review_url: string | null;
+  /** the saved link settings use this platform */
+  linked: boolean;
+}
+export interface ReviewRequestsView {
+  workflow: { key: 'review_requests'; status: 'on' | 'off' | 'archived' | 'missing'; banner: string | null; on_since: IsoTime | null };
+  links: ReviewLinkSettings;
+  /** counts only, never per patient */
+  stats: { sent_30d: number; replied_30d: number; new_reviews_since_on: number | null };
+  /** the first step's text, filled with an invented first name and the first saved link */
+  preview: { sms: string; email_subject: string };
+}
+
+export interface ReviewRequestsApi {
+  'GET /api/review-requests': { res: ReviewRequestsView };
+  'PUT /api/review-requests/links': { body: ReviewLinkSettings; res: ReviewRequestsView };
+  'GET /api/reviews/platforms': { res: { connector: boolean; platforms: PlatformView[] } };
+  'POST /api/reviews/platforms/:key/connect': { params: { key: string }; res: { platforms: PlatformView[] } };
+  'POST /api/reviews/platforms/:key/disconnect': { params: { key: string }; res: { platforms: PlatformView[] } };
+}
+
+export const REVIEW_REQUESTS_ROUTES = [
+  'GET /api/review-requests',
+  'PUT /api/review-requests/links',
+  'GET /api/reviews/platforms',
+  'POST /api/reviews/platforms/:key/connect',
+  'POST /api/reviews/platforms/:key/disconnect',
+] as const satisfies readonly (keyof ReviewRequestsApi)[];

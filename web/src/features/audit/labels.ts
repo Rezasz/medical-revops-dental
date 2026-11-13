@@ -81,6 +81,9 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'review.link': 'Linked a review to a patient',
   'review.follow_up': 'Opened a review follow-up',
   'review.sync': 'Synced reviews',
+  'review.platform_connect': 'Connected a review platform',
+  'review.platform_disconnect': 'Disconnected a review platform',
+  'review_request.links': 'Changed the review-request link',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */

@@ -64,7 +64,10 @@ describe('drafting a public reply', () => {
     const [system, user] = model.requests[0]!.messages;
     expect(system!.role).toBe('system');
     const prompt = system!.content as string;
-    for (const rule of REPLY_RULES) expect(prompt).toContain(rule);
+    // The three rules are pinned word for word: the constant cannot drift and take the prompt's check with it (spec §6.9).
+    const RULES = ['Never confirm someone is a patient.', 'Never mention treatment.', 'Never discuss billing in public.'];
+    expect([...REPLY_RULES]).toEqual(RULES);
+    for (const rule of RULES) expect(prompt).toContain(rule);
     expect(prompt).toContain('at most 80 words');
     expect(prompt).toContain('Greet by Pell or not at all');
     expect(prompt).toContain('Never repeat what they said about care, money or people');

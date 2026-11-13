@@ -86,6 +86,7 @@ import { ASK_ROUTES, type AskApi } from './contracts/ask.js';
 import { CALLS_ROUTES, type CallsApi } from './contracts/calls.js';
 import { SITE_ROUTES, type SiteApi } from './contracts/site.js';
 import { REPUTATION_ROUTES, type ReputationApi } from './contracts/reputation.js';
+import { REVIEW_REQUESTS_ROUTES, type ReviewRequestsApi } from './contracts/reputation.js';
 
 interface EmptyApi {}
 
@@ -135,6 +136,7 @@ export interface Api extends
   CallsApi,
   SiteApi,
   ReputationApi,
+  ReviewRequestsApi,
   EmptyApi {}
 
 export type ApiRoute = keyof Api;
@@ -182,6 +184,7 @@ export const API_ROUTES = [
   ...CALLS_ROUTES,
   ...SITE_ROUTES,
   ...REPUTATION_ROUTES,
+  ...REVIEW_REQUESTS_ROUTES,
 ] as const satisfies readonly ApiRoute[];
 
 // Fails to compile if a route is in Api but missing from API_ROUTES.

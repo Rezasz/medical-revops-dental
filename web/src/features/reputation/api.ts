@@ -1,4 +1,4 @@
-import type { PatientListItem, PatientSuggestion, PublicHitView, ReputationApi, ReputationSummary, ReviewView } from '@contracts';
+import type { PatientListItem, PatientSuggestion, PlatformView, PublicHitView, ReputationApi, ReputationSummary, ReviewLinkSettings, ReviewRequestsView, ReviewView } from '@contracts';
 import { api } from '../../lib/api';
 
 // The Reputation page's server calls (plan FD-70): Part 1's `/api/reviews` routes and FD-19's patient search.
@@ -39,4 +39,26 @@ export const reputationClient: ReputationClient = {
   suggestions: async (n) => (await api('POST /api/reviews/:id/suggestions', { params: id(n) })).suggestions,
   followUp: async (n, patientId) => (await api('POST /api/reviews/:id/follow-up', { params: id(n), body: { patient_id: patientId } })).conversation_id,
   searchPatients: async (q) => (await api('GET /api/patients', { query: { q, limit: SEARCH_RESULTS } })).patients,
+};
+
+/**
+ * The Requests and Platforms tabs' server calls (plan FD-71). A tab takes this and defaults to the real calls, so a test
+ * stands in for the server in one place.
+ */
+export interface RequestsClient {
+  view(): Promise<ReviewRequestsView>;
+  /** admins only */
+  saveLinks(links: ReviewLinkSettings): Promise<ReviewRequestsView>;
+  platforms(): Promise<{ connector: boolean; platforms: PlatformView[] }>;
+  /** admins only; answers the platforms as the resync left them */
+  connect(key: PlatformView['key']): Promise<PlatformView[]>;
+  disconnect(key: PlatformView['key']): Promise<PlatformView[]>;
+}
+
+export const requestsClient: RequestsClient = {
+  view: () => api('GET /api/review-requests'),
+  saveLinks: (links) => api('PUT /api/review-requests/links', { body: links }),
+  platforms: () => api('GET /api/reviews/platforms'),
+  connect: async (key) => (await api('POST /api/reviews/platforms/:key/connect', { params: { key } })).platforms,
+  disconnect: async (key) => (await api('POST /api/reviews/platforms/:key/disconnect', { params: { key } })).platforms,
 };

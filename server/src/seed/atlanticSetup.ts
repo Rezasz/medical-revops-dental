@@ -1,5 +1,5 @@
 // The Atlantic Dental install's practice setup (FD-33, spec §6.6 "Setup", "Seeds", "Scenarios" and §11): three teams with
-// their members, the assistant's persona and greetings, the nineteen scenarios with their policies, Billing's callback
+// their members, the assistant's persona and greetings, the twenty scenarios with their policies, Billing's callback
 // hours and four knowledge documents (FD-39). Written once under INSTALL_PROFILE=atlantic, each part only when it is
 // absent, so an admin's edits are never overwritten. With Dr. Ashtiani, Erika Sales and Benita it is the only place real staff names appear (besides FD-6's
 // staff list and FD-8's mock practice). Everything else here is a fictional practice's configuration.
@@ -340,6 +340,17 @@ export const ATLANTIC_SCENARIOS: readonly ScenarioSeed[] = [
     team_key: 'front_office',
     completes_with: 'book_slot',
     openers: ['Sorry I missed my appointment, can I rebook?', 'Perdón, no pude ir a mi cita. ¿Puedo cambiarla?'],
+  }),
+  // FD-71: the reply to a review request is private feedback. A person reads every one, so the policy is human and no
+  // holding message is named (the engine's general hand-off line goes out). FD-27's complaint and emergency cards run first.
+  scenario({
+    key: 'review_feedback',
+    title: 'Review feedback',
+    when_applies: 'A patient replies to a review request with feedback about the practice',
+    steps: '1. Hand off to the front office so a person reads it and replies.',
+    policy: 'human',
+    team_key: 'front_office',
+    openers: ['The hygienist was rushed and I would rather tell you here', 'Todo estuvo bien, gracias por preguntar'],
   }),
 ];
 

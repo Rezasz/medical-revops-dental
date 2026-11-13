@@ -1,7 +1,8 @@
-import type { ReputationSummary } from '@contracts';
+import type { PlatformView, ReputationSummary, ReviewLinkSettings } from '@contracts';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../lib/api';
 import {
+  bubbleParts,
   createLatest,
   deltaText,
   filterOptions,
@@ -9,14 +10,25 @@ import {
   heroLine,
   hitSpans,
   kpiTiles,
+  linkChoices,
   mobileSummaryLine,
+  platformLines,
   postErrorText,
   queryFromSearch,
   regenerateErrorText,
   relativeTime,
+  requestsErrorText,
+  requestTiles,
   searchFromQuery,
   sortTabs,
+  statusPill,
+  toggleLink,
   unsafeHits,
+  LOW_RATING_LINE,
+  REQUESTS_HERO,
+  ROTATE_CAPTION,
+  SAME_LINK_COPY,
+  SAME_LINK_TITLE,
 } from './model';
 import { REPUTATION_TABS } from './tabs';
 
@@ -180,5 +192,114 @@ describe('reputation model', () => {
     const hits = [{ key: 'treatment', label: 'Mentions treatment', match: 'crown' }];
     expect(unsafeHits(new ApiError(400, 'reply_unsafe', undefined, { error: 'reply_unsafe', hits }))).toEqual(hits);
     expect(unsafeHits(new ApiError(409, 'already_replied'))).toBeNull();
+  });
+
+  it('the preview fills an invented name and the first link', () => {
+    const url = 'https://reviews.example.com/google/atlantic-dental/write';
+    const sms = `Hi Alex, thank you for visiting Atlantic Dental today. If you have a minute, a review helps others find us: ${url} Or just reply to this message to tell us privately how we did. Reply STOP to opt out.`;
+    // The bubble is the server's filled text cut at the link, which is the only part styled as one.
+    expect(bubbleParts(sms, url)).toEqual([
+      { text: 'Hi Alex, thank you for visiting Atlantic Dental today. If you have a minute, a review helps others find us: ', link: false },
+      { text: url, link: true },
+      { text: ' Or just reply to this message to tell us privately how we did. Reply STOP to opt out.', link: false },
+    ]);
+    // A link at the very end, or one the text does not hold, leaves no empty part.
+    expect(bubbleParts(`Visit ${url}`, url)).toEqual([
+      { text: 'Visit ', link: false },
+      { text: url, link: true },
+    ]);
+    expect(bubbleParts('No link here.', url)).toEqual([{ text: 'No link here.', link: false }]);
+    expect(bubbleParts('No link here.', null)).toEqual([{ text: 'No link here.', link: false }]);
+    // With no link given, the first web link in the text is it.
+    expect(bubbleParts(sms, null)).toEqual(bubbleParts(sms, url));
+    expect(bubbleParts('', null)).toEqual([]);
+  });
+
+  it('platform card lines', () => {
+    const now = Date.parse('2026-11-13T18:00:00.000Z');
+    const platform = (o: Partial<PlatformView>): PlatformView => ({
+      key: 'google',
+      name: 'Google',
+      connected: true,
+      rating: 4.9,
+      count: 520,
+      synced_at: '2026-11-13T17:35:00.000Z',
+      public_url: 'https://reviews.example.com/google/atlantic-dental',
+      review_url: 'https://reviews.example.com/google/atlantic-dental/write',
+      linked: true,
+      ...o,
+    });
+    expect(platformLines(platform({}), now)).toEqual({ connected: true, stats: '4.9★ · 520 reviews', synced: 'Synced 25 min ago', status: null });
+    expect(platformLines(platform({ rating: 5, count: 1, synced_at: '2026-11-13T17:59:50.000Z' }), now)).toEqual({ connected: true, stats: '5.0★ · 1 review', synced: 'Synced just now', status: null });
+    expect(platformLines(platform({ rating: null, count: 0, synced_at: '2026-11-12T10:00:00.000Z' }), now)).toEqual({ connected: true, stats: '—★ · 0 reviews', synced: 'Synced yesterday', status: null });
+    expect(platformLines(platform({ synced_at: '2026-10-02T12:00:00.000Z' }), now).synced).toBe('Synced Oct 2');
+    expect(platformLines(platform({ synced_at: null }), now).synced).toBe('Not synced yet');
+    // Not connected: nothing but the words, whatever the mirror still holds.
+    expect(platformLines(platform({ connected: false }), now)).toEqual({ connected: false, stats: null, synced: null, status: 'Not connected' });
+  });
+
+  it('link choices offer connected platforms with a review link, one to three of them', () => {
+    const p = (key: PlatformView['key'], o: Partial<PlatformView> = {}): PlatformView => ({
+      key,
+      name: key,
+      connected: true,
+      rating: 4.5,
+      count: 10,
+      synced_at: '2026-11-13T17:35:00.000Z',
+      public_url: null,
+      review_url: `https://reviews.example.com/${key}/write`,
+      linked: false,
+      ...o,
+    });
+    const platforms = [p('google'), p('facebook'), p('yelp'), p('healthgrades'), p('zocdoc', { connected: false }), p('ratemds', { review_url: null })];
+    const links = (keys: PlatformView['key'][], rotate = false): ReviewLinkSettings => ({ platforms: keys, rotate });
+    // Disconnected platforms and ones with no review link are not offered.
+    expect(linkChoices(platforms, links(['google'])).map((c) => [c.key, c.selected, c.disabled])).toEqual([
+      ['google', true, true],
+      ['facebook', false, false],
+      ['yelp', false, false],
+      ['healthgrades', false, false],
+    ]);
+    // The last one picked cannot be cleared; at three, the others wait.
+    expect(linkChoices(platforms, links(['google', 'yelp', 'facebook'])).map((c) => [c.key, c.selected, c.disabled])).toEqual([
+      ['google', true, false],
+      ['facebook', true, false],
+      ['yelp', true, false],
+      ['healthgrades', false, true],
+    ]);
+    expect(toggleLink(links(['google'], true), 'yelp')).toEqual(links(['google', 'yelp'], true));
+    expect(toggleLink(links(['google', 'yelp']), 'google')).toEqual(links(['yelp']));
+    expect(toggleLink(links(['google']), 'google')).toBeNull();
+    expect(toggleLink(links(['google', 'yelp', 'facebook']), 'healthgrades')).toBeNull();
+    // A saved platform that is no longer offered still counts toward the three, and can be cleared.
+    expect(toggleLink(links(['zocdoc', 'google', 'yelp']), 'zocdoc')).toEqual(links(['google', 'yelp']));
+  });
+
+  it('the tiles, the status pill and the refusals have fixed words', () => {
+    expect(requestTiles({ sent_30d: 41, replied_30d: 6, new_reviews_since_on: 3 })).toEqual([
+      { label: 'Sent (30 days)', text: '41' },
+      { label: 'Private replies (30 days)', text: '6' },
+      { label: 'New reviews since on', text: '3' },
+    ]);
+    expect(requestTiles({ sent_30d: 0, replied_30d: 0, new_reviews_since_on: null }).map((t) => t.text)).toEqual(['0', '0', '—']);
+    expect(statusPill('on')).toEqual({ label: 'On', tone: 'success' });
+    expect(statusPill('off')).toEqual({ label: 'Off', tone: 'muted' });
+    expect(statusPill('archived')).toEqual({ label: 'Archived', tone: 'muted' });
+    expect(statusPill('missing')).toEqual({ label: 'Not set up', tone: 'muted' });
+    expect(requestsErrorText(new ApiError(409, 'platform_in_use'))).toBe('This is the only platform the review requests link to, and they are on. Switch them off or pick another link first.');
+    expect(requestsErrorText(new ApiError(409, 'no_connector'))).toBe('Connect a reviews provider in Setup to manage platforms.');
+    expect(requestsErrorText(new ApiError(502, 'platform_error', undefined, { error: 'platform_error', code: 'unavailable' }))).toBe('The review platform did not take the change. Try again in a moment.');
+    expect(requestsErrorText(new ApiError(400, 'platform_unavailable'))).toBe('That platform is no longer connected with a review link. Reload and pick another.');
+    expect(requestsErrorText(new ApiError(403, 'forbidden'))).toBe('Only an admin can do this.');
+    expect(requestsErrorText(new TypeError('Failed to fetch'))).toBe('That did not work. Try again.');
+  });
+
+  it("keeps the Requests tab's words as the plan has them", () => {
+    // Typed here from the plan's FD-71 section, never from model.ts.
+    expect(REQUESTS_HERO).toBe('Ask every patient the same way.');
+    expect(SAME_LINK_TITLE).toBe('Same link for everyone');
+    expect(SAME_LINK_COPY).toBe('Every patient gets the same message and the same public link. Anyone can reply privately instead. No one is filtered by how they might rate us.');
+    expect(ROTATE_CAPTION).toBe('Rotates by send order — never by rating or by who the patient is.');
+    expect(LOW_RATING_LINE).toBe('Low ratings always alert the office manager.');
   });
 });

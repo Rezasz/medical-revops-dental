@@ -1,4 +1,4 @@
-import type { PublicHitView, ReputationSummary, ReviewFilter, ReviewView } from '@contracts';
+import type { PlatformView, PublicHitView, ReputationSummary, ReviewFilter, ReviewLinkSettings, ReviewRequestsView, ReviewView } from '@contracts';
 import { REVIEW_FILTERS } from '@contracts';
 import type { NavRole } from '../../app/nav';
 import { ApiError } from '../../lib/api';
@@ -285,4 +285,126 @@ export function actionErrorText(err: unknown): string {
 /** The letter on a platform's chip. */
 export function platformLetter(name: string): string {
   return name.charAt(0).toUpperCase() || '?';
+}
+
+// ───────────── review requests and platforms (FD-71) ─────────────
+
+/** The Requests tab's words, the plan's, word for word. */
+export const REQUESTS_HERO = 'Ask every patient the same way.';
+export const SAME_LINK_TITLE = 'Same link for everyone';
+export const SAME_LINK_COPY = 'Every patient gets the same message and the same public link. Anyone can reply privately instead. No one is filtered by how they might rate us.';
+export const ROTATE_CAPTION = 'Rotates by send order — never by rating or by who the patient is.';
+export const LOW_RATING_LINE = 'Low ratings always alert the office manager.';
+/** The most platforms a request can link to (the server's rule). */
+export const MAX_LINK_PLATFORMS = 3;
+
+export interface BubblePart {
+  text: string;
+  link: boolean;
+}
+
+/** The first web link in a text: the one the preview filled in. */
+const LINK = /https?:\/\/[^\s]+/;
+
+/**
+ * The preview's filled text cut at its link, which the bubble styles as one; no empty part is left. `url` is the link
+ * when the caller knows it; without one, the first web link in the text is it.
+ */
+export function bubbleParts(sms: string, url: string | null): BubblePart[] {
+  const target = url !== null && url !== '' ? url : (LINK.exec(sms)?.[0] ?? null);
+  const at = target === null ? -1 : sms.indexOf(target);
+  if (target === null || at < 0) return sms === '' ? [] : [{ text: sms, link: false }];
+  const parts: BubblePart[] = [
+    { text: sms.slice(0, at), link: false },
+    { text: target, link: true },
+    { text: sms.slice(at + target.length), link: false },
+  ];
+  return parts.filter((p) => p.text !== '');
+}
+
+export interface PlatformLines {
+  connected: boolean;
+  /** "4.9★ · 520 reviews"; null when not connected */
+  stats: string | null;
+  /** "Synced 25 min ago"; null when not connected */
+  synced: string | null;
+  /** "Not connected" for a platform that is not */
+  status: string | null;
+}
+
+/** A platform card's lines. A platform that is not connected shows nothing the mirror may still hold. */
+export function platformLines(p: PlatformView, nowMs: number): PlatformLines {
+  if (!p.connected) return { connected: false, stats: null, synced: null, status: 'Not connected' };
+  const rating = p.rating === null ? DASH : p.rating.toFixed(1);
+  let synced = 'Not synced yet';
+  if (p.synced_at !== null) {
+    const ago = relativeTime(p.synced_at, nowMs);
+    synced = `Synced ${ago === 'Just now' || ago === 'Yesterday' ? ago.toLowerCase() : ago}`;
+  }
+  return { connected: true, stats: `${rating}★ · ${plural(p.count, 'review', 'reviews')}`, synced, status: null };
+}
+
+export interface LinkChoice {
+  key: PlatformView['key'];
+  name: string;
+  selected: boolean;
+  disabled: boolean;
+}
+
+/** The platforms a link can name: connected, with a review link. The last one picked stays, and at three the rest wait. */
+export function linkChoices(platforms: readonly PlatformView[], links: ReviewLinkSettings): LinkChoice[] {
+  const picked = links.platforms.length;
+  return platforms
+    .filter((p) => p.connected && p.review_url !== null)
+    .map((p) => {
+      const selected = links.platforms.includes(p.key);
+      return { key: p.key, name: p.name, selected, disabled: selected ? picked <= 1 : picked >= MAX_LINK_PLATFORMS };
+    });
+}
+
+/** The settings with `key` picked or cleared; null when that would leave none or more than three. */
+export function toggleLink(links: ReviewLinkSettings, key: PlatformView['key']): ReviewLinkSettings | null {
+  const next = links.platforms.includes(key) ? links.platforms.filter((k) => k !== key) : [...links.platforms, key];
+  return next.length < 1 || next.length > MAX_LINK_PLATFORMS ? null : { ...links, platforms: next };
+}
+
+/** The three tiles of the right column; a null count reads "—". */
+export function requestTiles(stats: ReviewRequestsView['stats']): { label: string; text: string }[] {
+  const text = (n: number | null): string => (n === null ? DASH : String(n));
+  return [
+    { label: 'Sent (30 days)', text: text(stats.sent_30d) },
+    { label: 'Private replies (30 days)', text: text(stats.replied_30d) },
+    { label: 'New reviews since on', text: text(stats.new_reviews_since_on) },
+  ];
+}
+
+export function statusPill(status: ReviewRequestsView['workflow']['status']): { label: string; tone: 'success' | 'muted' } {
+  switch (status) {
+    case 'on':
+      return { label: 'On', tone: 'success' };
+    case 'off':
+      return { label: 'Off', tone: 'muted' };
+    case 'archived':
+      return { label: 'Archived', tone: 'muted' };
+    case 'missing':
+      return { label: 'Not set up', tone: 'muted' };
+  }
+}
+
+/** The fixed sentence for a refused link save, connect or disconnect. */
+export function requestsErrorText(err: unknown): string {
+  switch (codeOf(err)) {
+    case 'platform_in_use':
+      return 'This is the only platform the review requests link to, and they are on. Switch them off or pick another link first.';
+    case 'no_connector':
+      return 'Connect a reviews provider in Setup to manage platforms.';
+    case 'platform_error':
+      return 'The review platform did not take the change. Try again in a moment.';
+    case 'platform_unavailable':
+      return 'That platform is no longer connected with a review link. Reload and pick another.';
+    case 'forbidden':
+      return 'Only an admin can do this.';
+    default:
+      return 'That did not work. Try again.';
+  }
 }

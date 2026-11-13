@@ -122,7 +122,10 @@ describe('who might this be', () => {
     expect(() => openFollowUp(deps.db, b, 'p_nobody', me)).toThrow('unknown_patient');
 
     // One note each, and nothing outbound anywhere.
-    expect(listMessages(deps.db, itemA).map((m) => [m.kind, m.body])).toEqual([['note', FOLLOW_UP_NOTE]]);
+    // The note's words are pinned here, not read back from the constant (FD-70 m1).
+    const NOTE = "Reach out by phone or from the patient's thread. Never discuss this review publicly.";
+    expect(FOLLOW_UP_NOTE).toBe(NOTE);
+    expect(listMessages(deps.db, itemA).map((m) => [m.kind, m.body])).toEqual([['note', NOTE]]);
     expect(deps.db.prepare("SELECT COUNT(*) FROM conversation_messages WHERE direction != 'internal'").pluck().get()).toBe(0);
     expect(deps.waSender.sent).toEqual([]);
     expect(deps.notifier.sent).toEqual([]);
