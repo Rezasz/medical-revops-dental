@@ -13332,10 +13332,11 @@ export type ContentType = (typeof CONTENT_TYPES)[number];   // ContentStatus, Co
 export type ContentSource = 'manual' | 'generated' | 'review' | 'blog' | 'tip' | 'closure' | 'consent_reel' | 'top_ad';
 export interface FeaturedPatient { patient_id: string; name: string; consent: 'on_file' | 'needed' | 'requested';
   requested_at: IsoTime | null; checked_at: IsoTime | null }
+export interface ContentHitView { key: PublicCheckKey | 'patient_name'; label: string; match: string } // a patient_name hit's match is empty
 export interface ContentItem { id: number; type: ContentType; title: string; body: string; visual: string | null;
   channels: ContentChannel[]; tags: SeoTag[]; status: ContentStatus; source: ContentSource; source_ref: string | null;
   source_label: string /* "From a 5★ Google review", "Weekly tip", … */; ai: boolean; featured: FeaturedPatient | null;
-  scheduled_for: IsoTime | null; published_at: IsoTime | null; review_note: string | null; hits: PublicHitView[];
+  scheduled_for: IsoTime | null; published_at: IsoTime | null; review_note: string | null; hits: ContentHitView[];
   version: number; updated_at: IsoTime; approval_id: number | null }
 export interface ContentInput { type: ContentType; title: string; body: string; visual: string | null;
   channels: ContentChannel[]; tags: SeoTag[]; featured_patient_id: string | null; version?: number }
@@ -13350,11 +13351,11 @@ export interface ContentApi {
   'PUT /api/content/:id': Id & { body: ContentInput; res: { item: ContentItem } };
   'DELETE /api/content/:id': Id & { res: { ok: true } };
   'POST /api/content/generate': { body: GenerateInput; res: { item: ContentItem } };
-  'POST /api/content/check': { body: { text: string; featured_patient_id: string | null }; res: { hits: PublicHitView[] } };
+  'POST /api/content/check': { body: { text: string; featured_patient_id: string | null }; res: { hits: ContentHitView[] } };
   'GET /api/content/quotable-reviews': { res: { reviews: { id: number; platform_name: string; excerpt: string;
     posted_at: IsoTime }[] } };
   'POST /api/content/:id/submit': Id & { res: { item: ContentItem } };
-  'POST /api/content/:id/approve': Id & { res: { item: ContentItem } };
+  'POST /api/content/:id/approve': Id & { body: { version: number }; res: { item: ContentItem } };
   'POST /api/content/:id/decline': Id & { body: { note: string | null }; res: { item: ContentItem } };
   'POST /api/content/:id/schedule': Id & { body: { at: IsoTime | null }; res: { item: ContentItem } };
   'POST /api/content/:id/published': Id & { res: { item: ContentItem } };
@@ -13364,7 +13365,7 @@ export interface ContentApi {
 }
 export const CONTENT_ROUTES: readonly (keyof ContentApi)[];
 // content/check.ts — pure
-export function contentHits(text: string, ctx: { humanName: string; patientNames: readonly string[] }): PublicHitView[];
+export function contentHits(text: string, ctx: { humanName: string; patientNames: readonly string[] }): ContentHitView[];
 export function quotableExcerpt(reviewBody: string, staffNames: readonly string[]): string | null;
 export function quoteBlock(excerpt: string, platformName: string): string;   // '“…”\n— A Google review ★★★★★'
 // content/store.ts
