@@ -14519,17 +14519,21 @@ export const DELAY_CHOICES: readonly number[];                           // 0, 5
   - `triggerLine`, then `monthLine` with the booked number in the accent colour.
   - **New chat trigger** (admins, the action slot) and a card's **Edit** open `TriggerDialog`: name, page (Every page
     or one published page), message with a 160-character counter, delay (`DELAY_CHOICES`), when (Any time / Office
-    hours only), on. FD-69's 422 `guardrail` shows the hit keys under the message ("Mentions a price — triggers
-    can't."). **Delete** asks "Delete this chat trigger? Its numbers go with it." The toggle calls `…/status` at once.
+    hours only), on. FD-69's 422 `guardrail` shows its hits under the message as FD-69's lead-form dialog does: "The
+    guardrails stopped this message:" and FD-69's `hitWords` (PM consult 51). **Delete** asks "Delete this chat
+    trigger? Its numbers go with it." The toggle calls `…/status` at once.
   - Empty state: "No chat triggers yet. A trigger shows a short message from the assistant after a visitor spends a
     few seconds on a page." with **New chat trigger** for admins.
   - Footnote: "Triggers are written by your team and shown by the chat bubble; replies come from the same assistant,
     under the same rules."
 - **Who.** Everyone sees both tabs. Admins switch, create, edit and delete; staff see status chips and no buttons.
   The server enforces it (FD-44, FD-69).
-- **Refresh.** Both tabs load on open and refetch when the window regains focus; no polling.
-- **Narrow screens (< 768 px).** FD-74's shell stacks each tab's `Compact`: `SmsCompact` rows ("Recall" · "212 sent
-  · 61 booked" · toggle) and `ChatCompact` rows ("Emergency page" · "184 chats · 52 booked" · toggle); switching a
+- **Refresh.** Both tabs load on open and refetch when the page becomes visible again; no polling. A tab's panel,
+  actions and compact view share one store in `api-m5a.ts`, made as FD-74's `createVisibilityStore` is, without its
+  interval (PM consult 51).
+- **Narrow screens (< 768 px).** FD-74's shell stacks each tab's `Compact`: `SmsCompact` is FD-45's own phone rows,
+  the cadence card with `narrow` ("Recall" · "212 sent · 38% replied · 61 booked" · toggle; PM consult 51), and
+  `ChatCompact` rows ("Emergency page" · "184 chats · 52 booked" · toggle); switching a
   cadence on still opens `SwitchDialog`, as a sheet. Footnote: "Pause or resume here. Create and edit campaigns on a
   computer, or ask the AI assistant."
 - **Look.** FD-97 kit, light and dark from the tokens; the booked figures and the active tab in the accent gradient;
@@ -14791,6 +14795,8 @@ engine's pick path (PM consult 49, ruling 8).
   - `server/src/assistant/complete.ts`: `pickFromOptions`;
   - `server/src/crm/queries.ts`: export what reads a patient's next live visit (`nextVisitOf`), or a boolean over it;
   - tests: `assistant/engine.test.ts` and `assistant/complete.test.ts`;
+  - `tests/e2e/demo1.test.ts`: `CLEANING_SCRIPT`'s reply lists every offered label, word for word, and the thread
+    expectation lists the same (PM consult 51: an ordinal needs every offered option in the reply);
   - `docs/demo-1.md`, "### With the real model": after moment 2's sentence "`The first one works` booked 11:00 AM, the
     time the assistant offered first, not the first one listed on the phone.", add "An ordinal now follows the order
     listed on the phone, so the same answer books 10:00 AM."
