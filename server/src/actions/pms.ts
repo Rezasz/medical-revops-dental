@@ -38,7 +38,7 @@ const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 /** FD-28's preference: soft, it ranks and never filters. */
 const Prefer = z.strictObject({ days: z.array(z.enum(WEEKDAYS)).max(7).optional(), from: LocalTime.optional(), to: LocalTime.optional() });
 /** find_slots looks at most this far: Dentrix's get_availability answers at most 14 days apart. */
-const MAX_SPAN_DAYS = 14;
+export const MAX_SPAN_DAYS = 14;
 const MAX_OFFERS = 3;
 const LIVE: ReadonlySet<Appointment['status']> = new Set(['scheduled', 'confirmed']);
 const ASSISTANT = { kind: 'assistant' } as const;

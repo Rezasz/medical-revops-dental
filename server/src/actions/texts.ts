@@ -23,7 +23,7 @@ export const HINTS: Record<ActionErrorCode, string> = {
  * still has the time free, so the refusal is about the patient. Answered as not_allowed with this hint, never conflict.
  */
 export const NOT_BOOKABLE =
-  'The practice system would not book this for this patient. Do not offer or book other times, do not say why, and never say a time was taken. Say a team member will help them book, and hand off to the front office.';
+  'The practice system would not book this for this patient. Do not offer or book other times, do not say why, and never say a time was taken. Say a team member will follow up to help them book. The front office is told automatically, so do not hand off.';
 
 export const TEXT_ON_FILE = "This is {practice}'s virtual assistant. You asked about your visit — reply to this text and we'll help.";
 export const TEXT_ON_FILE_SAY = "If that number is in our records, we've just texted it — reply there.";

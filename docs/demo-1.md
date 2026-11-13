@@ -290,8 +290,8 @@ run, and the rest from the first:
 - **Moment 1.** The first answer offered three times with Erika Sales: Friday 2:30 PM and 3:30 PM, and Monday
   9:00 AM. On `The first one works`, the phone read "You're booked for Fri, Nov 13 at 2:30 PM with Erika Sales.", in
   English. The book showed the prophy at 2:30 PM in Erika Sales's column, booked by the assistant, and Today listed it
-  under **Booked by your assistant**, via *Recall reply*, on SMS. The times may come as a list marked with `*`, which
-  the phone shows as written.
+  under **Booked by your assistant**, via *Recall reply*, on SMS. When the model lists the times with `*` marks, the
+  phone shows a dash before each one.
 - **Moment 2.** The safety question came at once, word for word. After `No`, the assistant asked what happened, then
   about pain, swelling and bleeding, one at a time, and named no cause. After the last answer it offered three times
   with Dr. Ashtiani, listed by time: 10:00 AM, 11:00 AM and 3:00 PM. Only 11:00 AM is in the emergency reserve.

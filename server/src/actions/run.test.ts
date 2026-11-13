@@ -386,7 +386,7 @@ describe('the action catalog', () => {
     const refused = await run(r, id, 'find_slots', { type: 'prophy' });
     expect(refused.ok ? 'ok' : { error: refused.error, hint: refused.hint }).toEqual({
       error: 'not_allowed',
-      hint: "The practice system would not book this for this patient. Do not offer or book other times, do not say why, and never say a time was taken. Say a team member will help them book, and hand off to the front office.",
+      hint: "The practice system would not book this for this patient. Do not offer or book other times, do not say why, and never say a time was taken. Say a team member will follow up to help them book. The front office is told automatically, so do not hand off.",
     });
     expect(r.calls).toEqual([]);
     // Any other tier is unchanged: an unverified texter may be a new patient.

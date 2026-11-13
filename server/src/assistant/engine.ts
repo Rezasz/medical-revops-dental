@@ -6,6 +6,7 @@
 
 import { actionNamed, actionsFor, allowContext } from '../actions/catalog.js';
 import { identify, identifyDry } from '../actions/identity.js';
+import { MAX_SPAN_DAYS } from '../actions/pms.js';
 import { runAction } from '../actions/run.js';
 import { NOT_BOOKABLE } from '../actions/texts.js';
 import {
@@ -37,7 +38,7 @@ import type { AppDeps } from '../deps.js';
 import { isOptedOut, isOptOutWord, isSpanishWord, optOutWordOf, recordOptIn, recordOptOut } from '../gate/optOut.js';
 import { sendEmergencyMessage, sendThroughGate } from '../gate/gate.js';
 import { now, nowIso, nowMs } from '../lib/clock.js';
-import { localParts } from '../lib/time.js';
+import { addDays, localParts } from '../lib/time.js';
 import { isOpenAt } from '../practice/hours.js';
 import { getPracticeProfile } from '../practice/profile.js';
 import { emergencyDays } from '../scheduling/slots.js';
@@ -48,6 +49,7 @@ import { detectInbound, detectOutbound, type Hit, type Lang, type OutboundKey } 
 import { foldText } from './guardrails/fold.js';
 import { fixedMessage, type MessageKey } from './guardrails/messages.js';
 import { detectOptOutIntent } from './optOutIntent.js';
+import { plainReply } from './plain.js';
 import { answersIn, flagSignals, greetingFor, hitSignals, messageLang, place, planFor, withGreeting, type HintResult, type Placement, type Signal } from './policy.js';
 import { buildSystemPrompt, FINAL_REPLY_RULE, historyMessages, messageText } from './prompt.js';
 import { actionsIn, BUILTIN_ACTIONS, listScenarios } from './scenarios.js';
@@ -1081,19 +1083,23 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       return;
     }
 
-    // Item 11 (PM consult 48, consultant consult 9): in the emergency scenario, a booking the practice system refused
-    // goes to the front office in code, at the scenario's priority, once the reply is settled: the last word on the
-    // team and the priority. The model's own hand-off, if it made one, stands before it. Other scenarios leave it to the
-    // model, under NOT_BOOKABLE's hint. FD-136 (a): so does an emergency search that found no time left. One code
-    // hand-off a turn: item 11's wins when both would run.
+    // Item 11 (PM consult 48, consultant consult 9), widened by PM consult 53: a booking the practice system refused
+    // (not_allowed with NOT_BOOKABLE's hint, never a conflict) goes to the front office in code, in every scenario, at
+    // the scenario's priority, once the reply is settled: the last word on the team and the priority. The model's own
+    // hand-off, if it made one, stands before it. A conflict stays with the model, which may offer new times. FD-136
+    // (a): an emergency search that found no time left hands off too, in the screening scenario only. One code
+    // hand-off a turn: the refusal's wins when both would run.
     const codeHandOff = async (): Promise<void> => {
-      if (scenario?.key !== SCREENING_SCENARIO) return;
-      const summary = t.notBookable ? HANDOFF_NOTES.not_bookable : t.noTimeLeft ? HANDOFF_NOTES.no_time_left : null;
+      const inScreening = scenario?.key === SCREENING_SCENARIO;
+      const summary = t.notBookable ? (inScreening ? HANDOFF_NOTES.not_bookable : HANDOFF_NOTES.not_bookable_visit) : inScreening && t.noTimeLeft ? HANDOFF_NOTES.no_time_left : null;
       if (summary === null) return;
       await handOff(t, { team: FRONT_OFFICE, priority, summary, pause: false, message: null, via: at.via });
     };
     const given = t.history;
-    const loop = await toolLoop(t, at, cls, policy, lang);
+    const looped = await toolLoop(t, at, cls, policy, lang);
+    // FD-137: the model's own reply in plain text, once, before anything reads it: the trace, the outbound checks, a
+    // draft and the phone all see what will be sent. A fixed text (say, completion, code) never passes through.
+    const loop = looped.source === 'model' ? { ...looped, text: plainReply(looped.text) } : looped;
     t.trace.add('reply', { text: loop.text, source: loop.source, ...(policy === 'draft' ? { draft: true, proposed: loop.proposals.map((p) => ({ name: p.name, label: p.label })) } : {}) });
     if (loop.source === 'model' && (await checkOut(t, loop.text, loop.completed, given))) {
       await handOff(t, { team, priority, summary: HANDOFF_NOTES.blocked_reply, pause: true, message: 'blocked_reply', via: 'blocked_reply' });
@@ -1297,12 +1303,18 @@ function labelOf(r: ActionResult): string | null {
   return typeof label === 'string' ? label : null;
 }
 
-/** An emergency search whose dates cover both of `emergencyDays`: `from` absent or on or before the first, `to` absent or on or after the last. */
+/**
+ * An emergency search whose window covers both of `emergencyDays`. The window is the one find_slots will search: it
+ * starts at `from`, or today, and ends at `to`, or MAX_SPAN_DAYS - 1 days after the start (FD-136's review m1).
+ */
 function searchedBothEmergencyDays(deps: AppDeps, args: unknown): boolean {
   const { type, from, to } = args as { type?: string; from?: string; to?: string };
   if (type !== 'emergency') return false;
-  const days = emergencyDays(localParts(now(), PRACTICE_TIME_ZONE).date, getPracticeProfile(deps.db, deps.log));
-  return (from === undefined || from <= days[0]!) && (to === undefined || to >= days.at(-1)!);
+  const today = localParts(now(), PRACTICE_TIME_ZONE).date;
+  const days = emergencyDays(today, getPracticeProfile(deps.db, deps.log));
+  const start = from ?? today;
+  const end = to ?? addDays(start, MAX_SPAN_DAYS - 1);
+  return start <= days[0]! && end >= days.at(-1)!;
 }
 
 /** A find_slots answer's offered labels, in its order. */

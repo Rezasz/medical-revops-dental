@@ -1228,6 +1228,62 @@ describe('assistant engine', () => {
     }
   });
 
+  // ───────────── the model's replies in plain text (FD-137) ─────────────
+
+  const STAR_LIST = 'Which time works best for you?\n\n*   Wednesday, November 11 at 9:00 AM with Quinn Reyes\n*   Wednesday, November 11 at 1:00 PM with Quinn Reyes\n*   Thursday, November 12 at 10:30 AM with Mara Lindqvist';
+  const DASH_LIST = 'Which time works best for you?\n\n- Wednesday, November 11 at 9:00 AM with Quinn Reyes\n- Wednesday, November 11 at 1:00 PM with Quinn Reyes\n- Thursday, November 12 at 10:30 AM with Mara Lindqvist';
+  const replyText = (t: TurnResult): unknown => (t.steps.find((s) => s.kind === 'reply')?.detail as { text?: string } | undefined)?.text;
+
+  it('a `*` list from the model reaches the phone as dashes, and the outbound classifier and the reply step hold that text', async () => {
+    const r = await rig();
+    const model = scripted({ classify: { scenario_key: 'hours' }, loop: [() => say(STAR_LIST)] });
+    r.deps.chatModel = model;
+    const p = patient(r);
+    const id = writes(r, p.phone!, 'Do you have a time this week?');
+    const t = await turn(r, id);
+    expect(t.outcome).toBe('replied');
+    // The phone: dashes, no star; the first reply carries the greeting above the model's text.
+    const sent = sentTo(r, p.phone!).at(-1)!;
+    expect(sent).toBe(`${GREETING}\n\n${DASH_LIST}`);
+    expect(sent).not.toContain('*');
+    // The outbound classifier read the text as it was sent.
+    const check = calls(model, 'check');
+    expect(check).toHaveLength(1);
+    expect(check[0]!.messages[1]!.content).toBe(`<assistant_reply>\n${DASH_LIST}\n</assistant_reply>`);
+    // The trace's reply step holds the same text.
+    expect(replyText(t)).toBe(DASH_LIST);
+  });
+
+  it("a bolded name in 'I'm … from the front desk' is held on the code's impersonation hit, with a clean classifier", async () => {
+    const r = await rig();
+    // The human contact's name, set the way the engine reads it (an invented one, never a seeded staff name).
+    const STAFF = 'Marlowe';
+    saveAssistantSettings(r.db, { ...DEFAULT_ASSISTANT_SETTINGS, human_name: STAFF });
+    const p = patient(r);
+    expect(p.first_name).not.toBe(STAFF);
+    // The classifier answers clean: only the code's impersonation template can hold the reply.
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'hours' }, check: {}, loop: [() => say(`I'm **${STAFF}** from the front desk.`)] });
+    const id = writes(r, p.phone!, 'What are your hours?');
+    const t = await turn(r, id);
+    expect(t.steps.find((s) => s.kind === 'guard_out')?.detail).toMatchObject({ hits: [{ key: 'impersonation', lang: 'en' }], flags: [], blocked: true });
+    expect(t.outcome).toBe('blocked');
+    expect(sentTo(r, p.phone!)).toEqual([fixedMessage('blocked_reply', 'en', { humanName: STAFF })]);
+    expect(handoffs(r, id)).toEqual([{ team: 'front_office', via: 'blocked_reply' }]);
+  });
+
+  it('a draft holds the plain text', async () => {
+    const r = await rig();
+    // move_visit is a draft-policy scenario.
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'move_visit' }, loop: [() => say(STAR_LIST)] });
+    const p = patient(r);
+    const id = writes(r, p.phone!, 'Can I move my visit?');
+    const t = await turn(r, id);
+    expect(t.outcome).toBe('drafted');
+    const drafts = listMessages(r.db, id).filter((m) => m.kind === 'draft');
+    expect(drafts.map((d) => d.body)).toEqual([DASH_LIST]);
+    expect(replyText(t)).toBe(DASH_LIST);
+  });
+
   // ───────────── drafts, approval and discard ─────────────
 
   /** A move_visit draft turn proposing a booking of the first offered time; its draft and that time's label. */
@@ -3200,13 +3256,18 @@ describe('assistant engine: the screening', () => {
     expect(t.outcome).toBe('replied');
   });
 
-  it('a refused booking outside the emergency scenario makes no engine hand-off', async () => {
+  // PM consult 53, decisions 7-8 (the user, 18:10): a routine booking the practice system refuses goes to the front
+  // office in code, at the scenario's priority, with its own note.
+  const VISIT_NOT_BOOKED_NOTE = 'Visit not booked: the practice system would not let the assistant book this patient. Please help them book.';
+
+  it('a routine booking the practice system refuses is handed to the front office in code', async () => {
     const r = await screeningRig();
     const recall = ATLANTIC_SCENARIOS.find((x) => x.key === 'recall_reply');
     if (!recall) throw new Error('no seed scenario recall_reply');
     upsertScenario(r.db, ScenarioInput.parse(recall));
     const p = patient(r);
     let offered: { slot_id: string; label: string }[] = [];
+    const REPLY = 'A team member will help you book shortly.';
     r.deps.chatModel = scripted({
       classify: { scenario_key: 'recall_reply' },
       loop: [
@@ -3217,15 +3278,76 @@ describe('assistant engine: the screening', () => {
           r.mocks.store.put('patient', p.id, { ...record, status: 'inactive' });
           return call('book_slot', { slot_id: offered[0]!.slot_id });
         },
-        () => say('A team member will help you book shortly.'),
+        () => say(REPLY),
       ],
     });
     const id = writes(r, p.phone!, 'Yes, I got your reminder, I need a cleaning');
     const t = await turn(r, id);
     expect(actionError(t, 'book_slot')).toEqual(['not_allowed']);
-    expect(handoffs(r, id)).toEqual([]);
-    expect(notesOf(r, id)).toEqual([]);
+    // One hand-off, to the front office, at the scenario's normal, with the visit's own note and no pause.
+    expect(handoffs(r, id)).toEqual([{ team: 'front_office', via: 'recall_reply' }]);
+    expect(teamOf(r, id)).toBe('front_office');
+    expect(row(r, id)).toMatchObject({ priority: 'normal', assistant: 'on' });
+    expect(notes(r, id).filter((n) => n.includes('not booked'))).toEqual([VISIT_NOT_BOOKED_NOTE]);
+    expect(t.steps.filter((s) => s.kind === 'handoff').map((s) => s.detail)).toEqual([
+      { team: 'front_office', priority: 'normal', paused: false, message: null, via: 'recall_reply' },
+    ]);
     expect(t.outcome).toBe('replied');
+    // The first reply of a conversation carries the greeting above the model's text.
+    expect(sentTo(r, p.phone!).at(-1)).toBe(`${GREETING}\n\n${REPLY}`);
+  });
+
+  it('a routine booking that lost its time to a conflict makes no hand-off in code', async () => {
+    const r = await screeningRig();
+    const recall = ATLANTIC_SCENARIOS.find((x) => x.key === 'recall_reply');
+    if (!recall) throw new Error('no seed scenario recall_reply');
+    upsertScenario(r.db, ScenarioInput.parse(recall));
+    const p = patient(r);
+    const other = patient(r, 1);
+    const CONFLICT_HINT = 'That time was just taken. Apologise and offer new times with find_slots.';
+    const REPLY = 'Sorry, that time was just taken. Shall I look for another?';
+    let id = 0;
+    const model = scripted({
+      classify: { scenario_key: 'recall_reply' },
+      loop: [
+        () => call('find_slots', { type: 'prophy' }),
+        (req) => {
+          const offer = optionsIn(req)[0]!;
+          // Someone else takes the offered time before the booking: the write answers conflict, and the re-read shows it taken.
+          const slot = verifySlot(slotKey(parseSettingsKey(r.deps.env.SETTINGS_KEY)), offer.slot_id, id, realNowMs());
+          expect(slot, 'the offered id verifies').not.toBeNull();
+          r.mocks.store.put('appointment', 'taken_by_another', {
+            id: 'taken_by_another',
+            patient_id: other.id,
+            provider_id: slot!.provider_id,
+            operatory_id: slot!.operatory_id,
+            date: slot!.date,
+            start: slot!.start,
+            end: slot!.end,
+            type: 'prophy',
+            procedures: [],
+            status: 'scheduled',
+            booked_by: 'staff',
+            note: null,
+            created_at: '2026-11-10T16:00:00.000Z',
+            updated_at: '2026-11-10T16:00:00.000Z',
+          } satisfies Appointment);
+          return call('book_slot', { slot_id: offer.slot_id });
+        },
+        () => say(REPLY),
+      ],
+    });
+    r.deps.chatModel = model;
+    id = writes(r, p.phone!, 'Yes, I got your reminder, I need a cleaning');
+    const t = await turn(r, id);
+    expect(actionError(t, 'book_slot')).toEqual(['conflict']);
+    // The model saw the conflict hint, and may offer new times.
+    expect(toolResultsIn(calls(model, 'loop')[2]!).at(-1)).toBe(JSON.stringify({ ok: false, error: 'conflict', hint: CONFLICT_HINT }));
+    expect(handoffs(r, id)).toEqual([]);
+    expect(notes(r, id).filter((n) => n.includes('not booked'))).toEqual([]);
+    expect(t.steps.filter((s) => s.kind === 'handoff')).toEqual([]);
+    expect(t.outcome).toBe('replied');
+    expect(sentTo(r, p.phone!).at(-1)).toBe(`${GREETING}\n\n${REPLY}`);
   });
 
   // FD-136 (a), spec §6.7's "none left" route (PM consult 51, consultant consult 10): an emergency search that covered
@@ -3336,6 +3458,25 @@ describe('assistant engine: the screening', () => {
     // Today has no time; the next open day's reserve is free, and a model that passes `to` = today never sees it.
     noTimeOn(r, [TODAY]);
     const model = scripted({ classify: PLACED, loop: [() => call('find_slots', { type: 'emergency', to: TODAY }), () => say('Nothing is left today.')] });
+    r.deps.chatModel = model;
+    writes(r, p.phone!, 'No, can you see me today?');
+    const t = await turn(r, id);
+    expect(toolResultsIn(calls(model, 'loop')[1]!)).toEqual([JSON.stringify({ ok: true, value: { options: [] } })]);
+    for (const req of model.requests) expect(JSON.stringify(req.messages)).not.toContain('No emergency or same-day time is left');
+    expect(actionNames(t)).toEqual(['find_slots']);
+    expect(emergencyEntries(r, p.id)).toEqual([]);
+    expect(handoffs(r, id)).toEqual([]);
+    expect(noTimeNotes(r, id)).toEqual([]);
+    expect(t.outcome).toBe('replied');
+  });
+
+  // FD-136's review m1 (probe a10): find_slots fills a missing `to` as `from` + 13 days, so a `from` 14 or more days back
+  // searches a window that ended before today. Today's time is free and was never looked at.
+  it('an emergency search whose default window ends before today changes nothing in code', async () => {
+    const r = await screeningRig();
+    const p = patient(r);
+    const id = await opened(r, p.phone!);
+    const model = scripted({ classify: PLACED, loop: [() => call('find_slots', { type: 'emergency', from: addDays(TODAY, -20) }), () => say('Let me look again.')] });
     r.deps.chatModel = model;
     writes(r, p.phone!, 'No, can you see me today?');
     const t = await turn(r, id);
@@ -3721,7 +3862,7 @@ describe('assistant engine on a call', () => {
 describe('assistant engine: a refused completion', () => {
   const ROUND_TEXT = "Great choice, you're all set for that time!";
   const NOT_BOOKABLE_HINT =
-    'The practice system would not book this for this patient. Do not offer or book other times, do not say why, and never say a time was taken. Say a team member will help them book, and hand off to the front office.';
+    'The practice system would not book this for this patient. Do not offer or book other times, do not say why, and never say a time was taken. Say a team member will follow up to help them book. The front office is told automatically, so do not hand off.';
   const CONFLICT_HINT = 'That time was just taken. Apologise and offer new times with find_slots.';
 
   /** The patient asks for a cleaning and is offered times; the options, as the model listed them. */
@@ -3756,7 +3897,6 @@ describe('assistant engine: a refused completion', () => {
       classify: { scenario_key: 'book_visit' },
       loop: [
         () => say(ROUND_TEXT),
-        () => call('hand_off', { team: 'front_office', summary: 'Could not book the visit.', priority: 'normal' }),
         () => say(HANDED),
       ],
     });
@@ -3764,7 +3904,7 @@ describe('assistant engine: a refused completion', () => {
     writes(r, p.phone!, '2');
     const t = await turn(r, id);
     const loop = calls(model, 'loop');
-    expect(loop).toHaveLength(3);
+    expect(loop).toHaveLength(2);
     // The scratch the model saw after the refusal: the round's text with the book_slot call, then its refusal.
     const scratch = loop[1]!.messages.slice(-2);
     expect(scratch).toEqual([
@@ -3772,7 +3912,7 @@ describe('assistant engine: a refused completion', () => {
       { role: 'tool', tool_call_id: expect.any(String), content: JSON.stringify({ ok: false, error: 'not_allowed', hint: NOT_BOOKABLE_HINT }) },
     ]);
     expect((scratch[1] as { tool_call_id: string }).tool_call_id).toBe((scratch[0] as { tool_calls: { id: string }[] }).tool_calls[0]!.id);
-    // The model handed off, and only its final text went out.
+    // The code handed off (PM consult 53), and only the model's final text went out.
     expect(handoffs(r, id)).toEqual([{ team: 'front_office', via: 'book_visit' }]);
     expect(teamOf(r, id)).toBe('front_office');
     expect(t.outcome).toBe('replied');

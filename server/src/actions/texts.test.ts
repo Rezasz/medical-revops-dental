@@ -25,7 +25,7 @@ describe('fixed texts', () => {
 
   it('a free time Dentrix refuses for the patient has its own hint, never a taken time (PM consult 48)', () => {
     expect(NOT_BOOKABLE).toBe(
-      'The practice system would not book this for this patient. Do not offer or book other times, do not say why, and never say a time was taken. Say a team member will help them book, and hand off to the front office.',
+      'The practice system would not book this for this patient. Do not offer or book other times, do not say why, and never say a time was taken. Say a team member will follow up to help them book. The front office is told automatically, so do not hand off.',
     );
   });
 });

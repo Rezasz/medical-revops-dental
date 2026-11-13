@@ -173,5 +173,12 @@
     "find": "        const flags = reading === null ? [] : flagSignals(reading, t.cards).filter((s) => s.card === 'emergency');\n",
     "replace": "        const flags = reading === null ? [] : flagSignals(reading, t.cards);\n",
     "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "assistant-plain-pass-after-outbound-check",
+    "file": "server/src/assistant/engine.ts",
+    "find": "    if (loop.source === 'model' && (await checkOut(t, loop.text, loop.completed, given))) {\n",
+    "replace": "    if (loop.source === 'model' && (await checkOut(t, looped.text, loop.completed, given))) {\n",
+    "test": "server/src/assistant/engine.test.ts"
   }
 ]
