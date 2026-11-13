@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { envSchema } from './env.js';
+import { mockTokenKey } from './mocks/app.js';
 import { mocksEnvSchema } from './mocks/env.js';
 import { MOCK_MODULES } from './mocks/modules.js';
 
@@ -36,6 +37,18 @@ const MOCKS_PINNED = {
   MOCKS_APP_WEBHOOK_BASE: 'http://app:3000/webhooks',
 };
 const MOCKS_PUBLIC_URL: Record<string, string> = { [PROD]: 'http://127.0.0.1:${MOCKS_TUNNEL_PORT:-14100}', [LOCAL]: 'http://127.0.0.1:4100' };
+/**
+ * The production app's own URL, pinned to its required host, so no .env line can break links or name SITE_HOST's host
+ * (FD-143: FD-140's review m4, PM consult 56). The local compose has no PUBLIC_HOST, and its app reads .env.
+ */
+const PROD_PUBLIC_URL = 'https://${PUBLIC_HOST:?PUBLIC_HOST is required}';
+
+/**
+ * The only top-level keys and services a compose file may hold. The titles read each service's own lines, so anything
+ * that could hand a service settings from elsewhere (an x- block, include:, a third service) must not exist (FD-143).
+ */
+const TOP_LEVEL_KEYS = ['networks', 'services', 'volumes'];
+const SERVICES = ['app', 'mocks'];
 
 /** The app's Traefik routers: two hosts, each an https router and an http one that only redirects. */
 const ROUTERS = {
@@ -48,9 +61,6 @@ const ROUTERS = {
 // --- the key lists, from the schemas and MOCK_MODULES ---------------------------------------------------------------
 
 const appKeys = Object.keys(envSchema.shape);
-
-/** The env name a module's MCP token is read from (mocks/app.ts createMockContext's rule, written out here). */
-const tokenKey = (name: string): string => `MOCK_${name.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_TOKEN`;
 
 function mocksSources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -78,7 +88,7 @@ const mocksKeys = [
   ...new Set([
     ...Object.keys(mocksEnvSchema.in.shape),
     ...MOCK_MODULES.flatMap((m) => m.secrets ?? []),
-    ...moduleNames.filter((n) => tokens.names.includes(n)).map(tokenKey),
+    ...moduleNames.filter((n) => tokens.names.includes(n)).map(mockTokenKey),
   ]),
 ].sort();
 const appOnlyKeys = appKeys.filter((k) => !mocksKeys.includes(k)).sort();
@@ -113,6 +123,22 @@ function blockUnder(lines: string[], header: RegExp): string[] | null {
 function service(file: string, name: string): string[] {
   const services = blockUnder(read(file).split('\n'), /^services:\s*$/) ?? [];
   return blockUnder(services, new RegExp(`^  ${name}:\\s*$`)) ?? [];
+}
+
+/** A file's content lines, each with its own `file:line: text`, numbered while scanning so two equal lines stay apart. */
+const numbered = (file: string): { at: string; line: string }[] =>
+  read(file)
+    .split('\n')
+    .flatMap((line, i) => (isContent(line) ? [{ at: `${file}:${i + 1}: ${line.trim()}`, line }] : []));
+
+/** `blockUnder` over numbered content lines: those under the first line `header` matches, up to the next as shallow. */
+function numberedUnder(content: { at: string; line: string }[], header: RegExp): { at: string; line: string }[] {
+  const at = content.findIndex(({ line }) => header.test(line));
+  if (at < 0) return [];
+  const base = indentOf(content[at]!.line);
+  const rest = content.slice(at + 1);
+  const end = rest.findIndex(({ line }) => indentOf(line) <= base);
+  return end < 0 ? rest : rest.slice(0, end);
 }
 
 /** A service's key, e.g. `environment:` or `ports:`: its lines, or null when the service has no such key. */
@@ -291,5 +317,83 @@ describe('the deploy files follow the env schemas', () => {
     const prodVolumes = (file: string, name: string): string[] => entries(keyOf(service(file, name), 'volumes'));
     expect(prodVolumes(PROD, 'app')).toEqual(['medical-revops-data:/data']);
     expect(prodVolumes(PROD, 'mocks')).toEqual(['medical-revops-mocks:/mocks-data']);
+  });
+
+  it("compose: the production app's PUBLIC_URL is pinned to https:// and its required PUBLIC_HOST", () => {
+    // Left: the app's environment as the compose file under test writes it. Right: the literal above.
+    const prodApp = service(PROD, 'app');
+    expect(prodApp.length, `${PROD} has an app service`).toBeGreaterThan(0);
+    expect(environment(prodApp).get('PUBLIC_URL'), `${PROD}: app PUBLIC_URL`).toBe(PROD_PUBLIC_URL);
+    // The pin wins over env_file; every other app key still comes from the one .env.
+    expect(prodApp.filter(isContent).map((l) => l.trim()), `${PROD}: the app reads the one .env`).toContain('env_file: .env');
+
+    const localApp = service(LOCAL, 'app');
+    expect(localApp.length, `${LOCAL} has an app service`).toBeGreaterThan(0);
+    expect(environment(localApp).has('PUBLIC_URL'), `${LOCAL}: the local app reads PUBLIC_URL from .env`).toBe(false);
+    expect(localApp.filter(isContent).map((l) => l.trim()), `${LOCAL}: the app reads the one .env`).toContain('env_file: .env');
+  });
+
+  it('compose: no merge key, extends: or x- block, and no service but app and mocks', () => {
+    // Left: the compose file's own content lines, numbered. Right: the literals above. Each refusal names file:line.
+    for (const file of [PROD, LOCAL]) {
+      const content = numbered(file);
+      expect(content.length, `${file} has content`).toBeGreaterThan(10);
+
+      // An allowlist: each top-level line is a bare `key:` from the three, so x- blocks, include:, name:, anchors and
+      // flow forms all fail here. A refusal names its line; a duplicate names the second one.
+      const topLevel = content
+        .filter(({ line }) => indentOf(line) === 0)
+        .map(({ at, line }) => ({ at, key: /^([a-z]+):\s*$/.exec(line)?.[1] }));
+      const refusedKeys = topLevel.filter(({ key }) => key === undefined || !TOP_LEVEL_KEYS.includes(key));
+      expect(refusedKeys.map(({ at }) => at), `${file}: top-level keys`).toEqual([]);
+      const keysTwice = topLevel.filter(({ key }, i) => topLevel.findIndex((t) => t.key === key) !== i);
+      expect(keysTwice.map(({ at }) => at), `${file}: no top-level key twice`).toEqual([]);
+
+      // The services, by the first level of the services block: `  app:` and `  mocks:`, each once, nothing else.
+      const services = numberedUnder(content, /^services:\s*$/);
+      const top = Math.min(...services.map(({ line }) => indentOf(line)));
+      const named = services
+        .filter(({ line }) => indentOf(line) === top)
+        .map(({ at, line }) => ({ at, name: /^\s+([a-z]+):\s*$/.exec(line)?.[1] }));
+      const refusedNames = named.filter(({ name }) => name === undefined || !SERVICES.includes(name));
+      expect(refusedNames.map(({ at }) => at), `${file}: the services`).toEqual([]);
+      const namesTwice = named.filter(({ name }, i) => named.findIndex((s) => s.name === name) !== i);
+      expect(namesTwice.map(({ at }) => at), `${file}: no service twice`).toEqual([]);
+      expect(named.map(({ name }) => name).sort(), `${file}: both services`).toEqual(SERVICES);
+
+      // A merge key or extends: anywhere, in any spelling a line can carry: plain, quoted, explicit (`? <<`) or flow.
+      // An escape or a line fold could spell either name without writing it: the next title refuses every backslash.
+      expect(content.filter(({ line }) => line.includes('<<')).map(({ at }) => at), `${file}: YAML merge keys`).toEqual([]);
+      expect(content.filter(({ line }) => /\bextends\b/.test(line)).map(({ at }) => at), `${file}: extends`).toEqual([]);
+    }
+  });
+
+  it('compose: every line is spelled as the titles read it: service keys as bare names, and no anchor, backslash or bare $NAME', () => {
+    // Left: the compose file's own content lines, numbered while scanning. Right: the one key spelling `keyOf` reads,
+    // and empty lists, written here. Each form below is one compose reads and the titles do not, so an app secret
+    // could reach the mocks with every other title green (FD-143's review B1 and m1-m3, PM consult 56).
+    for (const file of [PROD, LOCAL]) {
+      const content = numbered(file);
+      expect(content.length, `${file} has content`).toBeGreaterThan(10);
+
+      // `keyOf` reads `    name:` only. A quoted key ("env_file":), a space before the colon (env_file :) or an
+      // explicit `? env_file` is the same key to compose, and title 5 would not see the mocks' env_file.
+      const services = numberedUnder(content, /^services:\s*$/);
+      for (const name of SERVICES) {
+        const block = numberedUnder(services, new RegExp(`^  ${name}:\\s*$`));
+        expect(block.length, `${file} has a ${name} service`).toBeGreaterThan(0);
+        const top = Math.min(...block.map(({ line }) => indentOf(line)));
+        const odd = block.filter(({ line }) => indentOf(line) === top && !/^\s+[a-z_]+:(\s|$)/.test(line)).map(({ at }) => at);
+        expect(odd, `${file}: ${name}: service keys not written as a bare name and a colon`).toEqual([]);
+      }
+
+      // An anchor lets a later *alias copy a value, an app secret into a mocks key, that title 5's ${…} scan never
+      // sees. An alias needs its anchor to parse, so no anchor means no alias. `&&` and a URL's `?a=1&b=2` are not one.
+      expect(content.filter(({ line }) => /(^|[\s[{,:-])&[^\s&]/.test(line)).map(({ at }) => at), `${file}: YAML anchors`).toEqual([]);
+      // An escape (\x65) or a trailing backslash that folds a double-quoted key can spell any key without writing it.
+      expect(content.filter(({ line }) => line.includes('\\')).map(({ at }) => at), `${file}: backslashes`).toEqual([]);
+      // Compose reads $NAME as ${NAME}, and title 5 reads only the braced form.
+      expect(content.filter(({ line }) => /\$[A-Za-z_]/.test(line)).map(({ at }) => at), `${file}: unbraced interpolation`).toEqual([]);
+    }
   });
 });

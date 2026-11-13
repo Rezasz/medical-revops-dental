@@ -36,6 +36,11 @@ export interface MockModule {
 
 const MIN_TOKEN = 32;
 
+/** The env variable a module's MCP token is read from: `MOCK_<NAME>_TOKEN`. deploy.test.ts imports it, never a copy. */
+export function mockTokenKey(name: string): string {
+  return `MOCK_${name.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_TOKEN`;
+}
+
 /** The demo clock may move at most this far either way (about ten years), so `now()` stays a valid date. */
 const MAX_CLOCK_OFFSET_MS = Math.round(10 * 365.25 * 86_400_000);
 
@@ -70,7 +75,7 @@ export function createMockContext(opts: ContextOptions, declared: readonly strin
     store: opts.store,
     log: opts.log,
     token(name) {
-      const key = `MOCK_${name.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_TOKEN`;
+      const key = mockTokenKey(name);
       const value = opts.tokens?.[name] ?? process.env[key];
       if (!value || value.length < MIN_TOKEN) throw new Error(`${key} must be set to at least ${MIN_TOKEN} characters`);
       return value;

@@ -9,7 +9,7 @@
 #   host's loopback only, for an SSH tunnel to the simulator, the book and the pay pages.
 # - Dokploy writes the Environment tab to .env next to this file. It feeds the app's env_file and every ${...} below.
 #   environment: wins over env_file, so the topology pinned here (production mode, ports, data folders, the mocks'
-#   address) cannot be switched off by a blank or wrong .env line.
+#   address, and the app's own URL, https:// and PUBLIC_HOST) cannot be switched off by a blank or wrong .env line.
 # - Never scale `app` past one: one app process per database file.
 services:
   app:
@@ -23,6 +23,7 @@ services:
       DATA_DIR: /data
       WEB_DIST: /app/web/dist
       MOCKS_URL: http://mocks:4100
+      PUBLIC_URL: https://${PUBLIC_HOST:?PUBLIC_HOST is required}
     # lead-desk.sqlite (the name stays), wa-auth/ and the push keys; losing it loses every patient record and link.
     volumes:
       - medical-revops-data:/data
