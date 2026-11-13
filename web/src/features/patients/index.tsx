@@ -6,6 +6,7 @@ import { useSession } from '../../app/session';
 import { DESK_SPLIT_QUERY, INBOX_SPLIT_QUERY, useMediaQuery } from '../../lib/useMediaQuery';
 import { Button, Chip, Toast } from '../../ui';
 import { inboxReadOnly } from '../inbox/model';
+import { PatientCallBack } from '../calls/PatientCalls';
 import { StartConversation } from '../inbox/StartConversation';
 import { AddPatient } from './AddPatient';
 import { FILTER_CHIPS, addNoticeHome, queryFromSearch, searchFromQuery, startSearchPause, type PatientsQuery } from './model';
@@ -117,7 +118,16 @@ export function PatientsRoute() {
             onClose={close}
             onChanged={list.reload}
             notice={home === 'sheet' ? toast : null}
-            actions={canMessage ? (record) => <StartConversation patient={record.patient} /> : undefined}
+            actions={
+              canMessage
+                ? (record) => (
+                    <>
+                      <StartConversation patient={record.patient} />
+                      <PatientCallBack patient={record.patient} />
+                    </>
+                  )
+                : undefined
+            }
           />
         )}
       </div>

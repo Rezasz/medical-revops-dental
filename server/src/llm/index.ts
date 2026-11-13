@@ -12,6 +12,9 @@ import { getSettings } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
 import { realNowMs } from '../lib/clock.js';
 
+/** "An LLM key is set": the configured provider's key. FD-83 replaces this (the keys move into the store), as FD-48's and FD-55's. */
+export const llmKeySet = (deps: AppDeps): boolean => Boolean(getSettings(deps.db).llm_provider === 'openai' ? deps.env.OPENAI_API_KEY : deps.env.DEEPINFRA_API_KEY);
+
 export const DEEPINFRA_BASE_URL = 'https://api.deepinfra.com/v1/openai';
 
 /** Speech-to-text model per provider: the transcriber follows the chat provider in use. */

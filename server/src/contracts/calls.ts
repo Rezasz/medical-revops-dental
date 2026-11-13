@@ -4,6 +4,7 @@
 
 import type { AnsweredBy, CallState } from '../integrations/contracts/mockVoice.js';
 import type { LocalDate } from '../lib/time.js';
+import type { CallbackView } from './callbacks.js';
 import type { IsoTime } from './common.js';
 import type { Identity } from './conversations.js';
 
@@ -97,8 +98,20 @@ export interface CallsApi {
     res: { calls: CallListItem[]; next_before: string | null; stats: CallStats /* the day */ };
   };
   'GET /api/calls/:id': { params: { id: string }; res: { call: CallDetail } };
-  'GET /api/voice/settings': { res: { settings: VoiceAgentSettings; ready: VoiceReadiness } };
-  'PUT /api/voice/settings': { body: VoiceAgentSettings; res: { settings: VoiceAgentSettings; ready: VoiceReadiness } };
+  /** `answering_now`: the line and the model are ready and, by the coverage and the hours, the agent would pick up a call now (a busy desk is known only during a call, so overflow reads false while open) */
+  'GET /api/voice/settings': { res: { settings: VoiceAgentSettings; ready: VoiceReadiness; answering_now: boolean } };
+  'PUT /api/voice/settings': { body: VoiceAgentSettings; res: { settings: VoiceAgentSettings; ready: VoiceReadiness; answering_now: boolean } };
+  /** `asap` is asapTime; `slots` are FD-32's openSlots for the team, at most 3, each with its English label. 400 `unknown_team`. */
+  'GET /api/calls/callback-slots': { query: { team_key: string }; res: { asap: IsoTime; slots: { at: IsoTime; label: string }[] } };
+  /** Exactly one of call_id and patient_id. Books a staff callback (FD-32's bookCallback); audited `call.callback`. */
+  'POST /api/calls/callback': { body: { call_id?: number; patient_id?: string; team_key: string; at: IsoTime | 'asap' }; res: { callback: CallbackView } };
 }
 
-export const CALLS_ROUTES = ['GET /api/calls', 'GET /api/calls/:id', 'GET /api/voice/settings', 'PUT /api/voice/settings'] as const satisfies readonly (keyof CallsApi)[];
+export const CALLS_ROUTES = [
+  'GET /api/calls',
+  'GET /api/calls/:id',
+  'GET /api/voice/settings',
+  'PUT /api/voice/settings',
+  'GET /api/calls/callback-slots',
+  'POST /api/calls/callback',
+] as const satisfies readonly (keyof CallsApi)[];

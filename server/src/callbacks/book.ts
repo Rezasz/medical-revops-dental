@@ -29,7 +29,7 @@ export const SWEEP_INTERVAL_MS = 60_000;
 // The sweep writes at most this many notes a round; the rest wait for the next.
 const SWEEP_NOTES = 50;
 
-export type CallbackErrorCode = 'not_found' | 'callback_done' | 'slot_taken' | 'offer_closed' | 'unknown_team';
+export type CallbackErrorCode = 'not_found' | 'callback_done' | 'slot_taken' | 'offer_closed' | 'unknown_team' | 'callback_exists';
 
 /** A refused booking or outcome. Carries the code only. */
 export class CallbackError extends Error {
@@ -126,6 +126,19 @@ export function slotFree(db: Db, hours: CallbackHours, teamKey: string, at: IsoT
   return n < perSlot;
 }
 
+/**
+ * The conversation's booked callback whose time is still ahead, or null: the one predicate for "one booked callback per
+ * thread" (a staff Call back refuses another; the assistant's money offer repeats its time). A callback whose time has
+ * passed without an outcome blocks nothing: staff record its outcome through FD-32's route.
+ */
+export function bookedAhead(db: Db, conversationId: number, now: Date): { id: number; at: IsoTime } | null {
+  return (
+    (db.prepare("SELECT id, at FROM callbacks WHERE conversation_id = ? AND state = 'booked' AND at > ? ORDER BY at, id LIMIT 1").get(conversationId, now.toISOString()) as
+      | { id: number; at: IsoTime }
+      | undefined) ?? null
+  );
+}
+
 const teamName = (db: Db, key: string): string | null => (db.prepare('SELECT name FROM teams WHERE key = ?').pluck().get(key) as string | undefined) ?? null;
 
 // ───────────── booking ─────────────
@@ -144,7 +157,8 @@ export interface BookInput {
  * The booking a pick makes, shared with FD-65's staff bookings: the callbacks row, the team's item, the callback
  * promise on the item and on the patient's conversation, then the Dentrix note. A pick's slot must still be free
  * (slotFree) and its offer open, checked and claimed in the same transaction: else `slot_taken` or `offer_closed`, and
- * nothing is written. A staff booking has no offer and skips the slot check (staff chose the time).
+ * nothing is written. A staff booking has no offer and skips the slot check (staff chose the time), but refuses a
+ * second booked callback on the thread (`callback_exists`).
  */
 export async function bookCallback(deps: AppDeps, input: BookInput, actor: Actor, signal?: AbortSignal): Promise<CallbackView> {
   const { db } = deps;
@@ -165,6 +179,8 @@ export async function bookCallback(deps: AppDeps, input: BookInput, actor: Actor
         }
         if (!slotFree(db, getCallbackHours(db), input.team_key, at, now)) throw new CallbackError('slot_taken');
       }
+      // One booked callback per thread, checked under the same write lock that takes the id: two staff at once book one.
+      if (input.source === 'staff' && bookedAhead(db, input.conversation_id, now) !== null) throw new CallbackError('callback_exists');
       // The write lock is held from here to the commit, so no other writer can take this id.
       const id = (db.prepare('SELECT coalesce(max(id), 0) + 1 FROM callbacks').pluck().get() as number) ?? 1;
       const title = `${name} callback ${callbackLabel(at, now, p, 'en')}`;
@@ -242,6 +258,7 @@ async function writeNote(deps: AppDeps, row: CallbackRaw, which: 'booked' | 'out
     );
     if (!r.ok) {
       deps.log.warn({ callback_id: row.id, note: which, code: r.code }, 'callback note not written');
+      deferRetry(deps.db, row.id);
       return false;
     }
     deps.db.prepare(`UPDATE callbacks SET ${column} = 'written', updated_at = ? WHERE id = ? AND ${column} = 'pending'`).run(nowIso(), row.id);
@@ -249,8 +266,14 @@ async function writeNote(deps: AppDeps, row: CallbackRaw, which: 'booked' | 'out
   } catch (err) {
     // noqa: BLE001 — the booking or outcome stands; a note that cannot be written now stays pending for the sweep.
     deps.log.warn({ callback_id: row.id, note: which, err_class: classOf(err) }, 'callback note not written');
+    deferRetry(deps.db, row.id);
     return false;
   }
+}
+
+/** A note that failed goes to the back of the sweep's queue (it picks by updated_at), so notes behind it get their turn. */
+function deferRetry(db: Db, id: number): void {
+  db.prepare('UPDATE callbacks SET updated_at = ? WHERE id = ?').run(nowIso(), id);
 }
 
 // ───────────── outcomes ─────────────
@@ -305,9 +328,15 @@ export async function sweepCallbacks(deps: AppDeps, signal?: AbortSignal): Promi
     if (slots.every((s) => Date.parse(s) <= Date.parse(at))) expired += expire.run(at, o.id).changes;
   }
   let written = 0;
-  const pending = db
-    .prepare("SELECT * FROM callbacks WHERE note_state = 'pending' OR outcome_note_state = 'pending' ORDER BY id LIMIT ?")
-    .all(SWEEP_NOTES) as CallbackRaw[];
+  const PENDING = "(note_state = 'pending' OR outcome_note_state = 'pending')";
+  // With no Dentrix connection no note can be written: one line a round, and no row is tried (or stamped).
+  if (deps.connectors.forRole('pms') === null) {
+    const waiting = db.prepare(`SELECT count(*) FROM callbacks WHERE ${PENDING}`).pluck().get() as number;
+    if (expired > 0 || waiting > 0) deps.log.warn({ expired, pending: waiting, written, ...(waiting > 0 ? { code: 'no_pms' } : {}) }, 'callback sweep');
+    return { expired, written };
+  }
+  // Oldest attempt first: a note that fails is stamped (deferRetry), so the rows behind it are reached next round.
+  const pending = db.prepare(`SELECT * FROM callbacks WHERE ${PENDING} ORDER BY updated_at, id LIMIT ?`).all(SWEEP_NOTES) as CallbackRaw[];
   for (const row of pending) {
     if (signal?.aborted) break;
     if (await writeNote(deps, row, 'booked', signal)) written += 1;

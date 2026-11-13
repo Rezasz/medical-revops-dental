@@ -92,10 +92,13 @@ export function handledTile(t: Pick<TodayResponse, 'handled' | 'since' | 'now'>)
 }
 
 export function bookedTile(t: Pick<TodayResponse, 'booked' | 'since' | 'now'>): TileLine {
-  const { from_recall, from_waitlist, moved } = t.booked;
-  const parts = [from_recall > 0 ? `${from_recall} from recall texts` : null, from_waitlist > 0 ? `${from_waitlist} from the waitlist` : null, moved > 0 ? `${moved} moved` : null].filter(
-    (p): p is string => p !== null,
-  );
+  const { by_phone, from_recall, from_waitlist, moved } = t.booked;
+  const parts = [
+    by_phone > 0 ? `${by_phone} by phone` : null,
+    from_recall > 0 ? `${from_recall} from recall` : null,
+    from_waitlist > 0 ? `${from_waitlist} from the waitlist` : null,
+    moved > 0 ? `${moved} moved` : null,
+  ].filter((p): p is string => p !== null);
   return { value: String(t.booked.total), line: parts.length > 0 ? parts.join(' · ') : `since ${sinceLabel(t.since, t.now)}` };
 }
 

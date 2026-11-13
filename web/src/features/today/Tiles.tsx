@@ -16,7 +16,7 @@ export function Tiles({ today }: { today: TodayResponse }) {
   return (
     <div className="today-tiles">
       <Tile label="Handled by the assistant" tile={handledTile(today)} accent />
-      <Tile label="Visits booked by text & chat" tile={bookedTile(today)} />
+      <Tile label="Visits booked by text, chat & phone" tile={bookedTile(today)} />
       <Tile label="Waiting on a person" tile={waitingTile(today)} />
       <Tile label="Open chair time today" tile={openTimeTile(today)} />
     </div>

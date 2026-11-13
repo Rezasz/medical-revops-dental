@@ -8,12 +8,16 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { getAssistantSettings, humanFirstName } from '../assistant/settings.js';
 import { auditActorOf, recordAudit } from '../audit/index.js';
-import { CALL_FILTERS } from '../contracts.js';
+import { CallbackError } from '../callbacks/book.js';
+import { CALL_FILTERS, type VoiceAgentSettings, type VoiceReadiness } from '../contracts.js';
+import { getCrmPatient } from '../crm/read.js';
 import type { AppDeps } from '../deps.js';
 import { intParam, requireAdmin, requireUser, sendError } from '../http.js';
-import { nowMs, realNowMs } from '../lib/clock.js';
+import { now as clockNow, nowMs, realNowMs } from '../lib/clock.js';
+import { isOpenAt } from '../practice/hours.js';
 import { getPracticeProfile } from '../practice/profile.js';
-import { getVoiceSettings, greetingProblem, saveVoiceSettings, VOICE_SETTINGS_KEY, voiceReadiness, voiceSettingsSchema } from './coverage.js';
+import { agentAnswers, getVoiceSettings, greetingProblem, saveVoiceSettings, VOICE_SETTINGS_KEY, voiceReadiness, voiceSettingsSchema } from './coverage.js';
+import { callbackSlots, staffCallback, StaffCallbackError } from './callback.js';
 import { callDetail, callStats, listCalls, practiceDay } from './read.js';
 
 /** One `call.view` per reader and call in this much real time. */
@@ -27,6 +31,14 @@ const listQuery = z.strictObject({
   limit: z.string().regex(/^\d{1,3}$/).optional(),
 });
 
+const slotsQuery = z.strictObject({ team_key: z.string().min(1).max(64) });
+const callbackBody = z.strictObject({
+  call_id: z.number().int().positive().optional(),
+  patient_id: z.string().min(1).max(64).optional(),
+  team_key: z.string().min(1).max(64),
+  at: z.union([z.literal('asap'), z.iso.datetime({ offset: true })]),
+});
+
 /** Names the fields only: nothing that was sent is echoed. */
 function invalid(reply: FastifyReply, error: z.ZodError): FastifyReply {
   const names = [...new Set(error.issues.map((i) => i.path.join('.') || 'body'))];
@@ -35,6 +47,15 @@ function invalid(reply: FastifyReply, error: z.ZodError): FastifyReply {
 
 export async function callRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
   const { db } = deps;
+
+  /** The settings page's answer: the settings, what is ready, and whether the agent would pick up a call now. */
+  function voiceState(): { settings: VoiceAgentSettings; ready: VoiceReadiness; answering_now: boolean } {
+    const settings = getVoiceSettings(db);
+    const ready = voiceReadiness(deps);
+    // The desk's busy state arrives with a call, so it is 'free' here: the overflow modes read false while the practice is open.
+    const answering_now = ready.channel && ready.llm && agentAnswers(settings.coverage, { open: isOpenAt(clockNow(), getPracticeProfile(db, deps.log)), desk: 'free' });
+    return { settings, ready, answering_now };
+  }
 
   /** At most one `call.view` per reader and call every CALL_VIEW_AUDIT_WINDOW_MS, on real time. */
   function auditCallView(req: FastifyRequest, id: number): void {
@@ -55,6 +76,8 @@ export async function callRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
     if (!q.success) return invalid(reply, q.error);
     const limit = q.data.limit === undefined ? 50 : Number(q.data.limit);
     if (limit < 1 || limit > 100) return sendError(reply, 400, 'invalid_request', 'invalid: limit');
+    // As every patient section: an unknown patient is 404, and nothing is audited for it.
+    if (q.data.patient_id !== undefined && getCrmPatient(db, q.data.patient_id) === null) return sendError(reply, 404, 'not_found');
     const day = q.data.day ?? practiceDay(new Date(nowMs()));
     const page = listCalls(db, {
       filter: q.data.filter ?? 'all',
@@ -77,7 +100,40 @@ export async function callRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
     return { call };
   });
 
-  app.get('/api/voice/settings', { preHandler: requireUser }, async () => ({ settings: getVoiceSettings(db), ready: voiceReadiness(deps) }));
+  // A static path, so it wins over /api/calls/:id.
+  app.get('/api/calls/callback-slots', { preHandler: requireUser }, async (req, reply) => {
+    const q = slotsQuery.safeParse(req.query);
+    if (!q.success) return invalid(reply, q.error);
+    const slots = callbackSlots(deps, q.data.team_key);
+    return slots ?? sendError(reply, 400, 'unknown_team');
+  });
+
+  app.post('/api/calls/callback', { preHandler: requireUser }, async (req, reply) => {
+    const body = callbackBody.safeParse(req.body);
+    if (!body.success) return invalid(reply, body.error);
+    const { call_id, patient_id, team_key, at } = body.data;
+    try {
+      // The owner has no staff row: break-glass, as in the inbox.
+      const actor = req.user?.kind === 'staff' ? ({ kind: 'staff', id: req.user.staff_id } as const) : ({ kind: 'break_glass' } as const);
+      const callback = await staffCallback(deps, { ...(call_id !== undefined ? { call_id } : {}), ...(patient_id !== undefined ? { patient_id } : {}), team_key, at }, actor);
+      recordAudit(db, {
+        actor: auditActorOf(req.user),
+        action: 'call.callback',
+        target: call_id !== undefined ? { kind: 'call', id: call_id } : { kind: 'patient', id: patient_id as string },
+        detail: { callback_id: callback.id },
+      });
+      return { callback };
+    } catch (err) {
+      if (err instanceof StaffCallbackError) {
+        if (err.code === 'invalid_request') return sendError(reply, 400, 'invalid_request', 'invalid: call_id, patient_id');
+        return sendError(reply, err.code === 'not_found' ? 404 : 400, err.code);
+      }
+      if (err instanceof CallbackError && err.code === 'callback_exists') return sendError(reply, 409, 'callback_exists');
+      throw err;
+    }
+  });
+
+  app.get('/api/voice/settings', { preHandler: requireUser }, async () => voiceState());
 
   app.put('/api/voice/settings', { preHandler: requireAdmin }, async (req, reply) => {
     const body = voiceSettingsSchema.safeParse(req.body);
@@ -90,6 +146,6 @@ export async function callRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
       saveVoiceSettings(db, body.data);
       recordAudit(db, { actor: auditActorOf(req.user), action: 'settings.change', detail: { key: VOICE_SETTINGS_KEY } });
     }).immediate();
-    return { settings: getVoiceSettings(db), ready: voiceReadiness(deps) };
+    return voiceState();
   });
 }

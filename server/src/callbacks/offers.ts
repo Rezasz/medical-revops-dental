@@ -11,7 +11,7 @@ import type { AppDeps } from '../deps.js';
 import { getAssistantSettings, humanFirstName } from '../assistant/settings.js';
 import { now as clockNow } from '../lib/clock.js';
 import { getPracticeProfile } from '../practice/profile.js';
-import { bookCallback, bookedCounts, CallbackError, getCallbackHours, slotFree } from './book.js';
+import { bookCallback, bookedAhead, bookedCounts, CallbackError, getCallbackHours, slotFree } from './book.js';
 import { callbackLabel, openSlots, readPick } from './slots.js';
 import { callbackText, type CallbackTextKey } from './texts.js';
 
@@ -93,7 +93,8 @@ function storeOffer(db: Db, o: { conversationId: number; teamKey: string; slots:
 
 /**
  * FD-30's handoff offer for the money card: the next two of Billing's open callback times in place of the holding
- * message. An open offer whose slots are all still open is said again, with no new row. With no number to call or no
+ * message. A callback already booked on the conversation, its time still ahead, is said again (BOOKED_AGAIN) and no
+ * offer is made. An open offer whose slots are all still open is said again, with no new row. With no number to call or no
  * open time it answers null, and the engine sends the holding message. It never rejects: an offer that cannot be made
  * leaves the card's own message and its hand-off. It awaits nothing but the database, and a dry run writes nothing.
  */
@@ -103,11 +104,17 @@ export function createCallbackOffer(deps: AppDeps): HandoffOffer {
     async offer(c, o) {
       try {
         const { db } = deps;
-        const phone = numberFor(db, c);
-        if (phone === null) return null;
         const now = clockNow();
         const p = getPracticeProfile(db, deps.log);
         const w: Wording = { lang: o.lang, voice: c.channel === 'voice', humanName: humanFirstName(getAssistantSettings(db)), now, p };
+        // One booked callback per thread: a callback still ahead is said again, and no new offer is made. A read, so a dry run is the same.
+        const held = bookedAhead(db, c.id, now);
+        if (held !== null) {
+          if (!o.dryRun) deps.log.info({ conversation_id: c.id, callback_id: held.id, state: 'booked' }, 'callback offer repeated');
+          return say('BOOKED_AGAIN', [held.at], w);
+        }
+        const phone = numberFor(db, c);
+        if (phone === null) return null;
         const choose = (): { id: number | null; slots: IsoTime[]; repeated: boolean } | null => {
           const open = openOffer(db, c.id);
           if (open) {

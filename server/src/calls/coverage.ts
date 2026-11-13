@@ -7,7 +7,7 @@ import { foldText } from '../assistant/guardrails/fold.js';
 import { VOICE_COVERAGES, type VoiceAgentSettings, type VoiceCoverage, type VoiceReadiness } from '../contracts.js';
 import type { Db } from '../db/core.js';
 import type { AppDeps } from '../deps.js';
-import { llmKeySet } from '../today/engines.js';
+import { llmKeySet } from '../llm/index.js';
 
 export const VOICE_SETTINGS_KEY = 'voice_agent';
 

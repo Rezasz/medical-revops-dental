@@ -243,6 +243,8 @@ function bookedOf(db: Db, since: Date): TodayResponse['booked'] {
     // FD-31's cancellation fill writes `visit_booked` with via `cancellation_fill` (its contract, "filled").
     from_waitlist: parsed.filter((p) => p.detail.via === 'cancellation_fill').length,
     from_recall: parsed.filter((p) => p.detail.via === 'wf:recall').length,
+    // The booking's thread is a call (a recall workflow's call books through wf:recall too: both counts hold).
+    by_phone: parsed.filter((p) => p.row.channel === 'voice').length,
     moved: parsed.filter((p) => p.detail.rescheduled === true).length,
   };
 }

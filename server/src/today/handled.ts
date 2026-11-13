@@ -14,6 +14,9 @@ const FIXED_VIA: Readonly<Record<string, string>> = {
   blocked_reply: 'Reply held by a guardrail',
   reply_cap: 'Reply limit reached',
   failed: 'Assistant error',
+  // FD-64's call end: nobody answered, or the caller left a voicemail.
+  missed_call: 'Missed call',
+  voicemail: 'Voicemail',
 };
 const CARD_PREFIX = 'card:';
 const WORKFLOW_PREFIX = 'wf:';

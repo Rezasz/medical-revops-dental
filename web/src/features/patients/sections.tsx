@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { PatientCalls } from '../calls/PatientCalls';
 import { ReferralsSection } from '../referrals/ReferralsSection';
 import { Balance } from './sections/Balance';
 import { Conversations } from './sections/Conversations';
@@ -17,5 +18,6 @@ export const PATIENT_SECTIONS: PatientSection[] = [
   { id: 'plans', render: (id) => <Plans patientId={id} /> },
   { id: 'balance', render: () => <Balance /> },
   { id: 'conversations', render: (id) => <Conversations patientId={id} /> },
+  { id: 'calls', render: (id) => <PatientCalls patientId={id} /> },
   { id: 'referrals', render: (id) => <ReferralsSection patientId={id} /> },
 ];

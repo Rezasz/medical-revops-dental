@@ -11,6 +11,7 @@ import {
   addNote,
   getConversation,
   openOperationsItem,
+  openPatientConversation,
   recordInbound,
   recordOutbound,
   updateConversation,
@@ -427,6 +428,7 @@ describe('today queries', () => {
       total: 4,
       from_waitlist: 1,
       from_recall: 0,
+      by_phone: 0,
       moved: 1,
     });
 
@@ -501,6 +503,49 @@ describe('today queries', () => {
     expect(today.booked.from_waitlist).toBe(1);
     expect(today.booked.items).toEqual([expect.objectContaining({ conversation_id: c.id, rescheduled: false, via: null })]);
   }, 30_000);
+
+  // FD-65: a visit booked on a call is booked by phone; the count is of the bookings, a subset of the total.
+  it('a visit booked on a call counts by phone', async () => {
+    const { deps, db } = fresh();
+    at(MON, '18:00');
+    const call = openPatientConversation(db, { channel: 'voice', address: NADIA.phone ?? '', patient_id: NADIA.id }, SYSTEM).conversation;
+    const text = inbound(db, 'Book me in', BRAM.phone ?? undefined);
+    updateConversation(db, text.id, { patient_id: BRAM.id }, SYSTEM);
+    const callBooking = addEvent(db, call.id, 'visit_booked', { appointment_id: 'apt_t1', rescheduled: false, via: 'hours' }, ASSISTANT);
+    // A recall workflow's call books through wf:recall on a voice thread: by phone and from recall.
+    at(MON, '18:10');
+    addEvent(db, call.id, 'visit_booked', { appointment_id: 'apt_t1', rescheduled: true, via: 'wf:recall' }, { kind: 'workflow', key: 'recall' });
+    at(MON, '18:20');
+    const textBooking = addEvent(db, text.id, 'visit_booked', { appointment_id: 'apt_t2', rescheduled: false, via: 'hours' }, ASSISTANT);
+    // A staff booking on the call's thread is not the assistant's, so not counted.
+    addEvent(db, call.id, 'visit_booked', { appointment_id: 'apt_t1', rescheduled: true, via: null }, { kind: 'staff', id: seedAgent(db, { first_name: 'Ilka', last_name: 'Fenmore' }).id });
+    at(TUE, '09:00');
+
+    const { booked } = await todayFor(deps, OWNER);
+    expect(booked).toMatchObject({ total: 3, by_phone: 2, from_recall: 1, moved: 1 });
+    expect(booked.items.find((b) => b.at === callBooking.at)).toMatchObject({ conversation_id: call.id, channel: 'voice' });
+    expect(booked.items.find((b) => b.at === textBooking.at)).toMatchObject({ conversation_id: text.id, channel: 'sms' });
+    expect(booked.items.filter((b) => b.channel === 'voice')).toHaveLength(booked.by_phone);
+  });
+
+  // FD-65: FD-64 hands a missed call off with via `missed_call` and a voicemail with `voicemail`.
+  it('missed calls and voicemails read as such in Needs a person', async () => {
+    const { deps, db, front } = fresh();
+    at(TUE, '09:00');
+    const needing = (via: string, address: string): number => {
+      recordInbound(db, { channel: 'voice', address, body: 'Hello?', provider_message_id: `t-${(seq += 1)}`, kind: 'call_turn' });
+      const id = openPatientConversation(db, { channel: 'voice', address }, SYSTEM).conversation.id;
+      handOff(db, id, front.id, via, 'front_office');
+      return id;
+    };
+    const missed = needing('missed_call', '+16025550171');
+    const voicemail = needing('voicemail', '+16025550172');
+    const { needs } = await todayFor(deps, OWNER);
+    expect(needs.items.map((n) => [n.conversation_id, n.reason])).toEqual([
+      [missed, 'Missed call'],
+      [voicemail, 'Voicemail'],
+    ]);
+  });
 
   it('from_recall counts visit_booked via wf:recall, not every booking', async () => {
     const { deps, db } = fresh();

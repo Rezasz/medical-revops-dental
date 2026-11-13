@@ -7,6 +7,7 @@ import { ADMIN_ROUTES, STAFF_ROUTES } from './routes';
 const ADMIN_NAV = [
   'workspace /today',
   'workspace /inbox',
+  'workspace /calls',
   'workspace /workflows',
   'workspace /patients',
   'workspace /assistant',
@@ -25,6 +26,7 @@ const ADMIN_NAV = [
 const STAFF_NAV = [
   'workspace /today',
   'workspace /inbox',
+  'workspace /calls',
   'workspace /workflows',
   'workspace /patients',
   'workspace /assistant',
@@ -56,6 +58,18 @@ describe('navigation', () => {
     for (const gone of ['/leads', '/my-leads', '/reports', '/playbooks']) {
       expect(NAV_ITEMS.map((i) => i.path), gone).not.toContain(gone);
     }
+  });
+
+  it('Calls shows for admins and staff', () => {
+    for (const role of ['admin', 'staff'] as const) {
+      const item = navFor(role).flatMap((g) => g.items).find((i) => i.path === '/calls');
+      expect(item?.label, role).toBe('Calls');
+      expect(item?.section, role).toBe('workspace');
+      expect(item?.roles, role).toEqual(['admin', 'staff']);
+    }
+    // The phone's Calls is the same page, so one route per role.
+    expect(ADMIN_ROUTES.filter((r) => r.pattern === '/calls')).toHaveLength(1);
+    expect(STAFF_ROUTES.filter((r) => r.pattern === '/calls')).toHaveLength(1);
   });
 
   it('every nav path has a route for that role', () => {

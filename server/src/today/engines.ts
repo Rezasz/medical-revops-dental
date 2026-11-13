@@ -3,6 +3,8 @@
 // later tasks (FD-59, FD-65, FD-70, FD-74, FD-77, FD-122) add or replace a line.
 
 import { listScenarios } from '../assistant/scenarios.js';
+import { getVoiceSettings, voiceReadiness } from '../calls/coverage.js';
+import { callStats } from '../calls/read.js';
 import {
   PRACTICE_TIME_ZONE,
   type CadenceKind,
@@ -10,12 +12,17 @@ import {
   type EngineState,
   type TodayEngine,
   type TodayExtras,
+  type VoiceCoverage,
 } from '../contracts.js';
-import { getSettings } from '../db/settings.js';
 import type { AppDeps } from '../deps.js';
 import { localParts, zonedInstant } from '../lib/time.js';
+import { llmKeySet } from '../llm/index.js';
+import { getPracticeProfile } from '../practice/profile.js';
 import { workflowSummary } from '../workflows/live.js';
 import { huddleFacts, huddleLine, type HuddleFacts } from './reports.js';
+
+// Moved to llm/index.ts so calls/coverage.ts need not import Today; kept here for its importers (ask/answer.ts).
+export { llmKeySet };
 
 /** What a line reads its state from. Loaded once per page. */
 export interface EngineFacts {
@@ -23,6 +30,8 @@ export interface EngineFacts {
   smsChannel: boolean;
   /** the configured provider has a key */
   llmKey: boolean;
+  /** the voice agent's line: an enabled voice channel, its coverage, and the day's calls it answered and booked */
+  voice: { channel: boolean; coverage: VoiceCoverage; agent_answered: number; booked: number };
   /** enabled scenarios whose policy is `auto` */
   autoScenarios: number;
   /** a cadence kind's workflows: today's numbers over the `on` ones, and the first off one's banner */
@@ -72,6 +81,17 @@ const both = (a: boolean, b: boolean): { state: EngineState; detail: null } => (
 // One entry per line, trailing commas.
 export const ENGINE_CAPABILITIES: readonly EngineCapability[] = [
   { key: 'texts_chat', engine: 'gtm', label: 'Texts and web chat answered', href: '/assistant/setup', state: (c) => both(c.smsChannel, c.llmKey) },
+  {
+    key: 'calls',
+    engine: 'gtm',
+    label: 'Calls answered by the voice agent',
+    href: '/calls',
+    // Live needs the line, a coverage that answers and a model; with the line but not those, Setting up; no line, Available.
+    state: (c) => ({
+      state: !c.voice.channel ? 'available' : c.voice.coverage !== 'off' && c.llmKey ? 'live' : 'setting_up',
+      detail: c.voice.channel ? `${c.voice.agent_answered} answered · ${c.voice.booked} booked today` : null,
+    }),
+  },
   cadenceLine('speed_to_lead', 'speed_to_lead', 'Speed-to-lead follow-up'),
   { key: 'website', engine: 'gtm', label: 'Website and booking', href: null, state: () => ({ state: 'available', detail: null }) },
   { key: 'reputation', engine: 'gtm', label: 'Reviews and reputation', href: null, state: () => ({ state: 'available', detail: null }) },
@@ -104,9 +124,6 @@ const CARDS: readonly Pick<TodayEngine, 'key' | 'number' | 'name'>[] = [
 
 const KINDS: readonly CadenceKind[] = ['speed_to_lead', 'treatment', 'recall', 'no_show', 'balance', 'reactivation', 'review'];
 
-/** "An LLM key is set": the configured provider's key. FD-83 replaces this (the keys move into the store), as FD-48's and FD-55's. */
-export const llmKeySet = (deps: AppDeps): boolean => Boolean(getSettings(deps.db).llm_provider === 'openai' ? deps.env.OPENAI_API_KEY : deps.env.DEEPINFRA_API_KEY);
-
 export function engineFacts(deps: AppDeps, now: Date): EngineFacts {
   const { db } = deps;
   const today = localParts(now, PRACTICE_TIME_ZONE).date;
@@ -133,6 +150,7 @@ export function engineFacts(deps: AppDeps, now: Date): EngineFacts {
       return [kind, facts];
     }),
   ) as Record<CadenceKind, CadenceFacts>;
+  const day = callStats(db, { from: today, to: today }, getPracticeProfile(db, deps.log));
   const exc = db.prepare("SELECT COUNT(*) AS checks, COALESCE(SUM(status = 'on'), 0) AS on_count FROM workflows WHERE pattern = 'exception' AND status != 'archived'").get() as {
     checks: number;
     on_count: number;
@@ -140,6 +158,7 @@ export function engineFacts(deps: AppDeps, now: Date): EngineFacts {
   return {
     smsChannel: db.prepare("SELECT 1 FROM integrations WHERE kind = 'channel' AND role = 'sms' AND enabled = 1 LIMIT 1").get() !== undefined,
     llmKey: llmKeySet(deps),
+    voice: { channel: voiceReadiness(deps).channel, coverage: getVoiceSettings(db).coverage, agent_answered: day.agent_answered, booked: day.booked },
     autoScenarios: listScenarios(db).filter((s) => s.enabled && s.policy === 'auto').length,
     cadence,
     exceptions: {

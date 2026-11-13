@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { makeDeps, testCadence, testEnv, type TestDeps, type TmpDb } from '../../test/helpers.js';
 import { ScenarioInput, upsertScenario } from '../assistant/scenarios.js';
 import { PRACTICE_TIME_ZONE, type CadenceKind, type EngineLine, type TodayEngine } from '../contracts.js';
+import { saveVoiceSettings } from '../calls/coverage.js';
+import type { VoiceControl } from '../channels/types.js';
+import { openPatientConversation } from '../conversations/core.js';
 import { createIntegration, setEnabled } from '../integrations/store.js';
 import { setClockForTests } from '../lib/clock.js';
 import { zonedInstant } from '../lib/time.js';
@@ -165,5 +168,54 @@ describe('your engines', () => {
     expect(live_total).toBe(5);
     // 03 AI Automation starts with these two; FD-122 and FD-59 append theirs, each pinned in its own test file.
     expect(cards.find((c) => c.key === 'automation')?.lines.map((l) => l.key).slice(0, 2)).toEqual(['front_desk', 'exceptions']);
+  });
+  // FD-65: "Calls answered by the voice agent" (01 GTM Foundation), from the voice channel, the coverage and the model.
+  it('the calls engine line is Live, Setting up or Available from channel, coverage and LLM', () => {
+    const callLine = (deps: TestDeps): EngineLine => lineOf(enginesFor(deps, NOW).cards, 'calls');
+    const line = (deps: TestDeps, on: boolean): void => {
+      deps.channels = { ...deps.channels, voiceControl: () => (on ? ({} as unknown as VoiceControl) : null) };
+    };
+    const call = (deps: TestDeps, n: number, o: { handled_by: 'agent' | 'staff'; outcome: string; day: string }): void => {
+      const phone = `+160255502${String(n).padStart(2, '0')}`;
+      const conv = openPatientConversation(deps.db, { channel: 'voice', address: phone }, { kind: 'system' }).conversation.id;
+      const at = phx(o.day, '09:00').toISOString();
+      deps.db
+        .prepare(
+          `INSERT INTO calls (provider_call_id, conversation_id, direction, state, answered_by, handled_by, outcome, message_floor, event_floor, turn_floor, started_at, created_at, updated_at)
+           VALUES (?, ?, 'inbound', 'ended', ?, ?, ?, 0, 0, 0, ?, ?, ?)`,
+        )
+        .run(`call_engine_${n}`, conv, o.handled_by === 'agent' ? 'agent' : 'desk', o.handled_by, o.outcome, at, at, at);
+    };
+
+    // The line sits in 01 GTM Foundation and links to the page.
+    const deps = fresh();
+    const gtm = enginesFor(deps, NOW).cards.find((c) => c.key === 'gtm');
+    expect(gtm?.lines.map((l) => l.key)).toContain('calls');
+    // No voice channel: Available, with no numbers.
+    expect(callLine(deps)).toEqual({ key: 'calls', label: 'Calls answered by the voice agent', state: 'available', detail: null, href: '/calls' });
+
+    // A channel, a mode that answers and a key: Live, with the day's numbers (yesterday's call and the desk's are not the agent's).
+    line(deps, true);
+    call(deps, 1, { handled_by: 'agent', outcome: 'booked', day: '2026-11-11' });
+    call(deps, 2, { handled_by: 'agent', outcome: 'answered', day: '2026-11-11' });
+    call(deps, 3, { handled_by: 'staff', outcome: 'booked', day: '2026-11-11' });
+    call(deps, 4, { handled_by: 'agent', outcome: 'booked', day: '2026-11-10' });
+    expect(callLine(deps)).toEqual({ key: 'calls', label: 'Calls answered by the voice agent', state: 'live', detail: '2 answered · 2 booked today', href: '/calls' });
+    expect(enginesFor(deps, NOW).live_total).toBeGreaterThanOrEqual(1);
+
+    // Coverage off: Setting up.
+    saveVoiceSettings(deps.db, { coverage: 'off', greeting: "Hi, you've reached the practice's virtual assistant." });
+    expect(callLine(deps)).toMatchObject({ state: 'setting_up' });
+    // Coverage back on, no line: Available again.
+    saveVoiceSettings(deps.db, { coverage: 'always', greeting: "Hi, you've reached the practice's virtual assistant." });
+    expect(callLine(deps)).toMatchObject({ state: 'live' });
+    line(deps, false);
+    expect(callLine(deps)).toMatchObject({ state: 'available', detail: null });
+    release();
+
+    // A channel and a mode but no key for the model: Setting up, never Live.
+    const keyless = fresh({ OPENAI_API_KEY: undefined });
+    line(keyless, true);
+    expect(callLine(keyless)).toMatchObject({ state: 'setting_up', detail: '0 answered · 0 booked today' });
   });
 });

@@ -251,7 +251,7 @@ function today(over: Partial<TodayResponse> = {}): TodayResponse {
     office: { state: 'before_open', opens_at: phx('2026-11-11', '07:30'), closes_at: null },
     handled: { conversations: 0, by_assistant: 0 },
     needs: { items: [], total: 0, at_risk: 0 },
-    booked: { items: [], total: 0, from_waitlist: 0, from_recall: 0, moved: 0 },
+    booked: { items: [], total: 0, from_waitlist: 0, from_recall: 0, by_phone: 0, moved: 0 },
     open_time: { ok: true, value: { minutes: 0, providers: [] } },
     callbacks: [],
     greeting: { new_items: [], new_total: 0, new_need_ids: [], older_open: 0, headline: 'Good morning, Pell.', subline: 'Nothing is waiting on a person.' },

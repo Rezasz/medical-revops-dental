@@ -439,6 +439,52 @@ describe('callback offers', () => {
     expect(offers(r).map((o) => [o.conversation_id, o.phone])).toEqual([[linked, p.phone]]);
   });
 
+  it('a money question while a call back is booked repeats its time and makes no new offer, by text and on a call', async () => {
+    const r = await rig();
+    // By text: offer, pick, then another money question.
+    const p = patient(r);
+    const id = writes(r, p.phone!, MONEY);
+    await turn(r, id);
+    writes(r, p.phone!, '1');
+    await turn(r, id);
+    expect(sentTo(r, p.phone!).at(-1)).toBe(say('BOOKED', 'today at 1:00 PM'));
+    writes(r, p.phone!, 'And how much is a filling?');
+    const again = await turn(r, id);
+    const repeated = say('BOOKED_AGAIN', 'today at 1:00 PM');
+    expect(repeated).toBe(`${HUMAN} will call you today at 1:00 PM at this number to go over it.`);
+    expect(again.outcome).toBe('handed_off');
+    expect(sentTo(r, p.phone!)).toEqual([OFFER_TODAY, say('BOOKED', 'today at 1:00 PM'), repeated]);
+    expect(offers(r).map((o) => o.state)).toEqual(['picked']);
+    expect(callbacks(r)).toHaveLength(1);
+
+    // On a call: spoken, the same sentence, and the same rule.
+    const q = patient(r, 1);
+    const voice = writes(r, q.phone!, MONEY, 'voice');
+    const at = new Date(clockMs).toISOString();
+    r.db
+      .prepare(
+        `INSERT INTO calls (provider_call_id, conversation_id, direction, state, answered_by, handled_by, message_floor, event_floor, turn_floor, started_at, created_at, updated_at)
+         VALUES ('call_offer_2', ?, 'inbound', 'in_progress', 'agent', 'agent', 0, 0, 0, ?, ?, ?)`,
+      )
+      .run(voice, at, at, at);
+    await turn(r, voice);
+    writes(r, q.phone!, 'The first one.', 'voice');
+    await turn(r, voice);
+    writes(r, q.phone!, 'Sorry, one more thing about the price.', 'voice');
+    await turn(r, voice);
+    const spoken = r.sent.filter((s) => s.channel === 'voice').map((s) => s.body);
+    expect(spoken.at(-1)).toBe(say('BOOKED_AGAIN', 'today at 1:15 PM', undefined, { voice: true }));
+    expect(spoken).toHaveLength(3);
+    expect(offers(r).map((o) => o.state)).toEqual(['picked', 'picked']);
+    expect(callbacks(r).map((c) => c.conversation_id)).toEqual([id, voice]);
+
+    // A callback whose time has passed without an outcome does not hold the thread: the next question is offered times.
+    clockMs = Date.parse(phx(TODAY, '13:30'));
+    writes(r, p.phone!, 'What does a crown cost, again?');
+    await turn(r, id);
+    expect(sentTo(r, p.phone!).at(-1)).toBe(say('OFFER_TWO', 'tomorrow at 1:00 PM', 'tomorrow at 1:15 PM'));
+  });
+
   it('a dry run offers but stores, books and notes nothing', async () => {
     const r = await rig();
     const p = patient(r);

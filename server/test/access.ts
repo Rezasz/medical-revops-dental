@@ -190,4 +190,6 @@ export const ANY_USER: readonly ApiRoute[] = [
   'GET /api/calls',
   'GET /api/calls/:id',
   'GET /api/voice/settings',
+  'GET /api/calls/callback-slots',
+  'POST /api/calls/callback',
 ];

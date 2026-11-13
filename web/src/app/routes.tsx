@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { AssistantPage } from '../features/ask/AssistantPage';
 import { AssistantSetupPage } from '../features/assistant-setup';
 import { AuditLogPage } from '../features/audit';
+import { CallsPage } from '../features/calls';
 import { GuardrailsPage } from '../features/guardrails';
 import { InboxRoute } from '../features/inbox';
 import { KnowledgeDocPage, KnowledgePage } from '../features/knowledge';
@@ -32,6 +33,7 @@ export interface RouteDef {
 export const ADMIN_ROUTES: RouteDef[] = [
   { pattern: '/inbox', title: 'Inbox', render: () => <InboxRoute /> },
   { pattern: '/inbox/:id', title: 'Inbox', render: (p) => <InboxRoute id={p.id ?? ''} /> },
+  { pattern: '/calls', title: 'Calls', render: () => <CallsPage /> },
   { pattern: '/patients', title: 'Patients', render: () => <PatientsRoute /> },
   { pattern: '/patients/:id', title: 'Patient', back: '/patients', render: (p) => <PatientPage id={p.id ?? ''} /> },
   { pattern: '/assistant', title: 'Ask AI', render: () => <AssistantPage /> },
@@ -56,6 +58,7 @@ export const ADMIN_ROUTES: RouteDef[] = [
 export const STAFF_ROUTES: RouteDef[] = [
   { pattern: '/inbox', title: 'Inbox', render: () => <InboxRoute /> },
   { pattern: '/inbox/:id', title: 'Inbox', render: (p) => <InboxRoute id={p.id ?? ''} /> },
+  { pattern: '/calls', title: 'Calls', render: () => <CallsPage /> },
   { pattern: '/patients', title: 'Patients', render: () => <PatientsRoute /> },
   { pattern: '/patients/:id', title: 'Patient', back: '/patients', render: (p) => <PatientPage id={p.id ?? ''} /> },
   { pattern: '/assistant', title: 'Ask AI', render: () => <AssistantPage /> },

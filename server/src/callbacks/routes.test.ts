@@ -1,6 +1,6 @@
 import type { InjectOptions, LightMyRequestResponse } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
-import { authCookie, buildTestApp, seedAgent, testEnv, type TestApp } from '../../test/helpers.js';
+import { authCookie, buildTestApp, captureLogger, seedAgent, testEnv, type CapturedLog, type TestApp } from '../../test/helpers.js';
 import type { RoleClient } from '../connectors/client.js';
 import type { ConnectorRegistry } from '../connectors/registry.js';
 import { seedConnectorsFromEnv } from '../connectors/seed.js';
@@ -37,7 +37,7 @@ interface Setup {
   memberCookie: string;
 }
 
-async function setup(o: { dentrix?: boolean } = {}): Promise<Setup> {
+async function setup(o: { dentrix?: boolean; log?: CapturedLog } = {}): Promise<Setup> {
   setClockForTests(() => Date.parse(phx(TODAY, '10:00')));
   let mocks: RunningMocks | null = null;
   let env = testEnv();
@@ -47,7 +47,7 @@ async function setup(o: { dentrix?: boolean } = {}): Promise<Setup> {
     cleanups.push(() => m.close());
     env = testEnv({ SEED_CONNECTORS: 'mocks', MOCKS_URL: m.url, MOCK_DENTRIX_TOKEN: m.token('dentrix') });
   }
-  const t = await buildTestApp({ env });
+  const t = await buildTestApp(o.log ? { env, log: o.log.log } : { env });
   cleanups.push(() => t.cleanup());
   if (o.dentrix) {
     seedConnectorsFromEnv(t.db, env, parseSettingsKey(env.SETTINGS_KEY));
@@ -139,9 +139,10 @@ describe('callbacks routes', () => {
     const late = await book(t, a, phx(TODAY, '15:00'));
     const early = await book(t, b, phx(TODAY, '09:30'));
     // 23:30 in Phoenix is already tomorrow in UTC: it is still today's.
-    const night = await book(t, a, phx(TODAY, '23:30'));
+    // A thread holds one booked callback ahead, so these are on threads of their own.
+    const night = await book(t, thread(t, '+14805550177'), phx(TODAY, '23:30'));
     await book(t, b, phx('2026-11-11', '10:00'));
-    await book(t, b, phx('2026-11-09', '16:00'));
+    await book(t, thread(t, '+14805550178'), phx('2026-11-09', '16:00'));
 
     const res = await call(t, 'GET', `/api/callbacks?date=${TODAY}`, memberCookie);
     expect(res.statusCode).toBe(200);
@@ -267,5 +268,74 @@ describe('callbacks routes', () => {
       'Billing callback today at 3:00 PM',
       'Billing callback today at 3:00 PM — left a voicemail',
     ]);
+  });
+  // FD-65 (FD-32's F3): a sweep round writes at most 50 notes, so older notes that keep failing must not starve newer ones.
+  it('the sweep reaches a newer pending note when older ones keep failing', async () => {
+    const { t } = await setup({ dentrix: true });
+    // Dentrix refuses every note but `allow`'s: a failed note is stamped, so the next round reaches the rows behind it.
+    const real = t.deps.connectors;
+    let allow: string | null = null;
+    const flaky: ConnectorRegistry = {
+      forRole(role) {
+        const client = real.forRole(role);
+        if (role !== 'pms' || client === null) return client;
+        const pms = client as RoleClient<'pms'>;
+        const wrapped: RoleClient<'pms'> = {
+          listServerTools: (signal) => pms.listServerTools(signal),
+          async call(tool, args, signal) {
+            if (tool === 'add_patient_note' && (args as { idempotency_key: string }).idempotency_key !== allow) return { ok: false, code: 'unavailable' };
+            return pms.call(tool, args, signal);
+          },
+        };
+        return wrapped as typeof client;
+      },
+      status: () => real.status(),
+      reload: () => real.reload(),
+      close: () => real.close(),
+    };
+    t.deps.connectors = flaky;
+
+    const p = t.db.prepare("SELECT * FROM crm_patients WHERE status = 'active' AND phone IS NOT NULL ORDER BY id LIMIT 1").get() as CrmPatientRow;
+    const ids: number[] = [];
+    for (let i = 0; i < 51; i += 1) {
+      const conv = recordInbound(t.db, { channel: 'sms', address: `+1602555${String(2000 + i)}`, body: 'hello' }).conversation.id;
+      ids.push((await book(t, conv, phx(TODAY, '15:00'), { patient_id: p.id, phone: p.phone! })).id);
+    }
+    const newest = ids[50]!;
+    allow = `callback:${newest}`;
+    const noteState = (id: number) => t.db.prepare('SELECT note_state FROM callbacks WHERE id = ?').pluck().get(id);
+    expect(t.db.prepare("SELECT count(*) FROM callbacks WHERE note_state = 'pending'").pluck().get()).toBe(51);
+
+    // The practice clock moves a minute between rounds, as the real sweep's does.
+    let nowMs = Date.parse(phx(TODAY, '10:00'));
+    setClockForTests(() => nowMs);
+    nowMs += 60_000;
+    expect((await sweepCallbacks(t.deps)).written).toBe(0); // the first 50 fail
+    expect(noteState(newest)).toBe('pending');
+    nowMs += 60_000;
+    expect((await sweepCallbacks(t.deps)).written).toBe(1); // the one that never got a turn goes first
+    expect(noteState(newest)).toBe('written');
+  });
+
+  // FD-65 (FD-32's F3): with no Dentrix connection no row can be written, so a round is one line, not one per row.
+  it('with no pms connector the sweep logs one line a round, not one per row', async () => {
+    const log = captureLogger();
+    const { t } = await setup({ log });
+    for (let i = 0; i < 3; i += 1) {
+      const conv = recordInbound(t.db, { channel: 'sms', address: `+1602555${String(2100 + i)}`, body: 'hello' }).conversation.id;
+      await book(t, conv, phx(TODAY, '15:00'), { patient_id: `pt-${i}`, phone: '+16025552199' });
+    }
+    // Each booking's own first try warns once.
+    expect(log.lines().filter((l) => l.msg === 'callback note not written')).toHaveLength(3);
+    const before = log.lines().length;
+
+    expect(await sweepCallbacks(t.deps)).toEqual({ expired: 0, written: 0 });
+    expect(await sweepCallbacks(t.deps)).toEqual({ expired: 0, written: 0 });
+    const round = log.lines().slice(before);
+    expect(round.map((l) => [l.msg, l.code, l.pending])).toEqual([
+      ['callback sweep', 'no_pms', 3],
+      ['callback sweep', 'no_pms', 3],
+    ]);
+    expect(t.db.prepare("SELECT count(*) FROM callbacks WHERE note_state = 'pending'").pluck().get()).toBe(3);
   });
 });

@@ -74,6 +74,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'assistant.propose': 'Assistant proposed a change',
   'assistant.decide': 'Decided an assistant proposal',
   'call.view': 'Opened a call',
+  'call.callback': 'Booked a call back',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */

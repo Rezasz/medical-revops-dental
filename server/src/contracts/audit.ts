@@ -79,6 +79,7 @@ export const AUDIT_ACTIONS = {
   'assistant.propose': ['kind', 'proposal'], // target proposal:<id>; never its args, a body, a name or a token
   'assistant.decide': ['kind', 'proposal', 'decision', 'outcome'], // decision: approve | decline | expire; outcome: done, a code, declined or expired
   'call.view': ['call'], // target call:<id>; at most once per reader and call every 10 minutes (FD-64)
+  'call.callback': ['callback_id'], // target call:<id> or patient:<id>; a staff Call back's booking (FD-65)
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

@@ -84,16 +84,20 @@ describe('today model', () => {
     expect(handledTile({ ...at, handled: { conversations: 1, by_assistant: 1 } })).toEqual({ value: '100%', line: 'of 1 conversation since 4:30 PM yesterday' });
     expect(handledTile({ ...at, handled: { conversations: 0, by_assistant: 0 } })).toEqual({ value: '—', line: 'No conversations since 4:30 PM yesterday' });
 
-    const booked = (total: number, from_waitlist: number, moved: number, from_recall = 0) =>
-      bookedTile({ ...at, booked: { items: [], total, from_waitlist, from_recall, moved } });
+    const booked = (total: number, from_waitlist: number, moved: number, from_recall = 0, by_phone = 0) =>
+      bookedTile({ ...at, booked: { items: [], total, from_waitlist, from_recall, by_phone, moved } });
     expect(booked(5, 2, 1)).toEqual({ value: '5', line: '2 from the waitlist · 1 moved' });
     expect(booked(5, 0, 1)).toEqual({ value: '5', line: '1 moved' });
     expect(booked(5, 2, 0)).toEqual({ value: '5', line: '2 from the waitlist' });
     expect(booked(3, 0, 0)).toEqual({ value: '3', line: 'since 4:30 PM yesterday' });
-    // Recall comes first, and a zero is left out.
-    expect(booked(5, 1, 0, 3)).toEqual({ value: '5', line: '3 from recall texts · 1 from the waitlist' });
-    expect(booked(5, 0, 0, 3)).toEqual({ value: '5', line: '3 from recall texts' });
-    expect(booked(5, 0, 1, 2)).toEqual({ value: '5', line: '2 from recall texts · 1 moved' });
+    // Recall comes first, and a zero is left out. A recall booking may be by phone: "from recall", not "from recall texts".
+    expect(booked(5, 1, 0, 3)).toEqual({ value: '5', line: '3 from recall · 1 from the waitlist' });
+    expect(booked(5, 0, 0, 3)).toEqual({ value: '5', line: '3 from recall' });
+    expect(booked(5, 0, 1, 2)).toEqual({ value: '5', line: '2 from recall · 1 moved' });
+    // By phone leads the line; the value is the total, which already holds the phone bookings.
+    expect(booked(5, 2, 1, 3, 4)).toEqual({ value: '5', line: '4 by phone · 3 from recall · 2 from the waitlist · 1 moved' });
+    expect(booked(5, 0, 0, 0, 1)).toEqual({ value: '5', line: '1 by phone' });
+    expect(booked(5, 0, 1, 0, 2)).toEqual({ value: '5', line: '2 by phone · 1 moved' });
 
     expect(waitingTile({ needs: { items: [], total: 4, at_risk: 2 } })).toEqual({ value: '4', line: '2 reply promises at risk', tone: 'danger' });
     expect(waitingTile({ needs: { items: [], total: 4, at_risk: 1 } })).toEqual({ value: '4', line: '1 reply promise at risk', tone: 'danger' });

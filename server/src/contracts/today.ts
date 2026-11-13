@@ -141,8 +141,8 @@ export interface TodayResponse extends TodayExtras {
   office: { state: 'before_open' | 'open' | 'closed'; opens_at: IsoTime | null; closes_at: IsoTime | null };
   handled: { conversations: number; by_assistant: number };
   needs: { items: TodayNeed[]; total: number; at_risk: number };
-  /** `from_recall` counts the bookings made through the recall workflow (via `wf:recall`) */
-  booked: { items: TodayBooking[]; total: number; from_waitlist: number; from_recall: number; moved: number };
+  /** `from_recall` counts the bookings made through the recall workflow (via `wf:recall`); `by_phone` those on a call (a voice thread): a subset of `total` */
+  booked: { items: TodayBooking[]; total: number; from_waitlist: number; from_recall: number; by_phone: number; moved: number };
   open_time: { ok: true; value: TodayOpenTime } | { ok: false; code: 'no_pms' | ConnectorErrorCode };
   callbacks: TodayCallback[];
 }
