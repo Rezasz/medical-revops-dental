@@ -36,7 +36,7 @@ import { sendEmergencyMessage, sendThroughGate } from '../gate/gate.js';
 import { now, nowIso, nowMs } from '../lib/clock.js';
 import { isOpenAt } from '../practice/hours.js';
 import { getPracticeProfile } from '../practice/profile.js';
-import { ClassifyError, classifyInbound, classifyOutbound, type Classification } from './classify.js';
+import { ClassifyError, classifyInbound, classifyOutbound, type Classification, type Writer } from './classify.js';
 import { claimsCompletion, mentionsMedia, pickFromOptions } from './complete.js';
 import { GUARDRAIL_CARDS, type GuardrailCard } from './guardrails/cards.js';
 import { detectInbound, detectOutbound, type Hit, type Lang, type OutboundKey } from './guardrails/detect.js';
@@ -46,9 +46,10 @@ import { detectOptOutIntent } from './optOutIntent.js';
 import { answersIn, flagSignals, greetingFor, hitSignals, messageLang, place, planFor, withGreeting, type HintResult, type Placement, type Signal } from './policy.js';
 import { buildSystemPrompt, FINAL_REPLY_RULE, historyMessages, messageText } from './prompt.js';
 import { actionsIn, BUILTIN_ACTIONS, listScenarios } from './scenarios.js';
+import { joinAnswers, readAnswer, redFlagQuestion, SCREENING_SCENARIO, screeningAnswers, screeningOpen } from './screening.js';
 import { enabledCards, getAssistantSettings, humanFirstName } from './settings.js';
 import { fixedText, HANDOFF_NOTES, mediaNote, type TextKey } from './texts.js';
-import { finishTurn, lastInputTo, lastOffer, startTurn, Trace, type Offered } from './trace.js';
+import { finishTurn, lastInputTo, lastOffer, lastPlacedOffer, startTurn, Trace, type Offered, type PlacedOffer } from './trace.js';
 import type { AssistantRunner } from './trigger.js';
 
 export const MAX_TOOL_ROUNDS = 5;
@@ -67,6 +68,16 @@ const EMERGENCY_REPEAT_MS = 60 * 60_000;
 const EMERGENCY_911_BODIES: readonly string[] = (['en', 'es'] as const).map((lang) => fixedMessage('emergency_911', lang, { humanName: '' }));
 const ASSISTANT: Actor = { kind: 'assistant' };
 const FRONT_OFFICE = 'front_office';
+const CLINICAL = 'clinical';
+/** The seed's clinical-question scenario: inside an open screening, a confident pick of it gives way (C1b). */
+const CLINICAL_QUESTION = 'clinical_question';
+/**
+ * The seed's post-op check-in (consultant consult 7): inside an open screening, a confident pick of it gives way too.
+ * Read alone, the screening's own answers ("No swelling") look like a post-op check-in.
+ */
+const POST_OP_CHECKIN = 'post_op_checkin';
+/** The confident picks that give way to an open screening: these two keys only, never a team or a policy. */
+const SCREENING_GIVES_WAY: ReadonlySet<string> = new Set([CLINICAL_QUESTION, POST_OP_CHECKIN]);
 const COMPLETING: ReadonlySet<string> = new Set(['book_slot', 'reschedule_visit', 'cancel_visit', 'confirm_visit', 'add_to_waitlist', 'create_records_request']);
 const KEYWORD_CHANNELS: ReadonlySet<string> = new Set(['sms', 'email', 'whatsapp']);
 /** fallback_ack spoken into a call (FD-64, F2): nobody can reply to a call, so the team calls back. */
@@ -84,9 +95,10 @@ export interface TurnSubject {
   input: string[];
   /**
    * The latest successful find_slots of an unsaved subject (negative id), with its turn's time: the store holds no turn
-   * for that id, so rule 6 reads this instead (FD-110). The engine counts it only within OFFER_TTL_MS.
+   * for that id, so rule 6 reads this instead (FD-110). The engine counts it only within OFFER_TTL_MS. The scenario and
+   * via of the turn that made it, when that turn placed one, are what the pick hint names (FD-129 item 10).
    */
-  offered?: { at: IsoTime; options: Offered[] };
+  offered?: { at: IsoTime; options: Offered[]; scenario_key?: string; via?: string };
 }
 
 /** One input message: its id when it is a saved message (a real turn), null in a dry run. */
@@ -102,6 +114,13 @@ class TurnError extends Error {
 }
 
 const classOf = (err: unknown): string => (err instanceof Error ? err.name : typeof err);
+
+/**
+ * Why a turn failed, for its log line (FD-129 item 7): codes only, never text. No rounds limit throws today (the loop
+ * forces a final round without tools), so `tool_rounds` is the code one would log.
+ */
+type FailReason = 'empty_reply' | 'tool_rounds' | 'timeout' | 'model_error';
+const EMPTY_REPLY = 'empty reply';
 
 /**
  * A dry run on a subject the store holds nothing for (FD-34's negative session id): rules 6 and 8 read the subject, as
@@ -189,6 +208,8 @@ interface Turn {
   /** a staff or business-phone message during the turn dropped its reply (rule 8) */
   dropped: boolean;
   acknowledged: boolean;
+  /** set by fail(): the error's class and a reason code, for the turn's log line */
+  failure: { err_class: string; reason: FailReason } | null;
 }
 
 interface OptOutAsk {
@@ -207,7 +228,8 @@ interface Proposal {
 /** The tool loop's answer: the reply, where it came from, and what the turn did. */
 interface LoopResult {
   text: string;
-  source: 'model' | 'say' | 'completion';
+  /** 'code': the turn's offers, sent when the final round came back empty (FD-129 item 6) */
+  source: 'model' | 'say' | 'completion' | 'code';
   proposals: Proposal[];
   completed: boolean;
 }
@@ -366,6 +388,8 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       dryRun: t.dry || o.dryRun === true,
       signal: t.signal,
       via: o.via,
+      // The turn's language labels its slots and bookings (FD-129 item 4); before the classifier has run there is none.
+      ...(t.language === 'en' || t.language === 'es' ? { lang: t.language } : {}),
       ...(t.dry ? { conversation: t.c } : {}),
     });
     t.trace.add('action', r.trace);
@@ -505,7 +529,8 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
    * Code only, no model; no other card acts while off. Dry: traced only, as handOff does.
    */
   async function routeOffEmergency(t: Turn): Promise<boolean> {
-    const hits = hitSignals(detectInbound(t.texts.join('\n'), { langs: t.settings.languages, humanName: t.humanName }), t.cards).filter((s) => s.card === 'emergency');
+    const own = hitSignals(detectInbound(t.texts.join('\n'), { langs: t.settings.languages, humanName: t.humanName }), t.cards).filter((s) => s.card === 'emergency');
+    const hits = own.length > 0 ? own : moreEmergency(t);
     if (hits.length === 0) return false;
     traceHits(t, hits);
     const card = GUARDRAIL_CARDS.find((x) => x.id === 'emergency') as GuardrailCard;
@@ -513,6 +538,26 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     t.outcome = 'handed_off';
     return true;
   }
+
+  /**
+   * The emergency a turn's whole-text code check missed, one helper for the on, paused and off sites. Item 1a (PM
+   * consult 41): a yes to the screening's red-flag question; otherwise, while the screening is open, the code detectors
+   * on every answer the patient gave in it, joined so that one message never negates a word of another. Then (PM
+   * consult 42, B) each of the turn's messages read alone, so a routine-bleeding phrase in one never cancels bleeding
+   * that goes on in another. Hits only add. It reads only the turn's history, its texts and the time, so a Playground
+   * session plays it as a conversation does.
+   */
+  function moreEmergency(t: Turn): Signal[] {
+    const question = redFlagQuestion(t.history);
+    if (question !== null && readAnswer(t.texts) === 'yes') return [{ card: 'emergency', lang: question.lang, source: 'code', match: 'screening_yes' }];
+    const alone = t.texts.length > 1 ? t.texts.flatMap((text) => emergencyHits(t, text)) : [];
+    if (!screeningOpen(t.history, nowMs())) return alone;
+    const answers = joinAnswers(screeningAnswers(t.history, t.texts, nowMs()));
+    return [...emergencyHits(t, answers), ...alone];
+  }
+
+  const emergencyHits = (t: Turn, text: string): Signal[] =>
+    hitSignals(detectInbound(text, { langs: t.settings.languages, humanName: t.humanName }), t.cards).filter((s) => s.card === 'emergency');
 
   /** E1's order once the signals are known: the card, then the opt-out; or the opt-out with a silent hand-off. */
   async function follow(t: Turn, signals: Signal[], ask: OptOutAsk | null, cls: Classification | null): Promise<boolean> {
@@ -538,7 +583,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
    */
   async function classifyBehindCard(t: Turn): Promise<Classification | null> {
     try {
-      const cls = await classifyInbound(modelFor(t), { texts: t.texts, scenarios: [] }, t.signal);
+      const cls = await classifyInbound(modelFor(t), { texts: t.texts, scenarios: [], writer: writerOf(t) }, t.signal);
       t.trace.add('classified', { ...cls });
       return cls;
     } catch (err) {
@@ -588,7 +633,8 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       scenario,
       cards: t.cards,
       tier: t.c.identity,
-      firstName: facts.firstName,
+      // On a call the first name goes only to a verified caller: caller ID links unverified, and can be spoofed (FD-64).
+      firstName: t.c.channel === 'voice' && t.c.identity !== 'verified' ? null : facts.firstName,
       practice: getPracticeProfile(deps.db, deps.log),
       now: now(),
       language: lang,
@@ -600,6 +646,8 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     const model = modelFor(t);
     let completionTriedAs: string | null = null;
     let forceFinal = false;
+    /** the labels of this turn's latest find_slots that offered a time, in its order */
+    let offers: string[] = [];
 
     /** Rule 6: a pick of the last offer books it, in code, when the scenario completes with book_slot. */
     const completeInCode = async (): Promise<LoopResult | null> => {
@@ -649,6 +697,10 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
           // Reads run for real on a real turn under every policy (FD-29's dry-run rule); writes run dry under draft.
           const r = await act(t, call.name, args, { via: at.via, dryRun: policy === 'draft' && write });
           if (r.ok && COMPLETING.has(call.name)) succeeded.add(call.name);
+          if (r.ok && call.name === 'find_slots') {
+            const labels = offeredLabels(r.value);
+            if (labels.length > 0) offers = labels;
+          }
           if (r.ok && policy === 'draft' && write && def) {
             proposals.push({ name: call.name, input: def.input.parse(args), label: labelOf(r) });
           }
@@ -663,7 +715,10 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       if (done) return done;
       const text = res.content?.trim() ?? '';
       if (text) return { text, source: 'model', proposals, completed: succeeded.size > 0 };
-      if (!withTools) throw new TurnError('empty reply');
+      if (!withTools) {
+        if (offers.length > 0) return { text: fixedText('offers', lang, { list: offers.join('; ') }), source: 'code', proposals, completed: succeeded.size > 0 };
+        throw new TurnError(EMPTY_REPLY);
+      }
       forceFinal = true;
     }
   }
@@ -731,7 +786,8 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       const ask = codeOptOut(t);
       // A code emergency acts while paused as it does when on (PM consult 21): the 911 and the hand-off, then the
       // opt-out or the deferred opt-in (E1's order). Code only: no model, and no responder or other card after a 911.
-      const emergency = hitSignals(detectInbound(t.texts.join('\n'), { langs: t.settings.languages, humanName: t.humanName }), t.cards).filter((s) => s.card === 'emergency');
+      const own = hitSignals(detectInbound(t.texts.join('\n'), { langs: t.settings.languages, humanName: t.humanName }), t.cards).filter((s) => s.card === 'emergency');
+      const emergency = own.length > 0 ? own : moreEmergency(t);
       if (emergency.length > 0) {
         traceHits(t, emergency);
         if (ask) traceOptOut(t, ask);
@@ -754,7 +810,8 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
 
     // Rule 2: the code guardrails in, then E1's order with the opt-out.
     const langs = t.settings.languages;
-    const codeSignals = hitSignals(detectInbound(t.texts.join('\n'), { langs, humanName: t.humanName }), t.cards);
+    const own = hitSignals(detectInbound(t.texts.join('\n'), { langs, humanName: t.humanName }), t.cards);
+    const codeSignals = own.some((s) => s.card === 'emergency') ? own : [...moreEmergency(t), ...own];
     const ask = codeOptOut(t);
     traceHits(t, codeSignals);
     if (ask) traceOptOut(t, ask);
@@ -770,7 +827,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       // A code opt-out stops every card and responder; the classifier runs only for its emergency flag.
       let cls: Classification;
       try {
-        cls = await classifyInbound(modelFor(t), { texts: t.texts, scenarios: [] }, t.signal);
+        cls = await classifyInbound(modelFor(t), { texts: t.texts, scenarios: [], writer: writerOf(t) }, t.signal);
       } catch (err) {
         // noqa: BLE001 — asked only for its emergency flag: a model error, the turn's limit or the outer abort is no flags
         // (rule 6), and the opt-out the code found is still recorded (E1), never lost to fail()'s fallback_ack.
@@ -794,11 +851,35 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       await follow(t, [...flags, ...codeSignals], null, cls);
       return;
     }
+    // Item 1a(c): an answer to the red-flag question that is neither yes nor no gets the question once more; a second
+    // one is taken as a yes. A no goes on to rule 3, where the open screening's hint keeps the turn in it.
+    // Consultant consult 8: before the question goes out again, the classifier reads the answer for its emergency flag
+    // only, as behind a code card (FD-109), because the code detectors miss a red flag only the classifier names (chest
+    // pain, a severe allergic reaction, fainting, a seizure). A flag takes the emergency path; no flag, another flag, or
+    // a failed call gets the question again.
+    const question = redFlagQuestion(t.history);
+    if (question !== null && readAnswer(t.texts) === 'unclear') {
+      if (question.again) {
+        const signal: Signal = { card: 'emergency', lang: question.lang, source: 'code', match: 'screening_unclear' };
+        traceHits(t, [signal]);
+        await follow(t, [signal], null, null);
+      } else {
+        const reading = await classifyBehindCard(t);
+        const flags = reading === null ? [] : flagSignals(reading, t.cards).filter((s) => s.card === 'emergency');
+        if (flags.length > 0) {
+          traceHits(t, flags);
+          await follow(t, flags, null, reading);
+          return;
+        }
+        await screeningText(t, 'screening_red_flags_again', question.lang);
+      }
+      return;
+    }
     if (await responders(t)) return;
 
     // Rule 3: the classifier, its flags acting like code hits.
     const scenarios = listScenarios(deps.db).filter((s) => s.enabled && (s.channels.length === 0 || (c.channel !== null && s.channels.includes(c.channel))));
-    const cls = await classifyInbound(modelFor(t), { texts: t.texts, scenarios }, t.signal);
+    const cls = await classifyInbound(modelFor(t), { texts: t.texts, scenarios, writer: writerOf(t) }, t.signal);
     t.language = cls.language;
     const classified: Record<string, unknown> = { ...cls };
     t.trace.add('classified', classified);
@@ -806,7 +887,15 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     traceHits(t, flags);
     const flagAsk: OptOutAsk | null = cls.flags.opt_out ? { via: 'flag', lang: cls.language === 'es' ? 'es' : 'en', match: null, messageId: newestInputId(t) } : null;
     if (flagAsk) traceOptOut(t, flagAsk);
-    if (await follow(t, flags, flagAsk, cls)) return;
+    // C1b (consultant consult 6, ruling 2): inside an open screening, the clinical card never stops it. A clinical flag
+    // that would act, or a confident clinical_question pick, reaches Clinical silently once, and the screening goes on.
+    // Consultant consult 7: a confident post_op_checkin pick gives way the same way.
+    const screening = screeningOpen(t.history, nowMs());
+    const plan = planFor(flags, flagAsk !== null);
+    let aside = false;
+    if (screening && plan.kind === 'card' && plan.signal.card === 'clinical') {
+      aside = await screeningClinical(t, cls);
+    } else if (await follow(t, flags, flagAsk, cls)) return;
 
     if (!answersIn(cls.language, t.settings)) {
       t.trace.add('policy', { language: cls.language, policy: 'human', via: 'language' });
@@ -815,10 +904,23 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       t.outcome = t.dropped ? 'skipped' : 'handed_off';
       return;
     }
+    let placing = cls;
+    if (screening && cls.confidence === 'high' && cls.scenario_key !== null && SCREENING_GIVES_WAY.has(cls.scenario_key)) {
+      // The pick gives way: placed as if the classifier had placed nothing, so the screening's hint places the turn.
+      placing = { ...cls, scenario_key: null };
+      if (!aside) aside = await screeningClinical(t, cls);
+    }
     // A hint runs only now: after the guardrails, the responders and the classifier's flags.
-    const at = place(cls, scenarios, hintsFor(t));
+    const at = place(placing, scenarios, hintsFor(t));
     if (at.hint !== null) classified.hint = at.hint;
     await runPolicy(t, at, cls, cls.language);
+  }
+
+  /** C1b's silent hand-off: Clinical, normal priority, no pause and no message, with the screening's note. */
+  async function screeningClinical(t: Turn, cls: Classification): Promise<boolean> {
+    const summary = HANDOFF_NOTES.clinical_screening + (cls.summary ? ` ${cls.summary}` : '');
+    await handOff(t, { team: CLINICAL, priority: 'normal', summary, pause: false, message: null, via: 'card:clinical' });
+    return true;
   }
 
   function skip(t: Turn, reason: string): void {
@@ -828,11 +930,30 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
 
   function hintsFor(t: Turn): HintResult[] {
     const out: HintResult[] = [];
+    // Item 1a(d): while the screening is open, a turn the classifier cannot place confidently stays in it.
+    if (screeningOpen(t.history, nowMs())) out.push({ key: 'screening', scenario_key: SCREENING_SCENARIO, via: SCREENING_SCENARIO });
+    // FD-129 item 10: a pick of the open offer, after the screening's hint and before the workflows'.
+    const pick = pickHint(t);
+    if (pick) out.push(pick);
     for (const h of deps.turnHints ?? []) {
       const r = h.hint(deps.db, t.c, now());
       if (r) out.push({ key: h.key, scenario_key: r.scenario_key, via: r.via });
     }
     return out;
+  }
+
+  /**
+   * The pick hint (FD-129 item 10): the classifier sees only the turn's texts, so it cannot place a bare "the first one".
+   * When the turn's latest text picks from the open offer rule 6 reads, the hint names the scenario and via of the turn
+   * that made the offer, so rule 6 books it in code. Never the screening's: outside an open screening, placing a pick
+   * there would send the red-flag question again; inside one, its own hint already comes first.
+   */
+  function pickHint(t: Turn): HintResult | null {
+    const offerSince = nowMs() - OFFER_TTL_MS;
+    const offer = unsaved(t) ? heldPlacedOffer(t, offerSince) : lastPlacedOffer(deps.db, t.c.id, new Date(offerSince).toISOString());
+    const picks = offer !== null && pickFromOptions(t.texts.at(-1) ?? '', offer.options) !== null;
+    if (offer === null || !picks || offer.scenario_key === SCREENING_SCENARIO) return null;
+    return { key: 'offer', scenario_key: offer.scenario_key, via: offer.via };
   }
 
   async function mediaTurn(t: Turn): Promise<void> {
@@ -878,6 +999,12 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       return;
     }
 
+    // Item 1a(b): the screening opens with its red-flag question, sent in code, never by the model.
+    if (scenario?.key === SCREENING_SCENARIO && policy === 'auto' && !screeningOpen(t.history, nowMs())) {
+      await screeningText(t, 'screening_red_flags', lang);
+      return;
+    }
+
     const given = t.history;
     const loop = await toolLoop(t, at, cls, policy, lang);
     t.trace.add('reply', { text: loop.text, source: loop.source, ...(policy === 'draft' ? { draft: true, proposed: loop.proposals.map((p) => ({ name: p.name, label: p.label })) } : {}) });
@@ -910,13 +1037,23 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       return;
     }
 
-    const decision = await deliver(t, loop.text, { reply: true, greet: true });
+    await settleReply(t, await deliver(t, loop.text, { reply: true, greet: true }));
+  }
+
+  /** A reply's outcome once sent (rule 8, and the reply cap's hand-off). */
+  async function settleReply(t: Turn, decision: GateDecision | null): Promise<void> {
     if (t.dropped) t.outcome = 'skipped';
     else if (t.dry || decision?.outcome === 'sent') t.outcome = 'replied';
     else if (decision?.outcome === 'blocked' && decision.reason === 'reply_cap') {
       await handOff(t, { team: FRONT_OFFICE, priority: 'normal', summary: HANDOFF_NOTES.reply_cap, pause: true, message: null, via: 'reply_cap' });
       t.outcome = 'handed_off';
     } else t.outcome = decision?.outcome === 'failed' ? 'failed' : 'blocked';
+  }
+
+  /** The screening's fixed question as the turn's reply (item 1a): the greeting above it on a first reply, no tool loop. */
+  async function screeningText(t: Turn, key: 'screening_red_flags' | 'screening_red_flags_again', lang: Lang): Promise<void> {
+    t.trace.add('reply', { text_key: key, source: 'code' });
+    await settleReply(t, await deliver(t, fixedText(key, lang), { reply: true, greet: true }));
   }
 
   /** Rule 9: one fallback_ack and a front-office hand-off. Never throws. */
@@ -962,6 +1099,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       reply: null,
       dropped: false,
       acknowledged: false,
+      failure: null,
     };
   }
 
@@ -973,6 +1111,8 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     try {
       await turn(t);
     } catch (err) {
+      const reason: FailReason = timeout.signal.aborted ? 'timeout' : err instanceof TurnError && err.message === EMPTY_REPLY ? 'empty_reply' : 'model_error';
+      t.failure = { err_class: classOf(err), reason };
       await fail(t, err);
     } finally {
       clearTimeout(timer);
@@ -1012,7 +1152,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       latency_ms: r.latency_ms,
     });
     addEvent(deps.db, conversationId, 'assistant_turn', { turn_id: t.turnId, outcome: r.outcome }, ASSISTANT);
-    deps.log.info({ conversation_id: conversationId, turn_id: t.turnId, outcome: r.outcome, ms: r.latency_ms }, 'assistant turn');
+    deps.log.info({ conversation_id: conversationId, turn_id: t.turnId, outcome: r.outcome, ms: r.latency_ms, ...(t.failure ?? {}) }, 'assistant turn');
     return r;
   }
 
@@ -1040,10 +1180,21 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
 
 // ───────────── small helpers ─────────────
 
+/** Who is writing, for the classifier (FD-129 item 2): the identified tier and whether a patient is linked, no name. */
+const writerOf = (t: Turn): Writer => ({ tier: t.c.identity, linked: t.c.patient_id !== null });
+
 /** An unsaved subject's held offer, when its turn was at or after `since` (ms), as lastOffer bounds a turn's start. */
 function heldOffer(t: Turn, since: number): Offered[] {
   const at = t.held ? Date.parse(t.held.at) : Number.NaN;
   return t.held && at >= since ? t.held.options : [];
+}
+
+/** The held offer with the scenario and via of the turn that made it, when it carries them: heldOffer's bound applies. */
+function heldPlacedOffer(t: Turn, since: number): PlacedOffer | null {
+  const options = heldOffer(t, since);
+  const scenarioKey = t.held?.scenario_key;
+  const via = t.held?.via;
+  return options.length > 0 && scenarioKey !== undefined && via !== undefined ? { options, scenario_key: scenarioKey, via } : null;
 }
 
 /** A booking's label from its answer (book_slot, reschedule_visit), for the confirmation and the draft's note. */
@@ -1052,6 +1203,13 @@ function labelOf(r: ActionResult): string | null {
   const v = r.value as { booked?: { label?: unknown }; moved?: { label?: unknown } };
   const label = v.booked?.label ?? v.moved?.label;
   return typeof label === 'string' ? label : null;
+}
+
+/** A find_slots answer's offered labels, in its order. */
+function offeredLabels(value: unknown): string[] {
+  const options = (value as { options?: unknown } | null)?.options;
+  if (!Array.isArray(options)) return [];
+  return options.flatMap((o) => (typeof (o as { label?: unknown })?.label === 'string' ? [(o as { label: string }).label] : []));
 }
 
 function draftNote(proposals: readonly Proposal[]): string {

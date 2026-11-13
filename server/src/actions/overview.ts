@@ -35,10 +35,11 @@ const typeLabel = (type: string): string => TYPE_LABELS.get(type) ?? type;
  */
 export function overviewForModel(
   o: ToolOutput<'pms', 'get_patient_overview'>,
-  extra: { plans: TreatmentPlan[]; balance: Balance | null; providerNames: Record<string, string> },
+  extra: { plans: TreatmentPlan[]; balance: Balance | null; providerNames: Record<string, string>; lang?: 'en' | 'es' },
 ): ModelOverview {
   const p = o.patient;
-  const lang = p.preferred_language === 'es' ? 'es' : 'en';
+  // The turn's language when the assistant's turn sets one (PM consult 42, A); else the patient's preference.
+  const lang = extra.lang ?? (p.preferred_language === 'es' ? 'es' : 'en');
   return {
     first_name: p.first_name,
     upcoming: o.upcoming.map((a) => ({

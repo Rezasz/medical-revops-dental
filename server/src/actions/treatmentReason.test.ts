@@ -174,6 +174,18 @@ describe('the record_treatment_reason action', () => {
     expect(JSON.stringify(traced)).not.toContain(plusDays(30));
   });
 
+  it("the fear answer follows the turn's language", async () => {
+    const r = rig();
+    for (const [preferred, turn] of [
+      ['en', 'es'],
+      ['es', 'en'],
+    ] as const) {
+      const p = patientWithPlan(r, `p_fear_turn_${preferred}`, { language: preferred });
+      const res = await runAction(r.deps, p.thread, 'record_treatment_reason', { reason: 'fear' }, { ...assistant, lang: turn });
+      expect(res, `${preferred} on a ${turn} turn`).toMatchObject({ ok: true, say: FEAR_TEXT[turn] });
+    }
+  });
+
   it('fear says the fixed text in the patient\'s language and it passes detectOutbound', async () => {
     const r = rig();
     const humanName = humanFirstName(getAssistantSettings(r.db));

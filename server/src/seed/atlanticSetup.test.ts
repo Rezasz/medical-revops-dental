@@ -46,6 +46,7 @@ const HAND_OFF_TO: Record<string, string> = {
   treatment_followup: 'billing',
   records_request: 'front_office',
   post_op_checkin: 'clinical',
+  emergency_broken_tooth: 'clinical',
 };
 
 const ALL_CHANNELS = ['sms', 'whatsapp', 'email', 'webchat', 'voice'];
@@ -72,7 +73,7 @@ const TABLE: Row[] = [
   { key: 'insurance_question', policy: 'auto', team: 'billing', priority: 'normal', holding: null, completes: null, actions: ['check_insurance_participation', 'hand_off'] },
   { key: 'referral_question', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: null, actions: ['hand_off'] },
   { key: 'treatment_followup', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: 'book_slot', actions: ['get_patient_overview', 'find_slots', 'book_slot', 'hand_off'] },
-  { key: 'emergency_broken_tooth', policy: 'auto', team: 'clinical', priority: 'high', holding: null, completes: 'book_slot', actions: ['add_note', 'find_slots', 'book_slot'] },
+  { key: 'emergency_broken_tooth', policy: 'auto', team: 'clinical', priority: 'high', holding: null, completes: 'book_slot', actions: ['add_note', 'find_slots', 'book_slot', 'hand_off'] },
   { key: 'records_request', policy: 'draft', team: 'front_office', priority: 'normal', holding: null, completes: 'create_records_request', actions: ['verify_identity', 'hand_off', 'create_records_request'] },
   { key: 'post_op_checkin', policy: 'draft', team: 'clinical', priority: 'normal', holding: null, completes: null, actions: ['knowledge_lookup', 'hand_off'] },
   { key: 'balance_reply', policy: 'human', team: 'billing', priority: 'normal', holding: 'money_holding', completes: null, actions: [] },
@@ -295,6 +296,35 @@ describe('the Atlantic install setup', () => {
     // 16:30: billing's last range ended at 16:00, so the next open day's first two slots.
     const late = new Date('2026-11-16T16:30:00-07:00');
     expect(openSlots(hours, 'billing', late, profile, new Map(), 2)).toEqual(['2026-11-17T09:00:00-07:00', '2026-11-17T09:15:00-07:00'].map((s) => new Date(s).toISOString()));
+  });
+
+  it("new_patient_intake is for people with no record; recall_reply covers a known patient asking for a cleaning; the screening's first step says the emergency question is already asked; its last step hands a clinical or medicine question to clinical; recall_reply's first step thanks them only when they are answering a reminder", () => {
+    tmp = tmpDb();
+    seedInstallProfile(tmp.db, 'atlantic');
+    const intake = getScenario(tmp.db, 'new_patient_intake')!.when_applies;
+    expect(intake).toContain('no record at the practice');
+    expect(intake).toContain('Never for someone the practice already has a record of.');
+    expect(getScenario(tmp.db, 'recall_reply')!.when_applies).toContain('or a patient the practice knows asks to book a cleaning or a check-up');
+    // PM consult 43, item 11: a known patient's own request has no reminder to thank them for.
+    const recall = getScenario(tmp.db, 'recall_reply')!.steps.split('\n');
+    expect(recall[0]).toBe('1. If they are answering a recall reminder, thank them for replying. Ask which days or times suit them best.');
+    expect(recall).toHaveLength(4);
+    const steps = getScenario(tmp.db, 'emergency_broken_tooth')!.steps.split('\n');
+    expect(steps[0]).toBe('1. The practice has already asked about emergency signs. Never ask about them again, and never repeat the 911 advice.');
+    // The steps after it are the earlier ones, renumbered.
+    expect(steps[1]).toBe('2. Never diagnose or say what is wrong. Tell them you are sorry to hear it and that you will look for a time.');
+    expect(steps.map((l) => Number(/^(\d+)\. /.exec(l)?.[1]))).toEqual(steps.map((_, i) => i + 1));
+    // Consultant consult 6, ruling 2: the last step, numbered after the others.
+    expect(steps.at(-1)).toBe(
+      `${steps.length}. If they ask a clinical question, such as what is wrong, whether a treatment is needed or whether it can wait, or ask about a medicine, do not answer it. Use @hand_off to \`clinical\` with a one-line summary, tell them the clinical team will reply about it, and go on with these steps.`,
+    );
+    expect(steps).toHaveLength(8);
+
+    // An install that already has the row keeps it: the seed skips a scenario that exists (seedAtlanticSetup).
+    const mine = ATLANTIC_SCENARIOS.find((s) => s.key === 'emergency_broken_tooth')!;
+    upsertScenario(tmp.db, { ...mine, steps: '1. Ask what happened.' });
+    seedInstallProfile(tmp.db, 'atlantic');
+    expect(getScenario(tmp.db, 'emergency_broken_tooth')!.steps).toBe('1. Ask what happened.');
   });
 
   it('callback hours that name a team the seed did not write roll the whole install back', () => {

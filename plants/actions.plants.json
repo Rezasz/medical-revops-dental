@@ -257,5 +257,12 @@
     "find": "  if (c.channel !== 'sms' && c.channel !== 'whatsapp') return c.identity;\n",
     "replace": "  if (c.channel !== 'sms' && c.channel !== 'whatsapp' && c.channel !== 'voice') return c.identity;\n",
     "test": "server/src/actions/identity.test.ts"
+  },
+  {
+    "id": "slot-label-reads-expired",
+    "file": "server/src/actions/pms.ts",
+    "find": "    return verifySlot(signing, slotId, ctx.conversation.id, 0) ? fail('expired') : invalidSlotId();\n",
+    "replace": "    return fail('expired');\n",
+    "test": "server/src/actions/run.test.ts"
   }
 ]

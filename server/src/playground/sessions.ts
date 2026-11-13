@@ -5,7 +5,7 @@
 // session id, so a write that slipped through the dry run would fail on its foreign key.
 
 import type { TurnSubject } from '../assistant/engine.js';
-import { offerIn } from '../assistant/trace.js';
+import { offerIn, placedOffer } from '../assistant/trace.js';
 import type { ConversationRow, IsoTime, MessageRow, PlaygroundChannel, PlaygroundMessage, PlaygroundTurn, TurnResult, TurnStep } from '../contracts.js';
 import { findCrmPatientsByAddress, getCrmPatient } from '../crm/read.js';
 import { parseJson, tx, type Db } from '../db/core.js';
@@ -145,6 +145,7 @@ export function playerMessage(conversationId: number, id: number, m: { direction
 /**
  * The session's latest offer: the newest of its last 20 turns that holds a successful find_slots, read from the last
  * step back, with that turn's time, exactly as FD-30's lastOffer reads assistant_turns. The engine applies the 30 minutes.
+ * When that turn placed a scenario, the offer carries its scenario and via, for the pick hint (FD-129 item 10).
  */
 function lastPlaygroundOffer(db: Db, sessionId: number): TurnSubject['offered'] {
   const rows = db
@@ -154,7 +155,9 @@ function lastPlaygroundOffer(db: Db, sessionId: number): TurnSubject['offered'] 
     const steps = parseJson<TurnStep[]>(row.steps, []);
     for (let i = steps.length - 1; i >= 0; i -= 1) {
       const options = offerIn(steps[i]);
-      if (options) return { at: row.created_at, options };
+      if (!options) continue;
+      const placed = placedOffer(steps);
+      return { at: row.created_at, options, ...(placed ? { scenario_key: placed.scenario_key, via: placed.via } : {}) };
     }
   }
   return undefined;

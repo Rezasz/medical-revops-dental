@@ -24,7 +24,7 @@ import type { ActionContext, ActionDef } from './catalog.js';
 import { ALLOW, eventsOnDay, phoneThreadIds, recordsConfirmed } from './identity.js';
 import { overviewForModel } from './overview.js';
 import { signSlot, SLOT_TTL_MS, slotKey, slotLabel, verifySlot, type SignedSlot } from './slots.js';
-import { cancelReasonNote, fail, invalid } from './texts.js';
+import { cancelReasonNote, fail, invalid, invalidSlotId } from './texts.js';
 
 type Pms = RoleClient<'pms'>;
 // The answer's shape is each action's own; the catalog reads it as unknown.
@@ -88,8 +88,9 @@ function ready(ctx: ActionContext): Ready | ActionResult<never> {
 }
 const isReady = (r: Ready | ActionResult<never>): r is Ready => 'pms' in r;
 
+/** The turn's language when the assistant's turn sets one, so one reply never mixes two; else the patient's preference. */
 const langOf = (ctx: ActionContext, patientId: string | null): 'en' | 'es' =>
-  patientId !== null && getCrmPatient(ctx.deps.db, patientId)?.preferred_language === 'es' ? 'es' : 'en';
+  ctx.lang ?? (patientId !== null && getCrmPatient(ctx.deps.db, patientId)?.preferred_language === 'es' ? 'es' : 'en');
 
 const namesOf = (providers: Provider[]): Record<string, string> => Object.fromEntries(providers.map((p) => [p.id, p.name]));
 const nameIn = (names: Record<string, string>, id: string): string => (Object.hasOwn(names, id) ? (names[id] ?? '') : '');
@@ -316,7 +317,7 @@ export const GET_PATIENT_OVERVIEW = action({
     if (!overview.ok) return failed(overview.code);
     if (isResult(providers)) return providers;
     const o = overview.value;
-    return { ok: true, value: overviewForModel(o, { plans: o.open_plans, balance: o.balance, providerNames: namesOf(providers.providers) }) };
+    return { ok: true, value: overviewForModel(o, { plans: o.open_plans, balance: o.balance, providerNames: namesOf(providers.providers), lang: langOf(ctx, r.patientId) }) };
   },
 });
 
@@ -329,8 +330,13 @@ async function checkedSlot(
   wantType: AppointmentType | null,
   alreadyThere: (s: SignedSlot) => Promise<boolean | ActionResult<never>>,
 ): Promise<{ s: SignedSlot; label: string; retry: boolean } | ActionResult<never>> {
-  const s = verifySlot(key(ctx), slotId, ctx.conversation.id, realNowMs());
-  if (!s) return fail('expired');
+  const signing = key(ctx);
+  const s = verifySlot(signing, slotId, ctx.conversation.id, realNowMs());
+  if (!s) {
+    // Only a real token of this conversation still verifies with the clock at 0: that one is past its time. A label
+    // read back as an id would read "expired" too, and the model would retry it (FD-36's live run).
+    return verifySlot(signing, slotId, ctx.conversation.id, 0) ? fail('expired') : invalidSlotId();
+  }
   if (wantType !== null && s.type !== wantType) return invalid(['slot_id']);
   const check = await stillAllowed(ctx, r.pms, s, s.type);
   if (isResult(check)) return check;

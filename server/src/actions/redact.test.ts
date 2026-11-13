@@ -101,6 +101,17 @@ describe('redaction', () => {
     expect(es.upcoming[0]?.label).toBe('mar 17 nov a la 1:00 p. m.');
   });
 
+  it("the overview labels visits in the turn's language when one is set, else in the patient's preference", () => {
+    const SPANISH = 'mar 17 nov a la 1:00 p. m.';
+    const english = overviewForModel(overview(), { plans, balance, providerNames: {} }).upcoming[0]?.label;
+    expect(english).not.toBe(SPANISH);
+    // An English-preferring patient on a Spanish turn, and a Spanish-preferring one on an English turn.
+    expect(overviewForModel(overview(), { plans, balance, providerNames: {}, lang: 'es' }).upcoming[0]?.label).toBe(SPANISH);
+    const es = overview({ patient: { ...patient, preferred_language: 'es' } });
+    expect(overviewForModel(es, { plans, balance, providerNames: {}, lang: 'en' }).upcoming[0]?.label).toBe(english);
+    expect(overviewForModel(es, { plans, balance, providerNames: {} }).upcoming[0]?.label).toBe(SPANISH);
+  });
+
   it('trace arguments keep keys and ids, and mask what identifies a person', () => {
     expect(
       maskArgs('register_new_patient', { first_name: 'Wrenna', last_name: 'Calloway', date_of_birth: '1981-03-09', email: 'wrenna.calloway@example.com' }),

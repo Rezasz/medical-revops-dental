@@ -128,7 +128,7 @@
   {
     "id": "em19-paused-skips-emergency-check",
     "file": "server/src/assistant/engine.ts",
-    "find": "      const emergency = hitSignals(detectInbound(t.texts.join('\\n'), { langs: t.settings.languages, humanName: t.humanName }), t.cards).filter((s) => s.card === 'emergency');\n",
+    "find": "      const emergency = own.length > 0 ? own : moreEmergency(t);\n",
     "replace": "      const emergency: Signal[] = [];\n",
     "test": "server/src/assistant/engine.test.ts"
   },
@@ -172,6 +172,34 @@
     "file": "server/src/assistant/engine.ts",
     "find": "      t.trace.add('policy', { emergency_911: 'repeat' });\n",
     "replace": "      t.trace.add('policy', { emergency_911: 'repeat' });\n      t.outcome = 'handed_off';\n      return;\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "em26-screening-yes-not-emergency",
+    "file": "server/src/assistant/engine.ts",
+    "find": "    if (question !== null && readAnswer(t.texts) === 'yes') return [{ card: 'emergency', lang: question.lang, source: 'code', match: 'screening_yes' }];\n",
+    "replace": "",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "em27-screening-answers-not-joined",
+    "file": "server/src/assistant/engine.ts",
+    "find": "    const answers = joinAnswers(screeningAnswers(t.history, t.texts, nowMs()));\n",
+    "replace": "    const answers = joinAnswers(t.texts);\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "em28-turn-message-not-read-alone",
+    "file": "server/src/assistant/engine.ts",
+    "find": "    const alone = t.texts.length > 1 ? t.texts.flatMap((text) => emergencyHits(t, text)) : [];\n",
+    "replace": "    const alone: Signal[] = [];\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "em29-screening-unclear-unread",
+    "file": "server/src/assistant/engine.ts",
+    "find": "        const reading = await classifyBehindCard(t);\n",
+    "replace": "        const reading: Classification | null = null;\n",
     "test": "server/src/assistant/engine.test.ts"
   }
 ]

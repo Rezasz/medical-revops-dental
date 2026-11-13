@@ -42,3 +42,12 @@ export function invalid(fields: readonly string[]): ActionResult<never> {
   const named = [...new Set(fields)];
   return { ok: false, error: 'invalid', hint: named.length ? `${HINTS.invalid} Fields: ${named.join(', ')}.` : HINTS.invalid };
 }
+
+/**
+ * A slot_id that is not one of this conversation's slot tokens: a time's label, garbage, a forged or tampered id, or
+ * another conversation's (FD-129). The hint says what to pass; it names no check and quotes nothing of the id.
+ */
+export function invalidSlotId(): ActionResult<never> {
+  const answer = invalid(['slot_id']);
+  return answer.ok ? answer : { ...answer, hint: `${answer.hint} Pass slot_id exactly as find_slots returned it.` };
+}

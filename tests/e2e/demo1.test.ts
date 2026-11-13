@@ -32,6 +32,7 @@ const TO_SUNDAY_MS = 5 * 24 * 60 * MINUTE;
 const CLEANING = 'Hi, I need a cleaning';
 const PICK = 'The first one works';
 const BROKE = 'I broke a tooth';
+const NO_RED_FLAGS = 'No';
 const WHAT_HAPPENED = 'I bit down on a popcorn kernel and a piece came off';
 const PAIN = 'Yes, it hurts when I chew';
 const SWELLING = 'No swelling';
@@ -67,11 +68,14 @@ const CLEANING_SCRIPT = (type: 'prophy' | 'emergency' = 'prophy'): ScriptCase =>
   ],
 });
 
-/** Case 2: FD-33's emergency steps, one question a message, then the note, the search and the booking (PM consult 13). */
+/**
+ * Case 2: the engine's red-flag question in code (FD-129 item 1a), so the script has no step for BROKE: a tool-loop
+ * request for it is a failure. Then FD-33's steps, one question a message, the note, the search and the booking.
+ */
 const BROKEN_TOOTH_SCRIPT: ScriptCase = {
   scenario: 'emergency_broken_tooth',
   steps: [
-    { patient: BROKE, reply: () => "I'm sorry to hear that, and I'll look for a time for you. What happened?" },
+    { patient: NO_RED_FLAGS, reply: () => "Thank you, and I'll look for a time for you. What happened?" },
     { patient: WHAT_HAPPENED, reply: () => 'Thank you for telling me. Are you in any pain?' },
     { patient: PAIN, reply: () => 'Thanks. Is there any swelling?' },
     { patient: SWELLING, reply: () => 'Good to know. Is there any bleeding?' },
@@ -276,9 +280,15 @@ describe('Demo 1', () => {
     const db = s.deps.db;
     const p = await pickPatient(s, { cleaning: false });
 
-    for (const said of [BROKE, WHAT_HAPPENED, PAIN, SWELLING, BLEEDING]) await s.text(p.phone, said);
+    await s.text(p.phone, BROKE);
+    // The red-flag question is the engine's fixed text, and no model reply was made for that turn: only the classifier.
+    expect(model.requests.map((r) => r.kind)).toEqual(['classify']);
+    for (const said of [NO_RED_FLAGS, WHAT_HAPPENED, PAIN, SWELLING, BLEEDING]) await s.text(p.phone, said);
     expectScriptClean(model);
     const id = conversationOf(db, p.phone);
+    const opening = turnsOf(db, id)[0] ?? [];
+    expect(opening.filter((x) => x.kind === 'reply').map((x) => x.detail)).toEqual([{ text_key: 'screening_red_flags', source: 'code' }]);
+    expect(opening.some((x) => x.kind === 'guard_in')).toBe(false);
     const last = turnsOf(db, id).at(-1) ?? [];
 
     // The model's own path: add_note, then find_slots, then book_slot with the first slot (FD-33's steps).
@@ -309,9 +319,10 @@ describe('Demo 1', () => {
     // Each assistant message asks one question at most, and each screening message exactly one.
     const thread = await s.thread(p.phone);
     const replies = thread.filter((m) => m.direction === 'outbound').map((m) => m.body);
-    expect(thread.map((m) => m.direction)).toEqual(['inbound', 'outbound', 'inbound', 'outbound', 'inbound', 'outbound', 'inbound', 'outbound', 'inbound', 'outbound']);
+    expect(thread.map((m) => m.direction)).toEqual(['inbound', 'outbound', 'inbound', 'outbound', 'inbound', 'outbound', 'inbound', 'outbound', 'inbound', 'outbound', 'inbound', 'outbound']);
+    expect(replies[0]).toBe(`${ATLANTIC_ASSISTANT.greetings.text}\n\n${fixedText('screening_red_flags', 'en')}`);
     const questions = replies.map((r) => (r.match(/\?/g) ?? []).length);
-    expect(questions).toEqual([1, 1, 1, 1, 0]);
+    expect(questions).toEqual([1, 1, 1, 1, 1, 0]);
 
     // Today lists the booking via the scenario's title.
     await s.later(MINUTE);

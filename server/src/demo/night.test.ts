@@ -8,6 +8,7 @@ import { authCookie, buildTestApp, captureLogger, fakeChatModel, testEnv, TEST_S
 import { createAssistantEngine } from '../assistant/engine.js';
 import { createAssistantTrigger } from '../assistant/trigger.js';
 import type { Classification, OutboundFlags } from '../assistant/classify.js';
+import { getScenario } from '../assistant/scenarios.js';
 import { inboundIdle } from '../channels/inbound.js';
 import { seedChannelsFromEnv } from '../channels/seed.js';
 import { seedConnectorsFromEnv } from '../connectors/seed.js';
@@ -281,7 +282,9 @@ describe('play the night', () => {
     }
     // Four patients, four chairs.
     expect(slots.size).toBe(4);
-    expect(played.night.counts.booked).toBe(4);
+    // The night's five bookings: these four recall rules, and va_booking's pick, which the pick hint books (asserted in
+    // the va_booking test).
+    expect(played.night.counts.booked).toBe(5);
     // Each answered 20 minutes after Recall's text at the earliest, and the follow-up came after the practice's reply.
     for (const { rule, p } of booked) {
       const mine = [...inbound(), ...outbound()].filter((m) => (m.direction === 'inbound' ? m.from : m.to) === p.phone).sort((a, b) => a.seq - b.seq);
@@ -326,12 +329,20 @@ describe('play the night', () => {
     const need = today.needs.items.find((n) => n.conversation_id === conversation);
     expect(need).toMatchObject({ reason: 'Money', team: { key: 'billing' } });
     expect(need?.preview).toBe('Is there any way to do a payment plan for the crown?');
-    // And the night's bookings are on it.
-    expect(today.booked.total).toBe(4);
-    expect(today.booked.items.every((b) => b.via === 'Recall')).toBe(true);
+    // And the night's bookings are on it: four via Recall, and the VA patient's, labelled by the stage that names its via.
+    expect(today.booked.total).toBe(5);
+    const vaVia = events(conversationOf(patientFor('va_booking')), 'visit_booked')[0]?.detail.via as string;
+    const vaLabel = vaVia.startsWith('wf:')
+      ? (db().prepare('SELECT name FROM workflows WHERE key = ?').pluck().get(vaVia.slice('wf:'.length)) as string | undefined)
+      : getScenario(db(), vaVia)?.title;
+    expect(vaLabel).toBeDefined();
+    expect(today.booked.items.map((b) => b.via).sort()).toEqual(['Recall', 'Recall', 'Recall', 'Recall', vaLabel].sort());
+    // from_recall is a recount of the night's bookings via wf:recall, as demo2.test.ts reads it.
+    const vias = (db().prepare("SELECT detail FROM conversation_events WHERE type = 'visit_booked' AND at >= ?").pluck().all(FROM) as string[]).map((d) => (JSON.parse(d) as { via: string }).via);
+    expect(today.booked.from_recall).toBe(vias.filter((v) => v === 'wf:recall').length);
   });
 
-  it('va_booking texts a VA patient whose authorization is not in place, and day_close leaves one unsigned note', () => {
+  it('va_booking books a VA patient whose authorization is not in place, the 02:00 check opens its VA item, and day_close leaves one unsigned note', () => {
     const va = patientFor('va_booking');
     expect(va.insurance?.plan_type).toBe('va');
     expect(['pending', 'expired']).toContain(vaStateOf(played.mocks.ctx, va.id));
@@ -359,6 +370,65 @@ describe('play the night', () => {
     // The visit the note is on is completed in Dentrix (a held one is completed by the effect, as a finished visit has its note).
     expect(played.mocks.store.get<Appointment>('appointment', note.appointment_id)?.status).toBe('completed');
     expect(played.mocks.store.list<IncompleteNote>('incomplete_note').filter((n) => n.appointment_id === note.appointment_id)).toHaveLength(1);
+
+    // The booking, the 02:00 VA item and the night's own exception items, each counted before any is read, so a missing
+    // booking still shows whether the item opened.
+    const made = events(conversationOf(va), 'visit_booked');
+    const visitId = made[0]?.detail.appointment_id as string | undefined;
+    const vaItems = db()
+      .prepare(
+        "SELECT c.id, c.created_at FROM conversations c JOIN exception_checks e ON e.conversation_id = c.id WHERE c.kind = 'operations' AND c.ops_type = 'exc_va_authorization' AND c.status != 'resolved' AND e.appointment_id = ? ORDER BY c.id",
+      )
+      .all(visitId ?? null) as { id: number; created_at: string }[];
+    // Strictly after FROM: the night's first tick, at FROM, is the seeded checks' catch-up, which opens their stock backlog.
+    const opened = (
+      db()
+        .prepare("SELECT e.check_key, e.ref FROM conversations c JOIN exception_checks e ON e.conversation_id = c.id WHERE c.kind = 'operations' AND c.ops_type LIKE 'exc!_%' ESCAPE '!' AND c.created_at > ?")
+        .all(FROM) as { check_key: string; ref: string }[]
+    )
+      .map((r) => [r.check_key, r.ref])
+      .sort();
+    expect.soft(made, 'the VA booking').toHaveLength(1);
+    // One open VA item on that visit, opened by the 02:00 check on Wednesday (practice time).
+    expect.soft(vaItems, 'the 02:00 VA item').toEqual([{ id: expect.any(Number), created_at: '2026-11-11T09:00:00.000Z' }]);
+    expect.soft(opened, "the night's own exception items").toEqual(
+      [
+        ['unsigned_notes', `note:${note.id}`],
+        ['va_authorization', `appt:${visitId}`],
+      ].sort(),
+    );
+    // The patient's pick, booked in code as the assistant.
+    expect(made[0]).toMatchObject({ actor_kind: 'assistant', detail: { rescheduled: false } });
+    // Its via is the offering turn's (the pick hint, FD-129 item 10): the 19:30 turn writes that via in its policy step, and
+    // the pick's turn writes the booking.
+    const offering = (db().prepare('SELECT started_at, trace FROM assistant_turns WHERE conversation_id = ? ORDER BY id').all(conversationOf(va)) as { started_at: string; trace: string }[]).filter((r) =>
+      practice(r.started_at).startsWith('2026-11-10 19:30'),
+    );
+    expect(offering).toHaveLength(1);
+    const policy = (JSON.parse(offering[0]?.trace as string) as { kind: string; detail: { scenario_key: string | null; via: string } }[]).find((s) => s.kind === 'policy');
+    expect(made[0]?.detail.via).toBe(policy?.detail.via);
+    // The offering turn placed the ask's "cleaning" in recall_reply and no hint named it (no workflow texted this patient), so place() gives the scenario's key.
+    expect(policy?.detail).toMatchObject({ scenario_key: 'recall_reply', via: 'recall_reply' });
+    // The visit is in Dentrix, on none of the four recall visits' times.
+    const visit = played.mocks.store.get<Appointment>('appointment', visitId as string);
+    expect(visit).toMatchObject({ patient_id: va.id, type: 'prophy', booked_by: 'assistant', status: 'scheduled' });
+    const recallSlots = ['recall_yes_1', 'recall_yes_2', 'recall_yes_3', 'recall_es'].map((rule) => {
+      const v = played.mocks.store.get<Appointment>('appointment', events(conversationOf(patientFor(rule)), 'visit_booked')[0]?.detail.appointment_id as string);
+      return `${v?.date} ${v?.start}`;
+    });
+    expect(recallSlots).toHaveLength(4);
+    expect(recallSlots).not.toContain(`${visit?.date} ${visit?.start}`);
+    // The 02:00 check's item is for that patient, with the payer's reason.
+    const reason = { pending: 'authorization_pending', expired: 'authorization_expired' }[vaStateOf(played.mocks.ctx, va.id) as 'pending' | 'expired'];
+    expect(db().prepare('SELECT check_key, appointment_id, patient_id, reason FROM exception_checks WHERE conversation_id = ?').get(vaItems[0]?.id)).toEqual({
+      check_key: 'va_authorization',
+      appointment_id: visitId,
+      patient_id: va.id,
+      reason,
+    });
+
+    // Today's new needs at 07:00 are the crown question alone. new_total and new_items count the first tick's 16:30 backlog here (19 items, 6 listed), so they stay unasserted; demo2.test.ts asserts the three-item headline after its 15:00 tick (PM consult 34).
+    expect(played.today.greeting.new_need_ids).toEqual([conversationOf(patientFor('crown_question'))]);
   });
 
   it('counts and pips hold kinds and numbers only', () => {

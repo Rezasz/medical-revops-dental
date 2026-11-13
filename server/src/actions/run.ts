@@ -45,6 +45,8 @@ export interface RunOptions {
   signal?: AbortSignal;
   approvedBy?: number;
   via?: string;
+  /** the assistant turn's language, for the labels an action answers with; staff runs leave it out (FD-129) */
+  lang?: 'en' | 'es';
   /**
    * The row a dry run holds (FD-30 rule 11: a dry run is on a subject the caller holds, which may never have been
    * saved), read in place of the stored one. Only with dryRun: a real run given a row is refused before anything runs.
@@ -97,6 +99,7 @@ async function answerOf(
         ...(opts.signal ? { signal: opts.signal } : {}),
         ...(opts.approvedBy !== undefined ? { approvedBy: opts.approvedBy } : {}),
         via: opts.via !== undefined && VIA.test(opts.via) ? opts.via : null,
+        ...(opts.lang === 'en' || opts.lang === 'es' ? { lang: opts.lang } : {}),
       },
       parsed.data,
     );

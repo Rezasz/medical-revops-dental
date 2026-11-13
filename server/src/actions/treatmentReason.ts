@@ -28,7 +28,9 @@ const THEN: Record<NextAction, string> = {
   continue: 'Offer times with find_slots.',
 };
 
-const langOf = (ctx: ActionContext, patientId: string): 'en' | 'es' => (getCrmPatient(ctx.deps.db, patientId)?.preferred_language === 'es' ? 'es' : 'en');
+/** The turn's language when the assistant's turn sets one (PM consult 42, A), as pms.ts's langOf; else the preference. */
+const langOf = (ctx: ActionContext, patientId: string): 'en' | 'es' =>
+  ctx.lang ?? (getCrmPatient(ctx.deps.db, patientId)?.preferred_language === 'es' ? 'es' : 'en');
 
 export const RECORD_TREATMENT_REASON = action({
   name: 'record_treatment_reason',

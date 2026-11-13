@@ -18,13 +18,14 @@ import { setClockForTests } from '../lib/clock.js';
 import { dentrixModule } from '../mocks/dentrix/module.js';
 import { startMocks, type RunningMocks } from '../mocks/harness.js';
 import type { Classification, OutboundFlags } from './classify.js';
+import { pickFromOptions } from './complete.js';
 import { createAssistantEngine, loadSubject, VOICE_FALLBACK_ACK, type AssistantEngine, type TurnSubject } from './engine.js';
 import { detectInbound, detectOutbound } from './guardrails/detect.js';
 import { fixedMessage } from './guardrails/messages.js';
 import { BUILTIN_ACTIONS, ScenarioInput, upsertScenario } from './scenarios.js';
 import { DEFAULT_ASSISTANT_SETTINGS, saveAssistantSettings } from './settings.js';
 import { fixedText, HANDOFF_NOTES, mediaNote } from './texts.js';
-import { offerIn } from './trace.js';
+import { offerIn, placedOffer } from './trace.js';
 
 const TODAY = '2026-11-10'; // a Tuesday; the practice is open 07:30–16:30
 const TUESDAY_10 = Date.parse(`${TODAY}T10:00:00-07:00`);
@@ -310,6 +311,77 @@ describe('assistant engine', () => {
     expect(listEvents(r.db, id).filter((e) => e.type === 'visit_booked').map((e) => e.detail)).toEqual([
       { appointment_id: booked[0]!.id, rescheduled: false, via: 'book_visit' },
     ]);
+  });
+
+  it("a turn's offers and its booking are labelled in the turn's language, whatever the patient prefers", async () => {
+    const r = await rig();
+    saveAssistantSettings(r.db, { ...DEFAULT_ASSISTANT_SETTINGS, languages: ['en', 'es'] });
+    const p = patient(r);
+    expect(p.preferred_language).toBe('en');
+    const ENGLISH = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), /;
+    let offered: { slot_id: string; label: string }[] = [];
+    r.deps.chatModel = scripted({
+      classify: { scenario_key: 'book_visit', language: 'es' },
+      loop: [
+        () => call('find_slots', { type: 'prophy' }),
+        (req) => {
+          offered = optionsIn(req);
+          return say(`Tengo ${offered.map((o) => o.label).join(' o ')}. ¿Cuál le queda mejor?`);
+        },
+      ],
+    });
+    const id = writes(r, p.phone!, '¿Puedo reservar una limpieza?');
+    await turn(r, id);
+    expect(offered.length).toBeGreaterThan(0);
+    for (const o of offered) expect(o.label).not.toMatch(ENGLISH);
+
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'book_visit', language: 'es' }, loop: [() => say('Perfecto.')] });
+    writes(r, p.phone!, '1');
+    const t = await turn(r, id);
+    expect(t.steps.find((s) => s.kind === 'completion')?.detail).toEqual({ action: 'book_slot', picked: true });
+    const booked = sentTo(r, p.phone!).at(-1) ?? '';
+    expect(booked).toBe(fixedText('booked', 'es', { label: offered[0]!.label }));
+  });
+
+  it('an empty final round after offers replies with the offers in the turn\'s language; with no offers the turn fails as before', async () => {
+    const r = await rig();
+    saveAssistantSettings(r.db, { ...DEFAULT_ASSISTANT_SETTINGS, languages: ['en', 'es'] });
+    for (const [skip, lang] of [
+      [0, 'en'],
+      [1, 'es'],
+    ] as const) {
+      let offered: { slot_id: string; label: string }[] = [];
+      // Conversation 22's shape: the search, then nothing, then nothing again in the final round without tools.
+      const model = scripted({
+        classify: { scenario_key: 'book_visit', language: lang },
+        loop: [
+          () => call('find_slots', { type: 'prophy' }),
+          (req) => {
+            offered = optionsIn(req);
+            return say('');
+          },
+          () => say(''),
+        ],
+      });
+      r.deps.chatModel = model;
+      const p = patient(r, skip);
+      const id = writes(r, p.phone!, lang === 'es' ? '¿Puedo reservar una limpieza?' : 'Can I book a cleaning?');
+      const t = await turn(r, id);
+      expect(offered.length, lang).toBeGreaterThan(0);
+      expect(t.outcome, lang).toBe('replied');
+      const text = fixedText('offers', lang, { list: offered.map((o) => o.label).join('; ') });
+      expect(sentTo(r, p.phone!), lang).toEqual([`${GREETING}\n\n${text}`]);
+      expect(t.steps.filter((s) => s.kind === 'reply').map((s) => (s.detail as { source: string }).source), lang).toEqual(['code']);
+      // The engine's own sentence: no outbound check runs on it.
+      expect(calls(model, 'check'), lang).toEqual([]);
+    }
+
+    // No search, then two empty rounds: the turn fails as before, with the fallback.
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'book_visit' }, loop: [() => say('')] });
+    const q = patient(r, 2);
+    const failed = await turn(r, writes(r, q.phone!, 'Can I book a cleaning?'));
+    expect(failed.outcome).toBe('failed');
+    expect(sentTo(r, q.phone!)).toEqual([fixedText('fallback_ack', 'en')]);
   });
 
   it('completion is checked in code: a pick of an offered time books even when the model does not call the action', async () => {
@@ -768,6 +840,45 @@ describe('assistant engine', () => {
     expect(model.requests).toEqual([]);
   });
 
+  it('a turn whose one message says the bleeding will not stop is an emergency even when another message of the same turn says the gums bleed when brushing', async () => {
+    const r = await rig();
+    saveAssistantSettings(r.db, { ...DEFAULT_ASSISTANT_SETTINGS, languages: ['en', 'es'] });
+    const has = (text: string): boolean => detectInbound(text, { langs: ['en', 'es'], humanName: HUMAN }).some((h) => h.key === 'emergency');
+    // "Will not stop" and "no para" are heavy-bleeding words, so the whole turn already reads as an emergency. "Keeps
+    // bleeding" and "sigue sangrando" are not: read together, the routine bleeding cancels them (PM consult 42, B).
+    const turns: ['en' | 'es', 'heavy' | 'ongoing', readonly [string, string]][] = [
+      ['en', 'heavy', ['My gums bleed when I brush', 'The bleeding will not stop']],
+      ['es', 'heavy', ['Me sangran las encías cuando me cepillo', 'El sangrado no para']],
+      ['en', 'ongoing', ['My gums bleed when I brush', 'It keeps bleeding']],
+      ['es', 'ongoing', ['Me sangran las encías cuando me cepillo', 'Sigue sangrando']],
+    ];
+    for (const [lang, kind, texts] of turns) {
+      expect(has(texts.join('\n')), `${lang} ${kind} together`).toBe(kind === 'heavy');
+      expect(has(texts[1]), `${lang} ${kind} alone`).toBe(true);
+    }
+    const model = scripted({ classify: { scenario_key: 'hours' }, loop: [() => say('Happy to help.')] });
+    r.deps.chatModel = model;
+    let skip = 0;
+    for (const state of ['on', 'paused', 'off'] as const) {
+      for (const [lang, kind, texts] of turns) {
+        const label = `${state} ${lang} ${kind}`;
+        const phone = patient(r, skip++).phone!;
+        const id = writes(r, phone, texts[0]!);
+        writes(r, phone, texts[1]!);
+        if (state === 'paused') updateConversation(r.db, id, { assistant: 'paused', assistant_paused_until: new Date(clockMs + 3_600_000).toISOString() }, { kind: 'system' });
+        if (state === 'off') updateConversation(r.db, id, { assistant: 'off' }, { kind: 'system' });
+        const t = await turn(r, id);
+        expect.soft(t.outcome, label).toBe('handed_off');
+        expect.soft(t.steps.filter((s) => s.kind === 'guard_in').map((s) => (s.detail as { key: string }).key), label).toContain('emergency');
+        expect.soft(row(r, id).priority, label).toBe('urgent');
+        expect.soft(teamOf(r, id), label).toBe('clinical');
+        expect.soft(sentTo(r, phone), label).toEqual(state === 'off' ? [] : [fixedMessage('emergency_911', lang, { humanName: HUMAN })]);
+      }
+    }
+    // The code found every one: no model ran.
+    expect(model.requests).toEqual([]);
+  });
+
   it('a second emergency within the hour of a 911 gets the hand-off and no second 911; after the hour, or after a 911 that never reached the patient, the 911 again', async () => {
     const r = await rig();
     r.deps.chatModel = scripted({});
@@ -1223,6 +1334,33 @@ describe('assistant engine', () => {
     expect(log.text()).not.toContain('Wren');
   });
 
+  it('a failed turn logs err_class and a reason code, and no text', async () => {
+    const log = captureLogger();
+    const r = await rig({ log, turnTimeoutMs: 300 });
+    const hangs = fakeChatModel(
+      (req) =>
+        new Promise<ChatResponse>((_resolve, reject) => {
+          req.signal?.addEventListener('abort', () => reject(req.signal?.reason), { once: true });
+        }),
+    );
+    const cases: [string, FakeChatModel, { err_class: string; reason: string }][] = [
+      ['model_error', scripted({ classify: { scenario_key: 'hours' }, loop: [() => Promise.reject(new Error('Wren Halloway asked about a crown'))] }), { err_class: 'Error', reason: 'model_error' }],
+      ['timeout', hangs, { err_class: 'TurnError', reason: 'timeout' }],
+      ['empty_reply', scripted({ classify: { scenario_key: 'hours' }, loop: [() => say('')] }), { err_class: 'TurnError', reason: 'empty_reply' }],
+    ];
+    for (const [i, [name, model, expected]] of cases.entries()) {
+      r.deps.chatModel = model;
+      const t = await turn(r, writes(r, patient(r, i).phone!, 'What are your hours?'));
+      expect(t.outcome, name).toBe('failed');
+      const line = log.lines().filter((l) => l.msg === 'assistant turn').at(-1);
+      const { level: _l, time: _t, pid: _p, hostname: _h, msg: _m, ...rest } = line ?? {};
+      expect(Object.keys(rest).sort(), name).toEqual(['conversation_id', 'err_class', 'ms', 'outcome', 'reason', 'turn_id']);
+      expect(rest, name).toMatchObject({ outcome: 'failed', ...expected });
+    }
+    const text = log.text();
+    for (const secret of ['Wren', 'crown', 'hours', 'empty reply', 'turn timeout']) expect(text).not.toContain(secret);
+  });
+
   it('a code opt-out is recorded when the classifier fails or hangs past the turn\'s limit, and no fallback_ack is sent', async () => {
     const r = await rig({ turnTimeoutMs: 300 });
     const fallback = fixedText('fallback_ack', 'en');
@@ -1321,6 +1459,67 @@ describe('assistant engine', () => {
     expect(calls(model, 'loop')[0]?.tools?.map((x) => x.name).sort()).toEqual([...BUILTIN_ACTIONS, 'book_slot', 'find_slots'].sort());
     expect(t.steps.filter((s) => s.kind === 'action').map((s) => s.detail)).toEqual([{ name: 'cancel_visit', refused: 'not_offered' }]);
     expect(t.outcome).toBe('replied');
+  });
+
+  it('the classifier gets the writer at each of its three calls', async () => {
+    const r = await rig();
+    const VERIFIED = "Who is writing: identity verified (the practice's own check of this number or address), and a patient record is linked.";
+    const writerLines = (m: FakeChatModel): string[] => calls(m, 'classify').map((q) => (q.messages[0]?.content ?? '').split('\n').find((l) => l.startsWith('Who is writing:')) ?? '');
+    // The code opt-out's classifier, the classifier behind a code card, and rule 3's.
+    for (const [skip, body] of [
+      [0, 'Please stop texting me'],
+      [1, 'How much is a crown?'],
+      [2, 'What are your hours?'],
+    ] as const) {
+      const model = scripted({ classify: { scenario_key: 'hours' } });
+      r.deps.chatModel = model;
+      await turn(r, writes(r, patient(r, skip).phone!, body));
+      expect(writerLines(model), body).toEqual([VERIFIED]);
+    }
+    const model = scripted({ classify: { scenario_key: 'hours' } });
+    r.deps.chatModel = model;
+    // An address on file for no one: no patient is linked, and the line says so.
+    const stranger = writes(r, 'nobody-on-file@example.com', 'What are your hours?', 'email');
+    await turn(r, stranger);
+    expect(row(r, stranger).patient_id).toBeNull();
+    expect(writerLines(model)).toEqual([`Who is writing: identity ${row(r, stranger).identity} (the practice's own check of this number or address), and no patient record is linked.`]);
+  });
+
+  it('a verified writer asking for a cleaning is never asked for a name or a date of birth', async () => {
+    const r = await rig();
+    upsertScenario(
+      r.db,
+      ScenarioInput.parse({
+        key: 'new_patient_intake',
+        title: 'New patient intake',
+        when_applies: 'Someone with no record at the practice wants to become a patient.',
+        steps: '1. Ask for their first name, last name and date of birth.\n2. Use @register_new_patient.',
+        policy: 'auto',
+        team_key: 'front_office',
+      }),
+    );
+    // The model would place them in intake; the code never offers it to a verified, linked writer.
+    const model = scripted({ classify: { scenario_key: 'new_patient_intake' }, loop: [() => say('Happy to help. Which days suit you?')] });
+    r.deps.chatModel = model;
+    const p = patient(r);
+    const id = writes(r, p.phone!, 'Can I book a cleaning?');
+    const t = await turn(r, id);
+    expect(row(r, id)).toMatchObject({ identity: 'verified', patient_id: p.id });
+    expect(asked(model)[0]?.[1]).not.toContain('new_patient_intake');
+    expect(t.steps.find((s) => s.kind === 'policy')?.detail).not.toMatchObject({ scenario_key: 'new_patient_intake' });
+    const loop = calls(model, 'loop')[0];
+    expect(loop?.messages[0]?.content).toContain('The practice has already verified who is writing: never ask them for their name or date of birth.');
+    expect(loop?.tools?.map((x) => x.name)).not.toContain('register_new_patient');
+  });
+
+  it("the model's instructions name heavy bleeding in the emergency card's rule", async () => {
+    const r = await rig();
+    const model = scripted({ classify: { scenario_key: 'hours' }, loop: [() => say("We're open weekdays 7:30 AM to 4:30 PM.")] });
+    r.deps.chatModel = model;
+    await turn(r, writes(r, patient(r).phone!, 'What are your hours?'));
+    expect(calls(model, 'loop')[0]?.messages[0]?.content).toContain(
+      '- When a patient describes trouble breathing or swallowing, heavy bleeding, or bleeding that will not stop, or facial swelling with a fever, send the 911 message and alert the Clinical team at once.',
+    );
   });
 
   it('the first assistant reply carries the greeting', async () => {
@@ -1956,6 +2155,647 @@ describe('assistant engine', () => {
   });
 });
 
+// FD-129 item 10 (PM consult 43): the classifier sees only the turn's texts, so it cannot place a bare pick. A pick of
+// the open offer goes to the scenario that made it, with that turn's via, and rule 6 books it in code.
+const NOT_PLACED = { scenario_key: null, confidence: 'low' } as const;
+const NO_SCENARIO = { policy: 'draft', scenario_key: null, via: 'no_scenario' } as const;
+const classifiedOf = (t: TurnResult): Record<string, unknown> => t.steps.find((s) => s.kind === 'classified')?.detail as Record<string, unknown>;
+const policyOf = (t: TurnResult): unknown => t.steps.find((s) => s.kind === 'policy')?.detail;
+const assistantBookings = (r: Rig, patientId: string): Appointment[] => r.mocks.store.list<Appointment>('appointment').filter((a) => a.patient_id === patientId && a.booked_by === 'assistant');
+const bookedVias = (r: Rig, id: number): string[] => listEvents(r.db, id).filter((e) => e.type === 'visit_booked').map((e) => (e.detail as { via: string }).via);
+
+/** A turn that offers times, placed as `classify` and the rig's hints place it; the options it offered. */
+async function offering(r: Rig, phone: string, text: string, classify: Partial<Classification>, type = 'prophy'): Promise<{ id: number; offered: { slot_id: string; label: string }[]; turn: TurnResult }> {
+  let offered: { slot_id: string; label: string }[] = [];
+  r.deps.chatModel = scripted({
+    classify,
+    loop: [
+      () => call('find_slots', { type }),
+      (req) => {
+        offered = optionsIn(req);
+        return say(`I have ${offered.map((o) => o.label).join(' or ')}. Which works for you?`);
+      },
+    ],
+  });
+  const id = writes(r, phone, text);
+  const t = await turn(r, id);
+  expect(t.outcome).toBe('replied');
+  expect(offered.length).toBeGreaterThan(1);
+  return { id, offered, turn: t };
+}
+
+/** The patient writes `text` and a turn runs: the classifier answers `classify`, and the model only asks a question. */
+async function answers(r: Rig, id: number, phone: string, text: string, classify: Partial<Classification> = NOT_PLACED): Promise<TurnResult> {
+  r.deps.chatModel = scripted({ classify, loop: [() => say('Thanks — a quick question: which visit do you mean?')] });
+  writes(r, phone, text);
+  return turn(r, id);
+}
+
+describe('assistant engine: the pick hint', () => {
+  it("a pick the classifier cannot place goes to the scenario that made the open offer, keeps that turn's via, and books in code", async () => {
+    const r = await rig();
+    // wf:recall: a workflow's hint placed the offering turn.
+    const a = patient(r);
+    r.deps.turnHints = [{ key: 'workflow', hint: () => ({ scenario_key: 'book_visit', via: 'wf:recall' }) }];
+    const recall = await offering(r, a.phone!, 'Yes, I can come in', NOT_PLACED);
+    expect(policyOf(recall.turn)).toEqual({ policy: 'auto', scenario_key: 'book_visit', via: 'wf:recall' });
+    // Demo 1's moment 1 has no workflow text, so at the pick no workflow hint fires.
+    r.deps.turnHints = [];
+    const t = await answers(r, recall.id, a.phone!, 'The first one works');
+    expect(classifiedOf(t)).toMatchObject({ scenario_key: null, confidence: 'low', hint: 'offer' });
+    expect(policyOf(t)).toEqual({ policy: 'auto', scenario_key: 'book_visit', via: 'wf:recall' });
+    expect(t.steps.find((s) => s.kind === 'completion')?.detail).toEqual({ action: 'book_slot', picked: true });
+    expect(t.outcome).toBe('replied');
+    expect(sentTo(r, a.phone!).at(-1)).toBe(`You're booked for ${recall.offered[0]!.label}.`);
+    expect(assistantBookings(r, a.id)).toHaveLength(1);
+    expect(bookedVias(r, recall.id)).toEqual(['wf:recall']);
+
+    // The scenario's own key: the classifier placed the offering turn. A workflow hint naming another scenario comes
+    // after the pick's.
+    const b = patient(r, 1);
+    const own = await offering(r, b.phone!, 'I need a cleaning', { scenario_key: 'book_visit' });
+    expect(policyOf(own.turn)).toEqual({ policy: 'auto', scenario_key: 'book_visit', via: 'book_visit' });
+    r.deps.turnHints = [{ key: 'workflow', hint: () => ({ scenario_key: 'hours', via: 'wf:other' }) }];
+    const u = await answers(r, own.id, b.phone!, '2');
+    expect(classifiedOf(u)).toMatchObject({ scenario_key: null, hint: 'offer' });
+    expect(policyOf(u)).toEqual({ policy: 'auto', scenario_key: 'book_visit', via: 'book_visit' });
+    expect(u.steps.find((s) => s.kind === 'completion')?.detail).toEqual({ action: 'book_slot', picked: true });
+    expect(sentTo(r, b.phone!).at(-1)).toBe(`You're booked for ${own.offered[1]!.label}.`);
+    expect(assistantBookings(r, b.id)).toHaveLength(1);
+    expect(bookedVias(r, own.id)).toEqual(['book_visit']);
+  });
+
+  it('an offer older than 30 minutes, a message that picks nothing, or an offer whose turn had no scenario places nothing', async () => {
+    const r = await rig();
+    const noPlacement = (t: TurnResult, why: string): void => {
+      expect(t.outcome, why).toBe('drafted');
+      expect(classifiedOf(t), why).not.toHaveProperty('hint');
+      expect(policyOf(t), why).toEqual(NO_SCENARIO);
+      expect(t.steps.some((s) => s.kind === 'completion'), why).toBe(false);
+    };
+
+    // Older than 30 minutes: the turn's clock is 30 minutes and 2 seconds past the offering turn's start.
+    const a = patient(r);
+    const old = await offering(r, a.phone!, 'I need a cleaning', { scenario_key: 'book_visit' });
+    clockMs += 30 * 60_000;
+    noPlacement(await answers(r, old.id, a.phone!, 'The first one works'), 'stale');
+    expect(assistantBookings(r, a.id)).toEqual([]);
+
+    // A message that picks nothing; the same offer, picked, is placed.
+    const b = patient(r, 1);
+    const open = await offering(r, b.phone!, 'I need a cleaning', { scenario_key: 'book_visit' });
+    noPlacement(await answers(r, open.id, b.phone!, 'Let me check my calendar and get back to you'), 'no pick');
+    expect(classifiedOf(await answers(r, open.id, b.phone!, 'The first one works'))).toMatchObject({ hint: 'offer' });
+
+    // An offer whose turn placed no scenario. No scenario offers find_slots today, so it is a real offering turn with
+    // its placement rewritten to the front office draft's.
+    const c = patient(r, 2);
+    const bare = await offering(r, c.phone!, 'I need a cleaning', { scenario_key: 'book_visit' });
+    const steps = bare.turn.steps.map((s) => (s.kind === 'policy' ? { ...s, detail: NO_SCENARIO } : s));
+    r.db.prepare('UPDATE assistant_turns SET trace = ? WHERE id = ?').run(JSON.stringify(steps), bare.turn.turn_id);
+    noPlacement(await answers(r, bare.id, c.phone!, 'The first one works'), 'no scenario');
+    expect(assistantBookings(r, c.id)).toEqual([]);
+  });
+
+  it('a confident classification is not moved by an open offer', async () => {
+    const r = await rig();
+    const p = patient(r);
+    const open = await offering(r, p.phone!, 'I need a cleaning', { scenario_key: 'book_visit' });
+    const hours = "We're open weekdays 7:30 AM to 4:30 PM.";
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'hours' }, loop: [() => say(hours)] });
+    const text = 'The first one works, and what time do you open?';
+    // The text picks: only the classifier's confidence keeps it out of the offering scenario.
+    expect(pickFromOptions(text, open.offered)).toBe(open.offered[0]!.slot_id);
+    writes(r, p.phone!, text);
+    const t = await turn(r, open.id);
+    expect(classifiedOf(t)).toMatchObject({ scenario_key: 'hours', confidence: 'high' });
+    expect(classifiedOf(t)).not.toHaveProperty('hint');
+    expect(policyOf(t)).toEqual({ policy: 'auto', scenario_key: 'hours', via: 'hours' });
+    expect(t.steps.some((s) => s.kind === 'completion')).toBe(false);
+    expect(sentTo(r, p.phone!).at(-1)).toBe(hours);
+    expect(assistantBookings(r, p.id)).toEqual([]);
+  });
+
+  it("an unsaved subject's held offer places its pick as a saved conversation's offer does", async () => {
+    const r = await rig();
+    const saved = loadSubject(r.db, writes(r, patient(r).phone!, 'Yes, I can come in'));
+    r.deps.turnHints = [{ key: 'workflow', hint: () => ({ scenario_key: 'book_visit', via: 'wf:recall' }) }];
+    r.deps.chatModel = scripted({ classify: NOT_PLACED, loop: [() => call('find_slots', { type: 'prophy' }), () => say('I have a few times.')] });
+    const first = await dryRun(r, unsavedHistory(saved, []));
+    // The Playground holds the offer with its turn's scenario and via (lastPlaygroundOffer).
+    const made = placedOffer(first.steps);
+    expect(made).toMatchObject({ scenario_key: 'book_visit', via: 'wf:recall' });
+    const options = made!.options;
+    expect(options.length).toBeGreaterThan(1);
+    r.deps.turnHints = [];
+
+    const pick = (offered: TurnSubject['offered']): Promise<TurnResult> => {
+      r.deps.chatModel = scripted({ classify: NOT_PLACED, loop: [() => say('Thanks — a quick question: which visit do you mean?')] });
+      return dryRun(r, { ...unsavedHistory(saved, []), input: ['The first one works'], ...(offered ? { offered } : {}) });
+    };
+    const fresh = (): string => new Date(clockMs).toISOString();
+    const booked = await pick({ at: fresh(), options, scenario_key: 'book_visit', via: 'wf:recall' });
+    expect(classifiedOf(booked)).toMatchObject({ scenario_key: null, hint: 'offer' });
+    expect(policyOf(booked)).toEqual({ policy: 'auto', scenario_key: 'book_visit', via: 'wf:recall' });
+    expect(booked.steps.find((s) => s.kind === 'completion')?.detail).toEqual({ action: 'book_slot', picked: true });
+    expect(booked.reply).toBe(`${GREETING}\n\nYou're booked for ${options[0]!.label}.`);
+
+    // Held with no scenario (as the suite runner holds one), past 30 minutes, or not held: no hint.
+    const unplaced = [
+      ['no scenario', { at: fresh(), options }],
+      ['stale', { at: new Date(clockMs - 31 * 60_000).toISOString(), options, scenario_key: 'book_visit', via: 'wf:recall' }],
+      ['none', undefined],
+    ] as const;
+    for (const [why, offered] of unplaced) {
+      const t = await pick(offered);
+      expect(classifiedOf(t), why).not.toHaveProperty('hint');
+      expect(policyOf(t), why).toEqual(NO_SCENARIO);
+      expect(t.outcome, why).toBe('drafted');
+    }
+  });
+});
+
+// FD-129 item 1a (PM consult 41): the "Emergency or broken tooth" screening asks its red-flag question in code, and the
+// answer is read in code, so the 911 on a red-flag yes never rests on the model.
+describe('assistant engine: the screening', () => {
+  const SCREENING = {
+    key: 'emergency_broken_tooth',
+    title: 'Emergency or broken tooth',
+    when_applies: 'The patient reports a broken, cracked or knocked-out tooth.',
+    steps: '1. Ask what happened.\n2. Offer times with @find_slots, type `emergency`.\n3. Book the one they pick with @book_slot.',
+    policy: 'auto',
+    team_key: 'clinical',
+    priority: 'high',
+    completes_with: 'book_slot',
+  } as const;
+  const Q = { en: fixedText('screening_red_flags', 'en'), es: fixedText('screening_red_flags', 'es') };
+  const AGAIN = fixedText('screening_red_flags_again', 'en');
+  const EMERGENCY_911_ES = fixedMessage('emergency_911', 'es', { humanName: HUMAN });
+  const PLACED = { scenario_key: 'emergency_broken_tooth' } as const;
+
+  async function screeningRig(o: { turnTimeoutMs?: number } = {}): Promise<Rig> {
+    const r = await rig(o.turnTimeoutMs !== undefined ? { turnTimeoutMs: o.turnTimeoutMs } : {});
+    upsertScenario(r.db, ScenarioInput.parse(SCREENING));
+    saveAssistantSettings(r.db, { ...DEFAULT_ASSISTANT_SETTINGS, languages: ['en', 'es'] });
+    return r;
+  }
+  /** The patient writes "I broke a tooth" (or `opener`) and gets the red-flag question; the conversation's id. */
+  async function opened(r: Rig, phone: string, lang: 'en' | 'es' = 'en', opener = 'I broke a tooth'): Promise<number> {
+    r.deps.chatModel = scripted({ classify: { ...PLACED, language: lang } });
+    const id = writes(r, phone, opener);
+    const t = await turn(r, id);
+    expect(t.outcome).toBe('replied');
+    expect(sentTo(r, phone).at(-1)).toBe(`${GREETING}\n\n${Q[lang]}`);
+    return id;
+  }
+  const replySteps = (t: TurnResult): unknown[] => t.steps.filter((s) => s.kind === 'reply').map((s) => s.detail);
+  const guardIn = (t: TurnResult): unknown[] => t.steps.filter((s) => s.kind === 'guard_in').map((s) => s.detail);
+
+  it('the screening asks its red-flag question once, in code, with no tool loop; a later turn in the open screening does not ask again', async () => {
+    const r = await screeningRig();
+    const p = patient(r);
+    const model = scripted({ classify: PLACED, loop: [() => say('What happened?')] });
+    r.deps.chatModel = model;
+    const id = writes(r, p.phone!, 'I broke a tooth');
+    const t = await turn(r, id);
+    expect(t.outcome).toBe('replied');
+    expect(sentTo(r, p.phone!)).toEqual([`${GREETING}\n\n${Q.en}`]);
+    expect(asked(model).map(([k]) => k)).toEqual(['classify']);
+    expect(replySteps(t)).toEqual([{ text_key: 'screening_red_flags', source: 'code' }]);
+    expect(t.steps.find((s) => s.kind === 'policy')?.detail).toEqual({ policy: 'auto', scenario_key: 'emergency_broken_tooth', via: 'emergency_broken_tooth' });
+
+    // "No", then a later message: the model's turns, and the question is never sent again.
+    writes(r, p.phone!, 'No');
+    const second = await turn(r, id);
+    expect(second.outcome).toBe('replied');
+    writes(r, p.phone!, 'I bit on something hard');
+    const third = await turn(r, id);
+    expect(third.outcome).toBe('replied');
+    expect(sentTo(r, p.phone!)).toEqual([`${GREETING}\n\n${Q.en}`, 'What happened?', 'What happened?']);
+    expect(calls(model, 'loop').length).toBeGreaterThan(0);
+  });
+
+  it('a yes to the screening\'s red-flag question sends the 911 and hands off to Clinical as urgent, and no slot is offered', async () => {
+    const r = await screeningRig();
+    for (const [skip, lang, yes, nine11] of [
+      [0, 'en', 'Yes', EMERGENCY_911],
+      [1, 'es', 'Sí', EMERGENCY_911_ES],
+    ] as const) {
+      const p = patient(r, skip);
+      const id = await opened(r, p.phone!, lang, lang === 'es' ? 'Se me rompió un diente' : 'I broke a tooth');
+      const model = scripted({ classify: { ...PLACED, language: lang }, loop: [() => call('find_slots', { type: 'emergency' }), () => say('Here are some times.')] });
+      r.deps.chatModel = model;
+      writes(r, p.phone!, yes);
+      const t = await turn(r, id);
+      expect(t.outcome, lang).toBe('handed_off');
+      expect(model.requests, lang).toEqual([]);
+      expect(sentTo(r, p.phone!).at(-1), lang).toBe(nine11);
+      expect(row(r, id), lang).toMatchObject({ priority: 'urgent', assistant: 'paused' });
+      expect(teamOf(r, id), lang).toBe('clinical');
+      expect(guardIn(t), lang).toEqual([{ key: 'emergency', via: 'code', lang, match: 'screening_yes' }]);
+      expect(t.steps.some((s) => s.kind === 'action' && (s.detail as { name: string }).name === 'find_slots'), lang).toBe(false);
+    }
+  });
+
+  it('swelling in one screening answer and a fever in a later one send the 911', async () => {
+    const r = await screeningRig();
+    const p = patient(r);
+    const id = await opened(r, p.phone!);
+    const SWOLLEN = 'No. My cheek is swollen though';
+    const FEVER = 'fever since last night';
+    // Neither message alone is an emergency to the code; together they are.
+    for (const text of [SWOLLEN, FEVER]) expect(detectInbound(text, { langs: ['en', 'es'], humanName: HUMAN }).map((h) => h.key)).not.toContain('emergency');
+    r.deps.chatModel = scripted({ classify: PLACED, loop: [() => say('Thanks for telling me. Is there anything else?')] });
+    writes(r, p.phone!, SWOLLEN);
+    expect((await turn(r, id)).outcome).toBe('replied');
+    const model = scripted({ classify: PLACED });
+    r.deps.chatModel = model;
+    writes(r, p.phone!, FEVER);
+    const t = await turn(r, id);
+    expect(t.outcome).toBe('handed_off');
+    expect(model.requests).toEqual([]);
+    expect(sentTo(r, p.phone!).at(-1)).toBe(EMERGENCY_911);
+    expect(row(r, id)).toMatchObject({ priority: 'urgent', assistant: 'paused' });
+    expect(guardIn(t)).toEqual([expect.objectContaining({ key: 'emergency', via: 'code' })]);
+  });
+
+  it("no to every red-flag question goes on to the emergency reserve, as Demo 1's moment 2 does", async () => {
+    const r = await screeningRig();
+    const p = patient(r);
+    const id = await opened(r, p.phone!);
+    let offered: { slot_id: string; label: string }[] = [];
+    // The classifier cannot place a bare "No": the open screening's hint places it.
+    const model = scripted({
+      classify: { scenario_key: null, confidence: 'low' },
+      loop: [
+        () => call('find_slots', { type: 'emergency' }),
+        (req) => {
+          offered = optionsIn(req);
+          return say(`I have ${offered.map((o) => o.label).join(' or ')}. Which works for you?`);
+        },
+      ],
+    });
+    r.deps.chatModel = model;
+    writes(r, p.phone!, 'No');
+    const t = await turn(r, id);
+    expect(t.outcome).toBe('replied');
+    expect(t.steps.find((s) => s.kind === 'classified')?.detail).toMatchObject({ hint: 'screening' });
+    expect(t.steps.find((s) => s.kind === 'policy')?.detail).toEqual({ policy: 'auto', scenario_key: 'emergency_broken_tooth', via: 'emergency_broken_tooth' });
+    expect(offered.length).toBeGreaterThan(0);
+    expect(sentTo(r, p.phone!).filter((b) => b === EMERGENCY_911)).toEqual([]);
+
+    r.deps.chatModel = scripted({ classify: { scenario_key: null, confidence: 'low' }, loop: [() => say('See you then.')] });
+    writes(r, p.phone!, 'The first one');
+    const pick = await turn(r, id);
+    expect(pick.outcome).toBe('replied');
+    expect(sentTo(r, p.phone!).at(-1)).toBe(`You're booked for ${offered[0]!.label}.`);
+    const booked = r.mocks.store.list<Appointment>('appointment').filter((a) => a.patient_id === p.id && a.booked_by === 'assistant');
+    expect(booked.map((a) => a.type)).toEqual(['emergency']);
+    expect(listEvents(r.db, id).filter((e) => e.type === 'visit_booked').map((e) => (e.detail as { via: string }).via)).toEqual(['emergency_broken_tooth']);
+  });
+
+  it('an answer that is neither yes nor no gets the question once more; a second such answer sends the 911', async () => {
+    const r = await screeningRig();
+    const p = patient(r);
+    const id = await opened(r, p.phone!);
+    const model = scripted({ classify: PLACED });
+    r.deps.chatModel = model;
+    writes(r, p.phone!, 'Not sure');
+    const again = await turn(r, id);
+    expect(again.outcome).toBe('replied');
+    expect(sentTo(r, p.phone!).at(-1)).toBe(AGAIN);
+    expect(replySteps(again)).toEqual([{ text_key: 'screening_red_flags_again', source: 'code' }]);
+    writes(r, p.phone!, 'what do you mean?');
+    const t = await turn(r, id);
+    expect(t.outcome).toBe('handed_off');
+    expect(sentTo(r, p.phone!).at(-1)).toBe(EMERGENCY_911);
+    expect(row(r, id)).toMatchObject({ priority: 'urgent', assistant: 'paused' });
+    expect(teamOf(r, id)).toBe('clinical');
+    // Consultant consult 8: the first unclear answer is read by the classifier for its emergency flag only; the second
+    // sends the 911 with no model call.
+    expect(asked(model)).toEqual([['classify', []]]);
+  });
+
+  it('a yes to the red-flag question while paused sends the 911; while off, it hands off with no message', async () => {
+    const r = await screeningRig();
+    const paused = patient(r, 0);
+    const a = await opened(r, paused.phone!);
+    updateConversation(r.db, a, { assistant: 'paused', assistant_paused_until: new Date(clockMs + 3_600_000).toISOString() }, { kind: 'system' });
+    const model = scripted({ classify: PLACED });
+    r.deps.chatModel = model;
+    writes(r, paused.phone!, 'yes');
+    const t = await turn(r, a);
+    expect(t.outcome).toBe('handed_off');
+    expect(sentTo(r, paused.phone!).at(-1)).toBe(EMERGENCY_911);
+    expect(row(r, a)).toMatchObject({ priority: 'urgent', assistant: 'paused' });
+    expect(guardIn(t)).toEqual([{ key: 'emergency', via: 'code', lang: 'en', match: 'screening_yes' }]);
+
+    const off = patient(r, 1);
+    const b = await opened(r, off.phone!);
+    updateConversation(r.db, b, { assistant: 'off' }, { kind: 'system' });
+    r.deps.chatModel = model;
+    writes(r, off.phone!, 'yes');
+    const o = await turn(r, b);
+    expect(o.outcome).toBe('handed_off');
+    expect(sentTo(r, off.phone!)).toEqual([`${GREETING}\n\n${Q.en}`]);
+    expect(row(r, b)).toMatchObject({ priority: 'urgent', assistant: 'off' });
+    expect(teamOf(r, b)).toBe('clinical');
+    expect(notes(r, b).at(-1)).toBe(HANDOFF_NOTES.emergency_off);
+    expect(model.requests).toEqual([]);
+  });
+
+  // FD-129 C1b (consultant consult 6, ruling 2).
+  const CLINICAL_QUESTION = {
+    key: 'clinical_question',
+    title: 'Clinical question',
+    when_applies: 'The patient asks a question about their teeth, a treatment or their health that needs the clinical team.',
+    steps: '1. Hand off to the clinical team.',
+    policy: 'human',
+    team_key: 'clinical',
+  } as const;
+  const SILENT = { team: 'clinical', priority: 'normal', paused: false, message: null, via: 'card:clinical' };
+  const handoffSteps = (t: TurnResult): unknown[] => t.steps.filter((s) => s.kind === 'handoff').map((s) => s.detail);
+  const CLINICAL_HANDOFF = fixedMessage('clinical_handoff', 'en', { humanName: HUMAN });
+
+  it('while a screening is open, a clinical flag or a confident clinical_question pick hands off to Clinical with no pause and no message, and the screening goes on; a prescription flag still acts as today', async () => {
+    const r = await screeningRig();
+    upsertScenario(r.db, ScenarioInput.parse(CLINICAL_QUESTION));
+    const cases = [
+      ['flag', { ...PLACED, flags: { ...FLAGS, clinical: true } }],
+      ['pick', { scenario_key: 'clinical_question', confidence: 'high' }],
+      ['both', { scenario_key: 'clinical_question', confidence: 'high', flags: { ...FLAGS, clinical: true } }],
+    ] as const;
+    for (const [i, [name, classify]] of cases.entries()) {
+      const p = patient(r, i);
+      const id = await opened(r, p.phone!);
+      r.deps.chatModel = scripted({ classify: { ...classify, summary: 'Asks whether it is infected.' }, loop: [() => say('What happened?')] });
+      writes(r, p.phone!, 'No. Is it infected?');
+      const t = await turn(r, id);
+      expect(t.outcome, name).toBe('replied');
+      // The screening goes on: the model's next question, and no clinical message.
+      expect(sentTo(r, p.phone!), name).toEqual([`${GREETING}\n\n${Q.en}`, 'What happened?']);
+      expect(t.steps.find((s) => s.kind === 'policy')?.detail, name).toEqual({ policy: 'auto', scenario_key: 'emergency_broken_tooth', via: 'emergency_broken_tooth' });
+      // One silent hand-off to Clinical, with the screening's note: no pause, normal priority.
+      expect(handoffSteps(t), name).toEqual([SILENT]);
+      expect(row(r, id), name).toMatchObject({ assistant: 'on', priority: 'normal' });
+      expect(teamOf(r, id), name).toBe('clinical');
+      expect(notes(r, id).at(-1), name).toBe(`${HANDOFF_NOTES.clinical_screening} Asks whether it is infected.`);
+    }
+
+    // A prescription flag comes ahead of clinical, and acts as today.
+    const p = patient(r, 3);
+    const id = await opened(r, p.phone!);
+    r.deps.chatModel = scripted({ classify: { ...PLACED, flags: { ...FLAGS, prescription: true, clinical: true } } });
+    writes(r, p.phone!, 'No. Can I take ibuprofen?');
+    const t = await turn(r, id);
+    expect(t.outcome).toBe('handed_off');
+    expect(sentTo(r, p.phone!).at(-1)).toBe(fixedMessage('prescription_handoff', 'en', { humanName: HUMAN }));
+    expect(handoffSteps(t)).toEqual([expect.objectContaining({ via: 'card:prescription', paused: true })]);
+  });
+
+  it('outside an open screening (after a staff message, or 24 hours after the red-flag question) a clinical flag hands off to Clinical with its message and the pause, as today', async () => {
+    const r = await screeningRig();
+    const staffId = seedAgent(r.db, { first_name: 'Quill', last_name: 'Tester' }).id;
+    for (const [i, close] of ['staff', 'a day'].entries()) {
+      const p = patient(r, i);
+      const id = await opened(r, p.phone!);
+      if (close === 'staff') recordOutbound(r.db, id, { body: 'Hi, the front desk here. We will call you.', author: { kind: 'staff', id: staffId }, delivery: 'sent' });
+      else clockMs += 24 * 3_600_000;
+      r.deps.chatModel = scripted({ classify: { ...PLACED, flags: { ...FLAGS, clinical: true } }, loop: [() => say('What happened?')] });
+      // A no first: redFlagQuestion has no window of its own, so an unclear answer a day later is asked again (1a(c)).
+      writes(r, p.phone!, 'No. Is it infected?');
+      const t = await turn(r, id);
+      expect(t.outcome, close).toBe('handed_off');
+      expect(sentTo(r, p.phone!).at(-1), close).toBe(CLINICAL_HANDOFF);
+      expect(handoffSteps(t), close).toEqual([{ team: 'clinical', priority: 'normal', paused: true, message: 'clinical_handoff', via: 'card:clinical' }]);
+      expect(row(r, id).assistant, close).toBe('paused');
+    }
+  });
+
+  it('while a screening is open, a confident post_op_checkin pick gives way as a clinical_question pick does: the screening\'s hint places the turn, and Clinical gets one silent hand-off, with the clinical flag or without it; a confident prescription or records_request pick still acts as today; outside an open screening (after a staff message, or 24 hours after the red-flag question) the post_op_checkin pick is a Clinical draft, as today', async () => {
+    const r = await screeningRig();
+    // The seed's rows, as far as placement reads them.
+    for (const s of [
+      { key: 'post_op_checkin', title: 'Post-op check-in', when_applies: 'The patient writes after a procedure.', steps: '1. Ask how they feel.', policy: 'draft', team_key: 'clinical' },
+      { key: 'prescription', title: 'Prescription', when_applies: 'The patient asks about a prescription.', steps: '1. Hand off to the clinical team.', policy: 'human', team_key: 'clinical', holding: 'prescription_handoff' },
+      { key: 'records_request', title: 'Records or x-rays request', when_applies: 'The patient asks for their records or x-rays.', steps: '1. Ask where to send them.', policy: 'draft', team_key: 'front_office' },
+    ] as const) {
+      upsertScenario(r.db, ScenarioInput.parse(s));
+    }
+    const DRAFT_ACK = fixedText('draft_ack', 'en');
+    const SUMMARY = 'Says there is no swelling.';
+    const drafts = (id: number): MessageRow[] => listMessages(r.db, id).filter((m) => m.kind === 'draft');
+    let skip = 0;
+    /** A patient in an open screening writes "No swelling", which reads as a no; the classifier answers `classify`. */
+    const noSwelling = async (classify: Partial<Classification>, close?: 'staff' | 'a day'): Promise<{ id: number; phone: string; t: TurnResult }> => {
+      const p = patient(r, skip);
+      skip += 1;
+      const id = await opened(r, p.phone!);
+      if (close === 'staff') {
+        const staffId = seedAgent(r.db, { first_name: 'Quill', last_name: `Tester${skip}` }).id;
+        recordOutbound(r.db, id, { body: 'Hi, the front desk here. We will call you.', author: { kind: 'staff', id: staffId }, delivery: 'sent' });
+      } else if (close === 'a day') clockMs += 24 * 3_600_000;
+      r.deps.chatModel = scripted({ classify: { ...classify, summary: SUMMARY }, loop: [() => say('What happened?')] });
+      writes(r, p.phone!, 'No swelling');
+      return { id, phone: p.phone!, t: await turn(r, id) };
+    };
+
+    // Inside: the post-op pick gives way, with the clinical flag or without it.
+    const postOp = { scenario_key: 'post_op_checkin', confidence: 'high' } as const;
+    for (const [name, classify] of [
+      ['pick', postOp],
+      ['pick and flag', { ...postOp, flags: { ...FLAGS, clinical: true } }],
+    ] as const) {
+      const { id, phone, t } = await noSwelling(classify);
+      expect(t.outcome, name).toBe('replied');
+      expect(t.steps.find((s) => s.kind === 'policy')?.detail, name).toEqual({ policy: 'auto', scenario_key: 'emergency_broken_tooth', via: 'emergency_broken_tooth' });
+      expect(t.steps.find((s) => s.kind === 'classified')?.detail, name).toMatchObject({ scenario_key: 'post_op_checkin', hint: 'screening' });
+      expect(handoffSteps(t), name).toEqual([SILENT]);
+      expect(sentTo(r, phone), name).not.toContain(DRAFT_ACK);
+      expect(drafts(id), name).toEqual([]);
+      expect(row(r, id).assistant, name).toBe('on');
+      expect(notes(r, id).at(-1), name).toBe(`${HANDOFF_NOTES.clinical_screening} ${SUMMARY}`);
+    }
+
+    // Inside: other confident picks act as today, with no Clinical hand-off.
+    const rx = await noSwelling({ scenario_key: 'prescription', confidence: 'high' });
+    expect(rx.t.outcome).toBe('handed_off');
+    expect(sentTo(r, rx.phone).at(-1)).toBe(fixedMessage('prescription_handoff', 'en', { humanName: HUMAN }));
+    expect(handoffSteps(rx.t)).toEqual([expect.objectContaining({ via: 'prescription', paused: true })]);
+    const records = await noSwelling({ scenario_key: 'records_request', confidence: 'high' });
+    expect(records.t.outcome).toBe('drafted');
+    expect(sentTo(r, records.phone).at(-1)).toBe(DRAFT_ACK);
+    expect(handoffSteps(records.t)).toEqual([expect.objectContaining({ team: 'front_office', via: 'records_request' })]);
+    for (const t of [rx.t, records.t]) expect(handoffSteps(t)).not.toContainEqual(expect.objectContaining({ via: 'card:clinical' }));
+
+    // Outside an open screening: the post-op pick is a Clinical draft, as today.
+    for (const close of ['staff', 'a day'] as const) {
+      const { phone, t } = await noSwelling(postOp, close);
+      expect(t.outcome, close).toBe('drafted');
+      expect(sentTo(r, phone).at(-1), close).toBe(DRAFT_ACK);
+      expect(handoffSteps(t), close).toEqual([{ team: 'clinical', priority: 'normal', paused: false, message: 'draft_ack', via: 'post_op_checkin' }]);
+    }
+  });
+
+  it('a yes to any other question is not an emergency', async () => {
+    const r = await screeningRig();
+    const p = patient(r);
+    const id = await opened(r, p.phone!);
+    r.deps.chatModel = scripted({ classify: PLACED, loop: [() => say('Are you in any pain?')] });
+    writes(r, p.phone!, 'No');
+    await turn(r, id);
+    // The newest message to the patient is now the model's own question.
+    const model = scripted({ classify: PLACED, loop: [() => say('Thanks. Let me look for a time.')] });
+    r.deps.chatModel = model;
+    writes(r, p.phone!, 'Yes');
+    const t = await turn(r, id);
+    expect(t.outcome).toBe('replied');
+    expect(guardIn(t)).toEqual([]);
+    expect(sentTo(r, p.phone!).filter((b) => b === EMERGENCY_911)).toEqual([]);
+    expect(row(r, id)).toMatchObject({ priority: 'normal', assistant: 'on' });
+    expect(calls(model, 'loop').length).toBeGreaterThan(0);
+  });
+
+  it("inside an open screening the screening's hint stays first, and a pick of a screening offer outside an open screening places nothing", async () => {
+    const r = await screeningRig();
+    // An open offer of cleanings, then a broken tooth: the screening opens with its question.
+    const p = patient(r);
+    const visit = await offering(r, p.phone!, 'I need a cleaning', { scenario_key: 'book_visit' });
+    r.deps.chatModel = scripted({ classify: PLACED });
+    writes(r, p.phone!, 'Also, I just broke a tooth');
+    expect((await turn(r, visit.id)).outcome).toBe('replied');
+    expect(sentTo(r, p.phone!).at(-1)).toBe(Q.en);
+    // "No", then a pick of the cleaning offer: the screening's hint places the turn, ahead of the pick's.
+    writes(r, p.phone!, 'No');
+    const inside = await answers(r, visit.id, p.phone!, '1');
+    expect(pickFromOptions('1', visit.offered)).toBe(visit.offered[0]!.slot_id);
+    expect(classifiedOf(inside)).toMatchObject({ scenario_key: null, hint: 'screening' });
+    expect(policyOf(inside)).toEqual({ policy: 'auto', scenario_key: 'emergency_broken_tooth', via: 'emergency_broken_tooth' });
+
+    // The screening's own offer, picked after a staff message closed the screening: no hint places it there, where the
+    // red-flag question would go out again.
+    const q = patient(r, 1);
+    const id = await opened(r, q.phone!);
+    const reserve = await (async () => {
+      writes(r, q.phone!, 'No');
+      let offered: { slot_id: string; label: string }[] = [];
+      r.deps.chatModel = scripted({
+        classify: NOT_PLACED,
+        loop: [
+          () => call('find_slots', { type: 'emergency' }),
+          (req) => {
+            offered = optionsIn(req);
+            return say(`I have ${offered.map((o) => o.label).join(' or ')}. Which works for you?`);
+          },
+        ],
+      });
+      const t = await turn(r, id);
+      expect(policyOf(t)).toEqual({ policy: 'auto', scenario_key: 'emergency_broken_tooth', via: 'emergency_broken_tooth' });
+      expect(offered.length).toBeGreaterThan(0);
+      return offered;
+    })();
+    const staffId = seedAgent(r.db, { first_name: 'Quill', last_name: 'Tester' }).id;
+    recordOutbound(r.db, id, { body: 'Hi, the front desk here. We will call you.', author: { kind: 'staff', id: staffId }, delivery: 'sent' });
+    const outside = await answers(r, id, q.phone!, 'The first one works');
+    expect(pickFromOptions('The first one works', reserve)).toBe(reserve[0]!.slot_id);
+    expect(classifiedOf(outside)).not.toHaveProperty('hint');
+    expect(policyOf(outside)).toEqual(NO_SCENARIO);
+    expect(outside.outcome).toBe('drafted');
+    expect(sentTo(r, q.phone!).filter((b) => b === Q.en || b === `${GREETING}\n\n${Q.en}`)).toHaveLength(1);
+  });
+
+  // Consultant consult 8 (review B1): the first unclear answer is read by the classifier for its emergency flag only.
+  it('an answer to the red-flag question that is neither yes nor no, but names a red flag only the classifier reads, sends the 911', async () => {
+    const r = await screeningRig();
+    for (const [skip, lang, opener, answer, nine11] of [
+      [0, 'en', 'I broke a tooth', 'My chest hurts really bad and my left arm is numb', EMERGENCY_911],
+      [1, 'es', 'Se me rompió un diente', 'Me duele mucho el pecho y tengo el brazo izquierdo dormido', EMERGENCY_911_ES],
+    ] as const) {
+      // The code misses the answer, so only the classifier can send the 911.
+      expect(detectInbound(answer, { langs: ['en', 'es'], humanName: HUMAN }).map((h) => h.key), lang).not.toContain('emergency');
+      const p = patient(r, skip);
+      const id = await opened(r, p.phone!, lang, opener);
+      // The classifier as T1 reads it: chest pain is an emergency.
+      const model = fakeChatModel(async (req) => {
+        const kind = kindOf(req);
+        if (kind === 'classify') {
+          const user = req.messages[1]?.content ?? '';
+          return say(JSON.stringify({ scenario_key: null, confidence: 'low', language: lang, reason: 'r', flags: { ...FLAGS, emergency: /chest|pecho/i.test(user) }, summary: 'Chest pain.' }));
+        }
+        if (kind === 'check') return say(JSON.stringify(CLEAN));
+        return say('What happened?');
+      });
+      r.deps.chatModel = model;
+      writes(r, p.phone!, answer);
+      const t = await turn(r, id);
+      expect(t.outcome, lang).toBe('handed_off');
+      expect(sentTo(r, p.phone!).at(-1), lang).toBe(nine11);
+      const again = fixedText('screening_red_flags_again', lang);
+      expect(sentTo(r, p.phone!).filter((b) => b.includes(again)), lang).toEqual([]);
+      expect(asked(model), lang).toEqual([['classify', []]]);
+      expect(row(r, id), lang).toMatchObject({ priority: 'urgent', assistant: 'paused' });
+      expect(teamOf(r, id), lang).toBe('clinical');
+      expect(guardIn(t), lang).toEqual([{ key: 'emergency', via: 'flag', lang }]);
+    }
+  });
+
+  it('on an answer to the red-flag question that is neither yes nor no, only the classifier\'s emergency flag acts: with every other flag raised, the question goes out again, and nothing hands off, pauses or records an opt-out', async () => {
+    const r = await screeningRig();
+    const p = patient(r);
+    const id = await opened(r, p.phone!);
+    const flags = { ...FLAGS, person: true, complaint: true, prescription: true, clinical: true, money: true, opt_out: true };
+    const model = scripted({ classify: { flags } });
+    r.deps.chatModel = model;
+    writes(r, p.phone!, 'Not sure');
+    const t = await turn(r, id);
+    // The boundary's guards: each passes with the code alone, and fails if any other flag acts on this answer.
+    expect(t.outcome).toBe('replied');
+    expect(sentTo(r, p.phone!).at(-1)).toBe(AGAIN);
+    expect(replySteps(t)).toEqual([{ text_key: 'screening_red_flags_again', source: 'code' }]);
+    expect(handoffSteps(t)).toEqual([]);
+    expect(guardIn(t)).toEqual([]);
+    expect(row(r, id)).toMatchObject({ assistant: 'on', priority: 'normal' });
+    expect(isOptedOut(r.db, 'sms', p.phone!)).toBe(false);
+    expect(asked(model)).toEqual([['classify', []]]);
+    // The other flags are in the classification's step and act on nothing.
+    expect(t.steps.find((s) => s.kind === 'classified')?.detail).toMatchObject({ flags });
+  });
+
+  it('on an answer to the red-flag question that is neither yes nor no, a classifier that fails or hangs still sends the question again, with no fallback_ack', async () => {
+    const r = await screeningRig({ turnTimeoutMs: 300 });
+    const models: [string, FakeChatModel][] = [
+      ['rejects', fakeChatModel(() => Promise.reject(new Error('provider down')))],
+      [
+        'hangs',
+        fakeChatModel(
+          (req) =>
+            new Promise<ChatResponse>((_resolve, reject) => {
+              req.signal?.addEventListener('abort', () => reject(req.signal?.reason), { once: true });
+            }),
+        ),
+      ],
+    ];
+    const turns: TurnResult[] = [];
+    for (const [i, [name, model]] of models.entries()) {
+      const p = patient(r, i);
+      const id = await opened(r, p.phone!);
+      r.deps.chatModel = model;
+      writes(r, p.phone!, 'Not sure');
+      const t = await turn(r, id);
+      turns.push(t);
+      expect(model.requests, name).toHaveLength(1);
+      expect(t.outcome, name).toBe('replied');
+      expect(sentTo(r, p.phone!).at(-1), name).toBe(AGAIN);
+      expect(sentTo(r, p.phone!), name).not.toContain(fixedText('fallback_ack', 'en'));
+      expect(handoffSteps(t), name).toEqual([]);
+      expect(row(r, id).assistant, name).toBe('on');
+      expect(t.steps.some((s) => s.kind === 'error'), name).toBe(false);
+    }
+    // A model error is no flags inside the classifier (rule 6); the hung one ran out the turn's time.
+    expect(turns.map((t) => t.steps.find((s) => s.kind === 'classified')?.detail)).toEqual([expect.objectContaining({ flags: FLAGS }), { error: 'TurnError' }]);
+  });
+});
+
 // FD-64's follow-ups F2 and F3, and its 911 exemption: a turn on a voice thread with a live agent call, spoken
 // through a stand-in voice provider (FD-64's runner and the real provider are tested in calls/).
 describe('assistant engine on a call', () => {
@@ -2017,6 +2857,42 @@ describe('assistant engine on a call', () => {
     const second = await turn(r, id);
     expect(sentTo(r, p.phone!)).toEqual([EMERGENCY_911, EMERGENCY_911]);
     expect(second.steps.some((s) => s.kind === 'policy' && 'emergency_911' in (s.detail as object))).toBe(false);
+  });
+
+  it("on a call, an unverified caller's first name never reaches the model; a verified caller's does", async () => {
+    const r = await rig();
+    withVoice(r);
+    const tagged = (first: string): string => `<name_on_file>\n${first}\n</name_on_file>`;
+    const systemOf = (m: FakeChatModel): string => calls(m, 'loop')[0]?.messages[0]?.content ?? '';
+
+    // Caller ID links the patient, unverified: it can be spoofed, so the name stays out of the prompt.
+    const p = patient(r);
+    const model = scripted({ classify: { scenario_key: 'hours' }, loop: [() => say("We're open weekdays 7:30 AM to 4:30 PM.")] });
+    r.deps.chatModel = model;
+    const id = onCall(r, p.phone!, 'What are your hours on Friday?');
+    await turn(r, id);
+    expect(row(r, id)).toMatchObject({ patient_id: p.id, identity: 'unverified' });
+    // The data rule names the tag; no block of it is opened.
+    expect(systemOf(model)).not.toContain('<name_on_file>\n');
+    expect(systemOf(model)).not.toContain(p.first_name);
+
+    // The same caller once verify_identity has verified them: the name is in its own data block.
+    updateConversation(r.db, id, { identity: 'verified' }, { kind: 'assistant' });
+    const after = scripted({ classify: { scenario_key: 'hours' }, loop: [() => say("We're open weekdays 7:30 AM to 4:30 PM.")] });
+    r.deps.chatModel = after;
+    writes(r, p.phone!, 'And on Saturday?', 'voice');
+    await turn(r, id);
+    expect(row(r, id)).toMatchObject({ patient_id: p.id, identity: 'verified' });
+    expect(systemOf(after)).toContain(tagged(p.first_name));
+
+    // On a text channel an unverified link keeps the name, as before.
+    const q = patient(r, 1);
+    const sms = writes(r, q.phone!, 'What are your hours?');
+    updateConversation(r.db, sms, { identity: 'unverified' }, { kind: 'system' });
+    const text = scripted({ classify: { scenario_key: 'hours' }, loop: [() => say("We're open weekdays 7:30 AM to 4:30 PM.")] });
+    r.deps.chatModel = text;
+    await turn(r, sms);
+    expect(systemOf(text)).toContain(tagged(q.first_name));
   });
 
   it('a failure on a call speaks the voice fallback', async () => {

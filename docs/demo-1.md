@@ -232,14 +232,25 @@ Watch the phone's thread, the appointment book, and the staff app's **Today**.
 ### Moment 2: "I broke a tooth"
 
 1. As the second patient, send `I broke a tooth`.
-   - **Phone**: the assistant is sorry to hear it and asks what happened. It never says what is wrong.
-2. Answer each question as it comes. It asks one at a time: what happened, then pain, then swelling, then bleeding.
-   - Words such as "bleeding that won't stop", "swelling and a fever" or "I can't breathe" are an emergency. They get
-     the 911 message instead, and the conversation goes to Clinical.
-3. After the last answer, it books the doctor's emergency reserve and confirms the time.
+   - **Phone**: at once, the practice's safety question, a fixed text: facial swelling with a fever, swelling that is
+     spreading, heavy bleeding or bleeding that won't stop, or trouble breathing or swallowing? Reply YES or NO.
+2. Send `No`.
+   - A `Yes` gets the 911 message instead, and the conversation goes to Clinical as urgent, with the assistant paused.
+   - An answer that is neither yes nor no is read for any other emergency, such as chest pain or fainting, which
+     gets the 911 message. Otherwise it gets the question once more, and a second such answer is taken as a yes.
+3. Answer each question as it comes. The assistant is sorry to hear it, never says what is wrong, and asks one thing
+   at a time: what happened, then pain, then swelling, then bleeding. It may offer times before the last one.
+   - Words such as "bleeding that won't stop", "swelling and a fever" or "I can't breathe" are an emergency, in one
+     answer or spread over several. They get the 911 message, and the conversation goes to Clinical.
+   - Clinical may get the conversation as a non-urgent item while the screening goes on. An answer that reads as a
+     symptom or a clinical question reaches Clinical silently, with no pause and nothing sent to the phone ("A symptom
+     or clinical question during the broken-tooth screening …"). The patient still gets a time.
+4. It offers up to three times from the doctor's emergency reserve. Send `The first one works`: it books that time
+   and confirms it.
    - **Book**: in the mock practice, the doctor's emergency reserve starts at 11:00 AM. Shown in the morning, the first
      emergency time is 11:00 AM, so the visit goes there, in the dentist's column, as an emergency.
-   - **Today**: the booking, via *Emergency or broken tooth*.
+   - **Today**: the booking, via *Emergency or broken tooth*. If an answer reached Clinical (step 3),
+     **Needs a person** also lists the conversation for Clinical.
    - **Inbox**: the conversation has the assistant's private note of what the patient reported.
 
 ### Moment 3: "How much will the crown cost?"

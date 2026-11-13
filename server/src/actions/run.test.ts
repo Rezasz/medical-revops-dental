@@ -402,14 +402,82 @@ describe('the action catalog', () => {
       booked_by: 'assistant',
     });
 
-    // An id offered to another conversation, or expired, reads as expired.
+    // An id offered to another conversation is not this conversation's token: invalid. This one's, past its time: expired.
     const elsewhere = verified(r, { skip: 3 });
-    expect(codeOf(await run(r, elsewhere.id, 'book_slot', { slot_id: a.slot_id }))).toBe('expired');
+    expect(codeOf(await run(r, elsewhere.id, 'book_slot', { slot_id: a.slot_id }))).toBe('invalid');
     const [later] = await offers(r, id);
     clockMs += 31 * MINUTE;
     const stale = await run(r, id, 'book_slot', { slot_id: later!.slot_id });
     expect(codeOf(stale)).toBe('expired');
     expect(stale.ok ? '' : stale.hint).toBe(HINTS.expired);
+  });
+
+  it("a turn's language labels the slots whatever the patient prefers; a staff run keeps the preference", async () => {
+    const r = await rig();
+    const { p, id } = verified(r, { where: (x) => x.preferred_language === 'es' });
+    expect(p.preferred_language).toBe('es');
+    const names = await providerNames(r);
+    const labelsOf = (res: ActionResult, lang: 'en' | 'es') =>
+      valueOf<{ options: Offer[] }>(res).options.map((o) => {
+        const s = slotOf(r, id, o.slot_id);
+        return { got: o.label, want: slotLabel(s, names[s.provider_id]!, lang) };
+      });
+    // The turn is in English: the labels are English, though the patient prefers Spanish.
+    const english = labelsOf(await run(r, id, 'find_slots', { type: 'prophy' }, { lang: 'en' }), 'en');
+    expect(english.length).toBeGreaterThan(0);
+    for (const l of english) expect(l.got).toBe(l.want);
+    // No turn language: the patient's preference, for the assistant and for a staff run alike.
+    const member = seedAgent(r.db, { first_name: 'Odile', last_name: 'Marsh', email: 'odile.marsh@example.com' });
+    for (const actor of [ASSISTANT, { kind: 'staff' as const, id: member.id }]) {
+      const spanish = labelsOf(await run(r, id, 'find_slots', { type: 'prophy' }, { actor }), 'es');
+      expect(spanish.length, actor.kind).toBeGreaterThan(0);
+      for (const l of spanish) expect(l.got, actor.kind).toBe(l.want);
+      // The two languages read differently, so the checks above can tell them apart.
+      expect(spanish[0]!.got, actor.kind).not.toBe(english[0]!.got);
+    }
+    // Booking reads its label out in the turn's language too.
+    const [a] = valueOf<{ options: Offer[] }>(await run(r, id, 'find_slots', { type: 'prophy' }, { lang: 'en' })).options;
+    const sa = slotOf(r, id, a!.slot_id);
+    const booked = valueOf<{ booked: { label: string } }>(await run(r, id, 'book_slot', { slot_id: a!.slot_id }, { lang: 'en' })).booked;
+    expect(booked.label).toBe(slotLabel(sa, names[sa.provider_id]!, 'en'));
+  });
+
+  it('a slot_id that is not a token is invalid with the find_slots hint; a real token past its time is expired', async () => {
+    const r = await rig();
+    const { p, id, visit } = verified(r, { withVisit: true });
+    const [a] = await offers(r, id);
+    const SLOT_HINT = 'Pass slot_id exactly as find_slots returned it.';
+    const payload = a!.slot_id.split('.')[0]!;
+    // A label read back as an id, garbage, a forged signature, a tampered payload: invalid, naming find_slots.
+    for (const slot_id of ['Tue, Nov 17 at 9:00 AM', 'slot 2', 'bm90.YXNsb3Q', `${payload}.AAAA`, `${payload.slice(0, -2)}xx.${a!.slot_id.split('.')[1]}`]) {
+      for (const [name, input] of [
+        ['book_slot', { slot_id }],
+        ['reschedule_visit', { appointment_id: visit!.id, slot_id }],
+      ] as const) {
+        const res = await run(r, id, name, input);
+        expect(codeOf(res), `${name} ${slot_id}`).toBe('invalid');
+        const hint = res.ok ? '' : res.hint;
+        expect(hint.startsWith(HINTS.invalid), name).toBe(true);
+        expect(hint, name).toContain('slot_id');
+        expect(hint, name).toContain(SLOT_HINT);
+        // It quotes no part of the id, and names no check.
+        for (const piece of [slot_id, payload.slice(0, 12), 'Nov 17', 'signature', 'conversation']) expect(hint, `${name} ${piece}`).not.toContain(piece);
+      }
+    }
+    // Another conversation's token is not this conversation's: invalid too.
+    const elsewhere = verified(r, { where: (x) => x.id !== p.id });
+    expect(elsewhere.id).not.toBe(id);
+    expect(codeOf(await run(r, elsewhere.id, 'book_slot', { slot_id: a!.slot_id }))).toBe('invalid');
+    // This conversation's real token past its time: expired, with the expired hint.
+    clockMs += 31 * MINUTE;
+    for (const [name, input] of [
+      ['book_slot', { slot_id: a!.slot_id }],
+      ['reschedule_visit', { appointment_id: visit!.id, slot_id: a!.slot_id }],
+    ] as const) {
+      const stale = await run(r, id, name, input);
+      expect(codeOf(stale), name).toBe('expired');
+      expect(stale.ok ? '' : stale.hint, name).toBe(HINTS.expired);
+    }
   });
 
   it("reschedule, cancel and confirm touch only the linked patient's visits", async () => {
@@ -890,7 +958,7 @@ describe('the action catalog', () => {
       text: { ok: true, value: {}, say: ON_FILE_SAY },
       verify: 'ok',
       taken: 'conflict',
-      forged: 'expired',
+      forged: 'invalid',
       foreign: 'not_found',
       tier: 'identity_required',
       input: 'invalid',
@@ -975,7 +1043,7 @@ describe('the action catalog', () => {
     expect(codeOf(await go(id, 'drop_tables', {}))).toBe('invalid');
     expect(codeOf(await go(id, 'toString', {}))).toBe('invalid');
     expect(codeOf(await go(id, 'add_note', 'not an object'))).toBe('invalid');
-    expect(codeOf(await go(id, 'book_slot', { slot_id: 'bm90.YXNsb3Q' }))).toBe('expired');
+    expect(codeOf(await go(id, 'book_slot', { slot_id: 'bm90.YXNsb3Q' }))).toBe('invalid');
     expect(codeOf(await go(email, 'get_patient_overview', {}))).toBe('identity_required');
     expect(codeOf(await go(house.id, 'get_patient_overview', {}))).toBe('needs_dob');
     expect(codeOf(await go(email, 'register_new_patient', { first_name: 'Ana', last_name: 'Lund', date_of_birth: '1990-01-01' }))).toBe('not_allowed');

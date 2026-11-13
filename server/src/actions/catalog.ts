@@ -33,6 +33,8 @@ export interface ActionContext {
   approvedBy?: number;
   /** what the action runs for, already checked (run.ts): kept on its events */
   via: string | null;
+  /** the assistant turn's language (FD-129): labels follow it when set; staff runs never set it */
+  lang?: 'en' | 'es';
 }
 
 export interface ActionDef<I extends z.ZodObject = z.ZodObject, O = unknown> {

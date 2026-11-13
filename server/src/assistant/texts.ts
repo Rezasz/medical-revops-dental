@@ -5,7 +5,7 @@ import { fillTemplate } from '../lib/template.js';
 import type { GuardrailId } from './guardrails/cards.js';
 import type { Lang } from './guardrails/detect.js';
 
-export type TextKey = 'draft_ack' | 'fallback_ack' | 'media_ack' | 'booked' | 'opt_out_elsewhere';
+export type TextKey = 'draft_ack' | 'fallback_ack' | 'media_ack' | 'booked' | 'opt_out_elsewhere' | 'screening_red_flags' | 'screening_red_flags_again' | 'offers';
 
 const TEXTS: Record<TextKey, Record<Lang, string>> = {
   draft_ack: {
@@ -33,19 +33,44 @@ const TEXTS: Record<TextKey, Record<Lang, string>> = {
     en: 'Asked not to be contacted on {channel}.',
     es: 'Asked not to be contacted on {channel}.',
   },
+  // The screening's fixed red-flag question (FD-129 item 1a, PM consult 41): sent by the engine itself, its answer read
+  // in code (screening.ts), never by the model.
+  screening_red_flags: {
+    en:
+      "I'm sorry to hear that. First, to be safe: do you have any of these right now — facial swelling with a fever, " +
+      "swelling that is spreading, heavy bleeding or bleeding that won't stop, or trouble breathing or swallowing? Please reply YES or NO.",
+    es:
+      'Lamento oír eso. Primero, por seguridad: ¿tiene ahora alguno de estos síntomas — la cara hinchada con fiebre, una ' +
+      'hinchazón que se extiende, un sangrado fuerte o que no para, o dificultad para respirar o tragar? Por favor, responda SÍ o NO.',
+  },
+  screening_red_flags_again: {
+    en:
+      'To be safe, please reply YES if you have any of these right now — facial swelling with a fever, swelling that is ' +
+      "spreading, heavy bleeding or bleeding that won't stop, or trouble breathing or swallowing — or NO if you have none of them.",
+    es:
+      'Por seguridad, responda SÍ si ahora tiene alguno de estos síntomas — la cara hinchada con fiebre, una hinchazón ' +
+      'que se extiende, un sangrado fuerte o que no para, o dificultad para respirar o tragar — o NO si no tiene ninguno.',
+  },
+  // An empty final round after this turn's own find_slots offered times (FD-129 item 6): the labels, joined with "; ".
+  offers: {
+    en: 'Which of these times works for you? {list}',
+    es: '¿Cuál de estos horarios le queda mejor? {list}',
+  },
 };
 
 /**
  * The private note each hand-off leaves for staff, by card or by reason. Never the patient's words or a detector's
  * match: the classifier's summary, when there is one, follows the card's note.
  */
-export const HANDOFF_NOTES: Record<GuardrailId | 'emergency_off' | 'emergency_repeat' | 'language' | 'no_scenario' | 'blocked_reply' | 'reply_cap' | 'failed' | 'draft', string> = {
+export const HANDOFF_NOTES: Record<GuardrailId | 'clinical_screening' | 'emergency_off' | 'emergency_repeat' | 'language' | 'no_scenario' | 'blocked_reply' | 'reply_cap' | 'failed' | 'draft', string> = {
   emergency: 'Possible emergency: the patient was sent the 911 message. Please check on them now.',
   emergency_off: 'Possible emergency: the assistant is off in this conversation, so no message was sent to the patient. Please contact them now.',
   emergency_repeat: 'Possible emergency again: the 911 message went to the patient less than an hour ago, so it was not sent again. Please check on them now.',
   money: 'A money question: please follow up on prices or payment.',
   insurance: 'An insurance question.',
   clinical: 'A clinical question for the clinical team.',
+  clinical_screening:
+    'A symptom or clinical question during the broken-tooth screening: the assistant went on with the screening and sent no clinical message. Please check whether the patient needs you.',
   person_request: 'The patient asked for a person.',
   prescription: 'A prescription or medication question.',
   complaint: 'A complaint: please reach out personally.',

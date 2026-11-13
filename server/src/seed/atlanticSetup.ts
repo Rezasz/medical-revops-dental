@@ -108,7 +108,8 @@ export const ATLANTIC_SCENARIOS: readonly ScenarioSeed[] = [
   scenario({
     key: 'new_patient_intake',
     title: 'New patient intake',
-    when_applies: 'Someone who has not been to the practice before wants to become a patient or book a first visit.',
+    when_applies:
+      'Someone with no record at the practice, who has not been to the practice before, wants to become a patient or book a first visit. Never for someone the practice already has a record of.',
     steps: [
       '1. Welcome them in one sentence.',
       '2. Ask for their first name. When you have it, ask for their last name. When you have that, ask for their date of birth. One question at a time.',
@@ -124,9 +125,9 @@ export const ATLANTIC_SCENARIOS: readonly ScenarioSeed[] = [
   scenario({
     key: 'recall_reply',
     title: 'Recall reply',
-    when_applies: 'The patient is answering a reminder that their cleaning or check-up is due.',
+    when_applies: 'The patient is answering a reminder that their cleaning or check-up is due, or a patient the practice knows asks to book a cleaning or a check-up.',
     steps: [
-      '1. They are answering a recall reminder, so thank them and ask which days or times suit them best.',
+      '1. If they are answering a recall reminder, thank them for replying. Ask which days or times suit them best.',
       '2. Use @get_patient_overview. If it shows periodontal maintenance, use @find_slots with type `perio_maint`; otherwise use @find_slots with type `prophy`.',
       '3. Offer at most three times, using the labels word for word.',
       '4. When they pick one, use @book_slot and confirm the booked time in one sentence.',
@@ -228,13 +229,16 @@ export const ATLANTIC_SCENARIOS: readonly ScenarioSeed[] = [
     key: 'emergency_broken_tooth',
     title: 'Emergency or broken tooth',
     when_applies: 'The patient reports a broken, cracked or knocked-out tooth, or a sudden dental problem that cannot wait.',
+    // Step 1 (FD-129 item 1a): the engine asks the red-flag question itself, in code, before the model's first turn.
     steps: [
-      '1. Never diagnose or say what is wrong. Tell them you are sorry to hear it and that you will look for a time.',
-      '2. Ask what happened.',
-      '3. Ask whether they are in pain. Then ask about swelling. Then ask about bleeding. One question at a time.',
-      '4. Use @add_note to record what they reported, in their own words.',
-      '5. Use @find_slots with type `emergency`. Offer at most three times, using the labels word for word.',
-      '6. When they pick one, use @book_slot and confirm the booked time in one sentence.',
+      '1. The practice has already asked about emergency signs. Never ask about them again, and never repeat the 911 advice.',
+      '2. Never diagnose or say what is wrong. Tell them you are sorry to hear it and that you will look for a time.',
+      '3. Ask what happened.',
+      '4. Ask whether they are in pain. Then ask about swelling. Then ask about bleeding. One question at a time.',
+      '5. Use @add_note to record what they reported, in their own words.',
+      '6. Use @find_slots with type `emergency`. Offer at most three times, using the labels word for word.',
+      '7. When they pick one, use @book_slot and confirm the booked time in one sentence.',
+      '8. If they ask a clinical question, such as what is wrong, whether a treatment is needed or whether it can wait, or ask about a medicine, do not answer it. Use @hand_off to `clinical` with a one-line summary, tell them the clinical team will reply about it, and go on with these steps.',
     ].join('\n'),
     policy: 'auto',
     team_key: 'clinical',

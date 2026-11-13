@@ -165,4 +165,34 @@ describe('playground sessions', () => {
     for (let i = 0; i < 20; i += 1) store(id, [reply]);
     expect('offered' in subjectFor(t.db, id, ['1'])).toBe(false);
   });
+
+  it('a Playground session\'s held offer carries the scenario and via of the turn that made it', () => {
+    let ms = T0;
+    setClockForTests(() => ms);
+    const made = createSession(t.db, { staffId: null, channel: 'sms', patient_id: 'pat_a', scenario_key: null }, 0);
+    if (!('session' in made)) throw new Error('expected a session');
+    const id = made.session.id;
+    const slots = (...labels: string[]) => labels.map((label, i) => ({ slot_id: `slot_${label}_${i}`, label }));
+    const find = (options: { slot_id: string; label: string }[]): TurnStep => ({
+      at_ms: 1,
+      kind: 'action',
+      detail: { name: 'find_slots', dry_run: true, args: { type: 'prophy' }, result: { ok: true, value: { options } }, ms: 1 },
+    });
+    // The policy step runDry's runPolicy writes.
+    const placed = (scenario_key: string | null, via: string): TurnStep => ({ at_ms: 0, kind: 'policy', detail: { policy: scenario_key ? 'auto' : 'draft', scenario_key, via } });
+    const reply: TurnStep = { at_ms: 2, kind: 'reply', detail: { text: 'Which works for you?', source: 'model' } };
+    const store = (steps: TurnStep[]): string => {
+      ms += 60_000;
+      addTurn(t.db, id, { turn_id: 0, outcome: 'replied', reply: null, steps, tokens_in: null, tokens_out: null, latency_ms: 5 });
+      return new Date(ms).toISOString();
+    };
+
+    const recallAt = store([placed('recall_reply', 'wf:recall'), find(slots('Mon 9:00 AM', 'Mon 10:00 AM')), reply]);
+    store([placed('hours', 'hours'), reply]);
+    expect(subjectFor(t.db, id, ['1']).offered).toStrictEqual({ at: recallAt, options: slots('Mon 9:00 AM', 'Mon 10:00 AM'), scenario_key: 'recall_reply', via: 'wf:recall' });
+
+    // A newer offer from a turn that placed no scenario: that offer, with neither field.
+    const bareAt = store([placed(null, 'no_scenario'), find(slots('Tue 8:00 AM')), reply]);
+    expect(subjectFor(t.db, id, ['1']).offered).toStrictEqual({ at: bareAt, options: slots('Tue 8:00 AM') });
+  });
 });

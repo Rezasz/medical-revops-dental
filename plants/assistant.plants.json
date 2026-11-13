@@ -93,8 +93,85 @@
   {
     "id": "prompt-first-name-unwrapped",
     "file": "server/src/assistant/prompt.ts",
-    "find": "` First name on file:\\n${wrapData(PATIENT_TAG, p.firstName)}`",
-    "replace": "` First name on file: ${p.firstName}.`",
+    "find": "` First name on file:\\n${wrapData(NAME_TAG, p.firstName)}`",
+    "replace": "` First name on file:\\n${wrapData(PATIENT_TAG, p.firstName)}`",
     "test": "server/src/assistant/prompt.test.ts"
+  },
+  {
+    "id": "classify-emergency-sign-dropped",
+    "file": "server/src/assistant/classify.ts",
+    "find": "heavy bleeding, or bleeding that will not stop; ",
+    "replace": "",
+    "test": "server/src/assistant/classify.test.ts"
+  },
+  {
+    "id": "classify-new-patient-for-verified",
+    "file": "server/src/assistant/classify.ts",
+    "find": "  return writer?.tier === 'verified' && writer.linked ? scenarios.filter((s) => s.key !== NEW_PATIENT_INTAKE) : scenarios;\n",
+    "replace": "  return scenarios;\n",
+    "test": "server/src/assistant/classify.test.ts"
+  },
+  {
+    "id": "screening-unsure-reads-no",
+    "file": "server/src/assistant/screening.ts",
+    "find": "  if (texts.some((t) => UNSURE_RE.test(foldText(t)))) return 'unclear';\n",
+    "replace": "  if (texts.some((t) => UNSURE_RE.test(foldText(t)))) return 'no';\n",
+    "test": "server/src/assistant/screening.test.ts"
+  },
+  {
+    "id": "classify-clinical-symptom-dropped",
+    "file": "server/src/assistant/classify.ts",
+    "find": "  - clinical: a symptom, diagnosis, treatment choice or other clinical question. ",
+    "replace": "  - clinical: a diagnosis, treatment choice or other clinical question. ",
+    "test": "server/src/assistant/classify.test.ts"
+  },
+  {
+    "id": "screening-clinical-flag-dropped",
+    "file": "server/src/assistant/engine.ts",
+    "find": "      aside = await screeningClinical(t, cls);\n",
+    "replace": "      aside = true;\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "offer-hint-stale",
+    "file": "server/src/assistant/engine.ts",
+    "find": "    const offerSince = nowMs() - OFFER_TTL_MS;\n",
+    "replace": "    const offerSince = 0;\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "offer-hint-no-pick",
+    "file": "server/src/assistant/engine.ts",
+    "find": "    const picks = offer !== null && pickFromOptions(t.texts.at(-1) ?? '', offer.options) !== null;\n",
+    "replace": "    const picks = offer !== null;\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "offer-hint-before-screening",
+    "file": "server/src/assistant/engine.ts",
+    "find": "    if (pick) out.push(pick);\n",
+    "replace": "    if (pick) out.unshift(pick);\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "screening-post-op-pick-kept",
+    "file": "server/src/assistant/engine.ts",
+    "find": "const SCREENING_GIVES_WAY: ReadonlySet<string> = new Set([CLINICAL_QUESTION, POST_OP_CHECKIN]);\n",
+    "replace": "const SCREENING_GIVES_WAY: ReadonlySet<string> = new Set([CLINICAL_QUESTION]);\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "screening-any-pick-gives-way",
+    "file": "server/src/assistant/engine.ts",
+    "find": "    if (screening && cls.confidence === 'high' && cls.scenario_key !== null && SCREENING_GIVES_WAY.has(cls.scenario_key)) {\n",
+    "replace": "    if (screening && cls.confidence === 'high' && cls.scenario_key !== null) {\n",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "screening-unclear-any-flag-acts",
+    "file": "server/src/assistant/engine.ts",
+    "find": "        const flags = reading === null ? [] : flagSignals(reading, t.cards).filter((s) => s.card === 'emergency');\n",
+    "replace": "        const flags = reading === null ? [] : flagSignals(reading, t.cards);\n",
+    "test": "server/src/assistant/engine.test.ts"
   }
 ]

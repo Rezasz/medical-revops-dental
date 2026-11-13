@@ -71,8 +71,8 @@ export const GUARDRAIL_CARDS: readonly GuardrailCard[] = [
     id: 'emergency',
     title: 'Emergencies',
     rule:
-      'When a patient describes trouble breathing or swallowing, bleeding that will not stop, or facial swelling ' +
-      'with a fever, send the 911 message and alert the Clinical team at once.',
+      'When a patient describes trouble breathing or swallowing, heavy bleeding, or bleeding that will not stop, or ' +
+      'facial swelling with a fever, send the 911 message and alert the Clinical team at once.',
     detector: 'emergency',
     team: 'clinical',
     priority: 'urgent',

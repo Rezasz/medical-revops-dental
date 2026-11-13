@@ -82,6 +82,54 @@ export function lastOffer(db: Db, conversationId: number, since: IsoTime): Offer
   return [];
 }
 
+/** An offer with the scenario and via of the turn that made it (FD-129 item 10): what the pick hint names. */
+export interface PlacedOffer {
+  options: Offered[];
+  scenario_key: string;
+  via: string;
+}
+
+/**
+ * A turn's newest find_slots offer, read from the last step back as lastOffer reads it, with the scenario and via of
+ * the turn's own placement before it: the policy step runPolicy writes with a string scenario_key. Null with no offer,
+ * or when the turn placed no scenario before it.
+ */
+export function placedOffer(steps: readonly TurnStep[]): PlacedOffer | null {
+  for (let i = steps.length - 1; i >= 0; i -= 1) {
+    const options = offerIn(steps[i]);
+    if (!options) continue;
+    for (let j = i - 1; j >= 0; j -= 1) {
+      const placed = placementIn(steps[j]);
+      if (placed) return { options, ...placed };
+    }
+    return null;
+  }
+  return null;
+}
+
+/**
+ * lastOffer's offer with the placement of the turn that made it. The newest turn since `since` that holds an offer
+ * decides, and nothing older is read: its offer is the last one the patient saw.
+ */
+export function lastPlacedOffer(db: Db, conversationId: number, since: IsoTime): PlacedOffer | null {
+  const rows = db
+    .prepare('SELECT trace FROM assistant_turns WHERE conversation_id = ? AND started_at >= ? ORDER BY id DESC LIMIT 20')
+    .pluck()
+    .all(conversationId, since) as string[];
+  for (const raw of rows) {
+    const steps = parseJson<TurnStep[]>(raw, []);
+    if (steps.some((s) => offerIn(s) !== null)) return placedOffer(steps);
+  }
+  return null;
+}
+
+/** A policy step's placed scenario and via, or null when the step is anything else or placed no scenario. */
+function placementIn(step: TurnStep | undefined): { scenario_key: string; via: string } | null {
+  if (step?.kind !== 'policy') return null;
+  const d = step.detail as { scenario_key?: unknown; via?: unknown } | null;
+  return typeof d?.scenario_key === 'string' && typeof d.via === 'string' ? { scenario_key: d.scenario_key, via: d.via } : null;
+}
+
 /** A find_slots action step's options, or null when the step is anything else. */
 export function offerIn(step: TurnStep | undefined): Offered[] | null {
   if (step?.kind !== 'action') return null;
