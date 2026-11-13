@@ -1,9 +1,9 @@
 ---
 status: active
-phase: FD · M5: FD-69, FD-75, FD-71 and FD-68 build; M3a, M4 and M6: PM consult 48 judges the manual and M6's gate
-next: consult 48: moment 1 first (FD-69's F3), the manual → M3a and M4 close, M6, FD-69 Parts 2-3 and the four review briefs; M5 Part 1s → Part 2s → reviews
-tests: server 2546/2549 (3 todo) · e2e 20/20 · web 698/698 (2026-11-13, full gate 72)
-updated: 2026-11-13 12:47 +04
+phase: FD · M5: FD-69 builds (Part 2, then Part 3), FD-104 builds, FD-75 in fix round 1; M4: the night rerun runs; M3a and M6: the moment-1 rerun and M6's plants pending
+next: FD-75's re-review 1 after its fix; FD-69 Part 3 after Part 2; consult 50: FD-75's minors, FD-135's and FD-136's contracts, FD-74/76/77 briefs; M4 judged on the night rerun; the moment-1 rerun from 18:30
+tests: server 2606/2609 (3 todo) · e2e 20/20 · web 729/729 (2026-11-13, full gate 76)
+updated: 2026-11-13 15:09 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -26,41 +26,45 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`: `report.md` and `progress.md` for the implement stage, `review.md` and `review-progress.md` for
 its review.
-- **Main is green: full gate 72 passed at 12:44** on `5a95e7d`, FD-132's close, whose code tree main `29429ff` has
-  (server 2546 passed | 3 todo, tests 20, web 698; 5 min 17 s). It is the full suite under the lock on main's tree
-  after M6's last merge, which consult 47 (ruling 12) makes M6's milestone gate; consult 48 rules M6.
-- **In flight** (7 slots, at most 5 building agents, with a load gate: FD-69 and FD-75 Part 1s, FD-71, FD-68 Part 1,
-  PM consult 48; 4 building):
-  - **FD-129 · manual** (M3a, M4; gp · opus · high; detached `fd129-manual` at `4c0198e`): handed back at 12:40
-    (`manual-report.md`, saved by the orchestrator). 5 of 7 criteria met: Demo 1, 3 of 4 (moment 1 booked nothing:
-    `book_slot` answered `conflict` for a time the mock book shows free); Demo 2, 2 of 3 (no crown question: no
-    patient with a proposed crown prefers English on the seed). Real model: Part A 59 of 120 requests, Part B 47 of
-    250, all 200, no `over_budget`; logs and key scan 0 hits. Teardown checked by the orchestrator at 12:41: 3929 and
-    4929 closed, no rig process, the worktree clean (kept until consult 48 rules). Consult 48 judges it, and M3a and
-    M4 close on that.
-  - **FD-69** Part 1 of 3 (M5, SEC; gp · opus · high; `task/fd-69` in `fd-69` from `0b76694`): from 12:38 by
-    `a9140d0c2a764a916` (`brief.md` → `report-part1.md`, which the orchestrator saves; no rig). Consult 48 writes
-    Parts 2-3 and the review.
-  - **FD-75** Part 1 of 2 (M5, SEC; gp · opus · high; `task/fd-75` in `fd-75` from `0b76694`): from 12:38 by
-    `a3fd52d0ac1224adb` (`brief.md` Part 1 → `report-part1.md`; Part 2, the web and shots on 3975, 4975 and 5975, is
-    a fresh agent at its hand-back). Consult 48 writes the review.
-  - **FD-71** (M5; `implementer` · sonnet · high; `task/fd-71` in `fd-71` from `0b76694`; ports 3971, 4971, 5971):
-    one stage from 12:38 by `a0bb284e977feb80c` (`brief.md` → `report.md`), with FD-70's m1 and m9. Consult 48 writes
-    the review.
-  - **FD-68** Part 1 of 2 (M5; `implementer` · sonnet · high; `task/fd-68` in `fd-68` from `0b76694`): from 12:38 by
-    `ad81be0105f6a4958` (`brief.md` Part 1 → `report-part1.md`; Part 2, the web editor and shots on 3968, 4968 and
-    5968, is a fresh `implementer` at its hand-back). Consult 48 writes the review.
-  - Shared rules for every M5 brief: `.agents/PM/m5-common.md`; dispatch order when slots are short: FD-69, FD-75,
-    FD-71, FD-68 (consult 47).
-  - **PM consult 48** from 12:47 (gp · opus · max, `aab031c090e41c9a9`; `.agents/PM/consult-48-brief.md`): fired by
-    the manual's hand-back and FD-132's merge (consult 47, ruling 12). First `consult-48-early.md`, on moment 1's
-    refused booking, which FD-69 Part 1's F3 stops on; then the manual (M3a, M4), M6's gate, FD-69's Parts 2-3 and
-    the four review briefs, new minors' routes and the next trigger. At a usage-limit message, hold in consult 47's
-    ruling 11 order: FD-68's and FD-71's next stages, FD-75's, FD-69's, and this consult last.
-  - Watchdog `bgz25kna8` (12:28, cap 5 h: restart at 17:28): `bash .agents/watchdog.sh` wakes on a 45-minute stall of
+- **Main is green: full gate 76 passed at 15:09** on `4685578`, FD-68's close, whose code tree main `6b89f89` has
+  (server 2606 passed | 3 todo, tests 20, web 729; 5 min 41 s), the e2e clean-log fix included. M6's milestone gate
+  is full gate 72 plus every plants file, which waits for a lull (consult 48).
+- **In flight** (7 slots, at most 5 building agents, with a load gate): FD-69 Part 2, FD-104, the night rerun,
+  FD-75's fix round 1 and PM consult 50 (4 building). No close is waiting.
+  - **FD-129 · manual** (M3a, M4; its worktree, holding only installs and builds, removed at 14:59): 5 of 7 met
+    (consult 48, rulings 3-8); A3 (moment 1) and B1 (the crown question) were the product's. M3a closes on a moment-1
+    rerun on the real model (`rerun-m1-brief.md`, worktree `fd129-rerun`; gp · opus · high; budget 24 of Part A's 61
+    left; from 18:30, or earlier if a slot sits free 15 minutes). M4 closes on FD-134's merge and the night rerun
+    (`rerun-night-brief.md`, PM consult 49 at 14:58; detached `fd129-night` from main with FD-134's squash, ports
+    3931/4931; gp · opus · high; budget 100 of Part B's 203 left; judged on B1 only), dispatched at 15:02 at
+    `cdeb8fd` by `a6aea5766ccc75c28` (report `rerun-night-report.md`, saved by the orchestrator); never after 03:00
+    +04 Saturday.
+  - **FD-69** (M5, SEC; `task/fd-69` in `fd-69` from `0b76694`): Part 1 handed back at 13:36 (`report-part1.md`;
+    `ec642cd`, 12 commits, 41 files; 3a in `64dcf06`; no rig, checked). Main merged in at `7501815` (FD-132's squash
+    and docs, none of them FD-69's files; FD-71's squash not in it). Part 2 from 14:25 by `af0609affc246b5b4`: gp ·
+    opus · high on consult 48's `part2-brief.md` → `report-part2.md` (FD71: no, so the seed lines come last, or go to
+    Part 3). Part 3 (the web) and one SEC review follow. Item 11 (consultant consult 9: a refused emergency booking
+    hands off to the front office in code) relayed at 14:40; Part 2 grows by about 30-40 minutes.
+  - **FD-75** (M5, SEC; `task/fd-75` in `fd-75` from `0b76694`): Part 1 `71e6803`, Part 2 `5d587e3`; main merged in
+    at `1384d24`. SEC review (`a41a6d223d497cb2b`, 90K at hand-back) CHANGES REQUIRED at 15:07 (`review.md`). B1: no
+    test pins the review excerpt's `wrapData`; the held-out p5 was missed (plants 4 of 5); the reviewer saved a ready
+    test. Minors m1-m10 go to PM consult 50. Fix round 1 of at most 2 from 15:09: a fresh gp · opus · high
+    (`fix-1-brief.md` → `fix-1-report.md`), with B1's test and consult 49's ruling 2 (the 30-day count takes
+    'reserved'). Then re-review 1 by resuming the reviewer. Plan amendment 6 (FD-75 as built) lands with its squash.
+  - **FD-104** (std; `task/fd-104` in `fd-104` from `f417246`): implement from 14:57 (implementer · sonnet · high,
+    `ae61a47b03ca95759`; PM consult 49's `brief.md` → `report.md`), one stage: the server, the web and the shots.
+    FD-78's demo label waits for FD-78 (ruling 1), and 'lifecycle' joins the reserved workflow keys. Then one review
+    (reviewer · sonnet · high).
+  - Shared rules for every M5 brief: `.agents/PM/m5-common.md`. Slot order (consult 48): FD-69 Part 2, FD-75 Part 2,
+    FD-134, FD-104 after FD-71's merge, then the moment-1 rerun from 18:30.
+  - **PM consult 50** from 15:09 (gp · opus · max; `.agents/PM/consult-50-brief.md`), on FD-75's verdict: FD-75's m3
+    and m4 first (into the running round or later), then its other minors, FD-135's and FD-136's contracts (before
+    FD-69 merges), and the briefs for FD-74, FD-76 and FD-77 (which start when FD-75 merges). PM consult 49
+    (14:28-15:03) is in `consult-49.md`; its plan amendments are `91fccae`.
+  - Watchdog `brl3e51fr` (14:26, cap 5 h: restart at 19:26): `bash .agents/watchdog.sh` wakes on a 45-minute stall of
     a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
-- PM consults 1–47 (each fresh, on its charter `.agents/PM/charter.md`): `.agents/PM/consult-N.md`. Plan amendments:
+- PM consults 1–49 (each fresh, on its charter `.agents/PM/charter.md`): `.agents/PM/consult-N.md`. Plan amendments:
   `git log --oneline -- docs/superpowers/plans/`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling
   10), the orchestrator's gates included.
@@ -69,7 +73,9 @@ its review.
   the archive's "Moved" sections.
   - 2026-11-13, each on its close gate, which stands as that full gate (earlier: archive, "Moved 2026-11-13 11:47"):
     FD-129 `9704e00` (11:24; 69), FD-70 `1b791bb` (12:31; 70), FD-67 `0b76694` (12:38; 71), FD-132 `29429ff` (12:45;
-    72).
+    72), FD-71 `9c9903f` (14:36; 73), FD-103 `f417246` (14:54; 74), FD-134 `1851220` (15:01; 75), FD-68 `6b89f89`
+    (15:09; 76); the e2e clean-log fix `cdeb8fd` (15:02; no task; PM consult 49, ruling 1; its review
+    `.agents/e2e-clean-log/review.md`).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -203,16 +209,19 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-65 | Calls page and mobile call sheet | done | 2026-11-13 07:51 | 2026-11-13 08:57 |
 | FD-66 | Recall call steps through the voice provider | done | 2026-11-13 07:51 | 2026-11-13 09:14 |
 | FD-67 | Hosted website: pages, sections, public rendering, chat bubble | done | 2026-11-13 10:19 | 2026-11-13 12:38 |
-| FD-68 | Website editor with AI rewrite | active | 2026-11-13 12:38 | |
+| FD-68 | Website editor with AI rewrite | done | 2026-11-13 12:38 | 2026-11-13 15:09 |
 | FD-69 | Online booking (10-minute hold, reply YES), forms, embed, live-chat triggers | active | 2026-11-13 12:38 | |
 | FD-70 | Mock review platforms; reputation feed with drafted replies | done | 2026-11-13 10:19 | 2026-11-13 12:31 |
-| FD-71 | Review requests (no gating) and platforms | active | 2026-11-13 12:38 | |
+| FD-71 | Review requests (no gating) and platforms | done | 2026-11-13 12:38 | 2026-11-13 14:36 |
 | FD-72 | Campaigns: SMS view and live chat | todo | | |
 | FD-73 | Mock ads; paid ads, speed-to-lead and attribution | todo | | |
 | FD-74 | Mock visibility; SEO·GEO·AEO·AIO | todo | | |
-| FD-75 | Content library, generation and approval | active | 2026-11-13 12:38 | |
+| FD-75 | Content library, generation and approval | fix | 2026-11-13 12:38 | |
 | FD-76 | Content calendar and automations | todo | | |
 | FD-77 | Mock social; connected accounts; comments and DMs to the inbox | todo | | |
+| FD-134 | A crown candidate on every demo date (PM consult 48) | done | 2026-11-13 13:41 | 2026-11-13 15:01 |
+| FD-135 | Picks: reschedule with no visit gives way; ordinals follow the order shown | todo | | |
+| FD-136 | Emergency with no time left; a refused completion goes back to the model | todo | | |
 | FD-78 | Demo history generator: conversations, calls, workflows | todo | | |
 | FD-102 | Demo history for Growth: website, ads, reputation, content | todo | | |
 | FD-79 | Reports: live operations | todo | | |
@@ -221,8 +230,8 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-82 | Help centre | todo | | |
 | FD-83 | Integrations screen; LLM keys in the store | todo | | |
 | FD-84 | Satisfaction survey after resolution | todo | | |
-| FD-103 | Hand-logged staff calls | todo | | |
-| FD-104 | Patient lifecycle map | todo | | |
+| FD-103 | Hand-logged staff calls | done | 2026-11-13 13:19 | 2026-11-13 14:54 |
+| FD-104 | Patient lifecycle map | active | 2026-11-13 14:57 | |
 | FD-105 | Model comparison over a test suite | todo | | |
 | FD-85 | Mobile polish: bottom bar, sheets, More, quick actions | todo | | |
 | FD-86 | Dark-mode audit and visual QA | todo | | |
@@ -236,45 +245,42 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 
 ## Needs you
 - [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and
-  mocks). Not needed until the first deploy; the user (2026-11-13 03:24): the domain later. (PM consult 44: the
-  website also needs its own host name, `SITE_HOST`, with DNS and TLS; locally `site.localhost` works with no setup.)
-- [ ] 2026-11-13 · The model, decided by consultant consult 5: keep `google/gemini-3.1-flash-lite` on DeepInfra
-  through FD-129 · manual. All 98 real-model requests returned 200, every failure was a product or night-script
-  defect, and it needs no new account or spend. Yours to reverse: name another model or provider. It comes back to
-  you, with evidence, if the probe or the rerun shows the model itself missing a red flag or looping
-  (`.agents/consultant/consult-5.md`).
-- [ ] 2026-11-13 · The emergency flag, decided by consultant consult 5 (patient safety): the narrowing is ratified
-  with amendments. A broken, chipped or cracked tooth, a toothache, or a lost filling or crown, with no red flag, goes
-  to the screening and the reserve, not to the 911. Every other medical emergency stays flagged. FD-129 first makes
-  the screening ask about fever, breathing and swallowing, and send the 911 on a yes. Only patients with no red flag
-  stop getting the 911. Yours to reverse: "use the PM's wording", "drop 1a" or "keep the old flag"
-  (`.agents/consultant/consult-5.md`).
-- [ ] 2026-11-13 · The clinical flag beside the broken-tooth screening (C1), decided by consultant consult 6
-  (patient safety): both parts amended. The classifier stops flagging a broken, chipped or cracked tooth, a toothache,
-  or a lost filling or crown reported with no clinical question, and still flags every other symptom. Inside an open
-  screening a clinical flag no longer stops it: Clinical still gets the conversation, as a hand-off with no pause and
-  no message, and the screening goes on to the same-day reserve; its steps tell the assistant to hand any clinical or
-  medicine question to Clinical. Every red flag still gets the 911. Yours to reverse: "C1 as the PM wrote it",
-  "C1a only", "C1b only" or "neither" (`.agents/consultant/consult-6.md`).
+  mocks; the website also needs its own host name, `SITE_HOST`, with DNS and TLS). Not needed until the first deploy;
+  the user (2026-11-13 03:24): the domain later.
+- [ ] 2026-11-13 · The model, decided by consultant consult 5: keep `google/gemini-3.1-flash-lite` on DeepInfra.
+  Every real-model failure so far was the product's or the night script's (consult 9: the manual's too), though one
+  recall reply booked on two earlier nights and not on the manual's. Yours to reverse: name another model or provider
+  (`.agents/consultant/consult-5.md`, `consult-9.md`).
+- [ ] 2026-11-13 · The emergency flag, decided by consultant consult 5 (patient safety): a broken, chipped or cracked
+  tooth, a toothache, or a lost filling or crown, with no red flag, goes to the screening and the reserve, not the
+  911. The screening asks about fever, breathing and swallowing, and sends the 911 on a yes. Yours to reverse: "use
+  the PM's wording", "drop 1a" or "keep the old flag" (`.agents/consultant/consult-5.md`).
+- [ ] 2026-11-13 · The clinical flag beside the broken-tooth screening (C1), decided by consultant consult 6 (patient
+  safety): such a tooth reported with no clinical question is not flagged clinical, and inside an open screening a
+  clinical flag hands Clinical the conversation without stopping the screening. Every red flag still gets the 911.
+  Yours to reverse: "C1 as the PM wrote it", "C1a only", "C1b only" or "neither" (`.agents/consultant/consult-6.md`).
 - [ ] 2026-11-13 · Add a dev-only DOM test environment to `web` (jsdom or happy-dom, with @testing-library/react;
   fetched once from the registry, since installs run offline), so that a component's fetches can be unit-tested?
   (recommendation: yes, after M6, in its own chore task; FD-65's single fetch is its first test)
 - [ ] 2026-11-13 · The post-op pick inside the broken-tooth screening, decided by consultant consult 7 (patient
-  safety): inside an open screening, an answer the classifier confidently reads as a post-op check-in ("No
-  swelling", "No bleeding" on the real model) now stays in the screening, as a clinical question already does
-  (consult 6). Clinical still gets the conversation, as a hand-off with no pause and no message, and the patient is
-  no longer told "a team member will reply" in the middle of the screening. Every other pick, every red flag's 911,
-  and everything outside the screening's day are unchanged. The trade: a real post-op message within a day of the
-  screening's question gets the screening's reply, not a Clinical draft. Yours to reverse: "as built"
-  (`.agents/consultant/consult-7.md`).
-- [ ] 2026-11-13 · An unclear answer to the broken-tooth screening's red-flag question, decided by consultant
-  consult 8 (patient safety; FD-129 review B1): before the question is asked again, the classifier now reads that
-  answer for an emergency, as it already does behind a money or person card. A red flag that only the classifier
-  knows (chest pain, a severe allergic reaction, fainting, a seizure) now gets the 911, Clinical urgent and a pause on
-  the message that names it; as built, it got no 911 at all if the patient then answered "No". An answer with no red
-  flag is asked again as before, a second unclear answer still sends the 911, and nothing else changes. The cost: one
-  model call before each re-ask (at most 1.8 s on earlier real-model runs; the turn's limit is 60 s), and a possible
-  needless 911 when the model over-reads an answer. Yours to reverse: "as built" (`.agents/consultant/consult-8.md`).
+  safety): an answer read as a post-op check-in ("No swelling") inside an open screening stays in the screening, and
+  Clinical gets the conversation as a hand-off with no pause. The trade: a real post-op message that day gets the
+  screening's reply, not a Clinical draft. Yours to reverse: "as built" (`.agents/consultant/consult-7.md`).
+- [ ] 2026-11-13 · An unclear answer to the screening's red-flag question, decided by consultant consult 8 (patient
+  safety): the classifier reads it for an emergency before the question is asked again, so a red flag only it knows
+  (chest pain, fainting) gets the 911, Clinical urgent and a pause. The cost: one model call before each re-ask (at
+  most 1.8 s) and a possible needless 911. Yours to reverse: "as built" (`.agents/consultant/consult-8.md`).
+- [ ] 2026-11-13 · The manual's model behaviours, decided by consultant consult 9: yes to both, std tasks after FD-69
+  merges. A recall "yes" read as reschedule, with no visit to move, goes to the thread's booking scenario and books;
+  "the first one" means the first time the patient saw, else the code books nothing. Yours to reverse: "as built"
+  (`.agents/consultant/consult-9.md`).
+- [ ] 2026-11-13 · A refused emergency booking, decided by consultant consult 9 (patient safety): when Dentrix will
+  not book a broken-tooth patient, the code hands off to the Front Office at high, not to Clinical: the spec's
+  no-time route, a 15-minute clock instead of 30, and the team that can fix the record. Yours to reverse: "item 11 as
+  the PM wrote it" (`.agents/consultant/consult-9.md`).
+- [ ] 2026-11-13 · A routine booking Dentrix refuses (a cleaning, not an emergency): should the code also hand it to
+  the Front Office at normal priority, as it now does for emergencies? PM: not now. FD-136 shows the refusal to the
+  model, which then hands off as told. Say yes to add it to FD-136 (`.agents/PM/consult-49.md` §2.9).
 
 ## Decisions
 - Moved to `docs/handoff-archive.md`, newest first, each under a "Moved <time>" heading (`grep -n '^## Moved'`),
@@ -293,3 +299,12 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   round; the domain later; more agents by the system's capacity and load. Ruled: 7 slots, at most 5 building; no
   building dispatch above a 5-minute load of 12; one slot fewer after two load-forced gate re-runs in an hour; 5
   slots at the first usage-limit message (full line: archive, "Moved 2026-11-13 05:52").
+- 2026-11-13 14:46 · Consultant consult 9 (`.agents/consultant/consult-9.md`): a refused emergency booking hands off
+  in code to the Front Office at the scenario's priority (FD-69 Part 2 item 11, amended from Clinical). The manual's
+  model behaviours: yes to both hardenings, std tasks after FD-69 (a reschedule pick with no visit to move gives way
+  to a booking hint; an ordinal follows the order shown). The model item stands.
+- 2026-11-13 15:03 · PM consult 49 (`.agents/PM/consult-49.md`): demo1's clean-log check skips texts under 8
+  characters (a test-only fix, reviewed). Every check and review runs the root scans (m5-common §6). Briefs: FD-75's
+  SEC review, FD-104 (FD-78 adds the demo label later; the map opens Workflows), FD-69 Part 3, and the night rerun
+  (B1; 100 of 203). Consult 9's 2a and 2b become FD-135. FD-136 handles an emergency with no time left and a refused
+  completion. FD-103's m1 is kept.

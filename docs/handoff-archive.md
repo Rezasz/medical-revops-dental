@@ -121,6 +121,113 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-13 15:09 (from HANDOFF: closed in-flight notes)
+- **FD-68** (M5; `task/fd-68` in `fd-68`): review APPROVED at 13:35. Its first close gate, at `27868c5`, was red on
+  the web's brand scan: five Part 2b colour literals (`close-gate-1.log`). Fix 1 `fc4b801` (14:47, `fix-1-report.md`)
+  picks the text colour as the keyword black or white. Re-review 1 APPROVED at 14:50 (`rereview-1.md`): 2 of 3 plants
+  caught, and the third, the tie flip, is an equivalent mutant over all 2^24 colours; m1 minor. Second close: main
+  merged in at `4685578` (FD-103's audit lines first; the merge's lines in FD-68's files are exactly main's
+  additions). Close gate from 15:03 as full gate 76 (`close-gate.log`), then the squash.
+
+## Moved 2026-11-13 15:05 (from HANDOFF: closed in-flight notes)
+- **PM consult 49** from 14:29 (gp · opus · max, `a85e21e41de59f710`; `.agents/PM/consult-49-brief.md`). Written:
+  FD-75's SEC review brief (14:42), m5-common §6's scan lists (14:47: the server's root tests and the web's four
+  scans), FD-104's brief (14:53), FD-69 Part 3's (14:56; dispatched after Part 2, with main merged in first). Ruled
+  at 14:48: the e2e fix (above). Next: the night rerun's brief, FD-69's SEC review's after Part 3, and the routes of
+  the minors and of consultant consult 9's Q2a, Q2b and three notes.
+
+## Moved 2026-11-13 15:02 (from HANDOFF: closed in-flight notes)
+- **FD-134** (M5, std; `task/fd-134` in `fd-134` from `772adbe`): `0b06b75`; review APPROVED at 14:37 (`review.md`;
+  m2: its two date tests took 12-13 s at load 12, against vitest's 15 s timeout). Close: main merged in at `506bf80`
+  (no FD-134 file changed). Close gate from 14:55 as full gate 75, started at a 5-minute load of 10 or less for m2;
+  then the squash.
+- **e2e clean-log fix** (PM consult 49, ruling 1 at 14:48; no task): `2aaa019` on `fix/e2e-clean-log` in `e2e-fix`,
+  from `9c9903f`. Demo 1's clean-log check leaves texts under 8 characters out, as demo 2's does, so a patient's "No"
+  no longer matches inside random ids (FD-71's false red). Review APPROVED at 14:55 (gp · opus · high;
+  `.agents/e2e-clean-log/review.md`): its plant, an inbound body in the webhook's log line, was caught (5 texts
+  matched), and demo 1 passed 6 of 6. Next: cherry-pick it onto main after FD-134's squash, then remove its worktree
+  and branch.
+
+## Moved 2026-11-13 14:57 (from HANDOFF: its Needs-you items before they were shortened, all still open there; closed
+notes and decisions)
+Needs you, as it stood at 14:55:
+- [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and
+  mocks). Not needed until the first deploy; the user (2026-11-13 03:24): the domain later. (PM consult 44: the
+  website also needs its own host name, `SITE_HOST`, with DNS and TLS; locally `site.localhost` works with no setup.)
+- [ ] 2026-11-13 · The model, decided by consultant consult 5: keep `google/gemini-3.1-flash-lite` on DeepInfra
+  through FD-129 · manual. All 98 real-model requests returned 200, every failure was a product or night-script
+  defect, and it needs no new account or spend. Yours to reverse: name another model or provider. It comes back to
+  you, with evidence, if the probe or the rerun shows the model itself missing a red flag or looping
+  (`.agents/consultant/consult-5.md`).
+- [ ] 2026-11-13 · The emergency flag, decided by consultant consult 5 (patient safety): the narrowing is ratified
+  with amendments. A broken, chipped or cracked tooth, a toothache, or a lost filling or crown, with no red flag, goes
+  to the screening and the reserve, not to the 911. Every other medical emergency stays flagged. FD-129 first makes
+  the screening ask about fever, breathing and swallowing, and send the 911 on a yes. Only patients with no red flag
+  stop getting the 911. Yours to reverse: "use the PM's wording", "drop 1a" or "keep the old flag"
+  (`.agents/consultant/consult-5.md`).
+- [ ] 2026-11-13 · The clinical flag beside the broken-tooth screening (C1), decided by consultant consult 6
+  (patient safety): both parts amended. The classifier stops flagging a broken, chipped or cracked tooth, a toothache,
+  or a lost filling or crown reported with no clinical question, and still flags every other symptom. Inside an open
+  screening a clinical flag no longer stops it: Clinical still gets the conversation, as a hand-off with no pause and
+  no message, and the screening goes on to the same-day reserve; its steps tell the assistant to hand any clinical or
+  medicine question to Clinical. Every red flag still gets the 911. Yours to reverse: "C1 as the PM wrote it",
+  "C1a only", "C1b only" or "neither" (`.agents/consultant/consult-6.md`).
+- [ ] 2026-11-13 · Add a dev-only DOM test environment to `web` (jsdom or happy-dom, with @testing-library/react;
+  fetched once from the registry, since installs run offline), so that a component's fetches can be unit-tested?
+  (recommendation: yes, after M6, in its own chore task; FD-65's single fetch is its first test)
+- [ ] 2026-11-13 · The post-op pick inside the broken-tooth screening, decided by consultant consult 7 (patient
+  safety): inside an open screening, an answer the classifier confidently reads as a post-op check-in ("No
+  swelling", "No bleeding" on the real model) now stays in the screening, as a clinical question already does
+  (consult 6). Clinical still gets the conversation, as a hand-off with no pause and no message, and the patient is
+  no longer told "a team member will reply" in the middle of the screening. Every other pick, every red flag's 911,
+  and everything outside the screening's day are unchanged. The trade: a real post-op message within a day of the
+  screening's question gets the screening's reply, not a Clinical draft. Yours to reverse: "as built"
+  (`.agents/consultant/consult-7.md`).
+- [ ] 2026-11-13 · An unclear answer to the broken-tooth screening's red-flag question, decided by consultant
+  consult 8 (patient safety; FD-129 review B1): before the question is asked again, the classifier now reads that
+  answer for an emergency, as it already does behind a money or person card. A red flag that only the classifier
+  knows (chest pain, a severe allergic reaction, fainting, a seizure) now gets the 911, Clinical urgent and a pause on
+  the message that names it; as built, it got no 911 at all if the patient then answered "No". An answer with no red
+  flag is asked again as before, a second unclear answer still sends the 911, and nothing else changes. The cost: one
+  model call before each re-ask (at most 1.8 s on earlier real-model runs; the turn's limit is 60 s), and a possible
+  needless 911 when the model over-reads an answer. Yours to reverse: "as built" (`.agents/consultant/consult-8.md`).
+- [ ] 2026-11-13 · The manual's model behaviours: harden the product so a recall "yes" read as reschedule (no visit
+  to move) books, and "the first one" means the first time the patient saw? (recommendation: yes to both, std tasks
+  after FD-69's merge; `.agents/PM/consult-48.md` §6). Consultant consult 9 rules it while you are away.
+
+In flight, closed:
+- **At 13:47 an API 403** (Cloudflare "Attention Required", `authentication_failed`, "Please run /login") stopped all
+  three running agents. The session sat idle to 14:24; each was resumed by message at 14:25.
+- **PM consult 48** (12:47-13:40): `consult-48.md`. Its plan amendments are `044988f` and its runbook lines
+  `772adbe`. M6 needs every plants file run (538 in 22) at the first lull with at most 2 building and the 5-minute
+  load under 6, or with M5's own plants run; until then M6 reads "gate 72 passed; plants pending".
+- **Consultant consult 9** from 14:29 (gp · opus · max, `a595b05c01fcea9d2`;
+  `.agents/consultant/consult-9-brief.md`): consult 48's §6. (1) Patient safety: a refused emergency booking hands
+  off in code, to the scenario's team (item 11 for FD-69 Part 2, which waits for it). (2) The manual's model
+  behaviours a and b, for the user. Question 1 ruled at 14:39: yes, amended (Decisions); question 2 next.
+- **FD-103** (M7, std; `task/fd-103` in `fd-103` from `1b2a68d`): `e4995f7`; review APPROVED at 14:27 (`review.md`; 3
+  of 3 plants; m1-m7 to consult 49). Close: main merged in at `b22b360` (FD-71's lines first in the audit lists; the
+  merge's lines in FD-103's files are exactly main's additions; the root web scans pass at its tip). Close gate from
+  14:46 as full gate 74 (`close-gate.sh` → `close-gate.log`), then the squash.
+- **FD-129 · manual** (M3a, M4; detached `fd129-manual` at `4c0198e`, kept until the rerun's brief is read): judged
+  by consult 48 at 13:41 (`consult-48.md`, rulings 3-8): 5 of 7 (A1, A2, A4, B2, B3); A3 (moment 1) and B1 (the crown
+  question) are the product's. M3a closes on a moment-1 rerun on the real model with an active patient
+  (`rerun-m1-brief.md`; gp · opus · high; budget 24 of Part A's 61 left; from 18:30 +04, Phoenix's 7:30, or earlier
+  if a slot sits free 15 minutes with nothing else ready). M4 closes on FD-134's merge and a night rerun judged on B1
+  (within Part B's 203 left). Its runbook lines are `772adbe`; both "With the real model" parts wait for their
+  reruns.
+
+Decisions, superseded by consult 9's 14:46 line in HANDOFF:
+- 2026-11-13 13:40 · PM consult 48 (`.agents/PM/consult-48.md`): moment 1 was the product's (Dentrix refused an
+  inactive patient; FD-69 3a); FD-68's `low_contrast` withdrawn. The manual met 5 of 7: M3a closes on a moment-1
+  rerun (budget 24, from 18:30), M4 on FD-134 and a night rerun. M6 needs every plants file (first lull, or M5's
+  run). Briefs: FD-71's and FD-68's reviews, FD-103, FD-69 Part 2, FD-134, the rerun. Model behaviours go to the
+  consultant.
+- 2026-11-13 14:39 · Consultant consult 9, question 1 (patient safety; `.agents/consultant/consult-9.md`): yes,
+  amended. An emergency booking the practice system refuses hands off in code, to front_office at the scenario's own
+  priority (high), once per turn and after the reply settles, with `HANDOFF_NOTES.not_bookable`; a hand_off the model
+  made does not cancel it. It is FD-69 Part 2's item 11, relayed word for word at 14:40.
+
 ## Moved 2026-11-13 12:49
 - Follow-ups, closed: For PM consult 47 to route: FD-70 review 1's minors m1-m10 (`.agents/FD-70/review.md`; m2
   conflicts with FD-58's pin in `engines.test.ts`, m3 and m4 are FD-27's); FD-67 review 1's m2 and m4-m10
