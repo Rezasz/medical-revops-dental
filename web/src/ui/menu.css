@@ -1,0 +1,51 @@
+/* The Menu primitive (plan FD-68): a button and a short list under it. Colours from the tokens, so light and dark follow. */
+.menu {
+  position: relative;
+  display: inline-flex;
+}
+.menu__trigger {
+  gap: 6px;
+}
+.menu__list {
+  position: absolute;
+  top: calc(100% + 4px);
+  z-index: 30;
+  min-width: 100%;
+  width: max-content;
+  max-width: 280px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.menu__list--start {
+  left: 0;
+}
+.menu__list--end {
+  right: 0;
+}
+.menu__item {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+.menu__item:hover:not(:disabled),
+.menu__item:focus-visible {
+  background: var(--accent-50);
+  color: var(--accent-text);
+  outline: none;
+}
+.menu__item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

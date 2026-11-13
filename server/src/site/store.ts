@@ -146,6 +146,13 @@ export function seedSiteTheme(db: Db, t: SiteTheme): boolean {
   return db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING').run(THEME_KEY, JSON.stringify(checked)).changes === 1;
 }
 
+/** Parses with the theme schema and saves it (the editor's Site look); throws on a theme the schema refuses. */
+export function saveSiteTheme(db: Db, t: SiteTheme): SiteTheme {
+  const checked = SiteThemeSchema.parse(t);
+  db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').run(THEME_KEY, JSON.stringify(checked));
+  return checked;
+}
+
 // ───────────── days, salt and marks ─────────────
 
 export const practiceDay = (at: Date): LocalDate => localParts(at, PRACTICE_TIME_ZONE).date;
@@ -309,13 +316,17 @@ export function siteStats(db: Db, at: Date): SiteStats {
   };
 }
 
-/** The staff list: each page that is not archived, its state, who published it, and its 30 days. */
+/**
+ * The staff list: each page that is not archived, its state, who published it, and its 30 days. A published page reads
+ * draft_changes only when its stored draft differs from its stored published content; the version numbers (which only
+ * ever move forward, on Discard and Restore too) do not decide it.
+ */
 export function pageSummaries(db: Db, at: Date): SitePageSummary[] {
   const today = practiceDay(at);
   const from = windowStart(at);
   const rows = db
     .prepare(
-      `SELECT p.id, p.key, p.path, p.nav_label, p.in_nav, p.draft_version, p.published_version, p.published_at, p.published IS NOT NULL AS has_published,
+      `SELECT p.id, p.key, p.path, p.nav_label, p.in_nav, p.draft_version, p.published_version, p.published_at, p.published IS NOT NULL AS has_published, p.draft IS NOT p.published AS draft_differs,
               CASE WHEN a.id IS NULL THEN NULL ELSE trim(a.first_name || ' ' || a.last_name) END AS published_by,
               coalesce(sum(d.views), 0) AS views, coalesce(sum(d.visitors), 0) AS visitors,
               coalesce(sum(d.chats), 0) + coalesce(sum(d.bookings), 0) + coalesce(sum(d.forms), 0) AS conversions
@@ -336,6 +347,7 @@ export function pageSummaries(db: Db, at: Date): SitePageSummary[] {
     published_version: number | null;
     published_at: string | null;
     has_published: number;
+    draft_differs: number;
     published_by: string | null;
     views: number;
     visitors: number;
@@ -349,7 +361,7 @@ export function pageSummaries(db: Db, at: Date): SitePageSummary[] {
       path: r.path,
       nav_label: r.nav_label,
       in_nav: r.in_nav === 1,
-      state: !published ? 'unpublished' : r.draft_version > (r.published_version as number) ? 'draft_changes' : 'published',
+      state: !published ? 'unpublished' : r.draft_differs === 1 ? 'draft_changes' : 'published',
       published_at: published ? r.published_at : null,
       published_by: published && r.published_by ? r.published_by : null,
       views_30d: r.views,

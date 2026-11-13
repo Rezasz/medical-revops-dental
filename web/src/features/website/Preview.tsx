@@ -29,8 +29,21 @@ function useBoxSize(): [RefObject<HTMLDivElement | null>, { w: number; h: number
  * A page in a browser frame (plan FD-67): the staff preview route in a sandboxed `<iframe>`, laid out 1200 px wide and
  * scaled to fit, or 390 px wide for Mobile. The address bar is text: nothing here loads the live site.
  */
-export function Preview({ page, host, initialMode = 'desktop' }: { page: SitePageSummary; host: string | null; initialMode?: PreviewMode }) {
-  const [mode, setMode] = useState<PreviewMode>(initialMode);
+export function Preview({ page, host, initialMode = 'desktop', mode: controlled, onModeChange, rev = 0, bare }: {
+  page: SitePageSummary;
+  host: string | null;
+  initialMode?: PreviewMode;
+  /** the editor drives the width from its own header (plan FD-68); without it the preview keeps its own switch */
+  mode?: PreviewMode;
+  onModeChange?: (m: PreviewMode) => void;
+  /** a number that changes after each save: the frame loads the draft again */
+  rev?: number | string;
+  /** no card, title or switch: the editor draws them */
+  bare?: boolean;
+}) {
+  const [own, setOwn] = useState<PreviewMode>(initialMode);
+  const mode = controlled ?? own;
+  const setMode = (m: PreviewMode) => (onModeChange ?? setOwn)(m);
   const [box, size] = useBoxSize();
   const frame = previewFrame(page, mode);
   const scale = fitScale(size.w, frame.width);
@@ -38,14 +51,16 @@ export function Preview({ page, host, initialMode = 'desktop' }: { page: SitePag
   const height = size.h > 0 ? Math.round(size.h / scale) : undefined;
 
   return (
-    <section className="website-preview" aria-label={`Preview of ${page.nav_label}`}>
-      <div className="website-preview__bar">
-        <div className="website-preview__text">
-          <h2 className="website-preview__title">Preview · {page.nav_label}</h2>
-          <span className="muted small">{publishedLine(page, serverNowMs())}</span>
+    <section className={`website-preview ${bare ? 'website-preview--bare' : ''}`} aria-label={`Preview of ${page.nav_label}`}>
+      {!bare && (
+        <div className="website-preview__bar">
+          <div className="website-preview__text">
+            <h2 className="website-preview__title">Preview · {page.nav_label}</h2>
+            <span className="muted small">{publishedLine(page, serverNowMs())}</span>
+          </div>
+          <Segmented label="Preview width" value={mode} onChange={setMode} options={MODES} />
         </div>
-        <Segmented label="Preview width" value={mode} onChange={setMode} options={MODES} />
-      </div>
+      )}
       <div className={`website-browser website-browser--${mode}`}>
         <div className="website-browser__chrome" aria-hidden>
           <span className="website-browser__dots">
@@ -60,7 +75,7 @@ export function Preview({ page, host, initialMode = 'desktop' }: { page: SitePag
         </div>
         <div className="website-browser__box" ref={box}>
           <iframe
-            key={frame.src}
+            key={`${frame.src}#${rev}`}
             className="website-browser__frame"
             src={frame.src}
             sandbox={frame.sandbox}

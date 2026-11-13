@@ -276,4 +276,5 @@ export function useAction<A extends unknown[]>(fn: (...args: A) => Promise<unkno
   return { run, busy, error, setError };
 }
 
+export { Menu, type MenuItem } from './Menu';
 export { Sheet } from './Sheet';

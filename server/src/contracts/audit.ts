@@ -90,6 +90,11 @@ export const AUDIT_ACTIONS = {
   'review.platform_disconnect': ['platform'], // target platform:<key> (FD-71)
   'review_request.links': ['count', 'rotate'], // target workflow:review_requests; the saved link settings, counts only (FD-71)
   'call.log': ['call'], // target call:<id>; a hand-logged staff call, never its note (FD-103)
+  'site.page_create': ['key'], // target site_page:<id>; the page's key (FD-68)
+  'site.page_archive': [], // target site_page:<id>
+  'site.publish': ['version'], // target site_page:<id>; the new published version
+  'site.discard': [], // target site_page:<id>; the draft set back to the published page
+  'site.restore': ['version'], // target site_page:<id>; the version copied into the draft
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

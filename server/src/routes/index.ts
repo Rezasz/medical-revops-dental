@@ -40,6 +40,7 @@ import { siteStaffRoutes } from '../site/staffRoutes.js';
 import { reputationRoutes } from '../reputation/routes.js';
 import { reviewRequestRoutes } from '../reputation/requestRoutes.js';
 import { connectorWebhookRoutes } from '../connectors/webhooks.js';
+import { siteEditorRoutes } from '../site/editorRoutes.js';
 
 export type RouteModule = (app: FastifyInstance, deps: AppDeps) => Promise<void>;
 
@@ -85,4 +86,5 @@ export const ROUTE_MODULES: readonly RouteModule[] = [
   reputationRoutes,
   reviewRequestRoutes,
   connectorWebhookRoutes,
+  siteEditorRoutes,
 ];
