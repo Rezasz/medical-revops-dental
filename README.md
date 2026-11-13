@@ -61,7 +61,7 @@ without printing any values. `.env` is never committed, and `.env.example` ships
 | `SESSION_SECRET` | At least 32 random characters (`openssl rand -base64 48`); it signs session cookies |
 | `SETTINGS_KEY` | Required: base64 of exactly 32 random bytes (`openssl rand -base64 32`); it seals integration secrets (AES-256-GCM). Losing or changing it makes every stored secret unreadable |
 | `PUBLIC_URL` | `https://prima.qualibot.pro`, used in PIN and handover messages |
-| `SITE_HOST` | Optional (blank: `site.` followed by `PUBLIC_URL`'s host): the public website's host name only, with no scheme or port. It must differ from `PUBLIC_URL`'s host. Only this host serves the website, and every other host serves the app (FD-67) |
+| `SITE_HOST` | Optional (blank: `site.` followed by `PUBLIC_URL`'s host): the public website's host name only, with no scheme or port: lowercase letters, digits, dots and hyphens, in labels of 1 to 63 characters that start and end with a letter or digit, and at most 253 characters in all. It must differ from `PUBLIC_URL`'s host. Only this host serves the website, and every other host serves the app (FD-67) |
 | `DATA_DIR` | Holds `lead-desk.sqlite` and the WhatsApp auth folders (`/data` in Docker) |
 | `OPENAI_API_KEY`, `DEEPINFRA_API_KEY` | The key of the chosen provider is required; the other may be blank |
 | `LLM_PROVIDER`, `LLM_MODEL` | First-boot defaults (`openai` or `deepinfra`); Settings changes them afterwards |
