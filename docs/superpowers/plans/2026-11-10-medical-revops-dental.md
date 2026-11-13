@@ -10959,6 +10959,16 @@ It runs under budgets. Its report gives the runbook lines for `docs/demo-1.md` a
 real model" part, and the orchestrator commits them. M3a and M4 close on it. At FD-129's close, the orchestrator's
 `docs(demo)` commit changes `docs/demo-1.md` moment 2's steps for item 1a, from Part 2's report.
 
+**Added by PM consult 42.**
+- The overview's visit labels and the fear answer follow the turn's language, else the patient's preference.
+  Staff runs and ⌘K keep the preference. Files: `actions/overview.ts`, `actions/pms.ts` (the overview call),
+  `actions/treatmentReason.ts`, with their tests.
+- Each of the turn's texts is also read alone for an emergency, beside the joined reads, at the on, paused and
+  off sites. A routine phrase in one message no longer cancels a red flag in another. Plant
+  `em28-turn-message-not-read-alone`.
+- C1 is as consultant consult 6 amended it.
+- The review is SEC, with five plants, one of them held out (`.agents/FD-129/review-brief.md`).
+
 ### FD-130 · The night's recall rules answer recall texts only; day_close skips VA patients' visits
 
 **Risk:** std · **Depends on:** FD-48 · **Migration:** none · From FD-62's Q1 and FD-36 · manual (PM consult 40).
@@ -11313,6 +11323,8 @@ review checks that the channel registry is its only importer. A module that the 
 - Minors 4 and 7 are accepted.
 - The orchestrator's 06:03 rulings are confirmed: A, only `callbacks/offers.test.ts`'s rig changes, to a live agent
   call; B, `server/vitest.config.ts` includes `test/**/*.test.ts`.
+- FD-44's `call_state` → `failed` mapping (Files above; the brief's decision 12): for a cadence's call step, FD-66
+  replaces this: `call_state` defers the step 30 minutes and never fails it (PM consult 42).
 
 ### FD-65 · Calls page and mobile call sheet
 
@@ -11463,6 +11475,35 @@ Consumed: FD-64's `CallsApi`, `CallStats`, `callStats`, `VoiceAgentSettings`; FD
 `StartConversation.tsx`; FD-20: `PatientPanel.tsx` and the patients page; FD-21: `sections.tsx`; FD-23: teams;
 FD-4/FD-97: `web/src/ui/`, tokens, `Sheet`; FD-3: `practice/hours.ts`; FD-5: `recordAudit`.
 
+**As briefed (PM consult 42).** `.agents/FD-65/brief.md` (Part 1) and `part2-brief.md` (Part 2) rule where they
+differ from this section.
+- Two parts on one branch, with one std review.
+- Tile 3's value is `{booked}`, which already counts new patients. The line is "{new_patients} new · {moved}
+  moved", and "{booked + new_patients}" is withdrawn.
+- FD-64's minor 5: `GET /api/calls?patient_id=` for an unknown patient is 404 `not_found`, before the audit.
+  Minor 10 is accepted as built.
+- `GET` and `PUT /api/voice/settings` gain `answering_now`, for the coverage pill.
+- Call back: `GET /api/calls/callback-slots?team_key=` and `POST /api/calls/callback`.
+  - Any signed-in user may use them. The audit is `call.callback`, with the callback id only.
+  - `asap` is the next quarter hour at least 15 minutes out while open, else the next opening.
+  - A time must be a quarter hour, ahead, while open, and within 14 days.
+- One booked callback ahead per thread:
+  - a staff Call back is 409 `callback_exists`, checked inside `bookCallback`'s transaction;
+  - the money offer repeats the booked time with `BOOKED_AGAIN` (FD-32's F4).
+- FD-32's F3: the note sweep runs by `updated_at, id`, and a failed note stamps `updated_at`. With no pms
+  connector, one line a round.
+- Today:
+  - `booked.by_phone`;
+  - "Visits booked by text, chat & phone", with "by phone" first;
+  - "from recall";
+  - `viaLabel` names `missed_call` and `voicemail`, in `today/handled.ts`.
+- The calls engine line reads `voiceReadiness` and `callStats`. `llmKeySet` moves to `llm/index.ts`.
+- Files added:
+  - `today/handled.ts`, `llm/index.ts`, and `calls/coverage.ts` (its import);
+  - `server/test/access.ts`, `contracts/audit.ts` and web `audit/labels.ts`;
+  - `callbacks/book.ts`, `offers.ts` and `texts.ts`, with their tests;
+  - web `today/Tiles.tsx`.
+
 ### FD-66 · Recall call steps through the voice provider
 
 **Risk:** std · **Depends on:** FD-64 · **Migration:** none
@@ -11596,6 +11637,31 @@ ticked by hand; a frozen clock; invented names).
 recall seed (`RECALL_SEED`, s5 and s6); FD-45: the cadence diagram labels and TriageCard; FD-46: the step editor;
 FD-64: `calls/finish.ts`, `endHandlers.ts`, `channels/voice.ts`, `gate/rules.ts`; FD-16: `gate/gate.ts`, `optOut.ts`,
 `scan.test.ts`; FD-3: `practice/hours.ts`; FD-18: `crm/read.ts`; `lib/template.ts`.
+
+**As briefed (PM consult 42).** `.agents/FD-66/brief.md` rules where it differs from this section.
+- `call_state` (a live call on the thread) defers the step 30 minutes. The row is `deferred`, never `failed`, and
+  the step is never skipped. FD-64's `case 'call_state'` leaves cadence's table.
+- An earlier dial is a voice row settled `sent` or `failed`. The latest `sent` one decides:
+  - answered, voicemail or unknown advance;
+  - pending holds 30 minutes, at most twice;
+  - unanswered sends the fallback.
+
+  A `failed` row sends the fallback. A sent fallback text advances. The fallback runs once per step.
+- Ready to dial is a voice channel and an LLM key; coverage does not apply to outbound calls. The dial goes to the
+  mirror's phone only with `contact_phone` on, else the fallback goes out at once.
+- `runCallStep` runs after the window and budget check, takes one send, and returns `'ok' | 'batch_cap'`.
+- `advanceRun` in `runs.ts` is `StepContext.advance`'s update. It advances only a run still active on the step
+  its caller read.
+- `workflows/call.ts` value-imports none of `cadence.ts`, `live.ts`, `today/engines.ts`, `calls/coverage.ts` or
+  `calls/finish.ts`.
+- The gate's outcomes:
+  - opted out blocks the dial and skips the step;
+  - no channel, an invalid address or not allowlisted blocks it and sends the fallback;
+  - the other refusals defer to the next window or day.
+- The scan, corrected: a file that sends through the gate as a workflow author is under `workflows/` or is
+  `waitlist/fill.ts`. Only `workflows/` names `'voice'`.
+- FD-64's `gate/`, `calls/` (but one line of `endHandlers.ts`) and `channels/` are not FD-66's. A defect there is
+  a new SEC fix task.
 
 ### FD-67 · Hosted website: pages, sections, public rendering, chat bubble
 
@@ -15721,6 +15787,9 @@ Each plant must fail its own assertion.
 
 **Note (PM consult 41, FD-64's review minor 3).** Before a real voice provider, `decideVoice` applies `not_allowlisted`
 to replies into a live call in fictional mode, as FD-16's rule 2 says ("replies included"), with a test.
+
+**Note (PM consult 42).** The `llmKeySet` copies in `demo/night.ts` and `workflows/call.ts` give way to
+`llm/index.ts`'s.
 
 ### FD-105 · Model comparison over a test suite
 
