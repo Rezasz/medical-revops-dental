@@ -102,6 +102,7 @@ export function handleInbound(
     subject: inbound.subject,
     media: inbound.media,
     provider_message_id: inbound.provider_message_id,
+    ...(inbound.kind !== undefined ? { kind: inbound.kind } : {}),
   });
   if (result.duplicate || handlers.length === 0) return result;
 

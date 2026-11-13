@@ -69,6 +69,13 @@ const ASSISTANT: Actor = { kind: 'assistant' };
 const FRONT_OFFICE = 'front_office';
 const COMPLETING: ReadonlySet<string> = new Set(['book_slot', 'reschedule_visit', 'cancel_visit', 'confirm_visit', 'add_to_waitlist', 'create_records_request']);
 const KEYWORD_CHANNELS: ReadonlySet<string> = new Set(['sms', 'email', 'whatsapp']);
+/** fallback_ack spoken into a call (FD-64, F2): nobody can reply to a call, so the team calls back. */
+export const VOICE_FALLBACK_ACK: Record<Lang, string> = {
+  en: "Sorry, I'm having trouble right now — a team member will call you back shortly.",
+  es: 'Lo siento, estoy teniendo problemas en este momento — un miembro del equipo le llamará en breve.',
+};
+/** The fixed messages' wording for the thread: a call's on voice (F2). */
+const wordingOf = (t: { c: ConversationRow }): { voice: boolean } => ({ voice: t.c.channel === 'voice' });
 
 export interface TurnSubject {
   conversation: ConversationRow;
@@ -298,6 +305,8 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
    * ones do not count: the patient never had them.
    */
   function sent911Recently(t: Turn): boolean {
+    // A call is live: the caller hears the 911 every time (FD-64, consult 3).
+    if (t.c.channel === 'voice') return false;
     const since = new Date(nowMs() - EMERGENCY_REPEAT_MS).toISOString();
     if (unsaved(t)) {
       return t.history.some(
@@ -477,7 +486,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     } else if (card.id === 'emergency') {
       await send911(t, lang);
     } else {
-      let body: string | null = card.message === null ? null : fixedMessage(card.message, lang, { humanName: t.humanName });
+      let body: string | null = card.message === null ? null : fixedMessage(card.message, lang, { humanName: t.humanName }, wordingOf(t));
       const offer = (deps.handoffOffers ?? []).find((o) => o.card === card.id);
       if (offer) {
         const text = await offer.offer(t.c, { lang, dryRun: t.dry, signal: t.signal });
@@ -802,7 +811,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     if (!answersIn(cls.language, t.settings)) {
       t.trace.add('policy', { language: cls.language, policy: 'human', via: 'language' });
       await handOff(t, { team: FRONT_OFFICE, priority: 'normal', summary: cls.summary || HANDOFF_NOTES.language, pause: true, message: 'person_handoff', via: 'language' });
-      await deliver(t, fixedMessage('person_handoff', 'en', { humanName: t.humanName }), { reply: true });
+      await deliver(t, fixedMessage('person_handoff', 'en', { humanName: t.humanName }, wordingOf(t)), { reply: true });
       t.outcome = t.dropped ? 'skipped' : 'handed_off';
       return;
     }
@@ -852,7 +861,9 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
 
   async function runPolicy(t: Turn, at: Placement, cls: Classification, lang: Lang): Promise<void> {
     const scenario: Scenario | null = at.scenario;
-    const policy: Policy = scenario?.policy ?? 'draft';
+    const chosen: Policy = scenario?.policy ?? 'draft';
+    // F3: a draft cannot be sent into a call that has ended, so on a call it is a hand-off.
+    const policy: Policy = chosen === 'draft' && t.c.channel === 'voice' ? 'human' : chosen;
     const team = scenario?.team_key ?? FRONT_OFFICE;
     const priority: Priority = scenario?.priority ?? 'normal';
     t.policy = policy;
@@ -862,7 +873,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     if (policy === 'human') {
       const holding: MessageKey = scenario?.holding ?? 'person_handoff';
       await handOff(t, { team, priority, summary: cls.summary || (scenario?.title ?? HANDOFF_NOTES.no_scenario), pause: true, message: holding, via: at.via });
-      await deliver(t, fixedMessage(holding, lang, { humanName: t.humanName }), { reply: true });
+      await deliver(t, fixedMessage(holding, lang, { humanName: t.humanName }, wordingOf(t)), { reply: true });
       t.outcome = t.dropped ? 'skipped' : 'handed_off';
       return;
     }
@@ -872,7 +883,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     t.trace.add('reply', { text: loop.text, source: loop.source, ...(policy === 'draft' ? { draft: true, proposed: loop.proposals.map((p) => ({ name: p.name, label: p.label })) } : {}) });
     if (loop.source === 'model' && (await checkOut(t, loop.text, loop.completed, given))) {
       await handOff(t, { team, priority, summary: HANDOFF_NOTES.blocked_reply, pause: true, message: 'blocked_reply', via: 'blocked_reply' });
-      await deliver(t, fixedMessage('blocked_reply', lang, { humanName: t.humanName }), { reply: true });
+      await deliver(t, fixedMessage('blocked_reply', lang, { humanName: t.humanName }, wordingOf(t)), { reply: true });
       t.outcome = t.dropped ? 'skipped' : 'blocked';
       return;
     }
@@ -917,7 +928,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
         t.acknowledged = true;
         const lang = messageLang('any', patientFacts(t.c).lang);
         await handOff(t, { team: FRONT_OFFICE, priority: 'normal', summary: HANDOFF_NOTES.failed, pause: true, message: 'fallback_ack', via: 'failed' });
-        await deliver(t, fixedText('fallback_ack', lang), { reply: true });
+        await deliver(t, t.c.channel === 'voice' ? VOICE_FALLBACK_ACK[lang] : fixedText('fallback_ack', lang), { reply: true });
       }
     } catch (again) {
       // noqa: BLE001 — the failure path itself failed: the class only, the turn still ends and is recorded.
@@ -1054,4 +1065,3 @@ function readablePhone(e164: string): string {
   const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(e164);
   return m ? `(${m[1]}) ${m[2]}-${m[3]}` : e164;
 }
-

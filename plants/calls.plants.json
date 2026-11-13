@@ -1,0 +1,114 @@
+[
+  {
+    "id": "call-staff-speaks",
+    "file": "server/src/gate/rules.ts",
+    "find": "    if (req.author.kind !== 'assistant' && req.author.kind !== 'system') return inCall('call_state');\n",
+    "replace": "",
+    "test": "server/src/gate/rules.test.ts"
+  },
+  {
+    "id": "call-assistant-dials",
+    "file": "server/src/gate/rules.ts",
+    "find": "if (req.author.kind !== 'workflow' || req.kind !== 'proactive') return dial('call_state');",
+    "replace": "if (req.kind !== 'proactive') return dial('call_state');",
+    "test": "server/src/gate/rules.test.ts"
+  },
+  {
+    "id": "dial-voice-optout-only",
+    "file": "server/src/gate/rules.ts",
+    "find": "if (facts.optedOut || facts.smsOptedOut) return dial('opted_out');",
+    "replace": "if (facts.optedOut) return dial('opted_out');",
+    "test": "server/src/gate/rules.test.ts"
+  },
+  {
+    "id": "dial-ignores-pause",
+    "file": "server/src/gate/rules.ts",
+    "find": "  if (facts.paused) return dial('paused');\n",
+    "replace": "",
+    "test": "server/src/gate/rules.test.ts"
+  },
+  {
+    "id": "call-no-reply-cap",
+    "file": "server/src/gate/rules.ts",
+    "find": "    if (req.author.kind === 'assistant' && !facts.emergency && facts.assistantMessages >= AI_REPLY_LIMIT) return inCall('reply_cap');\n",
+    "replace": "",
+    "test": "server/src/gate/rules.test.ts"
+  },
+  {
+    "id": "voice-verified-by-number",
+    "file": "server/src/actions/identity.ts",
+    "find": "return { patient_id: only.id, identity: c.identity === 'verified' && c.patient_id === only.id ? 'verified' : 'unverified' };",
+    "replace": "return { patient_id: only.id, identity: 'verified' };",
+    "test": "server/src/actions/identity.test.ts"
+  },
+  {
+    "id": "call-end-keeps-verified",
+    "file": "server/src/calls/finish.ts",
+    "find": "  endCallVerification(deps, call.conversation_id);\n",
+    "replace": "",
+    "test": "server/src/calls/finish.test.ts"
+  },
+  {
+    "id": "coverage-ignores-desk",
+    "file": "server/src/calls/coverage.ts",
+    "find": "const overflow = f.open && f.desk === 'busy';",
+    "replace": "const overflow = f.open;",
+    "test": "server/src/calls/coverage.test.ts"
+  },
+  {
+    "id": "voice-webhook-unsigned",
+    "file": "server/src/channels/voiceWebhook.ts",
+    "find": "if (!verdict.ok) {",
+    "replace": "if (!verdict.ok && false) {",
+    "test": "server/test/calls.attack.test.ts"
+  },
+  {
+    "id": "voicemail-runs-handlers",
+    "file": "server/src/calls/events.ts",
+    "find": "e.voicemail ? [] :",
+    "replace": "e.voicemail ? INBOUND_HANDLERS :",
+    "test": "server/src/calls/events.test.ts"
+  },
+  {
+    "id": "summary-caller-words",
+    "file": "server/src/calls/read.ts",
+    "find": "      { team: (key) => teamName(db, key), visit: (id) => visitLabel(db, id) },\n    ),\n",
+    "replace": "      { team: (key) => teamName(db, key), visit: (id) => visitLabel(db, id) },\n    ) + ' \u00b7 ' + String(db.prepare(\"SELECT body FROM conversation_messages WHERE conversation_id = ? AND direction = 'in' ORDER BY id DESC LIMIT 1\").pluck().get(r.conversation_id) ?? ''),\n",
+    "test": "server/src/calls/routes.test.ts"
+  },
+  {
+    "id": "call-view-unaudited",
+    "file": "server/src/calls/routes.ts",
+    "find": "    auditCallView(req, id);\n",
+    "replace": "",
+    "test": "server/src/calls/routes.test.ts"
+  },
+  {
+    "id": "spoken-optout-no-row",
+    "file": "server/src/gate/optOut.ts",
+    "find": "VALUES ('voice', ?, ?, 1)",
+    "replace": "SELECT 'voice', ?, ?, 1 WHERE 0",
+    "test": "server/src/calls/optOut.test.ts"
+  },
+  {
+    "id": "missed-call-no-handoff",
+    "file": "server/src/calls/finish.ts",
+    "find": "if (call.direction === 'inbound' && (call.outcome === 'missed' || call.outcome === 'voicemail')) {",
+    "replace": "if (call.direction === 'inbound' && call.outcome === 'voicemail') {",
+    "test": "server/src/calls/finish.test.ts"
+  },
+  {
+    "id": "hangup-409-throws",
+    "file": "server/src/channels/voice.ts",
+    "find": "if (action === 'hangup' && res.status === 409 && code === 'not_in_progress') {",
+    "replace": "if (false) {",
+    "test": "server/src/channels/voice.test.ts"
+  },
+  {
+    "id": "outbound-forwarded",
+    "file": "server/src/calls/runner.ts",
+    "find": "    if (f.direction === 'outbound') return { kind: 'end', line: 'callback', then: 'hangup' };\n",
+    "replace": "",
+    "test": "server/src/calls/runner.test.ts"
+  }
+]

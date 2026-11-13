@@ -180,6 +180,22 @@ describe('parseEnv', () => {
     expect(none.ok && [none.env.MOCK_SMS_API_KEY, none.env.MOCK_EMAIL_WEBHOOK_SECRET]).toEqual([undefined, undefined]);
   });
 
+  it('the mock voice channel secrets are optional, never needed by SEED_CONNECTORS=mocks, and at least 32 characters', () => {
+    // FD-64: a stack whose mocks have no voice module boots without them, and the voice channel is then not seeded.
+    const base = { ...valid, SEED_CONNECTORS: 'mocks', MOCKS_URL: 'http://localhost:4100', MOCK_DENTRIX_TOKEN: 'standin-dentrix-token-'.padEnd(40, 'x'), ...channelSecrets() };
+    const without = parseEnv(base);
+    expect(without.ok ? 'boots' : without.problems.join('; ')).toBe('boots');
+    if (without.ok) expect([without.env.MOCK_VOICE_API_KEY, without.env.MOCK_VOICE_WEBHOOK_SECRET]).toEqual([undefined, undefined]);
+    const make = (): string => randomBytes(24).toString('hex');
+    const voice = { MOCK_VOICE_API_KEY: make(), MOCK_VOICE_WEBHOOK_SECRET: make() };
+    const withVoice = parseEnv({ ...base, ...voice });
+    expect(withVoice.ok && [withVoice.env.MOCK_VOICE_API_KEY, withVoice.env.MOCK_VOICE_WEBHOOK_SECRET]).toEqual([voice.MOCK_VOICE_API_KEY, voice.MOCK_VOICE_WEBHOOK_SECRET]);
+    const short = parseEnv({ ...base, MOCK_VOICE_API_KEY: 's'.repeat(31) });
+    expect(short.ok ? 'boots' : short.problems).toEqual(['MOCK_VOICE_API_KEY must be at least 32 characters']);
+    const blank = parseEnv({ ...base, MOCK_VOICE_WEBHOOK_SECRET: ' ' });
+    expect(blank.ok && blank.env.MOCK_VOICE_WEBHOOK_SECRET).toBeUndefined();
+  });
+
   it('MOCKS_ADMIN_TOKEN is optional and at least 32 characters', () => {
     const token = randomBytes(24).toString('hex'); // a stand-in made at run time, 48 characters
     // Unset, blank or blanks: Play the night is blocked as no_mocks, and the app boots.

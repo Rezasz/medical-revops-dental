@@ -378,6 +378,14 @@ async function runStep(deps: AppDeps, wf: Cadence, audience: AudienceDef, runId:
         c.settle(row, 'deferred', ids);
         c.defer(nextDayWindow(now, profile));
         return 'batch_cap';
+      case 'call_state': {
+        // A dial while the thread has a call that has not ended (FD-64): failed with its reason, then a failed send's retry.
+        c.settle(row, 'failed', ids);
+        const failures = db.prepare("SELECT COUNT(*) FROM workflow_run_steps WHERE run_id = ? AND step_id = ? AND outcome = 'failed'").pluck().get(run.id, step.id) as number;
+        if (failures >= 2) c.advance(false);
+        else c.defer(new Date(now.getTime() + RETRY_MS));
+        return 'ok';
+      }
       default:
         // daily_cap, weekly_cap (and reply_cap, which a workflow never meets): the next practice day's window.
         c.settle(row, 'deferred', ids);

@@ -452,6 +452,7 @@ describe('the reply', () => {
       daily_cap: "This patient already got today's message.",
       weekly_cap: 'This patient reached this week\'s message limit.',
       batch_cap: "This workflow reached today's limit.",
+      call_state: "Calls can't take a typed reply.",
     });
 
     const blocked = (reason: BlockReason, next: string | null): GateDecision => ({ outcome: 'blocked', reason, message: message(), next_window_at: next });

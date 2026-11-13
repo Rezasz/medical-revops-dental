@@ -6,7 +6,7 @@
 // conversation id and an error class only.
 
 import type { InboundHandler } from '../channels/inbound.js';
-import type { TurnResult } from '../contracts.js';
+import type { ConversationRow, TurnResult } from '../contracts.js';
 import { getConversation } from '../conversations/core.js';
 import type { InboundResult } from '../conversations/types.js';
 import type { AppDeps } from '../deps.js';
@@ -50,8 +50,12 @@ interface Slot {
 
 const classOf = (err: unknown): string => (err instanceof Error ? err.constructor.name : typeof err);
 
-export function createAssistantTrigger(deps: AppDeps, opts: { debounceMs?: number } = {}): AssistantTrigger {
-  const debounceMs = opts.debounceMs ?? ASSISTANT_DEBOUNCE_MS;
+/** The quiet period by channel: none on a call (FD-64), where the caller is on the line waiting. */
+const defaultDebounce = (c: ConversationRow): number => (c.channel === 'voice' ? 0 : ASSISTANT_DEBOUNCE_MS);
+
+export function createAssistantTrigger(deps: AppDeps, opts: { debounceMs?: number | ((c: ConversationRow) => number) } = {}): AssistantTrigger {
+  const given = opts.debounceMs;
+  const debounceOf = typeof given === 'number' ? () => given : (given ?? defaultDebounce);
   const slots = new Map<number, Slot>();
   const waiters: (() => void)[] = [];
   let stopped = false;
@@ -110,7 +114,7 @@ export function createAssistantTrigger(deps: AppDeps, opts: { debounceMs?: numbe
       // The quiet period starts again with every message.
       if (slot.timer) clearTimeout(slot.timer);
       const s = slot;
-      s.timer = setTimeout(() => fire(c.id, s), debounceMs);
+      s.timer = setTimeout(() => fire(c.id, s), debounceOf(c));
       s.timer.unref?.();
     },
 

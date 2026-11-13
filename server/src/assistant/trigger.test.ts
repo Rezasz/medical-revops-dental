@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { captureLogger, makeDeps, type TestDeps, type TmpDb } from '../../test/helpers.js';
 import { openOperationsItem, recordInbound, updateConversation } from '../conversations/core.js';
 import type { InboundResult } from '../conversations/types.js';
-import { createAssistantTrigger, noopAssistant, type AssistantService, type AssistantTrigger } from './trigger.js';
+import { ASSISTANT_DEBOUNCE_MS, createAssistantTrigger, noopAssistant, type AssistantService, type AssistantTrigger } from './trigger.js';
 
 // Invented numbers; the thread holds fictional messages only.
 const PHONE_A = '+16025550142';
@@ -235,5 +235,39 @@ describe('the assistant trigger', () => {
     await s.trigger.idle();
     expect(s.runner.starts).toEqual([a.conversation.id]);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+// FD-64 (decision 7): a caller is on the line, so a voice conversation's turn starts at once; every other channel keeps
+// its quiet period. A number or a function given by the caller still decides.
+describe('the assistant trigger on a call', () => {
+  it("a voice conversation's turn starts at once by default; a text still waits its quiet period", async () => {
+    const runner = recorder();
+    const made = makeDeps({ assistant: runner });
+    tmp = made.tmp;
+    trigger = createAssistantTrigger(made.deps);
+    seq += 1;
+    const call = recordInbound(made.deps.db, { channel: 'voice', address: PHONE_A, body: 'Hi, I need to book a cleaning.', provider_message_id: `turn_${seq}` });
+    trigger.onInbound(call);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(runner.starts).toEqual([call.conversation.id]);
+    const text = writes(made.deps, PHONE_B, 'Hi');
+    trigger.onInbound(text);
+    await vi.advanceTimersByTimeAsync(ASSISTANT_DEBOUNCE_MS - 1);
+    expect(runner.starts).toEqual([call.conversation.id]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(runner.starts).toEqual([call.conversation.id, text.conversation.id]);
+    await trigger.idle();
+
+    // A function decides per conversation.
+    trigger.stop();
+    const picked = recorder();
+    const second = makeDeps({ assistant: picked });
+    const t2 = createAssistantTrigger(second.deps, { debounceMs: (c) => (c.channel === 'whatsapp' ? 0 : 60_000) });
+    t2.onInbound(writes(second.deps, PHONE_A, 'Hi'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(picked.starts).toHaveLength(1);
+    t2.stop();
+    second.tmp.cleanup();
   });
 });

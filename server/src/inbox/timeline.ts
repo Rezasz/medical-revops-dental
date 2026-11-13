@@ -111,6 +111,9 @@ export const EVENT_TEXT: Record<string, (e: EventRow, names: NameLookup) => stri
     const outcome = str(e, 'outcome');
     return outcome !== null && Object.hasOwn(TURN_WORDS, outcome) ? (TURN_WORDS[outcome] as string) : 'Assistant turn';
   },
+  // FD-64 (F4): a call on the voice thread; its id and outcome are the Calls page's.
+  call_started: () => 'Call started',
+  call_ended: () => 'Call ended',
 };
 
 export function eventText(e: EventRow, names: NameLookup): string {

@@ -13,7 +13,8 @@ import { getIntegration, readSecret } from '../integrations/store.js';
 import type { IntegrationTester } from '../integrations/testing.js';
 import { createMockEmailProvider } from './mockEmail.js';
 import { CHANNEL_SEND_TIMEOUT_MS, createMockSmsProvider, type MockProviderOptions } from './mockSms.js';
-import type { ChannelProvider } from './types.js';
+import type { ChannelProvider, VoiceControl } from './types.js';
+import { createMockVoiceControl, createMockVoiceProvider } from './voice.js';
 import { createWhatsAppProvider } from './whatsapp.js';
 
 export interface ChannelRegistry {
@@ -22,7 +23,12 @@ export interface ChannelRegistry {
   /** drop the providers; the next ask reads the store */
   reload(): void;
   /** The enabled channel's webhook secret, read when asked. Server-internal: never in a response or a log. */
-  webhookSecret(channel: 'sms' | 'email'): string | null;
+  webhookSecret(channel: 'sms' | 'email' | 'voice'): string | null;
+  /**
+   * The enabled voice channel's call control (FD-64), or null with none. Optional so that a registry without voice
+   * (a test's fake, the stub services) need not spell it; only `calls/` asks for it.
+   */
+  voiceControl?(): VoiceControl | null;
 }
 
 /** What an adapter builds a provider from: the integration's id and config, and its secrets read when asked. */
@@ -34,23 +40,43 @@ interface AdapterInput {
 }
 
 /** A mock channel over HTTP: its base URL and sender in the config, its API key sealed. */
-function httpAdapter(channel: 'sms' | 'email', fromKey: string, create: (o: MockProviderOptions) => ChannelProvider, log: AppDeps['log']) {
+function httpAdapter(channel: 'sms' | 'email' | 'voice', fromKey: string, create: (o: MockProviderOptions) => ChannelProvider, log: AppDeps['log']) {
+  const options = (i: AdapterInput): MockProviderOptions | null => {
+    const baseUrl = i.config.base_url;
+    const from = i.config[fromKey];
+    if (typeof baseUrl !== 'string' || typeof from !== 'string') return null;
+    return { integrationId: i.integrationId, baseUrl, from, apiKey: i.apiKey(), fetch: i.fetch, log };
+  };
   return {
     channel,
+    options,
     create(i: AdapterInput): ChannelProvider | null {
-      const baseUrl = i.config.base_url;
-      const from = i.config[fromKey];
-      if (typeof baseUrl !== 'string' || typeof from !== 'string') return null;
-      return create({ integrationId: i.integrationId, baseUrl, from, apiKey: i.apiKey(), fetch: i.fetch, log });
+      const o = options(i);
+      return o === null ? null : create(o);
+    },
+  };
+}
+
+/** The voice channel's adapter: the provider, and its call control built from the same integration. */
+function voiceAdapter(log: AppDeps['log']) {
+  const http = httpAdapter('voice', 'from_number', createMockVoiceProvider, log);
+  return {
+    ...http,
+    control(i: AdapterInput): VoiceControl | null {
+      const o = http.options(i);
+      return o === null ? null : createMockVoiceControl(o);
     },
   };
 }
 
 /** The channel providers this build has an adapter for, one entry per line, and the role each holds. */
-function adapters(deps: ChannelRegistryDeps): Record<string, { channel: Channel; create(i: AdapterInput): ChannelProvider | null }> {
+function adapters(
+  deps: ChannelRegistryDeps,
+): Record<string, { channel: Channel; create(i: AdapterInput): ChannelProvider | null; control?(i: AdapterInput): VoiceControl | null }> {
   return {
     mock_sms: httpAdapter('sms', 'from_number', createMockSmsProvider, deps.log),
     mock_email: httpAdapter('email', 'from_address', createMockEmailProvider, deps.log),
+    mock_voice: voiceAdapter(deps.log),
     // No URL, sender or key: the business session linked by QR is the account.
     whatsapp_business: { channel: 'whatsapp', create: (i) => createWhatsAppProvider(deps, i.integrationId) },
   };
@@ -99,6 +125,8 @@ export function createChannelRegistry(deps: ChannelRegistryDeps): ChannelRegistr
   const fetch = channelFetch(deps.env);
   testerFetch = fetch;
   let providers: Map<Channel, ChannelProvider> | null = null;
+  // The voice channel's call control, built with the providers and dropped with them.
+  let voice: VoiceControl | null = null;
 
   /** A sealed value that does not open (another SETTINGS_KEY) is no value: the provider or the webhook refuses. */
   function secretOf(integrationId: number, name: string, channel: Channel): string | null {
@@ -114,14 +142,18 @@ export function createChannelRegistry(deps: ChannelRegistryDeps): ChannelRegistr
 
   function build(): Map<Channel, ChannelProvider> {
     const built = new Map<Channel, ChannelProvider>();
+    voice = null;
     const ids = db.prepare("SELECT id FROM integrations WHERE kind = 'channel' AND enabled = 1 ORDER BY id").pluck().all() as number[];
     for (const id of ids) {
       const view = getIntegration(db, id);
       const adapter = view && Object.hasOwn(byProvider, view.provider) ? byProvider[view.provider] : undefined;
       if (!view || !adapter || view.role !== adapter.channel || built.has(adapter.channel)) continue;
       const channel = adapter.channel;
-      const provider = adapter.create({ integrationId: id, config: view.config, apiKey: () => secretOf(id, 'api_key', channel), fetch });
-      if (provider) built.set(channel, provider);
+      const input: AdapterInput = { integrationId: id, config: view.config, apiKey: () => secretOf(id, 'api_key', channel), fetch };
+      const provider = adapter.create(input);
+      if (!provider) continue;
+      built.set(channel, provider);
+      if (channel === 'voice') voice = adapter.control?.(input) ?? null;
     }
     return built;
   }
@@ -149,6 +181,9 @@ export function createChannelRegistry(deps: ChannelRegistryDeps): ChannelRegistr
     webhookSecret(channel) {
       const provider = current().get(channel);
       return provider ? secretOf(provider.integrationId, 'webhook_secret', channel) : null;
+    },
+    voiceControl() {
+      return current().has('voice') ? voice : null;
     },
   };
 }

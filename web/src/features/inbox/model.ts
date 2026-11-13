@@ -367,6 +367,7 @@ export const BLOCK_REASON_TEXT: Record<BlockReason, string> = {
   daily_cap: "This patient already got today's message.",
   weekly_cap: "This patient reached this week's message limit.",
   batch_cap: "This workflow reached today's limit.",
+  call_state: "Calls can't take a typed reply.",
 };
 
 /** Why a send the gate let through still did not arrive: the provider's own code in a sentence. */

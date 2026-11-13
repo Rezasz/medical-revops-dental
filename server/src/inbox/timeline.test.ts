@@ -211,6 +211,9 @@ describe('event text', () => {
       'Assistant turn',
     ]);
     for (const text of turns) expect(text).not.toMatch(/\d/);
+    // FD-64 (F4): a call's start and end; the provider's call id never reads.
+    expect(read('call_started', { call_id: 'call_00000001ab12cd34', direction: 'inbound' })).toBe('Call started');
+    expect(read('call_ended', { call_id: 'call_00000001ab12cd34', outcome: 'missed' })).toBe('Call ended');
   });
 
   it('a hand-off is not shown: its team and assistant events read instead', () => {

@@ -493,6 +493,14 @@ describe('callback offers', () => {
     const r = await rig();
     const p = patient(r);
     const id = writes(r, p.phone!, MONEY, 'voice');
+    // A voice message exists only during a call (FD-64): a live agent call holds the thread through both turns.
+    const at = new Date(clockMs).toISOString();
+    r.db
+      .prepare(
+        `INSERT INTO calls (provider_call_id, conversation_id, direction, state, answered_by, handled_by, message_floor, event_floor, turn_floor, started_at, created_at, updated_at)
+         VALUES ('call_offer_1', ?, 'inbound', 'in_progress', 'agent', 'agent', 0, 0, 0, ?, ?, ?)`,
+      )
+      .run(id, at, at, at);
     await turn(r, id);
     const spoken = say('OFFER_TWO', 'today at 1:00 PM', 'today at 1:15 PM', { voice: true });
     expect(spoken).toBe(

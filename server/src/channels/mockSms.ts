@@ -38,7 +38,7 @@ function codeOf(err: unknown, deadline: AbortSignal): ChannelErrorCode {
  */
 export async function postToMockProvider<T>(
   o: MockProviderOptions,
-  channel: 'sms' | 'email',
+  channel: 'sms' | 'email' | 'voice',
   request: { path: string; body: unknown; schema: z.ZodType },
   response: z.ZodType<T>,
   signal?: AbortSignal,

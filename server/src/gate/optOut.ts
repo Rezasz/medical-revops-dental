@@ -29,7 +29,8 @@ const SPANISH_WORDS: ReadonlySet<string> = new Set(['baja', 'alta']);
 /** How often the opt-outs Dentrix has not taken yet are written again. */
 export const OPT_OUT_RETRY_MS = 10 * 60_000;
 
-type OptChannel = 'sms' | 'email';
+/** The channels with a Dentrix preference: a voice opt-out (FD-64's spoken one) is Dentrix's `phone`. */
+type OptChannel = 'sms' | 'email' | 'voice';
 /** The channels whose keywords the handler reads and whose opt-outs it records. */
 export type KeywordChannel = OptChannel | 'whatsapp';
 
@@ -149,13 +150,18 @@ async function writePreference(
 ): Promise<boolean> {
   const pms = deps.connectors.forRole('pms');
   if (!pms) return false;
-  const found = await pms.call('find_patient', channel === 'sms' ? { phone: address } : { email: address }, signal);
+  const found = await pms.call('find_patient', channel === 'email' ? { email: address } : { phone: address }, signal);
   if (!found.ok) {
     deps.log.warn({ channel, step: 'find_patient', err_class: found.code }, 'opt_out pms write failed');
     return false;
   }
   for (const patient of found.value.matches) {
-    const args = { idempotency_key: idempotencyKey(channel, address, stamp, allowed, patient.id), patient_id: patient.id, channel, allowed };
+    const args = {
+      idempotency_key: idempotencyKey(channel, address, stamp, allowed, patient.id),
+      patient_id: patient.id,
+      channel: channel === 'voice' ? ('phone' as const) : channel,
+      allowed,
+    };
     const set = await pms.call('set_contact_preference', args, signal);
     if (!set.ok) {
       deps.log.warn({ channel, step: 'set_contact_preference', patient_id: patient.id, err_class: set.code }, 'opt_out pms write failed');
@@ -273,9 +279,25 @@ export const optOutHandler: InboundHandler = {
 };
 
 /** Writes every opt-out Dentrix does not have yet. Answers how many it cleared. */
+/**
+ * A spoken "stop calling" (FD-64): the number is opted out of calls only, and Dentrix gets the phone preference for
+ * every patient on it, with the retry above when it cannot be written now. The call's confirmation and hang-up are the
+ * caller's (calls/). Logs carry the channel and the outcome only.
+ */
+export async function recordSpokenOptOut(deps: Pick<AppDeps, 'db' | 'connectors' | 'log'>, address: string, signal?: AbortSignal): Promise<void> {
+  const { db } = deps;
+  const stamp = nowIso();
+  db.prepare(
+    `INSERT INTO channel_opt_outs (channel, address, opted_out_at, pms_pending) VALUES ('voice', ?, ?, 1)
+     ON CONFLICT (channel, address) DO UPDATE SET opted_out_at = excluded.opted_out_at, pms_pending = excluded.pms_pending`,
+  ).run(address, stamp);
+  deps.log.info({ channel: 'voice', outcome: 'opted_out' }, 'opt_out');
+  if (await writePreference(deps, 'voice', address, false, stamp, signal)) clearPending(db, 'voice', address, stamp);
+}
+
 export async function retryPendingOptOuts(deps: Pick<AppDeps, 'db' | 'connectors' | 'log'>, signal?: AbortSignal): Promise<number> {
   const rows = deps.db
-    .prepare("SELECT channel, address, opted_out_at FROM channel_opt_outs WHERE pms_pending = 1 AND channel IN ('sms', 'email') ORDER BY opted_out_at")
+    .prepare("SELECT channel, address, opted_out_at FROM channel_opt_outs WHERE pms_pending = 1 AND channel IN ('sms', 'email', 'voice') ORDER BY opted_out_at")
     .all() as { channel: OptChannel; address: string; opted_out_at: string }[];
   let cleared = 0;
   for (const row of rows) {

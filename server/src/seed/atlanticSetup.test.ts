@@ -11,7 +11,8 @@ import { listTeams, setTeamMembers } from '../conversations/teams.js';
 import { AppointmentType } from '../integrations/contracts/pms.js';
 import { getPracticeProfile } from '../practice/profile.js';
 import { ATLANTIC_STAFF, seedAtlanticStaff, seedInstallProfile } from './atlantic.js';
-import { ATLANTIC_ASSISTANT, ATLANTIC_CALLBACK_HOURS, ATLANTIC_SCENARIOS, ATLANTIC_TEAMS, seedAtlanticSetup } from './atlanticSetup.js';
+import { ATLANTIC_ASSISTANT, ATLANTIC_CALLBACK_HOURS, ATLANTIC_SCENARIOS, ATLANTIC_TEAMS, ATLANTIC_VOICE_GREETING, seedAtlanticSetup } from './atlanticSetup.js';
+import { getVoiceSettings, saveVoiceSettings, VOICE_SETTINGS_KEY } from '../calls/coverage.js';
 
 let tmp: TmpDb | undefined;
 afterEach(() => {
@@ -85,7 +86,7 @@ const TABLE: Row[] = [
 describe('the Atlantic install setup', () => {
   it("the atlantic install seeds three teams, the assistant, nineteen scenarios and Billing's callback hours", () => {
     const t = seededDb();
-    expect(seedAtlanticSetup(t.db)).toEqual({ teams: 3, scenarios: 19, assistant: true, callback_hours: true, knowledge: 4 });
+    expect(seedAtlanticSetup(t.db)).toEqual({ teams: 3, scenarios: 19, assistant: true, callback_hours: true, knowledge: 4, voice: true });
 
     const teams = listTeams(t.db);
     expect(teams.map((x) => [x.key, x.name])).toEqual(TEAM_SHAPE.map((x) => [x.key, x.name]));
@@ -131,7 +132,7 @@ describe('the Atlantic install setup', () => {
   it('a second boot writes nothing', () => {
     const t = seededDb();
     seedAtlanticSetup(t.db);
-    expect(seedAtlanticSetup(t.db)).toEqual({ teams: 0, scenarios: 0, assistant: false, callback_hours: false, knowledge: 0 });
+    expect(seedAtlanticSetup(t.db)).toEqual({ teams: 0, scenarios: 0, assistant: false, callback_hours: false, knowledge: 0, voice: false });
     expect(listTeams(t.db)).toHaveLength(3);
     expect(listScenarios(t.db)).toHaveLength(19);
   });
@@ -156,7 +157,7 @@ describe('the Atlantic install setup', () => {
     const hours = { teams: { billing: { days: { tue: [['10:00', '11:00']] as [string, string][] }, per_slot: 2 } }, lead_minutes: 60 };
     saveCallbackHours(t.db, hours);
 
-    expect(seedAtlanticSetup(t.db)).toEqual({ teams: 0, scenarios: 0, assistant: false, callback_hours: false, knowledge: 0 });
+    expect(seedAtlanticSetup(t.db)).toEqual({ teams: 0, scenarios: 0, assistant: false, callback_hours: false, knowledge: 0, voice: false });
     expect(getScenario(t.db, 'hours_faq')).toEqual(edited);
     expect(getAssistantSettings(t.db)).toEqual(settings);
     expect(listTeams(t.db).find((x) => x.key === 'clinical')!.members).toEqual(members);
@@ -245,6 +246,23 @@ describe('the Atlantic install setup', () => {
     const t = seededDb();
     seedAtlanticSetup(t.db);
     expect(getAssistantSettings(t.db).greetings).toEqual(ATLANTIC_ASSISTANT.greetings);
+  });
+
+  it("the voice greeting is §11's word for word, passes detectOutbound and is never written over an edit", () => {
+    const name = humanFirstName(ATLANTIC_ASSISTANT);
+    expect(ATLANTIC_VOICE_GREETING).toBe(
+      `Hi, you've reached Atlantic Dental. I'm Atlantic's virtual assistant. I can help you schedule, reschedule, answer common questions, or connect you with ${name}. You can say '${name}' at any time and I'll get you to her.`,
+    );
+    expect(detectOutbound(ATLANTIC_VOICE_GREETING, { humanName: name })).toEqual([]);
+    const t = seededDb();
+    expect(settingsRow(t, VOICE_SETTINGS_KEY)).toBeUndefined();
+    expect(seedAtlanticSetup(t.db).voice).toBe(true);
+    expect(getVoiceSettings(t.db)).toEqual({ coverage: 'after_hours_overflow', greeting: ATLANTIC_VOICE_GREETING });
+
+    const edited = { coverage: 'always' as const, greeting: "Hello, you've reached the practice's virtual assistant." };
+    saveVoiceSettings(t.db, edited);
+    expect(seedAtlanticSetup(t.db).voice).toBe(false);
+    expect(getVoiceSettings(t.db)).toEqual(edited);
   });
 
   it('only the atlantic profile seeds', () => {

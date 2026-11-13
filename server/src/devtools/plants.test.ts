@@ -156,6 +156,18 @@ describe('plant helpers', () => {
     }
     expect(() => parsePlants([{ id: 'x' }])).toThrow();
   });
+
+  it('reads the committed calls plants file (FD-64)', () => {
+    const plants = parsePlants(JSON.parse(readFileSync(new URL('../../../plants/calls.plants.json', import.meta.url), 'utf8')));
+    expect(plants).toHaveLength(16);
+    for (const plant of plants) {
+      const source = readFileSync(new URL(`../../../${plant.file}`, import.meta.url), 'utf8');
+      expect(applyPlant(source, plant.find, plant.replace).ok, plant.id).toBe(true);
+      expect(plant.file.includes('.test.'), plant.id).toBe(false);
+      expect(vitestInvocation(plant.test), plant.id).not.toBeNull();
+      readFileSync(new URL(`../../../${plant.test}`, import.meta.url));
+    }
+  });
 });
 
 describe('resolveRepoFile', () => {

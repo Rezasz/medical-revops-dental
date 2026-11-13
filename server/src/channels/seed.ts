@@ -1,4 +1,4 @@
-// Seeds the mock SMS and email channels at boot when SEED_CONNECTORS=mocks (spec §6.3), after the connector seed:
+// Seeds the mock SMS, email and voice channels at boot when SEED_CONNECTORS=mocks (spec §6.3), after the connector seed:
 // enabled, sending from the practice profile's phone and email, their API key and webhook secret sealed in the
 // integrations store, audited as the system's doing. The WhatsApp channel (FD-22) is seeded enabled beside them, with no
 // config or secret: it is offered only once the business session is linked by QR. Idempotent: a role that has any
@@ -10,18 +10,19 @@ import type { Env } from '../env.js';
 import { createIntegration, NameTakenError, setEnabled, setSecret } from '../integrations/store.js';
 import { getPracticeProfile } from '../practice/profile.js';
 
-type SeededChannel = 'sms' | 'email' | 'whatsapp';
+type SeededChannel = 'sms' | 'email' | 'voice' | 'whatsapp';
 
 // One line per mock channel.
 const MOCK_CHANNEL_SEEDS: readonly {
-  role: 'sms' | 'email';
+  role: 'sms' | 'email' | 'voice';
   provider: string;
   name: string;
-  apiKeyEnv: 'MOCK_SMS_API_KEY' | 'MOCK_EMAIL_API_KEY';
-  webhookSecretEnv: 'MOCK_SMS_WEBHOOK_SECRET' | 'MOCK_EMAIL_WEBHOOK_SECRET';
+  apiKeyEnv: 'MOCK_SMS_API_KEY' | 'MOCK_EMAIL_API_KEY' | 'MOCK_VOICE_API_KEY';
+  webhookSecretEnv: 'MOCK_SMS_WEBHOOK_SECRET' | 'MOCK_EMAIL_WEBHOOK_SECRET' | 'MOCK_VOICE_WEBHOOK_SECRET';
 }[] = [
   { role: 'sms', provider: 'mock_sms', name: 'Mock SMS', apiKeyEnv: 'MOCK_SMS_API_KEY', webhookSecretEnv: 'MOCK_SMS_WEBHOOK_SECRET' },
   { role: 'email', provider: 'mock_email', name: 'Mock email', apiKeyEnv: 'MOCK_EMAIL_API_KEY', webhookSecretEnv: 'MOCK_EMAIL_WEBHOOK_SECRET' },
+  { role: 'voice', provider: 'mock_voice', name: 'Mock voice', apiKeyEnv: 'MOCK_VOICE_API_KEY', webhookSecretEnv: 'MOCK_VOICE_WEBHOOK_SECRET' },
 ];
 
 export function seedChannelsFromEnv(db: Db, env: Env, key: Buffer): { created: SeededChannel[] } {
@@ -35,7 +36,7 @@ export function seedChannelsFromEnv(db: Db, env: Env, key: Buffer): { created: S
     if (!apiKey || !webhookSecret) continue;
     const taken = db.prepare("SELECT 1 FROM integrations WHERE kind = 'channel' AND role = ? LIMIT 1").get(seed.role);
     if (taken) continue;
-    const config = seed.role === 'sms' ? { base_url: env.MOCKS_URL, from_number: profile.phone } : { base_url: env.MOCKS_URL, from_address: profile.email };
+    const config = seed.role === 'email' ? { base_url: env.MOCKS_URL, from_address: profile.email } : { base_url: env.MOCKS_URL, from_number: profile.phone };
     try {
       tx(db, () => {
         const view = createIntegration(db, { kind: 'channel', provider: seed.provider, role: seed.role, name: seed.name, config });

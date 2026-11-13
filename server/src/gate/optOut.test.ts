@@ -16,7 +16,7 @@ import { createMessagingModule, listMockMessages } from '../mocks/messaging/modu
 import { recordInbound } from '../conversations/core.js';
 import { startBackgroundJobs } from '../services.js';
 import { sendThroughGate } from './gate.js';
-import { isOptedOut, OPT_OUT_RETRY_MS, optOutHandler, retryPendingOptOuts } from './optOut.js';
+import { isOptedOut, OPT_OUT_RETRY_MS, optOutHandler, recordSpokenOptOut, retryPendingOptOuts } from './optOut.js';
 
 const key = parseSettingsKey(TEST_SETTINGS_KEY);
 const fastMessaging = createMessagingModule({ retryDelaysMs: [25, 25, 25, 25], pollMs: 10 });
@@ -601,5 +601,44 @@ describe('the handler signal', () => {
     expect(isOptedOut(s.db, 'sms', s.household.phone)).toBe(true);
     expect(optOutRow(s, 'sms', s.household.phone)?.pms_pending).toBe(1);
     expect((await patientPrefs(s, s.household.ids)).map((p) => p.sms)).toEqual(s.household.ids.map(() => true));
+  });
+});
+
+// FD-64: "stop calling" on a call. The row stops calls (the gate's dial rule reads it with the SMS one); Dentrix gets the
+// phone preference for every patient on the number, with the same retry.
+describe('a spoken opt-out', () => {
+  async function phonePrefs(s: Setup, ids: string[]): Promise<boolean[]> {
+    const pms = s.t.deps.connectors.forRole('pms')!;
+    const out: boolean[] = [];
+    for (const id of ids) {
+      const r = await pms.call('get_patient', { patient_id: id });
+      if (!r.ok) throw new Error(r.code);
+      out.push(r.value.patient.contact_prefs.phone);
+    }
+    return out;
+  }
+
+  it("writes a voice opt-out and Dentrix's phone preference for the number, and leaves texts on", async () => {
+    const s = await setup();
+    expect(await phonePrefs(s, s.household.ids)).toEqual(s.household.ids.map(() => true));
+    await recordSpokenOptOut(s.t.deps, s.household.phone);
+    expect(isOptedOut(s.db, 'voice', s.household.phone)).toBe(true);
+    expect(optOutRow(s, 'voice', s.household.phone)?.pms_pending).toBe(0);
+    expect(await phonePrefs(s, s.household.ids)).toEqual(s.household.ids.map(() => false));
+    // Texts stay on: nothing about SMS changed, here or in Dentrix.
+    expect(isOptedOut(s.db, 'sms', s.household.phone)).toBe(false);
+    expect((await patientPrefs(s, s.household.ids)).map((p) => p.sms)).toEqual(s.household.ids.map(() => true));
+  });
+
+  it('with Dentrix down it is kept and retried', async () => {
+    const s = await setup({ dentrix: false });
+    await recordSpokenOptOut(s.t.deps, s.household.phone);
+    expect(optOutRow(s, 'voice', s.household.phone)?.pms_pending).toBe(1);
+    expect(await retryPendingOptOuts(s.t.deps)).toBe(0);
+    expect(seedConnectorsFromEnv(s.db, s.env, key).created).toEqual(['pms']);
+    s.t.deps.connectors.reload();
+    expect(await retryPendingOptOuts(s.t.deps)).toBe(1);
+    expect(optOutRow(s, 'voice', s.household.phone)?.pms_pending).toBe(0);
+    expect(await phonePrefs(s, s.household.ids)).toEqual(s.household.ids.map(() => false));
   });
 });

@@ -186,6 +186,41 @@ function lastPersonOrAssistantOutbound(db: Db, conversationId: number): IsoTime 
     .get(conversationId) as IsoTime | null;
 }
 
+/** A voice thread's call that has not ended (FD-64's calls table, read here so the gate imports nothing of calls/). */
+interface LiveCall {
+  provider_call_id: string;
+  agent: boolean;
+  message_floor: number;
+}
+
+/**
+ * The thread's call that has not ended, an agent call first: the agent has it while handled_by is 'agent', it has not
+ * been put through to the desk, and neither the desk nor the voicemail box picked it up (the provider forwards on its
+ * own when the app is slow). Null: no call, so a voice send dials.
+ */
+function liveCallOf(db: Db, conversationId: number): LiveCall | null {
+  const row = db
+    .prepare(
+      `SELECT provider_call_id, handled_by, answered_by, json_extract(facts, '$.forwarded') AS forwarded, message_floor FROM calls
+        WHERE conversation_id = ? AND state != 'ended' ORDER BY (handled_by = 'agent') DESC, id DESC LIMIT 1`,
+    )
+    .get(conversationId) as { provider_call_id: string; handled_by: string | null; answered_by: string | null; forwarded: number | null; message_floor: number } | undefined;
+  if (!row) return null;
+  const agent = row.handled_by === 'agent' && row.forwarded !== 1 && row.answered_by !== 'desk' && row.answered_by !== 'voicemail';
+  return { provider_call_id: row.provider_call_id, agent, message_floor: row.message_floor };
+}
+
+/** The assistant's messages in this call: rule 7's cap is per call on voice. */
+function assistantMessagesInCall(db: Db, conversationId: number, floor: number): number {
+  return db
+    .prepare(
+      `SELECT COUNT(*) FROM conversation_messages WHERE conversation_id = ? AND direction = 'out' AND author_kind = 'assistant'
+         AND delivery NOT IN ('blocked', 'failed') AND id > ?`,
+    )
+    .pluck()
+    .get(conversationId, floor) as number;
+}
+
 function gather(
   deps: GateDeps,
   req: GateRequest,
@@ -194,6 +229,7 @@ function gather(
   key: string,
   today: string,
   exception: GateException,
+  call: LiveCall | null,
 ): GateFacts {
   const { db } = deps;
   const channel = c.channel;
@@ -220,7 +256,7 @@ function gather(
     addressValid: channel !== null && address !== null && addressOk(channel, address),
     hasProvider: provider !== null,
     fictional: deps.env.DATA_MODE === 'fictional',
-    allowlisted: channel === 'whatsapp' && address !== null && isDemoAllowlisted(db, address),
+    allowlisted: (channel === 'whatsapp' || channel === 'voice') && address !== null && isDemoAllowlisted(db, address),
     optedOut: channel !== null && address !== null && isOptedOut(db, channel, address),
     optedOutAt: channel !== null && address !== null ? optedOutSince(db, channel, address) : null,
     confirmsOptOut: exception === 'opt_out_confirmation',
@@ -228,11 +264,17 @@ function gather(
     lastPersonOutboundAt: lastPersonOutbound(db, c.id),
     lastPersonOrAssistantOutboundAt: lastPersonOrAssistantOutbound(db, c.id),
     paused: outreachPaused(db),
-    assistantMessages: assistantMessages(db, c.id),
+    assistantMessages: call !== null ? assistantMessagesInCall(db, c.id, call.message_floor) : assistantMessages(db, c.id),
     patientToday,
     patientWeek,
     workflowToday,
     batchCap: capFor(caps, workflow),
+    call: call === null ? null : { agent: call.agent },
+    voiceProvider:
+      channel === 'voice' && provider !== null
+        ? ((db.prepare('SELECT provider FROM integrations WHERE id = ?').pluck().get(provider.integrationId) as string | undefined) ?? null)
+        : null,
+    smsOptedOut: channel === 'voice' && address !== null && isOptedOut(db, 'sms', address),
   };
 }
 
@@ -254,7 +296,8 @@ function decideAndReserve(deps: GateDeps, req: GateRequest, exception: GateExcep
   const channel: Channel | 'none' = c.channel ?? 'none';
   const key = addressKey(channel, c.address ?? '');
   const provider = c.kind === 'patient' && c.channel !== null ? deps.channels.forChannel(c.channel) : null;
-  const verdict = decide(req, gather(deps, req, c, provider, key, today, exception), now, profile);
+  const call = c.kind === 'patient' && c.channel === 'voice' ? liveCallOf(db, c.id) : null;
+  const verdict = decide(req, gather(deps, req, c, provider, key, today, exception, call), now, profile);
 
   const logId = Number(
     db
@@ -295,6 +338,8 @@ function decideAndReserve(deps: GateDeps, req: GateRequest, exception: GateExcep
   // Allowed: rule 1 saw a patient thread with an address and a provider.
   const to = c.address as string;
   const opts: SendOptions = { client_ref: `send_${logId}` };
+  // Voice: a call turn, said into the live call, or with no call the dial's opening (FD-64).
+  if (c.channel === 'voice' && call !== null) opts.call_id = call.provider_call_id;
   let subject = req.content.subject ?? null;
   if (c.channel === 'email') {
     const thread = emailThreadFor(db, c.id);
@@ -302,7 +347,13 @@ function decideAndReserve(deps: GateDeps, req: GateRequest, exception: GateExcep
     opts.in_reply_to = thread.in_reply_to;
     opts.references = thread.references;
   }
-  const message = recordOutbound(db, c.id, { body: req.content.body, subject, author: req.author, delivery: 'pending' });
+  const message = recordOutbound(db, c.id, {
+    body: req.content.body,
+    subject,
+    author: req.author,
+    delivery: 'pending',
+    ...(c.channel === 'voice' ? { kind: 'call_turn' as const } : {}),
+  });
   linkMessage(message);
   return { done: null, logId, message, provider: provider as ChannelProvider, to, content: { body: req.content.body, subject }, opts };
 }

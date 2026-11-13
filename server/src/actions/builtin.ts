@@ -108,7 +108,7 @@ export const VERIFY_IDENTITY = action({
   name: 'verify_identity',
   kind: 'read',
   description:
-    "Check who is writing from this number: the first name (or last name) and date of birth (YYYY-MM-DD) they give. Needed before acting on a shared family number; a records request needs the last name and date of birth.",
+    "Check who is writing from this number: the first name (or last name) and date of birth (YYYY-MM-DD) they give. Needed before acting on a shared family number; a records request needs the last name and date of birth. On a phone call, always ask the last name and date of birth (and the first name too on a shared family number).",
   input: z.strictObject({ first_name: Name.optional(), last_name: Name.optional(), date_of_birth: LocalDate }),
   allowed: ALLOW.phoneKnown,
   async run(ctx, input) {

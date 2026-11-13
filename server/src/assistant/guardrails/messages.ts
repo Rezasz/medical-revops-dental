@@ -53,10 +53,41 @@ const MESSAGES: Record<MessageKey, Record<Lang, string>> = {
   },
 };
 
+// The same messages spoken into a call (FD-64, F2): nobody replies to a call, so they say "call you back" where the
+// text says "reply" or "by text". The 911 is the same on a call.
+const VOICE_MESSAGES: Record<Exclude<MessageKey, 'emergency_911'>, Record<Lang, string>> = {
+  money_holding: {
+    en: "I can't give prices or payment details on this call — {human_name} will call you back to go over them.",
+    es: 'No puedo dar precios ni detalles de pago por teléfono — {human_name} le llamará para revisarlos con usted.',
+  },
+  person_handoff: {
+    en: 'Of course — let me get {human_name} for you.',
+    es: 'Claro — le comunico con {human_name}.',
+  },
+  prescription_handoff: {
+    en: "I can't help with prescriptions or medication by phone. I've passed this to our clinical team, and they'll call you back.",
+    es: 'No puedo ayudar con recetas ni medicamentos por teléfono. Pasé su consulta a nuestro equipo clínico y le llamarán.',
+  },
+  complaint_handoff: {
+    en: "I'm sorry to hear that. I've passed this to {human_name}, who will call you back personally.",
+    es: 'Lamento mucho oír eso. Pasé su mensaje a {human_name}, quien le llamará personalmente.',
+  },
+  clinical_handoff: {
+    en: "That's a question for our clinical team — I've passed it to them, and they'll call you back.",
+    es: 'Esa es una pregunta para nuestro equipo clínico — ya se la pasé y le llamarán.',
+  },
+  blocked_reply: {
+    en: 'Let me get a team member to help with that — someone will call you back shortly.',
+    es: 'Voy a pedirle a un miembro del equipo que le ayude — le llamarán en breve.',
+  },
+};
+
 // Used only when no human contact is set yet, so the patient never reads "— will call you".
 const NO_NAME: Record<Lang, string> = { en: 'our team', es: 'nuestro equipo' };
 
-export function fixedMessage(key: MessageKey, lang: Lang, vars: { humanName: string }): string {
+/** `voice`: the call's wording (FD-64). */
+export function fixedMessage(key: MessageKey, lang: Lang, vars: { humanName: string }, o: { voice?: boolean } = {}): string {
   const name = vars.humanName.trim() || NO_NAME[lang];
-  return fillTemplate(MESSAGES[key][lang], { human_name: name });
+  const text = o.voice === true && key !== 'emergency_911' ? VOICE_MESSAGES[key][lang] : MESSAGES[key][lang];
+  return fillTemplate(text, { human_name: name });
 }

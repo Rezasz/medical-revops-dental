@@ -11,7 +11,7 @@ import { parseSettingsKey } from '../integrations/crypto.js';
 import { setClockForTests } from '../lib/clock.js';
 import { dentrixModule } from '../mocks/dentrix/module.js';
 import { startMocks, type RunningMocks } from '../mocks/harness.js';
-import { channelClass, identify, recordsConfirmed, verifyIdentity } from './identity.js';
+import { channelClass, endCallVerification, identify, recordsConfirmed, verifyIdentity } from './identity.js';
 import { runAction } from './run.js';
 
 const TUESDAY_10 = Date.parse('2026-11-10T10:00:00-07:00');
@@ -127,7 +127,8 @@ describe('identity tiers', () => {
     expect(channelClass('whatsapp')).toBe('phone');
     expect(channelClass('voice')).toBe('phone');
 
-    for (const channel of ['sms', 'whatsapp', 'voice'] as const) {
+    // Not on a call: caller ID never verifies there (§11.1, below).
+    for (const channel of ['sms', 'whatsapp'] as const) {
       const id = inbound(r.db, channel, p.phone!);
       expect(row(r.db, id)).toMatchObject({ patient_id: null, identity: 'unknown' });
       const after = identify(r.deps, id);
@@ -165,7 +166,9 @@ describe('identity tiers', () => {
       expect(identify(r.deps, id), channel).toMatchObject({ patient_id: null, identity: 'unverified' });
       expect(row(r.db, id), channel).toMatchObject({ patient_id: null, identity: 'unverified' });
       // The first name and date of birth of the one writing pick them, as on any shared number.
-      expect(verifyIdentity(r.deps, id, { first_name: 'Hesper', date_of_birth: '1981-03-04' }), channel).toEqual({ ok: true, patient_id: 'pat_t901' });
+      // On a call the last name too (§11.1).
+      const claim = { first_name: 'Hesper', ...(channel === 'voice' ? { last_name: 'Quayle' } : {}), date_of_birth: '1981-03-04' };
+      expect(verifyIdentity(r.deps, id, claim), channel).toEqual({ ok: true, patient_id: 'pat_t901' });
     }
   });
 
@@ -592,5 +595,86 @@ describe('identity tiers', () => {
     updateConversation(r.db, call, { patient_id: q.id, identity: 'unverified' }, staff);
     expect(identify(r.deps, call)).toMatchObject({ patient_id: q.id, identity: 'unverified' });
     expect(row(r.db, call)).toMatchObject({ patient_id: q.id, identity: 'unverified' });
+  });
+});
+
+describe('identity on a call (F1, §11.1)', () => {
+  const assistant = { actor: { kind: 'assistant' as const }, dryRun: false };
+
+  it('a voice conversation on a number only one patient holds stays unverified', async () => {
+    const r = await rig();
+    const p = single(r.db);
+    const id = inbound(r.db, 'voice', p.phone!);
+    expect(identify(r.deps, id)).toMatchObject({ patient_id: p.id, identity: 'unverified' });
+    // Turn after turn: the number alone never raises it.
+    clockMs += MINUTE;
+    expect(identify(r.deps, id)).toMatchObject({ patient_id: p.id, identity: 'unverified' });
+    expect(listEvents(r.db, id).filter((e) => e.type === 'identified').map((e) => e.detail)).toEqual([{ patient_id: p.id, identity: 'unverified' }]);
+  });
+
+  it('a caller ID on file links but does not verify', async () => {
+    const r = await rig();
+    const p = single(r.db);
+    const id = inbound(r.db, 'voice', p.phone!);
+    expect(identify(r.deps, id)).toMatchObject({ patient_id: p.id, identity: 'unverified' });
+    // The text channels' check (a first name and date of birth) is not enough on a call: it needs the last name.
+    expect(verifyIdentity(r.deps, id, { first_name: p.first_name, date_of_birth: p.date_of_birth })).toEqual({ ok: false, error: 'no_match' });
+    expect(row(r.db, id)).toMatchObject({ patient_id: p.id, identity: 'unverified' });
+    // A household number links nobody.
+    const [a] = household(r.db) as [CrmPatientRow, CrmPatientRow];
+    const shared = inbound(r.db, 'voice', a.phone!);
+    expect(identify(r.deps, shared)).toMatchObject({ patient_id: null, identity: 'unverified' });
+    // A number on file for nobody is unknown.
+    expect(r.db.prepare("SELECT COUNT(*) FROM crm_patients WHERE phone = '+16025550181'").pluck().get()).toBe(0);
+    expect(identify(r.deps, inbound(r.db, 'voice', '+16025550181'))).toMatchObject({ patient_id: null, identity: 'unknown' });
+  });
+
+  it('last name and date of birth verify the call; the next call starts unverified', async () => {
+    const r = await rig();
+    const p = single(r.db);
+    const id = inbound(r.db, 'voice', p.phone!);
+    identify(r.deps, id);
+    expect(verifyIdentity(r.deps, id, { last_name: p.last_name, date_of_birth: p.date_of_birth })).toEqual({ ok: true, patient_id: p.id });
+    expect(row(r.db, id)).toMatchObject({ patient_id: p.id, identity: 'verified' });
+    // Verified for the rest of this call, turn after turn.
+    clockMs += MINUTE;
+    inbound(r.db, 'voice', p.phone!);
+    expect(identify(r.deps, id)).toMatchObject({ patient_id: p.id, identity: 'verified' });
+    // The call ends: the next one starts over, linked by caller ID only.
+    expect(endCallVerification(r.deps, id)).toMatchObject({ patient_id: p.id, identity: 'unverified' });
+    expect(identify(r.deps, id)).toMatchObject({ patient_id: p.id, identity: 'unverified' });
+    expect(listEvents(r.db, id).at(-1)).toMatchObject({ type: 'identified', actor_kind: 'system' });
+
+    // A household: first name, last name and date of birth pick one member, and the pick ends with the call.
+    const [a] = household(r.db) as [CrmPatientRow, CrmPatientRow];
+    const shared = inbound(r.db, 'voice', a.phone!);
+    identify(r.deps, shared);
+    expect(verifyIdentity(r.deps, shared, { first_name: a.first_name, date_of_birth: a.date_of_birth })).toEqual({ ok: false, error: 'no_match' });
+    expect(verifyIdentity(r.deps, shared, { first_name: a.first_name, last_name: a.last_name, date_of_birth: a.date_of_birth })).toEqual({ ok: true, patient_id: a.id });
+    expect(endCallVerification(r.deps, shared)).toMatchObject({ patient_id: null, identity: 'unverified' });
+
+    // A staff link is kept at the end of a call; only its tier drops.
+    const q = single(r.db, 1);
+    const staff = { kind: 'staff' as const, id: seedAgent(r.db, { first_name: 'Odile', last_name: 'Prentiss', email: 'odile.prentiss@example.com' }).id };
+    const linked = inbound(r.db, 'voice', q.phone!);
+    updateConversation(r.db, linked, { patient_id: q.id, identity: 'verified' }, staff);
+    expect(endCallVerification(r.deps, linked)).toMatchObject({ patient_id: q.id, identity: 'unverified' });
+  });
+
+  it("a spoofed caller ID cannot read the patient's visits", async () => {
+    const r = await rig();
+    const p = single(r.db);
+    // Someone dials with the patient's number shown: linked by caller ID, and nothing more.
+    const id = inbound(r.db, 'voice', p.phone!);
+    identify(r.deps, id);
+    for (const name of ['get_patient_overview', 'create_records_request']) {
+      const input = name === 'create_records_request' ? { what: 'xrays' } : {};
+      const r1 = await runAction(r.deps, id, name, input, assistant);
+      expect(r1.ok ? 'ok' : r1.error, name).toBe('needs_dob');
+    }
+    // A wrong last name verifies nothing.
+    const wrong = await runAction(r.deps, id, 'verify_identity', { last_name: `${p.last_name}x`, date_of_birth: p.date_of_birth }, assistant);
+    expect(wrong).toMatchObject({ ok: true, value: { verified: false } });
+    expect(row(r.db, id).identity).toBe('unverified');
   });
 });

@@ -1,5 +1,6 @@
-// Identity tiers (spec §11 "Identity"): who the assistant may act for. A conversation is verified only on a phone
-// channel (SMS, WhatsApp, voice) whose number is on file for exactly one patient in FD-18's mirror; a household's
+// Identity tiers (spec §11 "Identity"): who the assistant may act for. A conversation is verified only on a text
+// phone channel (SMS, WhatsApp) whose number is on file for exactly one patient in FD-18's mirror; on a call (voice,
+// §11.1) caller ID only links, and the caller's last name and date of birth verify for that call alone; a household's
 // shared number stays unverified until verify_identity picks one member by name and date of birth; email, web chat,
 // social and forms are never verified here. Tiers change only through FD-14's updateConversation, as the assistant,
 // and a link staff made is never undone. Nothing here logs; events carry field names and results, never values.
@@ -17,6 +18,7 @@ import { normalisePhone } from '../lib/phone.js';
 import { localParts } from '../lib/time.js';
 
 const ASSISTANT: Actor = { kind: 'assistant' };
+const SYSTEM: Actor = { kind: 'system' };
 const PHONE_CHANNELS: ReadonlySet<Channel> = new Set(['sms', 'whatsapp', 'voice']);
 /** Wrong answers in one practice day before verification locks for the rest of it. */
 export const LOCK_AFTER = 3;
@@ -109,6 +111,13 @@ function tierOf(db: Db, c: ConversationRow & { channel: Channel; address: string
     return { patient_id: keep, identity: 'unverified' };
   }
   const matches = findCrmPatientsByAddress(db, c.channel as 'sms' | 'whatsapp' | 'voice', c.address);
+  if (c.channel === 'voice' && matches.length === 1) {
+    // Caller ID can be spoofed (§11.1): it links, and only verify_identity verifies. A verified tier on a voice thread
+    // was set during this call (endCallVerification ends it at each call's start and end), so it stands while the
+    // linked patient still holds the number.
+    const only = matches[0]!;
+    return { patient_id: only.id, identity: c.identity === 'verified' && c.patient_id === only.id ? 'verified' : 'unverified' };
+  }
   if (matches.length === 1) return { patient_id: matches[0]!.id, identity: 'verified' };
   if (matches.length > 1) {
     // The member verify_identity picked stays picked through one call: while the number is still theirs and the patient
@@ -272,7 +281,12 @@ export function verifyIdentity(
       const household = members.length > 1 && !staffLinked(db, c);
       const linked = c.patient_id !== null ? getCrmPatient(db, c.patient_id) : null;
       const candidates = c.patient_id === null || household ? members : linked ? [linked] : [];
-      const named = claim.first_name !== undefined || claim.last_name !== undefined;
+      // On a call (§11.1) the last name is always asked, and on a shared number the first name with it; a claim
+      // short of that is a wrong answer.
+      const named =
+        c.channel === 'voice'
+          ? claim.last_name !== undefined && (candidates.length <= 1 || claim.first_name !== undefined)
+          : claim.first_name !== undefined || claim.last_name !== undefined;
       const hits = named ? candidates.filter((p) => matchesClaim(p, claim)) : [];
       const hit = hits.length === 1 ? hits[0]! : null;
 
@@ -305,4 +319,24 @@ export function recordsConfirmed(db: Db, conversationId: number, at: Date): bool
     }
   }
   return false;
+}
+
+/**
+ * The end of a call's verification (F1): run when a call starts and when it ends, so a verification lasts one call.
+ * A verified thread drops to unverified, and a household pick's link is dropped; a link staff made, or the one
+ * caller ID made, stays. Written as the system.
+ */
+export function endCallVerification(deps: Pick<AppDeps, 'db'>, conversationId: number): ConversationRow {
+  const { db } = deps;
+  return db
+    .transaction(() => {
+      const c = getConversation(db, conversationId);
+      if (!c) throw new ConversationError('not_found');
+      if (c.kind !== 'patient' || c.channel === null || c.address === null) return c;
+      const shared = channelClass(c.channel) === 'phone' && findCrmPatientsByAddress(db, c.channel as 'sms' | 'whatsapp' | 'voice', c.address).length > 1;
+      if (c.patient_id !== null && shared && !staffLinked(db, c)) return updateConversation(db, c.id, { patient_id: null, identity: 'unverified' }, SYSTEM);
+      if (c.identity === 'verified') return updateConversation(db, c.id, { identity: 'unverified' }, SYSTEM);
+      return c;
+    })
+    .immediate();
 }

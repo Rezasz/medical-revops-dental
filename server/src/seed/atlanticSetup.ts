@@ -8,6 +8,7 @@ import type { z } from 'zod';
 import { ScenarioInput, getScenario, upsertScenario } from '../assistant/scenarios.js';
 import { saveAssistantSettings } from '../assistant/settings.js';
 import { CALLBACK_HOURS_KEY, saveCallbackHours } from '../callbacks/book.js';
+import { saveVoiceSettings, VOICE_SETTINGS_KEY } from '../calls/coverage.js';
 import { callbackHoursFor } from '../callbacks/slots.js';
 import type { AssistantSettings, CallbackHours } from '../contracts.js';
 import { createTeam, listTeams, setTeamMembers } from '../conversations/teams.js';
@@ -426,6 +427,13 @@ export const ATLANTIC_KNOWLEDGE: readonly { title: string; body: string }[] = [
   },
 ];
 
+/**
+ * §11's voice greeting, word for word (FD-64). It says "her" for the human contact, against FD-27's no-pronoun rule:
+ * §11 is binding, and an admin can edit it.
+ */
+export const ATLANTIC_VOICE_GREETING =
+  "Hi, you've reached Atlantic Dental. I'm Atlantic's virtual assistant. I can help you schedule, reschedule, answer common questions, or connect you with Benita. You can say 'Benita' at any time and I'll get you to her.";
+
 /** Set in the seed's transaction, whether it wrote the documents or not: a deleted seed document never returns. */
 export const ATLANTIC_KNOWLEDGE_KEY = 'seed.atlantic_knowledge';
 
@@ -437,13 +445,13 @@ const isSet = (db: Db, key: string): boolean => db.prepare('SELECT 1 FROM settin
 
 /**
  * Writes what is absent: each team by key (members only to a team made here), each scenario by key, the assistant and
- * the callback hours when their settings keys are unset, and the knowledge documents once (their ledger key). Returns
+ * the callback hours and the voice agent when their settings keys are unset, and the knowledge documents once (their ledger key). Returns
  * what this call created; a second call returns zeros.
  * One transaction, so a failure leaves nothing half-written, and it nests as a savepoint inside the install's.
  */
-export function seedAtlanticSetup(db: Db): { teams: number; scenarios: number; assistant: boolean; callback_hours: boolean; knowledge: number } {
+export function seedAtlanticSetup(db: Db): { teams: number; scenarios: number; assistant: boolean; callback_hours: boolean; knowledge: number; voice: boolean } {
   const seed = db.transaction((t: Db) => {
-    const report = { teams: 0, scenarios: 0, assistant: false, callback_hours: false, knowledge: 0 };
+    const report = { teams: 0, scenarios: 0, assistant: false, callback_hours: false, knowledge: 0, voice: false };
 
     const have = new Set(listTeams(t).map((x) => x.key));
     const byEmail = t.prepare('SELECT id FROM agents WHERE lower(email) = lower(?)').pluck();
@@ -475,6 +483,11 @@ export function seedAtlanticSetup(db: Db): { teams: number; scenarios: number; a
       // misspelt key throws and rolls the whole install back.
       saveCallbackHours(t, callbackHoursFor(listTeams(t).map((x) => x.key)).parse(ATLANTIC_CALLBACK_HOURS));
       report.callback_hours = true;
+    }
+
+    if (!isSet(t, VOICE_SETTINGS_KEY)) {
+      saveVoiceSettings(t, { coverage: 'after_hours_overflow', greeting: ATLANTIC_VOICE_GREETING });
+      report.voice = true;
     }
 
     // Once, by its ledger key: the install seed runs on every boot, so "when the table is empty" alone would bring back

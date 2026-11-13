@@ -78,6 +78,7 @@ export const AUDIT_ACTIONS = {
   'demo.play_night': ['from', 'to'], // target night:<id>; the night's window, as ISO times
   'assistant.propose': ['kind', 'proposal'], // target proposal:<id>; never its args, a body, a name or a token
   'assistant.decide': ['kind', 'proposal', 'decision', 'outcome'], // decision: approve | decline | expire; outcome: done, a code, declined or expired
+  'call.view': ['call'], // target call:<id>; at most once per reader and call every 10 minutes (FD-64)
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

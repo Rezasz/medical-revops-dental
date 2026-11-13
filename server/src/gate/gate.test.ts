@@ -845,3 +845,99 @@ async function raceWorkers(file: string, conversationIds: number[], clock: numbe
   Atomics.notify(start, 0);
   return Promise.all(outcomes);
 }
+
+// FD-64: a voice thread. The gate speaks into the thread's live agent call (a call turn carrying the call's id), or with
+// no call lets only a workflow dial. A stand-in voice provider records what it was asked; FD-64's adapter is in channels/.
+describe('the send gate on a call', () => {
+  interface Said {
+    to: string;
+    body: string;
+    call_id: string | undefined;
+  }
+  function withVoice(inner: ChannelRegistry, said: Said[]): ChannelRegistry {
+    const voice: ChannelProvider = {
+      channel: 'voice',
+      integrationId: 0,
+      from: PRACTICE_PHONE,
+      async send(to, content, opts) {
+        said.push({ to, body: content.body, call_id: opts?.call_id });
+        return { provider_message_id: opts?.call_id === undefined ? `call_dial_${said.length}` : `turn_${said.length}` };
+      },
+    };
+    return { ...inner, forChannel: (c) => (c === 'voice' ? voice : inner.forChannel(c)) };
+  }
+  function liveCall(db: Db, conversationId: number, o: { handled_by?: 'agent' | null; facts?: string; floor?: number } = {}): string {
+    const at = new Date(clockMs).toISOString();
+    const id = `call_gate_${conversationId}_${clockMs}`;
+    db.prepare(
+      `INSERT INTO calls (provider_call_id, conversation_id, direction, state, answered_by, handled_by, facts, message_floor, event_floor, turn_floor, started_at, created_at, updated_at)
+       VALUES (?, ?, 'inbound', 'in_progress', 'agent', ?, ?, ?, 0, 0, ?, ?, ?)`,
+    ).run(id, conversationId, o.handled_by === undefined ? 'agent' : o.handled_by, o.facts ?? '{}', o.floor ?? 0, at, at, at);
+    return id;
+  }
+  const say = (id: number, author: ConversationActor, kind: 'reply' | 'proactive' = 'reply', body = 'Sure, one moment.'): GateRequest => ({ conversationId: id, content: { body }, author, kind });
+
+  it('a voice send speaks into the live agent call as a call turn, and with no call only a workflow dials', async () => {
+    const s = await setup();
+    const said: Said[] = [];
+    s.t.deps.channels = withVoice(s.t.deps.channels, said);
+    const id = patientWrites(s.db, 'voice', PHONE, 'Hi, I want to book a cleaning.');
+
+    // No call: a dial. The stand-in is not FD-63's mock, so in fictional mode it dials only an allowlisted number.
+    expect(outcomeOf(await sendThroughGate(s.t.deps, workflowSend(id, 'recall', 'recall', 'Hi, this is the virtual assistant.')))).toBe('blocked:not_allowlisted');
+    addToDemoAllowlist(s.db, { phone: PHONE, label: 'Demo phone' }, null);
+    for (const author of [{ kind: 'assistant' }, { kind: 'system' }, s.staff] as ConversationActor[]) {
+      expect(outcomeOf(await sendThroughGate(s.t.deps, say(id, author, 'proactive'))), author.kind).toBe('blocked:call_state');
+    }
+    const dialled = await sendThroughGate(s.t.deps, workflowSend(id, 'recall', 'recall', 'Hi, this is the virtual assistant.'));
+    expect(outcomeOf(dialled)).toBe('sent');
+    expect(said.at(-1)).toEqual({ to: PHONE, body: 'Hi, this is the virtual assistant.', call_id: undefined });
+    expect(dialled.message).toMatchObject({ kind: 'call_turn', author_kind: 'workflow', provider_message_id: 'call_dial_1' });
+    expect(findOutboundByProviderId(s.db, 'voice', 'call_dial_1')?.id).toBe(dialled.message?.id);
+
+    // A live agent call: the assistant and the system speak into it, with its id; nobody else, and nobody dials.
+    tick();
+    const callId = liveCall(s.db, id, { floor: dialled.message?.id ?? 0 });
+    for (const author of [{ kind: 'assistant' }, { kind: 'system' }] as ConversationActor[]) {
+      const d = await sendThroughGate(s.t.deps, say(id, author));
+      expect(outcomeOf(d), author.kind).toBe('sent');
+      expect(d.message).toMatchObject({ kind: 'call_turn', author_kind: author.kind });
+      expect(said.at(-1)?.call_id).toBe(callId);
+    }
+    const before = said.length;
+    const staffSays = await sendThroughGate(s.t.deps, say(id, s.staff));
+    expect(outcomeOf(staffSays)).toBe('blocked:call_state');
+    expect(staffSays.message).toMatchObject({ kind: 'message', author_kind: 'staff', delivery: 'blocked' });
+    expect(outcomeOf(await sendThroughGate(s.t.deps, workflowSend(id, 'recall', 'recall')))).toBe('blocked:call_state');
+    expect(said.length).toBe(before);
+
+    // Put through to the desk: the agent's call takes nothing more.
+    s.db.prepare(`UPDATE calls SET facts = '{"forwarded":true}' WHERE provider_call_id = ?`).run(callId);
+    expect(outcomeOf(await sendThroughGate(s.t.deps, say(id, { kind: 'assistant' })))).toBe('blocked:call_state');
+    expect(said.length).toBe(before);
+  }, 60_000);
+
+  it("the assistant's 20 replies are counted per call", async () => {
+    const s = await setup();
+    const said: Said[] = [];
+    s.t.deps.channels = withVoice(s.t.deps.channels, said);
+    const id = patientWrites(s.db, 'voice', PHONE, 'Hello?');
+    const first = liveCall(s.db, id);
+    const speak = async (n: number): Promise<string[]> => {
+      const got: string[] = [];
+      for (let i = 0; i < n; i++) {
+        got.push(outcomeOf(await sendThroughGate(s.t.deps, say(id, { kind: 'assistant' }, 'reply', `answer ${i}`))));
+        tick(1_000);
+      }
+      return got;
+    };
+    expect(await speak(AI_REPLY_LIMIT)).toEqual(Array(AI_REPLY_LIMIT).fill('sent'));
+    expect(await speak(1)).toEqual(['blocked:reply_cap']);
+    // The next call on the thread starts its own count, though nobody wrote in between.
+    s.db.prepare("UPDATE calls SET state = 'ended' WHERE provider_call_id = ?").run(first);
+    const top = s.db.prepare('SELECT max(id) FROM conversation_messages WHERE conversation_id = ?').pluck().get(id) as number;
+    tick();
+    liveCall(s.db, id, { floor: top });
+    expect(await speak(1)).toEqual(['sent']);
+  }, 60_000);
+});

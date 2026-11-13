@@ -134,6 +134,7 @@ function providerModules(src: Sources): string[] {
 const PROVIDER_MODULES: readonly string[] = [
   path('channels', 'mockEmail.ts'), // createMockEmailProvider; imports postToMockProvider from mockSms
   path('channels', 'mockSms.ts'), // createMockSmsProvider, and postToMockProvider, the mock POST both mocks share
+  path('channels', 'voice.ts'), // FD-64: createMockVoiceProvider (say into a call, or dial) and createMockVoiceControl (forward, hang up); imports postToMockProvider
   path('channels', 'whatsapp.ts'), // createWhatsAppProvider, over deps.waSender
 ];
 
@@ -284,19 +285,23 @@ function registryExports(text: string): { added: string[]; gone: string[] } {
 // ChannelRegistry's members, each reviewed. deps.channels is a ChannelRegistry, so these are all a route can reach on
 // it. No file but the registry may widen ChannelRegistry: a declaration or a module augmentation (`declare module
 // './registry.js'`) in any other non-test source is read too, and its members must be listed. A new member fails "the
-// channel registry's members are listed" until a reviewer adds it here. The object
+// channel registry's members are listed" until a reviewer adds it here, within the hand lexer's limit: a regular
+// expression's literal holding // or a slash-star in a declarator run, or before an interface member, hides what
+// follows it (blankComments reads such a literal as code). The object
 // createChannelRegistry returns is not listed apart: while that function is declared to return ChannelRegistry and
 // returns the object literal itself, tsc refuses a member the interface lacks (TS2353, an excess property).
 const REGISTRY_MEMBERS: readonly string[] = [
   'forChannel', // the gate's way to a provider; only the files in ALLOWED may name it
   'reload', // drops the providers, returns nothing
   'webhookSecret', // the enabled channel's webhook secret, a string; never a provider
+  'voiceControl', // FD-64: the voice channel's forward and hang-up, which send nothing; only calls/ may name it (calls.attack.test.ts)
 ];
 
 /**
  * The text with each comment's characters, line breaks aside, turned to spaces, so it keeps its length. Strings ('…',
  * "…", `…`) are skipped whole, so a // or a slash-star in one opens no comment. A regular expression's literal is read
- * as code, so this is used on type text alone, which has none.
+ * as code: one holding // or a slash-star opens a comment here, so in a declarator run, or before an interface member,
+ * it hides what follows. Type text has no such literal, which is what this is used on.
  */
 const blankComments = (text: string): string =>
   text.replace(/'(?:\\[\s\S]|[^'\\\n])*'?|"(?:\\[\s\S]|[^"\\\n])*"?|`(?:\\[\s\S]|[^`\\])*`?|\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*/g, (m) =>
@@ -662,7 +667,9 @@ describe('the one send path', () => {
       '  /** drop the providers; the next ask reads the store */',
       '  reload(): void;',
       "  /** The enabled channel's webhook secret, read when asked. Server-internal: never in a response or a log. */",
-      "  webhookSecret(channel: 'sms' | 'email'): string | null;",
+      "  webhookSecret(channel: 'sms' | 'email' | 'voice'): string | null;",
+      '  /** The enabled voice channel\'s call control (FD-64), or null with none. */',
+      '  voiceControl?(): VoiceControl | null;',
       '}',
       '',
       'export function createChannelRegistry(deps: ChannelRegistryDeps): ChannelRegistry {',

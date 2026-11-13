@@ -2,6 +2,8 @@ import { createAssistantEngine } from './assistant/engine.js';
 import { createAssistantTrigger } from './assistant/trigger.js';
 import { createAgentPins } from './auth/pins.js';
 import { startCallbackSweep } from './callbacks/book.js';
+import { startCallSweep } from './calls/finish.js';
+import { createCallRunner } from './calls/runner.js';
 import { createCallbackOffer, createCallbackResponder } from './callbacks/offers.js';
 import { drainInbound } from './channels/inbound.js';
 import { createChannelRegistry } from './channels/registry.js';
@@ -44,9 +46,10 @@ export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
     deps.connectors = createConnectorRegistry({ db: deps.db, env: deps.env, settingsKey: parseSettingsKey(deps.env.SETTINGS_KEY), log: deps.log });
   }
   deps.channels = createChannelRegistry(deps);
-  // The assistant's turn (FD-30). The trigger is not a background job: main.ts stops it before it drains the inbound
-  // handlers.
-  deps.assistant = createAssistantEngine(deps);
+  // The assistant's turn (FD-30), wrapped by the call runner (FD-64): a voice thread's turn speaks into its live call,
+  // and the call goes on, moves or ends after it; every other thread goes to the engine unchanged. The trigger is not a
+  // background job: main.ts stops it before it drains the inbound handlers.
+  deps.assistant = createCallRunner(deps, createAssistantEngine(deps));
   deps.assistantTrigger = createAssistantTrigger(deps);
   // FD-30's seams, one entry per line: the money card's callback offer (FD-32); the replies to a waitlist offer (FD-31)
   // and to a callback offer (FD-32), first match answers.
@@ -72,7 +75,7 @@ export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
 
 /**
  * Starts the timers that keep derived data current (the promise sweeper, FD-23; the CRM sync, FD-18; the opt-out
- * retry, FD-16; the callback sweep, FD-32; the waitlist fill sweep, FD-31; the workflow scheduler, FD-44). main.ts calls it once after the migrations, the seeds and the services,
+ * retry, FD-16; the callback sweep, FD-32; the waitlist fill sweep, FD-31; the workflow scheduler, FD-44; the call sweep, FD-64). main.ts calls it once after the migrations, the seeds and the services,
  * and stops it first on shutdown.
  * First, before any timer starts, it fails the sends the last process left reserved (FD-24).
  */
@@ -86,6 +89,8 @@ export function startBackgroundJobs(deps: AppDeps): { stop(): Promise<void> } {
   const optOuts = startOptOutRetry(deps);
   const callbacks = startCallbackSweep(deps);
   const fills = startFillSweep(deps);
+  // FD-64: ends calls live for over 30 minutes as lost.
+  const calls = startCallSweep(deps);
   deps.scheduler.start();
   return {
     async stop() {
@@ -97,6 +102,8 @@ export function startBackgroundJobs(deps: AppDeps): { stop(): Promise<void> } {
       await callbacks.stop();
       // Waits for a running fill round, so its offer writes finish before the database closes.
       await fills.stop();
+      // Waits for a running sweep round, so its call records land before the database closes (FD-64).
+      await calls.stop();
       // Waits for a running sync, so the database outlives it.
       await crm.stop();
     },

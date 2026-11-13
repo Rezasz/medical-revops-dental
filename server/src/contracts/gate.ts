@@ -14,6 +14,7 @@ export type OutreachPriority = (typeof OUTREACH_PRIORITIES)[number];
 export const BLOCK_REASONS = [
   'invalid_address',
   'no_channel',
+  'call_state',
   'not_allowlisted',
   'opted_out',
   'paused',

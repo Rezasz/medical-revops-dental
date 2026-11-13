@@ -14,6 +14,8 @@ export interface SendOptions {
   /** email threading: the Message-ID being answered and the thread's earlier ones */
   in_reply_to?: string | null;
   references?: readonly string[];
+  /** voice only: the live call to speak into; without it a voice send is a dial */
+  call_id?: string;
 }
 
 export interface ChannelProvider {
@@ -23,6 +25,19 @@ export interface ChannelProvider {
   from: string;
   /** Throws ChannelError. */
   send(to: string, content: SendContent, opts?: SendOptions, signal?: AbortSignal): Promise<{ provider_message_id: string }>;
+}
+
+/**
+ * A voice provider's call control (FD-64): putting a live call through to the front desk, and hanging up. It sends
+ * nothing to the patient, so it sits beside the gate rather than behind it; only `calls/` asks for it. Throws
+ * ChannelError, except that hanging up a call that has already ended resolves.
+ */
+export interface VoiceControl {
+  /** the voice channel's integration, for the webhook's logs; and the practice's number, which inbound calls are to */
+  readonly integrationId: number;
+  readonly from: string;
+  forward(callId: string, signal?: AbortSignal): Promise<void>;
+  hangup(callId: string, signal?: AbortSignal): Promise<void>;
 }
 
 /** A send that failed. The code is the whole message: never a key, an address or message text. */
@@ -43,4 +58,6 @@ export interface NormalizedInbound {
   media: MediaRef[];
   provider_message_id: string;
   received_at: IsoTime;
+  /** a caller's turn in a call (FD-64); a message when absent */
+  kind?: 'message' | 'call_turn';
 }

@@ -152,3 +152,44 @@ describe('fixedMessage', () => {
     }
   });
 });
+
+describe('fixedMessage on a call (F2)', () => {
+  it('speaks every fixed message in voice wording on a call, and the 911 unchanged', () => {
+    // The plan's FD-64 wording, with {humanName} filled as Dana: "call you back" where a text says "reply" or "by text".
+    const expected: Record<MessageKey, Record<Lang, string>> = {
+      emergency_911: { en: fixedMessage('emergency_911', 'en', { humanName: 'Dana' }), es: fixedMessage('emergency_911', 'es', { humanName: 'Dana' }) },
+      money_holding: {
+        en: "I can't give prices or payment details on this call — Dana will call you back to go over them.",
+        es: 'No puedo dar precios ni detalles de pago por teléfono — Dana le llamará para revisarlos con usted.',
+      },
+      person_handoff: { en: 'Of course — let me get Dana for you.', es: 'Claro — le comunico con Dana.' },
+      prescription_handoff: {
+        en: "I can't help with prescriptions or medication by phone. I've passed this to our clinical team, and they'll call you back.",
+        es: 'No puedo ayudar con recetas ni medicamentos por teléfono. Pasé su consulta a nuestro equipo clínico y le llamarán.',
+      },
+      complaint_handoff: {
+        en: "I'm sorry to hear that. I've passed this to Dana, who will call you back personally.",
+        es: 'Lamento mucho oír eso. Pasé su mensaje a Dana, quien le llamará personalmente.',
+      },
+      clinical_handoff: {
+        en: "That's a question for our clinical team — I've passed it to them, and they'll call you back.",
+        es: 'Esa es una pregunta para nuestro equipo clínico — ya se la pasé y le llamarán.',
+      },
+      blocked_reply: {
+        en: 'Let me get a team member to help with that — someone will call you back shortly.',
+        es: 'Voy a pedirle a un miembro del equipo que le ayude — le llamarán en breve.',
+      },
+    };
+    for (const key of MESSAGE_KEYS) {
+      for (const lang of ['en', 'es'] as const) {
+        const spoken = fixedMessage(key, lang, { humanName: 'Dana' }, { voice: true });
+        expect(spoken, `${key}/${lang}`).toBe(expected[key][lang]);
+        // Nothing about texting on a call, and nothing the outbound check would hold back.
+        if (key !== 'emergency_911') expect(spoken, `${key}/${lang}`).not.toMatch(/\b(text|reply here|por mensaje|aquí)\b/i);
+        expect(detectOutbound(spoken, { humanName: 'Dana' }), `${key}/${lang}`).toEqual([]);
+      }
+    }
+    // Off a call nothing changes.
+    expect(fixedMessage('money_holding', 'en', { humanName: 'Dana' }, { voice: false })).toBe(fixedMessage('money_holding', 'en', { humanName: 'Dana' }));
+  });
+});

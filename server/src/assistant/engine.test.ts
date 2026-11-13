@@ -18,7 +18,7 @@ import { setClockForTests } from '../lib/clock.js';
 import { dentrixModule } from '../mocks/dentrix/module.js';
 import { startMocks, type RunningMocks } from '../mocks/harness.js';
 import type { Classification, OutboundFlags } from './classify.js';
-import { createAssistantEngine, loadSubject, type AssistantEngine, type TurnSubject } from './engine.js';
+import { createAssistantEngine, loadSubject, VOICE_FALLBACK_ACK, type AssistantEngine, type TurnSubject } from './engine.js';
 import { detectInbound, detectOutbound } from './guardrails/detect.js';
 import { fixedMessage } from './guardrails/messages.js';
 import { BUILTIN_ACTIONS, ScenarioInput, upsertScenario } from './scenarios.js';
@@ -1953,5 +1953,83 @@ describe('assistant engine', () => {
       expect(t.steps.find((s) => s.kind === 'guard_out')?.detail, k.body).toMatchObject({ media: true, blocked: true });
       expect(handoffs(r, id)).toEqual([{ team: 'front_office', via: 'blocked_reply' }]);
     }
+  });
+});
+
+// FD-64's follow-ups F2 and F3, and its 911 exemption: a turn on a voice thread with a live agent call, spoken
+// through a stand-in voice provider (FD-64's runner and the real provider are tested in calls/).
+describe('assistant engine on a call', () => {
+  /** A voice thread the agent is answering: the caller's words, and the live call the gate speaks into. */
+  function onCall(r: Rig, address: string, body: string): number {
+    const id = writes(r, address, body, 'voice');
+    const at = new Date(clockMs).toISOString();
+    r.db
+      .prepare(
+        `INSERT INTO calls (provider_call_id, conversation_id, direction, state, answered_by, handled_by, message_floor, event_floor, turn_floor, started_at, created_at, updated_at)
+         VALUES (?, ?, 'inbound', 'in_progress', 'agent', 'agent', 0, 0, 0, ?, ?, ?)
+         ON CONFLICT (provider_call_id) DO NOTHING`,
+      )
+      .run(`call_test_${id}`, id, at, at, at);
+    return id;
+  }
+  function withVoice(r: Rig): void {
+    const inner = r.deps.channels;
+    const voice: ChannelProvider = {
+      channel: 'voice',
+      integrationId: 0,
+      from: '+16025550100',
+      async send(to, content) {
+        r.sent.push({ channel: 'voice', to, body: content.body });
+        return { provider_message_id: `turn_${r.sent.length}` };
+      },
+    };
+    r.deps.channels = { ...inner, forChannel: (c) => (c === 'voice' ? voice : inner.forChannel(c)) };
+  }
+
+  it('a draft scenario runs as human in voice wording, and stores no draft', async () => {
+    const r = await rig();
+    withVoice(r);
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'move_visit' } });
+    const p = patient(r);
+    const id = onCall(r, p.phone!, 'I need to move my cleaning to next week.');
+    const t = await turn(r, id);
+    expect(t.outcome).toBe('handed_off');
+    expect(t.steps.find((s) => s.kind === 'policy')?.detail).toMatchObject({ policy: 'human', scenario_key: 'move_visit' });
+    expect(listMessages(r.db, id).filter((m) => m.kind === 'draft')).toEqual([]);
+    expect(sentTo(r, p.phone!)).toEqual([fixedMessage('person_handoff', 'en', { humanName: HUMAN }, { voice: true })]);
+    // A money question holds in voice wording too.
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'cost' } });
+    const q = patient(r, 1);
+    const money = onCall(r, q.phone!, 'Do you take my plan for implants?');
+    await turn(r, money);
+    expect(sentTo(r, q.phone!)).toEqual([fixedMessage('money_holding', 'en', { humanName: HUMAN }, { voice: true })]);
+  });
+
+  it('a second emergency on a call within the hour of a 911 still speaks it', async () => {
+    const r = await rig();
+    withVoice(r);
+    r.deps.chatModel = scripted({});
+    const p = patient(r);
+    const id = onCall(r, p.phone!, 'My face is swelling up and I have a fever of 102');
+    await turn(r, id);
+    clockMs += 10 * 60_000;
+    writes(r, p.phone!, 'It is getting worse, my face is swelling and I have a fever', 'voice');
+    const second = await turn(r, id);
+    expect(sentTo(r, p.phone!)).toEqual([EMERGENCY_911, EMERGENCY_911]);
+    expect(second.steps.some((s) => s.kind === 'policy' && 'emergency_911' in (s.detail as object))).toBe(false);
+  });
+
+  it('a failure on a call speaks the voice fallback', async () => {
+    const r = await rig();
+    withVoice(r);
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'hours' }, loop: [() => Promise.reject(new Error('provider down'))] });
+    const p = patient(r);
+    const id = onCall(r, p.phone!, 'What are your hours on Friday?');
+    const t = await turn(r, id);
+    expect(t.outcome).toBe('failed');
+    expect(VOICE_FALLBACK_ACK.en).toBe("Sorry, I'm having trouble right now — a team member will call you back shortly.");
+    expect(sentTo(r, p.phone!)).toEqual([VOICE_FALLBACK_ACK.en]);
+    expect(detectOutbound(VOICE_FALLBACK_ACK.en, { humanName: HUMAN })).toEqual([]);
+    expect(detectOutbound(VOICE_FALLBACK_ACK.es, { humanName: HUMAN })).toEqual([]);
   });
 });

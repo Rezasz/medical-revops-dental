@@ -33,6 +33,9 @@ function passing(o: Partial<GateFacts> = {}, c: Partial<RuleConversation> = {}):
     patientWeek: 0,
     workflowToday: 0,
     batchCap: 50,
+    call: null,
+    voiceProvider: null,
+    smsOptedOut: false,
     ...o,
   };
 }
@@ -275,5 +278,78 @@ describe('the gate rules', () => {
     expect(reason(workflow('treatment', 'treatment'), passing({ patientToday: ['recall'], patientWeek: 1 }))).toBe('daily_cap');
     expect(reason(workflow('speed_to_lead', 'speed_to_lead'), passing({ patientToday: ['review'], patientWeek: 1 }))).toBe('daily_cap');
     expect(reason(workflow('recall'), passing({ patientToday: ['balance'], patientWeek: 1 }))).toBe('daily_cap');
+  });
+});
+
+// FD-64: the voice rule. A send on a voice thread is a reply into the live agent call, or with no call a dial.
+describe('the voice rule', () => {
+  const VOICE = { channel: 'voice' as const };
+  const LIVE = { call: { agent: true } };
+  /** FD-63's provider: fictional numbers, dialled without the allowlist. */
+  const MOCK = { voiceProvider: 'mock_voice' };
+  const assistant: RuleRequest = { kind: 'reply', author: { kind: 'assistant' } };
+  const system: RuleRequest = { kind: 'reply', author: { kind: 'system' } };
+  const staff: RuleRequest = { kind: 'reply', author: { kind: 'staff', id: 3 } };
+  const dial = (key = 'recall'): RuleRequest => ({ kind: 'proactive', author: { kind: 'workflow', key }, workflow: { key, priority: 'recall' } });
+
+  it('only the assistant or the system speaks into a live agent call', () => {
+    expect(reason(assistant, passing(LIVE, VOICE))).toBe('allowed:reply');
+    expect(reason(system, passing(LIVE, VOICE))).toBe('allowed:reply');
+    // Staff never speak through the agent; nor does a workflow, the business phone or the owner.
+    for (const author of [staff.author, { kind: 'workflow', key: 'recall' }, { kind: 'business_phone' }, { kind: 'break_glass' }] as RuleRequest['author'][]) {
+      expect(reason({ kind: 'reply', author }, passing(LIVE, VOICE)), author.kind).toBe('call_state');
+      expect(reason({ kind: 'proactive', author }, passing(LIVE, VOICE)), author.kind).toBe('call_state');
+    }
+    // A call that is not the agent's (ringing out, at the desk, in the box): nobody speaks through it, nobody dials.
+    for (const req of [assistant, system, staff, dial()]) expect(reason(req, passing({ call: { agent: false } }, VOICE))).toBe('call_state');
+  });
+
+  it('a send into a call ignores opt-outs, the window and the daily cap, but not the per-call cap', () => {
+    const everything = passing(
+      { ...LIVE, optedOut: true, optedOutAt: ago(HOUR / 2), smsOptedOut: true, paused: true, patientToday: ['recall'], patientWeek: 5, fictional: true, voiceProvider: 'twilio' },
+      { ...VOICE, last_inbound_at: ago(3 * 24 * HOUR), last_outbound_at: ago(HOUR) },
+    );
+    expect(reason(assistant, everything, SUNDAY)).toBe('allowed:reply');
+    expect(reason(system, everything, SUNDAY)).toBe('allowed:reply');
+    // The assistant's 20 per call (assistantMessages is counted from the call's start); the 911 still gets through.
+    expect(reason(assistant, passing({ ...LIVE, assistantMessages: AI_REPLY_LIMIT - 1 }, VOICE))).toBe('allowed:reply');
+    expect(reason(assistant, passing({ ...LIVE, assistantMessages: AI_REPLY_LIMIT }, VOICE))).toBe('reply_cap');
+    expect(reason(assistant, passing({ ...LIVE, assistantMessages: AI_REPLY_LIMIT, emergency: true }, VOICE))).toBe('allowed:reply');
+    expect(reason(system, passing({ ...LIVE, assistantMessages: AI_REPLY_LIMIT }, VOICE))).toBe('allowed:reply');
+    // Rule 1 still holds.
+    expect(reason(assistant, passing({ ...LIVE, hasProvider: false }, VOICE))).toBe('no_channel');
+  });
+
+  it('only a workflow can dial, and only with no call on the thread', () => {
+    expect(reason(dial(), passing(MOCK, VOICE))).toBe('allowed:proactive');
+    // A dial is proactive whatever the request says: a call never answers a text.
+    expect(reason({ ...dial(), kind: 'reply' }, passing(MOCK, VOICE))).toBe('call_state');
+    for (const req of [assistant, system, staff, { kind: 'proactive', author: { kind: 'assistant' } } as RuleRequest, { kind: 'proactive', author: { kind: 'staff', id: 3 } } as RuleRequest]) {
+      expect(reason(req, passing(MOCK, VOICE)), req.author.kind).toBe('call_state');
+    }
+    expect(reason(dial(), passing(LIVE, VOICE))).toBe('call_state');
+  });
+
+  it('a dial is blocked by a voice or an SMS opt-out, by Pause all outreach, outside the window and by the caps', () => {
+    // An opt-out holds even after the patient wrote or called since: a dial is never a reply.
+    const wroteSince = { ...VOICE, last_inbound_at: ago(HOUR / 4) };
+    expect(reason(dial(), passing({ ...MOCK, optedOut: true, optedOutAt: ago(HOUR) }, wroteSince))).toBe('opted_out');
+    expect(reason(dial(), passing({ ...MOCK, smsOptedOut: true }, wroteSince))).toBe('opted_out');
+    expect(reason(dial(), passing({ ...MOCK, paused: true }, VOICE))).toBe('paused');
+    expect(reason(dial(), passing(MOCK, VOICE), SUNDAY)).toBe('outside_window');
+    expect(reason(dial(), passing({ ...MOCK, patientToday: ['balance'] }, VOICE))).toBe('daily_cap');
+    expect(reason(dial(), passing({ ...MOCK, patientWeek: 3 }, VOICE))).toBe('weekly_cap');
+    expect(reason(dial(), passing({ ...MOCK, workflowToday: 50 }, VOICE))).toBe('batch_cap');
+    const v = decide(dial(), passing(MOCK, VOICE), SUNDAY, PROFILE);
+    expect(v).toMatchObject({ allowed: false, kind: 'proactive', reason: 'outside_window' });
+    expect(v.allowed ? null : v.next_window_at).not.toBeNull();
+  });
+
+  it('in fictional mode a real voice provider dials only allowlisted numbers', () => {
+    expect(reason(dial(), passing({ fictional: true, voiceProvider: 'mock_voice' }, VOICE))).toBe('allowed:proactive');
+    expect(reason(dial(), passing({ fictional: true, voiceProvider: 'twilio_voice' }, VOICE))).toBe('not_allowlisted');
+    expect(reason(dial(), passing({ fictional: true, voiceProvider: null }, VOICE))).toBe('not_allowlisted');
+    expect(reason(dial(), passing({ fictional: true, voiceProvider: 'twilio_voice', allowlisted: true }, VOICE))).toBe('allowed:proactive');
+    expect(reason(dial(), passing({ fictional: false, voiceProvider: 'twilio_voice' }, VOICE))).toBe('allowed:proactive');
   });
 });

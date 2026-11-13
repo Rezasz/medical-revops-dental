@@ -20,9 +20,9 @@ import { handleInbound, INBOUND_HANDLERS } from './inbound.js';
 import type { ChannelProvider, NormalizedInbound } from './types.js';
 
 export const WEBHOOK_BODY_LIMIT = 256 * 1024;
-const RATE_LIMIT = { max: 600, timeWindow: '1 minute' };
+export const RATE_LIMIT = { max: 600, timeWindow: '1 minute' };
 /** verifyMockWebhook's window; an event id is remembered for it plus a minute, so no signed replay outlives its memory. */
-const SIGNATURE_TOLERANCE_MS = 300_000;
+export const SIGNATURE_TOLERANCE_MS = 300_000;
 const SEEN_FOR_MS = SIGNATURE_TOLERANCE_MS + 60_000;
 const SEEN_MAX = 10_000;
 /**
@@ -31,7 +31,7 @@ const SEEN_MAX = 10_000;
  * overtake it, and the provider retries a non-2xx. Past the window it is about a message the app never sent. The
  * event's `at` is not read: the provider stamps it in practice time, which a demo offset moves.
  */
-const STATUS_RETRY_WINDOW_MS = 30_000;
+export const STATUS_RETRY_WINDOW_MS = 30_000;
 /** A first sighting is kept for the window plus a minute, at most SEEN_MAX of them, the oldest dropped first. */
 const SIGHTING_FOR_MS = STATUS_RETRY_WINDOW_MS + 60_000;
 
@@ -45,7 +45,7 @@ type StatusEvent = Extract<Event, { type: 'sms.status' | 'email.status' }>;
  * at most SEEN_MAX, the oldest dropped first. In memory only; after a restart the database's unique provider ids
  * and forward-only delivery keep a replay from writing anything.
  */
-function seenEvents(): { has(id: string): boolean; add(id: string): void } {
+export function seenEvents(): { has(id: string): boolean; add(id: string): void } {
   const until = new Map<string, number>(); // insertion order is expiry order
   return {
     has(id) {
@@ -65,7 +65,7 @@ function seenEvents(): { has(id: string): boolean; add(id: string): void } {
 }
 
 /** When each status about a message not stored yet was first answered 409, on real time, by event key. */
-function firstSightings(): { of(key: string): number; forget(key: string): void } {
+export function firstSightings(): { of(key: string): number; forget(key: string): void } {
   const firstAt = new Map<string, number>(); // insertion order is age order
   return {
     of(key) {
@@ -90,10 +90,10 @@ function firstSightings(): { of(key: string): number; forget(key: string): void 
 }
 
 /** A header's single value; a repeated header is no value. */
-const one = (value: string | string[] | undefined): string | undefined => (typeof value === 'string' ? value : undefined);
+export const one = (value: string | string[] | undefined): string | undefined => (typeof value === 'string' ? value : undefined);
 
 /** A provider's id as the log may carry it: a plain token, else a placeholder (an id is the provider's text). */
-const loggable = (id: string): string => (/^[A-Za-z0-9_.:@<>-]{1,128}$/.test(id) && !/\d{7,}/.test(id) ? id : '[unloggable]');
+export const loggable = (id: string): string => (/^[A-Za-z0-9_.:@<>-]{1,128}$/.test(id) && !/\d{7,}/.test(id) ? id : '[unloggable]');
 
 export async function channelWebhookRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
   const seen = seenEvents();
