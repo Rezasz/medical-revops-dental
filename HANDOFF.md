@@ -1,9 +1,9 @@
 ---
 status: active
-phase: FD · M5/M7: FD-72 merged (600b850, gate 87); FD-137, FD-140, FD-78 Part 1 and FD-73 Part 3 build; FD-139 in review
-next: FD-139's verdict and close, then FD-141; FD-137's, FD-140's, FD-78 Part 1's and FD-73 Part 3's hand-backs (PM consult 54)
-tests: server 2809/2812 (3 todo) · e2e 20/20 · web 756/756 (2026-11-13, full gate 83)
-updated: 2026-11-13 19:19 +04
+phase: FD · M5/M7: FD-139 merged (2bff326, gate 88); FD-140, FD-73 Part 3, FD-78 Part 2 and FD-141 build; FD-137 in review
+next: FD-137's verdict; the hand-backs of FD-140, FD-73 Part 3, FD-78 Part 2 and FD-141; PM consult 54's close
+tests: server 2867 | 3 todo · tests 20 · web 790 (full gate 88, 2026-11-13 19:42)
+updated: 2026-11-13 19:45 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -26,17 +26,16 @@ user asks): archive, "Moved 2026-11-13 03:50". Spec-phase reports are in `.agent
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`: `report.md` and `progress.md` for the implement stage, `review.md` and `review-progress.md` for
 its review.
-- **Main is green: full gate 87 passed at 19:18** on `abb4425`, FD-72's close, whose code tree main carries as
-  `600b850` (server 2867 passed | 3 todo in 360 files, tests 20, web 786 in 99; 5 min 55 s). M6's plants run joins
+- **Main is green: full gate 88 passed at 19:42** on `bd30fdd`, FD-139's close, whose code tree main carries as
+  `2bff326` (server 2867 passed | 3 todo in 360 files, tests 20, web 790 in 101; 6 min 2 s). M6's plants run joins
   M5's own run after M5's last merge, as a reviewer's dispatch (consult 51's ruling 9).
 - **Real-model budgets** (FD-36; the user ratified 120 for Part A and 250 for Part B): Part A has 51 left and Part B
   151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
   decide.
 - **In flight** (6 slots from 16:49, after the second load-forced gate re-run within the hour, FD-104's at 15:50 and
-  FD-74's at 16:49; at most 5 building agents, with a load gate): FD-137, FD-140, FD-78 Part 1 and FD-73 Part 3 (4
-  building) and FD-139's review: 5 of 6. FD-141 dispatches at FD-139's squash (FD-72 is merged); FD-78 Part 5 now
-  waits only on Part 4. Every agent's heavy runs take the gate lock. The orchestrator runs no local tests while a
-  gate holds the lock.
+  FD-74's at 16:49; at most 5 building agents, with a load gate): FD-140, FD-73 Part 3, FD-78 Part 2 and FD-141 (4
+  building), FD-137's review and PM consult 54: 6 of 6. Every agent's heavy runs take the gate lock. The orchestrator
+  runs no local tests while a gate holds the lock.
   - **FD-78** (M7, std; `task/fd-78` in `fd-78` from FD-77's squash `dbd6dbc`): the demo history generator (consult
     53's brief `.agents/FD-78/brief.md`), in five parts on one branch, each a fresh implementer · sonnet · high on
     the same brief plus the earlier parts' reports: 1 the base layer (the clock helper, the moved random module, 052,
@@ -44,7 +43,25 @@ its review.
     (execute, run, notice); 4 the server's surfaces (contract, routes, the night's block, boot, CLI, audit, Today's
     and the lifecycle's `demo` field); 5 the web (`DemoDataNote`; after FD-72's squash too). Before Parts 2-5 main is
     merged in (typecheck under the lock). Part 1 (`a82c977a7f1ed6f2a`) from 18:46 → `report-part1.md` (saved by the
-    orchestrator). Then one review and at most one round.
+    orchestrator). Then one review and at most one round. **Part 1 handed back at 19:31** (about 246K;
+    `report-part1.md`): 5 commits on `dbd6dbc` (20 files, +980/-119), green but for `assistant/engine.test.ts` L2339:
+    stream 78 marks pat_0004's appt_0151 as the assistant's, and the test's helper counts every assistant booking.
+    Main merged in as `cbaf998` (no shared file); its typecheck runs under the lock (`part2-merge-typecheck.log`).
+    With PM consult 54: who fixes that helper and when; whether the history respects SMS opt-outs (**Part 2 waits on
+    this ruling**); the README env rows; the `.env.example` overlap with FD-140. **PM consult 54 (19:41):** (2b) the
+    history respects SMS and email opt-outs as the live app does; Part 2 adds `contact: { sms, email }` to the
+    context's patients, drops opted-out addresses from `freeNumbers`, plans no message on a channel that is off, and
+    adds two titles (`.agents/FD-78/part2-rulings.md`). (2a) FD-78 fixes `engine.test.ts`'s `assistantBookings`
+    helper (count only bookings the test made) in the first part after FD-137's squash is merged in, likely Part 4;
+    until then each part reports that red as known, and FD-78's review waits for it. (2c) README's two env rows in
+    Part 4. (2d) Part 1's four gaps accepted; `server/test/helpers.ts` joins its files. (2e) the second close
+    resolves `.env.example`. FD-139's m3 joins Part 4. **Part 2 from 19:44** (implementer · sonnet · high, fresh) at
+    `cbaf998`; report `report-part2.md`.
+  - **FD-141** (M5 chore, std, test-only; consult 53's brief `.agents/FD-141/brief.md`; plan rows 31-32, `2e61750`):
+    FD-72's review m1 (a chat read that lands after a change's answer is dropped) and m2 (a staff session sees no
+    admin control in the campaign tabs' actions and compact views). Worktree cut from main at `2bff326` (FD-139's
+    squash, so the DOM environment is in). **Implementer from 19:44** (sonnet · high); report
+    `.agents/FD-141/report.md`. Its review brief comes from a PM consult.
   - **FD-137** (M5, std; `task/fd-137` in `fd-137` from FD-136's squash `ae96706`): the model's replies in plain text
     (consult 10, Q1), plus by consult 53's amendment FD-136's m1 (decision 6: the window `FIND_SLOTS` searches) and
     the routine-refusal hand-off (decisions 7-8) (`.agents/FD-137/brief.md`). From 18:34 on implementer · sonnet ·
@@ -53,7 +70,14 @@ its review.
     worktree at `cbb957f` when the squash refused; it was fast-forwarded to `ae96706`, and the brief's base
     corrected, before the dispatch. Consult 53 amended decision 7 at 18:49 (relayed at 18:50): FD-136's "a refused
     completion reaches the model…" test drops its scripted hand-off round, since the code now hands off; that and
-    L3203 are the only expectation changes.
+    L3203 are the only expectation changes. Handed back at 19:28 (about 161K; `report.md`): `e3cef9d`, 5 commits, 11
+    files (+283/-26), red then green; checks green under the lock (typecheck and build; 64 server files, 683 | 3
+    todo; tests 20; the clock check 158; cycles unchanged); exactly the two ruled expectation changes. No file shared
+    with main since `ae96706`, and `merge-tree` is clean. Its review brief comes from PM consult 54. **Review from
+    19:40** (`reviewer` · sonnet · high, fresh; PM consult 54's `review-brief.md`, 19:38) at `21d249b`: the PM's
+    test-only title patch (five renames to the plan's titles and one case in its own `it`, no assertion changed),
+    committed by the orchestrator on `e3cef9d`. No review merge (main since `ae96706` touches none of its 11 files).
+    Report: `.agents/FD-137/review.md`. A round, if any, goes to a fresh implementer (161K).
   - **FD-73** (M5, SEC; `task/fd-73` in `fd-73` from main `9950eba`, the env seam): paid ads in parts on one brief
     (`.agents/FD-73/brief.md`, consult 51), each gp · opus · high. Part 1 done at 17:32 (gp · opus · high,
     `a643bf52078a58693`, about 140K; `report-part1.md`, the first kept as `report-part1-1.md`): `48c0f77`, 4 commits,
@@ -79,20 +103,6 @@ its review.
     hand-back. Then one SEC review (5 runs, the PM's brief), at most two rounds. At its close (FD-72's m3, consult
     53): the merged `tabs.ts` holds sms, live_chat, paid_ads and seo once each, with their imports, and
     `visibility/model.test.ts` still expects `/campaigns/sms`.
-  - **FD-139** (M5 chore, std; `task/fd-139` in `fd-139` from main `ae96706`): the web's DOM test environment (the
-    user's 18:09 "test browser ok"; consult 53's brief `.agents/FD-139/brief.md`): jsdom, @testing-library/react and
-    @testing-library/dom as exact-pinned web devDependencies, each the newest at least 14 days old, by one online
-    `pnpm add`; DOM tests opt in per file; its first tests are FD-65's single fetch and FD-104's m4. From 18:36 on
-    implementer · sonnet · high (`a50b2f3c1f47cfa99`), one stage, no rig → `report.md` (saved by the orchestrator).
-    Handed back at 18:45 (about 102K; `report.md`): `a89e66e`, 3 commits, 4 files (+555/-6): jsdom 30.1.3,
-    @testing-library/react 16.3.3 and @testing-library/dom 10.4.2 pinned (each 14 or more days old, none with an
-    install script); the lockfile only adds, bar re-keyed vitest and openai peers; `PatientCalls.dom.test.tsx` and
-    `LifecycleMap.dom.test.tsx`, 4 titles; web 97 files, 760. Review from 18:54 on consult 53's `review-brief.md`
-    (18:53: reviewer · sonnet · high, fresh, at `a89e66e` against `ae96706`, no review merge; plants p1 an unstable
-    load, p2 the lifecycle choice inverted, p3 held out; supply-chain checks: every new package's age, the direct
-    three's integrity, install scripts, the six re-keyed lines; `openai`'s optional peer `undici` now resolves,
-    accepted if `server/src` never imports `openai`'s x509 path) → `review.md`. Its lockfile lands on main; each
-    running branch runs `pnpm install --frozen-lockfile --offline` after its close merge, before the typecheck.
   - **FD-140** (M5 chore, SEC; `task/fd-140` in `fd-140` from main `ae96706`): the deploy files, moved out of FD-88
     by consult 53 (`.agents/FD-140/brief.md`): `Dockerfile`, both compose files, `.dockerignore`, `.env.example` and
     a new `server/src/deploy.test.ts`. One image, two services: the mocks on an internal network only, with one
@@ -100,18 +110,21 @@ its review.
     images. Checked here by a red-first test, `docker compose config`, a build and a smoke run as project
     `fd140smoke`, torn down; this machine's 16 other containers are never touched. From 18:40 on gp · opus · high
     (`aeeb377593ede75b3`), one stage → `report.md` (saved by the orchestrator), ending with deploy notes. It never
-    deploys, pushes or calls Dokploy. Then one SEC review.
+    deploys, pushes or calls Dokploy. Then one SEC review. **PM consult 54 amends decision 7 (19:43; relayed at
+    19:45, not a round):** `.env.example` keeps main's two non-secret values, `DATA_MODE=fictional` and
+    `INSTALL_PROFILE=atlantic`, with their comments (main L39-40, L43-44); every other value stays blank.
+    deploy.test.ts's blank-value test allows exactly those two, under the title "every value in .env.example is
+    blank, apart from DATA_MODE and INSTALL_PROFILE"; `env.test.ts` is untouched (its two reds in FD-140's call 2
+    came from blanking INSTALL_PROFILE).
   - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
-  - **PM consult 53** (18:17-19:08, gp · opus · max) closed: `.agents/PM/consult-53.md`. **Next, PM consult 54** at
-    the first of: FD-137's hand-back (its std review brief); FD-140's (its SEC review brief, with the `undici` line
-    and the image's build stage); FD-139's verdict if a round opens; a question from FD-73 Part 3 or FD-78 Part 1;
-    fewer than 2 dispatches briefed for a free slot. It also takes the review briefs for FD-141 and FD-78, FD-73's
-    SEC review brief and, after M5's last merge, the guarantee follow-ups and the plants runs. (At 19:08 nothing can
-    be briefed for the free slot: FD-141 waits on two squashes, FD-78's later parts on Part 1, and the rest of M7 on
-    FD-78.)
-  - Watchdog `brl3e51fr` (14:26, cap 5 h: restart at 19:26): `bash .agents/watchdog.sh` wakes on a 45-minute stall of
-    a task in `.agents/watch.list`; edit it as tasks move.
-  - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
+  - **PM consult 53** (18:17-19:08, gp · opus · max) closed: `.agents/PM/consult-53.md`. **PM consult 54** from 19:29
+    (gp · opus · max; `.agents/PM/consult-54-brief.md`), on FD-137's hand-back: its review brief first, then those of
+    FD-140, FD-141 and FD-73 that can be written now, the plan rows and the next trigger.
+  - Watchdog (restarted 19:27 after its 5-hour cap; cap again at about 00:27): `bash .agents/watchdog.sh` wakes on a
+    45-minute stall of a task in `.agents/watch.list`; edit it as tasks move.
+  - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1). Since FD-139's squash
+    (`2bff326`) main's lockfile has jsdom and Testing Library: a branch cut before it runs `pnpm --dir <W> install
+    --frozen-lockfile --offline` under the lock after merging main, before its typecheck or gate.
 - PM consults 1–49 (each fresh, on its charter `.agents/PM/charter.md`): `.agents/PM/consult-N.md`. Plan amendments:
   `git log --oneline -- docs/superpowers/plans/`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling
@@ -265,11 +278,11 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-134 | A crown candidate on every demo date (PM consult 48) | done | 2026-11-13 13:41 | 2026-11-13 15:01 |
 | FD-135 | Picks: reschedule with no visit gives way; ordinals follow the order shown | done | 2026-11-13 16:41 | 2026-11-13 17:43 |
 | FD-136 | Emergency with no time left; a refused completion goes back to the model | done | 2026-11-13 17:43 | 2026-11-13 18:31 |
-| FD-137 | The model's replies in plain text: `*` lines become dashes, `**` pairs go (consult 10, Q1) | active | 2026-11-13 18:34 | |
+| FD-137 | The model's replies in plain text: `*` lines become dashes, `**` pairs go (consult 10, Q1) | review | 2026-11-13 18:34 | |
 | FD-138 | Outcome guarantees: a narrow "we guarantee" list in the guarantee key (consult 10, Q3) | done | 2026-11-13 17:57 | 2026-11-13 18:54 |
-| FD-139 | DOM test environment for the web: jsdom and Testing Library (the user's 18:09 answer) | review | 2026-11-13 18:36 | |
+| FD-139 | DOM test environment for the web: jsdom and Testing Library (the user's 18:09 answer) | done | 2026-11-13 18:36 | 2026-11-13 19:42 |
 | FD-140 | Deploy files for the app and the mocks (moved out of FD-88; the user's 18:09 hosting answer) | active | 2026-11-13 18:40 | |
-| FD-141 | Campaign tabs' tests: FD-72's review m1 and m2, test-only (consult 53) | todo | | |
+| FD-141 | Campaign tabs' tests: FD-72's review m1 and m2, test-only (consult 53) | active | 2026-11-13 19:44 | |
 | FD-78 | Demo history generator: conversations, calls, workflows | active | 2026-11-13 18:46 | |
 | FD-102 | Demo history for Growth: website, ads, reputation, content | todo | | |
 | FD-79 | Reports: live operations | todo | | |
@@ -296,11 +309,6 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   comments at `content/check.ts:3` and `seed/atlanticSetup.ts:67`). Known limit beside it, unchanged (consult 53's
   18:47 correction): m2, the "sin duda" / "no doubt" window and "No problem we guarantee results." with no comma
   pass, as the review brief's decision 6 accepted.
-- **FD-141**, the campaign tabs' tests (std chore, test-only; consult 53's brief `.agents/FD-141/brief.md`, 19:02;
-  plan rows 31-32, `2e61750`; implementer · sonnet · high at a free building slot once FD-72 and FD-139 have both
-  squashed, cut from main then, `<BASE>` filled): FD-72's review m1 (a read that lands after a chat change's
-  `apply()` is dropped; plant: no `current += 1` at `api-m5a.ts:70`) and m2 (a `*.dom.test.tsx`: a staff session
-  renders no switch, no Create campaign and no trigger edit or delete; plant: admin forced true).
 
 ## Needs you
 - [ ] 2026-11-13 · The model, decided by consultant consult 5: keep `google/gemini-3.1-flash-lite` on DeepInfra.

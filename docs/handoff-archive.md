@@ -153,6 +153,37 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-13 19:44 (from HANDOFF: FD-139's close, `2bff326` at 19:42, full gate 88)
+- **FD-139** (M5 chore, std; `task/fd-139` in `fd-139` from main `ae96706`): the web's DOM test environment (the
+  user's 18:09 "test browser ok"; consult 53's brief `.agents/FD-139/brief.md`): jsdom, @testing-library/react and
+  @testing-library/dom as exact-pinned web devDependencies, each the newest at least 14 days old, by one online `pnpm
+  add`; DOM tests opt in per file; its first tests are FD-65's single fetch and FD-104's m4. From 18:36 on
+  implementer · sonnet · high (`a50b2f3c1f47cfa99`), one stage, no rig → `report.md` (saved by the orchestrator).
+  Handed back at 18:45 (about 102K; `report.md`): `a89e66e`, 3 commits, 4 files (+555/-6): jsdom 30.1.3,
+  @testing-library/react 16.3.3 and @testing-library/dom 10.4.2 pinned (each 14 or more days old, none with an
+  install script); the lockfile only adds, bar re-keyed vitest and openai peers; `PatientCalls.dom.test.tsx` and
+  `LifecycleMap.dom.test.tsx`, 4 titles; web 97 files, 760. Review from 18:54 on consult 53's `review-brief.md`
+  (18:53: reviewer · sonnet · high, fresh, at `a89e66e` against `ae96706`, no review merge; plants p1 an unstable
+  load, p2 the lifecycle choice inverted, p3 held out; supply-chain checks: every new package's age, the direct
+  three's integrity, install scripts, the six re-keyed lines; `openai`'s optional peer `undici` now resolves,
+  accepted if `server/src` never imports `openai`'s x509 path) → `review.md`. Its lockfile lands on main; each
+  running branch runs `pnpm install --frozen-lockfile --offline` after its close merge, before the typecheck.
+  **Review (19:30, `review.md`): CHANGES REQUIRED, B1 only:** plant p1 (an unstable load) ran the worker out of
+  memory instead of failing on a check; p2 and the held-out p3 caught (2 of 3). Supply-chain checks clean: no install
+  scripts, integrity matches, the six deleted lockfile lines are peer re-keys, and `undici` reaches no app import. By
+  its review brief (L160-161) the reviewer's ready test (the fetch stub cuts a reload loop at the fourth read) goes
+  in as the orchestrator's test-only commit after its check under the lock (`ready-commit-check.log`); then the
+  close. Minors with PM consult 54: m1 (a miscount in the report), m2 (six packages pulled in by jsdom are under 14
+  days old; the 14-day rule named only the three direct ones), m3 (a weak "wide" assertion). **Closing (19:35):** the
+  ready test went in as `c0d6485` (its file 2 of 2 under the lock, `ready-commit-check.log`); the close merge
+  `bd30fdd` (main `d62366a`, no shared file; the tree differs from main only in FD-139's four files); **gate 88**
+  runs in the background (`close-gate.log`), then the squash (`bash $S/close-squash.sh 139 bd30fdd`). After the
+  squash, every branch that merges main takes the new lockfile: run `pnpm --dir <W> install --frozen-lockfile
+  --offline` under the lock before its typecheck or gate. Gate 88 green 19:36-19:42 (server 2867 | 3 todo in 360
+  files, tests 20, web 790 in 101). Squashed as `2bff326` at 19:42. PM consult 54 (19:41): m1 report-only; m2
+  accepted, and later adds apply the 14-day rule to every new package in the lockfile diff, transitive included; m3
+  to FD-78 Part 4.
+
 ## Moved 2026-11-13 19:19 (from HANDOFF: FD-72's close, `600b850` at 19:18, full gate 87)
 - **FD-72** (M5, std; `task/fd-72` in `fd-72` from main `8b17b96`, after plan rows 15-18 `8b17b96`): the SMS and chat
   campaign tabs (consult 51's brief `.agents/FD-72/brief.md`: the shell's helpers stay in `visibility/model.ts`; two
