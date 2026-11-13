@@ -1,9 +1,9 @@
 ---
 status: active
-phase: FD · M5/M7: FD-144 merged (7835301, gate 94); FD-143 in SEC review; FD-78 Part 4 and FD-145 build; the plants run
-next: FD-143's fix and re-review; FD-145's verdict; FD-78 Part 5's and FD-146's hand-backs; PM consult 56's hand-back (plan rows); the plants run; the user's go to push and deploy
-tests: server 2923 | 3 todo · tests 20 · web 798 (full gate 94, 2026-11-13 21:39)
-updated: 2026-11-13 22:04 +04
+phase: FD · M5/M7: FD-145 merged (c2b9460, gate 95); FD-143 in fix round 1 (M5's last merge); FD-78 Part 5 and FD-146 build; the plants run
+next: FD-143's fix and re-review; FD-78 Part 5's and FD-146's hand-backs; PM consult 57 (FD-78's review brief, FD-79 and FD-102); the plants run; the user's go to push and deploy
+tests: server 2931 | 3 todo · tests 20 · web 798 (full gate 95, 2026-11-13 22:56)
+updated: 2026-11-13 22:56 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -26,20 +26,21 @@ user asks): archive, "Moved 2026-11-13 03:50". Spec-phase reports are in `.agent
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`: `report.md` and `progress.md` for the implement stage, `review.md` and `review-progress.md` for
 its review.
-- **Main is green: full gate 94 passed at 21:39** on `9973512`, FD-144's close, whose code tree main carries as
-  `7835301` (server 2923 passed | 3 todo in 370 files, tests 20, web 798 in 103; 6 min 8 s). All of M5's original
-  tasks are merged; of its follow-up chores, FD-142 and FD-144 are merged, and FD-143 and FD-145 remain. M6's plants
-  run joins M5's own run after M5's last merge, as a reviewer's dispatch (consult 51's ruling 9). **The deploy files
-  are on main** (FD-140): the push and the deploy wait for the user (Needs you); FD-140's review m2 (correct
-  `.agents/FD-140/report.md`'s deploy notes after the keys step) and m3 (four checks on the server after the deploy:
-  the egress probe, the mocks' networks and port, Docker 28 or later, the tunnel port) go with the deploy.
+- **Main is green: full gate 95 passed at 22:56** on `bcfe5be`, FD-145's close, whose code tree main carries as
+  `c2b9460` (server 2931 passed | 3 todo in 371 files, tests 20, web 798 in 103; 6 min 3 s). All of M5's original
+  tasks are merged; of its follow-up chores, FD-142, FD-144 and FD-145 are merged, and FD-143 remains: its squash is
+  M5's last merge. M6's plants run joins M5's own run after M5's last merge, as a reviewer's dispatch (consult 51's
+  ruling 9). **The deploy files are on main** (FD-140): the push and the deploy wait for the user (Needs you);
+  FD-140's review m2 (correct `.agents/FD-140/report.md`'s deploy notes after the keys step) and m3 (four checks on
+  the server after the deploy: the egress probe, the mocks' networks and port, Docker 28 or later, the tunnel port)
+  go with the deploy.
 - **Real-model budgets** (FD-36; the user ratified 120 for Part A and 250 for Part B): Part A has 51 left and Part B
   151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
   decide.
 - **In flight** (6 slots from 16:49, after the second load-forced gate re-run within the hour, FD-104's at 15:50 and
   FD-74's at 16:49; at most 5 building agents, with a load gate): FD-78 Part 5, FD-146 and FD-143's fix round 1 (3
-  building), FD-145's SEC review, and the M5 and M6 plants run: 5 of 6. Every agent's heavy runs take the gate lock.
-  The orchestrator runs no local tests while a gate holds the lock.
+  building), and the M5 and M6 plants run: 4 of 6. Every agent's heavy runs take the gate lock. The orchestrator runs
+  no local tests while a gate holds the lock.
   - **FD-78** (M7, std; `task/fd-78` in `fd-78`; `.agents/FD-78/brief.md`, five parts, each a fresh implementer ·
     sonnet · high): the demo history generator. Parts 1-4 done: `04d3b00`, `51ac039`, `df8366d` and `c5763e9`, each
     with its `report-partN.md`; their history, the bounds run's figures and PM consult 56's rulings on them are in
@@ -62,21 +63,6 @@ its review.
     moves). **Implementer from 21:48** (gp · opus · high) → `report.md`. Then its SEC review (`review-brief.md`: gp ·
     opus · high, fresh; 5 plants, 1 held out; fill `<BASE>` = `5fe846d` and `<TIP>`), at most 2 rounds; its plan rows
     10-11 are in (`bd75dae`). No file shared with FD-78, FD-143 or FD-145.
-  - **FD-145** (SEC; `task/fd-145` in `fd-145` from `3d29d4d`; `.agents/FD-145/brief.md`, PM consult 56): the crash
-    reapers. A social post left `posting` by a dead process becomes failed (interrupted) at the tick's start and is
-    retried with its first key (FD-77's gap 12); an automation's draft never submitted goes through `submitItem` at
-    the first round (FD-76's crash window and m2); a tick with nothing claimable reads no consent and writes no audit
-    row (FD-77's m1). Files: `social/publish.ts` and its test, new `content/reapDrafts.ts` and its test,
-    `content/automations.ts` (union-merged: `startContentAutomations`' body and one import), one plant each in
-    `plants/social.plants.json` and `plants/content.plants.json`. Built at `8ee7f53` (4 commits, 7 files, +408/-5;
-    `report.md`): each reaper runs once at its job's start, before the timer; one `claimable` predicate for the claim
-    and the tick's skip; the content reaper re-reads each draft and submits through `submitItem`; two committed
-    plants; each title red at the base on its own assertion (one passes at the base by design), calls 1-2 and the
-    clock check green. For the review: an interrupted Publish-now post (an approved item) is retried only by another
-    Publish now; a draft whose submit failed is retried at every restart, with one warning line. **SEC review from
-    21:58** (gp · opus · high, fresh; `review-brief.md` with `<BASE>` = `3d29d4d`, `<TIP>` = `8ee7f53`; 5 plants, p5
-    held out; no review merge; its plan section read from consult 56's rows 8-9, since pasted as `bd75dae`) →
-    `review.md`; at most 2 rounds. It shares no file with FD-78.
   - **FD-143** (M5 chore, SEC; `task/fd-143` in `fd-143` from `3d29d4d`; `.agents/FD-143/brief.md`, PM consult 56):
     the deploy files' follow-ups, FD-140's review m4 and m5. The prod app pins `PUBLIC_URL:
     https://${PUBLIC_HOST:?…}`; `deploy.test.ts` gains two titles (the pin; no merge key, `extends:` or `x-` block,
@@ -290,7 +276,7 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-142 | Guarantee follow-ups: FD-138's review m1, m3 and m4 (consult 55) | done | 2026-11-13 20:50 | 2026-11-13 21:29 |
 | FD-143 | Deploy files' follow-ups: `PUBLIC_URL` pinned, no merge keys, one token rule (consult 55) | fix | 2026-11-13 21:15 | |
 | FD-144 | Campaign tabs' staff tests: every failing view, trigger cards, the admin's fetches, paid ads (consult 55) | done | 2026-11-13 21:18 | 2026-11-13 21:39 |
-| FD-145 | The crash reapers: a dead process's `posting` post retried, an unsubmitted automation draft submitted, an idle tick reads no consent (consult 56) | review | 2026-11-13 21:29 | |
+| FD-145 | The crash reapers: a dead process's `posting` post retried, an unsubmitted automation draft submitted, an idle tick reads no consent (consult 56) | done | 2026-11-13 21:29 | 2026-11-13 22:56 |
 | FD-146 | FD-73's follow-ups: strict ad-lead webhook events, a webhook bucket that unsigned requests cannot fill, the mocks' stale `ad.lead`, FD-70's m8 (consult 56) | active | 2026-11-13 21:48 | |
 | FD-78 | Demo history generator: conversations, calls, workflows | active | 2026-11-13 18:46 | |
 | FD-102 | Demo history for Growth: website, ads, reputation, content | todo | | |
@@ -326,6 +312,10 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   mocks' token rule) are FD-143 (SEC, after FD-73's close); until it merges, the first deploy's checklist sets
   `PUBLIC_URL` by hand to `https://` plus the `PUBLIC_HOST` value. m1 needs no fix. The crash reapers and the M5 and
   M6 plants run also wait for FD-73's close (ruling 16).
+- Crash-reaper minors (FD-145's review, for PM consult 57 to route): m1, the web's "It is tried again, at most 3
+  times." (`content/model.ts:246`) overstates a retry for an approved item, which only another Publish now retries;
+  m2, `stop()` mid-reap can send the draft in flight to needs consent (FD-75's `submitItem` behaviour, as FD-76's
+  review m2 noted); m3, the content reaper's `ContentError` branch has no test.
 
 ## Needs you
 - [ ] 2026-11-13 · The model, decided by consultant consult 5: keep `google/gemini-3.1-flash-lite` on DeepInfra.
