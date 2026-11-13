@@ -16175,7 +16175,8 @@ review m3; PM consult 59).
     `TrendChart.tsx`, `OutcomeBars.tsx`, and `kpi-model.ts` with `kpi-model.test.ts`.
 - Modify:
   - `contracts/reports.ts` (the types and one route);
-  - `reports/routes.ts` (one route);
+  - its route in a module of its own under `server/src/reports/kpis/`, registered in `routes/index.ts`. Never
+    `reports/routes.ts`, which FD-84 holds while it runs (PM consult 60);
   - `features/reports/tabs.ts` (one line);
   - `server/test/access.ts` (one line, `ADMIN_ONLY`);
   - `.gitattributes` (`server/src/reports/kpis/registry.ts merge=union`).
@@ -16266,6 +16267,17 @@ export function kpiReport(deps: AppDeps, r: Range, now: Date, signal: AbortSigna
   mock (rating, ads, visibility, mirror visits) carries the mock's own label: "Mock Dentrix", "Mock reviews".
 - **Bounds.** Under 1.5 s at p95 for `90d` on the 91-day history with the mocks local; report the distribution.
 - **Logs:** KPI keys, states, reason codes, milliseconds. Never a name or an amount.
+- **`cost_per_booked` on the demo history** (PM consult 60, from FD-102 Parts 2 and 3's growth rig, 2026-08-11 to
+  2026-11-09):
+  - The overview read $1,074 for September, $275 for October and $232 for November to the rig's today. The months
+    book 2, 8, 32 and 12 patients from August to November.
+  - The spend is the ads mock's, flat at about $8,500 a month. The booked leads follow the assistant's SMS bookings
+    that FD-78 reads from the Dentrix mock: 1, 5, 21 and 7 by month. FD-102's choice (`demo/history/ads.ts`) reads no
+    month, so no fix inside FD-102 brings September near the $200 that its $60 a lead and 30 % booked imply.
+  - A visitor sees only this month: the Paid ads tab and its compact card never send `month`. This month and the
+    last sit in the window's late weeks, near $200 to $300.
+  - FD-80's card shows this month, with its delta against the last. A weekly sparkline would show the early weeks at
+    $1,000 or more, or empty. FD-80's brief rules on it, and FD-80's report gives each week's figure beside $200.
 - **Web** (FD-79's frame, kit and range control, presets only; tokens, light and dark):
   - **Header.** The eyebrow "REPORTS · KPIs"; the heading "How the practice is doing." with "doing" in the accent;
     the lead line "Every number links to how it is counted."
@@ -16353,20 +16365,24 @@ column then shows the average per handler.
   - `server/migrations/055_survey.sql`;
   - `server/src/contracts/survey.ts` (+ barrel line);
   - in `server/src/survey/`, each with a test: `eligible.ts` (pure), `texts.ts`, `job.ts`, `responder.ts`,
-    `stats.ts`, `routes.ts`;
+    `stats.ts`, `routes.ts`; and `settings.ts`, which reads and writes the `survey_settings` and `survey_cursor` rows
+    and is covered by `job.test.ts` and `routes.test.ts` (PM consult 60);
   - `server/src/demo/history/survey.ts` (a history part) with its test;
   - `web/src/features/settings/SurveyCard.tsx`, and `survey-model.ts` with `survey-model.test.ts`.
 - Modify:
   - `routes/index.ts` and `contracts.ts` (one line each);
   - `server/test/access.ts` (two lines);
-  - `services.ts`: `startSurveyJob` in the background jobs, and `surveyResponder` last in `deps.replyResponders`, after
-    FD-31's, FD-32's and FD-69's;
+  - `jobs.ts` (union-merged; PM consult 50's seam for an app's timed jobs): `startSurveyJob` in `APP_JOBS`;
+  - `services.ts`, after FD-83's squash: `createSurveyResponder(deps)` last in `deps.replyResponders`, after FD-69's,
+    FD-31's and FD-32's. `services.ts` is FD-83's while FD-83 runs (PM consult 60);
   - FD-79's `reports/routes.ts` passes `satisfactionBy` to `handledBy` (one line);
   - FD-79's `HandledTable.tsx`: the column shows values, and for admins with the survey off, "Turn on the survey";
   - `demo/history/parts.ts` (one line), and `planners.test.ts`: the title gains ", then FD-84's survey" and its list
     `'survey'` last (PM consult 59);
   - `contracts/audit.ts` and `features/audit/labels.ts` (one action);
-  - the Settings page (one line for the card).
+  - the Settings page (one line for the card), after FD-83's squash;
+  - `demo/history/types.ts` (`survey_requests` in `HISTORY_TABLES`). The history part, its `parts.ts` and `types.ts`
+    lines and `planners.test.ts` land after FD-102's squash (PM consult 60).
 
 **Schema** (`055_survey.sql`).
 - `survey_requests(id INTEGER PRIMARY KEY, conversation_id INTEGER NOT NULL REFERENCES conversations(id), resolved_at
@@ -16393,12 +16409,13 @@ export function surveySkip(e: { channel: Channel | null; demo: boolean; cards: r
 // survey/texts.ts
 export const SURVEY_TEXT: Record<'en' | 'es', string>;   // ≤ 160 characters with the STOP line
 export const SURVEY_THANKS: Record<'en' | 'es', string>;
+export const SURVEY_SUBJECT: Record<'en' | 'es', string>; // an email's subject, no practice name (PM consult 60)
 export function readScore(text: string): 1 | 2 | 3 | 4 | 5 | null;   // pure
 // survey/job.ts
 export function runSurveyTick(deps: AppDeps, now: Date): Promise<{ queued: number; sent: number; skipped: number; expired: number }>;
 export function startSurveyJob(deps: AppDeps, opts?: { intervalMs?: number /* 60 000 */ }): { stop(): Promise<void> };
 // survey/responder.ts
-export const surveyResponder: ReplyResponder;            // FD-30's seam
+export function createSurveyResponder(deps: AppDeps): ReplyResponder; // FD-30's seam; a factory (PM consult 60)
 // survey/stats.ts
 export function satisfactionBy(db: Db, from: Date, to: Date): Map<string, { average: number; answers: number }>; // by handled_by
 ```
@@ -16414,6 +16431,14 @@ export function satisfactionBy(db: Db, from: Date, to: Date): Map<string, { aver
   - Otherwise it writes a `due` row with `send_at = resolved_at + delay_minutes`. `handled_by` comes from FD-79's
     `episodeEnding`.
   - The cursor moves in the same transaction. A resolve while the survey is off is passed over, never queued later.
+  - PM consult 60:
+    - a missing cursor starts at the newest event id at the job's first tick, and while the survey is off each tick
+      moves it to the newest id. So nothing resolved before is ever queued;
+    - a missing or unreadable `survey_settings` reads as off, with 60 minutes;
+    - a skip writes no row;
+    - `lastSurveyAt` is the newest `created_at` among the address's rows that are not `skipped`, so a pending row
+      counts;
+    - `cards` are the card ids of the episode's `handoff` events (`card:<id>`), from its start to its end.
 - **Send.**
   - A due row is claimed `due → sending` in one guarded UPDATE, so two ticks never send one survey twice.
   - It is then sent with `sendThroughGate`: `kind: 'proactive'`, `author: { kind: 'workflow', key: 'survey' }`,
@@ -16424,8 +16449,13 @@ export function satisfactionBy(db: Db, from: Date, to: Date): Map<string, { aver
     - `daily_cap`, `weekly_cap`, `batch_cap`, `paused` or `opted_out` → `skipped` with the reason. A survey is never
       pushed into a later day.
     - `failed` → `skipped` `failed`.
+    - Every other `blocked` reason (`invalid_address`, `no_channel`, `call_state`, `not_allowlisted`, `reply_cap`)
+      → `skipped` with that reason, and a throw → `skipped` `failed` (PM consult 60).
+  - At the job's start, rows left `sending` go back to `due`. The gate's `client_ref` returns the first decision, so
+    nothing goes twice (PM consult 60).
   - The send must not reopen the thread: the conversation is resolved again after it, as workflows do (M4a C10).
-  - The language is the linked patient's (Spanish or English).
+  - The language is the linked patient's (Spanish or English). An email's subject is `SURVEY_SUBJECT` (PM consult
+    60).
 - **The answer.**
   - `surveyResponder` handles an inbound when the conversation has a `sent` row less than 72 h old and `readScore`
     reads the whole message. That is a digit 1–5, alone or with "stars", punctuation or an emoji, in English or Spanish.
@@ -16434,13 +16464,28 @@ export function satisfactionBy(db: Db, from: Date, to: Date): Map<string, { aver
   - A score of 1 or 2 also hands the conversation to the front office through FD-29's `hand_off`, with the note
     "Survey answer: {n} of 5", so a person follows up (`.agents/M7a-contracts/decisions.md` Q4).
   - Any other reply, or a second answer, is not handled: the turn goes on as usual.
+  - PM consult 60:
+    - a score of 3 to 5 resolves the thread again before the thanks go, so an answer leaves no inbox work, as the send
+      leaves none. A score of 1 or 2 stays open, on the front office's team;
+    - while the assistant is off, no responder runs (FD-30's rule 1), so an answer then is a plain inbound.
   - A `sent` row unanswered after 72 h becomes `expired`.
 - **Stats.** `satisfactionBy` averages answered rows with `resolved_at` in the range, per `handled_by`. FD-79 shows
   "4.6" with "38 answers" in its tooltip, and "—" with none.
+  - PM consult 60:
+    - demo rows count;
+    - with no answers, the tooltip reads "No answers in this range";
+    - for an admin with the survey off, one link, "Turn on the survey", sits under the table. Staff never read the
+      survey's settings.
 - **Demo history.** The `survey` part writes answered rows for FD-78's resolved history episodes that qualify. The
   answer rate is 30 %, the mean score 4.6 for the assistant and 4.4 for teams, and every row is flagged. The rows
   carry no messages, because a history survey's text is never written. The column is honest about that: it averages
   answers.
+  - PM consult 60:
+    - the part replays FD-78's `episodesPart` with `growth.ts`' `replay`;
+    - it is last in `HISTORY_PARTS`, after FD-102's five;
+    - `resolved_at` is the resolve action's time, exactly;
+    - the 30-day rule is computed window-wide;
+    - a title on the history rig pins each row's `handled_by` to `episodeEnding`'s.
 - **Texts** (no practice or staff name, no PHI):
   - en: "Thanks for contacting us. How did we do? Reply 1 (poor) to 5 (great). Reply STOP to opt out."
   - es: "Gracias por escribirnos. ¿Cómo lo hicimos? Responda del 1 (mal) al 5 (excelente). Responda STOP para no
@@ -16471,6 +16516,15 @@ export function satisfactionBy(db: Db, from: Date, to: Date): Map<string, { aver
   - › "1 or 2 hands the thread to the front office";
   - › "other text and a second answer are not handled".
 - `stats.test.ts` › "averages per handler in range; null without answers".
+- PM consult 60:
+  - `stats.test.ts` › "the live report shows each handler's average and answers" (FD-79's seam line);
+  - `responder.test.ts` › "the wired responders end with the survey's", after FD-83's squash;
+  - web `ReportsPage.dom.test.tsx` › "an admin with the survey off sees Turn on the survey; staff never read the
+    survey settings";
+  - `demo/history/survey.test.ts`:
+    - › "answered rows for 30 % of the qualifying episodes, at means of 4.6 for the assistant and 4.4 for teams";
+    - › "never after an emergency or a complaint card, never on a call, and once per address in 30 days";
+    - › "each history survey's handled_by is the handler FD-79 reads for its episode".
 - `routes.test.ts` › "admins read and change it, audited; staff 403".
 - web `survey-model.test.ts` › "delay labels; the column's text with and without answers".
 - **Manual:** the Settings card and FD-79's column with answers, at 1280 and 390 px, light and dark, to
@@ -18896,3 +18950,6 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   can differ from the tile's. A filter for each, and the tiles' links to them.
 - FD-89 (PM consult 59), from FD-79's review: `web/src/lib/usePolling.ts` has no test. Its interval and its
   hidden-tab pause serve 17 files on main, and the reports page's 15 s and 60 s refreshes.
+- FD-89 (PM consult 60), from FD-83's Parts 2 and 4: `channels/webhooks.test.ts` › "a flood past the 10,000 cap
+  evicts the oldest, so its window restarts" ran 8,223 ms and 8,758 ms, over the 7.5 s bound. Run it alone on main
+  once, then shorten its fixture or record why not.
