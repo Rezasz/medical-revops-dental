@@ -153,6 +153,27 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-14 03:12 (from HANDOFF: FD-79's close, `01df5f0` at 03:11, full gate 100)
+  - **FD-79** (M7, std; `task/fd-79` in `fd-79` from `50119b7`; `.agents/FD-79/brief.md`, PM consult 57): Reports,
+    live operations, in two parts, each an implementer · sonnet · high. **Part 1 done 01:47** (`2189ed6`;
+    `report-part1.md`) and **Part 2 done 02:23** (`80fc960`; `report-part2.md`): the branch is 39 files +3498/-4, and
+    each part's checks passed as its report gives them (the parts' lines: archive, "Moved 2026-11-14 02:38").
+    **Review 02:34-02:50: CHANGES REQUIRED** (`review.md`; reviewer · sonnet · high, about 209K tokens): titles 18 of
+    18; checks green (server 270 in 27, web 110 in 22, tests 20, the clock shift 36, cycles as at base); the bound
+    p95 168.8 ms against 400 ms; plants 2 of 3, the held-out p3 (a tile showing another tile's number) missed, with a
+    ready test. Findings: B0 (ruled blocking: the entry chunk 1,358,887 bytes against a base of 984,471, recharts in
+    it); B1 (`live.test.ts:39` and `routes.test.ts:51` use 555-02xx, outside the reserved fictional block); minors
+    m1-m5 to the follow-ups (PM consult 59 routes them). **Fix round 1 done 02:55** (`780dc30`, 3 commits, 4 files
+    +21/-6; `report-fix-1.md`): `4352a41` the p3 ready test appended (no line removed), `1deac1a` B0 (the entry chunk
+    987,693 bytes, gzip 287,388, against the 993,295 bound; recharts only in `reports-*.js`, 371,405 bytes),
+    `780dc30` B1; typecheck and build, web 56 in 12, server `src/reports` 36 in 6, tests 20, all exit 0 (the
+    orchestrator read the chunks and logs). **Re-review APPROVED 03:02** (`review-fix-1.md`): B0 and B1 fixed (its
+    own build matches the orchestrator's chunk read), p3 now caught by its new title at `780dc30`, checks green (web
+    111 in 22, server `src/reports` 36, tests 20), merge-tree clean, no new finding. **Close from 03:03:** the close
+    merge (main's docs since `8b1b2d2`), then close gate 100 under the lock (`.agents/FD-79/close-gate.sh` →
+    `close-gate.log`), then the squash. Shared files (`nav.ts`, `routes.tsx`, `routes/index.ts`, `contracts.ts`,
+    `access.ts`, `.gitattributes`) merge with the union driver.
+
 ## Moved 2026-11-14 02:38 (from HANDOFF: the parts' lines of FD-79, FD-83 and FD-102, PM consult 58's bullet, the deploy's test list, FD-78's closed minors, two answered Needs-you items and two decision lines on finished work)
 - **Deployed** (the user's go at 01:41; first deploy 01:48-01:49 of main `8b1b2d2`, pushed to `origin` with 393
   commits): the staff app https://revops-app-27f2e4-91-107-180-92.traefik.me and the hosted site
