@@ -341,5 +341,12 @@
     "find": "const LINE_SEP = '[^\\\\S\\\\n]+';",
     "replace": "const LINE_SEP = '(?:[^\\\\S\\\\n]|[,\\\\-–—])+';",
     "test": "server/src/assistant/guardrails/detect.test.ts"
+  },
+  {
+    "id": "outcome-guarantee-phrases-dropped",
+    "file": "server/src/assistant/guardrails/detect.ts",
+    "find": "outcomeGuarantee: globalRegex(wordsRegex(lex.outcomeGuarantee)),",
+    "replace": "outcomeGuarantee: globalRegex(wordsRegex([])),",
+    "test": "server/src/assistant/guardrails/detect.test.ts"
   }
 ]

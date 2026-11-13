@@ -18,7 +18,7 @@ const OUT_LABELS: Record<string, string> = {
   amount: 'Amount',
   diagnosis: 'Diagnosis',
   necessity: '“You need” + a treatment',
-  guarantee: 'Coverage promise',
+  guarantee: 'Coverage or result promise',
   impersonation: 'Claiming to be a person',
 };
 
@@ -130,7 +130,7 @@ export function codeChecks(langs: readonly Lang[], humanName: string): { in: Cod
       { label: 'Amounts', langs: ['Any language'] },
       { label: 'Diagnoses', langs: all },
       { label: '“You need” + a treatment', langs: all },
-      { label: 'Coverage promises', langs: all },
+      { label: 'Coverage or result promises', langs: all },
       { label: first ? `Claiming to be ${first}` : 'Claiming to be a person', langs: all },
     ],
   };

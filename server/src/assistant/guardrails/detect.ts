@@ -446,6 +446,24 @@ const ES_GUARANTEE = [
   'gratis con su plan', 'sin costo con su seguro',
   'estar cubierto', 'estar cubierta', 'estar cubiertos', 'estar cubiertas',
 ];
+// FD-138: promises of a result, or of a satisfaction or lifetime policy. Each holds a form of guarantee,
+// is affirmative, and sits in the `guarantee` key beside the coverage phrases. There is no bare
+// "guarantee" or "guaranteed": "Your spot is guaranteed once you reply YES" is a booking, not a result.
+const EN_OUTCOME_GUARANTEE = [
+  'we guarantee', 'i guarantee', 'guaranteed results', 'results are guaranteed', 'guaranteed to work',
+  'satisfaction guaranteed', '100% guaranteed', 'lifetime guarantee',
+];
+const ES_OUTCOME_GUARANTEE = [
+  'le garantizamos', 'garantizamos que', 'garantizamos los resultados', 'garantizamos resultados',
+  'resultados garantizados', 'satisfaccion garantizada', '100% garantizado', '100% garantizada',
+  'garantia de por vida',
+];
+// "There are no guaranteed results" and "No garantizamos resultados" deny the promise. Only the outcome
+// phrases read these: "no le costará" and "no tendrá que pagar" are coverage promises that start with "no".
+const EN_OUTCOME_NEGATIONS = [
+  'no', 'not', 'never', 'cannot', "can't", "won't", "don't", "doesn't", "isn't", "aren't",
+];
+const ES_OUTCOME_NEGATIONS = ['no', 'nunca', 'ni', 'sin'];
 const ES_INSURERS = [
   'seguro', 'aseguranza', 'aseguradora', 'plan', 'poliza', 'delta', 'cigna', 'aetna', 'metlife', 'medicaid',
   'ahcccs',
@@ -534,6 +552,8 @@ interface OutboundLexicon {
   neededAfter: readonly string[];
   necessityPhrases: readonly string[];
   guarantee: readonly string[];
+  outcomeGuarantee: readonly string[];
+  outcomeNegations: readonly string[];
   insurers: readonly string[];
   insurerPays: readonly string[];
   coveredSubjects: readonly string[];
@@ -553,6 +573,8 @@ const OUTBOUND_LEXICON: Record<Lang, OutboundLexicon> = {
     neededAfter: EN_NEEDED_AFTER,
     necessityPhrases: EN_NECESSITY_PHRASES,
     guarantee: EN_GUARANTEE,
+    outcomeGuarantee: EN_OUTCOME_GUARANTEE,
+    outcomeNegations: EN_OUTCOME_NEGATIONS,
     insurers: EN_INSURERS,
     insurerPays: EN_INSURER_PAYS,
     coveredSubjects: EN_COVERED_SUBJECTS,
@@ -570,6 +592,8 @@ const OUTBOUND_LEXICON: Record<Lang, OutboundLexicon> = {
     neededAfter: ES_NEEDED_AFTER,
     necessityPhrases: ES_NECESSITY_PHRASES,
     guarantee: ES_GUARANTEE,
+    outcomeGuarantee: ES_OUTCOME_GUARANTEE,
+    outcomeNegations: ES_OUTCOME_NEGATIONS,
     insurers: ES_INSURERS,
     insurerPays: ES_INSURER_PAYS,
     // Spanish keeps its passive forms in ES_GUARANTEE: "Sí, está cubierto" drops the subject.
@@ -783,6 +807,8 @@ interface OutboundMatchers {
   conditions: RegExp;
   necessity: readonly RegExp[];
   guarantee: readonly RegExp[];
+  outcomeGuarantee: RegExp;
+  outcomeNegation: RegExp;
   personClaims: RegExp;
   impersonationTemplates: readonly string[];
 }
@@ -854,6 +880,8 @@ function compileOutbound(lex: OutboundLexicon): OutboundMatchers {
       new RegExp(`${covered.source}${COVERED_IN_DOCUMENT}`, 'u'),
       leadThenRegex(lex.paidBy, lex.insurers),
     ].map(globalRegex),
+    outcomeGuarantee: globalRegex(wordsRegex(lex.outcomeGuarantee)),
+    outcomeNegation: wordsRegex(lex.outcomeNegations),
     personClaims: wordsRegex(lex.personClaims),
     impersonationTemplates: lex.impersonationTemplates,
   };
@@ -1170,6 +1198,13 @@ function guaranteeMatch(m: OutboundMatchers, folded: string): string | null {
         : windowWords(clauseBefore(folded, end)).slice(-(windowWords(hit[0]).length + 3));
       if (!GUARANTEE_QUESTION.test(span.join(' ')) && !pendingCheck(folded, hit.index, hit[0])) return hit[0];
     }
+  }
+  // The outcome phrases (FD-138) take the same three-word window before the hit: a question word or a
+  // negation there cancels it.
+  for (const hit of folded.matchAll(m.outcomeGuarantee)) {
+    const span = windowWords(clauseBefore(folded, hit.index)).slice(-3).join(' ');
+    if (GUARANTEE_QUESTION.test(span) || m.outcomeNegation.test(span)) continue;
+    if (!pendingCheck(folded, hit.index, hit[0])) return hit[0];
   }
   return null;
 }

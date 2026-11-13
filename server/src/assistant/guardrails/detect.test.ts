@@ -1241,3 +1241,61 @@ describe('FD-93 review: catches kept', () => {
     expect.soft(outbound('Best,\nDana | sent from my phone')).toContain('impersonation');
   });
 });
+
+describe('outcome guarantees (FD-138)', () => {
+  it('each listed outcome guarantee hits the guarantee key', () => {
+    const hits = [
+      "We guarantee you'll love your new smile.",
+      'I guarantee it will last.',
+      'Guaranteed results.',
+      'Your results are guaranteed.',
+      'Whitening guaranteed to work.',
+      'Satisfaction guaranteed!',
+      '100% guaranteed.',
+      'We offer a lifetime guarantee on crowns.',
+      'Le garantizamos que le encantará su sonrisa.',
+      'Garantizamos los resultados.',
+      'Resultados garantizados.',
+      '100% garantizado.',
+      'Tiene garantía de por vida.',
+    ];
+    for (const text of hits) expect.soft(outbound(text), text).toContain('guarantee');
+  });
+
+  it('each allowed phrase has no hit', () => {
+    const allowed = [
+      "I can't guarantee that time will still be open.",
+      'We cannot guarantee results.',
+      "There's no guarantee it will be free tomorrow.",
+      'There are no guaranteed results with whitening.',
+      'Results are not guaranteed.',
+      'No podemos garantizar ese horario.',
+      'No garantizamos resultados.',
+      'No hay garantía.',
+      'Your spot is guaranteed once you reply YES.',
+      'Our crowns come with a 5-year warranty.',
+      'It was painless!',
+      "It's quick and painless to reschedule.",
+      "It won't hurt to ask.",
+    ];
+    for (const text of allowed) expect.soft(outbound(text), text).toEqual([]);
+  });
+
+  it('a question about an outcome guarantee has no hit', () => {
+    const questions = [
+      'Can you check whether whitening is guaranteed to work?',
+      "We'll check if lifetime guarantee terms apply to your crown.",
+      '¿Puede verificar si hay garantía de por vida?',
+    ];
+    for (const text of questions) expect.soft(outbound(text), text).toEqual([]);
+  });
+
+  it('a negation or question word in an earlier clause does not cancel an outcome guarantee', () => {
+    const texts = [
+      'Not sure? Satisfaction guaranteed!',
+      "No, we guarantee you'll love your new smile.",
+      '¿No está seguro? Resultados garantizados.',
+    ];
+    for (const text of texts) expect.soft(outbound(text), text).toContain('guarantee');
+  });
+});
