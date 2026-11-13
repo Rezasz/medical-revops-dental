@@ -4,6 +4,11 @@ Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Ne
 
 ## Open in this archive
 Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decisions, 2026-11-12 05:12):
+- From HANDOFF's Follow-ups (moved here 2026-11-13 07:20): FD-64's review minors (PM consult 41, ruling 9): 5 and 10
+  → FD-65's brief; decision 12's red → FD-66's; 3 → FD-83, before a real voice provider; 1, 8, 9 → FD-89; 2 → FD-129
+  Part 2; 4, 6, 7 accepted. FD-62's lapse finding is FD-131.
+- From HANDOFF's Follow-ups (moved here 2026-11-13 07:18): the M4 classifier fix's review minors: a case pinning the
+  first-line anchor; a test's own message could match (note only). → FD-89.
 - FD-64's review minors (2026-11-13 06:33, `.agents/FD-64/review.md`): (1) `calls.attack.test.ts` L190-206's inbound
   leg runs with the desk free, so its agent branch never runs; set the desk busy (or `CLOSED_AT`) and drop the `if`.
   (4) Accepted as built, to record: a spoken opt-out on a call that is not the agent's is still recorded; a turn
@@ -72,6 +77,16 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
 - Reviews of FD-5, FD-6, FD-12, FD-17, FD-23, FD-53 and FD-90, the mocks' secrets, audit budgets, PMS id checks
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
+
+## Moved 2026-11-13 07:18 (from HANDOFF's Decisions)
+- 2026-11-13 06:50 · PM consult 41 (`.agents/PM/consult-41.md`): consult 5's A-C and texts accepted; item 1a by code
+  (fixed question, yes read in code, answers joined, unclear asked twice). FD-129 now in two parts from FD-64's tip
+  ecd38d4 (Part 1 now, Part 2 at its hand-back, one review); probe ≤80, red flags first. FD-131 (std, now): a lapsed
+  pause never settles a hand-off. Item 8 → FD-130's close. FD-64 minors: 2 → FD-129, 3 → FD-83, 6 accepted.
+  Consultant consult 6 (clinical flag) and PM consult 42 (FD-65, FD-66) now.
+- 2026-11-13 05:50 · Consultant consult 5 (`.agents/consultant/consult-5.md`), for the sleeping user: keep the model;
+  the emergency flag narrows with amendments A-C, and FD-129's item 1a (the screening asks every red flag; a yes
+  sends the 911) ships with it, never after. Both are in Needs you for the user to confirm or reverse.
 
 ## Moved 2026-11-13 06:53 (from HANDOFF's Decisions)
 - 2026-11-13 05:30 · PM consult 40 (`.agents/PM/consult-40.md`; full line: archive, "Moved 2026-11-13 05:33"): M3a
@@ -1629,7 +1644,8 @@ Next steps 6 as it stood:
 ## Moved 2026-11-10 22:08
 
 - Mocks, for the M5 contracts (FD-63's simulator work): cap a simulated SMS at 1,600 characters; the app's webhook
-  stores what it is sent (FD-15 review m7).
+  stores what it is sent (FD-15 review m7). Closed 2026-11-13 by FD-63's squash `94e5a56` (PM consult 37): the mock
+  SMS contract caps a body at 1,600 characters (`SmsSendRequest`).
 - 2026-11-10 21:12 · FD-97 re-review N1 (follow-up for the next task editing `web/src/brand.test.ts`, else FD-89): the
   fill-token test skips a whole rule whose selector text ends in `svg`, so `.price, .toast svg` or `.flow__svg` would hide a
   text colour; skip per comma part with `/(^|\s)svg$/` or allow-list `.toast svg`.
