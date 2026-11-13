@@ -12086,6 +12086,19 @@ review checks that the channel registry is its only importer. A module that the 
   - a log capture with no text, token, IP or user agent.
 - **Two parts:** the server and public site, then the staff Website page. Website's nav line follows Ask AI.
 
+**Added by PM consult 47** (`.agents/PM/consult-47-early.md`, `consult-47.md`): review 1's minors and the close.
+- **m1:** a post without a token gets its conversation's token back only within 24 hours, on practice time, of
+  the post it retries. After that it gets 401 `chat_expired`, and nothing is written. The address stays derived
+  from the `client_id`.
+- **m3:** a page's conversion rate and the site's visitor-to-booking rate stop at 1. The counts stay raw.
+- **The close gate:** browser script inside server source times durations with `performance.now()`, which is
+  `lib/clock.test.ts`'s allowed duration clock.
+- **The other minors:**
+  - m2 and m4 go to FD-69's Part 2;
+  - m7 goes to the next task that edits `channels/seed.ts`, else FD-89;
+  - m9 is the README row at the close;
+  - m5, m6, m8, m10 and m11 are accepted.
+
 ### FD-70 · Mock review platforms; reputation feed with drafted replies
 
 **Risk:** SEC · **Depends on:** FD-66 · **Migration:** `040_reviews.sql`
@@ -12528,6 +12541,19 @@ harness, the connectors are seeded, and FD-18's mirror is synced. A scripted `Ch
 - **Two parts:** the server, the mock and the runbooks; then the web, the rig and the shots. Reputation's nav line
   follows Tests.
 
+**Added by PM consult 47** (`.agents/PM/consult-47-early-fd70.md`, `consult-47.md`): the last round and the minors.
+- **Spanish plurals:** a listed phrase whose first word is `su`, `lo`, `la` or `le` also hits in its full
+  plural (`sus citas`, `les cobramos`, `las semanas pasadas`). Other inflections, variants and look-alike
+  letters are FD-89's, with the consultant.
+- **The Available line:** Today's line with no `reviews` connector does not link. That is FD-58's convention for
+  every Available line, and "links to `/reputation`" reads that way.
+- **Outcome promises** ("We guarantee you will love it.") pass FD-27's `guarantee` key, which holds coverage
+  promises only. Widening it is FD-89's, with the consultant.
+- **The other minors:**
+  - m1 and m9 go to FD-71;
+  - m5, m6, m7 and m10 are accepted;
+  - m8 is accepted, and noted for FD-83.
+
 ### FD-68 · Website editor with AI rewrite
 
 **Risk:** std · **Depends on:** FD-67 · **Migration:** none (FD-67's `site_pages` and `site_page_versions`)
@@ -12665,6 +12691,17 @@ export function blankSection(kind: SectionKind, id: string): SiteSection;
 `PagesPanel.tsx`, `Preview.tsx`); FD-27 (`detectOutbound`, `OutboundKey`); FD-30 (`deps.chatModel`, `classifyOutbound`,
 `wrapData`, `getAssistantSettings` for `humanName`); FD-5 (audit, `settings.change`); FD-6 (guards); FD-20 (`Sheet`);
 FD-4/FD-97 (`web/src/ui/`, tokens); FD-46's `editor.ts` for the reducer pattern.
+
+**Added by PM consult 47** (`.agents/FD-68/brief.md`, `.agents/PM/m5-common.md`).
+- **Two parts:** the server, then the web and the shots. One standard review, and at most one fix round.
+- **The rewrite:**
+  - `POST /api/site/rewrite` is admin-only, like every write;
+  - its `max` is the field's cap from FD-67's schema, looked up by the server. An unknown field is 400 `bad_field`;
+  - the 200 a practice day are counted in memory, so a restart resets them. Over the cap it is 429 `rewrite_limit`;
+  - "a guarantee" in its tests is an FD-27 coverage promise.
+- **The theme** saves through `saveSiteTheme`, beside FD-67's `seedSiteTheme`. A pair below the readable
+  threshold is 400 `low_contrast`.
+- **The race test:** "two publishes at once" runs in two worker threads on one database file.
 
 ### FD-69 · Online booking (10-minute hold, reply YES), forms, embed, live-chat triggers
 
@@ -12957,6 +12994,24 @@ FD-14 (`addEvent`, `addNote`, `updateConversation`); FD-16 (`gate/rules.ts`, `ga
 `whenLabel`, `slotLabel`, `hand_off`, catalog); FD-30 (`ReplyResponder`); FD-31 (`readReply`, `offerResponder`); FD-58
 (`ENGINE_CAPABILITIES`); FD-5 (audit); FD-4/FD-97 (`web/src/ui/`).
 
+**Added by PM consult 47** (`.agents/FD-69/brief.md`, `.agents/PM/m5-common.md`).
+- **Three parts, then one SEC review:**
+  - the booking engine, the web-request fact and the public JSON API;
+  - the pages, forms, embed, triggers and staff API, with F2 and the seed lines;
+  - the web.
+- **The hold sweep** starts in `services.ts` only.
+- **What waits:** F2 (`engine.ts`) waits for FD-132's merge, and the `atlanticSetup.ts` lines wait for FD-71's.
+- **`web_request`** is set only when all of these hold:
+  - `client_ref` is `web:<id>`;
+  - the author is the assistant or the system;
+  - the row is open, in this conversation, and at most 10 minutes old on practice time.
+
+  The row turns `answered` inside the transaction that reserves the send.
+- **The slot token:**
+  - its key is HKDF `booking-slot`;
+  - its 30 minutes and 3 seconds read real time, while the hold's times read practice time.
+- **FD-67's minors:** m2 (the 404 page's beacon) and m4 (the directions link) go to the second part.
+
 ### FD-71 · Review requests (no gating) and platforms
 
 **Risk:** std · **Depends on:** FD-70 · **Migration:** none (FD-44's workflow tables and the `settings` table)
@@ -13161,6 +13216,12 @@ modules, and FD-18's mirror is synced. FD-16's gate uses a fake provider.
 - FD-18: `crm_appointments`, `crm_patients`.
 - FD-12: `connectors/registry.ts`.
 - FD-16: the gate.
+
+**Added by PM consult 47** (`.agents/FD-71/brief.md`, `.agents/PM/m5-common.md`).
+- One stage, then one standard review.
+- It also takes two of FD-70's minors:
+  - m1: the reply rules and the follow-up note, pinned word for word;
+  - m9: the hero's platform chips wrap at 390 px.
 
 ### FD-75 · Content library, generation and approval
 
@@ -13516,6 +13577,16 @@ gate uses a fake provider.
 - FD-58: `quick.ts`.
 - FD-70: `assistant/guardrails/public.ts`, `reputation/store.ts`, `PublicHitView`.
 - FD-4 and FD-97: `web/src/ui`.
+
+**Added by PM consult 47** (`.agents/FD-75/brief.md`, `.agents/PM/m5-common.md`).
+- **Two parts:** the server, then the web and the shots. One SEC review.
+- **The 05:30 check** starts and stops in `main.ts`, beside `startBackgroundJobs`, while FD-69 holds
+  `services.ts`. It claims the day through FD-44's `claimDaily`.
+- **The clocks:**
+  - practice time holds the 24 months, the 30 days, the practice day and 05:30;
+  - real time, in memory, holds generation's 20 an hour and Check again's minute.
+- **"A guarantee"** is FD-27's coverage promise. Outcome promises are FD-89's, with the consultant.
+- **The brief** reaches the model only inside `wrapData('content_brief', …)`, and a test checks it.
 
 ### FD-74 · Mock visibility; SEO·GEO·AEO·AIO
 
