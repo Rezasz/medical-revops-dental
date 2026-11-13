@@ -1,9 +1,9 @@
 ---
 status: active
-phase: FD · M4's gate passed (07:05); FD-63, FD-131, FD-128, FD-130, FD-64 closed (07:13-07:37); FD-129 Part 2 building (C1 amended, consult 6); M3a and M4 close on FD-129 · manual
-next: FD-129 Part 2's hand-back → its review (PM consult 42's brief) → close; PM consult 42 → FD-65, FD-66 dispatch
+phase: FD · M6 building: FD-66 review, FD-129 Part 3 (+ consultant consult 7); FD-132 new (SEC); M3a and M4 close on FD-129 · manual
+next: hand-backs: FD-129 Part 3 → SEC review, FD-66 review → close, consult 7 → relay to Part 3; then FD-132 after both merge
 tests: main 0728ecd green (full gate 65, FD-64's close, SEC) · server 2332 passed | 3 todo · tests 20 (smoke 3, e2e 17) · web 668
-updated: 2026-11-13 07:37 +04
+updated: 2026-11-13 08:59 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -27,26 +27,34 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`: `report.md` and `progress.md` for the implement stage, `review.md` and `review-progress.md` for
 its review.
-- **Main is green: full gate 65 passed at 07:35** on `258ee87`, FD-64's close and the full gate after that SEC merge,
-  whose tree main `0728ecd` has (server 2332 passed | 3 todo, tests 20, web 668; 4 min 37 s).
-- **In flight** (7 slots, at most 5 building agents, with a load gate: FD-129 Part 2; PM consult 42 only reads):
+- **Main is green: full gate 66 passed at 08:57** on `4646794`, FD-65's close, whose tree main `4ec02c9` has (server
+  2348 passed | 3 todo, tests 20, web 687; 5 min 51 s).
+- **In flight** (7 slots, at most 5 building agents, with a load gate: FD-129 Part 3, FD-66's review):
   - **M4's milestone gate PASSED at 07:05** (FD-62; full gate 59; all 476 plants in 19 files caught, rows = plants;
     `.agents/FD-62/milestone-gate.log`). The milestone closes on FD-129 · manual.
-  - **PM consult 42** (`a20012d2a2b24eb7e`; gp, opus, max; from 06:55): `.agents/PM/consult-42-brief.md` →
-    `consult-42.md` (FD-65's and FD-66's briefs, FD-129's review brief); sent since: Part 1's two questions (07:16)
-    and consult 6's ruling (07:18). Consultant consult 6 ruled at 07:14 (Decisions; Needs you).
-  - **FD-129** (SEC): Part 1 handed back at 07:13, six commits to `e3d204c` (`report-part1.md`). Part 2 from 07:15 by
-    a fresh gp · opus · high agent (`aa373c81ea80c8fd8`; Part 1's context ~248K), on the same branch (no merge:
-    `task/fd-64` still `ecd38d4`), building C1 as consultant consult 6 amended it (pasted into `part2-brief.md`'s
-    notes and relayed at 07:18); ports 3968 and 4968 free → `.agents/FD-129/report.md`. Part 1's two questions went
-    to PM consult 42.
-  - **Queue** (PM consults 40-41): FD-129's close after its Part 2 and its review: merge main (FD-64 is in), then its
-    close gate. At a usage limit hold FD-65 and FD-66, then FD-129 at its next boundary.
+  - **Consultant consult 7** (gp · opus · max, `a79eeab65cfcd7bdc`, from 08:50): a confident `post_op_checkin` pick
+    inside the open screening (Part 2's Q1; PM's rec. (b)) → `.agents/consultant/consult-7.md`. Relay its texts to
+    Part 3 word for word; add its Needs-you item and decision line.
+  - **FD-66** (recall call steps through the voice provider; std): 6 commits to `d1a331c`. The readiness change
+    landed at 08:56 (`report-q1.md`): `dialReady` reads `voiceReadiness`, and the attack test passes. Orchestrator's
+    reading of `q1-brief.md`'s check 5: app code, as FD-64's attack test scopes it, so the three test doubles under
+    `workflows/` that name `voiceControl` are allowed unless the review rules otherwise. Review from 08:59 (reviewer
+    · sonnet · high, `ab43639b0db7616da`; `review-brief.md` with notes; plants in `fd66-plants`) → `review.md`. Then
+    its close; its merge onto main `4ec02c9` dry-runs clean.
+  - **FD-129** (SEC): Part 2 `7cb60b2` (08:09, `report.md`; probe 80/80). PM consult 43: **Part 3** now (gp · opus ·
+    high, fresh, `ae234f688232c658c`, in `fd-129`; `part3-brief.md`: the pick hint, `recall_reply`'s step 1,
+    consultant consult 7's ruling when it lands) → `report-part3.md`. Then its SEC review (`review-brief.md`,
+    amended; fill `{{TIP}}`, `{{MERGE}}` = none, `{{C7}}`), once consult 7's ruling is built or ruled "as built", or
+    30 minutes after Part 3's hand-back.
+  - **Queue** (PM consults 41-43): FD-129's SEC review after Part 3, then its close (merge main, full gate,
+    `docs(demo)` lines from consult 43 §4); FD-66's close after its review; FD-132 (SEC, new) after FD-129's and
+    FD-66's merges. PM consult 44 at the first of: FD-129's approval, FD-66's approval, the 16th merge, a usage-limit
+    message, a question outside a brief, consult 7 ruling anything but (a) or (b).
   - Watchdog `bcfmh5aah` (07:28, cap 5 h: restart at 12:28): `bash .agents/watchdog.sh` wakes on a 45-minute stall of
     a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
 - **Next:** each hand-back → its review, fix round or close.
-- PM consults 1–40: `.agents/PM/consult-N.md`. Plan amendments: `git log --oneline -- docs/superpowers/plans/`.
+- PM consults 1–43: `.agents/PM/consult-N.md`. Plan amendments: `git log --oneline -- docs/superpowers/plans/`.
 - **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling
   10), the orchestrator's gates included.
 
@@ -55,10 +63,8 @@ reading the charter, `state.md`, `decisions.md` and the last consult file.
 
 - **Merged.** Each merged task is done in Tasks, and its merge commit's body has its report and gate. Earlier merges:
   the archive's "Moved" sections.
-  - 2026-11-13, each on its close gate, which stands as that full gate (earlier: archive, "Moved 2026-11-13 05:49"):
-    FD-60 `f2ffb30` (04:26; 58), FD-62 `80c8eed` (05:58; 59), the M4 classifier fix `339a450`, `1908891` (07:01; 60),
-    FD-63 `94e5a56` (07:13; 61), FD-131 `cf68151` (07:19; 62), FD-128 `2e2788d` (07:25; 63), FD-130 `b51b660` (07:30;
-    64), FD-64 `0728ecd` (07:37; 65, SEC).
+  - 2026-11-13, each on its close gate, which stands as that full gate (earlier: archive, "Moved 2026-11-13 09:00"):
+    FD-64 `0728ecd` (07:37; 65, SEC), FD-65 `4ec02c9` (08:57; 66).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -189,9 +195,10 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-129 · manual | The real-model rerun: Demo 1 Part A, Demo 2's Monday night (M3a, M4) | todo | | |
 | FD-130 | The night's recall rules answer recall texts only; day_close skips VA patients' visits | done | 2026-11-13 05:33 | 2026-11-13 07:30 |
 | FD-131 | A pause that runs out never settles an unanswered hand-off | done | 2026-11-13 06:57 | 2026-11-13 07:19 |
+| FD-132 | A caller verifies on a call, in every scenario (FD-64's gap; PM consult 43) | todo | | |
 | FD-64 | Voice triage and call records | done | 2026-11-13 04:50 | 2026-11-13 07:37 |
-| FD-65 | Calls page and mobile call sheet | todo | | |
-| FD-66 | Recall call steps through the voice provider | todo | | |
+| FD-65 | Calls page and mobile call sheet | done | 2026-11-13 07:51 | 2026-11-13 08:57 |
+| FD-66 | Recall call steps through the voice provider | active | 2026-11-13 07:51 | |
 | FD-67 | Hosted website: pages, sections, public rendering, chat bubble | todo | | |
 | FD-68 | Website editor with AI rewrite | todo | | |
 | FD-69 | Online booking (10-minute hold, reply YES), forms, embed, live-chat triggers | todo | | |
@@ -245,6 +252,9 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   no message, and the screening goes on to the same-day reserve; its steps tell the assistant to hand any clinical or
   medicine question to Clinical. Every red flag still gets the 911. Yours to reverse: "C1 as the PM wrote it",
   "C1a only", "C1b only" or "neither" (`.agents/consultant/consult-6.md`).
+- [ ] 2026-11-13 · Add a dev-only DOM test environment to `web` (jsdom or happy-dom, with @testing-library/react;
+  fetched once from the registry, since installs run offline), so that a component's fetches can be unit-tested?
+  (recommendation: yes, after M6, in its own chore task; FD-65's single fetch is its first test)
 
 ## Decisions
 - Moved to `docs/handoff-archive.md`, newest first, each under a "Moved <time>" heading (`grep -n '^## Moved'`),
@@ -262,14 +272,11 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 - 2026-11-13 01:13 · The user's effort and review rules (relayed at 01:15): max only for the PM, the consultant,
   design and rulings; every build role at high, SEC included; scoped reviews, with the close gate as a task's one
   full suite. In the charters and `~/.claude/rules/pipeline.md`; full line: archive, "Moved 2026-11-13 04:21".
-- 2026-11-13 07:14 · Consultant consult 6 (`.agents/consultant/consult-6.md`), for the sleeping user: C1 amended in
-  both parts. C1a keeps "a symptom" and adds T1's exclusion (a broken tooth, a toothache or a lost filling or crown,
-  alone or with a request to be seen, is clinical only beside a clinical question). C1b: inside an open screening a
-  clinical flag or pick hands off to Clinical with no pause and no message, and the screening goes on. Item 1a
-  unchanged; no consult 43. In Needs you.
-- 2026-11-13 06:50 · PM consult 41 (`.agents/PM/consult-41.md`; full line: archive, "Moved 2026-11-13 07:18"):
-  consult 5's A-C accepted, item 1a in code; FD-129 in two parts, one review, probe ≤80; FD-131 (a lapsed pause never
-  settles a hand-off); item 8 → FD-130's close; FD-64's minors routed (archive's open list).
+- 2026-11-13 08:48 · PM consult 43 (`.agents/PM/consult-43.md`): FD-129 Q1 (post_op_checkin derail) → consultant
+  consult 7 (rec: it gives way like clinical_question). FD-129 Part 3 before its SEC review: a pick hint (moment 1 is
+  not Playground-only) and recall_reply's step 1; Q2, Q5 and the probe (80/80) accepted. FD-66: cherry-pick 3b5a354;
+  dialReady reads voiceReadiness. FD-65: Part 1 agreed; no component test (no DOM library: Needs you). New SEC
+  FD-132: offer verify_identity on calls, or no caller can book (M6).
 - 2026-11-13 03:24 and 04:01 · The user: the LLM key (in `.env`: git-ignored, mode 600, never printed); yes to
   counting every SEC fix dispatch as a round; the domain later; at 04:01, more agents in parallel, "decide based on
   the system capabilities and load". Orchestrator ruling (8 threads, 62 GB): 7 slots, at most 5 building agents; no

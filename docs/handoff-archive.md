@@ -4,11 +4,26 @@ Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Ne
 
 ## Open in this archive
 Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decisions, 2026-11-12 05:12):
+- From PM consult 43 (moved here 2026-11-13 08:50; `.agents/PM/consult-43.md` §3 item 3): FD-105, suite replays carry
+  the offering turn's scenario and via (`suites/runner.ts`) so the pick hint applies; FD-89, the stale red-flag
+  question (ruling 2; a window would be a consultant's narrowing of 1a); FD-83, only `demo/night.ts`'s `llmKeySet`
+  copy remains; FD-129 · manual (consult 44's brief): start a turn only when the budget covers its worst case (a
+  refused round counts up to 3 requests), row 8's case inside Part A's 120, watch for repeated `hand_off`; the
+  patient sections' source scan (ruling 14) unless the user adds a DOM test environment.
+- FD-65's review minors (2026-11-13 08:48, `.agents/FD-65/review.md`): (1) the Spanish `BOOKED_AGAIN` repeat has no
+  test; a ready test passes at `4646794` (`.agents/FD-65/review-scratch/ready-booked-again-es.test.ts`, lift its one
+  `it`); (2) a missed call's row reads "Missed · 0:00" (`web/src/features/calls/model.ts:59`, `CallList.tsx:35,56`;
+  the plan's row is "Missed"); (3) the browser's own `status of 409` console line on a refused second Call back (code
+  only; accepted). FD-65's reviewer read `actions/catalog.ts:80-87` as offering tools by tier alone; settled by the
+  orchestrator at 08:53 on main `f183b2b`: `assistant/engine.ts:580-582` filters `actionsFor` (the tier gate) by the
+  scenario's `@` mentions plus `BUILTIN_ACTIONS` (`scenarios.ts:14-20`, no `verify_identity`), so ruling 15's reading
+  holds and FD-132 stands.
 - From HANDOFF's Follow-ups (moved here 2026-11-13 07:20): FD-64's review minors (PM consult 41, ruling 9): 5 and 10
   → FD-65's brief; decision 12's red → FD-66's; 3 → FD-83, before a real voice provider; 1, 8, 9 → FD-89; 2 → FD-129
   Part 2; 4, 6, 7 accepted. FD-62's lapse finding is FD-131.
 - From HANDOFF's Follow-ups (moved here 2026-11-13 07:18): the M4 classifier fix's review minors: a case pinning the
-  first-line anchor; a test's own message could match (note only). → FD-89.
+  first-line anchor; a test's own message could match (note only). → the next task that edits
+  `devtools/plants.test.ts`, else FD-89 (PM consult 42).
 - FD-64's review minors (2026-11-13 06:33, `.agents/FD-64/review.md`): (1) `calls.attack.test.ts` L190-206's inbound
   leg runs with the desk free, so its agent branch never runs; set the desk busy (or `CLOSED_AT`) and drop the `if`.
   (4) Accepted as built, to record: a spoken opt-out on a call that is not the agent's is still recorded; a turn
@@ -77,6 +92,26 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
 - Reviews of FD-5, FD-6, FD-12, FD-17, FD-23, FD-53 and FD-90, the mocks' secrets, audit budgets, PMS id checks
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
+
+## Moved 2026-11-13 07:51 (from HANDOFF's Decisions; consult 6's ruling stays in HANDOFF's Needs you)
+- 2026-11-13 07:14 · Consultant consult 6 (`.agents/consultant/consult-6.md`), for the sleeping user: C1 amended in
+  both parts. C1a keeps "a symptom" and adds T1's exclusion (a broken tooth, a toothache or a lost filling or crown,
+  alone or with a request to be seen, is clinical only beside a clinical question). C1b: inside an open screening a
+  clinical flag or pick hands off to Clinical with no pause and no message, and the screening goes on. Item 1a
+  unchanged; no consult 43. In Needs you.
+
+## Moved 2026-11-13 09:00 (from HANDOFF's Merged)
+- Merged 2026-11-13, each on its close gate, which stands as that full gate (earlier: "Moved 2026-11-13 05:49"):
+  FD-60 `f2ffb30` (04:26; 58), FD-62 `80c8eed` (05:58; 59), the M4 classifier fix `339a450`, `1908891` (07:01; 60),
+  FD-63 `94e5a56` (07:13; 61), FD-131 `cf68151` (07:19; 62), FD-128 `2e2788d` (07:25; 63), FD-130 `b51b660` (07:30;
+  64).
+
+## Moved 2026-11-13 08:50 (from HANDOFF's Decisions)
+- 2026-11-13 07:48 · PM consult 42 (`.agents/PM/consult-42.md`): FD-65 (two parts, one std review) and FD-66 (std)
+  start now from main with FD-64's squash. FD-65: tile 3 = booked; an unknown patient's calls 404 before the audit;
+  one booked callback per thread (409, BOOKED_AGAIN); sweep F3. FD-66: call_state defers 30 min, never fails. FD-129
+  Part 2: labels in the turn's language; each message also read alone for an emergency; C1 as consult 6 ruled. FD-129
+  review: SEC, 5 plants, 1 held out. M4's plant gate passed 476/476.
 
 ## Moved 2026-11-13 07:18 (from HANDOFF's Decisions)
 - 2026-11-13 06:50 · PM consult 41 (`.agents/PM/consult-41.md`): consult 5's A-C and texts accepted; item 1a by code
