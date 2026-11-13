@@ -153,6 +153,55 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-14 00:14 (from HANDOFF: PM consult 57's bullet, closed follow-ups, PM consult 56's decision line)
+- **PM consult 57's in-flight bullet** (as it stood at 00:14): **PM consult 57** (23:07-23:42) closed:
+  `.agents/PM/consult-57.md`; plan rows 1-8 as `e2d5d51`. It briefed FD-147 (dispatched 23:25), FD-78's review
+  (23:33) and FD-79 (two parts, at FD-78's squash), routed FD-145's and FD-146's minors and gate 96's flake, and sent
+  FD-102's brief to consult 58. **Next: PM consult 59** at the first of: FD-78's or FD-147's verdict needing a
+  ruling; FD-79 Part 2's hand-back (its review brief); a part's question; a plants-run miss.
+- **Gate 96's re-run (from the main-is-green bullet)** (as it stood at 00:14): Gate 96 (FD-143's, `aa0fb07`) passed
+  on its second run, the first having failed on a flake in main's own log check (Follow-ups).
+- **The slot count's history (from the in-flight bullet)** (as it stood at 00:14): 6 slots from 16:49, after the
+  second load-forced gate re-run within the hour, FD-104's at 15:50 and FD-74's at 16:49; at most 5 building agents,
+  with a load gate
+- **The plants run's top-up rule (M5's last merge is FD-143's `aa0fb07`, 23:20)** (as it stood at 00:14): "M5's last
+  merge" is now the squash of the last of FD-143, FD-144 and FD-145: if that lands after its hand-back, resume it by
+  SendMessage with that commit.
+- **PM consult 58's start conditions** (as it stood at 00:14): It writes PM state files only after consult 57's
+  `consult-57.md` exists. FD-102 cuts after FD-147's squash and FD-78's close.
+- **The jsdom lockfile note (no live branch predates `2bff326`)** (as it stood at 00:14): Since FD-139's squash
+  (`2bff326`) main's lockfile has jsdom and Testing Library: a branch cut before it runs `pnpm --dir <W> install
+  --frozen-lockfile --offline` under the lock after merging main, before its typecheck or gate.
+- **Guarantee follow-ups, accepted as built** (as it stood at 00:14): Accepted as built: FD-142's m2 (`garantizó`
+  hits `garantizo`), m3 (a manufacturer's "guaranteed for life" hits) and m4 (FD-138's question-word rule), each a
+  conservative hit that goes to drafting; and FD-138's m2, the "sin duda" / "no doubt" window (consult 53's 18:47
+  correction).
+- **Engine and campaign-tab minors, closed** (as it stood at 00:14): Engine and campaign-tab minors (PM consult 55):
+  FD-137's m1-m3 closed (m1 accepted as built, m2 recorded, m3 not decoration); FD-141's m1-m3 and FD-73's ads-tab
+  staff test merged as FD-144 (`7835301`); its review's m1-m3 are cosmetic and closed.
+- **Deploy files' follow-ups, closed (FD-143 `aa0fb07`, FD-145 `c2b9460`, the plants run dispatched)** (as it stood
+  at 00:14): Deploy files' follow-ups (PM consult 55): FD-140's review m4 (the prod app's `PUBLIC_URL` pinned to
+  `https://${PUBLIC_HOST}`) and m5 (`deploy.test.ts` refuses `<<:`, `extends:` and `x-` blocks, and imports the
+  mocks' token rule) are FD-143 (SEC, after FD-73's close); until it merges, the first deploy's checklist sets
+  `PUBLIC_URL` by hand to `https://` plus the `PUBLIC_HOST` value. m1 needs no fix. The crash reapers and the M5 and
+  M6 plants run also wait for FD-73's close (ruling 16).
+- **FD-78's review minors as routed at 23:56** (as it stood at 00:14): FD-78's review minors, routed by PM consult 58
+  (23:56): m1 and m2 get ready tests from FD-78's re-review, which the orchestrator lands in one test-only commit
+  before the close merge, with no further review; m3 to FD-86's follow-ups; m4 to FD-102 Part 3; m5 and m6 to FD-102
+  Part 1. m1, `fills.ts:21-27` writes the offer slot's `end` and `operatory_id`, which `waitlist/offers.ts:179`
+  reads, and `fills.test.ts:24` asserts neither; m2, no boot test for `done` or a held `running` row starting nothing
+  (`boot.ts:41`); m3, `todayNotice` sits between `demoStrip`'s doc comment and `demoStrip`
+  (`today/model.ts:232-236`); m4, untested: `useDemoNotice` swallowing a failed fetch, and `SmsTab` showing the note;
+  m5, `HistoryAction`'s `team` and `assignee` events are never planned, and the writer throws `unsupported_action` on
+  them (`execute.ts:299`); m6, `boot.ts:45` logs a fresh `interrupted` run (`done_through` null) as resumed.
+- **PM consult 56's decision line (its in-force parts, FD-83's four parts and the plants run, are in-flight
+  bullets)** (as it stood at 00:14): 2026-11-13 22:02 · PM consult 56 (`.agents/PM/consult-56.md`): FD-143 (SEC) and
+  FD-144 briefed, FD-144 merged; FD-143's round 1 briefed (B1 and m1-m4 in a third title); FD-145, the crash reapers,
+  raised to SEC; the M5+M6 plants run in chunked lock holds, topped up at M5's last merge; FD-83 in four parts at
+  FD-78's close; FD-146 new (SEC): signed-only webhook role limit, strict events, one lead text a day; FD-78: recall
+  sends follow supply, 400 ms bound stands, Today's history_notice accepted, boot resumes an interrupted history;
+  plan rows 1-16 (`bd75dae`).
+
 ## Moved 2026-11-13 22:04 (from HANDOFF: FD-78's Parts 1-4 history, and PM consult 55's decision line)
 - **FD-78, Parts 1-4** (the in-flight bullet's history, as it stood at 22:04): **FD-78** (M7, std; `task/fd-78` in
   `fd-78`; `.agents/FD-78/brief.md`, five parts, each a fresh implementer · sonnet · high): the demo history
