@@ -153,6 +153,47 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-13 19:19 (from HANDOFF: FD-72's close, `600b850` at 19:18, full gate 87)
+- **FD-72** (M5, std; `task/fd-72` in `fd-72` from main `8b17b96`, after plan rows 15-18 `8b17b96`): the SMS and chat
+  campaign tabs (consult 51's brief `.agents/FD-72/brief.md`: the shell's helpers stay in `visibility/model.ts`; two
+  shared stores in FD-74's pattern, no interval; FD-45's `WorkflowCard` with `SwitchDialog`; `SmsCompact` is FD-45's
+  phone rows; 422 hits with FD-69's `hitWords`). Built from 17:17 (implementer · sonnet · high, `af171868ebe46b609`,
+  about 243K); handed back at 18:31 (`report.md`): `80546d6`, 2 commits, 14 files (+1638), all in
+  `web/src/features/campaigns/`, red then green, shots in `F/screens/`. One check red: FD-74's
+  `visibility/model.test.ts:183` expects `/campaigns` to open SEO, and SMS now registers first (order 1); the
+  orchestrator's one-line test commit by the 18:34 ruling (Decisions). The orchestrator's test-only commit `d8e592c`
+  (red at `80546d6` on its own assertion, 1 failed | 10 passed; green, 11). Review from 18:46 on consult 53's
+  `review-brief.md` (18:41: reviewer · sonnet · high, fresh, `af09c4da8c1927976`, at `d8e592c` against `8b17b96`; no
+  review merge, since main's merges touch none of its paths; all 16 shots opened; plants p1 the cadence filter, p2
+  the view's admin forced, p3 held out the stale-read guard) → `review.md`. Review (about 100K) at 18:58: APPROVED
+  (`review.md`); plants 3 of 3 (the held-out p3 caught); all 16 shots clean; minors m1-m5 to the PM (m1: no test
+  lands a stale read after a chat change's `apply`; m3: its `tabs.ts` lines sit before SEO's, so check FD-73's union
+  merge). Closing: main merged in at `abb4425` (main `0acecd8`; the shared `visibility/model.test.ts` merged cleanly,
+  no added line lost; check a clean, 15 files +1640/-2 against main); full gate 87 from 18:59 under the lock →
+  `close-gate.log`; then the squash; FD-78 Part 5 waits on it. Gate 87 green 19:12-19:18 (server 2867 | 3 todo in 360
+  files, tests 20, web 786 in 99). Squashed as `600b850` at 19:18.
+
+## Moved 2026-11-13 18:55 (from HANDOFF: FD-138's close, `0acecd8` at 18:54, full gate 86)
+- **FD-138** (M5, std; `task/fd-138` in `fd-138` from main `dda8894`): consultant consult 10's Q3, the guarantee
+  words in `guardrails/detect.ts` (PM consult 52's brief `.agents/FD-138/brief.md`, 17:55). Moved ahead of M5's last
+  merge by consult 52: consult 10's reason to wait (FD-76's and FD-77's reviews on a fixed lexicon) holds, and no
+  running branch adds a guarantee word; a plan row moves its dependency. From 17:57 on implementer · sonnet · high
+  (`aff7bd1168c688c73`), one stage, no rig → `report.md`; its call 2 (the tests of `detect.js`'s 29 importers) runs
+  under the lock. Handed back at 18:09 (about 99K; `report.md`): `d856334`, 3 commits, 4 files (+93/-2), red then
+  green; checks green under the lock (typecheck and build; its call 2 ran the whole server suite by a path slip, 350
+  files, 2812 | 3 todo; web 40; tests 20; the clock check 73). Review from 18:22 on consult 53's `review-brief.md`
+  (18:20; reviewer · sonnet · high, fresh, `a3d48fb56e5ae3d79`; at `d856334`, no review merge, no app; 3 plant runs,
+  p3 held out: the clause cut dropped from the outcome window, expected missed, its ready test then going in by the
+  orchestrator's test-only commit, with no round) → `review.md`. Accepted: "we guarantee" hitting non-result
+  promises, and call 2's whole-suite run. Follow-ups: `website/booking/model.ts:240` and
+  `content/GenerateSheet.tsx:128` wording, the "sin duda" window limit. Review (about 108K) at 18:35: CHANGES
+  REQUIRED for the ready test only (`review.md`), as consult 53 foresaw: p1 and p2 caught, the held-out p3 missed;
+  minors m1-m4 to consult 53. The ready test is the orchestrator's test-only commit `6a907c7` (green, 74 | 3 todo).
+  Minors m1-m4 go to a proposed std chore, "guarantee follow-ups", after M5's last merge (consult 53; Follow-ups).
+  Closing: main merged in at `258e60f` (main `dbd6dbc`; no shared file; check a clean, 4 files +102/-2 against main);
+  close gate (full gate 86) from 18:46 under the lock → `close-gate.log`; then the squash. Gate 86 green 18:47-18:54
+  (server 2867 | 3 todo in 360 files, tests 20, web 762 in 96). Squashed as `0acecd8` at 18:54.
+
 ## Moved 2026-11-13 18:49 (from HANDOFF: four answered Needs-you items, and decisions on merged work)
 ### Needs you (answered)
 - [x] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and

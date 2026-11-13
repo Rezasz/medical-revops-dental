@@ -1,9 +1,9 @@
 ---
 status: active
-phase: FD · M5/M7: FD-77 merged (dbd6dbc); FD-138 closing (gate 86); FD-78 Part 1, FD-137 and FD-140 build; FD-72 in review
-next: FD-138's squash; FD-73 Part 3; FD-139's review; FD-72's verdict; FD-137's, FD-140's and FD-78 Part 1's hand-backs
+phase: FD · M5/M7: FD-72 merged (600b850, gate 87); FD-137, FD-140, FD-78 Part 1 and FD-73 Part 3 build; FD-139 in review
+next: FD-139's verdict and close, then FD-141; FD-137's, FD-140's, FD-78 Part 1's and FD-73 Part 3's hand-backs (PM consult 54)
 tests: server 2809/2812 (3 todo) · e2e 20/20 · web 756/756 (2026-11-13, full gate 83)
-updated: 2026-11-13 18:46 +04
+updated: 2026-11-13 19:19 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -26,17 +26,17 @@ user asks): archive, "Moved 2026-11-13 03:50". Spec-phase reports are in `.agent
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`: `report.md` and `progress.md` for the implement stage, `review.md` and `review-progress.md` for
 its review.
-- **Main is green: full gate 85 passed at 18:43** on `eb7234e`, FD-77's close, whose code tree main carries as
-  `dbd6dbc` (server 2863 passed | 3 todo in 360 files, tests 20, web 762 in 96; 6 min 0 s). M6's plants run joins
+- **Main is green: full gate 87 passed at 19:18** on `abb4425`, FD-72's close, whose code tree main carries as
+  `600b850` (server 2867 passed | 3 todo in 360 files, tests 20, web 786 in 99; 5 min 55 s). M6's plants run joins
   M5's own run after M5's last merge, as a reviewer's dispatch (consult 51's ruling 9).
 - **Real-model budgets** (FD-36; the user ratified 120 for Part A and 250 for Part B): Part A has 51 left and Part B
   151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
   decide.
 - **In flight** (6 slots from 16:49, after the second load-forced gate re-run within the hour, FD-104's at 15:50 and
-  FD-74's at 16:49; at most 5 building agents, with a load gate): FD-137, FD-140 and FD-78 Part 1 (3 building),
-  FD-72's review and PM consult 53: 5 of 6. Gate 86 (FD-138's close) runs. Next: FD-73's merge and typecheck, then
-  Part 3 at a free slot; FD-139's review brief from the PM. Every agent's heavy runs take the gate lock. The
-  orchestrator runs no local tests while a gate holds the lock.
+  FD-74's at 16:49; at most 5 building agents, with a load gate): FD-137, FD-140, FD-78 Part 1 and FD-73 Part 3 (4
+  building) and FD-139's review: 5 of 6. FD-141 dispatches at FD-139's squash (FD-72 is merged); FD-78 Part 5 now
+  waits only on Part 4. Every agent's heavy runs take the gate lock. The orchestrator runs no local tests while a
+  gate holds the lock.
   - **FD-78** (M7, std; `task/fd-78` in `fd-78` from FD-77's squash `dbd6dbc`): the demo history generator (consult
     53's brief `.agents/FD-78/brief.md`), in five parts on one branch, each a fresh implementer · sonnet · high on
     the same brief plus the earlier parts' reports: 1 the base layer (the clock helper, the moved random module, 052,
@@ -51,38 +51,9 @@ its review.
     high (`ad2f6b9c4f0e0288d`), one stage, no rig → `report.md`. Then one review (reviewer · sonnet · high, 3 plants,
     1 held out; its brief from the next consult) and at most one fix round. The close's command chain first cut the
     worktree at `cbb957f` when the squash refused; it was fast-forwarded to `ae96706`, and the brief's base
-    corrected, before the dispatch.
-  - **FD-138** (M5, std; `task/fd-138` in `fd-138` from main `dda8894`): consultant consult 10's Q3, the guarantee
-    words in `guardrails/detect.ts` (PM consult 52's brief `.agents/FD-138/brief.md`, 17:55). Moved ahead of M5's
-    last merge by consult 52: consult 10's reason to wait (FD-76's and FD-77's reviews on a fixed lexicon) holds, and
-    no running branch adds a guarantee word; a plan row moves its dependency. From 17:57 on implementer · sonnet ·
-    high (`aff7bd1168c688c73`), one stage, no rig → `report.md`; its call 2 (the tests of `detect.js`'s 29 importers)
-    runs under the lock. Handed back at 18:09 (about 99K; `report.md`): `d856334`, 3 commits, 4 files (+93/-2), red
-    then green; checks green under the lock (typecheck and build; its call 2 ran the whole server suite by a path
-    slip, 350 files, 2812 | 3 todo; web 40; tests 20; the clock check 73). Review from 18:22 on consult 53's
-    `review-brief.md` (18:20; reviewer · sonnet · high, fresh, `a3d48fb56e5ae3d79`; at `d856334`, no review merge, no
-    app; 3 plant runs, p3 held out: the clause cut dropped from the outcome window, expected missed, its ready test
-    then going in by the orchestrator's test-only commit, with no round) → `review.md`. Accepted: "we guarantee"
-    hitting non-result promises, and call 2's whole-suite run. Follow-ups: `website/booking/model.ts:240` and
-    `content/GenerateSheet.tsx:128` wording, the "sin duda" window limit. Review (about 108K) at 18:35: CHANGES
-    REQUIRED for the ready test only (`review.md`), as consult 53 foresaw: p1 and p2 caught, the held-out p3 missed;
-    minors m1-m4 to consult 53. The ready test is the orchestrator's test-only commit `6a907c7` (green, 74 | 3 todo).
-    Minors m1-m4 go to a proposed std chore, "guarantee follow-ups", after M5's last merge (consult 53; Follow-ups).
-    Closing: main merged in at `258e60f` (main `dbd6dbc`; no shared file; check a clean, 4 files +102/-2 against
-    main); close gate (full gate 86) from 18:46 under the lock → `close-gate.log`; then the squash.
-  - **FD-72** (M5, std; `task/fd-72` in `fd-72` from main `8b17b96`, after plan rows 15-18 `8b17b96`): the SMS and
-    chat campaign tabs (consult 51's brief `.agents/FD-72/brief.md`: the shell's helpers stay in
-    `visibility/model.ts`; two shared stores in FD-74's pattern, no interval; FD-45's `WorkflowCard` with
-    `SwitchDialog`; `SmsCompact` is FD-45's phone rows; 422 hits with FD-69's `hitWords`). Built from 17:17
-    (implementer · sonnet · high, `af171868ebe46b609`, about 243K); handed back at 18:31 (`report.md`): `80546d6`, 2
-    commits, 14 files (+1638), all in `web/src/features/campaigns/`, red then green, shots in `F/screens/`. One check
-    red: FD-74's `visibility/model.test.ts:183` expects `/campaigns` to open SEO, and SMS now registers first (order
-    1); the orchestrator's one-line test commit by the 18:34 ruling (Decisions). The orchestrator's test-only commit
-    `d8e592c` (red at `80546d6` on its own assertion, 1 failed | 10 passed; green, 11). Review from 18:46 on consult
-    53's `review-brief.md` (18:41: reviewer · sonnet · high, fresh, `af09c4da8c1927976`, at `d8e592c` against
-    `8b17b96`; no review merge, since main's merges touch none of its paths; all 16 shots opened; plants p1 the
-    cadence filter, p2 the view's admin forced, p3 held out the stale-read guard) → `review.md`. At most one round,
-    by message to the implementer if its notice is under about 120K.
+    corrected, before the dispatch. Consult 53 amended decision 7 at 18:49 (relayed at 18:50): FD-136's "a refused
+    completion reaches the model…" test drops its scripted hand-off round, since the code now hands off; that and
+    L3203 are the only expectation changes.
   - **FD-73** (M5, SEC; `task/fd-73` in `fd-73` from main `9950eba`, the env seam): paid ads in parts on one brief
     (`.agents/FD-73/brief.md`, consult 51), each gp · opus · high. Part 1 done at 17:32 (gp · opus · high,
     `a643bf52078a58693`, about 140K; `report-part1.md`, the first kept as `report-part1-1.md`): `48c0f77`, 4 commits,
@@ -96,13 +67,18 @@ its review.
     `speed_to_lead` call opening lacks FD-66's spoken stop phrase and a Spanish text, which
     `workflows/call.test.ts:240-256` asks of every opening; to consult 53, and the ruled line joins Part 3. Its gaps
     1-9 (1: the greeting's name and locale live in memory only; 5: a reconcile after an outage texts old leads at any
-    hour) go to the SEC review brief. Consult 53 (18:44, the brief's new section "Consult 53"): Q1 is the
+    hour) go to the SEC review brief. Consult 53 (18:43, the brief's new section "Consult 53"): Q1 is the
     implementer's wording, word for word; gap 1: `030` changes in place, `ad_leads` gains `greeting_name` and
     `locale`; gap 5: a lead reconcile finds more than 10 minutes late is stored `late`, keeps its thread, note,
     event, attribution and web request, and is never texted; gaps 2-4 and 6-9 go to the SEC review brief. Part 3
-    (item 0: Q1 and gaps 1 and 5; then items 1, 2 and 5): gp · opus · high, fresh, on `ad39deb` with main merged in
-    (typecheck under the lock), at a free slot. Part 4 (items 3 and 4, the delivery and the simulator, with its shot)
-    at Part 3's hand-back. Then one SEC review (5 runs, the PM's brief), at most two rounds.
+    (item 0: Q1 and gaps 1 and 5; then items 1, 2 and 5): gp · opus · high, fresh, on main merged in at `c567f2c`
+    (main `dbd6dbc`; 3 conflicts: the audit pair both sides, main's first; `seedRoles.test.ts` lists both new roles
+    in `roles.ts`'s merged order; check a clean; typecheck and the roles test green under the lock at 18:54,
+    `part3-merge-typecheck.log`). From 18:58 on gp · opus · high, fresh (`acdf51c16ea2edcbd`) → `report-part3.md`
+    (saved by the orchestrator). Part 4 (items 3 and 4, the delivery and the simulator, with its shot) at Part 3's
+    hand-back. Then one SEC review (5 runs, the PM's brief), at most two rounds. At its close (FD-72's m3, consult
+    53): the merged `tabs.ts` holds sms, live_chat, paid_ads and seo once each, with their imports, and
+    `visibility/model.test.ts` still expects `/campaigns/sms`.
   - **FD-139** (M5 chore, std; `task/fd-139` in `fd-139` from main `ae96706`): the web's DOM test environment (the
     user's 18:09 "test browser ok"; consult 53's brief `.agents/FD-139/brief.md`): jsdom, @testing-library/react and
     @testing-library/dom as exact-pinned web devDependencies, each the newest at least 14 days old, by one online
@@ -111,9 +87,12 @@ its review.
     Handed back at 18:45 (about 102K; `report.md`): `a89e66e`, 3 commits, 4 files (+555/-6): jsdom 30.1.3,
     @testing-library/react 16.3.3 and @testing-library/dom 10.4.2 pinned (each 14 or more days old, none with an
     install script); the lockfile only adds, bar re-keyed vitest and openai peers; `PatientCalls.dom.test.tsx` and
-    `LifecycleMap.dom.test.tsx`, 4 titles; web 97 files, 760. Review brief from a PM consult. Its lockfile lands on
-    main; each running branch runs `pnpm install --frozen-lockfile --offline` after its close merge, before the
-    typecheck.
+    `LifecycleMap.dom.test.tsx`, 4 titles; web 97 files, 760. Review from 18:54 on consult 53's `review-brief.md`
+    (18:53: reviewer · sonnet · high, fresh, at `a89e66e` against `ae96706`, no review merge; plants p1 an unstable
+    load, p2 the lifecycle choice inverted, p3 held out; supply-chain checks: every new package's age, the direct
+    three's integrity, install scripts, the six re-keyed lines; `openai`'s optional peer `undici` now resolves,
+    accepted if `server/src` never imports `openai`'s x509 path) → `review.md`. Its lockfile lands on main; each
+    running branch runs `pnpm install --frozen-lockfile --offline` after its close merge, before the typecheck.
   - **FD-140** (M5 chore, SEC; `task/fd-140` in `fd-140` from main `ae96706`): the deploy files, moved out of FD-88
     by consult 53 (`.agents/FD-140/brief.md`): `Dockerfile`, both compose files, `.dockerignore`, `.env.example` and
     a new `server/src/deploy.test.ts`. One image, two services: the mocks on an internal network only, with one
@@ -123,13 +102,13 @@ its review.
     (`aeeb377593ede75b3`), one stage → `report.md` (saved by the orchestrator), ending with deploy notes. It never
     deploys, pushes or calls Dokploy. Then one SEC review.
   - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
-  - **PM consult 53** from 18:13 (gp · opus · max, `a78b6da6b6d27e594`; `.agents/PM/consult-53-brief.md`): FD-138's
-    review brief (and FD-72's at its hand-back), FD-78's brief before FD-77's squash, the user's 18:09 decisions as
-    tasks (the deploy files, the DOM test environment, the routine-refusal hand-off), the plan rows. Written so far:
-    FD-138's review brief (18:20), FD-137's amendment (18:25), FD-78's brief (18:29: five parts on one branch, Part 1
-    at FD-77's squash, Part 5 also after FD-72's squash). Still to come: FD-72's review brief, Q1 for FD-73, the
-    DOM-test-environment and deploy-files briefs, the plan rows. Consult 52 (17:31-18:08) closed: `consult-52.md`;
-    its plan rows 1-11 landed on main.
+  - **PM consult 53** (18:17-19:08, gp · opus · max) closed: `.agents/PM/consult-53.md`. **Next, PM consult 54** at
+    the first of: FD-137's hand-back (its std review brief); FD-140's (its SEC review brief, with the `undici` line
+    and the image's build stage); FD-139's verdict if a round opens; a question from FD-73 Part 3 or FD-78 Part 1;
+    fewer than 2 dispatches briefed for a free slot. It also takes the review briefs for FD-141 and FD-78, FD-73's
+    SEC review brief and, after M5's last merge, the guarantee follow-ups and the plants runs. (At 19:08 nothing can
+    be briefed for the free slot: FD-141 waits on two squashes, FD-78's later parts on Part 1, and the rest of M7 on
+    FD-78.)
   - Watchdog `brl3e51fr` (14:26, cap 5 h: restart at 19:26): `bash .agents/watchdog.sh` wakes on a 45-minute stall of
     a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
@@ -277,7 +256,7 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-69 | Online booking (10-minute hold, reply YES), forms, embed, live-chat triggers | done | 2026-11-13 12:38 | 2026-11-13 16:41 |
 | FD-70 | Mock review platforms; reputation feed with drafted replies | done | 2026-11-13 10:19 | 2026-11-13 12:31 |
 | FD-71 | Review requests (no gating) and platforms | done | 2026-11-13 12:38 | 2026-11-13 14:36 |
-| FD-72 | Campaigns: SMS view and live chat | review | 2026-11-13 17:14 | |
+| FD-72 | Campaigns: SMS view and live chat | done | 2026-11-13 17:14 | 2026-11-13 19:18 |
 | FD-73 | Mock ads; paid ads, speed-to-lead and attribution | active | 2026-11-13 17:03 | |
 | FD-74 | Mock visibility; SEO·GEO·AEO·AIO | done | 2026-11-13 15:38 | 2026-11-13 17:00 |
 | FD-75 | Content library, generation and approval | done | 2026-11-13 12:38 | 2026-11-13 15:27 |
@@ -287,9 +266,10 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-135 | Picks: reschedule with no visit gives way; ordinals follow the order shown | done | 2026-11-13 16:41 | 2026-11-13 17:43 |
 | FD-136 | Emergency with no time left; a refused completion goes back to the model | done | 2026-11-13 17:43 | 2026-11-13 18:31 |
 | FD-137 | The model's replies in plain text: `*` lines become dashes, `**` pairs go (consult 10, Q1) | active | 2026-11-13 18:34 | |
-| FD-138 | Outcome guarantees: a narrow "we guarantee" list in the guarantee key (consult 10, Q3) | review | 2026-11-13 17:57 | |
+| FD-138 | Outcome guarantees: a narrow "we guarantee" list in the guarantee key (consult 10, Q3) | done | 2026-11-13 17:57 | 2026-11-13 18:54 |
 | FD-139 | DOM test environment for the web: jsdom and Testing Library (the user's 18:09 answer) | review | 2026-11-13 18:36 | |
 | FD-140 | Deploy files for the app and the mocks (moved out of FD-88; the user's 18:09 hosting answer) | active | 2026-11-13 18:40 | |
+| FD-141 | Campaign tabs' tests: FD-72's review m1 and m2, test-only (consult 53) | todo | | |
 | FD-78 | Demo history generator: conversations, calls, workflows | active | 2026-11-13 18:46 | |
 | FD-102 | Demo history for Growth: website, ads, reputation, content | todo | | |
 | FD-79 | Reports: live operations | todo | | |
@@ -316,6 +296,11 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   comments at `content/check.ts:3` and `seed/atlanticSetup.ts:67`). Known limit beside it, unchanged (consult 53's
   18:47 correction): m2, the "sin duda" / "no doubt" window and "No problem we guarantee results." with no comma
   pass, as the review brief's decision 6 accepted.
+- **FD-141**, the campaign tabs' tests (std chore, test-only; consult 53's brief `.agents/FD-141/brief.md`, 19:02;
+  plan rows 31-32, `2e61750`; implementer · sonnet · high at a free building slot once FD-72 and FD-139 have both
+  squashed, cut from main then, `<BASE>` filled): FD-72's review m1 (a read that lands after a chat change's
+  `apply()` is dropped; plant: no `current += 1` at `api-m5a.ts:70`) and m2 (a `*.dom.test.tsx`: a staff session
+  renders no switch, no Create campaign and no trigger edit or delete; plant: admin forced true).
 
 ## Needs you
 - [ ] 2026-11-13 · The model, decided by consultant consult 5: keep `google/gemini-3.1-flash-lite` on DeepInfra.
@@ -350,6 +335,12 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   every channel, before the outbound checks (FD-137; no prompt change); FD-136's no-time texts forbid offering other
   times and say "contact", not "call"; a narrow "we guarantee" list joins the guardrails after M5. Yours to reverse
   (`.agents/consultant/consult-10.md`).
+- [ ] 2026-11-13 · The first deploy's host names (PM consult 53; put to the user at 18:41): the session cookie is
+  Secure in production (`server/src/auth/sessions.ts:22`), so sign-in needs HTTPS, and the installable app and push
+  need a trusted certificate. A Dokploy-generated `traefik.me` host may get no Let's Encrypt certificate.
+  Recommendation: two names under a domain you control, one for the app and one for the hosted website (for example
+  under vyxlo.com, which already serves your Dokploy), pointed at the server before the deploy. Or say "generated
+  host" to accept a browser warning for a first look.
 - [ ] 2026-11-13 · Go-ahead to push main to `origin` and deploy to Dokploy2 once the deploy files pass review. The
   hosted demo then calls the real model with the DeepInfra key whenever someone uses the assistant, outside FD-36's
   test budgets (recommendation: yes; the domain later, a Dokploy-generated host until then).
@@ -390,6 +381,15 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   consultant), gap 1 moves the greeting into `030` in place, gap 5 stores a late reconciled lead as `late` and never
   texts it; Part 3 takes these with items 1, 2 and 5, Part 4 items 3 and 4. FD-138's minors go to a "guarantee
   follow-ups" chore. FD-72's review needs no review merge.
+- 2026-11-13 19:03 · PM consult 53 (by message, 19:03): FD-72's m1 and m2 go to a test-only "campaign tabs' tests"
+  chore after FD-139's squash; m3 becomes a check at FD-73's close; m4 and m5 are accepted (m5-common §4: a plan
+  title is one `it` string). Its 30 plan rows are on main as `39551a2` (the orchestrator's parser; row 5's joined
+  line rewrapped at 120).
+- 2026-11-13 19:08 · PM consult 53 (`.agents/PM/consult-53.md`): FD-137 also reads an emergency search's default window
+  as find_slots fills it, and hands every routine booking the practice system refuses to the front office in code
+  (NOT_BOOKABLE's hint no longer says hand off); new FD-139 (jsdom and Testing Library), FD-140 (the deploy files,
+  SEC, out of FD-88) and FD-141 (FD-72's two test gaps); FD-73 keeps a lead's greeting in its row and never texts a
+  lead reconcile finds over 10 minutes late; plan rows 1-32.
 - 2026-11-13 18:09-18:10 · The user answered three Needs-you items: hosting ("hosting: server: 91.107.180.92,
   dokploy2 api key: …, do the most logical way"); the DOM test environment ("test browser ok"); and a refused routine
   booking ("also for dentrix not having a booking slot, do the most logical way"). Rulings in Needs you. The deploy
