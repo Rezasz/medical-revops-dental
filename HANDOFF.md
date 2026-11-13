@@ -1,9 +1,9 @@
 ---
 status: active
-phase: FD · M6: FD-132 (SEC); M3a and M4: FD-129 · manual on the real model; M5: FD-67's and FD-70's SEC reviews
-next: FD-70 fix 2 (the last) → re-review 2; FD-67 fix 1 part 2 → re-review 1; closes; FD-132's SEC review → close → M6 gate; FD-129 · manual → its judge → M3a, M4 close
-tests: server 2423/2426 (3 todo) · e2e 20/20 · web 688/688 (2026-11-13, full gate 69)
-updated: 2026-11-13 12:15 +04
+phase: FD · M5: FD-69, FD-75, FD-71 and FD-68 build; M6: FD-132's close; M3a and M4: FD-129 · manual on the real model
+next: FD-132's close gate → squash → M6's milestone gate (PM); M5 parts → Part 2s → reviews (consult 48's briefs); FD-129 · manual → its judge → M3a, M4 close; consult 47's full hand-back
+tests: server 2540/2543 (3 todo) · e2e 20/20 · web 698/698 (2026-11-13, full gate 71)
+updated: 2026-11-13 12:38 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -26,36 +26,36 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`: `report.md` and `progress.md` for the implement stage, `review.md` and `review-progress.md` for
 its review.
-- **Main is green: full gate 69 passed at 11:23** on `83d4f87`, FD-129's close, whose code tree main `9704e00` has
-  (server 2423 passed | 3 todo, tests 20, web 688; 5 min 54 s). It holds consult 44's seam `117ef3e`.
-- **In flight** (7 slots, at most 5 building agents, with a load gate: FD-67's and FD-70's fix rounds, FD-129 ·
-  manual, FD-132, PM consult 47):
-  - **FD-67** (M5, SEC; `fd-67` from the seam `117ef3e`, no merge needed): Parts `2612bfc` and `a9ec9c8`; review 1
-    CHANGES REQUIRED (B1-B3, `review.md`); fix 1 `b2c7fee`, and part 2 `12271d6` (m1, m3 by consult 47's early
-    ruling), by `a0e7980b03791720b` (94K; `fix-1-report.md`). Re-review 1 from 12:12 by the reviewer
-    `a1791fb24f74321c5`, resumed (`rereview-1-brief.md` → `rereview-1.md`); then the close by consult 44's table.
-  - **FD-70** (M5, SEC; `fd-70` from the seam; main merged in at `b6366d6`): Parts `43a92ba` and `e066254`; review 1
-    (F1, F2), fix 1 `75beb91`; re-review 1 CHANGES REQUIRED at 12:07 (`rereview-1.md`: F1-r1, Spanish plurals and
-    dotted staff names). Fix 2 of 2, the last, from 12:10 by `a8694e5758f2c6183` (`fix-2-brief.md` →
-    `fix-2-report.md`). Consult 47's early ruling 2 (12:13, `consult-47-early-fd70.md`): `le` → `les` relayed to the
-    fixer at 12:14 with an orchestrator note (L144-145's full plurals); its §3 bounds re-review 2 (other forms go to
-    FD-89, for the consultant). Re-review 2 (`rereview-2-brief.md`) resumes the reviewer `a5d81327b862e12b8`. If it
-    is not APPROVED, FD-70 stops and goes to the user through the consultant. Then the close; if FD-67 merged first,
-    it swaps the Growth lines in `nav.test.ts` (consult 44, ruling 9).
+- **Main is green: full gate 71 passed at 12:37** on `2f3454c`, FD-67's close, whose code tree main `0b76694` has
+  (server 2540 passed | 3 todo, tests 20, web 698; 5 min 9 s).
+- **In flight** (7 slots, at most 5 building agents, with a load gate: FD-132's close, FD-129 · manual, FD-69 and
+  FD-75 Part 1s, FD-71, FD-68 Part 1, PM consult 47; 5 building):
   - **FD-129 · manual** (M3a, M4; gp · opus · high; detached `fd129-manual` at `4c0198e`, which holds `9704e00`;
     ports 3929 and 4929, free at 11:46): from 11:46 by `ad943d8a6a1d71ba2` (`manual-brief.md` → `manual-report.md`,
     which the orchestrator saves). Real model within FD-36's ratified budgets, 120 (Part A) and 250 (Part B), through
     its launcher, counter and key scan. No code review: consult 47 judges it, and M3a and M4 close on that.
-  - **FD-132** (M6, SEC; `task/fd-132` in `fd-132` from `4c0198e`): items 1 and 2 committed (`d21431c`); the first
-    agent stopped on a question at 162K (`report-q.md`). Ruled (orchestrator, 12:02): `plants.test.ts:162`'s pin
-    becomes 18, one line joining its file list. A fresh agent `a94370b84190f394d` finished at 12:06: `c3b57a9`, 3
-    commits (`report.md`; 630 targeted tests). SEC review from 12:07 by `a80244755004242b9` (`review-brief.md` →
-    `review.md`; 4 plants, 1 held out, no app); then fixes (≤2), the close, and M6's milestone gate.
-  - **PM consult 47** from 11:56 (gp · opus · max, `a66c6e3ad88daea3c`; `.agents/PM/consult-47-brief.md`; triggers:
-    FD-67's m1 and m3, and the queue short): `consult-47-early.md` first (FD-67's m1 and m3, with any change for fix
-    1), then the minors' routes, the briefs for FD-68, FD-69, FD-71 and FD-75, the manual's judge, and the next
-    trigger. At a usage-limit message, hold the M5 next stages, then FD-132's, and the manual and the consults last.
-  - Watchdog `bcfmh5aah` (07:28, cap 5 h: restart at 12:28): `bash .agents/watchdog.sh` wakes on a 45-minute stall of
+  - **FD-132** (M6, SEC; `task/fd-132` in `fd-132` from `4c0198e`): `c3b57a9`; review APPROVED at 12:33 (`review.md`;
+    n1 for the PM). Close: main merged in at `5a95e7d` (FD-70's and FD-67's squashes; checks a-c clean); the close
+    gate from 12:38 as full gate 72 (`close-gate.sh` → `close-gate.log`), then the squash (`squash-msg.txt`) and M6's
+    milestone gate, which consults the PM.
+  - **FD-69** Part 1 of 3 (M5, SEC; gp · opus · high; `task/fd-69` in `fd-69` from `0b76694`): from 12:38 (`brief.md`
+    → `report-part1.md`, which the orchestrator saves; no rig). Consult 48 writes Parts 2-3 and the review.
+  - **FD-75** Part 1 of 2 (M5, SEC; gp · opus · high; `task/fd-75` in `fd-75` from `0b76694`): from 12:38 (`brief.md`
+    Part 1 → `report-part1.md`; Part 2, the web and shots on 3975, 4975 and 5975, is a fresh agent at its hand-back).
+    Consult 48 writes the review.
+  - **FD-71** (M5; `implementer` · sonnet · high; `task/fd-71` in `fd-71` from `0b76694`; ports 3971, 4971, 5971):
+    one stage from 12:38 (`brief.md` → `report.md`), with FD-70's m1 and m9. Consult 48 writes the review.
+  - **FD-68** Part 1 of 2 (M5; `implementer` · sonnet · high; `task/fd-68` in `fd-68` from `0b76694`): from 12:38
+    (`brief.md` Part 1 → `report-part1.md`; Part 2, the web editor and shots on 3968, 4968 and 5968, is a fresh
+    `implementer` at its hand-back). Consult 48 writes the review.
+  - Shared rules for every M5 brief: `.agents/PM/m5-common.md`; dispatch order when slots are short: FD-69, FD-75,
+    FD-71, FD-68 (consult 47).
+  - **PM consult 47** from 11:56 (gp · opus · max, `a66c6e3ad88daea3c`; `.agents/PM/consult-47-brief.md`): early
+    rulings done (`consult-47-early.md`, FD-67's m1 and m3; `consult-47-early-fd70.md`, FD-70's round 2). Its
+    hand-back brings the minors' routes, the briefs for FD-68, FD-69, FD-71 and FD-75, the manual's judge, and the
+    next trigger. At a usage-limit message, hold the M5 next stages, then FD-132's, and the manual and the consults
+    last.
+  - Watchdog `bgz25kna8` (12:28, cap 5 h: restart at 17:28): `bash .agents/watchdog.sh` wakes on a 45-minute stall of
     a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
 - PM consults 1–46 (each fresh, on its charter `.agents/PM/charter.md`): `.agents/PM/consult-N.md`. Plan amendments:
@@ -66,7 +66,7 @@ its review.
 - **Merged.** Each merged task is done in Tasks, and its merge commit's body has its report and gate. Earlier merges:
   the archive's "Moved" sections.
   - 2026-11-13, each on its close gate, which stands as that full gate (earlier: archive, "Moved 2026-11-13 11:47"):
-    FD-129 `9704e00` (11:24; 69).
+    FD-129 `9704e00` (11:24; 69), FD-70 `1b791bb` (12:31; 70), FD-67 `0b76694` (12:38; 71).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -199,15 +199,15 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-64 | Voice triage and call records | done | 2026-11-13 04:50 | 2026-11-13 07:37 |
 | FD-65 | Calls page and mobile call sheet | done | 2026-11-13 07:51 | 2026-11-13 08:57 |
 | FD-66 | Recall call steps through the voice provider | done | 2026-11-13 07:51 | 2026-11-13 09:14 |
-| FD-67 | Hosted website: pages, sections, public rendering, chat bubble | review | 2026-11-13 10:19 | |
-| FD-68 | Website editor with AI rewrite | todo | | |
-| FD-69 | Online booking (10-minute hold, reply YES), forms, embed, live-chat triggers | todo | | |
-| FD-70 | Mock review platforms; reputation feed with drafted replies | fix | 2026-11-13 10:19 | |
-| FD-71 | Review requests (no gating) and platforms | todo | | |
+| FD-67 | Hosted website: pages, sections, public rendering, chat bubble | done | 2026-11-13 10:19 | 2026-11-13 12:38 |
+| FD-68 | Website editor with AI rewrite | active | 2026-11-13 12:38 | |
+| FD-69 | Online booking (10-minute hold, reply YES), forms, embed, live-chat triggers | active | 2026-11-13 12:38 | |
+| FD-70 | Mock review platforms; reputation feed with drafted replies | done | 2026-11-13 10:19 | 2026-11-13 12:31 |
+| FD-71 | Review requests (no gating) and platforms | active | 2026-11-13 12:38 | |
 | FD-72 | Campaigns: SMS view and live chat | todo | | |
 | FD-73 | Mock ads; paid ads, speed-to-lead and attribution | todo | | |
 | FD-74 | Mock visibility; SEO·GEO·AEO·AIO | todo | | |
-| FD-75 | Content library, generation and approval | todo | | |
+| FD-75 | Content library, generation and approval | active | 2026-11-13 12:38 | |
 | FD-76 | Content calendar and automations | todo | | |
 | FD-77 | Mock social; connected accounts; comments and DMs to the inbox | todo | | |
 | FD-78 | Demo history generator: conversations, calls, workflows | todo | | |
@@ -230,8 +230,12 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 ## Follow-ups
 - Older open items, PM consults 33-36's routes among them: the archive's "Open in this archive" list (FD-89 and
   each file's next owner read it).
-- FD-70 review 1's minors m1-m10 (`.agents/FD-70/review.md`, "Minor findings") are for consult 47 to route. m2
-  conflicts with FD-58's pin in `engines.test.ts`, and m3 and m4 are FD-27's (homoglyphs; a guarantee phrase).
+- For PM consult 47 to route: FD-70 review 1's minors m1-m10 (`.agents/FD-70/review.md`; m2 conflicts with FD-58's
+  pin in `engines.test.ts`, m3 and m4 are FD-27's); FD-67 review 1's m2 and m4-m10 (`.agents/FD-67/review.md`);
+  FD-132's n1, n2 and m1 (`.agents/FD-132/review.md`).
+- FD-70 re-review 2's 8 forms outside consult 47's bound (`.agents/FD-70/rereview-2.md`, "For FD-89 (consultant)") go
+  to FD-89's list, marked for the consultant (consult 47's early ruling 2, ruling 3). The first, a word between a
+  possessive and its noun ("your recent visit"), is the likeliest in a drafted reply.
 
 ## Needs you
 - [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and
