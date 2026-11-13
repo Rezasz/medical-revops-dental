@@ -1,17 +1,70 @@
+# Local stack for Medical RevOps: the same two services as docker-compose.prod.yml, from one image, without Traefik.
+# - app:   http://127.0.0.1:3000  (the server, with the web served from it)
+# - mocks: http://127.0.0.1:4100  (Dentrix and every other outside system; the simulator is at /sim)
+# Both ports are on loopback only. The app reads .env (copy .env.example and fill it); the mocks read only their own
+# keys, interpolated from the same .env. environment: wins over env_file, so the topology pinned here (production
+# mode, ports, data folders, the mocks' address) cannot be switched off by a blank NODE_ENV= or a wrong line copied
+# from .env.example.
 services:
-  lead-desk:
+  app:
     build: .
     restart: unless-stopped
     env_file: .env
-    # environment wins over env_file, so a blank NODE_ENV= copied from .env.example cannot
-    # switch off secure cookies and the proxy setting.
     environment:
       NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: '3000'
       DATA_DIR: /data
+      WEB_DIST: /app/web/dist
+      MOCKS_URL: http://mocks:4100
     volumes:
-      - lead-desk-data:/data
-    expose:
-      - "3000"
+      - medical-revops-data:/data
+    ports:
+      - '127.0.0.1:3000:3000'
+    depends_on:
+      mocks:
+        condition: service_started
+
+  mocks:
+    build: .
+    command: ["node", "server/dist/mocks/main.js"]
+    restart: unless-stopped
+    # No env_file: the mocks never hold the app's secrets.
+    environment:
+      MOCKS_HOST: 0.0.0.0
+      MOCKS_PORT: '4100'
+      MOCKS_DATA_DIR: /mocks-data
+      MOCKS_APP_WEBHOOK_BASE: http://app:3000/webhooks
+      MOCKS_PUBLIC_URL: http://127.0.0.1:4100
+      MOCKS_ADMIN_TOKEN: ${MOCKS_ADMIN_TOKEN:?MOCKS_ADMIN_TOKEN is required}
+      MOCKS_SEED: ${MOCKS_SEED:-}
+      MOCKS_TIME_ZONE: ${MOCKS_TIME_ZONE:-}
+      MOCKS_SIMULATOR_TOKEN: ${MOCKS_SIMULATOR_TOKEN:?MOCKS_SIMULATOR_TOKEN is required}
+      MOCK_DENTRIX_TOKEN: ${MOCK_DENTRIX_TOKEN:?MOCK_DENTRIX_TOKEN is required}
+      MOCK_ELIGIBILITY_TOKEN: ${MOCK_ELIGIBILITY_TOKEN:?MOCK_ELIGIBILITY_TOKEN is required}
+      MOCK_PAYER_PORTAL_TOKEN: ${MOCK_PAYER_PORTAL_TOKEN:?MOCK_PAYER_PORTAL_TOKEN is required}
+      MOCK_REFERRAL_NETWORK_TOKEN: ${MOCK_REFERRAL_NETWORK_TOKEN:?MOCK_REFERRAL_NETWORK_TOKEN is required}
+      MOCK_REVIEWS_TOKEN: ${MOCK_REVIEWS_TOKEN:?MOCK_REVIEWS_TOKEN is required}
+      MOCK_REVIEWS_WEBHOOK_SECRET: ${MOCK_REVIEWS_WEBHOOK_SECRET:?MOCK_REVIEWS_WEBHOOK_SECRET is required}
+      MOCK_SOCIAL_TOKEN: ${MOCK_SOCIAL_TOKEN:?MOCK_SOCIAL_TOKEN is required}
+      MOCK_SOCIAL_WEBHOOK_SECRET: ${MOCK_SOCIAL_WEBHOOK_SECRET:?MOCK_SOCIAL_WEBHOOK_SECRET is required}
+      MOCK_VISIBILITY_TOKEN: ${MOCK_VISIBILITY_TOKEN:?MOCK_VISIBILITY_TOKEN is required}
+      MOCK_SMS_API_KEY: ${MOCK_SMS_API_KEY:?MOCK_SMS_API_KEY is required}
+      MOCK_SMS_WEBHOOK_SECRET: ${MOCK_SMS_WEBHOOK_SECRET:?MOCK_SMS_WEBHOOK_SECRET is required}
+      MOCK_EMAIL_API_KEY: ${MOCK_EMAIL_API_KEY:?MOCK_EMAIL_API_KEY is required}
+      MOCK_EMAIL_WEBHOOK_SECRET: ${MOCK_EMAIL_WEBHOOK_SECRET:?MOCK_EMAIL_WEBHOOK_SECRET is required}
+      MOCK_VOICE_API_KEY: ${MOCK_VOICE_API_KEY:?MOCK_VOICE_API_KEY is required}
+      MOCK_VOICE_WEBHOOK_SECRET: ${MOCK_VOICE_WEBHOOK_SECRET:?MOCK_VOICE_WEBHOOK_SECRET is required}
+    volumes:
+      - medical-revops-mocks:/mocks-data
+    ports:
+      - '127.0.0.1:4100:4100'
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4100/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
 
 volumes:
-  lead-desk-data:
+  medical-revops-data:
+  medical-revops-mocks:

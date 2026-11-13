@@ -2,12 +2,21 @@
 **/dist
 web/dev-dist
 .git
-.env*
+# secrets and local data at any depth; only the blank example goes in
+**/.env*
 !.env.example
-data
-*.sqlite*
+**/data
+**/*.sqlite*
 .agents
 .remember
 .claude
 coverage
-*.log
+**/*.log
+docs/archive
+# the tests' visual output (screenshots, reports); none of it belongs in the image
+tests/visual
+web/.vitest
+**/test-results
+**/playwright-report
+**/__screenshots__
+brand-kit

@@ -1,0 +1,9 @@
+[
+  {
+    "id": "deploy-mocks-get-app-secret",
+    "file": "docker-compose.prod.yml",
+    "find": "      MOCKS_DATA_DIR: /mocks-data\n",
+    "replace": "      MOCKS_DATA_DIR: /mocks-data\n      SESSION_SECRET: ${SESSION_SECRET}\n",
+    "test": "server/src/deploy.test.ts"
+  }
+]

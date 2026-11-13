@@ -1,46 +1,128 @@
-# Dokploy production stack for prima.qualibot.pro (compose source, path ./docker-compose.prod.yml).
-# - One service, routed by Traefik labels on the shared dokploy-network; no published host ports.
-# - SQLite and the WhatsApp auth folders live in the prima-lead-desk-data volume; losing it means
-#   relinking WhatsApp and losing every lead.
-# - Dokploy writes the Environment tab to .env next to this file: it feeds env_file and the
-#   ${PUBLIC_HOST} label below. environment: wins over env_file, so production mode cannot be
-#   switched off by a blank NODE_ENV= line.
+# Dokploy production stack for Medical RevOps (compose source, path ./docker-compose.prod.yml).
+# - One image, two services: `app` (the server, with the web served from it) and `mocks` (the second process that
+#   plays Dentrix and every other outside system).
+# - The app is routed by Traefik labels on the shared dokploy-network and publishes no host port, so the one trusted
+#   proxy hop (server/src/app.ts) is the only way in. Two routers: PUBLIC_HOST (the staff app) and SITE_HOST (the
+#   hosted website, a second DNS name on the same service). Both hosts are required: a missing one fails at
+#   `docker compose config`, never at run time.
+# - The mocks are never reachable from outside the host: no labels, never on dokploy-network, and one port on the
+#   host's loopback only, for an SSH tunnel to the simulator, the book and the pay pages.
+# - Dokploy writes the Environment tab to .env next to this file. It feeds the app's env_file and every ${...} below.
+#   environment: wins over env_file, so the topology pinned here (production mode, ports, data folders, the mocks'
+#   address) cannot be switched off by a blank or wrong .env line.
+# - Never scale `app` past one: one app process per database file.
 services:
-  lead-desk:
+  app:
     build: .
     restart: unless-stopped
     env_file: .env
     environment:
       NODE_ENV: production
+      HOST: 0.0.0.0
       PORT: '3000'
       DATA_DIR: /data
       WEB_DIST: /app/web/dist
+      MOCKS_URL: http://mocks:4100
+    # lead-desk.sqlite (the name stays), wa-auth/ and the push keys; losing it loses every patient record and link.
     volumes:
-      - prima-lead-desk-data:/data
+      - medical-revops-data:/data
     networks:
-      dokploy-network:
+      - dokploy-network
+      - revops-internal
+    # The app boots without the mocks and its connectors retry, so it waits for their start only, not their health.
+    depends_on:
+      mocks:
+        condition: service_started
     labels:
       - 'traefik.enable=true'
+      # The app is on two networks: Traefik must reach it on its own.
       - 'traefik.docker.network=dokploy-network'
+      - 'traefik.http.services.medical-revops.loadbalancer.server.port=3000'
 
-      - 'traefik.http.routers.prima-lead-desk.rule=Host(`${PUBLIC_HOST:?PUBLIC_HOST is required}`)'
-      - 'traefik.http.routers.prima-lead-desk.entrypoints=websecure'
-      - 'traefik.http.routers.prima-lead-desk.tls=true'
-      - 'traefik.http.routers.prima-lead-desk.tls.certresolver=${CERT_RESOLVER:-letsencrypt}'
-      - 'traefik.http.routers.prima-lead-desk.service=prima-lead-desk'
-      - 'traefik.http.services.prima-lead-desk.loadbalancer.server.port=3000'
+      - 'traefik.http.routers.medical-revops-app.rule=Host(`${PUBLIC_HOST:?PUBLIC_HOST is required}`)'
+      - 'traefik.http.routers.medical-revops-app.entrypoints=websecure'
+      - 'traefik.http.routers.medical-revops-app.tls=true'
+      - 'traefik.http.routers.medical-revops-app.tls.certresolver=${CERT_RESOLVER:-letsencrypt}'
+      - 'traefik.http.routers.medical-revops-app.service=medical-revops'
+
+      - 'traefik.http.routers.medical-revops-site.rule=Host(`${SITE_HOST:?SITE_HOST is required}`)'
+      - 'traefik.http.routers.medical-revops-site.entrypoints=websecure'
+      - 'traefik.http.routers.medical-revops-site.tls=true'
+      - 'traefik.http.routers.medical-revops-site.tls.certresolver=${CERT_RESOLVER:-letsencrypt}'
+      - 'traefik.http.routers.medical-revops-site.service=medical-revops'
 
       # Session cookies and PINs must never travel over plain http: redirect, don't serve.
-      - 'traefik.http.routers.prima-lead-desk-http.rule=Host(`${PUBLIC_HOST:?PUBLIC_HOST is required}`)'
-      - 'traefik.http.routers.prima-lead-desk-http.entrypoints=${HTTP_ENTRYPOINT:-web}'
-      - 'traefik.http.routers.prima-lead-desk-http.middlewares=prima-lead-desk-https'
-      - 'traefik.http.middlewares.prima-lead-desk-https.redirectscheme.scheme=https'
-      - 'traefik.http.middlewares.prima-lead-desk-https.redirectscheme.permanent=true'
+      - 'traefik.http.routers.medical-revops-app-http.rule=Host(`${PUBLIC_HOST:?PUBLIC_HOST is required}`)'
+      - 'traefik.http.routers.medical-revops-app-http.entrypoints=web'
+      - 'traefik.http.routers.medical-revops-app-http.middlewares=medical-revops-https'
+      - 'traefik.http.routers.medical-revops-app-http.service=medical-revops'
+      - 'traefik.http.routers.medical-revops-site-http.rule=Host(`${SITE_HOST:?SITE_HOST is required}`)'
+      - 'traefik.http.routers.medical-revops-site-http.entrypoints=web'
+      - 'traefik.http.routers.medical-revops-site-http.middlewares=medical-revops-https'
+      - 'traefik.http.routers.medical-revops-site-http.service=medical-revops'
+      - 'traefik.http.middlewares.medical-revops-https.redirectscheme.scheme=https'
+      - 'traefik.http.middlewares.medical-revops-https.redirectscheme.permanent=true'
+
+  mocks:
+    build: .
+    command: ["node", "server/dist/mocks/main.js"]
+    restart: unless-stopped
+    # No env_file: it would hand the mocks every app secret in .env. Their own keys only, each from its own name.
+    # A secret the mocks refuse to boot without is required here too, so a missing one fails at `docker compose config`.
+    environment:
+      MOCKS_HOST: 0.0.0.0
+      MOCKS_PORT: '4100'
+      MOCKS_DATA_DIR: /mocks-data
+      MOCKS_APP_WEBHOOK_BASE: http://app:3000/webhooks
+      # Where a person reaches the mocks' pages: through the SSH tunnel to the loopback port below.
+      MOCKS_PUBLIC_URL: http://127.0.0.1:${MOCKS_TUNNEL_PORT:-14100}
+      MOCKS_ADMIN_TOKEN: ${MOCKS_ADMIN_TOKEN:?MOCKS_ADMIN_TOKEN is required}
+      MOCKS_SEED: ${MOCKS_SEED:-}
+      MOCKS_TIME_ZONE: ${MOCKS_TIME_ZONE:-}
+      MOCKS_SIMULATOR_TOKEN: ${MOCKS_SIMULATOR_TOKEN:?MOCKS_SIMULATOR_TOKEN is required}
+      MOCK_DENTRIX_TOKEN: ${MOCK_DENTRIX_TOKEN:?MOCK_DENTRIX_TOKEN is required}
+      MOCK_ELIGIBILITY_TOKEN: ${MOCK_ELIGIBILITY_TOKEN:?MOCK_ELIGIBILITY_TOKEN is required}
+      MOCK_PAYER_PORTAL_TOKEN: ${MOCK_PAYER_PORTAL_TOKEN:?MOCK_PAYER_PORTAL_TOKEN is required}
+      MOCK_REFERRAL_NETWORK_TOKEN: ${MOCK_REFERRAL_NETWORK_TOKEN:?MOCK_REFERRAL_NETWORK_TOKEN is required}
+      MOCK_REVIEWS_TOKEN: ${MOCK_REVIEWS_TOKEN:?MOCK_REVIEWS_TOKEN is required}
+      MOCK_REVIEWS_WEBHOOK_SECRET: ${MOCK_REVIEWS_WEBHOOK_SECRET:?MOCK_REVIEWS_WEBHOOK_SECRET is required}
+      MOCK_SOCIAL_TOKEN: ${MOCK_SOCIAL_TOKEN:?MOCK_SOCIAL_TOKEN is required}
+      MOCK_SOCIAL_WEBHOOK_SECRET: ${MOCK_SOCIAL_WEBHOOK_SECRET:?MOCK_SOCIAL_WEBHOOK_SECRET is required}
+      MOCK_VISIBILITY_TOKEN: ${MOCK_VISIBILITY_TOKEN:?MOCK_VISIBILITY_TOKEN is required}
+      MOCK_SMS_API_KEY: ${MOCK_SMS_API_KEY:?MOCK_SMS_API_KEY is required}
+      MOCK_SMS_WEBHOOK_SECRET: ${MOCK_SMS_WEBHOOK_SECRET:?MOCK_SMS_WEBHOOK_SECRET is required}
+      MOCK_EMAIL_API_KEY: ${MOCK_EMAIL_API_KEY:?MOCK_EMAIL_API_KEY is required}
+      MOCK_EMAIL_WEBHOOK_SECRET: ${MOCK_EMAIL_WEBHOOK_SECRET:?MOCK_EMAIL_WEBHOOK_SECRET is required}
+      MOCK_VOICE_API_KEY: ${MOCK_VOICE_API_KEY:?MOCK_VOICE_API_KEY is required}
+      MOCK_VOICE_WEBHOOK_SECRET: ${MOCK_VOICE_WEBHOOK_SECRET:?MOCK_VOICE_WEBHOOK_SECRET is required}
+    # mocks.sqlite, which is disposable.
+    volumes:
+      - medical-revops-mocks:/mocks-data
+    networks:
+      - revops-internal
+      - revops-tunnel
+    # Loopback only: check the port is free on a shared host first. ssh -L 14100:127.0.0.1:14100 <host alias>
+    ports:
+      - '127.0.0.1:${MOCKS_TUNNEL_PORT:-14100}:4100'
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4100/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
 
 networks:
   # Created by Dokploy's installer; external so Compose joins the existing one.
   dokploy-network:
     external: true
+  # The app and the mocks talk here, by service name; nothing on it reaches outside the host.
+  revops-internal:
+    internal: true
+  # Docker publishes no port for a container whose only networks are internal, so the mocks' loopback port needs this
+  # one. It holds the mocks alone, and without masquerade the mocks still cannot reach the internet through it.
+  revops-tunnel:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: 'false'
 
 volumes:
-  prima-lead-desk-data:
+  medical-revops-data:
+  medical-revops-mocks:
