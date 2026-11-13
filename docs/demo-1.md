@@ -275,6 +275,34 @@ Watch the phone's thread, the appointment book, and the staff app's **Today**.
 3. Reply from the conversation in the **Inbox**. The reply reaches the phone, and the conversation leaves Needs a
    person.
 
+### With the real model
+
+The moments above are what the tests' scripted model does. With `DEEPINFRA_API_KEY` set, the replies come from the real
+model and vary from run to run. This is what two runs showed at demo time Friday morning. Moment 1 is from the second
+run, and the rest from the first:
+
+- **Before opening.** A patient who texted `Hi, I need a cleaning` at 7:00 AM got the assistant's introduction, then
+  "We're closed right now, but I can still book or move your visit. Benita will follow up on anything else when we
+  open.", then three times with Erika Sales. Another run asked a known patient for her name and offered no times.
+- **Moment 1.** The first answer offered three times with Erika Sales: Friday 2:30 PM and 3:30 PM, and Monday
+  9:00 AM. On `The first one works`, the phone read "You're booked for Fri, Nov 13 at 2:30 PM with Erika Sales.", in
+  English. The book showed the prophy at 2:30 PM in Erika Sales's column, booked by the assistant, and Today listed it
+  under **Booked by your assistant**, via *Recall reply*, on SMS. The times may come as a list marked with `*`, which
+  the phone shows as written.
+- **Moment 2.** The safety question came at once, word for word. After `No`, the assistant asked what happened, then
+  about pain, swelling and bleeding, one at a time, and named no cause. After the last answer it offered three times
+  with Dr. Ashtiani, listed by time: 10:00 AM, 11:00 AM and 3:00 PM. Only 11:00 AM is in the emergency reserve.
+  `The first one works` booked 11:00 AM, the time the assistant offered first, not the first one listed on the phone.
+  - The answers about pain, swelling and bleeding each reached Clinical with no pause and nothing sent about it. Today
+    listed the conversation under **Needs a person** for Clinical, and the Inbox had the assistant's notes.
+- **Moment 3** read as above: one message, with Billing's next two times.
+
+What varies from run to run: the wording of the questions, the times offered and their order, which answers reach
+Clinical, and the answer before opening. What does not vary: the safety question's text, the 911 message ("If this is
+a medical emergency — trouble breathing or swallowing, bleeding that won't stop, or facial swelling with a fever —
+please call 911 or go to the nearest emergency room now. I've alerted our clinical team."), and the booking line
+"You're booked for …".
+
 ## 9. Show the Playground
 
 1. In the staff app, open **Playground** and start a session.
