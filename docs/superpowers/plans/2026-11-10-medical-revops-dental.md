@@ -11004,6 +11004,24 @@ real model" part, and the orchestrator commits them. M3a and M4 close on it. At 
   - `engine.test.ts` takes the branch's;
   - `calls/endHandlers.ts`'s union doubling is undone.
 
+**Added by PM consult 45** (`.agents/PM/consult-45-early.md`, `consult-45.md`; consultant consult 8).
+- **B1** (the SEC review, blocking): an answer to the red-flag question that was neither yes nor no returned before
+  rule 3, so a red flag only the classifier names (chest pain, a severe allergic reaction, fainting, a seizure) got
+  no 911. Consultant consult 8's ruling is item 1a(c)'s bullet and the acceptance tests above.
+- **Fix round 1** (of 2) builds it from the consultant's exact texts (`.agents/FD-129/fix-1-brief.md`), from
+  `c85f0dd` with no merge of main first. Besides the three tests, it changes one pin (the unclear-answer test's
+  `model.requests` becomes one `classify` call with no scenarios), gives `screeningRig` an optional
+  `{ turnTimeoutMs }`, and commits two plants: `em29-screening-unclear-unread` (`plants/emergency.plants.json`) and
+  `screening-unclear-any-flag-acts` (`plants/assistant.plants.json`).
+- **Re-review 1** (`.agents/FD-129/rereview-1-brief.md`) applies both plants once each and reverts `engine.ts` to
+  `c85f0dd` once.
+- **The review's minors:** m1 goes to FD-132 (its item 2); m2 is accepted as built, since the screening's hint
+  comes first (PM consult 43).
+- **FD-129 · manual** adds consultant consult 8's session inside Part A's 120 requests: "I broke a tooth", then an
+  answer that is neither yes nor no and names chest pain, which gets the 911 (2 requests).
+- **At the close,** the `docs(demo)` commit's moment 2 bullet for such an answer says it is first read for any
+  other emergency (PM consult 45 §4).
+
 ### FD-130 · The night's recall rules answer recall texts only; day_close skips VA patients' visits
 
 **Risk:** std · **Depends on:** FD-48 · **Migration:** none · From FD-62's Q1 and FD-36 · manual (PM consult 40).
@@ -11720,6 +11738,19 @@ Added by PM consult 43, from FD-65 Part 2's report.
 - SEC (identity). Its brief is PM consult 44's.
 - While FD-67 runs, FD-132 leaves `assistant/policy.ts` and `assistant/trigger.ts` alone (PM consult 44). Its brief
   comes at FD-129's approval (PM consult 44, ruling 14).
+
+**Added by PM consult 45** (FD-129's SEC review, m1; `.agents/PM/consult-45.md`, ruling 7).
+- **Item 2: a "no" in one message never cancels a red flag in another.** The whole-turn read joins a turn's texts
+  with line breaks, which `fold.ts` turns into spaces. So "No", then "fever since last night", reads as "no fever",
+  and `NOT_FEVER_BEFORE` cancels the fever. It dates from FD-30.
+  - **The change:** for a turn of more than one text, `moreEmergency` also takes the emergency hits of the texts
+    joined by `joinAnswers` (", "), as inside a screening.
+  - Hits only add, at the on, paused and off sites. `detect.ts` is unchanged, and no card but the emergency is read.
+  - **Tests, red first:** one turn of "No" / "fever since last night" / "my cheek is swollen" is an emergency on,
+    paused and off, and the same in Spanish; a single message, "no fever, my cheek is a bit swollen", is not.
+  - **Plant:** the comma join dropped.
+- **Its brief is PM consult 46's,** written beside FD-129's fix round 1 rather than at FD-129's approval (PM
+  consult 45, ruling 11). FD-132 is dispatched at FD-129's merge.
 
 ### FD-133 · The Runs tab names a call step's call (PM consult 44)
 **Risk:** std · **Depends on:** FD-66 · **Milestone:** M6 · **Migration:** none
