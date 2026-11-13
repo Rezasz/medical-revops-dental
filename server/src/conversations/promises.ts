@@ -220,18 +220,21 @@ function readFacts(db: Db, c: ConversationRow, now: Date): PromiseFacts {
   // The assistant's return settles the hand-offs, except an unanswered urgent chain: staff switching the assistant on
   // is not an answer to an emergency (rule B). The chain's earliest hand-off (the captured one, when set) keeps the
   // clock, and an emergency anywhere in it keeps the chain urgent (PM consult 24).
-  const backOn = (): void => {
+  // A lapse (a pause that ran out with no event that ended it) settles nothing: the assistant's return answers no one,
+  // since the engine runs only on a new message, so an unanswered hand-off stays open whatever its priority and keeps
+  // its clock (PM consult 41, FD-131). Only a staff `on` is the rule-B return.
+  const backOn = (lapse: boolean): void => {
     inactiveSince = null;
     pauseEnds = null;
     const first = captured ?? open;
     const emergency = (captured?.emergency ?? false) || (open?.emergency ?? false);
-    open = first !== null && (emergency || c.priority === 'urgent') ? { at: first.at, emergency } : null;
+    open = first !== null && (lapse || emergency || c.priority === 'urgent') ? { at: first.at, emergency } : null;
     captured = null;
   };
   for (const e of events) {
     const d = parseJson<EventDetail>(e.detail, {});
     // A pause that had ended by this event means the assistant was back on before it.
-    if (inactiveSince !== null && pauseEnds !== null && pauseEnds <= e.at) backOn();
+    if (inactiveSince !== null && pauseEnds !== null && pauseEnds <= e.at) backOn(true);
     if (e.type === 'handoff') {
       // A staff reply at or after a hand-off's time answers it, so only a later hand-off is still open. A later one joins
       // the open hand-off: the clock stays on the earlier, and an emergency among them keeps it urgent (PM consult 24).
@@ -252,8 +255,8 @@ function readFacts(db: Db, c: ConversationRow, now: Date): PromiseFacts {
         }
         pauseEnds = until;
       } else if (inactiveSince !== null) {
-        // `on`, or a pause whose end is already past: the assistant is back on.
-        backOn();
+        // `on` (staff, rule B), or a pause whose end is already past (a lapse): the assistant is back on.
+        backOn(d.to === 'paused');
       }
     } else if (e.type === 'status') {
       if (d.to === 'resolved') {
@@ -282,7 +285,7 @@ function readFacts(db: Db, c: ConversationRow, now: Date): PromiseFacts {
   // The column decides whether the assistant is active; the events only say since when. No event (a conversation
   // that began without the assistant) counts from its creation.
   const active = assistantActive(c, now.toISOString());
-  if (active && inactiveSince !== null) backOn(); // a pause found run out at `now`
+  if (active && inactiveSince !== null) backOn(true); // a pause found run out at `now`
   let handed: IsoTime | null = inactiveSince ?? (active ? null : c.created_at);
   if (reopenedAt !== null && (handed === null || reopenedAt > handed)) handed = reopenedAt;
   // A hand-off that then pauses the assistant keeps one clock, from the hand-off rather than the pause a moment later.

@@ -193,12 +193,7 @@ showed, played from demo time Monday 7:00 AM:
     that the VA did not accept the record. Resolve it from the Inbox.
   - Other runs have shown **Assistant error** (the assistant could not finish a reply, and the patient got "Thanks
     for your message — a team member will reply shortly.") and **Reply held by a guardrail**. Each waits under
-    **Needs a person**, unless it is an assistant error that has already left it (the next point): reply from the
-    Inbox and resolve it, as for the crown question.
-- **An assistant error can be gone from Today by 7:00.** In that run the assistant could not finish a reply at
-  5:00 PM, and the patient got the line above. The conversation was handed to the Front Office, but by 7:00 AM it had
-  left Needs a person: its thread reads "Assistant could not answer", then, at 7:00 AM, "Promise cleared". Find it in
-  the **Inbox** under **All**, reply and resolve it.
+    **Needs a person**: reply from the Inbox and resolve it, as for the crown question.
 - **The counts are larger than the tests'.** With every workflow on, as the app seeds them, the night also sends
   reminders and follow-ups. That run's counter line read `149 texts sent · 12 replies · 4 booked · 2 handed to staff ·
   1 opted out`, and the night took about a minute.
