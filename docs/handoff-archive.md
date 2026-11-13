@@ -4,6 +4,14 @@ Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Ne
 
 ## Open in this archive
 Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decisions, 2026-11-12 05:12):
+- From HANDOFF's Follow-ups (moved here 2026-11-13 04:50), PM consults 36-37's routes: FD-125's F2 (one label query
+  per patient): the next task that edits `crm/exceptionLabels.ts` or `crm/queries.ts`, else FD-89. FD-122's F3 (a
+  `pushLine` that throws is not logged): the next task that edits `today/reports.ts`, else FD-89. FD-52's treatment
+  list at 390 px (45 cards, 28,562 px): a phone cap or "show more", FD-89. FD-52's M1 (a `promise_breached` stamped
+  more than a day after its due time counts as kept: a demo jump or a server down that long) and M2
+  (`last_contact_at` counts a pending send): FD-89 (PM consult 37: no later task edits those files). FD-59's M1 (a
+  malformed cite stays as literal text in the prose): the next task that edits `ask/cite.ts`, else FD-89. M2 (`ask()`
+  trusts the model to honour the abort signal): FD-89. M3 and M5 accepted as built (PM consult 37).
 - From HANDOFF's Follow-ups (moved here 2026-11-13 02:36), PM consults 34-36's routes: FD-49 F5 (the open list's
   `LIMIT 50` comes before the "no reason yet" filter): FD-88, else FD-89; FD-56's refer dialog (a bottom sheet from
   768 to 1100 px, not a modal): FD-85, if ruling 6.1 stands; FD-56's F6 (`invalid: body` for an unknown query key)
@@ -39,6 +47,25 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
 - Reviews of FD-5, FD-6, FD-12, FD-17, FD-23, FD-53 and FD-90, the mocks' secrets, audit budgets, PMS id checks
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
+
+## Moved 2026-11-13 04:50
+
+- 2026-11-13 03:56 · PM consult 38 (`.agents/PM/consult-38.md`; full line: archive, "Moved 2026-11-13 03:58"): FD-36
+  · manual runs Demo 1 and FD-48's night with the key (a launcher, a budget and a scan; never printed); FD-62's brief
+  is amended for the key; the plan and the PM charter are amended (`33f9388`). Consult 40 at FD-62's merge, FD-60's
+  round 2 or a product finding.
+- 2026-11-13 04:45 · PM consult 39 (`.agents/PM/consult-39.md`): M6 starts early. FD-64 (SEC; gp, opus, high;
+  `.agents/FD-64/brief.md`, review brief, rereview template) and FD-128 (std; implementer, sonnet, high;
+  `.agents/FD-128/brief.md`, review brief) start now. Each is a new worktree from FD-63's approved tip 86ac998 with a
+  --no-ff merge of main, beside FD-62, and each closes after FD-63's squash. While FD-64 runs it owns services.ts and
+  env.ts and never edits main.ts. FD-62's wiring fix is narrowed to main.ts. A services.ts/env.ts gap stops FD-64 at
+  its next commit, FD-62 fixes it, and FD-64 resumes after FD-62's merge. FD-62's brief was amended at 04:26, before
+  its dispatch: that split, and decision 18 (FD-60's M2 in its runbook). FD-128's rig ports are 4966 and 4967.
+  FD-64's brief decisions 2-14 settle the provider seam, the optional env names, m3 (a 409 on hang-up means done),
+  outbound calls never forwarded (CALLBACK_LINE), the dial always proactive, and 16 plants. FD-63's minors: m1 and m4
+  → the next editor of mocks/voice tests, else FD-89; m2 is information; m3 → FD-64. FD-60's minors: M1, M2 (with "0
+  offers sent"), M4 and M5 → FD-89; M3 is accepted. Consult 40 runs at FD-62's merge, FD-64's approval or verdict
+  outside its brief, an FD-36 product finding, or the standing cases. Amendments 1-6.
 
 ## Moved 2026-11-13 04:21
 
