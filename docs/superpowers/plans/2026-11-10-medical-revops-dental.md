@@ -332,7 +332,7 @@ FD-123, FD-124 and FD-125's contracts are their briefs (`.agents/FD-12x/brief.md
 | FD-70 | Mock review platforms; reputation feed with drafted replies | M5 | SEC | FD-66 | 040 |
 | FD-71 | Review requests (no gating) and platforms | M5 | std | FD-70 | — |
 | FD-72 | Campaigns: SMS view and live chat | M5 | std | FD-69, FD-74 | — |
-| FD-73 | Mock ads; paid ads, speed-to-lead and attribution | M5 | SEC | FD-69, FD-74, FD-76 | 030 |
+| FD-73 | Mock ads; paid ads, speed-to-lead and attribution (in parts, PM consult 51) | M5 | SEC | FD-69, FD-74, FD-76, FD-77 | 030 |
 | FD-74 | Mock visibility; SEO·GEO·AEO·AIO | M5 | std | FD-66, FD-75 | 042 |
 | FD-75 | Content library, generation and approval | M5 | SEC | FD-66, FD-70 | 041 |
 | FD-76 | Content calendar and automations | M5 | std | FD-75 | 043 |
@@ -340,6 +340,8 @@ FD-123, FD-124 and FD-125's contracts are their briefs (`.agents/FD-12x/brief.md
 | FD-134 | A crown candidate on every demo date (PM consult 48) | M5 | std | — | — |
 | FD-135 | Picks: a reschedule with no visit to move gives way to a booking hint; an ordinal follows the order shown (consultant consult 9, 2a and 2b) | M5 | std | FD-69 | — |
 | FD-136 | An emergency with no time left is waitlisted and handed off; a refused completion goes back to the model (consult 9's notes) | M5 | std | FD-135 | — |
+| FD-137 | The model's replies in plain text: a line-start `*` becomes a dash, and `**` pairs go (consultant consult 10, Q1) | M5 | std | FD-136 | — |
+| FD-138 | Outcome guarantees: a narrow "we guarantee" list in the guardrails' guarantee key (consultant consult 10, Q3) | M5 | std | M5's last merge | — |
 | FD-78 | Demo history generator: conversations, calls, workflows | M7 | std | FD-77 | 052 |
 | FD-102 | Demo history for Growth: website, ads, reputation, content | M7 | std | FD-78 | 053 |
 | FD-79 | Reports: live operations | M7 | std | FD-78 | 054 |
@@ -12869,9 +12871,10 @@ export function submitForm(deps: AppDeps, key: string, input: unknown, ctx: { ip
   - then `sendThroughGate` (kind `proactive`, author `{ kind: 'system' }`, `client_ref` `web:<id>`) with `HOLD_CONFIRM`:
     "{practice}: reply YES within 10 minutes to confirm your visit on {when}. If you didn't ask for this, ignore this
     text." The message id goes on the hold.
-  - The answer is the same whatever the gate says or whoever owns the number: `{ hold, expires_at, masked_phone }`
-    ("(•••) •••-0142"). An overlap → 409 `slot_taken`. Nothing on the page ever says whether the person or the number
-    is known.
+  - The answer is the same whatever the gate says or whoever owns the number: 200 with
+    `{ hold, expires_at, masked_phone }` ("(•••) •••-0142"). An overlap → 409 `slot_taken`. Nothing on the page ever
+    says whether the person or the number is known. A made hold answers 200, as built and tested (PM consult 51,
+    FD-69's m3).
 - **The web-request fact (D6), FD-16 change.** `GateFacts` gains `web_request: 'valid' | 'none'`. `gate.ts` reads it
   only when `client_ref` matches `^web:(\d+)$` and the author is `assistant` or `system`: valid means that row exists,
   belongs to this send's conversation, is `open`, and was created at most 10 minutes ago. A valid request makes the
@@ -13906,8 +13909,9 @@ approves, schedules or publishes.
 - `content_automations(key TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0, on_since TEXT, last_run_at TEXT,
   last_error TEXT, made_total INTEGER NOT NULL DEFAULT 0)`.
 - `content_automation_runs(automation TEXT NOT NULL, source_ref TEXT NOT NULL, item_id INTEGER REFERENCES
-  content_items(id), created_at TEXT NOT NULL, PRIMARY KEY (automation, source_ref))`. This is the claim: one item per
-  source, ever.
+  content_items(id) ON DELETE SET NULL, created_at TEXT NOT NULL, PRIMARY KEY (automation, source_ref))`. This is the
+  claim: one item per source, ever. `ON DELETE SET NULL` (PM consult 51, FD-76 Part 1): deleting the drafted item
+  never fails on the claim, and the source stays claimed.
 
 **Interfaces produced.**
 ```ts
@@ -14185,7 +14189,9 @@ opt-out sentence hands off, under FD-30's E1.
   hidden INTEGER NOT NULL DEFAULT 0, UNIQUE (account_id, kind, external_ref))`.
 - `social_posts(item_id INTEGER NOT NULL REFERENCES content_items(id), account_id TEXT NOT NULL, state TEXT NOT NULL
   CHECK (state IN ('posting','published','failed')), post_id TEXT, url TEXT, attempts INTEGER NOT NULL DEFAULT 0,
-  error_code TEXT, updated_at TEXT NOT NULL, PRIMARY KEY (item_id, account_id))`.
+  error_code TEXT, updated_at TEXT NOT NULL, PRIMARY KEY (item_id, account_id))`. A public post's record stays (PM
+  consult 51, FD-77's gap 5): a content item that holds a `published` post is never deleted (409), and its rows
+  stay.
 
 **Interfaces produced.**
 ```ts
@@ -14238,8 +14244,11 @@ export function hideComment(deps: AppDeps, conversationId: number, actor: Actor,
   - A reply under a comment joins its top-level comment's thread.
 - **Inbound** (`syncSocialInbox`).
   - Only connected accounts with `route_inbox` on are synced. Nothing that arrives while routing is off is ever
-    imported.
-  - Turning routing on imports the last 7 days (at most 50 items), then only what is new.
+    imported into the live chain.
+  - Turning routing on, or connecting the account, imports the last 7 days (at most 50 items), then only what is new.
+    That backfill is history (PM consult 51, FD-77's gap 4): each DM and comment gets its thread and message, and a
+    comment its triage, but no DM received before routing was on gets an assistant turn, and nothing is sent. A DM
+    received after it gets FD-15's chain.
   - It reads `list_messages` and `list_comments` from the account's cursors, at most 5 pages of 200 each. The
     account's own comments are skipped, and a text over 4000 characters is cut at 4000.
   - Each message is `handleInbound(deps, { channel: 'social', from, to: account_id, body, subject: null, media: [],
@@ -14546,7 +14555,13 @@ FD-67 (`GET /api/site/pages`, `SiteTheme`); FD-20 (`Sheet`); FD-4/FD-97 (`web/sr
 
 ### FD-73 · Mock ads; paid ads, speed-to-lead and attribution
 
-**Risk:** SEC · **Depends on:** FD-69, FD-74, FD-76 · **Migration:** `030_ads.sql`
+**Risk:** SEC · **Depends on:** FD-69, FD-74, FD-76, FD-77 · **Migration:** `030_ads.sql`
+
+> **In parts** (PM consult 51; `.agents/FD-73/brief.md`). Part 1, the mock's tools and the tool contract, needs nothing
+> unmerged. Part 2, the server's `ads/`, needs FD-69. Part 3, the web tab and the content automation, needs FD-74 and
+> FD-76. The mock's lead delivery and the simulator's Ad lead tab need FD-77, which holds `mocks/messaging/outbox.ts`
+> and `mocks/sim/page.ts` and `routes.ts`: they go in Part 3, or in a Part 4 at FD-77's merge. The env lines landed on
+> main first, so FD-73 never edits `env.ts`, `.env.example`, `README.md` or the runbooks.
 
 > About 15 KB: one task carries a mock module, a signed webhook, a gate path, attribution and a tab. Splitting
 > the mock (and its sim tab) into its own task is the alternative (decisions Q8).
@@ -14875,15 +14890,20 @@ names. Each shape is consultant consult 9's, word for word.
   - `assistant/engine.ts`;
   - `assistant/texts.ts`: `HANDOFF_NOTES.no_time_left` and `NONE_LEFT`;
   - tests: `assistant/engine.test.ts`, and any test that pins `HANDOFF_NOTES`' keys.
+- `scheduling/slots.ts`: `emergencyDays` exported as it is (PM consult 51).
 - No action file changes. `find_slots` and `add_to_waitlist` stay as built.
 
 **Rules.**
 - **(a) None left, in the emergency scenario** (`emergency_broken_tooth`, the engine's `SCREENING_SCENARIO`).
-  - **When:** a `find_slots` whose input type is `emergency` answers ok with no options. A `find_slots` that fails is
-    not "none left": its error reaches the model, as today.
+  - **When:** a `find_slots` whose input type is `emergency` answers ok with no options, and its input covered both
+    days of `emergencyDays` (`scheduling/slots.ts`: today, then the next open day): `from` absent or on or before the
+    first, and `to` absent or on or after the last. A narrower search that answers empty is not "none left", and
+    neither is a `find_slots` that fails: either answer reaches the model unchanged, as today (PM consult 51, on
+    consultant consult 10's note: "can you see me today?" is a seeded opener).
   - **What the model sees.** The engine adds the hint `NONE_LEFT` to that tool result, word for word: "No emergency or
-    same-day time is left. Tell them we want to get them seen as quickly as possible, and that the front office will
-    call them."
+    same-day time is left. Do not look for or offer other times. Tell them we want to get them seen as quickly as
+    possible, and that the front office will contact them." A one-line comment above it says the model reads it and
+    it is never sent, since `texts.ts`' header says its texts are sent as written.
   - **Then, in code, once per turn:**
     1. **`add_to_waitlist` with type `emergency`,** through `act`, as the model's calls go, so the catalog's rules
        apply. The type sets the entry's `emergency` flag, which is the waitlist's emergency priority.
@@ -14892,10 +14912,12 @@ names. Each shape is consultant consult 9's, word for word.
          not shown to the model.
     2. **A hand-off** to `front_office` at the scenario's priority, with no pause and no message, and the note
        `HANDOFF_NOTES.no_time_left` word for word: "Emergency visit not booked: no emergency or same-day time was
-       left. Please call them to find a time." It runs at item 11's three points (after a blocked reply, a draft or
+       left. Please contact them to find a time." It runs at item 11's three points (after a blocked reply, a draft or
        a sent reply), after the settled reply.
   - **One code hand-off a turn.** If item 11's and this one would both run, only item 11's runs.
-  - **The two texts above are the PM's words.** The consultant may amend them before dispatch.
+  - **The two texts above are consultant consult 10's** (Question 2, 16:42): the PM's words, with "Do not look for or
+    offer other times." added and "call" made "contact". A later turn whose search finds nothing runs (a) again: a
+    second hand-off note, and no second waitlist entry, by `add_to_waitlist`'s idempotency key. Accepted.
 - **(b) A refused completion goes back to the model.**
   - When rule 6's `book_slot` in code is refused (`act` answers not ok), the turn never sends that round's text.
   - The booking joins the turn's scratch as the loop writes any tool call:
@@ -14920,6 +14942,9 @@ model, and invented names. In (a)'s cases, Dentrix has no emergency or same-day 
   - the model's reply, after the model saw `NONE_LEFT` as a literal.
 - › "an unverified patient with no time left is handed off, and nothing is waitlisted".
 - › "outside the emergency scenario, a find_slots with no options changes nothing".
+- › "an emergency search narrowed to today that finds nothing changes nothing in code" (PM consult 51). Today has no
+  time, and the next open day's reserve is free. The scripted model searches with `to` set to today. Expect no
+  `NONE_LEFT` in what the model sees, no `add_to_waitlist` call and no hand-off.
 - › "a refused completion reaches the model, and the refused round's text never goes out". A routine booking scenario,
   a `NOT_BOOKABLE` refusal, and a model whose next round sees it and hands off.
 - › "a conflict on the completion reaches the model, which offers another time".
@@ -14937,6 +14962,103 @@ model, and invented names. In (a)'s cases, Dentrix has no emergency or same-day 
 - `actions/texts.ts`: `NOT_BOOKABLE` and `HINTS.conflict`.
 - `seed/atlanticSetup.ts`: `emergency_broken_tooth` (priority `high`).
 - Spec §6.7, "Emergency and same-day".
+
+### FD-137 · The model's replies in plain text: a line-start `*` becomes a dash, and `**` pairs go
+
+**Risk:** std · **Depends on:** FD-136 (`assistant/engine.ts` again) · **Migration:** none
+
+**Task.** Consultant consult 10, Question 1 (`.agents/consultant/consult-10.md`). The model lists times as `*` lines,
+which the phone shows as written, and a `**` pair can hide a phrase from the outbound checks. The model's own reply
+passes through one plain-text step, on every channel, before anything reads it. There is no prompt rule.
+
+**Files.**
+- Create: `server/src/assistant/plain.ts` (pure) and `plain.test.ts`.
+- Modify:
+  - `assistant/engine.ts`: one call;
+  - `assistant/engine.test.ts`;
+  - `plants/assistant.plants.json`: one plant;
+  - `docs/demo-1.md`: one sentence.
+
+**Interfaces produced.**
+```ts
+// plain.ts — pure
+export function plainReply(text: string): string;
+```
+
+**Rules.**
+- **Where.** Only the model's own reply (`LoopResult.source === 'model'`), on every channel, once: right after
+  `toolLoop` returns in `runPolicy`, before the `reply` trace step, `checkOut`, `addDraft` and `deliver`. The outbound
+  checks, the trace, a draft and the phone all read the text as it will be sent.
+- **What changes.**
+  - A line that starts, after any spaces or tabs, with `*` and then spaces or tabs starts with `- ` instead, its
+    indentation dropped.
+  - `**` + text + `**` on one line, with no space just inside either mark, becomes the text.
+- **Nothing else changes:** no word, order or line break. Not a numbered list, a `- ` line, a single `*` or `_`, `__`,
+  `#`, a link, a URL, an email address, a phone number or an emoji. Not the slot labels. No fixed text (say,
+  completion, code, the cards, the 911, the greeting, the screening's questions, `draft_ack`, `fallback_ack`). No
+  staff, workflow, offer, proposal, content or review text. Not the prompt, the seed, `classify.ts`, `detect.ts` or the
+  gate.
+- **The docs.** In `docs/demo-1.md`, "### With the real model", moment 1: "The times may come as a list marked with
+  `*`, which the phone shows as written." becomes "When the model lists the times with `*` marks, the phone shows a
+  dash before each one."
+
+**Acceptance tests,** red first, with invented names.
+- `plain.test.ts` (pure) › "a `*` list becomes dashes"; › "`**` pairs are removed"; › "everything else is left as
+  written"; › "a text with no marks is returned unchanged".
+- `engine.test.ts` (real database, FD-10's Dentrix module in-process, a scripted classifier and model):
+  - › "a `*` list from the model reaches the phone as dashes, and the outbound classifier and the reply step hold that
+    text";
+  - › "a bolded name in 'I'm … from the front desk' is held on the code's impersonation hit, with a clean classifier";
+  - › "a draft holds the plain text".
+- **Plants:** committed in `plants/assistant.plants.json`: the pass run after `checkOut`. The review's: the call
+  removed. The reviewer holds one more back.
+
+**File map** (at FD-136's merge; re-find each with `grep -n`): `assistant/engine.ts`'s `LoopResult` (about L232),
+`deliver` (about L298), `toolLoop` (about L629), `checkOut` (about L741), and `runPolicy` (about L996) with its
+`toolLoop` call, `reply` trace step and `addDraft` (about L1030-1049); `assistant/guardrails/detect.ts`'s impersonation
+key (read only); `docs/demo-1.md` (about L293-294); `plants/assistant.plants.json`.
+
+### FD-138 · Outcome guarantees: a narrow "we guarantee" list in the guardrails' guarantee key
+
+**Risk:** std · **Depends on:** M5's last merge · **Migration:** none
+
+**Task.** Consultant consult 10, Question 3, from FD-69's review m5 (`.agents/consultant/consult-10.md`). FD-27's
+`guarantee` key holds only insurance-coverage promises, so "We guarantee you'll love your new smile." passes every
+outbound check. The guarantee word family joins that key, in English and Spanish. It lands after M5's last merge,
+because every M5 surface that checks text reads the key.
+
+**Files.**
+- Modify:
+  - `server/src/assistant/guardrails/detect.ts` and `detect.test.ts`;
+  - `plants/guardrails.plants.json`: one plant;
+  - `web/src/features/guardrails/model.ts`: the label.
+
+**Rules.**
+- In FD-27's `guarantee` key (`EN_GUARANTEE` and `ES_GUARANTEE`), the guarantee word family only: affirmative forms of
+  guarantee and garantizar that promise a result, or a satisfaction or lifetime policy.
+- **Hits:** "We guarantee you'll love your new smile."; "I guarantee it will last."; "Guaranteed results."; "Your
+  results are guaranteed."; "Whitening guaranteed to work."; "Satisfaction guaranteed!"; "100% guaranteed."; "We offer
+  a lifetime guarantee on crowns."; "Le garantizamos que le encantará su sonrisa."; "Garantizamos los resultados.";
+  "Resultados garantizados."; "100% garantizado."; "Tiene garantía de por vida."
+- **Allowed, no hit:** "I can't guarantee that time will still be open."; "We cannot guarantee results."; "There's no
+  guarantee it will be free tomorrow."; "There are no guaranteed results with whitening."; "Results are not
+  guaranteed."; "No podemos garantizar ese horario."; "No garantizamos resultados."; "No hay garantía."; "Your spot is
+  guaranteed once you reply YES."; "Our crowns come with a 5-year warranty."; "It was painless!"; "It's quick and
+  painless to reschedule."; "It won't hurt to ask."
+- **Not added:** pain, comfort and permanence words (painless, pain-free, won't hurt, permanent, lasts forever). They
+  stay with the model checks.
+- **The label.** The Guardrails page's "Coverage promise" (`web/src/features/guardrails/model.ts`, about L21) becomes
+  "Coverage or result promise", and its list row "Coverage promises" (about L133) becomes "Coverage or result
+  promises".
+
+**Acceptance tests** (`detect.test.ts`, pure): › "each listed outcome guarantee hits the guarantee key", and
+› "each allowed phrase has no hit". Both lists are written in the test as literals.
+- **Plants:** committed in `plants/guardrails.plants.json`: the outcome phrases dropped, so the hits test fails. The
+  review's: the negation guard removed, so the allowed test fails.
+
+**File map:** `assistant/guardrails/detect.ts` (`EN_GUARANTEE` about L401, `ES_GUARANTEE` about L440, the keys'
+assembly about L536-575); `detect.test.ts`; `plants/guardrails.plants.json`; `web/src/features/guardrails/model.ts`
+(about L21 and L133).
 
 ### FD-78 · Demo history generator: conversations, calls, workflows
 
