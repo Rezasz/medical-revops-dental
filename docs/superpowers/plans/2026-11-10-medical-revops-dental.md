@@ -341,7 +341,7 @@ FD-123, FD-124 and FD-125's contracts are their briefs (`.agents/FD-12x/brief.md
 | FD-135 | Picks: a reschedule with no visit to move gives way to a booking hint; an ordinal follows the order shown (consultant consult 9, 2a and 2b) | M5 | std | FD-69 | — |
 | FD-136 | An emergency with no time left is waitlisted and handed off; a refused completion goes back to the model (consult 9's notes) | M5 | std | FD-135 | — |
 | FD-137 | The model's replies in plain text: a line-start `*` becomes a dash, and `**` pairs go (consultant consult 10, Q1) | M5 | std | FD-136 | — |
-| FD-138 | Outcome guarantees: a narrow "we guarantee" list in the guardrails' guarantee key (consultant consult 10, Q3) | M5 | std | M5's last merge | — |
+| FD-138 | Outcome guarantees: a narrow "we guarantee" list in the guardrails' guarantee key (consultant consult 10, Q3) | M5 | std | — (PM consult 52) | — |
 | FD-78 | Demo history generator: conversations, calls, workflows | M7 | std | FD-77 | 052 |
 | FD-102 | Demo history for Growth: website, ads, reputation, content | M7 | std | FD-78 | 053 |
 | FD-79 | Reports: live operations | M7 | std | FD-78 | 054 |
@@ -14163,8 +14163,14 @@ opt-out sentence hands off, under FD-30's E1.
   - FD-17's `sim/routes.ts` and `page.ts`: a "Social" tab.
   - `main.ts`: the inbox sync and the publish tick, both stopped on shutdown.
   - FD-75's `content/publishers.ts`: one line, `socialPublisher`.
-  - FD-75's `contracts/content.ts`: `ContentItem` gains `posts: SocialPostView[]`.
+  - FD-75's `content/store.ts`: `deleteItem` refuses with 409 `posted` while the item holds a `published` or
+    `posting` post (PM consult 52, FD-77's B3).
+  - FD-75's `contracts/content.ts`: `ContentItem` gains `posts: SocialPostView[]`, and `ContentErrorCode` gains
+    `'posted'` (PM consult 52).
   - FD-75's `ItemCard.tsx` and `ItemSheet.tsx`: **Publish now**, and each account's result with its link.
+  - FD-75's web `content/api.ts`: `publishNow` (PM consult 52, FD-77's m3).
+  - FD-75's web `content/model.ts` and `model.test.ts`: no **Delete** on an item that holds a `published` or
+    `posting` post, and the `posted` text (PM consult 52, FD-77's B3).
   - FD-75's `web/src/features/content/tabs.ts`: Connected accounts (order 40).
   - FD-24's inbox list and thread: the title of a social thread, from `socialThreadLabel`.
   - FD-25's thread view:
@@ -14183,15 +14189,20 @@ opt-out sentence hands off, under FD-30's E1.
 **Schema** (`044_social.sql`).
 - `social_accounts(id TEXT PRIMARY KEY, network TEXT NOT NULL, handle TEXT NOT NULL, name TEXT NOT NULL, connected
   INTEGER NOT NULL, followers INTEGER NOT NULL DEFAULT 0, auto_publish INTEGER NOT NULL DEFAULT 0, route_inbox INTEGER
-  NOT NULL DEFAULT 0, comments_seq INTEGER, messages_seq INTEGER, synced_at TEXT NOT NULL)`.
+  NOT NULL DEFAULT 0, comments_seq INTEGER, messages_seq INTEGER, routed_at TEXT, synced_at TEXT NOT NULL)`.
+  `routed_at` is when routing last went on, on the practice clock (`nowIso()`): a connected account's first mirror,
+  a reconnect, or the toggle turned on. It is NULL until then. Turning routing off, an accounts sync and the
+  auto-publish toggle leave it alone (PM consult 52, FD-77's B2).
 - `social_threads(conversation_id INTEGER PRIMARY KEY REFERENCES conversations(id), account_id TEXT NOT NULL, kind TEXT
   NOT NULL CHECK (kind IN ('dm','comment')), external_ref TEXT NOT NULL, post_id TEXT, author_name TEXT NOT NULL,
   hidden INTEGER NOT NULL DEFAULT 0, UNIQUE (account_id, kind, external_ref))`.
 - `social_posts(item_id INTEGER NOT NULL REFERENCES content_items(id), account_id TEXT NOT NULL, state TEXT NOT NULL
   CHECK (state IN ('posting','published','failed')), post_id TEXT, url TEXT, attempts INTEGER NOT NULL DEFAULT 0,
   error_code TEXT, updated_at TEXT NOT NULL, PRIMARY KEY (item_id, account_id))`. A public post's record stays (PM
-  consult 51, FD-77's gap 5): a content item that holds a `published` post is never deleted (409), and its rows
-  stay.
+  consult 51, FD-77's gap 5; PM consult 52, FD-77's B3): a content item that holds a `published` or `posting` post
+  is never deleted (409 `posted`: "This item was posted on a social account, so it stays as the record of that
+  post."), and its rows stay. A `posting` row may already be public. An item whose posts all failed is deleted with
+  its rows (044's `ON DELETE CASCADE`).
 
 **Interfaces produced.**
 ```ts
@@ -14249,6 +14260,10 @@ export function hideComment(deps: AppDeps, conversationId: number, actor: Actor,
     That backfill is history (PM consult 51, FD-77's gap 4): each DM and comment gets its thread and message, and a
     comment its triage, but no DM received before routing was on gets an assistant turn, and nothing is sent. A DM
     received after it gets FD-15's chain.
+    - "Before routing was on" is read from `social_accounts.routed_at`, on the account's row as re-read after the
+      page (PM consult 52, FD-77's B2). A DM is history when `routed_at` is NULL or the DM's time is before it.
+    - A history DM goes through `handleInbound` with `DM_HISTORY_CHAIN`, which is empty: the message is recorded,
+      and nothing runs. Comments are unchanged.
   - It reads `list_messages` and `list_comments` from the account's cursors, at most 5 pages of 200 each. The
     account's own comments are skipped, and a text over 4000 characters is cut at 4000.
   - Each message is `handleInbound(deps, { channel: 'social', from, to: account_id, body, subject: null, media: [],
@@ -14307,6 +14322,8 @@ export function hideComment(deps: AppDeps, conversationId: number, actor: Actor,
     - With it off: wait. The card reads "Due · Publish now".
   - **Publish now** (a named staff member) works on an `approved` or `scheduled` item. It publishes to every
     connected account among the item's channels, whatever auto-publish says.
+  - FD-75's `socialPublisher` publishes as the tick does: only to the accounts with auto-publish on, as the system.
+    An entry point with no named staff member never reaches further than the tick (PM consult 52, FD-77's m2).
   - Before any call, two checks run again:
     - FD-75's `consentOnFile` for a featured patient. On failure the item goes to `needs_consent` and nothing is
       posted.
@@ -14720,7 +14737,9 @@ export function platformChips(o: AdsOverview): { key: AdPlatform | 'all'; label:
   (`texted_at − received_at`), bound 60 s.
 - **Create and switch** (admins). `landing_path` must be a published FD-67 page; `final_url` = `siteOrigin` + path +
   `?utm_source={platform}&utm_medium={cpc|paid_social|video}&utm_campaign=mr_<10 base32>`; name 3–80; budget
-  $5–$500 a day. Keys `ads:create:<uuid>` and `ads:status:<id>:<status>:<practice minute>`. Audit (target
+  $5–$500 a day. Keys `ads:create:<uuid>` and `ads:status:<id>:<status>:<uuid>`, a fresh one per request (PM
+  consult 52: the mock answers a repeated key with its first result, so a minute's key would replay "on" after a
+  quick off and on). Audit (target
   `ad_campaign:<id>`): `ads.campaign_create` [platform], `ads.campaign_status` [status]; labels "Created an ad
   campaign", "Switched an ad campaign". FD-12's `connector.call` audits the call as usual.
 - **The tab** (FD-97 kit). Four tiles: Cost per booked patient (the gradient tile), Spend this month, Leads, Booked
@@ -14745,7 +14764,8 @@ export function platformChips(o: AdsOverview): { key: AdPlatform | 'all'; label:
   booked on day 31, a rescheduled visit, or a cancelled appointment does not count"; › "one appointment counts once,
   for the latest touch".
 - `ads/routes.test.ts` › "staff get 403 on create and status; audit details are platform and status only"; › "a
-  landing path that is not a published page is refused"; › "a connector error still returns our counts".
+  landing path that is not a published page is refused"; › "a connector error still returns our counts"; › "a
+  switch off and back on within one minute leaves the campaign on" (PM consult 52).
 - `audiences/leadNotBooked.test.ts` › "an ad or form lead with no reply is a member from its lead_received time".
 - `web/src/features/campaigns/ads/ads.test.ts` › "money, speed line and chips".
 - **Manual**: the tab at 1280 px light and dark, the create dialog, a sim ad lead texted in under a minute, 390 px.
@@ -15026,12 +15046,13 @@ key (read only); `docs/demo-1.md` (about L293-294); `plants/assistant.plants.jso
 
 ### FD-138 · Outcome guarantees: a narrow "we guarantee" list in the guardrails' guarantee key
 
-**Risk:** std · **Depends on:** M5's last merge · **Migration:** none
+**Risk:** std · **Depends on:** none (PM consult 52; it was M5's last merge) · **Migration:** none
 
 **Task.** Consultant consult 10, Question 3, from FD-69's review m5 (`.agents/consultant/consult-10.md`). FD-27's
 `guarantee` key holds only insurance-coverage promises, so "We guarantee you'll love your new smile." passes every
-outbound check. The guarantee word family joins that key, in English and Spanish. It lands after M5's last merge,
-because every M5 surface that checks text reads the key.
+outbound check. The guarantee word family joins that key, in English and Spanish. It was to land after M5's last
+merge, because every M5 surface that checks text reads the key. PM consult 52 moved it into M5's free slot: FD-76
+had merged, FD-77's review was done, and no running branch adds a guarantee word.
 
 **Files.**
 - Modify:
@@ -15057,8 +15078,9 @@ because every M5 surface that checks text reads the key.
   "Coverage or result promise", and its list row "Coverage promises" (about L133) becomes "Coverage or result
   promises".
 
-**Acceptance tests** (`detect.test.ts`, pure): › "each listed outcome guarantee hits the guarantee key", and
-› "each allowed phrase has no hit". Both lists are written in the test as literals.
+**Acceptance tests** (`detect.test.ts`, pure): › "each listed outcome guarantee hits the guarantee key",
+› "each allowed phrase has no hit", and › "a question about an outcome guarantee has no hit" (PM consult 52: the
+key's question rule applies to the outcome phrases as to coverage). The lists are written in the test as literals.
 - **Plants:** committed in `plants/guardrails.plants.json`: the outcome phrases dropped, so the hits test fails. The
   review's: the negation guard removed, so the allowed test fails.
 
