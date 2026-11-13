@@ -153,6 +153,75 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-13 17:43 (from HANDOFF: FD-135's close, `b391f43` at 17:43, full gate 83)
+- **FD-135** (M5, std; `task/fd-135` in `fd-135` from FD-69's squash `f83c166`): picks, a reschedule with nothing
+  to move giving way to a booking hint, and an ordinal following the order shown (consult 9's 2a and 2b). Handed
+  back at 17:05 (implementer · sonnet · high, `a4aaf3f72e6856b7e`, about 150K; `report.md`): `7f044ed`, 4 commits,
+  6 files (+430/-14), red then green; its own checks green (typecheck and build; 67 server files; the clock check
+  111). The e2e call is red on 2 tests in `tests/e2e/demo1.test.ts`, outside its contract: `CLEANING_SCRIPT`'s
+  reply lists 2 of the 3 offered times, so under decision 4 "The first one works" books nothing in code. Its
+  proposal: the script lists every offered label, and L252's expectation the same. Consult 51 (17:09) kept decision
+  4 and extended the contract to those two spots: `3f09978`, call 3 green (20 of 20); `report.md` (the first kept
+  as `report-1.md`). Main merged in for the review at `a2085cc` (main `1ba01b2`; `docs/demo-1.md` merged on its
+  own; checks a and b clean). Review from 17:12 on consult 51's brief (reviewer · sonnet · high, fresh, 3 plant
+  runs with p3 held out, no app run; at most one round, to a fresh implementer). Review (`ae300fe01eceb37df`, about
+  141K) at 17:35: APPROVED (`review.md`); plants 3 of 3 (the held-out p3 caught by two older tests); minors m1 (no
+  test pins the hints read once a turn) and m2 (p3's catch rests on older tests) open no round, routed by consult
+  52. Closing: main merged in at `b779dcf` (FD-76's squash and docs; no shared file; check a clean, 7 files
+  +433/-17 against main); close gate (full gate 83) from 17:37 under the lock → `close-gate.log`; then
+  `squash-msg.txt`, the squash, and FD-136's dispatch.
+
+## Moved 2026-11-13 17:25 (from HANDOFF: decisions on closed or consumed work, and the day's merge log)
+- 2026-11-13 16:41 · PM consult 51 (by message): FD-135's brief is ready, cut at FD-69's squash. FD-74: m1, the
+  seam's stop loop, is fixed in-session on main before FD-76 and FD-77 merge (a red-first test, the helper outside
+  the union file `jobs.ts`, one std review); m3, m5, m6 and m8 accepted; m4 to FD-89; m7 stays a finding. FD-76 Part
+  1: `ON DELETE SET NULL` and the extra FD-75 test lines kept. FD-76's crash window and FD-77's gap 12 go to one
+  follow-up, crash reapers for content claims and social posting (std after M5).
+- 2026-11-13 16:41 · The orchestrator, on consult 51's FD-74 ruling 1 (that the orchestrator run B2's two plants by
+  hand at the close): only reviewers run plants, the orchestrator included (the user's rule; consult 49's condition 2
+  went the same way). FD-74's reviewer, resumed (231K), runs the two plants at `024dad2` → `plants-b2.md`; a test
+  green under its plant holds the close.
+- 2026-11-13 16:42 · Consultant consult 10 (`.agents/consultant/consult-10.md`): (1) FD-137, std after FD-136: the
+  model's own replies pass through a plain-text step on every channel before the outbound checks (a line-start `*`
+  becomes `- `, `**` pairs go; nothing else); no prompt rule. (2) FD-136's texts amended: NONE_LEFT adds "Do not look
+  for or offer other times." and both say "contact", not "call". (3) Outcome guarantees: a narrow en+es
+  guarantee-word list in FD-27's guarantee key, std after M5, with named allowed phrases and a committed plant.
+- 2026-11-13 16:47 · PM consult 51 (by message): FD-73 runs in parts on one brief, each gp · opus · high (the SEC
+  floor). Part 1 now, behind an env seam on main, so FD-73 never edits `env.ts`, README or the runbooks. FD-73 also
+  waits on FD-77 (the outbox and the simulator), so Part 3, or a Part 4, takes those. One SEC review (5 runs), at
+  most two rounds. FD-76's review brief: SET NULL and the extra test lines kept, Part 2's three choices and Part 1's
+  gaps accepted, the crash window a follow-up, the wider quote check accepted. At the second of FD-76's and FD-77's
+  merges, `content/model.test.ts` L122-123 takes FD-77's lines. Check 5 holds a rejecting `stop()` as blocking until
+  the stop-loop fix lands. The charter's ready-test line now reads as the resumed reviewer running the plants.
+- 2026-11-13 16:52 · The orchestrator: FD-74's close gate timed out once under load (`crown.test.ts`, 16.3 s against
+  15 s). That is the second load-forced re-run within the hour (FD-104's at 15:50), so the cap goes from 7 slots to 6
+  (the user's 04:01 rule), at most 5 building. From now on the orchestrator runs no local tests while a gate holds
+  the lock (its 10-file run overlapped this gate). The env seam, a patch the PM wrote, was read before it is applied.
+- 2026-11-13 17:08 · PM consult 51 (by message, stamped 17:16): consultant consult 10 folded in. FD-136's brief is
+  ready (`.agents/FD-136/brief.md`: implementer · sonnet · high, one stage, at FD-135's squash; `<BASE>` to fill).
+  "None left" needs a search that covered both emergency days (`emergencyDays` exported as it is); a narrower empty
+  search reaches the model unchanged ("can you see me today?" is a seeded opener), with one more test; a later turn's
+  repeat (a second note, no second waitlist entry) accepted. Its 14 plan rows landed as `1ba01b2` (read by the
+  orchestrator, applied through its script's scratch copy). New: FD-137, the model's replies in plain text (std,
+  after FD-136), and FD-138, the guarantee-word list (std, after M5's last merge).
+- 2026-11-13 17:14 · PM consult 51 (by message) on FD-76's review: fix round 1 is a fresh implementer · sonnet · high
+  with B1's ready test moved in exactly and m3 (`check.test.ts` L65's loop asserts each sentence softly, naming each;
+  title kept); no re-review (std); then the close. m1 (Run now joins the tick's single flight) and m4 (calendar
+  titles at 1280 px) to FD-89's open list; m2 to the crash reapers. FD-72's brief is ready; it dispatches after plan
+  rows 15-18 (`.agents/PM/consult-51-plan-rows-2.md`). The orchestrator (17:13): m3's check "broken by hand in a
+  scratch copy" is dropped, since only reviewers plant; m3 changes only the reporting, and the review's plant 2
+  showed the test failing.
+- **Merged today, each on its close gate:**
+  - 2026-11-13, each on its close gate, which stands as that full gate (earlier: archive, "Moved 2026-11-13 15:40"
+    and "Moved 2026-11-13 11:47"): FD-68 `6b89f89` (15:09; 76), FD-75 `bb2b8a9` (15:27; 77; plan amendment 6
+    `991a17d`); the seam `cc0b04d` (15:37; 78; no task; PM consult 50; its review is an item of FD-74's); FD-104
+    `49790ae` (16:06; 79, its re-run; close gate 1 red on FD-70's racy test); FD-70's reviews-outbox test fix
+    `43a20bd` (16:06; FD-69 `f83c166` (16:41; 80, its SEC close; fix round 1 of 2, re-review 1 APPROVED); FD-74
+    `9b30f5b` (17:00; 81 on its second run; std, fix round 1, B2's plants caught by the resumed reviewer); FD-76
+    `0983a58` (17:24; 82; std, fix round 1: B1's ready test and m3); PM consult 50; its review
+    `.agents/reviews-wait/review.md`); the e2e clean-log fix `cdeb8fd` (15:02; no task; PM consult 49, ruling 1; its
+    review `.agents/e2e-clean-log/review.md`).
+
 ## Moved 2026-11-13 17:24 (from HANDOFF: FD-76's close)
 - **FD-76** (M5, std; `task/fd-76` in `fd-76` from `de79ce7`): Part 1 handed back at 16:25 (`ade16e9601adaa138`,
   about 190K; `report-part1.md`): `5730fea`, 4 commits, 34 files (+2504/-16), red then green; checks green (server
