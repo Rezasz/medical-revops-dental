@@ -4,6 +4,12 @@ Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Ne
 
 ## Open in this archive
 Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decisions, 2026-11-12 05:12):
+- FD-66's review minors (2026-11-13 09:06, `.agents/FD-66/review.md`; PM consult 44 routes them): (1) the Runs tab's
+  `NEXT_ACTION.call` label is still "Call (SMS until Calls is set up)" (`workflows/live.ts:151`, shown through web
+  `model.ts:397`), false now and untested, outside FD-66's file list; (2) check 5 read as app code, agreed, not a
+  finding; (3) the decision-8 scan matches single-quoted `kind: 'workflow'` and exported author constants only; (4)
+  stray blank lines in `cadence.ts` and `scan.test.ts`; (5) `report.md` says 19 committed plants, the file holds 41;
+  (6) the commits carry the harness's Sonnet attribution, as the implementer disclosed.
 - Each later task that adds a `recordAudit` call site: its review checks that no request value reaches a detail value
   or target id (FD-5 re-review minor 3: phone numbers written with separators pass the digit-run refusal). (moved
   from HANDOFF's Decisions, 2026-11-13 09:04)

@@ -1,9 +1,9 @@
 ---
 status: active
-phase: FD · M6 building: FD-66 review, FD-129 Part 3 (with consultant consult 7's item 12); FD-132 new (SEC); M3a and M4 close on FD-129 · manual
-next: hand-backs: FD-129 Part 3 → SEC review (fill TIP, MERGE = none), FD-66 review → close; then FD-132 after both merge
+phase: FD · M6 building: FD-129 (Part 3's question → PM consult 44), PM consult 44 (FD-67, FD-70); FD-132 new (SEC); M3a and M4 close on FD-129 · manual
+next: FD-129: the full gate on e66408b → the question to PM consult 44 → its SEC review; PM consult 44 → its dispatches
 tests: main 0728ecd green (full gate 65, FD-64's close, SEC) · server 2332 passed | 3 todo · tests 20 (smoke 3, e2e 17) · web 668
-updated: 2026-11-13 09:03 +04
+updated: 2026-11-13 09:15 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -27,24 +27,23 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`: `report.md` and `progress.md` for the implement stage, `review.md` and `review-progress.md` for
 its review.
-- **Main is green: full gate 66 passed at 08:57** on `4646794`, FD-65's close, whose tree main `4ec02c9` has (server
-  2348 passed | 3 todo, tests 20, web 687; 5 min 51 s).
-- **In flight** (7 slots, at most 5 building agents, with a load gate: FD-129 Part 3, FD-66's review):
-  - **FD-66** (recall call steps through the voice provider; std): 6 commits to `d1a331c`. The readiness change
-    landed at 08:56 (`report-q1.md`): `dialReady` reads `voiceReadiness`, and the attack test passes. Orchestrator's
-    reading of `q1-brief.md`'s check 5: app code, as FD-64's attack test scopes it, so the three test doubles under
-    `workflows/` that name `voiceControl` are allowed unless the review rules otherwise. Review from 08:59 (reviewer
-    · sonnet · high, `ab43639b0db7616da`; `review-brief.md` with notes; plants in `fd66-plants`) → `review.md`. Then
-    its close; its merge onto main `4ec02c9` dry-runs clean.
-  - **FD-129** (SEC): Part 2 `7cb60b2` (08:09, `report.md`; probe 80/80). PM consult 43: **Part 3** now (gp · opus ·
-    high, fresh, `ae234f688232c658c`, in `fd-129`; `part3-brief.md`: the pick hint, `recall_reply`'s step 1,
-    consultant consult 7's (b) as item 12, relayed at 09:02) → `report-part3.md`. Then its SEC review
-    (`review-brief.md`, amended; fill `{{TIP}}` and `{{MERGE}}` = none; consult 7 filled at 09:03), at Part 3's
-    hand-back.
-  - **Queue** (PM consults 41-43): FD-129's SEC review after Part 3, then its close (merge main, full gate,
-    `docs(demo)` lines from consult 43 §4 without the "as built" variant, by consult 7); FD-66's close after its
-    review; FD-132 (SEC, new) after FD-129's and FD-66's merges. PM consult 44 at the first of: FD-129's approval,
-    FD-66's approval, the 16th merge, a usage-limit message, a question outside a brief.
+- **Main is green: full gate 67 passed at 09:13** on `bffc3b7`, FD-66's close, whose tree main `39e7a2a` has (server
+  2376 passed | 3 todo, tests 20, web 688; 4 min 55 s).
+- **In flight** (7 slots, at most 5 building agents, with a load gate: PM consult 44, FD-129's gate on Part 3):
+  - **PM consult 44** (gp · opus · max, `a0247a725679f7c38`, from 09:08; trigger: FD-66's approval): FD-67's and
+    FD-70's briefs (M5, SEC), FD-66's minors, any other ready task, consult 45's trigger
+    (`.agents/PM/consult-44-brief.md`) → `.agents/PM/consult-44.md`.
+  - **FD-129** (SEC): Part 3 handed back at 09:14 on `e66408b` (`report-part3.md`; items 10-12, consult 7's (b) as
+    item 12; ended at 237K, so any more building goes to a fresh gp · opus · high). Its question: item 10's pick hint
+    books the night demo's VA patient (`va_booking`: "The first one works" after `recall_reply`'s offer), so
+    `demo/night.test.ts` L272 and L318 expect 4 bookings and get 5; the script's comment says that booking "raises
+    the VA item at 02:00". The full gate on `e66408b` runs from 09:15 (`.agents/FD-129/part3-gate.sh` →
+    `part3-gate.log`), then the question goes to PM consult 44 (ruling 13: a question on FD-129 Part 3). The SEC
+    review (`review-brief.md`: fill `{{TIP}}`, `{{MERGE}}` = none) waits for the ruling.
+  - **Queue** (PM consults 41-43): FD-129's SEC review after the PM's ruling on Part 3's question, then its close
+    (merge main, full gate, `docs(demo)` lines from consult 43 §4 without the "as built" variant, by consult 7);
+    FD-132 (SEC, new) after FD-129's and FD-66's merges. FD-129 · manual's and FD-132's briefs are due at FD-129's
+    approval (consult 43, ruling 13).
   - Watchdog `bcfmh5aah` (07:28, cap 5 h: restart at 12:28): `bash .agents/watchdog.sh` wakes on a 45-minute stall of
     a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
@@ -59,7 +58,7 @@ reading the charter, `state.md`, `decisions.md` and the last consult file.
 - **Merged.** Each merged task is done in Tasks, and its merge commit's body has its report and gate. Earlier merges:
   the archive's "Moved" sections.
   - 2026-11-13, each on its close gate, which stands as that full gate (earlier: archive, "Moved 2026-11-13 09:00"):
-    FD-64 `0728ecd` (07:37; 65, SEC), FD-65 `4ec02c9` (08:57; 66).
+    FD-64 `0728ecd` (07:37; 65, SEC), FD-65 `4ec02c9` (08:57; 66), FD-66 `39e7a2a` (09:14; 67).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -193,7 +192,7 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-132 | A caller verifies on a call, in every scenario (FD-64's gap; PM consult 43) | todo | | |
 | FD-64 | Voice triage and call records | done | 2026-11-13 04:50 | 2026-11-13 07:37 |
 | FD-65 | Calls page and mobile call sheet | done | 2026-11-13 07:51 | 2026-11-13 08:57 |
-| FD-66 | Recall call steps through the voice provider | active | 2026-11-13 07:51 | |
+| FD-66 | Recall call steps through the voice provider | done | 2026-11-13 07:51 | 2026-11-13 09:14 |
 | FD-67 | Hosted website: pages, sections, public rendering, chat bubble | todo | | |
 | FD-68 | Website editor with AI rewrite | todo | | |
 | FD-69 | Online booking (10-minute hold, reply YES), forms, embed, live-chat triggers | todo | | |
