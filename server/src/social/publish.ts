@@ -5,6 +5,9 @@
 // claimed once in a transaction, posted with the key `post:<item>:<account>`, and tried at most 3 times in all. The
 // app's clock drives timing; the network's own scheduling tool is never called. Pause all outreach does not apply:
 // these are not patient messages. Logs carry item, account and post ids, outcomes and codes, never the text.
+// A post a dead process left `posting` is failed as `interrupted` when the tick starts, and tried again with its key, so
+// a post the network took before the crash comes back as that post (FD-145). A tick reads nothing when nothing can be
+// claimed.
 
 import type { ContentItem } from '../contracts.js';
 import type { ContentPublisher } from '../content/publishers.js';
@@ -49,6 +52,14 @@ function targetsOf(db: Db, row: ContentRow): Target[] {
 
 const labelsOf = (hits: { label: string }[]): string => [...new Set(hits.map((h) => h.label))].join(', ');
 
+type PostState = { state: string; attempts: number } | undefined;
+
+const postOf = (db: Db, itemId: number, accountId: string): PostState =>
+  db.prepare('SELECT state, attempts FROM social_posts WHERE item_id = ? AND account_id = ?').get(itemId, accountId) as PostState;
+
+/** Whether an (item, account) post can be claimed: no row yet, or a failed one with attempts left. */
+const claimable = (post: PostState): boolean => !post || (post.state === 'failed' && post.attempts < MAX_PUBLISH_ATTEMPTS);
+
 /**
  * Claims one (item, account) post: a new row, or a failed one with attempts left, moves to posting; one posting,
  * published or out of attempts is not claimed. The item must still be the version and status the checks read.
@@ -58,15 +69,13 @@ function claim(db: Db, row: ContentRow, accountId: string): boolean {
     .transaction((): boolean => {
       const cur = db.prepare('SELECT status, version FROM content_items WHERE id = ?').get(row.id) as { status: string; version: number } | undefined;
       if (!cur || cur.version !== row.version || (cur.status !== 'approved' && cur.status !== 'scheduled')) return false;
-      const post = db.prepare('SELECT state, attempts FROM social_posts WHERE item_id = ? AND account_id = ?').get(row.id, accountId) as
-        | { state: string; attempts: number }
-        | undefined;
+      const post = postOf(db, row.id, accountId);
+      if (!claimable(post)) return false;
       const at = nowIso();
       if (!post) {
         db.prepare("INSERT INTO social_posts (item_id, account_id, state, attempts, updated_at) VALUES (?, ?, 'posting', 1, ?)").run(row.id, accountId, at);
         return true;
       }
-      if (post.state !== 'failed' || post.attempts >= MAX_PUBLISH_ATTEMPTS) return false;
       return (
         db
           .prepare("UPDATE social_posts SET state = 'posting', attempts = attempts + 1, error_code = NULL, updated_at = ? WHERE item_id = ? AND account_id = ? AND state = 'failed'")
@@ -135,6 +144,12 @@ export async function publishItem(deps: AppDeps, id: number, mode: 'tick' | 'now
   if (targets.length === 0) {
     if (mode === 'now') throw new SocialError('no_accounts', 409);
     return toItem(db, first);
+  }
+  // The tick with nothing it could claim (all posted, or out of attempts) reads no consent and writes no audit row: it
+  // only finishes an item whose last post was saved just before a crash. Publish now always reads.
+  if (mode === 'tick' && !targets.some((t) => claimable(postOf(db, id, t.account_id)))) {
+    finishIfDone(db, id, actor);
+    return toItem(db, getRowOrThrow(db, id));
   }
 
   if (first.featured_patient_id !== null) {
@@ -213,8 +228,19 @@ export const socialPublisher: ContentPublisher = {
 /**
  * Runs publishDue every minute of real time, on the practice clock. One round at a time; a tick while one runs is
  * skipped. `stop()` clears the timer, aborts a round in flight and waits for it.
+ *
+ * At start, before the timer, every `posting` row is failed as `interrupted`: main.ts starts the jobs before the app
+ * listens, and one process runs one app on its database, so no round or request of this process has claimed one yet,
+ * and each belongs to a process that is gone. The claim already counted its attempt; the next tick claims it like any
+ * failed row with attempts left, reading consent and the check again, and posts with the same key.
  */
 export function startPublishTick(deps: AppDeps, everyMs = PUBLISH_TICK_EVERY_MS): { stop(): Promise<void> } {
+  const interrupted = deps.db
+    .prepare("UPDATE social_posts SET state = 'failed', error_code = 'interrupted', updated_at = ? WHERE state = 'posting' RETURNING item_id, account_id")
+    .all(nowIso()) as { item_id: number; account_id: string }[];
+  if (interrupted.length > 0) {
+    deps.log.info({ count: interrupted.length, posts: interrupted.map((p) => ({ item: p.item_id, account_id: p.account_id })) }, 'social posts interrupted');
+  }
   const ctrl = new AbortController();
   let current: Promise<void> | null = null;
   let stopped = false;

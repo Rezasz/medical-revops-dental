@@ -411,3 +411,160 @@ describe("FD-75's publisher list (PM consult 52, decision 4)", () => {
     expect(getItem(r.db, id)?.status).toBe('scheduled');
   });
 });
+
+describe('a post a dead process left (FD-145)', () => {
+  /** A `posting` row written straight into the database: the process that claimed it died before the network answered. */
+  const leftPosting = (r: Rig, id: number, attempts: number): void => {
+    r.db.prepare("INSERT INTO social_posts (item_id, account_id, state, attempts, updated_at) VALUES (?, 'acct_instagram', 'posting', ?, ?)").run(id, attempts, new Date(T0 + HOUR).toISOString());
+  };
+  const row = (r: Rig, id: number) =>
+    r.db.prepare('SELECT state, attempts, error_code, post_id, updated_at FROM social_posts WHERE item_id = ?').get(id) as {
+      state: string;
+      attempts: number;
+      error_code: string | null;
+      post_id: string | null;
+      updated_at: string;
+    };
+  const start = (r: Rig) => {
+    const job = startPublishTick(r.t.deps, 5);
+    cleanups.push(() => job.stop());
+    return job;
+  };
+
+  it('a post left posting by a dead process is failed as interrupted at start, then posted by the next tick', async () => {
+    const r = await rig();
+    r.auto('acct_instagram', true);
+    const id = r.item(['instagram'], { at: T0 + HOUR });
+    leftPosting(r, id, 1);
+    clockMs = T0 + 2 * HOUR;
+    const info = vi.spyOn(r.t.deps.log, 'info');
+    start(r);
+    // At start, before any tick: failed as interrupted, on the practice clock, with the claim's attempt still counted.
+    expect(row(r, id)).toEqual({ state: 'failed', attempts: 1, error_code: 'interrupted', post_id: null, updated_at: new Date(clockMs).toISOString() });
+    expect(info).toHaveBeenCalledWith({ count: 1, posts: [{ item: id, account_id: 'acct_instagram' }] }, 'social posts interrupted');
+    expect(r.calls).toEqual([]);
+    await vi.waitFor(() => expect(row(r, id)?.state).toBe('published'), { timeout: 4000, interval: 10 });
+    expect(row(r, id)).toMatchObject({ attempts: 2, error_code: null, post_id: expect.stringMatching(/^post_/) });
+    expect(r.calls).toEqual(['acct_instagram']);
+    expect(r.posted()).toEqual(['acct_instagram']);
+    expect(getItem(r.db, id)?.status).toBe('published');
+  });
+
+  it('a post the network took before the crash is not posted twice: the retry carries the first key', async () => {
+    const r = await rig();
+    r.auto('acct_instagram', true);
+    const id = r.item(['instagram'], { at: T0 + HOUR });
+    leftPosting(r, id, 1);
+    // The dead process's call: the network took it, and the process died before it saved the answer.
+    const key = `post:${id}:acct_instagram`;
+    const first = await r.t.deps.connectors.forRole('social')!.call(
+      'publish_post',
+      { account_id: 'acct_instagram', text: BODY, visual: 'A toothbrush on a sink', idempotency_key: key },
+      new AbortController().signal,
+    );
+    if (!first.ok) throw new Error('the first publish_post failed');
+    expect(r.posted()).toEqual(['acct_instagram']);
+    clockMs = T0 + 2 * HOUR;
+    start(r);
+    expect(row(r, id)).toMatchObject({ state: 'failed', attempts: 1, error_code: 'interrupted' });
+    await vi.waitFor(() => expect(row(r, id)?.state).toBe('published'), { timeout: 4000, interval: 10 });
+    // The retry went out with the same key: the network answered with the first post, and holds that one post only.
+    expect(r.calls).toEqual(['acct_instagram', 'acct_instagram']);
+    expect(r.posted()).toEqual(['acct_instagram']);
+    expect(r.mocks.store.list<MockPost>('social.post').filter((p) => p.text === BODY).map((p) => p.id)).toEqual([first.value.post_id]);
+    expect(r.mocks.store.get<{ post_id: string }>('social.key', `post:${key}`)?.post_id).toBe(first.value.post_id);
+    expect(row(r, id)).toMatchObject({ state: 'published', attempts: 2, post_id: first.value.post_id });
+    expect(getItem(r.db, id)?.status).toBe('published');
+  });
+
+  it('a post left posting on its last attempt stays failed', async () => {
+    const r = await rig();
+    r.auto('acct_instagram', true);
+    const id = r.item(['instagram'], { at: T0 + HOUR });
+    leftPosting(r, id, 3);
+    clockMs = T0 + 2 * HOUR;
+    const job = start(r);
+    expect(row(r, id)).toEqual({ state: 'failed', attempts: 3, error_code: 'interrupted', post_id: null, updated_at: new Date(clockMs).toISOString() });
+    // Many ticks of 5 ms: none claims it, so it waits for staff.
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    await job.stop();
+    expect(r.calls).toEqual([]);
+    expect(row(r, id)).toEqual({ state: 'failed', attempts: 3, error_code: 'interrupted', post_id: null, updated_at: new Date(clockMs).toISOString() });
+    expect(getItem(r.db, id)?.status).toBe('scheduled');
+  });
+});
+
+describe('a tick with nothing to post (FD-145)', () => {
+  it('a tick with nothing left to claim reads no consent and writes no audit row', async () => {
+    const r = await rig({ dentrix: true });
+    r.auto('acct_instagram', true);
+    // Facebook's account is connected with auto-publish off: the tick never posts there.
+    const signed = new Set(r.mocks.store.list<PatientDocument>('document').filter((d) => d.title === 'Photo and marketing consent').map((d) => d.patient_id));
+    const patient = (r.db.prepare("SELECT id FROM crm_patients WHERE status = 'active' ORDER BY id").pluck().all() as string[]).find((p) => !signed.has(p))!;
+    r.mocks.store.put<PatientDocument>('document', 'doc_fd145', { id: 'doc_fd145', patient_id: patient, kind: 'consent', title: 'Photo and marketing consent', created_on: '2026-11-01' });
+    const reads: string[] = [];
+    const forRole = r.t.deps.connectors.forRole.bind(r.t.deps.connectors);
+    r.t.deps.connectors.forRole = ((role: Parameters<typeof forRole>[0]) => {
+      const client = forRole(role);
+      if (!client || role !== 'pms') return client;
+      return {
+        ...client,
+        call: (tool: string, ...rest: unknown[]) => {
+          if (tool === 'list_documents') reads.push(tool);
+          return (client.call as (...a: unknown[]) => unknown)(tool, ...rest);
+        },
+      };
+    }) as typeof forRole;
+    const checks = (id: number): number => r.db.prepare("SELECT COUNT(*) FROM audit_log WHERE action = 'content.consent_check' AND target_id = ?").pluck().get(String(id)) as number;
+    clockMs = T0 + 2 * HOUR;
+
+    // Out of attempts: three ticks, each with its consent read, use up Instagram's 3 attempts.
+    r.networkConnected('acct_instagram', false);
+    const spent = r.item(['instagram', 'facebook'], { at: T0 + HOUR, patient });
+    for (let i = 0; i < 3; i++) {
+      await r.tick();
+      clockMs += 60_000;
+    }
+    expect(r.rows(spent)).toEqual([{ account_id: 'acct_instagram', state: 'failed', attempts: 3, error_code: 'unavailable' }]);
+    expect([reads.length, checks(spent)]).toEqual([3, 3]);
+    for (let i = 0; i < 5; i++) {
+      await r.tick();
+      clockMs += 60_000;
+    }
+    expect([reads.length, checks(spent)]).toEqual([3, 3]);
+    expect(r.calls).toHaveLength(3);
+    expect(getItem(r.db, spent)?.status).toBe('scheduled');
+
+    // Every auto-publish account posted, and Facebook waits for a person: one read, then none.
+    r.networkConnected('acct_instagram', true);
+    const waiting = r.item(['instagram', 'facebook'], { at: T0 + HOUR, patient, body: 'Posted where auto-publish is on.' });
+    await r.tick();
+    expect(r.rows(waiting).map((p) => [p.account_id, p.state])).toEqual([['acct_instagram', 'published']]);
+    expect([reads.length, checks(waiting)]).toEqual([4, 1]);
+    for (let i = 0; i < 5; i++) {
+      clockMs += 60_000;
+      await r.tick();
+    }
+    expect([reads.length, checks(waiting), checks(spent)]).toEqual([4, 1, 3]);
+    expect(getItem(r.db, waiting)?.status).toBe('scheduled');
+
+    // Publish now is a person's act: it reads consent again, and posts to Facebook.
+    expect((await publishNow(r.t.deps, waiting, r.staff, new AbortController().signal)).status).toBe('published');
+    expect([reads.length, checks(waiting)]).toEqual([5, 2]);
+  });
+
+  it('a tick with nothing left to claim still finishes an item whose every post is published', async () => {
+    const r = await rig();
+    r.auto('acct_instagram', true);
+    const id = r.item(['instagram'], { at: T0 + HOUR });
+    // The post was saved just before a crash, and the item was never moved.
+    r.db
+      .prepare("INSERT INTO social_posts (item_id, account_id, state, post_id, url, attempts, updated_at) VALUES (?, 'acct_instagram', 'published', 'post_saved', 'https://instagram.demo/p/post_saved', 1, ?)")
+      .run(id, new Date(T0 + HOUR).toISOString());
+    clockMs = T0 + 2 * HOUR;
+    await r.tick();
+    expect(r.calls).toEqual([]);
+    const item = getItem(r.db, id)!;
+    expect([item.status, item.published_at]).toEqual(['published', new Date(clockMs).toISOString()]);
+  });
+});

@@ -40,5 +40,12 @@
     "find": "WHERE status = 'scheduled' AND scheduled_for IS NOT NULL AND scheduled_for <= ?",
     "replace": "WHERE status IN ('approved', 'scheduled') AND (scheduled_for IS NULL OR scheduled_for <= ?)",
     "test": "server/src/social/publish.test.ts"
+  },
+  {
+    "id": "social-interrupted-post-not-reaped",
+    "file": "server/src/social/publish.ts",
+    "find": "  const interrupted = deps.db\n    .prepare(\"UPDATE social_posts SET state = 'failed', error_code = 'interrupted', updated_at = ? WHERE state = 'posting' RETURNING item_id, account_id\")\n    .all(nowIso()) as { item_id: number; account_id: string }[];\n",
+    "replace": "  const interrupted: { item_id: number; account_id: string }[] = [];\n",
+    "test": "server/src/social/publish.test.ts"
   }
 ]

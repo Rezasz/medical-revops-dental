@@ -25,6 +25,7 @@ import { weeklyTip } from './auto/weeklyTip.js';
 import { auditActor, ContentError } from './core.js';
 import { submitItem } from './store.js';
 import { topAdsAutomation } from '../ads/contentAutomation.js';
+import { submitOrphanDrafts, takeOrphanDrafts } from './reapDrafts.js';
 
 const SYSTEM: Actor = { kind: 'system' };
 const DEADLINE_MS = 60_000;
@@ -286,9 +287,16 @@ export async function runAutomationNow(deps: AppDeps, key: string, actor: Actor,
 export function startContentAutomations(deps: AppDeps, everyMs = CONTENT_AUTOMATIONS_EVERY_MS, list: readonly ContentAutomation[] = CONTENT_AUTOMATIONS): { stop(): Promise<void> } {
   const ctrl = new AbortController();
   let current: Promise<void> | null = null;
+  // FD-145: the drafts a dead process left unsubmitted, taken before any round of this process can make one, and
+  // submitted as the first part of the first round, inside its single flight, so stop() waits for them too.
+  let orphans: readonly number[] = takeOrphanDrafts(deps.db);
   const tick = (): void => {
     if (current || ctrl.signal.aborted) return;
-    current = runAutomations(deps, clockNow(), ctrl.signal, undefined, list)
+    const reap = orphans;
+    orphans = [];
+    current = (reap.length > 0 ? submitOrphanDrafts(deps, reap, ctrl.signal) : Promise.resolve(0))
+      .catch((err: unknown) => deps.log.warn({ err_class: errClass(err) }, 'content orphan drafts failed'))
+      .then(() => runAutomations(deps, clockNow(), ctrl.signal, undefined, list))
       .then(() => undefined)
       .catch((err: unknown) => deps.log.warn({ err_class: errClass(err) }, 'content automations round failed'))
       .finally(() => {

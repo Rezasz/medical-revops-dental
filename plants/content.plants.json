@@ -40,5 +40,12 @@
     "find": " && d.created_on >= since",
     "replace": "",
     "test": "server/src/content/consent.test.ts"
+  },
+  {
+    "id": "content-orphan-draft-skips-consent",
+    "file": "server/src/content/reapDrafts.ts",
+    "find": "      await submitItem(deps, id, SYSTEM, signal);\n",
+    "replace": "      (await import('./core.js')).moveAt(deps.db, id, 1, ['drafting'], 'in_review', {}, SYSTEM);\n",
+    "test": "server/src/content/reapDrafts.test.ts"
   }
 ]
