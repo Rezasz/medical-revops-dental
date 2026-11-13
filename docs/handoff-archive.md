@@ -153,6 +153,81 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-14 03:45 (from HANDOFF: the parts' lines of FD-83 and FD-102, and PM consult 59's closed bullet)
+  - **FD-83** (M7, SEC; `task/fd-83` in `fd-83` from `50119b7`; `.agents/FD-83/brief.md`, PM consult 56): the
+    integrations screen, and every LLM key in FD-11's encrypted store, in four parts on one branch, each a fresh gp ·
+    opus · high: 1 keys and models; 2 the screen's server; 3 the network edges; 4 the web, with shots on rig ports
+    3983, 4983 and 5983. **Parts 1-3 done** (`8900f25` 01:29, `91c7bf9` 02:05, `bf7cc88` 02:30; `report-part1.md` to
+    `report-part3.md`), each part's checks passing as its report gives them (the parts' lines: archive, "Moved
+    2026-11-14 02:38"); plants 1-10 committed, unrun. Main merged as `7fc1867` before Part 3 (docs only; main has not
+    moved since). **PM consult 59's Part 4 notes** (02:36, `part4-notes.md`, which win over the brief): decision A
+    accepted, `mock_voice` exempt from the live-call refusal as from the dial (plan L11248, consult 41's 9.3; a plan
+    row records it). Items first, each red first: 1 the model Check answers an error class only (Part 2's gap 7, the
+    hard rule: `llmErrorClass` in `llm/index.ts`, `CheckResult` narrowed, the screen's words per class in
+    `errorLabel`); 2 a contract tool a listing leaves out keeps its row and its block (Part 2's edge); 3 the two
+    plants Part 2 broke (`connectors.plants.json` `tester-deadline-removed` and `contract-check-ignores-missing`, 0
+    matches in `registry.ts` since `91c7bf9`) re-anchored; then the brief's web. **Part 4 done 03:17** (`bd2c455`, 4
+    commits, 28 files +1726/-72; `report-part4.md`): `04cfddb` the model Check answers an error class only (plus
+    `app.ts:180`'s unwired stub, beyond the notes); `1e73afe` an unlisted contract tool keeps its row and block
+    (058's `listed`, the PM's addendum); `9cc5ea2` the two broken plants re-anchored; `bd2c455` the screen, 32 shots.
+    Typecheck, build, server 305 in 37, web 53 in 12, the clock shift 31 in 3, cycles as at base. Its points:
+    `IntegrationsPage.dom.test.tsx` never ran red; the existing webhooks flood test ran 8.8 s (over 7.5 s; not
+    FD-83's code); a safety check refused its first rig teardown (an `rm` of a variable path), re-run with literal
+    paths, and only `rig.env` and `data/` are gone. `git merge-tree` with main (FD-79's squash since `7fc1867`) is
+    clean. **SEC review from 03:26** (general-purpose · opus · high, fresh, at `bd2c455`, no review merge;
+    `review-brief.md`, PM consult 60 at 03:24) → `review.md`: the brief rule by rule, three probes (a key round trip,
+    a block across syncs, the old settings surface gone), 106 committed plants through the runner in a throwaway
+    `fd83-plants` worktree (chunks of at most 8 under the lock), a static `find` check for the ~57 other plants on
+    FD-83's files, and five of its own (p5 held out). At most two fix rounds. PM consult 60 on Part 4's points: the
+    DOM test is extra coverage, not evidence; the webhooks flood title goes to FD-89's list. **For the SEC review's
+    brief** (PM consult 59 records them in `review-notes.md`): Part 2 wrote its code before its tests (each red is
+    one line of its own code switched off, `F/scratch/part2-red.py`); the `integration.models` audit splits its task
+    list over several entries (the 64-character cap); Part 3 put six existing voice tests' fictional callers on the
+    allowlist, and its "before any connect" title spies on `net.Socket.prototype.connect`; the four tries' shared
+    `timeoutMs` is untested; the tester's and index tests' provider responses are typed from the SDK's parse shapes,
+    not captured; `routes/integrations.test.ts` unregisters the real LLM testers; `demo/history/cli.ts:67` changed
+    one line (`initSettings(db)`) inside FD-102's folder, so check it at both merges. Never beside FD-85 or FD-87.
+    Then its SEC review (brief from a PM consult at Part 4's hand-back), at most 2 rounds.
+  - **FD-102** (M7, std; `task/fd-102` in `fd-102` from `1bffce6`; `.agents/FD-102/brief.md`, PM consult 58): the
+    demo history for Growth (website, ads, reputation, content, social), in four parts, each an implementer · sonnet
+    · high. **Parts 1 and 2 done** (`a558cc4` 01:33, `407cce5` 02:14; `report-part1.md`, `report-part2.md`), each
+    part's checks passing as its report gives them (the parts' lines: archive, "Moved 2026-11-14 02:38"). Ads over 91
+    days: L 105, B 32; cost per booked patient $1,074 (Sep), $275 (Oct), $232 (Nov), which Part 3's report explains
+    by month. **PM consult 59's notes** (02:28, `part3-notes.md`, which win over the brief): Part 3 moves FD-78's run
+    test onto the growth rig with floors over 0 (Q1); `growth` stays optional (Q2); no speed-to-lead run rows, ruling
+    13 amended (Q-A); the planners title becomes nine keys in the commit adding Part 3's three lines (Q-B); one
+    invented person per number (`personOf`, a new `growth.test.ts` title); `run.ts`' `planPart` is `growth.ts`'
+    `replay`; both long `beforeAll`s stand. Main merged as `bee026e` (docs only). **Part 3 done 03:20** (`b561f1c`,
+    10 commits, 19 files +1638/-40; `report-part3.md`): reputation, content and social, `personOf`, `planPart` as
+    `replay`, the planners title as nine keys (Part 2's red title is green), FD-78's run test on the growth rig;
+    beyond its list `growth.ts`, `ads.ts`, `website.ts` (its own), `fake-growth.ts`, and the writer's new `note` and
+    `triage` actions. `src/demo` 98 in 27, also clock-shifted; cycles as at base. Bound (`bounds.json`): 5,059 rows
+    added (bound 25,000), slowest day 301 and 303 ms over two runs (bound 400 ms); the bound found seven drafts
+    written with no routed social account, fixed in `b561f1c`. The month-by-month ads figures go to PM consult 60.
+    For the review: `growthRun.test.ts`'s `beforeAll` runs three 28-day histories (15 s, a 180 s hook timeout); a
+    resumed run whose ads read fails plans with `ads: null`. Main merged as `0208e07` (03:23: FD-79's squash and
+    docs, no shared file). **Part 4 (from 03:23, at `0208e07`) handed back 03:35 with a question**
+    (`report-part4.md`): `b80320a` the notes on Website stats, Reputation and the Content library, `7043a18` FD-78's
+    m4 (two titles, never red: they pin existing behaviour); 22 shots looked at (Reputation's follow-up visible),
+    console clean; rig torn down. **Held, uncommitted** in `fd-102` (also `scratch/part4-ads-held.patch`): the Paid
+    ads note, which turns FD-72's `campaigns/staff.dom.test.tsx` Paid ads title red (its `expectFetchedOnly` allows
+    only `/api/auth/me`; the notice URL carries now). PM consult 60 ruled "one literal URL" before the report arrived
+    (its message, received 03:35, was stamped 03:40, not from `date`); the orchestrator sent it back (03:37): the URL
+    holds the render's time and no web DOM test pins the clock; options (a) the held prefix allowance with an exact
+    count of 4 reads, recommended, or (b) pin the clock in that case. **Re-ruled (a)** (received 03:39): the held
+    change, with the file's docblock amended in the PM's words (a read whose query carries the run's clock is allowed
+    by its path prefix, and the case pins its count) and a comment beside the count; m4's two titles run red first by
+    hand edits, restored. **Part 4 resumed 03:40** → `report-part4-addendum.md`, then commits the four files as
+    `feat(web): show the demo-history note on paid ads`. Visitor → booking 0.3 % accepted (bookings pinned to FD-78's
+    episodes; with chats and forms the site converts about 4 %): information for the user, not a Needs-you. PM
+    consult 60 also ruled September's $1,074: no change, no Needs-you, a plan note for FD-80. Its one shared file is
+    the union `demo/history/parts.ts`. Never beside FD-85 or FD-87. Then one review (reviewer · sonnet · high, brief
+    from a PM consult at Part 4's hand-back), at most one round.
+  - **PM consult 59** (gp · opus · max, 02:17-02:58) closed: `.agents/PM/consult-59.md`; plan rows 1-18 as `53175a2`
+    and 19-21 as `9b2d3f5`; FD-79's minors routed (Follow-ups); the decisions log has its line. **PM consult 60** (gp
+    · opus · max) from 03:03: `.agents/PM/consult-60-brief.md` → `consult-60.md`: FD-84's brief, ready for FD-79's
+    squash (only FD-84 is freed by it); FD-84's review timing; the next trigger.
+
 ## Moved 2026-11-14 03:12 (from HANDOFF: FD-79's close, `01df5f0` at 03:11, full gate 100)
   - **FD-79** (M7, std; `task/fd-79` in `fd-79` from `50119b7`; `.agents/FD-79/brief.md`, PM consult 57): Reports,
     live operations, in two parts, each an implementer · sonnet · high. **Part 1 done 01:47** (`2189ed6`;
