@@ -4,6 +4,10 @@ Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Ne
 
 ## Open in this archive
 Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decisions, 2026-11-12 05:12):
+- From PM consult 51 (2026-11-13 17:14), FD-76's review: for FD-89's open list, m1 (Run now joins the tick's single
+  flight: a rare race costs one extra model call and one Generate slot; the claim still makes one item) and m4 (1280
+  px calendar titles cut at about 12 characters, the design pass); for the crash reapers, m2 (a reel draft left
+  `drafting` when `stop()`'s abort lands in `submitItem`'s consent read).
 - From PM consult 51 (2026-11-13 17:02), for FD-89's open list: FD-77's gap 12 (a `posting` row never re-claimed
   after a crash) joins the crash reapers; gap 13, inbox search matches `titleOf`; Part 2's gap 2, Hide comment shows
   again after a reload and answers 409 `already_hidden`; the network letter chips' contrast in the dark theme
@@ -148,6 +152,38 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
 - Reviews of FD-5, FD-6, FD-12, FD-17, FD-23, FD-53 and FD-90, the mocks' secrets, audit budgets, PMS id checks
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
+
+## Moved 2026-11-13 17:24 (from HANDOFF: FD-76's close)
+- **FD-76** (M5, std; `task/fd-76` in `fd-76` from `de79ce7`): Part 1 handed back at 16:25 (`ade16e9601adaa138`,
+  about 190K; `report-part1.md`): `5730fea`, 4 commits, 34 files (+2504/-16), red then green; checks green (server
+  475 in 63 files, web 23, tests 20, far-date clock 56). Two points for consult 51: `043_content_automations.sql`
+  writes `ON DELETE SET NULL` on the claim's `item_id`, which the contract lacks (a declined draft's delete would
+  otherwise fail on the key, a 500); and tests added to FD-75's `generate.test.ts` and `routes.test.ts` for m7's
+  callers. Part 2 handed back at 16:38 (`a966e3f938ba178f6`, about 120K; `report-part2.md`): `c6e9fb9`, 2 commits,
+  8 files (+960/-2), red then green; checks green (web 50 in 13 files, server 166 in 27); 12 shots looked at,
+  console clean but the deliberate 429. Its points for the review brief: FD-75's `content/model.test.ts` tab line
+  filtered to `library` (FD-77 also edits that file); "last run 2 h ago"; the ready chip hidden at 0; no local
+  cool-down on Run now. Main merged in for the review at `092228f` (FD-69's and FD-74's squashes, the env seam and
+  the stop-loop fix; the audit lists conflicted, both sides kept, main's first; `jobs.ts`'s union gives consent,
+  content automations, visibility; checks a and b clean). Review (17:04-17:11, `review.md`): CHANGES REQUIRED. B1:
+  nothing pins Run now's minute to real time (decision 3); the held-out P3 (`automations.ts:265` on the practice
+  clock) was missed; the ready test is `review-scratch/ready-test-autoRoutes.test.ts` (an `it` and a
+  `setDemoOffsetMs` import; green at the tip, red under P3 at `autoRoutes.test.ts:136`). P1 and P2 caught. Minors:
+  m1 Run now not single-flight with the tick (two model calls, two Generate slots; the claim still makes one item);
+  m2 a reel draft can stay `drafting` if `stop()` aborts in `submitItem`'s consent read (crash reapers); m3
+  `check.test.ts:65` loops in one `it`; m4 1280 px calendar titles truncate. Consult 51 (17:14): round 1 carries B1
+  and m3; m1 and m4 to FD-89, m2 to the crash reapers. Fix round 1 (implementer · sonnet · high,
+  `a323b1f8453e10982`; `fix-1-report.md`): `d593a2b` (B1's ready test, equal to the reviewer's copy) and `91f315b`
+  (m3: two `expect` made `expect.soft`); `src/content` 73 of 73. Closing: main merged in at `4c11031` (the plan
+  rows only; check a clean); close gate (full gate 82) from 17:17 under the lock → `close-gate.log`; then
+  `squash-msg.txt` and the squash. At the second of FD-76's and FD-77's merges,
+  `web/src/features/content/model.test.ts` L122-123 takes FD-77's lines (tabs picked by key), not both sides.
+
+## Moved 2026-11-13 17:18 (from HANDOFF: PM consult 51's in-flight bullet, closed at 17:17)
+- **PM consult 51** from 16:23 (gp · opus · max, `ae51dd78d77ef85c5`; `.agents/PM/consult-51-brief.md` →
+  `consult-51.md`): by message so far, FD-69's minors (16:28), FD-74's and FD-76's points and FD-135's brief (16:41),
+  FD-73's brief and the env seam (16:46), FD-76's review brief (16:47). Asked next: FD-77's SEC review brief, consult
+  10's relay block folded into FD-136's brief and the plan, FD-72's brief, and M6's plants at a lull.
 
 ## Moved 2026-11-13 17:03 (from HANDOFF: the env seam and the stop-loop fix, both on main)
 - **The env seam for FD-73** (consult 51; `.agents/PM/consult-51-ads-env.patch` with `consult-51-ads-env-msg.txt`,
