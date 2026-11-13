@@ -236,6 +236,8 @@ const teamOf = (r: Rig, id: number): string | null => {
 };
 const kinds = (t: TurnResult): string[] => t.steps.map((s) => s.kind);
 const sentTo = (r: Rig, to: string): string[] => r.sent.filter((s) => s.to === to).map((s) => s.body);
+/** A label's own time, "1:00 PM": a pick by matching, which needs no list the patient read (FD-135). */
+const timeOf = (label: string): string => /\d{1,2}:\d{2} [AP]M/.exec(label)![0];
 const EMERGENCY_911 = fixedMessage('emergency_911', 'en', { humanName: HUMAN });
 
 /** A dry run, as FD-34's Playground starts one. */
@@ -1772,8 +1774,10 @@ describe('assistant engine', () => {
 
     const pick = async (at: number): Promise<TurnResult> => {
       r.deps.chatModel = scripted({ classify: { scenario_key: 'book_visit' }, loop: [() => say('Great choice, see you then!')] });
-      return dryRun(r, { ...unsavedHistory(saved, []), input: ['1'], offered: { at: new Date(at).toISOString(), options } });
+      // FD-135: an ordinal follows the list the patient read, and this history holds none: the time picks by matching.
+      return dryRun(r, { ...unsavedHistory(saved, []), input: [timeOf(options[0]!.label)], offered: { at: new Date(at).toISOString(), options } });
     };
+    expect(pickFromOptions(timeOf(options[0]!.label), options)).toBe(options[0]!.slot_id);
     const booked = await pick(clockMs);
     expect(booked.steps.find((s) => s.kind === 'completion')?.detail).toEqual({ action: 'book_slot', picked: true });
     const book = booked.steps.filter((s) => s.kind === 'action').map((s) => s.detail as { name: string; dry_run: boolean; result: { ok: boolean } });
@@ -1798,7 +1802,7 @@ describe('assistant engine', () => {
     expect(options.length).toBeGreaterThan(1);
     return (at) => {
       r.deps.chatModel = scripted({ classify: { scenario_key: 'book_visit' }, loop: [() => say('Great choice, see you then!')] });
-      return dryRun(r, { ...unsavedHistory(saved, []), input: ['1'], offered: { at, options } });
+      return dryRun(r, { ...unsavedHistory(saved, []), input: [timeOf(options[0]!.label)], offered: { at, options } });
     };
   }
   const bookedByPick = (t: TurnResult): boolean => t.steps.some((s) => s.kind === 'completion' && (s.detail as { picked?: boolean }).picked === true);
@@ -1862,7 +1866,8 @@ describe('assistant engine', () => {
         () => call('find_slots', { type: 'prophy' }),
         (req) => {
           stored = optionsIn(req);
-          return say('I have a few times.');
+          // FD-135: the "1" below follows the list the patient read, so the reply lists the times.
+          return say(`I have ${stored.map((o) => o.label).join(' or ')}.`);
         },
       ],
     });
@@ -2366,16 +2371,18 @@ describe('assistant engine: the pick hint', () => {
     expect(options.length).toBeGreaterThan(1);
     r.deps.turnHints = [];
 
+    // FD-135: an ordinal follows the list the patient read, so the Playground's history holds the assistant's listing.
+    const listing: MessageRow = { ...assistantSaid('sent'), body: `I have ${options.map((o) => o.label).join(' or ')}. Which works for you?` };
     const pick = (offered: TurnSubject['offered']): Promise<TurnResult> => {
       r.deps.chatModel = scripted({ classify: NOT_PLACED, loop: [() => say('Thanks — a quick question: which visit do you mean?')] });
-      return dryRun(r, { ...unsavedHistory(saved, []), input: ['The first one works'], ...(offered ? { offered } : {}) });
+      return dryRun(r, { ...unsavedHistory(saved, [listing]), input: ['The first one works'], ...(offered ? { offered } : {}) });
     };
     const fresh = (): string => new Date(clockMs).toISOString();
     const booked = await pick({ at: fresh(), options, scenario_key: 'book_visit', via: 'wf:recall' });
     expect(classifiedOf(booked)).toMatchObject({ scenario_key: null, hint: 'offer' });
     expect(policyOf(booked)).toEqual({ policy: 'auto', scenario_key: 'book_visit', via: 'wf:recall' });
     expect(booked.steps.find((s) => s.kind === 'completion')?.detail).toEqual({ action: 'book_slot', picked: true });
-    expect(booked.reply).toBe(`${GREETING}\n\nYou're booked for ${options[0]!.label}.`);
+    expect(booked.reply).toBe(`You're booked for ${options[0]!.label}.`); // no greeting: the history holds the assistant's message
 
     // Held with no scenario (as the suite runner holds one), past 30 minutes, or not held: no hint.
     const unplaced = [
@@ -2389,6 +2396,261 @@ describe('assistant engine: the pick hint', () => {
       expect(policyOf(t), why).toEqual(NO_SCENARIO);
       expect(t.outcome, why).toBe('drafted');
     }
+  });
+});
+
+// FD-135 (consultant consult 9's 2b): rule 6 counts an ordinal or a number in the order the newest message that reached the
+// patient listed the times, not the code's order.
+describe('assistant engine: the order a pick follows', () => {
+  /** A turn that offers times and words its reply with `list`; the options it offered, in the code's order. */
+  async function offeringListed(r: Rig, phone: string, list: (offered: { slot_id: string; label: string }[]) => string, text = 'I need a cleaning'): Promise<{ id: number; offered: { slot_id: string; label: string }[] }> {
+    let offered: { slot_id: string; label: string }[] = [];
+    r.deps.chatModel = scripted({
+      classify: { scenario_key: 'book_visit' },
+      loop: [
+        () => call('find_slots', { type: 'prophy' }),
+        (req) => {
+          offered = optionsIn(req);
+          return say(list(offered));
+        },
+      ],
+    });
+    const id = writes(r, phone, text);
+    expect((await turn(r, id)).outcome).toBe('replied');
+    expect(offered.length).toBeGreaterThan(1);
+    return { id, offered };
+  }
+  const backwards = (offered: { label: string }[]): string => `I have ${[...offered].reverse().map((o) => o.label).join(' or ')}. Which works for you?`;
+  const forwards = (offered: { label: string }[]): string => `I have ${offered.map((o) => o.label).join(' or ')}. Which works for you?`;
+  const bookedLabel = (r: Rig, phone: string): string => (/^You're booked for (.*)\.$/.exec(sentTo(r, phone).at(-1) ?? '')?.[1]) ?? '';
+
+  it('an ordinal or a number follows the order the reply lists', async () => {
+    const r = await rig();
+    // Moment 2's shape: the reply lists the times in another order than the code's.
+    const a = patient(r);
+    const open = await offeringListed(r, a.phone!, backwards);
+    const last = open.offered.at(-1)!;
+    expect(pickFromOptions('The first one works', open.offered)).toBe(open.offered[0]!.slot_id); // the code's own order
+    const t = await answers(r, open.id, a.phone!, 'The first one works');
+    expect(t.steps.find((s) => s.kind === 'completion')?.detail).toEqual({ action: 'book_slot', picked: true });
+    expect(bookedLabel(r, a.phone!)).toBe(last.label);
+    expect(assistantBookings(r, a.id)).toHaveLength(1);
+
+    // "the last one" is the last one listed, and a bare number counts in the same order.
+    const b = patient(r, 1);
+    const second = await offeringListed(r, b.phone!, backwards);
+    await answers(r, second.id, b.phone!, 'the last one');
+    expect(bookedLabel(r, b.phone!)).toBe(second.offered[0]!.label);
+    const c = patient(r, 2);
+    const third = await offeringListed(r, c.phone!, backwards);
+    await answers(r, third.id, c.phone!, '2');
+    expect(bookedLabel(r, c.phone!)).toBe(third.offered[third.offered.length - 2]!.label);
+  });
+
+  it("rule 6 reads the newest message that reached the patient, whoever wrote it, and none at all reads nothing", async () => {
+    const r = await rig();
+    const p = patient(r);
+    const open = await offeringListed(r, p.phone!, forwards);
+    // A staff message that reached the patient lists the times backwards: it is the newest that reached them, so it decides.
+    const staffId = seedAgent(r.db, { first_name: 'Quill', last_name: 'Tester' }).id;
+    recordOutbound(r.db, open.id, { body: backwards(open.offered), author: { kind: 'staff', id: staffId }, delivery: 'sent' });
+    // A newer one that was blocked never reached them: it does not count, though it lists them in the code's order.
+    recordOutbound(r.db, open.id, { body: forwards(open.offered), author: { kind: 'assistant' }, delivery: 'blocked' });
+    recordOutbound(r.db, open.id, { body: forwards(open.offered), author: { kind: 'assistant' }, delivery: 'failed' });
+    const t = await answers(r, open.id, p.phone!, 'The first one works');
+    expect(t.steps.find((s) => s.kind === 'completion')?.detail).toEqual({ action: 'book_slot', picked: true });
+    expect(bookedLabel(r, p.phone!)).toBe(open.offered.at(-1)!.label);
+
+    // An unsaved subject with no message to the patient in its history: the patient read no list, so an ordinal books
+    // nothing in code, and the turn stays in the offer's scenario.
+    const q = patient(r, 1);
+    const saved = loadSubject(r.db, writes(r, q.phone!, 'Yes, I can come in'));
+    r.deps.turnHints = [{ key: 'workflow', hint: () => ({ scenario_key: 'book_visit', via: 'wf:recall' }) }];
+    r.deps.chatModel = scripted({ classify: NOT_PLACED, loop: [() => call('find_slots', { type: 'prophy' }), () => say('I have a few times.')] });
+    const made = placedOffer((await dryRun(r, unsavedHistory(saved, []))).steps)!;
+    r.deps.turnHints = [];
+    r.deps.chatModel = scripted({ classify: NOT_PLACED, loop: [() => say('Thanks — a quick question: which visit do you mean?')] });
+    const none = await dryRun(r, { ...unsavedHistory(saved, []), input: ['The first one works'], offered: { at: new Date(clockMs).toISOString(), options: made.options, scenario_key: 'book_visit', via: 'wf:recall' } });
+    expect(classifiedOf(none)).toMatchObject({ hint: 'offer' });
+    expect(policyOf(none)).toEqual({ policy: 'auto', scenario_key: 'book_visit', via: 'wf:recall' });
+    expect(none.steps.some((s) => s.kind === 'completion')).toBe(false);
+  });
+
+  it("a reply missing a label books nothing in code, the turn stays in the offer's scenario, and the time still picks", async () => {
+    const r = await rig();
+    const p = patient(r);
+    // The reply lists every time but the last.
+    const open = await offeringListed(r, p.phone!, (offered) => forwards(offered.slice(0, -1)));
+    const missing = open.offered.at(-1)!;
+    const t = await answers(r, open.id, p.phone!, 'The first one works');
+    expect(classifiedOf(t)).toMatchObject({ scenario_key: null, hint: 'offer' });
+    expect(policyOf(t)).toEqual({ policy: 'auto', scenario_key: 'book_visit', via: 'book_visit' });
+    expect(t.steps.some((s) => s.kind === 'completion')).toBe(false);
+    expect(assistantBookings(r, p.id)).toEqual([]);
+    expect(t.outcome).toBe('replied');
+    expect(sentTo(r, p.phone!).at(-1)).toBe(`${'Thanks — a quick question: which visit do you mean?'}`);
+
+    // The time of the one the reply left out still picks it, by matching.
+    const time = timeOf(missing.label);
+    const text = `${time} works for me`;
+    expect(pickFromOptions(text, open.offered)).toBe(missing.slot_id);
+    const u = await answers(r, open.id, p.phone!, text);
+    expect(u.steps.find((s) => s.kind === 'completion')?.detail).toEqual({ action: 'book_slot', picked: true });
+    expect(bookedLabel(r, p.phone!)).toBe(missing.label);
+    expect(assistantBookings(r, p.id)).toHaveLength(1);
+  });
+
+  it("the code's own offers text keeps the code's order", async () => {
+    const r = await rig();
+    const p = patient(r);
+    let offered: { slot_id: string; label: string }[] = [];
+    // The model searches and then says nothing, so the engine lists the labels itself, in the order it found them.
+    r.deps.chatModel = scripted({
+      classify: { scenario_key: 'book_visit' },
+      loop: [
+        () => call('find_slots', { type: 'prophy' }),
+        (req) => {
+          offered = optionsIn(req);
+          return say('');
+        },
+        () => say(''),
+      ],
+    });
+    const id = writes(r, p.phone!, 'I need a cleaning');
+    const first = await turn(r, id);
+    expect(first.steps.filter((s) => s.kind === 'reply').map((s) => (s.detail as { source: string }).source)).toEqual(['code']);
+    expect(offered.length).toBeGreaterThan(1);
+    const t = await answers(r, id, p.phone!, 'The first one works');
+    expect(t.steps.find((s) => s.kind === 'completion')?.detail).toEqual({ action: 'book_slot', picked: true });
+    expect(bookedLabel(r, p.phone!)).toBe(offered[0]!.label);
+    const q = patient(r, 1);
+    r.deps.chatModel = scripted({
+      classify: { scenario_key: 'book_visit' },
+      loop: [() => call('find_slots', { type: 'prophy' }), (req) => { offered = optionsIn(req); return say(''); }, () => say('')],
+    });
+    const id2 = writes(r, q.phone!, 'I need a cleaning');
+    await turn(r, id2);
+    await answers(r, id2, q.phone!, 'the last one');
+    expect(bookedLabel(r, q.phone!)).toBe(offered.at(-1)!.label);
+  });
+});
+
+// FD-135 (consultant consult 9's 2a): the night's recall reply, "Yes please, do you have anything next week?", was placed
+// in `reschedule` with high confidence, which can never book a new visit.
+describe('assistant engine: a reschedule with nothing to move', () => {
+  const NIGHT_REPLY = 'Yes please, do you have anything next week?';
+  const RESCHEDULE = { scenario_key: 'reschedule', confidence: 'high' } as const;
+  const RECALL_HINT = { key: 'workflow', hint: () => ({ scenario_key: 'recall_reply', via: 'wf:recall' }) } as const;
+
+  /** The practice's own seed scenarios the night used, on the rig's. */
+  async function nightRig(): Promise<Rig> {
+    const r = await rig();
+    for (const key of ['recall_reply', 'reschedule']) {
+      const seed = ATLANTIC_SCENARIOS.find((x) => x.key === key);
+      if (!seed) throw new Error(`no seed scenario ${key}`);
+      upsertScenario(r.db, ScenarioInput.parse(seed));
+    }
+    return r;
+  }
+  // A patient with a live visit from the practice date on, as the mirror holds it; and one with none.
+  const upcoming = (r: Rig, id: string): boolean =>
+    r.db.prepare("SELECT 1 FROM crm_appointments WHERE patient_id = ? AND date >= ? AND status NOT IN ('cancelled', 'no_show')").get(id, TODAY) !== undefined;
+  const nobody = (r: Rig, visit: boolean): CrmPatientRow => {
+    const p = singles(r.db).find((x) => x.first_name !== HUMAN && upcoming(r, x.id) === visit);
+    if (!p?.phone) throw new Error(`no patient ${visit ? 'with' : 'without'} an upcoming visit in the dataset`);
+    return p;
+  };
+  /** The turn on the patient's reply: the classifier says reschedule/high, and the model only asks a question. */
+  async function replies(r: Rig, phone: string, text = NIGHT_REPLY): Promise<{ id: number; turn: TurnResult }> {
+    r.deps.chatModel = scripted({ classify: RESCHEDULE, loop: [() => say('Thanks — which days suit you?')] });
+    const id = writes(r, phone, text);
+    return { id, turn: await turn(r, id) };
+  }
+
+  it('a confident reschedule with nothing to move gives way to a booking hint, and the pick books via wf:recall', async () => {
+    const r = await nightRig();
+    const p = nobody(r, false);
+    r.deps.turnHints = [RECALL_HINT];
+    // Turn 1: the classifier says reschedule/high; the workflow's hint names recall_reply, which completes with book_slot.
+    let offered: { slot_id: string; label: string }[] = [];
+    r.deps.chatModel = scripted({
+      classify: RESCHEDULE,
+      loop: [
+        () => call('find_slots', { type: 'prophy' }),
+        (req) => {
+          offered = optionsIn(req);
+          return say(`I have ${offered.map((o) => o.label).join(' or ')}. Which works for you?`);
+        },
+      ],
+    });
+    const id = writes(r, p.phone!, NIGHT_REPLY);
+    const first = await turn(r, id);
+    expect(first.outcome).toBe('replied');
+    expect(classifiedOf(first)).toMatchObject({ scenario_key: 'reschedule', confidence: 'high', hint: 'workflow' });
+    expect(policyOf(first)).toEqual({ policy: 'auto', scenario_key: 'recall_reply', via: 'wf:recall' });
+    expect(offered.length).toBeGreaterThan(1);
+
+    // Turn 2: the classifier reads the pick as reschedule/high again. The pick hint names recall_reply, and rule 6 books.
+    r.deps.chatModel = scripted({ classify: RESCHEDULE, loop: [() => say('Thanks — which days suit you?')] });
+    writes(r, p.phone!, 'The first one works');
+    const second = await turn(r, id);
+    expect(classifiedOf(second)).toMatchObject({ scenario_key: 'reschedule', confidence: 'high', hint: 'offer' });
+    expect(policyOf(second)).toEqual({ policy: 'auto', scenario_key: 'recall_reply', via: 'wf:recall' });
+    expect(second.steps.find((s) => s.kind === 'completion')?.detail).toEqual({ action: 'book_slot', picked: true });
+    expect(sentTo(r, p.phone!).at(-1)).toBe(`You're booked for ${offered[0]!.label}.`);
+    expect(assistantBookings(r, p.id)).toHaveLength(1);
+    expect(bookedVias(r, id)).toEqual(['wf:recall']);
+    expect(listEvents(r.db, id).filter((e) => e.type === 'visit_booked')).toHaveLength(1);
+  });
+
+  it('a non-booking hint ahead of a booking hint never places the turn', async () => {
+    const r = await nightRig();
+    const p = nobody(r, false);
+    r.deps.turnHints = [{ key: 'balance', hint: () => ({ scenario_key: 'hours', via: 'wf:balance' }) }, RECALL_HINT];
+    const { turn: t } = await replies(r, p.phone!);
+    expect(classifiedOf(t)).toMatchObject({ scenario_key: 'reschedule', hint: 'workflow' });
+    expect(policyOf(t)).toEqual({ policy: 'auto', scenario_key: 'recall_reply', via: 'wf:recall' });
+  });
+
+  it('with an upcoming visit in the mirror, reschedule stands', async () => {
+    const r = await nightRig();
+    const p = nobody(r, true);
+    r.deps.turnHints = [RECALL_HINT];
+    const { turn: t } = await replies(r, p.phone!);
+    expect(classifiedOf(t)).toMatchObject({ scenario_key: 'reschedule', confidence: 'high' });
+    expect(classifiedOf(t)).not.toHaveProperty('hint');
+    expect(policyOf(t)).toEqual({ policy: 'auto', scenario_key: 'reschedule', via: 'reschedule' });
+  });
+
+  it('with no hint, reschedule stands', async () => {
+    const r = await nightRig();
+    const p = nobody(r, false);
+    r.deps.turnHints = [];
+    const { turn: t } = await replies(r, p.phone!, 'Can I reschedule?');
+    expect(classifiedOf(t)).not.toHaveProperty('hint');
+    expect(policyOf(t)).toEqual({ policy: 'auto', scenario_key: 'reschedule', via: 'reschedule' });
+  });
+
+  it('with only a non-booking hint, reschedule stands', async () => {
+    const r = await nightRig();
+    const p = nobody(r, false);
+    r.deps.turnHints = [{ key: 'balance', hint: () => ({ scenario_key: 'hours', via: 'wf:balance' }) }];
+    const { turn: t } = await replies(r, p.phone!);
+    expect(classifiedOf(t)).not.toHaveProperty('hint');
+    expect(policyOf(t)).toEqual({ policy: 'auto', scenario_key: 'reschedule', via: 'reschedule' });
+  });
+
+  it('a conversation with no linked patient keeps its reschedule pick', async () => {
+    const r = await nightRig();
+    r.deps.turnHints = [RECALL_HINT];
+    // A number no patient on file has (the first of 0101 to 0199 the dataset does not hold).
+    const known = new Set((r.db.prepare('SELECT phone FROM crm_patients WHERE phone IS NOT NULL').pluck().all() as string[]));
+    const stranger = Array.from({ length: 99 }, (_, i) => `+160255501${String(i + 1).padStart(2, '0')}`).find((n) => !known.has(n));
+    if (!stranger) throw new Error('every number is on file');
+    const { id, turn: t } = await replies(r, stranger);
+    expect(row(r, id).patient_id).toBeNull();
+    expect(classifiedOf(t)).not.toHaveProperty('hint');
+    expect(policyOf(t)).toEqual({ policy: 'auto', scenario_key: 'reschedule', via: 'reschedule' });
   });
 });
 

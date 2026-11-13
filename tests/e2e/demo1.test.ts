@@ -60,8 +60,8 @@ const CLEANING_SCRIPT = (type: 'prophy' | 'emergency' = 'prophy'): ScriptCase =>
         { name: 'find_slots', args: () => ({ type }) },
       ],
       reply: (r) => {
-        const [a, b] = offered(r);
-        return `Thanks for getting back to us. I have ${a?.label ?? ''} or ${b?.label ?? ''}. Which works for you?`;
+        // Every offered label, in the code's order: an ordinal books only when the reply lists all the times (FD-135).
+        return `Thanks for getting back to us. I have ${offered(r).map((o) => o.label).join(', ')}. Which works for you?`;
       },
     },
     { patient: PICK, completion: true },
@@ -250,7 +250,7 @@ describe('Demo 1', () => {
 
     // The simulator thread holds the four messages in order; the gate logged each reply.
     const thread = await s.thread(p.phone);
-    const offer = `Thanks for getting back to us. I have ${options[0]?.label} or ${options[1]?.label}. Which works for you?`;
+    const offer = `Thanks for getting back to us. I have ${options.map((o) => o.label).join(', ')}. Which works for you?`;
     expect(thread.map((m) => [m.direction, m.body])).toEqual([
       ['inbound', CLEANING],
       ['outbound', `${ATLANTIC_ASSISTANT.greetings.text}\n\n${offer}`],

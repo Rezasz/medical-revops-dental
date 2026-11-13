@@ -161,7 +161,7 @@ function balanceOf(db: Db, patientId: string): CrmBalanceRow | null {
   return row ?? null;
 }
 
-function nextVisitOf(db: Db, patientId: string, today: LocalDate): PatientNextVisit | null {
+export function nextVisitOf(db: Db, patientId: string, today: LocalDate): PatientNextVisit | null {
   const row = db.prepare(`SELECT date, start, type FROM crm_appointments WHERE ${LIVE_FROM} ORDER BY date, start, id LIMIT 1`).get(patientId, today) as
     | { date: string; start: string; type: AppointmentType }
     | undefined;

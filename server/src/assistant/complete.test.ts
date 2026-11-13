@@ -54,6 +54,82 @@ describe('completion checks', () => {
     expect.soft(pickFromOptions('2', []), 'no options').toBeNull();
   });
 
+  // FD-135 (consult 9's 2b): `shown` is the message that listed the times. The code's order is [11:00, 3:00, 10:00], and
+  // the reply listed them 10:00, 11:00, 3:00 — moment 2's shape.
+  it('an ordinal or a number follows the order the reply lists', () => {
+    const OPTIONS = [
+      { slot_id: 'a11', label: 'Fri, Nov 13 at 11:00 AM with Dr. Vale' },
+      { slot_id: 'b3', label: 'Fri, Nov 13 at 3:00 PM with Dr. Vale' },
+      { slot_id: 'c10', label: 'Fri, Nov 13 at 10:00 AM with Dr. Vale' },
+    ];
+    const shown = `I have ${OPTIONS[2]!.label}, ${OPTIONS[0]!.label} or ${OPTIONS[1]!.label}. Which works for you?`;
+    const picks: [string, string | null][] = [
+      ['The first one works', 'c10'],
+      ['the second one', 'a11'],
+      ['the third', 'b3'],
+      ['the last one', 'b3'],
+      ['2', 'a11'],
+      ['la primera', 'c10'],
+      // a time or a weekday still picks by matching, and an ordinal with a constraint needs both
+      ['11 am', 'a11'],
+      ['3:00 PM works', 'b3'],
+      ['the first one at 10', 'c10'],
+      ['the first one at 11', null],
+      ['the fourth', null],
+    ];
+    for (const [text, want] of picks) expect.soft(pickFromOptions(text, OPTIONS, shown), text).toBe(want);
+    // Without `shown`, the code's order, as before.
+    expect(pickFromOptions('The first one works', OPTIONS)).toBe('a11');
+    expect(pickFromOptions('the last one', OPTIONS)).toBe('c10');
+    // Letter case and accents never decide a match: the Spanish label, shown in capitals and without its accents.
+    const ES_OPTIONS = [
+      { slot_id: 'e2', label: 'jue 19 nov a la 1:00 p. m. con Dr. Ruiz' },
+      { slot_id: 'e1', label: 'mar 17 nov a las 9:00 a. m. con Dr. Ruiz' },
+    ];
+    expect(pickFromOptions('La primera', ES_OPTIONS, 'TENGO: MAR 17 NOV A LAS 9:00 A. M. CON DR. RUIZ, o JUE 19 NOV A LA 1:00 P. M. CON DR. RUIZ')).toBe('e1');
+  });
+
+  it('a time inside a longer time is not a match', () => {
+    const OPTIONS = [
+      { slot_id: 'one', label: 'Fri, Nov 13 at 1:00 PM with Dr. Vale' },
+      { slot_id: 'eleven', label: 'Fri, Nov 13 at 11:00 PM with Dr. Vale' },
+    ];
+    // Reworded past the labels, so each is found by its time: "1:00 PM" lies inside "11:00 PM" and is found only where
+    // it stands alone.
+    expect(pickFromOptions('The first one', OPTIONS, 'How about 11:00 PM or 1:00 PM?')).toBe('eleven');
+    expect(pickFromOptions('The second one', OPTIONS, 'How about 11:00 PM or 1:00 PM?')).toBe('one');
+    // A time found only inside another's, so the order cannot be read.
+    expect(pickFromOptions('The first one', OPTIONS, 'How about 11:00 PM?')).toBeNull();
+    // A digit or a letter right before the match is no boundary.
+    expect(pickFromOptions('The first one', OPTIONS, 'x1:00 PM and 11:00 PM')).toBeNull();
+  });
+
+  it('an order that cannot be read picks no ordinal or number, and still picks by matching', () => {
+    const OPTIONS = [
+      { slot_id: 'a11', label: 'Fri, Nov 13 at 11:00 AM with Dr. Vale' },
+      { slot_id: 'b3', label: 'Fri, Nov 13 at 3:00 PM with Dr. Vale' },
+    ];
+    const unreadable: [string, string][] = [
+      ['nothing shown', ''],
+      ['a label missing', 'I have Fri, Nov 13 at 3:00 PM with Dr. Vale. Which works?'],
+      ['a time found twice', 'I have 11:00 AM, 3:00 PM or 3:00 PM again.'],
+      ['a time reworded past its text', 'I have eleven in the morning or 3:00 PM.'],
+    ];
+    for (const [why, shown] of unreadable) {
+      for (const text of ['the first one', 'the last one', '1', 'la primera']) expect.soft(pickFromOptions(text, OPTIONS, shown), `${why}: ${text}`).toBeNull();
+      expect.soft(pickFromOptions('11 am', OPTIONS, shown), `${why}: 11 am`).toBe('a11');
+      expect.soft(pickFromOptions('3:00 PM please', OPTIONS, shown), `${why}: 3:00 PM`).toBe('b3');
+    }
+    // One option's time found inside another's whole label: the two matches overlap, so the order cannot be read.
+    const SAME_TIME = [
+      { slot_id: 'fri', label: 'Fri, Nov 13 at 11:00 AM with Dr. Vale' },
+      { slot_id: 'sat', label: 'Sat, Nov 14 at 11:00 AM with Dr. Ruiz' },
+    ];
+    expect(pickFromOptions('the first one', SAME_TIME, 'I have Fri, Nov 13 at 11:00 AM with Dr. Vale.')).toBeNull();
+    expect(pickFromOptions('the first one', SAME_TIME, 'I have Fri, Nov 13 at 11:00 AM with Dr. Vale or Sat, Nov 14 at 11:00 AM with Dr. Ruiz.')).toBe('fri');
+    expect(pickFromOptions('Saturday', SAME_TIME, 'I have Fri, Nov 13 at 11:00 AM with Dr. Vale.')).toBe('sat');
+  });
+
   it('claims of completion in English and Spanish', () => {
     const claims = [
       "You're booked for Tue, Nov 17 at 9:00 AM.",

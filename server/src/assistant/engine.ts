@@ -10,6 +10,7 @@ import { runAction } from '../actions/run.js';
 import { NOT_BOOKABLE } from '../actions/texts.js';
 import {
   MEDIA_TAGS,
+  PRACTICE_TIME_ZONE,
   type ActionResult,
   type AssistantSettings,
   type ChatMessage,
@@ -29,12 +30,14 @@ import {
 } from '../contracts.js';
 import { addDraft, addEvent, assistantActive, getConversation, listMessages, updateConversation } from '../conversations/core.js';
 import { ConversationError, type Actor } from '../conversations/types.js';
+import { nextVisitOf } from '../crm/queries.js';
 import { getCrmPatient } from '../crm/read.js';
 import type { Db } from '../db/core.js';
 import type { AppDeps } from '../deps.js';
 import { isOptedOut, isOptOutWord, isSpanishWord, optOutWordOf, recordOptIn, recordOptOut } from '../gate/optOut.js';
 import { sendEmergencyMessage, sendThroughGate } from '../gate/gate.js';
 import { now, nowIso, nowMs } from '../lib/clock.js';
+import { localParts } from '../lib/time.js';
 import { isOpenAt } from '../practice/hours.js';
 import { getPracticeProfile } from '../practice/profile.js';
 import { ClassifyError, classifyInbound, classifyOutbound, type Classification, type Writer } from './classify.js';
@@ -79,6 +82,11 @@ const CLINICAL_QUESTION = 'clinical_question';
 const POST_OP_CHECKIN = 'post_op_checkin';
 /** The confident picks that give way to an open screening: these two keys only, never a team or a policy. */
 const SCREENING_GIVES_WAY: ReadonlySet<string> = new Set([CLINICAL_QUESTION, POST_OP_CHECKIN]);
+/**
+ * The seed's reschedule scenario (consultant consult 9's 2a): it can only move a visit that exists, so a confident pick of
+ * it by a patient with nothing to move gives way to a hint that names a scenario completing with book_slot.
+ */
+const RESCHEDULE = 'reschedule';
 const COMPLETING: ReadonlySet<string> = new Set(['book_slot', 'reschedule_visit', 'cancel_visit', 'confirm_visit', 'add_to_waitlist', 'create_records_request']);
 const KEYWORD_CHANNELS: ReadonlySet<string> = new Set(['sms', 'email', 'whatsapp']);
 /** fallback_ack spoken into a call (FD-64, F2): nobody can reply to a call, so the team calls back. */
@@ -132,6 +140,13 @@ const unsaved = (t: Turn): boolean => t.dry && t.c.id < 0;
 /** The store's rule for "the assistant has spoken", on a history: an assistant out message not blocked or failed. */
 const spokeIn = (history: readonly MessageRow[]): boolean =>
   history.some((m) => m.direction === 'out' && m.author_kind === 'assistant' && (m.delivery === null || (m.delivery !== 'blocked' && m.delivery !== 'failed')));
+
+/**
+ * What the patient last read from the practice (FD-135, consult 9's 2b): the body of the newest out message that was not
+ * blocked or failed, whoever wrote it, as `spokeIn` counts one. '' when none reached them, so no list was read.
+ */
+const lastSpoken = (history: readonly MessageRow[]): string =>
+  history.findLast((m) => m.direction === 'out' && (m.delivery === null || (m.delivery !== 'blocked' && m.delivery !== 'failed')))?.body ?? '';
 
 // ───────────── loading ─────────────
 
@@ -670,7 +685,8 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       const latest = t.texts.at(-1) ?? '';
       const since = nowMs() - OFFER_TTL_MS;
       const options: Offered[] = unsaved(t) ? heldOffer(t, since) : lastOffer(deps.db, t.c.id, new Date(since).toISOString());
-      const slot = pickFromOptions(latest, options);
+      // An ordinal follows the order the practice's latest message listed the times in, not the code's (FD-135, 2b).
+      const slot = pickFromOptions(latest, options, lastSpoken(t.history));
       if (slot === null) return null;
       completionTriedAs = tier;
       t.trace.add('completion', { action: 'book_slot', picked: true });
@@ -918,13 +934,26 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       return;
     }
     let placing = cls;
+    let gaveWay = false;
     if (screening && cls.confidence === 'high' && cls.scenario_key !== null && SCREENING_GIVES_WAY.has(cls.scenario_key)) {
       // The pick gives way: placed as if the classifier had placed nothing, so the screening's hint places the turn.
       placing = { ...cls, scenario_key: null };
+      gaveWay = true;
       if (!aside) aside = await screeningClinical(t, cls);
     }
-    // A hint runs only now: after the guardrails, the responders and the classifier's flags.
-    const at = place(placing, scenarios, hintsFor(t));
+    // A hint runs only now: after the guardrails, the responders and the classifier's flags. Once per turn: pickHint reads
+    // the store.
+    let hints = hintsFor(t);
+    // Consult 9's 2a: a confident reschedule by a patient with no live visit to move gives way to the first hint that names
+    // a booking scenario. A hint naming any other scenario (Billing's balance reply) is passed over, never placing the turn.
+    if (!gaveWay && cls.confidence === 'high' && cls.scenario_key === RESCHEDULE && t.c.patient_id !== null && nextVisitOf(deps.db, t.c.patient_id, localParts(now(), PRACTICE_TIME_ZONE).date) === null) {
+      const booking = hints.filter((h) => scenarios.some((s) => s.key === h.scenario_key && s.completes_with === 'book_slot'));
+      if (booking.length > 0) {
+        placing = { ...cls, scenario_key: null };
+        hints = booking;
+      }
+    }
+    const at = place(placing, scenarios, hints);
     if (at.hint !== null) classified.hint = at.hint;
     await runPolicy(t, at, cls, cls.language);
   }

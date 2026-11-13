@@ -296,6 +296,7 @@ run, and the rest from the first:
   about pain, swelling and bleeding, one at a time, and named no cause. After the last answer it offered three times
   with Dr. Ashtiani, listed by time: 10:00 AM, 11:00 AM and 3:00 PM. Only 11:00 AM is in the emergency reserve.
   `The first one works` booked 11:00 AM, the time the assistant offered first, not the first one listed on the phone.
+  An ordinal now follows the order listed on the phone, so the same answer books 10:00 AM.
   - The answers about pain, swelling and bleeding each reached Clinical with no pause and nothing sent about it. Today
     listed the conversation under **Needs a person** for Clinical, and the Inbox had the assistant's notes.
 - **Moment 3** read as above: one message, with Billing's next two times.

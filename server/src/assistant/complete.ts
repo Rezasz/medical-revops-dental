@@ -50,13 +50,56 @@ function clockMatches(c: Clock, hour24: number, minute: number): boolean {
   return (c.hour % 12) + (c.half === 'pm' ? 12 : 0) === hour24;
 }
 
+const isWordChar = (ch: string): boolean => /^[\p{L}\p{N}]$/u.test(ch);
+
+/** Where `needle` stands in `hay` with no letter or digit right before or after it, so "1:00 pm" is not in "11:00 pm". */
+function standingAlone(hay: string, needle: string): { start: number; end: number }[] {
+  const spots: { start: number; end: number }[] = [];
+  if (needle.length === 0) return spots;
+  for (let at = hay.indexOf(needle); at !== -1; at = hay.indexOf(needle, at + 1)) {
+    const end = at + needle.length;
+    const before = Array.from(hay.slice(0, at)).at(-1);
+    const after = Array.from(hay.slice(end))[0];
+    if ((before === undefined || !isWordChar(before)) && (after === undefined || !isWordChar(after))) spots.push({ start: at, end });
+  }
+  return spots;
+}
+
+/**
+ * The options' indexes in the order `shown` lists them, or null when that order cannot be read. Each option is found by
+ * its whole label, failing that by the label's own time text ("11:00 AM" out of "Fri, Nov 13 at 11:00 AM"), exactly once,
+ * and no two matches may overlap.
+ */
+function listedOrder(options: readonly { label: string }[], shown: string): number[] | null {
+  const hay = foldText(shown);
+  const found: { index: number; start: number; end: number }[] = [];
+  for (const [index, o] of options.entries()) {
+    const label = foldText(o.label);
+    let spots = standingAlone(hay, label);
+    if (spots.length === 0) {
+      const time = /\d{1,2}:\d{2}\s*(?:am|pm|a\. ?m\.|p\. ?m\.)/u.exec(label)?.[0];
+      if (time !== undefined) spots = standingAlone(hay, time);
+    }
+    const [spot] = spots;
+    if (spots.length !== 1 || spot === undefined) return null;
+    found.push({ index, ...spot });
+  }
+  found.sort((a, b) => a.start - b.start);
+  for (let i = 1; i < found.length; i += 1) if ((found[i] as { start: number }).start < (found[i - 1] as { end: number }).end) return null;
+  return found.map((f) => f.index);
+}
+
 /**
  * The slot the patient's message picks from the options offered: by number ("2", "option 2"), ordinal ("the first
  * one", "la segunda"), weekday or time ("Tuesday at 9", "9:30"), or several of these when they agree. Null when nothing
  * is picked, when the pick fits more than one option or none, when two ways of picking disagree, or when the message
  * says no.
+ *
+ * `shown`, when given, is the practice's latest message to the patient (FD-135, consult 9's 2b): an ordinal or a bare
+ * number counts in the order that message lists the options, and picks nothing when that order cannot be read. Without
+ * `shown` it counts in the code's order. A weekday or a time picks by matching either way.
  */
-export function pickFromOptions(text: string, options: { slot_id: string; label: string }[]): string | null {
+export function pickFromOptions(text: string, options: { slot_id: string; label: string }[], shown?: string): string | null {
   if (options.length === 0) return null;
   const t = foldText(text);
   if (t.length === 0 || t.length > MAX_PICK_LENGTH || NEGATION.test(t)) return null;
@@ -95,15 +138,20 @@ export function pickFromOptions(text: string, options: { slot_id: string; label:
   for (const d of days) constraints.push((i) => parts[i]?.day === d);
   rest = rest.replace(/\p{L}+/gu, (w) => (w in WEEKDAYS ? ' ' : w));
 
-  // Numbers and ordinals.
+  // Numbers and ordinals count in the order shown, when there is one; an unreadable order picks none of them.
+  const order = shown === undefined ? options.map((_, i) => i) : listedOrder(options, shown);
+  const nth = (n: number): number | null => (order === null ? null : (order[n] ?? n)); // past the end, no option
   for (const w of rest.match(/[\p{L}\d]+/gu) ?? []) {
-    if (w in ORDINALS) picks.add((ORDINALS[w] as number) - 1);
-    else if (LAST.has(w)) picks.add(options.length - 1);
+    let at: number | null | undefined;
+    if (w in ORDINALS) at = nth((ORDINALS[w] as number) - 1);
+    else if (LAST.has(w)) at = nth(options.length - 1);
     else if (/^\d{1,2}$/u.test(w)) {
       const n = Number(w);
-      if (n >= 1 && n <= options.length) picks.add(n - 1);
+      if (n >= 1 && n <= options.length) at = nth(n - 1);
       else return null; // a number that is neither an option nor a time we read
     }
+    if (at === null) return null;
+    if (at !== undefined) picks.add(at);
   }
   if (picks.size > 1) return null;
 
