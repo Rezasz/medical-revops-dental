@@ -148,7 +148,7 @@ export function openWorkflowTasks(db: Db): { team_key: string; count: number }[]
 const NEXT_ACTION: Readonly<Record<string, string>> = {
   message: 'Send a message',
   assistant: 'Send an assistant message',
-  call: 'Call (SMS until Calls is set up)',
+  call: 'Call (a text if no answer)',
   task: 'Open a task',
 };
 

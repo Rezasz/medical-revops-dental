@@ -145,4 +145,19 @@ describe('a run row', () => {
     expect(runRow(db, raw(active), testCadence()).ended_at).toBeNull();
     expect(runRow(db, raw(done), testCadence()).ended_at).toBe(ago(2));
   });
+
+  it("an active run whose next step is a call reads 'Call (a text if no answer)'", () => {
+    setClockForTests(() => NOW.getTime());
+    tmp = tmpDb();
+    const db = tmp.db;
+    const settings = testCadence({
+      steps: [{ id: 's1', timing: { day: 0, at: '10:00' }, kind: 'call', fallback: { template: TEXT } }],
+    });
+    const wf = insertWorkflow(db, { key: 'wf_call', name: 'Call', description: '', pattern: 'cadence', kind: 'recall', status: 'off', seeded: false, banner: null }, settings, { kind: 'system' });
+    const active = run(db, wf.id, 'p_c1', { state: 'active', next_step_id: 's1', next_due_at: ahead(1) });
+    const paused = run(db, wf.id, 'p_c2', { state: 'paused', next_step_id: 's1', next_due_at: ahead(1) });
+    const raw = (id: number) => db.prepare('SELECT r.*, w.key AS workflow_key FROM workflow_runs r JOIN workflows w ON w.id = r.workflow_id WHERE r.id = ?').get(id) as Parameters<typeof runRow>[1];
+    expect(runRow(db, raw(active), settings).next_action).toBe('Call (a text if no answer)');
+    expect(runRow(db, raw(paused), settings).next_action).toBe('Paused');
+  });
 });
