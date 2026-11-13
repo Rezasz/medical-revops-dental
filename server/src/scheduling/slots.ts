@@ -48,7 +48,7 @@ function isOpenDay(date: LocalDate, profile: PracticeProfile): boolean {
 }
 
 /** Today, then the next day the practice is open: the only days an emergency is searched. */
-function emergencyDays(today: LocalDate, profile: PracticeProfile): LocalDate[] {
+export function emergencyDays(today: LocalDate, profile: PracticeProfile): LocalDate[] {
   for (let i = 1; i <= SEARCH_DAYS; i += 1) {
     const date = addDays(today, i);
     if (isOpenDay(date, profile)) return [today, date];

@@ -40,6 +40,7 @@ import { now, nowIso, nowMs } from '../lib/clock.js';
 import { localParts } from '../lib/time.js';
 import { isOpenAt } from '../practice/hours.js';
 import { getPracticeProfile } from '../practice/profile.js';
+import { emergencyDays } from '../scheduling/slots.js';
 import { ClassifyError, classifyInbound, classifyOutbound, type Classification, type Writer } from './classify.js';
 import { claimsCompletion, mentionsMedia, pickFromOptions } from './complete.js';
 import { GUARDRAIL_CARDS, type GuardrailCard } from './guardrails/cards.js';
@@ -52,7 +53,7 @@ import { buildSystemPrompt, FINAL_REPLY_RULE, historyMessages, messageText } fro
 import { actionsIn, BUILTIN_ACTIONS, listScenarios } from './scenarios.js';
 import { joinAnswers, readAnswer, redFlagQuestion, SCREENING_SCENARIO, screeningAnswers, screeningOpen } from './screening.js';
 import { enabledCards, getAssistantSettings, humanFirstName } from './settings.js';
-import { fixedText, HANDOFF_NOTES, mediaNote, type TextKey } from './texts.js';
+import { fixedText, HANDOFF_NOTES, mediaNote, NONE_LEFT, type TextKey } from './texts.js';
 import { finishTurn, lastInputTo, lastOffer, lastPlacedOffer, startTurn, Trace, type Offered, type PlacedOffer } from './trace.js';
 import type { AssistantRunner } from './trigger.js';
 
@@ -226,6 +227,8 @@ interface Turn {
   acknowledged: boolean;
   /** an action of the turn was refused as a record the practice system will not book (NOT_BOOKABLE; item 11) */
   notBookable: boolean;
+  /** an emergency search that covered both emergency days found no time (FD-136 (a)) */
+  noTimeLeft: boolean;
   /** set by fail(): the error's class and a reason code, for the turn's log line */
   failure: { err_class: string; reason: FailReason } | null;
 }
@@ -673,8 +676,23 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     /** the labels of this turn's latest find_slots that offered a time, in its order */
     let offers: string[] = [];
 
+    /**
+     * FD-136 (a): an emergency find_slots that answered no time, over both emergency days (spec §6.7's "none left"). The
+     * waitlist add runs in code, once a turn, through the catalog: dry under draft, refused for a patient who is not
+     * verified. Its answer is traced and never shown to the model. The front-office hand-off follows the reply.
+     */
+    let waitlisted = false;
+    const waitlistInCode = async (): Promise<void> => {
+      t.noTimeLeft = true;
+      if (waitlisted) return;
+      waitlisted = true;
+      const dry = policy === 'draft';
+      const added = await act(t, 'add_to_waitlist', { type: 'emergency' }, { via: at.via, dryRun: dry });
+      if (added.ok && dry) proposals.push({ name: 'add_to_waitlist', input: { type: 'emergency' }, label: null });
+    };
+
     /** Rule 6: a pick of the last offer books it, in code, when the scenario completes with book_slot. */
-    const completeInCode = async (): Promise<LoopResult | null> => {
+    const completeInCode = async (roundText: string | null): Promise<LoopResult | 'refused' | null> => {
       if (scenario?.completes_with !== 'book_slot' || succeeded.has('book_slot')) return null;
       const fresh = getConversation(deps.db, t.c.id) ?? t.c;
       const tier = fresh.identity;
@@ -691,7 +709,14 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       completionTriedAs = tier;
       t.trace.add('completion', { action: 'book_slot', picked: true });
       const r = await act(t, 'book_slot', { slot_id: slot }, { via: at.via, dryRun: policy === 'draft' });
-      if (!r.ok) return null;
+      if (!r.ok) {
+        // FD-136 (b): the refusal goes to the model as any tool call's does, and the round's text is never sent. The
+        // loop takes one more round, which is the final one without tools when the tool rounds are used up.
+        const id = `completion_${scratch.length}`;
+        scratch.push({ role: 'assistant', content: roundText, tool_calls: [{ id, name: 'book_slot', arguments: JSON.stringify({ slot_id: slot }) }] });
+        scratch.push({ role: 'tool', tool_call_id: id, content: JSON.stringify({ ok: false, error: r.error, hint: r.hint }) });
+        return 'refused';
+      }
       succeeded.add('book_slot');
       const label = labelOf(r);
       if (policy === 'draft') proposals.push({ name: 'book_slot', input: { slot_id: slot }, label });
@@ -726,21 +751,30 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
           // Reads run for real on a real turn under every policy (FD-29's dry-run rule); writes run dry under draft.
           const r = await act(t, call.name, args, { via: at.via, dryRun: policy === 'draft' && write });
           if (r.ok && COMPLETING.has(call.name)) succeeded.add(call.name);
+          let noneLeft = false;
           if (r.ok && call.name === 'find_slots') {
             const labels = offeredLabels(r.value);
             if (labels.length > 0) offers = labels;
+            else noneLeft = scenario?.key === SCREENING_SCENARIO && searchedBothEmergencyDays(deps, args);
           }
+          if (noneLeft) await waitlistInCode();
           if (r.ok && policy === 'draft' && write && def) {
             proposals.push({ name: call.name, input: def.input.parse(args), label: labelOf(r) });
           }
-          scratch.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(r.ok ? { ok: true, value: r.value } : { ok: false, error: r.error, hint: r.hint }) });
+          scratch.push({
+            role: 'tool',
+            tool_call_id: call.id,
+            content: JSON.stringify(r.ok ? { ok: true, value: r.value, ...(noneLeft ? { hint: NONE_LEFT } : {}) } : { ok: false, error: r.error, hint: r.hint }),
+          });
           if (r.ok && r.say !== undefined) return { text: r.say, source: 'say', proposals, completed: succeeded.size > 0 };
         }
-        const done = await completeInCode();
-        if (done) return done;
+        // The round's own text is already in the scratch with its tool calls.
+        const done = await completeInCode(null);
+        if (done && done !== 'refused') return done;
         continue;
       }
-      const done = await completeInCode();
+      const done = await completeInCode(res.content);
+      if (done === 'refused') continue;
       if (done) return done;
       const text = res.content?.trim() ?? '';
       if (text) return { text, source: 'model', proposals, completed: succeeded.size > 0 };
@@ -1050,10 +1084,13 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     // Item 11 (PM consult 48, consultant consult 9): in the emergency scenario, a booking the practice system refused
     // goes to the front office in code, at the scenario's priority, once the reply is settled: the last word on the
     // team and the priority. The model's own hand-off, if it made one, stands before it. Other scenarios leave it to the
-    // model, under NOT_BOOKABLE's hint.
-    const notBookableHandOff = async (): Promise<void> => {
-      if (scenario?.key !== SCREENING_SCENARIO || !t.notBookable) return;
-      await handOff(t, { team: FRONT_OFFICE, priority, summary: HANDOFF_NOTES.not_bookable, pause: false, message: null, via: at.via });
+    // model, under NOT_BOOKABLE's hint. FD-136 (a): so does an emergency search that found no time left. One code
+    // hand-off a turn: item 11's wins when both would run.
+    const codeHandOff = async (): Promise<void> => {
+      if (scenario?.key !== SCREENING_SCENARIO) return;
+      const summary = t.notBookable ? HANDOFF_NOTES.not_bookable : t.noTimeLeft ? HANDOFF_NOTES.no_time_left : null;
+      if (summary === null) return;
+      await handOff(t, { team: FRONT_OFFICE, priority, summary, pause: false, message: null, via: at.via });
     };
     const given = t.history;
     const loop = await toolLoop(t, at, cls, policy, lang);
@@ -1062,7 +1099,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       await handOff(t, { team, priority, summary: HANDOFF_NOTES.blocked_reply, pause: true, message: 'blocked_reply', via: 'blocked_reply' });
       await deliver(t, fixedMessage('blocked_reply', lang, { humanName: t.humanName }, wordingOf(t)), { reply: true });
       t.outcome = t.dropped ? 'skipped' : 'blocked';
-      await notBookableHandOff();
+      await codeHandOff();
       return;
     }
 
@@ -1085,12 +1122,12 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       await handOff(t, { team, priority, summary: note, pause: false, message: 'draft_ack', via: at.via });
       await deliver(t, fixedText('draft_ack', lang), { reply: true, greet: true });
       t.outcome = t.dropped ? 'skipped' : 'drafted';
-      await notBookableHandOff();
+      await codeHandOff();
       return;
     }
 
     await settleReply(t, await deliver(t, loop.text, { reply: true, greet: true }));
-    await notBookableHandOff();
+    await codeHandOff();
   }
 
   /** A reply's outcome once sent (rule 8, and the reply cap's hand-off). */
@@ -1153,6 +1190,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       dropped: false,
       acknowledged: false,
       notBookable: false,
+      noTimeLeft: false,
       failure: null,
     };
   }
@@ -1257,6 +1295,14 @@ function labelOf(r: ActionResult): string | null {
   const v = r.value as { booked?: { label?: unknown }; moved?: { label?: unknown } };
   const label = v.booked?.label ?? v.moved?.label;
   return typeof label === 'string' ? label : null;
+}
+
+/** An emergency search whose dates cover both of `emergencyDays`: `from` absent or on or before the first, `to` absent or on or after the last. */
+function searchedBothEmergencyDays(deps: AppDeps, args: unknown): boolean {
+  const { type, from, to } = args as { type?: string; from?: string; to?: string };
+  if (type !== 'emergency') return false;
+  const days = emergencyDays(localParts(now(), PRACTICE_TIME_ZONE).date, getPracticeProfile(deps.db, deps.log));
+  return (from === undefined || from <= days[0]!) && (to === undefined || to >= days.at(-1)!);
 }
 
 /** A find_slots answer's offered labels, in its order. */

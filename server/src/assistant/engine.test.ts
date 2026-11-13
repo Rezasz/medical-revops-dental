@@ -14,7 +14,7 @@ import { sendThroughGate } from '../gate/gate.js';
 import { isOptedOut, optOutHandler } from '../gate/optOut.js';
 import { approveDraft, discardDraft, type InboxActor } from '../inbox/actions.js';
 import { parseSettingsKey } from '../integrations/crypto.js';
-import type { Appointment, Patient } from '../integrations/contracts/pms.js';
+import type { Appointment, Patient, ScheduleBlock, WaitlistEntry } from '../integrations/contracts/pms.js';
 import { realNowMs, setClockForTests } from '../lib/clock.js';
 import { addDays } from '../lib/time.js';
 import { dentrixModule } from '../mocks/dentrix/module.js';
@@ -3227,6 +3227,212 @@ describe('assistant engine: the screening', () => {
     expect(notesOf(r, id)).toEqual([]);
     expect(t.outcome).toBe('replied');
   });
+
+  // FD-136 (a), spec §6.7's "none left" route (PM consult 51, consultant consult 10): an emergency search that covered
+  // both emergency days and found nothing waitlists the patient and hands them to the front office, in code.
+  const NONE_LEFT_TEXT =
+    'No emergency or same-day time is left. Do not look for or offer other times. Tell them we want to get them seen as quickly as possible, and that the front office will contact them.';
+  const NO_TIME_LEFT_NOTE = 'Emergency visit not booked: no emergency or same-day time was left. Please contact them to find a time.';
+  const NEXT_DAY = addDays(TODAY, 1);
+  /** Dentrix has no schedule on these days, so no emergency or same-day time is left on them. */
+  function noTimeOn(r: Rig, dates: string[]): void {
+    const gone = r.mocks.store.list<ScheduleBlock>('block').filter((b) => dates.includes(b.date));
+    expect(gone.length).toBeGreaterThan(0);
+    for (const b of gone) r.mocks.store.remove('block', b.id);
+  }
+  /** The tool results the model was given in a request, as sent. */
+  const toolResultsIn = (req: ChatRequest): string[] => req.messages.flatMap((m) => (m.role === 'tool' ? [m.content] : []));
+  const waitlistOf = (r: Rig, patientId: string): WaitlistEntry[] => r.mocks.store.list<WaitlistEntry>('waitlist').filter((w) => w.patient_id === patientId);
+  const actionNames = (t: TurnResult): string[] => t.steps.filter((s) => s.kind === 'action').map((s) => (s.detail as { name: string }).name);
+  const emergencyEntries = (r: Rig, patientId: string): WaitlistEntry[] => waitlistOf(r, patientId).filter((w) => w.emergency);
+  const noTimeNotes = (r: Rig, id: number): string[] => notes(r, id).filter((n) => n === NO_TIME_LEFT_NOTE);
+
+  it('an emergency with no time left is waitlisted at emergency priority and handed to the front office, once', async () => {
+    const r = await screeningRig();
+    const p = patient(r);
+    const id = await opened(r, p.phone!);
+    expect(row(r, id).identity).toBe('verified');
+    expect(emergencyEntries(r, p.id)).toEqual([]);
+    noTimeOn(r, [TODAY, NEXT_DAY]);
+    const REPLY = 'We want to get you seen as quickly as possible, and the front office will contact you.';
+    const model = scripted({ classify: PLACED, loop: [() => call('find_slots', { type: 'emergency' }), () => call('find_slots', { type: 'emergency' }), () => say(REPLY)] });
+    r.deps.chatModel = model;
+    writes(r, p.phone!, 'No');
+    const t = await turn(r, id);
+    const loopRequests = calls(model, 'loop');
+    expect(loopRequests).toHaveLength(3);
+    // What the model saw: the empty answer with the hint, word for word; never the waitlist's answer.
+    expect(toolResultsIn(loopRequests[1]!)).toEqual([JSON.stringify({ ok: true, value: { options: [] }, hint: NONE_LEFT_TEXT })]);
+    expect(toolResultsIn(loopRequests[2]!)).toEqual([
+      JSON.stringify({ ok: true, value: { options: [] }, hint: NONE_LEFT_TEXT }),
+      JSON.stringify({ ok: true, value: { options: [] }, hint: NONE_LEFT_TEXT }),
+    ]);
+    expect(JSON.stringify(loopRequests[2]!.messages)).not.toContain('waitlist');
+    // Once: two searches that found nothing, one waitlist add.
+    expect(actionNames(t)).toEqual(['find_slots', 'add_to_waitlist', 'find_slots', 'hand_off']);
+    const mine = emergencyEntries(r, p.id);
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({ appointment_type: 'emergency', emergency: true });
+    const add = t.steps.filter((s) => s.kind === 'action').find((s) => (s.detail as { name: string }).name === 'add_to_waitlist')?.detail as { result: { ok: boolean; value: unknown } } | undefined;
+    expect(add).toMatchObject({ result: { ok: true, value: { waitlisted: { entry_id: mine[0]!.id } } } });
+    // The hand-off: front office, at the scenario's high, with the note and no pause, after the reply.
+    expect(handoffs(r, id)).toEqual([{ team: 'front_office', via: 'emergency_broken_tooth' }]);
+    expect(teamOf(r, id)).toBe('front_office');
+    expect(row(r, id)).toMatchObject({ priority: 'high', assistant: 'on' });
+    expect(noTimeNotes(r, id)).toHaveLength(1);
+    expect(t.steps.filter((s) => s.kind === 'handoff').map((s) => s.detail)).toEqual([
+      { team: 'front_office', priority: 'high', paused: false, message: null, via: 'emergency_broken_tooth' },
+    ]);
+    expect(t.outcome).toBe('replied');
+    expect(sentTo(r, p.phone!).at(-1)).toBe(REPLY);
+    expect(listEvents(r.db, id).filter((e) => e.type === 'visit_booked')).toEqual([]);
+  });
+
+  it('an unverified patient with no time left is handed off, and nothing is waitlisted', async () => {
+    const r = await screeningRig();
+    // A shared family number: the thread is unverified.
+    const shared = r.db.prepare('SELECT phone FROM crm_patients WHERE phone IS NOT NULL GROUP BY phone HAVING COUNT(*) >= 2 ORDER BY phone LIMIT 1').pluck().get() as string;
+    const id = await opened(r, shared);
+    expect(row(r, id).identity).toBe('unverified');
+    const waitlistBefore = r.mocks.store.list<WaitlistEntry>('waitlist').length;
+    noTimeOn(r, [TODAY, NEXT_DAY]);
+    const REPLY = 'We want to get you seen as quickly as possible, and the front office will contact you.';
+    const model = scripted({ classify: PLACED, loop: [() => call('find_slots', { type: 'emergency' }), () => say(REPLY)] });
+    r.deps.chatModel = model;
+    writes(r, shared, 'No');
+    const t = await turn(r, id);
+    // The catalog refused the add, the trace holds it, and the model was never shown it.
+    const add = t.steps.filter((s) => s.kind === 'action').find((s) => (s.detail as { name: string }).name === 'add_to_waitlist')?.detail as { result: { ok: boolean; error?: string } } | undefined;
+    expect(add).toMatchObject({ result: { ok: false, error: 'needs_dob' } });
+    expect(toolResultsIn(calls(model, 'loop')[1]!)).toEqual([JSON.stringify({ ok: true, value: { options: [] }, hint: NONE_LEFT_TEXT })]);
+    expect(r.mocks.store.list<WaitlistEntry>('waitlist')).toHaveLength(waitlistBefore);
+    expect(handoffs(r, id)).toEqual([{ team: 'front_office', via: 'emergency_broken_tooth' }]);
+    expect(row(r, id)).toMatchObject({ priority: 'high', assistant: 'on' });
+    expect(noTimeNotes(r, id)).toHaveLength(1);
+    expect(t.outcome).toBe('replied');
+    expect(sentTo(r, shared).at(-1)).toBe(REPLY);
+  });
+
+  it('outside the emergency scenario, a find_slots with no options changes nothing', async () => {
+    const r = await screeningRig();
+    const p = patient(r);
+    noTimeOn(r, [TODAY, NEXT_DAY]);
+    const model = scripted({ classify: { scenario_key: 'book_visit' }, loop: [() => call('find_slots', { type: 'emergency' }), () => say('I am sorry, nothing is open.')] });
+    r.deps.chatModel = model;
+    const id = writes(r, p.phone!, 'Can I book a visit?');
+    const t = await turn(r, id);
+    expect(toolResultsIn(calls(model, 'loop')[1]!)).toEqual([JSON.stringify({ ok: true, value: { options: [] } })]);
+    expect(actionNames(t)).toEqual(['find_slots']);
+    expect(emergencyEntries(r, p.id)).toEqual([]);
+    expect(handoffs(r, id)).toEqual([]);
+    expect(noTimeNotes(r, id)).toEqual([]);
+    expect(t.outcome).toBe('replied');
+  });
+
+  it('an emergency search narrowed to today that finds nothing changes nothing in code', async () => {
+    const r = await screeningRig();
+    const p = patient(r);
+    const id = await opened(r, p.phone!);
+    // Today has no time; the next open day's reserve is free, and a model that passes `to` = today never sees it.
+    noTimeOn(r, [TODAY]);
+    const model = scripted({ classify: PLACED, loop: [() => call('find_slots', { type: 'emergency', to: TODAY }), () => say('Nothing is left today.')] });
+    r.deps.chatModel = model;
+    writes(r, p.phone!, 'No, can you see me today?');
+    const t = await turn(r, id);
+    expect(toolResultsIn(calls(model, 'loop')[1]!)).toEqual([JSON.stringify({ ok: true, value: { options: [] } })]);
+    for (const req of model.requests) expect(JSON.stringify(req.messages)).not.toContain('No emergency or same-day time is left');
+    expect(actionNames(t)).toEqual(['find_slots']);
+    expect(emergencyEntries(r, p.id)).toEqual([]);
+    expect(handoffs(r, id)).toEqual([]);
+    expect(noTimeNotes(r, id)).toEqual([]);
+    expect(t.outcome).toBe('replied');
+  });
+
+  it('a search that starts on the next open day, or that fails, is not "none left"; one with both days in its dates is', async () => {
+    const r = await screeningRig();
+    const p = patient(r);
+    const id = await opened(r, p.phone!);
+    noTimeOn(r, [TODAY, NEXT_DAY]);
+    const model = scripted({
+      classify: PLACED,
+      loop: [
+        () => call('find_slots', { type: 'emergency', from: NEXT_DAY }),
+        () => call('find_slots', { type: 'emergency', from: NEXT_DAY, to: TODAY }),
+        () => call('find_slots', { type: 'emergency', from: TODAY, to: NEXT_DAY }),
+        () => say('The front office will contact you.'),
+      ],
+    });
+    r.deps.chatModel = model;
+    writes(r, p.phone!, 'No');
+    const t = await turn(r, id);
+    const results = toolResultsIn(calls(model, 'loop')[3]!);
+    expect(results).toEqual([
+      JSON.stringify({ ok: true, value: { options: [] } }),
+      expect.stringContaining('"ok":false'),
+      JSON.stringify({ ok: true, value: { options: [] }, hint: NONE_LEFT_TEXT }),
+    ]);
+    expect(actionNames(t)).toEqual(['find_slots', 'find_slots', 'find_slots', 'add_to_waitlist', 'hand_off']);
+    expect(emergencyEntries(r, p.id)).toHaveLength(1);
+    expect(noTimeNotes(r, id)).toHaveLength(1);
+  });
+
+  it('under a draft policy, none left runs the waitlist add dry, proposes it, and still hands off', async () => {
+    const r = await screeningRig();
+    upsertScenario(r.db, ScenarioInput.parse({ ...SCREENING, policy: 'draft' }));
+    const p = patient(r);
+    noTimeOn(r, [TODAY, NEXT_DAY]);
+    r.deps.chatModel = scripted({ classify: PLACED, loop: [() => call('find_slots', { type: 'emergency' }), () => say('We will find you a time.')] });
+    const id = writes(r, p.phone!, 'I broke a tooth');
+    const t = await turn(r, id);
+    expect(t.outcome).toBe('drafted');
+    const add = t.steps.filter((s) => s.kind === 'action').find((s) => (s.detail as { name: string }).name === 'add_to_waitlist')?.detail as { dry_run: boolean; result: { ok: boolean } } | undefined;
+    expect(add).toMatchObject({ dry_run: true, result: { ok: true } });
+    expect(emergencyEntries(r, p.id)).toEqual([]);
+    expect(r.db.prepare('SELECT name FROM draft_actions ORDER BY seq').pluck().all()).toEqual(['add_to_waitlist']);
+    expect(noTimeNotes(r, id)).toHaveLength(1);
+    expect(row(r, id)).toMatchObject({ priority: 'high', assistant: 'on' });
+  });
+
+  it("item 11's hand-off is the turn's only code hand-off when both would run", async () => {
+    const r = await screeningRig();
+    const p = patient(r);
+    const id = await opened(r, p.phone!);
+    noTimeOn(r, [TODAY, NEXT_DAY]);
+    r.deps.chatModel = scripted({
+      classify: PLACED,
+      loop: [
+        () => call('find_slots', { type: 'emergency' }),
+        () => {
+          // The mirror turns the record inactive: the next search is refused as a record Dentrix will not book (D2).
+          r.db.prepare("UPDATE crm_patients SET status = 'inactive' WHERE id = ?").run(p.id);
+          return call('find_slots', { type: 'emergency' });
+        },
+        () => say('A team member will help you book shortly.'),
+      ],
+    });
+    writes(r, p.phone!, 'No');
+    const t = await turn(r, id);
+    expect(actionNames(t)).toEqual(['find_slots', 'add_to_waitlist', 'find_slots', 'hand_off']);
+    expect(handoffs(r, id)).toEqual([{ team: 'front_office', via: 'emergency_broken_tooth' }]);
+    expect(notesOf(r, id)).toHaveLength(1);
+    expect(noTimeNotes(r, id)).toEqual([]);
+    expect(t.outcome).toBe('replied');
+  });
+
+  it('a later turn that finds nothing again hands off again, and adds no second waitlist entry', async () => {
+    const r = await screeningRig();
+    const p = patient(r);
+    const id = await opened(r, p.phone!);
+    noTimeOn(r, [TODAY, NEXT_DAY]);
+    for (const text of ['No', 'Is anything open yet?']) {
+      r.deps.chatModel = scripted({ classify: PLACED, loop: [() => call('find_slots', { type: 'emergency' }), () => say('The front office will contact you.')] });
+      writes(r, p.phone!, text);
+      const t = await turn(r, id);
+      expect(actionNames(t), text).toEqual(['find_slots', 'add_to_waitlist', 'hand_off']);
+    }
+    expect(emergencyEntries(r, p.id)).toHaveLength(1);
+    expect(noTimeNotes(r, id)).toHaveLength(2);
+  });
 });
 
 // FD-64's follow-ups F2 and F3, and its 911 exemption: a turn on a voice thread with a live agent call, spoken
@@ -3507,5 +3713,136 @@ describe('assistant engine on a call', () => {
     expect(actionSteps(t2).filter((a) => a.name === 'book_slot' && a.result?.ok === true)).toEqual([]);
     expect(listEvents(r.db, id).filter((e) => e.type === 'visit_booked')).toEqual([]);
     expect(visits()).toEqual(before);
+  });
+});
+
+// FD-136 (b) (PM consult 51): rule 6's booking in code, when refused, joins the turn's scratch as any tool call does, and
+// the model answers it. That round's own text never goes out.
+describe('assistant engine: a refused completion', () => {
+  const ROUND_TEXT = "Great choice, you're all set for that time!";
+  const NOT_BOOKABLE_HINT =
+    'The practice system would not book this for this patient. Do not offer or book other times, do not say why, and never say a time was taken. Say a team member will help them book, and hand off to the front office.';
+  const CONFLICT_HINT = 'That time was just taken. Apologise and offer new times with find_slots.';
+
+  /** The patient asks for a cleaning and is offered times; the options, as the model listed them. */
+  async function offeredTimes(r: Rig, phone: string): Promise<{ id: number; offered: { slot_id: string; label: string }[] }> {
+    let offered: { slot_id: string; label: string }[] = [];
+    r.deps.chatModel = scripted({
+      classify: { scenario_key: 'book_visit' },
+      loop: [
+        () => call('find_slots', { type: 'prophy' }),
+        (req) => {
+          offered = optionsIn(req);
+          return say(`Options: ${offered.map((o, i) => `${i + 1}) ${o.label}`).join(' ')}`);
+        },
+      ],
+    });
+    const id = writes(r, phone, 'I need a cleaning');
+    await turn(r, id);
+    expect(offered.length).toBeGreaterThan(1);
+    return { id, offered };
+  }
+  const bookings = (r: Rig, patientId: string): Appointment[] => r.mocks.store.list<Appointment>('appointment').filter((a) => a.patient_id === patientId && a.booked_by === 'assistant');
+
+  it("a refused completion reaches the model, and the refused round's text never goes out", async () => {
+    const r = await rig();
+    const p = patient(r);
+    const { id, offered } = await offeredTimes(r, p.phone!);
+    // Dentrix's record turns inactive after the offer (the mirror still reads active): book_slot is refused as NOT_BOOKABLE.
+    const record = r.mocks.store.get<Patient>('patient', p.id) as Patient;
+    r.mocks.store.put('patient', p.id, { ...record, status: 'inactive' });
+    const HANDED = 'A team member will help you book shortly.';
+    const model = scripted({
+      classify: { scenario_key: 'book_visit' },
+      loop: [
+        () => say(ROUND_TEXT),
+        () => call('hand_off', { team: 'front_office', summary: 'Could not book the visit.', priority: 'normal' }),
+        () => say(HANDED),
+      ],
+    });
+    r.deps.chatModel = model;
+    writes(r, p.phone!, '2');
+    const t = await turn(r, id);
+    const loop = calls(model, 'loop');
+    expect(loop).toHaveLength(3);
+    // The scratch the model saw after the refusal: the round's text with the book_slot call, then its refusal.
+    const scratch = loop[1]!.messages.slice(-2);
+    expect(scratch).toEqual([
+      { role: 'assistant', content: ROUND_TEXT, tool_calls: [{ id: expect.any(String), name: 'book_slot', arguments: JSON.stringify({ slot_id: offered[1]!.slot_id }) }] },
+      { role: 'tool', tool_call_id: expect.any(String), content: JSON.stringify({ ok: false, error: 'not_allowed', hint: NOT_BOOKABLE_HINT }) },
+    ]);
+    expect((scratch[1] as { tool_call_id: string }).tool_call_id).toBe((scratch[0] as { tool_calls: { id: string }[] }).tool_calls[0]!.id);
+    // The model handed off, and only its final text went out.
+    expect(handoffs(r, id)).toEqual([{ team: 'front_office', via: 'book_visit' }]);
+    expect(teamOf(r, id)).toBe('front_office');
+    expect(t.outcome).toBe('replied');
+    expect(sentTo(r, p.phone!).at(-1)).toBe(HANDED);
+    expect(sentTo(r, p.phone!).filter((b) => b.includes(ROUND_TEXT))).toEqual([]);
+    expect(bookings(r, p.id)).toEqual([]);
+    // Rule 6 tried once: the model's later rounds do not book again.
+    expect(t.steps.filter((s) => s.kind === 'completion')).toHaveLength(1);
+    expect(t.steps.filter((s) => s.kind === 'action').map((s) => (s.detail as { name: string }).name)).toEqual(['book_slot', 'hand_off']);
+  });
+
+  it('a conflict on the completion reaches the model, which offers another time', async () => {
+    const r = await rig();
+    const a = patient(r, 0);
+    const b = patient(r, 1);
+    const first = await offeredTimes(r, a.phone!);
+    const second = await offeredTimes(r, b.phone!);
+    // Both were offered the same first time; the second patient takes it.
+    expect(second.offered[0]!.label).toBe(first.offered[0]!.label);
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'book_visit' }, loop: [() => say('Great choice, see you then!')] });
+    writes(r, b.phone!, '1');
+    await turn(r, second.id);
+    expect(bookings(r, b.id)).toHaveLength(1);
+
+    const NEW_TIME = 'Sorry, that time was just taken. How about';
+    const model = scripted({
+      classify: { scenario_key: 'book_visit' },
+      loop: [
+        () => say(ROUND_TEXT),
+        () => call('find_slots', { type: 'prophy', exclude_slot_ids: [first.offered[0]!.slot_id] }),
+        (req) => say(`${NEW_TIME} ${optionsIn(req)[0]!.label}?`),
+      ],
+    });
+    r.deps.chatModel = model;
+    writes(r, a.phone!, '1');
+    const t = await turn(r, first.id);
+    const loop = calls(model, 'loop');
+    expect(loop).toHaveLength(3);
+    expect(loop[1]!.messages.slice(-2)).toEqual([
+      { role: 'assistant', content: ROUND_TEXT, tool_calls: [{ id: expect.any(String), name: 'book_slot', arguments: JSON.stringify({ slot_id: first.offered[0]!.slot_id }) }] },
+      { role: 'tool', tool_call_id: expect.any(String), content: JSON.stringify({ ok: false, error: 'conflict', hint: CONFLICT_HINT }) },
+    ]);
+    expect(t.outcome).toBe('replied');
+    const said = sentTo(r, a.phone!).at(-1)!;
+    expect(said.startsWith(NEW_TIME)).toBe(true);
+    expect(sentTo(r, a.phone!).filter((x) => x.includes(ROUND_TEXT))).toEqual([]);
+    expect(bookings(r, a.id)).toEqual([]);
+    expect(handoffs(r, first.id)).toEqual([]);
+  });
+
+  it('a refusal in a tool round is answered too, with one booking try', async () => {
+    const r = await rig();
+    const p = patient(r);
+    const { id, offered } = await offeredTimes(r, p.phone!);
+    const record = r.mocks.store.get<Patient>('patient', p.id) as Patient;
+    r.mocks.store.put('patient', p.id, { ...record, status: 'inactive' });
+    const HANDED = 'A team member will help you book shortly.';
+    const model = scripted({
+      classify: { scenario_key: 'book_visit' },
+      loop: [() => call('add_note', { body: 'The patient picked a time.' }), () => say(HANDED)],
+    });
+    r.deps.chatModel = model;
+    writes(r, p.phone!, '2');
+    const t = await turn(r, id);
+    const loop = calls(model, 'loop');
+    expect(loop).toHaveLength(2);
+    const tail = loop[1]!.messages.slice(-2);
+    expect(tail[0]).toMatchObject({ role: 'assistant', tool_calls: [{ name: 'book_slot', arguments: JSON.stringify({ slot_id: offered[1]!.slot_id }) }] });
+    expect(tail[1]).toMatchObject({ role: 'tool', content: JSON.stringify({ ok: false, error: 'not_allowed', hint: NOT_BOOKABLE_HINT }) });
+    expect(sentTo(r, p.phone!).at(-1)).toBe(HANDED);
+    expect(t.steps.filter((s) => s.kind === 'completion')).toHaveLength(1);
   });
 });
