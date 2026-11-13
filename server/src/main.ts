@@ -10,6 +10,7 @@ import { parseSettingsKey } from './integrations/crypto.js';
 import { loadDemoOffset } from './practice/demoTime.js';
 import { seedInstallProfile } from './seed/atlantic.js';
 import { startBackgroundJobs, stopForShutdown, wireServices } from './services.js';
+import { seedSite } from './site/seed.js';
 import { seedWorkflows } from './workflows/store.js';
 import { WORKFLOW_SEEDS } from './workflows/seeds.js';
 
@@ -21,6 +22,7 @@ initSettings(db, { llm_provider: env.LLM_PROVIDER, llm_model: env.LLM_MODEL });
 // A night that was playing when the last process ended did not finish (FD-48).
 markInterrupted(db);
 const seeded = seedInstallProfile(db, env.INSTALL_PROFILE);
+seedSite(db);
 // Indexes into the seed list and staff ids only: never a name or a number in the log.
 if (seeded.skipped.length > 0) log.warn({ skipped: seeded.skipped }, 'seed_skipped');
 // Each absent seed once, never over an edit; an invalid one is skipped with its key and its issues' codes (FD-44).

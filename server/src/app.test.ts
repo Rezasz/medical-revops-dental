@@ -20,10 +20,12 @@ describe('app shell', () => {
     const admin = authCookie(t.app, t.db, { role: 'admin' });
     for (const route of API_ROUTES) {
       const [method, url] = route.split(' ') as [string, string];
+      // The website's public API answers on the site's host only (FD-67).
+      const host = url.startsWith('/api/public/') ? { host: 'site.prima.example.test' } : {};
       const res = await t.app.inject({
         method: method as 'GET',
         url: url.replace(':id', '1').replace(':category', 'offplan'),
-        headers: { cookie: admin, 'content-type': 'application/json' },
+        headers: { cookie: admin, 'content-type': 'application/json', ...host },
         payload: method === 'GET' ? undefined : '{}',
       });
       expect(res.statusCode, route).not.toBe(404);

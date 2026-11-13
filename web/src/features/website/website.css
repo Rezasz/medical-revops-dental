@@ -1,0 +1,388 @@
+/* The Website page (plan FD-67). Colours and type come from the tokens in styles.css and nothing else, so light and dark
+   follow the theme. Phones (below 768px) get the tiles two by two, the pages list full width and each page's preview in
+   a sheet; from 768px the list and the preview sit side by side. Under prefers-reduced-motion nothing moves. */
+
+.website {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ───────── the header ───────── */
+
+.website-head {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.website-head__text {
+  min-width: 0;
+}
+.website-eyebrow {
+  margin: 0 0 6px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+  overflow-wrap: anywhere;
+}
+.website-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.website-title__grad {
+  background: var(--brand-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.website-sub {
+  margin: 8px 0 0;
+  color: var(--muted);
+  line-height: 1.45;
+  max-width: 56ch;
+}
+.website-live {
+  align-self: flex-start;
+  text-decoration: none;
+}
+
+/* ───────── the tiles ───────── */
+
+.website-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.website-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.website-tile__label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.website-tile__value {
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--text);
+}
+.website-tile--grad {
+  background: var(--brand-gradient);
+  border-color: transparent;
+}
+.website-tile--grad .website-tile__label,
+.website-tile--grad .website-tile__value {
+  color: var(--on-accent);
+}
+.website-spark {
+  display: block;
+  width: 100%;
+  height: 28px;
+  margin-top: 4px;
+  overflow: visible;
+}
+.website-spark polyline {
+  fill: none;
+  stroke: var(--accent-2);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* ───────── the tabs ───────── */
+
+.website-tabs {
+  display: flex;
+  min-width: 0;
+}
+.website-tabs .segmented {
+  flex: 1 1 auto;
+}
+
+/* ───────── the pages list ───────── */
+
+.website-pages {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.website-list,
+.website-preview {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.website-list__title {
+  margin: 0;
+  padding: 14px 16px 10px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.website-list__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.website-list__rows > li {
+  border-top: 1px solid var(--border);
+}
+.website-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  padding: 11px 14px;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease-out;
+}
+.website-row:hover {
+  background: var(--surface-2);
+}
+.website-row--on,
+.website-row--on:hover {
+  background: var(--accent-50);
+  border-left-color: var(--accent);
+}
+.website-row--phone {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  cursor: default;
+}
+.website-row--phone:hover {
+  background: transparent;
+}
+.website-row__body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+.website-row__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.website-row__name {
+  font-weight: 700;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.website-row__path {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.website-row__line {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.website-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+.website-status i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.website-status--published {
+  color: var(--success);
+}
+.website-status--draft {
+  color: var(--accent-text);
+}
+.website-status--off {
+  color: var(--muted);
+}
+
+/* ───────── the preview ───────── */
+
+.website-preview__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.website-preview__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.website-preview__title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.website-preview__bar .segmented {
+  flex: 0 1 auto;
+}
+.website-preview__bar .segmented button {
+  min-height: 34px;
+  padding: 4px 12px;
+}
+.website-browser {
+  margin: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.website-browser--mobile {
+  max-width: 392px;
+  margin-inline: auto;
+}
+.website-browser__chrome {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.website-browser__dots {
+  display: inline-flex;
+  gap: 5px;
+  flex: none;
+}
+.website-browser__dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border);
+}
+.website-browser__url {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.website-browser__box {
+  position: relative;
+  height: 640px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.website-browser__frame {
+  display: block;
+  border: 0;
+  transform-origin: 0 0;
+  transition: transform 0.2s ease-out;
+}
+
+/* In the phone's sheet: the frame takes the sheet's height, and the card's own edges go. */
+.sheet .website-preview {
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+.sheet .website-preview__bar {
+  padding: 0 0 12px;
+}
+.sheet .website-preview__title {
+  display: none;
+}
+.sheet .website-browser {
+  margin: 12px 0 0;
+}
+.sheet .website-browser__box {
+  height: 58dvh;
+}
+
+/* ───────── widths ───────── */
+
+@media (min-width: 768px) {
+  .website-head {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+  .website-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .website-tabs .segmented {
+    flex: 0 1 auto;
+  }
+  .website-pages {
+    grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  }
+}
+@media (max-width: 767.98px) {
+  .website-title {
+    font-size: 1.6rem;
+  }
+  .website-tiles {
+    gap: 8px;
+  }
+  .website-tile {
+    padding: 10px 12px;
+  }
+  .website-tile__value {
+    font-size: 1.35rem;
+  }
+  .website-tile__label {
+    font-size: 0.74rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .website-row,
+  .website-browser__frame {
+    transition: none;
+  }
+}

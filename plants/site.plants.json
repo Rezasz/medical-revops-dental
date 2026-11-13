@@ -1,0 +1,121 @@
+[
+  {
+    "id": "section-text-unescaped",
+    "file": "server/src/site/html.ts",
+    "find": "<h1>${escapeText(s.headline)}</h1>",
+    "replace": "<h1>${s.headline}</h1>",
+    "test": "server/src/site/html.test.ts"
+  },
+  {
+    "id": "escape-attr-drops-quote",
+    "file": "server/src/site/html.ts",
+    "find": "return s.replace(/[\"'&<>]/g, (c) => ENTITIES[c] as string);",
+    "replace": "return s.replace(/['&<>]/g, (c) => ENTITIES[c] as string);",
+    "test": "server/src/site/html.test.ts"
+  },
+  {
+    "id": "json-script-keeps-lt",
+    "file": "server/src/site/html.ts",
+    "find": "replace(/[<>&\\u2028\\u2029]/g",
+    "replace": "replace(/[>&\\u2028\\u2029]/g",
+    "test": "server/src/site/html.test.ts"
+  },
+  {
+    "id": "javascript-href-accepted",
+    "file": "server/src/site/html.ts",
+    "find": "  if (INTERNAL_PATH.test(href) || TEL.test(href) || MAILTO.test(href)) return href;\n",
+    "replace": "  if (INTERNAL_PATH.test(href) || TEL.test(href) || MAILTO.test(href) || /^javascript:/i.test(href)) return href;\n",
+    "test": "server/src/site/html.test.ts"
+  },
+  {
+    "id": "csp-unsafe-inline",
+    "file": "server/src/site/routes.ts",
+    "find": "\"default-src 'none'; script-src 'self'; style-src 'self';",
+    "replace": "\"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self';",
+    "test": "server/src/site/routes.test.ts"
+  },
+  {
+    "id": "site-host-serves-inbox",
+    "file": "server/src/app.ts",
+    "find": "    const allowed = host === 'both' || (onSite ? host === 'site' : host === 'app');\n",
+    "replace": "    const allowed = host === 'both' || onSite || host === 'app';\n",
+    "test": "server/src/site/host.test.ts"
+  },
+  {
+    "id": "app-host-serves-home",
+    "file": "server/src/site/host.ts",
+    "find": "  return requestHost(raw) === siteHost;\n",
+    "replace": "  return requestHost(raw)?.endsWith(siteHost.slice(siteHost.indexOf('.') + 1)) ?? false;\n",
+    "test": "server/src/site/routes.test.ts"
+  },
+  {
+    "id": "chat-token-mac-unchecked",
+    "file": "server/src/site/chat.ts",
+    "find": "  if (got.length !== want.length || !timingSafeEqual(got, want)) return null;\n",
+    "replace": "",
+    "test": "server/src/site/chat.test.ts"
+  },
+  {
+    "id": "poll-returns-notes",
+    "file": "server/src/site/chat.ts",
+    "find": "       WHERE conversation_id = ? AND kind = 'message' AND id > ?\n",
+    "replace": "       WHERE conversation_id = ? AND id > ?\n",
+    "test": "server/src/site/chat.test.ts"
+  },
+  {
+    "id": "poll-names-staff",
+    "file": "server/src/site/chat.ts",
+    "find": "r.author_kind === 'assistant' ? 'assistant' : 'team',",
+    "replace": "r.author_kind === 'assistant' ? 'assistant' : r.author_kind,",
+    "test": "server/src/site/chat.test.ts"
+  },
+  {
+    "id": "beacon-stores-ip",
+    "file": "server/src/site/store.ts",
+    "find": "    const mark = markOf(daySalt(db, day), `${ip}\\n${ua}`);\n",
+    "replace": "    const mark = Buffer.from(`${ip}\\n${ua}`);\n",
+    "test": "server/src/site/store.test.ts"
+  },
+  {
+    "id": "chat-token-limit-removed",
+    "file": "server/src/site/chat.ts",
+    "find": "since(60_000) >= CHAT_PER_MINUTE || ",
+    "replace": "",
+    "test": "server/src/site/chat.test.ts"
+  },
+  {
+    "id": "preview-csp-without-sandbox",
+    "file": "server/src/site/staffRoutes.ts",
+    "find": "export const PREVIEW_CSP = \"sandbox; default-src 'none';",
+    "replace": "export const PREVIEW_CSP = \"default-src 'none';",
+    "test": "server/src/site/staffRoutes.test.ts"
+  },
+  {
+    "id": "chat-ip-cap-removed",
+    "file": "server/src/site/chat.ts",
+    "find": "        if (fromIp >= CHAT_NEW_PER_IP || all >= CHAT_NEW_PER_DAY) return { ok: false, error: 'chat_busy' };\n",
+    "replace": "        if (all >= CHAT_NEW_PER_DAY) return { ok: false, error: 'chat_busy' };\n",
+    "test": "server/src/site/chat.test.ts"
+  },
+  {
+    "id": "poll-reads-any-conversation",
+    "file": "server/src/site/chat.ts",
+    "find": "      const id = conversationOf(deps, read.address);\n      if (id === undefined) return { messages: [], typing: false };\n",
+    "replace": "      const id = conversationOf(deps, read.address) ?? (deps.db.prepare(\"SELECT max(id) FROM conversations WHERE channel = 'webchat'\").pluck().get() as number | undefined);\n      if (id === undefined || id === null) return { messages: [], typing: false };\n",
+    "test": "server/src/site/chat.test.ts"
+  },
+  {
+    "id": "chat-reissue-unbounded",
+    "file": "server/src/site/chat.ts",
+    "find": " || at.getTime() - Date.parse(seen.created_at) >= CHAT_TOKEN_TTL_MS",
+    "replace": "",
+    "test": "server/src/site/chat.test.ts"
+  },
+  {
+    "id": "site-rate-unclamped",
+    "file": "server/src/site/store.ts",
+    "find": "Math.min(1, n / of)",
+    "replace": "n / of",
+    "test": "server/src/site/store.test.ts"
+  }
+]

@@ -11,6 +11,10 @@ export const PUBLIC: readonly ApiRoute[] = [
   'POST /api/auth/agent/login',
   'POST /api/auth/logout',
   'POST /api/auth/staff/login',
+  'POST /api/public/site/view',
+  'GET /api/public/chat/config',
+  'POST /api/public/chat/messages',
+  'GET /api/public/chat/messages',
 ];
 
 /** The owner and staff admins only. Every route that was admin-only before FD-6 is here. */
@@ -197,6 +201,9 @@ export const ANY_USER: readonly ApiRoute[] = [
   'GET /api/voice/settings',
   'GET /api/calls/callback-slots',
   'POST /api/calls/callback',
+  'GET /api/site/pages',
+  'GET /api/site/stats',
+  'GET /api/site/pages/:id/preview',
   'GET /api/reviews',
   'GET /api/reviews/summary',
   'POST /api/reviews/check',

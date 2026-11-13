@@ -71,7 +71,9 @@ describe('policy', () => {
     const g = DEFAULT_ASSISTANT_SETTINGS.greetings;
     expect(greetingFor('sms', DEFAULT_ASSISTANT_SETTINGS, false)).toBe(g.text);
     expect(greetingFor('whatsapp', DEFAULT_ASSISTANT_SETTINGS, true)).toBe(`${g.text}\n${g.after_hours}`);
-    expect(greetingFor('webchat', DEFAULT_ASSISTANT_SETTINGS, false)).toBe(g.chat);
+    // FD-67 (F1): the website's chat panel shows the chat greeting and the after-hours line as page copy; no reply repeats them.
+    expect(greetingFor('webchat', DEFAULT_ASSISTANT_SETTINGS, false)).toBeNull();
+    expect(greetingFor('webchat', DEFAULT_ASSISTANT_SETTINGS, true)).toBeNull();
     expect(greetingFor('email', DEFAULT_ASSISTANT_SETTINGS, true)).toBeNull();
     expect(withGreeting('Hi', 'Sure.')).toBe('Hi\n\nSure.');
     expect(withGreeting(null, 'Sure.')).toBe('Sure.');

@@ -34,6 +34,9 @@ import { demoRoutes } from './demo.js';
 import { askRoutes } from './ask.js';
 import { voiceWebhookRoutes } from '../channels/voiceWebhook.js';
 import { callRoutes } from '../calls/routes.js';
+import { siteRoutes } from '../site/routes.js';
+import { siteChatRoutes } from '../site/chat.js';
+import { siteStaffRoutes } from '../site/staffRoutes.js';
 import { reputationRoutes } from '../reputation/routes.js';
 import { connectorWebhookRoutes } from '../connectors/webhooks.js';
 
@@ -75,6 +78,9 @@ export const ROUTE_MODULES: readonly RouteModule[] = [
   askRoutes,
   voiceWebhookRoutes,
   callRoutes,
+  siteRoutes,
+  siteChatRoutes,
+  siteStaffRoutes,
   reputationRoutes,
   connectorWebhookRoutes,
 ];

@@ -270,4 +270,20 @@ describe('the assistant trigger on a call', () => {
     t2.stop();
     second.tmp.cleanup();
   });
+
+  // FD-67: a visitor on the website is waiting in the chat panel; a short quiet period still joins a quick second line.
+  it("a webchat conversation's turn waits 1.5 s by default", async () => {
+    const runner = recorder();
+    const made = makeDeps({ assistant: runner });
+    tmp = made.tmp;
+    trigger = createAssistantTrigger(made.deps);
+    seq += 1;
+    const chat = recordInbound(made.deps.db, { channel: 'webchat', address: 'wc_AAAAAAAAAAAAAAAAAAAAAA', body: 'Do you take new patients?', provider_message_id: `wc:${seq}` });
+    trigger.onInbound(chat);
+    await vi.advanceTimersByTimeAsync(1_499);
+    expect(runner.starts).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(runner.starts).toEqual([chat.conversation.id]);
+    await trigger.idle();
+  });
 });

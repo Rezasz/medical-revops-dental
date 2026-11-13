@@ -42,6 +42,7 @@ export * from './contracts/treatment.js';
 export * from './contracts/demo.js';
 export * from './contracts/ask.js';
 export * from './contracts/calls.js';
+export * from './contracts/site.js';
 export * from './contracts/reputation.js';
 
 import { COMMON_ROUTES, type CommonApi } from './contracts/common.js';
@@ -83,6 +84,7 @@ import { TREATMENT_ROUTES, type TreatmentApi } from './contracts/treatment.js';
 import { DEMO_ROUTES, type DemoApi } from './contracts/demo.js';
 import { ASK_ROUTES, type AskApi } from './contracts/ask.js';
 import { CALLS_ROUTES, type CallsApi } from './contracts/calls.js';
+import { SITE_ROUTES, type SiteApi } from './contracts/site.js';
 import { REPUTATION_ROUTES, type ReputationApi } from './contracts/reputation.js';
 
 interface EmptyApi {}
@@ -131,6 +133,7 @@ export interface Api extends
   DemoApi,
   AskApi,
   CallsApi,
+  SiteApi,
   ReputationApi,
   EmptyApi {}
 
@@ -177,6 +180,7 @@ export const API_ROUTES = [
   ...DEMO_ROUTES,
   ...ASK_ROUTES,
   ...CALLS_ROUTES,
+  ...SITE_ROUTES,
   ...REPUTATION_ROUTES,
 ] as const satisfies readonly ApiRoute[];
 

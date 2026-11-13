@@ -214,6 +214,9 @@ describe('event text', () => {
     // FD-64 (F4): a call's start and end; the provider's call id never reads.
     expect(read('call_started', { call_id: 'call_00000001ab12cd34', direction: 'inbound' })).toBe('Call started');
     expect(read('call_ended', { call_id: 'call_00000001ab12cd34', outcome: 'missed' })).toBe('Call ended');
+    // FD-67: a website chat names the page it started on, by key.
+    expect(read('chat_started', { page: 'new_patients', trigger: null })).toBe('Chat started on new_patients');
+    expect(read('chat_started', {})).toBe('Chat started');
   });
 
   it('a hand-off is not shown: its team and assistant events read instead', () => {

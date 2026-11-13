@@ -114,6 +114,11 @@ export const EVENT_TEXT: Record<string, (e: EventRow, names: NameLookup) => stri
   // FD-64 (F4): a call on the voice thread; its id and outcome are the Calls page's.
   call_started: () => 'Call started',
   call_ended: () => 'Call ended',
+  // FD-67: the page's key, never the visitor's words.
+  chat_started: (e) => {
+    const page = str(e, 'page');
+    return page === null ? 'Chat started' : `Chat started on ${page}`;
+  },
 };
 
 export function eventText(e: EventRow, names: NameLookup): string {

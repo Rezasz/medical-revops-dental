@@ -19,6 +19,7 @@ import { TestsPage } from '../features/suites';
 import { TodayPage } from '../features/today';
 import { WorkflowsPage } from '../features/workflows';
 import { WorkflowPage } from '../features/workflows/WorkflowPage';
+import { WebsitePage } from '../features/website';
 
 export interface RouteDef {
   pattern: string;
@@ -54,6 +55,7 @@ export const ADMIN_ROUTES: RouteDef[] = [
   { pattern: '/assistant/scenarios/:key', title: 'Scenarios', back: '/assistant/scenarios', render: (p) => <ScenariosPage scenarioKey={p.key ?? ''} /> },
   { pattern: '/workflows', title: 'Workflows', render: () => <WorkflowsPage /> },
   { pattern: '/workflows/:key', title: 'Workflows', back: '/workflows', render: (p) => <WorkflowPage workflowKey={p.key ?? ''} /> },
+  { pattern: '/website', title: 'Website', render: () => <WebsitePage /> },
   { pattern: '/reputation', title: 'Reputation', render: () => <ReputationPage /> },
   { pattern: '/reputation/:tab', title: 'Reputation', render: (p) => <ReputationPage tab={p.tab ?? ''} /> },
 ];
@@ -77,6 +79,7 @@ export const STAFF_ROUTES: RouteDef[] = [
   { pattern: '/assistant/scenarios/:key', title: 'Scenarios', back: '/assistant/scenarios', render: (p) => <ScenariosPage scenarioKey={p.key ?? ''} /> },
   { pattern: '/workflows', title: 'Workflows', render: () => <WorkflowsPage /> },
   { pattern: '/workflows/:key', title: 'Workflows', back: '/workflows', render: (p) => <WorkflowPage workflowKey={p.key ?? ''} /> },
+  { pattern: '/website', title: 'Website', render: () => <WebsitePage /> },
   { pattern: '/reputation', title: 'Reputation', render: () => <ReputationPage /> },
   { pattern: '/reputation/:tab', title: 'Reputation', render: (p) => <ReputationPage tab={p.tab ?? ''} /> },
 ];

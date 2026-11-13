@@ -15,6 +15,7 @@ import { createMockEmailProvider } from './mockEmail.js';
 import { CHANNEL_SEND_TIMEOUT_MS, createMockSmsProvider, type MockProviderOptions } from './mockSms.js';
 import type { ChannelProvider, VoiceControl } from './types.js';
 import { createMockVoiceControl, createMockVoiceProvider } from './voice.js';
+import { createWebchatProvider } from './webchat.js';
 import { createWhatsAppProvider } from './whatsapp.js';
 
 export interface ChannelRegistry {
@@ -79,6 +80,8 @@ function adapters(
     mock_voice: voiceAdapter(deps.log),
     // No URL, sender or key: the business session linked by QR is the account.
     whatsapp_business: { channel: 'whatsapp', create: (i) => createWhatsAppProvider(deps, i.integrationId) },
+    // FD-67: local; the widget polls for the thread's messages.
+    webchat: { channel: 'webchat', create: (i) => createWebchatProvider(i) },
   };
 }
 

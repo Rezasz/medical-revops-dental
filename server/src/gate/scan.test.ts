@@ -135,6 +135,7 @@ const PROVIDER_MODULES: readonly string[] = [
   path('channels', 'mockEmail.ts'), // createMockEmailProvider; imports postToMockProvider from mockSms
   path('channels', 'mockSms.ts'), // createMockSmsProvider, and postToMockProvider, the mock POST both mocks share
   path('channels', 'voice.ts'), // FD-64: createMockVoiceProvider (say into a call, or dial) and createMockVoiceControl (forward, hang up); imports postToMockProvider
+  path('channels', 'webchat.ts'), // FD-67: createWebchatProvider; local, returns an id and stores nothing (the widget polls)
   path('channels', 'whatsapp.ts'), // createWhatsAppProvider, over deps.waSender
 ];
 
@@ -392,7 +393,6 @@ function workflowSenders(src: Sources): string[] {
 
 /** Of those, the ones that name the voice channel. */
 const workflowDialers = (src: Sources): string[] => workflowSenders(src).filter((f) => /'voice'/.test(src.get(f) ?? ''));
-
 
 describe('the one send path', () => {
   it('the scan sees every way of sending to a number', () => {

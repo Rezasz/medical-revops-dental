@@ -23,6 +23,8 @@ import type { AppDeps, Logger } from './deps.js';
 import type { Env } from './env.js';
 import { isApiRoute, sendError } from './http.js';
 import { nowIso } from './lib/clock.js';
+import { isSiteHost, routeHostOf, siteHostConstraint, siteHostOf } from './site/host.js';
+import { sendSiteNotFound } from './site/routes.js';
 import type { SuiteRunner } from './suites/runner.js';
 import { ROUTE_MODULES } from './routes/index.js';
 import { AUDIENCES } from './workflows/audiences.js';
@@ -56,8 +58,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const { env } = deps;
   // Widen pino's Logger to Fastify's base logger so route modules take a plain FastifyInstance.
   const loggerInstance: FastifyBaseLogger = deps.log;
+  // The website's host (FD-67, D1): one predicate on the raw Host header, read by the router's constraint and the hook.
+  const siteHost = siteHostOf(env);
   const app = Fastify({
     loggerInstance,
+    constraints: { siteHost: siteHostConstraint(siteHost) },
     // Behind Traefik in production: trust exactly one proxy hop for req.ip (per-IP rate limits).
     trustProxy: env.NODE_ENV === 'production' ? (_addr: string, hop: number) => hop < 1 : false,
     bodyLimit: 1_048_576,
@@ -113,6 +118,19 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   await registerAuth(app, deps);
 
+  // Two hosts, one process (FD-67, D1). After the Origin check, so a cross-host POST is still 403 bad_origin, and after
+  // the session hooks, which only read: a held session (FD-90) is still held everywhere. On the site host only `site`
+  // and `both` routes answer; on the app host only `app` and `both`; a route on the wrong host is the API's plain 404.
+  // The host is the raw Host header's (site/host.ts): never req.hostname, which trustProxy lets X-Forwarded-Host set.
+  // Unmatched paths are the not-found handler's, which also answers by host.
+  app.addHook('onRequest', async (req, reply) => {
+    if (req.is404) return;
+    const onSite = isSiteHost(req.headers.host, siteHost);
+    const host = routeHostOf(req.routeOptions.config);
+    const allowed = host === 'both' || (onSite ? host === 'site' : host === 'app');
+    if (!allowed) return sendError(reply, 404, 'not_found');
+  });
+
   app.get('/api/health', async () => ({ ok: true as const, version: '0.1.0' }));
   for (const register of ROUTE_MODULES) await register(app, deps);
 
@@ -123,6 +141,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     await app.register(fastifyStatic, { root: webDist, wildcard: false, index: ['index.html'] });
   }
   app.setNotFoundHandler((req, reply) => {
+    // The site host never falls back to the SPA: its own 404 page (FD-67).
+    if (isSiteHost(req.headers.host, siteHost)) return sendSiteNotFound(deps, reply);
     const path = req.url.split('?')[0] ?? '';
     if (hasWeb && req.method === 'GET' && !path.startsWith('/api/') && !path.startsWith('/webhooks/')) {
       return reply.type('text/html').sendFile('index.html');

@@ -31,6 +31,10 @@ const mockSecret = blankIsUnset(z.string().min(32, 'must be at least 32 characte
 // can resolve to either family.
 const bindHost = blankIsUnset(z.string().trim().refine((v) => isIP(v) !== 0, 'must be an IPv4 or IPv6 address').default('0.0.0.0'));
 const httpUrl = z.url().refine((v) => /^https?:$/.test(new URL(v).protocol), 'must be an http or https URL');
+// FD-67: the public website's host name only, each label 1–63 lowercase letters, digits or inner hyphens; no scheme,
+// port, path, user or space. Compared with PUBLIC_URL's host in superRefine.
+const HOST_NAME = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
+const siteHost = blankIsUnset(z.string().regex(HOST_NAME, 'must be a host name only: lowercase letters, digits, dots and hyphens').optional());
 
 /** The env values the mock channels are seeded from (channels/seed.ts). */
 export const MOCK_CHANNEL_SECRETS = ['MOCK_SMS_API_KEY', 'MOCK_SMS_WEBHOOK_SECRET', 'MOCK_EMAIL_API_KEY', 'MOCK_EMAIL_WEBHOOK_SECRET'] as const;
@@ -49,6 +53,8 @@ export const envSchema = z
     /** seals the integrations store's secrets (AES-256-GCM); base64 of 32 bytes. Losing it loses every stored secret. */
     SETTINGS_KEY: settingsKey,
     PUBLIC_URL: z.url(),
+    /** FD-67: the public website's host; blank means site. + PUBLIC_URL's host (site/host.ts siteHostOf) */
+    SITE_HOST: siteHost,
     DATA_DIR: required,
     OPENAI_API_KEY: optional,
     DEEPINFRA_API_KEY: optional,
@@ -100,6 +106,10 @@ export const envSchema = z
     WEB_DIST: optional,
   })
   .superRefine((env, ctx) => {
+    // The site on the app's own host would share the staff session's origin (D1).
+    if (env.SITE_HOST !== undefined && env.SITE_HOST === new URL(env.PUBLIC_URL).hostname.toLowerCase()) {
+      ctx.addIssue({ code: 'custom', path: ['SITE_HOST'], message: "must differ from PUBLIC_URL's host" });
+    }
     const key = env.LLM_PROVIDER === 'openai' ? 'OPENAI_API_KEY' : 'DEEPINFRA_API_KEY';
     if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: `is required when LLM_PROVIDER=${env.LLM_PROVIDER}` });
     if (env.SEED_CONNECTORS === 'mocks') {

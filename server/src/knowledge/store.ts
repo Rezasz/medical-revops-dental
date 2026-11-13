@@ -187,6 +187,11 @@ export function markReviewed(db: Db, id: number): KnowledgeDoc | null {
   return view(docRow(db, id)!, now());
 }
 
+/** A document's source, or null when there is none: the routes refuse to edit or delete a 'website' one (FD-67). */
+export function docSource(db: Db, id: number): KnowledgeSource | null {
+  return (db.prepare('SELECT source FROM knowledge_docs WHERE id = ?').pluck().get(id) as KnowledgeSource | undefined) ?? null;
+}
+
 /** Deletes a document; its chunks and their index rows go with it (the cascade and the delete trigger). */
 export function deleteDoc(db: Db, id: number): boolean {
   return db.prepare('DELETE FROM knowledge_docs WHERE id = ?').run(id).changes > 0;

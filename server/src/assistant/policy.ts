@@ -116,9 +116,12 @@ export function place(c: Classification, enabled: readonly Scenario[], hints: re
   return { scenario: null, hint: null, via: NO_SCENARIO_VIA };
 }
 
-/** The greeting the conversation's first assistant message starts with, or null on a channel that has none. */
+/**
+ * The greeting the conversation's first assistant message starts with, or null on a channel that has none. Webchat has
+ * none (FD-67, F1): the chat panel already shows the chat greeting and the after-hours line as page copy.
+ */
 export function greetingFor(channel: Channel | null, settings: Pick<AssistantSettings, 'greetings'>, closed: boolean): string | null {
-  const g = channel === 'sms' || channel === 'whatsapp' ? settings.greetings.text : channel === 'webchat' ? settings.greetings.chat : null;
+  const g = channel === 'sms' || channel === 'whatsapp' ? settings.greetings.text : null;
   if (g === null) return null;
   return closed ? `${g}\n${settings.greetings.after_hours}` : g;
 }

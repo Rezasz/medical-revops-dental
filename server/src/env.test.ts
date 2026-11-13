@@ -272,6 +272,35 @@ describe('parseEnv', () => {
     }
   });
 
+  it("SITE_HOST is a host name only, never PUBLIC_URL's host; blank means site. + that host (FD-67)", () => {
+    for (const unset of [undefined, '', '  ']) {
+      const r = parseEnv({ ...valid, SITE_HOST: unset });
+      expect(r.ok ? r.env.SITE_HOST : r.problems.join('; '), `SITE_HOST=${JSON.stringify(unset)}`).toBeUndefined();
+    }
+    for (const host of ['site.qualibot.pro', 'localhost', 'www.atlantic-dental.example.com', 'a1.b2']) {
+      const r = parseEnv({ ...valid, SITE_HOST: host });
+      expect(r.ok ? r.env.SITE_HOST : r.problems.join('; '), host).toBe(host);
+    }
+    // A scheme, a port, a path, a user, a space, an upper-case letter or a stray dot: each refused, by name only.
+    for (const refused of ['https://site.qualibot.pro', 'site.qualibot.pro:8443', 'site.qualibot.pro/x', 'me@site.qualibot.pro', 'site qualibot.pro', 'Site.Qualibot.pro', '.site.qualibot.pro', 'site..qualibot.pro', 'site.qualibot.pro.', '-site.qualibot.pro', 'site_1.qualibot.pro', '[::1]', `${'a'.repeat(64)}.example.com`]) {
+      const r = parseEnv({ ...valid, SITE_HOST: refused });
+      expect(r.ok, refused).toBe(false);
+      if (r.ok) continue;
+      expect(r.problems, refused).toEqual(['SITE_HOST must be a host name only: lowercase letters, digits, dots and hyphens']);
+      expect(r.problems.join(' '), refused).not.toContain(refused);
+    }
+    // The app's own host would put the site and the staff app on one origin: refused, whatever PUBLIC_URL's case or port.
+    for (const [publicUrl, siteHost] of [
+      ['https://prima.qualibot.pro', 'prima.qualibot.pro'],
+      ['https://Prima.Qualibot.pro:8443/app', 'prima.qualibot.pro'],
+      ['http://127.0.0.1:3967', '127.0.0.1'],
+    ] as const) {
+      const r = parseEnv({ ...valid, PUBLIC_URL: publicUrl, SITE_HOST: siteHost });
+      expect(r.ok, siteHost).toBe(false);
+      if (!r.ok) expect(r.problems, siteHost).toEqual(["SITE_HOST must differ from PUBLIC_URL's host"]);
+    }
+  });
+
   it('MCP_SERVERS is no longer read', () => {
     const r = parseEnv({ ...valid, MCP_SERVERS: 'not json', MCP_TOOLS: 'search_listings' });
     expect(r.ok).toBe(true);

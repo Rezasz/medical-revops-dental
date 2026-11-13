@@ -51,7 +51,9 @@ interface Slot {
 const classOf = (err: unknown): string => (err instanceof Error ? err.constructor.name : typeof err);
 
 /** The quiet period by channel: none on a call (FD-64), where the caller is on the line waiting. */
-const defaultDebounce = (c: ConversationRow): number => (c.channel === 'voice' ? 0 : ASSISTANT_DEBOUNCE_MS);
+/** FD-67: a visitor waits in the website's chat panel, so a webchat turn starts after a short quiet period. */
+export const WEBCHAT_DEBOUNCE_MS = 1_500;
+const defaultDebounce = (c: ConversationRow): number => (c.channel === 'voice' ? 0 : c.channel === 'webchat' ? WEBCHAT_DEBOUNCE_MS : ASSISTANT_DEBOUNCE_MS);
 
 export function createAssistantTrigger(deps: AppDeps, opts: { debounceMs?: number | ((c: ConversationRow) => number) } = {}): AssistantTrigger {
   const given = opts.debounceMs;

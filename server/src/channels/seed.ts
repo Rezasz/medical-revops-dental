@@ -64,6 +64,28 @@ export function seedChannelsFromEnv(db: Db, env: Env, key: Buffer): { created: S
 }
 
 /** The WhatsApp channel, enabled, unless a WhatsApp channel row exists. True when it was created. */
+/**
+ * The website's chat channel (FD-67), every boot: added and enabled when no webchat channel exists, with no URL, sender
+ * or key. One an admin turned off stays off. True when it was added.
+ */
+export function seedWebchatChannel(db: Db): boolean {
+  if (db.prepare("SELECT 1 FROM integrations WHERE kind = 'channel' AND role = 'webchat' LIMIT 1").get()) return false;
+  const system = { kind: 'system' as const };
+  try {
+    tx(db, () => {
+      const view = createIntegration(db, { kind: 'channel', provider: 'webchat', role: 'webchat', name: 'Website chat', config: {} });
+      const target = { kind: 'integration', id: view.id };
+      recordAudit(db, { actor: system, action: 'integration.create', target, detail: { kind: view.kind, provider: view.provider } });
+      setEnabled(db, view.id, true);
+      recordAudit(db, { actor: system, action: 'integration.enable', target });
+    });
+    return true;
+  } catch (err) {
+    if (err instanceof NameTakenError) return false;
+    throw err;
+  }
+}
+
 function seedWhatsApp(db: Db): boolean {
   if (db.prepare("SELECT 1 FROM integrations WHERE kind = 'channel' AND role = 'whatsapp' LIMIT 1").get()) return false;
   const system = { kind: 'system' as const };
