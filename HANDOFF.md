@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M6: FD-132 (SEC); M3a and M4: FD-129 · manual on the real model; M5: FD-67's and FD-70's SEC reviews
-next: FD-129 · manual → consult 47 → M3a, M4 close; FD-132 → SEC review → close → M6 gate; FD-67 and FD-70 reviews → fixes (≤2) → closes
+next: FD-70 fix 1 → re-review 1 → close; FD-129 · manual → consult 47 → M3a, M4 close; FD-132 → SEC review → close → M6 gate; FD-67's review → fixes (≤2) → close
 tests: server 2423/2426 (3 todo) · e2e 20/20 · web 688/688 (2026-11-13, full gate 69)
-updated: 2026-11-13 11:46 +04
+updated: 2026-11-13 11:50 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -34,8 +34,11 @@ its review.
     reports `report-part1.md` and `report.md`). FD-67: Parts 1 and 2 `2612bfc` (11:22) and `a9ec9c8` (11:35); no
     merge, as main has not moved under its files; SEC review from 11:36 by `a1791fb24f74321c5` → `review.md`. FD-70:
     Parts 1 and 2 `43a92ba` (11:07) and `e066254` (11:29); main merged in at `b6366d6` (11:30; `docs/demo-1.md`); SEC
-    review from 11:30 by `a5d81327b862e12b8` → `review.md`. Then each: fixes (≤2) and the close, by consult 44's
-    table. At FD-70's close, if FD-67 merged first, swap the Growth lines in `nav.test.ts` (ruling 9).
+    review 1 by `a5d81327b862e12b8`: CHANGES REQUIRED at 11:48 (`review.md`; F1, the public check misses phrases
+    after a quote, multi-word plurals and spaced staff names; F2, the post claim mixes the clocks; both with ready
+    tests; plants 5 of 5). Fix 1 of 2 from 11:50, fresh `a4201df44d67de237` (`fix-1-brief.md` → `fix-1-report.md`);
+    re-review 1 resumes the reviewer (345K). Then each: fixes (≤2) and the close, by consult 44's table. At FD-70's
+    close, if FD-67 merged first, swap the Growth lines in `nav.test.ts` (ruling 9).
   - **FD-129 · manual** (M3a, M4; gp · opus · high; detached `fd129-manual` at `4c0198e`, which holds `9704e00`;
     ports 3929 and 4929, free at 11:46): from 11:46 by `ad943d8a6a1d71ba2` (`manual-brief.md` → `manual-report.md`,
     which the orchestrator saves). Real model within FD-36's ratified budgets, 120 (Part A) and 250 (Part B), through
@@ -59,8 +62,8 @@ its review.
 
 - **Merged.** Each merged task is done in Tasks, and its merge commit's body has its report and gate. Earlier merges:
   the archive's "Moved" sections.
-  - 2026-11-13, each on its close gate, which stands as that full gate (earlier: archive, "Moved 2026-11-13 11:02"):
-    FD-66 `39e7a2a` (09:14; 67), FD-133 `9ae6aa2` (10:29; 68), FD-129 `9704e00` (11:24; 69).
+  - 2026-11-13, each on its close gate, which stands as that full gate (earlier: archive, "Moved 2026-11-13 11:47"):
+    FD-129 `9704e00` (11:24; 69).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -196,7 +199,7 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-67 | Hosted website: pages, sections, public rendering, chat bubble | review | 2026-11-13 10:19 | |
 | FD-68 | Website editor with AI rewrite | todo | | |
 | FD-69 | Online booking (10-minute hold, reply YES), forms, embed, live-chat triggers | todo | | |
-| FD-70 | Mock review platforms; reputation feed with drafted replies | review | 2026-11-13 10:19 | |
+| FD-70 | Mock review platforms; reputation feed with drafted replies | fix | 2026-11-13 10:19 | |
 | FD-71 | Review requests (no gating) and platforms | todo | | |
 | FD-72 | Campaigns: SMS view and live chat | todo | | |
 | FD-73 | Mock ads; paid ads, speed-to-lead and attribution | todo | | |
@@ -224,6 +227,8 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 ## Follow-ups
 - Older open items, PM consults 33-36's routes among them: the archive's "Open in this archive" list (FD-89 and
   each file's next owner read it).
+- FD-70 review 1's minors m1-m10 (`.agents/FD-70/review.md`, "Minor findings") are for consult 47 to route. m2
+  conflicts with FD-58's pin in `engines.test.ts`, and m3 and m4 are FD-27's (homoglyphs; a guarantee phrase).
 
 ## Needs you
 - [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and

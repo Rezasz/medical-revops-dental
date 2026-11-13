@@ -122,6 +122,9 @@ From HANDOFF's Decisions. Its content is in HANDOFF's in-flight bullets for FD-1
   verify_identity on unverified calls, m1's comma read; 3 committed plants, 4 review) run side by side. The manual
   gets no code review: consult 47 judges its report on its hand-back.
 
+From HANDOFF's Merged (2026-11-13, each on its close gate, which stands as that full gate): FD-66 `39e7a2a`
+(09:14; full gate 67) and FD-133 `9ae6aa2` (10:29; full gate 68). Earlier: "Moved 2026-11-13 11:02".
+
 ## Moved 2026-11-13 11:02
 - 2026-11-13 10:58 · PM consult 45 (`.agents/PM/consult-45.md`, `consult-45-early.md`): FD-129 B1 → fix 1 (round 1 of
   2; fresh gp·opus·high from c85f0dd, no merge) builds consultant consult 8's (b) from its exact texts; re-review 1,
