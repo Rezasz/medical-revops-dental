@@ -90,6 +90,9 @@ export const envSchema = z
     /** FD-77: the mock social networks' bearer token (a missing one seeds no social connector) and the secret that signs their webhooks */
     MOCK_SOCIAL_TOKEN: blankIsUnset(z.string().trim().optional()),
     MOCK_SOCIAL_WEBHOOK_SECRET: mockSecret,
+    /** FD-73: the mock ad platforms' bearer token (a missing one seeds no ads connector) and the secret that signs their ad-lead webhooks */
+    MOCK_ADS_TOKEN: blankIsUnset(z.string().trim().optional()),
+    MOCK_ADS_WEBHOOK_SECRET: mockSecret,
     /** the mock SMS and email providers' API keys and webhook secrets (FD-15's seeded channels); required when SEED_CONNECTORS=mocks */
     MOCK_SMS_API_KEY: mockSecret,
     MOCK_SMS_WEBHOOK_SECRET: mockSecret,

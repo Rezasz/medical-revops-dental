@@ -91,6 +91,9 @@ MOCK_REVIEWS_WEBHOOK_SECRET=
 MOCK_VISIBILITY_TOKEN=
 MOCK_SOCIAL_TOKEN=
 MOCK_SOCIAL_WEBHOOK_SECRET=
+# the mock ad platforms (FD-73): the mocks need them once it lands
+MOCK_ADS_TOKEN=
+MOCK_ADS_WEBHOOK_SECRET=
 ```
 
 Then fill the blanks:
