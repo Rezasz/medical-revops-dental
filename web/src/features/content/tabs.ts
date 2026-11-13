@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import type { NavRole } from '../../app/nav';
+import { Accounts } from '../social/Accounts';
 import { Automations } from './Automations';
 import { Calendar } from './Calendar';
 import { Library } from './Library';
@@ -17,6 +18,7 @@ export interface ContentTab {
 // (30), FD-77 Connected accounts (40, key `accounts`, which also shows the header's Connect accounts).
 export const CONTENT_TABS: ContentTab[] = [
   { key: 'library', label: 'Library', order: 10, element: Library, roles: ['admin', 'staff'] },
+  { key: 'accounts', label: 'Connected accounts', order: 40, element: Accounts, roles: ['admin', 'staff'] },
   { key: 'calendar', label: 'Calendar', order: 20, element: Calendar, roles: ['admin', 'staff'] },
   { key: 'automations', label: 'Automations', order: 30, element: Automations, roles: ['admin', 'staff'] },
 ];

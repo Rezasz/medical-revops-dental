@@ -15,6 +15,7 @@ import { createMockEmailProvider } from './mockEmail.js';
 import { CHANNEL_SEND_TIMEOUT_MS, createMockSmsProvider, type MockProviderOptions } from './mockSms.js';
 import type { ChannelProvider, VoiceControl } from './types.js';
 import { createMockVoiceControl, createMockVoiceProvider } from './voice.js';
+import { createSocialProvider } from './social.js';
 import { createWebchatProvider } from './webchat.js';
 import { createWhatsAppProvider } from './whatsapp.js';
 
@@ -82,6 +83,8 @@ function adapters(
     whatsapp_business: { channel: 'whatsapp', create: (i) => createWhatsAppProvider(deps, i.integrationId) },
     // FD-67: local; the widget polls for the thread's messages.
     webchat: { channel: 'webchat', create: (i) => createWebchatProvider(i) },
+    // FD-77: no URL or key here; the `social` connector is the account, read at send time.
+    social_inbox: { channel: 'social', create: (i) => createSocialProvider(deps, i.integrationId) },
   };
 }
 
@@ -120,7 +123,8 @@ export const mockSmsTester = accountTester('/sms/v1/account');
 export const mockEmailTester = accountTester('/email/v1/account');
 
 /** What the registry and its providers read; the WhatsApp services are read from deps when asked, never kept. */
-export type ChannelRegistryDeps = Pick<AppDeps, 'db' | 'env' | 'log' | 'waSender' | 'waSessions'>;
+// connectors is optional (FD-77): the app's registry passes it for the social provider; a test's registry may not.
+export type ChannelRegistryDeps = Pick<AppDeps, 'db' | 'env' | 'log' | 'waSender' | 'waSessions'> & Partial<Pick<AppDeps, 'connectors'>>;
 
 export function createChannelRegistry(deps: ChannelRegistryDeps): ChannelRegistry {
   const { db, log } = deps;

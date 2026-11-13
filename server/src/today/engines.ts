@@ -23,6 +23,7 @@ import { visibilityFacts, type VisibilityFacts } from '../visibility/store.js';
 import { websiteFacts, type WebsiteFacts } from '../booking/staffRoutes.js';
 import { workflowSummary } from '../workflows/live.js';
 import { huddleFacts, huddleLine, type HuddleFacts } from './reports.js';
+import { socialFacts, type SocialFacts } from '../social/accounts.js';
 
 // Moved to llm/index.ts so calls/coverage.ts need not import Today; kept here for its importers (ask/answer.ts).
 export { llmKeySet };
@@ -44,6 +45,8 @@ export interface EngineFacts {
   huddle: HuddleFacts;
   /** a `reviews` connector, its connected platforms, their average and the reviews that need a reply (FD-70) */
   reviews: ReviewFacts;
+  /** a `social` connector, its connected and routed accounts, and the posts published in the last 7 days (FD-77) */
+  social: SocialFacts;
   /** a `visibility` connector, a sync in the last 2 days, and its average Google position and answers owned (FD-74) */
   visibility: VisibilityFacts;
   /** a published page, a self-bookable type and this practice week's online bookings (FD-69) */
@@ -130,6 +133,8 @@ export const ENGINE_CAPABILITIES: readonly EngineCapability[] = [
             href: '/reputation',
           },
   },
+  // FD-77: Live with a connected account routed to the Inbox, Setting up with the connector alone, Available without it.
+  { key: 'social', engine: 'gtm', label: 'Social accounts', href: null, state: (c) => (!c.social.connector ? { state: 'available', detail: null } : { state: c.social.routed > 0 ? 'live' : 'setting_up', detail: `${c.social.connected} connected · ${c.social.posts_week} posts this week`, href: '/content/accounts' }) },
   cadenceLine('recall', 'recall', 'Recall'),
   cadenceLine('treatment', 'treatment', 'Treatment follow-up'),
   cadenceLine('balance', 'balance', 'Balance reminders'),
@@ -214,6 +219,7 @@ export function engineFacts(deps: AppDeps, now: Date): EngineFacts {
     },
     huddle: huddleFacts(db, now),
     reviews: reviewFacts(db, now),
+    social: socialFacts(db, now),
     visibility: visibilityFacts(db, now),
     website: websiteFacts(db, now),
   };

@@ -17,6 +17,7 @@ export const MOCK_CONNECTOR_SEEDS: readonly { role: ConnectorRole; name: string;
   { role: 'payer_portal', name: 'Payer portals (mock)', path: '/mcp/payer-portal', tokenEnv: 'MOCK_PAYER_PORTAL_TOKEN' },
   { role: 'referral_network', name: 'Referral network (mock)', path: '/mcp/referral-network', tokenEnv: 'MOCK_REFERRAL_NETWORK_TOKEN' },
   { role: 'reviews', name: 'Review platforms (mock)', path: '/mcp/reviews', tokenEnv: 'MOCK_REVIEWS_TOKEN', webhookSecretEnv: 'MOCK_REVIEWS_WEBHOOK_SECRET' },
+  { role: 'social', name: 'Social networks (mock)', path: '/mcp/social', tokenEnv: 'MOCK_SOCIAL_TOKEN', webhookSecretEnv: 'MOCK_SOCIAL_WEBHOOK_SECRET' },
   { role: 'visibility', name: 'Search visibility (mock)', path: '/mcp/visibility', tokenEnv: 'MOCK_VISIBILITY_TOKEN' },
 ];
 

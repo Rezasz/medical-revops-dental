@@ -10,7 +10,7 @@ import type { Env } from '../env.js';
 import { createIntegration, NameTakenError, setEnabled, setSecret } from '../integrations/store.js';
 import { getPracticeProfile } from '../practice/profile.js';
 
-type SeededChannel = 'sms' | 'email' | 'voice' | 'whatsapp';
+type SeededChannel = 'sms' | 'email' | 'voice' | 'whatsapp' | 'social';
 
 // One line per mock channel.
 const MOCK_CHANNEL_SEEDS: readonly {
@@ -60,10 +60,10 @@ export function seedChannelsFromEnv(db: Db, env: Env, key: Buffer): { created: S
     }
   }
   if (seedWhatsApp(db)) created.push('whatsapp');
+  if (env.MOCK_SOCIAL_TOKEN && seedSocialInbox(db)) created.push('social');
   return { created };
 }
 
-/** The WhatsApp channel, enabled, unless a WhatsApp channel row exists. True when it was created. */
 /**
  * The website's chat channel (FD-67), every boot: added and enabled when no webchat channel exists, with no URL, sender
  * or key. One an admin turned off stays off. True when it was added.
@@ -86,12 +86,35 @@ export function seedWebchatChannel(db: Db): boolean {
   }
 }
 
+/** The WhatsApp channel, enabled, unless a WhatsApp channel row exists. True when it was created. */
 function seedWhatsApp(db: Db): boolean {
   if (db.prepare("SELECT 1 FROM integrations WHERE kind = 'channel' AND role = 'whatsapp' LIMIT 1").get()) return false;
   const system = { kind: 'system' as const };
   try {
     tx(db, () => {
       const view = createIntegration(db, { kind: 'channel', provider: 'whatsapp_business', role: 'whatsapp', name: 'WhatsApp Business', config: {} });
+      const target = { kind: 'integration', id: view.id };
+      recordAudit(db, { actor: system, action: 'integration.create', target, detail: { kind: view.kind, provider: view.provider } });
+      setEnabled(db, view.id, true);
+      recordAudit(db, { actor: system, action: 'integration.enable', target });
+    });
+    return true;
+  } catch (err) {
+    if (err instanceof NameTakenError) return false;
+    throw err;
+  }
+}
+
+/**
+ * The social inbox (FD-77), enabled, unless a social channel row exists: replies to social threads go through the
+ * `social` connector, which the mocks' seed adds alongside. True when it was created.
+ */
+function seedSocialInbox(db: Db): boolean {
+  if (db.prepare("SELECT 1 FROM integrations WHERE kind = 'channel' AND role = 'social' LIMIT 1").get()) return false;
+  const system = { kind: 'system' as const };
+  try {
+    tx(db, () => {
+      const view = createIntegration(db, { kind: 'channel', provider: 'social_inbox', role: 'social', name: 'Social inbox', config: {} });
       const target = { kind: 'integration', id: view.id };
       recordAudit(db, { actor: system, action: 'integration.create', target, detail: { kind: view.kind, provider: view.provider } });
       setEnabled(db, view.id, true);

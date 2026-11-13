@@ -1,7 +1,8 @@
 import type { BlockReason, ContentApi, ContentHitView, ContentInput, ContentItem, GenerateInput, IsoTime, PatientListItem, QuotableReview } from '@contracts';
 import { api } from '../../lib/api';
 
-// The Content page's server calls (plan FD-75): Part 1's `/api/content` routes and FD-19's patient search.
+// The Content page's server calls (plan FD-75): Part 1's `/api/content` routes, FD-77's Publish now and FD-19's patient
+// search.
 // `ContentClient` is the one place a test stands in for the server: a component takes it and defaults to the real calls.
 
 type Listing = ContentApi['GET /api/content']['res'];
@@ -31,6 +32,8 @@ export interface ContentClient {
   schedule(id: number, at: IsoTime | null): Promise<ContentItem>;
   /** staff only */
   published(id: number): Promise<ContentItem>;
+  /** Publish now (FD-77), staff only: every connected account among the item's networks, re-checked first */
+  publishNow(id: number): Promise<ContentItem>;
   /** staff only; `clientRef` is the double-submit guard */
   requestConsent(id: number, clientRef: string): Promise<{ item: ContentItem; outcome: 'sent' | 'blocked'; reason: BlockReason | null }>;
   /** FD-19's search, as the Patients page calls it */
@@ -56,6 +59,7 @@ export const contentClient: ContentClient = {
   decline: async (n, note) => (await api('POST /api/content/:id/decline', { params: id(n), body: { note } })).item,
   schedule: async (n, at) => (await api('POST /api/content/:id/schedule', { params: id(n), body: { at } })).item,
   published: async (n) => (await api('POST /api/content/:id/published', { params: id(n) })).item,
+  publishNow: async (n) => (await api('POST /api/content/:id/publish', { params: id(n) })).item,
   requestConsent: (n, clientRef) => api('POST /api/content/:id/request-consent', { params: id(n), body: { client_ref: clientRef } }),
   searchPatients: async (q) => (await api('GET /api/patients', { query: { q, limit: SEARCH_RESULTS } })).patients,
 };

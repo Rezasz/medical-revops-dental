@@ -7,7 +7,7 @@ import { snoozeFromPicker } from '../inbox/actions-model';
 import { createRefKeeper, sendOnce } from '../inbox/model';
 import { createLatest } from '../reputation/model';
 import { failureCode, type ContentClient } from './api';
-import { StatusPill, TypeLine } from './ItemCard';
+import { PostResults, PUBLISH_MOVED, publishedText, StatusPill, TypeLine } from './ItemCard';
 import {
   blankInput,
   channelOptions,
@@ -263,6 +263,19 @@ function ItemBody({ item: initial, client, canAct, onChange, onCreated, onDelete
     });
   const unschedule = (cur: ContentItem) => run('unschedule', async () => took(await client.schedule(cur.id, null)));
   const markPublished = (cur: ContentItem) => run('mark_published', async () => took(await client.published(cur.id)));
+  const publishNow = (cur: ContentItem) =>
+    run('publish_now', async () => {
+      let next: ContentItem;
+      try {
+        next = await client.publishNow(cur.id);
+      } catch (err) {
+        // A refusal at publish time moved the item (to needs consent, or back to drafting with a note): show it there.
+        if (PUBLISH_MOVED.includes(failureCode(err))) await client.get(cur.id).then(took, (e: unknown) => console.warn('content item failed to load', failureCode(e)));
+        throw err;
+      }
+      took(next);
+      setNote(publishedText(next));
+    });
   const requestConsent = (cur: ContentItem) =>
     run('request_consent', async () => {
       const res = await sendOnce(refs.current, { body: `consent:${cur.id}`, subject: null }, (ref) => client.requestConsent(cur.id, ref));
@@ -295,6 +308,7 @@ function ItemBody({ item: initial, client, canAct, onChange, onCreated, onDelete
         </div>
       )}
       {statusLine && <p className="small">{statusLine}</p>}
+      {item !== null && <PostResults item={item} />}
       {item?.review_note && (
         <Notice tone="warn">
           <strong>Sent back: </strong>
@@ -479,6 +493,11 @@ function ItemBody({ item: initial, client, canAct, onChange, onCreated, onDelete
           {item !== null && actions.includes('unschedule') && (
             <Button variant="secondary" disabled={off || dirty} busy={busy === 'unschedule'} onClick={() => void unschedule(item)}>
               Unschedule
+            </Button>
+          )}
+          {item !== null && actions.includes('publish_now') && (
+            <Button disabled={off || dirty} busy={busy === 'publish_now'} onClick={() => void publishNow(item)}>
+              Publish now
             </Button>
           )}
           {item !== null && actions.includes('mark_published') && (

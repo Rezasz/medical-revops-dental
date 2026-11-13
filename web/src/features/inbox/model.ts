@@ -489,3 +489,42 @@ export async function sendOnce<T>(refs: RefKeeper, words: { body: string; subjec
   refs.answered();
   return res;
 }
+
+
+// ------------------------------------------------------------------------------------------------ social (FD-77)
+
+/**
+ * A social thread's parts, from the title the server gives it ("Pell T. · Instagram comment", `socialThreadLabel`): the
+ * author, and the network with the kind. Null for any other channel, or a title the server did not label that way.
+ */
+export function socialThread(c: { channel: Channel | null; title: string }): { who: string; where: string; comment: boolean } | null {
+  if (c.channel !== 'social') return null;
+  const m = /^(.+) · (.+ (DM|comment))$/.exec(c.title);
+  if (!m) return null;
+  return { who: m[1]!, where: m[2]!, comment: m[3] === 'comment' };
+}
+
+/** A public comment's thread: its address is `cm:<account>:<comment>` (FD-77's addresses). */
+export function isCommentThread(c: { channel: Channel | null; address: string | null }): boolean {
+  return c.channel === 'social' && c.address !== null && c.address.startsWith('cm:');
+}
+
+/** The newest answer of the public check, for exactly the words it read. */
+export interface CommentCheck {
+  text: string;
+  hits: readonly unknown[];
+}
+
+/**
+ * Whether the reply's Send is off: blank, over the channel's bound, or a send in flight; and on a public comment's thread
+ * (`comment` given) also until the check (FD-70's `POST /api/reviews/check`) has read exactly these words, trimmed as
+ * they are sent, and while it finds hits. The provider runs the same check and refuses any hit (FD-77); this says so
+ * before anyone presses Send.
+ */
+export function replySendOff(s: { text: string; channel: Channel; busy: boolean; comment?: { checked: CommentCheck | null } }): boolean {
+  const body = s.text.trim();
+  if (s.busy || body === '' || replyLength(s.text) > replyLimit(s.channel)) return true;
+  if (s.comment === undefined) return false;
+  const checked = s.comment.checked;
+  return checked === null || checked.text !== body || checked.hits.length > 0;
+}

@@ -7,6 +7,7 @@ import { PAYER_PORTAL_TOOLS } from '../integrations/contracts/payerPortal.js';
 import { PMS_TOOLS } from '../integrations/contracts/pms.js';
 import { REFERRAL_TOOLS } from '../integrations/contracts/referral.js';
 import { REVIEW_TOOLS } from '../integrations/contracts/reviews.js';
+import { SOCIAL_TOOLS } from '../integrations/contracts/social.js';
 import { VISIBILITY_TOOLS } from '../integrations/contracts/visibility.js';
 
 export interface RoleTool {
@@ -28,6 +29,7 @@ export const CONNECTOR_ROLES = {
   payer_portal: { label: 'Payer portals', tools: PAYER_PORTAL_TOOLS },
   referral_network: { label: 'Referral network', tools: REFERRAL_TOOLS },
   reviews: { label: 'Review platforms', tools: REVIEW_TOOLS },
+  social: { label: 'Social accounts', tools: SOCIAL_TOOLS },
   visibility: { label: 'Search visibility', tools: VISIBILITY_TOOLS },
 } as const satisfies Record<string, RoleContract>;
 

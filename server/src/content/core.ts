@@ -9,7 +9,7 @@ import { recordAudit, type AuditInput } from '../audit/index.js';
 import { getAssistantSettings, humanFirstName } from '../assistant/settings.js';
 import { foldText } from '../assistant/guardrails/fold.js';
 import { getConversation } from '../conversations/core.js';
-import { PRACTICE_TIME_ZONE, type ContentErrorCode, type ContentHitView, type ContentItem, type ContentSource, type ContentStatus } from '../contracts.js';
+import { PRACTICE_TIME_ZONE, type ContentErrorCode, type ContentHitView, type ContentItem, type ContentSource, type ContentStatus, type SocialPostView } from '../contracts.js';
 import { parseJson, type Db } from '../db/core.js';
 import type { AppDeps } from '../deps.js';
 import { clearException, getCheck } from '../exceptions/store.js';
@@ -82,8 +82,9 @@ const MOVES: Readonly<Record<ContentStatus, readonly ContentStatus[]>> = {
   drafting: ['in_review', 'needs_consent'],
   needs_consent: ['in_review'],
   in_review: ['approved', 'drafting'],
-  approved: ['scheduled', 'published', 'needs_consent'],
-  scheduled: ['approved', 'published', 'needs_consent'],
+  // drafting: a hit found at publish time (FD-77, PM decision 4)
+  approved: ['scheduled', 'published', 'needs_consent', 'drafting'],
+  scheduled: ['approved', 'published', 'needs_consent', 'drafting'],
   published: [],
 };
 export const canMove = (from: ContentStatus, to: ContentStatus): boolean => MOVES[from].includes(to);
@@ -169,6 +170,16 @@ export function hitsFor(db: Db, text: string, featuredPatientId: string | null):
 
 export const rowHits = (db: Db, row: ContentRow): ContentHitView[] => hitsFor(db, checkedText(row), row.featured_patient_id);
 
+/** What FD-77 published to the social accounts, by SQL over its tables: this module imports nothing from social/. */
+function postsOf(db: Db, id: number): SocialPostView[] {
+  return db
+    .prepare(
+      `SELECT p.account_id, a.network, p.state, p.url, p.error_code FROM social_posts p JOIN social_accounts a ON a.id = p.account_id
+       WHERE p.item_id = ? ORDER BY a.network, p.account_id`,
+    )
+    .all(id) as SocialPostView[];
+}
+
 export function toItem(db: Db, row: ContentRow): ContentItem {
   const names = patientNames(db, row.featured_patient_id);
   return {
@@ -201,6 +212,7 @@ export function toItem(db: Db, row: ContentRow): ContentItem {
     version: row.version,
     updated_at: row.updated_at,
     approval_id: openApprovalId(db, row.id),
+    posts: postsOf(db, row.id),
   };
 }
 

@@ -116,6 +116,11 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'content.automation_on': 'Turned on a content automation',
   'content.automation_off': 'Turned off a content automation',
   'content.automation_run': 'Ran a content automation',
+  'social.account_connect': 'Connected a social account',
+  'social.account_disconnect': 'Disconnected a social account',
+  'social.settings': "Changed a social account's settings",
+  'social.publish': 'Published content to social',
+  'social.comment_hide': 'Hid a public comment',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */

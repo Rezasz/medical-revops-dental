@@ -18,6 +18,7 @@ import { getPromiseTargets, promiseState } from '../conversations/promises.js';
 import type { Db } from '../db/core.js';
 import { now as clockNow } from '../lib/clock.js';
 import { getPracticeProfile } from '../practice/profile.js';
+import { socialThreadLabel } from '../social/accounts.js';
 
 /** Every field may be absent or undefined: a parsed query string leaves out what was not sent. */
 export interface InboxQuery {
@@ -235,7 +236,8 @@ function itemOf(db: Db, c: ConversationRow, name: { first_name: string | null; l
     id: c.id,
     kind: c.kind,
     channel: c.channel,
-    title: titleOf({ channel: c.channel, address: c.address, title: c.title, ...name }),
+    // A social thread is titled by its author and where it came from (FD-77), never by its address.
+    title: socialThreadLabel(db, c) ?? titleOf({ channel: c.channel, address: c.address, title: c.title, ...name }),
     preview: previewOf(db, c),
     team,
     assignee: c.assignee_id === null ? null : { id: c.assignee_id, name: ctx.staff.get(c.assignee_id) ?? '' },

@@ -29,7 +29,9 @@ import {
   replyLength,
   replyLimit,
   replyPlaceholder,
+  replySendOff,
   searchFromInboxQuery,
+  socialThread,
   sendOnce,
   threadSubtitle,
   timelineRows,
@@ -582,5 +584,40 @@ describe('the reply', () => {
     }
     // No answer (a dropped connection, a 503): the same reference again. A refusal ends it; so does a decision.
     expect(seen).toEqual(['ref-1', 'ref-1', 'ref-1', 'ref-2', 'ref-3']);
+  });
+});
+
+describe('social threads (FD-77)', () => {
+  it("a social thread's card names its author, with the network and kind above", () => {
+    // The server titles a social thread "{author} · {network} {DM|comment}" (socialThreadLabel).
+    expect(socialThread(item({ channel: 'social', title: 'Pell T. · Instagram comment' }))).toEqual({ who: 'Pell T.', where: 'Instagram comment', comment: true });
+    expect(socialThread(item({ channel: 'social', title: 'Ana · Google Business Profile DM' }))).toEqual({ who: 'Ana', where: 'Google Business Profile DM', comment: false });
+    // A name that itself holds the separator keeps it: only the last one splits.
+    expect(socialThread(item({ channel: 'social', title: 'Lee · Q · Facebook comment' }))).toEqual({ who: 'Lee · Q', where: 'Facebook comment', comment: true });
+    // Any other channel, or a social title the server did not label, is left as it is.
+    expect(socialThread(item({ channel: 'sms', title: 'Pell T. · Instagram comment' }))).toBeNull();
+    expect(socialThread(item({ channel: 'social', title: 'dm:acct_ig:u_1' }))).toBeNull();
+  });
+
+  it("a comment thread's Send is disabled while the check has hits", () => {
+    const hit = { key: 'treatment' as const, label: 'Mentions a treatment', match: 'crown' };
+    const base = { text: 'Thanks for the kind words!', channel: 'social' as const, busy: false };
+    // A DM, or any thread with no public check, sends as before.
+    expect(replySendOff(base)).toBe(false);
+    expect(replySendOff({ ...base, channel: 'sms' })).toBe(false);
+    // A comment thread waits for the check of exactly these words…
+    expect(replySendOff({ ...base, comment: { checked: null } })).toBe(true);
+    expect(replySendOff({ ...base, comment: { checked: { text: 'Thanks for the kind', hits: [] } } })).toBe(true);
+    // …sends when the check found nothing…
+    expect(replySendOff({ ...base, comment: { checked: { text: 'Thanks for the kind words!', hits: [] } } })).toBe(false);
+    // …the words as sent, without the spaces around them…
+    expect(replySendOff({ ...base, text: '  Thanks for the kind words!\n', comment: { checked: { text: 'Thanks for the kind words!', hits: [] } } })).toBe(false);
+    // …and stays off while hits remain.
+    const unsafe = 'Glad your new crown feels great!';
+    expect(replySendOff({ ...base, text: unsafe, comment: { checked: { text: unsafe, hits: [hit] } } })).toBe(true);
+    // The rules every reply keeps: blank, over the channel's bound, or a send in flight.
+    expect(replySendOff({ ...base, text: '   ', comment: { checked: { text: '', hits: [] } } })).toBe(true);
+    expect(replySendOff({ ...base, text: 'a'.repeat(4097) })).toBe(true);
+    expect(replySendOff({ ...base, busy: true, comment: { checked: { text: base.text, hits: [] } } })).toBe(true);
   });
 });

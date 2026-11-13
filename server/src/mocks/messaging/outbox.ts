@@ -4,12 +4,13 @@ import type { z } from 'zod';
 import { MOCK_SIGNATURE_HEADER, MOCK_TIMESTAMP_HEADER, signMockWebhook, type MockWebhookEvent } from '../../integrations/contracts/mockProvider.js';
 import type { MockVoiceEvent } from '../../integrations/contracts/mockVoice.js';
 import type { ReviewsWebhookEvent } from '../../integrations/contracts/reviews.js';
+import type { SocialWebhookEvent } from '../../integrations/contracts/social.js';
 import { realNowMs } from '../../lib/clock.js';
 import type { MockContext } from '../app.js';
 
 export type MessagingChannel = 'sms' | 'email';
-/** The channels the outbox carries: the messaging ones, the voice provider's call events, and the review platforms' (FD-70). */
-export type OutboxChannel = MessagingChannel | 'voice' | 'reviews';
+/** The channels the outbox carries: the messaging ones, the voice provider's call events, the review platforms' (FD-70) and the social networks' (FD-77). */
+export type OutboxChannel = MessagingChannel | 'voice' | 'reviews' | 'social';
 
 export const MESSAGE_KIND = 'messaging.message';
 export const OUTBOX_KIND = 'messaging.outbox';
@@ -43,6 +44,8 @@ export type VoiceEventInput = MockVoiceEvent extends infer E ? (E extends unknow
 
 export type ReviewsEventInput = Omit<ReviewsWebhookEvent, 'event_id'>;
 
+export type SocialEventInput = Omit<SocialWebhookEvent, 'event_id'>;
+
 /** An event waiting for, or past, its delivery to the app. Messaging entries only: see `VoiceOutboxEntry`. */
 export interface OutboxEntry {
   id: string;
@@ -68,7 +71,13 @@ export interface ReviewsOutboxEntry extends Omit<OutboxEntry, 'channel' | 'event
   event: ReviewsWebhookEvent;
 }
 
-type StoredEntry = OutboxEntry | VoiceOutboxEntry | ReviewsOutboxEntry;
+/** A social network's event (FD-77): its own channel, drained by the social module with its own secret and path. */
+export interface SocialOutboxEntry extends Omit<OutboxEntry, 'channel' | 'event'> {
+  channel: 'social';
+  event: SocialWebhookEvent;
+}
+
+type StoredEntry = OutboxEntry | VoiceOutboxEntry | ReviewsOutboxEntry | SocialOutboxEntry;
 
 /** The pause before each retry; after the last one fails the event is marked dead. */
 export const MESSAGING_RETRY_DELAYS_MS: readonly number[] = [1000, 5000, 30_000, 120_000];
@@ -92,7 +101,8 @@ export function saveMessage(ctx: MockContext, message: Omit<MockMessage, 'seq'>)
 export function enqueueEvent(ctx: MockContext, channel: MessagingChannel, input: EventInput): void;
 export function enqueueEvent(ctx: MockContext, channel: 'voice', input: VoiceEventInput): void;
 export function enqueueEvent(ctx: MockContext, channel: 'reviews', input: ReviewsEventInput): void;
-export function enqueueEvent(ctx: MockContext, channel: OutboxChannel, input: EventInput | VoiceEventInput | ReviewsEventInput): void {
+export function enqueueEvent(ctx: MockContext, channel: 'social', input: SocialEventInput): void;
+export function enqueueEvent(ctx: MockContext, channel: OutboxChannel, input: EventInput | VoiceEventInput | ReviewsEventInput | SocialEventInput): void {
   const seq = nextSeq(ctx);
   const id = `${channel}:${String(seq).padStart(10, '0')}`;
   const event = { ...input, event_id: newId('evt') };
@@ -119,6 +129,11 @@ export function listOutbox(ctx: MockContext, channel?: MessagingChannel): Outbox
 /** The review platforms' events, in the order they were queued. */
 export function listReviewsOutbox(ctx: MockContext): ReviewsOutboxEntry[] {
   return ctx.store.list<StoredEntry>(OUTBOX_KIND).filter((e): e is ReviewsOutboxEntry => e.channel === 'reviews');
+}
+
+/** The social networks' events, in the order they were queued. */
+export function listSocialOutbox(ctx: MockContext): SocialOutboxEntry[] {
+  return ctx.store.list<StoredEntry>(OUTBOX_KIND).filter((e): e is SocialOutboxEntry => e.channel === 'social');
 }
 
 /** The voice provider's events, in the order they were queued. */

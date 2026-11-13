@@ -48,6 +48,7 @@ import { contentRoutes } from '../content/routes.js';
 import { contentAutomationRoutes } from '../content/autoRoutes.js';
 import { visibilityRoutes } from '../visibility/routes.js';
 import { siteEditorRoutes } from '../site/editorRoutes.js';
+import { socialRoutes } from '../social/routes.js';
 
 export type RouteModule = (app: FastifyInstance, deps: AppDeps) => Promise<void>;
 
@@ -99,6 +100,7 @@ export const ROUTE_MODULES: readonly RouteModule[] = [
   bookingStaffRoutes,
   contentRoutes,
   siteEditorRoutes,
+  socialRoutes,
   contentAutomationRoutes,
   visibilityRoutes,
 ];

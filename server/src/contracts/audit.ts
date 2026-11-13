@@ -121,6 +121,11 @@ export const AUDIT_ACTIONS = {
   'content.automation_on': ['automation'], // target content_automation:<key> (FD-76)
   'content.automation_off': ['automation'], // target content_automation:<key> (FD-76)
   'content.automation_run': ['automation', 'count'], // target content_automation:<key>; Run now, the drafts made (FD-76)
+  'social.account_connect': ['account', 'network'], // target social_account:<id> (FD-77)
+  'social.account_disconnect': ['account', 'network'], // target social_account:<id> (FD-77)
+  'social.settings': ['account', 'auto_publish', 'route_inbox'], // target social_account:<id> (FD-77)
+  'social.publish': ['item', 'account', 'outcome'], // target content:<id>; outcome: published | failed (FD-77)
+  'social.comment_hide': ['conversation'], // target conversation:<id> (FD-77)
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

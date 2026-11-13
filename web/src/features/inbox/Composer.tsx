@@ -1,10 +1,12 @@
-import type { Channel, InboxItem, TimelineEntry } from '@contracts';
+import type { Channel, InboxItem, PublicHitView, TimelineEntry } from '@contracts';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { api, errorMessage } from '../../lib/api';
-import { Button, Field, Notice } from '../../ui';
+import { Button, Field, Notice, Tag } from '../../ui';
+import { CHECK_DEBOUNCE_MS, createLatest } from '../reputation/model';
+import '../social/social.css';
 import { MacroMenu } from './MacroMenu';
 import { withReply } from './macro-model';
-import { canReply, createRefKeeper, decisionNotice, replyLength, replyLimit, replyPlaceholder, sendOnce } from './model';
+import { canReply, createRefKeeper, decisionNotice, isCommentThread, replyLength, replyLimit, replyPlaceholder, replySendOff, sendOnce } from './model';
 
 /** The counter appears from this share of the limit. */
 const COUNTER_FROM = 0.9;
@@ -19,7 +21,7 @@ type Tab = 'reply' | 'note';
  * conversation, else the composer (Reply where the channel takes one, and Private note on both kinds).
  */
 export function ThreadComposer({ conversation: c, readOnly, onEntry, onSent, onItem }: {
-  conversation: { id: number; kind: 'patient' | 'operations'; title: string; channel: Channel | null; patient_id: string | null };
+  conversation: { id: number; kind: 'patient' | 'operations'; title: string; channel: Channel | null; patient_id: string | null; address?: string | null };
   readOnly: boolean;
   onEntry: (entry: TimelineEntry) => void;
   onSent: () => void;
@@ -27,7 +29,8 @@ export function ThreadComposer({ conversation: c, readOnly, onEntry, onSent, onI
   onItem?: (item: InboxItem) => void;
 }) {
   if (readOnly) return c.kind === 'operations' ? null : <div className="ib-composer ib-composer--note">Read only. Sign in as a staff member to reply.</div>;
-  const reply = canReply(c) && c.channel !== null ? { id: c.id, title: c.title, channel: c.channel, patient_id: c.patient_id } : null;
+  const reply =
+    canReply(c) && c.channel !== null ? { id: c.id, title: c.title, channel: c.channel, patient_id: c.patient_id, comment: isCommentThread({ channel: c.channel, address: c.address ?? null }) } : null;
   return (
     <Composer key={c.id} id={c.id} reply={reply} noReplyHint={c.kind === 'patient' && reply === null} onEntry={onEntry} onSent={onSent} onItem={onItem} />
   );
@@ -39,8 +42,8 @@ export function ThreadComposer({ conversation: c, readOnly, onEntry, onSent, onI
  */
 export function Composer({ id, reply, noReplyHint, onEntry, onSent, onItem }: {
   id: number;
-  /** null: no Reply tab (an operations item, or a channel that cannot take a reply) */
-  reply: { id: number; title: string; channel: Channel; patient_id: string | null } | null;
+  /** null: no Reply tab (an operations item, or a channel that cannot take a reply); `comment`: a public comment's thread */
+  reply: { id: number; title: string; channel: Channel; patient_id: string | null; comment?: boolean } | null;
   noReplyHint?: boolean;
   /** the entry a send or a note recorded, to show at once */
   onEntry: (entry: TimelineEntry) => void;
@@ -168,9 +171,46 @@ function NotePanel({ id, onEntry }: { id: number; onEntry: (entry: TimelineEntry
   );
 }
 
+/**
+ * The public check of a comment thread's reply (FD-77): the words, trimmed as they are sent, go to FD-70's
+ * `POST /api/reviews/check` 400 ms after the last keystroke and nowhere else until Send. Off (`on` false) it never asks.
+ */
+function usePublicCheck(text: string, on: boolean) {
+  const [checked, setChecked] = useState<{ text: string; hits: PublicHitView[] } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [round, setRound] = useState(0);
+  const latest = useRef(createLatest());
+  const body = text.trim();
+  useEffect(() => {
+    if (!on) return;
+    setFailed(false);
+    if (body === '') {
+      // Nothing to check; an older answer still in flight is dropped all the same.
+      latest.current.accept(latest.current.issue());
+      setChecked({ text: body, hits: [] });
+      return;
+    }
+    const seq = latest.current.issue();
+    const timer = setTimeout(() => {
+      // The provider checks with no greeting name, so this does too.
+      api('POST /api/reviews/check', { body: { text: body, greet_name: null } }).then(
+        (res) => {
+          if (latest.current.accept(seq)) setChecked({ text: body, hits: res.hits });
+        },
+        (err: unknown) => {
+          console.warn('public check failed', err instanceof Error ? err.name : 'error');
+          if (latest.current.accept(seq)) setFailed(true);
+        },
+      );
+    }, CHECK_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [body, on, round]);
+  return { checked, failed, again: () => setRound((n) => n + 1) };
+}
+
 /** The Reply tab: a textarea, a subject on email, and Send, which goes through the server's send gate. */
 function ReplyPanel({ conversation, text, setText, focusTick, onEntry, onSent }: {
-  conversation: { id: number; title: string; channel: Channel; patient_id: string | null };
+  conversation: { id: number; title: string; channel: Channel; patient_id: string | null; comment?: boolean };
   text: string;
   setText: (text: string) => void;
   /** counts up when a macro filled the box: the caret goes back to it */
@@ -192,10 +232,13 @@ function ReplyPanel({ conversation, text, setText, focusTick, onEntry, onSent }:
   const limit = replyLimit(channel);
   const length = replyLength(text);
   const over = length > limit;
-  const blank = text.trim() === '';
+  const comment = conversation.comment === true;
+  const check = usePublicCheck(text, comment);
+  const off = replySendOff({ text, channel, busy, ...(comment ? { comment: { checked: check.checked } } : {}) });
+  const labels = [...new Set((check.checked?.text === text.trim() ? check.checked.hits : []).map((h) => h.label))];
 
   const send = async () => {
-    if (busy || blank || over) return;
+    if (off) return;
     const body = text.trim();
     const subjectText = channel === 'email' && subject.trim() !== '' ? subject.trim() : null;
     setBusy(true);
@@ -240,6 +283,31 @@ function ReplyPanel({ conversation, text, setText, focusTick, onEntry, onSent }:
           }
         }}
       />
+      {comment && (
+        <div className="ib-public-check small" aria-live="polite">
+          {labels.length > 0 ? (
+            <>
+              <span className="tags">
+                {labels.map((l) => (
+                  <Tag key={l} tone="red">
+                    {l}
+                  </Tag>
+                ))}
+              </span>
+              <span className="muted">This reply is public. Take these out, or invite a direct message or a call.</span>
+            </>
+          ) : check.failed ? (
+            <span>
+              The public check could not run.{' '}
+              <button type="button" className="so-link" onClick={check.again}>
+                Check again
+              </button>
+            </span>
+          ) : (
+            <span className="muted">This reply is public: it is checked for health and billing details before it can be sent.</span>
+          )}
+        </div>
+      )}
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
       <div className="ib-compose-bar">
         {length >= limit * COUNTER_FROM ? (
@@ -249,7 +317,7 @@ function ReplyPanel({ conversation, text, setText, focusTick, onEntry, onSent }:
         ) : (
           <span />
         )}
-        <Button busy={busy} disabled={blank || over} onClick={() => void send()}>
+        <Button busy={busy} disabled={off} onClick={() => void send()}>
           Send
         </Button>
       </div>

@@ -134,6 +134,7 @@ function providerModules(src: Sources): string[] {
 const PROVIDER_MODULES: readonly string[] = [
   path('channels', 'mockEmail.ts'), // createMockEmailProvider; imports postToMockProvider from mockSms
   path('channels', 'mockSms.ts'), // createMockSmsProvider, and postToMockProvider, the mock POST both mocks share
+  path('channels', 'social.ts'), // FD-77: createSocialProvider, over the `social` connector's reply tool; refuses a public comment reply that FD-70's check flags
   path('channels', 'voice.ts'), // FD-64: createMockVoiceProvider (say into a call, or dial) and createMockVoiceControl (forward, hang up); imports postToMockProvider
   path('channels', 'webchat.ts'), // FD-67: createWebchatProvider; local, returns an id and stores nothing (the widget polls)
   path('channels', 'whatsapp.ts'), // createWhatsAppProvider, over deps.waSender

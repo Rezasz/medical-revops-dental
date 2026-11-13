@@ -121,6 +121,9 @@ export const ADMIN_ONLY: readonly ApiRoute[] = [
   'PUT /api/review-requests/links',
   'POST /api/reviews/platforms/:key/connect',
   'POST /api/reviews/platforms/:key/disconnect',
+  'POST /api/social/accounts/:id/connect',
+  'POST /api/social/accounts/:id/disconnect',
+  'PUT /api/social/accounts/:id/settings',
   'PUT /api/content/automations/:key',
   'POST /api/content/automations/:key/run',
   'POST /api/visibility/refresh',
@@ -155,6 +158,8 @@ export const STAFF_MEMBER_ONLY: readonly ApiRoute[] = [
   'POST /api/content/:id/published',
   'POST /api/content/:id/request-consent',
   'POST /api/calls/manual',
+  'POST /api/content/:id/publish',
+  'POST /api/social/threads/:id/hide',
 ];
 
 /** Any signed-in user: the owner and staff of either role. */
@@ -262,6 +267,7 @@ export const ANY_USER: readonly ApiRoute[] = [
   'GET /api/site/pages/:id/versions',
   'GET /api/review-requests',
   'GET /api/reviews/platforms',
+  'GET /api/social/accounts',
   'GET /api/content/calendar',
   'GET /api/content/automations',
   'GET /api/visibility',

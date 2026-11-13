@@ -68,6 +68,9 @@ describe('the content store', () => {
       'scheduled>published',
       'approved>needs_consent',
       'scheduled>needs_consent',
+      // FD-77 (PM decision 4): a hit found at publish time sends an approved or scheduled item back to drafting.
+      'approved>drafting',
+      'scheduled>drafting',
     ];
     const STATUSES: ContentStatus[] = ['drafting', 'needs_consent', 'in_review', 'approved', 'scheduled', 'published'];
     const PATH: Record<ContentStatus, ContentStatus[]> = {

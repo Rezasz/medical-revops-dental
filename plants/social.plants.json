@@ -1,0 +1,44 @@
+[
+  {
+    "id": "social-comment-chain-has-assistant",
+    "file": "server/src/social/inbox.ts",
+    "find": "export const COMMENT_CHAIN = [publicCommentHandler] as const;\n",
+    "replace": "export const COMMENT_CHAIN = [publicCommentHandler, { name: 'assistant', run: async (deps: AppDeps, _inbound: NormalizedInbound, result: Parameters<AppDeps['assistantTrigger']['onInbound']>[0]) => deps.assistantTrigger.onInbound(result) }];\n",
+    "test": "server/src/social/inbox.test.ts"
+  },
+  {
+    "id": "social-provider-skips-public-check",
+    "file": "server/src/channels/social.ts",
+    "find": "      if (address.kind === 'comment' && publicReplyHits(deps, body, null).length > 0) throw new ChannelError('blocked');\n",
+    "replace": "",
+    "test": "server/src/channels/social.test.ts"
+  },
+  {
+    "id": "social-tick-ignores-auto-publish",
+    "file": "server/src/social/publish.ts",
+    "find": "  const targets = mode === 'tick' ? all.filter((t) => t.auto_publish) : all;\n",
+    "replace": "  const targets = all;\n",
+    "test": "server/src/social/publish.test.ts"
+  },
+  {
+    "id": "social-publish-skips-consent",
+    "file": "server/src/social/publish.ts",
+    "find": "  if (first.featured_patient_id !== null) {\n    const consent = await consentOnFile(",
+    "replace": "  if (first.featured_patient_id === 'never') {\n    const consent = await consentOnFile(",
+    "test": "server/src/social/publish.test.ts"
+  },
+  {
+    "id": "social-imports-while-routing-off",
+    "file": "server/src/social/inbox.ts",
+    "find": "const routed = (c: Cursors | undefined): boolean => c !== undefined && c.connected === 1 && c.route_inbox === 1;\n",
+    "replace": "const routed = (c: Cursors | undefined): boolean => c !== undefined && c.connected === 1;\n",
+    "test": "server/src/social/inbox.test.ts"
+  },
+  {
+    "id": "social-tick-takes-unscheduled-approved",
+    "file": "server/src/social/publish.ts",
+    "find": "WHERE status = 'scheduled' AND scheduled_for IS NOT NULL AND scheduled_for <= ?",
+    "replace": "WHERE status IN ('approved', 'scheduled') AND (scheduled_for IS NULL OR scheduled_for <= ?)",
+    "test": "server/src/social/publish.test.ts"
+  }
+]

@@ -3,6 +3,7 @@
 // consent on file; approval through FD-57's Content approval queue. No picture is stored or sent: `visual` describes it.
 
 import type { PublicCheckKey } from '../assistant/guardrails/public.js';
+import type { SocialNetwork } from '../integrations/contracts/social.js';
 import type { IsoTime } from './common.js';
 import type { BlockReason } from './gate.js';
 
@@ -47,6 +48,16 @@ export interface FeaturedPatient {
   checked_at: IsoTime | null;
 }
 
+/** One account's post of an item (FD-77): a network with no connected account has none, and was skipped. */
+export interface SocialPostView {
+  account_id: string;
+  network: SocialNetwork;
+  state: 'posting' | 'published' | 'failed';
+  url: string | null;
+  /** the connector's code of the last failed attempt */
+  error_code: string | null;
+}
+
 export interface ContentItem {
   id: number;
   type: ContentType;
@@ -70,6 +81,8 @@ export interface ContentItem {
   updated_at: IsoTime;
   /** the open Content approval item (a conversation id), when there is one */
   approval_id: number | null;
+  /** what was published to the social accounts, one per account tried (FD-77) */
+  posts: SocialPostView[];
 }
 
 export interface ContentInput {
@@ -117,7 +130,8 @@ export type ContentErrorCode =
   | 'consent_missing'
   | 'consent_recently_requested'
   | 'no_contact'
-  | 'send_failed';
+  | 'send_failed'
+  | 'posted';
 
 type Id = { params: { id: string } };
 

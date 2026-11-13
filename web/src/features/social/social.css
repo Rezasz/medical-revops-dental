@@ -1,0 +1,205 @@
+/* Social (plan FD-77): the Connected accounts tab, and each account's result under a content item. Colours and type
+   come from the tokens in styles.css and nothing else, so light and dark follow the theme; a network's chip takes the
+   token nearest its own colour. The grid is 3 columns from 1100px, 2 from 768px, 1 below, and never scrolls sideways. */
+
+.so-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.so-banner {
+  margin: 0;
+  padding: 16px 20px;
+  border-radius: var(--radius);
+  background: var(--brand-gradient);
+  color: var(--on-accent);
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.35;
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+
+.so-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.so-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.so-card--off {
+  background: var(--surface-2);
+  box-shadow: none;
+}
+.so-card__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.so-card__who {
+  min-width: 0;
+}
+.so-card__name {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.so-card__handle {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+.so-card__stats {
+  margin: 0;
+}
+.so-card__settings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.so-card__settings .setting-row {
+  box-shadow: none;
+  padding: 8px 10px;
+}
+.so-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}
+
+/* ───────── the network chip ───────── */
+
+.so-net {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--muted);
+  color: var(--on-accent);
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 800;
+}
+.so-net--small {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+}
+.so-net--facebook,
+.so-net--linkedin {
+  background: var(--accent);
+}
+.so-net--instagram,
+.so-net--youtube,
+.so-net--pinterest {
+  background: var(--danger);
+}
+.so-net--google_business,
+.so-net--nextdoor {
+  background: var(--success);
+}
+.so-net--tiktok {
+  background: var(--accent-2);
+}
+
+/* ───────── each account's result under a content item ───────── */
+
+.so-results {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.so-result {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-width: 0;
+  font-size: 0.86rem;
+}
+.so-result__name {
+  font-weight: 700;
+}
+.so-result--failed .so-result__text {
+  color: var(--danger);
+}
+.so-result--skipped .so-result__text,
+.so-result--posting .so-result__text {
+  color: var(--muted);
+}
+.so-result__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.so-due {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--warning);
+}
+
+@media (min-width: 768px) {
+  .so-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1100px) {
+  .so-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767.98px) {
+  .so-card__actions .btn {
+    flex: 1 1 auto;
+  }
+}
+
+.ct-card__foot .so-due {
+  align-self: center;
+  margin-right: 8px;
+}
+
+/* ───────── the inbox: a public comment's reply (the composer's check) ───────── */
+
+.ib-public-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 6px 0 0;
+}
+.so-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}

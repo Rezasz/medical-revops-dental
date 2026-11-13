@@ -4,7 +4,9 @@
 import type { z } from 'zod';
 import type { AppDeps } from '../deps.js';
 import { ReviewsWebhookEvent } from '../integrations/contracts/reviews.js';
+import { SocialWebhookEvent } from '../integrations/contracts/social.js';
 import { nudgeReviewSync } from '../reputation/sync.js';
+import { nudgeSocialSync } from '../social/inbox.js';
 import type { ConnectorRole } from './roles.js';
 
 export interface ConnectorWebhookHandler<E = unknown> {
@@ -24,6 +26,20 @@ export const reviewsWebhook: ConnectorWebhookHandler<ReviewsWebhookEvent> = {
   },
 };
 
+/**
+ * The social networks (FD-77): a new comment or DM nudges that account's inbox sync, which reads it through the
+ * connector. post.published is ignored: the app records the network's answer when it publishes.
+ */
+export const socialWebhook: ConnectorWebhookHandler<SocialWebhookEvent> = {
+  role: 'social',
+  event: SocialWebhookEvent,
+  async handle(_deps, event) {
+    if (event.type !== 'post.published') nudgeSocialSync(event.account_id);
+    return 'ok';
+  },
+};
+
 export const CONNECTOR_WEBHOOK_HANDLERS: readonly ConnectorWebhookHandler[] = [
   reviewsWebhook as ConnectorWebhookHandler,
+  socialWebhook as ConnectorWebhookHandler,
 ];

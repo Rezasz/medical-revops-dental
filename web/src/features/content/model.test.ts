@@ -8,6 +8,8 @@ import {
   contentErrorText,
   contentQuery,
   contentSearch,
+  isDue,
+  postResults,
   sheetActions,
   sortTabs,
   statusOptions,
@@ -37,6 +39,7 @@ const item = (o: Partial<ContentItem> = {}): ContentItem => ({
   version: 1,
   updated_at: '2026-11-13T17:00:00.000Z',
   approval_id: null,
+  posts: [],
   ...o,
 });
 const featured = (consent: 'on_file' | 'needed' | 'requested') => ({ patient_id: 'p_0042', name: 'Wren Halloway', consent, requested_at: null, checked_at: null });
@@ -76,9 +79,16 @@ describe('content model', () => {
     expect(sheetActions(item({ status: 'drafting' }), true)).toEqual(['save', 'submit', 'delete']);
     expect(sheetActions(item({ status: 'needs_consent', featured: featured('needed') }), true)).toEqual(['save', 'request_consent', 'check_again', 'delete']);
     expect(sheetActions(item({ status: 'needs_consent', featured: featured('requested') }), true)).toEqual(['save', 'check_again', 'delete']);
+    // An item holding a public post, or one that may be (posting), is that post's record: no Delete. Only failed: Delete.
+    const post = (state: 'posting' | 'published' | 'failed') => ({ account_id: 'acct_instagram', network: 'instagram' as const, state, url: null, error_code: null });
+    expect(sheetActions(item({ status: 'drafting', posts: [post('published'), post('failed')] }), true)).toEqual(['save', 'submit']);
+    expect(sheetActions(item({ status: 'needs_consent', featured: featured('requested'), posts: [post('published')] }), true)).toEqual(['save', 'check_again']);
+    expect(sheetActions(item({ status: 'drafting', posts: [post('posting')] }), true)).toEqual(['save', 'submit']);
+    expect(sheetActions(item({ status: 'drafting', posts: [post('failed')] }), true)).toEqual(['save', 'submit', 'delete']);
+    expect(contentErrorText(new ApiError(409, 'posted'))).toBe('This item was posted on a social account, so it stays as the record of that post.');
     expect(sheetActions(item({ status: 'in_review' }), true)).toEqual(['save', 'approve', 'decline']);
-    expect(sheetActions(item({ status: 'approved' }), true)).toEqual(['save', 'schedule', 'mark_published']);
-    expect(sheetActions(item({ status: 'scheduled' }), true)).toEqual(['save', 'unschedule', 'mark_published']);
+    expect(sheetActions(item({ status: 'approved' }), true)).toEqual(['save', 'schedule', 'publish_now', 'mark_published']);
+    expect(sheetActions(item({ status: 'scheduled' }), true)).toEqual(['save', 'unschedule', 'publish_now', 'mark_published']);
     expect(sheetActions(item({ status: 'published' }), true)).toEqual([]);
     // Without a named staff member: no approve, decline, schedule, mark published or request consent.
     expect(sheetActions(item({ status: 'in_review' }), false)).toEqual(['save']);
@@ -119,8 +129,11 @@ describe('content model', () => {
     expect(sortTabs(tabs, 'staff').map((t) => t.key)).toEqual(['library', 'calendar', 'automations']);
     // The list itself is not touched.
     expect(tabs.map((t) => t.key)).toEqual(['accounts', 'library', 'automations', 'calendar']);
-    // Library, 10, for both roles; the tabs later tasks add have their own tests (calendar-model.test.ts).
-    expect(CONTENT_TABS.filter((t) => t.key === 'library').map((t) => [t.key, t.label, t.order, [...t.roles]])).toEqual([['library', 'Library', 10, ['admin', 'staff']]]);
+    // FD-75's Library (10) and FD-77's Connected accounts (40, key `accounts`, which shows the header's Connect accounts),
+    // both for both roles: staff see the accounts read-only. Picked by key, so FD-76's tabs merge in beside them.
+    const tab = (key: string) => CONTENT_TABS.filter((t) => t.key === key).map((t) => [t.key, t.label, t.order, [...t.roles]]);
+    expect(tab('library')).toEqual([['library', 'Library', 10, ['admin', 'staff']]]);
+    expect(tab('accounts')).toEqual([['accounts', 'Connected accounts', 40, ['admin', 'staff']]]);
   });
 
   it('channel options per type', () => {
@@ -163,5 +176,81 @@ describe('content model', () => {
     for (const s of ['status=in_review', 'item=12', 'generate=blog_article&tags=seo', 'type=ad_creative&status=scheduled&item=3']) {
       expect(contentQuery(new URLSearchParams(contentSearch(q(s)).slice(1))), s).toEqual(q(s));
     }
+  });
+
+  it('Publish now shows to staff members only, on approved and scheduled items', () => {
+    const NOW = Date.parse('2026-11-13T17:00:00.000Z');
+    const past = '2026-11-13T16:00:00.000Z';
+    const later = '2026-11-14T16:00:00.000Z';
+
+    // The sheet: a named staff member gets Publish now on an approved or a scheduled item, beside its other actions.
+    expect(sheetActions(item({ status: 'approved' }), true, NOW)).toEqual(['save', 'schedule', 'publish_now', 'mark_published']);
+    expect(sheetActions(item({ status: 'scheduled', scheduled_for: later }), true, NOW)).toEqual(['save', 'unschedule', 'publish_now', 'mark_published']);
+    // Nowhere else, and never without a named staff member (the owner's session gets 403 on the route).
+    for (const status of ['drafting', 'needs_consent', 'in_review', 'published'] as const) {
+      expect(sheetActions(item({ status }), true, NOW), status).not.toContain('publish_now');
+    }
+    expect(sheetActions(item({ status: 'approved' }), false, NOW)).toEqual(['save']);
+    expect(sheetActions(item({ status: 'scheduled', scheduled_for: past }), false, NOW)).toEqual(['save']);
+    // An item with no social network among its channels has nothing to publish to.
+    expect(sheetActions(item({ type: 'blog_article', channels: ['website'], status: 'approved' }), true, NOW)).toEqual(['save', 'schedule', 'mark_published']);
+
+    // The card: a scheduled item whose time has come is Due, and its one action is Publish now, for staff members.
+    expect(isDue(item({ status: 'scheduled', scheduled_for: past }), NOW)).toBe(true);
+    expect(isDue(item({ status: 'scheduled', scheduled_for: '2026-11-13T17:00:00.000Z' }), NOW)).toBe(true);
+    expect(isDue(item({ status: 'scheduled', scheduled_for: later }), NOW)).toBe(false);
+    expect(isDue(item({ status: 'approved', scheduled_for: null }), NOW)).toBe(false);
+    expect(cardAction(item({ status: 'scheduled', scheduled_for: past }), true, NOW)).toEqual({ key: 'publish_now', label: 'Publish now' });
+    expect(cardAction(item({ status: 'scheduled', scheduled_for: past }), false, NOW)).toEqual({ key: 'edit', label: 'Edit' });
+    expect(cardAction(item({ status: 'scheduled', scheduled_for: later }), true, NOW)).toEqual({ key: 'edit', label: 'Edit' });
+    expect(cardAction(item({ status: 'approved' }), true, NOW)).toEqual({ key: 'schedule', label: 'Schedule' });
+    // A post already on its way is not due again; a website-only item is never due here.
+    const posting = { account_id: 'acct_ig', network: 'instagram' as const, state: 'posting' as const, url: null, error_code: null };
+    expect(isDue(item({ status: 'scheduled', scheduled_for: past, posts: [posting] }), NOW)).toBe(false);
+    expect(isDue(item({ type: 'blog_article', channels: ['website'], status: 'scheduled', scheduled_for: past }), NOW)).toBe(false);
+
+    // Publish now's refusals read as fixed sentences.
+    expect(contentErrorText(new ApiError(409, 'no_accounts'))).toBe('None of this item’s networks has a connected account.');
+    expect(contentErrorText(new ApiError(502, 'connector_error'))).toBe('The social network did not answer. Try again.');
+    expect(contentErrorText(new ApiError(503, 'no_connector'))).toBe('No social connector is set up. Add one in Setup.');
+  });
+
+  it('each account’s result, with its link, and the networks skipped', () => {
+    const ig = { account_id: 'acct_ig', network: 'instagram' as const, state: 'published' as const, url: 'https://instagram.demo/p/abc123', error_code: null };
+    const fb = { account_id: 'acct_fb', network: 'facebook' as const, state: 'failed' as const, url: null, error_code: 'unavailable' };
+    // One line per social channel, in the item's order; a channel with no post row had no connected account.
+    expect(postResults(item({ channels: ['instagram', 'facebook', 'tiktok'], status: 'scheduled', posts: [fb, ig] }))).toEqual([
+      { network: 'instagram', label: 'Instagram', state: 'published', text: 'Published', url: 'https://instagram.demo/p/abc123' },
+      { network: 'facebook', label: 'Facebook', state: 'failed', text: 'Failed (unavailable). It is tried again, at most 3 times.', url: null },
+      { network: 'tiktok', label: 'TikTok', state: 'skipped', text: 'Skipped: not connected', url: null },
+    ]);
+    expect(postResults(item({ channels: ['youtube'], status: 'published', posts: [{ ...ig, account_id: 'acct_yt', network: 'youtube', state: 'posting', url: null }] }))).toEqual([
+      { network: 'youtube', label: 'YouTube', state: 'posting', text: 'Posting…', url: null },
+    ]);
+    // Nothing was tried yet: no lines, so a card never lists every network as skipped.
+    expect(postResults(item({ status: 'scheduled', posts: [] }))).toEqual([]);
+    // Only an http(s) link is a link.
+    expect(postResults(item({ channels: ['instagram'], posts: [{ ...ig, url: 'javascript:alert(1)' }] }))[0]?.url).toBeNull();
+  });
+
+  it('Request consent is offered again once the last request is more than 30 days old', () => {
+    const NOW = Date.parse('2026-11-13T17:00:00.000Z');
+    const DAY = 86_400_000;
+    const askedAgo = (ms: number) => item({ status: 'needs_consent', featured: { ...featured('requested'), requested_at: new Date(NOW - ms).toISOString() } });
+
+    // Asked 31 days ago: a named staff member may ask again, on the card and in the sheet.
+    expect(cardAction(askedAgo(31 * DAY), true, NOW)).toEqual({ key: 'request_consent', label: 'Request consent' });
+    expect(sheetActions(askedAgo(31 * DAY), true, NOW)).toEqual(['save', 'request_consent', 'check_again', 'delete']);
+    // Just past 30 days, too.
+    expect(cardAction(askedAgo(30 * DAY + 60_000), true, NOW)).toEqual({ key: 'request_consent', label: 'Request consent' });
+    // 30 days or less: the server refuses (consent_recently_requested), so only Check again.
+    expect(cardAction(askedAgo(30 * DAY), true, NOW)).toEqual({ key: 'check_again', label: 'Check again' });
+    expect(cardAction(askedAgo(29 * DAY), true, NOW)).toEqual({ key: 'check_again', label: 'Check again' });
+    expect(sheetActions(askedAgo(29 * DAY), true, NOW)).toEqual(['save', 'check_again', 'delete']);
+    // Requested with no time on file: not offered.
+    expect(cardAction(item({ status: 'needs_consent', featured: featured('requested') }), true, NOW)).toEqual({ key: 'check_again', label: 'Check again' });
+    // Never for anyone but a named staff member.
+    expect(cardAction(askedAgo(31 * DAY), false, NOW)).toEqual({ key: 'check_again', label: 'Check again' });
+    expect(sheetActions(askedAgo(31 * DAY), false, NOW)).toEqual(['save', 'check_again', 'delete']);
   });
 });

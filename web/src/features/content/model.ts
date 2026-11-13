@@ -13,9 +13,11 @@ import {
   type ContentType,
   type FeaturedPatient,
   type SeoTag,
+  type SocialPostView,
 } from '@contracts';
 import type { NavRole } from '../../app/nav';
 import { ApiError } from '../../lib/api';
+import { serverNowMs } from '../../lib/clock';
 import { BLOCK_REASON_TEXT } from '../inbox/model';
 
 // The Content page's pure parts (plan FD-75 "Web"): the pills and the one action per status, the sheet's actions, the
@@ -93,10 +95,11 @@ export function statusPill(status: ContentStatus): { label: string; tone: PillTo
   return { label: STATUS_LABELS[status], tone: PILL_TONES[status] };
 }
 
-export type CardActionKey = 'approve' | 'schedule' | 'request_consent' | 'check_again' | 'edit' | 'open';
+export type CardActionKey = 'approve' | 'schedule' | 'publish_now' | 'request_consent' | 'check_again' | 'edit' | 'open';
 const CARD_LABELS: Readonly<Record<CardActionKey, string>> = {
   approve: 'Approve',
   schedule: 'Schedule',
+  publish_now: 'Publish now',
   request_consent: 'Request consent',
   check_again: 'Check again',
   edit: 'Edit',
@@ -104,24 +107,70 @@ const CARD_LABELS: Readonly<Record<CardActionKey, string>> = {
 };
 const card = (key: CardActionKey) => ({ key, label: CARD_LABELS[key] });
 
-type Actionable = Pick<ContentItem, 'status' | 'featured' | 'hits'>;
+type Actionable = Pick<ContentItem, 'status' | 'featured' | 'hits' | 'channels' | 'scheduled_for' | 'posts'>;
 
-/** Whether Request consent is worth offering: a featured patient who has not been asked yet. */
-const consentToAsk = (i: Actionable): boolean => i.featured !== null && i.featured.consent === 'needed';
+const DAY_MS = 86_400_000;
+/** The server asks a patient for photo consent at most once in this many days (content/consent.ts). */
+const CONSENT_ASK_EVERY_DAYS = 30;
 
 /**
- * A card's one action. `canAct` is a named staff member: approve, schedule and request consent are theirs alone
- * (STAFF_MEMBER_ONLY), so anyone else gets Edit, or Check again, which is anyone's. An item with hits is refused at
- * approve, so its card opens it instead. A published item is read-only: Open.
+ * Whether Request consent is worth offering: a featured patient who has not been asked yet, or whose last request is
+ * more than 30 days old (FD-75's review m9), by the server's clock.
  */
-export function cardAction(i: Actionable, canAct: boolean): { key: CardActionKey; label: string } {
+function consentToAsk(i: Actionable, nowMs: number): boolean {
+  const f = i.featured;
+  if (f === null) return false;
+  if (f.consent === 'needed') return true;
+  if (f.consent !== 'requested' || f.requested_at === null) return false;
+  return nowMs - Date.parse(f.requested_at) > CONSENT_ASK_EVERY_DAYS * DAY_MS;
+}
+
+// The nine social networks (FD-77): a Record, so the type checker holds this to exactly SocialPostView's networks.
+const SOCIAL_KEYS: Readonly<Record<SocialPostView['network'], true>> = {
+  instagram: true,
+  facebook: true,
+  google_business: true,
+  youtube: true,
+  tiktok: true,
+  linkedin: true,
+  x: true,
+  pinterest: true,
+  nextdoor: true,
+};
+const isSocial = (c: ContentChannel): c is SocialPostView['network'] => Object.hasOwn(SOCIAL_KEYS, c);
+
+/** The item's channels a connected account could publish to, in the item's order. */
+export const socialChannels = (i: Pick<ContentItem, 'channels'>): SocialPostView['network'][] => i.channels.filter(isSocial);
+
+/**
+ * "Due": a scheduled item whose time has come, with a social network to go to and no post on its way. The tick posts it
+ * itself where auto-publish is on; anywhere else it waits for Publish now.
+ */
+export function isDue(i: Pick<ContentItem, 'status' | 'scheduled_for' | 'channels' | 'posts'>, nowMs: number): boolean {
+  return (
+    i.status === 'scheduled' &&
+    i.scheduled_for !== null &&
+    Date.parse(i.scheduled_for) <= nowMs &&
+    socialChannels(i).length > 0 &&
+    !i.posts.some((p) => p.state === 'posting')
+  );
+}
+
+/**
+ * A card's one action. `canAct` is a named staff member: approve, schedule, publish now and request consent are theirs
+ * alone (STAFF_MEMBER_ONLY), so anyone else gets Edit, or Check again, which is anyone's. An item with hits is refused at
+ * approve, so its card opens it instead. A due scheduled item is Publish now. A published item is read-only: Open.
+ */
+export function cardAction(i: Actionable, canAct: boolean, nowMs: number = serverNowMs()): { key: CardActionKey; label: string } {
   switch (i.status) {
     case 'needs_consent':
-      return card(canAct && consentToAsk(i) ? 'request_consent' : 'check_again');
+      return card(canAct && consentToAsk(i, nowMs) ? 'request_consent' : 'check_again');
     case 'in_review':
       return card(canAct && i.hits.length === 0 ? 'approve' : 'edit');
     case 'approved':
       return card(canAct ? 'schedule' : 'edit');
+    case 'scheduled':
+      return card(canAct && isDue(i, nowMs) ? 'publish_now' : 'edit');
     case 'published':
       return card('open');
     default:
@@ -129,25 +178,74 @@ export function cardAction(i: Actionable, canAct: boolean): { key: CardActionKey
   }
 }
 
-export type SheetAction = 'save' | 'submit' | 'request_consent' | 'check_again' | 'approve' | 'decline' | 'schedule' | 'unschedule' | 'mark_published' | 'delete';
+export type SheetAction =
+  | 'save'
+  | 'submit'
+  | 'request_consent'
+  | 'check_again'
+  | 'approve'
+  | 'decline'
+  | 'schedule'
+  | 'unschedule'
+  | 'publish_now'
+  | 'mark_published'
+  | 'delete';
 
-/** The item sheet's actions, from the plan's status table; a published item has none. */
-export function sheetActions(i: Actionable, canAct: boolean): SheetAction[] {
+/**
+ * The item sheet's actions, from the plan's status table; a published item has none. Publish now (FD-77) is on an
+ * approved or scheduled item with a social network among its channels.
+ */
+export function sheetActions(i: Actionable, canAct: boolean, nowMs: number = serverNowMs()): SheetAction[] {
   const staff = (...a: SheetAction[]): SheetAction[] => (canAct ? a : []);
+  const publish: SheetAction[] = socialChannels(i).length > 0 ? ['publish_now'] : [];
+  // An item holding a published or posting social post stays as that post's record; the server answers 409 posted.
+  const del: SheetAction[] = i.posts.some((p) => p.state === 'published' || p.state === 'posting') ? [] : ['delete'];
   switch (i.status) {
     case 'drafting':
-      return ['save', 'submit', 'delete'];
+      return ['save', 'submit', ...del];
     case 'needs_consent':
-      return ['save', ...(consentToAsk(i) ? staff('request_consent') : []), 'check_again', 'delete'];
+      return ['save', ...(consentToAsk(i, nowMs) ? staff('request_consent') : []), 'check_again', ...del];
     case 'in_review':
       return ['save', ...staff('approve', 'decline')];
     case 'approved':
-      return ['save', ...staff('schedule', 'mark_published')];
+      return ['save', ...staff('schedule', ...publish, 'mark_published')];
     case 'scheduled':
-      return ['save', ...staff('unschedule', 'mark_published')];
+      return ['save', ...staff('unschedule', ...publish, 'mark_published')];
     case 'published':
       return [];
   }
+}
+
+export interface PostResult {
+  network: SocialPostView['network'];
+  label: string;
+  state: SocialPostView['state'] | 'skipped';
+  text: string;
+  /** the post's public link: http(s) only, else null */
+  url: string | null;
+}
+
+const httpUrl = (u: string | null): string | null => (u !== null && /^https?:\/\//i.test(u) ? u : null);
+
+/**
+ * Each account's result (FD-77): one line per social channel of the item, in its order. A channel with no post row had
+ * no connected account and was skipped. An item nothing was tried for yet has no lines.
+ */
+export function postResults(i: Pick<ContentItem, 'channels' | 'posts'>): PostResult[] {
+  if (i.posts.length === 0) return [];
+  return socialChannels(i).map((network) => {
+    const label = CHANNEL_NAMES[network];
+    const post = i.posts.find((p) => p.network === network);
+    if (!post) return { network, label, state: 'skipped', text: 'Skipped: not connected', url: null };
+    switch (post.state) {
+      case 'published':
+        return { network, label, state: 'published', text: 'Published', url: httpUrl(post.url) };
+      case 'posting':
+        return { network, label, state: 'posting', text: 'Posting…', url: null };
+      case 'failed':
+        return { network, label, state: 'failed', text: `Failed (${post.error_code ?? 'error'}). It is tried again, at most 3 times.`, url: null };
+    }
+  });
 }
 
 /** The status select: every status with its count under the type filter, after "All statuses". */
@@ -328,12 +426,20 @@ export function contentErrorText(err: unknown): string {
       return 'Photo consent is already on file.';
     case 'consent_missing':
       return 'No signed photo consent on file for the featured patient.';
+    case 'no_accounts':
+      return 'None of this item’s networks has a connected account.';
+    case 'connector_error':
+      return 'The social network did not answer. Try again.';
+    case 'no_connector':
+      return 'No social connector is set up. Add one in Setup.';
     case 'consent_recently_requested':
       return 'This patient was asked for photo consent in the last 30 days.';
     case 'no_contact':
       return 'This patient has no phone or email on file.';
     case 'send_failed':
       return 'The request could not be delivered. Try again later.';
+    case 'posted':
+      return 'This item was posted on a social account, so it stays as the record of that post.';
     case 'forbidden':
       return 'Only a named staff member can do this. Sign in as yourself.';
     case 'not_found':
@@ -350,3 +456,4 @@ export function consentOutcomeText(outcome: 'sent' | 'blocked', reason: BlockRea
   if (outcome === 'sent') return 'Consent request sent.';
   return `Not sent. ${reason === null ? 'The send gate held it.' : BLOCK_REASON_TEXT[reason]}`;
 }
+

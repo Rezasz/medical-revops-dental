@@ -5,6 +5,8 @@
 // at the list's end, with a trailing comma; never reorder or reformat it.
 import type { AppDeps } from './deps.js';
 import { startConsentCheck } from './content/consent.js';
+import { startSocialSync } from './social/inbox.js';
+import { startPublishTick } from './social/publish.js';
 import { startContentAutomations } from './content/automations.js';
 import { startVisibilitySync } from './visibility/sync.js';
 
@@ -15,6 +17,8 @@ export interface AppJob {
 
 export const APP_JOBS: readonly ((deps: AppDeps) => AppJob)[] = [
   startConsentCheck,
+  startSocialSync,
+  startPublishTick,
   startContentAutomations,
   startVisibilitySync,
 ];

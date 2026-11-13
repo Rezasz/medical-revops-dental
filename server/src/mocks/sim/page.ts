@@ -248,7 +248,7 @@ function time12(hhmm) {
 
 export interface PageParts {
   title: string;
-  active: 'sim' | 'book' | 'call' | 'reviews';
+  active: 'sim' | 'book' | 'call' | 'reviews' | 'social';
   css: string;
   body: string;
   script: string;
@@ -271,7 +271,7 @@ export function shell(parts: PageParts): string {
 <body>
 <header class="top">
   <div class="brand">Medical RevOps<small>Atlantic Dental demo</small></div>
-  <nav class="nav" aria-label="Demo pages">${link('/sim', 'sim', 'Patient simulator')}${link('/sim/book', 'book', 'Dentrix appointment book')}${link('/sim/call', 'call', 'Calls')}${link('/sim/reviews', 'reviews', 'Reviews')}</nav>
+  <nav class="nav" aria-label="Demo pages">${link('/sim', 'sim', 'Patient simulator')}${link('/sim/book', 'book', 'Dentrix appointment book')}${link('/sim/call', 'call', 'Calls')}${link('/sim/reviews', 'reviews', 'Reviews')}${link('/sim/social', 'social', 'Social')}</nav>
   <div class="demo">Fictional patients only</div>
 </header>
 ${parts.body}

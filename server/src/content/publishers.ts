@@ -4,6 +4,7 @@
 
 import type { ContentChannel, ContentItem } from '../contracts.js';
 import type { AppDeps } from '../deps.js';
+import { socialPublisher } from '../social/publish.js';
 
 export interface ContentPublisher {
   key: string;
@@ -12,4 +13,5 @@ export interface ContentPublisher {
 }
 
 export const CONTENT_PUBLISHERS: readonly ContentPublisher[] = [
+  socialPublisher,
 ];

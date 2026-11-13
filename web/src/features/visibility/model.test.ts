@@ -51,6 +51,7 @@ const item = (o: Partial<ContentItem> = {}): ContentItem => ({
   version: 1,
   updated_at: '2026-11-13T17:00:00.000Z',
   approval_id: null,
+  posts: [],
   ...o,
 });
 

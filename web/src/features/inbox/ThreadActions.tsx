@@ -1,10 +1,13 @@
 import type { InboxApi, InboxItem, Priority } from '@contracts';
-import { ChevronLeft, MoreHorizontal, PanelRight } from 'lucide-react';
+import { ChevronLeft, EyeOff, MoreHorizontal, PanelRight } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { ApiError, api, errorMessage } from '../../lib/api';
 import { serverNow } from '../../lib/clock';
-import { Button, Notice, Spinner } from '../../ui';
+import { Button, Notice, Sheet, Spinner } from '../../ui';
+import { socialErrorText } from '../social/model';
+import { DialogFooter, DialogLayout } from '../workflows/SwitchDialog';
 import { PAUSE_PRESETS, RESOLVE_BLOCKED, labelChange, snoozeFromPicker, snoozePresets, threadMenu, type MenuItem, type MenuItemId } from './actions-model';
+import { isCommentThread, socialThread } from './model';
 
 type Detail = InboxApi['GET /api/inbox/:id']['res']['conversation'];
 
@@ -120,8 +123,59 @@ export function ResolveButton({ item, actions, small }: { item: MenuItem | undef
   );
 }
 
-/** The thread header's actions: Show record, Resolve or Reopen, and the "…" menu. The owner gets Show record only. */
-export function ThreadActions({ conversation: c, pendingDraft, meId, readOnly, actions, recordOpen, onToggleRecord }: {
+/**
+ * **Hide comment** (FD-77) on a public comment's thread, for a named staff member: it asks first, then hides the
+ * top-level comment on its network (`POST /api/social/threads/:id/hide`). Hiding cannot be undone from the app; the
+ * thread's note "Hidden on {network}" says it was done. A refusal shows where the thread's other refusals do.
+ */
+function HideComment({ conversation: c, actions, onHidden }: { conversation: Detail; actions: ConversationActions; onHidden?: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const network = socialThread(c)?.where.replace(/ comment$/, '') ?? 'the network';
+  if (done) return null;
+  const hide = async (): Promise<void> => {
+    setBusy(true);
+    actions.clearError();
+    try {
+      await api('POST /api/social/threads/:id/hide', { params: { id: String(c.id) } });
+      setDone(true);
+      onHidden?.();
+    } catch (err) {
+      console.warn('hide comment failed', err instanceof ApiError ? err.code : 'error');
+      if (err instanceof ApiError && err.code === 'already_hidden') {
+        setDone(true);
+        onHidden?.();
+      }
+      actions.say(err instanceof ApiError && err.code === 'already_hidden' ? 'This comment is already hidden.' : socialErrorText(err));
+    } finally {
+      setBusy(false);
+      setAsking(false);
+    }
+  };
+  return (
+    <>
+      <Button small variant="secondary" onClick={() => setAsking(true)}>
+        <EyeOff size={14} aria-hidden />
+        <span className="ib-hide-narrow">Hide comment</span>
+        <span className="ib-show-narrow">Hide</span>
+      </Button>
+      {asking && (
+        <Sheet open title="Hide this comment?" onClose={() => setAsking(false)}>
+          <DialogLayout footer={<DialogFooter onCancel={() => setAsking(false)} confirm={{ label: 'Hide comment', variant: 'danger', busy, onClick: () => void hide() }} />}>
+            <p>The comment is hidden on {network}, so people visiting the post no longer see it. It can&rsquo;t be shown again from here.</p>
+          </DialogLayout>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+/**
+ * The thread header's actions: Show record, Hide comment on a public comment's thread, Resolve or Reopen, and the "…"
+ * menu. The owner gets Show record only.
+ */
+export function ThreadActions({ conversation: c, pendingDraft, meId, readOnly, actions, recordOpen, onToggleRecord, onHidden }: {
   conversation: Detail;
   pendingDraft: boolean;
   meId: number | null;
@@ -129,6 +183,8 @@ export function ThreadActions({ conversation: c, pendingDraft, meId, readOnly, a
   actions: ConversationActions;
   recordOpen: boolean;
   onToggleRecord: () => void;
+  /** a comment was hidden: the thread reads again, for its note */
+  onHidden?: () => void;
 }) {
   const items = readOnly || meId === null ? [] : menuFor(c, pendingDraft, meId);
   const resolve = items.find((i) => i.id === 'resolve' || i.id === 'reopen');
@@ -139,6 +195,7 @@ export function ThreadActions({ conversation: c, pendingDraft, meId, readOnly, a
         <span className="ib-hide-narrow">{recordOpen ? 'Hide record' : 'Show record'}</span>
         <span className="ib-show-narrow">Record</span>
       </Button>
+      {!readOnly && meId !== null && isCommentThread(c) && <HideComment conversation={c} actions={actions} onHidden={onHidden} />}
       {!readOnly && <ResolveButton item={resolve} actions={actions} small />}
       {!readOnly && meId !== null && <ThreadMenu conversation={c} items={items.filter((i) => i !== resolve)} meId={meId} actions={actions} />}
     </div>

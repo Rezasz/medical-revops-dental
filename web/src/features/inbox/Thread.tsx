@@ -7,7 +7,7 @@ import { RECORD_PANE_QUERY, useMediaQuery } from '../../lib/useMediaQuery';
 import { usePolling } from '../../lib/usePolling';
 import { Button, Empty, Notice, Spinner, Tag } from '../../ui';
 import { ThreadComposer } from './Composer';
-import { mergeEntries, promiseChip, threadSubtitle, withEarlier } from './model';
+import { mergeEntries, promiseChip, socialThread, threadSubtitle, withEarlier } from './model';
 import { RecordPanel } from './RecordPanel';
 import { ThreadActions, useConversationActions } from './ThreadActions';
 import { Timeline } from './Timeline';
@@ -194,6 +194,7 @@ export function Thread({ id, backTo, split, readOnly, meId, now, onChanged, reco
             actions={actions}
             recordOpen={recordOpen}
             onToggleRecord={() => (wide ? onRecordPane(!recordPane) : setSheet((v) => !v))}
+            onHidden={relinked}
           />
         </header>
         {actions.error && <Notice tone="error">{actions.error}</Notice>}
@@ -210,7 +211,8 @@ export function Thread({ id, backTo, split, readOnly, meId, now, onChanged, reco
         )}
         <Timeline
           entries={entries}
-          title={c.title}
+          // A social thread's author names its messages, not the whole "{author} · Instagram comment" title (FD-77).
+          title={socialThread(c)?.who ?? c.title}
           now={now}
           hasEarlier={before !== null}
           loadingEarlier={thread.loadingEarlier}

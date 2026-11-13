@@ -183,11 +183,16 @@ export function updateItem(db: Db, id: number, raw: ContentInput, actor: Actor):
 
 const DELETABLE: readonly ContentStatus[] = ['drafting', 'needs_consent'];
 
-/** Delete works only in drafting or needs consent (409 bad_status otherwise). */
+/**
+ * Delete works only in drafting or needs consent (409 bad_status otherwise), and never on an item that holds a
+ * published or posting social post (409 posted): its row is how staff find the post to take down.
+ */
 export function deleteItem(db: Db, id: number, actor: Actor): void {
   db.transaction(() => {
     const cur = getRowOrThrow(db, id);
     if (!DELETABLE.includes(cur.status)) throw new ContentError('bad_status', 409);
+    // A posting row may already be public: a call in flight, or a crash after the network took it.
+    if (db.prepare("SELECT 1 FROM social_posts WHERE item_id = ? AND state IN ('published', 'posting') LIMIT 1").get(id)) throw new ContentError('posted', 409);
     if (db.prepare('DELETE FROM content_items WHERE id = ? AND status = ? AND version = ?').run(id, cur.status, cur.version).changes !== 1) throw new ContentError('stale', 409);
     audit(db, actor, 'content.delete', id, { item: id });
   }).immediate();
