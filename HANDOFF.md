@@ -1,9 +1,9 @@
 ---
 status: active
-phase: FD · M5 merged (FD-143 aa0fb07, gate 96); M7: FD-78 Part 5 builds, FD-146 in SEC review; the M5 and M6 plants run; PM consult 57
-next: PM consult 57 (FD-143's and FD-145's as-built rows, FD-145's minors, the log-check flake, FD-79 and FD-102); FD-78 Part 5's hand-back; FD-146's verdict; the plants run's top-up; the user's go to push and deploy
-tests: server 2934 | 3 todo · tests 20 · web 798 (full gate 96, 2026-11-13 23:19)
-updated: 2026-11-13 23:20 +04
+phase: FD · M5 merged; FD-146 merged (7332a0d, gate 97); FD-147 builds; FD-78 in review; the plants run; PM consult 57
+next: FD-78's verdict and close (then FD-83 Part 1); FD-147's hand-back and review; PM consult 57's rest (FD-79 and FD-102, as-built rows, FD-146's minors); the plants run's top-up; the user's go to push and deploy
+tests: server 2942 | 3 todo · tests 20 · web 798 (full gate 97, 2026-11-13 23:33)
+updated: 2026-11-13 23:33 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -26,49 +26,42 @@ user asks): archive, "Moved 2026-11-13 03:50". Spec-phase reports are in `.agent
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`: `report.md` and `progress.md` for the implement stage, `review.md` and `review-progress.md` for
 its review.
-- **Main is green: full gate 96 passed at 23:19** on `7f890b5`, FD-143's close, whose code tree main carries as
-  `aa0fb07` (server 2934 passed | 3 todo in 371 files, tests 20, web 798 in 103; 6 min 10 s). Its first run failed
-  one test on a flake in main's own log check (Follow-ups). **Every M5 task is merged:** FD-143's squash `aa0fb07` is
-  M5's last merge. M5's and M6's plants gate is the plants run (from 21:34 at `36c3874`), whose step 5 tops up at
-  main's commit, `aa0fb07` or later, when its run ends. **The deploy files are on main** (FD-140): the push and the
-  deploy wait for the user (Needs you); FD-140's review m2 (correct `.agents/FD-140/report.md`'s deploy notes after
-  the keys step) and m3 (four checks on the server after the deploy: the egress probe, the mocks' networks and port,
-  Docker 28 or later, the tunnel port) go with the deploy.
+- **Main is green: full gate 97 passed at 23:33** on `851a09f`, FD-146's close, whose code tree main carries as
+  `7332a0d` (server 2942 passed | 3 todo in 371 files, tests 20, web 798 in 103; 6 min 4 s). Gate 96 (FD-143's,
+  `aa0fb07`) passed on its second run, the first having failed on a flake in main's own log check (Follow-ups).
+  **Every M5 task is merged:** FD-143's squash `aa0fb07` is M5's last merge. M5's and M6's plants gate is the plants
+  run (from 21:34 at `36c3874`), whose step 5 tops up at main's commit, `aa0fb07` or later, when its run ends. **The
+  deploy files are on main** (FD-140): the push and the deploy wait for the user (Needs you); FD-140's review m2
+  (correct `.agents/FD-140/report.md`'s deploy notes after the keys step) and m3 (four checks on the server after the
+  deploy: the egress probe, the mocks' networks and port, Docker 28 or later, the tunnel port) go with the deploy.
 - **Real-model budgets** (FD-36; the user ratified 120 for Part A and 250 for Part B): Part A has 51 left and Part B
   151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
   decide.
 - **In flight** (6 slots from 16:49, after the second load-forced gate re-run within the hour, FD-104's at 15:50 and
-  FD-74's at 16:49; at most 5 building agents, with a load gate): FD-78 Part 5 (1 building), FD-146's SEC review, PM
-  consult 57, and the M5 and M6 plants run: 4 of 6. Every agent's heavy runs take the gate lock. The orchestrator
-  runs no local tests while a gate holds the lock.
+  FD-74's at 16:49; at most 5 building agents, with a load gate): FD-147 (1 building), FD-78's review, PM consult 57,
+  and the M5 and M6 plants run: 4 of 6. Every agent's heavy runs take the gate lock. The orchestrator runs no local
+  tests while a gate holds the lock.
   - **FD-78** (M7, std; `task/fd-78` in `fd-78`; `.agents/FD-78/brief.md`, five parts, each a fresh implementer ·
     sonnet · high): the demo history generator. Parts 1-4 done: `04d3b00`, `51ac039`, `df8366d` and `c5763e9`, each
     with its `report-partN.md`; their history, the bounds run's figures and PM consult 56's rulings on them are in
-    the archive ("Moved 2026-11-13 22:04"). **Part 5 from 21:54** at `f773158` (main merged in, no shared file; check
-    passed: `part5-merge-typecheck.log`): item 0, the recall sends follow the supply; item 0b, boot resumes an
-    `interrupted` history; the web's notes (Today reads `history_notice`); the bounds run twice; shots on ports 3978,
-    4978 and 5978 (`part5-notes.md`) → `report-part5.md`. For the review (PM consult 57's brief, from `state.md`'s
-    notes): Part 2's tests came after its planners; Part 3's rig in `server/test/`, contracts pulled forward and
-    `context.ts`' `demo = 0` filter; Part 4's `live.ts`, 7-day lifecycle notice and three web files outside Part 5's
-    list. Its `.env.example` keys resolve at the second close with FD-143's. Earlier history: archive, "Moved
-    2026-11-13 19:55".
-  - **FD-146** (M7, SEC; `task/fd-146` in `fd-146` from `5fe846d`; `.agents/FD-146/brief.md`, PM consult 56): FD-73's
-    review m1, m2 and m5-m7, the mocks' stale `ad.lead`, and FD-70's m8. The role's 600 a minute counts signed
-    requests only, and the route's limit goes per address; the three webhook events are strict (`AdLead` stays
-    non-strict, as `list_leads`' output); one speed-to-lead text per conversation in 24 practice hours, single-flight
-    (a second lead is blocked `recent_lead_text`, its request still opens); the mocks' outbox stamps `queued_at_ms`
-    and the ads module expires an entry after 10 minutes, so reconcile handles it as late; the walk gains
-    `transform`. Files: `connectors/webhooks.ts`, the three event schemas, `ads/leads.ts`, the mocks' outbox, ads
-    module and sim page, their tests, one plant each in `connectors` and `ads` plants (and any entry whose `find`
-    moves). Built at `d20bbb0` (7 commits, 14 files, +419/-31; `report.md`): the route's limit per address and the
-    role's 600 a minute counted after the signature; the three events strict; one speed-to-lead text per conversation
-    in 24 h, single-flight; the ads module expires an entry queued over 10 minutes; the walk's `transform`; two
-    committed plants; each title red at the base on its own assertion (one passes there by design); calls 1-2 and the
-    clock check green. For the review: two existing tests changed (an extra key in a hand-made event; "413 and 429"
-    rewritten per address); the 24 h edge read strictly. **SEC review from 23:02** (gp · opus · high, fresh;
-    `review-brief.md` with `<BASE>` = `5fe846d`, `<TIP>` = `d20bbb0`; 5 plants, p5 held out, plus its committed
-    entries; no review merge) → `review.md`; at most 2 rounds. Its plan rows 10-11 are in (`bd75dae`). No file shared
-    with FD-78, FD-143 or FD-145.
+    the archive ("Moved 2026-11-13 22:04"). **Part 5 done at `9976927`** (3 commits on `f773158`, 28 files, +395/-23;
+    `report-part5.md`, handed back 23:23): item 0, the recall sends follow the supply (twice: 198 sends, 35 booked,
+    17.7 %; 29,222 rows; per-day max 290 and 258 ms, bound 400); item 0b, boot resumes an `interrupted` history; the
+    demo note on Today, Calls, Workflows and the wide SMS tab (`web/src/features/demo/`); the rig's first boot wrote
+    91 days in 14.1 s, shots in `F/screens/`. Its notes: Calls on today shows no note, since today's calls are not
+    demo; the phone's SMS view has none (ruling 56). **Review from 23:33** (reviewer · sonnet · high, fresh;
+    `review-brief.md`, PM consult 57): the whole branch, Parts 1-5, `9976927` against `5fe846d`, no review merge
+    (only `.env.example` shared with main, FD-143's hunk separate; `merge-tree` clean); 3 plants, p3 held out; at
+    most one fix round → `review.md`. Its close merges `.env.example`. Earlier history: archive, "Moved 2026-11-13
+    19:55".
+  - **FD-147** (M5 chore, std; `task/fd-147` in `fd-147` from `2e5adeb`; `.agents/FD-147/brief.md`, PM consult 57):
+    FD-145's review m1 (a failed post's line says who tries it again: the schedule on a scheduled item, Publish now
+    on an approved one) and m3 (a test for the content reaper's refused draft), and gate 96's log-check flake at
+    three checks (`routes/exceptions.test.ts:208`'s `4821` bounded by non-digits; `dailyReports/engine.test.ts:204`
+    and `:232`'s bare `'555'` as the number in any written form). Five files, none on a running branch; never
+    `server/test/helpers.ts`. **Implementer from 23:25** (implementer · sonnet · high; offline install done) →
+    `report.md`; then one review (reviewer · sonnet · high, fresh; 3 plants, p3 held out; `review-brief.md`), at most
+    one fix round. It closes before FD-102 is cut.
   - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
   - **FD-83 at FD-78's close** (SEC; `.agents/FD-83/brief.md`, PM consult 56, 21:41): four parts on one branch, each
     a fresh gp · opus · high: 1 keys and models (every call site and key reader; the old settings LLM surface
@@ -88,10 +81,12 @@ its review.
     stale plant's new entry, is landed by the orchestrator's test-only commit. The watchdog does not watch it (its
     folders are not FD-N).
     - **PM consult 57** (gp · opus · max) from 23:06: `.agents/PM/consult-57-brief.md` → `consult-57.md`, plan rows, a
-    decisions-log line. Trigger: FD-143's re-review APPROVED (23:03). Sent at 23:13 and 23:20: gate 96's flake to
-    route, and FD-143's squash `aa0fb07`. It writes FD-143's and FD-145's as-built rows, routes FD-145's minors, and
-    briefs what it can before FD-78 Part 5's hand-back (FD-79 and FD-102; FD-78's review brief). PM consult 56
-    (21:03-22:02) closed: `consult-56.md`; plan rows 1-16 as `bd75dae`.
+    decisions-log line. Trigger: FD-143's re-review APPROVED (23:03). Sent since: gate 96's flake (23:13), FD-143's
+    squash `aa0fb07` (23:20), FD-78 Part 5's hand-back (23:25), FD-146's verdict and minors (23:27), FD-146's squash
+    `7332a0d` (23:34). Written so far: FD-147's brief (23:22, dispatched 23:25) and FD-78's review brief (23:32,
+    dispatched 23:33). It writes FD-143's and FD-145's as-built rows, routes FD-145's minors, and briefs what it can
+    before FD-78 Part 5's hand-back (FD-79 and FD-102; FD-78's review brief). PM consult 56 (21:03-22:02) closed:
+    `consult-56.md`; plan rows 1-16 as `bd75dae`.
   - Watchdog (restarted 19:27 after its 5-hour cap; cap again at about 00:27): `bash .agents/watchdog.sh` wakes on a
     45-minute stall of a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1). Since FD-139's squash
@@ -259,8 +254,9 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-143 | Deploy files' follow-ups: `PUBLIC_URL` pinned, no merge keys, one token rule (consult 55) | done | 2026-11-13 21:15 | 2026-11-13 23:20 |
 | FD-144 | Campaign tabs' staff tests: every failing view, trigger cards, the admin's fetches, paid ads (consult 55) | done | 2026-11-13 21:18 | 2026-11-13 21:39 |
 | FD-145 | The crash reapers: a dead process's `posting` post retried, an unsubmitted automation draft submitted, an idle tick reads no consent (consult 56) | done | 2026-11-13 21:29 | 2026-11-13 22:56 |
-| FD-146 | FD-73's follow-ups: strict ad-lead webhook events, a webhook bucket that unsigned requests cannot fill, the mocks' stale `ad.lead`, FD-70's m8 (consult 56) | review | 2026-11-13 21:48 | |
-| FD-78 | Demo history generator: conversations, calls, workflows | active | 2026-11-13 18:46 | |
+| FD-146 | FD-73's follow-ups: strict ad-lead webhook events, a webhook bucket that unsigned requests cannot fill, the mocks' stale `ad.lead`, FD-70's m8 (consult 56) | done | 2026-11-13 21:48 | 2026-11-13 23:33 |
+| FD-147 | Reaper and log-check follow-ups: a failed post says who tries it again, the reaper's refused draft tested, three never-logs checks bounded (consult 57) | active | 2026-11-13 23:25 | |
+| FD-78 | Demo history generator: conversations, calls, workflows | review | 2026-11-13 18:46 | |
 | FD-102 | Demo history for Growth: website, ads, reputation, content | todo | | |
 | FD-79 | Reports: live operations | todo | | |
 | FD-80 | Reports: roadmap KPIs | todo | | |
@@ -294,15 +290,21 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   mocks' token rule) are FD-143 (SEC, after FD-73's close); until it merges, the first deploy's checklist sets
   `PUBLIC_URL` by hand to `https://` plus the `PUBLIC_HOST` value. m1 needs no fix. The crash reapers and the M5 and
   M6 plants run also wait for FD-73's close (ruling 16).
-- Crash-reaper minors (FD-145's review, for PM consult 57 to route): m1, the web's "It is tried again, at most 3
-  times." (`content/model.ts:246`) overstates a retry for an approved item, which only another Publish now retries;
-  m2, `stop()` mid-reap can send the draft in flight to needs consent (FD-75's `submitItem` behaviour, as FD-76's
-  review m2 noted); m3, the content reaper's `ContentError` branch has no test.
-- Log-check flake (gate 96's run 1, for PM consult 57 to route): `captureLogger().text()`
-  (`server/test/helpers.ts:164`) keeps pino's `time`, `pid` and `hostname`, so a "never logs" regex with a bare digit
-  string can match a timestamp: `routes/exceptions.test.ts:208` (`4821`, about 1 % of runs);
-  `treatmentList.test.ts:224`, `arAging.test.ts:154`, `ads/leads.test.ts:209` and `referrals.test.ts:200` hold 6-7
-  digit strings (rarer).
+- Crash-reaper minors (FD-145's review), routed by PM consult 57: m1 and m3 to FD-147; m2 accepted as built
+  (`consent.ts`' recheck, at the 05:30 round or Check again, moves the item into review once consent reads `on_file`,
+  and nothing posts meanwhile); m2's side note to FD-89's list: `requestConsent` trusts a stored `consent_state` that
+  an `unknown` read writes as `needed`, so staff could text a patient whose consent is on file.
+- Log-check flake (gate 96's run 1), routed by PM consult 57: FD-147 bounds the three exposed checks. **Open:** the
+  wide fix, `captureLogger().text()` (`server/test/helpers.ts:164`) without pino's own `time`, `pid` and `hostname`,
+  goes to the first task that edits `helpers.ts` after FD-83's close (FD-78 and then FD-83 hold it). The re-run
+  counts as forced by a flake, not by load.
+- Ad-lead webhook minors (FD-146's review, for PM consult 57 to route): m1, the route's limit is one bucket per
+  address across every role, so a burst of one role's signed events from the mocks' address (a backlog `drain` after
+  an outage) can 429 another role's, and an ad lead held back past its retries is never texted (probe 5: 600 signed
+  `reviews` events, then an `ads` lead, 429); it conflicts with consult 56's "a platform's events keep their own
+  budget": key the limit by address and role, or accept and note. m2, a replayed signed request spends its role's
+  budget before the duplicate check (`webhooks.ts:104`, within the 5-minute signature window; not a regression; for
+  FD-89's list).
 
 ## Needs you
 - [ ] 2026-11-13 · The model, decided by consultant consult 5: keep `google/gemini-3.1-flash-lite` on DeepInfra.
