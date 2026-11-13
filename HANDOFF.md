@@ -1,9 +1,9 @@
 ---
 status: active
-phase: FD · M5: FD-77 Part 1, FD-74 Part 2 and FD-76 Part 1 build, FD-69 in SEC review; FD-75, FD-104 and the seam merged; M3a closed (15:53), M4 closed (15:11); M6's plants pending
-next: FD-69's verdict and close; FD-77's Part 1, FD-74's Part 2 and FD-76's Part 1 hand-backs; consult 50's FD-135 and FD-136 contracts; M6's plants at a lull
-tests: server 2647/2650 (3 todo) · e2e 20/20 · web 734/734 (2026-11-13, full gate 79)
-updated: 2026-11-13 16:06 +04
+phase: FD · M5: FD-74 merged (gate 81); the env seam and the stop-loop fix on main; FD-73 Part 1 and FD-135 build; FD-76 to review, FD-77 to its SEC review
+next: FD-76's review and FD-77's SEC review, main merged in first; FD-73 Part 1's and FD-135's hand-backs; FD-136's and FD-72's briefs from the PM
+tests: server 2749/2752 (3 todo) · e2e 20/20 · web 752/752 (2026-11-13, full gate 81)
+updated: 2026-11-13 17:03 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -26,43 +26,66 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`: `report.md` and `progress.md` for the implement stage, `review.md` and `review-progress.md` for
 its review.
-- **Main is green: full gate 79 passed at 16:05** on `6f0efee`, FD-104's close, whose code tree main `49790ae` has
-  (server 2647 passed | 3 todo, tests 20, web 734; 6 min 44 s, a load-forced re-run). On top: FD-70's test fix
-  `43a20bd` (reviewed; its file green on main), which the next close gate covers. M6's milestone gate is full gate 72
-  plus every plants file, which waits for a lull (consult 48).
+- **Main is green: full gate 81 passed at 17:00** on `8746321`, FD-74's close, whose code tree main `9b30f5b` has
+  (server 2749 passed | 3 todo, tests 20, web 752; 7 min 20 s; its first run timed out once under load). Since then,
+  two quick-gated commits: the env seam `9950eba` (server typecheck; `env.test.ts` and `mocks/runbooks.test.ts`, 17
+  of 17) and the stop-loop fix `0532543` (server typecheck; `shutdown.test.ts`; its review APPROVED, plants 3 of 3).
+  The next close's full gate covers both. M6's milestone gate is full gate 72 plus every plants file, which waits for
+  a lull (consult 48).
 - **Real-model budgets** (FD-36; the user ratified 120 for Part A and 250 for Part B): Part A has 51 left and Part B
   151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
   decide.
-- **In flight** (7 slots, at most 5 building agents, with a load gate): FD-69's SEC review, FD-77 Part 1, FD-74 Part
-  2 and FD-76 Part 1 (4 building), and PM consult 50. Load-forced gate re-runs in the last hour: 1 (FD-104 at 15:50;
-  a slot goes at the second).
-  - **FD-69** (M5, SEC; `task/fd-69` in `fd-69` from `0b76694`): Part 1 `ec642cd`, Part 2 `89747a5`
-    (`report-part1.md`, `report-part2.md`). Part 3 handed back at 15:41 (`a60d00ba7fb860a1b`; `report-part3.md`):
-    `d9a2d77`, 3 commits, 15 files (+1382/-4): the Booking & forms tab, the `hold_slot` trace line and item 9's seed
-    lines, red then green; checks green (server 360 in 35 files, web 86 in 16, e2e 20). Main merged in for the review
-    at `b133184` (FD-75's squash and the seam; main's audit lines first; checks a and b clean; typecheck green). SEC
-    review from 15:48 on a fresh gp · opus · high, `ad2bbbd484bb50b5e` (consult 50's `review-brief.md`: Parts 1-3 at
-    `b133184`, 5 plant runs, p5 held out; at most 2 fix rounds, each to a fresh agent) → `review.md`.
-  - **FD-77** (M5, SEC; `task/fd-77` in `fd-77` from the seam `cc0b04d`): Part 1, the server, from 15:38 on gp · opus
-    · high, `a989e23d57a9f64f8` (PM consult 50's `brief.md` → `report-part1.md`). Part 2, the web and the shots, goes
-    to a fresh gp · opus · high at Part 1's hand-back. Then one SEC review (at most 5 plant runs) and at most two fix
+- **In flight** (6 slots from 16:49, after the second load-forced gate re-run within the hour, FD-104's at 15:50 and
+  FD-74's at 16:49; at most 5 building agents, with a load gate): FD-135 and FD-73 Part 1 (2 building) and PM consult
+  51. Next: FD-76's review and FD-77's SEC review, main merged into each first. The orchestrator runs no local tests
+  while a gate holds the lock.
+  - **FD-77** (M5, SEC; `task/fd-77` in `fd-77` from the seam `cc0b04d`): Part 1 handed back at 16:27
+    (`a989e23d57a9f64f8`, about 230K; `report-part1.md`): `e70e6bd`, 10 commits, 50 files (+3702/-14), red then
+    green; checks green but one expected red, `mocks/runbooks.test.ts`, which main's `7c32aed` fixes at the merge
+    (server 1463 of 1464 in 153 files, web 27, tests 20, far-date clock 59; 6 plants written, not run). For consult
+    51: gap 4 (routing turned back on backfills 7 days, which may hold items that came while it was off), gap 5
+    (`social_posts.item_id` ON DELETE CASCADE), gap 12 (a `posting` row left by a crash is never re-claimed); gap 8
+    expects a conflict with FD-74 on `connectors/seedRoles.test.ts:31`. Part 2 handed back at 16:47
+    (`a77998c18a93d7bd4`, about 175K; `report-part2.md`): `ebb1c01`, 4 commits, 18 files under
+    `web/src/features/{social,content,inbox}` (+1042/-48), red then green; checks green (server 115 in 16 files, web
+    112 in 16, the cycle scan's 3 SCCs as at base); rig 16:39-16:45, torn down; console clean. Its gaps for the SEC
+    review brief: Due leaves out a network with auto-publish on (a card can read Due for up to a minute); the hidden
+    flag is server-only, so Hide comment shows again after a reload (409 `already_hidden`); a new
+    `social/social.css`; read-only imports from `features/workflows/SwitchDialog`. Next: the SEC review on the PM's
+    brief. Consult 51's SEC review brief is ready (17:02, `review-brief.md`: gp · opus · high, fresh, 5 plant runs
+    with p5 held out, no app run, at most 2 rounds; `<MERGE>` and `<MAIN>` filled at the merge, which follows the
+    brief's check 12).
+  - **FD-135** (M5, std; `task/fd-135` in `fd-135` from FD-69's squash `f83c166`): picks, a reschedule with nothing
+    to move giving way to a booking hint, and an ordinal following the order shown (consult 9's 2a and 2b). From
+    16:41 on implementer · sonnet · high (consult 51's `brief.md`, one stage, no rig) → `report.md`. Then one review
+    (reviewer · sonnet · high, 3 plants, 1 held out; its brief from the next consult) and at most one fix round.
+  - **FD-76** (M5, std; `task/fd-76` in `fd-76` from `de79ce7`): Part 1 handed back at 16:25 (`ade16e9601adaa138`,
+    about 190K; `report-part1.md`): `5730fea`, 4 commits, 34 files (+2504/-16), red then green; checks green (server
+    475 in 63 files, web 23, tests 20, far-date clock 56). Two points for consult 51: `043_content_automations.sql`
+    writes `ON DELETE SET NULL` on the claim's `item_id`, which the contract lacks (a declined draft's delete would
+    otherwise fail on the key, a 500); and tests added to FD-75's `generate.test.ts` and `routes.test.ts` for m7's
+    callers. Part 2 handed back at 16:38 (`a966e3f938ba178f6`, about 120K; `report-part2.md`): `c6e9fb9`, 2 commits,
+    8 files (+960/-2), red then green; checks green (web 50 in 13 files, server 166 in 27); 12 shots looked at,
+    console clean but the deliberate 429. Its points for the review brief: FD-75's `content/model.test.ts` tab line
+    filtered to `library` (FD-77 also edits that file); "last run 2 h ago"; the ready chip hidden at 0; no local
+    cool-down on Run now. Consult 51's review brief is ready (`review-brief.md`, 16:47; `<MERGE>` in three places;
+    its check 5 holds a `stop()` that can reject as blocking until the stop-loop fix lands): main goes in after
+    FD-74's squash and that fix, then the review (reviewer · sonnet · high, 3 plants, 1 held out). At the second of
+    FD-76's and FD-77's merges, `web/src/features/content/model.test.ts` L122-123 takes FD-77's lines (tabs picked by
+    key), not both sides.
+  - **FD-73** (M5, SEC; `task/fd-73` in `fd-73` from main `9950eba`, the env seam): paid ads in parts on one brief
+    (`.agents/FD-73/brief.md`, consult 51), each gp · opus · high. Part 1 (the tool contract
+    `integrations/contracts/ads.ts`, `mocks/ads/`, the role and seed lines) from 17:03 → `report-part1.md`. Part 2
+    (the server's `ads/`) at Part 1's hand-back, main merged in first. Part 3 (the Paid ads tab, the top-ads
+    automation, shots) after FD-74 and FD-76 merge, with the outbox delivery and the simulator's Ad lead tab if FD-77
+    has merged, else those in a Part 4 at FD-77's merge. Then one SEC review (5 runs, the PM's brief), at most two
     rounds.
-  - **FD-74** (M5, std; `task/fd-74` in `fd-74` from `cc0b04d`): Part 1 handed back at 15:58 (`a95c744b7aa4461ca`;
-    `report-part1.md`): `66cf482`, 5 commits, 24 files (+1629/-1), the server and the mock, with
-    `startVisibilitySync` in `jobs.ts`; red then green except seven guard tests it names; checks green (server 847 in
-    96 files, web 42, e2e 20, the clock shift 31). Part 2, the web and the shots, from 15:59 on a fresh implementer ·
-    sonnet · high, `a1b9ca2ce31799939` (the brief's Part 2 → `report-part2.md`). Then one review (reviewer · sonnet ·
-    high, 3 plant runs; it also reviews the seam) and at most one fix round.
-  - **FD-76** (M5, std; `task/fd-76` in `fd-76` from `de79ce7`): Part 1, the server with FD-75's m1 and m7, from
-    15:57 on implementer · sonnet · high, `ade16e9601adaa138` (consult 50's `brief.md` → `report-part1.md`). Part 2
-    goes to a fresh implementer. Then one review (reviewer · sonnet · high, 3 runs) and at most one fix round.
   - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
-  - **PM consult 50** from 15:09 (gp · opus · max; `.agents/PM/consult-50-brief.md`), running. It ruled m3 and m4
-    into FD-75's round 1 after the fixer had handed back, so with re-review 1 approved they go to FD-89. Done: the
-    seam `cc0b04d`, the runbooks' mock lines `7c32aed` (both runbook tests green), two lines in `m5-common.md` §7
-    (rig env files, mock tokens), and FD-77's and FD-74's briefs (dispatched). Next: FD-104's review brief (about
-    15:55), FD-76's brief (about 16:20), then FD-135's and FD-136's contracts and FD-69's review brief. PM consult 49
-    (14:28-15:03) is in `consult-49.md`.
+  - **PM consult 51** from 16:23 (gp · opus · max, `ae51dd78d77ef85c5`; `.agents/PM/consult-51-brief.md` →
+    `consult-51.md`): by message so far, FD-69's minors (16:28), FD-74's and FD-76's points and FD-135's brief
+    (16:41), FD-73's brief and the env seam (16:46), FD-76's review brief (16:47). Asked next: FD-77's SEC review
+    brief, consult 10's relay block folded into FD-136's brief and the plan, FD-72's brief, and M6's plants at a
+    lull.
   - Watchdog `brl3e51fr` (14:26, cap 5 h: restart at 19:26): `bash .agents/watchdog.sh` wakes on a 45-minute stall of
     a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
@@ -77,8 +100,10 @@ its review.
     and "Moved 2026-11-13 11:47"): FD-68 `6b89f89` (15:09; 76), FD-75 `bb2b8a9` (15:27; 77; plan amendment 6
     `991a17d`); the seam `cc0b04d` (15:37; 78; no task; PM consult 50; its review is an item of FD-74's); FD-104
     `49790ae` (16:06; 79, its re-run; close gate 1 red on FD-70's racy test); FD-70's reviews-outbox test fix
-    `43a20bd` (16:06; PM consult 50; its review `.agents/reviews-wait/review.md`); the e2e clean-log fix `cdeb8fd`
-    (15:02; no task; PM consult 49, ruling 1; its review `.agents/e2e-clean-log/review.md`).
+    `43a20bd` (16:06; FD-69 `f83c166` (16:41; 80, its SEC close; fix round 1 of 2, re-review 1 APPROVED); FD-74
+    `9b30f5b` (17:00; 81 on its second run; std, fix round 1, B2's plants caught by the resumed reviewer); PM consult
+    50; its review `.agents/reviews-wait/review.md`); the e2e clean-log fix `cdeb8fd` (15:02; no task; PM consult 49,
+    ruling 1; its review `.agents/e2e-clean-log/review.md`).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -213,17 +238,17 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-66 | Recall call steps through the voice provider | done | 2026-11-13 07:51 | 2026-11-13 09:14 |
 | FD-67 | Hosted website: pages, sections, public rendering, chat bubble | done | 2026-11-13 10:19 | 2026-11-13 12:38 |
 | FD-68 | Website editor with AI rewrite | done | 2026-11-13 12:38 | 2026-11-13 15:09 |
-| FD-69 | Online booking (10-minute hold, reply YES), forms, embed, live-chat triggers | review | 2026-11-13 12:38 | |
+| FD-69 | Online booking (10-minute hold, reply YES), forms, embed, live-chat triggers | done | 2026-11-13 12:38 | 2026-11-13 16:41 |
 | FD-70 | Mock review platforms; reputation feed with drafted replies | done | 2026-11-13 10:19 | 2026-11-13 12:31 |
 | FD-71 | Review requests (no gating) and platforms | done | 2026-11-13 12:38 | 2026-11-13 14:36 |
 | FD-72 | Campaigns: SMS view and live chat | todo | | |
-| FD-73 | Mock ads; paid ads, speed-to-lead and attribution | todo | | |
-| FD-74 | Mock visibility; SEO·GEO·AEO·AIO | active | 2026-11-13 15:38 | |
+| FD-73 | Mock ads; paid ads, speed-to-lead and attribution | active | 2026-11-13 17:03 | |
+| FD-74 | Mock visibility; SEO·GEO·AEO·AIO | done | 2026-11-13 15:38 | 2026-11-13 17:00 |
 | FD-75 | Content library, generation and approval | done | 2026-11-13 12:38 | 2026-11-13 15:27 |
 | FD-76 | Content calendar and automations | active | 2026-11-13 15:57 | |
 | FD-77 | Mock social; connected accounts; comments and DMs to the inbox | active | 2026-11-13 15:38 | |
 | FD-134 | A crown candidate on every demo date (PM consult 48) | done | 2026-11-13 13:41 | 2026-11-13 15:01 |
-| FD-135 | Picks: reschedule with no visit gives way; ordinals follow the order shown | todo | | |
+| FD-135 | Picks: reschedule with no visit gives way; ordinals follow the order shown | active | 2026-11-13 16:41 | |
 | FD-136 | Emergency with no time left; a refused completion goes back to the model | todo | | |
 | FD-78 | Demo history generator: conversations, calls, workflows | todo | | |
 | FD-102 | Demo history for Growth: website, ads, reputation, content | todo | | |
@@ -285,6 +310,10 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 - [ ] 2026-11-13 · A routine booking Dentrix refuses (a cleaning, not an emergency): should the code also hand it to
   the Front Office at normal priority, as it now does for emergencies? PM: not now. FD-136 shows the refusal to the
   model, which then hands off as told. Say yes to add it to FD-136 (`.agents/PM/consult-49.md` §2.9).
+- [ ] 2026-11-13 · Consultant consult 10 decided: the assistant's `*` list marks become dashes and `**` bold goes, on
+  every channel, before the outbound checks (FD-137; no prompt change); FD-136's no-time texts forbid offering other
+  times and say "contact", not "call"; a narrow "we guarantee" list joins the guardrails after M5. Yours to reverse
+  (`.agents/consultant/consult-10.md`).
 
 ## Decisions
 - Moved to `docs/handoff-archive.md`, newest first, each under a "Moved <time>" heading (`grep -n '^## Moved'`),
@@ -303,15 +332,36 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   round; the domain later; more agents by the system's capacity and load. Ruled: 7 slots, at most 5 building; no
   building dispatch above a 5-minute load of 12; one slot fewer after two load-forced gate re-runs in an hour; 5
   slots at the first usage-limit message (full line: archive, "Moved 2026-11-13 05:52").
-- 2026-11-13 15:31 · The orchestrator, on PM consult 50's seam (`.agents/PM/consult-50-seam.patch`: `jobs.ts`'
-  union-merged `APP_JOBS`, FD-75's consent check moved in unchanged, three optional mock env lines): it lands as
-  consult 44's `117ef3e` did, after a full gate, here on its own branch that main fast-forwards to when green (gate
-  78). Its one review is an item of FD-74's review, as the PM proposed. Commit subject shortened.
-- 2026-11-13 15:56 · PM consult 50 (by message): FD-70's racy review-mock test (FD-104's close gate 1) gets an
-  in-session test-only fix with one review (reviewer · sonnet · high), landing after FD-104's squash, not at FD-89.
-  Its red before the fix is that gate; its plant is the reviewer's, since only reviewers run plants. The moment-1
-  rerun met at 15:53, so M3a is closed.
-- 2026-11-13 16:00 · PM consult 50 on the moment-1 rerun's differences: every real-model run brief counts the boot's
-  drafting calls (3 on the Atlantic seed) from the app's boot; the Markdown `*` in SMS replies goes to the
-  consultant's next consult (PM: a code-side plain-text pass, std FD-137 after FD-136, or a prompt rule); Today's
-  `from_recall` 0 is by definition; demo 1's real-model part is `4677a94`.
+- 2026-11-13 16:41 · PM consult 51 (by message): FD-135's brief is ready, cut at FD-69's squash. FD-74: m1, the
+  seam's stop loop, is fixed in-session on main before FD-76 and FD-77 merge (a red-first test, the helper outside
+  the union file `jobs.ts`, one std review); m3, m5, m6 and m8 accepted; m4 to FD-89; m7 stays a finding. FD-76 Part
+  1: `ON DELETE SET NULL` and the extra FD-75 test lines kept. FD-76's crash window and FD-77's gap 12 go to one
+  follow-up, crash reapers for content claims and social posting (std after M5).
+- 2026-11-13 16:41 · The orchestrator, on consult 51's FD-74 ruling 1 (that the orchestrator run B2's two plants by
+  hand at the close): only reviewers run plants, the orchestrator included (the user's rule; consult 49's condition 2
+  went the same way). FD-74's reviewer, resumed (231K), runs the two plants at `024dad2` → `plants-b2.md`; a test
+  green under its plant holds the close.
+- 2026-11-13 16:42 · Consultant consult 10 (`.agents/consultant/consult-10.md`): (1) FD-137, std after FD-136: the
+  model's own replies pass through a plain-text step on every channel before the outbound checks (a line-start `*`
+  becomes `- `, `**` pairs go; nothing else); no prompt rule. (2) FD-136's texts amended: NONE_LEFT adds "Do not look
+  for or offer other times." and both say "contact", not "call". (3) Outcome guarantees: a narrow en+es
+  guarantee-word list in FD-27's guarantee key, std after M5, with named allowed phrases and a committed plant.
+- 2026-11-13 16:47 · PM consult 51 (by message): FD-73 runs in parts on one brief, each gp · opus · high (the SEC
+  floor). Part 1 now, behind an env seam on main, so FD-73 never edits `env.ts`, README or the runbooks. FD-73 also
+  waits on FD-77 (the outbox and the simulator), so Part 3, or a Part 4, takes those. One SEC review (5 runs), at
+  most two rounds. FD-76's review brief: SET NULL and the extra test lines kept, Part 2's three choices and Part 1's
+  gaps accepted, the crash window a follow-up, the wider quote check accepted. At the second of FD-76's and FD-77's
+  merges, `content/model.test.ts` L122-123 takes FD-77's lines. Check 5 holds a rejecting `stop()` as blocking until
+  the stop-loop fix lands. The charter's ready-test line now reads as the resumed reviewer running the plants.
+- 2026-11-13 16:52 · The orchestrator: FD-74's close gate timed out once under load (`crown.test.ts`, 16.3 s against
+  15 s). That is the second load-forced re-run within the hour (FD-104's at 15:50), so the cap goes from 7 slots to 6
+  (the user's 04:01 rule), at most 5 building. From now on the orchestrator runs no local tests while a gate holds
+  the lock (its 10-file run overlapped this gate). The env seam, a patch the PM wrote, was read before it is applied.
+- 2026-11-13 17:02 · PM consult 51 (by message): FD-77's SEC review brief (gp · opus · high, fresh, 5 plant runs with
+  one held out, no app run, at most 2 rounds). Check 12, the merge: `seedRoles.test.ts`'s role line keeps every role
+  in `CONNECTOR_ROLES`' order, the audit lists keep main's lines first, `content/model.test.ts` takes FD-77's lines.
+  Gap 4: the backfill after routing comes back on is history (old DMs and comments imported, but no old DM gets an
+  assistant turn or a send). Gap 5: an item holding a `published` social post is never deleted (409). Both are probed
+  with ready tests, a miss blocking. Accepted: Part 1's gaps 1-3, 6, 7 and 9-11, and Part 2's gaps 1, 3 and 4. Known
+  limits for FD-89's open list: gap 12 (with the crash reapers), gap 13 (inbox search uses `titleOf`), and Part 2's
+  gap 2 (Hide comment shows again after a reload). The dark-theme chip contrast goes to FD-89's design pass.

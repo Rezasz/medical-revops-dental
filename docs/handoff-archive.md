@@ -4,6 +4,22 @@ Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Ne
 
 ## Open in this archive
 Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decisions, 2026-11-12 05:12):
+- From PM consult 51 (2026-11-13 17:02), for FD-89's open list: FD-77's gap 12 (a `posting` row never re-claimed
+  after a crash) joins the crash reapers; gap 13, inbox search matches `titleOf`; Part 2's gap 2, Hide comment shows
+  again after a reload and answers 409 `already_hidden`; the network letter chips' contrast in the dark theme
+  (FD-89's design pass).
+- From FD-74's close gate (2026-11-13 16:49): `server/src/mocks/dentrix/crown.test.ts`'s later-dates guarantee test
+  took 16.3 s at a 5-minute load near 12, against vitest's 15 s, though already split in two. A candidate for a
+  test-time task beside m7 (FD-124's `routes/patients.test.ts`).
+- From PM consult 51 (2026-11-13 16:41): a follow-up std task after M5, crash reapers for content claims and social
+  posting (FD-76: a draft claimed but never submitted after a crash; FD-77's gap 12: a `posting` row never
+  re-claimed), with FD-89 as the backstop. FD-89's open list gains FD-74's m4, the evasions of `PHONE_LIKE` (digits
+  joined by `/` or `_`, Arabic-Indic digits, zero-width characters). FD-74's m7 stays a finding:
+  `routes/patients.test.ts`, one of FD-124's files, took 9.5 s in a call under load and 1.8 s alone.
+- FD-69's minors for FD-89 (PM consult 51, 2026-11-13 16:28): m1, a ready test that a claim left by a stopped process
+  goes back to pending at start and the next YES books once under `hold:<id>`, with the plant "the startup UPDATE
+  removed"; m2 and m4 as noted limits. FD-88's deploy notes: a CDN in front of the site host keeps `/widget` cached
+  60 s or less. m5, an outcome-guarantee list (en and es) in FD-27's lexicon, is the consultant's question.
 - The moment-1 rerun's follow-ups (PM consult 50, 2026-11-13 16:00): the consultant's next consult takes the Markdown
   `*` marks in SMS replies (PM's recommendation: a code-side plain-text pass on SMS and WhatsApp replies, std FD-137
   after FD-136, since `engine.ts` is held FD-69 → FD-135 → FD-136; or a prompt rule). Today's `booked.from_recall`
@@ -132,6 +148,92 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
 - Reviews of FD-5, FD-6, FD-12, FD-17, FD-23, FD-53 and FD-90, the mocks' secrets, audit budgets, PMS id checks
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
+
+## Moved 2026-11-13 17:03 (from HANDOFF: the env seam and the stop-loop fix, both on main)
+- **The env seam for FD-73** (consult 51; `.agents/PM/consult-51-ads-env.patch` with `consult-51-ads-env-msg.txt`,
+  read by the orchestrator): five blank lines for `MOCK_ADS_TOKEN` and `MOCK_ADS_WEBHOOK_SECRET` (`env.ts`
+  optional, `.env.example`, README's table, both runbooks), applying at `f83c166`. It lands on main after FD-74's
+  squash, with a quick gate: typecheck, `src/env.test.ts`, `src/mocks/runbooks.test.ts`.
+- **The seam's stop-loop fix** (FD-74's m1, in-session, consult 51): `fix/seam-stop-loop` at `5d6ce1a` in
+  `.claude/worktrees/seam-stop`, from `f83c166`: `server/src/shutdown.ts`'s `stopAppJobs` (each stop awaited, last
+  started first; one that throws or rejects is logged by its index and error class, and passed), its test and
+  `main.ts`, +44/-1. Red first (`.agents/seam-stop/red.log`), then green; server typecheck and 10 root test files
+  (61) green. One std review from 16:52 (reviewer · sonnet · high, `.agents/seam-stop/review-brief.md` →
+  `review.md`); it lands on main after the env seam, before FD-76's review merge.
+
+## Moved 2026-11-13 17:01 (from HANDOFF: FD-74's close)
+- **FD-74** (M5, std; `task/fd-74` in `fd-74` from `cc0b04d`): Part 1 `66cf482` (`report-part1.md`): the server and
+  the mock, 5 commits, 24 files. Part 2 handed back at 16:10 (`a1b9ca2ce31799939`; `report-part2.md`): `c80ebd0`, 3
+  commits, 14 web files (+1541/-0), checks green (web 48, call 2 108). Main merged in for the review at `3153f79`
+  (no conflict; checks a and b clean; typecheck green). Review (`a5183d5604f6b1d68`, 16:19-16:30, about 231K;
+  `review.md`): CHANGES REQUIRED, B1-B4, none in the seam: B1 the NFKC fold untested (held-out P3 missed; P1 and P2
+  caught); B2 the given-back day and the wait-out untested (ready tests, unverified under a plant); B3 the
+  sparkline joins across a missing week; B4 no one-request-in-flight guard, so a stale poll can overwrite an
+  action's view. Minors m1-m8 (m1, the seam's stop loop halts at a rejecting `stop()`) to consult 51. Fix round 1
+  (`abd5e15ed03c1f756`, 16:33-16:35; `fix-1-report.md`): `85301d2` and `26f4a41` (B1 and B2, the ready tests moved
+  in unchanged, checked line by line; B2's two unverified under a plant), `879250b` (B3) and `024dad2` (B4), each
+  red then green; 6 files, +174/-6; checks green (server 86 in 14 files, web 31 in 6). No re-review (std): the
+  orchestrator read the B3 and B4 diffs. B2's two tests caught under their plants by the resumed reviewer
+  (`plants-b2.md`: P4 at `sync.test.ts:254`, P5 at `:289`). Closing: main merged in at `8746321` (FD-69's squash;
+  the audit lists conflicted, both sides kept, main's first; checks a and b clean, the one removed line being
+  main's own in `today/engines.ts`); close gate 16:43-16:49 red on one timeout under load
+  (`mocks/dentrix/crown.test.ts`, the later dates' guarantee, 16.3 s against 15 s; 5-minute load 11.81 at the end;
+  FD-74 touches nothing there), kept as `close-gate-red-1.log`; the re-run from 16:52 under the lock →
+  `close-gate.log` (full gate 81 if green); then `squash-msg.txt` and the squash.
+
+## Moved 2026-11-13 16:52 (from HANDOFF: consultant consult 10 closed at 16:42, and five decisions on finished work)
+- **Consultant consult 10** from 16:23 (gp · opus · max, `a9b6da339d435837d`;
+  `.agents/consultant/consult-10-brief.md`): consult 50's §6 items, the Markdown `*` marks in SMS replies (the PM
+  proposes a plain-text pass, std FD-137 after FD-136, or a prompt rule) and FD-136's two texts → `consult-10.md`.
+  Its rulings go to the PM by the orchestrator.
+- 2026-11-13 15:31 · The orchestrator, on PM consult 50's seam (`.agents/PM/consult-50-seam.patch`: `jobs.ts`'
+  union-merged `APP_JOBS`, FD-75's consent check moved in unchanged, three optional mock env lines): it lands as
+  consult 44's `117ef3e` did, after a full gate, here on its own branch that main fast-forwards to when green (gate
+  78). Its one review is an item of FD-74's review, as the PM proposed. Commit subject shortened.
+- 2026-11-13 15:56 · PM consult 50 (by message): FD-70's racy review-mock test (FD-104's close gate 1) gets an
+  in-session test-only fix with one review (reviewer · sonnet · high), landing after FD-104's squash, not at FD-89.
+  Its red before the fix is that gate; its plant is the reviewer's, since only reviewers run plants. The moment-1
+  rerun met at 15:53, so M3a is closed.
+- 2026-11-13 16:00 · PM consult 50 on the moment-1 rerun's differences: every real-model run brief counts the boot's
+  drafting calls (3 on the Atlantic seed) from the app's boot; the Markdown `*` in SMS replies goes to the
+  consultant's next consult (PM: a code-side plain-text pass, std FD-137 after FD-136, or a prompt rule); Today's
+  `from_recall` 0 is by definition; demo 1's real-model part is `4677a94`.
+- 2026-11-13 16:19 · PM consult 50 (`.agents/PM/consult-50.md`): the seam (jobs.ts APP_JOBS and three mock env lines)
+  let FD-74, FD-76 and FD-77 run beside FD-69. Briefs: FD-74, FD-76, FD-77, and the reviews of FD-104, FD-69 (SEC)
+  and FD-74. FD-75 minors: m1 and m7 to FD-76, m9 to FD-77, the rest to FD-89. M3a: boot sync calls count against
+  real-model budgets, Markdown `*` in SMS to the consultant, from_recall differs by definition. FD-135 and FD-136
+  contracts are in the plan (f7985ed). M6 plants wait for a lull.
+- 2026-11-13 16:28 · PM consult 51 (by message) on FD-69's minors: none joins fix round 1. m1 (no test for the
+  startup release) to FD-89 with a ready test and a plant; m2 (`/widget` cached 60 s while its frame-ancestors come
+  from settings) a known limit, and FD-88's deploy notes keep any CDN at 60 s or less; m3: 200 stands, the review
+  brief's 201 was the PM's error; m4 (hold ids in request logs) accepted; m5 (an outcome guarantee passes
+  `detectOutbound`) to the consultant; m6: re-review 1 re-runs the emergency probe row.
+
+## Moved 2026-11-13 16:43 (from HANDOFF: FD-69's close)
+- **FD-69** (M5, SEC; `task/fd-69` in `fd-69` from `0b76694`): Part 1 `ec642cd`, Part 2 `89747a5`
+  (`report-part1.md`, `report-part2.md`). Part 3 handed back at 15:41 (`a60d00ba7fb860a1b`; `report-part3.md`):
+  `d9a2d77`, 3 commits, 15 files (+1382/-4): the Booking & forms tab, the `hold_slot` trace line and item 9's seed
+  lines, red then green; checks green (server 360 in 35 files, web 86 in 16, e2e 20). Main merged in for the review
+  at `b133184` (FD-75's squash and the seam; main's audit lines first; checks a and b clean; typecheck green). SEC
+  review (`ad2bbbd484bb50b5e`, 15:48-16:14; `review.md`): CHANGES REQUIRED. B1 and B2 are missing tests, the code
+  right under each: no hold test meets a thread already linked to a patient; the slot token's 30-minute life is
+  imported from the module under test. Plants 4 of 5 (p5 missed; an extra p6 missed). Minors m1-m6 go to consult 50
+  (m3: the review brief's 201 against the code's 200). Fix round 1 (`a08fa41f09d5892e3`, 16:19-16:28;
+  `fix-1-report.md` with its addendum): `f272b2b` (B1, the ready test appended), `7ba75c5` (B2, `30 * MINUTE` at
+  L116, L117 and L127, the import dropped), `09ebdff` (the ready file's 3-line paste note dropped, by message
+  before the re-review); 2 test files, +42/-4, no source file; booking and root tests 72 green, typecheck and build
+  green. Re-review 1 (16:30-16:33; `rereview-1.md`): APPROVED, p5 and p6 caught (2 of 2), m6's emergency
+  `hold_slot` row answers as the other online-bookable types. Closing: main merged in at `9ee258f` (FD-104's
+  squash, the test fix and docs; no conflict; checks a and b clean); close gate (full gate 80) from 16:34 under the
+  lock → `close-gate.log`; then `squash-msg.txt` and the squash.
+
+## Moved 2026-11-13 16:23 (from HANDOFF: PM consult 50, closed at 16:19)
+- **PM consult 50** from 15:09 (gp · opus · max; `.agents/PM/consult-50-brief.md`), running. It ruled m3 and m4
+  into FD-75's round 1 after the fixer had handed back, so with re-review 1 approved they go to FD-89. Done: the
+  seam `cc0b04d`, the runbooks' mock lines `7c32aed` (both runbook tests green), two lines in `m5-common.md` §7
+  (rig env files, mock tokens), and FD-77's and FD-74's briefs (dispatched). Plan amendments `f7985ed` (FD-135's
+  and FD-136's sections, the M5 tasks as briefed, FD-89's notes). Next: FD-74's review brief, then `consult-50.md`
+  and `state.md`, and its hand-back. PM consult 49 (14:28-15:03) is in `consult-49.md`.
 
 ## Moved 2026-11-13 16:06 (from HANDOFF: FD-104's close and the reviews-outbox fix)
 - **FD-104** (std; `task/fd-104` in `fd-104` from `f417246`): implement `3801eb8` (`report.md`); main merged in at
