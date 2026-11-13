@@ -153,6 +153,31 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-13 21:30 (from HANDOFF: FD-142's close, `41be67f` at 21:29, full gate 93; and two decision lines on finished work)
+- **FD-142** (std chore; `task/fd-142` in `fd-142` from `cc71f87`; `.agents/FD-142/brief.md`, PM consult 55): the
+  guarantee key's follow-ups, FD-138's review m1 (the Spanish `garantizo`), m3 ("100 % guaranteed", "money-back
+  guarantee", "guaranteed for life") and m4 (the screens and comments that still call the key coverage only). Moved
+  before M5's last merge by consult 55: neither FD-73 nor FD-78 holds a new form or one of its files. Built at
+  `3a5906f` (2 commits, 9 files, +44/-7; `report.md`): the new phrases in `detect.ts`' outcome lists, `fold.ts`
+  unchanged; the wording in the four screens and two comments; red at the base on its own assertion, then calls 1-4
+  and the clock check green. **Review APPROVED (21:19, `review.md`):** plants 3 of 3 (the held-out p3 too); 21
+  probes; calls 1-3 green on 68 server files. Minors m1-m6 ("money back" without the hyphen and the plural miss;
+  `garantizo` also matches `garantizó`; a manufacturer's lifetime warranty hits; questions without a question word
+  hit, FD-138's rule; clause-window parity; the implementer's call missed 4 named files) open no round; PM consult 56
+  routes them. **Closing:** close merge `4f4a835` (FD-73's squash and docs, no shared file); **gate 93**
+  (`close-gate.log`), then the squash (`bash $S/close-squash.sh 142 4f4a835`). **Merged at 21:29 as `41be67f`** (gate
+  93).
+- 2026-11-13 19:08 · PM consult 53 (`.agents/PM/consult-53.md`): FD-137 also reads an emergency search's default window
+  as find_slots fills it, and hands every routine booking the practice system refuses to the front office in code
+  (NOT_BOOKABLE's hint no longer says hand off); new FD-139 (jsdom and Testing Library), FD-140 (the deploy files,
+  SEC, out of FD-88) and FD-141 (FD-72's two test gaps); FD-73 keeps a lead's greeting in its row and never texts a
+  lead reconcile finds over 10 minutes late; plan rows 1-32.
+- 2026-11-13 20:00 · PM consult 54 (`.agents/PM/consult-54.md`): FD-137's review, its tests on the plan's titles by
+  the PM's patch; FD-140's `.env.example` keeps DATA_MODE and INSTALL_PROFILE, a new image test, a keys step for the
+  social mock, and its SEC review (an egress probe, else the first deploy's checklist); the second of FD-140 and
+  FD-73 to close hands the mocks the ads keys; FD-141's review; the demo history respects opt-outs; FD-139's six
+  young jsdom packages accepted; plan rows 1-11.
+
 ## Moved 2026-11-13 19:55 (from HANDOFF: four in-flight bullets' history, and four decision lines on finished work)
 - **FD-78** (M7, std; `task/fd-78` in `fd-78` from FD-77's squash `dbd6dbc`): the demo history generator (consult
   53's brief `.agents/FD-78/brief.md`), in five parts on one branch, each a fresh implementer · sonnet · high on
