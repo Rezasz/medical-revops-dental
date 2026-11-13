@@ -39,10 +39,12 @@ its review.
   - **FD-63** (mock voice provider; std): approved after the orchestrator's fix `86ac998`; FD-64 and FD-128 branch
     from it. It closes after M4's gate, with demo-2's voice secrets, the README row (`docs(demo)`) and the FD-15 m7
     note (ruling 3).
-  - **FD-64** (voice triage and call records; SEC): implement from 04:50 (general-purpose, opus, high;
-    `a845e2ca62bb4e118`; `.agents/FD-64/brief.md`; worktree `.claude/worktrees/fd-64` from FD-63's tip `86ac998` with
-    main merged in as `90116cb`; no rig) → `report.md`. It owns `services.ts` and `env.ts` while it runs, never
-    `main.ts`. Then its review (`review-brief.md`; fix k / re-review k, k ≤ 2); it closes after FD-63's squash.
+  - **FD-64** (voice triage and call records; SEC): implement back at 06:04 with 16 commits to `ecd38d4` (`report.md`
+    and its addendum). One never-edit test, `callbacks/offers.test.ts`, failed because its voice thread had no live
+    call. The orchestrator ruled at 06:03, and the PM confirms at its next consult: A, only that test's rig changes,
+    to a live agent call (`ecd38d4`); B, `vitest.config.ts`'s `test/**` include is accepted (brief L219). Review from
+    06:05 (general-purpose, opus, high; `a17dba28ec20dbcfb`; `review-brief.md`; fix k / re-review k, k ≤ 2) →
+    `review.md`. It closes after FD-63's squash.
   - **FD-128** (the call simulator's Calls page; std): review APPROVED at 05:15 on `6b852c0` (`review.md`; plants 3
     of 3; 4 minors in the archive's open list). Parked until FD-63's squash, then its close.
   - **FD-130** (the night's recall rules; std): implement back at 05:43 (2 commits to `b0b7f1e`; `report.md`; 48/48
@@ -51,11 +53,10 @@ its review.
   - **PM consult 41** (consultant consult 5 changed FD-129: consult 40's trigger): from 05:55 (general-purpose, opus,
     max; `a3298099bbbfcbb06`; `.agents/PM/consult-41-brief.md`) → `consult-41.md`: FD-129's contract under consult 5,
     FD-62's new finding, whether anything can start before FD-64's approval, and consult 42's trigger.
-  - Queue** (PM consult 40): a running stage's next first. FD-62's review at its full hand-back (with
-    `review-amendment-consult40.md`), then M4's gate, then FD-63's close; FD-64's review at its hand-back; FD-128,
-    FD-64 and FD-130 close after FD-63's squash; FD-129 from FD-64's approved tip (brief at consult 41); FD-129 ·
-    manual after FD-129 and FD-130 merge. At a usage limit hold FD-128, then FD-130, then FD-64; never FD-62. Consult
-    41 runs now (consult 5 changed FD-129); it sets consult 42's trigger.
+  - **Queue** (PM consult 40): a running stage's next first. M4's plants, then FD-63's close; FD-64's review at its
+    addendum; FD-128, FD-64 and FD-130 close after FD-63's squash; FD-129 from FD-64's approved tip (consult 41 sets
+    its contract and brief timing); FD-129 · manual after FD-129 and FD-130 merge. At a usage limit hold FD-128, then
+    FD-130, then FD-64.
   - Watchdog `bgk60dm18` (02:28, cap 5 h: restart at 07:28): `bash .agents/watchdog.sh` wakes on a 45-minute stall of
     a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
@@ -200,7 +201,7 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-129 | The assistant on the real model: the emergency flag, a known writer, one language, the slot code, the empty final round | todo | | |
 | FD-129 · manual | The real-model rerun: Demo 1 Part A, Demo 2's Monday night (M3a, M4) | todo | | |
 | FD-130 | The night's recall rules answer recall texts only; day_close skips VA patients' visits | review | 2026-11-13 05:33 | |
-| FD-64 | Voice triage and call records | active | 2026-11-13 04:50 | |
+| FD-64 | Voice triage and call records | review | 2026-11-13 04:50 | |
 | FD-65 | Calls page and mobile call sheet | todo | | |
 | FD-66 | Recall call steps through the voice provider | todo | | |
 | FD-67 | Hosted website: pages, sections, public rendering, chat bubble | todo | | |
