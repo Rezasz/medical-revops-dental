@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M5/M7: FD-144 merged (7835301, gate 94); FD-143 in SEC review; FD-78 Part 4 and FD-145 build; the plants run
-next: FD-143's verdict; FD-78 Part 4's and FD-145's hand-backs; PM consult 56's hand-back (FD-83's brief, plan rows); the plants run; the user's go to push and deploy
+next: FD-143's fix and re-review; FD-145's verdict; FD-78 Part 5's and FD-146's hand-backs; PM consult 56's hand-back (plan rows); the plants run; the user's go to push and deploy
 tests: server 2923 | 3 todo · tests 20 · web 798 (full gate 94, 2026-11-13 21:39)
-updated: 2026-11-13 21:39 +04
+updated: 2026-11-13 22:03 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -37,9 +37,9 @@ its review.
   151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
   decide.
 - **In flight** (6 slots from 16:49, after the second load-forced gate re-run within the hour, FD-104's at 15:50 and
-  FD-74's at 16:49; at most 5 building agents, with a load gate): FD-78 Part 4 and FD-145 (2 building), FD-143's SEC
-  review, the M5 and M6 plants run, and PM consult 56: 5 of 6. Every agent's heavy runs take the gate lock. The
-  orchestrator runs no local tests while a gate holds the lock.
+  FD-74's at 16:49; at most 5 building agents, with a load gate): FD-78 Part 5, FD-146 and FD-143's fix round 1 (3
+  building), FD-145's SEC review, and the M5 and M6 plants run: 5 of 6. Every agent's heavy runs take the gate lock.
+  The orchestrator runs no local tests while a gate holds the lock.
   - **FD-78** (M7, std; `task/fd-78` in `fd-78`; `.agents/FD-78/brief.md`, five parts, each a fresh implementer ·
     sonnet · high): the demo history generator. Part 1 done (`04d3b00`, `report-part1.md`); main merged as `cbaf998`.
     Part 2 done at `51ac039` (2 commits, 16 files, +2281/-11, all in `demo/history/`; `report-part2.md`): the four
@@ -57,22 +57,46 @@ its review.
     share holds); the thread count needs no change (it sizes the row bound). For the review: the rig in
     `server/test/history-rig.ts`, three contract types pulled forward from Part 4, and `context.ts`' `demo = 0`
     filter for an identical resume. Main merged as `7363f61` (the audit contract and labels conflicted, both sides
-    appending: both kept, main's first; typecheck, audit and deploy tests green: `part4-merge-typecheck.log`). **Part
-    4 from 21:25** (routes, the night's refusal, first boot, the CLI, Today's and the lifecycle notice; README's two
-    env rows and FD-139's m3; `part4-notes.md`) → `report-part4.md`. Before each later part: merge main (offline
-    install), typecheck under the lock. Its `.env.example` keys at its second close. Part 5's notes: `part5-notes.md`
-    (item 0, the recall sends, then the bounds run twice; the SMS view's demo note in `SmsTab`; PM consult 56).
-    Review brief from a PM consult after Part 5. History: archive, "Moved 2026-11-13 19:55".
+    appending: both kept, main's first; typecheck, audit and deploy tests green: `part4-merge-typecheck.log`). Part 4
+    done at `c5763e9` (1 commit, 26 files, +692/-29; `report-part4.md`): the history routes (POST staff admins only,
+    202 or 409), the night's `history_running`, first boot after the first full sync, the CLI (`pnpm demo:history`),
+    Today's and the lifecycle notice, README's rows, FD-139's m3. PM consult 56 (21:53): Today's `history_notice`
+    accepted as built (plan row 14), since `TodayExtras.demo` is the demo clock; boot resumes an `interrupted`
+    history from `done_through` and leaves a `failed` one for an admin, as Part 5's item 0b (plan row 15); Part 4's
+    smaller points go to FD-78's review. Main merged as `f773158` (FD-142's and FD-144's squashes, no shared file);
+    its check passed at 21:53 (offline install, typecheck, web 70/70, deploy and surfaces 12/12:
+    `part5-merge-typecheck.log`). **Part 5 from 21:54** (item 0, the recall sends; item 0b, boot resumes an
+    interrupted history; the web; the bounds run twice; shots on ports 3978, 4978, 5978; `part5-notes.md`) →
+    `report-part5.md`. Before each later part: merge main (offline install), typecheck under the lock. Its
+    `.env.example` keys at its second close. Part 5's notes: `part5-notes.md` (item 0, the recall sends, then the
+    bounds run twice; the SMS view's demo note in `SmsTab`; PM consult 56). Review brief from a PM consult after Part
+    5. History: archive, "Moved 2026-11-13 19:55".
+  - **FD-146** (M7, SEC; `task/fd-146` in `fd-146` from `5fe846d`; `.agents/FD-146/brief.md`, PM consult 56): FD-73's
+    review m1, m2 and m5-m7, the mocks' stale `ad.lead`, and FD-70's m8. The role's 600 a minute counts signed
+    requests only, and the route's limit goes per address; the three webhook events are strict (`AdLead` stays
+    non-strict, as `list_leads`' output); one speed-to-lead text per conversation in 24 practice hours, single-flight
+    (a second lead is blocked `recent_lead_text`, its request still opens); the mocks' outbox stamps `queued_at_ms`
+    and the ads module expires an entry after 10 minutes, so reconcile handles it as late; the walk gains
+    `transform`. Files: `connectors/webhooks.ts`, the three event schemas, `ads/leads.ts`, the mocks' outbox, ads
+    module and sim page, their tests, one plant each in `connectors` and `ads` plants (and any entry whose `find`
+    moves). **Implementer from 21:48** (gp · opus · high) → `report.md`. Then its SEC review (`review-brief.md`: gp ·
+    opus · high, fresh; 5 plants, 1 held out; fill `<BASE>` = `5fe846d` and `<TIP>`), at most 2 rounds; its plan rows
+    10-11 are in (`bd75dae`). No file shared with FD-78, FD-143 or FD-145.
   - **FD-145** (SEC; `task/fd-145` in `fd-145` from `3d29d4d`; `.agents/FD-145/brief.md`, PM consult 56): the crash
     reapers. A social post left `posting` by a dead process becomes failed (interrupted) at the tick's start and is
     retried with its first key (FD-77's gap 12); an automation's draft never submitted goes through `submitItem` at
     the first round (FD-76's crash window and m2); a tick with nothing claimable reads no consent and writes no audit
     row (FD-77's m1). Files: `social/publish.ts` and its test, new `content/reapDrafts.ts` and its test,
     `content/automations.ts` (union-merged: `startContentAutomations`' body and one import), one plant each in
-    `plants/social.plants.json` and `plants/content.plants.json`. **Implementer from 21:29** (gp · opus · high) →
-    `report.md`. Then its SEC review (`review-brief.md`: gp · opus · high, fresh; 5 plants, p5 held out; fill
-    `<BASE>` = `3d29d4d` and `<TIP>`), at most 2 rounds; paste consult 56's plan rows 8-9 (its index row and section)
-    before the review. It shares no file with FD-78.
+    `plants/social.plants.json` and `plants/content.plants.json`. Built at `8ee7f53` (4 commits, 7 files, +408/-5;
+    `report.md`): each reaper runs once at its job's start, before the timer; one `claimable` predicate for the claim
+    and the tick's skip; the content reaper re-reads each draft and submits through `submitItem`; two committed
+    plants; each title red at the base on its own assertion (one passes at the base by design), calls 1-2 and the
+    clock check green. For the review: an interrupted Publish-now post (an approved item) is retried only by another
+    Publish now; a draft whose submit failed is retried at every restart, with one warning line. **SEC review from
+    21:58** (gp · opus · high, fresh; `review-brief.md` with `<BASE>` = `3d29d4d`, `<TIP>` = `8ee7f53`; 5 plants, p5
+    held out; no review merge; its plan section read from consult 56's rows 8-9, since pasted as `bd75dae`) →
+    `review.md`; at most 2 rounds. It shares no file with FD-78.
   - **FD-143** (M5 chore, SEC; `task/fd-143` in `fd-143` from `3d29d4d`; `.agents/FD-143/brief.md`, PM consult 56):
     the deploy files' follow-ups, FD-140's review m4 and m5. The prod app pins `PUBLIC_URL:
     https://${PUBLIC_HOST:?…}`; `deploy.test.ts` gains two titles (the pin; no merge key, `extends:` or `x-` block,
@@ -82,10 +106,29 @@ its review.
     first on its own assertion; `docker compose config` showed the pin overriding a stale line, and refusing without
     `PUBLIC_HOST`; calls 1-2 and the clock check green. Its own gaps for the review: `\x`/`\u` escapes refused, `<<`
     and `extends` refused anywhere on a content line, the exact `env_file: .env` line. Once merged, the first deploy
-    needs no hand-set `PUBLIC_URL`. **SEC review from 21:24** (gp · opus · high, fresh; `review-brief.md` with
-    `<BASE>` = `3d29d4d`, `<TIP>` = `6f2f812`; 5 plants, p5 held out; no review merge) → `review.md`; at most 2
-    rounds. It shares only `.env.example` with FD-78, in separate hunks: whichever closes second merges it.
+    needs no hand-set `PUBLIC_URL`. **SEC review: CHANGES REQUESTED (21:52, `review.md`):** plants 5 of 5 (p5 held
+    out) and probes 3 of 3 caught; D1-D7 hold. **B1 (blocking):** a mocks `env_file` key spelled with a space before
+    its colon, or quoted, hands the mocks every app secret with all ten titles green (`keyOf` reads only
+    `^\s+<key>:`); ready test `review-scratch/ready-e1e2.test.ts`. Minors: m1 a scalar alias copies an app secret
+    into a mocks key; m2 an unbraced `$SESSION_SECRET` passes FD-140's frozen title 5; m3 refuse any backslash, not
+    only `\x`/`\u`/`\U`; m4 two refusals name no line. **Fix round 1 of 2 from 21:58** (gp · opus · high, fresh;
+    `fix-1-brief.md`, PM consult 56): B1 and m1-m3 in a third new title, › "compose: every line is spelled as the
+    titles read it: service keys as bare names, and no anchor, backslash or bare $NAME" (FD-143's decision 6 amended
+    to three titles; FD-140's title 5 stays frozen); m4, every refusal names `file:line: text`; a committed plant
+    `deploy-mocks-env-file-spaced`; no compose change → `report-fix-1.md`. Then the re-review: resume the reviewer
+    with the brief's "Re-review" section, `<FIX_TIP>` filled (e1-e5, p1-p5 and the new plant, one held-out probe of
+    its own, m4's lines, call 2). FD-143's as-built rows come at approval, in consult 57. It shares only
+    `.env.example` with FD-78, in separate hunks: whichever closes second merges it.
   - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
+  - **FD-83 at FD-78's close** (SEC; `.agents/FD-83/brief.md`, PM consult 56, 21:41): four parts on one branch, each
+    a fresh gp · opus · high: 1 keys and models (every call site and key reader; the old settings LLM surface
+    removed; plants 1-4); 2 the screen's server (058, catalog, tools and allow lists, routes, audit, access; plants
+    5, 6, 9, 10); 3 the network edges (`safeFetch`'s addresses, each caller's own signal on the shared connect,
+    FD-64's minor 3 in `gate/rules.ts`; plants 7, 8); 4 the web, with shots on rig ports 3983, 4983 and 5983 (no Test
+    or Check on an AI row in the rig). Part 1: cut `task/fd-83` in `fd-83` from main after FD-78's squash and fill
+    `<BASE>`; Parts 2-4: merge main in and name the base in the dispatch. Never beside FD-85 or FD-87. It shares with
+    FD-78 Part 4 `services.ts`, `demo/night.ts`, `contracts/audit.ts`, the web's audit labels, `env.ts` and
+    `.env.example`. Then its SEC review (brief from a PM consult at Part 4's hand-back), at most 2 rounds.
   - **The M5 and M6 plants run** (reviewer · sonnet · high, fresh; `.agents/M5/plants-run-brief.md`, PM consult 56)
     from 21:34 at `36c3874`: every committed plant (574 in 27 files) run on main in its own worktree `m5-plants`, in
     chunks of at most 8 under the lock with 20 s between holds; about 3 to 4 h → `.agents/M5/plants-report.md`.
@@ -94,12 +137,13 @@ its review.
     that lands after its hand-back, resume it by SendMessage with that commit. A missed plant's ready test, or a
     stale plant's new entry, is landed by the orchestrator's test-only commit. The watchdog does not watch it (its
     folders are not FD-N).
-  - **PM consult 55** (20:18-20:55) closed: `.agents/PM/consult-55.md`; plan rows 1-7 as `d8d3eb0`. **PM consult 56
-    from 21:03** (gp · opus · max; `.agents/PM/consult-56-brief.md`), on FD-73's approval: m1's ruling and the
-    minors' routes, FD-73's as-built rows, and the briefs FD-73's close frees (FD-143, FD-144, the crash reapers, the
-    M5 and M6 plants run, FD-83), each messaged as written. Briefs so far: FD-143 (21:14), FD-144 (21:17), FD-145
-    (21:27) and the plants run (21:33), all dispatched. Messaged at 21:27 with FD-78 Part 3's three figures outside
-    the plan and FD-142's minors, to rule.
+  - **PM consult 56** (21:03-22:02) closed: `.agents/PM/consult-56.md`; plan rows 1-16 as `bd75dae`. It briefed
+    FD-143 (and its fix round 1), FD-144, FD-145, FD-146 (new, SEC), FD-83 (four parts, at FD-78's close) and the
+    plants run, and ruled FD-78 Part 3's figures and Part 4's two points. **Next: PM consult 57** (gp · opus · max)
+    at the first of: FD-143's re-review verdict (a round-2 brief, or its as-built rows); FD-145's or FD-146's
+    verdict, if it opens a round; an FD-78 part stopping with a question, or Part 5's hand-back (then FD-78's review
+    brief from `state.md`'s notes, and the briefs for FD-79 and FD-102); a plants-run miss that needs a source
+    change. Fewer than 2 briefed dispatches is not a trigger.
   - Watchdog (restarted 19:27 after its 5-hour cap; cap again at about 00:27): `bash .agents/watchdog.sh` wakes on a
     45-minute stall of a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1). Since FD-139's squash
@@ -264,9 +308,10 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-140 | Deploy files for the app and the mocks (moved out of FD-88; the user's 18:09 hosting answer) | done | 2026-11-13 18:40 | 2026-11-13 20:29 |
 | FD-141 | Campaign tabs' tests: FD-72's review m1 and m2, test-only (consult 53) | done | 2026-11-13 19:44 | 2026-11-13 20:14 |
 | FD-142 | Guarantee follow-ups: FD-138's review m1, m3 and m4 (consult 55) | done | 2026-11-13 20:50 | 2026-11-13 21:29 |
-| FD-143 | Deploy files' follow-ups: `PUBLIC_URL` pinned, no merge keys, one token rule (consult 55) | review | 2026-11-13 21:15 | |
+| FD-143 | Deploy files' follow-ups: `PUBLIC_URL` pinned, no merge keys, one token rule (consult 55) | fix | 2026-11-13 21:15 | |
 | FD-144 | Campaign tabs' staff tests: every failing view, trigger cards, the admin's fetches, paid ads (consult 55) | done | 2026-11-13 21:18 | 2026-11-13 21:39 |
-| FD-145 | The crash reapers: a dead process's `posting` post retried, an unsubmitted automation draft submitted, an idle tick reads no consent (consult 56) | active | 2026-11-13 21:29 | |
+| FD-145 | The crash reapers: a dead process's `posting` post retried, an unsubmitted automation draft submitted, an idle tick reads no consent (consult 56) | review | 2026-11-13 21:29 | |
+| FD-146 | FD-73's follow-ups: strict ad-lead webhook events, a webhook bucket that unsigned requests cannot fill, the mocks' stale `ad.lead`, FD-70's m8 (consult 56) | active | 2026-11-13 21:48 | |
 | FD-78 | Demo history generator: conversations, calls, workflows | active | 2026-11-13 18:46 | |
 | FD-102 | Demo history for Growth: website, ads, reputation, content | todo | | |
 | FD-79 | Reports: live operations | todo | | |
@@ -378,3 +423,8 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   rule 7 is a minor; its ads staff test to a round or FD-144); FD-142, the guarantee follow-ups, now; no M7 task
   before FD-78's close; FD-137's minors closed; FD-143 (PUBLIC_URL pinned, compose hardening) and FD-144 after
   FD-73's close; FD-78's widened types; plan rows 1-7.
+- 2026-11-13 22:02 · PM consult 56 (`.agents/PM/consult-56.md`): FD-143 (SEC) and FD-144 briefed, FD-144 merged;
+  FD-143's round 1 briefed (B1 and m1-m4 in a third title); FD-145, the crash reapers, raised to SEC; the M5+M6
+  plants run in chunked lock holds, topped up at M5's last merge; FD-83 in four parts at FD-78's close; FD-146 new
+  (SEC): signed-only webhook role limit, strict events, one lead text a day; FD-78: recall sends follow supply, 400
+  ms bound stands, Today's history_notice accepted, boot resumes an interrupted history; plan rows 1-16 (`bd75dae`).
