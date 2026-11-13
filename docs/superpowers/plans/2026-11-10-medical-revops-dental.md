@@ -344,6 +344,7 @@ FD-123, FD-124 and FD-125's contracts are their briefs (`.agents/FD-12x/brief.md
 | FD-138 | Outcome guarantees: a narrow "we guarantee" list in the guardrails' guarantee key (consultant consult 10, Q3) | M5 | std | — (PM consult 52) | — |
 | FD-139 | A DOM test environment for the web: jsdom and Testing Library, opted in per file, with FD-65's single fetch and FD-104's narrow list as the first component tests | M5 | std | — (PM consult 53) | — |
 | FD-140 | The deploy files, out of FD-88: one image, the app and the mocks as two compose services, health checks, the volumes, and a blank `.env.example` | M5 | SEC | — (PM consult 53) | — |
+| FD-141 | Campaign tabs' tests: a chat store read that began before a change is dropped, and staff see no admin control in the actions and compact views (FD-72's review m1 and m2) | M5 | std | FD-72, FD-139 | — |
 | FD-78 | Demo history generator: conversations, calls, workflows | M7 | std | FD-77 | 052 |
 | FD-102 | Demo history for Growth: website, ads, reputation, content | M7 | std | FD-78 | 053 |
 | FD-79 | Reports: live operations | M7 | std | FD-78 | 054 |
@@ -15229,6 +15230,27 @@ go. Brief: `.agents/FD-140/brief.md`.
   reaches mock Dentrix, the data volume survives a `down` and `up`, and both services run as `node`. Then a full
   teardown.
 - **Plants:** the SEC review's, at most 5, about 1 in 5 held out.
+
+### FD-141 · Campaign tabs' tests: a stale chat read, and the staff rule in the actions and compact views
+
+**Risk:** std · **Depends on:** FD-72, FD-139 (its DOM environment) · **Migration:** none
+
+**Task.** FD-72's review (`.agents/FD-72/review.md`, m1 and m2) found two rules with no test, though the code is right.
+First, no test lands a stale read after a chat change's `apply()`: without its `current += 1`, every test passes.
+Second, the staff rule is tested only on the pure views, since `SmsActions`, `ChatActions` and the compact views read
+`useSession`. Test-only. Brief: `.agents/FD-141/brief.md`.
+
+**Files.**
+- Modify: `web/src/features/campaigns/api-m5a.test.ts`, with one `it`.
+- Create: `web/src/features/campaigns/staff.dom.test.tsx`.
+
+**Acceptance tests.** They guard code that is already right, so the review's plants are their red.
+- `api-m5a.test.ts` › "a read that began before a chat change's answer lands after it and is dropped".
+- `staff.dom.test.tsx`, with `SessionProvider` and `GET /api/auth/me` stubbed:
+  - › "staff see no admin control in the campaign tabs' actions and compact views";
+  - › "an admin sees them".
+- **Plants:** the review's: `apply()` without `current += 1`, and the SMS tab's `useAdmin` answering true for
+  everyone. The reviewer holds one more back.
 
 ### FD-78 · Demo history generator: conversations, calls, workflows
 
