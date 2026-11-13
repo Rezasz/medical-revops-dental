@@ -1,9 +1,9 @@
 ---
 status: active
-phase: FD · M6 building: FD-66 review, FD-129 Part 3 (+ consultant consult 7); FD-132 new (SEC); M3a and M4 close on FD-129 · manual
-next: hand-backs: FD-129 Part 3 → SEC review, FD-66 review → close, consult 7 → relay to Part 3; then FD-132 after both merge
+phase: FD · M6 building: FD-66 review, FD-129 Part 3 (with consultant consult 7's item 12); FD-132 new (SEC); M3a and M4 close on FD-129 · manual
+next: hand-backs: FD-129 Part 3 → SEC review (fill TIP, MERGE = none), FD-66 review → close; then FD-132 after both merge
 tests: main 0728ecd green (full gate 65, FD-64's close, SEC) · server 2332 passed | 3 todo · tests 20 (smoke 3, e2e 17) · web 668
-updated: 2026-11-13 08:59 +04
+updated: 2026-11-13 09:03 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -30,11 +30,6 @@ its review.
 - **Main is green: full gate 66 passed at 08:57** on `4646794`, FD-65's close, whose tree main `4ec02c9` has (server
   2348 passed | 3 todo, tests 20, web 687; 5 min 51 s).
 - **In flight** (7 slots, at most 5 building agents, with a load gate: FD-129 Part 3, FD-66's review):
-  - **M4's milestone gate PASSED at 07:05** (FD-62; full gate 59; all 476 plants in 19 files caught, rows = plants;
-    `.agents/FD-62/milestone-gate.log`). The milestone closes on FD-129 · manual.
-  - **Consultant consult 7** (gp · opus · max, `a79eeab65cfcd7bdc`, from 08:50): a confident `post_op_checkin` pick
-    inside the open screening (Part 2's Q1; PM's rec. (b)) → `.agents/consultant/consult-7.md`. Relay its texts to
-    Part 3 word for word; add its Needs-you item and decision line.
   - **FD-66** (recall call steps through the voice provider; std): 6 commits to `d1a331c`. The readiness change
     landed at 08:56 (`report-q1.md`): `dialReady` reads `voiceReadiness`, and the attack test passes. Orchestrator's
     reading of `q1-brief.md`'s check 5: app code, as FD-64's attack test scopes it, so the three test doubles under
@@ -43,13 +38,13 @@ its review.
     its close; its merge onto main `4ec02c9` dry-runs clean.
   - **FD-129** (SEC): Part 2 `7cb60b2` (08:09, `report.md`; probe 80/80). PM consult 43: **Part 3** now (gp · opus ·
     high, fresh, `ae234f688232c658c`, in `fd-129`; `part3-brief.md`: the pick hint, `recall_reply`'s step 1,
-    consultant consult 7's ruling when it lands) → `report-part3.md`. Then its SEC review (`review-brief.md`,
-    amended; fill `{{TIP}}`, `{{MERGE}}` = none, `{{C7}}`), once consult 7's ruling is built or ruled "as built", or
-    30 minutes after Part 3's hand-back.
+    consultant consult 7's (b) as item 12, relayed at 09:02) → `report-part3.md`. Then its SEC review
+    (`review-brief.md`, amended; fill `{{TIP}}` and `{{MERGE}}` = none; consult 7 filled at 09:03), at Part 3's
+    hand-back.
   - **Queue** (PM consults 41-43): FD-129's SEC review after Part 3, then its close (merge main, full gate,
-    `docs(demo)` lines from consult 43 §4); FD-66's close after its review; FD-132 (SEC, new) after FD-129's and
-    FD-66's merges. PM consult 44 at the first of: FD-129's approval, FD-66's approval, the 16th merge, a usage-limit
-    message, a question outside a brief, consult 7 ruling anything but (a) or (b).
+    `docs(demo)` lines from consult 43 §4 without the "as built" variant, by consult 7); FD-66's close after its
+    review; FD-132 (SEC, new) after FD-129's and FD-66's merges. PM consult 44 at the first of: FD-129's approval,
+    FD-66's approval, the 16th merge, a usage-limit message, a question outside a brief.
   - Watchdog `bcfmh5aah` (07:28, cap 5 h: restart at 12:28): `bash .agents/watchdog.sh` wakes on a 45-minute stall of
     a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
@@ -255,16 +250,21 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 - [ ] 2026-11-13 · Add a dev-only DOM test environment to `web` (jsdom or happy-dom, with @testing-library/react;
   fetched once from the registry, since installs run offline), so that a component's fetches can be unit-tested?
   (recommendation: yes, after M6, in its own chore task; FD-65's single fetch is its first test)
+- [ ] 2026-11-13 · The post-op pick inside the broken-tooth screening, decided by consultant consult 7 (patient
+  safety): inside an open screening, an answer the classifier confidently reads as a post-op check-in ("No
+  swelling", "No bleeding" on the real model) now stays in the screening, as a clinical question already does
+  (consult 6). Clinical still gets the conversation, as a hand-off with no pause and no message, and the patient is
+  no longer told "a team member will reply" in the middle of the screening. Every other pick, every red flag's 911,
+  and everything outside the screening's day are unchanged. The trade: a real post-op message within a day of the
+  screening's question gets the screening's reply, not a Clinical draft. Yours to reverse: "as built"
+  (`.agents/consultant/consult-7.md`).
 
 ## Decisions
 - Moved to `docs/handoff-archive.md`, newest first, each under a "Moved <time>" heading (`grep -n '^## Moved'`),
   with the spec-phase, plan and contract decisions. Its "## Open in this archive" list, at the top, names what
   is still open there; FD-89 and each file's next owner read it.
-- Each later task that adds a `recordAudit` call site: its review checks that no request value reaches a detail
-  value or target id (FD-5 re-review minor 3: phone numbers written with separators pass the digit-run refusal).
 - FD-2's union merge keeps both sides of a list line silently: eyeball the barrel and registry diff at each merge
-  (detail in the archive, "Moved 2026-11-11 16:02"; the union list is in the plan's Conventions, A3). Two
-  insertions 3 or fewer lines apart become one conflict, whose lines the union repeats (FD-54's `seeds.ts`, 07:17).
+  (archive, "Moved 2026-11-11 16:02" and its open list).
 - 2026-11-11 00:37–16:25 · Standing roles (full lines: archive, "Moved 2026-11-11 19:02"): a fresh Opus PM per
   consult (`.agents/PM/charter.md`, with its floors) and a fresh Opus consultant who decides in the user's place
   while they are away (`.agents/consultant/charter.md`), both at effort max. Neither pushes, deploys, handles

@@ -4,6 +4,19 @@ Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Ne
 
 ## Open in this archive
 Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decisions, 2026-11-12 05:12):
+- Each later task that adds a `recordAudit` call site: its review checks that no request value reaches a detail value
+  or target id (FD-5 re-review minor 3: phone numbers written with separators pass the digit-run refusal). (moved
+  from HANDOFF's Decisions, 2026-11-13 09:04)
+- FD-2's union merge keeps both sides of a list line silently: eyeball the barrel and registry diff at each merge
+  (detail in the archive, "Moved 2026-11-11 16:02"; the union list is in the plan's Conventions, A3). Two insertions
+  3 or fewer lines apart become one conflict, whose lines the union repeats (FD-54's `seeds.ts`, 07:17). (the full
+  note, moved from HANDOFF's Decisions, 2026-11-13 09:04)
+- From consultant consult 7 (2026-11-13 09:00, `.agents/consultant/consult-7.md` "For the orchestrator" and "Left for
+  the user"), for consult 44's FD-129 · manual brief: in moment 2 on the real model, report each turn whose confident
+  pick gave way (the `classified` step's `scenario_key` and hint), and check that no "a team member will reply" goes
+  out mid-screening; another non-screening pick that derails the screening comes back to a consultant, with the rows,
+  and the PM does not widen the give-way. The give-way names the seed's `post_op_checkin` key, so a practice's own
+  Clinical scenario (FD-37) is not covered.
 - From PM consult 43 (moved here 2026-11-13 08:50; `.agents/PM/consult-43.md` §3 item 3): FD-105, suite replays carry
   the offering turn's scenario and via (`suites/runner.ts`) so the pick hint applies; FD-89, the stale red-flag
   question (ruling 2; a window would be a consultant's narrowing of 1a); FD-83, only `demo/night.ts`'s `llmKeySet`
@@ -99,6 +112,17 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   alone or with a request to be seen, is clinical only beside a clinical question). C1b: inside an open screening a
   clinical flag or pick hands off to Clinical with no pause and no message, and the screening goes on. Item 1a
   unchanged; no consult 43. In Needs you.
+
+## Moved 2026-11-13 09:04 (from HANDOFF's Decisions; consult 7's ruling stays in HANDOFF's Needs you)
+- 2026-11-13 09:00 · Consultant consult 7 (`.agents/consultant/consult-7.md`): (b). Inside an open screening, a
+  confident post_op_checkin pick gives way as clinical_question's does (C1b): the screening's hint places the turn,
+  and Clinical gets one silent hand-off. Every other pick, the 911 paths, item 1a and C1 are otherwise unchanged. The
+  test also pins the boundary (prescription and records_request picks act as today), with a second committed plant.
+  Built in FD-129 Part 3 as item 12.
+
+## Moved 2026-11-13 09:03 (from HANDOFF's In flight; M3a and M4 close on FD-129 · manual)
+- **M4's milestone gate PASSED at 07:05** (FD-62; full gate 59; all 476 plants in 19 files caught, rows = plants;
+  `.agents/FD-62/milestone-gate.log`). The milestone closes on FD-129 · manual.
 
 ## Moved 2026-11-13 09:00 (from HANDOFF's Merged)
 - Merged 2026-11-13, each on its close gate, which stands as that full gate (earlier: "Moved 2026-11-13 05:49"):
