@@ -1,7 +1,7 @@
 import type { ChatTrigger, SitePageSummary, SiteTheme, WorkflowSummary } from '@contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RECALL_SUMMARY } from '../workflows/fixtures';
-import { createChatStore, createSmsStore, type ChatClient, type SmsClient } from './api-m5a';
+import { createChatStore, createSmsStore, type ChatClient, type ChatData, type SmsClient } from './api-m5a';
 
 // Invented data. The stores read `document.visibilityState` and listen for `visibilitychange`, so a small stub stands in for
 // the browser tab (the web tests run in node), and the test fires the event by hand.
@@ -162,6 +162,35 @@ describe('the chat store\'s changes', () => {
     await settle();
     await expect(store.remove(1)).rejects.toThrow('refused');
     expect(store.get().data?.triggers).toHaveLength(2);
+    stop();
+  });
+
+  it("a read that began before a chat change's answer lands after it and is dropped", async () => {
+    // A client whose reads stay pending until the test settles them by hand, oldest first; the change answers at once.
+    const pending: ((v: ChatData) => void)[] = [];
+    const store = rig({
+      read: () => new Promise<ChatData>((resolve) => void pending.push(resolve)),
+      setEnabled: async (id, enabled) => trig(id, { enabled }),
+    });
+    const stop = store.subscribe(() => undefined);
+    expect(pending).toHaveLength(1);
+    pending[0]!({ triggers: [trig(1)], pages: [page], theme }); // the first read lands: trigger 1 is on
+    await settle();
+    expect(store.get().data?.triggers[0]!.enabled).toBe(true);
+
+    // The page comes back to the front: a second read is out and still pending.
+    fire('visibilitychange');
+    await settle();
+    expect(pending).toHaveLength(2);
+
+    // The switch is done: its answer says trigger 1 is off, and the store puts that in.
+    await store.setEnabled(1, false);
+    expect(store.get().data?.triggers[0]!.enabled).toBe(false);
+
+    // The read that began before the answer lands late, with the old list where trigger 1 is on. It is dropped.
+    pending[1]!({ triggers: [trig(1)], pages: [page], theme });
+    await settle();
+    expect(store.get().data?.triggers[0]!.enabled).toBe(false);
     stop();
   });
 
