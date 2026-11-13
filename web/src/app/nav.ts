@@ -10,6 +10,7 @@ import { SlidersHorizontal } from 'lucide-react';
 import { Workflow } from 'lucide-react';
 import { Waypoints } from 'lucide-react';
 import { Phone } from 'lucide-react';
+import { Star } from 'lucide-react';
 import type { SessionUser } from '@contracts';
 
 export type NavRole = 'admin' | 'staff';
@@ -51,6 +52,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/assistant/guardrails', label: 'Guardrails', icon: ShieldCheck, section: 'assistant', roles: ['admin', 'staff'] },
   { path: '/playground', label: 'Playground', icon: FlaskConical, section: 'assistant', roles: ['admin', 'staff'] },
   { path: '/assistant/tests', label: 'Tests', icon: ClipboardCheck, section: 'assistant', roles: ['admin', 'staff'] },
+  { path: '/reputation', label: 'Reputation', icon: Star, section: 'growth', roles: ['admin', 'staff'] },
   { path: '/staff', label: 'Team', icon: Users, section: 'practice', roles: ['admin'] },
   { path: '/settings', label: 'Setup & settings', icon: Settings, section: 'practice', roles: ['admin', 'staff'] },
   { path: '/settings/schedule', label: 'Schedule', icon: CalendarDays, section: 'practice', roles: ['admin'] },

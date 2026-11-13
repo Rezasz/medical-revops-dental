@@ -278,12 +278,12 @@ describe('today model, FD-58', () => {
     expect(EXCEPTIONS_PATH).toBe('/inbox?view=all&kind=operations');
   });
 
-  it('quick actions: one each, with a key, and a disabled one says why', () => {
+  it('quick actions: one each, with a key, and Reply to reviews opens Reputation on Needs reply', () => {
     expect(new Set(QUICK_ACTIONS.map((a) => a.key)).size).toBe(QUICK_ACTIONS.length);
     const approve = QUICK_ACTIONS.find((a) => a.key === 'approve_content');
     expect(approve).toMatchObject({ label: 'Approve content', to: '/workflows/content_approval', disabled: null });
     const reviews = QUICK_ACTIONS.find((a) => a.key === 'reply_reviews');
-    expect(reviews).toMatchObject({ label: 'Reply to reviews', to: null, disabled: 'Arrives with Reputation' });
+    expect(reviews).toEqual({ key: 'reply_reviews', label: 'Reply to reviews', to: '/reputation?filter=needs_reply', disabled: null });
     expect(QUICK_ACTIONS.find((a) => a.key === 'ask_assistant')).toEqual({ key: 'ask_assistant', label: 'Ask the assistant', to: '/assistant', disabled: null });
   });
 });

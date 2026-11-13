@@ -33,7 +33,10 @@ describe('seeding the mock connectors', () => {
       enabled: true,
       status: 'untested',
       config: { url: 'http://localhost:4100/mcp/dentrix' },
-      secrets: [{ name: 'auth_header', set: true, updated_at: expect.any(String) }],
+      secrets: [
+        { name: 'auth_header', set: true, updated_at: expect.any(String) },
+        { name: 'webhook_secret', set: false, updated_at: null },
+      ],
     });
     // Sealed: the token is in no column of the database file, and opens to the header the mock expects.
     expect(readSecret(t.db, key, rows[0]!.id, 'auth_header')).toBe(`Bearer ${token}`);
@@ -58,7 +61,14 @@ describe('seeding the mock connectors', () => {
     createIntegration(t.db, { kind: 'connector', provider: 'mcp', role: 'pms', name: 'Our Dentrix', config: { url: 'https://dentrix.example.com/mcp' } });
     expect(seedConnectorsFromEnv(t.db, mocksEnv(), key)).toEqual({ created: [] });
     expect(connectorRows()).toEqual([
-      expect.objectContaining({ name: 'Our Dentrix', enabled: false, secrets: [{ name: 'auth_header', set: false, updated_at: null }] }),
+      expect.objectContaining({
+        name: 'Our Dentrix',
+        enabled: false,
+        secrets: [
+          { name: 'auth_header', set: false, updated_at: null },
+          { name: 'webhook_secret', set: false, updated_at: null },
+        ],
+      }),
     ]);
   });
 
@@ -66,5 +76,69 @@ describe('seeding the mock connectors', () => {
     expect(seedConnectorsFromEnv(t.db, testEnv({ MOCKS_URL: 'http://localhost:4100', MOCK_DENTRIX_TOKEN: token }), key)).toEqual({ created: [] });
     expect(seedConnectorsFromEnv(t.db, testEnv(), key)).toEqual({ created: [] });
     expect(connectorRows()).toEqual([]);
+  });
+
+  describe('the reviews connector (FD-70)', () => {
+    // Stand-ins made at run time, not credentials.
+    const reviewsToken = randomBytes(24).toString('hex');
+    const webhookSecret = randomBytes(24).toString('hex');
+    const reviewsEnv = (over: Record<string, string | undefined> = {}) =>
+      testEnv({ SEED_CONNECTORS: 'mocks', MOCKS_URL: 'http://127.0.0.1:4100', MOCK_REVIEWS_TOKEN: reviewsToken, MOCK_REVIEWS_WEBHOOK_SECRET: webhookSecret, ...over });
+    const reviewsRow = () => connectorRows().find((r) => r.role === 'reviews');
+
+    it('a blank token seeds no reviews connector', () => {
+      expect(MOCK_CONNECTOR_SEEDS).toContainEqual({
+        role: 'reviews',
+        name: 'Review platforms (mock)',
+        path: '/mcp/reviews',
+        tokenEnv: 'MOCK_REVIEWS_TOKEN',
+        webhookSecretEnv: 'MOCK_REVIEWS_WEBHOOK_SECRET',
+      });
+      expect(seedConnectorsFromEnv(t.db, reviewsEnv({ MOCK_REVIEWS_TOKEN: undefined }), key)).toEqual({ created: [] });
+      expect(reviewsRow()).toBeUndefined();
+    });
+
+    it('a set token seeds one at MOCKS_URL + /mcp/reviews', () => {
+      expect(seedConnectorsFromEnv(t.db, reviewsEnv({ MOCK_REVIEWS_WEBHOOK_SECRET: undefined }), key)).toEqual({ created: ['reviews'] });
+      expect(reviewsRow()).toMatchObject({
+        provider: 'mcp',
+        name: 'Review platforms (mock)',
+        enabled: true,
+        config: { url: 'http://127.0.0.1:4100/mcp/reviews' },
+        secrets: [
+          { name: 'auth_header', set: true, updated_at: expect.any(String) },
+          { name: 'webhook_secret', set: false, updated_at: null },
+        ],
+      });
+      expect(readSecret(t.db, key, reviewsRow()!.id, 'auth_header')).toBe(`Bearer ${reviewsToken}`);
+    });
+
+    it('a set secret is sealed as webhook_secret and audited by name only; a second boot changes nothing', () => {
+      expect(seedConnectorsFromEnv(t.db, reviewsEnv(), key)).toEqual({ created: ['reviews'] });
+      const row = reviewsRow()!;
+      expect(row.secrets).toEqual([
+        { name: 'auth_header', set: true, updated_at: expect.any(String) },
+        { name: 'webhook_secret', set: true, updated_at: expect.any(String) },
+      ]);
+      expect(readSecret(t.db, key, row.id, 'webhook_secret')).toBe(webhookSecret);
+      const audit = t.db.prepare("SELECT actor_kind, action, detail FROM audit_log WHERE action LIKE 'integration.%' ORDER BY id").all() as {
+        actor_kind: string;
+        action: string;
+        detail: string;
+      }[];
+      expect(audit.map((a) => [a.actor_kind, a.action, JSON.parse(a.detail) as unknown])).toEqual([
+        ['system', 'integration.create', { kind: 'connector', provider: 'mcp' }],
+        ['system', 'integration.secret_set', { secret: 'auth_header' }],
+        ['system', 'integration.secret_set', { secret: 'webhook_secret' }],
+        ['system', 'integration.enable', {}],
+      ]);
+      expect(JSON.stringify(audit)).not.toContain(webhookSecret);
+      t.db.pragma('wal_checkpoint(TRUNCATE)');
+      expect(readFileSync(t.file).includes(Buffer.from(webhookSecret))).toBe(false);
+
+      const before = JSON.stringify([connectorRows(), t.db.prepare('SELECT COUNT(*) FROM audit_log').pluck().get()]);
+      expect(seedConnectorsFromEnv(t.db, reviewsEnv(), key)).toEqual({ created: [] });
+      expect(JSON.stringify([connectorRows(), t.db.prepare('SELECT COUNT(*) FROM audit_log').pluck().get()])).toBe(before);
+    });
   });
 });

@@ -85,6 +85,8 @@ MOCKS_SIMULATOR_TOKEN=
 MOCK_ELIGIBILITY_TOKEN=
 MOCK_PAYER_PORTAL_TOKEN=
 MOCK_REFERRAL_NETWORK_TOKEN=
+MOCK_REVIEWS_TOKEN=
+MOCK_REVIEWS_WEBHOOK_SECRET=
 ```
 
 Then fill the blanks:
@@ -92,7 +94,7 @@ Then fill the blanks:
 - `ADMIN_PASSWORD`: a password of your own for the owner.
 - `SETTINGS_KEY`: the output of `openssl rand -base64 32`.
 - Every other blank `…_TOKEN`, `…_SECRET` and `…_KEY` except `DEEPINFRA_API_KEY`: the output of `openssl rand -hex 24`,
-  a different one for each. This loop fills those blanks for you:
+  a different one for each, `MOCK_REVIEWS_TOKEN` and `MOCK_REVIEWS_WEBHOOK_SECRET` included. This loop fills those blanks for you:
 
   ```sh
   mv .env .env.blank

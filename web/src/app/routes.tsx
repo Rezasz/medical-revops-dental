@@ -10,6 +10,7 @@ import { InboxSettingsPage } from '../features/inbox-settings';
 import { PatientsRoute } from '../features/patients';
 import { PatientPage } from '../features/patients/PatientPage';
 import { PlaygroundPage } from '../features/playground';
+import { ReputationPage } from '../features/reputation';
 import { ScenariosPage } from '../features/scenarios';
 import { SchedulePage } from '../features/schedule';
 import { SettingsPage } from '../features/settings';
@@ -53,6 +54,8 @@ export const ADMIN_ROUTES: RouteDef[] = [
   { pattern: '/assistant/scenarios/:key', title: 'Scenarios', back: '/assistant/scenarios', render: (p) => <ScenariosPage scenarioKey={p.key ?? ''} /> },
   { pattern: '/workflows', title: 'Workflows', render: () => <WorkflowsPage /> },
   { pattern: '/workflows/:key', title: 'Workflows', back: '/workflows', render: (p) => <WorkflowPage workflowKey={p.key ?? ''} /> },
+  { pattern: '/reputation', title: 'Reputation', render: () => <ReputationPage /> },
+  { pattern: '/reputation/:tab', title: 'Reputation', render: (p) => <ReputationPage tab={p.tab ?? ''} /> },
 ];
 
 export const STAFF_ROUTES: RouteDef[] = [
@@ -74,4 +77,6 @@ export const STAFF_ROUTES: RouteDef[] = [
   { pattern: '/assistant/scenarios/:key', title: 'Scenarios', back: '/assistant/scenarios', render: (p) => <ScenariosPage scenarioKey={p.key ?? ''} /> },
   { pattern: '/workflows', title: 'Workflows', render: () => <WorkflowsPage /> },
   { pattern: '/workflows/:key', title: 'Workflows', back: '/workflows', render: (p) => <WorkflowPage workflowKey={p.key ?? ''} /> },
+  { pattern: '/reputation', title: 'Reputation', render: () => <ReputationPage /> },
+  { pattern: '/reputation/:tab', title: 'Reputation', render: (p) => <ReputationPage tab={p.tab ?? ''} /> },
 ];

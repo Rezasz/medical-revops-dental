@@ -1,0 +1,612 @@
+/* Reputation (plan FD-70). Colours and type come from the tokens in styles.css and nothing else, so light and dark follow
+   the theme; a platform's chip takes the token nearest its own colour. From 1100px the topics and rules are a right
+   column. Phones (below 768px) get the one-line hero, no tiles, scrolling filter chips and folded reply boxes. Under
+   prefers-reduced-motion nothing moves (the tiles' tween stops in useTween). */
+
+.repu-page,
+.rep {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ───────── the header ───────── */
+
+.repu-head {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.repu-head__text {
+  min-width: 0;
+}
+.repu-eyebrow {
+  margin: 0 0 6px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+.repu-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.repu-title__grad {
+  background: var(--brand-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.repu-sub {
+  margin: 8px 0 0;
+  color: var(--muted);
+  line-height: 1.45;
+  max-width: 60ch;
+}
+
+/* ───────── the hero and the tiles ───────── */
+
+.repu-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+  border-radius: var(--radius);
+  background: var(--brand-gradient);
+  color: var(--on-accent);
+  box-shadow: var(--shadow);
+}
+.repu-hero__line {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.repu-hero__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.repu-hero__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--on-accent) 16%, transparent);
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.repu-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.repu-tiles .stat-tile {
+  padding: 14px 16px;
+  box-shadow: var(--shadow);
+}
+.repu-tiles .stat-tile__value {
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.repu-tiles .stat-tile__label {
+  order: -1;
+  font-size: 0.82rem;
+}
+
+/* ───────── the platform chip ───────── */
+
+.repu-plat {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--muted);
+  color: var(--on-accent);
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+.repu-plat--small {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+}
+.repu-plat--google {
+  background: var(--success);
+}
+.repu-plat--facebook {
+  background: var(--accent);
+}
+.repu-plat--yelp {
+  background: var(--danger);
+}
+.repu-plat--zocdoc {
+  background: var(--warning);
+}
+.repu-plat--healthgrades {
+  background: var(--accent-2);
+}
+.repu-hero .repu-plat {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--on-accent) 40%, transparent);
+}
+
+/* ───────── the filters and the grid ───────── */
+
+.repu-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.repu-main,
+.repu-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.repu-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.repu-filters__platform .field {
+  gap: 4px;
+}
+.repu-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 16px;
+  margin: -4px -16px;
+  scrollbar-width: none;
+}
+.repu-chips::-webkit-scrollbar {
+  display: none;
+}
+.repu-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ───────── a review card ───────── */
+
+.repu-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.repu-card--low {
+  border-left: 4px solid var(--danger);
+}
+.repu-card__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+.repu-card__who {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.repu-card__who strong {
+  overflow-wrap: anywhere;
+}
+.repu-card__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.repu-stars {
+  color: var(--warning);
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+.repu-stars__off {
+  color: var(--border);
+}
+.repu-card__low {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--danger);
+}
+.repu-card__body {
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.repu-card__follow {
+  align-self: flex-start;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--accent-text);
+}
+.repu-card__fold .btn {
+  width: 100%;
+}
+
+.repu-menu {
+  position: relative;
+  flex: none;
+}
+.repu-menu__list {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 200px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+}
+.repu-menu__list button {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.repu-menu__list button:hover,
+.repu-menu__list button:focus-visible {
+  background: var(--surface-2);
+}
+
+/* ───────── the reply box ───────── */
+
+.repu-reply {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-50);
+  border: 1px solid var(--border);
+}
+.repu-reply--done {
+  background: var(--surface-2);
+}
+.repu-reply--done p {
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.repu-reply__top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.repu-reply__label {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+.repu-reply--done .repu-reply__label {
+  color: var(--muted);
+}
+.repu-reply__low {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--danger);
+}
+
+/* The textarea is transparent over a mirror of its words; the mirror's marks draw the underline under each hit. Both
+   share the box model and type, so the marks sit under the letters they mean. */
+.repu-reply__field {
+  position: relative;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.repu-reply__mirror,
+.repu-reply__input {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: normal;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  tab-size: 4;
+}
+.repu-reply__mirror {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-color: transparent;
+  color: transparent;
+  pointer-events: none;
+}
+.repu-reply__mirror mark {
+  color: transparent;
+  background: var(--danger-50);
+  border-radius: 3px;
+  text-decoration: underline wavy var(--danger);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  text-decoration-skip-ink: none;
+}
+.repu-reply__input {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 96px;
+  background: transparent;
+  color: var(--text);
+  resize: none;
+  overflow: hidden;
+  outline: none;
+}
+.repu-reply__input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-50);
+}
+.repu-reply__input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.repu-reply__status {
+  min-height: 24px;
+}
+.repu-reply__ok {
+  color: var(--success);
+  font-weight: 600;
+}
+.repu-reply__fail {
+  color: var(--danger);
+}
+.repu-reply__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.repu-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ───────── the right column ───────── */
+
+.repu-side-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.repu-side-card__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+}
+.repu-topics {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.repu-topic {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  font-size: 0.86rem;
+}
+.repu-topic__delta {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.repu-topic__delta--up {
+  color: var(--success);
+}
+.repu-topic__delta--down {
+  color: var(--danger);
+}
+.repu-topic__delta--flat {
+  color: var(--muted);
+}
+.repu-topic__bar {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.repu-topic__bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.4s ease;
+}
+.repu-rules {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+/* ───────── the follow-up sheet ───────── */
+
+.repu-fu {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.repu-fu p {
+  margin: 0;
+}
+.repu-fu a.btn {
+  text-decoration: none;
+}
+.repu-fu__copy {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--warning-50);
+  color: var(--warning);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.repu-fu__group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+}
+.repu-fu__group > .btn {
+  align-self: flex-start;
+}
+.repu-fu__option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  cursor: pointer;
+}
+.repu-fu__option + .repu-fu__option {
+  margin-top: 6px;
+}
+.repu-fu__option:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-50);
+}
+.repu-fu__option input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+/* ───────── widths ───────── */
+
+@media (min-width: 768px) {
+  .repu-head {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+  .repu-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .repu-filters {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+  .repu-filters .segmented {
+    flex: 0 1 auto;
+  }
+  .repu-filters__platform {
+    flex: 0 0 200px;
+  }
+}
+@media (min-width: 1100px) {
+  .repu-grid {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+  .repu-side {
+    position: sticky;
+    top: 16px;
+  }
+}
+@media (max-width: 767.98px) {
+  .repu-sub {
+    display: none;
+  }
+  .repu-title {
+    font-size: 1.5rem;
+  }
+  .repu-hero {
+    padding: 14px 16px;
+  }
+  .repu-hero__line {
+    font-size: 1.05rem;
+  }
+  .repu-hero__chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .repu-tiles {
+    display: none;
+  }
+  .repu-card {
+    padding: 14px 12px;
+  }
+  .repu-reply {
+    padding: 10px;
+  }
+  .repu-reply__buttons .btn {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .repu-topic__bar i {
+    transition: none;
+  }
+}

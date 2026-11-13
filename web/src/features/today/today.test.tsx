@@ -124,12 +124,13 @@ describe('the other parts', () => {
     expect(html).toContain('+ 12 still open from before');
   });
 
-  it('quick actions: a link for the live one, a disabled button with its reason for the other', () => {
+  it('quick actions: each a link where it goes, Reply to reviews to Reputation on Needs reply', () => {
     const html = renderToStaticMarkup(<QuickActions />);
     expect(html).toContain('href="/workflows/content_approval"');
     expect(html).toContain('Approve content');
-    expect(html).toMatch(/<button[^>]*disabled/);
-    expect(html).toContain('Arrives with Reputation');
+    expect(html).toContain('href="/reputation?filter=needs_reply"');
+    expect(html).not.toMatch(/<button[^>]*disabled/);
+    expect(html).not.toContain('Arrives with Reputation');
   });
 
   it('engines: each line with its pill, and the live total', () => {

@@ -75,6 +75,12 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'assistant.decide': 'Decided an assistant proposal',
   'call.view': 'Opened a call',
   'call.callback': 'Booked a call back',
+  'review.reply_post': 'Posted a review reply',
+  'review.dismiss': 'Dismissed a review',
+  'review.suggest': 'Viewed patient suggestions for a review',
+  'review.link': 'Linked a review to a patient',
+  'review.follow_up': 'Opened a review follow-up',
+  'review.sync': 'Synced reviews',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */

@@ -91,6 +91,7 @@ export const ADMIN_ONLY: readonly ApiRoute[] = [
   'GET /api/demo/time',
   'POST /api/demo/time',
   'PUT /api/voice/settings',
+  'POST /api/reviews/sync',
 ];
 
 /** Routes that need a staff row (they were agent-only): staff of either role, never the owner. */
@@ -110,6 +111,10 @@ export const STAFF_MEMBER_ONLY: readonly ApiRoute[] = [
   'POST /api/inbox/start',
   'POST /api/callbacks/:id/outcome',
   'POST /api/inbox/:id/macros/:macroId',
+  'POST /api/reviews/:id/reply',
+  'POST /api/reviews/:id/dismiss',
+  'POST /api/reviews/:id/suggestions',
+  'POST /api/reviews/:id/follow-up',
 ];
 
 /** Any signed-in user: the owner and staff of either role. */
@@ -192,4 +197,8 @@ export const ANY_USER: readonly ApiRoute[] = [
   'GET /api/voice/settings',
   'GET /api/calls/callback-slots',
   'POST /api/calls/callback',
+  'GET /api/reviews',
+  'GET /api/reviews/summary',
+  'POST /api/reviews/check',
+  'POST /api/reviews/:id/regenerate',
 ];

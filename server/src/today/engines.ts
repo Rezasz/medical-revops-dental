@@ -18,6 +18,7 @@ import type { AppDeps } from '../deps.js';
 import { localParts, zonedInstant } from '../lib/time.js';
 import { llmKeySet } from '../llm/index.js';
 import { getPracticeProfile } from '../practice/profile.js';
+import { reviewFacts, type ReviewFacts } from '../reputation/store.js';
 import { workflowSummary } from '../workflows/live.js';
 import { huddleFacts, huddleLine, type HuddleFacts } from './reports.js';
 
@@ -39,6 +40,8 @@ export interface EngineFacts {
   /** the exception pattern's workflows, and the open exception items */
   exceptions: { checks: number; on: number; open: number };
   huddle: HuddleFacts;
+  /** a `reviews` connector, its connected platforms, their average and the reviews that need a reply (FD-70) */
+  reviews: ReviewFacts;
 }
 export interface CadenceFacts {
   state: 'on' | 'off' | 'none';
@@ -94,7 +97,21 @@ export const ENGINE_CAPABILITIES: readonly EngineCapability[] = [
   },
   cadenceLine('speed_to_lead', 'speed_to_lead', 'Speed-to-lead follow-up'),
   { key: 'website', engine: 'gtm', label: 'Website and booking', href: null, state: () => ({ state: 'available', detail: null }) },
-  { key: 'reputation', engine: 'gtm', label: 'Reviews and reputation', href: null, state: () => ({ state: 'available', detail: null }) },
+  {
+    key: 'reputation',
+    engine: 'gtm',
+    label: 'Reviews and reputation',
+    href: null,
+    // Live with the connector and a connected platform, Setting up with the connector alone, Available without it.
+    state: (c) =>
+      !c.reviews.connector
+        ? { state: 'available', detail: null }
+        : {
+            state: c.reviews.connected > 0 ? 'live' : 'setting_up',
+            detail: c.reviews.average === null ? null : `${c.reviews.average}★ · ${c.reviews.needs_reply} need a reply`,
+            href: '/reputation',
+          },
+  },
   cadenceLine('recall', 'recall', 'Recall'),
   cadenceLine('treatment', 'treatment', 'Treatment follow-up'),
   cadenceLine('balance', 'balance', 'Balance reminders'),
@@ -167,6 +184,7 @@ export function engineFacts(deps: AppDeps, now: Date): EngineFacts {
       open: db.prepare("SELECT COUNT(*) FROM conversations WHERE kind = 'operations' AND ops_type LIKE 'exc!_%' ESCAPE '!' AND status != 'resolved'").pluck().get() as number,
     },
     huddle: huddleFacts(db, now),
+    reviews: reviewFacts(db, now),
   };
 }
 

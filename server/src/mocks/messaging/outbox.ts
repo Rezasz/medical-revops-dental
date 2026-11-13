@@ -3,12 +3,13 @@ import type { FastifyReply } from 'fastify';
 import type { z } from 'zod';
 import { MOCK_SIGNATURE_HEADER, MOCK_TIMESTAMP_HEADER, signMockWebhook, type MockWebhookEvent } from '../../integrations/contracts/mockProvider.js';
 import type { MockVoiceEvent } from '../../integrations/contracts/mockVoice.js';
+import type { ReviewsWebhookEvent } from '../../integrations/contracts/reviews.js';
 import { realNowMs } from '../../lib/clock.js';
 import type { MockContext } from '../app.js';
 
 export type MessagingChannel = 'sms' | 'email';
-/** The channels the outbox carries: the messaging ones, and the voice provider's call events. */
-export type OutboxChannel = MessagingChannel | 'voice';
+/** The channels the outbox carries: the messaging ones, the voice provider's call events, and the review platforms' (FD-70). */
+export type OutboxChannel = MessagingChannel | 'voice' | 'reviews';
 
 export const MESSAGE_KIND = 'messaging.message';
 export const OUTBOX_KIND = 'messaging.outbox';
@@ -40,6 +41,8 @@ export type EventInput = MockWebhookEvent extends infer E ? (E extends unknown ?
 
 export type VoiceEventInput = MockVoiceEvent extends infer E ? (E extends unknown ? Omit<E, 'event_id'> : never) : never;
 
+export type ReviewsEventInput = Omit<ReviewsWebhookEvent, 'event_id'>;
+
 /** An event waiting for, or past, its delivery to the app. Messaging entries only: see `VoiceOutboxEntry`. */
 export interface OutboxEntry {
   id: string;
@@ -59,7 +62,13 @@ export interface VoiceOutboxEntry extends Omit<OutboxEntry, 'channel' | 'event'>
   event: MockVoiceEvent;
 }
 
-type StoredEntry = OutboxEntry | VoiceOutboxEntry;
+/** A review platform's event (FD-70): its own channel, drained by the reviews module with its own secret and path. */
+export interface ReviewsOutboxEntry extends Omit<OutboxEntry, 'channel' | 'event'> {
+  channel: 'reviews';
+  event: ReviewsWebhookEvent;
+}
+
+type StoredEntry = OutboxEntry | VoiceOutboxEntry | ReviewsOutboxEntry;
 
 /** The pause before each retry; after the last one fails the event is marked dead. */
 export const MESSAGING_RETRY_DELAYS_MS: readonly number[] = [1000, 5000, 30_000, 120_000];
@@ -82,7 +91,8 @@ export function saveMessage(ctx: MockContext, message: Omit<MockMessage, 'seq'>)
 /** Queues a webhook for delivery. Entries of a channel go out in the order they were queued. */
 export function enqueueEvent(ctx: MockContext, channel: MessagingChannel, input: EventInput): void;
 export function enqueueEvent(ctx: MockContext, channel: 'voice', input: VoiceEventInput): void;
-export function enqueueEvent(ctx: MockContext, channel: OutboxChannel, input: EventInput | VoiceEventInput): void {
+export function enqueueEvent(ctx: MockContext, channel: 'reviews', input: ReviewsEventInput): void;
+export function enqueueEvent(ctx: MockContext, channel: OutboxChannel, input: EventInput | VoiceEventInput | ReviewsEventInput): void {
   const seq = nextSeq(ctx);
   const id = `${channel}:${String(seq).padStart(10, '0')}`;
   const event = { ...input, event_id: newId('evt') };
@@ -99,11 +109,16 @@ export function listMockMessages(ctx: MockContext, filter: { channel: MessagingC
     .sort((a, b) => b.seq - a.seq);
 }
 
-/** Messaging entries only (sms and email): a voice entry is never in this list. */
+/** Messaging entries only (sms and email): a voice or reviews entry is never in this list. */
 export function listOutbox(ctx: MockContext, channel?: MessagingChannel): OutboxEntry[] {
   return ctx.store
     .list<StoredEntry>(OUTBOX_KIND)
-    .filter((e): e is OutboxEntry => e.channel !== 'voice' && (channel === undefined || e.channel === channel));
+    .filter((e): e is OutboxEntry => (e.channel === 'sms' || e.channel === 'email') && (channel === undefined || e.channel === channel));
+}
+
+/** The review platforms' events, in the order they were queued. */
+export function listReviewsOutbox(ctx: MockContext): ReviewsOutboxEntry[] {
+  return ctx.store.list<StoredEntry>(OUTBOX_KIND).filter((e): e is ReviewsOutboxEntry => e.channel === 'reviews');
 }
 
 /** The voice provider's events, in the order they were queued. */
@@ -139,7 +154,14 @@ const ATTEMPT_TIMEOUT_MS = 5000;
  */
 export function startDelivery<C extends OutboxChannel>(
   ctx: MockContext,
-  opts: { channels: readonly C[]; retryDelaysMs: readonly number[]; pollMs: number; webhookSecret(channel: C): string },
+  opts: {
+    channels: readonly C[];
+    retryDelaysMs: readonly number[];
+    pollMs: number;
+    webhookSecret(channel: C): string;
+    /** the path under the webhook base; default `<channel>/mock` */
+    path?(channel: C): string;
+  },
 ): Delivery {
   const stopper = new AbortController();
   const busy = new Set<C>();
@@ -154,7 +176,7 @@ export function startDelivery<C extends OutboxChannel>(
     const stamp = realNowMs();
     let status = 0;
     try {
-      const res = await fetch(`${base.replace(/\/+$/, '')}/${channel}/mock`, {
+      const res = await fetch(`${base.replace(/\/+$/, '')}/${opts.path ? opts.path(channel) : `${channel}/mock`}`, {
         method: 'POST',
         redirect: 'manual',
         headers: {

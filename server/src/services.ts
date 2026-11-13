@@ -24,6 +24,7 @@ import { startFillSweep } from './waitlist/fill.js';
 import { workflowHint } from './workflows/hint.js';
 import { createScheduler } from './workflows/scheduler.js';
 import { createOfferResponder } from './waitlist/offers.js';
+import { startReviewSync } from './reputation/sync.js';
 
 /** Test seams for the smoke test; production passes none. */
 export interface ServiceOpts {
@@ -75,7 +76,7 @@ export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
 
 /**
  * Starts the timers that keep derived data current (the promise sweeper, FD-23; the CRM sync, FD-18; the opt-out
- * retry, FD-16; the callback sweep, FD-32; the waitlist fill sweep, FD-31; the workflow scheduler, FD-44; the call sweep, FD-64). main.ts calls it once after the migrations, the seeds and the services,
+ * retry, FD-16; the callback sweep, FD-32; the waitlist fill sweep, FD-31; the workflow scheduler, FD-44; the call sweep, FD-64; the reviews sync, FD-70). main.ts calls it once after the migrations, the seeds and the services,
  * and stops it first on shutdown.
  * First, before any timer starts, it fails the sends the last process left reserved (FD-24).
  */
@@ -91,6 +92,8 @@ export function startBackgroundJobs(deps: AppDeps): { stop(): Promise<void> } {
   const fills = startFillSweep(deps);
   // FD-64: ends calls live for over 30 minutes as lost.
   const calls = startCallSweep(deps);
+  // FD-70: the reviews sync, every 15 minutes and on a webhook's nudge; with no reviews connector each tick does nothing.
+  const reviews = startReviewSync(deps);
   deps.scheduler.start();
   return {
     async stop() {
@@ -104,6 +107,8 @@ export function startBackgroundJobs(deps: AppDeps): { stop(): Promise<void> } {
       await fills.stop();
       // Waits for a running sweep round, so its call records land before the database closes (FD-64).
       await calls.stop();
+      // Waits for a running reviews sync, so its drafts and items land before the database closes (FD-70).
+      await reviews.stop();
       // Waits for a running sync, so the database outlives it.
       await crm.stop();
     },

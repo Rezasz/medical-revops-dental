@@ -80,6 +80,12 @@ export const AUDIT_ACTIONS = {
   'assistant.decide': ['kind', 'proposal', 'decision', 'outcome'], // decision: approve | decline | expire; outcome: done, a code, declined or expired
   'call.view': ['call'], // target call:<id>; at most once per reader and call every 10 minutes (FD-64)
   'call.callback': ['callback_id'], // target call:<id> or patient:<id>; a staff Call back's booking (FD-65)
+  'review.reply_post': ['review', 'platform'], // target review:<id>; a staff member's public reply, posted (FD-70)
+  'review.dismiss': ['review'], // target review:<id>; No reply needed (FD-70)
+  'review.suggest': ['review', 'count'], // target review:<id>; Who might this be? asked, the count only (FD-70)
+  'review.link': ['review', 'patient'], // target review:<id>; a staff member's pick (FD-70)
+  'review.follow_up': ['review', 'conversation'], // target review:<id>; the private follow-up item (FD-70)
+  'review.sync': [], // Sync now (FD-70)
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

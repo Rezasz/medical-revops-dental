@@ -19,9 +19,9 @@ describe('the connector role registry', () => {
     }
   });
 
-  it('the mcp provider holds every role, takes a URL and an auth header, and nothing else', () => {
+  it('the mcp provider holds every role, takes a URL, an auth header and a webhook signing secret, and nothing else', () => {
     const mcp = PROVIDERS.mcp;
-    expect(mcp).toMatchObject({ kind: 'connector', secrets: ['auth_header'], roles: Object.keys(CONNECTOR_ROLES) });
+    expect(mcp).toMatchObject({ kind: 'connector', secrets: ['auth_header', 'webhook_secret'], roles: Object.keys(CONNECTOR_ROLES) });
     expect(mcp?.config.safeParse({ url: 'https://dentrix.example.com/mcp' }).success).toBe(true);
     for (const config of [{}, { url: 'ftp://dentrix.example.com/' }, { url: 'https://u:p@dentrix.example.com/' }, { url: 'https://dentrix.example.com/', token: 'x' }]) {
       expect(mcp?.config.safeParse(config).success, JSON.stringify(config)).toBe(false);

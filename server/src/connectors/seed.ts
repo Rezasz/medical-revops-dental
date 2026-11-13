@@ -9,11 +9,14 @@ import { createIntegration, NameTakenError, setEnabled, setSecret } from '../int
 import type { ConnectorRole } from './roles.js';
 
 // One line per mock; later tasks add theirs.
-export const MOCK_CONNECTOR_SEEDS: readonly { role: ConnectorRole; name: string; path: string; tokenEnv: string }[] = [
+// `webhookSecretEnv` names the variable whose value is sealed as the connector's `webhook_secret`, which signs the mock's
+// webhooks to /webhooks/connectors/:role/mock (FD-70).
+export const MOCK_CONNECTOR_SEEDS: readonly { role: ConnectorRole; name: string; path: string; tokenEnv: string; webhookSecretEnv?: string }[] = [
   { role: 'pms', name: 'Dentrix (mock)', path: '/mcp/dentrix', tokenEnv: 'MOCK_DENTRIX_TOKEN' },
   { role: 'eligibility', name: 'Eligibility clearinghouse (mock)', path: '/mcp/eligibility', tokenEnv: 'MOCK_ELIGIBILITY_TOKEN' },
   { role: 'payer_portal', name: 'Payer portals (mock)', path: '/mcp/payer-portal', tokenEnv: 'MOCK_PAYER_PORTAL_TOKEN' },
   { role: 'referral_network', name: 'Referral network (mock)', path: '/mcp/referral-network', tokenEnv: 'MOCK_REFERRAL_NETWORK_TOKEN' },
+  { role: 'reviews', name: 'Review platforms (mock)', path: '/mcp/reviews', tokenEnv: 'MOCK_REVIEWS_TOKEN', webhookSecretEnv: 'MOCK_REVIEWS_WEBHOOK_SECRET' },
 ];
 
 /** The value of an env variable a seed names; undefined when it is not a variable this env holds or it is blank. */
@@ -44,6 +47,11 @@ export function seedConnectorsFromEnv(db: Db, env: Env, key: Buffer): { created:
         recordAudit(db, { actor: system, action: 'integration.create', target, detail: { kind: view.kind, provider: view.provider } });
         setSecret(db, key, view.id, 'auth_header', `Bearer ${token}`);
         recordAudit(db, { actor: system, action: 'integration.secret_set', target, detail: { secret: 'auth_header' } });
+        const webhookSecret = seed.webhookSecretEnv === undefined ? undefined : tokenOf(env, seed.webhookSecretEnv);
+        if (webhookSecret !== undefined) {
+          setSecret(db, key, view.id, 'webhook_secret', webhookSecret);
+          recordAudit(db, { actor: system, action: 'integration.secret_set', target, detail: { secret: 'webhook_secret' } });
+        }
         setEnabled(db, view.id, true);
         recordAudit(db, { actor: system, action: 'integration.enable', target });
       });

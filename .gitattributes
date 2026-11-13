@@ -24,3 +24,5 @@ server/src/dailyReports/kinds.ts merge=union
 web/src/features/daily-reports/views.ts merge=union
 server/src/ask/proposals/kinds.ts merge=union
 server/src/calls/endHandlers.ts merge=union
+server/src/connectors/webhookHandlers.ts merge=union
+web/src/features/reputation/tabs.ts merge=union

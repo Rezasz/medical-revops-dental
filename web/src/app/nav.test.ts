@@ -11,6 +11,7 @@ const ADMIN_NAV = [
   'workspace /workflows',
   'workspace /patients',
   'workspace /assistant',
+  'growth /reputation',
   'assistant /assistant/setup',
   'assistant /assistant/scenarios',
   'assistant /assistant/knowledge',
@@ -30,6 +31,7 @@ const STAFF_NAV = [
   'workspace /workflows',
   'workspace /patients',
   'workspace /assistant',
+  'growth /reputation',
   'assistant /assistant/setup',
   'assistant /assistant/scenarios',
   'assistant /assistant/knowledge',
@@ -42,11 +44,10 @@ const STAFF_NAV = [
 describe('navigation', () => {
   it('each role sees only its items, grouped in section order', () => {
     const admin = navFor('admin');
-    // The Growth section has no items until later tasks add theirs, so it is left out.
-    expect(admin.map((g) => g.section.id)).toEqual(['workspace', 'assistant', 'practice']);
+    expect(admin.map((g) => g.section.id)).toEqual(['workspace', 'growth', 'assistant', 'practice']);
     expect(admin.flatMap((g) => g.items.map((i) => `${g.section.id} ${i.path}`))).toEqual(ADMIN_NAV);
     const staff = navFor('staff');
-    expect(staff.map((g) => g.section.id)).toEqual(['workspace', 'assistant', 'practice']);
+    expect(staff.map((g) => g.section.id)).toEqual(['workspace', 'growth', 'assistant', 'practice']);
     expect(staff.flatMap((g) => g.items.map((i) => `${g.section.id} ${i.path}`))).toEqual(STAFF_NAV);
     for (const role of ['admin', 'staff'] as const) {
       for (const g of navFor(role)) for (const item of g.items) expect(item.roles).toContain(role);

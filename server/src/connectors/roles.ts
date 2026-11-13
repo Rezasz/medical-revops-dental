@@ -6,6 +6,7 @@ import { ELIGIBILITY_TOOLS } from '../integrations/contracts/eligibility.js';
 import { PAYER_PORTAL_TOOLS } from '../integrations/contracts/payerPortal.js';
 import { PMS_TOOLS } from '../integrations/contracts/pms.js';
 import { REFERRAL_TOOLS } from '../integrations/contracts/referral.js';
+import { REVIEW_TOOLS } from '../integrations/contracts/reviews.js';
 
 export interface RoleTool {
   kind: 'read' | 'write';
@@ -25,6 +26,7 @@ export const CONNECTOR_ROLES = {
   eligibility: { label: 'Insurance eligibility', tools: ELIGIBILITY_TOOLS },
   payer_portal: { label: 'Payer portals', tools: PAYER_PORTAL_TOOLS },
   referral_network: { label: 'Referral network', tools: REFERRAL_TOOLS },
+  reviews: { label: 'Review platforms', tools: REVIEW_TOOLS },
 } as const satisfies Record<string, RoleContract>;
 
 export type ConnectorRole = keyof typeof CONNECTOR_ROLES;

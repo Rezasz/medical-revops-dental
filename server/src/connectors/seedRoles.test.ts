@@ -28,7 +28,7 @@ function seed(tokens: Record<string, string>): { created: string[]; urls: Record
 
 describe('the eligibility, payer portal and referral network roles', () => {
   it('are roles of the registry with their own labels', () => {
-    expect(Object.keys(CONNECTOR_ROLES)).toEqual(['pms', 'eligibility', 'payer_portal', 'referral_network']);
+    expect(Object.keys(CONNECTOR_ROLES)).toEqual(['pms', 'eligibility', 'payer_portal', 'referral_network', 'reviews']);
     expect(CONNECTOR_ROLES.eligibility.label).toBe('Insurance eligibility');
     expect(Object.keys(CONNECTOR_ROLES.eligibility.tools)).toEqual(['list_supported_payers', 'check_eligibility']);
   });

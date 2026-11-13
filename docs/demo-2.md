@@ -29,7 +29,7 @@ sign-in, and the simulator on the phone. This runbook names only what Demo 2 add
 Demo 2's `.env` is Demo 1's with four variables moved to the shared part: the app now talks to the eligibility
 service, the payer portal and the referral network, and drives the mocks' clock and their night with the admin token.
 This is the whole block. Fill it as Demo 1's §2 says: the loop there fills every blank `…_TOKEN`, `…_SECRET` and
-`…_KEY` with `openssl rand -hex 24` (and `SETTINGS_KEY` with `openssl rand -base64 32`), and leaves
+`…_KEY` with `openssl rand -hex 24` (`MOCK_REVIEWS_TOKEN` and `MOCK_REVIEWS_WEBHOOK_SECRET` included) (and `SETTINGS_KEY` with `openssl rand -base64 32`), and leaves
 `DEEPINFRA_API_KEY` for you to paste.
 
 ```dotenv
@@ -70,6 +70,8 @@ MOCK_VOICE_WEBHOOK_SECRET=
 MOCK_ELIGIBILITY_TOKEN=
 MOCK_PAYER_PORTAL_TOKEN=
 MOCK_REFERRAL_NETWORK_TOKEN=
+MOCK_REVIEWS_TOKEN=
+MOCK_REVIEWS_WEBHOOK_SECRET=
 # Demo 2: the app moves the mocks' clock with demo time and plays their night with it
 MOCKS_ADMIN_TOKEN=
 

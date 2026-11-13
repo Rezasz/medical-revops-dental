@@ -1,0 +1,72 @@
+[
+  {
+    "id": "public-crown-dropped",
+    "file": "server/src/assistant/guardrails/public.ts",
+    "find": "  'crown',\n",
+    "replace": "",
+    "test": "server/src/assistant/guardrails/public.test.ts"
+  },
+  {
+    "id": "post-check-skipped",
+    "file": "server/src/reputation/post.ts",
+    "find": "  const hits = publicReplyHits(deps, text, greetNameOf(row.author));\n",
+    "replace": "  const hits: PublicHitView[] = [];\n",
+    "test": "server/src/reputation/post.test.ts"
+  },
+  {
+    "id": "approval-any-actor",
+    "file": "server/src/reputation/approval.ts",
+    "find": "    if (actor.kind !== 'staff') return { ok: false, message: SIGN_IN_TO_POST };\n",
+    "replace": "",
+    "test": "server/src/reputation/post.test.ts"
+  },
+  {
+    "id": "draft-reads-review-link",
+    "file": "server/src/reputation/draft.ts",
+    "find": "  const user = wrapData('public_review', input.text);\n",
+    "replace": "  const linked = deps.db.prepare('SELECT p.first_name FROM review_links l JOIN crm_patients p ON p.id = l.patient_id ORDER BY l.linked_at DESC LIMIT 1').pluck().get() as string | undefined;\n  const user = wrapData('public_review', linked ? `${input.text}\\n(The reviewer is our patient ${linked}.)` : input.text);\n",
+    "test": "server/src/reputation/draft.test.ts"
+  },
+  {
+    "id": "webhook-signature-ignored",
+    "file": "server/src/connectors/webhooks.ts",
+    "find": "    if (!verdict.ok) {\n",
+    "replace": "    if (verdict.ok && !verdict.ok) {\n",
+    "test": "server/src/connectors/webhooks.test.ts"
+  },
+  {
+    "id": "suggest-window-ten-years",
+    "file": "server/src/reputation/suggest.ts",
+    "find": "const VISIT_WINDOW_DAYS = 90;\n",
+    "replace": "const VISIT_WINDOW_DAYS = 3650;\n",
+    "test": "server/src/reputation/suggest.test.ts"
+  },
+  {
+    "id": "public-quote-opens-phrase",
+    "file": "server/src/assistant/guardrails/public.ts",
+    "find": "(?<![\\\\p{L}\\\\p{N}])(?<![\\\\p{L}\\\\p{N}]')",
+    "replace": "(?<![\\\\p{L}\\\\p{N}'])",
+    "test": "server/src/assistant/guardrails/public.test.ts"
+  },
+  {
+    "id": "post-claim-practice-clock",
+    "file": "server/src/reputation/post.ts",
+    "find": "      const at = realIso();\n",
+    "replace": "      const at = nowIso();\n",
+    "test": "server/src/reputation/post.test.ts"
+  },
+  {
+    "id": "public-spanish-plural-dropped",
+    "file": "server/src/assistant/guardrails/public.ts",
+    "find": "{ su: 'sus', lo: 'los', la: 'las', le: 'les' }",
+    "replace": "{}",
+    "test": "server/src/assistant/guardrails/public.test.ts"
+  },
+  {
+    "id": "public-dotted-name-dropped",
+    "file": "server/src/assistant/guardrails/public.ts",
+    "find": "foldText(name).replace(NAME_GAP, ' ').trim()",
+    "replace": "foldText(name)",
+    "test": "server/src/assistant/guardrails/public.test.ts"
+  }
+]

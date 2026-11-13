@@ -34,6 +34,8 @@ import { demoRoutes } from './demo.js';
 import { askRoutes } from './ask.js';
 import { voiceWebhookRoutes } from '../channels/voiceWebhook.js';
 import { callRoutes } from '../calls/routes.js';
+import { reputationRoutes } from '../reputation/routes.js';
+import { connectorWebhookRoutes } from '../connectors/webhooks.js';
 
 export type RouteModule = (app: FastifyInstance, deps: AppDeps) => Promise<void>;
 
@@ -73,4 +75,6 @@ export const ROUTE_MODULES: readonly RouteModule[] = [
   askRoutes,
   voiceWebhookRoutes,
   callRoutes,
+  reputationRoutes,
+  connectorWebhookRoutes,
 ];
