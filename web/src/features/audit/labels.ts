@@ -113,6 +113,9 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'visibility.refresh': 'Refreshed search visibility',
   'visibility.query_add': 'Tracked a search question',
   'visibility.query_remove': 'Stopped tracking a search question',
+  'content.automation_on': 'Turned on a content automation',
+  'content.automation_off': 'Turned off a content automation',
+  'content.automation_run': 'Ran a content automation',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */

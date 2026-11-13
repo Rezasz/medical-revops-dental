@@ -121,6 +121,8 @@ export const ADMIN_ONLY: readonly ApiRoute[] = [
   'PUT /api/review-requests/links',
   'POST /api/reviews/platforms/:key/connect',
   'POST /api/reviews/platforms/:key/disconnect',
+  'PUT /api/content/automations/:key',
+  'POST /api/content/automations/:key/run',
   'POST /api/visibility/refresh',
   'POST /api/visibility/questions',
   'DELETE /api/visibility/questions/:id',
@@ -260,6 +262,8 @@ export const ANY_USER: readonly ApiRoute[] = [
   'GET /api/site/pages/:id/versions',
   'GET /api/review-requests',
   'GET /api/reviews/platforms',
+  'GET /api/content/calendar',
+  'GET /api/content/automations',
   'GET /api/visibility',
   'GET /api/workflows/lifecycle',
 ];

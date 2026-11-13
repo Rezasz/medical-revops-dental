@@ -133,5 +133,15 @@ describe('the content API', () => {
       { id: expect.any(Number), platform_name: 'Google', excerpt: 'The front desk made everyone feel welcome and at ease. The whole place is spotless, calm and bright.', posted_at: '2026-11-09T17:00:00.000Z' },
     ]);
     expect(quotable.raw).not.toMatch(/Wren|Halloway/);
+
+    // A sentence holding the reviewer's own name is never quoted, and the name is never shown (FD-75's m7).
+    storeReviewPage(
+      r.app.db,
+      [{ id: 'rv_d', seq: 4, platform: 'google', author: 'Zed Marlowe', rating: 5, body: 'Zed here, and the team made me feel at home. The whole place is spotless, calm and bright.', posted_at: '2026-11-09T20:00:00.000Z', reply: null }],
+      4,
+    );
+    const named = await r.call<{ reviews: QuotableReview[] }>('GET', '/api/content/quotable-reviews');
+    expect(named.body.reviews[0]).toEqual({ id: expect.any(Number), platform_name: 'Google', excerpt: 'The whole place is spotless, calm and bright.', posted_at: '2026-11-09T20:00:00.000Z' });
+    expect(named.raw).not.toMatch(/Zed|Marlowe/);
   });
 });

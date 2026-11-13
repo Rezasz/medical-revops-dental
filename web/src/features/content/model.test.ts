@@ -119,8 +119,8 @@ describe('content model', () => {
     expect(sortTabs(tabs, 'staff').map((t) => t.key)).toEqual(['library', 'calendar', 'automations']);
     // The list itself is not touched.
     expect(tabs.map((t) => t.key)).toEqual(['accounts', 'library', 'automations', 'calendar']);
-    // This task's one tab: Library, 10, for both roles.
-    expect(CONTENT_TABS.map((t) => [t.key, t.label, t.order, [...t.roles]])).toEqual([['library', 'Library', 10, ['admin', 'staff']]]);
+    // Library, 10, for both roles; the tabs later tasks add have their own tests (calendar-model.test.ts).
+    expect(CONTENT_TABS.filter((t) => t.key === 'library').map((t) => [t.key, t.label, t.order, [...t.roles]])).toEqual([['library', 'Library', 10, ['admin', 'staff']]]);
   });
 
   it('channel options per type', () => {

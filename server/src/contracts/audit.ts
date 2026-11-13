@@ -118,6 +118,9 @@ export const AUDIT_ACTIONS = {
   'visibility.refresh': [], // Refresh now (FD-74)
   'visibility.query_add': ['query'], // the provider's question id (q_0013), never the text (FD-74)
   'visibility.query_remove': ['query'], // the provider's question id, never the text (FD-74)
+  'content.automation_on': ['automation'], // target content_automation:<key> (FD-76)
+  'content.automation_off': ['automation'], // target content_automation:<key> (FD-76)
+  'content.automation_run': ['automation', 'count'], // target content_automation:<key>; Run now, the drafts made (FD-76)
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

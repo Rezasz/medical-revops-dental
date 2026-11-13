@@ -47,6 +47,7 @@ export * from './contracts/reputation.js';
 export * from './contracts/booking.js';
 export * from './contracts/content.js';
 export * from './contracts/siteEditor.js';
+export * from './contracts/contentAutomations.js';
 export * from './contracts/visibility.js';
 
 import { COMMON_ROUTES, type CommonApi } from './contracts/common.js';
@@ -94,6 +95,7 @@ import { BOOKING_ROUTES, type BookingApi } from './contracts/booking.js';
 import { CONTENT_ROUTES, type ContentApi } from './contracts/content.js';
 import { SITE_EDITOR_ROUTES, type SiteEditorApi } from './contracts/siteEditor.js';
 import { REVIEW_REQUESTS_ROUTES, type ReviewRequestsApi } from './contracts/reputation.js';
+import { CONTENT_CALENDAR_ROUTES, type ContentCalendarApi } from './contracts/contentAutomations.js';
 import { VISIBILITY_ROUTES, type VisibilityApi } from './contracts/visibility.js';
 
 interface EmptyApi {}
@@ -148,6 +150,7 @@ export interface Api extends
   ContentApi,
   SiteEditorApi,
   ReviewRequestsApi,
+  ContentCalendarApi,
   VisibilityApi,
   EmptyApi {}
 
@@ -200,6 +203,7 @@ export const API_ROUTES = [
   ...CONTENT_ROUTES,
   ...SITE_EDITOR_ROUTES,
   ...REVIEW_REQUESTS_ROUTES,
+  ...CONTENT_CALENDAR_ROUTES,
   ...VISIBILITY_ROUTES,
 ] as const satisfies readonly ApiRoute[];
 

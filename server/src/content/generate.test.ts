@@ -114,6 +114,15 @@ describe('generating content', () => {
     expect(r.model.requests).toHaveLength(1);
   });
 
+  it("a review source never quotes a sentence holding the reviewer's own name", async () => {
+    const r = rig(() => answer({ title: 'Kind words', body: 'We love hearing from you. #smile #phoenix #thankyou' }));
+    const text = 'Zed here, and the team made me feel at home. The whole place is spotless, calm and bright, and the waiting room is peaceful.';
+    const { added } = storeReviewPage(r.deps.db, [{ id: 'rv_z', seq: 1, platform: 'google', author: 'Zed Marlowe', rating: 5, body: text, posted_at: '2026-11-09T17:00:00.000Z', reply: null }], 1);
+    const item = await r.generate({ from_review_id: added[0] as number });
+    expect(item.body).toContain('“The whole place is spotless, calm and bright, and the waiting room is peaceful.”');
+    for (const s of [item.body, JSON.stringify(r.model.requests)]) expect(s).not.toMatch(/Zed|Marlowe|at home/);
+  });
+
   it('the 21st generation in an hour is 429', async () => {
     const r = rig(() => answer({ body: CLEAN }));
     for (let n = 0; n < 20; n++) {

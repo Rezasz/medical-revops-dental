@@ -73,16 +73,17 @@ const staffOf = (req: FastifyRequest): Actor & { kind: 'staff' } => ({ kind: 'st
 
 /** The 5★ reviews with a quotable excerpt, newest first: never the author, a photo or a link. */
 function quotableReviews(deps: AppDeps): QuotableReview[] {
-  const rows = deps.db.prepare('SELECT id, platform, body, posted_at FROM reviews WHERE rating = 5 ORDER BY posted_at DESC, id DESC LIMIT ?').all(QUOTABLE_SCAN) as {
+  const rows = deps.db.prepare('SELECT id, platform, author, body, posted_at FROM reviews WHERE rating = 5 ORDER BY posted_at DESC, id DESC LIMIT ?').all(QUOTABLE_SCAN) as {
     id: number;
     platform: ReviewPlatform;
+    author: string;
     body: string;
     posted_at: string;
   }[];
   const staff = staffNamesOf(deps.db);
   const out: QuotableReview[] = [];
   for (const r of rows) {
-    const excerpt = quotableExcerpt(r.body, staff);
+    const excerpt = quotableExcerpt(r.body, staff, r.author);
     if (excerpt !== null) out.push({ id: r.id, platform_name: REVIEW_PLATFORM_NAMES[r.platform], excerpt, posted_at: r.posted_at });
     if (out.length === QUOTABLE_MAX) break;
   }

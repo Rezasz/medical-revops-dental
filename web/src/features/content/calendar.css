@@ -1,0 +1,290 @@
+/* Content > Calendar and Automations (plan FD-76). Colours come from the tokens in styles.css and nothing else, so
+   light and dark follow the theme. The week is a 7-column grid from 768px and an agenda below it; nothing scrolls
+   sideways on a phone. */
+
+.cal,
+.auto {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.cal-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.cal-head__nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cal-head__range {
+  margin: 0 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.cal-foot {
+  margin: 0;
+}
+
+/* ───────── the days ───────── */
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  align-items: stretch;
+}
+.cal-agenda {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cal-day {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 220px;
+  padding: 10px 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.cal-day--agenda {
+  min-height: 0;
+  padding: 12px;
+}
+.cal-day--today {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+/* A closed day is hatched and muted. */
+.cal-day--closed {
+  color: var(--muted);
+  background: repeating-linear-gradient(135deg, var(--surface-2) 0, var(--surface-2) 7px, var(--surface) 7px, var(--surface) 14px);
+}
+.cal-day__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+}
+.cal-day__weekday {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.cal-day__num {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.cal-day--closed .cal-day__num {
+  color: var(--muted);
+}
+.cal-day__tag {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--accent-50);
+  color: var(--accent-text);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.cal-day__tag--closed {
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+.cal-day__list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cal-quiet {
+  margin: 0;
+  padding: 2px 4px;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.cal-quiet__days {
+  font-weight: 700;
+}
+
+/* ───────── an entry ───────── */
+
+.cal-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-left-width: 3px;
+  border-radius: 8px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cal-entry--scheduled {
+  background: var(--accent-2-50);
+  border-color: var(--accent-2);
+  color: var(--accent-2-text);
+}
+.cal-entry--published {
+  background: var(--success-50);
+  border-color: var(--success);
+  color: var(--success);
+}
+.cal-entry:hover {
+  filter: brightness(0.97);
+}
+.cal-entry:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.cal-entry__top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+.cal-entry__time {
+  white-space: nowrap;
+}
+/* The type's name shows in the agenda; the grid's columns are too narrow for it, and its icon says it. */
+.cal-entry__type {
+  display: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+.cal-entry__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+.cal-dots {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.cal-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.cal-dots__more {
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.cal-day--agenda .cal-entry__type {
+  display: inline;
+}
+
+/* ───────── the automations ───────── */
+
+.auto-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.auto-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.auto-row__icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent-50);
+  color: var(--accent-text);
+}
+.auto-row__text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.auto-row__label {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.auto-row__error {
+  margin-top: 4px;
+}
+.auto-row__controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+}
+
+/* ───────── widths ───────── */
+
+@media (min-width: 768px) {
+  .cal-head {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+@media (min-width: 1100px) {
+  .cal-grid {
+    gap: 10px;
+  }
+  .cal-day {
+    padding: 12px 10px;
+  }
+}
+@media (max-width: 767.98px) {
+  .cal-day__list {
+    gap: 8px;
+  }
+  .cal-entry {
+    padding: 8px 10px;
+  }
+  .auto-row__controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+}

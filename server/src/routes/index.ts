@@ -45,6 +45,7 @@ import { formsPublicRoutes } from '../forms/submit.js';
 import { bookingPageRoutes } from '../booking/pages.js';
 import { bookingStaffRoutes } from '../booking/staffRoutes.js';
 import { contentRoutes } from '../content/routes.js';
+import { contentAutomationRoutes } from '../content/autoRoutes.js';
 import { visibilityRoutes } from '../visibility/routes.js';
 import { siteEditorRoutes } from '../site/editorRoutes.js';
 
@@ -98,5 +99,6 @@ export const ROUTE_MODULES: readonly RouteModule[] = [
   bookingStaffRoutes,
   contentRoutes,
   siteEditorRoutes,
+  contentAutomationRoutes,
   visibilityRoutes,
 ];
