@@ -6,8 +6,8 @@ import { z } from 'zod';
  * the app's channel adapters (FD-15), so neither side keeps a private copy of a request, an event or the signature.
  */
 
-const E164 = z.string().regex(/^\+[1-9]\d{6,14}$/);
-const IsoTime = z.iso.datetime();
+export const E164 = z.string().regex(/^\+[1-9]\d{6,14}$/);
+export const IsoTime = z.iso.datetime();
 
 export const SmsSendRequest = z.object({ from: E164, to: E164, body: z.string().min(1).max(1600), client_ref: z.string().max(64).optional() });
 export type SmsSendRequest = z.infer<typeof SmsSendRequest>;

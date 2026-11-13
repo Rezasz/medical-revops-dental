@@ -63,6 +63,9 @@ MOCK_SMS_API_KEY=
 MOCK_SMS_WEBHOOK_SECRET=
 MOCK_EMAIL_API_KEY=
 MOCK_EMAIL_WEBHOOK_SECRET=
+# the mock voice provider; the mocks refuse to start without them
+MOCK_VOICE_API_KEY=
+MOCK_VOICE_WEBHOOK_SECRET=
 # Demo 2: the eligibility service, the payer portal (AHCCCS and the VA) and the referral network
 MOCK_ELIGIBILITY_TOKEN=
 MOCK_PAYER_PORTAL_TOKEN=

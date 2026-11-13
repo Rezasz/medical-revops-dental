@@ -68,6 +68,9 @@ MOCK_SMS_API_KEY=
 MOCK_SMS_WEBHOOK_SECRET=
 MOCK_EMAIL_API_KEY=
 MOCK_EMAIL_WEBHOOK_SECRET=
+# the mock voice provider; the mocks refuse to start without them
+MOCK_VOICE_API_KEY=
+MOCK_VOICE_WEBHOOK_SECRET=
 
 # ── The mocks (node server/dist/mocks/main.js) ──
 MOCKS_PORT=4100

@@ -2,10 +2,13 @@ import { randomBytes } from 'node:crypto';
 import type { FastifyReply } from 'fastify';
 import type { z } from 'zod';
 import { MOCK_SIGNATURE_HEADER, MOCK_TIMESTAMP_HEADER, signMockWebhook, type MockWebhookEvent } from '../../integrations/contracts/mockProvider.js';
+import type { MockVoiceEvent } from '../../integrations/contracts/mockVoice.js';
 import { realNowMs } from '../../lib/clock.js';
 import type { MockContext } from '../app.js';
 
 export type MessagingChannel = 'sms' | 'email';
+/** The channels the outbox carries: the messaging ones, and the voice provider's call events. */
+export type OutboxChannel = MessagingChannel | 'voice';
 
 export const MESSAGE_KIND = 'messaging.message';
 export const OUTBOX_KIND = 'messaging.outbox';
@@ -35,7 +38,9 @@ export interface MockMessage {
 
 export type EventInput = MockWebhookEvent extends infer E ? (E extends unknown ? Omit<E, 'event_id'> : never) : never;
 
-/** An event waiting for, or past, its delivery to the app. */
+export type VoiceEventInput = MockVoiceEvent extends infer E ? (E extends unknown ? Omit<E, 'event_id'> : never) : never;
+
+/** An event waiting for, or past, its delivery to the app. Messaging entries only: see `VoiceOutboxEntry`. */
 export interface OutboxEntry {
   id: string;
   channel: MessagingChannel;
@@ -47,6 +52,14 @@ export interface OutboxEntry {
   /** The HTTP status of the last attempt; 0 when it never got an answer. */
   last_status: number | null;
 }
+
+/** A voice event in the same outbox. Kept apart from `OutboxEntry` so a reader of messaging entries never meets one. */
+export interface VoiceOutboxEntry extends Omit<OutboxEntry, 'channel' | 'event'> {
+  channel: 'voice';
+  event: MockVoiceEvent;
+}
+
+type StoredEntry = OutboxEntry | VoiceOutboxEntry;
 
 /** The pause before each retry; after the last one fails the event is marked dead. */
 export const MESSAGING_RETRY_DELAYS_MS: readonly number[] = [1000, 5000, 30_000, 120_000];
@@ -67,11 +80,13 @@ export function saveMessage(ctx: MockContext, message: Omit<MockMessage, 'seq'>)
 }
 
 /** Queues a webhook for delivery. Entries of a channel go out in the order they were queued. */
-export function enqueueEvent(ctx: MockContext, channel: MessagingChannel, input: EventInput): void {
+export function enqueueEvent(ctx: MockContext, channel: MessagingChannel, input: EventInput): void;
+export function enqueueEvent(ctx: MockContext, channel: 'voice', input: VoiceEventInput): void;
+export function enqueueEvent(ctx: MockContext, channel: OutboxChannel, input: EventInput | VoiceEventInput): void {
   const seq = nextSeq(ctx);
   const id = `${channel}:${String(seq).padStart(10, '0')}`;
-  const event = { ...input, event_id: newId('evt') } as MockWebhookEvent;
-  ctx.store.put<OutboxEntry>(OUTBOX_KIND, id, { id, channel, event, state: 'pending', attempts: 0, next_at_ms: 0, last_status: null });
+  const event = { ...input, event_id: newId('evt') };
+  ctx.store.put<StoredEntry>(OUTBOX_KIND, id, { id, channel, event, state: 'pending', attempts: 0, next_at_ms: 0, last_status: null } as StoredEntry);
 }
 
 /** Both directions, newest first. `party` matches either end of the message (an email address ignores case). */
@@ -84,8 +99,20 @@ export function listMockMessages(ctx: MockContext, filter: { channel: MessagingC
     .sort((a, b) => b.seq - a.seq);
 }
 
+/** Messaging entries only (sms and email): a voice entry is never in this list. */
 export function listOutbox(ctx: MockContext, channel?: MessagingChannel): OutboxEntry[] {
-  return ctx.store.list<OutboxEntry>(OUTBOX_KIND).filter((e) => channel === undefined || e.channel === channel);
+  return ctx.store
+    .list<StoredEntry>(OUTBOX_KIND)
+    .filter((e): e is OutboxEntry => e.channel !== 'voice' && (channel === undefined || e.channel === channel));
+}
+
+/** The voice provider's events, in the order they were queued. */
+export function listVoiceOutbox(ctx: MockContext): VoiceOutboxEntry[] {
+  return ctx.store.list<StoredEntry>(OUTBOX_KIND).filter((e): e is VoiceOutboxEntry => e.channel === 'voice');
+}
+
+function listChannel(ctx: MockContext, channel: OutboxChannel): StoredEntry[] {
+  return ctx.store.list<StoredEntry>(OUTBOX_KIND).filter((e) => e.channel === channel);
 }
 
 /** 400 with the names of the fields that failed, never their values. */
@@ -104,22 +131,23 @@ export interface Delivery {
 const ATTEMPT_TIMEOUT_MS = 5000;
 
 /**
- * Posts queued events to the app, signed with the channel's webhook secret. One attempt at a time per channel, in
+ * Posts queued events of the channels it is given to the app, signed with the channel's webhook secret (each module
+ * runs its own loop: messaging drains sms and email, the voice module drains voice). One attempt at a time per channel, in
  * queue order: an event that is being retried holds back the ones behind it on its channel (not the other channel).
  * An event the app never accepts is marked dead after the last retry and stops holding the line up. Reads the
  * webhook base from env on every poll, so a harness can set it after the port is known.
  */
-export function startDelivery(
+export function startDelivery<C extends OutboxChannel>(
   ctx: MockContext,
-  opts: { retryDelaysMs: readonly number[]; pollMs: number; webhookSecret(channel: MessagingChannel): string },
+  opts: { channels: readonly C[]; retryDelaysMs: readonly number[]; pollMs: number; webhookSecret(channel: C): string },
 ): Delivery {
   const stopper = new AbortController();
-  const busy = new Set<MessagingChannel>();
+  const busy = new Set<C>();
   const running = new Set<Promise<void>>();
   let warnedNoBase = false;
 
-  async function attemptHead(channel: MessagingChannel, base: string): Promise<boolean> {
-    const head = listOutbox(ctx, channel).find((e) => e.state === 'pending');
+  async function attemptHead(channel: C, base: string): Promise<boolean> {
+    const head = listChannel(ctx, channel).find((e) => e.state === 'pending');
     if (!head || realNowMs() < head.next_at_ms) return false;
 
     const rawBody = JSON.stringify(head.event);
@@ -146,28 +174,28 @@ export function startDelivery(
     if (stopper.signal.aborted) return false;
 
     // A reset while the attempt was in the air removes or replaces the row; then there is nothing to update.
-    const current = ctx.store.get<OutboxEntry>(OUTBOX_KIND, head.id);
+    const current = ctx.store.get<StoredEntry>(OUTBOX_KIND, head.id);
     if (!current || current.state !== 'pending' || current.event.event_id !== head.event.event_id) return false;
 
     const attempts = current.attempts + 1;
     if (status >= 200 && status < 300) {
-      ctx.store.put<OutboxEntry>(OUTBOX_KIND, head.id, { ...current, attempts, state: 'delivered', last_status: status });
+      ctx.store.put<StoredEntry>(OUTBOX_KIND, head.id, { ...current, attempts, state: 'delivered', last_status: status });
       ctx.log.debug({ outbox: head.id, attempts, status }, 'webhook delivered');
       return true;
     }
     const delay = opts.retryDelaysMs[attempts - 1];
     if (delay === undefined) {
-      ctx.store.put<OutboxEntry>(OUTBOX_KIND, head.id, { ...current, attempts, state: 'dead', last_status: status });
+      ctx.store.put<StoredEntry>(OUTBOX_KIND, head.id, { ...current, attempts, state: 'dead', last_status: status });
       ctx.log.warn({ outbox: head.id, attempts, status }, 'webhook marked dead');
     } else {
-      ctx.store.put<OutboxEntry>(OUTBOX_KIND, head.id, { ...current, attempts, next_at_ms: realNowMs() + delay, last_status: status });
+      ctx.store.put<StoredEntry>(OUTBOX_KIND, head.id, { ...current, attempts, next_at_ms: realNowMs() + delay, last_status: status });
       ctx.log.debug({ outbox: head.id, attempts, status, retryInMs: delay }, 'webhook will be retried');
     }
     // A dead event no longer holds the line up, so the next one may go at once; a retry waits for its time.
     return delay === undefined;
   }
 
-  async function drain(channel: MessagingChannel, base: string): Promise<void> {
+  async function drain(channel: C, base: string): Promise<void> {
     try {
       while (!stopper.signal.aborted && (await attemptHead(channel, base))) {
         // The attempt moved the queue on; look at the next event now.
@@ -185,7 +213,7 @@ export function startDelivery(
       warnedNoBase = true;
       return;
     }
-    for (const channel of ['sms', 'email'] as const) {
+    for (const channel of opts.channels) {
       if (busy.has(channel)) continue;
       busy.add(channel);
       const job = drain(channel, base).finally(() => {

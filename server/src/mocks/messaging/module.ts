@@ -24,6 +24,7 @@ export function createMessagingModule(opts: { retryDelaysMs?: readonly number[];
     secrets: ['MOCK_SMS_API_KEY', 'MOCK_SMS_WEBHOOK_SECRET', 'MOCK_EMAIL_API_KEY', 'MOCK_EMAIL_WEBHOOK_SECRET'],
     register(app, ctx) {
       const delivery = startDelivery(ctx, {
+        channels: ['sms', 'email'],
         retryDelaysMs: opts.retryDelaysMs ?? MESSAGING_RETRY_DELAYS_MS,
         pollMs: opts.pollMs ?? 100,
         webhookSecret: (channel) => ctx.secret(WEBHOOK_SECRETS[channel]),
