@@ -338,6 +338,8 @@ FD-123, FD-124 and FD-125's contracts are their briefs (`.agents/FD-12x/brief.md
 | FD-76 | Content calendar and automations | M5 | std | FD-75 | 043 |
 | FD-77 | Mock social; connected accounts; comments and DMs to the inbox | M5 | SEC | FD-75 | 044 |
 | FD-134 | A crown candidate on every demo date (PM consult 48) | M5 | std | — | — |
+| FD-135 | Picks: a reschedule with no visit to move gives way to a booking hint; an ordinal follows the order shown (consultant consult 9, 2a and 2b) | M5 | std | FD-69 | — |
+| FD-136 | An emergency with no time left is waitlisted and handed off; a refused completion goes back to the model (consult 9's notes) | M5 | std | FD-135 | — |
 | FD-78 | Demo history generator: conversations, calls, workflows | M7 | std | FD-77 | 052 |
 | FD-102 | Demo history for Growth: website, ads, reputation, content | M7 | std | FD-78 | 053 |
 | FD-79 | Reports: live operations | M7 | std | FD-78 | 054 |
@@ -13035,6 +13037,16 @@ FD-14 (`addEvent`, `addNote`, `updateConversation`); FD-16 (`gate/rules.ts`, `ga
   harness.
 - **The seed lines** wait for FD-71's squash in the branch; otherwise they move to Part 3.
 
+**Added by PM consult 49** (`.agents/consultant/consult-9.md`, `.agents/FD-69/part3-brief.md`).
+- **Item 11 (Part 2; consultant consult 9, 14:39).** In the emergency scenario, any action of the turn that answers
+  `not_allowed` with `NOT_BOOKABLE` (3a's book_slot and reschedule_visit, D2's find_slots, by the model or rule 6)
+  makes one engine hand-off per turn, after the reply settles: `front_office` at the scenario's priority, summary
+  `HANDOFF_NOTES.not_bookable`, no pause. A hand-off the model made stays. Three `engine.test.ts` cases and one plant.
+- **Part 3.** The type toggle writes through FD-28's `PUT /api/scheduling/rules`. Write controls show to admins only.
+  FD-34's trace reads `hold_slot → held {label}` (` · dry run` on a dry run).
+- **The SEC review** runs 5 plants: item 11's, a gate-fact plant, the form-text log plant, one embed plant and one
+  held out. It reads the rest's tests.
+
 ### FD-71 · Review requests (no gating) and platforms
 
 **Risk:** std · **Depends on:** FD-70 · **Migration:** none (FD-44's workflow tables and the `settings` table)
@@ -14707,7 +14719,8 @@ FD-102.
   - FD-8's `mocks/dentrix/generate.ts` (stream 78) and `generate.test.ts` (L284, L607, L636–650);
   - FD-48's `contracts/demo.ts`, `routes/demo.ts` and `demo/night.ts` (`NightBlock` gains `history_running`);
   - FD-35's `contracts/today.ts`, `today/queries.ts` and the Today page;
-  - one `<DemoDataNote>` line each on FD-65's Calls page, FD-45's `ResultsStrip` and FD-72's SMS view;
+  - one `<DemoDataNote>` line each on FD-65's Calls page, FD-45's `ResultsStrip`, FD-72's SMS view and FD-104's
+    `LifecycleMap`, and `demo: DemoNotice | null` on FD-104's `GET /api/workflows/lifecycle` (PM consult 49);
   - `contracts/audit.ts` and `features/audit/labels.ts`;
   - `services.ts` (`startHistoryOnBoot`);
   - `env.ts`: `DEMO_HISTORY`, `on` or `off`, default `on`; `DEMO_HISTORY_SEED`, default `20261110`;
@@ -15545,7 +15558,7 @@ export interface ManualCallInput { patient_id: string; direction: CallDirection;
   outcome: (typeof MANUAL_CALL_OUTCOMES)[number]; note: string; client_ref: string /* uuid */ }
 //   'POST /api/calls/manual': { body: ManualCallInput; res: { call: CallListItem } }
 // calls/manual.ts
-export function logManualCall(deps: AppDeps, input: ManualCallInput, actor: { kind: 'staff'; id: number }): CallListItem;
+export function logManualCall(deps: Pick<AppDeps, 'db'>, input: ManualCallInput, actor: { kind: 'staff'; id: number }): { call: CallListItem; created: boolean }; // created: false on a retry (PM consult 49)
 ```
 
 **Rules.**
@@ -15612,7 +15625,8 @@ reactivation → review → AR, which workflows cover each stage, and live count
 - Modify:
   - FD-44's `contracts/workflows.ts` (types and one route) and its routes file (one route);
   - `server/test/access.ts` (one line, `ANY_USER`);
-  - FD-45's `features/workflows/tabs.ts` (one line);
+  - FD-45's `features/workflows/model.ts` (`listTabs`: a first `lifecycle` view, which the page opens on) and
+    `index.tsx`; FD-44's `workflows/store.ts` (`RESERVED_KEYS` gains `lifecycle`) (PM consult 49);
   - `.gitattributes` (`server/src/workflows/stages.ts merge=union`).
 
 **Interfaces produced.**
@@ -15624,9 +15638,10 @@ export type LifecycleStage = (typeof LIFECYCLE_STAGES)[number];
 export interface LifecycleStageView { key: LifecycleStage; label: string; patients: number | null;
   workflows: { key: string; name: string; pattern: 'cadence' | 'exception' | 'report'; status: 'on' | 'off';
     active: number; sent_7d: number; booked_7d: number }[]; covered: boolean }
-//   'GET /api/workflows/lifecycle': { res: { stages: LifecycleStageView[]; demo: DemoNotice | null } }
+//   'GET /api/workflows/lifecycle': { res: { stages: LifecycleStageView[] } }   // FD-78 adds demo: DemoNotice | null
 // workflows/stages.ts
-export const STAGE_OF_WORKFLOW: Readonly<Record<string, LifecycleStage>>;   // workflow key → stage; seeds and copies by kind
+export const STAGE_OF_WORKFLOW: Readonly<Record<string, LifecycleStage | null>>; // a seed's key → stage; null: off the journey
+export const STAGE_OF_KIND: Readonly<Record<CadenceKind, LifecycleStage | null>>; // a copy, by its kind
 // workflows/lifecycle.ts
 export function lifecycle(db: Db, now: Date): LifecycleStageView[];
 ```
@@ -15658,7 +15673,7 @@ export function lifecycle(db: Db, now: Date): LifecycleStageView[];
   - The edge `traffic` is FD-45's speed from `sent_7d`, and the motion respects reduced motion.
   - A click opens the stage's workflows, as links to their pages.
   - Below 768 px it becomes a vertical list of stages.
-  - The demo label is FD-78's `DemoDataNote`.
+  - The demo label is FD-78's `DemoDataNote`, which FD-78 adds.
 - **Logs:** route, status, ms.
 
 **Acceptance tests.**
@@ -15667,13 +15682,18 @@ export function lifecycle(db: Db, now: Date): LifecycleStageView[];
   - › "each seeded workflow maps to one stage; a stage with none on is not covered";
   - › "every seeded workflow key has a stage".
 - `lifecycleFlow.test.ts` (pure) › "nine nodes, the recall loop, chips and gaps, traffic from sends".
-- **Manual:** at 1280 and 390 px, light and dark, on history, to `.agents/FD-104/screens/`.
+- **Manual:** at 1280 and 390 px, light and dark, on the seeded install (no history exists before FD-78; FD-86
+  re-shoots on history), to `.agents/FD-104/screens/`.
 
 **File map.**
 - FD-44: `contracts/workflows.ts`, `listWorkflows`, `cadenceLive`, `workflowSummary`, `AudienceDef`.
 - FD-45: `diagram/FlowDiagram.tsx` (`FlowSvg`, `traffic`), `tabs.ts`.
 - FD-47, FD-49, FD-50, FD-54 to FD-57, FD-61, FD-71: their workflow keys.
 - FD-18: mirror tables.
+
+**Added by PM consult 49** (`.agents/FD-104/brief.md`). FD-104 runs before FD-78: the route ships without `demo`.
+Each seeded workflow's stage (four are off the journey), the populations' date windows, the count words and the
+reserved key are the brief's rulings 3-7.
 
 ---
 
@@ -17826,3 +17846,8 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   gaps inside the minimum lead (PM consult 40).
 - FD-89: FD-66's decision-8 scan matches `kind: 'workflow'` in single quotes only, and an author constant only when
   exported (FD-66 review, minor 3; PM consult 44).
+- FD-77 (PM consult 49): the Content page's **Connect accounts** shows only when a content tab keyed `accounts`
+  exists (FD-75 Part 2, `features/content/index.tsx`). FD-77's connected-accounts tab uses that key.
+- FD-85 (PM consult 49): `/content` (FD-75) came before FD-85, so FD-85 gives it its `PHONE_TREATMENT` line.
+- FD-79, FD-80 (PM consult 49): `callStats.booked` counts staff-logged calls too (FD-103, `source = 'manual'`). A
+  figure for the assistant's phone bookings filters `handled_by = 'agent'`.
