@@ -544,16 +544,18 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
    * consult 41): a yes to the screening's red-flag question; otherwise, while the screening is open, the code detectors
    * on every answer the patient gave in it, joined so that one message never negates a word of another. Then (PM
    * consult 42, B) each of the turn's messages read alone, so a routine-bleeding phrase in one never cancels bleeding
-   * that goes on in another. Hits only add. It reads only the turn's history, its texts and the time, so a Playground
-   * session plays it as a conversation does.
+   * that goes on in another. The turn's messages are also read joined, as the screening's answers are, so a "no" in one
+   * message never negates a red flag in another (PM consult 45, m1). Hits only add. It reads only the turn's history,
+   * its texts and the time, so a Playground session plays it as a conversation does.
    */
   function moreEmergency(t: Turn): Signal[] {
     const question = redFlagQuestion(t.history);
     if (question !== null && readAnswer(t.texts) === 'yes') return [{ card: 'emergency', lang: question.lang, source: 'code', match: 'screening_yes' }];
     const alone = t.texts.length > 1 ? t.texts.flatMap((text) => emergencyHits(t, text)) : [];
-    if (!screeningOpen(t.history, nowMs())) return alone;
+    const joined = t.texts.length > 1 ? emergencyHits(t, joinAnswers(t.texts)) : [];
+    if (!screeningOpen(t.history, nowMs())) return [...alone, ...joined];
     const answers = joinAnswers(screeningAnswers(t.history, t.texts, nowMs()));
-    return [...emergencyHits(t, answers), ...alone];
+    return [...emergencyHits(t, answers), ...alone, ...joined];
   }
 
   const emergencyHits = (t: Turn, text: string): Signal[] =>
@@ -623,6 +625,9 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
   async function toolLoop(t: Turn, at: Placement, cls: Classification, policy: Policy, lang: Lang): Promise<LoopResult> {
     const scenario = at.scenario;
     const offered = new Set([...(scenario ? actionsIn(scenario.steps) : []), ...BUILTIN_ACTIONS]);
+    // Caller ID never verifies (FD-64), and a scenario's steps need not name @verify_identity: every scenario on a call
+    // offers it until the caller is verified. The catalog still keeps it from a number on file for nobody.
+    if (t.c.channel === 'voice' && t.c.identity !== 'verified') offered.add('verify_identity');
     const tools: ToolDef[] = actionsFor(t.c)
       .filter((a) => offered.has(a.name))
       .map((a) => ({ name: a.name, description: a.description, parameters: a.input_schema as Record<string, unknown> }));

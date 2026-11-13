@@ -201,5 +201,12 @@
     "find": "        const reading = await classifyBehindCard(t);\n",
     "replace": "        const reading: Classification | null = null;\n",
     "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "em30-turn-texts-not-comma-joined",
+    "file": "server/src/assistant/engine.ts",
+    "find": "    const joined = t.texts.length > 1 ? emergencyHits(t, joinAnswers(t.texts)) : [];\n",
+    "replace": "    const joined: Signal[] = [];\n",
+    "test": "server/src/assistant/engine.test.ts"
   }
 ]

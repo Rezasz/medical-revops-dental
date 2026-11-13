@@ -20,6 +20,7 @@ import { startMocks, type RunningMocks } from '../mocks/harness.js';
 import { listMockCalls, setCallee, type CalleeMode, type VoiceTimings } from '../mocks/voice/calls.js';
 import { listMockMessages, messagingModule } from '../mocks/messaging/module.js';
 import { DEFAULT_PRACTICE_PROFILE, getPracticeProfile } from '../practice/profile.js';
+import { ATLANTIC_SCENARIOS } from '../seed/atlanticSetup.js';
 import { CALL_OPENINGS, CALL_RESULT_WAIT_MS, callResult, dialReady, nextDayAt, workflowCallEnded } from './call.js';
 import { createWorkflowHint } from './hint.js';
 import { advanceRun, deferRun, stopRun } from './runs.js';
@@ -306,7 +307,8 @@ describe('a call step on the voice provider', () => {
     ]);
   });
 
-  it('a person who answers hears the opening, books through recall_reply, and the run exits replied with the booking via wf:recall', async () => {
+  /** A person answers, verifies and books through recall_reply: world()'s own row, or the seed's (FD-132). */
+  async function personBooks(o: { seedReply: boolean }): Promise<void> {
     let offer = { slot_id: '', label: '' };
     let who = { last_name: '', date_of_birth: '' };
     // A call is verified by last name and date of birth before anything is booked (FD-64); the first turn then offers a
@@ -326,6 +328,12 @@ describe('a call step on the voice provider', () => {
       ],
     });
     const w = await world({ model });
+    // FD-132: the seed's recall_reply in place of world()'s own, which names @verify_identity; the seed's never does.
+    if (o.seedReply) {
+      const seeded = ATLANTIC_SCENARIOS.find((s) => s.key === 'recall_reply')!;
+      expect(seeded.steps).not.toContain('@verify_identity');
+      upsertScenario(w.db, seeded);
+    }
     const p = w.people[0] as Person;
     who = w.db.prepare('SELECT last_name, date_of_birth FROM crm_patients WHERE id = ?').get(p.id) as typeof who;
     setMode(w, p, 'person', 'recall_yes');
@@ -354,7 +362,11 @@ describe('a call step on the voice provider', () => {
     w.r.advance(MIN);
     await w.tick();
     expect(w.db.prepare('SELECT state, exit_reason, goal FROM workflow_runs WHERE id = ?').get(runId)).toMatchObject({ state: 'exited', exit_reason: 'replied' });
-  });
+  }
+
+  it('a person who answers hears the opening, books through recall_reply, and the run exits replied with the booking via wf:recall', () => personBooks({ seedReply: false }));
+
+  it("a person who answers a recall call verifies and books through the seed's recall_reply", () => personBooks({ seedReply: true }));
 
   it('a machine gets the voicemail line, the step advances and no text is sent', async () => {
     const w = await world();

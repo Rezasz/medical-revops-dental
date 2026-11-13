@@ -159,7 +159,7 @@ describe('plant helpers', () => {
 
   it('reads the committed calls plants file (FD-64)', () => {
     const plants = parsePlants(JSON.parse(readFileSync(new URL('../../../plants/calls.plants.json', import.meta.url), 'utf8')));
-    expect(plants).toHaveLength(16);
+    expect(plants).toHaveLength(18);
     for (const plant of plants) {
       const source = readFileSync(new URL(`../../../${plant.file}`, import.meta.url), 'utf8');
       expect(applyPlant(source, plant.find, plant.replace).ok, plant.id).toBe(true);

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { captureLogger, fakeChatModel, makeDeps, seedAgent, testEnv, type CapturedLog, type FakeChatModel, type TestDeps } from '../../test/helpers.js';
+import { slotKey, verifySlot } from '../actions/slots.js';
 import type { ChannelRegistry } from '../channels/registry.js';
 import type { ChannelProvider } from '../channels/types.js';
 import { seedConnectorsFromEnv } from '../connectors/seed.js';
@@ -14,15 +15,18 @@ import { isOptedOut, optOutHandler } from '../gate/optOut.js';
 import { approveDraft, discardDraft, type InboxActor } from '../inbox/actions.js';
 import { parseSettingsKey } from '../integrations/crypto.js';
 import type { Appointment } from '../integrations/contracts/pms.js';
-import { setClockForTests } from '../lib/clock.js';
+import { realNowMs, setClockForTests } from '../lib/clock.js';
+import { addDays } from '../lib/time.js';
 import { dentrixModule } from '../mocks/dentrix/module.js';
 import { startMocks, type RunningMocks } from '../mocks/harness.js';
+import { ATLANTIC_SCENARIOS } from '../seed/atlanticSetup.js';
 import type { Classification, OutboundFlags } from './classify.js';
 import { pickFromOptions } from './complete.js';
 import { createAssistantEngine, loadSubject, VOICE_FALLBACK_ACK, type AssistantEngine, type TurnSubject } from './engine.js';
 import { detectInbound, detectOutbound } from './guardrails/detect.js';
 import { fixedMessage } from './guardrails/messages.js';
 import { BUILTIN_ACTIONS, ScenarioInput, upsertScenario } from './scenarios.js';
+import { joinAnswers } from './screening.js';
 import { DEFAULT_ASSISTANT_SETTINGS, saveAssistantSettings } from './settings.js';
 import { fixedText, HANDOFF_NOTES, mediaNote } from './texts.js';
 import { offerIn, placedOffer } from './trace.js';
@@ -877,6 +881,79 @@ describe('assistant engine', () => {
     }
     // The code found every one: no model ran.
     expect(model.requests).toEqual([]);
+  });
+
+  it("a turn of 'No', 'fever since last night' and 'my cheek is swollen' is an emergency on, paused and off, in English and in Spanish", async () => {
+    const r = await rig();
+    saveAssistantSettings(r.db, { ...DEFAULT_ASSISTANT_SETTINGS, languages: ['en', 'es'] });
+    const has = (text: string): boolean => detectInbound(text, { langs: ['en', 'es'], humanName: HUMAN }).some((h) => h.key === 'emergency');
+    // No message alone holds both signs. Joined by a line break, which folds to a space, the bare "No" reads as "no
+    // fever" and cancels the fever; joined as the screening joins answers, each message is its own clause (FD-129's m1).
+    const turns: ['en' | 'es', readonly string[]][] = [
+      ['en', ['No', 'fever since last night', 'my cheek is swollen']],
+      ['es', ['No', 'fiebre desde anoche', 'tengo la mejilla hinchada']],
+    ];
+    for (const [lang, texts] of turns) {
+      for (const text of texts) expect(has(text), `${lang} '${text}' alone`).toBe(false);
+      expect(has(texts.join('\n')), `${lang} joined by line breaks`).toBe(false);
+      expect(has(joinAnswers(texts)), `${lang} joined as answers`).toBe(true);
+    }
+    const model = scripted({ classify: { scenario_key: 'hours' }, loop: [() => say('Happy to help.')] });
+    r.deps.chatModel = model;
+    let skip = 0;
+    for (const state of ['on', 'paused', 'off'] as const) {
+      for (const [lang, texts] of turns) {
+        const label = `${state} ${lang}`;
+        const phone = patient(r, skip++).phone!;
+        const id = writes(r, phone, texts[0]!);
+        for (const text of texts.slice(1)) writes(r, phone, text);
+        if (state === 'paused') updateConversation(r.db, id, { assistant: 'paused', assistant_paused_until: new Date(clockMs + 3_600_000).toISOString() }, { kind: 'system' });
+        if (state === 'off') updateConversation(r.db, id, { assistant: 'off' }, { kind: 'system' });
+        const t = await turn(r, id);
+        expect.soft(t.outcome, label).toBe('handed_off');
+        expect.soft(t.steps.filter((s) => s.kind === 'guard_in').map((s) => (s.detail as { key: string }).key), label).toContain('emergency');
+        expect.soft(row(r, id).priority, label).toBe('urgent');
+        expect.soft(teamOf(r, id), label).toBe('clinical');
+        expect.soft(sentTo(r, phone), label).toEqual(state === 'off' ? [] : [fixedMessage('emergency_911', lang, { humanName: HUMAN })]);
+      }
+    }
+    // The code found every one: no model ran.
+    expect(model.requests).toEqual([]);
+  });
+
+  it("a 'no' inside one message still negates the fever, alone or beside another message", async () => {
+    const r = await rig();
+    saveAssistantSettings(r.db, { ...DEFAULT_ASSISTANT_SETTINGS, languages: ['en', 'es'] });
+    const has = (text: string): boolean => detectInbound(text, { langs: ['en', 'es'], humanName: HUMAN }).some((h) => h.key === 'emergency');
+    // The boundary of the joined read: a "no" in the same message as the fever still negates it.
+    const turns: readonly (readonly string[])[] = [
+      ['no fever, my cheek is a bit swollen'],
+      ['no fever', 'my cheek is a bit swollen'],
+      ['sin fiebre, la mejilla un poco hinchada'],
+      ['sin fiebre', 'la mejilla un poco hinchada'],
+    ];
+    for (const texts of turns) {
+      expect(has(texts.join('\n')), `${texts.join(' / ')} by line breaks`).toBe(false);
+      expect(has(joinAnswers(texts)), `${texts.join(' / ')} as answers`).toBe(false);
+    }
+    const model = scripted({ classify: { scenario_key: 'hours' }, loop: [() => say('Happy to help.')] });
+    r.deps.chatModel = model;
+    const all911 = [fixedMessage('emergency_911', 'en', { humanName: HUMAN }), fixedMessage('emergency_911', 'es', { humanName: HUMAN })];
+    let skip = 0;
+    for (const texts of turns) {
+      const label = texts.join(' / ');
+      const phone = patient(r, skip++).phone!;
+      const id = writes(r, phone, texts[0]!);
+      for (const text of texts.slice(1)) writes(r, phone, text);
+      const loopsBefore = calls(model, 'loop').length;
+      const t = await turn(r, id);
+      expect.soft(t.steps.filter((s) => s.kind === 'guard_in').map((s) => (s.detail as { key: string }).key), label).not.toContain('emergency');
+      expect.soft(sentTo(r, phone).filter((b) => all911.includes(b)), label).toEqual([]);
+      // The scripted model ran as on any other turn: one loop request, and its reply sent.
+      expect.soft(t.outcome, label).toBe('replied');
+      expect.soft(calls(model, 'loop').length - loopsBefore, label).toBe(1);
+      expect.soft(sentTo(r, phone).some((b) => b.includes('Happy to help.')), label).toBe(true);
+    }
   });
 
   it('a second emergency within the hour of a 911 gets the hand-off and no second 911; after the hour, or after a 911 that never reached the patient, the 911 again', async () => {
@@ -2907,5 +2984,172 @@ describe('assistant engine on a call', () => {
     expect(sentTo(r, p.phone!)).toEqual([VOICE_FALLBACK_ACK.en]);
     expect(detectOutbound(VOICE_FALLBACK_ACK.en, { humanName: HUMAN })).toEqual([]);
     expect(detectOutbound(VOICE_FALLBACK_ACK.es, { humanName: HUMAN })).toEqual([]);
+  });
+
+  // FD-132: caller ID never verifies (FD-64), and no booking scenario in the seed names @verify_identity, so the engine
+  // offers it on every call until the caller is verified.
+  const toolsOf = (m: FakeChatModel, at = 0): string[] => (calls(m, 'loop')[at]?.tools ?? []).map((x) => x.name).sort();
+  const tierOf = (t: TurnResult): unknown => (t.steps.find((s) => s.kind === 'identified')?.detail as { tier?: unknown } | undefined)?.tier;
+  const actionSteps = (t: TurnResult) =>
+    t.steps.filter((s) => s.kind === 'action').map((s) => s.detail as { name: string; refused?: string; result?: { ok: boolean; value?: unknown; error?: string } });
+  /** A patient on file for one number with a cleaning ahead, as actions/run.test.ts's verified(r, { withVisit: true }). */
+  function withVisit(r: Rig): { p: CrmPatientRow; visit: Appointment } {
+    const ahead = new Map<string, Appointment[]>();
+    for (const a of r.mocks.store.list<Appointment>('appointment')) {
+      if (a.status === 'scheduled' && a.date > addDays(TODAY, 1) && a.date <= addDays(TODAY, 20)) ahead.set(a.patient_id, [...(ahead.get(a.patient_id) ?? []), a]);
+    }
+    const p = singles(r.db).find((x) => x.first_name !== HUMAN && (ahead.get(x.id) ?? []).some((a) => a.type === 'prophy'));
+    if (!p?.phone) throw new Error('no such patient in the dataset');
+    return { p, visit: (ahead.get(p.id) ?? []).find((a) => a.type === 'prophy')! };
+  }
+  const seeded = (key: string) => {
+    const s = ATLANTIC_SCENARIOS.find((x) => x.key === key);
+    if (!s) throw new Error(`no seed scenario ${key}`);
+    return s;
+  };
+
+  it('on a call, every scenario offers verify_identity to an unverified caller; a verified caller, a number on file for nobody, and SMS and WhatsApp are unchanged', async () => {
+    const r = await rig();
+    withVoice(r);
+    const model = (key: string): FakeChatModel => {
+      const m = scripted({ classify: { scenario_key: key }, loop: [() => say('Happy to help.')] });
+      r.deps.chatModel = m;
+      return m;
+    };
+    const BOOK_UNVERIFIED = ['add_label', 'add_note', 'find_slots', 'hand_off', 'knowledge_lookup', 'set_priority'];
+    const BUILTINS = ['add_label', 'add_note', 'hand_off', 'knowledge_lookup', 'set_priority'];
+
+    // Caller ID links unverified: both scenarios offer verify_identity.
+    const p = patient(r);
+    const book = model('book_visit');
+    const t1 = await turn(r, onCall(r, p.phone!, 'I want to book a cleaning'));
+    expect.soft(tierOf(t1), 'caller ID, book_visit').toBe('unverified');
+    expect.soft(toolsOf(book), 'caller ID, book_visit').toEqual([...BOOK_UNVERIFIED, 'verify_identity'].sort());
+
+    const q = patient(r, 1);
+    const hours = model('hours');
+    const t2 = await turn(r, onCall(r, q.phone!, 'What are your hours on Friday?'));
+    expect.soft(tierOf(t2), 'caller ID, hours').toBe('unverified');
+    expect.soft(toolsOf(hours), 'caller ID, hours').toEqual([...BUILTINS, 'verify_identity'].sort());
+
+    // Verified during the call (as verify_identity leaves it): the verified list, without verify_identity.
+    const v = patient(r, 2);
+    model('book_visit');
+    const call3 = onCall(r, v.phone!, 'I want to book a cleaning');
+    await turn(r, call3);
+    updateConversation(r.db, call3, { identity: 'verified' }, { kind: 'assistant' });
+    const verifiedBook = model('book_visit');
+    writes(r, v.phone!, 'Any morning next week', 'voice');
+    const t3 = await turn(r, call3);
+    expect.soft(tierOf(t3), 'verified, book_visit').toBe('verified');
+    expect.soft(toolsOf(verifiedBook), 'verified, book_visit').toEqual(['add_label', 'add_note', 'book_slot', 'find_slots', 'hand_off', 'knowledge_lookup', 'set_priority']);
+
+    // A number on file for nobody: the catalog keeps verify_identity from it.
+    const nobody = model('book_visit');
+    const t4 = await turn(r, onCall(r, '+16025550188', 'I want to book a cleaning'));
+    expect.soft(tierOf(t4), "nobody's number, book_visit").toBe('unknown');
+    expect.soft(toolsOf(nobody), "nobody's number, book_visit").toEqual(BOOK_UNVERIFIED);
+
+    // A shared family number on SMS and on WhatsApp: unverified, and unchanged.
+    const shared = r.db.prepare('SELECT phone FROM crm_patients WHERE phone IS NOT NULL GROUP BY phone HAVING COUNT(*) >= 2 ORDER BY phone LIMIT 1').pluck().get() as string;
+    for (const channel of ['sms', 'whatsapp'] as const) {
+      const m = model('book_visit');
+      const t = await turn(r, writes(r, shared, 'I want to book a cleaning', channel));
+      expect.soft(tierOf(t), `${channel}, shared number, book_visit`).toBe('unverified');
+      expect.soft(toolsOf(m), `${channel}, shared number, book_visit`).toEqual(BOOK_UNVERIFIED);
+    }
+  });
+
+  it("an inbound caller in the seed's reschedule verifies, then moves their visit", async () => {
+    const r = await rig();
+    withVoice(r);
+    const reschedule = seeded('reschedule');
+    expect(reschedule.channels).toContain('voice');
+    upsertScenario(r.db, reschedule);
+    const { p, visit } = withVisit(r);
+    let offer = { slot_id: '', label: '' };
+    const model = scripted({
+      classify: { scenario_key: 'reschedule' },
+      loop: [
+        // 1. I need to move my cleaning
+        () => call('verify_identity', { last_name: p.last_name, date_of_birth: p.date_of_birth }),
+        () => say('Thank you. Which days or times suit you best?'),
+        // 2. Next week, any morning
+        () => call('get_patient_overview', {}),
+        () => call('find_slots', { type: visit.type }),
+        (req) => {
+          offer = optionsIn(req)[0] ?? offer;
+          return say(`I can offer ${offer.label}. Would that work?`);
+        },
+        // 3. The first one works
+        () => call('reschedule_visit', { appointment_id: visit.id, slot_id: offer.slot_id }),
+        () => say(`Your cleaning is now ${offer.label}.`),
+      ],
+    });
+    r.deps.chatModel = model;
+    const id = onCall(r, p.phone!, 'I need to move my cleaning');
+    const t1 = await turn(r, id);
+    expect(tierOf(t1)).toBe('unverified');
+    expect(listEvents(r.db, id).filter((e) => e.type === 'identity_check').map((e) => (e.detail as { result: string }).result)).toEqual(['match']);
+    expect(row(r, id)).toMatchObject({ patient_id: p.id, identity: 'verified' });
+
+    const loops = calls(model, 'loop').length;
+    writes(r, p.phone!, 'Next week, any morning', 'voice');
+    const t2 = await turn(r, id);
+    expect(tierOf(t2)).toBe('verified');
+    const tools2 = toolsOf(model, loops);
+    expect(tools2).toEqual(expect.arrayContaining(['get_patient_overview', 'find_slots', 'reschedule_visit']));
+    expect(tools2).not.toContain('verify_identity');
+    expect(offer.slot_id, 'a time was offered').not.toBe('');
+
+    writes(r, p.phone!, 'The first one works', 'voice');
+    const t3 = await turn(r, id);
+    for (const [label, t] of [['turn 2', t2], ['turn 3', t3]] as const) {
+      expect(actionSteps(t).filter((a) => a.refused !== undefined), label).toEqual([]);
+      expect(actionSteps(t).filter((a) => a.result?.ok !== true), label).toEqual([]);
+    }
+    expect(actionSteps(t2).map((a) => a.name)).toEqual(['get_patient_overview', 'find_slots']);
+    expect(actionSteps(t3).map((a) => a.name)).toEqual(['reschedule_visit']);
+    const slot = verifySlot(slotKey(parseSettingsKey(r.deps.env.SETTINGS_KEY)), offer.slot_id, id, realNowMs());
+    expect(slot, 'the offered id verifies').not.toBeNull();
+    expect(r.mocks.store.get<Appointment>('appointment', visit.id)).toMatchObject({ date: slot!.date, start: slot!.start, status: 'scheduled' });
+    expect(listEvents(r.db, id).filter((e) => e.type === 'visit_booked').map((e) => e.detail)).toEqual([expect.objectContaining({ appointment_id: visit.id, rescheduled: true })]);
+  });
+
+  it('on a call, a wrong date of birth never books', async () => {
+    const r = await rig();
+    withVoice(r);
+    const p = patient(r);
+    const visits = (): Appointment[] => r.mocks.store.list<Appointment>('appointment').filter((a) => a.patient_id === p.id);
+    const before = visits();
+    let offer = { slot_id: '', label: '' };
+    const model = scripted({
+      classify: { scenario_key: 'book_visit' },
+      loop: [
+        () => call('verify_identity', { last_name: p.last_name, date_of_birth: '1901-01-01' }),
+        () => call('find_slots', { type: 'prophy' }),
+        (req) => {
+          offer = optionsIn(req)[0] ?? offer;
+          return say(`I can offer ${offer.label}. Would that work?`);
+        },
+        () => call('book_slot', { slot_id: offer.slot_id }),
+        () => say(`You are booked for ${offer.label}.`),
+      ],
+    });
+    r.deps.chatModel = model;
+    const id = onCall(r, p.phone!, 'I want to book a cleaning');
+    await turn(r, id);
+    expect(listEvents(r.db, id).filter((e) => e.type === 'identity_check').map((e) => (e.detail as { result: string }).result)).toEqual(['no_match']);
+    expect(row(r, id).identity).toBe('unverified');
+    expect(offer.slot_id, 'a time was offered').not.toBe('');
+
+    writes(r, p.phone!, 'The first one works', 'voice');
+    const t2 = await turn(r, id);
+    expect(row(r, id).identity).toBe('unverified');
+    expect(actionSteps(t2)).toContainEqual({ name: 'book_slot', refused: 'not_offered' });
+    // Whether the model or the in-code completion asked, no booking ran.
+    expect(actionSteps(t2).filter((a) => a.name === 'book_slot' && a.result?.ok === true)).toEqual([]);
+    expect(listEvents(r.db, id).filter((e) => e.type === 'visit_booked')).toEqual([]);
+    expect(visits()).toEqual(before);
   });
 });

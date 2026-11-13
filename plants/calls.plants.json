@@ -110,5 +110,19 @@
     "find": "    if (f.direction === 'outbound') return { kind: 'end', line: 'callback', then: 'hangup' };\n",
     "replace": "",
     "test": "server/src/calls/runner.test.ts"
+  },
+  {
+    "id": "voice-verify-not-offered",
+    "file": "server/src/assistant/engine.ts",
+    "find": "    if (t.c.channel === 'voice' && t.c.identity !== 'verified') offered.add('verify_identity');\n",
+    "replace": "",
+    "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "verify-offered-off-voice",
+    "file": "server/src/assistant/engine.ts",
+    "find": "    if (t.c.channel === 'voice' && t.c.identity !== 'verified') offered.add('verify_identity');\n",
+    "replace": "    if (t.c.identity !== 'verified') offered.add('verify_identity');\n",
+    "test": "server/src/assistant/engine.test.ts"
   }
 ]
