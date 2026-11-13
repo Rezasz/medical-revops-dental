@@ -10450,6 +10450,9 @@ goes to the sidebar field. The slide is a 180 ms `transform` keyframe animation,
 - The manual run uses the LLM key, through FD-36's launcher, counter and key scan. The no-key steps go through the
   stored provider switch, and `night_running` uses the stand-in.
 
+**Amended 2026-11-13 (PM consult 39).** While FD-64 runs, the wiring fix stays in `main.ts`; a gap in `services.ts`
+or `env.ts` stops FD-64 first. Decision 18: "Text the waitlist" is approved inside the texting window.
+
 **Task.** Prove Demo 2 (spec §11 "Demo moments": after "Play the night", Today opens "Good morning, Benita — 3 items
 need you" — a crown financing question, a VA authorization, an unsigned note) on the composed app, prove the rest of M4
 works on the same stack (workflows, exceptions, reports, ⌘K with proposals, Pause all outreach, demo time), and write
@@ -10738,6 +10741,14 @@ FD-13: `mocks/messaging/outbox.ts`, `integrations/contracts/mockProvider.ts`; FD
 
 **Risk:** std · **Depends on:** FD-63 · **Migration:** none · Split from FD-63 (PM consult 37)
 
+**Amended 2026-11-13 (PM consult 39).**
+- It starts from FD-63's approved tip, merged with main, and merges after FD-63.
+- The inbound mirror takes `{ patient_id?, script? }`, and the mocks process picks the number.
+- The mirror adds `GET desk`, `GET callees`, and `GET scripts` without the lines.
+- `GET calls` returns calls shaped by `callPage.ts`'s pure functions.
+- Nothing at registration needs the voice module (FD-36's and FD-62's stacks load the simulator without it).
+- Brief: `.agents/FD-128/brief.md`.
+
 **Task.** The page of FD-63's contract draft, word for word. The admin mirror at `/sim/api/voice/*` adds `GET scripts`.
 - **The page** (`GET /sim/call`; FD-17's look, token flow and CSP). **Call the practice**: a patient (FD-17's search)
   or "New caller"; Type it myself or a script; **Front desk** Free / Busy; **Call**. The live card: a state chip
@@ -10764,6 +10775,22 @@ FD-13: `mocks/messaging/outbox.ts`, `integrations/contracts/mockProvider.ts`; FD
 ### FD-64 · Voice triage and call records
 
 **Risk:** SEC · **Depends on:** FD-63 · **Migration:** `027_calls.sql`
+
+**Amended 2026-11-13 (PM consult 39).**
+- It starts from FD-63's approved tip, merged with main, beside FD-62, and merges after FD-63.
+- Files: no `main.ts` (the sweep goes in `services.ts`'s `startBackgroundJobs`); `VoiceControl` in
+  `channels/types.ts` and `voiceReadiness` in `calls/coverage.ts`, so that the registry is `channels/voice.ts`'s only
+  importer and `forChannel(` stays in the scan's `ALLOWED` files; `channels/mockSms.ts` may widen
+  `postToMockProvider`'s channel; the two env names are optional and never in `MOCK_CHANNEL_SECRETS`.
+- `VoiceControl.hangup` treats FD-63's 409 `not_in_progress` as done.
+- An outbound call is never forwarded (FD-63's `agentForward` is inbound-only). On an outbound call the runner's
+  transfer rows say `CALLBACK_LINE`, "{human_name} will call you back as soon as possible. Goodbye." An outbound
+  `GOODBYE` is "Thanks for your time. Goodbye." (es "Gracias por su tiempo. Adiós.").
+- The runner reads `drafted` and `opted_out` as `GOODBYE`.
+- A dial is always proactive: rule 4's reply exception never applies to it.
+- Plants: 16, with `voice-verified-by-number` as the contract's "caller ID sets verified", plus `hangup-409-throws`
+  and `outbound-forwarded`.
+- Brief: `.agents/FD-64/brief.md`.
 
 > About 28 KB, over the 12 KB guide: a security-critical task whose review must see together the gate's voice rule,
 > identity on a call, the signed webhook, who reads transcripts, the spoken opt-out and the plants. It also carries
@@ -17209,3 +17236,7 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   - Files: `server/src/actions/builtin.ts`, `server/src/actions/builtin.test.ts`, and one exported
     `hasOpenEmergency(db, c, now)` in `server/src/conversations/promises.ts`. It starts after FD-114 merges.
   - Brief: `.agents/FD-115/brief.md`.
+- FD-66 (recall call steps): FD-63's mock never forwards an outbound call. On a recall call, FD-64's runner says
+  `CALLBACK_LINE` where it would transfer (PM consult 39).
+- FD-83 (integrations): a real provider that can transfer an outbound call may lift FD-64's no-forward rule on
+  outbound calls (PM consult 39).
