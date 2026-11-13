@@ -205,7 +205,7 @@ export function insertWorkflow(
  * detail in it: refused (SettingsError on `name`).
  */
 const DIGIT_RUN = /\d{7,}/;
-const RESERVED_KEYS: readonly string[] = ['audiences', 'runs', 'blank'];
+const RESERVED_KEYS: readonly string[] = ['audiences', 'runs', 'blank', 'lifecycle'];
 
 export function checkName(name: string): void {
   if (DIGIT_RUN.test(name)) throw new SettingsError([{ path: 'name', code: 'digit_run' }]);
@@ -214,7 +214,7 @@ export function checkName(name: string): void {
 /**
  * A created workflow's key: `<kind>_<n>`, `n` the lowest integer from 2 up that no workflow row holds, archived rows
  * included, so a key is never handed out twice. It carries no free text: keys reach audit targets and details, request
- * lines and the reply hint's `via` (PM consult 28). Never `audiences`, `runs` (route segments) or `blank` (what
+ * lines and the reply hint's `via` (PM consult 28). Never `audiences`, `lifecycle`, `runs` (route segments) or `blank` (what
  * `workflow.create` audits as `from` for a blank create). Seeds keep their own keys and never come here.
  */
 export function keyFor(db: Db, kind: CadenceKind): string {

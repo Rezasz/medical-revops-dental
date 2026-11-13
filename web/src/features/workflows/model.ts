@@ -284,8 +284,8 @@ export function pageEyebrow(w: { pattern: keyof typeof PATTERN_WORDS; audience_l
   return parts.join(' · ').toUpperCase();
 }
 
-/** The list's tabs with their counts; Exceptions and Reports are left out while they have no workflows. */
-export function listTabs(workflows: { pattern: WorkflowSummary['pattern'] }[], scenarios: number): { value: 'outreach' | 'triage' | 'exception' | 'report'; label: string; count: number }[] {
+/** The list's tabs: Lifecycle first (FD-104, always shown, no count), then the patterns with their counts; Exceptions and Reports are left out while they have no workflows. */
+export function listTabs(workflows: { pattern: WorkflowSummary['pattern'] }[], scenarios: number): { value: 'lifecycle' | 'outreach' | 'triage' | 'exception' | 'report'; label: string; count?: number }[] {
   const n = (p: WorkflowSummary['pattern']): number => workflows.filter((w) => w.pattern === p).length;
   const tabs = [
     { value: 'outreach' as const, name: 'Outreach', count: n('cadence') },
@@ -293,7 +293,8 @@ export function listTabs(workflows: { pattern: WorkflowSummary['pattern'] }[], s
     { value: 'exception' as const, name: 'Exceptions', count: n('exception') },
     { value: 'report' as const, name: 'Reports', count: n('report') },
   ];
-  return tabs.filter((t) => t.count > 0 || t.value === 'outreach' || t.value === 'triage').map((t) => ({ value: t.value, label: `${t.name} · ${t.count}`, count: t.count }));
+  const patterns = tabs.filter((t) => t.count > 0 || t.value === 'outreach' || t.value === 'triage').map((t) => ({ value: t.value, label: `${t.name} · ${t.count}`, count: t.count }));
+  return [{ value: 'lifecycle' as const, label: 'Lifecycle' }, ...patterns];
 }
 
 /** "4 scenarios: 2 answered automatically · 1 drafted for approval · 1 handed to a person", the enabled ones. */

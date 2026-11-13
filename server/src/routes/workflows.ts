@@ -26,6 +26,7 @@ import { outreachPaused } from '../gate/gate.js';
 import { intParam, requireAdmin, requireUser, sendError } from '../http.js';
 import { now as clockNow } from '../lib/clock.js';
 import { PATTERN_ENGINES } from '../workflows/engines.js';
+import { lifecycle } from '../workflows/lifecycle.js';
 import { cadenceLive, goalsSince, resultsSince, runRow, workflowCounts } from '../workflows/live.js';
 import { previewCadence } from '../workflows/preview.js';
 import { getRun, pauseRun, resumeRun, stopRun, type RunRaw } from '../workflows/runs.js';
@@ -163,6 +164,9 @@ export async function workflowRoutes(app: FastifyInstance, deps: AppDeps): Promi
   });
 
   app.get('/api/workflows/audiences', reader, async () => ({ audiences: audiences().map(audienceInfo) }));
+
+  // FD-104: the lifecycle map. `lifecycle` is a reserved key, so it never meets a workflow's own page.
+  app.get('/api/workflows/lifecycle', reader, async () => ({ stages: lifecycle(db, clockNow()) }));
 
   app.get<{ Params: { key: string } }>('/api/workflows/:key', reader, async (req, reply) => {
     const wf = live(req.params.key);

@@ -176,11 +176,25 @@ export interface FieldUnavailableBody {
   error: 'field_unavailable';
   fields: string[];
 }
+/** The patient's journey in order (FD-104, spec §6.5 "Lifecycle map"). */
+export const LIFECYCLE_STAGES = ['confirmation', 'pre_visit', 'appointment', 'post_visit', 'treatment', 'recall', 'reactivation', 'review', 'ar'] as const;
+export type LifecycleStage = (typeof LIFECYCLE_STAGES)[number];
+export interface LifecycleStageView {
+  key: LifecycleStage;
+  label: string;
+  /** visits for confirmation, pre_visit, appointment, post_visit and review; patients for the rest; null when the mirror is empty */
+  patients: number | null;
+  /** the stage's workflows, archived ones left out; `active`, `sent_7d` and `booked_7d` are 0 for an exception or a report */
+  workflows: { key: string; name: string; pattern: 'cadence' | 'exception' | 'report'; status: 'on' | 'off'; active: number; sent_7d: number; booked_7d: number }[];
+  /** at least one of the stage's workflows is on */
+  covered: boolean;
+}
 type K = { key: string };
 type R = { id: string };
 export interface WorkflowsApi {
   'GET /api/workflows': { res: { workflows: WorkflowSummary[]; outreach_paused: boolean } };
   'GET /api/workflows/audiences': { res: { audiences: AudienceInfo[] } };
+  'GET /api/workflows/lifecycle': { res: { stages: LifecycleStageView[] } };
   'GET /api/workflows/:key': { params: K; res: { workflow: WorkflowDetail } };
   'GET /api/workflows/:key/live': { params: K; res: { live: PatternLive } };
   /** 50 a page, newest first */
@@ -206,6 +220,7 @@ export interface WorkflowsApi {
 export const WORKFLOWS_ROUTES = [
   'GET /api/workflows',
   'GET /api/workflows/audiences',
+  'GET /api/workflows/lifecycle',
   'GET /api/workflows/:key',
   'GET /api/workflows/:key/live',
   'GET /api/workflows/:key/runs',

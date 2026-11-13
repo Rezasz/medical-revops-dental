@@ -10,6 +10,7 @@ import { Button, Empty, Notice, Segmented, Spinner } from '../../ui';
 import { fetchScenarios } from '../scenarios/api';
 import { fetchWorkflows, workflowPath } from './api';
 import { WorkflowsContext } from './context';
+import { LifecycleMap } from './lifecycle/LifecycleMap';
 import { listTabs, WORDS } from './model';
 import { PATTERN_VIEWS } from './patterns';
 import { NewWorkflowDialog } from './NewWorkflowDialog';
@@ -19,13 +20,13 @@ import { TriageCard } from './TriageCard';
 import { usePracticeName } from './useNames';
 import './workflows.css';
 
-type View = 'outreach' | 'triage' | 'exception' | 'report';
+type View = 'lifecycle' | 'outreach' | 'triage' | 'exception' | 'report';
 type TriageScenario = { policy: 'auto' | 'draft' | 'human'; enabled: boolean };
 
 /** From this width a cadence card has three columns; below it, one row. */
 export const LIST_QUERY = '(min-width: 768px)';
 
-const PATTERN_OF: Record<Exclude<View, 'triage'>, WorkflowSummary['pattern']> = { outreach: 'cadence', exception: 'exception', report: 'report' };
+const PATTERN_OF: Record<Exclude<View, 'lifecycle' | 'triage'>, WorkflowSummary['pattern']> = { outreach: 'cadence', exception: 'exception', report: 'report' };
 
 /** A card for a pattern with no view of its own yet: the name, the status and the engine's figures. */
 function PlainCard({ workflow: w }: { workflow: WorkflowSummary }) {
@@ -52,7 +53,7 @@ export function WorkflowsView({ workflows, outreachPaused, scenarios, narrow, vi
   playNight?: boolean;
 }) {
   const tabs = listTabs(workflows, (scenarios ?? []).filter((s) => s.enabled).length);
-  const shown = view === 'triage' ? [] : workflows.filter((w) => w.pattern === PATTERN_OF[view]);
+  const shown = view === 'triage' || view === 'lifecycle' ? [] : workflows.filter((w) => w.pattern === PATTERN_OF[view]);
   return (
     <div className="wf">
       <header className="wf-head wf-head--list">
@@ -77,7 +78,9 @@ export function WorkflowsView({ workflows, outreachPaused, scenarios, narrow, vi
 
       <Segmented label="Kinds of workflow" value={view} onChange={onView} options={tabs.map((t) => ({ value: t.value, label: t.label }))} />
 
-      {view === 'triage' ? (
+      {view === 'lifecycle' ? (
+        <LifecycleMap narrow={narrow} />
+      ) : view === 'triage' ? (
         <TriageCard scenarios={scenarios} />
       ) : shown.length === 0 ? (
         <Empty>{view === 'outreach' ? 'No outreach workflows yet.' : 'Nothing here yet.'}</Empty>
@@ -133,7 +136,7 @@ export function WorkflowsPage() {
   const scenarios = usePolling(fetchScenarios, [], 30_000);
   const practice = usePracticeName();
   const playNight = useFictionalAdmin(admin);
-  const [view, setView] = useState<View>('outreach');
+  const [view, setView] = useState<View>('lifecycle');
   const [creating, setCreating] = useState(false);
   const [switching, setSwitching] = useState<{ workflow: WorkflowSummary; to: 'on' | 'off' } | null>(null);
 

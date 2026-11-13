@@ -5,7 +5,7 @@ import { batchCaps } from '../gate/gate.js';
 import { AUDIENCES } from './audiences.js';
 import { PATTERN_ENGINES } from './engines.js';
 import { WORKFLOW_SEEDS } from './seeds.js';
-import { CAPS_SETTING, getWorkflow, listWorkflows, saveSettings, seedWorkflows } from './store.js';
+import { CAPS_SETTING, getWorkflow, insertWorkflow, keyFor, listWorkflows, saveSettings, seedWorkflows } from './store.js';
 import { SettingsError } from './templates.js';
 import type { WorkflowSeed } from './types.js';
 
@@ -108,5 +108,17 @@ describe('workflow store', () => {
     saveSettings(t.db, 'wf_a', testCadence({ daily_cap: 15 }), admin, { ...opts, log: cap.log });
     expect(JSON.parse(capsRaw(t.db) ?? 'null')).toEqual({ wf_a: 15, wf_b: 9 });
     expect(cap.lines()).toEqual([expect.objectContaining({ setting: 'outreach_batch_caps', rebuilt: true })]);
+  });
+
+  it('a workflow named Lifecycle never takes the key lifecycle', () => {
+    restore = freezeClock('2026-11-10T17:00:00.000Z');
+    t = tmpDb();
+    // A created workflow's key is `<kind>_<n>` (FD-44's re-review): the name never reaches it. `lifecycle` is also a reserved
+    // word, so no future key rule can hand out the segment that GET /api/workflows/lifecycle answers.
+    const key = keyFor(t.db, 'recall');
+    expect(key).toMatch(/^recall_\d+$/);
+    insertWorkflow(t.db, { key, name: 'Lifecycle', description: '', pattern: 'cadence', kind: 'recall', status: 'off', seeded: false, banner: null }, testCadence(), admin);
+    expect(getWorkflow(t.db, 'lifecycle')).toBeNull();
+    expect(getWorkflow(t.db, key)?.name).toBe('Lifecycle');
   });
 });

@@ -1,0 +1,114 @@
+/* The patient lifecycle map (FD-104). Theme tokens only; the diagram's own look is FD-45's (diagram/diagram.css). */
+
+.lc {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.lc-map {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* A stage with no workflow switched on: the warning chip is dashed, in the picture and in the list. */
+.lc .flow__chip--warning {
+  stroke-dasharray: 3 2;
+}
+
+.lc-open {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.lc-open__title,
+.lc-stage__title {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.lc-open__gap {
+  margin: 0 0 8px;
+  color: var(--warning);
+  font-size: 0.85rem;
+}
+.lc-none {
+  margin: 0;
+}
+
+.lc-workflows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lc-workflow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: baseline;
+}
+.lc-workflow__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.lc-workflow__status {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--accent-text);
+}
+.lc-workflow--off .lc-workflow__status {
+  color: var(--muted);
+}
+.lc-workflow__line {
+  grid-column: 1 / -1;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+/* Below 768 px: the stages as a list. */
+.lc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lc-stage {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.lc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 10px;
+}
+.lc-chip {
+  padding: 1px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.lc-chip--accent {
+  border-color: var(--accent);
+  background: var(--accent-50);
+  color: var(--accent-text);
+}
+.lc-chip--warning {
+  border-style: dashed;
+  border-color: var(--warning);
+  background: var(--warning-50);
+  color: var(--warning);
+}

@@ -239,4 +239,5 @@ export const ANY_USER: readonly ApiRoute[] = [
   'GET /api/site/pages/:id/versions',
   'GET /api/review-requests',
   'GET /api/reviews/platforms',
+  'GET /api/workflows/lifecycle',
 ];

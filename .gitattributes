@@ -27,6 +27,7 @@ server/src/calls/endHandlers.ts merge=union
 web/src/features/website/tabs.ts merge=union
 server/src/connectors/webhookHandlers.ts merge=union
 web/src/features/reputation/tabs.ts merge=union
+server/src/workflows/stages.ts merge=union
 server/src/content/publishers.ts merge=union
 web/src/features/content/tabs.ts merge=union
 server/src/jobs.ts merge=union

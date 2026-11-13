@@ -245,10 +245,12 @@ describe('the list tabs', () => {
   const wf = (pattern: 'cadence' | 'exception' | 'report') => ({ ...RECALL_SUMMARY, pattern });
   it('Exceptions and Reports are hidden while they have no workflows; each tab carries its count', () => {
     expect(listTabs([wf('cadence'), wf('cadence')], 5)).toEqual([
+      { value: 'lifecycle', label: 'Lifecycle' },
       { value: 'outreach', label: 'Outreach · 2', count: 2 },
       { value: 'triage', label: 'Inbound triage · 5', count: 5 },
     ]);
     expect(listTabs([wf('cadence'), wf('exception'), wf('report'), wf('report')], 0).map((t) => t.label)).toEqual([
+      'Lifecycle',
       'Outreach · 1',
       'Inbound triage · 0',
       'Exceptions · 1',

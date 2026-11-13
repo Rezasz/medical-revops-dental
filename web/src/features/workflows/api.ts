@@ -38,4 +38,7 @@ export const createWorkflow = (body: WorkflowsApi['POST /api/workflows']['body']
 
 export const archiveWorkflow = (key: string) => api('POST /api/workflows/:key/archive', { params: { key } });
 
+/** FD-104: the lifecycle map, read when its tab opens. */
+export const fetchLifecycle = () => api('GET /api/workflows/lifecycle');
+
 export const fetchAudiences = () => api('GET /api/workflows/audiences');
