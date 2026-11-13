@@ -13624,6 +13624,10 @@ gate uses a fake provider.
 - **"A guarantee"** is FD-27's coverage promise. Outcome promises are FD-89's, with the consultant.
 - **The brief** reaches the model only inside `wrapData('content_brief', …)`, and a test checks it.
 
+**Added by PM consult 50** (the seam, `cc0b04d`). The daily consent check starts from `server/src/jobs.ts`'s
+`APP_JOBS`, not from `main.ts`. `main.ts` starts every entry after `startBackgroundJobs`, and stops each, awaited, in
+reverse order. A later task adds its timed job there: one import line and one entry (the file is union-merged).
+
 ### FD-74 · Mock visibility; SEO·GEO·AEO·AIO
 
 **Risk:** std · **Depends on:** FD-66, FD-75 · **Migration:** `042_visibility.sql`
@@ -13842,6 +13846,19 @@ seeded.
 - FD-75: `content/store.ts` (`listItems`), `contracts/content.ts`, `web/src/features/content/` (`GenerateSheet`'s
   query parameters, `ItemCard`).
 - FD-4 and FD-97: `web/src/ui`, `styles.css`.
+
+**Added by PM consult 50** (`.agents/FD-74/brief.md`).
+- **The job.** `startVisibilitySync` is an entry in `server/src/jobs.ts`'s `APP_JOBS`, not in `main.ts`. It returns
+  `{ stop(): Promise<void> }`, so that shutdown waits.
+- **The env line.** `MOCK_VISIBILITY_TOKEN` came with the seam (`env.ts`, `.env.example`, `README.md`), and both
+  runbooks' dotenv blocks list it.
+- **The brief's decisions 3-8:**
+  - "7 or more digits" counts digits joined only by spaces, dots, dashes or parentheses;
+  - Refresh now's 10 minutes are real time, in memory;
+  - `error` is the error class for admins, and null for everyone else;
+  - the queue reads FD-75's `listItems`;
+  - Today gains new lines beside FD-70's, and no existing line changes;
+  - a test builds every `ContentItem` through one factory per file.
 
 ### FD-76 · Content calendar and automations
 
@@ -14063,6 +14080,34 @@ and reviews modules, FD-18's mirror is synced, and a scripted `ChatModel` stands
 - FD-70: `reputation/store.ts` (`reviewsFor`).
 - FD-75: `content/{store,check,generate,consent}.ts`, `contracts/content.ts`, the web feature (`ItemSheet`, `tabs.ts`).
 - FD-4 and FD-97: `web/src/ui`.
+
+**Added by PM consult 50** (`.agents/FD-76/brief.md`). Where the Files list above differs, these win.
+- **Where things live.**
+  - The types and routes are in a new `contracts/contentAutomations.ts`, not FD-75's `contracts/content.ts`.
+  - The web's functions are in `features/content/calendar-model.ts`, and its fetches in `calendar-api.ts`, not in
+    FD-75's `model.ts`.
+  - The job is an entry in `server/src/jobs.ts`, with `stop(): Promise<void>`. It is not in `main.ts`.
+- **`claim`'s `make` may return null.** A model text with a hit claims its source with nothing made, so no tick asks
+  the model again. No automation ever makes an item with a `contentHits` hit, since `submitItem` refuses one.
+- **On, off and Run now.**
+  - Switching off clears `on_since`.
+  - Run now on an automation that is off is 409 `automation_off`.
+  - Run now's minute is real time.
+- **Source times:**
+  - `review_to_post`: reviews posted after the later of `on_since` and this week's Monday. A review over the 2 a week
+    is skipped for good;
+  - `blog_to_series`: the item's `content.approve` audit row, never `updated_at`;
+  - `weekly_tip`: Monday 08:00;
+  - `closure_notice`: the closure's first date;
+  - `consent_reel`: the visit's date.
+- **`last_error`'s codes** and their words are fixed.
+- **FD-75's m1 and m7 are FD-76's** (`content/check.ts`). A quote drops a sentence:
+  - whose second-person shift hits FD-70's public check;
+  - whose text as written hits `detectOutbound`;
+  - that holds a first-person relationship phrase;
+  - that holds the review author's own name (`quotableExcerpt` gains `authorName`).
+
+  FD-70's lists are unchanged.
 
 ### FD-77 · Mock social; connected accounts; comments and DMs to the inbox
 
@@ -14389,6 +14434,27 @@ real.
 review checks that the channel registry is its only importer. A module that the scan's fail-closed rule finds
 (exports that read `default` or `?`) and that is not a provider is reworded, never listed.
 
+**Added by PM consult 50** (`.agents/FD-77/brief.md`).
+- **The jobs.** `startSocialSync` and `startPublishTick` are entries in `server/src/jobs.ts`, not in `main.ts`.
+- **The env lines.** `MOCK_SOCIAL_TOKEN` and `MOCK_SOCIAL_WEBHOOK_SECRET` came with the seam, and both runbooks list
+  them.
+- **Types.** `SocialPostView` is declared in `contracts/content.ts`, and `contracts/social.ts` imports it, in one
+  direction only. `toItem` fills `posts` by SQL.
+- **`MOVES`** gains approved → drafting and scheduled → drafting. Only the publish re-check uses them: it clears
+  `scheduled_for`, and writes a `review_note` that names hits by label only.
+- **The chains.**
+  - DMs keep the default inbound handlers.
+  - Comments pass `[publicCommentHandler]`.
+  - E1 stays the engine's.
+  - Every comment reply is checked with `publicReplyHits(deps, body, null)`.
+- **Files it also holds:**
+  - `contracts/content.ts` and `content/core.ts`;
+  - `gate/scan.test.ts`'s `PROVIDER_MODULES` line;
+  - `channels/seed.ts`, with FD-67's m7 (the WhatsApp doc comment moves back above `seedWhatsApp`);
+  - `inbox/queries.ts`;
+  - FD-75's web `model.ts`, `model.test.ts`, `ItemCard.tsx` and `ItemSheet.tsx`.
+- **FD-75's m9.** Request consent is offered again once it was asked more than 30 days ago.
+
 ### FD-72 · Campaigns: SMS view and live chat
 
 **Risk:** std · **Depends on:** FD-69, FD-74 · **Migration:** none
@@ -14690,6 +14756,187 @@ the crown rule can text" (60 dates from 2026-11-01 and 2027-12-19, through the n
 › "the guarantee is pure and the same on every call".
 
 **Brief:** `.agents/FD-134/brief.md`.
+
+### FD-135 · Picks: a reschedule with nothing to move gives way to a booking hint; an ordinal follows the order shown
+
+**Risk:** std · **Depends on:** FD-69 (it edits `assistant/engine.ts` and `complete.ts`, which FD-69 holds) ·
+**Migration:** none
+
+**Task.** Consultant consult 9's 2a and 2b (`.agents/consultant/consult-9.md`, Question 2), as one task. Both edit the
+engine's pick path (PM consult 49, ruling 8).
+- **2a.** The night's English recall reply, "Yes please, do you have anything next week?", was placed in `reschedule`
+  with high confidence, three times. The reschedule scenario can never book a new visit. So the pick booked nothing,
+  nothing was handed off, and three patients who said yes got neither a visit nor a person.
+- **2b.** `pickFromOptions` resolves an ordinal or a bare number against the code's array. In moment 2 the model listed
+  the times in another order, and "The first one works" booked a time the patient had not read first.
+
+**Files.**
+- Modify:
+  - `server/src/assistant/engine.ts`: the placement where a pick gives way, and rule 6's `completeInCode`;
+  - `server/src/assistant/complete.ts`: `pickFromOptions`;
+  - `server/src/crm/queries.ts`: export what reads a patient's next live visit (`nextVisitOf`), or a boolean over it;
+  - tests: `assistant/engine.test.ts` and `assistant/complete.test.ts`;
+  - `docs/demo-1.md`, "### With the real model": after moment 2's sentence "`The first one works` booked 11:00 AM, the
+    time the assistant offered first, not the first one listed on the phone.", add "An ordinal now follows the order
+    listed on the phone, so the same answer books 10:00 AM."
+
+**Interfaces.**
+```ts
+// assistant/complete.ts
+/** … `shown`, when given, is the practice's latest message to the patient. An ordinal or a bare number resolves
+ *  against the order in which it lists the options, and to nothing when that order cannot be read. Without `shown`,
+ *  the code's order, as today. A weekday or a time picks by matching either way. */
+export function pickFromOptions(text: string, options: { slot_id: string; label: string }[], shown?: string): string | null;
+```
+
+**Rules.**
+- **2a. A confident `reschedule` with nothing to move.**
+  - **When:** all three hold:
+    - the classifier's pick is `reschedule` with confidence `high`;
+    - the conversation has a linked patient;
+    - that patient has no live visit from today (the practice date) on in the mirror. That is `crm_appointments`, as
+      `nextVisitOf` reads it.
+  - **Then the pick gives way,** as consult 7's picks give way inside the screening. The turn is placed as if the
+    classifier had placed nothing, by the first hint in `hintsFor`'s order (the open screening, an open offer, the
+    thread's workflows) that names an enabled scenario completing with `book_slot`. A hint naming any other scenario
+    is passed over, for example Billing's balance reply. On the night's threads the hint is `recall_reply`, via
+    `wf:recall`.
+  - **With no such hint,** the pick stands, as today. An inbound "can I reschedule?" with no workflow and no offer is
+    unchanged.
+  - **Unchanged:** a patient with an upcoming visit, a conversation with no linked patient, every other pick, every
+    card and the 911 paths. The give-way runs after all of them, where the screening's runs.
+  - **The second turn** needs no rule of its own. Once the first turn is placed in `recall_reply`, the pick hint names
+    it, and rule 6 books the pick in code even if the classifier reads it as `reschedule` again.
+- **2b. The order shown.**
+  - **Ordinals and numbers.** In rule 6, an ordinal ("the first one", "la segunda", "the last") or a bare number
+    resolves against the order in which the practice's latest message to the patient lists the offered times. That
+    message is the reply that carried the offer: the newest outbound message in `t.history`.
+    - Each option is found in it by its label, or failing that by its time as the label writes it.
+    - Each must be found exactly once.
+  - **The code's own `offers` text** lists the labels in the code's order, so its order is the code's.
+  - **Weekdays and times** still pick by matching, as today.
+  - **When the times cannot be matched** (a label missing, reworded past its time, or found twice), an ordinal or a
+    number books nothing in code. The model's turn goes on with the thread in front of it, and it asks or books by
+    `slot_id`.
+  - **An unresolved pick still places the turn** (FD-129 item 10). `pickHint` keeps calling `pickFromOptions` without
+    `shown`, so a bare "the first one" is still placed in the offer's scenario. Only rule 6's booking in code needs
+    the slot.
+- **Unchanged:** the classifier, its prompt and every scenario. No migration and no new dependency.
+
+**Acceptance tests.** Real database, FD-10's Dentrix module in-process, a scripted classifier and model, and invented
+names. Each shape is consultant consult 9's, word for word.
+- `engine.test.ts`, 2a:
+  - › "a confident reschedule with nothing to move gives way to a booking hint, and the pick books via wf:recall".
+    This is the night's shape: two turns, with a scripted classifier that answers `reschedule`/`high` both times. It
+    books via `wf:recall`, with `visit_booked`;
+  - › "with an upcoming visit in the mirror, reschedule stands";
+  - › "with no hint, reschedule stands";
+  - › "with only a non-booking hint, reschedule stands".
+- `complete.test.ts` (the order) and `engine.test.ts` (rule 6 end to end), 2b:
+  - › "an ordinal or a number follows the order the reply lists". This is moment 2's shape: code order [11:00, 3:00,
+    10:00], and a reply listing 10:00, 11:00 and 3:00 word for word.
+    - "The first one works" books 10:00;
+    - "the second one" books 11:00;
+    - "the last one" books 3:00;
+    - "11 am" books 11:00;
+    - "la primera" behaves as "the first one".
+  - › "a reply missing a label books nothing in code, the turn stays in the offer's scenario, and the time still
+    picks";
+  - › "the code's own offers text keeps the code's order".
+- **The review's plants:** 2a's upcoming-visit check removed, and 2b's shown order ignored. The reviewer holds one
+  more back (std's cap of 3).
+
+**File map** (at FD-69's merge; re-find each with `grep -n`):
+- `assistant/engine.ts`:
+  - `SCREENING_GIVES_WAY` (about L81), and the placement where a pick gives way (about L919-926);
+  - `hintsFor` (about L944) and `pickHint` (about L964);
+  - `completeInCode` (about L662).
+- `assistant/policy.ts`: `place` (about L106). Rule 3 places a confident pick before any hint.
+- `assistant/complete.ts`: `pickFromOptions` (about L59; its ordinals about L98-107).
+- `crm/queries.ts`: `nextVisitOf` (about L164).
+- `seed/atlanticSetup.ts`:
+  - `recall_reply` (about L127), which completes with `book_slot`;
+  - `reschedule` (about L157), which completes with `reschedule_visit`.
+- `workflows/hint.ts`, and `mocks/night/script.ts` (about L73, the night's reply).
+
+### FD-136 · An emergency with no time left is waitlisted and handed off; a refused completion goes back to the model
+
+**Risk:** std · **Depends on:** FD-135 (`assistant/engine.ts` again) · **Migration:** none
+
+**Task.** PM consult 49, ruling 9, from consultant consult 9's notes.
+- **(a) Spec §6.7's "none left" route is not built.** The spec reads: "none left → waitlist with emergency priority and
+  a Front Office handoff ("We want to get you seen as quickly as possible…")". This task builds what the spec says,
+  and decides nothing new.
+- **(b) Rule 6 hides a refused booking from the model.** `completeInCode` returns null when its `book_slot` is refused,
+  and that round's text goes out unchanged. In a routine scenario, nobody is then handed the patient.
+
+**Files.**
+- Modify:
+  - `assistant/engine.ts`;
+  - `assistant/texts.ts`: `HANDOFF_NOTES.no_time_left` and `NONE_LEFT`;
+  - tests: `assistant/engine.test.ts`, and any test that pins `HANDOFF_NOTES`' keys.
+- No action file changes. `find_slots` and `add_to_waitlist` stay as built.
+
+**Rules.**
+- **(a) None left, in the emergency scenario** (`emergency_broken_tooth`, the engine's `SCREENING_SCENARIO`).
+  - **When:** a `find_slots` whose input type is `emergency` answers ok with no options. A `find_slots` that fails is
+    not "none left": its error reaches the model, as today.
+  - **What the model sees.** The engine adds the hint `NONE_LEFT` to that tool result, word for word: "No emergency or
+    same-day time is left. Tell them we want to get them seen as quickly as possible, and that the front office will
+    call them."
+  - **Then, in code, once per turn:**
+    1. **`add_to_waitlist` with type `emergency`,** through `act`, as the model's calls go, so the catalog's rules
+       apply. The type sets the entry's `emergency` flag, which is the waitlist's emergency priority.
+       - Under `draft` it runs dry and joins the proposals, as rule 6's booking does.
+       - A patient who is not verified is refused by the catalog, and nothing is added. The refusal is traced, and
+         not shown to the model.
+    2. **A hand-off** to `front_office` at the scenario's priority, with no pause and no message, and the note
+       `HANDOFF_NOTES.no_time_left` word for word: "Emergency visit not booked: no emergency or same-day time was
+       left. Please call them to find a time." It runs at item 11's three points (after a blocked reply, a draft or
+       a sent reply), after the settled reply.
+  - **One code hand-off a turn.** If item 11's and this one would both run, only item 11's runs.
+  - **The two texts above are the PM's words.** The consultant may amend them before dispatch.
+- **(b) A refused completion goes back to the model.**
+  - When rule 6's `book_slot` in code is refused (`act` answers not ok), the turn never sends that round's text.
+  - The booking joins the turn's scratch as the loop writes any tool call:
+    - an assistant message with the round's text and a `book_slot` call with the picked `slot_id`;
+    - then its result, `{ ok: false, error, hint }`.
+  - The loop takes one more model round. When the tool rounds are used up, that round is the final one, without
+    tools.
+  - The model then follows `NOT_BOOKABLE`'s hint (it hands off) or the conflict text (it offers another time).
+  - **Unchanged:**
+    - rule 6 tries once per identity tier (`completionTriedAs`);
+    - F2: a completion the catalog does not allow is not tried, and nothing is shown;
+    - item 11's hand-off in code.
+  - Consult 49's note (c), a code hand-off in routine scenarios, is the user's product choice, recommended "not now".
+    This task does not build it.
+
+**Acceptance tests** (`engine.test.ts`). Real database, FD-10's Dentrix module in-process, a scripted classifier and
+model, and invented names. In (a)'s cases, Dentrix has no emergency or same-day time left.
+- › "an emergency with no time left is waitlisted at emergency priority and handed to the front office, once". A
+  verified patient gets:
+  - one `add_to_waitlist` with type `emergency`, whose mock entry has `emergency: true`;
+  - one hand-off to `front_office` at `high`, with `HANDOFF_NOTES.no_time_left` as a literal and no pause;
+  - the model's reply, after the model saw `NONE_LEFT` as a literal.
+- › "an unverified patient with no time left is handed off, and nothing is waitlisted".
+- › "outside the emergency scenario, a find_slots with no options changes nothing".
+- › "a refused completion reaches the model, and the refused round's text never goes out". A routine booking scenario,
+  a `NOT_BOOKABLE` refusal, and a model whose next round sees it and hands off.
+- › "a conflict on the completion reaches the model, which offers another time".
+- **The review's plants:** (a)'s waitlist call dropped, and (b)'s refused result withheld from the model (the old
+  `return null`). The reviewer holds one more back.
+
+**File map** (at FD-135's merge; re-find each with `grep -n`):
+- `assistant/engine.ts`:
+  - `completeInCode`;
+  - the tool loop's `find_slots` branch, where `offers` is set;
+  - `notBookableHandOff` and its three calls;
+  - `handOff`, and `act`, where `t.notBookable` is set.
+- `assistant/texts.ts`: `HANDOFF_NOTES`.
+- `actions/pms.ts`: `find_slots` (`{ options: [] }` when none) and `ADD_TO_WAITLIST` (about L528). Both are read only.
+- `actions/texts.ts`: `NOT_BOOKABLE` and `HINTS.conflict`.
+- `seed/atlanticSetup.ts`: `emergency_broken_tooth` (priority `high`).
+- Spec §6.7, "Emergency and same-day".
 
 ### FD-78 · Demo history generator: conversations, calls, workflows
 
@@ -15695,6 +15942,13 @@ export function lifecycle(db: Db, now: Date): LifecycleStageView[];
 **Added by PM consult 49** (`.agents/FD-104/brief.md`). FD-104 runs before FD-78: the route ships without `demo`.
 Each seeded workflow's stage (four are off the journey), the populations' date windows, the count words and the
 reserved key are the brief's rulings 3-7.
+
+**Added by PM consult 50** (`.agents/FD-104/review-brief.md`; approved 3 of 3).
+- **`active`** is `workflowCounts(db, wf).active_runs`. `CadenceLive` has no `active_runs`.
+- **Ruling 6's premise was stale.** `keyFor` builds `<kind>_<n>` (PM consult 28), so `lifecycle` in `RESERVED_KEYS`
+  records the route segment, and its store test is a guard. The route test proves that nothing shadows
+  `/api/workflows/lifecycle`.
+- **Recall and reactivation** read `members(…).length`, capped at 5000 (`MEMBERS_MAX`).
 
 ---
 
@@ -17852,3 +18106,28 @@ Cross-task facts found while writing the contracts above; each goes into the nam
 - FD-85 (PM consult 49): `/content` (FD-75) came before FD-85, so FD-85 gives it its `PHONE_TREATMENT` line.
 - FD-79, FD-80 (PM consult 49): `callStats.booked` counts staff-logged calls too (FD-103, `source = 'manual'`). A
   figure for the assistant's phone bookings filters `handled_by = 'agent'`.
+- FD-89 (PM consult 50), from FD-75's SEC review and re-review 1:
+  - **m2.** Request consent answers 500 when the featured patient, or their preferred channel, changed on a day the
+    item was already asked. The gate's key `consent:<item>:<day>` belongs to the first patient's conversation. Fix:
+    key it by patient too, and answer a refused prior decision with 409, never 500.
+  - **m3.** `recheck` can write a consent state onto an item whose patient changed during the read. Fix: guard
+    `recordConsent` on `featured_patient_id`, not on `version`.
+  - **m3's related note.** An approve refused as `consent_missing` leaves the stored state `on_file`. Only the screen
+    shows it.
+  - **The stale read.** `recheck` takes `requested` from the row it read before its await. A Request consent made
+    during the read is then overwritten with `needed`.
+  - **m4.** `consentOnFile` counts a document dated after today, and trusts the connector's patient filter. Fix:
+    count only `created_on` up to the practice's today, and with `patient_id` equal to the asked patient.
+  - **m6.** The content check's known limits:
+    - outcome promises;
+    - look-alike digits;
+    - "Soy un ser humano";
+    - names under 3 letters.
+  - **m8.** The decline note's `max(200)` runs before its trim.
+  - **m10.** The mock can date a photo consent before a new patient's record.
+  - **n1.** `consent.test.ts`'s race cleanup does not await the held send. Fix: `async () => { release(); await
+    firstRequest.catch(() => {}); }`.
+  - **n2.** After a crash, the boot reconcile makes a `reserved` request stop counting toward the 30 days.
+- FD-89 (PM consult 50), from FD-69: holds made through the embed are stored as `source 'site'`, because `HoldRequest`
+  has no field for it. `/book?embed=1` should send one. Only the stored label is affected: both paths carry the
+  forwarded UTM.
