@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M6: FD-132 and FD-129 · manual next, on consult 46's briefs; M5: FD-67, FD-70 Part 2 (SEC); M3a and M4 close on FD-129 · manual
-next: consult 46 → dispatch FD-129 · manual and FD-132; FD-67 and FD-70 Part 2 → their SEC reviews
+next: consult 46 → dispatch FD-129 · manual and FD-132; FD-70's SEC review → fixes (≤2) → close; FD-67 Part 2 → its SEC review
 tests: server 2423/2426 (3 todo) · e2e 20/20 · web 688/688 (2026-11-13, full gate 69)
-updated: 2026-11-13 11:24 +04
+updated: 2026-11-13 11:30 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -28,14 +28,16 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 its review.
 - **Main is green: full gate 69 passed at 11:23** on `83d4f87`, FD-129's close, whose code tree main `9704e00` has
   (server 2423 passed | 3 todo, tests 20, web 688; 5 min 54 s). It holds consult 44's seam `117ef3e`.
-- **In flight** (7 slots, at most 5 building agents, with a load gate: FD-67 Part 2, FD-70 Part 2, PM consult 46):
+- **In flight** (7 slots, at most 5 building agents, with a load gate: FD-67 Part 2, FD-70's SEC review, PM consult
+  46):
   - **FD-67** and **FD-70** (M5, SEC, two parts each; gp · opus · high; worktrees `fd-67` and `fd-70` from the seam
     `117ef3e`). FD-67: Part 1 `2612bfc` (11:22, 11 commits, `report-part1.md`; targeted server 643/643; 373K tokens,
     63 min). Part 2 from 11:23, fresh `a066166afbc094c4a` (`part2-brief.md`, `{{P1}}` and its notes filled; rig 3967,
     4967, 5967, free at 11:23) → `report.md`. FD-70: Part 1 `43a92ba` (11:07, 12 commits, `report-part1.md`; server
-    1316 passed | 3 todo; 362K context). Part 2 from 11:08, fresh `aa20c1c5b6953732e` (`part2-brief.md`, `{{P1}}` and
-    its notes filled; rig 3970, 4970, 5970, free at 11:08) → `report.md`. Then each: the SEC review (5 plants, 1 held
-    out, no app), fixes (≤2) and the close, by consult 44's table. At FD-70's close, if FD-67 merged first, swap the
+    1316 passed | 3 todo; 362K context). Part 2 `e066254` (11:29, 2 commits; web 54 passed in 9 files; 329K tokens,
+    21 min; `report.md`). Main merged in at `b6366d6` (11:30; main had moved under `docs/demo-1.md`). SEC review from
+    11:30 by `a5d81327b862e12b8` (`review-brief.md` → `review.md`). Then each: the SEC review (5 plants, 1 held out,
+    no app), fixes (≤2) and the close, by consult 44's table. At FD-70's close, if FD-67 merged first, swap the
     Growth lines in `nav.test.ts` (ruling 9).
   - **PM consult 46** from 11:01 (gp · opus · max, `a8722eca67e824f85`; trigger: consult 45, ruling 11;
     `.agents/PM/consult-46-brief.md`) → FD-129 · manual's brief (with consult 8's 2-request session) and FD-132's (m1
@@ -188,7 +190,7 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-67 | Hosted website: pages, sections, public rendering, chat bubble | active | 2026-11-13 10:19 | |
 | FD-68 | Website editor with AI rewrite | todo | | |
 | FD-69 | Online booking (10-minute hold, reply YES), forms, embed, live-chat triggers | todo | | |
-| FD-70 | Mock review platforms; reputation feed with drafted replies | active | 2026-11-13 10:19 | |
+| FD-70 | Mock review platforms; reputation feed with drafted replies | review | 2026-11-13 10:19 | |
 | FD-71 | Review requests (no gating) and platforms | todo | | |
 | FD-72 | Campaigns: SMS view and live chat | todo | | |
 | FD-73 | Mock ads; paid ads, speed-to-lead and attribution | todo | | |
