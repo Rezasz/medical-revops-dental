@@ -63,7 +63,7 @@ export function voiceChannel(deps: Pick<AppDeps, 'channels'>): { integrationId: 
 // ───────────── incoming ─────────────
 
 /** The thread's highest message, event and turn ids now: the call's transcript, hand-offs and actions come after them. */
-function floors(db: Db, conversationId: number): { message: number; event: number; turn: number } {
+export function floors(db: Db, conversationId: number): { message: number; event: number; turn: number } {
   const max = (table: string): number => db.prepare(`SELECT COALESCE(MAX(id), 0) FROM ${table} WHERE conversation_id = ?`).pluck().get(conversationId) as number;
   return { message: max('conversation_messages'), event: max('conversation_events'), turn: max('assistant_turns') };
 }

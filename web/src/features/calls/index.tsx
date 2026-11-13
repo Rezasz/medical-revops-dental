@@ -1,5 +1,5 @@
 import type { CallDetail as CallDetailData, CallFilter, CallListItem, CallStats, PracticeProfile } from '@contracts';
-import { ChevronLeft, ChevronRight, Phone } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Phone, PhoneIncoming } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { navigate, useSearch } from '../../app/router';
 import { navRoleOf } from '../../app/nav';
@@ -8,7 +8,7 @@ import { api } from '../../lib/api';
 import { practiceToday } from '../../lib/format';
 import { INBOX_SPLIT_QUERY, DESK_SPLIT_QUERY, useMediaQuery } from '../../lib/useMediaQuery';
 import { usePolling } from '../../lib/usePolling';
-import { Empty, Notice, Segmented, Sheet, Spinner } from '../../ui';
+import { Button, Empty, Notice, Segmented, Sheet, Spinner } from '../../ui';
 import { inboxReadOnly } from '../inbox/model';
 import { TweenText } from '../today/useTween';
 import { callsClient, type CallsClient } from './api';
@@ -17,6 +17,8 @@ import { CallDetail } from './CallDetail';
 import { CallList } from './CallList';
 import { CallSheet } from './CallSheet';
 import { CoverageControl, type VoiceState } from './CoverageControl';
+import { LogCallDialog } from './LogCallDialog';
+import { LOG_CALL_LABELS } from './logCall-model';
 import { callName, dayLabel, isLive, openByHour, refreshMs, stepDay, tileTexts, type TileText } from './model';
 import './calls.css';
 
@@ -154,6 +156,8 @@ export function CallsPage({ client = callsClient }: { client?: CallsClient }) {
   const { me } = useSession();
   const admin = me !== null && navRoleOf(me.user) === 'admin';
   const canText = me !== null && !inboxReadOnly(me.user);
+  // The owner never writes to the desk's record, as in the inbox: the button is not shown.
+  const canLog = canText;
   const desk = useMediaQuery(DESK_SPLIT_QUERY);
   const phone = !useMediaQuery(INBOX_SPLIT_QUERY);
   const search = useSearch();
@@ -166,6 +170,7 @@ export function CallsPage({ client = callsClient }: { client?: CallsClient }) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [dialog, setDialog] = useState<CallDetailData | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [logging, setLogging] = useState(false);
 
   // The day's first page: every 3 s while a call on it is live, else every 30 s while the tab is visible, and on focus.
   const first = useRef<CallListItem[]>([]);
@@ -247,17 +252,24 @@ export function CallsPage({ client = callsClient }: { client?: CallsClient }) {
           </h1>
           <p className="calls-sub">The voice agent picks up with the same scenarios and guardrails as chat. Hand-offs ring the right team.</p>
         </div>
-        {voiceState && (
-          <CoverageControl
-            voice={voiceState}
-            admin={admin}
-            client={client}
-            onSaved={(n) => {
-              setVoice(n);
-              void refreshVoice();
-            }}
-          />
-        )}
+        <div className="calls-head__actions">
+          {canLog && (
+            <Button variant="secondary" onClick={() => setLogging(true)}>
+              <PhoneIncoming size={16} aria-hidden /> {LOG_CALL_LABELS.open}
+            </Button>
+          )}
+          {voiceState && (
+            <CoverageControl
+              voice={voiceState}
+              admin={admin}
+              client={client}
+              onSaved={(n) => {
+                setVoice(n);
+                void refreshVoice();
+              }}
+            />
+          )}
+        </div>
       </header>
 
       {error && data !== null && <Notice tone="warn">Calls could not refresh. Showing the last answer.</Notice>}
@@ -307,6 +319,16 @@ export function CallsPage({ client = callsClient }: { client?: CallsClient }) {
         </Sheet>
       )}
       {dialog && <CallBackDialog target={{ call_id: dialog.id }} handoffTeam={dialog.handoff_team} client={client} onClose={() => setDialog(null)} onBooked={onBooked} />}
+      {logging && (
+        <LogCallDialog
+          client={client}
+          onClose={() => setLogging(false)}
+          onLogged={() => {
+            setToast(LOG_CALL_LABELS.logged);
+            void refresh();
+          }}
+        />
+      )}
       {toast && <BookedToast onClose={() => setToast(null)}>{toast}</BookedToast>}
     </div>
   );

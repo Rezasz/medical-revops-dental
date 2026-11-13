@@ -89,6 +89,7 @@ export const AUDIT_ACTIONS = {
   'review.platform_connect': ['platform'], // target platform:<key> (FD-71)
   'review.platform_disconnect': ['platform'], // target platform:<key> (FD-71)
   'review_request.links': ['count', 'rotate'], // target workflow:review_requests; the saved link settings, counts only (FD-71)
+  'call.log': ['call'], // target call:<id>; a hand-logged staff call, never its note (FD-103)
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

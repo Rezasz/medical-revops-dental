@@ -12,12 +12,13 @@ import { CallbackError } from '../callbacks/book.js';
 import { CALL_FILTERS, type VoiceAgentSettings, type VoiceReadiness } from '../contracts.js';
 import { getCrmPatient } from '../crm/read.js';
 import type { AppDeps } from '../deps.js';
-import { intParam, requireAdmin, requireUser, sendError } from '../http.js';
+import { intParam, requireAdmin, requireStaffMember, requireUser, sendError } from '../http.js';
 import { now as clockNow, nowMs, realNowMs } from '../lib/clock.js';
 import { isOpenAt } from '../practice/hours.js';
 import { getPracticeProfile } from '../practice/profile.js';
 import { agentAnswers, getVoiceSettings, greetingProblem, saveVoiceSettings, VOICE_SETTINGS_KEY, voiceReadiness, voiceSettingsSchema } from './coverage.js';
 import { callbackSlots, staffCallback, StaffCallbackError } from './callback.js';
+import { logManualCall, ManualCallError, manualCallSchema } from './manual.js';
 import { callDetail, callStats, listCalls, practiceDay } from './read.js';
 
 /** One `call.view` per reader and call in this much real time. */
@@ -129,6 +130,24 @@ export async function callRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
         return sendError(reply, err.code === 'not_found' ? 404 : 400, err.code);
       }
       if (err instanceof CallbackError && err.code === 'callback_exists') return sendError(reply, 409, 'callback_exists');
+      throw err;
+    }
+  });
+
+  // The owner has no staff row to log a call as, so 403 (as the inbox's writes). The note is never audited or logged.
+  app.post('/api/calls/manual', { preHandler: requireStaffMember }, async (req, reply) => {
+    const body = manualCallSchema.safeParse(req.body);
+    if (!body.success) return invalid(reply, body.error);
+    // The guard above answered an owner already; this only narrows the type, and is never the check.
+    if (req.user?.kind !== 'staff') throw new Error('requireStaffMember did not hold');
+    try {
+      const { call, created } = logManualCall(deps, body.data, { kind: 'staff', id: req.user.staff_id });
+      // A retry answers the call as stored: it is not a second entry.
+      if (created) recordAudit(db, { actor: auditActorOf(req.user), action: 'call.log', target: { kind: 'call', id: call.id }, detail: { call: call.id } });
+      deps.log.info({ call_id: call.id, conversation_id: call.conversation_id, outcome: call.outcome, status: created ? 'created' : 'existing' }, 'call logged');
+      return { call };
+    } catch (err) {
+      if (err instanceof ManualCallError) return sendError(reply, err.code === 'not_found' ? 404 : 400, err.code);
       throw err;
     }
   });

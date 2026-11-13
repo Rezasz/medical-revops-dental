@@ -1,4 +1,4 @@
-import { PhoneCall } from 'lucide-react';
+import { PhoneCall, PhoneIncoming } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from '../../app/router';
 import { clockTime, practiceToday, shortDate } from '../../lib/format';
@@ -6,7 +6,9 @@ import { Button, Tag } from '../../ui';
 import { SectionCard, useSection } from '../patients/sections/Section';
 import { callsClient } from './api';
 import { BookedToast, CallBackDialog } from './CallBackDialog';
+import { LogCallDialog } from './LogCallDialog';
 import './calls.css';
+import { LOG_CALL_LABELS } from './logCall-model';
 import { outcomeLabel, outcomeTone, rowMeta } from './model';
 
 /** At most this many rows; the rest are on the Calls page. */
@@ -64,15 +66,24 @@ export function PatientCalls({ patientId }: { patientId: string }) {
 
 const practiceDay = (iso: string): string => practiceToday(new Date(iso));
 
-/** The patient panel's **Call back**: the dialog for this patient, a toast when it is booked. Off with no number on file. */
-export function PatientCallBack({ patient }: { patient: { id: string; phone: string | null } }) {
+/**
+ * The patient panel's **Call back** and **Log a call**, each a dialog for this patient, a toast when done. Both are off with
+ * no number on file: a booked call back needs one, and a logged call sits on the patient's voice thread. Staff only (the
+ * panel's actions are).
+ */
+export function PatientCallBack({ patient }: { patient: { id: string; phone: string | null; first_name: string; last_name: string } }) {
   const [open, setOpen] = useState(false);
+  const [logging, setLogging] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   return (
     <>
       <Button small variant="secondary" disabled={patient.phone === null} title={patient.phone === null ? 'No phone number on file' : undefined} onClick={() => setOpen(true)}>
         <PhoneCall size={14} aria-hidden /> Call back
       </Button>
+      <Button small variant="secondary" disabled={patient.phone === null} title={patient.phone === null ? 'No phone number on file' : undefined} onClick={() => setLogging(true)}>
+        <PhoneIncoming size={14} aria-hidden /> {LOG_CALL_LABELS.open}
+      </Button>
+      {logging && <LogCallDialog patient={{ id: patient.id, name: `${patient.first_name} ${patient.last_name}` }} onClose={() => setLogging(false)} onLogged={() => setToast(LOG_CALL_LABELS.logged)} />}
       {open && <CallBackDialog target={{ patient_id: patient.id }} onClose={() => setOpen(false)} onBooked={setToast} />}
       {toast && <BookedToast onClose={() => setToast(null)}>{toast}</BookedToast>}
     </>

@@ -122,6 +122,7 @@ export const STAFF_MEMBER_ONLY: readonly ApiRoute[] = [
   'POST /api/reviews/:id/dismiss',
   'POST /api/reviews/:id/suggestions',
   'POST /api/reviews/:id/follow-up',
+  'POST /api/calls/manual',
 ];
 
 /** Any signed-in user: the owner and staff of either role. */

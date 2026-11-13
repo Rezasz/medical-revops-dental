@@ -13,6 +13,10 @@ export type CallDirection = 'inbound' | 'outbound';
 export const CALL_OUTCOMES = ['booked', 'rescheduled', 'new_patient_booked', 'handed_off', 'urgent_handoff', 'voicemail', 'missed', 'no_answer', 'answered'] as const;
 export type CallOutcome = (typeof CALL_OUTCOMES)[number];
 
+/** What a hand-logged call can end as (FD-103): a subset of CALL_OUTCOMES. */
+export const MANUAL_CALL_OUTCOMES = ['booked', 'rescheduled', 'answered', 'voicemail', 'no_answer'] as const;
+export type ManualCallOutcome = (typeof MANUAL_CALL_OUTCOMES)[number];
+
 export const VOICE_COVERAGES = ['off', 'after_hours', 'overflow', 'after_hours_overflow', 'always'] as const;
 export type VoiceCoverage = (typeof VOICE_COVERAGES)[number];
 
@@ -92,6 +96,21 @@ export interface CallStats {
   by_hour: number[];
 }
 
+/**
+ * A call staff took or made on the practice's own phones, logged by hand (FD-103). `started_at` is within the last 7 days
+ * and the call has ended by now; `duration_min` is 1–120; `note` is 0–500 characters; `client_ref` is a UUID that makes a
+ * retry the same call.
+ */
+export interface ManualCallInput {
+  patient_id: string;
+  direction: CallDirection;
+  started_at: IsoTime;
+  duration_min: number;
+  outcome: ManualCallOutcome;
+  note: string;
+  client_ref: string;
+}
+
 export interface CallsApi {
   'GET /api/calls': {
     query: { filter?: CallFilter; day?: LocalDate; patient_id?: string; before?: string; limit?: string /* 1–100, 50 */ };
@@ -105,6 +124,12 @@ export interface CallsApi {
   'GET /api/calls/callback-slots': { query: { team_key: string }; res: { asap: IsoTime; slots: { at: IsoTime; label: string }[] } };
   /** Exactly one of call_id and patient_id. Books a staff callback (FD-32's bookCallback); audited `call.callback`. */
   'POST /api/calls/callback': { body: { call_id?: number; patient_id?: string; team_key: string; at: IsoTime | 'asap' }; res: { callback: CallbackView } };
+  /**
+   * Staff only (the owner gets 403). Logs a hand-kept staff call on the patient's voice thread, with no transcript; audited
+   * `call.log`. 404 `not_found` (no such patient), 400 `no_phone`, 400 `invalid_time`, 400 `invalid_request`. A repeated
+   * `client_ref` answers the call as first stored.
+   */
+  'POST /api/calls/manual': { body: ManualCallInput; res: { call: CallListItem } };
 }
 
 export const CALLS_ROUTES = [
@@ -114,4 +139,5 @@ export const CALLS_ROUTES = [
   'PUT /api/voice/settings',
   'GET /api/calls/callback-slots',
   'POST /api/calls/callback',
+  'POST /api/calls/manual',
 ] as const satisfies readonly (keyof CallsApi)[];

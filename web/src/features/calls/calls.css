@@ -913,3 +913,100 @@ button.calls-pill-btn {
     transform: scaleY(0.7);
   }
 }
+
+/* ───────── Log a call (plan FD-103) ───────── */
+
+.calls-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.calls-log {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.calls-log__picked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.calls-log__search {
+  position: relative;
+}
+.calls-log__search svg {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.calls-log__search input {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px 0 34px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  outline: none;
+}
+.calls-log__search input::placeholder {
+  color: var(--muted);
+}
+.calls-log__search input:focus {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+.calls-log__results {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.calls-log__result {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.calls-log__results li + li .calls-log__result {
+  border-top: 1px solid var(--border);
+}
+.calls-log__result:hover,
+.calls-log__result:focus-visible {
+  background: var(--surface-2);
+}
+.calls-log__when {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.calls-log__when legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+.calls-log__when > .field:last-of-type,
+.calls-log__wide {
+  grid-column: 1 / -1;
+}

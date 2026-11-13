@@ -84,6 +84,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'review.platform_connect': 'Connected a review platform',
   'review.platform_disconnect': 'Disconnected a review platform',
   'review_request.links': 'Changed the review-request link',
+  'call.log': 'Logged a call',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */
