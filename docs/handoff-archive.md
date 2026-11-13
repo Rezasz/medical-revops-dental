@@ -153,6 +153,44 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-13 22:04 (from HANDOFF: FD-78's Parts 1-4 history, and PM consult 55's decision line)
+- **FD-78, Parts 1-4** (the in-flight bullet's history, as it stood at 22:04): **FD-78** (M7, std; `task/fd-78` in
+  `fd-78`; `.agents/FD-78/brief.md`, five parts, each a fresh implementer · sonnet · high): the demo history
+  generator. Part 1 done (`04d3b00`, `report-part1.md`); main merged as `cbaf998`. Part 2 done at `51ac039` (2
+  commits, 16 files, +2281/-11, all in `demo/history/`; `report-part2.md`): the four planners, pure. For the review:
+  its tests were written after the planners (red shown on stub planners); types widened (`open`, a hand-off's
+  `priority`, three booking fields; plan rows for the PM); callbacks planned in `episodes.ts`; volumes measured on
+  invented data only. Main merged as `499aa74` (`.env.example` kept both sides; offline install; typecheck green;
+  `deploy.test.ts` 8/8; `engine.test.ts` red only at the known title: `part3-merge-typecheck.log`). Part 3 done at
+  `df8366d` (1 commit, 13 files, +1462/-3; `report-part3.md`): the writer (one transaction a day, flagged, resumable,
+  nothing sent), `demoNotice`, the `assistantBookings` helper fix (`engine.test.ts` 122/122), and the bounds run on
+  the Atlantic mirror: 31 292 rows (bound 60 000), 14.1 s (bound 30 s); the slowest day 415 ms against 400 ms in 1 of
+  2 runs; recall booked 4.5 % against the plan's 18 %; 1 221 threads against about 1,900. PM consult 56 ruled at
+  21:34: the 400 ms bound stays (a one-run spike is only reported; a day over in both of Part 5's runs is a minor for
+  FD-89); recall sends follow the supply, as Part 5's item 0, server-side and before the web (about 3 recall sends a
+  weekday on Atlantic instead of 12, so the 18 % share holds); the thread count needs no change (it sizes the row
+  bound). For the review: the rig in `server/test/history-rig.ts`, three contract types pulled forward from Part 4,
+  and `context.ts`' `demo = 0` filter for an identical resume. Main merged as `7363f61` (the audit contract and
+  labels conflicted, both sides appending: both kept, main's first; typecheck, audit and deploy tests green:
+  `part4-merge-typecheck.log`). Part 4 done at `c5763e9` (1 commit, 26 files, +692/-29; `report-part4.md`): the
+  history routes (POST staff admins only, 202 or 409), the night's `history_running`, first boot after the first full
+  sync, the CLI (`pnpm demo:history`), Today's and the lifecycle notice, README's rows, FD-139's m3. PM consult 56
+  (21:53): Today's `history_notice` accepted as built (plan row 14), since `TodayExtras.demo` is the demo clock; boot
+  resumes an `interrupted` history from `done_through` and leaves a `failed` one for an admin, as Part 5's item 0b
+  (plan row 15); Part 4's smaller points go to FD-78's review. Main merged as `f773158` (FD-142's and FD-144's
+  squashes, no shared file); its check passed at 21:53 (offline install, typecheck, web 70/70, deploy and surfaces
+  12/12: `part5-merge-typecheck.log`). **Part 5 from 21:54** (item 0, the recall sends; item 0b, boot resumes an
+  interrupted history; the web; the bounds run twice; shots on ports 3978, 4978, 5978; `part5-notes.md`) →
+  `report-part5.md`. Before each later part: merge main (offline install), typecheck under the lock. Its
+  `.env.example` keys at its second close. Part 5's notes: `part5-notes.md` (item 0, the recall sends, then the
+  bounds run twice; the SMS view's demo note in `SmsTab`; PM consult 56). Review brief from a PM consult after Part
+  5. History: archive, "Moved 2026-11-13 19:55".
+- 2026-11-13 20:55 · PM consult 55 (`.agents/PM/consult-55.md`): FD-73's ads keys step (`3736d3b`) and SEC review
+  (the app's clock ahead of the mocks' is a minor, the mocks ahead is blocking; several texts to one number under
+  rule 7 is a minor; its ads staff test to a round or FD-144); FD-142, the guarantee follow-ups, now; no M7 task
+  before FD-78's close; FD-137's minors closed; FD-143 (PUBLIC_URL pinned, compose hardening) and FD-144 after
+  FD-73's close; FD-78's widened types; plan rows 1-7.
+
 ## Moved 2026-11-13 21:30 (from HANDOFF: FD-142's close, `41be67f` at 21:29, full gate 93; and two decision lines on finished work)
 - **FD-142** (std chore; `task/fd-142` in `fd-142` from `cc71f87`; `.agents/FD-142/brief.md`, PM consult 55): the
   guarantee key's follow-ups, FD-138's review m1 (the Spanish `garantizo`), m3 ("100 % guaranteed", "money-back
