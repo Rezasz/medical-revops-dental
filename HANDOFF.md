@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M6: FD-132 (SEC); M3a and M4: FD-129 · manual on the real model; M5: FD-67's and FD-70's SEC reviews
-next: FD-70 fix 1 → re-review 1 → close; FD-129 · manual → consult 47 → M3a, M4 close; FD-132 → SEC review → close → M6 gate; FD-67's review → fixes (≤2) → close
+next: consult 47's early ruling → FD-67 fix 1 → re-review 1; FD-70 fix 1 → re-review 1; closes; FD-129 · manual → its judge → M3a, M4 close; FD-132 → SEC review → close → M6 gate
 tests: server 2423/2426 (3 todo) · e2e 20/20 · web 688/688 (2026-11-13, full gate 69)
-updated: 2026-11-13 11:50 +04
+updated: 2026-11-13 11:56 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -28,17 +28,18 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 its review.
 - **Main is green: full gate 69 passed at 11:23** on `83d4f87`, FD-129's close, whose code tree main `9704e00` has
   (server 2423 passed | 3 todo, tests 20, web 688; 5 min 54 s). It holds consult 44's seam `117ef3e`.
-- **In flight** (7 slots, at most 5 building agents, with a load gate: FD-67's and FD-70's SEC reviews, FD-129 ·
-  manual, FD-132):
-  - **FD-67** and **FD-70** (M5, SEC; gp · opus · high; worktrees `fd-67` and `fd-70` from the seam `117ef3e`;
-    reports `report-part1.md` and `report.md`). FD-67: Parts 1 and 2 `2612bfc` (11:22) and `a9ec9c8` (11:35); no
-    merge, as main has not moved under its files; SEC review from 11:36 by `a1791fb24f74321c5` → `review.md`. FD-70:
-    Parts 1 and 2 `43a92ba` (11:07) and `e066254` (11:29); main merged in at `b6366d6` (11:30; `docs/demo-1.md`); SEC
-    review 1 by `a5d81327b862e12b8`: CHANGES REQUIRED at 11:48 (`review.md`; F1, the public check misses phrases
-    after a quote, multi-word plurals and spaced staff names; F2, the post claim mixes the clocks; both with ready
-    tests; plants 5 of 5). Fix 1 of 2 from 11:50, fresh `a4201df44d67de237` (`fix-1-brief.md` → `fix-1-report.md`);
-    re-review 1 resumes the reviewer (345K). Then each: fixes (≤2) and the close, by consult 44's table. At FD-70's
-    close, if FD-67 merged first, swap the Growth lines in `nav.test.ts` (ruling 9).
+- **In flight** (7 slots, at most 5 building agents, with a load gate: FD-67's and FD-70's fix rounds, FD-129 ·
+  manual, FD-132, PM consult 47):
+  - **FD-67** (M5, SEC; gp · opus · high; `fd-67` from the seam `117ef3e`; no merge needed): Parts 1 and 2 `2612bfc`
+    and `a9ec9c8`. Review 1 by `a1791fb24f74321c5`: CHANGES REQUIRED at 11:54 (`review.md`: B1-B3, test and plant
+    gaps; m1 and m3 to consult 47). Fix 1 of 2 from 11:56 by `a0e7980b03791720b` (`fix-1-brief.md` →
+    `fix-1-report.md`), joined by message by any change in consult 47's early ruling. Then re-review 1 resumes the
+    reviewer (328K), fixes (≤2) and the close by consult 44's table.
+  - **FD-70** (M5, SEC; `fd-70` from the seam; main merged in at `b6366d6`): Parts 1 and 2 `43a92ba` and `e066254`.
+    Review 1 by `a5d81327b862e12b8`: CHANGES REQUIRED at 11:48 (`review.md`: F1, the public check; F2, the post
+    claim's clocks). Fix 1 of 2 from 11:50 by `a4201df44d67de237` (`fix-1-brief.md` → `fix-1-report.md`). Then
+    re-review 1 resumes the reviewer (345K), and the close. If FD-67 merged first, the close swaps the Growth lines
+    in `nav.test.ts` (consult 44, ruling 9).
   - **FD-129 · manual** (M3a, M4; gp · opus · high; detached `fd129-manual` at `4c0198e`, which holds `9704e00`;
     ports 3929 and 4929, free at 11:46): from 11:46 by `ad943d8a6a1d71ba2` (`manual-brief.md` → `manual-report.md`,
     which the orchestrator saves). Real model within FD-36's ratified budgets, 120 (Part A) and 250 (Part B), through
@@ -47,11 +48,10 @@ its review.
     `a0f973ef19afc3707` (`brief.md` → `report.md`, saved by the orchestrator). Then the SEC review
     (`review-brief.md`: 4 plants, 1 held out, no app), fixes (≤2), the close (merge main, full gate, squash), then
     M6's milestone gate.
-  - **Consult 47** (gp · opus · max): always at the manual's hand-back; earlier at the first of consult 46's ruling
-    12 triggers (`.agents/PM/consult-46.md` §2: a question, out-of-brief verdict or round 2; FD-132's re-review 2 not
-    APPROVED, which goes to the consultant first; the 20th merge, FD-129 being the 17th; a usage-limit message; an
-    unexplained red gate; the queue short). At a usage-limit message, hold the M5 next stages, then FD-132's, and the
-    manual and consult 47 last.
+  - **PM consult 47** from 11:56 (gp · opus · max, `a66c6e3ad88daea3c`; `.agents/PM/consult-47-brief.md`; triggers:
+    FD-67's m1 and m3, and the queue short): `consult-47-early.md` first (FD-67's m1 and m3, with any change for fix
+    1), then the minors' routes, the briefs for FD-68, FD-69, FD-71 and FD-75, the manual's judge, and the next
+    trigger. At a usage-limit message, hold the M5 next stages, then FD-132's, and the manual and the consults last.
   - Watchdog `bcfmh5aah` (07:28, cap 5 h: restart at 12:28): `bash .agents/watchdog.sh` wakes on a 45-minute stall of
     a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
@@ -196,7 +196,7 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-64 | Voice triage and call records | done | 2026-11-13 04:50 | 2026-11-13 07:37 |
 | FD-65 | Calls page and mobile call sheet | done | 2026-11-13 07:51 | 2026-11-13 08:57 |
 | FD-66 | Recall call steps through the voice provider | done | 2026-11-13 07:51 | 2026-11-13 09:14 |
-| FD-67 | Hosted website: pages, sections, public rendering, chat bubble | review | 2026-11-13 10:19 | |
+| FD-67 | Hosted website: pages, sections, public rendering, chat bubble | fix | 2026-11-13 10:19 | |
 | FD-68 | Website editor with AI rewrite | todo | | |
 | FD-69 | Online booking (10-minute hold, reply YES), forms, embed, live-chat triggers | todo | | |
 | FD-70 | Mock review platforms; reputation feed with drafted replies | fix | 2026-11-13 10:19 | |
