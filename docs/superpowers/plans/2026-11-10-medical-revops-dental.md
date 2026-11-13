@@ -8191,6 +8191,9 @@ export const RECALL_SEED: WorkflowSeed;                   // key 'recall', patte
 
 **Risk:** std · **Depends on:** FD-45, FD-47 · **Migration:** none (the night's state is the settings key `demo_night`)
 
+**Amended 2026-11-13 (PM consult 38).** Its night with the real model runs in FD-36's manual stage, once, on a fresh
+install (`.agents/FD-36/manual-brief.md`).
+
 **Task.** "Play the night" (spec §6.2 mock systems table; §11 "Demo moments", Demo 2; §11.1 "Demo history": without an
 LLM key it is disabled with a clear message and never faked with a scripted model). An admin presses one button.
 Demo time then runs from closing to 07:00 the next open day, in 15-minute steps. At each step:
@@ -10240,6 +10243,10 @@ tools and messages it is offered, never by call index; invented names).
 `ProposalCard.tsx`, and a second edit in `model.ts`: `greetingText` returns the plan's greeting. The proposal card
 follows the prose and its note, before the tools line, as the design's mobile/05 shows.
 
+**Amended 2026-11-13 (PM consult 38).** Its files gain two lines of FD-59's `ask/tools.test.ts` (the pinned tool
+list, and its title) and the filter on FD-54's `exceptions/engine.test.ts` L239, which skips checks with `live`: the
+orchestrator's rulings of 03:29 and 03:39, which PM consult 38 confirmed.
+
 **Risk:** SEC · **Depends on:** FD-59, FD-121 (the fill's rules; PM consult 31), FD-126 (the web's clock; PM consult 36) · **Migration:** `026_assistant_proposals.sql`
 
 > About 15 KB, over the 12 KB guide: a security-critical task whose review must see the token, the single use, the
@@ -10429,11 +10436,19 @@ Its contract is its brief, `.agents/FD-127/brief.md`, as FD-123 to FD-126's are.
 conversation as a 440 px right-side panel, headed by the eyebrow "TAKES ACTIONS · ASKS FIRST" and "AI Assistant". The
 panel is not modal: it renders inside `#root` under sheets, Escape closes it only from inside, ⌘K focuses its input,
 and a cite opens the record beside it while the panel stays. Below 1024 px nothing changes. The rules live in
-`panel-model.ts`, tested in node. FD-62 waits for its merge.
+`panel-model.ts`, tested in node. FD-62 waits for its merge. As built (PM consult 38): focus returns to the opener
+after every restoring close, and an opener that is `document.body`, absent or disconnected counts as none, so focus
+goes to the sidebar field. The slide is a 180 ms `transform` keyframe animation, with none under reduced motion.
 
 ### FD-62 · Demo 2 flows end to end; milestone gate
 
 **Risk:** std · **Depends on:** FD-48, FD-49, FD-50, FD-52, FD-55, FD-56, FD-60, FD-61, FD-120 · **Migration:** none
+
+**Amended 2026-11-13 (PM consult 38).**
+- The runbook's night starts on a Monday to Thursday: Jump to 7:00, then +1 day as needed, then Play the night. A
+  night started on a Friday runs to Monday.
+- The manual run uses the LLM key, through FD-36's launcher, counter and key scan. The no-key steps go through the
+  stored provider switch, and `night_running` uses the stand-in.
 
 **Task.** Prove Demo 2 (spec §11 "Demo moments": after "Play the night", Today opens "Good morning, Benita — 3 items
 need you" — a crown financing question, a VA authorization, an unsigned note) on the composed app, prove the rest of M4
