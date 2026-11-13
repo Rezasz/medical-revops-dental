@@ -109,6 +109,9 @@ Then fill the blanks:
 Ports 3000 and 4100 must be free. If you change `PORT`, change `PUBLIC_URL` and `MOCKS_APP_WEBHOOK_BASE` with it. If you
 change `MOCKS_PORT`, change `MOCKS_URL` with it.
 
+Both processes listen on every address of the computer (`0.0.0.0`), because the block sets no `HOST` or `MOCKS_HOST`.
+The phone needs that to reach them over Wi-Fi (§6).
+
 ## 3. Start both processes
 
 Use two terminals, both in the repository's root. Start the mocks first:
@@ -131,8 +134,8 @@ it stops with `Invalid environment`, it names each variable that is missing or w
 
 Recall is on in an Atlantic install and outreach is not paused at first boot, so inside the send window the scheduler
 (a tick every 30 s, `TICK_INTERVAL_MS` in `workflows/scheduler.ts`) texts recall-due patients. Right after you sign in
-(§4), pause outreach: `POST /api/gate/outreach/pause` as an admin. The three moments are replies, so they still go out.
-Pick moment 1's patient (§7) from those whose simulator thread holds no recall text.
+as the owner (§4), press **Pause all outreach** on Today and confirm. The three moments are replies, so they still go
+out. Pick moment 1's patient (§7) from those whose simulator thread holds no recall text.
 
 Find your computer's address on the Wi-Fi, for example `192.168.1.20`:
 
@@ -166,7 +169,8 @@ is UTC−7 all year, with no daylight saving.
 
 Outside those hours, the moments still answer, but the demo reads differently:
 
-- Today's heading reads **Office opens 7:30** before opening, and **Closed** after closing and at weekends.
+- The line above Today's greeting gives the day, then **Office opens 7:30** before opening, or **Closed** and the next
+  opening after closing and at weekends: for example `TUESDAY, NOV 17 · OFFICE OPENS 7:30`.
 - Its reply clocks stand still until the office opens.
 - The assistant's first answer says the office is closed.
 
@@ -202,8 +206,10 @@ patient for each moment, and pick each one in the staff app's **Patients** page 
   - no next visit;
   - no balance label;
   - a phone of their own, so no other patient lists the same number. With a shared number, the assistant asks who is
-    writing first.
-- **Moments 2 and 3**: any patient with a phone of their own and no balance.
+    writing first;
+  - English as their language, so the moment reads as written here. The patient's **Edit** form shows it under
+    **Language**.
+- **Moments 2 and 3**: any patient with a phone of their own, no balance, and English as their language.
 
 Then search for each patient by phone in the simulator and choose them. The simulator sends **SMS** by default.
 
@@ -239,7 +245,7 @@ Watch the phone's thread, the appointment book, and the staff app's **Today**.
    - **Phone**: one message and nothing else. The assistant can't give prices by text, but the Office manager can call;
      reply 1 or 2 for one of Billing's next two callback times.
    - Billing's callback times are Monday to Friday, 9:00 AM to 12:00 PM and 1:00 PM to 4:00 PM, at least 30 minutes
-     ahead. The language model is not asked.
+     ahead. The assistant checks the message once, only for an emergency, then sends this money card.
 2. **Today**, signed in as the Office manager:
    - the conversation is under **Needs a person**, reason *Money*, team *Billing*, with a 15-minute reply clock;
    - the clock counts down in business minutes.
@@ -282,10 +288,10 @@ Watch the phone's thread, the appointment book, and the staff app's **Today**.
   The Inbox shows it. An emergency still gets the 911 message and goes to Clinical while it is paused. **Turn off**
   sends nothing, but an emergency still goes to Clinical as urgent. The 911 message goes at most once an hour in a
   conversation. Turn it back on from the same menu (**Turn on**), or use a different patient.
-- **The kill switch.** "Pause all outreach" stops only proactive messages: reminders and waitlist offers. Demo 1's
-  answers are replies, so they still go out. There is no page for it yet. An admin reads and changes it through
-  `GET /api/gate`, `POST /api/gate/outreach/pause` and `POST /api/gate/outreach/resume`. Pause it right after signing
-  in: Recall is on and a fresh install is not paused.
+- **The kill switch.** **Pause all outreach**, a button on Today, stops only proactive messages: workflow texts such as
+  recall and reminders, and waitlist offers. Demo 1's answers are replies, so they still go out. Only an admin sees the
+  button. While outreach is paused, every user sees "All outreach is paused" on Today, with an admin's **Resume**
+  beside it. Pause it right after signing in: Recall is on and a fresh install is not paused.
 - **A WhatsApp number is not on the demo allowlist.** With fictional data, the app sends WhatsApp only to numbers on
   the demo allowlist. It drops WhatsApp messages from any other number and only counts them. Demo 1 uses SMS, which has
   no allowlist. For WhatsApp, an admin adds the phone with `POST /api/gate/demo-allowlist`.
