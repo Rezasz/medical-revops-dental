@@ -1,3 +1,4 @@
+import { ensureCrownCandidate } from './crown.js';
 import { generateDentrixDataset } from './generate.js';
 import type { MockContext, MockModule } from '../app.js';
 import { mountMcpServer } from '../mcp.js';
@@ -9,7 +10,7 @@ export { signIncompleteNote } from './write.js';
 
 /** Writes the whole dataset in one transaction. Runs on first boot and after every `POST /admin/reset`. */
 function seedDentrix(ctx: MockContext): void {
-  const data = generateDentrixDataset({ seed: ctx.env.MOCKS_SEED, today: ctx.today() });
+  const data = ensureCrownCandidate(generateDentrixDataset({ seed: ctx.env.MOCKS_SEED, today: ctx.today() }), ctx.today());
   const { store } = ctx;
   store.transaction(() => {
     store.put('practice', 'practice', data.practice);
