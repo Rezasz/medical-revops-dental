@@ -130,6 +130,17 @@ describe('plant helpers', () => {
     }
   });
 
+  it('parses every committed plants file', () => {
+    // The milestone gate runs every file, and the runner runs none of a file it cannot parse.
+    const dir = new URL('../../../plants/', import.meta.url);
+    const files = readdirSync(dir).filter((f) => f.endsWith('.plants.json'));
+    expect(files).toContain('proposals.plants.json');
+    for (const f of files) {
+      const raw: unknown = JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
+      expect(() => parsePlants(raw), f).not.toThrow();
+    }
+  });
+
   it('reads the committed guardrail plants file', () => {
     const raw: unknown = JSON.parse(
       readFileSync(new URL('../../../plants/guardrails.plants.json', import.meta.url), 'utf8'),
