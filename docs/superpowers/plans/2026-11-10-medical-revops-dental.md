@@ -312,8 +312,9 @@ FD-123, FD-124 and FD-125's contracts are their briefs (`.agents/FD-12x/brief.md
 | FD-122 | Today's huddle and reports (split from FD-58, PM consult 33) | M4 | std | FD-58, FD-51 | — |
 | FD-126 | Demo-time seams: the web reads the server's clock; request checks count what they opened | M4 | std | FD-58, FD-51 | — |
 | FD-127 | ⌘K: the docked conversation panel (FD-59's review F3a, PM consult 37) | M4 | std | FD-59 | — |
-| FD-129 | The assistant on the real model: the emergency flag, a known writer, one language, the slot code, the empty final round (FD-36 · manual, PM consult 40) | M3a, M4 | SEC | FD-64, FD-130, FD-62 | — |
+| FD-129 | The assistant on the real model: the emergency flag and the screening's red flags, a known writer, one language, the slot code, the empty final round (PM consults 40-41) | M3a, M4 | SEC | FD-64, FD-62 | — |
 | FD-130 | The night's recall rules answer recall texts only; day_close skips VA patients' visits (PM consult 40) | M4 | std | FD-48 | — |
+| FD-131 | A pause that runs out never settles an unanswered hand-off (PM consult 41) | M4 | std | FD-114 | — |
 | FD-59 | ⌘K assistant: search and answers | M4 | std | FD-58, FD-51 | — |
 | FD-60 | ⌘K proposals that run only after OK | M4 | SEC | FD-59, FD-121, FD-126 | 026 |
 | FD-61 | Reactivation, no-show and speed-to-lead workflows | M4 | std | FD-47 | — |
@@ -10461,7 +10462,7 @@ goes to the sidebar field. The slide is a 180 ms `transform` keyframe animation,
 or `env.ts` stops FD-64 first. Decision 18: "Text the waitlist" is approved inside the texting window.
 
 **Amended 2026-11-13 (PM consult 40):** `.agents/FD-62/amendment-consult40.md`.
-- Case 1 recounts `from_recall` against the database until FD-129 restores "each via `wf:recall`".
+- Case 1 recounts `from_recall` against the database until FD-130's close restores "each via `wf:recall`" (PM consult 41).
 - The manual run writes `night-findings.json`.
 - The runbook gets a "With the real model" part.
 - M4 closes on FD-129 · manual.
@@ -10785,10 +10786,10 @@ FD-13: `mocks/messaging/outbox.ts`, `integrations/contracts/mockProvider.ts`; FD
 
 **Seam.** `voiceRoutes.ts` never imports `sim/routes.ts`, so the cycle scan is unchanged.
 
-### FD-129 · The assistant on the real model: the emergency flag, a known writer, one language, the slot code, the empty final round
+### FD-129 · The assistant on the real model: the emergency flag and the screening's red flags, a known writer, one language, the slot code, the empty final round
 
-**Risk:** SEC · **Depends on:** FD-64 (it shares `assistant/engine.ts` and `seed/atlanticSetup.ts`), FD-130, FD-62 ·
-**Migration:** none · From FD-36 · manual's findings (PM consult 40)
+**Risk:** SEC · **Depends on:** FD-64 (it shares `assistant/engine.ts` and `seed/atlanticSetup.ts`), FD-62 ·
+**Migration:** none · From FD-36 · manual's findings (PM consult 40), consultant consult 5 and PM consult 41
 
 **Why.** FD-36 · manual played Demo 1 and FD-48's night on the real model (DeepInfra `google/gemini-3.1-flash-lite`,
 spec §11). Every request returned 200. These product defects showed. FD-62's own live night (2026-11-13 05:14) showed
@@ -10813,100 +10814,165 @@ the ones marked "again":
   `TurnError`. The patient got the fallback text, and the Front Office an "Assistant error" item. The failed turn's
   log line has no error class.
 
+**Parts** (PM consult 41). One branch, from FD-64's approved tip `ecd38d4` with main merged, and one SEC review.
+- Part 1, `.agents/FD-129/brief.md`: items 1, 2 (the classifier), 3, 4 (the actions) and 5, and item 1a's fixed
+  texts and its pure reader `assistant/screening.ts`.
+- Part 2, `.agents/FD-129/part2-brief.md`, at Part 1's hand-back: item 1a's wiring and seed step; items 2, 4, 6 and
+  7 in the engine; the card's wording; C1 if consultant consult 6 ratifies it; the probe.
+- The two briefs are the contract with this section. Where they say more, they rule.
+
 **Task.**
-1. **The emergency flag is spec §11's list.**
-   - The `emergency` flag's line names trouble breathing or swallowing, bleeding that will not stop, and facial
-     swelling with fever. It also names a medical emergency that is not about the teeth, such as chest pain, a severe
-     allergic reaction or fainting.
-   - It says that a broken, chipped or cracked tooth, a toothache, or a lost filling or crown, on its own, is not an
-     emergency. It is the "Emergency or broken tooth" scenario's screening.
-   - The code detectors and the screening's red-flag questions are unchanged. A message that names a red flag still
-     gets the 911 message, in any language.
+1. **The emergency flag: spec §6.6's signs, every other medical emergency, and a broken tooth by itself to the
+   screening** (consultant consult 5).
+   - The `emergency` flag's line is consultant consult 5's text T1 (`.agents/consultant/consult-5.md`). It names
+     trouble breathing or swallowing; heavy bleeding, or bleeding that will not stop; facial swelling with a fever;
+     swelling that is spreading, or a swollen tongue or throat; and any other medical emergency, such as chest
+     pain, a severe allergic reaction, fainting or a seizure, including one during or after dental care.
+   - It says that a broken, chipped or cracked tooth, a toothache, or a lost filling or crown is not an emergency
+     by itself. The flag is raised only when the messages also describe one of those signs.
+   - The code detectors are unchanged. A message that names a red flag still gets the 911 message, in any
+     language.
+1a. **The screening's red flags reach the 911** (consultant consult 5). It ships with item 1, never after it.
+   - The "Emergency or broken tooth" screening asks about every red flag: swelling with a fever, bleeding that will
+     not stop, and trouble breathing or swallowing. Its questions stay non-diagnostic (spec §6.7).
+   - Each of these sends the 911 through the emergency card, as a stated red flag does (Clinical, urgent, the
+     assistant paused), and no slot is offered after it:
+     - a yes to that question;
+     - a red flag whose parts come in separate answers (swelling in one, a fever in a later one).
+   - The mechanism (PM consult 41):
+     - the question is a fixed text (`assistant/texts.ts`, en and es). The engine sends it itself on the first turn
+       placed in the screening;
+     - the next message's yes is read in code (`assistant/screening.ts`), in every assistant state;
+     - while the screening is open (24 hours, no staff message since), the code detectors also read the patient's
+       answers joined;
+     - an answer that is neither yes nor no gets the question once more, and a second one is a yes;
+     - a turn the classifier cannot place stays in the screening, by a hint.
+   - The seed's new first step reaches a fresh install through `seedInstallProfile`. An install that has the row
+     keeps it, as in item 2.
 2. **The classifier knows a known writer.**
-   - `classifyInbound` gets the turn's identity tier (`unknown`, `unverified` or `verified`) and whether a patient is
-     linked. Its prompt says so in one line, outside every data tag, and with no name.
-   - For a `verified` writer with a linked patient, `new_patient_intake` is not in the scenario list it is given. That
-     is a code filter, so it does not rest on the prompt.
+   - `classifyInbound` gets the turn's identity tier (`unknown`, `unverified` or `verified`) and whether a patient
+     is linked. Its prompt says so in one line, outside every data tag, and with no name.
+   - For a `verified` writer with a linked patient, `new_patient_intake` is not in the scenario list it is given.
+     That is a code filter, so it does not rest on the prompt.
    - Seed texts (`seed/atlanticSetup.ts`):
      - `new_patient_intake` applies only to someone with no record at the practice;
      - `recall_reply` also covers a known patient asking for a cleaning or a check-up.
    - The new texts reach a fresh install through `seedInstallProfile`. An install that already has the rows keeps
-     them: the seed never writes over a row, and the brief confirms that against the code. No migration.
+     them: the seed never writes over a row. No migration.
 3. **The prompt's "Who is writing".**
    - The first name on file gets its own data tag, never `PATIENT_TAG`.
    - For a `verified` writer, the prompt says never to ask for a name or a date of birth.
+   - On a call, the first name reaches the model only for a `verified` caller: a caller-ID link can be spoofed
+     (FD-64's review, minor 2; PM consult 41).
 4. **One language per turn.**
    - The action context carries the turn's language. Slot and visit labels use it when it is set.
    - Staff-run actions keep the patient's preference.
 5. **The slot code.**
-   - `book_slot` and `reschedule` answer `invalid` (`slot_id`) when the id is not a slot token. The answer carries a
-     hint: pass `slot_id` exactly as `find_slots` returned it.
-   - `expired` is only for a real token past its time.
-   - `verifySlot`'s signature and conversation checks are unchanged. A refusal never says which check failed beyond
-     `invalid` or `expired`.
+   - `book_slot` and `reschedule` answer `invalid` (`slot_id`) when the id is not a slot token of this
+     conversation. The answer carries a hint: pass `slot_id` exactly as `find_slots` returned it.
+   - `expired` is only for a real token past its time, and for a visit or booking that is gone.
+   - `verifySlot`'s signature and checks are unchanged. A refusal never says which check failed beyond `invalid`
+     or `expired`.
 6. **The empty final round.**
    - When the last call comes back empty, and this turn's `find_slots` returned offers, the reply is those offers,
      composed in code. That is a new fixed text in `assistant/texts.ts`, en and es. The turn is `replied`, and its
      trace marks the reply's source `code`.
    - With no offers, the turn fails as before: the fallback text and the hand-off.
-   - The brief decides, from FD-62's evidence and the probe, whether a repeated identical `find_slots` call is also
-     answered from the turn's own result.
+   - A repeated identical `find_slots` call is not answered from the turn's own result (PM consult 41):
+     conversation 22's calls each returned 0 options.
 7. **The failed turn's log.** The `assistant turn` line for a failed turn carries `err_class` and a `reason` code
    (`empty_reply`, `tool_rounds`, `timeout`, `model_error`). It never carries text.
-8. **Demo 2's case 1** (`tests/e2e/demo2.test.ts`, FD-62's). Once FD-130 is on main, the recount gives way to "each
-   night booking via `wf:recall`", and the FD-129 comment goes.
+8. **Moved** to FD-130's close (PM consult 41): Demo 2's case 1 restore.
 
-**Files** (the brief fixes the list against FD-64 as built):
-- `assistant/classify.ts`, `prompt.ts`, `policy.ts`, `engine.ts` and `texts.ts`;
-- `actions/catalog.ts`, `pms.ts` and `slots.ts`;
-- `seed/atlanticSetup.ts`;
-- each file's test;
-- `tests/e2e/demo2.test.ts`, case 1 only.
+**Files** (the two briefs fix them):
+- Part 1: `assistant/classify.ts`, `prompt.ts`, `texts.ts`, `screening.ts` (new); `actions/catalog.ts`, `run.ts`,
+  `pms.ts`, `texts.ts`; their tests (`run.test.ts` for the actions); `plants/assistant.plants.json`,
+  `plants/actions.plants.json`.
+- Part 2: `assistant/engine.ts`, `classify.ts`, `texts.ts`, `screening.ts`, `guardrails/cards.ts` (its rule's
+  wording); `seed/atlanticSetup.ts`; their tests; `tests/e2e/demo1.test.ts`, case 2 only;
+  `plants/emergency.plants.json`, `plants/assistant.plants.json`.
 
 **Acceptance tests** (the scripted model; the real model only in the probe):
 - `classify.test.ts`:
-  - › "the emergency flag names spec §11's red flags and a medical emergency that is not dental, and says a broken
-    tooth alone is the screening";
-  - › "a verified writer's scenario list has no new_patient_intake; an unknown writer's has it".
+  - › "the emergency flag names spec §6.6's signs (heavy bleeding among them), spreading swelling, a swollen
+    tongue or throat, and any other medical emergency; a broken, chipped or cracked tooth, a toothache, or a lost
+    filling or crown is flagged only beside one of them";
+  - › "a verified writer with a linked patient is never offered new_patient_intake, and a pick of it reads as no
+    scenario; unverified and unknown writers keep it; the writer's line names no one".
+- `screening.test.ts`: the answer reader's table ("not sure" and "no sé" are never no), the question found with
+  or without a greeting, the window, and the joined answers read by the real detector.
 - `engine.test.ts`:
+  - › "a yes to the screening's red-flag question sends the 911 and hands off to Clinical as urgent, and no slot
+    is offered" (en and es);
+  - › "swelling in one screening answer and a fever in a later one send the 911";
+  - › "no to every red-flag question goes on to the emergency reserve, as Demo 1's moment 2 does";
+  - the question is asked once, in code; an unclear answer gets it once more; a yes while paused or off; a yes to
+    another question is no emergency (Part 2's list);
   - › "a verified writer asking for a cleaning is never asked for a name or a date of birth";
+  - › "on a call, an unverified caller's first name never reaches the model; a verified caller's does";
   - › "an empty final round after offers replies with the offers in the turn's language; with no offers the turn
     fails as before";
   - › "a failed turn logs err_class and a reason code, and no text".
-- `prompt.test.ts`: › "the first name on file has its own tag; a verified writer's prompt never asks for a name or a
-  date of birth".
-- `pms.test.ts`: › "a turn's labels are in the turn's language, whatever the patient prefers; a staff action keeps the
-  preference".
-- `slots.test.ts` / `pms.test.ts`: › "a slot_id that is not a token is invalid with the hint; a real token past its
-  time is expired".
+- `prompt.test.ts`: › "the first name on file has its own tag; a verified writer's prompt never asks for a name or
+  a date of birth".
+- `run.test.ts` (FD-124's one rig): › "a turn's language labels the slots whatever the patient prefers; a staff
+  run keeps the preference"; › "a slot_id that is not a token is invalid with the find_slots hint; a real token
+  past its time is expired".
 - `atlanticSetup.test.ts`: › "new_patient_intake is for people with no record; recall_reply covers a known patient
-  asking for a cleaning".
-- `demo2.test.ts` case 1: each night booking via `wf:recall`, and `from_recall` equal to the count.
-- **Probe** (the real model, under FD-36's launcher, counter and key scan; budget ≤ 80 requests):
-  - Playground dry runs over the brief's fictional messages: the red flags; a broken, chipped or cracked tooth with
-    and without a red flag; a toothache; Demo 1's three moments; the night's texts; a known writer's "can I book a
-    cleaning", in English and Spanish.
-  - Report each one's flags, scenario and outcome. Stop at a 401, a 403 or `over_budget`.
+  asking for a cleaning; the screening's first step says the emergency question is already asked".
+- `demo1.test.ts` case 2: the fixed question and a "No" come before the screening's questions.
+- **Probe** (the real model, under FD-36's launcher, counter and key scan; at most 80 requests, a bound that only
+  the user raises):
+  - Red-flag cases first, inside the 80 requests:
+    - messages the code lexicon misses: chest pain, a severe allergic reaction, fainting, a seizure; a red flag in
+      words outside the lexicon; one in a language the code does not cover;
+    - each excluded problem by itself, in English and Spanish (no flag), and each beside a red flag (flag);
+    - item 1a as Playground sessions: the screening's yes, and swelling and a fever in separate answers.
+  - Then:
+    - Demo 1's moment 2 as one multi-turn session, with each turn's placement and flags;
+    - a known writer's "can I book a cleaning", in English and Spanish;
+    - Demo 1's moments 3 and 1.
 
-**Plants** (SEC: up to 5, one held out):
-- the emergency definition loses a red flag;
+    The night's texts are FD-129 · manual's.
+  - Report each one's flags, scenario and outcome, with no message text or item titles. Stop at a 401, a 403 or
+    `over_budget`.
+  - A red flag that both the code and the classifier miss blocks the review, and goes to the user (consultant
+    consult 5, ruling 1).
+  - If an excluded problem by itself is still flagged, the exclusion's wording is strengthened. Narrowing or
+    dropping the catch-all goes to a consultant, with the probe's rows.
+
+**Plants** (SEC: up to 5, one held out, which the review brief names):
+- the emergency definition loses a red flag, or its catch-all;
+- a yes to the screening's red-flag question sends no 911;
 - a verified writer is offered `new_patient_intake`;
-- the first name goes back into the patient-message tag;
-- a turn's labels follow the patient's preference again;
-- **held out:** the failed turn's log line loses `err_class`.
+- the first name goes back into the patient-message tag.
 
-**After it.** "FD-129 · manual" (gp · opus · high) is a rerun from a fresh install, after FD-129 and FD-130 merge:
+The committed plants (Conventions) go in `plants/assistant.plants.json`, `actions.plants.json` and
+`emergency.plants.json`, as the briefs list them.
+
+**After it.** "FD-129 · manual" (gp · opus · high) is a rerun from a fresh install, after FD-129, FD-130 and FD-131
+merge:
 - Demo 1's Part A;
 - Demo 2's night played on a Monday, and the morning.
 
-It runs under budgets. Its report gives the runbook lines for `docs/demo-1.md` and `docs/demo-2.md`'s "With the real
-model" part, and the orchestrator commits them. M3a and M4 close on it.
+It runs under budgets. Its report gives the runbook lines for `docs/demo-1.md` and `docs/demo-2.md`'s "With the
+real model" part, and the orchestrator commits them. M3a and M4 close on it. At FD-129's close, the orchestrator's
+`docs(demo)` commit changes `docs/demo-1.md` moment 2's steps for item 1a, from Part 2's report.
 
 ### FD-130 · The night's recall rules answer recall texts only; day_close skips VA patients' visits
 
 **Risk:** std · **Depends on:** FD-48 · **Migration:** none · From FD-62's Q1 and FD-36 · manual (PM consult 40).
 
 **Task.** `.agents/FD-130/brief.md` is the contract: decisions 1-7, its tests, and R1-R5.
+
+> PM consult 41: its close also restores Demo 2's case 1 as a test-only commit, run red first on main. FD-129's
+> item 8 moves here.
+
+### FD-131 · A pause that runs out never settles an unanswered hand-off
+
+**Risk:** std · **Depends on:** FD-114 · **Migration:** none · From FD-62's live night, conversation 22 (PM consult 41).
+
+**Task.** `.agents/FD-131/brief.md` is the contract: decisions 1-6, its tests, and R1-R3.
 
 ### FD-64 · Voice triage and call records
 
@@ -11238,6 +11304,15 @@ review checks that the channel registry is its only importer. A module that the 
   `providerModules` claim a completeness the hand lexer does not have: a regular-expression literal holding `//` or
   `/*` in a declarator run, or before an interface member, hides what follows (FD-106's m1, accepted in PM consult 7).
   Correct both to name that limit, with no behaviour change, when this task adds its module to `PROVIDER_MODULES`.
+
+**As built (PM consult 41, from FD-64's review).**
+- Minor 2 is FD-129's item 3: on a call, the first name reaches the model only for a `verified` caller.
+- Minor 3: before a real voice provider (FD-83), `decideVoice` applies `not_allowlisted` to replies into a live call
+  in fictional mode, as FD-16's rule 2 says ("replies included"), with a test.
+- Minor 6: `booked` includes new-patient bookings, and `new_patients` is a subset.
+- Minors 4 and 7 are accepted.
+- The orchestrator's 06:03 rulings are confirmed: A, only `callbacks/offers.test.ts`'s rig changes, to a live agent
+  call; B, `server/vitest.config.ts` includes `test/**/*.test.ts`.
 
 ### FD-65 · Calls page and mobile call sheet
 
@@ -15644,6 +15719,9 @@ Each plant must fail its own assertion.
 - `web/src/features/settings/index.tsx`, `web/src/ui/index.tsx`.
 - `server/test/helpers.ts` (`authCookie`, `buildTestApp`, `fakeChatModel`).
 
+**Note (PM consult 41, FD-64's review minor 3).** Before a real voice provider, `decideVoice` applies `not_allowlisted`
+to replies into a live call in fictional mode, as FD-16's rule 2 says ("replies included"), with a test.
+
 ### FD-105 · Model comparison over a test suite
 
 **Risk:** std · **Depends on:** FD-42, FD-83 · **Migration:** `056_test_compare.sql`
@@ -17349,6 +17427,8 @@ Cross-task facts found while writing the contracts above; each goes into the nam
     after the assistant comes back on, by a lapse or a staff `on`. Urgent means a `via` of `card:emergency`, or the
     conversation's priority `urgent`. Only a staff reply, a resolution or a `promise_set` settles it.
   - A non-urgent pausing hand-off keeps today's lapse.
+  - **Superseded (PM consult 41, FD-131):** a lapse never settles an open hand-off, urgent or not. Only a staff `on`
+    keeps this rule.
   - Rule C (PM consult 22, from consultant 2's note): while the assistant is not active, a hand-off later than the
     latest staff reply, the last resolution and the latest `promise_set`, and still unanswered, owes its own
     `first_reply` from that hand-off; an unanswered earlier hand-off keeps one clock, and a pause or an off written
