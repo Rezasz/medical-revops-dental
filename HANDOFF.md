@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M6: FD-129 fix 1 (on consultant consult 8); M5: FD-67, FD-70 Part 1 (SEC); FD-132 after FD-129; M3a and M4 close on FD-129 · manual
-next: FD-129 re-review 1 → close (full gate 69); consult 46 → FD-129 · manual and FD-132 at FD-129's merge; FD-67 and FD-70 Part 1 → Part 2
+next: FD-129 re-review 1 → close (full gate 69); consult 46 → FD-129 · manual and FD-132 at FD-129's merge; FD-67 Part 1 → Part 2; FD-70 Part 2 → SEC review
 tests: server 2377/2380 (3 todo) · e2e 20/20 · web 688/688 (2026-11-13, full gate 68)
-updated: 2026-11-13 11:01 +04
+updated: 2026-11-13 11:08 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -28,19 +28,21 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
 its review.
 - **Main is green: full gate 68 passed at 10:27** on `4c85133`, FD-133's close, whose code tree main `9ae6aa2` has
   (server 2377 passed | 3 todo, tests 20, web 688; 4 min 36 s). It holds consult 44's seam `117ef3e`.
-- **In flight** (7 slots, at most 5 building agents, with a load gate: FD-67 and FD-70 Part 1, FD-129's re-review 1,
-  PM consult 46):
+- **In flight** (7 slots, at most 5 building agents, with a load gate: FD-67 Part 1, FD-70 Part 2, FD-129's re-review
+  1, PM consult 46):
   - **FD-129** (SEC): Parts 1-4 built (tip `c85f0dd`). SEC review CHANGES REQUIRED at 10:21 (`review.md`): B1
     blocking; m1 → FD-132's item 2, m2 closed (PM consult 45). Consultant consult 8 ruled (b) at 10:44 (Needs you).
     Fix 1 `237c6b4` (11:00, `fix-1-report.md`; red first, scoped run green). Re-review 1 from 11:00: the reviewer
     `a4be55bcf7e67a381` by message, `rereview-1-brief.md` → `rereview-1.md`. A failed re-review 2 goes to the
     consultant. Close: merge main, full gate 69, consult 43 §4's `docs(demo)` lines without the "as built" variant
     and with consult 45 §4's bullet.
-  - **FD-67** and **FD-70** (M5, SEC, two parts each; gp · opus · high): Part 1 from 10:19 (FD-67
-    `a4917edbc0ebe7dc6`, FD-70 `a003786bb3a3a54b7`), worktrees `fd-67` and `fd-70` from the seam `117ef3e`
-    (`brief.md` → `report-part1.md`). Then Part 2, the SEC review, fixes (≤2) and the close, by consult 44's table.
-    Rigs: FD-67 on 3967, 4967, 5967 (free at 10:18); FD-70's Part 2 on 3970, 4970, 5970. At FD-70's close, if FD-67
-    merged first, swap the Growth lines in `nav.test.ts` (ruling 9).
+  - **FD-67** and **FD-70** (M5, SEC, two parts each; gp · opus · high; worktrees `fd-67` and `fd-70` from the seam
+    `117ef3e`). FD-67: Part 1 from 10:19 (`a4917edbc0ebe7dc6`; `brief.md` → `report-part1.md`); rig 3967, 4967, 5967.
+    FD-70: Part 1 `43a92ba` (11:07, 12 commits, `report-part1.md`; server 1316 passed | 3 todo; 362K context). Part 2
+    from 11:08, fresh `aa20c1c5b6953732e` (`part2-brief.md`, `{{P1}}` and its notes filled; rig 3970, 4970, 5970,
+    free at 11:08) → `report.md`. Then each: the SEC review (5 plants, 1 held out, no app), fixes (≤2) and the close,
+    by consult 44's table. At FD-70's close, if FD-67 merged first, swap the Growth lines in `nav.test.ts` (ruling
+    9).
   - **PM consult 46** from 11:01 (gp · opus · max, `a8722eca67e824f85`; trigger: consult 45, ruling 11;
     `.agents/PM/consult-46-brief.md`) → FD-129 · manual's brief (with consult 8's 2-request session) and FD-132's (m1
     as its item 2), both dispatched at FD-129's merge. Consult 47 at consult 45 §7's triggers. At a usage-limit
