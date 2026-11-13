@@ -24,6 +24,7 @@ export const BLOCK_SENTENCES: Record<NightBlock, string> = {
   no_llm: 'Play the night needs a language model key. It never runs on a scripted model.',
   no_mocks: 'Play the night needs the demo systems to be connected.',
   running: 'A night is already playing.',
+  history_running: 'Demo history is being written. Play the night when it is done.',
   outreach_paused: 'Outreach is paused. Resume it before playing the night.',
   demo_time_limit: 'Demo time is near 30 days ahead. Reset the demo first.',
 };

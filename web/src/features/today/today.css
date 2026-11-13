@@ -705,6 +705,10 @@ a.today-engine__label:hover {
   .today-quick {
     order: 3;
   }
+  /* The demo-data note (FD-78) sits after the quick actions, as it does on the wide page; its tie with them at 3 is broken by the page order */
+  .today > .demo-note {
+    order: 3;
+  }
   .today-tiles {
     order: 4;
   }

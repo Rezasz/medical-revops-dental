@@ -10,6 +10,7 @@ import { createChannelRegistry } from './channels/registry.js';
 import { createConnectorRegistry } from './connectors/registry.js';
 import { startCrmScheduler } from './crm/scheduler.js';
 import { startPromiseSweeper } from './conversations/promises.js';
+import { startHistoryOnBoot } from './demo/history/boot.js';
 import type { AppDeps } from './deps.js';
 import { startOptOutRetry } from './gate/optOut.js';
 import { reconcileReservedSends } from './gate/reconcile.js';
@@ -85,7 +86,7 @@ export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
 
 /**
  * Starts the timers that keep derived data current (the promise sweeper, FD-23; the CRM sync, FD-18; the opt-out
- * retry, FD-16; the callback sweep, FD-32; the waitlist fill sweep, FD-31; the workflow scheduler, FD-44; the call sweep, FD-64; the reviews sync, FD-70; the booking hold sweep and the form sweep, FD-69). main.ts calls it once after the migrations, the seeds and the services,
+ * retry, FD-16; the callback sweep, FD-32; the waitlist fill sweep, FD-31; the workflow scheduler, FD-44; the call sweep, FD-64; the reviews sync, FD-70; the booking hold sweep and the form sweep, FD-69; the demo history's first-boot start, FD-78). main.ts calls it once after the migrations, the seeds and the services,
  * and stops it first on shutdown.
  * First, before any timer starts, it fails the sends the last process left reserved (FD-24).
  */
@@ -107,11 +108,15 @@ export function startBackgroundJobs(deps: AppDeps): { stop(): Promise<void> } {
   const holds = startHoldSweep(deps);
   // FD-69: texts lead form submissions still pending, every 15 seconds, until their request is 10 minutes old.
   const formSweep = startFormSweep(deps);
+  // FD-78: on a fictional Atlantic install with DEMO_HISTORY=on, writes the demo history once, after the first full sync.
+  const history = startHistoryOnBoot(deps);
   deps.scheduler.start();
   return {
     async stop() {
       // First: a running tick finishes its sends and their step rows before anything else stops (FD-44).
       await deps.scheduler.stop();
+      // A running history stops between days and is saved as interrupted, before the database closes (FD-78).
+      await history.stop();
       promises.stop();
       optOuts.stop();
       // Waits for a running round, so its note writes finish before the database closes.

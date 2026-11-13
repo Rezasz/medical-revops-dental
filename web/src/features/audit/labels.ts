@@ -123,6 +123,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'social.comment_hide': 'Hid a public comment',
   'ads.campaign_create': 'Created an ad campaign',
   'ads.campaign_status': 'Switched an ad campaign',
+  'demo.history': 'Generated demo history',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */

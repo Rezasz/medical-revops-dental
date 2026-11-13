@@ -1,6 +1,7 @@
 import { TEMPLATE_FIELDS, type CadenceLive, type CadenceSettings, type PreviewMember, type RunRow, type WorkflowPreview } from '@contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { noteServerTime, resetServerTime } from '../../lib/clock';
+import { resultsNoticeRange } from './model';
 import { member, NAMES, NOW, PREVIEW, PRACTICE, RECALL_AUDIENCE, RECALL_DETAIL, RECALL_LIVE, RECALL_SETTINGS, RECALL_SUMMARY } from './fixtures';
 import {
   confirmOffText,
@@ -462,5 +463,11 @@ describe('the server clock in the workflow lines', () => {
     // Saved at 08:00 by the server's clock, two hours back; the browser's earlier clock would call it "just now".
     expect(relativeTime('2026-11-11T15:00:00.000Z')).toBe('2 h ago');
     expect(lastUpdatedLine('Sam Rivera', '2026-11-11T15:00:00.000Z')).toBe('Last updated by Sam Rivera, 2 h ago');
+  });
+});
+
+describe('the demo-data note on a workflow page', () => {
+  it('counts the 30 days the results strip reads, up to now', () => {
+    expect(resultsNoticeRange(Date.parse('2026-11-10T17:00:00.000Z'))).toEqual({ from: '2026-10-11T17:00:00.000Z', to: '2026-11-10T17:00:00.000Z' });
   });
 });

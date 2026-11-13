@@ -161,3 +161,22 @@
     transition: none;
   }
 }
+
+/* The demo-data note (FD-78): one line on the pages whose figures include the generated history. */
+.demo-note {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: var(--warning-50);
+  color: var(--warning);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+/* Under the results strip's "booked by your assistant" line */
+.wf-strip .demo-note {
+  margin-top: 6px;
+}

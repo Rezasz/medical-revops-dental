@@ -6,6 +6,7 @@ import type { NightBlock, NightPipKind, NightView } from '../contracts.js';
 import { parseJson, type Db } from '../db/core.js';
 import { getSettings } from '../db/settings.js';
 import type { AppDeps } from '../deps.js';
+import { runningHistory } from './history/live.js';
 import { outreachPaused } from '../gate/gate.js';
 import { now, realNowMs } from '../lib/clock.js';
 import { MAX_OFFSET_MS, saveDemoOffset } from '../practice/demoTime.js';
@@ -114,6 +115,8 @@ export function nightAvailability(deps: AppDeps, at: Date): { ok: true; from: Da
   if (!llmKeySet(deps)) return { ok: false, reason: 'no_llm' };
   if (createMocksAdmin(deps.env) === null) return { ok: false, reason: 'no_mocks' };
   if (running.has(deps.db)) return { ok: false, reason: 'running' };
+  // FD-78: the history writes days of rows under the same clock; the night waits for it
+  if (runningHistory.has(deps.db)) return { ok: false, reason: 'history_running' };
   if (outreachPaused(deps.db)) return { ok: false, reason: 'outreach_paused' };
   const window = nightWindow(at, getPracticeProfile(deps.db, deps.log));
   // The cap is on the offset the last step will set, which is measured from real time: not from demo time.

@@ -603,7 +603,7 @@ describe('today queries', () => {
     at(TUE, '09:00');
     const today = await todayFor(deps, OWNER);
     expect(Object.keys(today).sort()).toEqual(
-      ['booked', 'callbacks', 'date', 'demo', 'engines', 'exceptions', 'greeting', 'handled', 'huddle', 'huddle_at', 'needs', 'now', 'office', 'open_time', 'outreach', 'reports', 'since', 'viewer_first_name', 'workflow_tasks'],
+      ['booked', 'callbacks', 'date', 'demo', 'engines', 'exceptions', 'greeting', 'handled', 'history_notice', 'huddle', 'huddle_at', 'needs', 'now', 'office', 'open_time', 'outreach', 'reports', 'since', 'viewer_first_name', 'workflow_tasks'],
     );
   });
 

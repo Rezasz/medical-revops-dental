@@ -1,4 +1,4 @@
-import { PRACTICE_TIME_ZONE, type EngineState, type TodayBooking, type TodayCallback, type TodayException, type TodayGap, type TodayItemRef, type TodayNeed, type TodayResponse } from '@contracts';
+import { PRACTICE_TIME_ZONE, type DemoNotice, type EngineState, type TodayBooking, type TodayCallback, type TodayException, type TodayGap, type TodayItemRef, type TodayNeed, type TodayResponse } from '@contracts';
 import { ApiError, errorMessage } from '../../lib/api';
 import { CHANNEL_LABELS } from '../../lib/format';
 
@@ -230,6 +230,9 @@ export function liveTotalLine(n: number): string {
 }
 
 /** "DEMO TIME · TUE NOV 10 · 9:41 PM" */
+/** The note for the window since the office closed: the server's answer, or none when nothing in it is demo. */
+export const todayNotice = (t: Pick<TodayResponse, 'history_notice'>): DemoNotice | null => t.history_notice;
+
 export function demoStrip(now: string): string {
   const day = new Date(now).toLocaleDateString('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '');
   return `DEMO TIME · ${day.toUpperCase()} · ${clock12(now)}`;

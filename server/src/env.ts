@@ -110,6 +110,10 @@ export const envSchema = z
     CRM_SYNC_INTERVAL_MS: blankIsUnset(z.coerce.number().int().min(60_000).default(300_000)),
     /** which install's seed runs at boot: `atlantic` adds Atlantic Dental's staff (FD-6); `none` seeds nothing */
     INSTALL_PROFILE: blankIsUnset(z.enum(['none', 'atlantic']).default('none')),
+    /** FD-78: `on` (the default) writes the demo history once, at the first boot after the CRM's first full sync; `off` never does. Atlantic installs in fictional mode only. */
+    DEMO_HISTORY: blankIsUnset(z.enum(['on', 'off']).default('on')),
+    /** FD-78: the demo history's seed, a whole number from 0 to 4294967295; the same seed and mirror give the same history */
+    DEMO_HISTORY_SEED: blankIsUnset(z.coerce.number().int().min(0).max(4_294_967_295).default(20_261_110)),
     /** built web files; defaults to ../web/dist relative to the server package */
     WEB_DIST: optional,
   })

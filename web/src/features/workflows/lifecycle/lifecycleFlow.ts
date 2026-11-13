@@ -4,7 +4,7 @@
 // a row's last stage reaches the next row's first by an elbow through the gap, and recall loops back to appointment
 // along the right margin.
 
-import type { LifecycleStage, LifecycleStageView } from '@contracts';
+import type { DemoNotice, LifecycleStage, LifecycleStageView } from '@contracts';
 import { boxHeight, FONT, truncate, wrap, type Flow, type FlowChip, type FlowEdge, type FlowNode } from '../diagram/flow';
 import { trafficTier } from '../model';
 
@@ -111,3 +111,6 @@ export function lifecycleLabel(stages: readonly LifecycleStageView[]): string {
   const covered = gaps.length === 0 ? 'every stage has a workflow switched on' : `${gaps.join(', ')} ${gaps.length === 1 ? 'has' : 'have'} no workflow switched on`;
   return `The patient journey: ${stages.map((s) => s.label).join(', ')}; recall brings patients back to an appointment. ${covered[0]?.toUpperCase()}${covered.slice(1)}.`;
 }
+
+/** The lifecycle map's note: the route's own `demo` field, which counts the 7 days its figures cover. */
+export const lifecycleNotice = (res: { demo: DemoNotice | null }): DemoNotice | null => res.demo;

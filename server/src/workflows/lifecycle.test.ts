@@ -315,8 +315,10 @@ describe('GET /api/workflows/lifecycle', () => {
     for (const cookie of [authCookie(app.app, app.db, { kind: 'owner' }), authCookie(app.app, app.db, { kind: 'staff', staff_id: staff.id, role: 'staff' })]) {
       const res = await get(cookie);
       expect(res?.statusCode).toBe(200);
-      const body = JSON.parse(res?.body ?? '{}') as { stages: LifecycleStageView[] };
-      expect(Object.keys(body)).toEqual(['stages']);
+      const body = JSON.parse(res?.body ?? '{}') as { stages: LifecycleStageView[]; demo: unknown };
+      // FD-78 adds `demo`: null here, since nothing is flagged (surfaces.test.ts holds the counts)
+      expect(Object.keys(body)).toEqual(['stages', 'demo']);
+      expect(body.demo).toBeNull();
       expect(body.stages.map((s) => s.key)).toEqual([...LIFECYCLE_STAGES]);
       expect(body.stages.find((s) => s.key === 'recall')?.workflows.map((w) => w.key)).toEqual(['recall', 'recall_2']);
     }

@@ -162,6 +162,7 @@ export const STAFF_MEMBER_ONLY: readonly ApiRoute[] = [
   'POST /api/calls/manual',
   'POST /api/content/:id/publish',
   'POST /api/social/threads/:id/hide',
+  'POST /api/demo/history',
 ];
 
 /** Any signed-in user: the owner and staff of either role. */
@@ -275,4 +276,6 @@ export const ANY_USER: readonly ApiRoute[] = [
   'GET /api/visibility',
   'GET /api/workflows/lifecycle',
   'GET /api/ads/overview',
+  'GET /api/demo/history',
+  'GET /api/demo/notice',
 ];

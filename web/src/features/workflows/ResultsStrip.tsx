@@ -1,11 +1,18 @@
 import type { CadenceLive, ExitCondition } from '@contracts';
-import { resultsStrip } from './model';
+import { useState } from 'react';
+import { serverNowMs } from '../../lib/clock';
+import { DemoDataNote } from '../demo/DemoDataNote';
+import { useDemoNotice } from '../demo/useDemoNotice';
+import { resultsNoticeRange, resultsStrip } from './model';
 import { CountText } from './useTween';
 
 /** The last 30 days as Sent, Replied and the goal: big mono numbers, each with its conversion and a thin bar to scale. */
 export function ResultsStrip({ live, goal }: { live: CadenceLive | null; goal: ExitCondition | null }) {
   // Before the first counts arrive the strip reads in dashes.
   const strip = resultsStrip(live, goal);
+  // The window is the 30 days up to the page's opening: the note says whether any of them is generated
+  const [opened] = useState(() => serverNowMs());
+  const notice = useDemoNotice(resultsNoticeRange(opened));
   const cells = strip.cells;
   return (
     <section className="wf-strip" aria-label="Results, last 30 days">
@@ -24,6 +31,7 @@ export function ResultsStrip({ live, goal }: { live: CadenceLive | null; goal: E
         ))}
       </div>
       <p className="wf-strip__by muted">{strip.by || ' '}</p>
+      <DemoDataNote notice={notice} />
     </section>
   );
 }

@@ -4,6 +4,7 @@
 import type { GuardrailId } from '../assistant/guardrails/cards.js';
 import type { IsoTime } from './common.js';
 import type { ReportLive } from './dailyReports.js';
+import type { DemoNotice } from './demo.js';
 import type { ExceptionLive } from './exceptions.js';
 
 export type WorkflowPattern = 'cadence' | 'triage' | 'exception' | 'report';
@@ -194,7 +195,8 @@ type R = { id: string };
 export interface WorkflowsApi {
   'GET /api/workflows': { res: { workflows: WorkflowSummary[]; outreach_paused: boolean } };
   'GET /api/workflows/audiences': { res: { audiences: AudienceInfo[] } };
-  'GET /api/workflows/lifecycle': { res: { stages: LifecycleStageView[] } };
+  /** `demo`: what "Includes demo history" counts over the 7 days the figures cover (FD-78); null when nothing in them is demo */
+  'GET /api/workflows/lifecycle': { res: { stages: LifecycleStageView[]; demo: DemoNotice | null } };
   'GET /api/workflows/:key': { params: K; res: { workflow: WorkflowDetail } };
   'GET /api/workflows/:key/live': { params: K; res: { live: PatternLive } };
   /** 50 a page, newest first */

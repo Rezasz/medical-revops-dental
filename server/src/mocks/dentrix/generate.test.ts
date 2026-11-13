@@ -48,6 +48,12 @@ const looksLapsed = (data: DentrixDataset, today: string): DentrixDataset['patie
   return data.patients.filter((p) => p.status === 'active' && p.last_visit !== null && p.last_visit < shift(today, -540) && !booked.has(p.id));
 };
 
+/** The practice (America/Phoenix) is UTC-7 all year, so its wall clock is a fixed shift of the UTC one. */
+const PHOENIX_MS = 7 * 3_600_000;
+const localStamp = (iso: string): string => new Date(Date.parse(iso) - PHOENIX_MS).toISOString();
+const localDay = (iso: string): string => localStamp(iso).slice(0, 10);
+const localMinute = (iso: string): number => mins(localStamp(iso).slice(11, 16));
+
 const ds: DentrixDataset = generateDentrixDataset({ seed: SEED, today: TODAY });
 
 describe('generateDentrixDataset', () => {
@@ -287,7 +293,8 @@ describe('generateDentrixDataset', () => {
     const live = ds.appointments.filter((a) => a.status !== 'cancelled' && !a.id.startsWith('apt_h'));
     expect(live.length).toBeGreaterThan(250);
     for (const a of live) {
-      expect(a.booked_by).toBe('staff');
+      // stream 78 gives the recent bookings to the assistant and the online page
+      expect(['staff', 'assistant', 'online']).toContain(a.booked_by);
       expect(mins(a.end) - mins(a.start)).toBe(DURATION[a.type]);
       const block = ds.blocks.find(
         (b) => b.date === a.date && b.provider_id === a.provider_id && mins(b.start) <= mins(a.start) && mins(a.end) <= mins(b.end),
@@ -525,7 +532,10 @@ describe('visit history before the window (FD-91)', () => {
     //     const ds = generateDentrixDataset({ seed: 20261110, today: '2026-11-10' });
     //     const json = JSON.stringify({ ...ds, appointments: ds.appointments.filter((a) => !a.id.startsWith('apt_h')) });
     //     console.log(createHash('sha256').update(json).digest('hex'));"
-    const BEFORE_FD91 = '2c5394f9b3bb485076e7b856b622fa355db268738c61b3f29f9906fff7abab1b';
+    // FD-78's stream 78 then re-marked the bookings made in the last 91 days (booked_by, created_at, and updated_at where
+    // it began equal), so this constant was recomputed with the command above on its build. Before recomputing, the old
+    // and new datasets were diffed field by field for nine seed and date pairs: only those three fields of those bookings differ.
+    const BEFORE_FD91 = '50b696b8acea43f83e78fe746db520eef3f8cc3ddbb38edf0bfcd2c5fc448024';
     // a guard that passes with no history added would prove nothing
     expect(HISTORY.length).toBeGreaterThan(1000);
     // FD-75's photo consents come from a stream of their own (derive(seed, 31)): without them nothing else moved.
@@ -644,7 +654,7 @@ describe('visit history before the window (FD-91)', () => {
     const seen = new Map<string, Appointment[]>();
     let closedDay = 0;
     for (const a of HISTORY) {
-      expect(a.booked_by).toBe('staff');
+      expect(['staff', 'assistant', 'online']).toContain(a.booked_by);
       expect(a.date <= HISTORY_END, `${a.id} before the window`).toBe(true);
       expect(mins(a.end) - mins(a.start)).toBe(DURATION[a.type]);
       const block = monday.find((b) => b.provider_id === a.provider_id && mins(b.start) <= mins(a.start) && mins(a.end) <= mins(b.end));
@@ -681,8 +691,9 @@ describe('visit history before the window (FD-91)', () => {
       const p = patients.get(a.patient_id) as (typeof ds.patients)[number];
       expect(a.updated_at).toBe(`${a.date}T23:00:00.000Z`);
       // 3 to 40 days ahead, unless that is before the patient existed: then the day they were created
-      const lead = gap(a.created_at.slice(0, 10), a.date);
-      const clamped = a.created_at === `${p.created_at.slice(0, 10)}T15:00:00.000Z`;
+      // practice-local: stream 78 can move a booking's time to the evening, which is the next UTC day
+      const lead = gap(localDay(a.created_at), a.date);
+      const clamped = localDay(a.created_at) === p.created_at.slice(0, 10);
       expect(clamped || (lead >= 3 && lead <= 40), `${a.id} created ${lead} days before`).toBe(true);
       if (a.type === 'prophy') {
         // by age on the visit day: a child grown past 14 since is still coded as a child's cleaning back then
@@ -781,6 +792,61 @@ describe('visit history before the window (FD-91)', () => {
       }
     }
     expect(clamped, 'stamps held at the patient creation day').toBeGreaterThan(5);
+  });
+
+  it("stream 78: about 35 % assistant and 5 % online among the last 91 days' bookings, at believable times, deterministic", () => {
+    const since = shift(TODAY, -91);
+    // A booking made before the cut-off keeps its original 15:00Z stamp; the rest are judged on their local day.
+    const recent = ds.appointments.filter((a) => localDay(a.created_at) >= since);
+    const older = ds.appointments.filter((a) => localDay(a.created_at) < since);
+    expect(recent.length).toBeGreaterThan(300);
+    expect(older.length).toBeGreaterThan(300);
+
+    const share = (channel: Appointment['booked_by']): number => recent.filter((a) => a.booked_by === channel).length / recent.length;
+    // "about": a few hundred bookings, so a share wanders by two or three points
+    expect(share('assistant')).toBeGreaterThan(0.28);
+    expect(share('assistant')).toBeLessThan(0.42);
+    expect(share('online')).toBeGreaterThan(0.02);
+    expect(share('online')).toBeLessThan(0.08);
+
+    // Older bookings, and the staff's own, are exactly as the generator built them: 08:00 practice time, staff.
+    for (const a of older) expect(a.booked_by, `${a.id} older`).toBe('staff');
+    for (const a of recent.filter((x) => x.booked_by === 'staff')) expect(a.created_at, `${a.id} staff`).toMatch(/T15:00:00\.000Z$/);
+
+    // Times of day, in the practice's own wall clock. The assistant: 40 % after hours (17:00-21:30 or 06:00-07:25), the
+    // rest in office hours. Online: anywhere from 06:00 to 22:00.
+    const assistant = recent.filter((a) => a.booked_by === 'assistant');
+    const afterHours = (m: number): boolean => (m >= 17 * 60 && m <= 21 * 60 + 30) || (m >= 6 * 60 && m <= 7 * 60 + 25);
+    for (const a of assistant) {
+      const m = localMinute(a.created_at);
+      expect(afterHours(m) || (m >= 8 * 60 && m <= 16 * 60 + 59), `${a.id} assistant at ${a.created_at}`).toBe(true);
+    }
+    const night = assistant.filter((a) => afterHours(localMinute(a.created_at))).length / assistant.length;
+    expect(night).toBeGreaterThan(0.3);
+    expect(night).toBeLessThan(0.5);
+    expect(assistant.some((a) => localMinute(a.created_at) >= 17 * 60)).toBe(true);
+    expect(assistant.some((a) => localMinute(a.created_at) < 8 * 60)).toBe(true);
+    const online = recent.filter((a) => a.booked_by === 'online');
+    for (const a of online) expect(localMinute(a.created_at), `${a.id} online`).toBeGreaterThanOrEqual(6 * 60);
+    for (const a of online) expect(localMinute(a.created_at), `${a.id} online`).toBeLessThanOrEqual(22 * 60);
+    expect(online.some((a) => localMinute(a.created_at) >= 17 * 60)).toBe(true);
+    expect(online.some((a) => localMinute(a.created_at) < 8 * 60)).toBe(true);
+
+    // A marked booking never ends before it began, and keeps its day (the stamp moves within it). The staff's own
+    // history can: a visit placed before its patient's record existed is stamped at the record's first day.
+    for (const a of recent.filter((x) => x.booked_by !== 'staff')) expect(a.updated_at >= a.created_at, `${a.id} updated before created`).toBe(true);
+    expect(recent.every((a) => a.booked_by === 'staff' || localDay(a.created_at) >= since)).toBe(true);
+    // updated_at followed created_at where the two began equal: a still-scheduled window booking ends equal.
+    expect(assistant.filter((a) => a.status === 'scheduled' && a.updated_at === a.created_at).length).toBeGreaterThan(5);
+
+    // Deterministic: the same seed and day give the same channels and times, another seed does not.
+    const again = generateDentrixDataset({ seed: SEED, today: TODAY });
+    expect(again.appointments.map((a) => [a.id, a.booked_by, a.created_at, a.updated_at])).toEqual(
+      ds.appointments.map((a) => [a.id, a.booked_by, a.created_at, a.updated_at]),
+    );
+    const other = generateDentrixDataset({ seed: SEED + 1, today: TODAY });
+    const channels = (d: DentrixDataset): string => d.appointments.map((a) => a.booked_by[0]).join('');
+    expect(channels(other)).not.toBe(channels(ds));
   });
 
   it('completed treatment items have a completed visit with their code', () => {
@@ -892,7 +958,8 @@ describe('lapsed patients (FD-95)', () => {
     // LAPSED_IDS = pat_0001 pat_0037 pat_0041 pat_0043 pat_0080 pat_0084 pat_0096 pat_0100 pat_0146 pat_0154 pat_0155
     //   pat_0164 pat_0198 pat_0202 pat_0220 pat_0224 pat_0238 pat_0283 pat_0311 pat_0319 pat_0327 pat_0341 pat_0343
     //   pat_0345 pat_0349 pat_0351 pat_0356 pat_0365 pat_0369 pat_0392
-    const BEFORE_FD95 = '38297694de34a16ba407011b4e08195e0b66bede68898da67b8acaaa6498790e';
+    // Recomputed again for FD-78's stream 78, the same way (see BEFORE_FD91): nothing but the recent bookings' channel and stamps moved.
+    const BEFORE_FD95 = 'c6790b8b213805fefea637e1a4e6d3f160ddfa162b8a6d08f8c9a55a31f7b8af';
     expect(lapsed).toHaveLength(30);
     const gone = new Set(lapsed.map((p) => p.id));
     const rest = JSON.stringify({
@@ -964,13 +1031,15 @@ describe('invented names', () => {
 });
 
 describe('the whole generated dataset is pinned (FD-113)', () => {
+  // Re-pinned for FD-78's stream 78 (the last 91 days' bookings: booked_by, created_at, and updated_at where it began equal);
+  // the old and new datasets were diffed field by field first, and nothing else moved.
   const PINS: ReadonlyArray<readonly [number, string, string]> = [
-    [20261110, '2026-11-10', 'c17e08571aea99bf77bf177033d32e1bdc925b570da8e59b2772f9aaae7d6882'],
-    [20261110, '2026-11-14', '5c37eaf11acefe55b3018b5473f0525fd1a4a65987d5fa612f43625fe5c12330'],
-    [20261110, '2026-11-15', '9cde64274fe26606e5d0449448212bb6484cb66aff8a37d95ab8444dddb73a76'],
-    [20261110, '2026-12-01', 'e61b5282fd6933f6b529594a21d40c542054cc7a0359a4c910c34118a319026d'],
-    [20261110, '2027-01-01', 'a08af198ff21e0d880070def439ae6e6edea1f1467b5b18605dc57266265f4da'],
-    [3, '2026-11-14', 'e38a78a4db16c90822240311e71c6954eb0875ef7637a8844c2b1ac2d4a06f00'],
+    [20261110, '2026-11-10', '232d20012a640a08e5f656469a33848b1b5cd25c56a9b8cc61befd9ccfc09798'],
+    [20261110, '2026-11-14', '086b685fea1d15b07cc791219a5a0dc7747b48ae48b06751857d7bb6c421fe08'],
+    [20261110, '2026-11-15', '735930603ec4ba93deaf37f78bad49f85ba54c71c8a74ba5e9149e750f1224e5'],
+    [20261110, '2026-12-01', '6bd730e4a91ec7475a94111eca6f76cadf6ab82bd364d242ed76c49cf7af48ff'],
+    [20261110, '2027-01-01', '59f44e1180a51404013dd3000051fe8bcf23c6e513f644d7476226e71ea60627'],
+    [3, '2026-11-14', 'd9e9b9725f2e5cfe3fea583f79c993d018b474289d9c4eda925c861a7568fbd2'],
   ];
   it.each(PINS)('seed %i on %s hashes to its pin', (seed, today, pin) => {
     // FD-75 appends photo consents from a stream of their own (derive(seed, 31)); the pins are of everything else, so

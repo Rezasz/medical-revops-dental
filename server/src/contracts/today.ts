@@ -9,6 +9,7 @@ import type { CallbackView } from './callbacks.js';
 import type { IsoTime } from './common.js';
 import type { Channel, Priority } from './conversations.js';
 import type { DailyReport, HuddleBody } from './dailyReports.js';
+import type { DemoNotice } from './demo.js';
 import type { ExceptionSummary } from './exceptions.js';
 import type { FillState } from './waitlist.js';
 
@@ -145,6 +146,8 @@ export interface TodayResponse extends TodayExtras {
   booked: { items: TodayBooking[]; total: number; from_waitlist: number; from_recall: number; by_phone: number; moved: number };
   open_time: { ok: true; value: TodayOpenTime } | { ok: false; code: 'no_pms' | ConnectorErrorCode };
   callbacks: TodayCallback[];
+  /** FD-78: what "Includes demo history" counts in the window since closing; null when nothing in it is demo (`demo` above is the demo clock) */
+  history_notice: DemoNotice | null;
 }
 
 export interface TodayApi {

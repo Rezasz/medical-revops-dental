@@ -73,6 +73,9 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
     WEB_DIST: join(tmpdir(), 'lead-desk-no-web'),
     INSTALL_PROFILE: 'none',
     CRM_SYNC_INTERVAL_MS: 300_000,
+    // Off in the test app (FD-78): a test that wants the history runs it by hand.
+    DEMO_HISTORY: 'off',
+    DEMO_HISTORY_SEED: 20_261_110,
     ...overrides,
   };
 }

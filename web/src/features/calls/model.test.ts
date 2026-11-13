@@ -1,5 +1,6 @@
 import type { CallListItem, CallOutcome, CallStats, CallTurnView } from '@contracts';
 import { describe, expect, it } from 'vitest';
+import { callsNoticeRange } from './model';
 import {
   callbackErrorText,
   callName,
@@ -249,5 +250,12 @@ describe('the calls page model', () => {
     expect(playPosition(plan, 1, 10 ** 9)).toBe(second.to_ms);
     expect(playTime(134_000)).toBe('2:14');
     expect(playTime(0)).toBe('0:00');
+  });
+});
+
+describe('the demo-data note on Calls', () => {
+  it('counts the day on screen: today when no day is picked, else that day', () => {
+    expect(callsNoticeRange(null, '2026-11-10')).toEqual({ from: '2026-11-10T07:00:00.000Z', to: '2026-11-11T07:00:00.000Z' });
+    expect(callsNoticeRange('2026-11-03', '2026-11-10')).toEqual({ from: '2026-11-03T07:00:00.000Z', to: '2026-11-04T07:00:00.000Z' });
   });
 });

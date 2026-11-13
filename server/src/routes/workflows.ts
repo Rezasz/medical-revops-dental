@@ -28,6 +28,7 @@ import { now as clockNow } from '../lib/clock.js';
 import { PATTERN_ENGINES } from '../workflows/engines.js';
 import { lifecycle } from '../workflows/lifecycle.js';
 import { cadenceLive, goalsSince, resultsSince, runRow, workflowCounts } from '../workflows/live.js';
+import { demoNotice } from '../demo/history/notice.js';
 import { previewCadence } from '../workflows/preview.js';
 import { getRun, pauseRun, resumeRun, stopRun, type RunRaw } from '../workflows/runs.js';
 import { archiveWorkflow, checkName, checkSettings, getWorkflow, insertWorkflow, keyFor, listWorkflows, saveSettings } from '../workflows/store.js';
@@ -37,6 +38,8 @@ import { audienceInfo, cadenceSettingsSchema, WorkflowError, type AudienceDef, t
 
 const RUNS_PAGE = 50;
 const DAY_MS = 86_400_000;
+/** The days the lifecycle map's figures cover (workflows/lifecycle.ts: sent_7d, booked_7d) */
+const LIFECYCLE_DAYS = 7;
 const BLANK_TEMPLATE = 'Hi {first_name}, this is {practice_name}. Reply to this message, or STOP to opt out.';
 
 const name = z.string().trim().min(1).max(80);
@@ -166,7 +169,11 @@ export async function workflowRoutes(app: FastifyInstance, deps: AppDeps): Promi
   app.get('/api/workflows/audiences', reader, async () => ({ audiences: audiences().map(audienceInfo) }));
 
   // FD-104: the lifecycle map. `lifecycle` is a reserved key, so it never meets a workflow's own page.
-  app.get('/api/workflows/lifecycle', reader, async () => ({ stages: lifecycle(db, clockNow()) }));
+  // FD-78: `demo` counts the demo rows in the 7 days its figures cover.
+  app.get('/api/workflows/lifecycle', reader, async () => {
+    const at = clockNow();
+    return { stages: lifecycle(db, at), demo: demoNotice(db, new Date(at.getTime() - LIFECYCLE_DAYS * DAY_MS), at) };
+  });
 
   app.get<{ Params: { key: string } }>('/api/workflows/:key', reader, async (req, reply) => {
     const wf = live(req.params.key);

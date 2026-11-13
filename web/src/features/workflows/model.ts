@@ -2,6 +2,7 @@
 // made here or in cadenceFlow.ts. Nothing reads the clock: a relative time takes the `now` it is given.
 
 import { serverNow } from '../../lib/clock';
+import { trailingRange, type NoticeRange } from '../demo/model';
 import {
   EXCLUSION_REASONS,
   RUN_EXIT_REASONS,
@@ -455,3 +456,6 @@ export function nodeStamp(nodeId: string, live: CadenceLive | null): string {
   }
   return '';
 }
+
+/** The range the demo note counts on a workflow's page: the 30 days its results strip reads. */
+export const resultsNoticeRange = (nowMs: number): NoticeRange => trailingRange(nowMs, 30);

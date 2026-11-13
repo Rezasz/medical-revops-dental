@@ -6,13 +6,14 @@ import { usePolling } from '../../lib/usePolling';
 import { Notice, Spinner } from '../../ui';
 import { Booked } from './Booked';
 import { Callbacks } from './Callbacks';
+import { DemoDataNote } from '../demo/DemoDataNote';
 import { DemoTime } from './DemoTime';
 import { Engines } from './Engines';
 import { Exceptions } from './Exceptions';
 import { Greeting } from './Greeting';
 import { HuddleCard } from '../daily-reports/HuddleCard';
 import { MorningReports } from './MorningReports';
-import { needsClock } from './model';
+import { needsClock, todayNotice } from './model';
 import { NeedsPerson } from './NeedsPerson';
 import { OpenTime } from './OpenTime';
 import { PausedBar, PauseButton } from './OutreachSwitch';
@@ -71,6 +72,7 @@ export function TodayView({ t, now, error, refresh }: { t: TodayResponse; now: n
       <Greeting today={t} extra={<PauseButton outreach={t.outreach} onChanged={changed} />} />
       <SinceYouLeft greeting={t.greeting} />
       <QuickActions />
+      <DemoDataNote notice={todayNotice(t)} />
       <Tiles today={t} />
       <div className="today-grid">
         <div className="today-grid__main">

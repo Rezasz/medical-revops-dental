@@ -1,5 +1,6 @@
 import type { LifecycleStage, LifecycleStageView } from '@contracts';
 import { describe, expect, it } from 'vitest';
+import { lifecycleNotice } from './lifecycleFlow';
 import type { FlowNode } from '../diagram/flow';
 import { buildLifecycleFlow, LIFECYCLE_WIDTH, lifecycleLabel, stageWords, workflowLine } from './lifecycleFlow';
 
@@ -106,5 +107,13 @@ describe('buildLifecycleFlow', () => {
     // A workflow's line, and the picture's words for a screen reader.
     expect(workflowLine({ ...wf('recall', 'Recall', 'on'), active: 12, sent_7d: 40, booked_7d: 6 })).toBe('12 active · 40 sent · 6 booked in 7 days');
     expect(lifecycleLabel(STAGES)).toBe('The patient journey: Confirmation, Pre-visit, Appointment, Post-visit, Treatment, Recall, Reactivation, Review, AR; recall brings patients back to an appointment. Confirmation, Treatment have no workflow switched on.');
+  });
+});
+
+describe('the demo-data note on the lifecycle map', () => {
+  it("is the route's own demo field, or none", () => {
+    const demo = { from: '2026-11-03', to: '2026-11-10', conversations: 40, calls: 20 };
+    expect(lifecycleNotice({ demo })).toEqual(demo);
+    expect(lifecycleNotice({ demo: null })).toBeNull();
   });
 });

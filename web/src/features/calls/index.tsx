@@ -10,6 +10,8 @@ import { INBOX_SPLIT_QUERY, DESK_SPLIT_QUERY, useMediaQuery } from '../../lib/us
 import { usePolling } from '../../lib/usePolling';
 import { Button, Empty, Notice, Segmented, Sheet, Spinner } from '../../ui';
 import { inboxReadOnly } from '../inbox/model';
+import { DemoDataNote } from '../demo/DemoDataNote';
+import { useDemoNotice } from '../demo/useDemoNotice';
 import { TweenText } from '../today/useTween';
 import { callsClient, type CallsClient } from './api';
 import { CallBackDialog, BookedToast } from './CallBackDialog';
@@ -19,7 +21,7 @@ import { CallSheet } from './CallSheet';
 import { CoverageControl, type VoiceState } from './CoverageControl';
 import { LogCallDialog } from './LogCallDialog';
 import { LOG_CALL_LABELS } from './logCall-model';
-import { callName, dayLabel, isLive, openByHour, refreshMs, stepDay, tileTexts, type TileText } from './model';
+import { callName, callsNoticeRange, dayLabel, isLive, openByHour, refreshMs, stepDay, tileTexts, type TileText } from './model';
 import './calls.css';
 
 const FILTERS: { value: CallFilter; label: string; short: string }[] = [
@@ -221,6 +223,7 @@ export function CallsPage({ client = callsClient }: { client?: CallsClient }) {
     }
   };
 
+  const demoNotice = useDemoNotice(callsNoticeRange(day, practiceToday()));
   const noLine = voice !== null && !voice.ready.channel;
   const voiceState: VoiceState | null = voice;
   const onBooked = (text: string): void => {
@@ -273,6 +276,7 @@ export function CallsPage({ client = callsClient }: { client?: CallsClient }) {
       </header>
 
       {error && data !== null && <Notice tone="warn">Calls could not refresh. Showing the last answer.</Notice>}
+      <DemoDataNote notice={demoNotice} />
       {data && <Tiles stats={data.stats} today={day === null} hours={profile} day={day ?? practiceToday()} />}
 
       <div className="calls-filters">

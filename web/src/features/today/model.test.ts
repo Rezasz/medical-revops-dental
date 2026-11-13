@@ -28,6 +28,7 @@ import {
   waitingTile,
 } from './model';
 import { ApiError } from '../../lib/api';
+import { todayNotice } from './model';
 import { EXCEPTIONS_PATH, jumpError, jumpNotice } from './model';
 import { QUICK_ACTIONS } from './quick';
 
@@ -290,3 +291,11 @@ describe('today model, FD-58', () => {
 
 // a TodayResponse is only read through its parts here; this keeps the import honest if the shape moves
 export type _Shape = Pick<TodayResponse, 'greeting' | 'engines'>;
+
+describe('the demo-data note on Today', () => {
+  it("Today's note is the server's answer for the window since closing, or none", () => {
+    const notice = { from: '2026-11-09', to: '2026-11-10', conversations: 14, calls: 6 };
+    expect(todayNotice({ history_notice: notice })).toEqual(notice);
+    expect(todayNotice({ history_notice: null })).toBeNull();
+  });
+});

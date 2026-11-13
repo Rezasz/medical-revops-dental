@@ -264,6 +264,7 @@ function today(over: Partial<TodayResponse> = {}): TodayResponse {
     huddle: null,
     huddle_at: null,
     reports: [],
+    history_notice: null,
     ...over,
   };
 }

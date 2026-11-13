@@ -1,11 +1,12 @@
-import type { LifecycleStageView } from '@contracts';
+import type { DemoNotice, LifecycleStageView } from '@contracts';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from '../../../app/router';
 import { errorMessage } from '../../../lib/api';
 import { Notice, Spinner } from '../../../ui';
+import { DemoDataNote } from '../../demo/DemoDataNote';
 import { fetchLifecycle, workflowPath } from '../api';
 import { FlowSvg } from '../diagram/FlowDiagram';
-import { buildLifecycleFlow, lifecycleLabel, MIN_LIFECYCLE_WIDTH, NOT_COVERED, stageChips, stageWords, workflowLine } from './lifecycleFlow';
+import { buildLifecycleFlow, lifecycleLabel, lifecycleNotice, MIN_LIFECYCLE_WIDTH, NOT_COVERED, stageChips, stageWords, workflowLine } from './lifecycleFlow';
 import './lifecycle.css';
 
 const HINT = 'Click a stage to see its workflows.';
@@ -72,11 +73,16 @@ function JourneyMap({ stages }: { stages: LifecycleStageView[] }) {
  */
 export function LifecycleMap({ narrow }: { narrow: boolean }) {
   const [stages, setStages] = useState<LifecycleStageView[] | null>(null);
+  const [notice, setNotice] = useState<DemoNotice | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
     fetchLifecycle().then(
-      (res) => alive && setStages(res.stages),
+      (res) => {
+        if (!alive) return;
+        setStages(res.stages);
+        setNotice(lifecycleNotice(res));
+      },
       (err: unknown) => alive && setError(errorMessage(err)),
     );
     return () => {
@@ -86,5 +92,10 @@ export function LifecycleMap({ narrow }: { narrow: boolean }) {
 
   if (error) return <Notice tone="error">{error}</Notice>;
   if (!stages) return <Spinner />;
-  return <div className="lc">{narrow ? <StageList stages={stages} /> : <JourneyMap stages={stages} />}</div>;
+  return (
+    <div className="lc">
+      <DemoDataNote notice={notice} />
+      {narrow ? <StageList stages={stages} /> : <JourneyMap stages={stages} />}
+    </div>
+  );
 }

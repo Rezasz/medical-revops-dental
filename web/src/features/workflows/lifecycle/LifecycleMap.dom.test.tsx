@@ -18,6 +18,7 @@ const STAGES: Lifecycle = {
       covered: true,
     },
   ],
+  demo: null,
 };
 
 // Only the stage list writes a workflow's figures under its stage; the map shows them only once a stage is clicked.
@@ -37,6 +38,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const answer = (body: Lifecycle): void => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })));
+};
+
 describe('LifecycleMap', () => {
   it('narrow, the lifecycle map shows the stage list and not the map', async () => {
     render(<LifecycleMap narrow />);
@@ -50,6 +55,19 @@ describe('LifecycleMap', () => {
     expect(await screen.findByText(MAP_HINT)).not.toBeNull();
     expect(screen.queryByRole('group', { name: /^The patient journey/ })).not.toBeNull();
     expect(screen.queryByText(FIGURES)).toBeNull();
+    // The picture draws the stage's words in its box (its own wording, so that the list's heading below is absent for the right reason)
+    expect(screen.queryAllByText(/^Recall · 214/).length).toBeGreaterThan(0);
     expect(screen.queryByRole('heading', { name: 'Recall · 214 due' })).toBeNull();
+  });
+
+  it('shows the demo-data note when the route says so, and nothing when it does not', async () => {
+    answer({ ...STAGES, demo: { from: '2026-11-03', to: '2026-11-10', conversations: 40, calls: 20 } });
+    const first = render(<LifecycleMap narrow />);
+    expect(await screen.findByText('Includes demo history · Nov 3 – Nov 10')).not.toBeNull();
+    first.unmount();
+    answer(STAGES);
+    render(<LifecycleMap narrow />);
+    expect(await screen.findByText(FIGURES)).not.toBeNull();
+    expect(screen.queryByText(/Includes demo history/)).toBeNull();
   });
 });

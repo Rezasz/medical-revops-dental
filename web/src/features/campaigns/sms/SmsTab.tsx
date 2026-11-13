@@ -3,8 +3,11 @@ import { Plus } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { navRoleOf } from '../../../app/nav';
 import { useSession } from '../../../app/session';
+import { serverNowMs } from '../../../lib/clock';
 import { useMediaQuery } from '../../../lib/useMediaQuery';
 import { Button, Empty, Notice, Spinner } from '../../../ui';
+import { DemoDataNote } from '../../demo/DemoDataNote';
+import { useDemoNotice } from '../../demo/useDemoNotice';
 import { CAMPAIGNS_WIDE_QUERY } from '../../visibility/model';
 import { WorkflowsContext, useWorkflows, type WorkflowsCtx } from '../../workflows/context';
 import { WORDS } from '../../workflows/model';
@@ -13,7 +16,7 @@ import { PATTERN_VIEWS } from '../../workflows/patterns';
 import { SwitchDialog } from '../../workflows/SwitchDialog';
 import { usePracticeName } from '../../workflows/useNames';
 import { smsStore, useStore, type SmsStore } from '../api-m5a';
-import { smsCampaigns, smsTotals, totalsStrip } from '../m5a';
+import { smsCampaigns, smsNoticeRange, smsTotals, totalsStrip } from '../m5a';
 import '../../workflows/workflows.css';
 import './sms.css';
 
@@ -98,11 +101,15 @@ export function SmsTab({ store = smsStore }: { store?: SmsStore }) {
   const { data, failed } = useStore(store);
   const { base, dialog } = useSwitching(store);
   const ctx = useMemo<WorkflowsCtx>(() => ({ admin, narrow, ...base }), [admin, narrow, base]);
+  // In the tab, not in SmsView: SmsCompact draws SmsView too, and the phone's compact view has no note
+  const [opened] = useState(() => serverNowMs());
+  const notice = useDemoNotice(smsNoticeRange(opened));
 
   if (data === null) return failed ? <Notice tone="error">SMS campaigns could not load.</Notice> : <Spinner />;
   return (
     <WorkflowsContext.Provider value={ctx}>
       {failed && <Notice tone="warn">SMS campaigns could not refresh. Showing the last answer.</Notice>}
+      <DemoDataNote notice={notice} />
       <SmsView workflows={data.workflows} outreachPaused={data.outreach_paused} admin={admin} narrow={narrow} />
       {dialog}
     </WorkflowsContext.Provider>

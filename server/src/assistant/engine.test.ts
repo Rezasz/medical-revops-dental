@@ -58,6 +58,8 @@ interface Rig {
   engine: AssistantEngine;
   sent: Sent[];
   log: CapturedLog;
+  /** the mock's appointments before the test ran: the dataset has assistant bookings of its own (FD-78's stream 78) */
+  seeded: ReadonlySet<string>;
 }
 
 /** The gate's registry with fake SMS, email, WhatsApp and webchat providers (the gate stays the one that asks). */
@@ -139,7 +141,8 @@ async function rig(o: { log?: CapturedLog; turnTimeoutMs?: number } = {}): Promi
   for (const s of SCENARIOS) upsertScenario(tmp.db, ScenarioInput.parse(s));
   const engine = createAssistantEngine(deps, o.turnTimeoutMs !== undefined ? { turnTimeoutMs: o.turnTimeoutMs } : {});
   deps.assistant = engine;
-  return { mocks, deps, db: tmp.db, engine, sent, log };
+  const seeded = new Set(mocks.store.list<Appointment>('appointment').map((a) => a.id));
+  return { mocks, deps, db: tmp.db, engine, sent, log, seeded };
 }
 
 // ───────────── the scripted model ─────────────
@@ -2299,7 +2302,8 @@ const NOT_PLACED = { scenario_key: null, confidence: 'low' } as const;
 const NO_SCENARIO = { policy: 'draft', scenario_key: null, via: 'no_scenario' } as const;
 const classifiedOf = (t: TurnResult): Record<string, unknown> => t.steps.find((s) => s.kind === 'classified')?.detail as Record<string, unknown>;
 const policyOf = (t: TurnResult): unknown => t.steps.find((s) => s.kind === 'policy')?.detail;
-const assistantBookings = (r: Rig, patientId: string): Appointment[] => r.mocks.store.list<Appointment>('appointment').filter((a) => a.patient_id === patientId && a.booked_by === 'assistant');
+// Only what the test booked: an appointment the dataset already held is not the assistant's work in this test
+const assistantBookings = (r: Rig, patientId: string): Appointment[] => r.mocks.store.list<Appointment>('appointment').filter((a) => !r.seeded.has(a.id) && a.patient_id === patientId && a.booked_by === 'assistant');
 const bookedVias = (r: Rig, id: number): string[] => listEvents(r.db, id).filter((e) => e.type === 'visit_booked').map((e) => (e.detail as { via: string }).via);
 
 /** A turn that offers times, placed as `classify` and the rig's hints place it; the options it offered. */

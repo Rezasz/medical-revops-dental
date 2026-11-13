@@ -28,6 +28,7 @@ import { getPracticeProfile } from '../practice/profile.js';
 import { openChairTime } from '../scheduling/openTime.js';
 import { getSchedulingRules } from '../scheduling/rules.js';
 import { listOpenFills } from '../waitlist/fill.js';
+import { demoNotice } from '../demo/history/notice.js';
 import { extrasFor } from './extras.js';
 import { STAFF_AUTHORS, handledBetween, viaLabel } from './handled.js';
 import type { NeedFact } from './greeting.js';
@@ -340,6 +341,8 @@ export async function todayFor(deps: AppDeps, user: SessionUser, signal?: AbortS
     booked: bookedOf(db, since),
     open_time: openTime,
     callbacks: callbacksOf(db, date, profile),
+    // FD-78: the same window as the page's "handled" and "booked": since the last closing
+    history_notice: demoNotice(db, since, now),
     ...extrasFor(deps, user, { now, since, needs: needFacts(db, now), needsTotal: needs.total, handled: handled.by_assistant, firstName: first ?? null }),
   };
 }

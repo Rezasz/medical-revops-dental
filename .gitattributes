@@ -33,3 +33,4 @@ web/src/features/content/tabs.ts merge=union
 server/src/jobs.ts merge=union
 server/src/content/automations.ts merge=union
 web/src/features/campaigns/tabs.ts merge=union
+server/src/demo/history/parts.ts merge=union

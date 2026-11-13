@@ -1,4 +1,5 @@
 import type { CallListItem, CallOutcome, CallStats, CallTurnView, Identity, PracticeProfile, VoiceCoverage, VoiceReadiness } from '@contracts';
+import { dayRange, type NoticeRange } from '../demo/model';
 import { clockTime, formatPhone, practiceToday, shortDate } from '../../lib/format';
 
 // The Calls page's words and numbers (plan FD-65), pure: the four tiles, a row's tag, handler and duration, the outcome
@@ -195,3 +196,6 @@ export function playPosition(plan: PlayPlan, turn: number | null, intoMs: number
   const seg = turn === null ? undefined : plan.segments[turn];
   return seg === undefined ? 0 : Math.min(seg.to_ms, seg.from_ms + Math.max(0, intoMs));
 }
+
+/** The range the demo note counts on the Calls page: the day on screen (`day` is null for today). */
+export const callsNoticeRange = (day: string | null, today: string): NoticeRange => dayRange(day ?? today);

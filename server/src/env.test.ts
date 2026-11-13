@@ -103,6 +103,45 @@ describe('parseEnv', () => {
     expect(example.split('\n')).toContain('INSTALL_PROFILE=atlantic');
   });
 
+  it('DEMO_HISTORY is on by default, takes on or off, and a blank means on', () => {
+    const unset = parseEnv(valid);
+    expect(unset.ok && unset.env.DEMO_HISTORY).toBe('on');
+    const blank = parseEnv({ ...valid, DEMO_HISTORY: '' });
+    expect(blank.ok && blank.env.DEMO_HISTORY).toBe('on');
+    const off = parseEnv({ ...valid, DEMO_HISTORY: 'off' });
+    expect(off.ok && off.env.DEMO_HISTORY).toBe('off');
+    for (const v of ['yes', 'true', 'ON', '1']) {
+      const bad = parseEnv({ ...valid, DEMO_HISTORY: v });
+      expect(bad.ok, v).toBe(false);
+      if (!bad.ok) expect(bad.problems.some((p) => p.startsWith('DEMO_HISTORY')), v).toBe(true);
+    }
+  });
+
+  it('DEMO_HISTORY_SEED defaults to 20261110, takes a whole number up to 32 bits, and a blank means the default', () => {
+    const seedOf = (extra: Record<string, string>): number | string => {
+      const r = parseEnv({ ...valid, ...extra });
+      return r.ok ? r.env.DEMO_HISTORY_SEED : r.problems.join('; ');
+    };
+    expect(seedOf({})).toBe(20261110);
+    expect(seedOf({ DEMO_HISTORY_SEED: '' })).toBe(20261110);
+    expect(seedOf({ DEMO_HISTORY_SEED: '42' })).toBe(42);
+    expect(seedOf({ DEMO_HISTORY_SEED: '0' })).toBe(0);
+    expect(seedOf({ DEMO_HISTORY_SEED: '4294967295' })).toBe(4294967295);
+    for (const v of ['-1', '4294967296', '1.5', 'abc']) {
+      const bad = parseEnv({ ...valid, DEMO_HISTORY_SEED: v });
+      expect(bad.ok, v).toBe(false);
+      if (!bad.ok) expect(bad.problems.some((p) => p.startsWith('DEMO_HISTORY_SEED')), v).toBe(true);
+    }
+  });
+
+  it('.env.example lists DEMO_HISTORY and DEMO_HISTORY_SEED blank, and the blank lines boot', () => {
+    const example = readFileSync(fileURLToPath(new URL('../../.env.example', import.meta.url)), 'utf8').split('\n');
+    expect(example).toContain('DEMO_HISTORY=');
+    expect(example).toContain('DEMO_HISTORY_SEED=');
+    const r = parseEnv({ ...valid, DEMO_HISTORY: '', DEMO_HISTORY_SEED: '' });
+    expect(r.ok && [r.env.DEMO_HISTORY, r.env.DEMO_HISTORY_SEED]).toEqual(['on', 20261110]);
+  });
+
   it('SETTINGS_KEY is required and must decode to 32 bytes', () => {
     const { SETTINGS_KEY: _k, ...rest } = valid;
     const missing = parseEnv(rest);

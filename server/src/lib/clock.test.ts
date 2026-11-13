@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { fromRealMs, now, nowIso, nowMs, realNowMs, setClockForTests, setDemoOffsetMs } from './clock.js';
+import { atPracticeTime, fromRealMs, now, nowIso, nowMs, realNowMs, setClockForTests, setDemoOffsetMs } from './clock.js';
 
 const SRC = fileURLToPath(new URL('..', import.meta.url));
 const DAY = 86_400_000;
@@ -123,5 +123,50 @@ describe('the clock', () => {
     setClockForTests(() => Date.parse('2026-11-10T14:00:00.250Z'));
     expect(nowIso()).toBe('2026-11-10T14:00:00.250Z');
     expect(nowIso()).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+  });
+
+  it('atPracticeTime pins now and restores it; nesting or a promise throws', () => {
+    const T = Date.parse('2026-11-10T14:00:00.000Z');
+    setClockForTests(() => T);
+    setDemoOffsetMs(DAY);
+    const at = new Date('2026-08-03T16:30:00.000Z');
+
+    // Pinned for the call: now(), nowMs() and nowIso() agree, and real time is left alone.
+    const inside = atPracticeTime(at, () => ({
+      now: now().getTime(),
+      ms: nowMs(),
+      iso: nowIso(),
+      real: realNowMs(),
+    }));
+    expect(inside).toEqual({ now: at.getTime(), ms: at.getTime(), iso: '2026-08-03T16:30:00.000Z', real: T });
+    // Restored after the call, demo offset included.
+    expect(now().getTime()).toBe(T + DAY);
+
+    // Restored after a throw, and the throw passes through.
+    expect(() =>
+      atPracticeTime(at, () => {
+        throw new RangeError('boom');
+      }),
+    ).toThrow(RangeError);
+    expect(now().getTime()).toBe(T + DAY);
+
+    // Nesting throws, also for the same instant, and leaves the outer pin standing, then restores.
+    atPracticeTime(at, () => {
+      expect(() => atPracticeTime(new Date(at.getTime() + 1000), () => 1)).toThrow(/nest/i);
+      expect(() => atPracticeTime(at, () => 1)).toThrow(/nest/i);
+      expect(now().getTime()).toBe(at.getTime());
+    });
+    expect(now().getTime()).toBe(T + DAY);
+
+    // A promise (any thenable) throws, and the clock is restored.
+    expect(() => atPracticeTime(at, () => Promise.resolve(1) as unknown as number)).toThrow(/promise|thenable/i);
+    expect(() => atPracticeTime(at, () => ({ then: () => undefined }) as unknown as number)).toThrow(/promise|thenable/i);
+    expect(now().getTime()).toBe(T + DAY);
+    // The next call still works.
+    expect(atPracticeTime(at, () => now().getTime())).toBe(at.getTime());
+
+    // An invalid date is refused rather than pinned.
+    expect(() => atPracticeTime(new Date(Number.NaN), () => 1)).toThrow(RangeError);
+    expect(now().getTime()).toBe(T + DAY);
   });
 });

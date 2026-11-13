@@ -1,4 +1,5 @@
 import type { ChatTrigger, ChatTriggerInput, SitePageSummary, WorkflowSummary } from '@contracts';
+import { trailingRange, type NoticeRange } from '../demo/model';
 import { hitWords } from '../website/booking/model';
 import { percent } from '../workflows/model';
 
@@ -118,3 +119,6 @@ export function saveError(code: string, message: string): { line: string | null;
       return { line: "Couldn't save. Try again.", hits: [], fields: [] };
   }
 }
+
+/** The range the demo note counts on the SMS tab: the 7 days its strip reads. */
+export const smsNoticeRange = (nowMs: number): NoticeRange => trailingRange(nowMs, 7);

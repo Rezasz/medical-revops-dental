@@ -17,6 +17,7 @@ import {
   type TreatmentPlan,
   type WaitlistEntry,
 } from '../../integrations/contracts/pms.js';
+import { localParts, zonedInstant } from '../../lib/time.js';
 import { createRandom, type Random } from '../random.js';
 import { FIRST_NAMES, LAST_NAMES } from './names.js';
 
@@ -33,7 +34,10 @@ import { FIRST_NAMES, LAST_NAMES } from './names.js';
  * patients (FD-95): mixed with the seed only, like the people stream, it picks which overdue patients lapsed and how far
  * back each was last seen; it runs after the window, the plans and the waitlist exist, and before history. 31 photo
  * consents (FD-75): mixed with the seed only, it runs last, reads the finished patients and visits, and only appends
- * documents, so every draw above is unchanged.
+ * documents, so every draw above is unchanged. 78 booking channel (FD-78): mixed with the seed and `today`, it runs
+ * after every other stream and the lapse, over the finished appointments, and changes only `booked_by`, `created_at`
+ * and (when it was equal) `updated_at` of the bookings made in the last 91 days: 35 % became the assistant's, 5 % the
+ * online page's, at a believable practice-local time of their day. No other value, and no other stream's draw, moves.
  */
 
 const DAY_MS = 86_400_000;
@@ -46,6 +50,10 @@ const OVERDUE_COUNT = 200;
 const CLOSING_MINUTE = 16 * 60 + 30;
 const ASHTIANI = 'prov_ashtiani';
 const SALES = 'prov_sales';
+/** FD-78: the last stretch of bookings that the assistant and the online page took, and their shares. */
+const CHANNEL_DAYS = 91;
+const ASSISTANT_SHARE = 0.35;
+const ONLINE_SHARE = 0.05;
 
 // ---------------------------------------------------------------------------------------------- date helpers
 
@@ -1131,6 +1139,7 @@ export function generateDentrixDataset(opts: { seed: number; today: LocalDate })
   const incomplete_notes = buildIncompleteNotes(createRandom(derive(seed, todayKey, 7)), appointments, openDays, today);
   // Last: it reads the finished patients and visits, and only appends documents.
   const photoConsents = buildPhotoConsents(seed, patients, [...history, ...appointments], today);
+  assignBookingChannels(seed, today, [...history, ...appointments]);
 
   return {
     practice: structuredClone(PRACTICE),
@@ -1145,6 +1154,42 @@ export function generateDentrixDataset(opts: { seed: number; today: LocalDate })
     documents: [...documents, ...photoConsents],
     incomplete_notes,
   };
+}
+
+/**
+ * Stream 78. Marks bookings made in the last 91 days as the assistant's or the online page's and gives each a
+ * believable time on the day it was made, in the practice's zone. The assistant answers after hours: 40 % of its
+ * bookings fall in 17:00-21:30 or 06:00-07:25, the rest in office hours (08:00-16:59). Online bookings fall anywhere in
+ * 06:00-22:00. Mutates the appointments, which this module built a moment ago.
+ */
+function assignBookingChannels(seed: number, today: string, appointments: Appointment[]): void {
+  const rng = createRandom(derive(seed, toMs(today) / DAY_MS, 78));
+  const since = addDays(today, -CHANNEL_DAYS);
+  const tz = PRACTICE.time_zone;
+  for (const a of appointments) {
+    const made = localParts(new Date(a.created_at), tz).date;
+    if (made < since) continue;
+    const roll = rng.next();
+    if (roll >= ASSISTANT_SHARE + ONLINE_SHARE) continue;
+    let minute: number;
+    if (roll < ASSISTANT_SHARE) {
+      if (rng.chance(0.4)) {
+        // 17:00-21:30 is 271 minutes, 06:00-07:25 is 86
+        const k = rng.int(0, 270 + 86);
+        minute = k <= 270 ? 17 * 60 + k : 6 * 60 + (k - 271);
+      } else {
+        minute = rng.int(8 * 60, 16 * 60 + 59);
+      }
+      a.booked_by = 'assistant';
+    } else {
+      minute = rng.int(6 * 60, 22 * 60);
+      a.booked_by = 'online';
+    }
+    const at = new Date(zonedInstant(made, toTime(minute), tz).getTime() + rng.int(0, 59) * 1000).toISOString();
+    // updated_at moved with created_at only when the two were the same; it never ends before its own creation
+    if (a.updated_at === a.created_at || a.updated_at < at) a.updated_at = at;
+    a.created_at = at;
+  }
 }
 
 function buildIncompleteNotes(

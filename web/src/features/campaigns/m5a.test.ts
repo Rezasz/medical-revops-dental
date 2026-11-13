@@ -1,5 +1,6 @@
 import type { ChatTrigger, ChatTriggerInput, SitePageSummary, WorkflowSummary } from '@contracts';
 import { describe, expect, it } from 'vitest';
+import { smsNoticeRange } from './m5a';
 import { RECALL_SUMMARY } from '../workflows/fixtures';
 import { DELAY_CHOICES, delayWords, hoursWords, monthLine, pageOptions, saveError, smsCampaigns, smsTotals, totalsStrip, triggerIssues, triggerLine } from './m5a';
 
@@ -150,5 +151,11 @@ describe('what a refused save says', () => {
     expect(saveError('network', '').line).toBe("Couldn't save. Try again.");
     expect(saveError('forbidden', '').line).toBe("Couldn't save. Try again.");
     expect(saveError('invalid', 'name, delay_seconds')).toEqual({ line: 'Check the name, the delay.', hits: [], fields: ['name', 'delay_seconds'] });
+  });
+});
+
+describe('the demo-data note on the SMS tab', () => {
+  it('counts the 7 days the strip reads, up to now', () => {
+    expect(smsNoticeRange(Date.parse('2026-11-10T17:00:00.000Z'))).toEqual({ from: '2026-11-03T17:00:00.000Z', to: '2026-11-10T17:00:00.000Z' });
   });
 });
