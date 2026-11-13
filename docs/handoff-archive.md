@@ -113,6 +113,18 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-13 10:47
+- 2026-11-13 10:44 · Consultant consult 8 (`.agents/consultant/consult-8.md`): FD-129 B1 → (b). On item 1a(c)'s first
+  unclear answer to the red-flag question, the classifier reads the turn's texts for its emergency flag only
+  (classifyBehindCard, as behind a code card) before the re-ask; a flag takes the full emergency path; no flag,
+  another flag or a failed call gets the re-ask as built. Fix round 1: the reviewer's test (en and es), two more
+  tests, one changed pin (L2474), plants em29-screening-unclear-unread and screening-unclear-any-flag-acts. Item 1a
+  otherwise, C1 and consult 7 unchanged. m1 and m2 are the PM's.
+- 2026-11-13 10:12 · PM consult 44 (`.agents/PM/consult-44.md`): FD-129 early rulings 1-4 stand (VA booking is the
+  design; main merged in as 5975cc9; Part 4 (A)). A 15-line seam on main (webchat provider, MOCK_REVIEWS_* env,
+  SITE_HOST=, README rows) lets FD-67 and FD-70 (SEC, two parts each) build at once; Growth nav order pre-ruled.
+  FD-66 minors: 1 and 4 → new std FD-133, 3 → FD-89. Consult 45 at FD-129's approval or the 16th merge.
+
 ## Moved 2026-11-13 07:51 (from HANDOFF's Decisions; consult 6's ruling stays in HANDOFF's Needs you)
 - 2026-11-13 07:14 · Consultant consult 6 (`.agents/consultant/consult-6.md`), for the sleeping user: C1 amended in
   both parts. C1a keeps "a symptom" and adds T1's exclusion (a broken tooth, a toothache or a lost filling or crown,

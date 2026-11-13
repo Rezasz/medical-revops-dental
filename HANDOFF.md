@@ -3,7 +3,7 @@ status: active
 phase: FD · M6: FD-129 fix 1 (on consultant consult 8); M5: FD-67, FD-70 Part 1 (SEC); FD-132 after FD-129; M3a and M4 close on FD-129 · manual
 next: consult 8 → PM consult 45's fix-1 brief → FD-129 fix 1; FD-67 and FD-70 Part 1 → Part 2 → SEC reviews
 tests: server 2377/2380 (3 todo) · e2e 20/20 · web 688/688 (2026-11-13, full gate 68)
-updated: 2026-11-13 10:29 +04
+updated: 2026-11-13 10:47 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -31,12 +31,10 @@ its review.
 - **In flight** (7 slots, at most 5 building agents, with a load gate: FD-67 and FD-70 Part 1, consultant consult 8,
   PM consult 45):
   - **FD-129** (SEC): Parts 1-4 built (tip `c85f0dd`; main merged in as `5975cc9`). SEC review CHANGES REQUIRED at
-    10:21 (`review.md`; plants 5/5; every other check as briefed). B1 (blocking, patient safety): inside the
-    screening, an unclear answer to the red-flag question is re-asked before rule 3's classifier, so a red flag only
-    the classifier reads (chest pain, allergy, fainting) gets no 911; `part2-brief.md` 1a(c)'s design. m1, m2 minor.
-    Consultant consult 8 rules on B1 from 10:27 (gp · opus · max, `a8aa7cc0a45c16df8`;
-    `.agents/consultant/consult-8-brief.md` → `consult-8.md`); relay its ruling to PM consult 45 word for word. Then
-    fix 1 (round 1 of 2) → re-review → close.
+    10:21 (`review.md`; plants 5/5): B1 blocking (an unclear answer to the red-flag question skipped the classifier,
+    so a red flag only it reads got no 911), m1 and m2 minor. Consultant consult 8 ruled (b) at 10:44
+    (`.agents/consultant/consult-8.md`; Needs you), relayed to PM consult 45 at 10:47 as its section "Exact texts for
+    fix round 1". Next: fix 1 by consult 45's table (`FD-129/fix-1-brief.md`; round 1 of 2) → re-review → close.
   - **FD-67** and **FD-70** (M5, SEC, two parts each; gp · opus · high): Part 1 from 10:19 (FD-67
     `a4917edbc0ebe7dc6`, FD-70 `a003786bb3a3a54b7`), worktrees `fd-67` and `fd-70` from the seam `117ef3e`
     (`brief.md` → `report-part1.md`). Then Part 2, the SEC review, fixes (≤2) and the close, by consult 44's table.
@@ -259,6 +257,14 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   and everything outside the screening's day are unchanged. The trade: a real post-op message within a day of the
   screening's question gets the screening's reply, not a Clinical draft. Yours to reverse: "as built"
   (`.agents/consultant/consult-7.md`).
+- [ ] 2026-11-13 · An unclear answer to the broken-tooth screening's red-flag question, decided by consultant
+  consult 8 (patient safety; FD-129 review B1): before the question is asked again, the classifier now reads that
+  answer for an emergency, as it already does behind a money or person card. A red flag that only the classifier
+  knows (chest pain, a severe allergic reaction, fainting, a seizure) now gets the 911, Clinical urgent and a pause on
+  the message that names it; as built, it got no 911 at all if the patient then answered "No". An answer with no red
+  flag is asked again as before, a second unclear answer still sends the 911, and nothing else changes. The cost: one
+  model call before each re-ask (at most 1.8 s on earlier real-model runs; the turn's limit is 60 s), and a possible
+  needless 911 when the model over-reads an answer. Yours to reverse: "as built" (`.agents/consultant/consult-8.md`).
 
 ## Decisions
 - Moved to `docs/handoff-archive.md`, newest first, each under a "Moved <time>" heading (`grep -n '^## Moved'`),
@@ -273,10 +279,6 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 - 2026-11-13 01:13 · The user's effort and review rules (relayed at 01:15): max only for the PM, the consultant,
   design and rulings; every build role at high, SEC included; scoped reviews, with the close gate as a task's one
   full suite. In the charters and `~/.claude/rules/pipeline.md`; full line: archive, "Moved 2026-11-13 04:21".
-- 2026-11-13 10:12 · PM consult 44 (`.agents/PM/consult-44.md`): FD-129 early rulings 1-4 stand (VA booking is the
-  design; main merged in as 5975cc9; Part 4 (A)). A 15-line seam on main (webchat provider, MOCK_REVIEWS_* env,
-  SITE_HOST=, README rows) lets FD-67 and FD-70 (SEC, two parts each) build at once; Growth nav order pre-ruled.
-  FD-66 minors: 1 and 4 → new std FD-133, 3 → FD-89. Consult 45 at FD-129's approval or the 16th merge.
 - 2026-11-13 03:24 and 04:01 · The user: the LLM key (in `.env`, never printed); every SEC fix dispatch counts as a
   round; the domain later; more agents by the system's capacity and load. Ruled: 7 slots, at most 5 building; no
   building dispatch above a 5-minute load of 12; one slot fewer after two load-forced gate re-runs in an hour; 5
