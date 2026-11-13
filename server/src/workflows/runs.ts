@@ -2,16 +2,18 @@
 // A claim is one conditional UPDATE with a 120 s lease in real time, so two processes never take one run at once; due
 // times are practice time. Never imports store.ts: the engine imports this file, and store.ts imports the engines.
 
-import { PRACTICE_TIME_ZONE, type CadenceKind, type CadenceSettings, type ExitCondition, type IsoTime, type RunExitReason, type RunState } from '../contracts.js';
+import { PRACTICE_TIME_ZONE, type CadenceKind, type CadenceSettings, type ExitCondition, type IsoTime, type PracticeProfile, type RunExitReason, type RunState } from '../contracts.js';
+import { openOperationsItem, updateConversation } from '../conversations/core.js';
 import type { Actor } from '../conversations/types.js';
 import type { Db } from '../db/core.js';
 import { isOptedOut } from '../gate/optOut.js';
+import { nextWindowStart } from '../gate/window.js';
 import { getCrmPatient } from '../crm/read.js';
 import { nowIso, realNowMs, now as clockNow } from '../lib/clock.js';
-import { localParts } from '../lib/time.js';
+import { addDays, localParts, zonedInstant } from '../lib/time.js';
 import { getPracticeProfile } from '../practice/profile.js';
-import { catchUp, gapMs, nextStep } from './plan.js';
-import { WorkflowError, type AudienceDef, type AudienceMember, type RunRecord, type WorkflowRecord } from './types.js';
+import { catchUp, gapMs, nextStep, offsetOf } from './plan.js';
+import { cadenceSettingsSchema, WorkflowError, type AudienceDef, type AudienceMember, type RunRecord, type WorkflowRecord } from './types.js';
 
 export const LEASE_MS = 120_000;
 /** Runs that exited `replied` are checked for their goal this much longer (attribution). */
@@ -183,6 +185,70 @@ export function deferRun(db: Db, runId: number, until: Date, _reason: string, _a
   );
 }
 
+/** An operations item for a run (a task step, or on_exhausted), linked to the patient; never a patient name. */
+export function openRunTask(
+  db: Db,
+  run: Pick<RunRecord, 'id' | 'patient_id'>,
+  workflowKey: string,
+  task: { ref: string; title: string; team_key: string; priority: 'normal' | 'high' },
+  actor: Actor,
+): number {
+  const item = openOperationsItem(
+    db,
+    { ops_type: 'workflow_task', ops_ref: task.ref, title: task.title, payload: { workflow: workflowKey, run: run.id }, priority: task.priority, team_key: task.team_key },
+    actor,
+  );
+  if (run.patient_id !== null && item.conversation.patient_id !== run.patient_id) {
+    updateConversation(db, item.conversation.id, { patient_id: run.patient_id }, actor);
+  }
+  return item.conversation.id;
+}
+
+/**
+ * Past a step: the next one by offset, or the run is exhausted (on_exhausted opens a task) and completed. One
+ * transaction, and only for a run that is still `active` and still waiting on `step_id`, the step the caller read: two
+ * callers that meet (a call's end and a due re-entry) advance the run once, and a stale caller changes nothing. `sent`
+ * counts the step's own send as the run's last (the caller has written `last_sent_at` already, so it is the same
+ * instant). The settings are the workflow's current version, read here; this file never imports store.ts. True when the
+ * run was advanced.
+ */
+export function advanceRun(db: Db, runId: number, now: Date, actor: Actor, o: { step_id: string | null; sent?: boolean }): boolean {
+  return write(db, () => {
+    const run = getRun(db, runId);
+    if (!run || run.state !== 'active' || run.next_step_id !== o.step_id) return false;
+    const raw = db
+      .prepare('SELECT v.settings FROM workflows w JOIN workflow_versions v ON v.workflow_id = w.id AND v.version = w.version WHERE w.id = ?')
+      .pluck()
+      .get(run.workflow_id) as string | undefined;
+    if (raw === undefined) return false;
+    const settings = cadenceSettingsSchema.parse(JSON.parse(raw));
+    const step = settings.steps.find((s) => s.id === o.step_id) ?? null;
+    const lastOffset = step ? offsetOf(step) : run.last_offset;
+    const inbound = lastInboundFor(db, run);
+    const next = nextStep(settings.steps, lastOffset, run.anchor, {
+      now,
+      lastSentAt: o.sent === true ? now : run.last_sent_at ? new Date(run.last_sent_at) : null,
+      lastInboundAt: inbound ? new Date(inbound) : null,
+      profile: getPracticeProfile(db),
+      done: doneSteps(db, { id: run.id, next_step_id: null }),
+    });
+    const at = now.toISOString();
+    if (next) {
+      const due = next.due_at.toISOString();
+      db.prepare(
+        `UPDATE workflow_runs SET last_step_id = ?, last_offset = ?, next_step_id = ?, next_due_at = ?, first_due_at = ?,
+           claimed_by = NULL, claim_until = NULL, updated_at = ? WHERE id = ?`,
+      ).run(step?.id ?? run.last_step_id, lastOffset, next.step_id, due, due, at, run.id);
+      return true;
+    }
+    db.prepare('UPDATE workflow_runs SET last_step_id = ?, last_offset = ?, next_step_id = NULL WHERE id = ?').run(step?.id ?? run.last_step_id, lastOffset, run.id);
+    const ex = settings.on_exhausted;
+    if (ex) openRunTask(db, run, run.workflow_key, { ref: `wf:${run.id}:exhausted`, title: ex.title, team_key: ex.team_key, priority: 'normal' }, actor);
+    exitRun(db, run.id, 'exhausted', actor);
+    return true;
+  });
+}
+
 /** Ends a run: `exhausted` completes it, any other reason exits it (FD-49). */
 export function exitRun(db: Db, runId: number, reason: RunExitReason, _actor: Actor): void {
   const at = nowIso();
@@ -352,3 +418,8 @@ export function stopRun(db: Db, id: number, actor: Actor): RunRaw {
 
 /** The practice day of an instant. */
 export const practiceDay = (at: Date): string => localParts(at, PRACTICE_TIME_ZONE).date;
+
+/** The opening of the send window on the next practice day: where a day's cap, or a batch cap, holds a step. */
+export function nextDayWindow(now: Date, profile: PracticeProfile): Date {
+  return nextWindowStart(zonedInstant(addDays(practiceDay(now), 1), '00:00', PRACTICE_TIME_ZONE), profile);
+}

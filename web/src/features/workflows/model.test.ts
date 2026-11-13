@@ -185,6 +185,12 @@ describe('a preview member', () => {
     expect(steps.length).toBeGreaterThan(0);
   });
 
+  it('a call member reads Call, with its phone icon, and shows what the patient hears', () => {
+    const row = previewRow(member({ channel: 'call', message: 'Hi, this is the virtual assistant at Atlantic Dental.' }), 'Call · text if no answer');
+    expect(row).toMatchObject({ channel: 'Call', call: true, skipped: false, text: 'Hi, this is the virtual assistant at Atlantic Dental.' });
+    expect(previewRow(member({ channel: 'sms' }), 'SMS').call).toBe(false);
+  });
+
   it('a task, and a member with no name', () => {
     expect(previewRow(member({ channel: 'task', message: null, name: null }), 'Task · Front Office')).toMatchObject({
       who: 'Unnamed patient',
@@ -443,7 +449,7 @@ describe('the fixed words', () => {
     expect(WORDS.paused).toBe('All outreach is paused. Workflows wait where they are until it is resumed.');
     expect(WORDS.footnote).toBe('Previews show a sample first name. Audiences come from Dentrix, synced every 5 minutes.');
     expect(WORDS.narrowFootnote).toBe('Create and edit workflows on a computer.');
-    expect(WORDS.triageLead).toBe('Texts, chat, email and lead forms run through your scenarios');
+    expect(WORDS.triageLead).toBe('Calls, texts, chat, email and lead forms run through your scenarios');
     expect(WORDS.waiting(3)).toBe('3 waiting on a person');
   });
 });

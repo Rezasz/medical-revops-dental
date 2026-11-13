@@ -1,4 +1,5 @@
 import type { WorkflowPreview, WorkflowSummary } from '@contracts';
+import { Phone } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ApiError, errorMessage } from '../../lib/api';
 import { Button, Notice, Sheet, Spinner } from '../../ui';
@@ -27,7 +28,14 @@ export function SwitchOnBody({ preview, stepLabel }: { preview: WorkflowPreview;
               <li key={i} className={r.skipped ? 'wf-row wf-row--skipped' : 'wf-row'}>
                 <span className="wf-row__who" dir="auto">{r.who}</span>
                 <span className="wf-row__step">{r.step}</span>
-                <span className="wf-row__channel">{r.channel}</span>
+                <span className="wf-row__channel">
+                  {r.call && (
+                    <>
+                      <Phone size={12} aria-hidden />{' '}
+                    </>
+                  )}
+                  {r.channel}
+                </span>
                 <span className="wf-row__text" dir="auto">{r.text}</span>
               </li>
             ))}

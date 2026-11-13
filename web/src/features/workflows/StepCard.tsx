@@ -10,7 +10,7 @@ import { TemplateField } from './TemplateField';
 export const KIND_OPTIONS: { value: CadenceStep['kind']; label: string }[] = [
   { value: 'message', label: 'Message' },
   { value: 'assistant', label: 'Assistant conversation' },
-  { value: 'call', label: 'Call (SMS until Calls is set up)' },
+  { value: 'call', label: 'Call (the assistant calls; a text if no answer)' },
   { value: 'task', label: 'Task' },
 ];
 const CHANNEL_OPTIONS = [
@@ -99,7 +99,7 @@ export function StepCard(p: StepCardProps) {
       {(step.kind === 'message' || step.kind === 'assistant') && (
         <Select<'sms' | 'email' | 'preferred'> label="Channel" value={step.channel} options={CHANNEL_OPTIONS} disabled={disabled} onChange={(c) => !disabled && p.onPatch({ channel: c } as Partial<CadenceStep>)} />
       )}
-      {step.kind === 'call' && <p className="muted small">The call is sent as this text until Calls is set up.</p>}
+      {step.kind === 'call' && <p className="muted small">Sent by SMS the next practice day when nobody answers, or at once when no phone line is connected.</p>}
 
       {step.kind === 'assistant' && scen && (
         <div className="field">
@@ -124,7 +124,7 @@ export function StepCard(p: StepCardProps) {
           disabled={disabled}
           errors={err('template')}
           errorsEs={err('template_es')}
-          label={step.kind === 'call' ? 'Text sent until Calls is set up' : 'Message'}
+          label={step.kind === 'call' ? 'Text if no answer' : 'Message'}
         />
       )}
       {canEmail && (step.kind === 'message' || step.kind === 'assistant') && (

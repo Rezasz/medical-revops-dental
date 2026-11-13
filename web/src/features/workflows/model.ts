@@ -132,7 +132,7 @@ export function exclusionWords(excluded: Partial<Record<ExclusionReason, number>
 /** A field name as people read it: `pay_link` → "pay link", as FD-44 fills an audience field in a preview. */
 export const fieldWords = (name: string): string => name.replace(/_/g, ' ');
 
-const CHANNEL_WORDS = { sms: 'SMS', email: 'Email', task: 'Task' } as const;
+const CHANNEL_WORDS = { sms: 'SMS', email: 'Email', task: 'Task', call: 'Call' } as const;
 
 /** A step's own words: the practice's label, else what it is. `scenarios` and `teams` map a key to its title. */
 export function stepKindWords(step: CadenceStep, names: { teams?: Record<string, string>; scenarios?: Record<string, string> } = {}): string {
@@ -142,7 +142,7 @@ export function stepKindWords(step: CadenceStep, names: { teams?: Record<string,
     case 'assistant':
       return `Assistant conversation · ${names.scenarios?.[step.scenario_key] ?? step.scenario_key}`;
     case 'call':
-      return 'Call · SMS until Calls is set up';
+      return 'Call · text if no answer';
     case 'task':
       return `Task · ${names.teams?.[step.team_key] ?? step.team_key}`;
   }
@@ -212,6 +212,8 @@ export interface PreviewRow {
   channel: string;
   text: string;
   skipped: boolean;
+  /** the row's channel is a phone call: it shows the phone icon */
+  call: boolean;
 }
 
 /**
@@ -221,8 +223,9 @@ export interface PreviewRow {
 export function previewRow(m: PreviewMember, step: string): PreviewRow {
   const channel = CHANNEL_WORDS[m.channel];
   const who = m.name ?? 'Unnamed patient';
-  if (m.skipped === 'opted_out') return { who, step, channel, text: `Skipped: opted out of ${channel}`, skipped: true };
-  return { who, step, channel, text: m.message ?? (m.channel === 'task' ? 'Opens a task for your team' : ''), skipped: false };
+  const call = m.channel === 'call';
+  if (m.skipped === 'opted_out') return { who, step, channel, text: `Skipped: opted out of ${channel}`, skipped: true, call };
+  return { who, step, channel, text: m.message ?? (m.channel === 'task' ? 'Opens a task for your team' : ''), skipped: false, call };
 }
 
 // ───────── time, from a `now` that is passed in ─────────
@@ -257,7 +260,7 @@ export const WORDS = {
   paused: 'All outreach is paused. Workflows wait where they are until it is resumed.',
   footnote: 'Previews show a sample first name. Audiences come from Dentrix, synced every 5 minutes.',
   narrowFootnote: 'Create and edit workflows on a computer.',
-  triageLead: 'Texts, chat, email and lead forms run through your scenarios',
+  triageLead: 'Calls, texts, chat, email and lead forms run through your scenarios',
   openScenarios: 'Open scenarios',
   loadMore: 'Load more',
   editStep: 'Edit this step',

@@ -166,3 +166,40 @@ describe('the audience preview', () => {
     expect(checkPreviewToken(key, 'wf_a', settings, token)).toBe('ok');
   });
 });
+
+describe('a call step in the preview', () => {
+  const FALLBACK = 'Hi {first_name}, it is {practice_name}. Reply to book, or STOP to opt out.';
+  const callStep = (): CadenceStep => ({ id: 's1', timing: { day: 0 }, kind: 'call', fallback: { template: FALLBACK } });
+
+  it('a call step previews as a call with a phone line, and as SMS without one', () => {
+    setClockForTests(() => NOW.getTime());
+    made = makeDeps();
+    const { deps } = made;
+    const db = deps.db;
+    addCrmPatient(db, { id: 'p_c1', first_name: 'Wren', phone: '+16025550141', recall_due: TODAY, contact_email: false });
+    addCrmPatient(db, { id: 'p_c2', first_name: 'Quill', phone: '+16025550142', recall_due: TODAY, contact_email: false });
+    // The second patient asked for no calls (Dentrix's phone preference, as the mirror holds it).
+    db.prepare('UPDATE crm_patients SET contact_phone = 0 WHERE id = ?').run('p_c2');
+    const aud = testAudience();
+    const settings: CadenceSettings = testCadence({ steps: [callStep()] });
+    const wf = insertWorkflow(db, { key: 'wf_recall', name: 'Recall', description: '', pattern: 'cadence', kind: 'recall', status: 'off', seeded: false, banner: null }, settings, { kind: 'system' });
+    const channels = (): [string, string | null][] => previewCadence(deps, wf, settings, aud, NOW).first_batch.map((m) => [m.channel, m.message]);
+    const text = (name: string): string => `Hi ${name}, it is Atlantic Dental. Reply to book, or STOP to opt out.`;
+    const opening = (name: string): string =>
+      `Hi, this is the virtual assistant at Atlantic Dental, calling for ${name}. It's time to plan your next visit — would you like me to find a time? If you'd rather not get these calls, just say stop calling.`;
+
+    // No phone line connected: the step texts, and the preview shows the text.
+    expect(channels()).toEqual([['sms', text('Wren')], ['sms', text('Quill')]]);
+
+    // A phone line and a model: the patient who can be called previews as a call, with what they will hear first; the
+    // one who asked for no calls still previews as the text.
+    const line = { integrationId: 1, from: '+16025550100', forward: async () => {}, hangup: async () => {} } as unknown as NonNullable<ReturnType<NonNullable<typeof deps.channels.voiceControl>>>;
+    const inner = deps.channels;
+    deps.channels = { forChannel: (c) => inner.forChannel(c), reload: () => inner.reload(), webhookSecret: (c) => inner.webhookSecret(c), voiceControl: () => line };
+    expect(channels()).toEqual([['call', opening('Wren')], ['sms', text('Quill')]]);
+
+    // The line without a model key: nobody can talk to the person who answers, so it is the text again.
+    Object.assign(deps.env, { OPENAI_API_KEY: '', DEEPINFRA_API_KEY: '' });
+    expect(channels()).toEqual([['sms', text('Wren')], ['sms', text('Quill')]]);
+  });
+});

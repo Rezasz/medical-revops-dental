@@ -7,7 +7,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { EXCLUSION_REASONS, type CadenceSettings, type CadenceStep, type ExclusionReason, type GateDecision } from '../contracts.js';
-import { getConversation, openOperationsItem, updateConversation } from '../conversations/core.js';
+import { getConversation, updateConversation } from '../conversations/core.js';
 import { ConversationError, type Actor } from '../conversations/types.js';
 import { getCrmPatient } from '../crm/read.js';
 import type { Db } from '../db/core.js';
@@ -17,21 +17,23 @@ import { isOptedOut } from '../gate/optOut.js';
 import { inSendWindow, nextWindowStart } from '../gate/window.js';
 import { realNowMs } from '../lib/clock.js';
 import { fillTemplate } from '../lib/template.js';
-import { addDays, zonedInstant } from '../lib/time.js';
+import { zonedInstant } from '../lib/time.js';
 import { PRACTICE_TIME_ZONE, type PracticeProfile } from '../contracts.js';
 import { getPracticeProfile } from '../practice/profile.js';
+import { runCallStep } from './call.js';
 // live.ts imports enrolment from here: each side uses the other only inside functions.
 import { cadenceLive } from './live.js';
-import { catchUp, nextStep, offsetOf } from './plan.js';
+import { catchUp } from './plan.js';
 import {
   activeRunFor,
+  advanceRun,
   checkAttribution,
   checkRunExits,
   claimDue,
-  doneSteps,
   exitRun,
   getRun,
-  lastInboundFor,
+  openRunTask,
+  nextDayWindow,
   practiceDay,
   releaseRun,
   resolveContacts,
@@ -116,11 +118,6 @@ export function enrolment(db: Db, wf: Cadence, audience: AudienceDef, now: Date)
   return { eligible: kept, excluded };
 }
 
-/** The opening of the send window on the next practice day. */
-function nextDayWindow(now: Date, profile: PracticeProfile): Date {
-  return nextWindowStart(zonedInstant(addDays(practiceDay(now), 1), '00:00', PRACTICE_TIME_ZONE), profile);
-}
-
 const tasksToday = (db: Db, workflowId: number, now: Date): number => {
   const from = zonedInstant(practiceDay(now), '00:00', PRACTICE_TIME_ZONE).toISOString();
   return db
@@ -189,46 +186,30 @@ class StepContext {
 
   /** An operations item for the run (a task step, or on_exhausted), linked to the patient; never a patient name. */
   openTask(ref: string, title: string, teamKey: string, priority: 'normal' | 'high'): number {
-    const item = openOperationsItem(
-      this.db,
-      { ops_type: 'workflow_task', ops_ref: ref, title, payload: { workflow: this.wf.key, run: this.run.id }, priority, team_key: teamKey },
-      this.actor,
-    );
-    if (this.run.patient_id !== null && item.conversation.patient_id !== this.run.patient_id) {
-      updateConversation(this.db, item.conversation.id, { patient_id: this.run.patient_id }, this.actor);
-    }
-    return item.conversation.id;
+    return openRunTask(this.db, this.run, this.wf.key, { ref, title, team_key: teamKey, priority }, this.actor);
   }
 
-  /** Past this step: the next one by offset, or the run is exhausted (on_exhausted opens a task) and completed. */
-  advance(sent: boolean): void {
-    const step = this.step;
-    const lastOffset = step ? offsetOf(step) : this.run.last_offset;
-    const inbound = lastInboundFor(this.db, this.run);
-    const done = [...doneSteps(this.db, { id: this.run.id, next_step_id: null })];
-    const next = nextStep(this.wf.settings.steps, lastOffset, this.run.anchor, {
-      now: this.now,
-      lastSentAt: sent ? this.now : this.run.last_sent_at ? new Date(this.run.last_sent_at) : null,
-      lastInboundAt: inbound ? new Date(inbound) : null,
-      profile: this.profile,
-      done,
-    });
-    const at = this.now.toISOString();
-    if (next) {
-      const due = next.due_at.toISOString();
-      this.db
-        .prepare(
-          `UPDATE workflow_runs SET last_step_id = ?, last_offset = ?, next_step_id = ?, next_due_at = ?, first_due_at = ?,
-             claimed_by = NULL, claim_until = NULL, updated_at = ? WHERE id = ?`,
-        )
-        .run(step?.id ?? this.run.last_step_id, lastOffset, next.step_id, due, due, at, this.run.id);
-      return;
+  /**
+   * The text a call step sends when nobody answers, or at once when it cannot call (call.ts): the step's fallback on the
+   * patient's SMS number through the same sends and gate table as a message step, and never another channel. A
+   * resumed row replays its own client_ref. No SMS number skips the step; one opted out since blocks it.
+   */
+  async sendFallback(resume: StepRow | null, attempt: number, signal: AbortSignal): Promise<'ok' | 'batch_cap'> {
+    const { contacts, listed, language, first_name } = resolveContacts(this.db, this.run, 'sms');
+    const sms = (list: Contact[]): Contact | undefined => list.find((x) => x.channel === 'sms');
+    const contact = resume ? sms(listed) : sms(contacts);
+    if (!contact) {
+      const optedOut = !resume && sms(listed) !== undefined;
+      this.settle(resume ?? this.insertRow(attempt, 'sms'), optedOut ? 'blocked' : 'skipped', { reason: optedOut ? 'opted_out' : 'no_address' });
+      this.advance(false);
+      return 'ok';
     }
-    this.db.prepare('UPDATE workflow_runs SET last_step_id = ?, last_offset = ?, next_step_id = NULL WHERE id = ?').run(step?.id ?? this.run.last_step_id, lastOffset, this.run.id);
-    const ex = this.wf.settings.on_exhausted;
-    if (ex) this.openTask(`wf:${this.run.id}:exhausted`, ex.title, ex.team_key, 'normal');
-    exitRun(this.db, this.run.id, 'exhausted', this.actor);
-    this.deps.log.info({ workflow_id: this.wf.id, run_id: this.run.id, exit: 'exhausted' }, 'workflow run');
+    return sendLoop(this, [contact], resume, resume ? contact : undefined, attempt, language, first_name, signal);
+  }
+
+  /** Past this step (runs.ts's advanceRun, which is also the end of a call's): the next one by offset, or exhausted. */
+  advance(sent: boolean): void {
+    advanceRun(this.db, this.run.id, this.now, this.actor, { step_id: this.run.next_step_id, sent });
   }
 }
 
@@ -316,6 +297,12 @@ async function runStep(deps: AppDeps, wf: Cadence, audience: AudienceDef, runId:
     releaseRun(db, run.id);
     return 'released';
   }
+  if (step.kind === 'call') {
+    // A call step is the voice branch's (call.ts): it dials while the practice is open and sends its text when nobody
+    // answers. It takes one send from the tick's budget, like any step, and may stop the tick on a batch cap.
+    budget.sends -= 1;
+    return runCallStep(c, step, resume, attempt, signal);
+  }
   const { contacts, listed, language, first_name, blocked } = resolveContacts(db, run, channelOf(step));
   // A resumed row keeps its channel first, even one opted out since: its client_ref gets the gate's first decision, or
   // the gate's opted_out answer. The resolver's others follow.
@@ -334,6 +321,26 @@ async function runStep(deps: AppDeps, wf: Cadence, audience: AudienceDef, runId:
     return 'ok';
   }
   budget.sends -= 1;
+  return sendLoop(c, ordered, resume, again, attempt, language, first_name, signal);
+}
+
+/**
+ * A step's sends on its contacts in order, each attempt's row written first and settled by the gate's answer (the table
+ * below). A message or assistant step's contacts are the resolver's; the SMS fallback of a call step (call.ts) has the one.
+ * Returns 'batch_cap' when the gate holds the workflow for the day.
+ */
+async function sendLoop(
+  c: StepContext,
+  ordered: Contact[],
+  resume: StepRow | null,
+  again: Contact | undefined,
+  attempt: number,
+  language: string | null,
+  first_name: string | null,
+  signal: AbortSignal,
+): Promise<'ok' | 'batch_cap'> {
+  const { db, run, now, profile } = c;
+  const step = c.step as CadenceStep;
   for (let i = 0; i < ordered.length; i += 1) {
     const contact = ordered[i] as Contact;
     const row = i === 0 && resume && again ? resume : c.insertRow(attempt, contact.channel);
@@ -378,14 +385,7 @@ async function runStep(deps: AppDeps, wf: Cadence, audience: AudienceDef, runId:
         c.settle(row, 'deferred', ids);
         c.defer(nextDayWindow(now, profile));
         return 'batch_cap';
-      case 'call_state': {
-        // A dial while the thread has a call that has not ended (FD-64): failed with its reason, then a failed send's retry.
-        c.settle(row, 'failed', ids);
-        const failures = db.prepare("SELECT COUNT(*) FROM workflow_run_steps WHERE run_id = ? AND step_id = ? AND outcome = 'failed'").pluck().get(run.id, step.id) as number;
-        if (failures >= 2) c.advance(false);
-        else c.defer(new Date(now.getTime() + RETRY_MS));
-        return 'ok';
-      }
+      // call_state is a dial's alone (the thread has a call that has not ended): call.ts answers it, never this table.
       default:
         // daily_cap, weekly_cap (and reply_cap, which a workflow never meets): the next practice day's window.
         c.settle(row, 'deferred', ids);
@@ -396,6 +396,7 @@ async function runStep(deps: AppDeps, wf: Cadence, audience: AudienceDef, runId:
   c.exit('no_address');
   return 'ok';
 }
+
 
 /** One tick of one cadence. `audiences` is the scheduler's list. */
 export async function tickCadence(deps: AppDeps, wf: Cadence, now: Date, budget: TickBudget, signal: AbortSignal): Promise<void> {

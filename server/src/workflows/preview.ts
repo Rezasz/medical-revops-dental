@@ -9,6 +9,7 @@ import type { AppDeps } from '../deps.js';
 import { parseSettingsKey } from '../integrations/crypto.js';
 import { realNowMs } from '../lib/clock.js';
 import { channelOf, enrolment } from './cadence.js';
+import { openingText, willDial } from './call.js';
 import { patientName } from './live.js';
 import { resolveContacts } from './runs.js';
 import { practiceValues, stepBody } from './templates.js';
@@ -82,8 +83,11 @@ export function previewCadence(deps: AppDeps, wf: WorkflowRecord, settings: Cade
     const first = contacts[0];
     // Only when every contact is opted out, which enrolment already leaves out.
     const skipped = blocked === 'opted_out' ? 'opted_out' : null;
-    const message = skipped ? null : stepBody(step, language ?? member.language, { ...values, first_name: member.first_name ?? '' });
-    return { patient_id: member.patient_id, name, step_id: start.step_id, channel: first?.channel ?? 'sms', message, skipped, due_at };
+    const filled = { ...values, first_name: member.first_name ?? '' };
+    // A call step is a call when a phone line is ready and this patient can be called, else the text it falls back to.
+    const calls = step.kind === 'call' && !skipped && willDial(deps, run);
+    const message = skipped ? null : calls ? openingText(cadence.kind, language ?? member.language, filled) : stepBody(step, language ?? member.language, filled);
+    return { patient_id: member.patient_id, name, step_id: start.step_id, channel: calls ? 'call' : (first?.channel ?? 'sms'), message, skipped, due_at };
   });
   const { token, expires_at } = issuePreviewToken(parseSettingsKey(deps.env.SETTINGS_KEY), wf.key, settings);
   return {

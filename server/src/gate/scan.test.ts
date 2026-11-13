@@ -356,6 +356,44 @@ function registryMembers(...texts: string[]): { added: string[]; gone: string[] 
   };
 }
 
+// ───────────── who may send as a workflow, and who may dial ─────────────
+
+// A workflow author is the text `kind: 'workflow'`, or a constant another file defines with it (waitlist/fill.ts's
+// WORKFLOW_ACTOR). The gate lets a workflow author send proactively, and dial (FD-64's voice rule), so the files that
+// both name one and send through the gate are listed: a new one is reviewed.
+const WORKFLOW_AUTHOR_SENDERS = (file: string): boolean =>
+  file.startsWith(`workflows${sep}`) ||
+  [
+    // sends its offers as the waitlist workflow, on SMS threads only
+    path('waitlist', 'fill.ts'),
+    // the gate race test's worker thread: it sends as a workflow to race the caps, and names no channel but SMS
+    path('gate', 'race.worker.mjs'),
+  ].includes(file);
+
+const WORKFLOW_KIND = /\bkind\s*:\s*'workflow'/;
+
+/** Constants a file exports as a workflow actor, for another file to use: `export const WORKFLOW_ACTOR: Actor = { kind: 'workflow', ... }`. */
+const workflowConstants = (src: Sources): string[] =>
+  [...src.entries()]
+    .filter(([file]) => !isTest(file))
+    .flatMap(([, text]) => [...text.matchAll(/\bexport\s+const\s+([A-Za-z_$][\w$]*)\b[^=\n]*=\s*\{\s*kind\s*:\s*'workflow'/g)].map((m) => m[1] as string));
+
+const namesWorkflowAuthor = (text: string, constants: readonly string[]): boolean =>
+  WORKFLOW_KIND.test(text) || constants.some((c) => new RegExp(`\\b${c}\\b`).test(text));
+
+/** The files that send through the gate and name a workflow author. */
+function workflowSenders(src: Sources): string[] {
+  const constants = workflowConstants(src);
+  return [...src.entries()]
+    .filter(([file, text]) => !isTest(file) && /\bsendThroughGate\b/.test(text) && namesWorkflowAuthor(text, constants))
+    .map(([file]) => file)
+    .sort();
+}
+
+/** Of those, the ones that name the voice channel. */
+const workflowDialers = (src: Sources): string[] => workflowSenders(src).filter((f) => /'voice'/.test(src.get(f) ?? ''));
+
+
 describe('the one send path', () => {
   it('the scan sees every way of sending to a number', () => {
     for (const use of [
@@ -718,6 +756,41 @@ describe('the one send path', () => {
       .map((f) => relative(SRC, f))
       .filter((f) => /\bsendOptOutConfirmation\b/.test(readFileSync(join(SRC, f), 'utf8')));
     expect(users.sort()).toEqual([join('gate', 'gate.ts'), join('gate', 'optOut.ts')]);
+  });
+
+  it("a workflow author reaches the gate only from server/src/workflows and the waitlist's offers, and only workflows names the voice channel", () => {
+    const src = readSources();
+    // Asserted first, so a renamed constant or a moved file cannot make the scan pass on nothing.
+    expect(workflowConstants(src)).toContain('WORKFLOW_ACTOR');
+    const senders = workflowSenders(src);
+    expect(senders).toContain(path('workflows', 'cadence.ts'));
+    expect(senders).toContain(path('waitlist', 'fill.ts'));
+    expect(senders.filter((f) => !WORKFLOW_AUTHOR_SENDERS(f))).toEqual([]);
+    const dialers = workflowDialers(src);
+    expect(dialers).toContain(path('workflows', 'call.ts'));
+    expect(dialers.filter((f) => !f.startsWith(`workflows${sep}`))).toEqual([]);
+  });
+
+  it('the workflow-author scan finds a send outside the list, and a dial outside workflows/', () => {
+    const base: [string, string][] = [
+      [path('workflows', 'cadence.ts'), "await sendThroughGate(deps, { author: { kind: 'workflow', key: 'recall' } });"],
+      [path('waitlist', 'fill.ts'), "export const WORKFLOW_ACTOR: Actor = { kind: 'workflow', key: 'waitlist_offer' };\nawait sendThroughGate(deps, { author: WORKFLOW_ACTOR });"],
+    ];
+    const outside = new Map([...base, [path('billing', 'dunning.ts'), "await sendThroughGate(deps, { author: { kind: 'workflow', key: 'x' } });"]]);
+    expect(workflowSenders(outside).filter((f) => !WORKFLOW_AUTHOR_SENDERS(f))).toEqual([path('billing', 'dunning.ts')]);
+    // A constant defined in another file is a workflow author wherever it is named.
+    const viaConstant = new Map([...base, [path('billing', 'dunning.ts'), "await sendThroughGate(deps, { author: WORKFLOW_ACTOR });"]]);
+    expect(workflowSenders(viaConstant).filter((f) => !WORKFLOW_AUTHOR_SENDERS(f))).toEqual([path('billing', 'dunning.ts')]);
+    // A file that names a workflow actor and never sends is no sender (the exceptions' items).
+    const quiet = new Map([...base, [path('exceptions', 'va.ts'), "const actor = { kind: 'workflow', key: 'va' };"]]);
+    expect(workflowSenders(quiet).filter((f) => !WORKFLOW_AUTHOR_SENDERS(f))).toEqual([]);
+    // The waitlist is allowed to send, and not to dial.
+    const dials = new Map([
+      [path('workflows', 'call.ts'), "await sendThroughGate(deps, { author: { kind: 'workflow', key: 'recall' }, channel: 'voice' });"],
+      [path('waitlist', 'fill.ts'), "export const WORKFLOW_ACTOR: Actor = { kind: 'workflow', key: 'w' };\nawait sendThroughGate(deps, { author: WORKFLOW_ACTOR, channel: 'voice' });"],
+    ]);
+    expect(workflowDialers(dials).filter((f) => !f.startsWith(`workflows${sep}`))).toEqual([path('waitlist', 'fill.ts')]);
+    expect(workflowDialers(new Map(base))).toEqual([]);
   });
 
   it("only the engine sends the gate's emergency message", () => {

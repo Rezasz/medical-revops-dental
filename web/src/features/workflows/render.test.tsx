@@ -129,7 +129,7 @@ describe('the Workflows list', () => {
 
   it('the triage tab shows its card, and nothing of the outreach cards', () => {
     const html = view({ view: 'triage', scenarios: [{ policy: 'auto', enabled: true }, { policy: 'human', enabled: true }] });
-    expect(html).toContain('Texts, chat, email and lead forms run through your scenarios');
+    expect(html).toContain('Calls, texts, chat, email and lead forms run through your scenarios');
     expect(html).toContain('2 scenarios: 1 answered automatically · 0 drafted for approval · 1 handed to a person');
     expect(html).toContain('href="/assistant/scenarios"');
     expect(html).not.toContain('wf-card__main');
@@ -188,12 +188,14 @@ describe('the switch-on dialog body', () => {
   });
 
   it('shows the channel the API returned, and at most ten rows', () => {
-    const many = { ...PREVIEW, count: 400, batch: 50, first_batch: Array.from({ length: 12 }, (_, i) => member({ patient_id: `p${i}`, name: `Patient ${i}`, channel: i === 0 ? 'email' : 'sms' })) };
+    const many = { ...PREVIEW, count: 400, batch: 50, first_batch: Array.from({ length: 12 }, (_, i) => member({ patient_id: `p${i}`, name: `Patient ${i}`, channel: i === 0 ? 'email' : i === 1 ? 'call' : 'sms' })) };
     const html = body({ preview: many });
     expect(html.match(/wf-row"/g)?.length ?? 0).toBeLessThanOrEqual(10);
     expect(html).toContain('Patient 9');
     expect(html).not.toContain('Patient 10');
     expect(html).toContain('>Email<');
+    // A call row shows the phone icon beside "Call".
+    expect(html).toMatch(/<svg[^>]*lucide-phone[^>]*>.*?<\/svg> Call</s);
     expect(html).toContain('First batch · 10 of 50');
   });
 

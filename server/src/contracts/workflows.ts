@@ -119,7 +119,8 @@ export interface PreviewMember {
   patient_id: string | null;
   name: string | null;
   step_id: string;
-  channel: 'sms' | 'email' | 'task';
+  /** `call`: the assistant phones the patient (`message` is what they hear first), and texts the step's fallback if nobody answers */
+  channel: 'sms' | 'email' | 'task' | 'call';
   message: string | null;
   /** 'opted_out' only when every contact is opted out (then `message` is null); enrolment leaves such a member out, so in practice null. An opted-out channel falls to the other, and `channel` is that one */
   skipped: 'opted_out' | null;

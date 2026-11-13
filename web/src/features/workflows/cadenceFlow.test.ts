@@ -164,13 +164,13 @@ describe('buildCadenceFlow', () => {
     expect([0, 1, 9, 10, 49, 50].map((n) => edge(at(n), 'e:s1-s2').traffic)).toEqual([0, 1, 1, 2, 2, 3]);
   });
 
-  it('a call step reads SMS until Calls; no on_exhausted means no Staff lane node', () => {
+  it('a call step reads Call · text if no answer; no on_exhausted means no Staff lane node', () => {
     const f = build();
     // s5 has a label of its own, and still says what it is.
     expect(words(node(f, 'step:s5'))).toContain('Assistant call');
-    expect(words(node(f, 'step:s5'))).toContain('SMS until Calls is set up');
+    expect(words(node(f, 'step:s5'))).toContain('Call · text if no answer');
     const plain: CadenceSettings = { ...RECALL_SETTINGS, steps: [{ id: 's1', timing: { day: 0 }, kind: 'call', fallback: { template: 'Hi {first_name}. Reply STOP to opt out.' } }] };
-    expect(node(build(plain), 'step:s1').label.join(' ')).toBe('Call · SMS until Calls is set up');
+    expect(node(build(plain), 'step:s1').label.join(' ')).toBe('Call · text if no answer');
     // Without on_exhausted: no Staff node, no Staff lane, no edge to it.
     const quiet = build({ ...RECALL_SETTINGS, on_exhausted: null });
     expect(has(quiet, 'staff')).toBe(false);
