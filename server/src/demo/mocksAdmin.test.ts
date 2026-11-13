@@ -79,7 +79,7 @@ describe('createMocksAdmin', () => {
 
     await admin.setClock(-123_456);
     await admin.nightStart();
-    expect(await admin.nightStep()).toEqual({ fired: [{ id: 'sms_abc', rule: 'recall_yes_1' }] });
+    expect(await admin.nightStep({ recall_refs: ['send_4', 'send_9'] })).toEqual({ fired: [{ id: 'sms_abc', rule: 'recall_yes_1' }] });
     await admin.reset();
     expect(s.hits.map((h) => [h.method, h.path])).toEqual([
       ['POST', '/admin/clock'],
@@ -91,6 +91,9 @@ describe('createMocksAdmin', () => {
     for (const h of s.hits) expect(h.headers.authorization, h.path).toBe(`Bearer ${secret}`);
     expect(JSON.parse(s.hits[0]?.body ?? '')).toEqual({ offset_ms: -123_456 });
     expect(s.hits[0]?.headers['content-type']).toContain('application/json');
+    // The step's body is the recall refs, in the order they were given.
+    expect(s.hits[2]?.body).toBe(JSON.stringify({ recall_refs: ['send_4', 'send_9'] }));
+    expect(s.hits[2]?.headers['content-type']).toContain('application/json');
 
     // A wrong token makes the mocks answer 401: an error whose class names it, carrying neither the token nor the body.
     const other = token();
@@ -106,6 +109,18 @@ describe('createMocksAdmin', () => {
     expect(JSON.stringify([(err as Error).message, String(err)])).not.toContain('unauthorized');
   });
 
+  it('nightStep posts its recall refs', async () => {
+    const s = await stub((hit, res) => json(res, 200, hit.path === '/admin/night/step' ? { fired: [] } : { ok: true }));
+    const admin = createMocksAdmin(testEnv({ MOCKS_URL: s.url, MOCKS_ADMIN_TOKEN: token() })) as NonNullable<ReturnType<typeof createMocksAdmin>>;
+    await admin.nightStep({ recall_refs: ['send_12', 'send_7', 'send_300'] });
+    await admin.nightStep({ recall_refs: [] });
+    expect(s.hits.map((h) => [h.method, h.path, h.body])).toEqual([
+      ['POST', '/admin/night/step', JSON.stringify({ recall_refs: ['send_12', 'send_7', 'send_300'] })],
+      ['POST', '/admin/night/step', JSON.stringify({ recall_refs: [] })],
+    ]);
+    for (const h of s.hits) expect(h.headers['content-type']).toContain('application/json');
+  });
+
   it('a 5xx, an answer it cannot read and a mocks process that is down are each a MocksAdminError', async () => {
     const secret = token();
     const s = await stub((hit, res) => {
@@ -114,7 +129,7 @@ describe('createMocksAdmin', () => {
       return json(res, 500, { error: 'internal' });
     });
     const admin = createMocksAdmin(testEnv({ MOCKS_URL: s.url, MOCKS_ADMIN_TOKEN: secret })) as NonNullable<ReturnType<typeof createMocksAdmin>>;
-    for (const call of [() => admin.setClock(0), () => admin.reset(), () => admin.nightStart(), () => admin.nightStep()]) {
+    for (const call of [() => admin.setClock(0), () => admin.reset(), () => admin.nightStart(), () => admin.nightStep({ recall_refs: [] })]) {
       await expect(call()).rejects.toBeInstanceOf(MocksAdminError);
     }
     const status = await admin.setClock(0).catch((e: MocksAdminError) => e.status);
@@ -131,7 +146,7 @@ describe('createMocksAdmin', () => {
     const s = await stub(() => undefined);
     const admin = createMocksAdmin(testEnv({ MOCKS_URL: s.url, MOCKS_ADMIN_TOKEN: secret }), { timeoutMs: 300 }) as NonNullable<ReturnType<typeof createMocksAdmin>>;
     const started = Date.now();
-    const err = await admin.nightStep().catch((e: unknown) => e);
+    const err = await admin.nightStep({ recall_refs: [] }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(MocksAdminError);
     expect((err as MocksAdminError).code).toBe('timeout');
     expect(Date.now() - started).toBeGreaterThanOrEqual(250); // a lower bound: it did wait for its limit

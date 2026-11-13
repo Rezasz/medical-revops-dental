@@ -213,10 +213,11 @@ const newId = (): string => `night_${Array.from({ length: 8 }, () => String.from
  * Starts a night and answers at once; it runs in the background and `done` settles with its last state (it never
  * rejects). Throws NightBlockedError, changing nothing, when the night cannot start.
  */
-export function startNight(deps: AppDeps, actor: AuditInput['actor']): { night: NightView; done: Promise<NightView> } {
+export function startNight(deps: AppDeps, actor: AuditInput['actor'], opts: { mocks?: MocksAdmin } = {}): { night: NightView; done: Promise<NightView> } {
   const { db, log } = deps;
   const availability = nightAvailability(deps, now());
-  const mocks = createMocksAdmin(deps.env);
+  // `opts.mocks` is for tests: a stand-in that records what each step passes.
+  const mocks = opts.mocks ?? createMocksAdmin(deps.env);
   if (!availability.ok) throw new NightBlockedError(availability.reason);
   if (mocks === null) throw new NightBlockedError('no_mocks');
 
@@ -258,6 +259,22 @@ export async function stopNight(db: Db): Promise<void> {
   await held.done;
 }
 
+/**
+ * The provider refs (`send_<send_log id>`, gate.ts) of the texts Recall sent since the night began, in id order. Only
+ * a workflow of kind `recall` counts, and only a text that went out: the mocks' recall rules answer these and no
+ * other workflow's.
+ */
+function recallRefs(db: Db, from: string): string[] {
+  const ids = db
+    .prepare(
+      `SELECT s.id FROM send_log s JOIN workflows w ON w.key = s.workflow_key
+       WHERE s.outcome = 'sent' AND s.at >= ? AND w.kind = 'recall' ORDER BY s.id`,
+    )
+    .pluck()
+    .all(from) as number[];
+  return ids.map((id) => `send_${id}`);
+}
+
 async function play(deps: AppDeps, mocks: MocksAdmin, view: NightView, startedAt: number, signal: AbortSignal): Promise<NightView> {
   const { db, log } = deps;
   let stepAt = view.from;
@@ -285,7 +302,7 @@ async function play(deps: AppDeps, mocks: MocksAdmin, view: NightView, startedAt
       await mocks.setClock(offset);
       const mark = markTables(db);
       await deps.scheduler.tick();
-      const { fired } = await mocks.nightStep();
+      const { fired } = await mocks.nightStep({ recall_refs: recallRefs(db, view.from) });
       if (!(await waitForMessages(db, fired.map((f) => f.id), signal))) log.warn({ night: view.id, step: stepAt, fired: fired.length }, 'night wait timed out');
       // The inbound chain and the assistant's turns (their quiet period included): a reply and its booking are one step's.
       if (!(await within(Promise.all([inboundIdle(), deps.assistantTrigger.idle()]), SETTLE_MS, signal)) && !signal.aborted) {

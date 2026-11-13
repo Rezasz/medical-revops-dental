@@ -17,7 +17,7 @@ import { isOptedOut } from '../gate/optOut.js';
 import { setOutreachPaused } from '../gate/gate.js';
 import { parseSettingsKey } from '../integrations/crypto.js';
 import type { Appointment, IncompleteNote, Patient } from '../integrations/contracts/pms.js';
-import { demoOffsetMs, now, setClockForTests } from '../lib/clock.js';
+import { demoOffsetMs, now, setClockForTests, setDemoOffsetMs } from '../lib/clock.js';
 import { dentrixModule } from '../mocks/dentrix/module.js';
 import { startMocks, type RunningMocks } from '../mocks/harness.js';
 import { listMockMessages, messagingModule } from '../mocks/messaging/module.js';
@@ -27,8 +27,11 @@ import { getPracticeProfile } from '../practice/profile.js';
 import { seedAtlanticSetup } from '../seed/atlanticSetup.js';
 import { claimDaily } from '../workflows/scheduler.js';
 import { seedWorkflows } from '../workflows/store.js';
+import { WORKFLOW_SEEDS } from '../workflows/seeds.js';
 import { RECALL_SEED } from '../workflows/seeds/recall.js';
+import { TREATMENT_SEED } from '../workflows/seeds/treatment.js';
 import { workflowHint } from '../workflows/hint.js';
+import type { MocksAdmin } from './mocksAdmin.js';
 import { addPips, markInterrupted, readNight, startNight } from './night.js';
 
 const T0 = Date.parse('2026-11-10T22:00:00.000Z'); // Tuesday 15:00 in Phoenix
@@ -144,7 +147,10 @@ beforeAll(async () => {
   seedAtlanticSetup(db);
   setOutreachPaused(db, false);
   expect((await runFullSync(deps)).ok).toBe(true);
-  expect(seedWorkflows(db, 'atlantic', [RECALL_SEED])).toEqual({ written: ['recall'], skipped: [] });
+  // Every workflow, as main.ts seeds them: the night runs beside treatment follow-up and the rest, which text before recall does.
+  const seeded = seedWorkflows(db, 'atlantic', WORKFLOW_SEEDS);
+  expect(seeded.skipped).toEqual([]);
+  expect(seeded.written).toHaveLength(WORKFLOW_SEEDS.length);
   model = scriptedNight();
   deps.chatModel = model;
   deps.assistant = createAssistantEngine(deps);
@@ -188,8 +194,14 @@ afterAll(async () => {
 
 const MIN = 60_000;
 const db = () => played.t.db;
-const sentRows = () =>
-  db().prepare("SELECT s.at, w.subject_id FROM workflow_run_steps s JOIN workflow_runs w ON w.id = s.run_id WHERE s.outcome = 'sent' ORDER BY s.id").all() as { at: string; subject_id: string }[];
+/** The cadence texts sent in the night, by every workflow, or by the one workflow `key`. */
+const sentRows = (key?: string) =>
+  db()
+    .prepare(
+      `SELECT s.at, w.subject_id FROM workflow_run_steps s JOIN workflow_runs w ON w.id = s.run_id JOIN workflows f ON f.id = w.workflow_id
+       WHERE s.outcome = 'sent' AND (? IS NULL OR f.key = ?) ORDER BY s.id`,
+    )
+    .all(key ?? null, key ?? null) as { at: string; subject_id: string }[];
 const mockPatients = (): Patient[] => played.mocks.store.list<Patient>('patient');
 const patientById = (id: string): Patient => mockPatients().find((p) => p.id === id) as Patient;
 const inbound = () => listMockMessages(played.mocks.ctx, { channel: 'sms' }).filter((m) => m.direction === 'inbound').sort((a, b) => a.seq - b.seq);
@@ -226,7 +238,7 @@ describe('play the night', () => {
     expect(demoOffsetMs()).toBe(Date.parse(TO) - T0);
     expect(now().toISOString()).toBe(TO);
 
-    // Recall's texts went out between 16:30 and the end of the send window (19:00, exclusive), and not after.
+    // The workflows' texts (Recall's among them) went out between 16:30 and the end of the send window (19:00, exclusive), and not after.
     const sent = sentRows();
     expect(sent.length).toBe(night.counts.sent);
     expect(sent.length).toBeGreaterThan(10);
@@ -250,7 +262,7 @@ describe('play the night', () => {
   });
 
   it('the recall yeses and the Spanish reply are booked by the assistant via wf:recall', () => {
-    const sentTo = new Set(sentRows().map((s) => s.subject_id));
+    const sentTo = new Set(sentRows('recall').map((s) => s.subject_id));
     const booked: { rule: string; p: Patient }[] = ['recall_yes_1', 'recall_yes_2', 'recall_yes_3', 'recall_es'].map((rule) => ({ rule, p: patientFor(rule) }));
     expect(new Set(booked.map((b) => b.p.id)).size).toBe(4);
     const slots = new Set<string>();
@@ -382,8 +394,16 @@ describe('play the night', () => {
       if (p.kind === 'handoff' && !night.pips.some((x) => x.kind === 'reply' && x.at === p.at)) throw new Error(`a hand-off at ${p.at} with no reply in its step`);
       expect(night.pips.some((x) => x.kind === 'reply' && x.at === p.at), `${p.kind} at ${p.at}`).toBe(true);
     }
-    // The daily job (a stand-in for FD-55's 02:00 check) is counted by the day that moved: Tuesday's first tick, and 02:00 on Wednesday.
-    expect(night.pips.filter((x) => x.kind === 'job').map((x) => practice(x.at))).toEqual(['2026-11-10 16:30:00', '2026-11-11 02:00:00']);
+    // A daily job is counted by the day that moved: Tuesday's first tick, and the hour it comes due on Wednesday. The stand-in (a
+    // 02:00 check) is one; with every workflow seeded, the exception and report schedules claim theirs too (01:30, 05:00, 06:00, 07:00).
+    expect(night.pips.filter((x) => x.kind === 'job').map((x) => practice(x.at))).toEqual([
+      '2026-11-10 16:30:00',
+      '2026-11-11 01:30:00',
+      '2026-11-11 02:00:00',
+      '2026-11-11 05:00:00',
+      '2026-11-11 06:00:00',
+      '2026-11-11 07:00:00',
+    ]);
   });
 
   it('a running night becomes interrupted at boot', () => {
@@ -405,6 +425,71 @@ describe('play the night', () => {
     }
     put(JSON.stringify(night));
   });
+});
+
+describe('the refs a step passes', () => {
+  it('each step passes the refs of the night\'s recall sends only', async () => {
+    // Its own app and a stand-in for the mocks process that records what each step is given.
+    setClockForTests(() => T0);
+    setDemoOffsetMs(0);
+    const t = await buildTestApp({ env: testEnv({ MOCKS_URL: 'http://127.0.0.1:1', MOCKS_ADMIN_TOKEN: 'a'.repeat(48) }) });
+    try {
+      const { db: appDb, deps } = t;
+      seedAtlanticSetup(appDb);
+      setOutreachPaused(appDb, false);
+      expect(seedWorkflows(appDb, 'atlantic', [RECALL_SEED, TREATMENT_SEED]).skipped).toEqual([]);
+      let rows = 0;
+      const addSend = (workflowKey: string | null, outcome: string, at: string): number => {
+        rows += 1;
+        return Number(
+          appDb
+            .prepare(
+              `INSERT INTO send_log (client_ref, channel, address_key, kind, author_kind, workflow_key, outcome, practice_day, at)
+               VALUES (NULL, 'sms', ?, 'proactive', 'workflow', ?, ?, '2026-11-10', ?)`,
+            )
+            .run(`address_${rows}`, workflowKey, outcome, at).lastInsertRowid,
+        );
+      };
+      const ms = (iso: string, by: number): string => new Date(Date.parse(iso) + by).toISOString();
+      // Before the night: recall's own text from earlier in the day, which is no part of the night.
+      addSend('recall', 'sent', ms(FROM, -1));
+      const first = addSend('recall', 'sent', FROM); // at the start itself: in
+      addSend('treatment_followup', 'sent', ms(FROM, 5 * MIN)); // another workflow's: out
+      const second = addSend('recall', 'sent', ms(FROM, 10 * MIN));
+      // A text that did not go out is not one a patient can answer.
+      for (const outcome of ['blocked', 'failed', 'reserved']) addSend('recall', outcome, ms(FROM, 11 * MIN));
+      addSend(null, 'sent', ms(FROM, 12 * MIN)); // a person's own text: no workflow
+
+      const calls: { recall_refs: readonly string[] }[] = [];
+      let third = 0;
+      const mocks: MocksAdmin = {
+        async setClock() {},
+        async nightStart() {},
+        async nightStep(input) {
+          calls.push({ recall_refs: [...input.recall_refs] });
+          // Recall's and treatment follow-up's texts of a later step: the next steps carry the new recall one only.
+          if (calls.length === 3) {
+            third = addSend('recall', 'sent', now().toISOString());
+            addSend('treatment_followup', 'sent', now().toISOString());
+          }
+          return { fired: [] };
+        },
+        async reset() {},
+      };
+      const { night, done } = startNight(deps, { kind: 'break_glass', id: null }, { mocks });
+      expect(night).toMatchObject({ state: 'running', from: FROM, to: TO });
+      expect(await done).toMatchObject({ state: 'done', error: null });
+
+      expect(calls).toHaveLength(59);
+      const early = [`send_${first}`, `send_${second}`];
+      expect(calls.slice(0, 3).map((c) => c.recall_refs)).toEqual([early, early, early]);
+      // In id order, and each later step still carries the earlier ones.
+      expect(third).toBeGreaterThan(second);
+      for (const c of calls.slice(3)) expect(c.recall_refs).toEqual([...early, `send_${third}`]);
+    } finally {
+      await t.cleanup();
+    }
+  }, 60_000);
 });
 
 describe('the night strip', () => {

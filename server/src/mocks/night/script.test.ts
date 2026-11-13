@@ -62,14 +62,17 @@ const PROVIDERS: Provider[] = [
 ];
 
 let seq = 0;
-/** A text the practice sent, or the patient's reply, at a time on the night's first day. */
+/** A text the practice sent, or the patient's reply, at a time on the night's first day. A text out carries the ref `send_<seq>`. */
 function msg(p: Patient, time: string, o: Partial<NightMessage> = {}): NightMessage {
   seq += 1;
-  return { seq, direction: 'outbound', party: p.phone as string, at: at(time), status: 'delivered', ...o };
+  const direction = o.direction ?? 'outbound';
+  return { seq, direction, party: p.phone as string, at: at(time), status: 'delivered', client_ref: direction === 'outbound' ? `send_${seq}` : null, ...o };
 }
 
 function ctx(o: Partial<NightContext> & { time: string }): NightContext {
   const { time, ...rest } = o;
+  // Unless a test says otherwise, every text the practice sent was Recall's.
+  const recallRefs = new Set((rest.messages ?? []).flatMap((m) => (m.client_ref === null ? [] : [m.client_ref])));
   return {
     now: at(time),
     tz: TZ,
@@ -81,6 +84,7 @@ function ctx(o: Partial<NightContext> & { time: string }): NightContext {
     notes: [],
     providers: PROVIDERS,
     messages: [],
+    recall_refs: recallRefs,
     va: () => null,
     fired: new Set<string>(),
     ...rest,
@@ -151,19 +155,53 @@ describe('the night script', () => {
     expect(NIGHT_RULES.map((r) => r.key)).toEqual(['recall_yes_1', 'recall_yes_2', 'recall_yes_3', 'recall_es', 'stop', 'va_booking', 'day_close', 'crown_question']);
   });
 
-  it('stop waits 30 minutes, skips a failed text, and is skipped when there is no fifth recipient', () => {
+  it('stop takes the fifth recall recipient, 30 minutes after that recall text, skips a failed text, and is skipped when there is no fifth', () => {
     n = 0;
     seq = 0;
+    const early = patient('s0'); // another workflow texted this one at 17:59 and Recall never did: not a recall recipient
     const ps = ['s1', 's2', 's3', 's4'].map((id) => patient(id));
     const dead = patient('s5', { phone: '+16025550199' });
     const sixth = patient('s6');
+    const other = msg(early, '17:59');
+    // s6 was texted by another workflow first, at 17:50: the 30 minutes count from Recall's own text at 18:00.
+    const otherFirst = msg(sixth, '17:50');
     const messages = [...ps, dead, sixth].map((p, i) => msg(p, '18:00', i === 4 ? { status: 'failed' } : {}));
-    const c = ctx({ time: '18:29', patients: [...ps, dead, sixth], messages });
+    const all = [other, otherFirst, ...messages];
+    const recall = new Set(messages.map((m) => m.client_ref as string));
+    const c = ctx({ time: '18:29', patients: [early, ...ps, dead, sixth], messages: all, recall_refs: recall });
     // The four recall rules took s1-s4 (the stop rule needs a fifth: the failed text is no recipient, s6 is).
     expect(keys({ ...c, now: at('18:20') }).filter((k) => k.startsWith('stop'))).toEqual([]);
     expect(keys({ ...c, now: at('18:30') }).filter((k) => k.startsWith('stop'))).toEqual(['stop:s6']);
+    expect(keys({ ...c, now: at('18:30') }).filter((k) => k.startsWith('recall_'))).toEqual(['recall_yes_1:s1', 'recall_yes_2:s2', 'recall_yes_3:s3']);
     const few = ctx({ time: '19:00', patients: ps.slice(0, 4), messages: messages.slice(0, 4) });
     expect(keys(few).filter((k) => k.startsWith('stop'))).toEqual([]);
+  });
+
+  it('the recall rules pick only patients a recall text went to, in that text\'s order', () => {
+    n = 0;
+    seq = 0;
+    const t1 = patient('t1'); // texted by another workflow only: recall-due, but Recall never texted them
+    const x = patient('x1'); // texted by another workflow first, at 18:02, and by Recall at 18:08
+    const r1 = patient('r1');
+    const r2 = patient('r2');
+    const messages = [msg(t1, '18:00'), msg(x, '18:02'), msg(r1, '18:05'), msg(x, '18:08'), msg(r2, '18:10')];
+    const recallRefs = new Set([messages[2], messages[3], messages[4]].map((m) => m?.client_ref as string));
+    const c = ctx({ time: '18:24', patients: [t1, x, r1, r2], messages, recall_refs: recallRefs });
+    // t1's text is the earliest and 20 minutes are past, yet nothing is due before r1's recall text (18:05) plus 20 minutes.
+    expect(keys(c)).toEqual([]);
+    expect(keys({ ...c, now: at('18:25') })).toEqual(['recall_yes_1:r1']);
+    // x counts from Recall's text (18:08, due 18:28), not from the other workflow's (18:02, which would be 18:22).
+    expect(keys({ ...c, now: at('18:27') })).toEqual(['recall_yes_1:r1']);
+    const due = dueReplies({ ...c, now: at('18:28') }, new Set());
+    expect(due.map((r) => [r.key, r.at.toISOString()])).toEqual([['recall_yes_1:r1', at('18:25').toISOString()], ['recall_yes_2:x1', at('18:28').toISOString()]]);
+    // At 19:00 the order is the order of the recall texts, and t1 is nowhere.
+    const late = keys({ ...c, now: at('19:00') });
+    expect(late).toEqual(['recall_yes_1:r1', 'recall_yes_2:x1', 'recall_yes_3:r2']);
+    expect(late.join(' ')).not.toContain('t1');
+    // With no text of Recall's at all the rules wait for their 18:45 fallback, whoever else was texted.
+    const none = { ...c, recall_refs: new Set<string>() };
+    expect(keys({ ...none, now: at('18:44') })).toEqual([]);
+    expect(keys({ ...none, now: at('18:45') })).toEqual(['recall_yes_1:t1', 'recall_yes_2:x1', 'recall_yes_3:r1']);
   });
 
   it('va_booking picks a VA patient whose authorization is pending or expired, and the other rules skip VA patients', () => {
@@ -228,6 +266,26 @@ describe('the night script', () => {
     expect(dueEffects(ctx({ time: '16:30' }), new Set())).toEqual([]);
   });
 
+  it('day_close passes over a VA patient\'s visit', () => {
+    n = 0;
+    seq = 0;
+    const p1 = patient('p1');
+    const p2 = patient('p2');
+    const pv = va('pv');
+    const day = [visit('d1', 'p1', { start: '08:00' }), visit('d2', 'p2', { start: '10:00' }), visit('d3', 'pv', { start: '15:00' })];
+    // The VA patient's visit is the day's last, but completing it would raise a VA item: the note goes on the last visit of a patient who is not on the VA plan.
+    const c = ctx({ time: '16:30', patients: [p1, p2, pv], appointments: day });
+    expect(dueEffects(c, new Set()).map((e) => [e.key, e.appointment_id])).toEqual([['day_close:d2', 'd2']]);
+    // The same when the day's visits are still held in Dentrix at closing.
+    const held = day.map((a) => ({ ...a, status: 'confirmed' as const }));
+    expect(dueEffects({ ...c, appointments: held }, new Set()).map((e) => e.appointment_id)).toEqual(['d2']);
+    // A completed visit of a patient who is not on the plan still goes first, and a VA patient's completed one never takes it from a held one.
+    const mixed = [visit('m1', 'p1', { start: '08:00', status: 'confirmed' }), visit('m2', 'pv', { start: '09:00' })];
+    expect(dueEffects({ ...c, appointments: mixed }, new Set()).map((e) => e.appointment_id)).toEqual(['m1']);
+    // Only VA patients' visits: no note.
+    expect(dueEffects({ ...c, appointments: [day[2] as Appointment] }, new Set())).toEqual([]);
+  });
+
   it('a follow-up waits for the practice\'s next message', () => {
     n = 0;
     seq = 0;
@@ -274,9 +332,9 @@ describe('the night script', () => {
     const gEs = patient('g10', { preferred_language: 'es' });
     const noSms = patient('g11', { contact_prefs: { sms: false, email: true, phone: true } });
     const patients = [gone, noPhone, dead, sharedA, sharedB, vaP, noSms, ...good, gEs];
-    const c = ctx({ time: '18:30', patients });
+    const c = ctx({ time: '18:30', patients, recall_refs: new Set() });
 
-    // Nobody was texted. Before 18:30 nothing is due; at 18:30 the rules are short, the texts come at 18:45.
+    // Nobody was texted by Recall (and, as FD-130 found, a patient another workflow texted is no recall recipient). Before 18:30 nothing is due; at 18:30 the rules are short, the texts come at 18:45.
     expect(keys({ ...c, now: at('18:29') })).toEqual([]);
     expect(keys(c)).toEqual([]);
     const evening = dueReplies({ ...c, now: at('18:45') }, new Set());
@@ -286,6 +344,11 @@ describe('the night script', () => {
       ['recall_yes_3:g8', "Hi, I think I'm due for a cleaning. Do you have anything next week?"],
       ['recall_es:g10', 'Hola, creo que me toca una limpieza. ¿Tienen algo disponible la próxima semana?'],
     ]);
+    // Texts from other workflows change nothing: with no ref of Recall's, the same patients text at 18:45.
+    const texted = { ...c, messages: good.map((p) => msg(p, '18:00')) };
+    expect(texted.recall_refs.size).toBe(0);
+    expect(dueReplies({ ...texted, now: at('18:45') }, new Set()).map((r) => r.key)).toEqual(evening.map((r) => r.key));
+    expect(keys({ ...texted, now: at('18:44') })).toEqual([]);
     // The fallback's follow-up is the same as the prompted one.
     const fired = new Set(evening.map((r) => r.key));
     const replies = evening.map((r) => msg({ ...gEs, phone: r.from }, '18:46', { direction: 'inbound' }));
@@ -322,5 +385,20 @@ describe('the night script', () => {
     // The recall rules used c2 already: the crown question moves to the next patient, and never takes a second rule's patient.
     const used = ctx({ time: '20:15', patients: [crownLone, crownSharedA], plans: [crownPlan('c2'), crownPlan('c3')], fired: new Set(['recall_yes_1:c2']) });
     expect(keys(used).filter((k) => k.startsWith('crown'))).toEqual(['crown_question:c3']);
+  });
+
+  it('the crown question still picks the first texted patient with a proposed crown, whatever workflow sent it', () => {
+    n = 0;
+    seq = 0;
+    const k1 = patient('k1', { recall_due: null });
+    const k2 = patient('k2', { recall_due: null });
+    // k1 was texted at 18:00 by another workflow, k2 at 18:10 by Recall: k1 is first, so k1 is asked, 25 minutes after its text.
+    const messages = [msg(k1, '18:00'), msg(k2, '18:10')];
+    const c = ctx({ time: '18:24', patients: [k1, k2], plans: [crownPlan('k1'), crownPlan('k2')], messages, recall_refs: new Set([messages[1]?.client_ref as string]) });
+    expect(keys(c).filter((k) => k.startsWith('crown'))).toEqual([]);
+    const due = dueReplies({ ...c, now: at('18:25') }, new Set()).filter((r) => ruleOf(r.key) === 'crown_question');
+    expect(due.map((r) => [r.key, r.at.toISOString()])).toEqual([['crown_question:k1', at('18:25').toISOString()]]);
+    // Nobody was texted by Recall: the crown rule still goes by the texts the practice sent.
+    expect(keys({ ...c, now: at('18:25'), recall_refs: new Set() }).filter((k) => k.startsWith('crown'))).toEqual(['crown_question:k1']);
   });
 });

@@ -35,19 +35,22 @@ async function boot(): Promise<RunningMocks> {
 
 const admin = (m: RunningMocks, path: string, token: string | null = m.adminToken): Promise<Response> =>
   fetch(`${m.url}${path}`, { method: 'POST', headers: token ? { authorization: `Bearer ${token}` } : {} });
-const step = async (m: RunningMocks, time: string): Promise<{ id: string; rule: string }[]> => {
+/** A step; `recallRefs` is what the app says were Recall's texts (no body when null). */
+const stepWith = (m: RunningMocks, body: unknown): Promise<Response> =>
+  fetch(`${m.url}/admin/night/step`, { method: 'POST', headers: { authorization: `Bearer ${m.adminToken}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+const step = async (m: RunningMocks, time: string, recallRefs: readonly string[] | null = null): Promise<{ id: string; rule: string }[]> => {
   clockMs = at(time);
-  const res = await admin(m, '/admin/night/step');
+  const res = recallRefs === null ? await admin(m, '/admin/night/step') : await stepWith(m, { recall_refs: recallRefs });
   expect(res.status).toBe(200);
   return ((await res.json()) as { fired: { id: string; rule: string }[] }).fired;
 };
 
 /** The practice texts a number, through the mock provider's send API. */
-async function practiceTexts(m: RunningMocks, to: string, body: string): Promise<void> {
+async function practiceTexts(m: RunningMocks, to: string, body: string, clientRef: string | null = null): Promise<void> {
   const res = await fetch(`${m.url}/sms/v1/messages`, {
     method: 'POST',
     headers: { authorization: `Bearer ${m.ctx.secret('MOCK_SMS_API_KEY')}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: '+16025550100', to, body }),
+    body: JSON.stringify({ from: '+16025550100', to, body, ...(clientRef === null ? {} : { client_ref: clientRef }) }),
   });
   expect(res.status).toBe(202);
 }
@@ -79,11 +82,12 @@ describe('the night module', () => {
     const recipients = recallPatients(m);
     expect(recipients.length).toBeGreaterThan(5);
     clockMs = at('18:00');
-    for (const p of recipients) await practiceTexts(m, p.phone as string, 'A reminder text.');
+    const refs = recipients.map((_, i) => `send_${i + 1}`);
+    for (const [i, p] of recipients.entries()) await practiceTexts(m, p.phone as string, 'A reminder text.', refs[i]);
 
     // 19 minutes after their texts nothing is due; at 20 the first patient's reply is.
-    expect(await step(m, '18:19')).toEqual([]);
-    const fired = await step(m, '18:20');
+    expect(await step(m, '18:19', refs)).toEqual([]);
+    const fired = await step(m, '18:20', refs);
     expect(fired.length).toBeGreaterThan(0);
     for (const f of fired) expect(Object.keys(f).sort()).toEqual(['id', 'rule']);
     // All the patients are English speakers texted at 18:00: three "yes" rules, and "stop" (the fifth) is due at 18:30.
@@ -99,8 +103,8 @@ describe('the night module', () => {
     expect(new Set(inbound.map((x) => x.from)).size).toBe(inbound.length);
 
     // Once a night: the same step again fires nothing.
-    expect(await step(m, '18:20')).toEqual([]);
-    expect(await step(m, '18:25')).toEqual([]);
+    expect(await step(m, '18:20', refs)).toEqual([]);
+    expect(await step(m, '18:25', refs)).toEqual([]);
 
     // A new night forgets it: the old texts are behind it, so no one has been texted, and at 18:45 the rules text unprompted.
     await admin(m, '/admin/night/start');
@@ -108,6 +112,57 @@ describe('the night module', () => {
     expect(again.map((f) => f.rule)).toContain('recall_yes_1');
     const unprompted = listMockMessages(m.ctx, { channel: 'sms' }).find((x) => x.id === again[0]?.id);
     expect(unprompted?.body).toBe("Hi, I think I'm due for a cleaning. Do you have anything next week?");
+  });
+
+  it('a step reads recall_refs from its body; a malformed list is a 400 and fires nothing', async () => {
+    const m = await boot();
+    await admin(m, '/admin/night/start');
+    const [other, ...recall] = recallPatients(m) as [Patient, ...Patient[]];
+    clockMs = at('18:00');
+    // The first text is another workflow's: its ref is not in the list. The rest are Recall's (a few of the seeded patients already have a visit booked and are passed over).
+    await practiceTexts(m, other.phone as string, 'Another workflow.', 'send_10');
+    const refs = recall.map((_, i) => `send_${11 + i}`);
+    for (const [i, p] of recall.entries()) await practiceTexts(m, p.phone as string, 'Recall.', refs[i]);
+    const sentBy = (id: string): string | undefined => listMockMessages(m.ctx, { channel: 'sms' }).find((x) => x.id === id)?.from;
+    const state = (): unknown => m.store.get('night', 'state');
+    const inboundCount = (): number => listMockMessages(m.ctx, { channel: 'sms' }).filter((x) => x.direction === 'inbound').length;
+
+    // A malformed body is refused with a 400, and nothing fires or is remembered, though a reply is due.
+    clockMs = at('18:20');
+    const kept = JSON.stringify(state());
+    const bad: unknown[] = [
+      { recall_refs: 'send_11' },
+      { recall_refs: [11] },
+      { recall_refs: ['send_'] },
+      { recall_refs: ['send_1x'] },
+      { recall_refs: ['xsend_11'] },
+      { recall_refs: ['send_1234567890123456'] }, // 16 digits: one over
+      { recall_refs: Array.from({ length: 5001 }, (_, i) => `send_${i + 1}`) },
+      ['send_11'],
+    ];
+    for (const body of bad) {
+      const res = await stepWith(m, body);
+      expect(res.status, JSON.stringify(body).slice(0, 60)).toBe(400);
+      expect(await res.json()).toEqual({ error: 'bad_request' });
+    }
+    expect(inboundCount()).toBe(0);
+    expect(JSON.stringify(state())).toBe(kept);
+
+    // The list is read: the first Recall recipient answers, and the patient another workflow texted first never does.
+    const fired = await step(m, '18:20', refs);
+    expect(fired.map((f) => f.rule)).toEqual(['recall_yes_1', 'recall_yes_2', 'recall_yes_3']);
+    expect(fired.map((f) => sentBy(f.id))).not.toContain(other.phone);
+    expect(recall.map((p) => p.phone)).toEqual(expect.arrayContaining(fired.map((f) => sentBy(f.id))));
+
+    // Exactly 5000 refs is fine. A missing body is an empty list: the recall rules fall back to unprompted texts at 18:45.
+    expect((await stepWith(m, { recall_refs: Array.from({ length: 5000 }, (_, i) => `send_${i + 1}`) })).status).toBe(200);
+    await admin(m, '/admin/night/start');
+    const fallback = await step(m, '18:45');
+    expect(fallback.map((f) => f.rule)).toContain('recall_yes_1');
+    expect(listMockMessages(m.ctx, { channel: 'sms' }).find((x) => x.id === fallback[0]?.id)?.body).toBe("Hi, I think I'm due for a cleaning. Do you have anything next week?");
+    // And an empty list is the same as none.
+    await admin(m, '/admin/night/start');
+    expect((await step(m, '18:45', [])).map((f) => f.rule)).toContain('recall_yes_1');
   });
 
   it('the first step leaves one unsigned note on a dentist visit of the first day that had none, once', async () => {

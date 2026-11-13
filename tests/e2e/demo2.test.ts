@@ -356,12 +356,16 @@ describe('Demo 2 · the night and the morning', () => {
     }
     expect(slots.size, 'one chair each').toBe(rules.length);
     // Today counts them, and from_recall is a recount of the bookings through the recall workflow since the closing, read
-    // from the database. With every workflow seeded, the night's recall rules pick the first patients texted by any
-    // workflow (treatment follow-up sends first), so their bookings are not via wf:recall yet: FD-129 makes the recall
-    // rules pick recall recipients and brings back "each via wf:recall" (PM consult 40). Case 6 holds A3 meanwhile.
+    // from the database. The four recall yeses are each booked via wf:recall: the night's recall rules answer recall
+    // texts only (FD-130, PM consult 41). Case 6 still holds A3.
     const vias = (db.prepare("SELECT detail FROM conversation_events WHERE type = 'visit_booked' AND at >= ?").pluck().all(night.from) as string[]).map((d) => (JSON.parse(d) as { via: string }).via);
     expect(today.booked.total).toBe(vias.length);
     expect(today.booked.from_recall).toBe(vias.filter((v) => v === 'wf:recall').length);
+    for (const rule of rules.filter((r) => r !== 'va_booking')) {
+      const p = mockPatient(s, fired.get(rule) as string);
+      const detail = db.prepare("SELECT detail FROM conversation_events WHERE conversation_id = ? AND type = 'visit_booked'").pluck().get(conversationOf(db, p.phone as string)) as string;
+      expect((JSON.parse(detail) as { via: string }).via, rule).toBe('wf:recall');
+    }
 
     // STOP: the number is opted out, got one confirmation, and nothing after it through the night.
     const stop = mockPatient(s, fired.get('stop') as string);

@@ -13,6 +13,8 @@ export interface NightMessage {
   party: string;
   at: Date;
   status: string;
+  /** The app's reference for the send (`send_<id>`), as the provider stored it; null for a text that came in. */
+  client_ref: string | null;
 }
 
 export type VaState = 'approved' | 'pending' | 'expired';
@@ -32,6 +34,8 @@ export interface NightContext {
   providers: readonly Provider[];
   /** Since the night started, oldest first. */
   messages: readonly NightMessage[];
+  /** The provider refs of the texts that the app says were Recall's: the recall rules answer these and no others. */
+  recall_refs: ReadonlySet<string>;
   /** What the payer mock holds for a VA patient's community-care authorization; null when it holds none. */
   va(patientId: string): VaState | null;
   /** Keys fired so far: `<rule>:<patient>`, `<rule>:<patient>:followup`, `<rule>:<appointment>`. */
@@ -98,6 +102,8 @@ interface Index {
   lone: Map<string, Patient>;
   /** Patients the practice texted, in the order it first texted them. */
   recipients: Recipient[];
+  /** Patients Recall texted, in the order of that text, with its time: the recall rules' recipients. */
+  recallRecipients: Recipient[];
   at(time: string): Date;
 }
 
@@ -108,13 +114,22 @@ function indexOf(ctx: NightContext): Index {
   const lone = new Map<string, Patient>();
   for (const [phone, ps] of holders) if (ps.length === 1) lone.set(phone, ps[0] as Patient);
   const seen = new Set<string>();
+  const seenRecall = new Set<string>();
   const recipients: Recipient[] = [];
+  const recallRecipients: Recipient[] = [];
   for (const m of ctx.messages) {
     if (m.direction !== 'outbound' || m.status === 'failed') continue;
     const patient = lone.get(m.party);
-    if (!patient || seen.has(patient.id)) continue;
-    seen.add(patient.id);
-    recipients.push({ patient, at: m.at });
+    if (!patient) continue;
+    if (!seen.has(patient.id)) {
+      seen.add(patient.id);
+      recipients.push({ patient, at: m.at });
+    }
+    // A patient another workflow texted first still counts from the text Recall sent them.
+    if (m.client_ref !== null && ctx.recall_refs.has(m.client_ref) && !seenRecall.has(patient.id)) {
+      seenRecall.add(patient.id);
+      recallRecipients.push({ patient, at: m.at });
+    }
   }
   return {
     ctx,
@@ -122,6 +137,7 @@ function indexOf(ctx: NightContext): Index {
     byId,
     lone,
     recipients,
+    recallRecipients,
     at: (time) => zonedInstant(ctx.first_day, time, ctx.tz),
   };
 }
@@ -172,7 +188,7 @@ function keptPatient(ix: Index, rule: string): Patient | null {
   return null;
 }
 
-/** Recall's recipients in send order, who answer "yes" in `language`; the rule that has none by 18:30 takes a patient who texts unprompted at 18:45. */
+/** The patients Recall texted, in the order of that text, who answer "yes" in `language`; the rule that has none by 18:30 takes a patient who texts unprompted at 18:45. */
 function recallReply(key: string, language: 'en' | 'es'): ReplySpec {
   const prompted = language === 'en' ? YES : YES_ES;
   const unprompted = language === 'en' ? UNPROMPTED : UNPROMPTED_ES;
@@ -181,7 +197,7 @@ function recallReply(key: string, language: 'en' | 'es'): ReplySpec {
     follow: language === 'en' ? FIRST_WORKS : FIRST_WORKS_ES,
     choose(ix, used) {
       const open = (p: Patient): boolean => !used.has(p.id) && p.preferred_language === language && recallMember(p) && !hasFutureHygiene(ix, p);
-      const messaged = ix.recipients.find((r) => open(r.patient));
+      const messaged = ix.recallRecipients.find((r) => open(r.patient));
       if (messaged) return { patient: messaged.patient, due: new Date(messaged.at.getTime() + 20 * MINUTE_MS), first: prompted };
       if (ix.ctx.now.getTime() < ix.at('18:30').getTime()) return null;
       const fallback = ix.ctx.patients.find((p) => open(p) && ix.lone.has(p.phone ?? '') && deliverable(p) && p.contact_prefs.sms);
@@ -196,11 +212,11 @@ const REPLY_SPECS: readonly ReplySpec[] = [
   recallReply('recall_yes_3', 'en'),
   recallReply('recall_es', 'es'),
   {
-    // The fifth recipient on, one no rule above used.
+    // The fifth Recall recipient on, one no rule above used.
     key: 'stop',
     follow: null,
     choose(ix, used) {
-      const r = ix.recipients.filter((x) => recallMember(x.patient)).slice(4).find((x) => !used.has(x.patient.id) && !hasFutureHygiene(ix, x.patient));
+      const r = ix.recallRecipients.filter((x) => recallMember(x.patient)).slice(4).find((x) => !used.has(x.patient.id) && !hasFutureHygiene(ix, x.patient));
       return r ? { patient: r.patient, due: new Date(r.at.getTime() + 30 * MINUTE_MS), first: STOP } : null;
     },
   },
@@ -218,7 +234,7 @@ const REPLY_SPECS: readonly ReplySpec[] = [
     },
   },
   {
-    // The first patient texted with a proposed crown by 20:00; otherwise one with a number texts unprompted at 20:15.
+    // The first patient texted (by any workflow) with a proposed crown by 20:00; otherwise one with a number texts unprompted at 20:15.
     key: 'crown_question',
     follow: null,
     choose(ix, used) {
@@ -265,12 +281,17 @@ function dueFor(spec: ReplySpec, ctx: NightContext): NightReply[] {
   return next ? [reply(`${key}:followup`, spec.follow, next.at)] : [];
 }
 
-/** The dentist's last visit of the night's first day that has no incomplete note: its note is left unsigned. */
+/**
+ * The dentist's last visit of the night's first day that has no incomplete note: its note is left unsigned. A VA
+ * patient's visit is passed over: completing it opens a VA "Send VA treatment record" item (exceptions/va.ts) that
+ * the night is not about.
+ */
 function dayClose(ctx: NightContext): NightEffect[] {
   if ([...ctx.fired].some((k) => ruleOf(k) === 'day_close')) return [];
   const dentists = new Set(ctx.providers.filter((p) => p.kind === 'dentist').map((p) => p.id));
   const noted = new Set(ctx.notes.map((n) => n.appointment_id));
-  const day = ctx.appointments.filter((a) => a.date === ctx.first_day && dentists.has(a.provider_id) && !noted.has(a.id));
+  const onVa = new Set(ctx.patients.filter(isVa).map((p) => p.id));
+  const day = ctx.appointments.filter((a) => a.date === ctx.first_day && dentists.has(a.provider_id) && !noted.has(a.id) && !onVa.has(a.patient_id));
   // Today's visits are still scheduled or confirmed in Dentrix when the night starts at closing: the day is over, so they were held.
   const done = day.filter((a) => a.status === 'completed');
   const pool = done.length > 0 ? done : day.filter((a) => ACTIVE_VISIT.includes(a.status));

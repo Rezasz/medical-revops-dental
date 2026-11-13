@@ -26,7 +26,8 @@ export interface MocksAdmin {
   setClock(offsetMs: number): Promise<void>;
   /** The mocks forget the last night's fired rules. */
   nightStart(): Promise<void>;
-  nightStep(): Promise<{ fired: { id: string; rule: string }[] }>;
+  /** `recall_refs`: the provider refs (`send_<id>`) of the texts the night's Recall sent; the recall rules answer those only. */
+  nightStep(input: { recall_refs: readonly string[] }): Promise<{ fired: { id: string; rule: string }[] }>;
   /** FD-87. */
   reset(): Promise<void>;
 }
@@ -74,8 +75,8 @@ export function createMocksAdmin(env: Env, opts: { timeoutMs?: number } = {}): M
     async nightStart() {
       await post('/admin/night/start');
     },
-    async nightStep() {
-      const parsed = StepAnswer.safeParse(await post('/admin/night/step'));
+    async nightStep(input) {
+      const parsed = StepAnswer.safeParse(await post('/admin/night/step', { recall_refs: input.recall_refs }));
       if (!parsed.success) throw new MocksAdminError('bad_response');
       return parsed.data;
     },

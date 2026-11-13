@@ -52,10 +52,10 @@ function messagesSince(ctx: MockContext, fromSeq: number): NightMessage[] {
   return listMockMessages(ctx, { channel: 'sms' })
     .filter((m) => m.seq > fromSeq)
     .sort((a, b) => a.seq - b.seq)
-    .map((m) => ({ seq: m.seq, direction: m.direction, party: m.direction === 'outbound' ? m.to : m.from, at: new Date(m.at), status: m.status }));
+    .map((m) => ({ seq: m.seq, direction: m.direction, party: m.direction === 'outbound' ? m.to : m.from, at: new Date(m.at), status: m.status, client_ref: m.client_ref }));
 }
 
-function contextOf(ctx: MockContext, state: NightState, firstDay: string): NightContext {
+function contextOf(ctx: MockContext, state: NightState, firstDay: string, recallRefs: ReadonlySet<string>): NightContext {
   const practice = ctx.store.get<Practice>('practice', 'practice');
   if (!practice) throw new Error('the mock practice is not seeded');
   const patients = ctx.store.list<Patient>('patient');
@@ -71,12 +71,15 @@ function contextOf(ctx: MockContext, state: NightState, firstDay: string): Night
     notes: ctx.store.list<IncompleteNote>('incomplete_note'),
     providers: ctx.store.list<Provider>('provider'),
     messages: messagesSince(ctx, state.from_seq),
+    recall_refs: recallRefs,
     va: (id) => (isVa.has(id) ? vaStateOf(ctx, id) : null),
     fired: new Set(state.fired),
   };
 }
 
 const EMPTY = z.object({}).optional();
+// The app's refs for the texts that were Recall's (`send_<send_log id>`, gate.ts); no body is an empty list.
+const STEP_BODY = z.object({ recall_refs: z.array(z.string().regex(/^send_[0-9]{1,15}$/)).max(5000).default([]) }).optional();
 
 export const nightModule: MockModule = {
   name: 'night',
@@ -91,11 +94,13 @@ export const nightModule: MockModule = {
         return { ok: true };
       });
 
-      admin.post('/admin/night/step', async (_req, reply) => {
+      admin.post('/admin/night/step', async (req, reply) => {
+        const body = STEP_BODY.safeParse(req.body ?? undefined);
+        if (!body.success) return reply.code(400).send({ error: 'bad_request' });
         const state = readState(ctx);
         if (!state) return reply.code(409).send({ error: 'not_started' });
         const firstDay = state.first_day ?? localParts(now(), ctx.env.MOCKS_TIME_ZONE).date;
-        const view = contextOf(ctx, state, firstDay);
+        const view = contextOf(ctx, state, firstDay, new Set(body.data?.recall_refs));
         const fired = new Set(state.fired);
         const effects = dueEffects(view, fired);
         const replies = dueReplies(view, fired);
