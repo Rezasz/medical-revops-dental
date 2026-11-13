@@ -4,6 +4,11 @@ Closed or superseded HANDOFF.md content, moved here to keep HANDOFF.md small. Ne
 
 ## Open in this archive
 Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decisions, 2026-11-12 05:12):
+- From HANDOFF's Follow-ups (moved here 2026-11-13 05:52), PM consult 40's and FD-62's review's routes: FD-62's Q3
+  and Q4: FD-89; Q6 (the night's texts name Reset demo before it exists): FD-87; FD-36's B6 and B7 accepted as built;
+  FD-129's probe results go to its brief (PM consult 40). FD-62's review minors (`.agents/FD-62/review.md`): M1, case
+  5's cite check can never go red (an e2e cite check on "Who is waiting?"): FD-89; M2, `night-findings.json` copies
+  item titles: FD-129's evidence scripts drop `title`; M3 and M4 accepted (the rig is gone); M6: FD-129.
 - From HANDOFF's Follow-ups (moved here 2026-11-13 05:33), PM consults 36-39's routes: The server needs an LLM
   provider key to boot (`env.ts` L96-98), so the no-key states are reached only by switching the stored provider:
   FD-88 decides it with you, else FD-89; FD-62 reports how its runbook gets there. FD-63's m1 and m4: the next task
@@ -60,6 +65,22 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
 - Reviews of FD-5, FD-6, FD-12, FD-17, FD-23, FD-53 and FD-90, the mocks' secrets, audit budgets, PMS id checks
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
+
+## Moved 2026-11-13 05:52
+
+- 2026-11-13 03:24 and 04:01 · The user: the LLM key (in `.env`: git-ignored, mode 600, never printed); yes to
+  counting every SEC fix dispatch as a round; the domain later. At 04:01: "if we can run more agents in parallel i
+  think our server is ok, decide based on the system capabilities and load". Orchestrator ruling, from a measurement
+  at 04:02 (8 threads, 62 GB with 52 free, load 1.2/1.7/2.8, CPU pressure under 2%; peaks of 8-12 with 3 building
+  agents and a gate): building agents 3 → 5 and slots 5 → 7. No building dispatch while the 5-minute load is above
+  12; one slot fewer if load forces a gate re-run twice in an hour; back to 5 slots at the first usage-limit message
+  (consult 29, ruling 14).
+
+## Moved 2026-11-13 05:49
+
+- Merged 2026-11-13, each on its close gate, which stands as that full gate: FD-125 `cac8704` (01:58; 52), FD-126
+  `3ffbc50` (02:11; 53), FD-122 `5c76028` (02:17; 54), FD-52 `027f3dd` (02:35; 55), FD-59 `2a72b2b` (02:58; 56),
+  FD-127 `49293c4` (03:42; 57).
 
 ## Moved 2026-11-13 05:33
 

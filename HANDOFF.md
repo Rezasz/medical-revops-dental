@@ -1,9 +1,9 @@
 ---
 status: active
 phase: FD · M4: FD-62's run with the key, then its review and gate; M6: FD-64, FD-130, FD-128 approved; M3a and M4 close on FD-129 · manual
-next: FD-62 (item 9, review, M4's gate), FD-64 (SEC), FD-130, consultant consult 5 → FD-63, FD-128, FD-64, FD-130 close; FD-129 at FD-64's approval; then FD-129 · manual
+next: FD-62 (re-review 1, close, M4's plants), FD-64 (SEC), FD-130's review, PM consult 41 → FD-63, FD-128, FD-64, FD-130 close; FD-129 at FD-64's approval; then FD-129 · manual
 tests: main f2ffb30 green (full gate 58 on 68dfa0b, FD-60's close, the same code tree) · server 2176 passed | 3 todo · tests 8/8 (smoke 2, e2e 6) · web 668
-updated: 2026-11-13 05:33 +04
+updated: 2026-11-13 05:52 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -25,18 +25,17 @@ a PM agent decides each dispatch (Decisions). The progress article is in Next st
 `.agents/FD-spec/`.
 
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
-`.agents/FD-<n>/`. Each stage writes `<stage>-progress.md` and `<stage>-report.md`, and its hand-back is saved to
-`<stage>-handback.md`; the implement stage drops the prefix.
-- **Main is green: full gate 58 passed at 04:25** on `68dfa0b`, FD-60's close, whose code tree main `f2ffb30` has
-  (server 2176 passed | 3 todo, tests 8, web 668).
-- **In flight** (7 slots, at most 5 building agents, with a load gate: FD-62, FD-64 and FD-130; consultant consult 5
-  only reads):
-  - **FD-62** (Demo 2 end to end, then M4's milestone gate; std, at the milestone-gate floor): implement from 04:27
-    (implementer, opus, high; `a4d0c1fc0a50cf1fc`; `.agents/FD-62/brief.md`; worktree `.claude/worktrees/fd-62` on
-    `f2ffb30`, FD-60's squash at full gate 58; rig ports 3964, 4964, 4965; its manual run uses the key through
-    FD-36's launcher, budget 250) → `report.md`. Items 1-8 back at 05:04 (`report-part1.md`; tip `2622c47`; tests
-    20/20; Q1-Q6 to consult 40); resumed at 05:08 on consult 40's `amendment-consult40.md` (item 9 with the key,
-    `night-findings.json`, the runbook's real-model part). Then its review, then the milestone gate.
+`.agents/FD-<n>/`: `report.md` and `progress.md` for the implement stage, `review.md` and `review-progress.md` for
+its review.
+- **Main is green: full gate 59 passed at 05:58** on `b21e113`, FD-62's close, whose tree main `80c8eed` has (server
+  2176 passed | 3 todo, tests 20, web 668).
+- **In flight** (7 slots, at most 5 building agents, with a load gate: FD-62's review, FD-64, FD-130's review; PM
+  consult 41 only reads and writes briefs):
+  - **M4's milestone gate** (FD-62 squashed as `80c8eed` at 05:58 on full gate 59, which is the gate's full-suite
+    half): the plants half from 05:59, all 476 plants in 19 files through FD-27's runner on `80c8eed`, in three
+    resumable streams (worktrees `gate`, `m4-b`, `m4-c`; `.agents/M4/plants-start.sh 80c8eed`; pause: `touch
+    .agents/M4/plants-gate.pause`) → `.agents/FD-62/milestone-gate.log`. M4 is done when every plant is caught; then
+    FD-63's close.
   - **FD-63** (mock voice provider; std): approved after the orchestrator's fix `86ac998`; FD-64 and FD-128 branch
     from it. It closes after M4's gate, with demo-2's voice secrets, the README row (`docs(demo)`) and the FD-15 m7
     note (ruling 3).
@@ -45,17 +44,18 @@ In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its b
     main merged in as `90116cb`; no rig) → `report.md`. It owns `services.ts` and `env.ts` while it runs, never
     `main.ts`. Then its review (`review-brief.md`; fix k / re-review k, k ≤ 2); it closes after FD-63's squash.
   - **FD-128** (the call simulator's Calls page; std): review APPROVED at 05:15 on `6b852c0` (`review.md`; plants 3
-    of 3; 4 minors to Follow-ups). Parked until FD-63's squash, then its close.
-  - **FD-130** (the night's recall rules; std): implement from 05:33 (implementer, sonnet, high;
-    `.agents/FD-130/brief.md`; worktree `.claude/worktrees/fd-130` from main; no rig) → `report.md`. Then its review
-    (reviewer, sonnet, high); it closes after M4's gate.
-  - **Consultant consult 5** (keep the model; ratify the emergency flag's wording, before FD-129's brief): from 05:33
-    (general-purpose, opus, max; `.agents/consultant/consult-5-brief.md`) → `consult-5.md`.
-  - **Queue** (PM consult 40): a running stage's next first. FD-62's review at its full hand-back (with
+    of 3; 4 minors in the archive's open list). Parked until FD-63's squash, then its close.
+  - **FD-130** (the night's recall rules; std): implement back at 05:43 (2 commits to `b0b7f1e`; `report.md`; 48/48
+    scoped). Review from 05:43 (reviewer, sonnet, high; `a9cdeddca50fec0b0`; `review-brief.md`) → `review.md`. It
+    closes after M4's gate.
+  - **PM consult 41** (consultant consult 5 changed FD-129: consult 40's trigger): from 05:55 (general-purpose, opus,
+    max; `a3298099bbbfcbb06`; `.agents/PM/consult-41-brief.md`) → `consult-41.md`: FD-129's contract under consult 5,
+    FD-62's new finding, whether anything can start before FD-64's approval, and consult 42's trigger.
+  - Queue** (PM consult 40): a running stage's next first. FD-62's review at its full hand-back (with
     `review-amendment-consult40.md`), then M4's gate, then FD-63's close; FD-64's review at its hand-back; FD-128,
     FD-64 and FD-130 close after FD-63's squash; FD-129 from FD-64's approved tip (brief at consult 41); FD-129 ·
     manual after FD-129 and FD-130 merge. At a usage limit hold FD-128, then FD-130, then FD-64; never FD-62. Consult
-    41 at M4's gate, FD-64's approval, or the consultant's answer if it changes FD-129.
+    41 runs now (consult 5 changed FD-129); it sets consult 42's trigger.
   - Watchdog `bgk60dm18` (02:28, cap 5 h: restart at 07:28): `bash .agents/watchdog.sh` wakes on a 45-minute stall of
     a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1).
@@ -69,9 +69,8 @@ reading the charter, `state.md`, `decisions.md` and the last consult file.
 
 - **Merged.** Each merged task is done in Tasks, and its merge commit's body has its report and gate. Earlier merges:
   the archive's "Moved" sections.
-  - 2026-11-13, each on its close gate, which stands as that full gate (earlier: archive, "Moved 2026-11-13 02:34"):
-    FD-125 `cac8704` (01:58; 52), FD-126 `3ffbc50` (02:11; 53), FD-122 `5c76028` (02:17; 54), FD-52 `027f3dd` (02:35;
-    55), FD-59 `2a72b2b` (02:58; 56), FD-127 `49293c4` (03:42; 57), FD-60 `f2ffb30` (04:26; 58).
+  - 2026-11-13, each on its close gate, which stands as that full gate (earlier: archive, "Moved 2026-11-13 05:49"):
+    FD-60 `f2ffb30` (04:26; 58), FD-62 `80c8eed` (05:58; 59).
 
 Next steps:
 1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
@@ -200,7 +199,7 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-128 | The call simulator's Calls page | review | 2026-11-13 04:50 | |
 | FD-129 | The assistant on the real model: the emergency flag, a known writer, one language, the slot code, the empty final round | todo | | |
 | FD-129 · manual | The real-model rerun: Demo 1 Part A, Demo 2's Monday night (M3a, M4) | todo | | |
-| FD-130 | The night's recall rules answer recall texts only; day_close skips VA patients' visits | active | 2026-11-13 05:33 | |
+| FD-130 | The night's recall rules answer recall texts only; day_close skips VA patients' visits | review | 2026-11-13 05:33 | |
 | FD-64 | Voice triage and call records | active | 2026-11-13 04:50 | |
 | FD-65 | Calls page and mobile call sheet | todo | | |
 | FD-66 | Recall call steps through the voice provider | todo | | |
@@ -236,18 +235,23 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 - Older open items, PM consults 33-36's routes among them: the archive's "Open in this archive" list (FD-89 and
   each file's next owner read it).
 - 2026-11-13 · PM consults 36-40:
-  - `docs/demo-1.md`: §3's and §11's API-only Pause (stale since FD-58), §5's heading, §7's language and §2's
-    listening address (FD-36 · manual's wording 1-3 and 10): the orchestrator's `docs(demo)` commit (PM consult 38).
-  - FD-62's Q3 and Q4: FD-89; Q6 (the night's texts name Reset demo before it exists): FD-87; FD-36's B6 and B7
-    accepted as built; FD-129's probe results go to its brief (PM consult 40).
+  - FD-62's live run: an assistant error's hand-off is cleared when its pause lapses before 07:00 (conversation 22),
+    so it never reaches Needs a person: PM consult 41 routes it (FD-129, or a task of its own).
 
 ## Needs you
 - [ ] 2026-11-10 · Hosting and a domain for the demo (recommended: a new Dokploy project with two services, app and
   mocks). Not needed until the first deploy; the user (2026-11-13 03:24): the domain later.
-- [ ] 2026-11-13 · Keep `google/gemini-3.1-flash-lite` and harden the product (PM consult 40 recommends it; a model
-  or provider change is yours: money, accounts). Consultant consult 5 decides it while you sleep.
-- [ ] 2026-11-13 · Ratify the emergency flag's wording, a patient-safety rule (recommended: ratify, spec §11's own
-  list; `.agents/PM/consult-40.md` §5). Consultant consult 5 decides it while you sleep.
+- [ ] 2026-11-13 · The model, decided by consultant consult 5: keep `google/gemini-3.1-flash-lite` on DeepInfra
+  through FD-129 · manual. All 98 real-model requests returned 200, every failure was a product or night-script
+  defect, and it needs no new account or spend. Yours to reverse: name another model or provider. It comes back to
+  you, with evidence, if the probe or the rerun shows the model itself missing a red flag or looping
+  (`.agents/consultant/consult-5.md`).
+- [ ] 2026-11-13 · The emergency flag, decided by consultant consult 5 (patient safety): the narrowing is ratified
+  with amendments. A broken, chipped or cracked tooth, a toothache, or a lost filling or crown, with no red flag, goes
+  to the screening and the reserve, not to the 911. Every other medical emergency stays flagged. FD-129 first makes
+  the screening ask about fever, breathing and swallowing, and send the 911 on a yes. Only patients with no red flag
+  stop getting the 911. Yours to reverse: "use the PM's wording", "drop 1a" or "keep the old flag"
+  (`.agents/consultant/consult-5.md`).
 
 ## Decisions
 - Moved to `docs/handoff-archive.md`, newest first, each under a "Moved <time>" heading (`grep -n '^## Moved'`),
@@ -259,22 +263,20 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   (detail in the archive, "Moved 2026-11-11 16:02"; the union list is in the plan's Conventions, A3). Two
   insertions 3 or fewer lines apart become one conflict, whose lines the union repeats (FD-54's `seeds.ts`, 07:17).
 - 2026-11-11 00:37–16:25 · Standing roles (full lines: archive, "Moved 2026-11-11 19:02"): a fresh Opus PM per
-  consult at effort max since 2026-11-13 01:13 (xhigh before; `.agents/PM/charter.md`, with its floors; the user,
-  00:36), and a fresh Opus consultant (max likewise) who decides in the user's place
-  (`.agents/consultant/charter.md`; 05:45, renewed 16:25: "keep deciding"). Neither pushes, deploys, handles
+  consult (`.agents/PM/charter.md`, with its floors) and a fresh Opus consultant who decides in the user's place
+  while they are away (`.agents/consultant/charter.md`), both at effort max. Neither pushes, deploys, handles
   credentials, accounts or money, or relaxes a hard rule, a gate or a floor.
 - 2026-11-13 01:13 · The user's effort and review rules (relayed at 01:15): max only for the PM, the consultant,
   design and rulings; every build role at high, SEC included; scoped reviews, with the close gate as a task's one
   full suite. In the charters and `~/.claude/rules/pipeline.md`; full line: archive, "Moved 2026-11-13 04:21".
-- 2026-11-13 05:30 · PM consult 40 (`.agents/PM/consult-40.md`; full line: archive, "Moved 2026-11-13 05:33"):
-  FD-36's real-model findings. M3a and M4 close on FD-129 · manual, a real-model rerun after FD-129 (SEC: the
-  emergency flag per spec §11, a known writer, one language, slot code, the empty final round; at FD-64's approval)
-  and FD-130 (std, now: the night's recall rules, day_close's VA visits). FD-62's review starts at its full
-  hand-back.
+- 2026-11-13 05:30 · PM consult 40 (`.agents/PM/consult-40.md`; full line: archive, "Moved 2026-11-13 05:33"): M3a
+  and M4 close on FD-129 · manual, a real-model rerun after FD-129 (SEC, the assistant's real-model defects; at
+  FD-64's approval) and FD-130 (std, the night's recall rules).
+- 2026-11-13 05:50 · Consultant consult 5 (`.agents/consultant/consult-5.md`), for the sleeping user: keep the model;
+  the emergency flag narrows with amendments A-C, and FD-129's item 1a (the screening asks every red flag; a yes
+  sends the 911) ships with it, never after. Both are in Needs you for the user to confirm or reverse.
 - 2026-11-13 03:24 and 04:01 · The user: the LLM key (in `.env`: git-ignored, mode 600, never printed); yes to
-  counting every SEC fix dispatch as a round; the domain later. At 04:01: "if we can run more agents in parallel i
-  think our server is ok, decide based on the system capabilities and load". Orchestrator ruling, from a measurement
-  at 04:02 (8 threads, 62 GB with 52 free, load 1.2/1.7/2.8, CPU pressure under 2%; peaks of 8-12 with 3 building
-  agents and a gate): building agents 3 → 5 and slots 5 → 7. No building dispatch while the 5-minute load is above
-  12; one slot fewer if load forces a gate re-run twice in an hour; back to 5 slots at the first usage-limit message
-  (consult 29, ruling 14).
+  counting every SEC fix dispatch as a round; the domain later; at 04:01, more agents in parallel, "decide based on
+  the system capabilities and load". Orchestrator ruling (8 threads, 62 GB): 7 slots, at most 5 building agents; no
+  building dispatch while the 5-minute load is above 12; one slot fewer if load forces a gate re-run twice in an
+  hour; back to 5 slots at the first usage-limit message (full line: archive, "Moved 2026-11-13 05:52").
