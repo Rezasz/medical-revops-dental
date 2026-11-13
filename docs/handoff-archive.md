@@ -40,6 +40,37 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-13 03:58
+From HANDOFF's decisions log: PM consult 37's short line, PM consult 38's full line, and the orchestrator's rulings
+on FD-60's questions (consult 38 confirmed both) and on FD-63's fix round.
+- 2026-11-13 03:20 · PM consult 37 (`.agents/PM/consult-37.md`; full line: archive, "Moved 2026-11-13 03:17"):
+  FD-59's one round took F1, F2 and four of F3's plan items; F3's docked panel became the new std FD-127 (beside
+  FD-60; FD-62 waits for it) and its greeting FD-60's. FD-63 (std) starts early and merges after FD-62, so M4's
+  milestone gate covers M4 alone; its Calls page became FD-128 (M6). FD-64's brief moves to consult 38, which comes
+  at FD-63's review hand-back or FD-62's merge. Amendments 1-7.
+- 2026-11-13 03:56 · PM consult 38 (`.agents/PM/consult-38.md`): the key's runs. Demo 1's manual run is an agent,
+  now: FD-36 · manual (gp, opus, high; `.agents/FD-36/manual-brief.md`; a detached worktree demo1-run at 9b43416;
+  ports 3963/4963). Part A is docs/demo-1.md §1-§9 with the real model by demo time (Jump to 7:00, the moments from
+  7:30, one closed-hours message). Part B is FD-48's night once with the real model, on a fresh install, from a
+  Monday-to-Thursday (a Friday night runs to Monday). The key is read at run time by a launcher (util.parseEnv; the
+  environment beats --env-file), counted by a fetch preload with a budget (120/250), and scanned for at the end (0
+  hits); it is never printed; a 401/403 stops the run. FD-62 keeps its own real night: decisions 8-10 and step 7
+  amended (no-key steps via nokey.mjs openai; night_running on the stand-in); the review brief matches. FD-60's
+  rulings of 03:29 (the tools.test.ts pin) and 03:39 (engine.test.ts skips live checks) confirmed, neither a round.
+  The SEC round count is ratified: every fix dispatch; implement-stage questions are not rounds. FD-127's
+  focus-return extension accepted; M1/M2 → the next editor of AskPalette.tsx or panel-model.ts, else FD-89; M3 →
+  FD-86. Consult 39 next (FD-64, FD-128, M6; weigh FD-128 from FD-63's tip); consult 40 at FD-62's merge.
+  Amendments 1-6.
+- 2026-11-13 03:29 and 03:39 · Orchestrator rulings on FD-60's two questions, each one line of a merged test that
+  pins a list FD-60's brief extends. Decision 16 puts its tools in `ASK_TOOLS`: it adds them to FD-59's pinned list
+  (`ask/tools.test.ts:58`) and retitles that test. Decision 7's check counts its own table (`ExceptionCheck.live`,
+  documented for it): FD-54's `exceptions/engine.test.ts:239` leaves checks with `live` out of its scan assertion,
+  and its comment says so. Cost if wrong: a test line each; PM consult 38 confirms or reverses.
+- 2026-11-13 03:50 · Orchestrator ruling on FD-63's review (CHANGES REQUIRED; B1: `mocks/voice/calls.test.ts:711`
+  asserts the rows delivered before the loop marks the fourth one, failing about 1 run in 25): the orchestrator
+  applies the reviewer's one-line fix as FD-63's fix round, as it commits a review's ready tests, rather than a fresh
+  implementer for one line. Cost if wrong: one test line, which the close gate runs again.
+
 ## Moved 2026-11-13 03:50
 From HANDOFF's Next steps: the articles item, whole.
 6. Articles (refresh only when the user asks; procedure: archive, "Moved 2026-11-10 22:47" and "Moved 2026-11-11
