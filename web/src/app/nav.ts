@@ -12,6 +12,7 @@ import { Waypoints } from 'lucide-react';
 import { Phone } from 'lucide-react';
 import { Globe } from 'lucide-react';
 import { Star } from 'lucide-react';
+import { Megaphone } from 'lucide-react';
 import type { SessionUser } from '@contracts';
 
 export type NavRole = 'admin' | 'staff';
@@ -61,6 +62,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/settings/inbox', label: 'Inbox settings', icon: RouteIcon, section: 'practice', roles: ['admin'] },
   { path: '/audit', label: 'Audit log', icon: ScrollText, section: 'practice', roles: ['admin'] },
   { path: '/content', label: 'Content', icon: Sparkles, section: 'growth', roles: ['admin', 'staff'] },
+  { path: '/campaigns', label: 'Campaigns', icon: Megaphone, section: 'growth', roles: ['admin', 'staff'] },
 ];
 
 /** The nav a user gets: the owner counts as an admin, as do staff whose role is admin. */

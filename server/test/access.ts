@@ -121,6 +121,9 @@ export const ADMIN_ONLY: readonly ApiRoute[] = [
   'PUT /api/review-requests/links',
   'POST /api/reviews/platforms/:key/connect',
   'POST /api/reviews/platforms/:key/disconnect',
+  'POST /api/visibility/refresh',
+  'POST /api/visibility/questions',
+  'DELETE /api/visibility/questions/:id',
 ];
 
 /** Routes that need a staff row (they were agent-only): staff of either role, never the owner. */
@@ -257,5 +260,6 @@ export const ANY_USER: readonly ApiRoute[] = [
   'GET /api/site/pages/:id/versions',
   'GET /api/review-requests',
   'GET /api/reviews/platforms',
+  'GET /api/visibility',
   'GET /api/workflows/lifecycle',
 ];

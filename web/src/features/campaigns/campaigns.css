@@ -1,0 +1,586 @@
+/* Campaigns and its SEO·GEO·AEO·AIO tab (plan FD-74). Colours and type come from the tokens in styles.css and nothing
+   else, so light and dark follow the theme. From 768px the tabs are a bar, the tiles are four across and the questions are
+   a table. Below it the page stacks the tabs' cards, the tiles are two by two, each question is a card with its four
+   indicators in one row, and the queue is one column. The sparkline draws once; under prefers-reduced-motion it is still. */
+
+.camp-page,
+.vis {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ───────── the page ───────── */
+
+.camp-head {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.camp-head__text {
+  min-width: 0;
+}
+.camp-head__actions {
+  min-width: 0;
+}
+.camp-eyebrow {
+  margin: 0 0 6px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+.camp-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.camp-title__grad {
+  background: var(--brand-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.camp-tabtitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text);
+}
+.camp-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 36px;
+  align-self: flex-start;
+  font-weight: 700;
+  color: var(--accent-text);
+  text-decoration: none;
+}
+
+.camp-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.camp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.camp-card__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.camp-card__title a {
+  color: var(--text);
+  text-decoration: none;
+}
+.camp-card__open {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  font-weight: 700;
+  color: var(--accent-text);
+  text-decoration: none;
+}
+
+@media (min-width: 768px) {
+  .camp-page > .segmented {
+    align-self: flex-start;
+    max-width: 100%;
+  }
+  .camp-head {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .camp-title {
+    font-size: 2.4rem;
+  }
+}
+
+/* ───────── the tiles ───────── */
+
+.vis-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (min-width: 768px) {
+  .vis-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+.vis-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px 14px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--accent-text);
+  box-shadow: var(--shadow);
+}
+.vis-tile--featured {
+  border-color: transparent;
+  background: var(--brand-gradient);
+  color: var(--on-accent);
+}
+.vis-tile__label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.vis-tile--featured .vis-tile__label,
+.vis-tile--featured .vis-tile__unit,
+.vis-tile--featured .vis-tile__since {
+  color: var(--on-accent);
+}
+.vis-tile__main {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+.vis-tile__value {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.vis-tile--featured .vis-tile__value {
+  color: var(--on-accent);
+}
+.vis-tile__unit {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.vis-tile__foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.vis-tile__since {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.vis-spark {
+  display: block;
+  width: 100%;
+  height: 32px;
+  overflow: visible;
+}
+.vis-spark--empty {
+  height: 32px;
+}
+.vis-spark__line {
+  stroke: currentColor;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: vis-draw 900ms ease-out 1 both;
+}
+@keyframes vis-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vis-spark__line {
+    animation: none;
+  }
+}
+
+/* the four-week change: an arrow, coloured by whether that is the better way */
+.vis-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.vis-delta--success {
+  background: var(--success-50);
+  color: var(--success);
+}
+.vis-delta--danger {
+  background: var(--danger-50);
+  color: var(--danger);
+}
+.vis-delta--muted {
+  background: var(--bg);
+  color: var(--muted);
+}
+.vis-tile--featured .vis-delta {
+  background: var(--surface);
+}
+
+/* ───────── sections ───────── */
+
+.vis-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.vis-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.vis-section .section-label {
+  margin: 0;
+}
+.vis-section__head .btn {
+  text-decoration: none;
+}
+.vis-foot {
+  margin: 0;
+}
+.vis-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.vis-actions__note {
+  margin: 0;
+}
+
+/* ───────── tracked questions ───────── */
+
+.vis-track {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.vis-track .field {
+  flex: 1;
+  min-width: 0;
+}
+.vis-track .btn {
+  flex: none;
+  gap: 6px;
+}
+
+.vis-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.vis-table th {
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+.vis-table td {
+  padding: 10px 12px;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--border);
+}
+.vis-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.vis-table__q {
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.vis-table .tag {
+  white-space: nowrap;
+}
+
+.vis-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.6;
+  border: 1px solid transparent;
+}
+.vis-rank--success {
+  background: var(--success-50);
+  color: var(--success);
+}
+.vis-rank--accent {
+  background: var(--accent-50);
+  color: var(--accent-text);
+}
+.vis-rank--muted {
+  background: var(--bg);
+  color: var(--muted);
+  border-color: var(--border);
+}
+
+.vis-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.vis-remove:hover:not(:disabled) {
+  background: var(--danger-50);
+  color: var(--danger);
+}
+.vis-remove:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (max-width: 767.98px) {
+  /* a phone's input is the full width, with its button under it */
+  .vis-track {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .vis-table,
+  .vis-table tbody {
+    display: block;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  /* the header row is read out, not shown: each cell carries its own label */
+  .vis-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .vis-table tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px 6px;
+    margin-bottom: 8px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+  .vis-table td {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+  .vis-table td[data-label]::before {
+    content: attr(data-label);
+    font-size: 0.66rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .vis-table__q {
+    grid-column: 1 / -1;
+    padding-right: 36px;
+  }
+  .vis-table__x {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+  }
+  .vis-table .tag {
+    padding: 2px 7px;
+    font-size: 0.7rem;
+  }
+}
+
+/* ───────── the content queue ───────── */
+
+.vis-queue {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 768px) {
+  .vis-queue {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  }
+}
+.vis-qcard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.vis-qcard__link {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+.vis-qcard__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vis-qcard__type {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.vis-qcard__title {
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.vis-qcard__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vis-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--accent-text);
+  background: var(--accent-50);
+}
+.vis-pill {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.vis-pill--muted {
+  background: var(--bg);
+  color: var(--muted);
+  border-color: var(--border);
+}
+.vis-pill--warning {
+  background: var(--warning-50);
+  color: var(--warning);
+}
+.vis-pill--accent {
+  background: var(--accent-50);
+  color: var(--accent-text);
+}
+.vis-pill--success {
+  background: var(--success-50);
+  color: var(--success);
+}
+.vis-pill--accent-2 {
+  background: var(--accent-2-50);
+  color: var(--accent-2-text);
+}
+.vis-pill--success-outline {
+  background: var(--surface);
+  color: var(--success);
+  border-color: var(--success);
+}
+
+/* ───────── the phone's overview card ───────── */
+
+.vis-compact {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 10px;
+  margin: 0;
+}
+.vis-compact__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.vis-compact dt {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.vis-compact dd {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0;
+}
+.vis-compact__value {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--text);
+}

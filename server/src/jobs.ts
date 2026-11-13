@@ -5,6 +5,7 @@
 // at the list's end, with a trailing comma; never reorder or reformat it.
 import type { AppDeps } from './deps.js';
 import { startConsentCheck } from './content/consent.js';
+import { startVisibilitySync } from './visibility/sync.js';
 
 /** A started job. `stop()` clears its timer and waits for a round in flight. */
 export interface AppJob {
@@ -13,4 +14,5 @@ export interface AppJob {
 
 export const APP_JOBS: readonly ((deps: AppDeps) => AppJob)[] = [
   startConsentCheck,
+  startVisibilitySync,
 ];

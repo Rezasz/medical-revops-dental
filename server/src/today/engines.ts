@@ -19,6 +19,7 @@ import { localParts, zonedInstant } from '../lib/time.js';
 import { llmKeySet } from '../llm/index.js';
 import { getPracticeProfile } from '../practice/profile.js';
 import { reviewFacts, type ReviewFacts } from '../reputation/store.js';
+import { visibilityFacts, type VisibilityFacts } from '../visibility/store.js';
 import { websiteFacts, type WebsiteFacts } from '../booking/staffRoutes.js';
 import { workflowSummary } from '../workflows/live.js';
 import { huddleFacts, huddleLine, type HuddleFacts } from './reports.js';
@@ -43,6 +44,8 @@ export interface EngineFacts {
   huddle: HuddleFacts;
   /** a `reviews` connector, its connected platforms, their average and the reviews that need a reply (FD-70) */
   reviews: ReviewFacts;
+  /** a `visibility` connector, a sync in the last 2 days, and its average Google position and answers owned (FD-74) */
+  visibility: VisibilityFacts;
   /** a published page, a self-bookable type and this practice week's online bookings (FD-69) */
   website: WebsiteFacts;
 }
@@ -146,6 +149,17 @@ export const ENGINE_CAPABILITIES: readonly EngineCapability[] = [
   },
   { key: 'morning_huddle', engine: 'automation', label: 'Morning huddle and reports', href: '/workflows', state: (c) => huddleLine(c.huddle) },
   { key: 'ask_ai', engine: 'automation', label: 'Ask AI ⌘K', href: '/assistant', state: (c) => ({ state: c.llmKey ? 'live' : 'available', detail: null }) },
+  {
+    key: 'visibility',
+    engine: 'gtm',
+    label: 'Local search visibility',
+    href: '/campaigns/seo',
+    // Live with the connector and a sync in the last 2 days, Setting up with the connector alone, Available without it.
+    state: (c) => ({
+      state: !c.visibility.connector ? 'available' : c.visibility.fresh ? 'live' : 'setting_up',
+      detail: c.visibility.connector && c.visibility.fresh ? `Avg. Google position ${c.visibility.position ?? '—'} · ${c.visibility.owned ?? 0} answers owned` : null,
+    }),
+  },
 ];
 
 const CARDS: readonly Pick<TodayEngine, 'key' | 'number' | 'name'>[] = [
@@ -200,6 +214,7 @@ export function engineFacts(deps: AppDeps, now: Date): EngineFacts {
     },
     huddle: huddleFacts(db, now),
     reviews: reviewFacts(db, now),
+    visibility: visibilityFacts(db, now),
     website: websiteFacts(db, now),
   };
 }

@@ -115,6 +115,9 @@ export const AUDIT_ACTIONS = {
   'chat_trigger.update': ['fields'], // FD-69
   'chat_trigger.status': ['enabled'], // FD-69
   'chat_trigger.delete': [], // FD-69
+  'visibility.refresh': [], // Refresh now (FD-74)
+  'visibility.query_add': ['query'], // the provider's question id (q_0013), never the text (FD-74)
+  'visibility.query_remove': ['query'], // the provider's question id, never the text (FD-74)
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

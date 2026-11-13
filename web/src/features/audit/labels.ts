@@ -110,6 +110,9 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'chat_trigger.update': 'Edited a chat trigger',
   'chat_trigger.status': 'Switched a chat trigger',
   'chat_trigger.delete': 'Deleted a chat trigger',
+  'visibility.refresh': 'Refreshed search visibility',
+  'visibility.query_add': 'Tracked a search question',
+  'visibility.query_remove': 'Stopped tracking a search question',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */
