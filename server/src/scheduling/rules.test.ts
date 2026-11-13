@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { tmpDb, type TmpDb } from '../../test/helpers.js';
 import type { SchedulingRules } from '../contracts.js';
 import { AppointmentType } from '../integrations/contracts/pms.js';
-import { DEFAULT_SCHEDULING_RULES, getSchedulingRules, saveSchedulingRules } from './rules.js';
+import { DEFAULT_SCHEDULING_RULES, getSchedulingRules, saveSchedulingRules, schedulingRulesSchema } from './rules.js';
 
 let t: TmpDb;
 beforeEach(() => {
@@ -104,5 +104,35 @@ describe('scheduling rules', () => {
     saveSchedulingRules(t.db, mine);
     mine.types[0]!.minutes = 15;
     expect(getSchedulingRules(t.db)).toEqual(DEFAULT_SCHEDULING_RULES);
+  });
+  it('self_bookable is refused on a type that needs a treatment plan', () => {
+    // FD-69 (D7): only cleaning, new-patient exam, emergency and consult may be booked online.
+    const planFirst = ['perio_maint', 'crown_prep', 'crown_seat', 'implant_crown', 'bridge', 'denture', 'filling', 'root_canal', 'extraction'];
+    for (const type of planFirst) {
+      expect(() => saveSchedulingRules(t.db, withRule({ self_bookable: true }, type)), type).toThrow();
+      expect(schedulingRulesSchema.safeParse(withRule({ self_bookable: true }, type)).success, type).toBe(false);
+      expect(stored(), type).toBeUndefined();
+    }
+    // The four bookable types may be switched either way, emergency included.
+    for (const type of ['prophy', 'new_patient_exam', 'emergency', 'consult']) {
+      for (const on of [true, false]) {
+        const rules = withRule({ self_bookable: on }, type);
+        saveSchedulingRules(t.db, rules);
+        expect(getSchedulingRules(t.db).types.find((r) => r.type === type)?.self_bookable, `${type} ${on}`).toBe(on);
+      }
+    }
+
+    // A value stored before the rule (or by hand) keeps the rest of the rules, and reads false on those types only.
+    const warnings: unknown[][] = [];
+    const log = { warn: (...args: unknown[]) => void warnings.push(args) };
+    const old = withRule({ minutes: 45 });
+    old.types = old.types.map((r) => (r.type === 'filling' || r.type === 'root_canal' ? { ...r, self_bookable: true } : r));
+    t.db.prepare("UPDATE settings SET value = ? WHERE key = 'scheduling_rules'").run(JSON.stringify(old));
+    const read = getSchedulingRules(t.db, log);
+    expect(read.types.find((r) => r.type === 'filling')?.self_bookable).toBe(false);
+    expect(read.types.find((r) => r.type === 'root_canal')?.self_bookable).toBe(false);
+    expect(read.types.find((r) => r.type === 'prophy')).toMatchObject({ minutes: 45, self_bookable: true });
+    expect(read.types.filter((r) => r.self_bookable).map((r) => r.type).sort()).toEqual(['consult', 'new_patient_exam', 'prophy']);
+    expect(warnings).toEqual([]);
   });
 });

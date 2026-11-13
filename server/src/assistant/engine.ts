@@ -4,9 +4,10 @@
 // (git 67c66e1:server/src/ai/engine.ts). A dry run (rule 11) runs the same steps on a subject the caller holds and sends,
 // saves and changes nothing. Logs carry the conversation id, the outcome, error classes and milliseconds only.
 
-import { actionNamed, actionsFor } from '../actions/catalog.js';
+import { actionNamed, actionsFor, allowContext } from '../actions/catalog.js';
 import { identify, identifyDry } from '../actions/identity.js';
 import { runAction } from '../actions/run.js';
+import { NOT_BOOKABLE } from '../actions/texts.js';
 import {
   MEDIA_TAGS,
   type ActionResult,
@@ -208,6 +209,8 @@ interface Turn {
   /** a staff or business-phone message during the turn dropped its reply (rule 8) */
   dropped: boolean;
   acknowledged: boolean;
+  /** an action of the turn was refused as a record the practice system will not book (NOT_BOOKABLE; item 11) */
+  notBookable: boolean;
   /** set by fail(): the error's class and a reason code, for the turn's log line */
   failure: { err_class: string; reason: FailReason } | null;
 }
@@ -393,6 +396,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       ...(t.dry ? { conversation: t.c } : {}),
     });
     t.trace.add('action', r.trace);
+    if (!r.ok && r.error === 'not_allowed' && r.hint === NOT_BOOKABLE) t.notBookable = true;
     const { trace: _trace, ...answer } = r;
     return answer as ActionResult;
   }
@@ -657,8 +661,12 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     /** Rule 6: a pick of the last offer books it, in code, when the scenario completes with book_slot. */
     const completeInCode = async (): Promise<LoopResult | null> => {
       if (scenario?.completes_with !== 'book_slot' || succeeded.has('book_slot')) return null;
-      const tier = getConversation(deps.db, t.c.id)?.identity ?? t.c.identity;
+      const fresh = getConversation(deps.db, t.c.id) ?? t.c;
+      const tier = fresh.identity;
       if (completionTriedAs === tier) return null;
+      // F2: only where the catalog allows book_slot for this tier, channel class and kind (never on webchat or email,
+      // where the model holds the time with hold_slot); otherwise the model's own turn goes on.
+      if (!(actionNamed('book_slot')?.allowed(allowContext({ ...fresh, identity: tier })) ?? false)) return null;
       const latest = t.texts.at(-1) ?? '';
       const since = nowMs() - OFFER_TTL_MS;
       const options: Offered[] = unsaved(t) ? heldOffer(t, since) : lastOffer(deps.db, t.c.id, new Date(since).toISOString());
@@ -1010,6 +1018,14 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       return;
     }
 
+    // Item 11 (PM consult 48, consultant consult 9): in the emergency scenario, a booking the practice system refused
+    // goes to the front office in code, at the scenario's priority, once the reply is settled: the last word on the
+    // team and the priority. The model's own hand-off, if it made one, stands before it. Other scenarios leave it to the
+    // model, under NOT_BOOKABLE's hint.
+    const notBookableHandOff = async (): Promise<void> => {
+      if (scenario?.key !== SCREENING_SCENARIO || !t.notBookable) return;
+      await handOff(t, { team: FRONT_OFFICE, priority, summary: HANDOFF_NOTES.not_bookable, pause: false, message: null, via: at.via });
+    };
     const given = t.history;
     const loop = await toolLoop(t, at, cls, policy, lang);
     t.trace.add('reply', { text: loop.text, source: loop.source, ...(policy === 'draft' ? { draft: true, proposed: loop.proposals.map((p) => ({ name: p.name, label: p.label })) } : {}) });
@@ -1017,6 +1033,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       await handOff(t, { team, priority, summary: HANDOFF_NOTES.blocked_reply, pause: true, message: 'blocked_reply', via: 'blocked_reply' });
       await deliver(t, fixedMessage('blocked_reply', lang, { humanName: t.humanName }, wordingOf(t)), { reply: true });
       t.outcome = t.dropped ? 'skipped' : 'blocked';
+      await notBookableHandOff();
       return;
     }
 
@@ -1039,10 +1056,12 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       await handOff(t, { team, priority, summary: note, pause: false, message: 'draft_ack', via: at.via });
       await deliver(t, fixedText('draft_ack', lang), { reply: true, greet: true });
       t.outcome = t.dropped ? 'skipped' : 'drafted';
+      await notBookableHandOff();
       return;
     }
 
     await settleReply(t, await deliver(t, loop.text, { reply: true, greet: true }));
+    await notBookableHandOff();
   }
 
   /** A reply's outcome once sent (rule 8, and the reply cap's hand-off). */
@@ -1104,6 +1123,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       reply: null,
       dropped: false,
       acknowledged: false,
+      notBookable: false,
       failure: null,
     };
   }

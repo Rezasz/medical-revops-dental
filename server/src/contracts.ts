@@ -44,6 +44,7 @@ export * from './contracts/ask.js';
 export * from './contracts/calls.js';
 export * from './contracts/site.js';
 export * from './contracts/reputation.js';
+export * from './contracts/booking.js';
 export * from './contracts/content.js';
 export * from './contracts/siteEditor.js';
 
@@ -88,6 +89,7 @@ import { ASK_ROUTES, type AskApi } from './contracts/ask.js';
 import { CALLS_ROUTES, type CallsApi } from './contracts/calls.js';
 import { SITE_ROUTES, type SiteApi } from './contracts/site.js';
 import { REPUTATION_ROUTES, type ReputationApi } from './contracts/reputation.js';
+import { BOOKING_ROUTES, type BookingApi } from './contracts/booking.js';
 import { CONTENT_ROUTES, type ContentApi } from './contracts/content.js';
 import { SITE_EDITOR_ROUTES, type SiteEditorApi } from './contracts/siteEditor.js';
 import { REVIEW_REQUESTS_ROUTES, type ReviewRequestsApi } from './contracts/reputation.js';
@@ -140,6 +142,7 @@ export interface Api extends
   CallsApi,
   SiteApi,
   ReputationApi,
+  BookingApi,
   ContentApi,
   SiteEditorApi,
   ReviewRequestsApi,
@@ -190,6 +193,7 @@ export const API_ROUTES = [
   ...CALLS_ROUTES,
   ...SITE_ROUTES,
   ...REPUTATION_ROUTES,
+  ...BOOKING_ROUTES,
   ...CONTENT_ROUTES,
   ...SITE_EDITOR_ROUTES,
   ...REVIEW_REQUESTS_ROUTES,

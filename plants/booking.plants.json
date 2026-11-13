@@ -1,0 +1,100 @@
+[
+  {
+    "id": "web-request-answers-twice",
+    "file": "server/src/gate/gate.ts",
+    "find": "  if (webRequest !== null) db.prepare(\"UPDATE web_requests SET state = 'answered', answered_at = ? WHERE id = ? AND state = 'open'\").run(at, webRequest);\n",
+    "replace": "",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "web-request-expiry-ignored",
+    "file": "server/src/gate/gate.ts",
+    "find": "  if (!(age >= 0 && age <= WEB_REQUEST_MS)) return null;\n",
+    "replace": "",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "web-request-other-conversation-honoured",
+    "file": "server/src/gate/gate.ts",
+    "find": "  if (row.conversation_id !== c.id) return null;\n",
+    "replace": "",
+    "test": "server/src/gate/gate.test.ts"
+  },
+  {
+    "id": "hold-overlap-recheck-skipped",
+    "file": "server/src/booking/holds.ts",
+    "find": "      if (overlap) return { ok: false, code: 'slot_taken' };\n",
+    "replace": "",
+    "test": "server/src/booking/holds.test.ts"
+  },
+  {
+    "id": "holds-not-subtracted",
+    "file": "server/src/booking/holds.ts",
+    "find": "  const free = subtractHolds(read.value.free, holds).filter(",
+    "replace": "  const free = read.value.free.filter(",
+    "test": "server/src/booking/holds.test.ts"
+  },
+  {
+    "id": "yes-when-hold-text-not-latest",
+    "file": "server/src/booking/responder.ts",
+    "find": "  return (db.prepare('SELECT * FROM booking_holds WHERE conversation_id = ? AND message_id = ?').get(c.id, latest) as HoldRecord | undefined) ?? null;",
+    "replace": "  return (db.prepare('SELECT * FROM booking_holds WHERE conversation_id = ? AND message_id IS NOT NULL ORDER BY id DESC LIMIT 1').get(c.id) as HoldRecord | undefined) ?? null;",
+    "test": "server/src/booking/responder.test.ts"
+  },
+  {
+    "id": "patient-matched-on-phone-alone",
+    "file": "server/src/booking/responder.ts",
+    "find": "    const exact = await pms.call('find_patient', { phone: h.phone as string, ...named }, signal);",
+    "replace": "    const exact = await pms.call('find_patient', { phone: h.phone as string }, signal);",
+    "test": "server/src/booking/responder.test.ts"
+  },
+  {
+    "id": "hold-answer-differs-by-number",
+    "file": "server/src/booking/publicRoutes.ts",
+    "find": "      return { hold: made.hold.public_id, expires_at: made.hold.expires_at, masked_phone: maskedPhone(phone) };",
+    "replace": "      return { hold: made.hold.public_id, expires_at: made.hold.expires_at, masked_phone: maskedPhone(phone), ...(holdByPublicId(db, made.hold.public_id)?.message_id ? { texted: true } : {}) };",
+    "test": "server/src/booking/holds.test.ts"
+  },
+  {
+    "id": "per-number-limit-removed",
+    "file": "server/src/booking/holds.ts",
+    "find": "  if (count(`phone = ? AND ${OPEN}`, o.phone, at) >= PER_NUMBER_OPEN) return true;\n",
+    "replace": "",
+    "test": "server/src/booking/holds.test.ts"
+  },
+  {
+    "id": "slot-token-min-age-unchecked",
+    "file": "server/src/booking/publicRoutes.ts",
+    "find": "  if (age < SLOT_TOKEN_MIN_AGE_MS) return null;\n",
+    "replace": "",
+    "test": "server/src/booking/holds.test.ts"
+  },
+  {
+    "id": "frame-ancestors-any-site",
+    "file": "server/src/booking/embed.ts",
+    "find": "  const ancestors = [\"'self'\", ...origins.filter(isEmbedOrigin)].join(' ');\n",
+    "replace": "  const ancestors = '*';\n",
+    "test": "server/src/booking/publicRoutes.test.ts"
+  },
+  {
+    "id": "form-values-logged",
+    "file": "server/src/forms/submit.ts",
+    "find": "  log.info({ submission_id: taken.id, form_id: form.id, status: 'pending' }, 'form submission');\n",
+    "replace": "  log.info({ submission_id: taken.id, form_id: form.id, status: 'pending', values: read.values }, 'form submission');\n",
+    "test": "server/src/forms/submit.test.ts"
+  },
+  {
+    "id": "find-slots-inactive-check-removed",
+    "file": "server/src/actions/pms.ts",
+    "find": "getCrmPatient(ctx.deps.db, ctx.conversation.patient_id)?.status === 'inactive'",
+    "replace": "getCrmPatient(ctx.deps.db, ctx.conversation.patient_id)?.status === ('never' as string)",
+    "test": "server/src/actions/run.test.ts"
+  },
+  {
+    "id": "not-bookable-handoff-removed",
+    "file": "server/src/assistant/engine.ts",
+    "find": "      await handOff(t, { team: FRONT_OFFICE, priority, summary: HANDOFF_NOTES.not_bookable, pause: false, message: null, via: at.via });\n",
+    "replace": "",
+    "test": "server/src/assistant/engine.test.ts"
+  }
+]

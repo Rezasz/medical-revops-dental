@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cancelReasonNote, fail, HINTS, TEXT_ON_FILE, TEXT_ON_FILE_SAY, textOnFile } from './texts.js';
+import { cancelReasonNote, fail, HINTS, NOT_BOOKABLE, TEXT_ON_FILE, TEXT_ON_FILE_SAY, textOnFile } from './texts.js';
 
 describe('fixed texts', () => {
   it('each error code has one fixed English hint that says what to do next', () => {
@@ -21,5 +21,11 @@ describe('fixed texts', () => {
     expect(textOnFile('Atlantic Dental')).toBe("This is Atlantic Dental's virtual assistant. You asked about your visit — reply to this text and we'll help.");
     expect(TEXT_ON_FILE_SAY).toBe("If that number is in our records, we've just texted it — reply there.");
     expect(cancelReasonNote('Out of town')).toBe('Cancellation reason from the patient: Out of town');
+  });
+
+  it('a free time Dentrix refuses for the patient has its own hint, never a taken time (PM consult 48)', () => {
+    expect(NOT_BOOKABLE).toBe(
+      'The practice system would not book this for this patient. Do not offer or book other times, do not say why, and never say a time was taken. Say a team member will help them book, and hand off to the front office.',
+    );
   });
 });

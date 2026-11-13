@@ -54,9 +54,11 @@ function link(href: string, label: string, attrs = ''): string {
   return `<a${h}${attrs}>${escapeText(label)}</a>`;
 }
 
+/** encodeURIComponent leaves ! ' ( ) * as they are, which DIRECTIONS_QUERY refuses: they are encoded too (FD-67's m4). */
 export function directionsHref(p: PracticeProfile): string {
   const a = p.address;
-  return `${DIRECTIONS_PREFIX}${encodeURIComponent(`${a.line1}, ${a.city}, ${a.state} ${a.zip}`)}`;
+  const query = encodeURIComponent(`${a.line1}, ${a.city}, ${a.state} ${a.zip}`).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `${DIRECTIONS_PREFIX}${query}`;
 }
 
 // ───────────── text helpers ─────────────
@@ -262,8 +264,12 @@ interface Frame {
   origin: string;
   nav: { label: string; path: string }[];
   current: string | null;
-  pageKey: string;
+  /** the page's key for site.js's view beacon; the 404 page has none, so it counts no view (FD-67's m2) */
+  pageKey: string | null;
   main: string;
+  /** a page's own script and stylesheet beside the site's (FD-69's /book and /forms/*) */
+  script?: string;
+  style?: string;
 }
 
 function head(f: Frame): string {
@@ -285,8 +291,10 @@ function head(f: Frame): string {
       : []),
     `<link rel="stylesheet" href="/assets/site/site.css?v=${escapeAttr(f.assetsVersion)}">`,
     `<link rel="stylesheet" href="/assets/site/theme.css?v=${escapeAttr(themeVersion(f.theme))}">`,
+    ...(f.style !== undefined ? [`<link rel="stylesheet" href="${escapeAttr(f.style)}?v=${escapeAttr(f.assetsVersion)}">`] : []),
     `<script type="application/ld+json">${jsonForScript(jsonLd(f.profile, f.origin))}</script>`,
     ...(f.mode === 'live' ? [`<script src="/assets/site/site.js?v=${escapeAttr(f.assetsVersion)}" defer></script>`] : []),
+    ...(f.script !== undefined ? [`<script src="${escapeAttr(f.script)}?v=${escapeAttr(f.assetsVersion)}" defer></script>`] : []),
   ];
   return `<head>${meta.join('')}</head>`;
 }
@@ -321,7 +329,7 @@ function footer(f: Frame): string {
 function frame(f: Frame): string {
   const bubble = f.mode === 'live' ? link('/widget', 'Chat with us', ' class="chat-bubble" data-chat') : '';
   return (
-    `<!doctype html><html lang="en">${head(f)}<body class="site" data-page="${escapeAttr(f.pageKey)}" data-mode="${f.mode}">` +
+    `<!doctype html><html lang="en">${head(f)}<body class="site"${f.pageKey === null ? '' : ` data-page="${escapeAttr(f.pageKey)}"`} data-mode="${f.mode}">` +
     `<a class="skip" href="#main">Skip to content</a>${header(f)}<main id="main">${f.main}</main>${footer(f)}${bubble}</body></html>`
   );
 }
@@ -347,7 +355,7 @@ export function renderPage(p: PageInput): string {
 }
 
 /** The site's own 404 page: the frame with a short message and a way home, never the staff app. */
-export function renderNotFoundPage(p: Omit<PageInput, 'page' | 'content' | 'mode'> & { homeKey: string }): string {
+export function renderNotFoundPage(p: Omit<PageInput, 'page' | 'content' | 'mode'>): string {
   return frame({
     title: `Page not found · ${p.profile.name}`,
     description: null,
@@ -360,9 +368,70 @@ export function renderNotFoundPage(p: Omit<PageInput, 'page' | 'content' | 'mode
     origin: p.origin,
     nav: p.nav,
     current: null,
-    pageKey: p.homeKey,
+    pageKey: null,
     main: `<section class="notfound"><div class="wrap"><h1>We couldn't find that page</h1><p>It may have moved.</p><div class="actions">${link('/', 'Go to the home page', ' class="btn btn-primary"')}</div></div></section>`,
   });
+}
+
+/**
+ * FD-69's /book and /forms/:key: the site's frame around a tool its own script fills, with no page key (no view
+ * beacon). Embedded (`?embed=1`, framed by a listed site) it is the tool alone, and `data-host` names the one origin
+ * its script may post its height to.
+ */
+export function renderToolPage(p: {
+  title: string;
+  heading: string;
+  tool: 'book' | 'form';
+  data: Record<string, string>;
+  script: string;
+  style: string;
+  embedded: boolean;
+  host: string | null;
+  nav: { label: string; path: string }[];
+  profile: PracticeProfile;
+  theme: SiteTheme;
+  assetsVersion: string;
+  fictional: boolean;
+  origin: string;
+}): string {
+  const attrs = Object.entries({ ...p.data, ...(p.host !== null ? { host: p.host } : {}) })
+    .map(([k, v]) => ` data-${k}="${escapeAttr(v)}"`)
+    .join('');
+  const tool =
+    `<section class="tool"><div class="wrap"><h1>${escapeText(p.heading)}</h1>` +
+    (p.fictional ? `<p class="demo-line">${escapeText(FICTIONAL_LINE)}</p>` : '') +
+    `<div class="tool-body" data-tool="${p.tool}"${attrs} aria-live="polite"><p class="tool-note">Loading…</p></div>` +
+    `<noscript><p>This page needs JavaScript. Please call ${escapeText(readablePhone(p.profile.phone))}.</p></noscript></div></section>`;
+  if (!p.embedded) {
+    return frame({
+      title: `${p.title} · ${p.profile.name}`,
+      description: null,
+      canonical: null,
+      profile: p.profile,
+      theme: p.theme,
+      assetsVersion: p.assetsVersion,
+      mode: 'live',
+      fictional: p.fictional,
+      origin: p.origin,
+      nav: p.nav,
+      current: null,
+      pageKey: null,
+      main: tool,
+      script: p.script,
+      style: p.style,
+    });
+  }
+  const meta = [
+    '<meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    `<title>${escapeText(p.title)} · ${escapeText(p.profile.name)}</title>`,
+    '<meta name="robots" content="noindex, nofollow">',
+    `<link rel="stylesheet" href="/assets/site/site.css?v=${escapeAttr(p.assetsVersion)}">`,
+    `<link rel="stylesheet" href="/assets/site/theme.css?v=${escapeAttr(themeVersion(p.theme))}">`,
+    `<link rel="stylesheet" href="${escapeAttr(p.style)}?v=${escapeAttr(p.assetsVersion)}">`,
+    `<script src="${escapeAttr(p.script)}?v=${escapeAttr(p.assetsVersion)}" defer></script>`,
+  ];
+  return `<!doctype html><html lang="en"><head>${meta.join('')}</head><body class="site embedded"><main id="main">${tool}</main></body></html>`;
 }
 
 /** The chat widget's page (/widget): the panel's frame, filled by widget.js. */

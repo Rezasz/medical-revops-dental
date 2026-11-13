@@ -31,6 +31,7 @@ import { getPracticeProfile } from '../practice/profile.js';
 import { getAssistantSettings } from '../assistant/settings.js';
 import { noStore, PAGE_KEY, PUBLIC_BODY_LIMIT } from './routes.js';
 import { countSite, daySalt, markOf, pageByKey, parseAttribution, practiceDay, recordAttribution } from './store.js';
+import { isLiveTrigger, triggerFor } from './triggers.js';
 
 /** A token's life, in real time. */
 export const CHAT_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
@@ -122,6 +123,8 @@ export interface ChatPost {
   client_id: string;
   text: string;
   page: string;
+  /** the trigger whose teaser the visitor saw, if any (FD-69): kept only when it names an enabled one for the page */
+  trigger_id?: number | undefined;
   utm?: unknown;
   ip: string;
 }
@@ -191,7 +194,8 @@ export function postChat(deps: AppDeps, post: ChatPost): ChatPostResult {
       });
       const id = result.conversation.id;
       if (result.created) {
-        addEvent(db, id, 'chat_started', { page: post.page, trigger: null }, { kind: 'patient' });
+        const trigger = post.trigger_id !== undefined && isLiveTrigger(db, post.trigger_id, pageId === 0 ? null : pageId) ? post.trigger_id : null;
+        addEvent(db, id, 'chat_started', { page: post.page, trigger }, { kind: 'patient' });
         countSite(db, pageId, 'chats', at);
         db.prepare('INSERT INTO site_chat_starts (conversation_id, day, ip_mark) VALUES (?, ?, ?)').run(id, day, ipMark);
         const attribution = parseAttribution(post.utm);
@@ -226,18 +230,25 @@ export async function siteChatRoutes(app: FastifyInstance, deps: AppDeps): Promi
   const { db, env, log } = deps;
   const site = { host: 'site' as const };
 
-  app.get('/api/public/chat/config', { schema: { querystring: CONFIG_QUERY }, onSend: noStore, config: { ...site, rateLimit: CONFIG_LIMIT } }, async (): Promise<ChatConfig> => {
-    const profile = getPracticeProfile(db, log);
-    const { greetings } = getAssistantSettings(db);
-    return {
-      greeting: greetings.chat,
-      after_hours: isOpenAt(now(), profile) ? null : greetings.after_hours,
-      practice: profile.name,
-      phone: readablePhone(profile.phone),
-      trigger: null,
-      fictional: env.DATA_MODE === 'fictional',
-    };
-  });
+  app.get<{ Querystring: { page: string } }>(
+    '/api/public/chat/config',
+    { schema: { querystring: CONFIG_QUERY }, onSend: noStore, config: { ...site, rateLimit: CONFIG_LIMIT } },
+    async (req): Promise<ChatConfig> => {
+      const profile = getPracticeProfile(db, log);
+      const { greetings } = getAssistantSettings(db);
+      // 'embed' (the widget on another site) gets the every-page triggers only.
+      const pageId = req.query.page === 'embed' ? null : (pageByKey(db, req.query.page)?.id ?? null);
+      return {
+        greeting: greetings.chat,
+        after_hours: isOpenAt(now(), profile) ? null : greetings.after_hours,
+        practice: profile.name,
+        phone: readablePhone(profile.phone),
+        trigger: triggerFor(db, pageId, now()),
+        fictional: env.DATA_MODE === 'fictional',
+      };
+    },
+  );
+
 
   app.post<{ Body: Omit<ChatPost, 'ip'> }>(
     '/api/public/chat/messages',
@@ -246,7 +257,7 @@ export async function siteChatRoutes(app: FastifyInstance, deps: AppDeps): Promi
       const started = realNowMs();
       const text = req.body.text.trim();
       if (text === '') return sendError(reply, 400, 'bad_request');
-      const r = postChat(deps, { token: req.body.token, client_id: req.body.client_id, text, page: req.body.page, utm: req.body.utm, ip: req.ip });
+      const r = postChat(deps, { token: req.body.token, client_id: req.body.client_id, text, page: req.body.page, trigger_id: req.body.trigger_id, utm: req.body.utm, ip: req.ip });
       if (!r.ok) {
         log.info({ route: 'POST /api/public/chat/messages', error: r.error, ms: Math.round(realNowMs() - started) }, 'site_chat');
         if (r.error === 'chat_expired') return sendError(reply, 401, 'chat_expired');

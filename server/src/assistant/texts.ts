@@ -62,7 +62,7 @@ const TEXTS: Record<TextKey, Record<Lang, string>> = {
  * The private note each hand-off leaves for staff, by card or by reason. Never the patient's words or a detector's
  * match: the classifier's summary, when there is one, follows the card's note.
  */
-export const HANDOFF_NOTES: Record<GuardrailId | 'clinical_screening' | 'emergency_off' | 'emergency_repeat' | 'language' | 'no_scenario' | 'blocked_reply' | 'reply_cap' | 'failed' | 'draft', string> = {
+export const HANDOFF_NOTES: Record<GuardrailId | 'clinical_screening' | 'emergency_off' | 'emergency_repeat' | 'language' | 'no_scenario' | 'blocked_reply' | 'reply_cap' | 'failed' | 'draft' | 'not_bookable', string> = {
   emergency: 'Possible emergency: the patient was sent the 911 message. Please check on them now.',
   emergency_off: 'Possible emergency: the assistant is off in this conversation, so no message was sent to the patient. Please contact them now.',
   emergency_repeat: 'Possible emergency again: the 911 message went to the patient less than an hour ago, so it was not sent again. Please check on them now.',
@@ -82,6 +82,7 @@ export const HANDOFF_NOTES: Record<GuardrailId | 'clinical_screening' | 'emergen
   reply_cap: 'The assistant reached its reply limit in this conversation.',
   failed: 'The assistant could not answer (model error or timeout); the patient was told a team member will reply.',
   draft: 'A draft reply is waiting for approval.',
+  not_bookable: 'Emergency visit not booked: the practice system would not let the assistant book this patient. Please help them book.',
 };
 
 export function fixedText(key: TextKey, lang: Lang, vars: Record<string, string> = {}): string {

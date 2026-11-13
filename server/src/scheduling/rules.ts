@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { AppointmentTypeRule, SchedulingRules } from '../contracts.js';
 import type { Db } from '../db/core.js';
 import type { Logger } from '../deps.js';
+import { isOnlineBookable } from '../booking/types.js';
 import { AppointmentType, BlockKind } from '../integrations/contracts/pms.js';
 
 // The app's half of scheduling (spec §6.7), stored under one settings key outside AppSettings, as the practice profile is.
@@ -70,7 +71,8 @@ const ruleSchema = z.strictObject({
   note: z.string().trim().min(1).max(200).nullable(),
 });
 
-export const schedulingRulesSchema = z.strictObject({
+/** The rules as stored: a value saved before FD-69's rule below still reads, with that rule applied (getSchedulingRules). */
+const storedRulesSchema = z.strictObject({
   types: z.array(ruleSchema).refine((rules) => {
     const seen = rules.map((r) => r.type);
     return seen.length === AppointmentType.options.length && AppointmentType.options.every((t) => seen.filter((s) => s === t).length === 1);
@@ -79,6 +81,12 @@ export const schedulingRulesSchema = z.strictObject({
   step_minutes: z.literal(15),
   spread_minutes: z.number().int().min(0).max(8 * 60),
 });
+
+/** What may be saved: FD-69 (D7) lets only a type bookable online be self-bookable; the others need a plan first. */
+export const schedulingRulesSchema = storedRulesSchema.refine(
+  (r) => r.types.every((t) => !t.self_bookable || isOnlineBookable(t.type)),
+  'self_bookable only on a type bookable online',
+);
 
 /**
  * The saved rules, or a copy of the defaults when none are saved or the saved value no longer validates (logged as a
@@ -90,8 +98,9 @@ export function getSchedulingRules(db: Db, log?: Pick<Logger, 'warn'>): Scheduli
   if (!row) return structuredClone(DEFAULT_SCHEDULING_RULES);
   let errClass: string;
   try {
-    const parsed = schedulingRulesSchema.safeParse(JSON.parse(row.value));
-    if (parsed.success) return parsed.data;
+    const parsed = storedRulesSchema.safeParse(JSON.parse(row.value));
+    // A stored true on a type that needs a plan first reads false: the rest of the saved rules still hold.
+    if (parsed.success) return { ...parsed.data, types: parsed.data.types.map((t) => (t.self_bookable && !isOnlineBookable(t.type) ? { ...t, self_bookable: false } : t)) };
     errClass = parsed.error.name;
   } catch (err) {
     errClass = err instanceof Error ? err.name : 'error';

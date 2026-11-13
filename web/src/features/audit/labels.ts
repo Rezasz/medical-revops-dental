@@ -102,6 +102,14 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'content.mark_published': 'Marked content published',
   'content.consent_request': 'Asked a patient for photo consent',
   'content.consent_check': 'Checked photo consent',
+  'form.create': 'Added a lead form',
+  'form.update': 'Edited a lead form',
+  'form.enable': 'Turned on a lead form',
+  'form.disable': 'Turned off a lead form',
+  'chat_trigger.create': 'Added a chat trigger',
+  'chat_trigger.update': 'Edited a chat trigger',
+  'chat_trigger.status': 'Switched a chat trigger',
+  'chat_trigger.delete': 'Deleted a chat trigger',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */

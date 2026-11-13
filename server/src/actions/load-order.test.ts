@@ -10,6 +10,6 @@ describe('actions load order', () => {
       .filter(([, def]) => def === undefined)
       .map(([name]) => name);
     expect(missing).toEqual([]);
-    expect(Object.keys(ACTIONS).length).toBe(18);
+    expect(Object.keys(ACTIONS).length).toBe(19);
   });
 });

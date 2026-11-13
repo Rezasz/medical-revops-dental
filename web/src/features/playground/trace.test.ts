@@ -104,6 +104,19 @@ describe('playground trace', () => {
     expect(traceHeader({ ...card, steps: [step('identified', {})] }, {}).scenario).toBeNull();
   });
 
+  it('a hold_slot step reads the held time, and says when it was a dry run', () => {
+    const ctx = { patientName: null };
+    const hold = (result: unknown) => step('action', { name: 'hold_slot', dry_run: true, args: { slot_id: 's1' }, result, ms: 14 });
+    // holdAction.ts answers { held: { label, expires_at? }, dry_run? }.
+    expect(summarize(hold({ ok: true, value: { held: { label: 'Thu Nov 19, 9:00 AM' }, dry_run: true } }), ctx)).toBe('hold_slot → held Thu Nov 19, 9:00 AM · dry run');
+    expect(summarize(hold({ ok: true, value: { held: { label: 'Thu Nov 19, 9:00 AM', expires_at: '2026-11-19T15:10:00.000Z' } } }), ctx)).toBe('hold_slot → held Thu Nov 19, 9:00 AM');
+    // Refusals and failures keep today's lines.
+    expect(summarize(hold({ ok: false, error: 'slot_taken' }), ctx)).toBe('hold_slot → slot_taken');
+    expect(summarize(step('action', { name: 'hold_slot', refused: 'not_allowed' }), ctx)).toBe('hold_slot · refused (not_allowed)');
+    // A held value without a label still makes a line.
+    expect(summarize(hold({ ok: true, value: { held: {} } }), ctx)).toBe('hold_slot → ok');
+  });
+
   it('a knowledge lookup names its documents, or says no passages', () => {
     const ctx = { patientName: null };
     const passage = '<practice_document>\nParking\nBehind the building.\n</practice_document>';

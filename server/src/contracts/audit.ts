@@ -107,6 +107,14 @@ export const AUDIT_ACTIONS = {
   'content.mark_published': ['item'], // target content:<id> (FD-75)
   'content.consent_request': ['item', 'patient', 'outcome'], // target content:<id>; outcome: sent | blocked | failed (FD-75)
   'content.consent_check': ['item', 'patient', 'result'], // target content:<id>; result: on_file | needed | unknown (FD-75)
+  'form.create': ['key'], // FD-69
+  'form.update': ['fields'], // FD-69
+  'form.enable': [], // FD-69
+  'form.disable': [], // FD-69
+  'chat_trigger.create': [], // FD-69
+  'chat_trigger.update': ['fields'], // FD-69
+  'chat_trigger.status': ['enabled'], // FD-69
+  'chat_trigger.delete': [], // FD-69
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

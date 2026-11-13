@@ -7,6 +7,7 @@
 import { z } from 'zod';
 import { slotLabel } from '../actions/slots.js';
 import { getScenario } from '../assistant/scenarios.js';
+import { freeWithoutHolds } from '../booking/holds.js';
 import type { ConnectorErrorCode, RoleClient } from '../connectors/client.js';
 import { PRACTICE_TIME_ZONE, type ConversationRow, type FillSettings, type FillState, type FillView, type OfferState, type Slot } from '../contracts.js';
 import { assistantActive } from '../conversations/core.js';
@@ -262,7 +263,7 @@ interface Found {
  * ranking; it is asked at every ranking, so a pause that starts after the fill counts from the next round.
  */
 export async function candidatesFor(
-  deps: Pick<AppDeps, 'db' | 'log'>,
+  deps: Pick<AppDeps, 'db' | 'log' | 'connectors'>,
   pms: RoleClient<'pms'>,
   fill: Pick<FillRow, 'date' | 'start' | 'end' | 'provider_id' | 'type' | 'patient_id'>,
   signal?: AbortSignal,
@@ -270,7 +271,8 @@ export async function candidatesFor(
   const { db, log } = deps;
   const [listed, free, providers] = await Promise.all([
     pms.call('list_waitlist', {}, signal),
-    pms.call('get_availability', { from: fill.date, to: fill.date, provider_id: fill.provider_id }, signal),
+    // Open online holds taken out (FD-69): a time someone holds is offered to nobody on the waitlist.
+    freeWithoutHolds(deps, { from: fill.date, to: fill.date, provider_id: fill.provider_id }, signal),
     pms.call('list_providers', {}, signal),
   ]);
   if (!listed.ok) return { ok: false, code: listed.code };

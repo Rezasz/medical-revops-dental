@@ -51,6 +51,7 @@ const KINDS: Record<string, 'read' | 'write'> = {
   create_records_request: 'write',
   knowledge_lookup: 'read',
   record_treatment_reason: 'write',
+  hold_slot: 'write',
 };
 
 /** Every property name anywhere in a JSON schema. */

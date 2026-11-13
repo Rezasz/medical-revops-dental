@@ -65,7 +65,7 @@ interface Row {
 const TABLE: Row[] = [
   { key: 'running_late', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: null, actions: ['add_note', 'get_patient_overview', 'find_slots', 'reschedule_visit'] },
   { key: 'cancellation_fill', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: 'cancel_visit', actions: ['get_patient_overview', 'cancel_visit', 'find_slots', 'book_slot'] },
-  { key: 'new_patient_intake', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: 'book_slot', actions: ['register_new_patient', 'find_slots', 'book_slot'] },
+  { key: 'new_patient_intake', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: 'book_slot', actions: ['register_new_patient', 'find_slots', 'book_slot', 'hold_slot'] },
   { key: 'recall_reply', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: 'book_slot', actions: ['get_patient_overview', 'find_slots', 'book_slot'] },
   { key: 'call_if_earlier', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: 'add_to_waitlist', actions: ['get_patient_overview', 'add_to_waitlist'] },
   { key: 'reschedule', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: 'reschedule_visit', actions: ['get_patient_overview', 'find_slots', 'reschedule_visit'] },
@@ -73,7 +73,7 @@ const TABLE: Row[] = [
   { key: 'insurance_question', policy: 'auto', team: 'billing', priority: 'normal', holding: null, completes: null, actions: ['check_insurance_participation', 'hand_off'] },
   { key: 'referral_question', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: null, actions: ['hand_off'] },
   { key: 'treatment_followup', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: 'book_slot', actions: ['get_patient_overview', 'find_slots', 'book_slot', 'hand_off'] },
-  { key: 'emergency_broken_tooth', policy: 'auto', team: 'clinical', priority: 'high', holding: null, completes: 'book_slot', actions: ['add_note', 'find_slots', 'book_slot', 'hand_off'] },
+  { key: 'emergency_broken_tooth', policy: 'auto', team: 'clinical', priority: 'high', holding: null, completes: 'book_slot', actions: ['add_note', 'find_slots', 'book_slot', 'hold_slot', 'hand_off'] },
   { key: 'records_request', policy: 'draft', team: 'front_office', priority: 'normal', holding: null, completes: 'create_records_request', actions: ['verify_identity', 'hand_off', 'create_records_request'] },
   { key: 'post_op_checkin', policy: 'draft', team: 'clinical', priority: 'normal', holding: null, completes: null, actions: ['knowledge_lookup', 'hand_off'] },
   { key: 'balance_reply', policy: 'human', team: 'billing', priority: 'normal', holding: 'money_holding', completes: null, actions: [] },
@@ -341,13 +341,41 @@ describe('the Atlantic install setup', () => {
     expect(steps.at(-1)).toBe(
       `${steps.length}. If they ask a clinical question, such as what is wrong, whether a treatment is needed or whether it can wait, or ask about a medicine, do not answer it. Use @hand_off to \`clinical\` with a one-line summary, tell them the clinical team will reply about it, and go on with these steps.`,
     );
-    expect(steps).toHaveLength(8);
+    expect(steps).toHaveLength(9);
 
     // An install that already has the row keeps it: the seed skips a scenario that exists (seedAtlanticSetup).
     const mine = ATLANTIC_SCENARIOS.find((s) => s.key === 'emergency_broken_tooth')!;
     upsertScenario(tmp.db, { ...mine, steps: '1. Ask what happened.' });
     seedInstallProfile(tmp.db, 'atlantic');
     expect(getScenario(tmp.db, 'emergency_broken_tooth')!.steps).toBe('1. Ask what happened.');
+  });
+
+  it('the intake and broken-tooth steps tell the assistant to hold a time on web threads', () => {
+    tmp = tmpDb();
+    seedInstallProfile(tmp.db, 'atlantic');
+    // The contract's line (plan FD-69, FD-33's seed), as one more numbered step after the booking step.
+    const LINE = 'On website chat, email or a form thread: ask for their mobile number, then @hold_slot with the time they picked, and tell them to reply YES to our text.';
+    const intake = getScenario(tmp.db, 'new_patient_intake')!.steps.split('\n');
+    expect(intake[4]).toBe('5. When they pick one, use @book_slot and confirm the booked time in one sentence.');
+    expect(intake[5]).toBe(`6. ${LINE}`);
+    expect(intake).toHaveLength(6);
+    const broken = getScenario(tmp.db, 'emergency_broken_tooth')!.steps.split('\n');
+    expect(broken[6]).toBe('7. When they pick one, use @book_slot and confirm the booked time in one sentence.');
+    expect(broken[7]).toBe(`8. ${LINE}`);
+    // The clinical hand-off stays the last step (consultant consult 6, ruling 2).
+    expect(broken.at(-1)).toMatch(/^9\. If they ask a clinical question/);
+    for (const key of ['new_patient_intake', 'emergency_broken_tooth']) {
+      expect(actionsIn(getScenario(tmp.db, key)!.steps), key).toContain('hold_slot');
+    }
+    // No other scenario gains it.
+    const others = listScenarios(tmp.db).filter((s) => s.key !== 'new_patient_intake' && s.key !== 'emergency_broken_tooth');
+    expect(others.filter((s) => s.steps.includes('@hold_slot')).map((s) => s.key)).toEqual([]);
+
+    // FD-33's rule: an install whose scenario was edited keeps the edit; the line is not written over it.
+    const mine = ATLANTIC_SCENARIOS.find((s) => s.key === 'new_patient_intake')!;
+    upsertScenario(tmp.db, { ...mine, steps: '1. Welcome them.\n2. Use @find_slots with type `new_patient_exam`.' });
+    seedInstallProfile(tmp.db, 'atlantic');
+    expect(getScenario(tmp.db, 'new_patient_intake')!.steps).toBe('1. Welcome them.\n2. Use @find_slots with type `new_patient_exam`.');
   });
 
   it('callback hours that name a team the seed did not write roll the whole install back', () => {

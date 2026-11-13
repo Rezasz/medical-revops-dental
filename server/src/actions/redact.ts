@@ -59,6 +59,8 @@ function maskField(key: string, value: unknown, field: z.ZodType): unknown {
  */
 export function maskArgs(name: string, args: unknown): unknown {
   if (typeof args !== 'object' || args === null || Array.isArray(args)) return opaque(args);
+  // hold_slot's other fields are a stranger's name, birth date and number, typed into a chat: not even their shape.
+  if (name === 'hold_slot') return Object.hasOwn(args, 'slot_id') ? { slot_id: maskField('slot_id', (args as Record<string, unknown>).slot_id, z.string().max(1024)) } : {};
   const shape: Record<string, z.ZodType> = actionNamed(name)?.input.shape ?? {};
   const masked: Record<string, unknown> = {};
   let others = 0;

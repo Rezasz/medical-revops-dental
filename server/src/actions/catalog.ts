@@ -20,6 +20,7 @@ import {
   REGISTER_NEW_PATIENT,
   RESCHEDULE_VISIT,
 } from './pms.js';
+import { holdSlot } from '../booking/holdAction.js';
 import { RECORD_TREATMENT_REASON } from './treatmentReason.js';
 
 export interface ActionContext {
@@ -68,6 +69,7 @@ export const ACTIONS: Record<string, ActionDef> = {
   create_records_request: entry(CREATE_RECORDS_REQUEST),
   knowledge_lookup: entry(knowledgeLookup),
   record_treatment_reason: entry(RECORD_TREATMENT_REASON),
+  hold_slot: entry(holdSlot),
 };
 
 /** The action by name, never a property every object has (`toString`, `__proto__`). */

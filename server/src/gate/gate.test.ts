@@ -17,6 +17,7 @@ import { startMocks, type RunningMocks } from '../mocks/harness.js';
 import { createMessagingModule, listMockMessages } from '../mocks/messaging/module.js';
 import { addToDemoAllowlist } from './allowlist.js';
 import { batchCaps, conversationFor, outreachPaused, sendEmergencyMessage, sendThroughGate, setOutreachPaused } from './gate.js';
+import { openWebRequest } from '../booking/webRequests.js';
 
 const key = parseSettingsKey(TEST_SETTINGS_KEY);
 const fastMessaging = createMessagingModule({ retryDelaysMs: [25, 25, 25, 25], pollMs: 10 });
@@ -810,6 +811,128 @@ describe('the send gate', () => {
 });
 
 // ───────────── the race ─────────────
+
+// FD-69 (D6): a web request is the person's own ask, on our page a moment ago, to be texted. A send that carries its
+// `web:<id>` from the assistant or the system, on its own conversation, within 10 minutes and while it is open, is a reply.
+describe('the send gate and a web request', () => {
+  /** Tuesday 21:00 in Phoenix: after the send window. */
+  const TUESDAY_21 = '2026-11-10T21:00:00-07:00';
+  const SYSTEM: ConversationActor = { kind: 'system' };
+  const send = (deps: Setup['t']['deps'], conversationId: number, ref: string | undefined, author: ConversationActor = SYSTEM, body = 'Reply YES within 10 minutes to confirm.') =>
+    sendThroughGate(deps, { conversationId, content: { body }, author, kind: 'proactive', ...(ref !== undefined ? { client_ref: ref } : {}) });
+  const requestRow = (db: Db, id: number) => db.prepare('SELECT state, answered_at FROM web_requests WHERE id = ?').get(id) as { state: string; answered_at: string | null };
+
+  it('a valid web request sends outside the window, while paused and past the daily cap', async () => {
+    const s = await setup();
+    const id = linked(s.db, 'sms', PHONE, null);
+    // The day's one proactive send is taken.
+    expect(outcomeOf(await sendThroughGate(s.t.deps, workflowSend(id, 'recall', 'recall')))).toBe('sent');
+    tick();
+    expect(outcomeOf(await send(s.t.deps, id, undefined))).toBe('blocked:daily_cap');
+    const first = openWebRequest(s.db, 'booking', id);
+    expect(outcomeOf(await send(s.t.deps, id, `web:${first}`))).toBe('sent');
+
+    // After hours, with every proactive send paused: the system's text and the assistant's both go.
+    clockAt(TUESDAY_21);
+    setOutreachPaused(s.db, true);
+    expect(outcomeOf(await send(s.t.deps, id, undefined))).toBe('blocked:paused');
+    const second = openWebRequest(s.db, 'form', id);
+    expect(outcomeOf(await send(s.t.deps, id, `web:${second}`))).toBe('sent');
+    const third = openWebRequest(s.db, 'ad_lead', id);
+    expect(outcomeOf(await send(s.t.deps, id, `web:${third}`, { kind: 'assistant' }, 'Thanks for asking about a visit.'))).toBe('sent');
+
+    expect(smsOut(s.m).map((x) => x.to)).toEqual([PHONE, PHONE, PHONE, PHONE]);
+    // Each counts as a reply: none spends the person's proactive allowance.
+    expect(sendLog(s.db).filter((r) => r.client_ref?.startsWith('web:')).map((r) => [r.kind, r.author_kind, r.outcome])).toEqual([
+      ['reply', 'system', 'sent'],
+      ['reply', 'system', 'sent'],
+      ['reply', 'assistant', 'sent'],
+    ]);
+  });
+
+  it('it answers one send only', async () => {
+    const s = await setup();
+    const id = linked(s.db, 'sms', PHONE, null);
+    clockAt(TUESDAY_21);
+    const req = openWebRequest(s.db, 'booking', id);
+    expect(requestRow(s.db, req)).toEqual({ state: 'open', answered_at: null });
+    const first = await send(s.t.deps, id, `web:${req}`);
+    expect(outcomeOf(first)).toBe('sent');
+    expect(requestRow(s.db, req)).toEqual({ state: 'answered', answered_at: new Date(Date.parse(TUESDAY_21)).toISOString() });
+    // The same key is the same send; another key naming the same request is proactive.
+    expect(await send(s.t.deps, id, `web:${req}`)).toEqual(first);
+    tick();
+    expect(outcomeOf(await send(s.t.deps, id, `web:0${req}`))).toBe('blocked:outside_window');
+    expect(outcomeOf(await send(s.t.deps, id, `web:00${req}`, { kind: 'assistant' }))).toBe('blocked:outside_window');
+    expect(smsOut(s.m)).toHaveLength(1);
+  });
+
+  it("an expired, answered or other conversation's request gets proactive rules", async () => {
+    const s = await setup();
+    const id = linked(s.db, 'sms', PHONE, null);
+    const other = linked(s.db, 'sms', PHONE_2, null);
+    clockAt(TUESDAY_21);
+    const edge = openWebRequest(s.db, 'booking', id);
+    const late = openWebRequest(s.db, 'booking', id);
+    const theirs = openWebRequest(s.db, 'booking', other);
+    // Another conversation's request does nothing here, and stays theirs.
+    expect(outcomeOf(await send(s.t.deps, id, `web:${theirs}`))).toBe('blocked:outside_window');
+    expect(requestRow(s.db, theirs).state).toBe('open');
+    // A request that does not exist does nothing either.
+    expect(outcomeOf(await send(s.t.deps, id, 'web:999999'))).toBe('blocked:outside_window');
+    // A person's or a workflow's send never uses one: it stays open for the system's.
+    expect(outcomeOf(await send(s.t.deps, id, `web:${edge}`, s.staff, 'Your crown is ready.'))).toBe('blocked:outside_window');
+    expect(outcomeOf(await sendThroughGate(s.t.deps, { ...workflowSend(id, 'recall', 'recall'), client_ref: `web:0${edge}` }))).toBe('blocked:outside_window');
+    expect(requestRow(s.db, edge).state).toBe('open');
+
+    // At exactly 10 minutes it still counts; a millisecond later it does not.
+    clockMs = Date.parse(TUESDAY_21) + 10 * MINUTE;
+    expect(outcomeOf(await send(s.t.deps, id, `web:00${edge}`))).toBe('sent');
+    clockMs += 1;
+    expect(outcomeOf(await send(s.t.deps, id, `web:${late}`))).toBe('blocked:outside_window');
+    expect(requestRow(s.db, late).state).toBe('open');
+    // Answered once, it never answers again.
+    expect(outcomeOf(await send(s.t.deps, id, `web:000${edge}`))).toBe('blocked:outside_window');
+    expect(smsOut(s.m)).toHaveLength(1);
+  });
+
+  it('opt-out still blocks it', async () => {
+    const s = await setup();
+    const id = linked(s.db, 'sms', PHONE, null);
+    s.db.prepare('INSERT INTO channel_opt_outs (channel, address, opted_out_at) VALUES (?, ?, ?)').run('sms', PHONE, new Date(clockMs).toISOString());
+    tick();
+    const req = openWebRequest(s.db, 'booking', id);
+    expect(outcomeOf(await send(s.t.deps, id, `web:${req}`))).toBe('blocked:opted_out');
+    expect(outcomeOf(await send(s.t.deps, id, `web:0${req}`, { kind: 'assistant' }))).toBe('blocked:opted_out');
+    // A blocked send does not use the request up.
+    expect(requestRow(s.db, req)).toEqual({ state: 'open', answered_at: null });
+    expect(smsOut(s.m)).toEqual([]);
+  });
+
+  it('two sends on one request at once: one is a reply', async () => {
+    const s = await setup();
+    const id = linked(s.db, 'sms', PHONE, null);
+    clockAt(TUESDAY_21);
+    const req = openWebRequest(s.db, 'booking', id);
+    const both = await Promise.all([send(s.t.deps, id, `web:${req}`), send(s.t.deps, id, `web:0${req}`, { kind: 'assistant' })]);
+    expect(both.map(outcomeOf).sort()).toEqual(['blocked:outside_window', 'sent']);
+    expect(sendLog(s.db).map((r) => r.kind).sort()).toEqual(['proactive', 'reply']);
+    expect(smsOut(s.m)).toHaveLength(1);
+  });
+
+  it("the assistant's reply cap still holds a web request", async () => {
+    const s = await setup();
+    const id = patientWrites(s.db, 'sms', PHONE);
+    for (let i = 0; i < 20; i++) {
+      recordOutbound(s.db, id, { body: `Answer ${i + 1}.`, author: { kind: 'assistant' }, delivery: 'sent' });
+      tick(1_000);
+    }
+    const req = openWebRequest(s.db, 'booking', id);
+    expect(outcomeOf(await send(s.t.deps, id, `web:${req}`, { kind: 'assistant' }))).toBe('blocked:reply_cap');
+    // The system's text is not the assistant's: rule 7 does not count it.
+    expect(outcomeOf(await send(s.t.deps, id, `web:0${req}`))).toBe('sent');
+  });
+});
 
 interface RaceOutcome {
   sent: number;

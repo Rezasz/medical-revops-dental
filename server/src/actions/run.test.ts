@@ -22,7 +22,7 @@ import { ACTIONS, actionsFor } from './catalog.js';
 import { identify, verifyIdentity } from './identity.js';
 import { runAction } from './run.js';
 import { signSlot, slotKey, slotLabel, verifySlot, type SignedSlot } from './slots.js';
-import { HINTS } from './texts.js';
+import { HINTS, NOT_BOOKABLE } from './texts.js';
 
 const TODAY = '2026-11-10'; // a Tuesday
 const TUESDAY_10 = Date.parse(`${TODAY}T10:00:00-07:00`);
@@ -261,6 +261,7 @@ describe('the action catalog', () => {
       create_records_request: { input: { what: 'xrays' }, may: ['verified_phone'] },
       knowledge_lookup: { input: { query: 'parking' }, may: PATIENT },
       record_treatment_reason: { input: { reason: 'cost' }, may: ['verified_phone'] },
+      hold_slot: { input: { slot_id: 'bm90.YXNsb3Q', first_name: 'Corvin', last_name: 'Hale', date_of_birth: '1990-04-02', phone: '6025550142' }, may: ['other'] },
     };
     expect(Object.keys(ACTIONS).sort()).toEqual(Object.keys(table).sort());
 
@@ -348,6 +349,50 @@ describe('the action catalog', () => {
     // Any tier may ask, even an unknown number.
     const stranger = inbound(r.db, 'sms', '+16025550176');
     expect(codeOf(await run(r, stranger, 'find_slots', { type: 'prophy' }))).toBe('ok');
+  });
+
+  it('a free time Dentrix refuses for the patient answers not_allowed, never conflict, and books nothing', async () => {
+    const r = await rig();
+    const { p, id, visit } = verified(r, { withVisit: true });
+    const [a, b] = await offers(r, id);
+    if (!a || !b || !visit) throw new Error('fewer than two offers');
+    const sa = slotOf(r, id, a.slot_id);
+    const sb = slotOf(r, id, b.slot_id);
+    // Dentrix's record turns inactive after the offer (the mirror still reads active): its writes now answer conflict.
+    const record = r.mocks.store.get<Patient>('patient', p.id) as Patient;
+    r.mocks.store.put('patient', p.id, { ...record, status: 'inactive' });
+
+    const booked = await run(r, id, 'book_slot', { slot_id: a.slot_id });
+    expect(booked.ok ? 'ok' : { error: booked.error, hint: booked.hint }).toEqual({ error: 'not_allowed', hint: NOT_BOOKABLE });
+    expect(liveAt(r, p.id, sa)).toEqual([]);
+    const moved = await run(r, id, 'reschedule_visit', { appointment_id: visit.id, slot_id: b.slot_id });
+    expect(moved.ok ? 'ok' : { error: moved.error, hint: moved.hint }).toEqual({ error: 'not_allowed', hint: NOT_BOOKABLE });
+    expect(liveAt(r, p.id, sb)).toEqual([]);
+    expect(r.mocks.store.get<Appointment>('appointment', visit.id)).toMatchObject({ date: visit.date, start: visit.start });
+    expect(listEvents(r.db, id).filter((e) => e.type === 'visit_booked')).toEqual([]);
+    // The times are still free: the refusal was about the patient, never the time.
+    const again = await offers(r, id);
+    expect(again.map((o) => o.label)).toEqual(expect.arrayContaining([a.label, b.label]));
+  });
+
+  it('find_slots offers no times to a verified patient Dentrix will not book', async () => {
+    const r = await rig();
+    const { p, id } = verified(r);
+    // An active verified patient gets times.
+    expect((await offers(r, id)).length).toBeGreaterThan(0);
+    // The mirror now reads the record inactive, as the CRM sync writes it (PM consult 48, D2).
+    r.db.prepare("UPDATE crm_patients SET status = 'inactive' WHERE id = ?").run(p.id);
+    r.calls.length = 0;
+    const refused = await run(r, id, 'find_slots', { type: 'prophy' });
+    expect(refused.ok ? 'ok' : { error: refused.error, hint: refused.hint }).toEqual({
+      error: 'not_allowed',
+      hint: "The practice system would not book this for this patient. Do not offer or book other times, do not say why, and never say a time was taken. Say a team member will help them book, and hand off to the front office.",
+    });
+    expect(r.calls).toEqual([]);
+    // Any other tier is unchanged: an unverified texter may be a new patient.
+    const stranger = inbound(r.db, 'sms', '+16025550179');
+    expect(row(r.db, stranger).identity).not.toBe('verified');
+    expect((await offers(r, stranger)).length).toBeGreaterThan(0);
   });
 
   it('booking re-validates against the rules and Dentrix, and a slot id books once', async () => {

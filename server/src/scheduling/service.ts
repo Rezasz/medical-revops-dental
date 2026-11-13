@@ -1,3 +1,4 @@
+import { freeWithoutHolds } from '../booking/holds.js';
 import type { ConnectorErrorCode } from '../connectors/client.js';
 import type { ConnectorRegistry } from '../connectors/registry.js';
 import type { SchedulingTemplate, Slot, SlotRequest } from '../contracts.js';
@@ -25,9 +26,10 @@ export async function findSlotsFor(deps: Deps, req: SlotRequest, signal?: AbortS
   const rule = rules.types.find((r) => r.type === req.type);
   if (!rule) return { ok: true, slots: [] };
 
-  // Only free time at least as long as the visit can hold it; the blocks' kinds are the finder's to read.
+  // Only free time at least as long as the visit can hold it; the blocks' kinds are the finder's to read. Open online
+  // holds are taken out (FD-69): a time someone holds is offered to nobody else.
   const [availability, providers] = await Promise.all([
-    pms.call('get_availability', { from: req.from, to: req.to, ...(req.provider_id === undefined ? {} : { provider_id: req.provider_id }), min_minutes: rule.minutes }, signal),
+    freeWithoutHolds(deps, { from: req.from, to: req.to, ...(req.provider_id === undefined ? {} : { provider_id: req.provider_id }), min_minutes: rule.minutes }, signal),
     pms.call('list_providers', {}, signal),
   ]);
   if (!availability.ok) return availability;

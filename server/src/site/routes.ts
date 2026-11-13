@@ -9,6 +9,7 @@
 import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../deps.js';
+import { framedBy, getEmbedOrigins } from '../booking/embed.js';
 import { sendError } from '../http.js';
 import { getPracticeProfile } from '../practice/profile.js';
 import { SITE_ART, SITE_MARKS } from './art.js';
@@ -22,8 +23,8 @@ import { themeCss } from './theme.js';
 /** The pages' policy: scripts, styles, images, frames and fetches from the site itself only; never framed. */
 export const PAGE_CSP =
   "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'";
-/** The chat widget's page: the same, framed only by the site itself (FD-69 adds the embed origins). */
-export const WIDGET_CSP = PAGE_CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'");
+// The chat widget's page has the same policy, framed by the site itself and the listed embed origins (FD-69, D8):
+// booking/embed.ts's framedBy.
 /** An SVG asset: shapes only, nothing to load or run. */
 const SVG_CSP = "default-src 'none'";
 
@@ -64,7 +65,6 @@ export function pageHeaders(reply: FastifyReply, csp: string, fictional: boolean
 /** The site's 404 page, as HTML with status 404. */
 export function sendSiteNotFound(deps: Pick<AppDeps, 'db' | 'env' | 'log'>, reply: FastifyReply): FastifyReply {
   const fictional = deps.env.DATA_MODE === 'fictional';
-  const home = listPages(deps.db)[0];
   const html = renderNotFoundPage({
     nav: navOf(deps.db),
     profile: getPracticeProfile(deps.db, deps.log),
@@ -72,7 +72,6 @@ export function sendSiteNotFound(deps: Pick<AppDeps, 'db' | 'env' | 'log'>, repl
     assetsVersion: ASSETS_VERSION,
     fictional,
     origin: siteOrigin(deps.env),
-    homeKey: home?.key ?? 'home',
   });
   return pageHeaders(reply, PAGE_CSP, fictional).code(404).header('cache-control', 'no-cache').type('text/html; charset=utf-8').send(html);
 }
@@ -146,7 +145,7 @@ export async function siteRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
   app.get<{ Querystring: { page?: string } }>('/widget', { config: { host: 'site', rateLimit: PAGE_LIMIT } }, async (req, reply) => {
     const key = typeof req.query.page === 'string' && PAGE_KEY.test(req.query.page) ? req.query.page : 'home';
     const html = renderWidgetPage({ pageKey: key, profile: getPracticeProfile(db, log), theme: getSiteTheme(db), assetsVersion: ASSETS_VERSION, fictional });
-    return pageHeaders(reply, WIDGET_CSP, fictional).header('cache-control', PAGE_CACHE).type('text/html; charset=utf-8').send(html);
+    return pageHeaders(reply, framedBy(PAGE_CSP, getEmbedOrigins(db)), fictional).header('cache-control', PAGE_CACHE).type('text/html; charset=utf-8').send(html);
   });
 
   // ── the view beacon (D3): counts without cookies; neither the IP nor the user agent is kept or logged ──

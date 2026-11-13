@@ -19,6 +19,7 @@ import { localParts, zonedInstant } from '../lib/time.js';
 import { llmKeySet } from '../llm/index.js';
 import { getPracticeProfile } from '../practice/profile.js';
 import { reviewFacts, type ReviewFacts } from '../reputation/store.js';
+import { websiteFacts, type WebsiteFacts } from '../booking/staffRoutes.js';
 import { workflowSummary } from '../workflows/live.js';
 import { huddleFacts, huddleLine, type HuddleFacts } from './reports.js';
 
@@ -42,6 +43,8 @@ export interface EngineFacts {
   huddle: HuddleFacts;
   /** a `reviews` connector, its connected platforms, their average and the reviews that need a reply (FD-70) */
   reviews: ReviewFacts;
+  /** a published page, a self-bookable type and this practice week's online bookings (FD-69) */
+  website: WebsiteFacts;
 }
 export interface CadenceFacts {
   state: 'on' | 'off' | 'none';
@@ -96,7 +99,19 @@ export const ENGINE_CAPABILITIES: readonly EngineCapability[] = [
     }),
   },
   cadenceLine('speed_to_lead', 'speed_to_lead', 'Speed-to-lead follow-up'),
-  { key: 'website', engine: 'gtm', label: 'Website and booking', href: null, state: () => ({ state: 'available', detail: null }) },
+  {
+    key: 'website',
+    engine: 'gtm',
+    label: 'Website and booking',
+    href: null,
+    // FD-69: Live with a published page and a type patients book themselves; Setting up with pages but no such type.
+    state: (c) =>
+      !c.website.published
+        ? { state: 'available', detail: null }
+        : !c.website.selfBookable
+          ? { state: 'setting_up', detail: null }
+          : { state: 'live', detail: `${c.website.bookedThisWeek} online booking${c.website.bookedThisWeek === 1 ? '' : 's'} this week` },
+  },
   {
     key: 'reputation',
     engine: 'gtm',
@@ -185,6 +200,7 @@ export function engineFacts(deps: AppDeps, now: Date): EngineFacts {
     },
     huddle: huddleFacts(db, now),
     reviews: reviewFacts(db, now),
+    website: websiteFacts(db, now),
   };
 }
 

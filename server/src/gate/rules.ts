@@ -8,6 +8,9 @@
 // confirmation of an opt-out passes rule 4 as a reply (it answers the STOP itself); and its emergency message (the 911)
 // is a reply whatever practice message came after the patient's, while that message is at most REPLY_WINDOW_MS old, and
 // rule 7's cap never holds it. Rules 1, 2 and 4 hold for both, and a stale emergency message is proactive like any other.
+// A third (FD-69, D6), also proven only from what the gate reads: a send from the assistant or the system that names an
+// open web request of its own conversation, at most 10 minutes old (`web:<id>`), is a reply. The person asked us on our
+// own page a moment ago to text them, so rules 3, 5, 6, 8 and 9 are skipped; 1, 2, 4 (as for any reply) and 7 apply.
 // Voice (FD-64) has its own rule after rule 1: a send into the thread's live agent call is a reply only the assistant
 // and the system make, capped per call; with no call it is a dial, which only a workflow places, as proactive contact.
 
@@ -60,6 +63,12 @@ export interface GateFacts {
   confirmsOptOut: boolean;
   /** the send is the gate's own emergency message (the 911), which only the gate sets: no field of a request can set it */
   emergency: boolean;
+  /**
+   * FD-69 (D6): 'valid' when the request's client_ref is `web:<id>`, its author the assistant or the system, and that
+   * web request is this conversation's, open, and at most 10 minutes old by the gate's clock. Read by the gate, never
+   * set by a field of a request.
+   */
+  web_request: 'valid' | 'none';
   /** when the latest message a person wrote (not the assistant, the system or a workflow) that reached the patient was written */
   lastPersonOutboundAt: IsoTime | null;
   /** when the latest message a person or the assistant wrote (not the system or a workflow) that reached the patient was written */
@@ -165,7 +174,8 @@ export function decide(req: RuleRequest, facts: GateFacts, now: Date, profile: P
       : req.author.kind === 'assistant'
         ? facts.lastPersonOrAssistantOutboundAt
         : c.last_outbound_at;
-  const kind = effectiveKind(req.kind, { last_inbound_at: c.last_inbound_at, last_outbound_at: answeredAt }, now);
+  // A valid web request (FD-69, D6) is a reply whatever came before it: the person asked us to text them.
+  const kind = facts.web_request === 'valid' ? 'reply' : effectiveKind(req.kind, { last_inbound_at: c.last_inbound_at, last_outbound_at: answeredAt }, now);
   const block = (reason: BlockReason, next: Date | null = null): Verdict => ({ allowed: false, kind, reason, next_window_at: next });
   const proactive = kind === 'proactive';
 

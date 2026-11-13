@@ -5,6 +5,7 @@
 import { TREATMENT_REASONS, type AuthorKind, type EventRow, type MediaRef, type MessageRow, type TimelineEntry } from '../contracts.js';
 import { parseJson, type Db } from '../db/core.js';
 import { actionWords, checkWord, outcomeWords, reasonLabel } from '../exceptions/labels.js';
+import { whenLabel } from '../actions/slots.js';
 
 export interface NameLookup {
   staff(id: number): string | null;
@@ -118,6 +119,17 @@ export const EVENT_TEXT: Record<string, (e: EventRow, names: NameLookup) => stri
   chat_started: (e) => {
     const page = str(e, 'page');
     return page === null ? 'Chat started' : `Chat started on ${page}`;
+  },
+  // FD-69: the hold's day and time, never the person's details.
+  booking_hold: (e) => {
+    const date = str(e, 'date');
+    const start = str(e, 'start');
+    return date === null || start === null ? 'Online booking held' : `Online booking held · ${whenLabel({ date, start })}`;
+  },
+  // FD-69: a lead from a website form or an ad, by the form's or the campaign's key; the values live in the note.
+  lead_received: (e) => {
+    const from = str(e, 'form') ?? str(e, 'campaign');
+    return from === null ? 'New lead' : `New lead · ${from}`;
   },
 };
 

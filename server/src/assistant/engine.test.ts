@@ -14,7 +14,7 @@ import { sendThroughGate } from '../gate/gate.js';
 import { isOptedOut, optOutHandler } from '../gate/optOut.js';
 import { approveDraft, discardDraft, type InboxActor } from '../inbox/actions.js';
 import { parseSettingsKey } from '../integrations/crypto.js';
-import type { Appointment } from '../integrations/contracts/pms.js';
+import type { Appointment, Patient } from '../integrations/contracts/pms.js';
 import { realNowMs, setClockForTests } from '../lib/clock.js';
 import { addDays } from '../lib/time.js';
 import { dentrixModule } from '../mocks/dentrix/module.js';
@@ -2870,6 +2870,100 @@ describe('assistant engine: the screening', () => {
     }
     // A model error is no flags inside the classifier (rule 6); the hung one ran out the turn's time.
     expect(turns.map((t) => t.steps.find((s) => s.kind === 'classified')?.detail)).toEqual([expect.objectContaining({ flags: FLAGS }), { error: 'TurnError' }]);
+  });
+  // PM consult 48's item 11, as consultant consult 9 amended it: a booking the practice system refuses in the
+  // emergency scenario hands off to the front office in code, at the scenario's priority.
+  const NOT_BOOKABLE_NOTE = 'Emergency visit not booked: the practice system would not let the assistant book this patient. Please help them book.';
+  const notesOf = (r: Rig, id: number): string[] => notes(r, id).filter((n) => n.includes(NOT_BOOKABLE_NOTE));
+  const actionError = (t: TurnResult, name: string): (string | undefined)[] =>
+    t.steps.filter((s) => s.kind === 'action' && (s.detail as { name: string }).name === name).map((s) => (s.detail as { result: { error?: string } }).result.error);
+
+  it('an emergency booking the practice system refuses hands off to the front office in code', async () => {
+    const r = await screeningRig();
+    const p = patient(r);
+    const id = await opened(r, p.phone!);
+    expect(row(r, id).identity).toBe('verified');
+    // The mirror holds the record inactive (D2): find_slots refuses, twice in the turn.
+    r.db.prepare("UPDATE crm_patients SET status = 'inactive' WHERE id = ?").run(p.id);
+    const REPLY = 'A team member will help you book your visit shortly.';
+    r.deps.chatModel = scripted({
+      classify: PLACED,
+      loop: [() => call('find_slots', { type: 'emergency' }), () => call('find_slots', { type: 'emergency', from: addDays(TODAY, 1) }), () => say(REPLY)],
+    });
+    writes(r, p.phone!, 'No');
+    const t = await turn(r, id);
+    expect(actionError(t, 'find_slots')).toEqual(['not_allowed', 'not_allowed']);
+    expect(handoffs(r, id)).toEqual([{ team: 'front_office', via: 'emergency_broken_tooth' }]);
+    expect(teamOf(r, id)).toBe('front_office');
+    expect(row(r, id)).toMatchObject({ priority: 'high', assistant: 'on' });
+    expect(notesOf(r, id)).toHaveLength(1);
+    expect(t.outcome).toBe('replied');
+    expect(sentTo(r, p.phone!).at(-1)).toBe(REPLY);
+    expect(listEvents(r.db, id).filter((e) => e.type === 'visit_booked')).toEqual([]);
+    expect(r.mocks.store.list<Appointment>('appointment').filter((a) => a.patient_id === p.id && a.booked_by === 'assistant')).toEqual([]);
+  });
+
+  it("the engine's hand-off has the last word over the model's", async () => {
+    const r = await screeningRig();
+    const p = patient(r);
+    const id = await opened(r, p.phone!);
+    let offered: { slot_id: string; label: string }[] = [];
+    r.deps.chatModel = scripted({
+      classify: PLACED,
+      loop: [
+        () => call('find_slots', { type: 'emergency' }),
+        (req) => {
+          offered = optionsIn(req);
+          // Dentrix's record turns inactive after the offer (the mirror still reads active): book_slot refuses (3a).
+          const record = r.mocks.store.get<Patient>('patient', p.id) as Patient;
+          r.mocks.store.put('patient', p.id, { ...record, status: 'inactive' });
+          return call('book_slot', { slot_id: offered[0]!.slot_id });
+        },
+        () => call('hand_off', { team: 'front_office', summary: 'Could not book the emergency visit.', priority: 'normal' }),
+        () => say('A team member will help you book shortly.'),
+      ],
+    });
+    writes(r, p.phone!, 'No');
+    const t = await turn(r, id);
+    expect(offered.length).toBeGreaterThan(0);
+    expect(actionError(t, 'book_slot')).toEqual(['not_allowed']);
+    // The model's hand-off, then the engine's: front office at the scenario's high.
+    expect(handoffs(r, id)).toEqual([
+      { team: 'front_office', via: 'emergency_broken_tooth' },
+      { team: 'front_office', via: 'emergency_broken_tooth' },
+    ]);
+    expect(teamOf(r, id)).toBe('front_office');
+    expect(row(r, id).priority).toBe('high');
+    expect(notesOf(r, id)).toHaveLength(1);
+    expect(t.outcome).toBe('replied');
+  });
+
+  it('a refused booking outside the emergency scenario makes no engine hand-off', async () => {
+    const r = await screeningRig();
+    const recall = ATLANTIC_SCENARIOS.find((x) => x.key === 'recall_reply');
+    if (!recall) throw new Error('no seed scenario recall_reply');
+    upsertScenario(r.db, ScenarioInput.parse(recall));
+    const p = patient(r);
+    let offered: { slot_id: string; label: string }[] = [];
+    r.deps.chatModel = scripted({
+      classify: { scenario_key: 'recall_reply' },
+      loop: [
+        () => call('find_slots', { type: 'prophy' }),
+        (req) => {
+          offered = optionsIn(req);
+          const record = r.mocks.store.get<Patient>('patient', p.id) as Patient;
+          r.mocks.store.put('patient', p.id, { ...record, status: 'inactive' });
+          return call('book_slot', { slot_id: offered[0]!.slot_id });
+        },
+        () => say('A team member will help you book shortly.'),
+      ],
+    });
+    const id = writes(r, p.phone!, 'Yes, I got your reminder, I need a cleaning');
+    const t = await turn(r, id);
+    expect(actionError(t, 'book_slot')).toEqual(['not_allowed']);
+    expect(handoffs(r, id)).toEqual([]);
+    expect(notesOf(r, id)).toEqual([]);
+    expect(t.outcome).toBe('replied');
   });
 });
 

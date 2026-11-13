@@ -100,6 +100,10 @@ function write<T>(db: Db, fn: () => T): T {
 }
 
 const KEY = /^[a-z][a-z0-9_]{0,63}$/;
+/** A send answering a web request names it (FD-69, D6). */
+const WEB_REF = /^web:(\d+)$/;
+/** How long a web request makes a send a reply, on the practice clock its row is written with. */
+const WEB_REQUEST_MS = 10 * 60_000;
 const CLIENT_REF = /^[A-Za-z0-9_.:-]{1,128}$/;
 
 /** A request no caller should make: refused with invalid_input before anything is read or written. */
@@ -221,6 +225,27 @@ function assistantMessagesInCall(db: Db, conversationId: number, floor: number):
     .get(conversationId, floor) as number;
 }
 
+/**
+ * The web request this send answers (FD-69, D6), or null. Only the assistant's or the system's send, naming the request
+ * by its client_ref; the row must be this conversation's, open, and at most WEB_REQUEST_MS old by the gate's clock.
+ * Nothing else a request carries can make one valid.
+ */
+function webRequestOf(db: Db, req: GateRequest, c: ConversationRow, now: Date): number | null {
+  const m = WEB_REF.exec(req.client_ref ?? '');
+  if (!m) return null;
+  if (req.author.kind !== 'assistant' && req.author.kind !== 'system') return null;
+  const id = Number(m[1]);
+  if (!Number.isSafeInteger(id)) return null;
+  const row = db.prepare('SELECT conversation_id, state, created_at FROM web_requests WHERE id = ?').get(id) as
+    | { conversation_id: number; state: string; created_at: string }
+    | undefined;
+  if (!row || row.state !== 'open') return null;
+  if (row.conversation_id !== c.id) return null;
+  const age = now.getTime() - Date.parse(row.created_at);
+  if (!(age >= 0 && age <= WEB_REQUEST_MS)) return null;
+  return id;
+}
+
 function gather(
   deps: GateDeps,
   req: GateRequest,
@@ -230,6 +255,7 @@ function gather(
   today: string,
   exception: GateException,
   call: LiveCall | null,
+  webRequest: number | null,
 ): GateFacts {
   const { db } = deps;
   const channel = c.channel;
@@ -261,6 +287,7 @@ function gather(
     optedOutAt: channel !== null && address !== null ? optedOutSince(db, channel, address) : null,
     confirmsOptOut: exception === 'opt_out_confirmation',
     emergency: exception === 'emergency',
+    web_request: webRequest !== null ? 'valid' : 'none',
     lastPersonOutboundAt: lastPersonOutbound(db, c.id),
     lastPersonOrAssistantOutboundAt: lastPersonOrAssistantOutbound(db, c.id),
     paused: outreachPaused(db),
@@ -297,7 +324,8 @@ function decideAndReserve(deps: GateDeps, req: GateRequest, exception: GateExcep
   const key = addressKey(channel, c.address ?? '');
   const provider = c.kind === 'patient' && c.channel !== null ? deps.channels.forChannel(c.channel) : null;
   const call = c.kind === 'patient' && c.channel === 'voice' ? liveCallOf(db, c.id) : null;
-  const verdict = decide(req, gather(deps, req, c, provider, key, today, exception, call), now, profile);
+  const webRequest = webRequestOf(db, req, c, now);
+  const verdict = decide(req, gather(deps, req, c, provider, key, today, exception, call, webRequest), now, profile);
 
   const logId = Number(
     db
@@ -334,6 +362,10 @@ function decideAndReserve(deps: GateDeps, req: GateRequest, exception: GateExcep
     const next = verdict.next_window_at ? verdict.next_window_at.toISOString() : null;
     return { done: { outcome: 'blocked', reason: verdict.reason, message, next_window_at: next }, logId };
   }
+
+  // The web request answers this one send (D6), in the reservation's transaction: a second send naming it, from any
+  // connection, reads it answered and gets the proactive rules.
+  if (webRequest !== null) db.prepare("UPDATE web_requests SET state = 'answered', answered_at = ? WHERE id = ? AND state = 'open'").run(at, webRequest);
 
   // Allowed: rule 1 saw a patient thread with an address and a provider.
   const to = c.address as string;

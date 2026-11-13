@@ -1,0 +1,285 @@
+/* The Website page's "Booking & forms" tab (plan FD-69). Colours and type come from the tokens in styles.css and nothing
+   else, so light and dark follow the theme. Below 768px the two cards stack; from 768px they sit side by side, and the
+   form dialog is a centred dialog rather than the kit's bottom sheet. */
+
+.booking {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.booking-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.booking-card > .notice,
+.booking-card > .spinner {
+  margin: 16px;
+}
+.booking-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px;
+}
+.booking-section + .booking-section {
+  border-top: 1px solid var(--border);
+}
+.booking-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.booking-card__title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.booking-card__sub {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.booking-section__title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.booking-section__label {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* ───────── rows: the visit types, the forms and the submissions ───────── */
+
+.booking-rows {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.booking-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+}
+.booking-row + .booking-row {
+  border-top: 1px solid var(--border);
+}
+.booking-row__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.booking-row__name {
+  font-weight: 700;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.booking-row__path {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.booking-row__meta {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.booking-row__state {
+  flex: none;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.booking-row__state--on {
+  color: var(--success);
+}
+.booking-row--greyed {
+  background: var(--surface-2);
+}
+.booking-row--greyed .booking-row__name {
+  color: var(--muted);
+  font-weight: 600;
+}
+.booking-row--off .booking-row__name {
+  color: var(--muted);
+}
+.booking-row .toggle {
+  flex: none;
+}
+
+.booking-sub .avatar {
+  flex: none;
+}
+.booking-sub__chip {
+  flex: none;
+  text-decoration: none;
+  border-radius: 999px;
+}
+.booking-sub__chip:hover .tag {
+  text-decoration: underline;
+}
+.booking-sub__chip:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ───────── the embed ───────── */
+
+.booking-snippet {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.booking-snippet__box {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.booking-snippet__note {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.booking-sites {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+}
+.booking-sites .field {
+  align-self: stretch;
+}
+.booking-sites__list {
+  margin: 0;
+  padding-left: 18px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+/* ───────── the form dialog ───────── */
+
+.booking-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.booking-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.booking-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.booking-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  color: var(--text);
+  cursor: pointer;
+}
+.booking-check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.booking-check--small {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.booking-check input:disabled + span {
+  opacity: 0.5;
+}
+.booking-count {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.booking-count > span:last-child {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.booking-hits {
+  margin-top: 6px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-50);
+  color: var(--danger);
+  font-size: 0.85rem;
+}
+.booking-hits p {
+  margin: 0 0 4px;
+  font-weight: 700;
+}
+.booking-hits ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.booking-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (min-width: 768px) {
+  .booking {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sheet-layer:has(.booking-dialog) {
+    align-items: center;
+  }
+  .sheet:has(.booking-dialog) {
+    max-width: 560px;
+    border-bottom: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .sheet:has(.booking-dialog) .sheet__grab {
+    display: none;
+  }
+}

@@ -6,6 +6,7 @@
 // claims, writes and sends nothing. Logs carry fill and offer ids, states and error classes only.
 
 import { runAction } from '../actions/run.js';
+import { freeWithoutHolds } from '../booking/holds.js';
 import { slotLabel } from '../actions/slots.js';
 import type { ConnectorErrorCode, RoleClient } from '../connectors/client.js';
 import type { Appointment } from '../integrations/contracts/pms.js';
@@ -81,9 +82,12 @@ async function ownAt(pms: Pms, patientId: string, s: OfferedSlot, signal: AbortS
   return { ok: true, visit };
 }
 
-/** Whether the slot is still one FD-28's rules allow, against Dentrix's free time read now; with the label to say it by. */
+/**
+ * Whether the slot is still one FD-28's rules allow, against Dentrix's free time read now with open online holds taken
+ * out (FD-69); with the label to say it by.
+ */
 async function recheck(
-  deps: Pick<AppDeps, 'db' | 'log'>,
+  deps: Pick<AppDeps, 'db' | 'log' | 'connectors'>,
   pms: Pms,
   s: OfferedSlot,
   lang: Lang,
@@ -92,7 +96,7 @@ async function recheck(
   const rules = getSchedulingRules(deps.db, deps.log);
   const minutes = rules.types.find((t) => t.type === s.type)?.minutes ?? 15;
   const [free, providers] = await Promise.all([
-    pms.call('get_availability', { from: s.date, to: s.date, provider_id: s.provider_id, min_minutes: minutes }, signal),
+    freeWithoutHolds(deps, { from: s.date, to: s.date, provider_id: s.provider_id, min_minutes: minutes }, signal),
     pms.call('list_providers', {}, signal),
   ]);
   if (!free.ok) return free;

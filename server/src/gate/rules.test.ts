@@ -25,6 +25,7 @@ function passing(o: Partial<GateFacts> = {}, c: Partial<RuleConversation> = {}):
     optedOutAt: null,
     confirmsOptOut: false,
     emergency: false,
+    web_request: 'none',
     lastPersonOutboundAt: null,
     lastPersonOrAssistantOutboundAt: null,
     paused: false,
@@ -47,6 +48,28 @@ const reason = (req: RuleRequest, facts: GateFacts, now = NOW): string => {
 };
 
 describe('the gate rules', () => {
+  it('a valid web request skips rules 3, 5, 6, 8 and 9 and keeps 1, 2, 4 and 7', () => {
+    // FD-69 (D6): the system's text after hours, while paused, past every cap, after a practice message to nobody's reply.
+    const system: RuleRequest = { kind: 'proactive', author: { kind: 'system' } };
+    const assistant: RuleRequest = { kind: 'proactive', author: { kind: 'assistant' } };
+    const everything = { paused: true, patientToday: ['recall'] as OutreachPriority[], patientWeek: 3, workflowToday: 50 };
+    const stale = { last_inbound_at: null, last_outbound_at: ago(HOUR) };
+    expect(reason(system, passing(everything, stale), SUNDAY)).toBe('paused');
+    expect(reason(system, passing({ ...everything, web_request: 'valid' }, stale), SUNDAY)).toBe('allowed:reply');
+    expect(reason(assistant, passing({ ...everything, web_request: 'valid' }, stale), SUNDAY)).toBe('allowed:reply');
+    // 1: the address and the channel.
+    expect(reason(system, passing({ web_request: 'valid', addressValid: false }, stale), SUNDAY)).toBe('invalid_address');
+    expect(reason(system, passing({ web_request: 'valid', hasProvider: false }, stale), SUNDAY)).toBe('no_channel');
+    // 2: fictional data on WhatsApp.
+    expect(reason(system, passing({ web_request: 'valid' }, { ...stale, channel: 'whatsapp' }), SUNDAY)).toBe('not_allowlisted');
+    // 4: an opt-out, as for any reply: only a message the patient wrote after opting out is answered.
+    expect(reason(system, passing({ web_request: 'valid', optedOut: true, optedOutAt: ago(2 * HOUR) }, stale), SUNDAY)).toBe('opted_out');
+    expect(reason(system, passing({ web_request: 'valid', optedOut: true, optedOutAt: ago(2 * HOUR) }, { last_inbound_at: ago(HOUR) }), SUNDAY)).toBe('allowed:reply');
+    // 7: the assistant's cap, at 20.
+    expect(reason(assistant, passing({ web_request: 'valid', assistantMessages: 20 }, stale), SUNDAY)).toBe('reply_cap');
+    expect(reason(system, passing({ web_request: 'valid', assistantMessages: 20 }, stale), SUNDAY)).toBe('allowed:reply');
+  });
+
   it('rules run in order and the first failure is the reason', () => {
     // An assistant message that is also a workflow's, so every rule applies, on a WhatsApp thread.
     const req: RuleRequest = { kind: 'proactive', author: { kind: 'assistant' }, workflow: { key: 'recall', priority: 'recall' } };

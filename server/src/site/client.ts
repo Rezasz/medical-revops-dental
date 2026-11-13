@@ -1,6 +1,7 @@
 // The site's two scripts (FD-67), served as files from the site's own origin (routes.ts): pages carry no inline script.
 // site.js: one view beacon per page load, the UTM values and our click id kept in sessionStorage for the tab, and the
-// chat bubble that opens the widget in a panel. widget.js: the chat itself. Text from the server is set with
+// chat bubble that opens the widget in a panel. widget.js: the chat itself, and a live-chat trigger's teaser (FD-69):
+// page copy shown once per tab after its delay, whose id the first message carries. Text from the server is set with
 // textContent only, never as HTML. The token lives in sessionStorage and travels in the x-chat-token header, never in
 // a URL. Neither script loads anything from another origin.
 
@@ -34,12 +35,15 @@ export const SITE_JS = String.raw`(function () {
   }
   try { if (store) store.setItem('mr_attr', JSON.stringify(attr)); } catch (e) { /* storage off: no attribution */ }
 
-  // One view beacon per page load; no cookie, nothing about the visitor in it.
-  var view = JSON.stringify({ page: page });
-  var sent = false;
-  try { sent = !!(navigator.sendBeacon && navigator.sendBeacon('/api/public/site/view', new Blob([view], { type: 'application/json' }))); } catch (e) { sent = false; }
-  if (!sent && window.fetch) {
-    fetch('/api/public/site/view', { method: 'POST', keepalive: true, credentials: 'omit', headers: { 'content-type': 'application/json' }, body: view }).catch(function () {});
+  // One view beacon per page load; no cookie, nothing about the visitor in it. A page without a key (the 404 page)
+  // counts no view.
+  if (page) {
+    var view = JSON.stringify({ page: page });
+    var sent = false;
+    try { sent = !!(navigator.sendBeacon && navigator.sendBeacon('/api/public/site/view', new Blob([view], { type: 'application/json' }))); } catch (e) { sent = false; }
+    if (!sent && window.fetch) {
+      fetch('/api/public/site/view', { method: 'POST', keepalive: true, credentials: 'omit', headers: { 'content-type': 'application/json' }, body: view }).catch(function () {});
+    }
   }
 
   // The chat: every [data-chat] link opens the widget in a panel; without this script it opens as a page.
@@ -95,13 +99,16 @@ export const WIDGET_JS = String.raw`(function () {
   function set(k, v) { try { if (store) { if (v === null) store.removeItem(k); else store.setItem(k, v); } } catch (e) { /* storage off */ } }
 
   var token = get('mr_chat_token');
+  // In an embed (FD-69) the host page's UTM values and click id come in the URL; nothing is posted to the host.
+  var embedded = /(?:^|[?&])embed=1(?:&|$)/.test(window.location.search);
+  var triggerId = null;
   var lastId = 0;
   var seen = {};
   var fastUntil = 0;
   var timer = null;
   var pending = null;
 
-  if (window.parent !== window && closeBtn) {
+  if (window.parent !== window && !embedded && closeBtn) {
     closeBtn.hidden = false;
     closeBtn.addEventListener('click', function () { window.parent.postMessage('chat:close', window.location.origin); });
   }
@@ -147,7 +154,11 @@ export const WIDGET_JS = String.raw`(function () {
     return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
   }
   function attribution() {
-    try { var v = JSON.parse(get('mr_attr') || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; }
+    var v = {};
+    try { v = JSON.parse(get('mr_attr') || '{}'); if (!v || typeof v !== 'object') v = {}; } catch (e) { v = {}; }
+    var query = new URLSearchParams(window.location.search);
+    ['utm_source', 'utm_medium', 'utm_campaign', 'click_id'].forEach(function (k) { var x = query.get(k); if (x && /^[A-Za-z0-9_.:-]{1,64}$/.test(x)) v[k] = x; });
+    return v;
   }
 
   // Polling: every 2 s for 60 s after the visitor sends, then every 10 s; none while the page is hidden.
@@ -176,6 +187,7 @@ export const WIDGET_JS = String.raw`(function () {
   function send(text, clientId, again) {
     var post = { client_id: clientId, text: text, page: page, utm: attribution() };
     if (token) post.token = token;
+    else if (triggerId) post.trigger_id = triggerId;
     return fetch('/api/public/chat/messages', {
       method: 'POST',
       credentials: 'omit',
@@ -223,6 +235,13 @@ export const WIDGET_JS = String.raw`(function () {
       if (!cfg) return;
       para(cfg.greeting, 'w-greeting');
       if (cfg.after_hours) para(cfg.after_hours, 'w-after');
+      // A trigger's teaser: page copy, once per tab, after its delay; never a message.
+      var tr = cfg.trigger;
+      // The first message counts for it only once the visitor has seen it, here or earlier in the tab.
+      if (tr && typeof tr.id === 'number') {
+        if (get('mr_teaser') === String(tr.id)) triggerId = tr.id;
+        else setTimeout(function () { para(tr.message, 'w-teaser'); set('mr_teaser', String(tr.id)); triggerId = tr.id; }, Math.min(Math.max(tr.delay_s, 0), 120) * 1000);
+      }
     })
     .catch(function () {});
   if (token) poll();

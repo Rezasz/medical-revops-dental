@@ -40,6 +40,10 @@ import { siteStaffRoutes } from '../site/staffRoutes.js';
 import { reputationRoutes } from '../reputation/routes.js';
 import { reviewRequestRoutes } from '../reputation/requestRoutes.js';
 import { connectorWebhookRoutes } from '../connectors/webhooks.js';
+import { bookingPublicRoutes } from '../booking/publicRoutes.js';
+import { formsPublicRoutes } from '../forms/submit.js';
+import { bookingPageRoutes } from '../booking/pages.js';
+import { bookingStaffRoutes } from '../booking/staffRoutes.js';
 import { contentRoutes } from '../content/routes.js';
 import { siteEditorRoutes } from '../site/editorRoutes.js';
 
@@ -87,6 +91,10 @@ export const ROUTE_MODULES: readonly RouteModule[] = [
   reputationRoutes,
   reviewRequestRoutes,
   connectorWebhookRoutes,
+  bookingPublicRoutes,
+  formsPublicRoutes,
+  bookingPageRoutes,
+  bookingStaffRoutes,
   contentRoutes,
   siteEditorRoutes,
 ];

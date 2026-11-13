@@ -57,6 +57,9 @@ function actionLine(d: Detail): string {
   const booked = (value.booked ?? value.moved) as Detail | undefined;
   const label = booked ? str(booked.label) : null;
   if (label) return `${name} → ${value.booked ? 'booked' : 'moved to'} ${label}`;
+  // FD-69's hold_slot: { held: { label, expires_at? }, dry_run? }.
+  const held = typeof value.held === 'object' && value.held !== null ? str((value.held as Detail).label) : null;
+  if (held) return `${name} → held ${held}${value.dry_run === true ? ' · dry run' : ''}`;
   return `${name} → ok`;
 }
 

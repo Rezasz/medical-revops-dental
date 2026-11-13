@@ -18,6 +18,13 @@ export const HINTS: Record<ActionErrorCode, string> = {
   existing_record: 'Say a team member will follow up, and hand off to the front office. Never say they are already a patient.',
 };
 
+/**
+ * A free time Dentrix would not book for this patient (PM consult 48): its write said conflict and a fresh re-read
+ * still has the time free, so the refusal is about the patient. Answered as not_allowed with this hint, never conflict.
+ */
+export const NOT_BOOKABLE =
+  'The practice system would not book this for this patient. Do not offer or book other times, do not say why, and never say a time was taken. Say a team member will help them book, and hand off to the front office.';
+
 export const TEXT_ON_FILE = "This is {practice}'s virtual assistant. You asked about your visit — reply to this text and we'll help.";
 export const TEXT_ON_FILE_SAY = "If that number is in our records, we've just texted it — reply there.";
 

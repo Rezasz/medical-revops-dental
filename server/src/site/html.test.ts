@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PageContent, PracticeProfile, SiteSection } from '../contracts.js';
 import { DEFAULT_PRACTICE_PROFILE } from '../practice/profile.js';
-import { DIRECTIONS_PREFIX, escapeAttr, escapeText, jsonForScript, renderPage, renderSection } from './html.js';
+import { DIRECTIONS_PREFIX, escapeAttr, escapeText, jsonForScript, renderNotFoundPage, renderPage, renderSection } from './html.js';
 import type { SitePageRow } from './store.js';
 import { DEFAULT_SITE_THEME } from './theme.js';
 
@@ -151,5 +151,26 @@ describe('links', () => {
       expect(html).toContain('href="/forms/new_patient"');
       expect(html).toContain('href="/team"');
     }
+  });
+});
+
+// FD-67's review, m2 and m4 (FD-69 Part 2).
+describe("the 404 page and the directions link", () => {
+  it('the 404 page carries no page key, so it counts no view', () => {
+    const html = renderNotFoundPage({ nav: [{ label: 'Home', path: '/' }], profile: profile(), theme: DEFAULT_SITE_THEME, assetsVersion: 'abc123', fictional: true, origin: ORIGIN });
+    // site.js sends a view beacon only for a page key; the 404 page names none, though its chat bubble still opens.
+    expect(html).toMatch(/<body class="site"[^>]*>/);
+    expect(html).not.toMatch(/data-page=/);
+    expect(html).toContain('class="chat-bubble" data-chat');
+  });
+
+  it('an address with an apostrophe and brackets keeps its directions link', () => {
+    const address = { line1: "1 O'Brien Plaza (Suite 2)!*", city: 'Phoenix', state: 'AZ', zip: '85004' };
+    const html = renderSection({ id: 'c', kind: 'contact', title: 'Visit', text: 'Come by', show_hours: false, show_directions: true }, { profile: profile({ address }), mode: 'live' });
+    const href = /<a href="([^"]*)" rel="noopener noreferrer">Get directions<\/a>/.exec(html)?.[1];
+    expect(href, 'Get directions has its link').toBeDefined();
+    const query = (href as string).replaceAll('&amp;', '&').slice(DIRECTIONS_PREFIX.length);
+    expect(query).toMatch(/^[A-Za-z0-9%._~-]+$/);
+    expect(decodeURIComponent(query)).toBe("1 O'Brien Plaza (Suite 2)!*, Phoenix, AZ 85004");
   });
 });

@@ -217,6 +217,13 @@ describe('event text', () => {
     // FD-67: a website chat names the page it started on, by key.
     expect(read('chat_started', { page: 'new_patients', trigger: null })).toBe('Chat started on new_patients');
     expect(read('chat_started', {})).toBe('Chat started');
+    // FD-69: an online booking's hold, by its day and time, never the person's details.
+    expect(read('booking_hold', { hold: 7, date: '2026-11-11', start: '08:30' })).toBe('Online booking held · Wed, Nov 11 at 8:30 AM');
+    expect(read('booking_hold', { hold: 7 })).toBe('Online booking held');
+    // FD-69: a lead names its form or its campaign by key, never the person's words.
+    expect(read('lead_received', { source: 'form', form: 'new-patient' })).toBe('New lead · new-patient');
+    expect(read('lead_received', { source: 'ad_lead', campaign: 'invisalign_fall' })).toBe('New lead · invisalign_fall');
+    expect(read('lead_received', { source: 'form' })).toBe('New lead');
   });
 
   it('a hand-off is not shown: its team and assistant events read instead', () => {

@@ -6,6 +6,7 @@
 
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { freeWithoutHolds } from '../booking/holds.js';
 import type { ConnectorErrorCode, ConnectorResult, RoleClient } from '../connectors/client.js';
 import { PRACTICE_TIME_ZONE, type ActionErrorCode, type ActionResult } from '../contracts.js';
 import { addEvent, addNote, updateConversation } from '../conversations/core.js';
@@ -24,7 +25,7 @@ import type { ActionContext, ActionDef } from './catalog.js';
 import { ALLOW, eventsOnDay, phoneThreadIds, recordsConfirmed } from './identity.js';
 import { overviewForModel } from './overview.js';
 import { signSlot, SLOT_TTL_MS, slotKey, slotLabel, verifySlot, type SignedSlot } from './slots.js';
-import { cancelReasonNote, fail, invalid, invalidSlotId } from './texts.js';
+import { cancelReasonNote, fail, invalid, invalidSlotId, NOT_BOOKABLE } from './texts.js';
 
 type Pms = RoleClient<'pms'>;
 // The answer's shape is each action's own; the catalog reads it as unknown.
@@ -123,19 +124,33 @@ async function providerList(ctx: ActionContext, pms: Pms): Promise<{ providers: 
 
 /**
  * Whether the slot is still one findSlots could offer for the type: Dentrix's free time for that date and provider
- * read fresh, against the practice's rules, hours and clock now.
+ * read fresh, open online holds taken out (FD-69's F3), against the practice's rules, hours and clock now.
  */
 async function stillAllowed(ctx: ActionContext, pms: Pms, s: SignedSlot, type: AppointmentType): Promise<{ allowed: boolean; providers: Provider[] } | ActionResult<never>> {
   const rules = getSchedulingRules(ctx.deps.db, ctx.deps.log);
   const rule = rules.types.find((t) => t.type === type);
   const [free, providers] = await Promise.all([
-    pms.call('get_availability', { from: s.date, to: s.date, provider_id: s.provider_id, min_minutes: rule?.minutes ?? 15 }, ctx.signal),
+    freeWithoutHolds(ctx.deps, { from: s.date, to: s.date, provider_id: s.provider_id, min_minutes: rule?.minutes ?? 15 }, ctx.signal),
     pms.call('list_providers', {}, ctx.signal),
   ]);
   if (!free.ok) return failed(free.code);
   if (!providers.ok) return failed(providers.code);
   const allowed = isSlotAllowed(free.value.free, s, type, { rules, profile: getPracticeProfile(ctx.deps.db, ctx.deps.log), providers: providers.value.providers, now: ctx.now });
   return { allowed, providers: providers.value.providers };
+}
+
+/**
+ * A write Dentrix refused with `conflict` is a taken time only when a fresh re-read says so (PM consult 48, item 3a).
+ * Taken now, or the patient's own visit there (a retried turn): conflict, as before. Still free: the refusal was about
+ * the patient (an inactive record), so not_allowed with NOT_BOOKABLE, and the model never says a time was taken.
+ */
+async function refusedWrite(ctx: ActionContext, r: Ready, s: SignedSlot, alreadyThere: (s: SignedSlot) => Promise<boolean | ActionResult<never>>): Promise<ActionResult<never>> {
+  const check = await stillAllowed(ctx, r.pms, s, s.type);
+  if (isResult(check)) return check;
+  if (!check.allowed) return fail('conflict');
+  const there = await alreadyThere(s);
+  if (isResult(there)) return there;
+  return there ? fail('conflict') : { ok: false, error: 'not_allowed', hint: NOT_BOOKABLE };
 }
 
 const at = (a: Pick<Appointment, 'date' | 'start' | 'end' | 'provider_id'>, s: SignedSlot): boolean =>
@@ -208,6 +223,11 @@ export const FIND_SLOTS = action({
   }),
   allowed: ALLOW.any,
   async run(ctx, input) {
+    // D2 (PM consult 48): a verified patient the mirror holds inactive is a record Dentrix will not book, so no time is
+    // offered. Any other tier may be a new patient, and is offered times as before.
+    if (ctx.conversation.identity === 'verified' && ctx.conversation.patient_id !== null && getCrmPatient(ctx.deps.db, ctx.conversation.patient_id)?.status === 'inactive') {
+      return { ok: false, error: 'not_allowed', hint: NOT_BOOKABLE };
+    }
     const from = input.from ?? today(ctx);
     const to = input.to ?? addDays(from, MAX_SPAN_DAYS - 1);
     const span = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
@@ -360,16 +380,11 @@ export const BOOK_SLOT = action({
   async run(ctx, input) {
     const r = ready(ctx);
     if (!isReady(r)) return r;
-    const checked = await checkedSlot(
-      ctx,
-      r,
-      input.slot_id,
-      null,
-      async (s) => {
-        const own = await ownAt(ctx, r, s);
-        return isResult(own) ? own : own !== null && own.type === s.type;
-      },
-    );
+    const ownThere = async (s: SignedSlot): Promise<boolean | ActionResult<never>> => {
+      const own = await ownAt(ctx, r, s);
+      return isResult(own) ? own : own !== null && own.type === s.type;
+    };
+    const checked = await checkedSlot(ctx, r, input.slot_id, null, ownThere);
     if (isResult(checked)) return checked;
     const { s, label } = checked;
     if (ctx.dryRun) return { ok: true, value: { booked: { appointment_id: null, label }, dry_run: true } };
@@ -389,7 +404,7 @@ export const BOOK_SLOT = action({
       },
       ctx.signal,
     );
-    if (!booked.ok) return failed(booked.code);
+    if (!booked.ok) return booked.code === 'conflict' ? refusedWrite(ctx, r, s, ownThere) : failed(booked.code);
     const appointmentId = booked.value.appointment.id;
     const confirmed = await confirmedAt(ctx, r, appointmentId, s);
     await refresh(ctx, r.patientId);
@@ -437,7 +452,7 @@ export const RESCHEDULE_VISIT = action({
       },
       ctx.signal,
     );
-    if (!moved.ok) return failed(moved.code);
+    if (!moved.ok) return moved.code === 'conflict' ? refusedWrite(ctx, r, s, async (x) => LIVE.has(visit.status) && at(visit, x)) : failed(moved.code);
     const confirmed = await confirmedAt(ctx, r, visit.id, s);
     await refresh(ctx, r.patientId);
     if (isResult(confirmed)) return confirmed;
