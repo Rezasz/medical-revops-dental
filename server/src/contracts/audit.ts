@@ -95,6 +95,18 @@ export const AUDIT_ACTIONS = {
   'site.publish': ['version'], // target site_page:<id>; the new published version
   'site.discard': [], // target site_page:<id>; the draft set back to the published page
   'site.restore': ['version'], // target site_page:<id>; the version copied into the draft
+  'content.create': ['item', 'type'], // target content:<id>; New item (FD-75)
+  'content.generate': ['item', 'type'], // target content:<id>; Generate content, the saved draft (FD-75)
+  'content.update': ['item'], // target content:<id> (FD-75)
+  'content.delete': ['item'], // target content:<id> (FD-75)
+  'content.submit': ['item', 'status'], // target content:<id>; status: in_review | needs_consent (FD-75)
+  'content.approve': ['item'], // target content:<id>; a named staff member's approval (FD-75)
+  'content.decline': ['item'], // target content:<id>; never the note (FD-75)
+  'content.schedule': ['item'], // target content:<id> (FD-75)
+  'content.unschedule': ['item'], // target content:<id> (FD-75)
+  'content.mark_published': ['item'], // target content:<id> (FD-75)
+  'content.consent_request': ['item', 'patient', 'outcome'], // target content:<id>; outcome: sent | blocked | failed (FD-75)
+  'content.consent_check': ['item', 'patient', 'result'], // target content:<id>; result: on_file | needed | unknown (FD-75)
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

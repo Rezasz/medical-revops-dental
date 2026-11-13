@@ -17,6 +17,7 @@ import { addBusinessDays } from '../practice/hours.js';
 import { getPracticeProfile } from '../practice/profile.js';
 import type { WorkflowSeed } from '../workflows/types.js';
 import { reviewReplyApproval } from '../reputation/approval.js';
+import { contentApproval } from '../content/approval.js';
 import { getCheck, raiseException, upsertCheck } from './store.js';
 import type { Actor, CheckRow, ExceptionActionDef, ExceptionCheck } from './types.js';
 
@@ -37,6 +38,7 @@ export interface ApprovalKind {
 /** FD-70 and FD-75 add theirs, one per line. */
 export const APPROVAL_KINDS: readonly ApprovalKind[] = [
   reviewReplyApproval,
+  contentApproval,
 ];
 
 export class ApprovalError extends Error {

@@ -20,6 +20,7 @@ import { TodayPage } from '../features/today';
 import { WorkflowsPage } from '../features/workflows';
 import { WorkflowPage } from '../features/workflows/WorkflowPage';
 import { WebsitePage } from '../features/website';
+import { ContentPage } from '../features/content';
 
 export interface RouteDef {
   pattern: string;
@@ -58,6 +59,8 @@ export const ADMIN_ROUTES: RouteDef[] = [
   { pattern: '/website', title: 'Website', render: () => <WebsitePage /> },
   { pattern: '/reputation', title: 'Reputation', render: () => <ReputationPage /> },
   { pattern: '/reputation/:tab', title: 'Reputation', render: (p) => <ReputationPage tab={p.tab ?? ''} /> },
+  { pattern: '/content', title: 'Content', render: () => <ContentPage /> },
+  { pattern: '/content/:tab', title: 'Content', render: (p) => <ContentPage tab={p.tab ?? ''} /> },
 ];
 
 export const STAFF_ROUTES: RouteDef[] = [
@@ -82,4 +85,6 @@ export const STAFF_ROUTES: RouteDef[] = [
   { pattern: '/website', title: 'Website', render: () => <WebsitePage /> },
   { pattern: '/reputation', title: 'Reputation', render: () => <ReputationPage /> },
   { pattern: '/reputation/:tab', title: 'Reputation', render: (p) => <ReputationPage tab={p.tab ?? ''} /> },
+  { pattern: '/content', title: 'Content', render: () => <ContentPage /> },
+  { pattern: '/content/:tab', title: 'Content', render: (p) => <ContentPage tab={p.tab ?? ''} /> },
 ];

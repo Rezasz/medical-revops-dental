@@ -90,6 +90,18 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'site.publish': 'Published a website page',
   'site.discard': 'Discarded website changes',
   'site.restore': 'Restored a website page version',
+  'content.create': 'Created content',
+  'content.generate': 'Generated content',
+  'content.update': 'Edited content',
+  'content.delete': 'Deleted content',
+  'content.submit': 'Sent content for approval',
+  'content.approve': 'Approved content',
+  'content.decline': 'Sent content back',
+  'content.schedule': 'Scheduled content',
+  'content.unschedule': 'Unscheduled content',
+  'content.mark_published': 'Marked content published',
+  'content.consent_request': 'Asked a patient for photo consent',
+  'content.consent_check': 'Checked photo consent',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */

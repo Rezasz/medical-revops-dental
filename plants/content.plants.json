@@ -1,0 +1,44 @@
+[
+  {
+    "id": "content-approve-skips-consent",
+    "file": "server/src/content/approval.ts",
+    "find": "    if (consent !== 'on_file') throw new ContentError('consent_missing', 409);\n",
+    "replace": "",
+    "test": "server/src/content/consent.test.ts"
+  },
+  {
+    "id": "content-excerpt-keeps-hit-sentences",
+    "file": "server/src/content/check.ts",
+    "find": "    if (checkPublicText(sentence, { staffNames, greetName: null }).length > 0) {\n",
+    "replace": "    if (checkPublicText(sentence, { staffNames, greetName: null }).length > 99) {\n",
+    "test": "server/src/content/check.test.ts"
+  },
+  {
+    "id": "content-quote-carries-author",
+    "file": "server/src/content/generate.ts",
+    "find": "  return { excerpt, block: quoteBlock(excerpt, REVIEW_PLATFORM_NAMES[review.platform]) };\n",
+    "replace": "  return { excerpt, block: quoteBlock(`${excerpt} (${review.author})`, REVIEW_PLATFORM_NAMES[review.platform]) };\n",
+    "test": "server/src/content/generate.test.ts"
+  },
+  {
+    "id": "content-consent-request-as-reply",
+    "file": "server/src/content/consent.ts",
+    "find": "    kind: 'proactive',\n    client_ref: clientRef,\n",
+    "replace": "    kind: 'reply',\n    client_ref: clientRef,\n",
+    "test": "server/src/content/consent.test.ts"
+  },
+  {
+    "id": "content-submit-ignores-hits",
+    "file": "server/src/content/store.ts",
+    "find": "  if (hits.length > 0) throw new ContentError('content_unsafe', 400, hits);\n",
+    "replace": "",
+    "test": "server/src/content/routes.test.ts"
+  },
+  {
+    "id": "content-consent-never-expires",
+    "file": "server/src/content/core.ts",
+    "find": " && d.created_on >= since",
+    "replace": "",
+    "test": "server/src/content/consent.test.ts"
+  }
+]

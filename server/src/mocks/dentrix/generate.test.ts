@@ -10,9 +10,10 @@ import {
 } from '../../integrations/contracts/pms.js';
 import { ATLANTIC_STAFF } from '../../seed/atlantic.js';
 import { FIRST_NAMES, LAST_NAMES } from './names.js';
-import { generateDentrixDataset } from './generate.js';
+import { buildPhotoConsents, generateDentrixDataset } from './generate.js';
 
 const TODAY = '2026-11-10'; // a Tuesday
+const PHOTO_CONSENT = 'Photo and marketing consent';
 const SEED = 20261110;
 
 // Independent copies of the spec's tables (plan FD-8), so the generator cannot agree with itself.
@@ -382,14 +383,49 @@ describe('generateDentrixDataset', () => {
   });
 
   it('keeps zero to four documents per patient', () => {
+    // FD-75's photo consents are a stream of their own, counted in the test below.
+    const charted = ds.documents.filter((d) => d.title !== PHOTO_CONSENT);
     const per = new Map<string, number>();
-    for (const d of ds.documents) per.set(d.patient_id, (per.get(d.patient_id) ?? 0) + 1);
+    for (const d of charted) per.set(d.patient_id, (per.get(d.patient_id) ?? 0) + 1);
     expect(Math.max(...per.values())).toBeLessThanOrEqual(4);
-    expect(ds.documents.length).toBeGreaterThan(200);
+    expect(charted.length).toBeGreaterThan(200);
     expect(ds.patients.some((p) => !per.has(p.id))).toBe(true);
     expect(new Set(ds.documents.map((d) => d.id)).size).toBe(ds.documents.length);
     const createdOn = new Map(ds.patients.map((p) => [p.id, p.created_at.slice(0, 10)] as const));
     for (const d of ds.documents) expect(d.created_on >= (createdOn.get(d.patient_id) ?? ''), `${d.id} predates its patient`).toBe(true);
+  });
+
+  it('gives about 4% of patients, at least 6, a photo consent from 24 months back at most (FD-75)', () => {
+    for (const v of [{ seed: SEED, today: TODAY, data: ds }, ...[{ seed: 3, today: '2026-11-10' }, { seed: 1, today: '2027-03-01' }].map((x) => ({ ...x, data: generateDentrixDataset(x) }))]) {
+      const photo = v.data.documents.filter((d) => d.title === PHOTO_CONSENT);
+      const active = v.data.patients.filter((p) => p.status === 'active');
+      // 4% of the active patients, rounded, and never fewer than 6
+      expect(photo.length, `${v.seed} ${v.today}`).toBe(Math.max(6, Math.round(active.length * 0.04)));
+      expect(new Set(photo.map((d) => d.patient_id)).size).toBe(photo.length);
+      const activeIds = new Set(active.map((p) => p.id));
+      for (const d of photo) {
+        expect(d.kind).toBe('consent');
+        expect(d.id).toMatch(/^doc_pc_\d{3}$/);
+        expect(activeIds.has(d.patient_id)).toBe(true);
+        expect(d.created_on <= shift(v.today, -5) && d.created_on >= shift(v.today, -700), d.id).toBe(true);
+      }
+    }
+    expect(ds.documents.filter((d) => d.title === PHOTO_CONSENT)).toHaveLength(16);
+  });
+
+  it('puts patients with a recent cosmetic visit first among the photo consents (FD-75)', () => {
+    const base = ds.appointments.find((a) => a.status === 'completed')!;
+    const visit = (patient_id: string, date: string, procedures: string[], status: Appointment['status'] = 'completed'): Appointment => ({ ...base, id: `x_${patient_id}_${date}`, patient_id, date, procedures, status });
+    const [a, b, c, d] = ds.patients.filter((p) => p.status === 'active').slice(-4).map((p) => p.id) as [string, string, string, string];
+    const picked = buildPhotoConsents(SEED, ds.patients, [
+      visit(a, shift(TODAY, -30), ['D9972']),
+      visit(b, shift(TODAY, -179), ['D1110', 'D2962']),
+      // too long ago, not completed, or no cosmetic code: not first
+      visit(c, shift(TODAY, -181), ['D8090']),
+      visit(d, shift(TODAY, -10), ['D9975'], 'scheduled'),
+    ], TODAY);
+    expect(picked.slice(0, 2).map((x) => x.patient_id).sort()).toEqual([a, b].sort());
+    expect(picked.slice(2).map((x) => x.patient_id)).not.toContain(a);
   });
 
   it('has an incomplete note from the previous open day', () => {
@@ -492,7 +528,8 @@ describe('visit history before the window (FD-91)', () => {
     const BEFORE_FD91 = '2c5394f9b3bb485076e7b856b622fa355db268738c61b3f29f9906fff7abab1b';
     // a guard that passes with no history added would prove nothing
     expect(HISTORY.length).toBeGreaterThan(1000);
-    const rest = JSON.stringify({ ...ds, appointments: ds.appointments.filter((a) => !isHistory(a)) });
+    // FD-75's photo consents come from a stream of their own (derive(seed, 31)): without them nothing else moved.
+    const rest = JSON.stringify({ ...ds, appointments: ds.appointments.filter((a) => !isHistory(a)), documents: ds.documents.filter((d) => d.title !== PHOTO_CONSENT) });
     expect(createHash('sha256').update(rest).digest('hex')).toBe(BEFORE_FD91);
   });
 
@@ -862,6 +899,8 @@ describe('lapsed patients (FD-95)', () => {
       ...ds,
       patients: ds.patients.filter((p) => !gone.has(p.id)),
       appointments: ds.appointments.filter((a) => !isHistory(a)),
+      // FD-75's photo consents, a stream of their own, are not in the pin
+      documents: ds.documents.filter((d) => d.title !== PHOTO_CONSENT),
     });
     expect(createHash('sha256').update(rest).digest('hex')).toBe(BEFORE_FD95);
   });
@@ -934,7 +973,10 @@ describe('the whole generated dataset is pinned (FD-113)', () => {
     [3, '2026-11-14', 'e38a78a4db16c90822240311e71c6954eb0875ef7637a8844c2b1ac2d4a06f00'],
   ];
   it.each(PINS)('seed %i on %s hashes to its pin', (seed, today, pin) => {
-    const hash = createHash('sha256').update(JSON.stringify(generateDentrixDataset({ seed, today }))).digest('hex');
+    // FD-75 appends photo consents from a stream of their own (derive(seed, 31)); the pins are of everything else, so
+    // they show that adding them moved nothing.
+    const data = generateDentrixDataset({ seed, today });
+    const hash = createHash('sha256').update(JSON.stringify({ ...data, documents: data.documents.filter((d) => d.title !== PHOTO_CONSENT) })).digest('hex');
     expect(hash).toBe(pin);
   });
 });

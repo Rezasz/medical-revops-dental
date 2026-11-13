@@ -60,6 +60,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/settings/schedule', label: 'Schedule', icon: CalendarDays, section: 'practice', roles: ['admin'] },
   { path: '/settings/inbox', label: 'Inbox settings', icon: RouteIcon, section: 'practice', roles: ['admin'] },
   { path: '/audit', label: 'Audit log', icon: ScrollText, section: 'practice', roles: ['admin'] },
+  { path: '/content', label: 'Content', icon: Sparkles, section: 'growth', roles: ['admin', 'staff'] },
 ];
 
 /** The nav a user gets: the owner counts as an admin, as do staff whose role is admin. */

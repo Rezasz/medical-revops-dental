@@ -112,8 +112,8 @@ describe('approval queues', () => {
     expect(() => ask('no_such_kind', 'x')).toThrow(ApprovalError);
     expect(() => ask('no_such_kind', 'x')).toThrow('unknown_kind');
     expect(db.prepare('SELECT COUNT(*) FROM conversations').pluck().get()).toBe(before);
-    // The shipped list holds FD-70's review replies: with it, this test's kinds are unknown.
-    expect(APPROVAL_KINDS.map((k) => k.kind)).toEqual(['review_reply']);
+    // The shipped list holds FD-70's review replies and FD-75's content: with it, this test's kinds are unknown.
+    expect(APPROVAL_KINDS.map((k) => k.kind)).toEqual(['review_reply', 'content']);
     expect(() => requestApproval(db, 'test_post', { ref: 'y', title: 't', patient_id: null, preview: [] }, SYSTEM)).toThrow('unknown_kind');
   });
 

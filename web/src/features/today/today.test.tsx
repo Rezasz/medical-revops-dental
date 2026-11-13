@@ -126,7 +126,7 @@ describe('the other parts', () => {
 
   it('quick actions: each a link where it goes, Reply to reviews to Reputation on Needs reply', () => {
     const html = renderToStaticMarkup(<QuickActions />);
-    expect(html).toContain('href="/workflows/content_approval"');
+    expect(html).toContain('href="/content?status=in_review"');
     expect(html).toContain('Approve content');
     expect(html).toContain('href="/reputation?filter=needs_reply"');
     expect(html).not.toMatch(/<button[^>]*disabled/);

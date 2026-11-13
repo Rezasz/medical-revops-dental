@@ -31,7 +31,9 @@ import { FIRST_NAMES, LAST_NAMES } from './names.js';
  * 5 waitlist, 6 documents, 7 incomplete notes, 91 visit history (FD-91). History draws from its own stream and only
  * reads what the others produced, so it adds `apt_h` appointments and changes no value that exists without it. 95 lapsed
  * patients (FD-95): mixed with the seed only, like the people stream, it picks which overdue patients lapsed and how far
- * back each was last seen; it runs after the window, the plans and the waitlist exist, and before history.
+ * back each was last seen; it runs after the window, the plans and the waitlist exist, and before history. 31 photo
+ * consents (FD-75): mixed with the seed only, it runs last, reads the finished patients and visits, and only appends
+ * documents, so every draw above is unchanged.
  */
 
 const DAY_MS = 86_400_000;
@@ -1027,6 +1029,38 @@ function buildDocuments(rng: Random, patients: readonly Patient[], planPatients:
   return documents;
 }
 
+// ------------------------------------------------------------------------------------- photo consents (FD-75)
+
+export const PHOTO_CONSENT_TITLE = 'Photo and marketing consent';
+/** Cosmetic CDT codes: external bleaching per arch and in office, a veneer, comprehensive orthodontics. */
+const COSMETIC_CODES: ReadonlySet<string> = new Set(['D9972', 'D9975', 'D2962', 'D8090']);
+const COSMETIC_DAYS = 180;
+const PHOTO_CONSENT_SHARE = 0.04;
+const MIN_PHOTO_CONSENTS = 6;
+
+/**
+ * A signed "Photo and marketing consent" for about 4% of the active patients (at least 6): those with a completed visit
+ * in the last 180 days that has a cosmetic code first, then others at random. Its own stream, `derive(seed, 31)`, so no
+ * other stream's draws move. Each is dated within the last 24 months, never before the patient's record.
+ */
+export function buildPhotoConsents(seed: number, patients: readonly Patient[], appointments: readonly Appointment[], today: string): PatientDocument[] {
+  const rng = createRandom(derive(seed, 31));
+  const since = addDays(today, -COSMETIC_DAYS);
+  const cosmetic = new Set(
+    appointments.filter((a) => a.status === 'completed' && a.date >= since && a.date <= today && a.procedures.some((c) => COSMETIC_CODES.has(c))).map((a) => a.patient_id),
+  );
+  const active = patients.filter((p) => p.status === 'active');
+  const count = Math.max(MIN_PHOTO_CONSENTS, Math.round(active.length * PHOTO_CONSENT_SHARE));
+  const chosen = [...active.filter((p) => cosmetic.has(p.id)), ...rng.shuffle(active.filter((p) => !cosmetic.has(p.id)))].slice(0, count);
+  return chosen.map((p, i) => ({
+    id: `doc_pc_${String(i + 1).padStart(3, '0')}`,
+    patient_id: p.id,
+    kind: 'consent',
+    title: PHOTO_CONSENT_TITLE,
+    created_on: addDays(today, -rng.int(5, Math.max(5, Math.min(700, daysBetween(p.created_at.slice(0, 10), today))))),
+  }));
+}
+
 // ----------------------------------------------------------------------------------------------------- main
 
 export function generateDentrixDataset(opts: { seed: number; today: LocalDate }): DentrixDataset {
@@ -1095,6 +1129,8 @@ export function generateDentrixDataset(opts: { seed: number; today: LocalDate })
     .map((d, i): Appointment => ({ ...d, id: `apt_h${String(i + 1).padStart(4, '0')}` }));
 
   const incomplete_notes = buildIncompleteNotes(createRandom(derive(seed, todayKey, 7)), appointments, openDays, today);
+  // Last: it reads the finished patients and visits, and only appends documents.
+  const photoConsents = buildPhotoConsents(seed, patients, [...history, ...appointments], today);
 
   return {
     practice: structuredClone(PRACTICE),
@@ -1106,7 +1142,7 @@ export function generateDentrixDataset(opts: { seed: number; today: LocalDate })
     treatment_plans: plans,
     balances,
     waitlist,
-    documents,
+    documents: [...documents, ...photoConsents],
     incomplete_notes,
   };
 }

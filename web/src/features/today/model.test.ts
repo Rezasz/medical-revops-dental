@@ -281,7 +281,7 @@ describe('today model, FD-58', () => {
   it('quick actions: one each, with a key, and Reply to reviews opens Reputation on Needs reply', () => {
     expect(new Set(QUICK_ACTIONS.map((a) => a.key)).size).toBe(QUICK_ACTIONS.length);
     const approve = QUICK_ACTIONS.find((a) => a.key === 'approve_content');
-    expect(approve).toMatchObject({ label: 'Approve content', to: '/workflows/content_approval', disabled: null });
+    expect(approve).toMatchObject({ label: 'Approve content', to: '/content?status=in_review', disabled: null });
     const reviews = QUICK_ACTIONS.find((a) => a.key === 'reply_reviews');
     expect(reviews).toEqual({ key: 'reply_reviews', label: 'Reply to reviews', to: '/reputation?filter=needs_reply', disabled: null });
     expect(QUICK_ACTIONS.find((a) => a.key === 'ask_assistant')).toEqual({ key: 'ask_assistant', label: 'Ask the assistant', to: '/assistant', disabled: null });

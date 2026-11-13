@@ -333,6 +333,10 @@ const SIM_BODY = String.raw`
         <button type="button" id="ch-sms" aria-pressed="true">SMS</button>
         <button type="button" id="ch-email" aria-pressed="false">Email</button>
       </div>
+      <div class="row">
+        <button class="btn" id="photo-consent" type="button" disabled>Sign photo consent</button>
+        <span class="muted" id="consent-note" role="status"></span>
+      </div>
     </div>
     <div class="thread" id="thread" role="log" aria-live="polite"></div>
     <form class="composer" id="composer" autocomplete="off">
@@ -398,6 +402,7 @@ function renderWho() {
   $('ch-sms').setAttribute('aria-pressed', String(state.channel === 'sms'));
   $('ch-email').setAttribute('aria-pressed', String(state.channel === 'email'));
   $('new-party').setAttribute('aria-pressed', String(state.custom));
+  $('photo-consent').disabled = state.custom || !state.patient;
   var ready = state.custom ? true : Boolean(party);
   $('send').disabled = !ready;
   $('text').disabled = !ready;
@@ -468,6 +473,7 @@ function choose(patient) {
   state.channel = patient.phone ? 'sms' : 'email';
   state.fillSubject = state.channel === 'email';
   $('subject').value = ''; /* the last patient's subject is not this one's */
+  $('consent-note').textContent = '';
   highlight();
   resetThread();
 }
@@ -533,6 +539,20 @@ function send(event) {
   }).then(function () { renderWho(); });
 }
 
+/* The patient signs the practice's photo and marketing consent today, as the form at the desk would (FD-75). */
+function signPhotoConsent() {
+  if (!state.patient || state.custom) return;
+  var who = state.patient;
+  $('photo-consent').disabled = true;
+  $('consent-note').textContent = '';
+  api('/patients/' + encodeURIComponent(who.id) + '/photo-consent', { method: 'POST' }).then(function (res) {
+    if (state.patient !== who) return;
+    $('consent-note').textContent = res.ok ? 'Photo consent signed today.' : 'Not signed (error ' + res.status + ').';
+  }).catch(function () {
+    if (getToken()) $('consent-note').textContent = 'Not signed. The mocks could not be reached.';
+  }).then(function () { renderWho(); });
+}
+
 function setChannel(channel) {
   state.channel = channel;
   state.fillSubject = channel === 'email';
@@ -556,6 +576,7 @@ function start() {
   });
   $('party').addEventListener('change', resetThread);
   $('composer').addEventListener('submit', send);
+  $('photo-consent').addEventListener('click', signPhotoConsent);
   renderWho();
   renderThread([]);
   api('/practice').then(function (res) {

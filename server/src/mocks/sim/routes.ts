@@ -1,9 +1,10 @@
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { EmailSendRequest, SmsSendRequest } from '../../integrations/contracts/mockProvider.js';
-import { LocalDate, type Appointment, type IncompleteNote, type Patient, type Practice, type Provider, type ScheduleBlock } from '../../integrations/contracts/pms.js';
+import { LocalDate, type Appointment, type IncompleteNote, type Patient, type PatientDocument, type Practice, type Provider, type ScheduleBlock } from '../../integrations/contracts/pms.js';
 import { now } from '../../lib/clock.js';
 import type { MockContext, MockModule } from '../app.js';
+import { PHOTO_CONSENT_TITLE } from '../dentrix/generate.js';
 import { fold } from '../dentrix/insurance.js';
 import { signIncompleteNote } from '../dentrix/write.js';
 import { bearerGuard, MockToolError } from '../mcp.js';
@@ -147,6 +148,23 @@ export const simModule: MockModule = {
             if (err instanceof MockToolError && err.code === 'not_found') return reply.code(404).send({ error: 'not_found' });
             throw err;
           }
+          return reply.code(204).send();
+        });
+
+        // Sign photo consent (FD-75): the patient signs the practice's photo and marketing consent today, as the form at
+        // the desk would. It adds the consent document the app's consent check reads through list_documents.
+        api.post('/patients/:id/photo-consent', async (req, reply) => {
+          const { id } = req.params as { id: string };
+          if (!ctx.store.get<Patient>('patient', id)) return reply.code(404).send({ error: 'not_found' });
+          ctx.store.transaction(() => {
+            const taken = ctx.store
+              .list<PatientDocument>('document')
+              .map((d) => /^doc_pc_(\d+)$/.exec(d.id)?.[1])
+              .filter((n): n is string => n !== undefined)
+              .map(Number);
+            const docId = `doc_pc_${String(Math.max(0, ...taken) + 1).padStart(3, '0')}`;
+            ctx.store.put<PatientDocument>('document', docId, { id: docId, patient_id: id, kind: 'consent', title: PHOTO_CONSENT_TITLE, created_on: ctx.today() });
+          });
           return reply.code(204).send();
         });
       },

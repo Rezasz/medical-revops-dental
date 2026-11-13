@@ -132,6 +132,7 @@ describe('the simulator API', () => {
       ['GET', '/thread?channel=sms&party=%2B16025550142'],
       ['GET', `/book?date=${TODAY}`],
       ['POST', '/notes/note_001/sign'],
+      ['POST', `/patients/${patient().id}/photo-consent`],
     ];
     for (const [method, path, body] of routes) {
       for (const token of [null, 'wrong-token', `${s.token}x`, '']) {
@@ -139,9 +140,10 @@ describe('the simulator API', () => {
         expect(res.status, `${method} ${path} with ${token === null ? 'no token' : 'a wrong token'}`).toBe(401);
       }
     }
-    // The 401s changed nothing: no message, no signed note.
+    // The 401s changed nothing: no message, no signed note, no consent.
     expect(listMockMessages(s.m.ctx, { channel: 'sms' })).toEqual([]);
     expect(s.m.store.get('incomplete_note', 'note_001')).not.toBeNull();
+    expect(s.m.store.list<{ title: string }>('document').filter((d) => d.title === 'Photo and marketing consent')).toHaveLength(16);
     // And the right token gets through.
     expect((await s.api('/practice')).status).toBe(200);
 
@@ -333,6 +335,24 @@ describe('the simulator API', () => {
     // No query lists the first twenty; a very common letter is capped too.
     expect((await search('')).length).toBe(20);
     expect((await search('a')).length).toBe(20);
+  });
+
+  it("Sign photo consent adds the patient's consent document, dated today, under the token (FD-75)", async () => {
+    const s = await boot();
+    const consents = (id: string) => s.m.store.list<{ id: string; patient_id: string; kind: string; title: string; created_on: string }>('document').filter((d) => d.patient_id === id && d.title === 'Photo and marketing consent');
+    const signed = new Set(s.m.store.list<{ patient_id: string; title: string }>('document').filter((d) => d.title === 'Photo and marketing consent').map((d) => d.patient_id));
+    const p = must(ds.patients.find((x) => x.status === 'active' && !signed.has(x.id)));
+    expect(consents(p.id)).toEqual([]);
+    const res = await s.api(`/patients/${p.id}/photo-consent`, { method: 'POST' });
+    expect(res.status).toBe(204);
+    const [doc] = consents(p.id);
+    expect(doc).toMatchObject({ patient_id: p.id, kind: 'consent', title: 'Photo and marketing consent', created_on: TODAY });
+    // Signing again adds another, with an id of its own; an unknown patient is 404 and adds nothing.
+    expect((await s.api(`/patients/${p.id}/photo-consent`, { method: 'POST' })).status).toBe(204);
+    expect(new Set(consents(p.id).map((d) => d.id)).size).toBe(2);
+    expect(await s.api('/patients/pat_9999/photo-consent', { method: 'POST' })).toEqual({ status: 404, body: { error: 'not_found' } });
+    // The page has the button.
+    expect(await (await fetch(`${s.m.url}/sim`)).text()).toContain('Sign photo consent');
   });
 
   it('signing a note through the page API answers 204 and then 404', async () => {
