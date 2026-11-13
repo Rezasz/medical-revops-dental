@@ -190,19 +190,21 @@ showed, played from demo time Monday 7:00 AM:
 - **The heading** is the greeting, there **Good morning, Benita — 4 items need you**. The line above it reads
   **TUESDAY, NOV 17 · OFFICE OPENS 7:30**.
 - **The items.** Today shows the crown question, the VA authorization and the unsigned note, and it may show more:
-  - That run added a second **VA authorization**, "Send VA treatment record", for a visit already on Monday's book
-    and completed at closing. Its checklist fails on "Procedures covered", and **Send the treatment record** answers
-    that the VA did not accept the record. Resolve it from the Inbox.
-  - Other runs have shown **Assistant error** (the assistant could not finish a reply, and the patient got "Thanks
-    for your message — a team member will reply shortly.") and **Reply held by a guardrail**. Each waits under
-    **Needs a person**: reply from the Inbox and resolve it, as for the crown question.
+  - The crown question (**Money · Billing**) came from a patient a treatment follow-up text had reached at closing. The
+    assistant answered with the money message, which offers two callback times, and handed it to Billing.
+  - The VA authorization read "VA authorization expired · visit Wed, Nov 25 at 11:00 AM", for the visit the VA patient
+    booked overnight, and the note read "Note not signed · Dr. Ashtiani · Mon, Nov 16".
+  - That run added **Reply held by a guardrail** for Front Office: a recall patient's answer was held before it went
+    out. Other runs have shown a second **VA authorization**, "Send VA treatment record", for a visit already on
+    Monday's book, and **Assistant error** (the patient got "Thanks for your message — a team member will reply
+    shortly."). Each waits under **Needs a person**, or with the exceptions: reply from the Inbox and resolve it.
 - **The counts are larger than the tests'.** With every workflow on, as the app seeds them, the night also sends
-  reminders and follow-ups. That run's counter line read `149 texts sent · 12 replies · 4 booked · 2 handed to staff ·
-  1 opted out`, and the night took about a minute.
-- **The bookings.** Today's booked card listed four visits: three via **Recall reply** (a cleaning, a consultation and
-  an implant crown) and one via **Reactivation**. ⌘K's "Summarize today" showed **From recall 0**, and Recall's page
-  showed **0 booked by your assistant** with Booked at "—": those replies answered the night's treatment follow-up
-  texts, not its recall texts.
+  reminders and follow-ups. That run's counter line read `147 texts sent · 12 replies · 2 booked · 2 handed to staff ·
+  1 opted out`, and the night took about a minute and a quarter.
+- **The bookings.** Today's booked card listed two cleanings: one via **Recall** (the Spanish-speaking patient's yes to
+  a recall text) and one via **Recall reply** (the VA patient's request). The card read **1 from recall**, and Recall's
+  page showed **1 booked by your assistant**. The three English recall patients who answered yes were offered times and
+  not booked: the assistant read their yes as a request to move a visit.
 - **The night's record** is counts and pips: the panel's counter line and `GET /api/demo/night` say how many of each
   kind happened in each step, not which rule or patient did it. A conversation's thread says that.
 
