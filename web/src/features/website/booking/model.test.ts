@@ -204,7 +204,7 @@ describe('the Booking & forms tab', () => {
 
     // A 422 guardrail answer names the detector's keys; each reads as words, an unknown key as itself.
     expect(hitWords('amount, diagnosis')).toEqual(['A price or an amount', 'A diagnosis']);
-    expect(hitWords('necessity, guarantee, impersonation, other')).toEqual(['“You need” and a treatment', 'A promise about coverage', 'Claiming to be a person', 'other']);
+    expect(hitWords('necessity, guarantee, impersonation, other')).toEqual(['“You need” and a treatment', 'A promise about coverage or results', 'Claiming to be a person', 'other']);
     expect(hitWords('')).toEqual([]);
   });
 });

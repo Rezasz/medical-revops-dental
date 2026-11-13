@@ -1,6 +1,6 @@
 // The content check (FD-75, spec §6.9): pure, reading only its text and the names it is handed. Content is general
 // education that never answers one person, so FD-70's public rules (treatment, "your visit", …) do not apply to it; what
-// does is FD-27's outbound check (a price, a diagnosis, "you need", a coverage promise, a claim to be a person), and the
+// does is FD-27's outbound check (a price, a diagnosis, "you need", a coverage or result promise, a claim to be a person), and the
 // featured patient's name: a post shows the smile, never the name. Submit and approve refuse any hit; nothing overrides.
 //
 // The 5★ quote is the other half: FD-70's public check drops every sentence that touches treatment, billing, a staff

@@ -143,7 +143,7 @@ describe('the dialog\'s page choice', () => {
 
 describe('what a refused save says', () => {
   it("a guardrail lists FD-69's words for the hit keys, and the other codes each say one line", () => {
-    expect(saveError('guardrail', 'amount, guarantee')).toEqual({ line: null, hits: ['A price or an amount', 'A promise about coverage'], fields: [] });
+    expect(saveError('guardrail', 'amount, guarantee')).toEqual({ line: null, hits: ['A price or an amount', 'A promise about coverage or results'], fields: [] });
     expect(saveError('limit', '').line).toBe('A site can have up to 20 chat triggers.');
     expect(saveError('unknown_page', '').line).toBe('That page is no longer published. Pick another.');
     expect(saveError('not_found', '').line).toBe('This chat trigger was deleted. Close and refresh.');

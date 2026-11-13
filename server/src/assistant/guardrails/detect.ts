@@ -452,11 +452,18 @@ const ES_GUARANTEE = [
 const EN_OUTCOME_GUARANTEE = [
   'we guarantee', 'i guarantee', 'guaranteed results', 'results are guaranteed', 'guaranteed to work',
   'satisfaction guaranteed', '100% guaranteed', 'lifetime guarantee',
+  // FD-142: the spaced and spelled-out percent, money-back, and "for life". There is still no bare
+  // "guaranteed for": "Your spot is guaranteed for the next hour" is a booking.
+  '100 % guaranteed', '100 percent guarantee', '100 percent guaranteed', 'money-back guarantee',
+  'guaranteed for life',
 ];
 const ES_OUTCOME_GUARANTEE = [
   'le garantizamos', 'garantizamos que', 'garantizamos los resultados', 'garantizamos resultados',
   'resultados garantizados', 'satisfaccion garantizada', '100% garantizado', '100% garantizada',
   'garantia de por vida',
+  // FD-142: "garantizo" is the first person alone, the twin of "i guarantee".
+  'garantizo', '100 % garantizado', '100 % garantizada', 'garantia de devolucion',
+  'garantizado de por vida', 'garantizada de por vida',
 ];
 // "There are no guaranteed results" and "No garantizamos resultados" deny the promise. Only the outcome
 // phrases read these: "no le costará" and "no tendrá que pagar" are coverage promises that start with "no".

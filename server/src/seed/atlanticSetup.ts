@@ -64,7 +64,7 @@ const CHANNELS = ['sms', 'whatsapp', 'email', 'webchat', 'voice'] as const;
 
 // Steps are instructions to the model: numbered, one question to the patient at a time, an action named as @name, a
 // hand-off naming its team by key (hand_off takes a key), a slot search naming one of the PMS contract's visit types.
-// They quote no price, make no diagnosis or coverage promise, and never speak as a member of staff.
+// They quote no price, make no diagnosis, promise no coverage or result, and never speak as a member of staff.
 const scenario = (s: Omit<ScenarioSeed, 'channels' | 'enabled' | 'priority' | 'holding' | 'completes_with'> & Partial<Pick<ScenarioSeed, 'priority' | 'holding' | 'completes_with'>>): ScenarioSeed =>
   ScenarioInput.parse({ ...s, channels: [...CHANNELS], enabled: true });
 

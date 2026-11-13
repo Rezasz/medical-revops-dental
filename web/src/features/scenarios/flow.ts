@@ -125,7 +125,7 @@ export function buildScenarioFlow(s: Scenario, ctx: ScenarioFlowContext): Flow {
 
   // Lane 4, Checks out: the reply is read again before anything leaves.
   const outY = top + 20;
-  const outTip = `Held if the reply states an amount, gives a diagnosis, says "you need" a treatment, promises coverage or says "I'm ${ctx.humanName || 'a person'}".`;
+  const outTip = `Held if the reply states an amount, gives a diagnosis, says "you need" a treatment, promises coverage or a result, or says "I'm ${ctx.humanName || 'a person'}".`;
   const outBottom = task('guard-out', 'send', outY, 'Guardrails out', 'amounts, diagnoses, promises', outTip);
   down('e-out', tail, outY);
   const safeY = outBottom + 20 + GATE_R;

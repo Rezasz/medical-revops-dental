@@ -125,7 +125,7 @@ function GenerateBody({ prefill, client, onGenerated }: { prefill: { type: Conte
           </>
         )}
       </section>
-      <p className="small muted">The draft is checked for prices, coverage promises and patient names, and waits in the library for a staff member to approve it.</p>
+      <p className="small muted">The draft is checked for prices, promises about coverage or results, and patient names, and waits in the library for a staff member to approve it.</p>
       {error && <Notice tone="error">{error}</Notice>}
       <Button block disabled={!ready} busy={busy} onClick={() => void generate()}>
         Generate

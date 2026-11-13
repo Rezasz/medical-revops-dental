@@ -237,7 +237,7 @@ const HIT_WORDS: Readonly<Record<string, string>> = {
   amount: 'A price or an amount',
   diagnosis: 'A diagnosis',
   necessity: '“You need” and a treatment',
-  guarantee: 'A promise about coverage',
+  guarantee: 'A promise about coverage or results',
   impersonation: 'Claiming to be a person',
 };
 

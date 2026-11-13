@@ -1299,3 +1299,33 @@ describe('outcome guarantees (FD-138)', () => {
     for (const text of texts) expect.soft(outbound(text), text).toContain('guarantee');
   });
 });
+
+describe('outcome guarantees, follow-up forms (FD-142)', () => {
+  it('the follow-up forms hit the guarantee key: garantizo, a spaced or spelled-out percent, money-back and for life', () => {
+    const hits = [
+      '100 % guaranteed.',
+      'We 100 percent guarantee it.',
+      'Results are 100 percent guaranteed.',
+      'We offer a money-back guarantee.',
+      'Our work is guaranteed for life.',
+      'Le garantizo que durará.',
+      '100 % garantizado.',
+      'Le ofrecemos garantía de devolución de su dinero.',
+      'Nuestro trabajo está garantizado de por vida.',
+    ];
+    for (const text of hits) expect.soft(outbound(text), text).toContain('guarantee');
+  });
+
+  it('their negated, booking and question forms have no hit', () => {
+    const allowed = [
+      "We can't 100 percent guarantee that time.",
+      'There is no money-back guarantee on whitening.',
+      'Your spot is guaranteed for the next hour.',
+      'Can you check whether a money-back guarantee applies?',
+      'No le garantizo ese horario.',
+      'Su lugar está garantizado si responde SÍ.',
+      'No hay garantía de devolución.',
+    ];
+    for (const text of allowed) expect.soft(outbound(text), text).toEqual([]);
+  });
+});
