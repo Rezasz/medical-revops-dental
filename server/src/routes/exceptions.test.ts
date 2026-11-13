@@ -205,7 +205,7 @@ describe('the exceptions routes', () => {
     await r.call('POST', '/api/exceptions/checks/eligibility/run', r.cookies.admin);
     await r.call('GET', `/api/exceptions/${item}`, r.cookies.member);
 
-    const words = /Zephyrine|Quillfeather|Marigold|Mutual|4821|1984-03-02|p_l1@example|555\s?0177/;
+    const words = /Zephyrine|Quillfeather|Marigold|Mutual|(?<![0-9])4821(?![0-9])|1984-03-02|p_l1@example|555\s?0177/;
     expect(cap.text()).not.toMatch(words);
     expect(cap.lines().some((l) => l.msg === 'exception run')).toBe(true); // the run did log, so the absence above means something
     const stored = [

@@ -145,4 +145,32 @@ describe('the content reaper (FD-145)', () => {
       expect(audits(r.deps, 'content.submit', id), `item ${id}`).toEqual([]);
     }
   });
+
+  it('an orphan draft the content check refuses stays drafting at version 1 with one warning, and the round goes on', async () => {
+    const r = await rig();
+    // As the first title seeds them: without the approval workflow the clean draft's submit logs its own warning.
+    createTeam(r.db, { key: 'front_office', name: 'Front Office' });
+    seedWorkflows(r.db, 'atlantic', [CONTENT_APPROVAL_SEED]);
+    // A price is a content-check hit (routes.test.ts refuses it content_unsafe). Ids run in order, so the refusal comes first.
+    const refused = orphan(r.deps, '2026-W44', { title: 'Cleaning special', body: 'Cleanings from $49. #smile' });
+    const clean = orphan(r.deps, '2026-W45');
+    const warn = vi.spyOn(r.deps.log, 'warn');
+    const info = vi.spyOn(r.deps.log, 'info');
+    const error = vi.spyOn(r.deps.log, 'error');
+    const { job, firstRound } = startJob(r.deps);
+    await firstRound;
+    await job.stop();
+    const left = getItem(r.db, refused)!;
+    expect([left.status, left.version, left.approval_id]).toEqual(['drafting', 1, null]);
+    expect(audits(r.deps, 'content.submit', refused)).toEqual([]);
+    // The round went on to the clean draft after the refusal.
+    expect(status(r.deps, clean)).toBe('in_review');
+    expect(audits(r.deps, 'content.submit', clean)).toEqual([{ actor_kind: 'system', detail: JSON.stringify({ item: clean, status: 'in_review' }) }]);
+    expect(warn.mock.calls).toEqual([[{ item: refused, code: 'content_unsafe' }, 'content orphan draft not submitted']]);
+    expect(info).toHaveBeenCalledWith({ count: 2, submitted: 1, items: [refused, clean] }, 'content orphan drafts submitted');
+    expect(error.mock.calls.filter((c) => c[1] === 'content orphan drafts failed')).toEqual([]);
+    // Logs carry ids and codes only: not the refused draft's price, words or title.
+    const logged = JSON.stringify([...warn.mock.calls, ...info.mock.calls, ...error.mock.calls]);
+    for (const leak of ['$49', 'Cleanings', 'Cleaning special']) expect(logged).not.toContain(leak);
+  });
 });

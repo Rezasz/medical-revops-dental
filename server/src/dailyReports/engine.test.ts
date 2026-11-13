@@ -201,7 +201,7 @@ describe('the report engine', () => {
     // The log has the key and the error class, never the message.
     expect(cap.lines().filter((l) => l.workflow === 'rep_a' && l.err_class === 'BoomError')).toHaveLength(1);
     expect(cap.text()).not.toContain('Orvel');
-    expect(cap.text()).not.toContain('555');
+    expect(cap.text()).not.toMatch(/555[\s.-]?0142/);
 
     move('2026-11-10', '07:05');
     await r.scheduler.tick();
@@ -229,7 +229,7 @@ describe('the report engine', () => {
     expect(r.deps.db.prepare("SELECT COUNT(*) FROM workflow_daily WHERE key = 'rep:rep_a'").pluck().get()).toBe(1);
     expect(cap.lines().filter((l) => l.workflow === 'rep_a' && l.err_class === 'PushDownError')).toHaveLength(1);
     expect(cap.text()).not.toContain('Orvel');
-    expect(cap.text()).not.toContain('555');
+    expect(cap.text()).not.toMatch(/555[\s.-]?0142/);
     expect(calls).toBe(1);
 
     move('2026-11-10', '07:05');

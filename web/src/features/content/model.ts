@@ -228,10 +228,22 @@ export interface PostResult {
 const httpUrl = (u: string | null): string | null => (u !== null && /^https?:\/\//i.test(u) ? u : null);
 
 /**
+ * Who tries a failed post again. The server allows 3 attempts in all, the first included. The minute tick takes scheduled
+ * items only, and Publish now is the sheet's action on an approved or scheduled item; on any other status publishItem
+ * refuses the item, so nothing tries the post again.
+ */
+const retryNote = (status: ContentItem['status']): string =>
+  status === 'scheduled'
+    ? ' The schedule tries it again, up to 3 attempts in all.'
+    : status === 'approved'
+      ? ' Publish now tries it again, up to 3 attempts in all.'
+      : '';
+
+/**
  * Each account's result (FD-77): one line per social channel of the item, in its order. A channel with no post row had
  * no connected account and was skipped. An item nothing was tried for yet has no lines.
  */
-export function postResults(i: Pick<ContentItem, 'channels' | 'posts'>): PostResult[] {
+export function postResults(i: Pick<ContentItem, 'channels' | 'posts' | 'status'>): PostResult[] {
   if (i.posts.length === 0) return [];
   return socialChannels(i).map((network) => {
     const label = CHANNEL_NAMES[network];
@@ -243,7 +255,7 @@ export function postResults(i: Pick<ContentItem, 'channels' | 'posts'>): PostRes
       case 'posting':
         return { network, label, state: 'posting', text: 'Posting…', url: null };
       case 'failed':
-        return { network, label, state: 'failed', text: `Failed (${post.error_code ?? 'error'}). It is tried again, at most 3 times.`, url: null };
+        return { network, label, state: 'failed', text: `Failed (${post.error_code ?? 'error'}).${retryNote(i.status)}`, url: null };
     }
   });
 }

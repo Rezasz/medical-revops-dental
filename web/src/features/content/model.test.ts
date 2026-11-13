@@ -221,7 +221,7 @@ describe('content model', () => {
     // One line per social channel, in the item's order; a channel with no post row had no connected account.
     expect(postResults(item({ channels: ['instagram', 'facebook', 'tiktok'], status: 'scheduled', posts: [fb, ig] }))).toEqual([
       { network: 'instagram', label: 'Instagram', state: 'published', text: 'Published', url: 'https://instagram.demo/p/abc123' },
-      { network: 'facebook', label: 'Facebook', state: 'failed', text: 'Failed (unavailable). It is tried again, at most 3 times.', url: null },
+      { network: 'facebook', label: 'Facebook', state: 'failed', text: 'Failed (unavailable). The schedule tries it again, up to 3 attempts in all.', url: null },
       { network: 'tiktok', label: 'TikTok', state: 'skipped', text: 'Skipped: not connected', url: null },
     ]);
     expect(postResults(item({ channels: ['youtube'], status: 'published', posts: [{ ...ig, account_id: 'acct_yt', network: 'youtube', state: 'posting', url: null }] }))).toEqual([
@@ -231,6 +231,21 @@ describe('content model', () => {
     expect(postResults(item({ status: 'scheduled', posts: [] }))).toEqual([]);
     // Only an http(s) link is a link.
     expect(postResults(item({ channels: ['instagram'], posts: [{ ...ig, url: 'javascript:alert(1)' }] }))[0]?.url).toBeNull();
+  });
+
+  it('a failed post says who tries it again: the schedule on a scheduled item, Publish now on an approved one, nobody on any other status', () => {
+    const post = (error_code: string | null) => [{ account_id: 'acct_fb', network: 'facebook' as const, state: 'failed' as const, url: null, error_code }];
+    const text = (status: ContentItem['status'], error_code: string | null = 'unavailable') =>
+      postResults(item({ channels: ['facebook'], status, posts: post(error_code) }))[0]?.text;
+    expect(text('scheduled')).toBe('Failed (unavailable). The schedule tries it again, up to 3 attempts in all.');
+    expect(text('approved')).toBe('Failed (unavailable). Publish now tries it again, up to 3 attempts in all.');
+    // Nothing tries the post again: publishItem refuses an item in any other status.
+    expect(text('published')).toBe('Failed (unavailable).');
+    expect(text('needs_consent')).toBe('Failed (unavailable).');
+    // No error code on the post reads "error", in each wording.
+    expect(text('scheduled', null)).toBe('Failed (error). The schedule tries it again, up to 3 attempts in all.');
+    expect(text('approved', null)).toBe('Failed (error). Publish now tries it again, up to 3 attempts in all.');
+    expect(text('published', null)).toBe('Failed (error).');
   });
 
   it('Request consent is offered again once the last request is more than 30 days old', () => {
