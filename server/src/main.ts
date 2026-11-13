@@ -2,12 +2,12 @@ import { join } from 'node:path';
 import { buildApp, createLogger, createStubServices } from './app.js';
 import { seedChannelsFromEnv } from './channels/seed.js';
 import { seedConnectorsFromEnv } from './connectors/seed.js';
-import { startConsentCheck } from './content/consent.js';
 import { markInterrupted } from './demo/night.js';
 import { initSettings, openDb } from './db/index.js';
 import type { AppDeps } from './deps.js';
 import { loadEnvOrExit } from './env.js';
 import { parseSettingsKey } from './integrations/crypto.js';
+import { APP_JOBS } from './jobs.js';
 import { loadDemoOffset } from './practice/demoTime.js';
 import { seedInstallProfile } from './seed/atlantic.js';
 import { startBackgroundJobs, stopForShutdown, wireServices } from './services.js';
@@ -39,8 +39,8 @@ if (channels.created.length > 0) log.info({ channels: channels.created }, 'chann
 const deps: AppDeps = { env, db, log, ...createStubServices() };
 wireServices(deps);
 const jobs = startBackgroundJobs(deps);
-// FD-75's daily consent check, here until a task that owns services.ts moves it there (FD-75 decision 1).
-const consents = startConsentCheck(deps);
+// The app's own timed jobs (jobs.ts), in their list's order; FD-75's daily consent check is the first.
+const appJobs = APP_JOBS.map((start) => start(deps));
 
 const app = await buildApp(deps);
 await app.listen({ host: env.HOST, port: env.PORT });
@@ -51,7 +51,8 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, async () => {
     log.info({ signal }, 'shutting down');
     await jobs.stop();
-    await consents.stop();
+    // Last started, first stopped; each waits for a round in flight, so the database outlives it.
+    for (const job of [...appJobs].reverse()) await job.stop();
     await app.close();
     await stopForShutdown(deps);
     await deps.connectors.close().catch(() => {});
