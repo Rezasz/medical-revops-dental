@@ -1,104 +1,104 @@
 [
   {
-    "id": "A1-token-check-skipped",
+    "id": "a1-token-check-skipped",
     "file": "server/src/ask/proposals/decide.ts",
     "find": "  if (!verifyProposal(keyOf(deps), token, fields)) return refuse(deps, row, 'invalid_token');\n",
     "replace": "  if (!verifyProposal(keyOf(deps), token, fields) && token === '') return refuse(deps, row, 'invalid_token');\n",
     "test": "server/src/ask/proposals/decide.test.ts"
   },
   {
-    "id": "A2-user-binding-dropped-from-the-row-check",
+    "id": "a2-user-binding-dropped-from-the-row-check",
     "file": "server/src/ask/proposals/decide.ts",
     "find": "  if (row.user_key !== userKeyOf(user)) return refuse(deps, null, 'not_yours');\n",
     "replace": "  if (row.user_key === '' && userKeyOf(user) === '') return refuse(deps, null, 'not_yours');\n",
     "test": "server/src/ask/proposals/decide.test.ts"
   },
   {
-    "id": "A3-claim-without-the-pending-condition",
+    "id": "a3-claim-without-the-pending-condition",
     "file": "server/src/ask/proposals/store.ts",
     "find": "UPDATE assistant_proposals SET state = 'running' WHERE id = ? AND state = 'pending'",
     "replace": "UPDATE assistant_proposals SET state = 'running' WHERE id = ?",
     "test": "server/src/ask/proposals/decide.test.ts"
   },
   {
-    "id": "A4-expiry-ignored",
+    "id": "a4-expiry-ignored",
     "file": "server/src/ask/proposals/decide.ts",
     "find": "  if (realNowMs() >= row.expires_ms) {\n",
     "replace": "  if (realNowMs() >= row.expires_ms + 86_400_000 * 365) {\n",
     "test": "server/src/ask/proposals/decide.test.ts"
   },
   {
-    "id": "A5-approve-body-takes-more-than-the-token",
+    "id": "a5-approve-body-takes-more-than-the-token",
     "file": "server/src/routes/ask.ts",
     "find": "const approveBody = z.strictObject({ token: z.string().min(1).max(200) });",
     "replace": "const approveBody = z.object({ token: z.string().min(1).max(200) }).passthrough();",
     "test": "server/src/routes/ask.test.ts"
   },
   {
-    "id": "A6-role-not-read-again-at-approval",
+    "id": "a6-role-not-read-again-at-approval",
     "file": "server/src/ask/proposals/decide.ts",
     "find": "  const now = asNow(deps, user);\n",
     "replace": "  const now = user ?? asNow(deps, user);\n",
     "test": "server/src/ask/proposals/decide.test.ts"
   },
   {
-    "id": "A7-switch-on-without-the-preview-token",
+    "id": "a7-switch-on-without-the-preview-token",
     "file": "server/src/ask/proposals/kinds.ts",
     "find": "setWorkflowStatus(deps, args.key, 'on', args.preview_token, user)",
     "replace": "setWorkflowStatus(deps, args.key, 'on', undefined, user)",
     "test": "server/src/ask/proposals/decide.test.ts"
   },
   {
-    "id": "A8-detect-outbound-skipped-for-message",
+    "id": "a8-detect-outbound-skipped-for-message",
     "file": "server/src/ask/proposals/kinds.ts",
     "find": "humanFirstName(getAssistantSettings(deps.db)) }).length > 0) return refused('unsafe_text');",
     "replace": "humanFirstName(getAssistantSettings(deps.db)) }).length > 99) return refused('unsafe_text');",
     "test": "server/src/ask/proposals/kinds.test.ts"
   },
   {
-    "id": "A9-prepare-runs-the-action-for-real",
+    "id": "a9-prepare-runs-the-action-for-real",
     "file": "server/src/ask/proposals/kinds.ts",
     "find": "input.input, { actor, dryRun: true, approvedBy: actor.id, via: 'ask', signal });",
     "replace": "input.input, { actor, dryRun: false, approvedBy: actor.id, via: 'ask', signal });",
     "test": "server/src/ask/proposals/kinds.test.ts"
   },
   {
-    "id": "A10-a-propose-tool-executes-at-once",
+    "id": "a10-a-propose-tool-executes-at-once",
     "file": "server/src/ask/proposals/decide.ts",
     "find": "  const row = insertProposal(deps.db, user, kind, prepared.args, prepared.preview);\n",
     "replace": "  const row = insertProposal(deps.db, user, kind, prepared.args, prepared.preview);\n  await def.execute(deps, user, prepared.args, row.id, signal);\n",
     "test": "server/src/ask/proposals/attack.test.ts"
   },
   {
-    "id": "A11-decide-audit-removed",
+    "id": "a11-decide-audit-removed",
     "file": "server/src/ask/proposals/store.ts",
     "find": "  recordAudit(db, { actor, action: 'assistant.decide',",
     "replace": "  if (outcome === '') recordAudit(db, { actor, action: 'assistant.decide',",
     "test": "server/src/ask/proposals/decide.test.ts"
   },
   {
-    "id": "A12-a-patient-name-in-a-proposal-log-line",
+    "id": "a12-a-patient-name-in-a-proposal-log-line",
     "file": "server/src/ask/proposals/decide.ts",
     "find": "  deps.log.info({ proposal: row.id, kind, state: row.state }, 'ask proposal made');\n",
     "replace": "  deps.log.info({ proposal: row.id, kind, state: row.state, title: prepared.preview.title }, 'ask proposal made');\n",
     "test": "server/src/ask/proposals/decide.test.ts"
   },
   {
-    "id": "A13-round-two-offers-a-patient-the-card-did-not-list",
+    "id": "a13-round-two-offers-a-patient-the-card-did-not-list",
     "file": "server/src/waitlist/fill.ts",
     "find": "  const approved = fill.entries !== null ? new Set(JSON.parse(fill.entries) as string[]) : null;\n",
     "replace": "  const approved = fill.round === 1 && fill.entries !== null ? new Set(JSON.parse(fill.entries) as string[]) : null;\n",
     "test": "server/src/waitlist/fill.test.ts"
   },
   {
-    "id": "A14-staff-member-only-dropped-owner-proposes-a-message",
+    "id": "a14-staff-member-only-dropped-owner-proposes-a-message",
     "file": "server/src/ask/proposals/kinds.ts",
     "find": "  if (def.staffMemberOnly && user.kind !== 'staff') return false;\n",
     "replace": "  if (def.staffMemberOnly && user.kind === 'staff' && user.kind !== 'staff') return false;\n",
     "test": "server/src/ask/proposals/kinds.test.ts"
   },
   {
-    "id": "A15-sms-length-limit-skipped",
+    "id": "a15-sms-length-limit-skipped",
     "file": "server/src/ask/proposals/kinds.ts",
     "find": "    if (length(input.body) > max) return refused('too_long');\n",
     "replace": "    if (length(input.body) > max * 10) return refused('too_long');\n",
