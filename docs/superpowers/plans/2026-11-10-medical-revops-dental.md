@@ -198,6 +198,12 @@ FD-27). Implementers write it but never run it; the reviewer runs it in a throwa
   and Claude-Session lines; then remove the worktree and branch.
 - Gate after every merge on main: `pnpm -r typecheck && pnpm -r test` (the full suite runs in seconds). Milestone
   gates add `pnpm -r build` and every plants file, run in `~/Developer/dental-gate` on the merged commit.
+  - **M5 and M6** (PM consult 56) share one run, as a reviewer's dispatch (decisions log, 17:17;
+    `.agents/M5/plants-run-brief.md`). Each chunk of at most 8 plants is one hold of `.agents/gate.lock`. At its end,
+    every plant whose entry, `file` or `test` changed since the run's base runs again on main.
+  - **M5's last merge** is the squash of the last of FD-142 to FD-145 to land. M5's plants gate is green when every
+    plant has been caught on a commit whose copy of its `file` and `test` matches that merge's, and `pnpm -r build`
+    passed there.
   - On the coding server, full gates run in `.claude/worktrees/gate`, a detached worktree. It sits on the projects
     volume, which holds the pnpm store.
   - These gates also take the shared lock in the Conventions. The server suite takes ~3 min here, against 73 s on the
@@ -352,13 +358,15 @@ FD-123, FD-124 and FD-125's contracts are their briefs (`.agents/FD-12x/brief.md
 | FD-142 | Guarantee follow-ups: Spanish `garantizo`, a spaced or spelled-out percent, money-back and lifetime guarantees; the key named as coverage or results wherever it is described (FD-138's review m1, m3 and m4) | M5 | std | — (PM consult 55) | — |
 | FD-143 | The deploy files' follow-ups: the prod app's `PUBLIC_URL` pinned to its host; `deploy.test.ts` refuses merge keys, `extends` and `x-` blocks, and imports the mocks' token rule (FD-140's review m4 and m5) | M5 | SEC | FD-140, FD-73 (PM consult 55) | — |
 | FD-144 | Campaign tabs' staff tests: every failing view named, the live chat tab's trigger cards, the admin case's fetches, and the paid ads tab's controls (FD-141's review m1-m3; FD-73's review, ruling 9) | M5 | std | FD-141, FD-73 (PM consult 55) | — |
+| FD-145 | The crash reapers: a post a dead process left `posting` is retried with its first key, an automation's unsubmitted draft is submitted, and a tick with nothing to post reads no consent (FD-77's gap 12 and review m1; FD-76's crash window and review m2) | M5 | SEC | FD-76, FD-77, FD-73 (PM consult 56) | — |
+| FD-146 | Webhook and ad-lead hardening: a role's webhook limit counts signed requests only, strict webhook events, one speed-to-lead text per number in 24 hours, and no stale lead from the mocks (FD-73's review m1, m2 and m5-m7; FD-70's review m8) | M7 | SEC | FD-73, FD-70 (PM consult 56) | — |
 | FD-78 | Demo history generator: conversations, calls, workflows | M7 | std | FD-77 | 052 |
 | FD-102 | Demo history for Growth: website, ads, reputation, content | M7 | std | FD-78 | 053 |
 | FD-79 | Reports: live operations | M7 | std | FD-78 | 054 |
 | FD-80 | Reports: roadmap KPIs | M7 | std | FD-79, FD-102 | — |
 | FD-81 | Setup checklist | M7 | std | FD-78, FD-40, FD-41, FD-64, FD-69, FD-71, FD-72, FD-83 | — |
 | FD-82 | Help centre | M7 | std | FD-81 | — |
-| FD-83 | Integrations screen; LLM keys in the store | M7 | SEC | FD-78, FD-68, FD-73, FD-74, FD-76, FD-77, FD-92 | 058 |
+| FD-83 | Integrations screen; LLM keys in the store (in four parts, PM consult 56) | M7 | SEC | FD-78, FD-68, FD-73, FD-74, FD-76, FD-77, FD-92 | 058 |
 | FD-84 | Satisfaction survey after resolution | M7 | std | FD-79 | 055 |
 | FD-103 | Hand-logged staff calls | M7 | std | FD-65 | — |
 | FD-104 | Patient lifecycle map | M7 | std | FD-45, FD-71 | — |
@@ -14801,6 +14809,22 @@ export function platformChips(o: AdsOverview): { key: AdPlatform | 'all'; label:
 - **Manual**: the tab at 1280 px light and dark, the create dialog, a sim ad lead texted in under a minute, 390 px.
   Save in `.agents/FD-73/screens/`.
 
+**As built** (PM consults 55 and 56; `.agents/FD-73/review.md`, APPROVED; squash `f243fee`).
+- **Plants** (`plants/ads.plants.json`, 7): `ads-webhook-signature-skipped`, `ads-duplicate-guard-removed`,
+  `ads-text-without-web-ref`, `ads-tool-takes-a-list`, `ads-create-ignores-its-key`,
+  `ads-cancelled-appointment-counts` and `ads-create-open-to-staff`.
+- **Two clocks** (consult 55, ruling 4). The mocks stamp a lead on their practice clock, and reconcile judges `late` on
+  the app's. Only the app can run ahead. Then reconcile is blind to a lost webhook, but never texts late. Keeping the
+  mocks in step is FD-87's (review m4).
+- **One number, several leads** (consult 55, ruling 5). Each lead opens its own web request. FD-146 sends at most one
+  speed-to-lead text per conversation in 24 hours (review m5).
+- **The webhook event** strips an unknown key today. FD-146 makes the three webhook events strict (review m1).
+- **The staff rule's web test** is FD-144's (review m3; consult 55, ruling 6). The server's 403 is the guard.
+- **Accepted** (consult 55, ruling 7): `autoRoutes.test.ts` L43 and L145, the four `tabs.ts` keys, the simulator's
+  token-guarded scope, `requireSeeded`'s 503, and the nav wrap as one CSS line.
+- **Follow-ups:** FD-146 takes m1, m2, m5-m7 and the mocks' stale lead. The gate texting any valid E.164 is FD-83's
+  note for real providers, and on FD-89's list.
+
 **File map.** FD-53 and FD-63 (mock modules, `mountMcpServer`, store); FD-13 (`mocks/messaging/outbox.ts`,
 `signMockWebhook`, `verifyMockWebhook`); FD-12 (`connectors/roles.ts`, `seed.ts`, `forRole`, `connector.call`); FD-15
 (`channels/webhooks.ts`, the raw-body pattern); FD-14 (`addNote`, `addEvent`); FD-16 (gate, `conversationFor`); FD-67
@@ -15359,12 +15383,81 @@ an FD-73 fix round took it. Test-only. Its brief comes from the PM consult at FD
   a failure in one view never hides the next (m1).
 - `LiveChatTab`'s trigger cards: staff see no Edit or Delete, and an admin does, through a session (m2).
 - The admin case asserts its fetched URLs, as the staff case does (m3).
-- The paid ads tab's `AdsActions` and `AdsCompactCard`: staff see a status chip, and no switch or Create campaign. An
-  admin sees them (FD-73's review, ruling 9).
+- The paid ads tab's `AdsActions`, `AdsTab` and `AdsCompactCard`: staff see a status chip, and no switch or Create
+  campaign. An admin sees them (FD-73's review, ruling 9). The chips and switches are `AdsTab`'s, in its table and its
+  compact rows; `AdsCompactCard` draws figures only (PM consult 56).
 
-**Acceptance tests.** They guard code that is already right, so the review's plants are their red. The brief names the
-titles.
+**Acceptance tests.** They guard code that is already right, so the review's plants are their red. As built (squash
+`7835301`), in `staff.dom.test.tsx`:
+- › "staff see no admin control in the campaign tabs' actions and compact views" and › "an admin sees them" (FD-141's,
+  now naming every failing view and checking the admin's fetches);
+- › "staff see no Edit or Delete on the live chat tab's trigger cards, and an admin does";
+- › "staff see a chip, never a switch or Create campaign, in the paid ads tab, its actions and its phone card".
 - **Plants:** the review's three, one held out.
+
+### FD-145 · The crash reapers: a dead process's post retried, its drafts submitted, an idle tick quiet
+
+**Risk:** SEC · **Depends on:** FD-76, FD-77, FD-73 (PM consult 56) · **Migration:** none
+
+**Task.** FD-77's gap 12 and review m1, and FD-76's crash window and review m2 (decisions log, 16:42 to 17:46; PM
+consults 51 to 56). Its brief is `.agents/FD-145/brief.md`.
+
+**Files.** Modify `server/src/social/publish.ts` and its test, and `server/src/content/automations.ts`, which is
+union-merged: `startContentAutomations`' body and one import only. Create `server/src/content/reapDrafts.ts` and its
+test. Append one entry to each of `plants/social.plants.json` and `plants/content.plants.json`.
+
+**Rules.**
+- **When:** once, in each job's start function, before its timer. `main.ts` starts every job before `app.listen`, so
+  every `posting` row and every unsubmitted automation draft then belongs to a process that is gone. There is no time
+  test.
+- **Posts:** at `startPublishTick`, every `posting` row becomes `failed` with `error_code` `interrupted`, and
+  `attempts` unchanged. The next tick retries it through `publishItem`, which reads the consent and the content check
+  again, with the same key, `post:<item>:<account>`. A row on its last attempt stays `failed`.
+- **Drafts:** `takeOrphanDrafts` lists the automations' items (`content_automation_runs.item_id`) still `drafting` at
+  `version` 1. The first round submits each one through `submitItem` as the system, after reading it again. A
+  `ContentError` leaves the draft for staff, logged by code and id.
+- **An idle tick** (tick mode: the minute tick and FD-75's publisher list): with no claimable target, it runs
+  `finishIfDone` and returns. It reads no consent, writes no audit row and runs no content check. `claim` and the tick
+  share one predicate. Publish now is unchanged.
+- **Logs:** counts and ids only.
+
+**Acceptance tests.** The brief's eight titles: three in `social/publish.test.ts`' "a post a dead process left
+(FD-145)", two in its "a tick with nothing to post (FD-145)", and three in `content/reapDrafts.test.ts`.
+- **Plants:** `social-interrupted-post-not-reaped` and `content-orphan-draft-skips-consent` (committed), and the
+  review's five, one held out.
+
+### FD-146 · Webhook and ad-lead hardening: a signed-only role limit, strict events, one lead text a day
+
+**Risk:** SEC · **Depends on:** FD-73, FD-70 (PM consult 56) · **Migration:** none
+
+**Task.** FD-73's review m1, m2 and m5-m7, and its stale-lead note ("Not FD-73's"), with FD-70's review m8. Its brief
+is `.agents/FD-146/brief.md`.
+
+**Files.** Modify `connectors/webhooks.ts`; the webhook event schemas in `integrations/contracts/ads.ts`, `reviews.ts`
+and `social.ts`; `ads/leads.ts`; `mocks/messaging/outbox.ts`; `mocks/ads/module.ts`; and `mocks/sim/adsPage.ts`. Also
+their tests: `connectors/webhooks.test.ts`, `ads/leads.test.ts`, `mocks/messaging/messaging.test.ts` and
+`mocks/ads/ads.test.ts`. Append one entry to each of `plants/connectors.plants.json` and `plants/ads.plants.json`.
+
+**Rules.**
+- **Limits:** the route's limit is per address (`RATE_LIMIT`, as FD-15's webhooks). After the signature verifies, a
+  role allows 600 signed requests a minute of real time; past that, 429 `rate_limited`. Unsigned requests never count
+  against a role. Why: since FD-73, the ad leads share the role's budget (FD-70's m8).
+- **Strict events:** `AdLeadEvent` (its `lead` included), `ReviewsWebhookEvent` and `SocialWebhookEvent` are strict.
+  An unknown key is 400 `invalid_event`, with field paths only, and nothing is stored. `AdLead` stays as it is, because
+  `list_leads` returns it.
+- **One text in 24 hours:** a lead whose conversation had a `texted` lead in the last 24 hours of the practice clock is
+  `blocked` (`recent_lead_text`), and nothing is sent. Its web request still opens. The send is single-flight per
+  conversation.
+- **No stale lead:** the mocks' outbox stamps `queued_at_ms`. `startDelivery`'s `expireAfterMs`, which only the ads
+  module passes (10 minutes), marks an older entry `dead` before any attempt. Reconcile then finds the lead late.
+  Consult 53's "a webhook lead is never late" stands.
+- **Smaller:** the ads contract walk names `transform`; `ads/leads.test.ts`' restart title is written in double
+  quotes; and the simulator's phone field reads "mobile, with its country code (+1 602 555 0123)".
+
+**Acceptance tests.** The brief's titles: three new ones in `connectors/webhooks.test.ts`, whose "413 and 429" case is
+rewritten; two in `ads/leads.test.ts`; two in `mocks/messaging/messaging.test.ts`; and one in `mocks/ads/ads.test.ts`.
+- **Plants:** `webhook-role-counts-unsigned` and `ads-second-lead-texted` (committed), and the review's five, one held
+  out.
 
 ### FD-78 · Demo history generator: conversations, calls, workflows
 
@@ -15430,7 +15523,8 @@ export interface DemoNotice { from: LocalDate; to: LocalDate; conversations: num
 //   'GET /api/demo/history': { res: { history: DemoHistoryView; available: { ok: true } | { ok: false; reason: HistoryBlock } } };
 //   'POST /api/demo/history': { body: { days?: number /* 28–91, 91 */ }; res: { history: DemoHistoryView } }; // 202; 409 { error }
 //   'GET /api/demo/notice': { query: { from: string; to: string }; res: { notice: DemoNotice | null } };
-// contracts/today.ts: TodayResponse gains  demo: DemoNotice | null
+// contracts/today.ts: TodayResponse gains  history_notice: DemoNotice | null
+//   as built (PM consult 56): TodayExtras.demo already holds the demo clock; the lifecycle route's field stays demo
 export function atPracticeTime<T>(at: Date, fn: () => T): T;   // lib/clock.ts; sync only, throws on nesting or a thenable
 export function createRandom(seed: number): Random;             // lib/random.ts (moved); Random as today
 export function deriveSeed(...parts: (number | string)[]): number;
@@ -15478,6 +15572,12 @@ export function DemoDataNote(p: { notice: DemoNotice | null }): JSX.Element | nu
   - At first boot `startHistoryOnBoot` runs it when the mode is fictional, `INSTALL_PROFILE=atlantic`,
     `DEMO_HISTORY=on` and `demo_history` is absent. It checks every 60 s on an unref'd timer until FD-18's first full
     sync has succeeded, then runs once.
+  - **A restart mid-run** (PM consult 56; Part 5's item 0b). With the mode fictional, `INSTALL_PROFILE=atlantic`,
+    `DEMO_HISTORY=on` and FD-18's first full sync done, a stored history that reads `interrupted` resumes at boot from
+    `done_through`, with its stored seed, window and anchor. That is one saved so at shutdown, or one left `running`
+    by a crash, with no holder. It logs once, with days and counts only.
+  - A `failed` one waits for an admin's POST or the CLI: with the same seed and context, a boot retry would fail at
+    every start.
   - `buildTestApp` never starts it. It never fakes Play the night and calls no model.
 - **Window.**
   - `days` is 28–91, default 91 (`.agents/M7a-contracts/decisions.md` Q1).
@@ -15501,8 +15601,13 @@ export function DemoDataNote(p: { notice: DemoNotice | null }): JSX.Element | nu
       `visit_booked` events, floors and ceiling around the turns, and the outcome from FD-64's `callOutcome`.
     - Unknown callers use `freeNumbers`; with fewer than 10 free, those episodes use web chat instead.
   - **Workflows.**
-    - Per weekday: recall 12 sends, treatment 4, balance 5, reactivation 3, no-show 1, review 6.
+    - Per weekday: recall up to 12 sends, treatment 4, balance 5, reactivation 3, no-show 1, review 6.
     - 25 % get replies, and 18 % of recall sends book.
+    - **The recall sends follow the supply** (PM consult 56). A recall booking is one of the mirror's prophy or
+      perio-maintenance bookings: Part 3 measured 35 in 91 days on Atlantic, 4.5 % of 780 sends. So the window's sends
+      are round(R / 0.18), where R is its recall-routed bookings, spread over its weekdays. That is at most 12 on a
+      weekday, and never fewer on a day than that day's recall bookings. Each day's count derives from the context
+      alone. Part 5 builds it, as its item 0.
     - Every run ends `completed` or `exited`, with `audience_ref` `demo:<n>`, so it never meets a live enrolment.
   - **Fills and callbacks.** Two fills a week, 60 % filled through offers. Billing handoffs get a callback, done on the
     next open day.
@@ -15556,9 +15661,13 @@ export function DemoDataNote(p: { notice: DemoNotice | null }): JSX.Element | nu
   - It shows on Today (for the window since closing), Calls, Workflows, the SMS view and the reports.
 - **Audit:** `'demo.history': ['days']`, target `demo:history`, label "Generated demo history".
 - **Logs:** part keys, days, counts, ms, error classes. Never text, names or numbers.
-- **Bounds** at 91 days: 60 000 rows at most (about 1 900 conversations and 1 000 calls); under 400 ms a day and 30 s
-  in all, measured on the build host under the gate lock (PM consult 53). Report the per-day distribution: min,
-  median, p95 and max, beside the 400 ms bound. A miss is reported, never a raised bound.
+- **Bounds** at 91 days: 60 000 rows at most; under 400 ms a day and 30 s in all, measured on the build host under
+  the gate lock (PM consult 53). Report the per-day distribution: min, median, p95 and max, beside the 400 ms bound. A
+  miss is reported, never a raised bound.
+  - **Measured** by Part 3 on Atlantic, seed 20261110 (PM consult 56): 31 292 rows; 1 308 conversations, 1 221 of
+    them patient threads (the plan's "about 1 900" was a sizing estimate); 988 calls; 13.8 to 14.1 s in all. Per day,
+    the median was 158 ms. Run 1 had one day at 415 ms, and run 2 had none over 270 ms.
+  - A day over 400 ms in both of two runs is a minor finding for FD-89's list, never a raised bound.
 
 **Acceptance tests** (real database; FD-7's harness with Dentrix; the mirror synced; frozen clock; invented staff).
 - `lib/clock.test.ts` › "atPracticeTime pins now and restores it; nesting or a promise throws".
@@ -15592,6 +15701,8 @@ export function DemoDataNote(p: { notice: DemoNotice | null }): JSX.Element | nu
   demo/history/execute.ts". It reads the build's sources, `src/**/*.ts` without `*.test.ts` and `fake-*.ts` (PM
   consult 53: `ask/fake-world.ts` and `promises.race.worker.mjs` are test code).
 - `boot.test.ts` › "waits for the first full sync, runs once; off with DEMO_HISTORY=off".
+- `boot.test.ts` › "a boot resumes an interrupted history from done_through, and leaves a failed one for an admin"
+  (PM consult 56).
 - `cli.test.ts` › "the CLI reads --days and --seed, and refuses anything else" (PM consult 53).
 - routes › "staff admins start it (202); owner 403; staff 403 admin_only; reads for anyone".
 - web `model.test.ts` › "the note's text; nothing for null".
@@ -16665,7 +16776,8 @@ export function categoryOf(v: IntegrationView): IntegrationCategory;
   - `|classify=<provider>:<model>` is appended only when `classify` differs.
 - **MCP rows.**
   - URL: FD-12's `checkConnectorUrl`, 400 `invalid_url`.
-  - Auth header, and `webhook_secret` for roles that push webhooks: write-only secrets.
+  - Auth header, and `webhook_secret` for roles that push webhooks: write-only secrets, labelled "Auth header" and
+    "Webhook signing secret" (PM consult 44).
   - **Sync tools**:
     - `client.listServerTools` (15 s, FD-12's limits) → `syncTools`, which replaces the integration's rows in one
       transaction;
@@ -16704,6 +16816,11 @@ export function categoryOf(v: IntegrationView): IntegrationCategory;
     emergency. In the mock each such reply re-routes Clinical urgent and re-sends the 911 at most once an hour
     (FD-109 item 8c). (Consultant 3's note; PM consult 23.)
   - `SITE_HOST` needs DNS and TLS (FD-88).
+  - An outbound call is never forwarded. A provider that can transfer one changes `CALLBACK_LINE` and the outbound
+    goodbye first (decisions log, 04:41; PM consult 56).
+  - In fictional mode, a real SMS or email provider sends only to allowlisted addresses, as voice dials only
+    allowlisted numbers. Today the gate texts any valid E.164 (FD-73's review, "Not FD-73's"; PM consult 56).
+  - The connectors' webhook counts a role's limit on signed requests only (FD-146).
 - **Limits** (as FD-11's routes):
   - secrets 1–4096 characters;
   - Test and Sync at most 10 a minute per user each (429);
@@ -16760,6 +16877,10 @@ the LLM; invented names):
   - › "two syncs at once leave one consistent set": run concurrently with `Promise.all` on one id → 409 `busy` for
     one, and the rows are equal to a single sync's.
 - `connectors/client.test.ts` › "a blocked tool answers not_allowed and makes no request".
+- `connectors/client.test.ts` › "a caller's abort ends its own wait for the shared connect, and the other callers still
+  connect" (PM consults 16 and 56).
+- `gate/rules.test.ts` › "in fictional mode, a reply into a live call to a number off the allowlist is refused
+  not_allowlisted, and one on it is allowed" (FD-64's review minor 3; PM consults 41 and 56).
 - `connectors/safeFetch.test.ts`, on the `lookup` seam:
   - › "tries the next checked address when the first refuses": `127.0.0.2` closed, then `127.0.0.1` listening,
     allowlisted;
