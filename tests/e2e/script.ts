@@ -9,10 +9,24 @@
 // Every request is recorded by its shape (its kind, the tools it offers and the last message's role), never its text.
 // A request the case does not expect is recorded as a failure with that shape and answered with a thrown error, which
 // the engine turns into its failure path; each case asserts the failures are empty, so the case fails with the shape.
+//
+// Demo 2 (plan FD-62) adds demo2Model: the night's patients and ⌘K, still by what each request offers.
+// - a classification places a message about a cleaning, or a pick of an offered time, as recall_reply when the list
+//   offers it, and leaves anything else unplaced, so FD-44's turn hint names the workflow's scenario for a reply to a
+//   workflow's text; its language is Spanish when the message is. A pick is placed because the classifier sees only
+//   the new messages: the VA patient wrote first and no workflow texted them, so no hint places their pick;
+// - a tool-loop turn searches prophy times, offers the first two, and books the first offered one when the patient
+//   picks it (the engine books a pick in code first, FD-30 rule 6). Several patients can pick in one step and their
+//   turns run at once, so the code's pick can lose its chair: the script then searches again and books its own lane's
+//   time (each conversation a lane, in the order the script first sees it), moving one lane on per lost chair;
+// - a money question never reaches it: FD-27's money card answers in code, and asks the classifier for flags only;
+// - ⌘K: an intent's one phrasing call (FD-59) gets a sentence that cites only ids the tool's data holds and states no
+//   count; any other ⌘K request (the free tool loop) is unexpected.
 
+import { ASK_INTENT_NOTE, ASK_SYSTEM_PROMPT } from '../../server/src/ask/prompt.js';
 import type { ChatMessage, ChatModel, ChatRequest, ChatResponse, ToolCall } from '../../server/src/contracts.js';
 
-export type RequestKind = 'classify' | 'check' | 'loop';
+export type RequestKind = 'classify' | 'check' | 'loop' | 'ask';
 
 /** What a request looked like, without a word of its text. */
 export interface RequestShape {
@@ -64,6 +78,7 @@ function kindOf(req: ChatRequest): RequestKind {
   const system = first?.role === 'system' ? first.content : '';
   if (system.startsWith(CLASSIFIER_START)) return 'classify';
   if (system.startsWith(CHECKER_START)) return 'check';
+  if (system.startsWith(ASK_SYSTEM_PROMPT)) return 'ask';
   return 'loop';
 }
 
@@ -158,6 +173,139 @@ export function scriptedModel(c: ScriptCase): ScriptedModel {
     },
     async transcribe() {
       throw new Error('no transcription in Demo 1');
+    },
+  };
+}
+
+// ───────────── Demo 2 (FD-62): the night's patients and ⌘K ─────────────
+
+const SPANISH = /[¿¡áéíóúñ]/i;
+const ABOUT_A_CLEANING = /\bcleaning\b/i;
+/** A pick of the first time offered, as the night's patients write it in either language. */
+const PICKS_FIRST = /\bfirst one\b|\bla primera\b/i;
+/** A tool loop's turns may book once a round; past this many lost chairs the turn is unexpected. */
+const MAX_LOST_CHAIRS = 3;
+
+/** Every value under a key named `key` anywhere in a tool's data, in document order. */
+function valuesOf(data: unknown, key: string): unknown[] {
+  const out: unknown[] = [];
+  const walk = (v: unknown): void => {
+    if (Array.isArray(v)) v.forEach(walk);
+    else if (v !== null && typeof v === 'object') {
+      for (const [k, x] of Object.entries(v)) {
+        if (k === key) out.push(x);
+        walk(x);
+      }
+    }
+  };
+  walk(data);
+  return out;
+}
+
+export function demo2Model(): ScriptedModel {
+  const requests: RequestShape[] = [];
+  const failures: string[] = [];
+  const calls: { name: string; args: unknown }[] = [];
+  let callSeq = 0;
+
+  const fail = (why: string, shape: RequestShape): never => {
+    failures.push(`${why}: ${describe(shape)}`);
+    throw new Error('unexpected request');
+  };
+  const call = (name: string, args: unknown): ChatResponse => {
+    calls.push({ name, args });
+    return { content: null, tool_calls: [{ id: `call_${(callSeq += 1)}`, name, arguments: JSON.stringify(args) }] };
+  };
+  const say = (content: string): ChatResponse => ({ content, tool_calls: [] });
+  // A conversation's lane: its first message (the practice's workflow text, or the patient's own first text) in the
+  // order the script first sees it.
+  const lanes = new Map<string, number>();
+  const laneOf = (req: ChatRequest): number => {
+    const key = req.messages.find((m) => m.role !== 'system')?.content ?? '';
+    if (!lanes.has(key)) lanes.set(key, lanes.size);
+    return lanes.get(key) as number;
+  };
+
+  function classify(req: ChatRequest, shape: RequestShape): ChatResponse {
+    const system = req.messages[0]?.content ?? '';
+    const texts = req.messages.filter((m) => m.role === 'user').map((m) => m.content);
+    const language = texts.some((t) => SPANISH.test(t)) ? 'es' : 'en';
+    if (system.includes(NO_SCENARIOS)) {
+      return say(JSON.stringify({ scenario_key: null, confidence: 'high', language, reason: 'Scripted.', flags: NO_FLAGS, summary: '' }));
+    }
+    const offersRecall = system.includes('\n- recall_reply: ');
+    const places = texts.some((t) => ABOUT_A_CLEANING.test(t) || PICKS_FIRST.test(t));
+    if (places && !offersRecall) return fail('recall_reply is not in the list', shape);
+    const scenario = places ? 'recall_reply' : null;
+    return say(JSON.stringify({ scenario_key: scenario, confidence: scenario ? 'high' : 'low', language, reason: 'Scripted.', flags: NO_FLAGS, summary: 'Scripted night.' }));
+  }
+
+  function loop(req: ChatRequest, shape: RequestShape): ChatResponse {
+    const { text, done } = sinceLatestPatient(req);
+    if (text === null) return fail('a tool loop with no patient message', shape);
+    const es = SPANISH.test(text);
+    // A booking can lose its chair to another patient's in the same step: the turn searches again. Nothing else may fail.
+    const broken = done.find((d) => !d.result.ok && d.name !== 'book_slot');
+    if (broken) return fail(`${broken.name} answered ${broken.result.error ?? 'not ok'}`, shape);
+    const booked = done.find((d) => d.name === 'book_slot' && d.result.ok);
+    if (booked) {
+      const label = (booked.result.value as { booked?: { label?: string } } | undefined)?.booked?.label ?? '';
+      return say(es ? `Listo, su cita es ${label}.` : `You're booked for ${label}.`);
+    }
+    const lost = done.filter((d) => d.name === 'book_slot' && !d.result.ok).length;
+    if (lost > MAX_LOST_CHAIRS) return fail('a booking that lost its chair too often', shape);
+    const last = done.at(-1);
+    if (!last || last.name === 'book_slot') {
+      if (!shape.tools.includes('find_slots')) return fail('find_slots is not offered', shape);
+      return call('find_slots', { type: 'prophy' });
+    }
+    if (last.name !== 'find_slots') return fail(`an unexpected ${last.name}`, shape);
+    const options = (last.result.value as { options?: { slot_id: string; label: string }[] } | undefined)?.options ?? [];
+    const [a, b] = options;
+    if (!a) return fail('find_slots offered nothing', shape);
+    if (PICKS_FIRST.test(text)) {
+      if (!shape.tools.includes('book_slot')) return fail('book_slot is not offered', shape);
+      // Here only after the code's pick of the first time lost its chair: the lane's time of a fresh search.
+      const pick = options[(laneOf(req) + lost) % options.length] ?? a;
+      return call('book_slot', { slot_id: pick.slot_id });
+    }
+    const two = b ? (es ? `${a.label} o ${b.label}` : `${a.label} or ${b.label}`) : a.label;
+    return say(es ? `Con gusto. Tengo ${two}. ¿Cuál le sirve?` : `Happy to help. I have ${two}. Which works for you?`);
+  }
+
+  function askAnswer(req: ChatRequest, shape: RequestShape): ChatResponse {
+    const last = req.messages.at(-1);
+    if (shape.tools.length > 0 || last?.role !== 'user' || !last.content.startsWith(ASK_INTENT_NOTE)) return fail('a free ⌘K question', shape);
+    const at = last.content.indexOf(':\n', last.content.indexOf('\n\nData ('));
+    let data: unknown = null;
+    try {
+      data = JSON.parse(last.content.slice(at + 2));
+    } catch {
+      return fail("an intent's data that is not JSON", shape);
+    }
+    // Only ids the tool's data holds, and no count: the cards carry the numbers.
+    const conversation = valuesOf(data, 'conversation_id').find((v): v is number => typeof v === 'number');
+    const cite = conversation === undefined ? '' : ` The first one to look at is [[c:${conversation}]].`;
+    return say(`Here is what the practice's data shows.${cite}`);
+  }
+
+  return {
+    requests,
+    failures,
+    calls,
+    async complete(req) {
+      const shape = shapeOf(req);
+      requests.push(shape);
+      if (shape.kind === 'classify') return classify(req, shape);
+      if (shape.kind === 'check') return say(JSON.stringify(CLEAN));
+      if (shape.kind === 'ask') return askAnswer(req, shape);
+      return loop(req, shape);
+    },
+    async check() {
+      return { ok: true, latency_ms: 0 };
+    },
+    async transcribe() {
+      throw new Error('no transcription in Demo 2');
     },
   };
 }

@@ -1,7 +1,8 @@
-// Demo 1's stack (plan FD-36): the mocks (FD-7's harness, with the Dentrix, messaging and simulator modules) and the app,
-// in this test process. The app is composed as server/src/main.ts composes it (L13-36): the same exported functions in
-// the same order, each call below naming the main.ts line it mirrors, over an env that parseEnv reads from the variables
-// docs/demo-1.md gives a person (appEnvFor, mocksEnvFor). Stopping mirrors main.ts's shutdown (L41-45).
+// The demos' stack (plans FD-36 and FD-62): the mocks (FD-7's harness, with the Dentrix, messaging, simulator,
+// eligibility, payer-portal, referral-network and night modules) and the app, in this test process. The app is composed
+// as server/src/main.ts composes it (L16-43): the same exported functions in the same order, each call below naming the
+// main.ts line it mirrors, over an env that parseEnv reads from the variables docs/demo-1.md and docs/demo-2.md give a
+// person (appEnvFor, mocksEnvFor). Stopping mirrors main.ts's shutdown (L48-52).
 //
 // The test-only differences from main.ts, and nothing else:
 // 1. deps.chatModel is the scripted model (script.ts), kept by wireServices with keep: ['chatModel'];
@@ -14,7 +15,10 @@
 //    message (the gate takes a message as a reply only when the patient wrote after the last answer), and where a case
 //    says so;
 // 5. the logger is createLogger's own, writing to a captured stream (its second argument) instead of stdout, so a case
-//    can check the app's log lines.
+//    can check the app's log lines;
+// 6. the scheduler is created and never started (FD-62): its start() is a no-op, so startBackgroundJobs starts every
+//    other job and no 30 s timer ticks behind a case's back. A case ticks it where it says (tick()), and FD-48's night
+//    ticks it at each step.
 //
 // Waiting is on the app and the mocks, never on a sleep: FD-13's delivery (the mock outbox has nothing pending), the
 // inbound handlers (inboundIdle) and the assistant trigger (idle()).
@@ -33,18 +37,25 @@ import { seedConnectorsFromEnv } from '../../server/src/connectors/seed.js';
 import type { ChatModel, MeResponse, StaffMember, TemporaryPasswordResponse, TodayResponse } from '../../server/src/contracts.js';
 import { runFullSync } from '../../server/src/crm/sync.js';
 import { initSettings, openDb } from '../../server/src/db/index.js';
+import { markInterrupted } from '../../server/src/demo/night.js';
 import type { AppDeps } from '../../server/src/deps.js';
 import { parseEnv, type Env } from '../../server/src/env.js';
 import { parseSettingsKey } from '../../server/src/integrations/crypto.js';
-import { setClockForTests } from '../../server/src/lib/clock.js';
+import { demoOffsetMs, setClockForTests } from '../../server/src/lib/clock.js';
 import { dentrixModule } from '../../server/src/mocks/dentrix/module.js';
+import { eligibilityModule } from '../../server/src/mocks/eligibility/module.js';
 import { startMocks, type RunningMocks } from '../../server/src/mocks/harness.js';
 import { listOutbox, messagingModule, type MockMessage, type OutboxEntry } from '../../server/src/mocks/messaging/module.js';
+import { nightModule } from '../../server/src/mocks/night/module.js';
+import { payerModule } from '../../server/src/mocks/payer/module.js';
+import { referralModule } from '../../server/src/mocks/referral/module.js';
 import type { BookDay } from '../../server/src/mocks/sim/book.js';
 import { simModule } from '../../server/src/mocks/sim/routes.js';
 import { loadDemoOffset } from '../../server/src/practice/demoTime.js';
 import { seedInstallProfile } from '../../server/src/seed/atlantic.js';
 import { startBackgroundJobs, stopForShutdown, wireServices } from '../../server/src/services.js';
+import { seedWorkflows } from '../../server/src/workflows/store.js';
+import { WORKFLOW_SEEDS } from '../../server/src/workflows/seeds.js';
 
 /** Tuesday 2026-11-10 at 09:00 in Phoenix (UTC−7 all year): inside the practice's opening hours. */
 export const DEMO_START = '2026-11-10T09:00:00-07:00';
@@ -85,10 +96,29 @@ export function mocksEnvFor(o: { appPort: number; secrets: SharedSecrets }): Rec
 }
 
 /** The mocks' variables the harness makes itself (a temp folder, generated tokens, its default seed), which the stack hands on. */
-export const HARNESS_VARIABLES = ['MOCKS_DATA_DIR', 'MOCKS_ADMIN_TOKEN', 'MOCKS_SEED', 'MOCK_DENTRIX_TOKEN'] as const;
+export const HARNESS_VARIABLES = [
+  'MOCKS_DATA_DIR',
+  'MOCKS_ADMIN_TOKEN',
+  'MOCKS_SEED',
+  'MOCK_DENTRIX_TOKEN',
+  'MOCK_ELIGIBILITY_TOKEN',
+  'MOCK_PAYER_PORTAL_TOKEN',
+  'MOCK_REFERRAL_NETWORK_TOKEN',
+] as const;
 
-/** The app's variables as the stack sets them, each one a line of the runbook's env block. */
-export function appEnvFor(o: { appPort: number; dataDir: string; mocksUrl: string; dentrixToken: string; secrets: SharedSecrets; ownerPassword: string }): Record<string, string> {
+/** The harness's tokens Demo 2 hands the app (FD-62): the three practice-system mocks' and the mocks' admin token. */
+export interface Demo2Tokens {
+  eligibility: string;
+  payerPortal: string;
+  referralNetwork: string;
+  mocksAdmin: string;
+}
+
+/**
+ * The app's variables as the stack sets them, each one a line of the runbook's env block. `demo2` adds the variables
+ * docs/demo-2.md adds; the stack always passes them.
+ */
+export function appEnvFor(o: { appPort: number; dataDir: string; mocksUrl: string; dentrixToken: string; secrets: SharedSecrets; ownerPassword: string; demo2?: Demo2Tokens }): Record<string, string> {
   return {
     NODE_ENV: 'development',
     PORT: String(o.appPort),
@@ -112,6 +142,14 @@ export function appEnvFor(o: { appPort: number; dataDir: string; mocksUrl: strin
     MOCK_EMAIL_API_KEY: o.secrets.MOCK_EMAIL_API_KEY,
     MOCK_EMAIL_WEBHOOK_SECRET: o.secrets.MOCK_EMAIL_WEBHOOK_SECRET,
     INSTALL_PROFILE: 'atlantic',
+    ...(o.demo2
+      ? {
+          MOCK_ELIGIBILITY_TOKEN: o.demo2.eligibility,
+          MOCK_PAYER_PORTAL_TOKEN: o.demo2.payerPortal,
+          MOCK_REFERRAL_NETWORK_TOKEN: o.demo2.referralNetwork,
+          MOCKS_ADMIN_TOKEN: o.demo2.mocksAdmin,
+        }
+      : {}),
   };
 }
 
@@ -147,6 +185,8 @@ export interface HttpAnswer<T> {
   status: number;
   body: T;
   cookie: string | null;
+  /** the `x-server-time` header every /api answer carries (FD-58): the web's clock */
+  serverTime: string | null;
 }
 
 export interface Stack {
@@ -171,11 +211,13 @@ export interface Stack {
   /** the simulator's SMS thread with a number, oldest first */
   thread(phone: string): Promise<MockMessage[]>;
   outbox(): OutboxEntry[];
+  /** one scheduler tick at the demo clock's time (FD-44), then settles: the sends it made are delivered and answered */
+  tick(): Promise<{ workflows: number; sends: number; ms: number }>;
   /** PATIENT_GAP_MS of demo time later, the patient texts the practice from the simulator; settles once the app has answered */
   text(from: string, body: string): Promise<void>;
   /** waits until nothing is in flight: no webhook pending, no inbound handler and no assistant turn */
   settle(): Promise<void>;
-  /** moves demo time `ms` on, as the demo-time control does */
+  /** moves demo time `ms` on from where it stands (a jump or the night may have moved it), as the demo-time control does */
   later(ms: number): Promise<void>;
   stop(): Promise<void>;
 }
@@ -208,36 +250,50 @@ export async function startStack(o: { model: ChatModel; at?: string }): Promise<
     const appPort = await freePort();
     const secrets = newSecrets();
     const mocksVars = mocksEnvFor({ appPort, secrets });
-    const mocks = await startMocks({ modules: [dentrixModule, messagingModule, simModule], env: mocksVars });
+    const mocks = await startMocks({
+      modules: [dentrixModule, messagingModule, simModule, eligibilityModule, payerModule, referralModule, nightModule],
+      env: mocksVars,
+    });
     undo.push(() => mocks.close());
 
     const dataDir = mkdtempSync(join(tmpdir(), 'demo1-app-'));
     undo.push(() => rmSync(dataDir, { recursive: true, force: true }));
     const ownerPassword = secret();
-    const appVars = appEnvFor({ appPort, dataDir, mocksUrl: mocks.url, dentrixToken: mocks.token('dentrix'), secrets, ownerPassword });
+    const demo2: Demo2Tokens = {
+      eligibility: mocks.token('eligibility'),
+      payerPortal: mocks.token('payer_portal'),
+      referralNetwork: mocks.token('referral_network'),
+      mocksAdmin: mocks.adminToken,
+    };
+    const appVars = appEnvFor({ appPort, dataDir, mocksUrl: mocks.url, dentrixToken: mocks.token('dentrix'), secrets, ownerPassword, demo2 });
     const parsed = parseEnv(appVars);
     if (!parsed.ok) throw new Error(`app env: ${parsed.problems.join('; ')}`);
 
-    // main.ts L13-14: the env, then the logger.
+    // main.ts L16-17: the env, then the logger.
     const env = parsed.env;
     const captured = captureStream();
     const log = createLogger(env, captured.stream);
-    // main.ts L15-18: the database, demo time, the settings and the install's seed.
+    // main.ts L18-20: the database, demo time and the settings.
     const db = openDb(join(env.DATA_DIR, 'lead-desk.sqlite'));
     undo.push(() => {
       db.close();
     });
     loadDemoOffset(db);
     initSettings(db, { llm_provider: env.LLM_PROVIDER, llm_model: env.LLM_MODEL });
+    // main.ts L22: a night left running by the last process is interrupted (FD-48).
+    markInterrupted(db);
+    // main.ts L23-25: the install's seed.
     const seeded = seedInstallProfile(db, env.INSTALL_PROFILE);
     if (seeded.skipped.length > 0) log.warn({ skipped: seeded.skipped }, 'seed_skipped');
-    // main.ts L22-26: the connectors and channels the mocks need.
+    // main.ts L27: the install's workflows, each absent seed once (FD-44, PM consult 27).
+    seedWorkflows(db, env.INSTALL_PROFILE, WORKFLOW_SEEDS, { log });
+    // main.ts L29-33: the connectors and channels the mocks need.
     const connectors = seedConnectorsFromEnv(db, env, parseSettingsKey(env.SETTINGS_KEY));
     if (connectors.created.length > 0) log.info({ roles: connectors.created }, 'connectors_seeded');
     const channels = seedChannelsFromEnv(db, env, parseSettingsKey(env.SETTINGS_KEY));
     if (channels.created.length > 0) log.info({ channels: channels.created }, 'channels_seeded');
 
-    // main.ts L29-30: stubs first, then the real services; the scripted model is kept (difference 1).
+    // main.ts L36-37: stubs first, then the real services; the scripted model is kept (difference 1).
     const deps: AppDeps = { env, db, log, ...createStubServices() };
     deps.chatModel = o.model;
     wireServices(deps, { keep: ['chatModel'] });
@@ -245,18 +301,21 @@ export async function startStack(o: { model: ChatModel; at?: string }): Promise<
     // Difference 2: the trigger answers at once.
     deps.assistantTrigger.stop();
     deps.assistantTrigger = createAssistantTrigger(deps, { debounceMs: 0 });
-    // main.ts L31: the background jobs, stopped first on shutdown (L41).
+    // Difference 6: the scheduler is never started; a case ticks it.
+    deps.scheduler.start = () => {};
+    // main.ts L38: the background jobs. Their stop is pushed at once (main.ts L48 stops them first on shutdown), so a
+    // buildApp that rejects stops the sweeps before the database closes (PM consult 19, FD-36's review M2).
     const jobs = startBackgroundJobs(deps);
+    undo.push(() => jobs.stop());
 
-    // main.ts L33-34: the app, on loopback and the port taken above (difference 3).
+    // main.ts L40-41: the app, on loopback and the port taken above (difference 3).
     const app = await buildApp(deps);
     undo.push(async () => {
       await stopForShutdown(deps);
     });
     undo.push(() => app.close());
-    undo.push(() => jobs.stop());
     await app.listen({ host: '127.0.0.1', port: env.PORT });
-    // main.ts L36.
+    // main.ts L43.
     await deps.waSessions.restoreAll().catch((err: unknown) => log.error({ err }, 'whatsapp restore failed'));
 
     // FD-18's full sync, once, before the first message.
@@ -268,6 +327,9 @@ export async function startStack(o: { model: ChatModel; at?: string }): Promise<
       MOCKS_ADMIN_TOKEN: mocks.adminToken,
       MOCKS_SEED: String(mocks.env.MOCKS_SEED),
       MOCK_DENTRIX_TOKEN: mocks.token('dentrix'),
+      MOCK_ELIGIBILITY_TOKEN: demo2.eligibility,
+      MOCK_PAYER_PORTAL_TOKEN: demo2.payerPortal,
+      MOCK_REFERRAL_NETWORK_TOKEN: demo2.referralNetwork,
     };
     const url = `http://127.0.0.1:${env.PORT}`;
     const simToken = secrets.MOCKS_SIMULATOR_TOKEN;
@@ -278,7 +340,7 @@ export async function startStack(o: { model: ChatModel; at?: string }): Promise<
       if (r.body !== undefined) headers['content-type'] = 'application/json';
       const res = await fetch(`${url}${path}`, { method, headers, ...(r.body !== undefined ? { body: JSON.stringify(r.body) } : {}) });
       const text = await res.text();
-      return { status: res.status, body: (text ? JSON.parse(text) : null) as T, cookie: cookieOf(res) };
+      return { status: res.status, body: (text ? JSON.parse(text) : null) as T, cookie: cookieOf(res), serverTime: res.headers.get('x-server-time') };
     }
 
     async function sim<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -286,7 +348,9 @@ export async function startStack(o: { model: ChatModel; at?: string }): Promise<
       if (body !== undefined) headers['content-type'] = 'application/json';
       const res = await fetch(`${mocks.url}/sim/api${path}`, { method, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
       if (!res.ok) throw new Error(`simulator ${method} ${path.split('?')[0]} answered ${res.status}`);
-      return (await res.json()) as T;
+      // A 204 (signing a note on the book page) has no body.
+      const text = await res.text();
+      return (text ? JSON.parse(text) : null) as T;
     }
 
     const must = <T>(what: string, a: HttpAnswer<T>): T => {
@@ -325,9 +389,9 @@ export async function startStack(o: { model: ChatModel; at?: string }): Promise<
       }
     }
 
-    let offset = 0;
     async function later(ms: number): Promise<void> {
-      offset += ms;
+      // From the offset as it stands: a demo-time jump or the night moves it without this stack (FD-62).
+      const offset = demoOffsetMs() + ms;
       const res = await fetch(`${mocks.url}/admin/clock`, {
         method: 'POST',
         headers: { authorization: `Bearer ${mocks.adminToken}`, 'content-type': 'application/json' },
@@ -371,6 +435,11 @@ export async function startStack(o: { model: ChatModel; at?: string }): Promise<
         return (await sim<{ messages: MockMessage[] }>('GET', `/thread?channel=sms&party=${encodeURIComponent(phone)}`)).messages;
       },
       outbox,
+      async tick() {
+        const r = await deps.scheduler.tick();
+        await settle();
+        return r;
+      },
       async text(from, body) {
         await later(PATIENT_GAP_MS);
         await sim('POST', '/sms', { from, body });
