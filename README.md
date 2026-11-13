@@ -61,6 +61,7 @@ without printing any values. `.env` is never committed, and `.env.example` ships
 | `SESSION_SECRET` | At least 32 random characters (`openssl rand -base64 48`); it signs session cookies |
 | `SETTINGS_KEY` | Required: base64 of exactly 32 random bytes (`openssl rand -base64 32`); it seals integration secrets (AES-256-GCM). Losing or changing it makes every stored secret unreadable |
 | `PUBLIC_URL` | `https://prima.qualibot.pro`, used in PIN and handover messages |
+| `SITE_HOST` | Optional (blank: `site.` followed by `PUBLIC_URL`'s host): the public website's host name only, with no scheme or port. It must differ from `PUBLIC_URL`'s host. Only this host serves the website, and every other host serves the app (FD-67) |
 | `DATA_DIR` | Holds `lead-desk.sqlite` and the WhatsApp auth folders (`/data` in Docker) |
 | `OPENAI_API_KEY`, `DEEPINFRA_API_KEY` | The key of the chosen provider is required; the other may be blank |
 | `LLM_PROVIDER`, `LLM_MODEL` | First-boot defaults (`openai` or `deepinfra`); Settings changes them afterwards |
@@ -71,6 +72,7 @@ without printing any values. `.env` is never committed, and `.env.example` ships
 | `MOCK_SMS_API_KEY`, `MOCK_SMS_WEBHOOK_SECRET`, `MOCK_EMAIL_API_KEY`, `MOCK_EMAIL_WEBHOOK_SECRET` | Required when `SEED_CONNECTORS=mocks` (blank means unset), each at least 32 characters whenever set: the mock SMS and email providers' API keys and webhook secrets, the same values the mocks process uses. They seed the two mock channels |
 | `MOCK_VOICE_API_KEY`, `MOCK_VOICE_WEBHOOK_SECRET` | Required by the mocks process, each at least 32 characters: the mock voice provider's API key and webhook secret. Without them the mocks refuse to start, naming the variable |
 | `MOCK_ELIGIBILITY_TOKEN`, `MOCK_PAYER_PORTAL_TOKEN`, `MOCK_REFERRAL_NETWORK_TOKEN` | Optional, read by both processes: the mocks serve the eligibility, payer portal and referral network tools with them, and with `SEED_CONNECTORS=mocks` the app seeds a connector for each role whose token is set. A blank token seeds no connector for its role, and the app then says it isn't connected |
+| `MOCK_REVIEWS_TOKEN`, `MOCK_REVIEWS_WEBHOOK_SECRET` | Required by the mocks process, each at least 32 characters: the mock review platforms' bearer token and the secret that signs their webhooks. With `SEED_CONNECTORS=mocks` the app seeds its Review platforms (mock) connector with both (FD-70) |
 | `DATA_MODE` | Optional, default and only value `fictional`: the app holds fictional patients only. Leave it unset or `fictional`; a blank or any other value stops the server |
 | `CRM_SYNC_INTERVAL_MS` | Optional, default 300000 (five minutes, also when blank), at least 60000: how often the CRM reads Dentrix's change log |
 | `AI_PAUSE_HOURS` | Optional, default 12: how long the AI stays quiet after an admin message |

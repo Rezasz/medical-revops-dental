@@ -45,4 +45,5 @@ export const PROVIDERS: Record<string, ProviderSpec> = {
   mock_email: { kind: 'channel', label: 'Mock email', config: z.object({ base_url: connectorUrl, from_address: z.email() }).strict(), secrets: ['api_key', 'webhook_secret'], roles: ['email'] },
   mock_voice: { kind: 'channel', label: 'Mock voice', config: z.object({ base_url: connectorUrl, from_number: e164 }).strict(), secrets: ['api_key', 'webhook_secret'], roles: ['voice'] },
   whatsapp_business: { kind: 'channel', label: 'WhatsApp Business', config: noConfig, secrets: [], roles: ['whatsapp'] },
+  webchat: { kind: 'channel', label: 'Website chat', config: noConfig, secrets: [], roles: ['webchat'] },
 };

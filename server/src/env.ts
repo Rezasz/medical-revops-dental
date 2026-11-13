@@ -76,6 +76,9 @@ export const envSchema = z
     MOCK_ELIGIBILITY_TOKEN: blankIsUnset(z.string().trim().optional()),
     MOCK_PAYER_PORTAL_TOKEN: blankIsUnset(z.string().trim().optional()),
     MOCK_REFERRAL_NETWORK_TOKEN: blankIsUnset(z.string().trim().optional()),
+    /** FD-70: the mock review platforms' bearer token (a missing one seeds no reviews connector) and the secret that signs their webhooks */
+    MOCK_REVIEWS_TOKEN: blankIsUnset(z.string().trim().optional()),
+    MOCK_REVIEWS_WEBHOOK_SECRET: mockSecret,
     /** the mock SMS and email providers' API keys and webhook secrets (FD-15's seeded channels); required when SEED_CONNECTORS=mocks */
     MOCK_SMS_API_KEY: mockSecret,
     MOCK_SMS_WEBHOOK_SECRET: mockSecret,
