@@ -340,8 +340,10 @@ FD-123, FD-124 and FD-125's contracts are their briefs (`.agents/FD-12x/brief.md
 | FD-134 | A crown candidate on every demo date (PM consult 48) | M5 | std | — | — |
 | FD-135 | Picks: a reschedule with no visit to move gives way to a booking hint; an ordinal follows the order shown (consultant consult 9, 2a and 2b) | M5 | std | FD-69 | — |
 | FD-136 | An emergency with no time left is waitlisted and handed off; a refused completion goes back to the model (consult 9's notes) | M5 | std | FD-135 | — |
-| FD-137 | The model's replies in plain text: a line-start `*` becomes a dash, and `**` pairs go (consultant consult 10, Q1) | M5 | std | FD-136 | — |
+| FD-137 | The model's replies in plain text: a line-start `*` becomes a dash, and `**` pairs go (consultant consult 10, Q1); an emergency search's default window, and a routine booking the practice system refuses handed off in code (PM consult 53) | M5 | std | FD-136 | — |
 | FD-138 | Outcome guarantees: a narrow "we guarantee" list in the guardrails' guarantee key (consultant consult 10, Q3) | M5 | std | — (PM consult 52) | — |
+| FD-139 | A DOM test environment for the web: jsdom and Testing Library, opted in per file, with FD-65's single fetch and FD-104's narrow list as the first component tests | M5 | std | — (PM consult 53) | — |
+| FD-140 | The deploy files, out of FD-88: one image, the app and the mocks as two compose services, health checks, the volumes, and a blank `.env.example` | M5 | SEC | — (PM consult 53) | — |
 | FD-78 | Demo history generator: conversations, calls, workflows | M7 | std | FD-77 | 052 |
 | FD-102 | Demo history for Growth: website, ads, reputation, content | M7 | std | FD-78 | 053 |
 | FD-79 | Reports: live operations | M7 | std | FD-78 | 054 |
@@ -356,7 +358,7 @@ FD-123, FD-124 and FD-125's contracts are their briefs (`.agents/FD-12x/brief.md
 | FD-85 | Mobile polish: bottom bar, sheets, More, quick actions | M7 | std | FD-78, FD-65, FD-68, FD-71, FD-72, FD-73, FD-74, FD-76, FD-81, FD-83 | — |
 | FD-86 | Dark-mode audit and visual QA | M7 | std | FD-78, FD-79, FD-80, FD-81, FD-82, FD-83, FD-84, FD-85, FD-87, FD-102, FD-103, FD-104, FD-105 | — |
 | FD-87 | Demo reset | M7 | std | FD-78, FD-102, FD-84 | — |
-| FD-88 | README, HANDOFF, ARCHITECTURE, deploy files for app + mocks | M7 | std | FD-87, FD-78, FD-79, FD-80, FD-81, FD-82, FD-83, FD-84, FD-85, FD-86, FD-102, FD-103, FD-104, FD-105 | — |
+| FD-88 | README, HANDOFF, ARCHITECTURE; the deploy files are FD-140's (PM consult 53) | M7 | std | FD-87, FD-78, FD-79, FD-80, FD-81, FD-82, FD-83, FD-84, FD-85, FD-86, FD-102, FD-103, FD-104, FD-105, FD-140 | — |
 | FD-89 | Final whole-branch security review | M7 | SEC | all | — |
 
 ---
@@ -11586,7 +11588,8 @@ differ from this section.
   - web `today/Tiles.tsx`.
 
 **Note (the brief's decision 3).** `web` has no DOM test environment. So the single fetch is held by `useSection`'s
-structure and proved live on the rig, not by a component test (PM consult 43).
+structure and proved live on the rig, not by a component test (PM consult 43). FD-139 adds that component test,
+`web/src/features/calls/PatientCalls.dom.test.tsx` (PM consult 53).
 
 ### FD-66 · Recall call steps through the voice provider
 
@@ -13033,7 +13036,9 @@ FD-14 (`addEvent`, `addNote`, `updateConversation`); FD-16 (`gate/rules.ts`, `ga
 - **A refused write (3a, Part 1).** book_slot and reschedule_visit re-read a slot Dentrix refused with `conflict`:
   taken now → today's `conflict`; still free → `not_allowed` with `NOT_BOOKABLE` ("The practice system would not
   book this for this patient. Do not offer or book other times, do not say why, and never say a time was taken. Say
-  a team member will help them book, and hand off to the front office."). No new error code.
+  a team member will help them book, and hand off to the front office."). No new error code. (PM consult 53: FD-137
+  ends the hint with "Say a team member will follow up to help them book. The front office is told automatically, so
+  do not hand off.", since the code makes the hand-off.)
 - **D2 (Part 2).** find_slots answers `not_allowed` with `NOT_BOOKABLE` for a verified patient the mirror holds
   `inactive`; other tiers are unchanged.
 - **FD-67's widget edge** (consult 47, ruling 1) stays an accepted edge, on FD-89's list: WIDGET_JS has no test
@@ -13045,6 +13050,8 @@ FD-14 (`addEvent`, `addNote`, `updateConversation`); FD-16 (`gate/rules.ts`, `ga
   `not_allowed` with `NOT_BOOKABLE` (3a's book_slot and reschedule_visit, D2's find_slots, by the model or rule 6)
   makes one engine hand-off per turn, after the reply settles: `front_office` at the scenario's priority, summary
   `HANDOFF_NOTES.not_bookable`, no pause. A hand-off the model made stays. Three `engine.test.ts` cases and one plant.
+  (PM consult 53: FD-137 makes the same hand-off in every scenario, with `HANDOFF_NOTES.not_bookable_visit` outside the
+  emergency one.)
 - **Part 3.** The type toggle writes through FD-28's `PUT /api/scheduling/rules`. Write controls show to admins only.
   FD-34's trace reads `hold_slot → held {label}` (` · dry run` on a dry run).
 - **The SEC review** runs 5 plants: item 11's, a gate-fact plant, the form-text log plant, one embed plant and one
@@ -14497,6 +14504,9 @@ workflow's route, preview and audit; the Live chat tab edits FD-69's chat trigge
   - `m5a.ts` (pure) + `m5a.test.ts`, `tabs-m5a.test.tsx`, `api-m5a.ts`.
 - Modify: FD-74's `web/src/features/campaigns/tabs.ts` — two lines (`sms`, order 1; `live_chat`, order 2). Nothing on
   the server.
+- Modify: FD-74's `web/src/features/visibility/model.test.ts`: its campaign-tab case (about L183) reads the real
+  `CAMPAIGN_TABS`, so with `sms` at order 1, `/campaigns` opens `/campaigns/sms` (PM consult 53; the orchestrator's
+  test-only commit).
 
 **Interfaces produced.**
 ```ts
@@ -14640,9 +14650,12 @@ overrides the rules it names.
 
 **Schema** (030): `ad_leads(id INTEGER PRIMARY KEY, connector_id INTEGER NOT NULL REFERENCES integrations(id),
 external_id TEXT NOT NULL, campaign_id TEXT NOT NULL, platform TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN
-('received','texted','blocked','failed','no_contact')), conversation_id INTEGER REFERENCES conversations(id),
-web_request_id INTEGER, attempts INTEGER NOT NULL DEFAULT 0, received_at TEXT NOT NULL, texted_at TEXT, UNIQUE
-(connector_id, external_id))`. Settings: `ads_leads_cursor` (an ISO time).
+('received','texted','blocked','failed','no_contact','late')), conversation_id INTEGER REFERENCES conversations(id),
+web_request_id INTEGER, attempts INTEGER NOT NULL DEFAULT 0, received_at TEXT NOT NULL, texted_at TEXT,
+greeting_name TEXT, locale TEXT NOT NULL DEFAULT 'en' CHECK (locale IN ('en','es')), UNIQUE (connector_id,
+external_id))`. Settings: `ads_leads_cursor` (an ISO time). PM consult 53 (FD-73's gaps 1 and 5): `greeting_name`
+and `locale` keep the greeting's inputs in the row, so a send after a restart greets as the first try would; `late`
+is a lead that reconcile found too late to text. 030 changes in place, since it has not merged.
 
 **Interfaces produced.**
 ```ts
@@ -14713,18 +14726,25 @@ export function platformChips(o: AdsOverview): { key: AdPlatform | 'all'; label:
   Front Office as team when it has none; FD-67's `recordAttribution` (`ad_lead`, `ref` the lead id, `utm_source`
   platform, `utm_medium` `lead_form`, `utm_campaign` the campaign id); FD-69's `openWebRequest('ad_lead')`.
 - **Speed-to-lead (D13).** `sendSpeedToLead`: `sendThroughGate` (author assistant, kind `proactive`, `client_ref`
-  `web:<id>`, so FD-69's fact sends it at any hour) with `SPEED_TO_LEAD` in the lead's locale: "Hi {first_name}, this
+  `web:<id>`, so FD-69's fact sends it at any hour) with `SPEED_TO_LEAD` in the lead's locale (`ad_leads.locale`, with
+  the name from `ad_leads.greeting_name`, both written at intake: PM consult 53): "Hi {first_name}, this
   is {practice}'s virtual assistant — thanks for reaching out! Would you like to book a visit? Reply with a day that
   suits you. Reply STOP to opt out." (and es). Fixed text, passes `detectOutbound`. Sent → `texted` with `texted_at`;
   opted out or any other block → `blocked`. `sweepAdLeads` (every 15 s) retries `received` rows up to 4 attempts
   while the request is under 10 minutes old, then `failed`. Replies run FD-30's turn (`new_patient_intake`).
   `reconcileAdLeads` (every 5 minutes) reads `list_leads` from the cursor minus 10 minutes, so a lost webhook is
-  texted late rather than never.
+  texted late rather than never. A lead whose `created_at` is more than 10 minutes before the round's start is stored
+  `late` instead: its thread, note, `lead_received` event, attribution and web request open as for any lead, so staff
+  answer it, and it is never texted, by the round or the sweep. A webhook lead is never late (PM consult 53, FD-73's
+  gap 5).
 - **Follow-up.** FD-61's `lead_not_booked` also takes a conversation with a `lead_received` event in the last
   `within_days` (its anchor is the earlier of that event and the first inbound), so form and ad leads that never
   answer get FD-61's +24 h, +72 h and +168 h steps. `CALL_OPENINGS` gains `speed_to_lead`: "Hi {first_name}, this is
-  {practice_name}'s virtual assistant, following up on your request for a visit." The seeded cadence gets no call
-  step; an admin may add one (FD-66's rules).
+  {practice_name}'s virtual assistant, following up on your request for a visit. If you'd rather not get these calls,
+  just say stop calling." and es "Hola {first_name}, le habla el asistente virtual de {practice_name}, para dar
+  seguimiento a su solicitud de una visita. Si prefiere no recibir estas llamadas, diga no me llamen." (PM consult 53,
+  FD-73's Q1: FD-66's stop sentences, which `workflows/call.test.ts` requires of every opening; its key list gains
+  `'speed_to_lead'`). The seeded cadence gets no call step; an admin may add one (FD-66's rules).
 - **Attribution (D14).** An attribution belongs to a campaign when its `utm_campaign` is the campaign's id or its
   `campaignCode`. Its booking is: for `booking`, FD-69's hold `booked` with its appointment; otherwise the first
   `visit_booked` (not rescheduled) on its conversation within 30 days after it. The appointment counts only when
@@ -14759,7 +14779,9 @@ export function platformChips(o: AdsOverview): { key: AdPlatform | 'all'; label:
   it once through the gate"; › "the text goes out at 22:00 on a Sunday"; › "an opted-out number is blocked and
   nothing else is sent"; › "the same lead twice at once makes one row and one text"; › "a bad, missing or stale
   signature is 401 and stores nothing"; › "the sweep retries a failed send and gives up after 10 minutes"; ›
-  "reconcile adds a lead the webhook lost, once".
+  "reconcile adds a lead the webhook lost, once"; › "a restart before the text still greets by name, in the lead's
+  language" (PM consult 53); › "a lead reconcile finds more than 10 minutes late opens its request and is never
+  texted" (PM consult 53).
 - `ads/attribution.test.ts` › "a booking via a site form, chat or hold counts for the campaign in its UTM"; › "a lead
   booked on day 31, a rescheduled visit, or a cancelled appointment does not count"; › "one appointment counts once,
   for the latest touch".
@@ -14957,7 +14979,8 @@ names. Each shape is consultant consult 9's, word for word.
     - F2: a completion the catalog does not allow is not tried, and nothing is shown;
     - item 11's hand-off in code.
   - Consult 49's note (c), a code hand-off in routine scenarios, is the user's product choice, recommended "not now".
-    This task does not build it.
+    This task does not build it. The user chose it at 18:10 ("do the most logical way"), and FD-137 builds it (PM
+    consult 53).
 
 **Acceptance tests** (`engine.test.ts`). Real database, FD-10's Dentrix module in-process, a scripted classifier and
 model, and invented names. In (a)'s cases, Dentrix has no emergency or same-day time left.
@@ -14972,7 +14995,8 @@ model, and invented names. In (a)'s cases, Dentrix has no emergency or same-day 
   time, and the next open day's reserve is free. The scripted model searches with `to` set to today. Expect no
   `NONE_LEFT` in what the model sees, no `add_to_waitlist` call and no hand-off.
 - › "a refused completion reaches the model, and the refused round's text never goes out". A routine booking scenario,
-  a `NOT_BOOKABLE` refusal, and a model whose next round sees it and hands off.
+  a `NOT_BOOKABLE` refusal, and a model whose next round sees it and hands off. (PM consult 53, FD-137: under the new
+  hint the model replies without a hand-off, and the code hands off.)
 - › "a conflict on the completion reaches the model, which offers another time".
 - **The review's plants:** (a)'s waitlist call dropped, and (b)'s refused result withheld from the model (the old
   `return null`). The reviewer holds one more back.
@@ -14997,13 +15021,33 @@ model, and invented names. In (a)'s cases, Dentrix has no emergency or same-day 
 which the phone shows as written, and a `**` pair can hide a phrase from the outbound checks. The model's own reply
 passes through one plain-text step, on every channel, before anything reads it. There is no prompt rule.
 
+**Added by PM consult 53** (`.agents/FD-137/brief.md`, decisions 6-8; the user, 18:10: "do the most logical way").
+- **An emergency search's default window** (FD-136's review m1). `searchedBothEmergencyDays` compares the window
+  `find_slots` will search, not its arguments: from `from ?? <the practice's local date>` to
+  `to ?? addDays(<that start>, MAX_SPAN_DAYS - 1)`, with `MAX_SPAN_DAYS` exported from `actions/pms.ts`. A `from` two
+  weeks back with no `to` no longer reads as "no time left".
+- **A routine booking the practice system refuses goes to the front office in code.** `codeHandOff` hands off a
+  not-bookable refusal (`t.notBookable`) in every scenario, not only the emergency one: `front_office`, the scenario's
+  priority, no pause and no message. The emergency scenario keeps `HANDOFF_NOTES.not_bookable`. Elsewhere the note is
+  the new `HANDOFF_NOTES.not_bookable_visit`: "Visit not booked: the practice system would not let the assistant book
+  this patient. Please help them book." `no_time_left` stays emergency-only, a turn makes one code hand-off at most,
+  and a conflict stays with the model. This builds consult 49's note (c), which FD-136 left to the user.
+- **`NOT_BOOKABLE`'s hint drops its hand-off,** since the code now makes it: "The practice system would not book this
+  for this patient. Do not offer or book other times, do not say why, and never say a time was taken. Say a team
+  member will follow up to help them book. The front office is told automatically, so do not hand off." No
+  consultant: the patient hears the same thing.
+
 **Files.**
 - Create: `server/src/assistant/plain.ts` (pure) and `plain.test.ts`.
 - Modify:
   - `assistant/engine.ts`: one call;
   - `assistant/engine.test.ts`;
   - `plants/assistant.plants.json`: one plant;
-  - `docs/demo-1.md`: one sentence.
+  - `docs/demo-1.md`: one sentence;
+  - `assistant/texts.ts`: `HANDOFF_NOTES.not_bookable_visit` (PM consult 53);
+  - `actions/texts.ts`: `NOT_BOOKABLE`'s text, with its three literals in `actions/texts.test.ts`,
+    `actions/run.test.ts` and `engine.test.ts` (PM consult 53);
+  - `actions/pms.ts`: `export` on `MAX_SPAN_DAYS`, and nothing else (PM consult 53).
 
 **Interfaces produced.**
 ```ts
@@ -15035,14 +15079,25 @@ export function plainReply(text: string): string;
   - › "a `*` list from the model reaches the phone as dashes, and the outbound classifier and the reply step hold that
     text";
   - › "a bolded name in 'I'm … from the front desk' is held on the code's impersonation hit, with a clean classifier";
-  - › "a draft holds the plain text".
+  - › "a draft holds the plain text";
+  - › "an emergency search whose default window ends before today changes nothing in code" (PM consult 53);
+  - › "a routine booking the practice system refuses is handed to the front office in code" (PM consult 53). It
+    replaces FD-136's › "a refused booking outside the emergency scenario makes no engine hand-off";
+  - › "a routine booking that lost its time to a conflict makes no hand-off in code" (PM consult 53).
+- FD-136's › "a refused completion reaches the model, and the refused round's text never goes out" keeps its title.
+  Its scripted model follows the new hint and does not hand off, so the model takes two rounds, and the one hand-off
+  is the code's (PM consult 53).
 - **Plants:** committed in `plants/assistant.plants.json`: the pass run after `checkOut`. The review's: the call
-  removed. The reviewer holds one more back.
+  removed, and the routine hand-off dropped, so `codeHandOff` returns outside the emergency scenario again (PM consult
+  53). The reviewer holds one more back.
 
 **File map** (at FD-136's merge; re-find each with `grep -n`): `assistant/engine.ts`'s `LoopResult` (about L232),
 `deliver` (about L298), `toolLoop` (about L629), `checkOut` (about L741), and `runPolicy` (about L996) with its
 `toolLoop` call, `reply` trace step and `addDraft` (about L1030-1049); `assistant/guardrails/detect.ts`'s impersonation
-key (read only); `docs/demo-1.md` (about L293-294); `plants/assistant.plants.json`.
+key (read only); `docs/demo-1.md` (about L293-294); `plants/assistant.plants.json`. For consult 53's items (at FD-136's
+merge): `codeHandOff` in `runPolicy` (about L1086-1095), `act`'s `t.notBookable` line (about L417) and
+`searchedBothEmergencyDays` (about L1300-1306); `actions/pms.ts`' `MAX_SPAN_DAYS` (about L41) and `FIND_SLOTS`' window
+(about L231-232); `actions/texts.ts`' `NOT_BOOKABLE` (about L25); `assistant/texts.ts`' `HANDOFF_NOTES` (about L65-87).
 
 ### FD-138 · Outcome guarantees: a narrow "we guarantee" list in the guardrails' guarantee key
 
@@ -15083,10 +15138,97 @@ had merged, FD-77's review was done, and no running branch adds a guarantee word
 key's question rule applies to the outcome phrases as to coverage). The lists are written in the test as literals.
 - **Plants:** committed in `plants/guardrails.plants.json`: the outcome phrases dropped, so the hits test fails. The
   review's: the negation guard removed, so the allowed test fails.
+- **Added by PM consult 53** (`.agents/FD-138/review.md`). The review's held-out plant, the clause cut dropped from the
+  outcome window, was caught by no test. The orchestrator's test-only commit added its ready test, › "a negation or
+  question word in an earlier clause does not cancel an outcome guarantee", with "Not sure? Satisfaction
+  guaranteed!", "No, we guarantee you'll love your new smile." and "¿No está seguro? Resultados garantizados." as hits.
+  - **Accepted limit:** a negation among the three words before the phrase cancels it, even when it negates another
+    word ("Sin duda le garantizamos …", "No doubt we guarantee results.", "No problem we guarantee results.").
+  - **Follow-ups,** one std chore after M5's last merge, with FD-89 as the backstop: Spanish `garantizo`; "100 %
+    guaranteed", "100 percent", "money-back guarantee" and "guaranteed for life"; and the screens that still describe
+    the key as coverage only (`website/booking/model.ts:240` with its test, `content/GenerateSheet.tsx:128`,
+    `scenarios/flow.ts:128`, and the comments in `content/check.ts:3` and `seed/atlanticSetup.ts:67`).
 
 **File map:** `assistant/guardrails/detect.ts` (`EN_GUARANTEE` about L401, `ES_GUARANTEE` about L440, the keys'
 assembly about L536-575); `detect.test.ts`; `plants/guardrails.plants.json`; `web/src/features/guardrails/model.ts`
 (about L21 and L133).
+
+### FD-139 · A DOM test environment for the web: jsdom and Testing Library, opted in per file
+
+**Risk:** std · **Depends on:** none (PM consult 53; the user, 18:09: "test browser ok") · **Migration:** none
+
+**Task.** The web's tests run in node, so no test could see a component's effects. FD-65's single fetch was proved
+only on the rig (PM consult 43), and FD-104's review m4 found no negative test for the narrow lifecycle list. This task
+adds `jsdom`, `@testing-library/react` and `@testing-library/dom` to `web` as dev dependencies, opted in per test file,
+and writes those two component tests. Brief: `.agents/FD-139/brief.md`.
+
+**Files.**
+- Modify: `web/package.json` (`devDependencies`) and `pnpm-lock.yaml`.
+- Create: `web/src/features/calls/PatientCalls.dom.test.tsx` and
+  `web/src/features/workflows/lifecycle/LifecycleMap.dom.test.tsx`.
+
+**Rules.**
+- **Versions.** Each package is the newest one published at least 14 days before the add, pinned exactly: `jsdom`
+  30.1.3, `@testing-library/react` 16.3.3 and `@testing-library/dom` 10.4.2. One online `pnpm add`; then
+  `pnpm install --frozen-lockfile --offline` passes. No package runs an install script, and `onlyBuiltDependencies`
+  is unchanged. No `jest-dom` and no `user-event`.
+- **Per file.** `web/vite.config.ts` keeps `environment: 'node'`. A component test starts with the docblock
+  `// @vitest-environment jsdom`, is named `*.dom.test.tsx`, calls `cleanup()` and `vi.unstubAllGlobals()` in
+  `afterEach`, and stubs `fetch` with `vi.stubGlobal`, answering in the API's contract shape (m5-common §4).
+- **The lockfile's side effect** (PM consult 53). pnpm resolves `openai`'s optional peer `undici` from jsdom's tree,
+  so the server's install gains `undici@8.12.4`. `openai` loads it only in its x509 auth transport, which the app
+  never imports (the review checks it).
+
+**Acceptance tests.** They guard code that is already right, so the review's plants are their red.
+- `PatientCalls.dom.test.tsx` › "the patient's calls section fetches once when it opens"; › "it fetches again for
+  another patient, and not on a re-render".
+- `LifecycleMap.dom.test.tsx` › "narrow, the lifecycle map shows the stage list and not the map"; › "wide, it shows
+  the map and not the stage list".
+- **Plants:** the review's: an unstable `load` in `PatientCalls`, and the lifecycle choice inverted. The reviewer
+  holds one more back.
+
+### FD-140 · The deploy files: one image, the app and the mocks as two compose services
+
+**Risk:** SEC · **Depends on:** none (PM consult 53; the user's hosting answers, 18:09 and 18:20) · **Migration:** none
+
+**Task.** Out of FD-88, M7's last task, so the first deploy need not wait for M7. The user's hosting is their own
+server's Dokploy, as a new project with two services, the app and the mocks, and the domain later. FD-140 builds
+FD-88's design (FD-88's Rules: "One image, two services", "Health", "Data" and "Env") with the decisions below. It
+never deploys: the push, the Dokploy project, its Environment tab and the deploy are the orchestrator's, on the user's
+go. Brief: `.agents/FD-140/brief.md`.
+
+**Files.**
+- Create: `server/src/deploy.test.ts` (pure: it reads the schemas, and the files as text).
+- Modify: `Dockerfile`, `docker-compose.prod.yml`, `docker-compose.yml`, `.dockerignore` and `.env.example`.
+
+**Rules,** beyond FD-88's:
+- Both image stages use `node:24.22.0-bookworm-slim`, the Node every gate ran on. `engines` stays `>=22.18`.
+- `PUBLIC_HOST` and `SITE_HOST` are required with `:?`, so a missing host fails at `docker compose config`.
+- The topology is pinned in compose:
+  - the app's `NODE_ENV`, `PORT`, `DATA_DIR`, `WEB_DIST` and `MOCKS_URL=http://mocks:4100`;
+  - the mocks' `MOCKS_HOST`, `MOCKS_PORT`, `MOCKS_DATA_DIR=/mocks-data`,
+    `MOCKS_APP_WEBHOOK_BASE=http://app:3000/webhooks` and `MOCKS_PUBLIC_URL`.
+
+  Every other key comes from `.env`.
+- The mocks get no `env_file`, so no app secret reaches their container. Their `environment` lists their own keys
+  only.
+- The image creates `/data` and `/mocks-data`, owned by `node`. Both services run as `node`.
+- `.env.example`: every value blank, each comment with its demo value and its reader, and the compose-only keys
+  `PUBLIC_HOST`, `CERT_RESOLVER` and `MOCKS_TUNNEL_PORT`, blank.
+- The local compose publishes only `127.0.0.1:3000` and `127.0.0.1:4100`.
+- No README change: FD-88 rewrites it.
+
+**Acceptance tests.**
+- `deploy.test.ts`, red first: › "every app env key is in .env.example"; › "every mocks key is in .env.example and in
+  the mocks service's environment"; › "every .env.example key is read by the app or the mocks, apart from the three
+  compose keys"; › "every value in .env.example is blank"; › "the mocks service's environment names no app-only key,
+  and the mocks have no env_file"; › "compose: the mocks have no labels and no non-loopback port; the app publishes no
+  port"; › "compose: both host routers require their host, and the topology is pinned".
+- `docker compose config` passes for both files, and fails without either host.
+- A local image build and smoke run: both services healthy, the app reaches the mocks by name, the first CRM sync
+  reaches mock Dentrix, the data volume survives a `down` and `up`, and both services run as `node`. Then a full
+  teardown.
+- **Plants:** the SEC review's, at most 5, about 1 in 5 held out.
 
 ### FD-78 · Demo history generator: conversations, calls, workflows
 
@@ -15109,7 +15251,9 @@ FD-102.
     `episodes.ts`, `calls.ts`, `workflows.ts` and `fills.ts`, then `execute.ts`, `run.ts`, `notice.ts`, `boot.ts`, and
     `parts.ts` (`HISTORY_PARTS` only);
   - `parity.test.ts` and `scan.test.ts` in the same folder;
-  - `server/scripts/demo-history.ts` (the `demo:history` script);
+  - `server/src/demo/history/cli.ts` and its test, run by `server/package.json`'s
+    `"demo:history": "node dist/demo/history/cli.js"` after the build (PM consult 53: `tsconfig.build.json` builds
+    only `src`, and the server has no TypeScript runner, so `server/scripts/` would never build or ship);
   - `web/src/features/demo/DemoDataNote.tsx`, and `model.ts` with its test.
 - Modify:
   - `lib/clock.ts` and its test;
@@ -15122,6 +15266,8 @@ FD-102.
   - `contracts/audit.ts` and `features/audit/labels.ts`;
   - `services.ts` (`startHistoryOnBoot`);
   - `env.ts`: `DEMO_HISTORY`, `on` or `off`, default `on`; `DEMO_HISTORY_SEED`, default `20261110`;
+  - `.env.example`: the two keys, blank, each with its demo value in a comment, in the same commit (PM consult 53:
+    FD-140's `deploy.test.ts` requires every env key there);
   - `server/test/access.ts`;
   - `.gitattributes`: `server/src/demo/history/parts.ts merge=union`.
 
@@ -15257,7 +15403,8 @@ export function DemoDataNote(p: { notice: DemoNotice | null }): JSX.Element | nu
 - **Audit:** `'demo.history': ['days']`, target `demo:history`, label "Generated demo history".
 - **Logs:** part keys, days, counts, ms, error classes. Never text, names or numbers.
 - **Bounds** at 91 days: 60 000 rows at most (about 1 900 conversations and 1 000 calls); under 400 ms a day and 30 s
-  in all on the dev Mac. Report the per-day distribution.
+  in all, measured on the build host under the gate lock (PM consult 53). Report the per-day distribution: min,
+  median, p95 and max, beside the 400 ms bound. A miss is reported, never a raised bound.
 
 **Acceptance tests** (real database; FD-7's harness with Dentrix; the mirror synced; frozen clock; invented staff).
 - `lib/clock.test.ts` › "atPracticeTime pins now and restores it; nesting or a promise throws".
@@ -15285,8 +15432,10 @@ export function DemoDataNote(p: { notice: DemoNotice | null }): JSX.Element | nu
   - › "breaches come from sweepPromises".
 - `notice.test.ts` › "counts in range; null without".
 - `scan.test.ts` › "`recordOutbound(` only in conversations/core.ts, gate/gate.ts, wa/inbound.ts and
-  demo/history/execute.ts".
+  demo/history/execute.ts". It reads the build's sources, `src/**/*.ts` without `*.test.ts` and `fake-*.ts` (PM
+  consult 53: `ask/fake-world.ts` and `promises.race.worker.mjs` are test code).
 - `boot.test.ts` › "waits for the first full sync, runs once; off with DEMO_HISTORY=off".
+- `cli.test.ts` › "the CLI reads --days and --seed, and refuses anything else" (PM consult 53).
 - routes › "staff admins start it (202); owner 403; staff 403 admin_only; reads for anyone".
 - web `model.test.ts` › "the note's text; nothing for null".
 - **Manual:** Today, Inbox, Calls and Workflows after a 91-day run, at 1280 and 390 px, light and dark, to
@@ -17630,14 +17779,17 @@ export function pairingHits(css: string): string[];         // color: from text 
 ### FD-88 · README, HANDOFF, ARCHITECTURE, deploy files for app + mocks
 
 **Risk:** std · **Depends on:** FD-87, FD-78, FD-79, FD-80, FD-81, FD-82, FD-83, FD-84, FD-85, FD-86, FD-102, FD-103,
-FD-104, FD-105 · **Migration:** —
+FD-104, FD-105, FD-140 · **Migration:** —
 
 **Task.** This task closes the build's documentation and packaging (spec §5 "never push", §6.12, §11). It produces:
 - `README.md`, rewritten for Medical RevOps;
 - the final HANDOFF text;
 - `docs/ARCHITECTURE.md`;
-- Docker and compose files that run the app and the mocks as two services from one image, with health checks, a data
-  volume, and every env variable blank in the example.
+- the README's deploy and env sections, over the Docker and compose files that FD-140 built in M5 (PM consult 53).
+  FD-140 built them to this section's rules ("One image, two services", "Health", "Data" and "Env") with consult 53's
+  decisions: Node 24.22.0 in both stages, both hosts required with `:?`, the topology pinned in compose, the mocks
+  with no `env_file`, and `/data` and `/mocks-data` owned by `node`. FD-88 changes those files only for FD-82's
+  `SIMULATOR_URL`, FD-83's address note, and a fix its own checks find.
 
 It never deploys. It runs no command against a server and no Dokploy call, and it does not push. The hosted website is
 a second DNS name on the same app service. The mocks are never reachable from outside the host.
@@ -17645,20 +17797,20 @@ a second DNS name on the same app service. The mocks are never reachable from ou
 **Files.**
 - Create:
   - `docs/ARCHITECTURE.md`.
-  - `server/src/deploy.test.ts`: env, compose and README consistency.
+  - `server/src/deploy.test.ts`'s README cases. FD-140 created the file with the env and compose cases (PM consult
+    53). FD-88 adds the README to the two env titles, and › "the database file name in the README is main.ts's".
   - `.agents/FD-88/handoff-final.md`: the final HANDOFF body. The orchestrator applies it, since HANDOFF.md is the
     orchestrator's file during the build.
 - Modify:
   - `README.md`: whole rewrite.
-  - `Dockerfile`: comments, and a `LABEL org.opencontainers.image.title="medical-revops"`. The build is unchanged
-    unless the smoke run below fails.
-  - `docker-compose.yml` (local) and `docker-compose.prod.yml` (Dokploy): rewritten.
-  - `.dockerignore`: adds `docs/archive`, and `tests/visual` output.
-  - `.env.example`:
-    - every value is blank (`DATA_MODE` and `INSTALL_PROFILE` too);
-    - each comment gives the demo value;
-    - the "use 127.0.0.1, not localhost" note goes once FD-83's address fix is in;
-    - FD-82's and FD-83's lines are kept.
+  - The deploy files are FD-140's (PM consult 53): `Dockerfile` (with its `LABEL` and comments), both compose files,
+    `.dockerignore` (with `docs/archive` and the tests' visual output) and `.env.example` (every value blank, each
+    comment with its demo value and its reader, and the compose keys `PUBLIC_HOST`, `CERT_RESOLVER` and
+    `MOCKS_TUNNEL_PORT`). FD-88 changes them only for:
+    - FD-82's `SIMULATOR_URL`, wired as "Wiring" below says;
+    - `.env.example`'s "use 127.0.0.1, not localhost" note, which goes once FD-83's address fix is in. FD-82's and
+      FD-83's lines are kept;
+    - a fix its own smoke run finds, which it reports.
   - Root `package.json`: `"name": "medical-revops"`. The lockfile does not change, and the gate proves it.
   - `git mv` of `docs/spec.md`, `docs/plan.md`, `docs/design.md` and `docs/playbook-gpt.md` to `docs/archive/prima/`.
   - Server strings that still say "Lead Desk": in `push`, `pins`, `baileys`, and any FD-92 left. They become "Medical
@@ -17813,15 +17965,15 @@ networks: { dokploy-network: { external: true }, revops-internal: { internal: tr
     - "Follow-ups", the open ones;
     - "Last commit".
   - Under 25 KB. Closed items are moved by the orchestrator to `docs/handoff-archive.md`.
-- **No new dependency.** No Dockerfile base change beyond the label, unless the smoke run shows the mocks failing to
-  start from the image. Such a change is reported.
+- **No new dependency.** No Dockerfile base change: FD-140 set it (PM consult 53). A change is made only if the smoke
+  run shows the mocks failing to start from the image, and is reported.
 - Logs and docs carry no secret, no real patient data and no real staff names beyond what the Atlantic seed already
   documents.
 
 **Acceptance tests.**
-- `server/src/deploy.test.ts`: the cases in Rules › Env. Red run: they run before the files change and fail on their
-  own assertions (the blank-values case on `DATA_MODE=fictional`, the mocks-env case on today's single service). This
-  is saved to `.agents/FD-88/red.log`.
+- `server/src/deploy.test.ts`: the cases in Rules › Env. FD-140's env and compose cases stay green. FD-88's README
+  cases run red before the README changes, and fail on their own assertions. This is saved to `.agents/FD-88/red.log`
+  (PM consult 53).
 - `deploy.test.ts` › "no 'Lead Desk' or 'Prima' string in server/src outside tests and migrations".
 - The gate: `pnpm -r typecheck && pnpm -r build && pnpm -r test`, with the counts pasted. `git diff --stat
   pnpm-lock.yaml` is empty.
