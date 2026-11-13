@@ -15814,6 +15814,9 @@ export function DemoDataNote(p: { notice: DemoNotice | null }): JSX.Element | nu
 
 **Risk:** std · **Depends on:** FD-78 · **Migration:** `053_demo_history_growth.sql`
 
+**Parts** (PM consult 58, `.agents/FD-102/brief.md`): four, each implementer · sonnet · high: the frame (053, the
+writer, the context, the rig); website and ads; reputation, content and social, with the bound; the web.
+
 **Task.** M5a's and M5b's history notes, as five more parts on FD-78's `HISTORY_PARTS`. This task follows all of
 FD-78's rules: the window, determinism, flags, the once-only run, nothing sent, and nothing left for a person.
 
@@ -15823,37 +15826,60 @@ FD-78's rules: the window, determinism, flags, the once-only run, nothing sent, 
 - Modify:
   - `parts.ts` (five lines);
   - `context.ts` (the campaigns, the review list and the social accounts);
+  - `types.ts` (the tables, the context's growth fields, four new actions), `execute.ts` (their cases), `run.ts`
+    (`planPart`, and the visibility call) and `boot.ts` (FD-78's review m6), with `growthWriter.test.ts`,
+    `growthRun.test.ts` and named lines in `run.test.ts`, `schema.test.ts`, `context.test.ts` and `boot.test.ts`
+    (PM consult 58);
+  - `server/test/history-rig.ts`: `openHistoryRig({ growth: true })` with the growth mocks, and `WRITTEN_TABLES`;
+  - each growth page's notice range in its `model.ts`, and `web/src/features/demo/useDemoNotice.dom.test.tsx`
+    (FD-78's review m4);
   - one `<DemoDataNote>` line each on Website stats (FD-67), Paid ads (FD-73), Reputation (FD-70) and the Content
     library (FD-75).
 
 **Schema** (053). Add FD-78's `demo` column to `site_daily`, `attributions`, `booking_holds`, `web_requests`,
-`form_submissions`, `ad_leads`, `content_items`, `social_posts`, `content_automation_runs` and `review_posts`.
+`form_submissions`, `ad_leads`, `content_items`, `social_posts` and `content_automation_runs`. Not `review_posts`:
+history writes no review row (PM consult 58).
 
 **Rules.**
 - **Website.**
   - `site_daily` covers every published page plus page 0, over the window, with a weekday shape.
   - `chats`, `bookings` and `forms` equal that day's history webchat, booking and form episodes, so FD-67's
     `siteStats` agrees with the conversations.
-  - `attributions` cover those sources. Ad-sourced rows carry the campaign's `utm_campaign` code from its `final_url`.
+  - `attributions` cover those sources as the live paths write them: only for a visitor who arrived with utm
+    parameters (PM consult 58). About half do, each from a site-linked campaign (search, performance max, local
+    services, video) live that day, picked by its share of that day's spend, with the code from its `final_url`.
 - **Online bookings.** Each FD-78 `online` booking gets a `booked` `booking_holds` row with its `appointment_id`, a
   `site`, `embed` or `chat` source, and its conversation.
 - **Forms.** `form_submissions` are `texted` or `with_team`, each with its conversation. Their `web_requests` rows are
   `answered`.
 - **Ads.**
   - Read `campaign_stats` through `forRole('ads')` over the window, in spans of 93 days or less.
-  - Leads are drawn per day in proportion to spend: about 1 lead per $60 of spend.
-  - Each lead gets an `ad_leads` row, texted 5–40 s after it arrived, with a speed-to-lead run and conversation.
-  - 30 % of leads book, through an FD-78 booking on that patient. So FD-73's `bookedByCampaign` and `AdsOverview`
-    count them, and cost per booked = the mock's spend ÷ booked.
+  - Leads come from the two `lead_form` campaigns, drawn per day in proportion to their spend: about 1 lead per $60
+    (PM consult 58). The other campaigns bring website visitors (Website, above).
+  - Each lead gets an `ad_leads` row through FD-73's `receiveAdLead`, run by the writer, and a conversation. It is
+    texted 5–40 s after it arrived, and its request is answered. A lead that does not book replies the same day, and
+    its `speed_to_lead_followup` run ends `exited`, `replied`, so the live follow-up never texts a history lead.
+  - 30 % of leads book. A booked lead rides an FD-78 assistant booking that `routesOf` sends to `episodes` on the
+    patient's own SMS thread, its appointment standing in the mirror: the lead's intake runs on that thread the same
+    day, at least 15 minutes before the booking. History writes no booking of its own, and `routesOf` is unchanged
+    (PM consult 58). So FD-73's `bookedByCampaign` and `AdsOverview` count them, and cost per booked = the mock's
+    spend ÷ booked.
+  - Short of eligible bookings, the leads follow the bookings: booked = the eligible count, and leads = booked ÷ 0.30
+    (PM consult 58, as consult 56 ruled for the recall texts).
 - **Reputation.**
   - The ~800 reviews come from the reviews mock's seed through FD-70's sync. History never writes `reviews`.
-  - It posts replies to about 70 % of the reviews more than 3 days old, through FD-70's reply path to the mock, with
-    a `review_posts` row. Their times follow the sync's review times: 60 % within 24 h.
-  - It leaves 3 reviews with drafts awaiting approval. One is a 2★ review whose `review_followup` conversation is
-    resolved: the team texted and the patient answered. Today's count does not change.
+  - It posts no reply (PM consult 58). The mock's seed already carries the practice's replies: 95 % of reviews older
+    than 3 days, 2–30 h after posting, about 79 % within 24 h. FD-70's sync stores them as `reply_by 'platform'`,
+    and `ReputationSummary` reads them. `postReviewReply` could not write a past reply: staff only, the mock's time,
+    an audit row each. History writes no `reviews`, `review_posts` or `review_links` row, and no audit row.
+  - The 3 reviews with drafts awaiting approval are FD-70's sync's own. History writes one private follow-up: on the
+    newest review rated 3★ or lower in the window with a `suggestPatients` patient and room on its day (the seeded
+    2★ when it fits), `openFollowUp`'s operations item and note, then the team's text and the patient's answer on the
+    patient's thread, all resolved. Today's count does not change.
 - **Content.**
   - Items in every status, including one `needs_consent` item featuring a fictional patient, with `consent_state
-    'needed'`.
+    'needed'`. An item in review or needing consent opens no approval item, as `toReview` allows (PM consult 58), so
+    a run leaves no exception open.
   - 2–3 published posts a week, with `published` `social_posts` rows.
   - 7 posts scheduled over the next 7 days. The live scheduler publishes them at their time.
   - `content_automation_runs` for automations whose sources exist.
@@ -15861,25 +15887,33 @@ FD-78's rules: the window, determinism, flags, the once-only run, nothing sent, 
   - Resolved DM and comment threads (`social_threads` and their conversations).
   - One of them is a comment with health details, handled the way FD-77 handles one.
 - **Visibility.** History writes none. FD-74's sync of the mock's 84-day trend already gives the 12 weeks; history
-  calls `syncVisibility` once when `visibility_sync.as_of` is null.
+  calls `syncVisibility` once, before its context, when a visibility connector exists and `visibility_sync.as_of` is
+  null. A failure is logged by its class, and the run goes on. History syncs nothing else: the reputation and social
+  parts read what FD-70's and FD-77's syncs stored (PM consult 58).
 - **Logs and bounds:** as FD-78. This adds no more than 25 000 rows.
 
 **Acceptance tests** (real database; FD-7's harness with the ads, reviews and social mocks).
-- `growthParity.test.ts`:
+- `growthParity.test.ts` (PM consult 58), on `openHistoryRig({ growth: true })`:
   - › "siteStats' chats, bookings and forms equal the history's conversations";
   - › "AdsOverview's leads, booked and cost per booked follow the mock's spend and the history's bookings";
-  - › "ReputationSummary's replied within 24 h matches the posted replies";
-  - › "Today's Needs a person is unchanged".
+  - › "after a run, the speed-to-lead follow-up's audience holds no history thread";
+  - › "ReputationSummary's replied within 24 h is the synced share, between 60 and 95 %, the same before and after a
+    run";
+  - › "Today's Needs a person is unchanged";
+  - › "a run opens no exception and leaves no operations item open".
 - Per part: › "deterministic and flagged" › "content in every status, with one needing consent" › "no review row
-  written".
+  written", and the titles `.agents/FD-102/brief.md` names. Among them, `ads.test.ts` pins the booked leads:
+  › "every booked lead is an FD-78 assistant booking on the patient's SMS thread, counted by bookedByCampaign, its
+  lead the same day and at least 15 minutes before".
 - **Manual:** Website, Paid ads, Reputation and Content after a run, at 1280 and 390 px, light and dark, to
-  `.agents/FD-78/screens/`.
+  `.agents/FD-102/screens/`.
 
 **File map.**
 - FD-67: `site/` (`siteStats`, `recordAttribution`).
 - FD-69: booking and forms tables.
 - FD-73: `ads/attribution.ts`, `ads/leads.ts`.
-- FD-70: the reply path and `ReputationSummary`.
+- FD-70: `ReputationSummary`, the review sync, `suggestPatients` and `openFollowUp` (history posts no reply).
+- FD-61 and FD-73: the `speed_to_lead_followup` workflow and its `lead_not_booked` audience.
 - FD-75 and FD-76: `content_items`, the automations.
 - FD-77: `social_threads`, `social_posts`.
 - FD-74: `syncVisibility`.
@@ -17981,10 +18015,12 @@ FD-105 · **Migration:** —
   checked against the checklist below, with bounds.
 - What fails is fixed here when it is CSS, a token or a class name. Anything else is filed against the task that owns
   it.
-- It also closes three follow-ups:
+- It also closes four follow-ups:
   - FD-97's N1: `brand.test.ts` skips a whole rule whose selector ends in `svg`;
   - FD-92's review: `styles.css` still holds the leads core's CSS, and `.topbar-inline` is unused and unstyled;
-  - the FD-4 drawer and theme hooks have no automated check.
+  - the FD-4 drawer and theme hooks have no automated check;
+  - FD-78's review m3: in `web/src/features/today/model.ts`, `todayNotice` sits between `demoStrip`'s doc comment
+    and `demoStrip` (PM consult 58).
 
 **Files.**
 - Create:
