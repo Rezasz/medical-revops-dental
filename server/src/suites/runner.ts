@@ -11,7 +11,7 @@
 import { performance } from 'node:perf_hooks';
 import type { AssistantEngine, TurnSubject } from '../assistant/engine.js';
 import { getAssistantSettings, humanFirstName } from '../assistant/settings.js';
-import { offerIn } from '../assistant/trace.js';
+import { offerIn, placedOffer } from '../assistant/trace.js';
 import { recordAudit, type AuditInput } from '../audit/index.js';
 import type { MessageRow, ModelChoice, TestErrorCode, TestRunView, TestStopReason, TestTurn } from '../contracts.js';
 import { tx } from '../db/core.js';
@@ -188,11 +188,14 @@ export function createSuiteRunner(deps: AppDeps, limits: Partial<RunLimits> = {}
         const endedAt = nowIso();
         rc.turns.push({ input, reply: r.reply, outcome: r.outcome, steps: r.steps, tokens_in: r.tokens_in, tokens_out: r.tokens_out, latency_ms: r.latency_ms });
         if (r.reply !== null) history.push(playerMessage(id, history.length + 1, { direction: 'out', body: r.reply, at: endedAt }));
-        // The newest successful find_slots so far, read from the last step back, with its turn's time (FD-110).
+        // The newest successful find_slots so far, read from the last step back, with its turn's time (FD-110). When
+        // that turn placed a scenario, the offer carries its scenario and via, for the pick hint (FD-129), as the
+        // Playground's does.
         for (let i = r.steps.length - 1; i >= 0; i -= 1) {
           const options = offerIn(r.steps[i]);
           if (options) {
-            offered = { at: endedAt, options };
+            const placed = placedOffer(r.steps);
+            offered = { at: endedAt, options, ...(placed ? { scenario_key: placed.scenario_key, via: placed.via } : {}) };
             break;
           }
         }

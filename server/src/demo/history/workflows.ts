@@ -1,5 +1,5 @@
 import type { CadenceKind } from '../../contracts.js';
-import type { Random } from '../../lib/random.js';
+import { createRandom, deriveSeed, type Random } from '../../lib/random.js';
 import { addDays, type LocalDate } from '../../lib/time.js';
 import { RECALL_BOOKING_SHARE, WORKFLOW_REPLY_SHARE, WORKFLOW_SENDS_PER_WEEKDAY } from './mix.js';
 import {
@@ -50,6 +50,9 @@ const REPLY_SCENARIO: Record<string, string> = {
   review: 'review_feedback',
   balance: 'balance_reply',
 };
+
+/** The share of review sends whose patient left a review (a staff member linked one) before the anchor. */
+const REVIEW_LEFT_SHARE = 0.15;
 
 const iso = (ms: number): string => new Date(ms).toISOString();
 
@@ -116,6 +119,28 @@ function sendEpisode(ctx: HistoryContext, day: LocalDate, k: number, s: Send, rn
     a.add(end, { kind: 'resolve', actor: ASSISTANT });
   }
 
+  // A review goal is met as a live run records it (reachGoal): the goal's time and a reference to the review. The draw is its own,
+  // derived from the seed and the episode, so it moves no other draw of the plan. A run still going at the send (nobody answered)
+  // ends on the goal; an answered run had ended already, and its goal is credited after it, as attribution does. No `review_links`
+  // row stands behind the reference: history leaves links out (reputation.ts), as a link is a staff member's own pick.
+  let touchedAt = end;
+  if (s.kind === 'review') {
+    const draw = createRandom(deriveSeed(ctx.seed, 'workflows', 'review_left', id));
+    if (draw.chance(REVIEW_LEFT_SHARE)) {
+      const met = end + minuteIn(draw, 20, 600) * MINUTE_MS;
+      if (met < ctx.anchor.getTime()) {
+        goalAt = iso(met);
+        goalRef = `review:${dayNumber(day) * 100 + k}`;
+        touchedAt = met;
+        if (!s.reply) {
+          end = met;
+          state = 'exited';
+          exit = 'review_left';
+        }
+      }
+    }
+  }
+
   const run: Record<string, unknown> = {
     workflow_id: s.workflow.id,
     subject_kind: 'patient',
@@ -138,8 +163,8 @@ function sendEpisode(ctx: HistoryContext, day: LocalDate, k: number, s: Send, rn
     goal_at: goalAt,
     last_sent_at: iso(sendAt),
     replied_at: repliedAt,
-    checked_at: iso(end),
-    updated_at: iso(end),
+    checked_at: iso(touchedAt),
+    updated_at: iso(touchedAt),
     ended_at: iso(end),
   };
   const step: Record<string, unknown> = {

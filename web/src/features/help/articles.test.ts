@@ -220,13 +220,15 @@ describe('help articles', () => {
         if (href.startsWith('/')) {
           const [path = '', ...rest] = href.split('#');
           const fragment = rest.join('#');
-          if (/^\/help\/[^/#?]+$/.test(path)) {
-            expect(slugs.has(path.slice('/help/'.length)), `${where}: no such article`).toBe(true);
+          // A query does not change which article a help link names, so it is cut off before the slug is read.
+          const route = path.split('?')[0] ?? '';
+          if (/^\/help\/[^/#?]+$/.test(route)) {
+            expect(slugs.has(route.slice('/help/'.length)), `${where}: no such article`).toBe(true);
           } else {
             expect(linkTarget(href, patterns), `${where}: no role has this page`).toEqual({ kind: 'app', path: href });
           }
           // A section link names a section the screen has.
-          if (fragment !== '') expect(ANCHORS[path.split('?')[0] ?? ''] ?? [], where).toContain(fragment);
+          if (fragment !== '') expect(ANCHORS[route] ?? [], where).toContain(fragment);
         } else {
           expect(linkTarget(href, patterns), `${where}: not https`).toEqual({ kind: 'web', url: href });
         }

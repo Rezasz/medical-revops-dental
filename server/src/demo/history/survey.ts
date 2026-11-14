@@ -87,6 +87,8 @@ function surveyed(ctx: HistoryContext): Surveyed[] {
     if (!resolve || !CHANNELS.includes(channel)) continue;
     if (list.some((a) => a.kind === 'event' && a.type === 'handoff' && typeof a.detail.via === 'string' && neverSurveyAfter(a.detail.via))) continue;
     const at = resolve.at.getTime();
+    // Its survey would go out after the history is made: the live job sends it then, so the history holds no row, and the address is not yet surveyed
+    if (at + SEND_DELAY_MS > ctx.anchor.getTime()) continue;
     const before = last.get(key);
     if (before !== undefined && at - before < RECENT_MS) continue;
     last.set(key, at);

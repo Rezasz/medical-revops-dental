@@ -11,7 +11,6 @@ const member: StaffMember = {
   email: 'rowan.ecker@example.com',
   whatsapp: '+16025550177',
   active: true,
-  last_assigned_at: null,
   created_at: '2026-11-10T15:00:00.000Z',
   pin_void: false,
   pin_locked_until: null,

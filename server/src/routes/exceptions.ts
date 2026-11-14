@@ -9,6 +9,7 @@ import type { ExceptionActionResult, ExceptionErrorCode } from '../contracts.js'
 import type { AppDeps } from '../deps.js';
 import { runCheckNow } from '../exceptions/engine.js';
 import { EXCEPTION_CHECKS } from '../exceptions/checks.js';
+import { EXCEPTION_ACTIONS } from '../exceptions/actions.js';
 import { runAction } from '../exceptions/run.js';
 import { exceptionView, findException, listExceptions } from '../exceptions/view.js';
 import { intParam, requireAdmin, requireUser, sendError } from '../http.js';
@@ -61,7 +62,9 @@ export async function exceptionRoutes(app: FastifyInstance, deps: AppDeps): Prom
       req.user,
       AbortSignal.timeout(RUN_NOW_TIMEOUT_MS),
     );
-    req.log.info({ exception: id, action: req.params.name, ok: result.ok, ...(result.ok ? { outcome: result.outcome, dry_run: result.dry_run } : { error: result.error }) }, 'exception action');
+    // A name the caller typed is logged only when it is a registered action: anything else is 'unknown'.
+    const action = EXCEPTION_ACTIONS.some((a) => a.name === req.params.name) ? req.params.name : 'unknown';
+    req.log.info({ exception: id, action, ok: result.ok, ...(result.ok ? { outcome: result.outcome, dry_run: result.dry_run } : { error: result.error }) }, 'exception action');
     return result.ok ? result : refused(reply, result.error, result.message);
   });
 

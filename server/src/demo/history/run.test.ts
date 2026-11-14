@@ -203,6 +203,8 @@ describe('demo history, written', () => {
       expect(count(db, `SELECT COUNT(*) FROM ${t} WHERE demo = 1`), `${t} flagged`).toBeGreaterThan(0);
       expect(count(db, `SELECT COUNT(*) FROM ${t} WHERE demo = 0`), `${t} unflagged`).toBe(0);
     }
+    // A history request is never left open: each one was answered before the anchor (a live reply would otherwise be owed on the demo)
+    expect(count(db, "SELECT COUNT(*) FROM web_requests WHERE state = 'open'"), 'web_requests left open').toBe(0);
     // The rest hang by a NOT NULL foreign key on a flagged row
     const hung: [string, string][] = [
       ['conversation_messages', 'JOIN conversations p ON p.id = t.conversation_id'],

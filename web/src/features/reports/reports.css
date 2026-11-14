@@ -499,7 +499,7 @@
   }
   /* Five options fit a 390px screen. */
   .rpt-range .segmented button {
-    min-height: 36px;
+    min-height: 44px;
     padding: 6px 4px;
     font-size: 0.82rem;
   }
@@ -825,5 +825,14 @@
   .rpt-kpi-funnel {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     align-items: start;
+  }
+}
+
+/* Tap targets: a 44px floor on a phone (the inline links in running text are exempt, WCAG 2.5.5). */
+@media (max-width: 767.98px) {
+  a.rpt-kpi-off__fix {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 }

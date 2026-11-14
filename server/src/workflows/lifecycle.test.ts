@@ -164,6 +164,19 @@ describe('lifecycle map', () => {
     expect(counts(lifecycle(db, NOW))).toMatchObject({ recall: 1, reactivation: 0 });
   });
 
+  it("an archived workflow's stored parameters are not used; the audience's defaults are", () => {
+    const db = open();
+    addCrmPatient(db, { id: 'pt_r1', recall_due: day(-60) });
+    addCrmPatient(db, { id: 'pt_r2', recall_due: day(-10) });
+    // A copy keyed recall, with a window that holds only the patient overdue by less than 30 days.
+    const narrow = testCadence({ audience: { key: 'recall_due', params: { before_due_days: 30, overdue_max_days: 30 } } });
+    insertWorkflow(db, { key: 'recall', name: 'Recall copy', description: 'A copy.', pattern: 'cadence', kind: 'recall', status: 'on', seeded: false, banner: null }, narrow, { kind: 'system' });
+    expect(counts(lifecycle(db, NOW)).recall).toBe(1);
+    // Archived, it no longer holds the parameters: the audience's own defaults count both patients again.
+    archiveWorkflow(db, 'recall');
+    expect(counts(lifecycle(db, NOW)).recall).toBe(2);
+  });
+
   it('every stage is null while the mirror holds no patients', () => {
     const db = open();
     seedAll(db);

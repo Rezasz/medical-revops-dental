@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 /** The models list answers GET; the compare route answers `post`. Returns the posts made. */
-function stub(post: () => Response): { posts: { url: string; body: unknown }[] } {
+function stub(post: () => Response, models: ModelOption[] = MODELS): { posts: { url: string; body: unknown }[] } {
   const posts: { url: string; body: unknown }[] = [];
   vi.stubGlobal(
     'fetch',
@@ -29,7 +29,7 @@ function stub(post: () => Response): { posts: { url: string; body: unknown }[] }
         posts.push({ url, body: JSON.parse(String(init.body)) });
         return post();
       }
-      return json(200, { models: MODELS });
+      return json(200, { models });
     }),
   );
   return { posts };
@@ -55,6 +55,20 @@ describe('the compare dialog', () => {
     render(<CompareDialog suite={SUITE} onClose={() => {}} onStarted={() => {}} />);
     fireEvent.change(await screen.findByLabelText('Model B'), { target: { value: 'openai:model-one' } });
     expect(screen.getByText('Pick two different models.')).not.toBeNull();
+    const run = screen.getByRole('button', { name: 'Run comparison' }) as HTMLButtonElement;
+    expect(run.disabled).toBe(true);
+    fireEvent.click(run);
+    expect(posts).toEqual([]);
+  });
+
+  it('fewer than two models shows the notice to set them up, and nothing to run', async () => {
+    const { posts } = stub(() => json(202, {}), [MODELS[0]!]);
+    render(<CompareDialog suite={SUITE} onClose={() => {}} onStarted={() => {}} />);
+    // The list has loaded once either answer shows; then it is the notice, and no Select.
+    await waitFor(() => expect(screen.queryByText('Set up at least two models on the Integrations screen to compare them.') ?? screen.queryByLabelText('Model A')).not.toBeNull());
+    expect(screen.queryByText('Set up at least two models on the Integrations screen to compare them.')).not.toBeNull();
+    expect(screen.queryByLabelText('Model A')).toBeNull();
+    expect(screen.queryByLabelText('Model B')).toBeNull();
     const run = screen.getByRole('button', { name: 'Run comparison' }) as HTMLButtonElement;
     expect(run.disabled).toBe(true);
     fireEvent.click(run);

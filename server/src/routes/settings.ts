@@ -9,8 +9,10 @@ import { normalisePhone } from '../lib/phone.js';
 
 const ignoreBody = z.object({ numbers: z.array(z.string().trim().min(1).max(40)).max(1000) });
 
+/** Names the fields only: a value that was sent is never echoed. */
 function invalid(reply: FastifyReply, error: z.ZodError): FastifyReply {
-  return sendError(reply, 400, 'invalid_request', error.issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`).join('; '));
+  const names = [...new Set(error.issues.map((i) => i.path.join('.') || 'body'))];
+  return sendError(reply, 400, 'invalid_request', `invalid: ${names.join(', ')}`);
 }
 
 export async function settingsRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {

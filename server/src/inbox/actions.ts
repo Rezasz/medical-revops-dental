@@ -442,6 +442,9 @@ export function recordView(db: Db, id: number, actor: InboxActor): void {
   });
 }
 
+// Read through audit_log_action_at; the plan is checked in reports/indexes.test.ts, which runs this very text.
+export const OWNER_LIST_AUDIT_SQL = "SELECT 1 FROM audit_log WHERE action = 'conversation.list' AND actor_kind = 'break_glass' AND at > ? LIMIT 1";
+
 /**
  * The owner's list reads are break-glass use, so they are audited, at most once per ten minutes; a staff member's list
  * polling is not.
@@ -450,7 +453,7 @@ export function recordListRead(db: Db, actor: InboxActor): void {
   if (actor.kind !== 'break_glass') return;
   write(db, () => {
     const since = new Date(realNowMs() - VIEW_AUDIT_WINDOW_MS).toISOString();
-    const seen = db.prepare("SELECT 1 FROM audit_log WHERE action = 'conversation.list' AND actor_kind = 'break_glass' AND at > ? LIMIT 1").get(since);
+    const seen = db.prepare(OWNER_LIST_AUDIT_SQL).get(since);
     if (!seen) recordAudit(db, { actor: auditActor(actor), action: 'conversation.list' });
   });
 }

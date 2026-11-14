@@ -248,6 +248,12 @@ its first name so that an existing data folder is still found. Losing it means r
 conversation. `medical-revops-mocks` holds `mocks.sqlite`, which is disposable. The deployment as it stands, its
 hosts and its open items are in `HANDOFF.md`.
 
+Two settings in front of the app matter once real patients use it:
+- **The proxy's access log must not keep query strings.** The patient search sends a name or phone digits in `?q=`. The
+  app's own logger already strips them, so only a proxy that logs the whole URL would store them.
+- **A CDN in front of the site host keeps `/widget` cached for 60 seconds or less.** The widget page is served with
+  `max-age=60`, and its frame-ancestors come from settings, so a longer cache would show an old list of allowed sites.
+
 Real SMS needs 10DLC registration with a provider. A real voice provider or ads platform is one `PROVIDERS` line plus an
 adapter. Dentrix itself is reached through a connector (an MCP server): the mock is the stand-in until a real one is set
 up in Integrations.
@@ -262,6 +268,6 @@ and `curl 127.0.0.1:4100/health`.
   A real one is an adapter and a connector, written when a real practice installs.
 - WhatsApp has no BAA, so it stays on the demo allowlist.
 - Real SMS needs 10DLC registration before it can send to a real patient.
-- Some small links and buttons on a phone (390 px wide) are still under the 44 px tap size, such as a campaign card's
-  title link, Today's "more" link and a sheet's close button.
+- On a phone (390 px wide) every button and stand-alone link is 44 px or taller. What is left under it is the links
+  inside a sentence (the Reports note and a help article's "Related" line), which WCAG 2.5.5 exempts.
 - The rest are in `HANDOFF.md`, under Needs you and Follow-ups.

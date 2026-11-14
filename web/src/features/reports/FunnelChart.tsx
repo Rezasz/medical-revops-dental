@@ -8,8 +8,11 @@ import { ChartEmpty } from './TrendChart';
 
 const AXIS = { fontSize: 11, fill: 'var(--muted)' } as const;
 
-/** The treatment acceptance funnel: horizontal bars from presented to completed, and the reasons given as a ranked list beside it. */
-export function FunnelChart({ funnel }: { funnel: TreatmentFunnel | null }) {
+/**
+ * The treatment acceptance funnel: horizontal bars from presented to completed, and the reasons given as a ranked list beside it. `sub` is
+ * the range in words, as `OutcomeBars` takes it: the funnel's own `days` is the range's days less one, so it is never printed.
+ */
+export function FunnelChart({ funnel, sub }: { funnel: TreatmentFunnel | null; sub: string }) {
   const animate = useLoadAnimation(true);
   const bars = funnel === null ? [] : funnelBars(funnel);
   const presented = bars[0]?.count ?? 0;
@@ -18,7 +21,7 @@ export function FunnelChart({ funnel }: { funnel: TreatmentFunnel | null }) {
   return (
     <ChartFrame
       title="Treatment acceptance"
-      sub={funnel === null ? undefined : `Plans presented in the last ${funnel.days} days`}
+      sub={`Plans presented · ${sub}`}
       table={{ columns: ['Step', 'Plans', 'Share of presented'], rows: bars.map((b) => [b.label, b.count, b.value.split(' · ')[1] ?? '—']) }}
     >
       {funnel === null || presented === 0 ? (

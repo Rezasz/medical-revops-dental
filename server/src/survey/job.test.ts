@@ -514,6 +514,32 @@ describe('the survey job', () => {
     expect(r.log.text()).toContain('"err_class":"Error"');
   });
 
+  it('a claimed row whose conversation is gone is skipped, and the next row still sends', async () => {
+    const r = await rig();
+    await tick(r);
+    const gone = resolved(r, { from: '09:00', to: '09:05' });
+    const kept = resolved(r, { from: '09:10', to: '09:15' });
+    at('09:20');
+    expect(await tick(r)).toMatchObject({ queued: 2 });
+    expect(states(r)).toEqual([['due', null], ['due', null]]);
+
+    // Nothing deletes a conversation in the app: the row is made to point at none, as a removal after the claim would leave it
+    r.db.pragma('foreign_keys = OFF');
+    r.db.prepare('DELETE FROM conversations WHERE id = ?').run(gone.id);
+    r.db.pragma('foreign_keys = ON');
+
+    at('10:20');
+    // a throw would fail the whole tick: it is caught here so the assertion below names what the tick did
+    const result = await tick(r).catch((e: unknown) => `threw ${e instanceof Error ? e.constructor.name : 'a non-error'}`);
+    expect(result).toEqual({ queued: 0, sent: 1, skipped: 1, expired: 0 });
+    expect(states(r)).toEqual([['skipped', 'failed'], ['sent', null]]);
+    expect(sms(r).map((m) => [m.to, m.body])).toEqual([[kept.phone, EN]]);
+    // the warn line holds the row's id and a class, never the address
+    const warn = r.log.lines().find((l) => l.survey_id === 1);
+    expect(warn).toMatchObject({ level: 40, survey_id: 1, err_class: 'ConversationMissing' });
+    expect(r.log.text()).not.toContain(gone.phone);
+  });
+
   it('a survey still due when the survey is switched off is skipped, never sent later', async () => {
     const r = await rig();
     await tick(r);

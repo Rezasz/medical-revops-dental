@@ -637,3 +637,11 @@
   border-radius: 2px;
   background: var(--accent-2);
 }
+
+/* Tap targets: a 44px floor on a phone (the inline links in running text are exempt, WCAG 2.5.5). */
+@media (max-width: 767.98px) {
+  .pg-opener,
+  .pg-channels button {
+    min-height: 44px;
+  }
+}

@@ -208,3 +208,10 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* Tap targets: a 44px floor on a phone (the inline links in running text are exempt, WCAG 2.5.5). */
+@media (max-width: 767.98px) {
+  .so-result__link {
+    min-height: 44px;
+  }
+}

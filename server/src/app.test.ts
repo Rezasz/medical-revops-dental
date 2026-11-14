@@ -1,6 +1,7 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { InjectOptions } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { authCookie, buildTestApp, captureLogger, freezeClock, seedAgent, testEnv, type TestApp } from '../test/helpers.js';
@@ -175,5 +176,124 @@ describe('request logging', () => {
     expect(text).toContain('/api/auth/logout');
     expect(text).not.toContain('SUPERSECRET');
     expect(text).not.toContain('HDRSECRET');
+  });
+
+  it('request lines carry the route pattern, never the raw path', async () => {
+    const cap = captureLogger();
+    t = await buildTestApp({ log: cap.log });
+    // Signed out: the request line is written before the auth check.
+    await t.app.inject({ method: 'GET', url: '/api/patients/4821' });
+    const matched = cap.lines().filter((l) => l.req !== undefined);
+    expect(matched.length).toBeGreaterThan(0);
+    for (const line of matched) expect((line.req as { url?: string }).url).toBe('/api/patients/:id');
+
+    const unmatched = captureLogger();
+    await t.cleanup();
+    t = await buildTestApp({ log: unmatched.log });
+    await t.app.inject({ method: 'GET', url: '/api/no-such-page/Zephyrine' });
+    expect(unmatched.text()).not.toContain('Zephyrine');
+    const reqLines = unmatched.lines().filter((l) => l.req !== undefined);
+    expect(reqLines.length).toBeGreaterThan(0);
+    for (const line of reqLines) expect(line.req).not.toHaveProperty('url');
+  });
+});
+
+// The hard rule: logs carry error-class names only. A whole error carries its message, which can hold a patient's words.
+const ERROR_NAMES = /^(?:err|error|e|ex|exception)(?:\s+as\s+[\w.]+)?$/;
+
+/** Splits on commas at depth 0, skipping strings, so `{ a: f(x, y), b }` is two parts. */
+function topLevelParts(text: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let quote: string | null = null;
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    if (quote) {
+      if (c === '\\') i++;
+      else if (c === quote) quote = null;
+    } else if (c === "'" || c === '"' || c === '`') quote = c;
+    else if ('({['.includes(c)) depth++;
+    else if (')}]'.includes(c)) depth--;
+    else if (c === ',' && depth === 0) {
+      parts.push(text.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(text.slice(start));
+  return parts.map((p) => p.trim()).filter(Boolean);
+}
+
+/** The text between a bracket at `open` and its match; null when it never closes. */
+function balanced(src: string, open: number): string | null {
+  const closer = src[open] === '{' ? '}' : ')';
+  let depth = 0;
+  let quote: string | null = null;
+  for (let i = open; i < src.length; i++) {
+    const c = src[i]!;
+    if (quote) {
+      if (c === '\\') i++;
+      else if (c === quote) quote = null;
+    } else if (c === "'" || c === '"' || c === '`') quote = c;
+    else if (c === '(' || c === '{') depth++;
+    else if (c === ')' || c === '}') {
+      depth--;
+      if (depth === 0) return c === closer ? src.slice(open + 1, i) : null;
+    }
+  }
+  return null;
+}
+
+/** 1-based lines of log calls (`log.<level>(` on any receiver) that pass an error whole. */
+export function wholeErrorLogCalls(source: string): number[] {
+  const hits: number[] = [];
+  for (const m of source.matchAll(/\blog\??\.(?:trace|debug|info|warn|error|fatal)\(/g)) {
+    const open = m.index! + m[0].length - 1;
+    const args = balanced(source, open);
+    if (args === null) continue;
+    const first = topLevelParts(args)[0];
+    if (first === undefined) continue;
+    let bad = ERROR_NAMES.test(first);
+    if (first.startsWith('{')) {
+      const props = topLevelParts(balanced(first, 0) ?? '');
+      bad = props.some((p) => {
+        const value = p.startsWith('...') ? p.slice(3).trim() : /^[\w$]+\s*:/.test(p) ? p.slice(p.indexOf(':') + 1).trim() : p;
+        return ERROR_NAMES.test(value);
+      });
+    }
+    if (bad) hits.push(source.slice(0, m.index).split('\n').length);
+  }
+  return hits;
+}
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const path = join(dir, e.name);
+    if (e.isDirectory()) return sourceFiles(path);
+    return e.name.endsWith('.ts') && !e.name.endsWith('.test.ts') ? [path] : [];
+  });
+}
+
+describe('error logging', () => {
+  // The file's afterEach closes an app, so this pure scan has one to close.
+  beforeEach(async () => {
+    t = await buildTestApp();
+  });
+
+  it('no log call passes a whole error', () => {
+    // The checker itself: each way of passing an error whole is caught, each class-name form is not.
+    for (const bad of ['log.error({ err }, "x")', 'log.error({ err: err }, "x")', 'req.log.warn({ error: err }, "x")', 'deps.log.warn({ a: 1, err: e }, "x")', 'log?.error(err, "x")', 'log.error({\n a: f(1, 2),\n err,\n}, "x")', 'log.error({ ...err }, "x")']) {
+      expect(wholeErrorLogCalls(bad), bad).toHaveLength(1);
+    }
+    for (const fine of ['log.error({ err: err instanceof Error ? err.name : typeof err }, "x")', 'log.error({ err_class: classOf(err) }, "x")', 'log.info({ error: e.code }, "x")', 'log.info({ signal }, "x")', 'log.info("x")', 'console.error(err)']) {
+      expect(wholeErrorLogCalls(fine), fine).toEqual([]);
+    }
+
+    const src = join(fileURLToPath(new URL('.', import.meta.url)));
+    const files = sourceFiles(src);
+    // A broken walk must not pass on nothing: the tree holds 530 such files.
+    expect(files.length).toBeGreaterThan(400);
+    const offenders = files.flatMap((f) => wholeErrorLogCalls(readFileSync(f, 'utf8')).map((line) => `${relative(src, f)}:${line}`));
+    expect(offenders).toEqual([]);
   });
 });

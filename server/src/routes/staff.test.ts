@@ -490,6 +490,13 @@ describe('POST /api/staff', () => {
     }
     expect(t.db.prepare('SELECT COUNT(*) FROM agents').pluck().get()).toBe(0);
   });
+
+  it('a bad body names its fields only', async () => {
+    const { t, cookie } = await setup();
+    const res = await t.app.inject({ method: 'POST', url: '/api/staff', headers: { cookie }, payload: { ...input(), email: 'zephyrine-at-example' } });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: 'invalid_request', message: 'invalid: email' });
+  });
 });
 
 describe('PATCH /api/staff/:id', () => {

@@ -782,3 +782,18 @@ a.today-engine__label:hover {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* Tap targets: a 44px floor on a phone (the inline links in running text are exempt, WCAG 2.5.5). */
+@media (max-width: 767.98px) {
+  a.today-card__more,
+  a.today-exception__who,
+  a.today-since__chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  /* The card's header keeps its height: the link's tap area reaches above and below its text, over the header's padding. */
+  a.today-card__more {
+    margin-block: -12px;
+  }
+}

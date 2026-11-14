@@ -13,7 +13,6 @@ export interface AgentRow {
   pin_lockouts_24h: string;
   categories: string;
   active: number;
-  last_assigned_at: string | null;
   created_at: string;
   demo: number;
   role: StaffRole;
@@ -34,7 +33,6 @@ export function rowToAgent(row: AgentRow): Agent {
     email: row.email,
     whatsapp: row.whatsapp,
     active: row.active === 1,
-    last_assigned_at: row.last_assigned_at,
     created_at: row.created_at,
     pin_void: row.pin_hash === null,
     pin_locked_until: row.pin_locked_until,

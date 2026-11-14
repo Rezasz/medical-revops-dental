@@ -80,6 +80,13 @@ describe('PUT /api/settings/ignore-numbers', () => {
     expect(getSettings(t.db).ignore_numbers).toEqual([]);
   });
 
+  it('a bad body names its fields only', async () => {
+    const { t, cookie } = await admin();
+    const res = await t.app.inject({ method: 'PUT', url: '/api/settings/ignore-numbers', headers: { cookie }, payload: { numbers: '+16025550142' } });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: 'invalid_request', message: 'invalid: numbers' });
+  });
+
   it('an empty list clears the ignore list', async () => {
     const { t, cookie } = await admin();
     const seeded = await t.app.inject({ method: 'PUT', url: '/api/settings/ignore-numbers', headers: { cookie }, payload: { numbers: ['(602) 555-0142'] } });

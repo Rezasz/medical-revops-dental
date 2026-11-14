@@ -11,13 +11,13 @@
 // ids, the channel and outcomes: never the address or the text.
 
 import { createHash } from 'node:crypto';
-import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 import { detectInbound } from '../assistant/guardrails/detect.js';
 import type { InboundHandler } from '../channels/inbound.js';
 import type { Channel, GateDecision } from '../contracts.js';
 import type { Db } from '../db/core.js';
 import type { AppDeps } from '../deps.js';
 import { nowIso } from '../lib/clock.js';
+import { readablePhone } from '../lib/phone.js';
 import { getPracticeProfile } from '../practice/profile.js';
 import { sendOptOutConfirmation, sendThroughGate } from './gate.js';
 
@@ -98,13 +98,6 @@ export function optOutWordOf(inbound: { channel: string; body: string; subject?:
 export const isOptOutWord = (word: string): boolean => OPT_OUT_WORDS.has(word);
 /** Whether a word optOutWordOf found is Spanish (BAJA, ALTA): its confirmation is then Spanish too. */
 export const isSpanishWord = (word: string): boolean => SPANISH_WORDS.has(word);
-
-/** The practice's phone as a patient reads it: (602) 555-0100 at home, +44 20 … abroad. */
-function readablePhone(e164: string): string {
-  const parsed = parsePhoneNumberFromString(e164);
-  if (!parsed) return e164;
-  return parsed.countryCallingCode === '1' ? parsed.formatNational() : parsed.formatInternational();
-}
 
 /**
  * The fixed confirmations, by channel and language: what the patient asked for, and how to undo it. An opt-out also
@@ -278,7 +271,6 @@ export const optOutHandler: InboundHandler = {
   },
 };
 
-/** Writes every opt-out Dentrix does not have yet. Answers how many it cleared. */
 /**
  * A spoken "stop calling" (FD-64): the number is opted out of calls only, and Dentrix gets the phone preference for
  * every patient on it, with the retry above when it cannot be written now. The call's confirmation and hang-up are the
@@ -295,6 +287,7 @@ export async function recordSpokenOptOut(deps: Pick<AppDeps, 'db' | 'connectors'
   if (await writePreference(deps, 'voice', address, false, stamp, signal)) clearPending(db, 'voice', address, stamp);
 }
 
+/** Writes every opt-out Dentrix does not have yet. Answers how many it cleared. */
 export async function retryPendingOptOuts(deps: Pick<AppDeps, 'db' | 'connectors' | 'log'>, signal?: AbortSignal): Promise<number> {
   const rows = deps.db
     .prepare("SELECT channel, address, opted_out_at FROM channel_opt_outs WHERE pms_pending = 1 AND channel IN ('sms', 'email', 'voice') ORDER BY opted_out_at")

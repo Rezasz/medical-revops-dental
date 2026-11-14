@@ -138,6 +138,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  window.history.replaceState(null, '', '/');
 });
 
 describe('IntegrationsPage', () => {
@@ -162,6 +163,19 @@ describe('IntegrationsPage', () => {
     expect(tools.getByText('Not used by Medical RevOps').closest('li')?.className).toContain('ig-tool--greyed');
     expect((tools.getByRole('switch', { name: 'Allow drop_tables' }) as HTMLInputElement).disabled).toBe(true);
     expect((tools.getByRole('switch', { name: 'Allow get_practice' }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('a category link lands on its category once the catalog loads', async () => {
+    const scrolled: string[] = [];
+    Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
+      scrolled.push(this.id);
+    });
+    window.history.replaceState(null, '', '/settings/integrations#ig-practice');
+    render(<IntegrationsPage />);
+    // Nothing is drawn yet, so there is nothing to land on.
+    expect(scrolled).toEqual([]);
+    await screen.findByRole('region', { name: 'Invented PMS' });
+    expect(scrolled).toEqual(['ig-practice']);
   });
 
   it('a task without a key names its provider with Check off, and a failed Check shows its class in words', async () => {

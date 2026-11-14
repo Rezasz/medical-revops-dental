@@ -36,7 +36,8 @@ export function valueText(value: number, unit: KpiUnit): string {
     case 'per_100':
       return `${WHOLE.format(Math.round(value))} per 100`;
     case 'pct':
-      return `${WHOLE.format(Math.round(value))} %`;
+      // Under 1 % a whole number reads "0 %" beside a count that is not 0; zero itself stays "0 %"
+      return value > 0 && value < 1 ? `${value.toFixed(1)} %` : `${WHOLE.format(Math.round(value))} %`;
     case 'count':
       return ONE_PLACE.format(value);
     case 'hours':

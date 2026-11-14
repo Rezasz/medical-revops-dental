@@ -39,8 +39,10 @@ class LastAdminError extends Error {
   override name = 'LastAdminError';
 }
 
+/** Names the fields only: a value that was sent is never echoed. */
 function invalid(reply: FastifyReply, error: z.ZodError): FastifyReply {
-  return sendError(reply, 400, 'invalid_request', error.issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`).join('; '));
+  const names = [...new Set(error.issues.map((i) => i.path.join('.') || 'body'))];
+  return sendError(reply, 400, 'invalid_request', `invalid: ${names.join(', ')}`);
 }
 
 function isUniqueViolation(err: unknown): boolean {

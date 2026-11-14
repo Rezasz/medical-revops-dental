@@ -82,11 +82,15 @@ export function resultStats(r: WorkflowSummary['results_7d'], goal: ExitConditio
   ];
 }
 
-/** The marching-dash speed for a step's 30-day sends: 0 still, 1 up to 9, 2 up to 49, 3 from 50. */
-export function trafficTier(sent30d: number): 0 | 1 | 2 | 3 {
-  if (sent30d >= 50) return 3;
-  if (sent30d >= 10) return 2;
-  if (sent30d >= 1) return 1;
+/**
+ * The marching-dash speed for a count of sends: 0 still, 1 up to 9, 2 up to 49, 3 from 50. The count is the caller's
+ * window: a cadence step's 30-day sends (cadenceFlow), an exception engine's 7-day checks (exceptionFlow) and a
+ * lifecycle stage's 7-day sends (lifecycleFlow).
+ */
+export function trafficTier(sent: number): 0 | 1 | 2 | 3 {
+  if (sent >= 50) return 3;
+  if (sent >= 10) return 2;
+  if (sent >= 1) return 1;
   return 0;
 }
 

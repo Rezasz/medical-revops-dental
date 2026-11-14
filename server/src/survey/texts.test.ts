@@ -29,10 +29,31 @@ describe('the survey texts', () => {
     for (const text of nulls) expect(readScore(text), JSON.stringify(text)).toBeNull();
   });
 
-  it('the texts fit 160 characters', () => {
+  it("each text's SMS segments, counted by its alphabet: English one, Spanish two", () => {
+    // GSM-7 basic set (3GPP TS 23.038), one septet each; the extension set costs two (an escape and the character).
+    const GSM7_BASIC = new Set(
+      '@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà',
+    );
+    const GSM7_EXTENSION = new Set('^{}\\[~]|€\f');
+    const segments = (text: string): { alphabet: 'GSM-7' | 'UCS-2'; segments: number } => {
+      let septets = 0;
+      let gsm = true;
+      for (const ch of text) {
+        if (GSM7_BASIC.has(ch)) septets += 1;
+        else if (GSM7_EXTENSION.has(ch)) septets += 2;
+        else gsm = false;
+      }
+      if (gsm) return { alphabet: 'GSM-7', segments: septets <= 160 ? 1 : Math.ceil(septets / 153) };
+      // UCS-2 counts UTF-16 code units.
+      const units = text.length;
+      return { alphabet: 'UCS-2', segments: units <= 70 ? 1 : Math.ceil(units / 67) };
+    };
+
+    expect(segments(SURVEY_TEXT.en)).toEqual({ alphabet: 'GSM-7', segments: 1 });
+    // "¿" is GSM-7, but "ó" and "á" are not: the whole text goes out as UCS-2.
+    expect(segments(SURVEY_TEXT.es)).toEqual({ alphabet: 'UCS-2', segments: 2 });
     for (const lang of ['en', 'es'] as const) {
       expect(SURVEY_TEXT[lang].length, `text ${lang}`).toBeGreaterThan(0);
-      expect(SURVEY_TEXT[lang].length, `text ${lang}`).toBeLessThanOrEqual(160);
       // The STOP line stays: an opt-out is always offered (spec §6.3).
       expect(SURVEY_TEXT[lang]).toContain('STOP');
     }

@@ -590,3 +590,18 @@
   font-weight: 700;
   color: var(--text);
 }
+
+/* Tap targets: a 44px floor on a phone (the inline links in running text are exempt, WCAG 2.5.5). */
+@media (max-width: 767.98px) {
+  .camp-back,
+  .camp-card__open {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .camp-card__title a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

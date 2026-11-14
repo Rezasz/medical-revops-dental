@@ -114,6 +114,6 @@ export function extrasFor(deps: AppDeps, user: SessionUser, input: ExtrasInput, 
     engines: enginesFor(deps, now),
     outreach: { paused: outreachPaused(db), can_change: isAdmin(user) },
     demo: { fictional, offset_ms: demoOffsetMs(), can_control: fictional && isAdmin(user), night_running: readNight(db)?.state === 'running' },
-    ...morningReports(db, user, now, kinds),
+    ...morningReports(db, deps.log, user, now, kinds),
   };
 }

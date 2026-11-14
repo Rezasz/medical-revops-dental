@@ -127,6 +127,27 @@ describe('the survey planner', () => {
   });
 });
 
+describe('the survey planner at the anchor', () => {
+  it('no survey row is dated after the anchor: an episode resolved 30 minutes before it gets none', () => {
+    // The latest-resolving episode that the full window answers, with the anchor moved to 30 minutes after its resolve: its survey
+    // (sent 60 minutes after the resolve) would go out after the history is made
+    const late = [...surveyRows].sort((a, b) => b.at.getTime() - a.at.getTime())[0] as Row;
+    const anchor = new Date(late.at.getTime() + 30 * MINUTE);
+    const moved = { ...ctx, anchor };
+    const rows = planAll(moved, surveyPart).flatMap((d) => d.actions) as Row[];
+    expect(rows.length, 'rows planned before the anchor').toBeGreaterThan(100);
+    expect(rows.find((r) => r.episode === late.episode), 'the episode resolved 30 minutes before the anchor').toBeUndefined();
+    for (const r of rows) {
+      expect(Date.parse(r.values.sent_at as string), `${r.episode} sent_at`).toBeLessThanOrEqual(anchor.getTime());
+      expect(Date.parse(r.values.answered_at as string), `${r.episode} answered_at`).toBeLessThanOrEqual(anchor.getTime());
+    }
+    // An episode that resolved 60 minutes before the anchor still gets its row: the bound is the send, not the resolve
+    const edge = new Date(late.at.getTime() + 60 * MINUTE);
+    const atEdge = planAll({ ...ctx, anchor: edge }, surveyPart).flatMap((d) => d.actions) as Row[];
+    expect(atEdge.find((r) => r.episode === late.episode)).toBeDefined();
+  });
+});
+
 describe('the survey rows on the history rig', () => {
   let rig: HistoryRig;
   let rows: { conversation_id: number; resolved_at: string; handled_by: string; demo: number; state: string }[] = [];

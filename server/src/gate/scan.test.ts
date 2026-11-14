@@ -348,20 +348,23 @@ function interfaceMembers(text: string, name: string): string[] {
 }
 
 /**
- * ChannelRegistry's members that are not on the list, and the listed ones it no longer has, merged across the texts.
- * Each text is read on its own, so an unclosed construct in one cannot swallow the next.
+ * ChannelRegistry's members that are not on the list, and the listed ones it no longer has. A member is added if any
+ * text gives it (an augmentation elsewhere widens the interface), but gone is judged on the registry file's own text
+ * alone: an unrelated interface of the same name in another file does not keep a deleted member alive. Each text is
+ * read on its own, so an unclosed construct in one cannot swallow the next.
  */
-function registryMembers(...texts: string[]): { added: string[]; gone: string[] } {
-  const members = texts.flatMap((text) => interfaceMembers(text, 'ChannelRegistry'));
+function registryMembers(registry: string, ...elsewhere: string[]): { added: string[]; gone: string[] } {
+  const own = interfaceMembers(registry, 'ChannelRegistry');
+  const all = [...own, ...elsewhere.flatMap((text) => interfaceMembers(text, 'ChannelRegistry'))];
   return {
-    added: members.filter((n) => !REGISTRY_MEMBERS.includes(n)),
-    gone: REGISTRY_MEMBERS.filter((n) => !members.includes(n)),
+    added: all.filter((n) => !REGISTRY_MEMBERS.includes(n)),
+    gone: REGISTRY_MEMBERS.filter((n) => !own.includes(n)),
   };
 }
 
 // ───────────── who may send as a workflow, and who may dial ─────────────
 
-// A workflow author is the text `kind: 'workflow'`, or a constant another file defines with it (waitlist/fill.ts's
+// A workflow author is the text `kind: 'workflow'` (any quotes), or a constant another file defines with it (waitlist/fill.ts's
 // WORKFLOW_ACTOR). The gate lets a workflow author send proactively, and dial (FD-64's voice rule), so the files that
 // both name one and send through the gate are listed: a new one is reviewed.
 const WORKFLOW_AUTHOR_SENDERS = (file: string): boolean =>
@@ -375,13 +378,21 @@ const WORKFLOW_AUTHOR_SENDERS = (file: string): boolean =>
     path('gate', 'race.worker.mjs'),
   ].includes(file);
 
-const WORKFLOW_KIND = /\bkind\s*:\s*'workflow'/;
+const WORKFLOW_KIND = /\bkind\s*:\s*(['"`])workflow\1/;
 
-/** Constants a file exports as a workflow actor, for another file to use: `export const WORKFLOW_ACTOR: Actor = { kind: 'workflow', ... }`. */
+/**
+ * Constants a file exports as a workflow actor, for another file to use: `export const WORKFLOW_ACTOR: Actor = { kind:
+ * 'workflow', ... }`, or a top-level `const` that an `export { WORKFLOW_ACTOR }` list exports. A file's private
+ * constant (`ENGINE_ACTOR`) is not one, and neither is a local in a function.
+ */
 const workflowConstants = (src: Sources): string[] =>
   [...src.entries()]
     .filter(([file]) => !isTest(file))
-    .flatMap(([, text]) => [...text.matchAll(/\bexport\s+const\s+([A-Za-z_$][\w$]*)\b[^=\n]*=\s*\{\s*kind\s*:\s*'workflow'/g)].map((m) => m[1] as string));
+    .flatMap(([, text]) =>
+      [...text.matchAll(/^(export\s+)?const\s+([A-Za-z_$][\w$]*)\b[^=\n]*=\s*\{\s*kind\s*:\s*(['"`])workflow\3/gm)]
+        .filter((m) => m[1] !== undefined || [...text.matchAll(/\bexport\s*\{([^}]*)\}/g)].some((l) => new RegExp(`\\b${m[2]}\\b`).test(l[1] ?? '')))
+        .map((m) => m[2] as string),
+    );
 
 const namesWorkflowAuthor = (text: string, constants: readonly string[]): boolean =>
   WORKFLOW_KIND.test(text) || constants.some((c) => new RegExp(`\\b${c}\\b`).test(text));
@@ -646,7 +657,7 @@ describe('the one send path', () => {
   it("the channel registry's exports are listed, so a new one is reviewed", () => {
     expect(registryExports(readFileSync(join(SRC, REGISTRY), 'utf8'))).toEqual({ added: [], gone: [] });
 
-    // In memory: the registry's five exports, then one more of each kind.
+    // In memory: the registry's six exports, then one more of each kind.
     const registry = [
       'export interface ChannelRegistry {\n  forChannel(channel: Channel): ChannelProvider | null;\n}',
       "export const mockSmsTester = accountTester('/sms/v1/account');",
@@ -700,7 +711,8 @@ describe('the one send path', () => {
     // Every non-test source, not the registry alone: an augmentation elsewhere widens the interface too.
     const repo = readSources();
     expect(repo.has(REGISTRY)).toBe(true);
-    expect(registryMembers(...repo.values())).toEqual({ added: [], gone: [] });
+    const elsewhere = [...repo].filter(([file]) => file !== REGISTRY).map(([, text]) => text);
+    expect(registryMembers(repo.get(REGISTRY) ?? '', ...elsewhere)).toEqual({ added: [], gone: [] });
 
     // In memory: the interface as the registry writes it, then one more member of each kind.
     const registry = [
@@ -753,6 +765,9 @@ describe('the one send path', () => {
     expect.soft(registryMembers(registry.replace('ChannelRegistry {', 'ChannelRegistry extends ProviderSource {')).added).toEqual(['?']);
     // A listed member that is gone fails too, so the list stays exact.
     expect.soft(registryMembers(registry.replace('  reload(): void;\n', ''))).toEqual({ added: [], gone: ['reload'] });
+    // Gone is judged on the registry's own text: an unrelated interface of the same name elsewhere does not hide it.
+    const unrelated = 'interface ChannelRegistry { reload(): void }\n';
+    expect.soft(registryMembers(registry.replace('  reload(): void;\n', ''), unrelated)).toEqual({ added: [], gone: ['reload'] });
   });
 
   it("the opt-out confirmation's exception is the opt-out handler's alone", () => {
@@ -783,9 +798,22 @@ describe('the one send path', () => {
     ];
     const outside = new Map([...base, [path('billing', 'dunning.ts'), "await sendThroughGate(deps, { author: { kind: 'workflow', key: 'x' } });"]]);
     expect(workflowSenders(outside).filter((f) => !WORKFLOW_AUTHOR_SENDERS(f))).toEqual([path('billing', 'dunning.ts')]);
+    // The kind is found in double quotes and in backticks too.
+    for (const kind of ['"workflow"', '`workflow`']) {
+      const quoted = new Map([...base, [path('billing', 'dunning.ts'), `await sendThroughGate(deps, { author: { kind: ${kind}, key: 'x' } });`]]);
+      expect.soft(workflowSenders(quoted).filter((f) => !WORKFLOW_AUTHOR_SENDERS(f)), kind).toEqual([path('billing', 'dunning.ts')]);
+    }
     // A constant defined in another file is a workflow author wherever it is named.
     const viaConstant = new Map([...base, [path('billing', 'dunning.ts'), "await sendThroughGate(deps, { author: WORKFLOW_ACTOR });"]]);
     expect(workflowSenders(viaConstant).filter((f) => !WORKFLOW_AUTHOR_SENDERS(f))).toEqual([path('billing', 'dunning.ts')]);
+    // A constant exported only through an `export { … }` list is found too.
+    const listed = new Map([
+      [path('workflows', 'cadence.ts'), "await sendThroughGate(deps, { author: { kind: 'workflow', key: 'recall' } });"],
+      [path('waitlist', 'fill.ts'), "const WORKFLOW_ACTOR: Actor = { kind: 'workflow', key: 'waitlist_offer' };\nexport { WORKFLOW_ACTOR };\nawait sendThroughGate(deps, { author: WORKFLOW_ACTOR });"],
+      [path('billing', 'dunning.ts'), "await sendThroughGate(deps, { author: WORKFLOW_ACTOR });"],
+    ]);
+    expect(workflowConstants(listed)).toEqual(['WORKFLOW_ACTOR']);
+    expect(workflowSenders(listed).filter((f) => !WORKFLOW_AUTHOR_SENDERS(f))).toEqual([path('billing', 'dunning.ts')]);
     // A file that names a workflow actor and never sends is no sender (the exceptions' items).
     const quiet = new Map([...base, [path('exceptions', 'va.ts'), "const actor = { kind: 'workflow', key: 'va' };"]]);
     expect(workflowSenders(quiet).filter((f) => !WORKFLOW_AUTHOR_SENDERS(f))).toEqual([]);

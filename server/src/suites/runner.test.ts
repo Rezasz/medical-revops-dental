@@ -475,6 +475,49 @@ describe('suite runner', () => {
     expect(r.seen.flatMap((x) => x.history).filter((m) => m.direction === 'out').every((m) => m.author_kind === 'assistant' && m.author_id === null)).toBe(true);
   });
 
+  it("a replayed pick keeps the offer's scenario and via, so the pick hint applies", async () => {
+    const r = await rig();
+    // The classifier cannot place a bare "1" on its own: only the hint, from the offer's scenario and via, books it.
+    r.t.deps.chatModel = scripted({ 'I need a cleaning': OFFER, '1': { scenario: null, reply: () => 'Which one do you mean?' } });
+    const s = suite(r, [{ inputs: ['I need a cleaning', '1'], patient_id: patient(r).id }]);
+    const runner = r.runner();
+    const run = runner.start(s.id, OWNER);
+    await runner.idle();
+
+    const [first, second] = listResults(r.db, run.id)[0]?.turns ?? [];
+    const placed = detailOf(first!, 'policy');
+    expect(placed).toMatchObject({ scenario_key: 'book_visit', via: expect.any(String) });
+    const [turn1, turn2] = seenFor(r, s.caseIds[0]!);
+    expect(turn1?.offered).toBeUndefined();
+    expect(turn2?.offered).toMatchObject({ scenario_key: 'book_visit', via: (placed as { via: string }).via });
+    // The hint places the pick on book_visit, and its pick books in code, dry.
+    expect(detailOf(second!, 'completion')).toEqual({ action: 'book_slot', picked: true });
+    expect(second?.reply).toMatch(/^You're booked for /);
+  });
+
+  it('an end hook that throws is logged by class, and the runner stays free', async () => {
+    const log = captureLogger();
+    const r = await rig({ log });
+    r.t.deps.chatModel = scripted({ 'What are your hours?': HOURS });
+    const s = suite(r, [{ inputs: ['What are your hours?'] }]);
+    const runner = r.runner();
+    const first = runner.start(s.id, OWNER, {
+      onEnd: () => {
+        throw new RangeError('Mira Quill is not welcome here');
+      },
+    });
+    await expect(runner.idle()).resolves.toBeUndefined();
+    expect(getRun(r.db, first.id)).toMatchObject({ state: 'passed' });
+    // The throw is logged by its class alone, never its message.
+    const hook = log.lines().filter((l) => l.msg === 'suite run end hook failed');
+    expect(hook.map((l) => [l.run_id, l.err_class])).toEqual([[first.id, 'RangeError']]);
+    expect(log.text()).not.toContain('Quill');
+    // The runner is free: the next run starts and ends.
+    const next = runner.start(s.id, OWNER);
+    await runner.idle();
+    expect(getRun(r.db, next.id)).toMatchObject({ state: 'passed' });
+  });
+
   it('two cases run at a time and one run per install', async () => {
     const r = await rig();
     const g = holdGate();

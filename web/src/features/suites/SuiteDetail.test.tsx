@@ -25,6 +25,8 @@ describe('the suite view', () => {
   it("lists the suite's cases in suite order, read only, under its heading and above the pass rate", () => {
     for (const admin of [true, false]) {
       const html = view(suite([2, 1]), admin);
+      // Compare models is for admins alone.
+      expect(html.includes('Compare models'), `${admin ? 'admin' : 'staff'} and the compare button`).toBe(admin);
       const at = (s: string) => html.indexOf(s);
       expect(at('>Cases<'), `${admin ? 'admin' : 'staff'} sees the label`).toBeGreaterThan(at('Front desk basics'));
       expect(at('Asks about parking')).toBeGreaterThan(at('>Cases<'));

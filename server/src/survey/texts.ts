@@ -1,6 +1,7 @@
 // The survey's words (FD-84, spec §6.11) and the one reading of a patient's answer. No practice or staff name and no PHI
 // in any of them: the question goes to a patient on a thread that already knows who is writing. The question ends with
-// the STOP line the gate's channels expect, and fits one SMS segment of 160 characters.
+// the STOP line the gate's channels expect. The English text is GSM-7 and fits one SMS segment (160 characters); the
+// Spanish text holds "ó" and "á", which GSM-7 lacks, so a carrier sends it as UCS-2 in two segments (70, then 67 each).
 
 import type { Db } from '../db/core.js';
 import { getCrmPatient } from '../crm/read.js';

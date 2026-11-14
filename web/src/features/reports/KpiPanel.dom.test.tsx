@@ -4,6 +4,8 @@
 import type { KpiReport, KpiView, LiveNow, LiveReport, SessionUser } from '@contracts';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReportsClient } from './api';
+import { KpiPanel } from './KpiPanel';
 import { ReportsPage } from './index';
 
 // The signed-in user, as FD-84's ReportsPage test sets it.
@@ -225,6 +227,32 @@ describe('the KPI panel', () => {
     expect(screen.getByRole('heading', { name: 'Patients due for recall' }).closest('article')!.querySelector('.rpt-kpi-card__value')!.textContent).toBe('1,204');
   });
 
+  it("the funnel's subtitle names the range, not the server's day count", async () => {
+    // The server counts back from today inclusively, so a 30-day range comes with days: 29
+    const funnel: NonNullable<KpiReport['charts']['treatment_funnel']> = {
+      days: 29,
+      priority: null,
+      stages: [
+        { key: 'presented', count: 40 },
+        { key: 'contacted', count: 30 },
+        { key: 'replied', count: 20 },
+        { key: 'reason', count: 12 },
+        { key: 'scheduled', count: 8 },
+        { key: 'completed', count: 5 },
+      ],
+      reasons: { cost: 4 },
+    };
+    answerKpis = () => json(200, { ...REPORT, range: { from: '2026-10-12', to: '2026-11-10', days: 30 }, charts: { ...CHARTS, treatment_funnel: funnel } });
+    render(<ReportsPage />);
+    await screen.findByText('Casey Morgan');
+    fireEvent.click(screen.getByRole('button', { name: 'KPIs' }));
+    await screen.findByText('Resolved by the assistant');
+    fireEvent.click(picker().getByRole('button', { name: '30 days' }));
+    await waitFor(() => expect(asked).toContain('/api/reports/kpis?range=30d'));
+    const frame = (await screen.findByRole('heading', { name: 'Treatment acceptance' })).closest('section') as HTMLElement;
+    expect(frame.querySelector('.chart-frame__sub')?.textContent).toBe('Plans presented · Last 30 days');
+  });
+
   it('How we count opens its words, and Escape closes it', async () => {
     render(<ReportsPage />);
     await screen.findByText('Casey Morgan');
@@ -263,5 +291,28 @@ describe('the KPI panel', () => {
     await screen.findByText('That range is not valid.');
     expect(warn.mock.calls.flat()).toEqual(['reports kpis failed', 'invalid_range']);
     warn.mockRestore();
+  });
+});
+
+describe('the KPI panel, a late answer for an earlier range', () => {
+  it('still shows the answer for the range on screen when the earlier range answers last', async () => {
+    const lateReport = (days: number, label: string): KpiReport => ({
+      range: { from: '2026-11-04', to: '2026-11-10', days },
+      kpis: [kpi({ key: 'person_reply', label, window_label: `${days} days`, better: 'lower', value: { state: 'ok', value: 12, unit: 'business_min', numerator: null, denominator: null, previous: null } })],
+      charts: { containment_weekly: null, treatment_funnel: null, ar_aging: null, calls_by_outcome: null, site_trend: null },
+      demo: null,
+    });
+    const waiting: Record<string, (r: KpiReport) => void> = {};
+    const client = { kpis: (sel: { preset: string }) => new Promise<KpiReport>((resolve) => { waiting[sel.preset] = resolve; }) } as unknown as ReportsClient;
+    const { rerender } = render(<KpiPanel client={client} range={{ preset: '90d' }} />);
+    rerender(<KpiPanel client={client} range={{ preset: '30d' }} />);
+    await waitFor(() => expect(Object.keys(waiting).sort()).toEqual(['30d', '90d']));
+    waiting['30d']!(lateReport(30, 'Thirty-day figure'));
+    await screen.findByText('Thirty-day figure');
+    waiting['90d']!(lateReport(90, 'Ninety-day figure'));
+    await new Promise((r) => setTimeout(r, 50));
+    // the 90-day answer is for a range no longer on screen: it must not hide the 30-day figures
+    expect(screen.queryByText('Ninety-day figure')).toBeNull();
+    expect(screen.getByText('Thirty-day figure')).toBeTruthy();
   });
 });

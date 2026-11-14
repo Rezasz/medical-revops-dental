@@ -161,7 +161,7 @@ export interface CapturedLog {
   log: Logger;
   /** parsed JSON log lines */
   lines(): Record<string, unknown>[];
-  /** everything logged, raw, for "never logs X" assertions */
+  /** everything logged, for "never logs X" assertions: pino's own time, pid and hostname are left out, so a digit check cannot match them */
   text(): string;
 }
 
@@ -176,15 +176,18 @@ export function captureLogger(): CapturedLog {
   });
   const log = createLogger({ NODE_ENV: 'development' }, stream);
   log.level = 'trace';
+  const lines = () =>
+    chunks
+      .join('')
+      .split('\n')
+      .filter(Boolean)
+      .map((l) => JSON.parse(l) as Record<string, unknown>);
   return {
     log,
-    text: () => chunks.join(''),
-    lines: () =>
-      chunks
-        .join('')
-        .split('\n')
-        .filter(Boolean)
-        .map((l) => JSON.parse(l) as Record<string, unknown>),
+    // Stripped from the raw text, not from a parsed line: a parsed object keeps only the last of two same-named keys, so
+    // an app field called `time`, `pid` or `hostname` would be lost with pino's own. pino opens every line with these.
+    text: () => chunks.join('').replace(/^\{"level":(\d+),"time":\d+,"pid":\d+,"hostname":"[^"\\]*",/gm, '{"level":$1,'),
+    lines,
   };
 }
 
@@ -199,8 +202,8 @@ export function seedAgent(
   seq += 1;
   const res = db
     .prepare(
-      `INSERT INTO agents (first_name, last_name, email, whatsapp, pin_hash, active, last_assigned_at, created_at, demo, role, title)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO agents (first_name, last_name, email, whatsapp, pin_hash, active, created_at, demo, role, title)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       a.first_name ?? `Agent${seq}`,
@@ -209,7 +212,6 @@ export function seedAgent(
       a.whatsapp ?? `+97150${String(1_000_000 + seq).slice(-7)}`,
       a.pin_hash ?? null,
       a.active === false ? 0 : 1,
-      a.last_assigned_at ?? null,
       a.created_at ?? nowIso(),
       a.demo ? 1 : 0,
       a.role ?? 'staff',

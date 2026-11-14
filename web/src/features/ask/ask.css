@@ -489,3 +489,10 @@ a.ask-row__label {
 .ask-page .ask-thread {
   flex: 1;
 }
+
+/* Tap targets: a 44px floor on a phone (the inline links in running text are exempt, WCAG 2.5.5). */
+@media (max-width: 767.98px) {
+  .ask-chip {
+    min-height: 44px;
+  }
+}

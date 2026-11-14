@@ -217,7 +217,7 @@ describe('integrations routes', () => {
     const tested = await call(t, 'POST', `${base}/test`, admin);
     expect(tested.json<IntegrationView>()).toMatchObject({ status: 'error', last_error_class: 'TypeError' });
     const text = cap.text();
-    expect(text).toContain(`/api/integrations/${view.id}/secrets/api_key`);
+    expect(text).toContain('/api/integrations/:id/secrets/:name');
     expect(leaks(text, sealedValues(t))).toEqual([]);
   });
 

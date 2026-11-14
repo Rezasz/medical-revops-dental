@@ -945,3 +945,18 @@
   margin: 0 14px 10px;
 }
 
+
+/* Tap targets: a 44px floor on a phone (the inline links in running text are exempt, WCAG 2.5.5). */
+@media (max-width: 767.98px) {
+  .ib-tab,
+  .ib-filters-btn,
+  .ib-status,
+  .ib-search input,
+  .ib-compose-tab {
+    min-height: 44px;
+  }
+  .ib-back {
+    width: 44px;
+    height: 44px;
+  }
+}

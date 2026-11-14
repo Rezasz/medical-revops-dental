@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { addCrmPatient, makeDeps, seedAgent, testEnv, type TestDeps, type TmpDb } from '../../test/helpers.js';
+import { addCrmPatient, captureLogger, makeDeps, seedAgent, testEnv, type TestDeps, type TmpDb } from '../../test/helpers.js';
 import { PRACTICE_TIME_ZONE, type ConversationActor, type ConversationRow, type HuddleBody, type SessionUser } from '../contracts.js';
 import { addDraft, addEvent, openOperationsItem, recordInbound, recordOutbound, updateConversation } from '../conversations/core.js';
 import { createTeam, setTeamMembers } from '../conversations/teams.js';
@@ -15,6 +15,7 @@ import { setClockForTests } from '../lib/clock.js';
 import { zonedInstant } from '../lib/time.js';
 import { saveDemoOffset } from '../practice/demoTime.js';
 import { insertWorkflow } from '../workflows/store.js';
+import type { AppDeps } from '../deps.js';
 import { extrasFor } from './extras.js';
 import type { NeedFact } from './greeting.js';
 import { todayFor } from './queries.js';
@@ -368,9 +369,9 @@ describe('the huddle and this morning\'s reports', () => {
   const save = (db: TestDeps['db'], key: string, day: string, prepared: string, body: unknown): void =>
     saveRun(db, { key, day, prepared_at: iso(day, prepared), ms: 40, body, sources: [{ id: 'mirror', label: 'Mirror', ok: true }], demo_night: false });
 
-  function rig() {
+  function rig(log?: AppDeps['log']) {
     at(WED, '07:05');
-    made = makeDeps({ env: testEnv() });
+    made = makeDeps({ env: testEnv(), ...(log ? { log } : {}) });
     const { deps } = made;
     createTeam(deps.db, { key: 'front_office', name: 'Front Office' });
     const wf = (key: string, name: string, status: 'on' | 'off'): void => {
@@ -435,5 +436,26 @@ describe('the huddle and this morning\'s reports', () => {
     // An earlier one goes first.
     save(deps.db, 'rep_b', WED, '07:01', { n: 3 });
     expect(extrasFor(deps, staff, input, kinds).reports.map((r) => r.key)).toEqual(['rep_b', 'rep_a']);
+  });
+
+  it('a push line that throws leaves its row out and is logged by class', () => {
+    class LineError extends Error {
+      override name = 'LineError';
+    }
+    const cap = captureLogger();
+    const { deps, staff, input } = rig(cap.log);
+    const broken: ReportKind = {
+      ...kind('rep_a'),
+      pushLine: () => {
+        throw new LineError('Zephyrine Quillfeather is waiting');
+      },
+    };
+    const kinds = [huddleReport as ReportKind, broken, kind('rep_b')];
+    save(deps.db, 'rep_a', WED, '07:02', { n: 5 });
+    save(deps.db, 'rep_b', WED, '07:03', { n: 3 });
+    // The broken kind's row is out and the other's stays.
+    expect(extrasFor(deps, staff, input, kinds).reports.map((r) => r.key)).toEqual(['rep_b']);
+    expect(cap.lines().filter((l) => l.level === 40 && l.report === 'rep_a' && l.err_class === 'LineError')).toHaveLength(1);
+    expect(cap.text()).not.toMatch(/Zephyrine|Quillfeather|waiting/);
   });
 });

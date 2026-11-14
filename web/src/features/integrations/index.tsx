@@ -31,6 +31,14 @@ export function IntegrationsPage() {
   }, []);
   useEffect(() => void load(), [load]);
 
+  // Arriving with #ig-channels or #ig-practice (a link from elsewhere) lands on that category once the catalog has drawn it.
+  const ready = catalog !== null && rows !== null;
+  useEffect(() => {
+    if (!ready) return;
+    const id = window.location.hash.slice(1);
+    if (id) document.getElementById(id)?.scrollIntoView({ block: 'start' });
+  }, [ready]);
+
   return (
     <div className="ig-page">
       <header className="ig-head">

@@ -153,7 +153,14 @@ function settle(deps: AppDeps, id: number, to: { state: 'sent'; sent_at: string;
 
 async function sendOne(deps: AppDeps, now: Date, id: number, conversationId: number, tally: Tally): Promise<void> {
   const { db } = deps;
-  const c = db.prepare('SELECT channel, patient_id, status FROM conversations WHERE id = ?').get(conversationId) as { channel: Channel; patient_id: string | null; status: string };
+  const c = db.prepare('SELECT channel, patient_id, status FROM conversations WHERE id = ?').get(conversationId) as { channel: Channel; patient_id: string | null; status: string } | undefined;
+  if (c === undefined) {
+    // Removed after the claim: the row ends as the send's own catch ends it, and the tick goes on to the next row
+    settle(deps, id, { state: 'skipped', reason: 'failed' });
+    tally.skip('failed');
+    deps.log.warn({ survey_id: id, err_class: 'ConversationMissing' }, 'survey conversation missing');
+    return;
+  }
   // PM consult 61, Q3: the survey asks about a finished episode. A thread the patient has reopened is in a new exchange,
   // where a bare "1" may be meant for another offer. The skipped row counts for no recent survey, so the next resolve is asked.
   if (c.status !== 'resolved') {

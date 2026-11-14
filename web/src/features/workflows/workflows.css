@@ -950,3 +950,13 @@
     transition: none;
   }
 }
+
+/* Tap targets: a 44px floor on a phone (the inline links in running text are exempt, WCAG 2.5.5). */
+@media (max-width: 767.98px) {
+  .wf-card__main {
+    min-height: 44px;
+  }
+  .wf-card--narrow .wf-card__main {
+    justify-content: center;
+  }
+}

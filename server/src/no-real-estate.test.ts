@@ -83,22 +83,36 @@ const NAME_CHECKS = [
   join('web', 'src', 'features', 'help', 'articles.test.ts'),
 ];
 
-function testFiles(dir: string): string[] {
+function filesUnder(dir: string, wanted: (name: string) => boolean): string[] {
   const out: string[] = [];
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
     if (e.isDirectory()) {
-      if (e.name !== 'node_modules') out.push(...testFiles(p));
-    } else if (/\.test\.tsx?$/.test(e.name)) out.push(p);
+      if (e.name !== 'node_modules') out.push(...filesUnder(p, wanted));
+    } else if (wanted(e.name)) out.push(p);
   }
   return out;
 }
 
+// What the walk reads: the test files, the fakes and fixtures they share, and everything under server/test and tests
+// (helpers, rigs, scripts), as text. A rig's comment or a fixture's seed name reaches a reviewer as much as a test does.
+const isTestFile = (name: string): boolean => /\.test\.tsx?$/.test(name);
+const isSharedFixture = (name: string): boolean => /^fake-.*\.ts$/.test(name) || name === 'fixtures.ts';
+const isTextFile = (name: string): boolean => /\.(?:tsx?|mjs|js|json)$/.test(name);
+
 describe('tests use invented names', () => {
   it('no test names a real staff member, but to assert the name is absent or as the mock roster', () => {
-    const files = [SERVER_SRC, join(REPO, 'server', 'test'), join(REPO, 'web', 'src'), join(REPO, 'tests')].flatMap((d) => testFiles(d));
+    const files = [
+      ...[SERVER_SRC, join(REPO, 'web', 'src')].flatMap((d) => filesUnder(d, (n) => isTestFile(n) || isSharedFixture(n))),
+      ...[join(REPO, 'server', 'test'), join(REPO, 'tests')].flatMap((d) => filesUnder(d, isTextFile)),
+    ];
     // A walk that finds nothing would pass vacuously.
     expect(files.length).toBeGreaterThan(200);
+    // The helpers, the rigs and the fixtures are read too, not only the test files.
+    const walked = files.map((f) => relative(REPO, f));
+    for (const f of [join('server', 'test', 'helpers.ts'), join('tests', 'visual', 'shots.mjs'), join('web', 'src', 'features', 'workflows', 'fixtures.ts')]) {
+      expect.soft(walked, f).toContain(f);
+    }
     const hits: string[] = [];
     for (const file of files) {
       const rel = relative(REPO, file);

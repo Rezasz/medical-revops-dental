@@ -32,10 +32,11 @@ import { AUDIENCES } from './workflows/audiences.js';
 import type { Scheduler } from './workflows/types.js';
 
 const SERVER_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
+const classOf = (err: unknown): string => (err instanceof Error ? err.name : typeof err);
 
 /**
- * The app logger. Request logs carry method and path only: never query strings (webhook tokens),
- * headers (cookies, secrets) or bodies.
+ * The app logger. Request logs carry the method and the matched route pattern only: never the raw path, query strings
+ * (webhook tokens), headers (cookies, secrets) or bodies.
  */
 export function createLogger(env: Pick<Env, 'NODE_ENV'>, stream?: NodeJS.WritableStream): Logger {
   const opts = {
@@ -45,9 +46,11 @@ export function createLogger(env: Pick<Env, 'NODE_ENV'>, stream?: NodeJS.Writabl
       censor: '[redacted]',
     },
     serializers: {
-      req: (req: { method?: string; url?: string; routeOptions?: { url?: string } }) => ({
+      // The matched pattern (`/api/patients/:id`), never the raw path: a path can carry an id or a name. A path no route
+      // matched gets no url at all.
+      req: (req: { method?: string; routeOptions?: { url?: string } }) => ({
         method: req.method,
-        url: (req.url ?? '').split('?')[0],
+        url: req.routeOptions?.url,
       }),
       res: (res: { statusCode?: number }) => ({ statusCode: res.statusCode }),
     },
@@ -80,7 +83,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.setErrorHandler((err: FastifyError, req, reply) => {
     const status = err.statusCode ?? 500;
     if (status >= 500) {
-      req.log.error({ err }, 'request failed');
+      req.log.error({ err_class: classOf(err) }, 'request failed');
       return sendError(reply, status, 'internal');
     }
     const code = status === 429 ? 'rate_limited' : status === 415 ? 'unsupported_media_type' : 'bad_request';

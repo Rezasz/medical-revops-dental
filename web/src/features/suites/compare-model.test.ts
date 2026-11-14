@@ -1,6 +1,6 @@
 import type { CompareView, TestResultView, TestRunView, TestTurn } from '@contracts';
 import { describe, expect, it } from 'vitest';
-import { header, rows } from './compare-model';
+import { header, phase, polls, rows, type Phase } from './compare-model';
 
 const FP = 'f'.repeat(64);
 const NOW0 = '2026-11-14T17:00:00.000Z';
@@ -100,5 +100,40 @@ describe('the comparison view', () => {
     const second = view({ b: null });
     expect(header(second).b).toBeNull();
     expect(header(second).better).toEqual({ passRate: null, medianMs: null, tokens: null });
+  });
+});
+
+describe('where a comparison stands', () => {
+  const A_ENDED = Date.parse(NOW0);
+  const noB = (over: Partial<TestRunView> = {}): CompareView => view({ b: null, a: run(1, 'openai:model-a', over) });
+
+  it('a is running, b is running or both are done', () => {
+    expect(phase(view({ a: run(1, 'openai:model-a', { state: 'running' }), b: null }), A_ENDED)).toBe('running_a');
+    // a running wins even when a b row is somehow there
+    expect(phase(view({ a: run(1, 'openai:model-a', { state: 'running' }) }), A_ENDED)).toBe('running_a');
+    expect(phase(view({ b: run(2, 'deepinfra:model-b', { state: 'running' }) }), A_ENDED)).toBe('running_b');
+    for (const state of ['passed', 'failed', 'stopped', 'interrupted'] as const) {
+      expect(phase(view({ b: run(2, 'deepinfra:model-b', { state }) }), A_ENDED), state).toBe('done');
+    }
+  });
+
+  it('b has 30 seconds to start after a settled, and never started when a stopped', () => {
+    for (const state of ['passed', 'failed'] as const) {
+      expect(phase(noB({ state }), A_ENDED), state).toBe('starting_b');
+      expect(phase(noB({ state }), A_ENDED + 29_999), `${state} at 29.999 s`).toBe('starting_b');
+      expect(phase(noB({ state }), A_ENDED + 30_000), `${state} at 30 s`).toBe('b_not_started');
+    }
+    for (const state of ['stopped', 'interrupted'] as const) {
+      expect(phase(noB({ state }), A_ENDED), state).toBe('b_not_started');
+    }
+    // Without a finish time the grace runs from the comparison's creation.
+    const unfinished = view({ b: null, a: run(1, 'openai:model-a', { finished_at: null }), created_at: '2026-11-14T16:59:40.000Z' });
+    expect(phase(unfinished, A_ENDED)).toBe('starting_b');
+    expect(phase(view({ ...unfinished, created_at: '2026-11-14T16:59:29.000Z' }), A_ENDED)).toBe('b_not_started');
+  });
+
+  it('the page polls while a run is going or b is about to start', () => {
+    const phases: Phase[] = ['running_a', 'starting_b', 'running_b', 'done', 'b_not_started'];
+    expect(phases.map(polls)).toEqual([true, true, true, false, false]);
   });
 });

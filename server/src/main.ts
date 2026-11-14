@@ -15,6 +15,8 @@ import { seedSite } from './site/seed.js';
 import { seedWorkflows } from './workflows/store.js';
 import { WORKFLOW_SEEDS } from './workflows/seeds.js';
 
+const classOf = (err: unknown): string => (err instanceof Error ? err.name : typeof err);
+
 const env = loadEnvOrExit();
 const log = createLogger(env);
 const db = openDb(join(env.DATA_DIR, 'lead-desk.sqlite'));
@@ -46,7 +48,7 @@ deps.jobs.start();
 const app = await buildApp(deps);
 await app.listen({ host: env.HOST, port: env.PORT });
 
-await deps.waSessions.restoreAll().catch((err: unknown) => log.error({ err }, 'whatsapp restore failed'));
+await deps.waSessions.restoreAll().catch((err: unknown) => log.error({ err_class: classOf(err) }, 'whatsapp restore failed'));
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, async () => {

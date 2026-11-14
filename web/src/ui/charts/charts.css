@@ -147,3 +147,10 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+/* Tap targets: a 44px floor on a phone (the inline links in running text are exempt, WCAG 2.5.5). */
+@media (max-width: 767.98px) {
+  .chart-frame__toggle .segmented button {
+    min-height: 44px;
+  }
+}

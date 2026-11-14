@@ -105,6 +105,13 @@ describe('POST /api/push/subscribe', () => {
     expect(t.db.prepare('SELECT COUNT(*) FROM push_subscriptions').pluck().get()).toBe(0);
   });
 
+  it('a bad body names its fields only', async () => {
+    const { t, adminCookie } = await setup();
+    const res = await t.app.inject({ method: 'POST', url: '/api/push/subscribe', headers: { cookie: adminCookie }, payload: browserSub('https://evil.example.com/Zephyrine') });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: 'invalid_request', message: 'invalid: endpoint' });
+  });
+
   it('accepts the push services of Chrome, Safari/iPhone, Firefox and Edge', async () => {
     const { t, adminCookie } = await setup();
     for (const endpoint of [

@@ -151,6 +151,17 @@ describe('the exceptions routes', () => {
     expect(await post(`/api/exceptions/${item.id}/actions/mark_verified`, {})).toMatchObject({ status: 409, body: { ok: false, error: 'state' } });
   });
 
+  it("an unknown action's name is never logged", async () => {
+    const cap = captureLogger();
+    const r = await rig({ log: cap.log });
+    const item = failure(r.app, 'appt:a1', 'inactive');
+    const res = await r.call<ExceptionActionResult>('POST', `/api/exceptions/${item.id}/actions/zephyrine_quillfeather`, r.cookies.member, {});
+    expect(res).toMatchObject({ status: 404, body: { ok: false, error: 'not_found' } });
+    expect(cap.text()).not.toContain('zephyrine_quillfeather');
+    // The action line was written, so the absence above means something.
+    expect(cap.lines().some((l) => l.msg === 'exception action' && l.action === 'unknown')).toBe(true);
+  });
+
   it('the timeline reads exception events in plain words', async () => {
     const r = await rig();
     const item = failure(r.app, 'appt:a1', 'frequency_D1110');

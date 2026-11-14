@@ -640,3 +640,21 @@ a.prow__what:hover strong {
   height: 10px;
   border-radius: 3px;
 }
+
+/* Tap targets: a 44px floor on a phone (the inline links in running text are exempt, WCAG 2.5.5). */
+@media (max-width: 767.98px) {
+  .sheet .sheet__close {
+    width: 44px;
+    height: 44px;
+  }
+  a.prow__what {
+    min-height: 44px;
+    justify-content: center;
+  }
+  /* "See all on Calls" stands alone in the card's header, so it is not an inline link. */
+  .psection a.small {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

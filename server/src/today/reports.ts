@@ -8,6 +8,7 @@ import { nextRunAt, readableSettings } from '../dailyReports/live.js';
 import { getRun, latestReport } from '../dailyReports/store.js';
 import type { ReportKind } from '../dailyReports/types.js';
 import type { Db } from '../db/core.js';
+import type { AppDeps } from '../deps.js';
 import { localParts } from '../lib/time.js';
 import { getWorkflow } from '../workflows/store.js';
 
@@ -29,7 +30,7 @@ type MorningReports = Pick<TodayExtras, 'huddle' | 'huddle_at' | 'reports'>;
  * The huddle prepared on today's practice date (demo time included: `now` is the practice clock) with its names filled, and
  * today's prepared reports of the other `on` report workflows the viewer may read, each with its kind's counts-only push line.
  */
-export function morningReports(db: Db, user: SessionUser, now: Date, kinds: readonly ReportKind[] = REPORT_KINDS): MorningReports {
+export function morningReports(db: Db, log: AppDeps['log'], user: SessionUser, now: Date, kinds: readonly ReportKind[] = REPORT_KINDS): MorningReports {
   const today = localParts(now, PRACTICE_TIME_ZONE).date;
 
   const huddleKind = kinds.find((k) => k.key === HUDDLE_KEY);
@@ -47,8 +48,9 @@ export function morningReports(db: Db, user: SessionUser, now: Date, kinds: read
     if (!run) continue;
     try {
       reports.push({ key: kind.key, name: other.name, prepared_at: run.prepared_at, line: kind.pushLine(run.body) });
-    } catch {
-      // A stored body this kind cannot read leaves its row out; it must not take Today down.
+    } catch (err) {
+      // A stored body this kind cannot read leaves its row out, and it must not take Today down; the class says which.
+      log.warn({ report: kind.key, err_class: err instanceof Error ? err.name : typeof err }, 'morning report line failed');
     }
   }
   reports.sort((a, b) => Date.parse(a.prepared_at) - Date.parse(b.prepared_at) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));

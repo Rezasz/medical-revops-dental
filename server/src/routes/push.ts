@@ -16,8 +16,10 @@ const subscribeBody = z.object({
 
 const unsubscribeBody = z.object({ endpoint: z.string().max(1000) });
 
+/** Names the fields only: a value that was sent is never echoed. */
 function invalid(reply: FastifyReply, error: z.ZodError): FastifyReply {
-  return sendError(reply, 400, 'invalid_request', error.issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`).join('; '));
+  const names = [...new Set(error.issues.map((i) => i.path.join('.') || 'body'))];
+  return sendError(reply, 400, 'invalid_request', `invalid: ${names.join(', ')}`);
 }
 
 /** Each signed-in user manages notifications for their own devices only; the owner is always the session. */

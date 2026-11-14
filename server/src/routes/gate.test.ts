@@ -100,7 +100,8 @@ describe('the gate routes', () => {
     // The route's own request lines (which carry the URL) stay out; its failure does not.
     const failures = captured.lines().filter((l) => l.msg === 'request failed');
     expect(failures).toHaveLength(1);
-    expect(failures[0]).toMatchObject({ level: 50, err: expect.objectContaining({ type: 'SqliteError' }) });
+    expect(failures[0]).toMatchObject({ level: 50, err_class: 'SqliteError' });
+    expect(failures[0]).not.toHaveProperty('err');
     expect(captured.lines().filter((l) => l.msg === 'incoming request' || l.msg === 'request completed')).toEqual([]);
     expect(captured.text()).not.toContain('5550142');
   });

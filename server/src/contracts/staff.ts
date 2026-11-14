@@ -11,13 +11,12 @@ export interface Agent {
   /** E.164, unique */
   whatsapp: string;
   active: boolean;
-  last_assigned_at: IsoTime | null;
   created_at: IsoTime;
   /** true when 3 lockouts in 24 h voided the PIN (admin must send a new one) or no PIN was ever issued */
   pin_void: boolean;
   /** set while the agent is locked out after 5 wrong PINs */
   pin_locked_until: IsoTime | null;
-  /** a made-up agent for showing Reports (LD-28): read-only, never sent to or picked for a lead */
+  /** a demo team member: the API refuses to change them or to send them a PIN (`demoRefused` in routes/staff.ts, `issuePin` in auth/pins.ts) */
   demo: boolean;
 }
 

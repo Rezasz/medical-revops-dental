@@ -84,7 +84,7 @@ export function KpiPanel({ client, range }: { client: ReportsClient; range: Rang
           ))}
           <div className="rpt-kpi-charts">
             <ContainmentLine weeks={report.charts.containment_weekly} />
-            <FunnelChart funnel={report.charts.treatment_funnel} />
+            <FunnelChart funnel={report.charts.treatment_funnel} sub={rangeSub(range, practiceToday())} />
             <ArBar buckets={report.charts.ar_aging} />
             <OutcomeBars outcomes={report.charts.calls_by_outcome} sub={rangeSub(range, practiceToday())} />
             <VisitorsArea trend={report.charts.site_trend} />

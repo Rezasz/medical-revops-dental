@@ -175,12 +175,15 @@ describe('clearDemoData', () => {
 
   it('allowlisted opt-outs survive; the rest go', () => {
     const db = copyOfPopulated();
-    expect(count(db, 'channel_opt_outs')).toBe(4);
+    // Voice stores the E.164 form, like sms: its opt-out for the allowlisted number is kept as well
+    db.prepare(`INSERT INTO channel_opt_outs (channel, address, opted_out_at) VALUES ('voice', ?, ?)`).run(ALLOWED, '2026-11-10T09:00:00.000Z');
+    expect(count(db, 'channel_opt_outs')).toBe(5);
 
     const cleared = clearDemoData(db, ACTOR(), { history: true });
 
     expect(db.prepare('SELECT channel, address FROM channel_opt_outs ORDER BY channel, address').all()).toEqual([
       { channel: 'sms', address: ALLOWED },
+      { channel: 'voice', address: ALLOWED },
       { channel: 'whatsapp', address: ALLOWED },
     ]);
     expect(cleared.channel_opt_outs).toBe(2);
