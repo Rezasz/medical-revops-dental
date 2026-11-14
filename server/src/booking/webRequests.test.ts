@@ -3,9 +3,11 @@ import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-// The web-request exception (D6) is only as narrow as the code that opens a request: a row in web_requests lets one send
-// skip the gate's proactive rules. So only openWebRequest writes one, and only the code of the person's own ask
-// (booking, forms, and FD-73's ads) calls it. Scanned in the style of gate/scan.test.ts: every source file, read now.
+// The web-request exception (D6) is only as narrow as the code that opens a request: a row in web_requests lets one
+// send skip the gate's proactive rules. So only openWebRequest writes one, and only the code of the person's own ask
+// (booking, forms, and FD-73's ads) calls it. FD-102's demo history also calls it: it replays a past day's form as
+// takeSubmission writes it, and the same day's transaction answers the request, so no request it opens is ever open
+// at the gate. Scanned in the style of gate/scan.test.ts: every source file, read now.
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..');
 const path = (...parts: string[]): string => parts.join(sep);
@@ -23,13 +25,13 @@ function sources(dir: string): string[] {
 /** Any statement that writes a row into web_requests: INSERT, INSERT OR …, REPLACE INTO, whatever the case or spacing. */
 const INSERTS = /\b(?:insert(?:\s+or\s+\w+)?|replace)\s+into\s+["'`[]?web_requests\b/gi;
 const CALLS = /\bopenWebRequest\b/;
-const CALLERS = [path('booking'), path('forms'), path('ads')];
+const CALLERS = [path('booking'), path('forms'), path('ads'), path('demo', 'history')];
 const HOME = path('booking', 'webRequests.ts');
 
 interface Findings {
   /** file → how many writes into web_requests it holds */
   inserts: Map<string, number>;
-  /** files outside booking/, forms/ and ads/ that name openWebRequest */
+  /** files outside the CALLERS directories that name openWebRequest */
   strayCallers: string[];
   /** whether the home file's one write sits inside openWebRequest's own body */
   insideOpen: boolean;
@@ -52,7 +54,7 @@ function scan(files: ReadonlyMap<string, string>): Findings {
 }
 
 describe('web requests', () => {
-  it('only openWebRequest inserts web_requests, called only from booking, forms and ads', () => {
+  it('only openWebRequest inserts web_requests, called only from booking, forms, ads and the demo history', () => {
     const files = new Map(sources(SRC).map((f) => [relative(SRC, f), readFileSync(f, 'utf8')] as const));
     const found = scan(files);
     expect([...found.inserts.entries()]).toEqual([[HOME, 1]]);

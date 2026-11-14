@@ -29,6 +29,7 @@ const ATLANTIC: Partial<Env> = { DATA_MODE: 'fictional', INSTALL_PROFILE: 'atlan
 // The runs are made in a hook, so the test reads what they left (a 28-day run is slower than the 7.5 s a new test may take)
 let waited: { state: string; audits: number };
 let after: { state: string; audits: number; started: number; ended: number; actor: string | null; days: number | null };
+let freshBoot: { startedAtBoot: number; resumedAtBoot: number };
 beforeAll(async () => {
   const logs = captureLogger();
   const f = rig.fresh({ env: ATLANTIC, log: logs });
@@ -55,6 +56,7 @@ beforeAll(async () => {
     actor: audit?.actor_kind ?? null,
     days: audit ? (JSON.parse(audit.detail) as { days: number }).days : null,
   };
+  freshBoot = { startedAtBoot: lines.filter((l) => l.msg === 'demo history started at boot').length, resumedAtBoot: lines.filter((l) => l.msg === 'demo history resumed at boot').length };
   await job.stop();
   await f.cleanup();
 }, 120_000);
@@ -65,6 +67,7 @@ const STOP_AFTER = '2026-10-17';
 let stopped: { state: string; done_through: string | null; from: string; to: string; audits: number };
 let resumed: { state: string; done_through: string | null; from: string; to: string; days: number; audits: number; started: number; resumedLogs: number; leak: boolean; counts: Record<string, number> };
 let failedAfter: { state: string; done_through: string | null; audits: number; started: number };
+let startedAtBootOnResume: number;
 beforeAll(async () => {
   const logs = captureLogger();
   const f = rig.fresh({ env: ATLANTIC, log: logs });
@@ -97,6 +100,7 @@ beforeAll(async () => {
     leak: lines.some((l) => l.msg === 'demo history resumed at boot' && Object.keys(l).some((k) => !['level', 'time', 'pid', 'hostname', 'msg', 'days', 'done_days', 'counts'].includes(k))),
     counts: last.counts as unknown as Record<string, number>,
   };
+  startedAtBootOnResume = lines.filter((l) => l.msg === 'demo history started at boot').length;
   await job.stop();
   await f.cleanup();
 
@@ -156,6 +160,27 @@ describe('history on first boot', () => {
     expect(resumed.counts.conversations).toBeGreaterThan(0);
     // A failed history waits for an admin's POST or the CLI: boot did not start it, whatever its days
     expect(failedAfter).toEqual({ state: 'failed', done_through: '2026-10-20', audits: 0, started: 0 });
+  });
+
+  it('a fresh start at boot is logged as a start, an interrupted one as resumed', async () => {
+    // A fresh install: one start line, no resume line
+    expect(freshBoot).toEqual({ startedAtBoot: 1, resumedAtBoot: 0 });
+    // An interrupted history that wrote days: one resume line, no start line
+    expect({ resumedLogs: resumed.resumedLogs, startedAtBoot: startedAtBootOnResume }).toEqual({ resumedLogs: 1, startedAtBoot: 0 });
+    // An interrupted row with no day done (a crash before day 1) starts afresh, so it is logged as a start
+    const logs = captureLogger();
+    const f = rig.fresh({ env: ATLANTIC, log: logs });
+    const crashed = JSON.stringify({ state: 'interrupted', seed: 20261110, days: DAYS, anchor: '2026-11-10T17:00:00.000Z', from: '2026-10-13', to: '2026-11-09', done_through: null, counts: {}, generated_at: null, error_class: null });
+    f.deps.db.prepare("INSERT INTO settings (key, value) VALUES ('demo_history', ?)").run(crashed);
+    const job = startHistoryOnBoot(f.deps, { everyMs: EVERY_MS, days: DAYS });
+    await sleep(EVERY_MS * 8);
+    await job.stop();
+    await f.cleanup();
+    const lines = logs.lines();
+    expect({ started: lines.filter((l) => l.msg === 'demo history started at boot').length, resumed: lines.filter((l) => l.msg === 'demo history resumed at boot').length }).toEqual({ started: 1, resumed: 0 });
+    // days and counts only, as the resume line
+    const start = lines.find((l) => l.msg === 'demo history started at boot') as Record<string, unknown>;
+    expect(Object.keys(start).filter((k) => !['level', 'time', 'pid', 'hostname', 'msg', 'days'].includes(k))).toEqual([]);
   });
 
   it('a done history, and a running one that a live process holds, start nothing at boot', async () => {

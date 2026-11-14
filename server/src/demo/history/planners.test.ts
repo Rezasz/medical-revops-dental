@@ -30,8 +30,8 @@ const every = Object.values(planned).flatMap((days) => days.flatMap((d) => d.act
 const episodes = (key: string): Map<string, HistoryAction[]> => byEpisode((planned[key] ?? []).flatMap((d) => d.actions));
 
 describe('the history planners', () => {
-  it('the planners are the four parts, in the plan order', () => {
-    expect(HISTORY_PARTS.map((p) => p.key)).toEqual(['episodes', 'calls', 'workflows', 'fills']);
+  it("the planners are FD-78's four parts in the plan order, then FD-102's five", () => {
+    expect(HISTORY_PARTS.map((p) => p.key)).toEqual(['episodes', 'calls', 'workflows', 'fills', 'website', 'ads', 'reputation', 'content', 'social']);
   });
 
   it('volumes and shares inside their bounds', () => {

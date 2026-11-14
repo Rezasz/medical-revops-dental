@@ -1,6 +1,7 @@
-// A web request (FD-69, D6): the person asked us, on our own page a moment ago, to text them. Its row lets exactly one
-// send within 10 minutes count as a reply at the gate (gate.ts reads it; the client_ref `web:<id>` names it). This is
-// the only code that writes one, and only booking, forms and FD-73's ads call it (webRequests.test.ts scans both).
+// A web request (FD-69, D6): the person asked us, on our own page a moment ago, to text them. Its row lets exactly
+// one send within 10 minutes count as a reply at the gate (gate.ts reads it; the client_ref `web:<id>` names it).
+// This is the only code that writes one, and only booking, forms, FD-73's ads and FD-102's demo history (a past
+// day's form, answered in the same transaction) call it (webRequests.test.ts scans both).
 
 import type { Db } from '../db/core.js';
 import { nowIso } from '../lib/clock.js';

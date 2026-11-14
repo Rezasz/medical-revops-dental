@@ -20,7 +20,8 @@ const TO = '2026-11-09';
 
 let rig: HistoryRig;
 beforeAll(async () => {
-  rig = await openHistoryRig();
+  // The growth rig (FD-102): every mock, the site and its forms, and FD-70's and FD-77's first syncs, so the run writes the growth parts' rows too
+  rig = await openHistoryRig({ growth: true });
 });
 afterAll(async () => {
   await rig.close();
@@ -36,6 +37,8 @@ interface Fixture {
   view: DemoHistoryView;
   before: Record<string, number>;
   after: Record<string, number>;
+  /** the conversations that exist before the run (the live thread, and the three approval items FD-70's first sync opened on the growth rig) */
+  unflagged: number[];
   live: unknown;
   logs: CapturedLog;
   asked: string[];
@@ -64,8 +67,9 @@ beforeAll(async () => {
   };
   const live = addLive(deps.db);
   const before = rowCounts(deps.db);
+  const unflagged = deps.db.prepare('SELECT id FROM conversations ORDER BY id').pluck().all() as number[];
   const view = await generateHistory(deps, { seed: SEED, days: DAYS, actor: { kind: 'staff', id: 3 } });
-  A = { deps, db: deps.db, view, before, after: rowCounts(deps.db), live, logs, asked, cleanup: f.cleanup };
+  A = { deps, db: deps.db, view, before, after: rowCounts(deps.db), unflagged, live, logs, asked, cleanup: f.cleanup };
 }, 90_000);
 afterAll(async () => {
   await A?.cleanup();
@@ -176,12 +180,19 @@ describe('demo history, written', () => {
   it('every row is flagged or hangs on a flagged row', () => {
     const { db } = A;
     expect(A.view.state).toBe('done');
-    // The five flagged tables: every row history wrote has demo 1, and there are rows. The live thread beside them is the one unflagged row
+    // The five flagged tables: every row history wrote has demo 1, and there are rows. The conversations that were there before the run are the unflagged ones
     for (const t of ['conversations', 'calls', 'workflow_runs', 'waitlist_fills', 'callbacks']) {
       expect(count(db, `SELECT COUNT(*) FROM ${t} WHERE demo = 1`), `${t} flagged`).toBeGreaterThan(0);
-      expect(count(db, `SELECT COUNT(*) FROM ${t} WHERE demo = 0`), `${t} unflagged`).toBe(t === 'conversations' ? 1 : 0);
+      expect(count(db, `SELECT COUNT(*) FROM ${t} WHERE demo = 0`), `${t} unflagged`).toBe(t === 'conversations' ? A.unflagged.length : 0);
     }
+    // The conversations the run did not make are exactly the ones that were there before it, and it left them unflagged
+    expect(db.prepare('SELECT id FROM conversations WHERE demo = 0 ORDER BY id').pluck().all()).toEqual(A.unflagged);
     expect(db.prepare("SELECT * FROM conversations WHERE address = '+16025550199'").get()).toEqual(A.live);
+    // The nine growth tables (FD-102, migration 053): every row history wrote is flagged, and there are rows (the growth rig plans each)
+    for (const t of ['site_daily', 'attributions', 'booking_holds', 'web_requests', 'form_submissions', 'ad_leads', 'content_items', 'social_posts', 'content_automation_runs']) {
+      expect(count(db, `SELECT COUNT(*) FROM ${t} WHERE demo = 1`), `${t} flagged`).toBeGreaterThan(0);
+      expect(count(db, `SELECT COUNT(*) FROM ${t} WHERE demo = 0`), `${t} unflagged`).toBe(0);
+    }
     // The rest hang by a NOT NULL foreign key on a flagged row
     const hung: [string, string][] = [
       ['conversation_messages', 'JOIN conversations p ON p.id = t.conversation_id'],
@@ -190,17 +201,43 @@ describe('demo history, written', () => {
       ['assistant_turns', 'JOIN conversations p ON p.id = t.conversation_id'],
       ['workflow_run_steps', 'JOIN workflow_runs p ON p.id = t.run_id'],
       ['waitlist_offers', 'JOIN waitlist_fills p ON p.id = t.fill_id'],
+      // FD-102: a social thread has no flag of its own and hangs on its flagged conversation by its key
+      ['social_threads', 'JOIN conversations p ON p.id = t.conversation_id'],
     ];
     for (const [t, join] of hung) {
       const rows = count(db, `SELECT COUNT(*) FROM ${t}`);
       expect(rows, t).toBeGreaterThan(t === 'conversation_labels' ? -1 : 0);
-      expect(count(db, `SELECT COUNT(*) FROM ${t} t ${join} WHERE p.demo = 1`), `${t} on a flagged row`).toBe(rows);
+      // A conversation that was there before the run has rows of its own (the growth rig's three approval items): those are not history's
+      const before = join.includes('conversations') ? count(db, `SELECT COUNT(*) FROM ${t} t ${join} WHERE p.id IN (${A.unflagged.join(', ')})`) : 0;
+      expect(count(db, `SELECT COUNT(*) FROM ${t} t ${join} WHERE p.demo = 1`) + before, `${t} on a flagged row`).toBe(rows);
     }
-    // Nothing else is written but the setting and the audit row
-    const allowed = new Set<string>([...WRITTEN_TABLES, 'audit_log', 'settings']);
+    // Nothing else is written but the setting and the audit row, and the one visibility sync (ruling 7: `run.ts` calls FD-74's `syncVisibility` once,
+    // before the context, when no snapshot is stored): its queries and its scores. Allowed by name, and asserted to have changed
+    const SYNCED = ['visibility_queries', 'visibility_scores'];
+    const allowed = new Set<string>([...WRITTEN_TABLES, 'audit_log', 'settings', ...SYNCED]);
     const changed = Object.keys(A.after).filter((t) => A.after[t] !== A.before[t]);
     expect(changed.filter((t) => !allowed.has(t))).toEqual([]);
-    expect(changed).toEqual(expect.arrayContaining(['audit_log', 'settings', 'conversations', 'calls', 'workflow_runs', 'waitlist_fills', 'callbacks']));
+    expect(changed).toEqual(
+      expect.arrayContaining([
+        'audit_log',
+        'settings',
+        'conversations',
+        'calls',
+        'workflow_runs',
+        'waitlist_fills',
+        'callbacks',
+        ...SYNCED,
+        'site_daily',
+        'attributions',
+        'booking_holds',
+        'web_requests',
+        'form_submissions',
+        'ad_leads',
+        'content_items',
+        'social_posts',
+        'content_automation_runs',
+      ]),
+    );
   });
 
   it('each refusal', async () => {
@@ -295,5 +332,11 @@ describe('demo history, written', () => {
     for (const name of names) expect(text, name).not.toContain(name);
     const bodies = db.prepare("SELECT body FROM conversation_messages WHERE direction = 'in' ORDER BY id LIMIT 40").pluck().all() as string[];
     for (const body of bodies) expect(text, body).not.toContain(body);
+    // FD-102: nor an ad lead's greeting name, nor a form sender's display name (the invented people the growth parts write)
+    const lead = db.prepare("SELECT greeting_name FROM ad_leads WHERE greeting_name IS NOT NULL ORDER BY id LIMIT 40").pluck().all() as string[];
+    const senders = db.prepare('SELECT display_name FROM form_submissions ORDER BY id LIMIT 40').pluck().all() as string[];
+    expect(lead.length, 'ad leads named').toBeGreaterThan(0);
+    expect(senders.length, 'form senders named').toBeGreaterThan(0);
+    for (const name of [...lead, ...senders]) expect(text, name).not.toContain(name);
   });
 });

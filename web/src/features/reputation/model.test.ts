@@ -2,6 +2,7 @@ import type { PlatformView, ReputationSummary, ReviewLinkSettings } from '@contr
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../lib/api';
 import {
+  reputationNoticeRange,
   bubbleParts,
   createLatest,
   deltaText,
@@ -301,5 +302,11 @@ describe('reputation model', () => {
     expect(SAME_LINK_COPY).toBe('Every patient gets the same message and the same public link. Anyone can reply privately instead. No one is filtered by how they might rate us.');
     expect(ROTATE_CAPTION).toBe('Rotates by send order — never by rating or by who the patient is.');
     expect(LOW_RATING_LINE).toBe('Low ratings always alert the office manager.');
+  });
+});
+
+describe('the demo note on Reputation', () => {
+  it("counts the summary's 30 days, up to now", () => {
+    expect(reputationNoticeRange(Date.parse('2026-11-10T17:00:00.000Z'))).toEqual({ from: '2026-10-11T17:00:00.000Z', to: '2026-11-10T17:00:00.000Z' });
   });
 });

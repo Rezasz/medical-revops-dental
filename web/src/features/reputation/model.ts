@@ -3,6 +3,7 @@ import { REVIEW_FILTERS } from '@contracts';
 import type { NavRole } from '../../app/nav';
 import { ApiError } from '../../lib/api';
 import { shortDate } from '../../lib/format';
+import { trailingRange, type NoticeRange } from '../demo/model';
 
 // The Reputation page's pure parts (plan FD-70 "Web"): the tiles' and hero's words, the filters on the URL, the check's
 // newest-answer guard, where a hit is underlined, relative times and the fixed sentences for each refusal.
@@ -408,3 +409,6 @@ export function requestsErrorText(err: unknown): string {
       return 'That did not work. Try again.';
   }
 }
+
+/** The range the demo note counts on Reputation: the 30 days the summary's reply share and topics read. */
+export const reputationNoticeRange = (nowMs: number): NoticeRange => trailingRange(nowMs, 30);

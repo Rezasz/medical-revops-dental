@@ -1,18 +1,23 @@
 import { PRACTICE_TIME_ZONE } from '../../contracts.js';
+import { campaignCode } from '../../ads/attribution.js';
+import { adsConnectorId } from '../../ads/leads.js';
 import { listScenarios } from '../../assistant/scenarios.js';
 import { addressOk } from '../../conversations/core.js';
 import { listTeams } from '../../conversations/teams.js';
 import type { Db } from '../../db/core.js';
 import type { AppDeps } from '../../deps.js';
+import { MAX_STATS_DAYS } from '../../integrations/contracts/ads.js';
 import { getPracticeProfile } from '../../practice/profile.js';
-import { addDays, localParts, type LocalDate } from '../../lib/time.js';
+import { suggestPatients } from '../../reputation/suggest.js';
+import { addDays, localParts, weekdayOf, type LocalDate } from '../../lib/time.js';
 import { listWorkflows } from '../../workflows/store.js';
-import type { HistoryBooking, HistoryContext } from './types.js';
+import type { HistoryAds, HistoryAutomation, HistoryBooking, HistoryContext, HistoryGrowth } from './types.js';
 
 // The facts a day's plan reads (FD-78): who the patients are, which bookings the assistant and the online page made,
 // which invented numbers are free, and the practice's teams, scenarios and workflows. Built once at the start of a run
 // from the mirror, the database and mock Dentrix's own appointments, so every booking history writes about exists
-// there. Logs carry counts and error classes, never a name, a number or a date.
+// there. The Growth parts' reads (FD-102) are beside them: our own site, form, review and social tables, and the ad
+// account as the `ads` connector reports it. Logs carry counts and error classes, never a name, a number or a date.
 
 /** list_appointments takes at most 62 days from one date to the other; a span of 62 days (61 apart) is inside that. */
 export const BOOKING_SPAN_DAYS = 62;
@@ -103,7 +108,7 @@ interface PatientRaw {
  * Builds the context. A booking whose patient is not in the mirror is left out: history only writes about patients
  * the app knows. Throws HistoryContextError for no `pms` connector, a failed read, or an empty mirror.
  */
-export async function buildHistoryContext(deps: Pick<AppDeps, 'db' | 'connectors'>, w: HistoryWindow, signal?: AbortSignal): Promise<HistoryContext> {
+export async function buildHistoryContext(deps: Pick<AppDeps, 'db' | 'connectors' | 'log'>, w: HistoryWindow, signal?: AbortSignal): Promise<HistoryContext> {
   const { db } = deps;
   const { from, to } = historyWindow(w.anchor, w.days);
   const profile = getPracticeProfile(db);
@@ -160,5 +165,113 @@ export async function buildHistoryContext(deps: Pick<AppDeps, 'db' | 'connectors
     workflows: listWorkflows(db)
       .filter((wf) => wf.status !== 'archived')
       .map((wf) => ({ id: wf.id, key: wf.key, kind: wf.kind, version: wf.version })),
+    growth: await readGrowth(deps, { from, to, profile, bookings }, signal),
   };
+}
+
+// ───────────── the Growth reads (FD-102) ─────────────
+
+/** How much of the site's traffic a page draws, relative to the others: the home page first, then what a campaign lands on. */
+const PAGE_WEIGHTS: Readonly<Record<string, number>> = { '/': 5, '/new-patients': 4, '/emergency': 3, '/invisalign': 3, '/insurance': 2, '/contact': 2, '/team': 1 };
+const pageWeight = (path: string): number => PAGE_WEIGHTS[path] ?? 1;
+
+const STANDING = ['scheduled', 'confirmed', 'completed'];
+
+/** The ad account over the window, or null with its error class logged: no connector, a refused or failed read all leave the ads out. */
+async function readAds(deps: Pick<AppDeps, 'db' | 'connectors' | 'log'>, from: LocalDate, to: LocalDate, signal: AbortSignal | undefined): Promise<HistoryAds | null> {
+  const client = deps.connectors.forRole('ads');
+  const connectorId = adsConnectorId(deps.db);
+  if (!client || connectorId === null) return null;
+  const failed = (errClass: string): null => {
+    deps.log.warn({ err_class: errClass }, 'demo history ads read failed');
+    return null;
+  };
+  try {
+    const list = await client.call('list_campaigns', {}, signal);
+    if (!list.ok) return failed(list.code);
+    const spend: HistoryAds['spend'] = {};
+    // campaign_stats answers at most MAX_STATS_DAYS days a call, as the Paid ads overview reads it
+    for (let start = from; start <= to; start = addDays(start, MAX_STATS_DAYS)) {
+      const last = addDays(start, MAX_STATS_DAYS - 1);
+      const res = await client.call('campaign_stats', { from: start, to: last < to ? last : to }, signal);
+      if (!res.ok) return failed(res.code);
+      for (const row of res.value.rows) (spend[row.date] ??= {})[row.campaign_id] = row.spend_cents;
+    }
+    return {
+      connector_id: connectorId,
+      campaigns: list.value.campaigns.map((c) => {
+        const url = new URL(c.final_url);
+        return {
+          id: c.id,
+          platform: c.platform,
+          type: c.type,
+          code: campaignCode(c.final_url),
+          utm_source: url.searchParams.get('utm_source'),
+          utm_medium: url.searchParams.get('utm_medium'),
+          path: url.pathname,
+        };
+      }),
+      spend,
+    };
+  } catch (err) {
+    // noqa: BLE001 — a connector that throws leaves the ads out like one that answers an error; the class only is logged
+    return failed(err instanceof Error ? err.name : 'Error');
+  }
+}
+
+/** The automations that have something to work from in the window; see HistoryGrowth.automations. */
+function automationsWith(db: Db, w: { from: LocalDate; to: LocalDate; profile: HistoryContext['profile'] }, ads: HistoryAds | null): HistoryAutomation[] {
+  const inWindow = (iso: string): boolean => {
+    const day = localParts(new Date(iso), PRACTICE_TIME_ZONE).date;
+    return day >= w.from && day <= w.to;
+  };
+  const fiveStars = (db.prepare('SELECT posted_at FROM reviews WHERE rating = 5').pluck().all() as string[]).filter(inWindow).length;
+  let mondays = 0;
+  for (let d = w.from; d <= w.to; d = addDays(d, 1)) if (weekdayOf(d) === 'mon') mondays += 1;
+  // A closure's notice is made 7 days before its first date
+  const closures = w.profile.holidays.filter((h) => h >= w.from && h <= addDays(w.to, 7)).length;
+  // Two automations are left out: the consent reel needs a signed photo consent that only Dentrix can vouch for, and the
+  // blog series needs an approved blog article, which history never writes
+  const out: HistoryAutomation[] = [
+    { key: 'review_to_post', sources: fiveStars },
+    { key: 'weekly_tip', sources: mondays },
+    { key: 'closure_notice', sources: closures },
+    { key: 'top_ads', sources: ads?.campaigns.filter((c) => c.type === 'lead_form').length ?? 0 },
+  ];
+  return out.filter((a) => a.sources > 0);
+}
+
+async function readGrowth(
+  deps: Pick<AppDeps, 'db' | 'connectors' | 'log'>,
+  w: { from: LocalDate; to: LocalDate; profile: HistoryContext['profile']; bookings: HistoryBooking[] },
+  signal: AbortSignal | undefined,
+): Promise<HistoryGrowth> {
+  const { db } = deps;
+  const pages = (db.prepare('SELECT id, path FROM site_pages WHERE archived = 0 AND published IS NOT NULL ORDER BY position, id').all() as { id: number; path: string }[]).map((p) => ({
+    id: p.id,
+    path: p.path,
+    weight: pageWeight(p.path),
+  }));
+  const forms = db.prepare('SELECT id, key, reply, team_key, first_text FROM site_forms WHERE enabled = 1 ORDER BY id').all() as HistoryGrowth['forms'];
+  const ads = await readAds(deps, w.from, w.to, signal);
+
+  const low_reviews = (db.prepare('SELECT id, platform, rating, posted_at FROM reviews WHERE rating <= 3 ORDER BY posted_at DESC, id DESC').all() as Omit<HistoryGrowth['low_reviews'][number], 'patient_id'>[])
+    .filter((r) => {
+      const day = localParts(new Date(r.posted_at), PRACTICE_TIME_ZONE).date;
+      return day >= w.from && day <= w.to;
+    })
+    .map((r) => ({ ...r, patient_id: suggestPatients(db, r.id)[0]?.patient_id ?? null }));
+
+  const social_accounts = (db.prepare('SELECT id, network, handle, connected, route_inbox FROM social_accounts ORDER BY id').all() as { id: string; network: string; handle: string; connected: number; route_inbox: number }[]).map((a) => ({
+    id: a.id,
+    network: a.network,
+    handle: a.handle,
+    connected: a.connected === 1,
+    route_inbox: a.route_inbox === 1,
+  }));
+
+  const stands = new Set(db.prepare(`SELECT id FROM crm_appointments WHERE status IN (${STANDING.map(() => '?').join(', ')})`).pluck().all(...STANDING) as string[]);
+  const standing = new Set(w.bookings.filter((b) => stands.has(b.appointment_id)).map((b) => b.appointment_id));
+
+  return { pages, forms, ads, low_reviews, social_accounts, automations: automationsWith(db, w, ads), standing };
 }

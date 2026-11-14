@@ -48,3 +48,38 @@ describe('migration 052: demo history flags', () => {
     expect(() => insert(2)).toThrow(/CHECK/);
   });
 });
+
+// Migration 053 (FD-102): the demo flag on the nine growth tables history writes next. `social_threads` has none: it
+// hangs by its key on the flagged conversation.
+const GROWTH = ['site_daily', 'attributions', 'booking_holds', 'web_requests', 'form_submissions', 'ad_leads', 'content_items', 'social_posts', 'content_automation_runs'] as const;
+
+describe('migration 053: demo flags for growth', () => {
+  it('053 flags the nine growth tables with a 0/1 column that defaults to 0, and indexes the flagged rows', () => {
+    tmp = tmpDb();
+    const { db } = tmp;
+    for (const table of GROWTH) {
+      const col = (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string; type: string; notnull: number; dflt_value: string | null }[]).find((c) => c.name === 'demo');
+      expect(col, `${table}.demo`).toMatchObject({ type: 'INTEGER', notnull: 1, dflt_value: '0' });
+      const sql = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").pluck().get(table) as string;
+      expect(sql, `${table} check`).toMatch(/demo INTEGER NOT NULL DEFAULT 0 CHECK \(demo IN \(0, 1\)\)/);
+      // an index on the table that covers the flagged rows only
+      const indexes = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL").pluck().all(table) as string[];
+      expect(indexes.filter((i) => /WHERE demo = 1\s*$/.test(i)).length, `${table} partial index`).toBe(1);
+    }
+    // `social_threads` carries no flag of its own
+    const threadCols = (db.prepare('PRAGMA table_info(social_threads)').all() as { name: string }[]).map((c) => c.name);
+    expect(threadCols).not.toContain('demo');
+
+    // A live row is unflagged without saying so, and the flag takes only 0 and 1
+    const insert = (demo: number | undefined): void => {
+      db.prepare(`INSERT INTO site_daily (day, page_id${demo === undefined ? '' : ', demo'}) VALUES (?, ?${demo === undefined ? '' : ', ?'})`).run(...[`2026-11-0${demo ?? 9}`, 0, ...(demo === undefined ? [] : [demo])]);
+    };
+    insert(undefined);
+    insert(1);
+    expect(db.prepare('SELECT day, demo FROM site_daily ORDER BY day').all()).toEqual([
+      { day: '2026-11-01', demo: 1 },
+      { day: '2026-11-09', demo: 0 },
+    ]);
+    expect(() => insert(2)).toThrow(/CHECK/);
+  });
+});

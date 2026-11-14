@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../lib/api';
 import {
   cardAction,
+  contentNoticeRange,
   channelOptions,
   channelsFor,
   contentErrorText,
@@ -267,5 +268,12 @@ describe('content model', () => {
     // Never for anyone but a named staff member.
     expect(cardAction(askedAgo(31 * DAY), false, NOW)).toEqual({ key: 'check_again', label: 'Check again' });
     expect(sheetActions(askedAgo(31 * DAY), false, NOW)).toEqual(['save', 'check_again', 'delete']);
+  });
+});
+
+describe('the demo note on the Content library', () => {
+  it('counts the 91 days before now, up to now', () => {
+    // 91 days before Nov 10 is Aug 11
+    expect(contentNoticeRange(Date.parse('2026-11-10T17:00:00.000Z'))).toEqual({ from: '2026-08-11T17:00:00.000Z', to: '2026-11-10T17:00:00.000Z' });
   });
 });

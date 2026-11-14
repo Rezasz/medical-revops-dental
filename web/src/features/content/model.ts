@@ -18,6 +18,7 @@ import {
 import type { NavRole } from '../../app/nav';
 import { ApiError } from '../../lib/api';
 import { serverNowMs } from '../../lib/clock';
+import { trailingRange, type NoticeRange } from '../demo/model';
 import { BLOCK_REASON_TEXT } from '../inbox/model';
 
 // The Content page's pure parts (plan FD-75 "Web"): the pills and the one action per status, the sheet's actions, the
@@ -469,3 +470,6 @@ export function consentOutcomeText(outcome: 'sent' | 'blocked', reason: BlockRea
   return `Not sent. ${reason === null ? 'The send gate held it.' : BLOCK_REASON_TEXT[reason]}`;
 }
 
+
+/** The range the demo note counts on the Content library: the 91 days before now, as long as the generated history. */
+export const contentNoticeRange = (nowMs: number): NoticeRange => trailingRange(nowMs, 91);

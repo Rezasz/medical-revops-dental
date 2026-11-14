@@ -1,8 +1,12 @@
 import { navRoleOf } from '../../app/nav';
 import { navigate } from '../../app/router';
 import { useSession } from '../../app/session';
+import { serverNowMs } from '../../lib/clock';
+import { useState } from 'react';
 import { Segmented } from '../../ui';
-import { sortTabs } from './model';
+import { DemoDataNote } from '../demo/DemoDataNote';
+import { useDemoNotice } from '../demo/useDemoNotice';
+import { reputationNoticeRange, sortTabs } from './model';
 import { REPUTATION_TABS } from './tabs';
 import './reputation.css';
 
@@ -16,6 +20,8 @@ export function ReputationPage({ tab }: { tab?: string }) {
   const active = tabs.find((t) => t.key === tab) ?? tabs[0];
   const first = tabs[0]?.key;
   const Tab = active?.element;
+  const [opened] = useState(() => serverNowMs());
+  const notice = useDemoNotice(reputationNoticeRange(opened));
 
   return (
     <div className="repu-page">
@@ -36,6 +42,7 @@ export function ReputationPage({ tab }: { tab?: string }) {
           />
         )}
       </header>
+      <DemoDataNote notice={notice} />
       {Tab && <Tab />}
     </div>
   );

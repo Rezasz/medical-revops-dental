@@ -4,11 +4,13 @@ import type { DemoHistoryView, HistoryBlock } from '../../contracts.js';
 import { parseJson, type Db } from '../../db/core.js';
 import type { AppDeps } from '../../deps.js';
 import { now, realNowMs } from '../../lib/clock.js';
-import { createRandom, deriveSeed } from '../../lib/random.js';
 import { addDays, type LocalDate } from '../../lib/time.js';
+import { syncState } from '../../visibility/store.js';
+import { syncVisibility } from '../../visibility/sync.js';
 import { readNight } from '../night.js';
 import { buildHistoryContext, historyWindow } from './context.js';
 import { executeDay, type DayCounts } from './execute.js';
+import { replay } from './growth.js';
 import { runningHistory, type RunningHistory } from './live.js';
 import { MAX_DAYS, MIN_DAYS } from './mix.js';
 import { HISTORY_PARTS } from './parts.js';
@@ -87,9 +89,15 @@ export function historyAvailability(deps: AppDeps): { ok: true } | { ok: false; 
 
 // ───────────── the days ─────────────
 
+/**
+ * One part's plan for one day: `growth.ts`'s `replay`, the one way a part is planned (the generator its seed, the day and its key
+ * give). `planDay` uses it, and so does a part that needs what an earlier part plans: a replay works on the same episode ids.
+ */
+export const planPart = replay;
+
 /** One day's actions, every part's, in time order (parts that tie keep their order). Each part draws from its own seeded generator. */
 export function planDay(ctx: HistoryContext, d: LocalDate): HistoryAction[] {
-  return HISTORY_PARTS.flatMap((part) => part.plan(ctx, d, createRandom(deriveSeed(ctx.seed, d, part.key)))).sort((a, b) => a.at.getTime() - b.at.getTime());
+  return HISTORY_PARTS.flatMap((part) => planPart(ctx, d, part)).sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
 const addCounts = (a: Record<string, number>, b: DayCounts): Record<string, number> => {
@@ -150,6 +158,22 @@ export async function stopHistory(db: Db): Promise<void> {
   await held.done;
 }
 
+/**
+ * The one sync history makes (FD-102): FD-74's visibility sync, when the install has a `visibility` connector and no snapshot is
+ * stored yet, so the Search visibility page is not empty beside a history. It never throws for the connector (syncVisibility
+ * records and logs the class itself); anything else that goes wrong here is logged by its class too, and the history goes on.
+ * The reputation and social parts read what FD-70's and FD-77's own syncs stored, and never sync.
+ */
+async function firstVisibilitySync(deps: AppDeps, signal: AbortSignal): Promise<void> {
+  if (deps.connectors.forRole('visibility') === null || syncState(deps.db).as_of !== null) return;
+  try {
+    await syncVisibility(deps, signal);
+  } catch (err) {
+    // noqa: BLE001 — the history does not depend on it; the class only is logged
+    deps.log.warn({ err_class: classOf(err) }, 'demo history visibility sync failed');
+  }
+}
+
 async function write(deps: AppDeps, base: Stored, resumed: boolean, signal: AbortSignal): Promise<DemoHistoryView> {
   const { db, log } = deps;
   const t0 = performance.now();
@@ -162,6 +186,7 @@ async function write(deps: AppDeps, base: Stored, resumed: boolean, signal: Abor
   };
   try {
     log.info({ days: base.days, resumed, parts: HISTORY_PARTS.map((p) => p.key) }, 'demo history started');
+    await firstVisibilitySync(deps, signal);
     const ctx = await buildHistoryContext(deps, { seed: base.seed, anchor: new Date(base.anchor), days: base.days }, signal);
     for (let d = doneThrough === null ? ctx.from : addDays(doneThrough, 1); d <= ctx.to; d = addDays(d, 1)) {
       if (signal.aborted) return finish('interrupted', null);

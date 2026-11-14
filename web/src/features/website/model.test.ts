@@ -1,7 +1,7 @@
 import type { SitePageSummary, SiteStats } from '@contracts';
 import { describe, expect, it } from 'vitest';
 import { WEBSITE_TABS } from './tabs';
-import { fitScale, pageLine, previewFrame, publishedLine, rateText, siteHost, sortTabs, sparkPoints, statusWord, tileTexts } from './model';
+import { fitScale, pageLine, previewFrame, publishedLine, rateText, siteHost, sortTabs, sparkPoints, statusWord, tileTexts, websiteNoticeRange } from './model';
 
 const trend = (visitors: number[]): SiteStats['trend'] =>
   visitors.map((v, i) => ({ day: `2026-10-${String(i + 1).padStart(2, '0')}`, visitors: v, bookings: 0 }));
@@ -99,5 +99,11 @@ describe('website model', () => {
     expect(tabs.map((t) => t.id)).toEqual(['b', 'a', 'c']);
     // FD-67's tab leads, whatever later tasks append.
     expect(sortTabs(WEBSITE_TABS)[0]).toMatchObject({ id: 'pages', label: 'Pages & editor' });
+  });
+});
+
+describe('the demo note on Website stats', () => {
+  it("counts the tiles' 30 days, up to now", () => {
+    expect(websiteNoticeRange(Date.parse('2026-11-10T17:00:00.000Z'))).toEqual({ from: '2026-10-11T17:00:00.000Z', to: '2026-11-10T17:00:00.000Z' });
   });
 });

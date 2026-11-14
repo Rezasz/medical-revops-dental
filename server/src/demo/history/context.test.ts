@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { freezeClock, makeDeps, seedAgent, testEnv, type TestDeps } from '../../../test/helpers.js';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { captureLogger, freezeClock, makeDeps, seedAgent, testEnv, type TestDeps } from '../../../test/helpers.js';
+import { openHistoryRig, type HistoryRig } from '../../../test/history-rig.js';
 import type { RoleClient } from '../../connectors/client.js';
 import type { ConnectorRegistry } from '../../connectors/registry.js';
 import type { ConnectorRole } from '../../connectors/roles.js';
@@ -9,11 +10,15 @@ import { listTeams, setTeamMembers } from '../../conversations/teams.js';
 import { runFullSync } from '../../crm/sync.js';
 import { parseSettingsKey } from '../../integrations/crypto.js';
 import type { Appointment, Patient } from '../../integrations/contracts/pms.js';
+import { seedCampaigns, statsRows } from '../../mocks/ads/generate.js';
 import { dentrixModule } from '../../mocks/dentrix/module.js';
 import { startMocks, type RunningMocks } from '../../mocks/harness.js';
 import { seedAtlanticSetup } from '../../seed/atlanticSetup.js';
 import { seedWorkflows } from '../../workflows/store.js';
 import { buildHistoryContext, HistoryContextError } from './context.js';
+import { planDay } from './run.js';
+import { PRACTICE_TIME_ZONE } from '../../contracts.js';
+import { addDays } from '../../lib/time.js';
 
 const TODAY = '2026-11-10'; // a Tuesday
 const DAY = 86_400_000;
@@ -219,5 +224,142 @@ describe('the history context', () => {
     const err = await buildHistoryContext(synced.deps, { seed: SEED, anchor: ANCHOR, days: 91 }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(HistoryContextError);
     expect((err as HistoryContextError).code).toBe('no_pms');
+  });
+});
+
+// The growth reads (FD-102): what the website, ads, reputation, content and social parts plan from. The rig is the growth
+// one: the mocks for ads, reviews, social and visibility beside Dentrix, with the boot's own seeds and syncs done.
+describe('the growth context', () => {
+  let growth: HistoryRig;
+  beforeAll(async () => {
+    growth = await openHistoryRig({ growth: true });
+  }, 90_000);
+  afterAll(async () => {
+    await growth.close();
+  });
+
+  it("the growth reads: pages, forms, campaigns with each day's spend, low reviews with a named patient, social accounts and standing bookings", async () => {
+    const f = growth.fresh();
+    try {
+      const { db } = f.deps;
+      // A form switched off is not read
+      db.prepare("UPDATE site_forms SET enabled = 0 WHERE key = 'records-request'").run();
+      const ctx = await buildHistoryContext(f.deps, { seed: SEED, anchor: ANCHOR, days: 91 });
+      const g = ctx.growth as NonNullable<typeof ctx.growth>;
+      expect(g).toBeDefined();
+
+      // Pages: the seven the site seeds, published, in nav order, each with a positive weight and the home page the heaviest
+      expect(g.pages.map((p) => p.path)).toEqual(['/', '/new-patients', '/emergency', '/invisalign', '/insurance', '/team', '/contact']);
+      for (const p of g.pages) expect(Number.isInteger(p.weight) && p.weight > 0, p.path).toBe(true);
+      expect(Math.max(...g.pages.map((p) => p.weight))).toBe(g.pages[0]?.weight);
+
+      // Forms: the enabled ones, with the reply and the team that answers
+      expect(g.forms.map((x) => x.key)).toEqual(['new-patient', 'contact', 'invisalign', 'insurance-check']);
+      expect(g.forms.map((x) => [x.reply, x.team_key])).toEqual([['assistant', 'front_office'], ['assistant', 'front_office'], ['assistant', 'front_office'], ['team', 'billing']]);
+      for (const x of g.forms) expect(x.first_text.length, x.key).toBeGreaterThan(20);
+
+      // Campaigns: the mock's seven, each with our code and the utm and landing page its final_url carries
+      const connectorId = db.prepare("SELECT id FROM integrations WHERE kind = 'connector' AND role = 'ads'").pluck().get() as number;
+      const ads = g.ads as NonNullable<typeof g.ads>;
+      expect(ads.connector_id).toBe(connectorId);
+      const seeded = seedCampaigns(growth.mocks.env.MOCKS_SEED, TODAY, PRACTICE_TIME_ZONE);
+      expect(ads.campaigns).toHaveLength(7);
+      expect(ads.campaigns.map((c) => c.id)).toEqual(seeded.map((c) => c.id));
+      for (const [i, c] of ads.campaigns.entries()) {
+        const s = seeded[i] as (typeof seeded)[number];
+        const url = new URL(s.final_url);
+        expect({ platform: c.platform, type: c.type, code: c.code, utm_source: c.utm_source, utm_medium: c.utm_medium, path: c.path }).toEqual({
+          platform: s.platform,
+          type: s.type,
+          code: url.searchParams.get('utm_campaign'),
+          utm_source: url.searchParams.get('utm_source'),
+          utm_medium: url.searchParams.get('utm_medium'),
+          path: url.pathname,
+        });
+        expect(c.code).toMatch(/^mr_[a-z2-7]{10}$/);
+      }
+      // Each day's spend per campaign is the mock's own daily model, for every day of the window
+      const rows = statsRows(growth.mocks.env.MOCKS_SEED, seeded, ctx.from, ctx.to, TODAY, PRACTICE_TIME_ZONE);
+      const expected: Record<string, Record<string, number>> = {};
+      for (const r of rows) (expected[r.date] ??= {})[r.campaign_id] = r.spend_cents;
+      expect(Object.keys(ads.spend).sort()).toEqual(Object.keys(expected).sort());
+      expect(Object.keys(ads.spend)).toHaveLength(91);
+      expect(ads.spend).toEqual(expected);
+      expect(ads.spend[ctx.from]).toBeDefined();
+      expect(Object.values(ads.spend).some((d) => Object.values(d).some((c) => c > 0))).toBe(true);
+
+      // Low reviews: rated 3 or less and posted in the window, newest first; the recent 2-star names a mirror patient
+      const lowRows = db.prepare('SELECT id, author, rating, posted_at FROM reviews WHERE rating <= 3 ORDER BY posted_at DESC, id DESC').all() as { id: number; author: string; rating: number; posted_at: string }[];
+      const inWindow = lowRows.filter((r) => localDay(r.posted_at) >= ctx.from && localDay(r.posted_at) <= ctx.to);
+      expect(inWindow.length).toBeGreaterThan(0);
+      expect(g.low_reviews.map((r) => r.id)).toEqual(inWindow.map((r) => r.id));
+      for (const r of g.low_reviews) expect(r.rating).toBeLessThanOrEqual(3);
+      const named = g.low_reviews.filter((r) => r.patient_id !== null);
+      expect(named.length).toBeGreaterThan(0);
+      for (const r of named) {
+        const patient = db.prepare('SELECT first_name FROM crm_patients WHERE id = ?').get(r.patient_id) as { first_name: string } | undefined;
+        const author = (inWindow.find((x) => x.id === r.id) as (typeof inWindow)[number]).author;
+        expect(patient?.first_name, `review ${r.id}`).toBe(author.split(' ')[0]);
+      }
+
+      // Social accounts: the connector's, as the sync mirrored them
+      const accounts = db.prepare('SELECT id, network, handle, connected, route_inbox FROM social_accounts ORDER BY id').all() as { id: string; network: string; handle: string; connected: number; route_inbox: number }[];
+      expect(accounts.length).toBeGreaterThan(0);
+      expect(g.social_accounts).toEqual(accounts.map((a) => ({ id: a.id, network: a.network, handle: a.handle, connected: a.connected === 1, route_inbox: a.route_inbox === 1 })));
+
+      // Content automations with a source: the weekly tip needs none, the review post needs a 5-star review in the window
+      const keys = g.automations.map((a) => a.key);
+      expect(keys).toEqual(expect.arrayContaining(['weekly_tip', 'review_to_post']));
+      expect(keys).not.toContain('blog_to_series');
+      for (const a of g.automations) expect(a.sources, a.key).toBeGreaterThan(0);
+
+      // Standing bookings: the history's own bookings that Dentrix holds scheduled, confirmed or completed
+      const stands = new Set(
+        growth.mocks.store
+          .list<Appointment>('appointment')
+          .filter((a) => ['scheduled', 'confirmed', 'completed'].includes(a.status))
+          .map((a) => a.id),
+      );
+      const want = ctx.bookings.filter((b) => stands.has(b.appointment_id)).map((b) => b.appointment_id);
+      expect([...g.standing].sort()).toEqual([...want].sort());
+      expect(want.length).toBeGreaterThan(50);
+      expect(want.length).toBeLessThan(ctx.bookings.length);
+      expect(addDays(ctx.from, 90)).toBe(ctx.to);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('an ads read that fails leaves the ads empty and the history goes on', async () => {
+    const logs = captureLogger();
+    const f = growth.fresh({ log: logs });
+    try {
+      const real = f.deps.connectors;
+      f.deps.connectors = {
+        ...real,
+        forRole<R extends ConnectorRole>(role: R): RoleClient<R> | null {
+          const client = real.forRole(role);
+          if (role !== 'ads' || !client) return client;
+          return { call: async () => ({ ok: false, code: 'unavailable' }), listServerTools: (signal?: AbortSignal) => client.listServerTools(signal) } as unknown as RoleClient<R>;
+        },
+      };
+      const ctx = await buildHistoryContext(f.deps, { seed: SEED, anchor: ANCHOR, days: 28 });
+      // The ads are empty; every other read is whole
+      expect(ctx.growth?.ads).toBeNull();
+      expect(ctx.growth?.pages.length).toBe(7);
+      expect(ctx.growth?.social_accounts.length).toBeGreaterThan(0);
+      expect(ctx.bookings.length).toBeGreaterThan(30);
+      // The class is logged, and nothing else of the read
+      const line = logs.lines().find((l) => l.msg === 'demo history ads read failed') as Record<string, unknown>;
+      expect(line).toBeDefined();
+      expect(Object.keys(line).filter((k) => !['level', 'time', 'pid', 'hostname', 'msg', 'err_class'].includes(k))).toEqual([]);
+      expect(line.err_class).toBe('unavailable');
+      // The plan still comes out of it
+      let planned = 0;
+      for (let d = ctx.from; d <= ctx.to; d = addDays(d, 1)) planned += planDay(ctx, d).length;
+      expect(planned).toBeGreaterThan(100);
+    } finally {
+      await f.cleanup();
+    }
   });
 });

@@ -5,11 +5,19 @@ import type { Db } from '../src/db/core.js';
 import type { Env } from '../src/env.js';
 import { listTeams, setTeamMembers } from '../src/conversations/teams.js';
 import { runFullSync } from '../src/crm/sync.js';
+import { seedForms } from '../src/forms/seed.js';
 import { parseSettingsKey } from '../src/integrations/crypto.js';
 import { addDays, type LocalDate } from '../src/lib/time.js';
+import { adsModule } from '../src/mocks/ads/module.js';
 import { dentrixModule } from '../src/mocks/dentrix/module.js';
 import { startMocks, type RunningMocks } from '../src/mocks/harness.js';
+import { reviewsModule } from '../src/mocks/reviews/module.js';
+import { socialModule } from '../src/mocks/social/module.js';
+import { visibilityModule } from '../src/mocks/visibility/module.js';
+import { syncReviews } from '../src/reputation/sync.js';
 import { seedAtlanticSetup } from '../src/seed/atlanticSetup.js';
+import { seedSite } from '../src/site/seed.js';
+import { syncAccounts } from '../src/social/accounts.js';
 import { seedWorkflows } from '../src/workflows/store.js';
 import { buildHistoryContext } from '../src/demo/history/context.js';
 import { planDay } from '../src/demo/history/run.js';
@@ -33,12 +41,36 @@ export interface HistoryRig {
   close(): Promise<void>;
 }
 
-/** Freezes the clock at Tuesday 10:00, starts the mocks, syncs the mirror and seeds the setup. Call close() in afterAll. */
-export async function openHistoryRig(): Promise<HistoryRig> {
+/**
+ * Freezes the clock at Tuesday 10:00, starts the mocks, syncs the mirror and seeds the setup. Call close() in afterAll.
+ *
+ * `growth: true` is the rig for the Growth parts (FD-102). On top of Dentrix it starts the `ads`, `reviews`, `social` and
+ * `visibility` mocks, with every token and webhook secret their seeds need, and its template runs what boot runs before
+ * the history: the site's and the forms' seeds, FD-70's review sync (no model is set, so a draft takes the template) and
+ * FD-77's account sync. With no argument the rig is the one FD-78's tests and FD-79's bound test read, unchanged.
+ */
+export async function openHistoryRig(opts: { growth?: boolean } = {}): Promise<HistoryRig> {
+  const growth = opts.growth === true;
   const restoreClock = freezeClock(NOW);
-  const mocks = await startMocks({ modules: [dentrixModule] });
+  const mocks = await startMocks({ modules: growth ? [dentrixModule, adsModule, reviewsModule, socialModule, visibilityModule] : [dentrixModule] });
   // DEMO_HISTORY is on in the rig: the test app's `off` is what a run by hand has to be told otherwise (history refuses `disabled`)
-  const env = testEnv({ SEED_CONNECTORS: 'mocks', MOCKS_URL: mocks.url, MOCK_DENTRIX_TOKEN: mocks.token('dentrix'), DEMO_HISTORY: 'on' });
+  const env = testEnv({
+    SEED_CONNECTORS: 'mocks',
+    MOCKS_URL: mocks.url,
+    MOCK_DENTRIX_TOKEN: mocks.token('dentrix'),
+    DEMO_HISTORY: 'on',
+    ...(growth
+      ? {
+          MOCK_ADS_TOKEN: mocks.token('ads'),
+          MOCK_ADS_WEBHOOK_SECRET: mocks.ctx.secret('MOCK_ADS_WEBHOOK_SECRET'),
+          MOCK_REVIEWS_TOKEN: mocks.token('reviews'),
+          MOCK_REVIEWS_WEBHOOK_SECRET: mocks.ctx.secret('MOCK_REVIEWS_WEBHOOK_SECRET'),
+          MOCK_SOCIAL_TOKEN: mocks.token('social'),
+          MOCK_SOCIAL_WEBHOOK_SECRET: mocks.ctx.secret('MOCK_SOCIAL_WEBHOOK_SECRET'),
+          MOCK_VISIBILITY_TOKEN: mocks.token('visibility'),
+        }
+      : {}),
+  });
   const { deps, tmp: template } = makeDeps({ env });
   seedConnectorsFromEnv(template.db, env, parseSettingsKey(env.SETTINGS_KEY));
   if (!(await runFullSync(deps)).ok) throw new Error('the rig could not sync the mirror');
@@ -48,6 +80,14 @@ export async function openHistoryRig(): Promise<HistoryRig> {
     setTeamMembers(template.db, team.id, staff.map((staff_id, i) => ({ staff_id, is_lead: i === 0 })));
   }
   seedWorkflows(template.db, 'atlantic');
+  if (growth) {
+    // What boot does before the history starts: the site and its forms, the first review sync, the first account sync
+    seedSite(template.db);
+    seedForms(template.db);
+    const signal = new AbortController().signal;
+    await syncReviews(deps, signal);
+    await syncAccounts(deps, signal);
+  }
   await deps.connectors.close();
 
   return {
@@ -116,6 +156,16 @@ export const WRITTEN_TABLES = [
   'waitlist_fills',
   'waitlist_offers',
   'callbacks',
+  'site_daily',
+  'attributions',
+  'booking_holds',
+  'web_requests',
+  'form_submissions',
+  'ad_leads',
+  'content_items',
+  'social_posts',
+  'content_automation_runs',
+  'social_threads',
 ] as const;
 
 /** Each written table's row count and a hash of every row, ids included, in rowid order. */

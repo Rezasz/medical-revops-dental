@@ -1,8 +1,11 @@
 import { useCallback, useState } from 'react';
+import { serverNowMs } from '../../lib/clock';
 import { usePolling } from '../../lib/usePolling';
 import { Notice, Segmented, Spinner } from '../../ui';
+import { DemoDataNote } from '../demo/DemoDataNote';
+import { useDemoNotice } from '../demo/useDemoNotice';
 import { failureCode, websiteClient, type WebsiteClient } from './api';
-import { siteHost, sortTabs } from './model';
+import { siteHost, sortTabs, websiteNoticeRange } from './model';
 import { WEBSITE_TABS } from './tabs';
 import { Tiles } from './Tiles';
 import './website.css';
@@ -30,6 +33,8 @@ export function WebsitePage({ client = websiteClient }: { client?: WebsiteClient
   const { data: site, error: pagesError } = usePolling(useCallback(logged('pages', () => client.pages()), [client]), [], REFRESH_MS);
   const { data: stats, error: statsError } = usePolling(useCallback(logged('stats', () => client.stats()), [client]), [], REFRESH_MS);
   const host = site === null ? null : siteHost(site.site_url);
+  const [opened] = useState(() => serverNowMs());
+  const notice = useDemoNotice(websiteNoticeRange(opened));
 
   return (
     <div className="website">
@@ -47,6 +52,8 @@ export function WebsitePage({ client = websiteClient }: { client?: WebsiteClient
           </a>
         )}
       </header>
+
+      <DemoDataNote notice={notice} />
 
       {stats !== null ? <Tiles stats={stats} /> : statsError && <Notice tone="warn">The site's numbers could not load.</Notice>}
 

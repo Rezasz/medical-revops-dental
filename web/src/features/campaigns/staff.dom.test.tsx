@@ -78,12 +78,14 @@ const stubSession = (role: 'staff' | 'admin'): void => {
 
 /**
  * Every URL a case fetched is one of `allowed`, each a literal written beside the view that asks for it, and the session's
- * own read is among them, so the check is never empty. A stray fetch would otherwise be answered 404 and go unseen.
+ * own read is among them, so the check is never empty. A read whose query carries the run's own clock (the demo note's
+ * range) is allowed by its path prefix instead, and the case pins how many times it was read. A stray fetch would
+ * otherwise be answered 404 and go unseen.
  */
-function expectFetchedOnly(allowed: string[]): void {
+function expectFetchedOnly(allowed: string[], allowedPrefixes: string[] = []): void {
   expect(allowed).toContain('/api/auth/me');
   expect(fetched).toContain('/api/auth/me');
-  expect(fetched.filter((url) => !allowed.includes(url))).toEqual([]);
+  expect(fetched.filter((url) => !allowed.includes(url) && !allowedPrefixes.some((p) => url.startsWith(p)))).toEqual([]);
 }
 
 interface Probe {
@@ -278,8 +280,15 @@ describe('the Paid ads tab for staff and for an admin', () => {
         vi.unstubAllGlobals();
       }
     }
-    expectFetchedOnly([
-      '/api/auth/me', // SessionProvider (session.tsx:41): the only network, since the store has a fake client
-    ]);
+    expectFetchedOnly(
+      [
+        '/api/auth/me', // SessionProvider (session.tsx:41): the only network, since the store has a fake client
+      ],
+      // AdsTab's demo-data note (FD-102) reads the notice for the month's range once per render of the tab, which carries
+      // the time: a prefix. The four renders above make four reads, and nothing else is let through.
+      ['/api/demo/notice?'],
+    );
+    // The case's four mounts, one notice read each
+    expect(fetched.filter((url) => url.startsWith('/api/demo/notice?'))).toHaveLength(4);
   });
 });

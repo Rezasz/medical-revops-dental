@@ -2,6 +2,7 @@ import type { SitePageSummary, SiteStats } from '@contracts';
 import { buildUrl } from '../../lib/api';
 import { practiceToday, shortDate } from '../../lib/format';
 import { stepDay } from '../calls/model';
+import { trailingRange, type NoticeRange } from '../demo/model';
 
 // The Website page's words and numbers (plan FD-67), pure: the four tiles, a page's status and line, the live site's
 // host, the preview frame's attributes, its scale and the sparkline. Nothing here reads a clock, the DOM or the network:
@@ -106,3 +107,6 @@ export function sparkPoints(values: readonly number[], w: number, h: number): st
 
 /** The tabs in their `order`, whatever order the union-merged list holds them in. */
 export const sortTabs = <T extends { order: number }>(tabs: readonly T[]): T[] => [...tabs].sort((a, b) => a.order - b.order);
+
+/** The range the demo note counts on Website stats: the 30 days its tiles read. */
+export const websiteNoticeRange = (nowMs: number): NoticeRange => trailingRange(nowMs, 30);

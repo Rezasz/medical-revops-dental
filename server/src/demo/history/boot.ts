@@ -41,9 +41,12 @@ export function startHistoryOnBoot(deps: AppDeps, opts: { everyMs?: number; days
     if (view.state !== 'none' && view.state !== 'interrupted') return clear();
     if (syncCursor(db).fullSyncedAt === null) return;
     clear();
-    // Days and counts only: the rows hold fictional patients, and the log never names one
-    if (view.state === 'interrupted') log.info({ days: view.days, done_days: doneDays(view), counts: view.counts }, 'demo history resumed at boot');
-    run = generateHistory(deps, { seed: env.DEMO_HISTORY_SEED, days: opts.days ?? DEFAULT_DAYS, actor: { kind: 'system' }, signal: stop.signal }).then(
+    // Days and counts only: the rows hold fictional patients, and the log never names one. An interrupted row that wrote no day
+    // (a crash before day 1) has nothing to resume: generateHistory starts it afresh over the window asked for, so it is a start.
+    const days = opts.days ?? DEFAULT_DAYS;
+    if (view.state === 'interrupted' && view.done_through !== null) log.info({ days: view.days, done_days: doneDays(view), counts: view.counts }, 'demo history resumed at boot');
+    else log.info({ days }, 'demo history started at boot');
+    run = generateHistory(deps, { seed: env.DEMO_HISTORY_SEED, days, actor: { kind: 'system' }, signal: stop.signal }).then(
       () => undefined,
       // A refusal (HistoryBlockedError) or a bad window: the run's own errors are saved in its state, never thrown
       (err: unknown) => log.warn({ err_class: err instanceof Error ? err.constructor.name : 'Error' }, 'demo history did not start at boot'),

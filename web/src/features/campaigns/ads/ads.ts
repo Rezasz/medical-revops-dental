@@ -1,5 +1,7 @@
 import type { AdCampaignRow, AdPlatform, AdsApi, AdsOverview, AdType, SitePageSummary } from '@contracts';
 import { ApiError } from '../../../lib/api';
+import { practiceToday } from '../../../lib/format';
+import { dayRange, type NoticeRange } from '../../demo/model';
 
 // The Paid ads tab's pure parts (plan FD-73, spec §6.9): the money and speed lines, the platform chips, a campaign's lines
 // and the create form's checks. The labels are the web's own copy; nothing here reads the clock.
@@ -141,3 +143,9 @@ export function adsErrorText(err: unknown): string {
       return 'Something went wrong. Try again.';
   }
 }
+
+/** The range the demo note counts on Paid ads: the practice month the overview reads, up to now. */
+export const adsNoticeRange = (nowMs: number): NoticeRange => ({
+  from: dayRange(`${practiceToday(new Date(nowMs)).slice(0, 7)}-01`).from,
+  to: new Date(nowMs).toISOString(),
+});

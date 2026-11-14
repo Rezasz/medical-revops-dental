@@ -3,14 +3,17 @@ import { Plus } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { navigate, useSearch } from '../../app/router';
 import { useSession } from '../../app/session';
+import { serverNowMs } from '../../lib/clock';
 import { INBOX_SPLIT_QUERY, useMediaQuery } from '../../lib/useMediaQuery';
 import { Button, Chip, Empty, Notice, Select, Spinner, Toast } from '../../ui';
+import { DemoDataNote } from '../demo/DemoDataNote';
+import { useDemoNotice } from '../demo/useDemoNotice';
 import { contentClient, failureCode, type ContentClient } from './api';
 import { ApproveList } from './ApproveList';
 import { GenerateSheet } from './GenerateSheet';
 import { ItemCard } from './ItemCard';
 import { ItemSheet } from './ItemSheet';
-import { contentQuery, contentSearch, statusOptions, TYPE_FILTERS, type ContentQuery } from './model';
+import { contentNoticeRange, contentQuery, contentSearch, statusOptions, TYPE_FILTERS, type ContentQuery } from './model';
 
 const PAGE = 30;
 type Counts = Record<ContentStatus, number>;
@@ -45,6 +48,8 @@ export function Library({ client = contentClient }: { client?: ContentClient }) 
   const [creating, setCreating] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [round, setRound] = useState(0);
+  const [opened] = useState(() => serverNowMs());
+  const notice = useDemoNotice(contentNoticeRange(opened));
 
   const listQuery = useCallback(
     (cursor?: string) => client.list({ type: type ?? undefined, status: status ?? undefined, cursor, limit: String(PAGE) }),
@@ -111,6 +116,7 @@ export function Library({ client = contentClient }: { client?: ContentClient }) 
   const approveList = phone && status === 'in_review';
   return (
     <div className="ct-library">
+      <DemoDataNote notice={notice} />
       <div className="ct-filters">
         <div className="ct-chips ct-chips--scroll" role="group" aria-label="Filter by type">
           {TYPE_FILTERS.map((f) => (

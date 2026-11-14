@@ -1,7 +1,7 @@
 import type { AdCampaignRow, AdsOverview } from '@contracts';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../../lib/api';
-import { adsErrorText, afterEdit, campaignSub, compactHead, compactLine, createBody, landingOptions, money, platformChips, speedLine } from './ads';
+import { adsErrorText, adsNoticeRange, afterEdit, campaignSub, compactHead, compactLine, createBody, landingOptions, money, platformChips, speedLine } from './ads';
 
 const row = (over: Partial<AdCampaignRow> = {}): AdCampaignRow => ({
   id: 'ad_0001',
@@ -108,5 +108,14 @@ describe('the paid ads tab', () => {
     expect(adsErrorText(new ApiError(409, 'conflict'))).toBe('The ad account has no room for another campaign.');
     expect(adsErrorText(new ApiError(502, 'provider_error', 'Wren Ashby +16025550131'))).toBe('The ad platform did not take it. Try again in a minute.');
     expect(adsErrorText(new Error('boom'))).toBe('Something went wrong. Try again.');
+  });
+});
+
+describe('the demo note on Paid ads', () => {
+  it("counts the practice month the overview reads: from the month's first practice midnight, up to now", () => {
+    // Phoenix keeps UTC-7 all year, so its midnight is 07:00 UTC
+    expect(adsNoticeRange(Date.parse('2026-11-10T17:00:00.000Z'))).toEqual({ from: '2026-11-01T07:00:00.000Z', to: '2026-11-10T17:00:00.000Z' });
+    // 05:00 UTC on Dec 1 is still Nov 30 in Phoenix: the month is November
+    expect(adsNoticeRange(Date.parse('2026-12-01T05:00:00.000Z'))).toEqual({ from: '2026-11-01T07:00:00.000Z', to: '2026-12-01T05:00:00.000Z' });
   });
 });

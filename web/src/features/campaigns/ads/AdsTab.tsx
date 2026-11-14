@@ -2,11 +2,14 @@ import { Plus, Zap } from 'lucide-react';
 import { useState } from 'react';
 import { navRoleOf } from '../../../app/nav';
 import { useSession } from '../../../app/session';
+import { serverNowMs } from '../../../lib/clock';
 import { useMediaQuery } from '../../../lib/useMediaQuery';
 import { Button, Chip, Empty, Notice, Spinner, Tag } from '../../../ui';
+import { DemoDataNote } from '../../demo/DemoDataNote';
+import { useDemoNotice } from '../../demo/useDemoNotice';
 import { CAMPAIGNS_WIDE_QUERY } from '../../visibility/model';
 import { adsStore, useAds, type AdsStore } from './api';
-import { AD_PLATFORM_LABELS, ADS_FOOTNOTE, campaignSub, money, NOT_CONNECTED_COPY, platformChips, SPEED_NOTE, speedLine } from './ads';
+import { AD_PLATFORM_LABELS, ADS_FOOTNOTE, adsNoticeRange, campaignSub, money, NOT_CONNECTED_COPY, platformChips, SPEED_NOTE, speedLine } from './ads';
 import { AdsCompact, StatusSwitch } from './AdsCompact';
 import { CreateCampaignDialog } from './CreateCampaignDialog';
 import './ads.css';
@@ -25,6 +28,9 @@ export function AdsTab({ store = adsStore }: { store?: AdsStore }) {
   const wide = useMediaQuery(CAMPAIGNS_WIDE_QUERY);
   const { view, failed, platform } = useAds(store);
   const [rowError, setRowError] = useState<string | null>(null);
+  // In the tab, not in AdsCompact: the phone's compact card has no note
+  const [opened] = useState(() => serverNowMs());
+  const notice = useDemoNotice(adsNoticeRange(opened));
 
   if (view === null) return failed ? <Notice tone="error">Paid ads could not load.</Notice> : <Spinner />;
   if (!view.connected) return <Empty>{NOT_CONNECTED_COPY}</Empty>;
@@ -33,6 +39,7 @@ export function AdsTab({ store = adsStore }: { store?: AdsStore }) {
     <div className="ads">
       {view.error !== null && <Notice tone="warn">{`The ad platform did not answer (${view.error}). Spend shows $0 until it does; leads and booked patients are our own.`}</Notice>}
       {failed && <Notice tone="warn">Paid ads could not refresh. Showing the last answer.</Notice>}
+      <DemoDataNote notice={notice} />
       <div className="ads-tiles">
         <div className="ads-tile ads-tile--featured">
           <span className="ads-tile__label">Cost per booked patient</span>
