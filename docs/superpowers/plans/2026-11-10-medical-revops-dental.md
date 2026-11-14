@@ -18448,8 +18448,9 @@ FD-104, FD-105, FD-140 · **Migration:** —
 - Part 1, now: the README's rewrite, `docs/ARCHITECTURE.md`, `deploy.test.ts`' four cases, the `.env.example` note,
   the root package's name, the Prima documents moved, and the last "Lead Desk" comment (`contracts/staff.ts` line 1).
   It needs neither FD-86 nor FD-87: their screens are described from their contracts.
-- Part 2, at FD-86's squash: the README's demo, develop and known-gaps lines checked against main, `handoff-final.md`,
-  the Docker smoke run on the final tree, and the full server suite.
+- Part 2, at FD-86's approval, stacked on its approved tip (the 06:25 rule): the README's demo, develop and known-gaps
+  lines checked against that tree, `handoff-final.md`, the Docker smoke run on it, and the full server suite. It
+  closes once FD-86 has squashed.
 - One review, at Part 1's hand-back. FD-86 and FD-87 are dependencies of Part 2 only.
 - FD-140's work is not redone: FD-88 changes no compose file and no Dockerfile. `SIMULATOR_URL` already reaches the app
   through `env_file`, and the README's env table gives its production value. The `push`, `pins` and `baileys` strings
@@ -18900,7 +18901,9 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   the contract states. FD-89 removes it, with its lockfile change, if nothing uses it after M7.
 - FD-89, from FD-92's review: `WaSender.isOnWhatsApp` has no caller and lost its only test; `Agent.last_assigned_at`
   and the comment on the contract's `demo` field outlive the leads core. Remove them with the other dead code.
-- FD-89 (final security review), from M7's contracts. Check that:
+- FD-89 (final security review), from M7's contracts, in two parts (PM consult 71). Part A starts at FD-87's squash,
+  on main then, beside FD-86 and FD-88, and covers everything they do not touch. The last part starts at FD-88's
+  squash: the diff since Part A's base, items 6, 7 and 16, and the verdict. Check that:
   1. only `env.ts` and `llm/keys.ts` read `OPENAI_API_KEY`, `DEEPINFRA_API_KEY`, `LLM_PROVIDER` and `LLM_MODEL`
      (FD-83's `envScan.test.ts`);
   2. no integrations response or log carries a secret, an auth header or a provider message, and every FD-83 route is

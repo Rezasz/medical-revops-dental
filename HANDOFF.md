@@ -5,7 +5,7 @@ next: FD-102's and FD-83's review verdicts (at most 1 and 2 rounds); FD-84 Part 
 tests: server 3197 | 3 todo · flows 20 · web 979 (full gate 108, 2026-11-14 12:13)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://revops-app-27f2e4-91-107-180-92.traefik.me
-updated: 2026-11-14 12:40 +04
+updated: 2026-11-14 12:53 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -49,14 +49,13 @@ its review.
   151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
   decide.
 - **In flight** (7 slots from 06:25, at most 6 building; the load gate and the gate lock stay): FD-86 Part 1 (from
-  12:22) and FD-87 Part 4b (the weekend-start history fix, from 12:40) (2 building), PM consults 71 (FD-88's brief,
-  the plants gate) and 72 (FD-87's review brief, from 12:40): 4 of 7. **The M5 and M6 plants run is done (12:04):**
-  NOT GREEN only for one missed plant, `content-consent-request-as-reply`, a test gap with a ready test
-  (`.agents/M5/plants-report.md`); consult 71 rules the gate. Next: FD-87's review at Part 4b and consult 72;
-  FD-148's close at the plants gate; FD-86 Part 2 at Part 1's hand-back. FD-148 is APPROVED and waits for the plants
-  run. **Stacked branches** (on an approved tip that main then squashed) take main by `.agents/stack-merge.sh`: a
-  plain merge conflicts on the squash. Every agent's heavy runs take the gate lock. The orchestrator runs no local
-  tests while a gate holds the lock.
+  12:22), FD-87 Part 4b (resumed with consult 72's fix, 12:50), FD-149 and FD-88 Part 1 (from 12:51): 4 building; PM
+  consults 71 (finishing) and 72 (FD-87's review brief): 6 of 7. **Plants gate (consult 71):** NOT GREEN at `a1fda8f`
+  with one test gap; it closes GREEN at the third top-up, after FD-149 and FD-148. Next: FD-87's review at Part 4b
+  and consult 72; FD-149 into main, then FD-148's close; FD-86 Part 2 at Part 1's hand-back. FD-148 is APPROVED and
+  waits for the plants run. **Stacked branches** (on an approved tip that main then squashed) take main by
+  `.agents/stack-merge.sh`: a plain merge conflicts on the squash. Every agent's heavy runs take the gate lock. The
+  orchestrator runs no local tests while a gate holds the lock.
   - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
   - **FD-80** (M7, std) **done 11:37:** squashed as `c42ca0d` at full gate 106 (`7ccb92d`, 11:29-11:36: server 3181 |
     3 todo in 427, flows 20, web 881 in 119; main's tree equals the gated one). Minors: Follow-ups and PM consult
@@ -65,11 +64,21 @@ its review.
     3 todo in 428, flows 20, web 947 in 135; main's tree equals the gated one). The review's missed held-out p3
     closed by its ready test `d0514f0`, test-only. Minors: Follow-ups. Worktree removed. Its `/help` phone lines go
     in FD-82's close merge.
+  - **FD-149** (M7, std, test-only; `task/fd-149` in `fd-149` from main `2dcb73e`; `.agents/FD-149/brief.md`, from PM
+    consult 71's plants gate): `plants.test.ts` checks every committed plant (red first naming the 7 stale ids, then
+    the 7 renewed from `.agents/M5/plants/stale-*.json`), and the photo-consent ready test. **From 12:51**
+    (implementer · sonnet · high) → `report.md`; no review (the third top-up checks it). Then FD-148 merges main and
+    closes; then the third plants top-up (`.agents/M5/plants-top3-brief.md`).
+  - **FD-88** (M7, std; `task/fd-88` in `fd-88` from main `2dcb73e`; `.agents/FD-88/brief.md`, PM consult 71): the
+    docs, two parts. **Part 1 from 12:51** (the README, ARCHITECTURE, `deploy.test.ts`' cases; not HANDOFF) →
+    `report-part1.md`. Part 2 (the final check, HANDOFF's body, the smoke run) at FD-86's squash.
   - **FD-86** (M7, std; `task/fd-86` in `fd-86` from main `e845d5f`; `.agents/FD-86/brief.md`, PM consult 71):
     dark-mode audit and visual QA, three parts. **Part 1 from 12:22** (implementer · sonnet · high: the tools and the
     first sweep; rig on 3986-5986) → `report-part1.md`. Parts 1-2 never touch `api.ts`, `App.tsx`, `Maintenance.tsx`,
     `features/settings/`, `features/demo/`, `server/` or FD-87's stylesheets; Part 2 at Part 1's hand-back; Part 3 at
-    FD-87's squash. FD-87 Part 4 was told (ruling 71.1) to put its CSS in new stylesheets only.
+    FD-87's squash. FD-87 Part 4 was told (ruling 71.1) to put its CSS in new stylesheets only. PM consult 71's 12:48
+    amendment relayed at 12:50: the rig waits for the history's `done` or `failed`; history-dependent screens marked
+    `recheck p3`.
   - **FD-87** (M7, std; `.agents/FD-87/brief.md`, PM consult 64, 07:08): demo reset, four parts. Dispatches at
     FD-84's squash, or at its approval stacked on its tip; Parts 1 (the clear) and 2 (the pause, on
     `task/fd-87-pause` in `fd-87-pause`, merged into `task/fd-87` before Part 3) run at once if two building slots
@@ -101,7 +110,9 @@ its review.
     starts on a weekend (today), so the history throws `RangeError` on every boot and reset with history on.
     **Orchestrator's ruling: Part 4b from 12:40** (guard both pushes with `open.length > 0`, a red-first
     Saturday-start title, the full server suite) → `report-part4b.md`. **PM consult 72 from 12:40** writes the review
-    brief.
+    brief. **Part 4b done 12:50** (`a151a8b`, the guard version; full server suite 3237 | 3 todo in 432). PM consult
+    72 then ruled the better fix (plan only weeks holding a weekday, `content.ts` L167; revert the guards; the ad
+    case asserts both campaigns' posts, red against the guard version): relayed at 12:50, the agent resumed.
   - **FD-82** (M7, std) **done 12:14:** squashed as `870c1be` at full gate 108 (`9a0099c`, 12:06-12:13: server 3197 |
     3 todo in 429, flows 20, web 979 in 140; main's code tree equals the gated one). B1 closed by its ready test
     `5c22aa0`; the Reports article's KPIs section `e10b9d2`; the close merge added `phone.ts`'s `/help` lines and two
@@ -324,8 +335,9 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-85 | Mobile polish: bottom bar, sheets, More, quick actions | done | 2026-11-14 07:03 | 2026-11-14 11:54 |
 | FD-86 | Dark-mode audit and visual QA | active | 2026-11-14 12:22 | |
 | FD-87 | Demo reset | active | 2026-11-14 08:52 | |
-| FD-88 | README, HANDOFF, ARCHITECTURE, deploy files for app + mocks | todo | | |
+| FD-88 | README, HANDOFF, ARCHITECTURE, deploy files for app + mocks | active | 2026-11-14 12:51 | |
 | FD-89 | Final whole-branch security review | todo | | |
+| FD-149 | The plants run's close: the seven stale plants renewed, a plants-file check, and the photo-consent ready test | active | 2026-11-14 12:51 | |
 
 ## Follow-ups
 - Older open items, PM consults 33-36's and 47's routes among them: the archive's "Open in this archive" list (FD-89
@@ -370,6 +382,9 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 - Help (FD-82's review, 12:00): m1 `web/src/features/help/articles.test.ts` L223's slug regex excludes `?`, so a link
   like `/help/nosuch?x=1` falls through to `linkTarget`, which takes it as `/help/:slug`; cut the query before the
   regex. No article has one. For FD-89.
+- Plan text (PM consult 71, 12:52): the plan's line 49 still says origin is Prima's live repository; CLAUDE.md (since
+  2026-11-10) has origin as this product's own repository and Prima's as the remote `prima`. CLAUDE.md wins; the plan
+  line sits inside a hard rule, so it is left for the user to reword.
 
 ## Needs you
 - [ ] 2026-11-14 · FD-82's help articles: the setup-guide PDF the plan names is on your Mac, not on the build server,
@@ -497,3 +512,8 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   runs a 28-day history (91 in production, shown by the rig); `DEMO_HISTORY=off` with a bare POST confirmed
   (`history_failed`, the rest done), and the dialog always sends `history`; Part 4's growth-count check defined, with
   the syncs only if lower; plan rows 1-3; FD-86 in parts, its Part 1 at FD-82's squash (consult 71 writes the brief).
+- 2026-11-14 12:52 · PM consult 71 (FD-86's and FD-88's briefs, the plants gate): FD-86 in three parts, Part 1 beside
+  FD-87 behind a guard on its files (ruling 71.1: FD-87's CSS in stylesheets of its own); FD-88 in two, Part 1 now
+  and Part 2 stacked on FD-86's approved tip; the M5/M6 plants gate NOT GREEN at a1fda8f by one test gap, closing at
+  a third top-up after FD-149 (seven renewals, plants.test.ts widened, the consent ready test) and FD-148's squash;
+  FD-89 in two parts, Part A at FD-87's squash; FD-86's rig waits out the weekend history defect; plan rows 1-14.
