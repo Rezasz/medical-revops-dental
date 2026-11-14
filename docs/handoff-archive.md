@@ -153,6 +153,18 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-14 09:45 (from HANDOFF: the close lines of FD-84, FD-105 and FD-81)
+  - **FD-84** (M7, std) **done 09:04:** squashed as `db967c0` at full gate 103 (`63b4639`, 08:57-09:04: server 3130 |
+    3 todo in 414, flows 20, web 852 in 113; main's tree equals the gated one). Its review's m1-m3 are routed by PM
+    consult 67; m4 went to FD-80 Part 3. Worktree removed.
+  - **FD-105** (M7, std) **done 09:13:** squashed as `dd49300` at full gate 104 (`48d1bdb`, 09:05-09:13: server 3136
+    | 3 todo in 415, flows 20, web 857 in 115; main's tree equals the gated one). The audit lists keep FD-84's line,
+    then FD-105's. Review minors m1-m6: PM consult 67 routes them. Worktree removed.
+  - **FD-81** (M7, std) **done 09:42:** squashed as `3fb89a0` at full gate 105 (`89ae01b`, 09:33-09:41: server 3148 |
+    3 todo in 417, flows 20, web 862 in 116; main's tree equals the gated one). Review minors routed (PM consult 67).
+    Worktree removed. FD-82 and FD-85 stack on `89ae01b`, so `stack-merge.sh <wt> <task> 89ae01b task/fd-81` brings
+    main into each.
+
 ## Moved 2026-11-14 07:29 (from HANDOFF: FD-83's close line, and full gate 101's line)
   - **FD-83** (M7, SEC) **done 07:00:** squashed as `e3482c7` at full gate 102 (`d9badd7`, 06:50-06:57: server 3096 |
     3 todo in 407, flows 20, web 847 in 111; main's tree equals the gated one). Fix round 2's fresh re-review
