@@ -165,6 +165,7 @@ export const HISTORY_TABLES = [
   'social_posts',
   'content_automation_runs',
   'social_threads',
+  'survey_requests',
 ] as const;
 export type HistoryTable = (typeof HISTORY_TABLES)[number];
 

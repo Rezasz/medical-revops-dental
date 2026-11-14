@@ -14,6 +14,7 @@ import { episodesBetween, ReportsError, type Episode } from './episodes.js';
 import { afterHoursShare, handledBy, liveTiles, peakOf, trafficByHour } from './live.js';
 import { presenceRows } from './presence.js';
 import { parseReportRange } from './range.js';
+import { satisfactionBy } from '../survey/stats.js';
 
 type Query = ReportsApi['GET /api/reports/live']['query'];
 
@@ -65,7 +66,7 @@ export async function reportsRoutes(app: FastifyInstance, deps: AppDeps): Promis
       traffic,
       peak: peakOf(eps),
       after_hours_share: afterHoursShare(traffic),
-      handled: handledBy(eps, listTeams(db)),
+      handled: handledBy(eps, listTeams(db), satisfactionBy(db, new Date(range.start), new Date(range.end))),
       demo: demoNotice(db, new Date(range.start), new Date(range.end)),
     };
     answered(req, reply, started, { episodes: eps.length });

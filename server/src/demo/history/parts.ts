@@ -5,6 +5,7 @@ import { episodesPart } from './episodes.js';
 import { fillsPart } from './fills.js';
 import { reputationPart } from './reputation.js';
 import { socialPart } from './social.js';
+import { surveyPart } from './survey.js';
 import type { HistoryPart } from './types.js';
 import { websitePart } from './website.js';
 import { workflowsPart } from './workflows.js';
@@ -21,4 +22,5 @@ export const HISTORY_PARTS: readonly HistoryPart[] = [
   reputationPart,
   contentPart,
   socialPart,
+  surveyPart,
 ];

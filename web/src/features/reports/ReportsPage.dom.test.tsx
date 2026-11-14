@@ -1,10 +1,17 @@
 // @vitest-environment jsdom
 // The Reports page through its real client, with `fetch` standing in for the server: what the tiles link to, the Chart | Table
 // toggle, the empty state, the range picker's requests and a refused range.
-import type { LiveNow, LiveReport } from '@contracts';
+import type { LiveNow, LiveReport, SessionUser } from '@contracts';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReportsPage } from './index';
+
+// The signed-in user: the Handled by table reads the survey's settings for an admin only.
+let user: SessionUser = { kind: 'owner' };
+vi.mock('../../app/session', async (orig) => ({
+  ...(await orig<typeof import('../../app/session')>()),
+  useSession: () => ({ me: { user, name: 'Casey Morgan', must_change: false } }),
+}));
 
 // Invented people and numbers.
 const NOW: LiveNow = {
@@ -32,11 +39,14 @@ const EMPTY: LiveReport = { ...REPORT, traffic: traffic.map((t) => ({ ...t, offi
 
 let asked: string[] = [];
 let answer: (url: string) => Response;
+const SURVEY_OFF = { settings: { enabled: false, delay_minutes: 60 }, preview: { en: 'a', es: 'b' }, answered_30d: 0 };
+const SURVEY_ON = { ...SURVEY_OFF, settings: { enabled: true, delay_minutes: 60 } };
 const json = (status: number, body: unknown): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 beforeEach(() => {
   asked = [];
-  answer = (url) => (url.startsWith('/api/reports/live/now') ? json(200, NOW) : json(200, REPORT));
+  user = { kind: 'owner' };
+  answer = (url) => (url.startsWith('/api/reports/live/now') ? json(200, NOW) : url === '/api/survey/settings' ? json(200, SURVEY_OFF) : json(200, REPORT));
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
@@ -75,10 +85,59 @@ describe('the Reports page', () => {
     expect(within(rows[1]!).getByText('100 %')).toBeTruthy();
     expect(within(rows[2]!).getByText('1 h 05')).toBeTruthy();
     expect(within(rows[2]!).getByText('92 %')).toBeTruthy();
-    expect(within(rows[2]!).getByTitle('Survey not on yet')).toBeTruthy();
+    expect(within(rows[2]!).getByTitle('No answers in this range')).toBeTruthy();
     // the first call of each route, with the default range
     expect(asked).toContain('/api/reports/live/now');
     expect(asked).toContain('/api/reports/live?range=7d');
+  });
+
+  it('an admin with the survey off sees Turn on the survey; staff never read the survey settings', async () => {
+    // an admin, the survey off: one link to Settings, once, not in each row
+    render(<ReportsPage />);
+    const link = await screen.findByRole('link', { name: 'Turn on the survey' });
+    expect(link.getAttribute('href')).toBe('/settings');
+    expect(screen.getAllByRole('link', { name: 'Turn on the survey' })).toHaveLength(1);
+    expect(asked.filter((u) => u === '/api/survey/settings')).toEqual(['/api/survey/settings']);
+    cleanup();
+
+    // the survey on: no link
+    asked = [];
+    answer = (url) => (url.startsWith('/api/reports/live/now') ? json(200, NOW) : url === '/api/survey/settings' ? json(200, SURVEY_ON) : json(200, REPORT));
+    render(<ReportsPage />);
+    await screen.findByText('Casey Morgan');
+    await waitFor(() => expect(asked).toContain('/api/survey/settings'));
+    expect(screen.queryByRole('link', { name: 'Turn on the survey' })).toBeNull();
+    cleanup();
+
+    // a read that fails: no link, and the table is still there
+    asked = [];
+    answer = (url) => (url.startsWith('/api/reports/live/now') ? json(200, NOW) : url === '/api/survey/settings' ? json(500, { error: 'internal' }) : json(200, REPORT));
+    render(<ReportsPage />);
+    await screen.findByText('Casey Morgan');
+    await waitFor(() => expect(asked).toContain('/api/survey/settings'));
+    expect(screen.queryByRole('link', { name: 'Turn on the survey' })).toBeNull();
+    expect(screen.getByRole('table')).toBeTruthy();
+    cleanup();
+
+    // staff (and an admin staff member is not one): the survey's settings are never asked for, and no link shows
+    asked = [];
+    user = { kind: 'staff', staff_id: 7, role: 'staff' };
+    render(<ReportsPage />);
+    await screen.findByText('Casey Morgan');
+    expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(3);
+    expect(asked.filter((u) => u.startsWith('/api/survey'))).toEqual([]);
+    expect(screen.queryByRole('link', { name: 'Turn on the survey' })).toBeNull();
+    cleanup();
+
+    // with answers, the cell shows the average and its tooltip counts them
+    asked = [];
+    user = { kind: 'owner' };
+    const withAnswers: LiveReport = { ...REPORT, handled: REPORT.handled.map((h) => (h.key === 'front' ? { ...h, satisfaction: { average: 4.25, answers: 38 } } : h)) };
+    answer = (url) => (url.startsWith('/api/reports/live/now') ? json(200, NOW) : url === '/api/survey/settings' ? json(200, SURVEY_ON) : json(200, withAnswers));
+    render(<ReportsPage />);
+    await screen.findByText('Casey Morgan');
+    const cell = (await screen.findByTitle('38 answers')) as HTMLElement;
+    expect(cell.textContent).toBe('4.3');
   });
 
   it('the Chart | Table toggle shows the same numbers as a table', async () => {

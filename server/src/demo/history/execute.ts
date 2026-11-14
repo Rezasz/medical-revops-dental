@@ -77,7 +77,9 @@ export type DayCounts = Record<
   | 'social_posts'
   | 'content_automation_runs'
   | 'social_threads'
-  | 'operations',
+  | 'operations'
+  // FD-84: the answered surveys
+  | 'survey_requests',
   number
 >;
 
@@ -103,6 +105,7 @@ const emptyCounts = (): DayCounts => ({
   content_automation_runs: 0,
   social_threads: 0,
   operations: 0,
+  survey_requests: 0,
 });
 
 interface Episode {
@@ -359,6 +362,12 @@ export function executeDay(db: Db, ctx: HistoryContext, day: LocalDate, planned:
         values.conversation_id ??= conversationOf(e);
         insertRow(db, table, values);
         counts.social_threads += 1;
+        return;
+      case 'survey_requests':
+        // An answered survey on the episode's own thread; FD-84's planner names the resolve it asks about, the writer adds the flag
+        withConversation();
+        insertRow(db, table, { ...values, demo: 1, created_at: values.created_at ?? at });
+        counts.survey_requests += 1;
         return;
       default:
         return exhaustive(table);

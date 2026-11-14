@@ -31,6 +31,7 @@ import { startHoldSweep } from './booking/holds.js';
 import { seedForms } from './forms/seed.js';
 import { startFormSweep } from './forms/submit.js';
 import { createBookingResponder } from './booking/responder.js';
+import { createSurveyResponder } from './survey/responder.js';
 
 /** Test seams for the smoke test; production passes none. */
 export interface ServiceOpts {
@@ -64,12 +65,13 @@ export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
   deps.assistantTrigger = createAssistantTrigger(deps);
   // FD-30's seams, one entry per line: the money card's callback offer (FD-32); the YES to an online booking's hold
   // (FD-69, first: it answers only while its text is the thread's latest), the replies to a waitlist offer (FD-31) and
-  // to a callback offer (FD-32), first match answers.
+  // to a callback offer (FD-32), first match answers; the satisfaction survey's 1-5 reply (FD-84) is last.
   deps.handoffOffers = [createCallbackOffer(deps)];
   deps.replyResponders = [
     createBookingResponder(deps),
     createOfferResponder(deps),
     createCallbackResponder(deps),
+    createSurveyResponder(deps),
   ];
   // FD-30's turn-hint seam, one entry per line: the latest workflow message names its scenario (FD-44).
   deps.turnHints = [

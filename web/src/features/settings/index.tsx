@@ -7,6 +7,7 @@ import { Link } from '../../app/router';
 import { Button, Card, Field, Notice, SectionLabel, SettingRow, Spinner, useAction } from '../../ui';
 import { MyWhatsApp } from './MyWhatsApp';
 import { NotificationsRow } from './Notifications';
+import { SurveyCard } from './SurveyCard';
 import './settings.css';
 
 export { MyWhatsApp };
@@ -56,6 +57,8 @@ function AdminSettings({ onSignOut }: { onSignOut: () => void }) {
       <SectionLabel>WhatsApp</SectionLabel>
       <MyWhatsApp />
       <IgnoreCard settings={settings} onSaved={setSettings} />
+      <SectionLabel>Patients</SectionLabel>
+      <SurveyCard />
       <Card>
         <Button variant="secondary" block onClick={onSignOut}>
           Sign out

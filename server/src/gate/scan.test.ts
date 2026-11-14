@@ -368,6 +368,8 @@ const WORKFLOW_AUTHOR_SENDERS = (file: string): boolean =>
   [
     // sends its offers as the waitlist workflow, on SMS threads only
     path('waitlist', 'fill.ts'),
+    // sends the satisfaction survey as the survey workflow, on SMS, email and WhatsApp threads only, never voice
+    path('survey', 'job.ts'),
     // the gate race test's worker thread: it sends as a workflow to race the caps, and names no channel but SMS
     path('gate', 'race.worker.mjs'),
   ].includes(file);

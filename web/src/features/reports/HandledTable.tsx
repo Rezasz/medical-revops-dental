@@ -1,4 +1,9 @@
 import { Sparkles } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link } from '../../app/router';
+import { sessionView, useSession } from '../../app/session';
+import { api } from '../../lib/api';
+import { satisfactionTitle, surveyHint } from '../settings/survey-model';
 import { handledRows, type HandledView } from './model';
 import type { HandledRow } from '@contracts';
 
@@ -23,6 +28,23 @@ function Mark({ row }: { row: HandledView }) {
 /** The Assistant, each team and Unrouted: conversations with a proportion bar, first reply, promise kept and satisfaction. Cards below 768 px. */
 export function HandledTable({ rows }: { rows: readonly HandledRow[] }) {
   const views = handledRows(rows);
+  const { me } = useSession();
+  const role = me === null ? null : sessionView(me).role;
+  // Whether the survey is on, read once for an admin: staff would get 403, and a failed read shows no link.
+  const [surveyOn, setSurveyOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (role !== 'admin') return;
+    let alive = true;
+    api('GET /api/survey/settings').then(
+      (res) => {
+        if (alive) setSurveyOn(res.settings.enabled);
+      },
+      () => {},
+    );
+    return () => {
+      alive = false;
+    };
+  }, [role]);
   return (
     <section className="rpt-card rpt-handled">
       <header className="rpt-card__head">
@@ -39,7 +61,7 @@ export function HandledTable({ rows }: { rows: readonly HandledRow[] }) {
           </tr>
         </thead>
         <tbody>
-          {views.map((v) => (
+          {views.map((v, i) => (
             <tr key={v.key}>
               <th scope="row" className="rpt-table__who">
                 <span className="rpt-who">
@@ -62,13 +84,18 @@ export function HandledTable({ rows }: { rows: readonly HandledRow[] }) {
                   {v.keptText}
                 </span>
               </td>
-              <td data-label="Satisfaction" title={v.satisfaction === '—' ? 'Survey not on yet' : undefined}>
+              <td data-label="Satisfaction" title={satisfactionTitle(rows[i]?.satisfaction ?? null)}>
                 {v.satisfaction}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
+      {role !== null && surveyHint({ role, enabled: surveyOn }) && (
+        <p className="small">
+          <Link to="/settings">Turn on the survey</Link>
+        </p>
+      )}
     </section>
   );
 }

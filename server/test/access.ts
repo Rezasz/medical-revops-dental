@@ -129,6 +129,8 @@ export const ADMIN_ONLY: readonly ApiRoute[] = [
   'DELETE /api/visibility/questions/:id',
   'POST /api/ads/campaigns',
   'POST /api/ads/campaigns/:id/status',
+  'GET /api/survey/settings',
+  'PUT /api/survey/settings',
   'GET /api/integrations/catalog',
   'GET /api/integrations/models',
   'PUT /api/integrations/models',

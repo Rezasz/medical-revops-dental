@@ -166,6 +166,7 @@ export const WRITTEN_TABLES = [
   'social_posts',
   'content_automation_runs',
   'social_threads',
+  'survey_requests',
 ] as const;
 
 /** Each written table's row count and a hash of every row, ids included, in rowid order. */
