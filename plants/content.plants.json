@@ -9,8 +9,8 @@
   {
     "id": "content-excerpt-keeps-hit-sentences",
     "file": "server/src/content/check.ts",
-    "find": "    if (checkPublicText(sentence, { staffNames, greetName: null }).length > 0) {\n",
-    "replace": "    if (checkPublicText(sentence, { staffNames, greetName: null }).length > 99) {\n",
+    "find": "checkPublicText(sentence, { staffNames: names, greetName: null }).length > 0 ||",
+    "replace": "checkPublicText(sentence, { staffNames: names, greetName: null }).length > 99 ||",
     "test": "server/src/content/check.test.ts"
   },
   {

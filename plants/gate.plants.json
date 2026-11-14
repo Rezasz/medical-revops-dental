@@ -247,8 +247,8 @@
   {
     "id": "rr-second-stop-keeps-old-time",
     "file": "server/src/gate/optOut.ts",
-    "find": "DO UPDATE SET opted_out_at = excluded.opted_out_at, pms_pending = excluded.pms_pending",
-    "replace": "DO UPDATE SET pms_pending = excluded.pms_pending",
+    "find": "VALUES (?, ?, ?, ?)\n     ON CONFLICT (channel, address) DO UPDATE SET opted_out_at = excluded.opted_out_at, pms_pending = excluded.pms_pending",
+    "replace": "VALUES (?, ?, ?, ?)\n     ON CONFLICT (channel, address) DO UPDATE SET pms_pending = excluded.pms_pending",
     "test": "server/src/gate/optOut.test.ts"
   },
   {

@@ -23,7 +23,7 @@
   {
     "id": "trigger-without-debounce",
     "file": "server/src/assistant/trigger.ts",
-    "find": "s.timer = setTimeout(() => fire(c.id, s), debounceMs);",
+    "find": "s.timer = setTimeout(() => fire(c.id, s), debounceOf(c));",
     "replace": "s.timer = setTimeout(() => fire(c.id, s), 0);",
     "test": "server/src/assistant/trigger.test.ts"
   },

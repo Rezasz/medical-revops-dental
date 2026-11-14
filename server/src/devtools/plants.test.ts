@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   applyPlant,
@@ -167,6 +168,31 @@ describe('plant helpers', () => {
       expect(vitestInvocation(plant.test), plant.id).not.toBeNull();
       readFileSync(new URL(`../../../${plant.test}`, import.meta.url));
     }
+  });
+
+  it('every committed plant applies exactly once to its file, with a unique id and a test file that exists', () => {
+    // A stale plant is reported broken by the runner only hours into a milestone gate; this finds it at once.
+    const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
+    const dir = new URL('../../../plants/', import.meta.url);
+    const files = readdirSync(dir).filter((f) => f.endsWith('.plants.json'));
+    expect(files.length).toBeGreaterThan(0);
+    const firstFile = new Map<string, string>();
+    const problems: string[] = [];
+    for (const f of files) {
+      for (const plant of parsePlants(JSON.parse(readFileSync(new URL(f, dir), 'utf8')) as unknown)) {
+        const seen = firstFile.get(plant.id);
+        if (seen !== undefined) problems.push(`${plant.id}: id also in ${seen} (found in ${f})`);
+        else firstFile.set(plant.id, f);
+        const file = resolveRepoFile(repoRoot, plant.file);
+        if (file === null) problems.push(`${plant.id}: file ${plant.file} is not a file in the repo`);
+        else {
+          const applied = applyPlantBytes(readFileSync(file), plant.find, plant.replace);
+          if (!applied.ok) problems.push(`${plant.id}: find occurs ${applied.count} times in ${plant.file}, not once`);
+        }
+        if (resolveRepoFile(repoRoot, plant.test) === null) problems.push(`${plant.id}: test ${plant.test} does not exist`);
+      }
+    }
+    expect(problems).toEqual([]);
   });
 });
 

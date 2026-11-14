@@ -30,8 +30,8 @@
   {
     "id": "social-imports-while-routing-off",
     "file": "server/src/social/inbox.ts",
-    "find": "const routed = (c: Cursors | undefined): boolean => c !== undefined && c.connected === 1 && c.route_inbox === 1;\n",
-    "replace": "const routed = (c: Cursors | undefined): boolean => c !== undefined && c.connected === 1;\n",
+    "find": "c !== undefined && c.connected === 1 && c.route_inbox === 1;",
+    "replace": "c !== undefined && c.connected === 1;",
     "test": "server/src/social/inbox.test.ts"
   },
   {

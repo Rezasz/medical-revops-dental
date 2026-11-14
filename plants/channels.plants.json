@@ -191,8 +191,8 @@
   {
     "id": "registry-member-added-by-augmentation",
     "file": "server/src/channels/types.ts",
-    "find": "  provider_message_id: string;\n  received_at: IsoTime;\n}\n",
-    "replace": "  provider_message_id: string;\n  received_at: IsoTime;\n}\n\ndeclare module './registry.js' {\n  interface ChannelRegistry {\n    /** every provider, for a status page */\n    all?(): Map<Channel, ChannelProvider>;\n  }\n}\n",
+    "find": "  kind?: 'message' | 'call_turn';\n}\n",
+    "replace": "  kind?: 'message' | 'call_turn';\n}\n\ndeclare module './registry.js' {\n  interface ChannelRegistry {\n    /** every provider, for a status page */\n    all?(): Map<Channel, ChannelProvider>;\n  }\n}\n",
     "test": "server/src/gate/scan.test.ts"
   }
 ]

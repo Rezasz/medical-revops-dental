@@ -58,8 +58,8 @@
   {
     "id": "em09-emergency-ignores-reply-window",
     "file": "server/src/gate/rules.ts",
-    "find": "  const kind = effectiveKind(req.kind, { last_inbound_at: c.last_inbound_at, last_outbound_at: answeredAt }, now);\n",
-    "replace": "  const kind = facts.emergency && c.last_inbound_at !== null ? 'reply' : effectiveKind(req.kind, { last_inbound_at: c.last_inbound_at, last_outbound_at: answeredAt }, now);\n",
+    "find": "  const kind = facts.web_request === 'valid' ? 'reply' : effectiveKind(req.kind, { last_inbound_at: c.last_inbound_at, last_outbound_at: answeredAt }, now);\n",
+    "replace": "  const kind = facts.emergency && c.last_inbound_at !== null ? 'reply' : facts.web_request === 'valid' ? 'reply' : effectiveKind(req.kind, { last_inbound_at: c.last_inbound_at, last_outbound_at: answeredAt }, now);\n",
     "test": "server/src/gate/gate.test.ts"
   },
   {
