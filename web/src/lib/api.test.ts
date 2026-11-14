@@ -1,6 +1,6 @@
 import { API_ROUTES, type ApiRoute } from '@contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api, ApiError, buildUrl } from './api';
+import { api, ApiError, buildUrl, onMaintenance, onUnauthorized } from './api';
 import { duration, initials, shortTime } from './format';
 
 describe('buildUrl', () => {
@@ -73,6 +73,35 @@ describe('ApiError carries the parsed body', () => {
     const err = new ApiError(422, 'invalid_settings', 'a message', { issues: [] });
     expect([err.status, err.code, err.message, err.body]).toEqual([422, 'invalid_settings', 'a message', { issues: [] }]);
     expect(new ApiError(404, 'not_found').body).toBeNull();
+  });
+});
+
+describe('the two listeners a refusal can fire', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const answer = (status: number, body: string): void => {
+    vi.stubGlobal('fetch', async () => new Response(body, { status }));
+  };
+
+  it('a 503 resetting fires onMaintenance, once per answer; a 503 of any other kind, or a 401, does not', async () => {
+    let maintenance = 0;
+    let unauthorized = 0;
+    const offM = onMaintenance(() => (maintenance += 1));
+    const offU = onUnauthorized(() => (unauthorized += 1));
+    answer(503, JSON.stringify({ error: 'resetting' }));
+    await expect(api('GET /api/badge')).rejects.toMatchObject({ status: 503, code: 'resetting' });
+    expect([maintenance, unauthorized]).toEqual([1, 0]);
+    // Another 503 says nothing about a reset
+    answer(503, JSON.stringify({ error: 'unavailable' }));
+    await expect(api('GET /api/badge')).rejects.toMatchObject({ status: 503 });
+    answer(401, JSON.stringify({ error: 'unauthorized' }));
+    await expect(api('GET /api/badge')).rejects.toMatchObject({ status: 401 });
+    expect([maintenance, unauthorized]).toEqual([1, 1]);
+    // Unsubscribed, it is not called again
+    offM();
+    offU();
+    answer(503, JSON.stringify({ error: 'resetting' }));
+    await expect(api('GET /api/badge')).rejects.toMatchObject({ status: 503 });
+    expect(maintenance).toBe(1);
   });
 });
 

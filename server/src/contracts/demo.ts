@@ -6,7 +6,7 @@ import type { LocalDate } from '../lib/time.js';
 import type { IsoTime } from './common.js';
 
 /** Why the night cannot start, checked in this order. */
-export type NightBlock = 'no_llm' | 'no_mocks' | 'running' | 'history_running' | 'demo_time_limit' | 'outreach_paused';
+export type NightBlock = 'no_llm' | 'no_mocks' | 'running' | 'history_running' | 'reset_running' | 'demo_time_limit' | 'outreach_paused';
 
 export type NightPipKind = 'sent' | 'reply' | 'booked' | 'handoff' | 'opt_out' | 'job';
 
@@ -71,6 +71,28 @@ export interface DemoNotice {
   calls: number;
 }
 
+// ───────────── demo reset (FD-87) ─────────────
+
+/** Why a reset cannot start. `admin_only` and `confirm_mismatch` are the route's (403 and 400); `resetBlock` returns the other four. */
+export type ResetBlock = 'not_fictional' | 'admin_only' | 'confirm_mismatch' | 'reset_running' | 'night_running' | 'history_running';
+
+export type ResetStep = 'pausing' | 'clearing' | 'mocks' | 'sync' | 'seeding' | 'resuming' | 'history' | 'done';
+
+export type ResetError = 'busy' | 'mocks_unreachable' | 'sync_failed' | 'history_failed' | 'internal';
+
+/** The reset's state, as the setting `demo_reset` keeps it: steps, counts and times only, never a name, a number or text. */
+export interface DemoResetView {
+  state: 'none' | 'running' | 'done' | 'failed' | 'interrupted';
+  step: ResetStep | null;
+  /** whether the history is regenerated after the reset */
+  history: boolean;
+  started_at: IsoTime | null;
+  finished_at: IsoTime | null;
+  /** rows deleted per table, once the clear has run */
+  cleared: Record<string, number> | null;
+  error_code: ResetError | null;
+}
+
 export interface DemoApi {
   'GET /api/demo/night': { res: { night: NightView | null; available: { ok: true; from: IsoTime; to: IsoTime } | { ok: false; reason: NightBlock } } };
   /** 202; 409 { error: NightBlock } */
@@ -92,6 +114,16 @@ export interface DemoApi {
   'POST /api/demo/history': { body: { days?: number }; res: { history: DemoHistoryView } };
   /** Any signed-in user. `from` and `to` are ISO instants, `from` before `to`; 400 { error: 'invalid_request' } otherwise. Null when nothing is flagged in [from, to). */
   'GET /api/demo/notice': { query: { from: string; to: string }; res: { notice: DemoNotice | null } };
+  /** Any signed-in user: the reset's state, which every screen polls while the app is in maintenance (FD-87). */
+  'GET /api/demo/reset': { res: { reset: DemoResetView } };
+  /**
+   * A staff admin, fictional data only: 202 with the reset as it stands (`running`, step `pausing`), the rest going on in the
+   * background. The owner has no staff row (403 forbidden) and staff are not admins (403 admin_only); 409 { error: ResetBlock }
+   * comes before the body is read; 400 { error: 'invalid_request' } for a body that is not `{ confirm }` or `{ confirm, history }`,
+   * and 400 { error: 'confirm_mismatch' } unless `confirm` trimmed is RESET. `history` defaults to true. While the app is in
+   * maintenance this answers 503 { error: 'resetting' } like every other route.
+   */
+  'POST /api/demo/reset': { body: { confirm: string; history?: boolean }; res: { reset: DemoResetView } };
 }
 
 export const DEMO_ROUTES = [
@@ -102,4 +134,6 @@ export const DEMO_ROUTES = [
   'GET /api/demo/history',
   'POST /api/demo/history',
   'GET /api/demo/notice',
+  'GET /api/demo/reset',
+  'POST /api/demo/reset',
 ] as const satisfies readonly (keyof DemoApi)[];

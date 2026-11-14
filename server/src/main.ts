@@ -3,15 +3,14 @@ import { buildApp, createLogger, createStubServices } from './app.js';
 import { seedChannelsFromEnv } from './channels/seed.js';
 import { seedConnectorsFromEnv } from './connectors/seed.js';
 import { markInterrupted } from './demo/night.js';
+import { markResetInterrupted } from './demo/reset.js';
 import { initSettings, openDb } from './db/index.js';
 import type { AppDeps } from './deps.js';
 import { loadEnvOrExit } from './env.js';
 import { parseSettingsKey } from './integrations/crypto.js';
-import { APP_JOBS } from './jobs.js';
 import { loadDemoOffset } from './practice/demoTime.js';
 import { seedInstallProfile } from './seed/atlantic.js';
-import { startBackgroundJobs, stopForShutdown, wireServices } from './services.js';
-import { stopAppJobs } from './shutdown.js';
+import { createBackgroundJobs, stopForShutdown, wireServices } from './services.js';
 import { seedSite } from './site/seed.js';
 import { seedWorkflows } from './workflows/store.js';
 import { WORKFLOW_SEEDS } from './workflows/seeds.js';
@@ -23,6 +22,8 @@ loadDemoOffset(db);
 initSettings(db);
 // A night that was playing when the last process ended did not finish (FD-48).
 markInterrupted(db);
+// So is a demo reset: maintenance lives in memory, so the app starts normally and a new reset can run (FD-87).
+markResetInterrupted(db);
 const seeded = seedInstallProfile(db, env.INSTALL_PROFILE);
 seedSite(db);
 // Indexes into the seed list and staff ids only: never a name or a number in the log.
@@ -39,9 +40,8 @@ if (channels.created.length > 0) log.info({ channels: channels.created }, 'chann
 // Stubs first so every field exists, then the real services replace them.
 const deps: AppDeps = { env, db, log, ...createStubServices() };
 wireServices(deps);
-const jobs = startBackgroundJobs(deps);
-// The app's own timed jobs (jobs.ts), in their list's order; FD-75's daily consent check is the first.
-const appJobs = APP_JOBS.map((start) => start(deps));
+deps.jobs = createBackgroundJobs(deps);
+deps.jobs.start();
 
 const app = await buildApp(deps);
 await app.listen({ host: env.HOST, port: env.PORT });
@@ -51,9 +51,7 @@ await deps.waSessions.restoreAll().catch((err: unknown) => log.error({ err }, 'w
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, async () => {
     log.info({ signal }, 'shutting down');
-    await jobs.stop();
-    // Last started, first stopped; each waits for a round in flight, so the database outlives it.
-    await stopAppJobs(appJobs, log);
+    await deps.jobs.stop();
     await app.close();
     await stopForShutdown(deps);
     await deps.connectors.close().catch(() => {});

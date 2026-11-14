@@ -65,17 +65,18 @@ describe('the night strip', () => {
 
 describe('what the panel says', () => {
   it('each block reads as a sentence', () => {
-    const blocks: NightBlock[] = ['no_llm', 'no_mocks', 'running', 'history_running', 'outreach_paused', 'demo_time_limit'];
+    const blocks: NightBlock[] = ['no_llm', 'no_mocks', 'running', 'history_running', 'reset_running', 'outreach_paused', 'demo_time_limit'];
     expect(blocks.map(blockSentence)).toEqual([
       'Play the night needs a language model key. It never runs on a scripted model.',
       'Play the night needs the demo systems to be connected.',
       'A night is already playing.',
       'Demo history is being written. Play the night when it is done.',
+      'The demo is being reset. Try again when it finishes.',
       'Outreach is paused. Resume it before playing the night.',
       'Demo time is near 30 days ahead. Reset the demo first.',
     ]);
     for (const b of blocks) expect(blockSentence(b)).toMatch(/^[A-Z].*\.$/);
-    expect(new Set(blocks.map(blockSentence)).size).toBe(6);
+    expect(new Set(blocks.map(blockSentence)).size).toBe(7);
   });
 
   it('ends each state in its own words, and polls only while it runs', () => {

@@ -164,7 +164,7 @@ export function contentPlan(ctx: HistoryContext): ContentPlan {
 
   // ── the published stream, week by week
   {
-    const weeks = [...new Set(days.map((d) => weekOf(d)))];
+    const weeks = [...new Set(days.filter(isWeekday).map((d) => weekOf(d)))];
     const lead = (g.ads?.campaigns ?? []).filter((c) => c.type === 'lead_form').map((c) => c.id);
     // Which weeks make a quote from a 5-star review and which a top ad: the weeks the seed ranks first
     const rank = (what: string): LocalDate[] => [...weeks].sort((a, b) => deriveSeed(ctx.seed, what, a) - deriveSeed(ctx.seed, what, b));

@@ -25,6 +25,12 @@ function stub(phone: boolean): void {
           ? ADMIN
           : path === '/api/settings'
             ? { ignore_numbers: [] }
+            : path === '/api/demo/time'
+              ? { fictional: true }
+              : path === '/api/demo/history'
+                ? { history: { state: 'none', seed: null, days: null, from: null, to: null, done_through: null, counts: {}, generated_at: null, error_class: null }, available: { ok: true } }
+                : path === '/api/demo/reset'
+                  ? { reset: { state: 'none', step: null, history: false, started_at: null, finished_at: null, cleared: null, error_code: null } }
             : path === '/api/survey/settings'
               ? { settings: { enabled: false, delay_minutes: 240 }, preview: { en: 'en', es: 'es' }, answered_30d: 0 }
               : { enabled: false };
@@ -57,5 +63,31 @@ describe('the Settings route', () => {
     );
     await waitFor(() => expect(screen.getByLabelText('Open integrations')).not.toBeNull());
     expect(desk.container.querySelector('.pset')).toBeNull();
+  });
+
+  it('puts demo data at the end of the admin page, above Sign out, and reaches it on the phone too', async () => {
+    stub(false);
+    const desk = render(
+      <SessionProvider>
+        <SettingsPage />
+      </SessionProvider>,
+    );
+    await screen.findByRole('button', { name: 'Reset demo' });
+    const order = Array.from(desk.container.querySelector('.stack')!.children).map((el) => el.textContent ?? '');
+    const at = (needle: string): number => order.findIndex((t) => t.includes(needle));
+    expect(at('Satisfaction survey')).toBeGreaterThanOrEqual(0);
+    expect(at('Demo data')).toBe(at('Satisfaction survey') + 1);
+    expect(at('Reset the demo')).toBe(at('Demo data') + 1);
+    expect(at('Sign out')).toBe(at('Reset the demo') + 1);
+    cleanup();
+
+    stub(true);
+    const phone = render(
+      <SessionProvider>
+        <SettingsPage />
+      </SessionProvider>,
+    );
+    await screen.findByRole('button', { name: 'Reset demo' });
+    expect(phone.container.querySelector('.pset')).not.toBeNull();
   });
 });

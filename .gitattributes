@@ -35,6 +35,7 @@ server/src/content/automations.ts merge=union
 web/src/features/campaigns/tabs.ts merge=union
 server/src/demo/history/parts.ts merge=union
 web/src/features/reports/tabs.ts merge=union
+server/src/demo/resetTables.ts merge=union
 web/src/app/phone.ts merge=union
 server/src/reports/kpis/registry.ts merge=union
 server/src/setup/checklist.ts merge=union

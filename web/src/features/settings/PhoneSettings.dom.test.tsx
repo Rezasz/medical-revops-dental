@@ -133,6 +133,48 @@ describe('phone Settings', () => {
     expect(screen.queryByText('Practice settings live on the desktop')).toBeNull();
   });
 
+  it('puts the demo data card after the install row for an admin on fictional data, and asks staff for nothing', async () => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const path = new URL(url, 'http://localhost').pathname;
+        calls.push(`${init?.method ?? 'GET'} ${path}`);
+        const body =
+          path === '/api/auth/me'
+            ? ADMIN
+            : path === '/api/demo/time'
+              ? { fictional: true }
+              : path === '/api/demo/history'
+                ? { history: { state: 'none', seed: null, days: null, from: null, to: null, done_through: null, counts: {}, generated_at: null, error_class: null }, available: { ok: true } }
+                : path === '/api/demo/reset'
+                  ? { reset: { state: 'none', step: null, history: false, started_at: null, finished_at: null, cleared: null, error_code: null } }
+                  : { ok: true };
+        return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+      }),
+    );
+    render(
+      <SessionProvider>
+        <PhoneSettings />
+      </SessionProvider>,
+    );
+    await screen.findByRole('button', { name: 'Reset demo' });
+    const page = screen.getByText('Install the app').closest('.pset') as HTMLElement;
+    const order = Array.from(page.children).map((el) => el.textContent ?? '');
+    const at = (needle: string): number => order.findIndex((t) => t.includes(needle));
+    expect(at('Install the app')).toBeGreaterThanOrEqual(0);
+    expect(at('Demo data')).toBe(at('Install the app') + 1);
+    expect(at('Reset the demo')).toBe(at('Demo data') + 1);
+    cleanup();
+
+    calls.length = 0;
+    const staff = mount(STAFF);
+    await screen.findByText('Sam Tester');
+    await waitFor(() => expect(staff).toContain('GET /api/auth/me'));
+    expect(staff.filter((c) => c.includes('/api/demo/'))).toEqual([]);
+    expect(screen.queryByText('Demo data')).toBeNull();
+  });
+
   it('signs out', async () => {
     const calls = mount(STAFF);
     fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));

@@ -1,0 +1,92 @@
+/* The reset dialog (FD-87): its two lists, the history box and the reason a locked box gives. */
+.reset-dialog__group h3,
+.reset-dialog__list {
+  margin: 0;
+}
+.reset-dialog__heading {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.reset-dialog__lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px 16px;
+}
+.reset-dialog__list {
+  padding-left: 20px;
+}
+.reset-dialog p {
+  margin: 0;
+}
+.reset-dialog__history {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+}
+.reset-dialog__history input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+}
+.reset-dialog__reason {
+  display: block;
+}
+/* The card's row (FD-87): the history line and the demo time line stack, and the buttons wrap on a narrow screen. */
+.demo-data__line {
+  display: block;
+}
+.demo-data__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+/* The reset's step list (FD-87): one row per step, a mark column, the label beside it. */
+.reset-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.reset-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+}
+.reset-steps li[data-mark='todo'] {
+  color: var(--muted);
+}
+.reset-steps li[data-mark='current'] {
+  font-weight: 600;
+}
+.reset-steps li[data-mark='done'] .reset-steps__mark {
+  color: var(--success);
+}
+.reset-steps__mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+}
+.reset-steps .spinner {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border-width: 2px;
+}
+/* On a phone the buttons take a line of their own, so the history line keeps its width. */
+@media (max-width: 520px) {
+  .setting-row__head:has(.demo-data__actions) {
+    flex-wrap: wrap;
+  }
+  .setting-row__right:has(.demo-data__actions) {
+    flex-basis: 100%;
+  }
+}

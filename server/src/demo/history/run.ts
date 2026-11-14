@@ -8,6 +8,7 @@ import { addDays, type LocalDate } from '../../lib/time.js';
 import { syncState } from '../../visibility/store.js';
 import { syncVisibility } from '../../visibility/sync.js';
 import { readNight } from '../night.js';
+import { resetStepOf } from '../resetLock.js';
 import { buildHistoryContext, historyWindow } from './context.js';
 import { executeDay, type DayCounts } from './execute.js';
 import { replay } from './growth.js';
@@ -72,7 +73,7 @@ export function historyState(db: Db): DemoHistoryView {
 // ───────────── who may start it ─────────────
 
 /**
- * The first block that holds, in the order of HistoryBlock; else ok. `reset_running` is FD-87's: no reset exists yet to ask.
+ * The first block that holds, in the order of HistoryBlock; else ok. `reset_running` is FD-87's, and comes last: a reset at any step but its own history one.
  * `disabled` is DEMO_HISTORY=off: the install says it wants no generated history, from the route and the CLI as well as at boot.
  */
 export function historyAvailability(deps: AppDeps): { ok: true } | { ok: false; reason: HistoryBlock } {
@@ -84,6 +85,9 @@ export function historyAvailability(deps: AppDeps): { ok: true } | { ok: false; 
   if (readStored(db)?.state === 'done') return { ok: false, reason: 'generated' };
   if (runningHistory.has(db)) return { ok: false, reason: 'running' };
   if (readNight(db)?.state === 'running') return { ok: false, reason: 'night_running' };
+  // FD-87: a reset at any step but its own `history` one; that step is the reset starting this run
+  const reset = resetStepOf(db);
+  if (reset !== undefined && reset !== 'history') return { ok: false, reason: 'reset_running' };
   return { ok: true };
 }
 

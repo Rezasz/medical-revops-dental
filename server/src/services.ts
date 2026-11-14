@@ -11,7 +11,7 @@ import { createConnectorRegistry } from './connectors/registry.js';
 import { startCrmScheduler } from './crm/scheduler.js';
 import { startPromiseSweeper } from './conversations/promises.js';
 import { startHistoryOnBoot } from './demo/history/boot.js';
-import type { AppDeps } from './deps.js';
+import type { AppDeps, BackgroundJobs } from './deps.js';
 import { startOptOutRetry } from './gate/optOut.js';
 import { reconcileReservedSends } from './gate/reconcile.js';
 import { parseSettingsKey } from './integrations/crypto.js';
@@ -32,6 +32,8 @@ import { seedForms } from './forms/seed.js';
 import { startFormSweep } from './forms/submit.js';
 import { createBookingResponder } from './booking/responder.js';
 import { createSurveyResponder } from './survey/responder.js';
+import { APP_JOBS, type AppJob } from './jobs.js';
+import { stopAppJobs } from './shutdown.js';
 
 /** Test seams for the smoke test; production passes none. */
 export interface ServiceOpts {
@@ -81,7 +83,7 @@ export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
   deps.notifier = createNotifier(deps);
   // FD-42: replays test suites; it starts nothing until a run is started.
   deps.suiteRunner = createSuiteRunner(deps);
-  // FD-44: the workflow scheduler; startBackgroundJobs starts it.
+  // FD-44: the workflow scheduler; createBackgroundJobs starts it.
   deps.scheduler = createScheduler(deps);
   // FD-49: the seeded Treatment follow-up scenario learns `record_treatment_reason`. One conditional UPDATE, so an
   // edited scenario is never touched; only the Atlantic install has that scenario.
@@ -91,55 +93,97 @@ export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
   seedForms(deps.db);
 }
 
+export type { BackgroundJobs };
+
 /**
- * Starts the timers that keep derived data current (the promise sweeper, FD-23; the CRM sync, FD-18; the opt-out
- * retry, FD-16; the callback sweep, FD-32; the waitlist fill sweep, FD-31; the workflow scheduler, FD-44; the call sweep, FD-64; the reviews sync, FD-70; the booking hold sweep and the form sweep, FD-69; the demo history's first-boot start, FD-78). main.ts calls it once after the migrations, the seeds and the services,
- * and stops it first on shutdown.
- * First, before any timer starts, it fails the sends the last process left reserved (FD-24).
+ * The timers that keep derived data current (the promise sweeper, FD-23; the CRM sync, FD-18; the opt-out retry, FD-16;
+ * the callback sweep, FD-32; the waitlist fill sweep, FD-31; the workflow scheduler, FD-44; the call sweep, FD-64; the
+ * reviews sync, FD-70; the booking hold sweep and the form sweep, FD-69), then the app's own jobs (`appJobs`, jobs.ts's
+ * APP_JOBS by default). main.ts starts them once after the migrations, the seeds and the services, and stops them first
+ * on shutdown; the demo reset stops them and starts them again.
+ *
+ * The first `start()` runs the steps that belong to a boot, before any timer starts: it fails the sends the last process
+ * left reserved (FD-24), marks the suite runs it left running as interrupted (FD-42), and starts the demo history's
+ * first-boot check (FD-78). A later `start()` skips them: nothing the reset left reserved is lost, and a boot history
+ * would ignore the reset's `history: false` and race its own.
  */
-export function startBackgroundJobs(deps: AppDeps): { stop(): Promise<void> } {
-  // First: nothing is in flight yet, so every send still reserved was lost with the last process (FD-24).
-  deps.log.info({ count: reconcileReservedSends(deps.db) }, 'reconciled reserved sends');
-  // For the same reason, every suite run still marked running was lost with it (FD-42).
-  deps.log.info({ count: markInterrupted(deps.db) }, 'interrupted suite runs');
-  const promises = startPromiseSweeper(deps);
-  const crm = startCrmScheduler(deps);
-  const optOuts = startOptOutRetry(deps);
-  const callbacks = startCallbackSweep(deps);
-  const fills = startFillSweep(deps);
-  // FD-64: ends calls live for over 30 minutes as lost.
-  const calls = startCallSweep(deps);
-  // FD-70: the reviews sync, every 15 minutes and on a webhook's nudge; with no reviews connector each tick does nothing.
-  const reviews = startReviewSync(deps);
-  // FD-69: expires online booking holds at 10 minutes and nulls their personal fields 24 hours after they close.
-  const holds = startHoldSweep(deps);
-  // FD-69: texts lead form submissions still pending, every 15 seconds, until their request is 10 minutes old.
-  const formSweep = startFormSweep(deps);
-  // FD-78: on a fictional Atlantic install with DEMO_HISTORY=on, writes the demo history once, after the first full sync.
-  const history = startHistoryOnBoot(deps);
-  deps.scheduler.start();
+export function createBackgroundJobs(deps: AppDeps, opts: { appJobs?: readonly ((d: AppDeps) => AppJob)[] } = {}): BackgroundJobs {
+  const appJobs = opts.appJobs ?? APP_JOBS;
+  let booted = false;
+  let live: { stop(): Promise<void> } | null = null;
+  let stopping: Promise<void> | null = null;
+  // The first boot's history check lives for the process: a later stop finds it settled.
+  let history: { stop(): Promise<void> } = { stop: async () => {} };
+
+  function startTimers(): { stop(): Promise<void> } {
+    const promises = startPromiseSweeper(deps);
+    const crm = startCrmScheduler(deps);
+    const optOuts = startOptOutRetry(deps);
+    const callbacks = startCallbackSweep(deps);
+    const fills = startFillSweep(deps);
+    // FD-64: ends calls live for over 30 minutes as lost.
+    const calls = startCallSweep(deps);
+    // FD-70: the reviews sync, every 15 minutes and on a webhook's nudge; with no reviews connector each tick does nothing.
+    const reviews = startReviewSync(deps);
+    // FD-69: expires online booking holds at 10 minutes and nulls their personal fields 24 hours after they close.
+    const holds = startHoldSweep(deps);
+    // FD-69: texts lead form submissions still pending, every 15 seconds, until their request is 10 minutes old.
+    const formSweep = startFormSweep(deps);
+    deps.scheduler.start();
+    // The app's own timed jobs (jobs.ts), in their list's order; FD-75's daily consent check is the first.
+    const started = appJobs.map((startJob) => startJob(deps));
+    return {
+      async stop() {
+        // First: a running tick finishes its sends and their step rows before anything else stops (FD-44).
+        await deps.scheduler.stop();
+        // A running history stops between days and is saved as interrupted, before the database closes (FD-78).
+        await history.stop();
+        promises.stop();
+        optOuts.stop();
+        // Waits for a running round, so its note writes finish before the database closes.
+        await callbacks.stop();
+        // Waits for a running fill round, so its offer writes finish before the database closes.
+        await fills.stop();
+        // Waits for a running sweep round, so its call records land before the database closes (FD-64).
+        await calls.stop();
+        // Waits for a running reviews sync, so its drafts and items land before the database closes (FD-70).
+        await reviews.stop();
+        holds.stop();
+        // Waits for a running round, so its sends and statuses land before the database closes (FD-69).
+        await formSweep.stop();
+        // Waits for a running sync, so the database outlives it.
+        await crm.stop();
+        // Last started, first stopped; each waits for a round in flight, so the database outlives it.
+        await stopAppJobs(started, deps.log);
+      },
+    };
+  }
+
   return {
-    async stop() {
-      // First: a running tick finishes its sends and their step rows before anything else stops (FD-44).
-      await deps.scheduler.stop();
-      // A running history stops between days and is saved as interrupted, before the database closes (FD-78).
-      await history.stop();
-      promises.stop();
-      optOuts.stop();
-      // Waits for a running round, so its note writes finish before the database closes.
-      await callbacks.stop();
-      // Waits for a running fill round, so its offer writes finish before the database closes.
-      await fills.stop();
-      // Waits for a running sweep round, so its call records land before the database closes (FD-64).
-      await calls.stop();
-      // Waits for a running reviews sync, so its drafts and items land before the database closes (FD-70).
-      await reviews.stop();
-      holds.stop();
-      // Waits for a running round, so its sends and statuses land before the database closes (FD-69).
-      await formSweep.stop();
-      // Waits for a running sync, so the database outlives it.
-      await crm.stop();
+    start() {
+      if (live) return;
+      if (!booted) {
+        booted = true;
+        // First: nothing is in flight yet, so every send still reserved was lost with the last process (FD-24).
+        deps.log.info({ count: reconcileReservedSends(deps.db) }, 'reconciled reserved sends');
+        // For the same reason, every suite run still marked running was lost with it (FD-42).
+        deps.log.info({ count: markInterrupted(deps.db) }, 'interrupted suite runs');
+        // FD-78: on a fictional Atlantic install with DEMO_HISTORY=on, writes the demo history once, after the first full sync.
+        history = startHistoryOnBoot(deps);
+      }
+      live = startTimers();
     },
+    stop() {
+      if (stopping) return stopping;
+      const timers = live;
+      if (!timers) return Promise.resolve();
+      stopping = timers.stop().finally(() => {
+        live = null;
+        stopping = null;
+      });
+      return stopping;
+    },
+    running: () => live !== null,
   };
 }
 

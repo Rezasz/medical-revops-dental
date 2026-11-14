@@ -6,6 +6,7 @@ import { api, errorMessage } from '../../lib/api';
 import { Link } from '../../app/router';
 import { BAR_QUERY, useMediaQuery } from '../../lib/useMediaQuery';
 import { Button, Card, Field, Notice, SectionLabel, SettingRow, Spinner, useAction } from '../../ui';
+import { DemoDataCard } from './DemoDataCard';
 import { MyWhatsApp } from './MyWhatsApp';
 import { NotificationsRow } from './Notifications';
 import { PhoneSettings } from './PhoneSettings';
@@ -63,6 +64,7 @@ function AdminSettings({ onSignOut }: { onSignOut: () => void }) {
       <IgnoreCard settings={settings} onSaved={setSettings} />
       <SectionLabel>Patients</SectionLabel>
       <SurveyCard />
+      <DemoDataCard />
       <Card>
         <Button variant="secondary" block onClick={onSignOut}>
           Sign out

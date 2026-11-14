@@ -19,8 +19,9 @@ import type {
   WaSessions,
   WaSessionView,
 } from './contracts.js';
-import type { AppDeps, Logger } from './deps.js';
+import type { AppDeps, BackgroundJobs, Logger } from './deps.js';
 import type { Env } from './env.js';
+import { maintenanceRefuses, requestEnded, requestStarted } from './demo/quiesce.js';
 import { isApiRoute, sendError } from './http.js';
 import { nowIso } from './lib/clock.js';
 import { isSiteHost, routeHostOf, siteHostConstraint, siteHostOf } from './site/host.js';
@@ -84,6 +85,20 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     }
     const code = status === 429 ? 'rate_limited' : status === 415 ? 'unsupported_media_type' : 'bad_request';
     return sendError(reply, status, code, err.message);
+  });
+
+  // The demo reset's maintenance (FD-87): the first hook, before the Origin check, so nothing else reads a request the app
+  // is not taking. Decided on the matched route's pattern and the method, as isApiRoute does; see quiesce.ts.
+  app.addHook('onRequest', async (req, reply) => {
+    if (!deps.maintenance) return;
+    if (!maintenanceRefuses(req.method, req.routeOptions.url)) return;
+    return sendError(reply, 503, 'resetting');
+  });
+  // The requests admitted on those routes, until their response closes: the reset's pause waits for them to reach 0.
+  app.addHook('onRequest', async (req, reply) => {
+    if (!maintenanceRefuses(req.method, req.routeOptions.url)) return;
+    requestStarted(deps.db);
+    reply.raw.once('close', () => requestEnded(deps.db));
   });
 
   // SameSite=lax still lets sibling *.qualibot.pro sites on the shared host POST with our cookie,
@@ -205,5 +220,7 @@ export function createStubServices(): Omit<AppDeps, 'env' | 'db' | 'log'> {
   };
   // Ticks nothing: wireServices replaces it with the real scheduler (FD-44).
   const scheduler: Scheduler = { audiences: AUDIENCES, start: () => {}, stop: async () => {}, tick: async () => ({ workflows: 0, sends: 0, ms: 0 }) };
-  return { waSessions, waSender, chatModel, connectors, channels, assistant: noopAssistant, assistantTrigger, pins, notifier, suiteRunner, scheduler };
+  // Starts nothing: main.ts replaces it with the real jobs.
+  const jobs: BackgroundJobs = { start: () => {}, stop: async () => {}, running: () => false };
+  return { waSessions, waSender, chatModel, connectors, channels, assistant: noopAssistant, assistantTrigger, pins, notifier, suiteRunner, scheduler, jobs, maintenance: false };
 }

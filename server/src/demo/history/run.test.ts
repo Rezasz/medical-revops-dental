@@ -40,6 +40,9 @@ interface Fixture {
   /** the conversations that exist before the run (the live thread, and the three approval items FD-70's first sync opened on the growth rig) */
   unflagged: number[];
   live: unknown;
+  /** the live thread's id, and the rows each table that hangs on a conversation holds for it, counted before the run (FD-102's m1) */
+  liveId: number;
+  liveRows: Record<string, number>;
   logs: CapturedLog;
   asked: string[];
   cleanup(): Promise<void>;
@@ -68,8 +71,15 @@ beforeAll(async () => {
   const live = addLive(deps.db);
   const before = rowCounts(deps.db);
   const unflagged = deps.db.prepare('SELECT id FROM conversations ORDER BY id').pluck().all() as number[];
+  const liveId = (live as { id: number }).id;
+  const liveRows = Object.fromEntries(
+    ['conversation_messages', 'conversation_events', 'conversation_labels', 'assistant_turns', 'social_threads'].map((t) => [
+      t,
+      deps.db.prepare(`SELECT COUNT(*) FROM ${t} WHERE conversation_id = ?`).pluck().get(liveId) as number,
+    ]),
+  );
   const view = await generateHistory(deps, { seed: SEED, days: DAYS, actor: { kind: 'staff', id: 3 } });
-  A = { deps, db: deps.db, view, before, after: rowCounts(deps.db), unflagged, live, logs, asked, cleanup: f.cleanup };
+  A = { deps, db: deps.db, view, before, after: rowCounts(deps.db), unflagged, live, liveId, liveRows, logs, asked, cleanup: f.cleanup };
 }, 90_000);
 afterAll(async () => {
   await A?.cleanup();
@@ -207,9 +217,12 @@ describe('demo history, written', () => {
     for (const [t, join] of hung) {
       const rows = count(db, `SELECT COUNT(*) FROM ${t}`);
       expect(rows, t).toBeGreaterThan(t === 'conversation_labels' ? -1 : 0);
-      // A conversation that was there before the run has rows of its own (the growth rig's three approval items): those are not history's
-      const before = join.includes('conversations') ? count(db, `SELECT COUNT(*) FROM ${t} t ${join} WHERE p.id IN (${A.unflagged.join(', ')})`) : 0;
-      expect(count(db, `SELECT COUNT(*) FROM ${t} t ${join} WHERE p.demo = 1`) + before, `${t} on a flagged row`).toBe(rows);
+      // A conversation that was there before the run has rows of its own: the growth rig's three approval items are not history's, so only they
+      // are counted in `before`. The live thread is not one of them: history writes nothing onto it, and its own rows are asserted unchanged (FD-102's m1)
+      const approvals = A.unflagged.filter((id) => id !== A.liveId);
+      const before = join.includes('conversations') ? count(db, `SELECT COUNT(*) FROM ${t} t ${join} WHERE p.id IN (${approvals.join(', ')})`) : 0;
+      expect(count(db, `SELECT COUNT(*) FROM ${t} t ${join} WHERE p.demo = 1`) + before + (A.liveRows[t] ?? 0), `${t} on a flagged row`).toBe(rows);
+      if (t in A.liveRows) expect(count(db, `SELECT COUNT(*) FROM ${t} WHERE conversation_id = ${A.liveId}`), `${t} on the live thread`).toBe(A.liveRows[t]);
     }
     // Nothing else is written but the setting and the audit row, and the one visibility sync (ruling 7: `run.ts` calls FD-74's `syncVisibility` once,
     // before the context, when no snapshot is stored): its queries and its scores. Allowed by name, and asserted to have changed

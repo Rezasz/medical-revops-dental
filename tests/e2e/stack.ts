@@ -53,7 +53,7 @@ import type { BookDay } from '../../server/src/mocks/sim/book.js';
 import { simModule } from '../../server/src/mocks/sim/routes.js';
 import { loadDemoOffset } from '../../server/src/practice/demoTime.js';
 import { seedInstallProfile } from '../../server/src/seed/atlantic.js';
-import { startBackgroundJobs, stopForShutdown, wireServices } from '../../server/src/services.js';
+import { createBackgroundJobs, stopForShutdown, wireServices } from '../../server/src/services.js';
 import { seedWorkflows } from '../../server/src/workflows/store.js';
 import { WORKFLOW_SEEDS } from '../../server/src/workflows/seeds.js';
 
@@ -305,7 +305,10 @@ export async function startStack(o: { model: ChatModel; at?: string }): Promise<
     deps.scheduler.start = () => {};
     // main.ts L38: the background jobs. Their stop is pushed at once (main.ts L48 stops them first on shutdown), so a
     // buildApp that rejects stops the sweeps before the database closes (PM consult 19, FD-36's review M2).
-    const jobs = startBackgroundJobs(deps);
+    // The stack never started the app's own timed jobs (APP_JOBS): none here.
+    const jobs = createBackgroundJobs(deps, { appJobs: [] });
+    jobs.start();
+    deps.jobs = jobs;
     undo.push(() => jobs.stop());
 
     // main.ts L40-41: the app, on loopback and the port taken above (difference 3).

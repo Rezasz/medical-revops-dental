@@ -34,8 +34,15 @@ const AUTOMATIONS: HistoryAutomation[] = [
   { key: 'top_ads', sources: 2 },
 ];
 const HOLIDAY = '2026-09-07';
-const make = (o: { accounts?: HistoryAccount[]; automations?: HistoryAutomation[] } = {}): HistoryContext => {
-  const c = growthContext({ free: 40, accounts: o.accounts ?? ACCOUNTS, automations: o.automations ?? AUTOMATIONS });
+const make = (o: { accounts?: HistoryAccount[]; automations?: HistoryAutomation[]; seed?: number; today?: LocalDate; days?: number } = {}): HistoryContext => {
+  const c = growthContext({
+    free: 40,
+    accounts: o.accounts ?? ACCOUNTS,
+    automations: o.automations ?? AUTOMATIONS,
+    ...(o.seed !== undefined ? { seed: o.seed } : {}),
+    ...(o.today !== undefined ? { today: o.today } : {}),
+    ...(o.days !== undefined ? { days: o.days } : {}),
+  });
   return { ...c, profile: { ...PROFILE, holidays: [HOLIDAY] } };
 };
 const ctx = make();
@@ -99,6 +106,39 @@ describe('the content planner', () => {
     expect(n('SELECT COUNT(*) FROM audit_log'), 'audit rows').toBe(0);
     // Every text is clean by FD-75's own content check (the check that a send for approval and a publish run)
     for (const i of itemsOf()) expect(hitsFor(real, checkedText(i), i.featured_patient_id), `item ${i.id} (${i.type}, ${i.status})`).toEqual([]);
+  });
+
+  it('a window that starts on a weekend plans without a missing day', () => {
+    // 28 days from Saturday 2026-10-17 to Friday 2026-11-13: the week of Monday 2026-10-12 holds only a Saturday and a Sunday of the window
+    const FIRST_SATURDAY = '2026-10-17';
+    const LONE_WEEK = '2026-10-12';
+    // Seed 7 ranks that partial week first for 'ad-week' (found by trying seeds 1 to 7); the review ranking takes all five weeks of this window
+    const cases: [string, HistoryAutomation[], string][] = [
+      ['review', [{ key: 'review_to_post', sources: 9 }], 'review_to_post'],
+      ['ad', [{ key: 'top_ads', sources: 2 }], 'top_ads'],
+    ];
+    for (const [what, automations, automation] of cases) {
+      const c = make({ seed: 7, today: '2026-11-14', days: 28, automations });
+      expect([c.from, c.to, weekdayOf(c.from), weekdayOf(c.to)], `${what}: the window`).toEqual([FIRST_SATURDAY, '2026-11-13', 'sat', 'fri']);
+      let planned: HistoryAction[] = [];
+      expect(() => {
+        planned = windowDays(c).flatMap((day) => planDay(c, day, contentPart));
+      }, `${what}: planning`).not.toThrow();
+      const items = rows(planned, 'content_items');
+      expect(items.length, `${what}: items planned`).toBeGreaterThan(0);
+      for (const r of items) {
+        const day = dayOf(r.values.created_at as string);
+        expect(Number.isNaN(Date.parse(r.values.created_at as string)), `${what}: a real instant`).toBe(false);
+        expect(day >= c.from && day <= c.to, `${what}: ${day} is inside the window`).toBe(true);
+        expect(weekOf(day), `${what}: ${day} is not in the week that has no weekday of the window`).not.toBe(LONE_WEEK);
+      }
+      // The partial week got none of its automation's posts; other weeks still got theirs
+      const runs = rows(planned, 'content_automation_runs').filter((r) => r.values.automation === automation);
+      expect(runs.length, `${what}: runs of ${automation}`).toBeGreaterThan(0);
+      for (const r of runs) expect(weekOf(dayOf(r.at.toISOString())), `${what}: week of a ${automation} run`).not.toBe(LONE_WEEK);
+      // A week the window has no weekday of is not ranked, so no lead-form campaign loses its top-ad post to it: one run each, as the full window's rule has it
+      if (automation === 'top_ads') expect(runs.map((r) => (r.values as { source_ref: string }).source_ref).sort(), `${what}: top-ad refs`).toEqual(['ad:ad_0004', 'ad:ad_0005']);
+    }
   });
 
   it('content in every status, with one needing consent', () => {

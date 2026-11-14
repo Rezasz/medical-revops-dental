@@ -21,6 +21,18 @@ import type { Scheduler } from './workflows/types.js';
 export type Logger = PinoLogger;
 
 /**
+ * The background jobs as one handle: main.ts starts them once, and the demo reset stops them and starts them again
+ * (FD-87). Declared here, with the other types a service reads from deps, so a package that only reads deps.ts does not
+ * pull services.ts and the whole server with it; services.ts re-exports it and builds it.
+ */
+export interface BackgroundJobs {
+  start(): void;
+  stop(): Promise<void>;
+  /** true from `start()` until `stop()` has finished */
+  running(): boolean;
+}
+
+/**
  * Everything a route or service may use.
  * Service factories (createX(deps)) receive this one shared object and must read other services
  * from it at call time, never destructure them at construction: main.ts fills it in one pass.
@@ -52,4 +64,8 @@ export interface AppDeps {
   suiteRunner: SuiteRunner;
   /** the workflow scheduler: ticks the `on` workflows every 30 s once started (FD-44) */
   scheduler: Scheduler;
+  /** the timers and the scheduler; the demo reset stops them and starts them again (FD-87) */
+  jobs: BackgroundJobs;
+  /** true while the demo reset runs: every /api/ and /webhooks/ request but a few answers 503 `resetting` (FD-87) */
+  maintenance: boolean;
 }

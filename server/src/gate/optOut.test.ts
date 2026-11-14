@@ -14,7 +14,7 @@ import { dentrixModule } from '../mocks/dentrix/module.js';
 import { startMocks, type RunningMocks } from '../mocks/harness.js';
 import { createMessagingModule, listMockMessages } from '../mocks/messaging/module.js';
 import { recordInbound } from '../conversations/core.js';
-import { startBackgroundJobs } from '../services.js';
+import { createBackgroundJobs } from '../services.js';
 import { sendThroughGate } from './gate.js';
 import { isOptedOut, OPT_OUT_RETRY_MS, optOutHandler, recordSpokenOptOut, retryPendingOptOuts } from './optOut.js';
 
@@ -249,7 +249,9 @@ describe('opt-outs', () => {
     expect(optOutRow(s, 'sms', s.household.phone)?.pms_pending).toBe(1);
     // Only the jobs' timers are the test's to move; the mocks' HTTP and the waits below run on real time.
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    const jobs = startBackgroundJobs(s.t.deps);
+    // Tests never start APP_JOBS: none here.
+    const jobs = createBackgroundJobs(s.t.deps, { appJobs: [] });
+    jobs.start();
     /** Real time passes until `done` or the bound: the retry's Dentrix calls are real HTTP to the mocks. */
     const until = async (done: () => boolean, boundMs = 5_000): Promise<void> => {
       for (const start = Date.now(); !done() && Date.now() - start < boundMs; ) await new Promise((resolve) => setTimeout(resolve, 20));

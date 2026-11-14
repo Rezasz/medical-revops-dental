@@ -18,7 +18,7 @@ import type { Appointment } from '../integrations/contracts/pms.js';
 import { setClockForTests } from '../lib/clock.js';
 import { dentrixModule } from '../mocks/dentrix/module.js';
 import { startMocks, type RunningMocks } from '../mocks/harness.js';
-import { startBackgroundJobs, stopForShutdown } from '../services.js';
+import { createBackgroundJobs, stopForShutdown } from '../services.js';
 import { setupFingerprint } from './fingerprint.js';
 import { CASE_ID_OFFSET, createSuiteRunner, RunRefused, type RunLimits, type SuiteRunner } from './runner.js';
 import { createCase, createSuite, endRun, fileCase, getRun, insertRun, listResults, listRuns, recordResult } from './store.js';
@@ -646,7 +646,9 @@ describe('suite runner', () => {
     const done = insertRun(r.db, { suite_id: s.id, model: 'openai:gpt-test', setup_fingerprint: 'f'.repeat(64), cases_total: 1 });
     endRun(r.db, done.id, 'passed', null);
 
-    const jobs = startBackgroundJobs(r.t.deps);
+    // Tests never start APP_JOBS: none here.
+    const jobs = createBackgroundJobs(r.t.deps, { appJobs: [] });
+    jobs.start();
     try {
       expect(getRun(r.db, left.id)).toMatchObject({ state: 'interrupted', stop_reason: null, finished_at: new Date(TUESDAY_10).toISOString() });
       expect(getRun(r.db, done.id)).toMatchObject({ state: 'passed' });

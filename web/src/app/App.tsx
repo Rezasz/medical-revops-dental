@@ -8,6 +8,7 @@ import { Spinner } from '../ui';
 import { ADMIN_ROUTES, STAFF_ROUTES } from './routes';
 import { matchPath, navigate, usePathname } from './router';
 import { SessionProvider, sessionView, useSession } from './session';
+import { Maintenance } from './Maintenance';
 import { Shell, type ShellUser } from './Shell';
 
 function Routes() {
@@ -70,6 +71,7 @@ export function App() {
   return (
     <SessionProvider>
       <Routes />
+      <Maintenance />
     </SessionProvider>
   );
 }

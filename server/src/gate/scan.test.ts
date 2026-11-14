@@ -806,4 +806,33 @@ describe('the one send path', () => {
       .filter((f) => /\bsendEmergencyMessage\b/.test(readFileSync(join(SRC, f), 'utf8')));
     expect(users.sort()).toEqual([join('assistant', 'engine.ts'), join('gate', 'gate.ts')]);
   });
+
+  // The demo reset (FD-87) clears our activity and never the audit log: its own row must outlive it. The log's triggers
+  // refuse a delete, but a scan keeps the reset from ever being written to try one (or to drop the triggers).
+  /** A statement that names the table: after FROM, INTO, UPDATE, TABLE, ON or JOIN, quoted or not. A list entry or a trigger's name does not match. */
+  const namesAuditLog = (text: string): boolean => /\b(?:FROM|INTO|UPDATE|TABLE|ON|JOIN)\s+["'`\[]?audit_log\b/i.test(text);
+
+  it('no SQL in server/src/demo names audit_log', () => {
+    const files = sources(join(SRC, 'demo')).map((f) => relative(SRC, f));
+    // Asserted first, so a moved folder cannot make the scan pass on nothing: the lists name the table as an entry, and must still pass
+    expect(files).toContain(path('demo', 'resetTables.ts'));
+    expect(files).toContain(path('demo', 'time.ts'));
+    expect(readFileSync(join(SRC, 'demo', 'resetTables.ts'), 'utf8')).toContain("'audit_log'");
+    expect(files.filter((f) => namesAuditLog(readFileSync(join(SRC, f), 'utf8')))).toEqual([]);
+  });
+
+  it('the audit_log scan finds each statement that names the table, and not a list entry', () => {
+    for (const sql of [
+      "db.prepare('DELETE FROM audit_log')",
+      'db.exec(`DELETE\n  FROM   audit_log WHERE id < 5`)',
+      'INSERT INTO audit_log (at) VALUES (1)',
+      "UPDATE audit_log SET detail = '{}'",
+      'DROP TABLE audit_log',
+      'CREATE TRIGGER t BEFORE DELETE ON audit_log BEGIN SELECT 1; END',
+      'SELECT * FROM x JOIN audit_log a ON a.id = x.id',
+      'DELETE FROM "audit_log"',
+      'delete from audit_log',
+    ]) expect(namesAuditLog(sql), sql).toBe(true);
+    for (const text of ["  'audit_log',\n  'agents',", "DROP TRIGGER audit_log_no_delete", "FROM audit_logs_archive", "// the audit_log is kept"]) expect(namesAuditLog(text), text).toBe(false);
+  });
 });

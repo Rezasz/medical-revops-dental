@@ -16,7 +16,7 @@ import { setClockForTests } from '../lib/clock.js';
 import { startMocks, type RunningMocks } from '../mocks/harness.js';
 import { createMessagingModule, listMockMessages } from '../mocks/messaging/module.js';
 import { addToDemoAllowlist } from './allowlist.js';
-import { batchCaps, conversationFor, outreachPaused, sendEmergencyMessage, sendThroughGate, setOutreachPaused } from './gate.js';
+import { batchCaps, conversationFor, gateIdle, outreachPaused, sendEmergencyMessage, sendThroughGate, setOutreachPaused } from './gate.js';
 import { openWebRequest } from '../booking/webRequests.js';
 
 const key = parseSettingsKey(TEST_SETTINGS_KEY);
@@ -1065,4 +1065,64 @@ describe('the send gate on a call', () => {
     liveCall(s.db, id, { floor: top });
     expect(await speak(1)).toEqual(['sent']);
   }, 60_000);
+
+  it('gateIdle waits for a send between its reservation and its record', async () => {
+    const s = await setup();
+    // A WhatsApp stand-in whose provider call stays open until the test lets it go, or fails it.
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const wa: ChannelProvider = {
+      channel: 'whatsapp',
+      integrationId: 0,
+      from: PRACTICE_PHONE,
+      async send() {
+        await held;
+        return { provider_message_id: 'wa_held' };
+      },
+    };
+    const inner = s.t.deps.channels;
+    s.t.deps.channels = { forChannel: (c) => (c === 'whatsapp' ? wa : inner.forChannel(c)), reload: () => inner.reload(), webhookSecret: (c) => inner.webhookSecret(c) };
+    addToDemoAllowlist(s.db, { phone: PHONE, label: 'Demo phone' }, null);
+    const id = patientWrites(s.db, 'whatsapp', PHONE);
+
+    // Nothing is between a reservation and its record: idle at once, even with no time to wait.
+    expect(await gateIdle(0)).toBe(true);
+
+    const flying = sendThroughGate(s.t.deps, { conversationId: id, content: { body: 'Friday at 9 is open.' }, author: s.staff, kind: 'reply' });
+    // The reservation is written and the provider holds the send: not idle, and the wait ends false at its timeout.
+    expect(s.db.prepare('SELECT outcome FROM send_log WHERE conversation_id = ?').pluck().get(id)).toBe('reserved');
+    expect(await gateIdle(30)).toBe(false);
+
+    // A waiter with room is released the moment the record is written, not at its timeout.
+    const waiter = gateIdle(60_000);
+    release();
+    expect(outcomeOf(await flying)).toBe('sent');
+    expect(await waiter).toBe(true);
+    expect(s.db.prepare('SELECT outcome FROM send_log WHERE conversation_id = ?').pluck().get(id)).toBe('sent');
+    expect(await gateIdle(0)).toBe(true);
+  });
+
+  it('gateIdle counts a send the provider fails down as well', async () => {
+    const s = await setup();
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const wa: ChannelProvider = {
+      channel: 'whatsapp',
+      integrationId: 0,
+      from: PRACTICE_PHONE,
+      async send() {
+        await held;
+        throw new Error('provider down');
+      },
+    };
+    const inner = s.t.deps.channels;
+    s.t.deps.channels = { forChannel: (c) => (c === 'whatsapp' ? wa : inner.forChannel(c)), reload: () => inner.reload(), webhookSecret: (c) => inner.webhookSecret(c) };
+    addToDemoAllowlist(s.db, { phone: PHONE, label: 'Demo phone' }, null);
+    const id = patientWrites(s.db, 'whatsapp', PHONE);
+    const flying = sendThroughGate(s.t.deps, { conversationId: id, content: { body: 'Friday at 9 is open.' }, author: s.staff, kind: 'reply' });
+    expect(await gateIdle(30)).toBe(false);
+    release();
+    expect(outcomeOf(await flying)).toBe('failed:unavailable');
+    expect(await gateIdle(0)).toBe(true);
+  });
 });

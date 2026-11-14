@@ -25,6 +25,7 @@ export const BLOCK_SENTENCES: Record<NightBlock, string> = {
   no_mocks: 'Play the night needs the demo systems to be connected.',
   running: 'A night is already playing.',
   history_running: 'Demo history is being written. Play the night when it is done.',
+  reset_running: 'The demo is being reset. Try again when it finishes.',
   outreach_paused: 'Outreach is paused. Resume it before playing the night.',
   demo_time_limit: 'Demo time is near 30 days ahead. Reset the demo first.',
 };

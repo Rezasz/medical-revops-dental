@@ -4,7 +4,7 @@ import type { ChannelProvider } from '../channels/types.js';
 import type { GateDecision, MessageRow } from '../contracts.js';
 import { getConversation, getMessage, openPatientConversation, recordInbound } from '../conversations/core.js';
 import { setClockForTests } from '../lib/clock.js';
-import { startBackgroundJobs } from '../services.js';
+import { createBackgroundJobs } from '../services.js';
 import { sendThroughGate, setOutreachPaused } from './gate.js';
 import { reconcileReservedSends } from './reconcile.js';
 
@@ -139,7 +139,9 @@ describe('reconcileReservedSends', () => {
     expect(sendLog(db).map((r) => r.outcome)).toEqual(['reserved']);
     expect(getMessage(db, messageId)?.delivery).toBe('pending');
 
-    const jobs = startBackgroundJobs(deps);
+    // Tests never start APP_JOBS: none here.
+    const jobs = createBackgroundJobs(deps, { appJobs: [] });
+    jobs.start();
     try {
       expect(sendLog(db)).toEqual([expect.objectContaining({ client_ref: 'ref-boot-1', outcome: 'failed', reason: 'unavailable' })]);
       expect(getMessage(db, messageId)).toMatchObject({ delivery: 'failed' });

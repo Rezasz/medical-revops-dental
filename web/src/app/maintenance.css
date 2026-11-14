@@ -1,0 +1,33 @@
+/* The screen over the app while the demo resets (FD-87). Tokens only: the page is the theme's background, a card in the
+   surface colour, so it follows light and dark. It sits above the sheets (z-index 50) and the bottom bar. */
+.maintenance {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--bg);
+  color: var(--text);
+}
+.maintenance__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 420px);
+  padding: 28px 24px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.maintenance__card h2,
+.maintenance__card p {
+  margin: 0;
+}
+.maintenance__card .reset-steps {
+  align-self: stretch;
+  padding: 4px 0;
+}

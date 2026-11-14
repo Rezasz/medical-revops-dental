@@ -401,6 +401,8 @@ export function makeDeps(overrides: Partial<AppDeps> = {}, db: TmpDb = tmpDb()):
     suiteRunner: createStubServices().suiteRunner,
     // Replaced below by the real scheduler over these deps.
     scheduler: createStubServices().scheduler,
+    jobs: createStubServices().jobs,
+    maintenance: false,
   };
   const deps = { ...base, ...overrides } as TestDeps;
   // The real registry too: no channel until a test creates one.

@@ -398,6 +398,34 @@ const inFlight = new WeakMap<Db, Map<string, Promise<GateDecision>>>();
 
 const classOf = (err: unknown): string => (err instanceof Error ? err.constructor.name : typeof err);
 
+// The sends between their reservation and their record, in this process (the demo reset's pause waits for them, FD-87).
+let sendsOpen = 0;
+const idleWaiters = new Set<() => void>();
+
+/** True once no send is between its reservation and its record; false when `timeoutMs` passes first. */
+export function gateIdle(timeoutMs: number): Promise<boolean> {
+  if (sendsOpen === 0) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const wake = (): void => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    const timer = setTimeout(() => {
+      idleWaiters.delete(wake);
+      resolve(false);
+    }, timeoutMs);
+    idleWaiters.add(wake);
+  });
+}
+
+function sendRecorded(): void {
+  sendsOpen -= 1;
+  if (sendsOpen > 0) return;
+  const waiting = [...idleWaiters];
+  idleWaiters.clear();
+  for (const wake of waiting) wake();
+}
+
 async function deliver(deps: GateDeps, r: Extract<Reserved, { done: null }>): Promise<GateDecision> {
   const { db } = deps;
   let providerId: string;
@@ -495,7 +523,11 @@ async function send(deps: GateDeps, req: GateRequest, exception: GateException):
     deps.log.info({ ...ids, outcome: d.outcome, reason: d.outcome === 'blocked' ? d.reason : null }, 'gate send');
     return d;
   }
+  // Nothing awaits between the reservation's write and here: the count opens with the reservation and closes when the send's
+  // record is written (or its failure is), whichever way the job settles.
+  sendsOpen += 1;
   const job = deliver(deps, reserved);
+  void job.finally(sendRecorded).catch(() => {});
   if (req.client_ref !== undefined) {
     const ref = req.client_ref;
     let flights = inFlight.get(db);

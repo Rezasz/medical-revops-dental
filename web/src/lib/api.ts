@@ -44,6 +44,14 @@ export function onUnauthorized(fn: Listener): () => void {
   return () => unauthorizedListeners.delete(fn);
 }
 
+const maintenanceListeners = new Set<Listener>();
+
+/** Called whenever the server answers 503 `resetting`: the app is in maintenance while the demo resets (FD-87). */
+export function onMaintenance(fn: Listener): () => void {
+  maintenanceListeners.add(fn);
+  return () => maintenanceListeners.delete(fn);
+}
+
 /**
  * Typed call: api('PATCH /api/patients/:id', { params: { id: '3' }, body: { email: 'a@example.com' } }).
  * Throws ApiError with the server's { error, message } on non-2xx.
@@ -66,6 +74,7 @@ export async function api<R extends ApiRoute>(route: R, ...args: Args<R>): Promi
   if (!res.ok) {
     const err = (data ?? {}) as { error?: string; message?: string };
     if (res.status === 401 && route !== 'GET /api/auth/me') unauthorizedListeners.forEach((fn) => fn());
+    if (res.status === 503 && err.error === 'resetting') maintenanceListeners.forEach((fn) => fn());
     throw new ApiError(res.status, err.error ?? 'error', err.message, data);
   }
   return data as ApiResponse<R>;
