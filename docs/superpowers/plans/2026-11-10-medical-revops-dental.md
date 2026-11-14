@@ -362,6 +362,7 @@ FD-123, FD-124 and FD-125's contracts are their briefs (`.agents/FD-12x/brief.md
 | FD-146 | Webhook and ad-lead hardening: a role's webhook limit counts signed requests only, strict webhook events, one speed-to-lead text per number in 24 hours, and no stale lead from the mocks (FD-73's review m1, m2 and m5-m7; FD-70's review m8) | M7 | SEC | FD-73, FD-70 (PM consult 56) | — |
 | FD-147 | Content follow-ups and three log checks: a failed post says who tries it again, a refused orphan draft stays for staff, and three "never logs" checks read only the app's words (FD-145's review m1 and m3; gate 96's first run) | M7 | std | FD-145 (PM consult 57) | — |
 | FD-148 | Four review minors: the unhyphenated and plural money-back guarantees, no duration on a call nobody answered, the Spanish repeat of a booked call back, and a stopped process's claim released at start (FD-142's review m1, FD-65's review m1 and m2, FD-69's review m1) | M7 | std | — (PM consult 61) | — |
+| FD-149 | The plants run's close: the seven stale entries renewed, `plants.test.ts` checks every committed plant (its find applies once, its test exists, its id is unique), and the photo-consent ready test (`.agents/M5/plants-report.md`) | M7 | std | — (PM consult 71) | — |
 | FD-78 | Demo history generator: conversations, calls, workflows | M7 | std | FD-77 | 052 |
 | FD-102 | Demo history for Growth: website, ads, reputation, content | M7 | std | FD-78 | 053 |
 | FD-79 | Reports: live operations | M7 | std | FD-78 | 054 |
@@ -18232,6 +18233,17 @@ frozen clock).
 **Risk:** std · **Depends on:** FD-78, FD-79, FD-80, FD-81, FD-82, FD-83, FD-84, FD-85, FD-87, FD-102, FD-103, FD-104,
 FD-105 · **Migration:** —
 
+**Parts (PM consult 71).** Three parts on one branch, `task/fd-86`, from `.agents/FD-86/brief.md`:
+- Part 1, from FD-82's squash, beside FD-87 Part 4: the tools in `tests/visual/` (the shots script, the in-page sweep
+  and `SCREENS`), `css-hygiene.test.ts`, `brand.test.ts`' two helpers, and one sweep of every screen but FD-87's three.
+- Part 2, at Part 1's hand-back: the thirteen follow-ups below, and the sweep's fixes outside the guard.
+- Part 3, at FD-87's squash: FD-87's three screens, the fixes left for its files, the unused CSS removed with a before
+  and after pixel compare, the full matrix and its table, and the full server suite.
+- The guard, while FD-87 is open: Parts 1 and 2 never edit `web/src/lib/api.ts`, `App.tsx`, `Maintenance.tsx`,
+  anything under `features/settings/` or `features/demo/`, a stylesheet FD-87 adds, or `server/`. FD-87 Part 4 keeps
+  its CSS in stylesheets of its own, so FD-86 may edit `styles.css` (ruling 71.1).
+- One review, after Part 3. FD-87 is a dependency of Part 3 only.
+
 **Task.**
 - FD-4's promise: "a full dark-mode audit of every page is FD-86".
 - §6.11 Settings › appearance (light, dark, system), on every screen the build has.
@@ -18239,7 +18251,7 @@ FD-105 · **Migration:** —
   checked against the checklist below, with bounds.
 - What fails is fixed here when it is CSS, a token or a class name. Anything else is filed against the task that owns
   it.
-- It also closes eight follow-ups:
+- It also closes thirteen follow-ups, the last five from FD-85's and FD-80's reviews (PM consult 71):
   - FD-97's N1: `brand.test.ts` skips a whole rule whose selector ends in `svg`;
   - FD-92's review: `styles.css` still holds the leads core's CSS, and `.topbar-inline` is unused and unstyled;
   - the FD-4 drawer and theme hooks have no automated check;
@@ -18258,7 +18270,21 @@ FD-105 · **Migration:** —
     `preserveAspectRatio="none"`, so the dot stretches with the chart's width into a wide ellipse (the KPIs tab's
     hero card, and the bookings line under the visitors chart). Fix: a dot that keeps its shape, such as a
     zero-length path with round caps and `vector-effect="non-scaling-stroke"`, with `Sparkline.dom.test.tsx`' dot
-    assertions moved to it. Checked by eye at 1280 and 390, in light and dark.
+    assertions moved to it. Checked by eye at 1280 and 390, in light and dark;
+  - FD-85's review m1: the drawer ignores the phone query. Opened, then narrowed below 768 px, it stays open, and
+    `<header>` and `<main>` stay inert behind the bar. Fix: below 768 px it closes for good, as at 1024 px, with
+    `Shell.dom.test.tsx` › "the drawer closes when the window narrows below 768px, and widening again leaves it
+    closed";
+  - FD-85's review m3: `useTheme` (`web/src/app/theme.ts`) keeps its state per instance, so two components that use it
+    drift apart. Fix: one module-level store read through `useSyncExternalStore`, with `theme.dom.test.tsx` › "two
+    components using the theme share one state";
+  - FD-85's ruling 4.1: below 768 px the calls toast sits under the bottom bar. Fix: it sits above the bar, as
+    `.shell--bar .toast` does, with one rule in the phone block. Shot at 390, in light and dark;
+  - FD-85's gap 7: `.shell--bar .inbox` leaves out the top bar's 1 px border. Fix: at 390 the inbox's last row ends at
+    or above the bar's top;
+  - FD-80's review m2: the KPIs tab's count-up plays again on every range change. Fix: `KpiCard` takes a `countUp`
+    prop, and `KpiPanel` turns it off once a report has shown, with › "the count-up plays on the tab's first load,
+    not on a range change".
 
 **Files.**
 - Create:
@@ -18418,6 +18444,17 @@ export function pairingHits(css: string): string[];         // color: from text 
 **Risk:** std · **Depends on:** FD-87, FD-78, FD-79, FD-80, FD-81, FD-82, FD-83, FD-84, FD-85, FD-86, FD-102, FD-103,
 FD-104, FD-105, FD-140 · **Migration:** —
 
+**Parts (PM consult 71).** Two parts on one branch, `task/fd-88`, from `.agents/FD-88/brief.md`:
+- Part 1, now: the README's rewrite, `docs/ARCHITECTURE.md`, `deploy.test.ts`' four cases, the `.env.example` note,
+  the root package's name, the Prima documents moved, and the last "Lead Desk" comment (`contracts/staff.ts` line 1).
+  It needs neither FD-86 nor FD-87: their screens are described from their contracts.
+- Part 2, at FD-86's squash: the README's demo, develop and known-gaps lines checked against main, `handoff-final.md`,
+  the Docker smoke run on the final tree, and the full server suite.
+- One review, at Part 1's hand-back. FD-86 and FD-87 are dependencies of Part 2 only.
+- FD-140's work is not redone: FD-88 changes no compose file and no Dockerfile. `SIMULATOR_URL` already reaches the app
+  through `env_file`, and the README's env table gives its production value. The `push`, `pins` and `baileys` strings
+  are already gone.
+
 **Task.** This task closes the build's documentation and packaging (spec §5 "never push", §6.12, §11). It produces:
 - `README.md`, rewritten for Medical RevOps;
 - the final HANDOFF text;
@@ -18470,8 +18507,9 @@ networks: { dokploy-network: { external: true }, revops-internal: { internal: tr
 - **Never deploys.**
   - The task writes files and runs local commands only: the gate, `docker compose config` and the local smoke run below.
   - It does not run `ssh`, `scp` or `git push`. It does not change a remote or call Dokploy.
-  - The README's deploy section is instructions for later. It is headed "When this product has its own repository",
-    and repeats that `origin` is still Prima's.
+  - The README's deploy section, headed "Deploy", describes the deployment as it stands (PM consult 71). Since
+    2026-11-10 `origin` is this product's own repository, and Prima's is the remote `prima`, whose push URL is
+    disabled. The section names no host, project id or secret, and points to HANDOFF for the current deployment.
 - **One image, two services.**
   - The mocks run `node server/dist/mocks/main.js` from the same image: the server build already compiles
     `server/src/mocks`.
@@ -18525,7 +18563,9 @@ networks: { dokploy-network: { external: true }, revops-internal: { internal: tr
   1. What it is, and that it runs on fictional patients only. Dentrix and every outside system are mocked. The design
      spec, plan and HANDOFF are linked.
   2. The hard rules:
-     - never push while `origin` is Prima's;
+     - never push to Prima's repository (the remote `prima`); push to `origin` and deploy only on the user's go
+       (`CLAUDE.md`; PM consult 71);
+     - every outbound patient message goes through the send gate;
      - fictional data only;
      - logs carry ids only.
   3. Develop:
@@ -18558,7 +18598,7 @@ networks: { dokploy-network: { external: true }, revops-internal: { internal: tr
      - one app process per database file;
      - the mocks refuse to boot without each module secret of 32+ characters, and the README lists them;
      - WhatsApp has no BAA.
-  8. Deploy, "When this product has its own repository":
+  8. Deploy, the deployment as it stands (PM consult 71):
      - a Dokploy compose project from `docker-compose.prod.yml`;
      - DNS A records for `PUBLIC_HOST` and `SITE_HOST` (`site.<app domain>`);
      - the Environment tab from `.env.example`;
@@ -18592,13 +18632,13 @@ networks: { dokploy-network: { external: true }, revops-internal: { internal: tr
   - Below the diagram, at most 15 lines: what each zone holds, and where the code lives.
 - **HANDOFF's final state** (`handoff-final.md`):
   - The front matter: `status: done` for the build, or `paused` if the Needs-you items are still open; `phase: M7 ·
-    Finish`; `next: FD-89 · final review`; `tests:` the gate's counts with the date; no `hosting` or `live`.
+    Finish`; `next: FD-89 · final review`; `tests:` the gate's counts with the date; `hosting` and `live` as HANDOFF
+    has them, since the app is deployed (PM consult 71).
   - Then:
     - "Current state", in 10 lines;
     - "What's working", by milestone;
     - "What's next": FD-89, then the Needs-you items;
-    - "Needs you", kept from HANDOFF: a new GitHub repository, hosting and a domain (a Dokploy project with two
-      services), and a DeepInfra key;
+    - "Needs you", as HANDOFF has it then, the real domain first (PM consult 71);
     - "Follow-ups", the open ones;
     - "Last commit".
   - Under 25 KB. Closed items are moved by the orchestrator to `docs/handoff-archive.md`.
@@ -18869,8 +18909,10 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   4. `features/help` has no `dangerouslySetInnerHTML`, and every help article link is an app route or `https`;
   5. FD-85's pushes carry no patient name, number or text; the admin fan-out skips inactive admins and staff; the
      service worker caches no `/api/` or `/webhooks/` response;
-  6. in the compose files the mocks have no labels, no network but the internal one and loopback ports only, the app
-     publishes no port, `.env.example` is all blank, and the mocks' environment holds no app secret;
+  6. in the compose files the mocks have no labels and are never on `dokploy-network`: they sit on `revops-internal`
+     (internal) and `revops-tunnel` (the mocks alone, with no masquerade) for one loopback port; the app publishes no
+     port; every `.env.example` value is blank apart from `DATA_MODE` and `INSTALL_PROFILE`; and the mocks'
+     environment holds no app secret (FD-140's `deploy.test.ts` titles; PM consult 71);
   7. FD-86's blocker findings are closed or judged;
   8. `audit_log_action_at` (054) landed, and FD-100's owner list audit uses it;
   9. the `recordOutbound(` scan allows only `conversations/core.ts`, `gate/gate.ts`, `wa/inbound.ts` and
@@ -18885,7 +18927,10 @@ Cross-task facts found while writing the contracts above; each goes into the nam
       complaint, and carries no PHI and no practice or staff name;
   13. the owner cannot write hand-logged calls, and their note stays out of logs and audit;
   14. a model comparison sends nothing, and no key reaches the web;
-  15. FD-83's plants all go red, none on a setup failure.
+  15. FD-83's plants all go red, none on a setup failure;
+  16. the M5 and M6 plants gate closed at the third top-up (`.agents/M5/plants-report-top3.md`, GREEN), with
+      `content-consent-request-as-reply` caught on main's own `consent.test.ts` and a plant on `recordSpokenOptOut`'s
+      upsert; the fourth top-up's findings, from FD-88's squash, are closed or judged (PM consult 71).
   `recharts` is used by FD-79 and FD-80 now, so it stays; M5a's Q4 is the note above.
 - **FD-109** (PM consult 9, from FD-30's review phase 1: Q-a and an observation). Three questions, each decided with a
   test and a plant:

@@ -5,7 +5,7 @@ next: FD-102's and FD-83's review verdicts (at most 1 and 2 rounds); FD-84 Part 
 tests: server 3197 | 3 todo · flows 20 · web 979 (full gate 108, 2026-11-14 12:13)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://revops-app-27f2e4-91-107-180-92.traefik.me
-updated: 2026-11-14 12:14 +04
+updated: 2026-11-14 12:40 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -48,15 +48,15 @@ its review.
 - **Real-model budgets** (FD-36; the user ratified 120 for Part A and 250 for Part B): Part A has 51 left and Part B
   151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
   decide.
-- **In flight** (7 slots from 06:25, at most 6 building; the load gate and the gate lock stay): FD-87 Part 4 (from
-  12:00; 1 building) and PM consult 71 (FD-86's brief in parts, FD-88's, the plants gate; from 12:07): 2 of 7. **The
-  M5 and M6 plants run is done (12:04):** NOT GREEN only for one missed plant, `content-consent-request-as-reply`, a
-  test gap with a ready test (`.agents/M5/plants-report.md`: 566 of 574 caught at `36c3874`, 7 stale replaced and
-  caught, top-ups 78 of 78 and 199 of 199; 20 plants not re-run after `a1fda8f`); consult 71 rules the gate. Next:
-  FD-86 Part 1 at FD-82's squash (consult 71); FD-87's review brief at Part 4's hand-back. FD-148 is APPROVED and
-  waits for the plants run. **Stacked branches** (on an approved tip that main then squashed) take main by
-  `.agents/stack-merge.sh`: a plain merge conflicts on the squash. Every agent's heavy runs take the gate lock. The
-  orchestrator runs no local tests while a gate holds the lock.
+- **In flight** (7 slots from 06:25, at most 6 building; the load gate and the gate lock stay): FD-86 Part 1 (from
+  12:22) and FD-87 Part 4b (the weekend-start history fix, from 12:40) (2 building), PM consults 71 (FD-88's brief,
+  the plants gate) and 72 (FD-87's review brief, from 12:40): 4 of 7. **The M5 and M6 plants run is done (12:04):**
+  NOT GREEN only for one missed plant, `content-consent-request-as-reply`, a test gap with a ready test
+  (`.agents/M5/plants-report.md`); consult 71 rules the gate. Next: FD-87's review at Part 4b and consult 72;
+  FD-148's close at the plants gate; FD-86 Part 2 at Part 1's hand-back. FD-148 is APPROVED and waits for the plants
+  run. **Stacked branches** (on an approved tip that main then squashed) take main by `.agents/stack-merge.sh`: a
+  plain merge conflicts on the squash. Every agent's heavy runs take the gate lock. The orchestrator runs no local
+  tests while a gate holds the lock.
   - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
   - **FD-80** (M7, std) **done 11:37:** squashed as `c42ca0d` at full gate 106 (`7ccb92d`, 11:29-11:36: server 3181 |
     3 todo in 427, flows 20, web 881 in 119; main's tree equals the gated one). Minors: Follow-ups and PM consult
@@ -65,6 +65,11 @@ its review.
     3 todo in 428, flows 20, web 947 in 135; main's tree equals the gated one). The review's missed held-out p3
     closed by its ready test `d0514f0`, test-only. Minors: Follow-ups. Worktree removed. Its `/help` phone lines go
     in FD-82's close merge.
+  - **FD-86** (M7, std; `task/fd-86` in `fd-86` from main `e845d5f`; `.agents/FD-86/brief.md`, PM consult 71):
+    dark-mode audit and visual QA, three parts. **Part 1 from 12:22** (implementer · sonnet · high: the tools and the
+    first sweep; rig on 3986-5986) → `report-part1.md`. Parts 1-2 never touch `api.ts`, `App.tsx`, `Maintenance.tsx`,
+    `features/settings/`, `features/demo/`, `server/` or FD-87's stylesheets; Part 2 at Part 1's hand-back; Part 3 at
+    FD-87's squash. FD-87 Part 4 was told (ruling 71.1) to put its CSS in new stylesheets only.
   - **FD-87** (M7, std; `.agents/FD-87/brief.md`, PM consult 64, 07:08): demo reset, four parts. Dispatches at
     FD-84's squash, or at its approval stacked on its tip; Parts 1 (the clear) and 2 (the pause, on
     `task/fd-87-pause` in `fd-87-pause`, merged into `task/fd-87` before Part 3) run at once if two building slots
@@ -89,7 +94,14 @@ its review.
     Part 4 at consult 70's `part4-additions.md`. **Part 4 from 12:00** on `966c6c6` (`part4-additions.md`, PM consult
     70: the re-insert directly under the clear, `limits.days` with the whole-reset title at 28 days, the dialog
     always sending history, the growth-count check; the last part, with the full server suite; shots on 3987-5987) →
-    `report-part4.md`.
+    `report-part4.md`. **Part 4 done 12:39** (`14dfe1d`, `aa278fa`, `dfc8e8b`, `e88f6c2`, `91e275e`, `e328b3d`, 18
+    files +902/-10; full server suite 3236 | 3 todo in 432, web 964, flows 20; 29 shots; item D's growth counts
+    equal, no syncs added; CSS in `demo-data.css` and `maintenance.css`; `report-part4.md`). **It found a blocking
+    defect on main:** `demo/history/content.ts` L200-202 index an empty week's `open` list when the 91-day window
+    starts on a weekend (today), so the history throws `RangeError` on every boot and reset with history on.
+    **Orchestrator's ruling: Part 4b from 12:40** (guard both pushes with `open.length > 0`, a red-first
+    Saturday-start title, the full server suite) → `report-part4b.md`. **PM consult 72 from 12:40** writes the review
+    brief.
   - **FD-82** (M7, std) **done 12:14:** squashed as `870c1be` at full gate 108 (`9a0099c`, 12:06-12:13: server 3197 |
     3 todo in 429, flows 20, web 979 in 140; main's code tree equals the gated one). B1 closed by its ready test
     `5c22aa0`; the Reports article's KPIs section `e10b9d2`; the close merge added `phone.ts`'s `/help` lines and two
@@ -310,7 +322,7 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-104 | Patient lifecycle map | done | 2026-11-13 14:57 | 2026-11-13 16:06 |
 | FD-105 | Model comparison over a test suite | done | 2026-11-14 06:26 | 2026-11-14 09:13 |
 | FD-85 | Mobile polish: bottom bar, sheets, More, quick actions | done | 2026-11-14 07:03 | 2026-11-14 11:54 |
-| FD-86 | Dark-mode audit and visual QA | todo | | |
+| FD-86 | Dark-mode audit and visual QA | active | 2026-11-14 12:22 | |
 | FD-87 | Demo reset | active | 2026-11-14 08:52 | |
 | FD-88 | README, HANDOFF, ARCHITECTURE, deploy files for app + mocks | todo | | |
 | FD-89 | Final whole-branch security review | todo | | |
