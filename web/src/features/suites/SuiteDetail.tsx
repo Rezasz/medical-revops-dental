@@ -1,5 +1,5 @@
-import { LANGUAGE_CHOICES, SUITE_MAX_CASES, scenarioOfTurns, type LanguageCode, type PlaygroundTurn, type TestCase, type TestResultView, type TestRunView, type TestSuiteView, type TestTurn } from '@contracts';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Pencil, Play, Square, Trash2, X } from 'lucide-react';
+import { LANGUAGE_CHOICES, SUITE_MAX_CASES, scenarioOfTurns, type CompareView as CompareViewData, type LanguageCode, type PlaygroundTurn, type TestCase, type TestResultView, type TestRunView, type TestSuiteView, type TestTurn } from '@contracts';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, GitCompare, Pencil, Play, Square, Trash2, X } from 'lucide-react';
 import { Fragment, useEffect, useState } from 'react';
 import { errorMessage } from '../../lib/api';
 import { usePolling } from '../../lib/usePolling';
@@ -8,6 +8,8 @@ import { STEP_LABELS } from '../playground/labels';
 import { Trace } from '../playground/Trace';
 import { deleteSuite, fetchRun, fetchRuns, startRun, stopRun, updateSuite } from './api';
 import type { TestOptions } from './CaseEditor';
+import { CompareDialog } from './CompareDialog';
+import { CompareView } from './CompareView';
 import { errorText, failureText, runTime, type Names } from './model';
 import { PassRate } from './PassRate';
 
@@ -263,6 +265,9 @@ export function SuiteDetail({ suite, suites, cases, options, admin, onChanged }:
   const [selected, setSelected] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // FD-105: the dialog, and the comparison it started, which shows here until it is closed.
+  const [picking, setPicking] = useState(false);
+  const [comparison, setComparison] = useState<CompareViewData | null>(null);
   const running = suite.latest_run?.state === 'running';
   const elsewhere = suites.find((s) => s.id !== suite.id && s.latest_run?.state === 'running') ?? null;
 
@@ -275,6 +280,8 @@ export function SuiteDetail({ suite, suites, cases, options, admin, onChanged }:
     setSelected(null);
     setEditing(false);
     setNotice(null);
+    setPicking(false);
+    setComparison(null);
   }, [suite.id]);
 
   /** `gone`: the suite was deleted, so its runs are not read again (they would answer 404). */
@@ -323,6 +330,10 @@ export function SuiteDetail({ suite, suites, cases, options, admin, onChanged }:
                 Run suite
               </Button>
             )}
+            <Button variant="secondary" onClick={() => setPicking(true)} disabled={running || runReason !== null}>
+              <GitCompare size={14} aria-hidden />
+              Compare models
+            </Button>
             <button type="button" className="icon-btn" aria-label="Edit this suite" onClick={() => setEditing(true)} disabled={running}>
               <Pencil size={16} aria-hidden />
             </button>
@@ -362,8 +373,29 @@ export function SuiteDetail({ suite, suites, cases, options, admin, onChanged }:
           <h3 className="section-label">Pass rate per run</h3>
           {runs.error && <Notice tone="error">{runs.error}</Notice>}
           <PassRate runs={runs.data?.runs ?? []} selected={shownId} onSelect={setSelected} />
+          {comparison && (
+            <CompareView
+              key={comparison.id}
+              initial={comparison}
+              names={names}
+              renderTurns={(result, caseId) => <Turns result={result} names={names} patientName={cases.find((c) => c.id === caseId)?.patient?.name ?? null} />}
+              onClose={() => setComparison(null)}
+              onSettled={onChanged}
+            />
+          )}
           {detail.data && <Results run={detail.data.run} results={detail.data.results} cases={cases} names={names} />}
         </>
+      )}
+      {picking && (
+        <CompareDialog
+          suite={suite}
+          onClose={() => setPicking(false)}
+          onStarted={(view) => {
+            setPicking(false);
+            setComparison(view);
+            onChanged();
+          }}
+        />
       )}
     </section>
   );

@@ -138,6 +138,9 @@ export const ADMIN_ONLY: readonly ApiRoute[] = [
   'GET /api/integrations/:id/tools',
   'POST /api/integrations/:id/tools/sync',
   'PUT /api/integrations/:id/tools/:tool',
+  'GET /api/tests/models',
+  'POST /api/tests/suites/:id/compare',
+  'GET /api/tests/comparisons/:id',
 ];
 
 /** Routes that need a staff row (they were agent-only): staff of either role, never the owner. */

@@ -1,0 +1,142 @@
+/* The model comparison inside the suite view (FD-105). Colours come from the tokens in styles.css. The table reuses the
+   Tests page's .ts-table, which already stacks each row's cells below 768px, so a case shows A over B there. */
+
+.cv {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+.cv__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cv__top .section-label {
+  margin: 0;
+}
+
+.cv-heads {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 767.98px) {
+  .cv-heads {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.cv-side {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  min-width: 0;
+}
+.cv-side__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+}
+.cv-side__letter {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.cv-side__model {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+}
+.cv-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px 12px;
+  margin: 0;
+}
+.cv-figure dt {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.cv-figure dd {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 2px 0 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.cv-figure--better dd {
+  color: var(--success);
+}
+
+.cv-same {
+  margin: 0;
+  color: var(--danger);
+}
+
+/* A row where the two models disagree gets a bar at its start. */
+.cv-row--differs td:first-child {
+  box-shadow: inset 3px 0 0 var(--warning);
+}
+.cv-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.cv-cell__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.cv-cell__reply {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.cv-detail {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+@media (max-width: 767.98px) {
+  .cv-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.cv-detail__side {
+  min-width: 0;
+}
+.cv-detail__side .section-label {
+  margin: 0 0 6px;
+}
+
+/* Compare models joins Run suite, Edit and Delete in the suite's tools: on a phone they wrap instead of running off. */
+.ts-suite__tools {
+  flex-wrap: wrap;
+}

@@ -11,6 +11,8 @@ export interface ModelChoice {
   provider: LlmProvider;
   model: string;
 }
+/** A choice with the name the screens show (FD-105's comparison picks from these). */
+export type ModelOption = ModelChoice & { label: string };
 export type ModelChoices = Record<ModelTask, ModelChoice>;
 
 export interface ToolDef {

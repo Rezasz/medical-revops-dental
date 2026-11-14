@@ -16,6 +16,8 @@ import { tx } from '../db/core.js';
 import type { AppDeps } from '../deps.js';
 import { intParam, requireAdmin, requireUser, sendError } from '../http.js';
 import { getSession, listSessionMessages } from '../playground/sessions.js';
+import { modelChoiceSchema, modelChoices } from '../llm/models.js';
+import { CompareRefused, getComparison, startComparison } from './compare.js';
 import { setupFingerprint } from './fingerprint.js';
 import { RunRefused } from './runner.js';
 import {
@@ -53,6 +55,8 @@ const caseBody = z.strictObject({ session_id: z.number().int().positive(), title
 const caseUpdate = z.strictObject({ title, expect: expectSchema });
 const suiteBody = z.strictObject({ name: z.string().trim().min(1).max(80), lang: z.enum(LANGS).nullable() });
 // The 50-case limit is its own error (suite_full), so the list is bounded here only against an oversized body.
+// FD-105: the two models of a comparison, by name; a body with anything else is `invalid_input`.
+const compareBody = z.strictObject({ a: modelChoiceSchema, b: modelChoiceSchema });
 const suiteUpdate = suiteBody.extend({ case_ids: z.array(z.number().int().positive()).max(1000) });
 
 type IdParams = { Params: { id: string } };
@@ -240,6 +244,36 @@ export async function suiteRoutes(app: FastifyInstance, deps: AppDeps): Promise<
       if (err instanceof RunRefused) return sendError(reply, REFUSAL_STATUS[err.code], err.code);
       throw err;
     }
+  });
+
+  // ───── model comparison (admins, FD-105) ─────
+
+  app.get('/api/tests/models', admin, async () => ({ models: modelChoices(deps) }));
+
+  app.post<IdParams>('/api/tests/suites/:id/compare', admin, async (req, reply) => {
+    const body = compareBody.safeParse(req.body);
+    if (!body.success) {
+      const names = [...new Set(body.error.issues.map((i) => i.path.join('.') || 'body'))];
+      return sendError(reply, 400, 'invalid_input', `invalid: ${names.join(', ')}`);
+    }
+    const id = intParam(req.params.id);
+    try {
+      // Choices before the suite, as FD-105 orders them; an id that is no number names no suite.
+      if (id === null) throw new RunRefused('not_found');
+      const comparison = startComparison(deps, id, body.data.a, body.data.b, auditActorOf(req.user));
+      return reply.code(202).send({ comparison });
+    } catch (err) {
+      if (err instanceof CompareRefused) return sendError(reply, 400, err.code);
+      if (err instanceof RunRefused) return sendError(reply, REFUSAL_STATUS[err.code], err.code);
+      throw err;
+    }
+  });
+
+  app.get<IdParams>('/api/tests/comparisons/:id', admin, async (req, reply) => {
+    const id = intParam(req.params.id);
+    const comparison = id === null ? null : getComparison(db, id);
+    if (!comparison) return sendError(reply, 404, 'not_found');
+    return { comparison };
   });
 
   app.post<IdParams>('/api/tests/runs/:id/stop', admin, async (req, reply) => {

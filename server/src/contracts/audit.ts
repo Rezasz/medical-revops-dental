@@ -135,6 +135,7 @@ export const AUDIT_ACTIONS = {
   'integration.tool_block': ['tool'], // target integration:<id>; the contract's tool name (FD-83)
   'integration.models_check': ['task', 'status'], // target integration:<id> of the task's provider's enabled row, else settings:integration.models; ok | error (FD-83)
   'survey.settings': ['enabled'], // target settings:survey; the survey's new state, never the delay (FD-84)
+  'test_run.compare': ['suite'], // target test_suite:<id>; the comparison's suite id, never a model name (FD-105)
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

@@ -9,11 +9,11 @@
 // tokens and milliseconds only: never inputs, replies, titles, names or numbers.
 
 import { performance } from 'node:perf_hooks';
-import type { TurnSubject } from '../assistant/engine.js';
+import type { AssistantEngine, TurnSubject } from '../assistant/engine.js';
 import { getAssistantSettings, humanFirstName } from '../assistant/settings.js';
 import { offerIn } from '../assistant/trace.js';
 import { recordAudit, type AuditInput } from '../audit/index.js';
-import type { MessageRow, TestErrorCode, TestRunView, TestStopReason, TestTurn } from '../contracts.js';
+import type { MessageRow, ModelChoice, TestErrorCode, TestRunView, TestStopReason, TestTurn } from '../contracts.js';
 import { tx } from '../db/core.js';
 import type { AppDeps } from '../deps.js';
 import { nowIso } from '../lib/clock.js';
@@ -53,8 +53,22 @@ export class RunRefused extends Error {
 }
 
 export interface SuiteRunner {
-  /** Starts the suite's run in the background, or throws RunRefused. Records `test_run.start` with the run. */
-  start(suiteId: number, actor: AuditInput['actor']): TestRunView;
+  /**
+   * Starts the suite's run in the background, or throws RunRefused. Records `test_run.start` with the run. `o` is
+   * FD-105's model comparison: the caller builds the engine, so the runner imports none.
+   */
+  start(
+    suiteId: number,
+    actor: AuditInput['actor'],
+    o?: {
+      /** the run's model, recorded as `<provider>:<model>` and the fingerprint's model part */
+      model?: ModelChoice;
+      /** the dry runner for that model; default deps.assistant */
+      assistant?: Pick<AssistantEngine, 'runDry'>;
+      /** called once, after the run has settled and the runner is free, with its final row; a throw is logged */
+      onEnd?: (run: TestRunView) => void;
+    },
+  ): TestRunView;
   /** Stops the run at once; null when there is no such run. A run that is not running is returned as it is. */
   stop(runId: number, reason: 'staff' | 'shutdown'): TestRunView | null;
   /** Stops the running run, as `shutdown`. */
@@ -83,6 +97,8 @@ interface ActiveRun {
   running: Map<number, RunningCase>;
   tokens: number;
   stopped: TestStopReason | null;
+  /** a comparison's engine for this run; null: deps.assistant, read at each call */
+  assistant: Pick<AssistantEngine, 'runDry'> | null;
 }
 
 const classOf = (err: unknown): string => (err instanceof Error ? err.name : typeof err);
@@ -167,7 +183,7 @@ export function createSuiteRunner(deps: AppDeps, limits: Partial<RunLimits> = {}
         if (rc.settled) return;
         history.push(playerMessage(id, history.length + 1, { direction: 'in', body: input, at: nowIso() }));
         const subject: TurnSubject = { conversation, history: history.slice(-PLAYGROUND_HISTORY), input: [input], ...(offered ? { offered } : {}) };
-        const r = await deps.assistant.runDry(subject, { signal: rc.ctl.signal });
+        const r = await (a.assistant ?? deps.assistant).runDry(subject, { signal: rc.ctl.signal });
         if (rc.settled) return;
         const endedAt = nowIso();
         rc.turns.push({ input, reply: r.reply, outcome: r.outcome, steps: r.steps, tokens_in: r.tokens_in, tokens_out: r.tokens_out, latency_ms: r.latency_ms });
@@ -241,7 +257,7 @@ export function createSuiteRunner(deps: AppDeps, limits: Partial<RunLimits> = {}
   }
 
   return {
-    start(suiteId, actor) {
+    start(suiteId, actor, o) {
       const suite = getSuite(deps.db, suiteId);
       if (!suite) throw new RunRefused('not_found');
       const cases = suiteCases(deps.db, suiteId);
@@ -249,11 +265,12 @@ export function createSuiteRunner(deps: AppDeps, limits: Partial<RunLimits> = {}
       if (active !== null || runningRun(deps.db) !== null) throw new RunRefused('run_in_progress');
       if (runsStartedWithin(deps.db, HOUR_MS) >= STARTS_PER_HOUR) throw new RunRefused('too_many_runs');
       const run = tx(deps.db, () => {
-        const r = insertRun(deps.db, { suite_id: suiteId, model: runModel(deps.db), setup_fingerprint: setupFingerprint(deps.db), cases_total: cases.length });
+        const model = o?.model === undefined ? undefined : `${o.model.provider}:${o.model.model}`;
+        const r = insertRun(deps.db, { suite_id: suiteId, model: model ?? runModel(deps.db), setup_fingerprint: setupFingerprint(deps.db, model), cases_total: cases.length });
         recordAudit(deps.db, { actor, action: 'test_run.start', target: { kind: 'test_run', id: r.id }, detail: { suite: suiteId } });
         return r;
       });
-      const a: ActiveRun = { id: run.id, suiteId, cases, next: 0, running: new Map(), tokens: 0, stopped: null };
+      const a: ActiveRun = { id: run.id, suiteId, cases, next: 0, running: new Map(), tokens: 0, stopped: null, assistant: o?.assistant ?? null };
       active = a;
       deps.log.info({ run_id: run.id, suite_id: suiteId, cases: cases.length }, 'suite run started');
       const p: Promise<void> = execute(a)
@@ -261,6 +278,15 @@ export function createSuiteRunner(deps: AppDeps, limits: Partial<RunLimits> = {}
         .finally(() => {
           if (active === a) active = null;
           if (current === p) current = null;
+          // After the runner is free, so the hook may start the next run (FD-105's second model).
+          if (o?.onEnd) {
+            try {
+              const final = getRun(deps.db, a.id);
+              if (final) o.onEnd(final);
+            } catch (err) {
+              deps.log.error({ run_id: a.id, err_class: classOf(err) }, 'suite run end hook failed');
+            }
+          }
         });
       current = p;
       return run;

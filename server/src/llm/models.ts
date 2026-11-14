@@ -3,7 +3,7 @@
 // to the next one. Nothing here imports llm/index.ts or llm/keys.ts: they import this.
 
 import { z } from 'zod';
-import { MODEL_TASKS, type ChatModel, type LlmProvider, type ModelChoice, type ModelChoices, type ModelTask } from '../contracts.js';
+import { MODEL_TASKS, type ChatModel, type LlmProvider, type ModelChoice, type ModelChoices, type ModelOption, type ModelTask } from '../contracts.js';
 import { tx, type Db } from '../db/core.js';
 import type { AppDeps } from '../deps.js';
 import { PROVIDERS } from '../integrations/providers.js';
@@ -114,8 +114,6 @@ export function providerReady(db: Db, provider: LlmProvider): boolean {
       .get(provider) !== undefined
   );
 }
-
-export type ModelOption = ModelChoice & { label: string };
 
 const labelOf = (c: ModelChoice): string => `${PROVIDERS[c.provider]?.label ?? c.provider} · ${c.model}`;
 

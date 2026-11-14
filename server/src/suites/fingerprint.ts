@@ -40,7 +40,7 @@ function rawSetting(db: Db, key: string): unknown {
 }
 
 /** One entry per line: FD-39 adds `knowledge`. */
-export const SETUP_PARTS: Record<string, (db: Db) => unknown> = {
+export const SETUP_PARTS: Record<string, (db: Db, model?: string) => unknown> = {
   scenarios: (db) => listScenarios(db),
   assistant: (db) => {
     const { languages: _languages, ...rest } = getAssistantSettings(db);
@@ -49,7 +49,7 @@ export const SETUP_PARTS: Record<string, (db: Db) => unknown> = {
   guardrails: (db) => rawSetting(db, 'guardrails'),
   callback_hours: (db) => rawSetting(db, CALLBACK_HOURS_KEY),
   practice_profile: (db) => getPracticeProfile(db),
-  model: (db) => modelPart(db),
+  model: (db, model) => model ?? modelPart(db),
   knowledge: (db) => knowledgePart(db),
 };
 
@@ -65,8 +65,11 @@ function canonical(value: unknown): string {
   return JSON.stringify(value) ?? 'null';
 }
 
-/** Hex SHA-256 of the parts' canonical JSON. */
-export function setupFingerprint(db: Db): string {
-  const parts = Object.fromEntries(Object.entries(SETUP_PARTS).map(([k, read]) => [k, read(db)]));
+/**
+ * Hex SHA-256 of the parts' canonical JSON. `model` replaces the model part: a comparison's run (FD-105) passes its own
+ * `<provider>:<model>`, so it matches the current setup only when its model is the current one.
+ */
+export function setupFingerprint(db: Db, model?: string): string {
+  const parts = Object.fromEntries(Object.entries(SETUP_PARTS).map(([k, read]) => [k, read(db, model)]));
   return createHash('sha256').update(canonical(parts)).digest('hex');
 }

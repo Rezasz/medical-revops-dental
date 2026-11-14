@@ -10,6 +10,7 @@
 import type { GuardrailId } from '../assistant/guardrails/cards.js';
 import type { TurnOutcome, TurnStep } from './assistant.js';
 import type { IsoTime } from './common.js';
+import type { ModelChoice, ModelOption } from './llm.js';
 import type { PlaygroundChannel } from './playground.js';
 
 export type LanguageCode = 'en' | 'es' | 'fa';
@@ -104,6 +105,20 @@ export interface TestSuiteView {
   latest_run: TestRunView | null;
 }
 
+/** A comparison of two models over a suite (FD-105): run a on the first model, then run b on the second. */
+export interface CompareView {
+  id: number;
+  suite_id: number;
+  a: TestRunView;
+  /** null until a has ended passed or failed; stays null when a was stopped or interrupted */
+  b: TestRunView | null;
+  created_at: IsoTime;
+  /** `<provider>:<model>`, so a second run that never started is named */
+  model_b: string;
+  /** each case of the suite, in its order, with each run's result (null where a run has none) */
+  cases: { case_id: number; case_title: string; a: TestResultView | null; b: TestResultView | null }[];
+}
+
 export interface SuitesApi {
   'GET /api/tests/options': {
     res: { scenarios: { key: string; title: string }[]; cards: { id: GuardrailId; title: string }[]; actions: string[]; teams: { key: string; name: string }[] };
@@ -122,6 +137,11 @@ export interface SuitesApi {
   'POST /api/tests/suites/:id/runs': { params: { id: string }; res: { run: TestRunView } };
   'GET /api/tests/runs/:id': { params: { id: string }; res: { run: TestRunView; results: TestResultView[] } };
   'POST /api/tests/runs/:id/stop': { params: { id: string }; res: { run: TestRunView } };
+  /** The configured choices a comparison may pick from (FD-105), names only. */
+  'GET /api/tests/models': { res: { models: ModelOption[] } };
+  /** 202: run a goes on in the background and run b follows it */
+  'POST /api/tests/suites/:id/compare': { params: { id: string }; body: { a: ModelChoice; b: ModelChoice }; res: { comparison: CompareView } };
+  'GET /api/tests/comparisons/:id': { params: { id: string }; res: { comparison: CompareView } };
 }
 
 export const SUITES_ROUTES = [
@@ -138,6 +158,9 @@ export const SUITES_ROUTES = [
   'POST /api/tests/suites/:id/runs',
   'GET /api/tests/runs/:id',
   'POST /api/tests/runs/:id/stop',
+  'GET /api/tests/models',
+  'POST /api/tests/suites/:id/compare',
+  'GET /api/tests/comparisons/:id',
 ] as const satisfies readonly (keyof SuitesApi)[];
 
 /** A case holds at most this many patient messages. */

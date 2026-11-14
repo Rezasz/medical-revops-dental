@@ -130,6 +130,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'integration.tool_block': 'Blocked a connector tool',
   'integration.models_check': 'Checked an AI model',
   'survey.settings': 'Changed the satisfaction survey',
+  'test_run.compare': 'Compared two models',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */
