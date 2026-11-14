@@ -12,6 +12,7 @@ import { Engines } from './Engines';
 import { Exceptions } from './Exceptions';
 import { Greeting } from './Greeting';
 import { HuddleCard } from '../daily-reports/HuddleCard';
+import { InstallBanner } from './InstallBanner';
 import { MorningReports } from './MorningReports';
 import { needsClock, todayNotice } from './model';
 import { NeedsPerson } from './NeedsPerson';
@@ -70,6 +71,7 @@ export function TodayView({ t, now, error, refresh }: { t: TodayResponse; now: n
       <DemoTime demo={t.demo} now={t.now} onChanged={changed} />
       {error && <Notice tone="warn">Today could not refresh ({error}). Showing the last answer.</Notice>}
       <Greeting today={t} extra={<PauseButton outreach={t.outreach} onChanged={changed} />} />
+      <InstallBanner />
       <SinceYouLeft greeting={t.greeting} />
       <QuickActions />
       <DemoDataNote notice={todayNotice(t)} />

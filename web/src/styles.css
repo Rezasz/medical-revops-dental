@@ -1166,6 +1166,245 @@ body.drawer-open {
   color: var(--muted);
 }
 
+/* ───────── the phone's screens (FD-85): bottom bar, More, phone Settings, banners ─────────
+   The bar's own look. Where it sits relative to the page, the toasts and the sidebar is the layout under the bar's
+   media query, further down. */
+
+.bottom-bar {
+  position: fixed;
+  z-index: 38;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: stretch;
+  height: calc(64px + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+.bottom-bar__item {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.bottom-bar__item[aria-current='page'] {
+  color: var(--accent-text);
+}
+.bottom-bar__item[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 24px;
+  height: 3px;
+  transform: translateX(-50%);
+  border-radius: 0 0 3px 3px;
+  background: var(--accent);
+}
+.bottom-bar__icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.bottom-bar__badge {
+  position: absolute;
+  top: -7px;
+  left: calc(100% - 9px);
+  border-color: transparent;
+  background: var(--danger);
+  color: var(--on-accent);
+}
+/* The assistant: a 56px accent circle raised out of the bar, its label under it. */
+.bottom-bar__item--centre {
+  justify-content: flex-end;
+  padding-bottom: 6px;
+}
+.bottom-bar__item--centre .bottom-bar__icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--brand-gradient);
+  color: var(--on-accent);
+  box-shadow: var(--shadow);
+}
+.bottom-bar__item--centre[aria-current='page']::before {
+  display: none;
+}
+.bottom-bar__item--centre[aria-current='page'] .bottom-bar__icon {
+  box-shadow: 0 0 0 3px var(--accent-50);
+}
+
+.offline-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: var(--warning-50);
+  border-bottom: 1px solid var(--border);
+  color: var(--warning);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.offline-banner svg {
+  flex: none;
+}
+
+/* Phone Today puts it right under the header (the header's order is 1, and this follows it in the page). */
+.install-banner {
+  order: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 12px 14px;
+  background: var(--accent-50);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+}
+.install-banner__text {
+  flex: 1 1 180px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.install-banner__actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.install-banner .btn {
+  min-height: 44px;
+}
+
+.today-quick__label,
+.today-quick__sub {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.today-quick__sub {
+  font-weight: 400;
+}
+
+.more {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.more__section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.more__list,
+.pset-list,
+.pset-profile {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.more__list,
+.pset-list {
+  overflow: hidden;
+}
+.more__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 14px;
+  border-top: 1px solid var(--border);
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.more__row:first-child {
+  border-top: 0;
+}
+.more__row svg {
+  flex: none;
+  color: var(--muted);
+}
+.more__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.more__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.more__count {
+  min-width: 24px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-50);
+  color: var(--accent-text);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+}
+.more__note {
+  margin: 4px 4px 0;
+}
+.more .btn,
+.pset .btn {
+  min-height: 44px;
+}
+
+.pset-profile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+}
+.pset-profile__text,
+.pset-row__text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pset-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 14px;
+  border-top: 1px solid var(--border);
+}
+.pset-row:first-child {
+  border-top: 0;
+}
+.pset-row__text {
+  flex: 1;
+}
+.pset-row .toggle {
+  min-height: 44px;
+}
+
 .toast {
   position: fixed;
   z-index: 30;
@@ -1223,6 +1462,48 @@ body.drawer-open {
 @media (min-width: 760px) {
   .page {
     padding-top: 24px;
+  }
+}
+
+/* ───────── the bar, by width (FD-85) ─────────
+   Below 768px the bottom bar is the one "Main" nav: the sidebar, its backdrop and the menu button go. From 768px the bar
+   goes (BottomBar also draws nothing there) and the drawer, 768-1023px, works as it always did. The 64px is the bar's own
+   height; the safe-area inset is added to each place that clears it, as the bar adds it to itself. */
+
+@media (min-width: 768px) {
+  .bottom-bar {
+    display: none;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .sidebar,
+  .drawer-backdrop,
+  .topbar__menu {
+    display: none;
+  }
+  /* The page keeps the bar's slot while the shell has one (`shell--bar`, set by the Shell on pages with a bar). */
+  .shell--bar .page {
+    padding-bottom: calc(64px + 24px + env(safe-area-inset-bottom));
+  }
+  /* The inbox is as tall as the window under the top bar, so it gives the bar its height back. */
+  .shell--bar .inbox {
+    height: calc(100dvh - var(--topbar-h) - env(safe-area-inset-top) - 64px - env(safe-area-inset-bottom));
+  }
+  /* The Knowledge header holds the assistant's tab row, 529px wide: it shrinks to the phone and the row scrolls inside itself. */
+  .kn-head__side {
+    min-width: 0;
+    max-width: 100%;
+  }
+  /* Bottom-fixed elements sit above the bar: the toast, and staff's add button (and over the toast when both show). */
+  .shell--bar .toast {
+    bottom: calc(64px + 16px + env(safe-area-inset-bottom));
+  }
+  .shell--bar .fab {
+    bottom: calc(64px + 16px + env(safe-area-inset-bottom));
+  }
+  body:has(.toast) .shell--bar .fab {
+    bottom: calc(152px + env(safe-area-inset-bottom));
   }
 }
 

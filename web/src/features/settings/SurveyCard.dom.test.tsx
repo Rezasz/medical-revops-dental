@@ -32,6 +32,8 @@ let sent: Sent[] = [];
 let answer: (req: Sent) => Response;
 
 beforeEach(() => {
+  // Below 768px /settings is phone Settings (FD-85); this file reads the desktop page, so no width query matches.
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {} }));
   sent = [];
   user = { kind: 'owner' };
   answer = (req) => {

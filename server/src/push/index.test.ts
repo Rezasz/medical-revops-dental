@@ -73,6 +73,37 @@ describe('notifier', () => {
     expect(t.sends).toHaveLength(1);
   });
 
+  it('an admin push reaches the owner and each active staff admin, not staff or inactive admins', async () => {
+    const deps = setup();
+    const boss = seedAgent(deps.db, { role: 'admin' });
+    const spare = seedAgent(deps.db, { role: 'admin' });
+    const gone = seedAgent(deps.db, { role: 'admin', active: false });
+    const desk = seedAgent(deps.db, { role: 'staff' });
+    device(deps.db, { role: 'admin' }, 'https://fcm.googleapis.com/fcm/send/owner');
+    device(deps.db, { role: 'agent', agent_id: boss.id }, 'https://fcm.googleapis.com/fcm/send/boss-1');
+    device(deps.db, { role: 'agent', agent_id: boss.id }, 'https://web.push.apple.com/boss-2');
+    device(deps.db, { role: 'agent', agent_id: spare.id }, 'https://fcm.googleapis.com/fcm/send/spare');
+    device(deps.db, { role: 'agent', agent_id: gone.id }, 'https://fcm.googleapis.com/fcm/send/gone');
+    device(deps.db, { role: 'agent', agent_id: desk.id }, 'https://fcm.googleapis.com/fcm/send/desk');
+    // One conversation nobody holds, one `boss` holds: the owner's count is 1, boss's is 2, spare's is 1.
+    recordInbound(deps.db, { channel: 'sms', address: '+16025550121', body: 'hello', provider_message_id: 'adm-1' });
+    const held = recordInbound(deps.db, { channel: 'sms', address: '+16025550122', body: 'hello', provider_message_id: 'adm-2' }).conversation;
+    updateConversation(deps.db, held.id, { assignee_id: boss.id }, { kind: 'staff', id: boss.id });
+    const t = recorder();
+    const sent = await createNotifier(deps, t).notify({ role: 'admin' }, MSG);
+    expect(sent).toBe(4);
+    expect(t.sends.map((s) => [s.sub.endpoint, (JSON.parse(s.payload) as { badge: number }).badge])).toEqual([
+      ['https://fcm.googleapis.com/fcm/send/owner', 1],
+      ['https://fcm.googleapis.com/fcm/send/boss-1', 2],
+      ['https://web.push.apple.com/boss-2', 2],
+      ['https://fcm.googleapis.com/fcm/send/spare', 1],
+    ]);
+    // A staff push still reaches that one person's devices only.
+    const alone = recorder();
+    expect(await createNotifier(deps, alone).notify({ role: 'agent', agent_id: desk.id }, MSG)).toBe(1);
+    expect(alone.sends.map((s) => s.sub.endpoint)).toEqual(['https://fcm.googleapis.com/fcm/send/desk']);
+  });
+
   it('a gone subscription (404/410) is deleted; a server error keeps it; the log has the host only', async () => {
     const cap = captureLogger();
     const deps = setup(cap.log);

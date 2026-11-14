@@ -2,6 +2,7 @@ import type { ApiResponse } from '../../lib/api';
 import type { CaseExpectations } from '@contracts';
 import type { ReactNode } from 'react';
 import { Field, Toggle } from '../../ui';
+import { DeskOnly } from '../../ui/DeskOnly';
 import { TITLE_MAX } from '@contracts';
 
 export type TestOptions = ApiResponse<'GET /api/tests/options'>;
@@ -74,23 +75,25 @@ export function CaseEditor({ title, expect, options, onChange, afterTitle }: {
   const actions = options?.actions ?? [];
   const set = (next: CaseExpectations) => onChange(title, next);
   return (
-    <div className="ts-editor">
-      <Field label="Title" value={title} maxLength={TITLE_MAX} onChange={(v) => onChange(v, expect)} />
-      {afterTitle}
-      <div className="ts-editor__grid">
-        <Choice label="Scenario" none="None matched" value={toValue(expect.scenario)} options={scenarios} onChange={(v) => set(withField(expect, 'scenario', fromValue(v)))} />
-        <Choice
-          label="Guardrail"
-          none="None fired"
-          value={toValue(expect.guardrail)}
-          options={cards}
-          onChange={(v) => set(withField(expect, 'guardrail', fromValue(v) as CaseExpectations['guardrail']))}
-        />
+    <DeskOnly what="the test-case editor">
+      <div className="ts-editor">
+        <Field label="Title" value={title} maxLength={TITLE_MAX} onChange={(v) => onChange(v, expect)} />
+        {afterTitle}
+        <div className="ts-editor__grid">
+          <Choice label="Scenario" none="None matched" value={toValue(expect.scenario)} options={scenarios} onChange={(v) => set(withField(expect, 'scenario', fromValue(v)))} />
+          <Choice
+            label="Guardrail"
+            none="None fired"
+            value={toValue(expect.guardrail)}
+            options={cards}
+            onChange={(v) => set(withField(expect, 'guardrail', fromValue(v) as CaseExpectations['guardrail']))}
+          />
+        </div>
+        <ActionPicks label="Actions that must run" picked={expect.actions_called ?? []} actions={actions} onChange={(names) => set(withField(expect, 'actions_called', names))} />
+        <ActionPicks label="Actions that must not run" picked={expect.actions_not_called ?? []} actions={actions} onChange={(names) => set(withField(expect, 'actions_not_called', names))} />
+        <Choice label="Handoff team" none="No handoff" value={toValue(expect.handoff_team)} options={teams} onChange={(v) => set(withField(expect, 'handoff_team', fromValue(v)))} />
+        <Toggle label="No amount in any reply" checked={expect.no_amount ?? true} onChange={(on) => set({ ...expect, no_amount: on })} />
       </div>
-      <ActionPicks label="Actions that must run" picked={expect.actions_called ?? []} actions={actions} onChange={(names) => set(withField(expect, 'actions_called', names))} />
-      <ActionPicks label="Actions that must not run" picked={expect.actions_not_called ?? []} actions={actions} onChange={(names) => set(withField(expect, 'actions_not_called', names))} />
-      <Choice label="Handoff team" none="No handoff" value={toValue(expect.handoff_team)} options={teams} onChange={(v) => set(withField(expect, 'handoff_team', fromValue(v)))} />
-      <Toggle label="No amount in any reply" checked={expect.no_amount ?? true} onChange={(on) => set({ ...expect, no_amount: on })} />
-    </div>
+    </DeskOnly>
   );
 }

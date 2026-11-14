@@ -23,3 +23,6 @@ export function useMediaQuery(query: string): boolean {
     () => false,
   );
 }
+
+/** Below this width the bottom bar replaces the sidebar and the drawer; styles.css uses the same width. */
+export const BAR_QUERY = '(max-width: 767.98px)';

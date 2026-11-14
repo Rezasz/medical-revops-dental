@@ -4,13 +4,18 @@ import { createPortal } from 'react-dom';
 import { AskPalette, openAskPalette } from '../features/ask/AskPalette';
 import { SetupProgressCard } from '../features/setup/SidebarCard';
 import { initials } from '../lib/format';
-import { SIDEBAR_QUERY, useMediaQuery } from '../lib/useMediaQuery';
+import { BAR_QUERY, SIDEBAR_QUERY, useMediaQuery } from '../lib/useMediaQuery';
+import { DeskOnly } from '../ui/DeskOnly';
 import { activeNavPath } from './activeNav';
 import { PRACTICE_NAME, PRODUCT_NAME } from './brand';
 import { BrandMark } from './BrandMark';
+import { BottomBar } from './BottomBar';
 import { drawerAfterWidthChange } from './drawer';
 import { navFor, type NavRole } from './nav';
+import { OfflineBanner } from './OfflineBanner';
+import { barVisible, DESK_ONLY_WHAT, PHONE_TREATMENT } from './phone';
 import { Link, navigate, usePathname } from './router';
+import type { RouteDef } from './routes';
 import { useTheme } from './theme';
 
 // The kit's wordmark: "Medical" in the text colour, "RevOps" in the accent. The space stays with the first word.
@@ -40,7 +45,7 @@ export interface ShellUser {
   role: NavRole;
 }
 
-export function Shell({ title, back, actions, user, badges, children }: {
+export function Shell({ title, back, actions, user, badges, route, children }: {
   title: string;
   /** path for the back arrow; omitted on top-level pages */
   back?: string;
@@ -48,6 +53,8 @@ export function Shell({ title, back, actions, user, badges, children }: {
   user: ShellUser;
   /** counts for items that declare a `badge` (GET /api/badge feeds `inbox`) */
   badges: { inbox: number };
+  /** the matched route: its phone treatment picks the bar and the desk-only note */
+  route?: RouteDef | null;
   children: ReactNode;
 }) {
   const path = usePathname();
@@ -101,8 +108,14 @@ export function Shell({ title, back, actions, user, badges, children }: {
 
   const groups = navFor(user.role);
   const activePath = activeNavPath(path, groups.flatMap((g) => g.items));
+  const phone = useMediaQuery(BAR_QUERY);
+  // The page keeps the bar's slot on every page that has a bar, even while a sheet or the keyboard hides it, so the
+  // layout does not jump under them.
+  const barSlot = phone && barVisible({ route: route ?? null, sheetOpen: false, typing: false });
+  const pattern = route?.pattern;
+  const body = pattern && PHONE_TREATMENT[pattern] === 'desk_only' ? <DeskOnly what={DESK_ONLY_WHAT[pattern] ?? 'this page'}>{children}</DeskOnly> : children;
   return (
-    <div className="shell">
+    <div className={`shell${barSlot ? ' shell--bar' : ''}`}>
       <header className="topbar" inert={open}>
         <div className="topbar__row">
           <button ref={menuRef} className="topbar__menu" aria-label="Open menu" aria-expanded={open} aria-controls="sidebar" onClick={() => setOpened(true)}>
@@ -124,9 +137,10 @@ export function Shell({ title, back, actions, user, badges, children }: {
         </div>
         <div className="topbar__extra" ref={setSlot} />
       </header>
+      <OfflineBanner />
       <TopbarSlot.Provider value={slot}>
         <main className="page" inert={open}>
-          {children}
+          {body}
         </main>
       </TopbarSlot.Provider>
       {open && <button className="drawer-backdrop" aria-label="Close menu" tabIndex={-1} onClick={() => close(true)} />}
@@ -183,6 +197,7 @@ export function Shell({ title, back, actions, user, badges, children }: {
           </button>
         </div>
       </aside>
+      <BottomBar route={route ?? null} badges={badges} />
       <AskPalette role={user.role} />
     </div>
   );

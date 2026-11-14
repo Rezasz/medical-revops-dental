@@ -70,7 +70,7 @@ export function GreetingsForm({ saved, admin, onSaved }: { saved: AssistantSetti
   };
 
   return (
-    <SetupSection id="greetings" step="02" title="What it says first" sub="Greetings that say it is a virtual assistant, and what it says when you are closed.">
+    <SetupSection id="greetings" step="02" title="What it says first" sub="Greetings that say it is a virtual assistant, and what it says when you are closed." what="the greetings">
       {FIELDS.map((k) => (
         <div key={k} className="su-greeting">
           <Field

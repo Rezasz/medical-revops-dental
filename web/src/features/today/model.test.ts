@@ -284,8 +284,8 @@ describe('today model, FD-58', () => {
     const approve = QUICK_ACTIONS.find((a) => a.key === 'approve_content');
     expect(approve).toMatchObject({ label: 'Approve content', to: '/content?status=in_review', disabled: null });
     const reviews = QUICK_ACTIONS.find((a) => a.key === 'reply_reviews');
-    expect(reviews).toEqual({ key: 'reply_reviews', label: 'Reply to reviews', to: '/reputation?filter=needs_reply', disabled: null });
-    expect(QUICK_ACTIONS.find((a) => a.key === 'ask_assistant')).toEqual({ key: 'ask_assistant', label: 'Ask the assistant', to: '/assistant', disabled: null });
+    expect(reviews).toEqual({ key: 'reply_reviews', label: 'Reply to reviews', sub: 'Answer what came in', to: '/reputation?filter=needs_reply', disabled: null });
+    expect(QUICK_ACTIONS.find((a) => a.key === 'ask_assistant')).toEqual({ key: 'ask_assistant', label: 'Ask the assistant', sub: 'Anything about today', to: '/assistant', disabled: null });
   });
 });
 

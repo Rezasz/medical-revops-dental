@@ -129,7 +129,7 @@ export function PracticeForm({ saved, admin, now, onSaved }: { saved: PracticePr
   };
 
   return (
-    <SetupSection id="practice" step="04" title="Your practice" sub="Contact details patients and the assistant quote, and when you are open.">
+    <SetupSection id="practice" step="04" title="Your practice" sub="Contact details patients and the assistant quote, and when you are open." what="the practice details">
       <Field label="Practice name" {...text('name')} error={errors.name} />
       <div className="su-grid">
         <Field label="Phone" {...text('phone')} type="tel" inputMode="tel" hint="US number, like (602) 555-0100" error={errors.phone} />

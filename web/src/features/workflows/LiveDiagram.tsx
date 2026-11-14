@@ -1,8 +1,8 @@
 import type { AudienceInfo, CadenceSettings, PatternLive, WorkflowDetail } from '@contracts';
 import { Bot, ClipboardList, Mail, MessageSquare, Phone, ShieldCheck, User, Users, type LucideIcon } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
-import { useMediaQuery } from '../../lib/useMediaQuery';
-import { buildCadenceFlow, diagramLabel, MIN_DIAGRAM_WIDTH } from './cadenceFlow';
+import { BAR_QUERY, useMediaQuery } from '../../lib/useMediaQuery';
+import { buildCadenceFlow, diagramLabel, MIN_DIAGRAM_WIDTH, MIN_PHONE_DIAGRAM_WIDTH } from './cadenceFlow';
 import { cadenceLive, useLive } from './context';
 import { FlowSvg } from './diagram/FlowDiagram';
 import { drawerInfo, nodeStamp, WORDS } from './model';
@@ -27,17 +27,19 @@ const stepIcon = (step: CadenceSettings['steps'][number]): LucideIcon => {
 
 /**
  * The box a cadence diagram is drawn in (FD-45 review m3, ruled by the PM): the SVG never draws below the scale where
- * its label text is 9 px. A box narrower than that scrolls sideways inside itself, so the page never does; it takes
- * focus so the keyboard can scroll it.
+ * its label text is 9 px, and below 768 px not below the scale where the chips and sub lines are (FD-85). A box narrower
+ * than that scrolls sideways inside itself, so the page never does; it takes focus so the keyboard can scroll it.
  */
 export function DiagramBox({ children, className = '' }: { children: ReactNode; className?: string }) {
+  const phone = useMediaQuery(BAR_QUERY);
+  const min = phone ? MIN_PHONE_DIAGRAM_WIDTH : MIN_DIAGRAM_WIDTH;
   return (
     <div
       className={`flow-scroll ${className}`.trim()}
       role="region"
       aria-label="Diagram, scroll sideways"
       tabIndex={0}
-      style={{ '--flow-min': `${MIN_DIAGRAM_WIDTH}px` } as React.CSSProperties}
+      style={{ '--flow-min': `${min}px` } as React.CSSProperties}
     >
       {children}
     </div>

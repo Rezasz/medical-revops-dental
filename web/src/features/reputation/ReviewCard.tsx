@@ -284,7 +284,7 @@ export function ReviewCard({
       )}
       {review.follow_up_id !== null && (
         <Link className="repu-card__follow" to={`/inbox/${review.follow_up_id}`}>
-          Private follow-up open
+          View private follow-up
         </Link>
       )}
       {review.reply !== null ? (

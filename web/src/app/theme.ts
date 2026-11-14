@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 export type Theme = 'light' | 'dark';
+export type ThemeChoice = Theme | 'system';
 
 const KEY = 'revops.theme';
 const DARK_QUERY = '(prefers-color-scheme: dark)';
@@ -29,6 +30,16 @@ export function themeFromStorageEvent(e: { key: string | null; newValue: string 
   return resolveTheme(e.key === null ? null : e.newValue, prefersDark);
 }
 
+/** "System" is no stored choice at all: the key is removed, and the device decides. */
+export function storeThemeChoice(choice: ThemeChoice): void {
+  if (choice !== 'system') return storeTheme(choice);
+  try {
+    window.localStorage.removeItem(KEY);
+  } catch {
+    // Nothing was stored that this page could not also fail to read.
+  }
+}
+
 export function storeTheme(theme: Theme): void {
   try {
     window.localStorage.setItem(KEY, theme);
@@ -37,9 +48,17 @@ export function storeTheme(theme: Theme): void {
   }
 }
 
-/** The active theme and a switch for it; the switch stores the choice and sets `data-theme` on <html>. */
-export function useTheme(): { theme: Theme; toggle: () => void } {
+function choiceOf(stored: string | null): ThemeChoice {
+  return stored === 'light' || stored === 'dark' ? stored : 'system';
+}
+
+/**
+ * The active theme, a switch for it, and the choice behind it (`system` when none is stored). The switch and the setter
+ * store the choice and set `data-theme` on <html>; `system` removes both, so the device decides.
+ */
+export function useTheme(): { theme: Theme; toggle: () => void; choice: ThemeChoice; setChoice: (c: ThemeChoice) => void } {
   const [theme, setTheme] = useState<Theme>(() => resolveTheme(readStoredTheme(), window.matchMedia(DARK_QUERY).matches));
+  const [choice, setChoiceState] = useState<ThemeChoice>(() => choiceOf(readStoredTheme()));
 
   // With no stored choice the page follows the system, including while it is open.
   useEffect(() => {
@@ -62,18 +81,26 @@ export function useTheme(): { theme: Theme; toggle: () => void } {
       const stored = readStoredTheme();
       if (stored === 'light' || stored === 'dark') document.documentElement.dataset.theme = next;
       else delete document.documentElement.dataset.theme;
+      setChoiceState(choiceOf(stored));
       setTheme(next);
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  const toggle = useCallback(() => {
-    const next: Theme = theme === 'dark' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = next;
-    storeTheme(next);
-    setTheme(next);
-  }, [theme]);
+  const setChoice = useCallback((next: ThemeChoice) => {
+    storeThemeChoice(next);
+    if (next === 'system') {
+      delete document.documentElement.dataset.theme;
+      setTheme(resolveTheme(null, window.matchMedia(DARK_QUERY).matches));
+    } else {
+      document.documentElement.dataset.theme = next;
+      setTheme(next);
+    }
+    setChoiceState(next);
+  }, []);
 
-  return { theme, toggle };
+  const toggle = useCallback(() => setChoice(theme === 'dark' ? 'light' : 'dark'), [setChoice, theme]);
+
+  return { theme, toggle, choice, setChoice };
 }

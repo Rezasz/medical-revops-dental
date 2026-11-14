@@ -3,11 +3,15 @@ import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { ApiError, errorMessage } from '../../lib/api';
 import { Button, Field, Notice } from '../../ui';
+import { DeskOnly } from '../../ui/DeskOnly';
 import { savePersona } from './api';
 import { moveItem, personaErrors, refusalFor, serverFieldErrors } from './model';
 
-/** One step card of the page (design 23): the step number and what it is for on the left, its fields on the right. */
-export function SetupSection({ id, step, title, sub, children }: { id: string; step: string; title: string; sub: string; children: ReactNode }) {
+/**
+ * One step card of the page (design 23): the step number and what it is for on the left, its fields on the right. Below
+ * 768px the fields are replaced by a note ("Edit {what} on a computer"); the card, its heading and its anchor stay.
+ */
+export function SetupSection({ id, step, title, sub, what, children }: { id: string; step: string; title: string; sub: string; what: string; children: ReactNode }) {
   return (
     <section id={id} className="card su-section" aria-labelledby={`${id}-title`}>
       <div className="su-section__lead">
@@ -17,7 +21,9 @@ export function SetupSection({ id, step, title, sub, children }: { id: string; s
         </h2>
         <p className="su-section__sub">{sub}</p>
       </div>
-      <div className="su-section__body">{children}</div>
+      <div className="su-section__body">
+        <DeskOnly what={what}>{children}</DeskOnly>
+      </div>
     </section>
   );
 }
@@ -103,7 +109,7 @@ export function PersonaForm({ saved, admin, onSaved }: { saved: AssistantSetting
   const setGuideline = (i: number, value: string): void => change({ ...draft, guidelines: draft.guidelines.map((g, j) => (j === i ? value : g)) });
 
   return (
-    <SetupSection id="who" step="01" title="Who it is" sub="The name patients see, what it does, and the person they can ask for.">
+    <SetupSection id="who" step="01" title="Who it is" sub="The name patients see, what it does, and the person they can ask for." what="the persona form">
       <Field label="Name" value={draft.name} onChange={(v) => change({ ...draft, name: v })} error={errors.name} disabled={!admin} />
       <Field label="Job" hint="One line patients and staff will see" value={draft.job} onChange={(v) => change({ ...draft, job: v })} error={errors.job} disabled={!admin} />
       <Field

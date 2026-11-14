@@ -314,7 +314,7 @@
   padding-right: 0;
 }
 
-/* ───────── the sheet (ui/Sheet.tsx): a bottom sheet, a centred dialog from 1100px ───────── */
+/* ───────── the sheet (ui/Sheet.tsx): a bottom sheet, a centred dialog from 768px ───────── */
 
 body.sheet-open {
   overflow: hidden;
@@ -338,7 +338,7 @@ body.sheet-open {
 .sheet {
   position: relative;
   width: 100%;
-  max-height: 85dvh;
+  max-height: calc(100dvh - 48px);
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -350,12 +350,19 @@ body.sheet-open {
   animation: sheet-in 0.2s ease-out;
 }
 .sheet__grab {
+  position: relative;
   flex: none;
-  width: 40px;
+  width: 36px;
   height: 4px;
   margin: 8px auto 0;
   border-radius: 2px;
   background: var(--border);
+}
+/* The handle is 4px tall, but a thumb needs more to land on. */
+.sheet__grab::before {
+  content: '';
+  position: absolute;
+  inset: -12px -32px;
 }
 .sheet__head {
   flex: none;
@@ -390,7 +397,15 @@ body.sheet-open {
   }
 }
 
-@media (min-width: 1100px) {
+@media (max-width: 767.98px) {
+  /* The swipe (ui/Sheet.tsx) takes the pointer, so the page does not scroll under a drag on the handle or the header. */
+  .sheet__grab,
+  .sheet__head {
+    touch-action: none;
+  }
+}
+
+@media (min-width: 768px) {
   .sheet-layer {
     align-items: center;
   }
@@ -408,7 +423,9 @@ body.sheet-open {
   .sheet__body {
     padding-bottom: 20px;
   }
+}
 
+@media (min-width: 1100px) {
   .patients-desk--open {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 360px;

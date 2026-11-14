@@ -83,6 +83,19 @@ export function badgeCount(db: Db, staffId: number | null): number {
   return counts.mine + counts.unassigned;
 }
 
+/**
+ * The devices a push goes to, grouped by the person whose badge they show (`staffId` null for the owner). An `admin`
+ * push reaches the owner's devices and every active staff admin's (FD-6's Q1); an `agent` push, that one person's.
+ */
+function devicesOf(db: Db, to: PushRecipient): { staffId: number | null; subs: PushSubscriptionRow[] }[] {
+  if (to.role === 'agent') return [{ staffId: to.agent_id, subs: listPushSubscriptions(db, to) }];
+  const admins = db.prepare("SELECT id FROM agents WHERE role = 'admin' AND active = 1 ORDER BY id").pluck().all() as number[];
+  return [
+    { staffId: null, subs: listPushSubscriptions(db, to) },
+    ...admins.map((id) => ({ staffId: id, subs: listPushSubscriptions(db, { role: 'agent', agent_id: id }) })),
+  ];
+}
+
 export function createNotifier(deps: AppDeps, transport: PushTransport = webPushTransport): Notifier {
   // VAPID subject must be https: or mailto:; a local http PUBLIC_URL falls back to a placeholder address.
   const subject = () => (deps.env.PUBLIC_URL.startsWith('https://') ? deps.env.PUBLIC_URL : 'mailto:noreply@example.com');
@@ -91,24 +104,28 @@ export function createNotifier(deps: AppDeps, transport: PushTransport = webPush
     async notify(to: PushRecipient, msg: PushMessage): Promise<number> {
       try {
         if (to.role === 'agent' && !getAgent(deps.db, to.agent_id)?.active) return 0;
-        const subs = listPushSubscriptions(deps.db, to);
-        if (subs.length === 0) return 0;
-        const payload = JSON.stringify({ ...msg, body: msg.body.slice(0, BODY_MAX), badge: badgeCount(deps.db, to.role === 'agent' ? to.agent_id : null) });
+        const groups = devicesOf(deps.db, to);
+        if (groups.every((g) => g.subs.length === 0)) return 0;
         const vapid = { ...vapidKeys(deps.db), subject: subject() };
         let sent = 0;
-        for (const sub of subs) {
-          if (!allowedEndpoint(sub.endpoint)) {
-            dropPushEndpoint(deps.db, sub.endpoint);
-            continue;
-          }
-          try {
-            await transport({ sub, payload, vapid });
-            sent += 1;
-          } catch (err) {
-            const status = statusOf(err);
-            // 404/410: the browser unsubscribed or the subscription expired; it will never work again.
-            if (status === 404 || status === 410) dropPushEndpoint(deps.db, sub.endpoint);
-            deps.log.warn({ host: hostOf(sub.endpoint), status, err: err instanceof Error ? err.name : 'error' }, 'push not delivered');
+        for (const { staffId, subs } of groups) {
+          if (subs.length === 0) continue;
+          // Each person's own count: an admin push is one message to several people.
+          const payload = JSON.stringify({ ...msg, body: msg.body.slice(0, BODY_MAX), badge: badgeCount(deps.db, staffId) });
+          for (const sub of subs) {
+            if (!allowedEndpoint(sub.endpoint)) {
+              dropPushEndpoint(deps.db, sub.endpoint);
+              continue;
+            }
+            try {
+              await transport({ sub, payload, vapid });
+              sent += 1;
+            } catch (err) {
+              const status = statusOf(err);
+              // 404/410: the browser unsubscribed or the subscription expired; it will never work again.
+              if (status === 404 || status === 410) dropPushEndpoint(deps.db, sub.endpoint);
+              deps.log.warn({ host: hostOf(sub.endpoint), status, err: err instanceof Error ? err.name : 'error' }, 'push not delivered');
+            }
           }
         }
         return sent;

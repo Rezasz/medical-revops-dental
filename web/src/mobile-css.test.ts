@@ -1,13 +1,13 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DESK_SPLIT_QUERY, SIDEBAR_QUERY } from './lib/useMediaQuery';
+import { BAR_QUERY, DESK_SPLIT_QUERY, SIDEBAR_QUERY } from './lib/useMediaQuery';
 
 const css = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8');
 
 /** Declarations of the first rule whose selector list is exactly `selector`. */
 function rule(source: string, selector: string): string {
   // The selector must start the rule: preceded by the file start, a closing brace or a comment.
-  const at = source.search(new RegExp(`(^|[}/]\\s*\\n)[ \\t]*${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{`));
+  const at = source.search(new RegExp(`(^|[{}/]\\s*\\n)[ \\t]*${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{`));
   expect(at, `rule ${selector}`).toBeGreaterThanOrEqual(0);
   const open = source.indexOf('{', at);
   return source.slice(open + 1, source.indexOf('}', open));
@@ -28,6 +28,16 @@ function splitMedia(source: string, query: string): { inside: string; outside: s
     from = i;
   }
   return { inside, outside: outside + source.slice(from) };
+}
+
+/** Every declaration block in `source` whose selector list names `selector`, joined: grouped and single rules alike. */
+function declared(source: string, selector: string): string {
+  const found: string[] = [];
+  // Comments sit in front of selectors, so they go first.
+  for (const m of source.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (m[1]!.split(',').some((s) => s.trim() === selector)) found.push(m[2]!);
+  }
+  return found.join('\n');
 }
 
 const DESK = '(min-width: 1024px)';
@@ -88,16 +98,75 @@ describe('patients page', () => {
 });
 
 describe('iPhone fit', () => {
+  const styles = css('./styles.css');
+
   it('keeps every form field at 16px or more, so iOS Safari does not zoom in on focus', () => {
     const fields = rule(css('./styles.css'), 'input,\nselect,\ntextarea');
     const size = /font-size:\s*(\d+)px/.exec(fields)?.[1];
     expect(Number(size)).toBeGreaterThanOrEqual(16);
   });
 
-  it('nothing offsets from the bottom tab bar the phone no longer has', () => {
-    for (const file of ['./styles.css', './features/staff/staff.css']) {
-      expect(css(file), file).not.toMatch(/tabbar/);
+  it('below 768px the bar shows, the menu button hides, and the page pads for the bar', () => {
+    // The code and the CSS switch at the same width, and it is the complement of 768px.
+    expect(BAR_QUERY).toBe('(max-width: 767.98px)');
+    const { inside, outside } = splitMedia(styles, BAR_QUERY);
+    // One Main nav at any width: the sidebar, its backdrop and the menu button are gone below 768px.
+    for (const selector of ['.sidebar', '.drawer-backdrop', '.topbar__menu']) {
+      expect(declared(inside, selector), `${selector} under the phone query`).toMatch(/display:\s*none/);
     }
+    // The bar is fixed to the bottom and not hidden by CSS here (BottomBar draws nothing while barVisible is false).
+    const bar = declared(splitMedia(outside, '(min-width: 768px)').outside, '.bottom-bar');
+    expect(bar).toMatch(/position:\s*fixed/);
+    expect(bar).toMatch(/bottom:\s*0/);
+    expect(bar).not.toMatch(/display:\s*none/);
+    // Over the page, the fab (15) and the toasts (30); under the sheets (50), which also cover the ask dock (45).
+    const z = (selector: string, source = styles) => Number(/z-index:\s*(\d+)/.exec(declared(source, selector))?.[1]);
+    expect(z('.bottom-bar')).toBe(38);
+    expect(z('.bottom-bar')).toBeGreaterThan(z('.toast'));
+    expect(z('.bottom-bar')).toBeGreaterThan(z('.fab', css('./features/staff/staff.css')));
+    expect(z('.bottom-bar')).toBeLessThan(z('.sheet-layer', css('./features/patients/patients.css')));
+    // The page pads for the bar's 64px, only while the shell has the bar, and only on a phone.
+    expect(declared(inside, '.shell--bar .page')).toMatch(/padding-bottom:\s*calc\(\s*64px\s*\+/);
+    expect(outside).not.toContain('.shell--bar');
+    // The inbox is as tall as the window, so it gives the bar's 64px back instead of padding.
+    expect(declared(inside, '.shell--bar .inbox')).toMatch(/-\s*64px\s*-\s*env\(safe-area-inset-bottom\)/);
+    // Bottom-fixed elements sit above the bar, in the phone block.
+    expect(declared(inside, '.shell--bar .toast')).toMatch(/bottom:\s*calc\(\s*64px\s*\+/);
+    expect(declared(inside, '.shell--bar .fab')).toMatch(/bottom:\s*calc\(\s*64px\s*\+/);
+    expect(declared(inside, 'body:has(.toast) .shell--bar .fab')).toMatch(/bottom:\s*calc\(\s*\d+px\s*\+\s*env\(safe-area-inset-bottom\)\s*\)/);
+  });
+
+  it('from 768px the bar is gone and the drawer works as before', () => {
+    const { inside: phone, outside } = splitMedia(styles, BAR_QUERY);
+    // The bar is display: none from 768px.
+    const from768 = splitMedia(styles, '(min-width: 768px)').inside;
+    expect(declared(from768, '.bottom-bar')).toMatch(/display:\s*none/);
+    // The drawer's own rules are untouched outside the phone block: off canvas, opens on --open, a backdrop and a menu button.
+    expect(declared(outside, '.sidebar')).toMatch(/transform:\s*translateX\(-100%\)/);
+    expect(declared(outside, '.sidebar')).not.toMatch(/display:\s*none/);
+    expect(declared(outside, '.sidebar--open')).toMatch(/transform:\s*none/);
+    expect(declared(outside, '.drawer-backdrop')).toMatch(/position:\s*fixed/);
+    expect(rule(outside, '.topbar__menu')).toMatch(/display:\s*grid/);
+    // The phone block only hides the drawer's parts and moves the bottom-fixed elements: it does not restyle the page.
+    expect(declared(phone, '.page')).toBe('');
+    expect(declared(phone, '.topbar')).toBe('');
+  });
+
+  it('the bar pads for the safe area', () => {
+    const { inside } = splitMedia(styles, BAR_QUERY);
+    const bar = declared(styles, '.bottom-bar');
+    expect(bar).toMatch(/height:\s*calc\(\s*64px\s*\+\s*env\(safe-area-inset-bottom\)\s*\)/);
+    expect(bar).toMatch(/padding-bottom:\s*env\(safe-area-inset-bottom\)/);
+    for (const selector of ['.shell--bar .page', '.shell--bar .toast', '.shell--bar .fab']) {
+      expect(declared(inside, selector), selector).toContain('env(safe-area-inset-bottom)');
+    }
+  });
+
+  it('the knowledge header lets its tab row shrink to the phone, so the row scrolls inside itself and not the page', () => {
+    // At 390px the five tabs are 529px wide: without min-width: 0 the header grows to them and the page scrolls sideways.
+    const { inside } = splitMedia(styles, BAR_QUERY);
+    expect(declared(inside, '.kn-head__side')).toMatch(/min-width:\s*0/);
+    expect(declared(css('./features/assistant/tabs.css'), '.assistant-tabs')).toMatch(/overflow-x:\s*auto/);
   });
 
   it('desk-only hints are hidden below 1024px and shown from it', () => {

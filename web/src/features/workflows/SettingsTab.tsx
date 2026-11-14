@@ -8,6 +8,7 @@ import { useSession } from '../../app/session';
 import { ApiError, errorMessage } from '../../lib/api';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { Button, Field, Notice, Select } from '../../ui';
+import { DeskOnly } from '../../ui/DeskOnly';
 import { saveWorkflow } from './api';
 import { AudienceFields, NumberField } from './AudienceFields';
 import { buildCadenceFlow, diagramLabel } from './cadenceFlow';
@@ -418,5 +419,10 @@ export function SettingsTab({ workflow }: { workflow: WorkflowDetail }) {
   const scenarios = useScenarioList();
   if (workflow.pattern !== 'cadence') return <OtherSettings workflow={workflow} />;
   if (!wide) return <SettingsSummary workflow={workflow} practice={practice} scenarios={scenarios} />;
-  return <CadenceEditor workflow={workflow} admin={admin} />;
+  // The summary above already answers below 768px; the wrap keeps the editor desk-only if that query ever moves.
+  return (
+    <DeskOnly what="the cadence editor">
+      <CadenceEditor workflow={workflow} admin={admin} />
+    </DeskOnly>
+  );
 }

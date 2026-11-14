@@ -1,11 +1,11 @@
 import type { CadenceSettings } from '@contracts';
 import { RUN_EXIT_REASONS } from '@contracts';
 import { describe, expect, it } from 'vitest';
-import { FONT, type Flow, type FlowNode } from './diagram/flow';
+import { CHIP_FONT, FONT, type Flow, type FlowNode } from './diagram/flow';
 
 /** The nodes a workflow diagram draws with words: events and boxes. */
 type Drawn = Extract<FlowNode, { kind: 'start' | 'end' | 'task' | 'send' }>;
-import { buildCadenceFlow, CADENCE_WIDTH, diagramLabel, MIN_DIAGRAM_WIDTH, nodeQuery } from './cadenceFlow';
+import { buildCadenceFlow, CADENCE_WIDTH, diagramLabel, MIN_DIAGRAM_WIDTH, MIN_PHONE_DIAGRAM_WIDTH, nodeQuery } from './cadenceFlow';
 import { NAMES, RECALL_AUDIENCE, RECALL_LIVE, RECALL_SETTINGS } from './fixtures';
 import { stepKindWords } from './model';
 
@@ -218,6 +218,22 @@ describe('the diagram never draws below a readable scale (m3)', () => {
     expect(FONT.label * (MIN_DIAGRAM_WIDTH / CADENCE_WIDTH)).toBeGreaterThanOrEqual(9);
     // One pixel narrower would be under 9 px.
     expect(FONT.label * ((MIN_DIAGRAM_WIDTH - 1) / CADENCE_WIDTH)).toBeLessThan(9);
+  });
+});
+
+describe('the diagram on a phone', () => {
+  it('below 768px chips and sub lines are 9px or more', () => {
+    // The smallest text the renderer draws, written here as literals: sub lines 9.5px, chips 8.5px, on a 560-wide flow.
+    expect(CADENCE_WIDTH).toBe(560);
+    expect(MIN_PHONE_DIAGRAM_WIDTH).toBe(593);
+    expect(Math.min(9.5, 8.5) * (MIN_PHONE_DIAGRAM_WIDTH / 560)).toBeGreaterThanOrEqual(9);
+    // One pixel narrower and the chips are under 9px.
+    expect(8.5 * ((MIN_PHONE_DIAGRAM_WIDTH - 1) / 560)).toBeLessThan(9);
+    // The renderer's own sizes are those literals, so a change to them fails here and not on a phone.
+    expect(FONT.sub).toBe(9.5);
+    expect(CHIP_FONT).toBe(8.5);
+    // From 768px the desktop minimum stands.
+    expect(MIN_DIAGRAM_WIDTH).toBe(459);
   });
 });
 

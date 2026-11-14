@@ -25,6 +25,7 @@ import { CampaignsPage } from '../features/campaigns';
 import { IntegrationsPage } from '../features/integrations';
 import { SetupPage } from '../features/setup';
 import { Spinner } from '../ui';
+import { MorePage } from './More';
 const ReportsPage = lazy(() => import('../features/reports').then((m) => ({ default: m.ReportsPage })));
 
 export interface RouteDef {
@@ -70,6 +71,7 @@ export const ADMIN_ROUTES: RouteDef[] = [
   { pattern: '/campaigns/:tab', title: 'Campaigns', render: (p) => <CampaignsPage tab={p.tab ?? ''} /> },
   { pattern: '/settings/integrations', title: 'Integrations', render: () => <IntegrationsPage /> },
   { pattern: '/reports', title: 'Reports', render: () => <Suspense fallback={<Spinner />}><ReportsPage /></Suspense> },
+  { pattern: '/more', title: 'More', render: () => <MorePage /> },
   { pattern: '/setup', title: 'Setup checklist', render: () => <SetupPage /> },
 ];
 
@@ -100,4 +102,5 @@ export const STAFF_ROUTES: RouteDef[] = [
   { pattern: '/campaigns', title: 'Campaigns', render: () => <CampaignsPage /> },
   { pattern: '/campaigns/:tab', title: 'Campaigns', render: (p) => <CampaignsPage tab={p.tab ?? ''} /> },
   { pattern: '/reports', title: 'Reports', render: () => <Suspense fallback={<Spinner />}><ReportsPage /></Suspense> },
+  { pattern: '/more', title: 'More', render: () => <MorePage /> },
 ];

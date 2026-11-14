@@ -60,7 +60,7 @@ function Routes() {
   const shown = sessionView(me);
   const user: ShellUser = { name: shown.name, roleLabel: shown.roleLabel, role: shown.role };
   return (
-    <Shell title={(split && match.r.deskTitle) || match.r.title} back={match.r.back} user={user} badges={{ inbox }}>
+    <Shell title={(split && match.r.deskTitle) || match.r.title} back={match.r.back} route={match.r} user={user} badges={{ inbox }}>
       {match.r.render(match.params ?? {})}
     </Shell>
   );

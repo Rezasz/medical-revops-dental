@@ -111,7 +111,7 @@ export function Languages({ admin, now = serverNow(), onChanged }: { admin: bool
   };
 
   return (
-    <SetupSection id="languages" step="03" title="Languages" sub={LEAD}>
+    <SetupSection id="languages" step="03" title="Languages" sub={LEAD} what="the languages">
       {refusal && <Notice tone="error">{refusal}</Notice>}
       {languages === null ? (
         loadError ? <Notice tone="error">The languages could not load: {loadError}</Notice> : <Spinner />

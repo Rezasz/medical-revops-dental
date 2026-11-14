@@ -4,9 +4,11 @@ import { useEffect, useState } from 'react';
 import { sessionView, useSession } from '../../app/session';
 import { api, errorMessage } from '../../lib/api';
 import { Link } from '../../app/router';
+import { BAR_QUERY, useMediaQuery } from '../../lib/useMediaQuery';
 import { Button, Card, Field, Notice, SectionLabel, SettingRow, Spinner, useAction } from '../../ui';
 import { MyWhatsApp } from './MyWhatsApp';
 import { NotificationsRow } from './Notifications';
+import { PhoneSettings } from './PhoneSettings';
 import { SurveyCard } from './SurveyCard';
 import './settings.css';
 
@@ -14,6 +16,8 @@ export { MyWhatsApp };
 
 export function SettingsPage() {
   const { me, signOut } = useSession();
+  const phone = useMediaQuery(BAR_QUERY);
+  if (phone) return <PhoneSettings />;
   if (!me) return null;
   if (sessionView(me).role === 'staff') {
     return (

@@ -6,6 +6,7 @@
 import { RUN_EXIT_REASONS, type AudienceInfo, type CadenceLive, type CadenceSettings, type CadenceStep, type RunExitReason, type RunState, type StepLive } from '@contracts';
 import {
   boxHeight,
+  CHIP_FONT,
   chipArea,
   chipsHeight,
   END_CHIPS_W,
@@ -29,6 +30,8 @@ export const CADENCE_WIDTH = 560;
 /** The diagram is never drawn narrower than this: the width at which an 11 px label is 9 px (about 0.82 of the flow).
  *  Narrower boxes scroll sideways (LiveDiagram's DiagramBox). */
 export const MIN_DIAGRAM_WIDTH = Math.ceil((CADENCE_WIDTH * 9) / FONT.label);
+/** Below 768 px the box is never narrower than the width at which the smallest text, the chips and the sub lines, is 9 px. */
+export const MIN_PHONE_DIAGRAM_WIDTH = Math.ceil((CADENCE_WIDTH * 9) / Math.min(FONT.sub, CHIP_FONT));
 
 const LANE_GAP = 14;
 const STEP_GAP = 28;
