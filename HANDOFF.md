@@ -4,8 +4,8 @@ phase: M7 · Finish — every plan task merged (FD-89 last, 2026-11-14 17:39)
 next: FD-150 · the minors batch; the domain switch to medrev.qualibot.pro once its DNS points at Dokploy2
 tests: server 3256 | 3 todo · flows 20 · web 1020 (full gate 113, 2026-11-14 17:38)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
-live: https://revops-app-27f2e4-91-107-180-92.traefik.me
-updated: 2026-11-14 17:48 +04
+live: https://medrev.qualibot.pro
+updated: 2026-11-14 18:17 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -23,22 +23,21 @@ file's history: `docs/handoff-archive.md`.
 Prima's live app. Push to `origin` and deploy only on the user's go.**
 
 ## Current state
-- **In flight (17:48):** PM consult 76 (gp · opus · max) writing the minors batch's briefs
+- **In flight (18:17):** PM consult 76 (gp · opus · max) writing the minors batch's briefs
   (`.agents/PM/consult-76-brief.md`; tasks from FD-150, at most 4 implementers, then one review, gp · opus · high).
-  Next: 1. at the PM's briefs, dispatch the tasks; 2. the domain switch once medrev.qualibot.pro points at
-  91.107.180.92 (and the site's name is given).
+  Next: 1. at the PM's briefs, dispatch the tasks.
 - Every task of the plan is merged; FD-89, the final whole-branch security review, was last (`52ecc0f`, approved with
   no blocker open, full gate 113). M7 is finished. Main is pushed to `origin` through FD-89's squash and this file's
   fold (2026-11-14, on the user's "Allow and then push").
-- The app is deployed on Dokploy2 (project `medical-revops`, compose `medical-revops-hrltqo`, auto-deploy off) on
-  temporary traefik.me hosts: the staff app (`live:` above) and the hosted site,
-  https://revops-site-27f2e4-91-107-180-92.traefik.me. The live demo runs main `ebaa2f4` (M7's close), deployed
-  2026-11-14 17:47-17:48 (deployment `zDK8iDh9iyX4zuuJ4NMVX`, done; both containers healthy; `/api/health` 200, the
-  new KPIs and reset routes 401, the site 200). Each later deploy waits for the user's go.
+- The app is deployed on Dokploy2 (91.107.180.92; project `medical-revops`, compose `medical-revops-hrltqo`,
+  auto-deploy off) on the user's domain: the staff app https://medrev.qualibot.pro (`live:` above) and the hosted
+  site https://site.medrev.qualibot.pro, each with a Let's Encrypt certificate (to 2027-02-12, renewed by Traefik).
+  It runs main `ebaa2f4` (M7's close), redeployed 2026-11-14 18:15 with the new hosts; the old traefik.me hosts
+  answer 404. Each later deploy waits for the user's go.
 - Sign-in: owner `owner`, its password in Dokploy's Environment tab and the git-ignored `.env.prod` (mode 600, which
   also holds a copy of `SETTINGS_KEY`).
-- Both hosts serve Traefik's self-signed certificate (traefik.me is not on the Public Suffix List): a desktop browser
-  clicks through once, and the service worker, the installable app and push need a real domain.
+- The real domain unlocks the service worker, the installable app and push; they are served (`/sw.js`, the manifest)
+  but not yet tried on a phone. No IndexNow key is set up for the site.
 - One app process per database file, one SQLite file per process, the mocks as a second process from the same image.
 - Fictional mode only (`DATA_MODE=fictional`); WhatsApp has no BAA; every outside system is a mock.
 - Real-model budgets (FD-36, ratified by the user): Part A has 51 calls left and Part B 151. Spend beyond them is never
@@ -414,3 +413,7 @@ table and the decisions log carry over from the previous HANDOFF; closed materia
 - 2026-11-14 17:48 · Deployed main `ebaa2f4` to Dokploy2 on the user's "also deploy": compose.deploy at 17:47, done
   17:48; containers healthy; health 200; routes new since `8b1b2d2` answer 401, not 404. The weekend-start history
   fix is in the build; not exercised live (no history run on the live demo without the user's say).
+- 2026-11-14 18:17 · The user set medrev.qualibot.pro and site.medrev.qualibot.pro to 91.107.180.92 (re-pasted the
+  Dokploy key: the same as stored). Dokploy env PUBLIC_HOST, SITE_HOST and PUBLIC_URL switched (and the local
+  `.env.prod`), redeployed 18:15-18:16 (`DLZDVbzJRh9VIEgRpHSG0`): Let's Encrypt on both, health 200, http→https 301,
+  owner sign-in, `/api/auth/me` and the KPIs 200, logout 200. No IndexNow key exists: offered, not added.

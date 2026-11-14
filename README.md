@@ -256,8 +256,8 @@ To check the image locally, with a filled `.env`: `docker compose up --build`, t
 and `curl 127.0.0.1:4100/health`.
 
 ## Known gaps
-- The deployment uses temporary `traefik.me` hosts with a self-signed certificate. With no real domain, the service
-  worker, the installable app and push wait.
+- The demo deployment runs on `medrev.qualibot.pro` (the staff app) and `site.medrev.qualibot.pro` (the website),
+  with Let's Encrypt certificates. Push notifications are built but not yet tried on a phone against it.
 - Every outside system is mocked: Dentrix, SMS, email, voice, reviews, social, ads, eligibility, payers and referrals.
   A real one is an adapter and a connector, written when a real practice installs.
 - WhatsApp has no BAA, so it stays on the demo allowlist.
