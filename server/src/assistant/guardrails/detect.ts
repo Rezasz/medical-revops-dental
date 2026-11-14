@@ -456,6 +456,8 @@ const EN_OUTCOME_GUARANTEE = [
   // "guaranteed for": "Your spot is guaranteed for the next hour" is a booking.
   '100 % guaranteed', '100 percent guarantee', '100 percent guaranteed', 'money-back guarantee',
   'guaranteed for life',
+  // FD-148: FD-142's review m1, the unhyphenated and plural money-back forms.
+  'money back guarantee', 'money-back guarantees', 'money back guarantees',
 ];
 const ES_OUTCOME_GUARANTEE = [
   'le garantizamos', 'garantizamos que', 'garantizamos los resultados', 'garantizamos resultados',

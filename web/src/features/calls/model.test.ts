@@ -110,6 +110,14 @@ describe('the calls page model', () => {
     expect(rowMeta(item({ state: 'in_progress', outcome: null, duration_s: null }))).toEqual({ tag: 'INBOUND', handler: 'Voice agent', duration: null });
   });
 
+  it('a call nobody answered shows no duration, whatever its seconds; a voicemail keeps its length', () => {
+    expect(rowMeta(item({ handled_by: null, outcome: 'missed', duration_s: 0 })).duration).toBeNull();
+    expect(rowMeta(item({ handled_by: null, outcome: 'missed', duration_s: 25 })).duration).toBeNull();
+    expect(rowMeta(item({ direction: 'outbound', handled_by: null, outcome: 'no_answer', duration_s: 0 })).duration).toBeNull();
+    expect(rowMeta(item({ handled_by: null, outcome: 'voicemail', duration_s: 42 })).duration).toBe('0:42');
+    expect(rowMeta(item({ duration_s: 134 })).duration).toBe('2:14');
+  });
+
   it('outcome pills take their tones', () => {
     const tones: Record<CallOutcome | 'none', string> = {
       booked: 'success',

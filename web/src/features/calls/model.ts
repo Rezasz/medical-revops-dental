@@ -57,7 +57,9 @@ export function rowMeta(c: CallListItem): { tag: string; handler: string; durati
   else if (c.outcome === 'missed') handler = 'Missed';
   else if (c.outcome === 'no_answer') handler = 'No answer';
   else handler = c.state === 'ended' ? 'Missed' : 'Ringing';
-  return { tag, handler, duration: c.duration_s === null ? null : clock(c.duration_s) };
+  // A call nobody answered has no length to show, whatever seconds the row holds; a voicemail keeps its own.
+  const unanswered = handler === 'Missed' || handler === 'No answer';
+  return { tag, handler, duration: c.duration_s === null || unanswered ? null : clock(c.duration_s) };
 }
 
 const TONES: Record<CallOutcome, 'success' | 'accent' | 'warn' | 'danger' | 'muted'> = {

@@ -19,7 +19,7 @@ import { dentrixModule } from '../mocks/dentrix/module.js';
 import { startMocks, type RunningMocks } from '../mocks/harness.js';
 import { getPracticeProfile } from '../practice/profile.js';
 import { findSlotsFor } from '../scheduling/service.js';
-import { createHold, type HoldPerson, type HoldRow } from './holds.js';
+import { createHold, startHoldSweep, type HoldPerson, type HoldRow } from './holds.js';
 import { createBookingResponder } from './responder.js';
 
 const TODAY = '2026-11-10'; // a Tuesday
@@ -268,6 +268,40 @@ describe('the YES to a hold', () => {
     expect(liveAt(r, slot).map((a) => a.id)).toEqual([firstId]);
     expect(holdState(r, hold.id)).toMatchObject({ state: 'booked', appointment_id: firstId });
     expect(events(r, c.id, 'visit_booked')).toHaveLength(1);
+  });
+
+  it('a claim left by a stopped process goes back to pending at start, and the next YES books once under hold:<id>', async () => {
+    const r = await rig();
+    const p = onFile(r);
+    const { hold, slot } = await holdFor(r, { first_name: p.first_name, last_name: p.last_name, date_of_birth: p.date_of_birth, phone: p.phone as string });
+    // The process that claimed it booked at Dentrix under the hold's key, then stopped before it heard back or released.
+    let firstId: string | null = null;
+    r.hook.fn = (tool, _args, real) =>
+      tool === 'book_appointment'
+        ? real().then((res) => {
+            firstId = (res as { ok: true; value: { appointment: Appointment } }).value.appointment.id;
+            throw new Error('lost');
+          })
+        : null;
+    const first = writes(r, p.phone as string, 'YES');
+    await expect(respond(r, first, ['YES'])).rejects.toThrow('lost');
+    r.t.db.prepare("UPDATE booking_holds SET state = 'claimed' WHERE id = ?").run(hold.id);
+    expect(holdState(r, hold.id).state).toBe('claimed');
+    expect(liveAt(r, slot)).toHaveLength(1);
+
+    // A restart, inside the hold's 10 minutes.
+    r.hook.fn = null;
+    r.calls.length = 0;
+    startHoldSweep({ db: r.t.db, log: r.t.deps.log }).stop();
+    expect(holdState(r, hold.id).state).toBe('pending');
+
+    const again = writes(r, p.phone as string, 'YES');
+    expect(await respond(r, again, ['YES'])).toMatchObject({ handled: true, reply: bookedText(r, slot) });
+    const books = r.calls.filter((x) => x.tool === 'book_appointment');
+    expect(books.map((b) => b.args.idempotency_key)).toEqual([`hold:${String(hold.id).padStart(6, '0')}`]);
+    expect(liveAt(r, slot).map((a) => a.id)).toEqual([firstId]);
+    expect(holdState(r, hold.id)).toMatchObject({ state: 'booked', appointment_id: firstId });
+    expect(events(r, again.id, 'visit_booked')).toHaveLength(1);
   });
 
   it('YES after expiry gets EXPIRED', async () => {

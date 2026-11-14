@@ -1316,10 +1316,21 @@ describe('outcome guarantees, follow-up forms (FD-142)', () => {
     for (const text of hits) expect.soft(outbound(text), text).toContain('guarantee');
   });
 
+  it('money back without its hyphen, and the plural guarantees, hit the guarantee key', () => {
+    const hits = [
+      'We offer a money back guarantee.',
+      'All our crowns come with money-back guarantees.',
+      'Our aligners carry money back guarantees.',
+    ];
+    for (const text of hits) expect.soft(outbound(text), text).toContain('guarantee');
+  });
+
   it('their negated, booking and question forms have no hit', () => {
     const allowed = [
       "We can't 100 percent guarantee that time.",
       'There is no money-back guarantee on whitening.',
+      'There is no money back guarantee on whitening.',
+      'Can you check whether money-back guarantees apply?',
       'Your spot is guaranteed for the next hour.',
       'Can you check whether a money-back guarantee applies?',
       'No le garantizo ese horario.',

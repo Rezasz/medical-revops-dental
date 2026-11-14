@@ -698,4 +698,18 @@ describe('callback offers', () => {
       expect(listEvents(r.db, id).some((e) => e.type === 'promise_set')).toBe(true);
     });
   });
+
+  it('es: a money question while a callback is booked repeats its time in Spanish', async () => {
+    const r = await rig();
+    r.deps.chatModel = scripted({ language: 'es', flags: { ...FLAGS, money: true } });
+    const p = patient(r);
+    const id = writes(r, p.phone!, '¿Cuánto cuesta una limpieza dental?');
+    await turn(r, id);
+    writes(r, p.phone!, '1');
+    await turn(r, id);
+    writes(r, p.phone!, '¿Y cuánto cuesta un empaste?');
+    await turn(r, id);
+    const out = sentTo(r, p.phone!);
+    expect(out.at(-1)).toBe(`${HUMAN} le llamará hoy a la 1:00 p. m. a este número para revisarlo.`);
+  });
 });
