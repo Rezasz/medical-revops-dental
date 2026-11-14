@@ -18260,6 +18260,18 @@ FD-105 · **Migration:** —
   anything under `features/settings/` or `features/demo/`, a stylesheet FD-87 adds, or `server/`. FD-87 Part 4 keeps
   its CSS in stylesheets of its own, so FD-86 may edit `styles.css` (ruling 71.1).
 - One review, after Part 3. FD-87 is a dependency of Part 3 only.
+- As built in Part 2 (PM consult 75): the setup card's fix is `scroll-padding-bottom: 95px` (the card's 74.8 px and
+  its 8 px, plus the sidebar's own 12 px of bottom padding), checked by focusing each of the 25 links from the top of
+  the scroll, since the last link alone cannot fail. Form fields take a new `--border-field` token (light `#868b94`,
+  dark `#6b6b6b`, 3.17-3.94:1 on every ground), classed `border` in `brand.test.ts`' map; dividers and cards keep
+  `--border`. `pairingHits`' allow-list holds 9 entries and the collision guard's 10, with `styles.css` compared.
+- Part 3 (the orchestrator's rulings, 2026-11-14 14:52): FD-87's files are FD-86's from FD-87's squash, but never
+  `api.ts`, `App.tsx` or `server/`. The collision FD-87's merge brought is fixed in CSS from the card's own class
+  (`SettingRow` takes an optional `className`), with no allow-list entry. FD-87's states are captured through CDP
+  stubs of `GET /api/demo/reset` and a 503 `resetting`. F86-9's remainder is fixed where it fits the limits.
+- The review (`.agents/FD-86/review-brief.md`, PM consult 75) runs no rig: it re-runs the pixel compare and recounts
+  the results table. It plants the named drawer defect and both code-that-holds titles; the named svg-part plant
+  stands on its red-first record.
 
 **Task.**
 - FD-4's promise: "a full dark-mode audit of every page is FD-86".
@@ -18405,7 +18417,8 @@ export function pairingHits(css: string): string[];         // color: from text 
   - CSS rules in any stylesheet;
   - class names and `aria-*` in markup;
   - an inline colour moved to a token class.
-  - Each fix is at most 20 changed lines in one file.
+  - Each fix is at most 20 changed lines in one file. The limit binds the sweep's fixes, not the follow-ups whose fix
+    this section prescribes, such as the theme store (PM consult 75).
 - **What FD-86 may not change:** behaviour, routes, API calls, copy (beyond adding a `title` for a truncated label),
   layout structure, or anything under `server/`.
   - A finding outside these limits is filed in `findings.md` with:

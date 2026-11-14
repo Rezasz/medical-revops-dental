@@ -5,7 +5,7 @@ next: FD-102's and FD-83's review verdicts (at most 1 and 2 rounds); FD-84 Part 
 tests: server 3249 | 3 todo · flows 20 · web 1008 (full gate 110, 2026-11-14 14:05)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://revops-app-27f2e4-91-107-180-92.traefik.me
-updated: 2026-11-14 14:25 +04
+updated: 2026-11-14 15:20 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -49,14 +49,13 @@ its review.
 - **Real-model budgets** (FD-36; the user ratified 120 for Part A and 250 for Part B): Part A has 51 left and Part B
   151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
   decide.
-- **In flight** (7 slots from 06:25, at most 6 building; the load gate and the gate lock stay): FD-86 Part 2 (from
-  13:32), FD-89 Part A and the fourth plants top-up (from 14:10) (3 building): 3 of 7. The M5/M6 plants gate is GREEN
-  (13:45). FD-88 Part 1 is APPROVED (13:36). Next: FD-86 Part 3 at Part 2's hand-back (merge main first: FD-87's
-  screens); FD-86's review brief (a PM consult) while Part 3 runs; FD-88 Part 2 at FD-86 Part 3's hand-back, stacked
-  on Part 3's tip, beside FD-86's review (PM consult 74). M7's squash about 20:15-00:15, unbounded. **Stacked
-  branches** (on an approved tip that main then squashed) take main by `.agents/stack-merge.sh`: a plain merge
-  conflicts on the squash. Every agent's heavy runs take the gate lock. The orchestrator runs no local tests while a
-  gate holds the lock.
+- **In flight** (7 slots from 06:25, at most 6 building; the load gate and the gate lock stay): FD-86 Part 3 (from
+  14:52) and FD-89 Part A (from 14:10) (2 building): 2 of 7. The plants top-ups are GREEN (the third 13:45, the
+  fourth 14:31). FD-88 Part 1 is APPROVED (13:36). Next: FD-86's review brief (a PM consult) while Part 3 runs; FD-88
+  Part 2 at FD-86 Part 3's hand-back, stacked on Part 3's tip, beside FD-86's review (PM consult 74). M7's squash
+  about 19:00-22:30, unbounded (PM consult 75). **Stacked branches** (on an approved tip that main then squashed)
+  take main by `.agents/stack-merge.sh`: a plain merge conflicts on the squash. Every agent's heavy runs take the
+  gate lock. The orchestrator runs no local tests while a gate holds the lock.
   - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
   - **FD-149** (M7, std, test-only) **done 13:01:** cherry-picked onto main as `9f79edf` (the plants file check, red
     first naming exactly the 7 stale ids, then the 7 renewed) and `be2f4a5` (the photo-consent ready test; clock
@@ -82,8 +81,10 @@ its review.
     (at most 2, general-purpose · opus · high) dispatch from the review's list with no consult unless a B conflicts,
     needs FD-86's or FD-88's files, or needs a migration or a dependency; a blocker left after re-review 2 goes to
     Needs you.
-  - **The fourth plants top-up** (moved to FD-87's squash, PM consult 74): **from 14:10** (reviewer · sonnet · high,
-    fresh) at END4 `df39f65` against END3 `9424b9d`, in a throwaway `m5-plants` → `.agents/M5/plants-report-top4.md`.
+  - **The fourth plants top-up** (PM consult 74) **GREEN 14:31:** 67 of 67 caught at END4 `df39f65` against END3
+    `9424b9d` (591 committed, one new: `rr-spoken-stop-keeps-old-time`, now caught on the committed test); 0 missed,
+    0 broken, 0 stale; 15 lock holds, median 57 s, max 147 s against 300 s; worktree removed. Report:
+    `.agents/M5/plants-report-top4.md`. FD-89's last part runs the plants changed after `df39f65`.
   - **FD-86** (M7, std; `task/fd-86` in `fd-86` from main `e845d5f`; `.agents/FD-86/brief.md`, PM consult 71):
     dark-mode audit and visual QA, three parts. **Part 1 from 12:22** (implementer · sonnet · high: the tools and the
     first sweep; rig on 3986-5986) → `report-part1.md`. Parts 1-2 never touch `api.ts`, `App.tsx`, `Maintenance.tsx`,
@@ -95,7 +96,16 @@ its review.
     `findings.md`, blockers F86-7 the calls toast at 390 (Part 2 item 10) and F86-13 the weekend history (FD-87's);
     `report-part1.md`). It disclosed running the history by hand before the 12:48 ruling reached it, then discarded
     that sweep and redid it on a `failed` history. Main merged as `2e8b1a5` (typecheck green). **Part 2 from 13:32**
-    (implementer · sonnet · high, fresh; the allow-lists stay at their 10-entry cap) → `report-part2.md`.
+    (implementer · sonnet · high, fresh; the allow-lists stay at their 10-entry cap) → `report-part2.md`. **Part 2
+    done 14:49** (`50b692d`, 15 commits: the 13 follow-ups and the polish fixes, red first; web 991 in 142; re-sweep
+    349, 0 failed, no real text under 4.5:1; `scroll-padding-bottom` 95 px measured, not 83; `report-part2.md`). Main
+    (FD-87) merged as `3bc46c0`: typecheck green, the web suite 1 of 1019 red, the collision guard catching FD-87's
+    `.setting-row__head`/`__right` `:has()` rules in `demo-data.css`. **Part 3 from 14:52** (fresh; FD-87's files now
+    its own; the collision first, in CSS, no allow-list entry; the history works, so the `recheck p3` rows and items
+    9 and 12 by eye) → `report-part3.md`. Review brief: PM consult 75 (from 14:51). **Review brief written 15:09**
+    (`review-brief.md`, PM consult 75): at Part 3's hand-back, reviewer · sonnet · high, fresh, on Part 3's tip
+    against base `02f7ff9` (main at the `3bc46c0` merge); no rig; p1 the drawer's phone query, p2 Escape's focus
+    return, p3 held out; FD-88 Part 2 dispatches at the same hand-back, stacked on Part 3's tip.
   - **FD-87** (M7, std) **done 14:06:** squashed as `df39f65` at full gate 110 (`7a1a6f4`, 13:58-14:05: server 3249 |
     3 todo in 433, flows 20, web 1008 in 143; main's code tree equals the gated one). Review CHANGES REQUIRED
     (B1-B4), fix round 1 landed them with R1 and m1, std has no re-review. The weekend-start history fix is on main;
@@ -459,3 +469,8 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   (no secret read back) and Q2 (survey after a placed emergency, an expected B), plants P1-P4. Last part at FD-88's
   squash: items 6, 7, 16, P5, A0..A1. Follow-ups judged in FD-89/followups.md. Top-up 4 moved to FD-87's squash;
   FD-88 Part 2 to FD-86 Part 3's hand-back; early re-review 1; plan rows 1-3; M7 about 20:15-00:15, unbounded.
+- 2026-11-14 15:14 · PM consult 75 (FD-86 review brief, FD-88 Part 2): FD-86 review is reviewer · sonnet · high,
+  fresh, at Part 3 hand-back, base 02f7ff9, tip filled at dispatch. No rig: it re-runs the pixel compare and --list,
+  recounts the table, opens at most 24 shots. Plants: p1 the named drawer plant, p2 Escape focus and p3 (held out)
+  the stored theme choice, the two code-that-holds titles; the named svg-part plant stands on its 12:24 red record.
+  FD-88 Part 2 dispatches beside it, no consult, file-disjoint. Plan rows 1-2. M7 about 19:00-22:30, unbounded.
