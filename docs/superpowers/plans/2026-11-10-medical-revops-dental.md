@@ -379,6 +379,10 @@ FD-123, FD-124 and FD-125's contracts are their briefs (`.agents/FD-12x/brief.md
 | FD-87 | Demo reset | M7 | std | FD-78, FD-102, FD-84 | — |
 | FD-88 | README, HANDOFF, ARCHITECTURE; the deploy files are FD-140's (PM consult 53) | M7 | std | FD-87, FD-78, FD-79, FD-80, FD-81, FD-82, FD-83, FD-84, FD-85, FD-86, FD-102, FD-103, FD-104, FD-105, FD-140 | — |
 | FD-89 | Final whole-branch security review | M7 | SEC | all | — |
+| FD-150 | Minors batch: server logs, error bodies and dead code | After M7 | std | — | — |
+| FD-151 | Minors batch: test gaps, the scans and the suite replay | After M7 | std | — | — |
+| FD-152 | Minors batch: the survey, the demo history, the KPIs and `usePolling` | After M7 | std | — | — |
+| FD-153 | Minors batch: phone tap targets, section links and three web tests | After M7 | std | — | — |
 
 ---
 
@@ -19252,3 +19256,63 @@ Cross-task facts found while writing the contracts above; each goes into the nam
     cards show No-show and Cancellation ▲ 9 pts and Doctor vs hygiene ▲ 39 pts. Fix, one of: the mock's past
     schedule covers the history's 91 days; or a mirror figure's previous period needs the mirror's own first full
     day, not the first conversation. Checked on the KPIs tab at 30 days.
+
+## After M7: the minors batch
+
+**Added 2026-11-14 (PM consult 76).** At 17:45 the user chose one batch of the reviews' minors after M7 ("for 2 do the
+minor edits"): the small, local ones that can be tested red first. Four std tasks run in parallel from main's tip, each
+owning its files, none shared. Each task's contract is its brief (`.agents/FD-15N/brief.md`). Every candidate's ruling,
+in or out, is in `.agents/PM/consult-76.md` §1. The batch is about 1,000 new lines.
+- **FD-150, server logs, error bodies and dead code:**
+  - request lines carry the route pattern (consult 28);
+  - an unknown exception action's name is never logged;
+  - no log call passes a whole error (`err_class`, held by a source scan);
+  - the three zod echoes answer field names only;
+  - `Agent.last_assigned_at` and the `demo` comment go;
+  - `captureLogger().text()` leaves out pino's `time`, `pid` and `hostname`;
+  - the engine's number check catches a re-spaced number (FD-147's m2);
+  - FD-64's m9, and the opt-out copy of `readablePhone`;
+  - a `pushLine` that throws is logged by class (FD-122's F3).
+- **FD-151, test gaps, the scans and the suite replay:**
+  - the owner-list audit query is imported, not copied, so the `indexes.test.ts` title reads "imported";
+  - a voice opt-out survives the reset;
+  - the workflow-author scan reads any quote and an unexported constant;
+  - the registry's `gone` reads the registry's own text (FD-106's N2);
+  - the real-names scan reads the test-support files;
+  - a suite replay keeps the placed offer (consult 66);
+  - FD-105's m2 and m3;
+  - a help slug with a query gets the article check;
+  - FD-104's m2 and m5.
+
+  The slow titles are measured alone, with no fixture change. The flood keeps its fixture: it tests the 10,000 cap.
+- **FD-152, the survey, the demo history, the KPIs and `usePolling`:**
+  - FD-84's m1-m3;
+  - no `web_requests` row is left open after a history run;
+  - 15 % of the history's review requests reach `review_left`, by a seed-derived draw;
+  - the funnel's subtitle comes from the range;
+  - a rate under 1 % takes one decimal;
+  - `usePolling` never lands an answer for earlier deps, and never lets an older answer replace a newer one. It gets
+    its first tests.
+- **FD-153, phone tap targets, section links and three web tests:**
+  - FD-86's small targets reach 44 px below 768 px, except links inside a sentence (WCAG 2.5.5's inline exception).
+    The sweep checks them at 390 px, before and after;
+  - the inbox settings and integrations pages land on a `#section` link;
+  - DOM tests for the setup card and the review card's private follow-up;
+  - the README's Known gaps, and two deploy notes: the proxy's access log, and the `/widget` cache.
+- **The review** (`.agents/FD-150/review-brief.md`):
+  - one review, of main merged with all four in an integration branch;
+  - `general-purpose` · opus · high, since the app handles health data;
+  - three plants in one batch, one held out, and one fix round;
+  - no rig: FD-153's sweeps and shots are its evidence.
+- **Still open after the batch** (consult 76 §1):
+  - FD-80's mirror figures (a choice between two fixes);
+  - FD-69's embed source;
+  - FD-79's inbox filters;
+  - consult 31's per-line filter and proposals list;
+  - FD-26's Q2;
+  - `FlowDiagram` and `buildFlow`;
+  - the legacy fixture numbers;
+  - FD-88's m1 and m2;
+  - the older UX and wording minors.
+
+  FD-89's Lists 3 and 4 stand.

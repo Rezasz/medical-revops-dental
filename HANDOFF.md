@@ -5,7 +5,7 @@ next: FD-150 · the minors batch; the domain switch to medrev.qualibot.pro once 
 tests: server 3256 | 3 todo · flows 20 · web 1020 (full gate 113, 2026-11-14 17:38)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-14 18:17 +04
+updated: 2026-11-14 18:35 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -23,9 +23,14 @@ file's history: `docs/handoff-archive.md`.
 Prima's live app. Push to `origin` and deploy only on the user's go.**
 
 ## Current state
-- **In flight (18:17):** PM consult 76 (gp · opus · max) writing the minors batch's briefs
-  (`.agents/PM/consult-76-brief.md`; tasks from FD-150, at most 4 implementers, then one review, gp · opus · high).
-  Next: 1. at the PM's briefs, dispatch the tasks.
+- **In flight (18:27):** the minors batch, four implementers (sonnet · high) from 18:27 on main `e728a55`, each in
+  `.claude/worktrees/fd-15N` on `task/fd-15N`, brief `.agents/FD-15N/brief.md`, report saved to
+  `.agents/FD-15N/report.md`: FD-150 server logs, error bodies, dead code; FD-151 test gaps, scans, suite replay,
+  slow titles; FD-152 survey, demo history, KPIs, usePolling; FD-153 phone tap targets (rig on 3990/4990/5990),
+  section links, three web tests, README. PM consult 76 is writing the review brief
+  (`.agents/FD-150/review-brief.md`) and plan rows. Next: 1. as each hands back, save its report; 2. at all four,
+  merge them into an integration branch and dispatch the one review (gp · opus · high); 3. its fix round if needed,
+  then a full gate and the squashes.
 - Every task of the plan is merged; FD-89, the final whole-branch security review, was last (`52ecc0f`, approved with
   no blocker open, full gate 113). M7 is finished. Main is pushed to `origin` through FD-89's squash and this file's
   fold (2026-11-14, on the user's "Allow and then push").
@@ -318,7 +323,10 @@ The open ones. Closed items are in `docs/handoff-archive.md`, whose "Open in thi
 | FD-88 | README, HANDOFF, ARCHITECTURE, deploy files for app + mocks | done | 2026-11-14 12:51 | 2026-11-14 16:34 |
 | FD-89 | Final whole-branch security review | done | 2026-11-14 14:10 | 2026-11-14 17:39 |
 | FD-149 | The plants run's close: the seven stale plants renewed, a plants-file check, and the photo-consent ready test | done | 2026-11-14 12:51 | 2026-11-14 13:01 |
-| FD-150 | Minors batch after M7 (FD-89's lists, FD-86's tap targets) | active | 2026-11-14 17:49 | |
+| FD-150 | Minors batch: server logs, error bodies and dead code | active | 2026-11-14 17:49 | |
+| FD-151 | Minors batch: test gaps, the scans and the suite replay | active | 2026-11-14 18:27 | |
+| FD-152 | Minors batch: the survey, the demo history, the KPIs and usePolling | active | 2026-11-14 18:27 | |
+| FD-153 | Minors batch: phone tap targets, section links and three web tests | active | 2026-11-14 18:27 | |
 
 ## Last commit
 `52ecc0f` fix: never survey after an emergency or a complaint, and close the final review's test gaps (FD-89's
@@ -417,3 +425,10 @@ table and the decisions log carry over from the previous HANDOFF; closed materia
   Dokploy key: the same as stored). Dokploy env PUBLIC_HOST, SITE_HOST and PUBLIC_URL switched (and the local
   `.env.prod`), redeployed 18:15-18:16 (`DLZDVbzJRh9VIEgRpHSG0`): Let's Encrypt on both, health 200, http→https 301,
   owner sign-in, `/api/auth/me` and the KPIs 200, logout 200. No IndexNow key exists: offered, not added.
+- 2026-11-14 18:32 · PM consult 76, the after-M7 minors batch: four std tasks from main's tip (e728a55 or a later
+  docs-only tip), no file shared. FD-150: server logs, error bodies, dead code. FD-151: test gaps, scans, suite
+  replay. FD-152: survey, history, KPIs, usePolling. FD-153: phone tap targets, section links, web tests, README.
+  Each implementer · sonnet · high. Then one batch review on an integration branch, gp · opus · high (health data), 3
+  plants (1 held out), one fix round. About 1,000 lines. Design, user, consultant and pre-patient items stay out
+  (consult-76.md §1). Plan rows 1-2 now, row 3 at the close (`.agents/FD-150/plan-row3-at-close.md`). README stays
+  off main until FD-153 merges.
