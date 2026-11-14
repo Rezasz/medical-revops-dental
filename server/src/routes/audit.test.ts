@@ -154,23 +154,22 @@ describe('admin changes are audited', () => {
 
   it('a settings change records the key, never the value', async () => {
     const { t, admin } = await setup();
-    const res = await t.app.inject({ method: 'PUT', url: '/api/settings/llm', headers: { cookie: admin }, payload: { provider: 'openai', model: 'model-x' } });
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ ok: true, settings: { llm_provider: 'openai', llm_model: 'model-x' } });
-    // The provider was already openai: only the key that changed is recorded.
-    expect(parsed(t)).toEqual([
-      expect.objectContaining({ actor_kind: 'break_glass', action: 'settings.change', target_kind: null, target_id: null, detail: { key: 'llm_model' } }),
-    ]);
-
+    // FD-83 moved the model setting to the Integrations screen: the ignore list is the settings route left.
     const ignore = await t.app.inject({ method: 'PUT', url: '/api/settings/ignore-numbers', headers: { cookie: admin }, payload: { numbers: ['(480) 555-0177'] } });
+    expect(ignore.statusCode).toBe(200);
     expect(ignore.json()).toMatchObject({ ignore_numbers: ['+14805550177'] });
-    expect(newest(t)).toEqual(expect.objectContaining({ action: 'settings.change', detail: { key: 'ignore_numbers' } }));
+    expect(parsed(t)).toEqual([
+      expect.objectContaining({ actor_kind: 'break_glass', action: 'settings.change', target_kind: null, target_id: null, detail: { key: 'ignore_numbers' } }),
+    ]);
     // Saving the same values again changes nothing, so nothing more is recorded.
     await t.app.inject({ method: 'PUT', url: '/api/settings/ignore-numbers', headers: { cookie: admin }, payload: { numbers: ['(480) 555-0177'] } });
+    expect(rows(t)).toHaveLength(1);
+    await t.app.inject({ method: 'PUT', url: '/api/settings/ignore-numbers', headers: { cookie: admin }, payload: { numbers: ['(602) 555-0144'] } });
+    expect(newest(t)).toEqual(expect.objectContaining({ action: 'settings.change', detail: { key: 'ignore_numbers' } }));
     expect(rows(t)).toHaveLength(2);
 
     const all = JSON.stringify(rows(t));
-    for (const value of ['model-x', '5550', 'true']) expect(all).not.toContain(value);
+    for (const value of ['5550', 'true']) expect(all).not.toContain(value);
   });
 
   it('staff management is recorded', async () => {
@@ -227,16 +226,16 @@ describe('when the audit log refuses an entry', () => {
     const agentCookie = authCookie(t.app, t.db, { kind: 'staff', staff_id: agent.id, role: 'staff' });
     const agentRow = () => t.db.prepare('SELECT first_name, active FROM agents WHERE id = ?').get(agent.id);
     const agentBefore = agentRow();
-    const llmBefore = getSettings(t.db).llm_model;
+    const ignoreBefore = getSettings(t.db).ignore_numbers;
     const agentsBefore = t.db.prepare('SELECT COUNT(*) FROM agents').pluck().get() as number;
     const sessionsBefore = sessionCount(t);
     refuseAudit(t);
 
     // A settings change: the setting is unchanged.
-    const llm = await t.app.inject({ method: 'PUT', url: '/api/settings/llm', headers: { cookie: admin }, payload: { provider: 'openai', model: 'model-zz' } });
-    expect(llm.statusCode).toBe(500);
-    expect(llm.json()).toEqual(INTERNAL);
-    expect(getSettings(t.db).llm_model).toBe(llmBefore);
+    const ignore = await t.app.inject({ method: 'PUT', url: '/api/settings/ignore-numbers', headers: { cookie: admin }, payload: { numbers: ['(602) 555-0145'] } });
+    expect(ignore.statusCode).toBe(500);
+    expect(ignore.json()).toEqual(INTERNAL);
+    expect(getSettings(t.db).ignore_numbers).toEqual(ignoreBefore);
 
     // A staff create: no agent row, and no PIN sent.
     const created = await t.app.inject({

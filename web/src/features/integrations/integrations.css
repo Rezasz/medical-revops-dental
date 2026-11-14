@@ -1,0 +1,320 @@
+/* Settings → Integrations (FD-83). Phone first: one column, rows as cards, fields stacked and the tools as a toggle
+   list; from 768px the fields sit two to a line and the tools in two columns. Colours are the theme's tokens only. */
+.ig-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 960px;
+}
+.ig-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ig-eyebrow {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+.ig-heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.ig-lead {
+  margin: 0;
+}
+.ig-category {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ig-category__add {
+  display: flex;
+}
+.ig-role {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* A row is a card. */
+.ig-row,
+.ig-whatsapp,
+.ig-models,
+.ig-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.ig-row__head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ig-row__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.ig-row__title strong {
+  color: var(--text);
+}
+.ig-row__state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.ig-row__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px 16px;
+}
+.ig-row__save {
+  display: flex;
+  align-items: flex-end;
+}
+.ig-row__secrets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ig-row__test {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+/* A write-only secret. */
+.ig-secret {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.ig-secret__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ig-secret__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ig-secret__actions {
+  display: flex;
+  gap: 8px;
+}
+.ig-secret__form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ig-field-label {
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* An MCP connector's tools. */
+.ig-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.ig-tools__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ig-tools__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ig-tools__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px 16px;
+}
+.ig-tool {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+.ig-tool__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ig-tool__name {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+/* Greyed: outside the contract, or no longer listed by the server. */
+.ig-tool--greyed {
+  opacity: 0.6;
+}
+.ig-tool--greyed .ig-tool__name {
+  color: var(--muted);
+}
+
+/* The model per task. */
+.ig-models__title {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--text);
+}
+.ig-models__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ig-model {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.ig-model__label {
+  display: flex;
+  flex-direction: column;
+}
+.ig-model__inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.ig-model__check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ig-ok {
+  color: var(--success);
+}
+.ig-bad {
+  color: var(--danger);
+}
+
+/* WhatsApp: the badge stays visible at every width. */
+.ig-whatsapp__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+}
+
+/* Try a read tool. */
+.ig-panel__toggle {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent-text);
+  cursor: pointer;
+}
+.ig-panel__toggle::before {
+  content: '▸ ';
+}
+.ig-panel__toggle[aria-expanded='true']::before {
+  content: '▾ ';
+}
+.ig-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ig-panel__pre {
+  margin: 4px 0 0;
+  max-height: 320px;
+  overflow: auto;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ig-add {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+@media (min-width: 768px) {
+  .ig-row__head {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .ig-row__fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ig-tools__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ig-model {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr) 220px;
+    align-items: start;
+    gap: 16px;
+  }
+  .ig-model__inputs {
+    grid-template-columns: 160px minmax(0, 1fr);
+  }
+  .ig-model__check {
+    padding-top: 22px;
+  }
+}

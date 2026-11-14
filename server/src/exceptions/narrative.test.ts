@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fakeChatModel, makeDeps, testEnv } from '../../test/helpers.js';
 import type { ChatRequest } from '../contracts.js';
-import { setSetting } from '../db/settings.js';
 import { draftNarrative, narrativeAvailable } from './narrative.js';
 
 const FACTS = {
@@ -28,6 +27,7 @@ describe('draftNarrative', () => {
       expect(r.model.requests).toHaveLength(1);
       const req = r.model.requests[0] as ChatRequest;
       expect(req.messages.map((m) => m.role)).toEqual(['system', 'user']);
+      expect(req.task).toBe('drafting');
       expect(req.messages[0]?.content).toBe(SYSTEM);
       expect(req.tools ?? []).toEqual([]);
       const user = String(req.messages[1]?.content);
@@ -84,25 +84,21 @@ describe('draftNarrative', () => {
   });
 
   it('is not available without a key for the configured provider, and then asks nothing', async () => {
-    const none = rig(() => ({ content: 'a draft', tool_calls: [] }), { OPENAI_API_KEY: '', DEEPINFRA_API_KEY: 'di-test' });
+    const none = rig(() => ({ content: 'a draft', tool_calls: [] }));
     try {
+      none.model.keyed = false;
       expect(narrativeAvailable(none.deps)).toBe(false);
       expect(await draftNarrative(none.deps, FACTS, new AbortController().signal)).toBeNull();
       expect(none.model.requests).toHaveLength(0);
-      // The key that counts is the configured provider's.
-      setSetting(none.deps.db, 'llm_provider', 'deepinfra');
+      // The key that counts is the drafting task's provider's (FD-83).
+      none.model.keyed = (task) => task === 'drafting';
       expect(narrativeAvailable(none.deps)).toBe(true);
       expect(await draftNarrative(none.deps, FACTS, new AbortController().signal)).toBe('a draft');
-      setSetting(none.deps.db, 'llm_provider', 'openai');
+      none.model.keyed = (task) => task !== 'drafting';
       expect(narrativeAvailable(none.deps)).toBe(false);
+      expect(new Set(none.model.asked)).toEqual(new Set(['drafting']));
     } finally {
       none.done();
-    }
-    const blank = rig(() => ({ content: 'a draft', tool_calls: [] }), { OPENAI_API_KEY: '   ' });
-    try {
-      expect(narrativeAvailable(blank.deps)).toBe(false);
-    } finally {
-      blank.done();
     }
     const keyed = rig(() => ({ content: 'a draft', tool_calls: [] }));
     try {

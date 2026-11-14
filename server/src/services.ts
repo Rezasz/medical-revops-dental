@@ -16,6 +16,7 @@ import { startOptOutRetry } from './gate/optOut.js';
 import { reconcileReservedSends } from './gate/reconcile.js';
 import { parseSettingsKey } from './integrations/crypto.js';
 import { createChatModel } from './llm/index.js';
+import { seedLlmFromEnv } from './llm/keys.js';
 import { createNotifier } from './push/index.js';
 import { createSuiteRunner } from './suites/runner.js';
 import { markInterrupted } from './suites/store.js';
@@ -43,6 +44,10 @@ export interface ServiceOpts {
  * time, so the order here does not matter and deps is mutated in place rather than rebuilt.
  */
 export function wireServices(deps: AppDeps, opts: ServiceOpts = {}): void {
+  // FD-83: the env's LLM keys into the store, once, after the migrations and before any service exists (the first
+  // boot's only read of them). Providers only in the log: never a key.
+  const llm = seedLlmFromEnv(deps.db, deps.env, parseSettingsKey(deps.env.SETTINGS_KEY));
+  if (llm.created.length > 0) deps.log.info({ providers: llm.created }, 'llm_keys_seeded');
   const keep = new Set(opts.keep ?? []);
   const wa = createWhatsApp(deps, opts.whatsapp);
   deps.waSessions = wa.sessions;

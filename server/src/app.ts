@@ -177,10 +177,11 @@ export function createStubServices(): Omit<AppDeps, 'env' | 'db' | 'log'> {
     complete: async () => {
       throw new Error('chat model not wired');
     },
-    check: async () => ({ ok: false, error: 'not wired' }),
+    check: async () => ({ ok: false, error: 'unavailable' }),
     transcribe: async () => {
       throw new Error('chat model not wired');
     },
+    ready: () => false,
   };
   const connectors: ConnectorRegistry = {
     forRole: () => null,

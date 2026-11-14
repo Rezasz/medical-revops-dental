@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import { Socket, type AddressInfo } from 'node:net';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { checkConnectorUrl, createSafeFetch, isBlockedAddress, pinnedLookup, UnsafeRequestError, type SafeFetchPolicy } from './safeFetch.js';
 
 interface TestServer {
@@ -19,19 +19,21 @@ afterEach(async () => {
   }
 });
 
-async function serve(handler: (req: IncomingMessage, res: ServerResponse) => void): Promise<TestServer> {
+/** A server on 127.0.0.1 and a free port, or on the given loopback address and port. */
+async function serve(handler: (req: IncomingMessage, res: ServerResponse) => void, at: { host?: string; port?: number } = {}): Promise<TestServer> {
   const state = { received: 0 };
   const server = createServer((req, res) => {
     state.received += 1;
     handler(req, res);
   });
   servers.push(server);
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+  const host = at.host ?? '127.0.0.1';
+  await new Promise<void>((resolve) => server.listen(at.port ?? 0, host, () => resolve()));
   const port = (server.address() as AddressInfo).port;
   return {
     port,
-    hostPort: `127.0.0.1:${port}`,
-    url: `http://127.0.0.1:${port}`,
+    hostPort: `${host}:${port}`,
+    url: `http://${host}:${port}`,
     get received() {
       return state.received;
     },
@@ -65,6 +67,19 @@ async function reasonOf(work: () => Promise<unknown>): Promise<string> {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** The error code (ECONNREFUSED, …) a promise rejects with, else what reasonOf says. */
+async function errorCodeOf(work: () => Promise<unknown>): Promise<string> {
+  let code: string | null = null;
+  const reason = await reasonOf(() =>
+    work().catch((err: unknown) => {
+      const c = (err as { code?: unknown } | null)?.code;
+      if (typeof c === 'string') code = c;
+      throw err;
+    }),
+  );
+  return code ?? reason;
 }
 
 /** The status and body of a response that should come through, or why it did not. */
@@ -268,5 +283,69 @@ describe('connector URL safety', () => {
     expect(await reasonOf(() => f(`${target.url}/never`))).toBe('timeout');
     expect(Date.now() - started).toBeLessThan(2_000);
     expect(await reasonOf(async () => (await f(`${target.url}/stall-body`)).text())).toBe('timeout');
+  });
+});
+
+// FD-83: up to the first four resolved addresses are tried in turn, the next only after a connect that failed before
+// any request byte was written. Every resolved address is checked first, whichever are tried.
+describe('safeFetch addresses', () => {
+  const NAME = 'connector.example';
+  const resolving = (addresses: string[]) => async (host: string) => (host === NAME ? addresses : []);
+
+  it('tries the next checked address when the first refuses', async () => {
+    const target = await serve((_req, res) => res.end('second'));
+    // 127.0.0.2 has nothing listening on the port: its connect is refused.
+    const f = createSafeFetch(policy({ allowHosts: [`${NAME}:${target.port}`], lookup: resolving(['127.0.0.2', '127.0.0.1']) }));
+    expect(await answer(() => f(`http://${NAME}:${target.port}/mcp`, { method: 'POST', body: '{}' }))).toEqual({ status: 200, body: 'second' });
+    expect(target.received).toBe(1);
+  });
+
+  it('never tries past a written request', async () => {
+    // The first address takes the request and drops the connection; the second would answer.
+    const first = await serve((req) => req.socket.destroy());
+    const second = await serve((_req, res) => res.end('second'), { host: '127.0.0.2', port: first.port });
+    const f = createSafeFetch(policy({ allowHosts: [`${NAME}:${first.port}`], lookup: resolving(['127.0.0.1', '127.0.0.2']) }));
+    expect(await errorCodeOf(() => f(`http://${NAME}:${first.port}/mcp`, { method: 'POST', body: '{}' }))).toBe('ECONNRESET');
+    expect(first.received).toBe(1);
+    expect(second.received).toBe(0);
+  });
+
+  it('one blocked address in the answer refuses before any connect', async () => {
+    // Every connect is refused here, on this machine: no packet leaves it whatever the fetch tries.
+    let connects = 0;
+    const spy = vi.spyOn(Socket.prototype, 'connect').mockImplementation(function (this: Socket) {
+      connects += 1;
+      process.nextTick(() => this.destroy(Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' })));
+      return this;
+    } as unknown as Socket['connect']);
+    try {
+      // Documentation addresses (RFC 5737), which isBlockedAddress lets through.
+      const pub = ['203.0.113.10', '203.0.113.11', '203.0.113.12', '203.0.113.13'];
+      for (const answerOf of [
+        [pub[0]!, '10.0.0.1'],
+        ['169.254.169.254', pub[0]!],
+        [...pub, '127.0.0.1'], // the fifth, which is never tried, is checked too
+      ]) {
+        const f = createSafeFetch(policy({ lookup: resolving(answerOf) }));
+        expect(await reasonOf(() => f(`http://${NAME}/mcp`)), answerOf.join(' ')).toBe('address');
+      }
+      expect(connects).toBe(0);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('gives up after four', async () => {
+    const target = await serve((_req, res) => res.end('reached'));
+    const refused = ['127.0.0.2', '127.0.0.3', '127.0.0.4', '127.0.0.5'];
+    const allowHosts = [`${NAME}:${target.port}`];
+    const url = `http://${NAME}:${target.port}/mcp`;
+    // Fourth in the answer: reached.
+    const fourth = createSafeFetch(policy({ allowHosts, lookup: resolving([...refused.slice(0, 3), '127.0.0.1']) }));
+    expect(await answer(() => fourth(url))).toEqual({ status: 200, body: 'reached' });
+    // Fifth: never tried, and the error is the fourth's.
+    const fifth = createSafeFetch(policy({ allowHosts, lookup: resolving([...refused, '127.0.0.1']) }));
+    expect(await errorCodeOf(() => fifth(url))).toBe('ECONNREFUSED');
+    expect(target.received).toBe(1);
   });
 });

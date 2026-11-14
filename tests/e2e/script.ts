@@ -174,6 +174,8 @@ export function scriptedModel(c: ScriptCase): ScriptedModel {
     async transcribe() {
       throw new Error('no transcription in Demo 1');
     },
+    // The script stands in for a provider with a key (FD-83's ready reads the store; the script is every task's model).
+    ready: () => true,
   };
 }
 
@@ -307,6 +309,8 @@ export function demo2Model(): ScriptedModel {
     async transcribe() {
       throw new Error('no transcription in Demo 2');
     },
+    // The script stands in for a provider with a key (FD-83's ready reads the store; the script is every task's model).
+    ready: () => true,
   };
 }
 

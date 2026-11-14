@@ -34,6 +34,10 @@ export class NameTakenError extends Error {
 export class RoleTakenError extends Error {
   override name = 'RoleTakenError';
 }
+/** Another enabled LLM row of this provider already holds its key (FD-83: one enabled key per provider). */
+export class ProviderTakenError extends Error {
+  override name = 'ProviderTakenError';
+}
 
 export type IntegrationTestResult = { ok: true; summary?: string } | { ok: false; errorClass: string; summary?: string };
 
@@ -167,12 +171,16 @@ export function updateIntegration(db: Db, id: number, patch: { name?: string; co
   return toView(db, rowOf(db, id));
 }
 
-/** The one-per-role rule lives in the partial unique index, so it holds across connections and concurrent admins. */
+/**
+ * The one-per-role and one-key-per-provider rules live in partial unique indexes, so they hold across connections and
+ * concurrent admins.
+ */
 export function setEnabled(db: Db, id: number, enabled: boolean): IntegrationView {
-  rowOf(db, id);
+  const row = rowOf(db, id);
   try {
     db.prepare('UPDATE integrations SET enabled = ?, updated_at = ? WHERE id = ?').run(enabled ? 1 : 0, stamp(), id);
   } catch (err) {
+    if (isUniqueViolation(err) && row.kind === 'llm') throw new ProviderTakenError('another enabled key of this provider exists');
     if (isUniqueViolation(err)) throw new RoleTakenError('another enabled integration holds this role');
     throw err;
   }

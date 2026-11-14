@@ -23,6 +23,10 @@ export class UnsafeRequestError extends Error {
 
 export const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 export const REQUEST_TIMEOUT_MS = 20_000;
+/** A name's resolved addresses tried in turn, at most. */
+const MAX_ADDRESS_TRIES = 4;
+/** The connect failures after which the next address is tried: the socket never opened, so nothing reached the host. */
+const CONNECT_FAILURES: ReadonlySet<string> = new Set(['ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH', 'EADDRNOTAVAIL']);
 
 // ------------------------------------------------------------------------------------------------ addresses
 
@@ -170,35 +174,66 @@ export function pinnedLookup(address: string): LookupFunction {
 /** Statuses a Response may not carry a body with. */
 const NULL_BODY = new Set([101, 103, 204, 205, 304]);
 
+/** One address's try: whether its socket opened, after which the request may have reached the host. */
+interface Attempt {
+  connected: boolean;
+}
+
+/** The next address may be tried only after a connect that failed before the socket opened: no request byte was sent. */
+function mayTryNext(err: unknown, attempt: Attempt): boolean {
+  const code = (err as { code?: unknown } | null)?.code;
+  return !attempt.connected && typeof code === 'string' && CONNECT_FAILURES.has(code);
+}
+
 /**
  * The MCP SDK's fetch for connector requests. Unless the URL's host:port is allowlisted, every address its host
- * resolves to must pass isBlockedAddress, and the socket connects to the address that was checked (the `lookup`
- * option of http.request), so a DNS answer that changes between check and connect cannot reach a blocked address.
+ * resolves to must pass isBlockedAddress before any connect, and each socket connects to the address that was checked
+ * (the `lookup` option of http.request), so a DNS answer that changes between check and connect cannot reach a blocked
+ * address. Up to the first MAX_ADDRESS_TRIES addresses are tried in resolver order, the next only after a connect
+ * failure (mayTryNext), all inside the one timeoutMs; the error after the last try is that try's.
  */
 export function createSafeFetch(policy: SafeFetchPolicy): FetchLike {
   const allowed = new Set(policy.allowHosts.map((h) => h.trim().toLowerCase()));
   const resolve = policy.lookup ?? systemLookup;
 
   return async (input, init = {}) => {
+    const startedMs = performance.now();
     const url = checkConnectorUrl(typeof input === 'string' ? input : input.href);
     const host = url.hostname.startsWith('[') ? url.hostname.slice(1, -1) : url.hostname;
     const internalOk = allowed.has(hostPortOf(url));
-    let address: string;
+    let tries: string[];
     if (isIP(host) !== 0) {
       if (!internalOk && isBlockedAddress(host)) throw new UnsafeRequestError('address');
-      address = host;
+      tries = [host];
     } else {
       const addresses = await resolve(host);
       if (addresses.length === 0) throw new UnsafeRequestError('address');
       if (!internalOk && addresses.some((a) => isBlockedAddress(a))) throw new UnsafeRequestError('address');
-      address = addresses[0] ?? '';
+      tries = addresses.slice(0, MAX_ADDRESS_TRIES);
     }
     const body = await bodyBytes(init.body);
-    return send(url, host, address, init, body, policy);
+    for (let i = 0; ; i++) {
+      const attempt: Attempt = { connected: false };
+      const leftMs = policy.timeoutMs - (performance.now() - startedMs);
+      if (leftMs <= 0) throw new UnsafeRequestError('timeout');
+      try {
+        return await send(url, host, tries[i] ?? '', init, body, { ...policy, timeoutMs: leftMs }, attempt);
+      } catch (err) {
+        if (i + 1 >= tries.length || !mayTryNext(err, attempt)) throw err;
+      }
+    }
   };
 }
 
-function send(url: URL, host: string, address: string, init: RequestInit, body: Buffer | undefined, policy: SafeFetchPolicy): Promise<Response> {
+function send(
+  url: URL,
+  host: string,
+  address: string,
+  init: RequestInit,
+  body: Buffer | undefined,
+  policy: SafeFetchPolicy,
+  attempt: Attempt,
+): Promise<Response> {
   return new Promise<Response>((resolvePromise, rejectPromise) => {
     const signal = init.signal ?? undefined;
     if (signal?.aborted) {
@@ -251,6 +286,11 @@ function send(url: URL, host: string, address: string, init: RequestInit, body: 
       }
     }
 
+    // Once the socket opens, the request is written to it: from then on this address is never left for the next.
+    req.on('socket', (socket) => {
+      if (!socket.connecting) attempt.connected = !socket.destroyed;
+      else socket.once('connect', () => (attempt.connected = true));
+    });
     req.on('error', (err) => fail(err));
     req.on('response', (res) => {
       const status = res.statusCode ?? 0;

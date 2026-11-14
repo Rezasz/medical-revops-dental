@@ -108,12 +108,14 @@ describe('the review to post automation', () => {
     expect(r.model.requests).toHaveLength(2);
 
     // No key at all: the fixed caption straight away, and the model is never called.
-    const none = rig(() => answer(CAPTION), { OPENAI_API_KEY: undefined, DEEPINFRA_API_KEY: undefined });
+    const none = rig(() => answer(CAPTION));
+    none.model.keyed = false;
     none.on('2026-11-08T19:00:00.000Z');
     none.review({ at: '2026-11-09T16:00:00.000Z' });
     expect(await none.run()).toEqual({ review_to_post: 1 });
     expect(getItem(none.db, none.posts()[0]!)).toMatchObject({ body: `${FIXED}\n\n${QUOTE}`, ai: false, source: 'review' });
     expect(none.model.requests).toHaveLength(0);
+    expect(new Set(none.model.asked)).toEqual(new Set(['content_series']));
     expect(none.db.prepare("SELECT last_error FROM content_automations WHERE key = 'review_to_post'").pluck().get()).toBeNull();
   });
 

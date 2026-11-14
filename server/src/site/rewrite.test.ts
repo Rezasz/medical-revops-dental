@@ -104,9 +104,11 @@ describe('rewriting one website field', () => {
   });
 
   it('no model → no_model', async () => {
-    const { deps, model } = rig('We would love to see you.', verdict(), { env: testEnv({ OPENAI_API_KEY: undefined, DEEPINFRA_API_KEY: undefined }) });
+    const { deps, model } = rig('We would love to see you.', verdict());
+    model.keyed = (task) => task !== 'drafting';
     expect(await rewriteField(deps, REQ)).toEqual({ ok: false, code: 'no_model' });
     expect(model.requests).toEqual([]);
+    expect(model.asked).toEqual(['drafting']);
   });
 
   it('logs carry no text', async () => {

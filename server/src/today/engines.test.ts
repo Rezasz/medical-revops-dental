@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { makeDeps, testCadence, testEnv, type TestDeps, type TmpDb } from '../../test/helpers.js';
 import { ScenarioInput, upsertScenario } from '../assistant/scenarios.js';
-import { PRACTICE_TIME_ZONE, type CadenceKind, type EngineLine, type TodayEngine } from '../contracts.js';
+import { PRACTICE_TIME_ZONE, type CadenceKind, type EngineLine, type ModelTask, type TodayEngine } from '../contracts.js';
 import { saveVoiceSettings } from '../calls/coverage.js';
 import type { VoiceControl } from '../channels/types.js';
 import { openPatientConversation } from '../conversations/core.js';
@@ -36,6 +36,13 @@ function fresh(env: Parameters<typeof testEnv>[0] = {}) {
   setClockForTests(() => NOW.getTime());
   made = makeDeps({ env: testEnv(env) });
   return made.deps;
+}
+
+/** fresh(), with no model key for `task`'s provider and every other task ready; null: no key at all (FD-83). */
+function keyless(task: ModelTask | null): TestDeps {
+  const deps = fresh();
+  deps.chatModel.keyed = task === null ? false : (t) => t !== task;
+  return deps;
 }
 
 const cadence = (db: TestDeps['db'], key: string, kind: CadenceKind, status: 'on' | 'off', over: { seeded?: boolean; banner?: string | null } = {}) =>
@@ -119,11 +126,11 @@ describe('your engines', () => {
     expect(lineOf(cards, 'texts_chat')).toMatchObject({ state: 'live' });
     release();
 
-    // An auto scenario and an SMS channel but no key for the configured provider: Setting up, never Live.
-    const keyless = fresh({ OPENAI_API_KEY: undefined });
-    upsertScenario(keyless.db, auto);
-    sms(keyless);
-    cards = enginesFor(keyless, NOW).cards;
+    // An auto scenario and an SMS channel but no key for the patient chat's provider: Setting up, never Live.
+    const noKey = keyless('patient_chat');
+    upsertScenario(noKey.db, auto);
+    sms(noKey);
+    cards = enginesFor(noKey, NOW).cards;
     expect(lineOf(cards, 'front_desk').state).toBe('setting_up');
     expect(lineOf(cards, 'texts_chat').state).toBe('setting_up');
     release();
@@ -137,7 +144,7 @@ describe('your engines', () => {
     release();
 
     // Neither a key nor anything else: Available.
-    const bare = fresh({ OPENAI_API_KEY: undefined });
+    const bare = keyless(null);
     cards = enginesFor(bare, NOW).cards;
     expect(lineOf(cards, 'front_desk').state).toBe('available');
     expect(lineOf(cards, 'texts_chat').state).toBe('available');
@@ -213,9 +220,9 @@ describe('your engines', () => {
     expect(callLine(deps)).toMatchObject({ state: 'available', detail: null });
     release();
 
-    // A channel and a mode but no key for the model: Setting up, never Live.
-    const keyless = fresh({ OPENAI_API_KEY: undefined });
-    line(keyless, true);
-    expect(callLine(keyless)).toMatchObject({ state: 'setting_up', detail: '0 answered · 0 booked today' });
+    // A channel and a mode but no key for the phone calls' model: Setting up, never Live.
+    const noKey = keyless('voice_chat');
+    line(noKey, true);
+    expect(callLine(noKey)).toMatchObject({ state: 'setting_up', detail: '0 answered · 0 booked today' });
   });
 });

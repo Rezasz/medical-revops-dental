@@ -129,6 +129,11 @@ export const AUDIT_ACTIONS = {
   'ads.campaign_create': ['platform'], // target ad_campaign:<id>; never the campaign's name (FD-73)
   'ads.campaign_status': ['status'], // target ad_campaign:<id>; on | off (FD-73)
   'demo.history': ['days'], // target demo:history; the days of the window written (FD-78)
+  'integration.models': ['tasks'], // target settings:integration.models; comma list of changed task keys, never model names (FD-83)
+  'integration.tools_sync': ['count', 'status'], // target integration:<id>; tools stored, ok | error (FD-83)
+  'integration.tool_allow': ['tool'], // target integration:<id>; the contract's tool name (FD-83)
+  'integration.tool_block': ['tool'], // target integration:<id>; the contract's tool name (FD-83)
+  'integration.models_check': ['task', 'status'], // target integration:<id> of the task's provider's enabled row, else settings:integration.models; ok | error (FD-83)
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

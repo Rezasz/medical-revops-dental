@@ -1,10 +1,10 @@
-import type { CheckResult, ConnectorStatus, LlmProvider, SettingsResponse } from '@contracts';
-import { Server, Sparkles, UserX } from 'lucide-react';
+import type { SettingsResponse } from '@contracts';
+import { ChevronRight, Plug, UserX } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { sessionView, useSession } from '../../app/session';
 import { api, errorMessage } from '../../lib/api';
-import { Button, Card, Field, Notice, SectionLabel, Select, SettingRow, Spinner, Tag, useAction } from '../../ui';
-import type { Tone } from '../../lib/format';
+import { Link } from '../../app/router';
+import { Button, Card, Field, Notice, SectionLabel, SettingRow, Spinner, useAction } from '../../ui';
 import { MyWhatsApp } from './MyWhatsApp';
 import { NotificationsRow } from './Notifications';
 import './settings.css';
@@ -30,11 +30,6 @@ export function SettingsPage() {
   return <AdminSettings onSignOut={() => void signOut()} />;
 }
 
-const PROVIDERS: { value: LlmProvider; label: string }[] = [
-  { value: 'openai', label: 'OpenAI' },
-  { value: 'deepinfra', label: 'DeepInfra' },
-];
-
 function AdminSettings({ onSignOut }: { onSignOut: () => void }) {
   const [settings, setSettings] = useState<SettingsResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -57,8 +52,7 @@ function AdminSettings({ onSignOut }: { onSignOut: () => void }) {
       <SectionLabel>This device</SectionLabel>
       <NotificationsRow />
       <SectionLabel>Connections</SectionLabel>
-      <LlmCard settings={settings} onSaved={setSettings} />
-      <ConnectorsCard settings={settings} />
+      <ConnectionsRow />
       <SectionLabel>WhatsApp</SectionLabel>
       <MyWhatsApp />
       <IgnoreCard settings={settings} onSaved={setSettings} />
@@ -71,106 +65,20 @@ function AdminSettings({ onSignOut }: { onSignOut: () => void }) {
   );
 }
 
-function LlmCard({ settings, onSaved }: { settings: SettingsResponse; onSaved: (s: SettingsResponse) => void }) {
-  const [provider, setProvider] = useState<LlmProvider>(settings.llm_provider);
-  const [model, setModel] = useState(settings.llm_model);
-  const [checkResult, setCheckResult] = useState<CheckResult | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [open, setOpen] = useState(false);
-
-  const configured = settings.providers_configured[provider];
-  const reset = () => {
-    setCheckResult(null);
-    setSaveError(null);
-    setSaved(false);
-  };
-
-  const check = useAction(async () => {
-    reset();
-    setCheckResult(await api('POST /api/settings/llm/check', { body: { provider, model: model.trim() } }));
-  });
-  const save = useAction(async () => {
-    reset();
-    const res = await api('PUT /api/settings/llm', { body: { provider, model: model.trim() } });
-    if (res.ok) {
-      onSaved(res.settings);
-      setSaved(true);
-    } else {
-      setSaveError(res.error);
-    }
-  });
-
-  const savedProvider = PROVIDERS.find((p) => p.value === settings.llm_provider)?.label ?? settings.llm_provider;
+/** Everything the front desk talks to lives on its own screen (FD-83). */
+function ConnectionsRow() {
   return (
     <SettingRow
-      icon={Sparkles}
-      tone="gold"
-      title={`${savedProvider} · ${settings.llm_model}`}
-      sub="AI provider and model in use"
+      icon={Plug}
+      tone="muted"
+      title="Connections"
+      sub="AI models, channels, practice systems and growth platforms"
       right={
-        <Button small variant="secondary" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          Change
-        </Button>
+        <Link to="/settings/integrations" className="btn btn--secondary btn--small" aria-label="Open integrations">
+          Integrations <ChevronRight size={14} aria-hidden />
+        </Link>
       }
-    >
-      {open && (
-        <div className="stack">
-          <Select
-            label="Provider"
-            value={provider}
-            onChange={(v) => {
-              setProvider(v);
-              reset();
-            }}
-            options={PROVIDERS.map((p) => ({ ...p, label: settings.providers_configured[p.value] ? p.label : `${p.label} (no API key in .env)` }))}
-          />
-          {!configured && <Notice tone="warn">No API key in .env for this provider. Add it on the server and restart.</Notice>}
-          <Field label="Model" value={model} onChange={(v) => { setModel(v); reset(); }} autoComplete="off" />
-          <div className="btn-row">
-            <Button variant="secondary" busy={check.busy} disabled={!model.trim() || !configured} onClick={() => void check.run()}>
-              Check
-            </Button>
-            <Button variant="gold" busy={save.busy} disabled={!model.trim() || !configured} onClick={() => void save.run()}>
-              Save
-            </Button>
-          </div>
-          {checkResult?.ok && <Notice tone="ok">Model answered in {checkResult.latency_ms} ms.</Notice>}
-          {checkResult && !checkResult.ok && <Notice tone="error">{checkResult.error}</Notice>}
-          {saveError && <Notice tone="error">Not saved: {saveError}</Notice>}
-          {saved && <Notice tone="ok">Saved.</Notice>}
-          {(check.error ?? save.error) && <Notice tone="error">{check.error ?? save.error}</Notice>}
-          <span className="muted small">Check and Save send one small tool-call request. A model that fails is not saved.</span>
-        </div>
-      )}
-    </SettingRow>
-  );
-}
-
-const CONNECTOR_STATES: Record<ConnectorStatus['state'], { label: string; tone: Tone }> = {
-  missing: { label: 'Not set up', tone: 'muted' },
-  disabled: { label: 'Off', tone: 'muted' },
-  untested: { label: 'Not tested', tone: 'gold' },
-  ok: { label: 'Working', tone: 'green' },
-  error: { label: 'Failing', tone: 'orange' },
-};
-
-function ConnectorsCard({ settings }: { settings: SettingsResponse }) {
-  return (
-    <>
-      {settings.connectors.map((c) => (
-        <SettingRow
-          key={c.role}
-          icon={Server}
-          tone="muted"
-          title={c.label}
-          sub={c.name ?? 'No connector'}
-          right={<Tag tone={CONNECTOR_STATES[c.state].tone}>{CONNECTOR_STATES[c.state].label}</Tag>}
-        >
-          {c.last_test_summary && <span className="muted small">{c.last_test_summary}</span>}
-        </SettingRow>
-      ))}
-    </>
+    />
   );
 }
 

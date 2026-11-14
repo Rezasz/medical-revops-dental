@@ -41,7 +41,10 @@ describe('the Ask AI line', () => {
 
     made?.tmp.cleanup();
     made = undefined;
-    const keyless = enginesFor(fresh({ OPENAI_API_KEY: undefined }), NOW);
+    // No key for the ⌘K assistant's provider; every other task ready (FD-83).
+    const noKey = fresh();
+    noKey.chatModel.keyed = (task) => task !== 'copilot';
+    const keyless = enginesFor(noKey, NOW);
     expect(keyless.cards.flatMap((c) => c.lines).find((l) => l.key === 'ask_ai')).toEqual({ key: 'ask_ai', label: 'Ask AI ⌘K', state: 'available', detail: null, href: '/assistant' });
     // One Live line fewer for the same install.
     expect(keyless.live_total).toBe(keyed.live_total - 1);

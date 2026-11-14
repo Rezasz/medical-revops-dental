@@ -20,7 +20,6 @@ import type { AppDeps } from '../deps.js';
 import type { Actor } from '../exceptions/types.js';
 import type { AdCampaign, AdType } from '../integrations/contracts/ads.js';
 import { addDays, localParts, zonedInstant } from '../lib/time.js';
-import { llmKeySet } from '../llm/index.js';
 import { bookedByCampaign } from './attribution.js';
 import { within } from './overview.js';
 
@@ -81,7 +80,7 @@ export const topAdsAutomation: ContentAutomation = {
     // The week is looked at once: whatever it finds, it is claimed (with nothing made) unless it could not look.
     const week = `week:${monday}`;
     if (ctx.claimed(week)) return ctx.made();
-    if (!llmKeySet(deps)) {
+    if (!deps.chatModel.ready('content_series')) {
       ctx.note('no_model');
       return ctx.made();
     }

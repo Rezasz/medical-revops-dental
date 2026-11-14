@@ -56,10 +56,12 @@ export const envSchema = z
     /** FD-67: the public website's host; blank means site. + PUBLIC_URL's host (site/host.ts siteHostOf) */
     SITE_HOST: siteHost,
     DATA_DIR: required,
+    /** FD-83: first boot only. llm/keys.ts seals each key into the integrations store once, and seeds the models from the
+     * provider and model; after that the store is read and these never are. The app boots with none of the four. */
     OPENAI_API_KEY: optional,
     DEEPINFRA_API_KEY: optional,
-    LLM_PROVIDER: blankIsUnset(z.enum(['openai', 'deepinfra'])),
-    LLM_MODEL: required,
+    LLM_PROVIDER: blankIsUnset(z.enum(['openai', 'deepinfra']).optional()),
+    LLM_MODEL: optional,
     /**
      * Comma list of host:port a connector may reach even when it resolves to an internal address (the mocks on
      * localhost, a connector on the private network). Blank means none: every other host must resolve to public addresses.
@@ -122,8 +124,6 @@ export const envSchema = z
     if (env.SITE_HOST !== undefined && env.SITE_HOST === new URL(env.PUBLIC_URL).hostname.toLowerCase()) {
       ctx.addIssue({ code: 'custom', path: ['SITE_HOST'], message: "must differ from PUBLIC_URL's host" });
     }
-    const key = env.LLM_PROVIDER === 'openai' ? 'OPENAI_API_KEY' : 'DEEPINFRA_API_KEY';
-    if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: `is required when LLM_PROVIDER=${env.LLM_PROVIDER}` });
     if (env.SEED_CONNECTORS === 'mocks') {
       const needed = ['MOCKS_URL', 'MOCK_DENTRIX_TOKEN', ...MOCK_CHANNEL_SECRETS] as const;
       for (const name of needed) {

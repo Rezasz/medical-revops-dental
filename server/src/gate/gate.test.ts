@@ -1045,6 +1045,8 @@ describe('the send gate on a call', () => {
     const said: Said[] = [];
     s.t.deps.channels = withVoice(s.t.deps.channels, said);
     const id = patientWrites(s.db, 'voice', PHONE, 'Hello?');
+    // The stand-in is not FD-63's mock: in fictional mode it speaks only to an allowlisted caller (rule 2).
+    addToDemoAllowlist(s.db, { phone: PHONE, label: 'Demo phone' }, null);
     const first = liveCall(s.db, id);
     const speak = async (n: number): Promise<string[]> => {
       const got: string[] = [];

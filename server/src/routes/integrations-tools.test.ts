@@ -79,7 +79,8 @@ describe('connector read tools', () => {
     const listed = await t.app.inject({ method: 'GET', url: '/api/integrations/tools', headers: { cookie } });
     expect(listed.statusCode).toBe(200);
     const body = listed.json<IntegrationToolsResponse>();
-    expect(body).toMatchObject({ llm_provider: 'openai', llm_model: 'gpt-test' });
+    // FD-83: the listing no longer names a model.
+    expect(Object.keys(body).sort()).toEqual(['connectors', 'tools']);
     expect(body.connectors.filter((c) => c.role === 'pms')).toEqual([expect.objectContaining({ role: 'pms', name: 'Dentrix (mock)', state: 'untested' })]);
     const reads = Object.entries(PMS_TOOLS).filter(([, tool]) => tool.kind === 'read').map(([name]) => `pms__${name}`);
     expect(body.tools.map((tool) => tool.name).sort()).toEqual([...reads].sort());

@@ -131,13 +131,16 @@ describe('repurpose top ads', () => {
   });
 
   it('without a model it makes nothing and notes no_model; a draft the content check refuses makes nothing', async () => {
-    const none = await rig(undefined, { OPENAI_API_KEY: undefined, DEEPINFRA_API_KEY: undefined });
+    const none = await rig();
+    none.model.keyed = false;
     none.bookedFrom('ad_0003');
     none.at('2026-11-16T15:00:00.000Z');
     expect(await none.run()).toEqual({ top_ads: 0 });
     expect([none.posts(), none.lastError(), none.model.requests.length]).toEqual([[], 'no_model', 0]);
     // No claim was taken, so a key added later that week makes the post.
-    (none.deps.env as { OPENAI_API_KEY?: string }).OPENAI_API_KEY = 'sk-test';
+    none.model.keyed = true;
+    // The content series' model (FD-83) is the one asked about, and the one called.
+    expect(new Set(none.model.asked)).toEqual(new Set(['content_series']));
     none.at('2026-11-16T15:05:00.000Z');
     expect(await none.run()).toEqual({ top_ads: 1 });
     expect(none.lastError()).toBeNull();

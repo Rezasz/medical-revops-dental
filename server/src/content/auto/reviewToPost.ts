@@ -8,7 +8,6 @@ import { PRACTICE_TIME_ZONE } from '../../contracts.js';
 import type { Actor } from '../../exceptions/types.js';
 import { REVIEW_PLATFORM_NAMES } from '../../integrations/contracts/reviews.js';
 import { addDays, localParts, zonedInstant } from '../../lib/time.js';
-import { llmKeySet } from '../../llm/index.js';
 import { reviewsFor } from '../../reputation/store.js';
 import type { ContentAutomation } from '../automations.js';
 import { quotableExcerpt, quoteBlock } from '../check.js';
@@ -62,7 +61,7 @@ export const reviewToPost: ContentAutomation = {
       if (hitsFor(db, checkedText(fixed), null).length > 0) continue;
       let draft = fixed;
       let ai = false;
-      if (llmKeySet(deps)) {
+      if (deps.chatModel.ready('content_series')) {
         try {
           const [written] = (await draftWithModel(deps, { brief: BRIEF, channels: ['instagram', 'facebook'], quote: { excerpt, block } }, signal)) ?? [];
           if (written && hitsFor(db, checkedText(written), null).length === 0) {

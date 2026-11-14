@@ -279,7 +279,7 @@ export async function startStack(o: { model: ChatModel; at?: string }): Promise<
       db.close();
     });
     loadDemoOffset(db);
-    initSettings(db, { llm_provider: env.LLM_PROVIDER, llm_model: env.LLM_MODEL });
+    initSettings(db);
     // main.ts L22: a night left running by the last process is interrupted (FD-48).
     markInterrupted(db);
     // main.ts L23-25: the install's seed.

@@ -112,14 +112,14 @@ export const inboundFrom = (db: TestDeps['db'], address: string, body: string): 
 export interface WorldOptions {
   /** overrides for the deps (a chat model, a capturing log) */
   deps?: Partial<AppDeps>;
-  /** no LLM key set */
+  /** no LLM key in the store: the world's fake chat model answers ready false (FD-83) */
   noKey?: boolean;
 }
 
 /** Call after `at()`. The caller closes `deps.connectors` and `tmp` through `closeWorld`. */
 export function buildWorld(o: WorldOptions = {}): World {
-  const env = o.noKey ? testEnv({ OPENAI_API_KEY: undefined, DEEPINFRA_API_KEY: undefined }) : testEnv();
-  const { deps, tmp } = makeDeps({ env, ...(o.deps ?? {}) });
+  const { deps, tmp } = makeDeps({ env: testEnv(), ...(o.deps ?? {}) });
+  if (o.noKey) deps.chatModel.keyed = false;
   const db = deps.db;
   const billing = createTeam(db, { key: 'billing', name: 'Billing' });
   const front = createTeam(db, { key: 'front_office', name: 'Front office' });

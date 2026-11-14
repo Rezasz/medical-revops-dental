@@ -5,6 +5,7 @@
 import { mockEmailTester, mockSmsTester } from '../channels/registry.js';
 import { mcpContractTester } from '../connectors/registry.js';
 import type { IntegrationView } from '../contracts.js';
+import { llmKeyTester } from '../llm/tester.js';
 import type { IntegrationTestResult } from './store.js';
 
 export type { IntegrationTestResult } from './store.js';
@@ -20,6 +21,8 @@ export const INTEGRATION_TESTERS: Partial<Record<string, IntegrationTester>> = {
   mcp: mcpContractTester,
   mock_sms: mockSmsTester,
   mock_email: mockEmailTester,
+  openai: llmKeyTester,
+  deepinfra: llmKeyTester,
 };
 
 export const TEST_TIMEOUT_MS = 15_000;

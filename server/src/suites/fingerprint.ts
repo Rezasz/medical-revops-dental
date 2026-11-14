@@ -7,14 +7,25 @@ import { listScenarios } from '../assistant/scenarios.js';
 import { getAssistantSettings } from '../assistant/settings.js';
 import { CALLBACK_HOURS_KEY } from '../callbacks/book.js';
 import type { Db } from '../db/core.js';
-import { getSettings } from '../db/settings.js';
 import { knowledgePart } from '../knowledge/store.js';
+import { getModelChoices } from '../llm/models.js';
 import { getPracticeProfile } from '../practice/profile.js';
 
-/** `<provider>:<model>` as the chat model calls it: the settings' (llm/index.ts reads them on every call). */
+/** `<provider>:<model>` of the patient chat's task, as the chat model calls it (llm/models.ts, read on every call). */
 export function runModel(db: Db): string {
-  const s = getSettings(db);
-  return `${s.llm_provider}:${s.llm_model}`;
+  const { provider, model } = getModelChoices(db).patient_chat;
+  return `${provider}:${model}`;
+}
+
+/**
+ * The fingerprint's model part (FD-83): runModel, the format it had before the model per task, so an unchanged model
+ * keeps its suites passing; `|classify=<provider>:<model>` is added only when the classifier's model differs.
+ */
+export function modelPart(db: Db): string {
+  const { classify } = getModelChoices(db);
+  const run = runModel(db);
+  const sorting = `${classify.provider}:${classify.model}`;
+  return sorting === run ? run : `${run}|classify=${sorting}`;
 }
 
 /** A settings row as stored, parsed; null when absent. */
@@ -38,7 +49,7 @@ export const SETUP_PARTS: Record<string, (db: Db) => unknown> = {
   guardrails: (db) => rawSetting(db, 'guardrails'),
   callback_hours: (db) => rawSetting(db, CALLBACK_HOURS_KEY),
   practice_profile: (db) => getPracticeProfile(db),
-  model: (db) => runModel(db),
+  model: (db) => modelPart(db),
   knowledge: (db) => knowledgePart(db),
 };
 

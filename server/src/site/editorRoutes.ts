@@ -11,7 +11,6 @@ import { REWRITE_STYLES, type RewriteRefusal, type SiteTheme } from '../contract
 import type { AppDeps } from '../deps.js';
 import { intParam, requireAdmin, requireUser, sendError } from '../http.js';
 import { now } from '../lib/clock.js';
-import { llmKeySet } from '../llm/index.js';
 import { archivePage, createPage, discardDraft, fieldIssues, listVersions, NavLabelSchema, pageDetail, publishPage, restoreVersion, saveDraft } from './editor.js';
 import { createRewriteBudget, fieldRule, rewriteField } from './rewrite.js';
 import { PageContentSchema } from './sections.js';
@@ -145,7 +144,7 @@ export async function siteEditorRoutes(app: FastifyInstance, deps: AppDeps): Pro
       logged('bad_field');
       return sendError(reply, 400, 'bad_field');
     }
-    if (!llmKeySet(deps)) {
+    if (!deps.chatModel.ready('drafting')) {
       logged('no_model');
       return sendError(reply, 503, 'no_model');
     }

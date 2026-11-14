@@ -71,8 +71,8 @@ describe('incoming calls', () => {
     await until('the box answers the second', () => callRow(r.db, again.id)?.answered_by === 'voicemail');
     expect(callRow(r.db, again.id)).toMatchObject({ handled_by: null });
 
-    // No model configured.
-    r.deps.env.OPENAI_API_KEY = undefined;
+    // No model configured: no key for the phone calls' provider (FD-83).
+    r.deps.chatModel.keyed = (task) => task !== 'voice_chat';
     const noModel = simulateInboundCall(r.m.ctx, { from: THIRD });
     await until('the box answers the third', () => callRow(r.db, noModel.id)?.answered_by === 'voicemail');
     expect(callRow(r.db, noModel.id)).toMatchObject({ handled_by: null });

@@ -13,6 +13,7 @@ import { Phone } from 'lucide-react';
 import { Globe } from 'lucide-react';
 import { Star } from 'lucide-react';
 import { Megaphone } from 'lucide-react';
+import { Plug } from 'lucide-react';
 import { Activity } from 'lucide-react';
 import type { SessionUser } from '@contracts';
 
@@ -65,6 +66,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/audit', label: 'Audit log', icon: ScrollText, section: 'practice', roles: ['admin'] },
   { path: '/content', label: 'Content', icon: Sparkles, section: 'growth', roles: ['admin', 'staff'] },
   { path: '/campaigns', label: 'Campaigns', icon: Megaphone, section: 'growth', roles: ['admin', 'staff'] },
+  { path: '/settings/integrations', label: 'Integrations', icon: Plug, section: 'practice', roles: ['admin'] },
 ];
 
 /** The nav a user gets: the owner counts as an admin, as do staff whose role is admin. */

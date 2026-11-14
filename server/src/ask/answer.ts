@@ -13,7 +13,6 @@ import type { AnswerSegment, AskAnswer, AskApi, ChatMessage, FactCard, ProposalV
 import { ASK_HISTORY_MAX, ASK_TURN_MAX, PROPOSALS_PER_ASK } from '../contracts.js';
 import type { AppDeps } from '../deps.js';
 import { realNowMs } from '../lib/clock.js';
-import { llmKeySet } from '../today/engines.js';
 import { numberGuard, toSegments } from './cite.js';
 import { matchIntent } from './intents.js';
 import { ASK_FINAL_NOTE, ASK_INTENT_NOTE, ASK_SYSTEM_PROMPT } from './prompt.js';
@@ -118,13 +117,13 @@ export async function ask(
   }
 
   const history: ChatMessage[] = (req.history ?? []).slice(-ASK_HISTORY_MAX).map((t) => ({ role: t.role, content: t.text.slice(0, ASK_TURN_MAX) }));
-  const keyed = llmKeySet(deps);
+  const keyed = deps.chatModel.ready('copilot');
 
   /** One chat call; a thrown call or a timeout is logged by class and ends the ask as `failed`. */
   async function complete(messages: ChatMessage[], withTools: boolean): Promise<{ content: string | null; tool_calls: { id: string; name: string; arguments: string }[] } | null> {
     rounds += 1;
     try {
-      return await deps.chatModel.complete({ messages: [...messages], ...(withTools ? { tools: tools.map(toolDef) } : {}), signal: joined });
+      return await deps.chatModel.complete({ task: 'copilot', messages: [...messages], ...(withTools ? { tools: tools.map(toolDef) } : {}), signal: joined });
     } catch (err) {
       deps.log.warn({ err_class: classOf(err), round: rounds }, 'ask model call failed');
       return null;

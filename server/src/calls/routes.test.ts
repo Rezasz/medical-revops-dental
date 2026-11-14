@@ -208,7 +208,7 @@ describe('the calls API', () => {
     s.t.deps.channels = line;
     expect(await answering()).toBe(false);
     withLine();
-    s.t.deps.env = { ...s.t.deps.env, OPENAI_API_KEY: undefined, DEEPINFRA_API_KEY: undefined };
+    s.t.deps.chatModel.keyed = (task) => task !== 'voice_chat';
     expect((await req(s.t, 'GET', '/api/voice/settings', s.member)).json()).toMatchObject({ ready: { channel: true, llm: false }, answering_now: false });
   });
 });

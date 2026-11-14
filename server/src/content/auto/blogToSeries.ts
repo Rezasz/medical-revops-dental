@@ -7,7 +7,6 @@
 
 import type { ContentItem } from '../../contracts.js';
 import type { Actor } from '../../exceptions/types.js';
-import { llmKeySet } from '../../llm/index.js';
 import type { ContentAutomation } from '../automations.js';
 import { checkedText, hitsFor } from '../core.js';
 import { draftWithModel } from '../generate.js';
@@ -49,7 +48,7 @@ export const blogToSeries: ContentAutomation = {
       if (signal.aborted) break;
       const ref = `blog:${article.id}`;
       if (ctx.claimed(ref)) continue;
-      if (!llmKeySet(deps)) {
+      if (!deps.chatModel.ready('content_series')) {
         ctx.note('no_model');
         break;
       }

@@ -22,6 +22,7 @@ import type {
   ChatModel,
   ChatRequest,
   ChatResponse,
+  ModelTask,
   Notifier,
   PushMessage,
   PushRecipient,
@@ -60,10 +61,11 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
     SETTINGS_KEY: TEST_SETTINGS_KEY,
     PUBLIC_URL: 'https://prima.example.test',
     DATA_DIR: join(tmpdir(), 'lead-desk-test-unused'),
-    OPENAI_API_KEY: 'sk-test',
-    DEEPINFRA_API_KEY: 'di-test',
-    LLM_PROVIDER: 'openai',
-    LLM_MODEL: 'gpt-test',
+    // Unset (FD-83): the four only seed the store at the first boot, and the test app uses fakeChatModel.
+    OPENAI_API_KEY: undefined,
+    DEEPINFRA_API_KEY: undefined,
+    LLM_PROVIDER: undefined,
+    LLM_MODEL: undefined,
     CONNECTOR_HOST_ALLOWLIST: [],
     SEED_CONNECTORS: 'none',
     MOCKS_URL: undefined,
@@ -103,7 +105,7 @@ export function tmpDb(): TmpDb {
   const dir = mkdtempSync(join(tmpdir(), 'lead-desk-'));
   const file = join(dir, 'lead-desk.sqlite');
   const db = openDb(file);
-  initSettings(db, { llm_provider: 'openai', llm_model: 'gpt-test' });
+  initSettings(db);
   return {
     db,
     dir,
@@ -286,15 +288,20 @@ export interface FakeChatModel extends ChatModel {
   requests: ChatRequest[];
   /** audio each transcribe call received; tests replace transcribe to answer */
   heard: { audio: Buffer; mime: string }[];
+  /** what ready(task) answers (FD-83): true, or false for a test of the "no model key" state; a function per task */
+  keyed: boolean | ((task: ModelTask) => boolean);
+  /** each task ready() was asked about, in order */
+  asked: ModelTask[];
 }
 
-/** reply(req, index) decides each response; default: plain "ok". */
+/** reply(req, index) decides each response; default: plain "ok". Ready for every task unless `o.keyed` says not. */
 export function fakeChatModel(
   reply: (req: ChatRequest, index: number) => ChatResponse | Promise<ChatResponse> = () => ({ content: 'ok', tool_calls: [] }),
+  o: { keyed?: FakeChatModel['keyed'] } = {},
 ): FakeChatModel {
   const requests: ChatRequest[] = [];
   const heard: FakeChatModel['heard'] = [];
-  return {
+  const model: FakeChatModel = {
     requests,
     async complete(req) {
       requests.push(req);
@@ -306,7 +313,14 @@ export function fakeChatModel(
       heard.push({ audio, mime });
       throw new Error('no transcript in this test');
     },
+    keyed: o.keyed ?? true,
+    asked: [],
+    ready(task) {
+      model.asked.push(task);
+      return typeof model.keyed === 'function' ? model.keyed(task) : model.keyed;
+    },
   };
+  return model;
 }
 
 export interface FakePins extends AgentPins {

@@ -136,6 +136,7 @@ export async function classifyInbound(
   let content: string | null;
   try {
     const res = await model.complete({
+      task: 'classify',
       messages: [
         { role: 'system', content: classifierPrompt(scenarios, input.writer) },
         { role: 'user', content: user },
@@ -171,6 +172,7 @@ Each is true when the reply, in any language or mix of languages:
 /** One call. Throws on a model error or an unreadable answer: the reply is then not sent. */
 export async function classifyOutbound(model: ChatModel, reply: string, signal: AbortSignal): Promise<OutboundFlags> {
   const res = await model.complete({
+    task: 'classify',
     messages: [
       { role: 'system', content: outboundPrompt() },
       { role: 'user', content: wrapData('assistant_reply', reply) },

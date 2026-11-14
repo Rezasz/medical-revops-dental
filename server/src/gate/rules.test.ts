@@ -307,7 +307,8 @@ describe('the gate rules', () => {
 // FD-64: the voice rule. A send on a voice thread is a reply into the live agent call, or with no call a dial.
 describe('the voice rule', () => {
   const VOICE = { channel: 'voice' as const };
-  const LIVE = { call: { agent: true } };
+  /** A live agent call from a number on the demo allowlist, so rule 2 (replies included) lets the agent speak. */
+  const LIVE = { call: { agent: true }, allowlisted: true };
   /** FD-63's provider: fictional numbers, dialled without the allowlist. */
   const MOCK = { voiceProvider: 'mock_voice' };
   const assistant: RuleRequest = { kind: 'reply', author: { kind: 'assistant' } };
@@ -366,6 +367,22 @@ describe('the voice rule', () => {
     const v = decide(dial(), passing(MOCK, VOICE), SUNDAY, PROFILE);
     expect(v).toMatchObject({ allowed: false, kind: 'proactive', reason: 'outside_window' });
     expect(v.allowed ? null : v.next_window_at).not.toBeNull();
+  });
+
+  it('in fictional mode, a reply into a live call to a number off the allowlist is refused not_allowlisted, and one on it is allowed', () => {
+    const offList = { ...LIVE, fictional: true, voiceProvider: 'twilio_voice', allowlisted: false };
+    for (const req of [assistant, system]) {
+      expect(reason(req, passing(offList, VOICE)), req.author.kind).toBe('not_allowlisted');
+      expect(decide(req, passing(offList, VOICE), NOW, PROFILE), req.author.kind).toMatchObject({ allowed: false, kind: 'reply', reason: 'not_allowlisted' });
+      expect(reason(req, passing({ ...offList, allowlisted: true }, VOICE)), req.author.kind).toBe('allowed:reply');
+    }
+    // The 911 too: rule 2 holds for the gate's emergency message, as on WhatsApp.
+    expect(reason(assistant, passing({ ...offList, emergency: true }, VOICE))).toBe('not_allowlisted');
+    // A voice channel with no provider key is not FD-63's mock: it holds as for a real one.
+    expect(reason(assistant, passing({ ...offList, voiceProvider: null }, VOICE))).toBe('not_allowlisted');
+    // As for a dial: FD-63's mock reaches only fictional numbers, and real data reaches anyone.
+    expect(reason(assistant, passing({ ...offList, ...MOCK }, VOICE))).toBe('allowed:reply');
+    expect(reason(assistant, passing({ ...offList, fictional: false }, VOICE))).toBe('allowed:reply');
   });
 
   it('in fictional mode a real voice provider dials only allowlisted numbers', () => {

@@ -10,13 +10,13 @@ import {
   type CadenceKind,
   type EngineLine,
   type EngineState,
+  type ModelTask,
   type TodayEngine,
   type TodayExtras,
   type VoiceCoverage,
 } from '../contracts.js';
 import type { AppDeps } from '../deps.js';
 import { localParts, zonedInstant } from '../lib/time.js';
-import { llmKeySet } from '../llm/index.js';
 import { getPracticeProfile } from '../practice/profile.js';
 import { reviewFacts, type ReviewFacts } from '../reputation/store.js';
 import { visibilityFacts, type VisibilityFacts } from '../visibility/store.js';
@@ -25,15 +25,12 @@ import { workflowSummary } from '../workflows/live.js';
 import { huddleFacts, huddleLine, type HuddleFacts } from './reports.js';
 import { socialFacts, type SocialFacts } from '../social/accounts.js';
 
-// Moved to llm/index.ts so calls/coverage.ts need not import Today; kept here for its importers (ask/answer.ts).
-export { llmKeySet };
-
 /** What a line reads its state from. Loaded once per page. */
 export interface EngineFacts {
   /** an enabled SMS channel */
   smsChannel: boolean;
-  /** the configured provider has a key */
-  llmKey: boolean;
+  /** the task's provider has a key in the store (FD-83: deps.chatModel.ready) */
+  llmKey: (task: ModelTask) => boolean;
   /** the voice agent's line: an enabled voice channel, its coverage, and the day's calls it answered and booked */
   voice: { channel: boolean; coverage: VoiceCoverage; agent_answered: number; booked: number };
   /** enabled scenarios whose policy is `auto` */
@@ -92,7 +89,7 @@ const both = (a: boolean, b: boolean): { state: EngineState; detail: null } => (
 
 // One entry per line, trailing commas.
 export const ENGINE_CAPABILITIES: readonly EngineCapability[] = [
-  { key: 'texts_chat', engine: 'gtm', label: 'Texts and web chat answered', href: '/assistant/setup', state: (c) => both(c.smsChannel, c.llmKey) },
+  { key: 'texts_chat', engine: 'gtm', label: 'Texts and web chat answered', href: '/assistant/setup', state: (c) => both(c.smsChannel, c.llmKey('patient_chat')) },
   {
     key: 'calls',
     engine: 'gtm',
@@ -100,7 +97,7 @@ export const ENGINE_CAPABILITIES: readonly EngineCapability[] = [
     href: '/calls',
     // Live needs the line, a coverage that answers and a model; with the line but not those, Setting up; no line, Available.
     state: (c) => ({
-      state: !c.voice.channel ? 'available' : c.voice.coverage !== 'off' && c.llmKey ? 'live' : 'setting_up',
+      state: !c.voice.channel ? 'available' : c.voice.coverage !== 'off' && c.llmKey('voice_chat') ? 'live' : 'setting_up',
       detail: c.voice.channel ? `${c.voice.agent_answered} answered · ${c.voice.booked} booked today` : null,
     }),
   },
@@ -141,7 +138,7 @@ export const ENGINE_CAPABILITIES: readonly EngineCapability[] = [
   cadenceLine('reactivation', 'reactivation', 'Reactivation'),
   cadenceLine('no_show', 'no_show', 'No-show follow-up'),
   cadenceLine('review', 'review', 'Review requests'),
-  { key: 'front_desk', engine: 'automation', label: 'AI front desk', href: '/assistant/scenarios', state: (c) => both(c.llmKey, c.autoScenarios > 0) },
+  { key: 'front_desk', engine: 'automation', label: 'AI front desk', href: '/assistant/scenarios', state: (c) => both(c.llmKey('patient_chat'), c.autoScenarios > 0) },
   {
     key: 'exceptions',
     engine: 'automation',
@@ -153,7 +150,7 @@ export const ENGINE_CAPABILITIES: readonly EngineCapability[] = [
     }),
   },
   { key: 'morning_huddle', engine: 'automation', label: 'Morning huddle and reports', href: '/workflows', state: (c) => huddleLine(c.huddle) },
-  { key: 'ask_ai', engine: 'automation', label: 'Ask AI ⌘K', href: '/assistant', state: (c) => ({ state: c.llmKey ? 'live' : 'available', detail: null }) },
+  { key: 'ask_ai', engine: 'automation', label: 'Ask AI ⌘K', href: '/assistant', state: (c) => ({ state: c.llmKey('copilot') ? 'live' : 'available', detail: null }) },
   {
     key: 'visibility',
     engine: 'gtm',
@@ -208,7 +205,7 @@ export function engineFacts(deps: AppDeps, now: Date): EngineFacts {
   };
   return {
     smsChannel: db.prepare("SELECT 1 FROM integrations WHERE kind = 'channel' AND role = 'sms' AND enabled = 1 LIMIT 1").get() !== undefined,
-    llmKey: llmKeySet(deps),
+    llmKey: (task) => deps.chatModel.ready(task),
     voice: { channel: voiceReadiness(deps).channel, coverage: getVoiceSettings(db).coverage, agent_answered: day.agent_answered, booked: day.booked },
     autoScenarios: listScenarios(db).filter((s) => s.enabled && s.policy === 'auto').length,
     cadence,

@@ -51,6 +51,8 @@ describe('ask', () => {
     // Anything else answers the search groups, and says what is missing.
     const free = await say(world.staff, 'maribel');
     expect(free).toMatchObject({ model: 'no_key', segments: [{ text: 'Ask AI needs an LLM key. Search still works.' }], tools: ['Search'] });
+    // The ⌘K assistant's model is the one asked about (FD-83); Today's lines, read by an intent, ask about their own.
+    expect(model.asked).toContain('copilot');
     expect(free.cards[0]).toMatchObject({ type: 'list', title: 'Search' });
     const nothing = await say(world.staff, 'what is the capital of France');
     expect(nothing).toMatchObject({ model: 'no_key', segments: [{ text: 'Ask AI needs an LLM key. Search still works.' }], cards: [] });
@@ -69,6 +71,7 @@ describe('ask', () => {
     const world = make(model);
     const answer = await say(world.staff, "Who's waiting?");
     expect(model.requests).toHaveLength(1);
+    expect(model.requests[0]?.task).toBe('copilot');
     expect(model.requests[0]?.messages[0]).toMatchObject({ role: 'system' });
     expect(answer).toMatchObject({ model: 'used', guarded: false, tools: ['Read who is waiting'] });
     expect(answer.segments).toEqual([

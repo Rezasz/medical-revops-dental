@@ -4,7 +4,6 @@
 // member edits the draft before submitting, and the app never stores it.
 
 import { wrapData } from '../assistant/wrap.js';
-import { getSettings } from '../db/settings.js';
 import type { AppDeps } from '../deps.js';
 import type { AttachedDocumentKind } from '../integrations/contracts/payerPortal.js';
 
@@ -17,10 +16,9 @@ const MAX_TOKENS = 700;
 
 const DOCUMENT_WORDS: Record<AttachedDocumentKind, string> = { xray: 'x-ray', perio_chart: 'perio chart', treatment_plan: 'treatment plan' };
 
-/** Whether the configured provider has a key. FD-83 moves keys into the store and replaces this. */
+/** Whether the drafting task's provider has a key in the store (FD-83). */
 export function narrativeAvailable(deps: AppDeps): boolean {
-  const key = getSettings(deps.db).llm_provider === 'openai' ? deps.env.OPENAI_API_KEY : deps.env.DEEPINFRA_API_KEY;
-  return typeof key === 'string' && key.trim() !== '';
+  return deps.chatModel.ready('drafting');
 }
 
 /** The draft, or null: no key, an empty or failing answer, or an abort. */
@@ -40,6 +38,7 @@ export async function draftNarrative(
   ].join('\n');
   try {
     const res = await deps.chatModel.complete({
+      task: 'drafting',
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
         { role: 'user', content: user },

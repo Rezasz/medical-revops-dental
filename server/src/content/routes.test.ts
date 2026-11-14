@@ -111,8 +111,7 @@ describe('the content API', () => {
     expect((await r.call('POST', `/api/content/${unsafe.id}/request-consent`, { client_ref: 'w1' })).body).toEqual({ error: 'no_featured_patient' });
     expect((await r.call('POST', `/api/content/${unsafe.id}/request-consent`, {})).body).toEqual({ error: 'invalid_request', message: 'invalid: client_ref' });
     // Generate without a key, by its fixed sentence.
-    r.app.deps.env.OPENAI_API_KEY = undefined;
-    r.app.deps.env.DEEPINFRA_API_KEY = undefined;
+    r.app.deps.chatModel.keyed = false;
     expect((await r.call('POST', '/api/content/generate', { type: 'social_post', brief: 'zq9 brief', tone: 'warm', channels: ['facebook'], tags: [], from_review_id: null })).body).toEqual({
       error: 'no_model',
       message: 'Generate needs an LLM key. Write it yourself with New item.',

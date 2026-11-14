@@ -8,8 +8,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { captureLogger, testEnv, tmpDb, type TmpDb } from '../../test/helpers.js';
 import type { Logger } from '../deps.js';
 import { parseSettingsKey } from '../integrations/crypto.js';
-import { createIntegration, setEnabled, setSecret } from '../integrations/store.js';
+import { createIntegration, getIntegration, readSecret, setEnabled, setSecret } from '../integrations/store.js';
 import { runIntegrationTester, TEST_TIMEOUT_MS } from '../integrations/testing.js';
+import { setToolAllowed, syncTools } from '../integrations/tools.js';
 import type { MockModule } from '../mocks/app.js';
 import { dentrixModule } from '../mocks/dentrix/module.js';
 import { READ_TOOLS } from '../mocks/dentrix/read.js';
@@ -212,6 +213,38 @@ describe('a role client over the mock Dentrix', () => {
     expect((await pms.call('get_practice', {})).ok).toBe(true);
   });
 
+  it('a blocked tool answers not_allowed and makes no request', async () => {
+    const { db, registry, sent } = await setup();
+    const id = db.db.prepare("SELECT id FROM integrations WHERE role = 'pms'").pluck().get() as number;
+    syncTools(db.db, id, await pmsOf(registry).listServerTools(), new Date('2026-11-14T09:00:00.000Z'));
+    setToolAllowed(db.db, id, 'get_practice', false);
+    // What the screen's toggle does after the store: the next forRole builds a client that reads the new choice.
+    registry.reload();
+    const pms = pmsOf(registry);
+    const before = sent();
+    expect(await pms.call('get_practice', {})).toEqual({ ok: false, code: 'not_allowed' });
+    expect(sent(), 'no connect and no call').toBe(before);
+    // The other contract tools still answer.
+    const providers = await pms.call('list_providers', {});
+    expect(providers.ok).toBe(true);
+    expect(sent()).toBeGreaterThan(before);
+  });
+
+  it('a Test counts a blocked contract tool as unavailable, and names it', async () => {
+    const { db, registry } = await setup();
+    const id = db.db.prepare("SELECT id FROM integrations WHERE role = 'pms'").pluck().get() as number;
+    syncTools(db.db, id, await pmsOf(registry).listServerTools(), new Date('2026-11-14T09:00:00.000Z'));
+    const view = getIntegration(db.db, id)!;
+    const secret = (name: string) => readSecret(db.db, key, id, name);
+    expect(await runIntegrationTester(mcpContractTester, view, secret)).toEqual({ ok: true, summary: '32 of 32 actions available' });
+    setToolAllowed(db.db, id, 'get_practice', false);
+    expect(await runIntegrationTester(mcpContractTester, view, secret)).toEqual({
+      ok: false,
+      errorClass: 'contract_incomplete',
+      summary: '31 of 32 actions available; blocked: get_practice',
+    });
+  });
+
   it('after a failed connect, the next one waits for the backoff', async () => {
     let sent = 0;
     const down: FetchLike = async () => {
@@ -274,6 +307,100 @@ describe('limits', () => {
     started = performance.now();
     expect(await within(3_000, clientWith(150).call('get_practice', {})), 'limit').toEqual({ ok: false, code: 'timeout' });
     expect(performance.now() - started, 'limit').toBeLessThan(2_000);
+  }, 15_000);
+
+  it("a caller's abort ends its own wait for the shared connect, and the other callers still connect", async () => {
+    // A server that takes the connect (initialize) and answers it only when released: a Dentrix that accepts and
+    // never answers holds every caller on the one shared connect.
+    let initializes = 0;
+    const initSeen = deferred();
+    const release = deferred();
+    const stub = await mcpStub((msg, res) => {
+      if (msg.method === 'initialize') {
+        initializes += 1;
+        initSeen.resolve();
+        return void release.promise.then(() => initialized(msg, res));
+      }
+      if (msg.method === 'tools/list') {
+        res.setHeader('content-type', 'application/json');
+        return void res.end(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { tools: [] } }));
+      }
+      toolError(msg, res, 'not_found');
+    });
+    const fetch = createSafeFetch({ allowHosts: [stub.hostPort], maxResponseBytes: MAX_RESPONSE_BYTES, timeoutMs: 10_000 });
+    // The connect's own limit is long, so only the caller's signal can end its wait.
+    const client = createRoleClient({ role: 'pms', url: stub.url, authHeader: null, fetch, log: captureLogger().log, limits: { connectMs: 10_000 } });
+    cleanups.push(() => client.close());
+
+    const giving = new AbortController();
+    const quitter = client.call('get_practice', {}, giving.signal);
+    const patient = client.call('list_providers', {});
+    const lister = client.listServerTools(new AbortController().signal);
+    expect(await within(2_000, initSeen.promise), 'the connect reached the server').toBeUndefined();
+
+    const started = performance.now();
+    giving.abort();
+    expect(await within(2_000, quitter), 'the caller that aborted').toEqual({ ok: false, code: 'timeout' });
+    expect(performance.now() - started, 'the caller that aborted').toBeLessThan(1_000);
+
+    // The connect goes on for the others.
+    release.resolve();
+    expect(await within(4_000, patient), 'a caller still waiting').toEqual({ ok: false, code: 'not_found' });
+    expect(await within(4_000, lister.catch((err: unknown) => err)), 'a listing still waiting').toEqual([]);
+    expect(initializes, 'one shared connect').toBe(1);
+  }, 15_000);
+
+  it('a caller already aborted starts no connect, and a connect that fails after its caller left leaves no unhandled rejection', async () => {
+    // A server that takes the connect (initialize) and holds it until cut: the reset a stopping mock leaves behind.
+    // With no unhandledRejection handler in the server, one such rejection would end the process.
+    let initializes = 0;
+    let initSeen = deferred();
+    const held: ServerResponse[] = [];
+    const stub = await mcpStub((msg, res) => {
+      if (msg.method !== 'initialize') return;
+      initializes += 1;
+      held.push(res);
+      initSeen.resolve();
+    });
+    const cut = (): void => {
+      for (const res of held.splice(0)) res.destroy();
+    };
+    const rejections: string[] = [];
+    const onRejection = (reason: unknown): void => void rejections.push(reason instanceof Error ? reason.name : typeof reason);
+    process.on('unhandledRejection', onRejection);
+    cleanups.push(() => void process.off('unhandledRejection', onRejection));
+    const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+    const fetch = createSafeFetch({ allowHosts: [stub.hostPort], maxResponseBytes: MAX_RESPONSE_BYTES, timeoutMs: 10_000 });
+    const logs = captureLogger();
+    const clientFor = () => {
+      const client = createRoleClient({ role: 'pms', url: stub.url, authHeader: null, fetch, log: logs.log, limits: { connectMs: 10_000 } });
+      cleanups.push(() => client.close());
+      return client;
+    };
+
+    // A caller already aborted: answered at once, and nothing reaches the server.
+    expect(await within(2_000, clientFor().call('get_practice', {}, AbortSignal.abort())), 'a caller already aborted').toEqual({ ok: false, code: 'timeout' });
+    await pause(500);
+    cut();
+    await pause(200);
+    expect({ initializes, rejections }, 'a caller already aborted').toEqual({ initializes: 0, rejections: [] });
+
+    // A caller that gives up while the connect is held; the connect then fails with nobody waiting on it.
+    initSeen = deferred();
+    const giving = new AbortController();
+    const quitter = clientFor().call('get_practice', {}, giving.signal);
+    expect(await within(2_000, initSeen.promise), 'the connect reached the server').toBeUndefined();
+    giving.abort();
+    expect(await within(2_000, quitter), 'the caller that left').toEqual({ ok: false, code: 'timeout' });
+    cut();
+    const failedConnects = (): number => logs.lines().filter((l) => l.msg === 'connector connect failed').length;
+    for (let i = 0; i < 40 && failedConnects() === 0; i++) await pause(50);
+    await pause(200);
+    expect({ failedConnects: failedConnects(), initializes, rejections }, 'a connect that failed after its caller left').toEqual({
+      failedConnects: 1,
+      initializes: 1,
+      rejections: [],
+    });
   }, 15_000);
 
   it('a tool answer streamed past 2 MB ends promptly as blocked', async () => {

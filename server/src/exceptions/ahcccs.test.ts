@@ -125,6 +125,8 @@ async function rig(opts: {
   planItems?: TreatmentPlan[];
   env?: Parameters<typeof testEnv>[0];
   settings?: Record<string, unknown>;
+  /** false: no model key in the store (FD-83) */
+  keyed?: boolean;
 }): Promise<Rig> {
   restore = freezeClock(T0);
   const mocks = (mocksUp = await startMocks({ modules: [dentrixModule, payerModule] }));
@@ -146,7 +148,7 @@ async function rig(opts: {
     ...opts.env,
   });
   const logs = captureLogger();
-  const model = fakeChatModel(() => ({ content: 'Draft: a crown is needed on this tooth. [Dentist: add the clinical findings.]', tool_calls: [] }));
+  const model = fakeChatModel(() => ({ content: 'Draft: a crown is needed on this tooth. [Dentist: add the clinical findings.]', tool_calls: [] }), { keyed: opts.keyed ?? true });
   made = makeDeps({ env, log: logs.log, chatModel: model });
   const { deps } = made;
   seedConnectorsFromEnv(deps.db, env, parseSettingsKey(env.SETTINGS_KEY));
@@ -612,7 +614,7 @@ describe('AHCCCS prior authorization', () => {
     const r = await rig({
       visits: [{ id: 'a_crown', patient: 'p_h001', date: '2026-11-12', start: '08:00', procedures: ['D2740'] }],
       documents: [doc('x_h1', 'p_h001', 'xray', '2026-10-01')],
-      env: { OPENAI_API_KEY: '' },
+      keyed: false,
     });
     await r.tick('2026-11-10', '01:30');
     const item = r.itemOf('a_crown');

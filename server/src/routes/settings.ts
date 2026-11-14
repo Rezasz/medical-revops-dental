@@ -1,16 +1,12 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { auditActorOf, recordAudit } from '../audit/index.js';
-import type { AppSettings, CheckResult, LlmSaveResponse, SettingsResponse } from '../contracts.js';
+import type { AppSettings, SettingsResponse } from '../contracts.js';
 import { getSettings, setSetting, tx, type SettingKey } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
 import { requireAdmin, sendError } from '../http.js';
 import { normalisePhone } from '../lib/phone.js';
 
-const llmBody = z.object({
-  provider: z.enum(['openai', 'deepinfra']),
-  model: z.string().trim().min(1).max(200),
-});
 const ignoreBody = z.object({ numbers: z.array(z.string().trim().min(1).max(40)).max(1000) });
 
 function invalid(reply: FastifyReply, error: z.ZodError): FastifyReply {
@@ -18,13 +14,9 @@ function invalid(reply: FastifyReply, error: z.ZodError): FastifyReply {
 }
 
 export async function settingsRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
-  // Keys are only reported as configured or not; they never leave the server.
+  // The model keys and the model per task are the Integrations screen's (FD-83).
   function view(): SettingsResponse {
-    return {
-      ...getSettings(deps.db),
-      connectors: deps.connectors.status(),
-      providers_configured: { openai: !!deps.env.OPENAI_API_KEY, deepinfra: !!deps.env.DEEPINFRA_API_KEY },
-    };
+    return { ...getSettings(deps.db), connectors: deps.connectors.status() };
   }
 
   const admin = { preHandler: requireAdmin };
@@ -47,23 +39,6 @@ export async function settingsRoutes(app: FastifyInstance, deps: AppDeps): Promi
   }
 
   app.get('/api/settings', admin, async (): Promise<SettingsResponse> => view());
-
-  app.put('/api/settings/llm', admin, async (req, reply): Promise<LlmSaveResponse | FastifyReply> => {
-    const body = llmBody.safeParse(req.body);
-    if (!body.success) return invalid(reply, body.error);
-    const { provider, model } = body.data;
-    // A provider or model that fails the check is not saved (spec §8).
-    const check = await deps.chatModel.check(provider, model);
-    if (!check.ok) return { ok: false, error: check.error };
-    save(req, { llm_provider: provider, llm_model: model });
-    return { ok: true, settings: view() };
-  });
-
-  app.post('/api/settings/llm/check', admin, async (req, reply): Promise<CheckResult | FastifyReply> => {
-    const body = llmBody.safeParse(req.body);
-    if (!body.success) return invalid(reply, body.error);
-    return deps.chatModel.check(body.data.provider, body.data.model);
-  });
 
   app.put('/api/settings/ignore-numbers', admin, async (req, reply): Promise<SettingsResponse | FastifyReply> => {
     const body = ignoreBody.safeParse(req.body);

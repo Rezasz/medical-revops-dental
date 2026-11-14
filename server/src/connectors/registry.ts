@@ -7,9 +7,10 @@ import type { ConnectorStatus } from '../contracts.js';
 import type { Db } from '../db/core.js';
 import type { Logger } from '../deps.js';
 import type { Env } from '../env.js';
-import { getIntegration, listIntegrations, readSecret } from '../integrations/store.js';
+import { getIntegration, listIntegrations, readSecret, type IntegrationView } from '../integrations/store.js';
 import type { IntegrationTester } from '../integrations/testing.js';
-import { checkContract, checkSummary } from './check.js';
+import { allowedTools, blockedTools, toolsSummary, withBlocked } from '../integrations/tools.js';
+import { checkContract } from './check.js';
 import { CLIENT_LIMITS, ConnectorCallError, createRoleClient, type ClientLimits, type ClosableRoleClient, type RoleClient } from './client.js';
 import { CONNECTOR_ROLES, isConnectorRole, type ConnectorRole } from './roles.js';
 import { createSafeFetch, hostPortOf, MAX_RESPONSE_BYTES, REQUEST_TIMEOUT_MS, type FetchLike } from './safeFetch.js';
@@ -46,34 +47,56 @@ function safeFetchFor(env: Env | null): FetchLike {
   return createSafeFetch({ allowHosts: env ? connectorAllowHosts(env) : [], maxResponseBytes: MAX_RESPONSE_BYTES, timeoutMs: REQUEST_TIMEOUT_MS });
 }
 
-// The tester has no deps of its own (its signature is the integrations store's), so it uses the fetch and log of the
-// registry the app built; with none, the safe fetch with no allowlist and no log.
-let testerContext: { fetch: FetchLike; log: Logger; limits: ConnectorLimits } | null = null;
+// The tester has no deps of its own (its signature is the integrations store's), so it uses the fetch, log and store of
+// the registry the app built; with none, the safe fetch with no allowlist, no log and no store.
+let testerContext: { fetch: FetchLike; log: Logger; limits: ConnectorLimits; db: Db | null } | null = null;
+
+const contextOrDefault = () => testerContext ?? { fetch: safeFetchFor(null), log: pino({ level: 'silent' }), limits: CONNECTOR_LIMITS, db: null };
 
 const errorClassOf = (err: unknown): string => (err instanceof ConnectorCallError && ['blocked', 'timeout'].includes(err.code) ? err.code : 'unavailable');
 
 /**
- * The `mcp` provider's Test: connects, lists the server's tools and checks them against the role's contract. ok only
- * when nothing is missing or mismatched; the summary is checkSummary's, and a failure's class is contract_incomplete,
- * blocked, timeout or unavailable.
+ * An `mcp` connector's server tools, listed over a client of its own (so a connector not yet enabled can be listed),
+ * within the Test's time (testMs). ConnectorCallError with its code when the listing fails; unavailable when the row
+ * is not a connector with a URL.
+ */
+export async function listConnectorTools(
+  view: IntegrationView,
+  secret: (name: string) => string | null,
+  signal: AbortSignal,
+): Promise<{ name: string; inputSchema: unknown }[]> {
+  const role = view.role;
+  const url = view.config.url;
+  if (!isConnectorRole(role) || typeof url !== 'string') throw new ConnectorCallError('unavailable');
+  const { fetch, log, limits } = contextOrDefault();
+  const client = createRoleClient({ role, url, authHeader: secret('auth_header'), fetch, log, limits });
+  try {
+    return await client.listServerTools(AbortSignal.any([signal, AbortSignal.timeout(limits.testMs)]));
+  } finally {
+    await client.close();
+  }
+}
+
+/**
+ * The `mcp` provider's Test: connects, lists the server's tools and checks them against the role's contract, counting a
+ * contract tool the connector's client would refuse (blocked on the Integrations screen) as unavailable. ok only when
+ * nothing is missing, mismatched or blocked; the summary is names and counts, and a failure's class is
+ * contract_incomplete, blocked, timeout or unavailable.
  */
 export const mcpContractTester: IntegrationTester = async (view, secret, signal) => {
   const role = view.role;
-  const url = view.config.url;
-  if (!isConnectorRole(role) || typeof url !== 'string') return { ok: false, errorClass: 'unavailable' };
-  const context = testerContext ?? { fetch: safeFetchFor(null), log: pino({ level: 'silent' }), limits: CONNECTOR_LIMITS };
-  const { limits } = context;
-  const client = createRoleClient({ role, url, authHeader: secret('auth_header'), fetch: context.fetch, log: context.log, limits });
-  const deadline = AbortSignal.any([signal, AbortSignal.timeout(limits.testMs)]);
+  if (!isConnectorRole(role)) return { ok: false, errorClass: 'unavailable' };
   try {
-    const check = checkContract(role, await client.listServerTools(deadline));
-    const summary = checkSummary(check);
-    const complete = check.missing.length === 0 && check.mismatched.length === 0;
+    const listed = await listConnectorTools(view, secret, signal);
+    const { db } = contextOrDefault();
+    const check = withBlocked(checkContract(role, listed), blockedTools(role, db ? allowedTools(db, view.id) : null));
+    const summary = toolsSummary(check);
+    const complete = check.missing.length === 0 && check.mismatched.length === 0 && check.blocked.length === 0;
     return complete ? { ok: true, summary } : { ok: false, errorClass: 'contract_incomplete', summary };
   } catch (err) {
+    // A failed listing only; anything else (a saved key that does not open) reaches the runner, which names its class.
+    if (!(err instanceof ConnectorCallError)) throw err;
     return { ok: false, errorClass: errorClassOf(err) };
-  } finally {
-    await client.close();
   }
 };
 
@@ -86,7 +109,7 @@ export function createConnectorRegistry(
   const { db, log } = deps;
   const fetch = opts.fetch ?? safeFetchFor(deps.env);
   const limits: ConnectorLimits = { ...CONNECTOR_LIMITS, ...opts.limits };
-  const context = { fetch, log, limits };
+  const context = { fetch, log, limits, db };
   testerContext = context;
   let clients: Clients = {};
   let closed = false;
@@ -105,7 +128,8 @@ export function createConnectorRegistry(
       // A sealed value that does not open (another SETTINGS_KEY): the client goes without, and the server refuses it.
       log.warn({ role, integration_id: view.id, err_class: err instanceof Error ? err.constructor.name : typeof err }, 'connector secret unreadable');
     }
-    return createRoleClient({ role, url: view.config.url, authHeader, fetch, log, limits });
+    // Read at build: reload() after a Sync or a toggle drops this client, and the next forRole reads the store again.
+    return createRoleClient({ role, url: view.config.url, authHeader, fetch, log, limits, allowed: allowedTools(db, view.id) });
   }
 
   function closeAll(): Promise<void>[] {

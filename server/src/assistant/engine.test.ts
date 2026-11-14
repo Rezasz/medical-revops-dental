@@ -3594,6 +3594,8 @@ describe('assistant engine on a call', () => {
          ON CONFLICT (provider_call_id) DO NOTHING`,
       )
       .run(`call_test_${id}`, id, at, at, at);
+    // withVoice's provider is not FD-63's mock: in fictional mode it speaks only to an allowlisted caller (rule 2).
+    addToDemoAllowlist(r.db, { phone: address, label: 'Demo phone' }, null);
     return id;
   }
   function withVoice(r: Rig): void {

@@ -229,5 +229,54 @@
     "find": "    for (const form of [...whole, ...offsetForms(bytes, 1), ...offsetForms(bytes, 2)]) {\n",
     "replace": "    for (const form of whole) {\n",
     "test": "server/src/integrations/testing.test.ts"
+  },
+  {
+    "id": "fd83-llm-seed-reseeds-after-clear",
+    "file": "server/src/llm/keys.ts",
+    "find": "    if (db.prepare(\"SELECT 1 FROM integrations WHERE kind = 'llm' AND provider = ? LIMIT 1\").get(provider)) continue;\n",
+    "replace": "",
+    "test": "server/src/llm/keys.test.ts"
+  },
+  {
+    "id": "fd83-complete-reads-env-key",
+    "file": "server/src/llm/index.ts",
+    "find": "    const stored = llmKeyFor(deps.db, settingsKey, provider);\n",
+    "replace": "    const stored = deps.env.DEEPINFRA_API_KEY ? { id: 0, value: deps.env.DEEPINFRA_API_KEY, revision: 'env' } : null;\n",
+    "test": "server/src/llm/index.test.ts"
+  },
+  {
+    "id": "fd83-scrub-skips-stored-key",
+    "file": "server/src/llm/index.ts",
+    "find": "    for (const key of [used, ...envLlmKeys(deps.env)]) {\n",
+    "replace": "    for (const key of envLlmKeys(deps.env)) {\n",
+    "test": "server/src/llm/index.test.ts"
+  },
+  {
+    "id": "fd83-ready-counts-disabled-row",
+    "file": "server/src/llm/models.ts",
+    "find": "         WHERE i.kind = 'llm' AND i.provider = ? AND i.enabled = 1 LIMIT 1`,\n",
+    "replace": "         WHERE i.kind = 'llm' AND i.provider = ? LIMIT 1`,\n",
+    "test": "server/src/llm/index.test.ts"
+  },
+  {
+    "id": "fd83-tool-outside-contract-allowed",
+    "file": "server/src/integrations/tools.ts",
+    "find": "    if (row.in_contract !== 1 || roleTool(role, tool) === undefined) throw new NotInContractError('the tool is not in the role contract');\n",
+    "replace": "",
+    "test": "server/src/integrations/tools.test.ts"
+  },
+  {
+    "id": "fd83-models-put-any-user",
+    "file": "server/src/routes/integrationsScreen.ts",
+    "find": "  app.put('/api/integrations/models', admin, async (req, reply): Promise<ModelsView | FastifyReply> => {\n",
+    "replace": "  app.put('/api/integrations/models', { onRequest: async (req: FastifyRequest, reply: FastifyReply) => { if (!req.user) await sendError(reply, 401, 'unauthorized'); } }, async (req, reply): Promise<ModelsView | FastifyReply> => {\n",
+    "test": "server/src/routes/integrationsScreen.test.ts"
+  },
+  {
+    "id": "fd83-models-audit-names-model",
+    "file": "server/src/routes/integrationsScreen.ts",
+    "find": "        for (const tasks of taskChunks(result.changed)) {\n",
+    "replace": "        for (const tasks of taskChunks(result.changed.map((t) => `${t}:${result.choices[t].model}`))) {\n",
+    "test": "server/src/routes/integrationsScreen.test.ts"
   }
 ]

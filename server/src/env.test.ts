@@ -12,7 +12,7 @@ const valid = {
   SETTINGS_KEY: Buffer.alloc(32, 3).toString('base64'),
   PUBLIC_URL: 'https://prima.qualibot.pro',
   DATA_DIR: '/data',
-  OPENAI_API_KEY: 'sk-1',
+  OPENAI_API_KEY: 'invented-openai-key-1',
   DEEPINFRA_API_KEY: '',
   LLM_PROVIDER: 'openai',
   LLM_MODEL: 'gpt-4.1-mini',
@@ -52,21 +52,34 @@ describe('parseEnv', () => {
 
   it('names each missing variable and never echoes values', () => {
     const { ADMIN_PASSWORD: _a, SESSION_SECRET: _s, ...rest } = valid;
-    const r = parseEnv({ ...rest, LLM_MODEL: '' });
+    const r = parseEnv({ ...rest, DATA_DIR: '' });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.problems).toEqual(
-      expect.arrayContaining(['ADMIN_PASSWORD is missing', 'SESSION_SECRET is missing', 'LLM_MODEL is missing']),
+      expect.arrayContaining(['ADMIN_PASSWORD is missing', 'SESSION_SECRET is missing', 'DATA_DIR is missing']),
     );
-    expect(r.problems.join(' ')).not.toContain('sk-1');
+    expect(r.problems.join(' ')).not.toContain('invented-openai-key-1');
   });
 
-  it('requires the key of the chosen provider and an E.164 business number', () => {
+  it('requires an E.164 business number, and none of the four LLM variables (FD-83: they seed the store once)', () => {
     const r = parseEnv({ ...valid, LLM_PROVIDER: 'deepinfra', WA_BUSINESS_NUMBER: '0501234567' });
     expect(r.ok).toBe(false);
     if (r.ok) return;
-    expect(r.problems.some((p) => p.startsWith('DEEPINFRA_API_KEY'))).toBe(true);
-    expect(r.problems.some((p) => p.startsWith('WA_BUSINESS_NUMBER'))).toBe(true);
+    expect(r.problems).toEqual(['WA_BUSINESS_NUMBER must be E.164, e.g. +16025550123']);
+    // Absent or blank, each of the four is unset, and the app boots.
+    const { OPENAI_API_KEY: _o, DEEPINFRA_API_KEY: _d, LLM_PROVIDER: _p, LLM_MODEL: _m, ...bare } = valid;
+    for (const source of [bare, { ...bare, OPENAI_API_KEY: '', DEEPINFRA_API_KEY: ' ', LLM_PROVIDER: '', LLM_MODEL: '' }]) {
+      const none = parseEnv(source);
+      expect(none.ok ? [none.env.OPENAI_API_KEY, none.env.DEEPINFRA_API_KEY, none.env.LLM_PROVIDER, none.env.LLM_MODEL] : none.problems).toEqual([
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      ]);
+    }
+    // Set, the provider is still one of the two.
+    const other = parseEnv({ ...valid, LLM_PROVIDER: 'anthropic' });
+    expect(!other.ok && other.problems.some((p) => p.startsWith('LLM_PROVIDER'))).toBe(true);
   });
 
   it('DATA_MODE defaults to fictional and rejects anything else', () => {
@@ -265,8 +278,8 @@ describe('parseEnv', () => {
     }
     // A variable with no default is still missing when blank. NODE_ENV stays refused blank: a blank one would turn off
     // secure cookies, and both compose files set it.
-    const noProvider = parseEnv({ ...valid, LLM_PROVIDER: '' });
-    expect(!noProvider.ok && noProvider.problems).toContain('LLM_PROVIDER is missing');
+    const noDir = parseEnv({ ...valid, DATA_DIR: '' });
+    expect(!noDir.ok && noDir.problems).toContain('DATA_DIR is missing');
     const noMode = parseEnv({ ...valid, NODE_ENV: '' });
     expect(!noMode.ok && noMode.problems).toContain('NODE_ENV is missing');
 

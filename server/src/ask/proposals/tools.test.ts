@@ -57,10 +57,11 @@ async function rig(o: { noKey?: boolean } = {}): Promise<Rig> {
     MOCK_SMS_WEBHOOK_SECRET: secret('MOCK_SMS_WEBHOOK_SECRET'),
     MOCK_EMAIL_API_KEY: secret('MOCK_EMAIL_API_KEY'),
     MOCK_EMAIL_WEBHOOK_SECRET: secret('MOCK_EMAIL_WEBHOOK_SECRET'),
-    ...(o.noKey ? { OPENAI_API_KEY: undefined, DEEPINFRA_API_KEY: undefined } : {}),
   });
   const log = captureLogger();
   const { deps, tmp } = makeDeps({ env, log: log.log });
+  // No model key in the store (FD-83).
+  if (o.noKey) deps.chatModel.keyed = false;
   const real = deps.connectors;
   cleanups.push(async () => {
     await real.close();
@@ -250,7 +251,9 @@ describe('the proposal tools in the loop', () => {
 
   it('"Text the waitlist" with no key makes the pending proposal and sends nothing; a refusal is said in words', async () => {
     const r = await rig({ noKey: true });
+    // say() puts this model in deps: it is the one with no key in the store (FD-83).
     const model = fakeChatModel();
+    model.keyed = false;
     const [a, b] = freePatients(r, 2) as [CrmPatientRow, CrmPatientRow];
     // No one listed: the refusal is the answer.
     const none = await say(r, r.staff, 'Text the waitlist', model);

@@ -7,7 +7,6 @@ import { foldText } from '../assistant/guardrails/fold.js';
 import { VOICE_COVERAGES, type VoiceAgentSettings, type VoiceCoverage, type VoiceReadiness } from '../contracts.js';
 import type { Db } from '../db/core.js';
 import type { AppDeps } from '../deps.js';
-import { llmKeySet } from '../llm/index.js';
 
 export const VOICE_SETTINGS_KEY = 'voice_agent';
 
@@ -69,5 +68,5 @@ export function agentAnswers(coverage: VoiceCoverage, f: { open: boolean; desk: 
 
 /** An enabled voice channel (its call control), and an LLM for FD-30's turn. It asks the registry for no provider. */
 export function voiceReadiness(deps: AppDeps): VoiceReadiness {
-  return { channel: (deps.channels.voiceControl?.() ?? null) !== null, llm: llmKeySet(deps) };
+  return { channel: (deps.channels.voiceControl?.() ?? null) !== null, llm: deps.chatModel.ready('voice_chat') };
 }

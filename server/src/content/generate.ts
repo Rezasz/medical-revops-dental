@@ -12,7 +12,6 @@ import type { Actor } from '../exceptions/types.js';
 import { REVIEW_PLATFORM_NAMES } from '../integrations/contracts/reviews.js';
 import { realNowMs } from '../lib/clock.js';
 import { readablePhone } from '../lib/phone.js';
-import { llmKeySet } from '../llm/index.js';
 import { getPracticeProfile } from '../practice/profile.js';
 import { getReviewRow } from '../reputation/store.js';
 import { z } from 'zod';
@@ -156,7 +155,8 @@ export async function draftWithModel(
       content: [wrapData('content_brief', spec.brief), ...(spec.article !== undefined ? [wrapData('blog_article', spec.article)] : []), ...(spec.quote ? [wrapData('review_excerpt', spec.quote.excerpt)] : [])].join('\n\n'),
     },
   ];
-  const res = await deps.chatModel.complete({ messages, max_tokens: posts > 1 ? MAX_TOKENS_BLOG : MAX_TOKENS, signal });
+  // FD-83: its callers are FD-76's automations, which share the content series' model.
+  const res = await deps.chatModel.complete({ task: 'content_series', messages, max_tokens: posts > 1 ? MAX_TOKENS_BLOG : MAX_TOKENS, signal });
   if (posts === 1) {
     const one = parseDraft(res.content, 'social_post', spec.quote?.block ?? null);
     return one === null ? null : [one];
@@ -184,7 +184,7 @@ export async function generateItem(deps: AppDeps, raw: unknown, actor: Actor, si
   if (!parsed.success) throw new ContentError('invalid_request', 400, [], [...new Set(parsed.error.issues.map((i) => i.path.join('.') || 'brief'))]);
   const v = parsed.data;
   const { db } = deps;
-  if (!llmKeySet(deps)) throw new ContentError('no_model', 409, [], [], NO_MODEL);
+  if (!deps.chatModel.ready('content_generate')) throw new ContentError('no_model', 409, [], [], NO_MODEL);
   const quote = v.from_review_id === null ? null : reviewQuote(db, v.from_review_id);
   takeSlot(db);
 
@@ -199,7 +199,7 @@ export async function generateItem(deps: AppDeps, raw: unknown, actor: Actor, si
   try {
     for (; attempts < 2; ) {
       attempts += 1;
-      const res = await deps.chatModel.complete({ messages, max_tokens: maxTokens, signal });
+      const res = await deps.chatModel.complete({ task: 'content_generate', messages, max_tokens: maxTokens, signal });
       const next = parseDraft(res.content, v.type, quote?.block ?? null);
       if (next === null) {
         messages.push({ role: 'assistant', content: res.content ?? '' }, { role: 'user', content: 'That answer was not the JSON asked for, or was too long. Answer again with JSON only.' });

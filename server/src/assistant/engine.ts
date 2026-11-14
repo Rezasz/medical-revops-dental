@@ -281,6 +281,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       },
       check: (provider, model) => deps.chatModel.check(provider, model),
       transcribe: (audio, mime, signal) => deps.chatModel.transcribe(audio, mime, signal),
+      ready: (task) => deps.chatModel.ready(task),
     };
   }
 
@@ -728,6 +729,8 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     for (let round = 0; ; round += 1) {
       const withTools = round < MAX_TOOL_ROUNDS && !forceFinal && tools.length > 0;
       const res = await model.complete({
+        // FD-83: a call's turns (FD-64) take the phone model; every other thread, the patient chat's.
+        task: t.c.channel === 'voice' ? 'voice_chat' : 'patient_chat',
         messages: [{ role: 'system', content: withTools ? system : `${system}\n\n${FINAL_REPLY_RULE}` }, ...history, ...scratch],
         ...(withTools ? { tools } : {}),
         max_tokens: REPLY_MAX_TOKENS,

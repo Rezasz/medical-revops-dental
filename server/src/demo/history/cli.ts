@@ -64,7 +64,7 @@ export async function runHistoryCli(argv: readonly string[]): Promise<number> {
   const log = createLogger(env);
   const db = openDb(join(env.DATA_DIR, 'lead-desk.sqlite'));
   loadDemoOffset(db);
-  initSettings(db, { llm_provider: env.LLM_PROVIDER, llm_model: env.LLM_MODEL });
+  initSettings(db);
   const deps: AppDeps = { env, db, log, ...createStubServices() };
   wireServices(deps);
   try {

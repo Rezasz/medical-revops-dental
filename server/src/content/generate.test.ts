@@ -52,6 +52,7 @@ describe('generating content', () => {
     const item = await r.generate();
     expect(r.model.requests).toHaveLength(2);
     expect(r.model.requests.map((q) => q.max_tokens)).toEqual([1500, 1500]);
+    expect(r.model.requests.map((q) => q.task)).toEqual(['content_generate', 'content_generate']);
     // The retry names the rule's label, never the matched words.
     expect(lastUser(r.model.requests[1])).toContain('Mentions a price');
     expect(lastUser(r.model.requests[1])).not.toContain('$99');
@@ -76,7 +77,9 @@ describe('generating content', () => {
   });
 
   it('no key is 409 no_model', async () => {
-    const r = rig(() => answer({ body: CLEAN }), { OPENAI_API_KEY: undefined, DEEPINFRA_API_KEY: undefined });
+    const r = rig(() => answer({ body: CLEAN }));
+    // Ready for every task but the one Generate asks about (FD-83).
+    r.model.keyed = (task) => task !== 'content_generate';
     const err = await refusal(r.generate());
     expect([err.code, err.status, err.message]).toEqual(['no_model', 409, 'Generate needs an LLM key. Write it yourself with New item.']);
     expect(r.model.requests).toEqual([]);

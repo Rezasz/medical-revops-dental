@@ -16,6 +16,7 @@ import { getConversation, listEvents, recordInbound, updateConversation } from '
 import { createTeam } from '../conversations/teams.js';
 import { runFullSync } from '../crm/sync.js';
 import type { Db } from '../db/core.js';
+import { addToDemoAllowlist } from '../gate/allowlist.js';
 import { sendReply } from '../inbox/actions.js';
 import { parseSettingsKey } from '../integrations/crypto.js';
 import type { PatientNote } from '../integrations/contracts/pms.js';
@@ -467,6 +468,8 @@ describe('callback offers', () => {
          VALUES ('call_offer_2', ?, 'inbound', 'in_progress', 'agent', 'agent', 0, 0, 0, ?, ?, ?)`,
       )
       .run(voice, at, at, at);
+    // The fake voice provider is not FD-63's mock: in fictional mode it speaks only to an allowlisted caller (rule 2).
+    addToDemoAllowlist(r.db, { phone: q.phone!, label: 'Demo phone' }, null);
     await turn(r, voice);
     writes(r, q.phone!, 'The first one.', 'voice');
     await turn(r, voice);
@@ -547,6 +550,8 @@ describe('callback offers', () => {
          VALUES ('call_offer_1', ?, 'inbound', 'in_progress', 'agent', 'agent', 0, 0, 0, ?, ?, ?)`,
       )
       .run(id, at, at, at);
+    // The fake voice provider is not FD-63's mock: in fictional mode it speaks only to an allowlisted caller (rule 2).
+    addToDemoAllowlist(r.db, { phone: p.phone!, label: 'Demo phone' }, null);
     await turn(r, id);
     const spoken = say('OFFER_TWO', 'today at 1:00 PM', 'today at 1:15 PM', { voice: true });
     expect(spoken).toBe(

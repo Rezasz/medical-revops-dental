@@ -177,8 +177,8 @@
   {
     "id": "tester-deadline-removed",
     "file": "server/src/connectors/registry.ts",
-    "find": "  const deadline = AbortSignal.any([signal, AbortSignal.timeout(limits.testMs)]);\n",
-    "replace": "  const deadline = signal;\n",
+    "find": "    return await client.listServerTools(AbortSignal.any([signal, AbortSignal.timeout(limits.testMs)]));\n",
+    "replace": "    return await client.listServerTools(signal);\n",
     "test": "server/src/connectors/client.test.ts"
   },
   {
@@ -226,8 +226,8 @@
   {
     "id": "contract-check-ignores-missing",
     "file": "server/src/connectors/registry.ts",
-    "find": "    const complete = check.missing.length === 0 && check.mismatched.length === 0;\n",
-    "replace": "    const complete = check.mismatched.length === 0;\n",
+    "find": "    const complete = check.missing.length === 0 && check.mismatched.length === 0 && check.blocked.length === 0;\n",
+    "replace": "    const complete = check.mismatched.length === 0 && check.blocked.length === 0;\n",
     "test": "server/src/routes/integrations.test.ts"
   },
   {
@@ -299,5 +299,26 @@
     "find": "    const verdict = verifyMockWebhook(found.secret, headers, raw, realNowMs(), SIGNATURE_TOLERANCE_MS);\n    if (!verdict.ok) {\n      req.log.warn({ ...base, outcome: 'invalid_signature', reason: verdict.reason }, 'connector webhook refused');\n      return sendError(reply, 401, 'invalid_signature');\n    }\n    // Only a request that verifies spends the role's budget: anyone can send an unsigned one.\n    if (!budget.take(found.handler.role)) {\n      req.log.warn({ ...base, outcome: 'rate_limited' }, 'connector webhook refused');\n      return sendError(reply, 429, 'rate_limited');\n    }\n",
     "replace": "    if (!budget.take(found.handler.role)) {\n      req.log.warn({ ...base, outcome: 'rate_limited' }, 'connector webhook refused');\n      return sendError(reply, 429, 'rate_limited');\n    }\n    const verdict = verifyMockWebhook(found.secret, headers, raw, realNowMs(), SIGNATURE_TOLERANCE_MS);\n    if (!verdict.ok) {\n      req.log.warn({ ...base, outcome: 'invalid_signature', reason: verdict.reason }, 'connector webhook refused');\n      return sendError(reply, 401, 'invalid_signature');\n    }\n",
     "test": "server/src/connectors/webhooks.test.ts"
+  },
+  {
+    "id": "fd83-client-ignores-allowed",
+    "file": "server/src/connectors/client.ts",
+    "find": "      if (opts.allowed && !opts.allowed.has(tool)) return done(tool, started, { ok: false, code: 'not_allowed' });\n",
+    "replace": "",
+    "test": "server/src/connectors/client.test.ts"
+  },
+  {
+    "id": "fd83-safefetch-tries-after-written-request",
+    "file": "server/src/connectors/safeFetch.ts",
+    "find": "  return !attempt.connected && typeof code === 'string' && CONNECT_FAILURES.has(code);\n",
+    "replace": "  return attempt.connected || (typeof code === 'string' && CONNECT_FAILURES.has(code));\n",
+    "test": "server/src/connectors/safeFetch.test.ts"
+  },
+  {
+    "id": "fd83-safefetch-checks-only-tried-address",
+    "file": "server/src/connectors/safeFetch.ts",
+    "find": "      if (!internalOk && addresses.some((a) => isBlockedAddress(a))) throw new UnsafeRequestError('address');\n      tries = addresses.slice(0, MAX_ADDRESS_TRIES);\n    }\n    const body = await bodyBytes(init.body);\n    for (let i = 0; ; i++) {\n",
+    "replace": "      tries = addresses.slice(0, MAX_ADDRESS_TRIES);\n    }\n    const body = await bodyBytes(init.body);\n    for (let i = 0; ; i++) {\n      if (!internalOk && isBlockedAddress(tries[i] ?? '')) throw new UnsafeRequestError('address');\n",
+    "test": "server/src/connectors/safeFetch.test.ts"
   }
 ]

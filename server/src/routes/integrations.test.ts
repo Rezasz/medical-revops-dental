@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { InjectOptions, LightMyRequestResponse } from 'fastify';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { authCookie, buildTestApp, captureLogger, seedAgent, testEnv, type TestApp } from '../../test/helpers.js';
 import { seedChannelsFromEnv } from '../channels/seed.js';
 import type { ChannelError } from '../channels/types.js';
@@ -24,6 +24,12 @@ const PLAIN = 'sk-test-PLAINTEXT-123456789';
 
 let t: TestApp | undefined;
 let mocks: RunningMocks | undefined;
+// FD-83 registers the real key tester for both LLM providers, which would call the provider: these tests set their own
+// tester where they need one, and otherwise expect none.
+beforeEach(() => {
+  delete INTEGRATION_TESTERS.openai;
+  delete INTEGRATION_TESTERS.deepinfra;
+});
 afterEach(async () => {
   delete INTEGRATION_TESTERS.openai;
   vi.useRealTimers();
@@ -137,10 +143,11 @@ describe('integrations routes', () => {
       'PATCH /api/integrations/:id': { name: 'Changed' },
       'PUT /api/integrations/:id/secrets/:name': { value: PLAIN },
     };
-    expect(INTEGRATIONS_ROUTES.length).toBe(8);
+    // FD-11's eight, and the Integrations screen's seven (FD-83).
+    expect(INTEGRATIONS_ROUTES.length).toBe(15);
     for (const route of INTEGRATIONS_ROUTES) {
       const [method, path] = route.split(' ') as [Method, string];
-      const url = path.replace(':id', String(view.id)).replace(':name', 'api_key');
+      const url = path.replace(':id', String(view.id)).replace(':name', 'api_key').replace(':tool', 'get_practice');
       const body = bodies[route];
       expect((await call(t, method, url, null, body)).statusCode, `${route} signed out`).toBe(401);
       const asStaff = await call(t, method, url, staff, body);
@@ -152,10 +159,11 @@ describe('integrations routes', () => {
     expect(auditRows(t)).toHaveLength(auditBefore);
     const rows = await call(t, 'GET', '/api/integrations', admin);
     expect(rows.json<IntegrationsResponse>().integrations.map((i) => [i.name, i.enabled])).toEqual([['Main model', false]]);
-    // The same walk as the admin reaches every handler (no 401, 403 or 404 from routing).
-    for (const route of INTEGRATIONS_ROUTES) {
+    // The same walk as the admin reaches every handler (no 401, 403 or 404 from routing). A connector's tool routes
+    // answer 404 for this LLM row; integrationsScreen.test.ts walks them on a connector.
+    for (const route of INTEGRATIONS_ROUTES.filter((r) => !r.includes('/tools'))) {
       const [method, path] = route.split(' ') as [Method, string];
-      const url = path.replace(':id', String(view.id)).replace(':name', 'api_key');
+      const url = path.replace(':id', String(view.id)).replace(':name', 'api_key').replace(':tool', 'get_practice');
       const res = await call(t, method, url, admin, bodies[route]);
       expect([401, 403, 404], `${route} admin`).not.toContain(res.statusCode);
     }
@@ -335,7 +343,7 @@ describe('integrations routes', () => {
     // Decision 4: the guard runs before the body parser, so a malformed body from staff is 403, not 400.
     for (const route of INTEGRATIONS_ROUTES) {
       const [method, path] = route.split(' ') as [Method, string];
-      const url = path.replace(':id', String(view.id)).replace(':name', 'api_key');
+      const url = path.replace(':id', String(view.id)).replace(':name', 'api_key').replace(':tool', 'get_practice');
       const res = await t.app.inject({
         method,
         url,

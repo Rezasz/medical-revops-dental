@@ -84,7 +84,7 @@ async function setup(env: Parameters<typeof testEnv>[0] = {}, { withMocks = true
   const memberCookie = authCookie(app, db, { kind: 'staff', staff_id: member.id, role: 'staff' });
   const call = (method: 'GET' | 'POST', cookie?: string) => app.inject({ method, url: '/api/demo/night', ...(cookie ? { headers: { cookie } } : {}) });
   setOutreachPaused(db, false);
-  return { app, db, owner, adminCookie, memberCookie, call };
+  return { app, db, owner, adminCookie, memberCookie, call, model: t.deps.chatModel };
 }
 
 /** Waits for the background night to reach the stand-in, which it does within a few milliseconds. */
@@ -123,8 +123,10 @@ describe('the demo routes', () => {
   });
 
   it('refused with its reason: no LLM key, no mocks token, already running, past 30 days', async () => {
-    // No key for the configured provider, no mocks token and outreach paused all hold: the first in order answers.
-    const none = await setup({ OPENAI_API_KEY: undefined, MOCKS_ADMIN_TOKEN: undefined }, { withMocks: false });
+    // No key for the patient chat's provider (FD-83), no mocks token and outreach paused all hold: the first in order
+    // answers.
+    const none = await setup({ MOCKS_ADMIN_TOKEN: undefined }, { withMocks: false });
+    none.model.keyed = (task) => task !== 'patient_chat';
     setOutreachPaused(none.db, true);
     const refuse = async (reason: string): Promise<void> => {
       expect((await none.call('GET', none.adminCookie)).json().available, `GET ${reason}`).toEqual({ ok: false, reason });
@@ -138,8 +140,9 @@ describe('the demo routes', () => {
       expect(demoOffsetMs()).toBe(0);
     };
     await refuse('no_llm');
-    // The provider's own key counts: a DeepInfra key does not help OpenAI.
-    none.db.prepare("UPDATE settings SET value = ? WHERE key = 'llm_provider'").run(JSON.stringify('deepinfra'));
+    // The patient chat's key is the one that counts.
+    expect(new Set(none.model.asked)).toEqual(new Set(['patient_chat']));
+    none.model.keyed = (task) => task === 'patient_chat';
     await refuse('no_mocks');
     await t?.cleanup();
     t = undefined;

@@ -20,7 +20,7 @@ const env = loadEnvOrExit();
 const log = createLogger(env);
 const db = openDb(join(env.DATA_DIR, 'lead-desk.sqlite'));
 loadDemoOffset(db);
-initSettings(db, { llm_provider: env.LLM_PROVIDER, llm_model: env.LLM_MODEL });
+initSettings(db);
 // A night that was playing when the last process ended did not finish (FD-48).
 markInterrupted(db);
 const seeded = seedInstallProfile(db, env.INSTALL_PROFILE);

@@ -322,7 +322,9 @@ describe('the website editor API', () => {
     // No LLM integration: 503, and the model is not asked.
     await r.a.cleanup();
     t = null;
-    const none = await rig({ OPENAI_API_KEY: undefined, DEEPINFRA_API_KEY: undefined });
+    const none = await rig();
+    // No key for the drafting task's provider (FD-83).
+    none.model.keyed = (task) => task !== 'drafting';
     const down = await call(none.a, 'POST', '/api/site/rewrite', none.admin, { page_id: idOf(none.a, 'home'), section_id: 's1', field: 'headline', text: 'Gentle dental care', style: 'clearer' });
     expect([down.statusCode, down.json()]).toEqual([503, { error: 'no_model' }]);
     expect(none.model.requests).toEqual([]);

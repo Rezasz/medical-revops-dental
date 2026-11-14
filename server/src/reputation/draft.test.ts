@@ -49,11 +49,13 @@ describe('drafting a public reply', () => {
   });
 
   it('no LLM key gives the template', async () => {
-    const model = fakeChatModel(() => ({ content: 'Thank you!', tool_calls: [] }));
-    const { deps } = makeDeps({ chatModel: model, env: testEnv({ OPENAI_API_KEY: undefined, DEEPINFRA_API_KEY: undefined }) });
+    // Every task ready but review replies' (FD-83).
+    const model = fakeChatModel(() => ({ content: 'Thank you!', tool_calls: [] }), { keyed: (task) => task !== 'review_reply' });
+    const { deps } = makeDeps({ chatModel: model });
     const phone = readablePhone(getPracticeProfile(deps.db).phone);
     expect(await draftPublicReply(deps, { ...REVIEW, rating: 3 }, signal())).toEqual({ body: replyTemplate(3, 'Pell', phone), source: 'template' });
     expect(model.requests).toEqual([]);
+    expect(model.asked).toEqual(['review_reply']);
   });
 
   it('the review reaches the model only wrapped', async () => {

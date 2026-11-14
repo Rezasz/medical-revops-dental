@@ -10,7 +10,6 @@ import { getAssistantSettings, humanFirstName } from '../assistant/settings.js';
 import { wrapData } from '../assistant/wrap.js';
 import type { PageContent, RewriteStyle, SectionKind } from '../contracts.js';
 import type { AppDeps } from '../deps.js';
-import { llmKeySet } from '../llm/index.js';
 import { NOT_COPY } from './editor.js';
 import { PageContentSchema } from './sections.js';
 import { practiceDay } from './store.js';
@@ -143,10 +142,11 @@ export async function rewriteField(
   r: { kind: SectionKind | 'seo'; field: string; text: string; max: number; style: RewriteStyle; multiline?: boolean },
   signal: AbortSignal = AbortSignal.timeout(MODEL_TIMEOUT_MS),
 ): Promise<RewriteResult> {
-  if (!llmKeySet(deps)) return { ok: false, code: 'no_model' };
+  if (!deps.chatModel.ready('drafting')) return { ok: false, code: 'no_model' };
   let answer: string;
   try {
     const res = await deps.chatModel.complete({
+      task: 'drafting',
       messages: [
         { role: 'system', content: systemPrompt(r) },
         { role: 'user', content: wrapData('website_text', r.text) },

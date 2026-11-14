@@ -12,7 +12,7 @@ import type { ActionTrace, CaseExpectations, Channel, ChatMessage, ChatRequest, 
 import { createTeam } from '../conversations/teams.js';
 import { runFullSync } from '../crm/sync.js';
 import type { Db } from '../db/core.js';
-import { setSetting } from '../db/settings.js';
+import { saveModelChoices } from '../llm/models.js';
 import { parseSettingsKey } from '../integrations/crypto.js';
 import type { Appointment } from '../integrations/contracts/pms.js';
 import { setClockForTests } from '../lib/clock.js';
@@ -664,16 +664,15 @@ describe('suite runner', () => {
   it('a run records the model and the fingerprint', async () => {
     const r = await rig();
     r.t.deps.chatModel = scripted({ 'What are your hours?': HOURS });
-    // The chat model calls the settings' model; the env's is only the first-boot default.
-    expect(r.t.deps.env.LLM_MODEL).toBe('gpt-test');
-    setSetting(r.db, 'llm_model', 'gpt-suite-1');
+    // The chat model calls the patient chat's model (FD-83's model per task).
+    saveModelChoices(r.db, { patient_chat: { provider: 'openai', model: 'gpt-suite-1' }, classify: { provider: 'openai', model: 'gpt-suite-1' } });
     const s = suite(r, [{ inputs: ['What are your hours?'] }]);
     const runner = r.runner();
     const run = runner.start(s.id, OWNER);
     expect(run).toMatchObject({ model: 'openai:gpt-suite-1', setup_fingerprint: setupFingerprint(r.db) });
     await runner.idle();
     expect(getRun(r.db, run.id)).toMatchObject({ model: 'openai:gpt-suite-1', setup_fingerprint: setupFingerprint(r.db) });
-    setSetting(r.db, 'llm_model', 'gpt-suite-2');
+    saveModelChoices(r.db, { patient_chat: { provider: 'openai', model: 'gpt-suite-2' } });
     expect(setupFingerprint(r.db)).not.toBe(run.setup_fingerprint);
   });
 

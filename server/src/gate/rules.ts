@@ -133,16 +133,19 @@ function dayTaken(req: RuleRequest, today: readonly (OutreachPriority | null)[])
 }
 
 /**
- * The voice rule (FD-64), after rule 1. Into a live agent call: only the assistant and the system speak, and only rule
- * 7 applies (the caller is on the line), counted per call. A call that is not the agent's takes nothing. With no call
- * a send dials: only a workflow's proactive send, which rule 2 (a real provider in fictional mode), rule 4 (a voice or
- * an SMS opt-out, with no reply exception), 5, 6, 8 and 9 all hold.
+ * The voice rule (FD-64), after rule 1. Into a live agent call: only the assistant and the system speak, and only rules
+ * 2 (a real provider in fictional mode: replies included, FD-64's review minor 3) and 7 apply (the caller is on the
+ * line), 7 counted per call. A call that is not the agent's takes nothing. With no call a send dials: only a workflow's
+ * proactive send, which rule 2, rule 4 (a voice or an SMS opt-out, with no reply exception), 5, 6, 8 and 9 all hold.
+ * Rule 2 on voice: in fictional mode, any provider but FD-63's mock (which reaches only fictional numbers) speaks to or
+ * dials only numbers on the demo allowlist.
  */
 function decideVoice(req: RuleRequest, facts: GateFacts, now: Date, profile: PracticeProfile): Verdict {
   if (facts.call !== null) {
     const inCall = (reason: BlockReason): Verdict => ({ allowed: false, kind: 'reply', reason, next_window_at: null });
     if (!facts.call.agent) return inCall('call_state');
     if (req.author.kind !== 'assistant' && req.author.kind !== 'system') return inCall('call_state');
+    if (facts.fictional && facts.voiceProvider !== 'mock_voice' && !facts.allowlisted) return inCall('not_allowlisted');
     if (req.author.kind === 'assistant' && !facts.emergency && facts.assistantMessages >= AI_REPLY_LIMIT) return inCall('reply_cap');
     return { allowed: true, kind: 'reply' };
   }

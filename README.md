@@ -63,8 +63,8 @@ without printing any values. `.env` is never committed, and `.env.example` ships
 | `PUBLIC_URL` | `https://prima.qualibot.pro`, used in PIN and handover messages |
 | `SITE_HOST` | Optional (blank: `site.` followed by `PUBLIC_URL`'s host): the public website's host name only, with no scheme or port: lowercase letters, digits, dots and hyphens, in labels of 1 to 63 characters that start and end with a letter or digit, and at most 253 characters in all. It must differ from `PUBLIC_URL`'s host. Only this host serves the website, and every other host serves the app (FD-67) |
 | `DATA_DIR` | Holds `lead-desk.sqlite` and the WhatsApp auth folders (`/data` in Docker) |
-| `OPENAI_API_KEY`, `DEEPINFRA_API_KEY` | The key of the chosen provider is required; the other may be blank |
-| `LLM_PROVIDER`, `LLM_MODEL` | First-boot defaults (`openai` or `deepinfra`); Settings changes them afterwards |
+| `OPENAI_API_KEY`, `DEEPINFRA_API_KEY` | Optional, first boot only: each key set is sealed into the integrations store once; the store is read from then on |
+| `LLM_PROVIDER`, `LLM_MODEL` | Optional, first boot only: seed the model of every text task (`openai` or `deepinfra`); each task's model is chosen in the store afterwards |
 | `CONNECTOR_HOST_ALLOWLIST` | Optional (blank: none): comma-separated `host:port` that a connector may reach although it is internal, such as a connector on the private network. Every other connector host must resolve to public addresses only |
 | `SEED_CONNECTORS` | Optional, default `none` (also when blank). `mocks` creates a connector for each mock at boot, once per role, and lets the app reach `MOCKS_URL`'s host:port |
 | `MOCKS_URL`, `MOCK_DENTRIX_TOKEN` | Required when `SEED_CONNECTORS=mocks`: where the app reaches the mocks process (e.g. `http://127.0.0.1:4100`; not `localhost`, which macOS resolves to `::1` first while the mocks listen on IPv4), and the mock Dentrix server's bearer token, the same value the mocks process uses, which seeds the Dentrix (mock) connector |

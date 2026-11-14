@@ -284,9 +284,6 @@ describe('the CRM sync scheduler', () => {
       SETTINGS_KEY: Buffer.alloc(32, 3).toString('base64'),
       PUBLIC_URL: 'https://example.com',
       DATA_DIR: '/data',
-      OPENAI_API_KEY: 'sk-1',
-      LLM_PROVIDER: 'openai',
-      LLM_MODEL: 'gpt-test',
     };
     const interval = (value: string | undefined) => {
       const r = parseEnv({ ...base, CRM_SYNC_INTERVAL_MS: value });

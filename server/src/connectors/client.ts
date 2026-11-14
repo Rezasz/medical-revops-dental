@@ -36,6 +36,8 @@ export interface RoleClientOptions<R extends ConnectorRole> {
   backoffMs?: (attempt: number) => number;
   /** default CLIENT_LIMITS */
   limits?: Partial<ClientLimits>;
+  /** the contract tools the Integrations screen allows (integrations/tools.ts); null or absent: never synced, all allowed */
+  allowed?: ReadonlySet<string> | null;
 }
 
 export interface ClientLimits {
@@ -140,6 +142,29 @@ function watchRefusals(fetch: FetchLike, listenerFor: (init: RequestInit | undef
   };
 }
 
+/**
+ * The work, or the caller's abort, whichever comes first (PM consult 16). A caller that gives up stops waiting at once;
+ * the work goes on for whoever else waits on it.
+ */
+function untilAborted<T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (!signal) return work;
+  if (signal.aborted) return Promise.reject(signal.reason as unknown);
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = (): void => reject(signal.reason as unknown);
+    signal.addEventListener('abort', onAbort, { once: true });
+    work.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (err: unknown) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(err);
+      },
+    );
+  });
+}
+
 /** The tool's answer: its structuredContent, else its text parsed as JSON. */
 function payloadOf(result: CallToolResult): unknown {
   return isRecord(result.structuredContent) ? result.structuredContent : parseJson(textOf(result));
@@ -215,12 +240,18 @@ export function createRoleClient<R extends ConnectorRole>(opts: RoleClientOption
     return c;
   }
 
-  /** The connected client, or why there is none. One connect at a time; none while backing off. */
-  async function live(): Promise<Client | ConnectorErrorCode> {
+  /**
+   * The connected client, or why there is none. One connect at a time, shared by every caller and bound by connectMs
+   * only; none while backing off. Each caller waits for it until its own signal aborts (timeout).
+   */
+  async function live(signal: AbortSignal | undefined): Promise<Client | ConnectorErrorCode> {
     if (closed) return 'unavailable';
     if (client) return client;
     if (!connecting) {
       if (realNowMs() < retryAt) return 'unavailable';
+      // A caller already gone would leave a connect nobody listens to, whose failure ends the process as an unhandled
+      // rejection; it gets the same answer untilAborted would give it.
+      if (signal?.aborted) return codeOf(signal.reason, signal);
       const started = realNowMs();
       connecting = open()
         .then(
@@ -247,9 +278,9 @@ export function createRoleClient<R extends ConnectorRole>(opts: RoleClientOption
         });
     }
     try {
-      return await connecting;
+      return await untilAborted(connecting, signal);
     } catch (err) {
-      return codeOf(err);
+      return codeOf(err, signal);
     }
   }
 
@@ -265,9 +296,11 @@ export function createRoleClient<R extends ConnectorRole>(opts: RoleClientOption
       const started = realNowMs();
       const spec = roleTool(role, tool);
       if (!spec) return done(tool, started, { ok: false, code: 'not_allowed' });
+      // Blocked on the Integrations screen: refused before anything is sent, the connect included.
+      if (opts.allowed && !opts.allowed.has(tool)) return done(tool, started, { ok: false, code: 'not_allowed' });
       const input = spec.input.safeParse(args);
       if (!input.success) return done(tool, started, { ok: false, code: 'invalid_args' });
-      const c = await live();
+      const c = await live(signal);
       if (typeof c === 'string') return done(tool, started, { ok: false, code: c });
       const scope = newScope(signal);
       let result: CallToolResult;
@@ -294,7 +327,7 @@ export function createRoleClient<R extends ConnectorRole>(opts: RoleClientOption
 
     async listServerTools(signal) {
       const started = realNowMs();
-      const c = await live();
+      const c = await live(signal);
       if (typeof c === 'string') throw new ConnectorCallError(c);
       const scope = newScope(signal);
       const tools: { name: string; inputSchema: unknown }[] = [];

@@ -4,7 +4,6 @@ import { recordAudit, type AuditInput } from '../audit/index.js';
 import { inboundIdle } from '../channels/inbound.js';
 import type { NightBlock, NightPipKind, NightView } from '../contracts.js';
 import { parseJson, type Db } from '../db/core.js';
-import { getSettings } from '../db/settings.js';
 import type { AppDeps } from '../deps.js';
 import { runningHistory } from './history/live.js';
 import { outreachPaused } from '../gate/gate.js';
@@ -97,10 +96,6 @@ export function addPips(pips: NightView['pips'], at: string, added: Record<Night
 
 // ───────────── who may start it ─────────────
 
-/** FD-83 moves keys into the store and replaces this. */
-const llmKeySet = (deps: AppDeps): boolean =>
-  Boolean(getSettings(deps.db).llm_provider === 'openai' ? deps.env.OPENAI_API_KEY : deps.env.DEEPINFRA_API_KEY);
-
 // One night per process, held here and not on `deps`: it is the night's own handle (its abort and its promise), and a
 // test that builds several apps in one process gets one holder each, keyed by the app's database.
 interface Running {
@@ -112,7 +107,8 @@ const running = new WeakMap<Db, Running>();
 
 /** The first block that holds, in the order the panel reads them; else the window the night would play. */
 export function nightAvailability(deps: AppDeps, at: Date): { ok: true; from: Date; to: Date } | { ok: false; reason: NightBlock } {
-  if (!llmKeySet(deps)) return { ok: false, reason: 'no_llm' };
+  // The night's patients are answered by the assistant: the patient chat's model (FD-83).
+  if (!deps.chatModel.ready('patient_chat')) return { ok: false, reason: 'no_llm' };
   if (createMocksAdmin(deps.env) === null) return { ok: false, reason: 'no_mocks' };
   if (running.has(deps.db)) return { ok: false, reason: 'running' };
   // FD-78: the history writes days of rows under the same clock; the night waits for it

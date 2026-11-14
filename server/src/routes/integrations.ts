@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { auditActorOf, recordAudit } from '../audit/index.js';
 import type { IntegrationsResponse, IntegrationToolCallResponse, IntegrationToolsResponse, IntegrationView, ToolDef } from '../contracts.js';
 import { roleContract, type ConnectorRole, type ToolInput, type ToolName } from '../connectors/roles.js';
-import { getSettings, tx } from '../db/index.js';
+import { tx } from '../db/index.js';
 import type { AppDeps } from '../deps.js';
 import { intParam, requireAdmin, sendError } from '../http.js';
 import { realNowMs } from '../lib/clock.js';
@@ -18,6 +18,7 @@ import {
   InvalidRoleError,
   listIntegrations,
   NameTakenError,
+  ProviderTakenError,
   readSecret,
   recordTest,
   RoleTakenError,
@@ -28,6 +29,8 @@ import {
   updateIntegration,
 } from '../integrations/store.js';
 import { INTEGRATION_TESTERS, runIntegrationTester } from '../integrations/testing.js';
+import { claimIntegration } from '../integrations/tools.js';
+import { PER_USER_LIMIT } from './integrationsScreen.js';
 
 const KEY = /^[a-z][a-z0-9_]{0,63}$/;
 // Control characters, and the bidi controls that can make a name read as another (U+202E reverses what follows).
@@ -106,6 +109,7 @@ function invalid(reply: FastifyReply, error: z.ZodError): FastifyReply {
 function storeError(reply: FastifyReply, err: unknown): FastifyReply {
   if (err instanceof IntegrationNotFoundError) return sendError(reply, 404, 'not_found');
   if (err instanceof RoleTakenError) return sendError(reply, 409, 'role_taken', err.message);
+  if (err instanceof ProviderTakenError) return sendError(reply, 409, 'provider_taken', err.message);
   if (err instanceof NameTakenError) return sendError(reply, 409, 'name_taken', err.message);
   if (err instanceof UnknownProviderError) return sendError(reply, 400, 'unknown_provider', err.message);
   if (err instanceof InvalidRoleError) return sendError(reply, 400, 'invalid_role', err.message);
@@ -252,16 +256,19 @@ export async function integrationRoutes(app: FastifyInstance, deps: AppDeps): Pr
       });
     }
 
-    scope.post('/api/integrations/:id/test', admin, async (req, reply): Promise<IntegrationView | FastifyReply> => {
+    // Ten a minute per user, and one Test or Sync at a time per integration (FD-83).
+    scope.post('/api/integrations/:id/test', { ...admin, config: PER_USER_LIMIT }, async (req, reply): Promise<IntegrationView | FastifyReply> => {
       const id = idOf(req);
       const view = id === null ? null : getIntegration(db, id);
       if (id === null || !view) return sendError(reply, 404, 'not_found');
       const tester = Object.hasOwn(INTEGRATION_TESTERS, view.provider) ? INTEGRATION_TESTERS[view.provider] : undefined;
       if (!tester) return sendError(reply, 409, 'no_tester');
+      const release = claimIntegration(db, id);
+      if (!release) return sendError(reply, 409, 'busy', 'A test or sync of this integration is running.');
       // Network work happens outside the transaction; only the outcome and its audit entry are written together.
       // Taken before the run: a secret or config change while the tester runs leaves the result unrecorded.
       const revision = integrationRevision(db, id);
-      const result = await runIntegrationTester(tester, view, (name) => readSecret(db, key, id, name));
+      const result = await runIntegrationTester(tester, view, (name) => readSecret(db, key, id, name)).finally(release);
       try {
         return tx(db, () => {
           const tested = recordTest(db, id, result, revision);
@@ -279,8 +286,7 @@ export async function integrationRoutes(app: FastifyInstance, deps: AppDeps): Pr
   const admin = { preHandler: requireAdmin };
 
   app.get('/api/integrations/tools', admin, async (): Promise<IntegrationToolsResponse> => {
-    const { llm_provider, llm_model } = getSettings(db);
-    return { llm_provider, llm_model, connectors: deps.connectors.status(), tools: connectorReadTools(deps).map((t) => t.def) };
+    return { connectors: deps.connectors.status(), tools: connectorReadTools(deps).map((t) => t.def) };
   });
 
   app.post(

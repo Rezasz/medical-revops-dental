@@ -33,8 +33,6 @@ export const ADMIN_ONLY: readonly ApiRoute[] = [
   'POST /api/whatsapp/me/link',
   'POST /api/whatsapp/me/unlink',
   'GET /api/settings',
-  'PUT /api/settings/llm',
-  'POST /api/settings/llm/check',
   'PUT /api/settings/ignore-numbers',
   'GET /api/audit',
   'GET /api/integrations',
@@ -131,6 +129,13 @@ export const ADMIN_ONLY: readonly ApiRoute[] = [
   'DELETE /api/visibility/questions/:id',
   'POST /api/ads/campaigns',
   'POST /api/ads/campaigns/:id/status',
+  'GET /api/integrations/catalog',
+  'GET /api/integrations/models',
+  'PUT /api/integrations/models',
+  'POST /api/integrations/models/check',
+  'GET /api/integrations/:id/tools',
+  'POST /api/integrations/:id/tools/sync',
+  'PUT /api/integrations/:id/tools/:tool',
 ];
 
 /** Routes that need a staff row (they were agent-only): staff of either role, never the owner. */

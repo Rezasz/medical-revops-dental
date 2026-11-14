@@ -12,6 +12,7 @@ import {
   integrationRevision,
   InvalidConfigError,
   listIntegrations,
+  ProviderTakenError,
   readSecret,
   recordTest,
   RoleTakenError,
@@ -148,10 +149,12 @@ describe('integrations store', () => {
       other.close();
     }
 
-    // Another role, and any number of LLMs, are not limited.
+    // Another role is not limited. LLM rows hold no role; one enabled key per provider is their own rule (FD-83), and
+    // its refusal says so.
     expect(setEnabled(t.db, pms('Eligibility', 'eligibility').id, true).enabled).toBe(true);
     expect(setEnabled(t.db, llm('M1').id, true).enabled).toBe(true);
-    expect(setEnabled(t.db, llm('M2').id, true).enabled).toBe(true);
+    const sameProvider = attempt(() => setEnabled(t.db, llm('M2').id, true));
+    expect(!sameProvider.ok && sameProvider.error instanceof ProviderTakenError).toBe(true);
 
     // Turning the first off frees the role.
     setEnabled(t.db, a.id, false);

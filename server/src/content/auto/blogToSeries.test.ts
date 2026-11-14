@@ -98,7 +98,8 @@ describe('the blog to series automation', () => {
   });
 
   it('no model, no posts, last_error no_model', async () => {
-    const r = rig(() => SERIES, { OPENAI_API_KEY: undefined, DEEPINFRA_API_KEY: undefined });
+    const r = rig(() => SERIES);
+    r.model.keyed = false;
     switchAutomation(r.db, 'blog_to_series', true, { kind: 'system' });
     r.at('2026-11-09T18:00:00.000Z');
     await r.approved();
@@ -108,7 +109,8 @@ describe('the blog to series automation', () => {
     expect(r.model.requests).toHaveLength(0);
     // No claim was taken, so a key added later makes the series, and the run clears the code.
     expect(r.db.prepare('SELECT COUNT(*) FROM content_automation_runs').pluck().get()).toBe(0);
-    (r.deps.env as { OPENAI_API_KEY?: string }).OPENAI_API_KEY = 'sk-test';
+    r.model.keyed = true;
+    expect(new Set(r.model.asked)).toEqual(new Set(['content_series']));
     r.at('2026-11-09T18:10:00.000Z');
     expect(await r.run()).toEqual({ blog_to_series: 3 });
     expect(r.lastError()).toBeNull();

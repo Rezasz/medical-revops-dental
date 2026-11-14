@@ -640,7 +640,8 @@ describe('a call step on the voice provider', () => {
   it('with no model key a call step sends its fallback at once, and the preview shows SMS', async () => {
     const w = await world();
     const p = w.people[0] as Person;
-    Object.assign(w.deps.env, { OPENAI_API_KEY: '', DEEPINFRA_API_KEY: '' });
+    // No key for the phone calls' provider (FD-83).
+    w.deps.chatModel.keyed = (task) => task !== 'voice_chat';
     expect(voiceReadiness(w.deps)).toEqual({ channel: true, llm: false });
     // The preview reads the same predicate: a text, not a call.
     const wf = getWorkflow(w.db, 'recall') as NonNullable<ReturnType<typeof getWorkflow>>;
@@ -772,15 +773,15 @@ describe('the readiness of a dial', () => {
     for (const c of cases) {
       w.db.prepare("UPDATE integrations SET enabled = ? WHERE kind = 'channel' AND role = 'voice'").run(c.channel ? 1 : 0);
       w.deps.channels.reload();
-      Object.assign(w.deps.env, { OPENAI_API_KEY: c.key ? 'sk-test' : '', DEEPINFRA_API_KEY: c.key ? 'di-test' : '' });
+      w.deps.chatModel.keyed = c.key ? true : (task) => task !== 'voice_chat';
       expect(voiceReadiness(w.deps), JSON.stringify(c)).toEqual({ channel: c.channel, llm: c.key });
       expect(dialReady(w.deps), JSON.stringify(c)).toBe(c.ready);
     }
-    // The other provider's key counts when the practice runs on it.
-    w.db.prepare("INSERT INTO settings (key, value) VALUES ('llm_provider', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(JSON.stringify('deepinfra'));
+    // The phone calls' model is the one that counts (FD-83): no other task's key makes a dial ready.
     w.db.prepare("UPDATE integrations SET enabled = 1 WHERE kind = 'channel' AND role = 'voice'").run();
     w.deps.channels.reload();
-    Object.assign(w.deps.env, { OPENAI_API_KEY: '', DEEPINFRA_API_KEY: 'di-test' });
+    w.deps.chatModel.keyed = (task) => task === 'voice_chat';
     expect(dialReady(w.deps)).toBe(true);
+    expect(new Set(w.deps.chatModel.asked)).toEqual(new Set(['voice_chat']));
   });
 });

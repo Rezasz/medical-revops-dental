@@ -124,6 +124,11 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'ads.campaign_create': 'Created an ad campaign',
   'ads.campaign_status': 'Switched an ad campaign',
   'demo.history': 'Generated demo history',
+  'integration.models': 'Changed the AI models',
+  'integration.tools_sync': "Synced a connector's tools",
+  'integration.tool_allow': 'Allowed a connector tool',
+  'integration.tool_block': 'Blocked a connector tool',
+  'integration.models_check': 'Checked an AI model',
 };
 
 /** The action's label; an action this build does not know yet shows as its key. */

@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ChatModel, SettingsResponse } from '../contracts.js';
+import type { SettingsResponse } from '../contracts.js';
 import { getSettings } from '../db/index.js';
-import { createChatModel } from '../llm/index.js';
-import { authCookie, buildTestApp, seedAgent, testEnv, type TestApp } from '../../test/helpers.js';
+import { authCookie, buildTestApp, seedAgent, type TestApp } from '../../test/helpers.js';
 
 let t: TestApp | undefined;
 afterEach(async () => {
@@ -18,8 +17,6 @@ async function admin(overrides: Parameters<typeof buildTestApp>[0] = {}) {
 
 const ROUTES = [
   { method: 'GET', url: '/api/settings' },
-  { method: 'PUT', url: '/api/settings/llm', payload: { provider: 'openai', model: 'x' } },
-  { method: 'POST', url: '/api/settings/llm/check', payload: { provider: 'openai', model: 'x' } },
   { method: 'PUT', url: '/api/settings/ignore-numbers', payload: { numbers: [] } },
 ] as const;
 
@@ -37,108 +34,29 @@ describe('settings routes are admin only', () => {
 });
 
 describe('GET /api/settings', () => {
-  it('returns settings, connector status by role and which keys are configured, never a key', async () => {
+  it('returns settings and connector status by role, and nothing of the models', async () => {
     const { t, cookie } = await admin();
     const res = await t.app.inject({ method: 'GET', url: '/api/settings', headers: { cookie } });
     expect(res.statusCode).toBe(200);
     const body = res.json<SettingsResponse>();
     // FD-54's roles get rows of their own; this test is about the pms row.
     expect({ ...body, connectors: body.connectors.filter((c) => c.role === 'pms') }).toEqual({
-      llm_provider: 'openai',
-      llm_model: 'gpt-test',
       ignore_numbers: [],
       connectors: [
         { role: 'pms', label: 'Practice management', integration_id: null, name: null, state: 'missing', last_tested_at: null, last_error_class: null, last_test_summary: null },
       ],
-      providers_configured: { openai: true, deepinfra: true },
     });
-    expect(res.body).not.toContain('sk-test');
-    expect(res.body).not.toContain('di-test');
   });
 
-  it('reports a provider without a key as not configured', async () => {
-    const made = await buildTestApp({ env: testEnv({ DEEPINFRA_API_KEY: undefined }) });
-    t = made;
-    const cookie = authCookie(made.app, made.db, { role: 'admin' });
-    const res = await made.app.inject({ method: 'GET', url: '/api/settings', headers: { cookie } });
-    expect(res.json<SettingsResponse>().providers_configured).toEqual({ openai: true, deepinfra: false });
-  });
-});
-
-function checking(result: Awaited<ReturnType<ChatModel['check']>>) {
-  const calls: [string, string][] = [];
-  const chatModel: ChatModel = {
-    complete: async () => ({ content: null, tool_calls: [] }),
-    check: async (p, m) => {
-      calls.push([p, m]);
-      return result;
-    },
-    transcribe: async () => '',
-  };
-  return { calls, chatModel };
-}
-
-describe('PUT /api/settings/llm', () => {
-  it('checks first and saves provider and model when the check passes', async () => {
-    const c = checking({ ok: true, latency_ms: 5 });
-    const { t, cookie } = await admin({ chatModel: c.chatModel });
-    const res = await t.app.inject({ method: 'PUT', url: '/api/settings/llm', headers: { cookie }, payload: { provider: 'deepinfra', model: ' meta/llama ' } });
-    expect(res.statusCode).toBe(200);
-    expect(c.calls).toEqual([['deepinfra', 'meta/llama']]);
-    const body = res.json<{ ok: true; settings: SettingsResponse }>();
-    expect(body.ok).toBe(true);
-    expect(body.settings).toMatchObject({ llm_provider: 'deepinfra', llm_model: 'meta/llama' });
-    expect(getSettings(t.db)).toMatchObject({ llm_provider: 'deepinfra', llm_model: 'meta/llama' });
-  });
-
-  it('does not save a provider or model that fails the check', async () => {
-    const c = checking({ ok: false, error: 'model not found' });
-    const { t, cookie } = await admin({ chatModel: c.chatModel });
-    const res = await t.app.inject({ method: 'PUT', url: '/api/settings/llm', headers: { cookie }, payload: { provider: 'deepinfra', model: 'nope' } });
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ ok: false, error: 'model not found' });
-    expect(getSettings(t.db)).toMatchObject({ llm_provider: 'openai', llm_model: 'gpt-test' });
-  });
-
-  it('rejects a bad body without calling the model', async () => {
-    const c = checking({ ok: true, latency_ms: 1 });
-    const { t, cookie } = await admin({ chatModel: c.chatModel });
-    for (const payload of [{ provider: 'azure', model: 'x' }, { provider: 'openai', model: '  ' }, { provider: 'openai' }]) {
-      const res = await t.app.inject({ method: 'PUT', url: '/api/settings/llm', headers: { cookie }, payload });
-      expect(res.statusCode).toBe(400);
+  it('the old model routes are gone (FD-83: the Integrations screen has the keys and the models)', async () => {
+    const { t, cookie } = await admin();
+    for (const [method, url] of [['PUT', '/api/settings/llm'], ['POST', '/api/settings/llm/check']] as const) {
+      const res = await t.app.inject({ method, url, headers: { cookie }, payload: { provider: 'openai', model: 'gpt-x' } });
+      expect(res.statusCode, `${method} ${url}`).toBe(404);
     }
-    expect(c.calls).toEqual([]);
-  });
-
-  it('with the real chat model, a failing provider is not saved and the next call uses the new provider only after a pass', async () => {
-    // Real createChatModel over a fake transport: the deepinfra key is rejected, so nothing changes.
-    const seen: string[] = [];
-    const made = await buildTestApp();
-    t = made;
-    const fetchImpl = (async (input: string | URL) => {
-      seen.push(String(input));
-      return new Response(JSON.stringify({ error: { message: 'bad key' } }), { status: 401 });
-    }) as typeof fetch;
-    const real = createChatModel(made.deps, { fetch: fetchImpl });
-    made.deps.chatModel = real as typeof made.deps.chatModel;
-    const cookie = authCookie(made.app, made.db, { role: 'admin' });
-    const res = await made.app.inject({ method: 'PUT', url: '/api/settings/llm', headers: { cookie }, payload: { provider: 'deepinfra', model: 'm' } });
-    expect(res.json()).toEqual({ ok: false, error: expect.stringContaining('bad key') });
-    expect(seen).toEqual(['https://api.deepinfra.com/v1/openai/chat/completions']);
-    expect(getSettings(made.db).llm_provider).toBe('openai');
+    expect(t.deps.chatModel.requests).toEqual([]);
   });
 });
-
-describe('POST /api/settings/llm/check', () => {
-  it('returns the check result without saving', async () => {
-    const c = checking({ ok: true, latency_ms: 42 });
-    const { t, cookie } = await admin({ chatModel: c.chatModel });
-    const res = await t.app.inject({ method: 'POST', url: '/api/settings/llm/check', headers: { cookie }, payload: { provider: 'deepinfra', model: 'm' } });
-    expect(res.json()).toEqual({ ok: true, latency_ms: 42 });
-    expect(getSettings(t.db).llm_provider).toBe('openai');
-  });
-});
-
 
 describe('PUT /api/settings/ignore-numbers', () => {
   it('normalises to E.164 and removes duplicates', async () => {

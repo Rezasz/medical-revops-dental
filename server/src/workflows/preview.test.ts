@@ -199,7 +199,7 @@ describe('a call step in the preview', () => {
     expect(channels()).toEqual([['call', opening('Wren')], ['sms', text('Quill')]]);
 
     // The line without a model key: nobody can talk to the person who answers, so it is the text again.
-    Object.assign(deps.env, { OPENAI_API_KEY: '', DEEPINFRA_API_KEY: '' });
+    deps.chatModel.keyed = (task) => task !== 'voice_chat';
     expect(channels()).toEqual([['sms', text('Wren')], ['sms', text('Quill')]]);
   });
 });

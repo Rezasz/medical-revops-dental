@@ -10,7 +10,6 @@ import { REPLY_RULES, type ChatMessage, type PublicHitView } from '../contracts.
 import type { Db } from '../db/core.js';
 import type { AppDeps } from '../deps.js';
 import { readablePhone } from '../lib/phone.js';
-import { llmKeySet } from '../llm/index.js';
 import { getPracticeProfile } from '../practice/profile.js';
 
 const MAX_TOKENS = 300;
@@ -84,7 +83,7 @@ function valid(content: string | null): string | null {
 export async function draftPublicReply(deps: AppDeps, input: DraftInput, signal: AbortSignal): Promise<{ body: string; source: 'model' | 'template' }> {
   const phone = readablePhone(getPracticeProfile(deps.db).phone);
   const template = { body: replyTemplate(input.rating ?? 3, input.greet_name, phone), source: 'template' as const };
-  if (!llmKeySet(deps)) return template;
+  if (!deps.chatModel.ready('review_reply')) return template;
   const user = wrapData('public_review', input.text);
   const messages: ChatMessage[] = [
     { role: 'system', content: systemPrompt(input, phone) },
@@ -92,7 +91,7 @@ export async function draftPublicReply(deps: AppDeps, input: DraftInput, signal:
   ];
   try {
     for (let attempt = 0; attempt < 2; attempt++) {
-      const res = await deps.chatModel.complete({ messages, max_tokens: MAX_TOKENS, signal });
+      const res = await deps.chatModel.complete({ task: 'review_reply', messages, max_tokens: MAX_TOKENS, signal });
       const body = valid(res.content);
       const hits = body === null ? [] : publicReplyHits(deps, body, input.greet_name);
       if (body !== null && hits.length === 0) return { body, source: 'model' };
