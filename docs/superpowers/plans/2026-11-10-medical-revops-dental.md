@@ -18233,7 +18233,7 @@ FD-105 · **Migration:** —
   checked against the checklist below, with bounds.
 - What fails is fixed here when it is CSS, a token or a class name. Anything else is filed against the task that owns
   it.
-- It also closes six follow-ups:
+- It also closes seven follow-ups:
   - FD-97's N1: `brand.test.ts` skips a whole rule whose selector ends in `svg`;
   - FD-92's review: `styles.css` still holds the leads core's CSS, and `.topbar-inline` is unused and unstyled;
   - the FD-4 drawer and theme hooks have no automated check;
@@ -18242,7 +18242,12 @@ FD-105 · **Migration:** —
   - FD-79's Part 2: a guard against global class collisions. The reports page's first `rep-` classes collided with
     `daily-reports.css`, and it now uses `rpt-` (PM consult 59);
   - FD-79's review m4: the reports page's empty state, "No conversations in this range.", sits at the top of a tall
-    card (PM consult 59).
+    card (PM consult 59);
+  - FD-81's setup card (PM consult 67): `.spc` is `position: sticky; bottom: 8px` in the sidebar, which scrolls
+    (`features/setup/setup.css`, `styles.css`' `.sidebar`). At 1440 × 1000 it covers the last nav rows in view until
+    the sidebar is scrolled to its end, and a row tabbed into view lands under it, since `.sidebar` sets no
+    `scroll-padding-bottom`. Fix, in CSS: keep the focused row clear of the card, checked at 1440 × 900 with a nav
+    row focused from the keyboard.
 
 **Files.**
 - Create:
@@ -19096,3 +19101,31 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   case whose pick passes only with the hint. FD-42's review minors m2-m4, addressed the same way, are closed at
   FD-105's tip: the suite delete audits its stop (`suites/routes.ts`), the suite view lists its cases outside edit
   mode (`SuiteDetail.tsx`), and the action pickers come before "Handoff team" (`CaseEditor.tsx`).
+- FD-89 (PM consult 67), from FD-84's review (`.agents/FD-84/review.md`), three minors, each fixed red first:
+  - m1: the survey's Spanish text (`survey/texts.ts`) holds "ó" and "á", which GSM-7 lacks, so a carrier sends it
+    as two UCS-2 segments, where the comment says one SMS segment of 160 characters. `texts.test.ts` counts
+    characters only. Fix: count each text's segments by its alphabet, pin the count per language, and correct the
+    comment. The wording stays.
+  - m2: a history episode resolved within 60 minutes before the anchor gets a survey whose `sent_at` and
+    `answered_at` fall after the anchor (`demo/history/survey.ts`, the answer's time), so a demo row is dated
+    minutes ahead. Fix: no row is dated after the anchor, tested with an episode resolved 30 minutes before it.
+  - m3: `survey/job.ts` reads a claimed row's conversation with no null check, and calls `sendOne` outside its
+    `try`. A conversation removed after the claim would leave the row `sending` and fail the tick. Nothing deletes
+    a conversation today, and FD-87's reset stops every job and waits for the gate to idle before it clears. Fix: a
+    missing conversation ends its row `skipped` with the error's class, and the tick goes on.
+- FD-89 (PM consult 67), from FD-105's review (`.agents/FD-105/review.md`), three minors, each fixed red first:
+  - m1: › "nothing outside the suite tables changes" (`suites/compare.test.ts`) counts each table's rows, as FD-42's
+    `runner.test.ts` does, so an UPDATE in place outside `test_%` passes. Fix: compare a hash of each table's rows
+    in both tests, with a planted UPDATE of `settings` as the red.
+  - m2: the runner's end hook logs and swallows a throw (`suites/runner.ts`, `onEnd`), and a refusal at the second
+    run's start is logged (`suites/compare.ts`). Neither has an assertion. Fix: a runner test whose `onEnd` throws,
+    asserting that `idle()` resolves, the log carries `err_class`, and the next `start` works.
+  - m3, the web: three gaps with no assertion. The compare dialog's notice for fewer than two models; the Compare
+    models button for admins only, which one line in `SuiteDetail.test.tsx`' role loop would pin
+    (`expect(html.includes('Compare models')).toBe(admin)`); and `phase` and `polls` in `compare-model.ts`
+    (consult 66, ruling 5).
+- FD-89 (PM consult 67), from FD-81's review brief: the sidebar's setup card (`features/setup/SidebarCard.tsx`) has
+  no DOM test, since the plan names only `model.test.ts`. Fix, red first, in `SidebarCard.dom.test.tsx`: a failed
+  read hides the card, a null `next` hides it, and a second route change within 30 s makes no request. The comment
+  above the exports test's in-memory registry (`gate/scan.test.ts`) still says "five exports", and FD-81's
+  `channelOffer` made six. That word rides in FD-81's fix round if a blocking finding opens one.

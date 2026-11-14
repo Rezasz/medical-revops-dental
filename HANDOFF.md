@@ -5,7 +5,7 @@ next: FD-102's and FD-83's review verdicts (at most 1 and 2 rounds); FD-84 Part 
 tests: server 3136 | 3 todo · flows 20 · web 857 (full gate 104, 2026-11-14 09:13)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://revops-app-27f2e4-91-107-180-92.traefik.me
-updated: 2026-11-14 09:13 +04
+updated: 2026-11-14 09:14 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -48,10 +48,11 @@ its review.
   151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
   decide.
 - **In flight** (7 slots from 06:25, at most 6 building; the load gate and the gate lock stay): FD-80 Part 3, FD-85
-  Part 3, FD-87 Parts 1 and 2 (4 building), the M5 and M6 plants run (reviewing), PM consult 67 (finishing), and
-  FD-81's review (from 09:08): 7 of 7. FD-148 is APPROVED and waits for the plants run. **Stacked branches** (on an
-  approved tip that main then squashed) take main by `.agents/stack-merge.sh`: a plain merge conflicts on the squash.
-  Every agent's heavy runs take the gate lock. The orchestrator runs no local tests while a gate holds the lock.
+  Part 3, FD-87 Parts 1 and 2 (4 building), the M5 and M6 plants run (reviewing), and FD-81's review (from 09:08): 6
+  of 7 (the seventh waits: FD-81's approval starts FD-82 Part 2; Part 3 hand-backs start FD-85 Part 4 and FD-80's
+  review brief). FD-148 is APPROVED and waits for the plants run. **Stacked branches** (on an approved tip that main
+  then squashed) take main by `.agents/stack-merge.sh`: a plain merge conflicts on the squash. Every agent's heavy
+  runs take the gate lock. The orchestrator runs no local tests while a gate holds the lock.
   - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
   - **FD-84** (M7, std) **done 09:04:** squashed as `db967c0` at full gate 103 (`63b4639`, 08:57-09:04: server 3130 |
     3 todo in 414, flows 20, web 852 in 113; main's tree equals the gated one). Its review's m1-m3 are routed by PM
@@ -463,3 +464,8 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 - 2026-11-14 08:42 · Orchestrator: consult 66's ruling 7 ("if the harness also denies the plant, you run it by hand")
   is overruled. A command the permission classifier denied an agent is never run by the orchestrator in its place; if
   FD-82's reviewer is denied the `dangerouslySetInnerHTML` plant too, it goes to the user (Needs you).
+- 2026-11-14 09:14 · PM consult 67: FD-81's review briefed (reviewer · sonnet · high, fresh; no review merge: main
+  db967c0, FD-84's squash, merges clean; no rig, 5 shots; plants p1 an optional item counted, p2 a throw read as
+  done, p3 held out: forChannel named in checklist.ts, caught by the gate scan); Part 2's seams 1, 2, 4 and 5
+  accepted, seam 3 checked; the sticky card's overlap to FD-86 and the card's DOM test to FD-89; FD-84's and FD-105's
+  m1-m3 to FD-89 (plan rows 1-3); FD-82 Part 2 stacks on FD-81's approved tip.
