@@ -17215,10 +17215,12 @@ NULL)`.
 
 **Interfaces produced.**
 ```ts
-// consumed from FD-83: ModelChoice { provider; model }, ModelOption = ModelChoice & { label },
+// consumed from FD-83: ModelChoice { provider; model }, ModelOption = ModelChoice & { label } (moved into
+//   contracts/llm.ts, PM consult 61),
 //   modelChoices(deps): ModelOption[], chatModelFor(deps, c: ModelChoice): ChatModel
 // contracts/suites.ts — added
 export interface CompareView { id: number; suite_id: number; a: TestRunView; b: TestRunView | null; created_at: IsoTime;
+  model_b: string /* '<provider>:<model>', so a second run that never started is named (PM consult 61) */;
   cases: { case_id: number; case_title: string; a: TestResultView | null; b: TestResultView | null }[] }
 //   'GET /api/tests/models': { res: { models: ModelOption[] } };
 //   'POST /api/tests/suites/:id/compare': { params: { id: string }; body: { a: ModelChoice; b: ModelChoice }; res: { comparison: CompareView } }; // 202
@@ -17238,8 +17240,12 @@ export function startComparison(deps: AppDeps, suiteId: number, a: ModelChoice, 
     allows one run per install.
   - Each records `<provider>:<model>` and the setup fingerprint, and has its own 1.5 M token budget.
   - A stopped or interrupted a leaves b unstarted.
-  - The runner builds each run's engine with FD-30's
-    `createAssistantEngine({ ...deps, chatModel: chatModelFor(deps, choice) })`; the factory takes `AppDeps`.
+  - `compare.ts` builds each run's engine with FD-30's
+    `createAssistantEngine({ ...deps, chatModel: chatModelFor(deps, choice) })`, and hands its `runDry` to the runner's
+    `start(suiteId, actor, o?: { model?; assistant?; onEnd? })`. The runner still imports nothing that can send.
+    `onEnd` runs once the run has settled, and starts b only after a `passed` or `failed` a (PM consult 61).
+  - A run with `o.model` records `<provider>:<model>` from it, and its `setup_fingerprint` has that model as its model
+    part. So a comparison's run proves the current setup only when its model is the current one (PM consult 61).
 - **Nothing outside the suite tables changes.** No key or secret reaches the web: `ModelChoice` and `ModelOption` hold names only.
 - **Audit:** `'test_run.compare': ['suite']`, target `test_suite:<id>`, label "Compared two models".
 - **Logs:** ids, models, outcomes, tokens, milliseconds. Never inputs or replies.
@@ -17257,7 +17263,8 @@ export function startComparison(deps: AppDeps, suiteId: number, a: ModelChoice, 
   - › "nothing outside the suite tables changes";
   - › "same or unknown model 400; staff 403";
   - › "the two runs share the hourly limit and run one at a time";
-  - › "a stopped first run leaves the second unstarted".
+  - › "a stopped first run leaves the second unstarted";
+  - › "a comparison's run proves the current setup only when its model is the current one" (PM consult 61).
 - web `compare-model.test.ts` › "header figures and the better side; rows pair by case".
 - **Manual:** a comparison with one differing case, at 1280 and 390 px, light and dark, to `.agents/FD-105/screens/`.
 
@@ -17352,7 +17359,7 @@ export function shouldRefresh(lastMs: number, nowMs: number): boolean;          
   | Step | id | Label | Done when | Fix |
   |---|---|---|---|---|
   | 01 Connect channels | `webchat` | Website chat on your site | FD-15's registry offers `webchat`, and FD-67's `listPages` has a published page; detail "{n} pages" | `/website` |
-  | | `sms` | Texts (SMS) | the registry offers `sms`; detail names the provider | `/settings/integrations#channels` |
+  | | `sms` | Texts (SMS) | the registry offers `sms`; detail names the provider | `/settings/integrations#ig-channels` (PM consult 61: FD-83's category id) |
   | | `voice` | Phone line | the registry offers `voice` | same |
   | | `email` | Email | the registry offers `email` | same |
   | | `whatsapp` | WhatsApp (optional) | the registry offers `whatsapp`; `optional`, `badge: 'no_baa'` | same |
@@ -17361,20 +17368,22 @@ export function shouldRefresh(lastMs: number, nowMs: number): boolean;          
   | | `greetings` | Greetings | FD-40 `greetings` | FD-40's |
   | | `guardrails` | Every guardrail on | `getGuardrailToggles(db).off` is empty; detail "{n} off" | `/assistant/guardrails` |
   | | `knowledge` | Practice documents | FD-40 `knowledge` | FD-40's |
-  | 03 Build scenarios | `dentrix` | Connect Dentrix | FD-40 `dentrix`; detail "{n} actions available" | `/settings/integrations#practice` (FD-40's was null) |
+  | 03 Build scenarios | `dentrix` | Connect Dentrix | FD-40 `dentrix`; detail "{n} actions available" | `/settings/integrations#ig-practice` (FD-40's was null; PM consult 61) |
   | | `systems` | Eligibility, payer portals, referrals | `forRole` has a client for `eligibility`, `payer_portal` and `referral_network`; detail "{n} of 3 connected" | same |
   | | `scenarios` | Scenarios on | FD-40 `scenarios` | FD-40's |
   | | `playground` | Tried in the Playground | FD-40 `playground` | FD-40's |
   | 04 Route and track | `teams` | A team for every handoff | FD-40 `teams` | `/settings/inbox#teams` |
-  | | `promises` | Reply-time promises | FD-23's `promise_targets` setting is stored (not only the code default) | `/settings/inbox#promises` |
-  | | `callbacks` | Callback hours | every team that FD-32's callbacks book for has at least one range; detail names the missing team keys | `/settings/inbox#callbacks` |
+  | | `promises` | Reply-time promises | FD-23's `promise_targets` setting is stored (not only the code default) | `/settings/inbox#reply-time-promises` |
+  | | `callbacks` | Callback hours | every team in `CALLBACK_TEAMS` (FD-32's offers book for `billing` only; PM consult 61) has at least one range; detail names the missing team keys | `/settings/inbox#callback-hours` |
   | 05 Reach out | `recall` | Recall is on | FD-44's `listWorkflows` has `recall` enabled | `/workflows` |
-  | | `bubble` | A website bubble | at least one enabled FD-69 `ChatTrigger`; detail "{n} on" | FD-72's live-chat tab |
-  | | `reviews` | Your review link | FD-71's `getReviewLinkSettings` has a public link; detail "requests on" or "requests off" | FD-71's page |
+  | | `bubble` | A website bubble | at least one enabled FD-69 `ChatTrigger`; detail "{n} on" | `/campaigns/live_chat` |
+  | | `reviews` | Your review link | one of `getReviewLinkSettings`' platforms is in `linkablePlatforms` (connected, with a review URL); detail "requests on" or "requests off", from the `review_requests` workflow's status (PM consult 61) | `/reputation/requests` |
   | 06 Prove it | `prove` | Proven by a test suite | FD-40 `prove` | `/assistant/tests` |
 
   - An item with no screen in this build has fix null. A path with no route is hidden by FD-40's `fixLink`, which
     is reused on the web.
+  - The anchors are the target pages' real ids. Only the assistant setup page scrolls to a hash, so a link to another
+    page lands at its top; FD-81 adds no scrolling to another feature's page (PM consult 61).
   - Detail strings carry counts, keys and names of staff, teams or providers only.
 - **Counting.**
   - `total` is the counted items; `done` is the counted items done. Optional items never count either way.
