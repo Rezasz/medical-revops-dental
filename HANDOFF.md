@@ -2,10 +2,10 @@
 status: active
 phase: FD · M7: FD-83's fix round 1; FD-102's review; FD-84 Part 1 builds; PM consult 61; deployed to Dokploy2 (temporary hosts); the plants run
 next: FD-102's and FD-83's review verdicts (at most 1 and 2 rounds); FD-84 Part 2 at Part 1's hand-back; the plants run's hand-back; a real domain when the user wants one
-tests: server 3249 | 3 todo · flows 20 · web 1020 (full gate 111, 2026-11-14 16:25)
+tests: server 3251 | 3 todo · flows 20 · web 1020 (full gate 112, 2026-11-14 16:34)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://revops-app-27f2e4-91-107-180-92.traefik.me
-updated: 2026-11-14 16:25 +04
+updated: 2026-11-14 16:35 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -28,14 +28,13 @@ user asks): archive, "Moved 2026-11-13 03:50". Spec-phase reports are in `.agent
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`: `report.md` and `progress.md` for the implement stage, `review.md` and `review-progress.md` for
 its review.
-- **Main is green: full gate 111 passed at 16:25** at FD-86's close (`1e94ad3`, whose code tree main's `60864cc`
-  equals: server 3249 | 3 todo in 433 files, flows 20, web 1020 in 145; 7 min 42 s). FD-86 (gate 111), FD-87
-  (`df39f65`, gate 110), `9418fad` (the new plant's ready test), FD-148 (`9424b9d`, gate 109), FD-149 (`9f79edf`,
-  `be2f4a5`), FD-82 (`870c1be`, gate 108), FD-85 (`f7e8948`, gate 107), FD-80 (`c42ca0d`, gate 106), FD-81
-  (`3fb89a0`, gate 105), FD-105 (`dd49300`, gate 104), FD-84 (`db967c0`, gate 103), FD-83, FD-102, FD-79 and every M5
-  task are merged (their histories: the archive). M5's and M6's plants gate is the plants run's. **Branches still to
-  take main:** FD-88 (stacked on FD-86's `a6918a0`: take main by `.agents/stack-merge.sh`) and FD-89 (on `df39f65`: a
-  plain merge).
+- **Main is green: full gate 112 passed at 16:34** at FD-88's close (`0c88cae`, whose tree main's `6fe8b42` equals:
+  server 3251 | 3 todo in 433 files, flows 20, web 1020 in 145; 7 min 45 s). FD-88 (gate 112), FD-86 (`60864cc`, gate
+  111), FD-87 (`df39f65`, gate 110), `9418fad` (the new plant's ready test), FD-148 (`9424b9d`, gate 109), FD-149
+  (`9f79edf`, `be2f4a5`), FD-82 (`870c1be`, gate 108), FD-85 (`f7e8948`, gate 107), FD-80 (`c42ca0d`, gate 106),
+  FD-81 (`3fb89a0`, gate 105), FD-105 (`dd49300`, gate 104), FD-84 (`db967c0`, gate 103), FD-83, FD-102, FD-79 and
+  every M5 task are merged (their histories: the archive). M5's and M6's plants gate is the plants run's. **Branches
+  still to take main:** FD-89 (on `df39f65`: a plain merge of A1 = `6fe8b42` at round 1's hand-back).
 - **Deployed** (the user's go at 01:41; first deploy 01:48-01:49 of main `8b1b2d2`, pushed to `origin` with 393
   commits): the staff app https://revops-app-27f2e4-91-107-180-92.traefik.me and the hosted site
   https://revops-site-27f2e4-91-107-180-92.traefik.me (temporary traefik.me hosts; the user's real domain comes
@@ -50,35 +49,23 @@ its review.
 - **Real-model budgets** (FD-36; the user ratified 120 for Part A and 250 for Part B): Part A has 51 left and Part B
   151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
   decide.
-- **In flight** (7 slots from 06:25, at most 6 building; the load gate and the gate lock stay): FD-88 Part 2 and
-  FD-89's fix round 1 (from 16:05; 2 building): 2 of 7. FD-86 is on main (16:25, gate 111). The plants top-ups are
-  GREEN (the third 13:45, the fourth 14:31). FD-88 Part 1 is APPROVED (13:36). Next: FD-88's close at Part 2's
-  hand-back (stack-merge main, full gate, squash); FD-89's early re-review 1 at round 1's hand-back if FD-88's squash
-  is more than ~45 min away, else the last part at FD-88's squash. M7's squash about 19:00-22:30, unbounded (PM
-  consult 75). **Stacked branches** (on an approved tip that main then squashed) take main by
-  `.agents/stack-merge.sh`: a plain merge conflicts on the squash. Every agent's heavy runs take the gate lock. The
-  orchestrator runs no local tests while a gate holds the lock.
+- **In flight** (7 slots from 06:25, at most 6 building; the load gate and the gate lock stay): FD-89's fix round 1
+  (from 16:05, building): 1 of 7. FD-80, FD-82, FD-85, FD-86, FD-87 and FD-88 are on main; the plants gate is GREEN.
+  Next: at round 1's hand-back, merge A1 = main `6fe8b42` into `task/fd-89` under the lock (typecheck), then FD-89's
+  last part (gp · opus · max; re-review 1 of round 1's commits, items 6, 7, 16, P5, the diff `df39f65..A1`); then
+  round 2 or the close; then M7's full gate, and `handoff-final.md` folded in. **Stacked branches** (on an approved
+  tip that main then squashed) take main by `.agents/stack-merge.sh`: a plain merge conflicts on the squash. Every
+  agent's heavy runs take the gate lock. The orchestrator runs no local tests while a gate holds the lock.
   - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
   - **FD-149** (M7, std, test-only) **done 13:01:** cherry-picked onto main as `9f79edf` (the plants file check, red
     first naming exactly the 7 stale ids, then the 7 renewed) and `be2f4a5` (the photo-consent ready test; clock
     check green); `src/devtools src/content` on main 100 of 100. Worktree removed. The agent's first combined
     edit-and-run command was denied by the harness, and it then made the same edit with the Edit tool: surfaced to
     the user.
-  - **FD-88** (M7, std; `task/fd-88` in `fd-88` from main `2dcb73e`; `.agents/FD-88/brief.md`, PM consult 71): the
-    docs, two parts. **Part 1 from 12:51** (the README, ARCHITECTURE, `deploy.test.ts`' cases; not HANDOFF) →
-    `report-part1.md`. Part 2 (the final check, HANDOFF's body, the smoke run) at FD-86's squash. **Part 1 done
-    13:12** (`289f3c7`, five commits: the README rewrite, ARCHITECTURE, Prima's docs to `docs/archive/prima/`, the
-    root package renamed, four `deploy.test.ts` cases; 12 files 112 green, develop steps run once; the database-name
-    case's red unwatched because the harness denied the in-place README edit, and the agent did not route around it;
-    `report-part1.md`). Two conflicts (the README's Prima hard-rule line, `env.ts:81`'s stale comment) and the review
-    brief go to PM consult 73 (from 13:13). **Review from 13:30** (reviewer · sonnet · high, fresh;
-    `review-brief.md`, PM consult 73: `289f3c7` against `2dcb73e`, no merge; P3, the database-name red, held out) →
-    `review.md`. Rulings: the README's Prima hard-rule line stays (Part 2 adds "never change the git remotes");
-    `env.ts`' stale comment is reworded in Part 2. **Review 13:36: APPROVED** (`289f3c7`; no B; plants 3 of 3, P3 the
-    database-name red watched; D1 `SITE_HOST` is required by the prod compose file, D2 `MOCKS_PUBLIC_URL`'s default,
-    D3 `traefik.me` named, ride in Part 2; m1-m2 to FD-89). Part 2 stacks on FD-86's approved tip. **Part 2 from
-    16:05** (fresh; on `8f95c4a`, Part 1 stacked on FD-86's `a6918a0`, clean; deploy and name tests 16 green there;
-    `brief.md` and `part2-additions.md`) → `report-part2.md`.
+  - **FD-88** (M7, std) **done 16:34:** squashed as `6fe8b42` at full gate 112 (`0c88cae`, 16:26-16:34: server 3251 |
+    3 todo in 433, flows 20, web 1020 in 145; main's tree equals the gated one). Part 1 APPROVED, Part 2 checked at
+    the close (four files, `.ts` comment-only). `handoff-final.md` is folded in at M7's close. Worktree removed.
+    Detail: `.agents/FD-88/`.
   - **FD-89** (M7, SEC, the final security review; `task/fd-89` in `fd-89` from main `df39f65`, installed;
     `.agents/FD-89/brief.md` and `followups.md`, PM consult 74): **Part A from 14:10** (general-purpose · opus · max,
     fresh; reads only; plants in its own `fd89-plants`) → `review-A.md`. The last part at FD-88's squash. Fix rounds
@@ -309,7 +296,7 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-85 | Mobile polish: bottom bar, sheets, More, quick actions | done | 2026-11-14 07:03 | 2026-11-14 11:54 |
 | FD-86 | Dark-mode audit and visual QA | done | 2026-11-14 12:22 | 2026-11-14 16:25 |
 | FD-87 | Demo reset | done | 2026-11-14 08:52 | 2026-11-14 14:06 |
-| FD-88 | README, HANDOFF, ARCHITECTURE, deploy files for app + mocks | active | 2026-11-14 12:51 | |
+| FD-88 | README, HANDOFF, ARCHITECTURE, deploy files for app + mocks | done | 2026-11-14 12:51 | 2026-11-14 16:34 |
 | FD-89 | Final whole-branch security review | fix | 2026-11-14 14:10 | |
 | FD-149 | The plants run's close: the seven stale plants renewed, a plants-file check, and the photo-consent ready test | done | 2026-11-14 12:51 | 2026-11-14 13:01 |
 
@@ -469,3 +456,7 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   recounts the table, opens at most 24 shots. Plants: p1 the named drawer plant, p2 Escape focus and p3 (held out)
   the stored theme choice, the two code-that-holds titles; the named svg-part plant stands on its 12:24 red record.
   FD-88 Part 2 dispatches beside it, no consult, file-disjoint. Plan rows 1-2. M7 about 19:00-22:30, unbounded.
+- 2026-11-14 16:27 · The orchestrator: FD-88's `handoff-final.md` (decision 10) is folded into HANDOFF at M7's close
+  (FD-89's squash), not at FD-88's: FD-89 is in flight, and the resume note and the Tasks table must stay live until
+  then (the global rules keep the front matter and the Tasks table in any case). Closed material moves to
+  `docs/handoff-archive.md` at that fold.
