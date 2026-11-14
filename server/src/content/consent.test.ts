@@ -6,6 +6,7 @@ import { buildTestApp, seedAgent, testEnv, TEST_SETTINGS_KEY, type TestApp } fro
 import { seedChannelsFromEnv } from '../channels/seed.js';
 import { seedConnectorsFromEnv } from '../connectors/seed.js';
 import type { ContentInput } from '../contracts.js';
+import { recordInbound } from '../conversations/core.js';
 import { createTeam } from '../conversations/teams.js';
 import { runFullSync } from '../crm/sync.js';
 import type { Db } from '../db/core.js';
@@ -407,5 +408,19 @@ describe('photo consent', () => {
     // The limit is per item: another item is checked at once.
     const other = r.item(r.patient().id);
     expect((await checkConsentNow(deps, other, r.staff, signal())).featured?.consent).toBe('needed');
+  });
+
+  it('a consent request is proactive even when the patient wrote an hour ago: outside the window it is blocked, not sent as a reply', async () => {
+    const r = await rig();
+    const { deps } = r.t;
+    const p = r.patient();
+    const id = r.item(p.id);
+    clockMs = Date.parse('2026-11-11T03:00:00.000Z'); // Tuesday 20:00 in Phoenix: the patient writes in
+    expect(recordInbound(r.db, { channel: 'sms', address: p.phone!, body: 'Hello, quick question' }).duplicate).toBe(false);
+    clockMs = Date.parse('2026-11-11T04:00:00.000Z'); // 21:00, an hour later: outside the send window
+    const res = await requestConsent(deps, id, r.staff, signal());
+    expect(res).toMatchObject({ outcome: 'blocked', reason: 'outside_window', item: { featured: { consent: 'needed', requested_at: null } } });
+    expect(listMockMessages(r.mocks.ctx, { channel: 'sms' }).filter((m) => m.direction === 'outbound' && m.to === p.phone)).toEqual([]);
+    expect(r.db.prepare('SELECT kind, outcome, reason FROM send_log').all()).toEqual([{ kind: 'proactive', outcome: 'blocked', reason: 'outside_window' }]);
   });
 });
