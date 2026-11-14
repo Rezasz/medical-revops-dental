@@ -1,151 +1,163 @@
 ---
-status: active
-phase: FD · M7: FD-83's fix round 1; FD-102's review; FD-84 Part 1 builds; PM consult 61; deployed to Dokploy2 (temporary hosts); the plants run
-next: FD-102's and FD-83's review verdicts (at most 1 and 2 rounds); FD-84 Part 2 at Part 1's hand-back; the plants run's hand-back; a real domain when the user wants one
-tests: server 3251 | 3 todo · flows 20 · web 1020 (full gate 112, 2026-11-14 16:34)
+status: paused
+phase: M7 · Finish — every plan task merged (FD-89 last, 2026-11-14 17:39)
+next: the user's decisions — deploy main to the live demo, a real domain, a minors batch or stop at M7
+tests: server 3256 | 3 todo · flows 20 · web 1020 (full gate 113, 2026-11-14 17:38)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://revops-app-27f2e4-91-107-180-92.traefik.me
-updated: 2026-11-14 17:10 +04
+updated: 2026-11-14 17:40 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
 
-Medical RevOps, an AI front desk for dental practices rebuilt from Lead Desk (Prima); the first install is Atlantic
-Dental, on fictional patients, with every external system mocked (`CLAUDE.md`). Design:
-`docs/superpowers/specs/2026-11-10-medical-revops-dental-design.md`. Plan:
-`docs/superpowers/plans/2026-11-10-medical-revops-dental.md` (the task index; each contract is written into it before
-its dispatch). Prima's own HANDOFF and archive: `docs/archive/prima/`.
+Medical RevOps, an AI front desk and practice-operations app for dental practices, rebuilt from Lead Desk (Prima).
+The first install is Atlantic Dental (Phoenix), on fictional patients, with Dentrix and every other outside system
+mocked (`CLAUDE.md`). Start with `README.md` (what it is, how to run it, the env table, deploy, known gaps) and
+`docs/ARCHITECTURE.md` (the parts and how they connect). Design:
+`docs/superpowers/specs/2026-11-10-medical-revops-dental-design.md`. Plan and task contracts:
+`docs/superpowers/plans/2026-11-10-medical-revops-dental.md`. Prima's own documents: `docs/archive/prima/`; this
+file's history: `docs/handoff-archive.md`.
 
-**`origin` is this product's own private repository, `Rezasz/medical-revops-dental` (2026-11-10 23:49). Prima's
+**`origin` is this product's own private repository, `Rezasz/medical-revops-dental`. Prima's
 `Rezasz/prima-lead-desk` is the remote `prima`, with its push URL disabled: never push to it, its `main` deploys
-Prima's live app.**
+Prima's live app. Push to `origin` and deploy only on the user's go.**
 
-## Resume here
-The run is autonomous and multi-agent. The user delegated decisions on 2026-11-10 07:00, and since 2026-11-11 00:37 a
-PM agent decides each dispatch (Decisions). The progress article (data at 2026-11-12 23:41; refreshed only when the
-user asks): archive, "Moved 2026-11-13 03:50". Spec-phase reports are in `.agents/FD-spec/`.
+## Current state
+- Every task of the plan is merged; FD-89, the final whole-branch security review, was last (`52ecc0f`, approved with
+  no blocker open, full gate 113). M7 is finished. Main is pushed to `origin` through FD-89's squash and this file's
+  fold (2026-11-14, on the user's "Allow and then push").
+- The app is deployed on Dokploy2 (project `medical-revops`, compose `medical-revops-hrltqo`, auto-deploy off) on
+  temporary traefik.me hosts: the staff app (`live:` above) and the hosted site,
+  https://revops-site-27f2e4-91-107-180-92.traefik.me. The live demo runs main `8b1b2d2`, deployed 2026-11-14 01:48:
+  without the work merged since, and still with the weekend-start history bug that FD-87 fixed on main. Each later
+  deploy waits for the user's go.
+- Sign-in: owner `owner`, its password in Dokploy's Environment tab and the git-ignored `.env.prod` (mode 600, which
+  also holds a copy of `SETTINGS_KEY`).
+- Both hosts serve Traefik's self-signed certificate (traefik.me is not on the Public Suffix List): a desktop browser
+  clicks through once, and the service worker, the installable app and push need a real domain.
+- One app process per database file, one SQLite file per process, the mocks as a second process from the same image.
+- Fictional mode only (`DATA_MODE=fictional`); WhatsApp has no BAA; every outside system is a mock.
+- Real-model budgets (FD-36, ratified by the user): Part A has 51 calls left and Part B 151. Spend beyond them is never
+  an agent's to decide.
+- The gate: `pnpm -r typecheck && pnpm -r build && pnpm -r test`, one package at a time under
+  `flock -w 2700 .agents/gate.lock`. The plants (committed defects that a test must catch) are run by reviewers, the
+  fourth top-up was green at 14:31 (67 of 67 caught), and FD-89's last part caught 65 of 65 plants and reds.
+- The documentation is current as of FD-88: a README test (`server/src/deploy.test.ts`) keeps its env table, the
+  schemas and `.env.example` in step, and no "Lead Desk" or "Prima" string is left in `server/src` outside tests.
 
-In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
-`.agents/FD-<n>/`: `report.md` and `progress.md` for the implement stage, `review.md` and `review-progress.md` for
-its review.
-- **Main is green: full gate 112 passed at 16:34** at FD-88's close (`0c88cae`, whose tree main's `6fe8b42` equals:
-  server 3251 | 3 todo in 433 files, flows 20, web 1020 in 145; 7 min 45 s). FD-88 (gate 112), FD-86 (`60864cc`, gate
-  111), FD-87 (`df39f65`, gate 110), `9418fad` (the new plant's ready test), FD-148 (`9424b9d`, gate 109), FD-149
-  (`9f79edf`, `be2f4a5`), FD-82 (`870c1be`, gate 108), FD-85 (`f7e8948`, gate 107), FD-80 (`c42ca0d`, gate 106),
-  FD-81 (`3fb89a0`, gate 105), FD-105 (`dd49300`, gate 104), FD-84 (`db967c0`, gate 103), FD-83, FD-102, FD-79 and
-  every M5 task are merged (their histories: the archive). M5's and M6's plants gate is the plants run's. **Branches
-  still to take main:** FD-89 (on `df39f65`: a plain merge of A1 = `6fe8b42` at round 1's hand-back).
-- **Deployed** (the user's go at 01:41; first deploy 01:48-01:49 of main `8b1b2d2`, pushed to `origin` with 393
-  commits): the staff app https://revops-app-27f2e4-91-107-180-92.traefik.me and the hosted site
-  https://revops-site-27f2e4-91-107-180-92.traefik.me (temporary traefik.me hosts; the user's real domain comes
-  later). Sign-in: owner `owner`, the password in Dokploy's Environment tab and in the git-ignored `.env.prod` (mode
-  600, also the copy of `SETTINGS_KEY`). Dokploy2 project `medical-revops` (`S_dZR0xhVjA8UZqx938sr`), compose
-  `D_Qt0RgmOOZFXeO5Vs66f` (`medical-revops-hrltqo`), GitHub source `main`, auto-deploy off: each later push and
-  deploy waits for the user's go. **Tested 01:49-01:56, all passing** (the list: archive, "Moved 2026-11-14 02:38",
-  and commit `60902f8`). **Open:** both hosts serve Traefik's self-signed certificate (traefik.me is not on the
-  Public Suffix List), so a desktop browser clicks through once, and the service worker, the installable app and push
-  need a real domain; FD-140's m3, the egress probe and the Docker version, need the host (no SSH alias here); FD-88:
-  the README's Deploy section still describes Prima's project. IndexNow: not applicable (no real domain).
-- **Real-model budgets** (FD-36; the user ratified 120 for Part A and 250 for Part B): Part A has 51 left and Part B
-  151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
-  decide.
-- **In flight** (7 slots from 06:25, at most 6 building; the load gate and the gate lock stay): FD-89's last part
-  (from 16:48; re-review 1, items 6, 7, 16, P5, the diff `df39f65..6fe8b42`; the task's verdict): 1 of 7. FD-80,
-  FD-82, FD-85, FD-86, FD-87 and FD-88 are on main (full gate 112); the plants gate is GREEN. Next: at the verdict,
-  APPROVED → FD-89's close (merge main, full gate, squash), M7's full gate, `handoff-final.md` folded in; CHANGES
-  REQUIRED → round 2 from its list (gp · opus · high), then re-review 2. **Stacked branches** (on an approved tip
-  that main then squashed) take main by `.agents/stack-merge.sh`: a plain merge conflicts on the squash. Every
-  agent's heavy runs take the gate lock. The orchestrator runs no local tests while a gate holds the lock.
-  - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
-  - **FD-149** (M7, std, test-only) **done 13:01:** cherry-picked onto main as `9f79edf` (the plants file check, red
-    first naming exactly the 7 stale ids, then the 7 renewed) and `be2f4a5` (the photo-consent ready test; clock
-    check green); `src/devtools src/content` on main 100 of 100. Worktree removed. The agent's first combined
-    edit-and-run command was denied by the harness, and it then made the same edit with the Edit tool: surfaced to
-    the user.
-  - **FD-88** (M7, std) **done 16:34:** squashed as `6fe8b42` at full gate 112 (`0c88cae`, 16:26-16:34: server 3251 |
-    3 todo in 433, flows 20, web 1020 in 145; main's tree equals the gated one). Part 1 APPROVED, Part 2 checked at
-    the close (four files, `.ts` comment-only). `handoff-final.md` is folded in at M7's close. Worktree removed.
-    Detail: `.agents/FD-88/`.
-  - **FD-89** (M7, SEC, the final security review; `task/fd-89` in `fd-89` from main `df39f65`, installed;
-    `.agents/FD-89/brief.md` and `followups.md`, PM consult 74): **Part A from 14:10** (general-purpose · opus · max,
-    fresh; reads only; plants in its own `fd89-plants`) → `review-A.md`. The last part at FD-88's squash. Fix rounds
-    (at most 2, general-purpose · opus · high) dispatch from the review's list with no consult unless a B conflicts,
-    needs FD-86's or FD-88's files, or needs a migration or a dependency; a blocker left after re-review 2 goes to
-    Needs you. **Part A 16:04: CHANGES REQUIRED** (`review-A.md`): B1 the survey follows a hand-off placed on an
-    emergency or complaint scenario (`survey/job.ts` keeps only `card:` vias), B2 a comparison that rewrites a live
-    row passes every test, B3 tests use a real staff name and nothing holds the rule, B4 the log attack test never
-    runs its agent leg; P3 missed. **Fix round 1 from 16:05** (general-purpose · opus · high, fresh; on `df39f65`;
-    B1, B2, B4, B3, then FD-148's m1, the dead `isOnWhatsApp`, FD-64's m8; none of FD-86's or FD-88's files) →
-    `report-fix-1.md`. **Fix 1 done 16:46** (`3577d6b`, 8 commits: B1-B4 and (a)-(c); full server suite 3254 | 3 todo
-    in 433, web 1008, clock 131, 3 SCCs; `report-fix-1.md`). The harness denied two hand-edit reds (B1's matcher,
-    B2's P3 edit), and the agent did not try three more of the kind, so four titles have no watched red this round:
-    surfaced to the user (Needs you). A1 = `6fe8b42` merged as `84bd304` (clean; checks green). **The last part from
-    16:48** (gp · opus · max; told never to recreate the denied edits) → `review-last.md`, the verdict.
-  - **The fourth plants top-up** (PM consult 74) **GREEN 14:31:** 67 of 67 caught at END4 `df39f65` against END3
-    `9424b9d` (591 committed, one new: `rr-spoken-stop-keeps-old-time`, now caught on the committed test); 0 missed,
-    0 broken, 0 stale; 15 lock holds, median 57 s, max 147 s against 300 s; worktree removed. Report:
-    `.agents/M5/plants-report-top4.md`. FD-89's last part runs the plants changed after `df39f65`.
-  - **FD-86** (M7, std) **done 16:25:** squashed as `60864cc` at full gate 111 (`1e94ad3`, 16:17-16:25: server 3249 |
-    3 todo in 433, flows 20, web 1020 in 145; main's code tree equals the gated one). Three parts, review APPROVED
-    (no B, plants 3 of 3). Worktree removed. Detail: `.agents/FD-86/`.
-  - **FD-87** (M7, std) **done 14:06:** squashed as `df39f65` at full gate 110 (`7a1a6f4`, 13:58-14:05: server 3249 |
-    3 todo in 433, flows 20, web 1008 in 143; main's code tree equals the gated one). Review CHANGES REQUIRED
-    (B1-B4), fix round 1 landed them with R1 and m1, std has no re-review. The weekend-start history fix is on main;
-    the live demo gets it only with a new deploy (the user's ask). Worktree removed. Detail: `.agents/FD-87/`.
-  - **FD-148** (chore, std) **done 13:11:** squashed as `9424b9d` at full gate 109 (`33499af`, 13:02-13:10: server
-    3202 | 3 todo in 429, flows 20, web 980 in 140; main's code tree equals the gated one). m1 (the detector refuses
-    "Do you offer a money back guarantee?") is FD-89's, with a red test (PM consult 65). Worktree removed.
-  - **The M5 and M6 plants run** (reviewer · sonnet · high, fresh; `.agents/M5/plants-run-brief.md`, PM consult 56)
-    from 21:34 at `36c3874`: every committed plant (574 in 27 files) run on main in its own worktree `m5-plants`, in
-    chunks of at most 8 under the lock with 20 s between holds; about 3 to 4 h → `.agents/M5/plants-report.md`.
-    `touch .agents/M5/plants-run.pause` stops it before its next chunk; it resumes from `plants-run.log`. It tops up
-    at main's commit when it ends. A missed plant's ready test, or a stale plant's new entry, is landed by the
-    orchestrator's test-only commit. The watchdog does not watch it (its folders are not FD-N). **Seven committed
-    plants are stale on main** (the orchestrator's count over all 580 at 02:31, after FD-83 Part 3's report): their
-    `find` occurs 0 times (`booking` `not-bookable-handoff-removed`, `channels`
-    `registry-member-added-by-augmentation`, `content` `content-excerpt-keeps-hit-sentences`, `emergency`
-    `em09-emergency-ignores-reply-window`, `social` `social-imports-while-routing-off`, `whatsapp`
-    `trigger-without-debounce`) or twice (`gate` `rr-second-stop-keeps-old-time`). `devtools/plants.test.ts` checks
-    only some plants files. They go with this run's hand-back, with `devtools/plants.test.ts` widened so every plants
-    file's `find` occurs exactly once (red first on these seven), as one test-only change (PM consult 59).
-  - **PM consult 61** (gp · opus · max, 03:45-04:27) closed: `.agents/PM/consult-61.md`; FD-102's review brief,
-    FD-148's brief and review brief, FD-84's `part2-notes.md`, FD-81's and FD-105's briefs; plan rows 1-14 as
-    `868eb4f` and `509cf04`; its decisions-log line is in. Consult 60 closed 03:41 (`consult-60.md`). **PM consult
-    62** (gp · opus · max, 04:29-04:40) closed: `consult-62.md`; B1 (a); m1 to FD-87, m3 to FD-85, m2 and m4
-    accepted; FD-89 checks no history request stays open; a part that newly imports a module runs its tests. PM
-    consult 63 (05:04-05:50) closed: `consult-63.md`, FD-80's brief, plan rows 1-11 to paste. **Next, PM consult 64**
-    at the first of: the plants run's hand-back; FD-84's last part; FD-81's or FD-105's Part 2; FD-80 Part 3 or a
-    question; a conflicting finding.
-  - Watchdog (restarted 05:27 after its 5-hour cap; cap again at about 10:27): `bash .agents/watchdog.sh` wakes on a
-    45-minute stall of a task in `.agents/watch.list`; edit it as tasks move.
-  - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1). If main's lockfile
-    changed since a branch's base, the branch runs `pnpm --dir <W> install --frozen-lockfile --offline` under the
-    lock after merging main, before its typecheck or gate.
-- PM consults 1–49 (each fresh, on its charter `.agents/PM/charter.md`): `.agents/PM/consult-N.md`. Plan amendments:
-  `git log --oneline -- docs/superpowers/plans/`.
-- **Every full suite takes the lock** `flock -w 2700 .agents/gate.lock` and runs one package at a time (PM ruling
-  10), the orchestrator's gates included.
+## What's working
+By the plan's milestones (every task is in the plan's index and the archive's merge log; each squash commit's body
+holds its review history and gate).
+- **M0 · Foundation.** The retired real-estate parts removed; contracts by area and the route registry; the clock,
+  practice profile, US phone region and fictional-data mode; light and dark theme and the navigation shell; the audit
+  log; staff, roles, the break-glass owner and the Atlantic staff seed; staff password sign-in and team management.
+- **M1 · The mocks and the plumbing.** The mocks process, the mock Dentrix (entities, read and write tools, change log,
+  visit history), the encrypted integrations store, the connector registry with URL safety, mock SMS and email, signed
+  inbound webhooks, the send gate (kill switch, window, caps, opt-outs, demo allowlist), the patient simulator and the
+  appointment book.
+- **M2 · Patients.** The CRM sync from Dentrix, the patients API with view audit, the list, record panel and page,
+  the brand kit.
+- **M3a and M3b · The inbox and the assistant.** WhatsApp into conversations, the inbox (list, thread, record panel,
+  notes, drafts), teams, labels, macros and reply-time promises; the guardrail detectors, scheduling rules and slot
+  finder, the action catalog, the assistant engine (identify, scenarios, policies, completion check, trace),
+  waitlist, callbacks; the emergency path and its hardening.
+- **M4 · Operations.** The workflow engine, pages, cadence editor, recall, Play the night, treatment follow-up,
+  balance reminders; the report engine and the morning huddle; mock eligibility, payers and referrals, the exception
+  engine, prior authorization, referrals, records requests; the full Today, Pause all outreach and demo time; the
+  command bar (search, answers, proposals that run after OK); reactivation, no-show and speed-to-lead; Demo 2's flows.
+- **M5 · The website and growth, and the deploy files.** The hosted website with its editor, online booking and forms;
+  review platforms and requests with no gating; campaigns, ads and attribution; search visibility; the content library
+  and calendar; social; the Dockerfile and both compose files (FD-140), the DOM test environment, and the review
+  minors.
+- **M6 · Voice.** The mock voice provider and call simulator, voice triage and call records, the Calls page and mobile
+  call sheet, recall call steps.
+- **M7 · Finish.** Demo history (conversations, calls, workflows, and the Growth screens), reports (live operations
+  and the roadmap KPIs), the setup checklist, the help centre, the Integrations screen with LLM keys in the store, the
+  satisfaction survey, hand-logged staff calls, the patient lifecycle map, model comparison over a test suite, mobile
+  polish, Settings › Demo data › Reset demo (FD-87), and these documents (FD-88). The dark-mode audit and visual QA
+  (FD-86), and the final security review (FD-89).
 
-- **Merged.** Each merged task is done in Tasks, and its squash commit's body has its review history and gate. The
-  day's merge log, each commit with its gate: the archive's "Moved" sections (the latest, "Moved 2026-11-13 17:25").
+## What's next
+1. **The user's decisions** in "Needs you" below: deploy main to the live demo first, then a real domain, then a
+   minors batch or a stop at M7.
+2. **After M7** (not before): the real domain with a trusted certificate and the service worker, push and the
+   installable app; real providers one by one (an adapter and a connector each); a BAA for WhatsApp and 10DLC
+   registration for SMS before any real patient; FD-89's before-real-patients list and the open follow-ups below.
 
-Next steps:
-1. As each agent returns, save its hand-back to the path above. The PM's charter and `state.md` set each next
-   stage's agent, model and effort (fix rounds by SendMessage under ~120K, re-reviews by resuming the reviewer under
-   ~400K); a clean hand-back whose next stage is queued goes ahead without a consult.
-2. On approval: merge main in, run the close gate under the lock (`.agents/FD-N/close-gate.sh`), then `git merge
-   --squash` into main with the report, review and gate in the body and `Task: FD-N` last; remove the worktree
-   and branch.
-3. Full gate in `.claude/worktrees/gate`, under the gate lock, after every SEC merge and every 3–4 merges (last: see
-   Merged above).
-4. Dispatch as dependencies merge, at most 6 agents, 5 of them building (the user and the orchestrator, 2026-11-13
-   04:01; the load gate in the decisions log), in the PM's order and on its agents; re-read each file map against
-   main first. FD-89 runs last.
-5. Contracts: the plan's task index (FD-89's at its dispatch). Dispatch orders: the plan's notes (M7: never FD-83,
-   FD-85 and FD-87 at once); more: archive, "Moved 2026-11-11 10:55".
-6. Articles (refresh only when the user asks): archive, "Moved 2026-11-13 03:50".
+## Needs you
+- [ ] 2026-11-14 · Deploy main to the live demo (recommendation: yes). The demo runs `8b1b2d2` from 01:48; main has
+  FD-80 to FD-89 since, and FD-87's weekend-start history fix. Auto-deploy is off, so a push alone deploys nothing.
+- [ ] 2026-11-14 · After M7: one batch of the reviews' minors (FD-89's m1-m23, the 390 px tap targets, the slow test
+  titles, the dead `Agent.last_assigned_at`), or stop at M7 and leave them listed (recommendation: one batch,
+  test-only and small fixes, under one review).
+- [ ] 2026-11-14 · A real domain for the app (recommendation: when you want one; nothing blocks the demo). The
+  deployment runs on temporary traefik.me hosts with a self-signed certificate; a real domain adds a trusted
+  certificate, the service worker, the installable app and push, and lets IndexNow go out. Give two names (the staff
+  app and the site, normally `site.` under it) and the DNS access.
+- [ ] 2026-11-14 · FD-82's help articles: the setup-guide PDF the plan names is on your Mac, not on the build server,
+  so they are written from the app's screens. To have them follow it, copy it to `.agents/FD-82/guide.pdf`
+  (recommendation: no action; the articles stand as they are)
+- [ ] 2026-11-13 · The model, decided by consultant consult 5: keep `google/gemini-3.1-flash-lite` on DeepInfra.
+  Every real-model failure so far was the product's or the night script's (consult 9: the manual's too), though one
+  recall reply booked on two earlier nights and not on the manual's. Yours to reverse: name another model or provider
+  (`.agents/consultant/consult-5.md`, `consult-9.md`).
+- [ ] 2026-11-13 · The emergency flag, decided by consultant consult 5 (patient safety): a broken, chipped or cracked
+  tooth, a toothache, or a lost filling or crown, with no red flag, goes to the screening and the reserve, not the
+  911. The screening asks about fever, breathing and swallowing, and sends the 911 on a yes. Yours to reverse: "use
+  the PM's wording", "drop 1a" or "keep the old flag" (`.agents/consultant/consult-5.md`).
+- [ ] 2026-11-13 · The clinical flag beside the broken-tooth screening (C1), decided by consultant consult 6 (patient
+  safety): such a tooth reported with no clinical question is not flagged clinical, and inside an open screening a
+  clinical flag hands Clinical the conversation without stopping the screening. Every red flag still gets the 911.
+  Yours to reverse: "C1 as the PM wrote it", "C1a only", "C1b only" or "neither" (`.agents/consultant/consult-6.md`).
+- [ ] 2026-11-13 · The post-op pick inside the broken-tooth screening, decided by consultant consult 7 (patient
+  safety): an answer read as a post-op check-in ("No swelling") inside an open screening stays in the screening, and
+  Clinical gets the conversation as a hand-off with no pause. The trade: a real post-op message that day gets the
+  screening's reply, not a Clinical draft. Yours to reverse: "as built" (`.agents/consultant/consult-7.md`).
+- [ ] 2026-11-13 · An unclear answer to the screening's red-flag question, decided by consultant consult 8 (patient
+  safety): the classifier reads it for an emergency before the question is asked again, so a red flag only it knows
+  (chest pain, fainting) gets the 911, Clinical urgent and a pause. The cost: one model call before each re-ask (at
+  most 1.8 s) and a possible needless 911. Yours to reverse: "as built" (`.agents/consultant/consult-8.md`).
+- [ ] 2026-11-13 · The manual's model behaviours, decided by consultant consult 9: yes to both. A recall "yes" read as
+  reschedule, with no visit to move, goes to the thread's booking scenario and books; "the first one" means the first
+  time the patient saw, else the code books nothing. Yours to reverse: "as built" (`.agents/consultant/consult-9.md`).
+- [ ] 2026-11-13 · A refused emergency booking, decided by consultant consult 9 (patient safety): when Dentrix will
+  not book a broken-tooth patient, the code hands off to the Front Office at high, not to Clinical: the spec's
+  no-time route, a 15-minute clock instead of 30, and the team that can fix the record. Yours to reverse: "item 11 as
+  the PM wrote it" (`.agents/consultant/consult-9.md`).
+- [ ] 2026-11-13 · Consultant consult 10 decided: the assistant's `*` list marks become dashes and `**` bold goes, on
+  every channel, before the outbound checks (FD-137; no prompt change); FD-136's no-time texts forbid offering other
+  times and say "contact", not "call"; a narrow "we guarantee" list joins the guardrails after M5. Yours to reverse
+  (`.agents/consultant/consult-10.md`).
 
-Environment notes (the coding server, the full-gate worktree): archive, "Moved 2026-11-13 01:43".
+## Follow-ups
+The open ones. Closed items are in `docs/handoff-archive.md`, whose "Open in this archive" list FD-89 reads too.
+- **After M7, from FD-89** (`.agents/FD-89/review-last.md`, Lists 2-5; Part A's in `review-A.md`). No blocker is
+  open.
+  - Minors m1-m20 (Part A, less m13) and m21-m23. m21: the never-after rule knows an emergency or complaint scenario
+    by its key's words, so an admin's scenario under another key, or a workflow step's `wf:` via, would be surveyed;
+    a question for the consultant (should a scenario mark itself?). m22: the real-names scan walks `.test.ts(x)`
+    only, not the test helpers and fixtures.
+  - Dead code: `Agent.last_assigned_at` (`contracts/staff.ts:14`, `db/agents.ts:16` and `:37`, `staff.test.tsx:14`)
+    and the `demo` field's comment (`contracts/staff.ts:20`). FD-105's m2 and m3. FD-88's m1 and m2 (the README
+    reader's "first cell only", the three compose-only rows allowed but not required).
+  - Slow titles against the 7.5 s bound, one run each at a 5-minute load near 3: the whole reset
+    (`demo/resetRoutes.test.ts`, 10.0 s; 12.5 s under load before), the KPIs' 90 days on history
+    (`reports/kpis/routes.test.ts`, 8.9 s), the webhooks flood (7.4 s).
+  - Earlier items still open: `captureLogger().text()` without pino's own fields, and FD-147's m2 (`555 0142`); the
+    history run's `web_requests` and hung-rows narrowing; `usePolling`'s late answer; `ReviewCard` and
+    `useDemoNotice` held by no test; the help slug's `?`. Whether FD-86 closed FD-78's m3, FD-79's m3 and m4, FD-80's
+    m2 and FD-85's m1 is unchecked.
+- **Before real patients** (FD-89's List 3, `review-A.md`): it stands, with these deploy notes kept where a deployer
+  reads: the proxy's access log drops query strings (FD-26), and a CDN in front of the site host keeps `/widget`
+  cached (FD-69); consults 27 and 30 (`outreach_paused`'s default).
+- **Mocks and deploy:** FD-140's m3 (the egress probe, and the host's Docker version) needs the host, which has no SSH
+  alias here. The live demo gets FD-87's weekend-start history fix only with a new deploy, on the user's go.
+- **Help articles:** `reports.md` describes Live operations and the KPIs tab (FD-82); if a ring-time setting is ever
+  built, `phone-line.md` gains it.
+- **Plan text:** the plan's line 49 still says `origin` is Prima's live repository; `CLAUDE.md` (since 2026-11-10) has
+  `origin` as this product's own repository. `CLAUDE.md` wins. The plan line sits inside a hard rule, so it is left for
+  the user to reword.
+- **Plants:** the M5 and M6 plants gate is green through the fourth top-up; FD-89's last part caught 65 of 65.
 
 ## Tasks
 
@@ -301,106 +313,14 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-86 | Dark-mode audit and visual QA | done | 2026-11-14 12:22 | 2026-11-14 16:25 |
 | FD-87 | Demo reset | done | 2026-11-14 08:52 | 2026-11-14 14:06 |
 | FD-88 | README, HANDOFF, ARCHITECTURE, deploy files for app + mocks | done | 2026-11-14 12:51 | 2026-11-14 16:34 |
-| FD-89 | Final whole-branch security review | fix | 2026-11-14 14:10 | |
+| FD-89 | Final whole-branch security review | done | 2026-11-14 14:10 | 2026-11-14 17:39 |
 | FD-149 | The plants run's close: the seven stale plants renewed, a plants-file check, and the photo-consent ready test | done | 2026-11-14 12:51 | 2026-11-14 13:01 |
 
-## Follow-ups
-- Older open items, PM consults 33-36's and 47's routes among them: the archive's "Open in this archive" list (FD-89
-  and each file's next owner read it).
-- Guarantee follow-ups: FD-138's review m1, m3 and m4 merged as FD-142 (`41be67f`). Open, for FD-89 or a chore that
-  touches `detect.ts` first (PM consult 56): FD-142's review m1, "money back guarantee" without the hyphen and the
-  plural "money-back guarantees" have no hit; add both forms to the guarantee phrases, with a test each.
-- Log-check flake (gate 96's run 1): FD-147 bounds the three exposed checks (PM consult 57). **Open:** the wide fix,
-  `captureLogger().text()` (`server/test/helpers.ts:164`) without pino's own `time`, `pid` and `hostname`, goes to
-  the first task that edits `helpers.ts` after FD-83's close (FD-78 and then FD-83 hold it), else FD-89 (plan row 8).
-  FD-147's review m2: the narrowed `555` check passes a re-spaced number (`555 0142`); the wide fix covers it too.
-- FD-78's review minors (PM consult 58, 23:56), open: m3 to FD-86's follow-ups (`todayNotice` sits between
-  `demoStrip`'s doc comment and `demoStrip`, `today/model.ts:232-236`); m4 to FD-102 Part 4 (untested:
-  `useDemoNotice` swallowing a failed fetch, and `SmsTab` showing the note). Closed: m1 and m2 in FD-78's squash
-  `50119b7`, m5 and m6 in FD-102 Part 1 (archive, "Moved 2026-11-14 02:38").
-- FD-79's review minors (PM consult 59): m1 (`server/src/reports/episodes.test.ts:110` escapes the apostrophe in a
-  plan title, so `grep -F` misses it; the fix round had handed back) and m3 (the after-hours bars at 0.35 opacity,
-  nearly invisible in dark: at least 3:1 against `--surface`, plan row 19) go to FD-80's brief; m4 (the empty state's
-  placement) to FD-86 (row 20); `usePolling`'s missing test to FD-89 (row 21); m2 and m5 need nothing.
-
-- FD-102's review minors (PM consult 62): m1 (`demo/history/run.test.ts`' hung-rows `before` term tolerates rows hung
-  on any older conversation; narrow it to the three approval items) to FD-87, else FD-89; m3 (`ReviewCard.tsx:287`
-  "Private follow-up open" reads as a state on a resolved item: "View private follow-up") to FD-85, else FD-86; m2
-  and m4 need nothing. FD-89: after a history run no `web_requests` row is open (one `run.test.ts` assertion, red
-  first).
-- FD-148's review m1 (for the PM to route): `detect.ts`' outbound guarantee check cancels a hit only on a question
-  word or negation in the three words before it, so "Is there a money back guarantee?" reads as a guarantee (the
-  hyphenated form did already, before FD-148). Nothing in the repo sends such a sentence; the fix is the detector's
-  question list.
-- Help articles (FD-82 Part 2, 10:11): `web/src/features/help/articles/reports.md` describes only Live operations;
-  FD-80 squashed first (`c42ca0d`, 11:36), so FD-82's close (or its fix round) adds a short KPIs-tab section (its
-  five groups, admins only), with `articles.test.ts` green. No ring-time setting exists; if one is ever built,
-  `phone-line.md` gains it.
-- KPIs (FD-80's review, 11:27): m1 `web/src/lib/usePolling.ts` keeps a late answer for an earlier range, so after 90d
-  then 30d the KPIs tab can show a spinner until the next tick; discard an answer whose load is no longer current
-  (FD-79's Live tab shares the hook; probe `.agents/FD-80/review-scratch/ready-m1.dom.test.tsx`), for FD-89. m2 the
-  cards' count-up replays on each range change (plan: on first load), for FD-86.
-- Mobile (FD-85's review, 11:45): m1 `web/src/app/Shell.tsx` L68 `open = opened && !wide` ignores the phone query, so
-  a drawer opened at 768-1023 px leaves `<header>` and `<main>` inert when the window narrows below 768 px; `open =
-  opened && !wide && !phone`, for FD-86. m2 `ReviewCard.tsx` L287's "View private follow-up" (FD-102's m3) is held by
-  no test, for FD-89.
-- Help (FD-82's review, 12:00): m1 `web/src/features/help/articles.test.ts` L223's slug regex excludes `?`, so a link
-  like `/help/nosuch?x=1` falls through to `linkTarget`, which takes it as `/help/:slug`; cut the query before the
-  regex. No article has one. For FD-89.
-- Plan text (PM consult 71, 12:52): the plan's line 49 still says origin is Prima's live repository; CLAUDE.md (since
-  2026-11-10) has origin as this product's own repository and Prima's as the remote `prima`. CLAUDE.md wins; the plan
-  line sits inside a hard rule, so it is left for the user to reword.
-- FD-87's review minors (13:27): m2, `reset.ts` L243 deleted stays green because the `TypeError` is caught and still
-  ends `mocks_unreachable` (no action); m3, the whole-reset title took 12.5 s under load and 5.9 s alone against the
-  7.5 s bound (watch it); consult 72's ruled minor, `mocks_unreachable` after the clear, is FD-89's.
-- FD-86's review minors (16:12): m1 `css-hygiene.test.ts` L73's `/style=\{\{[^}]*\}\}/` stops at the first `}`, so a
-  style object with a `${…}` part is skipped whole (reach unknown: the sizing scan was denied); m3 776 texts on
-  gradients or images counted, not judged; m4 a `screens.mjs` comment names step `clearing` where the stub holds
-  `mocks`; m5 the bottom bar badge edge's 5-6 level differences called noise by size and crops. After M7.
-
-## Needs you
-- [x] 2026-11-14 · FD-89 round 1's unwatched reds: the harness's classifier denied two of the hand edits that show a
-  new test failing (dropping `complaint` from the survey matcher; a settings write inside the model comparison), and
-  the agent did not try three more of the kind (the suite runner, the call-greeting log, the voice webhook
-  signature). Four tests are green but were never seen failing in this round; Part A's own logs saw two of them fail.
-  Per the no-rerouting rule nobody re-runs them. Options: accept them on Part A's evidence, or allow those edits (in
-  a throwaway worktree) and have a reviewer take the reds. (recommendation: allow it, so the security fixes each have
-  a watched red)
-- [ ] 2026-11-14 · FD-82's help articles: the setup-guide PDF the plan names is on your Mac, not on the build server,
-  so they are written from the app's screens. To have them follow it, copy it to `.agents/FD-82/guide.pdf` before
-  about 10:15 (recommendation: no action)
-- [ ] 2026-11-13 · The model, decided by consultant consult 5: keep `google/gemini-3.1-flash-lite` on DeepInfra.
-  Every real-model failure so far was the product's or the night script's (consult 9: the manual's too), though one
-  recall reply booked on two earlier nights and not on the manual's. Yours to reverse: name another model or provider
-  (`.agents/consultant/consult-5.md`, `consult-9.md`).
-- [ ] 2026-11-13 · The emergency flag, decided by consultant consult 5 (patient safety): a broken, chipped or cracked
-  tooth, a toothache, or a lost filling or crown, with no red flag, goes to the screening and the reserve, not the
-  911. The screening asks about fever, breathing and swallowing, and sends the 911 on a yes. Yours to reverse: "use
-  the PM's wording", "drop 1a" or "keep the old flag" (`.agents/consultant/consult-5.md`).
-- [ ] 2026-11-13 · The clinical flag beside the broken-tooth screening (C1), decided by consultant consult 6 (patient
-  safety): such a tooth reported with no clinical question is not flagged clinical, and inside an open screening a
-  clinical flag hands Clinical the conversation without stopping the screening. Every red flag still gets the 911.
-  Yours to reverse: "C1 as the PM wrote it", "C1a only", "C1b only" or "neither" (`.agents/consultant/consult-6.md`).
-- [ ] 2026-11-13 · The post-op pick inside the broken-tooth screening, decided by consultant consult 7 (patient
-  safety): an answer read as a post-op check-in ("No swelling") inside an open screening stays in the screening, and
-  Clinical gets the conversation as a hand-off with no pause. The trade: a real post-op message that day gets the
-  screening's reply, not a Clinical draft. Yours to reverse: "as built" (`.agents/consultant/consult-7.md`).
-- [ ] 2026-11-13 · An unclear answer to the screening's red-flag question, decided by consultant consult 8 (patient
-  safety): the classifier reads it for an emergency before the question is asked again, so a red flag only it knows
-  (chest pain, fainting) gets the 911, Clinical urgent and a pause. The cost: one model call before each re-ask (at
-  most 1.8 s) and a possible needless 911. Yours to reverse: "as built" (`.agents/consultant/consult-8.md`).
-- [ ] 2026-11-13 · The manual's model behaviours, decided by consultant consult 9: yes to both, std tasks after FD-69
-  merges. A recall "yes" read as reschedule, with no visit to move, goes to the thread's booking scenario and books;
-  "the first one" means the first time the patient saw, else the code books nothing. Yours to reverse: "as built"
-  (`.agents/consultant/consult-9.md`).
-- [ ] 2026-11-13 · A refused emergency booking, decided by consultant consult 9 (patient safety): when Dentrix will
-  not book a broken-tooth patient, the code hands off to the Front Office at high, not to Clinical: the spec's
-  no-time route, a 15-minute clock instead of 30, and the team that can fix the record. Yours to reverse: "item 11 as
-  the PM wrote it" (`.agents/consultant/consult-9.md`).
-- [ ] 2026-11-13 · Consultant consult 10 decided: the assistant's `*` list marks become dashes and `**` bold goes, on
-  every channel, before the outbound checks (FD-137; no prompt change); FD-136's no-time texts forbid offering other
-  times and say "contact", not "call"; a narrow "we guarantee" list joins the guardrails after M5. Yours to reverse
-  (`.agents/consultant/consult-10.md`).
+## Last commit
+`52ecc0f` fix: never survey after an emergency or a complaint, and close the final review's test gaps (FD-89's
+squash, full gate 113). Before it: `6fe8b42` (FD-88's squash, these documents) and `60864cc` (FD-86's). The Tasks
+table and the decisions log carry over from the previous HANDOFF; closed material is in `docs/handoff-archive.md`
+(the previous HANDOFF's working sections moved there at this fold).
 
 ## Decisions
 - Older decisions: `docs/handoff-archive.md` (moved 2026-11-14 12:53).
@@ -478,3 +398,6 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   FD-85, FD-86, FD-87, FD-88, FD-148, FD-149 and docs; full gate 112). Dokploy's auto-deploy is off, so nothing
   deployed: the live demo still runs the 01:41 build, with the weekend-start history bug, until the user asks to
   deploy. FD-89 is not on main yet; its merge needs another push.
+- 2026-11-14 17:40 · M7 closed: FD-89 squashed as `52ecc0f` at full gate 113 (server 3256 | 3 todo in 433, flows 20,
+  web 1020 in 145), approved by its last part with no blocker open. FD-88's final HANDOFF folded in; the previous
+  Resume here, Follow-ups and Needs you moved to the archive.
