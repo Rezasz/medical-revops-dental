@@ -18468,7 +18468,10 @@ FD-104, FD-105, FD-140 · **Migration:** —
 - Part 2, at FD-86's approval, stacked on its approved tip (the 06:25 rule): the README's demo, develop and known-gaps
   lines checked against that tree, `handoff-final.md`, the Docker smoke run on it, and the full server suite. It
   closes once FD-86 has squashed.
-- One review, at Part 1's hand-back. FD-86 and FD-87 are dependencies of Part 2 only.
+- One review, at Part 1's hand-back. FD-86 and FD-87 are dependencies of Part 2 only. Part 2 also carries the review's
+  README and ARCHITECTURE findings, ARCHITECTURE's two live edges drawn solid, the develop block's portable commands,
+  and two comment lines (`env.ts`' `MOCKS_URL` note, `contracts/staff.ts` line 1's wrap). It stays docs and comments
+  only, so the orchestrator checks it at the close, with no second review (PM consult 73).
 - FD-140's work is not redone: FD-88 changes no compose file and no Dockerfile. `SIMULATOR_URL` already reaches the app
   through `env_file`, and the README's env table gives its production value. The `push`, `pins` and `baileys` strings
   are already gone.
@@ -18581,15 +18584,16 @@ networks: { dokploy-network: { external: true }, revops-internal: { internal: tr
   1. What it is, and that it runs on fictional patients only. Dentrix and every outside system are mocked. The design
      spec, plan and HANDOFF are linked.
   2. The hard rules:
-     - never push to Prima's repository (the remote `prima`); push to `origin` and deploy only on the user's go
-       (`CLAUDE.md`; PM consult 71);
+     - never push to Prima's repository (the remote `prima`), and never change the git remotes; push to `origin` and
+       deploy only on the user's go (`CLAUDE.md`; PM consults 71 and 73);
      - every outbound patient message goes through the send gate;
      - fictional data only;
      - logs carry ids only.
   3. Develop:
      - `pnpm install --frozen-lockfile`;
      - the env file;
-     - running the app and the mocks (`pnpm --filter server dev`, and the mocks command);
+     - running the app and the mocks from the build, each with `node --env-file=.env`, since neither process loads
+       `.env` by itself (PM consult 71);
      - the simulator at `http://localhost:4100/sim`;
      - the gate.
   4. The env table: every key, who reads it (app, mocks, both), required or optional, and its demo value.
@@ -18623,7 +18627,8 @@ networks: { dokploy-network: { external: true }, revops-internal: { internal: tr
      - the SSH tunnel command for the mocks (`ssh -L 14100:127.0.0.1:14100 <host alias>`);
      - real SMS needs 10DLC, and a real voice provider or ads platform is a `PROVIDERS` line plus an adapter (FD-83).
   9. Known gaps: the open follow-ups at the time, from HANDOFF.
-  - Under 30 KB, with no Prima, UAE or "Lead Desk" text except the database file name and the archive pointer.
+  - Under 30 KB, with no Prima, UAE or "Lead Desk" text except the database file name, the archive pointer, and the
+    hard rule's line on Prima's repository and its `prima` remote (PM consult 73).
 - **`docs/ARCHITECTURE.md`**, a mermaid `flowchart LR`, one subgraph per zone, nodes `Name<br/>tech`, planned parts
   `:::planned` with a `classDef planned` (dashed):
 
@@ -18648,6 +18653,9 @@ networks: { dokploy-network: { external: true }, revops-internal: { internal: tr
     - Traefik → App server.
     - Each mocked system has a dashed edge to its planned real one.
   - Below the diagram, at most 15 lines: what each zone holds, and where the code lives.
+  - As briefed (PM consult 71): each node's technology comes from the package files, so the app server is Node 24.22.0
+    (FD-140's image), and Traefik is live, not planned, since the 2026-11-14 01:48 deploy. Only planned parts and
+    their edges are dashed (PM consult 73).
 - **HANDOFF's final state** (`handoff-final.md`):
   - The front matter: `status: done` for the build, or `paused` if the Needs-you items are still open; `phase: M7 ·
     Finish`; `next: FD-89 · final review`; `tests:` the gate's counts with the date; `hosting` and `live` as HANDOFF
@@ -18668,7 +18676,8 @@ networks: { dokploy-network: { external: true }, revops-internal: { internal: tr
 **Acceptance tests.**
 - `server/src/deploy.test.ts`: the cases in Rules › Env. FD-140's env and compose cases stay green. FD-88's README
   cases run red before the README changes, and fail on their own assertions. This is saved to `.agents/FD-88/red.log`
-  (PM consult 53).
+  (PM consult 53). The database-name case passes at the base, so its first red is the review's held-out plant P3:
+  a README that names a wrong file once (PM consult 73).
 - `deploy.test.ts` › "no 'Lead Desk' or 'Prima' string in server/src outside tests and migrations".
 - The gate: `pnpm -r typecheck && pnpm -r build && pnpm -r test`, with the counts pasted. `git diff --stat
   pnpm-lock.yaml` is empty.
