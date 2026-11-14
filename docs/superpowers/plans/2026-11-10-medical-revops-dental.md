@@ -12901,7 +12901,9 @@ export function submitForm(deps: AppDeps, key: string, input: unknown, ctx: { ip
   belongs to this send's conversation, is `open`, and was created at most 10 minutes ago. A valid request makes the
   send a reply: rules 3, 5, 6, 8 and 9 are skipped; rules 1, 2, 4 (opt-out) and 7 still apply. The row turns
   `answered` in the reservation transaction, so it answers one send. Anything else → the normal proactive rules. Only
-  `booking/`, `forms/` and FD-73's `ads/` call `openWebRequest`, and only it inserts into `web_requests` (scan test).
+  `booking/`, `forms/`, FD-73's `ads/` and FD-102's `demo/history/` call `openWebRequest`, and only it inserts into
+  `web_requests` (scan test). The history replays a past day's form, and the same day's transaction answers its
+  request, so no request it opens is ever open at the gate (PM consult 62).
 - **The YES (D5).** `bookingResponder` runs first among `deps.replyResponders`. It handles a message only when the
   conversation is the hold's SMS thread, its latest outbound message is that hold's `HOLD_CONFIRM`, and FD-31's
   `readReply` reads yes or no; else not handled (so a later waitlist offer, or any other text, wins).
@@ -13003,7 +13005,8 @@ export function submitForm(deps: AppDeps, key: string, input: unknown, ctx: { ip
 - `gate/gate.test.ts` › "a valid web request sends outside the window, while paused and past the daily cap"; › "it
   answers one send only"; › "an expired, answered or other conversation's request gets proactive rules"; › "opt-out
   still blocks it"; › "two sends on one request at once: one is a reply".
-- `booking/webRequests.test.ts` › "only openWebRequest inserts web_requests, called only from booking, forms and ads".
+- `booking/webRequests.test.ts` › "only openWebRequest inserts web_requests, called only from booking, forms, ads and
+  the demo history" (PM consult 62).
 - `booking/holdAction.test.ts` › "hold_slot works on webchat and email, refuses phone channels, and dry-run holds
   nothing"; › "a type outside ONLINE_BOOKABLE is refused".
 - `forms/submit.test.ts` › "a submission opens a conversation, notes it, routes the team and texts within the sweep";
@@ -15883,7 +15886,8 @@ history writes no review row (PM consult 58).
 - **Online bookings.** Each FD-78 `online` booking gets a `booked` `booking_holds` row with its `appointment_id`, a
   `site`, `embed` or `chat` source, and its conversation.
 - **Forms.** `form_submissions` are `texted` or `with_team`, each with its conversation. Their `web_requests` rows are
-  `answered`.
+  `answered`, in the day's transaction that opens them with FD-69's `openWebRequest`. FD-69's scan lists
+  `demo/history/` among its callers (PM consult 62).
 - **Ads.**
   - Read `campaign_stats` through `forRole('ads')` over the window, in spans of 93 days or less.
   - Leads come from the two `lead_form` campaigns, drawn per day in proportion to their spend: about 1 lead per $60
