@@ -1,4 +1,4 @@
-/** Widening to the sidebar width closes the drawer; narrowing again must not find it still open. */
-export function drawerAfterWidthChange(opened: boolean, wide: boolean): boolean {
-  return wide ? false : opened;
+/** Leaving the drawer's widths (to the sidebar, or down to the phone bar) closes it; coming back must not find it still open. */
+export function drawerAfterWidthChange(opened: boolean, away: boolean): boolean {
+  return away ? false : opened;
 }

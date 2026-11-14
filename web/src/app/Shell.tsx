@@ -23,19 +23,11 @@ const SPLIT = PRODUCT_NAME.indexOf(' ') + 1;
 const wordmark = { lead: PRODUCT_NAME.slice(0, SPLIT), accent: PRODUCT_NAME.slice(SPLIT) };
 
 const TopbarSlot = createContext<HTMLElement | null>(null);
-const InlineTopbar = createContext(false);
 
 /** Renders its children inside the top bar, under the title row (a list's search, a record's name). */
 export function TopbarExtra({ children }: { children: ReactNode }) {
   const slot = useContext(TopbarSlot);
-  const inline = useContext(InlineTopbar);
-  if (inline) return <div className="topbar-inline">{children}</div>;
   return slot ? createPortal(children, slot) : null;
-}
-
-/** On the desktop split view a record's header sits on top of its own column, not in the shared top bar. */
-export function TopbarInline({ children }: { children: ReactNode }) {
-  return <InlineTopbar.Provider value={true}>{children}</InlineTopbar.Provider>;
 }
 
 export interface ShellUser {
@@ -64,12 +56,14 @@ export function Shell({ title, back, actions, user, badges, route, children }: {
   const [opened, setOpened] = useState(false);
   const menuRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
-  // At 1024px and up the sidebar is always there; the drawer state only matters below it.
-  const open = opened && !wide;
-  // Reaching the sidebar width closes the drawer for good, so narrowing again does not bring it back open.
+  // Below 768px the bar replaces the drawer, and at 1024px and up the sidebar is always there: the drawer state only
+  // matters between them.
+  const phone = useMediaQuery(BAR_QUERY);
+  const open = opened && !wide && !phone;
+  // Reaching either width closes the drawer for good, so crossing back does not bring it back open.
   useEffect(() => {
-    setOpened((o) => drawerAfterWidthChange(o, wide));
-  }, [wide]);
+    setOpened((o) => drawerAfterWidthChange(o, wide || phone));
+  }, [wide, phone]);
 
   // Focus goes back to the menu button once the page behind the drawer is no longer inert.
   const restoreFocus = useRef(false);
@@ -108,7 +102,6 @@ export function Shell({ title, back, actions, user, badges, route, children }: {
 
   const groups = navFor(user.role);
   const activePath = activeNavPath(path, groups.flatMap((g) => g.items));
-  const phone = useMediaQuery(BAR_QUERY);
   // The page keeps the bar's slot on every page that has a bar, even while a sheet or the keyboard hides it, so the
   // layout does not jump under them.
   const barSlot = phone && barVisible({ route: route ?? null, sheetOpen: false, typing: false });

@@ -619,6 +619,14 @@
   color: var(--text);
   text-decoration: none;
 }
+@media (max-width: 767.98px) {
+  a.today-engine__label,
+  a.today-demo__night {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
 a.today-engine__label:hover {
   color: var(--accent-text);
 }

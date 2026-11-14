@@ -147,7 +147,7 @@ export function AgentCard({
         <div className="agent-card__who">
           <strong dir="auto">{name}</strong>
           {agent.title && <span className="muted small">{agent.title}</span>}
-          <span className="muted small agent-card__contact">
+          <span className="muted small agent-card__contact" title={`${agent.whatsapp}${agent.email ? ` · ${agent.email}` : ''}`}>
             {agent.whatsapp}
             {agent.email ? ` · ${agent.email}` : ''}
           </span>

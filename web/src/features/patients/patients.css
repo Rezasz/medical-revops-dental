@@ -73,7 +73,6 @@
 .chip__count {
   font-family: var(--font-mono);
   font-size: 0.72rem;
-  opacity: 0.8;
 }
 
 .patient-avatar {

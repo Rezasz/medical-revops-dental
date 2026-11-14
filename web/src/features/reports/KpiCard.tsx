@@ -61,9 +61,11 @@ function HowWeCount({ how, source }: { how: string; source: string }) {
   );
 }
 
-function Figure({ item }: { item: HeroItem }) {
+function Figure({ item, countUp }: { item: HeroItem; countUp: boolean }) {
   const { view, delta } = item;
-  const animate = useLoadAnimation(true);
+  // Decided when the card mounts: a re-render in the middle of the count must not cut it short.
+  const [plays] = useState(countUp);
+  const animate = useLoadAnimation(true) && plays;
   const v = view.value;
   const shown = useCountUp(v.state === 'ok' ? v.value : 0, animate);
   if (v.state !== 'ok') return null;
@@ -91,7 +93,7 @@ function Figure({ item }: { item: HeroItem }) {
  * One KPI: the figure (counting up), its label and window, the delta, "312 of 412 conversations", its parts and "How we count".
  * A figure that is not there keeps the card, dashed, with the reason in words and the link to what fixes it.
  */
-export function KpiCard({ item, hero = false }: { item: HeroItem; hero?: boolean }) {
+export function KpiCard({ item, hero = false, countUp = true }: { item: HeroItem; hero?: boolean; /** false once the tab has shown a report: a new range shows its figures at once */ countUp?: boolean }) {
   const { view, spark } = item;
   const v = view.value;
   const fix = fixLink(view);
@@ -105,7 +107,7 @@ export function KpiCard({ item, hero = false }: { item: HeroItem; hero?: boolean
       </header>
       {v.state === 'ok' ? (
         <>
-          <Figure item={item} />
+          <Figure item={item} countUp={countUp} />
           {counts !== null && <p className="rpt-kpi-card__counts">{counts}</p>}
           {parts.length > 0 && (
             <ul className="rpt-kpi-parts">

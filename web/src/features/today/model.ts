@@ -229,10 +229,10 @@ export function liveTotalLine(n: number): string {
   return `${n} ${n === 1 ? 'engine' : 'engines'} live across your practice`;
 }
 
-/** "DEMO TIME · TUE NOV 10 · 9:41 PM" */
 /** The note for the window since the office closed: the server's answer, or none when nothing in it is demo. */
 export const todayNotice = (t: Pick<TodayResponse, 'history_notice'>): DemoNotice | null => t.history_notice;
 
+/** "DEMO TIME · TUE NOV 10 · 9:41 PM" */
 export function demoStrip(now: string): string {
   const day = new Date(now).toLocaleDateString('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '');
   return `DEMO TIME · ${day.toUpperCase()} · ${clock12(now)}`;

@@ -29,6 +29,11 @@
 .schedule__field .select {
   width: 100%;
 }
+/* In the phone's two columns the words and the arrow need the room of the 14px side padding: a long one ends in an ellipsis, not mid-letter. */
+.schedule__field .select {
+  padding-inline: 10px 6px;
+  text-overflow: ellipsis;
+}
 .schedule__type p {
   margin: 0;
 }

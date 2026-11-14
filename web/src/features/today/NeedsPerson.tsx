@@ -49,7 +49,7 @@ export function NeedsPerson({ today, nowMs, newIds }: { today: TodayResponse; no
                       <strong dir="auto">{n.title}</strong>
                       {route && <span className="muted small">{route}</span>}
                     </span>
-                    <span className="today-need__preview" dir="auto">
+                    <span className="today-need__preview" dir="auto" title={n.preview}>
                       {n.preview}
                     </span>
                   </span>

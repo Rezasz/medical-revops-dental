@@ -22,10 +22,10 @@ describe('the quick actions\' sublines', () => {
       ask_assistant: 'Anything about today',
       text_waitlist: 'Fill an open slot',
     });
-    // The page draws each sub in its own muted element after the label, so a long one can take an ellipsis.
+    // The page draws each sub in its own muted element after the label, so a long one can take an ellipsis, and its words ride in a title (F86-10).
     const html = renderToStaticMarkup(createElement(QuickActions));
     for (const a of QUICK_ACTIONS) {
-      expect(html, a.key).toContain(`<span class="today-quick__label">${a.label}</span><span class="today-quick__sub muted small">${a.sub}</span>`);
+      expect(html, a.key).toContain(`<span class="today-quick__label">${a.label}</span><span class="today-quick__sub muted small" title="${a.sub}">${a.sub}</span>`);
     }
   });
 });

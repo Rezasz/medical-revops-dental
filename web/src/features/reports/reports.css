@@ -212,6 +212,13 @@
   border-radius: var(--radius);
   box-shadow: var(--shadow);
 }
+/* An empty card sits beside a taller one (who is online), so its note centres in the card, not at its top. */
+.rpt-card > .empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 .rpt-card__head {
   display: flex;
   align-items: baseline;
@@ -689,6 +696,11 @@
   font-weight: 600;
   color: var(--accent-text);
   cursor: pointer;
+}
+@media (max-width: 767.98px) {
+  .rpt-kpi-how__button {
+    min-height: 44px;
+  }
 }
 .rpt-kpi-how__button:focus-visible {
   outline: 2px solid var(--focus);

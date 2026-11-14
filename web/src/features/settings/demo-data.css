@@ -81,12 +81,13 @@
   margin: 0;
   border-width: 2px;
 }
-/* On a phone the buttons take a line of their own, so the history line keeps its width. */
+/* On a phone the buttons take a line of their own, so the history line keeps its width. The rules start from the card's own
+   class: styles.css owns .setting-row__head and .setting-row__right, and a second stylesheet starting them is a collision. */
 @media (max-width: 520px) {
-  .setting-row__head:has(.demo-data__actions) {
+  .demo-data .setting-row__head {
     flex-wrap: wrap;
   }
-  .setting-row__right:has(.demo-data__actions) {
+  .demo-data .setting-row__right {
     flex-basis: 100%;
   }
 }

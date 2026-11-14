@@ -5,7 +5,7 @@ function Face({ a }: { a: QuickAction }) {
   return (
     <>
       <span className="today-quick__label">{a.label}</span>
-      <span className="today-quick__sub muted small">{a.sub}</span>
+      <span className="today-quick__sub muted small" title={a.sub}>{a.sub}</span>
     </>
   );
 }

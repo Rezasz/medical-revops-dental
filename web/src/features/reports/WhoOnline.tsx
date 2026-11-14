@@ -2,6 +2,8 @@ import type { PresenceRow } from '@contracts';
 import { Avatar } from '../../ui';
 import { onlineHeading, stateLabel } from './model';
 
+const subLine = (r: PresenceRow): string => [r.title, ...r.teams].filter((p): p is string => p !== null && p !== '').join(' · ');
+
 /** Active staff with a presence ring (success, warning or muted), their title and teams, and their state. The owner is never listed. */
 export function WhoOnline({ rows }: { rows: readonly PresenceRow[] }) {
   return (
@@ -21,7 +23,9 @@ export function WhoOnline({ rows }: { rows: readonly PresenceRow[] }) {
               </span>
               <span className="rpt-person__text">
                 <b className="rpt-person__name">{r.name}</b>
-                <span className="rpt-person__sub">{[r.title, ...r.teams].filter((p): p is string => p !== null && p !== '').join(' · ')}</span>
+                <span className="rpt-person__sub" title={subLine(r)}>
+                  {subLine(r)}
+                </span>
               </span>
               <span className={`rpt-state rpt-state--${r.state}`}>{stateLabel(r.state)}</span>
             </li>

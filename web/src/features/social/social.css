@@ -93,8 +93,8 @@
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  background: var(--muted);
-  color: var(--on-accent);
+  background: var(--surface-2);
+  color: var(--muted);
   font-family: var(--font-display);
   font-size: 1rem;
   font-weight: 800;
@@ -105,21 +105,26 @@
   border-radius: 999px;
   font-size: 0.7rem;
 }
+/* A tint with its own colour as the letter, as the reputation platforms have: white on a fill was 2.2 to 2.5 in dark. */
 .so-net--facebook,
 .so-net--linkedin {
-  background: var(--accent);
+  background: var(--accent-50);
+  color: var(--accent-text);
 }
 .so-net--instagram,
 .so-net--youtube,
 .so-net--pinterest {
-  background: var(--danger);
+  background: var(--danger-50);
+  color: var(--danger);
 }
 .so-net--google_business,
 .so-net--nextdoor {
-  background: var(--success);
+  background: var(--success-50);
+  color: var(--success);
 }
 .so-net--tiktok {
-  background: var(--accent-2);
+  background: var(--accent-2-50);
+  color: var(--accent-2-text);
 }
 
 /* ───────── each account's result under a content item ───────── */

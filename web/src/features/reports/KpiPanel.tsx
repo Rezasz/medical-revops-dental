@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { practiceToday } from '../../lib/format';
 import { usePolling } from '../../lib/usePolling';
 import { Notice, Spinner } from '../../ui';
@@ -52,6 +52,11 @@ export function KpiPanel({ client, range }: { client: ReportsClient; range: Rang
   );
   // The last answer is kept while the next range loads, but is shown only for the range it answered.
   const report = poll.data?.key === key ? poll.data.report : null;
+  // The count-up is the tab's welcome, not a reaction to each range: the cards a range change remounts show their figures at once.
+  const shown = useRef(false);
+  useEffect(() => {
+    if (report !== null) shown.current = true;
+  }, [report]);
 
   return (
     <div className="rpt-live rpt-kpi">
@@ -62,7 +67,7 @@ export function KpiPanel({ client, range }: { client: ReportsClient; range: Rang
         <>
           <div className="rpt-kpi-hero">
             {heroOf(report).map((item) => (
-              <KpiCard key={item.view.key} item={item} hero />
+              <KpiCard key={item.view.key} item={item} hero countUp={!shown.current} />
             ))}
           </div>
           {groupsOf(report.kpis).map((group) => (
@@ -72,7 +77,7 @@ export function KpiPanel({ client, range }: { client: ReportsClient; range: Rang
               </h2>
               <div className="rpt-kpi-grid">
                 {group.views.map((view) => (
-                  <KpiCard key={view.key} item={{ view, delta: deltaOf(view), spark: null }} />
+                  <KpiCard key={view.key} item={{ view, delta: deltaOf(view), spark: null }} countUp={!shown.current} />
                 ))}
               </div>
             </section>

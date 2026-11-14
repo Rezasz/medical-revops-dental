@@ -17,7 +17,18 @@ export function Sparkline({ values, label }: { values: readonly number[]; label:
   return (
     <svg className="sparkline" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={label}>
       {values.length > 1 && <polyline className="sparkline__line" points={points} fill="none" stroke={SERIES[0]} vectorEffect="non-scaling-stroke" />}
-      {values.length > 0 && <circle className="sparkline__end" cx={x(values.length - 1)} cy={y(values[values.length - 1]!)} r="2.4" fill={SERIES[0]} />}
+      {/* The SVG stretches to its box, so a circle would turn oval: a zero-length path with round caps stays a round dot. */}
+      {values.length > 0 && (
+        <path
+          className="sparkline__end"
+          d={`M${x(values.length - 1)} ${y(values[values.length - 1]!)}h0`}
+          fill="none"
+          stroke={SERIES[0]}
+          strokeWidth="4.8"
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      )}
     </svg>
   );
 }

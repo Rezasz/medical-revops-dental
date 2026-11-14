@@ -110,6 +110,7 @@ export function DemoDataCard() {
     <>
       <SectionLabel>Demo data</SectionLabel>
       <SettingRow
+        className="demo-data"
         icon={RotateCcw}
         tone="orange"
         title="Reset the demo"

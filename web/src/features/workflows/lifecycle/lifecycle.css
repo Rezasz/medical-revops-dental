@@ -57,6 +57,13 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+@media (max-width: 767.98px) {
+  a.lc-workflow__name {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
 .lc-workflow__status {
   font-family: var(--font-mono);
   font-size: 0.7rem;

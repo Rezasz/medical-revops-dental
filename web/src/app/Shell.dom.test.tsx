@@ -3,7 +3,7 @@
 // the route's treatment, and the `shell--bar` class. jsdom has no matchMedia, so each case stubs one that answers for the
 // phone query only; the session comes from a stubbed fetch.
 import type { MeResponse } from '@contracts';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PHONE_TREATMENT } from './phone';
 import { ADMIN_ROUTES } from './routes';
@@ -115,5 +115,84 @@ describe('the Shell on a phone', () => {
       window.dispatchEvent(new Event('online'));
     });
     expect(container.querySelector('.offline-banner')).toBeNull();
+  });
+});
+
+/**
+ * A window whose width the case can change: matchMedia answers from `width` each time it is asked and tells every
+ * listener of a query whose answer changed, as a browser does on a resize.
+ */
+function stubWindow(initial: number) {
+  const answers: Record<string, (w: number) => boolean> = {
+    '(max-width: 767.98px)': (w) => w < 768,
+    '(min-width: 1024px)': (w) => w >= 1024,
+  };
+  const listeners = new Map<string, Set<(e: { matches: boolean }) => void>>();
+  let width = initial;
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    get matches() {
+      return answers[query]?.(width) ?? false;
+    },
+    media: query,
+    addEventListener: (_: string, fn: (e: { matches: boolean }) => void) => {
+      if (!listeners.has(query)) listeners.set(query, new Set());
+      listeners.get(query)?.add(fn);
+    },
+    removeEventListener: (_: string, fn: (e: { matches: boolean }) => void) => listeners.get(query)?.delete(fn),
+  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify(STAFF), { status: 200, headers: { 'content-type': 'application/json' } })),
+  );
+  return {
+    resize(next: number) {
+      width = next;
+      act(() => {
+        for (const [query, set] of listeners) for (const fn of [...set]) fn({ matches: answers[query]?.(width) ?? false });
+      });
+    },
+  };
+}
+
+const inertOf = (container: HTMLElement) => ({
+  header: container.querySelector('header')?.hasAttribute('inert'),
+  main: container.querySelector('main')?.hasAttribute('inert'),
+});
+
+describe('the drawer', () => {
+  it('the menu button opens the drawer, the page behind it goes inert, and Escape closes it with focus back on the button', () => {
+    stubWindow(834);
+    const { container } = mount('/today', '/today');
+    const menu = screen.getByRole('button', { name: 'Open menu' });
+    expect(container.querySelector('#sidebar')?.classList.contains('sidebar--open')).toBe(false);
+    expect(inertOf(container)).toEqual({ header: false, main: false });
+
+    fireEvent.click(menu);
+    expect(container.querySelector('#sidebar')?.classList.contains('sidebar--open')).toBe(true);
+    expect(menu.getAttribute('aria-expanded')).toBe('true');
+    expect(inertOf(container)).toEqual({ header: true, main: true });
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(container.querySelector('#sidebar')?.classList.contains('sidebar--open')).toBe(false);
+    expect(inertOf(container)).toEqual({ header: false, main: false });
+    expect(document.activeElement).toBe(menu);
+  });
+
+  it('the drawer closes when the window narrows below 768px, and widening again leaves it closed', () => {
+    const win = stubWindow(834);
+    const { container } = mount('/today', '/today');
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+    expect(inertOf(container)).toEqual({ header: true, main: true });
+
+    // Below 768px the bar replaces the drawer: nothing behind it may stay inert, or the page is dead with no way to close it.
+    win.resize(600);
+    expect(container.querySelector('.bottom-bar')).not.toBeNull();
+    expect(inertOf(container)).toEqual({ header: false, main: false });
+    expect(container.querySelector('#sidebar')?.classList.contains('sidebar--open')).toBe(false);
+
+    win.resize(834);
+    expect(container.querySelector('.bottom-bar')).toBeNull();
+    expect(inertOf(container)).toEqual({ header: false, main: false });
+    expect(container.querySelector('#sidebar')?.classList.contains('sidebar--open')).toBe(false);
   });
 });

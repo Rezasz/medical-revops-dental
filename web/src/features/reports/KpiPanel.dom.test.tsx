@@ -205,6 +205,26 @@ describe('the KPI panel', () => {
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Front desk', 'Operations', 'Money', 'Growth']);
   });
 
+  it("the count-up plays on the tab's first load, not on a range change", async () => {
+    // Motion allowed, and no animation frame ever runs: a figure that is counting up stays at its start, 0.
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+    vi.stubGlobal('requestAnimationFrame', () => 1);
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    render(<ReportsPage />);
+    await screen.findByText('Casey Morgan');
+    fireEvent.click(screen.getByRole('button', { name: 'KPIs' }));
+    await screen.findByText('Resolved by the assistant');
+    const figure = (): string | null => screen.getByRole('heading', { name: 'Resolved by the assistant' }).closest('article')!.querySelector('.rpt-kpi-card__value')!.textContent;
+    expect(figure()).toBe('0 %');
+
+    // a new range replaces every card, and its figures show at once
+    fireEvent.click(picker().getByRole('button', { name: '30 days' }));
+    await waitFor(() => expect(asked).toContain('/api/reports/kpis?range=30d'));
+    await screen.findByText('Resolved by the assistant');
+    expect(figure()).toBe('76 %');
+    expect(screen.getByRole('heading', { name: 'Patients due for recall' }).closest('article')!.querySelector('.rpt-kpi-card__value')!.textContent).toBe('1,204');
+  });
+
   it('How we count opens its words, and Escape closes it', async () => {
     render(<ReportsPage />);
     await screen.findByText('Casey Morgan');

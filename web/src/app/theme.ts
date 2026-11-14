@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 
 export type Theme = 'light' | 'dark';
 export type ThemeChoice = Theme | 'system';
@@ -52,55 +52,81 @@ function choiceOf(stored: string | null): ThemeChoice {
   return stored === 'light' || stored === 'dark' ? stored : 'system';
 }
 
+// One store for the whole page: the Shell's switch and phone Settings' toggles each call useTheme(), and a change in one
+// must reach the other. The setter, the device's media query and another tab's storage event all write it.
+interface ThemeState {
+  theme: Theme;
+  choice: ThemeChoice;
+}
+const prefersDark = (): boolean => window.matchMedia(DARK_QUERY).matches;
+const listeners = new Set<() => void>();
+let state: ThemeState | null = null;
+
+function readState(): ThemeState {
+  const stored = readStoredTheme();
+  return { theme: resolveTheme(stored, prefersDark()), choice: choiceOf(stored) };
+}
+
+/** Subscribers hear only a real change, and an unchanged state keeps its identity, as getSnapshot needs. */
+function publish(next: ThemeState): void {
+  if (state && state.theme === next.theme && state.choice === next.choice) return;
+  state = next;
+  for (const l of [...listeners]) l();
+}
+
+function snapshot(): ThemeState {
+  // With nobody subscribed, nothing has kept the state current: read it afresh.
+  if (state === null || listeners.size === 0) publish(readState());
+  return state as ThemeState;
+}
+
+// With no stored choice the page follows the system, including while it is open.
+function onSystemChange(): void {
+  publish(readState());
+}
+
+// Another open tab switching the theme switches this one too.
+function onStorage(e: StorageEvent): void {
+  if (!themeFromStorageEvent(e, prefersDark())) return;
+  // With no stored choice <html> carries no attribute, so the media query decides there as well.
+  const stored = readStoredTheme();
+  if (stored === 'light' || stored === 'dark') document.documentElement.dataset.theme = stored;
+  else delete document.documentElement.dataset.theme;
+  publish(readState());
+}
+
+function subscribe(onChange: () => void): () => void {
+  if (listeners.size === 0) {
+    window.matchMedia(DARK_QUERY).addEventListener('change', onSystemChange);
+    window.addEventListener('storage', onStorage);
+  }
+  listeners.add(onChange);
+  return () => {
+    listeners.delete(onChange);
+    if (listeners.size === 0) {
+      window.matchMedia(DARK_QUERY).removeEventListener('change', onSystemChange);
+      window.removeEventListener('storage', onStorage);
+    }
+  };
+}
+
+function setChoice(next: ThemeChoice): void {
+  storeThemeChoice(next);
+  if (next === 'system') {
+    delete document.documentElement.dataset.theme;
+    publish({ theme: resolveTheme(null, prefersDark()), choice: 'system' });
+  } else {
+    document.documentElement.dataset.theme = next;
+    publish({ theme: next, choice: next });
+  }
+}
+
 /**
  * The active theme, a switch for it, and the choice behind it (`system` when none is stored). The switch and the setter
  * store the choice and set `data-theme` on <html>; `system` removes both, so the device decides.
  */
 export function useTheme(): { theme: Theme; toggle: () => void; choice: ThemeChoice; setChoice: (c: ThemeChoice) => void } {
-  const [theme, setTheme] = useState<Theme>(() => resolveTheme(readStoredTheme(), window.matchMedia(DARK_QUERY).matches));
-  const [choice, setChoiceState] = useState<ThemeChoice>(() => choiceOf(readStoredTheme()));
-
-  // With no stored choice the page follows the system, including while it is open.
-  useEffect(() => {
-    const list = window.matchMedia(DARK_QUERY);
-    const follow = () => {
-      const stored = readStoredTheme();
-      if (stored === 'light' || stored === 'dark') return;
-      setTheme(resolveTheme(null, list.matches));
-    };
-    list.addEventListener('change', follow);
-    return () => list.removeEventListener('change', follow);
-  }, []);
-
-  // Another open tab switching the theme switches this one too.
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      const next = themeFromStorageEvent(e, window.matchMedia(DARK_QUERY).matches);
-      if (!next) return;
-      // With no stored choice <html> carries no attribute, so the media query decides there as well.
-      const stored = readStoredTheme();
-      if (stored === 'light' || stored === 'dark') document.documentElement.dataset.theme = next;
-      else delete document.documentElement.dataset.theme;
-      setChoiceState(choiceOf(stored));
-      setTheme(next);
-    };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, []);
-
-  const setChoice = useCallback((next: ThemeChoice) => {
-    storeThemeChoice(next);
-    if (next === 'system') {
-      delete document.documentElement.dataset.theme;
-      setTheme(resolveTheme(null, window.matchMedia(DARK_QUERY).matches));
-    } else {
-      document.documentElement.dataset.theme = next;
-      setTheme(next);
-    }
-    setChoiceState(next);
-  }, []);
-
-  const toggle = useCallback(() => setChoice(theme === 'dark' ? 'light' : 'dark'), [setChoice, theme]);
-
+  const { theme, choice } = useSyncExternalStore(subscribe, snapshot);
+  const toggle = useCallback(() => setChoice(theme === 'dark' ? 'light' : 'dark'), [theme]);
   return { theme, toggle, choice, setChoice };
 }

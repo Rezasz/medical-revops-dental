@@ -28,7 +28,9 @@ function Entry({ entry, onOpen }: { entry: CalendarEntry; onOpen: (id: number) =
           <Icon size={13} strokeWidth={2.4} aria-hidden />
           <span className="cal-entry__type">{TYPE_LABELS[entry.type]}</span>
         </span>
-        <span className="cal-entry__title">{entry.title}</span>
+        <span className="cal-entry__title" title={entry.title}>
+          {entry.title}
+        </span>
         <span className="cal-dots" title={names}>
           {dots.shown.map((c) => (
             <span key={c} className="cal-dot" aria-hidden />

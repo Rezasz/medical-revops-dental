@@ -54,6 +54,8 @@
   --surface-2: #f9fafc;
   --sidebar-bg: #ffffff;
   --border: #dfe1e7;
+  /* A form field's edge: 3:1 on every surface (WCAG 1.4.11). Dividers and cards keep --border. */
+  --border-field: #868b94;
   --text: #0e1416;
   --muted: #5f6366;
   --accent: #1d5fd6;
@@ -98,6 +100,7 @@
   --surface-2: #0a0a0a;
   --sidebar-bg: #000000;
   --border: #262626;
+  --border-field: #6b6b6b;
   --text: #ffffff;
   --muted: #8c8c8c;
   --accent: #1d5fd6;
@@ -134,6 +137,7 @@
     --surface-2: #0a0a0a;
     --sidebar-bg: #000000;
     --border: #262626;
+    --border-field: #6b6b6b;
     --text: #ffffff;
     --muted: #8c8c8c;
     --accent: #1d5fd6;
@@ -353,6 +357,9 @@ textarea {
   gap: 4px;
   padding: calc(env(safe-area-inset-top) + 14px) 12px calc(env(safe-area-inset-bottom) + 12px);
   overflow-y: auto;
+  /* The setup card sticks to the foot (74.8px tall, 8px up) and the sidebar's own padding takes 12px of it: a focused link
+     scrolls to just above the card, not under it. */
+  scroll-padding-bottom: 95px;
   background: var(--sidebar-bg);
   border-right: 1px solid var(--border);
   box-shadow: var(--shadow);
@@ -607,27 +614,6 @@ body.drawer-open {
   letter-spacing: 0.02em;
 }
 
-.avatar--offplan {
-  background: var(--warning-50);
-  color: var(--warning);
-}
-.avatar--secondary {
-  background: var(--accent-50);
-  color: var(--accent-text);
-}
-.avatar--rental {
-  background: var(--accent-2-50);
-  color: var(--accent-2-text);
-}
-.avatar--other {
-  background: var(--surface-2);
-  color: var(--muted);
-}
-.avatar--none {
-  background: var(--surface-2);
-  color: var(--muted);
-}
-
 .btn {
   position: relative;
   display: inline-flex;
@@ -781,7 +767,7 @@ body.drawer-open {
   width: 100%;
   min-height: 46px;
   padding: 10px 14px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-field);
   border-radius: var(--radius-sm);
   background: var(--surface);
   outline: none;
@@ -929,71 +915,6 @@ body.drawer-open {
   background: var(--surface);
   color: var(--text);
 }
-.bubble__meta {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  margin-top: 4px;
-  font-size: 0.7rem;
-  color: var(--muted);
-}
-.bubble__via {
-  display: block;
-  margin-bottom: 3px;
-  font-size: 0.66rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--accent-2-text);
-}
-.bubble__voice {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-bottom: 3px;
-  font-size: 0.66rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--accent-2-text);
-}
-.bubble--in {
-  align-self: flex-start;
-  border-bottom-left-radius: 5px;
-}
-.bubble--out {
-  align-self: flex-end;
-  border-bottom-right-radius: 5px;
-}
-.bubble--ai,
-.bubble--admin {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-}
-.bubble--ai .bubble__meta,
-.bubble--admin .bubble__meta {
-  /* 85%, not the old 78%: small text on the brand blue needs 4.5:1. */
-  color: color-mix(in srgb, var(--on-accent) 85%, transparent);
-}
-.bubble--ai .bubble__meta svg {
-  color: var(--on-accent);
-}
-.bubble--agent {
-  background: var(--accent-2-50);
-  border-color: var(--accent-2);
-}
-.bubble--via-agent {
-  border-color: var(--accent-2);
-}
-.bubble--system {
-  align-self: center;
-  background: transparent;
-  border: 1px dashed var(--border);
-  color: var(--muted);
-  font-size: 0.85rem;
-}
 
 /* ───────── composer ───────── */
 
@@ -1019,34 +940,9 @@ body.drawer-open {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-50);
 }
-.round-btn {
-  width: 46px;
-  height: 46px;
-  flex: none;
-  border: 0;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  background: var(--surface-2);
-  color: var(--text);
-}
-.round-btn--gold {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.round-btn:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
 
 /* ───────── stat tiles, setting rows, detail chips, toast ───────── */
 
-.stat-tiles {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
 .stat-tile {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -1136,36 +1032,6 @@ body.drawer-open {
   color: var(--muted);
 }
 
-.dchips {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.dchip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 11px;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 700;
-}
-.dchip--done {
-  background: var(--success-50);
-  color: var(--success);
-}
-.dchip__label {
-  font-weight: 600;
-  opacity: 0.8;
-}
-.dchip--missing {
-  border: 1px dashed var(--muted);
-  color: var(--muted);
-}
-
 /* ───────── the phone's screens (FD-85): bottom bar, More, phone Settings, banners ─────────
    The bar's own look. Where it sits relative to the page, the toasts and the sidebar is the layout under the bar's
    media query, further down. */
@@ -1222,9 +1088,9 @@ body.drawer-open {
   position: absolute;
   top: -7px;
   left: calc(100% - 9px);
-  border-color: transparent;
-  background: var(--danger);
-  color: var(--on-accent);
+  border-color: var(--danger);
+  background: var(--danger-50);
+  color: var(--danger);
 }
 /* The assistant: a 56px accent circle raised out of the bar, its label under it. */
 .bottom-bar__item--centre {
@@ -1486,9 +1352,17 @@ body.drawer-open {
   .shell--bar .page {
     padding-bottom: calc(64px + 24px + env(safe-area-inset-bottom));
   }
-  /* The inbox is as tall as the window under the top bar, so it gives the bar its height back. */
+  /* The inbox is as tall as the window under the top bar (and its 1px border), so it gives the bar its height back. */
   .shell--bar .inbox {
-    height: calc(100dvh - var(--topbar-h) - env(safe-area-inset-top) - 64px - env(safe-area-inset-bottom));
+    height: calc(100dvh - var(--topbar-h) - 1px - env(safe-area-inset-top) - 64px - env(safe-area-inset-bottom));
+  }
+  /* Controls reach a 44px tap target on a phone (the page's own buttons were 42). */
+  .btn,
+  .btn--small,
+  .chip,
+  .segmented button,
+  .toggle {
+    min-height: 44px;
   }
   /* The Knowledge header holds the assistant's tab row, 529px wide: it shrinks to the phone and the row scrolls inside itself. */
   .kn-head__side {
@@ -1497,6 +1371,10 @@ body.drawer-open {
   }
   /* Bottom-fixed elements sit above the bar: the toast, and staff's add button (and over the toast when both show). */
   .shell--bar .toast {
+    bottom: calc(64px + 16px + env(safe-area-inset-bottom));
+  }
+  /* The calls toast is portaled to <body>, outside .shell--bar, so the rule above cannot reach it. */
+  body:has(.shell--bar) .calls-toast {
     bottom: calc(64px + 16px + env(safe-area-inset-bottom));
   }
   .shell--bar .fab {
@@ -1512,9 +1390,6 @@ body.drawer-open {
 @media (min-width: 1024px) {
   :root {
     --sidebar-w: 232px;
-  }
-  .phone-only {
-    display: none !important;
   }
   .desk-only {
     display: inline;

@@ -374,6 +374,12 @@
   color: var(--muted);
   cursor: pointer;
 }
+@media (max-width: 767.98px) {
+  .vis-remove {
+    width: 44px;
+    height: 44px;
+  }
+}
 .vis-remove:hover:not(:disabled) {
   background: var(--danger-50);
   color: var(--danger);

@@ -58,7 +58,8 @@ export function Avatar({ name, size = 40, tone = 'navy' }: {
     width: size,
     height: size,
     fontSize: size * (isPhone ? 0.27 : 0.38),
-    background: tone === 'gold' ? 'var(--warning)' : tone === 'teal' ? 'var(--accent-2)' : 'var(--accent)',
+    // The gold tone is a tint with its own letter: white on --warning is 2.2:1 in the dark theme.
+    ...(tone === 'gold' ? { background: 'var(--warning-50)', color: 'var(--warning)' } : { background: tone === 'teal' ? 'var(--accent-2)' : 'var(--accent)' }),
   };
   return (
     <span className="avatar" style={style} aria-hidden>
@@ -214,16 +215,18 @@ export function StatTile({ value, label, tone = 'navy' }: { value: ReactNode; la
  * Settings-style row: tinted icon square, bold title, muted subline, and a pill or small button on the right.
  * `children` open up under the row inside the same card.
  */
-export function SettingRow({ icon: Icon, tone = 'navy', title, sub, right, children }: {
+export function SettingRow({ icon: Icon, tone = 'navy', title, sub, right, children, className }: {
   icon: LucideIcon;
   tone?: 'navy' | 'gold' | 'green' | 'teal' | 'orange' | 'muted';
   title: ReactNode;
   sub?: ReactNode;
   right?: ReactNode;
   children?: ReactNode;
+  /** A feature's own class on the row, for rules that reach its head and right side (the demo card's phone layout). */
+  className?: string;
 }) {
   return (
-    <section className="setting-row">
+    <section className={className ? `setting-row ${className}` : 'setting-row'}>
       <div className="setting-row__head">
         <span className={`icon-square icon-square--${tone}`} aria-hidden>
           <Icon size={18} />

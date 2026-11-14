@@ -50,7 +50,7 @@ function Row({ call, selected }: { call: CallListItem; selected: boolean }) {
             <strong className="calls-row__name">{callName(call)}</strong>
             <span className="calls-dir">{m.tag}</span>
           </span>
-          <span className="calls-row__summary">{call.summary}</span>
+          <span className="calls-row__summary" title={call.summary}>{call.summary}</span>
           <span className="calls-row__meta calls-row__meta--full">
             {m.handler}
             {m.duration ? ` · ${m.duration}` : ''}

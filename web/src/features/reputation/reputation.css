@@ -120,8 +120,9 @@
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  background: var(--muted);
-  color: var(--on-accent);
+  /* A tint with its own colour as the letter, so the badge holds 4.5:1 in both themes (a white letter on the lighter dark fills did not). */
+  background: var(--surface-2);
+  color: var(--muted);
   font-family: var(--font-display);
   font-size: 0.9rem;
   font-weight: 800;
@@ -133,19 +134,24 @@
   font-size: 0.7rem;
 }
 .repu-plat--google {
-  background: var(--success);
+  background: var(--success-50);
+  color: var(--success);
 }
 .repu-plat--facebook {
-  background: var(--accent);
+  background: var(--accent-50);
+  color: var(--accent-text);
 }
 .repu-plat--yelp {
-  background: var(--danger);
+  background: var(--danger-50);
+  color: var(--danger);
 }
 .repu-plat--zocdoc {
-  background: var(--warning);
+  background: var(--warning-50);
+  color: var(--warning);
 }
 .repu-plat--healthgrades {
-  background: var(--accent-2);
+  background: var(--accent-2-50);
+  color: var(--accent-2-text);
 }
 .repu-hero .repu-plat {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--on-accent) 40%, transparent);
@@ -234,7 +240,7 @@
   white-space: nowrap;
 }
 .repu-stars__off {
-  color: var(--border);
+  color: var(--muted);
 }
 .repu-card__low {
   margin: 0;
@@ -732,7 +738,8 @@
 .repu-plat--vitals,
 .repu-plat--trustpilot,
 .repu-plat--nextdoor {
-  background: var(--muted);
+  background: var(--surface-2);
+  color: var(--muted);
 }
 
 @media (min-width: 768px) {
