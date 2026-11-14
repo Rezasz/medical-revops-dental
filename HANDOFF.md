@@ -5,7 +5,7 @@ next: FD-102's and FD-83's review verdicts (at most 1 and 2 rounds); FD-84 Part 
 tests: server 3055 | 3 todo · flows 20 · web 835 (full gate 101, 2026-11-14 05:03)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://revops-app-27f2e4-91-107-180-92.traefik.me
-updated: 2026-11-14 05:04 +04
+updated: 2026-11-14 05:51 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -28,12 +28,10 @@ user asks): archive, "Moved 2026-11-13 03:50". Spec-phase reports are in `.agent
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`: `report.md` and `progress.md` for the implement stage, `review.md` and `review-progress.md` for
 its review.
-- **Main is green: full gate 100 passed at 03:11** on `4fe791d`, FD-79's close, whose code tree main carries as
-  `01df5f0` (server 3022 passed | 3 todo in 391 files, tests 20, web 829 in 108; 6 min 54 s). FD-79, Reports live
-  operations, is merged (its history: the archive, "Moved 2026-11-14 03:12"); FD-78 before it. **Every M5 task is
-  merged:** FD-143's squash `aa0fb07` is M5's last merge. M5's and M6's plants gate is the plants run (from 21:34 at
-  `36c3874`), whose step 5 tops up at main's commit, `aa0fb07` or later, when its run ends. **The deploy files are on
-  main** (FD-140) and deployed (next bullet).
+- **Main is green: full gate 101 passed at 05:03** on `726f8d7`, FD-102's close, whose code tree main carries as
+  `cdd3c6a` (server 3055 | 3 todo in 400 files, flows 20, web 835 in 109; 7 min 2 s). FD-102, FD-79 and FD-78 are
+  merged (their histories: the archive). Every M5 task is merged; M5's and M6's plants gate is the plants run. The
+  deploy files are on main (FD-140) and deployed (next bullet).
 - **Deployed** (the user's go at 01:41; first deploy 01:48-01:49 of main `8b1b2d2`, pushed to `origin` with 393
   commits): the staff app https://revops-app-27f2e4-91-107-180-92.traefik.me and the hosted site
   https://revops-site-27f2e4-91-107-180-92.traefik.me (temporary traefik.me hosts; the user's real domain comes
@@ -49,58 +47,31 @@ its review.
   151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
   decide.
 - **In flight** (6 slots from 16:49, after two load-forced gate re-runs in an hour; at most 5 building agents, with a
-  load gate): FD-148 and FD-84 Part 2 (2 building, from 04:04 and 04:12), FD-83's re-review (from 04:08) and the M5
-  and M6 plants run (reviewing), and PM consult 63 (from 05:04, FD-80's brief): 5 of 6. Every agent's heavy runs take
-  the gate lock. The orchestrator runs no local tests while a gate holds the lock.
+  load gate): FD-83's fix round 2, FD-84 Part 3 and FD-80 Part 1 (3 building, from 05:50), and the M5 and M6 plants
+  run (reviewing): 4 of 6. FD-148 is APPROVED and waits for the plants run to close; FD-81 and FD-105 wait for
+  FD-83's squash. Every agent's heavy runs take the gate lock. The orchestrator runs no local tests while a gate
+  holds the lock.
   - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
-  - **FD-83** (M7, SEC; `task/fd-83` in `fd-83` from `50119b7`; `.agents/FD-83/brief.md`, PM consult 56): the
-    integrations screen, and every LLM key in FD-11's encrypted store. **Parts 1-4 done** (`8900f25`, `91c7bf9`,
-    `bf7cc88`, `bd2c455`; `report-part1.md` to `report-part4.md`; the parts' lines: archive, "Moved 2026-11-14
-    03:45", and "Moved 2026-11-14 02:38"); plants 1-10 and the two re-anchored committed, unrun. **SEC review from
-    03:26** (general-purpose · opus · high, fresh, at `bd2c455`, no review merge; `review-brief.md`, PM consult 60) →
-    `review.md`: the brief rule by rule, three probes, 106 committed plants through the runner in a throwaway
-    `fd83-plants` worktree, a static `find` check for the ~57 others on its files, and five of its own (p5 held out).
-    **CHANGES REQUIRED 03:59** (`review.md`): every rule holds, the three probes behave, 106 of 106 committed plants
-    caught, a static `find` check of 57 others (two stale, both main's known seven), its own p1-p4 caught; **B1: the
-    held-out p5 missed**, since no routes test catches a screen route that answers a stored key (the code is correct;
-    ready test `review-scratch/ready-p5.test.ts`). Minors: m1 (the voice title covers four of six cases; the other
-    two pinned or unrefusable), m2 (no test that a block set on the screen reaches the live client), m3 (Part 4's rig
-    log was overwritten by its restart; the probe's logs carry 0 keys). Checks: server 855 in 91, web 58, flows 20,
-    clock shift 486, cycles as main. **Fix round 1 done 04:07** (`25d8716`, test-only, `integrationsScreen.test.ts`
-    only; `report-fix-1.md`): `74a3259` B1's ready test; `25d8716` m2's title, red with the toggle route's reload
-    (`integrationsScreen.ts:255`) deleted, green restored; typecheck, server 137 in 22, clock shift 10. PM consult 61
-    agreed to m2's routing; m1 and m3 accepted. **Scoped re-review from 04:08** (the reviewer resumed): p5 and m2's
-    red re-run once as evidence, in a throwaway `fd83-plants` worktree → `review-fix-1.md`. At most two rounds. At
-    the close: merge main (FD-79's squash since `7fc1867`; five union files), the full gate, the squash; check
-    `demo/history/cli.ts:67` (FD-83's one line in FD-102's folder) at both merges. Never beside FD-85 or FD-87.
-  - **FD-84** (M7, std; `task/fd-84` in `fd-84` from `e041aa1`, main with FD-79's squash; `.agents/FD-84/brief.md`,
-    PM consult 60): the satisfaction survey after resolution, in three parts (a fourth if FD-102's and FD-83's
-    squashes come apart), each a fresh implementer · sonnet · high. **Part 1, the server, done 04:04 with questions**
-    (`b842975`, 3 commits, 22 files +1654/-1; `report-part1.md`; server 236 of 237, web 62, clock shift 29; every
-    plan title red first). Q1 blocks the gate: `gate/scan.test.ts`' reviewed list `WORKFLOW_AUTHOR_SENDERS` lacks
-    `survey/job.ts`, which sends as a workflow author (outside its list; proposed: Part 2's first commit). Q2: the
-    engine greets before the thanks on a thread the assistant never spoke on. Q3: a survey still sends on a thread
-    the patient reopened. Its gaps filled include a `client_ref` suffix after an `outside_window` block (the gate
-    replays a blocked decision per key). PM consult 61 ruled at 04:11 (`part2-notes.md`, which amends the brief): Q1
-    allowed, Part 2's item A; Q2 accepted (the greeting is FD-30's disclosure); Q3 a new skip, `reopened`, with no
-    gate call, Part 2's item B (`job.ts`' `sendOne`, red first); gaps 1-7 accepted; plan rows as `868eb4f`. Main
-    merged as `cb5f30f` (docs only; code tree unchanged). **Part 2 from 04:12** (implementer · sonnet · high, fresh,
-    at `cb5f30f`) → `report-part2.md`: items A and B, then the web (`SurveyCard`, `survey-model`, the Satisfaction
-    column). Part 1's items: migration 055, `contracts/survey.ts`, `server/src/survey/` (eligible, texts, settings,
-    job, responder, stats, routes), the job in `jobs.ts`' `APP_JOBS` (union), FD-79's satisfaction seam in
-    `reports/routes.ts`, the audit action with its label, the access lines. Part 2, the web (`SurveyCard`,
-    `survey-model`, FD-79's Satisfaction column), at Part 1's hand-back with no consult. Part 3, the joins, at the
-    first of FD-102's and FD-83's squashes after Part 2: H, the history's `survey` part (after FD-102's); J, the
-    responder's line in `services.ts` and the Settings card line (after FD-83's); then the shots on ports 3984, 4984
-    and 5984. Until those squashes FD-84 never edits FD-83's `services.ts`, `db/settings.ts`,
-    `server/test/helpers.ts` or `settings/index.tsx`, nor FD-102's `demo/history/` or `history-rig.ts`. PM rulings
-    beyond the plan: a responder factory; settings in `settings` rows, off when unreadable; a cursor that never
-    surveys a thread resolved before the job's first tick; every gate block but `outside_window` skips; a 3-5 answer
-    resolves the thread again. Then one review (brief from a PM consult at the last part's hand-back), at most one
-    round.
-  - **FD-102** (M7, std) **done 05:03:** squashed as `cdd3c6a` at full gate 101 (726f8d7, 04:56-05:03: server 3055 |
-    3 todo in 400 files, flows 20, web 835 in 109; main's tree equals the gated one). Review B1 closed by `16a7bbd`
-    (PM consult 62); worktree removed. FD-80 and FD-84's history join (H) are unblocked.
+  - **FD-83** (M7, SEC; `task/fd-83` in `fd-83`; `.agents/FD-83/brief.md`, PM consult 56): the integrations screen
+    and the LLM keys in the store. Parts 1-4, review (CHANGES REQUIRED: B1, a missed plant), fix round 1 (`25d8716`)
+    and its re-review APPROVED 05:13 (history: the archive, "Moved 2026-11-14 05:51"). Main merged as `d6d1dea`.
+    Close gate 102: run 1 failed FD-70's scan on a doc comment (fixed `3b3cb99`, comment only); run 2 (05:31-05:37)
+    passed all 3095 | 3 todo but exited 1 on an unhandled `ECONNRESET` from `demo/history/run.test.ts`, reproduced
+    alone twice: `connectors/client.ts`' `live()` starts a connect for a caller already aborted and nothing handles
+    its rejection, a crash risk in production. **Fix round 2 from 05:50** (gp · opus · high, fresh; `fix-2-brief.md`
+    → `report-fix-2.md`; round 2 of 2), then the reviewer resumed for a scoped re-review, then gate 102 again
+    (`close-gate.sh`), the squash from `squash-msg-draft.txt` (fill <GATE>, and name fix round 2 and `3b3cb99`), then
+    `fd-81` and `fd-105` cut from main and both Part 1s.
+  - **FD-84** (M7, std; `task/fd-84` in `fd-84`; `.agents/FD-84/brief.md` and `part2-notes.md`, PM consults 60 and
+    61): the satisfaction survey. **Part 1** (the server) done 04:04, its Q1-Q3 ruled by consult 61; **Part 2** (the
+    scan entry, the `reopened` skip, the web) done 05:44 (`a4939de`; history: the archive). Main merged as `46614a9`
+    (FD-102's squash). **Part 3 from 05:50** (implementer · sonnet · high): H only, the history's `survey` part →
+    `report-part3.md`. **Part 4** at FD-83's squash: J (`services.ts`' responder line and the Settings card line,
+    with › "the wired responders end with the survey's") and S (shots on 3984/4984/5984). Then one review (brief from
+    a PM consult at the last part), at most one round.
+  - **FD-80** (M7, std; `task/fd-80` in `fd-80` from `ec353c9`; `.agents/FD-80/brief.md`, PM consult 63): KPIs, three
+    parts. **Part 1 from 05:50** (implementer · sonnet · high: the KPI frame, front desk, patients) →
+    `report-part1.md`. Part 2 at its hand-back; Part 3 (web, shots on 3980-5980) after FD-84's squash.
   - **FD-148** (chore, std; `task/fd-148` in `fd-148` from `5c7ea25`; `.agents/FD-148/brief.md`, PM consult 61): four
     review minors, each red first, one commit each: FD-142's m1 (the unhyphenated and plural money-back guarantees,
     one line in `detect.ts`), FD-65's m2 (no duration on a call nobody answered), FD-65's m1 (the Spanish booked
@@ -108,6 +79,12 @@ its review.
     (implementer · sonnet · high, fresh) → `report.md`. Then one review (reviewer · sonnet · high,
     `F/review-brief.md`, no consult unless asked), at most one round. **Its close waits for the plants run's
     hand-back** (PM consult 61): it edits `detect.ts`, which 44 plants name, and the booking plants' test.
+    **Implement done 05:06** (`3f9fb62`, 4 commits on `5c7ea25`, 6 files +73/-2; `report.md`; each title red first;
+    server 675 | 3 todo in 61, web 62, clock shift 108). **Review from 05:07** (reviewer · sonnet · high; no review
+    merge, main changed none of its files) → `review.md`. **Review APPROVED 05:24** (`review.md`): 4 of 4 titles;
+    plants 3 of 3 caught (p3 held out); server 675 | 3 todo, web 62, flows 20, clock shift 108; m2 (the literal
+    `hold:` key) accepted; m1 to Follow-ups. **Its close waits for the plants run's hand-back** (merge main, full
+    gate, squash).
   - **The M5 and M6 plants run** (reviewer · sonnet · high, fresh; `.agents/M5/plants-run-brief.md`, PM consult 56)
     from 21:34 at `36c3874`: every committed plant (574 in 27 files) run on main in its own worktree `m5-plants`, in
     chunks of at most 8 under the lock with 20 s between holds; about 3 to 4 h → `.agents/M5/plants-report.md`.
@@ -125,9 +102,11 @@ its review.
     FD-148's brief and review brief, FD-84's `part2-notes.md`, FD-81's and FD-105's briefs; plan rows 1-14 as
     `868eb4f` and `509cf04`; its decisions-log line is in. Consult 60 closed 03:41 (`consult-60.md`). **PM consult
     62** (gp · opus · max, 04:29-04:40) closed: `consult-62.md`; B1 (a); m1 to FD-87, m3 to FD-85, m2 and m4
-    accepted; FD-89 checks no history request stays open; a part that newly imports a module runs its tests. **Next,
-    PM consult 63:** at the plants run's hand-back, or for FD-80's brief at FD-102's squash.
-  - Watchdog (restarted 00:27 after its 5-hour cap; cap again at about 05:27): `bash .agents/watchdog.sh` wakes on a
+    accepted; FD-89 checks no history request stays open; a part that newly imports a module runs its tests. PM
+    consult 63 (05:04-05:50) closed: `consult-63.md`, FD-80's brief, plan rows 1-11 to paste. **Next, PM consult 64**
+    at the first of: the plants run's hand-back; FD-84's last part; FD-81's or FD-105's Part 2; FD-80 Part 3 or a
+    question; a conflicting finding.
+  - Watchdog (restarted 05:27 after its 5-hour cap; cap again at about 10:27): `bash .agents/watchdog.sh` wakes on a
     45-minute stall of a task in `.agents/watch.list`; edit it as tasks move.
   - When main moves under a task: merge main in, and apply consult 10's diff-stat rule (§ 1). If main's lockfile
     changed since a branch's base, the branch runs `pnpm --dir <W> install --frozen-lockfile --offline` under the
@@ -300,7 +279,7 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-78 | Demo history generator: conversations, calls, workflows | done | 2026-11-13 18:46 | 2026-11-14 00:09 |
 | FD-102 | Demo history for Growth: website, ads, reputation, content | done | 2026-11-14 00:27 | 2026-11-14 05:03 |
 | FD-79 | Reports: live operations | done | 2026-11-14 00:11 | 2026-11-14 03:11 |
-| FD-80 | Reports: roadmap KPIs | todo | | |
+| FD-80 | Reports: roadmap KPIs | active | 2026-11-14 05:50 | |
 | FD-81 | Setup checklist | todo | | |
 | FD-82 | Help centre | todo | | |
 | FD-83 | Integrations screen; LLM keys in the store | active | 2026-11-14 00:11 | |
@@ -338,6 +317,10 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   "Private follow-up open" reads as a state on a resolved item: "View private follow-up") to FD-85, else FD-86; m2
   and m4 need nothing. FD-89: after a history run no `web_requests` row is open (one `run.test.ts` assertion, red
   first).
+- FD-148's review m1 (for the PM to route): `detect.ts`' outbound guarantee check cancels a hit only on a question
+  word or negation in the three words before it, so "Is there a money back guarantee?" reads as a guarantee (the
+  hyphenated form did already, before FD-148). Nothing in the repo sends such a sentence; the fix is the detector's
+  question list.
 
 ## Needs you
 - [ ] 2026-11-13 · The model, decided by consultant consult 5: keep `google/gemini-3.1-flash-lite` on DeepInfra.
@@ -399,28 +382,3 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   the 24 h share) and writes no booking: booked ad leads ride FD-78's assistant SMS bookings, `routesOf` unchanged.
   Ad leads come from lead-form spend, 30 % book, and leads follow the supply. Leads that do not book get a follow-up
   run exited `replied`. Plan rows 1-12 committed as `74dc785`.
-- 2026-11-14 01:42 · The user answered the last two Needs-you items: "use a temp url for it , also ok for push and
-  deply and test". So the first deploy uses a Dokploy-generated host (no custom domain yet; a browser warning is
-  accepted if the host gets no trusted certificate), main is pushed to `origin`, deployed to Dokploy2 and tested
-  there. The orchestrator does it in-session (agents never read `.env` or `.env.deploy`), touching only this
-  project's Dokploy project and containers.
-- 2026-11-14 02:58 · PM consult 59 (`.agents/PM/consult-59.md`): FD-102 Part 3 notes (02:28): run test on the growth
-  rig, no speed-to-lead run (ruling 13 corrected), one person per number. FD-79 review brief (02:32): B0, the reports
-  page loads lazily (recharts was +38 % gzip per first load); review minors: m1 to the open round, m3 (dark
-  after-hours bars) to FD-80, m4 to FD-86. FD-83 Part 4 notes (02:36, addendum 02:45): the Check answers an error
-  class only, a tool block survives a re-sync, mock_voice exempt. Plan rows 1-18 (53175a2) and 19-21.
-- 2026-11-14 04:40 · PM consult 62 (`.agents/PM/consult-62.md`): FD-102 B1 (FD-69's web-request scan fails on the
-  history's form replay) closed by the orchestrator's test-only commit: `demo/history` joins the scan's callers, with
-  comments and a renamed title, no fix round. Its requests are answered in their day's transaction, hours old, and no
-  live sender names one. m1 to FD-87, m3 ("View private follow-up") to FD-85, m2 and m4 accepted; FD-89 checks that
-  no history request stays open. Plan rows 1-3 after the commit.
-- 2026-11-14 04:27 · PM consult 61 (`.agents/PM/consult-61.md`): FD-102 review brief (no review merge, p3 held out);
-  FD-148, the chore of four minors, building since 04:06, closing after the plants run; FD-83 round 1 routing agreed;
-  FD-84 Q1 survey job joins the scan's list, Q2 greeting kept (disclosure), Q3 reopened threads skipped
-  (part2-notes.md); FD-81 and FD-105 briefs ready for FD-83's squash (real anchors; the runner gets its engine from
-  compare.ts, the fingerprint carries the model); plan rows 6-14 to paste.
-- 2026-11-14 03:41 · PM consult 60 (`.agents/PM/consult-60.md`): FD-84 brief (03:18) at e041aa1, Part 1 dispatched
-  03:23: its history part waits for FD-102's squash, its responder and Settings lines for FD-83's; a 3-5 survey
-  answer re-resolves the thread; FD-80's KPI route gets its own module. FD-83 SEC review brief (03:24): at bd2c455,
-  no review merge, 106 committed plants + 5 own. FD-102 Part 4: the staff test allows the notice read by path prefix,
-  its count pinned; September's $1,074 per booked patient is upstream and on no screen (FD-80 note). Plan rows 1-15.
