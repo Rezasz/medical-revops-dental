@@ -153,6 +153,16 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-14 07:29 (from HANDOFF: FD-83's close line, and full gate 101's line)
+  - **FD-83** (M7, SEC) **done 07:00:** squashed as `e3482c7` at full gate 102 (`d9badd7`, 06:50-06:57: server 3096 |
+    3 todo in 407, flows 20, web 847 in 111; main's tree equals the gated one). Fix round 2's fresh re-review
+    APPROVED 06:59 (10 min, against 66 for the resumed one); worktree removed. FD-81 and FD-105 merge main at their
+    Part 2.
+- **Main is green: full gate 101 passed at 05:03** on `726f8d7`, FD-102's close, whose code tree main carries as
+  `cdd3c6a` (server 3055 | 3 todo in 400 files, flows 20, web 835 in 109; 7 min 2 s). FD-102, FD-79 and FD-78 are
+  merged (their histories: the archive). Every M5 task is merged; M5's and M6's plants gate is the plants run. The
+  deploy files are on main (FD-140) and deployed (next bullet).
+
 ## Moved 2026-11-14 05:51 (from HANDOFF: FD-83's and FD-84's history to 05:50, full gate 100's line, and FD-102's close)
 - **Main is green: full gate 100 passed at 03:11** on `4fe791d`, FD-79's close, whose code tree main carries as
   `01df5f0` (server 3022 passed | 3 todo in 391 files, tests 20, web 829 in 108; 6 min 54 s). FD-79, Reports live
