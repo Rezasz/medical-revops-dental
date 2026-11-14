@@ -5,7 +5,7 @@ next: FD-102's and FD-83's review verdicts (at most 1 and 2 rounds); FD-84 Part 
 tests: server 3251 | 3 todo · flows 20 · web 1020 (full gate 112, 2026-11-14 16:34)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://revops-app-27f2e4-91-107-180-92.traefik.me
-updated: 2026-11-14 16:48 +04
+updated: 2026-11-14 17:09 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -359,7 +359,7 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   `mocks`; m5 the bottom bar badge edge's 5-6 level differences called noise by size and crops. After M7.
 
 ## Needs you
-- [ ] 2026-11-14 · FD-89 round 1's unwatched reds: the harness's classifier denied two of the hand edits that show a
+- [x] 2026-11-14 · FD-89 round 1's unwatched reds: the harness's classifier denied two of the hand edits that show a
   new test failing (dropping `complaint` from the survey matcher; a settings write inside the model comparison), and
   the agent did not try three more of the kind (the suite runner, the call-greeting log, the voice webhook
   signature). Four tests are green but were never seen failing in this round; Part A's own logs saw two of them fail.
@@ -471,3 +471,6 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   (FD-89's squash), not at FD-88's: FD-89 is in flight, and the resume note and the Tasks table must stay live until
   then (the global rules keep the front matter and the Tasks table in any case). Closed material moves to
   `docs/handoff-archive.md` at that fold.
+- 2026-11-14 17:09 · The user ("Allow and then push"): FD-89 round 1's five denied or untried hand-edit reds are
+  allowed, taken by FD-89's last part (a reviewer stage) in its throwaway worktree P, each edit restored; then main
+  is pushed to origin. A push only, not a deploy.
