@@ -1,11 +1,11 @@
 ---
-status: paused
+status: active
 phase: M7 · Finish — every plan task merged (FD-89 last, 2026-11-14 17:39)
-next: the user's decisions — deploy main to the live demo, a real domain, a minors batch or stop at M7
+next: FD-150 · the minors batch; the domain switch to medrev.qualibot.pro once its DNS points at Dokploy2
 tests: server 3256 | 3 todo · flows 20 · web 1020 (full gate 113, 2026-11-14 17:38)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://revops-app-27f2e4-91-107-180-92.traefik.me
-updated: 2026-11-14 17:40 +04
+updated: 2026-11-14 17:48 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -23,14 +23,18 @@ file's history: `docs/handoff-archive.md`.
 Prima's live app. Push to `origin` and deploy only on the user's go.**
 
 ## Current state
+- **In flight (17:48):** PM consult 76 (gp · opus · max) writing the minors batch's briefs
+  (`.agents/PM/consult-76-brief.md`; tasks from FD-150, at most 4 implementers, then one review, gp · opus · high).
+  Next: 1. at the PM's briefs, dispatch the tasks; 2. the domain switch once medrev.qualibot.pro points at
+  91.107.180.92 (and the site's name is given).
 - Every task of the plan is merged; FD-89, the final whole-branch security review, was last (`52ecc0f`, approved with
   no blocker open, full gate 113). M7 is finished. Main is pushed to `origin` through FD-89's squash and this file's
   fold (2026-11-14, on the user's "Allow and then push").
 - The app is deployed on Dokploy2 (project `medical-revops`, compose `medical-revops-hrltqo`, auto-deploy off) on
   temporary traefik.me hosts: the staff app (`live:` above) and the hosted site,
-  https://revops-site-27f2e4-91-107-180-92.traefik.me. The live demo runs main `8b1b2d2`, deployed 2026-11-14 01:48:
-  without the work merged since, and still with the weekend-start history bug that FD-87 fixed on main. Each later
-  deploy waits for the user's go.
+  https://revops-site-27f2e4-91-107-180-92.traefik.me. The live demo runs main `ebaa2f4` (M7's close), deployed
+  2026-11-14 17:47-17:48 (deployment `zDK8iDh9iyX4zuuJ4NMVX`, done; both containers healthy; `/api/health` 200, the
+  new KPIs and reset routes 401, the site 200). Each later deploy waits for the user's go.
 - Sign-in: owner `owner`, its password in Dokploy's Environment tab and the git-ignored `.env.prod` (mode 600, which
   also holds a copy of `SETTINGS_KEY`).
 - Both hosts serve Traefik's self-signed certificate (traefik.me is not on the Public Suffix List): a desktop browser
@@ -85,12 +89,12 @@ holds its review history and gate).
    registration for SMS before any real patient; FD-89's before-real-patients list and the open follow-ups below.
 
 ## Needs you
-- [ ] 2026-11-14 · Deploy main to the live demo (recommendation: yes). The demo runs `8b1b2d2` from 01:48; main has
+- [x] 2026-11-14 · Deploy main to the live demo (recommendation: yes). The demo runs `8b1b2d2` from 01:48; main has
   FD-80 to FD-89 since, and FD-87's weekend-start history fix. Auto-deploy is off, so a push alone deploys nothing.
-- [ ] 2026-11-14 · After M7: one batch of the reviews' minors (FD-89's m1-m23, the 390 px tap targets, the slow test
+- [x] 2026-11-14 · After M7: one batch of the reviews' minors (FD-89's m1-m23, the 390 px tap targets, the slow test
   titles, the dead `Agent.last_assigned_at`), or stop at M7 and leave them listed (recommendation: one batch,
   test-only and small fixes, under one review).
-- [ ] 2026-11-14 · A real domain for the app (recommendation: when you want one; nothing blocks the demo). The
+- [x] 2026-11-14 · A real domain for the app (recommendation: when you want one; nothing blocks the demo). The
   deployment runs on temporary traefik.me hosts with a self-signed certificate; a real domain adds a trusted
   certificate, the service worker, the installable app and push, and lets IndexNow go out. Give two names (the staff
   app and the site, normally `site.` under it) and the DNS access.
@@ -315,6 +319,7 @@ The open ones. Closed items are in `docs/handoff-archive.md`, whose "Open in thi
 | FD-88 | README, HANDOFF, ARCHITECTURE, deploy files for app + mocks | done | 2026-11-14 12:51 | 2026-11-14 16:34 |
 | FD-89 | Final whole-branch security review | done | 2026-11-14 14:10 | 2026-11-14 17:39 |
 | FD-149 | The plants run's close: the seven stale plants renewed, a plants-file check, and the photo-consent ready test | done | 2026-11-14 12:51 | 2026-11-14 13:01 |
+| FD-150 | Minors batch after M7 (FD-89's lists, FD-86's tap targets) | active | 2026-11-14 17:49 | |
 
 ## Last commit
 `52ecc0f` fix: never survey after an emergency or a complaint, and close the final review's test gaps (FD-89's
@@ -401,3 +406,11 @@ table and the decisions log carry over from the previous HANDOFF; closed materia
 - 2026-11-14 17:40 · M7 closed: FD-89 squashed as `52ecc0f` at full gate 113 (server 3256 | 3 todo in 433, flows 20,
   web 1020 in 145), approved by its last part with no blocker open. FD-88's final HANDOFF folded in; the previous
   Resume here, Follow-ups and Needs you moved to the archive.
+- 2026-11-14 17:46 · The user: "medrev.qualibot.pro is pointed to the dokploy server", "for 2 do the minor edits",
+  "also deploy". So: deploy main to Dokploy2 now; the minors batch runs; the staff app moves to medrev.qualibot.pro.
+  At 17:46 public DNS (Cloudflare, Google) gives medrev.qualibot.pro A 91.107.179.61, while Dokploy2 is 91.107.180.92
+  (seconddokploy.vyxlo.com); .179.61 serves neither host, so the record must change before the domain switch. The
+  site needs a second name too (proposed site.medrev.qualibot.pro).
+- 2026-11-14 17:48 · Deployed main `ebaa2f4` to Dokploy2 on the user's "also deploy": compose.deploy at 17:47, done
+  17:48; containers healthy; health 200; routes new since `8b1b2d2` answer 401, not 404. The weekend-start history
+  fix is in the build; not exercised live (no history run on the live demo without the user's say).
