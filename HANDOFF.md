@@ -2,10 +2,10 @@
 status: active
 phase: FD · M7: FD-83's fix round 1; FD-102's review; FD-84 Part 1 builds; PM consult 61; deployed to Dokploy2 (temporary hosts); the plants run
 next: FD-102's and FD-83's review verdicts (at most 1 and 2 rounds); FD-84 Part 2 at Part 1's hand-back; the plants run's hand-back; a real domain when the user wants one
-tests: server 3181 | 3 todo · flows 20 · web 881 (full gate 106, 2026-11-14 11:36)
+tests: server 3193 | 3 todo · flows 20 · web 947 (full gate 107, 2026-11-14 11:54)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://revops-app-27f2e4-91-107-180-92.traefik.me
-updated: 2026-11-14 11:37 +04
+updated: 2026-11-14 11:56 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -28,12 +28,12 @@ user asks): archive, "Moved 2026-11-13 03:50". Spec-phase reports are in `.agent
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`: `report.md` and `progress.md` for the implement stage, `review.md` and `review-progress.md` for
 its review.
-- **Main is green: full gate 106 passed at 11:36** at FD-80's close (`7ccb92d`, whose code tree main's `c42ca0d`
-  equals: server 3181 | 3 todo in 427 files, flows 20, web 881 in 119; 7 min 29 s). FD-80 (gate 106), FD-81
-  (`3fb89a0`, gate 105), FD-105 (`dd49300`, gate 104), FD-84 (`db967c0`, gate 103), FD-83, FD-102, FD-79 and every M5
-  task are merged (their histories: the archive). M5's and M6's plants gate is the plants run's. **Branches still to
-  take main** (main now has FD-80's code past `89ae01b`): FD-82, FD-85 and FD-87 by a plain merge (each already holds
-  `89ae01b` and `7535c56`).
+- **Main is green: full gate 107 passed at 11:54** at FD-85's close (`8d43543`, whose code tree main's `f7e8948`
+  equals: server 3193 | 3 todo in 428 files, flows 20, web 947 in 135; 7 min 39 s). FD-85 (gate 107), FD-80
+  (`c42ca0d`, gate 106), FD-81 (`3fb89a0`, gate 105), FD-105 (`dd49300`, gate 104), FD-84 (`db967c0`, gate 103),
+  FD-83, FD-102, FD-79 and every M5 task are merged (their histories: the archive). M5's and M6's plants gate is the
+  plants run's. **Branches still to take main:** FD-82 at its close, by a plain merge that also adds `'/help':
+  'full'` and `'/help/:slug': 'full'` to `phone.ts` (PM consult 69); FD-87 took it as `966c6c6`.
 - **Deployed** (the user's go at 01:41; first deploy 01:48-01:49 of main `8b1b2d2`, pushed to `origin` with 393
   commits): the staff app https://revops-app-27f2e4-91-107-180-92.traefik.me and the hosted site
   https://revops-site-27f2e4-91-107-180-92.traefik.me (temporary traefik.me hosts; the user's real domain comes
@@ -48,38 +48,20 @@ its review.
 - **Real-model budgets** (FD-36; the user ratified 120 for Part A and 250 for Part B): Part A has 51 left and Part B
   151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
   decide.
-- **In flight** (7 slots from 06:25, at most 6 building; the load gate and the gate lock stay): FD-87 Part 3 (1
-  building), the M5 and M6 plants run and FD-85's review (from 11:34; reviewing), and PM consult 69 (FD-85's and
-  FD-82's review briefs, from 11:06): 4 of 7. Next: FD-87 Part 4 at FD-85's approval; FD-82's review at consult 69.
-  FD-148 is APPROVED and waits for the plants run. **Stacked branches** (on an approved tip that main then squashed)
-  take main by `.agents/stack-merge.sh`: a plain merge conflicts on the squash. Every agent's heavy runs take the
-  gate lock. The orchestrator runs no local tests while a gate holds the lock.
+- **In flight** (7 slots from 06:25, at most 6 building; the load gate and the gate lock stay): FD-82's review and
+  the M5 and M6 plants run (reviewing), PM consult 70 (FD-87 Part 3's remaining questions and Part 4's additions,
+  from 11:48): 3 of 7. Next: FD-87 Part 4 at consult 70's additions; FD-82's close at its verdict. FD-148 is APPROVED
+  and waits for the plants run. **Stacked branches** (on an approved tip that main then squashed) take main by
+  `.agents/stack-merge.sh`: a plain merge conflicts on the squash. Every agent's heavy runs take the gate lock. The
+  orchestrator runs no local tests while a gate holds the lock.
   - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
   - **FD-80** (M7, std) **done 11:37:** squashed as `c42ca0d` at full gate 106 (`7ccb92d`, 11:29-11:36: server 3181 |
     3 todo in 427, flows 20, web 881 in 119; main's tree equals the gated one). Minors: Follow-ups and PM consult
     68's rows (FD-86, FD-89). Worktree removed.
-  - **FD-85** (M7, std; `task/fd-85` in `fd-85` from main `e3482c7`; `.agents/FD-85/brief.md`, PM consult 64): mobile
-    polish, four parts. **Part 1 done 07:51** (`589936b`, `d890df8`, 5 files +581/-16; server 160 in 18;
-    `report-part1.md`; six gaps filled, for the review: one push per handoff, the urgent title for members, the
-    cursor set at start, `handoffTick` exported, the cursor's advance, a log line per tick). **Part 2 done 08:39**
-    (`ddbf2c9`, `df19520`, `50739cf`, 16 web files +987/-21; web 873 in 117, flows 20; `report-part2.md`; nine gaps
-    filled for the review, among them `subscribeInstall` and a 20 px flick minimum). **Part 3 built 09:20**
-    (`a9d13a0`, `db4055a`, `bee1852`, `c3a0d47`, 23 files +1204/-16; 47 new tests; flows 20; `report-part3.md`; seven
-    gaps filled for the review). One web test was red: decision 13's `sub` changes two entries `today/model.test.ts`
-    L287-288 pins. **Orchestrator's ruling 09:20:** the two-line test change is allowed, in its own commit; committed
-    09:22 as `eacfbd0`; the whole web suite 901 in 123, exit 0 (`report-part3.md`; the first hand-back is
-    `report-part3-first.md`). **Part 4 waits for FD-81's approval** (stacked) or squash; Part 4 waits for FD-81 and
-    FD-84 (squashed, or the last approved, stacked). Ports 3975-5975. **Part 4 from 09:33** on `d0c04fe` (FD-81's
-    close tip `89ae01b` merged in, with FD-84's and FD-105's squashes; typecheck green; the last part, with the full
-    server suite) → `report-part4.md`. After FD-81's squash main's code equals `89ae01b`, so both FD-82 and FD-85
-    take main by `stack-merge.sh ... 89ae01b task/fd-81`. **Part 4 done 10:58** (`c0ee316`, `f3f777d`, `5b7054e`, 18
-    files +440/-36; full server suite 3159 | 3 todo in 418, web 928 in 132, flows 20; 41 shots, console empty;
-    `phone-audit.md`; `report-part4.md`). The orchestrator allowed the `matchMedia` stub line in FD-84's
-    `SurveyCard.dom.test.tsx`. Main came in by `stack-merge.sh` as `ac5dff6` (MATCH, 58 own files); typecheck green.
-    **PM consult 69 from 11:06** writes `review-brief.md`. **Review from 11:34** (reviewer · sonnet · high, fresh;
-    `review-brief.md`, PM consult 69: `ac5dff6` against `7535c56`, no rig, 10 shots; plants in `handoffs.ts`, p3 held
-    out with a ready test if missed; gaps 1, 5, 6 accepted; whichever merge first joins FD-82's `/help` routes and
-    `phone.ts` adds their two lines) → `review.md`.
+  - **FD-85** (M7, std) **done 11:54:** squashed as `f7e8948` at full gate 107 (`8d43543`, 11:46-11:54: server 3193 |
+    3 todo in 428, flows 20, web 947 in 135; main's tree equals the gated one). The review's missed held-out p3
+    closed by its ready test `d0514f0`, test-only. Minors: Follow-ups. Worktree removed. Its `/help` phone lines go
+    in FD-82's close merge.
   - **FD-87** (M7, std; `.agents/FD-87/brief.md`, PM consult 64, 07:08): demo reset, four parts. Dispatches at
     FD-84's squash, or at its approval stacked on its tip; Parts 1 (the clear) and 2 (the pause, on
     `task/fd-87-pause` in `fd-87-pause`, merged into `task/fd-87` before Part 3) run at once if two building slots
@@ -94,7 +76,14 @@ its review.
     `report-part1.md`; `knowledge_fts` and its shadow tables kept; the opt-out delete runs inside the loop).
     `task/fd-87-pause` merged as `a4d2d3a` (worktree removed), main as `83b48c5` (audit lists keep both;
     `services.ts` keeps the survey import and Part 2's job imports) and `b827da1` (FD-81). **Part 3 from 09:45** →
-    `report-part3.md`; its first item adds FD-105's `test_comparisons` to `KEEP_TABLES`, red first.
+    `report-part3.md`; its first item adds FD-105's `test_comparisons` to `KEEP_TABLES`, red first. **Part 3 done
+    11:47** (`84b27a2`, `a22de92`, `64e9461`, `78572b5`, 15 files +1021/-20; server 575, web 35; clear 952 ms of 2 s,
+    reset 2.02 s of 60 s; `report-part3.md`). Orchestrator allowed `quiesce.test.ts` (the stand-in routes collide).
+    **PM consult 70 from 11:48** on the `visibility_sync` row, thin growth after a reset, the 16-28 s whole-reset
+    test and Part 4's additions. Part 4 starts at FD-85's squash. PM consult 69 ruled Part 3's items 1-3 (stand-ins
+    removed: accepted; the `visibility_sync` row stays in `run`; Part 4's rig counts the growth tables after a reset
+    and adds the syncs red first if thin). Main (FD-80, FD-85) merged as `966c6c6`, no conflict; typecheck green.
+    Part 4 at consult 70's `part4-additions.md`.
   - **FD-82** (M7, std; `.agents/FD-82/brief.md`, PM consult 64, 07:14): the help articles, three parts. **Part 1
     done 08:36** (`fa8be30`, `71f2dcf`, 16 files +815/-1; server 159 in 16, web 30 in 7; `report-part1.md`).
     Orchestrator 08:37: the scan title "no dangerouslySetInnerHTML under features/help" has no red (the permission
@@ -111,7 +100,11 @@ its review.
     `report-part3.md`. **Part 3 done 11:13** (`e68025f`, `3c8c887`, `945cb80`, 11 files +1027; full server suite 3152
     | 3 todo in 418, web 893, flows 20; 20 shots, console clean; `report-part3.md`; `/help` lines in `phone.ts` ride
     with FD-85). Main came in by `stack-merge.sh` as `b98f6a3` (MATCH, 48 own files); typecheck green. Review brief:
-    added to PM consult 69 at 11:21.
+    added to PM consult 69 at 11:21. Main (FD-80's squash) merged again as `4700936`, plain, no conflict; typecheck
+    green; consult 69 told. **Review from 11:48** (reviewer · sonnet · high, fresh, std; `review-brief.md`, PM
+    consult 69: `4700936` against `671e6ec`, 8 shots, p3 held out; B1 the `//host` refusal untested, to close like a
+    missed plant: the reviewer runs its ready test red in its plant worktree, the orchestrator lands it test-only,
+    with the `reports.md` KPIs section, docs-only, at close if no round opens) → `review.md`.
   - **FD-148** (chore, std; `task/fd-148` in `fd-148` from `5c7ea25`; `.agents/FD-148/brief.md`, PM consult 61): four
     review minors, each red first, one commit each: FD-142's m1 (the unhyphenated and plural money-back guarantees,
     one line in `detect.ts`), FD-65's m2 (no duration on a call nobody answered), FD-65's m1 (the Spanish booked
@@ -327,7 +320,7 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-103 | Hand-logged staff calls | done | 2026-11-13 13:19 | 2026-11-13 14:54 |
 | FD-104 | Patient lifecycle map | done | 2026-11-13 14:57 | 2026-11-13 16:06 |
 | FD-105 | Model comparison over a test suite | done | 2026-11-14 06:26 | 2026-11-14 09:13 |
-| FD-85 | Mobile polish: bottom bar, sheets, More, quick actions | review | 2026-11-14 07:03 | |
+| FD-85 | Mobile polish: bottom bar, sheets, More, quick actions | done | 2026-11-14 07:03 | 2026-11-14 11:54 |
 | FD-86 | Dark-mode audit and visual QA | todo | | |
 | FD-87 | Demo reset | active | 2026-11-14 08:52 | |
 | FD-88 | README, HANDOFF, ARCHITECTURE, deploy files for app + mocks | todo | | |
@@ -361,13 +354,18 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   word or negation in the three words before it, so "Is there a money back guarantee?" reads as a guarantee (the
   hyphenated form did already, before FD-148). Nothing in the repo sends such a sentence; the fix is the detector's
   question list.
-- Help articles (FD-82 Part 2, 10:11): `web/src/features/help/articles/reports.md` describes only Live operations; at
-  FD-80's and FD-82's squashes, whichever is second adds a short KPIs-tab section (its five groups, admins only),
-  with `articles.test.ts` green. No ring-time setting exists; if one is ever built, `phone-line.md` gains it.
+- Help articles (FD-82 Part 2, 10:11): `web/src/features/help/articles/reports.md` describes only Live operations;
+  FD-80 squashed first (`c42ca0d`, 11:36), so FD-82's close (or its fix round) adds a short KPIs-tab section (its
+  five groups, admins only), with `articles.test.ts` green. No ring-time setting exists; if one is ever built,
+  `phone-line.md` gains it.
 - KPIs (FD-80's review, 11:27): m1 `web/src/lib/usePolling.ts` keeps a late answer for an earlier range, so after 90d
   then 30d the KPIs tab can show a spinner until the next tick; discard an answer whose load is no longer current
   (FD-79's Live tab shares the hook; probe `.agents/FD-80/review-scratch/ready-m1.dom.test.tsx`), for FD-89. m2 the
   cards' count-up replays on each range change (plan: on first load), for FD-86.
+- Mobile (FD-85's review, 11:45): m1 `web/src/app/Shell.tsx` L68 `open = opened && !wide` ignores the phone query, so
+  a drawer opened at 768-1023 px leaves `<header>` and `<main>` inert when the window narrows below 768 px; `open =
+  opened && !wide && !phone`, for FD-86. m2 `ReviewCard.tsx` L287's "View private follow-up" (FD-102's m3) is held by
+  no test, for FD-89.
 
 ## Needs you
 - [ ] 2026-11-14 · FD-82's help articles: the setup-guide PDF the plan names is on your Mac, not on the build server,
@@ -485,3 +483,8 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   data-start check, p2 Sparkline's flat series, p3 held out: the KPIs run one after another, caught by the hang
   window); seam 2 (hero three outside the groups) accepted; seam 7 (ellipse dot) to FD-86; seam 8 (the funnel's "29
   days") to a fix round or FD-89, with three demo minors (plan rows 1-2); the plants run at 39 of 67.
+- 2026-11-14 11:55 · PM consult 69: FD-85 review brief (ac5dff6 vs 7535c56, no rig, 10 shots; p3 held out, the loop
+  on nowMs(), expected missed → test-only). FD-82 std; review brief (4700936 vs 671e6ec; p3 the scan's first red; B1:
+  //host has no test → test-only at close); FD-82 carries reports.md KPIs (fix round, else close). FD-87 Part 4
+  starts now on FD-85's ac5dff6; an FD-85 fix round touching App.tsx, settings/index.tsx or PhoneSettings.tsx waits
+  for it. /help phone lines: the first merge that joins FD-82 and FD-85 adds them.
