@@ -1,6 +1,6 @@
 # Lead Desk — build plan
 
-**Code:** LD · Spec: the build prompt (kept verbatim in `docs/spec.md`). Orchestrator: Opus, high.
+**Code:** LD · Spec: the build prompt (kept verbatim in `docs/archive/prima/spec.md`). Orchestrator: Opus, high.
 
 One Node service (Fastify) + one SQLite file + a React PWA served by the same process.
 
@@ -274,7 +274,7 @@ won/lost lead; first outbound sets contacted once; logger spy sees nothing for d
 
 Files: `web/src/styles.css`, `web/src/ui/**` (visuals and additive props only — no export or prop removed or
 renamed), `web/src/app/Shell.tsx`, `web/src/features/{login,leads,agents,playbooks,settings,my-leads}/**` (not
-`reports`, which LD-13 owns). Brings the screens to `docs/design.md` (from the client's training guide). No
+`reports`, which LD-13 owns). Brings the screens to `docs/archive/prima/design.md` (from the client's training guide). No
 behaviour, route or API change. Acceptance: web typecheck, tests, build; screenshots of each screen at 390 px.
 
 ## LD-10 — Wire-up and smoke test

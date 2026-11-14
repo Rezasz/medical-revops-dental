@@ -1,7 +1,7 @@
 # Lead Desk — visual design
 
 Taken from the client's "Prima Luxury — Lead Desk training guide" (October 2026 draft), for visual design only.
-The guide's wording, flows and figures are not requirements; `docs/spec.md` is. Page renders for agents to look at
+The guide's wording, flows and figures are not requirements; `docs/archive/prima/spec.md` is. Page renders for agents to look at
 are in `.agents/design-ref/hi-NN.png` (gitignored, not committed).
 
 ## Brand assets

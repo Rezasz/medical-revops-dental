@@ -77,7 +77,7 @@ export const envSchema = z
     }),
     /** `mocks` creates a connector for each mock at boot (once per role), from MOCKS_URL and the mock tokens; `none` creates none. */
     SEED_CONNECTORS: blankIsUnset(z.enum(['none', 'mocks']).default('none')),
-    /** where the app reaches the mocks process, e.g. http://127.0.0.1:4100 (not localhost: see .env.example); required when SEED_CONNECTORS=mocks */
+    /** where the app reaches the mocks process, e.g. http://127.0.0.1:4100; required when SEED_CONNECTORS=mocks */
     MOCKS_URL: optional.pipe(httpUrl.optional()),
     /** FD-82: the patient simulator's browser-reachable address (the mocks' /sim page), for the Help page's "Chat as a patient"; served only in fictional mode */
     SIMULATOR_URL: optional.pipe(httpUrl.optional()),

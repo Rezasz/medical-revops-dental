@@ -174,14 +174,66 @@ function networksOf(block: string[]): string[] {
   return lines.filter((l) => indentOf(l) === top).map((l) => l.trim().replace(/^-\s*/, '').replace(/:.*$/, '')).sort();
 }
 
+// --- the README as text ---------------------------------------------------------------------------------------------
+
+/**
+ * The README's env table: the rows of the one table under its "## Environment" heading. A row's first cell lists the
+ * keys it covers, each in backticks. `tables` counts the tables in the section, so a second one cannot hide a key.
+ */
+function readmeEnvTable(text: string): { keys: string[]; tables: number } {
+  const lines = text.split('\n');
+  const at = lines.findIndex((l) => /^## Environment\s*$/.test(l));
+  if (at < 0) return { keys: [], tables: 0 };
+  const next = lines.findIndex((l, i) => i > at && /^## /.test(l));
+  const section = lines.slice(at + 1, next < 0 ? undefined : next);
+  const keys: string[] = [];
+  let tables = 0;
+  let inTable = false;
+  for (const line of section) {
+    const row = line.startsWith('|');
+    if (row && !inTable) tables += 1;
+    inTable = row;
+    if (!row) continue;
+    const firstCell = line.split('|')[1] ?? '';
+    for (const m of firstCell.matchAll(/`([A-Z][A-Z0-9_]*)`/g)) keys.push(m[1]!);
+  }
+  return { keys, tables };
+}
+
+const missingFromTable = (readme: string, wanted: string[]): string[] => {
+  const listed = readmeEnvTable(readme).keys;
+  return wanted.filter((k) => !listed.includes(k));
+};
+
+/** Every `*.sqlite` file name a text mentions. */
+const sqliteNames = (text: string): string[] => [...new Set([...text.matchAll(/[A-Za-z0-9_-]+\.sqlite\b/g)].map((m) => m[0]))].sort();
+
+/** The text files under `dir`, apart from tests and migrations. */
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) return e.name === 'migrations' ? [] : sourceFiles(p);
+    return /\.test\.tsx?$/.test(e.name) ? [] : [p];
+  });
+}
+
 describe('the deploy files follow the env schemas', () => {
-  it('every app env key is in .env.example', () => {
+  it("every app env key is in .env.example and the README's table", () => {
     expect(appKeys.length).toBeGreaterThan(30);
     const listed = exampleKeys();
     expect(appKeys.filter((k) => !listed.includes(k))).toEqual([]);
+
+    const readme = read('README.md');
+    expect(readmeEnvTable(readme).tables, 'the README has one table under its Environment heading').toBe(1);
+    expect(missingFromTable(readme, appKeys), 'app keys missing from the README table').toEqual([]);
+    // Nothing in the table is a key no process or compose file reads.
+    const known = [...appKeys, ...mocksKeys, ...COMPOSE_KEYS];
+    expect(readmeEnvTable(readme).keys.filter((k) => !known.includes(k)), 'README table keys nothing reads').toEqual([]);
+    // The reader is sensitive: the same text without one key's mention gives that key.
+    expect(missingFromTable(readme.replaceAll('`SESSION_SECRET`', ''), appKeys)).toEqual(['SESSION_SECRET']);
   });
 
-  it("every mocks key is in .env.example and in the mocks service's environment", () => {
+  it("every mocks key is in .env.example, in the mocks service's environment, and in the README", () => {
     // Each module token read is a registered module's, and each is read by name, so the scan sees them all.
     expect(tokens.names.length, 'the scan finds the MCP mocks').toBeGreaterThan(3);
     expect(tokens.calls, 'every ctx.token call names its module literally').toBe(tokens.names.length);
@@ -196,6 +248,10 @@ describe('the deploy files follow the env schemas', () => {
       const env = environment(block);
       expect(mocksKeys.filter((k) => !env.has(k)), `${file}: mocks keys missing from the mocks' environment`).toEqual([]);
     }
+
+    const readme = read('README.md');
+    expect(missingFromTable(readme, mocksKeys), 'mocks keys missing from the README table').toEqual([]);
+    expect(missingFromTable(readme.replaceAll('`MOCK_DENTRIX_TOKEN`', ''), mocksKeys)).toEqual(['MOCK_DENTRIX_TOKEN']);
   });
 
   it('every .env.example key is read by the app or the mocks, apart from the three compose keys', () => {
@@ -395,5 +451,32 @@ describe('the deploy files follow the env schemas', () => {
       // Compose reads $NAME as ${NAME}, and title 5 reads only the braced form.
       expect(content.filter(({ line }) => /\$[A-Za-z_]/.test(line)).map(({ at }) => at), `${file}: unbraced interpolation`).toEqual([]);
     }
+  });
+
+  it("the database file name in the README is main.ts's", () => {
+    // main.ts opens the app's one database under DATA_DIR; the name stays lead-desk.sqlite so an existing data folder is found.
+    const names = [...read('server/src/main.ts').matchAll(/['"`]([A-Za-z0-9_-]+\.sqlite)['"`]/g)].map((m) => m[1]!);
+    expect(names, 'main.ts names exactly one database file').toHaveLength(1);
+    const name = names[0]!;
+    // The mocks' own disposable file is the only other name the README may give.
+    const problems = (readme: string): string[] => [
+      ...sqliteNames(readme).filter((n) => n !== 'mocks.sqlite' && n !== name).map((n) => `names ${n}`),
+      ...(readme.includes(`\`${name}\``) ? [] : [`never names ${name}`]),
+    ];
+    const readme = read('README.md');
+    expect(problems(readme)).toEqual([]);
+    // The check is sensitive: a README that calls the file something else, or never names it, is a problem.
+    expect(problems(readme.replaceAll(name, 'prima.sqlite'))).toEqual(['names prima.sqlite', `never names ${name}`]);
+    expect(problems(readme.replaceAll(name, ''))).toEqual([`never names ${name}`]);
+  });
+
+  it("no 'Lead Desk' or 'Prima' string in server/src outside tests and migrations", () => {
+    const pattern = /lead desk|\bprima\b/i;
+    const hits = sourceFiles(join(ROOT, 'server/src')).flatMap((file) =>
+      readFileSync(file, 'utf8')
+        .split('\n')
+        .flatMap((line, i) => (pattern.test(line) ? [`${file.slice(ROOT.length)}:${i + 1}`] : [])),
+    );
+    expect(hits).toEqual([]);
   });
 });

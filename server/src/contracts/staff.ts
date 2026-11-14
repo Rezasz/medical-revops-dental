@@ -1,5 +1,5 @@
-// Staff (spec §6.12): the practice's people, admins and staff. The table still says "agent" (its name from Lead Desk);
-// the API says staff. The owner (break-glass env admin) is never a staff member.
+// Staff (spec §6.12): the practice's people, admins and staff. The table still says "agent" (the table's name from the
+// retired leads core); the API says staff. The owner (break-glass env admin) is never a staff member.
 
 import type { IsoTime, StaffRole } from './common.js';
 
