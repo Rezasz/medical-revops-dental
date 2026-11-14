@@ -5,7 +5,7 @@ next: FD-102's and FD-83's review verdicts (at most 1 and 2 rounds); FD-84 Part 
 tests: server 3096 | 3 todo · flows 20 · web 847 (full gate 102, 2026-11-14 06:57)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://revops-app-27f2e4-91-107-180-92.traefik.me
-updated: 2026-11-14 07:29 +04
+updated: 2026-11-14 08:18 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -45,13 +45,13 @@ its review.
 - **Real-model budgets** (FD-36; the user ratified 120 for Part A and 250 for Part B): Part A has 51 left and Part B
   151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
   decide.
-- **In flight** (7 slots from 06:25, at most 6 building; the load gate and the gate lock stay): FD-80 Part 2, FD-81
-  Part 1's ruling fix, FD-82 Part 1, FD-84 Part 4, FD-85 Part 1 and FD-105 Part 2 (6 building), and the M5 and M6
-  plants run (reviewing): 7 of 7. The next consult triggers at the first review-ready hand-back (FD-84, FD-105),
-  FD-81 Part 2's, the plants run's, or a question. FD-148 is APPROVED and waits for the plants run. **Stacked
-  branches** (on an approved tip that main then squashed) take main by `.agents/stack-merge.sh`: a plain merge
-  conflicts on the squash. Every agent's heavy runs take the gate lock. The orchestrator runs no local tests while a
-  gate holds the lock.
+- **In flight** (7 slots from 06:25, at most 6 building; the load gate and the gate lock stay): FD-81 Part 2, FD-82
+  Part 1, FD-85 Part 2 and FD-105 Part 2 (4 building), the M5 and M6 plants run (reviewing), and FD-84's review (from
+  08:06): 6 of 7 (the seventh waits: FD-84's verdict starts FD-87 Part 1, then FD-80 Part 3). The next consult
+  triggers at the first review-ready hand-back (FD-84, FD-105), FD-81 Part 2's, the plants run's, or a question.
+  FD-148 is APPROVED and waits for the plants run. **Stacked branches** (on an approved tip that main then squashed)
+  take main by `.agents/stack-merge.sh`: a plain merge conflicts on the squash. Every agent's heavy runs take the
+  gate lock. The orchestrator runs no local tests while a gate holds the lock.
   - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
   - **FD-84** (M7, std; `task/fd-84` in `fd-84`; `.agents/FD-84/brief.md` and `part2-notes.md`, PM consults 60 and
     61): the satisfaction survey. **Part 1** (the server) done 04:04, its Q1-Q3 ruled by consult 61; **Part 2** (the
@@ -66,24 +66,40 @@ its review.
     (forced and mechanical; FD-102 merged; no running task edits it); the `/emergency|complaint/` match on the
     hand-off's `via` goes to the review. Committed 06:44 as `0ad40b2` (7 files, +341/-3). Main merged as `c83108e`
     (FD-83's squash; the two append-only audit lists conflicted at their ends and keep both sides; typecheck green).
-    **Part 4 from 07:03** (implementer · sonnet · high: J and S, and the full server suite) → `report-part4.md`.
+    **Part 4 done 07:40** (`5c30494`: the responder last in `services.ts`, the card under "Patients",
+    `SurveyCard.dom.test.tsx`; full server suite 3130 | 3 todo in 414, exit 0, no `Errors`; flows 20 unchanged; web
+    67; 8 shots, console clean; `report-part4.md`). **Review brief written 07:59** (PM consult 65;
+    `review-brief.md`): reviewer · sonnet · high, fresh, at the next free slot; no review merge; plants p1 and p2
+    named, p3 held out, in `fd84-plants`. PM rulings: FD-80 Part 3 may stack on FD-84's approved tip (merge
+    `task/fd-84` into `task/fd-80`, typecheck); FD-87 Part 1 goes at FD-84's approval, cut from its tip. A live
+    complaint handed off without its flag would be surveyed (`policy.ts` L110-112): to FD-89 item 12, or FD-84's fix
+    round if one opens. **Review from 08:06** (reviewer · sonnet · high, fresh) → `review.md`.
   - **FD-80** (M7, std; `task/fd-80` in `fd-80` from `ec353c9`; `.agents/FD-80/brief.md`, PM consult 63): KPIs, three
     parts. **Part 1 from 05:50** (implementer · sonnet · high: the KPI frame, front desk, patients) →
     `report-part1.md`. **Part 1 done 06:58** (`7c3df15`, 3 commits, 19 files +1725/-3; `report-part1.md`; server 359
     in 50, clock shift 36; code written before its tests, so reds were taken with stub modules: for the review; two
-    charts made nullable for Part 3). **Part 2 from 06:59** (implementer · sonnet · high, at `7c3df15`) →
-    `report-part2.md`; Part 3 (web, shots on 3980-5980) after FD-84's squash.
+    charts made nullable for Part 3). **Part 2 done 08:05** (`f3099f7`, `13aa549`, 10 files +1337/-19, all 25 KPIs;
+    server 374 in 54; the hang answers in 5015 ms (window 4900-6500), the 90-day report's slowest 531 ms (bound
+    1500); `report-part2.md`; `too_few` under 5 for cost per booked and rating accepted). **Part 3 stacks on FD-84's
+    approved tip** (PM consult 65): merge `task/fd-84` into `task/fd-80`, typecheck, dispatch; Part 3 (web, shots on
+    3980-5980) after FD-84's squash.
   - **FD-85** (M7, std; `task/fd-85` in `fd-85` from main `e3482c7`; `.agents/FD-85/brief.md`, PM consult 64): mobile
-    polish, four parts. **Part 1 from 07:03** (the server pushes) → `report-part1.md`; Parts 2-3 follow; Part 4 waits
-    for FD-81 and FD-84 (squashed, or the last approved, stacked). Ports 3975-5975.
+    polish, four parts. **Part 1 done 07:51** (`589936b`, `d890df8`, 5 files +581/-16; server 160 in 18;
+    `report-part1.md`; six gaps filled, for the review: one push per handoff, the urgent title for members, the
+    cursor set at start, `handoffTick` exported, the cursor's advance, a log line per tick). **Part 2 from 07:52**
+    (the phone's building blocks) → `report-part2.md`; Part 3 follows; Part 4 waits for FD-81 and FD-84 (squashed, or
+    the last approved, stacked). Ports 3975-5975.
   - **FD-81** (M7, std; `task/fd-81` in `fd-81`, stacked on FD-83's approved tip `3b3cb99`; `.agents/FD-81/brief.md`,
     PM consult 61): the setup checklist. **Part 1 done 07:04** (`42049ef`, `aeab013`, 10 files +836/-2;
     `report-part1.md`; `src/setup` 11 of 11) and stopped on two files outside its list. **Orchestrator's rulings
     07:06:** (1) the checklist must not name `forChannel` (the gate scan guards the send-gate hard rule): a narrow
     read in `channels/registry.ts` that never exposes a provider, plus one line in `gate/scan.test.ts`'s
     reviewed-exports list (FD-84 also edits that file; the orchestrator merges); `ALLOWED` stays; (2)
-    `assistant/setupRoutes.test.ts` → "lists the six routes". The Part 1 agent was resumed for it; then main via
-    `.agents/stack-merge.sh`, then Part 2. The review plants `forChannel` in `checklist.ts`.
+    `assistant/setupRoutes.test.ts` → "lists the six routes". Fixed 07:30 as `be147c4` (`channelOffer` in
+    `registry.ts` returns `{ integrationId } | null`; two scan lines, the second the exports test's copy, accepted;
+    Call 2 478 of 478; `report-part1-addendum.md`). Main merged by `stack-merge.sh` (`111d9da`; 14 own files;
+    typecheck green). **Part 2 from 07:37** (web and shots, plus the full server suite) → `report-part2.md`. The
+    review plants `forChannel` in `checklist.ts`.
   - **FD-105** (M7, std; `task/fd-105` in `fd-105`; `.agents/FD-105/brief.md`): model comparison. **Part 1 done
     07:04** (`fe72bd1`, 3 commits, 12 files +603/-16, migration 056; `report-part1.md`; server 255 in 33, web 60).
     Accepted as built: `too_many_runs` is 429 (FD-42's map), a bad body `invalid_input`, a comparison run's
@@ -442,3 +458,9 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   test_comparisons, waitlist_fill_since; boot-only jobs on first start; Part 4 may stack on FD-85's approved tip) and
   FD-82 (3 parts, Part 1 before FD-81; articles from the screens) briefed; FD-148's m1 to FD-89, and its close still
   after the plants run; cycle scan needs an absolute path; plan rows 1-17 (`3e76828`).
+- 2026-11-14 08:17 · PM consult 65: FD-84's review briefed (reviewer · sonnet · high from 08:06; no review merge, no
+  rig; verbose scoped calls for per-test durations; plants p1 a capped survey pushed to a later day, p2 a 73 h answer
+  window, p3 held out); the history's /emergency|complaint/ accepted; the live survey after an uncarded emergency or
+  complaint scenario goes to FD-89 with a red test; FD-80 Part 3 may stack on FD-84's approved tip; FD-87 Part 1 at
+  FD-84's approval, or at a CHANGES REQUIRED that touches none of its files (the orchestrator accepted that reading,
+  08:18), and before FD-80 Part 3; plan rows 1-2.

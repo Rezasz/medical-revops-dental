@@ -16566,6 +16566,9 @@ export function satisfactionBy(db: Db, from: Date, to: Date): Map<string, { aver
     - `resolved_at` is the resolve action's time, exactly;
     - the 30-day rule is computed window-wide;
     - a title on the history rig pins each row's `handled_by` to `episodeEnding`'s.
+  - PM consult 65: the part leaves out an episode with a `handoff` event whose `via` matches `/emergency|complaint/`
+    (`NEVER_AFTER_VIA`). FD-78's generator hands a complaint off under the scenario's key, `complaint`, and never as
+    `card:complaint`, so a rule that read only `card:` vias would survey the history's complaints.
 - **Texts** (no practice or staff name, no PHI):
   - en: "Thanks for contacting us. How did we do? Reply 1 (poor) to 5 (great). Reply STOP to opt out."
   - es: "Gracias por escribirnos. ¿Cómo lo hicimos? Responda del 1 (mal) al 5 (excelente). Responda STOP para no
@@ -19073,3 +19076,15 @@ Cross-task facts found while writing the contracts above; each goes into the nam
 - FD-89 (PM consult 60), from FD-83's Parts 2 and 4: `channels/webhooks.test.ts` › "a flood past the 10,000 cap
   evicts the oldest, so its window restarts" ran 8,223 ms and 8,758 ms, over the 7.5 s bound. Run it alone on main
   once, then shorten its fixture or record why not.
+- FD-89 (PM consult 64), from FD-148's review, m1: the outbound detector reads "Do you offer a money back guarantee?"
+  and "Is there a money back guarantee?" as a guarantee (`assistant/guardrails/detect.ts`), because a question word
+  or a negation lets a phrase pass only within its three-word window. It errs to a false block, never a missed
+  guarantee, and nothing in the repo sends such a sentence. Fix: widen the question list, with a red test.
+- FD-89 (PM consult 65), from FD-84's review brief: the live survey leaves out an episode only for a `card:emergency`
+  or `card:complaint` handoff (`survey/job.ts`' `cardsOf`), the contract's rule. Each card fires only on its own
+  signals. A turn the classifier places on the `complaint` scenario, or on an emergency one such as
+  `emergency_broken_tooth`, is handed off with the scenario's key as its `via` (`assistant/policy.ts`' `place()`,
+  `engine.ts`' scenario handoff), so the survey would follow it. Fix, red first: one matcher, exported from
+  `survey/eligible.ts`, that the live rule and the history part share, and a test that runs every `via` the engine
+  can write through it. It rides in FD-84's fix round if a blocking finding opens one. Item 12 of FD-89's list
+  from M7's contracts checks it.
