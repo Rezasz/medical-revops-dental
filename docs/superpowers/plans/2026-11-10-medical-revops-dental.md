@@ -16166,8 +16166,8 @@ invented staff).
   - › "the demo notice is set when history falls in the range";
   - › "a 90-day report on FD-78's history stays inside its bound" (prints the distribution);
   - › "logs carry the route, status and milliseconds only".
-- `indexes.test.ts` › "EXPLAIN QUERY PLAN uses audit_log_action_at for FD-100's owner list audit query (copied from its
-  file), and conversation_events_type_at for the episode query". It asserts `USING INDEX`, and no
+- `indexes.test.ts` › "EXPLAIN QUERY PLAN uses audit_log_action_at for FD-100's owner list audit query (imported from
+  its file), and conversation_events_type_at for the episode query". It asserts `USING INDEX`, and no
   `SCAN audit_log`.
 - `ui/charts/palette.test.ts` reads `styles.css`. › "six series in all three blocks, the two dark lists equal, at least
   3:1 against --surface in light and dark, and neighbours apart by at least 15 L* or 25° of hue".

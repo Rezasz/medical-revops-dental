@@ -1,11 +1,11 @@
 ---
-status: active
-phase: M7 · Finish — every plan task merged (FD-89 last, 2026-11-14 17:39)
-next: FD-150 · the minors batch; the domain switch to medrev.qualibot.pro once its DNS points at Dokploy2
-tests: server 3256 | 3 todo · flows 20 · web 1020 (full gate 113, 2026-11-14 17:38)
+status: paused
+phase: After M7 · the minors batch merged (FD-150 to FD-153, 2026-11-14 20:15)
+next: the user's call — push and redeploy the minors batch; the open follow-ups
+tests: server 3271 | 3 todo · flows 20 · web 1038 (full gate 114, 2026-11-14 20:15)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-14 18:35 +04
+updated: 2026-11-14 20:16 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -23,14 +23,6 @@ file's history: `docs/handoff-archive.md`.
 Prima's live app. Push to `origin` and deploy only on the user's go.**
 
 ## Current state
-- **In flight (18:27):** the minors batch, four implementers (sonnet · high) from 18:27 on main `e728a55`, each in
-  `.claude/worktrees/fd-15N` on `task/fd-15N`, brief `.agents/FD-15N/brief.md`, report saved to
-  `.agents/FD-15N/report.md`: FD-150 server logs, error bodies, dead code; FD-151 test gaps, scans, suite replay,
-  slow titles; FD-152 survey, demo history, KPIs, usePolling; FD-153 phone tap targets (rig on 3990/4990/5990),
-  section links, three web tests, README. PM consult 76 is writing the review brief
-  (`.agents/FD-150/review-brief.md`) and plan rows. Next: 1. as each hands back, save its report; 2. at all four,
-  merge them into an integration branch and dispatch the one review (gp · opus · high); 3. its fix round if needed,
-  then a full gate and the squashes.
 - Every task of the plan is merged; FD-89, the final whole-branch security review, was last (`52ecc0f`, approved with
   no blocker open, full gate 113). M7 is finished. Main is pushed to `origin` through FD-89's squash and this file's
   fold (2026-11-14, on the user's "Allow and then push").
@@ -139,6 +131,11 @@ holds its review history and gate).
 
 ## Follow-ups
 The open ones. Closed items are in `docs/handoff-archive.md`, whose "Open in this archive" list FD-89 reads too.
+- **From the minors batch's review** (`.agents/FD-150/review.md`): m1 a rate under 0.05 % reads "0.0 %" (the user may
+  want "<0.1 %"); m2 the mocks' request log still writes `req.url` (`mocks/app.ts:128`); m3 `workflowConstants`
+  misses `export { X as Y }` and a constant whose `kind` is not its first key; m4 `scrollIntoView` stubbed and never
+  restored in two web tests; m5 `usePolling`'s `set` is not ordered against loads in flight. FD-153: three new 44 px
+  rules never drawn by the rig's data; inbox settings' section landing may drift as sections load (unverified).
 - **After M7, from FD-89** (`.agents/FD-89/review-last.md`, Lists 2-5; Part A's in `review-A.md`). No blocker is
   open.
   - Minors m1-m20 (Part A, less m13) and m21-m23. m21: the never-after rule knows an emergency or complaint scenario
@@ -323,16 +320,14 @@ The open ones. Closed items are in `docs/handoff-archive.md`, whose "Open in thi
 | FD-88 | README, HANDOFF, ARCHITECTURE, deploy files for app + mocks | done | 2026-11-14 12:51 | 2026-11-14 16:34 |
 | FD-89 | Final whole-branch security review | done | 2026-11-14 14:10 | 2026-11-14 17:39 |
 | FD-149 | The plants run's close: the seven stale plants renewed, a plants-file check, and the photo-consent ready test | done | 2026-11-14 12:51 | 2026-11-14 13:01 |
-| FD-150 | Minors batch: server logs, error bodies and dead code | active | 2026-11-14 17:49 | |
-| FD-151 | Minors batch: test gaps, the scans and the suite replay | active | 2026-11-14 18:27 | |
-| FD-152 | Minors batch: the survey, the demo history, the KPIs and usePolling | active | 2026-11-14 18:27 | |
-| FD-153 | Minors batch: phone tap targets, section links and three web tests | active | 2026-11-14 18:27 | |
+| FD-150 | Minors batch: server logs, error bodies and dead code | done | 2026-11-14 17:49 | 2026-11-14 20:16 |
+| FD-151 | Minors batch: test gaps, the scans and the suite replay | done | 2026-11-14 18:27 | 2026-11-14 20:16 |
+| FD-152 | Minors batch: the survey, the demo history, the KPIs and usePolling | done | 2026-11-14 18:27 | 2026-11-14 20:16 |
+| FD-153 | Minors batch: phone tap targets, section links and three web tests | done | 2026-11-14 18:27 | 2026-11-14 20:16 |
 
 ## Last commit
-`52ecc0f` fix: never survey after an emergency or a complaint, and close the final review's test gaps (FD-89's
-squash, full gate 113). Before it: `6fe8b42` (FD-88's squash, these documents) and `60864cc` (FD-86's). The Tasks
-table and the decisions log carry over from the previous HANDOFF; closed material is in `docs/handoff-archive.md`
-(the previous HANDOFF's working sections moved there at this fold).
+`dec75a4` fix: the after-m7 minors batch (FD-150 to FD-153, full gate 114). Before it: `52ecc0f` (FD-89's squash).
+The Tasks table and the decisions log carry over; closed material is in `docs/handoff-archive.md`.
 
 ## Decisions
 - Older decisions: `docs/handoff-archive.md` (moved 2026-11-14 12:53).
@@ -432,3 +427,11 @@ table and the decisions log carry over from the previous HANDOFF; closed materia
   plants (1 held out), one fix round. About 1,000 lines. Design, user, consultant and pre-patient items stay out
   (consult-76.md §1). Plan rows 1-2 now, row 3 at the close (`.agents/FD-150/plan-row3-at-close.md`). README stays
   off main until FD-153 merges.
+- 2026-11-14 19:58 · The minors batch's review: CHANGES REQUIRED (B1, B2, both test gaps; no live leak). Its rulings:
+  FD-150's integrations line sound; FD-151's narrower scan right; FD-152's "ó" right; FD-152's TaskStop after a
+  denied `pkill` of its own wait loop was a second route to a denied effect (no harm; its report's "did not look for
+  another route" is inaccurate). Surfaced to the user; later briefs name other tools explicitly in the denial rule
+  and forbid background wait loops.
+- 2026-11-14 20:16 · The minors batch closed: squashed as `dec75a4` at full gate 114 (server 3271 | 3 todo in 434,
+  flows 20, web 1038 in 149); code tree equals the gated `6ccb8c7`; plan row 3 applied; five worktrees removed. Not
+  pushed or deployed (the user's go).
