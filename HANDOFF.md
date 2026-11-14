@@ -5,7 +5,7 @@ next: FD-102's and FD-83's review verdicts (at most 1 and 2 rounds); FD-84 Part 
 tests: server 3249 | 3 todo · flows 20 · web 1008 (full gate 110, 2026-11-14 14:05)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://revops-app-27f2e4-91-107-180-92.traefik.me
-updated: 2026-11-14 15:20 +04
+updated: 2026-11-14 16:05 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -49,13 +49,14 @@ its review.
 - **Real-model budgets** (FD-36; the user ratified 120 for Part A and 250 for Part B): Part A has 51 left and Part B
   151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
   decide.
-- **In flight** (7 slots from 06:25, at most 6 building; the load gate and the gate lock stay): FD-86 Part 3 (from
-  14:52) and FD-89 Part A (from 14:10) (2 building): 2 of 7. The plants top-ups are GREEN (the third 13:45, the
-  fourth 14:31). FD-88 Part 1 is APPROVED (13:36). Next: FD-86's review brief (a PM consult) while Part 3 runs; FD-88
-  Part 2 at FD-86 Part 3's hand-back, stacked on Part 3's tip, beside FD-86's review (PM consult 74). M7's squash
-  about 19:00-22:30, unbounded (PM consult 75). **Stacked branches** (on an approved tip that main then squashed)
-  take main by `.agents/stack-merge.sh`: a plain merge conflicts on the squash. Every agent's heavy runs take the
-  gate lock. The orchestrator runs no local tests while a gate holds the lock.
+- **In flight** (7 slots from 06:25, at most 6 building; the load gate and the gate lock stay): FD-86's review, FD-88
+  Part 2 and FD-89's fix round 1 (all from 16:05; 2 building): 3 of 7. The plants top-ups are GREEN (the third 13:45,
+  the fourth 14:31). FD-88 Part 1 is APPROVED (13:36). Next: FD-86's close at its verdict; FD-88's close after
+  FD-86's squash; FD-89's early re-review 1 at round 1's hand-back if FD-88's squash is more than ~45 min away, else
+  the last part at FD-88's squash. M7's squash about 19:00-22:30, unbounded (PM consult 75). **Stacked branches** (on
+  an approved tip that main then squashed) take main by `.agents/stack-merge.sh`: a plain merge conflicts on the
+  squash. Every agent's heavy runs take the gate lock. The orchestrator runs no local tests while a gate holds the
+  lock.
   - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
   - **FD-149** (M7, std, test-only) **done 13:01:** cherry-picked onto main as `9f79edf` (the plants file check, red
     first naming exactly the 7 stale ids, then the 7 renewed) and `be2f4a5` (the photo-consent ready test; clock
@@ -74,13 +75,20 @@ its review.
     `review.md`. Rulings: the README's Prima hard-rule line stays (Part 2 adds "never change the git remotes");
     `env.ts`' stale comment is reworded in Part 2. **Review 13:36: APPROVED** (`289f3c7`; no B; plants 3 of 3, P3 the
     database-name red watched; D1 `SITE_HOST` is required by the prod compose file, D2 `MOCKS_PUBLIC_URL`'s default,
-    D3 `traefik.me` named, ride in Part 2; m1-m2 to FD-89). Part 2 stacks on FD-86's approved tip.
+    D3 `traefik.me` named, ride in Part 2; m1-m2 to FD-89). Part 2 stacks on FD-86's approved tip. **Part 2 from
+    16:05** (fresh; on `8f95c4a`, Part 1 stacked on FD-86's `a6918a0`, clean; deploy and name tests 16 green there;
+    `brief.md` and `part2-additions.md`) → `report-part2.md`.
   - **FD-89** (M7, SEC, the final security review; `task/fd-89` in `fd-89` from main `df39f65`, installed;
     `.agents/FD-89/brief.md` and `followups.md`, PM consult 74): **Part A from 14:10** (general-purpose · opus · max,
     fresh; reads only; plants in its own `fd89-plants`) → `review-A.md`. The last part at FD-88's squash. Fix rounds
     (at most 2, general-purpose · opus · high) dispatch from the review's list with no consult unless a B conflicts,
     needs FD-86's or FD-88's files, or needs a migration or a dependency; a blocker left after re-review 2 goes to
-    Needs you.
+    Needs you. **Part A 16:04: CHANGES REQUIRED** (`review-A.md`): B1 the survey follows a hand-off placed on an
+    emergency or complaint scenario (`survey/job.ts` keeps only `card:` vias), B2 a comparison that rewrites a live
+    row passes every test, B3 tests use a real staff name and nothing holds the rule, B4 the log attack test never
+    runs its agent leg; P3 missed. **Fix round 1 from 16:05** (general-purpose · opus · high, fresh; on `df39f65`;
+    B1, B2, B4, B3, then FD-148's m1, the dead `isOnWhatsApp`, FD-64's m8; none of FD-86's or FD-88's files) →
+    `report-fix-1.md`.
   - **The fourth plants top-up** (PM consult 74) **GREEN 14:31:** 67 of 67 caught at END4 `df39f65` against END3
     `9424b9d` (591 committed, one new: `rr-spoken-stop-keeps-old-time`, now caught on the committed test); 0 missed,
     0 broken, 0 stale; 15 lock holds, median 57 s, max 147 s against 300 s; worktree removed. Report:
@@ -105,7 +113,11 @@ its review.
     9 and 12 by eye) → `report-part3.md`. Review brief: PM consult 75 (from 14:51). **Review brief written 15:09**
     (`review-brief.md`, PM consult 75): at Part 3's hand-back, reviewer · sonnet · high, fresh, on Part 3's tip
     against base `02f7ff9` (main at the `3bc46c0` merge); no rig; p1 the drawer's phone query, p2 Escape's focus
-    return, p3 held out; FD-88 Part 2 dispatches at the same hand-back, stacked on Part 3's tip.
+    return, p3 held out; FD-88 Part 2 dispatches at the same hand-back, stacked on Part 3's tip. **Part 3 done
+    16:04** (`a6918a0`, 8 commits: the collision fixed by a `className` on `SettingRow`, FD-87's screens by CDP
+    stubs, F86-9's `.btn` share, F86-12/14/15, 26 unused rules removed from `styles.css`; full server suite 3249 | 3
+    todo in 433, web 1020 in 145, flows 20; 389 captures, no blocker open; `report-part3.md`). **Review from 16:05**
+    on `a6918a0` against `02f7ff9` → `review.md`.
   - **FD-87** (M7, std) **done 14:06:** squashed as `df39f65` at full gate 110 (`7a1a6f4`, 13:58-14:05: server 3249 |
     3 todo in 433, flows 20, web 1008 in 143; main's code tree equals the gated one). Review CHANGES REQUIRED
     (B1-B4), fix round 1 landed them with R1 and m1, std has no re-review. The weekend-start history fix is on main;
@@ -316,10 +328,10 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-104 | Patient lifecycle map | done | 2026-11-13 14:57 | 2026-11-13 16:06 |
 | FD-105 | Model comparison over a test suite | done | 2026-11-14 06:26 | 2026-11-14 09:13 |
 | FD-85 | Mobile polish: bottom bar, sheets, More, quick actions | done | 2026-11-14 07:03 | 2026-11-14 11:54 |
-| FD-86 | Dark-mode audit and visual QA | active | 2026-11-14 12:22 | |
+| FD-86 | Dark-mode audit and visual QA | review | 2026-11-14 12:22 | |
 | FD-87 | Demo reset | done | 2026-11-14 08:52 | 2026-11-14 14:06 |
 | FD-88 | README, HANDOFF, ARCHITECTURE, deploy files for app + mocks | active | 2026-11-14 12:51 | |
-| FD-89 | Final whole-branch security review | active | 2026-11-14 14:10 | |
+| FD-89 | Final whole-branch security review | fix | 2026-11-14 14:10 | |
 | FD-149 | The plants run's close: the seven stale plants renewed, a plants-file check, and the photo-consent ready test | done | 2026-11-14 12:51 | 2026-11-14 13:01 |
 
 ## Follow-ups
