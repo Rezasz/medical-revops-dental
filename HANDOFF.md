@@ -2,10 +2,10 @@
 status: active
 phase: FD · M7: FD-83's fix round 1; FD-102's review; FD-84 Part 1 builds; PM consult 61; deployed to Dokploy2 (temporary hosts); the plants run
 next: FD-102's and FD-83's review verdicts (at most 1 and 2 rounds); FD-84 Part 2 at Part 1's hand-back; the plants run's hand-back; a real domain when the user wants one
-tests: server 3249 | 3 todo · flows 20 · web 1008 (full gate 110, 2026-11-14 14:05)
+tests: server 3249 | 3 todo · flows 20 · web 1020 (full gate 111, 2026-11-14 16:25)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://revops-app-27f2e4-91-107-180-92.traefik.me
-updated: 2026-11-14 16:05 +04
+updated: 2026-11-14 16:25 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -28,13 +28,14 @@ user asks): archive, "Moved 2026-11-13 03:50". Spec-phase reports are in `.agent
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`: `report.md` and `progress.md` for the implement stage, `review.md` and `review-progress.md` for
 its review.
-- **Main is green: full gate 110 passed at 14:05** at FD-87's close (`7a1a6f4`, whose code tree main's `df39f65`
-  equals: server 3249 | 3 todo in 433 files, flows 20, web 1008 in 143; 7 min 44 s). FD-87 (gate 110), `9418fad` (the
-  new plant's ready test), FD-148 (`9424b9d`, gate 109), FD-149 (`9f79edf`, `be2f4a5`), FD-82 (`870c1be`, gate 108),
-  FD-85 (`f7e8948`, gate 107), FD-80 (`c42ca0d`, gate 106), FD-81 (`3fb89a0`, gate 105), FD-105 (`dd49300`, gate
-  104), FD-84 (`db967c0`, gate 103), FD-83, FD-102, FD-79 and every M5 task are merged (their histories: the
-  archive). M5's and M6's plants gate is the plants run's. **Branches still to take main:** FD-86 (on `2e8b1a5`; main
-  has FD-87's code since) and FD-88, each by a plain merge.
+- **Main is green: full gate 111 passed at 16:25** at FD-86's close (`1e94ad3`, whose code tree main's `60864cc`
+  equals: server 3249 | 3 todo in 433 files, flows 20, web 1020 in 145; 7 min 42 s). FD-86 (gate 111), FD-87
+  (`df39f65`, gate 110), `9418fad` (the new plant's ready test), FD-148 (`9424b9d`, gate 109), FD-149 (`9f79edf`,
+  `be2f4a5`), FD-82 (`870c1be`, gate 108), FD-85 (`f7e8948`, gate 107), FD-80 (`c42ca0d`, gate 106), FD-81
+  (`3fb89a0`, gate 105), FD-105 (`dd49300`, gate 104), FD-84 (`db967c0`, gate 103), FD-83, FD-102, FD-79 and every M5
+  task are merged (their histories: the archive). M5's and M6's plants gate is the plants run's. **Branches still to
+  take main:** FD-88 (stacked on FD-86's `a6918a0`: take main by `.agents/stack-merge.sh`) and FD-89 (on `df39f65`: a
+  plain merge).
 - **Deployed** (the user's go at 01:41; first deploy 01:48-01:49 of main `8b1b2d2`, pushed to `origin` with 393
   commits): the staff app https://revops-app-27f2e4-91-107-180-92.traefik.me and the hosted site
   https://revops-site-27f2e4-91-107-180-92.traefik.me (temporary traefik.me hosts; the user's real domain comes
@@ -49,14 +50,14 @@ its review.
 - **Real-model budgets** (FD-36; the user ratified 120 for Part A and 250 for Part B): Part A has 51 left and Part B
   151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
   decide.
-- **In flight** (7 slots from 06:25, at most 6 building; the load gate and the gate lock stay): FD-86's review, FD-88
-  Part 2 and FD-89's fix round 1 (all from 16:05; 2 building): 3 of 7. The plants top-ups are GREEN (the third 13:45,
-  the fourth 14:31). FD-88 Part 1 is APPROVED (13:36). Next: FD-86's close at its verdict; FD-88's close after
-  FD-86's squash; FD-89's early re-review 1 at round 1's hand-back if FD-88's squash is more than ~45 min away, else
-  the last part at FD-88's squash. M7's squash about 19:00-22:30, unbounded (PM consult 75). **Stacked branches** (on
-  an approved tip that main then squashed) take main by `.agents/stack-merge.sh`: a plain merge conflicts on the
-  squash. Every agent's heavy runs take the gate lock. The orchestrator runs no local tests while a gate holds the
-  lock.
+- **In flight** (7 slots from 06:25, at most 6 building; the load gate and the gate lock stay): FD-88 Part 2 and
+  FD-89's fix round 1 (from 16:05; 2 building): 2 of 7. FD-86 is on main (16:25, gate 111). The plants top-ups are
+  GREEN (the third 13:45, the fourth 14:31). FD-88 Part 1 is APPROVED (13:36). Next: FD-88's close at Part 2's
+  hand-back (stack-merge main, full gate, squash); FD-89's early re-review 1 at round 1's hand-back if FD-88's squash
+  is more than ~45 min away, else the last part at FD-88's squash. M7's squash about 19:00-22:30, unbounded (PM
+  consult 75). **Stacked branches** (on an approved tip that main then squashed) take main by
+  `.agents/stack-merge.sh`: a plain merge conflicts on the squash. Every agent's heavy runs take the gate lock. The
+  orchestrator runs no local tests while a gate holds the lock.
   - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
   - **FD-149** (M7, std, test-only) **done 13:01:** cherry-picked onto main as `9f79edf` (the plants file check, red
     first naming exactly the 7 stale ids, then the 7 renewed) and `be2f4a5` (the photo-consent ready test; clock
@@ -93,31 +94,9 @@ its review.
     `9424b9d` (591 committed, one new: `rr-spoken-stop-keeps-old-time`, now caught on the committed test); 0 missed,
     0 broken, 0 stale; 15 lock holds, median 57 s, max 147 s against 300 s; worktree removed. Report:
     `.agents/M5/plants-report-top4.md`. FD-89's last part runs the plants changed after `df39f65`.
-  - **FD-86** (M7, std; `task/fd-86` in `fd-86` from main `e845d5f`; `.agents/FD-86/brief.md`, PM consult 71):
-    dark-mode audit and visual QA, three parts. **Part 1 from 12:22** (implementer · sonnet · high: the tools and the
-    first sweep; rig on 3986-5986) → `report-part1.md`. Parts 1-2 never touch `api.ts`, `App.tsx`, `Maintenance.tsx`,
-    `features/settings/`, `features/demo/`, `server/` or FD-87's stylesheets; Part 2 at Part 1's hand-back; Part 3 at
-    FD-87's squash. FD-87 Part 4 was told (ruling 71.1) to put its CSS in new stylesheets only. PM consult 71's 12:48
-    amendment relayed at 12:50: the rig waits for the history's `done` or `failed`; history-dependent screens marked
-    `recheck p3`. **Part 1 done 13:31** (`0458b83`, three commits: `tests/visual/` shots, sweep and screens,
-    `css-hygiene.test.ts`, `brand.test.ts`' helpers; web 985 in 141; 337 captures, 0 failed; 13 findings in
-    `findings.md`, blockers F86-7 the calls toast at 390 (Part 2 item 10) and F86-13 the weekend history (FD-87's);
-    `report-part1.md`). It disclosed running the history by hand before the 12:48 ruling reached it, then discarded
-    that sweep and redid it on a `failed` history. Main merged as `2e8b1a5` (typecheck green). **Part 2 from 13:32**
-    (implementer · sonnet · high, fresh; the allow-lists stay at their 10-entry cap) → `report-part2.md`. **Part 2
-    done 14:49** (`50b692d`, 15 commits: the 13 follow-ups and the polish fixes, red first; web 991 in 142; re-sweep
-    349, 0 failed, no real text under 4.5:1; `scroll-padding-bottom` 95 px measured, not 83; `report-part2.md`). Main
-    (FD-87) merged as `3bc46c0`: typecheck green, the web suite 1 of 1019 red, the collision guard catching FD-87's
-    `.setting-row__head`/`__right` `:has()` rules in `demo-data.css`. **Part 3 from 14:52** (fresh; FD-87's files now
-    its own; the collision first, in CSS, no allow-list entry; the history works, so the `recheck p3` rows and items
-    9 and 12 by eye) → `report-part3.md`. Review brief: PM consult 75 (from 14:51). **Review brief written 15:09**
-    (`review-brief.md`, PM consult 75): at Part 3's hand-back, reviewer · sonnet · high, fresh, on Part 3's tip
-    against base `02f7ff9` (main at the `3bc46c0` merge); no rig; p1 the drawer's phone query, p2 Escape's focus
-    return, p3 held out; FD-88 Part 2 dispatches at the same hand-back, stacked on Part 3's tip. **Part 3 done
-    16:04** (`a6918a0`, 8 commits: the collision fixed by a `className` on `SettingRow`, FD-87's screens by CDP
-    stubs, F86-9's `.btn` share, F86-12/14/15, 26 unused rules removed from `styles.css`; full server suite 3249 | 3
-    todo in 433, web 1020 in 145, flows 20; 389 captures, no blocker open; `report-part3.md`). **Review from 16:05**
-    on `a6918a0` against `02f7ff9` → `review.md`.
+  - **FD-86** (M7, std) **done 16:25:** squashed as `60864cc` at full gate 111 (`1e94ad3`, 16:17-16:25: server 3249 |
+    3 todo in 433, flows 20, web 1020 in 145; main's code tree equals the gated one). Three parts, review APPROVED
+    (no B, plants 3 of 3). Worktree removed. Detail: `.agents/FD-86/`.
   - **FD-87** (M7, std) **done 14:06:** squashed as `df39f65` at full gate 110 (`7a1a6f4`, 13:58-14:05: server 3249 |
     3 todo in 433, flows 20, web 1008 in 143; main's code tree equals the gated one). Review CHANGES REQUIRED
     (B1-B4), fix round 1 landed them with R1 and m1, std has no re-review. The weekend-start history fix is on main;
@@ -328,7 +307,7 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-104 | Patient lifecycle map | done | 2026-11-13 14:57 | 2026-11-13 16:06 |
 | FD-105 | Model comparison over a test suite | done | 2026-11-14 06:26 | 2026-11-14 09:13 |
 | FD-85 | Mobile polish: bottom bar, sheets, More, quick actions | done | 2026-11-14 07:03 | 2026-11-14 11:54 |
-| FD-86 | Dark-mode audit and visual QA | review | 2026-11-14 12:22 | |
+| FD-86 | Dark-mode audit and visual QA | done | 2026-11-14 12:22 | 2026-11-14 16:25 |
 | FD-87 | Demo reset | done | 2026-11-14 08:52 | 2026-11-14 14:06 |
 | FD-88 | README, HANDOFF, ARCHITECTURE, deploy files for app + mocks | active | 2026-11-14 12:51 | |
 | FD-89 | Final whole-branch security review | fix | 2026-11-14 14:10 | |
@@ -383,6 +362,10 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 - FD-87's review minors (13:27): m2, `reset.ts` L243 deleted stays green because the `TypeError` is caught and still
   ends `mocks_unreachable` (no action); m3, the whole-reset title took 12.5 s under load and 5.9 s alone against the
   7.5 s bound (watch it); consult 72's ruled minor, `mocks_unreachable` after the clear, is FD-89's.
+- FD-86's review minors (16:12): m1 `css-hygiene.test.ts` L73's `/style=\{\{[^}]*\}\}/` stops at the first `}`, so a
+  style object with a `${…}` part is skipped whole (reach unknown: the sizing scan was denied); m3 776 texts on
+  gradients or images counted, not judged; m4 a `screens.mjs` comment names step `clearing` where the stub holds
+  `mocks`; m5 the bottom bar badge edge's 5-6 level differences called noise by size and crops. After M7.
 
 ## Needs you
 - [ ] 2026-11-14 · FD-82's help articles: the setup-guide PDF the plan names is on your Mac, not on the build server,
