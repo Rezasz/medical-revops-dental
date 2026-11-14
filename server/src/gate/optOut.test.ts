@@ -641,4 +641,14 @@ describe('a spoken opt-out', () => {
     expect(optOutRow(s, 'voice', s.household.phone)?.pms_pending).toBe(0);
     expect(await phonePrefs(s, s.household.ids)).toEqual(s.household.ids.map(() => false));
   });
+
+  it('a second spoken STOP moves the voice opt-out time to the new one', async () => {
+    const s = await setup();
+    const at = (): string => s.db.prepare("SELECT opted_out_at FROM channel_opt_outs WHERE channel = 'voice' AND address = ?").pluck().get(s.household.phone) as string;
+    await recordSpokenOptOut(s.t.deps, s.household.phone);
+    const first = at();
+    tick(60_000);
+    await recordSpokenOptOut(s.t.deps, s.household.phone);
+    expect(at()).toBe(new Date(Date.parse(first) + 60_000).toISOString());
+  });
 });
