@@ -361,6 +361,7 @@ FD-123, FD-124 and FD-125's contracts are their briefs (`.agents/FD-12x/brief.md
 | FD-145 | The crash reapers: a post a dead process left `posting` is retried with its first key, an automation's unsubmitted draft is submitted, and a tick with nothing to post reads no consent (FD-77's gap 12 and review m1; FD-76's crash window and review m2) | M5 | SEC | FD-76, FD-77, FD-73 (PM consult 56) | — |
 | FD-146 | Webhook and ad-lead hardening: a role's webhook limit counts signed requests only, strict webhook events, one speed-to-lead text per number in 24 hours, and no stale lead from the mocks (FD-73's review m1, m2 and m5-m7; FD-70's review m8) | M7 | SEC | FD-73, FD-70 (PM consult 56) | — |
 | FD-147 | Content follow-ups and three log checks: a failed post says who tries it again, a refused orphan draft stays for staff, and three "never logs" checks read only the app's words (FD-145's review m1 and m3; gate 96's first run) | M7 | std | FD-145 (PM consult 57) | — |
+| FD-148 | Four review minors: the unhyphenated and plural money-back guarantees, no duration on a call nobody answered, the Spanish repeat of a booked call back, and a stopped process's claim released at start (FD-142's review m1, FD-65's review m1 and m2, FD-69's review m1) | M7 | std | — (PM consult 61) | — |
 | FD-78 | Demo history generator: conversations, calls, workflows | M7 | std | FD-77 | 052 |
 | FD-102 | Demo history for Growth: website, ads, reputation, content | M7 | std | FD-78 | 053 |
 | FD-79 | Reports: live operations | M7 | std | FD-78 | 054 |
@@ -15542,6 +15543,35 @@ their tests: `connectors/webhooks.test.ts`, `ads/leads.test.ts`, `mocks/messagin
   warning, and the round goes on". It passes at its base by design: the review's plants are its red.
 - **Plants:** the review's three, one held out.
 
+### FD-148 · Four review minors: money-back forms, a missed call's duration, a Spanish repeat, a released claim
+
+**Risk:** std · **Depends on:** — (PM consult 61) · **Migration:** none
+
+**Task.** FD-142's review m1, FD-65's review m1 and m2, and FD-69's review m1, in one implement and one review (the
+decisions log, 2026-11-14 02:50). Its brief is `.agents/FD-148/brief.md`. Its close waits for the M5 and M6 plants
+run's hand-back: 44 committed plants name `detect.ts`, and `booking/responder.test.ts` is the booking plants' test.
+
+**Files.** Modify `server/src/assistant/guardrails/detect.ts` (one added line) and `detect.test.ts`,
+`web/src/features/calls/model.ts` (`rowMeta`) and `model.test.ts`, `server/src/callbacks/offers.test.ts` and
+`server/src/booking/responder.test.ts`. No plants file.
+
+**Rules.**
+- **Money-back guarantees.** "money back guarantee", "money-back guarantees" and "money back guarantees" join the
+  English outcome guarantees. A question word or a negation in the three words before a hit still cancels it.
+- **A call nobody answered** (Missed or No answer) shows no duration, whatever its seconds. A voicemail keeps its
+  length.
+- **Two titles pin existing code:** the Spanish repeat and the released claim. Each runs red by a hand edit of that
+  code, restored before the commit.
+
+**Acceptance tests.**
+- `detect.test.ts` › "money back without its hyphen, and the plural guarantees, hit the guarantee key" (red first).
+- `web/src/features/calls/model.test.ts` › "a call nobody answered shows no duration, whatever its seconds; a
+  voicemail keeps its length" (red first).
+- `callbacks/offers.test.ts` › "es: a money question while a callback is booked repeats its time in Spanish".
+- `booking/responder.test.ts` › "a claim left by a stopped process goes back to pending at start, and the next YES
+  books once under hold:<id>".
+- **Plants:** the review's three, one held out.
+
 ### FD-78 · Demo history generator: conversations, calls, workflows
 
 **Risk:** std · **Depends on:** FD-77 · **Migration:** `052_demo_history.sql`
@@ -16443,6 +16473,9 @@ export function satisfactionBy(db: Db, from: Date, to: Date): Map<string, { aver
   - A due row is claimed `due → sending` in one guarded UPDATE, so two ticks never send one survey twice.
   - It is then sent with `sendThroughGate`: `kind: 'proactive'`, `author: { kind: 'workflow', key: 'survey' }`,
     `workflow: { key: 'survey', priority: 'review' }` (the lowest), and `client_ref: 'survey:<id>'`.
+  - Each attempt after an `outside_window` block takes a key of its own, `survey:<id>:<n>`: the gate replays a key's
+    decision, so one key would never send again. An attempt in flight keeps its key, so a restart sends nothing twice
+    (PM consult 61, as cadence's `wf:<run>:<step>:<attempt>`).
   - **Outcomes.**
     - `sent` → `sent`.
     - `outside_window` → back to `due` at `next_window_at`.
@@ -16454,6 +16487,9 @@ export function satisfactionBy(db: Db, from: Date, to: Date): Map<string, { aver
   - At the job's start, rows left `sending` go back to `due`. The gate's `client_ref` returns the first decision, so
     nothing goes twice (PM consult 60).
   - The send must not reopen the thread: the conversation is resolved again after it, as workflows do (M4a C10).
+  - A thread that is not `resolved` at the send (the patient wrote again) is skipped as `reopened`, with no send. A
+    skipped row is no recent survey, so the thread's next resolve is surveyed. A row still `due` when the survey is
+    switched off is skipped as `off` (PM consult 61).
   - The language is the linked patient's (Spanish or English). An email's subject is `SURVEY_SUBJECT` (PM consult
     60).
 - **The answer.**
@@ -16509,6 +16545,7 @@ export function satisfactionBy(db: Db, from: Date, to: Date): Map<string, { aver
   - › "outside the window it waits for next_window_at; capped, paused or opted out it is skipped with the reason";
   - › "two ticks at once send one survey" (concurrent);
   - › "the thread stays resolved";
+  - › "a thread reopened before its send is skipped as reopened, and its next resolve is surveyed" (PM consult 61);
   - › "unanswered after 72 h it expires";
   - › "a resolve while off is never queued".
 - `responder.test.ts`:
