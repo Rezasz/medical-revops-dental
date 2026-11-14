@@ -2,6 +2,7 @@ import { ChevronLeft, Menu, Search } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AskPalette, openAskPalette } from '../features/ask/AskPalette';
+import { SetupProgressCard } from '../features/setup/SidebarCard';
 import { initials } from '../lib/format';
 import { SIDEBAR_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { activeNavPath } from './activeNav';
@@ -168,6 +169,7 @@ export function Shell({ title, back, actions, user, badges, children }: {
             </div>
           ))}
         </nav>
+        {user.role === 'admin' && <SetupProgressCard />}
         <div className="sidebar__user">
           <span className="avatar sidebar__avatar" aria-hidden>
             {initials(user.name)}

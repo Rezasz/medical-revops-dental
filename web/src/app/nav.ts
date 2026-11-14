@@ -59,6 +59,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/playground', label: 'Playground', icon: FlaskConical, section: 'assistant', roles: ['admin', 'staff'] },
   { path: '/assistant/tests', label: 'Tests', icon: ClipboardCheck, section: 'assistant', roles: ['admin', 'staff'] },
   { path: '/reputation', label: 'Reputation', icon: Star, section: 'growth', roles: ['admin', 'staff'] },
+  { path: '/setup', label: 'Setup checklist', icon: ListChecks, section: 'practice', roles: ['admin'] },
   { path: '/staff', label: 'Team', icon: Users, section: 'practice', roles: ['admin'] },
   { path: '/settings', label: 'Setup & settings', icon: Settings, section: 'practice', roles: ['admin', 'staff'] },
   { path: '/settings/schedule', label: 'Schedule', icon: CalendarDays, section: 'practice', roles: ['admin'] },

@@ -7,7 +7,7 @@ import { matchPath } from '../../app/router';
 type Fix = { path: string; label: string };
 
 /** The check's fix link, or null when nothing fixes it or no route of this build (for this role) serves its path. */
-export function fixLink(c: SetupCheckView, patterns: string[]): Fix | null {
+export function fixLink(c: Pick<SetupCheckView, 'fix'>, patterns: string[]): Fix | null {
   if (!c.fix) return null;
   const path = c.fix.path.split('#')[0] ?? '';
   return patterns.some((pattern) => matchPath(pattern, path) !== null) ? c.fix : null;

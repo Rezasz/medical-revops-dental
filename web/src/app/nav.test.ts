@@ -22,6 +22,7 @@ const ADMIN_NAV = [
   'assistant /assistant/guardrails',
   'assistant /playground',
   'assistant /assistant/tests',
+  'practice /setup',
   'practice /staff',
   'practice /settings',
   'practice /settings/schedule',

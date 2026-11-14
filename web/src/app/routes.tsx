@@ -23,6 +23,7 @@ import { WebsitePage } from '../features/website';
 import { ContentPage } from '../features/content';
 import { CampaignsPage } from '../features/campaigns';
 import { IntegrationsPage } from '../features/integrations';
+import { SetupPage } from '../features/setup';
 import { Spinner } from '../ui';
 const ReportsPage = lazy(() => import('../features/reports').then((m) => ({ default: m.ReportsPage })));
 
@@ -69,6 +70,7 @@ export const ADMIN_ROUTES: RouteDef[] = [
   { pattern: '/campaigns/:tab', title: 'Campaigns', render: (p) => <CampaignsPage tab={p.tab ?? ''} /> },
   { pattern: '/settings/integrations', title: 'Integrations', render: () => <IntegrationsPage /> },
   { pattern: '/reports', title: 'Reports', render: () => <Suspense fallback={<Spinner />}><ReportsPage /></Suspense> },
+  { pattern: '/setup', title: 'Setup checklist', render: () => <SetupPage /> },
 ];
 
 export const STAFF_ROUTES: RouteDef[] = [

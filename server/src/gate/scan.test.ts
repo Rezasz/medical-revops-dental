@@ -188,6 +188,7 @@ function providerImporters(src: Sources): string[] {
 const REGISTRY_EXPORTS: readonly string[] = [
   'ChannelRegistry', // a type: forChannel (the gate's way to a provider), reload, webhookSecret (a secret, no provider)
   'ChannelRegistryDeps', // a type: what the registry reads from deps
+  'channelOffer', // a boolean/id, no provider: FD-81's checklist asks whether a channel is offered and by which integration
   'createChannelRegistry', // the registry object; the providers stay in its closure
   'mockEmailTester', // an account check, GET /email/v1/account, that sends nothing
   'mockSmsTester', // an account check, GET /sms/v1/account, that sends nothing
@@ -651,6 +652,7 @@ describe('the one send path', () => {
       "export const mockSmsTester = accountTester('/sms/v1/account');",
       "export const mockEmailTester = accountTester('/email/v1/account');",
       "export type ChannelRegistryDeps = Pick<AppDeps, 'db' | 'env' | 'log' | 'waSender' | 'waSessions'>;",
+      'export function channelOffer(channels: ChannelRegistry, channel: Channel) {\n  return null;\n}',
       'export function createChannelRegistry(deps: ChannelRegistryDeps): ChannelRegistry {\n  return { forChannel: (c) => providers.get(c) ?? null };\n}',
       '',
     ].join('\n');

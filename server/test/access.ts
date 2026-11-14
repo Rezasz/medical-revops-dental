@@ -138,6 +138,7 @@ export const ADMIN_ONLY: readonly ApiRoute[] = [
   'GET /api/integrations/:id/tools',
   'POST /api/integrations/:id/tools/sync',
   'PUT /api/integrations/:id/tools/:tool',
+  'GET /api/setup/checklist',
   'GET /api/tests/models',
   'POST /api/tests/suites/:id/compare',
   'GET /api/tests/comparisons/:id',

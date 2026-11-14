@@ -39,7 +39,74 @@ export interface SetupScore {
   checks: SetupCheckView[];
 }
 
-export interface SetupApi {
+// ───────────── the setup checklist (FD-81) ─────────────
+
+export type ChecklistStepId = 'channels' | 'teach' | 'scenarios' | 'route' | 'reach' | 'prove';
+
+/** FD-82's articles name these; a test keeps the list equal to the server's CHECKLIST_ITEMS, in order. */
+export const CHECKLIST_ITEM_IDS = [
+  'webchat',
+  'sms',
+  'voice',
+  'email',
+  'whatsapp',
+  'practice',
+  'persona',
+  'greetings',
+  'guardrails',
+  'knowledge',
+  'dentrix',
+  'systems',
+  'scenarios',
+  'playground',
+  'teams',
+  'promises',
+  'callbacks',
+  'recall',
+  'bubble',
+  'reviews',
+  'prove',
+] as const;
+export type ChecklistItemId = (typeof CHECKLIST_ITEM_IDS)[number];
+
+export interface ChecklistItemView {
+  id: string;
+  label: string;
+  done: boolean;
+  /** counts, keys and names of providers or teams only: never a setting's value */
+  detail: string;
+  /** an optional item never counts, done or not */
+  optional: boolean;
+  badge: 'no_baa' | null;
+  fix: { path: string; label: string } | null;
+}
+
+export interface ChecklistStepView {
+  id: ChecklistStepId;
+  /** 1 to 6 */
+  n: number;
+  title: string;
+  blurb: string;
+  items: ChecklistItemView[];
+  /** counted items done / counted items */
+  done: number;
+  total: number;
+}
+
+export interface SetupChecklist {
+  steps: ChecklistStepView[];
+  done: number;
+  total: number;
+  /** the first counted item not done, in step order; null when all are */
+  next: { id: string; label: string; fix: { path: string; label: string } | null } | null;
+}
+
+export interface ChecklistApi {
+  /** admins only */
+  'GET /api/setup/checklist': { res: SetupChecklist };
+}
+
+export interface SetupApi extends ChecklistApi {
   'GET /api/assistant/settings': { res: { settings: AssistantSettings } };
   'PUT /api/assistant/settings': { body: PersonaInput; res: { settings: AssistantSettings } };
   'GET /api/practice/profile': { res: { profile: PracticeProfile } };
@@ -53,4 +120,5 @@ export const SETUP_ROUTES = [
   'GET /api/practice/profile',
   'PUT /api/practice/profile',
   'GET /api/assistant/setup-score',
+  'GET /api/setup/checklist',
 ] as const satisfies readonly (keyof SetupApi)[];

@@ -1,0 +1,297 @@
+/* The setup checklist page and the sidebar's progress card (FD-81, design 23). Colours and type come from the tokens in
+   styles.css and nothing else. From 768px a step is a card with its number and purpose on the left and its items on the
+   right; below it, one column and the fix link wraps under the label. */
+
+.sp {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  max-width: 920px;
+}
+
+/* ───────── header ───────── */
+
+.sp-head {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sp-eyebrow {
+  margin: 0 0 6px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--accent-text);
+}
+.sp-heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.sp-heading__accent {
+  color: var(--accent-text);
+}
+.sp-lead {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.sp-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+.sp-bar {
+  flex: 1;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.sp-bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+.sp-progress__count {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* ───────── a step card ───────── */
+
+.sp-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.sp-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px 28px;
+  min-width: 0;
+}
+@media (min-width: 768px) {
+  .sp-step {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+}
+/* The step in hand: its card takes the accent edge and its number turns solid. */
+.card.sp-step--current {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), var(--shadow);
+}
+.sp-step__lead {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.sp-step__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sp-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--accent-50);
+  color: var(--accent-text);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.sp-step--current .sp-num {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.sp-step--done .sp-num {
+  background: var(--success-50);
+  color: var(--success);
+}
+.sp-step__count {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.sp-step__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.sp-step__blurb {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+/* ───────── an item row ───────── */
+
+.sp-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.sp-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.sp-item:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.sp-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border: 1.5px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+}
+.sp-box--done {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.sp-item__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sp-item__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-weight: 700;
+  color: var(--text);
+}
+.sp-item__detail {
+  font-size: 0.82rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.sp-fix {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+  padding-top: 3px;
+}
+/* The whole row is the link's target. */
+.sp-fix::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.sp-item:hover .sp-fix {
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+.sp-fix:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+@media (max-width: 767px) {
+  .sp-heading {
+    font-size: 1.6rem;
+  }
+  /* The fix link wraps under the label, in the text column. */
+  .sp-fix {
+    grid-column: 2;
+    white-space: normal;
+    padding-top: 0;
+  }
+}
+
+/* ───────── the sidebar card ───────── */
+
+.spc {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0 0;
+  /* The sidebar scrolls when its links are taller than the window: the card stays in view at the foot. */
+  position: sticky;
+  bottom: 8px;
+  z-index: 1;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.spc__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text);
+  text-decoration: none;
+}
+.spc__title {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.spc__count {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+.spc__bar {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.spc__fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.spc__next {
+  font-size: 0.76rem;
+  line-height: 1.3;
+  color: var(--muted);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.spc__head:hover .spc__title,
+.spc__next:hover {
+  color: var(--accent-text);
+}
+.spc__head:focus-visible,
+.spc__next:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}

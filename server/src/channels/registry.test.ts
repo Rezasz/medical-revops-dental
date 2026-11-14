@@ -8,7 +8,7 @@ import { parseSettingsKey } from '../integrations/crypto.js';
 import { createIntegration, RoleTakenError, setEnabled, setSecret } from '../integrations/store.js';
 import { startMocks, type RunningMocks } from '../mocks/harness.js';
 import { listMockMessages, messagingModule } from '../mocks/messaging/module.js';
-import { createChannelRegistry } from './registry.js';
+import { channelOffer, createChannelRegistry } from './registry.js';
 
 const key = parseSettingsKey(TEST_SETTINGS_KEY);
 const silent = pino({ level: 'silent' });
@@ -48,6 +48,24 @@ function addChannel(
 const registryOver = (db: Db, env: Env = testEnv()) => createChannelRegistry({ db, env, log: silent, waSender: fakeWaSender(), waSessions: fakeWaSessions() });
 
 describe('channel registry', () => {
+  it('channelOffer names the offering integration and never hands out the provider', () => {
+    t = tmpDb();
+    const registry = registryOver(t.db);
+    expect(channelOffer(registry, 'sms')).toBeNull();
+
+    const smsId = addChannel(t.db, { channel: 'sms' });
+    addChannel(t.db, { channel: 'email', enabled: false });
+    registry.reload();
+
+    const offer = channelOffer(registry, 'sms');
+    expect(offer).toEqual({ integrationId: smsId });
+    // Nothing on the answer can send: its only key is the id.
+    expect(Object.keys(offer ?? {})).toEqual(['integrationId']);
+    // A disabled channel, and a channel nobody set up, are not offered.
+    expect(channelOffer(registry, 'email')).toBeNull();
+    expect(channelOffer(registry, 'whatsapp')).toBeNull();
+  });
+
   it('forChannel returns the enabled provider, or null', () => {
     t = tmpDb();
     const registry = registryOver(t.db);

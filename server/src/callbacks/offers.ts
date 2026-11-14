@@ -16,6 +16,8 @@ import { callbackLabel, openSlots, readPick } from './slots.js';
 import { callbackText, type CallbackTextKey } from './texts.js';
 
 const BILLING = 'billing';
+/** The teams the assistant's callback offers book for (FD-81's checklist reads it). */
+export const CALLBACK_TEAMS: readonly string[] = [BILLING];
 const ASSISTANT: Actor = { kind: 'assistant' };
 const PHONE_CHANNELS: ReadonlySet<string> = new Set(['sms', 'whatsapp', 'voice']);
 const ALL = Number.MAX_SAFE_INTEGER;

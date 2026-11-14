@@ -35,3 +35,4 @@ server/src/content/automations.ts merge=union
 web/src/features/campaigns/tabs.ts merge=union
 server/src/demo/history/parts.ts merge=union
 web/src/features/reports/tabs.ts merge=union
+server/src/setup/checklist.ts merge=union

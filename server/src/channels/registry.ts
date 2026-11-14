@@ -126,6 +126,15 @@ export const mockEmailTester = accountTester('/email/v1/account');
 // connectors is optional (FD-77): the app's registry passes it for the social provider; a test's registry may not.
 export type ChannelRegistryDeps = Pick<AppDeps, 'db' | 'env' | 'log' | 'waSender' | 'waSessions'> & Partial<Pick<AppDeps, 'connectors'>>;
 
+/**
+ * Whether a channel is offered now, and by which integration: the narrowest read for a caller that only needs to know
+ * (the setup checklist, FD-81). It answers an id, never the provider, so it cannot send.
+ */
+export function channelOffer(channels: ChannelRegistry, channel: Channel): { integrationId: number } | null {
+  const provider = channels.forChannel(channel);
+  return provider === null ? null : { integrationId: provider.integrationId };
+}
+
 export function createChannelRegistry(deps: ChannelRegistryDeps): ChannelRegistry {
   const { db, log } = deps;
   const key = parseSettingsKey(deps.env.SETTINGS_KEY);

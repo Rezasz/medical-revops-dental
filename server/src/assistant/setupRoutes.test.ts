@@ -66,13 +66,14 @@ const errorCode = (res: { json(): unknown }): string => (res.json() as { error?:
 const profile = (over: Partial<PracticeProfile> = {}): PracticeProfile => ({ ...structuredClone(DEFAULT_PRACTICE_PROFILE), ...over });
 
 describe('the setup routes', () => {
-  it('lists the five routes', () => {
+  it('lists the six routes', () => {
     expect([...SETUP_ROUTES]).toEqual([
       'GET /api/assistant/settings',
       'PUT /api/assistant/settings',
       'GET /api/practice/profile',
       'PUT /api/practice/profile',
       'GET /api/assistant/setup-score',
+      'GET /api/setup/checklist',
     ]);
   });
 

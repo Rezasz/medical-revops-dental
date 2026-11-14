@@ -56,7 +56,7 @@ export const promiseTargetsSchema = z.strictObject({
   exception: targetSchema,
 });
 
-const TARGETS_KEY = 'promise_targets';
+export const TARGETS_KEY = 'promise_targets';
 
 /** The saved targets. A target that is missing or no longer valid takes its default, so a damaged row never stops a reply. */
 export function getPromiseTargets(db: Db): PromiseTargets {
