@@ -153,7 +153,7 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
-## Moved 2026-11-14 05:51 (from HANDOFF: FD-83's and FD-84's history to 05:50, full gate 100's line, FD-102's close, and six older decision lines)
+## Moved 2026-11-14 05:51 (from HANDOFF: FD-83's and FD-84's history to 05:50, full gate 100's line, and FD-102's close)
 - **Main is green: full gate 100 passed at 03:11** on `4fe791d`, FD-79's close, whose code tree main carries as
   `01df5f0` (server 3022 passed | 3 todo in 391 files, tests 20, web 829 in 108; 6 min 54 s). FD-79, Reports live
   operations, is merged (its history: the archive, "Moved 2026-11-14 03:12"); FD-78 before it. **Every M5 task is
@@ -235,26 +235,6 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   page loads lazily (recharts was +38 % gzip per first load); review minors: m1 to the open round, m3 (dark
   after-hours bars) to FD-80, m4 to FD-86. FD-83 Part 4 notes (02:36, addendum 02:45): the Check answers an error
   class only, a tool block survives a re-sync, mock_voice exempt. Plan rows 1-18 (53175a2) and 19-21.
-- 2026-11-14 05:50 · PM consult 63 (`.agents/PM/consult-63.md`): FD-80's brief (`.agents/FD-80/brief.md`) in three
-  parts: Part 1 (the KPI frame, front desk, patients) now; Part 2 (operations, money, growth, the 5 s timeout, the
-  90-day bound) at its hand-back; Part 3 (web, shots on 3980-5980) after FD-84's squash. Adds `failed`; cost per
-  booked shows last month's delta, no sparkline. Carries FD-79's m1 and m3 (after-hours bars at 0.8, 3:1). Plan rows
-  1-11. FD-83 gate 102: likely cause sent.
-- 2026-11-14 04:40 · PM consult 62 (`.agents/PM/consult-62.md`): FD-102 B1 (FD-69's web-request scan fails on the
-  history's form replay) closed by the orchestrator's test-only commit: `demo/history` joins the scan's callers, with
-  comments and a renamed title, no fix round. Its requests are answered in their day's transaction, hours old, and no
-  live sender names one. m1 to FD-87, m3 ("View private follow-up") to FD-85, m2 and m4 accepted; FD-89 checks that
-  no history request stays open. Plan rows 1-3 after the commit.
-- 2026-11-14 04:27 · PM consult 61 (`.agents/PM/consult-61.md`): FD-102 review brief (no review merge, p3 held out);
-  FD-148, the chore of four minors, building since 04:06, closing after the plants run; FD-83 round 1 routing agreed;
-  FD-84 Q1 survey job joins the scan's list, Q2 greeting kept (disclosure), Q3 reopened threads skipped
-  (part2-notes.md); FD-81 and FD-105 briefs ready for FD-83's squash (real anchors; the runner gets its engine from
-  compare.ts, the fingerprint carries the model); plan rows 6-14 to paste.
-- 2026-11-14 03:41 · PM consult 60 (`.agents/PM/consult-60.md`): FD-84 brief (03:18) at e041aa1, Part 1 dispatched
-  03:23: its history part waits for FD-102's squash, its responder and Settings lines for FD-83's; a 3-5 survey
-  answer re-resolves the thread; FD-80's KPI route gets its own module. FD-83 SEC review brief (03:24): at bd2c455,
-  no review merge, 106 committed plants + 5 own. FD-102 Part 4: the staff test allows the notice read by path prefix,
-  its count pinned; September's $1,074 per booked patient is upstream and on no screen (FD-80 note). Plan rows 1-15.
 
 ## Moved 2026-11-14 03:45 (from HANDOFF: the parts' lines of FD-83 and FD-102, and PM consult 59's closed bullet)
   - **FD-83** (M7, SEC; `task/fd-83` in `fd-83` from `50119b7`; `.agents/FD-83/brief.md`, PM consult 56): the
