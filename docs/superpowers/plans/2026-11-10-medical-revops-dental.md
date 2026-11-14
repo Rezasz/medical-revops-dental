@@ -218,8 +218,8 @@ FD-27). Implementers write it but never run it; the reviewer runs it in a throwa
 - At most 6 agents that run builds or suites at once from FD-113's merge (the user, 2026-11-11 18:56; 3 before it),
   back to 5 if gates need the load re-run twice in an hour or agents hit rate limits. Never two tasks that edit the
   same non-union file at once.
-  In M7 that means never FD-83, FD-85 and FD-87 together: all three edit `web/src/features/settings/index.tsx`,
-  and each edits `server/src/main.ts`.
+  In M7 that means never FD-85's Part 4 and FD-87's Part 4 together: both edit `web/src/features/settings/index.tsx`
+  and `App.tsx`. FD-85 edits no `main.ts`: its job is a `jobs.ts` entry (PM consult 64; FD-83 merged 07:00).
 
 ## Task index
 
@@ -17511,6 +17511,9 @@ invented names):
 
 **Risk:** std · **Depends on:** FD-81 · **Migration:** —
 
+*(PM consult 64.)* Three parts. Part 1 (the config route, the env keys and the pure modules) needs nothing of FD-81's.
+Part 2 (the articles) waits for FD-81's squash, and Part 3 (the pages and the "How?" link) follows it.
+
 **Task.** This task implements §6.11's help centre:
 - searchable how-to articles for each setup step: seeded markdown, written from our own setup guide's text;
 - "the recipe" (six moves);
@@ -17618,8 +17621,8 @@ export const RECIPE: readonly { n: number; title: string; line: string; slug: st
   | prove | `test-suites` | Prove it with a test suite (`prove`) |
   | | `reports` | Read your reports and the morning huddle |
 
-  - Text comes from our setup guide's structure (`~/Downloads/QualiBot for Dental Practices — Setup Guide (1).pdf`,
-    outside the repo), rewritten in our words for this build's screens and paths.
+  - The setup guide is not on the build server (PM consult 64), so the text is written from this build's screens and
+    paths, each fact read from the code that draws it.
   - A test fails if any article holds:
     - "QualiBot" or "Bright Smile";
     - a real staff name (Ashtiani, Erika, Benita);
@@ -17656,7 +17659,9 @@ export const RECIPE: readonly { n: number; title: string; line: string; slug: st
     - Anything else (`http:`, `javascript:`, `data:`, `mailto:`, `//host`, a relative path) renders as its text, not a
       link.
     - An app link to an admin-only page reads as text plus "(admins)" for staff.
-  - `articles.test.ts` › "every link in every article is an app path some role can open, or https".
+  - `articles.test.ts` › "links: app paths some role can open, or https": `/help/<slug>` names a seeded article, any
+    other app path matches a pattern of `ADMIN_ROUTES` or `STAFF_ROUTES`, and anything else is `https://` (PM
+    consult 64).
 - **Search** (`searchArticles`):
   - The query is case-folded, has its diacritics stripped, and is cut to 80 characters. It is split on spaces, and
     tokens of 1 character are dropped.
@@ -17730,6 +17735,10 @@ export const RECIPE: readonly { n: number; title: string; line: string; slug: st
 
 **Risk:** std · **Depends on:** FD-78, FD-65, FD-68, FD-71, FD-72, FD-73, FD-74, FD-76, FD-81, FD-83 · **Migration:** —
 
+*(PM consult 64.)* Four parts. Parts 1-3 (the server pushes, the phone's building blocks, its screens) need neither
+FD-81 nor FD-83. Part 4 (the Shell, Settings, the treatment lines and the shots) waits for the squashes of FD-81, FD-83
+and FD-84, which edit `Shell.tsx` and `settings/index.tsx`.
+
 **Task.** This task implements the phone layer of §6.11 and the design's mobile frames (`mobile/*.png`,
 `responsive-light/04-phone-390-*.png`):
 - the bottom bar: Today, Inbox, Assistant in the centre, Calls, More;
@@ -17778,8 +17787,16 @@ It also closes two push gaps:
   - FD-58's phone Today: the install banner.
   - `web/src/features/settings/index.tsx`: below 768 px it renders `PhoneSettings`.
   - `server/src/push/index.ts`: the admin fan-out.
-  - `main.ts`: `startHandoffPush`, stopped on shutdown.
-  - Each page the audit finds without a phone treatment: one `DeskOnly` wrap.
+  - `server/src/jobs.ts`: `startHandoffPush`, one `APP_JOBS` entry. `main.ts` is not edited: it stops the app's jobs
+    on shutdown (PM consult 64).
+  - Desk-only routes: one wrap in the Shell, by `PHONE_TREATMENT`, with `DESK_ONLY_WHAT` (`phone.ts`). An editor
+    inside a `review` page: one `DeskOnly` wrap in its own component file (PM consult 64).
+  - `web/src/app/App.tsx`: the Shell gets the matched route (one prop).
+  - `web/src/app/theme.ts`: "System" is no stored choice.
+  - `web/src/ui/Sheet.tsx` exports `useSheetOpen()`; `features/patients/patients.css`: the sheet is a dialog from
+    768 px (PM consult 34's ruling 6.1).
+  - `features/today/InstallBanner.tsx` (create); FD-46's F5 (`cadenceFlow.ts`, `LiveDiagram.tsx`: chips and sub
+    lines at 9 px or more below 768 px); FD-102's m3 (`ReviewCard.tsx`: "View private follow-up").
   - `.gitattributes`: `web/src/app/phone.ts merge=union`.
 
 **Interfaces produced.**
@@ -17830,8 +17847,8 @@ export function handoffPushes(db: Db, now: Date, cursor: number): { cursor: numb
     - Counts come from FD-54's `GET /api/exceptions?check=<kind>&state=open` (`total`), for `review_reply_approval` and
       `content_approval`. There is no new route.
     - Zero hides the row. Both zero hides the section.
-  - Then the nav sections from `moreSections(navFor(role))`, with the label of each section ("Workspace", "Growth",
-    "Assistant", "Practice"):
+  - Then the nav sections from `moreSections(navFor(role))`, with each section's label from `NAV_SECTIONS`
+    ("Workspace", "Growth", "AI assistant", "Practice"):
     - every item not in the bar whose `PHONE_TREATMENT` is not `desk_only`;
     - Settings and Help are last;
     - then **Sign out**.
@@ -18007,7 +18024,12 @@ no send is in flight. By default it then regenerates FD-78's history.
   - `app.ts`: the maintenance `onRequest` hook, and an in-flight request counter;
   - `deps.ts`: `maintenance: boolean` and `jobs: BackgroundJobs`;
   - `services.ts`: `startBackgroundJobs` becomes `createBackgroundJobs(deps)` with `start()` and `stop()`, and the same
-    body;
+    body. It also starts and stops `APP_JOBS`, and runs the boot-only steps (the reconcile, the suites'
+    `markInterrupted`, `startHistoryOnBoot`) on its first `start()` only (PM consult 64);
+  - `server/test/helpers.ts`: `makeDeps`' base gains `maintenance` and `jobs`. The two gate tests that started the
+    jobs call `createBackgroundJobs(deps, { appJobs: [] })`;
+  - `demo/resetLock.ts` (create): the reset's step per database, read by `night.ts` and `run.ts`, so no cycle forms;
+  - `contracts/demo.ts`' `NightBlock` gains `reset_running`, and `web/src/features/demo/night.ts` its sentence;
   - `main.ts`: it uses `deps.jobs`, and calls `markResetInterrupted` at boot;
   - FD-16's `gate/gate.ts` (+ `gateIdle`, a counter around the provider send) and its test;
   - `demo/night.ts` and FD-78's `demo/history/run.ts`: one `reset_running` line each;
@@ -18035,8 +18057,10 @@ export const RESET_SETTINGS: readonly string[];  // settings keys deleted
 // demo/reset.ts
 export const RESET_CONFIRM = 'RESET';
 export function resetBlock(env: { DATA_MODE: string }, s: { running: boolean; night: boolean; history: boolean }): ResetBlock | null; // pure
-export function clearDemoData(db: Db, actor: Actor, o: { history: boolean }): Record<string, number>;  // one transaction
-export function startDemoReset(deps: AppDeps, user: SessionUser, o: { history: boolean }): DemoResetView;
+export function clearDemoData(db: Db, actor: Actor, o: { history: boolean; tables?: readonly string[] }):
+  Record<string, number>;   // one transaction; `tables` is a test seam (PM consult 64)
+export function startDemoReset(deps: AppDeps, user: SessionUser, o: { history: boolean },
+  limits?: { pauseMs?: number; retryMs?: number }): DemoResetView;   // limits: a test seam
 export function resetState(db: Db): DemoResetView;
 export function markResetInterrupted(db: Db): void;
 // demo/quiesce.ts
@@ -18044,7 +18068,8 @@ export interface Quiesce { pause(): Promise<void>; resume(): void }
 export function createQuiesce(deps: AppDeps): Quiesce;
 // services.ts
 export interface BackgroundJobs { start(): void; stop(): Promise<void>; running(): boolean }
-export function createBackgroundJobs(deps: AppDeps): BackgroundJobs;
+export function createBackgroundJobs(deps: AppDeps, opts?: { appJobs?: readonly ((d: AppDeps) => AppJob)[] }):
+  BackgroundJobs;   // appJobs defaults to APP_JOBS
 // gate/gate.ts — added
 export function gateIdle(timeoutMs: number): Promise<boolean>;  // true once no send is between its reservation and its record
 ```
@@ -18083,8 +18108,9 @@ export function gateIdle(timeoutMs: number): Promise<boolean>;  // true once no 
      `mocks_unreachable`.
   4. **Sync:** `await crmLock(db).idle()`, then `runFullSync(deps)`. On `busy` it retries 3 times, 5 s apart; still
      failing → `sync_failed`. An incremental sync removes nothing after a reset, so this must be a full sync.
-  5. **Seeding:** FD-33's `seedAtlanticInstall(db)` (setup, `voice_agent`), FD-67's `seedSite(db)` and FD-69's forms
-     seed. Each inserts only what is missing.
+  5. **Seeding:** `seedInstallProfile(db, env.INSTALL_PROFILE)`, as boot does (FD-33's `seedAtlanticInstall`: setup,
+     `voice_agent`), FD-67's `seedSite(db)` and FD-69's forms seed. Each inserts only what is missing (PM
+     consult 64).
   6. **Resuming** (`quiesce.resume()`): a new `createAssistantTrigger(deps)`, `deps.jobs.start()`, and maintenance off.
   7. **History** (when `history` is true; the default): FD-78's `generateHistory` with the seed from env, anchored now.
      The app serves meanwhile. A failure → `failed` with `history_failed`, and the rest stays done.
@@ -18106,7 +18132,7 @@ export function gateIdle(timeoutMs: number): Promise<boolean>;  // true once no 
     - FD-77's `social_posts`, `social_threads` and `social_accounts`;
     - FD-76's `content_automation_runs` and FD-75's `content_items`;
     - FD-74's `visibility_scores`, `visibility_queries` and `visibility_sync`;
-    - FD-84's `survey_requests`.
+    - FD-84's `survey_requests`, and migration 028's `site_chat_starts` (PM consult 64).
   - **Kept:**
     - `agents`, `sessions`, `settings` (all but `RESET_SETTINGS`), `push_subscriptions`, `wa_sessions`, `integrations`
       and `integration_secrets`;
@@ -18115,8 +18141,10 @@ export function gateIdle(timeoutMs: number): Promise<boolean>;  // true once no 
     - the `test_*` tables (FD-43's language gate reads them);
     - `workflows` and `workflow_versions`;
     - `site_pages`, `site_page_versions`, `site_forms`, `chat_triggers` and `content_automations`;
-    - the `crm_*` tables, which the full sync rewrites, and the migrations table.
-  - **`RESET_SETTINGS`:** `demo_night`, `demo_history`, `ads_leads_cursor`, `survey_cursor`.
+    - the `crm_*` tables, which the full sync rewrites, and the migrations table (`schema_migrations`);
+    - FD-83's `integration_tools` and FD-105's `test_comparisons` (PM consult 64).
+  - **`RESET_SETTINGS`:** `demo_night`, `demo_history`, `ads_leads_cursor`, `survey_cursor` (if FD-84 writes it) and
+    `waitlist_fill_since` (PM consult 64).
   - A task that adds a table after this one adds its line. The test below fails until it does.
   - *(PM consult 11.)* `callbacks` and `callback_offers` go with `conversations`, in the same transaction: a callback
     id restarts after a reset, so an open `callback:<n>` operations item left behind would be returned by
@@ -18129,7 +18157,8 @@ export function gateIdle(timeoutMs: number): Promise<boolean>;  // true once no 
 - **Bounds.** Pausing takes 30 s at most. The clear runs under 2 s on FD-78 plus FD-102's history; the whole reset
   without history under 60 s. Report each step's time.
 - **Web.**
-  - **Settings → Demo data** (admins in fictional mode; the mobile `13-settings.png` look):
+  - **Settings → Demo data** (admins in fictional mode; the mobile `13-settings.png` look), in `AdminSettings` and in
+    FD-85's `PhoneSettings`, which replaces the page below 768 px (PM consult 64):
     - the history line "Demo history · 91 days · Oct 12 – Nov 10 · 1,912 conversations", with **Generate** when there
       is none;
     - the demo time line;
@@ -18178,7 +18207,8 @@ frozen clock).
 
 **File map.**
 - FD-48: `demo/mocksAdmin.ts`, `demo/night.ts`, `contracts/demo.ts`, `routes/demo.ts`.
-- FD-58: `demo/time.ts` (`saveDemoOffset`, `settings.change`).
+- FD-3 and FD-58: `practice/demoTime.ts` (`saveDemoOffset`, `loadDemoOffset`) and `demo/time.ts` (`jumpDemoTime`: the
+  offset and `settings.change` in one transaction, `setDemoOffsetMs(before)` on a throw).
 - FD-78: `demo/history/run.ts`.
 - FD-18: `crm/store.ts` (`crmLock`), `crm/sync.ts` (`runFullSync`).
 - FD-33: `seedAtlanticInstall`. FD-67: `seedSite`. FD-69: the forms seed.
