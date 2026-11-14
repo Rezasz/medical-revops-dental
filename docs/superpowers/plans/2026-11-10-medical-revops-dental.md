@@ -18063,7 +18063,8 @@ export function resetBlock(env: { DATA_MODE: string }, s: { running: boolean; ni
 export function clearDemoData(db: Db, actor: Actor, o: { history: boolean; tables?: readonly string[] }):
   Record<string, number>;   // one transaction; `tables` is a test seam (PM consult 64)
 export function startDemoReset(deps: AppDeps, user: SessionUser, o: { history: boolean },
-  limits?: { pauseMs?: number; retryMs?: number }): DemoResetView;   // limits: a test seam
+  limits?: { pauseMs?: number; retryMs?: number; days?: number }): DemoResetView;   // limits: a test seam
+  // `days` is the history's window: 91 when absent, as the route leaves it; a test passes 28 (PM consult 70)
 export function resetState(db: Db): DemoResetView;
 export function markResetInterrupted(db: Db): void;
 // demo/quiesce.ts
@@ -18107,6 +18108,8 @@ export function gateIdle(timeoutMs: number): Promise<boolean>;  // true once no 
        `{ key: 'demo_offset' }`, per FD-58's rule.
      - Write the `demo.reset` audit row in this same transaction.
      - Any throw rolls back all of it, the triggers included.
+     - `visibility_sync` keeps its one row, which migration 042 writes and nothing else inserts: `run` puts it back,
+       empty, directly after `clearDemoData` returns, before anything that can throw (PM consults 69 and 70).
   3. **Mocks:** `createMocksAdmin(env).reset()`, then `setClock(0)`. Null or a failure → `failed` with
      `mocks_unreachable`.
   4. **Sync:** `await crmLock(db).idle()`, then `runFullSync(deps)`. On `busy` it retries 3 times, 5 s apart; still
@@ -18172,6 +18175,9 @@ export function gateIdle(timeoutMs: number): Promise<boolean>;  // true once no 
     - "Kept": staff and sign-ins, settings, integrations and keys, scenarios, workflows, test suites, the audit log.
     - Then a checkbox "Generate fresh demo history" (on) and the field "Type RESET to confirm". **Reset demo** stays
       disabled until it matches.
+    - The request always names `history`, false while the checkbox is off or disabled. The API's default (true) is
+      for callers that omit it: on a `DEMO_HISTORY=off` install, their reset ends `failed` with `history_failed` and
+      the rest done, as step 7 says (PM consult 70).
   - **Progress** is a step list with a spinner or check per step, polling every 2 s.
   - **Maintenance:** any screen that gets 503 `resetting` shows "Resetting the demo… This takes about a minute." with
     the current step, and reloads when the reset is done.
