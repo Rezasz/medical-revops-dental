@@ -73,7 +73,7 @@ describe('the More page', () => {
     const all = hrefs();
     for (const gone of ['/today', '/inbox', '/calls', '/assistant', '/settings/inbox', '/settings/integrations']) expect(all, gone).not.toContain(gone);
     for (const shown of ['/patients', '/workflows', '/website', '/assistant/scenarios', '/staff', '/audit']) expect(all, shown).toContain(shown);
-    expect(all.at(-1)).toBe('/settings');
+    expect(all.slice(-2)).toEqual(['/settings', '/help']);
     expect(screen.getByText('Scenarios, website editing, ads and setup live on the desktop dashboard.')).not.toBeNull();
   });
 

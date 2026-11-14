@@ -30,7 +30,8 @@ const mockSecret = blankIsUnset(z.string().min(32, 'must be at least 32 characte
 // The address to listen on: an IPv4 or IPv6 literal; blank is 0.0.0.0. A name such as localhost is refused, since it
 // can resolve to either family.
 const bindHost = blankIsUnset(z.string().trim().refine((v) => isIP(v) !== 0, 'must be an IPv4 or IPv6 address').default('0.0.0.0'));
-const httpUrl = z.url().refine((v) => /^https?:$/.test(new URL(v).protocol), 'must be an http or https URL');
+// zod runs the refinement even when z.url() refused the text, and `new URL` throws on it: a bad value must be a problem, not a crash.
+const httpUrl = z.url().refine((v) => URL.canParse(v) && /^https?:$/.test(new URL(v).protocol), 'must be an http or https URL');
 // FD-67: the public website's host name only, each label 1–63 lowercase letters, digits or inner hyphens; no scheme,
 // port, path, user or space. Compared with PUBLIC_URL's host in superRefine.
 const HOST_NAME = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
@@ -78,6 +79,10 @@ export const envSchema = z
     SEED_CONNECTORS: blankIsUnset(z.enum(['none', 'mocks']).default('none')),
     /** where the app reaches the mocks process, e.g. http://127.0.0.1:4100 (not localhost: see .env.example); required when SEED_CONNECTORS=mocks */
     MOCKS_URL: optional.pipe(httpUrl.optional()),
+    /** FD-82: the patient simulator's browser-reachable address (the mocks' /sim page), for the Help page's "Chat as a patient"; served only in fictional mode */
+    SIMULATOR_URL: optional.pipe(httpUrl.optional()),
+    /** FD-82: where the Help page's "Contact support" writes to; blank disables the button */
+    SUPPORT_EMAIL: optional.pipe(z.email().optional()),
     /** the mock Dentrix MCP server's bearer token; required when SEED_CONNECTORS=mocks */
     MOCK_DENTRIX_TOKEN: optional,
     /** the mock eligibility clearinghouse's, payer portals' and referral network's bearer tokens; a missing one seeds no connector for its role */

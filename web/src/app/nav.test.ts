@@ -29,6 +29,7 @@ const ADMIN_NAV = [
   'practice /settings/inbox',
   'practice /audit',
   'practice /settings/integrations',
+  'practice /help',
 ];
 const STAFF_NAV = [
   'workspace /today',
@@ -49,6 +50,7 @@ const STAFF_NAV = [
   'assistant /playground',
   'assistant /assistant/tests',
   'practice /settings',
+  'practice /help',
 ];
 
 describe('navigation', () => {

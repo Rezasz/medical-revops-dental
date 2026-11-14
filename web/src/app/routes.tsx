@@ -24,6 +24,8 @@ import { ContentPage } from '../features/content';
 import { CampaignsPage } from '../features/campaigns';
 import { IntegrationsPage } from '../features/integrations';
 import { SetupPage } from '../features/setup';
+import { HelpArticlePage } from '../features/help/Article';
+import { HelpPage } from '../features/help';
 import { Spinner } from '../ui';
 import { MorePage } from './More';
 const ReportsPage = lazy(() => import('../features/reports').then((m) => ({ default: m.ReportsPage })));
@@ -73,6 +75,8 @@ export const ADMIN_ROUTES: RouteDef[] = [
   { pattern: '/reports', title: 'Reports', render: () => <Suspense fallback={<Spinner />}><ReportsPage /></Suspense> },
   { pattern: '/more', title: 'More', render: () => <MorePage /> },
   { pattern: '/setup', title: 'Setup checklist', render: () => <SetupPage /> },
+  { pattern: '/help', title: 'Help', render: () => <HelpPage /> },
+  { pattern: '/help/:slug', title: 'Help', back: '/help', render: (p) => <HelpArticlePage slug={p.slug ?? ''} /> },
 ];
 
 export const STAFF_ROUTES: RouteDef[] = [
@@ -103,4 +107,6 @@ export const STAFF_ROUTES: RouteDef[] = [
   { pattern: '/campaigns/:tab', title: 'Campaigns', render: (p) => <CampaignsPage tab={p.tab ?? ''} /> },
   { pattern: '/reports', title: 'Reports', render: () => <Suspense fallback={<Spinner />}><ReportsPage /></Suspense> },
   { pattern: '/more', title: 'More', render: () => <MorePage /> },
+  { pattern: '/help', title: 'Help', render: () => <HelpPage /> },
+  { pattern: '/help/:slug', title: 'Help', back: '/help', render: (p) => <HelpArticlePage slug={p.slug ?? ''} /> },
 ];

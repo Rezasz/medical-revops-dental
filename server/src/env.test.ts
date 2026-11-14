@@ -353,6 +353,33 @@ describe('parseEnv', () => {
     }
   });
 
+  it('SIMULATOR_URL takes http(s) only, SUPPORT_EMAIL an email, and blank is unset', () => {
+    const ok = parseEnv({ ...valid, SIMULATOR_URL: 'http://localhost:4100/sim', SUPPORT_EMAIL: 'support@example.com' });
+    expect(ok.ok && [ok.env.SIMULATOR_URL, ok.env.SUPPORT_EMAIL]).toEqual(['http://localhost:4100/sim', 'support@example.com']);
+    expect(parseEnv({ ...valid, SIMULATOR_URL: 'https://sim.example.com/sim' }).ok).toBe(true);
+    for (const blank of [undefined, '', '   ']) {
+      const r = parseEnv({ ...valid, SIMULATOR_URL: blank, SUPPORT_EMAIL: blank });
+      expect(r.ok && [r.env.SIMULATOR_URL, r.env.SUPPORT_EMAIL], JSON.stringify(blank)).toEqual([undefined, undefined]);
+    }
+    for (const bad of ['ftp://sim.example.com', 'javascript:alert(1)', 'localhost:4100/sim', 'not a url']) {
+      const r = parseEnv({ ...valid, SIMULATOR_URL: bad });
+      expect(r.ok, bad).toBe(false);
+      if (!r.ok) {
+        expect(r.problems.some((p) => p.startsWith('SIMULATOR_URL')), bad).toBe(true);
+        expect(r.problems.join(' '), bad).not.toContain(bad);
+      }
+    }
+    for (const bad of ['support', 'support@', 'a b@example.com', 'mailto:support@example.com']) {
+      const r = parseEnv({ ...valid, SUPPORT_EMAIL: bad });
+      expect(r.ok, bad).toBe(false);
+      if (!r.ok) expect(r.problems.some((p) => p.startsWith('SUPPORT_EMAIL')), bad).toBe(true);
+    }
+    // .env.example ships both blank, so a copied file boots with the buttons off.
+    const example = readFileSync(fileURLToPath(new URL('../../.env.example', import.meta.url)), 'utf8').split('\n');
+    expect(example).toContain('SIMULATOR_URL=');
+    expect(example).toContain('SUPPORT_EMAIL=');
+  });
+
   it('MCP_SERVERS is no longer read', () => {
     const r = parseEnv({ ...valid, MCP_SERVERS: 'not json', MCP_TOOLS: 'search_listings' });
     expect(r.ok).toBe(true);

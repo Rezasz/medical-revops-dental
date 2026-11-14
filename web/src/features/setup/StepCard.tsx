@@ -3,11 +3,13 @@ import { Check } from 'lucide-react';
 import { Link } from '../../app/router';
 import { Tag } from '../../ui';
 import { fixLink } from '../assistant-setup/model';
+import { articleForItem } from '../help/articles';
 import type { stepState } from './model';
 
 /** The box is display only: the configuration ticks it, never a click. */
 function Row({ item, patterns }: { item: ChecklistItemView; patterns: string[] }) {
   const fix = fixLink(item, patterns);
+  const article = articleForItem(item.id);
   return (
     <li className="sp-item">
       <span className={`sp-box ${item.done ? 'sp-box--done' : ''}`} role="img" aria-label={item.done ? 'Done' : 'Not done'}>
@@ -20,6 +22,12 @@ function Row({ item, patterns }: { item: ChecklistItemView; patterns: string[] }
           {item.badge === 'no_baa' && <Tag tone="orange">No BAA {'—'} not for real patients</Tag>}
         </span>
         <span className="sp-item__detail">{item.detail}</span>
+        {/* Above the fix link's row-wide box, so it takes its own clicks. */}
+        {article && (
+          <Link className="sp-how" to={`/help/${article.slug}`}>
+            How?
+          </Link>
+        )}
       </span>
       {/* The link's box covers the whole row, so any line takes you there. */}
       {fix && (

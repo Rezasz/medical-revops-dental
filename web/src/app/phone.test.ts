@@ -78,7 +78,7 @@ describe('phone treatments', () => {
       const paths = moreSections(navFor(role).flatMap((g) => g.items)).flatMap((s) => s.items.map((i) => i.path));
       expect(paths).not.toContain('/today');
       expect(paths).not.toContain('/settings/inbox');
-      expect(paths.at(-1)).toBe('/settings');
+      expect(paths.slice(-2)).toEqual(['/settings', '/help']);
     }
   });
 

@@ -1,0 +1,452 @@
+/* The help centre (FD-82, design 24): the page, the recipe strip, six cards of articles, the article page and the footer
+   banner. Colours and type come from the tokens in styles.css and nothing else, so dark mode follows. Below 768px it is
+   one column, the recipe scrolls sideways and snaps, and the banner stacks its buttons. */
+
+.help {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.help--article {
+  max-width: 760px;
+}
+
+/* ───────── header and search ───────── */
+
+.help-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.help-eyebrow {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--accent-text);
+}
+.help-heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.help-heading__accent {
+  color: var(--accent-text);
+}
+.help-lead {
+  margin: 0;
+  color: var(--muted);
+}
+.help-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  max-width: 560px;
+  color: var(--muted);
+}
+.help-search svg {
+  position: absolute;
+  left: 14px;
+  pointer-events: none;
+}
+.help-search input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px 10px 40px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+}
+.help-none {
+  margin: 0;
+  padding: 18px 4px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* ───────── the recipe ───────── */
+
+.help-recipe {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.help-recipe__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.help-recipe__head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.help-recipe__head span {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.help-recipe__tiles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.help-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  text-decoration: none;
+}
+.help-tile:hover {
+  border-color: var(--accent);
+}
+.help-tile:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.help-tile__n {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--accent-text);
+}
+.help-tile__title {
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.help-tile__line {
+  font-size: 0.76rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+@media (min-width: 1280px) {
+  .help-recipe__tiles {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767px) {
+  .help-recipe__tiles {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 6px;
+  }
+  .help-recipe__tiles > li {
+    flex: 0 0 72%;
+    scroll-snap-align: start;
+  }
+}
+
+/* ───────── the six cards ───────── */
+
+.help-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (min-width: 768px) {
+  .help-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1100px) {
+  .help-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.help-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.help-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.help-card__n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--accent-50);
+  color: var(--accent-text);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.help-card__count {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.help-card__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* ───────── an article row (a disclosure) ───────── */
+
+.help-rows,
+.help-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.help-results {
+  padding: 4px 16px;
+}
+.help-row {
+  border-top: 1px solid var(--border);
+}
+.help-row:first-child {
+  border-top: 0;
+}
+.help-row__btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.help-row__btn svg {
+  flex: none;
+  color: var(--accent-text);
+}
+.help-row__btn:hover {
+  color: var(--accent-text);
+}
+.help-row__btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.help-row__snippet {
+  margin: -2px 0 10px;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.help-row__snippet mark {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: var(--accent-50);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+.help-row__body {
+  padding: 0 0 12px;
+}
+.help-row__page {
+  display: inline-block;
+  margin-top: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--accent-text);
+}
+
+/* ───────── an article's text (also used by the page and the rows) ───────── */
+
+.help-md {
+  min-width: 0;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.help-md h2 {
+  margin: 18px 0 6px;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  color: var(--text);
+}
+.help-md h3 {
+  margin: 14px 0 4px;
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  color: var(--text);
+}
+.help-md > :first-child {
+  margin-top: 0;
+}
+.help-md p {
+  margin: 0 0 10px;
+}
+.help-md ul,
+.help-md ol {
+  margin: 0 0 10px;
+  padding-left: 1.3rem;
+}
+.help-md li + li {
+  margin-top: 4px;
+}
+.help-md a {
+  color: var(--accent-text);
+}
+.help-md code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+}
+.help-tip {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent-50);
+  color: var(--text);
+}
+.help-article {
+  padding: 18px 20px;
+}
+.help-related {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.help-related a {
+  color: var(--accent-text);
+}
+
+/* ───────── the footer banner ───────── */
+
+.help-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 18px 22px;
+  border-radius: var(--radius);
+  background: var(--brand-gradient);
+  color: var(--on-accent);
+}
+.help-banner__text h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.help-banner__text p {
+  margin: 4px 0 0;
+  font-size: 0.88rem;
+  opacity: 0.92;
+}
+.help-banner__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.help-banner__note {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.8rem;
+  opacity: 0.92;
+}
+.help-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.help-btn--solid {
+  background: var(--surface);
+  color: var(--accent-text);
+}
+.help-btn--outline {
+  background: transparent;
+  color: var(--on-accent);
+  border-color: var(--on-accent);
+}
+.help-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.help-btn:focus-visible {
+  outline: 2px solid var(--on-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .help-heading {
+    font-size: 1.6rem;
+  }
+  .help-banner__buttons {
+    flex-direction: column;
+    width: 100%;
+  }
+  .help-btn {
+    width: 100%;
+  }
+}
+
+/* ───────── the setup checklist's "How?" link (StepCard.tsx) ───────── */
+
+/* It sits in the item's text column, above the fix link's row-wide box, so it takes its own clicks. The rule lives here
+   because FD-82 does not own setup.css; this sheet is in the app's bundle whenever the routes are. */
+.sp-how {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--accent-text);
+}
+.sp-how:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}

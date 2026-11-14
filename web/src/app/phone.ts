@@ -60,6 +60,8 @@ export const PHONE_TREATMENT: Readonly<Record<string, PhoneTreatment>> = {
   '/reports': 'full',
   '/more': 'full',
   '/setup': 'desk_only',
+  '/help': 'full',
+  '/help/:slug': 'full',
 };
 
 /** What a desk-only page is, for DeskOnly's "Edit {what} on a computer." One per desk_only pattern, one per line. */
