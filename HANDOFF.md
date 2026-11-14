@@ -5,7 +5,7 @@ next: FD-102's and FD-83's review verdicts (at most 1 and 2 rounds); FD-84 Part 
 tests: server 3251 | 3 todo · flows 20 · web 1020 (full gate 112, 2026-11-14 16:34)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://revops-app-27f2e4-91-107-180-92.traefik.me
-updated: 2026-11-14 16:35 +04
+updated: 2026-11-14 16:48 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -49,12 +49,12 @@ its review.
 - **Real-model budgets** (FD-36; the user ratified 120 for Part A and 250 for Part B): Part A has 51 left and Part B
   151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
   decide.
-- **In flight** (7 slots from 06:25, at most 6 building; the load gate and the gate lock stay): FD-89's fix round 1
-  (from 16:05, building): 1 of 7. FD-80, FD-82, FD-85, FD-86, FD-87 and FD-88 are on main; the plants gate is GREEN.
-  Next: at round 1's hand-back, merge A1 = main `6fe8b42` into `task/fd-89` under the lock (typecheck), then FD-89's
-  last part (gp · opus · max; re-review 1 of round 1's commits, items 6, 7, 16, P5, the diff `df39f65..A1`); then
-  round 2 or the close; then M7's full gate, and `handoff-final.md` folded in. **Stacked branches** (on an approved
-  tip that main then squashed) take main by `.agents/stack-merge.sh`: a plain merge conflicts on the squash. Every
+- **In flight** (7 slots from 06:25, at most 6 building; the load gate and the gate lock stay): FD-89's last part
+  (from 16:48; re-review 1, items 6, 7, 16, P5, the diff `df39f65..6fe8b42`; the task's verdict): 1 of 7. FD-80,
+  FD-82, FD-85, FD-86, FD-87 and FD-88 are on main (full gate 112); the plants gate is GREEN. Next: at the verdict,
+  APPROVED → FD-89's close (merge main, full gate, squash), M7's full gate, `handoff-final.md` folded in; CHANGES
+  REQUIRED → round 2 from its list (gp · opus · high), then re-review 2. **Stacked branches** (on an approved tip
+  that main then squashed) take main by `.agents/stack-merge.sh`: a plain merge conflicts on the squash. Every
   agent's heavy runs take the gate lock. The orchestrator runs no local tests while a gate holds the lock.
   - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
   - **FD-149** (M7, std, test-only) **done 13:01:** cherry-picked onto main as `9f79edf` (the plants file check, red
@@ -76,7 +76,11 @@ its review.
     row passes every test, B3 tests use a real staff name and nothing holds the rule, B4 the log attack test never
     runs its agent leg; P3 missed. **Fix round 1 from 16:05** (general-purpose · opus · high, fresh; on `df39f65`;
     B1, B2, B4, B3, then FD-148's m1, the dead `isOnWhatsApp`, FD-64's m8; none of FD-86's or FD-88's files) →
-    `report-fix-1.md`.
+    `report-fix-1.md`. **Fix 1 done 16:46** (`3577d6b`, 8 commits: B1-B4 and (a)-(c); full server suite 3254 | 3 todo
+    in 433, web 1008, clock 131, 3 SCCs; `report-fix-1.md`). The harness denied two hand-edit reds (B1's matcher,
+    B2's P3 edit), and the agent did not try three more of the kind, so four titles have no watched red this round:
+    surfaced to the user (Needs you). A1 = `6fe8b42` merged as `84bd304` (clean; checks green). **The last part from
+    16:48** (gp · opus · max; told never to recreate the denied edits) → `review-last.md`, the verdict.
   - **The fourth plants top-up** (PM consult 74) **GREEN 14:31:** 67 of 67 caught at END4 `df39f65` against END3
     `9424b9d` (591 committed, one new: `rr-spoken-stop-keeps-old-time`, now caught on the committed test); 0 missed,
     0 broken, 0 stale; 15 lock holds, median 57 s, max 147 s against 300 s; worktree removed. Report:
@@ -355,6 +359,13 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   `mocks`; m5 the bottom bar badge edge's 5-6 level differences called noise by size and crops. After M7.
 
 ## Needs you
+- [ ] 2026-11-14 · FD-89 round 1's unwatched reds: the harness's classifier denied two of the hand edits that show a
+  new test failing (dropping `complaint` from the survey matcher; a settings write inside the model comparison), and
+  the agent did not try three more of the kind (the suite runner, the call-greeting log, the voice webhook
+  signature). Four tests are green but were never seen failing in this round; Part A's own logs saw two of them fail.
+  Per the no-rerouting rule nobody re-runs them. Options: accept them on Part A's evidence, or allow those edits (in
+  a throwaway worktree) and have a reviewer take the reds. (recommendation: allow it, so the security fixes each have
+  a watched red)
 - [ ] 2026-11-14 · FD-82's help articles: the setup-guide PDF the plan names is on your Mac, not on the build server,
   so they are written from the app's screens. To have them follow it, copy it to `.agents/FD-82/guide.pdf` before
   about 10:15 (recommendation: no action)
