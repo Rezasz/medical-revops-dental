@@ -5,7 +5,7 @@ next: FD-102's and FD-83's review verdicts (at most 1 and 2 rounds); FD-84 Part 
 tests: server 3251 | 3 todo · flows 20 · web 1020 (full gate 112, 2026-11-14 16:34)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://revops-app-27f2e4-91-107-180-92.traefik.me
-updated: 2026-11-14 17:09 +04
+updated: 2026-11-14 17:10 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -474,3 +474,7 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 - 2026-11-14 17:09 · The user ("Allow and then push"): FD-89 round 1's five denied or untried hand-edit reds are
   allowed, taken by FD-89's last part (a reviewer stage) in its throwaway worktree P, each edit restored; then main
   is pushed to origin. A push only, not a deploy.
+- 2026-11-14 17:10 · Pushed main to origin (`8b1b2d2..bbe2179`, fast-forward, 58 commits, 439 files: FD-80, FD-82,
+  FD-85, FD-86, FD-87, FD-88, FD-148, FD-149 and docs; full gate 112). Dokploy's auto-deploy is off, so nothing
+  deployed: the live demo still runs the 01:41 build, with the weekend-start history bug, until the user asks to
+  deploy. FD-89 is not on main yet; its merge needs another push.
