@@ -2,10 +2,10 @@
 status: active
 phase: FD · M7: FD-83's fix round 1; FD-102's review; FD-84 Part 1 builds; PM consult 61; deployed to Dokploy2 (temporary hosts); the plants run
 next: FD-102's and FD-83's review verdicts (at most 1 and 2 rounds); FD-84 Part 2 at Part 1's hand-back; the plants run's hand-back; a real domain when the user wants one
-tests: server 3197 | 3 todo · flows 20 · web 979 (full gate 108, 2026-11-14 12:13)
+tests: server 3202 | 3 todo · flows 20 · web 980 (full gate 109, 2026-11-14 13:10)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://revops-app-27f2e4-91-107-180-92.traefik.me
-updated: 2026-11-14 12:53 +04
+updated: 2026-11-14 13:12 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -28,12 +28,13 @@ user asks): archive, "Moved 2026-11-13 03:50". Spec-phase reports are in `.agent
 In flight. Each task works in `.claude/worktrees/fd-<n>` on `task/fd-<n>`; its briefs and logs are in
 `.agents/FD-<n>/`: `report.md` and `progress.md` for the implement stage, `review.md` and `review-progress.md` for
 its review.
-- **Main is green: full gate 108 passed at 12:13** at FD-82's close (`9a0099c`, whose code tree main's `870c1be`
-  equals: server 3197 | 3 todo in 429 files, flows 20, web 979 in 140; 7 min 37 s). FD-82 (gate 108), FD-85
-  (`f7e8948`, gate 107), FD-80 (`c42ca0d`, gate 106), FD-81 (`3fb89a0`, gate 105), FD-105 (`dd49300`, gate 104),
-  FD-84 (`db967c0`, gate 103), FD-83, FD-102, FD-79 and every M5 task are merged (their histories: the archive). M5's
-  and M6's plants gate is the plants run's. **Branches still to take main:** FD-87 (on `966c6c6`; main has FD-82's
-  code since), by a plain merge before its review.
+- **Main is green: full gate 109 passed at 13:10** at FD-148's close (`33499af`, whose code tree main's `9424b9d`
+  equals: server 3202 | 3 todo in 429 files, flows 20, web 980 in 140; 8 min 17 s). FD-148 (gate 109), FD-149
+  (`9f79edf`, `be2f4a5`), FD-82 (`870c1be`, gate 108), FD-85 (`f7e8948`, gate 107), FD-80 (`c42ca0d`, gate 106),
+  FD-81 (`3fb89a0`, gate 105), FD-105 (`dd49300`, gate 104), FD-84 (`db967c0`, gate 103), FD-83, FD-102, FD-79 and
+  every M5 task are merged (their histories: the archive). M5's and M6's plants gate is the plants run's. **Branches
+  still to take main:** FD-87 (on `3ae3624`, which holds FD-149; main has FD-148's code since), FD-86 and FD-88, each
+  by a plain merge.
 - **Deployed** (the user's go at 01:41; first deploy 01:48-01:49 of main `8b1b2d2`, pushed to `origin` with 393
   commits): the staff app https://revops-app-27f2e4-91-107-180-92.traefik.me and the hosted site
   https://revops-site-27f2e4-91-107-180-92.traefik.me (temporary traefik.me hosts; the user's real domain comes
@@ -49,19 +50,18 @@ its review.
   151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
   decide.
 - **In flight** (7 slots from 06:25, at most 6 building; the load gate and the gate lock stay): FD-86 Part 1 (from
-  12:22), FD-87 Part 4b (resumed with consult 72's fix, 12:50), FD-149 and FD-88 Part 1 (from 12:51): 4 building; PM
-  consult 72 (FD-87's review brief): 5 of 7. **Plants gate (consult 71):** NOT GREEN at `a1fda8f` with one test gap;
-  it closes GREEN at the third top-up, after FD-149 and FD-148. Next: FD-87's review at Part 4b and consult 72;
-  FD-149 into main, then FD-148's close; FD-86 Part 2 at Part 1's hand-back. FD-148 is APPROVED and waits for the
-  plants run. **Stacked branches** (on an approved tip that main then squashed) take main by
-  `.agents/stack-merge.sh`: a plain merge conflicts on the squash. Every agent's heavy runs take the gate lock. The
-  orchestrator runs no local tests while a gate holds the lock.
+  12:22) and FD-88 Part 1 (from 12:51) (2 building), FD-87's review (from 13:11), the third plants top-up (from
+  13:12, at END3 `9424b9d`; `.agents/M5/plants-top3-brief.md` → `plants-report-top3.md`; GREEN closes the M5/M6
+  plants gate), and PM consult 72 (finishing): 5 of 7. Next: FD-87's fix round at its verdict; FD-86 Part 2 at Part
+  1's hand-back; FD-88's review brief at Part 1's. **Stacked branches** (on an approved tip that main then squashed)
+  take main by `.agents/stack-merge.sh`: a plain merge conflicts on the squash. Every agent's heavy runs take the
+  gate lock. The orchestrator runs no local tests while a gate holds the lock.
   - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
-  - **FD-149** (M7, std, test-only; `task/fd-149` in `fd-149` from main `2dcb73e`; `.agents/FD-149/brief.md`, from PM
-    consult 71's plants gate): `plants.test.ts` checks every committed plant (red first naming the 7 stale ids, then
-    the 7 renewed from `.agents/M5/plants/stale-*.json`), and the photo-consent ready test. **From 12:51**
-    (implementer · sonnet · high) → `report.md`; no review (the third top-up checks it). Then FD-148 merges main and
-    closes; then the third plants top-up (`.agents/M5/plants-top3-brief.md`).
+  - **FD-149** (M7, std, test-only) **done 13:01:** cherry-picked onto main as `9f79edf` (the plants file check, red
+    first naming exactly the 7 stale ids, then the 7 renewed) and `be2f4a5` (the photo-consent ready test; clock
+    check green); `src/devtools src/content` on main 100 of 100. Worktree removed. The agent's first combined
+    edit-and-run command was denied by the harness, and it then made the same edit with the Edit tool: surfaced to
+    the user.
   - **FD-88** (M7, std; `task/fd-88` in `fd-88` from main `2dcb73e`; `.agents/FD-88/brief.md`, PM consult 71): the
     docs, two parts. **Part 1 from 12:51** (the README, ARCHITECTURE, `deploy.test.ts`' cases; not HANDOFF) →
     `report-part1.md`. Part 2 (the final check, HANDOFF's body, the smoke run) at FD-86's squash.
@@ -105,20 +105,17 @@ its review.
     Saturday-start title, the full server suite) → `report-part4b.md`. **PM consult 72 from 12:40** writes the review
     brief. **Part 4b done 12:50** (`a151a8b`, the guard version; full server suite 3237 | 3 todo in 432). PM consult
     72 then ruled the better fix (plan only weeks holding a weekday, `content.ts` L167; revert the guards; the ad
-    case asserts both campaigns' posts, red against the guard version): relayed at 12:50, the agent resumed.
-  - **FD-148** (chore, std; `task/fd-148` in `fd-148` from `5c7ea25`; `.agents/FD-148/brief.md`, PM consult 61): four
-    review minors, each red first, one commit each: FD-142's m1 (the unhyphenated and plural money-back guarantees,
-    one line in `detect.ts`), FD-65's m2 (no duration on a call nobody answered), FD-65's m1 (the Spanish booked
-    repeat's test) and FD-69's m1 (a stopped process's claim released at start). **Implement from 04:04**
-    (implementer · sonnet · high, fresh) → `report.md`. Then one review (reviewer · sonnet · high,
-    `F/review-brief.md`, no consult unless asked), at most one round. **Its close waits for the plants run's
-    hand-back** (PM consult 61): it edits `detect.ts`, which 44 plants name, and the booking plants' test.
-    **Implement done 05:06** (`3f9fb62`, 4 commits on `5c7ea25`, 6 files +73/-2; `report.md`; each title red first;
-    server 675 | 3 todo in 61, web 62, clock shift 108). **Review from 05:07** (reviewer · sonnet · high; no review
-    merge, main changed none of its files) → `review.md`. **Review APPROVED 05:24** (`review.md`): 4 of 4 titles;
-    plants 3 of 3 caught (p3 held out); server 675 | 3 todo, web 62, flows 20, clock shift 108; m2 (the literal
-    `hold:` key) accepted; m1 to Follow-ups. **Its close waits for the plants run's hand-back** (merge main, full
-    gate, squash).
+    case asserts both campaigns' posts, red against the guard version): relayed at 12:50, the agent resumed. **Part
+    4b done 12:59** (`a151a8b`, then `79bd615`: only weeks holding a weekday are planned, guards reverted; red on
+    main's code and on the guard-only code (one ad post dropped), then green; full server suite 3237 | 3 todo in 432;
+    `report-part4b.md`). Main merged as `2744510` for the review (no conflict; typecheck and the joined web areas,
+    106, green). Main's FD-149 merged as `3ae3624`; typecheck green. **Review from 13:11** (reviewer · sonnet · high,
+    fresh; `review-brief.md`, PM consult 72: `3ae3624` against `be2f4a5`, no rig, 8 shots; p3 held out; expected
+    CHANGES REQUIRED for three unbuilt web rules, B1 the card's Generate button, demo time and danger variant, B2 the
+    dialog's Cleared and Kept lists, B3 progress as a step list) → `review.md`.
+  - **FD-148** (chore, std) **done 13:11:** squashed as `9424b9d` at full gate 109 (`33499af`, 13:02-13:10: server
+    3202 | 3 todo in 429, flows 20, web 980 in 140; main's code tree equals the gated one). m1 (the detector refuses
+    "Do you offer a money back guarantee?") is FD-89's, with a red test (PM consult 65). Worktree removed.
   - **The M5 and M6 plants run** (reviewer · sonnet · high, fresh; `.agents/M5/plants-run-brief.md`, PM consult 56)
     from 21:34 at `36c3874`: every committed plant (574 in 27 files) run on main in its own worktree `m5-plants`, in
     chunks of at most 8 under the lock with 20 s between holds; about 3 to 4 h → `.agents/M5/plants-report.md`.
@@ -309,7 +306,7 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-145 | The crash reapers: a dead process's `posting` post retried, an unsubmitted automation draft submitted, an idle tick reads no consent (consult 56) | done | 2026-11-13 21:29 | 2026-11-13 22:56 |
 | FD-146 | FD-73's follow-ups: strict ad-lead webhook events, a webhook bucket that unsigned requests cannot fill, the mocks' stale `ad.lead`, FD-70's m8 (consult 56) | done | 2026-11-13 21:48 | 2026-11-13 23:33 |
 | FD-147 | Reaper and log-check follow-ups: a failed post says who tries it again, the reaper's refused draft tested, three never-logs checks bounded (consult 57) | done | 2026-11-13 23:25 | 2026-11-13 23:57 |
-| FD-148 | Review minors: the money-back guarantee forms, no duration on a missed call, two pinning tests (FD-65, FD-69, FD-142) | active | 2026-11-14 04:04 | |
+| FD-148 | Review minors: the money-back guarantee forms, no duration on a missed call, two pinning tests (FD-65, FD-69, FD-142) | done | 2026-11-14 04:04 | 2026-11-14 13:11 |
 | FD-78 | Demo history generator: conversations, calls, workflows | done | 2026-11-13 18:46 | 2026-11-14 00:09 |
 | FD-102 | Demo history for Growth: website, ads, reputation, content | done | 2026-11-14 00:27 | 2026-11-14 05:03 |
 | FD-79 | Reports: live operations | done | 2026-11-14 00:11 | 2026-11-14 03:11 |
@@ -323,10 +320,10 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
 | FD-105 | Model comparison over a test suite | done | 2026-11-14 06:26 | 2026-11-14 09:13 |
 | FD-85 | Mobile polish: bottom bar, sheets, More, quick actions | done | 2026-11-14 07:03 | 2026-11-14 11:54 |
 | FD-86 | Dark-mode audit and visual QA | active | 2026-11-14 12:22 | |
-| FD-87 | Demo reset | active | 2026-11-14 08:52 | |
+| FD-87 | Demo reset | review | 2026-11-14 08:52 | |
 | FD-88 | README, HANDOFF, ARCHITECTURE, deploy files for app + mocks | active | 2026-11-14 12:51 | |
 | FD-89 | Final whole-branch security review | todo | | |
-| FD-149 | The plants run's close: the seven stale plants renewed, a plants-file check, and the photo-consent ready test | active | 2026-11-14 12:51 | |
+| FD-149 | The plants run's close: the seven stale plants renewed, a plants-file check, and the photo-consent ready test | done | 2026-11-14 12:51 | 2026-11-14 13:01 |
 
 ## Follow-ups
 - Older open items, PM consults 33-36's and 47's routes among them: the archive's "Open in this archive" list (FD-89
