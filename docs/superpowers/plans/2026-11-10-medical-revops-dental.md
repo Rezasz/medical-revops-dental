@@ -18465,9 +18465,11 @@ FD-104, FD-105, FD-140 · **Migration:** —
 - Part 1, now: the README's rewrite, `docs/ARCHITECTURE.md`, `deploy.test.ts`' four cases, the `.env.example` note,
   the root package's name, the Prima documents moved, and the last "Lead Desk" comment (`contracts/staff.ts` line 1).
   It needs neither FD-86 nor FD-87: their screens are described from their contracts.
-- Part 2, at FD-86's approval, stacked on its approved tip (the 06:25 rule): the README's demo, develop and known-gaps
-  lines checked against that tree, `handoff-final.md`, the Docker smoke run on it, and the full server suite. It
-  closes once FD-86 has squashed.
+- Part 2, at FD-86 Part 3's hand-back, stacked on Part 3's tip, beside FD-86's review (PM consult 74; consult 71
+  had it at FD-86's approval): the README's demo, develop and known-gaps lines checked against that tree,
+  `handoff-final.md`, the Docker smoke run on it, and the full server suite. It closes once FD-86 has squashed. At the
+  close the orchestrator adds a known-gaps line for each FD-86 review minor that a user sees, and checks the develop
+  line again if FD-86's fix round changed `tests/visual/` or its `shots` script.
 - One review, at Part 1's hand-back. FD-86 and FD-87 are dependencies of Part 2 only. Part 2 also carries the review's
   README and ARCHITECTURE findings, ARCHITECTURE's two live edges drawn solid, the develop block's portable commands,
   and two comment lines (`env.ts`' `MOCKS_URL` note, `contracts/staff.ts` line 1's wrap). It stays docs and comments
@@ -18929,7 +18931,11 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   and the comment on the contract's `demo` field outlive the leads core. Remove them with the other dead code.
 - FD-89 (final security review), from M7's contracts, in two parts (PM consult 71). Part A starts at FD-87's squash,
   on main then, beside FD-86 and FD-88, and covers everything they do not touch. The last part starts at FD-88's
-  squash: the diff since Part A's base, items 6, 7 and 16, and the verdict. Check that:
+  squash: the diff since Part A's base, items 6, 7 and 16, and the verdict. The brief is `.agents/FD-89/brief.md`
+  (PM consult 74), and Part A's base is `df39f65`, FD-87's squash. Five plants: P1-P4 in Part A, P5 in the last
+  part. At most two fix rounds for the task, then re-review 2; a blocker left after it goes to the user. The
+  follow-ups routed to FD-89 are judged, not swept (`.agents/FD-89/followups.md`): each is a blocker, a minor,
+  closed, accepted, before real patients, for the user, or after M7. Check that:
   1. only `env.ts` and `llm/keys.ts` read `OPENAI_API_KEY`, `DEEPINFRA_API_KEY`, `LLM_PROVIDER` and `LLM_MODEL`
      (FD-83's `envScan.test.ts`);
   2. no integrations response or log carries a secret, an auth header or a provider message, and every FD-83 route is
@@ -18959,7 +18965,8 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   15. FD-83's plants all go red, none on a setup failure;
   16. the M5 and M6 plants gate closed at the third top-up (`.agents/M5/plants-report-top3.md`, GREEN), with
       `content-consent-request-as-reply` caught on main's own `consent.test.ts` and a plant on `recordSpokenOptOut`'s
-      upsert; the fourth top-up's findings, from FD-88's squash, are closed or judged (PM consult 71).
+      upsert; the fourth top-up's findings, from FD-87's squash, are closed or judged (PM consults 71 and 74); and
+      the last part runs every committed plant whose `file` or `test` changed after that squash, through the runner.
   `recharts` is used by FD-79 and FD-80 now, so it stays; M5a's Q4 is the note above.
 - **FD-109** (PM consult 9, from FD-30's review phase 1: Q-a and an observation). Three questions, each decided with a
   test and a plant:
