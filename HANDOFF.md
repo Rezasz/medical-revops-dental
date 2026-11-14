@@ -5,7 +5,7 @@ next: FD-102's and FD-83's review verdicts (at most 1 and 2 rounds); FD-84 Part 
 tests: server 3096 | 3 todo · flows 20 · web 847 (full gate 102, 2026-11-14 06:57)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://revops-app-27f2e4-91-107-180-92.traefik.me
-updated: 2026-11-14 08:18 +04
+updated: 2026-11-14 08:42 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -45,13 +45,13 @@ its review.
 - **Real-model budgets** (FD-36; the user ratified 120 for Part A and 250 for Part B): Part A has 51 left and Part B
   151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
   decide.
-- **In flight** (7 slots from 06:25, at most 6 building; the load gate and the gate lock stay): FD-81 Part 2, FD-82
-  Part 1, FD-85 Part 2 and FD-105 Part 2 (4 building), the M5 and M6 plants run (reviewing), and FD-84's review (from
-  08:06): 6 of 7 (the seventh waits: FD-84's verdict starts FD-87 Part 1, then FD-80 Part 3). The next consult
-  triggers at the first review-ready hand-back (FD-84, FD-105), FD-81 Part 2's, the plants run's, or a question.
-  FD-148 is APPROVED and waits for the plants run. **Stacked branches** (on an approved tip that main then squashed)
-  take main by `.agents/stack-merge.sh`: a plain merge conflicts on the squash. Every agent's heavy runs take the
-  gate lock. The orchestrator runs no local tests while a gate holds the lock.
+- **In flight** (7 slots from 06:25, at most 6 building; the load gate and the gate lock stay): FD-81 Part 2 and
+  FD-85 Part 3 (2 building), the M5 and M6 plants run (reviewing), FD-84's review (from 08:06), FD-105's review (from
+  08:37): 5 of 7 (FD-82 Part 2 waits for FD-81's approval; the rest wait for FD-84's verdict: FD-87 Part 1, then
+  FD-80 Part 3). The next consult triggers at the first review-ready hand-back (FD-84, FD-105), FD-81 Part 2's, the
+  plants run's, or a question. FD-148 is APPROVED and waits for the plants run. **Stacked branches** (on an approved
+  tip that main then squashed) take main by `.agents/stack-merge.sh`: a plain merge conflicts on the squash. Every
+  agent's heavy runs take the gate lock. The orchestrator runs no local tests while a gate holds the lock.
   - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
   - **FD-84** (M7, std; `task/fd-84` in `fd-84`; `.agents/FD-84/brief.md` and `part2-notes.md`, PM consults 60 and
     61): the satisfaction survey. **Part 1** (the server) done 04:04, its Q1-Q3 ruled by consult 61; **Part 2** (the
@@ -86,9 +86,11 @@ its review.
   - **FD-85** (M7, std; `task/fd-85` in `fd-85` from main `e3482c7`; `.agents/FD-85/brief.md`, PM consult 64): mobile
     polish, four parts. **Part 1 done 07:51** (`589936b`, `d890df8`, 5 files +581/-16; server 160 in 18;
     `report-part1.md`; six gaps filled, for the review: one push per handoff, the urgent title for members, the
-    cursor set at start, `handoffTick` exported, the cursor's advance, a log line per tick). **Part 2 from 07:52**
-    (the phone's building blocks) → `report-part2.md`; Part 3 follows; Part 4 waits for FD-81 and FD-84 (squashed, or
-    the last approved, stacked). Ports 3975-5975.
+    cursor set at start, `handoffTick` exported, the cursor's advance, a log line per tick). **Part 2 done 08:39**
+    (`ddbf2c9`, `df19520`, `50739cf`, 16 web files +987/-21; web 873 in 117, flows 20; `report-part2.md`; nine gaps
+    filled for the review, among them `subscribeInstall` and a 20 px flick minimum). **Part 3 from 08:40** (the
+    phone's screens) → `report-part3.md`; Part 4 waits for FD-81 and FD-84 (squashed, or the last approved, stacked).
+    Ports 3975-5975.
   - **FD-81** (M7, std; `task/fd-81` in `fd-81`, stacked on FD-83's approved tip `3b3cb99`; `.agents/FD-81/brief.md`,
     PM consult 61): the setup checklist. **Part 1 done 07:04** (`42049ef`, `aeab013`, 10 files +836/-2;
     `report-part1.md`; `src/setup` 11 of 11) and stopped on two files outside its list. **Orchestrator's rulings
@@ -105,17 +107,26 @@ its review.
     Accepted as built: `too_many_runs` is 429 (FD-42's map), a bad body `invalid_input`, a comparison run's
     fingerprint is its one model (the review checks all three). Main merged by `.agents/stack-merge.sh` (`42a292b`:
     FD-83's gated tip `d9badd7`; `91f6384`: main; the branch differs from main only in its 12 files; typecheck
-    green). **Part 2 from 07:09** (web and shots, plus the full server suite) → `report-part2.md`.
+    green). **Part 2 done 08:18** (`1a4ce8d`, 7 web files +774/-2; full server suite 3102 | 3 todo in 408, no
+    `Errors`; web 65, flows 20; 11 shots, console clean; `report-part2.md`; its seams go to the review). **Review
+    from 08:37** (reviewer · sonnet · high, fresh; PM consult 66's `review-brief.md`, 08:35: no review merge, no rig,
+    plants p1 `same_model`, p2 `onEnd`'s state, p3 held out; migration 056 free) → `review.md`. At the close, FD-84
+    and FD-105 each end `contracts/audit.ts` and `features/audit/labels.ts` with a line: the second to squash keeps
+    both.
   - **FD-87** (M7, std; `.agents/FD-87/brief.md`, PM consult 64, 07:08): demo reset, four parts. Dispatches at
     FD-84's squash, or at its approval stacked on its tip; Parts 1 (the clear) and 2 (the pause, on
     `task/fd-87-pause` in `fd-87-pause`, merged into `task/fd-87` before Part 3) run at once if two building slots
     are free. Part 4 waits for FD-85's squash. Ports 3987-5987. Cycle-scan wording corrected 07:12: an absolute path,
     3 SCCs at the base (a relative path prints 0).
   - **FD-82** (M7, std; `.agents/FD-82/brief.md`, PM consult 64, 07:14): the help articles, three parts. **Part 1
-    from 07:29** (server and pure modules; implementer · sonnet · high, `fd-82` cut from main `a1fda8f`) →
-    `report-part1.md`; Part 2 (the 21 articles) at the later of Part 1's hand-back and FD-81's squash or approval
-    (stacked); Part 3 (pages, nav, FD-81's "How?" link, shots, full server suite). One review after Part 3. Ports
-    3982-5982. The setup-guide PDF is not on this server: the articles are written from this build's screens.
+    done 08:36** (`fa8be30`, `71f2dcf`, 16 files +815/-1; server 159 in 16, web 30 in 7; `report-part1.md`).
+    Orchestrator 08:37: the scan title "no dangerouslySetInnerHTML under features/help" has no red (the permission
+    classifier denied the agent's plant-and-revert; the orchestrator does not run it in its place): **FD-82's review
+    plants it**. The `env.ts` `httpUrl` fix (`URL.canParse`, so a malformed `SIMULATOR_URL` or `MOCKS_URL` is a
+    problem line, not a `TypeError`) is accepted; the review checks it. One typecheck started at load 12.43 (bound
+    12). Part 2 (the 21 articles) at the later of Part 1's hand-back and FD-81's squash or approval (stacked); Part 3
+    (pages, nav, FD-81's "How?" link, shots, full server suite). One review after Part 3. Ports 3982-5982. The
+    setup-guide PDF is not on this server: the articles are written from this build's screens.
   - **FD-148** (chore, std; `task/fd-148` in `fd-148` from `5c7ea25`; `.agents/FD-148/brief.md`, PM consult 61): four
     review minors, each red first, one commit each: FD-142's m1 (the unhyphenated and plural money-back guarantees,
     one line in `detect.ts`), FD-65's m2 (no duration on a call nobody answered), FD-65's m1 (the Spanish booked
@@ -464,3 +475,11 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   complaint scenario goes to FD-89 with a red test; FD-80 Part 3 may stack on FD-84's approved tip; FD-87 Part 1 at
   FD-84's approval, or at a CHANGES REQUIRED that touches none of its files (the orchestrator accepted that reading,
   08:18), and before FD-80 Part 3; plan rows 1-2.
+- 2026-11-14 08:40 · PM consult 66: FD-105's review briefed (reviewer · sonnet · high from 08:37; no review merge, no
+  rig; plants p1 same_model removed, p2 the second run's state check dropped, p3 held out: the runner's fingerprint
+  without the run's model); 056 confirmed free; Part 1's three choices and Part 2's seams 1-3 and 5 accepted, seam 4
+  checked by reading; FD-42's m2-m4 found closed, consult 43's suite-replay item to FD-89 (plan row 1); the audit
+  lists keep both lines at the later of FD-84's and FD-105's squashes.
+- 2026-11-14 08:42 · Orchestrator: consult 66's ruling 7 ("if the harness also denies the plant, you run it by hand")
+  is overruled. A command the permission classifier denied an agent is never run by the orchestrator in its place; if
+  FD-82's reviewer is denied the `dangerouslySetInnerHTML` plant too, it goes to the user (Needs you).

@@ -19088,3 +19088,11 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   `survey/eligible.ts`, that the live rule and the history part share, and a test that runs every `via` the engine
   can write through it. It rides in FD-84's fix round if a blocking finding opens one. Item 12 of FD-89's list
   from M7's contracts checks it.
+- FD-89 (PM consult 66), from consult 43's follow-up, which named FD-105 (the next task on `suites/`), else FD-89.
+  FD-105's brief took it in neither part. A suite replay rebuilds a case's offer with `offerIn` only
+  (`suites/runner.ts`, the `find_slots` read after each turn), so `offered` has no `scenario_key` or `via`
+  (`TurnSubject['offered']`), and FD-129's pick hint never applies to a replayed pick. The Playground's replay keeps
+  both (`playground/sessions.ts`' `placedOffer`). Fix, red first: read `placedOffer(r.steps)` in the runner, with a
+  case whose pick passes only with the hint. FD-42's review minors m2-m4, addressed the same way, are closed at
+  FD-105's tip: the suite delete audits its stop (`suites/routes.ts`), the suite view lists its cases outside edit
+  mode (`SuiteDetail.tsx`), and the action pickers come before "Handoff team" (`CaseEditor.tsx`).
