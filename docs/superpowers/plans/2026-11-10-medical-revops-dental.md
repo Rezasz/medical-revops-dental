@@ -18040,7 +18040,9 @@ no send is in flight. By default it then regenerates FD-78's history.
   - `contracts/audit.ts` and `features/audit/labels.ts`;
   - the Settings page (one line for the card);
   - `web/src/lib/api.ts`: a 503 `resetting` shows `Maintenance`;
-  - `.gitattributes`: `server/src/demo/resetTables.ts merge=union`.
+  - `.gitattributes`: `server/src/demo/resetTables.ts merge=union`;
+  - FD-102's `demo/history/content.ts` (one line: the weeks it ranks hold a weekday) and `content.test.ts`, in
+    Part 4b (PM consult 72).
 
 **Interfaces produced.**
 ```ts
@@ -18121,6 +18123,11 @@ export function gateIdle(timeoutMs: number): Promise<boolean>;  // true once no 
   6. **Resuming** (`quiesce.resume()`): a new `createAssistantTrigger(deps)`, `deps.jobs.start()`, and maintenance off.
   7. **History** (when `history` is true; the default): FD-78's `generateHistory` with the seed from env, anchored now.
      The app serves meanwhile. A failure → `failed` with `history_failed`, and the rest stays done.
+     - The reset syncs neither reviews nor social accounts. After the resume, their jobs' first runs fill them again
+       while the history makes its PMS and ads calls, and the history reads them only after those calls. Part 4's
+       rig measured the same growth counts before and after a reset, so no sync was added (PM consults 70 and 72).
+     - A window that starts on a Saturday or a Sunday plans like any other. FD-102's content planner ranks only the
+       weeks that hold a weekday, so no ranked review or ad post is left without a day (Part 4b, PM consult 72).
   8. **Done.**
   - Any failure after step 1 resumes the app first. A failed reset can run again, since every step can be repeated.
 - **What is cleared and what survives** (`resetTables.ts`; `.agents/M7a-contracts/decisions.md` C11):
@@ -18166,22 +18173,29 @@ export function gateIdle(timeoutMs: number): Promise<boolean>;  // true once no 
 - **Web.**
   - **Settings → Demo data** (admins in fictional mode; the mobile `13-settings.png` look), in `AdminSettings` and in
     FD-85's `PhoneSettings`, which replaces the page below 768 px (PM consult 64):
-    - the history line "Demo history · 91 days · Oct 12 – Nov 10 · 1,912 conversations", with **Generate** when there
-      is none;
-    - the demo time line;
-    - **Reset demo**, a danger button.
+    - the history line, as built: "91 days of demo history, Aug 15 – Nov 13 · 1,373 conversations". **Generate**
+      (91 days) shows while a history may start (`available.ok`: none, failed or interrupted) and no reset runs, and
+      a refusal shows in words (PM consult 72);
+    - the demo time line: "Demo time is real time", or how far ahead it is, as "Demo time is 2d 3h ahead"
+      (`lib/format.ts`' `duration()`);
+    - **Reset demo**, a danger button. The break-glass owner sees the card too, and a reset from the owner is refused
+      403 in words (PM consult 72).
   - **The dialog** has two lists:
     - "Cleared": conversations and calls, workflow runs, reports and exceptions, website and ads activity, reviews and
       content, demo time back to now;
     - "Kept": staff and sign-ins, settings, integrations and keys, scenarios, workflows, test suites, the audit log.
-    - Then a checkbox "Generate fresh demo history" (on) and the field "Type RESET to confirm". **Reset demo** stays
-      disabled until it matches.
+    - Then a checkbox "Write 91 days of demo history afterwards" (on; PM consult 72) and the field "Type RESET to
+      confirm". **Reset demo** stays disabled until it matches.
     - The request always names `history`, false while the checkbox is off or disabled. The API's default (true) is
       for callers that omit it: on a `DEMO_HISTORY=off` install, their reset ends `failed` with `history_failed` and
       the rest done, as step 7 says (PM consult 70).
-  - **Progress** is a step list with a spinner or check per step, polling every 2 s.
-  - **Maintenance:** any screen that gets 503 `resetting` shows "Resetting the demo… This takes about a minute." with
-    the current step, and reloads when the reset is done.
+  - **Progress** is a step list with a spinner or check per step, polling every 2 s: pausing to resuming, then the
+    history step only when the reset writes one. The maintenance screen draws it, since it covers every page from
+    step 1 to step 6, and so does the card while a reset runs (PM consult 72).
+  - **Maintenance:** any screen that gets 503 `resetting` shows "The demo is being reset", the step list, and "This
+    page reloads when the app is back.". The pause and the clear take seconds, so it promises no minute. It reloads
+    once the reset is no longer running or reaches the history step, from which the app serves (step 7; PM
+    consult 72).
   - Below 768 px the dialog becomes a sheet. Light and dark come from the tokens.
 
 **Acceptance tests** (real database, migrated to head; FD-7's harness with every mock; FD-78's history plus live rows;
@@ -18189,7 +18203,9 @@ frozen clock).
 - `resetTables.test.ts`:
   - › "every table is in exactly one list";
   - › "audit_log, agents, sessions, settings, integrations and integration_secrets are kept";
-  - › "every table with a foreign key into a cleared table is cleared" (walks `PRAGMA foreign_key_list`).
+  - › "every table with a foreign key into a cleared table is cleared" (walks `PRAGMA foreign_key_list`);
+  - › "the only reset table a migration writes rows into is visibility_sync, which the reset puts back" (PM
+    consults 70 and 72).
 - `reset.test.ts` (`clearDemoData`):
   - › "clears every reset table and leaves each kept table identical" (a digest per kept table);
   - › "triggers come back word for word and still refuse a delete";
@@ -18211,6 +18227,7 @@ frozen clock).
   - › "history: false leaves no history".
 - `gate.test.ts` › "gateIdle waits for a send between its reservation and its record".
 - `scan.test.ts` › "no SQL in server/src/demo names audit_log".
+- FD-102's `content.test.ts` › "a window that starts on a weekend plans without a missing day" (Part 4b).
 - web `reset-model.test.ts` › "the button enables only on RESET; step labels; maintenance text".
 - **Manual:** the card, the dialog, progress and the maintenance screen, at 1280 and 390 px, light and dark, to
   `.agents/FD-87/screens/`.

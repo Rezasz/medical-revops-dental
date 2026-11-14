@@ -5,7 +5,7 @@ next: FD-102's and FD-83's review verdicts (at most 1 and 2 rounds); FD-84 Part 
 tests: server 3202 | 3 todo · flows 20 · web 980 (full gate 109, 2026-11-14 13:10)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://revops-app-27f2e4-91-107-180-92.traefik.me
-updated: 2026-11-14 13:12 +04
+updated: 2026-11-14 13:23 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -50,12 +50,13 @@ its review.
   151, after the moment-1 rerun's 10 calls (15:53). Spend beyond them is never the PM's or the orchestrator's to
   decide.
 - **In flight** (7 slots from 06:25, at most 6 building; the load gate and the gate lock stay): FD-86 Part 1 (from
-  12:22) and FD-88 Part 1 (from 12:51) (2 building), FD-87's review (from 13:11), the third plants top-up (from
-  13:12, at END3 `9424b9d`; `.agents/M5/plants-top3-brief.md` → `plants-report-top3.md`; GREEN closes the M5/M6
-  plants gate), and PM consult 72 (finishing): 5 of 7. Next: FD-87's fix round at its verdict; FD-86 Part 2 at Part
-  1's hand-back; FD-88's review brief at Part 1's. **Stacked branches** (on an approved tip that main then squashed)
-  take main by `.agents/stack-merge.sh`: a plain merge conflicts on the squash. Every agent's heavy runs take the
-  gate lock. The orchestrator runs no local tests while a gate holds the lock.
+  12:22, building), FD-87's review (from 13:11), the third plants top-up (from 13:12, at END3 `9424b9d`;
+  `.agents/M5/plants-top3-brief.md` → `plants-report-top3.md`; GREEN closes the M5/M6 plants gate), PM consult 73
+  (from 13:13: FD-88's review brief): 4 of 7. Next: FD-87's fix round at its verdict, with no consult unless a
+  finding conflicts (consult 72; squash expected 16:30-17:30); FD-86 Part 2 at Part 1's hand-back; FD-88's review at
+  consult 73's brief. **Stacked branches** (on an approved tip that main then squashed) take main by
+  `.agents/stack-merge.sh`: a plain merge conflicts on the squash. Every agent's heavy runs take the gate lock. The
+  orchestrator runs no local tests while a gate holds the lock.
   - Shared rules for every M5 brief: `.agents/PM/m5-common.md`.
   - **FD-149** (M7, std, test-only) **done 13:01:** cherry-picked onto main as `9f79edf` (the plants file check, red
     first naming exactly the 7 stale ids, then the 7 renewed) and `be2f4a5` (the photo-consent ready test; clock
@@ -64,7 +65,12 @@ its review.
     the user.
   - **FD-88** (M7, std; `task/fd-88` in `fd-88` from main `2dcb73e`; `.agents/FD-88/brief.md`, PM consult 71): the
     docs, two parts. **Part 1 from 12:51** (the README, ARCHITECTURE, `deploy.test.ts`' cases; not HANDOFF) →
-    `report-part1.md`. Part 2 (the final check, HANDOFF's body, the smoke run) at FD-86's squash.
+    `report-part1.md`. Part 2 (the final check, HANDOFF's body, the smoke run) at FD-86's squash. **Part 1 done
+    13:12** (`289f3c7`, five commits: the README rewrite, ARCHITECTURE, Prima's docs to `docs/archive/prima/`, the
+    root package renamed, four `deploy.test.ts` cases; 12 files 112 green, develop steps run once; the database-name
+    case's red unwatched because the harness denied the in-place README edit, and the agent did not route around it;
+    `report-part1.md`). Two conflicts (the README's Prima hard-rule line, `env.ts:81`'s stale comment) and the review
+    brief go to PM consult 73 (from 13:13).
   - **FD-86** (M7, std; `task/fd-86` in `fd-86` from main `e845d5f`; `.agents/FD-86/brief.md`, PM consult 71):
     dark-mode audit and visual QA, three parts. **Part 1 from 12:22** (implementer · sonnet · high: the tools and the
     first sweep; rig on 3986-5986) → `report-part1.md`. Parts 1-2 never touch `api.ts`, `App.tsx`, `Maintenance.tsx`,
@@ -450,3 +456,9 @@ Environment notes (the coding server, the full-gate worktree): archive, "Moved 2
   and Part 2 stacked on FD-86's approved tip; the M5/M6 plants gate NOT GREEN at a1fda8f by one test gap, closing at
   a third top-up after FD-149 (seven renewals, plants.test.ts widened, the consent ready test) and FD-148's squash;
   FD-89 in two parts, Part A at FD-87's squash; FD-86's rig waits out the weekend history defect; plan rows 1-14.
+- 2026-11-14 13:20 · PM consult 72 (FD-87's review brief, `.agents/FD-87/review-brief.md`): Part 4b's fix is
+  `content.ts` L167, ranking only weeks that hold a weekday (the guards alone dropped a ranked post), and no other
+  history planner has the pattern; the review (sonnet · high, 3 plants, p3 held out) runs on `3ae3624`; parts of the
+  plan's FD-87 Web rules were never built (Generate, the demo time line, the danger button, the dialog's two lists,
+  the step list), so one fix round is certain, with consult 70's ready test; the built copy is accepted; plan rows
+  1-7.
