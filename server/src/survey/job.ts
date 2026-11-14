@@ -64,13 +64,13 @@ function expire(deps: AppDeps, now: Date): number {
   return deps.db.prepare("UPDATE survey_requests SET state = 'expired' WHERE state = 'sent' AND sent_at <= ?").run(cutoff).changes;
 }
 
-/** The card ids of the episode's hand-offs (`via` is `card:<id>`). */
-function cardsOf(deps: AppDeps, conversationId: number, from: IsoTime, to: IsoTime): string[] {
+/** The `via` of every hand-off in the episode: a card's (`card:<id>`), a placed scenario's key, or a hint's. */
+function viasOf(deps: AppDeps, conversationId: number, from: IsoTime, to: IsoTime): string[] {
   const vias = deps.db
     .prepare("SELECT json_extract(detail, '$.via') FROM conversation_events WHERE conversation_id = ? AND type = 'handoff' AND at >= ? AND at <= ?")
     .pluck()
     .all(conversationId, from, to) as (string | null)[];
-  return vias.filter((v): v is string => typeof v === 'string' && v.startsWith('card:')).map((v) => v.slice('card:'.length));
+  return vias.filter((v): v is string => typeof v === 'string');
 }
 
 /**
@@ -107,7 +107,7 @@ function queue(deps: AppDeps, now: Date, delayMinutes: number, on: boolean, tall
               {
                 channel: e.channel,
                 demo: e.demo === 1,
-                cards: cardsOf(deps, e.conversation_id, ep.start, e.at),
+                vias: viasOf(deps, e.conversation_id, ep.start, e.at),
                 lastSurveyAt: last,
                 optedOut: e.channel !== null && e.address !== null && isOptedOut(db, e.channel, e.address),
               },

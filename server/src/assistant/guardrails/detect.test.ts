@@ -1339,4 +1339,11 @@ describe('outcome guarantees, follow-up forms (FD-142)', () => {
     ];
     for (const text of allowed) expect.soft(outbound(text), text).toEqual([]);
   });
+
+  it('a question about a money back guarantee is no guarantee: do you offer one, is there one', () => {
+    for (const text of ['Do you offer a money back guarantee?', 'Is there a money back guarantee?']) {
+      expect.soft(outbound(text), text).toEqual([]);
+    }
+    expect(outbound('We offer a money back guarantee.')).toContain('guarantee');
+  });
 });

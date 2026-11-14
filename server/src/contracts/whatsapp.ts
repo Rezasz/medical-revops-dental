@@ -69,7 +69,6 @@ export type SendResult = { ok: true; wa_message_id: string } | { ok: false; erro
 /** The business number: the only session that ever sends. */
 export interface WaSender {
   status(): WaSessionView;
-  isOnWhatsApp(phone: string): Promise<boolean>;
   /** Sends to any number without storing or logging the text: staff PINs, and the WhatsApp provider behind the gate. */
   sendToNumber(phone: string, text: string): Promise<SendResult>;
 }

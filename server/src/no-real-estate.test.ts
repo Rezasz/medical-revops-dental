@@ -72,3 +72,43 @@ describe('the product is Medical RevOps', () => {
     expect(hits).toEqual([]);
   });
 });
+
+// FD-89: tests use invented names. A real staff member's name may appear only where a test asserts it is absent, and
+// as the mock Dentrix's own provider roster (ids such as prov_ashtiani, which the word boundary leaves alone).
+const STAFF_NAMES = /\b(ashtiani|erika|benita)\b/i;
+const NAME_CHECKS = [
+  // each asserts the names are absent from what it reads; this file's own pattern is one of them
+  join('server', 'src', 'no-real-estate.test.ts'),
+  join('server', 'src', 'ask', 'prompt.test.ts'),
+  join('web', 'src', 'features', 'help', 'articles.test.ts'),
+];
+
+function testFiles(dir: string): string[] {
+  const out: string[] = [];
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) {
+      if (e.name !== 'node_modules') out.push(...testFiles(p));
+    } else if (/\.test\.tsx?$/.test(e.name)) out.push(p);
+  }
+  return out;
+}
+
+describe('tests use invented names', () => {
+  it('no test names a real staff member, but to assert the name is absent or as the mock roster', () => {
+    const files = [SERVER_SRC, join(REPO, 'server', 'test'), join(REPO, 'web', 'src'), join(REPO, 'tests')].flatMap((d) => testFiles(d));
+    // A walk that finds nothing would pass vacuously.
+    expect(files.length).toBeGreaterThan(200);
+    const hits: string[] = [];
+    for (const file of files) {
+      const rel = relative(REPO, file);
+      if (NAME_CHECKS.includes(rel) || rel.startsWith(join('server', 'src', 'mocks') + '/')) continue;
+      readFileSync(file, 'utf8')
+        .split('\n')
+        .forEach((line, i) => {
+          if (STAFF_NAMES.test(line)) hits.push(`${rel}:${i + 1}`);
+        });
+    }
+    expect(hits).toEqual([]);
+  });
+});

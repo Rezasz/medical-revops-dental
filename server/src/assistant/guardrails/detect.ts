@@ -489,9 +489,11 @@ const ES_PAID_BY = [
 // "Our team will check whether your plan covers it" asks, it does not promise: a question word in
 // the same clause, up to three words before the promise or inside it, cancels it. "que", "see" and
 // "confirm" also introduce a promise ("le confirmo que su seguro cubre…"), so they are not here.
+// "Do you offer a money back guarantee?" and "Is there one?" ask too (FD-148's m1): "do" falls outside
+// the window, so "you offer" stands for it; "there is" still promises.
 const GUARANTEE_QUESTION_WORDS = [
   'what', 'whether', 'if', 'how much', 'check', 'verify', 'review', 'si', 'cuanto', 'lo que',
-  'revisar', 'verificar',
+  'revisar', 'verificar', 'you offer', 'is there', 'are there',
 ];
 // "We'll confirm your plan covers the crown" is a check still to come: we'll, we will, I'll or (le)
 // vamos a, then confirm, check or verify, within six words before the promise's "covers" or "cubre".

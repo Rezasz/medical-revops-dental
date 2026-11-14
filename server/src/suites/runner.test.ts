@@ -315,12 +315,16 @@ const actionsOf = (t: TestTurn): ActionTrace[] => t.steps.filter((s) => s.kind =
 const detailOf = (t: TestTurn, kind: string): Record<string, unknown> | undefined => t.steps.find((s) => s.kind === kind)?.detail as Record<string, unknown> | undefined;
 const seenFor = (r: Rig, caseId: number): TurnSubject[] => r.seen.filter((s) => s.conversation.id === -(CASE_ID_OFFSET + caseId));
 
-/** Row counts of every table but the suite's five, and what the mocks and channels hold. */
-function counts(r: Rig): Record<string, number> {
+/**
+ * Every row of every table but the suite's five, as sorted JSON by table, and what the mocks and channels hold: an
+ * UPDATE in place shows here, as a count does not.
+ */
+function rowsOf(r: Rig): Record<string, string[]> {
   const tables = r.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'test_%' ORDER BY name").pluck().all() as string[];
-  const out: Record<string, number> = Object.fromEntries(tables.map((tb) => [tb, r.db.prepare(`SELECT count(*) FROM "${tb}"`).pluck().get() as number]));
-  out['mocks:appointments'] = r.mocks.store.list<Appointment>('appointment').length;
-  out['channels:sent'] = r.sent.length;
+  const json = (list: readonly unknown[]): string[] => list.map((row) => JSON.stringify(row)).sort();
+  const out: Record<string, string[]> = Object.fromEntries(tables.map((tb) => [tb, json(r.db.prepare(`SELECT * FROM "${tb}"`).all())]));
+  out['mocks:appointments'] = json(r.mocks.store.list<Appointment>('appointment'));
+  out['channels:sent'] = json(r.sent);
   return out;
 }
 
@@ -386,7 +390,7 @@ describe('suite runner', () => {
       { inputs: ['How much is a crown?', 'Can I talk to a person?', 'What are your hours?'], patient_id: null },
     ]);
     const audits = (): number => r.db.prepare('SELECT count(*) FROM audit_log').pluck().get() as number;
-    const before = counts(r);
+    const before = rowsOf(r);
     const runner = r.runner();
     const run = runner.start(s.id, OWNER);
     await runner.idle();
@@ -399,9 +403,13 @@ describe('suite runner', () => {
       [true, true],
       [true, true],
     ]);
-    // Only the start's audit entry, which the run's routes and runner write with it.
-    expect(counts(r)).toEqual({ ...before, audit_log: before.audit_log! + 1 });
-    expect(audits()).toBe(before.audit_log! + 1);
+    // Every older row is as it was, and the audit log gains only the start's entry, which the run's routes and runner
+    // write with it.
+    const after = rowsOf(r);
+    const older = new Set(before.audit_log);
+    expect({ ...after, audit_log: after.audit_log!.filter((row) => older.has(row)) }).toEqual(before);
+    expect(after.audit_log!.filter((row) => !older.has(row)).map((row) => (JSON.parse(row) as { action: string }).action)).toEqual(['test_run.start']);
+    expect(audits()).toBe(before.audit_log!.length + 1);
     expect(r.sent).toEqual([]);
   });
 

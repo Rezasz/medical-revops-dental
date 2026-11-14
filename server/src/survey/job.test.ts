@@ -545,3 +545,20 @@ describe('the survey job', () => {
     expect(sms(r)).toEqual([]);
   });
 });
+
+it('no survey follows a hand-off placed on an emergency scenario or the complaint scenario, as none follows their cards', async () => {
+  const r = await rig();
+  await tick(r);
+  // The vias the engine writes for an emergency or a complaint: the two cards', and the placed scenarios' own keys
+  // (emergency_broken_tooth is also the screening's, assistant/screening.ts)
+  resolved(r, { from: '09:00', to: '09:05', handoff: 'card:emergency' });
+  resolved(r, { from: '09:10', to: '09:15', handoff: 'card:complaint' });
+  resolved(r, { from: '09:20', to: '09:25', handoff: 'emergency_broken_tooth' });
+  resolved(r, { from: '09:30', to: '09:35', handoff: 'complaint' });
+  // A hand-off placed on any other scenario, or on another card, is surveyed
+  const reschedule = resolved(r, { from: '09:40', to: '09:45', handoff: 'reschedule' });
+  const money = resolved(r, { from: '09:50', to: '09:55', handoff: 'card:money' });
+  at('09:56');
+  expect(await tick(r)).toEqual({ queued: 2, sent: 0, skipped: 4, expired: 0 });
+  expect(rows(r).map((x) => x.conversation_id).sort((a, b) => a - b)).toEqual([reschedule.id, money.id].sort((a, b) => a - b));
+});

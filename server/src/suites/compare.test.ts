@@ -361,3 +361,25 @@ describe('model comparison', () => {
     expect(proving).toEqual([{ id: done.a.id }]);
   });
 });
+
+it('a comparison changes no row outside the suite tables: only its three audit rows are added', async () => {
+  const r = await rig();
+  const s = twoCases(r);
+  // Every row of every table but the suite's (`test_*`), as JSON, by table: an UPDATE in place shows here, as a count does not
+  const rowsOf = (): Record<string, string[]> => {
+    const tables = r.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'test_%' ORDER BY name").pluck().all() as string[];
+    return Object.fromEntries(tables.map((tb) => [tb, (r.db.prepare(`SELECT * FROM "${tb}"`).all() as unknown[]).map((row) => JSON.stringify(row)).sort()]));
+  };
+  const before = rowsOf();
+  const res = await compare(r, s.id, { a: A, b: B }, r.owner);
+  expect(res.statusCode, res.body).toBe(202);
+  await r.t.deps.suiteRunner.idle();
+  expect((await view(r, (res.json() as { comparison: CompareView }).comparison.id)).b).toMatchObject({ state: 'failed' });
+  const after = rowsOf();
+  const changed = Object.keys({ ...before, ...after }).filter((tb) => tb !== 'audit_log' && JSON.stringify(before[tb] ?? null) !== JSON.stringify(after[tb] ?? null));
+  expect(changed).toEqual([]);
+  // The audit log keeps every older row as it was, and gains the comparison's entry and one start for each run
+  const added = (after.audit_log ?? []).filter((row) => !(before.audit_log ?? []).includes(row));
+  expect((before.audit_log ?? []).filter((row) => !(after.audit_log ?? []).includes(row))).toEqual([]);
+  expect(added.map((row) => (JSON.parse(row) as { action: string }).action).sort()).toEqual(['test_run.compare', 'test_run.start', 'test_run.start']);
+});

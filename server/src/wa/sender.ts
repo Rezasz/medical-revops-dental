@@ -112,12 +112,6 @@ export function createWaSender(deps: AppDeps, status: WaSender['status'], opts: 
   const sender: InternalSender = {
     status,
 
-    async isOnWhatsApp(phone) {
-      const socket = opts.businessSocket();
-      if (!socket) throw new Error('not_linked');
-      return socket.isOnWhatsApp(phone);
-    },
-
     async sendToNumber(phone, text) {
       if (!opts.businessSocket()) return { ok: false, error: 'not_linked' };
       const e164 = anyPhone(phone);

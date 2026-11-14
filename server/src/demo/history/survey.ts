@@ -1,6 +1,7 @@
 import { addressKey } from '../../gate/gate.js';
 import { createRandom, deriveSeed } from '../../lib/random.js';
 import { addDays, type LocalDate } from '../../lib/time.js';
+import { neverSurveyAfter } from '../../survey/eligible.js';
 import { episodesPart } from './episodes.js';
 import { replay } from './growth.js';
 import { MINUTE_MS, practiceDay } from './plan.js';
@@ -22,8 +23,6 @@ const RECENT_MS = 30 * 24 * 60 * MINUTE_MS;
 /** An answer comes within this long of the send. */
 const ANSWER_WINDOW_MS = 72 * 60 * MINUTE_MS;
 const CHANNELS: readonly string[] = ['sms', 'email', 'whatsapp'];
-/** Guardrail cards a survey never follows, and the scenarios the generator's own hand-offs name for the same two cases. */
-const NEVER_AFTER_VIA = /emergency|complaint/;
 
 type Row = Extract<HistoryAction, { kind: 'row' }>;
 type Group = 'assistant' | 'team';
@@ -86,7 +85,7 @@ function surveyed(ctx: HistoryContext): Surveyed[] {
   for (const { id, day, list, resolve, key } of all) {
     const channel = key.slice(0, key.indexOf(':'));
     if (!resolve || !CHANNELS.includes(channel)) continue;
-    if (list.some((a) => a.kind === 'event' && a.type === 'handoff' && typeof a.detail.via === 'string' && NEVER_AFTER_VIA.test(a.detail.via))) continue;
+    if (list.some((a) => a.kind === 'event' && a.type === 'handoff' && typeof a.detail.via === 'string' && neverSurveyAfter(a.detail.via))) continue;
     const at = resolve.at.getTime();
     const before = last.get(key);
     if (before !== undefined && at - before < RECENT_MS) continue;

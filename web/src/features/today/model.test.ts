@@ -251,9 +251,9 @@ describe('today model, FD-58', () => {
     expect(olderLine(0)).toBeNull();
     expect(olderLine(12)).toBe('+ 12 still open from before');
     // The count in the headline is picked out so it can be coloured and tweened; none new leaves a plain sentence.
-    expect(headlineParts('Good morning, Benita — 3 items need you')).toEqual({ lead: 'Good morning, Benita — ', count: 3, tail: ' items need you' });
-    expect(headlineParts('Good morning, Benita — 1 item needs you')).toEqual({ lead: 'Good morning, Benita — ', count: 1, tail: ' item needs you' });
-    expect(headlineParts('Good morning, Benita.')).toEqual({ lead: 'Good morning, Benita.', count: null, tail: '' });
+    expect(headlineParts('Good morning, Marisol — 3 items need you')).toEqual({ lead: 'Good morning, Marisol — ', count: 3, tail: ' items need you' });
+    expect(headlineParts('Good morning, Marisol — 1 item needs you')).toEqual({ lead: 'Good morning, Marisol — ', count: 1, tail: ' item needs you' });
+    expect(headlineParts('Good morning, Marisol.')).toEqual({ lead: 'Good morning, Marisol.', count: null, tail: '' });
   });
 
   it('the demo strip reads practice time, and the pause and task words are fixed', () => {

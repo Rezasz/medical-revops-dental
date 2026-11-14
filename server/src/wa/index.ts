@@ -70,5 +70,5 @@ export function createWhatsApp(deps: AppDeps, opts: WhatsAppOpts = {}): { sessio
       await manager.stopAll();
     },
   };
-  return { sessions, sender: { status: sender.status, isOnWhatsApp: sender.isOnWhatsApp, sendToNumber: sender.sendToNumber } };
+  return { sessions, sender: { status: sender.status, sendToNumber: sender.sendToNumber } };
 }

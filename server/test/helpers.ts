@@ -262,7 +262,6 @@ export interface FakeSend {
 export interface FakeWaSender extends WaSender {
   sent: FakeSend[];
   linked: boolean;
-  notOnWhatsApp: Set<string>;
 }
 
 /** Records sends; nothing is stored, as with the real sender. */
@@ -271,9 +270,7 @@ export function fakeWaSender(): FakeWaSender {
   const sender: FakeWaSender = {
     sent: [],
     linked: true,
-    notOnWhatsApp: new Set(),
     status: () => (sender.linked ? view('business', 'linked', '+971500000002') : view('business')),
-    isOnWhatsApp: async (phone) => !sender.notOnWhatsApp.has(phone),
     async sendToNumber(phone, text): Promise<SendResult> {
       if (!sender.linked) return { ok: false, error: 'not_linked' };
       n += 1;

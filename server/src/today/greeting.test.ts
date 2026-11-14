@@ -81,15 +81,15 @@ describe('the greeting', () => {
   });
 
   it('headline and subline: none, one, three; overnight or since Friday', () => {
-    expect(headline('Benita', 7, 3)).toBe('Good morning, Benita — 3 items need you');
-    expect(headline('Benita', 7, 1)).toBe('Good morning, Benita — 1 item needs you');
-    expect(headline('Benita', 7, 0)).toBe('Good morning, Benita.');
+    expect(headline('Marisol', 7, 3)).toBe('Good morning, Marisol — 3 items need you');
+    expect(headline('Marisol', 7, 1)).toBe('Good morning, Marisol — 1 item needs you');
+    expect(headline('Marisol', 7, 0)).toBe('Good morning, Marisol.');
     expect(headline(null, 7, 2)).toBe('Good morning — 2 items need you');
     expect(headline(null, 7, 0)).toBe('Good morning.');
-    expect(headline('Benita', 11, 0)).toBe('Good morning, Benita.');
-    expect(headline('Benita', 12, 0)).toBe('Good afternoon, Benita.');
-    expect(headline('Benita', 16, 4)).toBe('Good afternoon, Benita — 4 items need you');
-    expect(headline('Benita', 17, 4)).toBe('Good evening, Benita — 4 items need you');
+    expect(headline('Marisol', 11, 0)).toBe('Good morning, Marisol.');
+    expect(headline('Marisol', 12, 0)).toBe('Good afternoon, Marisol.');
+    expect(headline('Marisol', 16, 4)).toBe('Good afternoon, Marisol — 4 items need you');
+    expect(headline('Marisol', 17, 4)).toBe('Good evening, Marisol — 4 items need you');
 
     // Wednesday 07:05 after Tuesday's closing: overnight.
     const wed = phx('2026-11-11', '07:05');

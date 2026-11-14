@@ -185,7 +185,6 @@ export function createStubServices(): Omit<AppDeps, 'env' | 'db' | 'log'> {
   };
   const waSender: WaSender = {
     status: () => unlinkedView('business'),
-    isOnWhatsApp: async () => false,
     sendToNumber: async () => ({ ok: false, error: 'not_linked' }),
   };
   const chatModel: ChatModel = {

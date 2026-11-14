@@ -8,13 +8,15 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { getVoiceSettings } from '../src/calls/coverage.js';
 import { callDetail } from '../src/calls/read.js';
+import { seedChannelsFromEnv } from '../src/channels/seed.js';
 import { VOICE_WEBHOOK_PATH } from '../src/channels/voiceWebhook.js';
 import { listMessages, openPatientConversation } from '../src/conversations/core.js';
 import { sendThroughGate } from '../src/gate/gate.js';
+import { parseSettingsKey } from '../src/integrations/crypto.js';
 import { setEnabled } from '../src/integrations/store.js';
 import { MOCK_SIGNATURE_HEADER, MOCK_TIMESTAMP_HEADER, signMockWebhook } from '../src/integrations/contracts/mockProvider.js';
 import { realNowMs } from '../src/lib/clock.js';
-import { callerHangsUp, callerSays, setCallee, simulateInboundCall } from '../src/mocks/voice/calls.js';
+import { callerHangsUp, callerSays, setCallee, setDesk, simulateInboundCall } from '../src/mocks/voice/calls.js';
 import { callRig, callRow, CLOSED_AT, mockCall, OPEN_AT, PRACTICE_PHONE, say, scripted, settle, soloPatient, tool, until, type CallRig } from './calls.js';
 import { authCookie, captureLogger, seedAgent } from './helpers.js';
 
@@ -57,8 +59,13 @@ describe('the voice webhook under attack', () => {
     const bare = await r.t.app.inject({ method: 'POST', url: VOICE_WEBHOOK_PATH, headers: { 'content-type': 'application/json' }, payload: JSON.stringify(incoming) });
     expect(bare.statusCode).toBe(401);
     expect(bare.json()).toEqual({ error: 'invalid_signature' });
-    // The SMS channel's secret is not the voice channel's.
-    expect((await post(r, incoming, { secret: r.m.ctx.secret('MOCK_VOICE_API_KEY') })).statusCode).toBe(401);
+    // The SMS channel's secret is not the voice channel's. The calls rig has no SMS channel, so one is added here, with
+    // its own fictional key and secret; the voice channel is already seeded and stays as it is.
+    const smsSecret = 's'.repeat(40);
+    seedChannelsFromEnv(r.db, { ...r.deps.env, MOCK_SMS_API_KEY: 'k'.repeat(40), MOCK_SMS_WEBHOOK_SECRET: smsSecret }, parseSettingsKey(r.deps.env.SETTINGS_KEY));
+    r.deps.channels.reload();
+    expect(r.deps.channels.webhookSecret('sms')).toBe(smsSecret);
+    expect((await post(r, incoming, { secret: smsSecret })).statusCode).toBe(401);
     expect(callCount(r)).toBe(0);
 
     // Signed: recorded once. The same bytes again, and a new event id for the same call, write nothing more.
@@ -194,14 +201,14 @@ describe('the call under attack', () => {
     // Inbound, from a patient on file.
     const p = soloPatient(r.db);
     const q = soloPatient(r.db, 1);
+    // Open hours with the desk busy: the agent takes the call (overflow), so the greeting and an inbound turn are spoken
+    setDesk(r.m.ctx, 'busy');
     const inbound = simulateInboundCall(r.m.ctx, { from: p.phone });
-    await until('the agent answers', () => callRow(r.db, inbound.id)?.answered_by === 'agent' || callRow(r.db, inbound.id)?.answered_by === 'desk');
-    const spoken: string[] = [];
-    if (callRow(r.db, inbound.id)?.handled_by === 'agent') {
-      callerSays(r.m.ctx, inbound.id, 'When are you open on Fridays?');
-      spoken.push('When are you open on Fridays?');
-      await until('the reply', () => mockCall(r, inbound.id).turns.length === 3);
-    }
+    await until('the agent answers', () => callRow(r.db, inbound.id)?.answered_by === 'agent');
+    expect(callRow(r.db, inbound.id)?.handled_by).toBe('agent');
+    const spoken = ['When are you open on Fridays?'];
+    callerSays(r.m.ctx, inbound.id, 'When are you open on Fridays?');
+    await until('the reply', () => mockCall(r, inbound.id).turns.length === 3);
     callerHangsUp(r.m.ctx, inbound.id);
     await until('the call ends', () => callRow(r.db, inbound.id)?.outcome);
     // Outbound, to another patient, who picks up and speaks.
