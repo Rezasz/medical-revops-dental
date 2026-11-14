@@ -16172,7 +16172,7 @@ invented staff).
 **File map.**
 - FD-14: schema and `conversations/core.ts`.
 - FD-23: `promises.ts` (`promiseState`), `practice/hours.ts`, `conversations/teams.ts` (`listTeams`).
-- FD-35: `today/queries.ts` (the handled rule; amendment A1).
+- FD-35: `today/handled.ts` (the handled rule, `handledBetween`; amendment A1).
 - FD-78: `demoNotice`, `DemoDataNote`.
 - FD-92: `reports/range.ts`.
 - FD-100: the owner list audit query in `server/src/inbox/`.
@@ -16202,16 +16202,24 @@ review m3; PM consult 59).
 
 **Files.**
 - Create:
-  - in `server/src/reports/kpis/`, each with a test: `registry.ts` (`KPIS`, one per line), `frontdesk.ts`,
-    `patients.ts`, `operations.ts`, `money.ts`, `growth.ts` and `compute.ts`;
+  - in `server/src/reports/kpis/`, each with a test: `registry.ts` (`KPIS`, one per line), `values.ts` (the shared
+    helpers), `frontdesk.ts`, `patients.ts`, `operations.ts`, `money.ts`, `growth.ts`, `compute.ts`, and `routes.ts`
+    (`kpiRoutes`, the route's module);
   - `server/src/reports/kpis/scan.test.ts`;
   - in `web/src/features/reports/`: `KpiPanel.tsx`, `KpiCard.tsx`, `FunnelChart.tsx`, `ArBar.tsx`,
-    `TrendChart.tsx`, `OutcomeBars.tsx`, and `kpi-model.ts` with `kpi-model.test.ts`.
+    `TrendChart.tsx`, `OutcomeBars.tsx`, `kpi-model.ts` with `kpi-model.test.ts`, and `KpiPanel.dom.test.tsx`;
+  - `web/src/ui/charts/Sparkline.dom.test.tsx` (PM consult 63).
 - Modify:
   - `contracts/reports.ts` (the types and one route);
-  - its route in a module of its own under `server/src/reports/kpis/`, registered in `routes/index.ts`. Never
-    `reports/routes.ts`, which FD-84 holds while it runs (PM consult 60);
-  - `features/reports/tabs.ts` (one line);
+  - `routes/index.ts`, which registers `kpis/routes.ts`. Never `reports/routes.ts`, which FD-84 holds while it runs
+    (PM consult 60);
+  - `features/reports/tabs.ts` (the tab's line, and the optional `roles`, `presets` and `Head`), `index.tsx` (the
+    tabs by role, a header per tab), `model.ts` with `model.test.ts` (`rangeForTab`), `RangePicker.tsx` (an optional
+    `presets`), `api.ts` (`kpis`) and `reports.css` (PM consult 63);
+  - `ui/charts/palette.ts` (`AFTER_HOURS_OPACITY`) with `palette.test.ts`, and `features/reports/TrafficChart.tsx`
+    (FD-79's m3);
+  - `workflows/lifecycle.ts` (`membersOf` exported) and `reports/episodes.test.ts` (FD-79's m1: one title in double
+    quotes);
   - `server/test/access.ts` (one line, `ADMIN_ONLY`);
   - `.gitattributes` (`server/src/reports/kpis/registry.ts merge=union`).
 
@@ -16221,13 +16229,17 @@ review m3; PM consult 59).
 export type KpiGroup = 'front_desk' | 'patients' | 'operations' | 'money' | 'growth';
 export type KpiWindow = 'range' | 'last_30' | 'month' | 'now' | 'next_5_days' | 'latest_report';
 export type KpiUnit = 'pct' | 'count' | 'seconds' | 'business_min' | 'business_days' | 'cents' | 'hours' | 'minutes' | 'rating' | 'per_100';
-export type KpiUnavailable = 'no_connector' | 'timed_out' | 'no_data' | 'too_few' | 'no_report' | 'not_measured';
+export type KpiUnavailable =
+  'no_connector' | 'timed_out' | 'no_data' | 'too_few' | 'no_report' | 'not_measured' | 'failed';
 export type KpiValue =
   | { state: 'ok'; value: number; unit: KpiUnit; numerator: number | null; denominator: number | null;
-      previous: number | null /* null unless the previous period is fully covered */; parts?: { label: string; value: number }[] }
+      previous: number | null /* null unless the previous period is fully covered */;
+      parts?: { label: string; value: number; unit: KpiUnit }[];
+      as_of?: LocalDate /* latest_report KPIs: the report's day */ }
   | { state: 'unavailable'; reason: KpiUnavailable; detail: string };
 export interface KpiView { key: string; group: KpiGroup; label: string; how: string; window: KpiWindow; window_label: string;
-  source: string; better: 'higher' | 'lower' | null; value: KpiValue }
+  source: string; better: 'higher' | 'lower' | null;
+  noun: string | null /* what numerator and denominator count; null if not counts */; value: KpiValue }
 export interface KpiCharts {
   containment_weekly: { week: LocalDate; pct: number | null }[];
   treatment_funnel: TreatmentFunnel | null;                       // FD-49
@@ -16239,11 +16251,13 @@ export interface KpiReport { range: { from: LocalDate; to: LocalDate; days: numb
 //   ReportsApi gains 'GET /api/reports/kpis': { query: { range?: '7d' | '30d' | '90d' }; res: KpiReport };
 // reports/kpis/registry.ts
 export interface KpiDef { key: string; group: KpiGroup; label: string; how: string; window: KpiWindow;
-  better: 'higher' | 'lower' | null; source: string;
+  better: 'higher' | 'lower' | null; noun: string | null; source: string;
   compute(deps: AppDeps, r: Range, now: Date, signal: AbortSignal): Promise<KpiValue> }
 export const KPIS: readonly KpiDef[];
 // reports/kpis/compute.ts
-export function kpiReport(deps: AppDeps, r: Range, now: Date, signal: AbortSignal): Promise<KpiReport>;
+export const KPI_TIMEOUT_MS = 5000;
+export function kpiReport(deps: AppDeps, r: Range, now: Date, signal: AbortSignal,
+  defs?: readonly KpiDef[] /* KPIS by default; for tests */): Promise<KpiReport>;
 ```
 
 **The KPIs.** "Range" means the selected range: 7, 30 or 90 days ending today. The ranges always end today, so FD-44's
@@ -16263,7 +16277,7 @@ export function kpiReport(deps: AppDeps, r: Range, now: Date, signal: AbortSigna
 | `treatment_conversion` | Treatment scheduled | `scheduled` ÷ `presented` | range (days) | FD-49 `treatmentFunnel` |
 | `eligibility_automation` | Insurance checked without a person | eligibility rows due in range that are `verified` with no item ever opened (`conversation_id` null) ÷ rows checked, self-pay left out | range | FD-54 `exception_checks` |
 | `prior_auth_turnaround` | Prior-auth turnaround | median business days, `data.submitted_at` → `data.decided_at`, AHCCCS rows decided in range; fewer than 3 is `too_few` | range | FD-55 (A2) |
-| `fill_rate` | Cancellation fill rate | `filled` ÷ (`filled` + `unfilled`) closed in range | range | FD-31 `waitlist_fills` |
+| `fill_rate` | Cancellation fill rate | `filled` ÷ (`filled` + `unfilled`) closed in range, cancelled visits only (FD-60's open-time offers left out; PM consult 63) | range | FD-31 `waitlist_fills` |
 | `no_show_rate` | No-show rate | `no_show` ÷ (`completed` + `no_show`), visits dated in range up to yesterday | range | FD-18 `crm_appointments` |
 | `cancellation_rate` | Cancellation rate | `cancelled` ÷ (`completed` + `no_show` + `cancelled`), same visits | range | FD-18 mirror |
 | `chair_hours` | Doctor vs hygiene hours | booked hours of completed visits by provider kind (dentist, hygienist) as parts; value = the doctor's share | range | FD-18 mirror + `crm_providers.kind` |
@@ -16294,9 +16308,13 @@ export function kpiReport(deps: AppDeps, r: Range, now: Date, signal: AbortSigna
   - `too_few`: fewer than 5 in the denominator (3 for turnaround). "Only 2 so far".
   - `no_report`: "The AR aging report first runs at 6:00 AM on a weekday".
   - `not_measured`: for example `prior_auth_turnaround` until A2 lands. "Not measured yet".
+  - `failed`: a KPI that throws, or a connector that answers an error other than a timeout. "Couldn't count this right
+    now" (PM consult 63).
   - One KPI's error never fails the response. It is logged by class.
 - **Previous period.** `previous` is computed only for `range` KPIs, and only when `prevStart` is at or after the
-  earliest conversation in the database. Otherwise it is null and the card shows "—" with no arrow.
+  earliest conversation in the database. The one `month` KPI, `cost_per_booked`, gets last month's figure when that
+  month starts at or after the earliest conversation (PM consult 63). Otherwise it is null and the card shows "—" with
+  no arrow.
 - **Demo label.** `demo` is FD-78's `demoNotice` for the range, shown with `DemoDataNote`. A card whose source is a
   mock (rating, ads, visibility, mirror visits) carries the mock's own label: "Mock Dentrix", "Mock reviews".
 - **Bounds.** Under 1.5 s at p95 for `90d` on the 91-day history with the mocks local; report the distribution.
@@ -16311,13 +16329,17 @@ export function kpiReport(deps: AppDeps, r: Range, now: Date, signal: AbortSigna
   - A visitor sees only this month: the Paid ads tab and its compact card never send `month`. This month and the
     last sit in the window's late weeks, near $200 to $300.
   - FD-80's card shows this month, with its delta against the last. A weekly sparkline would show the early weeks at
-    $1,000 or more, or empty. FD-80's brief rules on it, and FD-80's report gives each week's figure beside $200.
+    $1,000 or more, or empty, and no weekly source exists without counting `ad_leads` by hand. So the card has no
+    sparkline, and FD-80's report gives September's, October's and November's figures beside $200 (PM consult 63).
 - **Web** (FD-79's frame, kit and range control, presets only; tokens, light and dark):
   - **Header.** The eyebrow "REPORTS · KPIs"; the heading "How the practice is doing." with "doing" in the accent;
     the lead line "Every number links to how it is counted."
   - **The hero band.** Three large figures: Resolved by the assistant, Patients due for recall, and Cost per booked
-    patient. Each has its delta chip ("▲ 4 pts" in success or danger by `better`) and a `Sparkline` of the weekly
-    trend.
+    patient (PM consult 63).
+    - Resolved by the assistant has its delta chip ("▲ 4 pts" in success or danger by `better`) and a `Sparkline` of
+      `containment_weekly`: 13 weeks ending today, whatever the range.
+    - Patients due for recall is a `now` figure, with neither.
+    - Cost per booked patient has its delta against last month, and no sparkline.
   - **Groups.** Each group is a titled grid of `KpiCard`s. A card shows the figure in Plus Jakarta Sans display
     weight, the label, and the window chip ("30 days", "This month", "Next 5 open days", "From Monday's report").
     It also shows the delta and "312 of 412 conversations" from the numerator and denominator. "How we count" opens
@@ -16358,14 +16380,32 @@ connector is needed).
   - › "a connector that hangs times out at 5 s and the rest still answer";
   - › "previous is null when the previous period starts before the data";
   - › "90 days on history stays inside its bound".
+- `values.test.ts` › "window labels": the server writes `window_label` (PM consult 63).
 - web `kpi-model.test.ts` › "values in words per unit ($62, 4 s, 12 min, 3.2 days, 18 per 100)" › "delta colour by
-  better" › "unavailable reasons in words" › "window labels".
+  better" › "unavailable reasons in words".
+- PM consult 63's titles:
+  - `values.test.ts` › "a ratio of none is no_data, and under 5 is too_few";
+  - `patients.test.ts` › "unscheduled treatment from the latest list, no_report without one; treatment conversion
+    from the funnel";
+  - `compute.test.ts` › "a KPI that throws answers unavailable, and the log carries its key and error class only"
+    › "the month window's previous is last month's figure, only when the data covers it";
+  - `routes.test.ts` › "only 7d, 30d and 90d: today, a custom range or another key is 400 invalid_range";
+  - `operations.test.ts` › "open chair time sums the next 5 open days from one availability call";
+  - web `kpi-model.test.ts` › "fix links for a missing connector or report, and none for other reasons" › "the hero
+    band: a weekly line for containment only, no delta for recall population, cost per booked against last month";
+  - web `model.test.ts` › "a tab with presets keeps one it offers and sends anything else to 7 days";
+  - web `palette.test.ts` › "the after-hours bars blend to at least 3:1 against --surface in light and dark, and stand
+    apart from series 1";
+  - web `Sparkline.dom.test.tsx` › "no values draw no line, and one value draws a dot" › "a flat series sits at mid
+    height" › "label is the accessible name";
+  - web `KpiPanel.dom.test.tsx` › "staff see no KPIs tab, and an admin's KPIs tab asks for its range with presets
+    only" › "an unavailable card says why and links to the screen that fixes it".
 - **Manual:** at 1280 and 390 px, light and dark, 30 and 90 days on history, with one connector removed, to
   `.agents/FD-80/screens/`.
 
 **File map.**
 - FD-79: `contracts/reports.ts`, `reports/episodes.ts`, `live.ts`, `routes.ts`, `ui/charts/`, `features/reports/`.
-- FD-35: `today/queries.ts` (`handledBetween`, A1; the open-time call).
+- FD-35: `today/handled.ts` (`handledBetween`, A1) and `today/queries.ts` (the open-time call).
 - FD-64: `calls/read.ts` (`callStats`).
 - FD-44: `workflowSummary`, `AudienceDef`, `listWorkflows`; FD-47's recall audience.
 - FD-49: `treatment/funnel.ts`.
