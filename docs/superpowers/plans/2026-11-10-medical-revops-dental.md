@@ -18233,7 +18233,7 @@ FD-105 · **Migration:** —
   checked against the checklist below, with bounds.
 - What fails is fixed here when it is CSS, a token or a class name. Anything else is filed against the task that owns
   it.
-- It also closes seven follow-ups:
+- It also closes eight follow-ups:
   - FD-97's N1: `brand.test.ts` skips a whole rule whose selector ends in `svg`;
   - FD-92's review: `styles.css` still holds the leads core's CSS, and `.topbar-inline` is unused and unstyled;
   - the FD-4 drawer and theme hooks have no automated check;
@@ -18247,7 +18247,12 @@ FD-105 · **Migration:** —
     (`features/setup/setup.css`, `styles.css`' `.sidebar`). At 1440 × 1000 it covers the last nav rows in view until
     the sidebar is scrolled to its end, and a row tabbed into view lands under it, since `.sidebar` sets no
     `scroll-padding-bottom`. Fix, in CSS: keep the focused row clear of the card, checked at 1440 × 900 with a nav
-    row focused from the keyboard.
+    row focused from the keyboard;
+  - FD-80's sparklines (PM consult 68): `ui/charts/Sparkline.tsx` draws its end dot as a `<circle>` in an SVG with
+    `preserveAspectRatio="none"`, so the dot stretches with the chart's width into a wide ellipse (the KPIs tab's
+    hero card, and the bookings line under the visitors chart). Fix: a dot that keeps its shape, such as a
+    zero-length path with round caps and `vector-effect="non-scaling-stroke"`, with `Sparkline.dom.test.tsx`' dot
+    assertions moved to it. Checked by eye at 1280 and 390, in light and dark.
 
 **Files.**
 - Create:
@@ -19129,3 +19134,21 @@ Cross-task facts found while writing the contracts above; each goes into the nam
   read hides the card, a null `next` hides it, and a second route change within 30 s makes no request. The comment
   above the exports test's in-memory registry (`gate/scan.test.ts`) still says "five exports", and FD-81's
   `channelOffer` made six. That word rides in FD-81's fix round if a blocking finding opens one.
+- FD-89 (PM consult 68), from FD-80's review brief (`.agents/FD-80/review-brief.md`), four minors, each fixed red
+  first:
+  - the treatment funnel's subtitle reads "Plans presented in the last 29 days" at 30 days. `FunnelChart.tsx` prints
+    `funnel.days`, which the server sets to the range's days less one, since `treatmentFunnel` counts back from
+    today inclusively; the window itself is right. Fix: the subtitle from the range's own days, as `OutcomeBars`
+    takes `rangeSub`, with an assertion. It rides in FD-80's fix round if a blocking finding opens one;
+  - a rate under 1 % reads "0 %" beside a nonzero count: `kpi-model.ts`' `valueText` rounds a pct to whole
+    (decision 17), and the demo shows "Visitors to bookings 0 %, 13 of 4,814 visitors". Fix: one decimal under 1 %
+    ("0.3 %"), with 0 still "0 %", pinned in `kpi-model.test.ts`;
+  - the demo history's review requests never reach their goal: `demo/history/workflows.ts` sets `goal_at` only in
+    its booking branch, so the KPIs tab reads "Review requests 126, Reviews left 0". Fix: the history marks a share
+    of review sends `review_left`, with a `goal_at` before the anchor, as live runs record it through `reachGoal`
+    (`workflows/runs.ts`), tested on the history's rows;
+  - the demo's mirror figures compare with a period the Dentrix mock barely fills. Its full schedule spans 21 days
+    either side of today (`mocks/dentrix/generate.ts`' `WINDOW_DAYS`), so the previous 30 days read 0 %, and the
+    cards show No-show and Cancellation ▲ 9 pts and Doctor vs hygiene ▲ 39 pts. Fix, one of: the mock's past
+    schedule covers the history's 91 days; or a mirror figure's previous period needs the mirror's own first full
+    day, not the first conversation. Checked on the KPIs tab at 30 days.
