@@ -13,6 +13,8 @@ import {
   peakLine,
   PRESET_OPTIONS,
   rangeKey,
+  kpiQuery,
+  rangeForTab,
   rangeQuery,
   rangeSub,
   replyText,
@@ -185,5 +187,31 @@ describe('reports model', () => {
     expect(failureMessage('invalid_range')).toBe('That range is not valid.');
     expect(failureMessage('network')).toBe('The report could not load.');
     expect(failureMessage('error')).toBe('The report could not load.');
+  });
+
+  it('a tab with presets keeps one it offers and sends anything else to 7 days', () => {
+    const KPI_PRESETS = ['7d', '30d', '90d'] as const;
+    // a preset the tab offers is kept
+    for (const preset of KPI_PRESETS) expect(rangeForTab({ preset }, KPI_PRESETS)).toEqual({ preset });
+    // Today, which the tab does not offer, and a custom range both go to 7 days
+    expect(rangeForTab({ preset: 'today' }, KPI_PRESETS)).toEqual({ preset: '7d' });
+    expect(rangeForTab({ from: '2026-11-02', to: '2026-11-09' }, KPI_PRESETS)).toEqual({ preset: '7d' });
+    // a tab with its own short list sends the others to 7 days, even a custom range
+    expect(rangeForTab({ preset: '90d' }, ['30d'])).toEqual({ preset: '7d' });
+    // a tab with no list offers everything: the range is returned as it is
+    const custom = { from: '2026-11-02', to: '2026-11-09' };
+    expect(rangeForTab(custom, undefined)).toBe(custom);
+    expect(rangeForTab({ preset: 'today' }, undefined)).toEqual({ preset: 'today' });
+    // the page's own range is never rewritten: the same object comes back for the tab that offers it
+    const picked = { preset: '30d' } as const;
+    expect(rangeForTab(picked, KPI_PRESETS)).toBe(picked);
+  });
+
+  it('the KPI request carries 7d, 30d or 90d, and nothing else', () => {
+    expect(kpiQuery({ preset: '7d' })).toEqual({ range: '7d' });
+    expect(kpiQuery({ preset: '30d' })).toEqual({ range: '30d' });
+    expect(kpiQuery({ preset: '90d' })).toEqual({ range: '90d' });
+    expect(kpiQuery({ preset: 'today' })).toEqual({ range: '7d' });
+    expect(kpiQuery({ from: '2026-11-02', to: '2026-11-09' })).toEqual({ range: '7d' });
   });
 });

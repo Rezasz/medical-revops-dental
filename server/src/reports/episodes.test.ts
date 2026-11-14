@@ -107,7 +107,7 @@ describe('episodesBetween', () => {
     expect(episodeEnding(tmp.db, 999_999, iso(TUE, '09:05'), now, p)).toBeNull();
   });
 
-  it('the assistant handled it only with no handoff and no person\'s reply', () => {
+  it("the assistant handled it only with no handoff and no person's reply", () => {
     const handled = say(1, TUE, '09:00');
     reply(handled, ASSISTANT, TUE, '09:00:03');
     // a team set on the thread does not take it from the assistant: only a hand-off or a person's reply does

@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react';
+import type { RangePreset } from '@contracts';
 import { Button, Field, Segmented } from '../../ui';
 import { customRangeProblem, PRESET_OPTIONS, type RangeSel } from './model';
 
 type Choice = 'today' | '7d' | '30d' | '90d' | 'custom';
 
-/** Today / 7 days / 30 days / 90 days as a Segmented control, and a Custom popover with two dates. */
-export function RangePicker({ value, onChange, today }: { value: RangeSel; onChange: (r: RangeSel) => void; today: string }) {
+/**
+ * Today / 7 days / 30 days / 90 days as a Segmented control, and a Custom popover with two dates. With `presets`, only those
+ * presets show and there is no Custom: a tab whose route takes no other range (FD-80's KPIs).
+ */
+export function RangePicker({ value, onChange, today, presets }: { value: RangeSel; onChange: (r: RangeSel) => void; today: string; presets?: readonly RangePreset[] }) {
   const [open, setOpen] = useState(false);
   const [from, setFrom] = useState('preset' in value ? today : value.from);
   const [to, setTo] = useState('preset' in value ? today : value.to);
@@ -18,6 +22,8 @@ export function RangePicker({ value, onChange, today }: { value: RangeSel; onCha
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
 
+  const options: { value: Choice; label: string }[] =
+    presets === undefined ? [...PRESET_OPTIONS, { value: 'custom', label: 'Custom' }] : PRESET_OPTIONS.filter((o) => presets.includes(o.value));
   const choice: Choice = open || !('preset' in value) ? 'custom' : value.preset;
 
   const pick = (c: Choice) => {
@@ -40,8 +46,8 @@ export function RangePicker({ value, onChange, today }: { value: RangeSel; onCha
 
   return (
     <div className="rpt-range">
-      <Segmented<Choice> label="Date range" value={choice} onChange={pick} options={[...PRESET_OPTIONS, { value: 'custom', label: 'Custom' }]} />
-      {open && (
+      <Segmented<Choice> label="Date range" value={choice} onChange={pick} options={options} />
+      {open && presets === undefined && (
         <div className="rpt-range__pop" role="dialog" aria-label="Custom date range">
           <Field label="From" type="date" value={from} onChange={setFrom} />
           <Field label="To" type="date" value={to} onChange={setTo} />

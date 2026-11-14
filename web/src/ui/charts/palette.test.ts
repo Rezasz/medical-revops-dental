@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { SERIES, seriesColor } from './palette';
+import { AFTER_HOURS_OPACITY, SERIES, seriesColor } from './palette';
 
 const css = readFileSync(new URL('../../styles.css', import.meta.url), 'utf8');
 
@@ -55,6 +55,14 @@ function lab(hex: string): { L: number; hue: number } {
   return { L: 116 * fy - 16, hue: ((Math.atan2(200 * (fy - fz), 500 * (fx - fy)) * 180) / Math.PI + 360) % 360 };
 }
 
+/** `fg` at `alpha` over `bg`, per channel in sRGB and rounded to 8 bits, as a browser composites `fill-opacity`. */
+function blend(fg: string, bg: string, alpha: number): string {
+  const f = channels(fg);
+  const b = channels(bg);
+  const hex = f.map((c, i) => Math.round((alpha * c + (1 - alpha) * b[i]!) * 255).toString(16).padStart(2, '0'));
+  return `#${hex.join('')}`;
+}
+
 describe('chart palette', () => {
   it('six series in all three blocks, the two dark lists equal, at least 3:1 against --surface in light and dark, and neighbours apart by at least 15 L* or 25° of hue', () => {
     const light = series(LIGHT, 'light');
@@ -91,5 +99,26 @@ describe('chart palette', () => {
     expect(seriesColor(5)).toBe('var(--series-6)');
     expect(seriesColor(6)).toBe('var(--series-1)');
     expect(seriesColor(-1)).toBe('var(--series-6)');
+  });
+
+  it('the after-hours bars blend to at least 3:1 against --surface in light and dark, and stand apart from series 1', () => {
+    expect(AFTER_HOURS_OPACITY).toBeGreaterThan(0);
+    expect(AFTER_HOURS_OPACITY).toBeLessThanOrEqual(1);
+    for (const [name, tokens] of [
+      ['light', LIGHT],
+      ['dark', DARK],
+      ['system dark', SYSTEM_DARK],
+    ] as const) {
+      const surface = tokens.get('--surface')!;
+      const [one, two] = series(tokens, name);
+      const shown = blend(two!, surface, AFTER_HOURS_OPACITY);
+      expect(contrast(shown, surface), `${name}: after-hours bar ${shown} on --surface`).toBeGreaterThanOrEqual(3);
+      // The after-hours segment sits on the office segment (series 1) in a stacked hour.
+      const [a, b] = [lab(shown), lab(one!)];
+      const apart = Math.abs(a.L - b.L);
+      const turn = Math.abs(a.hue - b.hue) % 360;
+      const hue = Math.min(turn, 360 - turn);
+      expect(apart >= 15 || hue >= 25, `${name}: after-hours bar and series 1: ${apart.toFixed(1)} L*, ${hue.toFixed(0)}°`).toBe(true);
+    }
   });
 });

@@ -16,3 +16,9 @@ export const SERIES: readonly string[] = [
 export function seriesColor(index: number): string {
   return SERIES[((index % SERIES.length) + SERIES.length) % SERIES.length]!;
 }
+
+/**
+ * The opacity of an after-hours bar (`--series-2` over `--surface`), which `palette.test.ts` holds at 3:1 against the surface
+ * in light and dark, and apart from `--series-1`. At 0.35 it was 1.6:1 and nearly gone in dark mode (FD-79's review, m3).
+ */
+export const AFTER_HOURS_OPACITY = 0.8;

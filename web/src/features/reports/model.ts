@@ -167,9 +167,23 @@ export function rangeQuery(sel: RangeSel): { range?: string; from?: string; to?:
   return 'preset' in sel ? { range: sel.preset } : { from: sel.from, to: sel.to };
 }
 
+/** The KPI route's query: it takes 7d, 30d or 90d only, so anything else (the tab never draws one) is asked as 7d. */
+export function kpiQuery(sel: RangeSel): { range: '7d' | '30d' | '90d' } {
+  return { range: 'preset' in sel && (sel.preset === '30d' || sel.preset === '90d') ? sel.preset : '7d' };
+}
+
 /** A string that changes whenever the range does: the polling's dependency. */
 export function rangeKey(sel: RangeSel): string {
   return 'preset' in sel ? `preset:${sel.preset}` : `custom:${sel.from}:${sel.to}`;
+}
+
+/**
+ * The range a tab draws: the page's own range when the tab offers it (a tab with no `presets` offers all), else 7 days.
+ * It never changes the page's state, so the Live tab gets a custom range or Today back after a visit to a tab without them.
+ */
+export function rangeForTab(sel: RangeSel, presets: readonly RangePreset[] | undefined): RangeSel {
+  if (presets === undefined) return sel;
+  return 'preset' in sel && presets.includes(sel.preset) ? sel : { preset: '7d' };
 }
 
 /** "Last 7 days", or a custom range's dates: "Oct 3 – Oct 12". `today` is the practice's date. */

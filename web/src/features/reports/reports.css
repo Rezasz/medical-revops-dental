@@ -497,3 +497,321 @@
     font-size: 0.82rem;
   }
 }
+
+/* ───────── the KPIs tab (plan FD-80) ─────────
+   Every class starts `rpt-kpi-`, so none collides with the Live tab's. Below 768px the hero band, the groups and the charts are
+   one column; from 768px the hero band has three columns, the groups auto-fill, and the charts sit two across. Under
+   prefers-reduced-motion nothing here moves (the count-up is switched off in code). */
+
+.rpt-eyebrow__keep {
+  text-transform: none;
+}
+.rpt-lead {
+  margin: 8px 0 0;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+.rpt-kpi {
+  gap: 20px;
+}
+.rpt-kpi-hero,
+.rpt-kpi-grid,
+.rpt-kpi-charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.rpt-kpi-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.rpt-kpi-group__title {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.rpt-kpi-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  color: var(--text);
+}
+.rpt-kpi-card--hero {
+  padding: 18px 20px;
+  border-top: 3px solid var(--accent);
+}
+.rpt-kpi-card--off {
+  background: var(--surface-2);
+  border-style: dashed;
+  box-shadow: none;
+}
+.rpt-kpi-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rpt-kpi-card__label {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--muted);
+}
+.rpt-kpi-card__window {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-50);
+  color: var(--accent-text);
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.rpt-kpi-card--off .rpt-kpi-card__window {
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+.rpt-kpi-card__figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.rpt-kpi-card__value {
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.rpt-kpi-card--hero .rpt-kpi-card__value {
+  font-size: 2.5rem;
+}
+.rpt-kpi-delta {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.rpt-kpi-delta--success {
+  background: var(--success-50);
+  color: var(--success);
+}
+.rpt-kpi-delta--danger {
+  background: var(--danger-50);
+  color: var(--danger);
+}
+.rpt-kpi-delta--neutral,
+.rpt-kpi-delta--none {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.rpt-kpi-card__counts {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.rpt-kpi-parts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.rpt-kpi-parts__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rpt-kpi-parts__row b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.rpt-kpi-off {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.rpt-kpi-off__icon {
+  color: var(--muted);
+}
+.rpt-kpi-off__why {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+.rpt-kpi-off__fix {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--accent-text);
+}
+
+.rpt-kpi-how {
+  position: relative;
+  margin-top: auto;
+  padding-top: 4px;
+}
+.rpt-kpi-how__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--accent-text);
+  cursor: pointer;
+}
+.rpt-kpi-how__button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.rpt-kpi-how__chevron {
+  transition: transform 0.15s ease;
+}
+.rpt-kpi-how__chevron--open {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rpt-kpi-how__chevron {
+    transition: none;
+  }
+}
+.rpt-kpi-pop {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  bottom: calc(100% - 2px);
+  width: min(300px, calc(100vw - 64px));
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+  font-size: 0.84rem;
+}
+.rpt-kpi-pop p {
+  margin: 0;
+}
+.rpt-kpi-pop__source {
+  margin-top: 6px;
+  color: var(--muted);
+}
+.rpt-kpi-pop__source b {
+  color: var(--text);
+}
+
+/* The charts: one muted line in a frame with nothing to draw, a funnel with its reasons, bookings under the visitors. */
+.rpt-kpi-chart-empty {
+  margin: 0;
+  padding: 18px 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+.rpt-kpi-funnel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.rpt-kpi-reasons__title {
+  margin: 0 0 8px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.rpt-kpi-reasons__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rpt-kpi-reasons__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+  row-gap: 4px;
+  font-size: 0.84rem;
+}
+.rpt-kpi-reasons__count {
+  font-variant-numeric: tabular-nums;
+}
+.rpt-kpi-reasons__bar {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-2);
+}
+.rpt-kpi-reasons__bar span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--series-2);
+}
+.rpt-kpi-multiple {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.rpt-kpi-multiple__label {
+  flex: none;
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.rpt-kpi-multiple__label b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 768px) {
+  .rpt-kpi-hero {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .rpt-kpi-grid {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  }
+  .rpt-kpi-charts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 16px;
+  }
+  .rpt-kpi-funnel {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+}

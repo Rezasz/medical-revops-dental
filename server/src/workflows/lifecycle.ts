@@ -36,7 +36,7 @@ function stageOf(key: string, kind: keyof typeof STAGE_OF_KIND | null): Lifecycl
 }
 
 /** An audience's members now, with the parameters stored on the workflow that has `key`, else the audience's defaults. */
-function membersOf(db: Db, audience: AudienceDef, key: string, now: Date): number {
+export function membersOf(db: Db, audience: AudienceDef, key: string, now: Date): number {
   const wf = getWorkflow(db, key);
   const stored = wf && wf.status !== 'archived' && wf.pattern === 'cadence' ? (wf.settings as CadenceSettings).audience.params : {};
   return audience.members(db, audience.parse(stored), now).length;

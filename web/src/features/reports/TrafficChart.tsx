@@ -2,7 +2,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import type { LiveReport } from '@contracts';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { CHART_ANIMATION_MS, ChartFrame, ChartTooltip, useLoadAnimation } from '../../ui/charts/ChartFrame';
-import { SERIES } from '../../ui/charts/palette';
+import { AFTER_HOURS_OPACITY, SERIES } from '../../ui/charts/palette';
 import { afterHoursLine, hourLabel, peakLine, trafficRows, trafficTable } from './model';
 
 const PHONE = '(max-width: 767.98px)';
@@ -12,7 +12,7 @@ const AXIS = { fontSize: 11, fill: 'var(--muted)' } as const;
 
 /**
  * Traffic by hour: stacked bars over the 24 practice hours on one value axis. Office bars run from the first series colour to
- * the second; after-hours bars are the second at reduced opacity. A phone labels every third hour.
+ * the second; after-hours bars are the second at `AFTER_HOURS_OPACITY`. A phone labels every third hour.
  */
 export function TrafficChart({ report, sub }: { report: LiveReport; sub: string }) {
   const phone = useMediaQuery(PHONE);
@@ -26,7 +26,7 @@ export function TrafficChart({ report, sub }: { report: LiveReport; sub: string 
       sub={sub}
       legend={[
         { label: OFFICE, color: SERIES[0]! },
-        { label: `${AFTER} · assistant only`, color: 'color-mix(in srgb, var(--series-2) 35%, transparent)' },
+        { label: `${AFTER} · assistant only`, color: `color-mix(in srgb, var(--series-2) ${Math.round(AFTER_HOURS_OPACITY * 100)}%, transparent)` },
       ]}
       table={trafficTable(report.traffic)}
     >
@@ -54,7 +54,7 @@ export function TrafficChart({ report, sub }: { report: LiveReport; sub: string 
               )}
             />
             <Bar dataKey="office" name={OFFICE} stackId="hour" fill="url(#rpt-office-gradient)" isAnimationActive={animate} animationDuration={CHART_ANIMATION_MS} />
-            <Bar dataKey="after_hours" name={AFTER} stackId="hour" fill={SERIES[1]} fillOpacity={0.35} isAnimationActive={animate} animationDuration={CHART_ANIMATION_MS} />
+            <Bar dataKey="after_hours" name={AFTER} stackId="hour" fill={SERIES[1]} fillOpacity={AFTER_HOURS_OPACITY} isAnimationActive={animate} animationDuration={CHART_ANIMATION_MS} />
           </BarChart>
         </ResponsiveContainer>
       </div>

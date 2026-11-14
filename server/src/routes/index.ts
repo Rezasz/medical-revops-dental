@@ -52,6 +52,7 @@ import { adsRoutes } from '../ads/routes.js';
 import { socialRoutes } from '../social/routes.js';
 import { integrationsScreenRoutes } from './integrationsScreen.js';
 import { reportsRoutes } from '../reports/routes.js';
+import { kpiRoutes } from '../reports/kpis/routes.js';
 import { setupChecklistRoutes } from '../setup/routes.js';
 import { surveyRoutes } from '../survey/routes.js';
 
@@ -111,6 +112,7 @@ export const ROUTE_MODULES: readonly RouteModule[] = [
   adsRoutes,
   integrationsScreenRoutes,
   reportsRoutes,
+  kpiRoutes,
   setupChecklistRoutes,
   surveyRoutes,
 ];

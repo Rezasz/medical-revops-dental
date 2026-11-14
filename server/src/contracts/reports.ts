@@ -3,7 +3,11 @@
 
 import type { LocalDate, Weekday } from '../lib/time.js';
 import type { IsoTime } from './common.js';
+import type { CallOutcome } from './calls.js';
+import type { ArAgingBody } from './dailyReports.js';
 import type { DemoNotice } from './demo.js';
+import type { SiteStats } from './site.js';
+import type { TreatmentFunnel } from './treatment.js';
 
 export type RangePreset = 'today' | '7d' | '30d' | '90d';
 
@@ -72,10 +76,68 @@ export interface LiveReport {
   demo: DemoNotice | null;
 }
 
+// ───────────── KPIs (FD-80, spec §6.11) ─────────────
+
+export type KpiGroup = 'front_desk' | 'patients' | 'operations' | 'money' | 'growth';
+export type KpiWindow = 'range' | 'last_30' | 'month' | 'now' | 'next_5_days' | 'latest_report';
+export type KpiUnit = 'pct' | 'count' | 'seconds' | 'business_min' | 'business_days' | 'cents' | 'hours' | 'minutes' | 'rating' | 'per_100';
+/** `failed` is a KPI that threw, or a connector call that answered an error other than a timeout. */
+export type KpiUnavailable = 'no_connector' | 'timed_out' | 'no_data' | 'too_few' | 'no_report' | 'not_measured' | 'failed';
+
+export type KpiValue =
+  | {
+      state: 'ok';
+      /** `pct` is 0 to 100 and unrounded; cents are whole */
+      value: number;
+      unit: KpiUnit;
+      numerator: number | null;
+      denominator: number | null;
+      /** null unless the previous period is fully covered by the data */
+      previous: number | null;
+      /** each part carries its own unit: the urgent calls under a percentage are a count */
+      parts?: { label: string; value: number; unit: KpiUnit }[];
+      /** `latest_report` KPIs: the day of the report the figure was read from */
+      as_of?: LocalDate;
+    }
+  | { state: 'unavailable'; reason: KpiUnavailable; detail: string };
+
+export interface KpiView {
+  key: string;
+  group: KpiGroup;
+  label: string;
+  how: string;
+  window: KpiWindow;
+  window_label: string;
+  source: string;
+  better: 'higher' | 'lower' | null;
+  /** what the numerator and denominator count, plural ("conversations"); null when they are not counts */
+  noun: string | null;
+  value: KpiValue;
+}
+
+export interface KpiCharts {
+  /** 13 weeks of 7 days, the last ending today, whatever the range; `week` is each week's first day. Every chart is null when it could not be built. */
+  containment_weekly: { week: LocalDate; pct: number | null }[] | null;
+  treatment_funnel: TreatmentFunnel | null;
+  ar_aging: ArAgingBody['buckets'] | null;
+  /** the entries above 0, highest first */
+  calls_by_outcome: { outcome: CallOutcome; count: number }[] | null;
+  site_trend: SiteStats['trend'] | null;
+}
+
+export interface KpiReport {
+  range: { from: LocalDate; to: LocalDate; days: number };
+  kpis: KpiView[];
+  charts: KpiCharts;
+  demo: DemoNotice | null;
+}
+
 export interface ReportsApi {
   'GET /api/reports/live/now': { res: LiveNow };
   /** `range` is a preset (default 7d); `from` and `to` (both, at most 92 days, no earlier than 400 days ago) are a custom range. 400 invalid_range; 400 range_too_big over 20 000 episodes. */
   'GET /api/reports/live': { query: { range?: string; from?: string; to?: string }; res: LiveReport };
+  /** Admins and the owner only. `range` is '7d' (default), '30d' or '90d'; anything else is 400 invalid_range. */
+  'GET /api/reports/kpis': { query: { range?: '7d' | '30d' | '90d' }; res: KpiReport };
 }
 
-export const REPORTS_ROUTES = ['GET /api/reports/live/now', 'GET /api/reports/live'] as const satisfies readonly (keyof ReportsApi)[];
+export const REPORTS_ROUTES = ['GET /api/reports/live/now', 'GET /api/reports/live', 'GET /api/reports/kpis'] as const satisfies readonly (keyof ReportsApi)[];
