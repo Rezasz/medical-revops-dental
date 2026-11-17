@@ -1,7 +1,8 @@
 // The channel registry (spec §6.3): the app asks it for a channel's provider. One enabled channel integration holds
 // each role (the integrations store's index); the providers are built from them on first ask and dropped on
 // reload(), which the integrations routes call after any change to a channel. WhatsApp (FD-22) is offered only while
-// the business session is linked. Also the mock providers' testers.
+// the business session is linked. SMS is Twilio's (FD-154) when an enabled Twilio channel holds the role, else the mock's
+// as before. Also the mock providers' and Twilio's testers.
 
 import type { Channel } from '../contracts.js';
 import { connectorAllowHosts } from '../connectors/registry.js';
@@ -16,6 +17,7 @@ import { CHANNEL_SEND_TIMEOUT_MS, createMockSmsProvider, type MockProviderOption
 import type { ChannelProvider, VoiceControl } from './types.js';
 import { createMockVoiceControl, createMockVoiceProvider } from './voice.js';
 import { createSocialProvider } from './social.js';
+import { createTwilioSmsProvider, testTwilioAccount } from './twilioSms.js';
 import { createWebchatProvider } from './webchat.js';
 import { createWhatsAppProvider } from './whatsapp.js';
 
@@ -31,6 +33,19 @@ export interface ChannelRegistry {
    * (a test's fake, the stub services) need not spell it; only `calls/` asks for it.
    */
   voiceControl?(): VoiceControl | null;
+  /**
+   * FD-154: the enabled SMS channel when Twilio holds it, for its webhooks; null otherwise. Optional, as the call control is:
+   * a registry without Twilio need not spell it. No provider: the Auth Token is the webhooks' signing key, read when
+   * asked, server-internal (never in a response or a log).
+   */
+  twilioSms?(): TwilioSmsAccount | null;
+}
+
+/** What the Twilio webhooks read: the integration for the logs, the practice's number, and the signing key. */
+export interface TwilioSmsAccount {
+  integrationId: number;
+  from: string;
+  authToken(): string | null;
 }
 
 /** What an adapter builds a provider from: the integration's id and config, and its secrets read when asked. */
@@ -38,6 +53,8 @@ interface AdapterInput {
   integrationId: number;
   config: Record<string, unknown>;
   apiKey(): string | null;
+  /** any of the integration's secrets, by name (Twilio's auth_token) */
+  secret(name: string): string | null;
   fetch: FetchLike;
 }
 
@@ -85,6 +102,24 @@ function adapters(
     webchat: { channel: 'webchat', create: (i) => createWebchatProvider(i) },
     // FD-77: no URL or key here; the `social` connector is the account, read at send time.
     social_inbox: { channel: 'social', create: (i) => createSocialProvider(deps, i.integrationId) },
+    // FD-154: real texts. The config is the store's, checked by its schema when written; read again here.
+    twilio_sms: {
+      channel: 'sms',
+      create(i) {
+        const { account_sid: accountSid, from_number: from, messaging_service_sid: service } = i.config;
+        if (typeof accountSid !== 'string' || typeof from !== 'string') return null;
+        return createTwilioSmsProvider({
+          integrationId: i.integrationId,
+          accountSid,
+          authToken: i.secret('auth_token'),
+          from,
+          messagingServiceSid: typeof service === 'string' ? service : null,
+          publicUrl: deps.env.PUBLIC_URL,
+          fetch: i.fetch,
+          log: deps.log,
+        });
+      },
+    },
   };
 }
 
@@ -121,6 +156,9 @@ function accountTester(path: string): IntegrationTester {
 
 export const mockSmsTester = accountTester('/sms/v1/account');
 export const mockEmailTester = accountTester('/email/v1/account');
+/** FD-154: GET /Accounts/{Sid}.json with the SID and Auth Token, read-only; never a send. */
+export const twilioSmsTester: IntegrationTester = (view, secret, signal) =>
+  testTwilioAccount(testerFetch ?? channelFetch(null), view.config.account_sid, secret('auth_token'), signal);
 
 /** What the registry and its providers read; the WhatsApp services are read from deps when asked, never kept. */
 // connectors is optional (FD-77): the app's registry passes it for the social provider; a test's registry may not.
@@ -141,6 +179,8 @@ export function createChannelRegistry(deps: ChannelRegistryDeps): ChannelRegistr
   const fetch = channelFetch(deps.env);
   testerFetch = fetch;
   let providers: Map<Channel, ChannelProvider> | null = null;
+  // Which provider key built each channel's provider, built and dropped with them (FD-154: is SMS Twilio's).
+  let providerKeys = new Map<Channel, string>();
   // The voice channel's call control, built with the providers and dropped with them.
   let voice: VoiceControl | null = null;
 
@@ -159,16 +199,24 @@ export function createChannelRegistry(deps: ChannelRegistryDeps): ChannelRegistr
   function build(): Map<Channel, ChannelProvider> {
     const built = new Map<Channel, ChannelProvider>();
     voice = null;
+    providerKeys = new Map();
     const ids = db.prepare("SELECT id FROM integrations WHERE kind = 'channel' AND enabled = 1 ORDER BY id").pluck().all() as number[];
     for (const id of ids) {
       const view = getIntegration(db, id);
       const adapter = view && Object.hasOwn(byProvider, view.provider) ? byProvider[view.provider] : undefined;
       if (!view || !adapter || view.role !== adapter.channel || built.has(adapter.channel)) continue;
       const channel = adapter.channel;
-      const input: AdapterInput = { integrationId: id, config: view.config, apiKey: () => secretOf(id, 'api_key', channel), fetch };
+      const input: AdapterInput = {
+        integrationId: id,
+        config: view.config,
+        apiKey: () => secretOf(id, 'api_key', channel),
+        secret: (name) => secretOf(id, name, channel),
+        fetch,
+      };
       const provider = adapter.create(input);
       if (!provider) continue;
       built.set(channel, provider);
+      providerKeys.set(channel, view.provider);
       if (channel === 'voice') voice = adapter.control?.(input) ?? null;
     }
     return built;
@@ -200,6 +248,12 @@ export function createChannelRegistry(deps: ChannelRegistryDeps): ChannelRegistr
     },
     voiceControl() {
       return current().has('voice') ? voice : null;
+    },
+    twilioSms() {
+      const sms = current().get('sms');
+      if (!sms || providerKeys.get('sms') !== 'twilio_sms') return null;
+      const { integrationId, from } = sms;
+      return { integrationId, from, authToken: () => secretOf(integrationId, 'auth_token', 'sms') };
     },
   };
 }

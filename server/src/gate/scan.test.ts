@@ -135,6 +135,7 @@ const PROVIDER_MODULES: readonly string[] = [
   path('channels', 'mockEmail.ts'), // createMockEmailProvider; imports postToMockProvider from mockSms
   path('channels', 'mockSms.ts'), // createMockSmsProvider, and postToMockProvider, the mock POST both mocks share
   path('channels', 'social.ts'), // FD-77: createSocialProvider, over the `social` connector's reply tool; refuses a public comment reply that FD-70's check flags
+  path('channels', 'twilioSms.ts'), // FD-154: createTwilioSmsProvider over Twilio's Messages API, and testTwilioAccount (a GET, never a send)
   path('channels', 'voice.ts'), // FD-64: createMockVoiceProvider (say into a call, or dial) and createMockVoiceControl (forward, hang up); imports postToMockProvider
   path('channels', 'webchat.ts'), // FD-67: createWebchatProvider; local, returns an id and stores nothing (the widget polls)
   path('channels', 'whatsapp.ts'), // createWhatsAppProvider, over deps.waSender
@@ -192,6 +193,8 @@ const REGISTRY_EXPORTS: readonly string[] = [
   'createChannelRegistry', // the registry object; the providers stay in its closure
   'mockEmailTester', // an account check, GET /email/v1/account, that sends nothing
   'mockSmsTester', // an account check, GET /sms/v1/account, that sends nothing
+  'TwilioSmsAccount', // FD-154: a type: the Twilio webhooks' integration id, practice number and signing key; no provider
+  'twilioSmsTester', // FD-154: an account check, GET /Accounts/{Sid}.json, that sends nothing
 ];
 
 // The export forms, each tried where `export` stands: a default export, `export *`, an export list, a declaration.
@@ -298,6 +301,7 @@ const REGISTRY_MEMBERS: readonly string[] = [
   'reload', // drops the providers, returns nothing
   'webhookSecret', // the enabled channel's webhook secret, a string; never a provider
   'voiceControl', // FD-64: the voice channel's forward and hang-up, which send nothing; only calls/ may name it (calls.attack.test.ts)
+  'twilioSms', // FD-154: the Twilio SMS channel's integration id, number and Auth Token (the webhooks' signing key); never a provider
 ];
 
 /**
@@ -657,11 +661,13 @@ describe('the one send path', () => {
   it("the channel registry's exports are listed, so a new one is reviewed", () => {
     expect(registryExports(readFileSync(join(SRC, REGISTRY), 'utf8'))).toEqual({ added: [], gone: [] });
 
-    // In memory: the registry's six exports, then one more of each kind.
+    // In memory: the registry's eight exports, then one more of each kind.
     const registry = [
       'export interface ChannelRegistry {\n  forChannel(channel: Channel): ChannelProvider | null;\n}',
       "export const mockSmsTester = accountTester('/sms/v1/account');",
       "export const mockEmailTester = accountTester('/email/v1/account');",
+      'export interface TwilioSmsAccount {\n  integrationId: number;\n}',
+      'export const twilioSmsTester: IntegrationTester = (view, secret, signal) => testTwilioAccount(f, view, secret, signal);',
       "export type ChannelRegistryDeps = Pick<AppDeps, 'db' | 'env' | 'log' | 'waSender' | 'waSessions'>;",
       'export function channelOffer(channels: ChannelRegistry, channel: Channel) {\n  return null;\n}',
       'export function createChannelRegistry(deps: ChannelRegistryDeps): ChannelRegistry {\n  return { forChannel: (c) => providers.get(c) ?? null };\n}',
@@ -725,6 +731,8 @@ describe('the one send path', () => {
       "  webhookSecret(channel: 'sms' | 'email' | 'voice'): string | null;",
       '  /** The enabled voice channel\'s call control (FD-64), or null with none. */',
       '  voiceControl?(): VoiceControl | null;',
+      "  /** FD-154: the enabled SMS channel when Twilio holds it, or null. */",
+      '  twilioSms?(): TwilioSmsAccount | null;',
       '}',
       '',
       'export function createChannelRegistry(deps: ChannelRegistryDeps): ChannelRegistry {',
