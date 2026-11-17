@@ -145,6 +145,8 @@ describe('phone Settings', () => {
             ? ADMIN
             : path === '/api/demo/time'
               ? { fictional: true }
+              : path === '/api/gate'
+                ? { outreach_paused: false, batch_caps: {}, allowlist: [] }
               : path === '/api/demo/history'
                 ? { history: { state: 'none', seed: null, days: null, from: null, to: null, done_through: null, counts: {}, generated_at: null, error_class: null }, available: { ok: true } }
                 : path === '/api/demo/reset'
@@ -159,20 +161,25 @@ describe('phone Settings', () => {
       </SessionProvider>,
     );
     await screen.findByRole('button', { name: 'Reset demo' });
+    await screen.findByLabelText('Add numbers');
     const page = screen.getByText('Install the app').closest('.pset') as HTMLElement;
     const order = Array.from(page.children).map((el) => el.textContent ?? '');
     const at = (needle: string): number => order.findIndex((t) => t.includes(needle));
     expect(at('Install the app')).toBeGreaterThanOrEqual(0);
     expect(at('Demo data')).toBe(at('Install the app') + 1);
     expect(at('Reset the demo')).toBe(at('Demo data') + 1);
+    // The demo phone numbers follow the demo data card
+    expect(at('Demo phone numbers')).toBe(at('Reset the demo') + 1);
+    expect(at('In demo mode the app texts')).toBe(at('Demo phone numbers') + 1);
     cleanup();
 
     calls.length = 0;
     const staff = mount(STAFF);
     await screen.findByText('Sam Tester');
     await waitFor(() => expect(staff).toContain('GET /api/auth/me'));
-    expect(staff.filter((c) => c.includes('/api/demo/'))).toEqual([]);
+    expect(staff.filter((c) => c.includes('/api/demo/') || c.includes('/api/gate'))).toEqual([]);
     expect(screen.queryByText('Demo data')).toBeNull();
+    expect(screen.queryByText('Demo phone numbers')).toBeNull();
   });
 
   it('signs out', async () => {

@@ -6,6 +6,7 @@ import { useTheme } from '../../app/theme';
 import { installState, promptInstall, subscribeInstall } from '../../lib/install';
 import { Avatar, Button, SectionLabel, SettingRow, Toggle } from '../../ui';
 import { DemoDataCard } from './DemoDataCard';
+import { DemoNumbersCard } from './DemoNumbersCard';
 import { NotificationsRow } from './Notifications';
 
 function ToggleRow({ title, sub, checked, onChange }: { title: string; sub: string; checked: boolean; onChange: (on: boolean) => void }) {
@@ -68,6 +69,7 @@ export function PhoneSettings() {
       <NotificationsRow />
       <InstallRow />
       {view.role === 'admin' && <DemoDataCard />}
+      {view.role === 'admin' && <DemoNumbersCard />}
       {view.role === 'admin' && <SettingRow icon={Monitor} tone="muted" title="Practice settings live on the desktop" sub="Connections, schedule and the team" />}
       <Button variant="secondary" block onClick={() => void signOut()}>
         Sign out
