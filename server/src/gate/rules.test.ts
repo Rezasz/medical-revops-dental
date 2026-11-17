@@ -402,6 +402,10 @@ describe('the voice rule', () => {
       expect(reason(req, passing({ smsProvider: 'twilio_sms', allowlisted: true })), req.author.kind).toMatch(/^allowed:/);
       expect(reason(req, passing({ smsProvider: 'mock_sms' })), req.author.kind).toMatch(/^allowed:/);
     }
+    // Rule 2 comes before every exception: an emergency, an opt-out confirmation and a valid web request are held too.
+    for (const o of [{ emergency: true }, { optedOut: true, confirmsOptOut: true }, { web_request: 'valid' as const }]) {
+      expect(reason(reply, passing({ smsProvider: 'twilio_sms', ...o })), JSON.stringify(o)).toBe('not_allowlisted');
+    }
     // Any provider of the store but the mock is held, so a later real one is too.
     expect(reason(reply, passing({ smsProvider: 'other_sms' }))).toBe('not_allowlisted');
     // A provider with no store row (a test's fake) is as before.
