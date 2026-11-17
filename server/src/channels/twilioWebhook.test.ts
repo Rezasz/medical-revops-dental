@@ -94,16 +94,19 @@ describe("Twilio's inbound SMS webhook", () => {
   });
 
   it('drops a sender off the demo allowlist in fictional mode: a count, no conversation', async () => {
-    const { t } = await setup();
+    const { t, cap } = await setup();
     const res = await post(t, INBOUND, fixture('inbound-sms.form'), { set: { From: STRANGER, MessageSid: 'SM0123456789abcdef0123456789ab0102' } });
     expect(res.statusCode).toBe(200);
     expect(patientThread(t.db, STRANGER)).toBeUndefined();
     expect(t.db.prepare("SELECT COUNT(*) FROM conversations WHERE channel = 'sms'").pluck().get()).toBe(0);
     expect(t.db.prepare("SELECT channel, reason, count FROM inbound_drops").all()).toEqual([{ channel: 'sms', reason: 'not_allowlisted', count: 1 }]);
+    // Ids and outcomes only: not the stranger's number, not the text.
+    expect(cap.text()).not.toContain('5550177');
+    expect(cap.text()).not.toContain('cleaning');
   });
 
   it('refuses with 403 a changed parameter, a wrong URL, a missing header or another token, and records nothing', async () => {
-    const { t } = await setup();
+    const { t, cap } = await setup();
     const form = fixture('inbound-sms.form');
     const signed = new URLSearchParams(form);
     const good = twilioSignature(TOKEN, `${PUBLIC_URL}${INBOUND}`, [...signed.entries()]);
@@ -115,6 +118,7 @@ describe("Twilio's inbound SMS webhook", () => {
       await post(t, INBOUND, form, { token: 'beadbeadbeadbeadbeadbeadbeadbead' }),
     ];
     expect(refusals.map((r) => r.statusCode)).toEqual([403, 403, 403, 403]);
+    for (const s of ['5550142', 'cleaning', 'Changed', TOKEN, good]) expect(cap.text()).not.toContain(s);
     expect(t.db.prepare("SELECT COUNT(*) FROM conversations WHERE channel = 'sms'").pluck().get()).toBe(0);
   });
 
@@ -148,6 +152,7 @@ describe("Twilio's status callback", () => {
     expect(res.statusCode).toBe(200);
     expect(listMessages(t.db, c.id).find((m) => m.id === sent.id)?.delivery).toBe('failed');
     expect(cap.lines().find((l) => l.outcome === 'delivery_moved')).toMatchObject({ status: 'failed', twilio_code: 30034, message_id: sent.id });
+    for (const s of ['5550142', '5550100', 'See you']) expect(cap.text()).not.toContain(s);
   });
 
   it('moves a delivered text forward, and refuses an unsigned status', async () => {
