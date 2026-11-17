@@ -184,10 +184,33 @@ const CLAIMS: readonly RegExp[] = [
   /\b(?:en|a) la lista de espera\b.*\b(?:agregue|anote|puse|quedo|esta)\b|\b(?:agregue|anote|puse)\b.*\blista de espera\b/u,
 ];
 
-/** The reply says something was done — booked, moved, cancelled, confirmed, wait-listed, requested. */
-export function claimsCompletion(reply: string): boolean {
+// FD-157: after register_new_patient succeeded this turn, "you're all set up" is true. These phrases, and only these,
+// are cut from a reply before its claim is read again. A phrase that runs on into a time or another verb ("all set for
+// Tuesday", "set up and booked") is no registration phrase, so it stays and still claims.
+const REGISTERED: readonly RegExp[] = [
+  // English
+  /\byou(?:'re| are) (?:now )?(?:all )?set up(?: (?:as an? (?:new )?patient|in our system|with us))?\b(?! (?:for|to|on|at|with|and|in)\b)/gu,
+  /\byou(?:'re| are) (?:now )?all set\b(?! (?:up|for|to|on|at|with|and|in)\b)/gu,
+  /\b(?:i'?ve|i have|we'?ve|we have|i|we) (?:just |now )?(?:added|put) you (?:as an? (?:new )?patient|(?:in|into|to) our (?:system|records|patient (?:list|records)))\b(?! (?:for|on|at|and)\b)/gu,
+  // Spanish
+  /(?<!\bque )\b(?:ya )?(?:le|lo|la) (?:agregue|anote|apunte|registre|puse) (?:como (?:nuev[ao] )?paciente(?: nuev[ao])?|en nuestro (?:sistema|registro))\b(?! (?:y|para)\b)/gu,
+];
+
+// What a booking, a move, a cancellation, a confirmation or a wait list says once done: once the registration phrases
+// are cut, any of these left in the reply still refuses it, even where CLAIMS would not read it ("all set up, booked
+// for Tuesday").
+const DONE_WORDS = /\b(?:booked|scheduled|confirmed|moved|rescheduled|cancell?ed|reserved|wait ?listed)\b|\bwait ?list\b|\b(?:confirmad|agendad|programad|reservad|reprogramad|cancelad)[ao]s?\b|\blista de espera\b/u;
+
+/**
+ * The reply says something was done — booked, moved, cancelled, confirmed, wait-listed, requested. `registered`: a
+ * register_new_patient succeeded this turn, so its own wording is no claim (FD-157); anything else the reply claims is.
+ */
+export function claimsCompletion(reply: string, o: { registered?: boolean } = {}): boolean {
   const t = foldText(reply);
-  return CLAIMS.some((re) => re.test(t));
+  if (!CLAIMS.some((re) => re.test(t))) return false;
+  if (o.registered !== true) return true;
+  const rest = REGISTERED.reduce((s, re) => s.replace(re, ' ; '), t);
+  return CLAIMS.some((re) => re.test(rest)) || DONE_WORDS.test(rest);
 }
 
 const MEDIA_WORDS =

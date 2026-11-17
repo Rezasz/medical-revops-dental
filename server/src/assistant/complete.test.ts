@@ -162,5 +162,40 @@ describe('completion checks', () => {
       expect.soft(mentionsMedia(text), text).toBe(true);
     }
     for (const text of ['See you Tuesday at 9:00 AM', 'Su cita quedó para el martes']) expect.soft(mentionsMedia(text), text).toBe(false);
+    // A registration this turn changes none of these.
+    for (const text of claims) expect.soft(claimsCompletion(text, { registered: true }), `registered: ${text}`).toBe(true);
+    for (const text of plain) expect.soft(claimsCompletion(text, { registered: true }), `registered: ${text}`).toBe(false);
+  });
+
+  it('after a registration this turn, its own wording is no claim, and every other claim still is (FD-157)', () => {
+    const registration = [
+      "Thanks Sam, you're all set up! Here are some times: Tue, Nov 17 at 9:00 AM or Thu, Nov 19 at 10:00 AM. Which works?",
+      "You're all set! Which day suits you for your first visit?",
+      "You're all set up as a new patient. Would you like me to book your first visit?",
+      "Great, I've added you as a new patient. Here are a few times: Tue, Nov 17 at 9:00 AM.",
+      'We added you to our system. What day works best?',
+      'Gracias, Sam. Le agregué como paciente nuevo. ¿Quiere que le reserve el martes a las 9:00 a. m.?',
+    ];
+    const stillClaims = [
+      "You're booked for Tue, Nov 17 at 9:00 AM.",
+      "Thanks Sam, you're all set up! You're booked for Tue, Nov 17 at 9:00 AM.",
+      "You're all set up and booked for Tuesday at 9:00 AM.",
+      "You're all set up, booked for Tuesday at 9:00 AM.",
+      "You're all set for Tuesday at 9:00 AM!",
+      "You're all set to come in Tuesday at 9:00 AM.",
+      "I've added you as a new patient and scheduled your exam for Tuesday.",
+      "I've added you as a new patient. Your visit is confirmed for Tuesday.",
+      "You're all set up! I've moved your cleaning to Thursday.",
+      "You're all set up, and your visit was cancelled.",
+      "We've added you to the waitlist.",
+      'Le agregué como paciente nuevo y su cita quedó confirmada.',
+      'Le agregué como paciente nuevo. Le agendé el martes a las 9.',
+    ];
+    for (const text of registration) {
+      expect.soft(claimsCompletion(text, { registered: true }), `registered: ${text}`).toBe(false);
+      // With no registration this turn, the same words are still a claim.
+      expect.soft(claimsCompletion(text), text).toBe(true);
+    }
+    for (const text of stillClaims) expect.soft(claimsCompletion(text, { registered: true }), `registered: ${text}`).toBe(true);
   });
 });
