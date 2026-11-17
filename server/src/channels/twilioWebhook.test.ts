@@ -34,18 +34,18 @@ afterEach(async () => {
 });
 
 /** The Twilio SMS channel as an admin would add it in the Integrations screen. */
-function addTwilio(db: Db, enabled = true): number {
+function addTwilio(db: Db, enabled = true, withToken = true): number {
   const view = createIntegration(db, { kind: 'channel', provider: 'twilio_sms', role: 'sms', name: 'Twilio SMS', config: { account_sid: ACCOUNT, from_number: PRACTICE } });
-  setSecret(db, key, view.id, 'auth_token', TOKEN);
+  if (withToken) setSecret(db, key, view.id, 'auth_token', TOKEN);
   if (enabled) setEnabled(db, view.id, true);
   return view.id;
 }
 
-async function setup(o: { twilio?: boolean } = {}) {
+async function setup(o: { twilio?: boolean; token?: boolean } = {}) {
   const cap = captureLogger();
   const t = await buildTestApp({ env: testEnv({ PUBLIC_URL }), log: cap.log });
   open.push(t);
-  const id = o.twilio === false ? null : addTwilio(t.db);
+  const id = o.twilio === false ? null : addTwilio(t.db, true, o.token !== false);
   t.deps.channels.reload();
   addToDemoAllowlist(t.db, { phone: PATIENT, label: 'Demo phone' }, null);
   return { t, cap, id };
@@ -115,6 +115,15 @@ describe("Twilio's inbound SMS webhook", () => {
       await post(t, INBOUND, form, { token: 'beadbeadbeadbeadbeadbeadbeadbead' }),
     ];
     expect(refusals.map((r) => r.statusCode)).toEqual([403, 403, 403, 403]);
+    expect(t.db.prepare("SELECT COUNT(*) FROM conversations WHERE channel = 'sms'").pluck().get()).toBe(0);
+  });
+
+  it('refuses every request while the Twilio channel has no Auth Token, and records nothing', async () => {
+    const { t } = await setup({ token: false });
+    const empty = await post(t, INBOUND, fixture('inbound-sms.form'), { token: '' });
+    const none = await post(t, INBOUND, fixture('inbound-sms.form'), { signature: null });
+    const status = await post(t, STATUS, fixture('status-undelivered.form'), { token: '' });
+    expect([empty.statusCode, none.statusCode, status.statusCode]).toEqual([403, 403, 403]);
     expect(t.db.prepare("SELECT COUNT(*) FROM conversations WHERE channel = 'sms'").pluck().get()).toBe(0);
   });
 
