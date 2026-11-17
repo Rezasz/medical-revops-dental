@@ -1126,3 +1126,62 @@ describe('the send gate on a call', () => {
     expect(await gateIdle(0)).toBe(true);
   });
 });
+
+describe('the gate on a Twilio SMS channel (FD-154)', () => {
+  /**
+   * The real registry with Twilio holding SMS in place of the mock, as an admin switches it in the Integrations screen.
+   * Twilio's provider is the registry's own, its send replaced by a recorder, so no request leaves the test.
+   */
+  async function twilioSetup(): Promise<Setup & { texts: string[] }> {
+    const s = await setup();
+    s.db.prepare("UPDATE integrations SET enabled = 0 WHERE provider = 'mock_sms'").run();
+    const view = createIntegration(s.db, {
+      kind: 'channel',
+      provider: 'twilio_sms',
+      role: 'sms',
+      name: 'Twilio SMS',
+      config: { account_sid: 'AC0123456789abcdef0123456789abcdef', from_number: PRACTICE_PHONE },
+    });
+    setSecret(s.db, key, view.id, 'auth_token', 'f00dfeedf00dfeedf00dfeedf00dfeed');
+    setEnabled(s.db, view.id, true);
+    const inner = s.t.deps.channels;
+    inner.reload();
+    const real = inner.forChannel('sms');
+    expect(real?.integrationId).toBe(view.id);
+    const texts: string[] = [];
+    const twilio: ChannelProvider = {
+      ...(real as ChannelProvider),
+      async send(to) {
+        texts.push(to);
+        return { provider_message_id: `SM0123456789abcdef0123456789ab${String(texts.length).padStart(4, '0')}` };
+      },
+    };
+    s.t.deps.channels = { forChannel: (c) => (c === 'sms' ? twilio : inner.forChannel(c)), reload: () => inner.reload(), webhookSecret: (c) => inner.webhookSecret(c) };
+    return { ...s, texts };
+  }
+
+  const reply = (s: Setup, id: number) => sendThroughGate(s.t.deps, { conversationId: id, content: { body: 'Friday at 9 is open.' }, author: s.staff, kind: 'reply' });
+
+  it('a Twilio SMS to an allowlisted number goes through', async () => {
+    const s = await twilioSetup();
+    addToDemoAllowlist(s.db, { phone: PHONE, label: 'Demo phone' }, null);
+    const d = await reply(s, patientWrites(s.db, 'sms', PHONE));
+    expect(outcomeOf(d)).toBe('sent');
+    expect(s.texts).toEqual([PHONE]);
+  });
+
+  it('a Twilio SMS to any other number is refused not_allowlisted, and nothing is sent', async () => {
+    const s = await twilioSetup();
+    addToDemoAllowlist(s.db, { phone: PHONE, label: 'Demo phone' }, null);
+    const d = await reply(s, patientWrites(s.db, 'sms', PHONE_2));
+    expect(outcomeOf(d)).toBe('blocked:not_allowlisted');
+    expect(s.texts).toEqual([]);
+  });
+
+  it('with the mock provider nothing changes: a number off the allowlist is texted', async () => {
+    const s = await setup();
+    const d = await reply(s, patientWrites(s.db, 'sms', PHONE_2));
+    expect(outcomeOf(d)).toBe('sent');
+    expect(listMockMessages(s.m.ctx, { channel: 'sms' }).map((m) => m.to)).toEqual([PHONE_2]);
+  });
+});

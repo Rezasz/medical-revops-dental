@@ -37,6 +37,7 @@ function passing(o: Partial<GateFacts> = {}, c: Partial<RuleConversation> = {}):
     call: null,
     voiceProvider: null,
     smsOptedOut: false,
+    smsProvider: null,
     ...o,
   };
 }
@@ -391,5 +392,20 @@ describe('the voice rule', () => {
     expect(reason(dial(), passing({ fictional: true, voiceProvider: null }, VOICE))).toBe('not_allowlisted');
     expect(reason(dial(), passing({ fictional: true, voiceProvider: 'twilio_voice', allowlisted: true }, VOICE))).toBe('allowed:proactive');
     expect(reason(dial(), passing({ fictional: false, voiceProvider: 'twilio_voice' }, VOICE))).toBe('allowed:proactive');
+  });
+
+  it('in fictional mode a real SMS provider texts only allowlisted numbers, replies included; the mock texts anyone', () => {
+    // FD-154. The helper's thread is an SMS thread the patient wrote to an hour ago.
+    const reply: RuleRequest = { kind: 'reply', author: { kind: 'assistant' } };
+    for (const req of [reply, { kind: 'reply', author: { kind: 'staff', id: 7 } } as RuleRequest, workflow('recall')]) {
+      expect(reason(req, passing({ smsProvider: 'twilio_sms' })), req.author.kind).toBe('not_allowlisted');
+      expect(reason(req, passing({ smsProvider: 'twilio_sms', allowlisted: true })), req.author.kind).toMatch(/^allowed:/);
+      expect(reason(req, passing({ smsProvider: 'mock_sms' })), req.author.kind).toMatch(/^allowed:/);
+    }
+    // Any provider of the store but the mock is held, so a later real one is too.
+    expect(reason(reply, passing({ smsProvider: 'other_sms' }))).toBe('not_allowlisted');
+    // A provider with no store row (a test's fake) is as before.
+    expect(reason(reply, passing({ smsProvider: null }))).toBe('allowed:reply');
+    expect(reason(reply, passing({ smsProvider: 'twilio_sms', fictional: false }))).toBe('allowed:reply');
   });
 });
