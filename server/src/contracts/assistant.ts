@@ -38,6 +38,11 @@ export interface AssistantSettings {
   human_name: string;
   languages: Lang[];
   greetings: { text: string; chat: string; after_hours: string };
+  /**
+   * The text greeting and the after-hours line a Spanish texter reads first (FD-164), when the practice wrote them.
+   * Absent: the engine's own Spanish default (assistant/texts.ts). Used only while 'es' is among `languages`.
+   */
+  greetings_es?: { text: string; after_hours: string };
 }
 
 export type TurnOutcome = 'replied' | 'drafted' | 'handed_off' | 'blocked' | 'skipped' | 'failed' | 'opted_out';

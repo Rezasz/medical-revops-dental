@@ -250,6 +250,18 @@ describe('the Atlantic install setup', () => {
     expect(getAssistantSettings(t.db).greetings).toEqual(ATLANTIC_ASSISTANT.greetings);
   });
 
+  it("the Spanish greetings say what the sender is, name the human contact and pass the outbound checks (FD-164)", () => {
+    const name = humanFirstName(ATLANTIC_ASSISTANT);
+    expect(ATLANTIC_ASSISTANT.greetings_es).toEqual({
+      text: `Hola, soy el asistente virtual de Atlantic Dental. Puedo reservar o mover una cita y responder preguntas. Responda ${name.toUpperCase()} en cualquier momento para hablar con ${name}.`,
+      after_hours: `Estamos cerrados en este momento, pero aún puedo reservar o mover su cita. ${name} le dará seguimiento a cualquier otra cosa cuando abramos.`,
+    });
+    for (const text of Object.values(ATLANTIC_ASSISTANT.greetings_es!)) expect(detectOutbound(text, { humanName: name }), text).toEqual([]);
+    const t = seededDb();
+    seedAtlanticSetup(t.db);
+    expect(getAssistantSettings(t.db).greetings_es).toEqual(ATLANTIC_ASSISTANT.greetings_es);
+  });
+
   it("the voice greeting is §11's word for word, passes detectOutbound and is never written over an edit", () => {
     const name = humanFirstName(ATLANTIC_ASSISTANT);
     expect(ATLANTIC_VOICE_GREETING).toBe(

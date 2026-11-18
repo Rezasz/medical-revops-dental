@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { claimsCompletion } from './complete.js';
+import { detectOutbound } from './guardrails/detect.js';
 import { fixedText, mediaNote } from './texts.js';
 
 describe('fixed texts', () => {
@@ -50,6 +51,29 @@ describe('fixed texts', () => {
       // As the engine joins them.
       expect.soft(claimsCompletion(`${fixedText('registered', lang)} ${fixedText('registered_next', lang)}`), lang).toBe(false);
       expect.soft(claimsCompletion(`${fixedText('registered', lang)} ${fixedText('offers', lang, { list: 'Tue, Nov 17 at 9:00 AM; Thu, Nov 19 at 10:00 AM' })}`), lang).toBe(false);
+    }
+  });
+
+  it("the first-contact greeting and the after-hours line, in Spanish, with the human contact's name or without it (FD-164)", () => {
+    const v = { practice_name: 'Quill Dental', human_name: 'Dana', human_word: 'DANA' };
+    expect(fixedText('greeting_text', 'es', v)).toBe(
+      'Hola, soy el asistente virtual de Quill Dental. Puedo reservar o mover una cita y responder preguntas. Responda DANA en cualquier momento para hablar con Dana.',
+    );
+    expect(fixedText('greeting_text_no_human', 'es', v)).toBe('Hola, soy el asistente virtual de Quill Dental. Puedo reservar o mover una cita y responder preguntas.');
+    expect(fixedText('greeting_after_hours', 'es', v)).toBe(
+      'Estamos cerrados en este momento, pero aún puedo reservar o mover su cita. Dana le dará seguimiento a cualquier otra cosa cuando abramos.',
+    );
+    expect(fixedText('greeting_after_hours_no_human', 'es', v)).toBe(
+      'Estamos cerrados en este momento, pero aún puedo reservar o mover su cita. El equipo le dará seguimiento a cualquier otra cosa cuando abramos.',
+    );
+    // Every greeting says what the sender is, and passes the outbound checks, in both languages.
+    for (const lang of ['en', 'es'] as const) {
+      for (const key of ['greeting_text', 'greeting_text_no_human'] as const) {
+        expect.soft(fixedText(key, lang, v).toLowerCase(), `${key} ${lang}`).toMatch(lang === 'en' ? /virtual assistant/ : /asistente virtual/);
+      }
+      for (const key of ['greeting_text', 'greeting_text_no_human', 'greeting_after_hours', 'greeting_after_hours_no_human'] as const) {
+        expect.soft(detectOutbound(fixedText(key, lang, v), { humanName: 'Dana' }), `${key} ${lang}`).toEqual([]);
+      }
     }
   });
 });
