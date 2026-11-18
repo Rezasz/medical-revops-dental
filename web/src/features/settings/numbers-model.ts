@@ -1,6 +1,7 @@
 // Parsing a pasted batch of phone numbers for the demo allowlist, and the sentence that reports it. The server is the
-// authority on what a phone number is (libphonenumber); this only reads the shape well enough to send E.164 and to put
-// a line that is plainly not a number in the result without a round trip.
+// authority on what a phone number is (libphonenumber), so each number goes to it as typed. This only splits a paste into
+// numbers and labels, calls bad what holds no number at all, and keys each number the way the server would store it, to
+// spot a repeat inside one paste and against the list.
 
 /** What a piece with no label is listed as. */
 const DEFAULT_LABEL = 'Demo guest';
@@ -9,7 +10,10 @@ const LABEL_MAX = 60;
 const BAD_SHOWN = 24;
 
 export interface ParsedNumber {
+  /** the number as typed, trimmed: what is sent */
   phone: string;
+  /** the number as the server would most likely store it (E.164), or the typed text when that is unclear: for repeats only */
+  key: string;
   label: string;
   /** the piece as typed, kept so a failed one can go back into the field */
   raw: string;
@@ -25,12 +29,17 @@ export interface ParsedBatch {
   badRaw: string[];
 }
 
-/** E.164 from the digits a piece holds: a + number keeps its country, any other is US (ten digits, or eleven after a 1). */
-function toE164(plus: boolean, digits: string): string | null {
-  if (plus) return /^[1-9]\d{6,14}$/.test(digits) ? `+${digits}` : null;
+/**
+ * The key a typed number is compared by. Never sent: a + or 00 number keeps its country, ten digits are US, eleven or more
+ * already carry a country code. Anything else keys as its own text, so two different oddities are never called one number.
+ */
+function keyOf(typed: string): string {
+  const digits = typed.replace(/\D/g, '');
+  const intl = typed.startsWith('+') ? digits : typed.startsWith('00') ? digits.slice(2) : null;
+  if (intl !== null) return /^[1-9]\d{6,14}$/.test(intl) ? `+${intl}` : typed;
   if (/^[2-9]\d{9}$/.test(digits)) return `+1${digits}`;
-  if (/^1[2-9]\d{9}$/.test(digits)) return `+${digits}`;
-  return null;
+  if (/^[1-9]\d{10,14}$/.test(digits)) return `+${digits}`;
+  return typed;
 }
 
 /** A piece as the result line shows it: cut short, so a pasted paragraph does not fill the screen. */
@@ -45,20 +54,21 @@ export function parseBatch(text: string): ParsedBatch {
     const raw = part.trim();
     if (!raw) continue;
     // The number is the leading run of digits and separators; whatever follows is the label
-    const m = /^(\+?[\d\s().-]*\d)(?:[\s:;-]+(.*))?$/.exec(raw);
-    const phone = m ? toE164(m[1]!.startsWith('+'), m[1]!.replace(/\D/g, '')) : null;
-    if (!m || !phone) {
+    const m = /^(\+?[(\d](?:[\d\s().-]*\d)?)(?:[\s:;-]+(.*))?$/.exec(raw);
+    if (!m) {
       out.bad.push(shown(raw));
       out.badRaw.push(raw);
       continue;
     }
-    if (seen.has(phone)) {
+    const phone = m[1]!.trim();
+    const key = keyOf(phone);
+    if (seen.has(key)) {
       out.duplicates++;
       continue;
     }
-    seen.add(phone);
+    seen.add(key);
     const label = (m[2] ?? '').replace(/\s+/g, ' ').trim().slice(0, LABEL_MAX).trim();
-    out.numbers.push({ phone, label: label || DEFAULT_LABEL, raw });
+    out.numbers.push({ phone, key, label: label || DEFAULT_LABEL, raw });
   }
   return out;
 }

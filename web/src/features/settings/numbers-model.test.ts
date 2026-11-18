@@ -1,13 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import { parseBatch, resultLine } from './numbers-model';
 
-const phones = (text: string): string[] => parseBatch(text).numbers.map((n) => n.phone);
+/** the key a number is compared by inside a paste and against the list (never what is sent) */
+const phones = (text: string): string[] => parseBatch(text).numbers.map((n) => n.key);
 
 describe('parseBatch', () => {
+  it('sends the number as typed, trimmed, for the server to normalise and check', () => {
+    const typed = ['(602) 555-0101', '  602-555-0102  ', '+1 602 555 0103', '971501234567', '0044 20 7946 0958', '555 555 0123'];
+    expect(parseBatch(typed.join('\n')).numbers.map((n) => n.phone)).toEqual(typed.map((t) => t.trim()));
+    expect(parseBatch('(602) 555-0101 Sam').numbers[0]!.phone).toBe('(602) 555-0101');
+  });
+
+  it('leaves a number of any shape to the server, and calls bad only what holds no number at all', () => {
+    const batch = parseBatch('abc\n602 555 0123\n12345\n+1\n602 555 012\n+0 20 7946 0958\n-5\nSam 602 555 0123');
+    expect(batch.numbers.map((n) => n.phone)).toEqual(['602 555 0123', '12345', '+1', '602 555 012', '+0 20 7946 0958']);
+    expect(batch.bad).toEqual(['abc', '-5', 'Sam 602 555 0123']);
+  });
+
   it('reads a US number in any common shape as +1 and ten digits', () => {
     for (const shape of ['602 555 0123', '(602) 555-0123', '602-555-0123', '602.555.0123', '6025550123', '1 602 555 0123', '16025550123', '+1 602 555 0123']) {
       expect(phones(shape), shape).toEqual(['+16025550123']);
     }
+  });
+
+  it('keys a 00-prefixed number and bare international digits as the server would store them, to spot repeats', () => {
+    expect(phones('0044 20 7946 0958\n+44 20 7946 0958')).toEqual(['+442079460958']);
+    expect(phones('971501234567\n+971 50 123 4567')).toEqual(['+971501234567']);
   });
 
   it('keeps the country of a + number', () => {
@@ -21,7 +39,7 @@ describe('parseBatch', () => {
 
   it('takes what follows the number as its label, and gives a bare number the default one', () => {
     const { numbers } = parseBatch('+1 602 555 0123 Sam\n(602) 555-0124 - Dr. Lee  Jr\n602 555 0125');
-    expect(numbers.map((n) => [n.phone, n.label])).toEqual([
+    expect(numbers.map((n) => [n.key, n.label])).toEqual([
       ['+16025550123', 'Sam'],
       ['+16025550124', 'Dr. Lee Jr'],
       ['+16025550125', 'Demo guest'],
@@ -32,15 +50,9 @@ describe('parseBatch', () => {
     expect(parseBatch(`6025550123 ${'x'.repeat(90)}`).numbers[0]!.label).toHaveLength(60);
   });
 
-  it('collects what is not a number, as typed, and carries on with the rest', () => {
-    const batch = parseBatch('abc\n602 555 0123\n12345\n+1\n602 555 012\n+0 20 7946 0958\n');
-    expect(batch.numbers.map((n) => n.phone)).toEqual(['+16025550123']);
-    expect(batch.bad).toEqual(['abc', '12345', '+1', '602 555 012', '+0 20 7946 0958']);
-  });
-
   it('counts a number repeated inside the batch once and reports the repeat', () => {
     const batch = parseBatch('602 555 0123 Sam\n(602) 555-0123 Again\n+16025550124');
-    expect(batch.numbers.map((n) => [n.phone, n.label])).toEqual([
+    expect(batch.numbers.map((n) => [n.key, n.label])).toEqual([
       ['+16025550123', 'Sam'],
       ['+16025550124', 'Demo guest'],
     ]);

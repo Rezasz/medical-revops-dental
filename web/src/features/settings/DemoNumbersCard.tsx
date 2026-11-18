@@ -55,12 +55,20 @@ export function DemoNumbersCard() {
     setResult(null);
     const tally: BatchResult = { added: 0, listed: batch.duplicates, bad: [...batch.bad], failed: 0 };
     const keep = [...batch.badRaw];
+    const listed = new Set((entries ?? []).map((e) => e.phone));
     // One at a time: each is its own request and its own transaction, and the answer carries the list as it stands
     for (const n of batch.numbers) {
+      // Spotted here by its key to save the trip; the server still answers 409 for one this misses
+      if (listed.has(n.key)) {
+        tally.listed++;
+        continue;
+      }
       try {
+        // As typed: the server is the one that says what a phone number is
         const view = await api('POST /api/gate/demo-allowlist', { body: { phone: n.phone, label: n.label } });
         tally.added++;
         setEntries(view.allowlist);
+        for (const e of view.allowlist) listed.add(e.phone);
       } catch (err) {
         if (err instanceof ApiError && err.status === 409) tally.listed++;
         else if (err instanceof ApiError && err.status === 400) {

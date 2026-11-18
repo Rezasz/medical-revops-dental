@@ -19,12 +19,22 @@ interface Sent {
 let sent: Sent[] = [];
 let allowlist: DemoAllowlistEntry[] = [];
 let timeAnswer: () => Response = () => json(200, { fictional: true, offset_ms: 0 });
-/** numbers the fake server answers 400 / 500 to */
+/** numbers, as typed, that the fake server answers 400 / 500 to (the real one refuses what libphonenumber calls invalid) */
 let invalid = new Set<string>();
 let broken = new Set<string>();
 let removeAnswer: (() => Response) | null = null;
 
 const posts = (): unknown[] => sent.filter((r) => r.method === 'POST').map((r) => r.body);
+/** What the server does with a typed number: US when bare, a + number keeps its country, anything else is refused. */
+const serverNormalises = (typed: string): string | null => {
+  if (invalid.has(typed)) return null;
+  const digits = typed.replace(/\D/g, '');
+  if (typed.startsWith('+') || typed.startsWith('00')) return /^\d{7,15}$/.test(digits.replace(/^00/, '')) ? `+${digits.replace(/^00/, '')}` : null;
+  if (/^[2-9]\d{9}$/.test(digits)) return `+1${digits}`;
+  // eleven or more bare digits already carry a country code
+  if (/^[1-9]\d{10,14}$/.test(digits)) return `+${digits}`;
+  return null;
+};
 const view = () => ({ outreach_paused: false, batch_caps: {}, allowlist });
 
 beforeEach(() => {
@@ -43,10 +53,11 @@ beforeEach(() => {
       if (url === '/api/demo/time') return timeAnswer();
       if (url === '/api/gate' && method === 'GET') return json(200, view());
       if (url === '/api/gate/demo-allowlist' && method === 'POST') {
-        if (invalid.has(body!.phone)) return json(400, { error: 'invalid_request', message: 'invalid: phone' });
+        const stored = serverNormalises(body!.phone);
+        if (stored === null) return json(400, { error: 'invalid_request', message: 'invalid: phone' });
         if (broken.has(body!.phone)) return json(500, { error: 'internal' });
-        if (allowlist.some((e) => e.phone === body!.phone)) return json(409, { error: 'already_listed' });
-        allowlist = [...allowlist, { phone: body!.phone, label: body!.label, added_at: '2026-11-18T17:00:00.000Z' }];
+        if (allowlist.some((e) => e.phone === stored)) return json(409, { error: 'already_listed' });
+        allowlist = [...allowlist, { phone: stored, label: body!.label, added_at: '2026-11-18T17:00:00.000Z' }];
         return json(200, view());
       }
       if (url.startsWith('/api/gate/demo-allowlist/') && method === 'DELETE') {
@@ -125,15 +136,47 @@ describe('the demo phone numbers card', () => {
     expect(screen.queryAllByRole('listitem')).toEqual([]);
   });
 
-  it('adds one number: sends E.164 with the label, lists it, says so and empties the field', async () => {
+  it('adds one number: sends it as typed with the label, lists it as the server stored it, says so and empties the field', async () => {
     render(<DemoNumbersCard />);
     await type('+1 602 555 0123 Sam');
     fireEvent.click(add());
     await screen.findByText('Added 1.');
-    expect(posts()).toEqual([{ phone: '+16025550123', label: 'Sam' }]);
+    expect(posts()).toEqual([{ phone: '+1 602 555 0123', label: 'Sam' }]);
     expect(screen.getByText('(602) 555-0123')).toBeTruthy();
     expect((await field()).value).toBe('');
     expect(screen.queryByText('Nothing listed yet. Add the numbers of the people in the room.')).toBeNull();
+  });
+
+  it('sends each number as typed, so the server decides what a phone number is (REV-156-157)', async () => {
+    render(<DemoNumbersCard />);
+    await type('(602) 555-0101 Sam');
+    fireEvent.click(add());
+    await screen.findByText('Added 1.');
+    expect(posts()).toEqual([{ phone: '(602) 555-0101', label: 'Sam' }]);
+  });
+
+  it('puts a typo the server refuses in the bad list, not in Added', async () => {
+    invalid = new Set(['555 555 0123']);
+    render(<DemoNumbersCard />);
+    await type('555 555 0123 Typo');
+    fireEvent.click(add());
+    await screen.findByText("Not a phone number: '555 555 0123 Typo'.");
+    expect(screen.queryByText(/Added/)).toBeNull();
+    expect(posts()).toEqual([{ phone: '555 555 0123', label: 'Typo' }]);
+    expect(screen.queryAllByRole('listitem')).toEqual([]);
+    expect((await field()).value).toBe('555 555 0123 Typo');
+  });
+
+  it('leaves shapes the server takes to the server: bare international digits and a 00 prefix', async () => {
+    render(<DemoNumbersCard />);
+    await type('971501234567 Dana\n0044 20 7946 0958');
+    fireEvent.click(add());
+    await screen.findByText('Added 2.');
+    expect(posts()).toEqual([
+      { phone: '971501234567', label: 'Dana' },
+      { phone: '0044 20 7946 0958', label: 'Demo guest' },
+    ]);
+    expect(screen.getByText('+442079460958')).toBeTruthy();
   });
 
   it('adds nothing while the field is blank', async () => {
@@ -152,12 +195,12 @@ describe('the demo phone numbers card', () => {
     await type('602 555 0101 Ann\n(602) 555-0102\n602-555-0103, +44 20 7946 0958 Lee\n+1 602 555 0123 Sam\nabc\n602 555 0101 again');
     fireEvent.click(add());
     await screen.findByText("Added 4. Already listed 2. Not a phone number: 'abc'.");
+    // As typed; the repeat inside the paste and the number already listed are not sent again
     expect(posts()).toEqual([
-      { phone: '+16025550101', label: 'Ann' },
-      { phone: '+16025550102', label: 'Demo guest' },
-      { phone: '+16025550103', label: 'Demo guest' },
-      { phone: '+442079460958', label: 'Lee' },
-      { phone: '+16025550123', label: 'Sam' },
+      { phone: '602 555 0101', label: 'Ann' },
+      { phone: '(602) 555-0102', label: 'Demo guest' },
+      { phone: '602-555-0103', label: 'Demo guest' },
+      { phone: '+44 20 7946 0958', label: 'Lee' },
     ]);
     expect(screen.getAllByRole('listitem')).toHaveLength(5);
     // What was not a number stays in the field to fix; what went in does not
@@ -165,8 +208,8 @@ describe('the demo phone numbers card', () => {
   });
 
   it('counts a number the server refuses as not a phone number, and keeps one it could not take for a retry', async () => {
-    invalid = new Set(['+16025550102']);
-    broken = new Set(['+16025550103']);
+    invalid = new Set(['602 555 0102']);
+    broken = new Set(['602 555 0103']);
     render(<DemoNumbersCard />);
     await type('602 555 0101\n602 555 0102\n602 555 0103 Zed');
     fireEvent.click(add());
@@ -200,7 +243,7 @@ describe('the demo phone numbers card', () => {
 
   it('sends no number to the console, on success or on failure', async () => {
     const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => undefined));
-    broken = new Set(['+16025550103']);
+    broken = new Set(['602 555 0103']);
     allowlist = [SAM];
     render(<DemoNumbersCard />);
     await type('602 555 0101\n602 555 0103\nabc');
