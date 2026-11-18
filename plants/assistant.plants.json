@@ -30,7 +30,7 @@
   {
     "id": "assistant-false-confirmation-allowed",
     "file": "server/src/assistant/engine.ts",
-    "find": "    const claim = !completed && claimsCompletion(text);\n",
+    "find": "    const claim = !done.completed && claimsCompletion(text, { registered: done.registered });\n",
     "replace": "    const claim = false;\n",
     "test": "server/src/assistant/engine.test.ts"
   },
@@ -177,8 +177,8 @@
   {
     "id": "assistant-plain-pass-after-outbound-check",
     "file": "server/src/assistant/engine.ts",
-    "find": "    if (loop.source === 'model' && (await checkOut(t, loop.text, loop.completed, given))) {\n",
-    "replace": "    if (loop.source === 'model' && (await checkOut(t, looped.text, loop.completed, given))) {\n",
+    "find": "    if (loop.source === 'model' && (await checkOut(t, loop.text, loop, given))) {\n",
+    "replace": "    if (loop.source === 'model' && (await checkOut(t, looped.text, loop, given))) {\n",
     "test": "server/src/assistant/engine.test.ts"
   }
 ]

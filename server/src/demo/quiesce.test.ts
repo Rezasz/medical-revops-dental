@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
 import { authCookie, captureLogger, makeDeps, seedAgent, type TestDeps, type TmpDb } from '../../test/helpers.js';
 import { buildApp } from '../app.js';
 import { handleInbound, inboundIdle, type InboundHandler } from '../channels/inbound.js';
@@ -10,6 +11,9 @@ import { sendThroughGate } from '../gate/gate.js';
 import { setClockForTests } from '../lib/clock.js';
 import type { AppJob } from '../jobs.js';
 import { createBackgroundJobs, type BackgroundJobs } from '../services.js';
+import { createScheduler } from '../workflows/scheduler.js';
+import { insertWorkflow } from '../workflows/store.js';
+import type { PatternEngine } from '../workflows/types.js';
 import { createQuiesce, maintenanceRefuses, QuiesceBusyError, requestEnded, requestsInFlight, requestStarted } from './quiesce.js';
 
 // Fictional patient and an invented number.
@@ -388,5 +392,35 @@ describe('the background jobs that start again', () => {
     jobs.start();
     expect(jobs.running()).toBe(true);
     await jobs.stop();
+  });
+
+  it('after the reset pauses and resumes the app, the workflow scheduler runs its workflows again (FD-157)', async () => {
+    const r = rig();
+    insertWorkflow(r.deps.db, { key: 'wf_probe', name: 'Probe', description: '', pattern: 'exception', kind: null, status: 'on', seeded: false, banner: null }, {}, { kind: 'system' });
+    const aborted: boolean[] = [];
+    const engine: PatternEngine<Record<string, never>> = {
+      pattern: 'exception',
+      settings: z.strictObject({}),
+      async tick(_deps, _wf, _at, _budget, signal) {
+        aborted.push(signal.aborted);
+      },
+      live: () => {
+        throw new Error('unused');
+      },
+    };
+    // The real scheduler and background jobs, as main.ts wires them; the reset's pause stops them and resume starts them.
+    r.deps.scheduler = createScheduler(r.deps, { engines: [engine as PatternEngine] });
+    r.deps.jobs = createBackgroundJobs(r.deps, { appJobs: [] });
+    r.deps.jobs.start();
+    const q = createQuiesce(r.deps);
+    await q.pause();
+    q.resume();
+    try {
+      expect(r.deps.jobs.running()).toBe(true);
+      expect(await r.deps.scheduler.tick()).toMatchObject({ workflows: 1 });
+      expect(aborted).toEqual([false]);
+    } finally {
+      await r.deps.jobs.stop();
+    }
   });
 });

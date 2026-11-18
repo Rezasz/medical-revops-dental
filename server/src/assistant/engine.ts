@@ -257,6 +257,8 @@ interface LoopResult {
   source: 'model' | 'say' | 'completion' | 'code';
   proposals: Proposal[];
   completed: boolean;
+  /** register_new_patient succeeded this turn (dry under draft, as `completed`): its own wording is no claim (FD-157) */
+  registered: boolean;
 }
 
 export interface AssistantEngine extends AssistantRunner {
@@ -675,6 +677,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     const scratch: ChatMessage[] = [];
     const proposals: Proposal[] = [];
     const succeeded = new Set<string>();
+    let registered = false;
     const model = modelFor(t);
     let completionTriedAs: string | null = null;
     let forceFinal = false;
@@ -727,7 +730,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       succeeded.add('book_slot');
       const label = labelOf(r);
       if (policy === 'draft') proposals.push({ name: 'book_slot', input: { slot_id: slot }, label });
-      return { text: fixedText('booked', lang, { label: label ?? '' }), source: 'completion', proposals, completed: true };
+      return { text: fixedText('booked', lang, { label: label ?? '' }), source: 'completion', proposals, completed: true, registered };
     };
 
     for (let round = 0; ; round += 1) {
@@ -760,6 +763,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
           // Reads run for real on a real turn under every policy (FD-29's dry-run rule); writes run dry under draft.
           const r = await act(t, call.name, args, { via: at.via, dryRun: policy === 'draft' && write });
           if (r.ok && COMPLETING.has(call.name)) succeeded.add(call.name);
+          if (r.ok && call.name === 'register_new_patient') registered = true;
           let noneLeft = false;
           if (r.ok && call.name === 'find_slots') {
             const labels = offeredLabels(r.value);
@@ -776,7 +780,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
             tool_call_id: call.id,
             content: JSON.stringify(r.ok ? { ok: true, value: r.value, ...(noneLeft ? { hint: NONE_LEFT } : {}) } : { ok: false, error: r.error, hint: r.hint }),
           });
-          if (r.ok && r.say !== undefined) return { text: r.say, source: 'say', proposals, completed: succeeded.size > 0 };
+          if (r.ok && r.say !== undefined) return { text: r.say, source: 'say', proposals, completed: succeeded.size > 0, registered };
         }
         // The round's own text is already in the scratch with its tool calls.
         const done = await completeInCode(null);
@@ -787,13 +791,13 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       if (done === 'refused') continue;
       if (done) return done;
       const text = res.content?.trim() ?? '';
-      if (text) return { text, source: 'model', proposals, completed: succeeded.size > 0 };
+      if (text) return { text, source: 'model', proposals, completed: succeeded.size > 0, registered };
       if (!withTools) {
-        if (offers.length > 0) return { text: fixedText('offers', lang, { list: offers.join('; ') }), source: 'code', proposals, completed: succeeded.size > 0 };
+        if (offers.length > 0) return { text: fixedText('offers', lang, { list: offers.join('; ') }), source: 'code', proposals, completed: succeeded.size > 0, registered };
         // FD-159: nothing was offered because nothing was found. Say so, and codeHandOff passes the turn to a person.
         if (searchedEmpty) {
           t.noTimeFound = true;
-          return { text: fixedText('no_times', lang), source: 'code', proposals, completed: succeeded.size > 0 };
+          return { text: fixedText('no_times', lang), source: 'code', proposals, completed: succeeded.size > 0, registered };
         }
         throw new TurnError(EMPTY_REPLY);
       }
@@ -803,7 +807,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
 
   // ───── guardrails out (rule 7) ─────
 
-  async function checkOut(t: Turn, text: string, completed: boolean, given: readonly MessageRow[]): Promise<boolean> {
+  async function checkOut(t: Turn, text: string, done: { completed: boolean; registered: boolean }, given: readonly MessageRow[]): Promise<boolean> {
     const first = patientFacts(t.c).firstName;
     let hits: Hit<OutboundKey>[] = detectOutbound(text, { humanName: t.humanName });
     if (first !== null && hits.some((h) => h.key === 'impersonation') && foldText(first) === foldText(t.humanName)) {
@@ -824,7 +828,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       unreadable = true;
     }
     const media = given.some((m) => m.direction === 'in' && unseenMedia(messageText(m))) && mentionsMedia(text);
-    const claim = !completed && claimsCompletion(text);
+    const claim = !done.completed && claimsCompletion(text, { registered: done.registered });
     const flagged = Object.entries(flags).filter(([, v]) => v).map(([k]) => k);
     const blocked = hits.length > 0 || flagged.length > 0 || unreadable || media || claim;
     t.trace.add('guard_out', { hits: hits.map((h) => ({ key: h.key, lang: h.lang, match: h.match })), flags: flagged, unreadable, media, claim, blocked });
@@ -1114,7 +1118,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     // draft and the phone all see what will be sent. A fixed text (say, completion, code) never passes through.
     const loop = looped.source === 'model' ? { ...looped, text: plainReply(looped.text) } : looped;
     t.trace.add('reply', { text: loop.text, source: loop.source, ...(policy === 'draft' ? { draft: true, proposed: loop.proposals.map((p) => ({ name: p.name, label: p.label })) } : {}) });
-    if (loop.source === 'model' && (await checkOut(t, loop.text, loop.completed, given))) {
+    if (loop.source === 'model' && (await checkOut(t, loop.text, loop, given))) {
       await handOff(t, { team, priority, summary: HANDOFF_NOTES.blocked_reply, pause: true, message: 'blocked_reply', via: 'blocked_reply' });
       await deliver(t, fixedMessage('blocked_reply', lang, { humanName: t.humanName }, wordingOf(t)), { reply: true });
       t.outcome = t.dropped ? 'skipped' : 'blocked';

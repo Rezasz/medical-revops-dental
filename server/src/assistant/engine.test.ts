@@ -643,6 +643,80 @@ describe('assistant engine', () => {
     expect(r.mocks.store.list<Appointment>('appointment').filter((a) => a.patient_id === p.id && a.booked_by === 'assistant')).toEqual([]);
   });
 
+  it('a registration this turn lets "you\'re all set up" through, and never a booking claim (FD-157)', async () => {
+    const r = await rig();
+    upsertScenario(
+      r.db,
+      ScenarioInput.parse({
+        key: 'new_patient_intake',
+        title: 'New patient intake',
+        when_applies: 'Someone with no record at the practice wants to become a patient.',
+        steps: '1. Ask for their first name, last name and date of birth.\n2. Use @register_new_patient.\n3. Offer times with @find_slots.',
+        policy: 'auto',
+        team_key: 'front_office',
+      }),
+    );
+    // Numbers on file for no one (0101 to 0199), one per case: a number registers once a day.
+    const known = new Set(r.db.prepare('SELECT phone FROM crm_patients WHERE phone IS NOT NULL').pluck().all() as string[]);
+    const strangers = Array.from({ length: 99 }, (_, i) => `+160255501${String(i + 1).padStart(2, '0')}`).filter((n) => !known.has(n));
+    const OFFER = "Thanks Sam, you're all set up! Here are some times: Tue, Nov 17 at 9:00 AM or Thu, Nov 19 at 10:00 AM. Which works?";
+    const cases = [
+      { registers: { first_name: 'Sam', last_name: 'Quillfeather', date_of_birth: '1990-04-02' }, reply: OFFER, claim: false },
+      { registers: { first_name: 'Sam', last_name: 'Brindlecombe', date_of_birth: '1988-07-19' }, reply: "Thanks Sam, you're all set up! You're booked for Tue, Nov 17 at 9:00 AM.", claim: true },
+      { registers: null, reply: OFFER, claim: true },
+      // FD-157 fix 2: once "all set up" is cut, an arrival and a time stated as fact still refuse the reply.
+      { registers: { first_name: 'Sam', last_name: 'Ottervale', date_of_birth: '1991-03-05' }, reply: "You're all set up! Looking forward to seeing you Tuesday at 9!", claim: true },
+    ];
+    for (const [i, c] of cases.entries()) {
+      const phone = strangers[i] as string;
+      const say1 = (): ChatResponse => say(c.reply);
+      r.deps.chatModel = scripted({ classify: { scenario_key: 'new_patient_intake' }, loop: c.registers ? [() => call('register_new_patient', c.registers), say1] : [say1] });
+      const id = writes(r, phone, `I'm Sam, new here. I'd like a cleaning.`);
+      const t = await turn(r, id);
+      const why = `${c.registers ? 'registered' : 'no action'}: ${c.reply}`;
+      expect.soft(row(r, id).identity, why).toBe(c.registers ? 'verified' : 'unknown');
+      expect.soft(t.steps.find((s) => s.kind === 'guard_out')?.detail, why).toMatchObject({ claim: c.claim, blocked: c.claim });
+      expect.soft(t.outcome, why).toBe(c.claim ? 'blocked' : 'replied');
+      const sent = sentTo(r, phone);
+      if (c.claim) expect.soft(sent, why).toEqual([fixedMessage('blocked_reply', 'en', { humanName: HUMAN })]);
+      else expect.soft(sent.at(-1), why).toContain(c.reply);
+    }
+    // Nothing was booked on any of them.
+    expect(r.mocks.store.list<Appointment>('appointment').filter((a) => !r.seeded.has(a.id))).toEqual([]);
+  });
+
+  it('a registration that failed this turn lets no "you\'re all set up" through (REV-156-157)', async () => {
+    const r = await rig();
+    upsertScenario(
+      r.db,
+      ScenarioInput.parse({
+        key: 'new_patient_intake',
+        title: 'New patient intake',
+        when_applies: 'Someone with no record at the practice wants to become a patient.',
+        steps: '1. Ask for their first name, last name and date of birth.\n2. Use @register_new_patient.\n3. Offer times with @find_slots.',
+        policy: 'auto',
+        team_key: 'front_office',
+      }),
+    );
+    const known = new Set(r.db.prepare('SELECT phone FROM crm_patients WHERE phone IS NOT NULL').pluck().all() as string[]);
+    const phone = Array.from({ length: 99 }, (_, i) => `+160255501${String(i + 1).padStart(2, '0')}`).find((n) => !known.has(n)) as string;
+    // A seeded record's name and date of birth: register_new_patient answers existing_record.
+    const existing = r.mocks.store.list<Patient>('patient')[7] as Patient;
+    const reply = "Thanks, you're all set up! Here are some times: Tue, Nov 17 at 9:00 AM or Thu, Nov 19 at 10:00 AM. Which works?";
+    r.deps.chatModel = scripted({
+      classify: { scenario_key: 'new_patient_intake' },
+      loop: [() => call('register_new_patient', { first_name: existing.first_name, last_name: existing.last_name, date_of_birth: existing.date_of_birth }), () => say(reply)],
+    });
+    const id = writes(r, phone, `Hi, I'd like a cleaning.`);
+    const t = await turn(r, id);
+    const reg = t.steps.find((s) => s.kind === 'action' && (s.detail as { name: string }).name === 'register_new_patient')?.detail;
+    expect(reg).toMatchObject({ result: { ok: false, error: 'existing_record' } });
+    expect(row(r, id).identity).toBe('unknown');
+    expect(t.steps.find((s) => s.kind === 'guard_out')?.detail).toMatchObject({ claim: true, blocked: true });
+    expect(t.outcome).toBe('blocked');
+    expect(sentTo(r, phone)).toEqual([fixedMessage('blocked_reply', 'en', { humanName: HUMAN })]);
+  });
+
   it('a draft scenario stores a draft, runs writes dry, lists them for staff and acknowledges the patient', async () => {
     const r = await rig();
     const p = patient(r);

@@ -96,6 +96,34 @@ describe('the workflow scheduler', () => {
     expect(gates).toHaveLength(3);
   });
 
+  it('a start after a stop ticks the engines again, with a live signal (FD-157)', async () => {
+    freeze(phx(TODAY, '10:00'));
+    const { deps, tmp } = makeDeps();
+    cleanups.push(() => tmp.cleanup());
+    insertWorkflow(tmp.db, { key: 'wf_probe', name: 'Probe', description: '', pattern: 'exception', kind: null, status: 'on', seeded: false, banner: null }, {}, { kind: 'system' });
+    const aborted: boolean[] = [];
+    const engine: PatternEngine<Record<string, never>> = {
+      pattern: 'exception',
+      settings: z.strictObject({}),
+      async tick(_deps, _wf, _at, _budget, signal) {
+        aborted.push(signal.aborted);
+      },
+      live: () => {
+        throw new Error('unused');
+      },
+    };
+    const scheduler = createScheduler(deps, { engines: [engine as PatternEngine] });
+    scheduler.start();
+    await scheduler.stop();
+    // Stopped and not started again (shutdown): a tick runs nothing.
+    expect(await scheduler.tick()).toMatchObject({ workflows: 0 });
+    // The demo reset starts it again: the next tick runs the workflow's engine, and its signal is not the stopped one.
+    scheduler.start();
+    cleanups.push(() => scheduler.stop());
+    expect(await scheduler.tick()).toMatchObject({ workflows: 1 });
+    expect(aborted).toEqual([false]);
+  });
+
   it('demo time moves due runs', async () => {
     freeze(phx(TODAY, '10:00'));
     const realAt = realNowMs();
