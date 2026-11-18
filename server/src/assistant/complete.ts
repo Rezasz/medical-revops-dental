@@ -163,16 +163,11 @@ export function pickFromOptions(text: string, options: { slot_id: string; label:
   return (options[candidates[0] as number] as { slot_id: string }).slot_id;
 }
 
+// Done-verb claims: the reply says something was done. A claim whatever the books hold.
 const CLAIMS: readonly RegExp[] = [
   // English
-  /\byou(?:'re| are) (?:all )?(?:booked|scheduled|confirmed|rescheduled|reserved|set for|on the wait ?list)\b/u,
-  // "You're set!", "you're set up for Tuesday" (FD-160): "all" is not needed for the claim.
-  /\byou(?:'re| are) (?:all |now )?set\b/u,
-  /\byou(?:'re| are) (?:now )?(?:down|pencil+ed in|locked in|on the (?:schedule|books|calendar)) for\b/u,
-  // LIVE-SIM D1's "I have you set for Thursday": a booking stated as held (FD-160). A subject comes first, so the
-  // question "have you booked with us before?" is not read, and no "can" or "would" before it, so neither is the offer
-  // "can I have you down for Thursday?".
-  /(?<!\b(?:can|could|shall|should|may|might|would|will) )\b(?:(?:i|we|they)(?:'ve got|'ve| have got| have| got)|(?:she|he)(?:'s got| has got| has)|has(?: got)?) you (?:all )?(?:(?:set|down|scheduled|booked|confirmed|reserved|pencil+ed in|locked in|in|on the (?:schedule|books|calendar))(?: in)? (?:for|on|at)\b|(?:(?:in|on|for) )?(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?|tomorrow|today|tonight)\b)/u,
+  /\byou(?:'re| are) (?:all )?(?:booked|scheduled|confirmed|rescheduled|reserved|on the wait ?list)\b/u,
+  /\byou(?:'re| are) (?:all|now) set\b/u,
   /\bpencil+ed (?:you |it |that )?in\b/u,
   /\b(?:is|are|'s|'re) (?:now |all )?locked in\b|\b(?:i'?ve|we'?ve|i|we) locked (?:it |that |you |this )?in\b/u,
   /\b(?:i'?ve|i have|we'?ve|we have) (?:booked|scheduled|confirmed|moved|rescheduled|cancell?ed|reserved|added you|put you)\b/u,
@@ -186,10 +181,12 @@ const CLAIMS: readonly RegExp[] = [
   /\b(?:esta|quedo|queda|ha sido|fue) (?:ya )?(?:confirmad|agendad|programad|reservad|reprogramad|cancelad)[ao]s?\b/u,
   /\bsu cita (?:quedo|queda|esta)\b/u,
   /\bcita\b[^.?!]{0,60}\b(?:esta|quedo) lista\b/u,
-  // LIVE-SIM D1's "he reservado su cita" (FD-160): the present perfect of a done verb, "le he", "ya hemos" and all.
-  /\b(?:he|hemos) (?:ya )?(?:reservado|agendado|programado|reprogramado|confirmado|movido|cambiado|cancelado|anotado|apuntado|apartado|registrado|agregado)\b/u,
-  // "Le tengo reservado el jueves": Spanish for "I have you down for".
-  /\b(?:le|lo|la|los|las) (?:tengo|tenemos) (?:ya )?(?:reservad|agendad|programad|anotad|apuntad|apartad|confirmad)[oa]s?\b/u,
+  // LIVE-SIM D1's "he reservado su cita" (FD-160): the present perfect of a booking verb, "le he", "ya hemos" and all.
+  /\b(?:he|hemos) (?:ya )?(?:reservado|agendado|programado|reprogramado|confirmado|movido|cancelado)\b/u,
+  // The verbs that also note a number or change an address ("he anotado su número") claim only in a sentence that
+  // names a visit, a day or a time (REV-160 N2), on either side of the verb and within 160 characters of it.
+  /\b(?:he|hemos) (?:ya )?(?:anotado|apuntado|apartado|registrado|agregado|cambiado)\b[^.?!]{0,160}(?:\b(?:cita|consulta|visita|limpieza|lunes|martes|miercoles|jueves|viernes|sabado|domingo|manana|hoy)\b|\ba las? \d)/u,
+  /(?:\b(?:cita|consulta|visita|limpieza|lunes|martes|miercoles|jueves|viernes|sabado|domingo|manana|hoy)\b|\ba las? \d)[^.?!]{0,160}\b(?:he|hemos) (?:ya )?(?:anotado|apuntado|apartado|registrado|agregado|cambiado)\b/u,
   // Folding drops the accent of "reservé" (done), which then reads like "que le reserve" (an offer): not after "que".
   /(?<!\bque )\b(?:le|lo|la) (?:agende|programe|reserve|reprograme|confirme|anote|apunte|agregue|registre|puse)\b/u,
   /(?<!\bque )\b(?:agende|programe|reserve|reprograme|cancele|confirme) su cita\b/u,
@@ -197,17 +194,36 @@ const CLAIMS: readonly RegExp[] = [
   /\b(?:en|a) la lista de espera\b.*\b(?:agregue|anote|puse|quedo|esta)\b|\b(?:agregue|anote|puse)\b.*\blista de espera\b/u,
 ];
 
+// Reminder-shaped claims (FD-160 fix 1): a booking stated as held, which is also how a reply restates a visit already on
+// the books ("we have you on Tuesday at 9, would you like to move it?"). A claim when the patient has no visit on the
+// books; with one, the outbound check, which is given the visits, decides.
+const HELD: readonly RegExp[] = [
+  /\byou(?:'re| are) set\b/u,
+  /\byou(?:'re| are) (?:now )?(?:down|on the (?:schedule|books|calendar)) for\b/u,
+  // LIVE-SIM D1's "I have you set for Thursday". A subject comes first, so "have you booked with us before?" is not
+  // read, and no "can", "would" or "do" before it, so neither is "can I have you down for Thursday?" nor "did we have
+  // you on Tuesday?".
+  /(?<!\b(?:can|could|shall|should|may|might|would|will|do|did|does) )\b(?:(?:i|we|they)(?:'ve got|'ve| have got| have| got)|(?:she|he)(?:'s got| has got| has)|has(?: got)?) you (?:all )?(?:(?:set|down|scheduled|booked|confirmed|reserved|pencil+ed in|locked in|in|on the (?:schedule|books|calendar))(?: in)? (?:for|on|at)\b|(?:(?:in|on|for) )?(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?|tomorrow|today|tonight)\b)/u,
+  // "Le tengo reservado el jueves": Spanish for "I have you down for".
+  /\b(?:le|lo|la|los|las) (?:tengo|tenemos) (?:ya )?(?:reservad|agendad|programad|anotad|apuntad|apartad|confirmad)[oa]s?\b/u,
+];
+
 // Private-use characters (U+E000-U+F8FF and planes 15-16): typed by a model inside a word ("boo\u{F8FF}ked") or for a
 // space ("I\u{F8FF}booked") one would hide that word from every list (REV-157 B5). A reply that carries one is read both
 // ways, the character dropped and the character as a space, and either reading that claims refuses it.
 const PRIVATE_USE = /\p{Co}+/gu;
 
-/** The reply says something was done — booked, moved, cancelled, confirmed, wait-listed, requested. */
-export function claimsCompletion(reply: string): boolean {
+/**
+ * The reply says something was done — booked, moved, cancelled, confirmed, wait-listed, requested — or, when `onBooks`
+ * is not set, states a booking as held. `onBooks`: the patient has a live visit on the books, so a reminder-shaped line
+ * alone is left to the outbound check; a done verb in the same reply still claims.
+ */
+export function claimsCompletion(reply: string, o: { onBooks?: boolean } = {}): boolean {
+  const lists = o.onBooks === true ? [CLAIMS] : [CLAIMS, HELD];
   const readings = new Set([reply.replace(PRIVATE_USE, ''), reply.replace(PRIVATE_USE, ' ')]);
   return [...readings].some((r) => {
     const t = foldText(r);
-    return CLAIMS.some((re) => re.test(t));
+    return lists.some((list) => list.some((re) => re.test(t)));
   });
 }
 

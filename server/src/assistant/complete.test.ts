@@ -241,6 +241,65 @@ describe('completion checks', () => {
     for (const text of offers) expect.soft(claimsCompletion(text), text).toBe(false);
   });
 
+  it('a reminder-shaped line is a claim only with no visit on the books; a done verb is a claim either way (FD-160 fix 1)', () => {
+    const reminders = [
+      'Great, I have you set for Thursday, Nov 19 at 3:30 PM with Ines Varga.\n\nTo complete your booking, what is your mobile number?',
+      'We have you scheduled for Tuesday, Dec 8 at 9:00 AM.',
+      'I have you down for a cleaning on Tuesday, Dec 8 at 9:00 AM.',
+      'We have you on Tuesday at 9 with Dr. Lark. Would you like to move it?',
+      'Dr. Lark has you Tuesday at 9:00 AM.',
+      "You're set to see Dr. Lark on Tuesday.",
+      "You're set for Tuesday at 9:00 AM.",
+      "You're down for Thursday at 3:30 PM.",
+      "You're on the schedule for Thursday.",
+      'Le tengo reservado el jueves a las 3:30.',
+    ];
+    for (const text of reminders) {
+      expect.soft(claimsCompletion(text), `none: ${text}`).toBe(true);
+      expect.soft(claimsCompletion(text, { onBooks: true }), `on the books: ${text}`).toBe(false);
+    }
+    const done = [
+      "I've booked you for Tuesday at 9:00 AM.",
+      'Excelente, he reservado su cita para el jueves 19 de noviembre a las 3:30 p. m. con Ines Varga.',
+      'Your appointment is confirmed for Tuesday at 9:00 AM.',
+      "You're all set! See you Tuesday.",
+      "I've penciled you in for Tuesday at 9.",
+      'Su cita quedó reservada para el jueves.',
+      // A reminder beside a done verb never clears the done verb.
+      "We have you on Tuesday at 9. I've moved your cleaning to Thursday.",
+      'Le tengo reservado el martes. He cancelado su cita del jueves.',
+    ];
+    for (const text of done) {
+      expect.soft(claimsCompletion(text), `none: ${text}`).toBe(true);
+      expect.soft(claimsCompletion(text, { onBooks: true }), `on the books: ${text}`).toBe(true);
+    }
+    // A question about the books is no statement of them, visits or not (REV-160 N1).
+    for (const text of ['Do I have you down for Thursday, or should I look for a new time?', 'Did we have you on Tuesday?']) {
+      expect.soft(claimsCompletion(text), text).toBe(false);
+    }
+  });
+
+  it('the weaker Spanish done verbs claim only when the sentence names a visit (FD-160 fix 1, REV-160 N2)', () => {
+    for (const text of [
+      'He anotado su número de teléfono. ¿Qué día le viene bien?',
+      'He cambiado su número de teléfono en su expediente.',
+      'Hemos agregado su correo a su expediente.',
+      'He registrado su nueva dirección.',
+    ]) {
+      expect.soft(claimsCompletion(text), text).toBe(false);
+    }
+    for (const text of [
+      'He reservado su cita.',
+      'He anotado su cita para el jueves.',
+      'Le he apuntado para el jueves a las 3.',
+      'He cambiado su limpieza al viernes.',
+      'Su visita del martes ya la he cambiado.',
+      'Hemos apartado el jueves a las 3:30 para usted.',
+    ]) {
+      expect.soft(claimsCompletion(text), text).toBe(true);
+    }
+  });
+
   it('a private-use character inside a word or for a space hides no claim (REV-157 B5)', () => {
     const claims = [
       // Dropped: "booked".

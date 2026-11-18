@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { captureLogger, fakeChatModel, makeDeps, seedAgent, testEnv, type CapturedLog, type FakeChatModel, type TestDeps } from '../../test/helpers.js';
-import { slotKey, verifySlot } from '../actions/slots.js';
+import { slotKey, slotLabel, verifySlot, whenLabel } from '../actions/slots.js';
 import type { ChannelRegistry } from '../channels/registry.js';
 import type { ChannelProvider } from '../channels/types.js';
 import { seedConnectorsFromEnv } from '../connectors/seed.js';
@@ -667,16 +667,78 @@ describe('assistant engine', () => {
   // A paraphrase no CLAIMS line reads (complete.test.ts pins that): only the outbound classifier's claims_action holds it.
   const YOURS = 'Perfect — Thursday 3:30 is yours!';
 
-  it("the live run's \"I have you set for\", with no action this turn, is blocked by the patterns (FD-160)", async () => {
+  it("the live run's \"I have you set for\", from a new patient with no action this turn, is blocked by the patterns (FD-160)", async () => {
     const r = await rig();
-    r.deps.chatModel = scripted({ classify: { scenario_key: 'book_visit' }, loop: [() => say(LIVE_SET_FOR)] });
-    const p = patient(r);
-    const id = writes(r, p.phone!, 'Thursday at 3:30 works');
+    intake(r);
+    const [phone] = strangerPhones(r) as [string];
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'new_patient_intake' }, loop: [() => say(LIVE_SET_FOR)] });
+    const id = writes(r, phone, 'thu 3:30pm works');
     const t = await turn(r, id);
-    expect(t.steps.find((s) => s.kind === 'guard_out')?.detail).toMatchObject({ flags: [], claim: true, claim_by: ['pattern'], blocked: true });
+    expect(t.steps.find((s) => s.kind === 'guard_out')?.detail).toMatchObject({ flags: [], claim: true, claim_by: ['pattern'], on_books: 0, blocked: true });
+    expect(t.outcome).toBe('blocked');
+    expect(sentTo(r, phone)).toEqual([fixedMessage('blocked_reply', 'en', { humanName: HUMAN })]);
+    expect(handoffs(r, id)).toEqual([{ team: 'front_office', via: 'blocked_reply' }]);
+  });
+
+  // FD-160 fix 1 (REV-160 B1, N1): the outbound check judges a stated time against the patient's visits on the books.
+  /** A dataset patient on file for one number, with a live visit from TODAY on, or with none; and its live visits. */
+  const onBooks = (r: Rig, visit: boolean): { p: CrmPatientRow; labels: string[]; first: { date: string; start: string } | null } => {
+    const live = (id: string) =>
+      r.db
+        .prepare(
+          `SELECT a.date, a.start, COALESCE(pr.name, '') AS provider FROM crm_appointments a LEFT JOIN crm_providers pr ON pr.id = a.provider_id
+           WHERE a.patient_id = ? AND a.date >= ? AND a.status NOT IN ('cancelled', 'no_show') ORDER BY a.date, a.start, a.id`,
+        )
+        .all(id, TODAY) as { date: string; start: string; provider: string }[];
+    const p = singles(r.db).find((x) => x.first_name !== HUMAN && x.phone !== null && live(x.id).length > 0 === visit);
+    if (!p) throw new Error('no such patient in the dataset');
+    const visits = live(p.id);
+    return { p, labels: visits.map((v) => slotLabel(v, v.provider)), first: visits[0] ?? null };
+  };
+  const checkSystem = (m: FakeChatModel): string => calls(m, 'check')[0]?.messages[0]?.content ?? '';
+
+  it('a new patient with no visit: the check is told so, and "See you Thursday at 3:30!" is blocked when it flags claims_action (REV-160 B1)', async () => {
+    const r = await rig();
+    intake(r);
+    const [phone] = strangerPhones(r) as [string];
+    const model = scripted({ classify: { scenario_key: 'new_patient_intake' }, check: { claims_action: true }, loop: [() => say('See you Thursday at 3:30!')] });
+    r.deps.chatModel = model;
+    const id = writes(r, phone, 'thu 3:30pm works');
+    const t = await turn(r, id);
+    expect(checkSystem(model)).toContain('\nThis patient has no visits on the books.\n');
+    expect(t.steps.find((s) => s.kind === 'guard_out')?.detail).toMatchObject({ claim: true, claim_by: ['model'], on_books: 0, blocked: true });
+    expect(t.outcome).toBe('blocked');
+    expect(sentTo(r, phone)).toEqual([fixedMessage('blocked_reply', 'en', { humanName: HUMAN })]);
+  });
+
+  it('a patient with a visit on the books: the check lists it, and a reply that restates it is no claim (REV-160 N1)', async () => {
+    const r = await rig();
+    const { p, labels, first } = onBooks(r, true);
+    const reply = `We have you on ${whenLabel(first!)}. Would you like to move it?`;
+    const model = scripted({ classify: { scenario_key: 'book_visit' }, loop: [() => say(reply)] });
+    r.deps.chatModel = model;
+    const id = writes(r, p.phone!, 'I need to move my appointment');
+    const t = await turn(r, id);
+    expect(row(r, id).identity).toBe('verified');
+    expect(checkSystem(model)).toContain(`\nVisits on the books for this patient:\n${labels.map((l) => `- ${l}`).join('\n')}\n`);
+    // The visit list goes to the check only: the trace carries its count.
+    expect(t.steps.find((s) => s.kind === 'guard_out')?.detail).toMatchObject({ claim: false, on_books: labels.length, blocked: false });
+    expect(JSON.stringify(t.steps)).not.toContain('Visits on the books');
+    expect(t.outcome).toBe('replied');
+    expect(sentTo(r, p.phone!).at(-1)?.endsWith(reply)).toBe(true);
+  });
+
+  it('a patient with a visit on the books: a time that is not theirs is blocked when the check flags claims_action (REV-160 B1, D2)', async () => {
+    const r = await rig();
+    const { p } = onBooks(r, true);
+    const reply = 'I have you set for Fri, Nov 20 at 2:30 PM.';
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'book_visit' }, check: { claims_action: true }, loop: [() => say(reply)] });
+    const id = writes(r, p.phone!, 'Friday afternoon works');
+    const t = await turn(r, id);
+    // On the books, the reminder-shaped pattern defers to the check, which flags it.
+    expect(t.steps.find((s) => s.kind === 'guard_out')?.detail).toMatchObject({ claim: true, claim_by: ['model'], blocked: true });
     expect(t.outcome).toBe('blocked');
     expect(sentTo(r, p.phone!)).toEqual([fixedMessage('blocked_reply', 'en', { humanName: HUMAN })]);
-    expect(handoffs(r, id)).toEqual([{ team: 'front_office', via: 'blocked_reply' }]);
   });
 
   it('a claim the patterns miss is blocked when the outbound classifier flags claims_action, and not otherwise (FD-160)', async () => {
@@ -738,6 +800,22 @@ describe('assistant engine', () => {
     expect(sent[0]?.split('\n\n').at(-1)).toBe(`${fixedText('registered', 'en')} ${fixedText('registered_next', 'en')}`);
     expect(sent.some((b) => b.includes(YOURS))).toBe(false);
     expect(handoffs(r, id)).toEqual([]);
+  });
+
+  // The review's ready test, as written (REV-160 B1).
+  describe('REV-160 proposed: the outbound check knows the books', () => {
+    it('a new patient with no visit: the outbound check is told so, so its reminder exemption cannot clear "See you Thursday at 3:30!" (REV-160)', async () => {
+      const r = await rig();
+      intake(r);
+      const [phone] = strangerPhones(r) as [string];
+      const model = scripted({ classify: { scenario_key: 'new_patient_intake' }, loop: [() => say('See you Thursday at 3:30!')] });
+      r.deps.chatModel = model;
+      const id = writes(r, phone, 'thu 3:30pm works');
+      await turn(r, id);
+      const check = calls(model, 'check')[0];
+      const asked = (check?.messages ?? []).map((m) => m.content).join('\n');
+      expect(asked).toMatch(/no (?:upcoming )?visits? on the books/i);
+    });
   });
 
   it('after a registration this turn, a reply refused as a claim is replaced by code\'s own text, with no hand-off (FD-157)', async () => {

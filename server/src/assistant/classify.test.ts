@@ -152,6 +152,29 @@ describe('classifier', () => {
     await expect(classifyOutbound(bad, 'Hi', signal)).rejects.toBeInstanceOf(ClassifyError);
   });
 
+  it("tells the check the patient's visits on the books, or that there are none, outside the reply's tag (FD-160 fix 1)", async () => {
+    const signal = new AbortController().signal;
+    const clean = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false, claims_action: false };
+    const systemFor = async (books?: readonly string[]): Promise<string> => {
+      const model = fakeChatModel(() => ({ content: JSON.stringify(clean), tool_calls: [] }));
+      await classifyOutbound(model, 'See you Thursday at 3:30!', signal, books);
+      expect(model.requests[0]?.messages[1]?.content).toBe('<assistant_reply>\nSee you Thursday at 3:30!\n</assistant_reply>');
+      return model.requests[0]?.messages[0]?.content ?? '';
+    };
+    const none = await systemFor([]);
+    expect(none).toContain('\nThis patient has no visits on the books.\n');
+    expect(none).not.toContain('Visits on the books for this patient:');
+    const two = await systemFor(['Tue, Dec 8 at 9:00 AM with Dr. Lark', 'Thu, Jan 14 at 2:00 PM']);
+    expect(two).toContain('\nVisits on the books for this patient:\n- Tue, Dec 8 at 9:00 AM with Dr. Lark\n- Thu, Jan 14 at 2:00 PM\n');
+    expect(two).not.toContain('no visits on the books');
+    // The exemption is for a listed visit only, and the example of a claim with nothing listed is spelled out.
+    expect(two).toMatch(/- claims_action: .*restates a visit listed as on the books/);
+    expect(two).toContain('"See you Thursday at 3:30!"');
+    // A caller with no books to give (the website rewrite) gets neither line.
+    const plain = await systemFor(undefined);
+    expect(plain).not.toMatch(/on the books for this patient|This patient has no visits/);
+  });
+
   it('asks whether the reply claims an action, and an answer without that flag is unreadable (FD-160)', async () => {
     const signal = new AbortController().signal;
     const flags = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false, claims_action: true };

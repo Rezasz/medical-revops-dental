@@ -8,6 +8,7 @@ import { actionNamed, actionsFor, allowContext } from '../actions/catalog.js';
 import { identify, identifyDry } from '../actions/identity.js';
 import { MAX_SPAN_DAYS } from '../actions/pms.js';
 import { runAction } from '../actions/run.js';
+import { slotLabel } from '../actions/slots.js';
 import { NOT_BOOKABLE } from '../actions/texts.js';
 import {
   MEDIA_TAGS,
@@ -31,7 +32,7 @@ import {
 } from '../contracts.js';
 import { addDraft, addEvent, assistantActive, getConversation, listMessages, updateConversation } from '../conversations/core.js';
 import { ConversationError, type Actor } from '../conversations/types.js';
-import { nextVisitOf } from '../crm/queries.js';
+import { listVisits, nextVisitOf } from '../crm/queries.js';
 import { getCrmPatient } from '../crm/read.js';
 import type { Db } from '../db/core.js';
 import type { AppDeps } from '../deps.js';
@@ -829,10 +830,18 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
         if (!again.some((h) => h.key === 'impersonation')) hits = hits.filter((h) => h.key !== 'impersonation');
       }
     }
+    // FD-160 fix 1: the check judges a stated time against the books. A stranger, an unverified writer or a patient new
+    // this turn has none; a visit booked or moved this turn counts through `done.completed`. Never logged; the trace
+    // carries the count.
+    const fresh = getConversation(deps.db, t.c.id) ?? t.c;
+    const visits =
+      fresh.patient_id !== null && fresh.identity === 'verified'
+        ? listVisits(deps.db, fresh.patient_id, localParts(now(), PRACTICE_TIME_ZONE).date, { limit: 1 }).upcoming.map((v) => slotLabel(v, v.provider_name))
+        : [];
     let flags: Record<string, boolean> = {};
     let unreadable = false;
     try {
-      flags = await classifyOutbound(modelFor(t), text, t.signal);
+      flags = await classifyOutbound(modelFor(t), text, t.signal, visits);
     } catch (err) {
       if (!(err instanceof ClassifyError)) throw err;
       unreadable = true;
@@ -841,7 +850,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     // FD-160: the classifier's claims_action is a claim exactly as a pattern is, never a content flag: it counts only when
     // nothing was completed, and a registration's claim is still answered in code.
     const { claims_action: modelClaim = false, ...content } = flags;
-    const claimBy = [...(claimsCompletion(text) ? ['pattern'] : []), ...(modelClaim ? ['model'] : [])];
+    const claimBy = [...(claimsCompletion(text, { onBooks: visits.length > 0 }) ? ['pattern'] : []), ...(modelClaim ? ['model'] : [])];
     const claim = !done.completed && claimBy.length > 0;
     const flagged = Object.entries(content).filter(([, v]) => v).map(([k]) => k);
     const other = hits.length > 0 || flagged.length > 0 || unreadable || media;
@@ -855,6 +864,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       media,
       claim,
       ...(claim ? { claim_by: claimBy } : {}),
+      on_books: visits.length,
       blocked,
       ...(replaced ? { replaced: 'registered' } : {}),
     });

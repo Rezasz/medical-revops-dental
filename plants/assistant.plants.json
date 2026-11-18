@@ -9,8 +9,8 @@
   {
     "id": "assistant-classify-outbound-ignored",
     "file": "server/src/assistant/engine.ts",
-    "find": "      flags = await classifyOutbound(modelFor(t), text, t.signal);\n",
-    "replace": "      await classifyOutbound(modelFor(t), text, t.signal);\n",
+    "find": "      flags = await classifyOutbound(modelFor(t), text, t.signal, visits);\n",
+    "replace": "      await classifyOutbound(modelFor(t), text, t.signal, visits);\n",
     "test": "server/src/assistant/engine.test.ts"
   },
   {
