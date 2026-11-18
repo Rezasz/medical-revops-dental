@@ -1,11 +1,11 @@
 ---
 status: active
 phase: Live demo · real SMS (Twilio, Infobip), demo numbers, demo fixes, help guide (FD-154 to FD-159)
-next: push origin, deploy, live web-UI simulation, Infobip setup after the user's top-up
+next: the user's call on LIVE-SIM's D1-D5 (booking demo defects); Infobip after the top-up
 tests: server 3335 | 3 todo · flows 20 · web 1069 (integ/demo 6974b49, 2026-11-18 06:38)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-18 06:48 +04
+updated: 2026-11-18 16:59 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -93,6 +93,8 @@ holds its review history and gate).
    registration for SMS before any real patient; FD-89's before-real-patients list and the open follow-ups below.
 
 ## Needs you
+- [ ] 2026-11-18 · LIVE-SIM's D1-D5 in the booking demo: fix now before the demo (recommended: D1, D3, D2, then D4), and the demo time
+- [x] 2026-11-18 · The harness denied creating staff-admin logins on the live site with the owner login. Create them yourself in Team (or allow the step), so the demo and the live simulation can sign in as admins (recommendation: allow it, with invented names and 555 numbers)
 - [x] 2026-11-14 · Deploy main to the live demo (recommendation: yes). The demo runs `8b1b2d2` from 01:48; main has
   FD-80 to FD-89 since, and FD-87's weekend-start history fix. Auto-deploy is off, so a push alone deploys nothing.
 - [x] 2026-11-14 · After M7: one batch of the reviews' minors (FD-89's m1-m23, the 390 px tap targets, the slow test
@@ -619,3 +621,30 @@ The Tasks table and the decisions log carry over; closed material is in `docs/ha
   1/1. Rerun 06:31-06:38, load 7.32-9.53 (bound 12): install, typecheck, build 0; server 440 files 3335 pass + 3
   todo; web 151 files 1069; flows 4 files 20. Waiting on FD-157 re-review 3, then squash, list files, push origin,
   deploy.
+- 2026-11-18 06:48 · Pushed `origin/main` `ebaa2f4..4fc3bf2` (167 files: web/src 75, server/src 70, server/test 17,
+  plants 2, README, HANDOFF, plan; no env, key, db, worktree or .agents file; gitleaks clean). Deploying `4fc3bf2` to
+  Dokploy2 compose `D_Qt0RgmOOZFXeO5Vs66f` now; poll with `$SP/dokploy/wait-deploy.py`, cap 1500 s. If cut off: check
+  `deployment.allByCompose`, then `https://medrev.qualibot.pro/api/health`.
+- 2026-11-18 06:51 · Deployed `4fc3bf2` to Dokploy2 (deployment done after 60 s); health, app and site 200; the live
+  bundle carries this release's markers; both real-SMS webhooks 404 while Mock SMS holds SMS. The harness DENIED the
+  script that signs in with the owner login (ADMIN_USERNAME/PASSWORD from `.env.prod`) and creates two invented staff
+  admins (Demo Presenter, Sim Tester) with temporary passwords in git-ignored 600 files. Not retried by any route;
+  asked the user. The live simulation waits on an admin login.
+- 2026-11-18 16:35 · The user answered: "Allow it, I'll approve". Re-running the same login script for their approval.
+- 2026-11-18 16:36 · Live logins made (with the user's approval): staff admins Demo Presenter (id 5, the user's,
+  temporary password in `.env.demo-admin`) and Sim Tester (id 6, the simulation's, `.env.sim-admin`), both 600 and
+  git-ignored; invented names and 555 numbers. The live simulator is loopback-only and this machine has no SSH alias
+  for the host, so the SMS leg runs through the Playground with the real model; real SMS waits for the Infobip
+  top-up. LIVE-SIM dispatched (general-purpose · opus · high, `.agents/LIVE-SIM/brief.md`, at most 60 model turns),
+  report `.agents/LIVE-SIM/report.md`.
+- 2026-11-18 16:50 · The user: "update github when the process finished". When LIVE-SIM reports: record its results
+  in HANDOFF (and README if a gap changes), commit, list the files, and push `origin` main. Never `prima`.
+- 2026-11-18 16:59 · LIVE-SIM done on `4fc3bf2`, 16:37-16:57 (`.agents/LIVE-SIM/report.md`, 95 shots): PASS sign-in,
+  17 screens desktop and phone with no console or server errors, the workflow demo, Reset (12-15 s), Play the night
+  after Reset (87 sent, no restart: FD-157 item 1 fixed live), the demo numbers card, Integrations, Help, the final
+  Reset. FAIL in the Playground with the real model (12 turns of 60; replies 3.6-23.7 s, median 6.8 s, bound 30 s):
+  D1 high, false booking claims pass the guard ("I have you set for Thursday…", "he reservado su cita"); D2 high, a
+  reschedule whose offered time failed moved the visit to an unseen earlier time; D3 high for the demo, a name and
+  DOB sent alone match no scenario and are handed off; D4 medium, Play the night gets 0 fictional replies (rehearsal
+  12); D5 low, Spanish texters get the English intro. The Playground is a dry run, so the real booking and move were
+  not checked. Reported to the user before any fix.
