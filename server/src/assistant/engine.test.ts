@@ -393,6 +393,40 @@ describe('assistant engine', () => {
     expect(sentTo(r, q.phone!)).toEqual([fixedText('fallback_ack', 'en')]);
   });
 
+  // FD-159: the Playground's bridge reschedule. Every search came back empty, the tool rounds ran out, and the final
+  // round without tools said nothing: the turn failed with the generic fallback. Now the engine says no time was found,
+  // in the turn's language, and a code hand-off puts the conversation in front of the front office to find one.
+  it('an empty final round after searches that found no time says so and hands off to the front office', async () => {
+    const r = await rig();
+    saveAssistantSettings(r.db, { ...DEFAULT_ASSISTANT_SETTINGS, languages: ['en', 'es'] });
+    for (const b of r.mocks.store.list<ScheduleBlock>('block')) r.mocks.store.remove('block', b.id);
+    for (const [skip, lang] of [
+      [0, 'en'],
+      [1, 'es'],
+    ] as const) {
+      const model = scripted({
+        classify: { scenario_key: 'book_visit', language: lang },
+        loop: [() => call('find_slots', { type: 'prophy' }), () => say(''), () => say('')],
+      });
+      r.deps.chatModel = model;
+      const p = patient(r, skip);
+      const id = writes(r, p.phone!, lang === 'es' ? '¿Puedo reservar una limpieza?' : 'Can I book a cleaning?');
+      const t = await turn(r, id);
+      const searched = t.steps.find((s) => s.kind === 'action' && (s.detail as { name: string }).name === 'find_slots')?.detail;
+      expect(searched, lang).toMatchObject({ result: { ok: true, value: { options: [] } } });
+      expect(t.outcome, lang).toBe('replied');
+      expect(t.steps.filter((s) => s.kind === 'error'), lang).toEqual([]);
+      expect(sentTo(r, p.phone!), lang).toEqual([`${GREETING}\n\n${fixedText('no_times', lang)}`]);
+      expect(t.steps.filter((s) => s.kind === 'reply').map((s) => (s.detail as { source: string }).source), lang).toEqual(['code']);
+      expect(calls(model, 'check'), lang).toEqual([]);
+      // One hand-off, to the front office, unpaused, with the staff note; the patient's words are not in it.
+      expect(handoffs(r, id).map((h) => (h as { team: string }).team), lang).toEqual(['front_office']);
+      expect(teamOf(r, id), lang).toBe('front_office');
+      expect(row(r, id).assistant, lang).toBe('on');
+      expect(notes(r, id).filter((n) => n === HANDOFF_NOTES.no_time_found), lang).toHaveLength(1);
+    }
+  });
+
   it('completion is checked in code: a pick of an offered time books even when the model does not call the action', async () => {
     const r = await rig();
     const p = patient(r);

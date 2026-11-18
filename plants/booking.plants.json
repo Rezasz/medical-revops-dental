@@ -96,5 +96,12 @@
     "find": "const summary = t.notBookable ? (inScreening ? HANDOFF_NOTES.not_bookable : HANDOFF_NOTES.not_bookable_visit) : inScreening && t.noTimeLeft",
     "replace": "const summary = inScreening && t.noTimeLeft",
     "test": "server/src/assistant/engine.test.ts"
+  },
+  {
+    "id": "no-time-found-handoff-removed",
+    "file": "server/src/assistant/engine.ts",
+    "find": ": t.noTimeFound ? HANDOFF_NOTES.no_time_found : null;",
+    "replace": ": null;",
+    "test": "server/src/assistant/engine.test.ts"
   }
 ]

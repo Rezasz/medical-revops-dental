@@ -231,6 +231,8 @@ interface Turn {
   notBookable: boolean;
   /** an emergency search that covered both emergency days found no time (FD-136 (a)) */
   noTimeLeft: boolean;
+  /** the turn's reply is the no_times text: its searches found no time and the model said nothing (FD-159) */
+  noTimeFound: boolean;
   /** set by fail(): the error's class and a reason code, for the turn's log line */
   failure: { err_class: string; reason: FailReason } | null;
 }
@@ -676,6 +678,8 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     const model = modelFor(t);
     let completionTriedAs: string | null = null;
     let forceFinal = false;
+    /** a find_slots of this turn answered with no time */
+    let searchedEmpty = false;
     /** the labels of this turn's latest find_slots that offered a time, in its order */
     let offers: string[] = [];
 
@@ -759,6 +763,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
           let noneLeft = false;
           if (r.ok && call.name === 'find_slots') {
             const labels = offeredLabels(r.value);
+            if (labels.length === 0) searchedEmpty = true;
             if (labels.length > 0) offers = labels;
             else noneLeft = scenario?.key === SCREENING_SCENARIO && searchedBothEmergencyDays(deps, args);
           }
@@ -785,6 +790,11 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       if (text) return { text, source: 'model', proposals, completed: succeeded.size > 0 };
       if (!withTools) {
         if (offers.length > 0) return { text: fixedText('offers', lang, { list: offers.join('; ') }), source: 'code', proposals, completed: succeeded.size > 0 };
+        // FD-159: nothing was offered because nothing was found. Say so, and codeHandOff passes the turn to a person.
+        if (searchedEmpty) {
+          t.noTimeFound = true;
+          return { text: fixedText('no_times', lang), source: 'code', proposals, completed: succeeded.size > 0 };
+        }
         throw new TurnError(EMPTY_REPLY);
       }
       forceFinal = true;
@@ -1090,11 +1100,11 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     // (not_allowed with NOT_BOOKABLE's hint, never a conflict) goes to the front office in code, in every scenario, at
     // the scenario's priority, once the reply is settled: the last word on the team and the priority. The model's own
     // hand-off, if it made one, stands before it. A conflict stays with the model, which may offer new times. FD-136
-    // (a): an emergency search that found no time left hands off too, in the screening scenario only. One code
-    // hand-off a turn: the refusal's wins when both would run.
+    // (a): an emergency search that found no time left hands off too, in the screening scenario only. FD-159: so does
+    // a turn whose reply is the no_times text, which promised a team member. One code hand-off a turn, in that order.
     const codeHandOff = async (): Promise<void> => {
       const inScreening = scenario?.key === SCREENING_SCENARIO;
-      const summary = t.notBookable ? (inScreening ? HANDOFF_NOTES.not_bookable : HANDOFF_NOTES.not_bookable_visit) : inScreening && t.noTimeLeft ? HANDOFF_NOTES.no_time_left : null;
+      const summary = t.notBookable ? (inScreening ? HANDOFF_NOTES.not_bookable : HANDOFF_NOTES.not_bookable_visit) : inScreening && t.noTimeLeft ? HANDOFF_NOTES.no_time_left : t.noTimeFound ? HANDOFF_NOTES.no_time_found : null;
       if (summary === null) return;
       await handOff(t, { team: FRONT_OFFICE, priority, summary, pause: false, message: null, via: at.via });
     };
@@ -1200,6 +1210,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       acknowledged: false,
       notBookable: false,
       noTimeLeft: false,
+      noTimeFound: false,
       failure: null,
     };
   }

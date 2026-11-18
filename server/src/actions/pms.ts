@@ -231,7 +231,11 @@ export const FIND_SLOTS = action({
     const from = input.from ?? today(ctx);
     const to = input.to ?? addDays(from, MAX_SPAN_DAYS - 1);
     const span = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
-    if (span < 0 || span > MAX_SPAN_DAYS) return invalid(['from', 'to']);
+    if (span < 0 || span > MAX_SPAN_DAYS) {
+      // FD-159: name the rule, or the model guesses another range and spends its last tool round on it.
+      const refused = invalid(['from', 'to']);
+      return refused.ok ? refused : { ...refused, hint: `${refused.hint} Pass to on or after from, at most ${MAX_SPAN_DAYS} days apart; search the next ${MAX_SPAN_DAYS} days in another call.` };
+    }
     const pms = ctx.deps.connectors.forRole('pms');
     if (!pms) return failed('no_pms');
     const signing = key(ctx);
