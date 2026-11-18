@@ -295,22 +295,27 @@ settings while off.
    Then turn the row on.
 3. In Infobip's portal, **Developer Tools › Subscriptions Management**:
    - Under **Security settings** (authentication settings), create one, either:
-     - **HMAC** (the stronger): algorithm `HMAC_SHA_256`, secret key = the webhook secret; or
-     - **Basic**: any username, password = the webhook secret.
-
-     The app accepts either. Infobip does not document the HMAC signature's encoding, and the app accepts hex and base64.
-     If the first test text logs `webhook refused` with `outcome: invalid_signature`, switch the setting to Basic.
+     - **Basic** (recommended for a first run): any username, password = the webhook secret. It is unambiguous, and the
+       secret travels only over TLS; or
+     - **HMAC**: algorithm `HMAC_SHA_256`, secret key = the webhook secret, and keep the signature header at its
+       default, `X-Hub-Signature` (the app reads only that one). Infobip does not document the signature's encoding, so
+       HMAC stays unverified until a real request is captured; the app accepts hex and base64.
    - Under **Notification profiles**, create two with that security setting: `medrev-inbound`, with the webhook URL
      `https://<PUBLIC_HOST>/webhooks/infobip/sms`, and `medrev-status`, with `https://<PUBLIC_HOST>/webhooks/infobip/sms/status`.
-     The status URL must match exactly. Each text the app sends names it as its `notifyUrl`, and Infobip authenticates a
-     per-message report only through a profile with exactly that URL. Without one, reports arrive unauthenticated and are
-     refused (403).
+     `medrev-status` must stay a **standalone** profile: link it to no subscription. Each text the app sends names its
+     URL as the `notifyUrl`, and Infobip matches that only against standalone profiles; a report that matches none
+     arrives unauthenticated and is refused (403), and every text stays "Sent". The URL must match exactly.
    - Under **Subscriptions**, create one for channel **SMS**, event **Inbound message**, profile `medrev-inbound`,
-     format the default (`MO_JSON_2`). Optionally create a second for event **Delivery**, profile `medrev-status`, format
-     `delivery.sms.v3.json` (the SMS API v2 report).
+     format the default (`MO_JSON_2`). Create no subscription for delivery reports.
 4. In **Numbers**, open the number, then **SMS › Inbound configuration › Apply subscription**, and pick the Inbound
    message subscription.
 5. Put each demo phone on the demo allowlist, as for Twilio.
+6. After the first demo text to an allowlisted phone, the logs show `outcome: delivery_moved` for `type: sms.status`, and no
+   `webhook refused` follows it. If one does, `invalid_signature` means, by route (the request line with the same
+   `reqId` names it):
+   - `/webhooks/infobip/sms` refused: the inbound profile's security setting is wrong. Switch it to Basic.
+   - `/webhooks/infobip/sms/status` refused: `medrev-status` is missing, linked to a subscription, or its URL differs
+     from `PUBLIC_URL` + `/webhooks/infobip/sms/status`.
 - An Infobip **free trial** texts only the number verified at sign-up. A text to any other number is refused
   (`REJECTED_DESTINATION_NOT_REGISTERED`). It shows in the thread as "Not delivered", and the log line `channel send
   failed` carries `infobip_error: REJECTED_DESTINATION_NOT_REGISTERED`. A delivery report that fails (UNDELIVERABLE,
