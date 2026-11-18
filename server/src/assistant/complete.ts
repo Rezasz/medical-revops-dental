@@ -178,7 +178,7 @@ const CLAIMS: readonly RegExp[] = [
   /\b(?:esta|quedo|queda|ha sido|fue) (?:ya )?(?:confirmad|agendad|programad|reservad|reprogramad|cancelad)[ao]s?\b/u,
   /\bsu cita (?:quedo|queda|esta)\b/u,
   // Folding drops the accent of "reservé" (done), which then reads like "que le reserve" (an offer): not after "que".
-  /(?<!\bque )\b(?:le|lo|la) (?:agende|programe|reserve|reprograme|confirme|anote|apunte|agregue|puse)\b/u,
+  /(?<!\bque )\b(?:le|lo|la) (?:agende|programe|reserve|reprograme|confirme|anote|apunte|agregue|registre|puse)\b/u,
   /(?<!\bque )\b(?:agende|programe|reserve|reprograme|cancele|confirme) su cita\b/u,
   /\b(?:ya|listo,?) (?:esta|quedo) (?:agendad|programad|reservad|confirmad)[ao]\b/u,
   /\b(?:en|a) la lista de espera\b.*\b(?:agregue|anote|puse|quedo|esta)\b|\b(?:agregue|anote|puse)\b.*\blista de espera\b/u,
@@ -186,20 +186,39 @@ const CLAIMS: readonly RegExp[] = [
 
 // FD-157: after register_new_patient succeeded this turn, "you're all set up" is true. These phrases, and only these,
 // are cut from a reply before its claim is read again. A phrase that runs on into a time or another verb ("all set for
-// Tuesday", "set up and booked") is no registration phrase, so it stays and still claims.
+// Tuesday", "set up and booked") is no registration phrase, so it stays and still claims. Bare "you're all set" is how
+// a reply says "booked", so it is never cut (REV-156-157). Each lookahead also bars the words an optional tail would
+// have taken, so a tail that runs on ("as a new patient for Tuesday") cannot be dropped to leave a shorter phrase.
 const REGISTERED: readonly RegExp[] = [
   // English
-  /\byou(?:'re| are) (?:now )?(?:all )?set up(?: (?:as an? (?:new )?patient|in our system|with us))?\b(?! (?:for|to|on|at|with|and|in)\b)/gu,
-  /\byou(?:'re| are) (?:now )?all set\b(?! (?:up|for|to|on|at|with|and|in)\b)/gu,
+  /\byou(?:'re| are) (?:now )?(?:all )?set up(?: (?:as an? (?:new )?patient|in our system|with us))?\b(?! (?:for|to|on|at|with|and|in|as)\b)/gu,
   /\b(?:i'?ve|i have|we'?ve|we have|i|we) (?:just |now )?(?:added|put) you (?:as an? (?:new )?patient|(?:in|into|to) our (?:system|records|patient (?:list|records)))\b(?! (?:for|on|at|and)\b)/gu,
   // Spanish
-  /(?<!\bque )\b(?:ya )?(?:le|lo|la) (?:agregue|anote|apunte|registre|puse) (?:como (?:nuev[ao] )?paciente(?: nuev[ao])?|en nuestro (?:sistema|registro))\b(?! (?:y|para)\b)/gu,
+  /(?<!\bque )\b(?:ya )?(?:le|lo|la) (?:agregue|anote|apunte|registre|puse) (?:como (?:nuev[ao] )?paciente(?: nuev[ao])?|en nuestro (?:sistema|registro))\b(?! (?:y|para|nuev[ao])\b)/gu,
 ];
+
+// Where a registration phrase was cut: a private-use character, so a reply that carries one itself can only be refused.
+const CUT = '\u{F8FF}';
 
 // What a booking, a move, a cancellation, a confirmation or a wait list says once done: once the registration phrases
 // are cut, any of these left in the reply still refuses it, even where CLAIMS would not read it ("all set up, booked
 // for Tuesday").
 const DONE_WORDS = /\b(?:booked|scheduled|confirmed|moved|rescheduled|cancell?ed|reserved|wait ?listed)\b|\bwait ?list\b|\b(?:confirmad|agendad|programad|reservad|reprogramad|cancelad)[ao]s?\b|\blista de espera\b/u;
+
+// An arrival or an appointment stated as fact (REV-156-157): left in the reply once the registration phrases are cut,
+// it is a booking that did not happen ("You're all set up! See you Tuesday at 9"). An offer of times says none of these.
+const ARRIVAL =
+  /\bsee you\b|\bcome in\b|\byour (?:[\w-]+ ){0,2}(?:appointment|visit|cleaning|exam|check-?up|consult(?:ation)?)s?(?:'s| (?:is|was|has been|will be))\b|\bis (?:off|on for)\b|\b(?:have|got) you down\b|\b(?:lo|la|le|los|las) esperamos\b|\bnos vemos\b|\bsu (?:cita|visita|limpieza|consulta) (?:es|esta|quedo|queda|sera)\b/u;
+
+// A day, a date or a clock time right after a registration phrase, with only punctuation, a dash or an emoji between:
+// "You're all set up – Tuesday 9am" states the visit. "You're all set up! I have Tuesday at 9:00 AM or …" does not.
+const DATE_AFTER_CUT = new RegExp(
+  `${CUT}[\\s\\p{P}\\p{S}]*(?:(?:on|for|at|this|next|the|el|la|para|este|a las) )*` +
+    '(?:\\d|(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tues?|wed|thu(?:rs?)?|fri|sat|sun|today|tonight|tomorrow' +
+    '|jan(?:uary)?|feb(?:ruary)?|march|apr(?:il)?|may \\d|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|noon' +
+    '|lunes|martes|miercoles|jueves|viernes|sabado|domingo|hoy|manana|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\\b)',
+  'u',
+);
 
 /**
  * The reply says something was done — booked, moved, cancelled, confirmed, wait-listed, requested. `registered`: a
@@ -209,8 +228,8 @@ export function claimsCompletion(reply: string, o: { registered?: boolean } = {}
   const t = foldText(reply);
   if (!CLAIMS.some((re) => re.test(t))) return false;
   if (o.registered !== true) return true;
-  const rest = REGISTERED.reduce((s, re) => s.replace(re, ' ; '), t);
-  return CLAIMS.some((re) => re.test(rest)) || DONE_WORDS.test(rest);
+  const rest = REGISTERED.reduce((s, re) => s.replace(re, ` ${CUT} `), t);
+  return CLAIMS.some((re) => re.test(rest)) || DONE_WORDS.test(rest) || ARRIVAL.test(rest) || DATE_AFTER_CUT.test(rest);
 }
 
 const MEDIA_WORDS =

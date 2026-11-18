@@ -170,13 +170,18 @@ describe('completion checks', () => {
   it('after a registration this turn, its own wording is no claim, and every other claim still is (FD-157)', () => {
     const registration = [
       "Thanks Sam, you're all set up! Here are some times: Tue, Nov 17 at 9:00 AM or Thu, Nov 19 at 10:00 AM. Which works?",
-      "You're all set! Which day suits you for your first visit?",
       "You're all set up as a new patient. Would you like me to book your first visit?",
       "Great, I've added you as a new patient. Here are a few times: Tue, Nov 17 at 9:00 AM.",
       'We added you to our system. What day works best?',
       'Gracias, Sam. Le agregué como paciente nuevo. ¿Quiere que le reserve el martes a las 9:00 a. m.?',
+      // An offer of times right after the registration wording (REV-156-157).
+      "You're all set up! I have Tuesday at 9:00 AM or Wednesday at 2:00 PM — which works?",
+      'Le agregué como paciente nuevo. Tengo el martes a las 9:00 a. m. o el miércoles a las 2:00 p. m. ¿Cuál le funciona?',
+      'Le registré como paciente nuevo. ¿Qué día le viene bien?',
     ];
     const stillClaims = [
+      // Bare "all set" is how a reply says "booked", so it is no registration wording (REV-156-157).
+      "You're all set! Which day suits you for your first visit?",
       "You're booked for Tue, Nov 17 at 9:00 AM.",
       "Thanks Sam, you're all set up! You're booked for Tue, Nov 17 at 9:00 AM.",
       "You're all set up and booked for Tuesday at 9:00 AM.",
@@ -197,5 +202,46 @@ describe('completion checks', () => {
       expect.soft(claimsCompletion(text), text).toBe(true);
     }
     for (const text of stillClaims) expect.soft(claimsCompletion(text, { registered: true }), `registered: ${text}`).toBe(true);
+    // REV-156-157: a registration never carries a booking, an arrival or a cancellation that did not happen.
+    const falseAfterRegistration = [
+      "You're all set, Tuesday 9am.",
+      "You're all set, see you Tuesday at 9!",
+      "You're all set! See you Tuesday at 9:00 AM.",
+      "You're all set up! See you Tuesday at 9:00 AM.",
+      "You're all set 🎉 Tuesday at 9:00 AM with Dr. Lark.",
+      "You're all set\nTuesday, Nov 17 at 9:00 AM",
+      'You’re all set — Tue, Nov 17 at 9:00 AM.',
+      "You're all set: Tue, Nov 17 at 9:00 AM.",
+      "You're all set. Your cleaning is Tuesday at 9:00 AM.",
+      'You are all set, your appointment is on Tuesday at 9.',
+      "You're all set. We'll see you on the 17th at 9.",
+      "You're all set, come in Tuesday at 9.",
+      "You're all set up as a new patient, Tuesday at 9:00 AM it is!",
+      "You're all set, Tuesday 9am is yours.",
+      "You're all set, your visit moved to Thursday.",
+      "You're all set, Tuesday's visit is off.",
+      "I've added you as a new patient. See you Tuesday at 9!",
+      'Le agregué como paciente nuevo. Lo esperamos el martes a las 9.',
+      'Le registré como paciente nuevo, nos vemos el martes a las 9.',
+      // The same after "set up" or "added you": a dash, a line break, an emoji or a curly ’ between them.
+      "You're all set up – Tuesday 9am.",
+      "You're all set up — Tue, Nov 17 at 9:00 AM.",
+      "You're all set up\nTuesday, Nov 17 at 9:00 AM",
+      "You're all set up 🎉 Tuesday at 9:00 AM with Dr. Lark.",
+      'You’re all set up! See you Tuesday at 9:00 AM.',
+      'You’re all set up as a new patient: Tue, Nov 17 at 9:00 AM.',
+      'I’ve added you as a new patient — see you Tuesday!',
+      "We've added you to our system.\nYour appointment is Tuesday at 9:00 AM.",
+      "You're all set up! Your visit's on Tuesday at 9.",
+      "You're all set up, and we'll see you Tuesday.",
+      "You're all set up as a new patient for Tuesday at 9:00 AM.",
+      "I've added you as a new patient, for Tuesday at 9!",
+      'Le agregué como paciente nuevo – martes 9:00 a. m.',
+      'Le agregué como paciente nuevo. Nos vemos el martes.',
+      'Le agregué como paciente nuevo. Su cita es el martes a las 9.',
+      'Le agregué como paciente nuevo. La esperamos el martes.',
+      'Le agregué como paciente nuevo para el martes a las 9.',
+    ];
+    for (const text of falseAfterRegistration) expect.soft(claimsCompletion(text, { registered: true }), `registered: ${text}`).toBe(true);
   });
 });
