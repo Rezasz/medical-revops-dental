@@ -5,7 +5,7 @@ next: FD-160 re-review 2 and FD-162 re-review, then merge 160 then 162 into inte
 tests: server 3335 | 3 todo · flows 20 · web 1069 (integ/demo 6974b49, 2026-11-18 06:38)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-18 21:35 +04
+updated: 2026-11-18 21:55 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -27,21 +27,19 @@ Prima's live app. Push to `origin` and deploy only on the user's go.**
   `.agents/FIX-LIVE/common.md` (never `git stash`, never `cd` into a worktree). Each task is in
   `.claude/worktrees/fd-N` on `task/fd-N`, branched from main `814793c`, committed and clean.
   - **Running at write time** (dead if the session restarted; re-dispatch from their briefs):
-    - FD-160 fix 4 (2026-11-18 21:35; a FRESH gp · opus · high implementer), brief `.agents/FD-160/fix-4-brief.md`,
-      report to save as `.agents/FD-160/report-fix-4.md`. Ruling: remove the day reader (fixes 2-3) and go back to
-      fix 1's rule (HELD lines block only with no visits; with visits the visit-aware classifier decides); keep fix 1
-      and the fix-2 probes; Spanish "le tengo" leaves the held lines (B3, F1). Then a scoped re-review 4 (scope
-      `1191f75..HEAD`).
+    - FD-160 re-review 4 (2026-11-18 21:55), brief `.agents/FD-160/rereview-4-brief.md`, writes
+      `.agents/FD-160/rereview-4.md`. Fix 4 `cceb0e7` (day reader removed, fix 1's rule, B3/F1). APPROVED → FD-160
+      DONE; CHANGES → fix on `task/fd-160`, merge again on top.
+    - The full gate on `integ/fix-live` 2f3ebce (background, under the lock), log `.agents/FIX-LIVE/integ-gate.log`.
     - (FD-162 is DONE and merged; only the FD-160 re-review 3 is running.)
-  - **Branch state (2026-11-18 21:28):** FD-160 `1191f75` (in re-review 3); FD-161 `3f6c91b`, FD-162 `47e2fe4`,
-    FD-164 `0402ab8` all DONE and merged into `integ/fix-live` (worktree `.claude/worktrees/integ-fix-live`, head
-    `ddfd18b` merge task/fd-162; typecheck 0; assistant, playground, suites, actions, workflows and plants 740
-    passed, `.agents/FIX-LIVE/integ-162.log`). FD-163 done, no code (live mock webhook secrets restored).
+  - **Branch state (2026-11-18 21:55):** `integ/fix-live` 2f3ebce = main + FD-164 + FD-161 + FD-162 + FD-160
+    (`cceb0e7`), with FD-160's same-turn booking test converted (I1). Typecheck 0; affected areas 73 files, 762
+    passed (`.agents/FIX-LIVE/integ-160.log`). FD-163 done, no code.
   - **Next steps, in order:**
     1. If `rereview-2.md` / `rereview.md` exist, read their verdicts; if not, re-dispatch the re-review(s) from the
       brief(s). CHANGES REQUIRED → write `fix-N-brief.md` with rulings and dispatch a fresh gp · opus · high
       implementer on that branch (the original implementers are gone after a restart), then a scoped re-review.
-    2. Merge `task/fd-160` into `integ/fix-live` (FD-162 is already in). Expect conflicts in `engine.ts`,
+    2. (Done) all four branches are merged into `integ/fix-live`. Expect conflicts in `engine.ts`,
       `complete.ts`, `engine.test.ts`. Then convert FD-160's test "after a booking completed this turn, the same
       replies go out…" to offer first, then pick (FD-162 forbids same-turn find-and-book; review I1). Scripted
       outbound answers on other branches need `claims_action: false`.
@@ -519,3 +517,7 @@ follows it. The Tasks table and the decisions log carry over; closed material is
   las 9 o a las 11, ¿cuál prefiere?' blocks. Ruling: the day reader does not converge (third round of new gaps) and
   is not needed for safety now that FD-162 refuses unread writes and the classifier sees the visit list; remove it
   and return to fix 1's rule. Round 5 for FD-160, so a fresh implementer.
+- 2026-11-18 21:55 · FD-160 fix 4 done (`cceb0e7`; full server 3357 green): the day reader removed, fix 1's rule
+  back, `le tengo` offers no longer held (B3, F1); the orchestrator accepts keeping "le tengo reservado" as held.
+  Re-review 4 dispatched. FD-160 merged into `integ/fix-live` (2f3ebce) in parallel: test-file conflicts only; I1
+  conversion done; affected areas 762 passed. Full gate started.
