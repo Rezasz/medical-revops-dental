@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The help centre's two pages through their real components, with `fetch` standing in for the server: the recipe and the
-// six cards, the search (which never makes a request), an article opened in place, the two buttons, and the article page's
+// nine cards, the search (which never makes a request), an article opened in place, the two buttons, and the article page's
 // "Related" line for admins only.
 import type { SessionUser } from '@contracts';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -58,7 +58,7 @@ afterEach(() => {
 });
 
 describe('the help page', () => {
-  it('draws the recipe and the six cards, with the article counts', async () => {
+  it('draws the recipe and the nine cards, with the article counts', async () => {
     render(<HelpPage />);
     expect(screen.getByText('HELP CENTRE')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('How do I…');
@@ -83,19 +83,23 @@ describe('the help page', () => {
       '/help/test-suites',
     ]);
 
-    // Written here, in the plan's order: the group titles are FD-81's step titles.
+    // Written here, in the card order: the six middle titles are FD-81's step titles, each card's tag is its step number.
     const cards = [
-      ['Connect channels', '3 articles'],
-      ['Teach your assistant', '4 articles'],
-      ['Build scenarios', '4 articles'],
-      ['Route and track', '5 articles'],
-      ['Reach out', '3 articles'],
-      ['Prove it', '2 articles'],
+      ['Start here', 'START', 5],
+      ['Connect channels', '01', 4],
+      ['Teach your assistant', '02', 4],
+      ['Build scenarios', '03', 5],
+      ['Route and track', '04', 6],
+      ['Reach out', '05', 7],
+      ['Prove it', '06', 3],
+      ['Run the day', 'DAILY', 6],
+      ['Look things up', 'LOOKUP', 2],
     ] as const;
-    for (const [title, count] of cards) {
+    for (const [title, tag, count] of cards) {
       const card = within(screen.getByRole('region', { name: title }));
-      expect(card.getByText(count), title).toBeTruthy();
-      expect(card.getAllByRole('button').length, title).toBe(Number(count[0]));
+      expect(card.getByText(`${count} articles`), title).toBeTruthy();
+      expect(card.getByText(tag), title).toBeTruthy();
+      expect(card.getAllByRole('button').length, title).toBe(count);
     }
     await waitFor(() => expect(asked).toEqual(['/api/help/config']));
   });
