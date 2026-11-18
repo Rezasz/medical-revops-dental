@@ -1,5 +1,5 @@
 import type { DemoAllowlistEntry } from '@contracts';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, api, errorMessage } from '../../lib/api';
 import { clockTime, formatPhone, practiceToday, shortDate } from '../../lib/format';
 import { Button, Card, Empty, Field, Notice, SectionLabel, Spinner } from '../../ui';
@@ -23,30 +23,37 @@ function addedLine(e: DemoAllowlistEntry): string {
 export function DemoNumbersCard() {
   const [fictional, setFictional] = useState(false);
   const [entries, setEntries] = useState<DemoAllowlistEntry[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  /** a load that failed for any reason but a refusal: the card says so and offers a Retry, it does not vanish */
+  const [loadFailed, setLoadFailed] = useState(false);
+  const alive = useRef(true);
   const [text, setText] = useState('');
   const [adding, setAdding] = useState(false);
   const [result, setResult] = useState<{ line: string; tone: 'ok' | 'warn' | 'info' } | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let alive = true;
-    api('GET /api/demo/time').then(
-      (v) => {
-        if (!alive || !v.fictional) return;
-        setFictional(true);
-        api('GET /api/gate').then(
-          (g) => alive && setEntries(g.allowlist),
-          (err) => alive && setLoadError(errorMessage(err)),
-        );
-      },
-      () => undefined,
-    );
-    return () => {
-      alive = false;
-    };
+  const load = useCallback(async (): Promise<void> => {
+    setLoadFailed(false);
+    try {
+      const v = await api('GET /api/demo/time');
+      if (!alive.current || !v.fictional) return;
+      setFictional(true);
+      const g = await api('GET /api/gate');
+      if (alive.current) setEntries(g.allowlist);
+    } catch (err) {
+      // 403 is "not an admin": nothing to show. Anything else is a blip, and a card that silently vanishes reads as gone
+      if (err instanceof ApiError && err.status === 403) return;
+      if (alive.current) setLoadFailed(true);
+    }
   }, []);
+
+  useEffect(() => {
+    alive.current = true;
+    void load();
+    return () => {
+      alive.current = false;
+    };
+  }, [load]);
 
   const add = async (): Promise<void> => {
     const batch = parseBatch(text);
@@ -100,6 +107,23 @@ export function DemoNumbersCard() {
     }
   };
 
+  const failure = (
+    <Notice tone="error">
+      <span>Couldn't load the demo phone numbers.</span>{' '}
+      <Button small variant="secondary" onClick={() => void load()}>
+        Retry
+      </Button>
+    </Notice>
+  );
+  // The time check itself failed: the card cannot tell yet whether it belongs here, so it is the error line alone
+  if (!fictional && loadFailed) {
+    return (
+      <>
+        <SectionLabel>Demo phone numbers</SectionLabel>
+        <Card className="demo-numbers">{failure}</Card>
+      </>
+    );
+  }
   if (!fictional) return null;
   return (
     <>
@@ -127,8 +151,8 @@ export function DemoNumbersCard() {
             <Notice tone={result.tone}>{result.line}</Notice>
           </div>
         )}
-        {loadError ? (
-          <Notice tone="error">{loadError}</Notice>
+        {loadFailed ? (
+          failure
         ) : entries === null ? (
           <Spinner />
         ) : entries.length === 0 ? (

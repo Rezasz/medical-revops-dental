@@ -112,6 +112,45 @@ describe('the demo phone numbers card', () => {
     expect(sent.map((r) => r.url)).toEqual(['/api/demo/time']);
   });
 
+  it('hides only on a 403: a failed time check shows an error line with a Retry, and Retry loads the card', async () => {
+    allowlist = [SAM];
+    timeAnswer = () => json(500, { error: 'internal' });
+    render(<DemoNumbersCard />);
+    await screen.findByText("Couldn't load the demo phone numbers.");
+    expect(sent.map((r) => r.url)).toEqual(['/api/demo/time']);
+    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
+    timeAnswer = () => json(200, { fictional: true, offset_ms: 0 });
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await screen.findByText('(602) 555-0123');
+    expect(screen.queryByText("Couldn't load the demo phone numbers.")).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add' })).toBeTruthy();
+  });
+
+  it('a network error on the time check is the same: an error line with a Retry', async () => {
+    timeAnswer = () => {
+      throw new TypeError('Failed to fetch');
+    };
+    render(<DemoNumbersCard />);
+    await screen.findByText("Couldn't load the demo phone numbers.");
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+    // and the error text is the short line, not the browser's
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull();
+  });
+
+  it('a failed list load shows an error line with a Retry beside the field, and Retry loads the list', async () => {
+    allowlist = [SAM];
+    let listAnswer: () => Response = () => json(500, { error: 'internal' });
+    const base = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => (url === '/api/gate' && (init?.method ?? 'GET') === 'GET' ? listAnswer() : base(url, init))));
+    render(<DemoNumbersCard />);
+    await screen.findByText("Couldn't load the demo phone numbers.");
+    expect(screen.getByRole('button', { name: 'Add' })).toBeTruthy();
+    listAnswer = () => json(200, view());
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await screen.findByText('(602) 555-0123');
+    expect(screen.queryByText("Couldn't load the demo phone numbers.")).toBeNull();
+  });
+
   it('says what the list is for, in one line', async () => {
     render(<DemoNumbersCard />);
     await screen.findByText('In demo mode the app texts and messages only the numbers listed here, and ignores texts from any other.');
