@@ -19,7 +19,7 @@ order: 6
 A demo install starts on **Mock SMS**, a stand-in that texts no real phone. To text real phones, add **Twilio SMS** or **Infobip SMS** instead, one SMS provider at a time:
 
 1. Turn **Mock SMS** off.
-2. Add the provider. For **Twilio SMS** fill in the **Account SID**, the **From number** and, if you use one, a **Messaging Service SID**, then set the **Auth Token**. For **Infobip SMS** fill in the **Base URL**, which is https://api.infobip.com or your account's own https://<id>.api.infobip.com, and the **From number**, then set the **API key** and the **Webhook secret**.
+2. Add the provider. For **Twilio SMS** fill in the **Account SID**, the **From number** and, if you use one, a **Messaging Service SID**, then set the **Auth Token**. For **Infobip SMS** fill in the **Base URL**, which is https://api.infobip.com or your account's own address, such as https://abc123.api.infobip.com, and the **From number**, then set the **API key** and the **Webhook secret**.
 3. Press **Test**. It reads the account or its logs and sends nothing.
 4. Turn **Enabled** on.
 5. For **Twilio**, in its console, point incoming messages at your app's address followed by /webhooks/twilio/sms. Ask whoever installed the app for the exact address.
