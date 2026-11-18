@@ -178,7 +178,11 @@ The staff app's sections, each with its help article in the app (`/help/<slug>`)
 - **Assistant.** It answers as the practice, with a name and greetings you write, from your documents and the
   practice's details. It acts only through one catalog of actions: it books, moves and confirms visits against
   Dentrix's schedule, checks insurance and hands off to a team. It never sees a date of birth, an amount or an alert's
-  detail. Scenarios, guardrails, the Playground and test suites are how you shape and prove it. See
+  detail. It books or moves a visit only to a time the patient read in its latest reply, so it offers times first and
+  books on the patient's pick. A reply that says a visit was booked, moved or cancelled when nothing was is blocked,
+  judged against the patient's real visits. A thread keeps its scenario for follow-ups (a name and date of birth, "1st
+  one") until the work completes, a person writes, or 24 hours pass. A first text in Spanish gets the Spanish greeting.
+  Scenarios, guardrails, the Playground and test suites are how you shape and prove it. See
   [name and greetings](/help/name-and-greetings), [teach it from your documents](/help/practice-documents),
   [the rules it never breaks](/help/guardrails), [write a scenario](/help/write-a-scenario),
   [the Playground](/help/playground) and [test suites](/help/test-suites).
@@ -335,6 +339,10 @@ and `curl 127.0.0.1:4100/health`.
 - The demo deployment runs on `medrev.qualibot.pro` (the staff app) and `site.medrev.qualibot.pro` (the website),
   with Let's Encrypt certificates. Push notifications are built but not yet tried on a phone against it.
 - Every outside system is mocked: Dentrix, SMS, email, voice, reviews, social, ads, eligibility, payers and referrals.
+- In the Playground a new number can't book: registration runs dry, and booking needs a verified patient. Demo a
+  new patient's booking over real SMS or the patient simulator; an existing patient's booking and moves work there.
+- Assistant setup has no field for the Spanish greetings yet: the Atlantic seed and the code's Spanish default supply
+  them (a Reset demo loads the seed's).
 - The app seals each mock channel's webhook signing secret at its first boot. If `MOCK_SMS_WEBHOOK_SECRET` (or the
   email or voice one) later changes in the deployment's environment, the mocks' signed texts are refused as
   `invalid_signature` and Play the night silently gets no replies. Replace the secret in **Integrations › Channels** with

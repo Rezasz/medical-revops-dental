@@ -1,11 +1,11 @@
 ---
 status: active
-phase: Live demo · LIVE-SIM defect fixes (FD-160 to FD-164)
-next: FD-165 review, then main ← integ/fix-live, push, deploy, live re-check of LIVE-SIM's failed steps
-tests: server 3396 | 3 todo · web 1069 · flows 20 (integ/fix-live fb5991a, 2026-11-18 22:27)
+phase: Live demo · LIVE-SIM defect fixes (FD-160 to FD-165) on main, awaiting push and deploy
+next: push (on the user's ask), deploy, live re-check of LIVE-SIM's failed steps
+tests: server 3396 | 3 todo · web 1069 · flows 20 (main e52009e = integ/fix-live fb5991a, 2026-11-18 22:27)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-18 22:28 +04
+updated: 2026-11-18 22:30 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -23,36 +23,26 @@ file's history: `docs/handoff-archive.md`.
 Prima's live app. Push to `origin` and deploy only on the user's go.**
 
 ## Current state
-- **In flight (2026-11-18 22:28), RESUME HERE.** The user's "fix them" (LIVE-SIM D1-D5). Agent rules:
-  `.agents/FIX-LIVE/common.md` (never `git stash`, never `cd` into a worktree).
-  - **Running at write time** (dead if the session restarted): the FD-165 review (reviewer · high), brief
-    `.agents/FD-165/review-brief.md`, writes `.agents/FD-165/review.md`. If it is missing after a restart,
-    re-dispatch it from the brief.
-  - **Branch state:** `integ/fix-live` `fb5991a` (worktree `.claude/worktrees/integ-fix-live`) = main `814793c` +
-    FD-160 `f9eff87` + FD-161 `3f6c91b` + FD-162 `47e2fe4` + FD-164 `0402ab8` + FD-165 `ae77846`. FD-160 to FD-164
-    are DONE and reviewed; FD-165 is in review; FD-163 was done with no code (the live mock webhook secrets were
-    restored 18:20). **Full gate GREEN at `fb5991a` (22:19-22:27):** typecheck, build, server 441 files 3396 passed +
-    3 todo, web 151 files 1069, flows 4 files 20/20 (`.agents/FIX-LIVE/integ-gate-2.log`).
+- **In flight (2026-11-18 22:30), RESUME HERE.** Nothing running. FD-160 to FD-165 are reviewed, merged into main
+  (`e52009e`, code equal to `integ/fix-live` `fb5991a`, whose full gate is green: server 3396, web 1069, flows
+  20/20). Not pushed and not deployed: the live site still runs `4fc3bf2`.
   - **Next steps, in order:**
-    1. Read `.agents/FD-165/review.md`. If CHANGES REQUIRED: write a fix brief, fix on `task/fd-165`, merge again,
-      and re-run the gate (step 3 of the old note: per package, under the lock).
-    2. Fast-forward main: `git -C . merge --ff-only integ/fix-live` (main is only docs commits ahead of `814793c`, so
-      merge `integ/fix-live` into main with a merge commit if the fast-forward refuses). Update README (Known gaps:
-      the Playground can't book a new number; offer-first booking; Spanish greetings) and HANDOFF (front matter
-      `tests:`, task rows, Last commit). Commit.
-    3. Push origin only on the user's ask ("update github" / "push" / /ug count), listing the files first.
-    4. Deploy: `python3 -I $SP/dokploy/deploy.py .env.deploy D_Qt0RgmOOZFXeO5Vs66f`, then `python3 -I
+    1. Push origin when the user asks ("push", "update github", "deploy", /ug), listing the files first.
+    2. Deploy: `python3 -I $SP/dokploy/deploy.py .env.deploy D_Qt0RgmOOZFXeO5Vs66f`, then `python3 -I
       $SP/dokploy/wait-deploy.py .env.deploy D_Qt0RgmOOZFXeO5Vs66f 1500`; check
       `https://medrev.qualibot.pro/api/health` and grep the live bundle for this release.
-    5. Live re-check as Sim Tester (`.env.sim-admin`) of LIVE-SIM's failed steps (`.agents/LIVE-SIM/report.md`): D1
-      the Tara sequence; D3 Noor's name and DOB; D2 Eusebio's "move my dec 8 appt" then "2nd one pls"; D5 a Spanish
-      first text; D4 Reset, then Play the night (replies > 0). A new number can't book in the Playground (FD-162
-      re-review N1), so that is expected. Then report to the user.
+    3. Live re-check as Sim Tester (`.env.sim-admin`) of LIVE-SIM's failed steps (`.agents/LIVE-SIM/report.md`): D1
+      the Tara sequence's false claim (expect a block or code text, never "I have you set for"); D3 Noor's name and
+      DOB stays in sign-up; D2 Eusebio's "move my dec 8 appt" then "2nd one pls" moves to the 2nd offered time; D5 a
+      Spanish first text gets the Spanish greeting; D4 Reset (loads the Spanish seed greetings), then Play the night
+      (replies > 0). A new number can't book in the Playground (expected). Then report to the user.
+    4. Housekeeping: remove the merged worktrees (`fd-154` to `fd-165`, `integ-demo`, `integ-fix-live`) after the
+      deploy is verified.
   - **Open for the user:** the demo time (asked, unanswered); the Infobip top-up, then real SMS setup (the
-    new-patient booking demo must run on real SMS); the Play-the-night "replies never arrived" message (a behaviour
+    new-patient booking demo runs on real SMS); the Play-the-night "replies never arrived" message (a behaviour
     change, needs their OK). `$SP` =
     `/tmp/claude-1000/-home-coder-projects-medical-revops-dental/622d821f-3e10-433e-a5b8-d334c729eea5/scratchpad`,
-    lost on reboot; it holds the deploy scripts; if they are missing, rewrite them from the Dokploy API.
+    lost on reboot; it holds the deploy scripts.
 - Every task of the plan is merged; FD-89, the final whole-branch security review, was last (`52ecc0f`, approved with
   no blocker open, full gate 113). M7 is finished. Main is pushed to `origin` through FD-89's squash and this file's
   fold (2026-11-14, on the user's "Allow and then push").
@@ -151,6 +141,10 @@ holds its review history and gate).
   (`.agents/consultant/consult-10.md`).
 
 ## Follow-ups
+- FD-165 review minor 1: the "at most four picks" assertion in `server/src/mocks/night/script.test.ts` (about L363)
+  can't fail, because the wait-for-previous-pick guard returns [] first; give each pick its own inbound and outbound
+  so only `MAX_PICKS` stops it. Minor 2: the scripted model's two new failure cases have no test that drives them.
+  Nobody checked end to end that a lost chair produces a second pick in the e2e.
 - FD-160 re-review 4 F2: fix 1's held lines over-block a few non-claims with no visits on the books ("Once you're set
   up…", "Once you're on the schedule…", "If we have you on Tuesday at 9, would that work?"); "You're all set — I've
   updated your phone number." claims either way. Each blocks and hands off; nothing false is sent.
@@ -380,164 +374,22 @@ The open ones. Closed items are in `docs/handoff-archive.md`, whose "Open in thi
 | FD-157 | Demo blockers: workflows dead after Reset demo; the claim guard after registration | fix | 2026-11-18 03:15 | |
 | FD-158 | The Help Centre guide merged into the in-app help | done | 2026-11-18 03:47 | |
 | FD-159 | A search that found no time answers and hands off instead of failing the turn (side session) | done | 2026-11-18 05:39 | 2026-11-18 05:39 |
-| FD-160 | D1: false booking claims pass the guard | done | 2026-11-18 17:36 | |
-| FD-161 | D3: a follow-up drops out of its scenario | done | 2026-11-18 17:36 | |
-| FD-162 | D2: reschedule to an unoffered time | done | 2026-11-18 17:36 | |
-| FD-163 | D4: no fictional replies in Play the night on live | done | 2026-11-18 17:36 | |
-| FD-164 | D5: Spanish texters get the English intro | done | 2026-11-18 17:36 | |
-| FD-165 | The demo flows (e2e, Play the night) follow FD-162's offer-first rule | review | 2026-11-18 22:00 | |
+| FD-160 | D1: false booking claims pass the guard | done | 2026-11-18 17:36 | 2026-11-18 22:05 |
+| FD-161 | D3: a follow-up drops out of its scenario | done | 2026-11-18 17:36 | 2026-11-18 20:20 |
+| FD-162 | D2: reschedule to an unoffered time | done | 2026-11-18 17:36 | 2026-11-18 21:28 |
+| FD-163 | D4: no fictional replies in Play the night on live | done | 2026-11-18 17:36 | 2026-11-18 18:20 |
+| FD-164 | D5: Spanish texters get the English intro | done | 2026-11-18 17:36 | 2026-11-18 17:57 |
+| FD-165 | The demo flows (e2e, Play the night) follow FD-162's offer-first rule | done | 2026-11-18 22:00 | 2026-11-18 22:30 |
 
 ## Last commit
-`49c7871` docs: update readme and handoff (code at `6974b49`; live runs `4fc3bf2`, same code). This docs commit
-follows it. The Tasks table and the decisions log carry over; closed material is in `docs/handoff-archive.md`.
+`e52009e` merge integ/fix-live: fd-160 to fd-165, the live simulation's defect fixes (code = `fb5991a`, full gate
+green). This docs commit follows it. Live still runs `4fc3bf2`. Closed material is in `docs/handoff-archive.md`.
 
 ## Decisions
-- Older decisions: `docs/handoff-archive.md` (moved up to 2026-11-18).
-- 2026-11-18 17:36 · The user: "fix them" (LIVE-SIM D1-D5). Dispatched from main `814793c`, common rules
-  `.agents/FIX-LIVE/common.md`: FD-160 D1 claim patterns plus a `claims_action` flag in the outbound classifier (gp ·
-  opus · high); FD-161 D3 a thread keeps its active scenario for follow-ups (gp · opus · high); FD-162 D2 book and
-  reschedule only to an offered slot, no second write after a failure (gp · opus · high); FD-163 D4 night replies,
-  reproduce locally, config or code (gp · opus · high); FD-164 D5 Spanish intro and after-hours (implementer · sonnet
-  · high). Then reviews for 160-162, integration, gate, push, deploy, a re-run of LIVE-SIM's failed steps.
-- 2026-11-18 17:58 · FD-164 closed by the orchestrator (one commit, 12 files +197/−13, server only): a Spanish first
-  message gets the configured `greetings_es` or the code's Spanish default; the Atlantic seed gains `greetings_es`
-  (staff name in the install seed only, allowed). assistant+seed 375 pass; full server 3343 pass with 1 timing flake
-  (kpis 1595 ms vs 1500 ms at load 10), rerun alone 7/7. Two of eight reds were TypeErrors (missing text keys), not
-  assertions; the six assertion reds cover the behaviour. Follow-up: a Spanish greetings field in Assistant setup.
-- 2026-11-18 18:19 · FD-163 (`.agents/FD-163/report.md`): not reproducible locally under any production setting
-  (11-12 replies each); reproduced exactly (about 90 sent, 0 replies, 48 s) only when the app's stored Mock SMS
-  webhook secret differs from the mocks' `MOCK_SMS_WEBHOOK_SECRET`. The app seals it at first boot (13 Nov);
-  `.env.prod` last changed 14 Nov 18:15 (the domain move). No code change. Fix: replace the live Mock SMS, email and
-  voice `webhook_secret` with the env values via `PUT /api/integrations/:id/secrets/webhook_secret`, as Sim Tester,
-  by `$SP/fix-mock-secrets.py` (prints statuses only). Verify in the live re-check (Play the night).
-- 2026-11-18 18:19 · Live mock secrets restored as Sim Tester: Mock SMS (id 10), email (11), voice (12)
-  `webhook_secret` each 204. FD-163 closed with no code change (config drift); confirm in the live re-check that Play
-  the night gets replies. Follow-up (needs the user's agreement, a behaviour change): Play the night names "N replies
-  never reached the app" when its waits time out.
-- 2026-11-18 18:22 · FD-160 done (`f5927ed`, `883a9b4`; full gate on its branch green: server 3341, web 1069, flows
-  20): wider CLAIMS (EN "I have you set for", ES "he reservado" and kin) and an outbound-classifier flag
-  `claims_action`, fail-closed, ignored when an action completed. The staff name in the live wording was swapped for
-  an invented one in the fixtures. Merge note: other branches' scripted outbound answers need `claims_action: false`.
-  Review dispatched (gp · opus · high, `.agents/FD-160/review-brief.md`), with the reminder exemption in the
-  classifier prompt as the main question.
-- 2026-11-18 18:41 · FD-161 done (`c454a41`, 9 files +439/−16; full server 3342 green): a thread keeps the scenario
-  its newest replied turn placed, for 24 h (`SCENARIO_HOLD_MS`), ended by completion, hand-off, draft, block or
-  resolve; the Playground and the suite runner hold it too. Safety cards act first. Review dispatched (gp · opus ·
-  high, `.agents/FD-161/review-brief.md`). Incident: FD-161 used `git stash`, which every worktree shares; its stash
-  may have been popped into FD-162 once, but FD-162's `runner.ts` is clean at 18:41. The leftover `stash@{0}` (WIP on
-  task/fd-161) equals `c454a41`'s runner change: drop it once FD-162 is done. FD-162 warned. FD-161 also `cd`'d into
-  its worktree in a few calls (no harm). Future briefs say: never `git stash`. Gap left: in the Playground a dry
-  registration's identity doesn't carry to later turns, so a pick there can't book in code.
-- 2026-11-18 18:51 · FD-160 review: CHANGES REQUIRED (`.agents/FD-160/review.md`; plants 3/3). B1: the classifier's
-  reminder exemption has no facts (it sees only the reply). N1: the new "have you … for" pattern blocks the demo's
-  move step for a patient with a visit. Ruling (fix 1, `.agents/FD-160/fix-1-brief.md`, resumed implementer): pass
-  the patient's live upcoming visits (or "none") to the classifier; reminder-shaped patterns block only for a patient
-  with no visits, otherwise the visit-aware classifier decides; done-verb patterns always block; N2: the Spanish
-  "anotado/cambiado/…" verbs count only when the sentence names a visit or a time.
-- 2026-11-18 18:59 · FD-162 done (`b9b8efb`, 18 files +770/−492; full server 3343 green). Cause of live's `invalid`:
-  a later turn's model had no slot ids (history is text only) and rule 6 covered only `book_slot`; it re-searched
-  unseen and moved to that list's 2nd time. Fix: `seenOffer` (the latest offer, filtered to options the latest
-  delivered message carries) is listed with ids in the prompt ("Times on offer") and passed to every action;
-  `checkedSlot` refuses any other id (`expired`, NOT_OFFERED hint); the list empties after a failed write. Ruling:
-  the three behaviour changes (no same-turn find-and-book, a recall "yes" offers times first, an unlisted time never
-  books) are the rule's intent and stay; the user is told. Leftover stash (FD-161's, equal to `c454a41`) dropped.
-  Review dispatched (gp · opus · high, `.agents/FD-162/review-brief.md`).
-- 2026-11-18 19:09 · FD-161 review: CHANGES REQUIRED (`.agents/FD-161/review.md`; plants 2/3, the scope plant
-  survived). B1 a held scenario beats a later workflow message (e.g. review request → auto instead of human); B2 a
-  hold overrides a low-confidence different pick and gives it auto; B3 no test for the hold's conversation scope.
-  Rulings (fix 1, `.agents/FD-161/fix-1-brief.md`, resumed implementer): the hold ends on any outbound no assistant
-  turn sent (workflow, staff, broadcast); hold only when the classifier names no scenario or the held one; add the
-  scope test red under P3; fix the window's doc comment; end on a patient change if small; one `COMPLETING` list.
-- 2026-11-18 19:26 · FD-160 fix 1 done (`7329647`; full server 3348 green): the classifier gets the verified, linked
-  patient's upcoming visits (or "none"); reminder-shaped lines (`HELD`) block only with no visits, done verbs
-  (`CLAIMS`) always; Spanish soft verbs need a visit or a time within 160 chars. Open demo question: the visit list
-  goes only to a verified writer, so the move step must run as one. Scoped re-review dispatched (gp · opus · high,
-  `.agents/FD-160/rereview-brief.md`).
-- 2026-11-18 19:46 · FD-162 review: CHANGES REQUIRED (`.agents/FD-162/review.md`; plants 2/3, P2 survived). B1:
-  `shownOptions` matches a bare clock time and `seenOffer` pairs the newest offer with the newest delivered message
-  even when that message isn't its reply, so rule 6 can book an unread time (reproduced). Rulings (fix 1,
-  `.agents/FD-162/fix-1-brief.md`, resumed implementer): an offer counts only if the newest delivered message is that
-  offer's own reply; a time-only match needs no overlap and the option's day in the same sentence. I1: FD-160's
-  same-turn booking test conflicts with FD-162's rule; the orchestrator merges FD-160 first and converts that test at
-  integration.
-- 2026-11-18 19:53 · FD-161 fix 1 done (`9cd2b2e`, 3 files +172/−15; full server 3347 green on re-run): the hold ends
-  on any outbound no assistant turn sent and on a sent workflow step; it holds only when the classifier names no
-  scenario or the held one; scope test (red under P3); a re-link ends it; one `COMPLETING` list. My brief wrongly had
-  the implementer run P3; the re-review re-runs the plants. Scoped re-review dispatched (gp · opus · high,
-  `.agents/FD-161/rereview-brief.md`).
-- 2026-11-18 19:57 · FD-160 re-review: CHANGES REQUIRED, test only (`.agents/FD-160/rereview.md`; plants 2, P2 caught
-  only by its probe). Code correct; the demo's move step sends on both paths (real SMS from a known number,
-  Playground as a patient). Fix 2 (`.agents/FD-160/fix-2-brief.md`, resumed implementer): commit probes 1-4 (B1'
-  shared-number scoping); ruling R2: a reminder line defers to the classifier only when the day or date it names is a
-  listed visit's, otherwise it blocks.
-- 2026-11-18 20:16 · FD-161 re-review: CHANGES REQUIRED, test only (`.agents/FD-161/rereview.md`; plants 4/5, P4
-  "drop the after-the-held-turn bound" survived). Fix 2 (resumed implementer): add the review's ready test "a staff
-  reply or workflow message sent before the held turn keeps the hold" as written, and rename the three-case test. The
-  orchestrator checks the test matches and runs it; the reviewer already watched it fail under P4 on each leg.
-- 2026-11-18 20:20 · FD-161 closed (`3f6c91b` adds the re-review's ready test, 37/37 lines verbatim, checked by the
-  orchestrator; assistant 354 green). Integration branch `integ/fix-live` started in
-  `.claude/worktrees/integ-fix-live` from main: FD-164 and FD-161 merged; FD-160 (after fix 2) merges next, then
-  FD-162 (after fix 1) with FD-160's same-turn booking test converted.
-- 2026-11-18 20:32 · FD-162 fix 1 done (`9d6657f`; full server 3349 green): `seenOffer` counts an offer only when the
-  newest delivered message is one its own turn sent (`lastOfferSent`, by gate step ids; unsaved subjects tie by
-  time); `shownOptions` needs the full label, or a bare time with no overlap and its day in the same sentence.
-  FD-135's "newest message whoever wrote it" test rewritten: a staff message after the offer leaves nothing on offer.
-  My brief again had the implementer run P2 (caught). Open demo risk: a first-contact turn sends the greeting and the
-  offer as two messages; the time tie may leave nothing on offer. Scoped re-review dispatched (gp · opus · high,
-  `.agents/FD-162/rereview-brief.md`), demo steps first.
-- 2026-11-18 20:42 · FD-160 fix 2 done (`422b6bc`; full server 3357 green): probes 1-4 committed (B1′ shared-number
-  scoping); R2: `claimsCompletion(reply, { books })`, a reminder line defers only when every day its sentence names
-  fits one listed visit (weekday, month-day, weekday number, today/tomorrow/mañana; clock times ignored). Scoped
-  re-review 2 dispatched (gp · opus · high, `.agents/FD-160/rereview-2-brief.md`).
-- 2026-11-18 21:03 · FD-160 re-review 2: CHANGES REQUIRED (`.agents/FD-160/rereview-2.md`; plants 2/2 caught). B1
-  (demo blocker) the splitter's short-word rule keeps "AM."/"PM." from ending a sentence; B2 ordinal, bare and
-  numeric dates are not read. Fix 3 (`.agents/FD-160/fix-3-brief.md`, resumed implementer): an abbreviation list
-  instead of the short-word rule; read "the 17th", "el 20", "11/20"; this/next weekday; esta tarde = today; R3 held
-  lines if small.
-- 2026-11-18 21:11 · FD-162 re-review: CHANGES REQUIRED, B2 only (`.agents/FD-162/rereview.md`; plants 5/5 caught).
-  Both demo booking steps pass end to end (reschedule first contact on SMS, Playground, Spanish greeting; new patient
-  on the merge). The greeting is prefixed to the offer reply, one message. B2: "PM." doesn't end a sentence in
-  `shownOptions`, so a reworded offer can mark an unread time as read; the review's two-line fix and ready test apply
-  as written. N1: in the Playground a new number can never book (registration runs dry, `book_slot` needs a verified
-  patient): the demo's new-patient booking must run on real SMS or the simulator. I2 at merge: FD-162's hint test
-  expects `recall`, under FD-161 it is `scenario`: change that one expectation.
-- 2026-11-18 21:21 · FD-160 fix 3 done (`1191f75`, `complete.ts` and its tests; full server 3361 green): the splitter
-  uses an abbreviation list (AM./PM. end a sentence before a capital); ordinal, bare and M/D dates are read;
-  this/next weekday, esta tarde = today; R3 held lines for "we have you on <date>" and "le tenemos para …". Scoped
-  re-review 3 dispatched; it blocks only on a false block of an ordinary reply or a false pass of a read shape.
-- 2026-11-18 21:28 · FD-162 closed: `47e2fe4` applies re-review B2's fix and ready test as written (test 8/8 lines
-  verbatim; the fix is the review's line; assistant/playground/suites 413 green). Merged into `integ/fix-live`
-  (`ddfd18b`) ahead of FD-160 to save time: conflicts resolved per review I2 (import union, shared COMPLETING plus
-  READ_STATES/BOOKING_WRITES, both describes kept, the recall-hint test expects `scenario`); FD-161's describe lost
-  its closing braces at the join, restored. Typecheck 0; 73 files, 740 passed.
-- 2026-11-18 21:35 · FD-160 re-review 3: CHANGES REQUIRED (`.agents/FD-160/rereview-3.md`; plants 2/2): four
-  regressions from fix 3, B1 'a.m.' splits a sentence (false pass), B2 '8th of January' and dates with a year (false
-  pass), B3 Spanish 'le tengo 2 opciones' (false block), B4 ordinals and 'St' (false block); F1 'Le tengo mañana a
-  las 9 o a las 11, ¿cuál prefiere?' blocks. Ruling: the day reader does not converge (third round of new gaps) and
-  is not needed for safety now that FD-162 refuses unread writes and the classifier sees the visit list; remove it
-  and return to fix 1's rule. Round 5 for FD-160, so a fresh implementer.
-- 2026-11-18 21:55 · FD-160 fix 4 done (`cceb0e7`; full server 3357 green): the day reader removed, fix 1's rule
-  back, `le tengo` offers no longer held (B3, F1); the orchestrator accepts keeping "le tengo reservado" as held.
-  Re-review 4 dispatched. FD-160 merged into `integ/fix-live` (2f3ebce) in parallel: test-file conflicts only; I1
-  conversion done; affected areas 762 passed. Full gate started.
-- 2026-11-18 22:00 · Full gate on `integ/fix-live` `2f3ebce`: typecheck 0, build 0, web 1069/1069, flows 16/20
-  (`.agents/FIX-LIVE/integ-gate.log`, `gate-test.out`; server totals cut short by pnpm's first failure). The 4
-  failures follow from FD-162: demo 1's emergency books in the same turn (refused `expired`); Play the night's
-  recall-yes patient gets times offered and never picks, so the night books one fewer, and a thread stays open.
-  Ruling: keep FD-162's rule; the night's fictional patients pick from an offer and the e2e scripts offer first
-  (FD-165). This affects the live Play the night too.
-- 2026-11-18 22:01 · FD-160 re-review 4 APPROVED `cceb0e7` (`.agents/FD-160/rereview-4.md`; 42 ordinary replies with
-  0 false blocks; done verbs 17/17; plants 2/2). Ruling on F1: turn off the Spanish dated held line ("Le tenemos el
-  martes a las 9. ¿Le sirve?" is an ordinary offer, and a block hands off); fix 5. F2 (older over-blocks: "Once
-  you're set up…", "If we have you on Tuesday at 9, would that work?") → follow-up. The reviewer's one `cd` was
-  denied by the harness; it read the commit through git instead, no retry.
-- 2026-11-18 22:08 · FD-160 closed: fix 5 `f9eff87` turns off the Spanish dated held line; re-review 4's ready test
-  is committed verbatim (checked); three tests that pinned that line as a claim were adjusted. Merged into
-  `integ/fix-live` (`4547a81`, no conflicts); assistant + playground 419 passed.
-- 2026-11-18 22:20 · FD-165 done (`75c16f5`: the night script lets a recall or VA patient pick again from each new
-  offer until booked, up to 4 times; `ae77846`: in the e2e, demo 2's model offers every time it found and never books
-  itself, and demo 1's emergency offers, gets a yes, then books; no app code). Its worktree gate: server 3395, web
-  1069, flows 20/20. Merged into `integ/fix-live` (`fb5991a`); the full gate has started, with the reviewer in
-  parallel.
+- Older decisions: `docs/handoff-archive.md` (moved up to 2026-11-18 22:30).
 - 2026-11-18 22:28 · Full gate GREEN on `integ/fix-live` `fb5991a`: server 3396 (441 files), web 1069, flows 20/20;
   typecheck and build 0. Only the FD-165 review stands between this and main.
+- 2026-11-18 22:30 · FD-165 review APPROVED (`.agents/FD-165/review.md`; plants 2/3, the MAX_PICKS cap survived →
+  follow-up). Main ← `integ/fix-live` as `e52009e` (code equal to the gated `fb5991a`). README: the assistant's
+  offer-first booking, the claim check, the held scenario and the Spanish greeting in Features; two Known gaps (the
+  Playground can't book a new number; no setup field for the Spanish greetings).
