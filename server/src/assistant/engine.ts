@@ -56,7 +56,7 @@ import { actionsIn, BUILTIN_ACTIONS, listScenarios } from './scenarios.js';
 import { joinAnswers, readAnswer, redFlagQuestion, SCREENING_SCENARIO, screeningAnswers, screeningOpen } from './screening.js';
 import { enabledCards, getAssistantSettings, humanFirstName } from './settings.js';
 import { fixedText, HANDOFF_NOTES, mediaNote, NONE_LEFT, type TextKey } from './texts.js';
-import { finishTurn, lastInputTo, lastOffer, lastPlacedOffer, startTurn, Trace, type Offered, type PlacedOffer } from './trace.js';
+import { finishTurn, lastInputTo, lastOffer, lastOfferSent, lastPlacedOffer, startTurn, Trace, type Offered, type PlacedOffer } from './trace.js';
 import type { AssistantRunner } from './trigger.js';
 
 export const MAX_TOOL_ROUNDS = 5;
@@ -91,6 +91,8 @@ const SCREENING_GIVES_WAY: ReadonlySet<string> = new Set([CLINICAL_QUESTION, POS
  */
 const RESCHEDULE = 'reschedule';
 const COMPLETING: ReadonlySet<string> = new Set(['book_slot', 'reschedule_visit', 'cancel_visit', 'confirm_visit', 'add_to_waitlist', 'create_records_request']);
+/** A message in these states reached the patient (FD-162); pending, failed and blocked ones did not. */
+const READ_STATES: ReadonlySet<string> = new Set(['sent', 'delivered', 'read']);
 /** The writes that take a slot (FD-162): after one fails, no other runs in the turn. */
 const BOOKING_WRITES: ReadonlySet<string> = new Set(['book_slot', 'reschedule_visit']);
 const KEYWORD_CHANNELS: ReadonlySet<string> = new Set(['sms', 'email', 'whatsapp']);
@@ -441,13 +443,23 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
   }
 
   /**
-   * FD-162: the latest offer, as rule 6 reads it, kept to the options the practice's latest message to the patient
-   * carries, in its order: what the patient read and may pick from.
+   * FD-162: what the patient read and may pick from. The newest practice message, whoever wrote it, must have reached
+   * them and be the latest offer's own reply: one its turn sent through the gate, or on an unsaved subject the one out
+   * message since the held offer's turn. Of that offer, only the options the message carries, in its order. A newer
+   * message (failed, blocked, queued, a person's or a workflow's) leaves nothing on offer.
    */
   function seenOffer(t: Turn): Offered[] {
     const since = nowMs() - OFFER_TTL_MS;
-    const options = unsaved(t) ? heldOffer(t, since) : lastOffer(deps.db, t.c.id, new Date(since).toISOString());
-    return shownOptions(options, lastSpoken(t.history));
+    const outs = t.history.filter((m) => m.direction === 'out');
+    const newest = outs.at(-1);
+    if (newest === undefined || newest.delivery === null || !READ_STATES.has(newest.delivery)) return [];
+    if (unsaved(t)) {
+      const heldAt = t.held ? Date.parse(t.held.at) : Number.NaN;
+      if (outs.filter((m) => Date.parse(m.created_at) >= heldAt).length !== 1) return [];
+      return shownOptions(heldOffer(t, since), newest.body);
+    }
+    const offer = lastOfferSent(deps.db, t.c.id, new Date(since).toISOString());
+    return offer !== null && offer.message_ids.includes(newest.id) ? shownOptions(offer.options, newest.body) : [];
   }
 
   /** Routes the conversation to a team with a note, pausing the assistant when asked (rule 2's cards, rules 3–9). */

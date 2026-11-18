@@ -6,7 +6,7 @@ import type { ChannelRegistry } from '../channels/registry.js';
 import type { ChannelProvider } from '../channels/types.js';
 import { seedConnectorsFromEnv } from '../connectors/seed.js';
 import type { Channel, ChatRequest, ChatResponse, ConversationRow, CrmPatientRow, MessageRow, ToolCall, TurnResult } from '../contracts.js';
-import { getConversation, listEvents, listMessages, recordInbound, recordOutbound, updateConversation } from '../conversations/core.js';
+import { getConversation, listEvents, listMessages, recordInbound, recordOutbound, setDelivery, updateConversation } from '../conversations/core.js';
 import { createTeam } from '../conversations/teams.js';
 import { runFullSync } from '../crm/sync.js';
 import type { Db } from '../db/core.js';
@@ -2785,19 +2785,19 @@ describe('assistant engine: the order a pick follows', () => {
     expect(bookedLabel(r, c.phone!)).toBe(third.offered[third.offered.length - 2]!.label);
   });
 
-  it("rule 6 reads the newest message that reached the patient, whoever wrote it, and none at all reads nothing", async () => {
+  it("rule 6 books only from the offer's own reply as the newest message, and none at all reads nothing", async () => {
     const r = await rig();
     const p = patient(r);
     const open = await offeringListed(r, p.phone!, forwards);
-    // A staff message that reached the patient lists the times backwards: it is the newest that reached them, so it decides.
+    // FD-162 fix 1: a staff message that reached the patient after the offer's reply, even one listing the same times,
+    // leaves nothing on offer; so do newer replies that were blocked or failed. Nothing books in code.
     const staffId = seedAgent(r.db, { first_name: 'Quill', last_name: 'Tester' }).id;
     recordOutbound(r.db, open.id, { body: backwards(open.offered), author: { kind: 'staff', id: staffId }, delivery: 'sent' });
-    // A newer one that was blocked never reached them: it does not count, though it lists them in the code's order.
     recordOutbound(r.db, open.id, { body: forwards(open.offered), author: { kind: 'assistant' }, delivery: 'blocked' });
     recordOutbound(r.db, open.id, { body: forwards(open.offered), author: { kind: 'assistant' }, delivery: 'failed' });
     const t = await answers(r, open.id, p.phone!, 'The first one works');
-    expect(t.steps.find((s) => s.kind === 'completion')?.detail).toEqual({ action: 'book_slot', picked: true });
-    expect(bookedLabel(r, p.phone!)).toBe(open.offered.at(-1)!.label);
+    expect(t.steps.some((s) => s.kind === 'completion')).toBe(false);
+    expect(assistantBookings(r, p.id)).toEqual([]);
 
     // An unsaved subject with no message to the patient in its history: the patient read no list, so an ordinal books
     // nothing in code, and the turn stays in the offer's scenario.
@@ -4400,6 +4400,67 @@ describe('assistant engine: a booking takes only a time the patient was offered'
     expect(lastTool(calls(model, 'loop')[2]!)).toEqual({ ok: false, error: 'expired', hint: NOT_OFFERED });
     expect(r.mocks.store.list<Appointment>('appointment').filter((a) => a.patient_id === p.id && a.booked_by === 'assistant')).toEqual([]);
   });
+
+  // FD-162 fix 1 (review B1, failure 1): the offer counts only when its own reply is the newest message that reached them.
+  it('a later offer whose reply failed to reach the patient is not read through an earlier message that shares its time', async () => {
+    const r = await rig();
+    const p = patient(r);
+    const first = await offering(r, p.phone!, 'I need a cleaning', { scenario_key: 'book_visit' });
+    let later: { slot_id: string; label: string }[] = [];
+    r.deps.chatModel = scripted({
+      classify: { scenario_key: 'book_visit' },
+      loop: [
+        () => call('find_slots', { type: 'prophy', from: addDays(TODAY, 2) }),
+        (req) => {
+          later = optionsIn(req);
+          return say(`I have ${later.map((o) => o.label).join(' or ')}.`);
+        },
+      ],
+    });
+    writes(r, p.phone!, 'Anything Thursday instead?');
+    expect((await turn(r, first.id)).outcome).toBe('replied');
+    const lastOut = listMessages(r.db, first.id, { limit: 50 }).filter((m) => m.direction === 'out').at(-1)!;
+    expect(lastOut.body).toContain(later[0]!.label);
+    expect(setDelivery(r.db, lastOut.id, 'failed')).toBe(true);
+    expect(first.offered.some((o) => o.label.startsWith('Tue, Nov 10 at 1:00 PM'))).toBe(true);
+    expect(later.some((o) => o.label.startsWith('Thu, Nov 12 at 1:00 PM'))).toBe(true);
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'book_visit' }, loop: [() => say('Which day works for you?')] });
+    writes(r, p.phone!, '1:00 PM works');
+    await turn(r, first.id);
+    expect(assistantBookings(r, p.id).map((a) => `${a.date} ${a.start}`)).not.toContain('2026-11-12 13:00');
+  });
+
+  // FD-162 fix 1: a newer message than the offer's reply, which the patient got or not, leaves nothing on offer.
+  for (const [what, later] of [
+    ['a newer reply the gate blocked', (labels: string) => ({ body: `I have ${labels}.`, author: { kind: 'assistant' as const }, delivery: 'blocked' as const })],
+    ['a newer reply still queued', (labels: string) => ({ body: `I have ${labels}.`, author: { kind: 'assistant' as const }, delivery: 'pending' as const })],
+    ['a newer message staff sent by hand', (labels: string) => ({ body: `Hi, it's the front desk: ${labels} are open.`, author: { kind: 'staff' as const, id: 1 }, delivery: 'sent' as const })],
+    ['a newer workflow text', (labels: string) => ({ body: `A time opened up: ${labels}. Reply YES to take it.`, author: { kind: 'workflow' as const, key: 'waitlist' }, delivery: 'sent' as const })],
+  ] as const) {
+    it(`after ${what}, nothing is on offer: the model is shown no time and a pick books nothing`, async () => {
+      const r = await rig();
+      const p = patient(r);
+      const staff = seedAgent(r.db, { first_name: 'Quill', last_name: 'Tester' }).id;
+      const { id, offered } = await offering(r, p.phone!, 'I need a cleaning', { scenario_key: 'book_visit' });
+      const m = later(offered.map((o) => o.label).join(' or '));
+      recordOutbound(r.db, id, { ...m, author: m.author.kind === 'staff' ? { kind: 'staff', id: staff } : m.author });
+      let shown: { slot_id: string; label: string }[] | null = null;
+      r.deps.chatModel = scripted({
+        classify: { scenario_key: 'book_visit' },
+        loop: [
+          (req) => {
+            shown = onOffer(req);
+            return say('Which day works for you?');
+          },
+        ],
+      });
+      writes(r, p.phone!, '1');
+      const t = await turn(r, id);
+      expect(shown).toEqual([]);
+      expect(t.steps.some((s) => s.kind === 'completion')).toBe(false);
+      expect(assistantBookings(r, p.id)).toEqual([]);
+    });
+  }
 
   it('under the draft policy a time the patient never read is not proposed', async () => {
     const r = await rig();

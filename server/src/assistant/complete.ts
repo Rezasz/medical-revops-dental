@@ -89,22 +89,56 @@ function listedOrder(options: readonly { label: string }[], shown: string): numb
   return found.map((f) => f.index);
 }
 
+/** Whether a sentence ends at `i`: a line break, "!" or "?", or a "." after a word of three or more letters or a number,
+ * so "a. m.", "p. m." and "Dr." run on. */
+function endsSentence(hay: string, i: number): boolean {
+  const ch = hay[i];
+  if (ch === '\n' || ch === '!' || ch === '?') return true;
+  if (ch !== '.') return false;
+  const word = /[\p{L}\p{N}]*$/u.exec(hay.slice(0, i))?.[0] ?? '';
+  return word.length >= 3 || /^\d+$/u.test(word);
+}
+
+/** The sentence of `hay` around [start, end). */
+function sentenceAround(hay: string, start: number, end: number): string {
+  let from = start;
+  while (from > 0 && !endsSentence(hay, from - 1)) from -= 1;
+  let to = end;
+  while (to < hay.length && !endsSentence(hay, to)) to += 1;
+  return hay.slice(from, to);
+}
+
+/** Whether `sentence` names the label's own day: its weekday, in any form the pick reads, or its date as written. */
+function namesDay(sentence: string, label: string): boolean {
+  const day = labelParts(label)?.day ?? null;
+  if (day !== null && (sentence.match(/\p{L}+/gu) ?? []).some((w) => WEEKDAYS[w] === day)) return true;
+  // 'tue, dec 8 at …' / 'mar 8 dic a las …'
+  const date = /^[a-z]{3}, ([a-z]{3} \d{1,2})\b/u.exec(label)?.[1] ?? /^[a-z]{3} (\d{1,2} [a-z]+)\b/u.exec(label)?.[1];
+  return date !== undefined && standingAlone(sentence, date).length > 0;
+}
+
 /**
- * The options `shown` carries, in the order it lists them (FD-162): each found as listedOrder finds one, by its whole
- * label or else by its own time text exactly once. An option the message does not carry was never seen by the patient.
+ * The options `shown` carries, in the order it lists them (FD-162). Each is found by its whole label; failing that, by
+ * its own time text standing alone exactly once, outside every other option's whole label, in a sentence that names
+ * the option's day (FD-135's listedOrder rule, plus the day). An option the message does not carry was never read.
  */
 export function shownOptions<T extends { label: string }>(options: readonly T[], shown: string): T[] {
-  const hay = foldText(shown);
+  // Folded line by line, so a line break still ends a sentence.
+  const hay = shown.split('\n').map(foldText).join('\n');
+  const labels = options.map((o) => foldText(o.label));
+  const whole = labels.map((label) => standingAlone(hay, label));
   const found: { o: T; start: number }[] = [];
-  for (const o of options) {
-    const label = foldText(o.label);
-    let spots = standingAlone(hay, label);
-    if (spots.length === 0) {
+  for (const [i, o] of options.entries()) {
+    const label = labels[i] as string;
+    let spot = whole[i]?.[0];
+    if (spot === undefined) {
       const time = /\d{1,2}:\d{2}\s*(?:am|pm|a\. ?m\.|p\. ?m\.)/u.exec(label)?.[0];
       const alone = time === undefined ? [] : standingAlone(hay, time);
-      spots = alone.length === 1 ? alone : [];
+      const only = alone.length === 1 ? alone[0] : undefined;
+      const inside = only !== undefined && whole.some((spots, j) => j !== i && spots.some((w) => only.start < w.end && w.start < only.end));
+      if (only !== undefined && !inside && namesDay(sentenceAround(hay, only.start, only.end), label)) spot = only;
     }
-    if (spots[0] !== undefined) found.push({ o, start: spots[0].start });
+    if (spot !== undefined) found.push({ o, start: spot.start });
   }
   return found.sort((a, b) => a.start - b.start).map((f) => f.o);
 }

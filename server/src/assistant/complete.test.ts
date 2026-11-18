@@ -207,6 +207,23 @@ describe('shownOptions', () => {
     expect(ids(`Tengo ${ES[1]!.label}.`, ES)).toEqual(['e2']);
   });
 
+  // FD-162 fix 1 (review B1, failure 2): a time match counts only outside every other option's whole label, with the
+  // option's own day in the same sentence.
+  it('an option the reply left out is not read through a listed option that shares its time', () => {
+    const o = [
+      { slot_id: 'a', label: 'Tue, Dec 8 at 2:30 PM with Dr. Vale' },
+      { slot_id: 'b', label: 'Wed, Dec 9 at 2:30 PM with Dr. Vale' },
+      { slot_id: 'c', label: 'Thu, Dec 10 at 1:00 PM with Dr. Vale' },
+    ];
+    expect(shownOptions(o, `Would any of these work?\n- ${o[0]!.label}\n- ${o[2]!.label}`).map((x) => x.slot_id)).toEqual(['a', 'c']);
+    expect(shownOptions(o.slice(1), 'We could also do Friday at 2:30 PM if that helps.').map((x) => x.slot_id)).toEqual([]);
+    // Two options at one clock time on different days: only the one whose day the sentence names.
+    expect(shownOptions(o.slice(0, 2), 'Wednesday at 2:30 PM is open.').map((x) => x.slot_id)).toEqual(['b']);
+    expect(shownOptions(o.slice(0, 2), 'Dec 8 at 2:30 PM is open. Shall I book it?').map((x) => x.slot_id)).toEqual(['a']);
+    // The day in another sentence does not count.
+    expect(shownOptions(o.slice(0, 2), 'Wednesday is busy. 2:30 PM is open.').map((x) => x.slot_id)).toEqual([]);
+  });
+
   it('drops an option the message does not carry, or carries only by a time it says twice', () => {
     expect(ids('Hi, how can we help?')).toEqual([]);
     expect(ids('')).toEqual([]);

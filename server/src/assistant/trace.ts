@@ -82,6 +82,30 @@ export function lastOffer(db: Db, conversationId: number, since: IsoTime): Offer
   return [];
 }
 
+/**
+ * FD-162: lastOffer's offer with the ids of the messages its own turn sent through the gate (its `gate` steps), so the
+ * engine can tell whether the newest message the patient got is that offer's reply. Null with no offer since `since`.
+ */
+export function lastOfferSent(db: Db, conversationId: number, since: IsoTime): { options: Offered[]; message_ids: number[] } | null {
+  const rows = db
+    .prepare('SELECT trace FROM assistant_turns WHERE conversation_id = ? AND started_at >= ? ORDER BY id DESC LIMIT 20')
+    .pluck()
+    .all(conversationId, since) as string[];
+  for (const raw of rows) {
+    const steps = parseJson<TurnStep[]>(raw, []);
+    for (let i = steps.length - 1; i >= 0; i -= 1) {
+      const options = offerIn(steps[i]);
+      if (!options) continue;
+      const ids = steps.flatMap((s) => {
+        const id = s.kind === 'gate' ? (s.detail as { message_id?: unknown } | null)?.message_id : undefined;
+        return typeof id === 'number' ? [id] : [];
+      });
+      return { options, message_ids: ids };
+    }
+  }
+  return null;
+}
+
 /** An offer with the scenario and via of the turn that made it (FD-129 item 10): what the pick hint names. */
 export interface PlacedOffer {
   options: Offered[];
