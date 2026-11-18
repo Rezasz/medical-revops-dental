@@ -35,5 +35,7 @@ describe('fixed texts', () => {
   it("the turn's offers, word for word in English and Spanish", () => {
     expect(fixedText('offers', 'en', { list: 'A; B' })).toBe('Which of these times works for you? A; B');
     expect(fixedText('offers', 'es', { list: 'A; B' })).toBe('¿Cuál de estos horarios le queda mejor? A; B');
+    expect(fixedText('no_times', 'en')).toBe("I couldn't find an open time for that. A team member will contact you to find one that works.");
+    expect(fixedText('no_times', 'es')).toBe('No encontré un horario disponible para eso. Un miembro del equipo se comunicará con usted para encontrar uno que le convenga.');
   });
 });

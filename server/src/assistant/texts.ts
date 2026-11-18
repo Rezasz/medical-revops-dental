@@ -5,7 +5,7 @@ import { fillTemplate } from '../lib/template.js';
 import type { GuardrailId } from './guardrails/cards.js';
 import type { Lang } from './guardrails/detect.js';
 
-export type TextKey = 'draft_ack' | 'fallback_ack' | 'media_ack' | 'booked' | 'opt_out_elsewhere' | 'screening_red_flags' | 'screening_red_flags_again' | 'offers';
+export type TextKey = 'draft_ack' | 'fallback_ack' | 'media_ack' | 'booked' | 'opt_out_elsewhere' | 'screening_red_flags' | 'screening_red_flags_again' | 'offers' | 'no_times';
 
 const TEXTS: Record<TextKey, Record<Lang, string>> = {
   draft_ack: {
@@ -56,13 +56,18 @@ const TEXTS: Record<TextKey, Record<Lang, string>> = {
     en: 'Which of these times works for you? {list}',
     es: '¿Cuál de estos horarios le queda mejor? {list}',
   },
+  // An empty final round after this turn's searches all found no time (FD-159); a code hand-off keeps the promise.
+  no_times: {
+    en: "I couldn't find an open time for that. A team member will contact you to find one that works.",
+    es: 'No encontré un horario disponible para eso. Un miembro del equipo se comunicará con usted para encontrar uno que le convenga.',
+  },
 };
 
 /**
  * The private note each hand-off leaves for staff, by card or by reason. Never the patient's words or a detector's
  * match: the classifier's summary, when there is one, follows the card's note.
  */
-export const HANDOFF_NOTES: Record<GuardrailId | 'clinical_screening' | 'emergency_off' | 'emergency_repeat' | 'language' | 'no_scenario' | 'blocked_reply' | 'reply_cap' | 'failed' | 'draft' | 'not_bookable' | 'not_bookable_visit' | 'no_time_left', string> = {
+export const HANDOFF_NOTES: Record<GuardrailId | 'clinical_screening' | 'emergency_off' | 'emergency_repeat' | 'language' | 'no_scenario' | 'blocked_reply' | 'reply_cap' | 'failed' | 'draft' | 'not_bookable' | 'not_bookable_visit' | 'no_time_left' | 'no_time_found', string> = {
   emergency: 'Possible emergency: the patient was sent the 911 message. Please check on them now.',
   emergency_off: 'Possible emergency: the assistant is off in this conversation, so no message was sent to the patient. Please contact them now.',
   emergency_repeat: 'Possible emergency again: the 911 message went to the patient less than an hour ago, so it was not sent again. Please check on them now.',
@@ -85,6 +90,7 @@ export const HANDOFF_NOTES: Record<GuardrailId | 'clinical_screening' | 'emergen
   not_bookable: 'Emergency visit not booked: the practice system would not let the assistant book this patient. Please help them book.',
   not_bookable_visit: 'Visit not booked: the practice system would not let the assistant book this patient. Please help them book.',
   no_time_left: 'Emergency visit not booked: no emergency or same-day time was left. Please contact them to find a time.',
+  no_time_found: 'Visit not booked: the assistant found no open time in the dates it searched and told the patient a team member will contact them. Please find them a time.',
 };
 
 // The model reads this, in a find_slots result, and it is never sent: the one text here that is not sent as written.

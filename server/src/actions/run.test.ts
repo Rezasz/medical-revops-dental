@@ -346,6 +346,17 @@ describe('the action catalog', () => {
     // A range wider than 14 days, or a type that is not one, is invalid input.
     expect(codeOf(await run(r, id, 'find_slots', { type: 'prophy', from: TODAY, to: addDays(TODAY, 15) }))).toBe('invalid');
     expect(codeOf(await run(r, id, 'find_slots', { type: 'whitening' }))).toBe('invalid');
+    // FD-159: the range refusal names the rule, so the model narrows the range instead of guessing a wider one.
+    const RANGE_HINT = 'The input was not valid. Correct the named fields and try once more. Fields: from, to. Pass to on or after from, at most 14 days apart; search the next 14 days in another call.';
+    for (const range of [
+      { from: TODAY, to: addDays(TODAY, 24) },
+      { from: addDays(TODAY, 3), to: TODAY },
+    ]) {
+      const wide = await run(r, id, 'find_slots', { type: 'prophy', ...range });
+      expect(wide.ok ? 'ok' : { error: wide.error, hint: wide.hint }).toEqual({ error: 'invalid', hint: RANGE_HINT });
+    }
+    // Exactly 14 days apart is the widest range taken.
+    expect(codeOf(await run(r, id, 'find_slots', { type: 'prophy', from: TODAY, to: addDays(TODAY, 14) }))).toBe('ok');
     // Any tier may ask, even an unknown number.
     const stranger = inbound(r.db, 'sms', '+16025550176');
     expect(codeOf(await run(r, stranger, 'find_slots', { type: 'prophy' }))).toBe('ok');
