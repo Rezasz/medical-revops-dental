@@ -89,21 +89,22 @@ function listedOrder(options: readonly { label: string }[], shown: string): numb
   return found.map((f) => f.index);
 }
 
-/** Whether a sentence ends at `i`: a line break, "!" or "?", or a "." after a word of three or more letters or a number,
- * so "a. m.", "p. m." and "Dr." run on. */
+/** Whether a sentence ends at `i`: a line break, "!" or "?", or a "." after a word of three or more letters, a number,
+ * "AM", "PM", or the "m" of "a. m." / "p. m." (FD-162 fix 2), so "Dr." and the inner "a." / "p." run on. */
 function endsSentence(hay: string, i: number): boolean {
   const ch = hay[i];
   if (ch === '\n' || ch === '!' || ch === '?') return true;
   if (ch !== '.') return false;
   const word = /[\p{L}\p{N}]*$/u.exec(hay.slice(0, i))?.[0] ?? '';
-  return word.length >= 3 || /^\d+$/u.test(word);
+  return word.length >= 3 || /^\d+$/u.test(word) || word === 'am' || word === 'pm' || /[ap]\. ?m$/u.test(hay.slice(0, i));
 }
 
 /** The sentence of `hay` around [start, end). */
 function sentenceAround(hay: string, start: number, end: number): string {
   let from = start;
   while (from > 0 && !endsSentence(hay, from - 1)) from -= 1;
-  let to = end;
+  // The match may end on its own period ("p. m."): that one can end the sentence too.
+  let to = end - 1;
   while (to < hay.length && !endsSentence(hay, to)) to += 1;
   return hay.slice(from, to);
 }

@@ -224,6 +224,15 @@ describe('shownOptions', () => {
     expect(shownOptions(o.slice(0, 2), 'Wednesday is busy. 2:30 PM is open.').map((x) => x.slot_id)).toEqual([]);
   });
 
+  it('a time that ends its sentence ("PM.", "p. m.") does not take the next sentence\'s day', () => {
+    const thu = [{ slot_id: 'c', label: 'Thu, Dec 10 at 2:30 PM with Dr. Vale' }];
+    expect(shownOptions(thu, 'Tuesday I have 2:30 PM. Thursday I only have 1:00 PM.').map((x) => x.slot_id)).toEqual([]);
+    const jue = [{ slot_id: 'j', label: 'jue 10 dic a las 2:30 p. m. con Dr. Vale' }];
+    expect(shownOptions(jue, 'Tengo las 2:30 p. m. El jueves está lleno.').map((x) => x.slot_id)).toEqual([]);
+    // "a. m." and "p. m." inside a sentence still run on.
+    expect(shownOptions(jue, 'El jueves tengo las 2:30 p. m. con gusto.').map((x) => x.slot_id)).toEqual(['j']);
+  });
+
   it('drops an option the message does not carry, or carries only by a time it says twice', () => {
     expect(ids('Hi, how can we help?')).toEqual([]);
     expect(ids('')).toEqual([]);
