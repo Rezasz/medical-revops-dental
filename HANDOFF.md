@@ -1,11 +1,11 @@
 ---
 status: active
 phase: Live demo · LIVE-SIM defect fixes (FD-160 to FD-164)
-next: FD-160 to FD-164 (LIVE-SIM's defects), then reviews, gate, push, deploy, live re-check
+next: FD-160 fix 1 and the FD-161/FD-162 reviews, then integration, gate, push, deploy, live re-check
 tests: server 3335 | 3 todo · flows 20 · web 1069 (integ/demo 6974b49, 2026-11-18 06:38)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-18 18:23 +04
+updated: 2026-11-18 19:08 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -23,13 +23,14 @@ file's history: `docs/handoff-archive.md`.
 Prima's live app. Push to `origin` and deploy only on the user's go.**
 
 ## Current state
-- **In flight (2026-11-18 18:23):** from main `814793c`, common rules `.agents/FIX-LIVE/common.md`, each in
-  `.claude/worktrees/fd-N` on `task/fd-N`: FD-161 D3 (implementing; report to `.agents/FD-161/report.md`), FD-162 D2
-  (implementing; `.agents/FD-162/report.md`), the FD-160 review (`.agents/FD-160/review.md`). Done: FD-160
-  (`f5927ed`, `883a9b4`, awaiting review), FD-164 (`0402ab8`), FD-163 (no code; live mock webhook secrets restored).
-  Next: 1. on each report, save it with `$SP/save-report.py`; review FD-161 and FD-162 (gp · opus · high); 2. fix
-  rounds as needed; 3. merge 160-162 and 164 into `integ/fix-live` (FD-160's `claims_action: false` in other
-  branches' scripted outbound answers); 4. full gate under the lock; 5. push origin (list the files), deploy, check
+- **In flight (2026-11-18 19:08):** from main `814793c`, rules `.agents/FIX-LIVE/common.md` (never `git stash`), each
+  in `.claude/worktrees/fd-N` on `task/fd-N`: FD-160 fix 1 (the resumed implementer; visit-aware claim check,
+  `.agents/FD-160/fix-1-brief.md`), the FD-161 review (`.agents/FD-161/review.md`), the FD-162 review
+  (`.agents/FD-162/review.md`). Committed: FD-160 `f5927ed`, `883a9b4`; FD-161 `c454a41`; FD-162 `b9b8efb`; FD-164
+  `0402ab8` (done). FD-163 is done with no code (live mock webhook secrets restored). Next: 1. on each report, save
+  it with `$SP/save-report.py`; fix rounds as needed; 2. a scoped re-review of FD-160 fix 1; 3. merge 160, 161, 162
+  and 164 into `integ/fix-live` (expect conflicts in `engine.ts` and `complete.ts`; other branches' scripted outbound
+  answers need `claims_action: false`); 4. full gate under the lock; 5. push origin (list the files), deploy, check
   the bundle; 6. re-run LIVE-SIM's failed steps live, Play the night included. If the session restarted, the agents
   above are dead: keep finished reports, judge partial diffs, re-dispatch.
 - Every task of the plan is merged; FD-89, the final whole-branch security review, was last (`52ecc0f`, approved with
@@ -130,6 +131,8 @@ holds its review history and gate).
   (`.agents/consultant/consult-10.md`).
 
 ## Follow-ups
+- FD-161: in the Playground a new number's dry `register_new_patient` doesn't carry its identity to later turns, so a
+  pick there can't book in code; the real path books.
 - FD-163: a stored mock webhook secret that drifts from the env makes Play the night silently get 0 replies. Proposed
   (behaviour change, needs agreement): the night names unreached replies when its waits time out, or a Mock SMS Test
   that has the mocks send a signed ping. Also: one local Reset failed at its history step right after a boot's
@@ -349,16 +352,15 @@ The open ones. Closed items are in `docs/handoff-archive.md`, whose "Open in thi
 | FD-157 | Demo blockers: workflows dead after Reset demo; the claim guard after registration | fix | 2026-11-18 03:15 | |
 | FD-158 | The Help Centre guide merged into the in-app help | done | 2026-11-18 03:47 | |
 | FD-159 | A search that found no time answers and hands off instead of failing the turn (side session) | done | 2026-11-18 05:39 | 2026-11-18 05:39 |
-| FD-160 | D1: false booking claims pass the guard | review | 2026-11-18 17:36 | |
-| FD-161 | D3: a follow-up drops out of its scenario | active | 2026-11-18 17:36 | |
-| FD-162 | D2: reschedule to an unoffered time | active | 2026-11-18 17:36 | |
+| FD-160 | D1: false booking claims pass the guard | fix | 2026-11-18 17:36 | |
+| FD-161 | D3: a follow-up drops out of its scenario | review | 2026-11-18 17:36 | |
+| FD-162 | D2: reschedule to an unoffered time | review | 2026-11-18 17:36 | |
 | FD-163 | D4: no fictional replies in Play the night on live | done | 2026-11-18 17:36 | |
 | FD-164 | D5: Spanish texters get the English intro | done | 2026-11-18 17:36 | |
 
 ## Last commit
-`814793c` docs(handoff): record the live simulation and its booking demo defects (code at `6974b49`; live runs
-`4fc3bf2`, same code). This docs commit follows it. The Tasks table and the decisions log carry over; closed material
-is in `docs/handoff-archive.md` (archived again 2026-11-18).
+`6aec0e0` docs: update readme and handoff (code at `6974b49`; live runs `4fc3bf2`, same code). This docs commit
+follows it. The Tasks table and the decisions log carry over; closed material is in `docs/handoff-archive.md`.
 
 ## Decisions
 - Older decisions: `docs/handoff-archive.md` (moved up to 2026-11-18).
@@ -389,3 +391,25 @@ is in `docs/handoff-archive.md` (archived again 2026-11-18).
   an invented one in the fixtures. Merge note: other branches' scripted outbound answers need `claims_action: false`.
   Review dispatched (gp · opus · high, `.agents/FD-160/review-brief.md`), with the reminder exemption in the
   classifier prompt as the main question.
+- 2026-11-18 18:41 · FD-161 done (`c454a41`, 9 files +439/−16; full server 3342 green): a thread keeps the scenario
+  its newest replied turn placed, for 24 h (`SCENARIO_HOLD_MS`), ended by completion, hand-off, draft, block or
+  resolve; the Playground and the suite runner hold it too. Safety cards act first. Review dispatched (gp · opus ·
+  high, `.agents/FD-161/review-brief.md`). Incident: FD-161 used `git stash`, which every worktree shares; its stash
+  may have been popped into FD-162 once, but FD-162's `runner.ts` is clean at 18:41. The leftover `stash@{0}` (WIP on
+  task/fd-161) equals `c454a41`'s runner change: drop it once FD-162 is done. FD-162 warned. FD-161 also `cd`'d into
+  its worktree in a few calls (no harm). Future briefs say: never `git stash`. Gap left: in the Playground a dry
+  registration's identity doesn't carry to later turns, so a pick there can't book in code.
+- 2026-11-18 18:51 · FD-160 review: CHANGES REQUIRED (`.agents/FD-160/review.md`; plants 3/3). B1: the classifier's
+  reminder exemption has no facts (it sees only the reply). N1: the new "have you … for" pattern blocks the demo's
+  move step for a patient with a visit. Ruling (fix 1, `.agents/FD-160/fix-1-brief.md`, resumed implementer): pass
+  the patient's live upcoming visits (or "none") to the classifier; reminder-shaped patterns block only for a patient
+  with no visits, otherwise the visit-aware classifier decides; done-verb patterns always block; N2: the Spanish
+  "anotado/cambiado/…" verbs count only when the sentence names a visit or a time.
+- 2026-11-18 18:59 · FD-162 done (`b9b8efb`, 18 files +770/−492; full server 3343 green). Cause of live's `invalid`:
+  a later turn's model had no slot ids (history is text only) and rule 6 covered only `book_slot`; it re-searched
+  unseen and moved to that list's 2nd time. Fix: `seenOffer` (the latest offer, filtered to options the latest
+  delivered message carries) is listed with ids in the prompt ("Times on offer") and passed to every action;
+  `checkedSlot` refuses any other id (`expired`, NOT_OFFERED hint); the list empties after a failed write. Ruling:
+  the three behaviour changes (no same-turn find-and-book, a recall "yes" offers times first, an unlisted time never
+  books) are the rule's intent and stay; the user is told. Leftover stash (FD-161's, equal to `c454a41`) dropped.
+  Review dispatched (gp · opus · high, `.agents/FD-162/review-brief.md`).
