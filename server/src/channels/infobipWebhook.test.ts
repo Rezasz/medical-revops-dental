@@ -129,6 +129,32 @@ describe("Infobip's inbound SMS webhook", () => {
     for (const s of ['5550142', 'cleaning', SECRET]) expect(cap.text()).not.toContain(s);
   });
 
+  it('refuses an empty, truncated or extended signature', async () => {
+    const { t } = await setup();
+    const body = fixture('inbound-sms.json');
+    const hex = createHmac('sha256', SECRET).update(body).digest('hex');
+    const b64 = createHmac('sha256', SECRET).update(body).digest('base64');
+    const codes: number[] = [];
+    for (const sig of ['sha256=', ' ', hex.slice(0, 8), hex.slice(0, 63), `${hex}0`, b64.slice(0, 43), `${b64}=`, `sha256=${hex[0]}`]) {
+      codes.push((await post(t, INBOUND, body, { 'x-hub-signature': sig })).statusCode);
+    }
+    expect(codes).toEqual(codes.map(() => 403));
+    expect(smsThreads(t.db)).toBe(0);
+  });
+
+  it('refuses every request while the Infobip channel has no webhook secret, and records nothing', async () => {
+    const { t } = await setup({ secret: false });
+    const body = fixture('inbound-sms.json');
+    const codes = [
+      (await post(t, INBOUND, body, { authorization: basic('') })).statusCode,
+      (await post(t, INBOUND, body, {})).statusCode,
+      (await post(t, INBOUND, body, { 'x-hub-signature': createHmac('sha256', '').update(body).digest('hex') })).statusCode,
+      (await post(t, STATUS, fixture('report-undeliverable.json'), {})).statusCode,
+    ];
+    expect(codes).toEqual([403, 403, 403, 403]);
+    expect(smsThreads(t.db)).toBe(0);
+  });
+
   it("accepts the body's HMAC in X-Hub-Signature in place of Basic", async () => {
     const { t } = await setup();
     const body = fixture('inbound-sms.json');
