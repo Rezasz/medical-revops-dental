@@ -5,7 +5,7 @@ next: FD-160 re-review 2 and FD-162 re-review, then merge 160 then 162 into inte
 tests: server 3335 | 3 todo · flows 20 · web 1069 (integ/demo 6974b49, 2026-11-18 06:38)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-18 21:03 +04
+updated: 2026-11-18 21:11 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -31,9 +31,10 @@ Prima's live app. Push to `origin` and deploy only on the user's go.**
       report to save as `.agents/FD-160/report-fix-3.md`. Re-review 2 (`rereview-2.md`) found B1 "AM."/"PM." don't
       end a sentence, so the demo's move step blocks; B2 "the 17th", "el 20" and "11/20" are not read. After it: a
       scoped re-review 3 (`7329647`..new head is too wide: scope `422b6bc..HEAD`).
-    - FD-162 re-review (gp · opus · high), brief `.agents/FD-162/rereview-brief.md`, writes
-      `.agents/FD-162/rereview.md`. Scope `b9b8efb..9d6657f`. First question: does a first-contact turn (greeting +
-      offer = two out messages) leave nothing on offer, so the demo's "2nd one pls" books nothing?
+    - FD-162 fix 2 (2026-11-18 21:11; the original implementer, resumed): apply re-review B2's two-line fix and its
+      ready test from `.agents/FD-162/rereview.md` ("PM."/"AM." end a sentence in `endsSentence`), committed as
+      written; the orchestrator checks the test verbatim, then FD-162 is DONE. Report to save as
+      `.agents/FD-162/report-fix-2.md`.
   - **Branch state:** FD-160 `422b6bc` (in re-review 2); FD-161 `3f6c91b` (DONE, approved); FD-162 `9d6657f` (in
     re-review); FD-164 `0402ab8` (DONE); FD-163 done, no code (live mock webhook secrets restored 18:20 via
     `$SP/fix-mock-secrets.py`). `integ/fix-live` (worktree `.claude/worktrees/integ-fix-live`) = main + FD-164 +
@@ -160,6 +161,8 @@ holds its review history and gate).
   (`.agents/consultant/consult-10.md`).
 
 ## Follow-ups
+- Two sentence splitters now live in `complete.ts` (FD-160's claim day reader, FD-162's `shownOptions`); both must
+  treat "AM."/"PM." as a sentence end. Unify into one helper later.
 - Flaky test: `server/src/mocks/voice/scripts.test.ts` "the log must not contain \"1987\"" matches a bare 1987
   anywhere in the log (an id or timestamp can carry it); seen once in FD-161's full run, passed 3/3 alone. Match the
   fictional date of birth in context instead.
@@ -497,3 +500,10 @@ follows it. The Tasks table and the decisions log carry over; closed material is
   numeric dates are not read. Fix 3 (`.agents/FD-160/fix-3-brief.md`, resumed implementer): an abbreviation list
   instead of the short-word rule; read "the 17th", "el 20", "11/20"; this/next weekday; esta tarde = today; R3 held
   lines if small.
+- 2026-11-18 21:11 · FD-162 re-review: CHANGES REQUIRED, B2 only (`.agents/FD-162/rereview.md`; plants 5/5 caught).
+  Both demo booking steps pass end to end (reschedule first contact on SMS, Playground, Spanish greeting; new patient
+  on the merge). The greeting is prefixed to the offer reply, one message. B2: "PM." doesn't end a sentence in
+  `shownOptions`, so a reworded offer can mark an unread time as read; the review's two-line fix and ready test apply
+  as written. N1: in the Playground a new number can never book (registration runs dry, `book_slot` needs a verified
+  patient): the demo's new-patient booking must run on real SMS or the simulator. I2 at merge: FD-162's hint test
+  expects `recall`, under FD-161 it is `scenario`: change that one expectation.
