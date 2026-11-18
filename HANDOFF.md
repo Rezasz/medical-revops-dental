@@ -5,7 +5,7 @@ next: FD-160 re-review 2 and FD-162 re-review, then merge 160 then 162 into inte
 tests: server 3335 | 3 todo · flows 20 · web 1069 (integ/demo 6974b49, 2026-11-18 06:38)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-18 22:01 +04
+updated: 2026-11-18 22:08 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -27,17 +27,15 @@ Prima's live app. Push to `origin` and deploy only on the user's go.**
   `.agents/FIX-LIVE/common.md` (never `git stash`, never `cd` into a worktree). Each task is in
   `.claude/worktrees/fd-N` on `task/fd-N`, branched from main `814793c`, committed and clean.
   - **Running at write time** (dead if the session restarted; re-dispatch from their briefs):
-    - FD-160 fix 5 (2026-11-18 22:01, implementer · sonnet · high), brief `.agents/FD-160/fix-5-brief.md`: turn off
-      the Spanish `HELD_DATED` line (re-review 4 F1) and add its ready test; then merge `task/fd-160` into
-      `integ/fix-live` again. FD-160 itself is APPROVED at `cceb0e7` (re-review 4).
+    - (FD-160 is DONE: fix 5 `f9eff87` merged into `integ/fix-live` as `4547a81`.)
     - FD-165 (2026-11-18 22:00, gp · opus · high): the demo flows follow FD-162's offer-first rule; brief
       `.agents/FD-165/brief.md`; branch `task/fd-165` from `integ/fix-live` `2f3ebce` in `.claude/worktrees/fd-165`;
       report to save as `.agents/FD-165/report.md`. Then review it, merge into `integ/fix-live`, and re-run the full
       gate.
     - (FD-162 is DONE and merged; only the FD-160 re-review 3 is running.)
-  - **Branch state (2026-11-18 21:55):** `integ/fix-live` 2f3ebce = main + FD-164 + FD-161 + FD-162 + FD-160
-    (`cceb0e7`), with FD-160's same-turn booking test converted (I1). Typecheck 0; affected areas 73 files, 762
-    passed (`.agents/FIX-LIVE/integ-160.log`). FD-163 done, no code.
+  - **Branch state (2026-11-18 22:08):** `integ/fix-live` `4547a81` = main + FD-160 (`f9eff87`) + FD-161 + FD-162 +
+    FD-164, all DONE. Its full gate at `2f3ebce` failed 4/20 e2e flows (FD-162's offer-first rule), which FD-165
+    fixes on `task/fd-165` (branched from `2f3ebce`; merge it into `4547a81`). FD-163 done, no code.
   - **Next steps, in order:**
     1. If `rereview-2.md` / `rereview.md` exist, read their verdicts; if not, re-dispatch the re-review(s) from the
       brief(s). CHANGES REQUIRED → write `fix-N-brief.md` with rulings and dispatch a fresh gp · opus · high
@@ -46,7 +44,7 @@ Prima's live app. Push to `origin` and deploy only on the user's go.**
       `complete.ts`, `engine.test.ts`. Then convert FD-160's test "after a booking completed this turn, the same
       replies go out…" to offer first, then pick (FD-162 forbids same-turn find-and-book; review I1). Scripted
       outbound answers on other branches need `claims_action: false`.
-    3. Full gate under the lock: `flock -w 2700 .agents/gate.lock -c 'pnpm -r typecheck && pnpm -r build && pnpm -r
+    3. After FD-165 merges: the full gate under the lock: `flock -w 2700 .agents/gate.lock -c 'pnpm -r typecheck && pnpm -r build && pnpm -r
       test'` in the integration worktree (log to `.agents/FIX-LIVE/integ-gate.log`). Known flakes: boot test under
       load; `mocks/voice/scripts.test.ts` "1987".
     4. Fast-forward main to `integ/fix-live`, update README/HANDOFF, commit; push origin only when the user asks
@@ -388,7 +386,7 @@ The open ones. Closed items are in `docs/handoff-archive.md`, whose "Open in thi
 | FD-157 | Demo blockers: workflows dead after Reset demo; the claim guard after registration | fix | 2026-11-18 03:15 | |
 | FD-158 | The Help Centre guide merged into the in-app help | done | 2026-11-18 03:47 | |
 | FD-159 | A search that found no time answers and hands off instead of failing the turn (side session) | done | 2026-11-18 05:39 | 2026-11-18 05:39 |
-| FD-160 | D1: false booking claims pass the guard | review | 2026-11-18 17:36 | |
+| FD-160 | D1: false booking claims pass the guard | done | 2026-11-18 17:36 | |
 | FD-161 | D3: a follow-up drops out of its scenario | done | 2026-11-18 17:36 | |
 | FD-162 | D2: reschedule to an unoffered time | done | 2026-11-18 17:36 | |
 | FD-163 | D4: no fictional replies in Play the night on live | done | 2026-11-18 17:36 | |
@@ -539,3 +537,6 @@ follows it. The Tasks table and the decisions log carry over; closed material is
   martes a las 9. ¿Le sirve?" is an ordinary offer, and a block hands off); fix 5. F2 (older over-blocks: "Once
   you're set up…", "If we have you on Tuesday at 9, would that work?") → follow-up. The reviewer's one `cd` was
   denied by the harness; it read the commit through git instead, no retry.
+- 2026-11-18 22:08 · FD-160 closed: fix 5 `f9eff87` turns off the Spanish dated held line; re-review 4's ready test
+  is committed verbatim (checked); three tests that pinned that line as a claim were adjusted. Merged into
+  `integ/fix-live` (`4547a81`, no conflicts); assistant + playground 419 passed.
