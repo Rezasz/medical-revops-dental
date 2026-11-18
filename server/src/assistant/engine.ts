@@ -43,7 +43,7 @@ import { isOpenAt } from '../practice/hours.js';
 import { getPracticeProfile } from '../practice/profile.js';
 import { emergencyDays } from '../scheduling/slots.js';
 import { ClassifyError, classifyInbound, classifyOutbound, type Classification, type Writer } from './classify.js';
-import { claimsCompletion, mentionsMedia, pickFromOptions } from './complete.js';
+import { claimsCompletion, mentionsMedia, pickFromOptions, shownOptions } from './complete.js';
 import { GUARDRAIL_CARDS, type GuardrailCard } from './guardrails/cards.js';
 import { detectInbound, detectOutbound, type Hit, type Lang, type OutboundKey } from './guardrails/detect.js';
 import { foldText } from './guardrails/fold.js';
@@ -91,6 +91,8 @@ const SCREENING_GIVES_WAY: ReadonlySet<string> = new Set([CLINICAL_QUESTION, POS
  */
 const RESCHEDULE = 'reschedule';
 const COMPLETING: ReadonlySet<string> = new Set(['book_slot', 'reschedule_visit', 'cancel_visit', 'confirm_visit', 'add_to_waitlist', 'create_records_request']);
+/** The writes that take a slot (FD-162): after one fails, no other runs in the turn. */
+const BOOKING_WRITES: ReadonlySet<string> = new Set(['book_slot', 'reschedule_visit']);
 const KEYWORD_CHANNELS: ReadonlySet<string> = new Set(['sms', 'email', 'whatsapp']);
 /** fallback_ack spoken into a call (FD-64, F2): nobody can reply to a call, so the team calls back. */
 export const VOICE_FALLBACK_ACK: Record<Lang, string> = {
@@ -231,6 +233,11 @@ interface Turn {
   notBookable: boolean;
   /** an emergency search that covered both emergency days found no time (FD-136 (a)) */
   noTimeLeft: boolean;
+  /**
+   * FD-162: the open offer the patient read, the only slots a booking write may take; set when the tool loop starts,
+   * emptied when a booking write of the turn fails. Before the loop, none.
+   */
+  seen: Offered[] | null;
   /** the turn's reply is the no_times text: its searches found no time and the model said nothing (FD-159) */
   noTimeFound: boolean;
   /** set by fail(): the error's class and a reason code, for the turn's log line */
@@ -424,11 +431,23 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       // The turn's language labels its slots and bookings (FD-129 item 4); before the classifier has run there is none.
       ...(t.language === 'en' || t.language === 'es' ? { lang: t.language } : {}),
       ...(t.dry ? { conversation: t.c } : {}),
+      offered: (t.seen ?? []).map((o) => o.slot_id),
     });
     t.trace.add('action', r.trace);
+    if (!r.ok && BOOKING_WRITES.has(name)) t.seen = [];
     if (!r.ok && r.error === 'not_allowed' && r.hint === NOT_BOOKABLE) t.notBookable = true;
     const { trace: _trace, ...answer } = r;
     return answer as ActionResult;
+  }
+
+  /**
+   * FD-162: the latest offer, as rule 6 reads it, kept to the options the practice's latest message to the patient
+   * carries, in its order: what the patient read and may pick from.
+   */
+  function seenOffer(t: Turn): Offered[] {
+    const since = nowMs() - OFFER_TTL_MS;
+    const options = unsaved(t) ? heldOffer(t, since) : lastOffer(deps.db, t.c.id, new Date(since).toISOString());
+    return shownOptions(options, lastSpoken(t.history));
   }
 
   /** Routes the conversation to a team with a note, pausing the assistant when asked (rule 2's cards, rules 3–9). */
@@ -667,6 +686,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       .map((a) => ({ name: a.name, description: a.description, parameters: a.input_schema as Record<string, unknown> }));
     const toolNames = new Set(tools.map((x) => x.name));
     const facts = patientFacts(t.c);
+    t.seen ??= seenOffer(t);
     const system = buildSystemPrompt({
       settings: t.settings,
       scenario,
@@ -677,6 +697,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       practice: getPracticeProfile(deps.db, deps.log),
       now: now(),
       language: lang,
+      offered: t.seen,
     });
     const history: ChatMessage[] = historyMessages(t.history);
     const scratch: ChatMessage[] = [];
@@ -720,7 +741,8 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       const options: Offered[] = unsaved(t) ? heldOffer(t, since) : lastOffer(deps.db, t.c.id, new Date(since).toISOString());
       // An ordinal follows the order the practice's latest message listed the times in, not the code's (FD-135, 2b).
       const slot = pickFromOptions(latest, options, lastSpoken(t.history));
-      if (slot === null) return null;
+      // FD-162: a time the reply left out was never read, so it is never booked; the model answers the turn.
+      if (slot === null || !(t.seen ?? []).some((o) => o.slot_id === slot)) return null;
       completionTriedAs = tier;
       t.trace.add('completion', { action: 'book_slot', picked: true });
       const r = await act(t, 'book_slot', { slot_id: slot }, { via: at.via, dryRun: policy === 'draft' });
@@ -1239,6 +1261,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       dropped: false,
       acknowledged: false,
       notBookable: false,
+      seen: null,
       noTimeLeft: false,
       noTimeFound: false,
       failure: null,

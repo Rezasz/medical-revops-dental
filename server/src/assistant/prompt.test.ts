@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MessageRow, Scenario } from '../contracts.js';
 import { DEFAULT_PRACTICE_PROFILE } from '../practice/profile.js';
 import { GUARDRAIL_CARDS } from './guardrails/cards.js';
-import { buildSystemPrompt, DATA_RULE, historyMessages, MEDIA_RULE, NAME_TAG, TIMES_RULE } from './prompt.js';
+import { buildSystemPrompt, DATA_RULE, historyMessages, MEDIA_RULE, NAME_TAG, OFFERED_HEAD, TIMES_RULE } from './prompt.js';
 import { DEFAULT_ASSISTANT_SETTINGS } from './settings.js';
 import { wrapData } from './wrap.js';
 
@@ -138,5 +138,31 @@ describe('prompt', () => {
       { role: 'assistant', content: '[team] Hi, this is the front desk.' },
       { role: 'user', content: '<patient_message>\nRe: your visit\nVisit\n</patient_message>' },
     ]);
+  });
+});
+
+// FD-162: a later turn's model reads only messages, so the open offer's ids reach it in the system prompt.
+describe('the open offer in the system prompt', () => {
+  const prompt = (offered?: { slot_id: string; label: string }[]): string =>
+    buildSystemPrompt({
+      settings: DEFAULT_ASSISTANT_SETTINGS,
+      scenario: SCENARIO,
+      cards: GUARDRAIL_CARDS,
+      tier: 'verified',
+      firstName: null,
+      practice: DEFAULT_PRACTICE_PROFILE,
+      now: new Date('2026-11-16T16:30:00Z'),
+      language: 'en',
+      ...(offered ? { offered } : {}),
+    });
+
+  it('lists each time the patient read with its slot_id, in order, as the last section, and nothing when none is on offer', () => {
+    const text = prompt([
+      { slot_id: 'tok.b', label: 'Thu, Dec 10 at 1:00 PM with Dr. Vale' },
+      { slot_id: 'tok.a', label: 'Tue, Dec 8 at 2:30 PM with Dr. Vale' },
+    ]);
+    expect(text.endsWith(`${OFFERED_HEAD}\n- Thu, Dec 10 at 1:00 PM with Dr. Vale: slot_id tok.b\n- Tue, Dec 8 at 2:30 PM with Dr. Vale: slot_id tok.a`)).toBe(true);
+    // Nothing on offer, no such section.
+    for (const offered of [undefined, []]) expect(prompt(offered)).not.toContain('## Times on offer');
   });
 });

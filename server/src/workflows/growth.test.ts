@@ -180,7 +180,6 @@ function moveTo(db: Db, ms: number): void {
 const minutes = (n: number): void => void (clockMs += n * 60_000);
 
 const tick = (r: Rig) => r.deps.scheduler.tick();
-const escapeRe = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** The person's text or email arrives, recorded as the inbound chain records it; `handlers` run on it (none: just recorded). */
 async function personWrites(r: Rig, from: string, body: string, o: { channel?: 'sms' | 'email'; handlers?: Parameters<typeof handleInbound>[2] } = {}): Promise<number> {
@@ -349,13 +348,15 @@ describe('the growth workflows on the mocks', () => {
 
     let first: Offer | undefined;
     r.deps.chatModel = scripted({
+      // FD-162: the turn offers the times; the patient's pick of the first books it, in code, on the next.
       loop: [
         () => call('find_slots', { type: 'prophy' }),
         (req) => {
-          first = optionsIn(req)[0];
-          return call('book_slot', { slot_id: first?.slot_id });
+          const offered = optionsIn(req);
+          first = offered[0];
+          return say(`I have ${offered.map((o) => o.label).join(' or ')}. Which works for you?`);
         },
-        () => say(`You're booked for ${first?.label}.`),
+        () => say('Great, see you then!'),
       ],
     });
 
@@ -379,6 +380,14 @@ describe('the growth workflows on the mocks', () => {
     // The classifier did not place the reply: the workflow's hint named the scenario and the via.
     expect(turn.steps.find((s) => s.kind === 'classified')?.detail).toMatchObject({ scenario_key: null, hint: 'workflow' });
     expect(turn.steps.find((s) => s.kind === 'policy')?.detail).toEqual({ policy: 'auto', scenario_key: 'missed_visit', via: 'wf:no_show_followup' });
+    expect(listEvents(r.db, conversation).filter((e) => e.type === 'visit_booked')).toEqual([]);
+    // The pick of the first offered time books it; the offer's turn named the scenario and the via.
+    // A minute on, so the pick is newer than the offer that reached them: a reply, not proactive contact.
+    minutes(1);
+    await personWrites(r, p.phone, 'The first one works');
+    const picked = await r.engine.runTurn(conversation, { signal: new AbortController().signal });
+    expect(picked.outcome).toBe('replied');
+    expect(picked.steps.find((s) => s.kind === 'policy')?.detail).toEqual({ policy: 'auto', scenario_key: 'missed_visit', via: 'wf:no_show_followup' });
 
     // One booking, by the assistant, carrying wf:no_show_followup.
     const booked = listEvents(r.db, conversation).filter((e) => e.type === 'visit_booked');
@@ -389,7 +398,7 @@ describe('the growth workflows on the mocks', () => {
     expect(first).toBeDefined();
     const offered = verifySlot(slotKey(KEY), first?.slot_id as string, conversation, realNowMs()) as SignedSlot;
     expect(dentrixAppointment(r, appointmentId)).toMatchObject({ patient_id: p.id, type: 'prophy', date: offered.date, start: offered.start, booked_by: 'assistant' });
-    expect(sentTo(r, p.phone).at(-1)).toMatch(new RegExp(`${escapeRe(`You're booked for ${first?.label}.`)}$`));
+    expect(sentTo(r, p.phone).at(-1)).toBe(`You're booked for ${first?.label}.`);
 
     // The booking refreshed this patient in the mirror: the next tick credits the goal to the run that exited replied.
     minutes(1);

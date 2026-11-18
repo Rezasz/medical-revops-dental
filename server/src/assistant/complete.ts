@@ -90,6 +90,26 @@ function listedOrder(options: readonly { label: string }[], shown: string): numb
 }
 
 /**
+ * The options `shown` carries, in the order it lists them (FD-162): each found as listedOrder finds one, by its whole
+ * label or else by its own time text exactly once. An option the message does not carry was never seen by the patient.
+ */
+export function shownOptions<T extends { label: string }>(options: readonly T[], shown: string): T[] {
+  const hay = foldText(shown);
+  const found: { o: T; start: number }[] = [];
+  for (const o of options) {
+    const label = foldText(o.label);
+    let spots = standingAlone(hay, label);
+    if (spots.length === 0) {
+      const time = /\d{1,2}:\d{2}\s*(?:am|pm|a\. ?m\.|p\. ?m\.)/u.exec(label)?.[0];
+      const alone = time === undefined ? [] : standingAlone(hay, time);
+      spots = alone.length === 1 ? alone : [];
+    }
+    if (spots[0] !== undefined) found.push({ o, start: spots[0].start });
+  }
+  return found.sort((a, b) => a.start - b.start).map((f) => f.o);
+}
+
+/**
  * The slot the patient's message picks from the options offered: by number ("2", "option 2"), ordinal ("the first
  * one", "la segunda"), weekday or time ("Tuesday at 9", "9:30"), or several of these when they agree. Null when nothing
  * is picked, when the pick fits more than one option or none, when two ways of picking disagree, or when the message

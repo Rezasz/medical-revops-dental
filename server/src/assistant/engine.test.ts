@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { captureLogger, fakeChatModel, makeDeps, seedAgent, testEnv, type CapturedLog, type FakeChatModel, type TestDeps } from '../../test/helpers.js';
 import { slotKey, verifySlot } from '../actions/slots.js';
+import { NOT_OFFERED } from '../actions/texts.js';
 import type { ChannelRegistry } from '../channels/registry.js';
 import type { ChannelProvider } from '../channels/types.js';
 import { seedConnectorsFromEnv } from '../connectors/seed.js';
@@ -191,6 +192,11 @@ function lastTool(req: ChatRequest): { ok: boolean; value?: Record<string, unkno
   return JSON.parse(m && m.role === 'tool' ? m.content : '{}') as { ok: boolean; value?: Record<string, unknown> };
 }
 const optionsIn = (req: ChatRequest): { slot_id: string; label: string }[] => (lastTool(req).value?.options as { slot_id: string; label: string }[]) ?? [];
+/** FD-162: the open offer a later turn's system prompt lists, as a model reads it there: each label and its slot_id. */
+function onOffer(req: ChatRequest): { slot_id: string; label: string }[] {
+  const section = /\n## Times on offer\n[^\n]*\n((?:- [^\n]*\n?)+)/.exec(req.messages[0]?.content ?? '')?.[1] ?? '';
+  return [...section.matchAll(/^- (.*): slot_id (\S+)$/gm)].map((m) => ({ label: m[1]!, slot_id: m[2]! }));
+}
 const calls = (m: FakeChatModel, kind: 'classify' | 'check' | 'loop'): ChatRequest[] => m.requests.filter((r) => kindOf(r) === kind);
 /** The scenario keys a classification request lists; [] when it lists none (a classifier asked only for its flags). */
 function scenariosIn(req: ChatRequest): string[] {
@@ -270,14 +276,16 @@ async function dryRun(r: Rig, subject: TurnSubject): Promise<TurnResult> {
 /** A saved subject as FD-34 holds an unsaved one: conversation id −1 (a negative session id), with the history given. */
 const unsavedHistory = (s: TurnSubject, history: MessageRow[]): TurnSubject => ({ ...s, conversation: { ...s.conversation, id: -1 }, history });
 /** The assistant's would-be reply in an unsaved subject's history, as FD-34's playerMessage writes it. */
-const assistantSaid = (delivery: MessageRow['delivery']): MessageRow => ({
+/** FD-162: the would-be reply that listed an offer, so the patient read it. */
+const offerSaid = (options: readonly { label: string }[]): MessageRow => assistantSaid('sent', `I have ${options.map((o) => o.label).join(' or ')}. Which works for you?`);
+const assistantSaid = (delivery: MessageRow['delivery'], body = 'Hi, how can we help?'): MessageRow => ({
   id: 2,
   conversation_id: -1,
   kind: 'message',
   direction: 'out',
   author_kind: 'assistant',
   author_id: null,
-  body: 'Hi, how can we help?',
+  body,
   subject: null,
   media: [],
   provider_message_id: null,
@@ -286,6 +294,24 @@ const assistantSaid = (delivery: MessageRow['delivery']): MessageRow => ({
   created_at: new Date(clockMs).toISOString(),
   updated_at: new Date(clockMs).toISOString(),
 });
+
+const actionSteps = (t: TurnResult) =>
+  t.steps.filter((s) => s.kind === 'action').map((s) => s.detail as { name: string; refused?: string; result?: { ok: boolean; value?: unknown; error?: string } });
+/** A patient on file for one number with a cleaning ahead, as actions/run.test.ts's verified(r, { withVisit: true }). */
+function withVisit(r: Rig): { p: CrmPatientRow; visit: Appointment } {
+  const ahead = new Map<string, Appointment[]>();
+  for (const a of r.mocks.store.list<Appointment>('appointment')) {
+    if (a.status === 'scheduled' && a.date > addDays(TODAY, 1) && a.date <= addDays(TODAY, 20)) ahead.set(a.patient_id, [...(ahead.get(a.patient_id) ?? []), a]);
+  }
+  const p = singles(r.db).find((x) => x.first_name !== HUMAN && (ahead.get(x.id) ?? []).some((a) => a.type === 'prophy'));
+  if (!p?.phone) throw new Error('no such patient in the dataset');
+  return { p, visit: (ahead.get(p.id) ?? []).find((a) => a.type === 'prophy')! };
+}
+const seeded = (key: string) => {
+  const s = ATLANTIC_SCENARIOS.find((x) => x.key === key);
+  if (!s) throw new Error(`no seed scenario ${key}`);
+  return s;
+};
 
 describe('assistant engine', () => {
   it('an inbound emergency sends the 911 message, routes Clinical urgent and pauses the assistant without calling the model', async () => {
@@ -878,26 +904,19 @@ describe('assistant engine', () => {
   it('a draft scenario stores a draft, runs writes dry, lists them for staff and acknowledges the patient', async () => {
     const r = await rig();
     const p = patient(r);
-    let label = '';
+    // FD-162: the time comes from an earlier reply's offer, which the patient read.
+    const { id, offered } = await offering(r, p.phone!, 'Can you book me a cleaning next week?', { scenario_key: 'book_visit' });
+    const label = offered[0]!.label;
     r.deps.chatModel = scripted({
       classify: { scenario_key: 'move_visit' },
-      loop: [
-        () => call('find_slots', { type: 'prophy' }),
-        (req) => {
-          const first = optionsIn(req)[0]!;
-          label = first.label;
-          return call('book_slot', { slot_id: first.slot_id });
-        },
-        () => say(`I've booked you for ${label}.`),
-      ],
+      loop: [(req) => call('book_slot', { slot_id: onOffer(req)[0]!.slot_id }), () => say(`I've booked you for ${label}.`)],
     });
-    const id = writes(r, p.phone!, 'Can you book me a cleaning next week?');
+    writes(r, p.phone!, 'Please book that for me');
     const t = await turn(r, id);
     expect(t.outcome).toBe('drafted');
     expect(r.mocks.store.list<Appointment>('appointment').filter((a) => a.patient_id === p.id && a.booked_by === 'assistant')).toEqual([]);
     const actions = t.steps.filter((s) => s.kind === 'action').map((s) => s.detail as { name: string; dry_run: boolean });
     expect(actions.map((a) => [a.name, a.dry_run])).toEqual([
-      ['find_slots', false],
       ['book_slot', true],
       ['hand_off', false],
     ]);
@@ -906,8 +925,8 @@ describe('assistant engine', () => {
     const proposed = r.db.prepare('SELECT seq, name, input, state FROM draft_actions WHERE message_id = ?').all(drafts[0]!.id) as { input: string }[];
     expect(proposed).toEqual([{ seq: 1, name: 'book_slot', input: expect.stringContaining('"slot_id"'), state: 'proposed' }]);
     expect(notes(r, id)).toEqual([`A draft reply is waiting for approval. On approval it will run:\n1. book_slot — ${label}`]);
-    expect(sentTo(r, p.phone!)).toEqual([`${GREETING}\n\n${fixedText('draft_ack', 'en')}`]);
-    expect(t.reply).toBe(`${GREETING}\n\n${fixedText('draft_ack', 'en')}`);
+    expect(sentTo(r, p.phone!).at(-1)).toBe(fixedText('draft_ack', 'en'));
+    expect(t.reply).toBe(fixedText('draft_ack', 'en'));
   });
 
   it('a reply responder that handles the message ends the turn without the model; one that passes lets the turn run', async () => {
@@ -1363,20 +1382,14 @@ describe('assistant engine', () => {
       { key: 'recall', hint: (_db, c) => (c.channel === 'sms' ? { scenario_key: 'book_visit', via: 'wf:recall' } : null) },
     ];
     const p = patient(r);
-    let label = '';
+    // FD-162: the hint's scenario offers first; the booking turn takes a time from that offer.
+    const { id, offered } = await offering(r, p.phone!, 'Yes, I can come in', { scenario_key: null, confidence: 'low' });
+    const label = offered[0]!.label;
     r.deps.chatModel = scripted({
       classify: { scenario_key: null, confidence: 'low' },
-      loop: [
-        () => call('find_slots', { type: 'prophy' }),
-        (req) => {
-          const first = optionsIn(req)[0]!;
-          label = first.label;
-          return call('book_slot', { slot_id: first.slot_id });
-        },
-        () => say(`You're booked for ${label}.`),
-      ],
+      loop: [(req) => call('book_slot', { slot_id: onOffer(req)[0]!.slot_id }), () => say(`You're booked for ${label}.`)],
     });
-    const id = writes(r, p.phone!, 'Yes, Thursday works');
+    writes(r, p.phone!, 'Yes, please go ahead');
     const t = await turn(r, id);
     expect(t.outcome).toBe('replied');
     expect(t.steps.find((s) => s.kind === 'classified')?.detail).toMatchObject({ hint: 'recall' });
@@ -1557,20 +1570,14 @@ describe('assistant engine', () => {
 
   /** A move_visit draft turn proposing a booking of the first offered time; its draft and that time's label. */
   async function draftTurn(r: Rig, id: number, phone: string, pick = 0): Promise<{ draftId: number; label: string }> {
-    let label = '';
+    // FD-162: an auto turn offers the times first; the draft turn proposes one the patient read.
+    const { offered } = await offering(r, phone, 'Can you put me in for a cleaning?', { scenario_key: 'book_visit' });
+    const label = offered[pick]!.label;
     r.deps.chatModel = scripted({
       classify: { scenario_key: 'move_visit' },
-      loop: [
-        () => call('find_slots', { type: 'prophy' }),
-        (req) => {
-          const o = optionsIn(req)[pick]!;
-          label = o.label;
-          return call('book_slot', { slot_id: o.slot_id });
-        },
-        () => say(`You're booked for ${label}.`),
-      ],
+      loop: [(req) => call('book_slot', { slot_id: onOffer(req).find((o) => o.label === label)!.slot_id }), () => say(`You're booked for ${label}.`)],
     });
-    writes(r, phone, 'Can you put me in for a cleaning?');
+    writes(r, phone, 'Please put me in for that one');
     expect((await turn(r, id)).outcome).toBe('drafted');
     const draft = listMessages(r.db, id).filter((m) => m.kind === 'draft').at(-1)!;
     return { draftId: draft.id, label };
@@ -2017,6 +2024,7 @@ describe('assistant engine', () => {
         loop: [
           () => call('verify_identity', { first_name: p.first_name, date_of_birth: p.date_of_birth }),
           () => call('find_slots', { type: 'prophy' }),
+          // FD-162: a time this turn found was never read by the patient, so the dry booking is refused on both.
           (req) => call('book_slot', { slot_id: optionsIn(req)[0]?.slot_id ?? 'none' }),
           () => say('You are all set.'),
         ],
@@ -2062,7 +2070,9 @@ describe('assistant engine', () => {
     expect(answers.map((a) => [a.name, a.code])).toEqual([
       ['verify_identity', 'ok'],
       ['find_slots', 'ok'],
-      ['book_slot', 'ok'],
+      // FD-162: refused on both as never read; the reply's claim is then held back and handed off, on both alike.
+      ['book_slot', 'expired'],
+      ['hand_off', 'ok'],
     ]);
     expect(answers[0]?.value).toEqual({ verified: true });
     expect((answers[1]?.value as { options: unknown[] }).options.length).toBeGreaterThan(0);
@@ -2099,22 +2109,22 @@ describe('assistant engine', () => {
 
     const pick = async (at: number): Promise<TurnResult> => {
       r.deps.chatModel = scripted({ classify: { scenario_key: 'book_visit' }, loop: [() => say('Great choice, see you then!')] });
-      // FD-135: an ordinal follows the list the patient read, and this history holds none: the time picks by matching.
-      return dryRun(r, { ...unsavedHistory(saved, []), input: [timeOf(options[0]!.label)], offered: { at: new Date(at).toISOString(), options } });
+      // FD-135: the time picks by matching. FD-162: the history holds the reply that listed the offer, so it was read.
+      return dryRun(r, { ...unsavedHistory(saved, [offerSaid(options)]), input: [timeOf(options[0]!.label)], offered: { at: new Date(at).toISOString(), options } });
     };
     expect(pickFromOptions(timeOf(options[0]!.label), options)).toBe(options[0]!.slot_id);
     const booked = await pick(clockMs);
     expect(booked.steps.find((s) => s.kind === 'completion')?.detail).toEqual({ action: 'book_slot', picked: true });
     const book = booked.steps.filter((s) => s.kind === 'action').map((s) => s.detail as { name: string; dry_run: boolean; result: { ok: boolean } });
     expect(book.map((a) => [a.name, a.dry_run, a.result.ok])).toEqual([['book_slot', true, true]]);
-    expect(booked.reply).toBe(`${GREETING}\n\nYou're booked for ${options[0]!.label}.`);
+    expect(booked.reply).toBe(`You're booked for ${options[0]!.label}.`);
     expect(r.mocks.store.list<Appointment>('appointment')).toHaveLength(before);
 
     // Held past FD-30's 30 minutes, the offer is gone, as lastOffer's bound on a turn's start makes it.
     const stale = await pick(clockMs - 31 * 60_000);
     expect(stale.steps.some((s) => s.kind === 'completion')).toBe(false);
     expect(stale.steps.some((s) => s.kind === 'action')).toBe(false);
-    expect(stale.reply).toBe(`${GREETING}\n\nGreat choice, see you then!`);
+    expect(stale.reply).toBe('Great choice, see you then!');
   });
 
   /** A dry run's offer of slots on an unsaved subject, and a pick of its first one held as `at` says. */
@@ -2127,7 +2137,7 @@ describe('assistant engine', () => {
     expect(options.length).toBeGreaterThan(1);
     return (at) => {
       r.deps.chatModel = scripted({ classify: { scenario_key: 'book_visit' }, loop: [() => say('Great choice, see you then!')] });
-      return dryRun(r, { ...unsavedHistory(saved, []), input: [timeOf(options[0]!.label)], offered: { at, options } });
+      return dryRun(r, { ...unsavedHistory(saved, [offerSaid(options)]), input: [timeOf(options[0]!.label)], offered: { at, options } });
     };
   }
   const bookedByPick = (t: TurnResult): boolean => t.steps.some((s) => s.kind === 'completion' && (s.detail as { picked?: boolean }).picked === true);
@@ -2148,7 +2158,7 @@ describe('assistant engine', () => {
       const t = await pick(at);
       expect(bookedByPick(t), at).toBe(false);
       expect(t.steps.some((s) => s.kind === 'action'), at).toBe(false);
-      expect(t.reply, at).toBe(`${GREETING}\n\nGreat choice, see you then!`);
+      expect(t.reply, at).toBe('Great choice, see you then!');
     }
     // The same offer with a time that parses books: only the time decided.
     expect(bookedByPick(await pick(new Date(clockMs).toISOString()))).toBe(true);
@@ -2265,11 +2275,13 @@ describe('assistant engine', () => {
     expect(handoffs(r, idA)).toEqual([{ team: 'billing', via: 'card:money' }]);
 
     const b = patient(r, 1);
+    // FD-162: the booking takes a time an earlier reply offered.
+    const { id: idB } = await offering(r, b.phone!, 'Book me a cleaning please', { scenario_key: 'book_visit' });
     r.deps.chatModel = scripted({
       classify: { scenario_key: 'book_visit' },
-      loop: [() => call('find_slots', { type: 'prophy' }), (req) => call('book_slot', { slot_id: optionsIn(req)[0]!.slot_id }), (req) => say(`You're booked for ${(lastTool(req).value?.booked as { label: string }).label}.`)],
+      loop: [(req) => call('book_slot', { slot_id: onOffer(req)[0]!.slot_id }), (req) => say(`You're booked for ${(lastTool(req).value?.booked as { label: string }).label}.`)],
     });
-    const idB = writes(r, b.phone!, 'Book me a cleaning please');
+    writes(r, b.phone!, 'Please book it');
     await turn(r, idB);
     expect(listEvents(r.db, idB).filter((e) => e.type === 'visit_booked').map((e) => (e.detail as { via: string }).via)).toEqual(['book_visit']);
   });
@@ -2816,14 +2828,18 @@ describe('assistant engine: the order a pick follows', () => {
     expect(t.outcome).toBe('replied');
     expect(sentTo(r, p.phone!).at(-1)).toBe(`${'Thanks — a quick question: which visit do you mean?'}`);
 
-    // The time of the one the reply left out still picks it, by matching.
+    // The time of the one the reply left out still picks it, by matching; but the patient never read it (FD-162), so
+    // nothing books it, in code or by the model.
     const time = timeOf(missing.label);
     const text = `${time} works for me`;
     expect(pickFromOptions(text, open.offered)).toBe(missing.slot_id);
-    const u = await answers(r, open.id, p.phone!, text);
-    expect(u.steps.find((s) => s.kind === 'completion')?.detail).toEqual({ action: 'book_slot', picked: true });
-    expect(bookedLabel(r, p.phone!)).toBe(missing.label);
-    expect(assistantBookings(r, p.id)).toHaveLength(1);
+    r.deps.chatModel = scripted({ classify: NOT_PLACED, loop: [() => call('book_slot', { slot_id: missing.slot_id }), () => say('Thanks — a quick question: which visit do you mean?')] });
+    writes(r, p.phone!, text);
+    const u = await turn(r, open.id);
+    expect(u.steps.some((s) => s.kind === 'completion')).toBe(false);
+    const tried = u.steps.filter((s) => s.kind === 'action' && (s.detail as { name: string }).name === 'book_slot');
+    expect(tried.map((s) => (s.detail as { result: { error?: string } }).result.error)).toEqual(['expired']);
+    expect(assistantBookings(r, p.id)).toEqual([]);
   });
 
   it("the code's own offers text keeps the code's order", async () => {
@@ -3465,6 +3481,23 @@ describe('assistant engine: the screening', () => {
   const notesOf = (r: Rig, id: number): string[] => notes(r, id).filter((n) => n.includes(NOT_BOOKABLE_NOTE));
   const actionError = (t: TurnResult, name: string): (string | undefined)[] =>
     t.steps.filter((s) => s.kind === 'action' && (s.detail as { name: string }).name === name).map((s) => (s.detail as { result: { error?: string } }).result.error);
+  /** FD-162: the patient writes `text` and a turn offers times of `type`, listing every label; the options offered. */
+  async function offerTimes(r: Rig, id: number, phone: string, text: string, classify: Partial<Classification>, type = 'prophy'): Promise<{ slot_id: string; label: string }[]> {
+    let offered: { slot_id: string; label: string }[] = [];
+    r.deps.chatModel = scripted({
+      classify,
+      loop: [
+        () => call('find_slots', { type }),
+        (req) => {
+          offered = optionsIn(req);
+          return say(`I have ${offered.map((o) => o.label).join(' or ')}. Which works for you?`);
+        },
+      ],
+    });
+    writes(r, phone, text);
+    expect((await turn(r, id)).outcome).toBe('replied');
+    return offered;
+  }
 
   it('an emergency booking the practice system refuses hands off to the front office in code', async () => {
     const r = await screeningRig();
@@ -3495,23 +3528,22 @@ describe('assistant engine: the screening', () => {
     const r = await screeningRig();
     const p = patient(r);
     const id = await opened(r, p.phone!);
-    let offered: { slot_id: string; label: string }[] = [];
+    // FD-162: the times are offered on one turn, and the booking takes one of them on the next.
+    const offered = await offerTimes(r, id, p.phone!, 'No', PLACED, 'emergency');
     r.deps.chatModel = scripted({
       classify: PLACED,
       loop: [
-        () => call('find_slots', { type: 'emergency' }),
         (req) => {
-          offered = optionsIn(req);
           // Dentrix's record turns inactive after the offer (the mirror still reads active): book_slot refuses (3a).
           const record = r.mocks.store.get<Patient>('patient', p.id) as Patient;
           r.mocks.store.put('patient', p.id, { ...record, status: 'inactive' });
-          return call('book_slot', { slot_id: offered[0]!.slot_id });
+          return call('book_slot', { slot_id: onOffer(req)[0]!.slot_id });
         },
         () => call('hand_off', { team: 'front_office', summary: 'Could not book the emergency visit.', priority: 'normal' }),
         () => say('A team member will help you book shortly.'),
       ],
     });
-    writes(r, p.phone!, 'No');
+    writes(r, p.phone!, 'Please book it');
     const t = await turn(r, id);
     expect(offered.length).toBeGreaterThan(0);
     expect(actionError(t, 'book_slot')).toEqual(['not_allowed']);
@@ -3536,22 +3568,22 @@ describe('assistant engine: the screening', () => {
     if (!recall) throw new Error('no seed scenario recall_reply');
     upsertScenario(r.db, ScenarioInput.parse(recall));
     const p = patient(r);
-    let offered: { slot_id: string; label: string }[] = [];
     const REPLY = 'A team member will help you book shortly.';
+    // FD-162: the times are offered on one turn, and the booking takes one of them on the next.
+    const id = writes(r, p.phone!, 'Hello');
+    await offerTimes(r, id, p.phone!, 'Yes, I got your reminder, I need a cleaning', { scenario_key: 'recall_reply' });
     r.deps.chatModel = scripted({
       classify: { scenario_key: 'recall_reply' },
       loop: [
-        () => call('find_slots', { type: 'prophy' }),
         (req) => {
-          offered = optionsIn(req);
           const record = r.mocks.store.get<Patient>('patient', p.id) as Patient;
           r.mocks.store.put('patient', p.id, { ...record, status: 'inactive' });
-          return call('book_slot', { slot_id: offered[0]!.slot_id });
+          return call('book_slot', { slot_id: onOffer(req)[0]!.slot_id });
         },
         () => say(REPLY),
       ],
     });
-    const id = writes(r, p.phone!, 'Yes, I got your reminder, I need a cleaning');
+    writes(r, p.phone!, 'Please book it');
     const t = await turn(r, id);
     expect(actionError(t, 'book_slot')).toEqual(['not_allowed']);
     // One hand-off, to the front office, at the scenario's normal, with the visit's own note and no pause.
@@ -3563,8 +3595,8 @@ describe('assistant engine: the screening', () => {
       { team: 'front_office', priority: 'normal', paused: false, message: null, via: 'recall_reply' },
     ]);
     expect(t.outcome).toBe('replied');
-    // The first reply of a conversation carries the greeting above the model's text.
-    expect(sentTo(r, p.phone!).at(-1)).toBe(`${GREETING}\n\n${REPLY}`);
+    // The offer's reply carried the greeting; this one is the model's text alone.
+    expect(sentTo(r, p.phone!).at(-1)).toBe(REPLY);
   });
 
   it('a routine booking that lost its time to a conflict makes no hand-off in code', async () => {
@@ -3576,13 +3608,14 @@ describe('assistant engine: the screening', () => {
     const other = patient(r, 1);
     const CONFLICT_HINT = 'That time was just taken. Apologise and offer new times with find_slots.';
     const REPLY = 'Sorry, that time was just taken. Shall I look for another?';
-    let id = 0;
+    // FD-162: the times are offered on one turn, and the booking takes one of them on the next.
+    const id = writes(r, p.phone!, 'Hello');
+    await offerTimes(r, id, p.phone!, 'Yes, I got your reminder, I need a cleaning', { scenario_key: 'recall_reply' });
     const model = scripted({
       classify: { scenario_key: 'recall_reply' },
       loop: [
-        () => call('find_slots', { type: 'prophy' }),
         (req) => {
-          const offer = optionsIn(req)[0]!;
+          const offer = onOffer(req)[0]!;
           // Someone else takes the offered time before the booking: the write answers conflict, and the re-read shows it taken.
           const slot = verifySlot(slotKey(parseSettingsKey(r.deps.env.SETTINGS_KEY)), offer.slot_id, id, realNowMs());
           expect(slot, 'the offered id verifies').not.toBeNull();
@@ -3608,16 +3641,16 @@ describe('assistant engine: the screening', () => {
       ],
     });
     r.deps.chatModel = model;
-    id = writes(r, p.phone!, 'Yes, I got your reminder, I need a cleaning');
+    writes(r, p.phone!, 'Please book it');
     const t = await turn(r, id);
     expect(actionError(t, 'book_slot')).toEqual(['conflict']);
     // The model saw the conflict hint, and may offer new times.
-    expect(toolResultsIn(calls(model, 'loop')[2]!).at(-1)).toBe(JSON.stringify({ ok: false, error: 'conflict', hint: CONFLICT_HINT }));
+    expect(toolResultsIn(calls(model, 'loop')[1]!).at(-1)).toBe(JSON.stringify({ ok: false, error: 'conflict', hint: CONFLICT_HINT }));
     expect(handoffs(r, id)).toEqual([]);
     expect(notes(r, id).filter((n) => n.includes('not booked'))).toEqual([]);
     expect(t.steps.filter((s) => s.kind === 'handoff')).toEqual([]);
     expect(t.outcome).toBe('replied');
-    expect(sentTo(r, p.phone!).at(-1)).toBe(`${GREETING}\n\n${REPLY}`);
+    expect(sentTo(r, p.phone!).at(-1)).toBe(REPLY);
   });
 
   // FD-136 (a), spec §6.7's "none left" route (PM consult 51, consultant consult 10): an emergency search that covered
@@ -3965,23 +3998,6 @@ describe('assistant engine on a call', () => {
   // offers it on every call until the caller is verified.
   const toolsOf = (m: FakeChatModel, at = 0): string[] => (calls(m, 'loop')[at]?.tools ?? []).map((x) => x.name).sort();
   const tierOf = (t: TurnResult): unknown => (t.steps.find((s) => s.kind === 'identified')?.detail as { tier?: unknown } | undefined)?.tier;
-  const actionSteps = (t: TurnResult) =>
-    t.steps.filter((s) => s.kind === 'action').map((s) => s.detail as { name: string; refused?: string; result?: { ok: boolean; value?: unknown; error?: string } });
-  /** A patient on file for one number with a cleaning ahead, as actions/run.test.ts's verified(r, { withVisit: true }). */
-  function withVisit(r: Rig): { p: CrmPatientRow; visit: Appointment } {
-    const ahead = new Map<string, Appointment[]>();
-    for (const a of r.mocks.store.list<Appointment>('appointment')) {
-      if (a.status === 'scheduled' && a.date > addDays(TODAY, 1) && a.date <= addDays(TODAY, 20)) ahead.set(a.patient_id, [...(ahead.get(a.patient_id) ?? []), a]);
-    }
-    const p = singles(r.db).find((x) => x.first_name !== HUMAN && (ahead.get(x.id) ?? []).some((a) => a.type === 'prophy'));
-    if (!p?.phone) throw new Error('no such patient in the dataset');
-    return { p, visit: (ahead.get(p.id) ?? []).find((a) => a.type === 'prophy')! };
-  }
-  const seeded = (key: string) => {
-    const s = ATLANTIC_SCENARIOS.find((x) => x.key === key);
-    if (!s) throw new Error(`no seed scenario ${key}`);
-    return s;
-  };
 
   it('on a call, every scenario offers verify_identity to an unverified caller; a verified caller, a number on file for nobody, and SMS and WhatsApp are unchanged', async () => {
     const r = await rig();
@@ -4256,5 +4272,151 @@ describe('assistant engine: a refused completion', () => {
     expect(tail[1]).toMatchObject({ role: 'tool', content: JSON.stringify({ ok: false, error: 'not_allowed', hint: NOT_BOOKABLE_HINT }) });
     expect(sentTo(r, p.phone!).at(-1)).toBe(HANDED);
     expect(t.steps.filter((s) => s.kind === 'completion')).toHaveLength(1);
+  });
+});
+
+// FD-162 (LIVE-SIM's D2): a booking or a move takes only a time the patient read in the open offer, and after one fails
+// in a turn no other runs. The patient's and the model's words are LIVE-SIM's, from its events.log.
+describe('assistant engine: a booking takes only a time the patient was offered', () => {
+  const MOVE_ASK = 'hey something came up, can i move my dec 8 appt to a bit later?';
+  const PICK_2ND = '2nd one pls';
+  const NO_LONGER = 'I apologize, but that specific appointment time is no longer available. Would you like to reschedule your visit to one of these instead?';
+  const key = (r: Rig): Buffer => slotKey(parseSettingsKey(r.deps.env.SETTINGS_KEY));
+  const errorsOf = (t: TurnResult, name: string): (string | undefined)[] => actionSteps(t).filter((a) => a.name === name).map((a) => (a.result?.ok ? 'ok' : a.result?.error));
+
+  it('the live sequence: the patient picks the 2nd offer, and the visit moves to it; no time they never read is written', async () => {
+    const r = await rig();
+    upsertScenario(r.db, ScenarioInput.parse(seeded('reschedule')));
+    const { p, visit } = withVisit(r);
+    let offered: { slot_id: string; label: string }[] = [];
+    r.deps.chatModel = scripted({
+      classify: { scenario_key: 'reschedule' },
+      loop: [
+        () => call('get_patient_overview', {}),
+        () => call('find_slots', { type: visit.type, from: visit.date }),
+        (req) => {
+          offered = optionsIn(req);
+          return say(`Hi ${p.first_name}, I can certainly help get that moved for you. Would any of these times work?\n\n${offered.map((o) => `- ${o.label}`).join('\n')}`);
+        },
+      ],
+    });
+    const id = writes(r, p.phone!, MOVE_ASK);
+    expect((await turn(r, id)).outcome).toBe('replied');
+    expect(row(r, id).identity).toBe('verified');
+    expect(offered.length).toBeGreaterThan(1);
+
+    // The live run's turn 2: the model moves the visit to the 2nd time, by the id it can read (a model with none passes
+    // the label it read), then searches again from today and moves the visit to the 2nd of that list, twice.
+    let again: { slot_id: string; label: string }[] = [];
+    const model = scripted({
+      classify: { scenario_key: null, confidence: 'low' },
+      loop: [
+        () => call('get_patient_overview', {}),
+        (req) => call('reschedule_visit', { appointment_id: visit.id, slot_id: onOffer(req)[1]?.slot_id ?? offered[1]!.label }),
+        () => call('find_slots', { type: visit.type }),
+        (req) => {
+          again = optionsIn(req);
+          return call('reschedule_visit', { appointment_id: visit.id, slot_id: again[1]!.slot_id });
+        },
+        () => call('reschedule_visit', { appointment_id: visit.id, slot_id: again[1]!.slot_id }),
+        () => say(`${NO_LONGER}\n\n${again.map((o) => `- ${o.label}`).join('\n')}`),
+      ],
+    });
+    r.deps.chatModel = model;
+    writes(r, p.phone!, PICK_2ND);
+    const t = await turn(r, id);
+    expect(t.steps.find((s) => s.kind === 'policy')?.detail).toMatchObject({ scenario_key: 'reschedule' });
+    expect(again[1]?.label, 'the second search lists another 2nd time').not.toBe(offered[1]!.label);
+
+    // The visit is at the 2nd time the patient read, and only there.
+    const picked = verifySlot(key(r), offered[1]!.slot_id, id, realNowMs())!;
+    expect(r.mocks.store.get<Appointment>('appointment', visit.id)).toMatchObject({ date: picked.date, start: picked.start, status: 'scheduled' });
+    expect(errorsOf(t, 'reschedule_visit')).toEqual(['ok', 'expired', 'expired']);
+    expect(lastTool(calls(model, 'loop')[4]!)).toEqual({ ok: false, error: 'expired', hint: NOT_OFFERED });
+    expect(listEvents(r.db, id).filter((e) => e.type === 'visit_booked').map((e) => e.detail)).toEqual([expect.objectContaining({ appointment_id: visit.id, rescheduled: true })]);
+  });
+
+  it('a slot id the patient never read is refused, and the model is told to offer again', async () => {
+    const r = await rig();
+    upsertScenario(r.db, ScenarioInput.parse(seeded('reschedule')));
+    const { p, visit } = withVisit(r);
+    const before = r.mocks.store.get<Appointment>('appointment', visit.id);
+    // Times are found and moved to in one turn: the patient read none of them.
+    const model = scripted({
+      classify: { scenario_key: 'reschedule' },
+      loop: [
+        () => call('find_slots', { type: visit.type, from: visit.date }),
+        (req) => call('reschedule_visit', { appointment_id: visit.id, slot_id: optionsIn(req)[0]!.slot_id }),
+        () => say('Let me find some times for you.'),
+      ],
+    });
+    r.deps.chatModel = model;
+    const id = writes(r, p.phone!, 'Can I move my cleaning?');
+    const t = await turn(r, id);
+    expect(errorsOf(t, 'reschedule_visit')).toEqual(['expired']);
+    expect(lastTool(calls(model, 'loop')[2]!)).toEqual({ ok: false, error: 'expired', hint: NOT_OFFERED });
+    expect(r.mocks.store.get<Appointment>('appointment', visit.id)).toEqual(before);
+    expect(listEvents(r.db, id).filter((e) => e.type === 'visit_booked')).toEqual([]);
+  });
+
+  it('after a booking fails in a turn, a second one is refused, even of an offered time', async () => {
+    const r = await rig();
+    const p = patient(r);
+    const other = patient(r, 1);
+    const { id, offered } = await offering(r, p.phone!, 'I need a cleaning', { scenario_key: 'book_visit' });
+    const model = scripted({
+      classify: { scenario_key: 'book_visit' },
+      loop: [
+        (req) => {
+          const first = onOffer(req)[0]?.slot_id ?? offered[0]!.slot_id;
+          // Someone else takes the first time before the booking: the write answers conflict.
+          const s = verifySlot(key(r), first, id, realNowMs())!;
+          r.mocks.store.put('appointment', 'taken_by_another', {
+            id: 'taken_by_another',
+            patient_id: other.id,
+            provider_id: s.provider_id,
+            operatory_id: s.operatory_id,
+            date: s.date,
+            start: s.start,
+            end: s.end,
+            type: 'prophy',
+            procedures: [],
+            status: 'scheduled',
+            booked_by: 'staff',
+            note: null,
+            created_at: '2026-11-10T16:00:00.000Z',
+            updated_at: '2026-11-10T16:00:00.000Z',
+          } satisfies Appointment);
+          return call('book_slot', { slot_id: first });
+        },
+        (req) => call('book_slot', { slot_id: onOffer(req)[1]?.slot_id ?? offered[1]!.slot_id }),
+        () => say('Sorry, that time was just taken. Shall I look for others?'),
+      ],
+    });
+    r.deps.chatModel = model;
+    writes(r, p.phone!, 'Please book it');
+    const t = await turn(r, id);
+    expect(errorsOf(t, 'book_slot')).toEqual(['conflict', 'expired']);
+    expect(lastTool(calls(model, 'loop')[2]!)).toEqual({ ok: false, error: 'expired', hint: NOT_OFFERED });
+    expect(r.mocks.store.list<Appointment>('appointment').filter((a) => a.patient_id === p.id && a.booked_by === 'assistant')).toEqual([]);
+  });
+
+  it('under the draft policy a time the patient never read is not proposed', async () => {
+    const r = await rig();
+    const p = patient(r);
+    const { id } = await offering(r, p.phone!, 'I need a cleaning', { scenario_key: 'book_visit' });
+    r.deps.chatModel = scripted({
+      classify: { scenario_key: 'move_visit' },
+      loop: [
+        () => call('find_slots', { type: 'prophy', from: addDays(TODAY, 7) }),
+        (req) => call('book_slot', { slot_id: optionsIn(req)[0]!.slot_id }),
+        () => say('Here are some more times for you.'),
+      ],
+    });
+    writes(r, p.phone!, 'Anything next week instead?');
+    const t = await turn(r, id);
+    expect(t.outcome).toBe('drafted');
+    expect(errorsOf(t, 'book_slot')).toEqual(['expired']);
+    expect(r.db.prepare('SELECT count(*) FROM draft_actions').pluck().get()).toBe(0);
   });
 });

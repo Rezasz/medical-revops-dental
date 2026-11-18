@@ -22,7 +22,7 @@ import { ACTIONS, actionsFor } from './catalog.js';
 import { identify, verifyIdentity } from './identity.js';
 import { runAction } from './run.js';
 import { signSlot, slotKey, slotLabel, verifySlot, type SignedSlot } from './slots.js';
-import { HINTS, NOT_BOOKABLE } from './texts.js';
+import { HINTS, NOT_BOOKABLE, NOT_OFFERED } from './texts.js';
 
 const TODAY = '2026-11-10'; // a Tuesday
 const TUESDAY_10 = Date.parse(`${TODAY}T10:00:00-07:00`);
@@ -534,6 +534,31 @@ describe('the action catalog', () => {
       expect(codeOf(stale), name).toBe('expired');
       expect(stale.ok ? '' : stale.hint, name).toBe(HINTS.expired);
     }
+  });
+
+  // FD-162 (LIVE-SIM's D2): an assistant turn passes the open offer the patient read; no other slot books or moves.
+  it('on an assistant turn only a slot in the open offer books or moves a visit, real or dry; any other is refused and writes nothing', async () => {
+    const r = await rig();
+    const { p, id, visit } = verified(r, { withVisit: true });
+    const [a, b] = await offers(r, id, visit!.type);
+    if (!a || !b) throw new Error('fewer than two offers');
+    const sa = slotOf(r, id, a.slot_id);
+    const sb = slotOf(r, id, b.slot_id);
+    const before = r.mocks.store.get<Appointment>('appointment', visit!.id);
+    const refused = { ok: false, error: 'expired', hint: NOT_OFFERED };
+    for (const dryRun of [true, false]) {
+      // b is this conversation's own token, live and free, but the patient read only a.
+      expect(answer(await run(r, id, 'reschedule_visit', { appointment_id: visit!.id, slot_id: b.slot_id }, { offered: [a.slot_id], dryRun })), `dry ${dryRun}`).toEqual(refused);
+      expect(answer(await run(r, id, 'book_slot', { slot_id: b.slot_id }, { offered: [a.slot_id], dryRun })), `dry ${dryRun}`).toEqual(refused);
+      // No open offer (none read, or a booking already failed in the turn): not even a.
+      expect(answer(await run(r, id, 'book_slot', { slot_id: a.slot_id }, { offered: [], dryRun })), `dry ${dryRun}`).toEqual(refused);
+    }
+    expect(r.mocks.store.get<Appointment>('appointment', visit!.id)).toEqual(before);
+    expect(liveAt(r, p.id, sa)).toEqual([]);
+    expect(liveAt(r, p.id, sb)).toEqual([]);
+    // The time the patient read moves the visit.
+    expect(codeOf(await run(r, id, 'reschedule_visit', { appointment_id: visit!.id, slot_id: a.slot_id }, { offered: [a.slot_id] }))).toBe('ok');
+    expect(r.mocks.store.get<Appointment>('appointment', visit!.id)).toMatchObject({ date: sa.date, start: sa.start, status: 'scheduled' });
   });
 
   it("reschedule, cancel and confirm touch only the linked patient's visits", async () => {
