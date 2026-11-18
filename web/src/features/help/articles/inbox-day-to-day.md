@@ -15,7 +15,7 @@ The [Inbox](/inbox) is where every conversation from every channel arrives: text
 
 ## Read and reply
 
-Open a conversation to read its timeline. The header shows the patient, the channel, team and assignee, a priority badge, **Show record** for the patient panel, **Resolve** and the "…" menu. Each message shows its time and a mark: **Sending…**, **Sent**, **Delivered**, **Read** or **Not delivered**. Grey chips mark events such as "Marked resolved" and "Conversation reopened". The composer has two tabs:
+Open a conversation to read its timeline. The header shows the patient, the channel, team and assignee, a priority badge, **Show record** for the patient panel, **Resolve** and the "…" menu. Each message shows its time and a mark: **Sending…**, **Sent**, **Delivered**, **Read**, **Not delivered** or **Not sent**. **Not sent** means the send checks held the message back. Grey chips mark events such as "Marked resolved" and "Conversation reopened". The composer has two tabs:
 
 - **Reply** sends a message to the patient. On email there is a **Subject** field. Ctrl or Cmd and Enter sends. A reply goes out through the same send checks as the assistant's.
 - **Private note** is for the team. "Write a private note — the patient never sees it."

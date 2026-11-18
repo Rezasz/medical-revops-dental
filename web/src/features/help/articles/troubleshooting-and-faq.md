@@ -36,7 +36,7 @@ The note beside it says why when the provider refused the text, for example when
 
 ### In the demo, a phone I texted from gets no answer.
 
-In demo mode the app texts and answers only the numbers on the demo list. Add the number in [Setup and settings](/help/setup-and-settings).
+In demo mode, while a real SMS provider or WhatsApp is on, the app texts and answers only the numbers on the demo list. Add the number in [Setup and settings](/help/setup-and-settings).
 
 ### I can't find Team, Schedule or Integrations.
 

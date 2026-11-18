@@ -23,7 +23,7 @@ For admins, a **Setup progress** card near the bottom shows how many checklist i
 
 Press **⌘K** (Ctrl+K on Windows) on any page, or press the search field, and type. Searching sends no question to the assistant.
 
-- With nothing typed, the box offers five questions to ask, such as **Summarize today** and **Who is waiting?**.
+- With nothing typed, the box offers five questions to ask, such as **Summarize today** and **Who is waiting?**, and lists the pages.
 - Once you type, the first row always reads **Ask AI: …** and sends your words to the assistant.
 - Below it come matches, grouped as **Patients**, **Conversations**, **Items**, **Workflows** and **Scenarios**, each with a short line of state, and then up to five **Pages**.
 - Use the arrow keys and Enter, or Esc to close.

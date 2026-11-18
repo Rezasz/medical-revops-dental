@@ -19,8 +19,8 @@ order: 6
 A demo install starts on **Mock SMS**, a stand-in that texts no real phone. To text real phones, add **Twilio SMS** or **Infobip SMS** instead, one SMS provider at a time:
 
 1. Turn **Mock SMS** off.
-2. Add the provider. For **Twilio SMS** fill in the **Account SID**, the **From number** and, if you use one, a **Messaging Service SID**, then set the **Auth Token**. For **Infobip SMS** fill in the **Base URL**, which is your account's own address starting https:// and ending .api.infobip.com, and the **From number**, then set the **API key** and the **Webhook secret**.
-3. Press **Test**. It only reads the account and sends nothing.
+2. Add the provider. For **Twilio SMS** fill in the **Account SID**, the **From number** and, if you use one, a **Messaging Service SID**, then set the **Auth Token**. For **Infobip SMS** fill in the **Base URL**, which is https://api.infobip.com or your account's own https://<id>.api.infobip.com, and the **From number**, then set the **API key** and the **Webhook secret**.
+3. Press **Test**. It reads the account or its logs and sends nothing.
 4. Turn **Enabled** on.
 5. For **Twilio**, in its console, point incoming messages at your app's address followed by /webhooks/twilio/sms. Ask whoever installed the app for the exact address.
 
@@ -33,7 +33,7 @@ For **Infobip**, make a webhook secret of at least 16 characters, a shorter one 
 
 Then, on the number, choose SMS › Inbound configuration › Apply subscription.
 
-To go back, turn the real provider off and **Mock SMS** on. In a demo install the app texts only numbers on the demo list: see [Setup and settings](/help/setup-and-settings).
+To go back, turn the real provider off and **Mock SMS** on. In a demo install, while a real SMS provider or WhatsApp is on, the app texts only numbers on the demo list: see [Setup and settings](/help/setup-and-settings).
 
 A text a carrier filters shows in the thread as **Not delivered**. US carriers filter texts from a long number that is not registered for 10DLC, or from a toll-free number that is not verified, so register the number before a real practice depends on it.
 

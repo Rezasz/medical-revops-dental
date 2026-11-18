@@ -21,6 +21,6 @@ The words this app uses, in alphabetical order.
 - **Operations item**: an inbox item that comes from the practice rather than a patient, such as a review to answer or a failed check.
 - **Promise**: how fast a team commits to answer. The time-left chips count down to it. See [Reply-time promises](/help/reply-time-promises).
 - **Scenario**: how the assistant handles one situation when a patient writes or calls. See [Write a scenario with the @action picker](/help/write-a-scenario).
-- **Send checks**: the final checks every outbound message passes: opt-outs, send windows, daily caps and the outbound guardrails. In demo mode they also hold a text to numbers on the demo list.
+- **Send checks**: the final checks every outbound message passes: opt-outs, send windows, daily caps and the outbound guardrails. In demo mode, while a real SMS provider or WhatsApp is on, they also hold a text to numbers on the demo list.
 - **Suite**: a named set of test cases, run together against the current setup. See [Prove it with a test suite](/help/test-suites).
 - **Workflow**: work the practice starts on a schedule or a trigger: outreach, exceptions or reports. See [The Workflows page](/help/workflows-overview).
