@@ -214,10 +214,9 @@ const HELD: readonly RegExp[] = [
 const HELD_DATED: readonly RegExp[] = [
   // "We have you on Nov 20", "I have you for the 20th", "we have you next Tuesday".
   /(?<!\b(?:can|could|shall|should|may|might|would|will|do|did|does) )\b(?:(?:i|we|they)(?:'ve got|'ve| have got| have| got)|(?:she|he)(?:'s got| has got| has)|has(?: got)?) you (?:all )?(?:(?:in|on|for) )?(?:(?:next|this(?: coming)?) (?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?\b|this (?:morning|afternoon|evening)\b|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.? \d|the \d|\d{1,2}\/\d)/u,
-  // "Le tenemos el martes a las 9", "le tenemos para el próximo martes", "le tenemos el (día) 20". Not "le tengo": that
-  // is how Spanish offers a time ("le tengo un espacio el martes"). "el" or "día" before a number, so "le tenemos 2
-  // espacios" is a count (REV-160d B3).
-  /\b(?:le|lo|la) tenemos (?:para )?(?:(?:el |este )?(?:proxim[oa] )?(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo|lun|mar|mie|jue|vie|sab|dom)\b|el (?:dia )?\d|dia \d|esta (?:manana|tarde|noche)\b|hoy\b|manana\b)/u,
+  // No Spanish line: "le tenemos el martes a las 9, ¿le sirve?" is how Spanish offers a time, and blocking it hands the
+  // thread off. A false Spanish booking is left to the visit-aware check (FD-160 fix 5; "le tengo/tenemos reservado"
+  // is a held line above).
 ];
 const ASKS_OR_OFFERS = /\?$| o | or /u;
 
