@@ -64,6 +64,12 @@ describe('the gate routes', () => {
     expect(bad.statusCode).toBe(400);
     expect(bad.body).not.toContain('5550199');
     expect(bad.json()).toEqual({ error: 'invalid_request', message: 'invalid: phone, label' });
+    // The settings card sends what was typed, so a mistyped US number must be refused here (REV-156-157 B2).
+    for (const phone of ['555 555 0123', '602 155 0123']) {
+      const typo = await call('POST', '/api/gate/demo-allowlist', owner, { phone, label: 'Typo' });
+      expect(typo.statusCode, phone).toBe(400);
+      expect(typo.body, phone).not.toContain('0123');
+    }
     expect((await call('GET', '/api/gate', memberCookie)).statusCode).toBe(403);
 
     const removed = await call('DELETE', '/api/gate/demo-allowlist/%2B16025550142', owner);
