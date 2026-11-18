@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { claimsCompletion, mentionsMedia, pickFromOptions } from './complete.js';
+import { claimsCompletion, mentionsMedia, pickFromOptions, shownOptions } from './complete.js';
 
 const EN = [
   { slot_id: 's1', label: 'Tue, Nov 17 at 9:00 AM with Dr. Vale' },
@@ -192,5 +192,52 @@ describe('completion checks', () => {
     for (const text of ['Would you like me to book Tuesday at 9:00 AM?\u{F8FF}', '\u{F8FF}¿Quiere que le reserve el martes?']) {
       expect.soft(claimsCompletion(text), JSON.stringify(text)).toBe(false);
     }
+  });
+});
+
+// FD-162: what the patient read of an offer is what the practice's latest message carries.
+describe('shownOptions', () => {
+  const ids = (shown: string, options = EN): string[] => shownOptions(options, shown).map((o) => o.slot_id);
+
+  it('keeps the options the message carries, in the order it lists them', () => {
+    expect(ids(`Would any of these times work?\n\n- ${EN[2]!.label}\n- ${EN[0]!.label}\n- ${EN[1]!.label}`)).toEqual(['s3', 's1', 's2']);
+    expect(ids(`I have ${EN[0]!.label} or ${EN[1]!.label}.`)).toEqual(['s1', 's2']);
+    // An option's own time, once, counts as it does for the order a pick follows (FD-135).
+    expect(ids('I have 10:00 AM on Thursday, or Tuesday at 2:30 PM.')).toEqual(['s3', 's2']);
+    expect(ids(`Tengo ${ES[1]!.label}.`, ES)).toEqual(['e2']);
+  });
+
+  // FD-162 fix 1 (review B1, failure 2): a time match counts only outside every other option's whole label, with the
+  // option's own day in the same sentence.
+  it('an option the reply left out is not read through a listed option that shares its time', () => {
+    const o = [
+      { slot_id: 'a', label: 'Tue, Dec 8 at 2:30 PM with Dr. Vale' },
+      { slot_id: 'b', label: 'Wed, Dec 9 at 2:30 PM with Dr. Vale' },
+      { slot_id: 'c', label: 'Thu, Dec 10 at 1:00 PM with Dr. Vale' },
+    ];
+    expect(shownOptions(o, `Would any of these work?\n- ${o[0]!.label}\n- ${o[2]!.label}`).map((x) => x.slot_id)).toEqual(['a', 'c']);
+    expect(shownOptions(o.slice(1), 'We could also do Friday at 2:30 PM if that helps.').map((x) => x.slot_id)).toEqual([]);
+    // Two options at one clock time on different days: only the one whose day the sentence names.
+    expect(shownOptions(o.slice(0, 2), 'Wednesday at 2:30 PM is open.').map((x) => x.slot_id)).toEqual(['b']);
+    expect(shownOptions(o.slice(0, 2), 'Dec 8 at 2:30 PM is open. Shall I book it?').map((x) => x.slot_id)).toEqual(['a']);
+    // The day in another sentence does not count.
+    expect(shownOptions(o.slice(0, 2), 'Wednesday is busy. 2:30 PM is open.').map((x) => x.slot_id)).toEqual([]);
+  });
+
+  it('a time that ends its sentence ("PM.", "p. m.") does not take the next sentence\'s day', () => {
+    const thu = [{ slot_id: 'c', label: 'Thu, Dec 10 at 2:30 PM with Dr. Vale' }];
+    expect(shownOptions(thu, 'Tuesday I have 2:30 PM. Thursday I only have 1:00 PM.').map((x) => x.slot_id)).toEqual([]);
+    const jue = [{ slot_id: 'j', label: 'jue 10 dic a las 2:30 p. m. con Dr. Vale' }];
+    expect(shownOptions(jue, 'Tengo las 2:30 p. m. El jueves está lleno.').map((x) => x.slot_id)).toEqual([]);
+    // "a. m." and "p. m." inside a sentence still run on.
+    expect(shownOptions(jue, 'El jueves tengo las 2:30 p. m. con gusto.').map((x) => x.slot_id)).toEqual(['j']);
+  });
+
+  it('drops an option the message does not carry, or carries only by a time it says twice', () => {
+    expect(ids('Hi, how can we help?')).toEqual([]);
+    expect(ids('')).toEqual([]);
+    expect(ids('9:00 AM on Tuesday, or 9:00 AM on Friday?')).toEqual([]);
+    // "1:00 PM" is not inside "11:00 PM".
+    expect(ids('Is 11:00 PM ok?', [{ slot_id: 'x', label: 'Tue, Nov 17 at 1:00 PM with Dr. Vale' }])).toEqual([]);
   });
 });

@@ -1,6 +1,7 @@
 import type { LightMyRequestResponse } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import { authCookie, buildTestApp, captureLogger, fakeChatModel, seedAgent, testEnv, type CapturedLog, type FakeChatModel, type TestApp } from '../../test/helpers.js';
+import { NOT_OFFERED } from '../actions/texts.js';
 import { createAssistantEngine, type AssistantEngine, type TurnSubject } from '../assistant/engine.js';
 import { fixedMessage } from '../assistant/guardrails/messages.js';
 import { ScenarioInput, upsertScenario } from '../assistant/scenarios.js';
@@ -260,19 +261,24 @@ describe('playground routes', () => {
     expect([refused.statusCode, refused.json()]).toEqual([409, { error: 'no_address' }]);
   });
 
-  it('a booking conversation runs dry: the reply confirms the time, and no appointment, message, event, draft, conversation or assistant turn is written outside the playground', async () => {
+  // FD-162: the dry run holds the rule a real turn does: a time this turn found, which the patient never read, is not booked.
+  it('a booking conversation runs dry: a time found in the same turn is never booked, the reply offers it, and no appointment, message, event, draft, conversation or assistant turn is written outside the playground', async () => {
     const r = await rig();
     const p = patient(r);
     const s = await start(r, { channel: 'sms', patient_id: p.id });
     let label = '';
+    let refusal: unknown = null;
     r.t.deps.chatModel = scripted({
       classify: { scenario_key: 'book_visit' },
       loop: [
         () => call('find_slots', { type: 'prophy' }),
-        (req) => call('book_slot', { slot_id: optionsIn(req)[0]?.slot_id ?? 'none' }),
         (req) => {
-          label = String((lastTool(req).value?.booked as { label?: string } | undefined)?.label ?? '');
-          return say(`You're booked for ${label}.`);
+          label = optionsIn(req)[0]?.label ?? '';
+          return call('book_slot', { slot_id: optionsIn(req)[0]?.slot_id ?? 'none' });
+        },
+        (req) => {
+          refusal = lastTool(req);
+          return say(`I can offer ${label}. Does that work?`);
         },
       ],
     });
@@ -282,17 +288,18 @@ describe('playground routes', () => {
 
     expect(counts(r)).toEqual(before);
     expect(playgroundCounts(r)).toEqual({ ...pgBefore, playground_messages: pgBefore.playground_messages! + 2, playground_turns: pgBefore.playground_turns! + 1 });
-    // find_slots signed its options with the negative id, and the dry book_slot took one (FD-30's fix 1).
+    // find_slots signed its options with the negative id; the dry book_slot of one was refused as not offered.
     const acts = actionsOf(turn);
     expect(acts.map((a) => [a.name, a.dry_run, (a.result as { ok: boolean }).ok])).toEqual([
       ['find_slots', true, true],
-      ['book_slot', true, true],
+      ['book_slot', true, false],
     ]);
+    expect(refusal).toEqual({ ok: false, error: 'expired', hint: NOT_OFFERED });
     expect(label).not.toBe('');
     expect(turn.outcome).toBe('replied');
     expect(messages.map((m) => [m.direction, m.body, m.turn_id])).toEqual([
       ['in', 'Can I book a cleaning?', turn.id],
-      ['out', `${GREETING}\n\nYou're booked for ${label}.`, turn.id],
+      ['out', `${GREETING}\n\nI can offer ${label}. Does that work?`, turn.id],
     ]);
   });
 

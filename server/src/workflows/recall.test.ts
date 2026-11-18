@@ -193,7 +193,6 @@ function moveTo(db: Db, ms: number): void {
 const minutes = (n: number): void => void (clockMs += n * 60_000);
 
 const tick = (r: Rig) => r.deps.scheduler.tick();
-const escapeRe = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** The patient's text arrives, recorded as the inbound chain records it; `handlers` run on it (none: just recorded). */
 async function patientWrites(r: Rig, from: string, body: string, handlers: Parameters<typeof handleInbound>[2] = []): Promise<number> {
@@ -287,13 +286,15 @@ describe('the Recall workflow on the mocks', () => {
     const p = onlyMember(r.db, 'en');
     let first: Offer | undefined;
     r.deps.chatModel = scripted({
+      // FD-162: the turn offers the times; the patient's pick of the first books it, in code, on the next.
       loop: [
         () => call('find_slots', { type: 'prophy' }),
         (req) => {
-          first = optionsIn(req)[0];
-          return call('book_slot', { slot_id: first?.slot_id });
+          const offered = optionsIn(req);
+          first = offered[0];
+          return say(`I have ${offered.map((o) => o.label).join(' or ')}. Which works for you?`);
         },
-        () => say(`You're booked for ${first?.label}.`),
+        () => say('Great, see you then!'),
       ],
     });
 
@@ -316,6 +317,14 @@ describe('the Recall workflow on the mocks', () => {
     // The classifier did not place the reply: the workflow's hint named the scenario and the via.
     expect(turn.steps.find((s) => s.kind === 'classified')?.detail).toMatchObject({ scenario_key: null, hint: 'workflow' });
     expect(turn.steps.find((s) => s.kind === 'policy')?.detail).toEqual({ policy: 'auto', scenario_key: 'recall_reply', via: 'wf:recall' });
+    expect(listEvents(r.db, conversation).filter((e) => e.type === 'visit_booked')).toEqual([]);
+    // The pick of the first offered time books it; the offer's turn named the scenario and the via.
+    // A minute on, so the pick is newer than the offer that reached them: a reply, not proactive contact.
+    minutes(1);
+    await patientWrites(r, p.phone, 'The first one works');
+    const picked = await r.engine.runTurn(conversation, { signal: new AbortController().signal });
+    expect(picked.outcome).toBe('replied');
+    expect(picked.steps.find((s) => s.kind === 'policy')?.detail).toEqual({ policy: 'auto', scenario_key: 'recall_reply', via: 'wf:recall' });
 
     // One booking, by the assistant, carrying wf:recall.
     const booked = listEvents(r.db, conversation).filter((e) => e.type === 'visit_booked');
@@ -327,8 +336,7 @@ describe('the Recall workflow on the mocks', () => {
     const offered = verifySlot(slotKey(KEY), first?.slot_id as string, conversation, realNowMs()) as SignedSlot;
     expect(offered.type).toBe('prophy');
     expect(dentrixAppointment(r, appointmentId)).toMatchObject({ patient_id: p.id, type: 'prophy', date: offered.date, start: offered.start, booked_by: 'assistant' });
-    // The assistant's first answer on the thread opens with its greeting; the confirmation follows it.
-    expect(sentTo(r, p.phone).at(-1)).toMatch(new RegExp(`${escapeRe(`You're booked for ${first?.label}.`)}$`));
+    expect(sentTo(r, p.phone).at(-1)).toBe(`You're booked for ${first?.label}.`);
 
     // The booking refreshed this patient in the mirror: the next tick credits the goal to the run that exited replied.
     minutes(1);
@@ -347,13 +355,15 @@ describe('the Recall workflow on the mocks', () => {
     let first: Offer | undefined;
     r.deps.chatModel = scripted({
       language: 'es',
+      // FD-162: the turn offers the times; the patient's pick of the first books it, in code, on the next.
       loop: [
         () => call('find_slots', { type: 'prophy' }),
         (req) => {
-          first = optionsIn(req)[0];
-          return call('book_slot', { slot_id: first?.slot_id });
+          const offered = optionsIn(req);
+          first = offered[0];
+          return say(`Tengo ${offered.map((o) => o.label).join(' o ')}. ¿Cuál le queda mejor?`);
         },
-        () => say(`Listo, su cita es ${first?.label}.`),
+        () => say('¡Perfecto, nos vemos!'),
       ],
     });
 
@@ -373,13 +383,17 @@ describe('the Recall workflow on the mocks', () => {
     // The model was told to answer in Spanish, and the slots it read out are labelled in Spanish.
     const loopSystem = (r.deps.chatModel as FakeChatModel).requests.find((q) => kindOf(q) === 'loop')?.messages[0]?.content ?? '';
     expect(loopSystem).toContain('Answer in Spanish.');
-    expect(first?.label).toMatch(/^(lun|mar|mié|jue|vie|sáb|dom) \d{1,2} \S+ a las /i);
+    expect(first?.label).toMatch(/^(lun|mar|mié|jue|vie|sáb|dom) \d{1,2} \S+ a las? /i);
+    // A minute on, so the pick is newer than the offer that reached them: a reply, not proactive contact.
+    minutes(1);
+    await patientWrites(r, p.phone, 'La primera, por favor');
+    expect((await r.engine.runTurn(conversation, { signal: new AbortController().signal })).outcome).toBe('replied');
 
     const booked = listEvents(r.db, conversation).filter((e) => e.type === 'visit_booked');
     expect(booked.map((e) => (e.detail as { via: string }).via)).toEqual(['wf:recall']);
     const appointmentId = (booked[0]?.detail as { appointment_id: string }).appointment_id;
     expect(dentrixAppointment(r, appointmentId)).toMatchObject({ patient_id: p.id, type: 'prophy', booked_by: 'assistant' });
-    expect(sentTo(r, p.phone).at(-1)).toMatch(new RegExp(`${escapeRe(`Listo, su cita es ${first?.label}.`)}$`));
+    expect(sentTo(r, p.phone).at(-1)).toBe(`Su cita quedó para ${first?.label}.`);
   });
 
   it('STOP exits the run opted_out and nothing more is sent to that number', async () => {

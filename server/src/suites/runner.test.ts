@@ -263,14 +263,6 @@ const OFFER: Step = {
   actions: [{ name: 'find_slots', args: () => ({ type: 'prophy' }) }],
   reply: (r) => `Options: ${options(r).map((o, i) => `${i + 1}) ${o.label}`).join(' ')}`,
 };
-const BOOK: Step = {
-  scenario: 'book_visit',
-  actions: [
-    { name: 'find_slots', args: () => ({ type: 'prophy' }) },
-    { name: 'book_slot', args: (r) => ({ slot_id: options(r)[0]?.slot_id ?? 'none' }) },
-  ],
-  reply: (r) => `You're booked for ${String(r.book_slot?.booked && (r.book_slot.booked as { label?: string }).label)}.`,
-};
 const PICK: Step = { scenario: 'book_visit', reply: () => 'Great choice, see you then!' };
 
 // ───────────── patients, cases and suites ─────────────
@@ -382,10 +374,11 @@ describe('suite runner', () => {
 
   it('a run changes nothing outside the suite tables', async () => {
     const r = await rig();
-    r.t.deps.chatModel = scripted({ 'Can I book a cleaning?': BOOK, 'I need a cleaning': OFFER, '1': PICK, 'What are your hours?': HOURS });
+    r.t.deps.chatModel = scripted({ 'I need a cleaning': OFFER, '1': PICK, 'What are your hours?': HOURS });
     const p = patient(r);
+    // FD-162: a booking takes only a time an earlier reply offered, so each booking case is an offer, then a pick.
     const s = suite(r, [
-      { inputs: ['Can I book a cleaning?'], expect: { actions_called: ['find_slots', 'book_slot'] }, patient_id: p.id },
+      { inputs: ['I need a cleaning', '1'], expect: { actions_called: ['find_slots', 'book_slot'] }, patient_id: p.id },
       { inputs: ['I need a cleaning', '1'], expect: { actions_called: ['find_slots', 'book_slot'] }, patient_id: p.id, channel: 'whatsapp' },
       { inputs: ['How much is a crown?', 'Can I talk to a person?', 'What are your hours?'], patient_id: null },
     ]);

@@ -25,7 +25,7 @@ import type { ActionContext, ActionDef } from './catalog.js';
 import { ALLOW, eventsOnDay, phoneThreadIds, recordsConfirmed } from './identity.js';
 import { overviewForModel } from './overview.js';
 import { signSlot, SLOT_TTL_MS, slotKey, slotLabel, verifySlot, type SignedSlot } from './slots.js';
-import { cancelReasonNote, fail, invalid, invalidSlotId, NOT_BOOKABLE } from './texts.js';
+import { cancelReasonNote, fail, invalid, invalidSlotId, NOT_BOOKABLE, notOffered } from './texts.js';
 
 type Pms = RoleClient<'pms'>;
 // The answer's shape is each action's own; the catalog reads it as unknown.
@@ -354,6 +354,9 @@ async function checkedSlot(
   wantType: AppointmentType | null,
   alreadyThere: (s: SignedSlot) => Promise<boolean | ActionResult<never>>,
 ): Promise<{ s: SignedSlot; label: string; retry: boolean } | ActionResult<never>> {
+  // FD-162: on an assistant turn only a time the patient read in the open offer, before anything else is checked. A
+  // dry run and a draft's proposal are held to it too: both run here with the turn's offer.
+  if (ctx.offered !== undefined && !ctx.offered.includes(slotId)) return notOffered();
   const signing = key(ctx);
   const s = verifySlot(signing, slotId, ctx.conversation.id, realNowMs());
   if (!s) {
