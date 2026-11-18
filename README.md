@@ -272,8 +272,9 @@ A real voice provider or ads platform is one `PROVIDERS` line plus an adapter.
    (HTTP POST). Each sent text asks Twilio to post its status to `https://<PUBLIC_HOST>/webhooks/twilio/sms/status`, so
    nothing is set for that. The signature is checked over `PUBLIC_URL` and the path, so the URL on the number must
    start with `PUBLIC_URL` exactly.
-3. Put each demo phone on the demo allowlist (`POST /api/gate/demo-allowlist` as an admin, `{ "phone": "+1…", "label":
-   "…" }`). In fictional mode no other number is texted, and texts from other numbers are dropped.
+3. Put each demo phone on the demo allowlist: **Settings › Demo phone numbers** (admins, demo installs), one number per
+   line with an optional label after it; US numbers need no +1. In fictional mode no other number is texted, and texts
+   from other numbers are dropped. A Reset demo keeps the list, so clear it after a demo.
 - US carriers filter texts from a long code that is not **10DLC-registered**, or a toll-free number that is not
   **toll-free-verified**: such a text shows in the thread as "Not delivered", and the log line `webhook handled` carries
   `twilio_code: 30034` (or 30032 for toll-free).
@@ -334,6 +335,10 @@ and `curl 127.0.0.1:4100/health`.
 - The demo deployment runs on `medrev.qualibot.pro` (the staff app) and `site.medrev.qualibot.pro` (the website),
   with Let's Encrypt certificates. Push notifications are built but not yet tried on a phone against it.
 - Every outside system is mocked: Dentrix, SMS, email, voice, reviews, social, ads, eligibility, payers and referrals.
+- The app seals each mock channel's webhook signing secret at its first boot. If `MOCK_SMS_WEBHOOK_SECRET` (or the
+  email or voice one) later changes in the deployment's environment, the mocks' signed texts are refused as
+  `invalid_signature` and Play the night silently gets no replies. Replace the secret in **Integrations › Channels** with
+  the environment's value (this happened on the live install after the domain move, and was restored on 2026-11-18).
   A real one is an adapter and a connector, written when a real practice installs. SMS can also be real, through
   Twilio or Infobip (see Deploy), on the demo allowlist only.
 - WhatsApp has no BAA, so it stays on the demo allowlist.

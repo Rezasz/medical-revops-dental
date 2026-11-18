@@ -1,11 +1,11 @@
 ---
 status: active
-phase: Live demo · real SMS (Twilio, Infobip), demo numbers, demo fixes, help guide (FD-154 to FD-159)
-next: the user's call on LIVE-SIM's D1-D5 (booking demo defects); Infobip after the top-up
+phase: Live demo · LIVE-SIM defect fixes (FD-160 to FD-164)
+next: FD-160 to FD-164 (LIVE-SIM's defects), then reviews, gate, push, deploy, live re-check
 tests: server 3335 | 3 todo · flows 20 · web 1069 (integ/demo 6974b49, 2026-11-18 06:38)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-18 16:59 +04
+updated: 2026-11-18 18:23 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -23,14 +23,15 @@ file's history: `docs/handoff-archive.md`.
 Prima's live app. Push to `origin` and deploy only on the user's go.**
 
 ## Current state
-- **In flight (2026-11-18 06:48):** nothing running. FD-154 to FD-159 are reviewed and on main at `6974b49` (main
-  fast-forwarded to `integ/demo`; full gate 06:31-06:38: server 3335 + 3 todo, web 1069, flows 20). Next: 1. push
-  origin (the user's "Update github after the current tasks"), listing the files first; 2. deploy to Dokploy2 and
-  check the live version; 3. make a staff-admin login for the user's demo; 4. the live web-UI simulation (the user's
-  "simulate the demo using web ui and test everything"): workflow demo, SMS booking and move with the real model
-  through signed webhooks, the demo tools, a sweep of the main screens, then Reset demo; 5. after the user's Infobip
-  top-up: the credentials into the live store, the portal steps, a real text each way, fixtures captured; 6. HANDOFF
-  is 62 KB, over its 25 KB bound: archive the closed decisions to `docs/handoff-archive.md`.
+- **In flight (2026-11-18 18:23):** from main `814793c`, common rules `.agents/FIX-LIVE/common.md`, each in
+  `.claude/worktrees/fd-N` on `task/fd-N`: FD-161 D3 (implementing; report to `.agents/FD-161/report.md`), FD-162 D2
+  (implementing; `.agents/FD-162/report.md`), the FD-160 review (`.agents/FD-160/review.md`). Done: FD-160
+  (`f5927ed`, `883a9b4`, awaiting review), FD-164 (`0402ab8`), FD-163 (no code; live mock webhook secrets restored).
+  Next: 1. on each report, save it with `$SP/save-report.py`; review FD-161 and FD-162 (gp · opus · high); 2. fix
+  rounds as needed; 3. merge 160-162 and 164 into `integ/fix-live` (FD-160's `claims_action: false` in other
+  branches' scripted outbound answers); 4. full gate under the lock; 5. push origin (list the files), deploy, check
+  the bundle; 6. re-run LIVE-SIM's failed steps live, Play the night included. If the session restarted, the agents
+  above are dead: keep finished reports, judge partial diffs, re-dispatch.
 - Every task of the plan is merged; FD-89, the final whole-branch security review, was last (`52ecc0f`, approved with
   no blocker open, full gate 113). M7 is finished. Main is pushed to `origin` through FD-89's squash and this file's
   fold (2026-11-14, on the user's "Allow and then push").
@@ -93,17 +94,6 @@ holds its review history and gate).
    registration for SMS before any real patient; FD-89's before-real-patients list and the open follow-ups below.
 
 ## Needs you
-- [ ] 2026-11-18 · LIVE-SIM's D1-D5 in the booking demo: fix now before the demo (recommended: D1, D3, D2, then D4), and the demo time
-- [x] 2026-11-18 · The harness denied creating staff-admin logins on the live site with the owner login. Create them yourself in Team (or allow the step), so the demo and the live simulation can sign in as admins (recommendation: allow it, with invented names and 555 numbers)
-- [x] 2026-11-14 · Deploy main to the live demo (recommendation: yes). The demo runs `8b1b2d2` from 01:48; main has
-  FD-80 to FD-89 since, and FD-87's weekend-start history fix. Auto-deploy is off, so a push alone deploys nothing.
-- [x] 2026-11-14 · After M7: one batch of the reviews' minors (FD-89's m1-m23, the 390 px tap targets, the slow test
-  titles, the dead `Agent.last_assigned_at`), or stop at M7 and leave them listed (recommendation: one batch,
-  test-only and small fixes, under one review).
-- [x] 2026-11-14 · A real domain for the app (recommendation: when you want one; nothing blocks the demo). The
-  deployment runs on temporary traefik.me hosts with a self-signed certificate; a real domain adds a trusted
-  certificate, the service worker, the installable app and push, and lets IndexNow go out. Give two names (the staff
-  app and the site, normally `site.` under it) and the DNS access.
 - [ ] 2026-11-14 · FD-82's help articles: the setup-guide PDF the plan names is on your Mac, not on the build server,
   so they are written from the app's screens. To have them follow it, copy it to `.agents/FD-82/guide.pdf`
   (recommendation: no action; the articles stand as they are)
@@ -140,6 +130,12 @@ holds its review history and gate).
   (`.agents/consultant/consult-10.md`).
 
 ## Follow-ups
+- FD-163: a stored mock webhook secret that drifts from the env makes Play the night silently get 0 replies. Proposed
+  (behaviour change, needs agreement): the night names unreached replies when its waits time out, or a Mock SMS Test
+  that has the mocks send a signed ping. Also: one local Reset failed at its history step right after a boot's
+  history ended (not investigated).
+- FD-164: Assistant setup has no field for the Spanish greetings (`greetings_es`); only the seed and the code default
+  supply them. A patient whose preferred language is Spanish but who writes in English gets the English greeting.
 - `tests/smoke/boot.test.ts` "a night left running is interrupted at boot" failed once under load (server exited 1
   before listening; stderr not captured), passed alone and on rerun. Capture the child's stderr in the test so the
   next flake names its cause.
@@ -353,298 +349,43 @@ The open ones. Closed items are in `docs/handoff-archive.md`, whose "Open in thi
 | FD-157 | Demo blockers: workflows dead after Reset demo; the claim guard after registration | fix | 2026-11-18 03:15 | |
 | FD-158 | The Help Centre guide merged into the in-app help | done | 2026-11-18 03:47 | |
 | FD-159 | A search that found no time answers and hands off instead of failing the turn (side session) | done | 2026-11-18 05:39 | 2026-11-18 05:39 |
+| FD-160 | D1: false booking claims pass the guard | review | 2026-11-18 17:36 | |
+| FD-161 | D3: a follow-up drops out of its scenario | active | 2026-11-18 17:36 | |
+| FD-162 | D2: reschedule to an unoffered time | active | 2026-11-18 17:36 | |
+| FD-163 | D4: no fictional replies in Play the night on live | done | 2026-11-18 17:36 | |
+| FD-164 | D5: Spanish texters get the English intro | done | 2026-11-18 17:36 | |
 
 ## Last commit
-`6974b49` merge task/fd-157 fix 3: main fast-forwarded to `integ/demo` (FD-154 Twilio SMS, FD-155 Infobip SMS, FD-156 the demo numbers screen, FD-157 the demo blockers, FD-158 the help guide, FD-159 no-time answers; full gate green). Before it: `1b23d2f`.
-The Tasks table and the decisions log carry over; closed material is in `docs/handoff-archive.md`.
+`814793c` docs(handoff): record the live simulation and its booking demo defects (code at `6974b49`; live runs
+`4fc3bf2`, same code). This docs commit follows it. The Tasks table and the decisions log carry over; closed material
+is in `docs/handoff-archive.md` (archived again 2026-11-18).
 
 ## Decisions
-- Older decisions: `docs/handoff-archive.md` (moved 2026-11-14 12:53).
-- 2026-11-14 08:17 · PM consult 65: FD-84's review briefed (reviewer · sonnet · high from 08:06; no review merge, no
-  rig; verbose scoped calls for per-test durations; plants p1 a capped survey pushed to a later day, p2 a 73 h answer
-  window, p3 held out); the history's /emergency|complaint/ accepted; the live survey after an uncarded emergency or
-  complaint scenario goes to FD-89 with a red test; FD-80 Part 3 may stack on FD-84's approved tip; FD-87 Part 1 at
-  FD-84's approval, or at a CHANGES REQUIRED that touches none of its files (the orchestrator accepted that reading,
-  08:18), and before FD-80 Part 3; plan rows 1-2.
-- 2026-11-14 08:40 · PM consult 66: FD-105's review briefed (reviewer · sonnet · high from 08:37; no review merge, no
-  rig; plants p1 same_model removed, p2 the second run's state check dropped, p3 held out: the runner's fingerprint
-  without the run's model); 056 confirmed free; Part 1's three choices and Part 2's seams 1-3 and 5 accepted, seam 4
-  checked by reading; FD-42's m2-m4 found closed, consult 43's suite-replay item to FD-89 (plan row 1); the audit
-  lists keep both lines at the later of FD-84's and FD-105's squashes.
-- 2026-11-14 08:42 · Orchestrator: consult 66's ruling 7 ("if the harness also denies the plant, you run it by hand")
-  is overruled. A command the permission classifier denied an agent is never run by the orchestrator in its place; if
-  FD-82's reviewer is denied the `dangerouslySetInnerHTML` plant too, it goes to the user (Needs you).
-- 2026-11-14 09:14 · PM consult 67: FD-81's review briefed (reviewer · sonnet · high, fresh; no review merge: main
-  db967c0, FD-84's squash, merges clean; no rig, 5 shots; plants p1 an optional item counted, p2 a throw read as
-  done, p3 held out: forChannel named in checklist.ts, caught by the gate scan); Part 2's seams 1, 2, 4 and 5
-  accepted, seam 3 checked; the sticky card's overlap to FD-86 and the card's DOM test to FD-89; FD-84's and FD-105's
-  m1-m3 to FD-89 (plan rows 1-3); FD-82 Part 2 stacks on FD-81's approved tip.
-- 2026-11-14 10:40 · PM consult 68: FD-80's review briefed (reviewer · sonnet · high, fresh, running from 10:36;
-  3a28cd5 against main cc2f756, no further merge; no rig, no flows, 6 shots; plants p1 previous without the
-  data-start check, p2 Sparkline's flat series, p3 held out: the KPIs run one after another, caught by the hang
-  window); seam 2 (hero three outside the groups) accepted; seam 7 (ellipse dot) to FD-86; seam 8 (the funnel's "29
-  days") to a fix round or FD-89, with three demo minors (plan rows 1-2); the plants run at 39 of 67.
-- 2026-11-14 11:55 · PM consult 69: FD-85 review brief (ac5dff6 vs 7535c56, no rig, 10 shots; p3 held out, the loop
-  on nowMs(), expected missed → test-only). FD-82 std; review brief (4700936 vs 671e6ec; p3 the scan's first red; B1:
-  //host has no test → test-only at close); FD-82 carries reports.md KPIs (fix round, else close). FD-87 Part 4
-  starts now on FD-85's ac5dff6; an FD-85 fix round touching App.tsx, settings/index.tsx or PhoneSettings.tsx waits
-  for it. /help phone lines: the first merge that joins FD-82 and FD-85 adds them.
-- 2026-11-14 12:04 · PM consult 70 (FD-87 Part 3's questions; `part4-additions.md`): consult 69's rulings kept, and
-  the `visibility_sync` re-insert moved directly under the clear (`14dfe1d`); `limits.days`, so the whole-reset test
-  runs a 28-day history (91 in production, shown by the rig); `DEMO_HISTORY=off` with a bare POST confirmed
-  (`history_failed`, the rest done), and the dialog always sends `history`; Part 4's growth-count check defined, with
-  the syncs only if lower; plan rows 1-3; FD-86 in parts, its Part 1 at FD-82's squash (consult 71 writes the brief).
-- 2026-11-14 12:52 · PM consult 71 (FD-86's and FD-88's briefs, the plants gate): FD-86 in three parts, Part 1 beside
-  FD-87 behind a guard on its files (ruling 71.1: FD-87's CSS in stylesheets of its own); FD-88 in two, Part 1 now
-  and Part 2 stacked on FD-86's approved tip; the M5/M6 plants gate NOT GREEN at a1fda8f by one test gap, closing at
-  a third top-up after FD-149 (seven renewals, plants.test.ts widened, the consent ready test) and FD-148's squash;
-  FD-89 in two parts, Part A at FD-87's squash; FD-86's rig waits out the weekend history defect; plan rows 1-14.
-- 2026-11-14 13:20 · PM consult 72 (FD-87's review brief, `.agents/FD-87/review-brief.md`): Part 4b's fix is
-  `content.ts` L167, ranking only weeks that hold a weekday (the guards alone dropped a ranked post), and no other
-  history planner has the pattern; the review (sonnet · high, 3 plants, p3 held out) runs on `3ae3624`; parts of the
-  plan's FD-87 Web rules were never built (Generate, the demo time line, the danger button, the dialog's two lists,
-  the step list), so one fix round is certain, with consult 70's ready test; the built copy is accepted; plan rows
-  1-7.
-- 2026-11-14 13:41 · PM consult 73 (FD-88's review): reviewer · sonnet · high on 289f3c7 against 2dcb73e, no review
-  merge; APPROVED 13:36, no B, plants 3 of 3 (P3, the database-name red the harness denied Part 1, now watched); D1
-  (compose requires SITE_HOST) and D2 (MOCKS_PUBLIC_URL's default) ride in Part 2 via part2-additions.md, still with
-  no second review; D3 traefik.me stays; m1-m2 to FD-89; 2a the Prima hard-rule line stays, plus 'never change the
-  git remotes'; 2b env.ts L80's stale note in Part 2; FD-89's brief moves up to FD-87's verdict; plan rows 1-6.
-- 2026-11-14 13:45 · The M5/M6 plants gate is GREEN (PM consult 71's 5a): the third top-up caught 82 of 82 at END3
-  9424b9d, 0 missed, 0 broken, 0 stale, with the consent plant's red watched; its one new plant
-  (rr-spoken-stop-keeps-old-time) was missed and landed with its ready test as 9418fad, test-only.
-- 2026-11-14 14:21 · PM consult 74 (FD-89's brief, on track): FD-89 in two parts, review stages gp · opus · max,
-  rounds opus high, at most 2. Part A on df39f65 (FD-87's squash) since 14:10: items 1-5 and 8-15, C1-C7, probes Q1
-  (no secret read back) and Q2 (survey after a placed emergency, an expected B), plants P1-P4. Last part at FD-88's
-  squash: items 6, 7, 16, P5, A0..A1. Follow-ups judged in FD-89/followups.md. Top-up 4 moved to FD-87's squash;
-  FD-88 Part 2 to FD-86 Part 3's hand-back; early re-review 1; plan rows 1-3; M7 about 20:15-00:15, unbounded.
-- 2026-11-14 15:14 · PM consult 75 (FD-86 review brief, FD-88 Part 2): FD-86 review is reviewer · sonnet · high,
-  fresh, at Part 3 hand-back, base 02f7ff9, tip filled at dispatch. No rig: it re-runs the pixel compare and --list,
-  recounts the table, opens at most 24 shots. Plants: p1 the named drawer plant, p2 Escape focus and p3 (held out)
-  the stored theme choice, the two code-that-holds titles; the named svg-part plant stands on its 12:24 red record.
-  FD-88 Part 2 dispatches beside it, no consult, file-disjoint. Plan rows 1-2. M7 about 19:00-22:30, unbounded.
-- 2026-11-14 16:27 · The orchestrator: FD-88's `handoff-final.md` (decision 10) is folded into HANDOFF at M7's close
-  (FD-89's squash), not at FD-88's: FD-89 is in flight, and the resume note and the Tasks table must stay live until
-  then (the global rules keep the front matter and the Tasks table in any case). Closed material moves to
-  `docs/handoff-archive.md` at that fold.
-- 2026-11-14 17:09 · The user ("Allow and then push"): FD-89 round 1's five denied or untried hand-edit reds are
-  allowed, taken by FD-89's last part (a reviewer stage) in its throwaway worktree P, each edit restored; then main
-  is pushed to origin. A push only, not a deploy.
-- 2026-11-14 17:10 · Pushed main to origin (`8b1b2d2..bbe2179`, fast-forward, 58 commits, 439 files: FD-80, FD-82,
-  FD-85, FD-86, FD-87, FD-88, FD-148, FD-149 and docs; full gate 112). Dokploy's auto-deploy is off, so nothing
-  deployed: the live demo still runs the 01:41 build, with the weekend-start history bug, until the user asks to
-  deploy. FD-89 is not on main yet; its merge needs another push.
-- 2026-11-14 17:40 · M7 closed: FD-89 squashed as `52ecc0f` at full gate 113 (server 3256 | 3 todo in 433, flows 20,
-  web 1020 in 145), approved by its last part with no blocker open. FD-88's final HANDOFF folded in; the previous
-  Resume here, Follow-ups and Needs you moved to the archive.
-- 2026-11-14 17:46 · The user: "medrev.qualibot.pro is pointed to the dokploy server", "for 2 do the minor edits",
-  "also deploy". So: deploy main to Dokploy2 now; the minors batch runs; the staff app moves to medrev.qualibot.pro.
-  At 17:46 public DNS (Cloudflare, Google) gives medrev.qualibot.pro A 91.107.179.61, while Dokploy2 is 91.107.180.92
-  (seconddokploy.vyxlo.com); .179.61 serves neither host, so the record must change before the domain switch. The
-  site needs a second name too (proposed site.medrev.qualibot.pro).
-- 2026-11-14 17:48 · Deployed main `ebaa2f4` to Dokploy2 on the user's "also deploy": compose.deploy at 17:47, done
-  17:48; containers healthy; health 200; routes new since `8b1b2d2` answer 401, not 404. The weekend-start history
-  fix is in the build; not exercised live (no history run on the live demo without the user's say).
-- 2026-11-14 18:17 · The user set medrev.qualibot.pro and site.medrev.qualibot.pro to 91.107.180.92 (re-pasted the
-  Dokploy key: the same as stored). Dokploy env PUBLIC_HOST, SITE_HOST and PUBLIC_URL switched (and the local
-  `.env.prod`), redeployed 18:15-18:16 (`DLZDVbzJRh9VIEgRpHSG0`): Let's Encrypt on both, health 200, http→https 301,
-  owner sign-in, `/api/auth/me` and the KPIs 200, logout 200. No IndexNow key exists: offered, not added.
-- 2026-11-14 18:32 · PM consult 76, the after-M7 minors batch: four std tasks from main's tip (e728a55 or a later
-  docs-only tip), no file shared. FD-150: server logs, error bodies, dead code. FD-151: test gaps, scans, suite
-  replay. FD-152: survey, history, KPIs, usePolling. FD-153: phone tap targets, section links, web tests, README.
-  Each implementer · sonnet · high. Then one batch review on an integration branch, gp · opus · high (health data), 3
-  plants (1 held out), one fix round. About 1,000 lines. Design, user, consultant and pre-patient items stay out
-  (consult-76.md §1). Plan rows 1-2 now, row 3 at the close (`.agents/FD-150/plan-row3-at-close.md`). README stays
-  off main until FD-153 merges.
-- 2026-11-14 19:58 · The minors batch's review: CHANGES REQUIRED (B1, B2, both test gaps; no live leak). Its rulings:
-  FD-150's integrations line sound; FD-151's narrower scan right; FD-152's "ó" right; FD-152's TaskStop after a
-  denied `pkill` of its own wait loop was a second route to a denied effect (no harm; its report's "did not look for
-  another route" is inaccurate). Surfaced to the user; later briefs name other tools explicitly in the denial rule
-  and forbid background wait loops.
-- 2026-11-14 20:16 · The minors batch closed: squashed as `dec75a4` at full gate 114 (server 3271 | 3 todo in 434,
-  flows 20, web 1038 in 149); code tree equals the gated `6ccb8c7`; plan row 3 applied; five worktrees removed. Not
-  pushed or deployed (the user's go).
-- 2026-11-18 02:29 · The user: "i wanna have a simple demo af booking a hygine and then rescheduling it via sms as
-  well". Added to the rehearsal as Part B (a patient's SMS books a hygiene visit, a second SMS moves it). The rig's
-  fake model proves the screens; the agent writes `.agents/demo/sms-conversation.md` and `rig/real-model-run.sh`,
-  which the orchestrator runs once with the real model on the local rig (at most 20 calls, inside FD-36's Part B
-  budget), never on the live site.
-- 2026-11-18 02:42 · The user: "i will provide the tokens and apis, but we shall show them a real demo so they can
-  text from their phones as a patient and get the replies"; asked, they chose "Real SMS (Twilio)" over WhatsApp, for
-  US (+1) phones, after being told of the 10DLC/toll-free registration risk. So FD-154: a Twilio SMS adapter
-  (connector in the integrations store, signed inbound webhook, outbound through the send gate), with the demo
-  allowlist extended to SMS so a fictional-mode install talks only to listed real numbers. Then deploy and a live
-  check with the user's phone, which this ask covers.
-- 2026-11-18 02:49 · The user has both a Twilio and an Infobip account ("both"). Ruling: Twilio stays the main build
-  (FD-154, already running); FD-155 adds Infobip SMS as a switchable fallback on FD-154's seams once it hands back
-  (not in parallel: same files). The provider with a registered US number (10DLC or verified toll-free) leads at the
-  demo; the user is asked for each account's registration status.
-- 2026-11-18 02:49 · The user: "when finished test everything end to end". At FD-154 and FD-155's close and deploy:
-  on the live site, with the user's credentials, run the whole demo end to end. That covers a real SMS each way
-  through each provider (the user's phone, or one provider's number texting the other's), a new-number hygiene
-  booking and its reschedule by SMS with the real model, the booked visit in the mock Dentrix, the workflow demo, the
-  allowlist refusing an unlisted number, a forged webhook refused, and the provider switch. Report the evidence per
-  step.
-- 2026-11-18 03:15 · The demo rehearsal (`.agents/demo/rehearsal-report.md`; script `workflow-demo-script.md`,
-  conversation `sms-conversation.md`, the real-model run `rig/real-model-run.sh`, not yet run): both demos work on
-  main `1b23d2f`. Two bugs: workflows never run after Reset demo until a restart (high), and the claim guard refuses
-  "you're all set" after registration (medium). Both go to FD-157. The real-model run waits for FD-157, so its calls
-  test the fixed guard.
-- 2026-11-18 03:24 · The user gave Infobip credentials (sending number, number key, API key), stored in the
-  git-ignored `.env.infobip` (mode 600) until they go into the live integrations store; never echoed. Read-only
-  checks: `GET /sms/3/logs` 200 (0 messages) on `api.infobip.com` with `App` auth; the balance and numbers APIs 403
-  (the key has SMS scope only). So the connector test uses the SMS logs, the inbound forwarding is set in Infobip's
-  portal by hand, and Infobip leads the demo (no Twilio credentials yet). Open: the number's 10DLC registration, the
-  user's phone, the demo time.
-- 2026-11-18 03:30 · Infobip, after the user widened the key: the balance is readable, $0.00 USD; free messages SMS
-  13; the numbers and number-registration APIs are still 403. The user's portal screen: +1 203 633 8965 is a 10DLC
-  number (SMS, MMS, Voice, $0.00/month); SMS inbound is set through "Apply subscription". So it is a free trial
-  (sends only to the sign-up's verified number), and the 10DLC campaign status is unknown. Told the user: top up,
-  confirm an approved campaign, or demo from their own verified phone or via WhatsApp. FD-155 told to use
-  Subscriptions for inbound.
-- 2026-11-18 03:46 · The user: "i will top up infobip tomorrow, check all of the functionalities, simulate the demo
-  using web ui and test everything". Plan: FD-154 fix, FD-155, FD-156, FD-157 → one combined review (gp · opus ·
-  high) of FD-155/156/157 → merge, full gate, squash, push, deploy → a live web-UI simulation (gp · opus · high,
-  Playwright on https://medrev.qualibot.pro): the workflow demo, the SMS booking and move with the real model through
-  signed webhook posts, the demo tools (allowlist screen, Reset, the SMS provider switch, Infobip's Test), a sweep of
-  every main screen; then Reset demo. Real texts to attendees wait for the top-up (trial). A staff-admin login is
-  made for the user's demo (the owner cannot reset). About 30-60 real-model calls, inside FD-36's Part B budget.
-- 2026-11-18 03:47 · The user: "add this content to help center as well:
-  https://claude.ai/artifact/SwMvQphbxmMKanxd3oiPmw" (their Help Centre page, 32 chapters, 46 screenshots; saved as
-  `.agents/FD-158/source.html`). FD-158 (implementer · sonnet · high, brief `.agents/FD-158/brief.md`): the text
-  merged into the in-app help, checked against the code, roles in place of real staff names, no screenshots (the
-  renderer shows none by design, and they show real staff names). Images later, if the user wants them, as a separate
-  change.
-- 2026-11-18 03:53 · FD-157 done (`ac668a1`, 2 commits: scheduler fresh signal after stop; registration wording
-  passes the claim guard after a same-turn successful register_new_patient; full server 3275 pass). Ruling: review
-  FD-156 and FD-157 together now, without waiting for FD-155 and FD-158, to save time before the demo
-  (general-purpose · opus · high, as the claim guard is a guardrail; brief `.agents/REV-156-157/brief.md`). FD-155
-  and FD-158 get their own review when they land.
-- 2026-11-18 04:17 · REV-156-157: both CHANGES REQUIRED (`.agents/REV-156-157/review.md`). B1 FD-157: after a
-  same-turn registration, 17 of 19 false claims pass ("You're all set, see you Tuesday at 9"); the outbound
-  classifier does not check bookings. B2 FD-156: the card sends +1… so the server's 10-digit validation is bypassed;
-  a typo shows "Added". Ruling: drop bare "you're all set" from the registration phrases and refuse
-  arrival/appointment statements after the cut; when in doubt refuse, because a handoff is safe and a false claim is
-  not. Fix rounds: FD-157 (general-purpose · opus · high, scoped re-review after), FD-156 (implementer · sonnet ·
-  high, orchestrator closes).
-- 2026-11-18 04:18 · FD-155 done: `task/fd-155` at `aba8831` on `c904a42`, 3 commits, +1068/−12 (about 560 test
-  lines). Infobip provider, `/webhooks/infobip/sms` and `/sms/status` (Basic or X-Hub-Signature HMAC, 16-character
-  floor), trial REJECTED → failed, tester `GET /sms/3/logs`, README portal steps. Full server 3320 pass. HMAC
-  encoding unverified until a real capture. Review dispatched (general-purpose · opus · high,
-  `.agents/FD-155/review-brief.md`), together with FD-157 fix 1 and FD-156 fix 1.
-- 2026-11-18 04:23 · FD-154 fix 1 closed by the orchestrator (no re-review, test-only): `45606b0` B1 missing-token
-  test, `fbabd0f` B2 log scans on drop/status/403, `ca35965` rule 2 exceptions loop; source unchanged since
-  `c904a42`; each red seen; full server 3297 pass. FD-155 (on `c904a42`) needs no rebase for it beyond the merge.
-  FD-154 waits for the integration merge.
-- 2026-11-18 04:25 · FD-158 done: `task/fd-158` at `8daa9fc` from `1b23d2f`, 2 commits, 33 files +774/−49. 21 new
-  articles (42 in total), 9 groups (start, the six checklist steps, day, more) with card tags, 17 guide-versus-code
-  corrections, web 1038 pass. Review dispatched (reviewer · sonnet · high, `.agents/FD-158/review-brief.md`),
-  including the SMS and allowlist sections against FD-155 and FD-156.
-- 2026-11-18 04:38 · FD-155 review CHANGES REQUIRED (`.agents/FD-155/review.md`), source sound: B1 no route test for
-  the missing secret, B2 logs unscanned on drop/403, B3 the README's optional Delivery subscription would make every
-  status report 403 (notifyUrl matches only standalone profiles). Fix 1 (implementer · sonnet · high, test and docs
-  only, `.agents/FD-155/fix-1-brief.md`). Basic auth recommended for the demo. FD-158's review told that the Infobip
-  steps change.
-- 2026-11-18 04:38 · FD-158 review CHANGES REQUIRED (`.agents/FD-158/review.md`): B1 integrations step 5 cannot be
-  finished for Infobip; B2 the allowlist paste wording conflicts with FD-156's fix. 18 articles verified in depth,
-  both plants caught, web 1038. Fix 1 (implementer · sonnet · high, `.agents/FD-158/fix-1-brief.md`) with the
-  standalone status-profile correction; the orchestrator closes it.
-- 2026-11-18 04:47 · FD-157 fix 1 done (`167d96a`, `337ca68`; full server 3276): bare "you're all set" is a claim
-  again; ARRIVAL and DATE_AFTER_CUT checks after the cut; 36 false-after-registration probes refused; two run-on
-  holes closed. Rulings: the Spanish `registre` CLAIMS verb accepted (same as agregue); "You're all set up! When
-  would you like to come in?" being refused accepted for now, to revisit if the real-model run shows the model writes
-  it. Scoped re-review (general-purpose · opus · high, `.agents/FD-157/rereview-brief.md`).
-- 2026-11-18 04:48 · FD-158 fix 1 closed by the orchestrator: `948c1d6` (Infobip steps with the standalone status
-  profile; allowlist paste wording), `dda0505` (minors 1-4, 6, CSS comment), `9e30233` (example URL without angle
-  brackets); help 30/30, web 1038, build, no-real-estate 4. At integration: re-check the help's Infobip steps against
-  FD-155 fix 1's README. The 9-card orphan at 768-1099 px stays (polish).
-- 2026-11-18 04:50 · FD-156 fix 1 closed by the orchestrator (`b8eaf63`..`ca6e83a`, web 1069): numbers sent as typed,
-  404 remove drops the row, load errors show Retry, comma labels. Ruling: keep one-line comma lists ("602 555 0101,
-  602 555 0102") working rather than the brief's first-comma-only split, as the original brief and an existing test
-  require them. Integration branch `integ/demo` in `.claude/worktrees/integ-demo` from main `1b23d2f`, merging
-  FD-154, FD-156, FD-158 now; FD-155 and FD-157 after their fix and re-review. To add there: the server route test
-  `POST /api/gate/demo-allowlist {phone:'555 555 0123'}` → 400.
-- 2026-11-18 04:59 · FD-157 re-review CHANGES REQUIRED (`.agents/FD-157/rereview.md`): 35 false claims still pass
-  after a registration (word-list approach leaks: "Looking forward to seeing you Tuesday at 9!", the date before the
-  phrase, times in words, Spanish); private-use chars can hide a word. Ruling: direction (b), deny by default: after
-  the cut, any day/date/time/relative-date mention refuses unless the reply reads as an offer (a question mark, or
-  two or more times joined); strip private-use chars. Fix 2 (general-purpose · opus · high,
-  `.agents/FD-157/fix-2-brief.md`), then a scoped re-review. Integration `integ/demo` holds FD-154, FD-156, FD-158
-  and `ce23162` (route test, red seen).
-- 2026-11-18 05:06 · FD-155 fix 1 closed by the orchestrator (`1895845`, `0fb78c2`, `1e298c9`, `31e15cf`; test and
-  README only; reds seen; full server 3322). Merged into `integ/demo` with no conflict. Pre-gate of `integ/demo`
-  (FD-154, 155, 156, 158 and `ce23162`) running in the background, log `.agents/integ-pregate.log`; FD-157 fix 2
-  still running.
-- 2026-11-18 05:24 · `integ/demo` pre-gate (FD-154/155/156/158 + `ce23162`): typecheck, build 0; web 1069/1069, flows
-  20/20; server 3319 pass + 4 failed, all timing bounds (reports 638 ms vs 400 ms, crown-mock 15 s timeouts) at
-  5-minute load 18 (bound 12), caused by FD-157 fix 2's test run outside gate.lock (agent told). The 3 files rerun
-  under the lock at load 11.97: 21/21 pass. Final full gate after FD-157 merges.
-- 2026-11-18 05:31 · The user: "Update github after the current tasks". Push to `origin`
-  (Rezasz/medical-revops-dental) is authorized once FD-157's fix 2 passes re-review and `integ/demo` is merged, gated
-  and squashed onto main; list the commit's files before pushing. Never `prima`.
-- 2026-11-18 05:35 · FD-157 fix 2 `386f2bc` (deny by default after a registration; full server 3276). Rulings:
-  private-use readings also feeding plain CLAIMS accepted (only adds refusals); the named hole "Looking forward to
-  Tuesday at 9! Any questions?" closed in fix 2b (same agent): a single-time offer needs its `?` in the same
-  sentence, "looking forward to" joins ARRIVAL. Then the scoped re-review.
-- 2026-11-18 05:39 · FD-159 from the user's side session (help-centre screenshots): an empty final round after an
-  empty find_slots now sends fixedText('no_times') and hands off to front office, instead of TurnError EMPTY_REPLY;
-  `task/fd-159` `0acaae0` on `1b23d2f`, 7 files +81/−6, review APPROVE (`.agents/FD-159/review.md`, 3 minors).
-  Ruling: merged into `integ/demo` because it removes a failed-turn risk in the demo's reschedule; the user is told
-  and can drop it before the push. Conflict with FD-157 in engine.ts at the empty final round: keep both, add
-  `registered` to FD-159's return.
-- 2026-11-18 05:49 · FD-157 fix 2b `83d26a2` (single-time offers need a same-sentence `?`; "looking forward to" in
-  ARRIVAL; reds seen; full server 3276, all under the lock). Scoped re-review round 2 dispatched to the same
-  re-reviewer, report `.agents/FD-157/rereview-2.md`.
-- 2026-11-18 05:52 · FD-157 (`83d26a2`) merged into `integ/demo` ahead of its re-review, to settle the FD-159
-  conflict early: engine.ts keeps FD-159's no_times return, with `registered` on both code returns. Typecheck 0;
-  src/assistant + plants + actions/run 26 files, 390 pass + 3 todo. If the re-review asks for changes they land on
-  `task/fd-157` and merge again.
-- 2026-11-18 05:59 · Full gate on `integ/demo` at `d20f299` (FD-154, 155, 156, 157, 158, 159 + `ce23162`),
-  05:52-05:59, 5-minute load 5.00-9.24 (bound 12): install, typecheck, build exit 0; server 440 files 3329 pass + 3
-  todo; web 151 files 1069; flows 20. Next: FD-157 re-review round 2; if APPROVED, squash `integ/demo` onto main,
-  list files, push origin (authorized), deploy, then the live simulation.
-- 2026-11-18 06:08 · FD-157 re-review 2 CHANGES REQUIRED: 22 new bypasses of the pattern-based offer check
-  (`.agents/FD-157/rereview-2.md`). Ruling: stop reading model text for an exception. complete.ts back to main's
-  claim decision (keeping only the refusal-adding private-use and `registre` changes); when a reply after a
-  successful same-turn registration trips the guard, the engine discards it and sends code-written text (`registered`
-  + this turn's offers, or a first-visit question) with no hand-off. No model text reaches the patient on that path.
-  Fix 3 (general-purpose · opus · high, `.agents/FD-157/fix-3-brief.md`), then a short re-review. Push and deploy
-  wait for it.
-- 2026-11-18 06:29 · FD-157 fix 3 `9e35b9d` (complete.ts back to main plus registre and private-use; a claim after a
-  successful registration with nothing completed is replaced by code text `registered` + offers or `registered_next`;
-  full server 3282). Rulings: claim plus another refusal still hands off; guard_out.blocked stays true. Merged into
-  `integ/demo` (conflicts in engine.ts and texts.ts resolved: both fixed texts, `offers` on FD-159's returns);
-  typecheck 0, assistant+plants+actions 396 pass. Re-review 3 dispatched (`.agents/FD-157/rereview-3-brief.md`)
-  beside the full gate.
-- 2026-11-18 06:38 · Full gate on `integ/demo` `6974b49` (all six tasks, fix 3 merged): first run 06:29 failed 1
-  flow, `smoke/boot.test.ts` "server exited (1) before the listen line" at 5-minute load near 12; alone it passed
-  1/1. Rerun 06:31-06:38, load 7.32-9.53 (bound 12): install, typecheck, build 0; server 440 files 3335 pass + 3
-  todo; web 151 files 1069; flows 4 files 20. Waiting on FD-157 re-review 3, then squash, list files, push origin,
-  deploy.
-- 2026-11-18 06:48 · Pushed `origin/main` `ebaa2f4..4fc3bf2` (167 files: web/src 75, server/src 70, server/test 17,
-  plants 2, README, HANDOFF, plan; no env, key, db, worktree or .agents file; gitleaks clean). Deploying `4fc3bf2` to
-  Dokploy2 compose `D_Qt0RgmOOZFXeO5Vs66f` now; poll with `$SP/dokploy/wait-deploy.py`, cap 1500 s. If cut off: check
-  `deployment.allByCompose`, then `https://medrev.qualibot.pro/api/health`.
-- 2026-11-18 06:51 · Deployed `4fc3bf2` to Dokploy2 (deployment done after 60 s); health, app and site 200; the live
-  bundle carries this release's markers; both real-SMS webhooks 404 while Mock SMS holds SMS. The harness DENIED the
-  script that signs in with the owner login (ADMIN_USERNAME/PASSWORD from `.env.prod`) and creates two invented staff
-  admins (Demo Presenter, Sim Tester) with temporary passwords in git-ignored 600 files. Not retried by any route;
-  asked the user. The live simulation waits on an admin login.
-- 2026-11-18 16:35 · The user answered: "Allow it, I'll approve". Re-running the same login script for their approval.
-- 2026-11-18 16:36 · Live logins made (with the user's approval): staff admins Demo Presenter (id 5, the user's,
-  temporary password in `.env.demo-admin`) and Sim Tester (id 6, the simulation's, `.env.sim-admin`), both 600 and
-  git-ignored; invented names and 555 numbers. The live simulator is loopback-only and this machine has no SSH alias
-  for the host, so the SMS leg runs through the Playground with the real model; real SMS waits for the Infobip
-  top-up. LIVE-SIM dispatched (general-purpose · opus · high, `.agents/LIVE-SIM/brief.md`, at most 60 model turns),
-  report `.agents/LIVE-SIM/report.md`.
-- 2026-11-18 16:50 · The user: "update github when the process finished". When LIVE-SIM reports: record its results
-  in HANDOFF (and README if a gap changes), commit, list the files, and push `origin` main. Never `prima`.
-- 2026-11-18 16:59 · LIVE-SIM done on `4fc3bf2`, 16:37-16:57 (`.agents/LIVE-SIM/report.md`, 95 shots): PASS sign-in,
-  17 screens desktop and phone with no console or server errors, the workflow demo, Reset (12-15 s), Play the night
-  after Reset (87 sent, no restart: FD-157 item 1 fixed live), the demo numbers card, Integrations, Help, the final
-  Reset. FAIL in the Playground with the real model (12 turns of 60; replies 3.6-23.7 s, median 6.8 s, bound 30 s):
-  D1 high, false booking claims pass the guard ("I have you set for Thursday…", "he reservado su cita"); D2 high, a
-  reschedule whose offered time failed moved the visit to an unseen earlier time; D3 high for the demo, a name and
-  DOB sent alone match no scenario and are handed off; D4 medium, Play the night gets 0 fictional replies (rehearsal
-  12); D5 low, Spanish texters get the English intro. The Playground is a dry run, so the real booking and move were
-  not checked. Reported to the user before any fix.
+- Older decisions: `docs/handoff-archive.md` (moved up to 2026-11-18).
+- 2026-11-18 17:36 · The user: "fix them" (LIVE-SIM D1-D5). Dispatched from main `814793c`, common rules
+  `.agents/FIX-LIVE/common.md`: FD-160 D1 claim patterns plus a `claims_action` flag in the outbound classifier (gp ·
+  opus · high); FD-161 D3 a thread keeps its active scenario for follow-ups (gp · opus · high); FD-162 D2 book and
+  reschedule only to an offered slot, no second write after a failure (gp · opus · high); FD-163 D4 night replies,
+  reproduce locally, config or code (gp · opus · high); FD-164 D5 Spanish intro and after-hours (implementer · sonnet
+  · high). Then reviews for 160-162, integration, gate, push, deploy, a re-run of LIVE-SIM's failed steps.
+- 2026-11-18 17:58 · FD-164 closed by the orchestrator (one commit, 12 files +197/−13, server only): a Spanish first
+  message gets the configured `greetings_es` or the code's Spanish default; the Atlantic seed gains `greetings_es`
+  (staff name in the install seed only, allowed). assistant+seed 375 pass; full server 3343 pass with 1 timing flake
+  (kpis 1595 ms vs 1500 ms at load 10), rerun alone 7/7. Two of eight reds were TypeErrors (missing text keys), not
+  assertions; the six assertion reds cover the behaviour. Follow-up: a Spanish greetings field in Assistant setup.
+- 2026-11-18 18:19 · FD-163 (`.agents/FD-163/report.md`): not reproducible locally under any production setting
+  (11-12 replies each); reproduced exactly (about 90 sent, 0 replies, 48 s) only when the app's stored Mock SMS
+  webhook secret differs from the mocks' `MOCK_SMS_WEBHOOK_SECRET`. The app seals it at first boot (13 Nov);
+  `.env.prod` last changed 14 Nov 18:15 (the domain move). No code change. Fix: replace the live Mock SMS, email and
+  voice `webhook_secret` with the env values via `PUT /api/integrations/:id/secrets/webhook_secret`, as Sim Tester,
+  by `$SP/fix-mock-secrets.py` (prints statuses only). Verify in the live re-check (Play the night).
+- 2026-11-18 18:19 · Live mock secrets restored as Sim Tester: Mock SMS (id 10), email (11), voice (12)
+  `webhook_secret` each 204. FD-163 closed with no code change (config drift); confirm in the live re-check that Play
+  the night gets replies. Follow-up (needs the user's agreement, a behaviour change): Play the night names "N replies
+  never reached the app" when its waits time out.
+- 2026-11-18 18:22 · FD-160 done (`f5927ed`, `883a9b4`; full gate on its branch green: server 3341, web 1069, flows
+  20): wider CLAIMS (EN "I have you set for", ES "he reservado" and kin) and an outbound-classifier flag
+  `claims_action`, fail-closed, ignored when an action completed. The staff name in the live wording was swapped for
+  an invented one in the fixtures. Merge note: other branches' scripted outbound answers need `claims_action: false`.
+  Review dispatched (gp · opus · high, `.agents/FD-160/review-brief.md`), with the reminder exemption in the
+  classifier prompt as the main question.
