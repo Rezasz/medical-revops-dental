@@ -5,7 +5,7 @@ next: FD-160 re-review 2 and FD-162 re-review, then merge 160 then 162 into inte
 tests: server 3335 | 3 todo · flows 20 · web 1069 (integ/demo 6974b49, 2026-11-18 06:38)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-18 21:11 +04
+updated: 2026-11-18 21:21 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -27,10 +27,8 @@ Prima's live app. Push to `origin` and deploy only on the user's go.**
   `.agents/FIX-LIVE/common.md` (never `git stash`, never `cd` into a worktree). Each task is in
   `.claude/worktrees/fd-N` on `task/fd-N`, branched from main `814793c`, committed and clean.
   - **Running at write time** (dead if the session restarted; re-dispatch from their briefs):
-    - FD-160 fix 3 (2026-11-18 21:03; the original implementer, resumed), brief `.agents/FD-160/fix-3-brief.md`,
-      report to save as `.agents/FD-160/report-fix-3.md`. Re-review 2 (`rereview-2.md`) found B1 "AM."/"PM." don't
-      end a sentence, so the demo's move step blocks; B2 "the 17th", "el 20" and "11/20" are not read. After it: a
-      scoped re-review 3 (`7329647`..new head is too wide: scope `422b6bc..HEAD`).
+    - FD-160 re-review 3 (2026-11-18 21:21), brief `.agents/FD-160/rereview-3-brief.md`, writes
+      `.agents/FD-160/rereview-3.md`, scope `422b6bc..1191f75`. If it is approved, FD-160 is DONE at `1191f75`.
     - FD-162 fix 2 (2026-11-18 21:11; the original implementer, resumed): apply re-review B2's two-line fix and its
       ready test from `.agents/FD-162/rereview.md` ("PM."/"AM." end a sentence in `endsSentence`), committed as
       written; the orchestrator checks the test verbatim, then FD-162 is DONE. Report to save as
@@ -507,3 +505,7 @@ follows it. The Tasks table and the decisions log carry over; closed material is
   as written. N1: in the Playground a new number can never book (registration runs dry, `book_slot` needs a verified
   patient): the demo's new-patient booking must run on real SMS or the simulator. I2 at merge: FD-162's hint test
   expects `recall`, under FD-161 it is `scenario`: change that one expectation.
+- 2026-11-18 21:21 · FD-160 fix 3 done (`1191f75`, `complete.ts` and its tests; full server 3361 green): the splitter
+  uses an abbreviation list (AM./PM. end a sentence before a capital); ordinal, bare and M/D dates are read;
+  this/next weekday, esta tarde = today; R3 held lines for "we have you on <date>" and "le tenemos para …". Scoped
+  re-review 3 dispatched; it blocks only on a false block of an ordinary reply or a false pass of a read shape.
