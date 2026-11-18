@@ -5,7 +5,7 @@ next: FD-160 re-review 2 and FD-162 re-review, then merge 160 then 162 into inte
 tests: server 3335 | 3 todo · flows 20 · web 1069 (integ/demo 6974b49, 2026-11-18 06:38)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-18 22:00 +04
+updated: 2026-11-18 22:01 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -27,9 +27,9 @@ Prima's live app. Push to `origin` and deploy only on the user's go.**
   `.agents/FIX-LIVE/common.md` (never `git stash`, never `cd` into a worktree). Each task is in
   `.claude/worktrees/fd-N` on `task/fd-N`, branched from main `814793c`, committed and clean.
   - **Running at write time** (dead if the session restarted; re-dispatch from their briefs):
-    - FD-160 re-review 4 (2026-11-18 21:55), brief `.agents/FD-160/rereview-4-brief.md`, writes
-      `.agents/FD-160/rereview-4.md`. Fix 4 `cceb0e7` (day reader removed, fix 1's rule, B3/F1). APPROVED → FD-160
-      DONE; CHANGES → fix on `task/fd-160`, merge again on top.
+    - FD-160 fix 5 (2026-11-18 22:01, implementer · sonnet · high), brief `.agents/FD-160/fix-5-brief.md`: turn off
+      the Spanish `HELD_DATED` line (re-review 4 F1) and add its ready test; then merge `task/fd-160` into
+      `integ/fix-live` again. FD-160 itself is APPROVED at `cceb0e7` (re-review 4).
     - FD-165 (2026-11-18 22:00, gp · opus · high): the demo flows follow FD-162's offer-first rule; brief
       `.agents/FD-165/brief.md`; branch `task/fd-165` from `integ/fix-live` `2f3ebce` in `.claude/worktrees/fd-165`;
       report to save as `.agents/FD-165/report.md`. Then review it, merge into `integ/fix-live`, and re-run the full
@@ -159,6 +159,9 @@ holds its review history and gate).
   (`.agents/consultant/consult-10.md`).
 
 ## Follow-ups
+- FD-160 re-review 4 F2: fix 1's held lines over-block a few non-claims with no visits on the books ("Once you're set
+  up…", "Once you're on the schedule…", "If we have you on Tuesday at 9, would that work?"); "You're all set — I've
+  updated your phone number." claims either way. Each blocks and hands off; nothing false is sent.
 - Two sentence splitters now live in `complete.ts` (FD-160's claim day reader, FD-162's `shownOptions`); both must
   treat "AM."/"PM." as a sentence end. Unify into one helper later.
 - Flaky test: `server/src/mocks/voice/scripts.test.ts` "the log must not contain \"1987\"" matches a bare 1987
@@ -531,3 +534,8 @@ follows it. The Tasks table and the decisions log carry over; closed material is
   recall-yes patient gets times offered and never picks, so the night books one fewer, and a thread stays open.
   Ruling: keep FD-162's rule; the night's fictional patients pick from an offer and the e2e scripts offer first
   (FD-165). This affects the live Play the night too.
+- 2026-11-18 22:01 · FD-160 re-review 4 APPROVED `cceb0e7` (`.agents/FD-160/rereview-4.md`; 42 ordinary replies with
+  0 false blocks; done verbs 17/17; plants 2/2). Ruling on F1: turn off the Spanish dated held line ("Le tenemos el
+  martes a las 9. ¿Le sirve?" is an ordinary offer, and a block hands off); fix 5. F2 (older over-blocks: "Once
+  you're set up…", "If we have you on Tuesday at 9, would that work?") → follow-up. The reviewer's one `cd` was
+  denied by the harness; it read the commit through git instead, no retry.
