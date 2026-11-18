@@ -36,6 +36,9 @@ const connectorUrl = z
 /** The practice's own number, already E.164 (normalisePhone leaves it as it is). */
 const e164 = z.string().refine((v) => normalisePhone(v) === v);
 
+/** FD-154: Twilio's account and messaging-service ids, as they appear in its console. */
+const twilioSid = (prefix: 'AC' | 'MG') => z.string().regex(new RegExp(`^${prefix}[0-9a-fA-F]{32}$`));
+
 // One entry per line.
 export const PROVIDERS: Record<string, ProviderSpec> = {
   openai: { kind: 'llm', label: 'OpenAI', config: noConfig, secrets: ['api_key'] },
@@ -47,4 +50,5 @@ export const PROVIDERS: Record<string, ProviderSpec> = {
   whatsapp_business: { kind: 'channel', label: 'WhatsApp Business', config: noConfig, secrets: [], roles: ['whatsapp'] },
   webchat: { kind: 'channel', label: 'Website chat', config: noConfig, secrets: [], roles: ['webchat'] },
   social_inbox: { kind: 'channel', label: 'Social inbox', config: noConfig, secrets: [], roles: ['social'] },
+  twilio_sms: { kind: 'channel', label: 'Twilio SMS', config: z.object({ account_sid: twilioSid('AC'), from_number: e164, messaging_service_sid: twilioSid('MG').optional() }).strict(), secrets: ['auth_token'], roles: ['sms'] },
 };

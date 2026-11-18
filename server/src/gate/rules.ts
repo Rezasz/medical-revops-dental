@@ -91,6 +91,11 @@ export interface GateFacts {
   voiceProvider: string | null;
   /** voice only: the number opted out of texts, which stops dials too */
   smsOptedOut: boolean;
+  /**
+   * SMS only (FD-154): the SMS channel's provider key in the integrations store, for rule 2 (null: none, not SMS, or a
+   * provider with no integration row, as a test's fake)
+   */
+  smsProvider: string | null;
 }
 
 export interface RuleRequest {
@@ -186,8 +191,12 @@ export function decide(req: RuleRequest, facts: GateFacts, now: Date, profile: P
   if (c.kind !== 'patient' || c.channel === null || c.address === null || !facts.addressValid) return block('invalid_address');
   if (!facts.hasProvider) return block('no_channel');
   if (c.channel === 'voice') return decideVoice(req, facts, now, profile);
-  // 2. Fictional data never reaches a real WhatsApp number: replies included.
+  // 2. Fictional data never reaches a real WhatsApp number: replies included. Nor a real phone by SMS (FD-154): any SMS
+  // provider of the store but the mock (which reaches only fictional numbers) texts only numbers on the demo allowlist.
   if (facts.fictional && c.channel === 'whatsapp' && !facts.allowlisted) return block('not_allowlisted');
+  if (facts.fictional && c.channel === 'sms' && facts.smsProvider !== null && facts.smsProvider !== 'mock_sms' && !facts.allowlisted) {
+    return block('not_allowlisted');
+  }
   // 3. is `kind`, above.
   // 4. Opted out: nothing proactive, and a reply only to a message the patient wrote after opting out. The one
   // exception is the gate's own confirmation, which answers the STOP itself.

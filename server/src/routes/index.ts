@@ -57,6 +57,7 @@ import { kpiRoutes } from '../reports/kpis/routes.js';
 import { setupChecklistRoutes } from '../setup/routes.js';
 import { surveyRoutes } from '../survey/routes.js';
 import { resetRoutes } from '../demo/resetRoutes.js';
+import { twilioWebhookRoutes } from '../channels/twilioWebhook.js';
 
 export type RouteModule = (app: FastifyInstance, deps: AppDeps) => Promise<void>;
 
@@ -119,4 +120,5 @@ export const ROUTE_MODULES: readonly RouteModule[] = [
   setupChecklistRoutes,
   surveyRoutes,
   resetRoutes,
+  twilioWebhookRoutes,
 ];

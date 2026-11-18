@@ -282,7 +282,7 @@ function gather(
     addressValid: channel !== null && address !== null && addressOk(channel, address),
     hasProvider: provider !== null,
     fictional: deps.env.DATA_MODE === 'fictional',
-    allowlisted: (channel === 'whatsapp' || channel === 'voice') && address !== null && isDemoAllowlisted(db, address),
+    allowlisted: (channel === 'whatsapp' || channel === 'voice' || channel === 'sms') && address !== null && isDemoAllowlisted(db, address),
     optedOut: channel !== null && address !== null && isOptedOut(db, channel, address),
     optedOutAt: channel !== null && address !== null ? optedOutSince(db, channel, address) : null,
     confirmsOptOut: exception === 'opt_out_confirmation',
@@ -299,6 +299,10 @@ function gather(
     call: call === null ? null : { agent: call.agent },
     voiceProvider:
       channel === 'voice' && provider !== null
+        ? ((db.prepare('SELECT provider FROM integrations WHERE id = ?').pluck().get(provider.integrationId) as string | undefined) ?? null)
+        : null,
+    smsProvider:
+      channel === 'sms' && provider !== null
         ? ((db.prepare('SELECT provider FROM integrations WHERE id = ?').pluck().get(provider.integrationId) as string | undefined) ?? null)
         : null,
     smsOptedOut: channel === 'voice' && address !== null && isOptedOut(db, 'sms', address),

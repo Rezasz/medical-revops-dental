@@ -220,6 +220,10 @@ The staff app's sections, each with its help article in the app (`/help/<slug>`)
   its one published port is on loopback.
 - **WhatsApp has no BAA.** In fictional mode the send gate lets WhatsApp reach only numbers on the demo allowlist.
   Before a real practice's data, WhatsApp needs a business associate agreement the product does not have.
+- **Real texts are on the demo allowlist too.** In fictional mode, while a real SMS provider (Twilio) holds the SMS
+  channel, the send gate texts only numbers on the demo allowlist, and a text from any other number is dropped and
+  counted, never recorded or answered. Twilio's webhooks are authenticated by `X-Twilio-Signature` alone (403
+  otherwise). With the mock SMS channel nothing changes.
 - **Sign-in.** An admin issues a temporary password from Team (shown once, signing the member out everywhere). The
   first sign-in sets a new one of at least 12 characters. Five wrong passwords lock the account for 15 minutes, and
   three lockouts in 24 hours void the password until an admin issues a new one. There is no email reset.
@@ -254,8 +258,26 @@ Two settings in front of the app matter once real patients use it:
 - **A CDN in front of the site host keeps `/widget` cached for 60 seconds or less.** The widget page is served with
   `max-age=60`, and its frame-ancestors come from settings, so a longer cache would show an old list of allowed sites.
 
-Real SMS needs 10DLC registration with a provider. A real voice provider or ads platform is one `PROVIDERS` line plus an
-adapter. Dentrix itself is reached through a connector (an MCP server): the mock is the stand-in until a real one is set
+A real voice provider or ads platform is one `PROVIDERS` line plus an adapter.
+
+**Real texts through Twilio (FD-154).** For a live demo where people text the practice from their own US phones:
+1. In Settings › Integrations › Channels, turn off **Mock SMS** (one channel holds SMS at a time), then add
+   **Twilio SMS**: Account SID (`AC…`), From number (the Twilio number, E.164, such as `+16025550100`), and optionally a
+   Messaging Service SID (`MG…`, which then sends in place of the From number). Set its **Auth Token** in the row's
+   secret field: it is sealed and never shown again. **Test** reads the account (`GET /Accounts/{Sid}.json`) and sends
+   nothing. Then turn the row on. Turning it off and Mock SMS back on returns to the mock.
+2. On the Twilio number, under Messaging, set "A message comes in" to `https://<PUBLIC_HOST>/webhooks/twilio/sms`
+   (HTTP POST). Each sent text asks Twilio to post its status to `https://<PUBLIC_HOST>/webhooks/twilio/sms/status`, so
+   nothing is set for that. The signature is checked over `PUBLIC_URL` and the path, so the URL on the number must
+   start with `PUBLIC_URL` exactly.
+3. Put each demo phone on the demo allowlist (`POST /api/gate/demo-allowlist` as an admin, `{ "phone": "+1…", "label":
+   "…" }`). In fictional mode no other number is texted, and texts from other numbers are dropped.
+- US carriers filter texts from a long code that is not **10DLC-registered**, or a toll-free number that is not
+  **toll-free-verified**: such a text shows in the thread as "Not delivered", and the log line `webhook handled` carries
+  `twilio_code: 30034` (or 30032 for toll-free).
+- A Twilio **trial account** texts only numbers verified in its console, and puts "Sent from your Twilio trial account"
+  before every text. The connector's Test says "(Trial)" when the account is one.
+ Dentrix itself is reached through a connector (an MCP server): the mock is the stand-in until a real one is set
 up in Integrations.
 
 To check the image locally, with a filled `.env`: `docker compose up --build`, then `curl 127.0.0.1:3000/api/health`
@@ -265,9 +287,13 @@ and `curl 127.0.0.1:4100/health`.
 - The demo deployment runs on `medrev.qualibot.pro` (the staff app) and `site.medrev.qualibot.pro` (the website),
   with Let's Encrypt certificates. Push notifications are built but not yet tried on a phone against it.
 - Every outside system is mocked: Dentrix, SMS, email, voice, reviews, social, ads, eligibility, payers and referrals.
-  A real one is an adapter and a connector, written when a real practice installs.
+  A real one is an adapter and a connector, written when a real practice installs. SMS can also be real, through
+  Twilio (see Deploy), on the demo allowlist only.
 - WhatsApp has no BAA, so it stays on the demo allowlist.
-- Real SMS needs 10DLC registration before it can send to a real patient.
+- Real SMS needs 10DLC registration (or a verified toll-free number) before carriers deliver it. Twilio's fixtures in
+  `server/test/fixtures/twilio/` are provisional, typed from its documentation, until real ones are captured.
+- The demo allowlist has no screen yet: numbers are added through `POST /api/gate/demo-allowlist`.
+- A Twilio status that arrives before the send gate has stored the message's SID is logged and dropped, not retried.
 - On a phone (390 px wide) every button and stand-alone link is 44 px or taller. What is left under it is the links
   inside a sentence (the Reports note and a help article's "Related" line), which WCAG 2.5.5 exempts.
 - The rest are in `HANDOFF.md`, under Needs you and Follow-ups.

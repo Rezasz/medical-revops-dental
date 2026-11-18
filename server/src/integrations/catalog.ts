@@ -38,6 +38,8 @@ export const FIELD_LABELS: Record<string, { label: string; type: 'url' | 'text' 
   base_url: { label: 'Base URL', type: 'url' },
   from_number: { label: 'From number', type: 'text' },
   from_address: { label: 'From address', type: 'text' },
+  account_sid: { label: 'Account SID', type: 'text' },
+  messaging_service_sid: { label: 'Messaging Service SID (optional)', type: 'text' },
 };
 
 /** Each secret's label, by secret name (PM consult 44 for the webhook's). One entry per line. */
@@ -45,6 +47,7 @@ export const SECRET_LABELS: Record<string, string> = {
   api_key: 'API key',
   auth_header: 'Auth header',
   webhook_secret: 'Webhook signing secret',
+  auth_token: 'Auth Token',
 };
 
 function catalogEntry(provider: string, spec: ProviderSpec, roles: string[]): CatalogProvider {
