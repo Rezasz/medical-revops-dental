@@ -4469,7 +4469,7 @@ describe('assistant engine: a thread keeps its active scenario (FD-161)', () => 
     expect(policyOf(t)).toEqual({ policy: 'human', scenario_key: 'cost', via: 'wf:wf_rev' });
   });
 
-  it("a staff reply after the held turn ends the hold; the assistant's own messages and a blocked one do not", async () => {
+  it('a staff reply or a workflow message after the held turn ends the hold; a blocked staff reply does not', async () => {
     const r = await intakeRig();
     const phones = strangerPhones(r);
     const cases = [
@@ -4552,6 +4552,44 @@ describe('assistant engine: a thread keeps its active scenario (FD-161)', () => 
     const t = await turn(r, id);
     expect(classifiedOf(t)).not.toHaveProperty('hint');
     expect(policyOf(t)).toEqual(NO_SCENARIO);
+  });
+
+  // Re-review R1: only a message others sent after the held turn started ends the hold. An older staff reply or workflow
+  // message loses to a newer turn that replied in a scenario, which is what FD-161 adds for a patient the practice has
+  // texted before.
+  it('a staff reply or workflow message sent before the held turn keeps the hold', async () => {
+    const r = await intakeRig();
+    const [phone] = strangerPhones(r) as [string];
+    const id = await asksName(r, phone, NOOR);
+    clockMs += 60_000;
+    const at = new Date(clockMs).toISOString();
+    recordOutbound(r.db, id, { body: 'Hi, this is the front desk. Happy to help you get set up.', author: { kind: 'staff', id: seedAgent(r.db).id }, delivery: 'sent' });
+    const wf = insertWorkflow(r.db, { key: 'wf_old', name: 'Old', description: '', pattern: 'cadence', kind: 'recall', status: 'on', seeded: false, banner: null }, testCadence(), { kind: 'system' }).id;
+    const run = Number(
+      r.db
+        .prepare(
+          `INSERT INTO workflow_runs (workflow_id, subject_kind, subject_id, patient_id, audience_ref, anchor, state, created_at, updated_at)
+             VALUES (?, 'patient', 'p_old', 'p_old', 'due:x', '2026-11-01', 'active', ?, ?)`,
+        )
+        .run(wf, at, at).lastInsertRowid,
+    );
+    r.db
+      .prepare(
+        `INSERT INTO workflow_run_steps (run_id, step_id, version, attempt, kind, channel, client_ref, outcome, conversation_id, at)
+           VALUES (?, 's1', 1, 1, 'message', 'sms', 'wf:old:s1:1', 'sent', ?, ?)`,
+      )
+      .run(run, id, at);
+    // A newer turn the classifier places in intake with high confidence replies there: the hold starts again from it.
+    clockMs += 60_000;
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'new_patient_intake' }, loop: [() => say('May I have your first name and date of birth?')] });
+    writes(r, phone, 'yes I still want to come in as a new patient');
+    expect(policyOf(await turn(r, id))).toEqual(INTAKE);
+    clockMs += 60_000;
+    r.deps.chatModel = scripted({ classify: NOOR.classify, loop: [() => say('Thanks for the details.')] });
+    writes(r, phone, NOOR.details);
+    const t = await turn(r, id);
+    expect(classifiedOf(t)).toMatchObject({ hint: 'scenario' });
+    expect(policyOf(t)).toEqual(INTAKE);
   });
 
   it('the scenario ends when its work completes, on a hand-off, on a resolve, and after SCENARIO_HOLD_MS', async () => {
