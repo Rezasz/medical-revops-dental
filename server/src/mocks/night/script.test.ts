@@ -319,6 +319,53 @@ describe('the night script', () => {
     expect(dueReplies(sc, sc.fired).filter((r) => ruleOf(r.key) === 'stop')).toEqual([]);
   });
 
+  it('a recall-yes patient picks from each offer until a visit is on the books (FD-165)', () => {
+    n = 0;
+    seq = 0;
+    const p = patient('k1');
+    const v = va('k2');
+    const out1 = msg(p, '18:00');
+    const yes = msg(p, '18:20', { direction: 'inbound' });
+    const offer = msg(p, '18:21');
+    const vaAsk = msg(v, '19:30', { direction: 'inbound', client_ref: null });
+    const vaOffer = msg(v, '19:31');
+    const base = ctx({ time: '19:45', patients: [p, v], messages: [out1, yes, offer, vaAsk, vaOffer], va: (id) => (id === 'k2' ? 'pending' : null) });
+    const fired = new Set(['recall_yes_1:k1', 'va_booking:k2']);
+    const c = { ...base, fired };
+    // The practice offered times: each patient picks the first one.
+    expect(dueReplies(c, fired).map((r) => [r.key, r.body])).toEqual([
+      ['recall_yes_1:k1:followup', 'The first one works for me, thanks!'],
+      ['va_booking:k2:followup', 'The first one works for me, thanks!'],
+    ]);
+
+    // The pick lost its time (FD-162: nothing is booked in that turn), and the practice offers again: the patient picks again.
+    const pick = msg(p, '20:00', { direction: 'inbound' });
+    const vaPick = msg(v, '20:00', { direction: 'inbound' });
+    const picked = new Set([...fired, 'recall_yes_1:k1:followup', 'va_booking:k2:followup']);
+    const waiting = { ...c, now: at('20:10'), messages: [...c.messages, pick, vaPick], fired: picked };
+    // Not before the practice has answered the pick.
+    expect(dueReplies(waiting, picked)).toEqual([]);
+    const reoffer = msg(p, '20:01');
+    const vaReoffer = msg(v, '20:01');
+    const again = { ...waiting, messages: [...waiting.messages, reoffer, vaReoffer] };
+    expect(dueReplies(again, picked).map((r) => [r.key, r.body, r.at.toISOString()])).toEqual([
+      ['recall_yes_1:k1:followup:2', 'The first one works for me, thanks!', reoffer.at.toISOString()],
+      ['va_booking:k2:followup:2', 'The first one works for me, thanks!', vaReoffer.at.toISOString()],
+    ]);
+
+    // A pick that booked is answered by its confirmation: with the visit on the books, nobody picks again.
+    const booked = {
+      ...again,
+      appointments: [visit('b1', 'k1', { type: 'prophy', status: 'scheduled', date: '2026-11-18' }), visit('b2', 'k2', { type: 'prophy', status: 'scheduled', date: '2026-11-19' })],
+    };
+    expect(dueReplies(booked, picked)).toEqual([]);
+
+    // At most four picks a patient, whatever the practice keeps offering.
+    const four = new Set([...picked, 'recall_yes_1:k1:followup:2', 'recall_yes_1:k1:followup:3', 'recall_yes_1:k1:followup:4', 'va_booking:k2:followup:2', 'va_booking:k2:followup:3', 'va_booking:k2:followup:4']);
+    const more = { ...again, messages: [...again.messages, msg(p, '21:00', { direction: 'inbound' }), msg(p, '21:01'), msg(v, '21:00', { direction: 'inbound' }), msg(v, '21:01')], fired: four };
+    expect(dueReplies(more, four)).toEqual([]);
+  });
+
   it('the crown question falls back to an unprompted text at 20:15, and the recall rules to unprompted texts at 18:45 when no message reached enough patients', () => {
     n = 0;
     seq = 0;
