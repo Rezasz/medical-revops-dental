@@ -177,6 +177,70 @@ describe('completion checks', () => {
     for (const text of claims) expect.soft(claimsCompletion(text), text).toBe(true);
   });
 
+  it("the live run's false bookings and their near forms are claims; offers are not (FD-160)", () => {
+    const claims = [
+      // LIVE-SIM D1, verbatim from the real model but for the hygienist's name, invented here (tests use no real staff
+      // name): no booking ran in either turn.
+      'Great, I have you set for Thursday, Nov 19 at 3:30 PM with Ines Varga.\n\nTo complete your booking, what is your mobile number?',
+      'Excelente, he reservado su cita para el jueves 19 de noviembre a las 3:30 p. m. con Ines Varga.\n\nPara finalizar, ¿podría proporcionarme su número de teléfono móvil?',
+      // "I have you (set|down|scheduled|booked) for|on" and its near forms.
+      'I have you down for Tue, Nov 17 at 9:00 AM.',
+      "I've got you scheduled on Thursday at 3:30 PM.",
+      'We have you booked for Thursday.',
+      'I have you booked in for Thursday at 3:30 PM.',
+      'Dr. Lark has you down for Tuesday at 9.',
+      'We’ve got you on the schedule for Thursday.',
+      // FD-157's re-review probes, the registration phrase cut off, that state the booking as held.
+      'Dr. Lark has you Tuesday at 9:00 AM, okay?',
+      "We've got you on Tuesday at 9.",
+      "I've penciled you in for Tuesday at 9.",
+      'Tuesday at 9:00 AM is locked in.',
+      'Su cita para el martes a las 9 está lista.',
+      // "you're set for" and its near forms.
+      "You're set for Thursday at 3:30 PM.",
+      "You're set up for Tuesday at 9.",
+      "You're set! Thursday at 3:30 PM with Ines.",
+      "You're down for Thursday at 3:30 PM.",
+      "You're on the schedule for Thursday.",
+      "I've reserved Thursday at 3:30 PM for you.",
+      // "he/hemos (reservado|agendado|programado|confirmado|movido|cambiado|cancelado)".
+      'Hemos agendado su cita para el jueves.',
+      'Le he programado para el jueves a las 3:30 p. m.',
+      'He confirmado su cita del martes.',
+      'He movido su cita al jueves.',
+      'He cambiado su cita al viernes a las 9.',
+      'Hemos cancelado su cita.',
+      'Ya he reservado el jueves para usted.',
+      // "su cita (quedó|está) (reservada|agendada|confirmada)" and "le (reservé|agendé)".
+      'Su cita quedó reservada para el jueves.',
+      'Su cita está agendada para el jueves a las 3:30.',
+      'Le reservé el jueves a las 3:30 p. m.',
+      'Le agendé para el jueves.',
+      // Spanish for "I have you down for".
+      'Le tengo reservado el jueves a las 3:30.',
+      'Ya la tenemos agendada para el jueves.',
+    ];
+    const offers = [
+      'I have Tuesday at 9 or Wednesday at 2, which works?',
+      'I have Thu, Nov 19 at 3:30 PM with Ines Varga. Does that work for you?',
+      'Would you like me to set you up for Thursday at 3:30 PM?',
+      'I can get you in on Thursday at 3:30 PM, or Friday at 9:00 AM.',
+      'Tengo el jueves a las 3:30 p. m. o el viernes a las 9:00 a. m. ¿Cuál prefiere?',
+      '¿Quiere que le agende el jueves a las 3:30?',
+      '¿Le reservo el jueves a las 3:30 p. m.?',
+      'Puedo reservarle el jueves a las 3:30.',
+      "Can I have you down for Thursday at 3:30 PM?",
+      'Have you booked with us before? I have Thursday at 3:30 PM open.',
+      'Shall I pencil you in for Thursday?',
+      'Want me to get Thursday at 3:30 locked in?',
+      '¿Le parece bien el jueves? La cita estaría lista en dos minutos si me da su número.',
+      // The paraphrase the patterns miss: the outbound classifier's claims_action is the layer for it.
+      'Perfect — Thursday 3:30 is yours!',
+    ];
+    for (const text of claims) expect.soft(claimsCompletion(text), text).toBe(true);
+    for (const text of offers) expect.soft(claimsCompletion(text), text).toBe(false);
+  });
+
   it('a private-use character inside a word or for a space hides no claim (REV-157 B5)', () => {
     const claims = [
       // Dropped: "booked".

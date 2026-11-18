@@ -165,10 +165,18 @@ export function pickFromOptions(text: string, options: { slot_id: string; label:
 
 const CLAIMS: readonly RegExp[] = [
   // English
-  /\byou(?:'re| are) (?:all )?(?:booked|scheduled|confirmed|rescheduled|set for|on the wait ?list)\b/u,
-  /\byou(?:'re| are) all set\b/u,
-  /\b(?:i'?ve|i have|we'?ve|we have) (?:booked|scheduled|confirmed|moved|rescheduled|cancell?ed|added you|put you)\b/u,
-  /\b(?:i|we) (?:booked|scheduled|confirmed|moved|rescheduled|cancell?ed|added you|put you)\b/u,
+  /\byou(?:'re| are) (?:all )?(?:booked|scheduled|confirmed|rescheduled|reserved|set for|on the wait ?list)\b/u,
+  // "You're set!", "you're set up for Tuesday" (FD-160): "all" is not needed for the claim.
+  /\byou(?:'re| are) (?:all |now )?set\b/u,
+  /\byou(?:'re| are) (?:now )?(?:down|pencil+ed in|locked in|on the (?:schedule|books|calendar)) for\b/u,
+  // LIVE-SIM D1's "I have you set for Thursday": a booking stated as held (FD-160). A subject comes first, so the
+  // question "have you booked with us before?" is not read, and no "can" or "would" before it, so neither is the offer
+  // "can I have you down for Thursday?".
+  /(?<!\b(?:can|could|shall|should|may|might|would|will) )\b(?:(?:i|we|they)(?:'ve got|'ve| have got| have| got)|(?:she|he)(?:'s got| has got| has)|has(?: got)?) you (?:all )?(?:(?:set|down|scheduled|booked|confirmed|reserved|pencil+ed in|locked in|in|on the (?:schedule|books|calendar))(?: in)? (?:for|on|at)\b|(?:(?:in|on|for) )?(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?|tomorrow|today|tonight)\b)/u,
+  /\bpencil+ed (?:you |it |that )?in\b/u,
+  /\b(?:is|are|'s|'re) (?:now |all )?locked in\b|\b(?:i'?ve|we'?ve|i|we) locked (?:it |that |you |this )?in\b/u,
+  /\b(?:i'?ve|i have|we'?ve|we have) (?:booked|scheduled|confirmed|moved|rescheduled|cancell?ed|reserved|added you|put you)\b/u,
+  /\b(?:i|we) (?:booked|scheduled|confirmed|moved|rescheduled|cancell?ed|reserved|added you|put you)\b/u,
   /\b(?:was|has been|have been) (?:now )?(?:booked|scheduled|confirmed|moved|rescheduled|cancell?ed|requested|submitted)\b/u,
   // "is scheduled" is how a reply states a visit already on the books, so the present tense is the done words only.
   /\bis (?:now )?(?:booked|confirmed|rescheduled|cancell?ed)\b/u,
@@ -177,6 +185,11 @@ const CLAIMS: readonly RegExp[] = [
   // Spanish
   /\b(?:esta|quedo|queda|ha sido|fue) (?:ya )?(?:confirmad|agendad|programad|reservad|reprogramad|cancelad)[ao]s?\b/u,
   /\bsu cita (?:quedo|queda|esta)\b/u,
+  /\bcita\b[^.?!]{0,60}\b(?:esta|quedo) lista\b/u,
+  // LIVE-SIM D1's "he reservado su cita" (FD-160): the present perfect of a done verb, "le he", "ya hemos" and all.
+  /\b(?:he|hemos) (?:ya )?(?:reservado|agendado|programado|reprogramado|confirmado|movido|cambiado|cancelado|anotado|apuntado|apartado|registrado|agregado)\b/u,
+  // "Le tengo reservado el jueves": Spanish for "I have you down for".
+  /\b(?:le|lo|la|los|las) (?:tengo|tenemos) (?:ya )?(?:reservad|agendad|programad|anotad|apuntad|apartad|confirmad)[oa]s?\b/u,
   // Folding drops the accent of "reservé" (done), which then reads like "que le reserve" (an offer): not after "que".
   /(?<!\bque )\b(?:le|lo|la) (?:agende|programe|reserve|reprograme|confirme|anote|apunte|agregue|registre|puse)\b/u,
   /(?<!\bque )\b(?:agende|programe|reserve|reprograme|cancele|confirme) su cita\b/u,
