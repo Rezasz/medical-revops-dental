@@ -5,7 +5,7 @@ next: FD-160 re-review 2 and FD-162 re-review, then merge 160 then 162 into inte
 tests: server 3335 | 3 todo · flows 20 · web 1069 (integ/demo 6974b49, 2026-11-18 06:38)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-18 21:28 +04
+updated: 2026-11-18 21:35 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -27,8 +27,11 @@ Prima's live app. Push to `origin` and deploy only on the user's go.**
   `.agents/FIX-LIVE/common.md` (never `git stash`, never `cd` into a worktree). Each task is in
   `.claude/worktrees/fd-N` on `task/fd-N`, branched from main `814793c`, committed and clean.
   - **Running at write time** (dead if the session restarted; re-dispatch from their briefs):
-    - FD-160 re-review 3 (2026-11-18 21:21), brief `.agents/FD-160/rereview-3-brief.md`, writes
-      `.agents/FD-160/rereview-3.md`, scope `422b6bc..1191f75`. If it is approved, FD-160 is DONE at `1191f75`.
+    - FD-160 fix 4 (2026-11-18 21:35; a FRESH gp · opus · high implementer), brief `.agents/FD-160/fix-4-brief.md`,
+      report to save as `.agents/FD-160/report-fix-4.md`. Ruling: remove the day reader (fixes 2-3) and go back to
+      fix 1's rule (HELD lines block only with no visits; with visits the visit-aware classifier decides); keep fix 1
+      and the fix-2 probes; Spanish "le tengo" leaves the held lines (B3, F1). Then a scoped re-review 4 (scope
+      `1191f75..HEAD`).
     - (FD-162 is DONE and merged; only the FD-160 re-review 3 is running.)
   - **Branch state (2026-11-18 21:28):** FD-160 `1191f75` (in re-review 3); FD-161 `3f6c91b`, FD-162 `47e2fe4`,
     FD-164 `0402ab8` all DONE and merged into `integ/fix-live` (worktree `.claude/worktrees/integ-fix-live`, head
@@ -510,3 +513,9 @@ follows it. The Tasks table and the decisions log carry over; closed material is
   (`ddfd18b`) ahead of FD-160 to save time: conflicts resolved per review I2 (import union, shared COMPLETING plus
   READ_STATES/BOOKING_WRITES, both describes kept, the recall-hint test expects `scenario`); FD-161's describe lost
   its closing braces at the join, restored. Typecheck 0; 73 files, 740 passed.
+- 2026-11-18 21:35 · FD-160 re-review 3: CHANGES REQUIRED (`.agents/FD-160/rereview-3.md`; plants 2/2): four
+  regressions from fix 3, B1 'a.m.' splits a sentence (false pass), B2 '8th of January' and dates with a year (false
+  pass), B3 Spanish 'le tengo 2 opciones' (false block), B4 ordinals and 'St' (false block); F1 'Le tengo mañana a
+  las 9 o a las 11, ¿cuál prefiere?' blocks. Ruling: the day reader does not converge (third round of new gaps) and
+  is not needed for safety now that FD-162 refuses unread writes and the classifier sees the visit list; remove it
+  and return to fix 1's rule. Round 5 for FD-160, so a fresh implementer.
