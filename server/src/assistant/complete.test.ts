@@ -289,12 +289,12 @@ describe('completion checks', () => {
     ]) expect.soft(claimsCompletion(text, { onBooks: true }), text).toBe(false);
   });
 
-  it('"we have you on Nov 20" and "le tenemos para el próximo martes" are held bookings (FD-160 fix 3, R3)', () => {
-    for (const text of ['We have you on Nov 20 at 9.', 'We have you on the 20th.', 'We have you for 11/20.', 'We have you next Tuesday at 9.', 'We have you this Friday.', 'Le tenemos para el próximo martes.', 'Le tenemos el 20 a las 9.']) {
+  it('"we have you on Nov 20" is a held booking, and "le tenemos para el próximo martes" an offer (FD-160 fix 3, R3; fix 5)', () => {
+    for (const text of ['We have you on Nov 20 at 9.', 'We have you on the 20th.', 'We have you for 11/20.', 'We have you next Tuesday at 9.', 'We have you this Friday.']) {
       expect.soft(claimsCompletion(text), text).toBe(true);
     }
     // Offers and questions still pass.
-    for (const text of ['I have Nov 20 at 9 or Nov 21 at 2. Which works?', 'Can we have you in on Nov 20?', '¿Le parece bien el próximo martes?', 'We have openings on Nov 20 at 9.']) {
+    for (const text of ['I have Nov 20 at 9 or Nov 21 at 2. Which works?', 'Can we have you in on Nov 20?', '¿Le parece bien el próximo martes?', 'We have openings on Nov 20 at 9.', 'Le tenemos para el próximo martes.', 'Le tenemos el 20 a las 9.']) {
       expect.soft(claimsCompletion(text), text).toBe(false);
     }
   });
@@ -304,7 +304,8 @@ describe('completion checks', () => {
       expect.soft(claimsCompletion(text), `no books: ${text}`).toBe(false);
       expect.soft(claimsCompletion(text, { onBooks: true }), `books: ${text}`).toBe(false);
     }
-    for (const text of ['Le tenemos el 20 a las 9.', 'Le tenemos el día 20.']) expect.soft(claimsCompletion(text), text).toBe(true);
+    // Fix 5: a Spanish "le tenemos" with a day is an offer; the visit-aware check covers a false booking.
+    for (const text of ['Le tenemos el 20 a las 9.', 'Le tenemos el día 20.']) expect.soft(claimsCompletion(text), text).toBe(false);
   });
 
   it('"le tengo" with a day is an offer, and a dated held line that asks or offers an alternative is no claim (FD-160 fix 4, REV-160d F1)', () => {
@@ -319,7 +320,7 @@ describe('completion checks', () => {
       'If we have you on Nov 20 at 9, would that work?',
     ]) expect.soft(claimsCompletion(text), text).toBe(false);
     // A question or an alternative in another sentence leaves a held one a claim.
-    for (const text of ['Le tenemos el 20 a las 9. ¿Algo más?', 'We have you on Nov 20 at 9.\nOr did you want a later time?', "We have you on the 20th. Anything else I can help with?"]) {
+    for (const text of ['We have you on Nov 20 at 9.\nOr did you want a later time?', "We have you on the 20th. Anything else I can help with?"]) {
       expect.soft(claimsCompletion(text), text).toBe(true);
     }
   });
