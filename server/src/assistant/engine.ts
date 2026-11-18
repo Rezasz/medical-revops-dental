@@ -56,7 +56,7 @@ import { actionsIn, BUILTIN_ACTIONS, listScenarios } from './scenarios.js';
 import { joinAnswers, readAnswer, redFlagQuestion, SCREENING_SCENARIO, screeningAnswers, screeningOpen } from './screening.js';
 import { enabledCards, getAssistantSettings, humanFirstName } from './settings.js';
 import { fixedText, HANDOFF_NOTES, mediaNote, NONE_LEFT, type TextKey } from './texts.js';
-import { finishTurn, lastInputTo, lastOffer, lastPlacedOffer, startTurn, Trace, type Offered, type PlacedOffer } from './trace.js';
+import { finishTurn, lastActiveScenario, lastInputTo, lastOffer, lastPlacedOffer, startTurn, Trace, type ActiveScenario, type Offered, type PlacedOffer } from './trace.js';
 import type { AssistantRunner } from './trigger.js';
 
 export const MAX_TOOL_ROUNDS = 5;
@@ -65,6 +65,12 @@ export const HISTORY_LIMIT = 30;
 const REPLY_MAX_TOKENS = 1000;
 /** FD-29 signs an offered slot for 30 minutes: an older offer cannot be picked. */
 const OFFER_TTL_MS = 30 * 60_000;
+/**
+ * A thread keeps its active scenario this long after the turn that placed it (FD-161): a day, as a screening stays open
+ * after its question (SCREENING_WINDOW_MS), since a patient may answer the assistant's question hours later. Past it, a
+ * follow-up the classifier cannot place is the front office's again.
+ */
+export const SCENARIO_HOLD_MS = 24 * 3_600_000;
 /**
  * At most one 911 an hour in a conversation (consultant 3). A patient in trouble often writes again within minutes, and
  * the practice's own 911, quoted back, trips the detector again: the same text each time tells them nothing new, while
@@ -111,6 +117,8 @@ export interface TurnSubject {
    * via of the turn that made it, when that turn placed one, are what the pick hint names (FD-129 item 10).
    */
   offered?: { at: IsoTime; options: Offered[]; scenario_key?: string; via?: string };
+  /** An unsaved subject's active scenario (FD-161), with its turn's time: the engine counts it only within SCENARIO_HOLD_MS. */
+  active?: ActiveScenario & { at: IsoTime };
 }
 
 /** One input message: its id when it is a saved message (a real turn), null in a dry run. */
@@ -208,6 +216,8 @@ interface Turn {
   history: MessageRow[];
   /** a dry run's held offer (TurnSubject.offered); read only on an unsaved subject */
   held?: TurnSubject['offered'];
+  /** a dry run's active scenario (TurnSubject.active); read only on an unsaved subject */
+  heldActive?: TurnSubject['active'];
   signal: AbortSignal;
   trace: Trace;
   turnId: number;
@@ -1051,6 +1061,9 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     // FD-129 item 10: a pick of the open offer, after the screening's hint and before the workflows'.
     const pick = pickHint(t);
     if (pick) out.push(pick);
+    // FD-161: the thread's active scenario, after the pick's and before the workflows'.
+    const active = activeHint(t);
+    if (active) out.push(active);
     for (const h of deps.turnHints ?? []) {
       const r = h.hint(deps.db, t.c, now());
       if (r) out.push({ key: h.key, scenario_key: r.scenario_key, via: r.via });
@@ -1070,6 +1083,19 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     const picks = offer !== null && pickFromOptions(t.texts.at(-1) ?? '', offer.options) !== null;
     if (offer === null || !picks || offer.scenario_key === SCREENING_SCENARIO) return null;
     return { key: 'offer', scenario_key: offer.scenario_key, via: offer.via };
+  }
+
+  /**
+   * The active scenario's hint (FD-161): a follow-up the classifier cannot place with high confidence, such as an answer
+   * to the assistant's own question, stays in the scenario the thread's last turn replied in, with that turn's via. Never
+   * the screening's, for the pick hint's reason.
+   */
+  function activeHint(t: Turn): HintResult | null {
+    const since = nowMs() - SCENARIO_HOLD_MS;
+    const held = t.heldActive && Date.parse(t.heldActive.at) >= since ? t.heldActive : null;
+    const active = unsaved(t) ? held : lastActiveScenario(deps.db, t.c.id, new Date(since).toISOString());
+    if (active === null || active.scenario_key === SCREENING_SCENARIO) return null;
+    return { key: 'scenario', scenario_key: active.scenario_key, via: active.via };
   }
 
   async function mediaTurn(t: Turn): Promise<void> {
@@ -1307,6 +1333,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       o.signal,
     );
     if (subject.offered) t.held = subject.offered;
+    if (subject.active) t.heldActive = subject.active;
     await execute(t, o.signal);
     return result(t);
   }

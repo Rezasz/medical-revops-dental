@@ -29,6 +29,7 @@ import type { Appointment } from '../integrations/contracts/pms.js';
 import { setClockForTests } from '../lib/clock.js';
 import { dentrixModule } from '../mocks/dentrix/module.js';
 import { startMocks, type RunningMocks } from '../mocks/harness.js';
+import { ATLANTIC_SCENARIOS } from '../seed/atlanticSetup.js';
 import { GENERAL_OPENERS } from './openers.js';
 
 const TUESDAY_10 = Date.parse('2026-11-10T10:00:00-07:00'); // the practice is open
@@ -324,6 +325,44 @@ describe('playground routes', () => {
     expect(second.messages.at(-1)?.body).toBe(`You're booked for ${offered[0]!.label}.`);
     expect(r.seen.at(-1)?.offered?.options).toEqual(offered.map((o) => ({ slot_id: o.slot_id, label: o.label })));
     // Nothing outside the Playground's tables, and no appointment in the mock Dentrix.
+    expect(counts(r)).toEqual(before);
+  });
+
+  it("a new number's name and date of birth, sent after the assistant asked for them, stay in new patient intake (FD-161)", async () => {
+    const r = await rig();
+    const seed = ATLANTIC_SCENARIOS.find((x) => x.key === 'new_patient_intake');
+    if (!seed) throw new Error('no seed scenario new_patient_intake');
+    upsertScenario(r.db, ScenarioInput.parse(seed));
+    const s = await start(r, { channel: 'sms', patient_id: null });
+    const before = counts(r);
+    // The demo script's first two texts and the live run's classifications and replies (LIVE-SIM events.log).
+    r.t.deps.chatModel = scripted({
+      classify: { scenario_key: 'new_patient_intake', reason: 'The sender explicitly identifies as a new patient and is looking to schedule an initial visit for a cleaning.' },
+      loop: [() => say('Welcome to Atlantic Dental! We are happy to help you with that. To get started, may I have your first name?')],
+    });
+    const first = await play(r, s.id, 'hi! are you taking new patients? i need a cleaning');
+    expect(detailOf(first.turn, 'policy')).toEqual({ policy: 'auto', scenario_key: 'new_patient_intake', via: 'new_patient_intake' });
+
+    let offered: { slot_id: string; label: string }[] = [];
+    r.t.deps.chatModel = scripted({
+      classify: { scenario_key: null, confidence: 'low', reason: '' },
+      loop: [
+        () => call('register_new_patient', { first_name: 'Noor', last_name: 'Valtierra', date_of_birth: '1985-06-14' }),
+        () => call('find_slots', { type: 'new_patient_exam' }),
+        (req) => {
+          offered = optionsIn(req);
+          return say(`Thank you, Noor. Here are our next available times for a new patient exam:\n\n${offered.map((o) => `- ${o.label}`).join('\n')}\n\nWhich of these works best for you?`);
+        },
+      ],
+    });
+    const second = await play(r, s.id, "I'm Noor Valtierra, dob 6/14/1985");
+    // The session holds its scenario as a conversation does, and the engine places the turn with it.
+    expect(r.seen.at(-1)?.active).toMatchObject({ scenario_key: 'new_patient_intake', via: 'new_patient_intake' });
+    expect(detailOf(second.turn, 'classified')).toMatchObject({ scenario_key: null, confidence: 'low', hint: 'scenario' });
+    expect(detailOf(second.turn, 'policy')).toEqual({ policy: 'auto', scenario_key: 'new_patient_intake', via: 'new_patient_intake' });
+    expect(second.turn.outcome).toBe('replied');
+    expect(offered.length).toBeGreaterThan(1);
+    expect(second.messages.at(-1)?.body).toContain(offered[0]!.label);
     expect(counts(r)).toEqual(before);
   });
 

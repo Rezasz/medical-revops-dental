@@ -5,6 +5,7 @@
 import type { IsoTime, Policy, TurnOutcome, TurnStep } from '../contracts.js';
 import { parseJson, type Db } from '../db/core.js';
 import { nowIso } from '../lib/clock.js';
+import { COMPLETING } from './scenarios.js';
 
 export class Trace {
   readonly steps: TurnStep[] = [];
@@ -119,6 +120,52 @@ export function lastPlacedOffer(db: Db, conversationId: number, since: IsoTime):
   for (const raw of rows) {
     const steps = parseJson<TurnStep[]>(raw, []);
     if (steps.some((s) => offerIn(s) !== null)) return placedOffer(steps);
+  }
+  return null;
+}
+
+/** The scenario a thread is in (FD-161), with the via of the turn that placed it. */
+export interface ActiveScenario {
+  scenario_key: string;
+  via: string;
+}
+
+/**
+ * The scenario a finished turn leaves its thread in: the one it placed, when the turn replied and neither completed the
+ * work (an action of COMPLETING succeeded, dry or not), nor handed off (in code, or the model's hand_off). Null
+ * otherwise: a draft and a blocked or failed reply hand off, so only a reply keeps it.
+ */
+export function activeIn(outcome: TurnOutcome, steps: readonly TurnStep[]): ActiveScenario | null {
+  if (outcome !== 'replied') return null;
+  let placed: ActiveScenario | null = null;
+  for (const step of steps) {
+    if (step.kind === 'handoff') return null;
+    if (step.kind === 'action') {
+      const d = step.detail as { name?: unknown; result?: { ok?: unknown } } | null;
+      if (d?.result?.ok === true && typeof d.name === 'string' && ((COMPLETING as readonly string[]).includes(d.name) || d.name === 'hand_off')) return null;
+    }
+    placed ??= placementIn(step);
+  }
+  return placed;
+}
+
+/**
+ * The conversation's active scenario: the newest finished turn since `since` that took input decides (a turn that took
+ * none, such as a no_input skip, is passed over), and a resolve after it started ends it.
+ */
+export function lastActiveScenario(db: Db, conversationId: number, since: IsoTime): ActiveScenario | null {
+  const rows = db
+    .prepare('SELECT started_at, outcome, trace FROM assistant_turns WHERE conversation_id = ? AND finished_at IS NOT NULL AND started_at >= ? ORDER BY id DESC LIMIT 20')
+    .all(conversationId, since) as { started_at: IsoTime; outcome: TurnOutcome; trace: string }[];
+  for (const row of rows) {
+    const steps = parseJson<TurnStep[]>(row.trace, []);
+    if (!steps.some((s) => s.kind === 'identified')) continue;
+    const active = activeIn(row.outcome, steps);
+    if (active === null) return null;
+    const resolved = db
+      .prepare("SELECT 1 FROM conversation_events WHERE conversation_id = ? AND type = 'status' AND json_extract(detail, '$.to') = 'resolved' AND at >= ?")
+      .get(conversationId, row.started_at);
+    return resolved === undefined ? active : null;
   }
   return null;
 }

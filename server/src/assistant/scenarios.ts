@@ -19,7 +19,7 @@ export const BUILTIN_ACTIONS: readonly string[] = [
   'knowledge_lookup',
 ];
 
-const COMPLETING: readonly CompletingAction[] = ['book_slot', 'reschedule_visit', 'cancel_visit', 'confirm_visit', 'add_to_waitlist', 'create_records_request'];
+export const COMPLETING: readonly CompletingAction[] = ['book_slot', 'reschedule_visit', 'cancel_visit', 'confirm_visit', 'add_to_waitlist', 'create_records_request'];
 // Every fixed message, so a new one cannot be left out of the holding choice by mistake.
 const MESSAGE_KEYS = Object.keys({
   emergency_911: true,
