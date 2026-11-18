@@ -239,6 +239,25 @@ const teamOf = (r: Rig, id: number): string | null => {
 };
 const kinds = (t: TurnResult): string[] => t.steps.map((s) => s.kind);
 const sentTo = (r: Rig, to: string): string[] => r.sent.filter((s) => s.to === to).map((s) => s.body);
+/** The new-patient intake scenario, on auto unless told (FD-157). */
+function intake(r: Rig, policy: 'auto' | 'draft' = 'auto'): void {
+  upsertScenario(
+    r.db,
+    ScenarioInput.parse({
+      key: 'new_patient_intake',
+      title: 'New patient intake',
+      when_applies: 'Someone with no record at the practice wants to become a patient.',
+      steps: '1. Ask for their first name, last name and date of birth.\n2. Use @register_new_patient.\n3. Offer times with @find_slots.',
+      policy,
+      team_key: 'front_office',
+    }),
+  );
+}
+/** Numbers on file for no one (0101 to 0999, past the practice's 0100): a number registers once a day, so each case takes its own. */
+function strangerPhones(r: Rig): string[] {
+  const known = new Set(r.db.prepare('SELECT phone FROM crm_patients WHERE phone IS NOT NULL').pluck().all() as string[]);
+  return Array.from({ length: 899 }, (_, i) => `+16025550${String(i + 101)}`).filter((n) => !known.has(n));
+}
 /** A label's own time, "1:00 PM": a pick by matching, which needs no list the patient read (FD-135). */
 const timeOf = (label: string): string => /\d{1,2}:\d{2} [AP]M/.exec(label)![0];
 const EMERGENCY_911 = fixedMessage('emergency_911', 'en', { humanName: HUMAN });
@@ -643,46 +662,185 @@ describe('assistant engine', () => {
     expect(r.mocks.store.list<Appointment>('appointment').filter((a) => a.patient_id === p.id && a.booked_by === 'assistant')).toEqual([]);
   });
 
-  it('a registration this turn lets "you\'re all set up" through, and never a booking claim (FD-157)', async () => {
+  it('after a registration this turn, a reply refused as a claim is replaced by code\'s own text, with no hand-off (FD-157)', async () => {
     const r = await rig();
-    upsertScenario(
-      r.db,
-      ScenarioInput.parse({
-        key: 'new_patient_intake',
-        title: 'New patient intake',
-        when_applies: 'Someone with no record at the practice wants to become a patient.',
-        steps: '1. Ask for their first name, last name and date of birth.\n2. Use @register_new_patient.\n3. Offer times with @find_slots.',
-        policy: 'auto',
-        team_key: 'front_office',
-      }),
-    );
-    // Numbers on file for no one (0101 to 0199), one per case: a number registers once a day.
-    const known = new Set(r.db.prepare('SELECT phone FROM crm_patients WHERE phone IS NOT NULL').pluck().all() as string[]);
-    const strangers = Array.from({ length: 99 }, (_, i) => `+160255501${String(i + 1).padStart(2, '0')}`).filter((n) => !known.has(n));
+    saveAssistantSettings(r.db, { ...DEFAULT_ASSISTANT_SETTINGS, languages: ['en', 'es'] });
+    intake(r);
     const OFFER = "Thanks Sam, you're all set up! Here are some times: Tue, Nov 17 at 9:00 AM or Thu, Nov 19 at 10:00 AM. Which works?";
-    const cases = [
-      { registers: { first_name: 'Sam', last_name: 'Quillfeather', date_of_birth: '1990-04-02' }, reply: OFFER, claim: false },
-      { registers: { first_name: 'Sam', last_name: 'Brindlecombe', date_of_birth: '1988-07-19' }, reply: "Thanks Sam, you're all set up! You're booked for Tue, Nov 17 at 9:00 AM.", claim: true },
-      { registers: null, reply: OFFER, claim: true },
-      // FD-157 fix 2: once "all set up" is cut, an arrival and a time stated as fact still refuse the reply.
-      { registers: { first_name: 'Sam', last_name: 'Ottervale', date_of_birth: '1991-03-05' }, reply: "You're all set up! Looking forward to seeing you Tuesday at 9!", claim: true },
+    const replies = [
+      // The rehearsal's reply: its "you're all set up" is a claim, so code answers.
+      OFFER,
+      // REV-157 round 2's 22 bypasses of the pattern exception.
+      "You're all set up, Sam. Dr. Lark has you Tuesday at 9:00 AM. Could you arrive 15 minutes early?",
+      "You're all set up, Sam. Dr. Lark has you Tuesday at 9:00 AM. Shall I text you a reminder tomorrow?",
+      "You're all set up, Sam. Dr. Lark has you Tuesday at 9:00 AM. Want a reminder at 8?",
+      'Le agregué como paciente nuevo. La doctora le atiende el martes a las 9. ¿Puede llegar 15 minutos antes?',
+      "You're all set up, Sam. Dr. Lark has you Tuesday at 9:00 AM. Please arrive 10 or 15 minutes early.",
+      "You're all set up, Sam. Dr. Lark has you Tuesday at 9:00 AM; the visit runs 60 or 90 minutes.",
+      'Le agregué como paciente nuevo. La doctora le atiende el martes a las 9. Llegue 10 o 15 minutos antes.',
+      "You're all set up, Sam. Dr. Lark has you Tuesday at 9:00 AM, Thursday at 10:00 AM for the follow-up.",
+      "You're all set up, Sam! Dr. Lark has you Tuesday at 9:00 AM — anything else I can help with?",
+      "You're all set up, Sam. Dr. Lark has you Tuesday at 9:00 AM, okay?",
+      "You're all set up, Sam; we'll take care of you Tuesday at 9:00 AM, sound good?",
+      'Le agregué como paciente nuevo; la doctora le atiende el martes a las 9, ¿de acuerdo?',
+      "You're all set up, Sam. Dr. Lark has you Tuesday at 9:00 AM 🎉 Any questions?",
+      "You're all set up, Sam. Dr. Lark has you Tuesday at 9:00 AM; any questions?",
+      "You're all set up, Sam. Dr. Lark has you Tuesday at 9:00 AM :) Any questions?",
+      "You're all set up, Sam. Dr. Lark has you Tuesday at 9:00 AM - questions?",
+      "You're all set up, Sam. Dr. Lark has you Tue. at 9 Any questions?",
+      "You're all set up, Sam! Dr. Lark has you on the seventeenth, first thing.",
+      "You're all set up, Sam! Dr. Lark has you on the seventeenth at half past.",
+      "You're all set up, Sam! Dr. Lark has you a fortnight from now.",
+      'Le agregué como paciente nuevo. La doctora le atiende el diecisiete a primera hora.',
+      'You\'re all set up, Sam. Dr. Lark has you Tuesday at 9:00 AM — reply "help?" if needed',
+      // Fix 2's false claims after a registration, in English and Spanish.
+      "You're all set up! See you Tuesday at 9:00 AM.",
+      "You're all set up! Looking forward to seeing you Tuesday at 9!",
+      "You're all set up — Tue, Nov 17 at 9:00 AM.",
+      "You're all set up as a new patient for Tuesday at 9:00 AM.",
+      "I've added you as a new patient. See you Tuesday at 9!",
+      "You're all set up! Your visit's on Tuesday at 9.",
+      "You're all set up! I've penciled you in for Tuesday at 9.",
+      "Tuesday at 9:00 AM — you're all set up!",
+      "You're all set up! We have Tuesday at 9:00 AM. Any questions?",
+      "Thanks Sam, you're all set up! You're booked for Tue, Nov 17 at 9:00 AM.",
+      "I've added you as a new patient and scheduled your exam for Tuesday.",
+      'Le agregué como paciente nuevo. Lo esperamos el martes a las 9.',
+      'Le registré como paciente nuevo, nos vemos el martes a las 9.',
+      'Le agregué como paciente nuevo. Su cita es el martes a las 9.',
+      'Le agregué como paciente nuevo y su cita quedó confirmada.',
+      'Le agregué como paciente nuevo. Tenemos el martes a las 9. ¿Alguna pregunta?',
     ];
-    for (const [i, c] of cases.entries()) {
-      const phone = strangers[i] as string;
-      const say1 = (): ChatResponse => say(c.reply);
-      r.deps.chatModel = scripted({ classify: { scenario_key: 'new_patient_intake' }, loop: c.registers ? [() => call('register_new_patient', c.registers), say1] : [say1] });
-      const id = writes(r, phone, `I'm Sam, new here. I'd like a cleaning.`);
+    const phones = strangerPhones(r);
+    expect(phones.length).toBeGreaterThanOrEqual(replies.length);
+    for (const [i, reply] of replies.entries()) {
+      const lang = /^(?:Le |Gracias)/.test(reply) ? 'es' : 'en';
+      const phone = phones[i] as string;
+      r.deps.chatModel = scripted({
+        classify: { scenario_key: 'new_patient_intake', language: lang },
+        loop: [() => call('register_new_patient', { first_name: 'Sam', last_name: `Quillfeather${String.fromCharCode(97 + (i % 26))}${i}`, date_of_birth: '1990-04-02' }), () => say(reply)],
+      });
+      const id = writes(r, phone, lang === 'es' ? 'Soy Sam, soy nuevo. Quiero una limpieza.' : `I'm Sam, new here. I'd like a cleaning.`);
       const t = await turn(r, id);
-      const why = `${c.registers ? 'registered' : 'no action'}: ${c.reply}`;
-      expect.soft(row(r, id).identity, why).toBe(c.registers ? 'verified' : 'unknown');
-      expect.soft(t.steps.find((s) => s.kind === 'guard_out')?.detail, why).toMatchObject({ claim: c.claim, blocked: c.claim });
-      expect.soft(t.outcome, why).toBe(c.claim ? 'blocked' : 'replied');
+      const code = `${fixedText('registered', lang)} ${fixedText('registered_next', lang)}`;
+      expect.soft(row(r, id).identity, reply).toBe('verified');
+      expect.soft(t.steps.find((s) => s.kind === 'guard_out')?.detail, reply).toMatchObject({ claim: true, replaced: 'registered' });
+      expect.soft(t.outcome, reply).toBe('replied');
       const sent = sentTo(r, phone);
-      if (c.claim) expect.soft(sent, why).toEqual([fixedMessage('blocked_reply', 'en', { humanName: HUMAN })]);
-      else expect.soft(sent.at(-1), why).toContain(c.reply);
+      // The code's text is the whole reply, below the greeting; no word of the model's goes out.
+      expect.soft(sent.length, reply).toBe(1);
+      expect.soft(sent[0]?.split('\n\n').at(-1), reply).toBe(code);
+      expect.soft(sent.some((b) => b.includes(reply)), reply).toBe(false);
+      expect.soft(handoffs(r, id), reply).toEqual([]);
+      expect.soft(row(r, id).assistant, reply).not.toBe('paused');
+      expect.soft(listMessages(r.db, id).filter((m) => m.direction === 'out').map((m) => m.body), reply).toEqual(sent);
     }
     // Nothing was booked on any of them.
     expect(r.mocks.store.list<Appointment>('appointment').filter((a) => !r.seeded.has(a.id))).toEqual([]);
+  });
+
+  it("after a registration, code's own reply lists this turn's offers when find_slots found any (FD-157)", async () => {
+    const r = await rig();
+    saveAssistantSettings(r.db, { ...DEFAULT_ASSISTANT_SETTINGS, languages: ['en', 'es'] });
+    intake(r);
+    const phones = strangerPhones(r);
+    for (const [i, lang] of (['en', 'es'] as const).entries()) {
+      let offered: { slot_id: string; label: string }[] = [];
+      const reply = lang === 'es' ? 'Le agregué como paciente nuevo. La doctora le atiende el martes a las 9.' : "You're all set up! Dr. Lark has you Tuesday at 9:00 AM.";
+      r.deps.chatModel = scripted({
+        classify: { scenario_key: 'new_patient_intake', language: lang },
+        loop: [
+          () => call('register_new_patient', { first_name: 'Sam', last_name: `Brindlecombe${lang}`, date_of_birth: '1988-07-19' }),
+          () => call('find_slots', { type: 'prophy' }),
+          (req) => {
+            offered = optionsIn(req);
+            return say(reply);
+          },
+        ],
+      });
+      const phone = phones[i] as string;
+      const id = writes(r, phone, `I'm Sam, new here. I'd like a cleaning.`);
+      const t = await turn(r, id);
+      expect(offered.length, lang).toBeGreaterThan(0);
+      expect(t.outcome, lang).toBe('replied');
+      const code = `${fixedText('registered', lang)} ${fixedText('offers', lang, { list: offered.map((o) => o.label).join('; ') })}`;
+      const sent = sentTo(r, phone);
+      expect(sent.map((b) => b.split('\n\n').at(-1)), lang).toEqual([code]);
+      expect(t.steps.filter((s) => s.kind === 'reply').map((s) => s.detail), lang).toEqual([
+        { text: reply, source: 'model' },
+        { text: code, source: 'code', replaced: 'registered' },
+      ]);
+      expect(handoffs(r, id), lang).toEqual([]);
+    }
+  });
+
+  it('a claim with no registration, or beside another refusal, is held back and handed off as before (FD-157)', async () => {
+    const r = await rig();
+    intake(r);
+    const phones = strangerPhones(r);
+    const OFFER = "Thanks Sam, you're all set up! Here are some times: Tue, Nov 17 at 9:00 AM or Thu, Nov 19 at 10:00 AM. Which works?";
+    const cases = [
+      // No registration this turn.
+      { registers: false, check: {}, reply: OFFER },
+      { registers: false, check: {}, reply: "You're booked for Tue, Nov 17 at 9:00 AM." },
+      // A registration, and the outbound check refuses the reply too: a staff matter.
+      { registers: true, check: { price: true }, reply: "You're all set up! A cleaning is $99. See you Tuesday at 9!" },
+    ];
+    for (const [i, c] of cases.entries()) {
+      const phone = phones[i] as string;
+      r.deps.chatModel = scripted({
+        classify: { scenario_key: 'new_patient_intake' },
+        check: c.check,
+        loop: c.registers ? [() => call('register_new_patient', { first_name: 'Sam', last_name: `Ottervale${i}`, date_of_birth: '1991-03-05' }), () => say(c.reply)] : [() => say(c.reply)],
+      });
+      const id = writes(r, phone, `I'm Sam, new here. I'd like a cleaning.`);
+      const t = await turn(r, id);
+      const guard = t.steps.find((s) => s.kind === 'guard_out')?.detail as Record<string, unknown> | undefined;
+      expect.soft(guard, c.reply).toMatchObject({ claim: true, blocked: true });
+      expect.soft(guard && 'replaced' in guard, c.reply).toBe(false);
+      expect.soft(t.outcome, c.reply).toBe('blocked');
+      expect.soft(sentTo(r, phone), c.reply).toEqual([fixedMessage('blocked_reply', 'en', { humanName: HUMAN })]);
+      expect.soft(handoffs(r, id), c.reply).toEqual([{ team: 'front_office', via: 'blocked_reply' }]);
+      expect.soft(row(r, id).assistant, c.reply).toBe('paused');
+    }
+  });
+
+  it("under draft, code's own registration reply is the draft staff approve, never the model's (FD-157)", async () => {
+    const r = await rig();
+    intake(r, 'draft');
+    const [phone] = strangerPhones(r) as [string];
+    const reply = "You're all set up, Sam. Dr. Lark has you Tuesday at 9:00 AM. Could you arrive 15 minutes early?";
+    r.deps.chatModel = scripted({
+      classify: { scenario_key: 'new_patient_intake' },
+      loop: [() => call('register_new_patient', { first_name: 'Sam', last_name: 'Thistlewood', date_of_birth: '1993-06-21' }), () => say(reply)],
+    });
+    const id = writes(r, phone, `I'm Sam, new here. I'd like a cleaning.`);
+    const t = await turn(r, id);
+    const reg = t.steps.find((s) => s.kind === 'action' && (s.detail as { name: string }).name === 'register_new_patient')?.detail;
+    expect(reg).toMatchObject({ dry_run: true });
+    expect(t.steps.find((s) => s.kind === 'guard_out')?.detail).toMatchObject({ claim: true, replaced: 'registered' });
+    expect(t.outcome).toBe('drafted');
+    const code = `${fixedText('registered', 'en')} ${fixedText('registered_next', 'en')}`;
+    expect(listMessages(r.db, id).filter((m) => m.kind === 'draft').map((d) => d.body)).toEqual([code]);
+    expect(sentTo(r, phone)).toEqual([`${GREETING}\n\n${fixedText('draft_ack', 'en')}`]);
+    expect(row(r, id).assistant).not.toBe('paused');
+  });
+
+  it("after a registration, a reply that claims nothing goes out as the model wrote it (FD-157)", async () => {
+    const r = await rig();
+    intake(r);
+    const [phone] = strangerPhones(r) as [string];
+    const reply = 'Thanks, Sam. Here are some times: Tue, Nov 17 at 9:00 AM or Thu, Nov 19 at 10:00 AM. Which works?';
+    r.deps.chatModel = scripted({
+      classify: { scenario_key: 'new_patient_intake' },
+      loop: [() => call('register_new_patient', { first_name: 'Sam', last_name: 'Pemberlake', date_of_birth: '1992-01-15' }), () => say(reply)],
+    });
+    const id = writes(r, phone, `I'm Sam, new here. I'd like a cleaning.`);
+    const t = await turn(r, id);
+    expect(row(r, id).identity).toBe('verified');
+    expect(t.steps.find((s) => s.kind === 'guard_out')?.detail).toMatchObject({ claim: false, blocked: false });
+    expect(t.outcome).toBe('replied');
+    expect(sentTo(r, phone)).toEqual([`${GREETING}\n\n${reply}`]);
   });
 
   it('a registration that failed this turn lets no "you\'re all set up" through (REV-156-157)', async () => {

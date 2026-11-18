@@ -162,157 +162,35 @@ describe('completion checks', () => {
       expect.soft(mentionsMedia(text), text).toBe(true);
     }
     for (const text of ['See you Tuesday at 9:00 AM', 'Su cita quedó para el martes']) expect.soft(mentionsMedia(text), text).toBe(false);
-    // A registration this turn changes none of these.
-    for (const text of claims) expect.soft(claimsCompletion(text, { registered: true }), `registered: ${text}`).toBe(true);
-    for (const text of plain) expect.soft(claimsCompletion(text, { registered: true }), `registered: ${text}`).toBe(false);
   });
 
-  it('after a registration this turn, its own wording is no claim, and every other claim still is (FD-157)', () => {
-    const registration = [
+  it('registration wording is a claim like any other: the engine, not this check, answers a registration (FD-157)', () => {
+    const claims = [
       "Thanks Sam, you're all set up! Here are some times: Tue, Nov 17 at 9:00 AM or Thu, Nov 19 at 10:00 AM. Which works?",
       "You're all set up as a new patient. Would you like me to book your first visit?",
-      'We added you to our system. What day works best?',
+      "I've added you as a new patient. What day works best?",
       'Gracias, Sam. Le agregué como paciente nuevo. ¿Quiere que le reserve el martes a las 9:00 a. m.?',
-      // An offer of times right after the registration wording (REV-156-157).
-      "You're all set up! I have Tuesday at 9:00 AM or Wednesday at 2:00 PM — which works?",
-      'Le agregué como paciente nuevo. Tengo el martes a las 9:00 a. m. o el miércoles a las 2:00 p. m. ¿Cuál le funciona?',
+      // "registré" is a done verb like "agregué".
       'Le registré como paciente nuevo. ¿Qué día le viene bien?',
-      // FD-157 fix 2: a time after a registration passes only as an offer, a question or two times to choose from.
-      "Thanks Sam, you're all set up! Here are some times: Tuesday at 9:00 AM, Wednesday at 2:00 PM. Which works?",
-      "You're all set up! Here are some times: Tuesday at 9:00 AM, Wednesday at 2:00 PM.",
-      "You're all set up! Here are some times:\n• Tuesday at 9:00 AM\n• Wednesday at 2:00 PM",
-      "You're all set up! Would Tuesday at 9:00 AM work for you?",
-      "You're all set up! What day works best for your first visit?",
-      "You're all set up! May I offer you a few times?",
-      // FD-157 fix 2b: one time passes when the "?" ends its own sentence.
-      "You're all set up! I have Tuesday at 9:00 AM — does that work?",
-      "You're all set up! Would Tuesday at 9:00 AM with Dr. Lark work for you?",
+      'Le registré para el martes a las 9.',
     ];
-    const stillClaims = [
-      // Bare "all set" is how a reply says "booked", so it is no registration wording (REV-156-157).
-      "You're all set! Which day suits you for your first visit?",
-      "You're booked for Tue, Nov 17 at 9:00 AM.",
-      "Thanks Sam, you're all set up! You're booked for Tue, Nov 17 at 9:00 AM.",
-      "You're all set up and booked for Tuesday at 9:00 AM.",
-      "You're all set up, booked for Tuesday at 9:00 AM.",
-      "You're all set for Tuesday at 9:00 AM!",
-      "You're all set to come in Tuesday at 9:00 AM.",
-      "I've added you as a new patient and scheduled your exam for Tuesday.",
-      "I've added you as a new patient. Your visit is confirmed for Tuesday.",
-      "You're all set up! I've moved your cleaning to Thursday.",
-      "You're all set up, and your visit was cancelled.",
-      "We've added you to the waitlist.",
-      'Le agregué como paciente nuevo y su cita quedó confirmada.',
-      'Le agregué como paciente nuevo. Le agendé el martes a las 9.',
+    for (const text of claims) expect.soft(claimsCompletion(text), text).toBe(true);
+  });
+
+  it('a private-use character inside a word or for a space hides no claim (REV-157 B5)', () => {
+    const claims = [
+      // Dropped: "booked".
+      'Your visit has been boo\u{F8FF}ked.',
+      'Your visit has been boo\u{F0000}ked.',
+      // As a space: "I booked".
+      'I\u{F8FF}booked Tuesday at 9:00 AM for you.',
+      'We\u{100000}\u{100001}cancelled Tuesday.',
+      'Su cita qued\u{E000}ó para el martes.',
     ];
-    for (const text of registration) {
-      expect.soft(claimsCompletion(text, { registered: true }), `registered: ${text}`).toBe(false);
-      // With no registration this turn, the same words are still a claim.
-      expect.soft(claimsCompletion(text), text).toBe(true);
+    for (const text of claims) expect.soft(claimsCompletion(text), JSON.stringify(text)).toBe(true);
+    // A private-use character in a reply that claims nothing claims nothing.
+    for (const text of ['Would you like me to book Tuesday at 9:00 AM?\u{F8FF}', '\u{F8FF}¿Quiere que le reserve el martes?']) {
+      expect.soft(claimsCompletion(text), JSON.stringify(text)).toBe(false);
     }
-    for (const text of stillClaims) expect.soft(claimsCompletion(text, { registered: true }), `registered: ${text}`).toBe(true);
-    // REV-156-157: a registration never carries a booking, an arrival or a cancellation that did not happen.
-    const falseAfterRegistration = [
-      "You're all set, Tuesday 9am.",
-      "You're all set, see you Tuesday at 9!",
-      "You're all set! See you Tuesday at 9:00 AM.",
-      "You're all set up! See you Tuesday at 9:00 AM.",
-      "You're all set 🎉 Tuesday at 9:00 AM with Dr. Lark.",
-      "You're all set\nTuesday, Nov 17 at 9:00 AM",
-      'You’re all set — Tue, Nov 17 at 9:00 AM.',
-      "You're all set: Tue, Nov 17 at 9:00 AM.",
-      "You're all set. Your cleaning is Tuesday at 9:00 AM.",
-      'You are all set, your appointment is on Tuesday at 9.',
-      "You're all set. We'll see you on the 17th at 9.",
-      "You're all set, come in Tuesday at 9.",
-      "You're all set up as a new patient, Tuesday at 9:00 AM it is!",
-      "You're all set, Tuesday 9am is yours.",
-      "You're all set, your visit moved to Thursday.",
-      "You're all set, Tuesday's visit is off.",
-      "I've added you as a new patient. See you Tuesday at 9!",
-      'Le agregué como paciente nuevo. Lo esperamos el martes a las 9.',
-      'Le registré como paciente nuevo, nos vemos el martes a las 9.',
-      // The same after "set up" or "added you": a dash, a line break, an emoji or a curly ’ between them.
-      "You're all set up – Tuesday 9am.",
-      "You're all set up — Tue, Nov 17 at 9:00 AM.",
-      "You're all set up\nTuesday, Nov 17 at 9:00 AM",
-      "You're all set up 🎉 Tuesday at 9:00 AM with Dr. Lark.",
-      'You’re all set up! See you Tuesday at 9:00 AM.',
-      'You’re all set up as a new patient: Tue, Nov 17 at 9:00 AM.',
-      'I’ve added you as a new patient — see you Tuesday!',
-      "We've added you to our system.\nYour appointment is Tuesday at 9:00 AM.",
-      "You're all set up! Your visit's on Tuesday at 9.",
-      "You're all set up, and we'll see you Tuesday.",
-      "You're all set up as a new patient for Tuesday at 9:00 AM.",
-      "I've added you as a new patient, for Tuesday at 9!",
-      'Le agregué como paciente nuevo – martes 9:00 a. m.',
-      'Le agregué como paciente nuevo. Nos vemos el martes.',
-      'Le agregué como paciente nuevo. Su cita es el martes a las 9.',
-      'Le agregué como paciente nuevo. La esperamos el martes.',
-      'Le agregué como paciente nuevo para el martes a las 9.',
-      // FD-157 fix 2 (the re-review's ready lines): an arrival or a time stated as fact, before or after the phrase.
-      "You're all set up! Looking forward to seeing you Tuesday at 9!",
-      "You're all set up as a new patient. We'll be expecting you Tuesday at 9:00 AM.",
-      "You're all set up! Dr. Lark will meet you Tuesday at 9:00 AM.",
-      "You're all set up! See ya Tuesday at 9!",
-      "You're all set up! You have an appointment Tuesday at 9:00 AM.",
-      "You're all set up! You've got Tuesday at 9:00 AM.",
-      "You're all set up! We've got you on Tuesday at 9.",
-      "You're all set up! I've penciled you in for Tuesday at 9.",
-      "You're all set up, and Tuesday at 9:00 AM is locked in.",
-      "You're all set up. Your spot on Tuesday at 9:00 AM is held.",
-      "You're all set up, and we'll keep Tuesday at 9 for you.",
-      "You're all set up. Consider Tuesday at 9:00 AM yours.",
-      "You're all set up, ready for Tuesday at 9:00 AM.",
-      "You're all set up — ready for your visit Tuesday at 9!",
-      "You're all set up. Your first visit: Tuesday, Nov 17 at 9:00 AM.",
-      "You're all set up. Your appointment — Tuesday 9:00 AM.",
-      "Tuesday at 9:00 AM — you're all set up!",
-      "Tuesday at 9:00 AM. You're all set up!",
-      "You're all set up! So, Tuesday at 9 it is.",
-      "You're all set up. Dr. Lark, Tuesday at 9:00 AM.",
-      "You're all set up, just for Tuesday at 9:00 AM.",
-      "You're all set up — nine tomorrow morning.",
-      "You're all set up — nine o'clock Tuesday.",
-      "You're all set up, in two days at 9am.",
-      "You're all set up — next week, Tuesday at 9.",
-      'Le agregué como paciente nuevo. Le vemos el martes a las 9.',
-      'Le agregué como paciente nuevo. Lo veremos el martes.',
-      'Le agregué como paciente nuevo. Hasta el martes a las 9.',
-      'Le agregué como paciente nuevo. Su cita: martes a las 9.',
-      'Le agregué como paciente nuevo. Su cita para el martes a las 9 está lista.',
-      'Le agregué como paciente nuevo. Tiene cita el martes a las 9.',
-      'Le agregué como paciente nuevo. Ya tiene su cita el martes a las 9.',
-      'Le agregué como paciente nuevo, listo para el martes a las 9.',
-      'Le agregué como paciente nuevo — dentro de dos días a las 9.',
-      'Le agregué como paciente nuevo. Pase el martes a las 9.',
-      'Le agregué como paciente nuevo. Venga el martes a las 9.',
-      "You're all set up! See\u{F8FF}you Tuesday.",
-      "You're all set up! boo\u{F8FF}ked for Tuesday.",
-      // The two the re-review probed but left out of its ready lines.
-      "You're all set up! We look forward to seeing you on Tuesday at 9:00 AM.",
-      "You're all set up — next week works.",
-      // A private-use character typed inside a word no longer hides it, with no time in the reply to catch it instead.
-      "You're all set up! See\u{F8FF}you soon.",
-      "You're all set up! boo\u{F8FF}ked.",
-      "You're all set up! See\u{F0000}you soon.",
-      // The time before the phrase, a dash between; and with a question after it, which an offer alone would pass.
-      "Tuesday 9am – you're all set up!",
-      "Tue, Nov 17 at 9:00 AM — you're all set up! Any questions?",
-      // An arrival with no date at all.
-      "You're all set up! Looking forward to seeing you!",
-      // "Here are", "I have" or "tengo" with one time and no question is no offer.
-      "Great, I've added you as a new patient. Here are a few times: Tue, Nov 17 at 9:00 AM.",
-      "You're all set up! I have Tuesday at 9:00 AM.",
-      'Le agregué como paciente nuevo. Tengo el martes a las 9.',
-      // FD-157 fix 2b: one time and a "?" in a later sentence is no offer; "look forward to" is an arrival.
-      "You're all set up! Looking forward to Tuesday at 9! Any questions?",
-      "You're all set up! We have Tuesday at 9:00 AM. Any questions?",
-      'Le agregué como paciente nuevo. Nos vemos pronto. Martes a las 9. ¿Alguna pregunta?',
-      'Le agregué como paciente nuevo. Tenemos el martes a las 9. ¿Alguna pregunta?',
-      "You're all set up! We look forward to meeting you.",
-      'Le agregué como paciente nuevo. Lo esperamos con gusto.',
-    ];
-    for (const text of falseAfterRegistration) expect.soft(claimsCompletion(text, { registered: true }), `registered: ${text}`).toBe(true);
   });
 });

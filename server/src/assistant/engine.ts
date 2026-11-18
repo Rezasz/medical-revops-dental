@@ -253,12 +253,17 @@ interface Proposal {
 /** The tool loop's answer: the reply, where it came from, and what the turn did. */
 interface LoopResult {
   text: string;
-  /** 'code': the turn's offers, sent when the final round came back empty (FD-129 item 6) */
+  /**
+   * 'code': the turn's offers, sent when the final round came back empty (FD-129 item 6), or a registration's own reply
+   * in place of a model reply refused as a claim (FD-157)
+   */
   source: 'model' | 'say' | 'completion' | 'code';
   proposals: Proposal[];
   completed: boolean;
-  /** register_new_patient succeeded this turn (dry under draft, as `completed`): its own wording is no claim (FD-157) */
+  /** register_new_patient succeeded this turn (dry under draft, as `completed`) (FD-157) */
   registered: boolean;
+  /** the labels of this turn's latest find_slots that offered a time, in its order */
+  offers: readonly string[];
 }
 
 export interface AssistantEngine extends AssistantRunner {
@@ -730,7 +735,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       succeeded.add('book_slot');
       const label = labelOf(r);
       if (policy === 'draft') proposals.push({ name: 'book_slot', input: { slot_id: slot }, label });
-      return { text: fixedText('booked', lang, { label: label ?? '' }), source: 'completion', proposals, completed: true, registered };
+      return { text: fixedText('booked', lang, { label: label ?? '' }), source: 'completion', proposals, completed: true, registered, offers };
     };
 
     for (let round = 0; ; round += 1) {
@@ -780,7 +785,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
             tool_call_id: call.id,
             content: JSON.stringify(r.ok ? { ok: true, value: r.value, ...(noneLeft ? { hint: NONE_LEFT } : {}) } : { ok: false, error: r.error, hint: r.hint }),
           });
-          if (r.ok && r.say !== undefined) return { text: r.say, source: 'say', proposals, completed: succeeded.size > 0, registered };
+          if (r.ok && r.say !== undefined) return { text: r.say, source: 'say', proposals, completed: succeeded.size > 0, registered, offers };
         }
         // The round's own text is already in the scratch with its tool calls.
         const done = await completeInCode(null);
@@ -791,13 +796,13 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       if (done === 'refused') continue;
       if (done) return done;
       const text = res.content?.trim() ?? '';
-      if (text) return { text, source: 'model', proposals, completed: succeeded.size > 0, registered };
+      if (text) return { text, source: 'model', proposals, completed: succeeded.size > 0, registered, offers };
       if (!withTools) {
-        if (offers.length > 0) return { text: fixedText('offers', lang, { list: offers.join('; ') }), source: 'code', proposals, completed: succeeded.size > 0, registered };
+        if (offers.length > 0) return { text: fixedText('offers', lang, { list: offers.join('; ') }), source: 'code', proposals, completed: succeeded.size > 0, registered, offers };
         // FD-159: nothing was offered because nothing was found. Say so, and codeHandOff passes the turn to a person.
         if (searchedEmpty) {
           t.noTimeFound = true;
-          return { text: fixedText('no_times', lang), source: 'code', proposals, completed: succeeded.size > 0, registered };
+          return { text: fixedText('no_times', lang), source: 'code', proposals, completed: succeeded.size > 0, registered, offers };
         }
         throw new TurnError(EMPTY_REPLY);
       }
@@ -807,7 +812,12 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
 
   // ───── guardrails out (rule 7) ─────
 
-  async function checkOut(t: Turn, text: string, done: { completed: boolean; registered: boolean }, given: readonly MessageRow[]): Promise<boolean> {
+  /**
+   * 'blocked': the model's reply is held back and the thread handed off. 'registered' (FD-157 fix 3): the reply's only
+   * fault is a claim, after a register_new_patient that succeeded this turn with nothing completed; the reply is
+   * replaced by the registration's own fixed text, and no word of the model's goes out.
+   */
+  async function checkOut(t: Turn, text: string, done: { completed: boolean; registered: boolean }, given: readonly MessageRow[]): Promise<'pass' | 'blocked' | 'registered'> {
     const first = patientFacts(t.c).firstName;
     let hits: Hit<OutboundKey>[] = detectOutbound(text, { humanName: t.humanName });
     if (first !== null && hits.some((h) => h.key === 'impersonation') && foldText(first) === foldText(t.humanName)) {
@@ -828,11 +838,22 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       unreadable = true;
     }
     const media = given.some((m) => m.direction === 'in' && unseenMedia(messageText(m))) && mentionsMedia(text);
-    const claim = !done.completed && claimsCompletion(text, { registered: done.registered });
+    const claim = !done.completed && claimsCompletion(text);
     const flagged = Object.entries(flags).filter(([, v]) => v).map(([k]) => k);
-    const blocked = hits.length > 0 || flagged.length > 0 || unreadable || media || claim;
-    t.trace.add('guard_out', { hits: hits.map((h) => ({ key: h.key, lang: h.lang, match: h.match })), flags: flagged, unreadable, media, claim, blocked });
-    return blocked;
+    const other = hits.length > 0 || flagged.length > 0 || unreadable || media;
+    const blocked = other || claim;
+    // A reply that a check other than the claim refused is a staff matter, registration or not.
+    const replaced = claim && !other && done.registered;
+    t.trace.add('guard_out', {
+      hits: hits.map((h) => ({ key: h.key, lang: h.lang, match: h.match })),
+      flags: flagged,
+      unreadable,
+      media,
+      claim,
+      blocked,
+      ...(replaced ? { replaced: 'registered' } : {}),
+    });
+    return replaced ? 'registered' : blocked ? 'blocked' : 'pass';
   }
 
   // ───── one turn ─────
@@ -1116,15 +1137,20 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     const looped = await toolLoop(t, at, cls, policy, lang);
     // FD-137: the model's own reply in plain text, once, before anything reads it: the trace, the outbound checks, a
     // draft and the phone all see what will be sent. A fixed text (say, completion, code) never passes through.
-    const loop = looped.source === 'model' ? { ...looped, text: plainReply(looped.text) } : looped;
-    t.trace.add('reply', { text: loop.text, source: loop.source, ...(policy === 'draft' ? { draft: true, proposed: loop.proposals.map((p) => ({ name: p.name, label: p.label })) } : {}) });
-    if (loop.source === 'model' && (await checkOut(t, loop.text, loop, given))) {
+    const modelLoop = looped.source === 'model' ? { ...looped, text: plainReply(looped.text) } : looped;
+    t.trace.add('reply', { text: modelLoop.text, source: modelLoop.source, ...(policy === 'draft' ? { draft: true, proposed: modelLoop.proposals.map((p) => ({ name: p.name, label: p.label })) } : {}) });
+    const out = modelLoop.source === 'model' ? await checkOut(t, modelLoop.text, modelLoop, given) : 'pass';
+    if (out === 'blocked') {
       await handOff(t, { team, priority, summary: HANDOFF_NOTES.blocked_reply, pause: true, message: 'blocked_reply', via: 'blocked_reply' });
       await deliver(t, fixedMessage('blocked_reply', lang, { humanName: t.humanName }, wordingOf(t)), { reply: true });
       t.outcome = t.dropped ? 'skipped' : 'blocked';
       await codeHandOff();
       return;
     }
+    // FD-157 fix 3: after a registration, a reply refused as a claim is no hand-off. Code writes the reply instead, and it
+    // goes on as any reply does: into a draft under draft, through the send gate otherwise.
+    const loop = out === 'registered' ? { ...modelLoop, text: registeredReply(lang, modelLoop.offers), source: 'code' as const } : modelLoop;
+    if (out === 'registered') t.trace.add('reply', { text: loop.text, source: loop.source, replaced: 'registered' });
 
     if (policy === 'draft') {
       if (staffSpoke(t)) {
@@ -1333,6 +1359,12 @@ function searchedBothEmergencyDays(deps: AppDeps, args: unknown): boolean {
   const start = from ?? today;
   const end = to ?? addDays(start, MAX_SPAN_DAYS - 1);
   return start <= days[0]! && end >= days.at(-1)!;
+}
+
+/** A registration's own reply (FD-157 fix 3): what was done, then this turn's offers, or else the question for a time. */
+function registeredReply(lang: Lang, offers: readonly string[]): string {
+  const next = offers.length > 0 ? fixedText('offers', lang, { list: offers.join('; ') }) : fixedText('registered_next', lang);
+  return `${fixedText('registered', lang)} ${next}`;
 }
 
 /** A find_slots answer's offered labels, in its order. */
