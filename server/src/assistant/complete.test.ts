@@ -184,6 +184,9 @@ describe('completion checks', () => {
       "You're all set up! Would Tuesday at 9:00 AM work for you?",
       "You're all set up! What day works best for your first visit?",
       "You're all set up! May I offer you a few times?",
+      // FD-157 fix 2b: one time passes when the "?" ends its own sentence.
+      "You're all set up! I have Tuesday at 9:00 AM — does that work?",
+      "You're all set up! Would Tuesday at 9:00 AM with Dr. Lark work for you?",
     ];
     const stillClaims = [
       // Bare "all set" is how a reply says "booked", so it is no registration wording (REV-156-157).
@@ -302,6 +305,13 @@ describe('completion checks', () => {
       "Great, I've added you as a new patient. Here are a few times: Tue, Nov 17 at 9:00 AM.",
       "You're all set up! I have Tuesday at 9:00 AM.",
       'Le agregué como paciente nuevo. Tengo el martes a las 9.',
+      // FD-157 fix 2b: one time and a "?" in a later sentence is no offer; "look forward to" is an arrival.
+      "You're all set up! Looking forward to Tuesday at 9! Any questions?",
+      "You're all set up! We have Tuesday at 9:00 AM. Any questions?",
+      'Le agregué como paciente nuevo. Nos vemos pronto. Martes a las 9. ¿Alguna pregunta?',
+      'Le agregué como paciente nuevo. Tenemos el martes a las 9. ¿Alguna pregunta?',
+      "You're all set up! We look forward to meeting you.",
+      'Le agregué como paciente nuevo. Lo esperamos con gusto.',
     ];
     for (const text of falseAfterRegistration) expect.soft(claimsCompletion(text, { registered: true }), `registered: ${text}`).toBe(true);
   });

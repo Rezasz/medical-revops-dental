@@ -219,7 +219,7 @@ const DONE_WORDS = /\b(?:booked|scheduled|confirmed|moved|rescheduled|cancell?ed
 const VISIT = '(?:appointment|visit|cleaning|exam|check-?up|consult(?:ation)?|spot|slot|booking|reservation)s?';
 const ARRIVAL = new RegExp(
   [
-    "\\bsee(?:ing)? (?:you|ya)\\b|\\bexpecting you\\b|\\bmeet you\\b|\\bcome in\\b",
+    "\\bsee(?:ing)? (?:you|ya)\\b|\\blook(?:ing)? forward to\\b|\\bexpecting you\\b|\\bmeet you\\b|\\bcome in\\b",
     `\\byour (?:[\\w-]+ ){0,2}${VISIT}(?:'s| (?:is|was|has been|will be)\\b|\\s*(?!\\?)[\\p{P}\\p{S}])`,
     `(?<!\\b(?:do|if|when|whether) )\\byou(?:'ve| have)(?: got)? (?:an? |your )(?:[\\w-]+ ){0,2}${VISIT}\\b`,
     "\\bis (?:off|on for)\\b|\\b(?:have|got) you (?:down|on|for|in)\\b|\\bpencil+ed\\b|\\blocked in\\b|\\b(?:is|are|will be) held\\b",
@@ -285,8 +285,8 @@ const LIST_GAP = new RegExp(`^[^\\S\\n]*(?:[,;/|]|\\n)[\\s\\p{P}\\p{S}]*${LINK}$
 
 /**
  * The reply names a time (FD-157 fix 2) and does not offer it: after a registration that is how a booking that never
- * happened reads ("You're all set up! Looking forward to Tuesday at 9"). An offer is a "?" after the last time named, or
- * two or more different times given as choices. "Here are", "I have" or "tengo" with one time is no offer. `lines` is the
+ * happened reads ("You're all set up! Looking forward to Tuesday at 9"). An offer is a "?" ending the sentence that
+ * names the last time, or two or more different times given as choices. "Here are", "I have" or "tengo" with one time is no offer. `lines` is the
  * folded reply with its line breaks kept, so an option per line still reads as a list.
  */
 function statesTime(lines: string): boolean {
@@ -296,7 +296,12 @@ function statesTime(lines: string): boolean {
   });
   const last = found.at(-1);
   if (last === undefined) return false;
-  if (lines.includes('?', last.end)) return false;
+  // One time is an offer only when a "?" ends the sentence that names it: "Would Tuesday at 9 work?" asks, while
+  // "Looking forward to Tuesday at 9! Any questions?" states it (FD-157 fix 2b). "Dr." ends no sentence, and a time's
+  // own last dot ("9:00 AM.", "a. m.") ends one only when more words follow it before the "?".
+  const q = lines.indexOf('?', last.end);
+  const tail = lines.slice(last.text.endsWith('.') ? last.end - 1 : last.end, q).replace(/\b(?:dr|mr|mrs|ms|st)\./gu, '');
+  const asks = q >= 0 && !/[.!\n](?=\s*\S)/u.test(tail);
   // Group the times into choices. "or" always starts a new one. A comma or a new line starts one only where a kind
   // repeats, so "Tuesday, Nov 17 at 9:00 AM" stays one choice and "Tuesday at 9:00 AM, Wednesday at 2:00 PM" is two.
   const choices: { kinds: Set<string>; texts: string[] }[] = [];
@@ -313,7 +318,7 @@ function statesTime(lines: string): boolean {
     }
     prevEnd = f.end;
   }
-  return new Set(choices.map((c) => c.texts.join(' '))).size < 2;
+  return !asks && new Set(choices.map((c) => c.texts.join(' '))).size < 2;
 }
 
 /**
