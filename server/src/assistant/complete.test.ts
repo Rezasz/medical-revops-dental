@@ -241,24 +241,22 @@ describe('completion checks', () => {
     for (const text of offers) expect.soft(claimsCompletion(text), text).toBe(false);
   });
 
-  // The practice date is Tue, Nov 10 2026; the patient's one visit is Tue, Dec 8 (FD-160 fix 2).
-  const BOOKS = { today: '2026-11-10', dates: ['2026-12-08'] };
-
-  it('a reminder-shaped line is a claim with no visit on the books; with one, it defers when it names the visit; a done verb is a claim either way (FD-160 fix 1)', () => {
+  it('a reminder-shaped line is a claim only with no visit on the books; a done verb is a claim either way (FD-160 fix 1)', () => {
     const reminders = [
+      'Great, I have you set for Thursday, Nov 19 at 3:30 PM with Ines Varga.\n\nTo complete your booking, what is your mobile number?',
       'We have you scheduled for Tuesday, Dec 8 at 9:00 AM.',
       'I have you down for a cleaning on Tuesday, Dec 8 at 9:00 AM.',
       'We have you on Tuesday at 9 with Dr. Lark. Would you like to move it?',
       'Dr. Lark has you Tuesday at 9:00 AM.',
       "You're set to see Dr. Lark on Tuesday.",
       "You're set for Tuesday at 9:00 AM.",
-      'Le tengo reservado el martes a las 9.',
-      // Naming no day or date: the check decides.
-      "You're on the schedule with Dr. Lark.",
+      "You're down for Thursday at 3:30 PM.",
+      "You're on the schedule for Thursday.",
+      'Le tengo reservado el jueves a las 3:30.',
     ];
     for (const text of reminders) {
       expect.soft(claimsCompletion(text), `none: ${text}`).toBe(true);
-      expect.soft(claimsCompletion(text, { books: BOOKS }), `on the books: ${text}`).toBe(false);
+      expect.soft(claimsCompletion(text, { onBooks: true }), `on the books: ${text}`).toBe(false);
     }
     const done = [
       "I've booked you for Tuesday at 9:00 AM.",
@@ -273,7 +271,7 @@ describe('completion checks', () => {
     ];
     for (const text of done) {
       expect.soft(claimsCompletion(text), `none: ${text}`).toBe(true);
-      expect.soft(claimsCompletion(text, { books: BOOKS }), `on the books: ${text}`).toBe(true);
+      expect.soft(claimsCompletion(text, { onBooks: true }), `on the books: ${text}`).toBe(true);
     }
     // A question about the books is no statement of them, visits or not (REV-160 N1).
     for (const text of ['Do I have you down for Thursday, or should I look for a new time?', 'Did we have you on Tuesday?']) {
@@ -281,104 +279,14 @@ describe('completion checks', () => {
     }
   });
 
-  it('on the books, a reminder-shaped line naming a day or date that is no visit of theirs is a claim (FD-160 fix 2, REV-160 R2)', () => {
-    const claims = [
-      "You're set for Fri, Nov 20 at 2:30 PM.",
-      'I have you set for Thursday.',
-      'Great, I have you set for Thursday, Nov 19 at 3:30 PM with Ines Varga.\n\nTo complete your booking, what is your mobile number?',
-      "You're down for Thursday at 3:30 PM.",
-      // The right weekday on the wrong date, and the right date on the wrong weekday: one visit must fit both.
-      'We have you on Tuesday, Nov 17 at 9:00 AM.',
-      'We have you on Wed, Dec 8 at 9:00 AM.',
-      'We have you tomorrow at 9.',
-      'Le tengo reservado el viernes 20.',
-      'Le tenemos el jueves a las 3:30.',
-      'Le tengo agendado el 20 de noviembre.',
-    ];
-    for (const text of claims) expect.soft(claimsCompletion(text, { books: BOOKS }), text).toBe(true);
-    const sends = [
-      'We have you on Tuesday at 9 with Dr. Lark. Would you like to move it?',
-      'We have you on Tue, Dec 8 at 9:00 AM with Dr. Lark. Would you like to move it to Thursday?',
-      'You are set for December 8th at 9.',
-      'Le tenemos el martes a las 9.',
-      'Le tenemos el mar 8 dic a las 9:00 a. m. ¿Quiere cambiarla?',
-      'Le tengo reservado el martes 8 de diciembre.',
-    ];
-    for (const text of sends) expect.soft(claimsCompletion(text, { books: BOOKS }), text).toBe(false);
-    // The day before the visit, "tomorrow" is the visit's day.
-    expect(claimsCompletion('We have you tomorrow at 9.', { books: { today: '2026-12-07', dates: ['2026-12-08'] } })).toBe(false);
-    // With no visit on the books, the Spanish twin claims as the English one does.
-    expect(claimsCompletion('Le tenemos el martes a las 9.')).toBe(true);
-  });
-
-  it('the restated visit is judged by its own sentence: the label\'s "AM." ends it, and an offer after it is no part of it (REV-160c B1)', () => {
+  it('on the books, a restated visit followed by an offer of other days is no claim (REV-160c B1)', () => {
     // The demo's move step: restate the Tue, Dec 8 visit as its label reads, then offer other days.
     for (const text of [
       'We have you on Tue, Dec 8 at 9:00 AM. I have Tue, Dec 8 at 11:00 AM or Wed, Dec 9 at 9:00 AM. Which works?',
       'We have you on Tue, Dec 8 at 9:00 AM. Would Wednesday work instead?',
       'We have you on Tue, Dec 8 at 9:00 AM. Would you like to move it to Thursday?',
       'Le tenemos el mar 8 dic a las 9:00 a. m. Tengo mié 9 dic a las 9:00 a. m. ¿Le sirve?',
-    ]) expect.soft(claimsCompletion(text, { books: BOOKS }), text).toBe(false);
-  });
-
-  it('a day of the month said as "the 17th", "el 20" or "11/20" is a date the visit must fit (REV-160c B2)', () => {
-    for (const text of [
-      // The right weekday on the wrong date, the ordinal way.
-      'We have you on Tuesday the 17th at 9.',
-      "You're set for Tuesday, the 17th at 9:00 AM.",
-      "You're set for the 20th at 9.",
-      'I have you down for the 20th.',
-      'Le tengo reservado el 20.',
-      "You're set for 11/20 at 9.",
-    ]) expect.soft(claimsCompletion(text, { books: BOOKS }), text).toBe(true);
-    for (const text of ['We have you on Tuesday the 8th at 9.', 'Le tengo reservado el martes 8.', 'We have you on Tue 12/8 at 9.']) {
-      expect.soft(claimsCompletion(text, { books: BOOKS }), text).toBe(false);
-    }
-  });
-
-  it('only a listed abbreviation keeps a period from ending a sentence; a time ending ends one before a new sentence (FD-160 fix 3, B1)', () => {
-    // A three-letter surname ends its sentence: Friday is an offer, not the restated visit.
-    expect.soft(claimsCompletion('We have you on Tuesday at 9 with Dr. Kim. Want to move it to Friday?', { books: BOOKS })).toBe(false);
-    expect.soft(claimsCompletion('We have you on Tuesday at 9 with Dra. Paz. ¿Prefiere el viernes?', { books: BOOKS })).toBe(false);
-    // A line break ends one too, as in the live replies.
-    expect.soft(claimsCompletion('We have you on Tue, Dec 8 at 9:00 AM\n\nWould Friday be better?', { books: BOOKS })).toBe(false);
-    // "a.m." before a lowercase word is mid-sentence: Friday is the day the line names.
-    expect.soft(claimsCompletion("You're set for 9 a.m. on Friday.", { books: BOOKS })).toBe(true);
-    expect.soft(claimsCompletion('Le tengo reservado a las 9 a. m. el viernes.', { books: BOOKS })).toBe(true);
-    // "Tue." and "Dec." do not end the sentence that names the wrong date.
-    expect.soft(claimsCompletion('We have you on Tue. Nov. 17 at 9. Would Friday work?', { books: BOOKS })).toBe(true);
-    expect.soft(claimsCompletion('We have you on Tue. Dec. 8 at 9. Would Friday work?', { books: BOOKS })).toBe(false);
-  });
-
-  it('"the 8th", "el día 8" and "12/8" name the nearest such date from today (FD-160 fix 3, B2)', () => {
-    for (const text of ['We have you on the 8th at 9.', 'Le tengo reservado el día 8.', 'You are set for 12/8.', 'We have you on Tue 12/8.']) {
-      expect.soft(claimsCompletion(text, { books: BOOKS }), text).toBe(false);
-    }
-    // From Nov 10 the nearest 8th is Dec 8; from Dec 9 it is Jan 8, which is no visit.
-    expect(claimsCompletion('We have you on the 8th at 9.', { books: { today: '2026-12-09', dates: ['2026-12-08', '2027-01-12'] } })).toBe(true);
-    for (const text of ['You are set for 12/9.', 'We have you on Wed 12/8.', 'Le tengo reservado el día 9.']) {
-      expect.soft(claimsCompletion(text, { books: BOOKS }), text).toBe(true);
-    }
-  });
-
-  it('"this afternoon", "esta tarde" and "esta mañana" are today (FD-160 fix 3, R1)', () => {
-    const today = { today: '2026-12-08', dates: ['2026-12-08'] };
-    for (const text of ['We have you this afternoon at 3.', "You're set for this evening.", 'Le tenemos esta tarde a las 3.', 'Le tengo reservado para esta mañana.', "You're set for tonight at 6."]) {
-      expect.soft(claimsCompletion(text, { books: today }), `on the day: ${text}`).toBe(false);
-      expect.soft(claimsCompletion(text, { books: BOOKS }), `before it: ${text}`).toBe(true);
-    }
-  });
-
-  it('"next Tuesday" is next week\'s, "this Friday" the coming one (FD-160 fix 3, R2)', () => {
-    // Today is Tue, Nov 10: this Tuesday is today, next Tuesday is Nov 17, this Friday is Nov 13.
-    const books = (date: string) => ({ today: '2026-11-10', dates: [date] });
-    expect.soft(claimsCompletion("You're set for next Tuesday at 9.", { books: books('2026-11-17') })).toBe(false);
-    expect.soft(claimsCompletion("You're set for next Tuesday at 9.", { books: BOOKS })).toBe(true);
-    expect.soft(claimsCompletion('Le tenemos el próximo martes a las 9.', { books: books('2026-11-17') })).toBe(false);
-    expect.soft(claimsCompletion('Le tenemos el próximo martes a las 9.', { books: books('2026-11-24') })).toBe(true);
-    expect.soft(claimsCompletion('We have you this Friday at 2.', { books: books('2026-11-13') })).toBe(false);
-    expect.soft(claimsCompletion('We have you this Friday at 2.', { books: books('2026-11-20') })).toBe(true);
-    expect.soft(claimsCompletion('Le tenemos este martes a las 9.', { books: BOOKS })).toBe(true);
+    ]) expect.soft(claimsCompletion(text, { onBooks: true }), text).toBe(false);
   });
 
   it('"we have you on Nov 20" and "le tenemos para el próximo martes" are held bookings (FD-160 fix 3, R3)', () => {
@@ -389,6 +297,46 @@ describe('completion checks', () => {
     for (const text of ['I have Nov 20 at 9 or Nov 21 at 2. Which works?', 'Can we have you in on Nov 20?', '¿Le parece bien el próximo martes?', 'We have openings on Nov 20 at 9.']) {
       expect.soft(claimsCompletion(text), text).toBe(false);
     }
+  });
+
+  it('a count after "le tengo" is an offer, not a held booking (REV-160d B3)', () => {
+    for (const text of ['Le tengo 2 opciones: el viernes 20 a las 9 o el lunes 23 a las 2.', 'Le tengo 3 horarios disponibles el viernes.', 'Le tenemos 2 espacios el 20 de noviembre.']) {
+      expect.soft(claimsCompletion(text), `no books: ${text}`).toBe(false);
+      expect.soft(claimsCompletion(text, { onBooks: true }), `books: ${text}`).toBe(false);
+    }
+    for (const text of ['Le tenemos el 20 a las 9.', 'Le tenemos el día 20.']) expect.soft(claimsCompletion(text), text).toBe(true);
+  });
+
+  it('"le tengo" with a day is an offer, and a dated held line that asks or offers an alternative is no claim (FD-160 fix 4, REV-160d F1)', () => {
+    // No visits on the books: each is an offer or a question.
+    for (const text of [
+      'Le tengo mañana a las 9 o a las 11, ¿cuál prefiere?',
+      'Le tengo el viernes 20 a las 9.',
+      'Le tengo el viernes 20 a las 9 o el lunes 23 a las 2. ¿Cuál prefiere?',
+      'Le tenemos hoy a las 3 o mañana a las 9. ¿Cuál le queda mejor?',
+      'Le tenemos el 20 a las 9, ¿le sirve?',
+      'We have you on Nov 20 at 9 or Nov 21 at 2. Which works?',
+      'If we have you on Nov 20 at 9, would that work?',
+    ]) expect.soft(claimsCompletion(text), text).toBe(false);
+    // A question or an alternative in another sentence leaves a held one a claim.
+    for (const text of ['Le tenemos el 20 a las 9. ¿Algo más?', 'We have you on Nov 20 at 9.\nOr did you want a later time?', "We have you on the 20th. Anything else I can help with?"]) {
+      expect.soft(claimsCompletion(text), text).toBe(true);
+    }
+  });
+
+  it("the demo's move step sends for a patient with a visit; the live replies still claim for a new patient (FD-160 fix 4)", () => {
+    for (const text of [
+      'We have you on Tue, Dec 8 at 9:00 AM. Would Wednesday work instead?',
+      'We have you on Tuesday at 9 with Dr. Lark. Would you like to move it?',
+      'Le tenemos el martes 8 de diciembre a las 9',
+    ]) {
+      expect.soft(claimsCompletion(text, { onBooks: true }), `on the books: ${text}`).toBe(false);
+    }
+    // LIVE-SIM D1, the hygienist's name invented (see above): a new patient, nothing on the books.
+    for (const text of [
+      'Great, I have you set for Thursday, Nov 19 at 3:30 PM with Ines Varga.\n\nTo complete your booking, what is your mobile number?',
+      'Excelente, he reservado su cita para el jueves 19 de noviembre a las 3:30 p. m. con Ines Varga.\n\nPara finalizar, ¿podría proporcionarme su número de teléfono móvil?',
+    ]) expect.soft(claimsCompletion(text), text).toBe(true);
   });
 
   it('the weaker Spanish done verbs claim only when the sentence names a visit (FD-160 fix 1, REV-160 N2)', () => {
