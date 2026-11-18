@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { claimsCompletion } from './complete.js';
 import { fixedText, mediaNote } from './texts.js';
 
 describe('fixed texts', () => {
@@ -35,5 +36,18 @@ describe('fixed texts', () => {
   it("the turn's offers, word for word in English and Spanish", () => {
     expect(fixedText('offers', 'en', { list: 'A; B' })).toBe('Which of these times works for you? A; B');
     expect(fixedText('offers', 'es', { list: 'A; B' })).toBe('¿Cuál de estos horarios le queda mejor? A; B');
+  });
+
+  it("a registration's own reply, word for word in English and Spanish, and no claim itself (FD-157)", () => {
+    expect(fixedText('registered', 'en')).toBe("Thanks, I've saved your details as a new patient.");
+    expect(fixedText('registered', 'es')).toBe('Gracias, ya guardé sus datos como paciente nuevo.');
+    expect(fixedText('registered_next', 'en')).toBe('What day and time would suit you for your first visit?');
+    expect(fixedText('registered_next', 'es')).toBe('¿Qué día y hora le vendrían bien para su primera visita?');
+    for (const lang of ['en', 'es'] as const) {
+      for (const key of ['registered', 'registered_next'] as const) expect.soft(claimsCompletion(fixedText(key, lang)), `${key} ${lang}`).toBe(false);
+      // As the engine joins them.
+      expect.soft(claimsCompletion(`${fixedText('registered', lang)} ${fixedText('registered_next', lang)}`), lang).toBe(false);
+      expect.soft(claimsCompletion(`${fixedText('registered', lang)} ${fixedText('offers', lang, { list: 'Tue, Nov 17 at 9:00 AM; Thu, Nov 19 at 10:00 AM' })}`), lang).toBe(false);
+    }
   });
 });

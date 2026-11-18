@@ -5,7 +5,7 @@ import { fillTemplate } from '../lib/template.js';
 import type { GuardrailId } from './guardrails/cards.js';
 import type { Lang } from './guardrails/detect.js';
 
-export type TextKey = 'draft_ack' | 'fallback_ack' | 'media_ack' | 'booked' | 'opt_out_elsewhere' | 'screening_red_flags' | 'screening_red_flags_again' | 'offers';
+export type TextKey = 'draft_ack' | 'fallback_ack' | 'media_ack' | 'booked' | 'opt_out_elsewhere' | 'screening_red_flags' | 'screening_red_flags_again' | 'offers' | 'registered' | 'registered_next';
 
 const TEXTS: Record<TextKey, Record<Lang, string>> = {
   draft_ack: {
@@ -55,6 +55,16 @@ const TEXTS: Record<TextKey, Record<Lang, string>> = {
   offers: {
     en: 'Which of these times works for you? {list}',
     es: '¿Cuál de estos horarios le queda mejor? {list}',
+  },
+  // A new patient registered this turn and the model's reply claimed more than that (FD-157 fix 3): the engine sends
+  // this in its place, then this turn's offers, or else registered_next. It names no booking, no time and no visit as set.
+  registered: {
+    en: "Thanks, I've saved your details as a new patient.",
+    es: 'Gracias, ya guardé sus datos como paciente nuevo.',
+  },
+  registered_next: {
+    en: 'What day and time would suit you for your first visit?',
+    es: '¿Qué día y hora le vendrían bien para su primera visita?',
   },
 };
 
