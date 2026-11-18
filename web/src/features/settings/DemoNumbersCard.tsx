@@ -92,7 +92,9 @@ export function DemoNumbersCard() {
     try {
       setEntries((await api('DELETE /api/gate/demo-allowlist/:phone', { params: { phone } })).allowlist);
     } catch (err) {
-      setRemoveError(errorMessage(err));
+      // 404: it is already gone (removed in another tab), which is what was asked for
+      if (err instanceof ApiError && err.status === 404) setEntries((list) => list && list.filter((e) => e.phone !== phone));
+      else setRemoveError(errorMessage(err));
     } finally {
       setRemoving(null);
     }

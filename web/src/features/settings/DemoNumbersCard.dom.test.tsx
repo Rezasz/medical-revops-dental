@@ -232,12 +232,25 @@ describe('the demo phone numbers card', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
   });
 
-  it('a refused remove says so, and the number stays', async () => {
-    allowlist = [SAM];
+  it('a remove answering 404 drops the row without an error: the number is already gone', async () => {
+    allowlist = [SAM, LEE];
     removeAnswer = () => json(404, { error: 'not_found' });
     render(<DemoNumbersCard />);
     fireEvent.click(await screen.findByRole('button', { name: 'Remove (602) 555-0123' }));
-    await screen.findByText('not found');
+    await waitFor(() => expect(screen.queryByText('(602) 555-0123')).toBeNull());
+    expect(screen.queryByText('not found')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    // The other row is still there, and Remove works again
+    expect((screen.getByRole('button', { name: 'Remove +442079460958' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('a remove the server could not do says so, and the number stays', async () => {
+    allowlist = [SAM];
+    removeAnswer = () => json(500, { error: 'internal' });
+    render(<DemoNumbersCard />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove (602) 555-0123' }));
+    await screen.findByText('internal');
     expect(screen.getByText('(602) 555-0123')).toBeTruthy();
   });
 
