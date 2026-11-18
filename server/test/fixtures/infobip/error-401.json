@@ -1,0 +1,5 @@
+{
+  "requestError": {
+    "serviceException": { "messageId": "UNAUTHORIZED", "text": "Unauthorized" }
+  }
+}

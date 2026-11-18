@@ -1,0 +1,19 @@
+{
+  "results": [
+    {
+      "messageId": "2491729790183409612",
+      "from": "16025550142",
+      "to": "16025550100",
+      "text": "Hi, can I book a cleaning next week?",
+      "cleanText": "",
+      "keyword": "",
+      "receivedAt": "2026-11-18T11:43:00.603+0000",
+      "smsCount": 1,
+      "pairedMessageId": null,
+      "price": { "pricePerMessage": 0, "currency": "USD" },
+      "callbackData": null
+    }
+  ],
+  "messageCount": 1,
+  "pendingMessageCount": 0
+}

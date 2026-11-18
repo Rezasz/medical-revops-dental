@@ -221,10 +221,11 @@ The staff app's sections, each with its help article in the app (`/help/<slug>`)
   its one published port is on loopback.
 - **WhatsApp has no BAA.** In fictional mode the send gate lets WhatsApp reach only numbers on the demo allowlist.
   Before a real practice's data, WhatsApp needs a business associate agreement the product does not have.
-- **Real texts are on the demo allowlist too.** In fictional mode, while a real SMS provider (Twilio) holds the SMS
+- **Real texts are on the demo allowlist too.** In fictional mode, while a real SMS provider (Twilio or Infobip) holds the SMS
   channel, the send gate texts only numbers on the demo allowlist, and a text from any other number is dropped and
   counted, never recorded or answered. Twilio's webhooks are authenticated by `X-Twilio-Signature` alone (403
-  otherwise). With the mock SMS channel nothing changes.
+  otherwise). Infobip's are authenticated by the integration's webhook secret alone, as a Basic password or as the body's
+  HMAC-SHA256 in `X-Hub-Signature` (403 otherwise). With the mock SMS channel nothing changes.
 - **Sign-in.** An admin issues a temporary password from Team (shown once, signing the member out everywhere). The
   first sign-in sets a new one of at least 12 characters. Five wrong passwords lock the account for 15 minutes, and
   three lockouts in 24 hours void the password until an admin issues a new one. There is no email reset.
@@ -278,7 +279,52 @@ A real voice provider or ads platform is one `PROVIDERS` line plus an adapter.
   `twilio_code: 30034` (or 30032 for toll-free).
 - A Twilio **trial account** texts only numbers verified in its console, and puts "Sent from your Twilio trial account"
   before every text. The connector's Test says "(Trial)" when the account is one.
- Dentrix itself is reached through a connector (an MCP server): the mock is the stand-in until a real one is set
+
+**Real texts through Infobip (FD-155), Twilio's fallback.** One SMS channel holds SMS at a time, so switching is turning
+one row off and the other on, in Settings › Integrations › Channels. Mock SMS, Twilio SMS and Infobip SMS each keep their
+settings while off.
+1. Generate a **webhook secret** of at least 16 characters, such as `openssl rand -hex 24`. A shorter one authenticates
+   nothing. It goes into both the app and Infobip's portal.
+2. In Settings › Integrations › Channels, turn off **Mock SMS** and **Twilio SMS**, then add **Infobip SMS**:
+   - **Base URL**: `https://api.infobip.com`, or the account's own `https://<id>.api.infobip.com` shown on the portal's
+     API page. Nothing else is accepted, and https only.
+   - **From number**: the Infobip number in E.164, such as `+12036330100`.
+   - **API key**: the portal's API key, sealed and never shown again. It needs the SMS scopes. **Test** reads one line of
+     the SMS logs (`GET /sms/3/logs?limit=1`) and sends nothing. "Key lacks SMS permission" means a 403 there.
+   - **Webhook secret**: the secret from step 1.
+
+   Then turn the row on.
+3. In Infobip's portal, **Developer Tools › Subscriptions Management**:
+   - Under **Security settings** (authentication settings), create one, either:
+     - **Basic** (recommended for a first run): any username, password = the webhook secret. It is unambiguous, and the
+       secret travels only over TLS; or
+     - **HMAC**: algorithm `HMAC_SHA_256`, secret key = the webhook secret, and keep the signature header at its
+       default, `X-Hub-Signature` (the app reads only that one). Infobip does not document the signature's encoding, so
+       HMAC stays unverified until a real request is captured; the app accepts hex and base64.
+   - Under **Notification profiles**, create two with that security setting: `medrev-inbound`, with the webhook URL
+     `https://<PUBLIC_HOST>/webhooks/infobip/sms`, and `medrev-status`, with `https://<PUBLIC_HOST>/webhooks/infobip/sms/status`.
+     `medrev-status` must stay a **standalone** profile: link it to no subscription. Each text the app sends names its
+     URL as the `notifyUrl`, and Infobip matches that only against standalone profiles; a report that matches none
+     arrives unauthenticated and is refused (403), and every text stays "Sent". The URL must match exactly.
+   - Under **Subscriptions**, create one for channel **SMS**, event **Inbound message**, profile `medrev-inbound`,
+     format the default (`MO_JSON_2`). Create no subscription for delivery reports.
+4. In **Numbers**, open the number, then **SMS › Inbound configuration › Apply subscription**, and pick the Inbound
+   message subscription.
+5. Put each demo phone on the demo allowlist, as for Twilio.
+6. After the first demo text to an allowlisted phone, the logs show `outcome: delivery_moved` for `type: sms.status`, and no
+   `webhook refused` follows it. If one does, `invalid_signature` means, by route (the request line with the same
+   `reqId` names it):
+   - `/webhooks/infobip/sms` refused: the inbound profile's security setting is wrong. Switch it to Basic.
+   - `/webhooks/infobip/sms/status` refused: `medrev-status` is missing, linked to a subscription, or its URL differs
+     from `PUBLIC_URL` + `/webhooks/infobip/sms/status`.
+- An Infobip **free trial** texts only the number verified at sign-up. A text to any other number is refused
+  (`REJECTED_DESTINATION_NOT_REGISTERED`). It shows in the thread as "Not delivered", and the log line `channel send
+  failed` carries `infobip_error: REJECTED_DESTINATION_NOT_REGISTERED`. A delivery report that fails (UNDELIVERABLE,
+  REJECTED or EXPIRED) shows the same way, and its log line carries Infobip's numeric `infobip_error`.
+- US numbers are 10DLC here too: an unregistered campaign's texts are filtered by carriers.
+- To switch back to Twilio, turn Infobip SMS off and Twilio SMS on. Infobip's webhooks then answer 404.
+
+Dentrix itself is reached through a connector (an MCP server): the mock is the stand-in until a real one is set
 up in Integrations.
 
 To check the image locally, with a filled `.env`: `docker compose up --build`, then `curl 127.0.0.1:3000/api/health`
@@ -289,10 +335,12 @@ and `curl 127.0.0.1:4100/health`.
   with Let's Encrypt certificates. Push notifications are built but not yet tried on a phone against it.
 - Every outside system is mocked: Dentrix, SMS, email, voice, reviews, social, ads, eligibility, payers and referrals.
   A real one is an adapter and a connector, written when a real practice installs. SMS can also be real, through
-  Twilio (see Deploy), on the demo allowlist only.
+  Twilio or Infobip (see Deploy), on the demo allowlist only.
 - WhatsApp has no BAA, so it stays on the demo allowlist.
 - Real SMS needs 10DLC registration (or a verified toll-free number) before carriers deliver it. Twilio's fixtures in
-  `server/test/fixtures/twilio/` are provisional, typed from its documentation, until real ones are captured.
+  `server/test/fixtures/twilio/` are provisional, typed from its documentation, until real ones are captured. So are
+  Infobip's, in `server/test/fixtures/infobip/`, and the encoding of its HMAC signature (hex and base64 are accepted).
+- Infobip sends through its SMS API v2 (`/sms/2/text/advanced`), which its documentation calls legacy beside v3.
 - The demo allowlist has no screen yet: numbers are added through `POST /api/gate/demo-allowlist`.
 - A Twilio status that arrives before the send gate has stored the message's SID is logged and dropped, not retried.
 - On a phone (390 px wide) every button and stand-alone link is 44 px or taller. What is left under it is the links

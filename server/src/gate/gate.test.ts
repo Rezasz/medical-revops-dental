@@ -1,10 +1,13 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { Worker } from 'node:worker_threads';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildTestApp, captureLogger, seedAgent, testEnv, TEST_SETTINGS_KEY, tmpDb, type TestApp, type TmpDb } from '../../test/helpers.js';
 import { AI_REPLY_LIMIT } from './rules.js';
 import type { ChannelRegistry } from '../channels/registry.js';
 import type { ChannelProvider } from '../channels/types.js';
+import { createInfobipSmsProvider } from '../channels/infobipSms.js';
+import type { FetchLike } from '../connectors/safeFetch.js';
 import type { Channel, ConversationActor, GateDecision, GateRequest, MessageRow, OutreachPriority } from '../contracts.js';
 import { fixedMessage } from '../assistant/guardrails/messages.js';
 import { ConversationError, findOutboundByProviderId, getConversation, listMessages, recordInbound, recordOutbound, updateConversation } from '../conversations/core.js';
@@ -1183,5 +1186,66 @@ describe('the gate on a Twilio SMS channel (FD-154)', () => {
     const d = await reply(s, patientWrites(s.db, 'sms', PHONE_2));
     expect(outcomeOf(d)).toBe('sent');
     expect(listMockMessages(s.m.ctx, { channel: 'sms' }).map((m) => m.to)).toEqual([PHONE_2]);
+  });
+});
+
+describe('the gate on an Infobip SMS channel (FD-155)', () => {
+  it('holds an Infobip SMS to the demo allowlist in fictional mode, as Twilio: the allowlisted number goes, any other is refused', async () => {
+    // The real registry with Infobip holding SMS, its provider's send replaced by a recorder: no request leaves the test.
+    const s = await setup();
+    s.db.prepare("UPDATE integrations SET enabled = 0 WHERE provider = 'mock_sms'").run();
+    const view = createIntegration(s.db, {
+      kind: 'channel',
+      provider: 'infobip_sms',
+      role: 'sms',
+      name: 'Infobip SMS',
+      config: { base_url: 'https://abc123.api.infobip.com', from_number: PRACTICE_PHONE },
+    });
+    setSecret(s.db, key, view.id, 'api_key', 'f00dfeedf00dfeedf00dfeedf00dfeed-0000');
+    setEnabled(s.db, view.id, true);
+    const inner = s.t.deps.channels;
+    inner.reload();
+    const real = inner.forChannel('sms');
+    expect(real?.integrationId).toBe(view.id);
+    const texts: string[] = [];
+    const infobip: ChannelProvider = {
+      ...(real as ChannelProvider),
+      async send(to) {
+        texts.push(to);
+        return { provider_message_id: `2034072219640523${String(texts.length).padStart(3, '0')}` };
+      },
+    };
+    s.t.deps.channels = { forChannel: (c) => (c === 'sms' ? infobip : inner.forChannel(c)), reload: () => inner.reload(), webhookSecret: (c) => inner.webhookSecret(c) };
+    addToDemoAllowlist(s.db, { phone: PHONE, label: 'Demo phone' }, null);
+    const reply = (id: number) => sendThroughGate(s.t.deps, { conversationId: id, content: { body: 'Friday at 9 is open.' }, author: s.staff, kind: 'reply' });
+
+    expect(outcomeOf(await reply(patientWrites(s.db, 'sms', PHONE)))).toBe('sent');
+    expect(outcomeOf(await reply(patientWrites(s.db, 'sms', PHONE_2)))).toBe('blocked:not_allowlisted');
+    expect(texts).toEqual([PHONE]);
+  });
+
+  it("a trial account's refusal of an unverified number is a failed send, Not delivered in the thread", async () => {
+    // Infobip's own provider over an answering fetch: 200 with the message REJECTED_DESTINATION_NOT_REGISTERED.
+    const s = await setup();
+    s.db.prepare("UPDATE integrations SET enabled = 0 WHERE provider = 'mock_sms'").run();
+    const view = createIntegration(s.db, { kind: 'channel', provider: 'infobip_sms', role: 'sms', name: 'Infobip SMS', config: { base_url: 'https://api.infobip.com', from_number: PRACTICE_PHONE } });
+    setEnabled(s.db, view.id, true);
+    const rejected = readFileSync(new URL('../../test/fixtures/infobip/message-rejected.json', import.meta.url), 'utf8');
+    const infobip = createInfobipSmsProvider({
+      integrationId: view.id,
+      baseUrl: 'https://api.infobip.com',
+      apiKey: 'f00dfeedf00dfeedf00dfeedf00dfeed-0000',
+      from: PRACTICE_PHONE,
+      publicUrl: 'https://medrev.example.test',
+      fetch: (async () => new Response(rejected, { status: 200, headers: { 'content-type': 'application/json' } })) as FetchLike,
+      log: captureLogger().log,
+    });
+    const inner = s.t.deps.channels;
+    s.t.deps.channels = { forChannel: (c) => (c === 'sms' ? infobip : inner.forChannel(c)), reload: () => inner.reload(), webhookSecret: (c) => inner.webhookSecret(c) };
+    addToDemoAllowlist(s.db, { phone: PHONE, label: 'Demo phone' }, null);
+    const id = patientWrites(s.db, 'sms', PHONE);
+    const d = await sendThroughGate(s.t.deps, { conversationId: id, content: { body: 'Friday at 9 is open.' }, author: s.staff, kind: 'reply' });
+    expect(outcomeOf(d)).toBe('failed:invalid_request');
+    expect(listMessages(s.db, id).filter((m) => m.direction === 'out').map((m) => m.delivery)).toEqual(['failed']);
   });
 });

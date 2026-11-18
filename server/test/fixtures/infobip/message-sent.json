@@ -1,0 +1,10 @@
+{
+  "bulkId": "2034072219640523072",
+  "messages": [
+    {
+      "messageId": "2034072219640523073",
+      "status": { "groupId": 1, "groupName": "PENDING", "id": 26, "name": "PENDING_ACCEPTED", "description": "Message sent to next instance" },
+      "to": "16025550142"
+    }
+  ]
+}

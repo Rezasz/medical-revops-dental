@@ -132,6 +132,7 @@ function providerModules(src: Sources): string[] {
 // for its own imports, so a module goes on this list only if it is a provider. A module the fail-closed rule above
 // finds that is no provider is reworded, not listed.
 const PROVIDER_MODULES: readonly string[] = [
+  path('channels', 'infobipSms.ts'), // FD-155: createInfobipSmsProvider over Infobip's SMS API v2, and testInfobipAccount (a GET, never a send)
   path('channels', 'mockEmail.ts'), // createMockEmailProvider; imports postToMockProvider from mockSms
   path('channels', 'mockSms.ts'), // createMockSmsProvider, and postToMockProvider, the mock POST both mocks share
   path('channels', 'social.ts'), // FD-77: createSocialProvider, over the `social` connector's reply tool; refuses a public comment reply that FD-70's check flags
@@ -191,6 +192,8 @@ const REGISTRY_EXPORTS: readonly string[] = [
   'ChannelRegistryDeps', // a type: what the registry reads from deps
   'channelOffer', // a boolean/id, no provider: FD-81's checklist asks whether a channel is offered and by which integration
   'createChannelRegistry', // the registry object; the providers stay in its closure
+  'InfobipSmsAccount', // FD-155: a type: the Infobip webhooks' integration id, practice number and webhook secret; no provider
+  'infobipSmsTester', // FD-155: a key check, GET /sms/3/logs?limit=1, that sends nothing
   'mockEmailTester', // an account check, GET /email/v1/account, that sends nothing
   'mockSmsTester', // an account check, GET /sms/v1/account, that sends nothing
   'TwilioSmsAccount', // FD-154: a type: the Twilio webhooks' integration id, practice number and signing key; no provider
@@ -302,6 +305,7 @@ const REGISTRY_MEMBERS: readonly string[] = [
   'webhookSecret', // the enabled channel's webhook secret, a string; never a provider
   'voiceControl', // FD-64: the voice channel's forward and hang-up, which send nothing; only calls/ may name it (calls.attack.test.ts)
   'twilioSms', // FD-154: the Twilio SMS channel's integration id, number and Auth Token (the webhooks' signing key); never a provider
+  'infobipSms', // FD-155: the Infobip SMS channel's integration id, number and webhook secret; never a provider
 ];
 
 /**
@@ -661,13 +665,15 @@ describe('the one send path', () => {
   it("the channel registry's exports are listed, so a new one is reviewed", () => {
     expect(registryExports(readFileSync(join(SRC, REGISTRY), 'utf8'))).toEqual({ added: [], gone: [] });
 
-    // In memory: the registry's eight exports, then one more of each kind.
+    // In memory: the registry's ten exports, then one more of each kind.
     const registry = [
       'export interface ChannelRegistry {\n  forChannel(channel: Channel): ChannelProvider | null;\n}',
       "export const mockSmsTester = accountTester('/sms/v1/account');",
       "export const mockEmailTester = accountTester('/email/v1/account');",
       'export interface TwilioSmsAccount {\n  integrationId: number;\n}',
       'export const twilioSmsTester: IntegrationTester = (view, secret, signal) => testTwilioAccount(f, view, secret, signal);',
+      'export interface InfobipSmsAccount {\n  integrationId: number;\n}',
+      'export const infobipSmsTester: IntegrationTester = (view, secret, signal) => testInfobipAccount(f, view, secret, signal);',
       "export type ChannelRegistryDeps = Pick<AppDeps, 'db' | 'env' | 'log' | 'waSender' | 'waSessions'>;",
       'export function channelOffer(channels: ChannelRegistry, channel: Channel) {\n  return null;\n}',
       'export function createChannelRegistry(deps: ChannelRegistryDeps): ChannelRegistry {\n  return { forChannel: (c) => providers.get(c) ?? null };\n}',
@@ -733,6 +739,8 @@ describe('the one send path', () => {
       '  voiceControl?(): VoiceControl | null;',
       "  /** FD-154: the enabled SMS channel when Twilio holds it, or null. */",
       '  twilioSms?(): TwilioSmsAccount | null;',
+      "  /** FD-155: the enabled SMS channel when Infobip holds it, or null. */",
+      '  infobipSms?(): InfobipSmsAccount | null;',
       '}',
       '',
       'export function createChannelRegistry(deps: ChannelRegistryDeps): ChannelRegistry {',

@@ -1,0 +1,10 @@
+{
+  "bulkId": "2034072219640523080",
+  "messages": [
+    {
+      "messageId": "2034072219640523081",
+      "status": { "groupId": 5, "groupName": "REJECTED", "id": 18, "name": "REJECTED_DESTINATION_NOT_REGISTERED", "description": "Destination not registered" },
+      "to": "16025550142"
+    }
+  ]
+}
