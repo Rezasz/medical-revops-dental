@@ -204,13 +204,12 @@ const HELD: readonly RegExp[] = [
   // LIVE-SIM D1's "I have you set for Thursday". A subject comes first, so "have you booked with us before?" is not
   // read, and no "can", "would" or "do" before it, so neither is "can I have you down for Thursday?" nor "did we have
   // you on Tuesday?".
-  /(?<!\b(?:can|could|shall|should|may|might|would|will|do|did|does) )\b(?:(?:i|we|they)(?:'ve got|'ve| have got| have| got)|(?:she|he)(?:'s got| has got| has)|has(?: got)?) you (?:all )?(?:(?:set|down|scheduled|booked|confirmed|reserved|pencil+ed in|locked in|in|on the (?:schedule|books|calendar))(?: in)? (?:for|on|at)\b|(?:(?:in|on|for) )?(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?|tomorrow|today|tonight)\b)/u,
+  /(?<!\b(?:can|could|shall|should|may|might|would|will|do|did|does) )\b(?:(?:i|we|they)(?:'ve got|'ve| have got| have| got)|(?:she|he)(?:'s got| has got| has)|has(?: got)?) you (?:all )?(?:(?:set|down|scheduled|booked|confirmed|reserved|pencil+ed in|locked in|in|on the (?:schedule|books|calendar))(?: in)? (?:for|on|at)\b|(?:(?:in|on|for) )?(?:(?:(?:next|this(?: coming)?) )?(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?\b|tomorrow\b|today\b|tonight\b|this (?:morning|afternoon|evening)\b|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.? \d|the \d|\d{1,2}\/\d))/u,
   // "Le tengo reservado el jueves": Spanish for "I have you down for".
   /\b(?:le|lo|la|los|las) (?:tengo|tenemos) (?:ya )?(?:reservad|agendad|programad|anotad|apuntad|apartad|confirmad)[oa]s?\b/u,
-  // "Le tenemos el martes a las 9": "we have you on Tuesday".
-  /\b(?:le|lo|la) (?:tengo|tenemos) (?:para )?(?:el|este) (?:lunes|martes|miercoles|jueves|viernes|sabado|domingo|lun|mar|mie|jue|vie|sab|dom)\b/u,
+  // "Le tenemos el martes a las 9", "le tenemos para el próximo martes", "le tenemos el 20": "we have you on Tuesday".
+  /\b(?:le|lo|la) (?:tengo|tenemos) (?:para )?(?:(?:el |este )?(?:proxim[oa] )?(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo|lun|mar|mie|jue|vie|sab|dom)\b|(?:el )?(?:dia )?\d|esta (?:manana|tarde|noche)\b|hoy\b|manana\b)/u,
 ];
-const HELD_ALL: readonly RegExp[] = HELD.map((re) => new RegExp(re.source, `${re.flags}g`));
 
 /** The patient's visits on the books: the practice date, and each live visit's date there (YYYY-MM-DD). */
 export interface Books {
@@ -232,9 +231,63 @@ const MONTHS: Record<string, number> = {
   nov: 11, november: 11, noviembre: 11,
   dec: 12, december: 12, dic: 12, diciembre: 12,
 };
-// A sentence ends at ? ! ; or a period, but not the period of a short word ("Dr.", "Tue.", "p. m.").
-const SENTENCE_END = /[?!;]|(?<!\b\p{L}{1,3})\.(?=\s|$)/gu;
-const NUMBER = /(?<![\p{N}:])(\d{1,2})(?:st|nd|rd|th)?(?![\p{L}\p{N}:])/gu;
+// Abbreviations whose period ends no sentence, folded: titles, and the weekday and month abbreviations of the slot
+// labels and their Spanish twins ("Tue.", "Dec.", "mié.", "dic."). Any other word's period ends one (FD-160 fix 3).
+const ABBREVIATIONS: ReadonlySet<string> = new Set([
+  'dr', 'dra', 'mr', 'mrs', 'ms', 'sr', 'sra', 'srta', 'st',
+  'sun', 'mon', 'tue', 'tues', 'wed', 'thu', 'thur', 'thurs', 'fri', 'sat', 'dom', 'lun', 'mar', 'mie', 'jue', 'vie', 'sab',
+  'jan', 'feb', 'apr', 'jun', 'jul', 'aug', 'sep', 'sept', 'oct', 'nov', 'dec', 'ene', 'abr', 'ago', 'dic',
+]);
+// ? ! ; ¿ ¡ and a blank line end a sentence; a period might.
+const BREAK = /[?!;¿¡]|\n\s*\n|\./gu;
+
+/** Whether the period at `at` ends its sentence. */
+function periodEnds(text: string, at: number): boolean {
+  const before = text.slice(Math.max(0, at - 16), at);
+  const after = text.slice(at + 1, at + 5);
+  // "12.5", and the inner period of "a.m.".
+  if (after !== '' && !/^\s/u.test(after)) return false;
+  // The inner period of "a. m.".
+  if (/(?<![\p{L}\p{N}])[ap]$/iu.test(before) && /^\s?m\./iu.test(after)) return false;
+  // A time's own ending, "AM." or "p. m.", ends a sentence only before a new one: "at 9 a.m. on Friday" is one.
+  if (/(?<![\p{L}\p{N}])[ap]\.?\s?m$/iu.test(before)) return /^\s*$|^\s+[\p{Lu}¿¡]/u.test(after);
+  const word = /(\p{L}+)$/u.exec(before)?.[1];
+  return word === undefined || !ABBREVIATIONS.has(foldText(word));
+}
+
+/** The text's sentences, unfolded: the splitter needs the case, the ¿ and the line breaks that folding drops. */
+function sentencesOf(text: string): string[] {
+  const out: string[] = [];
+  let from = 0;
+  for (const m of text.matchAll(BREAK)) {
+    if (m[0] === '.' && !periodEnds(text, m.index)) continue;
+    out.push(text.slice(from, m.index));
+    from = m.index + m[0].length;
+  }
+  out.push(text.slice(from));
+  return out;
+}
+
+const NUMBER = /(?<![\p{N}:/])(\d{1,2})(st|nd|rd|th)?(?![\p{L}\p{N}:/])/gu;
+const MONTH_DAY = /(?<![\p{N}:/])(\d{1,2})\/(\d{1,2})(?![\p{N}/])/gu;
+const RELATIVE_DAY = /\b(next|this(?: coming)?|proxim[oa]|este|esta) (\p{L}+)/gu;
+const pad = (n: number): string => String(n).padStart(2, '0');
+
+/** The first day `n` of a month from `today` on: this month's when it is still ahead, else the next month that has one. */
+function nearestDay(today: string, n: number): string | null {
+  let y = Number(today.slice(0, 4));
+  let m = Number(today.slice(5, 7));
+  for (let k = 0; k < 3; k += 1) {
+    const date = `${y}-${pad(m)}-${pad(n)}`;
+    if (addDays(date, 0) === date && date >= today) return date;
+    m += 1;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+  }
+  return null;
+}
 
 /**
  * What a sentence says about the day, one test per thing it names, each a test of a visit's date: a weekday, a month
@@ -243,15 +296,30 @@ const NUMBER = /(?<![\p{N}:])(\d{1,2})(?:st|nd|rd|th)?(?![\p{L}\p{N}:])/gu;
  */
 function namedDays(sentence: string, today: string): ((date: string) => boolean)[] {
   const named: ((date: string) => boolean)[] = [];
+  const on = (date: string | null) => named.push((d) => d === date);
   for (const w of sentence.match(/\p{L}+/gu) ?? []) {
     if (w in WEEKDAYS) {
       const day = WEEKDAYS[w] as number;
       named.push((d) => LABEL_DAYS[weekdayOf(d)] === day);
     }
   }
-  if (/\b(?:today|tonight|hoy)\b/u.test(sentence)) named.push((d) => d === today);
-  if (/\btomorrow\b|(?<!\b(?:la|pasado) )\bmanana\b/u.test(sentence)) named.push((d) => d === addDays(today, 1));
-  if (/\bpasado manana\b/u.test(sentence)) named.push((d) => d === addDays(today, 2));
+  // "this Friday" is the coming one, "next Tuesday" next week's (weeks start on Sunday).
+  const dow = LABEL_DAYS[weekdayOf(today)] as number;
+  for (const m of sentence.matchAll(RELATIVE_DAY)) {
+    const w = m[2] as string;
+    if (!(w in WEEKDAYS)) continue;
+    const day = WEEKDAYS[w] as number;
+    on(addDays(today, /^(?:next|proxim)/u.test(m[1] as string) ? 7 - dow + day : (day - dow + 7) % 7));
+  }
+  if (/\b(?:today|tonight|hoy|this (?:morning|afternoon|evening)|esta (?:manana|tarde|noche))\b/u.test(sentence)) on(today);
+  if (/\btomorrow\b|(?<!\b(?:la|pasado|esta) )\bmanana\b/u.test(sentence)) on(addDays(today, 1));
+  if (/\bpasado manana\b/u.test(sentence)) on(addDays(today, 2));
+  // "12/8": month and day, as US dates are written.
+  for (const m of sentence.matchAll(MONTH_DAY)) {
+    const month = Number(m[1]);
+    const n = Number(m[2]);
+    if (month >= 1 && month <= 12 && n >= 1 && n <= 31) named.push((d) => Number(d.slice(5, 7)) === month && Number(d.slice(8, 10)) === n);
+  }
   for (const m of sentence.matchAll(NUMBER)) {
     const n = Number(m[1]);
     // The words either side are all that is read, so a long run of numbers stays linear.
@@ -263,6 +331,8 @@ function namedDays(sentence: string, today: string): ((date: string) => boolean)
     const next = /^\s*(?:de\s+)?(\p{L}+)/u.exec(after)?.[1];
     const month = next !== undefined && next in MONTHS ? MONTHS[next] : prev !== undefined && prev in MONTHS ? MONTHS[prev] : undefined;
     if (month !== undefined) named.push((d) => Number(d.slice(5, 7)) === month && Number(d.slice(8, 10)) === n);
+    // "the 17th", "el 20", "el día 20": the nearest such day from today.
+    else if (m[2] !== undefined || prev === 'the' || prev === 'el' || prev === 'dia') on(nearestDay(today, n));
     else if (prev !== undefined && prev in WEEKDAYS) named.push((d) => Number(d.slice(8, 10)) === n);
   }
   return named;
@@ -271,24 +341,15 @@ function namedDays(sentence: string, today: string): ((date: string) => boolean)
 /**
  * A reminder-shaped line claims unless the patient has a visit on the books and its sentence names no day, or names
  * the day of one of those visits, every thing it names fitting that one visit (FD-160 fix 2). "We have you on Tuesday
- * at 9" restates a Tuesday visit; "you're set for Fri, Nov 20" is no visit of theirs.
+ * at 9" restates a Tuesday visit; "you're set for Fri, Nov 20" is no visit of theirs. `reading` is the reply unfolded.
  */
-function heldClaims(t: string, books: Books | undefined): boolean {
-  const ends = [...t.matchAll(SENTENCE_END)].map((m) => m.index);
-  const seen = new Map<number, boolean>();
-  for (const re of HELD_ALL) {
-    for (const m of t.matchAll(re)) {
-      if (books === undefined || books.dates.length === 0) return true;
-      const from = (ends.filter((e) => e < m.index).at(-1) ?? -1) + 1;
-      let claims = seen.get(from);
-      if (claims === undefined) {
-        const to = ends.find((e) => e >= m.index + m[0].length) ?? t.length;
-        const named = namedDays(t.slice(from, to), books.today);
-        claims = named.length > 0 && !books.dates.some((d) => named.every((fits) => fits(d)));
-        seen.set(from, claims);
-      }
-      if (claims) return true;
-    }
+function heldClaims(reading: string, books: Books | undefined): boolean {
+  for (const sentence of sentencesOf(reading)) {
+    const t = foldText(sentence);
+    if (!HELD.some((re) => re.test(t))) continue;
+    if (books === undefined || books.dates.length === 0) return true;
+    const named = namedDays(t, books.today);
+    if (named.length > 0 && !books.dates.some((d) => named.every((fits) => fits(d)))) return true;
   }
   return false;
 }
@@ -308,7 +369,7 @@ export function claimsCompletion(reply: string, o: { books?: Books } = {}): bool
   const readings = new Set([reply.replace(PRIVATE_USE, ''), reply.replace(PRIVATE_USE, ' ')]);
   return [...readings].some((r) => {
     const t = foldText(r);
-    return CLAIMS.some((re) => re.test(t)) || heldClaims(t, o.books);
+    return CLAIMS.some((re) => re.test(t)) || heldClaims(r, o.books);
   });
 }
 
