@@ -27,6 +27,9 @@ export const MEDIA_RULE =
 
 export const SAY_RULE = 'When an action answers with a sentence to say, the practice sends that sentence itself: do not repeat or reword it.';
 
+export const OFFERED_HEAD =
+  "## Times on offer\nThe practice's last message offered these times, in this order. To book or move a visit to the one the patient picks, pass its slot_id exactly. Never book or move to any other time: offer times with find_slots first, and let the patient choose.";
+
 export const FINAL_REPLY_RULE = `## Final reply
 You cannot use tools any more in this turn. Write your reply to the patient now, in their language, using only what the tools already returned. Do not describe what you would check next.`;
 
@@ -51,6 +54,8 @@ export interface PromptInput {
   practice: PracticeProfile;
   now: Date;
   language: 'en' | 'es';
+  /** FD-162: the open offer the patient read, in its order: the only times a booking may take, by these slot ids */
+  offered?: readonly { slot_id: string; label: string }[];
 }
 
 export function buildSystemPrompt(p: PromptInput): string {
@@ -67,6 +72,8 @@ export function buildSystemPrompt(p: PromptInput): string {
     `## Who is writing\nIdentity: ${p.tier}.${p.tier === 'verified' ? ` ${VERIFIED_RULE}` : ''}${p.firstName ? ` First name on file:\n${wrapData(NAME_TAG, p.firstName)}` : ''}`,
     `## Practice facts\nName: ${p.practice.name}. Phone: ${p.practice.phone}. Address: ${a.line1}, ${a.city}, ${a.state} ${a.zip}. Hours: ${hoursText(p.practice)}.\nNow: ${DAY_NAMES[at.weekday]} ${at.date} ${at.time} (practice time).`,
   ];
+  // FD-162: a later turn reads only messages, so without this the model has no id for the time the patient picks.
+  if (p.offered && p.offered.length > 0) sections.push(`${OFFERED_HEAD}\n${p.offered.map((o) => `- ${o.label}: slot_id ${o.slot_id}`).join('\n')}`);
   return sections.join('\n\n');
 }
 

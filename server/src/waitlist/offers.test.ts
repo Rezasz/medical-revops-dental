@@ -123,7 +123,7 @@ function scripted(): FakeChatModel {
       return { content: JSON.stringify({ scenario_key: 'hours', confidence: 'high', language: 'en', reason: 'fits', flags: FLAGS, summary: 'Asks a question.' }), tool_calls: [] };
     }
     if (system.startsWith('You check a reply')) {
-      return { content: JSON.stringify({ price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false }), tool_calls: [] };
+      return { content: JSON.stringify({ price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false, claims_action: false }), tool_calls: [] };
     }
     return { content: MODEL_REPLY, tool_calls: [] };
   });

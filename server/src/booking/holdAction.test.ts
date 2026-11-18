@@ -172,7 +172,7 @@ describe('F2: completion only where its action is allowed', () => {
       }),
     );
     const FLAGS = { emergency: false, money: false, clinical: false, prescription: false, complaint: false, person: false, opt_out: false };
-    const CLEAN = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false };
+    const CLEAN = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false, claims_action: false };
     let offeredIds: { slot_id: string; label: string }[] = [];
     let round = 0;
     let loop: ((req: ChatRequest) => ChatResponse)[] = [];

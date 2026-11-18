@@ -196,7 +196,7 @@ describe('the call runner', () => {
         await held;
         return { content: JSON.stringify({ scenario_key: 'hours', confidence: 'high', language: 'en', reason: 'fits', flags: { emergency: false, money: false, clinical: false, prescription: false, complaint: false, person: false, opt_out: false }, summary: 'Hours.' }), tool_calls: [] };
       }
-      if (kindOf(req) === 'check') return { content: JSON.stringify({ price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false }), tool_calls: [] };
+      if (kindOf(req) === 'check') return { content: JSON.stringify({ price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false, claims_action: false }), tool_calls: [] };
       return say('We open at 7:30 tomorrow morning.');
     });
     const log = captureLogger();

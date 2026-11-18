@@ -25,6 +25,13 @@ export const HINTS: Record<ActionErrorCode, string> = {
 export const NOT_BOOKABLE =
   'The practice system would not book this for this patient. Do not offer or book other times, do not say why, and never say a time was taken. Say a team member will follow up to help them book. The front office is told automatically, so do not hand off.';
 
+/**
+ * FD-162: a booking write to a slot that is not in the open offer the patient read, or any after one failed in the turn.
+ * Answered as expired with this hint, so the model offers again and the patient chooses.
+ */
+export const NOT_OFFERED =
+  'That time is not one the patient was offered and has read, or a booking already failed in this turn. Do not book or move a visit again in this turn. Offer times with find_slots, list them by their labels, and let the patient choose. Never say a time was taken.';
+
 export const TEXT_ON_FILE = "This is {practice}'s virtual assistant. You asked about your visit — reply to this text and we'll help.";
 export const TEXT_ON_FILE_SAY = "If that number is in our records, we've just texted it — reply there.";
 
@@ -35,6 +42,10 @@ export function textOnFile(practice: string): string {
 /** The private note a cancel leaves for staff when the patient gave a reason (never written to Dentrix's booking note). */
 export function cancelReasonNote(reason: string): string {
   return `Cancellation reason from the patient: ${reason}`;
+}
+
+export function notOffered(): ActionResult<never> {
+  return { ok: false, error: 'expired', hint: NOT_OFFERED };
 }
 
 export function fail(error: ActionErrorCode): ActionResult<never> {

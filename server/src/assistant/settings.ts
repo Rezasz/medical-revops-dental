@@ -36,6 +36,7 @@ const settingsSchema = z.strictObject({
   human_name: z.string().trim().max(80),
   languages: z.array(z.enum(['en', 'es'])).min(1).max(2),
   greetings: z.strictObject({ text: Line.max(500), chat: Line.max(500), after_hours: Line.max(500) }),
+  greetings_es: z.strictObject({ text: Line.max(500), after_hours: Line.max(500) }).optional(),
 });
 
 const GUARDRAIL_IDS = GUARDRAIL_CARDS.map((c) => c.id) as [GuardrailId, ...GuardrailId[]];
@@ -86,6 +87,6 @@ export function enabledCards(db: Db): readonly GuardrailCard[] {
 }
 
 /** The human contact's first name: the person-request word and {human_name} in fixed messages. */
-export function humanFirstName(s: AssistantSettings): string {
+export function humanFirstName(s: Pick<AssistantSettings, 'human_name'>): string {
   return s.human_name.trim().split(/\s+/)[0] ?? '';
 }

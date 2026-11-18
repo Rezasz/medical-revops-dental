@@ -36,6 +36,11 @@ export interface ActionContext {
   via: string | null;
   /** the assistant turn's language (FD-129): labels follow it when set; staff runs never set it */
   lang?: 'en' | 'es';
+  /**
+   * FD-162: on an assistant turn, the slot ids book_slot and reschedule_visit may take: the open offer the patient read,
+   * emptied once a booking write of the turn failed. Staff runs leave it out.
+   */
+  offered?: readonly string[];
 }
 
 export interface ActionDef<I extends z.ZodObject = z.ZodObject, O = unknown> {

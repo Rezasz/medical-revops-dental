@@ -8,6 +8,7 @@ import { actionNamed, actionsFor, allowContext } from '../actions/catalog.js';
 import { identify, identifyDry } from '../actions/identity.js';
 import { MAX_SPAN_DAYS } from '../actions/pms.js';
 import { runAction } from '../actions/run.js';
+import { slotLabel } from '../actions/slots.js';
 import { NOT_BOOKABLE } from '../actions/texts.js';
 import {
   MEDIA_TAGS,
@@ -31,7 +32,7 @@ import {
 } from '../contracts.js';
 import { addDraft, addEvent, assistantActive, getConversation, listMessages, updateConversation } from '../conversations/core.js';
 import { ConversationError, type Actor } from '../conversations/types.js';
-import { nextVisitOf } from '../crm/queries.js';
+import { listVisits, nextVisitOf } from '../crm/queries.js';
 import { getCrmPatient } from '../crm/read.js';
 import type { Db } from '../db/core.js';
 import type { AppDeps } from '../deps.js';
@@ -43,7 +44,7 @@ import { isOpenAt } from '../practice/hours.js';
 import { getPracticeProfile } from '../practice/profile.js';
 import { emergencyDays } from '../scheduling/slots.js';
 import { ClassifyError, classifyInbound, classifyOutbound, type Classification, type Writer } from './classify.js';
-import { claimsCompletion, mentionsMedia, pickFromOptions } from './complete.js';
+import { claimsCompletion, mentionsMedia, pickFromOptions, shownOptions } from './complete.js';
 import { GUARDRAIL_CARDS, type GuardrailCard } from './guardrails/cards.js';
 import { detectInbound, detectOutbound, type Hit, type Lang, type OutboundKey } from './guardrails/detect.js';
 import { foldText } from './guardrails/fold.js';
@@ -52,11 +53,11 @@ import { detectOptOutIntent } from './optOutIntent.js';
 import { plainReply } from './plain.js';
 import { answersIn, flagSignals, greetingFor, hitSignals, messageLang, place, planFor, withGreeting, type HintResult, type Placement, type Signal } from './policy.js';
 import { buildSystemPrompt, FINAL_REPLY_RULE, historyMessages, messageText } from './prompt.js';
-import { actionsIn, BUILTIN_ACTIONS, listScenarios } from './scenarios.js';
+import { actionsIn, BUILTIN_ACTIONS, COMPLETING as COMPLETING_ACTIONS, listScenarios } from './scenarios.js';
 import { joinAnswers, readAnswer, redFlagQuestion, SCREENING_SCENARIO, screeningAnswers, screeningOpen } from './screening.js';
 import { enabledCards, getAssistantSettings, humanFirstName } from './settings.js';
 import { fixedText, HANDOFF_NOTES, mediaNote, NONE_LEFT, type TextKey } from './texts.js';
-import { finishTurn, lastInputTo, lastOffer, lastPlacedOffer, startTurn, Trace, type Offered, type PlacedOffer } from './trace.js';
+import { finishTurn, lastActiveScenario, lastInputTo, lastOffer, lastOfferSent, lastPlacedOffer, startTurn, Trace, type ActiveScenario, type Offered, type PlacedOffer } from './trace.js';
 import type { AssistantRunner } from './trigger.js';
 
 export const MAX_TOOL_ROUNDS = 5;
@@ -65,6 +66,13 @@ export const HISTORY_LIMIT = 30;
 const REPLY_MAX_TOKENS = 1000;
 /** FD-29 signs an offered slot for 30 minutes: an older offer cannot be picked. */
 const OFFER_TTL_MS = 30 * 60_000;
+/**
+ * A thread keeps its active scenario this long after its newest turn that replied in it (FD-161): a day, as a screening
+ * stays open after its question (SCREENING_WINDOW_MS), since a patient may answer the assistant's question hours later.
+ * Each held reply starts the window again, so a live conversation keeps its scenario for as long as it goes on. Past it,
+ * a follow-up the classifier cannot place is the front office's again.
+ */
+export const SCENARIO_HOLD_MS = 24 * 3_600_000;
 /**
  * At most one 911 an hour in a conversation (consultant 3). A patient in trouble often writes again within minutes, and
  * the practice's own 911, quoted back, trips the detector again: the same text each time tells them nothing new, while
@@ -90,7 +98,11 @@ const SCREENING_GIVES_WAY: ReadonlySet<string> = new Set([CLINICAL_QUESTION, POS
  * it by a patient with nothing to move gives way to a hint that names a scenario completing with book_slot.
  */
 const RESCHEDULE = 'reschedule';
-const COMPLETING: ReadonlySet<string> = new Set(['book_slot', 'reschedule_visit', 'cancel_visit', 'confirm_visit', 'add_to_waitlist', 'create_records_request']);
+const COMPLETING: ReadonlySet<string> = new Set(COMPLETING_ACTIONS);
+/** A message in these states reached the patient (FD-162); pending, failed and blocked ones did not. */
+const READ_STATES: ReadonlySet<string> = new Set(['sent', 'delivered', 'read']);
+/** The writes that take a slot (FD-162): after one fails, no other runs in the turn. */
+const BOOKING_WRITES: ReadonlySet<string> = new Set(['book_slot', 'reschedule_visit']);
 const KEYWORD_CHANNELS: ReadonlySet<string> = new Set(['sms', 'email', 'whatsapp']);
 /** fallback_ack spoken into a call (FD-64, F2): nobody can reply to a call, so the team calls back. */
 export const VOICE_FALLBACK_ACK: Record<Lang, string> = {
@@ -111,6 +123,8 @@ export interface TurnSubject {
    * via of the turn that made it, when that turn placed one, are what the pick hint names (FD-129 item 10).
    */
   offered?: { at: IsoTime; options: Offered[]; scenario_key?: string; via?: string };
+  /** An unsaved subject's active scenario (FD-161), with its turn's time: the engine counts it only within SCENARIO_HOLD_MS. */
+  active?: ActiveScenario & { at: IsoTime };
 }
 
 /** One input message: its id when it is a saved message (a real turn), null in a dry run. */
@@ -208,6 +222,8 @@ interface Turn {
   history: MessageRow[];
   /** a dry run's held offer (TurnSubject.offered); read only on an unsaved subject */
   held?: TurnSubject['offered'];
+  /** a dry run's active scenario (TurnSubject.active); read only on an unsaved subject */
+  heldActive?: TurnSubject['active'];
   signal: AbortSignal;
   trace: Trace;
   turnId: number;
@@ -231,6 +247,11 @@ interface Turn {
   notBookable: boolean;
   /** an emergency search that covered both emergency days found no time (FD-136 (a)) */
   noTimeLeft: boolean;
+  /**
+   * FD-162: the open offer the patient read, the only slots a booking write may take; set when the tool loop starts,
+   * emptied when a booking write of the turn fails. Before the loop, none.
+   */
+  seen: Offered[] | null;
   /** the turn's reply is the no_times text: its searches found no time and the model said nothing (FD-159) */
   noTimeFound: boolean;
   /** set by fail(): the error's class and a reason code, for the turn's log line */
@@ -333,8 +354,11 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     }
     let text = body;
     if (o.greet === true && !assistantSpokeBefore(t)) {
-      const closed = !isOpenAt(now(), getPracticeProfile(deps.db, deps.log));
-      text = withGreeting(greetingFor(t.c.channel, t.settings, closed), body);
+      const profile = getPracticeProfile(deps.db, deps.log);
+      const closed = !isOpenAt(now(), profile);
+      // FD-164: the greeting follows the first message's classified language; unclassified is the practice's default.
+      const lang = t.language === 'en' || t.language === 'es' ? t.language : null;
+      text = withGreeting(greetingFor(t.c.channel, t.settings, closed, lang, profile.name), body);
     }
     if (t.dry) {
       t.trace.add('gate', { outcome: 'dry_run' });
@@ -424,11 +448,33 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       // The turn's language labels its slots and bookings (FD-129 item 4); before the classifier has run there is none.
       ...(t.language === 'en' || t.language === 'es' ? { lang: t.language } : {}),
       ...(t.dry ? { conversation: t.c } : {}),
+      offered: (t.seen ?? []).map((o) => o.slot_id),
     });
     t.trace.add('action', r.trace);
+    if (!r.ok && BOOKING_WRITES.has(name)) t.seen = [];
     if (!r.ok && r.error === 'not_allowed' && r.hint === NOT_BOOKABLE) t.notBookable = true;
     const { trace: _trace, ...answer } = r;
     return answer as ActionResult;
+  }
+
+  /**
+   * FD-162: what the patient read and may pick from. The newest practice message, whoever wrote it, must have reached
+   * them and be the latest offer's own reply: one its turn sent through the gate, or on an unsaved subject the one out
+   * message since the held offer's turn. Of that offer, only the options the message carries, in its order. A newer
+   * message (failed, blocked, queued, a person's or a workflow's) leaves nothing on offer.
+   */
+  function seenOffer(t: Turn): Offered[] {
+    const since = nowMs() - OFFER_TTL_MS;
+    const outs = t.history.filter((m) => m.direction === 'out');
+    const newest = outs.at(-1);
+    if (newest === undefined || newest.delivery === null || !READ_STATES.has(newest.delivery)) return [];
+    if (unsaved(t)) {
+      const heldAt = t.held ? Date.parse(t.held.at) : Number.NaN;
+      if (outs.filter((m) => Date.parse(m.created_at) >= heldAt).length !== 1) return [];
+      return shownOptions(heldOffer(t, since), newest.body);
+    }
+    const offer = lastOfferSent(deps.db, t.c.id, new Date(since).toISOString());
+    return offer !== null && offer.message_ids.includes(newest.id) ? shownOptions(offer.options, newest.body) : [];
   }
 
   /** Routes the conversation to a team with a note, pausing the assistant when asked (rule 2's cards, rules 3–9). */
@@ -667,6 +713,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       .map((a) => ({ name: a.name, description: a.description, parameters: a.input_schema as Record<string, unknown> }));
     const toolNames = new Set(tools.map((x) => x.name));
     const facts = patientFacts(t.c);
+    t.seen ??= seenOffer(t);
     const system = buildSystemPrompt({
       settings: t.settings,
       scenario,
@@ -677,6 +724,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       practice: getPracticeProfile(deps.db, deps.log),
       now: now(),
       language: lang,
+      offered: t.seen,
     });
     const history: ChatMessage[] = historyMessages(t.history);
     const scratch: ChatMessage[] = [];
@@ -720,7 +768,8 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       const options: Offered[] = unsaved(t) ? heldOffer(t, since) : lastOffer(deps.db, t.c.id, new Date(since).toISOString());
       // An ordinal follows the order the practice's latest message listed the times in, not the code's (FD-135, 2b).
       const slot = pickFromOptions(latest, options, lastSpoken(t.history));
-      if (slot === null) return null;
+      // FD-162: a time the reply left out was never read, so it is never booked; the model answers the turn.
+      if (slot === null || !(t.seen ?? []).some((o) => o.slot_id === slot)) return null;
       completionTriedAs = tier;
       t.trace.add('completion', { action: 'book_slot', picked: true });
       const r = await act(t, 'book_slot', { slot_id: slot }, { via: at.via, dryRun: policy === 'draft' });
@@ -829,17 +878,29 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
         if (!again.some((h) => h.key === 'impersonation')) hits = hits.filter((h) => h.key !== 'impersonation');
       }
     }
+    // FD-160 fix 1: the check judges a stated time against the books. A stranger, an unverified writer or a patient new
+    // this turn has none; a visit booked or moved this turn counts through `done.completed`. Never logged; the trace
+    // carries the count.
+    const fresh = getConversation(deps.db, t.c.id) ?? t.c;
+    const visits =
+      fresh.patient_id !== null && fresh.identity === 'verified'
+        ? listVisits(deps.db, fresh.patient_id, localParts(now(), PRACTICE_TIME_ZONE).date, { limit: 1 }).upcoming.map((v) => slotLabel(v, v.provider_name))
+        : [];
     let flags: Record<string, boolean> = {};
     let unreadable = false;
     try {
-      flags = await classifyOutbound(modelFor(t), text, t.signal);
+      flags = await classifyOutbound(modelFor(t), text, t.signal, visits);
     } catch (err) {
       if (!(err instanceof ClassifyError)) throw err;
       unreadable = true;
     }
     const media = given.some((m) => m.direction === 'in' && unseenMedia(messageText(m))) && mentionsMedia(text);
-    const claim = !done.completed && claimsCompletion(text);
-    const flagged = Object.entries(flags).filter(([, v]) => v).map(([k]) => k);
+    // FD-160: the classifier's claims_action is a claim exactly as a pattern is, never a content flag: it counts only when
+    // nothing was completed, and a registration's claim is still answered in code.
+    const { claims_action: modelClaim = false, ...content } = flags;
+    const claimBy = [...(claimsCompletion(text, { onBooks: visits.length > 0 }) ? ['pattern'] : []), ...(modelClaim ? ['model'] : [])];
+    const claim = !done.completed && claimBy.length > 0;
+    const flagged = Object.entries(content).filter(([, v]) => v).map(([k]) => k);
     const other = hits.length > 0 || flagged.length > 0 || unreadable || media;
     const blocked = other || claim;
     // A reply that a check other than the claim refused is a staff matter, registration or not.
@@ -850,6 +911,8 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       unreadable,
       media,
       claim,
+      ...(claim ? { claim_by: claimBy } : {}),
+      on_books: visits.length,
       blocked,
       ...(replaced ? { replaced: 'registered' } : {}),
     });
@@ -1017,7 +1080,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     }
     // A hint runs only now: after the guardrails, the responders and the classifier's flags. Once per turn: pickHint reads
     // the store.
-    let hints = hintsFor(t);
+    let hints = hintsFor(t, cls);
     // Consult 9's 2a: a confident reschedule by a patient with no live visit to move gives way to the first hint that names
     // a booking scenario. A hint naming any other scenario (Billing's balance reply) is passed over, never placing the turn.
     if (!gaveWay && cls.confidence === 'high' && cls.scenario_key === RESCHEDULE && t.c.patient_id !== null && nextVisitOf(deps.db, t.c.patient_id, localParts(now(), PRACTICE_TIME_ZONE).date) === null) {
@@ -1044,13 +1107,16 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     t.outcome = 'skipped';
   }
 
-  function hintsFor(t: Turn): HintResult[] {
+  function hintsFor(t: Turn, cls: Classification): HintResult[] {
     const out: HintResult[] = [];
     // Item 1a(d): while the screening is open, a turn the classifier cannot place confidently stays in it.
     if (screeningOpen(t.history, nowMs())) out.push({ key: 'screening', scenario_key: SCREENING_SCENARIO, via: SCREENING_SCENARIO });
     // FD-129 item 10: a pick of the open offer, after the screening's hint and before the workflows'.
     const pick = pickHint(t);
     if (pick) out.push(pick);
+    // FD-161: the thread's active scenario, after the pick's and before the workflows'.
+    const active = activeHint(t, cls);
+    if (active) out.push(active);
     for (const h of deps.turnHints ?? []) {
       const r = h.hint(deps.db, t.c, now());
       if (r) out.push({ key: h.key, scenario_key: r.scenario_key, via: r.via });
@@ -1070,6 +1136,22 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     const picks = offer !== null && pickFromOptions(t.texts.at(-1) ?? '', offer.options) !== null;
     if (offer === null || !picks || offer.scenario_key === SCREENING_SCENARIO) return null;
     return { key: 'offer', scenario_key: offer.scenario_key, via: offer.via };
+  }
+
+  /**
+   * The active scenario's hint (FD-161): a follow-up the classifier cannot place with high confidence, such as an answer
+   * to the assistant's own question, stays in the scenario the thread's last turn replied in, with that turn's via. Never
+   * the screening's, for the pick hint's reason. Only when the classifier named no scenario or the held one (fix 1, review
+   * B2): a low-confidence lean towards another scenario places as it did before, so a hold never grants a policy the
+   * classifier's own pick would not.
+   */
+  function activeHint(t: Turn, cls: Classification): HintResult | null {
+    const since = nowMs() - SCENARIO_HOLD_MS;
+    const held = t.heldActive && Date.parse(t.heldActive.at) >= since ? t.heldActive : null;
+    const active = unsaved(t) ? held : lastActiveScenario(deps.db, t.c.id, new Date(since).toISOString());
+    if (active === null || active.scenario_key === SCREENING_SCENARIO) return null;
+    if (cls.scenario_key !== null && cls.scenario_key !== active.scenario_key) return null;
+    return { key: 'scenario', scenario_key: active.scenario_key, via: active.via };
   }
 
   async function mediaTurn(t: Turn): Promise<void> {
@@ -1239,6 +1321,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       dropped: false,
       acknowledged: false,
       notBookable: false,
+      seen: null,
       noTimeLeft: false,
       noTimeFound: false,
       failure: null,
@@ -1307,6 +1390,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       o.signal,
     );
     if (subject.offered) t.held = subject.offered;
+    if (subject.active) t.heldActive = subject.active;
     await execute(t, o.signal);
     return result(t);
   }

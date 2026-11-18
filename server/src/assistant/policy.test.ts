@@ -78,4 +78,37 @@ describe('policy', () => {
     expect(withGreeting('Hi', 'Sure.')).toBe('Hi\n\nSure.');
     expect(withGreeting(null, 'Sure.')).toBe('Sure.');
   });
+
+  describe('a Spanish first message (FD-164)', () => {
+    const both = { ...DEFAULT_ASSISTANT_SETTINGS, languages: ['en', 'es'] as ('en' | 'es')[] };
+    const configured = { ...both, greetings_es: { text: 'Hola, soy el asistente virtual de la clínica.', after_hours: 'Cerramos por hoy.' } };
+    const g = DEFAULT_ASSISTANT_SETTINGS.greetings;
+
+    it('uses the practice\'s Spanish greetings when it wrote them', () => {
+      expect(greetingFor('sms', configured, false, 'es', 'Quill Dental')).toBe('Hola, soy el asistente virtual de la clínica.');
+      expect(greetingFor('whatsapp', configured, true, 'es', 'Quill Dental')).toBe('Hola, soy el asistente virtual de la clínica.\nCerramos por hoy.');
+    });
+
+    it("falls back to the code's Spanish default, with the practice and the human contact filled in", () => {
+      const open = greetingFor('sms', both, false, 'es', 'Quill Dental');
+      expect(open).toBe(
+        'Hola, soy el asistente virtual de Quill Dental. Puedo reservar o mover una cita y responder preguntas. Responda DANA en cualquier momento para hablar con Dana.',
+      );
+      expect(greetingFor('sms', both, true, 'es', 'Quill Dental')).toBe(
+        `${open}\nEstamos cerrados en este momento, pero aún puedo reservar o mover su cita. Dana le dará seguimiento a cualquier otra cosa cuando abramos.`,
+      );
+      // No human contact on file: no sentence that names one.
+      const none = greetingFor('sms', { ...both, human_name: '' }, true, 'es', 'Quill Dental');
+      expect(none).toBe(
+        'Hola, soy el asistente virtual de Quill Dental. Puedo reservar o mover una cita y responder preguntas.\nEstamos cerrados en este momento, pero aún puedo reservar o mover su cita. El equipo le dará seguimiento a cualquier otra cosa cuando abramos.',
+      );
+    });
+
+    it('keeps the practice\'s default language when English, other, unsure, or Spanish is not switched on', () => {
+      expect(greetingFor('sms', configured, true, 'en', 'Quill Dental')).toBe(`${g.text}\n${g.after_hours}`);
+      expect(greetingFor('sms', configured, true, null, 'Quill Dental')).toBe(`${g.text}\n${g.after_hours}`);
+      expect(greetingFor('sms', { ...configured, languages: ['en'] }, true, 'es', 'Quill Dental')).toBe(`${g.text}\n${g.after_hours}`);
+      expect(greetingFor('webchat', configured, true, 'es', 'Quill Dental')).toBeNull();
+    });
+  });
 });

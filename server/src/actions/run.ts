@@ -47,6 +47,8 @@ export interface RunOptions {
   via?: string;
   /** the assistant turn's language, for the labels an action answers with; staff runs leave it out (FD-129) */
   lang?: 'en' | 'es';
+  /** the slot ids an assistant turn may book or move to (ActionContext.offered, FD-162); staff runs leave it out */
+  offered?: readonly string[];
   /**
    * The row a dry run holds (FD-30 rule 11: a dry run is on a subject the caller holds, which may never have been
    * saved), read in place of the stored one. Only with dryRun: a real run given a row is refused before anything runs.
@@ -100,6 +102,7 @@ async function answerOf(
         ...(opts.approvedBy !== undefined ? { approvedBy: opts.approvedBy } : {}),
         via: opts.via !== undefined && VIA.test(opts.via) ? opts.via : null,
         ...(opts.lang === 'en' || opts.lang === 'es' ? { lang: opts.lang } : {}),
+        ...(opts.offered !== undefined ? { offered: opts.offered } : {}),
       },
       parsed.data,
     );

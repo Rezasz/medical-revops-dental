@@ -49,7 +49,7 @@ interface Script {
 }
 
 const FLAGS = { emergency: false, money: false, clinical: false, prescription: false, complaint: false, person: false, opt_out: false };
-const CLEAN = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false };
+const CLEAN = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false, claims_action: false };
 
 /** Answers by `req.model`: model B places no scenario for the hours question, so it fails a case A passes. */
 function scripted(o: Script = {}): FakeChatModel {

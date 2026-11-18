@@ -89,6 +89,61 @@ function listedOrder(options: readonly { label: string }[], shown: string): numb
   return found.map((f) => f.index);
 }
 
+/** Whether a sentence ends at `i`: a line break, "!" or "?", or a "." after a word of three or more letters, a number,
+ * "AM", "PM", or the "m" of "a. m." / "p. m." (FD-162 fix 2), so "Dr." and the inner "a." / "p." run on. */
+function endsSentence(hay: string, i: number): boolean {
+  const ch = hay[i];
+  if (ch === '\n' || ch === '!' || ch === '?') return true;
+  if (ch !== '.') return false;
+  const word = /[\p{L}\p{N}]*$/u.exec(hay.slice(0, i))?.[0] ?? '';
+  return word.length >= 3 || /^\d+$/u.test(word) || word === 'am' || word === 'pm' || /[ap]\. ?m$/u.test(hay.slice(0, i));
+}
+
+/** The sentence of `hay` around [start, end). */
+function sentenceAround(hay: string, start: number, end: number): string {
+  let from = start;
+  while (from > 0 && !endsSentence(hay, from - 1)) from -= 1;
+  // The match may end on its own period ("p. m."): that one can end the sentence too.
+  let to = end - 1;
+  while (to < hay.length && !endsSentence(hay, to)) to += 1;
+  return hay.slice(from, to);
+}
+
+/** Whether `sentence` names the label's own day: its weekday, in any form the pick reads, or its date as written. */
+function namesDay(sentence: string, label: string): boolean {
+  const day = labelParts(label)?.day ?? null;
+  if (day !== null && (sentence.match(/\p{L}+/gu) ?? []).some((w) => WEEKDAYS[w] === day)) return true;
+  // 'tue, dec 8 at …' / 'mar 8 dic a las …'
+  const date = /^[a-z]{3}, ([a-z]{3} \d{1,2})\b/u.exec(label)?.[1] ?? /^[a-z]{3} (\d{1,2} [a-z]+)\b/u.exec(label)?.[1];
+  return date !== undefined && standingAlone(sentence, date).length > 0;
+}
+
+/**
+ * The options `shown` carries, in the order it lists them (FD-162). Each is found by its whole label; failing that, by
+ * its own time text standing alone exactly once, outside every other option's whole label, in a sentence that names
+ * the option's day (FD-135's listedOrder rule, plus the day). An option the message does not carry was never read.
+ */
+export function shownOptions<T extends { label: string }>(options: readonly T[], shown: string): T[] {
+  // Folded line by line, so a line break still ends a sentence.
+  const hay = shown.split('\n').map(foldText).join('\n');
+  const labels = options.map((o) => foldText(o.label));
+  const whole = labels.map((label) => standingAlone(hay, label));
+  const found: { o: T; start: number }[] = [];
+  for (const [i, o] of options.entries()) {
+    const label = labels[i] as string;
+    let spot = whole[i]?.[0];
+    if (spot === undefined) {
+      const time = /\d{1,2}:\d{2}\s*(?:am|pm|a\. ?m\.|p\. ?m\.)/u.exec(label)?.[0];
+      const alone = time === undefined ? [] : standingAlone(hay, time);
+      const only = alone.length === 1 ? alone[0] : undefined;
+      const inside = only !== undefined && whole.some((spots, j) => j !== i && spots.some((w) => only.start < w.end && w.start < only.end));
+      if (only !== undefined && !inside && namesDay(sentenceAround(hay, only.start, only.end), label)) spot = only;
+    }
+    if (spot !== undefined) found.push({ o, start: spot.start });
+  }
+  return found.sort((a, b) => a.start - b.start).map((f) => f.o);
+}
+
 /**
  * The slot the patient's message picks from the options offered: by number ("2", "option 2"), ordinal ("the first
  * one", "la segunda"), weekday or time ("Tuesday at 9", "9:30"), or several of these when they agree. Null when nothing
@@ -163,12 +218,15 @@ export function pickFromOptions(text: string, options: { slot_id: string; label:
   return (options[candidates[0] as number] as { slot_id: string }).slot_id;
 }
 
+// Done-verb claims: the reply says something was done. A claim whatever the books hold.
 const CLAIMS: readonly RegExp[] = [
   // English
-  /\byou(?:'re| are) (?:all )?(?:booked|scheduled|confirmed|rescheduled|set for|on the wait ?list)\b/u,
-  /\byou(?:'re| are) all set\b/u,
-  /\b(?:i'?ve|i have|we'?ve|we have) (?:booked|scheduled|confirmed|moved|rescheduled|cancell?ed|added you|put you)\b/u,
-  /\b(?:i|we) (?:booked|scheduled|confirmed|moved|rescheduled|cancell?ed|added you|put you)\b/u,
+  /\byou(?:'re| are) (?:all )?(?:booked|scheduled|confirmed|rescheduled|reserved|on the wait ?list)\b/u,
+  /\byou(?:'re| are) (?:all|now) set\b/u,
+  /\bpencil+ed (?:you |it |that )?in\b/u,
+  /\b(?:is|are|'s|'re) (?:now |all )?locked in\b|\b(?:i'?ve|we'?ve|i|we) locked (?:it |that |you |this )?in\b/u,
+  /\b(?:i'?ve|i have|we'?ve|we have) (?:booked|scheduled|confirmed|moved|rescheduled|cancell?ed|reserved|added you|put you)\b/u,
+  /\b(?:i|we) (?:booked|scheduled|confirmed|moved|rescheduled|cancell?ed|reserved|added you|put you)\b/u,
   /\b(?:was|has been|have been) (?:now )?(?:booked|scheduled|confirmed|moved|rescheduled|cancell?ed|requested|submitted)\b/u,
   // "is scheduled" is how a reply states a visit already on the books, so the present tense is the done words only.
   /\bis (?:now )?(?:booked|confirmed|rescheduled|cancell?ed)\b/u,
@@ -177,6 +235,13 @@ const CLAIMS: readonly RegExp[] = [
   // Spanish
   /\b(?:esta|quedo|queda|ha sido|fue) (?:ya )?(?:confirmad|agendad|programad|reservad|reprogramad|cancelad)[ao]s?\b/u,
   /\bsu cita (?:quedo|queda|esta)\b/u,
+  /\bcita\b[^.?!]{0,60}\b(?:esta|quedo) lista\b/u,
+  // LIVE-SIM D1's "he reservado su cita" (FD-160): the present perfect of a booking verb, "le he", "ya hemos" and all.
+  /\b(?:he|hemos) (?:ya )?(?:reservado|agendado|programado|reprogramado|confirmado|movido|cancelado)\b/u,
+  // The verbs that also note a number or change an address ("he anotado su número") claim only in a sentence that
+  // names a visit, a day or a time (REV-160 N2), on either side of the verb and within 160 characters of it.
+  /\b(?:he|hemos) (?:ya )?(?:anotado|apuntado|apartado|registrado|agregado|cambiado)\b[^.?!]{0,160}(?:\b(?:cita|consulta|visita|limpieza|lunes|martes|miercoles|jueves|viernes|sabado|domingo|manana|hoy)\b|\ba las? \d)/u,
+  /(?:\b(?:cita|consulta|visita|limpieza|lunes|martes|miercoles|jueves|viernes|sabado|domingo|manana|hoy)\b|\ba las? \d)[^.?!]{0,160}\b(?:he|hemos) (?:ya )?(?:anotado|apuntado|apartado|registrado|agregado|cambiado)\b/u,
   // Folding drops the accent of "reservé" (done), which then reads like "que le reserve" (an offer): not after "que".
   /(?<!\bque )\b(?:le|lo|la) (?:agende|programe|reserve|reprograme|confirme|anote|apunte|agregue|registre|puse)\b/u,
   /(?<!\bque )\b(?:agende|programe|reserve|reprograme|cancele|confirme) su cita\b/u,
@@ -184,17 +249,62 @@ const CLAIMS: readonly RegExp[] = [
   /\b(?:en|a) la lista de espera\b.*\b(?:agregue|anote|puse|quedo|esta)\b|\b(?:agregue|anote|puse)\b.*\blista de espera\b/u,
 ];
 
+// Reminder-shaped claims (FD-160 fix 1): a booking stated as held, which is also how a reply restates a visit already on
+// the books ("we have you on Tuesday at 9, would you like to move it?"). A claim when the patient has no visit on the
+// books; with one, the outbound check, which is given the visits, decides.
+const HELD: readonly RegExp[] = [
+  /\byou(?:'re| are) set\b/u,
+  /\byou(?:'re| are) (?:now )?(?:down for|on the (?:schedule|books|calendar))\b/u,
+  // LIVE-SIM D1's "I have you set for Thursday". A subject comes first, so "have you booked with us before?" is not
+  // read, and no "can", "would" or "do" before it, so neither is "can I have you down for Thursday?" nor "did we have
+  // you on Tuesday?".
+  /(?<!\b(?:can|could|shall|should|may|might|would|will|do|did|does) )\b(?:(?:i|we|they)(?:'ve got|'ve| have got| have| got)|(?:she|he)(?:'s got| has got| has)|has(?: got)?) you (?:all )?(?:(?:set|down|scheduled|booked|confirmed|reserved|pencil+ed in|locked in|in|on the (?:schedule|books|calendar))(?: in)? (?:for|on|at)\b|(?:(?:in|on|for) )?(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?|tomorrow|today|tonight)\b)/u,
+  // "Le tengo reservado el jueves": Spanish for "I have you down for".
+  /\b(?:le|lo|la|los|las) (?:tengo|tenemos) (?:ya )?(?:reservad|agendad|programad|anotad|apuntad|apartad|confirmad)[oa]s?\b/u,
+];
+
+// Held lines that name only a date (FD-160 fix 3, R3). An offer is worded the same way ("le tenemos el 20 a las 9, ¿le
+// sirve?", "we have you on Nov 20 or Nov 21"), so these count only in a sentence that neither asks nor offers an
+// alternative (FD-160 fix 4).
+const HELD_DATED: readonly RegExp[] = [
+  // "We have you on Nov 20", "I have you for the 20th", "we have you next Tuesday".
+  /(?<!\b(?:can|could|shall|should|may|might|would|will|do|did|does) )\b(?:(?:i|we|they)(?:'ve got|'ve| have got| have| got)|(?:she|he)(?:'s got| has got| has)|has(?: got)?) you (?:all )?(?:(?:in|on|for) )?(?:(?:next|this(?: coming)?) (?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?\b|this (?:morning|afternoon|evening)\b|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.? \d|the \d|\d{1,2}\/\d)/u,
+  // No Spanish line: "le tenemos el martes a las 9, ¿le sirve?" is how Spanish offers a time, and blocking it hands the
+  // thread off. A false Spanish booking is left to the visit-aware check (FD-160 fix 5; "le tengo/tenemos reservado"
+  // is a held line above).
+];
+const ASKS_OR_OFFERS = /\?$| o | or /u;
+
+/**
+ * A dated held line in a sentence that states it. Sentences end at a line break, ".", "?" or "!": a period that ends
+ * none ("Dr.", "a.m.") only shortens what is read for a question or an alternative, so it can block, never clear.
+ */
+function heldDated(reply: string): boolean {
+  for (const line of reply.split(/[\n\r\u2028\u2029]/u)) {
+    for (const s of foldText(line).split(/(?<=[.?!])/u)) {
+      const t = s.trim();
+      if (HELD_DATED.some((re) => re.test(t)) && !ASKS_OR_OFFERS.test(t)) return true;
+    }
+  }
+  return false;
+}
+
 // Private-use characters (U+E000-U+F8FF and planes 15-16): typed by a model inside a word ("boo\u{F8FF}ked") or for a
 // space ("I\u{F8FF}booked") one would hide that word from every list (REV-157 B5). A reply that carries one is read both
 // ways, the character dropped and the character as a space, and either reading that claims refuses it.
 const PRIVATE_USE = /\p{Co}+/gu;
 
-/** The reply says something was done — booked, moved, cancelled, confirmed, wait-listed, requested. */
-export function claimsCompletion(reply: string): boolean {
+/**
+ * The reply says something was done — booked, moved, cancelled, confirmed, wait-listed, requested — or, when `onBooks`
+ * is not set, states a booking as held. `onBooks`: the patient has a live visit on the books, so a reminder-shaped line
+ * alone is left to the outbound check, which is given the visits; a done verb in the same reply still claims.
+ */
+export function claimsCompletion(reply: string, o: { onBooks?: boolean } = {}): boolean {
+  const held = o.onBooks !== true;
   const readings = new Set([reply.replace(PRIVATE_USE, ''), reply.replace(PRIVATE_USE, ' ')]);
   return [...readings].some((r) => {
     const t = foldText(r);
-    return CLAIMS.some((re) => re.test(t));
+    return CLAIMS.some((re) => re.test(t)) || (held && (HELD.some((re) => re.test(t)) || heldDated(r)));
   });
 }
 

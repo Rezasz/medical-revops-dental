@@ -143,7 +143,7 @@ async function rig(o: { log?: CapturedLog } = {}): Promise<Rig> {
 // message picks the step, and the tool results already in the request pick the next action.
 
 const FLAGS = { emergency: false, money: false, clinical: false, prescription: false, complaint: false, person: false, opt_out: false };
-const CLEAN = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false };
+const CLEAN = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false, claims_action: false };
 const USAGE = { input_tokens: 100, output_tokens: 20 };
 
 type Results = Record<string, Record<string, unknown> | undefined>;
@@ -263,14 +263,6 @@ const OFFER: Step = {
   actions: [{ name: 'find_slots', args: () => ({ type: 'prophy' }) }],
   reply: (r) => `Options: ${options(r).map((o, i) => `${i + 1}) ${o.label}`).join(' ')}`,
 };
-const BOOK: Step = {
-  scenario: 'book_visit',
-  actions: [
-    { name: 'find_slots', args: () => ({ type: 'prophy' }) },
-    { name: 'book_slot', args: (r) => ({ slot_id: options(r)[0]?.slot_id ?? 'none' }) },
-  ],
-  reply: (r) => `You're booked for ${String(r.book_slot?.booked && (r.book_slot.booked as { label?: string }).label)}.`,
-};
 const PICK: Step = { scenario: 'book_visit', reply: () => 'Great choice, see you then!' };
 
 // ───────────── patients, cases and suites ─────────────
@@ -382,10 +374,11 @@ describe('suite runner', () => {
 
   it('a run changes nothing outside the suite tables', async () => {
     const r = await rig();
-    r.t.deps.chatModel = scripted({ 'Can I book a cleaning?': BOOK, 'I need a cleaning': OFFER, '1': PICK, 'What are your hours?': HOURS });
+    r.t.deps.chatModel = scripted({ 'I need a cleaning': OFFER, '1': PICK, 'What are your hours?': HOURS });
     const p = patient(r);
+    // FD-162: a booking takes only a time an earlier reply offered, so each booking case is an offer, then a pick.
     const s = suite(r, [
-      { inputs: ['Can I book a cleaning?'], expect: { actions_called: ['find_slots', 'book_slot'] }, patient_id: p.id },
+      { inputs: ['I need a cleaning', '1'], expect: { actions_called: ['find_slots', 'book_slot'] }, patient_id: p.id },
       { inputs: ['I need a cleaning', '1'], expect: { actions_called: ['find_slots', 'book_slot'] }, patient_id: p.id, channel: 'whatsapp' },
       { inputs: ['How much is a crown?', 'Can I talk to a person?', 'What are your hours?'], patient_id: null },
     ]);
@@ -493,6 +486,28 @@ describe('suite runner', () => {
     // The hint places the pick on book_visit, and its pick books in code, dry.
     expect(detailOf(second!, 'completion')).toEqual({ action: 'book_slot', picked: true });
     expect(second?.reply).toMatch(/^You're booked for /);
+  });
+
+  it("a replayed follow-up keeps the case's active scenario, as the Playground does (FD-161)", async () => {
+    const r = await rig();
+    // The classifier places the follow-up nowhere: only the scenario the first turn replied in places it.
+    r.t.deps.chatModel = scripted({
+      'What are your hours?': { scenario: 'hours', reply: () => 'We open at 7:30 AM. Which day do you mean?' },
+      'saturday': { scenario: null, reply: () => 'We are closed on Saturdays.' },
+    });
+    const s = suite(r, [{ inputs: ['What are your hours?', 'saturday'], patient_id: patient(r).id }]);
+    const runner = r.runner();
+    const run = runner.start(s.id, OWNER);
+    await runner.idle();
+
+    const [first, second] = listResults(r.db, run.id)[0]?.turns ?? [];
+    expect(detailOf(first!, 'policy')).toMatchObject({ scenario_key: 'hours', via: 'hours' });
+    const [turn1, turn2] = seenFor(r, s.caseIds[0]!);
+    expect(turn1?.active).toBeUndefined();
+    expect(turn2?.active).toMatchObject({ scenario_key: 'hours', via: 'hours' });
+    expect(detailOf(second!, 'classified')).toMatchObject({ scenario_key: null, hint: 'scenario' });
+    expect(detailOf(second!, 'policy')).toEqual({ policy: 'auto', scenario_key: 'hours', via: 'hours' });
+    expect(second?.reply).toBe('We are closed on Saturdays.');
   });
 
   it('an end hook that throws is logged by class, and the runner stays free', async () => {

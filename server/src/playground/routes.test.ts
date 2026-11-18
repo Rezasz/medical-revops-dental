@@ -1,6 +1,7 @@
 import type { LightMyRequestResponse } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import { authCookie, buildTestApp, captureLogger, fakeChatModel, seedAgent, testEnv, type CapturedLog, type FakeChatModel, type TestApp } from '../../test/helpers.js';
+import { NOT_OFFERED } from '../actions/texts.js';
 import { createAssistantEngine, type AssistantEngine, type TurnSubject } from '../assistant/engine.js';
 import { fixedMessage } from '../assistant/guardrails/messages.js';
 import { ScenarioInput, upsertScenario } from '../assistant/scenarios.js';
@@ -29,6 +30,7 @@ import type { Appointment } from '../integrations/contracts/pms.js';
 import { setClockForTests } from '../lib/clock.js';
 import { dentrixModule } from '../mocks/dentrix/module.js';
 import { startMocks, type RunningMocks } from '../mocks/harness.js';
+import { ATLANTIC_SCENARIOS } from '../seed/atlanticSetup.js';
 import { GENERAL_OPENERS } from './openers.js';
 
 const TUESDAY_10 = Date.parse('2026-11-10T10:00:00-07:00'); // the practice is open
@@ -136,7 +138,7 @@ async function rig(o: { log?: CapturedLog } = {}): Promise<Rig> {
 // ───────────── the scripted model ─────────────
 
 const FLAGS = { emergency: false, money: false, clinical: false, prescription: false, complaint: false, person: false, opt_out: false };
-const CLEAN = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false };
+const CLEAN = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false, claims_action: false };
 const USAGE = { input_tokens: 100, output_tokens: 20 };
 
 interface Script {
@@ -259,19 +261,24 @@ describe('playground routes', () => {
     expect([refused.statusCode, refused.json()]).toEqual([409, { error: 'no_address' }]);
   });
 
-  it('a booking conversation runs dry: the reply confirms the time, and no appointment, message, event, draft, conversation or assistant turn is written outside the playground', async () => {
+  // FD-162: the dry run holds the rule a real turn does: a time this turn found, which the patient never read, is not booked.
+  it('a booking conversation runs dry: a time found in the same turn is never booked, the reply offers it, and no appointment, message, event, draft, conversation or assistant turn is written outside the playground', async () => {
     const r = await rig();
     const p = patient(r);
     const s = await start(r, { channel: 'sms', patient_id: p.id });
     let label = '';
+    let refusal: unknown = null;
     r.t.deps.chatModel = scripted({
       classify: { scenario_key: 'book_visit' },
       loop: [
         () => call('find_slots', { type: 'prophy' }),
-        (req) => call('book_slot', { slot_id: optionsIn(req)[0]?.slot_id ?? 'none' }),
         (req) => {
-          label = String((lastTool(req).value?.booked as { label?: string } | undefined)?.label ?? '');
-          return say(`You're booked for ${label}.`);
+          label = optionsIn(req)[0]?.label ?? '';
+          return call('book_slot', { slot_id: optionsIn(req)[0]?.slot_id ?? 'none' });
+        },
+        (req) => {
+          refusal = lastTool(req);
+          return say(`I can offer ${label}. Does that work?`);
         },
       ],
     });
@@ -281,17 +288,18 @@ describe('playground routes', () => {
 
     expect(counts(r)).toEqual(before);
     expect(playgroundCounts(r)).toEqual({ ...pgBefore, playground_messages: pgBefore.playground_messages! + 2, playground_turns: pgBefore.playground_turns! + 1 });
-    // find_slots signed its options with the negative id, and the dry book_slot took one (FD-30's fix 1).
+    // find_slots signed its options with the negative id; the dry book_slot of one was refused as not offered.
     const acts = actionsOf(turn);
     expect(acts.map((a) => [a.name, a.dry_run, (a.result as { ok: boolean }).ok])).toEqual([
       ['find_slots', true, true],
-      ['book_slot', true, true],
+      ['book_slot', true, false],
     ]);
+    expect(refusal).toEqual({ ok: false, error: 'expired', hint: NOT_OFFERED });
     expect(label).not.toBe('');
     expect(turn.outcome).toBe('replied');
     expect(messages.map((m) => [m.direction, m.body, m.turn_id])).toEqual([
       ['in', 'Can I book a cleaning?', turn.id],
-      ['out', `${GREETING}\n\nYou're booked for ${label}.`, turn.id],
+      ['out', `${GREETING}\n\nI can offer ${label}. Does that work?`, turn.id],
     ]);
   });
 
@@ -324,6 +332,44 @@ describe('playground routes', () => {
     expect(second.messages.at(-1)?.body).toBe(`You're booked for ${offered[0]!.label}.`);
     expect(r.seen.at(-1)?.offered?.options).toEqual(offered.map((o) => ({ slot_id: o.slot_id, label: o.label })));
     // Nothing outside the Playground's tables, and no appointment in the mock Dentrix.
+    expect(counts(r)).toEqual(before);
+  });
+
+  it("a new number's name and date of birth, sent after the assistant asked for them, stay in new patient intake (FD-161)", async () => {
+    const r = await rig();
+    const seed = ATLANTIC_SCENARIOS.find((x) => x.key === 'new_patient_intake');
+    if (!seed) throw new Error('no seed scenario new_patient_intake');
+    upsertScenario(r.db, ScenarioInput.parse(seed));
+    const s = await start(r, { channel: 'sms', patient_id: null });
+    const before = counts(r);
+    // The demo script's first two texts and the live run's classifications and replies (LIVE-SIM events.log).
+    r.t.deps.chatModel = scripted({
+      classify: { scenario_key: 'new_patient_intake', reason: 'The sender explicitly identifies as a new patient and is looking to schedule an initial visit for a cleaning.' },
+      loop: [() => say('Welcome to Atlantic Dental! We are happy to help you with that. To get started, may I have your first name?')],
+    });
+    const first = await play(r, s.id, 'hi! are you taking new patients? i need a cleaning');
+    expect(detailOf(first.turn, 'policy')).toEqual({ policy: 'auto', scenario_key: 'new_patient_intake', via: 'new_patient_intake' });
+
+    let offered: { slot_id: string; label: string }[] = [];
+    r.t.deps.chatModel = scripted({
+      classify: { scenario_key: null, confidence: 'low', reason: '' },
+      loop: [
+        () => call('register_new_patient', { first_name: 'Noor', last_name: 'Valtierra', date_of_birth: '1985-06-14' }),
+        () => call('find_slots', { type: 'new_patient_exam' }),
+        (req) => {
+          offered = optionsIn(req);
+          return say(`Thank you, Noor. Here are our next available times for a new patient exam:\n\n${offered.map((o) => `- ${o.label}`).join('\n')}\n\nWhich of these works best for you?`);
+        },
+      ],
+    });
+    const second = await play(r, s.id, "I'm Noor Valtierra, dob 6/14/1985");
+    // The session holds its scenario as a conversation does, and the engine places the turn with it.
+    expect(r.seen.at(-1)?.active).toMatchObject({ scenario_key: 'new_patient_intake', via: 'new_patient_intake' });
+    expect(detailOf(second.turn, 'classified')).toMatchObject({ scenario_key: null, confidence: 'low', hint: 'scenario' });
+    expect(detailOf(second.turn, 'policy')).toEqual({ policy: 'auto', scenario_key: 'new_patient_intake', via: 'new_patient_intake' });
+    expect(second.turn.outcome).toBe('replied');
+    expect(offered.length).toBeGreaterThan(1);
+    expect(second.messages.at(-1)?.body).toContain(offered[0]!.label);
     expect(counts(r)).toEqual(before);
   });
 

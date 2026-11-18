@@ -6,6 +6,8 @@ import type { AssistantSettings, Channel, Scenario } from '../contracts.js';
 import type { Classification } from './classify.js';
 import type { GuardrailCard, GuardrailId } from './guardrails/cards.js';
 import type { Hit, InboundKey, Lang } from './guardrails/detect.js';
+import { humanFirstName } from './settings.js';
+import { fixedText } from './texts.js';
 
 /** One reason to act: a code hit or a classifier flag, already mapped to its card. */
 export interface Signal {
@@ -119,11 +121,28 @@ export function place(c: Classification, enabled: readonly Scenario[], hints: re
 /**
  * The greeting the conversation's first assistant message starts with, or null on a channel that has none. Webchat has
  * none (FD-67, F1): the chat panel already shows the chat greeting and the after-hours line as page copy.
+ *
+ * A Spanish first message (FD-164), with Spanish switched on, reads the practice's Spanish greetings, else the code's
+ * Spanish default; `lang` null (not classified yet) or English reads the practice's own greetings as before.
  */
-export function greetingFor(channel: Channel | null, settings: Pick<AssistantSettings, 'greetings'>, closed: boolean): string | null {
-  const g = channel === 'sms' || channel === 'whatsapp' ? settings.greetings.text : null;
-  if (g === null) return null;
-  return closed ? `${g}\n${settings.greetings.after_hours}` : g;
+export function greetingFor(
+  channel: Channel | null,
+  settings: Pick<AssistantSettings, 'greetings' | 'greetings_es' | 'languages' | 'human_name'>,
+  closed: boolean,
+  lang: Lang | null = null,
+  practiceName = '',
+): string | null {
+  if (channel !== 'sms' && channel !== 'whatsapp') return null;
+  const [text, afterHours] = lang === 'es' && settings.languages.includes('es') ? spanishGreetings(settings, practiceName) : [settings.greetings.text, settings.greetings.after_hours];
+  return closed ? `${text}\n${afterHours}` : text;
+}
+
+function spanishGreetings(settings: Pick<AssistantSettings, 'greetings_es' | 'human_name'>, practiceName: string): [string, string] {
+  if (settings.greetings_es) return [settings.greetings_es.text, settings.greetings_es.after_hours];
+  const human = humanFirstName(settings);
+  const vars = { practice_name: practiceName, human_name: human, human_word: human.toUpperCase() };
+  const suffix = human === '' ? '_no_human' : '';
+  return [fixedText(`greeting_text${suffix}`, 'es', vars), fixedText(`greeting_after_hours${suffix}`, 'es', vars)];
 }
 
 /** The reply with its greeting above it, when there is one. */

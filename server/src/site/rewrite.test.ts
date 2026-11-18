@@ -9,7 +9,7 @@ afterEach(() => {
   tmp = null;
 });
 
-const NO_FLAGS = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false };
+const NO_FLAGS = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false, claims_action: false };
 const verdict = (over: Partial<typeof NO_FLAGS> = {}) => JSON.stringify({ ...NO_FLAGS, ...over });
 
 /** A scripted model: the first call is the rewrite, the second the outbound check. */

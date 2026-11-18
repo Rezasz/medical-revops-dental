@@ -38,12 +38,12 @@ export interface NightContext {
   recall_refs: ReadonlySet<string>;
   /** What the payer mock holds for a VA patient's community-care authorization; null when it holds none. */
   va(patientId: string): VaState | null;
-  /** Keys fired so far: `<rule>:<patient>`, `<rule>:<patient>:followup`, `<rule>:<appointment>`. */
+  /** Keys fired so far: `<rule>:<patient>`, `<rule>:<patient>:followup` (then `:followup:2` on), `<rule>:<appointment>`. */
   fired: ReadonlySet<string>;
 }
 
 export interface NightReply {
-  /** `<rule>:<patient>`, plus `:followup` for the second text. */
+  /** `<rule>:<patient>`, plus `:followup` for the first pick of an offer and `:followup:<n>` for the n-th. */
   key: string;
   from: string;
   to: string;
@@ -82,6 +82,11 @@ const VA_ASK = 'Hi, can I book a cleaning next week?';
 const CROWN = 'Is there any way to do a payment plan for the crown?';
 
 const MINUTE_MS = 60_000;
+/**
+ * A patient answers at most this many of the practice's messages with a pick: the first offer, and each new offer after
+ * a pick that did not book (FD-162 books only a time the patient read, so a pick that loses its time is offered again).
+ */
+const MAX_PICKS = 4;
 const UNDELIVERABLE_SUFFIX = '0199'; // the mock carrier's "cannot deliver" numbers (messaging/sms.ts)
 const HYGIENE: readonly Appointment['type'][] = ['prophy', 'perio_maint'];
 const ACTIVE_VISIT: readonly Appointment['status'][] = ['scheduled', 'confirmed'];
@@ -172,10 +177,17 @@ interface Slot {
   first: string;
 }
 
+interface Follow {
+  /** The pick, sent after the practice's next message to the patient. */
+  body: string;
+  /** The visit the pick is for is on the books: the patient picks no more. */
+  booked(ix: Index, p: Patient): boolean;
+}
+
 interface ReplySpec {
   key: string;
-  /** The text after the practice's next message to the patient; null for none. */
-  follow: string | null;
+  /** null for none. */
+  follow: Follow | null;
   choose(ix: Index, used: ReadonlySet<string>): Slot | null;
 }
 
@@ -194,7 +206,7 @@ function recallReply(key: string, language: 'en' | 'es'): ReplySpec {
   const unprompted = language === 'en' ? UNPROMPTED : UNPROMPTED_ES;
   return {
     key,
-    follow: language === 'en' ? FIRST_WORKS : FIRST_WORKS_ES,
+    follow: { body: language === 'en' ? FIRST_WORKS : FIRST_WORKS_ES, booked: hasFutureHygiene },
     choose(ix, used) {
       const open = (p: Patient): boolean => !used.has(p.id) && p.preferred_language === language && recallMember(p) && !hasFutureHygiene(ix, p);
       const messaged = ix.recallRecipients.find((r) => open(r.patient));
@@ -223,7 +235,7 @@ const REPLY_SPECS: readonly ReplySpec[] = [
   {
     // A VA patient whose community-care authorization is not in place: the booking raises the VA item at 02:00.
     key: 'va_booking',
-    follow: FIRST_WORKS,
+    follow: { body: FIRST_WORKS, booked: hasFutureVisit },
     choose(ix, used) {
       const p = ix.ctx.patients.find((x) => {
         if (used.has(x.id) || x.status !== 'active' || !isVa(x) || !deliverable(x) || !x.contact_prefs.sms || !ix.lone.has(x.phone ?? '')) return false;
@@ -273,13 +285,21 @@ function dueFor(spec: ReplySpec, ctx: NightContext): NightReply[] {
   const reply = (k: string, body: string, at: Date): NightReply => ({ key: k, from: phone, to: ctx.practice_phone, body, at });
 
   if (!ctx.fired.has(key)) return ctx.now.getTime() >= slot.due.getTime() ? [reply(key, slot.first, slot.due)] : [];
-  if (spec.follow === null || ctx.fired.has(`${key}:followup`)) return [];
-  // The follow-up waits for the practice's next message to this patient after their reply.
-  const inbound = ctx.messages.find((m) => m.direction === 'inbound' && m.party === phone);
-  if (!inbound) return [];
-  const next = ctx.messages.find((m) => m.direction === 'outbound' && m.party === phone && m.status !== 'failed' && m.seq > inbound.seq);
-  return next ? [reply(`${key}:followup`, spec.follow, next.at)] : [];
+  if (spec.follow === null || spec.follow.booked(ix, slot.patient)) return [];
+  let picks = 0;
+  while (picks < MAX_PICKS && ctx.fired.has(pickKey(key, picks + 1))) picks += 1;
+  if (picks >= MAX_PICKS) return [];
+  // A pick waits for the practice's next message to this patient after their latest text, once that text is their
+  // last pick (or their first text, before any pick).
+  const texts = ctx.messages.filter((m) => m.direction === 'inbound' && m.party === phone);
+  const latest = texts.at(-1);
+  if (!latest || texts.length <= picks) return [];
+  const next = ctx.messages.find((m) => m.direction === 'outbound' && m.party === phone && m.status !== 'failed' && m.seq > latest.seq);
+  return next ? [reply(pickKey(key, picks + 1), spec.follow.body, next.at)] : [];
 }
+
+/** The key of a patient's n-th pick: the first keeps FD-48's `:followup`. */
+const pickKey = (key: string, n: number): string => (n === 1 ? `${key}:followup` : `${key}:followup:${n}`);
 
 /**
  * The dentist's last visit of the night's first day that has no incomplete note: its note is left unsigned. A VA

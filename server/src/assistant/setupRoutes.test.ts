@@ -203,11 +203,22 @@ describe('the setup routes', () => {
 
   it("the Atlantic seed's persona and greetings pass these rules unchanged", async () => {
     const { adminCookie } = await setup();
-    const { languages, ...seeded } = ATLANTIC_ASSISTANT;
+    // The languages and the Spanish greetings are not this form's: they stay as stored (FD-164).
+    const { languages, greetings_es, ...seeded } = ATLANTIC_ASSISTANT;
     expect(languages).toEqual(['en', 'es']);
+    expect(greetings_es).toBeDefined();
     const res = await putPersona(adminCookie, seeded);
     expect(res.statusCode, message(res)).toBe(200);
     expect((res.json() as { settings: AssistantSettings }).settings).toEqual({ ...seeded, languages: ['en'] });
+  });
+
+  it('saving the persona keeps the stored Spanish greetings (FD-164)', async () => {
+    const { adminCookie } = await setup();
+    const greetings_es = { text: 'Hola, soy el asistente virtual de la clínica.', after_hours: 'Cerramos por hoy.' };
+    saveAssistantSettings(t!.db, { ...DEFAULT_ASSISTANT_SETTINGS, languages: ['en', 'es'], greetings_es });
+    const ok = await putPersona(adminCookie, body({ name: 'Quill' }));
+    expect(ok.statusCode, message(ok)).toBe(200);
+    expect(getAssistantSettings(t!.db)).toMatchObject({ name: 'Quill', languages: ['en', 'es'], greetings_es });
   });
 
   it('languages cannot be changed here', async () => {

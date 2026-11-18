@@ -92,7 +92,8 @@ export async function setupRoutes(app: FastifyInstance, deps: AppDeps): Promise<
 
     const settings = tx(db, (): AssistantSettings => {
       const stored = getAssistantSettings(db);
-      saveAssistantSettings(db, { ...input, languages: stored.languages });
+      // The languages and the Spanish greetings (FD-164) are not this form's: they stay as stored.
+      saveAssistantSettings(db, { ...input, languages: stored.languages, ...(stored.greetings_es ? { greetings_es: stored.greetings_es } : {}) });
       const saved = getAssistantSettings(db);
       // The key, never the value: the name and the greetings are the practice's own words.
       if (differs(stored, saved)) recordAudit(db, { actor: auditActorOf(req.user), action: 'settings.change', detail: { key: 'assistant' } });

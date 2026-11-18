@@ -11,7 +11,7 @@
 import { performance } from 'node:perf_hooks';
 import type { AssistantEngine, TurnSubject } from '../assistant/engine.js';
 import { getAssistantSettings, humanFirstName } from '../assistant/settings.js';
-import { offerIn, placedOffer } from '../assistant/trace.js';
+import { activeIn, offerIn, placedOffer } from '../assistant/trace.js';
 import { recordAudit, type AuditInput } from '../audit/index.js';
 import type { MessageRow, ModelChoice, TestErrorCode, TestRunView, TestStopReason, TestTurn } from '../contracts.js';
 import { tx } from '../db/core.js';
@@ -179,10 +179,11 @@ export function createSuiteRunner(deps: AppDeps, limits: Partial<RunLimits> = {}
       let conversation = row;
       const history: MessageRow[] = [];
       let offered: TurnSubject['offered'];
+      let active: TurnSubject['active'];
       for (const input of c.inputs) {
         if (rc.settled) return;
         history.push(playerMessage(id, history.length + 1, { direction: 'in', body: input, at: nowIso() }));
-        const subject: TurnSubject = { conversation, history: history.slice(-PLAYGROUND_HISTORY), input: [input], ...(offered ? { offered } : {}) };
+        const subject: TurnSubject = { conversation, history: history.slice(-PLAYGROUND_HISTORY), input: [input], ...(offered ? { offered } : {}), ...(active ? { active } : {}) };
         const r = await (a.assistant ?? deps.assistant).runDry(subject, { signal: rc.ctl.signal });
         if (rc.settled) return;
         const endedAt = nowIso();
@@ -199,6 +200,9 @@ export function createSuiteRunner(deps: AppDeps, limits: Partial<RunLimits> = {}
             break;
           }
         }
+        // The scenario this turn leaves the case in, as the Playground's newest turn does (FD-161).
+        const left = activeIn(r.outcome, r.steps);
+        active = left ? { at: endedAt, ...left } : undefined;
         // A hand-off that paused the assistant holds for the rest of the case, as in the Playground.
         if (pausedBy(r.steps)) conversation = { ...conversation, assistant: 'paused', assistant_paused_until: null };
         const spent = spentOn(r, L.nullUsage);
