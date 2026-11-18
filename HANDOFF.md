@@ -5,7 +5,7 @@ next: FD-160 re-review 2 and FD-162 re-review, then merge 160 then 162 into inte
 tests: server 3335 | 3 todo · flows 20 · web 1069 (integ/demo 6974b49, 2026-11-18 06:38)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-18 20:51 +04
+updated: 2026-11-18 21:03 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -27,8 +27,10 @@ Prima's live app. Push to `origin` and deploy only on the user's go.**
   `.agents/FIX-LIVE/common.md` (never `git stash`, never `cd` into a worktree). Each task is in
   `.claude/worktrees/fd-N` on `task/fd-N`, branched from main `814793c`, committed and clean.
   - **Running at write time** (dead if the session restarted; re-dispatch from their briefs):
-    - FD-160 re-review 2 (gp · opus · high), brief `.agents/FD-160/rereview-2-brief.md`, writes
-      `.agents/FD-160/rereview-2.md`. Scope `7329647..422b6bc` (R2 day matching).
+    - FD-160 fix 3 (2026-11-18 21:03; the original implementer, resumed), brief `.agents/FD-160/fix-3-brief.md`,
+      report to save as `.agents/FD-160/report-fix-3.md`. Re-review 2 (`rereview-2.md`) found B1 "AM."/"PM." don't
+      end a sentence, so the demo's move step blocks; B2 "the 17th", "el 20" and "11/20" are not read. After it: a
+      scoped re-review 3 (`7329647`..new head is too wide: scope `422b6bc..HEAD`).
     - FD-162 re-review (gp · opus · high), brief `.agents/FD-162/rereview-brief.md`, writes
       `.agents/FD-162/rereview.md`. Scope `b9b8efb..9d6657f`. First question: does a first-contact turn (greeting +
       offer = two out messages) leave nothing on offer, so the demo's "2nd one pls" books nothing?
@@ -490,3 +492,8 @@ follows it. The Tasks table and the decisions log carry over; closed material is
   scoping); R2: `claimsCompletion(reply, { books })`, a reminder line defers only when every day its sentence names
   fits one listed visit (weekday, month-day, weekday number, today/tomorrow/mañana; clock times ignored). Scoped
   re-review 2 dispatched (gp · opus · high, `.agents/FD-160/rereview-2-brief.md`).
+- 2026-11-18 21:03 · FD-160 re-review 2: CHANGES REQUIRED (`.agents/FD-160/rereview-2.md`; plants 2/2 caught). B1
+  (demo blocker) the splitter's short-word rule keeps "AM."/"PM." from ending a sentence; B2 ordinal, bare and
+  numeric dates are not read. Fix 3 (`.agents/FD-160/fix-3-brief.md`, resumed implementer): an abbreviation list
+  instead of the short-word rule; read "the 17th", "el 20", "11/20"; this/next weekday; esta tarde = today; R3 held
+  lines if small.
