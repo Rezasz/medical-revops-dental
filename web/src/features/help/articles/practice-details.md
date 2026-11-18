@@ -22,6 +22,10 @@ Each weekday has an **Open** or **Closed** switch. Turn a day on and choose when
 
 The page also notes the time zone: Arizona, with no daylight saving. Times on this page are read in that zone.
 
+## What the hours drive
+
+Opening hours do more than inform patients. They decide when the **After hours** greeting is used, when the voice agent counts a call as after hours, and when the reply-time clocks pause.
+
 ## Holidays
 
 Pick a date and press **Add holiday**. The practice counts as closed on those days. Past dates are greyed and can be removed with the small cross beside them. With none set, the page says "No holidays set. The practice is closed on the days you add."

@@ -7,6 +7,8 @@ items: persona, greetings
 
 Patients meet your assistant by name, and the first line it sends is one you wrote. Both are set on [Assistant → Setup](/assistant/setup#who), in three sections. Admins can edit; staff see the same page read-only.
 
+The page opens with a score out of 100 and a **What's missing** list, each item linking to where it is fixed, then the sections below.
+
 ## Who it is
 
 - **Name**: the name patients see, up to 80 characters.

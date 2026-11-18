@@ -13,7 +13,7 @@ The Playground lets you play a patient and watch the assistant answer, before an
 2. Under **Play as**, search a patient by name or phone (type at least two characters), or choose **A new number**, someone the practice does not know yet.
 3. Write as the patient and press Enter. A scenario's own **Openers** are offered as suggestions above the box.
 
-Each reply from the assistant carries a **Not sent** tag. The **Recent** list reopens an earlier session, and the bin icon, **Delete this session**, removes one.
+Each reply from the assistant carries a **Not sent** tag. **Start over** begins a fresh session. The **Recent** list reopens an earlier session, and the bin icon, **Delete this session**, removes one.
 
 ## Read the trace
 

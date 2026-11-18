@@ -7,6 +7,8 @@ items: teams
 
 When the assistant cannot or should not answer, it hands the conversation to a team. A team is a named group of staff with a key that scenarios and guardrails refer to. Admins manage them on [Settings → Inbox settings](/settings/inbox#teams).
 
+The people themselves, their roles and how they sign in are on the Team page: [Team accounts](/help/team-accounts).
+
 ## Add a team
 
 In the **Teams** section, fill in the **Add team** card:

@@ -15,12 +15,20 @@ The [Inbox](/inbox) is where every conversation from every channel arrives: text
 
 ## Read and reply
 
-Open a conversation to read its timeline. The composer has two tabs:
+Open a conversation to read its timeline. The header shows the patient, the channel, team and assignee, a priority badge, **Show record** for the patient panel, **Resolve** and the "…" menu. Each message shows its time and a mark: **Sending…**, **Sent**, **Delivered**, **Read** or **Not delivered**. Grey chips mark events such as "Marked resolved" and "Conversation reopened". The composer has two tabs:
 
 - **Reply** sends a message to the patient. On email there is a **Subject** field. Ctrl or Cmd and Enter sends. A reply goes out through the same send checks as the assistant's.
 - **Private note** is for the team. "Write a private note — the patient never sees it."
 
 A reply to a public comment is checked for health and billing details before it can be sent. Some channels cannot take a reply, and the composer says so.
+
+In the record beside a thread, **Message** starts a conversation with that patient by **SMS**, **WhatsApp** or **Email**. A conversation with no patient linked offers **Link a patient**, a search by name or phone.
+
+## Operations items
+
+Not every item comes from a patient. Review replies, eligibility failures and other exceptions arrive as operations items, tagged **Operations** with their team. Their panel shows the details instead of a patient record, an exception shows its own card with its action buttons, and the composer has **Private note** only. Their promise is **Operations items**, one business day by default.
+
+The owner (break-glass) sign-in reads the inbox but cannot reply: see [Roles and signing in](/help/roles-and-signing-in).
 
 ## Approve a draft
 
