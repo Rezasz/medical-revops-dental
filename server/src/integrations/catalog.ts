@@ -48,6 +48,7 @@ export const SECRET_LABELS: Record<string, string> = {
   auth_header: 'Auth header',
   webhook_secret: 'Webhook signing secret',
   auth_token: 'Auth Token',
+  infobip_webhook_secret: 'Webhook secret',
 };
 
 function catalogEntry(provider: string, spec: ProviderSpec, roles: string[]): CatalogProvider {

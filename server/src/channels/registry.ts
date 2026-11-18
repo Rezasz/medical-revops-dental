@@ -1,8 +1,8 @@
 // The channel registry (spec §6.3): the app asks it for a channel's provider. One enabled channel integration holds
 // each role (the integrations store's index); the providers are built from them on first ask and dropped on
 // reload(), which the integrations routes call after any change to a channel. WhatsApp (FD-22) is offered only while
-// the business session is linked. SMS is Twilio's (FD-154) when an enabled Twilio channel holds the role, else the mock's
-// as before. Also the mock providers' and Twilio's testers.
+// the business session is linked. SMS is Twilio's (FD-154) or Infobip's (FD-155) when an enabled channel of either holds
+// the role, else the mock's as before. Also the mock providers', Twilio's and Infobip's testers.
 
 import type { Channel } from '../contracts.js';
 import { connectorAllowHosts } from '../connectors/registry.js';
@@ -17,6 +17,7 @@ import { CHANNEL_SEND_TIMEOUT_MS, createMockSmsProvider, type MockProviderOption
 import type { ChannelProvider, VoiceControl } from './types.js';
 import { createMockVoiceControl, createMockVoiceProvider } from './voice.js';
 import { createSocialProvider } from './social.js';
+import { createInfobipSmsProvider, testInfobipAccount } from './infobipSms.js';
 import { createTwilioSmsProvider, testTwilioAccount } from './twilioSms.js';
 import { createWebchatProvider } from './webchat.js';
 import { createWhatsAppProvider } from './whatsapp.js';
@@ -39,6 +40,11 @@ export interface ChannelRegistry {
    * asked, server-internal (never in a response or a log).
    */
   twilioSms?(): TwilioSmsAccount | null;
+  /**
+   * FD-155: the enabled SMS channel when Infobip holds it, for its webhooks; null otherwise. Optional, as Twilio's is. No
+   * provider: the webhook secret is read when asked, server-internal (never in a response or a log).
+   */
+  infobipSms?(): InfobipSmsAccount | null;
 }
 
 /** What the Twilio webhooks read: the integration for the logs, the practice's number, and the signing key. */
@@ -48,12 +54,19 @@ export interface TwilioSmsAccount {
   authToken(): string | null;
 }
 
+/** What the Infobip webhooks read: the integration for the logs, the practice's number, and the webhook secret. */
+export interface InfobipSmsAccount {
+  integrationId: number;
+  from: string;
+  webhookSecret(): string | null;
+}
+
 /** What an adapter builds a provider from: the integration's id and config, and its secrets read when asked. */
 interface AdapterInput {
   integrationId: number;
   config: Record<string, unknown>;
   apiKey(): string | null;
-  /** any of the integration's secrets, by name (Twilio's auth_token) */
+  /** any of the integration's secrets, by name (Twilio's auth_token, Infobip's infobip_webhook_secret) */
   secret(name: string): string | null;
   fetch: FetchLike;
 }
@@ -120,6 +133,23 @@ function adapters(
         });
       },
     },
+    // FD-155: real texts, Twilio's fallback. The base URL is checked again by the provider on every send.
+    infobip_sms: {
+      channel: 'sms',
+      create(i) {
+        const { base_url: baseUrl, from_number: from } = i.config;
+        if (typeof baseUrl !== 'string' || typeof from !== 'string') return null;
+        return createInfobipSmsProvider({
+          integrationId: i.integrationId,
+          baseUrl,
+          apiKey: i.apiKey(),
+          from,
+          publicUrl: deps.env.PUBLIC_URL,
+          fetch: i.fetch,
+          log: deps.log,
+        });
+      },
+    },
   };
 }
 
@@ -127,6 +157,12 @@ function adapters(
 function channelFetch(env: Env | null): FetchLike {
   return createSafeFetch({ allowHosts: env ? connectorAllowHosts(env) : [], maxResponseBytes: MAX_RESPONSE_BYTES, timeoutMs: CHANNEL_SEND_TIMEOUT_MS });
 }
+
+/**
+ * FD-155: Infobip's webhook secret has its own name, not `webhook_secret`: webhookSecret() hands that name to the mock
+ * SMS webhook as its HMAC key, which must stay refused while a real provider holds SMS.
+ */
+const INFOBIP_WEBHOOK_SECRET = 'infobip_webhook_secret';
 
 const classOf = (err: unknown): string => (err instanceof Error ? err.constructor.name : typeof err);
 
@@ -159,6 +195,9 @@ export const mockEmailTester = accountTester('/email/v1/account');
 /** FD-154: GET /Accounts/{Sid}.json with the SID and Auth Token, read-only; never a send. */
 export const twilioSmsTester: IntegrationTester = (view, secret, signal) =>
   testTwilioAccount(testerFetch ?? channelFetch(null), view.config.account_sid, secret('auth_token'), signal);
+/** FD-155: GET /sms/3/logs?limit=1 on the account's host with the API key, read-only; never a send. */
+export const infobipSmsTester: IntegrationTester = (view, secret, signal) =>
+  testInfobipAccount(testerFetch ?? channelFetch(null), view.config.base_url, secret('api_key'), signal);
 
 /** What the registry and its providers read; the WhatsApp services are read from deps when asked, never kept. */
 // connectors is optional (FD-77): the app's registry passes it for the social provider; a test's registry may not.
@@ -179,7 +218,7 @@ export function createChannelRegistry(deps: ChannelRegistryDeps): ChannelRegistr
   const fetch = channelFetch(deps.env);
   testerFetch = fetch;
   let providers: Map<Channel, ChannelProvider> | null = null;
-  // Which provider key built each channel's provider, built and dropped with them (FD-154: is SMS Twilio's).
+  // Which provider key built each channel's provider, built and dropped with them (FD-154: is SMS Twilio's, or Infobip's).
   let providerKeys = new Map<Channel, string>();
   // The voice channel's call control, built with the providers and dropped with them.
   let voice: VoiceControl | null = null;
@@ -254,6 +293,12 @@ export function createChannelRegistry(deps: ChannelRegistryDeps): ChannelRegistr
       if (!sms || providerKeys.get('sms') !== 'twilio_sms') return null;
       const { integrationId, from } = sms;
       return { integrationId, from, authToken: () => secretOf(integrationId, 'auth_token', 'sms') };
+    },
+    infobipSms() {
+      const sms = current().get('sms');
+      if (!sms || providerKeys.get('sms') !== 'infobip_sms') return null;
+      const { integrationId, from } = sms;
+      return { integrationId, from, webhookSecret: () => secretOf(integrationId, INFOBIP_WEBHOOK_SECRET, 'sms') };
     },
   };
 }

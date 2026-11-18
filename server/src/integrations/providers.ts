@@ -36,6 +36,12 @@ const connectorUrl = z
 /** The practice's own number, already E.164 (normalisePhone leaves it as it is). */
 const e164 = z.string().refine((v) => normalisePhone(v) === v);
 
+/**
+ * FD-155: Infobip's API host, the account's own or the shared one, https only, as infobipSms.ts's INFOBIP_BASE_URL (only
+ * the registry may import a provider module); the provider checks it again on every request.
+ */
+const infobipBaseUrl = z.string().regex(/^https:\/\/(?:[a-z0-9]+\.)?api\.infobip\.com\/?$/);
+
 /** FD-154: Twilio's account and messaging-service ids, as they appear in its console. */
 const twilioSid = (prefix: 'AC' | 'MG') => z.string().regex(new RegExp(`^${prefix}[0-9a-fA-F]{32}$`));
 
@@ -51,4 +57,5 @@ export const PROVIDERS: Record<string, ProviderSpec> = {
   webchat: { kind: 'channel', label: 'Website chat', config: noConfig, secrets: [], roles: ['webchat'] },
   social_inbox: { kind: 'channel', label: 'Social inbox', config: noConfig, secrets: [], roles: ['social'] },
   twilio_sms: { kind: 'channel', label: 'Twilio SMS', config: z.object({ account_sid: twilioSid('AC'), from_number: e164, messaging_service_sid: twilioSid('MG').optional() }).strict(), secrets: ['auth_token'], roles: ['sms'] },
+  infobip_sms: { kind: 'channel', label: 'Infobip SMS', config: z.object({ base_url: infobipBaseUrl, from_number: e164 }).strict(), secrets: ['api_key', 'infobip_webhook_secret'], roles: ['sms'] },
 };

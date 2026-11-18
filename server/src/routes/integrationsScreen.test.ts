@@ -148,7 +148,7 @@ describe('integrations screen routes', () => {
     const offered = new Set(catalog.categories.flatMap((c) => c.providers.map((p) => p.provider)));
     expect([...offered].sort()).toEqual(Object.keys(PROVIDERS).sort());
     expect(byKey.ai!.providers.map((p) => p.provider)).toEqual(['openai', 'deepinfra']);
-    expect(byKey.channels!.providers.map((p) => p.provider).sort()).toEqual(['mock_email', 'mock_sms', 'mock_voice', 'social_inbox', 'twilio_sms', 'webchat', 'whatsapp_business']);
+    expect(byKey.channels!.providers.map((p) => p.provider).sort()).toEqual(['infobip_sms', 'mock_email', 'mock_sms', 'mock_voice', 'social_inbox', 'twilio_sms', 'webchat', 'whatsapp_business']);
     expect(byKey.practice!.providers.find((p) => p.provider === 'mcp')?.roles).toEqual(['pms', 'eligibility', 'payer_portal', 'referral_network']);
     expect(byKey.growth!.providers.find((p) => p.provider === 'mcp')?.roles.sort()).toEqual(['ads', 'reviews', 'social', 'visibility']);
     // Every role is placed, with its status.
