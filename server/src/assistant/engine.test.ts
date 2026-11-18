@@ -630,8 +630,8 @@ describe('assistant engine', () => {
       { registers: { first_name: 'Sam', last_name: 'Quillfeather', date_of_birth: '1990-04-02' }, reply: OFFER, claim: false },
       { registers: { first_name: 'Sam', last_name: 'Brindlecombe', date_of_birth: '1988-07-19' }, reply: "Thanks Sam, you're all set up! You're booked for Tue, Nov 17 at 9:00 AM.", claim: true },
       { registers: null, reply: OFFER, claim: true },
-      // REV-156-157 B1: bare "all set" stays a booking claim after a registration.
-      { registers: { first_name: 'Sam', last_name: 'Ottervale', date_of_birth: '1991-03-05' }, reply: "You're all set, see you Tuesday at 9:00 AM!", claim: true },
+      // FD-157 fix 2: once "all set up" is cut, an arrival and a time stated as fact still refuse the reply.
+      { registers: { first_name: 'Sam', last_name: 'Ottervale', date_of_birth: '1991-03-05' }, reply: "You're all set up! Looking forward to seeing you Tuesday at 9!", claim: true },
     ];
     for (const [i, c] of cases.entries()) {
       const phone = strangers[i] as string;
