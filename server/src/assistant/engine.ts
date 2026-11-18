@@ -834,10 +834,9 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     // this turn has none; a visit booked or moved this turn counts through `done.completed`. Never logged; the trace
     // carries the count.
     const fresh = getConversation(deps.db, t.c.id) ?? t.c;
-    const visits =
-      fresh.patient_id !== null && fresh.identity === 'verified'
-        ? listVisits(deps.db, fresh.patient_id, localParts(now(), PRACTICE_TIME_ZONE).date, { limit: 1 }).upcoming.map((v) => slotLabel(v, v.provider_name))
-        : [];
+    const today = localParts(now(), PRACTICE_TIME_ZONE).date;
+    const live = fresh.patient_id !== null && fresh.identity === 'verified' ? listVisits(deps.db, fresh.patient_id, today, { limit: 1 }).upcoming : [];
+    const visits = live.map((v) => slotLabel(v, v.provider_name));
     let flags: Record<string, boolean> = {};
     let unreadable = false;
     try {
@@ -850,7 +849,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     // FD-160: the classifier's claims_action is a claim exactly as a pattern is, never a content flag: it counts only when
     // nothing was completed, and a registration's claim is still answered in code.
     const { claims_action: modelClaim = false, ...content } = flags;
-    const claimBy = [...(claimsCompletion(text, { onBooks: visits.length > 0 }) ? ['pattern'] : []), ...(modelClaim ? ['model'] : [])];
+    const claimBy = [...(claimsCompletion(text, { books: { today, dates: live.map((v) => v.date) } }) ? ['pattern'] : []), ...(modelClaim ? ['model'] : [])];
     const claim = !done.completed && claimBy.length > 0;
     const flagged = Object.entries(content).filter(([, v]) => v).map(([k]) => k);
     const other = hits.length > 0 || flagged.length > 0 || unreadable || media;

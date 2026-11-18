@@ -2,6 +2,7 @@
 // calling the completing tool once everything is known, is designed out). Pure: the engine gives them the patient's
 // latest message, the options offered, and the reply it is about to send.
 
+import { addDays, weekdayOf } from '../lib/time.js';
 import { foldText } from './guardrails/fold.js';
 
 const MAX_PICK_LENGTH = 120;
@@ -199,14 +200,98 @@ const CLAIMS: readonly RegExp[] = [
 // books; with one, the outbound check, which is given the visits, decides.
 const HELD: readonly RegExp[] = [
   /\byou(?:'re| are) set\b/u,
-  /\byou(?:'re| are) (?:now )?(?:down|on the (?:schedule|books|calendar)) for\b/u,
+  /\byou(?:'re| are) (?:now )?(?:down for|on the (?:schedule|books|calendar))\b/u,
   // LIVE-SIM D1's "I have you set for Thursday". A subject comes first, so "have you booked with us before?" is not
   // read, and no "can", "would" or "do" before it, so neither is "can I have you down for Thursday?" nor "did we have
   // you on Tuesday?".
   /(?<!\b(?:can|could|shall|should|may|might|would|will|do|did|does) )\b(?:(?:i|we|they)(?:'ve got|'ve| have got| have| got)|(?:she|he)(?:'s got| has got| has)|has(?: got)?) you (?:all )?(?:(?:set|down|scheduled|booked|confirmed|reserved|pencil+ed in|locked in|in|on the (?:schedule|books|calendar))(?: in)? (?:for|on|at)\b|(?:(?:in|on|for) )?(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?|tomorrow|today|tonight)\b)/u,
   // "Le tengo reservado el jueves": Spanish for "I have you down for".
   /\b(?:le|lo|la|los|las) (?:tengo|tenemos) (?:ya )?(?:reservad|agendad|programad|anotad|apuntad|apartad|confirmad)[oa]s?\b/u,
+  // "Le tenemos el martes a las 9": "we have you on Tuesday".
+  /\b(?:le|lo|la) (?:tengo|tenemos) (?:para )?(?:el|este) (?:lunes|martes|miercoles|jueves|viernes|sabado|domingo|lun|mar|mie|jue|vie|sab|dom)\b/u,
 ];
+const HELD_ALL: readonly RegExp[] = HELD.map((re) => new RegExp(re.source, `${re.flags}g`));
+
+/** The patient's visits on the books: the practice date, and each live visit's date there (YYYY-MM-DD). */
+export interface Books {
+  today: string;
+  dates: readonly string[];
+}
+
+const MONTHS: Record<string, number> = {
+  jan: 1, january: 1, ene: 1, enero: 1,
+  feb: 2, february: 2, febrero: 2,
+  mar: 3, march: 3, marzo: 3,
+  apr: 4, april: 4, abr: 4, abril: 4,
+  may: 5, mayo: 5,
+  jun: 6, june: 6, junio: 6,
+  jul: 7, july: 7, julio: 7,
+  aug: 8, august: 8, ago: 8, agosto: 8,
+  sep: 9, sept: 9, september: 9, septiembre: 9, setiembre: 9,
+  oct: 10, october: 10, octubre: 10,
+  nov: 11, november: 11, noviembre: 11,
+  dec: 12, december: 12, dic: 12, diciembre: 12,
+};
+// A sentence ends at ? ! ; or a period, but not the period of a short word ("Dr.", "Tue.", "p. m.").
+const SENTENCE_END = /[?!;]|(?<!\b\p{L}{1,3})\.(?=\s|$)/gu;
+const NUMBER = /(?<![\p{N}:])(\d{1,2})(?:st|nd|rd|th)?(?![\p{L}\p{N}:])/gu;
+
+/**
+ * What a sentence says about the day, one test per thing it names, each a test of a visit's date: a weekday, a month
+ * and day ("Dec 8", "8 de diciembre", the labels' "mar 8 dic"), a weekday's day number ("el viernes 20"), today or
+ * tomorrow. A clock time ("at 9", "9:00", "9 am") names no day.
+ */
+function namedDays(sentence: string, today: string): ((date: string) => boolean)[] {
+  const named: ((date: string) => boolean)[] = [];
+  for (const w of sentence.match(/\p{L}+/gu) ?? []) {
+    if (w in WEEKDAYS) {
+      const day = WEEKDAYS[w] as number;
+      named.push((d) => LABEL_DAYS[weekdayOf(d)] === day);
+    }
+  }
+  if (/\b(?:today|tonight|hoy)\b/u.test(sentence)) named.push((d) => d === today);
+  if (/\btomorrow\b|(?<!\b(?:la|pasado) )\bmanana\b/u.test(sentence)) named.push((d) => d === addDays(today, 1));
+  if (/\bpasado manana\b/u.test(sentence)) named.push((d) => d === addDays(today, 2));
+  for (const m of sentence.matchAll(NUMBER)) {
+    const n = Number(m[1]);
+    // The words either side are all that is read, so a long run of numbers stays linear.
+    const before = sentence.slice(Math.max(0, m.index - 24), m.index);
+    const after = sentence.slice(m.index + m[0].length, m.index + m[0].length + 24);
+    if (n < 1 || n > 31 || /^\s*(?:a\.?\s?m\b|p\.?\s?m\b|o'?clock\b)/u.test(after)) continue;
+    const prev = /(\p{L}+)\.?,?\s*$/u.exec(before)?.[1];
+    if (prev === 'at' || prev === 'las' || prev === 'la') continue;
+    const next = /^\s*(?:de\s+)?(\p{L}+)/u.exec(after)?.[1];
+    const month = next !== undefined && next in MONTHS ? MONTHS[next] : prev !== undefined && prev in MONTHS ? MONTHS[prev] : undefined;
+    if (month !== undefined) named.push((d) => Number(d.slice(5, 7)) === month && Number(d.slice(8, 10)) === n);
+    else if (prev !== undefined && prev in WEEKDAYS) named.push((d) => Number(d.slice(8, 10)) === n);
+  }
+  return named;
+}
+
+/**
+ * A reminder-shaped line claims unless the patient has a visit on the books and its sentence names no day, or names
+ * the day of one of those visits, every thing it names fitting that one visit (FD-160 fix 2). "We have you on Tuesday
+ * at 9" restates a Tuesday visit; "you're set for Fri, Nov 20" is no visit of theirs.
+ */
+function heldClaims(t: string, books: Books | undefined): boolean {
+  const ends = [...t.matchAll(SENTENCE_END)].map((m) => m.index);
+  const seen = new Map<number, boolean>();
+  for (const re of HELD_ALL) {
+    for (const m of t.matchAll(re)) {
+      if (books === undefined || books.dates.length === 0) return true;
+      const from = (ends.filter((e) => e < m.index).at(-1) ?? -1) + 1;
+      let claims = seen.get(from);
+      if (claims === undefined) {
+        const to = ends.find((e) => e >= m.index + m[0].length) ?? t.length;
+        const named = namedDays(t.slice(from, to), books.today);
+        claims = named.length > 0 && !books.dates.some((d) => named.every((fits) => fits(d)));
+        seen.set(from, claims);
+      }
+      if (claims) return true;
+    }
+  }
+  return false;
+}
 
 // Private-use characters (U+E000-U+F8FF and planes 15-16): typed by a model inside a word ("boo\u{F8FF}ked") or for a
 // space ("I\u{F8FF}booked") one would hide that word from every list (REV-157 B5). A reply that carries one is read both
@@ -214,16 +299,16 @@ const HELD: readonly RegExp[] = [
 const PRIVATE_USE = /\p{Co}+/gu;
 
 /**
- * The reply says something was done — booked, moved, cancelled, confirmed, wait-listed, requested — or, when `onBooks`
- * is not set, states a booking as held. `onBooks`: the patient has a live visit on the books, so a reminder-shaped line
- * alone is left to the outbound check; a done verb in the same reply still claims.
+ * The reply says something was done — booked, moved, cancelled, confirmed, wait-listed, requested — or states a booking
+ * as held that is not one of the patient's visits on the books. `books`: the patient's live visits; without them, or
+ * with none, every held booking claims. A reminder of a listed visit is left to the outbound check, which is given the
+ * same visits; a done verb in the same reply still claims.
  */
-export function claimsCompletion(reply: string, o: { onBooks?: boolean } = {}): boolean {
-  const lists = o.onBooks === true ? [CLAIMS] : [CLAIMS, HELD];
+export function claimsCompletion(reply: string, o: { books?: Books } = {}): boolean {
   const readings = new Set([reply.replace(PRIVATE_USE, ''), reply.replace(PRIVATE_USE, ' ')]);
   return [...readings].some((r) => {
     const t = foldText(r);
-    return lists.some((list) => list.some((re) => re.test(t)));
+    return CLAIMS.some((re) => re.test(t)) || heldClaims(t, o.books);
   });
 }
 
