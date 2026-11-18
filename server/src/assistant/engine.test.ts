@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { captureLogger, fakeChatModel, makeDeps, seedAgent, testEnv, type CapturedLog, type FakeChatModel, type TestDeps } from '../../test/helpers.js';
+import { captureLogger, fakeChatModel, makeDeps, seedAgent, testAudience, testCadence, testEnv, type CapturedLog, type FakeChatModel, type TestDeps } from '../../test/helpers.js';
 import { slotKey, verifySlot } from '../actions/slots.js';
 import type { ChannelRegistry } from '../channels/registry.js';
 import type { ChannelProvider } from '../channels/types.js';
@@ -27,6 +27,8 @@ import { detectInbound, detectOutbound } from './guardrails/detect.js';
 import { fixedMessage } from './guardrails/messages.js';
 import { BUILTIN_ACTIONS, ScenarioInput, upsertScenario } from './scenarios.js';
 import { joinAnswers } from './screening.js';
+import { createWorkflowHint } from '../workflows/hint.js';
+import { insertWorkflow } from '../workflows/store.js';
 import { DEFAULT_ASSISTANT_SETTINGS, saveAssistantSettings } from './settings.js';
 import { fixedText, HANDOFF_NOTES, mediaNote } from './texts.js';
 import { offerIn, placedOffer } from './trace.js';
@@ -4431,6 +4433,125 @@ describe('assistant engine: a thread keeps its active scenario (FD-161)', () => 
     const after = await turn(r, id);
     expect(classifiedOf(after)).toMatchObject({ hint: 'scenario' });
     expect(policyOf(after)).toEqual({ policy: 'auto', scenario_key: 'hours', via: 'hours' });
+  });
+
+  // FD-161 fix 1 (review B1, N2): a message to the patient that no assistant turn sent ends the hold, so the reply to a
+  // newer workflow message falls to the workflow's hint as before, and a staff reply hands the thread back to people.
+  it('the reply to a workflow message sent after the held turn takes the workflow scenario and via, as before FD-161', async () => {
+    const r = await intakeRig();
+    const [phone] = strangerPhones(r) as [string];
+    const id = await asksName(r, phone, NOOR);
+    // Two hours later a workflow whose reply scenario is the human-policy `cost` (as balance_reply and review_feedback are) texts the thread.
+    clockMs += 2 * 3_600_000;
+    const wf = insertWorkflow(r.db, { key: 'wf_rev', name: 'Rev', description: '', pattern: 'cadence', kind: 'recall', status: 'on', seeded: false, banner: null }, testCadence(), { kind: 'system' }).id;
+    const at = new Date(clockMs).toISOString();
+    const run = Number(
+      r.db
+        .prepare(
+          `INSERT INTO workflow_runs (workflow_id, subject_kind, subject_id, patient_id, audience_ref, anchor, state, created_at, updated_at)
+             VALUES (?, 'patient', 'p_rev', 'p_rev', 'due:x', '2026-11-01', 'active', ?, ?)`,
+        )
+        .run(wf, at, at).lastInsertRowid,
+    );
+    r.db
+      .prepare(
+        `INSERT INTO workflow_run_steps (run_id, step_id, version, attempt, kind, channel, client_ref, outcome, conversation_id, at)
+           VALUES (?, 's1', 1, 1, 'message', 'sms', 'wf:rev:s1:1', 'sent', ?, ?)`,
+      )
+      .run(run, id, at);
+    r.deps.turnHints = [createWorkflowHint([testAudience({ reply_scenario: 'cost' })])];
+    clockMs += 3_600_000;
+    r.deps.chatModel = scripted({ classify: NOT_PLACED, loop: [() => say('Happy to help.')] });
+    writes(r, phone, 'ok, what is this about?');
+    const t = await turn(r, id);
+    r.deps.turnHints = [];
+    expect(classifiedOf(t)).toMatchObject({ hint: 'workflow' });
+    expect(policyOf(t)).toEqual({ policy: 'human', scenario_key: 'cost', via: 'wf:wf_rev' });
+  });
+
+  it("a staff reply after the held turn ends the hold; the assistant's own messages and a blocked one do not", async () => {
+    const r = await intakeRig();
+    const phones = strangerPhones(r);
+    const cases = [
+      ['a staff reply', { kind: 'staff', id: seedAgent(r.db).id }, 'sent', false],
+      ['a workflow message', { kind: 'workflow', key: 'survey' }, 'sent', false],
+      ['a blocked staff reply', { kind: 'staff', id: seedAgent(r.db).id }, 'blocked', true],
+    ] as const;
+    for (const [i, [why, author, delivery, holds]] of cases.entries()) {
+      const phone = phones[i] as string;
+      const id = await asksName(r, phone, NOOR);
+      clockMs += 60_000;
+      recordOutbound(r.db, id, { body: 'Hi, this is the front desk. Happy to help you get set up.', author, delivery });
+      r.deps.chatModel = scripted({ classify: NOOR.classify, loop: [() => say('Thanks for the details.')] });
+      writes(r, phone, NOOR.details);
+      const t = await turn(r, id);
+      if (holds) {
+        expect(classifiedOf(t), why).toMatchObject({ hint: 'scenario' });
+        expect(policyOf(t), why).toEqual(INTAKE);
+      } else {
+        expect(classifiedOf(t), why).not.toHaveProperty('hint');
+        expect(policyOf(t), why).toEqual(NO_SCENARIO);
+      }
+    }
+  });
+
+  // Review B2: the hold places only a follow-up the classifier left unplaced, or placed in the held scenario itself.
+  it('a held scenario does not turn a low-confidence pick of a different scenario into an auto reply', async () => {
+    const r = await intakeRig();
+    const phones = strangerPhones(r);
+    const cases = [
+      ['cost', 'can i spread it out over a few months?'],
+      ['hours', 'is there parking near you?'],
+    ] as const;
+    for (const [i, [key, text]] of cases.entries()) {
+      const phone = phones[i] as string;
+      const id = await asksName(r, phone, NOOR);
+      clockMs += 20 * 3_600_000;
+      r.deps.chatModel = scripted({ classify: { scenario_key: key, confidence: 'low' }, loop: [() => say('Happy to help.')] });
+      writes(r, phone, text);
+      const t = await turn(r, id);
+      expect(classifiedOf(t), key).not.toHaveProperty('hint');
+      expect(policyOf(t), key).toEqual(NO_SCENARIO);
+    }
+  });
+
+  // Review B3: the hold is the conversation's own; another number, or the same number on another channel, is another thread.
+  it("another conversation's held scenario never places a stranger's first text", async () => {
+    const r = await intakeRig();
+    const [a, b] = strangerPhones(r) as [string, string];
+    const held = await asksName(r, a, NOOR);
+    for (const [address, channel] of [
+      [a, 'whatsapp'],
+      [b, 'sms'],
+    ] as const) {
+      r.deps.chatModel = scripted({ classify: NOOR.classify, loop: [() => say('Happy to help.')] });
+      const other = writes(r, address, NOOR.details, channel);
+      expect(other).not.toBe(held);
+      const t = await turn(r, other);
+      expect(classifiedOf(t), channel).not.toHaveProperty('hint');
+      expect(policyOf(t), channel).toEqual(NO_SCENARIO);
+    }
+  });
+
+  // Review N3: a thread re-linked to another patient after the held turn is someone else's conversation now.
+  it("a change of the conversation's patient after the held turn ends the hold; the turn's own registration does not", async () => {
+    const r = await intakeRig();
+    const [phone] = strangerPhones(r) as [string];
+    // Turn 2 registers Noor: the link happens inside the held turn, and turn 3 is still held.
+    const { id } = await offeredAfterDetails(r, phone);
+    r.deps.chatModel = scripted({ classify: NOT_PLACED, loop: [() => say('Which of these times works for you?')] });
+    writes(r, phone, 'hmm, let me think about it');
+    const still = await turn(r, id);
+    expect(classifiedOf(still)).toMatchObject({ hint: 'scenario' });
+    expect(policyOf(still)).toEqual(INTAKE);
+    // Staff re-link the thread to another patient: the next follow-up is the front office's.
+    clockMs += 60_000;
+    updateConversation(r.db, id, { patient_id: patient(r).id, identity: 'unverified' }, { kind: 'staff', id: seedAgent(r.db).id });
+    r.deps.chatModel = scripted({ classify: NOT_PLACED, loop: [() => say('Thanks.')] });
+    writes(r, phone, 'ok sounds good');
+    const t = await turn(r, id);
+    expect(classifiedOf(t)).not.toHaveProperty('hint');
+    expect(policyOf(t)).toEqual(NO_SCENARIO);
   });
 
   it('the scenario ends when its work completes, on a hand-off, on a resolve, and after SCENARIO_HOLD_MS', async () => {

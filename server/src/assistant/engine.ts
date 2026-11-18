@@ -52,7 +52,7 @@ import { detectOptOutIntent } from './optOutIntent.js';
 import { plainReply } from './plain.js';
 import { answersIn, flagSignals, greetingFor, hitSignals, messageLang, place, planFor, withGreeting, type HintResult, type Placement, type Signal } from './policy.js';
 import { buildSystemPrompt, FINAL_REPLY_RULE, historyMessages, messageText } from './prompt.js';
-import { actionsIn, BUILTIN_ACTIONS, listScenarios } from './scenarios.js';
+import { actionsIn, BUILTIN_ACTIONS, COMPLETING as COMPLETING_ACTIONS, listScenarios } from './scenarios.js';
 import { joinAnswers, readAnswer, redFlagQuestion, SCREENING_SCENARIO, screeningAnswers, screeningOpen } from './screening.js';
 import { enabledCards, getAssistantSettings, humanFirstName } from './settings.js';
 import { fixedText, HANDOFF_NOTES, mediaNote, NONE_LEFT, type TextKey } from './texts.js';
@@ -66,9 +66,10 @@ const REPLY_MAX_TOKENS = 1000;
 /** FD-29 signs an offered slot for 30 minutes: an older offer cannot be picked. */
 const OFFER_TTL_MS = 30 * 60_000;
 /**
- * A thread keeps its active scenario this long after the turn that placed it (FD-161): a day, as a screening stays open
- * after its question (SCREENING_WINDOW_MS), since a patient may answer the assistant's question hours later. Past it, a
- * follow-up the classifier cannot place is the front office's again.
+ * A thread keeps its active scenario this long after its newest turn that replied in it (FD-161): a day, as a screening
+ * stays open after its question (SCREENING_WINDOW_MS), since a patient may answer the assistant's question hours later.
+ * Each held reply starts the window again, so a live conversation keeps its scenario for as long as it goes on. Past it,
+ * a follow-up the classifier cannot place is the front office's again.
  */
 export const SCENARIO_HOLD_MS = 24 * 3_600_000;
 /**
@@ -96,7 +97,7 @@ const SCREENING_GIVES_WAY: ReadonlySet<string> = new Set([CLINICAL_QUESTION, POS
  * it by a patient with nothing to move gives way to a hint that names a scenario completing with book_slot.
  */
 const RESCHEDULE = 'reschedule';
-const COMPLETING: ReadonlySet<string> = new Set(['book_slot', 'reschedule_visit', 'cancel_visit', 'confirm_visit', 'add_to_waitlist', 'create_records_request']);
+const COMPLETING: ReadonlySet<string> = new Set(COMPLETING_ACTIONS);
 const KEYWORD_CHANNELS: ReadonlySet<string> = new Set(['sms', 'email', 'whatsapp']);
 /** fallback_ack spoken into a call (FD-64, F2): nobody can reply to a call, so the team calls back. */
 export const VOICE_FALLBACK_ACK: Record<Lang, string> = {
@@ -1027,7 +1028,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     }
     // A hint runs only now: after the guardrails, the responders and the classifier's flags. Once per turn: pickHint reads
     // the store.
-    let hints = hintsFor(t);
+    let hints = hintsFor(t, cls);
     // Consult 9's 2a: a confident reschedule by a patient with no live visit to move gives way to the first hint that names
     // a booking scenario. A hint naming any other scenario (Billing's balance reply) is passed over, never placing the turn.
     if (!gaveWay && cls.confidence === 'high' && cls.scenario_key === RESCHEDULE && t.c.patient_id !== null && nextVisitOf(deps.db, t.c.patient_id, localParts(now(), PRACTICE_TIME_ZONE).date) === null) {
@@ -1054,7 +1055,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     t.outcome = 'skipped';
   }
 
-  function hintsFor(t: Turn): HintResult[] {
+  function hintsFor(t: Turn, cls: Classification): HintResult[] {
     const out: HintResult[] = [];
     // Item 1a(d): while the screening is open, a turn the classifier cannot place confidently stays in it.
     if (screeningOpen(t.history, nowMs())) out.push({ key: 'screening', scenario_key: SCREENING_SCENARIO, via: SCREENING_SCENARIO });
@@ -1062,7 +1063,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     const pick = pickHint(t);
     if (pick) out.push(pick);
     // FD-161: the thread's active scenario, after the pick's and before the workflows'.
-    const active = activeHint(t);
+    const active = activeHint(t, cls);
     if (active) out.push(active);
     for (const h of deps.turnHints ?? []) {
       const r = h.hint(deps.db, t.c, now());
@@ -1088,13 +1089,16 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
   /**
    * The active scenario's hint (FD-161): a follow-up the classifier cannot place with high confidence, such as an answer
    * to the assistant's own question, stays in the scenario the thread's last turn replied in, with that turn's via. Never
-   * the screening's, for the pick hint's reason.
+   * the screening's, for the pick hint's reason. Only when the classifier named no scenario or the held one (fix 1, review
+   * B2): a low-confidence lean towards another scenario places as it did before, so a hold never grants a policy the
+   * classifier's own pick would not.
    */
-  function activeHint(t: Turn): HintResult | null {
+  function activeHint(t: Turn, cls: Classification): HintResult | null {
     const since = nowMs() - SCENARIO_HOLD_MS;
     const held = t.heldActive && Date.parse(t.heldActive.at) >= since ? t.heldActive : null;
     const active = unsaved(t) ? held : lastActiveScenario(deps.db, t.c.id, new Date(since).toISOString());
     if (active === null || active.scenario_key === SCREENING_SCENARIO) return null;
+    if (cls.scenario_key !== null && cls.scenario_key !== active.scenario_key) return null;
     return { key: 'scenario', scenario_key: active.scenario_key, via: active.via };
   }
 
