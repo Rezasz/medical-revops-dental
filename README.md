@@ -200,8 +200,9 @@ The staff app's sections, each with its help article in the app (`/help/<slug>`)
 - **Reports.** Live operations, the practice's key figures, and the morning huddle prepared before the day starts. See
   [read your reports](/help/reports).
 - **Setup.** A checklist for admins (channels, teaching the assistant, scenarios, routing, outreach, proof), the
-  schedule's rules, practice details and hours, and the in-app help centre with an article for each item. See
-  [practice details and hours](/help/practice-details).
+  schedule's rules, practice details and hours, and the in-app help centre. Its 42 articles are markdown files in
+  `web/src/features/help/articles/`, in nine groups: Start here, the checklist's six steps, Run the day and Look things up.
+  Text only, with no screenshots; a link names a route the reader can open. See [practice details and hours](/help/practice-details).
 - **Integrations.** Channels and practice systems in one place, sealed with `SETTINGS_KEY`: each connector's status,
   its tools and its keys, and the models for each text task. See [connect Dentrix](/help/connect-dentrix) and
   [connect texts and email](/help/texts-and-email).

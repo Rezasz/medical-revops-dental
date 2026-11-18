@@ -111,7 +111,7 @@ function Banner() {
   );
 }
 
-/** The help centre (spec §6.11, plan FD-82, design 24): the recipe, a search and six cards of articles. */
+/** The help centre (spec §6.11, plan FD-82, design 24): the recipe, a search and nine cards of articles. */
 export function HelpPage() {
   const patterns = useRoutePatterns();
   const [q, setQ] = useState('');
@@ -141,12 +141,12 @@ export function HelpPage() {
         )
       ) : (
         <div className="help-cards">
-          {ARTICLE_GROUPS.map((group, i) => {
+          {ARTICLE_GROUPS.map((group) => {
             const articles = ARTICLES.filter((a) => a.group === group.id);
             return (
               <section key={group.id} className="card help-card" aria-label={group.title}>
                 <div className="help-card__top">
-                  <span className="help-card__n">{String(i + 1).padStart(2, '0')}</span>
+                  <span className="help-card__n">{group.tag}</span>
                   <span className="help-card__count">{articles.length === 1 ? '1 article' : `${articles.length} articles`}</span>
                 </div>
                 <h2 className="help-card__title">{group.title}</h2>

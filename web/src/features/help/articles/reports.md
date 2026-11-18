@@ -11,7 +11,8 @@ Two places tell you how the front desk is doing: the **Reports** page, which is 
 Open [Reports](/reports), headed "See what's happening, live." The **Live operations** tab covers the range you pick at the top: **Today**, **7 days**, **30 days**, **90 days** or **Custom**, with **From** and **To** dates.
 
 - Four tiles: **Open**, **Unattended** (with an "at risk" count when some are), **Unassigned** and **Pending approval**. Each opens the inbox on the matching view.
-- **Traffic by hour**: conversations started in each hour, split into office hours and after hours. The after-hours bars are labelled "assistant only".
+- **Traffic by hour**: conversations started in each hour, split into office hours and after hours, as a **Chart** or a **Table**. The after-hours bars are labelled "assistant only". A line marks the busiest hour, such as "Busiest: Tue 9 am", and another says how many percent of all conversations the assistant took after hours.
+- **Who's online**: each staff member with their teams.
 - **Handled by**: a table with **Conversations**, **First reply**, **Promise kept** and **Satisfaction** for each handler. **Promise kept** is measured against your [Reply-time promises](/help/reply-time-promises). The table also links to **Turn on the survey** in Settings.
 
 A line shows when the page was last refreshed, such as "Updated 12 s ago". It refreshes on its own.

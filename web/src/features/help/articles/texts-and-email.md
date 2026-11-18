@@ -17,7 +17,7 @@ Texts, email and WhatsApp all land in one shared inbox, and the assistant answer
 6. Press **Test**. A failed test says why in plain words, for example "The provider refused the key." Fix the key and test again.
 7. Turn the **Enabled** switch on.
 
-The setup checklist marks **Texts (SMS)** and **Email** done once the line is enabled.
+The setup checklist marks **Texts (SMS)** and **Email** done once the line is enabled. A demo install starts on a mock line that texts no real phone. To text real phones through Twilio or Infobip, see [Integrations](/help/integrations).
 
 ## WhatsApp and the "No BAA" tag
 

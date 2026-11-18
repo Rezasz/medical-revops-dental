@@ -4,8 +4,8 @@
 import type { ChecklistStepId } from '@contracts';
 import { parseMarkdown, type Inline } from './markdown';
 
-/** FD-81's step ids: the six groups are the checklist's six steps. */
-export type ArticleGroup = ChecklistStepId;
+/** FD-81's six step ids, plus three groups of FD-158 for pages that belong to no setup step. */
+export type ArticleGroup = ChecklistStepId | 'start' | 'day' | 'more';
 
 export interface HelpArticle {
   /** the file name without `.md`: 3 to 60 of a-z, 0-9 and hyphen */
@@ -21,14 +21,19 @@ export interface HelpArticle {
   text: string;
 }
 
-// The titles are FD-81's step titles, word for word.
-export const ARTICLE_GROUPS: readonly { id: ArticleGroup; title: string }[] = [
-  { id: 'channels', title: 'Connect channels' },
-  { id: 'teach', title: 'Teach your assistant' },
-  { id: 'scenarios', title: 'Build scenarios' },
-  { id: 'route', title: 'Route and track' },
-  { id: 'reach', title: 'Reach out' },
-  { id: 'prove', title: 'Prove it' },
+// The six middle groups carry FD-81's step titles word for word, and their card number is the checklist's step number.
+// The other three (FD-158) hold what is not a setup step: how the app is laid out and who may do what (start), the pages
+// staff use through the day (day) and the glossary and answers (more). Their cards carry a word where a number would be.
+export const ARTICLE_GROUPS: readonly { id: ArticleGroup; title: string; tag: string }[] = [
+  { id: 'start', title: 'Start here', tag: 'START' },
+  { id: 'channels', title: 'Connect channels', tag: '01' },
+  { id: 'teach', title: 'Teach your assistant', tag: '02' },
+  { id: 'scenarios', title: 'Build scenarios', tag: '03' },
+  { id: 'route', title: 'Route and track', tag: '04' },
+  { id: 'reach', title: 'Reach out', tag: '05' },
+  { id: 'prove', title: 'Prove it', tag: '06' },
+  { id: 'day', title: 'Run the day', tag: 'DAILY' },
+  { id: 'more', title: 'Look things up', tag: 'LOOKUP' },
 ];
 
 const SLUG = /^[a-z0-9-]{3,60}$/;
@@ -66,7 +71,7 @@ export function parseArticle(slug: string, raw: string): HelpArticle {
   const title = fields.get('title') ?? '';
   if (title.length < 4 || title.length > 70) fail('title must be 4 to 70 characters');
   const group = ARTICLE_GROUPS.find((g) => g.id === fields.get('group'));
-  if (!group) fail('group is missing or not one of the six groups');
+  if (!group) fail('group is missing or not one of the nine groups');
   const orderText = fields.get('order') ?? '';
   const order = Number(orderText);
   if (!/^-?\d+$/.test(orderText) || !Number.isSafeInteger(order)) fail('order must be an integer');
