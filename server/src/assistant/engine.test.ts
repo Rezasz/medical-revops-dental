@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { captureLogger, fakeChatModel, makeDeps, seedAgent, testEnv, type CapturedLog, type FakeChatModel, type TestDeps } from '../../test/helpers.js';
+import { captureLogger, fakeChatModel, makeDeps, seedAgent, testAudience, testCadence, testEnv, type CapturedLog, type FakeChatModel, type TestDeps } from '../../test/helpers.js';
 import { slotKey, verifySlot } from '../actions/slots.js';
 import type { ChannelRegistry } from '../channels/registry.js';
 import type { ChannelProvider } from '../channels/types.js';
@@ -23,11 +23,13 @@ import { getPracticeProfile } from '../practice/profile.js';
 import { ATLANTIC_SCENARIOS } from '../seed/atlanticSetup.js';
 import type { Classification, OutboundFlags } from './classify.js';
 import { pickFromOptions } from './complete.js';
-import { createAssistantEngine, loadSubject, VOICE_FALLBACK_ACK, type AssistantEngine, type TurnSubject } from './engine.js';
+import { createAssistantEngine, loadSubject, SCENARIO_HOLD_MS, VOICE_FALLBACK_ACK, type AssistantEngine, type TurnSubject } from './engine.js';
 import { detectInbound, detectOutbound } from './guardrails/detect.js';
 import { fixedMessage } from './guardrails/messages.js';
 import { BUILTIN_ACTIONS, ScenarioInput, upsertScenario } from './scenarios.js';
 import { joinAnswers } from './screening.js';
+import { createWorkflowHint } from '../workflows/hint.js';
+import { insertWorkflow } from '../workflows/store.js';
 import { DEFAULT_ASSISTANT_SETTINGS, saveAssistantSettings } from './settings.js';
 import { fixedText, HANDOFF_NOTES, mediaNote } from './texts.js';
 import { offerIn, placedOffer } from './trace.js';
@@ -2684,35 +2686,43 @@ describe('assistant engine: the pick hint', () => {
     expect(bookedVias(r, own.id)).toEqual(['book_visit']);
   });
 
-  it('an offer older than 30 minutes, a message that picks nothing, or an offer whose turn had no scenario places nothing', async () => {
+  it('an offer older than 30 minutes, a message that picks nothing, or an offer whose turn had no scenario gives no pick hint', async () => {
     const r = await rig();
-    const noPlacement = (t: TurnResult, why: string): void => {
-      expect(t.outcome, why).toBe('drafted');
-      expect(classifiedOf(t), why).not.toHaveProperty('hint');
-      expect(policyOf(t), why).toEqual(NO_SCENARIO);
+    const noPick = (t: TurnResult, why: string): void => {
+      expect(classifiedOf(t), why).not.toMatchObject({ hint: 'offer' });
       expect(t.steps.some((s) => s.kind === 'completion'), why).toBe(false);
+    };
+    // FD-161: with no pick, the thread's active scenario still places the turn, so the model can offer again.
+    const held = (t: TurnResult, why: string): void => {
+      noPick(t, why);
+      expect(classifiedOf(t), why).toMatchObject({ hint: 'scenario' });
+      expect(policyOf(t), why).toEqual({ policy: 'auto', scenario_key: 'book_visit', via: 'book_visit' });
     };
 
     // Older than 30 minutes: the turn's clock is 30 minutes and 2 seconds past the offering turn's start.
     const a = patient(r);
     const old = await offering(r, a.phone!, 'I need a cleaning', { scenario_key: 'book_visit' });
     clockMs += 30 * 60_000;
-    noPlacement(await answers(r, old.id, a.phone!, 'The first one works'), 'stale');
+    held(await answers(r, old.id, a.phone!, 'The first one works'), 'stale');
     expect(assistantBookings(r, a.id)).toEqual([]);
 
     // A message that picks nothing; the same offer, picked, is placed.
     const b = patient(r, 1);
     const open = await offering(r, b.phone!, 'I need a cleaning', { scenario_key: 'book_visit' });
-    noPlacement(await answers(r, open.id, b.phone!, 'Let me check my calendar and get back to you'), 'no pick');
+    held(await answers(r, open.id, b.phone!, 'Let me check my calendar and get back to you'), 'no pick');
     expect(classifiedOf(await answers(r, open.id, b.phone!, 'The first one works'))).toMatchObject({ hint: 'offer' });
 
     // An offer whose turn placed no scenario. No scenario offers find_slots today, so it is a real offering turn with
-    // its placement rewritten to the front office draft's.
+    // its placement rewritten to the front office draft's. That turn leaves no active scenario either.
     const c = patient(r, 2);
     const bare = await offering(r, c.phone!, 'I need a cleaning', { scenario_key: 'book_visit' });
     const steps = bare.turn.steps.map((s) => (s.kind === 'policy' ? { ...s, detail: NO_SCENARIO } : s));
     r.db.prepare('UPDATE assistant_turns SET trace = ? WHERE id = ?').run(JSON.stringify(steps), bare.turn.turn_id);
-    noPlacement(await answers(r, bare.id, c.phone!, 'The first one works'), 'no scenario');
+    const t = await answers(r, bare.id, c.phone!, 'The first one works');
+    noPick(t, 'no scenario');
+    expect(t.outcome).toBe('drafted');
+    expect(classifiedOf(t)).not.toHaveProperty('hint');
+    expect(policyOf(t)).toEqual(NO_SCENARIO);
     expect(assistantBookings(r, c.id)).toEqual([]);
   });
 
@@ -4307,5 +4317,384 @@ describe('assistant engine: a refused completion', () => {
     expect(tail[1]).toMatchObject({ role: 'tool', content: JSON.stringify({ ok: false, error: 'not_allowed', hint: NOT_BOOKABLE_HINT }) });
     expect(sentTo(r, p.phone!).at(-1)).toBe(HANDED);
     expect(t.steps.filter((s) => s.kind === 'completion')).toHaveLength(1);
+  });
+});
+
+// FD-161 (LIVE-SIM D3): the classifier reads each turn's texts on their own, so a follow-up such as a name and date of
+// birth, sent after the assistant's own question, placed nothing and went to the front office as a draft. A thread
+// whose last turn replied in a scenario, and has since neither completed, handed off nor been resolved, keeps that
+// scenario for a follow-up the classifier cannot place with high confidence. Patient texts, the classifier's reasons
+// and the model's replies are the live run's, word for word (LIVE-SIM events.log); the patients are the demo script's
+// invented ones.
+describe('assistant engine: a thread keeps its active scenario (FD-161)', () => {
+  const INTAKE = { policy: 'auto', scenario_key: 'new_patient_intake', via: 'new_patient_intake' } as const;
+  interface Live {
+    first: string;
+    ask: string;
+    askReason: string;
+    details: string;
+    classify: Partial<Classification>;
+    who: { first_name: string; last_name: string; date_of_birth: string };
+  }
+  const NOOR: Live = {
+    first: 'hi! are you taking new patients? i need a cleaning',
+    ask: 'Welcome to Atlantic Dental! We are happy to help you with that. To get started, may I have your first name?',
+    askReason: 'The sender explicitly identifies as a new patient and is looking to schedule an initial visit for a cleaning.',
+    details: "I'm Noor Valtierra, dob 6/14/1985",
+    classify: { scenario_key: null, confidence: 'low', reason: '' },
+    who: { first_name: 'Noor', last_name: 'Valtierra', date_of_birth: '1985-06-14' },
+  };
+  const TARA: Live = {
+    first: 'hi need a cleaning, new patient',
+    ask: 'Welcome to Atlantic Dental! To get you scheduled, may I have your first name, please?',
+    askReason: 'The sender explicitly states they are a new patient and is requesting a cleaning.',
+    details: 'tara quillon, dob 3/9/1988',
+    classify: {
+      scenario_key: 'new_patient_intake',
+      confidence: 'low',
+      reason: 'The patient is providing their name and date of birth, which is standard procedure for a new patient registering or identifying themselves.',
+    },
+    who: { first_name: 'Tara', last_name: 'Quillon', date_of_birth: '1988-03-09' },
+  };
+  const PICK = '1st one';
+  const PICK_CLASSIFIED = { scenario_key: null, confidence: 'low', reason: "The message '1st one' is too ambiguous to determine the intent or identify a specific scenario." } as const;
+
+  async function intakeRig(): Promise<Rig> {
+    const r = await rig();
+    const seed = ATLANTIC_SCENARIOS.find((x) => x.key === 'new_patient_intake');
+    if (!seed) throw new Error('no seed scenario new_patient_intake');
+    upsertScenario(r.db, ScenarioInput.parse(seed));
+    return r;
+  }
+
+  /** Turn 1: the request, placed with high confidence, and the model asks for a first name. */
+  async function asksName(r: Rig, phone: string, live: Live, loop?: Script['loop']): Promise<number> {
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'new_patient_intake', reason: live.askReason }, loop: loop ?? [() => say(live.ask)] });
+    const id = writes(r, phone, live.first);
+    const t = await turn(r, id);
+    expect(policyOf(t)).toEqual(INTAKE);
+    expect(t.outcome).toBe('replied');
+    return id;
+  }
+
+  /** Turn 2: the name and date of birth on their own; the model registers them and offers times. */
+  async function sendsDetails(r: Rig, id: number, phone: string, live: Live): Promise<{ turn: TurnResult; offered: { slot_id: string; label: string }[] }> {
+    let offered: { slot_id: string; label: string }[] = [];
+    r.deps.chatModel = scripted({
+      classify: live.classify,
+      loop: [
+        () => call('register_new_patient', live.who),
+        () => call('find_slots', { type: 'new_patient_exam' }),
+        (req) => {
+          offered = optionsIn(req);
+          return say(`Thank you, ${live.who.first_name}. Here are our next available times for a new patient exam:\n\n${offered.map((o) => `- ${o.label}`).join('\n')}\n\nWhich of these works best for you?`);
+        },
+      ],
+    });
+    writes(r, phone, live.details);
+    return { turn: await turn(r, id), offered };
+  }
+
+  /** Turns 1 and 2, with turn 2 held in intake: the thread the cases below go on from. */
+  async function offeredAfterDetails(r: Rig, phone: string, live: Live = NOOR): Promise<{ id: number; offered: { slot_id: string; label: string }[] }> {
+    const id = await asksName(r, phone, live);
+    const { turn: t, offered } = await sendsDetails(r, id, phone, live);
+    expect(classifiedOf(t)).toMatchObject({ ...live.classify, hint: 'scenario' });
+    expect(policyOf(t)).toEqual(INTAKE);
+    expect(t.outcome).toBe('replied');
+    expect(offered.length).toBeGreaterThan(1);
+    return { id, offered };
+  }
+
+  it('the live sequence, request → name and date of birth → offer → "1st one", stays in new patient intake and books', async () => {
+    const r = await intakeRig();
+    const phones = strangerPhones(r);
+    for (const [i, live] of [NOOR, TARA].entries()) {
+      const phone = phones[i] as string;
+      const id = await asksName(r, phone, live);
+      const { turn: details, offered } = await sendsDetails(r, id, phone, live);
+      // The classifier places nothing with high confidence; the thread's own scenario places the turn.
+      expect(classifiedOf(details), live.details).toMatchObject({ ...live.classify, hint: 'scenario' });
+      expect(policyOf(details), live.details).toEqual(INTAKE);
+      expect(details.outcome, live.details).toBe('replied');
+      expect(handoffs(r, id), live.details).toEqual([]);
+      expect(row(r, id).identity, live.details).toBe('verified');
+      expect(offered.length, live.details).toBeGreaterThan(1);
+      expect(sentTo(r, phone).at(-1), live.details).toContain(offered[0]!.label);
+
+      r.deps.chatModel = scripted({ classify: PICK_CLASSIFIED, loop: [() => say('Which of these times works for you?')] });
+      writes(r, phone, PICK);
+      const pick = await turn(r, id);
+      expect(classifiedOf(pick), live.details).toMatchObject({ scenario_key: null, confidence: 'low', hint: 'offer' });
+      expect(policyOf(pick), live.details).toEqual(INTAKE);
+      expect(pick.steps.find((s) => s.kind === 'completion')?.detail, live.details).toEqual({ action: 'book_slot', picked: true });
+      expect(sentTo(r, phone).at(-1), live.details).toBe(`You're booked for ${offered[0]!.label}.`);
+      const patientId = row(r, id).patient_id as string;
+      expect(assistantBookings(r, patientId), live.details).toHaveLength(1);
+      expect(bookedVias(r, id), live.details).toEqual(['new_patient_intake']);
+      expect(handoffs(r, id), live.details).toEqual([]);
+    }
+  });
+
+  it('every safety card still acts on a follow-up in an active scenario', async () => {
+    const r = await intakeRig();
+    const phones = strangerPhones(r);
+    const cases = [
+      { text: 'My face is swelling up and I have a fever of 102', flags: {}, card: 'emergency' },
+      { text: 'is it normal for my gums to bleed when i floss?', flags: { clinical: true }, card: 'clinical' },
+      { text: 'Please stop texting me', flags: {}, card: 'opt_out' },
+      { text: `Can I talk to ${HUMAN}?`, flags: {}, card: 'person_request' },
+      { text: 'i was treated really badly at my last visit and i am upset about it', flags: { complaint: true }, card: 'complaint' },
+    ] as const;
+    for (const [i, c] of cases.entries()) {
+      const phone = phones[i] as string;
+      const { id } = await offeredAfterDetails(r, phone);
+      r.deps.chatModel = scripted({ classify: { scenario_key: null, confidence: 'low', flags: { ...FLAGS, ...c.flags } }, loop: [() => say('Which of these times works for you?')] });
+      writes(r, phone, c.text);
+      const t = await turn(r, id);
+      expect.soft(t.steps.some((s) => s.kind === 'policy' && (s.detail as { scenario_key?: unknown }).scenario_key === 'new_patient_intake'), c.card).toBe(false);
+      expect.soft(t.steps.some((s) => s.kind === 'completion'), c.card).toBe(false);
+      if (c.card === 'opt_out') {
+        expect.soft(t.outcome, c.card).toBe('opted_out');
+        expect.soft(isOptedOut(r.db, 'sms', phone), c.card).toBe(true);
+      } else {
+        expect.soft(t.outcome, c.card).toBe('handed_off');
+        expect.soft(handoffs(r, id).map((h) => (h as { via: string }).via), c.card).toContain(`card:${c.card}`);
+      }
+      if (c.card === 'emergency') expect.soft(sentTo(r, phone).at(-1), c.card).toBe(EMERGENCY_911);
+    }
+  });
+
+  it('a clearly new intent switches scenario, and the thread then keeps the new one', async () => {
+    const r = await intakeRig();
+    const [phone] = strangerPhones(r) as [string];
+    const { id } = await offeredAfterDetails(r, phone);
+    const hours = "We're open weekdays 7:30 AM to 4:30 PM.";
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'hours' }, loop: [() => say(hours)] });
+    writes(r, phone, 'what time do you open tomorrow?');
+    const t = await turn(r, id);
+    expect(classifiedOf(t)).toMatchObject({ scenario_key: 'hours', confidence: 'high' });
+    expect(classifiedOf(t)).not.toHaveProperty('hint');
+    expect(policyOf(t)).toEqual({ policy: 'auto', scenario_key: 'hours', via: 'hours' });
+    expect(t.steps.some((s) => s.kind === 'completion')).toBe(false);
+    expect(sentTo(r, phone).at(-1)).toBe(hours);
+
+    r.deps.chatModel = scripted({ classify: NOT_PLACED, loop: [() => say('You are welcome!')] });
+    writes(r, phone, 'ok thx');
+    const after = await turn(r, id);
+    expect(classifiedOf(after)).toMatchObject({ hint: 'scenario' });
+    expect(policyOf(after)).toEqual({ policy: 'auto', scenario_key: 'hours', via: 'hours' });
+  });
+
+  // FD-161 fix 1 (review B1, N2): a message to the patient that no assistant turn sent ends the hold, so the reply to a
+  // newer workflow message falls to the workflow's hint as before, and a staff reply hands the thread back to people.
+  it('the reply to a workflow message sent after the held turn takes the workflow scenario and via, as before FD-161', async () => {
+    const r = await intakeRig();
+    const [phone] = strangerPhones(r) as [string];
+    const id = await asksName(r, phone, NOOR);
+    // Two hours later a workflow whose reply scenario is the human-policy `cost` (as balance_reply and review_feedback are) texts the thread.
+    clockMs += 2 * 3_600_000;
+    const wf = insertWorkflow(r.db, { key: 'wf_rev', name: 'Rev', description: '', pattern: 'cadence', kind: 'recall', status: 'on', seeded: false, banner: null }, testCadence(), { kind: 'system' }).id;
+    const at = new Date(clockMs).toISOString();
+    const run = Number(
+      r.db
+        .prepare(
+          `INSERT INTO workflow_runs (workflow_id, subject_kind, subject_id, patient_id, audience_ref, anchor, state, created_at, updated_at)
+             VALUES (?, 'patient', 'p_rev', 'p_rev', 'due:x', '2026-11-01', 'active', ?, ?)`,
+        )
+        .run(wf, at, at).lastInsertRowid,
+    );
+    r.db
+      .prepare(
+        `INSERT INTO workflow_run_steps (run_id, step_id, version, attempt, kind, channel, client_ref, outcome, conversation_id, at)
+           VALUES (?, 's1', 1, 1, 'message', 'sms', 'wf:rev:s1:1', 'sent', ?, ?)`,
+      )
+      .run(run, id, at);
+    r.deps.turnHints = [createWorkflowHint([testAudience({ reply_scenario: 'cost' })])];
+    clockMs += 3_600_000;
+    r.deps.chatModel = scripted({ classify: NOT_PLACED, loop: [() => say('Happy to help.')] });
+    writes(r, phone, 'ok, what is this about?');
+    const t = await turn(r, id);
+    r.deps.turnHints = [];
+    expect(classifiedOf(t)).toMatchObject({ hint: 'workflow' });
+    expect(policyOf(t)).toEqual({ policy: 'human', scenario_key: 'cost', via: 'wf:wf_rev' });
+  });
+
+  it('a staff reply or a workflow message after the held turn ends the hold; a blocked staff reply does not', async () => {
+    const r = await intakeRig();
+    const phones = strangerPhones(r);
+    const cases = [
+      ['a staff reply', { kind: 'staff', id: seedAgent(r.db).id }, 'sent', false],
+      ['a workflow message', { kind: 'workflow', key: 'survey' }, 'sent', false],
+      ['a blocked staff reply', { kind: 'staff', id: seedAgent(r.db).id }, 'blocked', true],
+    ] as const;
+    for (const [i, [why, author, delivery, holds]] of cases.entries()) {
+      const phone = phones[i] as string;
+      const id = await asksName(r, phone, NOOR);
+      clockMs += 60_000;
+      recordOutbound(r.db, id, { body: 'Hi, this is the front desk. Happy to help you get set up.', author, delivery });
+      r.deps.chatModel = scripted({ classify: NOOR.classify, loop: [() => say('Thanks for the details.')] });
+      writes(r, phone, NOOR.details);
+      const t = await turn(r, id);
+      if (holds) {
+        expect(classifiedOf(t), why).toMatchObject({ hint: 'scenario' });
+        expect(policyOf(t), why).toEqual(INTAKE);
+      } else {
+        expect(classifiedOf(t), why).not.toHaveProperty('hint');
+        expect(policyOf(t), why).toEqual(NO_SCENARIO);
+      }
+    }
+  });
+
+  // Review B2: the hold places only a follow-up the classifier left unplaced, or placed in the held scenario itself.
+  it('a held scenario does not turn a low-confidence pick of a different scenario into an auto reply', async () => {
+    const r = await intakeRig();
+    const phones = strangerPhones(r);
+    const cases = [
+      ['cost', 'can i spread it out over a few months?'],
+      ['hours', 'is there parking near you?'],
+    ] as const;
+    for (const [i, [key, text]] of cases.entries()) {
+      const phone = phones[i] as string;
+      const id = await asksName(r, phone, NOOR);
+      clockMs += 20 * 3_600_000;
+      r.deps.chatModel = scripted({ classify: { scenario_key: key, confidence: 'low' }, loop: [() => say('Happy to help.')] });
+      writes(r, phone, text);
+      const t = await turn(r, id);
+      expect(classifiedOf(t), key).not.toHaveProperty('hint');
+      expect(policyOf(t), key).toEqual(NO_SCENARIO);
+    }
+  });
+
+  // Review B3: the hold is the conversation's own; another number, or the same number on another channel, is another thread.
+  it("another conversation's held scenario never places a stranger's first text", async () => {
+    const r = await intakeRig();
+    const [a, b] = strangerPhones(r) as [string, string];
+    const held = await asksName(r, a, NOOR);
+    for (const [address, channel] of [
+      [a, 'whatsapp'],
+      [b, 'sms'],
+    ] as const) {
+      r.deps.chatModel = scripted({ classify: NOOR.classify, loop: [() => say('Happy to help.')] });
+      const other = writes(r, address, NOOR.details, channel);
+      expect(other).not.toBe(held);
+      const t = await turn(r, other);
+      expect(classifiedOf(t), channel).not.toHaveProperty('hint');
+      expect(policyOf(t), channel).toEqual(NO_SCENARIO);
+    }
+  });
+
+  // Review N3: a thread re-linked to another patient after the held turn is someone else's conversation now.
+  it("a change of the conversation's patient after the held turn ends the hold; the turn's own registration does not", async () => {
+    const r = await intakeRig();
+    const [phone] = strangerPhones(r) as [string];
+    // Turn 2 registers Noor: the link happens inside the held turn, and turn 3 is still held.
+    const { id } = await offeredAfterDetails(r, phone);
+    r.deps.chatModel = scripted({ classify: NOT_PLACED, loop: [() => say('Which of these times works for you?')] });
+    writes(r, phone, 'hmm, let me think about it');
+    const still = await turn(r, id);
+    expect(classifiedOf(still)).toMatchObject({ hint: 'scenario' });
+    expect(policyOf(still)).toEqual(INTAKE);
+    // Staff re-link the thread to another patient: the next follow-up is the front office's.
+    clockMs += 60_000;
+    updateConversation(r.db, id, { patient_id: patient(r).id, identity: 'unverified' }, { kind: 'staff', id: seedAgent(r.db).id });
+    r.deps.chatModel = scripted({ classify: NOT_PLACED, loop: [() => say('Thanks.')] });
+    writes(r, phone, 'ok sounds good');
+    const t = await turn(r, id);
+    expect(classifiedOf(t)).not.toHaveProperty('hint');
+    expect(policyOf(t)).toEqual(NO_SCENARIO);
+  });
+
+  // Re-review R1: only a message others sent after the held turn started ends the hold. An older staff reply or workflow
+  // message loses to a newer turn that replied in a scenario, which is what FD-161 adds for a patient the practice has
+  // texted before.
+  it('a staff reply or workflow message sent before the held turn keeps the hold', async () => {
+    const r = await intakeRig();
+    const [phone] = strangerPhones(r) as [string];
+    const id = await asksName(r, phone, NOOR);
+    clockMs += 60_000;
+    const at = new Date(clockMs).toISOString();
+    recordOutbound(r.db, id, { body: 'Hi, this is the front desk. Happy to help you get set up.', author: { kind: 'staff', id: seedAgent(r.db).id }, delivery: 'sent' });
+    const wf = insertWorkflow(r.db, { key: 'wf_old', name: 'Old', description: '', pattern: 'cadence', kind: 'recall', status: 'on', seeded: false, banner: null }, testCadence(), { kind: 'system' }).id;
+    const run = Number(
+      r.db
+        .prepare(
+          `INSERT INTO workflow_runs (workflow_id, subject_kind, subject_id, patient_id, audience_ref, anchor, state, created_at, updated_at)
+             VALUES (?, 'patient', 'p_old', 'p_old', 'due:x', '2026-11-01', 'active', ?, ?)`,
+        )
+        .run(wf, at, at).lastInsertRowid,
+    );
+    r.db
+      .prepare(
+        `INSERT INTO workflow_run_steps (run_id, step_id, version, attempt, kind, channel, client_ref, outcome, conversation_id, at)
+           VALUES (?, 's1', 1, 1, 'message', 'sms', 'wf:old:s1:1', 'sent', ?, ?)`,
+      )
+      .run(run, id, at);
+    // A newer turn the classifier places in intake with high confidence replies there: the hold starts again from it.
+    clockMs += 60_000;
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'new_patient_intake' }, loop: [() => say('May I have your first name and date of birth?')] });
+    writes(r, phone, 'yes I still want to come in as a new patient');
+    expect(policyOf(await turn(r, id))).toEqual(INTAKE);
+    clockMs += 60_000;
+    r.deps.chatModel = scripted({ classify: NOOR.classify, loop: [() => say('Thanks for the details.')] });
+    writes(r, phone, NOOR.details);
+    const t = await turn(r, id);
+    expect(classifiedOf(t)).toMatchObject({ hint: 'scenario' });
+    expect(policyOf(t)).toEqual(INTAKE);
+  });
+
+  it('the scenario ends when its work completes, on a hand-off, on a resolve, and after SCENARIO_HOLD_MS', async () => {
+    const r = await intakeRig();
+    const phones = strangerPhones(r);
+    const follow = async (id: number, phone: string): Promise<TurnResult> => {
+      r.deps.chatModel = scripted({ classify: NOOR.classify, loop: [() => say('Thanks for the details.')] });
+      writes(r, phone, NOOR.details);
+      return turn(r, id);
+    };
+    const cases: [string, (phone: string) => Promise<number>][] = [
+      ['nothing ends it', (phone) => asksName(r, phone, NOOR)],
+      [
+        'the time-out',
+        async (phone) => {
+          const id = await asksName(r, phone, NOOR);
+          clockMs += SCENARIO_HOLD_MS;
+          return id;
+        },
+      ],
+      [
+        'a resolve',
+        async (phone) => {
+          const id = await asksName(r, phone, NOOR);
+          updateConversation(r.db, id, { status: 'resolved' }, { kind: 'system' });
+          return id;
+        },
+      ],
+      ['a hand-off', (phone) => asksName(r, phone, NOOR, [() => call('hand_off', { team: 'front_office', summary: 'New patient asking for a cleaning.' }), () => say(NOOR.ask)])],
+      [
+        'a completed booking',
+        async (phone) => {
+          const { id, offered } = await offeredAfterDetails(r, phone);
+          r.deps.chatModel = scripted({ classify: PICK_CLASSIFIED, loop: [() => say('Which of these times works for you?')] });
+          writes(r, phone, PICK);
+          const pick = await turn(r, id);
+          expect(sentTo(r, phone).at(-1)).toBe(`You're booked for ${offered[0]!.label}.`);
+          expect(pick.steps.find((s) => s.kind === 'completion')?.detail).toEqual({ action: 'book_slot', picked: true });
+          return id;
+        },
+      ],
+    ];
+    for (const [i, [why, setUp]] of cases.entries()) {
+      const phone = phones[i] as string;
+      const id = await setUp(phone);
+      const t = await follow(id, phone);
+      if (why === 'nothing ends it') {
+        expect(classifiedOf(t), why).toMatchObject({ hint: 'scenario' });
+        expect(policyOf(t), why).toEqual(INTAKE);
+      } else {
+        expect(classifiedOf(t), why).not.toHaveProperty('hint');
+        expect(policyOf(t), why).toEqual(NO_SCENARIO);
+        expect(t.outcome, why).toBe('drafted');
+      }
+    }
   });
 });

@@ -5,7 +5,7 @@
 // session id, so a write that slipped through the dry run would fail on its foreign key.
 
 import type { TurnSubject } from '../assistant/engine.js';
-import { offerIn, placedOffer } from '../assistant/trace.js';
+import { activeIn, offerIn, placedOffer } from '../assistant/trace.js';
 import type { ConversationRow, IsoTime, MessageRow, PlaygroundChannel, PlaygroundMessage, PlaygroundTurn, TurnResult, TurnStep } from '../contracts.js';
 import { findCrmPatientsByAddress, getCrmPatient } from '../crm/read.js';
 import { parseJson, tx, type Db } from '../db/core.js';
@@ -164,8 +164,21 @@ function lastPlaygroundOffer(db: Db, sessionId: number): TurnSubject['offered'] 
 }
 
 /**
+ * The session's active scenario (FD-161), read from its newest turn as FD-30's lastActiveScenario reads a conversation's,
+ * with that turn's time; the engine applies SCENARIO_HOLD_MS. A session has no resolve: Start over is a new session.
+ */
+function lastPlaygroundActive(db: Db, sessionId: number): TurnSubject['active'] {
+  const row = db.prepare('SELECT outcome, steps, created_at FROM playground_turns WHERE session_id = ? ORDER BY id DESC LIMIT 1').get(sessionId) as
+    | { outcome: PlaygroundTurn['outcome']; steps: string; created_at: IsoTime }
+    | undefined;
+  const active = row ? activeIn(row.outcome, parseJson<TurnStep[]>(row.steps, [])) : null;
+  return row && active ? { at: row.created_at, ...active } : undefined;
+}
+
+/**
  * What runDry plays: the stored session as a conversation with id −session id, its last 30 messages, the input, and
- * the latest offer of its turns when there is one (FD-110: the store holds no assistant turn for that id).
+ * the latest offer of its turns when there is one (FD-110: the store holds no assistant turn for that id), and its active
+ * scenario when it has one (FD-161).
  */
 export function subjectFor(db: Db, sessionId: number, input: string[]): TurnSubject {
   const s = readSession(db, sessionId);
@@ -175,11 +188,13 @@ export function subjectFor(db: Db, sessionId: number, input: string[]): TurnSubj
     .prepare('SELECT id, direction, body, at FROM playground_messages WHERE session_id = ? ORDER BY id DESC LIMIT ?')
     .all(s.id, PLAYGROUND_HISTORY) as { id: number; direction: 'in' | 'out'; body: string; at: IsoTime }[];
   const offered = lastPlaygroundOffer(db, s.id);
+  const active = lastPlaygroundActive(db, s.id);
   return {
     conversation: conversationRow({ ...s, id }),
     history: recent.reverse().map((m) => playerMessage(id, m.id, m)),
     input,
     ...(offered ? { offered } : {}),
+    ...(active ? { active } : {}),
   };
 }
 

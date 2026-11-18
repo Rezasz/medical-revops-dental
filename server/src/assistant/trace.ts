@@ -5,6 +5,7 @@
 import type { IsoTime, Policy, TurnOutcome, TurnStep } from '../contracts.js';
 import { parseJson, type Db } from '../db/core.js';
 import { nowIso } from '../lib/clock.js';
+import { COMPLETING } from './scenarios.js';
 
 export class Trace {
   readonly steps: TurnStep[] = [];
@@ -121,6 +122,84 @@ export function lastPlacedOffer(db: Db, conversationId: number, since: IsoTime):
     if (steps.some((s) => offerIn(s) !== null)) return placedOffer(steps);
   }
   return null;
+}
+
+/** The scenario a thread is in (FD-161), with the via of the turn that placed it. */
+export interface ActiveScenario {
+  scenario_key: string;
+  via: string;
+}
+
+/**
+ * The scenario a finished turn leaves its thread in: the one it placed, when the turn replied and neither completed the
+ * work (an action of COMPLETING succeeded, dry or not), nor handed off (in code, or the model's hand_off). Null
+ * otherwise: a draft and a blocked or failed reply hand off, so only a reply keeps it.
+ */
+export function activeIn(outcome: TurnOutcome, steps: readonly TurnStep[]): ActiveScenario | null {
+  if (outcome !== 'replied') return null;
+  let placed: ActiveScenario | null = null;
+  for (const step of steps) {
+    if (step.kind === 'handoff') return null;
+    if (step.kind === 'action') {
+      const d = step.detail as { name?: unknown; result?: { ok?: unknown } } | null;
+      if (d?.result?.ok === true && typeof d.name === 'string' && ((COMPLETING as readonly string[]).includes(d.name) || d.name === 'hand_off')) return null;
+    }
+    placed ??= placementIn(step);
+  }
+  return placed;
+}
+
+/**
+ * The conversation's active scenario: the newest finished turn since `since` that took input decides (a turn that took
+ * none, such as a no_input skip, is passed over). It ends, as people or the practice took the thread up since that turn:
+ * - on a resolve after the turn started;
+ * - on a message to the patient no assistant turn sent, after the turn started (FD-161 fix 1, review B1 and N2): a
+ *   workflow's step or a staff reply, so the reply to a newer workflow message falls to the workflow's hint as before.
+ *   A blocked or failed one never reached the patient; a system message counts only once the turn is over, since the
+ *   turn's own opt-in confirmation is the system's;
+ * - on a change of the conversation's patient after the turn (review N3): the turn's own registration links inside it.
+ */
+export function lastActiveScenario(db: Db, conversationId: number, since: IsoTime): ActiveScenario | null {
+  const rows = db
+    .prepare(
+      'SELECT started_at, finished_at, outcome, trace FROM assistant_turns WHERE conversation_id = ? AND finished_at IS NOT NULL AND started_at >= ? ORDER BY id DESC LIMIT 20',
+    )
+    .all(conversationId, since) as { started_at: IsoTime; finished_at: IsoTime; outcome: TurnOutcome; trace: string }[];
+  for (const row of rows) {
+    const steps = parseJson<TurnStep[]>(row.trace, []);
+    if (!steps.some((s) => s.kind === 'identified')) continue;
+    const active = activeIn(row.outcome, steps);
+    if (active === null) return null;
+    const resolved = db
+      .prepare("SELECT 1 FROM conversation_events WHERE conversation_id = ? AND type = 'status' AND json_extract(detail, '$.to') = 'resolved' AND at >= ?")
+      .get(conversationId, row.started_at);
+    const othersWrote = db
+      .prepare(
+        `SELECT 1 FROM conversation_messages
+          WHERE conversation_id = ? AND direction = 'out' AND kind IN ('message', 'call_turn') AND author_kind != 'assistant'
+            AND (delivery IS NULL OR delivery NOT IN ('blocked', 'failed'))
+            AND created_at >= ? AND (author_kind != 'system' OR created_at > ?)
+         UNION ALL
+         SELECT 1 FROM workflow_run_steps WHERE conversation_id = ? AND outcome = 'sent' AND at >= ?`,
+      )
+      .get(conversationId, row.started_at, row.finished_at, conversationId, row.started_at);
+    if (resolved !== undefined || othersWrote !== undefined || relinkedAfter(db, conversationId, row.finished_at)) return null;
+    return active;
+  }
+  return null;
+}
+
+/** The conversation's patient changed after `at`: an `identified` event naming another patient than the one before it. */
+function relinkedAfter(db: Db, conversationId: number, at: IsoTime): boolean {
+  const events = db
+    .prepare("SELECT at, json_extract(detail, '$.patient_id') AS patient_id FROM conversation_events WHERE conversation_id = ? AND type = 'identified' ORDER BY id")
+    .all(conversationId) as { at: IsoTime; patient_id: string | null }[];
+  let patient: string | null = null;
+  for (const e of events) {
+    if (e.at > at && e.patient_id !== patient) return true;
+    patient = e.patient_id;
+  }
+  return false;
 }
 
 /** A policy step's placed scenario and via, or null when the step is anything else or placed no scenario. */

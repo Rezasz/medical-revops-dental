@@ -495,6 +495,28 @@ describe('suite runner', () => {
     expect(second?.reply).toMatch(/^You're booked for /);
   });
 
+  it("a replayed follow-up keeps the case's active scenario, as the Playground does (FD-161)", async () => {
+    const r = await rig();
+    // The classifier places the follow-up nowhere: only the scenario the first turn replied in places it.
+    r.t.deps.chatModel = scripted({
+      'What are your hours?': { scenario: 'hours', reply: () => 'We open at 7:30 AM. Which day do you mean?' },
+      'saturday': { scenario: null, reply: () => 'We are closed on Saturdays.' },
+    });
+    const s = suite(r, [{ inputs: ['What are your hours?', 'saturday'], patient_id: patient(r).id }]);
+    const runner = r.runner();
+    const run = runner.start(s.id, OWNER);
+    await runner.idle();
+
+    const [first, second] = listResults(r.db, run.id)[0]?.turns ?? [];
+    expect(detailOf(first!, 'policy')).toMatchObject({ scenario_key: 'hours', via: 'hours' });
+    const [turn1, turn2] = seenFor(r, s.caseIds[0]!);
+    expect(turn1?.active).toBeUndefined();
+    expect(turn2?.active).toMatchObject({ scenario_key: 'hours', via: 'hours' });
+    expect(detailOf(second!, 'classified')).toMatchObject({ scenario_key: null, hint: 'scenario' });
+    expect(detailOf(second!, 'policy')).toEqual({ policy: 'auto', scenario_key: 'hours', via: 'hours' });
+    expect(second?.reply).toBe('We are closed on Saturdays.');
+  });
+
   it('an end hook that throws is logged by class, and the runner stays free', async () => {
     const log = captureLogger();
     const r = await rig({ log });

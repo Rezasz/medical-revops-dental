@@ -195,4 +195,43 @@ describe('playground sessions', () => {
     const bareAt = store([placed(null, 'no_scenario'), find(slots('Tue 8:00 AM')), reply]);
     expect(subjectFor(t.db, id, ['1']).offered).toStrictEqual({ at: bareAt, options: slots('Tue 8:00 AM') });
   });
+
+  it("a Playground session holds its active scenario as a conversation does: the newest turn's, while it replied and neither completed nor handed off (FD-161)", () => {
+    let ms = T0;
+    setClockForTests(() => ms);
+    const made = createSession(t.db, { staffId: null, channel: 'sms', patient_id: null, scenario_key: null }, 0);
+    if (!('session' in made)) throw new Error('expected a session');
+    const id = made.session.id;
+    const placed = (scenario_key: string | null, via: string): TurnStep => ({ at_ms: 0, kind: 'policy', detail: { policy: scenario_key ? 'auto' : 'draft', scenario_key, via } });
+    const action = (name: string, ok: boolean): TurnStep => ({ at_ms: 1, kind: 'action', detail: { name, dry_run: true, args: {}, result: ok ? { ok: true, value: {} } : { ok: false, error: 'invalid', hint: '' }, ms: 1 } });
+    const handoff: TurnStep = { at_ms: 2, kind: 'handoff', detail: { team: 'front_office', priority: 'normal', paused: false, message: null, via: 'no_scenario' } };
+    const reply: TurnStep = { at_ms: 3, kind: 'reply', detail: { text: 'May I have your first name?', source: 'model' } };
+    const store = (steps: TurnStep[], outcome: TurnResult['outcome'] = 'replied'): string => {
+      ms += 60_000;
+      addTurn(t.db, id, { turn_id: 0, outcome, reply: null, steps, tokens_in: null, tokens_out: null, latency_ms: 5 });
+      return new Date(ms).toISOString();
+    };
+    const active = () => subjectFor(t.db, id, ['1']).active;
+
+    expect('active' in subjectFor(t.db, id, ['1'])).toBe(false);
+    const askedAt = store([placed('new_patient_intake', 'new_patient_intake'), reply]);
+    expect(active()).toStrictEqual({ at: askedAt, scenario_key: 'new_patient_intake', via: 'new_patient_intake' });
+    // A failed action ends nothing; a workflow's via is kept.
+    const recallAt = store([placed('recall_reply', 'wf:recall'), action('book_slot', false), reply]);
+    expect(active()).toStrictEqual({ at: recallAt, scenario_key: 'recall_reply', via: 'wf:recall' });
+    // Each of these, as the newest turn, ends it.
+    const ends: [string, TurnStep[], TurnResult['outcome']][] = [
+      ['a booking', [placed('new_patient_intake', 'new_patient_intake'), action('book_slot', true), reply], 'replied'],
+      ['a model hand-off', [placed('new_patient_intake', 'new_patient_intake'), action('hand_off', true), reply], 'replied'],
+      ['a code hand-off', [placed('new_patient_intake', 'new_patient_intake'), reply, handoff], 'replied'],
+      ['a draft', [placed('new_patient_intake', 'new_patient_intake'), reply], 'drafted'],
+      ['no scenario', [placed(null, 'no_scenario'), reply], 'replied'],
+    ];
+    for (const [why, steps, outcome] of ends) {
+      store([placed('new_patient_intake', 'new_patient_intake'), reply]);
+      expect(active(), why).toBeDefined();
+      store(steps, outcome);
+      expect(active(), why).toBeUndefined();
+    }
+  });
 });
