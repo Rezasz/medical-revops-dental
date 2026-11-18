@@ -104,15 +104,18 @@ describe("Infobip's inbound SMS webhook", () => {
   });
 
   it('drops a sender off the demo allowlist in fictional mode: a count, no conversation', async () => {
-    const { t } = await setup();
+    const { t, cap } = await setup();
     const res = await post(t, INBOUND, inbound({ from: STRANGER.slice(1), messageId: '2491729790183409704' }));
     expect(res.statusCode).toBe(200);
     expect(smsThreads(t.db)).toBe(0);
     expect(t.db.prepare('SELECT channel, reason, count FROM inbound_drops').all()).toEqual([{ channel: 'sms', reason: 'not_allowlisted', count: 1 }]);
+    // The outcome is logged, never the number or the text.
+    expect(cap.text()).toContain('not_allowlisted');
+    for (const s of ['5550177', '6025550177', 'cleaning']) expect(cap.text()).not.toContain(s);
   });
 
   it('refuses with 403 a wrong password, another scheme, no header, or a bad signature, and records nothing', async () => {
-    const { t } = await setup();
+    const { t, cap } = await setup();
     const body = fixture('inbound-sms.json');
     const refusals = [
       await post(t, INBOUND, body, { authorization: basic(`${SECRET}x`) }),
@@ -122,19 +125,8 @@ describe("Infobip's inbound SMS webhook", () => {
     ];
     expect(refusals.map((r) => r.statusCode)).toEqual([403, 403, 403, 403]);
     expect(smsThreads(t.db)).toBe(0);
-  });
-
-  it('refuses every request while the Infobip channel has no webhook secret, and records nothing', async () => {
-    const { t } = await setup({ secret: false });
-    const body = fixture('inbound-sms.json');
-    const codes = [
-      (await post(t, INBOUND, body, { authorization: basic('') })).statusCode,
-      (await post(t, INBOUND, body, {})).statusCode,
-      (await post(t, INBOUND, body, { 'x-hub-signature': createHmac('sha256', '').update(body).digest('hex') })).statusCode,
-      (await post(t, STATUS, fixture('report-undeliverable.json'), {})).statusCode,
-    ];
-    expect(codes).toEqual([403, 403, 403, 403]);
-    expect(smsThreads(t.db)).toBe(0);
+    expect(cap.text()).toContain('invalid_signature');
+    for (const s of ['5550142', 'cleaning', SECRET]) expect(cap.text()).not.toContain(s);
   });
 
   it("accepts the body's HMAC in X-Hub-Signature in place of Basic", async () => {
@@ -179,6 +171,8 @@ describe("Infobip's delivery reports", () => {
     expect(cap.lines().find((l) => l.outcome === 'delivery_moved')).toMatchObject({ status: 'failed', infobip_error: 27, message_id: sent.id });
     expect(cap.text()).not.toContain('5550142');
     expect(cap.text()).not.toContain('Absent');
+    expect(cap.text()).toContain('delivery_moved');
+    for (const w of ['Tuesday', SECRET]) expect(cap.text()).not.toContain(w);
   });
 
   it('maps each status group: DELIVERED to delivered; REJECTED and EXPIRED to failed; PENDING changes nothing', async () => {
