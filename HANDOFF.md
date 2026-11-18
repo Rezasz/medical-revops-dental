@@ -1,11 +1,11 @@
 ---
 status: active
 phase: Live demo · LIVE-SIM defect fixes (FD-160 to FD-164)
-next: FD-160 fix 1 and the FD-161/FD-162 reviews, then integration, gate, push, deploy, live re-check
+next: FD-160 re-review 2 and FD-162 re-review, then merge 160 then 162 into integ/fix-live, gate, push, deploy, live re-check
 tests: server 3335 | 3 todo · flows 20 · web 1069 (integ/demo 6974b49, 2026-11-18 06:38)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-18 19:35 +04
+updated: 2026-11-18 20:51 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -23,17 +23,43 @@ file's history: `docs/handoff-archive.md`.
 Prima's live app. Push to `origin` and deploy only on the user's go.**
 
 ## Current state
-- **In flight (2026-11-18 19:35):** from main `814793c`, rules `.agents/FIX-LIVE/common.md` (never `git stash`), each
-  in `.claude/worktrees/fd-N` on `task/fd-N`: the FD-160 re-review after fix 1 (`.agents/FD-160/rereview.md`; the key
-  question is whether the demo's move step runs as a verified writer), FD-161 fix 1 (resumed implementer,
-  `.agents/FD-161/fix-1-brief.md`), the FD-162 review (`.agents/FD-162/review.md`). Committed: FD-160 `f5927ed`,
-  `883a9b4`, `7329647`; FD-161 `c454a41`; FD-162 `b9b8efb`; FD-164 `0402ab8` (done). FD-163 is done with no code
-  (live mock webhook secrets restored). Next: 1. on each report, save it with `$SP/save-report.py`; fix rounds as
-  needed; 2. a scoped re-review of FD-161 fix 1; 3. merge 160, 161, 162 and 164 into `integ/fix-live` (expect
-  conflicts in `engine.ts` and `complete.ts`; other branches' scripted outbound answers need `claims_action: false`);
-  4. full gate under the lock; 5. push origin (list the files), deploy, check the bundle; 6. re-run LIVE-SIM's failed
-  steps live, Play the night included. If the session restarted, the agents above are dead: keep finished reports,
-  judge partial diffs, re-dispatch.
+- **In flight (2026-11-18 20:51), RESUME HERE.** The user's "fix them" (LIVE-SIM D1-D5). Rules for every agent:
+  `.agents/FIX-LIVE/common.md` (never `git stash`, never `cd` into a worktree). Each task is in
+  `.claude/worktrees/fd-N` on `task/fd-N`, branched from main `814793c`, committed and clean.
+  - **Running at write time** (dead if the session restarted; re-dispatch from their briefs):
+    - FD-160 re-review 2 (gp · opus · high), brief `.agents/FD-160/rereview-2-brief.md`, writes
+      `.agents/FD-160/rereview-2.md`. Scope `7329647..422b6bc` (R2 day matching).
+    - FD-162 re-review (gp · opus · high), brief `.agents/FD-162/rereview-brief.md`, writes
+      `.agents/FD-162/rereview.md`. Scope `b9b8efb..9d6657f`. First question: does a first-contact turn (greeting +
+      offer = two out messages) leave nothing on offer, so the demo's "2nd one pls" books nothing?
+  - **Branch state:** FD-160 `422b6bc` (in re-review 2); FD-161 `3f6c91b` (DONE, approved); FD-162 `9d6657f` (in
+    re-review); FD-164 `0402ab8` (DONE); FD-163 done, no code (live mock webhook secrets restored 18:20 via
+    `$SP/fix-mock-secrets.py`). `integ/fix-live` (worktree `.claude/worktrees/integ-fix-live`) = main + FD-164 +
+    FD-161, quick check green (typecheck; assistant/playground/suites 420 passed,
+    `.agents/FIX-LIVE/integ-quick.log`).
+  - **Next steps, in order:**
+    1. If `rereview-2.md` / `rereview.md` exist, read their verdicts; if not, re-dispatch the re-review(s) from the
+      brief(s). CHANGES REQUIRED → write `fix-N-brief.md` with rulings and dispatch a fresh gp · opus · high
+      implementer on that branch (the original implementers are gone after a restart), then a scoped re-review.
+    2. Merge into `integ/fix-live`: `task/fd-160` first, then `task/fd-162`. Expect conflicts in `engine.ts`,
+      `complete.ts`, `engine.test.ts`. Then convert FD-160's test "after a booking completed this turn, the same
+      replies go out…" to offer first, then pick (FD-162 forbids same-turn find-and-book; review I1). Scripted
+      outbound answers on other branches need `claims_action: false`.
+    3. Full gate under the lock: `flock -w 2700 .agents/gate.lock -c 'pnpm -r typecheck && pnpm -r build && pnpm -r
+      test'` in the integration worktree (log to `.agents/FIX-LIVE/integ-gate.log`). Known flakes: boot test under
+      load; `mocks/voice/scripts.test.ts` "1987".
+    4. Fast-forward main to `integ/fix-live`, update README/HANDOFF, commit; push origin only when the user asks
+      (they have asked "update github" after each process; /ug pushes), listing the files first.
+    5. Deploy: `python3 -I $SP/dokploy/deploy.py .env.deploy D_Qt0RgmOOZFXeO5Vs66f`, then `wait-deploy.py … 1500`;
+      check `/api/health` and the bundle.
+    6. Live re-check as Sim Tester (`.env.sim-admin`), re-running LIVE-SIM's failed steps
+      (`.agents/LIVE-SIM/report.md`): D1 the Tara sequence; D3 Noor's name+DOB; D2 Eusebio's "move my dec 8 appt"
+      then "2nd one pls"; D5 a Spanish first text; D4 Reset then Play the night (expect replies > 0). Then report to
+      the user.
+  - **Open for the user:** the demo time (asked, unanswered); Infobip top-up then real SMS setup; the Play-the-night
+    "replies never arrived" message (behaviour change, needs OK). `$SP` =
+    `/tmp/claude-1000/-home-coder-projects-medical-revops-dental/622d821f-3e10-433e-a5b8-d334c729eea5/scratchpad`
+    (lost on reboot; deploy scripts there; if missing, rewrite from the Dokploy API).
 - Every task of the plan is merged; FD-89, the final whole-branch security review, was last (`52ecc0f`, approved with
   no blocker open, full gate 113). M7 is finished. Main is pushed to `origin` through FD-89's squash and this file's
   fold (2026-11-14, on the user's "Allow and then push").
@@ -132,6 +158,9 @@ holds its review history and gate).
   (`.agents/consultant/consult-10.md`).
 
 ## Follow-ups
+- Flaky test: `server/src/mocks/voice/scripts.test.ts` "the log must not contain \"1987\"" matches a bare 1987
+  anywhere in the log (an id or timestamp can carry it); seen once in FD-161's full run, passed 3/3 alone. Match the
+  fictional date of birth in context instead.
 - FD-161: in the Playground a new number's dry `register_new_patient` doesn't carry its identity to later turns, so a
   pick there can't book in code; the real path books.
 - FD-163: a stored mock webhook secret that drifts from the env makes Play the night silently get 0 replies. Proposed
@@ -354,7 +383,7 @@ The open ones. Closed items are in `docs/handoff-archive.md`, whose "Open in thi
 | FD-158 | The Help Centre guide merged into the in-app help | done | 2026-11-18 03:47 | |
 | FD-159 | A search that found no time answers and hands off instead of failing the turn (side session) | done | 2026-11-18 05:39 | 2026-11-18 05:39 |
 | FD-160 | D1: false booking claims pass the guard | review | 2026-11-18 17:36 | |
-| FD-161 | D3: a follow-up drops out of its scenario | fix | 2026-11-18 17:36 | |
+| FD-161 | D3: a follow-up drops out of its scenario | done | 2026-11-18 17:36 | |
 | FD-162 | D2: reschedule to an unoffered time | review | 2026-11-18 17:36 | |
 | FD-163 | D4: no fictional replies in Play the night on live | done | 2026-11-18 17:36 | |
 | FD-164 | D5: Spanish texters get the English intro | done | 2026-11-18 17:36 | |
@@ -425,3 +454,39 @@ follows it. The Tasks table and the decisions log carry over; closed material is
   (`CLAIMS`) always; Spanish soft verbs need a visit or a time within 160 chars. Open demo question: the visit list
   goes only to a verified writer, so the move step must run as one. Scoped re-review dispatched (gp · opus · high,
   `.agents/FD-160/rereview-brief.md`).
+- 2026-11-18 19:46 · FD-162 review: CHANGES REQUIRED (`.agents/FD-162/review.md`; plants 2/3, P2 survived). B1:
+  `shownOptions` matches a bare clock time and `seenOffer` pairs the newest offer with the newest delivered message
+  even when that message isn't its reply, so rule 6 can book an unread time (reproduced). Rulings (fix 1,
+  `.agents/FD-162/fix-1-brief.md`, resumed implementer): an offer counts only if the newest delivered message is that
+  offer's own reply; a time-only match needs no overlap and the option's day in the same sentence. I1: FD-160's
+  same-turn booking test conflicts with FD-162's rule; the orchestrator merges FD-160 first and converts that test at
+  integration.
+- 2026-11-18 19:53 · FD-161 fix 1 done (`9cd2b2e`, 3 files +172/−15; full server 3347 green on re-run): the hold ends
+  on any outbound no assistant turn sent and on a sent workflow step; it holds only when the classifier names no
+  scenario or the held one; scope test (red under P3); a re-link ends it; one `COMPLETING` list. My brief wrongly had
+  the implementer run P3; the re-review re-runs the plants. Scoped re-review dispatched (gp · opus · high,
+  `.agents/FD-161/rereview-brief.md`).
+- 2026-11-18 19:57 · FD-160 re-review: CHANGES REQUIRED, test only (`.agents/FD-160/rereview.md`; plants 2, P2 caught
+  only by its probe). Code correct; the demo's move step sends on both paths (real SMS from a known number,
+  Playground as a patient). Fix 2 (`.agents/FD-160/fix-2-brief.md`, resumed implementer): commit probes 1-4 (B1'
+  shared-number scoping); ruling R2: a reminder line defers to the classifier only when the day or date it names is a
+  listed visit's, otherwise it blocks.
+- 2026-11-18 20:16 · FD-161 re-review: CHANGES REQUIRED, test only (`.agents/FD-161/rereview.md`; plants 4/5, P4
+  "drop the after-the-held-turn bound" survived). Fix 2 (resumed implementer): add the review's ready test "a staff
+  reply or workflow message sent before the held turn keeps the hold" as written, and rename the three-case test. The
+  orchestrator checks the test matches and runs it; the reviewer already watched it fail under P4 on each leg.
+- 2026-11-18 20:20 · FD-161 closed (`3f6c91b` adds the re-review's ready test, 37/37 lines verbatim, checked by the
+  orchestrator; assistant 354 green). Integration branch `integ/fix-live` started in
+  `.claude/worktrees/integ-fix-live` from main: FD-164 and FD-161 merged; FD-160 (after fix 2) merges next, then
+  FD-162 (after fix 1) with FD-160's same-turn booking test converted.
+- 2026-11-18 20:32 · FD-162 fix 1 done (`9d6657f`; full server 3349 green): `seenOffer` counts an offer only when the
+  newest delivered message is one its own turn sent (`lastOfferSent`, by gate step ids; unsaved subjects tie by
+  time); `shownOptions` needs the full label, or a bare time with no overlap and its day in the same sentence.
+  FD-135's "newest message whoever wrote it" test rewritten: a staff message after the offer leaves nothing on offer.
+  My brief again had the implementer run P2 (caught). Open demo risk: a first-contact turn sends the greeting and the
+  offer as two messages; the time tie may leave nothing on offer. Scoped re-review dispatched (gp · opus · high,
+  `.agents/FD-162/rereview-brief.md`), demo steps first.
+- 2026-11-18 20:42 · FD-160 fix 2 done (`422b6bc`; full server 3357 green): probes 1-4 committed (B1′ shared-number
+  scoping); R2: `claimsCompletion(reply, { books })`, a reminder line defers only when every day its sentence names
+  fits one listed visit (weekday, month-day, weekday number, today/tomorrow/mañana; clock times ignored). Scoped
+  re-review 2 dispatched (gp · opus · high, `.agents/FD-160/rereview-2-brief.md`).
