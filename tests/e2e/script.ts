@@ -4,8 +4,9 @@
 //   request's scenario list; one that lists no scenario (the classifier behind a code card, FD-109) gets no flags;
 // - an outbound check (the reply checker's system prompt) gets no flags;
 // - a tool-loop request is answered from the case's step for the latest patient message: the step's actions in order,
-//   each one the first whose result is not yet in the request, with arguments taken from the results already there;
-//   then the step's reply.
+//   each one the first whose result is not yet in the request, with arguments taken from the results already there and
+//   the times the system prompt lists as on offer (FD-162's section, which a later turn books from); then the step's
+//   reply.
 // Every request is recorded by its shape (its kind, the tools it offers and the last message's role), never its text.
 // A request the case does not expect is recorded as a failure with that shape and answered with a thrown error, which
 // the engine turns into its failure path; each case asserts the failures are empty, so the case fails with the shape.
@@ -15,15 +16,18 @@
 //   offers it, and leaves anything else unplaced, so FD-44's turn hint names the workflow's scenario for a reply to a
 //   workflow's text; its language is Spanish when the message is. A pick is placed because the classifier sees only
 //   the new messages: the VA patient wrote first and no workflow texted them, so no hint places their pick;
-// - a tool-loop turn searches prophy times, offers the first two, and books the first offered one when the patient
-//   picks it (the engine books a pick in code first, FD-30 rule 6). Several patients can pick in one step and their
-//   turns run at once, so the code's pick can lose its chair: the script then searches again and books its own lane's
-//   time (each conversation a lane, in the order the script first sees it), moving one lane on per lost chair;
+// - a tool-loop turn searches prophy times and offers every time found, in the code's order (an ordinal books only when
+//   the reply lists all the times, FD-135); the patient's pick of the first is booked by the engine in code (FD-30
+//   rule 6), never by the script. Several patients can pick in one step and their turns run at once, so the code's
+//   pick can lose its chair. FD-162 books only a time the patient read, so the script then searches again and offers
+//   anew, its own lane's time first (each conversation a lane, in the order the script first sees it, moving one on
+//   per chair that lane lost); the night's patient picks again;
 // - a money question never reaches it: FD-27's money card answers in code, and asks the classifier for flags only;
 // - ⌘K: an intent's one phrasing call (FD-59) gets a sentence that cites only ids the tool's data holds and states no
 //   count; any other ⌘K request (the free tool loop) is unexpected.
 
 import { ASK_INTENT_NOTE, ASK_SYSTEM_PROMPT } from '../../server/src/ask/prompt.js';
+import { OFFERED_HEAD } from '../../server/src/assistant/prompt.js';
 import type { ChatMessage, ChatModel, ChatRequest, ChatResponse, ToolCall } from '../../server/src/contracts.js';
 
 export type RequestKind = 'classify' | 'check' | 'loop' | 'ask';
@@ -38,9 +42,15 @@ export interface RequestShape {
 /** The parsed value of each tool result in the request since the latest patient message, by action name. */
 export type Results = Readonly<Record<string, unknown>>;
 
+/** A time the practice's last message offered, as the system prompt lists it (FD-162's "Times on offer"). */
+export interface OnOffer {
+  slot_id: string;
+  label: string;
+}
+
 export interface ScriptAction {
   name: string;
-  args(results: Results): unknown;
+  args(results: Results, onOffer: readonly OnOffer[]): unknown;
 }
 
 /**
@@ -80,6 +90,16 @@ function kindOf(req: ChatRequest): RequestKind {
   if (system.startsWith(CHECKER_START)) return 'check';
   if (system.startsWith(ASK_SYSTEM_PROMPT)) return 'ask';
   return 'loop';
+}
+
+/** The times the request's system prompt lists as on offer, in its order; none when it has no such section. */
+function timesOnOffer(req: ChatRequest): OnOffer[] {
+  const first = req.messages[0];
+  const system = first?.role === 'system' ? first.content : '';
+  const at = system.indexOf(OFFERED_HEAD);
+  if (at < 0) return [];
+  const section = system.slice(at + OFFERED_HEAD.length).split('\n## ')[0] ?? '';
+  return [...section.matchAll(/^- (.+): slot_id (\S+)$/gmu)].map((m) => ({ label: m[1] as string, slot_id: m[2] as string }));
 }
 
 const shapeOf = (req: ChatRequest): RequestShape => ({
@@ -140,7 +160,7 @@ export function scriptedModel(c: ScriptCase): ScriptedModel {
     const next = (step.actions ?? []).find((a) => !done.some((d) => d.name === a.name));
     if (next) {
       if (!shape.tools.includes(next.name)) return fail(`${next.name} is not offered`, shape);
-      const args = next.args(results);
+      const args = next.args(results, timesOnOffer(req));
       calls.push({ name: next.name, args });
       const call: ToolCall = { id: `call_${(callSeq += 1)}`, name: next.name, arguments: JSON.stringify(args) };
       return { content: null, tool_calls: [call] };
@@ -185,8 +205,6 @@ const SPANISH = /[¿¡áéíóúñ]/i;
 const ABOUT_A_CLEANING = /\bcleaning\b/i;
 /** A pick of the first time offered, as the night's patients write it in either language. */
 const PICKS_FIRST = /\bfirst one\b|\bla primera\b/i;
-/** A tool loop's turns may book once a round; past this many lost chairs the turn is unexpected. */
-const MAX_LOST_CHAIRS = 3;
 
 /** Every value under a key named `key` anywhere in a tool's data, in document order. */
 function valuesOf(data: unknown, key: string): unknown[] {
@@ -227,6 +245,8 @@ export function demo2Model(): ScriptedModel {
     if (!lanes.has(key)) lanes.set(key, lanes.size);
     return lanes.get(key) as number;
   };
+  /** The chairs each lane's picks lost, over all its turns. */
+  const lostBy = new Map<number, number>();
 
   function classify(req: ChatRequest, shape: RequestShape): ChatResponse {
     const system = req.messages[0]?.content ?? '';
@@ -246,7 +266,7 @@ export function demo2Model(): ScriptedModel {
     const { text, done } = sinceLatestPatient(req);
     if (text === null) return fail('a tool loop with no patient message', shape);
     const es = SPANISH.test(text);
-    // A booking can lose its chair to another patient's in the same step: the turn searches again. Nothing else may fail.
+    // The code's booking of a pick can lose its chair to another patient's in the same step. Nothing else may fail.
     const broken = done.find((d) => !d.result.ok && d.name !== 'book_slot');
     if (broken) return fail(`${broken.name} answered ${broken.result.error ?? 'not ok'}`, shape);
     const booked = done.find((d) => d.name === 'book_slot' && d.result.ok);
@@ -254,8 +274,9 @@ export function demo2Model(): ScriptedModel {
       const label = (booked.result.value as { booked?: { label?: string } } | undefined)?.booked?.label ?? '';
       return say(es ? `Listo, su cita es ${label}.` : `You're booked for ${label}.`);
     }
+    // The engine books a pick once a turn (FD-162): a second booking in a turn is unexpected.
     const lost = done.filter((d) => d.name === 'book_slot' && !d.result.ok).length;
-    if (lost > MAX_LOST_CHAIRS) return fail('a booking that lost its chair too often', shape);
+    if (lost > 1) return fail('a turn that booked twice', shape);
     const last = done.at(-1);
     if (!last || last.name === 'book_slot') {
       if (!shape.tools.includes('find_slots')) return fail('find_slots is not offered', shape);
@@ -263,16 +284,19 @@ export function demo2Model(): ScriptedModel {
     }
     if (last.name !== 'find_slots') return fail(`an unexpected ${last.name}`, shape);
     const options = (last.result.value as { options?: { slot_id: string; label: string }[] } | undefined)?.options ?? [];
-    const [a, b] = options;
-    if (!a) return fail('find_slots offered nothing', shape);
-    if (PICKS_FIRST.test(text)) {
-      if (!shape.tools.includes('book_slot')) return fail('book_slot is not offered', shape);
-      // Here only after the code's pick of the first time lost its chair: the lane's time of a fresh search.
-      const pick = options[(laneOf(req) + lost) % options.length] ?? a;
-      return call('book_slot', { slot_id: pick.slot_id });
+    if (options.length === 0) return fail('find_slots offered nothing', shape);
+    // A pick the engine did not try to book in code is unexpected: every pick here is of a time the patient read.
+    if (PICKS_FIRST.test(text) && lost === 0) return fail('a pick the engine did not book in code', shape);
+    let from = 0;
+    if (lost > 0) {
+      const lane = laneOf(req);
+      lostBy.set(lane, (lostBy.get(lane) ?? 0) + 1);
+      from = (lane + (lostBy.get(lane) as number)) % options.length;
     }
-    const two = b ? (es ? `${a.label} o ${b.label}` : `${a.label} or ${b.label}`) : a.label;
-    return say(es ? `Con gusto. Tengo ${two}. ¿Cuál le sirve?` : `Happy to help. I have ${two}. Which works for you?`);
+    const labels = [...options.slice(from), ...options.slice(0, from)].map((o) => o.label);
+    const list = labels.length > 1 ? `${labels.slice(0, -1).join(', ')} ${es ? 'o' : 'or'} ${labels.at(-1) as string}` : (labels[0] as string);
+    if (lost > 0) return say(es ? `Esto es lo que hay ahora: tengo ${list}. ¿Cuál le sirve?` : `Here is what is open now: I have ${list}. Which works for you?`);
+    return say(es ? `Con gusto. Tengo ${list}. ¿Cuál le sirve?` : `Happy to help. I have ${list}. Which works for you?`);
   }
 
   function askAnswer(req: ChatRequest, shape: RequestShape): ChatResponse {
