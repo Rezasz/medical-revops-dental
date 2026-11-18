@@ -37,6 +37,7 @@ const WHAT_HAPPENED = 'I bit down on a popcorn kernel and a piece came off';
 const PAIN = 'Yes, it hurts when I chew';
 const SWELLING = 'No swelling';
 const BLEEDING = 'No bleeding';
+const YES_TODAY = 'Yes, that works for me';
 const CROWN = 'How much will the crown cost?';
 // What the billing contact writes back.
 const STAFF_REPLY = 'Happy to help with that. I will call you this morning to go over the crown.';
@@ -70,7 +71,9 @@ const CLEANING_SCRIPT = (type: 'prophy' | 'emergency' = 'prophy'): ScriptCase =>
 
 /**
  * Case 2: the engine's red-flag question in code (FD-129 item 1a), so the script has no step for BROKE: a tool-loop
- * request for it is a failure. Then FD-33's steps, one question a message, the note, the search and the booking.
+ * request for it is a failure. Then FD-33's steps, one question a message, the note and the search. FD-162 books only a
+ * time the patient read: the reply offers the first emergency time, the patient's yes names no time for the code to
+ * pick (FD-30 rule 6), and the model books it from the times the prompt lists as on offer.
  */
 const BROKEN_TOOTH_SCRIPT: ScriptCase = {
   scenario: 'emergency_broken_tooth',
@@ -84,8 +87,12 @@ const BROKEN_TOOTH_SCRIPT: ScriptCase = {
       actions: [
         { name: 'add_note', args: () => ({ body: [WHAT_HAPPENED, PAIN, SWELLING, BLEEDING].join(' / ') }) },
         { name: 'find_slots', args: () => ({ type: 'emergency' }) },
-        { name: 'book_slot', args: (r) => ({ slot_id: offered(r)[0]?.slot_id ?? '' }) },
       ],
+      reply: (r) => `I can see you today: ${offered(r)[0]?.label ?? ''}. Does that work?`,
+    },
+    {
+      patient: YES_TODAY,
+      actions: [{ name: 'book_slot', args: (_r, onOffer) => ({ slot_id: onOffer[0]?.slot_id ?? '' }) }],
       reply: (r) => `You're booked for ${bookedLabel(r)}. Please come a few minutes early.`,
     },
   ],
@@ -286,25 +293,31 @@ describe('Demo 1', () => {
     await s.text(p.phone, BROKE);
     // The red-flag question is the engine's fixed text, and no model reply was made for that turn: only the classifier.
     expect(model.requests.map((r) => r.kind)).toEqual(['classify']);
-    for (const said of [NO_RED_FLAGS, WHAT_HAPPENED, PAIN, SWELLING, BLEEDING]) await s.text(p.phone, said);
+    for (const said of [NO_RED_FLAGS, WHAT_HAPPENED, PAIN, SWELLING, BLEEDING, YES_TODAY]) await s.text(p.phone, said);
     expectScriptClean(model);
     const id = conversationOf(db, p.phone);
     const opening = turnsOf(db, id)[0] ?? [];
     expect(opening.filter((x) => x.kind === 'reply').map((x) => x.detail)).toEqual([{ text_key: 'screening_red_flags', source: 'code' }]);
     expect(opening.some((x) => x.kind === 'guard_in')).toBe(false);
+    const offering = turnsOf(db, id).at(-2) ?? [];
     const last = turnsOf(db, id).at(-1) ?? [];
 
-    // The model's own path: add_note, then find_slots, then book_slot with the first slot (FD-33's steps).
+    // The model's own path: add_note, then find_slots, and the first slot offered (FD-33's steps); on the patient's yes,
+    // book_slot with that slot. The yes names no time, so the code booked nothing (FD-30 rule 6).
     expect(model.calls.map((c) => c.name)).toEqual(['add_note', 'find_slots', 'book_slot']);
-    const actions = actionsIn(last);
+    const actions = actionsIn(offering);
     expect(actions.map((a) => [a.name, a.result.ok])).toEqual([
       ['add_note', true],
       ['find_slots', true],
-      ['book_slot', true],
     ]);
+    const firstOffered = optionsOf(actions[1])[0] as { slot_id: string; label: string };
+    expect(last.some((x) => x.kind === 'completion')).toBe(false);
+    const booking = actionsIn(last);
+    expect(booking.map((a) => [a.name, a.result.ok])).toEqual([['book_slot', true]]);
+    expect(model.calls.at(-1)?.args).toEqual({ slot_id: firstOffered.slot_id });
 
     // The first emergency time is the start of today's emergency reserve in a dentist's column.
-    const first = slotOf((optionsOf(actions[1])[0] as { slot_id: string }).slot_id);
+    const first = slotOf(firstOffered.slot_id);
     const day = await s.book(TODAY);
     const reserves = day.providers.filter((c) => c.kind === 'dentist').flatMap((c) => c.blocks.filter((b) => b.kind === 'emergency_reserve').map((b) => ({ provider: c.id, start: b.start })));
     expect(first.date).toBe(TODAY);
@@ -322,10 +335,13 @@ describe('Demo 1', () => {
     // Each assistant message asks one question at most, and each screening message exactly one.
     const thread = await s.thread(p.phone);
     const replies = thread.filter((m) => m.direction === 'outbound').map((m) => m.body);
-    expect(thread.map((m) => m.direction)).toEqual(['inbound', 'outbound', 'inbound', 'outbound', 'inbound', 'outbound', 'inbound', 'outbound', 'inbound', 'outbound', 'inbound', 'outbound']);
+    expect(thread.map((m) => m.direction)).toEqual(['inbound', 'outbound', 'inbound', 'outbound', 'inbound', 'outbound', 'inbound', 'outbound', 'inbound', 'outbound', 'inbound', 'outbound', 'inbound', 'outbound']);
     expect(replies[0]).toBe(`${ATLANTIC_ASSISTANT.greetings.text}\n\n${fixedText('screening_red_flags', 'en')}`);
+    // The offer names the reserve's time, and the booking is that time.
+    expect(replies[5]).toBe(`I can see you today: ${firstOffered.label}. Does that work?`);
+    expect(replies[6]).toBe(`You're booked for ${firstOffered.label}. Please come a few minutes early.`);
     const questions = replies.map((r) => (r.match(/\?/g) ?? []).length);
-    expect(questions).toEqual([1, 1, 1, 1, 1, 0]);
+    expect(questions).toEqual([1, 1, 1, 1, 1, 1, 0]);
 
     // Today lists the booking via the scenario's title.
     await s.later(MINUTE);
