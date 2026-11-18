@@ -31,6 +31,8 @@ function stub(phone: boolean): void {
                 ? { history: { state: 'none', seed: null, days: null, from: null, to: null, done_through: null, counts: {}, generated_at: null, error_class: null }, available: { ok: true } }
                 : path === '/api/demo/reset'
                   ? { reset: { state: 'none', step: null, history: false, started_at: null, finished_at: null, cleared: null, error_code: null } }
+            : path === '/api/gate'
+              ? { outreach_paused: false, batch_caps: {}, allowlist: [] }
             : path === '/api/survey/settings'
               ? { settings: { enabled: false, delay_minutes: 240 }, preview: { en: 'en', es: 'es' }, answered_30d: 0 }
               : { enabled: false };
@@ -73,12 +75,16 @@ describe('the Settings route', () => {
       </SessionProvider>,
     );
     await screen.findByRole('button', { name: 'Reset demo' });
+    await screen.findByLabelText('Add numbers');
     const order = Array.from(desk.container.querySelector('.stack')!.children).map((el) => el.textContent ?? '');
     const at = (needle: string): number => order.findIndex((t) => t.includes(needle));
     expect(at('Satisfaction survey')).toBeGreaterThanOrEqual(0);
     expect(at('Demo data')).toBe(at('Satisfaction survey') + 1);
     expect(at('Reset the demo')).toBe(at('Demo data') + 1);
-    expect(at('Sign out')).toBe(at('Reset the demo') + 1);
+    // The demo phone numbers sit beside it: their label, their card, then Sign out
+    expect(at('Demo phone numbers')).toBe(at('Reset the demo') + 1);
+    expect(at('In demo mode the app texts')).toBe(at('Demo phone numbers') + 1);
+    expect(at('Sign out')).toBe(at('In demo mode the app texts') + 1);
     cleanup();
 
     stub(true);
@@ -88,6 +94,7 @@ describe('the Settings route', () => {
       </SessionProvider>,
     );
     await screen.findByRole('button', { name: 'Reset demo' });
+    await screen.findByLabelText('Add numbers');
     expect(phone.container.querySelector('.pset')).not.toBeNull();
   });
 });
