@@ -46,6 +46,21 @@ describe('parseBatch', () => {
     ]);
   });
 
+  it('lets a label hold a comma: only the first comma after a number is a separator, a later one stays in the label', () => {
+    const { numbers, bad } = parseBatch('602 555 0123 Sam, Jr\n(602) 555-0124, Lee, Dr. Ann\n602 555 0125\tKim, the 2nd, third floor');
+    expect(bad).toEqual([]);
+    expect(numbers.map((n) => [n.key, n.label])).toEqual([
+      ['+16025550123', 'Sam, Jr'],
+      ['+16025550124', 'Lee, Dr. Ann'],
+      ['+16025550125', 'Kim, the 2nd, third floor'],
+    ]);
+    // A comma before another number still separates a one-line list
+    expect(parseBatch('602 555 0101 Sam, Jr, 602 555 0102 Lee').numbers.map((n) => [n.key, n.label])).toEqual([
+      ['+16025550101', 'Sam, Jr'],
+      ['+16025550102', 'Lee'],
+    ]);
+  });
+
   it('cuts a long label to the 60 characters the server allows', () => {
     expect(parseBatch(`6025550123 ${'x'.repeat(90)}`).numbers[0]!.label).toHaveLength(60);
   });

@@ -139,7 +139,7 @@ export function DemoNumbersCard() {
           disabled={adding}
           autoComplete="off"
           placeholder={'+1 602 555 0123 Sam\n(602) 555-0124'}
-          hint="One number, or a pasted list: one per line or separated by commas. A name after a number is its label. US numbers need no +1."
+          hint="One number, or a pasted list: one per line, or a comma between numbers. A name after a number is its label. US numbers need no +1."
         />
         <div>
           <Button variant="gold" className="demo-numbers__add" busy={adding} disabled={text.trim() === ''} onClick={() => void add()}>

@@ -50,11 +50,12 @@ export function shown(raw: string): string {
 export function parseBatch(text: string): ParsedBatch {
   const out: ParsedBatch = { numbers: [], duplicates: 0, bad: [], badRaw: [] };
   const seen = new Set<string>();
-  for (const part of text.split(/[\n,;]+/)) {
+  // A comma ends a piece only when another number starts after it; any other comma belongs to the label before it
+  for (const part of text.split(/[\n;]+|,(?=\s*\+?\(?\d[\d\s().-]{5,}\d)/)) {
     const raw = part.trim();
-    if (!raw) continue;
+    if (!/[^\s,;]/.test(raw)) continue;
     // The number is the leading run of digits and separators; whatever follows is the label
-    const m = /^(\+?[(\d](?:[\d\s().-]*\d)?)(?:[\s:;-]+(.*))?$/.exec(raw);
+    const m = /^(\+?[(\d](?:[\d\s().-]*\d)?)(?:[\s:,;-]+(.*))?$/.exec(raw);
     if (!m) {
       out.bad.push(shown(raw));
       out.badRaw.push(raw);
