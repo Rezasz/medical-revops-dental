@@ -5,7 +5,7 @@ next: FD-160 fix 1 and the FD-161/FD-162 reviews, then integration, gate, push, 
 tests: server 3335 | 3 todo · flows 20 · web 1069 (integ/demo 6974b49, 2026-11-18 06:38)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-18 19:08 +04
+updated: 2026-11-18 19:35 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -23,16 +23,17 @@ file's history: `docs/handoff-archive.md`.
 Prima's live app. Push to `origin` and deploy only on the user's go.**
 
 ## Current state
-- **In flight (2026-11-18 19:08):** from main `814793c`, rules `.agents/FIX-LIVE/common.md` (never `git stash`), each
-  in `.claude/worktrees/fd-N` on `task/fd-N`: FD-160 fix 1 (the resumed implementer; visit-aware claim check,
-  `.agents/FD-160/fix-1-brief.md`), the FD-161 review (`.agents/FD-161/review.md`), the FD-162 review
-  (`.agents/FD-162/review.md`). Committed: FD-160 `f5927ed`, `883a9b4`; FD-161 `c454a41`; FD-162 `b9b8efb`; FD-164
-  `0402ab8` (done). FD-163 is done with no code (live mock webhook secrets restored). Next: 1. on each report, save
-  it with `$SP/save-report.py`; fix rounds as needed; 2. a scoped re-review of FD-160 fix 1; 3. merge 160, 161, 162
-  and 164 into `integ/fix-live` (expect conflicts in `engine.ts` and `complete.ts`; other branches' scripted outbound
-  answers need `claims_action: false`); 4. full gate under the lock; 5. push origin (list the files), deploy, check
-  the bundle; 6. re-run LIVE-SIM's failed steps live, Play the night included. If the session restarted, the agents
-  above are dead: keep finished reports, judge partial diffs, re-dispatch.
+- **In flight (2026-11-18 19:35):** from main `814793c`, rules `.agents/FIX-LIVE/common.md` (never `git stash`), each
+  in `.claude/worktrees/fd-N` on `task/fd-N`: the FD-160 re-review after fix 1 (`.agents/FD-160/rereview.md`; the key
+  question is whether the demo's move step runs as a verified writer), FD-161 fix 1 (resumed implementer,
+  `.agents/FD-161/fix-1-brief.md`), the FD-162 review (`.agents/FD-162/review.md`). Committed: FD-160 `f5927ed`,
+  `883a9b4`, `7329647`; FD-161 `c454a41`; FD-162 `b9b8efb`; FD-164 `0402ab8` (done). FD-163 is done with no code
+  (live mock webhook secrets restored). Next: 1. on each report, save it with `$SP/save-report.py`; fix rounds as
+  needed; 2. a scoped re-review of FD-161 fix 1; 3. merge 160, 161, 162 and 164 into `integ/fix-live` (expect
+  conflicts in `engine.ts` and `complete.ts`; other branches' scripted outbound answers need `claims_action: false`);
+  4. full gate under the lock; 5. push origin (list the files), deploy, check the bundle; 6. re-run LIVE-SIM's failed
+  steps live, Play the night included. If the session restarted, the agents above are dead: keep finished reports,
+  judge partial diffs, re-dispatch.
 - Every task of the plan is merged; FD-89, the final whole-branch security review, was last (`52ecc0f`, approved with
   no blocker open, full gate 113). M7 is finished. Main is pushed to `origin` through FD-89's squash and this file's
   fold (2026-11-14, on the user's "Allow and then push").
@@ -352,14 +353,14 @@ The open ones. Closed items are in `docs/handoff-archive.md`, whose "Open in thi
 | FD-157 | Demo blockers: workflows dead after Reset demo; the claim guard after registration | fix | 2026-11-18 03:15 | |
 | FD-158 | The Help Centre guide merged into the in-app help | done | 2026-11-18 03:47 | |
 | FD-159 | A search that found no time answers and hands off instead of failing the turn (side session) | done | 2026-11-18 05:39 | 2026-11-18 05:39 |
-| FD-160 | D1: false booking claims pass the guard | fix | 2026-11-18 17:36 | |
-| FD-161 | D3: a follow-up drops out of its scenario | review | 2026-11-18 17:36 | |
+| FD-160 | D1: false booking claims pass the guard | review | 2026-11-18 17:36 | |
+| FD-161 | D3: a follow-up drops out of its scenario | fix | 2026-11-18 17:36 | |
 | FD-162 | D2: reschedule to an unoffered time | review | 2026-11-18 17:36 | |
 | FD-163 | D4: no fictional replies in Play the night on live | done | 2026-11-18 17:36 | |
 | FD-164 | D5: Spanish texters get the English intro | done | 2026-11-18 17:36 | |
 
 ## Last commit
-`6aec0e0` docs: update readme and handoff (code at `6974b49`; live runs `4fc3bf2`, same code). This docs commit
+`49c7871` docs: update readme and handoff (code at `6974b49`; live runs `4fc3bf2`, same code). This docs commit
 follows it. The Tasks table and the decisions log carry over; closed material is in `docs/handoff-archive.md`.
 
 ## Decisions
@@ -413,3 +414,14 @@ follows it. The Tasks table and the decisions log carry over; closed material is
   the three behaviour changes (no same-turn find-and-book, a recall "yes" offers times first, an unlisted time never
   books) are the rule's intent and stay; the user is told. Leftover stash (FD-161's, equal to `c454a41`) dropped.
   Review dispatched (gp · opus · high, `.agents/FD-162/review-brief.md`).
+- 2026-11-18 19:09 · FD-161 review: CHANGES REQUIRED (`.agents/FD-161/review.md`; plants 2/3, the scope plant
+  survived). B1 a held scenario beats a later workflow message (e.g. review request → auto instead of human); B2 a
+  hold overrides a low-confidence different pick and gives it auto; B3 no test for the hold's conversation scope.
+  Rulings (fix 1, `.agents/FD-161/fix-1-brief.md`, resumed implementer): the hold ends on any outbound no assistant
+  turn sent (workflow, staff, broadcast); hold only when the classifier names no scenario or the held one; add the
+  scope test red under P3; fix the window's doc comment; end on a patient change if small; one `COMPLETING` list.
+- 2026-11-18 19:26 · FD-160 fix 1 done (`7329647`; full server 3348 green): the classifier gets the verified, linked
+  patient's upcoming visits (or "none"); reminder-shaped lines (`HELD`) block only with no visits, done verbs
+  (`CLAIMS`) always; Spanish soft verbs need a visit or a time within 160 chars. Open demo question: the visit list
+  goes only to a verified writer, so the move step must run as one. Scoped re-review dispatched (gp · opus · high,
+  `.agents/FD-160/rereview-brief.md`).
