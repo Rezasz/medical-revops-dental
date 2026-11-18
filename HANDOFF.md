@@ -5,7 +5,7 @@ next: FD-160 re-review 2 and FD-162 re-review, then merge 160 then 162 into inte
 tests: server 3335 | 3 todo · flows 20 · web 1069 (integ/demo 6974b49, 2026-11-18 06:38)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-18 21:55 +04
+updated: 2026-11-18 22:00 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -30,7 +30,10 @@ Prima's live app. Push to `origin` and deploy only on the user's go.**
     - FD-160 re-review 4 (2026-11-18 21:55), brief `.agents/FD-160/rereview-4-brief.md`, writes
       `.agents/FD-160/rereview-4.md`. Fix 4 `cceb0e7` (day reader removed, fix 1's rule, B3/F1). APPROVED → FD-160
       DONE; CHANGES → fix on `task/fd-160`, merge again on top.
-    - The full gate on `integ/fix-live` 2f3ebce (background, under the lock), log `.agents/FIX-LIVE/integ-gate.log`.
+    - FD-165 (2026-11-18 22:00, gp · opus · high): the demo flows follow FD-162's offer-first rule; brief
+      `.agents/FD-165/brief.md`; branch `task/fd-165` from `integ/fix-live` `2f3ebce` in `.claude/worktrees/fd-165`;
+      report to save as `.agents/FD-165/report.md`. Then review it, merge into `integ/fix-live`, and re-run the full
+      gate.
     - (FD-162 is DONE and merged; only the FD-160 re-review 3 is running.)
   - **Branch state (2026-11-18 21:55):** `integ/fix-live` 2f3ebce = main + FD-164 + FD-161 + FD-162 + FD-160
     (`cceb0e7`), with FD-160's same-turn booking test converted (I1). Typecheck 0; affected areas 73 files, 762
@@ -387,6 +390,7 @@ The open ones. Closed items are in `docs/handoff-archive.md`, whose "Open in thi
 | FD-162 | D2: reschedule to an unoffered time | done | 2026-11-18 17:36 | |
 | FD-163 | D4: no fictional replies in Play the night on live | done | 2026-11-18 17:36 | |
 | FD-164 | D5: Spanish texters get the English intro | done | 2026-11-18 17:36 | |
+| FD-165 | The demo flows (e2e, Play the night) follow FD-162's offer-first rule | active | 2026-11-18 22:00 | |
 
 ## Last commit
 `49c7871` docs: update readme and handoff (code at `6974b49`; live runs `4fc3bf2`, same code). This docs commit
@@ -521,3 +525,9 @@ follows it. The Tasks table and the decisions log carry over; closed material is
   back, `le tengo` offers no longer held (B3, F1); the orchestrator accepts keeping "le tengo reservado" as held.
   Re-review 4 dispatched. FD-160 merged into `integ/fix-live` (2f3ebce) in parallel: test-file conflicts only; I1
   conversion done; affected areas 762 passed. Full gate started.
+- 2026-11-18 22:00 · Full gate on `integ/fix-live` `2f3ebce`: typecheck 0, build 0, web 1069/1069, flows 16/20
+  (`.agents/FIX-LIVE/integ-gate.log`, `gate-test.out`; server totals cut short by pnpm's first failure). The 4
+  failures follow from FD-162: demo 1's emergency books in the same turn (refused `expired`); Play the night's
+  recall-yes patient gets times offered and never picks, so the night books one fewer, and a thread stays open.
+  Ruling: keep FD-162's rule; the night's fictional patients pick from an offer and the e2e scripts offer first
+  (FD-165). This affects the live Play the night too.
