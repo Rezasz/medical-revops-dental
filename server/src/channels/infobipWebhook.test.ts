@@ -33,19 +33,19 @@ afterEach(async () => {
 });
 
 /** The Infobip SMS channel as an admin would add it in the Integrations screen. */
-function addInfobip(db: Db, enabled = true): number {
+function addInfobip(db: Db, enabled = true, secret = true): number {
   const view = createIntegration(db, { kind: 'channel', provider: 'infobip_sms', role: 'sms', name: 'Infobip SMS', config: { base_url: 'https://abc123.api.infobip.com', from_number: PRACTICE } });
   setSecret(db, key, view.id, 'api_key', 'f00dfeedf00dfeedf00dfeedf00dfeed-0000');
-  setSecret(db, key, view.id, 'infobip_webhook_secret', SECRET);
+  if (secret) setSecret(db, key, view.id, 'infobip_webhook_secret', SECRET);
   if (enabled) setEnabled(db, view.id, true);
   return view.id;
 }
 
-async function setup(o: { infobip?: boolean } = {}) {
+async function setup(o: { infobip?: boolean; secret?: boolean } = {}) {
   const cap = captureLogger();
   const t = await buildTestApp({ env: testEnv({ PUBLIC_URL: 'https://medrev.example.test' }), log: cap.log });
   open.push(t);
-  const id = o.infobip === false ? null : addInfobip(t.db);
+  const id = o.infobip === false ? null : addInfobip(t.db, true, o.secret !== false);
   t.deps.channels.reload();
   addToDemoAllowlist(t.db, { phone: PATIENT, label: 'Demo phone' }, null);
   addToDemoAllowlist(t.db, { phone: PATIENT_2, label: 'Demo phone 2' }, null);
@@ -121,6 +121,19 @@ describe("Infobip's inbound SMS webhook", () => {
       await post(t, INBOUND, body, { 'x-hub-signature': createHmac('sha256', 'another-secret-of-length-20').update(body).digest('hex') }),
     ];
     expect(refusals.map((r) => r.statusCode)).toEqual([403, 403, 403, 403]);
+    expect(smsThreads(t.db)).toBe(0);
+  });
+
+  it('refuses every request while the Infobip channel has no webhook secret, and records nothing', async () => {
+    const { t } = await setup({ secret: false });
+    const body = fixture('inbound-sms.json');
+    const codes = [
+      (await post(t, INBOUND, body, { authorization: basic('') })).statusCode,
+      (await post(t, INBOUND, body, {})).statusCode,
+      (await post(t, INBOUND, body, { 'x-hub-signature': createHmac('sha256', '').update(body).digest('hex') })).statusCode,
+      (await post(t, STATUS, fixture('report-undeliverable.json'), {})).statusCode,
+    ];
+    expect(codes).toEqual([403, 403, 403, 403]);
     expect(smsThreads(t.db)).toBe(0);
   });
 
