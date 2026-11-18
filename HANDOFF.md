@@ -1,11 +1,11 @@
 ---
 status: active
 phase: Live demo · LIVE-SIM defect fixes (FD-160 to FD-164)
-next: FD-160 re-review 2 and FD-162 re-review, then merge 160 then 162 into integ/fix-live, gate, push, deploy, live re-check
-tests: server 3335 | 3 todo · flows 20 · web 1069 (integ/demo 6974b49, 2026-11-18 06:38)
+next: FD-165 review, then main ← integ/fix-live, push, deploy, live re-check of LIVE-SIM's failed steps
+tests: server 3396 | 3 todo · web 1069 · flows 20 (integ/fix-live fb5991a, 2026-11-18 22:27)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-18 22:20 +04
+updated: 2026-11-18 22:28 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -23,41 +23,36 @@ file's history: `docs/handoff-archive.md`.
 Prima's live app. Push to `origin` and deploy only on the user's go.**
 
 ## Current state
-- **In flight (2026-11-18 22:20), RESUME HERE.** The user's "fix them" (LIVE-SIM D1-D5). Rules for every agent:
-  `.agents/FIX-LIVE/common.md` (never `git stash`, never `cd` into a worktree). Each task is in
-  `.claude/worktrees/fd-N` on `task/fd-N`, branched from main `814793c`, committed and clean.
-  - **Running at write time (2026-11-18 22:20)** (dead if the session restarted; re-dispatch from their briefs):
-    - The FD-165 review (reviewer · high), brief `.agents/FD-165/review-brief.md`, writes `.agents/FD-165/review.md`.
-    - The full gate on `integ/fix-live` `fb5991a` (background, under the lock), per package; log
-      `.agents/FIX-LIVE/integ-gate-2.log`, outputs `.agents/FIX-LIVE/gate2-*.out`. If it is missing after a restart,
-      re-run step 3.
-  - **Branch state (2026-11-18 22:20):** `integ/fix-live` `fb5991a` = main + FD-160 (`f9eff87`), FD-161 (`3f6c91b`),
-    FD-162 (`47e2fe4`), FD-164 (`0402ab8`) and FD-165 (`ae77846`). FD-160 to FD-164 are DONE and reviewed; FD-165 is
-    in review. FD-163 was done with no code. The first integration gate failed 4/20 e2e flows at `2f3ebce`; FD-165
-    fixes those.
+- **In flight (2026-11-18 22:28), RESUME HERE.** The user's "fix them" (LIVE-SIM D1-D5). Agent rules:
+  `.agents/FIX-LIVE/common.md` (never `git stash`, never `cd` into a worktree).
+  - **Running at write time** (dead if the session restarted): the FD-165 review (reviewer · high), brief
+    `.agents/FD-165/review-brief.md`, writes `.agents/FD-165/review.md`. If it is missing after a restart,
+    re-dispatch it from the brief.
+  - **Branch state:** `integ/fix-live` `fb5991a` (worktree `.claude/worktrees/integ-fix-live`) = main `814793c` +
+    FD-160 `f9eff87` + FD-161 `3f6c91b` + FD-162 `47e2fe4` + FD-164 `0402ab8` + FD-165 `ae77846`. FD-160 to FD-164
+    are DONE and reviewed; FD-165 is in review; FD-163 was done with no code (the live mock webhook secrets were
+    restored 18:20). **Full gate GREEN at `fb5991a` (22:19-22:27):** typecheck, build, server 441 files 3396 passed +
+    3 todo, web 151 files 1069, flows 4 files 20/20 (`.agents/FIX-LIVE/integ-gate-2.log`).
   - **Next steps, in order:**
-    1. If `rereview-2.md` / `rereview.md` exist, read their verdicts; if not, re-dispatch the re-review(s) from the
-      brief(s). CHANGES REQUIRED → write `fix-N-brief.md` with rulings and dispatch a fresh gp · opus · high
-      implementer on that branch (the original implementers are gone after a restart), then a scoped re-review.
-    2. (Done) all four branches are merged into `integ/fix-live`. Expect conflicts in `engine.ts`,
-      `complete.ts`, `engine.test.ts`. Then convert FD-160's test "after a booking completed this turn, the same
-      replies go out…" to offer first, then pick (FD-162 forbids same-turn find-and-book; review I1). Scripted
-      outbound answers on other branches need `claims_action: false`.
-    3. (Running) the full gate under the lock: `flock -w 2700 .agents/gate.lock -c 'pnpm -r typecheck && pnpm -r build && pnpm -r
-      test'` in the integration worktree (log to `.agents/FIX-LIVE/integ-gate.log`). Known flakes: boot test under
-      load; `mocks/voice/scripts.test.ts` "1987".
-    4. Fast-forward main to `integ/fix-live`, update README/HANDOFF, commit; push origin only when the user asks
-      (they have asked "update github" after each process; /ug pushes), listing the files first.
-    5. Deploy: `python3 -I $SP/dokploy/deploy.py .env.deploy D_Qt0RgmOOZFXeO5Vs66f`, then `wait-deploy.py … 1500`;
-      check `/api/health` and the bundle.
-    6. Live re-check as Sim Tester (`.env.sim-admin`), re-running LIVE-SIM's failed steps
-      (`.agents/LIVE-SIM/report.md`): D1 the Tara sequence; D3 Noor's name+DOB; D2 Eusebio's "move my dec 8 appt"
-      then "2nd one pls"; D5 a Spanish first text; D4 Reset then Play the night (expect replies > 0). Then report to
-      the user.
-  - **Open for the user:** the demo time (asked, unanswered); Infobip top-up then real SMS setup; the Play-the-night
-    "replies never arrived" message (behaviour change, needs OK). `$SP` =
-    `/tmp/claude-1000/-home-coder-projects-medical-revops-dental/622d821f-3e10-433e-a5b8-d334c729eea5/scratchpad`
-    (lost on reboot; deploy scripts there; if missing, rewrite from the Dokploy API).
+    1. Read `.agents/FD-165/review.md`. If CHANGES REQUIRED: write a fix brief, fix on `task/fd-165`, merge again,
+      and re-run the gate (step 3 of the old note: per package, under the lock).
+    2. Fast-forward main: `git -C . merge --ff-only integ/fix-live` (main is only docs commits ahead of `814793c`, so
+      merge `integ/fix-live` into main with a merge commit if the fast-forward refuses). Update README (Known gaps:
+      the Playground can't book a new number; offer-first booking; Spanish greetings) and HANDOFF (front matter
+      `tests:`, task rows, Last commit). Commit.
+    3. Push origin only on the user's ask ("update github" / "push" / /ug count), listing the files first.
+    4. Deploy: `python3 -I $SP/dokploy/deploy.py .env.deploy D_Qt0RgmOOZFXeO5Vs66f`, then `python3 -I
+      $SP/dokploy/wait-deploy.py .env.deploy D_Qt0RgmOOZFXeO5Vs66f 1500`; check
+      `https://medrev.qualibot.pro/api/health` and grep the live bundle for this release.
+    5. Live re-check as Sim Tester (`.env.sim-admin`) of LIVE-SIM's failed steps (`.agents/LIVE-SIM/report.md`): D1
+      the Tara sequence; D3 Noor's name and DOB; D2 Eusebio's "move my dec 8 appt" then "2nd one pls"; D5 a Spanish
+      first text; D4 Reset, then Play the night (replies > 0). A new number can't book in the Playground (FD-162
+      re-review N1), so that is expected. Then report to the user.
+  - **Open for the user:** the demo time (asked, unanswered); the Infobip top-up, then real SMS setup (the
+    new-patient booking demo must run on real SMS); the Play-the-night "replies never arrived" message (a behaviour
+    change, needs their OK). `$SP` =
+    `/tmp/claude-1000/-home-coder-projects-medical-revops-dental/622d821f-3e10-433e-a5b8-d334c729eea5/scratchpad`,
+    lost on reboot; it holds the deploy scripts; if they are missing, rewrite them from the Dokploy API.
 - Every task of the plan is merged; FD-89, the final whole-branch security review, was last (`52ecc0f`, approved with
   no blocker open, full gate 113). M7 is finished. Main is pushed to `origin` through FD-89's squash and this file's
   fold (2026-11-14, on the user's "Allow and then push").
@@ -544,3 +539,5 @@ follows it. The Tasks table and the decisions log carry over; closed material is
   itself, and demo 1's emergency offers, gets a yes, then books; no app code). Its worktree gate: server 3395, web
   1069, flows 20/20. Merged into `integ/fix-live` (`fb5991a`); the full gate has started, with the reviewer in
   parallel.
+- 2026-11-18 22:28 · Full gate GREEN on `integ/fix-live` `fb5991a`: server 3396 (441 files), web 1069, flows 20/20;
+  typecheck and build 0. Only the FD-165 review stands between this and main.
