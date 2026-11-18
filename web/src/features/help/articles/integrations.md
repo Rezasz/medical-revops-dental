@@ -22,7 +22,16 @@ A demo install starts on **Mock SMS**, a stand-in that texts no real phone. To t
 2. Add the provider. For **Twilio SMS** fill in the **Account SID**, the **From number** and, if you use one, a **Messaging Service SID**, then set the **Auth Token**. For **Infobip SMS** fill in the **Base URL**, which is your account's own address starting https:// and ending .api.infobip.com, and the **From number**, then set the **API key** and the **Webhook secret**.
 3. Press **Test**. It only reads the account and sends nothing.
 4. Turn **Enabled** on.
-5. In the provider's console, point incoming messages at your app's address followed by /webhooks/twilio/sms or /webhooks/infobip/sms. Ask whoever installed the app for the exact address.
+5. For **Twilio**, in its console, point incoming messages at your app's address followed by /webhooks/twilio/sms. Ask whoever installed the app for the exact address.
+
+For **Infobip**, make a webhook secret of at least 16 characters, a shorter one protects nothing, and set it on the Infobip row. Infobip has no box for an incoming-message address, so in its portal, under Developer Tools › Subscriptions Management:
+
+- Add a security setting built from that secret. Basic is recommended, with the secret as the password.
+- Add a notification profile for your app's address followed by /webhooks/infobip/sms.
+- Add a second notification profile for /webhooks/infobip/sms/status. Keep it **standalone**, linked to no subscription, or delivery reports are refused and texts stay **Sent**.
+- Add one subscription for SMS, event Inbound message, using the first profile.
+
+Then, on the number, choose SMS › Inbound configuration › Apply subscription.
 
 To go back, turn the real provider off and **Mock SMS** on. In a demo install the app texts only numbers on the demo list: see [Setup and settings](/help/setup-and-settings).
 

@@ -30,7 +30,7 @@ Only on demo installs with fictional patients. **Reset demo** clears the practic
 
 In demo mode the app texts and messages only the numbers listed here, and ignores texts from any other. This section shows on demo installs for admins.
 
-- **Add numbers** takes one number or a pasted list, one per line or separated by commas. A name after a number is its label. US numbers need no +1.
+- **Add numbers** takes one number or a pasted list, one per line. A name after a number is its label. US numbers need no +1.
 - Press **Add**. A result line says how many were added, how many were already listed and which pieces were not phone numbers. Whatever was not added stays in the box to fix.
 - The list shows each number with its label and when it was added, newest first, each with a **Remove** button.
 
