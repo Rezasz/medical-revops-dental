@@ -5,7 +5,7 @@ next: FD-160 re-review 2 and FD-162 re-review, then merge 160 then 162 into inte
 tests: server 3335 | 3 todo · flows 20 · web 1069 (integ/demo 6974b49, 2026-11-18 06:38)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-18 21:21 +04
+updated: 2026-11-18 21:28 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -29,20 +29,16 @@ Prima's live app. Push to `origin` and deploy only on the user's go.**
   - **Running at write time** (dead if the session restarted; re-dispatch from their briefs):
     - FD-160 re-review 3 (2026-11-18 21:21), brief `.agents/FD-160/rereview-3-brief.md`, writes
       `.agents/FD-160/rereview-3.md`, scope `422b6bc..1191f75`. If it is approved, FD-160 is DONE at `1191f75`.
-    - FD-162 fix 2 (2026-11-18 21:11; the original implementer, resumed): apply re-review B2's two-line fix and its
-      ready test from `.agents/FD-162/rereview.md` ("PM."/"AM." end a sentence in `endsSentence`), committed as
-      written; the orchestrator checks the test verbatim, then FD-162 is DONE. Report to save as
-      `.agents/FD-162/report-fix-2.md`.
-  - **Branch state:** FD-160 `422b6bc` (in re-review 2); FD-161 `3f6c91b` (DONE, approved); FD-162 `9d6657f` (in
-    re-review); FD-164 `0402ab8` (DONE); FD-163 done, no code (live mock webhook secrets restored 18:20 via
-    `$SP/fix-mock-secrets.py`). `integ/fix-live` (worktree `.claude/worktrees/integ-fix-live`) = main + FD-164 +
-    FD-161, quick check green (typecheck; assistant/playground/suites 420 passed,
-    `.agents/FIX-LIVE/integ-quick.log`).
+    - (FD-162 is DONE and merged; only the FD-160 re-review 3 is running.)
+  - **Branch state (2026-11-18 21:28):** FD-160 `1191f75` (in re-review 3); FD-161 `3f6c91b`, FD-162 `47e2fe4`,
+    FD-164 `0402ab8` all DONE and merged into `integ/fix-live` (worktree `.claude/worktrees/integ-fix-live`, head
+    `ddfd18b` merge task/fd-162; typecheck 0; assistant, playground, suites, actions, workflows and plants 740
+    passed, `.agents/FIX-LIVE/integ-162.log`). FD-163 done, no code (live mock webhook secrets restored).
   - **Next steps, in order:**
     1. If `rereview-2.md` / `rereview.md` exist, read their verdicts; if not, re-dispatch the re-review(s) from the
       brief(s). CHANGES REQUIRED → write `fix-N-brief.md` with rulings and dispatch a fresh gp · opus · high
       implementer on that branch (the original implementers are gone after a restart), then a scoped re-review.
-    2. Merge into `integ/fix-live`: `task/fd-160` first, then `task/fd-162`. Expect conflicts in `engine.ts`,
+    2. Merge `task/fd-160` into `integ/fix-live` (FD-162 is already in). Expect conflicts in `engine.ts`,
       `complete.ts`, `engine.test.ts`. Then convert FD-160's test "after a booking completed this turn, the same
       replies go out…" to offer first, then pick (FD-162 forbids same-turn find-and-book; review I1). Scripted
       outbound answers on other branches need `claims_action: false`.
@@ -387,7 +383,7 @@ The open ones. Closed items are in `docs/handoff-archive.md`, whose "Open in thi
 | FD-159 | A search that found no time answers and hands off instead of failing the turn (side session) | done | 2026-11-18 05:39 | 2026-11-18 05:39 |
 | FD-160 | D1: false booking claims pass the guard | review | 2026-11-18 17:36 | |
 | FD-161 | D3: a follow-up drops out of its scenario | done | 2026-11-18 17:36 | |
-| FD-162 | D2: reschedule to an unoffered time | review | 2026-11-18 17:36 | |
+| FD-162 | D2: reschedule to an unoffered time | done | 2026-11-18 17:36 | |
 | FD-163 | D4: no fictional replies in Play the night on live | done | 2026-11-18 17:36 | |
 | FD-164 | D5: Spanish texters get the English intro | done | 2026-11-18 17:36 | |
 
@@ -509,3 +505,8 @@ follows it. The Tasks table and the decisions log carry over; closed material is
   uses an abbreviation list (AM./PM. end a sentence before a capital); ordinal, bare and M/D dates are read;
   this/next weekday, esta tarde = today; R3 held lines for "we have you on <date>" and "le tenemos para …". Scoped
   re-review 3 dispatched; it blocks only on a false block of an ordinary reply or a false pass of a read shape.
+- 2026-11-18 21:28 · FD-162 closed: `47e2fe4` applies re-review B2's fix and ready test as written (test 8/8 lines
+  verbatim; the fix is the review's line; assistant/playground/suites 413 green). Merged into `integ/fix-live`
+  (`ddfd18b`) ahead of FD-160 to save time: conflicts resolved per review I2 (import union, shared COMPLETING plus
+  READ_STATES/BOOKING_WRITES, both describes kept, the recall-hint test expects `scenario`); FD-161's describe lost
+  its closing braces at the join, restored. Typecheck 0; 73 files, 740 passed.
