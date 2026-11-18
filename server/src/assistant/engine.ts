@@ -333,8 +333,11 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     }
     let text = body;
     if (o.greet === true && !assistantSpokeBefore(t)) {
-      const closed = !isOpenAt(now(), getPracticeProfile(deps.db, deps.log));
-      text = withGreeting(greetingFor(t.c.channel, t.settings, closed), body);
+      const profile = getPracticeProfile(deps.db, deps.log);
+      const closed = !isOpenAt(now(), profile);
+      // FD-164: the greeting follows the first message's classified language; unclassified is the practice's default.
+      const lang = t.language === 'en' || t.language === 'es' ? t.language : null;
+      text = withGreeting(greetingFor(t.c.channel, t.settings, closed, lang, profile.name), body);
     }
     if (t.dry) {
       t.trace.add('gate', { outcome: 'dry_run' });

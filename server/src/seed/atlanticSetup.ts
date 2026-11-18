@@ -58,6 +58,11 @@ export const ATLANTIC_ASSISTANT: AssistantSettings = {
     chat: "Hi! I'm Atlantic Dental's virtual assistant — I can book your visit in under a minute or answer a question.",
     after_hours: "We're closed right now, but I can still book or move your visit. Benita will follow up on anything else when we open.",
   },
+  // What a Spanish texter reads first (FD-164): the same words as the text and after-hours greetings.
+  greetings_es: {
+    text: 'Hola, soy el asistente virtual de Atlantic Dental. Puedo reservar o mover una cita y responder preguntas. Responda BENITA en cualquier momento para hablar con Benita.',
+    after_hours: 'Estamos cerrados en este momento, pero aún puedo reservar o mover su cita. Benita le dará seguimiento a cualquier otra cosa cuando abramos.',
+  },
 };
 
 const CHANNELS = ['sms', 'whatsapp', 'email', 'webchat', 'voice'] as const;

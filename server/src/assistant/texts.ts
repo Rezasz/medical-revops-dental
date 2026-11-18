@@ -5,7 +5,7 @@ import { fillTemplate } from '../lib/template.js';
 import type { GuardrailId } from './guardrails/cards.js';
 import type { Lang } from './guardrails/detect.js';
 
-export type TextKey = 'draft_ack' | 'fallback_ack' | 'media_ack' | 'booked' | 'opt_out_elsewhere' | 'screening_red_flags' | 'screening_red_flags_again' | 'offers' | 'no_times' | 'registered' | 'registered_next';
+export type TextKey = 'draft_ack' | 'fallback_ack' | 'media_ack' | 'booked' | 'opt_out_elsewhere' | 'screening_red_flags' | 'screening_red_flags_again' | 'offers' | 'no_times' | 'registered' | 'registered_next' | 'greeting_text' | 'greeting_text_no_human' | 'greeting_after_hours' | 'greeting_after_hours_no_human';
 
 const TEXTS: Record<TextKey, Record<Lang, string>> = {
   draft_ack: {
@@ -70,6 +70,25 @@ const TEXTS: Record<TextKey, Record<Lang, string>> = {
   registered_next: {
     en: 'What day and time would suit you for your first visit?',
     es: '¿Qué día y hora le vendrían bien para su primera visita?',
+  },
+  // The first reply's greeting (FD-164) when the texter wrote in Spanish and the practice wrote no Spanish greeting of
+  // its own (greetings_es). {human_word} is the person-request word, the human contact's first name in capitals. The
+  // English twins mirror the setup defaults; a first message in English reads the practice's own greetings instead.
+  greeting_text: {
+    en: "Hi, this is {practice_name}'s virtual assistant. I can book or move a visit and answer questions. Reply {human_word} any time to reach {human_name}.",
+    es: 'Hola, soy el asistente virtual de {practice_name}. Puedo reservar o mover una cita y responder preguntas. Responda {human_word} en cualquier momento para hablar con {human_name}.',
+  },
+  greeting_text_no_human: {
+    en: "Hi, this is {practice_name}'s virtual assistant. I can book or move a visit and answer questions.",
+    es: 'Hola, soy el asistente virtual de {practice_name}. Puedo reservar o mover una cita y responder preguntas.',
+  },
+  greeting_after_hours: {
+    en: "We're closed right now, but I can still book or move your visit. {human_name} will follow up on anything else when we open.",
+    es: 'Estamos cerrados en este momento, pero aún puedo reservar o mover su cita. {human_name} le dará seguimiento a cualquier otra cosa cuando abramos.',
+  },
+  greeting_after_hours_no_human: {
+    en: "We're closed right now, but I can still book or move your visit. The team will follow up on anything else when we open.",
+    es: 'Estamos cerrados en este momento, pero aún puedo reservar o mover su cita. El equipo le dará seguimiento a cualquier otra cosa cuando abramos.',
   },
 };
 

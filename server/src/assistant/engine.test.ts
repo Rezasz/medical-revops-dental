@@ -19,6 +19,7 @@ import { realNowMs, setClockForTests } from '../lib/clock.js';
 import { addDays } from '../lib/time.js';
 import { dentrixModule } from '../mocks/dentrix/module.js';
 import { startMocks, type RunningMocks } from '../mocks/harness.js';
+import { getPracticeProfile } from '../practice/profile.js';
 import { ATLANTIC_SCENARIOS } from '../seed/atlanticSetup.js';
 import type { Classification, OutboundFlags } from './classify.js';
 import { pickFromOptions } from './complete.js';
@@ -36,6 +37,9 @@ const TUESDAY_10 = Date.parse(`${TODAY}T10:00:00-07:00`);
 const STRANGER = '+16025550177';
 const HUMAN = DEFAULT_ASSISTANT_SETTINGS.human_name;
 const GREETING = DEFAULT_ASSISTANT_SETTINGS.greetings.text;
+/** The open-hours greeting of a first message in `lang` (FD-164): the Spanish default's own words for Spanish. */
+const greetingIn = (r: { db: Db }, lang: 'en' | 'es'): string =>
+  lang === 'en' ? GREETING : fixedText('greeting_text', 'es', { practice_name: getPracticeProfile(r.db).name, human_name: HUMAN, human_word: HUMAN.toUpperCase() });
 let clockMs = TUESDAY_10;
 
 let cleanups: (() => Promise<void> | void)[] = [];
@@ -398,7 +402,7 @@ describe('assistant engine', () => {
       expect(offered.length, lang).toBeGreaterThan(0);
       expect(t.outcome, lang).toBe('replied');
       const text = fixedText('offers', lang, { list: offered.map((o) => o.label).join('; ') });
-      expect(sentTo(r, p.phone!), lang).toEqual([`${GREETING}\n\n${text}`]);
+      expect(sentTo(r, p.phone!), lang).toEqual([`${greetingIn(r, lang)}\n\n${text}`]);
       expect(t.steps.filter((s) => s.kind === 'reply').map((s) => (s.detail as { source: string }).source), lang).toEqual(['code']);
       // The engine's own sentence: no outbound check runs on it.
       expect(calls(model, 'check'), lang).toEqual([]);
@@ -435,7 +439,7 @@ describe('assistant engine', () => {
       expect(searched, lang).toMatchObject({ result: { ok: true, value: { options: [] } } });
       expect(t.outcome, lang).toBe('replied');
       expect(t.steps.filter((s) => s.kind === 'error'), lang).toEqual([]);
-      expect(sentTo(r, p.phone!), lang).toEqual([`${GREETING}\n\n${fixedText('no_times', lang)}`]);
+      expect(sentTo(r, p.phone!), lang).toEqual([`${greetingIn(r, lang)}\n\n${fixedText('no_times', lang)}`]);
       expect(t.steps.filter((s) => s.kind === 'reply').map((s) => (s.detail as { source: string }).source), lang).toEqual(['code']);
       expect(calls(model, 'check'), lang).toEqual([]);
       // One hand-off, to the front office, unpaused, with the staff note; the patient's words are not in it.
@@ -1926,6 +1930,53 @@ describe('assistant engine', () => {
     );
   });
 
+  describe('the first reply greets in the first message\'s language (FD-164)', () => {
+    const CLOSED = Date.parse(`${TODAY}T20:00:00-07:00`);
+    const ES_OPEN = (r: Rig): string => greetingIn(r, 'es');
+    const ES_CLOSED = (r: Rig): string => fixedText('greeting_after_hours', 'es', { human_name: HUMAN });
+    const REPLY = 'Con gusto. ¿Qué día le conviene?';
+
+    it('a Spanish first message gets the Spanish intro, and after hours the Spanish closed line', async () => {
+      for (const closed of [false, true]) {
+        const r = await rig();
+        saveAssistantSettings(r.db, { ...DEFAULT_ASSISTANT_SETTINGS, languages: ['en', 'es'] });
+        if (closed) clockMs = CLOSED;
+        r.deps.chatModel = scripted({ classify: { scenario_key: 'book_visit', language: 'es' }, loop: [() => say(REPLY)] });
+        const p = patient(r);
+        await turn(r, writes(r, p.phone!, 'Hola, soy paciente nueva y necesito una limpieza. ¿Tienen citas?'));
+        const greeting = closed ? `${ES_OPEN(r)}\n${ES_CLOSED(r)}` : ES_OPEN(r);
+        expect(sentTo(r, p.phone!), String(closed)).toEqual([`${greeting}\n\n${REPLY}`]);
+      }
+    });
+
+    it("a Spanish first message gets the practice's own Spanish greetings when it wrote them", async () => {
+      const r = await rig();
+      saveAssistantSettings(r.db, {
+        ...DEFAULT_ASSISTANT_SETTINGS,
+        languages: ['en', 'es'],
+        greetings_es: { text: 'Hola, soy el asistente virtual de la clínica.', after_hours: 'Cerramos por hoy.' },
+      });
+      clockMs = CLOSED;
+      r.deps.chatModel = scripted({ classify: { scenario_key: 'book_visit', language: 'es' }, loop: [() => say(REPLY)] });
+      const p = patient(r);
+      await turn(r, writes(r, p.phone!, 'Hola, ¿tienen citas?'));
+      expect(sentTo(r, p.phone!)).toEqual([`Hola, soy el asistente virtual de la clínica.\nCerramos por hoy.\n\n${REPLY}`]);
+    });
+
+    it('an English first message is greeted as before, with Spanish switched on or not', async () => {
+      for (const languages of [['en'], ['en', 'es']] as const) {
+        const r = await rig();
+        saveAssistantSettings(r.db, { ...DEFAULT_ASSISTANT_SETTINGS, languages: [...languages] });
+        clockMs = CLOSED;
+        r.deps.chatModel = scripted({ classify: { scenario_key: 'hours', language: 'en' }, loop: [() => say('We open at 7:30 AM.')] });
+        const p = patient(r);
+        await turn(r, writes(r, p.phone!, 'When do you open?'));
+        const g = DEFAULT_ASSISTANT_SETTINGS.greetings;
+        expect(sentTo(r, p.phone!), languages.join()).toEqual([`${g.text}\n${g.after_hours}\n\nWe open at 7:30 AM.`]);
+      }
+    });
+  });
+
   it('the first assistant reply carries the greeting', async () => {
     const r = await rig();
     r.deps.chatModel = scripted({ classify: { scenario_key: 'hours' }, loop: [() => say("We're open weekdays 7:30 AM to 4:30 PM.")] });
@@ -3010,7 +3061,7 @@ describe('assistant engine: the screening', () => {
     const id = writes(r, phone, opener);
     const t = await turn(r, id);
     expect(t.outcome).toBe('replied');
-    expect(sentTo(r, phone).at(-1)).toBe(`${GREETING}\n\n${Q[lang]}`);
+    expect(sentTo(r, phone).at(-1)).toBe(`${greetingIn(r, lang)}\n\n${Q[lang]}`);
     return id;
   }
   const replySteps = (t: TurnResult): unknown[] => t.steps.filter((s) => s.kind === 'reply').map((s) => s.detail);
