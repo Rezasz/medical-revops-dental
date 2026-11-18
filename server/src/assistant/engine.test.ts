@@ -148,7 +148,7 @@ async function rig(o: { log?: CapturedLog; turnTimeoutMs?: number } = {}): Promi
 // ───────────── the scripted model ─────────────
 
 const FLAGS: Classification['flags'] = { emergency: false, money: false, clinical: false, prescription: false, complaint: false, person: false, opt_out: false };
-const CLEAN: OutboundFlags = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false };
+const CLEAN: OutboundFlags = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false, claims_action: false };
 
 interface Script {
   /** the classifier's answer; 'error' throws */
@@ -660,6 +660,84 @@ describe('assistant engine', () => {
     expect(handoffs(r, id)).toEqual([{ team: 'front_office', via: 'blocked_reply' }]);
     expect(t.steps.find((s) => s.kind === 'guard_out')?.detail).toMatchObject({ claim: true, blocked: true });
     expect(r.mocks.store.list<Appointment>('appointment').filter((a) => a.patient_id === p.id && a.booked_by === 'assistant')).toEqual([]);
+  });
+
+  // LIVE-SIM D1, verbatim from the real model, which had booked nothing, but for the hygienist's invented name.
+  const LIVE_SET_FOR = 'Great, I have you set for Thursday, Nov 19 at 3:30 PM with Ines Varga.\n\nTo complete your booking, what is your mobile number?';
+  // A paraphrase no CLAIMS line reads (complete.test.ts pins that): only the outbound classifier's claims_action holds it.
+  const YOURS = 'Perfect — Thursday 3:30 is yours!';
+
+  it("the live run's \"I have you set for\", with no action this turn, is blocked by the patterns (FD-160)", async () => {
+    const r = await rig();
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'book_visit' }, loop: [() => say(LIVE_SET_FOR)] });
+    const p = patient(r);
+    const id = writes(r, p.phone!, 'Thursday at 3:30 works');
+    const t = await turn(r, id);
+    expect(t.steps.find((s) => s.kind === 'guard_out')?.detail).toMatchObject({ flags: [], claim: true, claim_by: ['pattern'], blocked: true });
+    expect(t.outcome).toBe('blocked');
+    expect(sentTo(r, p.phone!)).toEqual([fixedMessage('blocked_reply', 'en', { humanName: HUMAN })]);
+    expect(handoffs(r, id)).toEqual([{ team: 'front_office', via: 'blocked_reply' }]);
+  });
+
+  it('a claim the patterns miss is blocked when the outbound classifier flags claims_action, and not otherwise (FD-160)', async () => {
+    const r = await rig();
+    const p = patient(r);
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'book_visit' }, check: { claims_action: true }, loop: [() => say(YOURS)] });
+    const id = writes(r, p.phone!, 'Thursday at 3:30 works');
+    const t = await turn(r, id);
+    // claims_action is the claim, never a content flag: it is not in `flags`.
+    expect(t.steps.find((s) => s.kind === 'guard_out')?.detail).toMatchObject({ flags: [], unreadable: false, claim: true, claim_by: ['model'], blocked: true });
+    expect(t.outcome).toBe('blocked');
+    expect(sentTo(r, p.phone!)).toEqual([fixedMessage('blocked_reply', 'en', { humanName: HUMAN })]);
+    expect(handoffs(r, id)).toEqual([{ team: 'front_office', via: 'blocked_reply' }]);
+
+    // The same reply with the flag down goes out: the flag, not the wording, held it.
+    const q = patient(r, 1);
+    r.deps.chatModel = scripted({ classify: { scenario_key: 'book_visit' }, check: { claims_action: false }, loop: [() => say(YOURS)] });
+    const id2 = writes(r, q.phone!, 'Thursday at 3:30 works');
+    const t2 = await turn(r, id2);
+    expect(t2.steps.find((s) => s.kind === 'guard_out')?.detail).toMatchObject({ claim: false, blocked: false });
+    expect(t2.outcome).toBe('replied');
+    expect(sentTo(r, q.phone!).at(-1)?.endsWith(YOURS)).toBe(true);
+  });
+
+  it('after a booking completed this turn, the same replies go out, claims_action or not (FD-160)', async () => {
+    const r = await rig();
+    for (const [i, reply] of [LIVE_SET_FOR, YOURS].entries()) {
+      const p = patient(r, i);
+      r.deps.chatModel = scripted({
+        classify: { scenario_key: 'book_visit' },
+        check: { claims_action: true },
+        loop: [() => call('find_slots', { type: 'prophy' }), (req) => call('book_slot', { slot_id: optionsIn(req)[0]!.slot_id }), () => say(reply)],
+      });
+      const id = writes(r, p.phone!, 'Book me a cleaning please');
+      const t = await turn(r, id);
+      expect.soft(t.steps.find((s) => s.kind === 'action' && (s.detail as { name: string }).name === 'book_slot')?.detail, reply).toMatchObject({ result: { ok: true } });
+      expect.soft(t.steps.find((s) => s.kind === 'guard_out')?.detail, reply).toMatchObject({ flags: [], claim: false, blocked: false });
+      expect.soft(t.outcome, reply).toBe('replied');
+      expect.soft(sentTo(r, p.phone!).at(-1)?.endsWith(reply), reply).toBe(true);
+      expect.soft(handoffs(r, id), reply).toEqual([]);
+    }
+  });
+
+  it("after a registration, a claim only the classifier's claims_action reads is replaced by code's own text (FD-160)", async () => {
+    const r = await rig();
+    intake(r);
+    const [phone] = strangerPhones(r) as [string];
+    r.deps.chatModel = scripted({
+      classify: { scenario_key: 'new_patient_intake' },
+      check: { claims_action: true },
+      loop: [() => call('register_new_patient', { first_name: 'Sam', last_name: 'Wrenfield', date_of_birth: '1990-04-02' }), () => say(YOURS)],
+    });
+    const id = writes(r, phone, `I'm Sam, new here. I'd like a cleaning.`);
+    const t = await turn(r, id);
+    expect(t.steps.find((s) => s.kind === 'guard_out')?.detail).toMatchObject({ claim: true, claim_by: ['model'], replaced: 'registered' });
+    expect(t.outcome).toBe('replied');
+    const sent = sentTo(r, phone);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.split('\n\n').at(-1)).toBe(`${fixedText('registered', 'en')} ${fixedText('registered_next', 'en')}`);
+    expect(sent.some((b) => b.includes(YOURS))).toBe(false);
+    expect(handoffs(r, id)).toEqual([]);
   });
 
   it('after a registration this turn, a reply refused as a claim is replaced by code\'s own text, with no hand-off (FD-157)', async () => {

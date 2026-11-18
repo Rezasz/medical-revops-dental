@@ -71,7 +71,7 @@ const CHECKER_START = 'You check a reply';
 /** The classifier's scenario list when it is asked for its flags only. */
 const NO_SCENARIOS = '\nScenarios:\n- (none)\n';
 const NO_FLAGS = { emergency: false, money: false, clinical: false, prescription: false, complaint: false, person: false, opt_out: false };
-const CLEAN = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false };
+const CLEAN = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false, claims_action: false };
 
 function kindOf(req: ChatRequest): RequestKind {
   const first = req.messages[0];

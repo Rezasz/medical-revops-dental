@@ -838,8 +838,12 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       unreadable = true;
     }
     const media = given.some((m) => m.direction === 'in' && unseenMedia(messageText(m))) && mentionsMedia(text);
-    const claim = !done.completed && claimsCompletion(text);
-    const flagged = Object.entries(flags).filter(([, v]) => v).map(([k]) => k);
+    // FD-160: the classifier's claims_action is a claim exactly as a pattern is, never a content flag: it counts only when
+    // nothing was completed, and a registration's claim is still answered in code.
+    const { claims_action: modelClaim = false, ...content } = flags;
+    const claimBy = [...(claimsCompletion(text) ? ['pattern'] : []), ...(modelClaim ? ['model'] : [])];
+    const claim = !done.completed && claimBy.length > 0;
+    const flagged = Object.entries(content).filter(([, v]) => v).map(([k]) => k);
     const other = hits.length > 0 || flagged.length > 0 || unreadable || media;
     const blocked = other || claim;
     // A reply that a check other than the claim refused is a staff matter, registration or not.
@@ -850,6 +854,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       unreadable,
       media,
       claim,
+      ...(claim ? { claim_by: claimBy } : {}),
       blocked,
       ...(replaced ? { replaced: 'registered' } : {}),
     });

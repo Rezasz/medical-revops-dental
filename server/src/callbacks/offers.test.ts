@@ -133,7 +133,7 @@ function scripted(classify: Partial<Classification> = {}, reply = "We're open we
       return { content: JSON.stringify({ scenario_key: null, confidence: 'high', language: 'en', reason: 'fits', flags: FLAGS, summary: 'Wants help.', ...classify }), tool_calls: [] };
     }
     if (system.startsWith('You check a reply')) {
-      return { content: JSON.stringify({ price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false }), tool_calls: [] };
+      return { content: JSON.stringify({ price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false, claims_action: false }), tool_calls: [] };
     }
     return { content: reply, tool_calls: [] };
   });

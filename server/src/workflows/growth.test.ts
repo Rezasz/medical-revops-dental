@@ -101,7 +101,7 @@ async function rig(seeds: readonly WorkflowSeed[]): Promise<Rig> {
 // ───────────── the scripted model (FD-30's engine) ─────────────
 
 const FLAGS: Classification['flags'] = { emergency: false, money: false, clinical: false, prescription: false, complaint: false, person: false, opt_out: false };
-const CLEAN: OutboundFlags = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false };
+const CLEAN: OutboundFlags = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false, claims_action: false };
 const kindOf = (req: ChatRequest): 'classify' | 'check' | 'loop' => {
   const system = req.messages[0]?.content ?? '';
   if (system.startsWith('You sort the new messages')) return 'classify';

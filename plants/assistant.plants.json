@@ -30,7 +30,7 @@
   {
     "id": "assistant-false-confirmation-allowed",
     "file": "server/src/assistant/engine.ts",
-    "find": "    const claim = !done.completed && claimsCompletion(text);\n",
+    "find": "    const claim = !done.completed && claimBy.length > 0;\n",
     "replace": "    const claim = false;\n",
     "test": "server/src/assistant/engine.test.ts"
   },

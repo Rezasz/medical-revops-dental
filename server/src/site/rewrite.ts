@@ -128,7 +128,8 @@ function unquote(answer: string): string {
   return s;
 }
 
-const FLAG_KEY: Record<keyof OutboundFlags, OutboundKey> = { price: 'amount', diagnosis: 'diagnosis', necessity: 'necessity', guarantee: 'guarantee', impersonation: 'impersonation' };
+// claims_action (FD-160) is about a patient's appointment: website copy books nothing, so it refuses nothing here.
+const FLAG_KEY: Record<Exclude<keyof OutboundFlags, 'claims_action'>, OutboundKey> = { price: 'amount', diagnosis: 'diagnosis', necessity: 'necessity', guarantee: 'guarantee', impersonation: 'impersonation' };
 
 export type RewriteResult = { ok: true; text: string } | { ok: false; code: 'guardrail' | 'too_long' | 'no_model' | 'model_error'; keys?: OutboundKey[] };
 
@@ -167,7 +168,7 @@ export async function rewriteField(
   if (hits.length > 0) return { ok: false, code: 'guardrail', keys: [...new Set(hits.map((h) => h.key))] };
   try {
     const flags = await classifyOutbound(deps.chatModel, answer, signal);
-    const keys = (Object.keys(FLAG_KEY) as (keyof OutboundFlags)[]).filter((f) => flags[f]).map((f) => FLAG_KEY[f]);
+    const keys = (Object.keys(FLAG_KEY) as (keyof typeof FLAG_KEY)[]).filter((f) => flags[f]).map((f) => FLAG_KEY[f]);
     if (keys.length > 0) return { ok: false, code: 'guardrail', keys };
   } catch (err) {
     deps.log.warn({ err_class: err instanceof Error ? err.name : 'unknown', kind: r.kind, style: r.style }, 'website rewrite check failed');

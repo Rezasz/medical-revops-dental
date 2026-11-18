@@ -11,7 +11,7 @@ import { contrastRatio, themeCss } from './theme.js';
 const APP = 'prima.example.test';
 const SITE = 'site.prima.example.test';
 const T0 = Date.parse('2026-11-10T10:00:00-07:00');
-const NO_FLAGS = JSON.stringify({ price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false });
+const NO_FLAGS = JSON.stringify({ price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false, claims_action: false });
 
 let t: TestApp | null = null;
 afterEach(async () => {
@@ -312,7 +312,7 @@ describe('the website editor API', () => {
     const priced = await ask();
     expect([priced.statusCode, priced.json()]).toEqual([422, { error: 'guardrail', keys: ['amount'] }]);
     r.say.answer = 'We would love to see you.';
-    r.say.check = JSON.stringify({ price: false, diagnosis: true, necessity: false, guarantee: false, impersonation: false });
+    r.say.check = JSON.stringify({ price: false, diagnosis: true, necessity: false, guarantee: false, impersonation: false, claims_action: false });
     expect((await ask()).json()).toEqual({ error: 'guardrail', keys: ['diagnosis'] });
     r.say.check = 'not json';
     const unreadable = await ask();

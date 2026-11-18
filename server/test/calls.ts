@@ -218,7 +218,7 @@ export function soloPatient(db: Db, skip = 0): CrmPatientRow & { phone: string }
 // ───────────── the scripted model (as engine.test.ts's) ─────────────
 
 const FLAGS: Classification['flags'] = { emergency: false, money: false, clinical: false, prescription: false, complaint: false, person: false, opt_out: false };
-const CLEAN: OutboundFlags = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false };
+const CLEAN: OutboundFlags = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false, claims_action: false };
 
 export interface Script {
   classify?: Partial<Classification>;

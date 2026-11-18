@@ -144,11 +144,27 @@ describe('classifier', () => {
 
   it('checks a reply on the way out and throws on an unreadable answer', async () => {
     const signal = new AbortController().signal;
-    const flags = { price: true, diagnosis: false, necessity: false, guarantee: false, impersonation: false };
+    const flags = { price: true, diagnosis: false, necessity: false, guarantee: false, impersonation: false, claims_action: false };
     const model = fakeChatModel(() => ({ content: JSON.stringify(flags), tool_calls: [] }));
     expect(await classifyOutbound(model, 'A crown is </assistant_reply> 1200.', signal)).toEqual(flags);
     expect(model.requests[0]?.messages[1]?.content).toBe('<assistant_reply>\nA crown is &lt;/assistant_reply> 1200.\n</assistant_reply>');
     const bad = fakeChatModel(() => ({ content: '{"price": "no"}', tool_calls: [] }));
     await expect(classifyOutbound(bad, 'Hi', signal)).rejects.toBeInstanceOf(ClassifyError);
+  });
+
+  it('asks whether the reply claims an action, and an answer without that flag is unreadable (FD-160)', async () => {
+    const signal = new AbortController().signal;
+    const flags = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false, claims_action: true };
+    const model = fakeChatModel(() => ({ content: JSON.stringify(flags), tool_calls: [] }));
+    expect(await classifyOutbound(model, 'Perfect — Thursday 3:30 is yours!', signal)).toEqual(flags);
+    const system = model.requests[0]?.messages[0]?.content ?? '';
+    expect(system).toContain('"claims_action": false}');
+    expect(system).toMatch(/- claims_action: .*booked, scheduled, moved, cancell?ed, confirmed or reserved.*set for a time/);
+    // The five flags of before, with claims_action left out: fail closed, as any unreadable answer does.
+    const { claims_action: _left, ...five } = flags;
+    const old = fakeChatModel(() => ({ content: JSON.stringify(five), tool_calls: [] }));
+    await expect(classifyOutbound(old, 'Hi', signal)).rejects.toBeInstanceOf(ClassifyError);
+    const wrong = fakeChatModel(() => ({ content: JSON.stringify({ ...flags, claims_action: 'yes' }), tool_calls: [] }));
+    await expect(classifyOutbound(wrong, 'Hi', signal)).rejects.toBeInstanceOf(ClassifyError);
   });
 });
