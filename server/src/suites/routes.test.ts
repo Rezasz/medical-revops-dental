@@ -87,7 +87,7 @@ async function rig(o: { log?: CapturedLog } = {}): Promise<Rig> {
 }
 
 const FLAGS = { emergency: false, money: false, clinical: false, prescription: false, complaint: false, person: false, opt_out: false };
-const CLEAN = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false };
+const CLEAN = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false, claims_action: false };
 
 /** Every message is an hours question; `gate` may hold a request until the turn's signal aborts it. */
 function hoursModel(o: { reply?: string; hold?: boolean } = {}) {

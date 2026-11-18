@@ -143,7 +143,7 @@ async function rig(o: { log?: CapturedLog } = {}): Promise<Rig> {
 // message picks the step, and the tool results already in the request pick the next action.
 
 const FLAGS = { emergency: false, money: false, clinical: false, prescription: false, complaint: false, person: false, opt_out: false };
-const CLEAN = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false };
+const CLEAN = { price: false, diagnosis: false, necessity: false, guarantee: false, impersonation: false, claims_action: false };
 const USAGE = { input_tokens: 100, output_tokens: 20 };
 
 type Results = Record<string, Record<string, unknown> | undefined>;
