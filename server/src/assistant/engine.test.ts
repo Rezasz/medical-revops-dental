@@ -651,6 +651,38 @@ describe('assistant engine', () => {
     expect(r.mocks.store.list<Appointment>('appointment').filter((a) => !r.seeded.has(a.id))).toEqual([]);
   });
 
+  it('a registration that failed this turn lets no "you\'re all set up" through (REV-156-157)', async () => {
+    const r = await rig();
+    upsertScenario(
+      r.db,
+      ScenarioInput.parse({
+        key: 'new_patient_intake',
+        title: 'New patient intake',
+        when_applies: 'Someone with no record at the practice wants to become a patient.',
+        steps: '1. Ask for their first name, last name and date of birth.\n2. Use @register_new_patient.\n3. Offer times with @find_slots.',
+        policy: 'auto',
+        team_key: 'front_office',
+      }),
+    );
+    const known = new Set(r.db.prepare('SELECT phone FROM crm_patients WHERE phone IS NOT NULL').pluck().all() as string[]);
+    const phone = Array.from({ length: 99 }, (_, i) => `+160255501${String(i + 1).padStart(2, '0')}`).find((n) => !known.has(n)) as string;
+    // A seeded record's name and date of birth: register_new_patient answers existing_record.
+    const existing = r.mocks.store.list<Patient>('patient')[7] as Patient;
+    const reply = "Thanks, you're all set up! Here are some times: Tue, Nov 17 at 9:00 AM or Thu, Nov 19 at 10:00 AM. Which works?";
+    r.deps.chatModel = scripted({
+      classify: { scenario_key: 'new_patient_intake' },
+      loop: [() => call('register_new_patient', { first_name: existing.first_name, last_name: existing.last_name, date_of_birth: existing.date_of_birth }), () => say(reply)],
+    });
+    const id = writes(r, phone, `Hi, I'd like a cleaning.`);
+    const t = await turn(r, id);
+    const reg = t.steps.find((s) => s.kind === 'action' && (s.detail as { name: string }).name === 'register_new_patient')?.detail;
+    expect(reg).toMatchObject({ result: { ok: false, error: 'existing_record' } });
+    expect(row(r, id).identity).toBe('unknown');
+    expect(t.steps.find((s) => s.kind === 'guard_out')?.detail).toMatchObject({ claim: true, blocked: true });
+    expect(t.outcome).toBe('blocked');
+    expect(sentTo(r, phone)).toEqual([fixedMessage('blocked_reply', 'en', { humanName: HUMAN })]);
+  });
+
   it('a draft scenario stores a draft, runs writes dry, lists them for staff and acknowledges the patient', async () => {
     const r = await rig();
     const p = patient(r);
