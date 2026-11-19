@@ -10,6 +10,7 @@ import { AssistantTabs } from '../assistant/AssistantTabs';
 import { fetchDocs } from './api';
 import { DocEditor } from './DocEditor';
 import { lastReadLabel, SOURCE_LABELS, sourceLine, statusOf } from './model';
+import { PastChats } from './PastChats';
 import { TryLookup } from './TryLookup';
 import './knowledge.css';
 
@@ -127,6 +128,7 @@ export function KnowledgePage() {
       )}
 
       <TryLookup />
+      {role === 'admin' && <PastChats />}
     </div>
   );
 }

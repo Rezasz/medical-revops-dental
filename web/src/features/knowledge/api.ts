@@ -18,3 +18,13 @@ export const markReviewed = (docId: number) => api('POST /api/knowledge/:id/revi
 export const deleteDoc = (docId: number) => api('DELETE /api/knowledge/:id', { params: id(docId) });
 
 export const searchKnowledge = (q: string) => api('POST /api/knowledge/search', { body: { q } });
+
+// FD-171: answers learned from past chats. Admins only.
+export const fetchPastChats = () => api('GET /api/knowledge/past-chats');
+
+export const scanPastChats = () => api('POST /api/knowledge/past-chats/scan');
+
+export const approvePastChat = (answerId: number, body: { question: string; answer: string }) =>
+  api('PUT /api/knowledge/past-chats/:id', { params: id(answerId), body });
+
+export const dismissPastChat = (answerId: number) => api('DELETE /api/knowledge/past-chats/:id', { params: id(answerId) });

@@ -62,6 +62,9 @@ export const AUDIT_ACTIONS = {
   'knowledge.update': ['fields'], // comma list of field names
   'knowledge.review': [],
   'knowledge.delete': [],
+  'knowledge.past_chats.scan': ['read', 'suggested'], // counts only
+  'knowledge.past_chats.approve': [], // target chat_answer:<id>
+  'knowledge.past_chats.dismiss': [],
   'macro.create': [], // target macro:<id>; never the title, reply or actions
   'macro.update': ['fields'], // target macro:<id>; comma list of field names, only when one changed
   'macro.delete': [], // target macro:<id>
