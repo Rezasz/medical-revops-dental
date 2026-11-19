@@ -4,7 +4,7 @@
 
 import { createHash } from 'node:crypto';
 import { listScenarios } from '../assistant/scenarios.js';
-import { getAssistantSettings } from '../assistant/settings.js';
+import { getAssistantSettings, guardrailEditsPart } from '../assistant/settings.js';
 import { CALLBACK_HOURS_KEY } from '../callbacks/book.js';
 import type { Db } from '../db/core.js';
 import { knowledgePart } from '../knowledge/store.js';
@@ -47,6 +47,7 @@ export const SETUP_PARTS: Record<string, (db: Db, model?: string) => unknown> = 
     return rest;
   },
   guardrails: (db) => rawSetting(db, 'guardrails'),
+  guardrail_rules: (db) => guardrailEditsPart(db),
   callback_hours: (db) => rawSetting(db, CALLBACK_HOURS_KEY),
   practice_profile: (db) => getPracticeProfile(db),
   model: (db, model) => model ?? modelPart(db),

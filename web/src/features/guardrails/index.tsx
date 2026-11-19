@@ -1,12 +1,13 @@
-import type { GuardrailsResponse } from '@contracts';
+import type { CustomGuardrailBody, GuardrailCardView, GuardrailsResponse } from '@contracts';
 import { useEffect, useState } from 'react';
 import { navRoleOf } from '../../app/nav';
 import { useSession } from '../../app/session';
 import { errorMessage } from '../../lib/api';
 import { Notice, Spinner, Tag } from '../../ui';
 import { AssistantTabs } from '../assistant/AssistantTabs';
-import { fetchGuardrails, switchGuardrail } from './api';
+import { addCustom, deleteCustom, fetchGuardrails, resetRule, saveCustom, saveRule, switchGuardrail } from './api';
 import { CardGrid } from './CardGrid';
+import { CustomCards } from './CustomCards';
 import { codeChecks, leadLine, type CodeCheck } from './model';
 import { TryPhrase } from './TryPhrase';
 import './guardrails.css';
@@ -73,6 +74,23 @@ export function GuardrailsPage() {
     }
   };
 
+  // FD-168: each edit replaces what it changed with the server's answer; a refusal throws to the editor, which says why.
+  const putCard = (card: GuardrailCardView) => setData((d) => (d ? { ...d, cards: d.cards.map((c) => (c.id === card.id ? card : c)) } : d));
+  const onSaveRule = async (id: string, rule: string) => putCard((await saveRule(id, rule)).card);
+  const onResetRule = async (id: string) => putCard((await resetRule(id)).card);
+  const onAdd = async (body: CustomGuardrailBody) => {
+    const { custom } = await addCustom(body);
+    setData((d) => (d ? { ...d, custom: [...d.custom, custom] } : d));
+  };
+  const onSaveCustom = async (id: string, body: CustomGuardrailBody) => {
+    const { custom } = await saveCustom(id, body);
+    setData((d) => (d ? { ...d, custom: d.custom.map((c) => (c.id === id ? custom : c)) } : d));
+  };
+  const onDelete = async (id: string) => {
+    await deleteCustom(id);
+    setData((d) => (d ? { ...d, custom: d.custom.filter((c) => c.id !== id) } : d));
+  };
+
   const checks = data ? codeChecks(data.languages, data.human_name) : null;
 
   return (
@@ -94,7 +112,23 @@ export function GuardrailsPage() {
         <>
           <TryPhrase cards={data.cards} />
           {switchError && <Notice tone="error">{switchError}</Notice>}
-          <CardGrid cards={data.cards} admin={admin} busy={busy} onSwitch={(id, on) => void onSwitch(id, on)} />
+          <CardGrid
+            cards={data.cards}
+            admin={admin}
+            busy={busy}
+            onSwitch={(id, on) => void onSwitch(id, on)}
+            onSaveRule={onSaveRule}
+            onResetRule={onResetRule}
+          />
+          <CustomCards
+            custom={data.custom}
+            teams={data.teams}
+            max={data.max_custom}
+            admin={admin}
+            onAdd={onAdd}
+            onSave={onSaveCustom}
+            onDelete={onDelete}
+          />
           <p className="gr-held">
             {data.held_this_week} {data.held_this_week === 1 ? 'reply' : 'replies'} held by the outbound checks this week.
           </p>

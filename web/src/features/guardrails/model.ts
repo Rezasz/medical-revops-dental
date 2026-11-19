@@ -1,4 +1,4 @@
-import type { GuardrailCardView, GuardrailsResponse, TryHit } from '@contracts';
+import type { CustomGuardrailView, GuardrailCardView, GuardrailsResponse, TryHit } from '@contracts';
 
 type Lang = GuardrailsResponse['languages'][number];
 
@@ -47,6 +47,30 @@ export function footerParts(c: GuardrailCardView): { before: string; team: strin
     c.this_week === null ? null : `${c.this_week} this week`,
   ].filter((n) => n !== null);
   return { before: 'Hands off to ', team: c.team.name, after: notes.map((n) => ` · ${n}`).join(''), missing: false };
+}
+
+// The server's limits on a rule and a title (assistant/settings.ts): one line, not empty, at most this long.
+export const RULE_MAX = 300;
+export const TITLE_MAX = 60;
+
+/** A line break typed or pasted into a rule becomes a space: a rule is one line of the assistant's prompt. */
+const LINE_BREAKS = /\s*[\r\n\v\f\u0085\u2028\u2029]+\s*/g;
+export const oneLine = (text: string): string => text.replace(LINE_BREAKS, ' ');
+
+/** Why a rule or a title cannot be saved, or null when it can. */
+export function textProblem(text: string, max: number): string | null {
+  const t = text.trim();
+  if (t === '') return 'Write something first.';
+  if (/[\r\n\v\f\u0085\u2028\u2029]/.test(t)) return 'Keep it to one line.';
+  if (t.length > max) return `At most ${max} characters; this is ${t.length}.`;
+  return null;
+}
+
+/** A card of the practice's own: who it hands off to, or that it is a rule in the prompt, or the missing team. */
+export function customFooter(c: CustomGuardrailView): string {
+  if (c.team_key === null) return 'A rule in the prompt';
+  if (c.team === null) return `No “${c.team_key}” team — the assistant will not hand off. Pick another team.`;
+  return `Hands off to ${c.team.name}`;
 }
 
 /** 'Hands off to Billing · 23 this week', 'A rule in the prompt', or the missing team. */

@@ -229,6 +229,44 @@
   font-weight: 600;
 }
 
+/* ───────── editing (FD-168) ───────── */
+
+.gr-card__edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.gr-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.gr-edit__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gr-own {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.gr-own__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.gr-own__lead {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
 /* ───────── held and checked in code ───────── */
 
 .gr-held {

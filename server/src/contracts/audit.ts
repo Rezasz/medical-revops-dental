@@ -54,6 +54,10 @@ export const AUDIT_ACTIONS = {
   'test_run.start': ['suite'], // target test_run:<id>; the suite id
   'test_run.stop': ['reason'], // staff
   'guardrail.toggle': ['card', 'on'], // target guardrail:<id>; the card id and its new state
+  'guardrail.edit': ['card', 'reset'], // target guardrail:<id>; never the rule's words
+  'guardrail.custom.create': [], // target guardrail:custom_<n>; never the title or rule
+  'guardrail.custom.update': ['fields'], // comma list of field names, only those that changed
+  'guardrail.custom.delete': [],
   'knowledge.create': ['source'], // target knowledge:<id>; text | file | pdf
   'knowledge.update': ['fields'], // comma list of field names
   'knowledge.review': [],

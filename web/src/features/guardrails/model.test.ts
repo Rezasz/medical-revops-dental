@@ -8,6 +8,8 @@ function card(over: Partial<GuardrailCardView> & Pick<GuardrailCardView, 'id'>):
   return {
     title: 'A card',
     rule: 'A rule.',
+    default_rule: 'A rule.',
+    edited: false,
     team: null,
     team_key: null,
     priority: 'normal',
