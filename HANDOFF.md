@@ -5,7 +5,7 @@ next: push (on the user's ask), deploy, live re-check of LIVE-SIM's failed steps
 tests: server 3396 | 3 todo · web 1069 · flows 20 (main e52009e = integ/fix-live fb5991a, 2026-11-18 22:27)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-18 22:30 +04
+updated: 2026-11-19 04:02 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -25,9 +25,9 @@ Prima's live app. Push to `origin` and deploy only on the user's go.**
 ## Current state
 - **In flight (2026-11-18 22:30), RESUME HERE.** Nothing running. FD-160 to FD-165 are reviewed, merged into main
   (`e52009e`, code equal to `integ/fix-live` `fb5991a`, whose full gate is green: server 3396, web 1069, flows
-  20/20). Not pushed and not deployed: the live site still runs `4fc3bf2`.
+  20/20). Pushed (origin/main `6e77868`), not deployed: the live site still runs `4fc3bf2`; deploy waits for the user's word.
   - **Next steps, in order:**
-    1. Push origin when the user asks ("push", "update github", "deploy", /ug), listing the files first.
+    1. (Done 2026-11-18 22:45, the user's "push") origin/main = `6e77868`.
     2. Deploy: `python3 -I $SP/dokploy/deploy.py .env.deploy D_Qt0RgmOOZFXeO5Vs66f`, then `python3 -I
       $SP/dokploy/wait-deploy.py .env.deploy D_Qt0RgmOOZFXeO5Vs66f 1500`; check
       `https://medrev.qualibot.pro/api/health` and grep the live bundle for this release.
