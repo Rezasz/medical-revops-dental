@@ -17,7 +17,7 @@ import { tryHits } from './try.js';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 // Prompt rules that never hand off on their own: they have no count.
-const NO_HANDOFF: ReadonlySet<GuardrailId> = new Set(['insurance', 'privacy_public', 'off_topic']);
+const NO_HANDOFF: ReadonlySet<GuardrailId> = new Set(['insurance', 'privacy_public', 'patient_privacy', 'minimum_necessary', 'off_topic']);
 
 const toggleBody = z.strictObject({ on: z.boolean() });
 const tryBody = z.strictObject({ text: z.string().min(1).max(2000), direction: z.enum(['in', 'out']) });

@@ -7,11 +7,13 @@ items: guardrails
 
 Guardrails are the rules the assistant follows in every scenario and on every channel. Code checks each message coming in and each reply going out, in the languages you have switched on. The page is [Assistant → Guardrails](/assistant/guardrails).
 
-## The nine cards
+## The eleven cards
 
-Each card shows a rule in one sentence, what it sends the patient, and who it hands off to: **Money**, **Insurance**, **Clinical**, **Emergencies**, **A person on request**, **Prescriptions**, **Complaints**, **Privacy in public** and **Off-topic**.
+Each card shows a rule in one sentence, what it sends the patient, and who it hands off to: **Money**, **Insurance**, **Clinical**, **Emergencies**, **A person on request**, **Prescriptions**, **Complaints**, **Privacy in public**, **Patient privacy**, **Only what's needed** and **Off-topic**.
 
-Eight of them read **Always on**. Only **Off-topic** has a switch, and only admins can move it. The footer of a card says, for example, "Hands off to" a team, with notes such as urgent, high priority, "pauses the assistant" and how many times it fired this week. A rule written only into the assistant's prompt reads "A rule in the prompt". If the team a card names does not exist, the footer says so and points you to Inbox settings; see [Teams and handoffs](/help/teams-and-handoffs).
+**Patient privacy** shares a patient's visits, records or treatment only once the conversation is verified (the number is on file for that patient, or they confirmed their name and date of birth), never tells anyone else that someone is a patient, and hands questions about anyone else to Front Office. **Only what's needed** never asks for a Social Security, card or bank number or a password, and never repeats one, or a condition, symptoms, medication or results, back in a reply; the scenario's own questions and notes for your team are unaffected. Both come from the practice's HIPAA readiness review. They are rules in the prompt, not code checks, and they do not make the practice HIPAA compliant on their own.
+
+Ten of them read **Always on**. Only **Off-topic** has a switch, and only admins can move it. The footer of a card says, for example, "Hands off to" a team, with notes such as urgent, high priority, "pauses the assistant" and how many times it fired this week. A rule written only into the assistant's prompt reads "A rule in the prompt". If the team a card names does not exist, the footer says so and points you to Inbox settings; see [Teams and handoffs](/help/teams-and-handoffs).
 
 ## Try a phrase
 

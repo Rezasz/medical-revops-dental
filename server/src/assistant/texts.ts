@@ -109,6 +109,8 @@ export const HANDOFF_NOTES: Record<GuardrailId | 'clinical_screening' | 'emergen
   prescription: 'A prescription or medication question.',
   complaint: 'A complaint: please reach out personally.',
   privacy_public: 'A public reply that needs a person.',
+  patient_privacy: 'A question about another person, or patient details before the writer was verified.',
+  minimum_necessary: 'A message with a sensitive number or health detail that needs a person.',
   off_topic: 'An off-topic message.',
   language: "Wrote in a language the assistant does not answer in.",
   no_scenario: 'The assistant could not place this message.',

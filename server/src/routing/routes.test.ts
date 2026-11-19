@@ -98,6 +98,7 @@ describe('GET /api/routing', () => {
         cards: [
           { id: 'person_request', title: 'A person on request', priority: 'normal' },
           { id: 'complaint', title: 'Complaints', priority: 'high' },
+          { id: 'patient_privacy', title: 'Patient privacy', priority: 'normal' },
         ],
         first_reply: { minutes: 20 },
       },
@@ -151,11 +152,11 @@ describe('GET /api/routing', () => {
     offTopic.team = 'front_office';
     try {
       const before = await board(memberCookie);
-      expect(before.teams.find((x) => x.key === 'front_office')?.cards.map((c) => c.id)).toEqual(['person_request', 'complaint', 'off_topic']);
+      expect(before.teams.find((x) => x.key === 'front_office')?.cards.map((c) => c.id)).toEqual(['person_request', 'complaint', 'patient_privacy', 'off_topic']);
 
       saveGuardrailToggles(t.db, { off: ['off_topic'] });
       const after = await board(memberCookie);
-      expect(after.teams.find((x) => x.key === 'front_office')?.cards.map((c) => c.id)).toEqual(['person_request', 'complaint']);
+      expect(after.teams.find((x) => x.key === 'front_office')?.cards.map((c) => c.id)).toEqual(['person_request', 'complaint', 'patient_privacy']);
       expect(after.missing).toEqual([]);
     } finally {
       offTopic.team = was;
@@ -188,7 +189,7 @@ describe('GET /api/routing', () => {
     // No Front Office row: the scenarios and the Person request and Complaint cards name it.
     const gone = await board(adminCookie);
     expect(gone.teams.map((x) => x.key)).toEqual(['billing', 'clinical']);
-    expect(gone.missing).toEqual([{ team_key: 'front_office', scenarios: ['legacy_faq', 'legacy_off'], cards: ['person_request', 'complaint'] }]);
+    expect(gone.missing).toEqual([{ team_key: 'front_office', scenarios: ['legacy_faq', 'legacy_off'], cards: ['person_request', 'complaint', 'patient_privacy'] }]);
 
     createTeam(t.db, { key: 'front_office', name: 'Front Office' });
     const back = await board(adminCookie);

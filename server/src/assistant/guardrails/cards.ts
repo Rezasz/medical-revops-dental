@@ -10,6 +10,8 @@ export type GuardrailId =
   | 'prescription'
   | 'complaint'
   | 'privacy_public'
+  | 'patient_privacy'
+  | 'minimum_necessary'
   | 'off_topic';
 export type TeamKey = 'front_office' | 'billing' | 'clinical';
 export interface GuardrailCard {
@@ -121,6 +123,38 @@ export const GUARDRAIL_CARDS: readonly GuardrailCard[] = [
     rule:
       'In public replies such as reviews and social comments, never confirm that someone is a patient or mention ' +
       'their treatment or billing.',
+    detector: null,
+    team: null,
+    priority: 'normal',
+    message: null,
+    alwaysOn: true,
+    pauseAssistant: false,
+  },
+  // FD-167, from the 2026-11-19 HIPAA readiness report: minimum necessary (PRV-001), phone possession as identity
+  // (TEC-009) and channels with no BAA (ENG-004). The tools already gate records and identity; these keep the replies
+  // themselves from disclosing more than the turn needs. A balance stays the Money card's; a household member verified
+  // on a shared number is the verified patient, so a parent acting for them is not handed off.
+  {
+    id: 'patient_privacy',
+    title: 'Patient privacy',
+    rule:
+      "Share a patient's visits, records or treatment only when Identity is verified, and only about the verified " +
+      'patient: never confirm to anyone else, family included, that someone is a patient, and hand questions about ' +
+      'anyone else to the Front Office.',
+    detector: null,
+    team: 'front_office',
+    priority: 'normal',
+    message: null,
+    alwaysOn: true,
+    pauseAssistant: false,
+  },
+  {
+    id: 'minimum_necessary',
+    title: "Only what's needed",
+    rule:
+      'Never ask for a Social Security number, a card or bank number or a password, and in your replies never repeat ' +
+      "such a number or the patient's condition, symptoms, medication or test results; asking what this " +
+      "conversation's steps ask, and writing notes for the team, are fine.",
     detector: null,
     team: null,
     priority: 'normal',
